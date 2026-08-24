@@ -1,14 +1,318 @@
-/* CWS Planning - Gantt A3 production print V147. */
-(()=>{"use strict";
-const V=147,K="CWS_GANTT_A3_V147",U=`/js/core/gantt_print_bws_a3_final.js?v=${V}`,M=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"],P=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#ce2525","#00b050","#b57a28"];
-if(window.__CWS_GANTT_A3===K)return;window.__CWS_GANTT_A3=K;
-const e=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])),p=x=>String(x).padStart(2,"0"),d=x=>{if(x instanceof Date)return new Date(Date.UTC(x.getFullYear(),x.getMonth(),x.getDate()));let m=String(x||"").slice(0,10).match(/^(\d{4})-(\d+)-(\d+)$/);return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])):null},i=x=>{let z=d(x);return z?`${z.getUTCFullYear()}-${p(z.getUTCMonth()+1)}-${p(z.getUTCDate())}`:""},a=(x,n)=>{let z=d(x)||new Date;z.setUTCDate(z.getUTCDate()+n);return i(z)},b=(x,y)=>(d(y)-d(x))/864e5,c=(x,l,h)=>Math.max(l,Math.min(h,x)),q=x=>String(x??"").replace(/\s+/g," ").trim(),s=r=>/summary|phase|fase/i.test(r?.type||r?.kind||"")||r?.summary===true,t=(x,n)=>q(x).length>n?q(x).slice(0,n-1)+"…":q(x),X=(x,y,v,z=2,w=700,A="middle",g="")=>`<text x="${x}" y="${y}" font-size="${z}" font-weight="${w}" text-anchor="${A}" dominant-baseline="middle" font-family="Arial,sans-serif" ${g}>${e(v)}</text>`,R=(x,y,w,h,f="#fff",S="#000",v=.15)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="${S}" stroke-width="${v}"/>`,L=(x,y,u,v,w=.15,S="#000")=>`<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${S}" stroke-width="${w}"/>`;
-function w(x){let z=d(x),n=z.getUTCDay()||7,u=new Date(z);u.setUTCDate(z.getUTCDate()+4-n);return Math.ceil((((u-new Date(Date.UTC(u.getUTCFullYear(),0,1)))/864e5)+1)/7)}
-function model(){let x=window.CWS_GANTT_PRINT_SOURCE?.getBwsPrintModel?.()||{project:{name:"Project"},rows:[]},r=(x.rows||[]).filter((v,j)=>q(v.name||v.title||v.resource||v.department)||i(v.start||x.schedules?.[v.id]?.start)||i(v.end||x.schedules?.[v.id]?.end)).map((v,j)=>{let h=x.schedules?.[v.id]||{},A=i(v.start||h.start),E=i(v.end||h.end);if(A&&E&&b(A,E)<0)[A,E]=[E,A];return{...v,no:j+1,name:q(v.name||v.title||v.id),start:A,end:E,resource:q(v.resource||v.resourceName||v.resourceId)||"-",dept:q(v.bouwkundig||v.discipline||v.department||v.dept||v.afdeling)||"-",color:/^#[\da-f]{3,8}$/i.test(v.color||"")?v.color:P[j%P.length],dur:q(v.durationText)||`${v.workdays||v.duration||h.workdays||"-"}${v.workdays||v.duration||h.workdays?" d":""}`}});for(let j=r.length-1;j>=0;j--)if(s(r[j])){let C=[];for(let k=j+1;k<r.length&&+(r[k].level||0)>+(r[j].level||0);k++)if(r[k].start&&r[k].end)C.push(r[k]);if(C.length){r[j].start=C.map(v=>v.start).sort()[0];r[j].end=C.map(v=>v.end).sort().at(-1)}}let A=r.map(v=>v.start).filter(Boolean).sort()[0]||i(x.range?.start)||i(x.project?.startDate)||i(new Date),E=r.map(v=>v.end).filter(Boolean).sort().at(-1)||i(x.range?.end)||a(A,28);A=a(A,-7);E=a(E,7);let D=[];for(let z=A;b(z,E)>=0;z=a(z,1))D.push(z);return{...x,rows:r,range:{start:A,end:E,days:D}}}
-function cal(x,X0,Y,W){let D=x.range.days,dw=W/D.length,o="",mo=[];D.forEach((v,j)=>{let z=d(v),k=`${z.getUTCFullYear()}-${z.getUTCMonth()}`,h=mo.at(-1);h&&h.k===k?h.n++:mo.push({k,n:1,l:M[z.getUTCMonth()]})});let xx=X0;mo.forEach(v=>{let ww=v.n*dw;o+=R(xx,Y,ww,5)+X(xx+ww/2,Y+2.5,v.l,1.45,850);xx+=ww});D.forEach((v,j)=>{let z=d(v),xx=X0+j*dw,weekend=(z.getUTCDay()||7)>5,step=Math.max(1,Math.ceil(.72/Math.max(dw,.01)));o+=R(xx,Y+5,dw,4.5,weekend?"#ddd":"#fff","#555",.06);if(j%step===0||z.getUTCDate()===1)o+=X(xx+dw/2,Y+7.25,p(z.getUTCDate()),c(dw*.58,.45,.82),650);if(z.getUTCDay()===1)o+=X(xx+dw*3.5,Y+11.7,w(v),1.05,800)});return o}
-function svg(x){const W=420,H=297,m=4,hh=24,cy=m+hh,lw=142,cx=m+lw,cw=W-2*m-lw,ch=14,ks=new Set(x.rows.filter(v=>!s(v)).map(v=>v.dept+v.color)),lh=10+Math.ceil(ks.size/5)*5,RN=x.rows.length+2,rh=Math.min(6.4,Math.max(1.25,(H-m-(cy+ch)-ch-1-lh)/Math.max(RN,1))),by=cy+ch,bh=RN*rh,bot=by+bh,ly=bot+ch+1,dw=cw/x.range.days.length;let o=`<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 420 297">`+R(m,m,W-2*m,H-2*m,"#fff","#000",.45),Pj=x.project||{};o+=R(m,m,82,hh)+X(m+41,m+10,"TASCHE",5.2,900)+X(m+41,m+16,"STAALBOUW",2.1,800)+X(W/2,m+7.5,t(Pj.name||Pj.title||Pj.description||"Project",80),3.3,900)+X(W/2,m+13,`Opdrachtg.: ${t(Pj.client||Pj.customer||Pj.opdrachtgever||"-",55)}`,2.15,800)+X(W/2,m+18,`Bouwplanning ${x.range.start} t/m ${x.range.end}`,1.65,700);o+=R(m,cy,lw,ch)+cal(x,cx,cy,cw);let C=[10,50,28,41,13],Z=[m,m+10,m+60,m+88,m+129];C.forEach((v,j)=>o+=R(Z[j],cy,v,ch));[[m+5,"Regel"],[m+35,"Naam"],[m+74,"Bouwkundig"],[m+108.5,"Resource"],[m+135.5,"Dagen"]].forEach(v=>o+=X(v[0],cy+ch-1.8,v[1],1.5,900));for(let j=0;j<RN;j++){let r=x.rows[j],y=by+j*rh,f=r&&s(r)?"#63cfc9":j%2?"#f0f0f0":"#fff";C.forEach((v,k)=>o+=R(Z[k],y,v,rh,f,"#555",.1));if(r)o+=X(m+5,y+rh/2,r.no,c(rh*.3,.9,1.8),900)+X(m+12+c(+(r.level||0)*2,0,8),y+rh/2,t(r.name,44),c(rh*.3,.9,1.85),s(r)?900:700,"start")+X(m+62,y+rh/2,t(r.dept,23),c(rh*.27,.8,1.55),700,"start")+X(m+90,y+rh/2,t(r.resource,33),c(rh*.27,.8,1.55),700,"start")+X(m+135.5,y+rh/2,r.dur,c(rh*.27,.8,1.55),700)}x.range.days.forEach((v,j)=>{let z=d(v),xx=cx+j*dw;if((z.getUTCDay()||7)>5)o+=R(xx,by,dw,bh,"#ddd","none",0);o+=L(xx,by,xx,bot,z.getUTCDate()===1?.4:z.getUTCDay()===1?.24:.055,z.getUTCDate()===1||z.getUTCDay()===1?"#000":"#888")});for(let j=0;j<=RN;j++)o+=L(cx,by+j*rh,cx+cw,by+j*rh,.07,"#777");x.rows.forEach((r,j)=>{if(!r.start||!r.end)return;let A=c(b(x.range.start,r.start),0,x.range.days.length-1),E=c(b(x.range.start,r.end),0,x.range.days.length-1),xx=cx+A*dw,ww=Math.max(dw,(E-A+1)*dw),y=by+j*rh;if(s(r))o+=L(xx,y+rh/2,xx+ww,y+rh/2,.8);else{let h=c(rh*.65,2.2,4.2),yy=y+(rh-h)/2;o+=`<rect x="${xx}" y="${yy}" width="${ww}" height="${h}" rx=".45" fill="${r.color}" stroke="#000" stroke-width=".25"/>`;if(ww>5)o+=X(xx+.6,yy+h/2,t(r.labels?.inside||r.name,Math.max(4,Math.floor(ww/1.2))),c(h*.3,.65,1.15),900,"start",`fill="#fff"`)}});o+=R(m,bot,lw,ch)+cal(x,cx,bot,cw)+R(m,ly,W-2*m,lh,"#fff","#000",.3)+X(m+3,ly+5,"Legenda",1.55,900,"start");let seen=new Set,leg=[];x.rows.forEach(r=>{if(!s(r)){let k=r.dept+r.color;if(!seen.has(k)){seen.add(k);leg.push(r)}}});leg.forEach((r,j)=>{let xx=m+28+(j%5)*76,y=ly+3+Math.floor(j/5)*5;o+=R(xx,y,10,2.3,r.color)+X(xx+12,y+1.15,t(r.dept,26),1.25,700,"start")});return o+"</svg>"}
-function html(x){return`<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A3 landscape;margin:0}html,body{margin:0;width:420mm;height:297mm;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}svg{width:420mm;height:297mm}</style></head><body>${svg(x)}</body></html>`}
-function print(){let x=model(),f=document.getElementById("cwsGanttPrintFrame")||document.body.appendChild(Object.assign(document.createElement("iframe"),{id:"cwsGanttPrintFrame"}));f.style.cssText="position:fixed;width:0;height:0;border:0";let D=f.contentDocument;D.open();D.write(html(x));D.close();setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print()},180);return true}
-function install(){if(!document.getElementById("printBtn")||document.__CWS_GANTT_A3===K)return;document.__CWS_GANTT_A3=K;document.addEventListener("click",z=>{let v=z.target?.closest?.("#printBtn,[data-ctx-action='print'],[data-rev-action='print']");if(v){z.preventDefault();z.stopImmediatePropagation();print()}},true);window.CWS_BWS_A3_PRINT={marker:K,version:V,printCurrentProject:print,buildPrintModel:model,buildPrintHtml:html}}
-function boot(){install();let f=document.getElementById("appFrame");if(!f)return;let go=()=>{try{let D=f.contentDocument;if(!D?.getElementById("printBtn"))return;let z=D.getElementById("cwsBwsA3PrintFinalScript");if(z&&z.src.includes(`v=${V}`))return;if(z)z.remove();z=D.createElement("script");z.id="cwsBwsA3PrintFinalScript";z.src=U;D.head.appendChild(z)}catch(_){}};f.addEventListener("load",()=>setTimeout(go,80));setTimeout(go,80)}
-document.readyState==="loading"?document.addEventListener("DOMContentLoaded",boot):boot();})();
+/* CWS Planning - Gantt A3 production print V148. */
+(()=>{
+  "use strict";
+
+  const VERSION = 148;
+  const MARKER = "CWS_GANTT_A3_V148";
+  const SCRIPT_URL = `/js/core/gantt_print_bws_a3_final.js?v=${VERSION}`;
+  const MONTHS = ["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
+  const PALETTE = ["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#ce2525","#00b050","#b57a28"];
+
+  if(window.__CWS_GANTT_A3 === MARKER) return;
+  window.__CWS_GANTT_A3 = MARKER;
+
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+  const pad = value => String(value).padStart(2,"0");
+  const clean = value => String(value ?? "").replace(/\s+/g," ").trim();
+  const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
+  const shorten = (value,max) => clean(value).length > max ? `${clean(value).slice(0,Math.max(1,max-1)).trimEnd()}…` : clean(value);
+
+  function date(value){
+    if(value instanceof Date && Number.isFinite(value.getTime())) return new Date(Date.UTC(value.getFullYear(),value.getMonth(),value.getDate()));
+    const match = String(value || "").slice(0,10).match(/^(\d{4})-(\d+)-(\d+)$/);
+    return match ? new Date(Date.UTC(+match[1],+match[2]-1,+match[3])) : null;
+  }
+  function iso(value){
+    const d = date(value);
+    return d ? `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}` : "";
+  }
+  function nl(value){
+    const d = date(value);
+    return d ? `${pad(d.getUTCDate())}-${pad(d.getUTCMonth()+1)}-${d.getUTCFullYear()}` : "-";
+  }
+  function addDays(value,amount){
+    const d = date(value) || new Date();
+    d.setUTCDate(d.getUTCDate()+Number(amount||0));
+    return iso(d);
+  }
+  function daysBetween(start,end){
+    const a=date(start), b=date(end);
+    return a&&b ? Math.round((b-a)/86400000) : 0;
+  }
+  function isoWeek(value){
+    const d=date(value), weekday=d.getUTCDay()||7, x=new Date(d);
+    x.setUTCDate(d.getUTCDate()+4-weekday);
+    return Math.ceil((((x-new Date(Date.UTC(x.getUTCFullYear(),0,1)))/86400000)+1)/7);
+  }
+  function isSummary(row){
+    return /summary|phase|fase/i.test(row?.type||row?.kind||"") || row?.summary===true;
+  }
+  function isNonWork(data,day){
+    const d=date(day), wd=d?.getUTCDay()||7;
+    if(wd>=6) return true;
+    const cal=data?.calendar||{};
+    if(cal.workweek && cal.workweek[wd]===false) return true;
+    if(cal.overrides && cal.overrides[day]===true) return true;
+    return false;
+  }
+  function colorFor(row,index){
+    const direct=clean(row?.color);
+    return /^#[0-9a-f]{3,8}$/i.test(direct) ? direct : PALETTE[index%PALETTE.length];
+  }
+  function discipline(row){
+    return clean(row?.bouwkundig||row?.discipline||row?.department||row?.dept||row?.afdeling)||"-";
+  }
+  function projectTitle(project){ return clean(project?.name||project?.title||project?.omschrijving||project?.description)||"Project"; }
+  function projectClient(project){ return clean(project?.client||project?.customer||project?.opdrachtgever||project?.klant)||"-"; }
+  function safeFilePart(value){
+    return clean(value).normalize("NFKD").replace(/[\/:*?"<>|]+/g,"-").slice(0,80) || "planning";
+  }
+  function fileName(data){
+    const now=new Date(), stamp=`${pad(now.getDate())}-${pad(now.getMonth()+1)}-${now.getFullYear()}`;
+    return [projectTitle(data.project),projectClient(data.project),stamp].map(safeFilePart).join("-");
+  }
+
+  function prepareModel(){
+    const src=window.CWS_GANTT_PRINT_SOURCE?.getBwsPrintModel?.()||{project:{name:"Project"},rows:[]};
+    const rows=(src.rows||[])
+      .filter(row=>clean(row.name||row.title||row.resource||row.department)||iso(row.start||src.schedules?.[row.id]?.start)||iso(row.end||src.schedules?.[row.id]?.end))
+      .map((row,index)=>{
+        const schedule=src.schedules?.[row.id]||{};
+        let start=iso(row.start||schedule.start), end=iso(row.end||schedule.end);
+        if(start&&end&&daysBetween(start,end)<0) [start,end]=[end,start];
+        const rawDuration=row.workdays||row.duration||schedule.workdays||"";
+        return {
+          ...row,
+          no:index+1,
+          name:clean(row.name||row.title||row.id),
+          start,
+          end,
+          resource:clean(row.resource||row.resourceName||row.resourceId)||"-",
+          dept:discipline(row),
+          color:colorFor(row,index),
+          durationText:clean(row.durationText)||(rawDuration?`${rawDuration} d`:"-"),
+          labels: row.labels && typeof row.labels === "object" ? {
+            before: clean(row.labels.before),
+            inside: clean(row.labels.inside),
+            after: clean(row.labels.after)
+          } : {before:"",inside:"",after:""}
+        };
+      });
+
+    for(let index=rows.length-1;index>=0;index--){
+      if(!isSummary(rows[index])) continue;
+      const children=[];
+      for(let i=index+1;i<rows.length && Number(rows[i].level||0)>Number(rows[index].level||0);i++){
+        if(rows[i].start&&rows[i].end) children.push(rows[i]);
+      }
+      if(children.length){
+        rows[index].start=children.map(row=>row.start).sort()[0];
+        rows[index].end=children.map(row=>row.end).sort().at(-1);
+      }
+    }
+
+    let first=rows.map(row=>row.start).filter(Boolean).sort()[0]||iso(src.range?.start)||iso(src.project?.startDate)||iso(new Date());
+    let last=rows.map(row=>row.end).filter(Boolean).sort().at(-1)||iso(src.range?.end)||addDays(first,28);
+    first=addDays(first,-7);
+    last=addDays(last,7);
+    const days=[];
+    for(let cursor=first,guard=0;daysBetween(cursor,last)>=0&&guard<1462;cursor=addDays(cursor,1),guard++) days.push(cursor);
+    return {...src,rows,range:{start:first,end:last,days}};
+  }
+
+  const text=(x,y,value,size=2,weight=700,anchor="middle",extra="")=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" ${extra}>${esc(value)}</text>`;
+  const rect=(x,y,w,h,fill="#fff",stroke="#000",sw=.15,extra="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${extra}/>`;
+  const line=(x1,y1,x2,y2,sw=.15,stroke="#000",extra="")=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" ${extra}/>`;
+
+  function calendarSvg(data,x,y,width){
+    const days=data.range.days, dayWidth=width/days.length;
+    let out="", monthSegments=[];
+    days.forEach(day=>{
+      const d=date(day), key=`${d.getUTCFullYear()}-${d.getUTCMonth()}`, last=monthSegments.at(-1);
+      if(last&&last.key===key) last.count++; else monthSegments.push({key,count:1,label:MONTHS[d.getUTCMonth()]});
+    });
+    let xx=x;
+    monthSegments.forEach(seg=>{
+      const w=seg.count*dayWidth;
+      out+=rect(xx,y,w,5)+text(xx+w/2,y+2.5,seg.label,1.45,850);
+      xx+=w;
+    });
+    const step=Math.max(1,Math.ceil(.72/Math.max(dayWidth,.01)));
+    days.forEach((day,index)=>{
+      const d=date(day), cx=x+index*dayWidth;
+      out+=rect(cx,y+5,dayWidth,4.5,isNonWork(data,day)?"#ddd":"#fff","#555",.06);
+      if(index%step===0||d.getUTCDate()===1) out+=text(cx+dayWidth/2,y+7.25,pad(d.getUTCDate()),clamp(dayWidth*.58,.45,.82),650);
+      if(d.getUTCDay()===1) out+=text(cx+dayWidth*3.5,y+11.7,isoWeek(day),1.05,800);
+    });
+    return out;
+  }
+
+  function renderSvg(data){
+    const W=420,H=297,m=4,headerH=24,calendarH=14,calendarY=m+headerH,leftW=142,chartX=m+leftW,chartW=W-2*m-leftW;
+    const legendRows=[];
+    const seen=new Set();
+    data.rows.forEach(row=>{
+      if(isSummary(row)) return;
+      const key=`${row.dept}|${row.color}`;
+      if(!seen.has(key)){ seen.add(key); legendRows.push(row); }
+    });
+    const legendH=10+Math.ceil(Math.max(1,legendRows.length)/5)*5;
+    const visibleRows=data.rows.length+2;
+    const rowH=Math.min(6.4,Math.max(1.25,(H-m-(calendarY+calendarH)-calendarH-1-legendH)/Math.max(visibleRows,1)));
+    const bodyY=calendarY+calendarH, bodyH=visibleRows*rowH, bottomCalendarY=bodyY+bodyH, legendY=bottomCalendarY+calendarH+1;
+    const dayWidth=chartW/data.range.days.length;
+    const cols=[10,50,28,41,13], colX=[m,m+10,m+60,m+88,m+129];
+    let out=`<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 420 297">${rect(m,m,W-2*m,H-2*m,"#fff","#000",.45)}`;
+
+    const logoHref="/assets/tasche-logo.png";
+    out+=rect(m,m,82,headerH,"#fff","#000",.18);
+    out+=`<image href="${logoHref}" x="${m+6}" y="${m+3.2}" width="70" height="17.5" preserveAspectRatio="xMidYMid meet"/>`;
+    out+=text(W/2,m+7.5,shorten(projectTitle(data.project),80),3.3,900);
+    out+=text(W/2,m+13,`Opdrachtg.: ${shorten(projectClient(data.project),55)}`,2.15,800);
+    out+=text(W/2,m+18,`Bouwplanning ${nl(data.range.start)} t/m ${nl(data.range.end)}`,1.65,700);
+
+    out+=rect(m,calendarY,leftW,calendarH);
+    out+=calendarSvg(data,chartX,calendarY,chartW);
+    cols.forEach((w,index)=>out+=rect(colX[index],calendarY,w,calendarH));
+    [[m+5,"Regel"],[m+35,"Naam"],[m+74,"Bouwkundig"],[m+108.5,"Resource"],[m+135.5,"Dagen"]].forEach(item=>out+=text(item[0],calendarY+calendarH-1.8,item[1],1.5,900));
+
+    for(let index=0;index<visibleRows;index++){
+      const row=data.rows[index], y=bodyY+index*rowH, fill=row&&isSummary(row)?"#63cfc9":index%2?"#f0f0f0":"#fff";
+      cols.forEach((w,col)=>out+=rect(colX[col],y,w,rowH,fill,"#555",.1));
+      if(row){
+        const taskFs=clamp(rowH*.3,.9,1.85), cellFs=clamp(rowH*.27,.8,1.55);
+        out+=text(m+5,y+rowH/2,row.no,taskFs,900);
+        out+=text(m+12+clamp(Number(row.level||0)*2,0,8),y+rowH/2,shorten(row.name,44),taskFs,isSummary(row)?900:700,"start");
+        out+=text(m+62,y+rowH/2,shorten(row.dept,23),cellFs,700,"start");
+        out+=text(m+90,y+rowH/2,shorten(row.resource,33),cellFs,700,"start");
+        out+=text(m+135.5,y+rowH/2,row.durationText,cellFs,700);
+      }
+    }
+
+    data.range.days.forEach((day,index)=>{
+      const d=date(day), x=chartX+index*dayWidth;
+      if(isNonWork(data,day)) out+=rect(x,bodyY,dayWidth,bodyH,"#ddd","none",0);
+      out+=line(x,bodyY,x,bottomCalendarY,d.getUTCDate()===1?.4:d.getUTCDay()===1?.24:.055,d.getUTCDate()===1||d.getUTCDay()===1?"#000":"#888");
+    });
+    for(let index=0;index<=visibleRows;index++) out+=line(chartX,bodyY+index*rowH,chartX+chartW,bodyY+index*rowH,.07,"#777");
+
+    const today=iso(new Date());
+    if(today&&daysBetween(data.range.start,today)>=0&&daysBetween(today,data.range.end)>=0){
+      const x=chartX+daysBetween(data.range.start,today)*dayWidth;
+      out+=line(x,calendarY,x,bottomCalendarY,.45,"#dc2626")+text(x+1,calendarY+2,"Vandaag",1.05,900,"start",`fill="#dc2626"`);
+    }
+
+    data.rows.forEach((row,index)=>{
+      if(!row.start||!row.end) return;
+      const startIndex=clamp(daysBetween(data.range.start,row.start),0,data.range.days.length-1);
+      const endIndex=clamp(daysBetween(data.range.start,row.end),0,data.range.days.length-1);
+      const x=chartX+startIndex*dayWidth, width=Math.max(dayWidth,(endIndex-startIndex+1)*dayWidth), y=bodyY+index*rowH;
+      if(isSummary(row)){
+        out+=line(x,y+rowH/2,x+width,y+rowH/2,.8,"#000");
+        return;
+      }
+      const barH=clamp(rowH*.65,2.2,4.2), barY=y+(rowH-barH)/2, labelFs=clamp(barH*.3,.65,1.15);
+      const before=clean(row.labels?.before), inside=clean(row.labels?.inside), after=clean(row.labels?.after);
+      if(before && x-chartX>3.5){
+        out+=text(x-.8,barY+barH/2,shorten(before,36),labelFs,800,"end",`fill="#000" data-label-before="1"`);
+      }
+      out+=`<rect x="${x}" y="${barY}" width="${width}" height="${barH}" rx=".45" fill="${esc(row.color)}" stroke="#000" stroke-width=".25"/>`;
+      if(inside && width>4.5){
+        out+=text(x+.6,barY+barH/2,shorten(inside,Math.max(4,Math.floor(width/1.15))),labelFs,900,"start",`fill="#fff" data-label-inside="1"`);
+      }
+      if(after && chartX+chartW-(x+width)>3.5){
+        out+=text(x+width+.8,barY+barH/2,shorten(after,38),labelFs,800,"start",`fill="#000" data-label-after="1"`);
+      }
+    });
+
+    out+=rect(m,bottomCalendarY,leftW,calendarH)+calendarSvg(data,chartX,bottomCalendarY,chartW);
+    out+=rect(m,legendY,W-2*m,legendH,"#fff","#000",.3)+text(m+3,legendY+5,"Legenda",1.55,900,"start");
+    legendRows.forEach((row,index)=>{
+      const x=m+28+(index%5)*76, y=legendY+3+Math.floor(index/5)*5;
+      out+=rect(x,y,10,2.3,row.color)+text(x+12,y+1.15,shorten(row.dept,26),1.25,700,"start");
+    });
+    return `${out}</svg>`;
+  }
+
+  function buildHtml(data){
+    const name=fileName(data);
+    return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(name)}</title><style>@page{size:A3 landscape;margin:0}html,body{margin:0;width:420mm;height:297mm;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}svg{width:420mm;height:297mm;display:block}</style></head><body>${renderSvg(data)}</body></html>`;
+  }
+
+  async function waitForPrintAssets(doc){
+    const images=Array.from(doc.images||[]);
+    await Promise.all(images.map(img=>img.complete ? Promise.resolve() : new Promise(resolve=>{img.addEventListener("load",resolve,{once:true});img.addEventListener("error",resolve,{once:true});setTimeout(resolve,1200);}))); 
+    await Promise.all(images.map(img=>typeof img.decode==="function" ? img.decode().catch(()=>{}) : Promise.resolve()));
+  }
+
+  function printCurrentProject(){
+    const data=prepareModel(), html=buildHtml(data), filename=fileName(data);
+    window.__CWS_BWS_PRINT_LAST_HTML__=html;
+    window.__CWS_BWS_PRINT_LAST_MODEL__=data;
+    window.__CWS_BWS_PRINT_LAST_FILENAME__=filename;
+    let frame=document.getElementById("cwsGanttPrintFrame");
+    if(!frame){
+      frame=document.createElement("iframe");
+      frame.id="cwsGanttPrintFrame";
+      frame.title="Gantt A3 afdruk";
+      frame.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
+      document.body.appendChild(frame);
+    }
+    const doc=frame.contentDocument, win=frame.contentWindow;
+    if(!doc||!win) return false;
+    doc.open(); doc.write(html); doc.close();
+    (async()=>{
+      await waitForPrintAssets(doc);
+      const oldTitle=document.title;
+      let parentTitle=null;
+      try{ parentTitle=window.parent&&window.parent!==window?window.parent.document.title:null; }catch(_){ }
+      document.title=filename;
+      doc.title=filename;
+      try{ if(window.parent?.document) window.parent.document.title=filename; }catch(_){ }
+      win.focus();
+      win.print();
+      setTimeout(()=>{
+        document.title=oldTitle;
+        try{ if(parentTitle!=null&&window.parent?.document) window.parent.document.title=parentTitle; }catch(_){ }
+      },300000);
+    })();
+    return true;
+  }
+
+  function install(){
+    if(!document.getElementById("printBtn")||document.__CWS_GANTT_A3===MARKER) return;
+    document.__CWS_GANTT_A3=MARKER;
+    document.addEventListener("click",event=>{
+      const button=event.target?.closest?.("#printBtn,[data-ctx-action='print'],[data-rev-action='print']");
+      if(!button) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      printCurrentProject();
+    },true);
+    window.CWS_BWS_A3_PRINT={marker:MARKER,version:VERSION,printCurrentProject,buildPrintModel:prepareModel,buildPrintHtml:buildHtml};
+  }
+
+  function boot(){
+    install();
+    const frame=document.getElementById("appFrame");
+    if(!frame) return;
+    const inject=()=>{
+      try{
+        const doc=frame.contentDocument;
+        if(!doc?.getElementById("printBtn")) return false;
+        let script=doc.getElementById("cwsBwsA3PrintFinalScript");
+        if(script&&script.src.includes(`v=${VERSION}`)) return true;
+        if(script) script.remove();
+        script=doc.createElement("script");
+        script.id="cwsBwsA3PrintFinalScript";
+        script.src=SCRIPT_URL;
+        doc.head.appendChild(script);
+        return true;
+      }catch(_){ return false; }
+    };
+    frame.addEventListener("load",()=>setTimeout(inject,80));
+    setTimeout(inject,80);
+  }
+
+  document.readyState==="loading" ? document.addEventListener("DOMContentLoaded",boot) : boot();
+})();
