@@ -1,9 +1,10 @@
-/* CWS Planning - Gantt A3 production print V149. */
+/* CWS Planning - Gantt A3 production print V150. */
 (()=>{
   "use strict";
 
-  const VERSION=149;
-  const MARKER="CWS_GANTT_A3_V149";
+  const VERSION=150;
+  const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
+  const SCRIPT_ID="cwsBwsA3PrintFinalScript";
   const SCRIPT_URL=`/js/core/gantt_print_bws_a3_final.js?v=${VERSION}`;
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
@@ -41,6 +42,15 @@
   function safeFilePart(value){return clean(value).normalize("NFKD").replace(/[\/:*?"<>|]+/g,"-").slice(0,80)||"planning";}
   function fileName(data){const now=new Date(),stamp=`${pad(now.getDate())}-${pad(now.getMonth()+1)}-${now.getFullYear()}`;return [projectTitle(data.project),projectClient(data.project),stamp].map(safeFilePart).join("-");}
   function getCws(){try{return window.CWS||(window.parent&&window.parent!==window?window.parent.CWS:null);}catch(_){return window.CWS||null;}}
+
+  function isGanttDocument(doc=document){
+    return Boolean(doc?.getElementById?.("boardWrap")&&doc?.getElementById?.("chartPane")&&doc?.getElementById?.("tableRows"));
+  }
+  function isGanttPrintButton(target,doc=document){
+    if(!isGanttDocument(doc))return false;
+    const button=target?.closest?.("#printBtn,[data-ctx-action='print'],[data-rev-action='print']");
+    return Boolean(button&&(button.id==="printBtn"||button.dataset?.ctxAction==="print"||button.dataset?.revAction==="print"));
+  }
 
   function blobToDataUrl(blob){
     return new Promise((resolve,reject)=>{
@@ -138,12 +148,13 @@
       if(inside&&width>4.5)out+=text(x+.6,barY+barH/2,shorten(inside,Math.max(4,Math.floor(width/1.15))),labelFs,900,"start",`fill="#fff" data-label-inside="1"`);
       if(after&&chartX+chartW-(x+width)>3.5)out+=text(x+width+.8,barY+barH/2,shorten(after,38),labelFs,800,"start",`fill="#000" data-label-after="1"`);
     });
-    out+=rect(m,bottomCalendarY,leftW,calendarH)+calendarSvg(data,chartX,bottomCalendarY,chartW)+rect(m,legendY,W-2*m,legendH,"#fff","#000",.3)+text(m+3,legendY+5,"Legenda",1.55,900,"start");
+    out+=rect(m,bottomCalendarY,leftW,calendarH)+calendarSvg(data,chartX,bottomCalendarY,chartW);
+    out+=rect(m,legendY,W-2*m,legendH,"#fff","#000",.3)+text(m+3,legendY+5,"Legenda",1.55,900,"start");
     legendRows.forEach((row,index)=>{const x=m+28+(index%5)*76,y=legendY+3+Math.floor(index/5)*5;out+=rect(x,y,10,2.3,row.color)+text(x+12,y+1.15,shorten(row.dept,26),1.25,700,"start");});
     return `${out}</svg>`;
   }
 
-  function buildHtml(data,logoDataUrl=cachedLogoDataUrl){
+  function buildHtml(data,logoDataUrl=""){
     const name=fileName(data);
     return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(name)}</title><style>@page{size:A3 landscape;margin:0}html,body{margin:0;width:420mm;height:297mm;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}svg{width:420mm;height:297mm;display:block}</style></head><body>${renderSvg(data,logoDataUrl)}</body></html>`;
   }
@@ -155,12 +166,11 @@
   }
 
   async function printCurrentProject(){
-    const data=prepareModel();
-    const logoDataUrl=await resolveLogoDataUrl(data);
-    const html=buildHtml(data,logoDataUrl),filename=fileName(data);
+    if(!isGanttDocument())return false;
+    const data=prepareModel(),filename=fileName(data),logoDataUrl=await resolveLogoDataUrl(data),html=buildHtml(data,logoDataUrl);
     window.__CWS_BWS_PRINT_LAST_HTML__=html;window.__CWS_BWS_PRINT_LAST_MODEL__=data;window.__CWS_BWS_PRINT_LAST_FILENAME__=filename;
     let frame=document.getElementById("cwsGanttPrintFrame");
-    if(!frame){frame=document.createElement("iframe");frame.id="cwsGanttPrintFrame";frame.title="Gantt A3 afdruk";frame.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";document.body.appendChild(frame);}
+    if(!frame){frame=document.createElement("iframe");frame.id="cwsGanttPrintFrame";frame.title="Gantt A3 afdruk";frame.setAttribute("aria-hidden","true");frame.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";document.body.appendChild(frame);}
     const doc=frame.contentDocument,win=frame.contentWindow;if(!doc||!win)return false;
     doc.open();doc.write(html);doc.close();await waitForPrintAssets(doc);
     const oldTitle=document.title;let parentTitle=null;try{parentTitle=window.parent&&window.parent!==window?window.parent.document.title:null;}catch(_){ }
@@ -171,18 +181,35 @@
   }
 
   function install(){
-    if(!document.getElementById("printBtn")||document.__CWS_GANTT_A3===MARKER)return;
+    if(!isGanttDocument())return false;
+    if(document.__CWS_GANTT_A3===MARKER)return true;
     document.__CWS_GANTT_A3=MARKER;
-    document.addEventListener("click",event=>{const button=event.target?.closest?.("#printBtn,[data-ctx-action='print'],[data-rev-action='print']");if(!button)return;event.preventDefault();event.stopImmediatePropagation();void printCurrentProject();},true);
-    window.CWS_BWS_A3_PRINT={marker:MARKER,version:VERSION,printCurrentProject,buildPrintModel:prepareModel,buildPrintHtml:data=>buildHtml(data,cachedLogoDataUrl),resolveLogoDataUrl};
+    document.addEventListener("click",event=>{
+      if(!isGanttPrintButton(event.target,document))return;
+      event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();void printCurrentProject();
+    },true);
+    window.CWS_BWS_A3_PRINT={marker:MARKER,version:VERSION,printCurrentProject,buildPrintModel:prepareModel,buildPrintHtml:data=>buildHtml(data,cachedLogoDataUrl),resolveLogoDataUrl,isGanttDocument};
+    return true;
+  }
+
+  function inject(frame){
+    try{
+      const doc=frame?.contentDocument||frame?.contentWindow?.document;
+      if(!doc?.head||!isGanttDocument(doc))return false;
+      let script=doc.getElementById(SCRIPT_ID);
+      if(script&&String(script.src||"").includes(`v=${VERSION}`))return true;
+      if(script)script.remove();
+      script=doc.createElement("script");script.id=SCRIPT_ID;script.src=SCRIPT_URL;script.dataset.cwsMarker=MARKER;doc.head.appendChild(script);return true;
+    }catch(_){return false;}
   }
 
   function boot(){
-    install();
+    if(isGanttDocument()){install();if(!document.getElementById("appFrame"))return;}
     const frame=document.getElementById("appFrame");if(!frame)return;
-    const inject=()=>{try{const doc=frame.contentDocument;if(!doc?.getElementById("printBtn"))return false;let script=doc.getElementById("cwsBwsA3PrintFinalScript");if(script&&script.src.includes(`v=${VERSION}`))return true;if(script)script.remove();script=doc.createElement("script");script.id="cwsBwsA3PrintFinalScript";script.src=SCRIPT_URL;doc.head.appendChild(script);return true;}catch(_){return false;}};
-    frame.addEventListener("load",()=>setTimeout(inject,80));setTimeout(inject,80);
+    const go=()=>inject(frame);
+    frame.addEventListener("load",()=>setTimeout(go,80));setTimeout(go,80);
+    let tries=0;const timer=setInterval(()=>{if(go()||++tries>80)clearInterval(timer);},300);
   }
 
-  document.readyState==="loading"?document.addEventListener("DOMContentLoaded",boot):boot();
+  document.readyState==="loading"?document.addEventListener("DOMContentLoaded",boot,{once:true}):boot();
 })();
