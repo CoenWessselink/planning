@@ -248,7 +248,7 @@ const UI = (() => {
   // refresh after a filter/render, using stable record keys in data-cws-row-key.
   const tableSelections = new WeakMap();
   const attachTableSelection = ({ table, toolbarHost=null, getAllKeys=null, getRowLabel=null,
-    getExportRows=null, filename='selectie.csv', onEdit=null, editLabel='Rij bewerken', onDelete=null, deleteLabel='Alleen deze rij verwijderen…', onDeleteMany=null } = {}) => {
+    getExportRows=null, filename='selectie.csv', onEdit=null, editLabel='Rij bewerken', onDelete=null, deleteLabel='Alleen deze rij verwijderen…', onDeleteMany=null, outsideSelectionLabel='buiten filter' } = {}) => {
     if (!table) return null;
     if (tableSelections.has(table)) return tableSelections.get(table);
     if (!document.querySelector('link[data-cws-table-interactions]')) {
@@ -303,7 +303,7 @@ const UI = (() => {
         all.setAttribute('aria-label', all.checked ? 'Zichtbare rijen deselecteren' : 'Zichtbare rijen selecteren');
       }
       const hidden = keys().filter(key => !visibleKeys.has(key)).length;
-      bar.querySelector('.cws-selection-count').textContent = `${selected.size} geselecteerd${hidden ? ` · ${hidden} buiten filter` : ''}`;
+      bar.querySelector('.cws-selection-count').textContent = `${selected.size} geselecteerd${hidden ? ` · ${hidden} ${outsideSelectionLabel}` : ''}`;
       bar.classList.toggle('has-selection', selected.size > 0);
       bar.querySelectorAll('[data-selection-action]').forEach(button => {
         button.disabled = button.dataset.selectionAction === 'visible' ? !shown.length : !selected.size;
