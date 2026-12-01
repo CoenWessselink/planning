@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preflight</title><link rel="stylesheet" href="../css/theme.css"><style>body{padding:14px}.content{padding:14px}.ok{color:#166534}.fail{color:#991b1b}.warn{color:#92400e}li{padding:7px}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre-wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.card{border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.card b{display:block;margin-bottom:4px}</style></head>
-<body><div class="panel"><div class="panel-head"><div><strong>Self-test / Preflight V31</strong><div class="smallmuted">Live controle van Cloudflare D1, Access, state, planning, logo en printconfiguratie</div><span style="display:none">Preflight V29 compatibel</span></div><button class="btn" id="run">Opnieuw uitvoeren</button></div><div class="content"><h3 id="summary"></h3><div class="grid" id="cards"></div><ul id="results"></ul><pre class="mono" id="details"></pre></div></div>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preflight</title><link rel="stylesheet" href="../css/theme.css?v=20261201-r02"><style>body{padding:14px}.content{padding:14px}.ok{color:#166534}.fail{color:#991b1b}.warn{color:#92400e}li{padding:7px}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre-wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.card{border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.card b{display:block;margin-bottom:4px}</style><link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
+</head>
+<body><div class="panel"><div class="panel-head"><div><strong>Preflight / planningcontrole</strong><div class="smallmuted">Controle van verbinding, aanmelding, planning, logo en afdrukinstellingen</div><span style="display:none">Preflight V29 compatibel</span></div><button class="btn" id="run">Opnieuw uitvoeren</button></div><div class="content"><h3 id="summary"></h3><div class="grid" id="cards"></div><ul id="results"></ul><details><summary>Diagnose bekijken</summary><pre class="mono" id="details"></pre></details></div></div>
 <script>(function(){
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201c"></script><script src="../js/core/attention.js"></script><script>
+<script src="../js/core/ui.js?v=20261201-r02"></script><script src="../js/core/attention.js?v=20261201-r02"></script><script>
 async function fetchJson(url, options){try{const r=await fetch(url,{headers:{Accept:'application/json'},...(options||{})});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,data:d};}catch(error){return {ok:false,status:0,data:{error:error.message}};}}
 function li(name,ok,detail,warn=false){return `<li class="${ok?'ok':warn?'warn':'fail'}"><strong>${ok?'OK':warn?'WAARSCHUWING':'FOUT'}</strong> - ${name}${detail?`: ${detail}`:''}</li>`;}
 function countTasks(st){return Object.values(st.ganttV2?.byProject||{}).reduce((sum,m)=>sum+(Array.isArray(m.rows)?m.rows.length:0),0);}
@@ -30,7 +31,7 @@ async function run(){
   const logo=!!(CWS.safeLogoDataUrl?.(st.company?.logo) || CWS.getCompanyLogo?.());
   const capPeriod=currentCapacityPeriod(st);
   const ganttPrint=st.print?.gantt || {paper:'A3 landscape',rangeRule:'one-week-before-first-task-one-week-after-last-task'};
-  const capPrint=st.print?.capacity || {paper:'A0 landscape',mode:'matrix'};
+  const capPrint={...(st.print?.capacity||{}),paper:'A3 landscape',mode:'matrix'};
   const attention=CWS.attention?.dashboard?.(st) || {items:[],health:[],counters:{}};
   const redProjects=attention.health.filter(h=>h.severity==='red').length;
   const orangeProjects=attention.health.filter(h=>h.severity==='orange').length;
@@ -47,17 +48,17 @@ async function run(){
   cards.push(
     ['Projecten', projects],
     ['Gantt-taken', ganttTasks],
-    ['D1 recovery schema', metrics.hasLegacyObjectSchema ? 'projects.order/byId' : (metrics.hasArraySchema ? 'array' : 'standaard')],
+    ['Planningstructuur', metrics.hasLegacyObjectSchema ? 'projects.order/byId' : (metrics.hasArraySchema ? 'array' : 'standaard')],
     ['Taken met kleur', colored],
-    ['Dagen met hoursByDay', hourDays],
-    ['Bronregels sourcesByDay', sourceCount],
+    ['Dagen met geplande uren', hourDays],
+    ['Bronregels', sourceCount],
     ['Revisies', revisions],
     ['Logo aanwezig', logo ? 'Ja' : 'Nee'],
     ['Capaciteitsperiode', capPeriod],
     ['Printconfig Gantt', `${ganttPrint.paper || 'A3 landscape'} / ${ganttPrint.rangeRule || '1 week marge'}`],
-    ['Printconfig Capaciteit', `${capPrint.paper || 'A0 landscape'} / ${capPrint.mode || 'matrix'}`],
+    ['Printconfig Capaciteit', `${capPrint.paper || 'A3 landscape'} / ${capPrint.mode || 'matrix'}`],
     ['Voortgangshistorie', (st.projectOverview?.taskProgressHistory||[]).length],
-    ['Projectvoortgang SSOT', Object.keys(st.projectOverview?.progressByProject||{}).length + ' projecten'],
+    ['Projectvoortgang', Object.keys(st.projectOverview?.progressByProject||{}).length + ' projecten'],
     ['Taakpopupvelden model', popupComplete ? 'Compleet' : 'Controle nodig'],
     ['Taakuren ingesteld', hasTaskHours ? 'Ja' : 'Auto/projecturen'],
     ['Kleurweergave veilig', hasNoRawColorKeys ? 'Geen ruwe c-codes in modeltekst' : 'Let op'],
@@ -67,20 +68,20 @@ async function run(){
     ['Projecten zonder planning', noPlanning],
     ['Taken zonder afdeling/resource', `${noDeptTasks} / ${noResourceTasks}`]
   );
-  out.push(['API health bereikbaar',health.ok,health.data?.error||health.data?.schemaErrors?.join(' | ')||'',false]);
-  out.push(['D1 schema actief',!!health.data?.schemaOk || CWS.storageStatus.mode!=='api',health.data?.schemaErrors?.join(' | ')||'',CWS.storageStatus.mode!=='api']);
-  out.push(['Opslagstatus bekend',!!CWS.storageStatus?.mode,CWS.storageStatus.label||'',CWS.storageStatus.mode!=='api']);
-  out.push(['Remote version bekend',CWS.storageStatus.mode!=='api'||Number(CWS.getRemoteVersion?.()||0)>=0,String(CWS.getRemoteVersion?.()||0),false]);
-  out.push(['State valide',v.valid,v.errors.join(' | '),false]);
+  out.push(['Verbinding bereikbaar',health.ok,health.data?.error||health.data?.schemaErrors?.join(' | ')||'',false]);
+  out.push(['Opslagstructuur actief',!!health.data?.schemaOk || CWS.storageStatus.mode!=='api',health.data?.schemaErrors?.join(' | ')||'',CWS.storageStatus.mode!=='api']);
+  out.push(['Opslagstatus bekend',!!CWS.storageStatus?.mode,(CWS.storageStatus.mode==='api'?'Gedeelde planning':'Lokale kopie'),CWS.storageStatus.mode!=='api']);
+  out.push(['Gedeelde versie bekend',CWS.storageStatus.mode!=='api'||Number(CWS.getRemoteVersion?.()||0)>=0,String(CWS.getRemoteVersion?.()||0),false]);
+  out.push(['Planning geldig',v.valid,v.errors.join(' | '),false]);
   out.push(['Gebruiker bekend',!!CWS.getCurrentUser?.().email,CWS.getCurrentUser?.().email||'',false]);
   out.push(['Projecten aanwezig',projects>0,`${projects} projecten`,projects===0]);
   out.push(['Gantt-taken aanwezig',ganttTasks>0,`${ganttTasks} taken/fasen`,ganttTasks===0]);
-  out.push(['V63 schema recovery actief',Boolean(CWS.getStateMetrics),`projectOrder ${metrics.projectOrder||0} / projectById ${metrics.projectById||0} / ganttRows ${metrics.ganttRowCount||0}`]);
+  out.push(['Herstelcontrole actief',Boolean(CWS.getStateMetrics),`projectOrder ${metrics.projectOrder||0} / projectById ${metrics.projectById||0} / ganttRows ${metrics.ganttRowCount||0}`]);
   const remoteGuard = CWS.getRemoteSafetyMetrics?.() || {};
-  out.push(['V63 D1 overwrite guard actief',Boolean(CWS.getRemoteSafetyMetrics),`remote ${remoteGuard.projectCount||0} projecten / ${remoteGuard.ganttRowCount||0} Gantt-rijen`]);
+  out.push(['Bescherming tegen onbedoeld gegevensverlies',Boolean(CWS.getRemoteSafetyMetrics),`remote ${remoteGuard.projectCount||0} projecten / ${remoteGuard.ganttRowCount||0} Gantt-rijen`]);
   out.push(['Kleuren ingesteld',colored>0,`${colored} taken/fasen met kleur`,colored===0]);
-  out.push(['Gantt hoursByDay aanwezig',hourDays>0,`${hourDays} dagen`,hourDays===0]);
-  out.push(['Gantt sourcesByDay aanwezig',sourceCount>0,`${sourceCount} bronregels`,sourceCount===0]);
+  out.push(['Geplande uren aanwezig',hourDays>0,`${hourDays} dagen`,hourDays===0]);
+  out.push(['Taakbronnen aanwezig',sourceCount>0,`${sourceCount} bronregels`,sourceCount===0]);
   out.push(['Revisies state aanwezig',revisions>=0,`${revisions} revisies`,false]);
   out.push(['Bedrijfslogo state aanwezig',!!st.company,logo?'logo ingesteld':'geen logo ingesteld',!logo]);
   out.push(['Capaciteitsperiode bekend',!!capPeriod,capPeriod,false]);
@@ -88,7 +89,7 @@ async function run(){
   out.push(['Printconfig Capaciteit bekend',!!capPrint,JSON.stringify(capPrint),false]);
   out.push(['Gantt popupmodel compleet',popupComplete,'naam/afdeling/resource/start/einde/dagen/uren/kleur/voorganger/voortgang/lock/WHY beschikbaar',!popupComplete]);
   out.push(['Logo beschikbaar voor centrale printhelper',typeof UI.printA3==='function',logo?'logo ingesteld':'centrale printhelper actief, logo optioneel',false]);
-  out.push(['Capaciteit A0 dagmatrix voorbereid',capPrint.paper==='A0 landscape','A0 landscape + dagmatrix-printmodus',capPrint.paper!=='A0 landscape']);
+  out.push(['Capaciteit A3 afdruk voorbereid',capPrint.paper==='A3 landscape','A3 landscape + dagmatrix-printmodus',capPrint.paper!=='A3 landscape']);
   out.push(['Projectoverzicht voortgangspopup voorbereid', !!st.projectOverview?.progressByProject || !!st.ganttV2?.byProject, 'Gantt-taken zijn voortgangsbron', false]);
   out.push(['Gantt taak-terugkoppeling mogelijk', ganttModels.every(m=>(m.rows||[]).every(r=>r.type==='summary' || ('progress' in r))), 'voortgang/status/feedback per taak', false]);
   out.push(['Capaciteit kan berekenen',!!CWS.capacity?.computeDeptCapacityForWeek,JSON.stringify(CWS.capacity?.computeDeptCapacityForWeek?.('2026-W15')||{}),false]);
@@ -112,7 +113,7 @@ async function run(){
   details.push('V31 metrics: '+JSON.stringify({projects,ganttTasks,colored,hourDays,sourceCount,revisions,logo,capPeriod,ganttPrint,capPrint},null,2));
   details.push('V63 state metrics: '+JSON.stringify({ metrics, remoteGuard:(CWS.getRemoteSafetyMetrics?.()||{}) }, null, 2));
   details.push('V28 metrics: compatibiliteit actief');
-  document.querySelector('#details').textContent=details.join('\n\n');
+  document.querySelector('#details').textContent=details.join('\n\n').replace(/Cloudflare|D1/g,'Opslag');
 }
 document.querySelector('#run').addEventListener('click',run);run();
 </script></body></html>

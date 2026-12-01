@@ -5,6 +5,7 @@ window.CWS = window.CWS || {};
   const KEY_GLOBAL = "cws.state.snapshot.v12";
   const KEY_TENANT = "tenant:default:cws.state.snapshot.v12";
   const KEY_BACKUP = "tenant:default:cws.state.snapshot.v12.backup";
+  const KEY_PENDING_BASE = "tenant:default:cws.pending-base.r02";
   const LEGACY_STATE_KEYS = ["cws.state.snapshot.v11", "cws.state.snapshot", "cwsPlanningState", "cws.state", "cws.planning.state"];
   
   const V74_GANTT_DRAG_RESIZE_FREEZE_FIX_MARKER = "v74-gantt-drag-resize-freeze-fix";
@@ -207,7 +208,7 @@ window.CWS = window.CWS || {};
     gantt: { hoursByDay:{}, sourcesByDay:{} },
     templates: { taskSets: [ { id:"default", name:"Standaard", phases:[] } ] },
     company: { name:"Tasche Staalbouw", logo:null },
-    print: { gantt:{ paper:"A3 landscape", rangeRule:"one-week-before-first-task-one-week-after-last-task" }, capacity:{ paper:"A0 landscape", mode:"matrix" } },
+    print: { gantt:{ paper:"A3 landscape", rangeRule:"one-week-before-first-task-one-week-after-last-task" }, capacity:{ paper:"A3 landscape", mode:"matrix" } },
 
     settings: {
       activeSection: "Accountinformatie",
@@ -419,6 +420,7 @@ window.CWS = window.CWS || {};
   let remoteSafetySnapshot = { projectCount:0, ganttRowCount:0, bytes:0, version:0, loadedAt:null };
 
   const protectAgainstCatastrophicOverwrite = (snapshot, reason="save") => {
+    if(window.CWS_ProjectLifecycleModel?.isRecoverableRemoval(remoteBaseSnapshot, snapshot)) return true;
     const local = stateMetrics(snapshot);
     const remote = remoteSafetySnapshot || {};
     const remoteProjects = Number(remote.projectCount || 0);
@@ -931,6 +933,26 @@ window.CWS = window.CWS || {};
     st.print.gantt = st.print.gantt && typeof st.print.gantt === "object" ? st.print.gantt : { paper:"A3 landscape", rangeRule:"one-week-before-first-task-one-week-after-last-task" };
     st.print.capacity = st.print.capacity && typeof st.print.capacity === "object" ? st.print.capacity : { paper:"A0 landscape", mode:"matrix" };
     syncDepartments(st);
+    // Derive displayed project totals in memory. Loading a project list must
+    // never schedule a save just to refresh this projection of the source rows.
+    const projectHours = new Map();
+    st.projects.deptHours.forEach(row => {
+      const projectId = String(row.projectId || row.project || '').trim();
+      if(!st.projects.byId[projectId]) return;
+      const rawDepartment = String(row.deptId || row.department || row.dept || '').trim();
+      const departmentId = resolveDepartment(rawDepartment, st) || rawDepartment;
+      const amount = Number(String(row.hours ?? row.uren ?? '').replace(',', '.'));
+      const hours = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+      const totals = projectHours.get(projectId) || { total:0, byDepartment:{} };
+      totals.total += hours;
+      if(departmentId) totals.byDepartment[departmentId] = (totals.byDepartment[departmentId] || 0) + hours;
+      projectHours.set(projectId, totals);
+    });
+    projectHours.forEach((totals, projectId) => {
+      const project = st.projects.byId[projectId];
+      project.needHours = totals.total;
+      project.deptHours = { ...Object.fromEntries(st.departments.order.map(id => [id, 0])), ...totals.byDepartment };
+    });
     st.allocations = st.allocations || { byWeek:{} };
     st.allocations.byWeek = st.allocations.byWeek && typeof st.allocations.byWeek === "object" ? st.allocations.byWeek : {};
     st.tasks = st.tasks || { byProject:{} };
@@ -1064,6 +1086,28 @@ window.CWS = window.CWS || {};
   let deferredPersistenceTimer = null;
   let privilegedMutation = false;
   let currentUser = { email:"Identiteit laden...", role:state.user?.role || "admin" };
+  const isScopedDepartmentUser = () => currentUser.role === "afdelingsplanner";
+  const departmentPlanningValues = candidate => ({
+    planningAssignments:deepClone(candidate?.planningAssignments || []),
+    allocations:{byWeek:deepClone(candidate?.allocations?.byWeek || {})},
+    capacity:{availabilityOverrides:deepClone(candidate?.capacity?.availabilityOverrides || {})}
+  });
+  const createDepartmentRemoteSnapshot = (candidate, base=remoteBaseSnapshot) => {
+    if(!base){
+      const error=new Error("De oorspronkelijke gedeelde planning ontbreekt. Laad deze opnieuw voordat u opslaat.");
+      error.cwsGuard="department-scope-base-required";
+      throw error;
+    }
+    // Keep the exact server document outside the three writable branches. The
+    // browser normalizes legacy state for display; those defaults are not grants
+    // to change projects, catalogues or Gantt data on a department-scoped save.
+    const snapshot=deepClone(base), values=departmentPlanningValues(candidate);
+    snapshot.planningAssignments=values.planningAssignments;
+    snapshot.allocations={...(snapshot.allocations || {}),byWeek:values.allocations.byWeek};
+    snapshot.capacity={...(snapshot.capacity || {}),availabilityOverrides:values.capacity.availabilityOverrides};
+    if(candidate?.capacity?.updatedAt!==undefined)snapshot.capacity.updatedAt=candidate.capacity.updatedAt;
+    return snapshot;
+  };
   let remoteVersion = 0;
   let initPromise = null;
   let initStarted = false;
@@ -1142,9 +1186,13 @@ window.CWS = window.CWS || {};
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(`${label} timeout after ${timeoutMs}ms`), timeoutMs);
     try{
-      return await fetch(url, { ...options, signal:controller.signal });
+      const response=await fetch(url, { ...options, signal:controller.signal });
+      // Keep the deadline active until the entire body arrives: headers alone are
+      // not a completed load and must never leave the startup screen hanging.
+      const body=await response.arrayBuffer();
+      return new Response([204,205,304].includes(response.status)?null:body,{status:response.status,statusText:response.statusText,headers:response.headers});
     }catch(error){
-      if(error?.name === "AbortError" || String(error?.message || "").includes("timeout")){
+      if(controller.signal.aborted || error?.name === "AbortError" || String(error?.message || "").includes("timeout")){
         const timeout = new Error(`${label} duurt te lang (${timeoutMs} ms).`);
         timeout.name = "CWSFetchTimeout";
         timeout.cwsTimeout = true;
@@ -1229,7 +1277,7 @@ window.CWS = window.CWS || {};
         storageStatus.identityPresent = true;
         storageStatus.identityEmail = data.email || null;
         storageStatus.accessMissing = false;
-        if(data.email) currentUser = { email:data.email, role:data.role || currentUser.role || "viewer" };
+        if(data.email) currentUser = { email:data.email, displayName:data.displayName || "", role:data.role || currentUser.role || "viewer", departmentIds:Array.isArray(data.departmentIds)?data.departmentIds.map(String):[] };
         if(!storageStatus.bootReady) markBootPhase("identity-ready");
         notify();
         return data;
@@ -1249,7 +1297,7 @@ window.CWS = window.CWS || {};
       // wrapper object and solves the remaining 1102/503 state-load failures.
       if(!background) markBootPhase("remote-state-loading");
       const bootTest = runtimeInfo().isLocal ? String(new URLSearchParams(location?.search || "").get("bootTest") || "") : "";
-      const stateUrl = `${API_STATE}?payload=raw-state&chunks=auto${bootTest ? `&bootTest=${encodeURIComponent(bootTest)}` : ""}`;
+      const stateUrl = `${API_STATE}?payload=raw-state${bootTest ? `&bootTest=${encodeURIComponent(bootTest)}` : ""}`;
       const response = await fetchWithTimeout(stateUrl, {
         headers:{
           "Accept":"application/json",
@@ -1312,6 +1360,7 @@ window.CWS = window.CWS || {};
           email:response.headers.get("X-CWS-User-Email") || null,
           displayName:response.headers.get("X-CWS-User-Display-Name") || "",
           role:response.headers.get("X-CWS-User-Role") || "viewer",
+          departmentIds:(()=>{try{const ids=JSON.parse(response.headers.get("X-CWS-User-Departments")||"[]");return Array.isArray(ids)?ids.map(String):[];}catch(_){return [];}})(),
           active:true
         },
         v60:{ rawStateResponse:true },
@@ -1327,7 +1376,7 @@ window.CWS = window.CWS || {};
       }
       const reason = String(options.reason || "state-save");
       const intentionalDestructive = reason === "reset-demo" || reason.startsWith("import:") || /restore|recovery|repair/i.test(reason);
-      const remoteSnapshot = createRemoteSaveSnapshot(snapshot);
+      const remoteSnapshot = isScopedDepartmentUser() ? createDepartmentRemoteSnapshot(snapshot) : createRemoteSaveSnapshot(snapshot);
       if(!intentionalDestructive) protectAgainstCatastrophicOverwrite(remoteSnapshot, "remote save");
       // V82: send a pruned remote projection. The Worker stores large states in
       // D1 chunks, while transient UI/diagnostic data stays local only.
@@ -1378,7 +1427,7 @@ window.CWS = window.CWS || {};
       remoteVersion = Number(data.version || remoteVersion);
       storageStatus.remoteVersion = remoteVersion;
       remoteBaseSnapshot = deepClone(remoteSnapshot);
-      storageStatus.label = data?.v82?.chunked ? "Cloudflare D1 - gedeelde planning" : "Cloudflare D1 - gedeelde planning";
+      storageStatus.label = data?.v82?.chunked ? "Gedeelde planning" : "Gedeelde planning";
       storageStatus.lastRemoteBytes = data?.bytes || remoteSnapshotBytes(snapshot);
       storageStatus.lastRemoteChunked = Boolean(data?.v82?.chunked);
       storageStatus.lastRemoteChunkCount = Number(data?.v82?.chunkCount || 0);
@@ -1386,7 +1435,7 @@ window.CWS = window.CWS || {};
     },
     async reset(){
       if(storageStatus.mode !== "api") return { ok:true, local:true };
-      if(storageStatus.stateSource !== "remote-d1") throw new Error("Reset geblokkeerd: D1 is niet de actieve gegevensbron.");
+      if(storageStatus.stateSource !== "remote-d1") throw new Error("Reset geblokkeerd: de gedeelde planning is niet bereikbaar.");
       const response = await fetchWithTimeout(API_STATE_RESET, {
         method:"POST",
         headers:{
@@ -1434,14 +1483,17 @@ window.CWS = window.CWS || {};
   );
 
   const samePlanning = (left, right) => Boolean(window.CWS_StateConflict) &&
-    window.CWS_StateConflict.equal(window.CWS_StateConflict.project(left), window.CWS_StateConflict.project(right));
+    window.CWS_StateConflict.equal(
+      isScopedDepartmentUser() ? departmentPlanningValues(left) : window.CWS_StateConflict.project(left),
+      isScopedDepartmentUser() ? departmentPlanningValues(right) : window.CWS_StateConflict.project(right)
+    );
 
   const handleRemoteSaveError = (error) => {
     storageStatus.unsynced = true;
     storageStatus.lastError = error.message;
     storageStatus.lastErrorCode = error.code || error.cwsGuard || null;
     if(error.cwsGuard === "v63-catastrophic-overwrite" || error.cwsGuard === "v72-validation-guard"){
-      storageStatus.label = "D1 beveiligd - demo/lege overwrite geblokkeerd";
+      storageStatus.label = "Herstelbeveiliging actief";
       storageAdapter.audit("save_guard_blocked", {
         message:error.message,
         remoteMetrics:error.remoteMetrics || remoteSafetySnapshot,
@@ -1450,7 +1502,7 @@ window.CWS = window.CWS || {};
       try{ window.UI?.toast?.(error.message); }catch(_){}
     }else if(isVersionConflict(error)){
       clearRemoteSaveRetry();
-      storageStatus.label = "D1 conflict - herladen nodig";
+      storageStatus.label = "Verschil beoordelen";
       storageStatus.conflictActionRequired = true;
       storageStatus.conflictCurrentVersion = error.currentVersion || null;
       storageStatus.conflictAt = new Date().toISOString();
@@ -1475,10 +1527,10 @@ window.CWS = window.CWS || {};
     storageStatus.remoteSaveRetryAttempt = remoteSaveRetryAttempt;
     storageStatus.remoteSaveRetryAt = retryAt;
     storageStatus.remoteSaveLastTransientError = error.message;
-    storageStatus.label = "Lokaal veilig - D1 sync opnieuw gepland";
+    storageStatus.label = "Lokaal bewaard — opslaan wordt opnieuw geprobeerd";
     recordWarning(`D1 sync tijdelijk uitgesteld; automatische retry gepland (${error.message}).`);
     if(remoteSaveRetryAttempt === 1){
-      try{ window.UI?.toast?.("Wijzigingen lokaal veilig bewaard. D1 synchroniseert automatisch opnieuw."); }catch(_){}
+      try{ window.UI?.toast?.("Wijzigingen lokaal bewaard. Opslaan wordt automatisch opnieuw geprobeerd."); }catch(_){}
     }
     remoteSaveRetryTimer = setTimeout(() => {
       remoteSaveRetryTimer = null;
@@ -1504,7 +1556,7 @@ window.CWS = window.CWS || {};
       remoteBaseSnapshot = deepClone(snapshot);
     }else{
       const result = await storageAdapter.save(snapshot, { reason });
-      if(result?.local || !result?.ok) throw new Error("D1 heeft deze wijziging niet bevestigd.");
+      if(result?.local || !result?.ok) throw new Error("De gedeelde opslag heeft deze wijziging niet bevestigd.");
     }
     clearRemoteSaveRetry();
     // The response confirms the sent snapshot, never edits made while awaiting it.
@@ -1686,7 +1738,7 @@ window.CWS = window.CWS || {};
 
   const retryRemoteSave = (reason="manual-conflict-retry") => {
     if(storageStatus.stateSource !== "remote-d1"){
-      try{ window.UI?.toast?.("Opnieuw opslaan kan alleen wanneer D1 actief is."); }catch(_){}
+      try{ window.UI?.toast?.("Maak eerst verbinding met de gedeelde planning om opnieuw op te slaan."); }catch(_){}
       return false;
     }
     if(conflictRetryPromise) return conflictRetryPromise;
@@ -1713,12 +1765,15 @@ window.CWS = window.CWS || {};
         if(!remote.exists || !remote.state || remote.version < remoteVersion){
           throw new Error("Actuele serverstate ontbreekt of is ouder dan de geladen versie; samenvoegen geblokkeerd.");
         }
+        const incomingRaw = deepClone(remote.state);
         const incoming = normalizeState(deepClone(remote.state));
         if(!stateIsValidRemoteDocument(incoming)) throw new Error("Actuele serverstate is ongeldig; samenvoegen geblokkeerd.");
         if(!await preserveConflictSnapshot("before-conflict-merge")) return false;
         // Read live state AFTER both GET and backup: preserve edits made during
         // either asynchronous operation, including an IndexedDB quota fallback.
-        const merged = window.CWS_StateConflict.merge(remoteBaseSnapshot, state, incoming);
+        const merged = isScopedDepartmentUser()
+          ? window.CWS_StateConflict.merge(...[remoteBaseSnapshot,state,incomingRaw].map(departmentPlanningValues))
+          : window.CWS_StateConflict.merge(remoteBaseSnapshot, state, incoming);
         if(!merged.ok){
           storageStatus.conflictFields = merged.conflicts;
           storageStatus.conflictCurrentVersion = remote.version;
@@ -1726,13 +1781,17 @@ window.CWS = window.CWS || {};
           storageStatus.label = "Niet opgeslagen - wijzigingen overlappen";
           return false;
         }
-        const candidate = normalizeState(merged.state);
+        const candidate = normalizeState(isScopedDepartmentUser() ? createDepartmentRemoteSnapshot(merged.state,incomingRaw) : merged.state);
+        if(isScopedDepartmentUser()){
+          candidate.user={...(state.user || {}),...currentUser};
+          candidate.ui=deepClone(state.ui || {});
+        }
         rebuildGanttHoursByDay(candidate);
         const validation = validateState(candidate);
         if(!validation.valid) throw new Error(`Samengevoegde planning ongeldig: ${validation.errors[0]}`);
         // Advance the CAS base only together with the verified merged document.
         state = candidate;
-        remoteBaseSnapshot = createRemoteSaveSnapshot(incoming);
+        remoteBaseSnapshot = isScopedDepartmentUser() ? incomingRaw : createRemoteSaveSnapshot(incoming);
         remoteVersion = remote.version;
         storageStatus.remoteVersion = remote.version;
         remoteSafetySnapshot = { ...stateMetrics(incoming), version:remote.version, bytes:remote.bytes, loadedAt:new Date().toISOString() };
@@ -1772,7 +1831,7 @@ window.CWS = window.CWS || {};
       notify();
       return false;
     }
-    try{ window.location.reload(); }catch(_){}
+    try{sessionStorage.setItem("cws.load-server-once.r02","1");window.location.reload();}catch(_){}
     return true;
   };
 
@@ -1849,8 +1908,8 @@ window.CWS = window.CWS || {};
     });
     const m = stateMetrics(st);
     const recoveryLock = (()=>{ try{ return JSON.parse(localStorage.getItem(V68_LOCK_KEY)||"null"); }catch(_){ return null; } })();
-    if(!options.allowDestructive && recoveryLock?.locked && m.projectCount < Number(recoveryLock.minProjects || 20)){
-      errors.push(`V68 recovery-lock: opslaan geweigerd omdat state ${m.projectCount} projecten bevat en lock minimaal ${recoveryLock.minProjects} verwacht.`);
+    if(!options.allowDestructive && recoveryLock?.locked && (m.projectCount + (window.CWS_ProjectLifecycleModel?.recoverableProjectCount(st) || 0)) < Number(recoveryLock.minProjects || 20)){
+      errors.push(`Opslaan geblokkeerd: er zijn ${m.projectCount} actieve projecten en onvoldoende herstelbare projecten. Er worden minimaal ${recoveryLock.minProjects} projecten verwacht.`);
     }
     const diagnostics = collectGanttDiagnostics(st);
     lastValidation = { valid:errors.length === 0, errors, warnings, diagnostics, blockingErrors:errors };
@@ -1943,8 +2002,9 @@ window.CWS = window.CWS || {};
     state.meta.dirty = pending;
     state.meta.lastSuccessfulRemoteVersion = remoteVersion;
     state.meta.lastSuccessfulSaveAt = storageStatus.lastSuccessfulSaveAt;
+    try{if(pending&&confirmed)safeSetLocalItem(KEY_PENDING_BASE,JSON.stringify({version:remoteVersion,state:confirmed}));else localStorage.removeItem(KEY_PENDING_BASE);}catch(_){}
     if(confirmed) rememberLastGoodSnapshot(confirmed, label);
-    storageStatus.label = pending ? "Opslaan ingepland" : "Cloudflare D1 - gedeelde planning";
+    storageStatus.label = pending ? "Opslaan ingepland" : "Gedeelde planning";
     appendAudit(state, "last_good_snapshot_created", {
       label,
       remoteVersion,
@@ -1971,6 +2031,10 @@ window.CWS = window.CWS || {};
       return false;
     }
     try{
+      state.meta=state.meta||{};state.meta.dirty=true;
+      if(storageStatus.mode==="api" && remoteBaseSnapshot){
+        try{if(!localStorage.getItem(KEY_PENDING_BASE))safeSetLocalItem(KEY_PENDING_BASE,JSON.stringify({version:remoteVersion,state:remoteBaseSnapshot}));}catch(_){}
+      }
       rememberLastGoodSnapshot(state, "before-save");
       writeLocalSnapshot(state);
       lastUserActionAt = new Date().toISOString();
@@ -2024,6 +2088,12 @@ window.CWS = window.CWS || {};
   const viewerBlocked = (before, next) => {
     if(privilegedMutation || state.user?.role !== "viewer") return false;
     return JSON.stringify(tenantProjection(before)) !== JSON.stringify(tenantProjection(next));
+  };
+
+  const setUi = (mutator) => {
+    if(storageStatus.booting) return state;
+    const ui=deepClone(state.ui || {});mutator(ui);
+    state={...state,ui};notify();return state;
   };
 
   const setState = (mutator, options={}) => {
@@ -2165,7 +2235,7 @@ window.CWS = window.CWS || {};
     if(deferPersistence){
       scheduleDeferredPersistence(action);
     }else{
-      save({ userAction:true, reason:action || "mutate" });
+      if(!save({ userAction:true, reason:action || "mutate" })){ state=before;undoStack.pop();return {ok:false,errors:["De wijziging kon niet veilig worden opgeslagen."],state}; }
     }
     notify();
     storageAdapter.audit(action, payloadMeta);
@@ -2877,6 +2947,12 @@ window.CWS = window.CWS || {};
     model.rows.forEach(row => {
       if(!row || row.type === "summary" || row.type === "phase") return;
       const sc = model.sched[row.id] || {};
+      if(row.milestone){
+        const date=sc.start || sc.end || isoDateUTC(new Date());
+        model.sched[row.id]={...sc,start:date,end:date,workdays:0};
+        row.duration=0;row.days=0;row.manualHours=0;row.hours=0;
+        return;
+      }
       if(options.preserveExplicitRange && sc.start && sc.end && sc.start <= sc.end){
         const explicitWorkdays = Math.max(
           1,
@@ -2934,7 +3010,7 @@ window.CWS = window.CWS || {};
       const rows = Array.isArray(model?.rows) ? model.rows : [];
       const sched = model?.sched || {};
       rows.forEach((row, index) => {
-        if(!row || row.type === "summary" || row.type === "phase") return;
+        if(!row || row.type === "summary" || row.type === "phase" || row.milestone) return;
         const sc = sched[row.id] || {};
         if(!sc.start || !sc.end) return;
         const dept = String(row.department || row.dept || row.afdeling || "(Geen)").trim() || "(Geen)";
@@ -3228,7 +3304,7 @@ window.CWS = window.CWS || {};
     if(a >= 0 && b > a){
       try{ return validateImportedObject(JSON.parse(unescapeSql(jsonish.slice(a,b+1)))); }catch(_e){}
     }
-    throw new Error("Geen bruikbare state_json gevonden. Upload/plak JSON of D1 SQL-export met app_state.state_json.");
+    throw new Error("Geen bruikbare state_json gevonden. Upload/plak een JSON- of SQL-export met app_state.state_json.");
   };
 
   const previewImport = (raw) => {
@@ -3380,6 +3456,7 @@ window.CWS = window.CWS || {};
     bootSnapshotTimer = setTimeout(() => {
       scheduleIdle(() => {
         try{
+          if(state.meta?.dirty || storageStatus.unsynced || !samePlanning(state,snapshot))return;
           const createdAt = new Date().toISOString();
           const metrics = stateMetrics(snapshot);
           const projected = createRemoteSaveSnapshot(snapshot);
@@ -3407,7 +3484,7 @@ window.CWS = window.CWS || {};
     const localMetrics = stateMetrics(candidate);
     const remoteProjectCount = Number(remoteMetrics.projectCount || 0);
     const remoteGanttRows = Number(remoteMetrics.ganttRowCount || 0);
-    if(localMetrics.projectCount <= remoteProjectCount && localMetrics.ganttRowCount <= remoteGanttRows) return false;
+    if(!candidate.meta?.dirty && localMetrics.projectCount <= remoteProjectCount && localMetrics.ganttRowCount <= remoteGanttRows) return false;
     try{
       const projected = createRemoteSaveSnapshot(candidate);
       const packed = {
@@ -3443,25 +3520,26 @@ window.CWS = window.CWS || {};
       try{
         const remote = await storageAdapter.load();
         if(remote?.user){
-          currentUser = { email:remote.user.email || "local-dev@cws.test", role:remote.user.role || "viewer" };
+          currentUser = { ...remote.user, email:remote.user.email || "local-dev@cws.test", role:remote.user.role || "viewer" };
         }
         remoteVersion = Number(remote?.version || 0);
         storageStatus.remoteVersion = remoteVersion;
         if(remote?.exists && remote.state && typeof remote.state === "object"){
           markBootPhase("normalizing-remote-state");
+          const rawRemoteSnapshot = isScopedDepartmentUser() ? deepClone(remote.state) : null;
           const incoming = normalizeState(remote.state);
           const incomingMetrics = stateMetrics(incoming);
           remoteSafetySnapshot = { ...incomingMetrics, bytes:Number(remote.bytes || 0), version:remoteVersion, loadedAt:new Date().toISOString() };
           if(stateHasBusinessData(incoming)){
             state = incoming;
-            remoteBaseSnapshot = createRemoteSaveSnapshot(incoming);
+            remoteBaseSnapshot = isScopedDepartmentUser() ? rawRemoteSnapshot : createRemoteSaveSnapshot(incoming);
             state.meta = state.meta || {};
             state.meta.v77BootLoadedFromD1 = true;
             state.meta.v77BootLoadedAt = new Date().toISOString();
             rememberLastGoodSnapshot(state, "remote-d1-load");
             writeLocalSnapshot(state);
             storageStatus.mode = "api";
-            storageStatus.label = `Cloudflare D1 - gedeelde planning (${remoteSafetySnapshot.projectCount} projecten)`;
+            storageStatus.label = `Gedeelde planning (${remoteSafetySnapshot.projectCount} projecten)`;
             storageStatus.lastError = null;
             storageStatus.unsynced = false;
             // V70 compatibility marker: storageStatus.unsynced = false; D1 legacy warnings are stored as liveValidationWarnings after hydration.
@@ -3478,7 +3556,7 @@ window.CWS = window.CWS || {};
       }catch(error){
         storageStatus.mode = "local";
         storageStatus.accessMissing = Boolean(error?.status === 401 || /Access-identiteit|401/.test(String(error?.message || "")));
-        storageStatus.label = runtimeInfo().isPreviewDeployment ? "Preview/fallback - D1 niet bereikbaar" : "D1 niet bereikbaar - lokale fallback";
+        storageStatus.label = runtimeInfo().isPreviewDeployment ? "Verbinding met de gedeelde planning niet beschikbaar" : "Gedeelde planning niet bereikbaar — lokale kopie";
         storageStatus.unsynced = true;
         storageStatus.lastError = error.message;
         if(stateHasBusinessData(state)){
@@ -3515,7 +3593,7 @@ window.CWS = window.CWS || {};
       const bootStarted = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
       const runtime = runtimeInfo();
       const localCandidate = state;
-      let repairCorruptD1FromLocalAfterBoot = false;
+      const explicitlyLoadServer=(()=>{try{const yes=sessionStorage.getItem("cws.load-server-once.r02")==="1";sessionStorage.removeItem("cws.load-server-once.r02");return yes;}catch(_){return false;}})();
       markBootPhase("booting", {
         booting:true,
         bootReady:false,
@@ -3527,8 +3605,8 @@ window.CWS = window.CWS || {};
       if(runtime.isLocal) currentUser = { email:"local-dev@cws.test", role:state.user?.role || "admin" };
 
       markBootPhase("identity-loading");
-      const identityPromise = storageAdapter.identity();
-      const healthPromise = storageAdapter.detect();
+      let identityPromise = null;
+      let healthPromise = null;
 
       try{
         markBootPhase("remote-state-loading");
@@ -3538,13 +3616,14 @@ window.CWS = window.CWS || {};
         storageStatus.remoteVersion = remoteVersion;
 
         if(remote?.user?.email){
-          currentUser = { email:remote.user.email, role:remote.user.role || "viewer" };
+          currentUser = { ...remote.user, email:remote.user.email, role:remote.user.role || "viewer" };
           storageStatus.identityPresent = true;
           storageStatus.identityEmail = remote.user.email;
           storageStatus.accessMissing = false;
         }
 
         if(remote?.exists && remote.state && typeof remote.state === "object"){
+          const rawRemoteSnapshot = isScopedDepartmentUser() ? deepClone(remote.state) : null;
           const incoming = normalizeState(remote.state);
           const incomingMetrics = stateMetrics(incoming);
           remoteSafetySnapshot = {
@@ -3558,42 +3637,27 @@ window.CWS = window.CWS || {};
           if(remoteStateValid){
             preserveLocalCandidateBeforeRemoteHydration(localCandidate, remoteSafetySnapshot);
             state = incoming;
-            remoteBaseSnapshot = createRemoteSaveSnapshot(incoming);
+            remoteBaseSnapshot = isScopedDepartmentUser() ? rawRemoteSnapshot : createRemoteSaveSnapshot(incoming);
             state.meta = state.meta || {};
             state.meta.v78BootLoadedFromD1 = true;
             state.meta.v78BootLoadedAt = new Date().toISOString();
             storageStatus.mode = "api";
             storageStatus.stateSource = "remote-d1";
             storageStatus.label = remoteSafetySnapshot.projectCount > 0
-              ? `Cloudflare D1 - gedeelde planning (${remoteSafetySnapshot.projectCount} projecten)`
-              : "Cloudflare D1 - nieuwe gedeelde planning";
+              ? `Gedeelde planning (${remoteSafetySnapshot.projectCount} projecten)`
+              : "Nieuwe gedeelde planning";
             storageStatus.lastError = null;
             storageStatus.unsynced = false;
             storageStatus.lastSuccessfulD1LoadAt = new Date().toISOString();
             scheduleBootSnapshotPersistence(state, "remote-d1-load");
             markBootPhase("remote-state-ready");
-          }else if(remote?.unrecoverableInvalidChunks && stateHasAuthoritativeBusinessData(localCandidate, { ...stateMetrics(localCandidate), bytes:remoteSnapshotBytes(localCandidate), version:localCandidate?.schemaVersion || 1 })){
-            markBootPhase("local-d1-corrupt-chunk-repair-scheduled");
-            state = normalizeState(deepClone(localCandidate));
-            const localMetrics = stateMetrics(state);
-            remoteSafetySnapshot = { projectCount:0, ganttRowCount:0, bytes:0, version:remoteVersion, loadedAt:new Date().toISOString(), corruptChunkVersion:remoteVersion };
-            storageStatus.mode = "api";
-            storageStatus.stateSource = "remote-d1";
-            storageStatus.label = `D1 chunk-set corrupt - herstel vanuit lokale data gepland (${localMetrics.projectCount} projecten)`;
-            storageStatus.unsynced = true;
-            storageStatus.d1Reachable = true;
-            storageStatus.d1UnrecoverableInvalidChunks = true;
-            storageStatus.d1CorruptChunkLocalRepairScheduled = true;
-            storageStatus.lastError = "D1 chunk-manifest is corrupt; lokale browserstate wordt gebruikt om D1 opnieuw te schrijven.";
-            recordWarning(storageStatus.lastError);
-            repairCorruptD1FromLocalAfterBoot = true;
           }else{
             markBootPhase("local-fallback-considered");
             storageStatus.mode = "local";
             storageStatus.stateSource = runtime.isLocal && /restored-d1|fixture/i.test(String(location?.search || "")) ? "fixture" : "local-fallback";
-            storageStatus.label = "D1-state ongeldig - lokale herstelmodus";
+            storageStatus.label = "Planning kon niet worden geladen — herstelmodus";
             storageStatus.unsynced = stateHasBusinessData(localCandidate);
-            storageStatus.lastError = "D1-state is structureel ongeldig; lokale data is niet automatisch naar D1 geschreven.";
+            storageStatus.lastError = "De gedeelde planning is ongeldig; uw lokale gegevens zijn behouden.";
             recordWarning(storageStatus.lastError);
             state = localCandidate;
           }
@@ -3608,7 +3672,7 @@ window.CWS = window.CWS || {};
           remoteSafetySnapshot = { ...emptyMetrics, bytes:0, version:remoteVersion, loadedAt:new Date().toISOString() };
           storageStatus.mode = "api";
           storageStatus.stateSource = "remote-d1";
-          storageStatus.label = "Cloudflare D1 - nieuwe gedeelde planning";
+          storageStatus.label = "Nieuwe gedeelde planning";
           storageStatus.unsynced = false;
           storageStatus.lastError = null;
           storageStatus.lastSuccessfulD1LoadAt = new Date().toISOString();
@@ -3621,12 +3685,31 @@ window.CWS = window.CWS || {};
         storageStatus.d1Reachable = false;
         storageStatus.accessMissing = Boolean(error?.status === 401 || /Access-identiteit|401/.test(String(error?.message || "")));
         storageStatus.stateSource = runtime.isLocal && /restored-d1|fixture/i.test(String(location?.search || "")) ? "fixture" : "local-fallback";
-        storageStatus.label = runtime.isPreviewDeployment ? "Preview/fallback - D1 niet bereikbaar" : "D1 niet bereikbaar - lokale fallback";
+        storageStatus.label = runtime.isPreviewDeployment ? "Verbinding met de gedeelde planning niet beschikbaar" : "Gedeelde planning niet bereikbaar — lokale kopie";
         storageStatus.unsynced = true;
         storageStatus.lastError = error.message;
         recordWarning(error.message);
         state = localCandidate;
         markBootPhase("local-fallback-considered");
+      }
+
+      // A reload cannot discard unconfirmed work just because the row count is
+      // unchanged. Keep it visible and recover the original CAS/merge basis.
+      if(storageStatus.mode==="api" && !explicitlyLoadServer && localCandidate.meta?.dirty &&
+        !samePlanning(localCandidate,state) && stateIsValidRemoteDocument(localCandidate)){
+        const savedBase=readStateFromLocalKey(KEY_PENDING_BASE);
+        state=localCandidate;
+        await preserveConflictSnapshot("pending-work-after-reload");
+        remoteBaseSnapshot=savedBase?.state && Number(savedBase.version)<=remoteVersion ? savedBase.state : null;
+        storageStatus.unsynced=true;
+        storageStatus.conflictActionRequired=true;
+        storageStatus.conflictCurrentVersion=remoteVersion;
+        storageStatus.pendingFromPreviousSession=true;
+        storageStatus.label="Eerder ingevoerde wijzigingen beoordelen";
+        storageStatus.lastError=remoteBaseSnapshot?"Eerder ingevoerde wijzigingen zijn behouden. Vergelijk ze met de actuele gedeelde planning.":"Eerder ingevoerde wijzigingen zijn behouden. De oorspronkelijke gedeelde versie ontbreekt; download uw wijzigingen voordat u de serverversie laadt.";
+      }else if(storageStatus.mode==="api"){
+        state.meta.dirty=false;
+        try{localStorage.removeItem(KEY_PENDING_BASE);}catch(_){}
       }
 
       // Local state was normalized by load(); remote state was normalized above.
@@ -3650,15 +3733,11 @@ window.CWS = window.CWS || {};
       markBootPhase("app-ready", { booting:false, bootReady:true, bootDurationMs:storageStatus.bootDurationMs });
       notify();
       schedulePostBootIntegrityCheck("after-app-ready");
-      if(repairCorruptD1FromLocalAfterBoot){
-        setTimeout(() => {
-          storageStatus.d1CorruptChunkLocalRepairAttempted = true;
-          flushRemoteSaveQueue("d1-corrupt-chunk-local-repair");
-        }, 1200);
-      }
 
-      void identityPromise;
-      void healthPromise;
+
+      if(!storageStatus.identityPresent) identityPromise=storageAdapter.identity();
+      scheduleIdle(()=>{ healthPromise=storageAdapter.detect(); }, 5000);
+      void identityPromise;void healthPromise;
       return {
         storage:{...storageStatus},
         user:{...currentUser},
@@ -3683,6 +3762,8 @@ window.CWS = window.CWS || {};
     init,
     getState,
     setState,
+    setUi,
+    reconnect: async () => ({ok:await loadServerVersion()}),
     mutate,
     undo,
     redo,
@@ -3794,7 +3875,7 @@ window.CWS = window.CWS || {};
       markRemoteSaveOk,
       fixtureMarker: V67_FIXTURE_MARKER
     },
-    getCurrentUser: () => ({ ...currentUser, name:state.user?.name || currentUser.email }),
+    getCurrentUser: () => ({ ...currentUser, name:currentUser.displayName || state.user?.name || currentUser.email }),
     subscribe,
     resetDemo,
     clearAll,

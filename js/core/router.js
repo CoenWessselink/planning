@@ -3,6 +3,27 @@ const Router = (() => {
   const V78_BOOT_ROUTER_MARKER = "v78-router-waits-for-state-ready";
   let requestedApp = "projecten";
   let routerReady = false;
+  let routeSequence = 0;
+  const contexts=new Map();
+  const scrollSelector=".table-wrap,.tablewrap,.gantt-left,.gantt-right,.gantt-wrap,.timeline-wrap,.matrix-wrap,.cp-scroll,.rep-right,.pb-right";
+  function captureContext(frame){
+    try{
+      const doc=frame?.contentDocument, app=frame?.dataset.loadedApp;
+      if(!doc?.body||!app||!doc.URL.includes(appFrames[app]))return;
+      contexts.set(app,{x:frame.contentWindow.scrollX,y:frame.contentWindow.scrollY,areas:Array.from(doc.querySelectorAll(scrollSelector)).map((node,index)=>({id:node.id,index,x:node.scrollLeft,y:node.scrollTop}))});
+    }catch(_){}
+  }
+  function restoreContext(frame,app,sequence){
+    const context=contexts.get(app);if(!context)return;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(sequence!==routeSequence||frame.dataset.loadedApp!==app)return;
+      try{
+        frame.contentWindow.scrollTo(context.x,context.y);
+        const doc=frame.contentDocument,nodes=Array.from(doc.querySelectorAll(scrollSelector));
+        context.areas.forEach(area=>{const node=area.id?doc.getElementById(area.id):nodes[area.index];if(node){node.scrollLeft=area.x;node.scrollTop=area.y;}});
+      }catch(_){}
+    }));
+  }
 
   const appFrames = {
     projecten: "layers/laag3_projecten.html",
@@ -87,28 +108,34 @@ const Router = (() => {
     const frame = document.getElementById("appFrame");
     if(!frame) return;
     frame.removeAttribute("src");
+    const safeText=String(message).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     frame.srcdoc = `<!doctype html><html lang="nl"><head><meta charset="utf-8"><style>
-      body{font-family:Arial,sans-serif;margin:0;padding:28px;color:#334155;background:#f8fafc}
-      .card{max-width:680px;margin:8vh auto;background:#fff;border:1px solid #dbe3ef;border-radius:14px;padding:24px;box-shadow:0 12px 35px rgba(15,23,42,.08)}
-      .bar{height:8px;border-radius:999px;background:linear-gradient(90deg,#e2e8f0,#2f6fbd,#e2e8f0);background-size:220% 100%;animation:load 1.4s linear infinite}
-      @keyframes load{to{background-position:-220% 0}}
-    </style></head><body><div class="card"><h2>${appToTitle[app] || "CWS Planning"}</h2><p>${message}</p><div class="bar"></div></div></body></html>`;
+      body{font-family:Arial,sans-serif;margin:0;color:#62758b;background:#f2f5f9;font-size:14px}
+      .loading{display:flex;align-items:center;gap:12px;padding:14px 0}.spinner{width:18px;height:18px;border:2px solid #d6e4ef;border-top-color:#176be8;border-radius:50%;animation:spin 1s linear infinite}
+      .skeleton{height:42px;border:1px solid #d6e4ef;border-bottom:0;background:#fff}.skeleton:first-of-type{background:#eaf0f6}.skeleton:last-of-type{border-bottom:1px solid #d6e4ef}
+      @keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
+    </style></head><body><div class="loading" role="status"><span class="spinner"></span>${safeText}</div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></body></html>`;
+
     setTitle(appToTitle[app] || "App");
   };
 
-  const commitRouteState = (app) => {
-    CWS.setState(s => {
-      s.ui.lastApp = app;
-      return s;
-    }, { userAction:false, reason:"router-ui-only", persistLocal:false });
-  };
+  const commitRouteState = (app) => { CWS.setUi(ui=>{ui.lastApp=app;}); };
 
   const renderApp = (app) => {
     const url = appFrames[app] || appFrames.projecten;
     const frame = document.getElementById("appFrame");
+    if(!frame)return;
+    captureContext(frame);
+    const sequence=++routeSequence;
     frame.removeAttribute("srcdoc");
     frame.dataset.activeApp = app;
-    frame.src = `${url}?app=${encodeURIComponent(app)}&r=${Date.now()}`;
+    frame.addEventListener("load",()=>{
+      if(sequence!==routeSequence)return;
+      try{if(!frame.contentDocument?.URL.includes(url))return;}catch(_){return;}
+      frame.dataset.loadedApp=app;
+      restoreContext(frame,app,sequence);
+    },{once:true});
+    frame.src = `${url}?app=${encodeURIComponent(app)}&v=20261201-r02`;
     setTitle(appToTitle[app] || "App");
     commitRouteState(app);
     CWS.recordRender?.();
@@ -131,7 +158,7 @@ const Router = (() => {
 
   const boot = () => {
     requestedApp = safeBootApp();
-    showLoading(requestedApp, "App-shell is klaar. D1-state en identiteit worden geladen...");
+    showLoading(requestedApp, "De actuele planning wordt geladen…");
     CWS.boot?.markShellReady?.();
     try{
       document.body.dataset.activeApp = requestedApp;
@@ -146,7 +173,7 @@ const Router = (() => {
 
   const showBootError = (message) => {
     routerReady = false;
-    showLoading(requestedApp, `Opstarten is niet voltooid: ${message || "onbekende fout"}`);
+    showLoading(requestedApp, "De planning kon niet worden geladen. Gebruik Opnieuw verbinden bovenin.");
   };
 
   return {
@@ -160,3 +187,4 @@ const Router = (() => {
     marker:V78_BOOT_ROUTER_MARKER
   };
 })();
+window.Router = Router;

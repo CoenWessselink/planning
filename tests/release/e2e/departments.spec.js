@@ -70,11 +70,19 @@ async function openModule(page, app) {
 
 async function departmentSettings(page) {
   const frame = await openModule(page, "instellingen");
-  await frame.locator("#side .navitem").filter({ hasText: "Organisatie" }).click();
-  await frame.locator("#tilegrid .tile").filter({ hasText: "Afdelingen" }).click();
+  await frame.getByRole("navigation", { name: "Instellingen onderdelen" })
+    .getByRole("button", { name: "Afdelingen", exact: true }).click();
   const dialog = frame.locator('.cws-modal[role="dialog"]').last();
   await expect(dialog).toBeVisible();
   return dialog;
+}
+
+async function showGanttDepartmentColumn(frame) {
+  // R02 starts with five compact columns. Open the retained department column
+  // explicitly before checking the deleted-reference option in its editor.
+  await frame.locator("#columnsBtn").click();
+  await frame.locator('#modalBody input[data-col="department"]').check();
+  await frame.locator("#modalSave").click();
 }
 
 async function persist(page) {
@@ -168,6 +176,7 @@ test("gebruikte afdeling verwijderen en projectnaam wijzigen behoudt geplande ta
   const gantt = await openModule(page, "gantt");
   await expect(gantt.locator('#deptSel option[value="Montage"]')).toHaveCount(0);
   await expect(gantt.getByRole("textbox", { name: "Taaknaam Montagetaak behouden", exact: true })).toHaveValue("Montagetaak behouden");
+  await showGanttDepartmentColumn(gantt);
   await expect(gantt.getByRole("combobox", { name: "Afdeling voor Montagetaak behouden", exact: true }).locator('option[value="Montage"]')).toHaveText("Montage (verwijderd)");
   expect(retainedPlanning((await serverState(request)).state)).toEqual(before);
 });

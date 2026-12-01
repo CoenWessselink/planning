@@ -113,7 +113,7 @@ test("onafhankelijke wijzigingen uit twee browsers blijven na conflictherstel en
     await changeProject(peer.page, "conflict-b", "name", "Mijn lokale wijziging");
     await expectConflict(peer.page);
 
-    await peer.page.getByRole("button", { name: "Mijn wijziging opnieuw proberen", exact: true }).click();
+    await peer.page.getByRole("button", { name: "Opnieuw vergelijken", exact: true }).click();
     await expectSynced(peer.page);
     const saved = await serverState(request);
     expect(saved.state.projects.byId["conflict-a"].name).toBe("Wijziging collega");
@@ -166,7 +166,7 @@ test("echte urencellen van verschillende afdelingen worden samengevoegd met klop
     await productionInput.fill("44");
     await productionInput.press("Tab");
     await expectConflict(peer.page);
-    await peer.page.getByRole("button", { name: "Mijn wijziging opnieuw proberen", exact: true }).click();
+    await peer.page.getByRole("button", { name: "Opnieuw vergelijken", exact: true }).click();
     await expectSynced(peer.page);
 
     const saved = await serverState(request);

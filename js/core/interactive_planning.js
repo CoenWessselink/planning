@@ -25,7 +25,7 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" }[c]));
   const pad = n => String(n).padStart(2, "0");
   const norm = value => String(value || "").trim().toLowerCase();
-  const round = value => Math.round((Number(value) || 0) * 10) / 10;
+  const round = value => Math.round((Number(value) || 0) * 100) / 100;
 
   function cws(){
     try{ return window.CWS || window.parent?.CWS || null; }catch(_error){ return window.CWS || null; }
@@ -33,16 +33,24 @@
   function state(){
     return cws()?.getState?.() || {};
   }
-  function canEdit(){
-    const api = cws();
-    const role = state().user?.role || "viewer";
-    if(role === "medewerker_viewer" || role === "extern_viewer") return false;
-    return !!(api?.hasPermission?.("edit_planning") || api?.hasPermission?.("planning_assign"));
+  function currentUser(){ return cws()?.getCurrentUser?.() || {role:"viewer",departmentIds:[]}; }
+  function isDepartmentPlanner(){ return currentUser().role === "afdelingsplanner"; }
+  function canEditDepartment(dept,st = state()){
+    const user=currentUser(), api=cws();
+    if(isDepartmentPlanner()){
+      const id=api?.departments?.resolve?.(dept,st) || "";
+      return !!id && Array.isArray(user.departmentIds) && user.departmentIds.includes(id);
+    }
+    return ["admin","planner"].includes(user.role) && !!(api?.hasPermission?.("edit_planning") || api?.hasPermission?.("planning_assign"));
   }
+  function canEdit(){
+    return isDepartmentPlanner() ? departments().some(dept=>canEditDepartment(dept)) : canEditDepartment("");
+  }
+  function canEditGeneral(){ return !isDepartmentPlanner() && canEdit(); }
   function canInvite(){
     const api = cws();
-    const role = state().user?.role || "viewer";
-    return role === "admin" || role === "planner" || !!api?.hasPermission?.("invite_employee");
+    const role = currentUser().role || "viewer";
+    return (role === "admin" || role === "planner") && !!api?.hasPermission?.("invite_employee");
   }
   function projects(st = state()){
     return (st.projects?.order || Object.keys(st.projects?.byId || {})).map(id => ({ id, ...(st.projects?.byId?.[id] || {}) })).filter(p => p.id);
@@ -54,7 +62,8 @@
       name:e.name || e.email || `Medewerker ${i + 1}`,
       dept:e.dept || e.department || "",
       email:e.email || "",
-      daily:Number(e.daily || e.ma || 8) || 8,
+      ...e,
+      daily:Number(e.daily ?? e.ma ?? 0),
       type:"employee",
       active:e.active !== false
     })) : [];
@@ -93,9 +102,8 @@
     return p.name || p.nr || projectId || "Project";
   }
   function isoWeekStart(year, week){
-    const simple = new Date(Date.UTC(year, 0, 1 + (week - 1) * 7));
-    const dow = simple.getUTCDay();
-    simple.setUTCDate(simple.getUTCDate() + (dow <= 4 ? 1 - dow : 8 - dow));
+    const simple = new Date(Date.UTC(year, 0, 4));
+    simple.setUTCDate(simple.getUTCDate() - ((simple.getUTCDay() + 6) % 7) + (week - 1) * 7);
     return simple;
   }
   function iso(date){
@@ -119,23 +127,39 @@
     const start = currentWeekStart(st);
     return DAYS.map((label, index) => ({ label, date:iso(addDays(start, index)), index }));
   }
+  function capacityModel(){
+    try { return window.CWS_CapacityModel || window.parent?.CWS_CapacityModel || null; }
+    catch(_) { return window.CWS_CapacityModel || null; }
+  }
   function availableByDeptDay(st, dept, dateIso){
+    const model = capacityModel();
+    if(model?.available && model?.departments){
+      const {canonical} = model.departments(st);
+      return model.available(st,canonical(dept),dateIso,canonical);
+    }
     const override = st.resourceAvailability?.find?.(row => norm(row.departmentId || row.dept) === norm(dept) && row.date === dateIso);
     if(override && override.hours != null) return round(override.hours);
     const day = new Date(`${dateIso}T00:00:00Z`).getUTCDay() || 7;
     if(day >= 6) return 0;
     const key = ["ma", "di", "wo", "do", "vr", "za", "zo"][day - 1];
     const employees = resources(st, "employee").filter(r => norm(r.dept) === norm(dept) && r.active !== false);
-    return round(employees.reduce((sum, r) => sum + Number(r[key] || r.daily || 8 || 0), 0));
+    return round(employees.reduce((sum, r) => sum + Number(r[key] ?? r.daily ?? 0), 0));
   }
+  const derivedGanttStates = new WeakMap();
   function assignmentsFromGantt(st = state()){
+    if(!Object.keys(st.gantt?.sourcesByDay || {}).length && typeof cws()?.buildSourcesByDayFromGantt === "function" && Object.values(st.ganttV2?.byProject || {}).some(model=>model?.rows?.length)){
+      if(!derivedGanttStates.has(st)){
+        const copy=JSON.parse(JSON.stringify(st));
+        cws().buildSourcesByDayFromGantt(copy);
+        derivedGanttStates.set(st,copy);
+      }
+      st=derivedGanttStates.get(st);
+    }
     const out = [];
     Object.entries(st.gantt?.sourcesByDay || {}).forEach(([date, byDept]) => {
       Object.entries(byDept || {}).forEach(([dept, list]) => {
         (Array.isArray(list) ? list : []).forEach((src, index) => {
-          const res = src.resourceId || resources(st, "employee").find(r => norm(r.dept) === norm(dept))?.id || "";
-          const startHour = 7 + (index % 5);
-          const duration = Math.max(1, Math.min(8, Number(src.hours || 1)));
+          const res = src.resourceId || "";
           out.push({
             id:`gantt_${date}_${dept}_${src.projectId || "project"}_${src.taskId || index}`,
             projectId:src.projectId || "",
@@ -143,10 +167,10 @@
             title:src.taskName || "Gantt taak",
             departmentId:dept,
             date,
-            startTime:`${pad(startHour)}:00`,
-            endTime:`${pad(Math.min(18, startHour + Math.ceil(duration)))}:00`,
+            startTime:src.startTime || "",
+            endTime:src.endTime || "",
             hours:round(src.hours || 0),
-            employeeIds:res ? [res] : [],
+            employeeIds:Array.isArray(src.employeeIds) ? [...src.employeeIds] : res ? [res] : [],
             equipmentIds:[],
             toolIds:[],
             vehicleIds:[],
@@ -163,7 +187,7 @@
       Object.entries(st.ganttV2.byProject || {}).forEach(([projectId, model]) => {
         const rows = Array.isArray(model?.rows) ? model.rows : [];
         rows.forEach((row, rowIndex) => {
-          if(row?.type === "summary") return;
+          if(row?.type === "summary" || row?.type === "milestone") return;
           const schedule = model?.sched?.[row.id] || {};
           const start = String(schedule.start || row.start || "").slice(0, 10);
           const end = String(schedule.end || row.end || start).slice(0, 10);
@@ -172,18 +196,20 @@
           const days = [];
           let cursor = new Date(`${start}T00:00:00Z`);
           const last = new Date(`${/^\d{4}-\d{2}-\d{2}$/.test(end) ? end : start}T00:00:00Z`);
-          let guard = 0;
-          while(cursor <= last && guard++ < 40){
+          if(!Number.isFinite(cursor.getTime()) || !Number.isFinite(last.getTime()) || last < cursor || (last - cursor) / 86400000 > 3660) return;
+          while(cursor <= last){
             const day = cursor.getUTCDay() || 7;
             if(day < 6) days.push(iso(cursor));
             cursor = addDays(cursor, 1);
           }
           const workdays = days.length ? days : [start];
           const totalHours = Number(row.hours || row.manualHours || row.durationHours || 0);
-          const hours = round(totalHours > 0 ? totalHours / workdays.length : Math.min(8, Math.max(1, Number(row.duration || row.workDays || 1) * 2)));
-          const res = row.resourceId || row.resource || resources(st, "employee").find(r => norm(r.dept) === norm(dept))?.id || "";
+          const hundredths = Math.max(0, Math.round(totalHours * 100));
+          const baseHundredths = Math.floor(hundredths / workdays.length);
+          const remainingHundredths = hundredths % workdays.length;
+          const res = row.resourceId || "";
           workdays.forEach((date, dayIndex) => {
-            const startHour = 7 + ((rowIndex + dayIndex) % 7);
+            const hours = (baseHundredths + (dayIndex < remainingHundredths ? 1 : 0)) / 100;
             out.push({
               id:`ganttv2_${projectId}_${row.id || rowIndex}_${date}`,
               projectId,
@@ -191,10 +217,10 @@
               title:row.name || row.title || row.id || "Gantt taak",
               departmentId:dept,
               date,
-              startTime:`${pad(startHour)}:00`,
-              endTime:`${pad(Math.min(18, startHour + Math.max(1, Math.ceil(hours))))}:00`,
+              startTime:row.startTime || "",
+              endTime:row.endTime || "",
               hours,
-              employeeIds:res ? [res] : [],
+              employeeIds:Array.isArray(row.employeeIds) ? [...row.employeeIds] : res ? [res] : [],
               equipmentIds:[],
               toolIds:[],
               vehicleIds:[],
@@ -209,7 +235,8 @@
       });
     }
     const manual = Array.isArray(st.planningAssignments) ? st.planningAssignments : [];
-    return manual.concat(out).filter(a => a.projectId || a.title);
+    const replaced = new Set(manual.map(a => a.sourceAssignmentId).filter(Boolean));
+    return manual.concat(out.filter(a => !replaced.has(a.id))).filter(a => a.projectId || a.title);
   }
   function weekAssignments(st = state()){
     const days = new Set(weekDays(st).map(d => d.date));
@@ -226,6 +253,7 @@
         rows.push({
           id:`queue_${projectId}_${row.id || row.name}`,
           projectId,
+          ganttTaskId:row.id || "",
           title:row.name || row.id || "Taak",
           departmentId:row.department || "",
           hours:round(row.hours || 0),
@@ -236,47 +264,239 @@
         });
       });
     });
-    if(!rows.length){
+    if(!Object.values(st.ganttV2?.byProject || {}).some(model => (model.rows || []).length)){
+      const assignedProjects = new Set(assignmentsFromGantt(st).map(a => a.projectId));
       projects(st).forEach(project => {
         const total = Number(project.needHours || 0);
-        if(total > 0) rows.push({ id:`queue_${project.id}`, projectId:project.id, title:project.name || project.id, departmentId:"", hours:total, status:"nog te plannen", priority:"Normaal", deadline:project.end || project.start || "" });
+        if(total > 0 && !assignedProjects.has(project.id)) rows.push({ id:`queue_${project.id}`, projectId:project.id, title:project.name || project.id, departmentId:"", hours:total, status:"nog te plannen", priority:"Normaal", deadline:project.end || project.start || "" });
       });
     }
     return rows;
   }
-  function conflicts(st = state()){
-    const out = [];
-    Object.entries(st.gantt?.hoursByDay || {}).forEach(([date, byDept]) => {
-      Object.entries(byDept || {}).forEach(([dept, planned]) => {
-        const available = availableByDeptDay(st, dept, date);
-        if(Number(planned || 0) > available){
-          out.push({ type:"OVER_CAPACITY", projectId:"", task:"Capaciteit", departmentId:dept, date, severity:"Hoog", cause:`${round(planned)}u gepland / ${round(available)}u beschikbaar`, suggestion:"Open weekplanning en verschuif taken." });
-        }
-      });
-    });
-    const byResourceDate = new Map();
-    assignmentsFromGantt(st).forEach(a => {
-      if(!a.employeeIds?.length) out.push({ type:"MISSING_RESOURCE", projectId:a.projectId, task:a.title, departmentId:a.departmentId, date:a.date, severity:"Midden", cause:"Geen medewerker gekoppeld", suggestion:"Kies medewerker of team." });
-      (a.employeeIds || []).forEach(id => {
-        const key = `${id}|${a.date}|${a.startTime}`;
-        const arr = byResourceDate.get(key) || [];
-        arr.push(a);
-        byResourceDate.set(key, arr);
-      });
-      if(a.status === "wacht op materiaal") out.push({ type:"MATERIAL_NOT_AVAILABLE", projectId:a.projectId, task:a.title, departmentId:a.departmentId, date:a.date, severity:"Midden", cause:"Materiaalstatus blokkeert uitvoering", suggestion:"Controleer inkoop of kies andere taak." });
-      if(a.date < iso(new Date()) && !/gereed/i.test(a.status || "")) out.push({ type:"TASK_OVERDUE", projectId:a.projectId, task:a.title, departmentId:a.departmentId, date:a.date, severity:"Midden", cause:"Taakdatum ligt in het verleden", suggestion:"Markeer gereed of herplan." });
-    });
-    byResourceDate.forEach((arr, key) => {
-      if(arr.length > 1) out.push({ type:"DOUBLE_BOOKED_EMPLOYEE", projectId:arr[0].projectId, task:arr.map(a => a.title).join(", "), departmentId:arr[0].departmentId, date:arr[0].date, severity:"Hoog", cause:`Resource dubbel geboekt (${key.split("|")[0]})`, suggestion:"Vervang resource of verplaats taak." });
-    });
-    if(cws()?.storageStatus?.unsynced || cws()?.storageStatus?.mode !== "api"){
-      out.push({ type:"D1_SYNC_RISK", projectId:"", task:"Synchronisatie", departmentId:"", date:iso(new Date()), severity:"Laag", cause:"Niet bevestigd als gedeelde D1-state", suggestion:"Controleer opslagstatus voor live gebruik." });
+  function validDate(value){
+    const text = String(value || "");
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+    const date = new Date(`${text}T00:00:00Z`);
+    return Number.isFinite(date.getTime()) && iso(date) === text;
+  }
+  function shiftPlanningDate(value, view, direction){
+    if(!validDate(value)) return "";
+    const date = new Date(`${value}T00:00:00Z`);
+    const step = Math.sign(Number(direction));
+    if(view === "maand"){
+      const day = date.getUTCDate();
+      date.setUTCDate(1);
+      date.setUTCMonth(date.getUTCMonth() + step);
+      const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+      date.setUTCDate(Math.min(day, last));
+    }else date.setUTCDate(date.getUTCDate() + step * (view === "dag" ? 1 : 7));
+    return iso(date);
+  }
+  function isoWeekMeta(value){
+    if(!validDate(value)) return null;
+    const date=new Date(`${value}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate()+3-((date.getUTCDay()+6)%7));
+    const year=date.getUTCFullYear(), first=new Date(Date.UTC(year,0,4));
+    const week=1+Math.round(((date-first)/86400000-3+((first.getUTCDay()+6)%7))/7);
+    return { year, week };
+  }
+  function ownAssignments(st = state(), user = cws()?.getCurrentUser?.() || st.user || {}){
+    const email = norm(user.email);
+    // Unknown identities never inherit the first employee's work.
+    const matches = resources(st, "employee").filter(r => (user.resourceId && String(r.id) === String(user.resourceId)) || (email && norm(r.email) === email));
+    const ids = new Set(matches.map(r => String(r.id)));
+    return assignmentsFromGantt(st).filter(a => (a.employeeIds || []).some(id => ids.has(String(id))))
+      .sort((a,b) => `${a.date}|${a.startTime || ""}`.localeCompare(`${b.date}|${b.startTime || ""}`));
+  }
+  function scenarioAllocations(st, { scope="week", weekKey="", scenario="", projectIds=null } = {}){
+    const suffix = scenario ? `@${scenario}` : "";
+    const allowed = projectIds ? new Set(projectIds.map(String)) : null;
+    return Object.entries(st.allocations?.byWeek || {}).filter(([key]) => {
+      if(scope === "week") return key === `${weekKey}${suffix}`;
+      return suffix ? key.endsWith(suffix) : !key.includes("@");
+    }).flatMap(([week, rows]) => (Array.isArray(rows) ? rows : []).map(row => ({ ...row, week })))
+      .filter(row => !allowed || allowed.has(String(row.projectId)));
+  }
+  function timeMinutes(value){
+    if(!/^\d{2}:\d{2}$/.test(String(value || ""))) return null;
+    const [h,m] = value.split(":").map(Number);
+    return h < 24 && m < 60 ? h * 60 + m : null;
+  }
+  function overlaps(a, b){
+    if(!a.date || a.date !== b.date) return false;
+    const startA=timeMinutes(a.startTime ?? a.start), endA=timeMinutes(a.endTime ?? a.end);
+    const startB=timeMinutes(b.startTime ?? b.start), endB=timeMinutes(b.endTime ?? b.end);
+    return startA !== null && endA !== null && startB !== null && endB !== null && startA < endA && startB < endB && startA < endB && endA > startB;
+  }
+  function transportConflict(trip, trips){
+    return trips.some(other => other.id !== trip.id && overlaps(trip,other) &&
+      ((trip.vehicleId && trip.vehicleId === other.vehicleId) || (trip.driverId && trip.driverId === other.driverId)));
+  }
+  function movePlanningAssignment(st, sourceId, target){
+    const source = assignmentsFromGantt(st).find(a => a.id === sourceId) || workQueue(st).find(a => a.id === sourceId);
+    if(!source) return { ok:false, error:"Deze taak bestaat niet meer. Vernieuw de planning." };
+    if(!validDate(target.date)) return { ok:false, error:"Kies een geldige planningsdatum." };
+    const departmentId = target.departmentId || source.departmentId || "";
+    if(!departmentId) return { ok:false, error:"Kies een afdeling voor deze taak." };
+    const current = (st.planningAssignments || []).find(a => a.id === source.id);
+    const derived = source.source === "gantt" || source.source === "ganttV2";
+    const startTime = target.startTime ?? source.startTime ?? "";
+    let endTime = source.endTime || "";
+    if(startTime){
+      const minutes = timeMinutes(startTime);
+      if(minutes === null) return { ok:false, error:"Kies een geldige begintijd." };
+      const sourceStart=timeMinutes(source.startTime), sourceEnd=timeMinutes(source.endTime);
+      const duration = sourceStart !== null && sourceEnd > sourceStart ? sourceEnd - sourceStart : Math.round(Number(source.hours || 0) * 60);
+      if(duration > 0 && minutes + duration < 1440) endTime = `${pad(Math.floor((minutes + duration) / 60))}:${pad((minutes + duration) % 60)}`;
+      else if(target.resourceId) return { ok:false, error:"Deze uren passen niet in één werkdag. Verdeel eerst de taakuren." };
+      else endTime = "";
     }
-    CONFLICT_TYPES.forEach(type => {
-      if(!out.some(c => c.type === type) && ["DOUBLE_BOOKED_EQUIPMENT","DOUBLE_BOOKED_TOOL","OUTSIDE_WORKING_HOURS","NON_WORKING_DAY","OUTSIDE_GANTT_RANGE","DEPENDENCY_NOT_DONE","DRAWING_NOT_RELEASED","MISSING_EQUIPMENT","MISSING_TOOL","UNSCHEDULED_HOURS"].includes(type)){
-        // Keep the type registered for preflight and filters without showing fake rows.
+    const next = { ...source,
+      id:current?.id || `pa_${Date.now()}_${Math.random().toString(16).slice(2,8)}`,
+      date:target.date, departmentId, startTime, endTime,
+      employeeIds:target.resourceId ? [target.resourceId] : [],
+      source:"manual", hoursSource:source.hoursSource || (derived ? "gantt-override" : "manual-assignment"),
+      status:source.source ? (source.status || "gepland") : "gepland", createdAt:source.createdAt || new Date().toISOString(), updatedAt:new Date().toISOString()
+    };
+    if(derived) Object.assign(next, { sourceAssignmentId:source.id, sourceDate:source.date,
+      sourceDepartmentId:source.departmentId, sourceTaskId:source.ganttTaskId || "",
+      sourceProjectId:source.projectId, sourceHours:Number(source.hours || 0) });
+    st.planningAssignments = Array.isArray(st.planningAssignments) ? st.planningAssignments : [];
+    const index = st.planningAssignments.findIndex(a => a.id === next.id);
+    if(index >= 0) st.planningAssignments[index] = next;
+    else st.planningAssignments.push(next);
+    return { ok:true, assignment:next };
+  }
+  function conflictTaskDone(row){
+    return Number(row?.progress || 0) >= 100 || /^(gereed|afgerond|voltooid|done|completed)$/i.test(String(row?.status || "").trim());
+  }
+  function conflictTaskStarted(row){
+    return conflictTaskDone(row) || Number(row?.progress || 0) > 0 || /^(in uitvoering|gestart|in progress|started)$/i.test(String(row?.status || "").trim());
+  }
+  function conflictDependencies(value){
+    return String(value || "").split(/[;,]+/).map(x=>x.trim()).filter(Boolean).map(part=>{
+      const match=part.match(/^(.+?)(FS|SS|FF|SF)([+-]\d+)?$/i);
+      return match ? {id:match[1].trim(),type:match[2].toUpperCase(),lag:Number(match[3] || 0)} : {id:part,type:"FS",lag:0};
+    });
+  }
+  function conflicts(st = state()){
+    const out=[],seen=new Set(),today=iso(new Date()),model=capacityModel();
+    const canonical=model?.departments?.(st)?.canonical || (value=>String(value || ""));
+    const assignments=assignmentsFromGantt(st).filter(a=>!/^(geannuleerd|cancelled)$/i.test(String(a.status || "")));
+    const taskModels=st.ganttV2?.byProject || {},taskMaps=new Map(Object.entries(taskModels).map(([id,m])=>[id,new Map((m.rows || []).map(r=>[String(r.id),r]))]));
+    const resourceMap=new Map(resources(st).map(r=>[String(r.id),r]));
+    // Canonical employee calendars override old resource copies with the same ID.
+    (st.settings?.tables?.employees || []).forEach((e,i)=>{const id=String(e.id || e.email || e.name || `emp_${i+1}`);resourceMap.set(id,{...resourceMap.get(id),...e,id,type:"employee"});});
+    const push=(type,a,cause,suggestion,severity="Midden",extra={})=>{
+      const item={type,projectId:a.projectId || "",task:a.title || a.name || a.ganttTaskId || "Planning",departmentId:canonical(a.departmentId || a.department || ""),date:a.date || "",severity,cause,suggestion,assignmentId:a.id || "",taskId:a.ganttTaskId || "",...extra};
+      const key=JSON.stringify([type,item.projectId,item.taskId,item.task,item.departmentId,item.date,cause]);
+      if(!seen.has(key)){seen.add(key);out.push(item);}
+    };
+    const globalNonWorking=day=>{
+      if(model?.globalNonWorking)return model.globalNonWorking(st,day);
+      const wd=new Date(`${day}T00:00:00Z`).getUTCDay() || 7,cal=st.settings?.calendar || {};
+      if(typeof cal.overrides?.[day]==="boolean")return cal.overrides[day];
+      return cal.workweek && typeof cal.workweek[wd]==="boolean" ? !cal.workweek[wd] : wd>5;
+    };
+    const employeeNonWorking=(employee,day)=>model?.employeeNonWorking ? model.employeeNonWorking(st,employee,day) : globalNonWorking(day) || employee.overrides?.[day]===true;
+    const dayHours=(employee,day)=>{
+      if(!validDate(day)||employee.active===false||employeeNonWorking(employee,day))return 0;
+      const key=["ma","di","wo","do","vr","za","zo"][(new Date(`${day}T00:00:00Z`).getUTCDay() || 7)-1];
+      const value=employee[key] ?? employee.daily;
+      return value===undefined||value===null||value==="" ? null : Math.max(0,Number(value)||0);
+    };
+    const taskState=(row,projectModel)=>{
+      if(row?.type!=="summary")return {done:conflictTaskDone(row),started:conflictTaskStarted(row)};
+      const rows=projectModel.rows || [],index=rows.indexOf(row),children=[];
+      for(let i=index+1;i<rows.length&&Number(rows[i].level||0)>Number(row.level||0);i++)if(rows[i].type!=="summary")children.push(rows[i]);
+      return children.length ? {done:children.every(conflictTaskDone),started:children.some(conflictTaskStarted)} : {done:conflictTaskDone(row),started:conflictTaskStarted(row)};
+    };
+    const facts=model?.sourceRows ? model.sourceRows(st,canonical) : assignments.filter(a=>validDate(a.date)).map(a=>({date:a.date,dept:canonical(a.departmentId),projectId:a.projectId,taskId:a.ganttTaskId,hours:Number(a.hours)||0}));
+    const demand=new Map(),plannedByProject=new Map(),plannedByDept=new Map(),plannedByTask=new Map();
+    facts.forEach(f=>{
+      if(!validDate(f.date))return;const hours=Math.max(0,Number(f.hours)||0),dept=canonical(f.dept),p=String(f.projectId || ""),task=String(f.taskId || "");
+      const key=`${f.date}|${dept}`;demand.set(key,(demand.get(key)||0)+hours);
+      plannedByProject.set(p,(plannedByProject.get(p)||0)+hours);plannedByDept.set(`${p}|${dept}`,(plannedByDept.get(`${p}|${dept}`)||0)+hours);plannedByTask.set(`${p}|${task}`,(plannedByTask.get(`${p}|${task}`)||0)+hours);
+    });
+    demand.forEach((planned,key)=>{
+      const split=key.indexOf("|"),date=key.slice(0,split),dept=key.slice(split+1),available=availableByDeptDay(st,dept,date);
+      if(planned>available+.005)push("OVER_CAPACITY",{title:"Capaciteit",departmentId:dept,date},`${round(planned)}u gepland / ${round(available)}u beschikbaar`,"Open capaciteit en bekijk welke taken kunnen verschuiven.","Hoog",{plannedHours:round(planned),availableHours:round(available)});
+    });
+    const byResourceDate=new Map();
+    assignments.forEach(a=>{
+      const projectModel=taskModels[a.projectId] || {},row=taskMaps.get(String(a.projectId))?.get(String(a.ganttTaskId)) || {},schedule=projectModel.sched?.[a.ganttTaskId] || {};
+      const statusText=[a.status,row.status].map(norm),blockedReason=[a.notes,row.why,row.feedback].filter(Boolean).join(" ").toLowerCase();
+      const says=(pattern)=>statusText.some(text=>pattern.test(text)) || (statusText.some(text=>/^(geblokkeerd|blocked)$/.test(text))&&pattern.test(blockedReason));
+      const ids=field=>Array.from(new Set((Array.isArray(a[field])?a[field]:[]).filter(Boolean).map(String)));
+      const employees=ids("employeeIds");
+      if(!employees.length)push("MISSING_RESOURCE",a,"Geen medewerker of team gekoppeld","Kies een medewerker of team.");
+      [["employeeIds","EMPLOYEE","MISSING_RESOURCE"],["equipmentIds","EQUIPMENT","MISSING_EQUIPMENT"],["toolIds","TOOL","MISSING_TOOL"]].forEach(([field,type,missingType])=>{
+        ids(field).forEach(id=>{
+          const resource=resourceMap.get(id);
+          if(!resource||resource.active===false)push(missingType,a,`${type==="EMPLOYEE"?"Medewerker/team":type==="EQUIPMENT"?"Materieel":"Gereedschap"} ${resource?.name || id} bestaat niet of is inactief`,"Controleer de gekoppelde resource.","Midden",{resourceIds:[id]});
+          const key=`${type}|${id}|${a.date}`,arr=byResourceDate.get(key)||[];
+          if(!arr.some(other=>other.id===a.id&&other.startTime===a.startTime&&other.endTime===a.endTime))arr.push(a);
+          byResourceDate.set(key,arr);
+        });
+      });
+      if(!ids("equipmentIds").length&&says(/(?:zonder|wacht op|ontbrekend) materieel|materieel (?:ontbreekt|niet beschikbaar)/i))push("MISSING_EQUIPMENT",a,"De taak noemt ontbrekend materieel; er is geen materieel gekoppeld","Koppel beschikbaar materieel of wijzig de blokkerende status.");
+      if(!ids("toolIds").length&&says(/(?:zonder|wacht op|ontbrekend) gereedschap|gereedschap (?:ontbreekt|niet beschikbaar)/i))push("MISSING_TOOL",a,"De taak noemt ontbrekend gereedschap; er is geen gereedschap gekoppeld","Koppel beschikbaar gereedschap of wijzig de blokkerende status.");
+      if(validDate(a.date)){
+        if(globalNonWorking(a.date))push("NON_WORKING_DAY",a,"De bedrijfskalender markeert deze datum als niet werkbaar","Controleer de bedrijfskalender of verplaats de taak.");
+        else{
+          const unavailable=employees.map(id=>resourceMap.get(id)).filter(e=>e&&e.active!==false&&(employeeNonWorking(e,a.date)||dayHours(e,a.date)===0));
+          if(unavailable.length)push("NON_WORKING_DAY",a,`Niet beschikbaar volgens persoonlijke werkweek/kalender: ${unavailable.map(e=>e.name||e.id).join(", ")}`,"Kies een beschikbare medewerker of pas de werkdatum aan.","Midden",{resourceIds:unavailable.map(e=>e.id)});
+        }
+        const start=String(schedule.start || row.start || "").slice(0,10),end=String(schedule.end || row.end || "").slice(0,10);
+        if(validDate(start)&&validDate(end)&&(a.date<start||a.date>end))push("OUTSIDE_GANTT_RANGE",a,`Gepland op ${a.date}; gekoppelde Gantt-taak loopt van ${start} t/m ${end}`,"Open de Gantt-bron en stem de datums af.");
+        if(a.date<today&&!conflictTaskDone(a)&&!conflictTaskDone(row))push("TASK_OVERDUE",a,"Taakdatum ligt in het verleden en de taak is niet gereed","Werk de voortgang bij of herplan.");
+      }
+      if(says(/wacht op materiaal|materiaal (?:ontbreekt|niet beschikbaar)/i))push("MATERIAL_NOT_AVAILABLE",a,"Materiaalstatus blokkeert uitvoering","Controleer materiaal of kies een andere taak.");
+      if(says(/wacht op tekening(?:en)?|tekening(?:en)? (?:ontbreekt|ontbreken|niet vrijgegeven|niet beschikbaar)/i))push("DRAWING_NOT_RELEASED",a,"De taak meldt ontbrekende of niet vrijgegeven tekeningen","Controleer de vrijgave en werk de taakstatus bij.");
+      for(const dependency of conflictDependencies(row.predecessor)){
+        const predecessor=taskMaps.get(String(a.projectId))?.get(dependency.id);
+        if(!predecessor){push("DEPENDENCY_NOT_DONE",a,`Voorganger ${dependency.id} ontbreekt in het project`,"Herstel de voorgangerkoppeling in Gantt.","Hoog",{relatedTaskIds:[dependency.id]});continue;}
+        const targetDone=conflictTaskDone(row)||conflictTaskDone(a),targetStarted=conflictTaskStarted(row)||conflictTaskStarted(a),relevant=dependency.type.endsWith("F")?targetDone:targetStarted||(validDate(a.date)&&a.date<=today);
+        if(!relevant)continue;
+        const previous=taskState(predecessor,projectModel),needsFinish=dependency.type.startsWith("F"),boundary=String(projectModel.sched?.[dependency.id]?.[needsFinish?"end":"start"]||"").slice(0,10);
+        // Negative lag explicitly permits overlap before the predecessor boundary.
+        if(dependency.lag<0&&validDate(boundary)&&validDate(a.date)&&a.date<=boundary)continue;
+        if(needsFinish?!previous.done:!previous.started)push("DEPENDENCY_NOT_DONE",a,`Voorganger ${predecessor.name||dependency.id} is nog niet ${needsFinish?"gereed":"gestart"} (${dependency.type})`,"Controleer de voortgang van de voorganger vóór uitvoering.","Hoog",{relatedTaskIds:[dependency.id]});
       }
     });
+    byResourceDate.forEach((arr,key)=>{
+      const [type,id,date]=key.split("|"),resource=resourceMap.get(id);
+      arr.forEach((a,i)=>arr.slice(i+1).filter(b=>a.id!==b.id&&overlaps(a,b)).forEach(b=>push(`DOUBLE_BOOKED_${type}`,a,`Tijden van ${a.title} en ${b.title} overlappen voor ${resource?.name||id}`,"Vervang de resource of verplaats één van de taken.","Hoog",{resourceIds:[id],assignmentIds:[a.id,b.id]})));
+      if(type!=="EMPLOYEE"||!resource||!validDate(date))return;
+      const available=dayHours(resource,date);if(available===null||available<=0)return;
+      // Only real entered intervals determine duration; no assumed shift times.
+      const intervals=arr.map(a=>[timeMinutes(a.startTime),timeMinutes(a.endTime)]).filter(([a,b])=>a!==null&&b!==null&&b>a).sort((a,b)=>a[0]-b[0]);
+      let total=0,start=null,end=null;for(const interval of intervals){if(start===null){[start,end]=interval;}else if(interval[0]<=end)end=Math.max(end,interval[1]);else{total+=end-start;[start,end]=interval;}}if(start!==null)total+=end-start;
+      if(total/60>available+.005)push("OUTSIDE_WORKING_HOURS",arr[0],`${resource.name||id}: ${round(total/60)} uur ingeplande tijd bij ${round(available)} uur beschikbaar op deze dag`,"Verdeel de ingeplande tijd over beschikbare werkdagen.","Midden",{resourceIds:[id],plannedHours:round(total/60),availableHours:round(available)});
+    });
+    const budgets=new Map(),budgetRows=new Set();
+    (st.projects?.deptHours || []).forEach(r=>{
+      const projectId=String(r.projectId||r.project||""),departmentId=canonical(r.deptId||r.dept||r.department||""),hours=Math.max(0,Number(r.hours)||0),key=`${projectId}|${departmentId}`,rowKey=`${key}|${r.id||r.rowId||hours}`;
+      if(!projectId||!departmentId||budgetRows.has(rowKey))return;budgetRows.add(rowKey);budgets.set(key,(budgets.get(key)||0)+hours);
+    });
+    projects(st).forEach(p=>{
+      const fallback={...(p.requiredDeptHours||{}),...(p.deptHours||{})};Object.entries(fallback).forEach(([dept,hours])=>{const key=`${p.id}|${canonical(dept)}`;if(!budgets.get(key))budgets.set(key,Math.max(0,Number(hours)||0));});
+    });
+    const deficitGroups=new Set();
+    budgets.forEach((needed,key)=>{
+      const planned=plannedByDept.get(key)||0;if(needed<=planned+.005)return;
+      const split=key.indexOf("|"),projectId=key.slice(0,split),departmentId=key.slice(split+1);if(conflictTaskDone(st.projects?.byId?.[projectId]))return;deficitGroups.add(key);
+      push("UNSCHEDULED_HOURS",{projectId,departmentId,title:"Projecturen"},`${round(needed-planned)} uur van het afdelingsbudget is nog niet op een datum gepland (${round(planned)} / ${round(needed)} uur)`,"Open de werkvoorraad en plan de ontbrekende uren.","Midden",{unplannedHours:round(needed-planned)});
+    });
+    projects(st).forEach(p=>{
+      if(conflictTaskDone(p))return;
+      if(![...budgets.keys()].some(key=>key.startsWith(`${p.id}|`))){const needed=Math.max(0,Number(p.needHours)||0),planned=plannedByProject.get(String(p.id))||0;if(needed>planned+.005){deficitGroups.add(`${p.id}|`);push("UNSCHEDULED_HOURS",{projectId:p.id,title:"Projecturen"},`${round(needed-planned)} benodigde projecturen zijn nog niet op een datum gepland`,"Open het project en verdeel de ontbrekende uren.","Midden",{unplannedHours:round(needed-planned)});}}
+      (taskModels[p.id]?.rows||[]).filter(row=>row.type!=="summary"&&!row.milestone&&!conflictTaskDone(row)).forEach(row=>{
+        const manual=row.hoursMode==="manual"||row.hoursSource==="manual"||(row.hoursMode!=="auto"&&Number(row.manualHours)>0),hours=manual?Math.max(0,Number(row.manualHours??row.hours)||0):0,planned=plannedByTask.get(`${p.id}|${row.id}`)||0,dept=canonical(row.department||row.dept||"");
+        if(hours>planned+.005&&!deficitGroups.has(`${p.id}|${dept}`)&&!deficitGroups.has(`${p.id}|`))push("UNSCHEDULED_HOURS",{projectId:p.id,ganttTaskId:row.id,title:row.name,departmentId:dept},`${round(hours-planned)} handmatige taakuren hebben nog geen geplande datum`,"Open de taak in Gantt of plan deze vanuit de werkvoorraad.","Midden",{unplannedHours:round(hours-planned)});
+      });
+    });
+    if(cws()?.storageStatus?.unsynced||cws()?.storageStatus?.mode!=="api")push("D1_SYNC_RISK",{title:"Opslaan",date:today},"Wijzigingen zijn nog niet centraal bevestigd","Controleer de verbinding en probeer opnieuw op te slaan.","Laag");
     return out;
   }
   function openModal(title, html, actions = []){
@@ -374,7 +594,9 @@
     if(!canInvite()) throw new Error("Geen rechten om medewerkers uit te nodigen.");
     const api = cws();
     const email = String(employee?.email || "").trim();
-    if(!email) throw new Error("Medewerker heeft geen e-mailadres.");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Vul een geldig e-mailadres in.");
+    const name=String(employee?.name || "").trim();
+    const departmentId=employee?.departmentId || employee?.dept || "";
     const random = new Uint8Array(32);
     crypto.getRandomValues(random);
     const token = Array.from(random).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -388,17 +610,20 @@
         invitedAt:now.toISOString(),
         invitedBy:api?.getCurrentUser?.()?.email || "planner",
         email,
+        name,
+        departmentId,
         tokenHash,
         expiresAt:expires.toISOString(),
         acceptedAt:null,
         revokedAt:null,
         role,
-        status:mailConfigured ? "queued" : "mail_config_missing"
+        status:"registered_not_sent",
+        sentAt:null,
+        mailConfigured
       });
       return draft;
     }, { userAction:true, reason:"employee-invite" });
-    if(!mailConfigured) throw new Error("Mailprovider/env ontbreekt. Uitnodiging is niet verzonden; tokenHash is wel vastgelegd voor configuratiecontrole.");
-    return { email, role, expiresAt:expires.toISOString() };
+    return { email, name, departmentId, role, expiresAt:expires.toISOString(), sent:false, status:"registered_not_sent", mailConfigured };
   }
   function route(app){
     try{
@@ -432,7 +657,11 @@
     round,
     cws,
     state,
+    currentUser,
+    isDepartmentPlanner,
     canEdit,
+    canEditDepartment,
+    canEditGeneral,
     canInvite,
     projects,
     resources,
@@ -445,6 +674,16 @@
     assignmentsFromGantt,
     weekAssignments,
     workQueue,
+    validDate,
+    shiftPlanningDate,
+    isoWeekStart,
+    isoWeekMeta,
+    ownAssignments,
+    scenarioAllocations,
+    timeMinutes,
+    overlaps,
+    transportConflict,
+    movePlanningAssignment,
     conflicts,
     openModal,
     showContextMenu,

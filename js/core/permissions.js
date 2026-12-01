@@ -25,6 +25,13 @@ const Permissions = (() => {
   };
 
   const can = (roleIgnored, action, ctx={}) => {
+    const trustedUser=CWS?.getCurrentUser?.() || {};
+    if(trustedUser.role==="afdelingsplanner" && ["drag_gantt","edit_project","create_project","edit_projects","invite_employee","auto_plan","admin_settings","import_data"].includes(action))return false;
+    if(trustedUser.role==="afdelingsplanner" && ["edit_planning","planning_assign","drag_planbord"].includes(action)){
+      const grants=Array.isArray(trustedUser.departmentIds)?trustedUser.departmentIds:[];
+      const requested=ctx.departmentId || ctx.dept;
+      return requested ? grants.includes(CWS.departments?.resolve?.(requested,CWS.getState())) : grants.length>0;
+    }
     // Always allow opening menu/switching; Router will gate per-app.
     if(action === "open_apps_menu") return true;
     if(action === "switch_app"){

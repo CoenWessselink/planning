@@ -60,6 +60,24 @@ async function clients(page, frame) {
 
 test.beforeEach(async ({ request }) => { await seed(request); });
 
+test('Projecturen: laatste bronregel verwijderen wist afgeleide uren en blijft na herladen leeg', async ({page,request}) => {
+  const frame=await openProjects(page);
+  const input=projectRow(frame,1).locator('td[data-key="dept:Engineering"] input');
+  await input.fill('8'); await input.press('Tab'); await persist(page);
+  expect((await serverState(request)).state.projects.byId['table-project-1'].needHours).toBe(8);
+  const before=await serverState(request); await frame.locator('#openDeptHours').click();
+  const dialog=frame.locator('.cws-modal').last(); await expect(dialog.locator('tbody tr')).toHaveCount(1);
+  expect((await serverState(request)).version).toBe(before.version);
+  page.once('dialog',question=>question.accept());
+  await dialog.getByRole('button',{name:'Verwijder',exact:true}).click(); await persist(page);
+  const saved=(await serverState(request)).state;
+  expect(saved.projects.deptHours).toEqual([]);
+  expect(saved.projects.byId['table-project-1'].needHours).toBe(0);
+  expect(saved.projects.byId['table-project-1'].deptHours.Engineering).toBe(0);
+  await page.reload(); await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  await expect(page.frameLocator('#appFrame').locator('#rows tr[data-cws-row-key="table-project-1"] td[data-key="needHours"]')).toHaveText('0 u');
+});
+
 test('Projecten: checkbox, Ctrl en Shift selecteren echte rijen zonder opgeslagen planning te wijzigen', async ({ page, request }) => {
   const frame = await openProjects(page);
   const before = await serverState(request);
@@ -93,6 +111,7 @@ test('Projecten: selectie volgt IDs bij sorteren en beide filters, zichtbare sel
   await frame.locator('#search').fill('Noord');
   await expect(frame.locator('#rows tr')).toHaveCount(3);
   await expect(frame.locator('.cws-selection-count')).toHaveText('2 geselecteerd · 1 buiten filter');
+  await frame.locator('#filtersBtn').click();
   await frame.locator('#fuzzyQ').fill('Beta');
   await expect(frame.locator('#rows tr:visible')).toHaveCount(1);
   await expect(frame.locator('.cws-selection-count')).toHaveText('2 geselecteerd · 2 buiten filter');

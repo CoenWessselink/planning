@@ -22,13 +22,13 @@
   };
 
   const pad = n => String(n).padStart(2, "0");
-  const round = v => Math.round((Number(v) || 0) * 10) / 10;
+  const round = v => Math.round((Number(v) || 0) * 100) / 100;
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" }[c]));
   const norm = v => String(v || "").trim().toLowerCase();
   const num = v => {
     const n = Number(v || 0);
     if(!n) return "";
-    return new Intl.NumberFormat("nl-NL", { maximumFractionDigits:Number.isInteger(n) ? 0 : 1 }).format(round(n));
+    return new Intl.NumberFormat("nl-NL", { maximumFractionDigits:Number.isInteger(n) ? 0 : 2 }).format(round(n));
   };
 
   function state(){
@@ -95,6 +95,9 @@
   }
 
   function departmentRows(st){
+    if(window.CWS_CapacityModel){
+      return window.CWS_CapacityModel.departments(st).list.map(d=>({id:d.id,name:d.label||d.id})).sort((a,b)=>a.name.localeCompare(b.name,"nl"));
+    }
     const byToken = new Map();
     const add = (id, name) => {
       const display = String(name || id || "").trim();
@@ -115,7 +118,7 @@
     const selected = String(options.selectedDept ?? document.querySelector("#deptSel")?.value ?? document.querySelector("#mobileCapDept")?.value ?? "").trim();
     const depts = departmentRows(st);
     if(!selected) return depts;
-    const wanted = norm(selected);
+    const wanted = norm(window.CWS_CapacityModel?.departments(st).canonical(selected) || selected);
     return depts.filter(d => norm(d.id) === wanted || norm(d.name) === wanted);
   }
   function departmentColor(name){
@@ -125,13 +128,14 @@
   function projectRows(st){
     return (st.projects?.order || []).map(id => ({ id, ...(st.projects?.byId?.[id] || {}) })).filter(p => p.id);
   }
-  function projectDeptBudget(st, projectId, dept){
-    const wantDept = norm(dept);
+  function projectDeptBudget(st, projectId, dept, capacityModel){
+    const canonical=capacityModel?.canonical || (value=>value);
+    const wantDept = norm(canonical(dept));
     const project = st.projects?.byId?.[projectId] || {};
     const centralRows = (Array.isArray(st.projects?.deptHours) ? st.projects.deptHours : []).filter(row => {
       const rowProject = String(row.projectId || row.project || "").trim();
       const rowDept = String(row.deptId || row.dept || row.department || "").trim();
-      return String(projectId) === rowProject && norm(rowDept) === wantDept;
+      return String(projectId) === rowProject && norm(canonical(rowDept)) === wantDept;
     });
     if(centralRows.length){
       const seen = new Set();
@@ -143,9 +147,9 @@
       }, 0));
     }
     let total = 0;
-    Object.entries(project.deptHours || {}).forEach(([d, h]) => { if(norm(d) === wantDept) total += Math.max(0, Number(h || 0)); });
+    Object.entries(project.deptHours || {}).forEach(([d, h]) => { if(norm(canonical(d)) === wantDept) total += Math.max(0, Number(h || 0)); });
     if(total <= 0 && project.requiredDeptHours && typeof project.requiredDeptHours === "object"){
-      Object.entries(project.requiredDeptHours).forEach(([d, h]) => { if(norm(d) === wantDept) total += Math.max(0, Number(h || 0)); });
+      Object.entries(project.requiredDeptHours).forEach(([d, h]) => { if(norm(canonical(d)) === wantDept) total += Math.max(0, Number(h || 0)); });
     }
     return round(total);
   }
@@ -162,7 +166,8 @@
       return true;
     });
   }
-  function projectWeekHours(st, projectId, dept, week){
+  function projectWeekHours(st, projectId, dept, week, capacityModel){
+    if(capacityModel){ const index=capacityModel.columns.findIndex(c=>c.start===week.startDate); return round(capacityModel.demand(String(projectId),capacityModel.canonical(dept))[index]||0); }
     let total = 0;
     Object.entries(st.gantt?.sourcesByDay || {}).forEach(([date, byDept]) => {
       if(date < week.startDate || date > week.endDate) return;
@@ -181,6 +186,7 @@
     return workweek[day] === false;
   }
   function availableByDeptDay(st, dept, dateIso){
+    if(window.CWS_CapacityModel){ const canonical=window.CWS_CapacityModel.departments(st).canonical; return window.CWS_CapacityModel.available(st,canonical(dept),dateIso,canonical); }
     const override = st.capacity?.availabilityOverrides?.[dept]?.[dateIso];
     if(override && override.hours !== undefined) return round(override.hours);
     if(isNonWorkingIso(st, dateIso)) return 0;
@@ -192,7 +198,8 @@
     const resources = (st.resources?.order || []).map(id => st.resources?.byId?.[id]).filter(r => norm(r?.dept) === norm(dept));
     return round(resources.reduce((sum, r) => sum + Number(r.daily || 0), 0));
   }
-  function availableByDeptWeek(st, dept, week){
+  function availableByDeptWeek(st, dept, week, capacityModel){
+    if(capacityModel){ const index=capacityModel.columns.findIndex(c=>c.start===week.startDate); return round(capacityModel.supply.get(capacityModel.canonical(dept))?.[index]||0); }
     const start = new Date(`${week.startDate}T00:00:00Z`);
     let total = 0;
     for(let i = 0; i < 7; i += 1) total += availableByDeptDay(st, dept, iso(addDays(start, i)));
@@ -203,17 +210,18 @@
     const st = state();
     const weeks = buildWeeks(options.today ? new Date(`${String(options.today).slice(0, 10)}T00:00:00Z`) : todayDate());
     const departments = selectedDepartments(st, options);
+    const capacityModel=window.CWS_CapacityModel?.build(st,{mode:"week",anchor:weeks[0].startDate,weeks:WEEK_COUNT,status:"Alle",dept:String(options.selectedDept??document.querySelector("#deptSel")?.value??"")});
     const grandTotals = { availableTotal:0, plannedTotal:0, overTekortTotal:0, weeks:{}, availableWeeks:{}, remainingWeeks:{} };
     const selected = departments.map(dept => {
       const projects = projectRows(st).map(project => {
         const weekValues = {};
         weeks.forEach(w => {
-          const value = projectWeekHours(st, project.id, dept.name, w);
+          const value = projectWeekHours(st, project.id, dept.name, w, capacityModel);
           if(value > 0) weekValues[w.key] = value;
         });
         const plannedTotal = round(Object.values(weekValues).reduce((a, b) => a + Number(b || 0), 0));
         if(plannedTotal <= 0) return null;
-        const availableTotal = projectDeptBudget(st, project.id, dept.name);
+        const availableTotal = projectDeptBudget(st, project.id, dept.name, capacityModel);
         return {
           id:project.id,
           name:project.name || project.nr || project.code || project.id,
@@ -225,9 +233,22 @@
           weeks:weekValues
         };
       }).filter(Boolean);
+      if(capacityModel){
+        const linkedIds=new Set(projectRows(st).map(project=>String(project.id)));
+        const unlinked=capacityModel.facts.filter(source=>capacityModel.canonical(source.dept)===capacityModel.canonical(dept.name)&&!linkedIds.has(String(source.projectId)));
+        if(unlinked.length){
+          const weekValues={};
+          weeks.forEach(week=>{
+            const value=round(unlinked.filter(source=>source.date>=week.startDate&&source.date<=week.endDate).reduce((sum,source)=>sum+Number(source.hours||0),0));
+            if(value>0)weekValues[week.key]=value;
+          });
+          const plannedTotal=round(Object.values(weekValues).reduce((sum,hours)=>sum+hours,0));
+          if(plannedTotal>0)projects.push({id:`unlinked:${dept.id}`,name:"Ongekoppelde bronregels",opdrachtgever:"Geen gekoppeld projectbudget · controleer de bron",projectnummer:"",availableTotal:0,plannedTotal,overTekortTotal:-plannedTotal,weeks:weekValues,unlinked:true});
+        }
+      }
       const totals = { availableTotal:0, plannedTotal:0, overTekortTotal:0, weeks:{}, availableWeeks:{}, remainingWeeks:{} };
       weeks.forEach(w => {
-        const available = availableByDeptWeek(st, dept.name, w);
+        const available = availableByDeptWeek(st, dept.name, w, capacityModel);
         const planned = round(projects.reduce((sum, p) => sum + Number(p.weeks[w.key] || 0), 0));
         const remaining = round(available - planned);
         totals.weeks[w.key] = planned;
@@ -245,7 +266,7 @@
       totals.plannedTotal = round(totals.plannedTotal);
       totals.overTekortTotal = round(totals.availableTotal - totals.plannedTotal);
       return { id:dept.id, name:dept.name, label:(window.CWS?.departments?.label?.(dept.name,st) || dept.name), color:departmentColor(dept.name), icon:"", projects, totals };
-    }).filter(d => d.projects.length || options.includeEmptyDepartments);
+    }).filter(d => d.projects.length || d.totals.availableTotal > 0 || options.includeEmptyDepartments);
     grandTotals.availableTotal = round(grandTotals.availableTotal);
     grandTotals.plannedTotal = round(grandTotals.plannedTotal);
     grandTotals.overTekortTotal = round(grandTotals.availableTotal - grandTotals.plannedTotal);

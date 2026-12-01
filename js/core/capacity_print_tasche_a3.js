@@ -3,7 +3,8 @@
   "use strict";
 
   const WRAPPER_MARKER = "CWS_CAPACITY_PRINT_ROUTE_V162";
-  const CORE_URL = "/js/core/capacity_print_tasche_a3_v161_core.js?v=20261201b";
+  const CORE_URL = "/js/core/capacity_print_tasche_a3_v161_core.js?v=20261201-r02";
+  const MODEL_URL = "/js/core/capacity-r02-model.js?v=20261201-r02";
   const VIEW_URL = "/layers/capacity_print_view.html";
   const PRINT_WINDOW_NAME = "cws_capacity_overview_print";
 
@@ -13,6 +14,7 @@
   function loadCoreSyncWhenParsing(){
     if(window.CWS_CapacityPrintTascheA3?.printCurrentDocument) return true;
     if(document.readyState === "loading"){
+      if(!window.CWS_CapacityModel) document.write(`<script src="${MODEL_URL}"><\/script>`);
       document.write(`<script src="${CORE_URL}"><\/script>`);
       return Boolean(window.CWS_CapacityPrintTascheA3?.printCurrentDocument);
     }
@@ -20,6 +22,9 @@
   }
 
   function loadCoreAsync(){
+    if(!window.CWS_CapacityModel){
+      return new Promise(resolve=>{ const script=document.createElement("script");script.src=MODEL_URL;script.onload=()=>resolve(true);script.onerror=()=>resolve(false);document.head.appendChild(script); }).then(ok=>ok?loadCoreAsync():false);
+    }
     if(window.CWS_CapacityPrintTascheA3?.printCurrentDocument) return Promise.resolve(true);
     return new Promise(resolve=>{
       const existing=document.querySelector(`script[data-cws-capacity-core="v161"]`);

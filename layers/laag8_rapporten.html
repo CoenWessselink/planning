@@ -1,6 +1,7 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css"/></head>
+<link rel="stylesheet" href="../css/theme.css?v=20261201-r02"/><link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
+</head>
 <body style="background:transparent">
 <div class="panel">
   <div class="panel-head">
@@ -11,7 +12,7 @@
     <div class="panel-tools" data-testid="std-toolbar">
       <button class="btn" id="filtersBtn">Filters</button>
       <button class="btn" id="colsBtn">Kolommen</button>
-      <button class="btn" id="runBtn">Run</button>
+      <button class="btn" id="runBtn">Vernieuwen</button>
       <button class="btn" id="exportBtn">Export CSV</button>
       <button class="btn" id="printBtn">Print A3</button>
     </div>
@@ -35,7 +36,7 @@
         <select class="input" id="scenarioSel" style="min-width:180px;" aria-label="Rapportscenario selecteren"><option value="">Scenario: Live</option><option value="A">Scenario A</option><option value="B">Scenario B</option></select>
         <select class="input" id="scope" style="min-width:220px;" aria-label="Rapportbereik selecteren">
           <option value="week">Week (huidige)</option>
-          <option value="all">Alle data</option>
+          <option value="all">Alle weken van gekozen scenario</option>
         </select>
         <select class="input" id="status" style="min-width:220px;" aria-label="Projectstatus filteren">
           <option value="Alle">Alle statussen</option>
@@ -72,8 +73,8 @@
       </div>
 
       <div class="footerbar">
-        <div class="smallmuted">Run bouwt rapport op basis van Projecten + Toewijzingen (allocations) + weekfilter.</div>
-        <div class="smallmuted">v6 build-26</div>
+        <div class="smallmuted">Rapporten gebruiken de gekozen periode, projecten en het geselecteerde scenario.</div>
+        <div class="smallmuted">CWS Planning</div>
       </div>
     </div>
   </div>
@@ -83,7 +84,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script>
@@ -103,9 +104,10 @@ var CWS = window.CWS;</script>
   c.addEventListener('click', ()=>{ q.value=''; applyFuzzy(); });
 })();
 </script>
-<script src="../js/core/permissions.js"></script>
-<script src="../js/core/ui.js?v=20261201c"></script>
-<script src="../js/core/attention.js"></script>
+<script src="../js/core/permissions.js?v=20261201-r02"></script>
+<script src="../js/core/ui.js?v=20261201-r02"></script>
+<script src="../js/core/attention.js?v=20261201-r02"></script>
+<script src="../js/core/interactive_planning.js?v=20261201-r02"></script>
 <script>
   
   function weekCapByDept(){
@@ -120,22 +122,19 @@ var CWS = window.CWS;</script>
     return out;
   }
 
+  function reportProjectIds(){
+    const st=CWS.getState(), status=document.getElementById("status").value, q=norm(document.getElementById("q").value);
+    return (st.projects?.order || []).filter(id => {
+      const p=st.projects.byId[id];
+      return p && (status === "Alle" || (p.status || "Te plannen") === status) && (!q || [p.nr,p.name,p.client,p.company].map(norm).join(" | ").includes(q));
+    });
+  }
+  function reportAllocations(scope){
+    return CWS_InteractivePlanning.scenarioAllocations(CWS.getState(), { scope, weekKey:weekKey(), scenario:document.getElementById("scenarioSel").value, projectIds:reportProjectIds() });
+  }
   function plannedByDept(scope){
-    const st=CWS.getState();
-    const byWeek = st.allocations?.byWeek||{};
-    const proj=st.projects.byId;
-    const res=st.resources.byId;
-    const add=(list)=>{
-      (list||[]).forEach(a=>{
-        const dept=(res[a.resId]?.dept||"Onbekend").trim()||"Onbekend";
-        out[dept]=(out[dept]||0)+Number(a.hours||0);
-      });
-    };
-    const out={};
-    const sc=(document.getElementById('scenarioSel')?.value)||'';
-    const wk = sc ? (weekKey()+'@'+sc) : weekKey();
-    if(scope==='week') add(byWeek[wk]);
-    else Object.values(byWeek).forEach(add);
+    const st=CWS.getState(), out={};
+    reportAllocations(scope).forEach(a => { const dept=st.resources?.byId?.[a.resId]?.dept || "Onbekend"; out[dept]=(out[dept] || 0)+Number(a.hours || 0); });
     return out;
   }
 
@@ -206,40 +205,14 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
   }
 
   function allocAgg(scope){
-    const st = CWS.getState();
-    const byWeek = st.allocations?.byWeek || {};
-    const agg = {}; // projectId -> hours
-    const add = (arr)=>{
-      (arr||[]).forEach(a=>{
-        const pid=a.projectId;
-        agg[pid]=(agg[pid]||0) + Number(a.hours||0);
-      });
-    };
-    const sc=(document.getElementById('scenarioSel')?.value)||'';
-    const wk = sc ? (weekKey()+'@'+sc) : weekKey();
-    if(scope==="week"){
-      add(byWeek[wk]);
-    } else {
-      Object.values(byWeek).forEach(add);
-    }
-    return agg;
+    const out={};
+    reportAllocations(scope).forEach(a => { out[a.projectId]=(out[a.projectId] || 0)+Number(a.hours || 0); });
+    return out;
   }
-
   function resAgg(scope){
-    const st = CWS.getState();
-    const byWeek = st.allocations?.byWeek || {};
-    const agg = {}; // resId -> hours
-    const add = (arr)=>{
-      (arr||[]).forEach(a=>{
-        const rid=a.resId;
-        agg[rid]=(agg[rid]||0) + Number(a.hours||0);
-      });
-    };
-    const sc=(document.getElementById('scenarioSel')?.value)||'';
-    const wk = sc ? (weekKey()+'@'+sc) : weekKey();
-    if(scope==="week") add(byWeek[wk]);
-    else Object.values(byWeek).forEach(add);
-    return agg;
+    const out={};
+    reportAllocations(scope).forEach(a => { out[a.resId]=(out[a.resId] || 0)+Number(a.hours || 0); });
+    return out;
   }
 
   function buildTemplates(){
@@ -282,7 +255,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
     const aggP = allocAgg(scope);
     const aggR = resAgg(scope);
 
-    let ids=[...order];
+    let ids=reportProjectIds();
 
     if(status!=="Alle") ids = ids.filter(id => (proj[id]?.status||"")===status);
     if(q){
@@ -360,7 +333,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       );
       setHeads("Ernst","Project / afdeling","Aandachtspunt","Actie");
       if(!visible.length) emptyRow(4,"Geen aandachtspunten voor huidige filters.");
-      visible.slice(0,80).forEach(i=>{
+      visible.forEach(i=>{
         const p=i.projectId ? (st.projects?.byId?.[i.projectId]||{}) : null;
         const tr=document.createElement("tr");
         const sev=CWS.attention.severityLabel(i.severity);
@@ -381,16 +354,14 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
             out[dept].planned += Number(a.hours||0);
           });
         };
-        const sc=(document.getElementById('scenarioSel')?.value)||'';
-        const wk = sc ? (weekKey()+'@'+sc) : weekKey();
-        if(scope==="week") addArr(st.allocations?.byWeek?.[wk]);
-        else Object.values(st.allocations?.byWeek||{}).forEach(addArr);
-
+        const selectedRows=reportAllocations(scope);
+        addArr(selectedRows);
+        const periods=scope === "week" ? 1 : new Set(selectedRows.map(a=>a.week)).size;
         (st.resources?.order||[]).forEach(rid=>{
           const r=st.resources.byId[rid]||{};
           const dept=r.dept||"—";
           out[dept]=out[dept]||{planned:0,cap:0};
-          out[dept].cap += Number(r.daily||0)*5;
+          out[dept].cap += ["ma","di","wo","do","vr"].reduce((sum,day)=>sum+Number(r[day] ?? r.daily ?? 0),0)*periods;
         });
         return out;
       })();
@@ -403,19 +374,29 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
         tr.innerHTML = `<td style="font-weight:900;">${dept}</td><td>${cap.toFixed(1)}</td><td>${planned.toFixed(1)}</td><td>${pct}%</td>`;
         tbody.appendChild(tr);
       });
+    } else if(t.id==="res_load"){
+      setHeads("Resource","Afdeling","Uren ingepland","Periode");
+      const resources=st.resources?.byId || {};
+      const rows=Object.entries(aggR).sort((a,b)=>b[1]-a[1]);
+      if(!rows.length) emptyRow();
+      rows.forEach(([id,hours])=>{
+        const r=resources[id] || {}, tr=document.createElement("tr");
+        [r.name || id,r.dept || "Onbekend",hours,scope === "week" ? weekKey() : "Alle weken"].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
+        tbody.appendChild(tr);
+      });
     } else if(t.id==="proj_kpis"){
       setHeads("Project","Status","Benodigd (h)","Ingepland (h)");
       const model = (st.ganttV2?.byProject)||{};
       if(!ids.length) emptyRow(4);
-      ids.slice(0,50).forEach(id=>{
+      ids.forEach(id=>{
         const p=proj[id]||{};
         let needed = Number(p.hoursNeeded||0);
         const pm=model[id];
         if(pm){
           let sum=0;
-          (pm.rows||[]).forEach(rid=>{
-            const r=pm.byId?.[rid];
-            if(r && r.type==="task") sum += Number(r.hoursNeeded||r.hours||0);
+          (pm.rows||[]).forEach(value=>{
+            const r=typeof value === "object" ? value : pm.byId?.[value];
+            if(r && r.type!=="summary") sum += Number(r.hoursNeeded||r.hours||0);
           });
           if(sum>0) needed=sum;
         }
@@ -430,7 +411,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
     } else {
       setHeads("Project","Opdrachtgever","Status","Uren ingepland");
       if(!ids.length) emptyRow(4);
-      ids.slice(0,50).forEach(id=>{
+      ids.forEach(id=>{
         const p=proj[id]||{};
         const tr=document.createElement("tr");
         const td1=document.createElement("td"); td1.innerHTML = `<div style="font-weight:900;">${p.nr||id}</div><div class="smallmuted">${p.name||""}</div>`;
@@ -444,7 +425,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
 
 document.getElementById("title").textContent = t.title;
     document.getElementById("meta").textContent = `• ${totalProjects} projecten • ${totalHours} uur`;
-    UI.toast("Rapport opgebouwd");
+    document.getElementById("fuzzyQ").dispatchEvent(new Event("input"));
   }
 
   document.getElementById("runBtn").addEventListener("click", run);
@@ -456,38 +437,20 @@ document.getElementById("title").textContent = t.title;
   });
 
   document.getElementById("exportBtn").addEventListener("click", ()=>{
-    // Export current preview table based on last run filters
-    const st=CWS.getState();
-    const t=active();
-    const scope=document.getElementById("scope").value;
-    const status=document.getElementById("status").value;
-    const q=norm(document.getElementById("q").value);
-
-    const proj=st.projects.byId;
-    const order=st.projects.order;
-    const aggP = allocAgg(scope);
-
-    let ids=[...order];
-    if(status!=="Alle") ids = ids.filter(id => (proj[id]?.status||"")===status);
-    if(q){
-      ids = ids.filter(id=>{
-        const p=proj[id]||{};
-        const hay = [p.nr,p.name,p.client].map(norm).join(" | ");
-        return hay.includes(q);
-      });
-    }
-
-    const rows = [["Template", t.title], ["Scope", scope], ["Status", status], ["Filter", q], [], ["Project","Opdrachtgever","Status","Uren ingepland"]];
-    ids.forEach(id=>{
-      const p=proj[id]||{};
-      rows.push([p.nr||id, p.client||"", p.status||"", aggP[id]||0]);
+    const t=active(), scope=document.getElementById("scope").value;
+    const table=document.querySelector("#previewRows").closest("table");
+    const visibleCols=[...table.querySelectorAll("thead th")].map((th,i)=>({th,i})).filter(({th})=>th.style.display!=="none");
+    const rows=[visibleCols.map(({th})=>(th.innerText || th.textContent || "").trim())];
+    table.querySelectorAll("tbody tr").forEach(tr=>{
+      if(tr.style.display==="none" || tr.firstElementChild?.colSpan > 1) return;
+      rows.push(visibleCols.map(({i})=>(tr.children[i]?.innerText || tr.children[i]?.textContent || "").trim()));
     });
-    UI.downloadCSV(`rapport_${t.id}_${scope}.csv`, rows);
-    UI.toast("CSV geëxporteerd");
+    UI.downloadCSV(`rapport_${t.id}_${scope}_${document.getElementById("scenarioSel").value || "Live"}.csv`, rows);
+    UI.toast(`${rows.length-1} zichtbare rapportregels geëxporteerd`);
   });
   document.getElementById("tSearch").addEventListener("input", buildTemplates);
   ["scenarioSel","scope","status","q"].forEach(id=> document.getElementById(id).addEventListener("change", run));
-  document.getElementById("q").addEventListener("input", ()=>{ /* lazy */ });
+  document.getElementById("q").addEventListener("input", run);
 
 
   // Standard toolbar: Filters + Columns

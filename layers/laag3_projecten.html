@@ -1,6 +1,6 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css"/>
+<link rel="stylesheet" href="../css/theme.css?v=20261201-r02"/>
 <style>
   /* V55 — Projecten: alles op één pagina met infinite scroll, zonder paginering */
   .projects-infinite-panel{
@@ -77,24 +77,23 @@
     .mobile-project-sheet h2{margin:0 0 10px;font-size:18px;color:#081b35}
     .mobile-project-sheet button{width:100%;height:46px;margin-top:8px;border:1px solid #dbe3ef;background:#fff;border-radius:14px;font-weight:900;color:#172033;text-align:left;padding:0 14px}
   }
-</style></head>
+</style><link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
+</head>
 <body style="background:transparent">
 <div class="panel projects-infinite-panel" data-projects-mode="infinite-scroll">
   <div class="panel-head">
-    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-      <button class="btn" id="newProject" onclick="window.CWS_Projecten_OpenNew&&window.CWS_Projecten_OpenNew()">Nieuw project</button>
+    <div class="r02-project-actions">
+      <input class="input" id="search" placeholder="Project, opdrachtgever of status" aria-label="Projecten zoeken">
+      <button class="btn" id="filtersBtn" aria-expanded="false">Filters</button>
+      <button class="btn" id="colsBtn">Kolommen</button>
       <button class="btn" id="openBron">Brondata</button>
       <button class="btn" id="openDeptHours">Uren per afdeling</button>
       <button class="btn" id="importExcelBtn">Import Excel</button>
-      <input class="input" id="search" placeholder="Zoeken (project, opdrachtgever, status)…" aria-label="Projecten zoeken">
-      <span class="kbd">CTRL</span><span class="kbd">K</span>
-    </div>
-    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;" data-testid="std-toolbar">
-      <span class="smallmuted" id="hint">Bronlaag voor Gantt / Capaciteit / Planbord</span>
-      <button class="btn" id="filtersBtn">Filters</button>
-      <button class="btn" id="colsBtn">Kolommen</button>
+      <span style="flex:1"></span>
+      <button class="btn" id="deletedProjects">Verwijderde projecten</button>
       <button class="btn" id="exportBtn">Export CSV</button>
       <button class="btn" id="printBtn">Print A3</button>
+      <button class="btn primary" id="newProject">+ Project</button>
     </div>
   </div>
 
@@ -123,7 +122,7 @@
 
   <div class="tabs" id="tabs"></div>
 
-  <div class="table-toolbar"><input class="input search" id="fuzzyQ" placeholder="Zoek..." aria-label="Project fuzzy zoeken"><button class="smallbtn" id="clearQ">Leeg</button></div>
+  <div class="table-toolbar" hidden><span class="smallmuted">Aanvullend tekstfilter</span><input class="input search" id="fuzzyQ" placeholder="Zoek..." aria-label="Project fuzzy zoeken"><button class="smallbtn" id="clearQ">Leeg</button></div>
 <div class="table-wrap">
     <table>
       <thead>
@@ -177,8 +176,9 @@
       <div id="npDeptHours" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;"></div>
 
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px;">
+        <button class="btn danger r02-project-delete" id="npDelete" hidden>Project verwijderen</button>
         <button class="btn" id="npCancel">Annuleren</button>
-        <button class="btn" id="npSave">Opslaan</button>
+        <button class="btn primary" id="npSave">Opslaan</button>
       </div>
     </div>
   </div>
@@ -188,23 +188,14 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/permissions.js"></script>
-<script src="../js/core/ui.js?v=20261201c"></script>
+<script src="../js/core/permissions.js?v=20261201-r02"></script>
+<script src="../js/core/ui.js?v=20261201-r02"></script>
 <script>
   // Projecturen per afdeling (prompt: enige bron voor benodigde uren richting Gantt/Capaciteit)
-  function ensureDeptHoursRows(){
-    try{
-      CWS.setState(s=>{
-        s.projects = s.projects || { byId:{}, order:[] };
-        s.projects.deptHours = Array.isArray(s.projects.deptHours) ? s.projects.deptHours : [];
-        return s;
-      });
-    }catch(_){ }
-  }
-  function recalcNeedHoursFromDeptRows(){
+  function recalcNeedHoursFromDeptRows(previousProjectIds = new Set()){
     try{
       CWS.setState(s=>{
         const rows = Array.isArray(s.projects?.deptHours) ? s.projects.deptHours : [];
@@ -227,6 +218,11 @@ var CWS = window.CWS;</script>
           if(agg){
             p.needHours = agg.total;
             p.deptHours = agg.byDept;
+          } else if(previousProjectIds.has(String(pid))) {
+            // An explicit deletion of the last source row also clears its
+            // derived totals. Opening the table never enters this write path.
+            p.needHours = 0;
+            p.deptHours = {};
           } else {
             // keep existing if any, but ensure numeric needHours
             if(p.needHours==null) p.needHours = 0;
@@ -251,15 +247,6 @@ var CWS = window.CWS;</script>
   const __bronBtn = document.getElementById('openBron');
   if(__bronBtn){
     __bronBtn.addEventListener('click', ()=>{
-      try{
-        CWS.setState(s=>{
-          s.settings = s.settings || { activeSection:"Accountinformatie", datasets:{}, tables:{} };
-          s.settings.tables = s.settings.tables || {};
-          s.settings.tables.clients = Array.isArray(s.settings.tables.clients) ? s.settings.tables.clients : [];
-          s.settings.tables.contacts = Array.isArray(s.settings.tables.contacts) ? s.settings.tables.contacts : [];
-          return s;
-        });
-      }catch(e){}
       UI.openModal({
         title: 'Brondata',
         subtitle: 'Opdrachtgevers en contactpersonen',
@@ -271,7 +258,7 @@ var CWS = window.CWS;</script>
           const b1=document.createElement('button'); b1.className='btn'; b1.textContent='Opdrachtgevers';
           const b2=document.createElement('button'); b2.className='btn'; b2.textContent='Contactpersonen';
           b1.onclick=()=>UI.openTableManager({ title:'Opdrachtgevers', subtitle:'Brondata', tableKey:'settings.clients', statePath:'settings.tables.clients', columns:[{key:'name',label:'Opdrachtgever'},{key:'code',label:'Code'},{key:'phone',label:'Telefoon'},{key:'email',label:'E-mail'}], defaultRow:()=>({name:'',code:'',phone:'',email:''}) });
-          b2.onclick=()=>UI.openTableManager({ title:'Contactpersonen', subtitle:'Brondata', tableKey:'settings.contacts', statePath:'settings.tables.contacts', columns:[{key:'name',label:'Naam'},{key:'client',label:'Opdrachtgever'},{key:'role',label:'Functie'},{key:'phone',label:'Telefoon'},{key:'email',label:'E-mail'}], defaultRow:()=>({name:'',client:'',role:'',phone:'',email:''}) });
+          b2.onclick=()=>UI.openTableManager({ title:'Contactpersonen', subtitle:'Brondata', tableKey:'settings.contacts', statePath:'settings.tables.contacts', columns:[{key:'name',label:'Naam'},{key:'client',label:'Opdrachtgever'},{key:'company',label:'Bedrijf (stamgegevens)'},{key:'role',label:'Functie'},{key:'phone',label:'Telefoon'},{key:'email',label:'E-mail'}], defaultRow:()=>({name:'',client:'',role:'',phone:'',email:''}) });
           w.append(b1,b2);
           return w;
         })(),
@@ -284,8 +271,8 @@ var CWS = window.CWS;</script>
   const __deptBtn = document.getElementById('openDeptHours');
   if(__deptBtn){
     __deptBtn.addEventListener('click', ()=>{
-      ensureDeptHoursRows();
       const st=CWS.getState();
+      let previousProjectIds = new Set((st.projects?.deptHours || []).map(row=>String(row.projectId || row.project || '').trim()));
       const projOpts=(st.projects?.order||[]).map(id=>({id, label:(st.projects.byId[id]?.nr||id)+" — "+(st.projects.byId[id]?.name||'')}));
       const deptOpts=getDeptList(st).map(d=>({id:d.id, label:d.name||d.id}));
       UI.openTableManager({
@@ -300,16 +287,13 @@ var CWS = window.CWS;</script>
           { key:'note', label:'Notitie', visible:true },
         ],
         defaultRow:()=>({ projectId:(st.projects?.order||[])[0]||'', deptId:(getDeptList(CWS.getState())[0]?.id)||'', hours:0, note:'' }),
-        onChange:()=>{ recalcNeedHoursFromDeptRows(); }
+        onChange:()=>{
+          recalcNeedHoursFromDeptRows(previousProjectIds);
+          previousProjectIds = new Set((CWS.getState().projects?.deptHours || []).map(row=>String(row.projectId || row.project || '').trim()));
+        }
       });
-      // One-time recalc after open to keep projects in sync
-      setTimeout(()=>{ try{ recalcNeedHoursFromDeptRows(); }catch(_){} }, 0);
     });
   }
-
-  // Ensure sync once on load
-  ensureDeptHoursRows();
-  recalcNeedHoursFromDeptRows();
 
   const TABS = ["Alle","Te plannen","Ingepland","In uitvoering","Gereed"];
   const tabDots = {
@@ -471,6 +455,7 @@ var CWS = window.CWS;</script>
     __editProjectId = projectId || null;
     const p = projectId ? (st.projects?.byId?.[projectId] || null) : null;
     document.querySelector('#npBackdrop .modal-head').childNodes[0].textContent = (p? 'Project wijzigen' : 'Nieuw project');
+    document.getElementById('npDelete').hidden=!p || !CWS.projects?.canEdit();
     document.getElementById('npNr').value = p?.nr || '';
     document.getElementById('npName').value = p?.name || '';
     document.getElementById('npClient').value = p?.client || '';
@@ -493,6 +478,8 @@ function bindNP(){
 
       const nr = document.getElementById("npNr").value.trim() || ("P-" + Math.floor(1000 + Math.random()*9000));
       const id = (__editProjectId || nr);
+      if(!__editProjectId && (st.projects.byId[id] || st.projectTrash?.[id] || Object.values(st.projects.byId).some(p=>String(p.nr)===nr))){UI.toast("Dit projectnummer bestaat al. Gebruik de projecteditor of herstel het verwijderde project.");return;}
+      if(__editProjectId && Object.values(st.projects.byId).some(p=>p.id!==id && String(p.nr)===nr)){UI.toast("Dit projectnummer is al in gebruik.");return;}
       // Editing the visible active fields must not erase hours associated with
       // a removed department. Those remain part of the project's total.
       const deptHours = { ...(st.projects?.byId?.[id]?.deptHours || {}) };
@@ -543,7 +530,7 @@ function bindNP(){
       }
       el.appendChild(document.createTextNode(t));
       el.addEventListener("click", ()=>{
-        CWS.setState(s=>{ s.ui.lastTab=t; return s; });
+        CWS.setUi(s=>{ s.lastTab=t; });
         page = 1;
         render();
       });
@@ -577,8 +564,8 @@ function bindNP(){
     ids.sort((a,b)=>{
       const pa = st.projects.byId[a] || {};
       const pb = st.projects.byId[b] || {};
-      const va = norm(pa[sortKey] || "");
-      const vb = norm(pb[sortKey] || "");
+      const va = sortKey==="needHours" ? Number(pa[sortKey]||0) : norm(pa[sortKey] || "");
+      const vb = sortKey==="needHours" ? Number(pb[sortKey]||0) : norm(pb[sortKey] || "");
       if(va<vb) return sortDir==="asc" ? -1:1;
       if(va>vb) return sortDir==="asc" ? 1:-1;
       return 0;
@@ -657,7 +644,13 @@ function bindNP(){
       if (s===cur) o.selected=true;
       sel.appendChild(o);
     });
-    sel.style.background = UI.statusToColor(cur);
+    const palette = {
+      'Te plannen':['#fff4d9','#815800'], 'Ingepland':['#e5efff','#1758a8'],
+      'In uitvoering':['#e0f3ec','#176246'], 'Gereed':['#edf1f5','#4b5c70']
+    };
+    const colors = palette[cur] || palette['Te plannen'];
+    sel.style.background = colors[0];
+    sel.style.color = colors[1];
     sel.addEventListener("change",(e)=>{
       const st = CWS.getState();
       if(!Permissions.can(st.ui.role,"edit_status")) { CWS.audit("project_created");
@@ -745,7 +738,7 @@ function bindNP(){
     const depts = ensureDeptColumns(st);
     applyGlobalSearchProjectTarget(st);
     const active = TABS.includes(st.ui.lastTab) ? st.ui.lastTab : "Alle";
-    if(st.ui.lastTab !== active){ try{ CWS.setState(x=>{ x.ui.lastTab = active; return x; }); }catch(_e){} }
+    if(st.ui.lastTab !== active){ try{ CWS.setUi(x=>{ x.lastTab = active; }); }catch(_e){} }
     renderTabs(active);
 
     const q = document.getElementById("search").value;
@@ -839,14 +832,8 @@ function bindNP(){
         const cur = Number(p.deptHours?.[d.id] ?? 0);
         const td = hourInputCell(cur, (newVal)=>{
           if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast("Geen rechten"); return; }
-          CWS.setState(s=>{
-            const proj = s.projects.byId[id];
-            proj.deptHours = proj.deptHours || {};
-            proj.deptHours[d.id] = newVal;
-            recalcProjectNeedHours(proj);
-            return s;
-          });
-          syncDeptHoursRowsForProject(id, CWS.getState().projects.byId[id].deptHours || {});
+          const hours = { ...(CWS.getState().projects.byId[id].deptHours || {}), [d.id]:newVal };
+          syncDeptHoursRowsForProject(id, hours);
           render();
         });
         td.dataset.key = `dept:${d.id}`;
@@ -934,7 +921,7 @@ function bindNP(){
       rows.push([p.nr||id, p.name||"", p.client||"", p.status||"", p.needHours??"", ...depts.map(d=>p.deptHours?.[d.id] ?? 0), p.start||""]);
     });
     UI.downloadCSV(`projecten_${active.replace(/\s+/g,'_').toLowerCase()}.csv`, rows);
-    CWS.audit("project_created");
+    CWS.audit("projects_exported",{count:idsAll.length});
       UI.toast("CSV geëxporteerd");
   });
 
@@ -992,9 +979,10 @@ bindNP();
   const fb = document.getElementById("filtersBtn");
   if(fb){
     fb.addEventListener("click", ()=>{
-      const tabs = document.getElementById("tabs");
-      if(!tabs) return;
-      tabs.style.display = (tabs.style.display==="none") ? "" : "none";
+      const filters = document.querySelector('.table-toolbar');
+      filters.hidden=!filters.hidden;
+      fb.setAttribute('aria-expanded',String(!filters.hidden));
+      if(!filters.hidden)document.getElementById('fuzzyQ').focus();
     });
   }
   const cb = document.getElementById("colsBtn");
@@ -1028,11 +1016,43 @@ bindNP();
     });
   }
 
+  function confirmProjectRemoval(ids){
+    if(!CWS.projects?.canEdit())return UI.toast("Geen rechten om projecten te verwijderen.");
+    const impacts=ids.map(id=>({id,impact:CWS.projects.impact(id)})).filter(x=>x.impact);
+    if(!impacts.length)return;
+    const content=document.createElement('div');content.className='r02-impact';
+    const text=document.createElement('p');text.textContent=impacts.length===1 ? `Project ${impacts[0].impact.project.nr||impacts[0].id} — ${impacts[0].impact.project.name} verwijderen?` : `${impacts.length} geselecteerde projecten verwijderen?`;content.append(text);
+    const detail=document.createElement('p');detail.textContent=`Hierbij verdwijnen ${impacts.reduce((n,x)=>n+x.impact.tasks,0)} taak-/faseregels en ${impacts.reduce((n,x)=>n+x.impact.linkedRows,0)} gekoppelde regels uit de actieve planning. Projectgegevens, planning, uren en gekoppelde ritten blijven samen beschikbaar onder Verwijderde projecten.`;content.append(detail);
+    const list=document.createElement('ul');for(const item of impacts){const li=document.createElement('li');li.textContent=`${item.impact.project.nr||item.id} — ${item.impact.project.name}`;list.append(li);}if(impacts.length>1)content.append(list);
+    UI.openModal({title:'Project verwijderen',subtitle:'U kunt deze actie later herstellen.',contentEl:content,actions:[{label:'Annuleren',onClick:({close})=>close()},{label:impacts.length===1?'Project verwijderen':`${impacts.length} projecten verwijderen`,className:'btn danger',onClick:async({close})=>{
+      const failures=[];for(const {id} of impacts){const result=CWS.projects.remove(id);if(!result.ok)failures.push(...(result.errors||[]));}
+      close();openNP(false);render();
+      if(failures.length)return UI.toast(failures.join(' '));
+      UI.toast('Project verwijderd; opslag wordt bevestigd…');
+      const saved=await CWS.persistNow('project_removed');UI.toast(saved?'Project verwijderd en opgeslagen.':'De wijziging is nog niet gedeeld. Zie Meldingen.');
+    }}]});
+  }
+  function showDeletedProjects(){
+    const content=document.createElement('div');content.className='r02-trash-list';let dialog;
+    const rebuild=()=>{content.replaceChildren();const records=CWS.projects.deleted();
+      if(!records.length){const p=document.createElement('p');p.textContent='Er zijn geen verwijderde projecten.';content.append(p);}
+      records.forEach(record=>{const row=document.createElement('div');row.className='r02-trash-item';const label=document.createElement('span');label.textContent=`${record.project.nr||record.id} — ${record.project.name} · ${new Date(record.deletedAt).toLocaleDateString('nl-NL')}`;const button=document.createElement('button');button.className='btn';button.textContent='Herstellen';button.disabled=!CWS.projects.canEdit();button.onclick=async()=>{const result=CWS.projects.restore(record.id);if(!result.ok)return UI.toast(result.errors.join(' '));rebuild();render();const saved=await CWS.persistNow('project_restored');UI.toast(saved?'Project hersteld en opgeslagen.':'Hersteld; opslag nog niet bevestigd.');};row.append(label,button);content.append(row);});};
+    rebuild();dialog=UI.openModal({title:'Verwijderde projecten',subtitle:'Herstel zet de bijbehorende planning, uren en ritten terug.',contentEl:content,actions:[{label:'Sluiten',onClick:({close})=>close()}]});
+  }
+  document.getElementById('deletedProjects').onclick=showDeletedProjects;
+  document.getElementById('npDelete').onclick=()=>{if(__editProjectId)confirmProjectRemoval([__editProjectId]);};
+  const contextKey='cws.r02.projects.view';
+  try{const saved=JSON.parse(sessionStorage.getItem(contextKey)||'null');if(saved){document.getElementById('search').value=saved.search||'';document.getElementById('fuzzyQ').value=saved.fuzzy||'';sortKey=saved.sortKey||sortKey;sortDir=saved.sortDir||sortDir;}}catch(_){}
+  window.addEventListener('pagehide',()=>{try{sessionStorage.setItem(contextKey,JSON.stringify({search:document.getElementById('search').value,fuzzy:document.getElementById('fuzzyQ').value,sortKey,sortDir}));}catch(_){}},{once:true});
+
   projectSelection = UI.attachTableSelection({
     table:document.getElementById('rows').closest('table'),
     getAllKeys:()=>Object.keys(CWS.getState().projects.byId || {}),
     onEdit:id=>openProjectModal(id),
     editLabel:'Project openen / bewerken',
+    onDelete:id=>confirmProjectRemoval([id]),
+    deleteLabel:'Project verwijderen…',
+    onDeleteMany:ids=>confirmProjectRemoval(ids),
     filename:'projecten-selectie.csv',
     getExportRows:ids=>{
       const st = CWS.getState();
@@ -1044,7 +1064,8 @@ bindNP();
       })];
     }
   });
-  if(CWS?.subscribe){ CWS.subscribe(()=>{ try{ render(); }catch(e){ console.error("Projecten render na statewijziging mislukt", e); } }); }
+  let lastProjectRef=CWS.getState().projects,lastProjectTab=CWS.getState().ui.lastTab;
+  if(CWS?.subscribe){const unsubscribe=CWS.subscribe(()=>{const state=CWS.getState();if(state.projects===lastProjectRef && state.ui.lastTab===lastProjectTab)return;lastProjectRef=state.projects;lastProjectTab=state.ui.lastTab;try{render();}catch(e){console.error("Projecten render na statewijziging mislukt",e);}});window.addEventListener('pagehide',unsubscribe,{once:true});}
   render();
 </script>
 </body></html>

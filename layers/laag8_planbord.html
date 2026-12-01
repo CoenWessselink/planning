@@ -1,6 +1,7 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css"/></head>
+<link rel="stylesheet" href="../css/theme.css?v=20261201-r02"/><link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
+</head>
 <body style="background:transparent">
 <div class="panel">
   <div class="panel-head">
@@ -39,7 +40,7 @@
     <div class="cardhead" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
       <div>
         <strong>Planbord overzicht</strong>
-        <div class="sub">Excel-achtig: rijen/kolommen vrij, bewerkbaar, opgeslagen per afdeling + week in SSOT.</div>
+        <div class="sub">Vrije rijen, kolommen en weeknotities per afdeling. Gekoppelde taakblokken staan in de weekweergave.</div>
       </div>
       <div class="smallmuted">Tip: dubbelklik om te editten • Sleep kolomheaders om te ordenen</div>
     </div>
@@ -74,8 +75,8 @@
   </div>
 
   <div class="footerbar">
-    <div class="smallmuted">Drag & drop blokken tussen dagen en resources. Wijzigt Capaciteit realtime (zelfde week).</div>
-    <div class="smallmuted">v9 Cloudflare D1</div>
+    <div class="smallmuted">Taakblokken delen hun planning met Afdelingsplanning en Capaciteit. Vrije weeknotities blijven apart.</div>
+    <div class="smallmuted">CWS Planning</div>
   </div>
 </div>
 
@@ -83,7 +84,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script>
@@ -103,18 +104,13 @@ var CWS = window.CWS;</script>
   c.addEventListener('click', ()=>{ q.value=''; applyFuzzy(); });
 })();
 </script>
-<script src="../js/core/permissions.js"></script>
-<script src="../js/core/ui.js?v=20261201c"></script>
+<script src="../js/core/permissions.js?v=20261201-r02"></script>
+<script src="../js/core/ui.js?v=20261201-r02"></script>
+<script src="../js/core/interactive_planning.js?v=20261201-r02"></script>
 <script>
+  const CP=CWS_InteractivePlanning;
   let __scrollBoundPB = false;
-  function isoWeekStart(year, week){
-    const simple = new Date(Date.UTC(year,0,1 + (week-1)*7));
-    const dow = simple.getUTCDay();
-    const ISOweekStart = new Date(simple);
-    const diff = (dow<=4 ? 1-dow : 8-dow);
-    ISOweekStart.setUTCDate(simple.getUTCDate() + diff);
-    return ISOweekStart;
-  }
+  const isoWeekStart=(year,week)=>CP.isoWeekStart(year,week);
   function fmtRange(d0, d4){
     const months = ["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
     return `${months[d0.getUTCMonth()]} ${d0.getUTCDate()} - ${d4.getUTCDate()}`;
@@ -213,16 +209,27 @@ var CWS = window.CWS;</script>
     ].filter(Boolean);
   }
 
+  function statusMatches(assignment){
+    const selected=document.getElementById("statusFilter").value;
+    if(selected === "Alle")return true;
+    const status=CWS.getState().projects?.byId?.[assignment.projectId]?.status || ({gepland:"Ingepland",gereed:"Gereed"}[norm(assignment.status)] || assignment.status || "Te plannen");
+    return norm(status)===norm(selected);
+  }
+  function assignedForRow(row, assignments=CP.weekAssignments(CWS.getState())){
+    const resourceId=String(row.resId || row.id);
+    return assignments.filter(a=>row.isDept ? !(a.employeeIds || []).length && norm(a.departmentId)===norm(row.dept) : (a.employeeIds || []).map(String).includes(resourceId));
+  }
   function filteredPlanRows(model){
-    const q = norm(document.getElementById("search").value);
-    const dept = document.getElementById("deptFilter").value;
-    let rows = (model.rows||[]).map(r=>({
-      ...r,
-      name: (r.label || r.cells?.res || r.name || '').toString(),
-      dept: (r.dept || '').toString()
-    }));
-    if(dept && dept!=="Alle afdelingen") rows = rows.filter(r=> r.dept===dept);
-    if(q) rows = rows.filter(r=> norm(r.name+" | "+r.dept).includes(q));
+    const q=norm(document.getElementById("search").value), dept=document.getElementById("deptFilter").value;
+    const assignments=CP.weekAssignments(CWS.getState());
+    let rows=(model.rows||[]).map(r=>({...r,name:String(r.label || r.cells?.res || r.name || ''),dept:String(r.dept || '')}));
+    const existing=new Set(rows.map(r=>String(r.resId || r.id)));
+    CP.resources(CWS.getState(),"employee").filter(r=>!existing.has(String(r.id))).forEach(r=>rows.push({...r,virtual:true}));
+    const unassignedDepts=new Set(assignments.filter(a=>!(a.employeeIds||[]).length).map(a=>a.departmentId || ''));
+    unassignedDepts.forEach(dept=>rows.unshift({id:`dept:${dept}`,name:dept ? `Afdeling ${CP.departmentLabel(dept)}` : "Afdeling nog te bepalen",dept,isDept:true,virtual:true}));
+    if(dept && dept!=="Alle afdelingen")rows=rows.filter(r=>norm(r.dept)===norm(dept));
+    if(document.getElementById("statusFilter").value!=="Alle")rows=rows.filter(r=>assignedForRow(r,assignments).some(statusMatches) || (r.projectId && statusMatches(r)) || (r.status && statusMatches(r)));
+    if(q)rows=rows.filter(r=>norm([r.name,r.dept,...Object.values(r.cells || {}),...assignedForRow(r,assignments).map(a=>`${CP.projectName(a.projectId)} ${CWS.getState().projects.byId[a.projectId]?.nr || ''} ${a.title}`)].join(' | ')).includes(q));
     return rows;
   }
 
@@ -256,72 +263,73 @@ var CWS = window.CWS;</script>
     });
   }
 
+  function openBoardAssignment(row,date){
+    if(!CP.canEditDepartment(row.dept))return;
+    const st=CWS.getState(), wrap=document.createElement('div');
+    wrap.innerHTML=`<div class="grid"><label>Project<select class="input" data-field="project">${CP.projects(st).map(p=>`<option value="${CP.esc(p.id)}">${CP.esc(p.nr || p.id)} · ${CP.esc(p.name)}</option>`).join('')}</select></label><label>Taak<input class="input" data-field="title" placeholder="Taakomschrijving"></label><label>Datum<input class="input" type="date" data-field="date" value="${CP.esc(date)}"></label><label>Afdeling<select class="input" data-field="department"><option value="">Kies afdeling</option>${CP.departments(st).filter(d=>CP.canEditDepartment(d,st)).map(d=>`<option value="${CP.esc(d)}" ${norm(d)===norm(row.dept)?'selected':''}>${CP.esc(CP.departmentLabel(d))}</option>`).join('')}</select></label><label>Start<input class="input" type="time" data-field="start" value="08:00"></label><label>Uren<input class="input" type="number" min="0.25" step="0.25" data-field="hours" value="4"></label></div>`;
+    UI.openModal({title:`Taak plannen · ${row.name}`,contentEl:wrap,actions:[{label:'Annuleren',onClick:({close})=>close()},{label:'Opslaan',className:'btn primary',onClick:({close})=>{
+      const read=name=>wrap.querySelector(`[data-field="${name}"]`).value, hours=Number(read('hours')), start=CP.timeMinutes(read('start'));
+      if(!CP.validDate(read('date')) || start===null || !Number.isFinite(hours) || hours<0.25 || start+Math.round(hours*60)>=1440)return UI.toast('Controleer datum, start en uren.');
+      const department=CWS.departments?.resolve?.(read('department'),CWS.getState());
+      if(!department)return UI.toast('Kies een bestaande afdeling.');
+      if(!CP.canEditDepartment(department) || (!row.isDept && CWS.departments?.resolve?.(row.dept,st)!==department))return UI.toast('Kies de afdeling van deze medewerker.');
+      if(!CWS.getState().projects.byId[read('project')] || !read('title').trim())return UI.toast('Kies een project en vul de taakomschrijving in.');
+      const end=start+Math.round(hours*60), id='pa_'+Date.now()+'_'+Math.random().toString(16).slice(2,8);
+      const assignment={id,projectId:read('project'),title:read('title').trim(),departmentId:department,date:read('date'),startTime:read('start'),endTime:`${String(Math.floor(end/60)).padStart(2,'0')}:${String(end%60).padStart(2,'0')}`,hours,employeeIds:row.isDept?[]:[row.resId || row.id],status:'gepland',source:'manual',hoursSource:'manual-assignment'};
+      const candidate=JSON.parse(JSON.stringify(CWS.getState())); (candidate.planningAssignments ||= []).push(assignment);
+      const warnings=CP.conflicts(candidate).filter(c=>c.date===assignment.date && c.severity==='Hoog' && (!c.departmentId || norm(c.departmentId)===norm(department)));
+      if(warnings.length && !confirm(warnings.map(c=>c.cause).join('\n')+'\nToch plannen?'))return;
+      CWS.mutate('planbord_assignment_create',{assignmentId:id},s=>{(s.planningAssignments ||= []).push(assignment);});close();render();
+    }}]});
+  }
   function renderGrid(rows){
-    const { key, model } = ensurePlanModel();
-    const grid = document.getElementById("grid");
-    grid.innerHTML="";
-    const dcols = dayCols(model);
-    const canEdit = Permissions.can(CWS.getState().ui.role,"drag_planbord");
-
+    const {key,model}=ensurePlanModel(), grid=document.getElementById('grid'), dcols=dayCols(model), editable=CP.canEdit(), notesEditable=CP.canEditGeneral(), assignments=CP.weekAssignments(CWS.getState()), dates=CP.weekDays(CWS.getState());
+    grid.innerHTML='';
     rows.forEach(r=>{
-      const row=document.createElement("div");
-      row.className="pb-gridrow";
-      row.dataset.rowId = r.id;
-
-      dcols.forEach((c, di)=>{
-        const cell=document.createElement("div");
-        cell.className="pb-cell";
-        cell.dataset.rowId = r.id;
-        cell.dataset.colId = c.id;
-
-        const v = (model.rows.find(x=>x.id===r.id)?.cells||{})[c.id] || '';
-        cell.textContent = v;
-        cell.contentEditable = canEdit ? 'true' : 'false';
-
-        cell.addEventListener('focus', ()=>{ __pbLastCell = { key, rowId:r.id, colId:c.id }; });
-        cell.addEventListener('blur', ()=>{
-          if(!canEdit) return;
-          const nv = cell.textContent;
-          CWS.setState(s=>{ const m=s.planbord.byDeptWeek[key]; const rr=m.rows.find(x=>x.id===r.id); rr.cells=rr.cells||{}; rr.cells[c.id]=nv; return s; });
+      const row=document.createElement('div');row.className='pb-gridrow';row.dataset.rowId=r.id;
+      dcols.forEach((c,di)=>{
+        const cell=document.createElement('div');cell.className='pb-cell';cell.dataset.rowId=r.id;cell.dataset.colId=c.id;
+        const dayIndex=['d1','d2','d3','d4','d5'].indexOf(c.id), date=dates[dayIndex<0?di:dayIndex]?.date;
+        const note=document.createElement('div');note.className='pb-note';note.textContent=(model.rows.find(x=>x.id===r.id)?.cells || {})[c.id] || '';note.contentEditable=notesEditable&&!r.virtual?'true':'false';note.setAttribute('aria-label',`Weeknotitie ${r.name} ${date}`);
+        note.addEventListener('focus',()=>{__pbLastCell={key,rowId:r.id,colId:c.id};});
+        note.addEventListener('blur',()=>{if(!notesEditable||r.virtual)return;const value=note.textContent;CWS.setState(s=>{const rr=s.planbord.byDeptWeek[key].rows.find(x=>x.id===r.id);if(rr){rr.cells ||= {};rr.cells[c.id]=value;}return s;});});
+        note.draggable=notesEditable&&!r.virtual;
+        note.addEventListener('dragstart',e=>{e.stopPropagation();e.dataTransfer.setData('text/pbCell',JSON.stringify({rowId:r.id,colId:c.id}));e.dataTransfer.effectAllowed='move';});
+        cell.appendChild(note);
+        assignedForRow(r,assignments).filter(a=>a.date===date && statusMatches(a)).forEach(a=>{
+          const block=document.createElement('button');block.type='button';block.className='btn pb-assignment';block.dataset.assignmentId=a.id;block.style.cssText='display:block;width:100%;margin:4px 0;text-align:left;white-space:normal;background:#e8f0fa;border-color:#acc5e4';
+          block.textContent=`${a.title} · ${a.hours || 0}u · ${CP.projectName(a.projectId)}`;block.draggable=CP.canEditDepartment(a.departmentId);
+          block.addEventListener('dragstart',e=>{if(!CP.canEditDepartment(a.departmentId)){e.preventDefault();return;}e.stopPropagation();e.dataTransfer.setData('text/cws-assignment',a.id);e.dataTransfer.effectAllowed='move';});
+          block.onclick=e=>{e.stopPropagation();CP.openModal('Taakdetail',`<p><strong>${CP.esc(a.title)}</strong></p><p>${CP.esc(CP.projectName(a.projectId))} · ${CP.esc(date)} · ${a.hours || 0} uur</p><p>${CP.esc(a.startTime || 'Tijd te bepalen')} ${CP.esc(a.endTime || '')}</p><p>${CP.esc(a.notes || '')}</p>`);};
+          block.oncontextmenu=e=>CP.showContextMenu(e,[{label:'Taakdetail',action:()=>block.click()},{label:'Open afdelingsplanning',action:()=>CP.route('afdelingsplanning-week')},{label:'Open capaciteit',action:()=>CP.route('capaciteit')}]);
+          cell.appendChild(block);
         });
-
-        // Drag/drop: move cell content between days/resources
-        cell.draggable = canEdit;
-        cell.addEventListener('dragstart',(e)=>{
-          if(!canEdit) return;
-          e.dataTransfer.setData('text/pbCell', JSON.stringify({ rowId:r.id, colId:c.id, value: cell.textContent||'' }));
-          e.dataTransfer.effectAllowed='move';
+        cell.ondblclick=e=>{if(!e.target.closest('.pb-assignment'))openBoardAssignment(r,date);};
+        cell.addEventListener('dragover',e=>{if(editable)e.preventDefault();});
+        cell.addEventListener('drop',e=>{
+          if(!editable)return;e.preventDefault();
+          const assignmentId=e.dataTransfer.getData('text/cws-assignment');
+          if(assignmentId){
+            const source=assignments.find(a=>a.id===assignmentId);
+            if(!source || !CP.canEditDepartment(source.departmentId) || !CP.canEditDepartment(r.dept))return UI.toast('Verplaatsen kan alleen binnen uw toegewezen afdeling.');
+            const target={date,departmentId:r.dept,resourceId:r.isDept?'':r.resId || r.id};
+            const candidate=JSON.parse(JSON.stringify(CWS.getState())), result=CP.movePlanningAssignment(candidate,assignmentId,target);
+            if(!result.ok)return UI.toast(result.error);
+            const warnings=CP.conflicts(candidate).filter(c=>c.date===date && c.severity==='Hoog' && (!c.departmentId || norm(c.departmentId)===norm(r.dept)));
+            if(warnings.length&&!confirm(warnings.map(c=>c.cause).join('\n')+'\nToch verplaatsen?'))return;
+            CWS.mutate('planbord_assignment_move',{assignmentId},s=>{const moved=CP.movePlanningAssignment(s,assignmentId,target);if(!moved.ok)throw new Error(moved.error);});render();return;
+          }
+          if(r.virtual || !notesEditable)return;
+          let data;try{data=JSON.parse(e.dataTransfer.getData('text/pbCell'));}catch(_){return;}
+          if(!data || (data.rowId===r.id && data.colId===c.id))return;
+          const existing=model.rows.find(x=>x.id===r.id)?.cells?.[c.id];
+          if(existing&&!confirm('Dit vak bevat al een weeknotitie. De notitie vervangen?'))return;
+          CWS.setState(s=>{const m=s.planbord.byDeptWeek[key],from=m.rows.find(x=>x.id===data.rowId),to=m.rows.find(x=>x.id===r.id);if(from&&to){from.cells ||= {};to.cells ||= {};to.cells[c.id]=from.cells[data.colId] || '';from.cells[data.colId]='';}return s;});UI.toast('Weeknotitie verplaatst');render();
         });
-        cell.addEventListener('dragover',(e)=>{ if(!canEdit) return; e.preventDefault(); cell.classList.add('drop-hint'); });
-        cell.addEventListener('dragleave',()=> cell.classList.remove('drop-hint'));
-        cell.addEventListener('drop',(e)=>{
-          if(!canEdit) return;
-          e.preventDefault();
-          cell.classList.remove('drop-hint');
-          const raw = e.dataTransfer.getData('text/pbCell');
-          if(!raw) return;
-          const data = JSON.parse(raw);
-          pushHistory(snap());
-          CWS.setState(s=>{
-            const m=s.planbord.byDeptWeek[key];
-            const fromR=m.rows.find(x=>x.id===data.rowId);
-            const toR=m.rows.find(x=>x.id===r.id);
-            if(!fromR||!toR) return s;
-            fromR.cells=fromR.cells||{}; toR.cells=toR.cells||{};
-            const moved = (data.value||'');
-            // move
-            fromR.cells[data.colId] = '';
-            toR.cells[c.id] = moved;
-            return s;
-          });
-          UI.toast('Verplaatst');
-          render();
-        });
-
         row.appendChild(cell);
-      });
-      grid.appendChild(row);
+      });grid.appendChild(row);
     });
+    if(!rows.length)grid.innerHTML='<div class="smallmuted" style="padding:16px">Geen resources of taken voor deze filters. Beheer resources bij Instellingen.</div>';
   }
 
   function bindScrollSync(){
@@ -339,13 +347,13 @@ var CWS = window.CWS;</script>
   // ------------------------------
   function ensurePlanModel(){
     const st = CWS.getState();
-    st.planbord = st.planbord || { byDeptWeek: {} };
+    const board=st.planbord || {byDeptWeek:{}};
     const wk = UI.weekKey(st.ui.week);
     const dept = (document.getElementById('deptFilter')?.value) || 'Alle afdelingen';
     const k = `${dept}|${wk}`;
 
     // Seed model if missing
-    if(!st.planbord.byDeptWeek[k]){
+    if(!board.byDeptWeek?.[k]){
       // Default model matches prompt: ma-vr + resource, fully dynamic
       // Always include an actions column (icon only)
       const cols = [
@@ -361,7 +369,7 @@ var CWS = window.CWS;</script>
       // Rows: seed from resources in department (not filtered by search)
       const all = resList();
       const deptRows = (dept && dept!=="Alle afdelingen") ? all.filter(r=> r.dept===dept) : all;
-      const rows = (deptRows.length ? deptRows : Array.from({length:12}).map((_,i)=>({ id:`R${i+1}`, name:`Resource ${i+1}`, dept:dept==='Alle afdelingen'?'':dept })))
+      const rows = deptRows
         .map(r=>({
           id: r.id || r.id===0 ? String(r.id) : String(r.id||r.id),
           resId: r.id ? String(r.id) : undefined,
@@ -370,6 +378,7 @@ var CWS = window.CWS;</script>
           cells: { res: r.name || r.name===0 ? String(r.name) : (r.name||'') }
         }));
 
+      if(!CP.canEditGeneral())return {key:k,model:{cols,rows,meta:{}}};
       CWS.setState(s=>{ s.planbord = s.planbord || { byDeptWeek:{} }; s.planbord.byDeptWeek[k] = { cols, rows, meta:{ createdAt: Date.now() } }; return s; });
     }
     return { key:k, model: CWS.getState().planbord.byDeptWeek[k] };
@@ -438,7 +447,9 @@ var CWS = window.CWS;</script>
 
     // BODY
     body.innerHTML = '';
+    const visibleIds=new Set(filteredPlanRows(model).map(r=>r.id));
     model.rows.forEach((r, rIdx)=>{
+      if(!visibleIds.has(r.id))return;
       const tr = document.createElement('tr');
       tr.draggable = true;
       tr.dataset.rowId = r.id;
@@ -564,10 +575,18 @@ var CWS = window.CWS;</script>
       });
     });
 
+    if(!CP.canEditGeneral()){
+      const target=document.getElementById('ovTable');
+      target.querySelectorAll('[contenteditable]').forEach(node=>node.contentEditable='false');
+      target.querySelectorAll('[draggable]').forEach(node=>node.draggable=false);
+      target.querySelectorAll('button:not([data-act=copy])').forEach(node=>node.disabled=true);
+      if(!target.dataset.readonlyBound){['drop','dragstart','beforeinput','dblclick'].forEach(type=>target.addEventListener(type,event=>{if(!CP.canEditGeneral()){event.preventDefault();event.stopImmediatePropagation();}},true));target.dataset.readonlyBound='true';}
+    }
     autoSizeColumns(document.getElementById('ovTable'), model);
   }
 
   function addOverviewRow(){
+    if(!CP.canEditGeneral())return;
     const { key } = ensurePlanModel();
     pushHistory(snap());
     CWS.setState(s=>{
@@ -580,6 +599,7 @@ var CWS = window.CWS;</script>
     renderOverview();
   }
   function addOverviewCol(){
+    if(!CP.canEditGeneral())return;
     const { key } = ensurePlanModel();
     pushHistory(snap());
     CWS.setState(s=>{
@@ -595,16 +615,16 @@ var CWS = window.CWS;</script>
   function render(){
     const view = document.getElementById('viewSel')?.value || (CWS.getState().ui.planView||'week');
     // persist view in SSOT
-    CWS.setState(s=>{ s.ui.planView = view; return s; });
+    if(CWS.getState().ui.planView!==view)CWS.setState(s=>{ s.ui.planView = view; return s; }, {userAction:false,persistLocal:false,reason:"planbord-view"});
     buildHeader();
     populateFilters();
 
     const isOverview = view === 'overview';
     document.getElementById('overviewWrap').style.display = isOverview ? '' : 'none';
     document.getElementById('weekWrap').style.display = isOverview ? 'none' : '';
-    document.getElementById('weekFilters').style.display = isOverview ? 'none' : '';
-    document.getElementById('addRowBtn').style.display = isOverview ? '' : 'none';
-    document.getElementById('addColBtn').style.display = isOverview ? '' : 'none';
+    document.getElementById('weekFilters').style.display = '';
+    document.getElementById('addRowBtn').style.display = isOverview && CP.canEditGeneral() ? '' : 'none';
+    document.getElementById('addColBtn').style.display = isOverview && CP.canEditGeneral() ? '' : 'none';
 
     if(isOverview){
       renderOverview();

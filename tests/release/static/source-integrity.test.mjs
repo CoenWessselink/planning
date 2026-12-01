@@ -107,7 +107,7 @@ test("een lege of kleine geldige D1-state blijft de gedeelde bron", () => {
   assert.match(store, /const remoteStateValid\s*=\s*stateIsValidRemoteDocument\(incoming\)/);
   assert.match(store, /if\(remoteStateValid\)\{/);
   assert.doesNotMatch(store, /if\(stateHasAuthoritativeBusinessData\(incoming,/);
-  assert.match(store, /Cloudflare D1 - nieuwe gedeelde planning/);
+  assert.match(store, /Nieuwe gedeelde planning/);
   assert.match(store, /preserveLocalCandidateBeforeRemoteHydration/);
 });
 

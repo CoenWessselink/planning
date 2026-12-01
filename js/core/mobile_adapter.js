@@ -1,7 +1,7 @@
 const CWS_MobileAdapter = (() => {
   const DEVICE_CLASSES = ["is-mobile", "is-tablet", "is-desktop", "is-touch"];
   const RESPONSIVE_STYLESHEETS = [
-    { marker:"v100", href:"css/cws-visual-system-v100.css", attr:"cwsV100VisualSystem" }
+    { marker:"r02", href:"css/r02.css?v=20261201-r02", attr:"cwsR02VisualSystem" }
   ];
   let resizeQueued = false;
   let frameObserver = null;
@@ -34,7 +34,7 @@ const CWS_MobileAdapter = (() => {
     if (!doc?.head) return;
     RESPONSIVE_STYLESHEETS.forEach(sheet => {
       const selector = `link[data-cws-${sheet.marker}-stylesheet="true"]`;
-      if (doc.querySelector(selector)) return;
+      if (doc.querySelector(selector) || doc.querySelector('link[href*="css/r02.css"]')) return;
       const link = doc.createElement("link");
       link.rel = "stylesheet";
       link.href = new URL(sheet.href, window.location.href).href;

@@ -86,7 +86,7 @@
     }catch(error){
       console.warn("CWS revision modal D1 hydration failed", error);
       if(rows && rows.children.length === 1 && rows.textContent.includes("Nog geen revisies")){
-        rows.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#92400e;padding:24px">Revisies konden niet uit D1 worden geladen: ${String(error.message || error).replaceAll('<','&lt;')}</td></tr>`;
+        rows.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#92400e;padding:24px">Revisies konden niet worden geladen: ${String(error.message || error).replaceAll('<','&lt;')}</td></tr>`;
       }
     }finally{
       if(rows) delete rows.dataset.v110Loading;

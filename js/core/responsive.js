@@ -202,7 +202,8 @@ const CWS_Responsive = (() => {
       el.style.touchAction = "manipulation";
       if((el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT") && !el.dataset.v100FontGuard){
         el.dataset.v100FontGuard = "1";
-        el.style.fontSize = "16px";
+        if(window.innerWidth <= 767) el.style.fontSize = "16px";
+        else el.style.removeProperty("font-size");
       }
     });
   }

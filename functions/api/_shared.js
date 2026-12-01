@@ -37,6 +37,7 @@ const REQUIRED_SCHEMA = {
   app_state_commits: ["tenant_id", "state_key", "version", "parent_version", "state_json", "checksum", "bytes", "chunk_count", "created_at", "created_by"],
   audit_log: ["id", "tenant_id", "actor_email", "action", "entity_type", "entity_id", "metadata_json", "created_at"],
   app_users: ["email", "display_name", "role", "active", "created_at"],
+  app_user_departments: ["user_email", "department_id", "created_at"],
   app_revisions: ["tenant_id", "project_id", "revision_id", "rev_no", "revision_date", "status", "description", "note", "snapshot_json", "created_at", "created_by"]
 };
 
@@ -167,8 +168,11 @@ export async function requireRuntimeSchema(db) {
 export const ensureSchema = requireRuntimeSchema;
 
 export async function getUser(db, email) {
-  return db.prepare("SELECT email, display_name, role, active, created_at FROM app_users WHERE lower(email) = lower(?) LIMIT 1")
+  const user = await db.prepare("SELECT email, display_name, role, active, created_at FROM app_users WHERE lower(email) = lower(?) LIMIT 1")
     .bind(email).first();
+  if(!user)return null;
+  const scopes=await db.prepare("SELECT department_id FROM app_user_departments WHERE lower(user_email)=lower(?) ORDER BY department_id").bind(email).all();
+  return {...user,departmentIds:(scopes.results||[]).map(row=>row.department_id)};
 }
 
 export async function getAuthorizedUser(db, email, env = {}) {
@@ -238,12 +242,13 @@ export function stateResponseHeaders({ exists, version, updatedAt, updatedBy, us
     "X-CWS-Updated-By": clean(updatedBy),
     "X-CWS-User-Email": clean(user?.email),
     "X-CWS-User-Role": clean(user?.role || "viewer"),
+    "X-CWS-User-Departments": JSON.stringify(user?.departmentIds || []),
     "X-CWS-User-Display-Name": clean(user?.display_name || user?.email),
     "X-CWS-Bytes": String(Number(bytes || 0)),
     "X-CWS-Chunked": chunked ? "1" : "0",
     "X-CWS-Chunk-Count": String(Number(chunkCount || 0)),
     "X-CWS-Checksum": clean(checksum),
-    "Access-Control-Expose-Headers": "X-CWS-OK,X-CWS-State-Exists,X-CWS-Version,X-CWS-Updated-At,X-CWS-Updated-By,X-CWS-User-Email,X-CWS-User-Role,X-CWS-User-Display-Name,X-CWS-Bytes,X-CWS-Chunked,X-CWS-Chunk-Count,X-CWS-Checksum"
+    "Access-Control-Expose-Headers": "X-CWS-OK,X-CWS-State-Exists,X-CWS-Version,X-CWS-Updated-At,X-CWS-Updated-By,X-CWS-User-Email,X-CWS-User-Role,X-CWS-User-Departments,X-CWS-User-Display-Name,X-CWS-Bytes,X-CWS-Chunked,X-CWS-Chunk-Count,X-CWS-Checksum"
   };
 }
 
