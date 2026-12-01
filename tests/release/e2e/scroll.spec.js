@@ -49,6 +49,15 @@ async function openGantt(page){
   return page.frames().find(frame => frame.url().includes("laag4_gantt.html"));
 }
 
+async function showAllColumns(frame){
+  // R02 opens with the five compact reference columns. Exercise the retained
+  // 16-column mode explicitly for the nested horizontal-scroll regressions.
+  await frame.locator("#columnsBtn").click();
+  await frame.locator("#colsAll").click();
+  await frame.locator("#modalSave").click();
+  await expect(frame.locator("#ganttHead th")).toHaveCount(16);
+}
+
 async function positions(frame){
   return frame.evaluate(() => {
     const board = document.getElementById("boardWrap");
@@ -114,6 +123,7 @@ test("verticaal scrollen aan het einde verspringt niet naar de tijdlijn-as", asy
 
 test("horizontaal scrollen boven de tabel verplaatst de eigen kolommen en hun koppen", async ({ page }) => {
   const frame = await openGantt(page);
+  await showAllColumns(frame);
   expect((await positions(frame)).tableMaxX).toBeGreaterThan(120);
   await pointAtBoard(page, "table");
   await page.mouse.wheel(180, 0);
@@ -125,6 +135,7 @@ test("horizontaal scrollen boven de tabel verplaatst de eigen kolommen en hun ko
 
 test("diagonale trackpadbeweging boven de tabel behoudt kolom- en takenscroll", async ({ page }) => {
   const frame = await openGantt(page);
+  await showAllColumns(frame);
   await pointAtBoard(page, "table");
   await page.mouse.wheel(60, 200);
   await expect.poll(async () => (await positions(frame)).tableLeft, { timeout:3000 }).toBeGreaterThan(40);
@@ -161,6 +172,7 @@ test("scrollbalken blijven binnen de werkruimte na wijzigen van venstergrootte",
 
 test("opnieuw tekenen behoudt de zichtbare taakpositie en horizontale kolompositie", async ({ page }) => {
   const frame = await openGantt(page);
+  await showAllColumns(frame);
   await frame.evaluate(() => {
     const board = document.getElementById("boardWrap");
     board.scrollTop = 300;
@@ -181,7 +193,7 @@ test("later toegepaste schermstijl houdt alle taakrijen en diagramregels uitgeli
   // The shell injects shared control styles after frame startup. Apply the same
   // kind of height change explicitly so this regression does not rely on cache
   // timing or on Chromium coalescing the shell and iframe stylesheet requests.
-  await frame.addStyleTag({ content:`#ganttTable input,#ganttTable select{min-height:${Math.ceil(beforeHeight) + 20}px!important}` });
+  await frame.addStyleTag({ content:`html body.r02-gantt:not(.printing) #ganttTable input,html body.r02-gantt:not(.printing) #ganttTable select{min-height:${Math.ceil(beforeHeight) + 20}px!important}` });
   await expect.poll(() => frame.locator("#tableRows tr").first().evaluate(row => row.getBoundingClientRect().height)).toBeGreaterThan(beforeHeight);
   await expect.poll(async () => (await positions(frame)).rowDrift).toBeLessThan(1);
   await frame.evaluate(() => { document.getElementById("boardWrap").scrollTop = 500; });

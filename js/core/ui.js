@@ -5,7 +5,7 @@ const UI = (() => {
   let tmr = null;
   const toast = (msg) => {
     const el = toastEl();
-    if (!el) return;
+    if (!el) { try{ if(window.parent!==window) window.parent.UI?.toast?.(msg); }catch(_){} return; }
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(tmr);
@@ -180,10 +180,10 @@ const UI = (() => {
     ftr.className = 'cws-modal-ftr';
     actions.forEach(a => {
       const b = document.createElement('button');
-      b.className = a.className || 'btn';
+      b.className = a.className || (a.primary ? 'btn primary' : 'btn');
       b.textContent = a.label || 'OK';
-      b.addEventListener('click', () => {
-        try { a.onClick && a.onClick({ close: api.close }); } catch (e) { console.error(e); }
+      b.addEventListener('click', async () => {
+        try { if(a.onClick) await a.onClick({ close: api.close }); else api.close(); } catch (e) { console.error(e); toast(e.message || 'Deze actie kon niet worden uitgevoerd.'); }
       });
       ftr.appendChild(b);
     });
@@ -241,7 +241,7 @@ const UI = (() => {
   // refresh after a filter/render, using stable record keys in data-cws-row-key.
   const tableSelections = new WeakMap();
   const attachTableSelection = ({ table, toolbarHost=null, getAllKeys=null, getRowLabel=null,
-    getExportRows=null, filename='selectie.csv', onEdit=null, editLabel='Rij bewerken', onDelete=null } = {}) => {
+    getExportRows=null, filename='selectie.csv', onEdit=null, editLabel='Rij bewerken', onDelete=null, deleteLabel='Alleen deze rij verwijderen…', onDeleteMany=null } = {}) => {
     if (!table) return null;
     if (tableSelections.has(table)) return tableSelections.get(table);
     if (!document.querySelector('link[data-cws-table-interactions]')) {
@@ -266,6 +266,7 @@ const UI = (() => {
       <button type="button" class="btn" data-selection-action="visible">Zichtbare selecteren</button>
       <button type="button" class="btn" data-selection-action="clear">Selectie wissen</button>
       ${getExportRows ? '<button type="button" class="btn" data-selection-action="copy">Selectie kopiëren</button><button type="button" class="btn" data-selection-action="export">Selectie exporteren</button>' : ''}
+      ${onDeleteMany ? '<button type="button" class="btn r02-select-delete" data-selection-action="delete">Selectie verwijderen</button>' : ''}
       <span class="cws-selection-help">Vink rijen aan · Shift: bereik · Ctrl/Cmd: meerdere · ⋯: rijacties</span>`;
     if (toolbarHost) toolbarHost.appendChild(bar);
     else (table.closest('.table-wrap') || table).before(bar);
@@ -370,7 +371,7 @@ const UI = (() => {
         add(`Selectie exporteren (${selected.size})`, exportSelection);
       }
       add('Selectie wissen', clear);
-      if (onDelete) add('Alleen deze rij verwijderen…', () => onDelete(key), true);
+      if (onDelete) add(deleteLabel, () => onDelete(key), true);
       (table.closest('.cws-modal') || document.body).appendChild(menu);
       const bounds = (origin || row.querySelector('.cws-row-menu') || row).getBoundingClientRect();
       const x = Number.isFinite(event?.clientX) ? event.clientX : bounds.left;
@@ -431,6 +432,7 @@ const UI = (() => {
       if (action === 'clear') clear();
       if (action === 'export') exportSelection();
       if (action === 'copy') copySelection();
+      if (action === 'delete' && onDeleteMany && selected.size) onDeleteMany(keys());
     };
     const refresh = () => {
       closeMenu();
@@ -955,8 +957,7 @@ const UI = (() => {
       actions: [ { label: 'Sluiten', className: 'btn', onClick: ({close}) => close() } ],
       onClose:() => selection.destroy()
     });
-    // initial ensure dataset exists
-    if (!Array.isArray(getAtPath(CWS.getState(), statePath))) writeRows(arr => arr);
+    // Opening an empty table is read-only. Its first explicit edit creates it.
     render();
     return api;
   };

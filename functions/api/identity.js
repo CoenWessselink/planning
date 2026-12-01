@@ -13,6 +13,7 @@ export async function onRequestGet(context) {
       email:user.email,
       displayName:user.display_name || user.email,
       role:user.role,
+      departmentIds:user.departmentIds || [],
       active:Boolean(Number(user.active)),
       source:identity.source,
       version:"cws-secure-identity-v1"

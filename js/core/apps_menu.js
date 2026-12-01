@@ -53,6 +53,7 @@ const AppsMenu = (() => {
 
   const hide = () => {
     const bd = backdrop();
+    if(!bd.classList.contains("show"))return;
     bd.classList.remove("show");
     bd.setAttribute("aria-hidden","true");
     // restore focus
@@ -67,7 +68,7 @@ const AppsMenu = (() => {
   const renderFooter = () => {
     const st = CWS.getState();
     const n = st.projects.order.length;
-    footer().textContent = `Veilig. Betrouwbaar. Gebouwd voor planning. | ${n} projecten | D1-state blijft leidend.`;
+    footer().textContent = `${n} projecten · Alle onderdelen van CWS Planning`;
   };
 
   const renderCards = (host, list, className) => {
@@ -110,37 +111,52 @@ const AppsMenu = (() => {
   };
 
   const render = () => {
-    const mainCount = renderCards(grid(), items, "app-card");
-    const util = document.getElementById("appsUtility");
-    if(util){
-      const count = renderCards(util, utilityItems, "apps-utility-card");
-      util.hidden = count === 0;
-      util.previousElementSibling?.classList?.toggle("hidden", count === 0);
+    const host=grid();host.replaceChildren();
+    const query=(document.getElementById("appsSearch")?.value || "").toLowerCase();
+    const groups=[
+      ["Dagelijks werk",["dashboard","projecten","projectoverzicht","mijnwerk"]],
+      ["Planning",["gantt","capaciteit","afdelingsplanning","werkvoorraad","planbord","projectplanning","transport"]],
+      ["Organisatie & beheer",["resources","conflicten","rollenrechten","rapporten","importexport","instellingen","audit","preflight"]]
+    ];
+    const all=[...items,...utilityItems];
+    let total=0;
+    for(const [title,ids] of groups){
+      const matches=ids.map(id=>all.find(item=>item.id===id)).filter(Boolean).filter(item=>!query || `${item.label} ${item.desc}`.toLowerCase().includes(query));
+      if(!matches.length)continue;
+      const heading=document.createElement('h2');heading.className='apps-group-title';heading.textContent=title;
+      const section=document.createElement('div');section.className='apps-group-grid';
+      const count=renderCards(section,matches,'app-card');
+      if(count){host.append(heading,section);total+=count;}
     }
-    try{ document.getElementById("appsGrid")?.setAttribute("data-main-app-count", String(mainCount)); }catch(_){}
+    host.dataset.mainAppCount=String(total);
+    document.getElementById('appsUtility').hidden=true;
+    renderFooter();
   };
 
   const bind = () => {
     openBtn().addEventListener("click", show);
+    document.getElementById("appsSearch")?.addEventListener("input",render);
     closeBtn().addEventListener("click", hide);
     backdrop().addEventListener("click", (e)=>{ if(e.target === backdrop()) hide(); });
-    document.addEventListener("keydown", (e)=>{ if(e.key==="Escape") hide(); });
+    document.addEventListener("keydown", (e)=>{
+      if(!backdrop().classList.contains("show"))return;
+      if(e.key==="Escape"){e.preventDefault();hide();return;}
+      if(e.key!=="Tab")return;
+      const controls=Array.from(backdrop().querySelectorAll('button,input,[tabindex="0"]')).filter(el=>!el.disabled&&el.offsetParent!==null);
+      if(!controls.length)return;
+      if(e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1).focus();}
+      else if(!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();controls[0].focus();}
+    });
 
     deptBtn().addEventListener("click", () => {
-      const st=CWS.getState();
-      // derive depts from resources
-      const depts = Array.from(new Set(st.resources.order.map(id=>(st.resources.byId[id]?.dept||'').trim()).filter(Boolean)));
-      depts.unshift('');
-      const cur = st.user?.dept || '';
-      const i = depts.indexOf(cur);
-      const next = depts[(i+1) % depts.length];
-      CWS.setState(s=>{ s.user = s.user||{}; s.user.dept = next; return s; });
-      try{ CWS.audit('change_dept', { dept: next||'Alle' }); }catch(e){}
-      const pill = document.getElementById('deptPill');
-      if(pill) pill.textContent = next || 'Alle';
-      UI.toast('Afdeling: ' + (next||'Alle'));
-      // reload current app to apply filters
-      try{ Router.loadApp(CWS.getState().ui.lastApp); }catch(e){}
+      const content=document.createElement('div');content.style.display='grid';content.style.gap='6px';
+      const departments=[{id:'',name:'Alle'},...(CWS.departments?.list?.() || [])];
+      let dialog;
+      departments.forEach(dept=>{const b=document.createElement('button');b.className='btn';b.textContent=dept.name||dept.id;b.onclick=()=>{
+        CWS.setUi(ui=>{ui.globalDepartment=dept.id;ui.departmentPlanningDept=dept.id;ui.globalDepartmentChangedAt=Date.now();});
+        dialog?.close?.();Router.loadApp(Router.getActiveApp());
+      };content.append(b);});
+      dialog=UI.openModal({title:'Afdeling kiezen',contentEl:content,actions:[{label:'Sluiten',onClick:({close})=>close()}]});
     });
 
     roleBtn().addEventListener("click", () => {

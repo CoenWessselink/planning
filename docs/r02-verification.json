@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-01",
+  "command": "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/tmp/chromium npm run verify",
+  "tests": {
+    "unit": 61,
+    "integration": 23,
+    "static": 13,
+    "playwright": 78,
+    "total": 175,
+    "failed": 0
+  },
+  "runtimeSha256": "1268d8052c1aa741b21fc006db259ae0faa6e6539265e62a779a6d3fd0c4c60b",
+  "runtimeFileCount": 112,
+  "startup": {
+    "environment": "local isolated API, Chromium, no CPU/network throttling",
+    "metrics": [
+      {
+        "label": "cold",
+        "shell": 40.59999999962747,
+        "ready": 70.5,
+        "hydration": 29,
+        "projects": 76,
+        "rows": 40,
+        "stateRequests": 1
+      },
+      {
+        "label": "warm",
+        "shell": 103.20000000111759,
+        "ready": 129.2000000011176,
+        "hydration": 25,
+        "projects": 76,
+        "rows": 40,
+        "stateRequests": 1
+      }
+    ]
+  },
+  "scope": "Isolated local API and test data. No production migration or deployment.",
+  "postVerificationChanges": [
+    "Trailing whitespace removed from gantt-r02-print.js; no functional changes."
+  ]
+}

@@ -1,3 +1,5 @@
+import "../../js/core/project_lifecycle_model.js";
+import { authorizeDepartmentState } from "./_department_scope.js";
 import {
   MAX_STATE_BYTES,
   STATE_KEY,
@@ -85,7 +87,7 @@ async function authenticate(context, { write = false } = {}) {
   const identity = await requireIdentity(context);
   await requireRuntimeSchema(db);
   const user = await getAuthorizedUser(db, identity.email, context.env || {});
-  if (write && !canWriteState(user)) throw httpError("Gebruiker heeft alleen leesrechten.", 403, "STATE_WRITE_FORBIDDEN");
+  if (write && !canWriteState(user) && String(user.role).toLowerCase() !== "afdelingsplanner") throw httpError("Gebruiker heeft alleen leesrechten.", 403, "STATE_WRITE_FORBIDDEN");
   return { db, identity, user };
 }
 
@@ -155,7 +157,7 @@ export async function onRequestGet(context) {
       updatedBy: resolved.row?.updated_by || null,
       recovered: Boolean(resolved.recovered),
       recoveredFromVersion: resolved.recoveredFromVersion || null,
-      user: { email: user.email, displayName: user.display_name, role: user.role, active: Boolean(Number(user.active)) },
+      user: { email: user.email, displayName: user.display_name, role: user.role, departmentIds: user.departmentIds || [], active: Boolean(Number(user.active)) },
       storage: { chunked: resolved.chunked, chunkCount: resolved.chunkCount, marker: MARKER }
     }, 200, headers);
   } catch (error) {
@@ -169,8 +171,17 @@ export async function onRequestPut(context) {
     const { db, identity, user } = await authenticate(context, { write: true });
     const incoming = await readIncomingState(context);
     const current = await readActiveState(db, { recover: true });
+    const activeVersion=Number(current.activeVersion ?? current.version ?? 0);
+    // A stale scoped document cannot be compared against a newer authority
+    // snapshot as if it were an attempted settings edit. Keep CAS conflict
+    // semantics so the client can safely merge its permitted planning fields.
+    if(String(user.role).toLowerCase()==="afdelingsplanner" && incoming.baseVersion!==activeVersion){
+      return json({ok:false,error:"State is gewijzigd door een andere gebruiker. Herlaad eerst de actuele versie.",code:"STATE_VERSION_CONFLICT",currentVersion:activeVersion,baseVersion:incoming.baseVersion,marker:MARKER},409);
+    }
+    incoming.state = authorizeDepartmentState(current.state || {}, incoming.state, user);
     const assessment = isDestructiveReplacement(current.state || {}, incoming.state);
-    destructiveIntentAllowed(context.request, user, incoming.baseVersion, assessment);
+    const recoverableRemoval=globalThis.CWS_ProjectLifecycleModel.isRecoverableRemoval(current.state || {},incoming.state);
+    if(!recoverableRemoval) destructiveIntentAllowed(context.request, user, incoming.baseVersion, assessment);
 
     const result = await writeStateCAS(db, {
       state: incoming.state,

@@ -1,6 +1,6 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css"/>
+<link rel="stylesheet" href="../css/theme.css?v=20261201-r02"/>
 <style>
 /* V19 — centrale kleurkeuze voor standaard fasen/taken */
 .color-pick{display:flex;align-items:center;gap:8px;min-width:170px;}
@@ -47,21 +47,33 @@
   .tpl-dept-select{width:100%;height:34px;border:1px solid #d7dee8;border-radius:10px;background:#fff;padding:0 8px;}
   .tpl-resource-input{width:100%;height:34px;border:1px solid #d7dee8;border-radius:10px;background:#fff;padding:0 8px;font-size:11px;}
 </style>
+<link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
 </head>
-<body style="background:transparent">
+<body class="r02-settings" style="background:transparent">
 <div class="panel">
-  <div class="panel-head">
-    <div class="panel-tools">
-      <button class="btn" onclick="openAppsMenuSafe()">Apps Menu</button>
-      <span class="smallmuted">Instellingen</span>
-      <button class="btn" id="quickCompany" type="button">Bedrijf</button>
-      <button class="btn" id="quickLogo" type="button">Logo uploaden</button>
-    </div>
-    <div class="panel-tools">
+  <nav class="r02-settings-main-tabs" aria-label="Instellingen onderdelen">
+    <button class="active" data-settings-view="general" aria-current="page">Algemeen</button>
+    <button data-settings-view="afdelingen">Afdelingen</button>
+    <button data-settings-view="werknemers">Medewerkers</button>
+    <button data-settings-view="kalender">Kalender</button>
+    <button data-settings-view="tables">Tabellen</button>
+  </nav>
+  <div class="r02-settings-home" id="settingsHome">
+    <section class="r02-settings-card">
+      <h2>Bedrijf en voorkeuren</h2><p>Eén plek voor instellingen die overal doorwerken</p>
+      <label>Bedrijfsnaam<input class="input" id="r02CompanyName" autocomplete="organization"></label>
+      <label>Standaard werkweek<select id="r02Workweek"><option value="weekdays">Maandag t/m vrijdag</option><option value="six">Maandag t/m zaterdag</option><option value="all">Alle dagen</option><option value="custom">Aangepast weekpatroon behouden</option></select></label>
+      <div class="r02-settings-row"><label>Standaardweergave planning<select id="r02PlanningView"><option value="day">Dag</option><option value="week">Week</option><option value="month">Maand</option></select></label><label>Dichtheid tabellen<select id="r02Density"><option value="compact">Compact</option><option value="comfortable">Ruim</option></select></label></div>
+      <button class="btn primary" id="r02SettingsSave">Instellingen opslaan</button>
+      <button class="btn" id="quickCompany">Alle bedrijfsgegevens</button>
+      <button class="btn" id="quickLogo">Logo uploaden</button>
+    </section>
+    <div class="r02-settings-secondary">
+      <section class="r02-settings-card"><h2>Afdelingen beheren</h2><p>Actieve afdelingen bepalen de keuzelijsten in het programma</p><p>Alleen hier worden afdelingen toegevoegd of verwijderd. Bestaande planning en uren blijven behouden als een afdeling vervalt.</p><button class="btn primary" data-open-setting="afdelingen">Open Afdelingen</button></section>
+      <section class="r02-settings-card"><h2>Kalender en medewerkers</h2><p>Beschikbaarheid als gezamenlijke basis</p><div><button class="btn" id="r02WorkweekOpen">Werkweek beheren</button></div><div><button class="btn" id="r02CalendarOpen">Niet-werkbare dagen</button></div></section>
     </div>
   </div>
-
-  <div class="settings-wrap">
+  <div class="settings-wrap" id="settingsTables" hidden>
     <div class="side" id="side"></div>
 
     <div class="tiles">
@@ -82,8 +94,8 @@
   </div>
 
   <div class="footerbar">
-    <div class="smallmuted">Alles bewerkbaar via popup modals (CRUD). Navigatie links blijft altijd zichtbaar.</div>
-    <div class="smallmuted">v6 build-26</div>
+    <div class="smallmuted">Wijzigingen worden gedeeld met de planning.</div>
+
   </div>
 </div>
 
@@ -202,11 +214,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/permissions.js"></script>
-<script src="../js/core/ui.js?v=20261201c"></script>
+<script src="../js/core/permissions.js?v=20261201-r02"></script>
+<script src="../js/core/ui.js?v=20261201-r02"></script>
 <script>
   function openAppsMenuSafe(){
     try{ UI.openAppsMenuSafe(); }
@@ -218,7 +230,7 @@ var CWS = window.CWS;</script>
     const st = CWS.getState();
     const hasSections = !!(st.settings && Array.isArray(st.settings.sections) && st.settings.sections.length);
     // V33: always keep essential settings sections reachable, also for partial legacy snapshots.
-    if(hasSections && st.settings.sections.some(sec => (sec.items||[]).some(it => it.id === "bedrijf"))) return;
+    if(hasSections && st.settings.sections.some(sec => (sec.items||[]).some(it => it.id === "bedrijf"))) return st.settings;
     const seed = {
       activeSection: "Accountinformatie",
       sections: [
@@ -253,45 +265,27 @@ var CWS = window.CWS;</script>
         ]},
       ]
     };
-    CWS.setState(s=>{
-      const prev = s.settings || {};
-      const merged = Object.assign({}, seed, prev);
-      if(!Array.isArray(prev.sections) || prev.sections.length===0) merged.sections = seed.sections;
-      if(!prev.activeSection) merged.activeSection = seed.activeSection;
-      const sys = (merged.sections || []).find(sec => sec.name === "Systeem & Data");
-      if(sys && !sys.items.some(item => item.id === "databeheer")){
-        sys.items.unshift({ id:"databeheer", title:"Data beheer", desc:"Import Excel, demo data en data leegmaken met waarschuwingen.", icon:"!" });
-      }
-      s.settings = merged;
-      return s;
-    });
+    const prev=st.settings||{};
+    const merged={...seed,...prev,sections:JSON.parse(JSON.stringify(prev.sections?.length?prev.sections:seed.sections))};
+    const sys=merged.sections.find(section=>section.name==="Systeem & Data");
+    if(sys&&!sys.items.some(item=>item.id==="databeheer"))sys.items.unshift({id:"databeheer",title:"Data beheer",desc:"Importeren, herstelkopieën en testgegevens beheren.",icon:"!"});
+    return merged;
   }
-
   function sideModel(){
-    const st = CWS.getState();
-    // Harden against partial/older snapshots (never assume nested objects exist)
-    if(!st.settings || !Array.isArray(st.settings.sections)){
-      try{ ensureSettings(); }catch(e){}
+    const sections=JSON.parse(JSON.stringify(ensureSettings().sections));
+    const seen=new Set(sections.flatMap(section=>(section.items||[]).map(item=>item.id)));
+    const extras=[];
+    for(const [id,item] of [...Object.entries(TABLES),...Object.entries(DS),["databeheer",{title:"Data beheer",hint:"Importeren en herstelkopieën beheren."}]]){
+      if(seen.has(id)||seen.has(id==="locale"?"algemeen":id))continue;
+      seen.add(id);extras.push({id,title:item.title||id,desc:item.hint||"Stamgegevens beheren.",icon:"▦"});
     }
-    const st2 = CWS.getState();
-    return (st2.settings && Array.isArray(st2.settings.sections)) ? st2.settings.sections : [];
+    if(extras.length)sections.push({name:"Overige tabellen",hint:"Alle bestaande stamgegevens en voorkeuren.",items:extras});
+    return sections;
   }
-
-  function setActive(name){
-    CWS.setState(s=>{ s.settings.activeSection = name; return s; });
-    render();
-  }
-
+  function setActive(name){CWS.setUi(ui=>{ui.settingsSection=name;});render();}
   function activeSection(){
-    const st = CWS.getState();
-    const secs = (st.settings && Array.isArray(st.settings.sections)) ? st.settings.sections : [];
-    if(!secs.length){
-      try{ ensureSettings(); }catch(e){}
-      const st2 = CWS.getState();
-      const secs2 = (st2.settings && Array.isArray(st2.settings.sections)) ? st2.settings.sections : [];
-      return secs2[0] || { name:"Instellingen", hint:"", items:[] };
-    }
-    return secs.find(x=> x.name===st.settings.activeSection) || secs[0];
+    const st=CWS.getState(),model=ensureSettings(),secs=sideModel();
+    return secs.find(section=>section.name===(st.ui?.settingsSection||model.activeSection))||secs[0]||{name:"Instellingen",hint:"",items:[]};
   }
 
   function openCrud(open){
@@ -552,7 +546,7 @@ function openTplModal(open){
       const d=document.createElement("div");
       d.className="pitem" + (t.id===tplCtx.activeId ? " active":"");
       d.innerHTML = `<div style="font-weight:900;">${t.name}</div><div class="pmeta">${t.phases?.length||0} fasen</div>`;
-      d.addEventListener("click", ()=>{ tplCtx.activeId=t.id; CWS.setState(s=>{ s.templates=s.templates||{taskSets:[]}; s.templates.activeTaskSetId=t.id; return s; }); renderTplEditor(); renderTplList(); });
+      d.addEventListener("click", ()=>{ tplCtx.activeId=t.id; renderTplEditor(); renderTplList(); });
       root.appendChild(d);
     });
   }
@@ -841,6 +835,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const icon  = document.getElementById("fIcon").value.trim() || "⚙️";
 
     CWS.setState(s=>{
+      s.settings.sections=s.settings.sections||JSON.parse(JSON.stringify(sideModel()));
       const sec = s.settings.sections.find(x=>x.name===editCtx.sec);
       if(!sec) return s;
       if(editCtx.mode==="new"){
@@ -861,6 +856,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
 
   function deleteCrud(){
     CWS.setState(s=>{
+      s.settings.sections=s.settings.sections||JSON.parse(JSON.stringify(sideModel()));
       const sec = s.settings.sections.find(x=>x.name===editCtx.sec);
       if(!sec) return s;
       sec.items = sec.items.filter(x=>x.id!==editCtx.id);
@@ -882,8 +878,9 @@ let editCtx = { mode:"new", sec:"", id:"" };
       side.appendChild(h);
 
       // section item itself
-      const it = document.createElement("div");
-      it.className = "navitem" + (st.settings.activeSection===sec.name ? " active":"");
+      const it = document.createElement("button");
+      it.type="button";
+      it.className = "navitem" + ((st.ui?.settingsSection || st.settings.activeSection)===sec.name ? " active":"");
       it.innerHTML = `<div>${sec.name}</div><span>${sec.items.length}</span>`;
       it.addEventListener("click", ()=> setActive(sec.name));
       side.appendChild(it);
@@ -898,7 +895,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const grid = document.getElementById("tilegrid");
     grid.innerHTML="";
     sec.items.forEach(it=>{
-      const card = document.createElement("div");
+      const card = document.createElement("button");
+      card.type="button";
       card.className="tile";
       const ic = document.createElement("div");
       ic.className="ticon";
@@ -994,7 +992,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
       statePath: "settings.tables.contacts",
       columns: [
         { key:"name", label:"Naam" },
-        { key:"company", label:"Opdrachtgever" },
+        { key:"company", label:"Bedrijf (stamgegevens)" },
+        { key:"client", label:"Opdrachtgever (projectbron)" },
         { key:"role", label:"Functie" },
         { key:"email", label:"E-mail" },
         { key:"phone", label:"Telefoon" }
@@ -1247,10 +1246,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       s.settings.tables.profile = Array.isArray(s.settings.tables.profile) ? s.settings.tables.profile : [];
       s.settings.tables.security = Array.isArray(s.settings.tables.security) ? s.settings.tables.security : [];
 
-      // Seed demo rows only when empty (SSOT UI: tables always show data)
-      if(s.settings.tables.company.length===0){
-        s.settings.tables.company.push({ name:"Tasche Staalbouw", kvk:"", btw:"", street:"", zip:"", city:"", country:"NL", email:"info@tasche.nl", phone:"", website:"" });
-      }
+      // Business records are created only by an explicit user action.
       s.company = s.company || {};
       s.company.name = s.company.name || s.settings.tables.company[0]?.name || "";
       s.company.logo = s.company.logo && typeof s.company.logo === "object" ? s.company.logo : null;
@@ -1260,13 +1256,6 @@ let editCtx = { mode:"new", sec:"", id:"" };
           { role:"Admin", canEdit:true, canPlan:true, canManageSettings:true, notes:"Volledige rechten" },
           { role:"Planner", canEdit:true, canPlan:true, canManageSettings:false, notes:"Planning & uren" },
           { role:"Viewer", canEdit:false, canPlan:false, canManageSettings:false, notes:"Alleen lezen" }
-        );
-      }
-      if(s.settings.tables.employees.length===0){
-        s.settings.tables.employees.push(
-          { name:"Jan de Planner", dept:"Werkvoorbereiding", email:"jan@demo.nl", hoursPerWeek:40, workdays:"Ma,Di,Wo,Do,Vr" },
-          { name:"Sanne Engineer", dept:"Engineering", email:"sanne@demo.nl", hoursPerWeek:40, workdays:"Ma,Di,Wo,Do,Vr" },
-          { name:"Piet Productie", dept:"Productie", email:"piet@demo.nl", hoursPerWeek:40, workdays:"Ma,Di,Wo,Do,Vr" }
         );
       }
       if(s.settings.tables.hourTypes.length===0){
@@ -1304,7 +1293,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       }
       if(s.settings.tables.profile.length===0){
         s.settings.tables.profile.push(
-          { name:"De Dappere", email:"", phone:"", signature:"" }
+          { name:CWS.getCurrentUser?.().name || "", email:CWS.getCurrentUser?.().email || "", phone:"", signature:"" }
         );
       }
       if(s.settings.tables.security.length===0){
@@ -1480,7 +1469,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       empty.className="smallmuted";
       empty.textContent="Nog geen logo ingesteld.";
       box.appendChild(empty);
-      meta.textContent="Logo wordt veilig opgeslagen in de centrale app-state/D1 en verschijnt rechtsboven in printlayouts.";
+      meta.textContent="Het bedrijfslogo wordt gedeeld met de planning en verschijnt rechtsboven op afdrukken.";
     }
   }
   function readFileAsDataURL(file){
@@ -1609,6 +1598,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     // Instellingen must always keep the underlying tables visible.
     // Dedicated SSOT screens are opened via an explicit button in the table manager.
 
+    if(moduleId==="rollen"||moduleId==="gebruikers"){window.parent.Router?.loadApp("rollenrechten");return;}
     // Alias tiles to datasets/tables (keep SSOT UI intact)
     if(moduleId==="algemeen") moduleId = "locale";
     // keep weergave as its own dataset popup
@@ -2124,10 +2114,44 @@ let editCtx = { mode:"new", sec:"", id:"" };
       const st = CWS.getState();
       const k = st.ui && st.ui.settingsAutoOpen;
       if(k){
-        CWS.setState(s=>{ if(s.ui) delete s.ui.settingsAutoOpen; return s; });
+        CWS.setUi(s=>{delete s.settingsAutoOpen;});
         openModule(k);
       }
     }catch(e){}
+  }
+
+  function showSettingsView(view){
+    const tables=view==="tables";
+    document.getElementById("settingsHome").hidden=tables;
+    document.getElementById("settingsTables").hidden=!tables;
+    document.querySelectorAll("[data-settings-view]").forEach(button=>{const active=button.dataset.settingsView===view;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");});
+    if(!["general","tables"].includes(view))openModule(view);
+  }
+  function bindSettingsHome(){
+    const st=CWS.getState(),cal=st.settings?.calendar,ww=cal?.workweek||{1:true,2:true,3:true,4:true,5:true,6:false,7:false};
+    document.getElementById("r02CompanyName").value=st.company?.name||st.settings?.tables?.company?.[0]?.name||"";
+    const pattern=[1,2,3,4,5,6,7].map(day=>!!ww[day]);
+    document.getElementById("r02Workweek").value=pattern.every(Boolean)?"all":pattern.slice(0,6).every(Boolean)&&!pattern[6]?"six":pattern.slice(0,5).every(Boolean)&&!pattern[5]&&!pattern[6]?"weekdays":"custom";
+    document.getElementById("r02PlanningView").value=st.settings?.preferences?.defaultPlanningView||"week";
+    document.getElementById("r02Density").value=st.settings?.preferences?.tableDensity||"compact";
+    document.querySelectorAll("[data-settings-view]").forEach(button=>button.onclick=()=>showSettingsView(button.dataset.settingsView));
+    document.querySelectorAll("[data-open-setting]").forEach(button=>button.onclick=()=>openModule(button.dataset.openSetting));
+    document.getElementById("r02WorkweekOpen").onclick=()=>openModule("werknemers");
+    document.getElementById("r02CalendarOpen").onclick=()=>openNonWorkCalendarModal();
+    const save=document.getElementById("r02SettingsSave");
+    save.disabled=!CWS.hasPermission?.("admin_settings");
+    save.onclick=async()=>{
+      const name=document.getElementById("r02CompanyName").value.trim();if(!name){UI.toast("Vul een bedrijfsnaam in.");return;}
+      const pattern=document.getElementById("r02Workweek").value,zoom=document.getElementById("r02PlanningView").value,density=document.getElementById("r02Density").value;
+      const result=CWS.mutate("settings_changed",s=>{
+        s.company=s.company||{};s.company.name=name;s.settings=s.settings||{};s.settings.tables=s.settings.tables||{};
+        if(s.settings.tables.company?.length)s.settings.tables.company[0].name=name;
+        s.settings.preferences={...(s.settings.preferences||{}),defaultPlanningView:zoom,tableDensity:density};
+        s.settings.calendar=s.settings.calendar||{};if(pattern!=="custom")s.settings.calendar.workweek=Object.fromEntries([1,2,3,4,5,6,7].map(day=>[day,day<=(pattern==="all"?7:pattern==="six"?6:5)]));
+      });
+      if(!result.ok){UI.toast(result.errors?.[0]||"Opslaan is niet gelukt.");return;}
+      const stored=await CWS.persistNow?.("settings_changed");UI.toast(stored?"Instellingen opgeslagen":"Instellingen lokaal bewaard; nog niet gedeeld");
+    };
   }
 
   // Toolbar bindings (fixed)
@@ -2180,17 +2204,24 @@ let editCtx = { mode:"new", sec:"", id:"" };
 
   const __tplApply = document.getElementById("tplApply");
   if(__tplApply) __tplApply.onclick = ()=>{
-    CWS.setState(s=>{
-      s.templates = s.templates || { taskSets: [] };
-      s.templates.activeTaskSetId = tplCtx.activeId;
-      // Koppel dit template aan bestaande projecten zodat Gantt → Genereer fasen exact dit standaardtemplate gebruikt.
-      (s.projects?.order || []).forEach(pid=>{
-        if(s.projects.byId?.[pid]) s.projects.byId[pid].templateId = tplCtx.activeId;
-      });
-      return s;
-    });
-    CWS.audit("template_changed");
-    UI.toast("Template gekoppeld aan projecten en ingesteld voor Gantt");
+    const st=CWS.getState(), template=st.templates?.taskSets?.find(t=>t.id===tplCtx.activeId);
+    if(!template)return;
+    const root=document.createElement("div"),intro=document.createElement("p");
+    intro.textContent=`Koppel “${template.name}” aan de geselecteerde projecten. Bestaande taken blijven behouden; de gekozen template wordt gebruikt bij het genereren van fasen.`;root.append(intro);
+    const count=document.createElement("p");root.append(count);
+    const list=document.createElement("div");list.className="r02-template-project-list";root.append(list);
+    for(const id of st.projects.order||[]){const project=st.projects.byId[id];if(!project)continue;
+      const label=document.createElement("label"),input=document.createElement("input");input.type="checkbox";input.value=id;
+      label.append(input,document.createTextNode(`${project.nr||id} — ${project.name||"Naamloos project"}`));list.append(label);}
+    const defaultLabel=document.createElement("label"),defaultInput=document.createElement("input");defaultInput.type="checkbox";defaultLabel.append(defaultInput,document.createTextNode(" Ook als standaard voor nieuwe projecten gebruiken"));root.append(defaultLabel);
+    const selected=()=>Array.from(list.querySelectorAll("input:checked")).map(input=>input.value);
+    const update=()=>{count.textContent=`${selected().length} van ${list.childElementCount} projecten geselecteerd`;};list.addEventListener("change",update);update();
+    UI.openModal({title:"Template toepassen",subtitle:"Selecteer de projecten en controleer de wijziging",contentEl:root,actions:[{label:"Annuleren"},{label:"Toepassen",primary:true,onClick:({close})=>{
+      const ids=selected();if(!ids.length&&!defaultInput.checked){UI.toast("Selecteer eerst projecten of kies de standaardtemplate.");return;}
+      const result=CWS.mutate("template_changed",{templateId:template.id,projectIds:ids},s=>{if(defaultInput.checked)s.templates.activeTaskSetId=template.id;ids.forEach(id=>{if(s.projects.byId[id])s.projects.byId[id].templateId=template.id;});});
+      if(!result.ok){UI.toast(result.errors?.[0]||"De wijziging kon niet worden toegepast.");return;}
+      close();UI.toast(`Template gekoppeld aan ${ids.length} projecten`);
+    }}]});
   };
 
   const __phAdd = document.getElementById("phAdd");
@@ -2276,6 +2307,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
   bindLogoModal();
   bindV36QuickSettingsButtons();
   render();
+  bindSettingsHome();
 
 
 

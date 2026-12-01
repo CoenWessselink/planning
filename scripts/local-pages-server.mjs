@@ -8,10 +8,15 @@ import { DatabaseSync } from "node:sqlite";
 import { applySecurityHeaders, SECURITY_HEADERS } from "../functions/api/_shared.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const args = new Map(process.argv.slice(2).map(value => {
-  const [key, ...rest] = value.replace(/^--/, "").split("=");
-  return [key, rest.length ? rest.join("=") : true];
-}));
+const args = new Map();
+const cli = process.argv.slice(2);
+for (let index = 0; index < cli.length; index += 1) {
+  if (!cli[index].startsWith("--")) continue;
+  const [key, ...rest] = cli[index].slice(2).split("=");
+  const value = rest.length ? rest.join("=")
+    : cli[index + 1] && !cli[index + 1].startsWith("--") ? cli[++index] : true;
+  args.set(key, value);
+}
 const port = Number(args.get("port") || process.env.PORT || 8788);
 const host = String(args.get("host") || "127.0.0.1");
 const profile = String(args.get("profile") || "dev").replace(/[^a-zA-Z0-9_.-]/g, "_");

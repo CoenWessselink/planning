@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Projectoverzicht</title>
-  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/theme.css?v=20261201-r02">
   <style>
     body{padding:14px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     /* V52 — Projectoverzicht horizontale scrollbar altijd zichtbaar en A0-kleurprint */
@@ -26,6 +26,7 @@
   }
 }
 </style>
+<link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
 </head>
 <body>
   <div class="panel">
@@ -49,11 +50,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201c"></script>
-  <script src="../js/core/attention.js"></script>
+<script src="../js/core/ui.js?v=20261201-r02"></script>
+  <script src="../js/core/attention.js?v=20261201-r02"></script>
   <script>
     const $ = s => document.querySelector(s);
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -229,7 +230,7 @@ var CWS = window.CWS;</script>
           <div class="summary-card"><b>Totaal gereed</b><div class="progress" style="width:100%;margin-top:4px"><i id="modalTotalBar" style="width:${summary.pct}%"></i></div><span id="modalTotalText">${summary.pct}%</span></div>
           <div class="summary-card"><b>Status</b><span id="modalStatus" class="status-badge ${statusClass(summary.status)}">${esc(summary.status)}</span></div>
         </div>
-        <p class="smallmuted" style="margin:0 0 10px 0">Gantt-taken zijn de bron. Gereedmeldingen en terugkoppeling worden direct teruggeschreven naar de Gantt, Projectoverzicht en D1-state.</p>
+        <p class="smallmuted" style="margin:0 0 10px 0">Gantt-taken zijn de bron. Gereedmeldingen en terugkoppeling worden direct teruggeschreven naar de Gantt en Projectoverzicht.</p>
         <div style="overflow:auto;max-height:58vh;border-radius:12px">
           <table class="task-progress-table">
             <thead><tr><th>Taak</th><th>Afdeling</th><th>Periode</th><th>Uren</th><th>Voortgang</th><th>Gereed</th><th>Status</th><th>Snelle keuze</th><th>Terugkoppeling</th></tr></thead>
