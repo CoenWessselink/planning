@@ -1,22 +1,41 @@
 <!doctype html>
-<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preflight</title><link rel="stylesheet" href="../css/theme.css?v=20261201-r02"><style>body{padding:14px}.content{padding:14px}.ok{color:#166534}.fail{color:#991b1b}.warn{color:#92400e}li{padding:7px}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre-wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.card{border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.card b{display:block;margin-bottom:4px}</style><link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preflight</title><link rel="stylesheet" href="../css/theme.css?v=20261201-r03"><style>body{padding:14px}.content{padding:14px}.ok{color:#166534}.fail{color:#991b1b}.warn{color:#92400e}li{padding:7px}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre-wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.card{border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.card b{display:block;margin-bottom:4px}</style><link rel="stylesheet" href="../css/r02.css?v=20261201-r03">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r03">
 </head>
-<body><div class="panel"><div class="panel-head"><div><strong>Preflight / planningcontrole</strong><div class="smallmuted">Controle van verbinding, aanmelding, planning, logo en afdrukinstellingen</div><span style="display:none">Preflight V29 compatibel</span></div><button class="btn" id="run">Opnieuw uitvoeren</button></div><div class="content"><h3 id="summary"></h3><div class="grid" id="cards"></div><ul id="results"></ul><details><summary>Diagnose bekijken</summary><pre class="mono" id="details"></pre></details></div></div>
+<body class="r02-workflow"><div class="panel"><div class="panel-head"><div><strong>Preflight / planningcontrole</strong><div class="smallmuted">Controle van verbinding, aanmelding, planning, logo en afdrukinstellingen</div><span style="display:none">Preflight V29 compatibel</span></div><button class="btn" id="run">Opnieuw uitvoeren</button></div><div class="content"><h3 id="summary"></h3><div class="grid" id="cards"></div><ul id="results"></ul><details><summary>Diagnose bekijken</summary><pre class="mono" id="details"></pre></details></div></div>
 <script>(function(){
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r03"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201-r02"></script><script src="../js/core/attention.js?v=20261201-r02"></script><script>
+<script src="../js/core/ui.js?v=20261201-r03"></script><script src="../js/core/attention.js?v=20261201-r03"></script><script>
 async function fetchJson(url, options){try{const r=await fetch(url,{headers:{Accept:'application/json'},...(options||{})});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,data:d};}catch(error){return {ok:false,status:0,data:{error:error.message}};}}
-function li(name,ok,detail,warn=false){return `<li class="${ok?'ok':warn?'warn':'fail'}"><strong>${ok?'OK':warn?'WAARSCHUWING':'FOUT'}</strong> - ${name}${detail?`: ${detail}`:''}</li>`;}
+function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function li(name,ok,detail,warn=false){return `<li class="${ok?'ok':warn?'warn':'fail'}"><strong>${ok?'OK':warn?'WAARSCHUWING':'FOUT'}</strong> - ${esc(name)}${detail?`: ${esc(detail)}`:''}</li>`;}
 function countTasks(st){return Object.values(st.ganttV2?.byProject||{}).reduce((sum,m)=>sum+(Array.isArray(m.rows)?m.rows.length:0),0);}
 function countColoredTasks(st){return Object.values(st.ganttV2?.byProject||{}).reduce((sum,m)=>sum+(Array.isArray(m.rows)?m.rows.filter(r=>!!r.colorKey||!!r.color).length:0),0);}
 function countRevisions(st){return Object.values(st.ganttV2?.byProject||{}).reduce((sum,m)=>sum+(Array.isArray(m.revisions)?m.revisions.length:0),0);}
 function countSources(st){return Object.values(st.gantt?.sourcesByDay||{}).reduce((sum,depts)=>sum+Object.values(depts||{}).reduce((s,items)=>s+(Array.isArray(items)?items.length:0),0),0);}
-function currentCapacityPeriod(st){const cap=st.ui?.capacity?.period; const ui=cap||st.ui?.week||{year:2026,week:15,weeks:6}; return `W${String(ui.week||15).padStart(2,'0')} ${ui.year||2026} · ${ui.weeks||6} weken`;}
+function capacityOptions(st){
+  let saved=null;try{saved=JSON.parse(sessionStorage.getItem('cws.capacity.r02')||'null');}catch(_){}
+  const old=st.ui?.capacity?.period||st.ui?.week||{},year=Number(old.year),week=Number(old.week);
+  let anchor=new Date().toISOString().slice(0,10);
+  if(Number.isInteger(year)&&year>=1900&&year<=2200&&Number.isInteger(week)&&week>=1&&week<=53){const d=new Date(Date.UTC(year,0,4));d.setUTCDate(d.getUTCDate()+1-(d.getUTCDay()||7)+(week-1)*7);anchor=d.toISOString().slice(0,10);}
+  const validSaved=saved&&/^\d{4}-\d{2}-\d{2}$/.test(saved.anchor)&&Number.isFinite(Date.parse(saved.anchor));
+  return {mode:validSaved&&['day','week','month','year'].includes(saved.mode)?saved.mode:'week',anchor:validSaved?saved.anchor:anchor,weeks:Math.max(1,Math.min(52,Number(validSaved?saved.weeks:old.weeks)||8)),status:'Alle',dept:''};
+}
+function probeCapacity(st,model){
+  const options=capacityOptions(st);
+  try{
+    if(typeof model?.build!=='function')throw new Error('Het gedeelde capaciteitsmodel is niet beschikbaar.');
+    const result=model.build(st,options),valid=result&&Array.isArray(result.columns)&&result.columns.length>0&&Number.isFinite(result.plannedTotal)&&result.plannedTotal>=0&&Number.isFinite(result.availableTotal)&&result.availableTotal>=0;
+    if(!valid)throw new Error('De berekening leverde geen geldige capaciteitsuitkomst op.');
+    const period=result.start+' t/m '+result.end,fmt=value=>value.toLocaleString('nl-NL',{maximumFractionDigits:2});
+    return {ok:true,period,detail:`${period} · ${fmt(result.plannedTotal)} u gepland / ${fmt(result.availableTotal)} u beschikbaar`,metrics:{options,start:result.start,end:result.end,periods:result.columns.length,plannedHours:result.plannedTotal,availableHours:result.availableTotal}};
+  }catch(error){return {ok:false,period:options.anchor+' · '+options.mode,detail:error?.message||String(error),metrics:{options,error:error?.message||String(error)}};}
+}
 async function run(){
   const out=[]; const details=[]; const cards=[];
   const st=CWS.getState(); const v=CWS.validateState();
@@ -25,12 +44,13 @@ async function run(){
   const projects=Math.max(Number(metrics.projectCount||0),(st.projects?.order||[]).length);
   const ganttTasks=Math.max(Number(metrics.ganttRowCount||0),countTasks(st));
   const colored=countColoredTasks(st);
-  const hourDays=Object.keys(st.gantt?.hoursByDay||{}).length;
-  const sourceCount=countSources(st);
+  const capacityModel=window.CWS_CapacityModel||window.parent?.CWS_CapacityModel,sourceRows=capacityModel?.sourceRows?.(st)||[];
+  const hourDays=sourceRows.length?new Set(sourceRows.map(r=>r.date)).size:Object.keys(st.gantt?.hoursByDay||{}).length;
+  const sourceCount=sourceRows.length||countSources(st);
   const revisions=countRevisions(st);
   const logo=!!(CWS.safeLogoDataUrl?.(st.company?.logo) || CWS.getCompanyLogo?.());
-  const capPeriod=currentCapacityPeriod(st);
-  const ganttPrint=st.print?.gantt || {paper:'A3 landscape',rangeRule:'one-week-before-first-task-one-week-after-last-task'};
+  const capacityProbe=probeCapacity(st,capacityModel),capPeriod=capacityProbe.period;
+  const ganttPrint={...(st.print?.gantt||{}),paper:'A3 landscape',rangeRule:'2 weken vóór de eerste taak en 2 weken na de laatste taak'};
   const capPrint={...(st.print?.capacity||{}),paper:'A3 landscape',mode:'matrix'};
   const attention=CWS.attention?.dashboard?.(st) || {items:[],health:[],counters:{}};
   const redProjects=attention.health.filter(h=>h.severity==='red').length;
@@ -92,7 +112,7 @@ async function run(){
   out.push(['Capaciteit A3 afdruk voorbereid',capPrint.paper==='A3 landscape','A3 landscape + dagmatrix-printmodus',capPrint.paper!=='A3 landscape']);
   out.push(['Projectoverzicht voortgangspopup voorbereid', !!st.projectOverview?.progressByProject || !!st.ganttV2?.byProject, 'Gantt-taken zijn voortgangsbron', false]);
   out.push(['Gantt taak-terugkoppeling mogelijk', ganttModels.every(m=>(m.rows||[]).every(r=>r.type==='summary' || ('progress' in r))), 'voortgang/status/feedback per taak', false]);
-  out.push(['Capaciteit kan berekenen',!!CWS.capacity?.computeDeptCapacityForWeek,JSON.stringify(CWS.capacity?.computeDeptCapacityForWeek?.('2026-W15')||{}),false]);
+  out.push(['Capaciteit kan berekenen',capacityProbe.ok,capacityProbe.detail,false]);
   out.push(['Attention-engine actief',!!CWS.attention?.dashboard,`${attention.items.length} aandachtspunten`,false]);
   out.push(['Projectgezondheid berekend',attention.health.length>=0,`${redProjects} rood / ${orangeProjects} oranje`,false]);
   out.push(['Projecten zonder planning gecontroleerd',noPlanning===0,`${noPlanning} projecten`,noPlanning>0]);
@@ -104,16 +124,18 @@ async function run(){
   if(CWS.hasPermission?.('audit_view')){const audit=await fetchJson('/api/audit');out.push(['Audit endpoint bereikbaar',audit.ok,audit.data?.error||'',!audit.ok&&CWS.storageStatus.mode!=='api']);}
   const failed=out.filter(x=>!x[1]&&!x[3]).length;
   const warned=out.filter(x=>!x[1]&&x[3]).length;
-  document.querySelector('#cards').innerHTML=cards.map(([k,v])=>`<div class="card"><b>${k}</b>${v}</div>`).join('');
+  document.querySelector('#cards').innerHTML=cards.map(([k,v])=>`<div class="card"><b>${esc(k)}</b>${esc(v)}</div>`).join('');
   document.querySelector('#results').innerHTML=out.map(x=>li(x[0],x[1],x[2],x[3])).join('');
   document.querySelector('#summary').textContent=failed?`${failed} fouten, ${warned} waarschuwingen`:`Alle kritieke controles geslaagd (${warned} waarschuwingen)`;
   document.querySelector('#summary').className=failed?'fail':warned?'warn':'ok';
   details.push('Health: '+JSON.stringify(health.data,null,2));
   details.push('Storage: '+JSON.stringify(CWS.storageStatus,null,2));
+  details.push('Capaciteitsberekening: '+JSON.stringify(capacityProbe.metrics,null,2));
   details.push('V31 metrics: '+JSON.stringify({projects,ganttTasks,colored,hourDays,sourceCount,revisions,logo,capPeriod,ganttPrint,capPrint},null,2));
   details.push('V63 state metrics: '+JSON.stringify({ metrics, remoteGuard:(CWS.getRemoteSafetyMetrics?.()||{}) }, null, 2));
   details.push('V28 metrics: compatibiliteit actief');
   document.querySelector('#details').textContent=details.join('\n\n').replace(/Cloudflare|D1/g,'Opslag');
 }
-document.querySelector('#run').addEventListener('click',run);run();
+async function execute(){const button=document.querySelector('#run');button.disabled=true;try{await run();}catch(error){document.querySelector('#summary').textContent='Controle kon niet worden afgerond';document.querySelector('#summary').className='fail';document.querySelector('#results').innerHTML=li('Planningcontrole',false,error?.message||String(error));}finally{button.disabled=false;}}
+document.querySelector('#run').addEventListener('click',execute);execute();
 </script></body></html>

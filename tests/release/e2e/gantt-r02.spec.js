@@ -80,7 +80,7 @@ async function seed(request,baseURL){
 async function open(page){
   await page.goto("/index.html?app=gantt",{waitUntil:"domcontentloaded"});
   await expect(page.locator("body")).toHaveAttribute("data-cws-ready","true");
-  await expect(page.frameLocator("#appFrame").locator("#tableRows tr")).toHaveCount(7);
+  await expect(page.frameLocator("#appFrame").locator("#tableRows tr[data-id]")).toHaveCount(7);
   return page.frames().find(frame=>frame.url().includes("laag4_gantt.html"));
 }
 async function menu(frame,label){await frame.locator(".r02-menu>summary").filter({hasText:label}).click();}
@@ -102,11 +102,11 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     await f.locator('[data-zoom="month"]').click();await expect(f.locator("#timeline .tl-row")).toHaveCount(2);await expect(f.locator("#timeline .day")).toHaveCount(0);
     await f.locator('[data-zoom="day"]').click();await expect(f.locator("#timeline .day").first()).toContainText(/ma|di|wo|do|vr|za|zo/);
     await f.locator('[data-zoom="week"]').click();
-    await f.locator('[data-collapse="PH"]').click();await expect(f.locator("#tableRows tr")).toHaveCount(3);await expect(f.locator("#lanes .lane")).toHaveCount(3);
+    await f.locator('[data-collapse="PH"]').click();await expect(f.locator("#tableRows tr[data-id]")).toHaveCount(3);await expect(f.locator("#lanes .lane[data-id]")).toHaveCount(3);
     expect((await model(f)).rows).toHaveLength(7);
-    await f.locator('[data-collapse="PH"]').click();await expect(f.locator("#tableRows tr")).toHaveCount(7);
+    await f.locator('[data-collapse="PH"]').click();await expect(f.locator("#tableRows tr[data-id]")).toHaveCount(7);
     await testInfo.attach("Gantt-R02-desktop",{body:await page.screenshot(),contentType:"image/png"});
-    const geometry=await f.evaluate(()=>{const row=document.querySelector("#tableRows tr"),lane=document.querySelector("#lanes .lane"),board=document.querySelector("#boardWrap");return {tableLeft:document.querySelector("#ganttTable").getBoundingClientRect().left,tablePaneLeft:document.querySelector(".table-pane").getBoundingClientRect().left,row:row.getBoundingClientRect().height,drift:Math.abs(row.getBoundingClientRect().top-lane.getBoundingClientRect().top),bottom:board.getBoundingClientRect().bottom,viewport:innerHeight};});
+    const geometry=await f.evaluate(()=>{const row=document.querySelector("#tableRows tr[data-id]"),lane=document.querySelector("#lanes .lane[data-id]"),board=document.querySelector("#boardWrap");return {tableLeft:document.querySelector("#ganttTable").getBoundingClientRect().left,tablePaneLeft:document.querySelector(".table-pane").getBoundingClientRect().left,row:row.getBoundingClientRect().height,drift:Math.abs(row.getBoundingClientRect().top-lane.getBoundingClientRect().top),bottom:board.getBoundingClientRect().bottom,viewport:innerHeight};});
     expect(Math.abs(geometry.tableLeft-geometry.tablePaneLeft)).toBeLessThan(1);expect(geometry.row).toBe(34);expect(geometry.drift).toBeLessThan(1);expect(geometry.bottom).toBeLessThan(geometry.viewport);expect(errors).toEqual([]);
   });
 
@@ -166,10 +166,46 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     const f=await open(page);
     await f.locator('[data-zoom="month"]').click();await f.locator('[data-collapse="PH"]').click();
     await page.reload({waitUntil:"domcontentloaded"});
-    const again=page.frameLocator("#appFrame");await expect(again.locator("#tableRows tr")).toHaveCount(3);await expect(again.locator('[data-zoom="month"]')).toHaveClass(/active/);
+    const again=page.frameLocator("#appFrame");await expect(again.locator("#tableRows tr[data-id]")).toHaveCount(3);await expect(again.locator('[data-zoom="month"]')).toHaveClass(/active/);
     const current=page.frames().find(frame=>frame.url().includes("laag4_gantt.html"));
     await current.evaluate(()=>{const original=CWS.getCurrentUser;CWS.getCurrentUser=()=>({...original(),role:"afdelingsplanner"});window.CWS_GanttFrameAPI.render();});
     await expect(current.locator("#addTaskBtn")).toBeDisabled();await menu(current,"Taken & fasen");await expect(current.locator("#generateBtn")).toBeDisabled();
+  });
+
+  test("exacte kalenderuitlijning, twee weken marge, identieke onderschaal en één lege slotrij",async({page},testInfo)=>{
+    const f=await open(page);
+    for(const mode of ["day","week","month"]){
+      await f.locator(`[data-zoom="${mode}"]`).click();
+      const geometry=await f.evaluate(()=>{
+        const top=document.querySelector('#timeline'),bottom=document.querySelector('#timelineBottom'),lanes=document.querySelector('#lanes'),grid=document.querySelector('.gantt-grid');
+        const start=top.dataset.rangeStart,w=Number(top.dataset.dayWidth),day=iso=>(Date.parse(iso+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000;
+        return {start,end:top.dataset.rangeEnd,identical:top.innerHTML===bottom.innerHTML,gridCount:document.querySelectorAll('.gantt-grid').length,emptyRows:document.querySelectorAll('#tableRows tr.gantt-empty-row').length,emptyLanes:document.querySelectorAll('#lanes .lane.gantt-empty-row').length,bottomY:bottom.getBoundingClientRect().top,lanesBottom:lanes.getBoundingClientRect().bottom,
+          alignment:Array.from(document.querySelectorAll('.bar.bar-continuous-task')).map(bar=>({left:bar.getBoundingClientRect().left-grid.getBoundingClientRect().left,expectedLeft:day(bar.dataset.start)*w,right:bar.getBoundingClientRect().right-grid.getBoundingClientRect().left,expectedRight:(day(bar.dataset.end)+1)*w})),
+          lines:Array.from(grid.querySelectorAll('.day-grid-line')).map(line=>({actual:line.getBoundingClientRect().left-grid.getBoundingClientRect().left,expected:day(line.dataset.iso)*w})),weekWidth:parseFloat(getComputedStyle(grid.querySelector('.week-grid-line')).width),dayWidth:parseFloat(getComputedStyle(grid.querySelector('.day-grid-line:not(.week-grid-line)')).width)};
+      });
+      expect(geometry.start).toBe('2026-11-17');expect(geometry.end).toBe('2026-12-21');expect(geometry.identical).toBe(true);expect(geometry.gridCount).toBe(1);expect(geometry.emptyRows).toBe(1);expect(geometry.emptyLanes).toBe(1);expect(Math.abs(geometry.bottomY-geometry.lanesBottom)).toBeLessThan(1);
+      for(const row of geometry.alignment){expect(Math.abs(row.left-row.expectedLeft)).toBeLessThan(1);expect(Math.abs(row.right-row.expectedRight)).toBeLessThan(1);}
+      for(const line of geometry.lines)expect(Math.abs(line.actual-line.expected)).toBeLessThan(1);
+      expect(geometry.weekWidth).toBeGreaterThan(geometry.dayWidth);
+    }
+    await f.locator('[data-zoom="week"]').click();await f.locator('#r02Next').click();await expect(f.locator('#timeline')).toHaveAttribute('data-range-start','2026-11-17');
+    await f.locator('#depsBtn').click();const before=await f.locator('#depSvg .dep-line[data-to="B"]').getAttribute('d'),bar=await f.locator('.bar[data-id="B"]').boundingBox(),w=await f.locator('#timeline').getAttribute('data-day-width');
+    await page.mouse.move(bar.x+bar.width/2,bar.y+bar.height/2);await page.mouse.down();await page.mouse.move(bar.x+bar.width/2+Number(w)*4,bar.y+bar.height/2,{steps:8});
+    await expect.poll(()=>f.locator('#depSvg .dep-line[data-to="B"]').getAttribute('d')).not.toBe(before);expect((await model(f)).sched.B.start).toBe('2026-12-03');await page.mouse.up();
+    await expect.poll(async()=>(await model(f)).sched.B.start).toBe('2026-12-07');await expect(f.locator('#timeline')).toHaveAttribute('data-range-end','2026-12-22');
+    await testInfo.attach('Gantt-raster-onderzijde-afhankelijkheden',{body:await page.screenshot(),contentType:'image/png'});
+  });
+
+  test("weekendmarkering is onafhankelijk van planbaarheid en kleurkeuzes tonen echte kleuren",async({page})=>{
+    const f=await open(page);
+    await page.evaluate(()=>CWS.mutate('calendar_test',st=>{st.settings.calendar.workweek[6]=true;st.settings.calendar.workweek[7]=true;st.settings.calendar.overrides['2026-12-06']=true;st.settings.preferences={...st.settings.preferences,ganttHighlightWeekends:false};st.settings.tables.departments[0].color='#123456';}));
+    await expect(f.locator('.gantt-grid .weekend-shade')).toHaveCount(0);await expect(f.locator('.gantt-grid .nonwork-shade[data-iso="2026-12-06"]')).toHaveCount(1);await expect(f.locator('.gantt-grid .nonwork-shade[data-iso="2026-12-05"]')).toHaveCount(0);
+    expect(await page.evaluate(()=>CWS.departments.color('Engineering',CWS.getState()))).toBe('#123456');
+    const bar=await f.locator('.bar[data-id="E"]').boundingBox(),w=Number(await f.locator('#timeline').getAttribute('data-day-width'));
+    await page.mouse.move(bar.x+bar.width/2,bar.y+bar.height/2);await page.mouse.down();await page.mouse.move(bar.x+bar.width/2+w,bar.y+bar.height/2,{steps:6});await page.mouse.up();await expect.poll(async()=>(await model(f)).sched.E.start).toBe('2026-12-05');
+    await f.locator('#tableRows tr[data-id="A"] input.taskname').dblclick();const picker=f.locator('[data-k="mColor"]').locator('..').locator('.cws-color-trigger');await picker.click();
+    const red=f.locator('.cws-color-menu [role="option"][data-value="c4"]');await expect(red).toContainText('Rood');await expect(red.locator('.cws-color-swatch')).toHaveCSS('background-color','rgb(220, 38, 38)');await red.click();await f.locator('#modalSave').click();
+    await expect.poll(async()=>(await model(f)).rows.find(row=>row.id==='A').colorKey).toBe('c4');await expect(f.locator('.bar[data-id="A"]')).toHaveCSS('background-color','rgb(220, 38, 38)');
   });
 
   test("R02 CSV bevat scope/IDs en print toont mijlpaal, baseline en relaties",async({page})=>{

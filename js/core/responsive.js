@@ -28,11 +28,14 @@ const CWS_Responsive = (() => {
     {id:"mijnwerk", label:"Mijn werk", icon:icon.overview},
     {id:"rollenrechten", label:"Rollen & rechten", icon:icon.settings},
     {id:"projectoverzicht", label:"Projectoverzicht", icon:icon.overview},
+    {id:"projectplanning", label:"Projectplanning", icon:icon.board},
     {id:"planbord", label:"Planbord", icon:icon.board},
+    {id:"transport", label:"Transportplanning", icon:icon.board},
     {id:"rapporten", label:"Rapporten", icon:icon.reports},
     {id:"importexport", label:"Import / Export", icon:icon.importexport},
     {id:"instellingen", label:"Instellingen", icon:icon.settings},
-    {id:"audit", label:"Auditlog", icon:icon.audit}
+    {id:"audit", label:"Auditlog", icon:icon.audit},
+    {id:"preflight", label:"Self-test / Preflight", icon:icon.audit}
   ];
   let moreBound = false;
 
@@ -76,7 +79,8 @@ const CWS_Responsive = (() => {
   }
 
   function markActive(){
-    const app=activeApp();
+    const current=activeApp();
+    const app=current.startsWith("afdelingsplanning-")?"afdelingsplanning":current;
     const moreActive = moreItems.some(item => item.id === app);
     document.querySelectorAll("[data-mobile-app]").forEach(btn=>{
       const id = btn.dataset.mobileApp;
@@ -123,6 +127,13 @@ const CWS_Responsive = (() => {
   }
 
   function showMobileMore(){
+    // R02 uses the same complete, permission-filtered app chooser on every screen.
+    const menu = appsMenuApi();
+    if(menu?.show){
+      hideMobileMore();
+      menu.show();
+      return;
+    }
     ensureMobileMoreSheet();
     const sheet = document.getElementById("mobileMoreSheet");
     if(!sheet) return appsMenuApi()?.show?.();

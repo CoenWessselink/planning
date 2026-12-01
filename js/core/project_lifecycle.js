@@ -16,5 +16,10 @@
     if(!allowed())return {ok:false,errors:["U heeft geen rechten om projecten te herstellen."]};
     return CWS.mutate("project_restored",{projectId:String(id)},draft=>{model.restore(draft,String(id));});
   }
-  CWS.projects={impact,remove,restore,canEdit:allowed,deleted:()=>Object.values(CWS.getState().projectTrash||{}).sort((a,b)=>String(b.deletedAt).localeCompare(String(a.deletedAt)))};
+  function setStatus(id,status){
+    if(!allowed())return {ok:false,errors:["U heeft geen rechten om de projectstatus te wijzigen."]};
+    const key=String(id),before=CWS.projectStatus.statusFor(CWS.getState(),key);
+    return CWS.mutate("project_status_changed",{projectId:key,from:before,to:status},draft=>{CWS.projectStatus.setManualStatus(draft,key,status);});
+  }
+  CWS.projects={impact,remove,restore,setStatus,canEdit:allowed,deleted:()=>Object.values(CWS.getState().projectTrash||{}).sort((a,b)=>String(b.deletedAt).localeCompare(String(a.deletedAt)))};
 })();

@@ -21,10 +21,11 @@ const CWS_Shell = (() => {
     .replace(/\bAccess-identiteit\b/gi,"aanmelding");
   function statusText() {
     const s = CWS.storageStatus;
+    if(s.localTestMode||CWS.recovery?.isLocalTestMode?.())return { text:"Lokale testmodus", state:"attention" };
     if(!CWS.isStateReady?.()) return { text:"Planning laden", state:"saving" };
     if(s.conflictActionRequired) return { text:"Verschil beoordelen", state:"attention" };
     if(s.mode !== "api") return { text:"Verbinding controleren", state:"attention" };
-    if(s.remoteSaveInFlight || s.remoteSaveQueued) return { text:"Opslaan…", state:"saving" };
+    if(s.remoteSaveInFlight || s.remoteSaveQueued || (s.mode==="api"&&s.unsynced&&!s.lastError&&!s.accessMissing)) return { text:"Opslaan…", state:"saving" };
     if(s.unsynced) return { text:"Nog niet opgeslagen", state:"attention" };
     return { text:"Alles opgeslagen", state:"saved" };
   }
@@ -36,10 +37,19 @@ const CWS_Shell = (() => {
   function revisionIsReadOnly(){
     try{return !!document.getElementById("appFrame")?.contentWindow?.CWS_GanttFrameAPI?.getUi?.().revisionId;}catch(_){return false;}
   }
+  function applyPreferences(st) {
+    const prefs=st.settings?.preferences||{};
+    const values={theme:prefs.theme==="dark"?"dark":"light",showGrid:String(prefs.showGrid!==false),tableDensity:prefs.tableDensity||"compact"};
+    const apply=doc=>{
+      for(const node of [doc?.documentElement,doc?.body])if(node)for(const [key,value]of Object.entries(values))if(node.dataset[key]!==value)node.dataset[key]=value;
+    };
+    apply(document);
+    try{apply($("appFrame")?.contentDocument);}catch(_){}
+  }
   function refreshStatus() {
     const st=CWS.getState(), s=CWS.storageStatus, status=statusText();
-    const density=st.settings?.preferences?.tableDensity||"compact";document.body.dataset.tableDensity=density;
-    try{const body=$("appFrame")?.contentDocument?.body;if(body)body.dataset.tableDensity=density;}catch(_){}
+    const localTestMode=!!(s.localTestMode||CWS.recovery?.isLocalTestMode?.());
+    applyPreferences(st);
     $("rolePill").textContent=st.ui?.role || st.user?.role || "—";
     $("deptPill").textContent=st.ui?.globalDepartment ? CWS.departments?.label?.(st.ui.globalDepartment,st) || st.ui.globalDepartment : "Alle";
     $("storagePill").textContent=status.text;$("storagePill").dataset.state=status.state;
@@ -50,11 +60,20 @@ const CWS_Shell = (() => {
     $("roleToggle").hidden=true;
     $("globalUndo").disabled=revisionIsReadOnly()||!CWS.canUndo?.();$("globalRedo").disabled=revisionIsReadOnly()||!CWS.canRedo?.();
     const warning=$("storageWarning");
-    warning.hidden=s.mode==="api" && !s.unsynced && !s.conflictActionRequired;
+    const connectionPending=!!s.booting||(s.mode==="unknown"&&!s.lastError);
+    const healthySavePending=s.mode==="api"&&!s.lastError&&!s.accessMissing&&!s.conflictActionRequired;
+    warning.hidden=!localTestMode && (connectionPending || healthySavePending || (s.mode==="api"&&!s.unsynced&&!s.conflictActionRequired));
     warning.className="storage-warning";warning.replaceChildren();
     if(warning.hidden) return;
     const label=document.createElement("span");
-    if(s.conflictActionRequired) {
+    if(localTestMode) {
+      warning.classList.add("storage-test-notice");
+      label.textContent="Lokale testmodus. U werkt met testgegevens in dit browservenster; deze wijzigingen worden niet gedeeld. ";
+      warning.append(label,action("Terug naar gedeelde planning",async()=>{
+        try{await CWS.recovery?.leaveLocalTestMode?.();refreshStatus();}
+        catch(error){UI.toast("Terugkeren is niet gelukt. "+readableError(error.message));}
+      },true));
+    } else if(s.conflictActionRequired) {
       label.textContent=s.conflictResolving ? "Uw wijzigingen worden vergeleken met de actuele planning. " : "Dezelfde gegevens zijn op meerdere plaatsen gewijzigd. Uw wijzigingen zijn bewaard; vergelijk de verschillen. ";
       warning.append(label,action("Opnieuw vergelijken",()=>CWS.retryRemoteSave("conflict-action-retry"),true),action("Serverversie laden",()=>CWS.loadServerVersion()),action("Lokale wijzigingen downloaden",()=>CWS.downloadConflictBackup()));
       for(const b of warning.querySelectorAll("button")) b.disabled=!!s.conflictResolving;
@@ -81,7 +100,7 @@ const CWS_Shell = (() => {
   function showStatus() {
     const body=document.createElement("div");body.className="r02-status-details";
     const status=statusText(),summary=document.createElement("p");summary.textContent=status.text;body.append(summary);
-    const detail=document.createElement("p");detail.textContent=status.state==="saved" ? "De huidige wijzigingen zijn bevestigd in de gedeelde planning." : readableError(CWS.storageStatus.lastError) || "De planning probeert de verbinding automatisch te herstellen.";body.append(detail);
+    const detail=document.createElement("p");detail.textContent=CWS.storageStatus.localTestMode||CWS.recovery?.isLocalTestMode?.() ? "U werkt met lokale testgegevens in dit browservenster. Wijzigingen worden niet naar de gedeelde planning verstuurd." : status.state==="saved" ? "De huidige wijzigingen zijn bevestigd in de gedeelde planning." : readableError(CWS.storageStatus.lastError) || "De planning probeert de verbinding automatisch te herstellen.";body.append(detail);
     const list=document.createElement("ul");
     (CWS.storageStatus.warnings || []).slice(-8).reverse().forEach(text=>{const li=document.createElement("li");li.textContent=readableError(text);list.append(li);});
     if(list.childElementCount)body.append(list);
@@ -97,8 +116,9 @@ const CWS_Shell = (() => {
     UI.openModal({title:"Hulp bij CWS Planning",subtitle:"Bediening en sneltoetsen",contentEl:body,actions:[{label:"Sluiten",onClick:({close})=>close()}]});
   }
   function setActive(app) {
-    document.querySelectorAll("[data-top-app]").forEach(button=>{const active=button.dataset.topApp===app || (app.startsWith("afdelingsplanning")&&button.dataset.topApp==="afdelingsplanning");button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");});
-    $("moduleSubtitle").textContent=subtitles[app]||"Alle functies van CWS Planning";
+    const module=String(app||"").startsWith("afdelingsplanning-")?"afdelingsplanning":app;
+    document.querySelectorAll("[data-top-app]").forEach(button=>{const active=button.dataset.topApp===module;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");});
+    $("moduleSubtitle").textContent=subtitles[module]||"Alle functies van CWS Planning";
   }
   function bind() {
     document.querySelectorAll("[data-top-app]").forEach(button=>button.addEventListener("click",()=>Router.loadApp(button.dataset.topApp)));
@@ -110,5 +130,5 @@ const CWS_Shell = (() => {
     window.addEventListener("cws:gantt-viewchange",refreshStatus);
     setActive("projecten");
   }
-  return {bind,refreshStatus,statusText,readableError};
+  return {bind,refreshStatus,statusText,readableError,applyPreferences};
 })();

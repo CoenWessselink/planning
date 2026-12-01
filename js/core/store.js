@@ -6,6 +6,37 @@ window.CWS = window.CWS || {};
   const KEY_TENANT = "tenant:default:cws.state.snapshot.v12";
   const KEY_BACKUP = "tenant:default:cws.state.snapshot.v12.backup";
   const KEY_PENDING_BASE = "tenant:default:cws.pending-base.r02";
+  const LOCAL_TEST_PREFIX = "cws.local-test.r03:";
+  const LOCAL_TEST_SESSION_KEY = LOCAL_TEST_PREFIX + "session";
+  const LOCAL_TEST_STATE_KEY = LOCAL_TEST_PREFIX + "state";
+  let localTestSession = (()=>{ try{ const item=JSON.parse(sessionStorage.getItem(LOCAL_TEST_SESSION_KEY)||"null"); return item?.active===true ? item : null; }catch(_){ return null; } })();
+  const isLocalTestMode = () => !!localTestSession;
+  const recoveryStorage = () => isLocalTestMode() ? sessionStorage : localStorage;
+  const recoveryKey = key => isLocalTestMode() ? LOCAL_TEST_PREFIX + key : key;
+  // Isolate direct API writers as well as the central state queue. Every module
+  // frame receives the same guard; ordinary shared sessions retain native fetch.
+  const guardLocalTestWindow = target => {
+    try{
+      if(!target || target.location.origin!==window.location.origin || target.__cwsLocalTestFetchGuard) return;
+      const original=target.fetch;
+      target.fetch=function(input,options={}){
+        const method=String(options.method || input?.method || "GET").toUpperCase();
+        const url=new URL(typeof input==="string" || input instanceof URL ? String(input) : input.url,target.location.href);
+        if(isLocalTestMode() && url.origin===window.location.origin && url.pathname.startsWith("/api/") && !["GET","HEAD","OPTIONS"].includes(method)){
+          return Promise.resolve(new target.Response(JSON.stringify({ok:false,code:"LOCAL_TEST_MODE",error:"Lokale testmodus: gedeelde beheeracties zijn uitgeschakeld. Keer terug naar de gedeelde planning om deze actie uit te voeren."}),{status:409,headers:{"Content-Type":"application/json"}}));
+        }
+        return original.call(this,input,options);
+      };
+      target.__cwsLocalTestFetchGuard=true;
+    }catch(_){}
+  };
+  const guardLocalTestFrames = () => {
+    if(!isLocalTestMode())return;
+    guardLocalTestWindow(window);
+    document.querySelectorAll("iframe").forEach(frame=>guardLocalTestWindow(frame.contentWindow));
+  };
+  document.addEventListener("load",event=>{if(isLocalTestMode() && event.target?.tagName==="IFRAME")guardLocalTestWindow(event.target.contentWindow);},true);
+  if(isLocalTestMode())guardLocalTestWindow(window);
   const LEGACY_STATE_KEYS = ["cws.state.snapshot.v11", "cws.state.snapshot", "cwsPlanningState", "cws.state", "cws.planning.state"];
   
   const V74_GANTT_DRAG_RESIZE_FREEZE_FIX_MARKER = "v74-gantt-drag-resize-freeze-fix";
@@ -173,7 +204,13 @@ window.CWS = window.CWS || {};
     if(byName) return byName[0];
     const byHex = Object.entries(CWS_COLOR_MAP).find(([,hex]) => String(hex).toLowerCase() === lower);
     if(byHex) return byHex[0];
-    return CWS_COLOR_MAP[fallback] ? fallback : "c1";
+    // Unknown keys and custom hex colors are source data, not a reason to
+    // overwrite a template when an unrelated setting is saved.
+    return raw || (String(fallback||"").trim() || "c1");
+  };
+  const colorHex = value => {
+    const key=normalizeColorKey(value);
+    return /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(key)?key:(CWS_COLOR_MAP[key]||CWS_COLOR_MAP.c1);
   };
 
   const defaultState = () => ({
@@ -208,7 +245,7 @@ window.CWS = window.CWS || {};
     gantt: { hoursByDay:{}, sourcesByDay:{} },
     templates: { taskSets: [ { id:"default", name:"Standaard", phases:[] } ] },
     company: { name:"Tasche Staalbouw", logo:null },
-    print: { gantt:{ paper:"A3 landscape", rangeRule:"one-week-before-first-task-one-week-after-last-task" }, capacity:{ paper:"A3 landscape", mode:"matrix" } },
+    print: { gantt:{ paper:"A3 landscape", rangeRule:"two-weeks-before-first-task-two-weeks-after-last-task" }, capacity:{ paper:"A3 landscape", mode:"matrix" } },
 
     settings: {
       activeSection: "Accountinformatie",
@@ -259,7 +296,8 @@ window.CWS = window.CWS || {};
     st.company.name = (Array.isArray(st.settings?.tables?.company) && st.settings.tables.company[0]?.name) || st.company.name || "Tasche Staalbouw";
     st.company.logo = normalizeSafeLogo(st.company.logo);
     st.print = st.print && typeof st.print === "object" && !Array.isArray(st.print) ? st.print : {};
-    st.print.gantt = st.print.gantt && typeof st.print.gantt === "object" ? st.print.gantt : { paper:"A3 landscape", rangeRule:"one-week-before-first-task-one-week-after-last-task" };
+    st.print.gantt = st.print.gantt && typeof st.print.gantt === "object" ? st.print.gantt : { paper:"A3 landscape", rangeRule:"two-weeks-before-first-task-two-weeks-after-last-task" };
+    st.print.gantt.rangeRule="two-weeks-before-first-task-two-weeks-after-last-task";
     st.print.capacity = st.print.capacity && typeof st.print.capacity === "object" ? st.print.capacity : { paper:"A0 landscape", mode:"matrix" };
     st.settings = st.settings || {};
     st.settings.tables = st.settings.tables && typeof st.settings.tables === "object" ? st.settings.tables : {};
@@ -319,6 +357,15 @@ window.CWS = window.CWS || {};
     if(id) return candidate.departments.byId[id].name;
     const deleted = (candidate.settings?.deletedDepartments || []).find(row => String(row.id || "") === text || deptNorm(row.name || row.deletedName) === deptNorm(text));
     return deleted ? `${deleted.name || deleted.deletedName || text} (verwijderd)` : `${text} (niet ingesteld)`;
+  };
+  const departmentColor = (value,candidate=state) => {
+    const text=String(value??"").trim();if(!text)return "#64748b";
+    const id=resolveDepartment(text,candidate)||text;
+    const row=candidate.departments?.byId?.[id] || (candidate.settings?.tables?.departments||[]).find(item=>String(item.id)===id||deptNorm(item.name)===deptNorm(text)) || (candidate.settings?.deletedDepartments||[]).find(item=>String(item.id)===id);
+    const color=String(row?.color||row?.colour||row?.colorKey||"").trim();
+    if(color)return colorHex(color);
+    let hash=0;for(const char of id)hash=(Math.imul(hash,31)+char.codePointAt(0))>>>0;
+    return CWS_COLOR_MAP[Object.keys(CWS_COLOR_MAP)[hash%Object.keys(CWS_COLOR_MAP).length]];
   };
 
   const updateDepartmentRows = fn => {
@@ -482,6 +529,14 @@ window.CWS = window.CWS || {};
       const projected = createRemoteSaveSnapshot(snapshot);
       const raw = JSON.stringify(projected);
       const bytes = remoteSnapshotBytes(projected);
+      if(isLocalTestMode()){
+        sessionStorage.setItem(LOCAL_TEST_STATE_KEY,raw);
+        storageStatus.lastLocalSnapshotBytes=bytes;
+        storageStatus.lastLocalSnapshotAt=new Date().toISOString();
+        storageStatus.lastLocalSnapshotError=null;
+        storageStatus.localSnapshotKeys={isolatedTest:true};
+        return true;
+      }
       const tenant = safeSetLocalItem(KEY_TENANT, raw);
       let global = { ok:false };
       let backup = { ok:false };
@@ -629,16 +684,16 @@ window.CWS = window.CWS || {};
   const rememberLastGoodSnapshot = (snapshot, label="auto") => {
     try{
       const metrics = stateMetrics(snapshot);
-      if(Number(metrics.projectCount || 0) >= 20){
+      if(Number(metrics.projectCount || 0) > 0){
         const raw = JSON.stringify({ label, createdAt:new Date().toISOString(), metrics, state:snapshot });
-        localStorage.setItem(V67_LAST_GOOD_KEY, raw);
+        recoveryStorage().setItem(recoveryKey(V67_LAST_GOOD_KEY), raw);
       }
     }catch(_e){}
   };
 
   const readLastGoodSnapshot = () => {
     try{
-      const raw = localStorage.getItem(V67_LAST_GOOD_KEY);
+      const raw = recoveryStorage().getItem(recoveryKey(V67_LAST_GOOD_KEY));
       if(!raw) return null;
       const parsed = JSON.parse(raw);
       return parsed?.state && typeof parsed.state === "object" ? parsed : null;
@@ -646,6 +701,10 @@ window.CWS = window.CWS || {};
   };
 
   const load = () => {
+    if(isLocalTestMode()){
+      try{const saved=JSON.parse(sessionStorage.getItem(LOCAL_TEST_STATE_KEY)||"null");if(saved)return normalizeState(saved);}catch(_){}
+      return normalizeState(createRestoredD1Fixture());
+    }
     try{
       const params = new URLSearchParams(window.location?.search || "");
       const fixture = String(params.get("fixture") || params.get("loadLocalFixture") || "").toLowerCase();
@@ -930,7 +989,8 @@ window.CWS = window.CWS || {};
     st.company.name = st.company.name || (Array.isArray(st.settings.tables.company) && st.settings.tables.company[0]?.name) || "Tasche Staalbouw";
     st.company.logo = normalizeSafeLogo(st.company.logo);
     st.print = st.print && typeof st.print === "object" && !Array.isArray(st.print) ? st.print : {};
-    st.print.gantt = st.print.gantt && typeof st.print.gantt === "object" ? st.print.gantt : { paper:"A3 landscape", rangeRule:"one-week-before-first-task-one-week-after-last-task" };
+    st.print.gantt = st.print.gantt && typeof st.print.gantt === "object" ? st.print.gantt : { paper:"A3 landscape", rangeRule:"two-weeks-before-first-task-two-weeks-after-last-task" };
+    st.print.gantt.rangeRule="two-weeks-before-first-task-two-weeks-after-last-task";
     st.print.capacity = st.print.capacity && typeof st.print.capacity === "object" ? st.print.capacity : { paper:"A0 landscape", mode:"matrix" };
     syncDepartments(st);
     // Derive displayed project totals in memory. Loading a project list must
@@ -1063,6 +1123,9 @@ window.CWS = window.CWS || {};
     });
     st.templates.activeTaskSetId = st.templates.activeTaskSetId || st.templates.taskSets.find(t=>String(t.id)==="default")?.id || st.templates.taskSets[0]?.id || "default";
     st.reports = st.reports || { active:"cap_week", templates:[] };
+    // Labels and automatic promotion use only persisted live phases. This is a
+    // projection on load; normalization itself does not schedule a remote save.
+    window.CWS_ProjectStatusModel?.normalize(st);
     return st;
   };
 
@@ -1569,6 +1632,14 @@ window.CWS = window.CWS || {};
   };
 
   const flushRemoteSaveQueue = (reason="user-mutation") => {
+    if(isLocalTestMode()){
+      if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
+      if(deferredPersistenceTimer){clearTimeout(deferredPersistenceTimer);deferredPersistenceTimer=null;}
+      state.meta=state.meta||{};state.meta.dirty=false;
+      const ok=writeLocalSnapshot(state);
+      storageStatus.unsynced=false;storageStatus.label="Lokale testmodus";
+      notify();return Promise.resolve(ok);
+    }
     if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; }
     if(deferredPersistenceTimer){
       clearTimeout(deferredPersistenceTimer);
@@ -1817,6 +1888,7 @@ window.CWS = window.CWS || {};
   };
 
   const loadServerVersion = async () => {
+    if(isLocalTestMode())return leaveLocalTestMode();
     if(remoteSaveInFlight || storageStatus.conflictResolving) return false;
     storageStatus.conflictResolving = true;
     if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; }
@@ -1907,8 +1979,8 @@ window.CWS = window.CWS || {};
       });
     });
     const m = stateMetrics(st);
-    const recoveryLock = (()=>{ try{ return JSON.parse(localStorage.getItem(V68_LOCK_KEY)||"null"); }catch(_){ return null; } })();
-    if(!options.allowDestructive && recoveryLock?.locked && (m.projectCount + (window.CWS_ProjectLifecycleModel?.recoverableProjectCount(st) || 0)) < Number(recoveryLock.minProjects || 20)){
+    const recoveryLock = (()=>{ try{ return JSON.parse(recoveryStorage().getItem(recoveryKey(V68_LOCK_KEY))||"null"); }catch(_){ return null; } })();
+    if(!options.allowDestructive && recoveryLock?.locked && (m.projectCount + (window.CWS_ProjectLifecycleModel?.recoverableProjectCount(st) || 0)) < Number(recoveryLock.minProjects ?? 0)){
       errors.push(`Opslaan geblokkeerd: er zijn ${m.projectCount} actieve projecten en onvoldoende herstelbare projecten. Er worden minimaal ${recoveryLock.minProjects} projecten verwacht.`);
     }
     const diagnostics = collectGanttDiagnostics(st);
@@ -2031,6 +2103,14 @@ window.CWS = window.CWS || {};
       return false;
     }
     try{
+      if(isLocalTestMode()){
+        state.meta=state.meta||{};state.meta.dirty=false;
+        rememberLastGoodSnapshot(state,"local-test-save");
+        const ok=writeLocalSnapshot(state);
+        storageStatus.unsynced=false;storageStatus.label="Lokale testmodus";
+        lastUserActionAt=new Date().toISOString();
+        return ok;
+      }
       state.meta=state.meta||{};state.meta.dirty=true;
       if(storageStatus.mode==="api" && remoteBaseSnapshot){
         try{if(!localStorage.getItem(KEY_PENDING_BASE))safeSetLocalItem(KEY_PENDING_BASE,JSON.stringify({version:remoteVersion,state:remoteBaseSnapshot}));}catch(_){}
@@ -2242,20 +2322,41 @@ window.CWS = window.CWS || {};
     return { ok:true, state };
   };
 
-  const restoreSnapshot = (source, target) => {
-    if(!source.length) return false;
+  const historyIndex = (source,options={}) => {
+    if(!options.projectId)return source.length-1;
+    const signature=model=>JSON.stringify(model||{rows:[],sched:{}});
+    const current=signature(state.ganttV2?.byProject?.[options.projectId]);
+    for(let i=source.length-1;i>=0;i--)if(signature(source[i].ganttV2?.byProject?.[options.projectId])!==current)return i;
+    return -1;
+  };
+  const restoreSnapshot = (source, target, options={}) => {
+    const index=historyIndex(source,options);
+    if(index<0) return false;
     target.push(deepClone(state));
-    state = normalizeState(source.pop());
+    const snapshot=source[index];source.splice(index);
+    // Gantt history restores only this project's planning. A status change,
+    // project creation or another project's edits are never undone from Gantt.
+    let restored=snapshot;
+    if(options.projectId){
+      restored=deepClone(state);
+      restored.ganttV2=restored.ganttV2||{byProject:{}};
+      restored.ganttV2.byProject=restored.ganttV2.byProject||{};
+      restored.ganttV2.byProject[options.projectId]=deepClone(snapshot.ganttV2?.byProject?.[options.projectId]||{rows:[],sched:{}});
+      const project=restored.projects?.byId?.[options.projectId];
+      if(project&&!window.CWS_ProjectStatusModel?.isComplete(project.status))project.status=window.CWS_ProjectStatusModel?.activeStatus(restored,options.projectId)||project.status;
+    }
+    if(options.preserveProjectCompletion)window.CWS_ProjectStatusModel?.preserveCompletion(state,restored);
+    state = normalizeState(restored);
     rebuildGanttHoursByDay(state);
     state.meta.updatedAt = new Date().toISOString();
     save({ userAction:true, reason:"history-restore" });
     notify();
     return true;
   };
-  const undo = () => restoreSnapshot(undoStack, redoStack);
-  const redo = () => restoreSnapshot(redoStack, undoStack);
-  const canUndo = () => undoStack.length > 0;
-  const canRedo = () => redoStack.length > 0;
+  const undo = (options={}) => restoreSnapshot(undoStack, redoStack,options);
+  const redo = (options={}) => restoreSnapshot(redoStack, undoStack,options);
+  const canUndo = (options={}) => historyIndex(undoStack,options)>=0;
+  const canRedo = (options={}) => historyIndex(redoStack,options)>=0;
 
   const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
 
@@ -2369,27 +2470,42 @@ window.CWS = window.CWS || {};
     st.settings = st.settings || {};
     st.settings.calendar = st.settings.calendar || {};
     const cal = st.settings.calendar;
-    if(!cal.workweek){
-      // V59: Gantt/Capaciteit mogen nooit op weekend plannen; standaard Ma-Vr werkbaar.
-      cal.workweek = { 1:true,2:true,3:true,4:true,5:true,6:false,7:false };
-    }
+    if(!cal.workweek) cal.workweek = calendarWorkweek(st);
     if(!cal.overrides){ cal.overrides = {}; }
+    return cal;
   };
 
+  const CALENDAR_WEEK_KEYS = ["mon","tue","wed","thu","fri","sat","sun"];
+  const calendarWeekday = (iso) => {
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(iso||""))) return null;
+    const date = new Date(iso + "T00:00:00Z");
+    if(!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==iso) return null;
+    return isoWeekdayUTC(date);
+  };
+  const calendarWorkweek = (st) => Object.fromEntries(CALENDAR_WEEK_KEYS.map((key,index) => {
+    const day=index+1, current=st?.settings?.calendar?.workweek?.[day], legacy=st?.settings?.nonWorking?.weekPattern?.[key];
+    return [day,typeof current==="boolean"?current:typeof legacy==="boolean"?legacy:day<6];
+  }));
+  const employeeCalendarWorkweek = (st,emp) => {
+    if(!emp) return calendarWorkweek(st);
+    const legacy=st?.settings?.employeeWork?.[emp.id]||{}, inherited=calendarWorkweek(st);
+    const workdays=typeof emp.workdays==="string"?emp.workdays.toLowerCase().split(/[,;\s]+/).filter(Boolean):null;
+    return Object.fromEntries(CALENDAR_WEEK_KEYS.map((key,index) => {
+      const day=index+1,current=emp.workweek?.[day],old=legacy.weekPattern?.[key];
+      return [day,typeof current==="boolean"?current:typeof old==="boolean"?old:workdays?workdays.includes(["ma","di","wo","do","vr","za","zo"][index]):inherited[day]];
+    }));
+  };
   const getGlobalNonWorkISO = (st, iso) => {
-    ensureCalendarModel(st);
-    const cal = st.settings.calendar;
+    const wd=calendarWeekday(iso);
+    if(wd===null) return true;
+    const cal = st?.settings?.calendar||{}, legacy=st?.settings?.nonWorking||{};
     const ov = cal.overrides?.[iso];
     if(typeof ov === 'boolean') return ov;
-    const d = new Date(iso + 'T00:00:00Z');
-    const wd = isoWeekdayUTC(d);
-    if(wd === 6 || wd === 7) return true;
-    const isWork = !!cal.workweek?.[wd];
-    // backwards compat: settings.tables.calendar with isWorking=false
-    const legacy = Array.isArray(st?.settings?.tables?.calendar) ? st.settings.tables.calendar : [];
-    const hit = legacy.find(r => String(r?.date||'')===String(iso));
-    if(hit && hit.isWorking === false) return true;
-    return !isWork;
+    if(typeof legacy.overrides?.[iso]==="boolean") return !legacy.overrides[iso];
+    const table = Array.isArray(st?.settings?.tables?.calendar) ? st.settings.tables.calendar : [];
+    const hit = table.find(r => String(r?.date||'')===iso && typeof r?.isWorking==="boolean");
+    if(hit) return !hit.isWorking;
+    return !calendarWorkweek(st)[wd];
   };
 
   const isWorkdayUTC = (st, d) => {
@@ -2404,11 +2520,9 @@ window.CWS = window.CWS || {};
     // per-employee overrides/workweek
     const ov = emp.overrides?.[iso];
     if(typeof ov === 'boolean') return ov;
-    const d = new Date(iso + 'T00:00:00Z');
-    const wd = isoWeekdayUTC(d);
-    const ww = emp.workweek || st.settings?.calendar?.workweek || {1:true,2:true,3:true,4:true,5:true,6:false,7:false};
-    const isWork = !!ww[wd];
-    return !isWork;
+    const legacy=st?.settings?.employeeWork?.[emp.id]||{};
+    if(typeof legacy.overrides?.[iso]==="boolean") return !legacy.overrides[iso];
+    return !employeeCalendarWorkweek(st,emp)[calendarWeekday(iso)];
   };
 
   const computeDeptCapacityForWeek = (st, wkKeyStr) => {
@@ -2595,8 +2709,8 @@ window.CWS = window.CWS || {};
     }
     createRecoverySnapshot("before_clear_all");
     audit("clear_data");
-    localStorage.removeItem(KEY_TENANT);
-    localStorage.removeItem(KEY_GLOBAL);
+    if(isLocalTestMode())sessionStorage.removeItem(LOCAL_TEST_STATE_KEY);
+    else {localStorage.removeItem(KEY_TENANT);localStorage.removeItem(KEY_GLOBAL);}
     state = defaultState();
     undoStack.length = 0;
     redoStack.length = 0;
@@ -2618,9 +2732,9 @@ window.CWS = window.CWS || {};
     const demoProjects = [
       { id:"P-1001", nr:"1001", name:"Nieuwbouw Hal A", client:"Van Dijk BV", status:"Ingepland", start:"15-04-2026" },
       { id:"P-1002", nr:"1002", name:"Machine Upgrade X", client:"De Groot Techniek", status:"In uitvoering", start:"02-05-2026" },
-      { id:"P-1003", nr:"1003", name:"Offshore Platform Z", client:"Marinex BV", status:"Te plannen", start:"" },
+      { id:"P-1003", nr:"1003", name:"Offshore Platform Z", client:"Marinex BV", status:"In te plannen", start:"" },
       { id:"P-1004", nr:"1004", name:"Logistiek Centrum Y", client:"TransLogistics NV", status:"Gereed", start:"12-01-2026" },
-      { id:"P-1005", nr:"1005", name:"Onderzoek Innovatiepark", client:"Wiersma Advies", status:"Te plannen", start:"" },
+      { id:"P-1005", nr:"1005", name:"Onderzoek Innovatiepark", client:"Wiersma Advies", status:"In te plannen", start:"" },
     ];
     demoProjects.forEach(p=>{ st.projects.order.push(p.id); st.projects.byId[p.id]=p; });
 
@@ -2798,10 +2912,9 @@ window.CWS = window.CWS || {};
     // Statuses / labels
     ds.statuses = { order: [], byId: {} };
     const demoStatuses = [
-      { id:"S-TP", name:"Te plannen", color:"#f59e0b" },
-      { id:"S-IN", name:"Ingepland", color:"#22c55e" },
-      { id:"S-UIT", name:"In uitvoering", color:"#3b82f6" },
-      { id:"S-GER", name:"Gereed", color:"#10b981" }
+      { id:"S-TP", name:"In te plannen", color:"#d99a16" },
+      { id:"S-IN", name:"Ingepland", color:"#3678c8" },
+      { id:"S-GER", name:"Gereed", color:"#269568" }
     ];
     demoStatuses.forEach(x=>{ ds.statuses.order.push(x.id); ds.statuses.byId[x.id]=x; });
 
@@ -3227,13 +3340,48 @@ window.CWS = window.CWS || {};
     state.meta.v68CompleteFoundation = true;
     appendAudit(state, "import_executed", { label, metrics, previousMetrics });
     rememberLastGoodSnapshot(state, label);
-    if(metrics.projectCount >= 20) setRecoveryLock(metrics.projectCount, `import-${label}`);
+    setRecoveryLock(metrics.projectCount, `import-${label}`);
     save({ userAction:true, reason:`import:${label}` });
     notify();
     return { ok:true, validation, metrics, state };
   };
 
-  const loadRestoredD1Fixture = () => importRawState(createRestoredD1Fixture(), "v67-restored-d1-fixture");
+  const loadRestoredD1Fixture = () => {
+    if(currentUser.role!=="admin")return {ok:false,errors:["Alleen een beheerder kan lokale testgegevens laden."]};
+    if(!isLocalTestMode() && (storageStatus.unsynced || remoteSaveInFlight || storageStatus.conflictResolving || saveTimer || deferredPersistenceTimer)){
+      return {ok:false,errors:["Sla uw gedeelde wijzigingen eerst op voordat u de lokale testmodus opent."]};
+    }
+    const next=normalizeState(createRestoredD1Fixture());
+    const session={active:true,createdAt:new Date().toISOString(),user:{...currentUser}};
+    try{
+      sessionStorage.setItem(LOCAL_TEST_STATE_KEY,JSON.stringify(next));
+      sessionStorage.setItem(LOCAL_TEST_SESSION_KEY,JSON.stringify(session));
+    }catch(error){return {ok:false,errors:["De browser kan geen aparte testkopie bewaren: "+error.message]};}
+    localTestSession=session;
+    if(bootSnapshotTimer){clearTimeout(bootSnapshotTimer);bootSnapshotTimer=null;}
+    clearRemoteSaveRetry();
+    state=next;state.user={...state.user,...currentUser};state.meta.dirty=false;
+    undoStack.length=0;redoStack.length=0;
+    storageStatus.mode="local";storageStatus.stateSource="fixture";storageStatus.localTestMode=true;
+    storageStatus.unsynced=false;storageStatus.lastError=null;storageStatus.label="Lokale testmodus";
+    storageStatus.conflictActionRequired=false;storageStatus.remoteSaveQueued=false;
+    remoteBaseSnapshot=null;remoteSaveQueued=false;remoteSaveQueuedReason="";
+    guardLocalTestFrames();
+    appendAudit(state,"local_test_started",{source:"isolated-session",sharedWrites:false});
+    writeLocalSnapshot(state);notify();
+    return {ok:true,local:true,metrics:stateMetrics(state)};
+  };
+
+  const leaveLocalTestMode = () => {
+    if(!isLocalTestMode())return false;
+    // Keep isolation enabled until the document is unloaded: a delayed bridge
+    // must not send the old test state after the return button was pressed.
+    try{
+      for(const key of Object.keys(sessionStorage))if(key.startsWith(LOCAL_TEST_PREFIX))sessionStorage.removeItem(key);
+      sessionStorage.setItem("cws.load-server-once.r02","1");
+      window.location.reload();return true;
+    }catch(error){storageStatus.lastError=error.message;notify();return false;}
+  };
 
   const exportStateJson = () => JSON.stringify(state, null, 2);
 
@@ -3278,19 +3426,21 @@ window.CWS = window.CWS || {};
 
     // D1 export usually contains an INSERT row with the JSON state in a SQL string.
     // We try multiple safe patterns before falling back to balanced JSON extraction.
-    const unescapeSql = (txt) => txt.replace(/''/g, "'").replace(/\\"/g, '\"');
+    // SQLite string literals escape apostrophes by doubling them. JSON's own
+    // escaped double quotes must remain intact until JSON.parse decodes them.
+    const unescapeSql = (txt) => txt.replace(/''/g, "'");
     const directStart = raw.indexOf('{"schemaVersion"');
     if(directStart >= 0){
       const directEnd = raw.lastIndexOf('}');
       if(directEnd > directStart){
         const candidate = raw.slice(directStart, directEnd + 1);
-        try{ return validateImportedObject(JSON.parse(candidate)); }catch(_e){}
+        try{ return validateImportedObject(JSON.parse(unescapeSql(candidate))); }catch(_e){}
       }
     }
     const insertCandidates = [];
-    const re = /'([^']*(?:schemaVersion|projects|ganttV2)[^']*)'/g;
+    const re = /'((?:[^']|'')*)'/g;
     let match;
-    while((match = re.exec(raw))){ insertCandidates.push(unescapeSql(match[1])); if(insertCandidates.length > 25) break; }
+    while((match = re.exec(raw))){ if(/schemaVersion|projects|ganttV2/.test(match[1]))insertCandidates.push(unescapeSql(match[1])); if(insertCandidates.length > 25) break; }
     for(const candidate of insertCandidates){
       const a = candidate.indexOf('{');
       const b = candidate.lastIndexOf('}');
@@ -3385,19 +3535,20 @@ window.CWS = window.CWS || {};
 
   const setRecoveryLock = (minProjects=null, reason="manual") => {
     const metrics = stateMetrics(state);
-    const lock = { locked:true, minProjects:Number(minProjects || Math.max(20, metrics.projectCount || 20)), reason, metrics, createdAt:new Date().toISOString() };
-    localStorage.setItem(V68_LOCK_KEY, JSON.stringify(lock));
+    const baseline=minProjects==null?metrics.projectCount:Number(minProjects);
+    const lock = { locked:true, minProjects:Math.max(0,Number.isFinite(baseline)?baseline:metrics.projectCount), reason, metrics, createdAt:new Date().toISOString() };
+    recoveryStorage().setItem(recoveryKey(V68_LOCK_KEY), JSON.stringify(lock));
     return { ok:true, lock };
   };
 
-  const clearRecoveryLock = () => { localStorage.removeItem(V68_LOCK_KEY); return { ok:true }; };
+  const clearRecoveryLock = () => { recoveryStorage().removeItem(recoveryKey(V68_LOCK_KEY)); return { ok:true }; };
 
-  const getRecoveryLock = () => { try{ return JSON.parse(localStorage.getItem(V68_LOCK_KEY)||"null"); }catch(_){ return null; } };
+  const getRecoveryLock = () => { try{ return JSON.parse(recoveryStorage().getItem(recoveryKey(V68_LOCK_KEY))||"null"); }catch(_){ return null; } };
 
   const createRecoverySnapshot = (label="manual") => {
     const metrics = stateMetrics(state);
     try{
-      localStorage.setItem(V67_RECOVERY_SNAPSHOT_KEY, JSON.stringify({ label, createdAt:new Date().toISOString(), metrics, state }));
+      recoveryStorage().setItem(recoveryKey(V67_RECOVERY_SNAPSHOT_KEY), JSON.stringify({ label, createdAt:new Date().toISOString(), metrics, state }));
       rememberLastGoodSnapshot(state, `snapshot-${label}`);
       appendAudit(state, "recovery_snapshot_created", { label, metrics });
       writeLocalSnapshot(state);
@@ -3456,15 +3607,16 @@ window.CWS = window.CWS || {};
     bootSnapshotTimer = setTimeout(() => {
       scheduleIdle(() => {
         try{
-          if(state.meta?.dirty || storageStatus.unsynced || !samePlanning(state,snapshot))return;
+          if(isLocalTestMode() || state.meta?.dirty || storageStatus.unsynced || !samePlanning(state,snapshot))return;
           const createdAt = new Date().toISOString();
           const metrics = stateMetrics(snapshot);
           const projected = createRemoteSaveSnapshot(snapshot);
           const raw = JSON.stringify(projected);
           writeLocalSnapshot(projected);
-          if(Number(metrics.projectCount || 0) >= 20){
+          if(Number(metrics.projectCount || 0) > 0){
             setTimeout(() => {
               try{
+                if(isLocalTestMode())return;
                 const prefix = JSON.stringify({ label, createdAt, metrics }).slice(0, -1);
                 localStorage.setItem(V67_LAST_GOOD_KEY, `${prefix},"state":${raw}}`);
               }catch(error){
@@ -3593,6 +3745,15 @@ window.CWS = window.CWS || {};
       const bootStarted = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
       const runtime = runtimeInfo();
       const localCandidate = state;
+      if(isLocalTestMode()){
+        currentUser={...localTestSession.user};
+        state.user={...state.user,...currentUser};state.meta=state.meta||{};state.meta.dirty=false;
+        Object.assign(storageStatus,{mode:"local",stateSource:"fixture",localTestMode:true,label:"Lokale testmodus",unsynced:false,lastError:null,identityPresent:true,identityEmail:currentUser.email});
+        guardLocalTestFrames();
+        markBootPhase("state-normalized");
+        markBootPhase("app-ready",{booting:false,bootReady:true,bootDurationMs:Math.round(performance.now()-bootStarted)});
+        notify();return {storage:{...storageStatus},user:{...currentUser},marker:V78_PRODUCTION_BOOT_DATA_HYDRATION_FIX};
+      }
       const explicitlyLoadServer=(()=>{try{const yes=sessionStorage.getItem("cws.load-server-once.r02")==="1";sessionStorage.removeItem("cws.load-server-once.r02");return yes;}catch(_){return false;}})();
       markBootPhase("booting", {
         booting:true,
@@ -3770,6 +3931,7 @@ window.CWS = window.CWS || {};
     canUndo,
     canRedo,
     normalizeState,
+    projectStatus:window.CWS_ProjectStatusModel,
     validateState,
     getLastValidation: () => lastValidation,
     rebuildGanttHoursByDay: () => recalculateGanttHoursIfChanged().gantt,
@@ -3777,10 +3939,17 @@ window.CWS = window.CWS || {};
     buildSourcesByDayFromGantt,
     recalculateCapacityFromGantt,
     gantt: ganttApi,
+    calendar: {
+      isNonWorkingDate:getGlobalNonWorkISO,
+      isEmployeeNonWorkingDate:(st,employee,iso)=>getEmployeeNonWorkISO(employee,st,iso),
+      workweek:calendarWorkweek,
+      employeeWorkweek:employeeCalendarWorkweek
+    },
     departments: {
       list:departmentList,
       resolve:resolveDepartment,
       label:departmentLabel,
+      color:departmentColor,
       updateRows:updateDepartmentRows,
       remove:removeDepartment
     },
@@ -3852,6 +4021,9 @@ window.CWS = window.CWS || {};
     getStateMetrics: () => stateMetrics(state),
     getRemoteSafetyMetrics: () => ({ ...remoteSafetySnapshot }),
     recovery: {
+      isLocalTestMode,
+      leaveLocalTestMode,
+      guardLocalTestWindow,
       createRestoredD1Fixture,
       loadRestoredD1Fixture,
       importRawState,
@@ -3884,6 +4056,6 @@ window.CWS = window.CWS || {};
     setUserRole,
     getCompanyLogo: () => safeLogoDataUrl(state.company?.logo),
     getCompanyName: () => (Array.isArray(state.settings?.tables?.company) && state.settings.tables.company[0]?.name) || state.company?.name || "",
-    colors: { map:CWS_COLOR_MAP, names:CWS_COLOR_NAMES, normalize:normalizeColorKey }
+    colors: { map:CWS_COLOR_MAP, names:CWS_COLOR_NAMES, normalize:normalizeColorKey, hex:colorHex }
   };
 })();

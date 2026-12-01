@@ -1,5 +1,6 @@
 import { MAX_STATE_BYTES, STATE_KEY, TENANT_ID, httpError } from "./_shared.js";
 import { byteLength, sanitizeStateObject } from "./_validation.js";
+import "../../js/core/project_status_model.js";
 
 export const CHUNK_CHAR_SIZE = 180_000;
 export const CHUNK_THRESHOLD_BYTES = 700_000;
@@ -149,6 +150,7 @@ export function isDestructiveReplacement(currentState, incomingState) {
 
 export function sanitizeStateForPersistence(input) {
   const clean = sanitizeStateObject(input);
+  globalThis.CWS_ProjectStatusModel.normalize(clean);
   const byProject = clean?.ganttV2?.byProject;
   if (byProject && typeof byProject === "object" && !Array.isArray(byProject)) {
     for (const model of Object.values(byProject)) {

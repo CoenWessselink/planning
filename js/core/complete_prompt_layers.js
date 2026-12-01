@@ -9,6 +9,14 @@
   const pad = n => String(n).padStart(2, "0");
   const moduleName = () => document.body.dataset.cpModule || "afdelingsplanning";
   const root = () => document.getElementById("cpRoot");
+  const queueView={search:"",filter:"all",department:""};
+  function deptColor(id,st=state()){
+    const entry=(CP().cws()?.departments?.list?.(st)||[]).find(d=>norm(d.id)===norm(id)||norm(d.name)===norm(id));
+    const shared=CP().cws()?.departments?.color?.(id,st);if(shared)return shared;
+    const value=String(entry?.color||"");return /^#[0-9a-f]{6}$/i.test(value)?value:"#176be8";
+  }
+  function nonWorking(dateIso){return CP().isNonWorkingDate(state(),dateIso);}
+
 
   const PERMISSIONS = [
     ["view_projects", "Projecten zien"],
@@ -103,7 +111,8 @@
   }
   function visibleAssignments(st = state(), list = allAssignments(st)){
     const dept = selectedDept(st);
-    return dept ? list.filter(a => norm(a.departmentId) === norm(dept)) : list;
+    const resource=String(st.ui?.departmentPlanningResource||"");
+    return list.filter(a=>(!dept||norm(a.departmentId)===norm(dept))&&(!resource||(a.employeeIds||[]).map(String).includes(resource)));
   }
   function planningAnchorDate(st = state()){
     const explicit = String(st.ui?.departmentPlanningDate || "").slice(0, 10);
@@ -152,34 +161,17 @@
     return state().ui?.departmentPlanningTab || "maand";
   }
   function planningToolbar(tab){
-    const st = state();
-    const anchor = planningAnchorDate(st);
-    const depts = CP().reportDepartments(st);
-    const dept = selectedDept(st);
-    const deptOptions = [`<option value="">Alle afdelingen</option>`].concat(depts.map(d => `<option value="${esc(d)}" ${norm(d) === norm(dept) ? "selected" : ""}>${esc(CP().departmentLabel(d,st))}</option>`)).join("");
-    const assignments = visibleAssignments(st);
-    const queue = CP().workQueue(st);
-    const conflicts = CP().conflicts(st);
-    return `<section class="cp-toolbar cp-planning-toolbar no-print">
-      <div class="cp-row">
-        ${btn("Vorige", "data-plan-shift='-1'")}
-        <input class="cp-input" type="date" data-planning-date value="${esc(anchor)}" aria-label="Planningsdatum">
-        ${btn("Vandaag", "data-plan-today")}
-        ${btn("Volgende", "data-plan-shift='1'")}
-        <select class="cp-select" data-planning-dept aria-label="Afdeling">${deptOptions}</select>
-      </div>
-      <div class="cp-row">
-        ${btn("Nieuwe planning", "data-add-planning", "primary")}
-        ${btn("Werkbaarheidstest", "data-run-planning-check")}
-        ${btn("What-if scenario", "data-open-scenario")}
-      </div>
-      <div class="cp-summary-grid">
-        <span><b>${assignments.length}</b> geplande regels</span>
-        <span><b>${queue.length}</b> in werkvoorraad</span>
-        <span><b>${conflicts.length}</b> aandachtspunten</span>
-        <span><b>${esc(tab)}</b> actieve weergave</span>
-      </div>
-    </section>`;
+    const st=state(),anchor=planningAnchorDate(st),dept=selectedDept(st),resource=st.ui?.departmentPlanningResource||"";
+    const deptOptions='<option value="">Alle afdelingen</option>'+CP().reportDepartments(st).map(d=>`<option value="${esc(d)}" ${norm(d)===norm(dept)?"selected":""}>${esc(CP().departmentLabel(d,st))}</option>`).join("");
+    const resourceOptions='<option value="">Alle resources</option>'+CP().resources(st).filter(r=>!dept||norm(r.dept)===norm(dept)).map(r=>`<option value="${esc(r.id)}" ${String(r.id)===String(resource)?"selected":""}>${esc(r.name||r.id)}</option>`).join("");
+    const month=toDate(anchor).toLocaleDateString("nl-NL",{month:"long",year:"numeric",timeZone:"UTC"}),week=isoWeekMeta(anchor);
+    const label=tab==="maand"?month:tab==="week"?`Week ${week.week} · ${week.year}`:toDate(anchor).toLocaleDateString("nl-NL",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
+    return `<section class="cp-planning-toolbar no-print"><div class="cp-row">
+      <select class="cp-select" data-planning-dept aria-label="Afdeling">${deptOptions}</select>
+      <select class="cp-select" data-planning-resource aria-label="Resource">${resourceOptions}</select>
+      <div class="cp-period-tabs">${["maand","week","dag"].map(v=>routeTab('afdelingsplanning-'+v,v[0].toUpperCase()+v.slice(1),v===tab)).join("")}</div>
+      <span class="cp-spacer"></span>${btn("‹","data-plan-shift='-1' aria-label='Vorige periode'")}<input class="cp-input" type="date" data-planning-date value="${esc(anchor)}" aria-label="Planningsdatum">${btn("Vandaag","data-plan-today")}${btn("›","data-plan-shift='1' aria-label='Volgende periode'")}${btn("+ Taak","data-add-planning","primary")}
+    </div></section><div class="cp-period-title"><h2>${esc(label)}</h2><span>${visibleAssignments(st).length} planningregels · ${CP().workQueue(st).length} in werkvoorraad</span></div>`;
   }
   function assignmentMatchesRow(assignment, row){
     const ids = assignment.employeeIds || [];
@@ -200,7 +192,7 @@
     return deptRows.concat(employees);
   }
   function taskBlock(a, cls = ""){
-    return `<span class="cp-task ${cls}" draggable="${CP().canEditDepartment(a.departmentId)}" data-assignment-id="${esc(a.id)}" data-project-id="${esc(a.projectId || "")}" data-task-title="${esc(a.title || "")}" title="Klik voor details">
+    return `<span class="cp-task ${cls}" style="--task-color:${deptColor(a.departmentId)}" draggable="${CP().canEditDepartment(a.departmentId)}" data-assignment-id="${esc(a.id)}" data-project-id="${esc(a.projectId || "")}" data-task-title="${esc(a.title || "")}" title="Klik voor details">
       <strong>${esc(a.title || "Taak")}</strong><br>
       <span class="cp-muted">${esc(a.startTime || "Tijd nog te bepalen")} | ${esc(projectLabel(a.projectId))} | ${esc(a.departmentId || "")} | ${esc(a.hours || 0)}u</span>
     </span>`;
@@ -213,49 +205,28 @@
   }
 
   function renderPlanning(){
-    const tab = activePlanningTab();
-    const tabs = [
-      routeTab("afdelingsplanning-maand", "Maand", tab === "maand"),
-      routeTab("afdelingsplanning-week", "Week", tab === "week"),
-      routeTab("afdelingsplanning-dag", "Dag", tab === "dag"),
-      routeTab("werkvoorraad", "Werkvoorraad", false),
-      routeTab("resources", "Resources", false),
-      routeTab("conflicten", "Conflicten", false)
-    ].join("");
-    const content = planningToolbar(tab) + (tab === "dag" ? dayPlanning() : tab === "week" ? weekPlanning() : monthPlanning());
-    shell("Afdelingsplanning", "Werk verdelen vanuit Gantt, capaciteit en werkvoorraad", content, { tabs, actions:btn("Print", "data-print-current") });
-    bindCommon();
+    const tab=activePlanningTab();
+    const actions=routeTab("werkvoorraad","Werkvoorraad",false)+routeTab("resources","Resources",false)+routeTab("conflicten","Conflicten",false)+btn("Planningcheck","data-run-planning-check")+btn("What-if","data-open-scenario")+btn("Print","data-print-current");
+    shell("Afdelingsplanning","Maand, week en dag per afdeling en resource",planningToolbar(tab)+(tab==="dag"?dayPlanning():tab==="week"?weekPlanning():monthPlanning()),{actions});bindCommon();
   }
   function monthPlanning(){
-    const st = state();
-    const anchor = planningAnchorDate(st);
-    const first = toDate(startOfWeekIso(`${anchor.slice(0,7)}-01`));
-    const assignments = visibleAssignments(st);
-    const depts = selectedDept(st) ? [selectedDept(st)] : CP().reportDepartments(st);
-    const days = Array.from({ length:42 }, (_, i) => {
-      const date = new Date(first.getTime());
-      date.setUTCDate(first.getUTCDate() + i);
-      const dateIso = iso(date);
-      const items = assignments.filter(a => a.date === dateIso);
-      const planned = items.reduce((sum, a) => sum + Number(a.hours || 0), 0);
-      const available = depts.reduce((sum, dept) => sum + CP().availableByDeptDay(st, dept, dateIso), 0);
-      const pct = available ? Math.round(planned / available * 100) : null;
-      const cls = (planned > 0 && !available) || pct > 100 ? "red" : pct > 95 ? "orange" : pct > 0 ? "green" : "gray";
-      const preview = items.slice(0, 3).map(a => `<span>${esc(a.title || "Taak")}</span>`).join("");
-      return `<button class="cp-day ${cls} cp-context-target" data-day-date="${dateIso}" type="button">
-        <span class="cp-day-title">${esc(fmtDate(dateIso).slice(0, 5))}</span>
-        <strong>${Math.round(planned)}u gepland</strong>
-        <span class="cp-muted">${Math.round(available)}u beschikbaar | ${pct === null ? (planned ? "Geen capaciteit" : "—") : `${pct}%`}</span>
-        <span class="cp-day-mini">${preview || "Klik voor details/plannen"}${items.length > 3 ? `<span>+ ${items.length - 3} meer · klik voor alle taken</span>` : ""}</span>
-      </button>`;
+    const st=state(),anchor=planningAnchorDate(st),monthStart=anchor.slice(0,7)+"-01",weekStart=st.settings?.preferences?.weekStart===0?0:1,offset=(toDate(monthStart).getUTCDay()-weekStart+7)%7,first=addDaysIso(monthStart,-offset),last=new Date(Date.UTC(+anchor.slice(0,4),+anchor.slice(5,7),0));
+    const count=Math.ceil((offset+last.getUTCDate())/7)*7;
+    const assignments=visibleAssignments(st),depts=selectedDept(st)?[selectedDept(st)]:CP().reportDepartments(st);
+    const headers=(weekStart===0?["Zo","Ma","Di","Wo","Do","Vr","Za"]:["Ma","Di","Wo","Do","Vr","Za","Zo"]).map(d=>`<div class="cp-month-weekday">${d}</div>`).join("");
+    const days=Array.from({length:count},(_,i)=>{
+      const dateIso=addDaysIso(first,i),items=assignments.filter(a=>a.date===dateIso),closed=nonWorking(dateIso),outside=dateIso.slice(0,7)!==anchor.slice(0,7),weekend=[0,6].includes(toDate(dateIso).getUTCDay());
+      const planned=items.reduce((sum,a)=>sum+Number(a.hours||0),0),available=depts.reduce((sum,d)=>sum+CP().availableByDeptDay(st,d,dateIso),0);
+      const preview=items.slice(0,4).map(a=>`<span class="cp-month-task" style="--task-color:${deptColor(a.departmentId,st)}" title="${esc(projectLabel(a.projectId)+' · '+a.title+' · '+a.hours+' u')}">${esc(st.projects?.byId?.[a.projectId]?.nr||a.projectId)} · ${esc(a.title||"Taak")}</span>`).join("");
+      return `<button class="cp-day${closed?" nonwork":""}${weekend?" weekend":""}${outside?" outside-month":""}${dateIso===todayIso()?" today":""}" data-day-date="${dateIso}" aria-label="${esc(fmtDate(dateIso)+', '+items.length+' taken, '+planned+' uur gepland'+(closed?', niet planbaar':''))}" type="button"><span class="cp-day-title">${Number(dateIso.slice(8))}</span><span class="cp-day-mini">${preview}${items.length>4?`<span class="cp-month-more">+ ${items.length-4} meer</span>`:""}</span><span class="cp-day-load" title="${esc(planned+' u gepland / '+available+' u beschikbaar')}">${items.length?`${CP().round(planned)} u · ${items.length} taken`:""}</span></button>`;
     }).join("");
-    return `<div class="cp-scroll-hint">Klik op een dag voor detail, planning toevoegen of doorklik naar dag/week.</div><div class="cp-month">${days}</div>`;
+    return `<div class="cp-calendar-scroll"><div class="cp-month-heading">${headers}</div><div class="cp-month">${days}</div></div>`;
   }
   function weekPlanning(){
     const st = state();
     const days = weekDaysFromAnchor(st);
     const assignments = visibleAssignments(st);
-    const rowsData = resourceRows(st);
+    const rowsData = resourceRows(st).filter(r=>!st.ui?.departmentPlanningResource||String(r.id)===String(st.ui.departmentPlanningResource));
     const conflicts = CP().conflicts(st);
     const header = `<div class="cp-headcell">Resource / team</div>${days.map(d => `<div class="cp-headcell">${esc(d.label)}<br><span class="cp-muted">${esc(fmtDate(d.date).slice(0, 5))}</span></div>`).join("")}`;
     const rows = rowsData.map(row => {
@@ -267,12 +238,12 @@
       return `<div class="cp-cell"><strong>${esc(row.name || row.id)}</strong><br><span class="cp-muted">${esc(row.type || "resource")} | ${esc(row.dept || "")}</span></div>${cells}`;
     }).join("");
     const queue = CP().workQueue(st).map(queueBlock).join("") || `<p class="cp-muted">Geen werkvoorraad buiten planning gevonden.</p>`;
-    return `<section class="cp-grid cp-cols-2"><article class="cp-card"><h2>Werkvoorraad</h2><p class="cp-muted">Klik of sleep een item naar een dag/resource.</p>${queue}</article><div><div class="cp-scroll-hint">Horizontaal scrollen voor meer resources/dagen</div><div class="cp-scroll"><div class="cp-week">${header}${rows}</div></div></div></section>`;
+    return `<div class="cp-scroll cp-week-scroll"><div class="cp-week">${header}${rows}</div></div><details class="cp-card cp-planning-queue"><summary>Werkvoorraad · klik of sleep naar een dag en resource</summary>${queue}</details>`;
   }
   function dayPlanning(){
     const st = state();
     const day = planningAnchorDate(st);
-    const rowsData = resourceRows(st);
+    const rowsData = resourceRows(st).filter(r=>!st.ui?.departmentPlanningResource||String(r.id)===String(st.ui.departmentPlanningResource));
     const assignments = visibleAssignments(st).filter(a => a.date === day);
     const dayResources = rowsData.length ? rowsData : [{ id:"", name:"Geen resources ingericht", type:"resource", dept:"" }];
     const minWidth = Math.max(420, 92 + dayResources.length * 165);
@@ -294,40 +265,111 @@
   }
 
   function renderWorkload(){
-    const st = state();
-    const groups = [
-      ["Nog te plannen", q => /nog|plan/i.test(q.status || "")],
-      ["Vandaag", q => q.deadline === todayIso()],
-      ["Deze week", q => q.deadline >= startOfWeekIso(todayIso()) && q.deadline <= addDaysIso(startOfWeekIso(todayIso()),6)],
-      ["Te laat", q => q.deadline && q.deadline < todayIso()],
-      ["Geblokkeerd", q => /blok/i.test(q.status || q.reason || "")],
-      ["Wacht op materiaal", q => /materiaal/i.test(q.status || q.reason || "")],
-      ["Wacht op tekening", q => /tekening/i.test(q.status || q.reason || "")],
-      ["Zonder medewerker/materieel/gereedschap", q => !q.resourceId]
-    ];
-    const queue = CP().workQueue(st);
-    const cards = groups.map(([label, fn]) => {
-      const items = queue.filter(fn);
-      return `<article class="cp-card"><h2>${esc(label)}</h2>${items.map(queueBlock).join("") || `<p class="cp-muted">Geen items.</p>`}</article>`;
-    }).join("");
-    shell("Werkvoorraad", "Nog te plannen werk, blokkades en ontbrekende resources", `<section class="cp-workqueue">${cards}</section>`, { actions:btn("Planning toevoegen", "data-add-planning", "primary") + btn("Print werkvoorraad", "data-print-current") });
+    const all=CP().workQueue(state()),columns=[{key:"project",label:"Project",visible:true},{key:"title",label:"Taak",visible:true},{key:"department",label:"Afdeling",visible:true},{key:"hours",label:"Uren",visible:true},{key:"reason",label:"Reden",visible:true},{key:"status",label:"Status",visible:true}];
+    let visibleColumns=window.UI.getTableColumns?.('workqueue',columns)||columns;
+    const csvRows=keys=>[[...columns.map(c=>c.label)],...all.filter(q=>!keys||keys.includes(String(q.id))).map(q=>[projectLabel(q.projectId),q.title,CP().departmentLabel(q.departmentId),q.hours,q.reason,q.status])];
+    const filters=[["all","Alle"],["date","Geen datum"],["resource","Geen resource"],["blocked","Geblokkeerd"],["today","Vandaag"],["week","Deze week"],["late","Te laat"],["material","Wacht op materiaal"],["drawing","Wacht op tekening"]];
+    const deptOptions='<option value="">Alle afdelingen</option>'+CP().reportDepartments(state()).map(d=>`<option value="${esc(d)}" ${norm(d)===norm(queueView.department)?"selected":""}>${esc(CP().departmentLabel(d))}</option>`).join("");
+    shell("Werkvoorraad","Nog te plannen werk, blokkades en ontbrekende resources",`<div class="cp-list-toolbar no-print"><input class="cp-input" data-queue-search placeholder="Zoek taak, fase of project" aria-label="Werkvoorraad doorzoeken" value="${esc(queueView.search)}"><select class="cp-select" data-queue-department aria-label="Afdeling filteren">${deptOptions}</select>${btn("Kolommen","data-queue-columns")}<span class="cp-spacer"></span>${btn("Exporteren","data-queue-export")}</div><div class="cp-filter-tabs no-print">${filters.map(([id,label])=>btn(label,`data-queue-filter="${id}"`,queueView.filter===id?"active":"")).join("")}</div><div data-queue-selection></div><div class="cp-scroll"><table class="cp-table" data-queue-table><thead><tr></tr></thead><tbody></tbody></table></div><div class="cp-table-footer" data-queue-count></div>`,{actions:btn("Planning toevoegen","data-add-planning","primary")+btn("Print werkvoorraad","data-print-current")});
+    let visible=[],selection=null;
+    const matches=q=>{
+      const search=norm(queueView.search),filter=queueView.filter;
+      if(search&&!norm([projectLabel(q.projectId),q.title,q.reason,q.departmentId].join(" ")).includes(search))return false;
+      if(queueView.department&&norm(q.departmentId)!==norm(queueView.department))return false;
+      return filter==="all"||filter==="date"&&!q.date||filter==="resource"&&!q.resourceId||filter==="blocked"&&/blok/i.test(q.status)||filter==="today"&&q.deadline===todayIso()||filter==="week"&&q.deadline>=startOfWeekIso(todayIso())&&q.deadline<=addDaysIso(startOfWeekIso(todayIso()),6)||filter==="late"&&q.deadline&&q.deadline<todayIso()||filter==="material"&&/materiaal/i.test(q.reason)||filter==="drawing"&&/tekening/i.test(q.reason);
+    };
+    const refresh=()=>{
+      visible=all.filter(matches);const cols=visibleColumns.filter(c=>c.visible!==false),table=$("[data-queue-table]");
+      table.tHead.innerHTML='<tr>'+cols.map(c=>`<th>${esc(c.label)}</th>`).join("")+'<th class="no-print">Acties</th></tr>';
+      table.tBodies[0].innerHTML=visible.map(q=>{const values={project:`<button class="cp-link" data-queue-open="${esc(q.id)}">${esc(state().projects?.byId?.[q.projectId]?.nr||q.projectId)}</button>`,title:esc(q.title),department:`<span class="cp-department-dot" style="background:${deptColor(q.departmentId)}"></span>${esc(CP().departmentLabel(q.departmentId))}`,hours:esc(q.hours)+" u",reason:esc(q.reason),status:`<span class="cp-pill ${/blok/i.test(q.status)?"red":"orange"}">${esc(q.status)}</span>`};return `<tr data-cws-row-key="${esc(q.id)}" draggable="${CP().canEditDepartment(q.departmentId)}">${cols.map(c=>`<td>${values[c.key]||""}</td>`).join("")}<td class="no-print">${btn("Plannen",`data-queue-plan="${esc(q.id)}" ${CP().canEditDepartment(q.departmentId)?"":"disabled"}`)}</td></tr>`;}).join("")||`<tr><td colspan="${cols.length+1}" class="cp-muted">Geen werkvoorraad voor deze selectie.</td></tr>`;
+      $("[data-queue-count]").textContent=`${visible.length} zichtbare taken · ${all.length} totaal`;
+      table.querySelectorAll('[data-queue-open]').forEach(b=>b.onclick=()=>openQueueDetail(b.dataset.queueOpen));table.querySelectorAll('[data-queue-plan]').forEach(b=>b.onclick=()=>openAssignmentModal(planningAnchorDate(),"",b.dataset.queuePlan));
+      table.querySelectorAll('tr[data-cws-row-key]').forEach(row=>row.ondragstart=e=>{if(e.target.closest('button,input'))return e.preventDefault();e.dataTransfer.setData('text/cws-queue',row.dataset.cwsRowKey);});
+      selection?.refresh();
+    };
+    refresh();selection=window.UI.attachTableSelection({table:$("[data-queue-table]"),toolbarHost:$("[data-queue-selection]"),getAllKeys:()=>all.map(q=>String(q.id)),getRowLabel:id=>all.find(q=>q.id===id)?.title||id,getExportRows:csvRows,filename:"werkvoorraad-selectie.csv",onEdit:openQueueDetail,editLabel:"Taak openen"});
+    $("[data-queue-search]").oninput=e=>{queueView.search=e.target.value;refresh();};$("[data-queue-department]").onchange=e=>{queueView.department=e.target.value;refresh();};
+    $$('[data-queue-filter]').forEach(b=>b.onclick=()=>{queueView.filter=b.dataset.queueFilter;$$('[data-queue-filter]').forEach(x=>x.classList.toggle('active',x===b));refresh();});
+    $("[data-queue-export]").onclick=()=>window.UI.downloadCSV("werkvoorraad.csv",csvRows(visible.map(q=>q.id)));
+    $("[data-queue-columns]").onclick=()=>window.UI.openColumnWizard({tableKey:"workqueue",columns:visibleColumns,onApply:cols=>{visibleColumns=cols;refresh();}});
     bindCommon();
+  }
+  const resourceView={search:"",department:""},conflictView={search:"",department:"",status:"open"};
+  let appliedResourceTarget="";
+  try{appliedResourceTarget=sessionStorage.getItem("cws.resources.r03.search-target")||"";}catch(_){}
+  const resourceTypeName=type=>({employee:"Medewerker",equipment:"Materieel",tool:"Gereedschap",afdeling:"Afdeling"}[type]||type||"Medewerker");
+  const conflictTypeName=type=>({OVER_CAPACITY:"Capaciteit",DOUBLE_BOOKING:"Dubbel ingepland",RESOURCE_OVERLAP:"Dubbel ingepland",NON_WORKING_DAY:"Niet-werkbare dag",RESOURCE_UNAVAILABLE:"Beschikbaarheid",EMPLOYEE_UNAVAILABLE:"Beschikbaarheid",DEPENDENCY_BLOCKED:"Afhankelijkheid",DEPENDENCY_NOT_DONE:"Afhankelijkheid",DRAWING_NOT_RELEASED:"Tekening niet vrijgegeven",MATERIAL_NOT_AVAILABLE:"Materiaal ontbreekt",MISSING_EQUIPMENT:"Materieel ontbreekt",MISSING_TOOL:"Gereedschap ontbreekt",OUTSIDE_GANTT_RANGE:"Buiten taakperiode",OUTSIDE_WORKING_HOURS:"Buiten werktijd",TASK_OVERDUE:"Taak verlopen",UNSCHEDULED_HOURS:"Ongeplande uren",MISSING_RESOURCE:"Geen resource",MISSING_DATE:"Geen datum",D1_SYNC_RISK:"Opslaan",BLOCKED_TASK:"Geblokkeerd",MATERIAL_WAIT:"Materiaal",DRAWING_WAIT:"Tekening"}[type]||String(type||"").toLowerCase().replace(/_/g," ").replace(/^./,c=>c.toUpperCase()));
+  function resourceAvailability(resource){
+    if(resource.type!=="employee")return resource.availability||resource.status||(resource.active===false?"Niet beschikbaar":"Beschikbaar");
+    const st=state(),start=CP().isoWeekStart(st.ui.week.year,st.ui.week.week);let hours=0;
+    for(let i=0;i<7;i++){const day=new Date(start);day.setUTCDate(day.getUTCDate()+i);const dateIso=day.toISOString().slice(0,10),wd=day.getUTCDay()||7;
+      if(resource.active===false||CP().cws()?.calendar?.isEmployeeNonWorkingDate?.(st,resource,dateIso))continue;
+      hours+=Math.max(0,Number(resource[["ma","di","wo","do","vr","za","zo"][wd-1]]??resource.daily??0)||0);
+    }
+    return CP().round(hours)+" u / week";
+  }
+  function renderDataList({title,subtitle,key,rows,columns,view,tabs="",actions="",open,actionLabel="Details",rowAttributes=()=>"",filter=()=>true}){
+    const saved=window.UI.getTableColumns?.(key,state().ui?.tableColumns?.[key]);let cols=Array.isArray(saved)?saved:columns,visible=[],selection;
+    const textValue=(row,column)=>String(column.value(row)??""),csv=keys=>[columns.map(c=>c.label),...rows.filter(row=>!keys||keys.includes(String(row.id))).map(row=>columns.map(c=>textValue(row,c)))];
+    const departments=CP().departments(state()),options='<option value="">Alle afdelingen</option>'+departments.map(d=>`<option value="${esc(d)}" ${view.department===d?"selected":""}>${esc(CP().departmentLabel(d))}</option>`).join("");
+    shell(title,subtitle,`<div class="cp-list-toolbar no-print"><input class="cp-input" data-list-query aria-label="${esc(title)} doorzoeken" placeholder="${key==='resources'?'Zoek naam, type of afdeling':'Zoek oorzaak, project of resource'}" value="${esc(view.search)}"><select class="cp-select" data-list-department aria-label="Afdeling filteren">${options}</select>${btn("Kolommen","data-list-columns")}<span class="cp-spacer"></span>${btn("Exporteren","data-list-export")}</div><div class="cp-filter-tabs no-print">${tabs}</div><div data-list-selection></div><div class="cp-scroll"><table class="cp-table" data-list-table><thead></thead><tbody></tbody></table></div><div class="cp-table-footer" data-list-count></div>`,{actions});
+    const refresh=()=>{
+      const query=norm(view.search),department=norm(CP().departmentLabel(view.department));
+      visible=rows.filter(row=>filter(row)&&(!view.department||norm(CP().departmentLabel(row.departmentId||row.dept))===department)&&(!query||norm(columns.map(c=>textValue(row,c)).join(" ")).includes(query)));
+      const shown=cols.filter(c=>c.visible!==false).map(c=>({...c,definition:columns.find(x=>x.key===c.key)})).filter(c=>c.definition),table=$("[data-list-table]");
+      table.tHead.innerHTML='<tr>'+shown.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'<th class="no-print">Actie</th></tr>';
+      table.tBodies[0].innerHTML=visible.map(row=>`<tr data-cws-row-key="${esc(row.id)}" ${rowAttributes(row)}>${shown.map(c=>'<td>'+(c.definition.html?c.definition.html(row):esc(textValue(row,c.definition)))+'</td>').join('')}<td class="no-print">${btn(actionLabel,`data-list-open="${esc(row.id)}"`)}</td></tr>`).join('')||`<tr><td colspan="${shown.length+1}" class="cp-muted">Geen gegevens voor deze selectie.</td></tr>`;
+      $("[data-list-count]").textContent=visible.length+" zichtbare rijen";table.querySelectorAll('[data-list-open]').forEach(button=>button.onclick=()=>open(rows.find(row=>String(row.id)===button.dataset.listOpen)));selection?.refresh();
+    };
+    refresh();selection=window.UI.attachTableSelection({table:$("[data-list-table]"),toolbarHost:$("[data-list-selection]"),getAllKeys:()=>rows.map(row=>String(row.id)),getRowLabel:id=>String(rows.find(row=>String(row.id)===id)?.name||title),getExportRows:csv,filename:key+'-selectie.csv',onEdit:id=>open(rows.find(row=>String(row.id)===id)),editLabel:"Details openen"});
+    $("[data-list-query]").oninput=e=>{view.search=e.target.value;refresh();};$("[data-list-department]").onchange=e=>{view.department=e.target.value;refresh();};
+    $("[data-list-columns]").onclick=()=>window.UI.openColumnWizard({tableKey:key,columns:cols.map(c=>({key:c.key,label:c.label,visible:c.visible!==false})),onApply:next=>{cols=next;refresh();}});
+    $("[data-list-export]").onclick=()=>window.UI.downloadCSV(key+'.csv',csv(visible.map(row=>String(row.id))));
+    bindCommon();return {refresh};
   }
   function renderResources(){
-    const tab = new URLSearchParams(location.search).get("type") || document.body.dataset.resourceType || "employee";
-    const tabs = ["employee","equipment","tool"].map(type => btn(type === "employee" ? "Medewerkers" : type === "equipment" ? "Materieel" : "Gereedschap", `data-resource-tab="${type}"`, tab === type ? "active" : "")).join("");
-    const rows = CP().resources(state(), tab).map(r => `<tr data-resource-id="${esc(r.id)}"><td><strong>${esc(r.name || r.id)}</strong><br><span class="cp-muted">${esc(r.email || "")}</span></td><td>${esc(r.type || tab)}</td><td>${esc(r.dept || "")}</td><td>${esc(r.daily || r.ma || "")}</td><td><span class="cp-pill ${r.active === false ? "gray" : "green"}">${r.active === false ? "Niet actief" : "Actief"}</span></td><td>${tab === "employee" ? btn("Medewerker uitnodigen", `data-invite-resource="${esc(r.id)}" ${CP().canInvite() ? "" : "disabled"}`) : ""}${btn("Details", `data-resource-detail="${esc(r.id)}"`)}</td></tr>`);
-    shell("Resources", "Medewerkers, materieel, gereedschap en beschikbaarheid", table(["Naam", "Type", "Afdeling", "Uren/dag", "Status", "Actie"], rows), { tabs, actions:btn("Print resources", "data-print-current") });
-    bindCommon();
+    const st=state(),target=st.ui?.globalSearchTarget,opened=Date.parse(target?.openedAt||""),age=Date.now()-opened;
+    const targetKey=target?.module==="resources"&&target.resourceId&&age>=0&&age<=120000&&(!target.expiresAt||Date.now()<=Date.parse(target.expiresAt))?`${target.openedAt}|${target.resourceId}`:"";
+    const selectedResource=targetKey&&targetKey!==appliedResourceTarget?CP().resources(st).find(r=>String(r.id)===String(target.resourceId)):null;
+    let type=new URLSearchParams(location.search).get("type")||document.body.dataset.resourceType||"all";
+    if(selectedResource){
+      resourceView.search="";resourceView.department="";type="all";document.body.dataset.resourceType="all";
+      appliedResourceTarget=targetKey;try{sessionStorage.setItem("cws.resources.r03.search-target",targetKey);}catch(_){}
+    }
+    const tabs=["all","employee","equipment","tool"].map(value=>btn(value==='all'?"Alle":value==='employee'?"Medewerkers":resourceTypeName(value),`data-resource-tab="${value}"`,type===value?"active":"")).join('');
+    const columns=[{key:"name",label:"Naam",value:r=>r.name||r.id},{key:"type",label:"Type",value:r=>resourceTypeName(r.type)},{key:"department",label:"Afdeling",value:r=>CP().departmentLabel(r.dept),html:r=>`<span class="cp-department-dot" style="background:${deptColor(r.dept)}"></span>${esc(CP().departmentLabel(r.dept))}`},{key:"email",label:"E-mail",value:r=>r.email||"—"},{key:"availability",label:"Beschikbaarheid",value:resourceAvailability},{key:"daily",label:"Uren/dag",visible:false,value:r=>r.daily??r.ma??""},{key:"active",label:"Status",visible:false,value:r=>r.active===false?"Niet actief":"Actief"}];
+    renderDataList({title:"Resources",subtitle:"Medewerkers, materieel, gereedschap en beschikbaarheid",key:"resources",rows:CP().resources(state(),type==='all'?null:type),columns,view:resourceView,tabs,open:r=>r&&openResourceDetail(r.id),rowAttributes:r=>`data-resource-id="${esc(r.id)}"`,actions:btn("Medewerker uitnodigen",`data-new-invite ${CP().canInvite()?"":"disabled"}`)+btn("Print resources","data-print-current")});
+    if(selectedResource){
+      const row=Array.from(document.querySelectorAll("tr[data-resource-id]")).find(r=>r.dataset.resourceId===String(selectedResource.id));
+      row?.scrollIntoView({block:"nearest"});openResourceDetail(selectedResource.id);
+    }
+  }
+  function conflictKey(item){return JSON.stringify([item.type,item.projectId,item.taskId,item.assignmentId,item.task,item.departmentId,item.date,item.cause]);}
+  function reviewedConflicts(){
+    const current=CP().conflicts(state()),reviews=state().conflictReviews||{},seen=new Set();
+    const rows=current.map((item,index)=>{const key=conflictKey(item);seen.add(key);return {...item,id:key,sourceIndex:index,reviewStatus:reviews[key]?.status==='in_progress'?'in_progress':'open'};});
+    Object.entries(reviews).forEach(([key,review])=>{if(!seen.has(key)&&review.snapshot)rows.push({...review.snapshot,id:key,reviewStatus:'resolved',resolved:true});});return rows;
+  }
+  function openConflictRecord(item){
+    if(!item)return;const editable=CP().canEditGeneral(),place=[CP().departmentLabel(item.departmentId),fmtDate(item.date),projectLabel(item.projectId)].filter(Boolean).join(' · ');
+    CP().openModal(conflictTypeName(item.type),`<h3>${esc(place||item.task)}</h3><dl class="cp-detail-list"><dt>Oorzaak</dt><dd>${esc(item.cause)}</dd><dt>Taak</dt><dd>${esc(item.task)}</dd><dt>Voorstel</dt><dd>${esc(item.suggestion)}</dd>${item.plannedHours!==undefined?`<dt>Gepland / beschikbaar</dt><dd>${esc(item.plannedHours)} / ${esc(item.availableHours)} u</dd>`:''}<dt>Status</dt><dd>${item.resolved?'Opgelost':item.reviewStatus==='in_progress'?'In behandeling':'Open'}</dd></dl>`,[
+      {label:"Open capaciteit",className:"btn",onClick:({close})=>{close();if(item.departmentId)CP().cws()?.setUi?.(ui=>{ui.globalDepartment=item.departmentId;});CP().route('capaciteit');}},
+      {label:"Betrokken taken",className:"btn",onClick:({close})=>{close();if(item.date)setPlanningDate(item.date);CP().route('afdelingsplanning-week');}},
+      ...(!item.resolved&&editable?[{label:item.reviewStatus==='in_progress'?"Terug naar open":"Markeer in behandeling",className:"btn primary",onClick:({close})=>{CP().cws().mutate('conflict_reviewed',{key:item.id},draft=>{draft.conflictReviews||={};draft.conflictReviews[item.id]={status:item.reviewStatus==='in_progress'?'open':'in_progress',snapshot:{...item},updatedAt:new Date().toISOString(),user:CP().currentUser().email};});close();renderConflicts();}}]:[]),
+      {label:"Sluiten",className:"btn",onClick:({close})=>close()}
+    ]);
   }
   function renderConflicts(){
-    const rows = CP().conflicts(state()).map((c, index) => `<tr data-conflict-type="${esc(c.type)}" data-conflict-index="${index}"><td><span class="cp-pill ${c.severity === "Hoog" ? "red" : c.severity === "Midden" ? "orange" : "blue"}">${esc(c.type === "D1_SYNC_RISK" ? "Opslaan" : c.type)}</span></td><td>${esc(projectLabel(c.projectId))}</td><td>${esc(c.task)}</td><td>${esc(c.departmentId)}</td><td>${esc(c.date)}</td><td>${esc(c.cause)}</td><td>${esc(c.suggestion)}</td><td>${btn("Oplossen", `data-resolve-conflict="${index}"`)}</td></tr>`);
-    shell("Conflicten", "Centraal conflictcenter met oplossuggesties", table(["Type", "Project", "Taak", "Afdeling", "Datum", "Oorzaak", "Suggestie", "Actie"], rows), { actions:btn("Planningcheck", "data-run-planning-check") + btn("Print conflicten", "data-print-current") });
-    bindCommon();
+    const rows=reviewedConflicts(),tabs=[["open","Open"],["in_progress","In behandeling"],["resolved","Opgelost"]].map(([key,label])=>btn(label+' '+rows.filter(r=>r.reviewStatus===key).length,`data-conflict-tab="${key}"`,conflictView.status===key?'active':'')).join('');
+    const columns=[{key:"type",label:"Type",value:c=>conflictTypeName(c.type),html:c=>`<span class="cp-pill ${c.severity==='Hoog'?'red':c.severity==='Midden'?'orange':'blue'}">${esc(conflictTypeName(c.type))}</span>`},{key:"where",label:"Waar",value:c=>[CP().departmentLabel(c.departmentId),fmtDate(c.date)].filter(Boolean).join(' · ')},{key:"cause",label:"Oorzaak",value:c=>c.cause},{key:"involved",label:"Betrokken",value:c=>[projectLabel(c.projectId),c.task].filter(Boolean).join(' · ')},{key:"status",label:"Status",value:c=>c.resolved?'Opgelost':c.reviewStatus==='in_progress'?'In behandeling':c.severity==='Hoog'?'Aandacht':'Controleren'},{key:"suggestion",label:"Voorstel",visible:false,value:c=>c.suggestion}];
+    renderDataList({title:"Conflicten",subtitle:"Oorzaak, betrokken planning en gerichte acties",key:"conflicts",rows,columns,view:conflictView,tabs,filter:r=>r.reviewStatus===conflictView.status,open:openConflictRecord,actionLabel:"Oplossen",rowAttributes:c=>`data-conflict-type="${esc(c.type)}" data-conflict-index="${c.sourceIndex??''}"`,actions:btn("Planningcheck","data-run-planning-check")+btn("Print conflicten","data-print-current")});
+    $$('[data-conflict-tab]').forEach(button=>button.onclick=()=>{conflictView.status=button.dataset.conflictTab;renderConflicts();});
   }
-  function myWorkTable(assignments){
-    const rows = assignments.map(a => `<tr data-assignment-id="${esc(a.id)}"><td>${esc(fmtDate(a.date))}</td><td>${esc(a.startTime || "Tijd te bepalen")}${a.endTime ? `–${esc(a.endTime)}` : ""}</td><td>${esc(projectLabel(a.projectId))}</td><td>${esc(a.title)}</td><td>${esc(CP().departmentLabel(a.departmentId))}</td><td>${esc(a.location || "")}</td><td>${esc((a.equipmentIds || []).join(", "))}</td><td>${esc((a.toolIds || []).join(", "))}</td><td>${esc(a.notes || "")}</td></tr>`);
-    return table(["Datum","Tijd","Project","Taak","Afdeling","Locatie","Materieel","Gereedschap","Opmerkingen"], rows);
+  function myWorkTable(assignments,options={}){
+    const resources=new Map(CP().resources(state()).map(r=>[String(r.id),r.name||r.id]));
+    const names=ids=>(ids||[]).map(id=>resources.get(String(id))||id).join(", ");
+    const rows = assignments.map(a => `<tr data-assignment-id="${esc(a.id)}"><td>${esc(fmtDate(a.date))}</td><td>${esc(a.startTime || "Tijd te bepalen")}${a.endTime ? `–${esc(a.endTime)}` : ""}</td><td>${esc(projectLabel(a.projectId))}</td><td>${esc(a.title)}</td><td>${esc(CP().departmentLabel(a.departmentId))}</td>${options.includeEmployees?`<td>${esc(names(a.employeeIds))}</td>`:""}<td>${esc(a.location || "")}</td><td>${esc(names(a.equipmentIds))}</td><td>${esc(names(a.toolIds))}</td><td>${esc(a.notes || "")}</td></tr>`);
+    return table(["Datum","Tijd","Project","Taak","Afdeling",...(options.includeEmployees?["Resource"]:[]),"Locatie","Materieel","Gereedschap","Opmerkingen"], rows);
   }
   function renderMyWork(){
     const st = state();
@@ -339,13 +381,30 @@
     const nextItems = own.filter(a => a.date >= nextWeek && a.date < addDaysIso(nextWeek,7));
     const linked = CP().resources(st,"employee").some(r => (user.resourceId && String(user.resourceId) === String(r.id)) || (user.email && norm(r.email) === norm(user.email)));
     const intro = linked ? `<p class="cp-muted">${esc(user.email || "Eigen planning")} · alleen aan u toegewezen werkzaamheden</p>` : `<div class="cp-alert"><strong>Uw account is nog niet aan een medewerker gekoppeld.</strong><span>Laat de beheerder het e-mailadres of de medewerkerkoppeling controleren. Er worden geen werkzaamheden van anderen getoond.</span></div>`;
-    const body = intro + `<section class="cp-grid cp-cols-2"><article class="cp-card"><h2>Vandaag · ${esc(fmtDate(today))}</h2><p>${dayItems.length} taken</p>${myWorkTable(dayItems)}${btn("Gezien","data-seen-work")}</article><article class="cp-card"><h2>Volgende week</h2><p>${nextItems.length} taken</p>${myWorkTable(nextItems)}</article></section><article class="cp-card"><h2>Deze week</h2>${myWorkTable(weekItems)}</article><details class="cp-card"><summary>Alle eigen werkzaamheden (${own.length})</summary>${myWorkTable(own)}</details>`;
+    const body = intro + `<article class="cp-card"><div class="cp-card-heading"><h2>Vandaag · ${esc(fmtDate(today))}</h2>${btn("Gezien","data-seen-work")}</div>${myWorkTable(dayItems)}</article><article class="cp-card"><h2>Weekoverzicht</h2>${myWorkTable(weekItems)}</article><details class="cp-card"><summary>Volgende week · ${nextItems.length} taken</summary>${myWorkTable(nextItems)}</details><details class="cp-card"><summary>Alle eigen werkzaamheden (${own.length})</summary>${myWorkTable(own)}</details>`;
     shell("Mijn werk", "Uw dag- en weekplanning", body, { actions:btn("Print dag", "data-print-own='day'") + btn("Print week", "data-print-own='week'") });
     bindCommon();
     $$("[data-print-own]").forEach(button => button.onclick = () => {
       const day = button.dataset.printOwn === "day";
       CP().printHtml(day ? `Mijn werk · ${fmtDate(today)}` : `Mijn werk · week ${fmtDate(weekStart)}`, myWorkTable(day ? dayItems : weekItems), { subtitle:user.email || "Eigen werkzaamheden" });
     });
+  }
+  let rolesTab="users";
+  function effectiveRightsTable(){
+    const roles=[['admin','Beheerder'],['planner','Planner'],['afdelingsplanner','Afd.planner'],['viewer','Alleen lezen']],st=state();
+    const has=(role,permission)=>{const permissions=st.roles?.[role]?.permissions||ROLE_TEMPLATE[role]?.permissions||[];return permissions.includes('*')||permissions.includes(permission);};
+    const rule=(role,permission,scope='Ja')=>has(role,permission)?scope:'—';
+    const rows=[
+      ['Projecten bekijken',role=>rule(role,'view_projects')],
+      ['Projecten wijzigen',role=>['admin','planner'].includes(role)?rule(role,'edit_projects'):'—'],
+      ['Gantt wijzigen',role=>['admin','planner'].includes(role)?rule(role,'edit_planning'):'—'],
+      ['Afdelingsplanning en planbord wijzigen',role=>role==='viewer'?'—':rule(role,'edit_planning',role==='afdelingsplanner'?'Toegewezen afdelingen':'Ja')],
+      ['Capaciteit wijzigen',role=>role==='viewer'?'—':rule(role,'edit_planning',role==='afdelingsplanner'?'Toegewezen afdelingen':'Ja')],
+      ['Instellingen en afdelingen beheren',role=>role==='admin'?'Ja':'—'],
+      ['Importeren',role=>['admin','planner'].includes(role)?rule(role,'import_data'):'—'],
+      ['Gebruikers en afdelingstoegang beheren',role=>role==='admin'?'Ja':'—']
+    ];
+    return table(['Bevoegdheid',...roles.map(r=>r[1])],rows.map(([label,scope])=>'<tr><td>'+esc(label)+'</td>'+roles.map(([id])=>'<td>'+esc(scope(id))+'</td>').join('')+'</tr>'),'data-effective-rights');
   }
   function renderRoles(){
     const st = state();
@@ -364,8 +423,11 @@
     const inviteRows = (Array.isArray(st.portalInvites) ? st.portalInvites : []).map((i, index) => `<tr><td>${esc(i.email)}</td><td>${esc(i.role)}</td><td>${esc(i.invitedAt)}</td><td>${esc(i.expiresAt)}</td><td>${esc(i.revokedAt ? "Ingetrokken" : i.sentAt ? "Verzonden" : "Geregistreerd; niet verzonden")}</td><td>${i.revokedAt ? "" : btn("Token intrekken", `data-revoke-invite="${index}"`)}</td></tr>`);
     const admin=CP().currentUser().role==="admin";
     const accounts=admin ? `<article class="cp-card"><div class="cp-row"><h2>Accounts en afdelingstoegang</h2>${btn("Account toevoegen","data-new-account","primary")}${btn("Vernieuwen","data-reload-accounts")}</div><p class="cp-muted">Een afdelingsplanner wijzigt alleen planning en capaciteit van de toegewezen afdelingen. Projecten, Gantt en instellingen blijven voor deze rol alleen leesbaar.</p><div data-accounts-list aria-live="polite">Accounts laden…</div></article>` : `<div class="cp-alert">Alleen een beheerder kan accounts en afdelingstoegang aanpassen.</div>`;
-    const body = accounts + `<details class="cp-card" style="margin-top:12px"><summary>Rolbeschrijvingen en werkafspraken</summary><p class="cp-muted">Deze matrix beschrijft de functies in de schermen. De accountrol en toegewezen afdelingen hierboven bepalen welke wijzigingen centraal worden toegestaan. Een extra rolbeschrijving geeft geen accounttoegang.</p>${table(["Rol"].concat(PERMISSIONS.map(([,label]) => label)), rows, "data-role-matrix")}</details><article class="cp-card" style="margin-top:12px"><h2>Uitnodigingen</h2><p class="cp-muted">Uitnodigingen worden hier geregistreerd. Automatisch verzenden is nog niet aangesloten.</p>${table(["E-mail","Rol","Uitgenodigd","Verloopt","Status","Actie"], inviteRows)}</article>`;
-    shell("Rollen & rechten", "Accountbeheer en toegang per afdeling", body, { actions:(admin?btn("Rolbeschrijving toevoegen", "data-new-role") + btn("Uitnodiging", "data-new-invite"):"") + btn("Rechtenoverzicht", "data-security-check") + btn("Print rollen", "data-print-current") });
+    const descriptions=`<details class="cp-card" style="margin-top:12px"><summary>Rolbeschrijvingen en werkafspraken</summary><p class="cp-muted">Een rolbeschrijving bepaalt welke schermfuncties worden aangeboden. De accountrol en toegewezen afdelingen begrenzen de wijzigingen die opgeslagen kunnen worden. Een extra beschrijving maakt geen nieuwe accountrol aan.</p>${table(["Rol"].concat(PERMISSIONS.map(([,label])=>label)),rows,"data-role-matrix")}</details>`;
+    const body=`<section data-role-panel="users" ${rolesTab==='users'?'':'hidden'}>${accounts}</section><section data-role-panel="rights" ${rolesTab==='rights'?'':'hidden'}><p class="cp-muted">De vier beschikbare accountrollen en hun geldende scope. Extra werkafspraken blijven afzonderlijk bewaard.</p>${effectiveRightsTable()}${descriptions}</section><section data-role-panel="invites" ${rolesTab==='invites'?'':'hidden'}><article class="cp-card"><h2>Uitnodigingen</h2><p class="cp-muted">Uitnodigingen worden hier geregistreerd. Automatisch verzenden is nog niet aangesloten.</p>${table(["E-mail","Rol","Uitgenodigd","Verloopt","Status","Actie"],inviteRows)}</article></section>`;
+    const tabs=[['users','Gebruikers'],['rights','Rechtenmatrix'],['invites','Uitnodigingen']].map(([id,label])=>btn(label,`data-roles-tab="${id}"`,rolesTab===id?'active':'')).join('');
+    shell("Rollen & rechten","Accountbeheer en toegang per afdeling",body,{tabs,actions:(admin?btn("Rolbeschrijving toevoegen","data-new-role")+btn("Uitnodiging","data-new-invite"):'')+btn("Rechtenoverzicht","data-security-check")+btn("Print rollen","data-print-current")});
+    $$('[data-roles-tab]').forEach(button=>button.onclick=()=>{rolesTab=button.dataset.rolesTab;renderRoles();});
     bindCommon();
     if(admin){
       $("[data-new-account]").onclick=()=>openAccountModal();
@@ -417,12 +479,13 @@
       <dt>Taak</dt><dd>${esc(a.title || "Taak")}</dd>
       <dt>Project</dt><dd>${esc(projectLabel(a.projectId))}</dd>
       <dt>Datum/tijd</dt><dd>${esc(fmtDate(a.date))} ${esc(a.startTime || "")}-${esc(a.endTime || "")}</dd>
-      <dt>Afdeling</dt><dd>${esc(a.departmentId || "")}</dd>
+      <dt>Afdeling</dt><dd>${esc(CP().departmentLabel(a.departmentId))}</dd>
       <dt>Uren</dt><dd>${esc(a.hours || 0)}u</dd>
-      <dt>Bron</dt><dd>${esc(a.source || "planning")}</dd>
+      <dt>Bron</dt><dd>${esc(({gantt:"Gantt-planning",manual:"Handmatige planning",planning:"Planning"})[a.source] || a.source || "Planning")}</dd>
     </dl>`, [
-      { label:"Open Gantt", className:"btn", onClick:({ close }) => { close(); CP().route("gantt"); } },
-      { label:"Open capaciteit", className:"btn", onClick:({ close }) => { close(); CP().route("capaciteit"); } },
+      { label:"Open Gantt", className:"btn", onClick:({ close }) => { close(); CP().cws()?.setUi?.(ui=>{ui.activeProjectId=a.projectId;ui.projectId=a.projectId;ui.gantt={...(ui.gantt||{}),projectId:a.projectId};});CP().route("gantt"); } },
+      { label:"Open capaciteit", className:"btn", onClick:({ close }) => { close(); CP().cws()?.setUi?.(ui=>{ui.globalDepartment=a.departmentId||"";});CP().route("capaciteit"); } },
+      { label:"Open dagplanning", className:"btn", onClick:({ close }) => { close(); setPlanningDate(a.date); setPlanningTab("dag"); CP().route("afdelingsplanning-dag"); } },
       { label:"Sluiten", className:"btn primary", onClick:({ close }) => close() }
     ]);
   }
@@ -464,7 +527,7 @@
     const projectOptions = projects.map(p => `<option value="${esc(p.id)}" ${p.id === projectDefault ? "selected" : ""}>${esc(projectLabel(p.id))}</option>`).join("");
     const deptOptions = `<option value="">Kies een ingestelde afdeling</option>` + depts.map(d => `<option value="${esc(d)}" ${norm(d) === norm(deptDefault) ? "selected" : ""}>${esc(CP().departmentLabel(d,st))}</option>`).join("");
     const resourceOptions = [`<option value="">Geen medewerker / afdelingstaak</option>`].concat(resources.map(r => `<option value="${esc(r.id)}" ${String(r.id) === String(resourceId) ? "selected" : ""}>${esc(r.name || r.id)} (${esc(r.dept || "-")})</option>`)).join("");
-    const api = CP().openModal("Planning toevoegen", `<form class="cp-form-grid" data-assignment-form>
+    const api = CP().openModal("Planning toevoegen", `<form class="cp-assignment-form" data-assignment-form><section class="cp-assignment-panel"><h3>Taak en toewijzing</h3><p class="cp-muted">Bestaande werkvoorraad kan als vertrekpunt worden gekozen.</p><div class="cp-form-grid">
       <label>Werkvoorraad<select class="cp-select" data-field="queueId">${queueOptions}</select></label>
       <label>Project<select class="cp-select" data-field="projectId">${projectOptions}</select></label>
       <label>Titel<input class="cp-input" data-field="title" value="${esc(source.title || "")}" placeholder="Taaknaam"></label>
@@ -473,15 +536,17 @@
       <label>Datum<input class="cp-input" type="date" data-field="date" value="${esc(dateIso)}"></label>
       <label>Start<input class="cp-input" type="time" data-field="startTime" value="${esc(startTime || "08:00")}"></label>
       <label>Uren<input class="cp-input" type="number" min="0.25" step="0.25" data-field="hours" value="${esc(source.hours || 4)}"></label>
+      </div></section><section class="cp-assignment-panel"><h3>Status en bron</h3><p class="cp-muted">De nieuwe regel behoudt de bronkoppeling.</p><div class="cp-form-grid cp-assignment-status">
       <label>Status<select class="cp-select" data-field="status"><option value="gepland">Gepland</option><option value="wacht op materiaal">Wacht op materiaal</option><option value="gereed">Gereed</option></select></label>
       <label>Opmerking<textarea class="cp-input" data-field="notes" rows="3" placeholder="Korte notitie"></textarea></label>
-    </form>`, [
+    </div></section></form>`, [
       { label:"Opslaan", className:"btn primary", onClick:({ close }) => {
         const scope = api.overlay || document;
         const read = name => scope.querySelector(`[data-field="${name}"]`)?.value || "";
         const hours = Number(read("hours"));
         const startMinutes = CP().timeMinutes(read("startTime"));
         if(!CP().validDate(read("date")) || startMinutes === null || !Number.isFinite(hours) || hours < 0.25 || startMinutes + Math.round(hours * 60) >= 1440){ notify("Controleer datum, begintijd en uren. De taak moet binnen de gekozen dag passen."); return; }
+        if(CP().isNonWorkingDate(state(),read("date"))){notify("Deze datum is niet planbaar volgens de bedrijfskalender. Kies een werkdag of wijzig de kalender bij Instellingen.");return;}
         if(!read("projectId") || !state().projects?.byId?.[read("projectId")]){ notify("Kies een bestaand project."); return; }
         const selectedQueue = queue.find(q => q.id === read("queueId"));
         const selectedDepartment = CP().cws()?.departments?.resolve?.(read("departmentId"),CP().state());
@@ -570,11 +635,12 @@
     ]);
   }
   function openResourceDetail(resourceId){
-    const r = CP().resources(state()).find(item => String(item.id) === String(resourceId));
-    if(!r) return;
-    CP().openModal("Resourcedetail", `<dl class="cp-detail-list"><dt>Naam</dt><dd>${esc(r.name || r.id)}</dd><dt>Type</dt><dd>${esc(r.type || "")}</dd><dt>Afdeling</dt><dd>${esc(r.dept || "")}</dd><dt>E-mail</dt><dd>${esc(r.email || "")}</dd></dl>`, [
-      { label:"Uitnodigen", className:"btn primary", onClick:({ close }) => { close(); if(r.email) inviteResource(r.id); } },
-      { label:"Sluiten", className:"btn", onClick:({ close }) => close() }
+    const resource=CP().resources(state()).find(item=>String(item.id)===String(resourceId));if(!resource)return;
+    const role=resource.role||resource.function||'Medewerker / viewer';
+    CP().openModal(resource.name||"Resourcedetail",`<dl class="cp-detail-list"><dt>Type</dt><dd>${esc(resourceTypeName(resource.type))}</dd><dt>Afdeling</dt><dd><span class="cp-department-dot" style="background:${deptColor(resource.dept)}"></span>${esc(CP().departmentLabel(resource.dept))}</dd><dt>E-mail</dt><dd>${esc(resource.email||'—')}</dd><dt>Rol</dt><dd>${esc(role)}</dd><dt>Beschikbaarheid</dt><dd>${esc(resourceAvailability(resource))}</dd></dl>`,[
+      ...(resource.type==='employee'?[{label:"Werkweek & kalender",className:"btn",onClick:({close})=>{close();CP().cws()?.setUi?.(ui=>{ui.selectedEmployeeId=resource.id;});CP().route('werknemerswerkweek');}}]:[]),
+      ...(resource.type==='employee'&&CP().canInvite()?[{label:"Uitnodigen",className:"btn primary",onClick:({close})=>{close();inviteResource(resource.id);}}]:[]),
+      {label:"Sluiten",className:"btn",onClick:({close})=>close()}
     ]);
   }
   async function inviteResource(resourceId){
@@ -608,7 +674,7 @@
         if(!name || !departmentId || !scope.querySelector('[data-field="email"]').checkValidity() || !email){notify("Vul naam, e-mailadres en afdeling in.");return;}
         try{
           const invitation=await CP().createInvite({ email, name, departmentId }, role);
-          close();showRegisteredInvitation(invitation);renderRoles();
+          close();showRegisteredInvitation(invitation);render();
         }catch(error){notify(error.message || String(error));}
       } },
       { label:"Annuleren", className:"btn", onClick:({ close }) => close() }
@@ -636,12 +702,8 @@
     ]);
   }
   function openSecurityCheck(){
-    const st = state();
-    const roles = Object.entries(st.roles || {}).map(([id, role]) => {
-      const perms = Array.isArray(role.permissions) ? role.permissions : [];
-      return `<tr><td>${esc(id)}</td><td>${esc(role.name || id)}</td><td>${perms.includes("*") ? "Alle rechten" : esc(perms.join(", "))}</td></tr>`;
-    });
-    CP().openModal("Security test", `<p class="cp-muted">Controle van de actieve rechtenmatrix en viewerbeperkingen.</p>${table(["Rol","Naam","Permissies"], roles)}`);
+    const user=CP().currentUser(),scope=(user.departmentIds||[]).map(id=>CP().departmentLabel(id)).join(', ');
+    CP().openModal("Rechtenoverzicht / Security test",`<p><strong>Aangemeld:</strong> ${esc(user.email||'Onbekend')} · <strong>Accountrol:</strong> ${esc(user.role||'viewer')}${scope?' · <strong>Afdelingen:</strong> '+esc(scope):''}</p><p class="cp-muted">Dit overzicht toont de beschikbare accountrollen met hun geldende grenzen. Een eigen rolbeschrijving verleent geen extra accounttoegang.</p>${effectiveRightsTable()}`);
   }
   function updateRolePermission(roleId, permission, checked){
     if(CP().currentUser().role!=="admin")return;
@@ -670,10 +732,30 @@
     }, { userAction:true, reason:"role-name-change" });
     notify("Rolnaam opgeslagen.");
   }
-  function printCurrent(title){
-    CP().printHtml(title, root().querySelector(".cp-content")?.innerHTML || "", { subtitle:"CWS Planning" });
+  function printableContent(node){
+    const clone=node.cloneNode(true);
+    clone.querySelectorAll('[hidden],.no-print,.cws-table-selectionbar,.cws-selection-cell,.cws-row-menu').forEach(el=>el.remove());
+    clone.querySelectorAll('button.cp-day,button.cp-link').forEach(button=>{const div=document.createElement('div');div.className=button.className;div.innerHTML=button.innerHTML;clone.contains(button)&&button.replaceWith(div);});
+    clone.querySelectorAll('.cp-week').forEach(grid=>{
+      const cells=Array.from(grid.children),columns=cells.findIndex((cell,index)=>index>0&&!cell.classList.contains('cp-headcell'))||6;
+      if(columns<2)return;const table=document.createElement('table');table.className='cp-table cp-week-print';
+      table.innerHTML='<thead><tr>'+cells.slice(0,columns).map(cell=>'<th>'+cell.innerHTML+'</th>').join('')+'</tr></thead><tbody>'+Array.from({length:Math.ceil((cells.length-columns)/columns)},(_,index)=>'<tr>'+cells.slice(columns+index*columns,columns+(index+1)*columns).map(cell=>'<td>'+cell.innerHTML+'</td>').join('')+'</tr>').join('')+'</tbody>';
+      grid.replaceWith(table);
+    });
+    clone.querySelectorAll('input,select,textarea').forEach(el=>{const text=document.createElement('span');text.textContent=el.tagName==='SELECT'?(el.selectedOptions[0]?.textContent||''):['checkbox','radio'].includes(el.type)?(el.checked?'Ja':'Nee'):el.value;el.replaceWith(text);});
+    return clone.innerHTML;
   }
-
+  function printPlanningDay(dateIso){
+    const items=visibleAssignments(state()).filter(a=>a.date===dateIso);
+    CP().printHtml(`Afdelingsplanning · ${fmtDate(dateIso)}`,myWorkTable(items,{includeEmployees:true}),{paper:"A3 landscape",subtitle:selectedDept()?CP().departmentLabel(selectedDept()):"Alle afdelingen"});
+  }
+  function printCurrent(title){
+    const node=root().querySelector('.cp-content');if(!node)return;
+    const planning=moduleName()==='afdelingsplanning';
+    if(planning&&activePlanningTab()==='dag')return printPlanningDay(planningAnchorDate());
+    const subtitle=planning?`${planningAnchorDate()} · ${activePlanningTab()} · ${selectedDept()?CP().departmentLabel(selectedDept()):"Alle afdelingen"}`:"CWS Planning";
+    CP().printHtml(title,printableContent(node),{paper:planning||['resources','conflicten','werkvoorraad','rollenrechten'].includes(moduleName())?"A3 landscape":"A4 portrait",subtitle});
+  }
   function bindTaskInteractions(){
     $$("[data-assignment-id]").forEach(node => {
       node.addEventListener("dragstart", event => {
@@ -737,6 +819,8 @@
     });
   }
   function bindCommon(){
+    $$('[data-list-search]').forEach(input=>input.oninput=()=>{const q=norm(input.value);$$('.cp-table tbody tr').forEach(row=>{row.hidden=!!q&&!norm(row.textContent).includes(q);});});
+    $$('[data-planning-resource]').forEach(select=>select.onchange=()=>{mutateUi(ui=>{ui.departmentPlanningResource=select.value;},"planning-resource");renderPlanning();});
     $$("[data-route]").forEach(button => button.onclick = () => {
       const route = button.dataset.route || "";
       if(route.includes("maand")) setPlanningTab("maand");
@@ -758,6 +842,7 @@
       renderPlanning();
     });
     $$("[data-planning-dept]").forEach(select => select.onchange = () => {
+      mutateUi(ui=>{ui.departmentPlanningResource="";},"planning-resource-reset");
       setPlanningDept(select.value);
       renderPlanning();
     });
@@ -771,7 +856,7 @@
         { label:"Open dagplanning", action:() => { setPlanningDate(day.dataset.dayDate); CP().route("afdelingsplanning-dag"); } },
         { label:"Open weekplanning", action:() => { setPlanningDate(day.dataset.dayDate); CP().route("afdelingsplanning-week"); } },
         { label:"Open capaciteit", action:() => CP().route("capaciteit") },
-        { label:"Print dag", action:() => printCurrent("Afdelingsplanning dag") }
+        { label:"Print dag", action:() => printPlanningDay(day.dataset.dayDate) }
       ]);
     });
     $$("[data-queue-id]").forEach(node => {

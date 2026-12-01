@@ -1,6 +1,7 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css?v=20261201-r02"/>
+<link rel="stylesheet" href="../css/theme.css?v=20261201-r03"/>
+<script src="../js/core/project_status_model.js?v=20261201-r03"></script>
 <style>
   /* V55 — Projecten: alles op één pagina met infinite scroll, zonder paginering */
   .projects-infinite-panel{
@@ -77,7 +78,7 @@
     .mobile-project-sheet h2{margin:0 0 10px;font-size:18px;color:#081b35}
     .mobile-project-sheet button{width:100%;height:46px;margin-top:8px;border:1px solid #dbe3ef;background:#fff;border-radius:14px;font-weight:900;color:#172033;text-align:left;padding:0 14px}
   }
-</style><link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
+</style><link rel="stylesheet" href="../css/r02.css?v=20261201-r03">
 </head>
 <body style="background:transparent">
 <div class="panel projects-infinite-panel" data-projects-mode="infinite-scroll">
@@ -158,29 +159,30 @@
       <button class="close" id="npClose" aria-label="Sluiten">✕</button>
     </div>
     <div class="modal-body">
+      <div class="np-fields">
       <div class="formrow"><div class="label">Projectnummer</div><input class="input" id="npNr" placeholder="P-1005" aria-label="Nieuw projectnummer"></div>
       <div class="formrow"><div class="label">Projectnaam</div><input class="input" id="npName" placeholder="Nieuwe opdracht" aria-label="Nieuwe projectnaam"></div>
       <div class="formrow"><div class="label">Opdrachtgever</div><input class="input" id="npClient" placeholder="Klant BV" aria-label="Nieuwe opdrachtgever"></div>
       <div class="formrow"><div class="label">Status</div>
         <select class="input" id="npStatus" aria-label="Nieuwe projectstatus">
-          <option>Te plannen</option>
+          <option>In te plannen</option>
           <option>Ingepland</option>
-          <option>In uitvoering</option>
           <option>Gereed</option>
         </select>
       </div>
       <div class="formrow"><div class="label">Startdatum</div><input class="input" id="npStart" placeholder="dd-mm-jjjj" aria-label="Nieuwe projectstartdatum"></div>
-
-      <div class="hr"></div>
-      <div class="smallmuted" style="margin-top:6px;">Uren per afdeling</div>
-      <div id="npDeptHours" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;"></div>
-
-      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px;">
+      </div>
+      <p class="smallmuted" id="npStatusHelp">Nieuwe projecten starten als In te plannen. Een opgeslagen Gantt-fase zet het project op Ingepland.</p>
+      <h3 class="np-hours-title">Benodigde uren per actieve afdeling</h3>
+      <div id="npDeptHours"></div>
+      <div class="np-summary"><strong id="npTotal">Totaal benodigd: 0 uur</strong><p class="smallmuted">Historische uren en oorspronkelijke notities blijven behouden, ook wanneer een afdeling is verwijderd.</p></div>
+    </div>
+      <div class="np-footer">
+        <span class="smallmuted">Nieuwe afdelingen maakt u bij Instellingen → Afdelingen.</span>
         <button class="btn danger r02-project-delete" id="npDelete" hidden>Project verwijderen</button>
         <button class="btn" id="npCancel">Annuleren</button>
         <button class="btn primary" id="npSave">Opslaan</button>
       </div>
-    </div>
   </div>
 </div>
 
@@ -188,11 +190,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r03"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/permissions.js?v=20261201-r02"></script>
-<script src="../js/core/ui.js?v=20261201-r02"></script>
+<script src="../js/core/permissions.js?v=20261201-r03"></script>
+<script src="../js/core/ui.js?v=20261201-r03"></script>
 <script>
   // Projecturen per afdeling (prompt: enige bron voor benodigde uren richting Gantt/Capaciteit)
   function recalcNeedHoursFromDeptRows(previousProjectIds = new Set()){
@@ -295,12 +297,9 @@ var CWS = window.CWS;</script>
     });
   }
 
-  const TABS = ["Alle","Te plannen","Ingepland","In uitvoering","Gereed"];
-  const tabDots = {
-    "Ingepland":"var(--st-teplannen)",
-    "In uitvoering":"var(--st-uitvoering)",
-    "Gereed":"var(--st-teplannen)"
-  };
+  const ProjectStatus=CWS.projectStatus || window.CWS_ProjectStatusModel;
+  const TABS = ["Alle",...ProjectStatus.values];
+  const tabDots = Object.fromEntries(ProjectStatus.values.map(status=>[status,ProjectStatus.colors[status].dot]));
 
   let sortKey = "nr";
   let sortDir = "asc";
@@ -340,7 +339,7 @@ var CWS = window.CWS;</script>
 
   function mergedProjectColumns(st, depts){
     const defaults=projectTableColumns(st,depts);
-    const saved=st?.ui?.tableColumns?.['projects.table'];
+    const saved=UI.getTableColumns?.('projects.table',st?.ui?.tableColumns?.['projects.table']);
     if(!Array.isArray(saved)) return defaults;
     const defByKey=new Map(defaults.map(c=>[String(c.key), c]));
     const seen=new Set();
@@ -443,11 +442,14 @@ var CWS = window.CWS;</script>
       inp.min='0';
       inp.value = (project?.deptHours?.[d.id] ?? 0);
       inp.dataset.deptId = d.id;
+      inp.setAttribute('aria-label',`${d.name} uren`);
       // keep inputs compact like other numeric fields
       inp.style.maxWidth = '140px';
       row.append(lab, inp);
       wrap.appendChild(row);
     });
+    const updateTotal=()=>{const hours={...(project?.deptHours||{})};wrap.querySelectorAll('input[data-dept-id]').forEach(input=>{hours[input.dataset.deptId]=Math.max(0,Number(input.value)||0);});document.getElementById('npTotal').textContent='Totaal benodigd: '+new Intl.NumberFormat('nl-NL').format(Object.values(hours).reduce((sum,value)=>sum+(Number(value)||0),0))+' uur';};
+    wrap.querySelectorAll('input').forEach(input=>input.addEventListener('input',updateTotal));updateTotal();
   }
 
   function openProjectModal(projectId){
@@ -459,7 +461,13 @@ var CWS = window.CWS;</script>
     document.getElementById('npNr').value = p?.nr || '';
     document.getElementById('npName').value = p?.name || '';
     document.getElementById('npClient').value = p?.client || '';
-    document.getElementById('npStatus').value = p?.status || 'Te plannen';
+    const statusInput=document.getElementById('npStatus');
+    const current=p?ProjectStatus.statusFor(st,projectId):ProjectStatus.PENDING;
+    const allowed=p?ProjectStatus.manualOptions(st,projectId):[ProjectStatus.PENDING];
+    statusInput.value=current;statusInput.disabled=!p;
+    Array.from(statusInput.options).forEach(option=>{option.disabled=!allowed.includes(option.value);});
+    statusInput.style.background=ProjectStatus.colors[current].background;statusInput.style.color=ProjectStatus.colors[current].text;
+    document.getElementById('npStatusHelp').textContent=p?(current===ProjectStatus.DONE?'Kies de actieve status om dit project opnieuw te openen.':'Inplannen volgt de opgeslagen Gantt-fasen. Kies Gereed om dit project af te ronden.'):'Nieuwe projecten starten als In te plannen. Een opgeslagen Gantt-fase zet het project op Ingepland.';
     document.getElementById('npStart').value = p?.start || '';
     buildDeptHoursInputs(p || { deptHours:{} });
     openNP(true);
@@ -494,7 +502,7 @@ function bindNP(){
         nr,
         name: document.getElementById("npName").value.trim() || "Nieuw project",
         client: document.getElementById("npClient").value.trim() || "—",
-        status: document.getElementById("npStatus").value,
+        status: __editProjectId ? document.getElementById("npStatus").value : ProjectStatus.PENDING,
         start: document.getElementById("npStart").value.trim(),
         deptHours
       };
@@ -502,6 +510,7 @@ function bindNP(){
 
       CWS.setState(s=>{
         s.projects = s.projects || { byId:{}, order:[] };
+        if(__editProjectId)ProjectStatus.setManualStatus(s,id,p.status);
         if(!s.projects.byId[id]) s.projects.order.unshift(id);
         s.projects.byId[id] = { ...(s.projects.byId[id]||{}), ...p };
         return s;
@@ -549,8 +558,7 @@ function bindNP(){
   }
 
   function filteredIds(st, tab, q){
-    let ids = [...st.projects.order];
-    if (tab !== "Alle") ids = ids.filter(id => (st.projects.byId[id]?.status||"") === tab);
+    let ids = st.projects.order.filter(id=>ProjectStatus.matchesTab(st,id,tab));
 
     const nq = norm(q);
     if (nq){
@@ -594,12 +602,12 @@ function bindNP(){
     if(mobileSearch) mobileSearch.value = value;
     page = 1;
     globalSearchProjectAppliedAt = target.openedAt;
+    return ProjectStatus.statusFor(st,target.projectId)===ProjectStatus.DONE?'Gereed':'Alle';
   }
 
   function projectProgress(p){
     const status = String(p?.status||"").toLowerCase();
     if(status.includes("gereed")) return 100;
-    if(status.includes("uitvoering")) return 55;
     if(status.includes("ingepland")) return 25;
     return 0;
   }
@@ -613,7 +621,7 @@ function bindNP(){
     summary.textContent = `${idsAll.length} projecten in ${active.toLowerCase()}`;
     chips.innerHTML = TABS.map(t=>`<button type="button" data-mobile-tab="${t}" class="${t===active?"active":""}">${t}</button>`).join("");
     chips.querySelectorAll("[data-mobile-tab]").forEach(btn=>btn.onclick=()=>{
-      CWS.setState(s=>{ s.ui.lastTab=btn.dataset.mobileTab; return s; });
+      CWS.setUi(s=>{ s.lastTab=btn.dataset.mobileTab; });
       page=1;
       render();
     });
@@ -622,7 +630,7 @@ function bindNP(){
       const pct=projectProgress(p);
       const deptEntries=Object.entries(p.deptHours||{}).filter(([,v])=>Number(v)>0).slice(0,2).map(([d,h])=>`${esc(d)} ${esc(h)}u`).join(" | ");
       return `<article class="mobile-project-card" data-project-id="${esc(id)}">
-        <div class="mobile-project-top"><div><div class="mobile-project-nr">${esc(p.nr||id)}</div><div class="mobile-project-name">${esc(p.name||"Project")}</div><div class="mobile-project-client">${esc(p.client||"Geen opdrachtgever")}</div></div><span class="mobile-status-badge">${esc(p.status||"Te plannen")}</span></div>
+        <div class="mobile-project-top"><div><div class="mobile-project-nr">${esc(p.nr||id)}</div><div class="mobile-project-name">${esc(p.name||"Project")}</div><div class="mobile-project-client">${esc(p.client||"Geen opdrachtgever")}</div></div><span class="mobile-status-badge" style="background:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].background};color:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].text}">${esc(ProjectStatus.statusFor(st,id))}</span></div>
         <div class="mobile-project-meta"><div><span>Start</span><b>${esc(p.start||"-")}</b></div><div><span>Uren</span><b>${esc(p.needHours??0)} u</b></div><div><span>Afdeling</span><b>${deptEntries||"-"}</b></div></div>
         <div class="mobile-progress" aria-label="Voortgang ${pct}%"><i style="width:${pct}%"></i></div>
         <div class="mobile-card-actions"><button type="button" data-open-project="${esc(id)}">Bewerk</button><button type="button" data-open-gantt="${esc(id)}">Gantt</button><button type="button" data-open-capacity="${esc(id)}">Capaciteit</button></div>
@@ -637,28 +645,25 @@ function bindNP(){
   function statusSelect(projectId, cur){
     const sel=document.createElement("select");
     sel.className="select-badge";
-    const opts=["Te plannen","Ingepland","In uitvoering","Gereed"];
+    sel.setAttribute('aria-label',`Projectstatus voor ${CWS.getState().projects.byId[projectId]?.nr||projectId}`);
+    sel.disabled=!CWS.projects?.canEdit();
+    const opts=ProjectStatus.values;
+    const allowed=ProjectStatus.manualOptions(CWS.getState(),projectId);
     opts.forEach(s=>{
       const o=document.createElement("option");
       o.value=s; o.textContent=s;
+      o.disabled=!allowed.includes(s);
       if (s===cur) o.selected=true;
       sel.appendChild(o);
     });
-    const palette = {
-      'Te plannen':['#fff4d9','#815800'], 'Ingepland':['#e5efff','#1758a8'],
-      'In uitvoering':['#e0f3ec','#176246'], 'Gereed':['#edf1f5','#4b5c70']
-    };
-    const colors = palette[cur] || palette['Te plannen'];
-    sel.style.background = colors[0];
-    sel.style.color = colors[1];
+    const colors = ProjectStatus.colors[cur] || ProjectStatus.colors[ProjectStatus.PENDING];
+    sel.style.background = colors.background;
+    sel.style.color = colors.text;
     sel.addEventListener("change",(e)=>{
-      const st = CWS.getState();
-      if(!Permissions.can(st.ui.role,"edit_status")) { CWS.audit("project_created");
-      UI.toast("Geen rechten"); sel.value=cur; return; }
       const val=e.target.value;
-      CWS.setState(s=>{ s.projects.byId[projectId].status=val; return s; });
-      CWS.audit("project_created");
-      UI.toast("Status bijgewerkt");
+      const result=CWS.projects.setStatus(projectId,val);
+      if(!result.ok){UI.toast(result.errors.join(' '));sel.value=cur;return;}
+      UI.toast(val===ProjectStatus.DONE?"Project gereed gemeld; zichtbaar onder Gereed.":"Project opnieuw geopend.");
       render();
     });
     return sel;
@@ -736,8 +741,9 @@ function bindNP(){
   function render(){
     const st = CWS.getState();
     const depts = ensureDeptColumns(st);
-    applyGlobalSearchProjectTarget(st);
-    const active = TABS.includes(st.ui.lastTab) ? st.ui.lastTab : "Alle";
+    const targetTab=applyGlobalSearchProjectTarget(st);
+    const savedTab=st.ui.lastTab==='Te plannen'?ProjectStatus.PENDING:st.ui.lastTab;
+    const active = targetTab || (TABS.includes(savedTab) ? savedTab : "Alle");
     if(st.ui.lastTab !== active){ try{ CWS.setUi(x=>{ x.lastTab = active; }); }catch(_e){} }
     renderTabs(active);
 
@@ -789,7 +795,7 @@ function bindNP(){
 
       const tdStatus=document.createElement("td");
       tdStatus.dataset.key = 'status';
-      tdStatus.appendChild(statusSelect(id, p.status || "Te plannen"));
+      tdStatus.appendChild(statusSelect(id, ProjectStatus.statusFor(st,id)));
 
       const tdNeed=document.createElement('td');
       tdNeed.dataset.key = 'needHours';
@@ -945,7 +951,7 @@ bindNP();
     tplBtn.addEventListener("click", ()=>{
       const rows = [
         ["Projectnummer","Projectnaam","Opdrachtgever","Status","Startdatum"],
-        ["P-1001","Voorbeeld project","ACME","Te plannen","2026-04-01"]
+        ["P-1001","Voorbeeld project","ACME","In te plannen","2026-04-01"]
       ];
       UI.downloadCSV("projecten_template.csv", rows);
       CWS.audit("project_created");
@@ -1047,7 +1053,7 @@ bindNP();
 
   projectSelection = UI.attachTableSelection({
     table:document.getElementById('rows').closest('table'),
-    getAllKeys:()=>Object.keys(CWS.getState().projects.byId || {}),
+    getAllKeys:()=>{const projects=CWS.getState().projects;return (projects?.order||Object.keys(projects?.byId||{})).filter(id=>projects?.byId?.[id]);},
     onEdit:id=>openProjectModal(id),
     editLabel:'Project openen / bewerken',
     onDelete:id=>confirmProjectRemoval([id]),

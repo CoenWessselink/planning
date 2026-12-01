@@ -70,8 +70,8 @@
     const equipmentRows = Array.isArray(st.settings?.tables?.equipment) ? st.settings.tables.equipment : [];
     const toolsRows = Array.isArray(st.settings?.tables?.tools) ? st.settings.tables.tools : [];
     const extra = []
-      .concat(equipmentRows.map((r, i) => ({ id:r.id || r.name || `equipment_${i + 1}`, name:r.name || `Materieel ${i + 1}`, dept:r.dept || "", type:"equipment", active:r.active !== false })))
-      .concat(toolsRows.map((r, i) => ({ id:r.id || r.name || `tool_${i + 1}`, name:r.name || `Gereedschap ${i + 1}`, dept:r.dept || "", type:"tool", active:r.active !== false })));
+      .concat(equipmentRows.map((r, i) => ({ ...r,id:r.id || r.name || `equipment_${i + 1}`, name:r.name || `Materieel ${i + 1}`, dept:r.dept || "", type:"equipment", active:r.active !== false })))
+      .concat(toolsRows.map((r, i) => ({ ...r,id:r.id || r.name || `tool_${i + 1}`, name:r.name || `Gereedschap ${i + 1}`, dept:r.dept || "", type:"tool", active:r.active !== false })));
     const seen = new Set();
     return fromResources.concat(employees, extra).filter(r => {
       const key = String(r.id || r.name);
@@ -131,6 +131,14 @@
     try { return window.CWS_CapacityModel || window.parent?.CWS_CapacityModel || null; }
     catch(_) { return window.CWS_CapacityModel || null; }
   }
+  function isNonWorkingDate(st,dateIso){
+    const calendar=cws()?.calendar;
+    if(calendar?.isNonWorkingDate)return calendar.isNonWorkingDate(st,dateIso);
+    const model=capacityModel();if(model?.globalNonWorking)return model.globalNonWorking(st,dateIso);
+    const wd=new Date(`${dateIso}T00:00:00Z`).getUTCDay()||7,cal=st.settings?.calendar||{};
+    if(typeof cal.overrides?.[dateIso]==="boolean")return cal.overrides[dateIso];
+    return typeof cal.workweek?.[wd]==="boolean"?!cal.workweek[wd]:wd>5;
+  }
   function availableByDeptDay(st, dept, dateIso){
     const model = capacityModel();
     if(model?.available && model?.departments){
@@ -140,7 +148,7 @@
     const override = st.resourceAvailability?.find?.(row => norm(row.departmentId || row.dept) === norm(dept) && row.date === dateIso);
     if(override && override.hours != null) return round(override.hours);
     const day = new Date(`${dateIso}T00:00:00Z`).getUTCDay() || 7;
-    if(day >= 6) return 0;
+    if(isNonWorkingDate(st,dateIso)) return 0;
     const key = ["ma", "di", "wo", "do", "vr", "za", "zo"][day - 1];
     const employees = resources(st, "employee").filter(r => norm(r.dept) === norm(dept) && r.active !== false);
     return round(employees.reduce((sum, r) => sum + Number(r[key] ?? r.daily ?? 0), 0));
@@ -199,10 +207,11 @@
           if(!Number.isFinite(cursor.getTime()) || !Number.isFinite(last.getTime()) || last < cursor || (last - cursor) / 86400000 > 3660) return;
           while(cursor <= last){
             const day = cursor.getUTCDay() || 7;
-            if(day < 6) days.push(iso(cursor));
+            if(!isNonWorkingDate(st,iso(cursor))) days.push(iso(cursor));
             cursor = addDays(cursor, 1);
           }
-          const workdays = days.length ? days : [start];
+          const workdays = days;
+          if(!workdays.length)return;
           const totalHours = Number(row.hours || row.manualHours || row.durationHours || 0);
           const hundredths = Math.max(0, Math.round(totalHours * 100));
           const baseHundredths = Math.floor(hundredths / workdays.length);
@@ -243,34 +252,28 @@
     return assignmentsFromGantt(st).filter(a => days.has(a.date));
   }
   function workQueue(st = state()){
-    const assignedTaskKeys = new Set(assignmentsFromGantt(st).map(a => `${a.projectId}|${a.ganttTaskId || a.title}`));
-    const rows = [];
-    Object.entries(st.ganttV2?.byProject || {}).forEach(([projectId, model]) => {
-      (model.rows || []).forEach(row => {
-        if(row.type === "summary") return;
-        const key = `${projectId}|${row.id || row.name}`;
-        if(assignedTaskKeys.has(key)) return;
-        rows.push({
-          id:`queue_${projectId}_${row.id || row.name}`,
-          projectId,
-          ganttTaskId:row.id || "",
-          title:row.name || row.id || "Taak",
-          departmentId:row.department || "",
-          hours:round(row.hours || 0),
-          status:row.locked ? "geblokkeerd" : "nog te plannen",
-          priority:String(row.priority || "").trim() || "Normaal",
-          deadline:model.sched?.[row.id]?.end || "",
-          reason:row.why || ""
-        });
+    const assignments=assignmentsFromGantt(st),rows=[];
+    const doneProject=id=>String(st.projects?.byId?.[id]?.status||"").toLowerCase()==="gereed";
+    Object.entries(st.ganttV2?.byProject||{}).forEach(([projectId,model])=>{
+      if(doneProject(projectId))return;
+      (model.rows||[]).forEach(row=>{
+        if(row.type==="summary"||row.milestone||row.type==="milestone"||Number(row.progress)>=100||/^(gereed|afgerond|done)$/i.test(String(row.status||"")))return;
+        const linked=assignments.filter(a=>a.projectId===projectId&&String(a.ganttTaskId||a.title)===String(row.id||row.name));
+        const manual=linked.filter(a=>a.source==="manual");
+        const sc=model.sched?.[row.id]||{},date=manual.find(a=>a.date)?.date||sc.start||"";
+        const employees=[...new Set(linked.flatMap(a=>a.employeeIds||[]).concat(row.employeeIds||[],row.resourceId||row.resource||[]).filter(Boolean))];
+        const waiting=/blok|wacht|materiaal|tekening/i.test(String(row.status||"")+" "+String(row.why||"")),blocked=!!row.locked||/blok/i.test(String(row.status||""));
+        if(date&&employees.length&&!waiting&&!blocked)return;
+        const reasons=[];if(!date)reasons.push("Geen startdatum");if(!employees.length)reasons.push("Geen resource");if(blocked)reasons.push("Geblokkeerd");if(row.why)reasons.push(String(row.why));else if(waiting)reasons.push(String(row.status));
+        rows.push({id:`queue_${projectId}_${row.id||row.name}`,projectId,ganttTaskId:row.id||"",title:row.name||row.id||"Taak",departmentId:row.department||row.dept||"",hours:round(linked.length?linked.reduce((sum,a)=>sum+Number(a.hours||0),0):row.manualHours??row.hours??0),status:blocked?"Geblokkeerd":"In te plannen",priority:String(row.priority||"").trim()||"Normaal",date,resourceId:employees[0]||"",deadline:sc.end||"",reason:[...new Set(reasons)].join(" · ")});
       });
     });
-    if(!Object.values(st.ganttV2?.byProject || {}).some(model => (model.rows || []).length)){
-      const assignedProjects = new Set(assignmentsFromGantt(st).map(a => a.projectId));
-      projects(st).forEach(project => {
-        const total = Number(project.needHours || 0);
-        if(total > 0 && !assignedProjects.has(project.id)) rows.push({ id:`queue_${project.id}`, projectId:project.id, title:project.name || project.id, departmentId:"", hours:total, status:"nog te plannen", priority:"Normaal", deadline:project.end || project.start || "" });
-      });
-    }
+    const withModels=new Set(Object.entries(st.ganttV2?.byProject||{}).filter(([,m])=>(m.rows||[]).length).map(([id])=>id));
+    projects(st).forEach(project=>{
+      if(doneProject(project.id)||withModels.has(project.id))return;
+      const total=Number(project.needHours||0),linked=assignments.filter(a=>a.projectId===project.id);
+      if(total>0&&!linked.length)rows.push({id:`queue_${project.id}`,projectId:project.id,title:project.name||project.id,departmentId:"",hours:total,status:"In te plannen",priority:"Normaal",date:"",resourceId:"",deadline:project.end||"",reason:"Geen planning"});
+    });
     return rows;
   }
   function validDate(value){
@@ -336,6 +339,7 @@
     const source = assignmentsFromGantt(st).find(a => a.id === sourceId) || workQueue(st).find(a => a.id === sourceId);
     if(!source) return { ok:false, error:"Deze taak bestaat niet meer. Vernieuw de planning." };
     if(!validDate(target.date)) return { ok:false, error:"Kies een geldige planningsdatum." };
+    if(isNonWorkingDate(st,target.date))return {ok:false,error:"Deze datum is niet planbaar volgens de bedrijfskalender. Kies een werkdag of wijzig de kalender bij Instellingen."};
     const departmentId = target.departmentId || source.departmentId || "";
     if(!departmentId) return { ok:false, error:"Kies een afdeling voor deze taak." };
     const current = (st.planningAssignments || []).find(a => a.id === source.id);
@@ -571,7 +575,13 @@
       .print-head{display:grid;grid-template-columns:38mm 1fr 58mm;gap:8mm;align-items:start;margin-bottom:8mm}
       .print-logo{max-width:38mm;max-height:18mm;object-fit:contain}.print-title{text-align:center}.print-title h1{margin:0 0 3mm;font-size:20px}.print-meta{border-collapse:collapse;width:100%}.print-meta td{border:1px solid #888;padding:3px 5px}
       table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#f1f5f9}
-      .no-print-ui,button{display:none!important}
+      .no-print-ui,.no-print,.cp-planning-queue,button{display:none!important}
+      .cp-muted,.cp-table-footer{font-size:9px;color:#62758b}.cp-scroll{overflow:visible!important;border:0!important}.cp-table{min-width:0!important;font-size:9px}.cp-table thead{display:table-header-group}.cp-table tr{break-inside:avoid}.cp-table td,.cp-table th{word-break:normal;overflow-wrap:anywhere;white-space:normal}
+      .cp-period-title{display:flex;align-items:baseline;gap:14px}.cp-period-title h2{text-transform:capitalize}.cp-period-title>span{font-size:9px;color:#62758b}
+      .cp-month-heading,.cp-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}.cp-month-heading{text-align:center;color:#62758b;font-size:10px;padding:4px 0}.cp-month{border-left:1px solid #bccbd9;border-top:1px solid #bccbd9}.cp-day{display:flex;flex-direction:column;min-height:30mm;border:0;border-right:1px solid #bccbd9;border-bottom:1px solid #bccbd9;padding:5px;background:white;break-inside:avoid}.cp-day.weekend{background:#e8edf3}.cp-day.nonwork{background:#d0d7e0;border-color:#9aaaba}.cp-day.outside-month{color:#7a8798}.cp-day-title{font-size:10px;font-weight:bold}.cp-day-mini{display:flex;flex-direction:column;gap:3px;margin-top:4px}.cp-month-task{padding:3px;border-left:3px solid var(--task-color,#176be8);background:#eaf2ff;font-size:8px}.cp-day-load{margin-top:auto;font-size:8px;color:#62758b}
+      .cp-week{display:grid;grid-template-columns:32mm repeat(5,minmax(0,1fr));border-left:1px solid #bccbd9;border-top:1px solid #bccbd9}.cp-headcell,.cp-cell{border-right:1px solid #bccbd9;border-bottom:1px solid #bccbd9;padding:5px;min-height:12mm;break-inside:avoid}.cp-headcell{background:#edf2f8;font-weight:bold}.cp-task{display:block;background:#eaf2ff;border-left:3px solid var(--task-color,#176be8);padding:4px;margin:3px 0;font-size:8px}.cp-task strong,.cp-task span{display:block}.cp-week-print{table-layout:fixed;min-width:0!important}.cp-week-print th:first-child,.cp-week-print td:first-child{width:32mm}.cp-week-print thead{display:table-header-group}.cp-week-print tr{break-inside:avoid}.cp-week-print .cp-task{break-inside:avoid}.cp-empty-slot,.cp-scroll-hint{display:none}.cp-pill{padding:2px 6px;border-radius:8px;background:#eaf2ff}.cp-pill.red{background:#ffebeb;color:#ab3434}.cp-pill.orange{background:#fff3d9;color:#9b6500}
+      .cp-card{margin:0 0 7mm;padding:0;break-inside:avoid}.cp-card-heading{display:flex;justify-content:space-between}.cp-card h2{font-size:14px;margin:3mm 0}.cp-department-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px}.cp-detail-list{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.cp-details dt{font-weight:bold}.cp-details dd{margin:0}
+
     </style>${options.extraCss || ""}</head><body><div class="print-page"><header class="print-head"><div>${logo ? `<img class="print-logo" src="${esc(logo)}" alt="">` : ""}</div><div class="print-title"><h1>${esc(title)}</h1><div>${esc(options.subtitle || "CWS Planning")}</div></div><table class="print-meta"><tr><td>Datum</td><td>${new Date().toLocaleString("nl-NL")}</td></tr><tr><td>Auteur</td><td>${esc(cws()?.getCurrentUser?.()?.email || "CWS Planning")}</td></tr></table></header>${body}</div></body></html>`;
     document.body.appendChild(iframe);
     const doc = iframe.contentDocument || iframe.contentWindow.document;
@@ -671,6 +681,7 @@
     projectName,
     weekDays,
     availableByDeptDay,
+    isNonWorkingDate,
     assignmentsFromGantt,
     weekAssignments,
     workQueue,

@@ -1,300 +1,191 @@
-/* CWS Planning V126 — durable Gantt + revision bridge + preview materialization.
-   Do not override print CSS here. A3 print is controlled by laag4_gantt.html print rules. */
+/* R02 revision bridge. Remote revision hydration is a detached read view.
+   Business edits use the central save queue; local test sessions never contact
+   revision endpoints and never merge server snapshots into their fixture. */
 (function(){
-  const MARKER = "v126-durable-gantt-revision-preview-materialize";
-  const postedRevisions = new Set();
-  const postedGantt = new Map();
-
-  function deepClone(value){ return JSON.parse(JSON.stringify(value ?? null)); }
-  function esc(value){ return String(value ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll('"',"&quot;"); }
-  function getFrameDoc(){ try{ return document.getElementById("appFrame")?.contentDocument || null; }catch(_){ return null; } }
-  function getProjectId(doc){ return doc?.getElementById("projectSel")?.value || doc?.getElementById("mobileProjectSel")?.value || ""; }
-
+  "use strict";
+  const MARKER="r02-revision-readonly-local-isolation";
+  const remoteRevisions=new Map(),postedRevisions=new Set(),pendingPosts=new Map();
+  const modalRequests=new WeakMap(),frameState=new WeakMap();
+  const clone=value=>JSON.parse(JSON.stringify(value??null));
+  const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const localMode=()=>!!(window.CWS?.recovery?.isLocalTestMode?.()||window.CWS?.storageStatus?.localTestMode);
+  function getFrameDoc(){try{return document.getElementById("appFrame")?.contentDocument||null;}catch(_){return null;}}
+  function frameApi(doc=getFrameDoc()){try{return doc?.defaultView?.CWS_GanttFrameAPI||null;}catch(_){return null;}}
+  function projectId(doc){return doc?.getElementById("projectSel")?.value||doc?.getElementById("mobileProjectSel")?.value||"";}
+  function canWrite(){
+    const user=window.CWS?.getCurrentUser?.();
+    return ["admin","planner"].includes(String(user?.role||"").toLowerCase())&&!!window.CWS?.hasPermission?.("edit_planning");
+  }
+  function isRevisionView(doc=getFrameDoc()){return !!frameApi(doc)?.getUi?.().revisionId;}
   function cleanSnapshot(snapshot){
-    const clean = deepClone(snapshot || {});
-    delete clean.capacity;
-    delete clean.gantt;
-    delete clean.hoursByDay;
-    delete clean.sourcesByDay;
-    delete clean.projectDeptHoursValidation;
-    clean.meta = clean.meta && typeof clean.meta === "object" ? clean.meta : {};
-    clean.meta.capacityExcludedFromRevision = true;
-    clean.meta.capacityRevisionIsolation = MARKER;
+    const clean=clone(snapshot||{});
+    for(const key of ["capacity","gantt","hoursByDay","sourcesByDay","projectDeptHoursValidation"])delete clean[key];
+    clean.meta={...(clean.meta||{}),capacityExcludedFromRevision:true,capacityRevisionIsolation:MARKER};
     return clean;
   }
-
   function cleanModel(model){
-    const clean = deepClone(model || {});
-    clean.rows = Array.isArray(clean.rows) ? clean.rows : [];
-    clean.sched = clean.sched && typeof clean.sched === "object" && !Array.isArray(clean.sched) ? clean.sched : {};
-    clean.revisions = Array.isArray(clean.revisions) ? clean.revisions.map(rev => {
-      if(!rev || typeof rev !== "object") return rev;
-      return { ...rev, snapshot:cleanSnapshot(rev.snapshot || {}) };
-    }) : [];
-    return clean;
+    const clean=clone(model||{});clean.rows=Array.isArray(clean.rows)?clean.rows:[];clean.sched=clean.sched&&typeof clean.sched==="object"&&!Array.isArray(clean.sched)?clean.sched:{};
+    clean.revisions=(Array.isArray(clean.revisions)?clean.revisions:[]).filter(Boolean).map(rev=>({...rev,snapshot:cleanSnapshot(rev.snapshot)}));return clean;
   }
-
-  function findUnsavedRevision(model){
-    const list = Array.isArray(model?.revisions) ? model.revisions : [];
-    return list.find(rev => rev?.id && !rev._directSaved && !rev._durableRevision) || null;
+  function storedRevisions(id){return clone(window.CWS?.getState?.()?.ganttV2?.byProject?.[id]?.revisions||[]);}
+  function visibleRevisions(id,base=storedRevisions(id)){
+    const revisions=new Map(base.filter(r=>r?.id).map(r=>[String(r.id),r]));
+    if(!localMode())for(const rev of remoteRevisions.get(String(id))||[])revisions.set(String(rev.id),rev);
+    return clone([...revisions.values()].sort((a,b)=>String(b.revisionDate||b.createdAt||"").localeCompare(String(a.revisionDate||a.createdAt||""))));
   }
-
-  function currentGanttProjection(){
-    const gantt = window.CWS?.getState?.()?.gantt;
-    if(!gantt || typeof gantt !== "object" || Array.isArray(gantt)) return null;
-    return deepClone(gantt);
+  function showError(doc,error){
+    const message=String(error?.message||error);
+    if(window.CWS?.storageStatus)window.CWS.storageStatus.lastRevisionBridgeError={message,marker:MARKER};
+    const body=doc?.getElementById("modalBody");
+    if(body&&doc?.getElementById("modalBack")?.classList.contains("show")){
+      let note=body.querySelector("[data-revision-error]");
+      if(!note){note=doc.createElement("p");note.dataset.revisionError="true";note.setAttribute("role","alert");body.prepend(note);}
+      note.textContent=message;
+    }else window.UI?.toast?.(message,"warn");
   }
-
-  async function postRevision(projectId, revision){
-    if(!projectId || !revision?.id) return { ok:false, error:"projectId/revision ontbreekt" };
-    const key = `${projectId}/${revision.id}`;
-    if(postedRevisions.has(key) || revision._directSaved || revision._durableRevision) return { ok:true, skipped:true };
-    const body = { projectId:String(projectId), revision:{ ...revision, snapshot:cleanSnapshot(revision.snapshot || {}) } };
-    const res = await fetch("/api/revision-save", {
-      method:"POST",
-      headers:{ "Content-Type":"application/json", "Accept":"application/json" },
-      body:JSON.stringify(body)
-    });
-    const data = await res.json().catch(()=>({}));
-    if(!res.ok || !data.ok) throw new Error(data.error || `Direct revisie opslaan mislukt (${res.status}).`);
-    postedRevisions.add(key);
-    revision._directSaved = true;
-    revision._durableRevision = true;
-    revision.snapshot = body.revision.snapshot;
-    return { ok:true, data };
+  async function fetchRevisions(id){
+    if(localMode())return storedRevisions(id);
+    const response=await fetch(`/api/revisions?projectId=${encodeURIComponent(id)}`,{headers:{Accept:"application/json","Cache-Control":"no-cache"}});
+    const data=await response.json().catch(()=>({}));
+    if(localMode())return storedRevisions(id); // A late shared response must not enter a test session.
+    if(!response.ok||!data.ok)throw new Error(data.error||`Revisies laden mislukt (${response.status}).`);
+    return (Array.isArray(data.revisions)?data.revisions:[]).filter(r=>r?.id).map(rev=>({...rev,snapshot:cleanSnapshot(rev.snapshot),_durableRevision:true,_directSaved:true}));
   }
-
-  async function fetchRevisions(projectId){
-    if(!projectId) return [];
-    const res = await fetch(`/api/revisions?projectId=${encodeURIComponent(projectId)}&cacheBust=${Date.now()}`, {
-      headers:{ "Accept":"application/json", "Cache-Control":"no-cache" }
-    });
-    const data = await res.json().catch(()=>({}));
-    if(!res.ok || !data.ok) throw new Error(data.error || `Revisies laden mislukt (${res.status}).`);
-    return Array.isArray(data.revisions)
-      ? data.revisions.map(rev => ({ ...rev, snapshot:cleanSnapshot(rev.snapshot || {}), _durableRevision:true, _directSaved:true }))
-      : [];
+  async function postRevision(id,revision){
+    if(localMode())return {ok:true,local:true,skipped:true};
+    if(!canWrite()||isRevisionView())return {ok:false,error:"Deze planning is alleen-lezen."};
+    if(!id||!revision?.id)return {ok:false,error:"Project of revisie ontbreekt."};
+    const key=`${id}/${revision.id}`;
+    if(postedRevisions.has(key)||revision._directSaved||revision._durableRevision)return {ok:true,skipped:true};
+    if(pendingPosts.has(key))return pendingPosts.get(key);
+    const promise=(async()=>{
+      const safe={...clone(revision),snapshot:cleanSnapshot(revision.snapshot)};
+      if(localMode()||!canWrite())return {ok:false,error:"De actieve werkomgeving of rechten zijn gewijzigd."};
+      const response=await fetch("/api/revision-save",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({projectId:String(id),revision:safe})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||!data.ok)throw new Error(data.error||`Revisie opslaan mislukt (${response.status}).`);
+      if(!localMode()){
+        postedRevisions.add(key);
+        const existing=remoteRevisions.get(String(id))||[];
+        remoteRevisions.set(String(id),[...existing.filter(r=>String(r.id)!==String(safe.id)),{...safe,_directSaved:true,_durableRevision:true}]);
+      }
+      return {ok:true,data};
+    })();
+    pendingPosts.set(key,promise);try{return await promise;}finally{pendingPosts.delete(key);}
   }
-
-  async function postProjectGantt(projectId, model, reason="gantt-save"){
-    if(!projectId || !model) return { ok:false, skipped:true };
-    const clean = cleanModel(model);
-    const gantt = currentGanttProjection();
-    const signature = JSON.stringify({ rows:clean.rows, sched:clean.sched, revisions:clean.revisions?.map(r => ({ id:r.id, revNo:r.revNo, revisionDate:r.revisionDate, createdAt:r.createdAt })), gantt });
-    const previous = postedGantt.get(projectId);
-    if(previous === signature && !window.CWS?.storageStatus?.unsynced) return { ok:true, skipped:true };
-
-    // De Gantt-mutatie staat al in de centrale CWS-state. Gebruik uitsluitend
-    // de centrale savequeue en dus één atomische /api/state-writer.
-    if(typeof window.CWS?.persistNow !== "function") throw new Error("Centrale CWS-opslag is niet beschikbaar.");
-    const saved = await window.CWS.persistNow(`direct-gantt-bridge:${reason}`);
-    if(saved !== true || window.CWS?.storageStatus?.unsynced){
-      throw new Error(window.CWS?.storageStatus?.lastError || "Gantt-wijziging is nog niet opgeslagen.");
-    }
-    postedGantt.set(projectId, signature);
-    const version = Number(window.CWS?.getRemoteVersion?.() || 0);
-    if(window.CWS?.storageStatus){
-      window.CWS.storageStatus.lastDirectProjectGanttSaveAt = new Date().toISOString();
-      window.CWS.storageStatus.lastDirectProjectGanttSave = { projectId, version, centralized:true, marker:MARKER };
-    }
-    return { ok:true, projectId, version, centralized:true, marker:MARKER };
+  async function postProjectGantt(id,model,reason="gantt-save"){
+    if(localMode())return {ok:true,local:true,skipped:true};
+    if(!canWrite())return {ok:false,error:"Geen schrijfrechten voor Gantt."};
+    if(!id||!model)return {ok:false,error:"Project ontbreekt."};
+    if(typeof window.CWS?.persistNow!=="function")throw new Error("Centrale opslag is niet beschikbaar.");
+    const saved=await window.CWS.persistNow(`revision-bridge:${reason}`);
+    if(localMode())return {ok:true,local:true};
+    if(saved!==true||window.CWS.storageStatus?.unsynced)throw new Error(window.CWS.storageStatus?.lastError||"De wijziging is nog niet opgeslagen.");
+    return {ok:true,projectId:id,version:Number(window.CWS.getRemoteVersion?.()||0),centralized:true,marker:MARKER};
   }
-
-  function mergeRevisionsIntoRuntime(projectId, revisions){
-    try{
-      const st = window.CWS?.getState?.();
-      const model = st?.ganttV2?.byProject?.[projectId];
-      if(!model) return null;
-      model.revisions = Array.isArray(model.revisions) ? model.revisions : [];
-      const byId = new Map(model.revisions.map(rev => [String(rev.id), rev]));
-      revisions.forEach(rev => { if(rev?.id) byId.set(String(rev.id), rev); });
-      model.revisions = Array.from(byId.values()).sort((a,b)=>String(b.revisionDate||b.createdAt||"").localeCompare(String(a.revisionDate||a.createdAt||"")));
-      return model;
-    }catch(_){ return null; }
+  function renderRows(doc,revisions){
+    const body=doc?.getElementById("modalBody");if(!body||!/Planningrevisies/i.test(doc.getElementById("modalTitle")?.textContent||""))return;
+    const tbody=body.querySelector("table.revision-table tbody");if(!tbody)return;
+    const edit=canWrite(),remove=edit&&!isRevisionView(doc);
+    tbody.innerHTML=revisions.length?revisions.map(rev=>`<tr data-rev="${esc(rev.id)}"><td><b>${esc(rev.revNo||"—")}</b></td><td>${esc(rev.revisionDate||"—")}</td><td>${esc(rev.status||"—")}</td><td>${esc(rev.description||rev.note||"")}</td><td>${esc(String(rev.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-r02-rev-action="view">Bekijken</button> <button class="btn" data-r02-rev-action="print">Print</button> <button class="btn primary" data-r02-rev-action="restore" ${edit?"":"disabled"}>Zet live</button> <button class="btn danger" data-r02-rev-action="delete" ${remove?"":"disabled"}>Verwijder</button></td></tr>`).join(""):'<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>';
   }
-
-  function renderRows(doc, revisions){
-    const modalBody = doc?.getElementById("modalBody");
-    const modalTitle = doc?.getElementById("modalTitle")?.textContent || "";
-    if(!modalBody || !/Planningrevisies/i.test(modalTitle)) return false;
-    const tbody = modalBody.querySelector("table.revision-table tbody") || modalBody.querySelector("tbody");
-    if(!tbody) return false;
-    if(!revisions.length){
-      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>';
-      return true;
-    }
-    tbody.innerHTML = revisions.map(rev => `
-      <tr data-rev="${esc(rev.id)}">
-        <td><b>${esc(rev.revNo || '—')}</b></td>
-        <td>${esc(rev.revisionDate || '—')}</td>
-        <td>${esc(rev.status || '—')}</td>
-        <td>${esc(rev.description || '')}</td>
-        <td>${esc(String(rev.createdAt || '').slice(0,10) || '—')}</td>
-        <td class="actions"><button class="btn" data-d1-rev-action="view">Bekijken</button> <button class="btn" data-d1-rev-action="print">Print</button> <button class="btn primary" data-d1-rev-action="restore">Zet live</button> <button class="btn danger" data-d1-rev-action="delete">Verwijder</button></td>
-      </tr>`).join("");
-    return true;
-  }
-
   async function hydrateRevisionModal(reason="manual"){
-    const doc = getFrameDoc();
-    const modal = doc?.getElementById("modalBack");
-    const title = doc?.getElementById("modalTitle")?.textContent || "";
-    if(!doc || !modal?.classList?.contains("show") || !/Planningrevisies/i.test(title)) return;
-    const projectId = getProjectId(doc);
-    if(!projectId) return;
-    try{
-      const revisions = await fetchRevisions(projectId);
-      mergeRevisionsIntoRuntime(projectId, revisions);
-      renderRows(doc, revisions);
-      if(window.CWS?.storageStatus){
-        window.CWS.storageStatus.lastRevisionModalD1HydrationAt = new Date().toISOString();
-        window.CWS.storageStatus.lastRevisionModalD1Hydration = { projectId, count:revisions.length, reason, marker:MARKER };
-      }
-    }catch(error){
-      console.warn("CWS V126 revision hydration failed", error);
-      if(window.CWS?.storageStatus){
-        window.CWS.storageStatus.lastRevisionHydrationError = { message:error.message, marker:MARKER };
-      }
+    const doc=getFrameDoc(),id=projectId(doc);
+    if(!doc||!id||!doc.getElementById("modalBack")?.classList.contains("show")||!/Planningrevisies/i.test(doc.getElementById("modalTitle")?.textContent||""))return;
+    const pending=modalRequests.get(doc);if(pending?.id===id)return pending.promise;
+    const beganLocal=localMode();
+    const promise=(async()=>{
+      try{
+        if(!beganLocal){
+          const revisions=await fetchRevisions(id);
+          if(localMode()||doc!==getFrameDoc()||id!==projectId(doc))return;
+          remoteRevisions.set(String(id),revisions);
+        }
+        if(localMode()!==beganLocal||doc!==getFrameDoc()||id!==projectId(doc))return;
+        if(doc.getElementById("modalBack")?.classList.contains("show"))renderRows(doc,visibleRevisions(id));
+        if(window.CWS?.storageStatus)window.CWS.storageStatus.lastRevisionModalRead={projectId:id,count:visibleRevisions(id).length,reason,local:beganLocal,marker:MARKER};
+      }catch(error){showError(doc,error);}
+    })();
+    modalRequests.set(doc,{id,promise});try{return await promise;}finally{if(modalRequests.get(doc)?.promise===promise)modalRequests.delete(doc);}
+  }
+  async function runAction(action,id,revId,doc=getFrameDoc()){
+    if(!["view","print","restore","delete"].includes(action))return {ok:false};
+    if(["restore","delete"].includes(action)&&(!canWrite()||(action==="delete"&&isRevisionView(doc))))return {ok:false,error:"Deze planning is alleen-lezen."};
+    const revision=visibleRevisions(id).find(r=>String(r.id)===String(revId));if(!revision)return {ok:false,error:"Revisie niet gevonden."};
+    const api=frameApi(doc);
+    if(action==="view"||action==="print"){
+      api?.closeModal?.();api?.setRevisionId?.(revision.id);
+      if(action==="print")api?.printA3?.();
+      return {ok:true,readOnly:true};
     }
+    const message=action==="restore"?`Revisie ${revision.revNo||""} als live planning herstellen? De bestaande live planning wordt vervangen; revisies blijven bewaard.`:`Revisie ${revision.revNo||""} definitief verwijderen?`;
+    if(!window.confirm(message))return {ok:false,cancelled:true};
+    if(!canWrite())return {ok:false,error:"Uw schrijfrechten zijn gewijzigd."};
+    const beganLocal=localMode();
+    if(action==="delete"&&!beganLocal){
+      const response=await fetch(`/api/revision-delete?projectId=${encodeURIComponent(id)}&revisionId=${encodeURIComponent(revId)}`,{method:"DELETE",headers:{Accept:"application/json"}});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||data.ok===false)throw new Error(data.error||`Revisie verwijderen mislukt (${response.status}).`);
+    }
+    if(localMode()!==beganLocal||!canWrite())return {ok:false,error:"De actieve werkomgeving of rechten zijn gewijzigd."};
+    const current=window.CWS.gantt.getProjectGantt(id),next=clone(current);
+    if(action==="restore"){
+      next.rows=clone(revision.snapshot?.rows||[]);next.sched=clone(revision.snapshot?.sched||{});api?.setRevisionId?.(null);
+    }else next.revisions=(next.revisions||[]).filter(r=>String(r.id)!==String(revId));
+    const result=window.CWS.gantt.saveProjectGantt(id,next,{action:action==="restore"?"gantt_revision_restore":"gantt_revision_delete",projectId:id,revisionId:revId});
+    if(result?.ok===false)return result;
+    if(action==="delete"){
+      remoteRevisions.set(String(id),(remoteRevisions.get(String(id))||[]).filter(r=>String(r.id)!==String(revId)));
+      postedRevisions.delete(`${id}/${revId}`);
+    }
+    const saved=await postProjectGantt(id,next,`revision-${action}`);if(saved?.ok===false)return saved;
+    api?.closeModal?.();api?.render?.();return {ok:true,local:beganLocal};
   }
-
-  function frameApi(doc=getFrameDoc()){
-    try { return doc?.defaultView?.CWS_GanttFrameAPI || null; } catch(_) { return null; }
-  }
-
-  function installPreviewMaterializeGuard(){
-    const doc = getFrameDoc();
-    const api = frameApi(doc);
-    if(!doc || !api?.materializePreview) return false;
-    if(doc.__cwsPreviewMaterializeGuardInstalled) return true;
-    doc.__cwsPreviewMaterializeGuardInstalled = true;
-    const materialize = event => {
-      const target = event.target?.closest?.(".bar, #addTaskBtn, #mobileAddTask, #addPhaseBtn, #generateBtn, [data-context-action], #chartPane, #tableRows tr");
-      if(!target) return;
-      const projectId = getProjectId(doc);
-      if(projectId) api.materializePreview(projectId);
+  function installGanttBridge(){
+    const api=window.CWS?.gantt;if(!api?.getProjectGantt||!api?.saveProjectGantt)return false;
+    if(api.__r02RevisionBridge)return true;
+    const read=api.getProjectGantt,save=api.saveProjectGantt;
+    api.getProjectGantt=function(id,...args){const model=clone(read.call(this,id,...args)||{rows:[],sched:{}});model.revisions=visibleRevisions(id,model.revisions||[]);return model;};
+    api.saveProjectGantt=function(id,model,meta={}){
+      if(!canWrite()||isRevisionView())return {ok:false,errors:["Deze planning is alleen-lezen."]};
+      const before=new Set(storedRevisions(id).map(r=>String(r.id))),clean=cleanModel(model);
+      const result=save.call(this,id,clean,meta);if(result?.ok===false||localMode())return result;
+      for(const revision of clean.revisions)if(!before.has(String(revision.id))&&!revision._durableRevision&&!revision._directSaved)void postRevision(id,revision).catch(error=>showError(getFrameDoc(),error));
+      void postProjectGantt(id,clean,meta.action||"gantt-save").catch(error=>showError(getFrameDoc(),error));return result;
     };
-    doc.addEventListener("pointerdown", materialize, true);
-    doc.addEventListener("click", materialize, true);
-    doc.addEventListener("keydown", event => {
-      if((event.key === "Enter" || event.key === " ") && event.target?.closest?.("#addTaskBtn, #mobileAddTask, #addPhaseBtn, [data-context-action]")) materialize(event);
-    }, true);
-    doc.__cwsPreviewMaterializeMarker = "cws-no-eval-preview-materialize-v1";
-    return true;
+    api.__r02RevisionBridge=true;api.__v126DurableBridgeInstalled=true;api.__v126DurableBridgeMarker=MARKER;return true;
   }
-
-  function installRevisionActionBridge(){
-    const doc = getFrameDoc();
-    if(!doc || doc.__v126RevisionActionBridgeInstalled) return Boolean(doc?.__v126RevisionActionBridgeInstalled);
-    doc.__v126RevisionActionBridgeInstalled = true;
-    doc.addEventListener("click", async (event) => {
-      const btn = event.target?.closest?.("button[data-d1-rev-action]");
-      if(!btn) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const tr = btn.closest("tr[data-rev]");
-      const revId = tr?.dataset?.rev || "";
-      const projectId = getProjectId(doc);
-      if(!projectId || !revId) return;
-      const revisions = await fetchRevisions(projectId).catch(() => []);
-      const rev = revisions.find(r => String(r.id) === String(revId));
-      if(!rev) return;
-      const action = btn.dataset.d1RevAction;
-      if(action === "view" || action === "print"){
-        mergeRevisionsIntoRuntime(projectId, [rev]);
-        const api = frameApi(doc);
-        api?.closeModal?.();
-        api?.setRevisionId?.(rev.id);
-        if(action === "print") setTimeout(() => api?.printA3?.(), 180);
-        return;
-      }
-      if(action === "restore"){
-        if(!window.confirm(`Revisie ${rev.revNo || ""} als live planning herstellen? De bestaande live planning wordt overschreven.`)) return;
-        const current = window.CWS?.gantt?.getProjectGantt?.(projectId) || { rows:[], sched:{}, revisions:[] };
-        const keep = Array.isArray(current.revisions) ? current.revisions : [];
-        const next = { ...current, rows:deepClone(rev.snapshot?.rows || []), sched:deepClone(rev.snapshot?.sched || {}), revisions:keep };
-        window.CWS?.gantt?.saveProjectGantt?.(projectId, next, { action:"gantt_revision_restore", projectId, revisionId:rev.id });
-        await postProjectGantt(projectId, next, "revision-restore").catch(error => console.warn("Direct restore save failed", error));
-        doc.getElementById("modalBack")?.classList?.remove("show");
-        doc.defaultView?.location?.reload?.();
-        return;
-      }
-      if(action === "delete"){
-        if(!window.confirm(`Revisie ${rev.revNo || ""} definitief verwijderen?`)) return;
-        const res = await fetch(`/api/revision-delete?projectId=${encodeURIComponent(projectId)}&revisionId=${encodeURIComponent(rev.id)}`, {
-          method:"DELETE",
-          headers:{ "Accept":"application/json" }
-        });
-        if(!res.ok) console.warn("Revision delete failed", await res.text().catch(() => ""));
-        hydrateRevisionModal("after-delete");
-      }
-    }, true);
-    return true;
-  }
-
-  function installGanttSaveBridge(){
-    if(!window.CWS?.gantt || window.CWS.gantt.__v126DurableBridgeInstalled) return Boolean(window.CWS?.gantt?.__v126DurableBridgeInstalled);
-    const original = window.CWS.gantt.saveProjectGantt;
-    if(typeof original !== "function") return false;
-    window.CWS.gantt.saveProjectGantt = function(projectId, model, mutationMeta={}){
-      const clean = cleanModel(model);
-      const unsavedRevision = findUnsavedRevision(clean);
-      if(unsavedRevision) {
-        unsavedRevision.snapshot = cleanSnapshot(unsavedRevision.snapshot || {});
-        postRevision(projectId, unsavedRevision).catch(error => console.warn("CWS direct revision save failed", error));
-      }
-      const result = original.call(this, projectId, clean, mutationMeta || {});
-      if(result?.ok !== false){
-        const action = mutationMeta?.action || mutationMeta?.reason || (unsavedRevision ? "revision-save" : "gantt-save");
-        setTimeout(() => {
-          postProjectGantt(projectId, clean, action).catch(error => {
-            console.warn("CWS direct project Gantt save failed", error);
-            if(window.CWS?.storageStatus){
-              window.CWS.storageStatus.unsynced = true;
-              window.CWS.storageStatus.lastError = error.message;
-              window.CWS.storageStatus.lastDirectProjectGanttSaveError = { projectId, message:error.message, marker:MARKER };
-            }
-          });
-        }, 120);
-      }
-      return result;
-    };
-    window.CWS.gantt.__v126DurableBridgeInstalled = true;
-    window.CWS.gantt.__v126DurableBridgeMarker = MARKER;
-    return true;
-  }
-
   function installFrameHooks(){
-    const doc = getFrameDoc();
-    if(!doc) return false;
-    installPreviewMaterializeGuard();
-    if(doc.__v126FrameHooksInstalled) return true;
-    doc.__v126FrameHooksInstalled = true;
-    doc.addEventListener("click", event => {
-      const text = String(event.target?.closest?.("button")?.textContent || "").trim();
-      if(text === "Revisies") setTimeout(() => hydrateRevisionModal("open-button"), 160);
-      if(text.includes("Planning opslaan als revisie")) setTimeout(() => hydrateRevisionModal("after-save-button"), 900);
-    }, true);
-    const observer = new MutationObserver(() => {
-      installPreviewMaterializeGuard();
-      setTimeout(() => hydrateRevisionModal("mutation"), 180);
-    });
-    if(doc.body && doc.body.nodeType === 1) observer.observe(doc.body, { childList:true, subtree:true, attributes:true, attributeFilter:["class"] });
-    installRevisionActionBridge();
-    return true;
+    const doc=getFrameDoc(),api=frameApi(doc);if(!doc||!api||frameState.has(doc))return;
+    const state={open:false,projectId:""};frameState.set(doc,state);
+    doc.addEventListener("click",event=>{
+      const button=event.target?.closest?.("button[data-r02-rev-action],button[data-d1-rev-action],button[data-rev-action]");if(!button)return;
+      event.preventDefault();event.stopPropagation();
+      const action=button.dataset.r02RevAction||button.dataset.d1RevAction||button.dataset.revAction,id=projectId(doc),revisionId=button.closest("tr[data-rev]")?.dataset.rev;
+      if(!id||!revisionId)return;
+      void runAction(action,id,revisionId,doc).then(result=>{if(result?.error)showError(doc,result.error);}).catch(error=>showError(doc,error));
+    },true);
+    const inspect=()=>{
+      const opened=!!doc.getElementById("modalBack")?.classList.contains("show")&&/Planningrevisies/i.test(doc.getElementById("modalTitle")?.textContent||"");
+      const id=projectId(doc),fresh=opened&&(!state.open||state.projectId!==id);state.open=opened;state.projectId=id;
+      if(fresh)void hydrateRevisionModal("open");
+    };
+    const modal=doc.getElementById("modalBack");
+    if(modal&&typeof MutationObserver!=="undefined"){
+      const observer=new MutationObserver(inspect);observer.observe(modal,{attributes:true,attributeFilter:["class"]});
+      doc.defaultView?.addEventListener?.("pagehide",()=>observer.disconnect(),{once:true});
+    }
+    doc.addEventListener("click",event=>{if(event.target?.closest?.("#revisionsBtn"))Promise.resolve().then(inspect);});
+    // Reading, selecting or opening a generated preview never materializes it.
+    // Native edit commits own the first saved model and project status change.
+    inspect();
   }
-
-  function install(){
-    installGanttSaveBridge();
-    installFrameHooks();
-    installRevisionActionBridge();
-    installPreviewMaterializeGuard();
-    return true;
-  }
-
-  window.CWS_SaveRevisionDirect = postRevision;
-  window.CWS_HydrateRevisionModalFromD1 = hydrateRevisionModal;
-  window.CWS_DirectProjectGanttSave = postProjectGantt;
-  const timer = setInterval(install, 100);
-  setTimeout(() => clearInterval(timer), 30000);
+  function install(){installGanttBridge();installFrameHooks();}
+  window.CWS_SaveRevisionDirect=postRevision;
+  window.CWS_HydrateRevisionModalFromD1=hydrateRevisionModal; // Compatibility with existing integrations.
+  window.CWS_DirectProjectGanttSave=postProjectGantt;
+  window.CWS_RevisionBridge=Object.freeze({install,hydrate:hydrateRevisionModal,runAction,canWrite});
+  document.getElementById("appFrame")?.addEventListener("load",install);
+  document.addEventListener("DOMContentLoaded",install,{once:true});
+  install();
 })();

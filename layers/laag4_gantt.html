@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Laag 4 - Gantt Planning</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261201-r02">
-  <link rel="stylesheet" href="../css/patches.css?v=20261201-r02">
-  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261201-r02"></script>
+  <link rel="stylesheet" href="../css/theme.css?v=20261201-r03">
+  <link rel="stylesheet" href="../css/patches.css?v=20261201-r03">
+  <script src="../js/core/project_status_model.js?v=20261201-r03"></script>
+  <script src="../js/core/gantt-dependency-routing.js?v=20261201-r03"></script>
+  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261201-r03"></script>
   <style>
     :root{--rowH:48px;--headH:102px;--dayW:34px;--leftW:1120px;--blue:#2f6fbd;--dark:#172033;--line:#e5e7eb;--soft:#f8fafc;--text:#0f172a;--muted:#64748b;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626}
     html,body{height:100%;margin:0;background:#f5f7fb;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
@@ -1464,9 +1466,9 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
-  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261201-r02">
-  <script src="../js/core/gantt-r02-engine.js?v=20261201-r02"></script>
+  <link rel="stylesheet" href="../css/r02.css?v=20261201-r03">
+  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261201-r03">
+  <script src="../js/core/gantt-r02-engine.js?v=20261201-r03"></script>
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -1476,11 +1478,12 @@
       <div class="status"><span class="badge" id="storageBadge">Opslag controleren…</span><span class="badge ok" id="saveBadge">Gereed</span></div>
     </div>
     <div class="mobile-gantt-workbar cws-mobile-page" data-testid="mobile-gantt-workbar">
-      <div class="mobile-gantt-grid"><select id="mobileProjectSel" aria-label="Project"></select><button class="primary" id="mobileAddTask">+ Taak</button></div>
-      <div class="mobile-gantt-grid"><select id="mobileDeptSel" aria-label="Afdeling"><option value="">Alle afdelingen</option></select><button id="mobileGanttMore">Meer</button></div>
-      <div class="mobile-gantt-segments"><button data-mobile-zoom="day">Dag</button><button data-mobile-zoom="week">Week</button><button data-mobile-zoom="month">Maand</button><button data-mobile-view="table">Tabel</button><button data-mobile-view="both">Beide</button><button data-mobile-view="diagram">Diagram</button></div>
+      <div class="mobile-gantt-head"><select id="mobileProjectSel" aria-label="Project"></select><button id="mobileGanttMore" aria-label="Alle Gantt-acties" aria-controls="ganttToolbar" aria-expanded="false">⋯</button></div>
+      <div class="mobile-gantt-segments" role="group" aria-label="Tijdschaal"><button data-mobile-zoom="day">Dag</button><button data-mobile-zoom="week">Week</button><button data-mobile-zoom="month">Maand</button></div>
+      <div class="mobile-gantt-segments mobile-gantt-view" role="group" aria-label="Mobiele weergave"><button data-mobile-view="list">Lijst</button><button data-mobile-view="timeline">Tijdlijn</button></div>
+      <div id="mobileGanttRevision" class="mobile-gantt-revision" hidden><span></span><button data-trigger="liveBtn">Terug naar live</button></div>
     </div>
-    <div class="toolbar" data-testid="gantt-toolbar">
+    <div class="toolbar" id="ganttToolbar" data-testid="gantt-toolbar">
       <div class="r02-toolbar-row">
         <div class="project-picker" id="projectPicker"><input class="select project project-search" id="projectSearch" type="search" autocomplete="off" placeholder="Kies project…" aria-label="Project zoeken" aria-controls="projectResults" aria-expanded="false"><select class="select project project-native-select" id="projectSel" aria-label="Project fallback"></select><div class="project-results" id="projectResults" role="listbox" hidden></div></div>
         <select class="select" id="deptSel" aria-label="Afdeling selecteren"><option value="">Alle afdelingen</option></select><select class="select" id="resourceSel" aria-label="Resource selecteren"><option value="">Alle resources</option></select>
@@ -1500,7 +1503,8 @@
     </div>
     <div class="notice hidden" id="notice"></div>
     <div class="meta-line" id="metaLine">—</div>
-    <div class="board-wrap" id="boardWrap"><div class="print-calendar print-calendar-top" id="printCalendarTop" aria-hidden="true"></div><div class="board" id="board"><div class="table-pane"><table class="gantt-table" id="ganttTable"><thead><tr id="ganttHead"></tr></thead><tbody id="tableRows"></tbody></table></div><div id="ganttSplitter" role="separator" tabindex="0" aria-label="Breedte takentabel" aria-orientation="vertical"></div><div class="print-task-table" id="printTaskTable" aria-hidden="true"></div><div class="chart-pane" id="chartPane"><div class="timeline" id="timeline"></div><div id="lanes"></div><svg class="dep-svg" id="depSvg"></svg><div class="today-line" id="todayLine" aria-hidden="true"></div></div></div><div class="print-calendar print-calendar-bottom" id="printCalendarBottom" aria-hidden="true"></div></div><div class="print-legend" id="printLegend"></div>
+    <section id="mobileGanttList" class="mobile-gantt-list" aria-label="Gantt takenlijst"></section>
+    <div class="board-wrap" id="boardWrap"><div class="print-calendar print-calendar-top" id="printCalendarTop" aria-hidden="true"></div><div class="board" id="board"><div class="table-pane"><table class="gantt-table" id="ganttTable"><thead><tr id="ganttHead"></tr></thead><tbody id="tableRows"></tbody><tfoot id="ganttCalendarFoot" aria-hidden="true"></tfoot></table></div><div id="ganttSplitter" role="separator" tabindex="0" aria-label="Breedte takentabel" aria-orientation="vertical"></div><div class="print-task-table" id="printTaskTable" aria-hidden="true"></div><div class="chart-pane" id="chartPane"><div class="timeline" id="timeline"></div><div id="lanes"></div><div class="timeline gantt-bottom-timeline" id="timelineBottom" aria-label="Tijdschaal onderzijde"></div><svg class="dep-svg" id="depSvg"></svg><div class="today-line" id="todayLine" aria-hidden="true"></div></div></div><div class="print-calendar print-calendar-bottom" id="printCalendarBottom" aria-hidden="true"></div></div><div class="print-legend" id="printLegend"></div>
 <div class="bulk-group" id="r02Bulk" data-v86-bulk-actions="1"><span class="bulk-count" id="bulkCount">0 geselecteerd</span><select class="select" id="bulkStatus" aria-label="Status voor bulkbewerking"><option value="">Status...</option><option>Niet gestart</option><option>In uitvoering</option><option>Gereed</option><option>Aandacht</option><option>Geblokkeerd</option><option>N.v.t.</option></select><select class="select" id="bulkHoursMode" aria-label="Urenmodus voor bulkbewerking"><option value="">Urenbron...</option><option value="auto">Auto</option><option value="manual">Handmatig</option></select><button class="btn" id="bulkLockBtn">Lock</button><button class="btn" id="bulkUnlockBtn">Unlock</button><button class="btn" id="bulkDeptBtn">Afdeling</button><button class="btn" id="bulkColorBtn">Kleur</button><button class="btn" id="bulkShiftBtn">Verschuif</button><button class="btn danger" id="bulkDeleteBtn">Verwijder</button><button class="btn" id="bulkClearBtn">Wis selectie</button></div>
       <details class="context"><summary>Taakdetails / WHY</summary><div class="context-body" id="contextBody">Selecteer een taak of balk om details te zien.</div></details><div class="r02-footer-legend">Fasebalk ━ &nbsp; Taak ▬ &nbsp; Mijlpaal ◆ &nbsp; Baseline: grijs &nbsp; Kritieke taak: rode bovenrand &nbsp; Vandaag: rode lijn</div>
   </div>
@@ -1511,10 +1515,10 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r03"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201-r02"></script>
+<script src="../js/core/ui.js?v=20261201-r03"></script>
   <script>
   (function(){
     var CWS = window.CWS; try{ CWS = (window.parent && window.parent !== window && window.parent.CWS) ? window.parent.CWS : window.CWS; }catch(_e){ CWS = window.CWS; }
@@ -1522,8 +1526,8 @@ var CWS = window.CWS;</script>
     const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
     const esc = (s) => String(s ?? "").replace(/[&<>\"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
     const cssEsc = (v) => (window.CSS && CSS.escape) ? CSS.escape(String(v)) : String(v).replace(/[^a-zA-Z0-9_-]/g, "\\$&");
-    const colorMap = { c1:"#2f6fbd", c2:"#16a34a", c3:"#f59e0b", c4:"#dc2626", c5:"#8b5cf6", c6:"#14b8a6", c7:"#f97316", c8:"#22c55e", c9:"#1e3a8a", c10:"#38bdf8", c11:"#06b6d4", c12:"#ec4899", c13:"#db2777", c14:"#4f46e5", c15:"#92400e", c16:"#84cc16", c17:"#166534", c18:"#991b1b", c19:"#6b7280", c20:"#111827" };
-    const colorNames = { c1:"Blauw", c2:"Groen", c3:"Geel", c4:"Rood", c5:"Paars", c6:"Turquoise", c7:"Oranje", c8:"Lime", c9:"Donkerblauw", c10:"Hemelsblauw", c11:"Cyaan", c12:"Roze", c13:"Magenta", c14:"Indigo", c15:"Bruin", c16:"Olijf", c17:"Donkergroen", c18:"Donkerrood", c19:"Grijs", c20:"Zwart" };
+    const colorMap = CWS.colors?.map || { c1:"#2f6fbd", c2:"#16a34a", c3:"#f59e0b", c4:"#dc2626", c5:"#8b5cf6", c6:"#14b8a6", c7:"#f97316", c8:"#22c55e", c9:"#1e3a8a", c10:"#38bdf8", c11:"#06b6d4", c12:"#ec4899", c13:"#db2777", c14:"#4f46e5", c15:"#92400e", c16:"#84cc16", c17:"#166534", c18:"#991b1b", c19:"#6b7280", c20:"#111827" };
+    const colorNames = CWS.colors?.names || { c1:"Blauw", c2:"Groen", c3:"Geel", c4:"Rood", c5:"Paars", c6:"Turquoise", c7:"Oranje", c8:"Lime", c9:"Donkerblauw", c10:"Hemelsblauw", c11:"Cyaan", c12:"Roze", c13:"Magenta", c14:"Indigo", c15:"Bruin", c16:"Olijf", c17:"Donkergroen", c18:"Donkerrood", c19:"Grijs", c20:"Zwart" };
     function normalizeColorKey(value, fallback="c1"){
       const raw = String(value ?? "").trim();
       if(colorMap[raw]) return raw;
@@ -1532,22 +1536,30 @@ var CWS = window.CWS;</script>
       if(byName) return byName[0];
       const byHex = Object.entries(colorMap).find(([,hex])=>String(hex).toLowerCase()===lower);
       if(byHex) return byHex[0];
-      return colorMap[fallback] ? fallback : "c1";
+      return raw || String(fallback||"c1");
     }
-    function colorHex(value){ return colorMap[normalizeColorKey(value)] || colorMap.c1; }
-    function colorLabel(value){ const key=normalizeColorKey(value); return colorNames[key] || colorNames.c1; }
+    function colorHex(value){ const key=normalizeColorKey(value);return CWS.colors?.hex?.(key)||(/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(key)?key:colorMap[key]||colorMap.c1); }
+    function colorLabel(value){ const key=normalizeColorKey(value); return colorNames[key] || `Eigen kleur (${key})`; }
     function colorOptions(selected){
       const sel = normalizeColorKey(selected);
-      return Object.keys(colorMap).map(k=>`<option value="${k}" ${sel===k?"selected":""}>● ${colorNames[k]}</option>`).join("");
+      return (colorMap[sel]?"":`<option value="${esc(sel)}" selected>${esc(colorLabel(sel))}</option>`)+Object.keys(colorMap).map(k=>`<option value="${k}" ${sel===k?"selected":""}>${colorNames[k]}</option>`).join("");
     }
     function colorPickerHtml(dataK, value, disabled=""){
       const key = normalizeColorKey(value);
-      return `<div class="color-pick"><span class="color-swatch" style="background:${esc(colorMap[key])}"></span><select class="color-select" data-k="${esc(dataK)}" aria-label="Taakkleur kiezen" ${disabled}>${colorOptions(key)}</select></div>`;
+      return `<div class="color-pick"><span class="color-swatch" style="background:${esc(colorHex(key))}"></span><select class="color-select" data-k="${esc(dataK)}" aria-label="Taakkleur kiezen" ${disabled}>${colorOptions(key)}</select></div>`;
     }
     function setColorPickerPreview(selectEl){
       const wrap = selectEl && selectEl.closest ? selectEl.closest(".color-pick") : null;
       const sw = wrap ? wrap.querySelector(".color-swatch") : null;
-      if(sw) sw.style.background = colorHex(selectEl.value);
+      if(sw){sw.style.background=colorHex(selectEl.value);sw.hidden=true;}
+      const picker=window.UI?.enhanceColorSelect?.(selectEl,{palette:window.UI.colorPalette});
+      if(picker){picker.refresh();picker.trigger.parentElement.style.minWidth="0";picker.trigger.style.minHeight="28px";picker.trigger.style.padding="2px 4px";}
+    }
+    function enhanceDepartmentSelect(selectEl){
+      if(!selectEl)return;
+      const palette=Array.from(selectEl.options).map(option=>({value:option.value,label:option.textContent,color:CWS.departments?.color?.(option.value,state())||"#64748b"}));
+      const picker=window.UI?.enhanceColorSelect?.(selectEl,{palette});
+      if(picker){picker.refresh();picker.trigger.parentElement.style.minWidth="0";picker.trigger.style.minHeight="28px";picker.trigger.style.padding="2px 4px";}
     }
     function colorChoiceGrid(value){
       const selected=normalizeColorKey(value);
@@ -1572,7 +1584,7 @@ var CWS = window.CWS;</script>
       header.innerHTML=`<div><div class="print-title">${esc(printProjectHeaderText(p))}</div><div class="print-sub"><b>${esc(companyName(st)||"Bedrijf")}</b> · ${esc(status)} · Afdruk: ${new Date().toLocaleString("nl-NL")} · Bereik: ${esc(start)} t/m ${esc(end)}</div></div><div>${logoHtml(st)}</div>`;
     }
 
-    const UI = { zoom:"week", view:"both", showDeps:false, showCritical:false, showBaseline:false, projectId:null, dept:"", resource:"", selected:null, selectedRows:new Set(), lastSelectedRow:null, originStart:null, drag:null, printMode:false, revisionId:null, collapsed:new Set(), anchorDate:null, printDayW:null, dragFrame:null, dragPending:null, _suppressSubscriberRender:false, _pendingSubscriberRender:false, _finishingPointerMutation:false, _lastPointerLifecycleFix:"v75", _renderScheduled:false, _lastBootRenderLoopFix:"v76", _lastPrintSettingsRestore:"v80", _lastDragClickSuppressUntil:0, _v86BulkSelection:true };
+    const UI = { zoom:"week", view:"both", mobileView:"list", showDeps:false, showCritical:false, showBaseline:false, projectId:null, dept:"", resource:"", selected:null, selectedRows:new Set(), lastSelectedRow:null, originStart:null, drag:null, printMode:false, revisionId:null, collapsed:new Set(), anchorDate:null, printDayW:null, dragFrame:null, dragPending:null, _suppressSubscriberRender:false, _pendingSubscriberRender:false, _finishingPointerMutation:false, _lastPointerLifecycleFix:"v75", _renderScheduled:false, _lastBootRenderLoopFix:"v76", _lastPrintSettingsRestore:"v80", _lastDragClickSuppressUntil:0, _v86BulkSelection:true };
     const GANTT_POINTER_MOVE_THRESHOLD_PX = 4;
     function ganttDebug(...args){
       const qs = new URLSearchParams(location.search || "");
@@ -1793,7 +1805,7 @@ var CWS = window.CWS;</script>
       const dis=(row.locked||readOnly)?"disabled":"";
       if(col.id==="rowno") return `<span class="r02-row-number"><input class="r02-row-select" type="checkbox" aria-label="Selecteer ${esc(row.name||row.id)}" ${UI.selectedRows.has(row.id)?"checked":""}><span class="rowno-cell">${esc(row._displayNo||"")}</span></span>`;
       if(col.id==="id") return esc(row.id);
-      if(col.id==="name") return `<div class="taskcell"><button type="button" class="twisty" data-collapse="${esc(row.id)}" aria-label="${UI.collapsed.has(row.id)?"Uitklappen":"Inklappen"} ${esc(row.name)}" aria-expanded="${!UI.collapsed.has(row.id)}" ${row.type!=="summary"?'tabindex="-1" style="visibility:hidden"':""}>${row.type==="summary"?(UI.collapsed.has(row.id)?"▸":"▾"):""}</button><span style="width:${indent}px"></span><input class="taskname" data-k="name" value="${esc(row.name)}" aria-label="Taaknaam ${esc(row.name||row.id)}" ${dis}><button type="button" class="r02-row-menu" aria-label="Acties voor ${esc(row.name||row.id)}">⋯</button></div>`;
+      if(col.id==="name") return `<div class="taskcell"><button type="button" class="twisty" data-collapse="${esc(row.id)}" aria-label="${UI.collapsed.has(row.id)?"Uitklappen":"Inklappen"} ${esc(row.name)}" aria-expanded="${!UI.collapsed.has(row.id)}" ${row.type!=="summary"?'tabindex="-1" style="visibility:hidden"':""}>${row.type==="summary"?(UI.collapsed.has(row.id)?"▸":"▾"):""}</button><span style="width:${indent}px"></span><input class="taskname" data-k="name" value="${esc(row.name)}" aria-label="Taaknaam ${esc(row.name||row.id)}" ${dis}><span class="mobile-gantt-timeline-name">${esc(row.name||row.id)}</span><button type="button" class="r02-row-menu" aria-label="Acties voor ${esc(row.name||row.id)}">⋯</button></div>`;
       if(col.id==="start") return dateInputCell("start", sc.start, row.type==="summary"||row.locked||readOnly?"disabled":"");
       if(col.id==="end") return dateInputCell("end", sc.end, row.type==="summary"||row.milestone||row.locked||readOnly?"disabled":"");
       if(col.id==="duration") return `<input class="cellinput duration-input" type="number" min="1" step="1" data-k="duration" value="${taskDurationForInteraction(row,sc)}" aria-label="Duur in dagen voor ${esc(row.name||row.id)}" ${row.type==="summary"||row.milestone||row.locked||readOnly?"disabled":""}> d`;
@@ -2005,20 +2017,16 @@ var CWS = window.CWS;</script>
     }
     function dateInputCell(k,iso,disabled){const v=toIso(iso);return `<div class="date-cell"><input class="cellinput dateinput" type="text" inputmode="numeric" data-k="${esc(k)}" value="${esc(toNL(v))}" aria-label="${k==="start"?"Startdatum":"Einddatum"}" title="${esc(v?isoWeekLabel(v)+" · dubbelklik voor kalender":"Geen datum")}" ${disabled||""}><span class="weekno">${esc(v?isoWeekLabel(v):"W--")}</span></div>`;}
     function departmentOptionsHtml(st, selected){ return departments(st).map(d=>`<option value="${esc(d.id||d.name)}" ${String(selected)===String(d.id||d.name)||String(selected)===String(d.name)?"selected":""}>${esc(d.name||d.id)}</option>`).join("") + (selected && !departments(st).some(d=>String(selected)===String(d.id||d.name)||String(selected)===String(d.name)) ? `<option value="${esc(selected)}" selected data-historical-department="true">${esc(CWS.departments?.label?.(selected,st) || `${selected} (niet ingesteld)`)}</option>` : ""); }
-    function isNonWorkingIso(st, iso){
-      const d=parseDate(iso);
-      if(!d) return false;
-      const wd=d.getUTCDay()===0 ? 7 : d.getUTCDay();
-      const cal=UI.revisionId&&UI._revisionCalendar?UI._revisionCalendar:st?.settings?.calendar || {};
-      const ov=cal.overrides?.[iso];
-      // In de store betekent override=true: niet werkbaar; override=false: werkbaar.
-      if(typeof ov === "boolean") return ov;
-      if(cal.workweek && cal.workweek[wd]===false) return true;
-      if((wd===6||wd===7)&&cal.workweek?.[wd]!==true) return true;
-      const legacy=Array.isArray(st?.settings?.tables?.calendar) ? st.settings.tables.calendar : [];
-      const hit=legacy.find(r=>String(r?.date||"").slice(0,10)===String(iso));
-      if(hit && hit.isWorking === false) return true;
-      return false;
+    function isNonWorkingIso(st, iso, calendarOverride=undefined){
+      const d=parseDate(iso);if(!d)return false;
+      const revisionCalendar=calendarOverride || (UI.revisionId&&UI._revisionCalendar?UI._revisionCalendar:null);
+      const calendarState=revisionCalendar?{...st,settings:{...st.settings,calendar:revisionCalendar,tables:{...st.settings?.tables,calendar:[]}}}:st;
+      if(CWS.calendar?.isNonWorkingDate)return CWS.calendar.isNonWorkingDate(calendarState,iso);
+      const wd=d.getUTCDay()||7,cal=calendarState.settings?.calendar||{},override=cal.overrides?.[iso];
+      if(typeof override==='boolean')return override;
+      const entry=(calendarState.settings?.tables?.calendar||[]).find(row=>String(row.date||'').slice(0,10)===iso);
+      if(typeof entry?.isWorking==='boolean')return !entry.isWorking;
+      return typeof cal.workweek?.[wd]==='boolean'?!cal.workweek[wd]:wd>=6;
     }
     function state(){ return CWS?.getState?.() || { projects:{order:[],byId:{},deptHours:[]}, resources:{order:[],byId:{}}, departments:{order:[],byId:{}}, tasks:{byProject:{}}, ganttV2:{byProject:{},ui:{}}, gantt:{hoursByDay:{},sourcesByDay:{}} }; }
     function projects(st=state()){ return (st.projects?.order||[]).map(id=>st.projects.byId[id]).filter(Boolean); }
@@ -2026,22 +2034,37 @@ var CWS = window.CWS;</script>
     function resources(st=state()){ return (st.resources?.order||[]).map(id=>st.resources.byId[id]).filter(Boolean); }
     function selectableProjects(st=state()){
       const all = projects(st);
-      const active = all.filter(p => String(p?.status || "").trim().toLowerCase() !== "gereed");
+      const selected=new Set([UI.projectId,st.ui?.globalSearchTarget?.module==='gantt'?st.ui.globalSearchTarget.projectId:null].filter(Boolean).map(String));
+      const active = all.filter(p => String(p?.status || "").trim().toLowerCase() !== "gereed" || selected.has(String(p.id)));
       return active.length ? active : all;
     }
     function projectExists(projectId, st=state()){
       if(!projectId) return false;
-      return selectableProjects(st).some(p => String(p?.id) === String(projectId));
+      return projects(st).some(p => String(p?.id) === String(projectId));
     }
     function isFreshGlobalSearchTarget(target){
       if(!target?.module || !target?.projectId) return false;
-      const ts = Date.parse(target.expiresAt || target.openedAt || "");
-      if(!Number.isFinite(ts)) return false;
-      return Date.now() <= (target.expiresAt ? ts : ts + 120000);
+      const opened=Date.parse(target.openedAt||""),age=Date.now()-opened;
+      return Number.isFinite(opened)&&age>=0&&age<=120000&&(!target.expiresAt||Date.now()<=Date.parse(target.expiresAt));
+    }
+    function consumeGlobalTaskTarget(st,pid,model){
+      const target=st.ui?.globalSearchTarget;
+      if(target?.module!=="gantt"||String(target.projectId)!==String(pid)||!target.taskId||!isFreshGlobalSearchTarget(target))return "";
+      const key=`${target.openedAt}|${pid}|${target.taskId}`;
+      try{if(sessionStorage.getItem("cws.gantt.r03.search-target")===key)return "";}catch(_){}
+      if(UI._appliedSearchTarget===key)return "";
+      const index=model.rows.findIndex(row=>String(row.id)===String(target.taskId));if(index<0)return "";
+      const row=model.rows[index];
+      UI._appliedSearchTarget=key;try{sessionStorage.setItem("cws.gantt.r03.search-target",key);}catch(_){}
+      UI.dept="";UI.resource="";UI.revisionId=null;UI.anchorDate=null;UI._restoreScroll=null;UI._restoreMobileScroll=null;
+      const search=$("#searchInput");if(search)search.value="";
+      for(let i=0;i<index;i++)if(UI.collapsed.has(model.rows[i].id)&&blockRange(model,model.rows[i].id)[1]>=index)UI.collapsed.delete(model.rows[i].id);
+      UI.selected=row.id;UI.selectedRows=new Set([row.id]);UI.lastSelectedRow=row.id;
+      renderFilters(st);return row.id;
     }
     function clearGlobalProjectTarget(){
       try{sessionStorage.removeItem("cws.globalSearchTarget");}catch(_e){}
-      if(CWS?.setUi)CWS.setUi({globalSearchTarget:null});
+      if(CWS?.setUi)CWS.setUi(ui=>{delete ui.globalSearchTarget;});
     }
     function currentProjectId(st=state()){
       const list = selectableProjects(st);
@@ -2096,7 +2119,7 @@ var CWS = window.CWS;</script>
     function renderProjectResults(query=""){
       const results=$("#projectResults"), input=$("#projectSearch");
       if(!results||!input) return;
-      const list=selectableProjects().filter(p=>projectMatchesQuery(p,query)).slice(0,80);
+      const list=(String(query||'').trim()?projects():selectableProjects()).filter(p=>projectMatchesQuery(p,query)).slice(0,80);
       input.setAttribute("aria-expanded","true");
       results.hidden=false;
       $(".gantt-shell")?.classList.add("project-search-open");
@@ -2116,6 +2139,7 @@ var CWS = window.CWS;</script>
     function saveModel(projectId, model, msg="Opgeslagen", mutationMeta={}){
       if(!assertLiveMode()) return {ok:false,errors:["Deze planning is alleen-lezen."]};
       if(!projectId) return {ok:false,errors:["Project ontbreekt."]};
+      delete model._previewOnly;
       model.revisions = Array.isArray(model.revisions) ? model.revisions : [];
       let result={ok:true};
       if(CWS?.gantt?.saveProjectGantt){
@@ -2282,7 +2306,7 @@ var CWS = window.CWS;</script>
       const live = getModel(projectId);
       if(live?.rows?.length) return live;
       // Render-only preview: toon template/projectplanning zonder D1/localStorage te muteren.
-      // Pas de knop "Genereer fasen" mag dit model echt opslaan.
+      // Alleen expliciet genereren of een daadwerkelijke bewerking slaat dit losse model op.
       const generated = projectId ? generateModel(projectId) : { rows:[], sched:{} };
       generated._previewOnly = true;
       return generated;
@@ -2345,23 +2369,13 @@ var CWS = window.CWS;</script>
     }
 
     function continuousBarGeometry(row, sc, range, st=state()){
-      if(UI.revisionId&&sc?.start&&sc?.end){const end=addDays(range.start,Math.max(0,Number(range.days||1)-1));return {start:sc.start,end:sc.end,left:xFor(sc.start,range),width:Math.max(pxPerDay(),calendarDuration(sc.start,sc.end)*pxPerDay()),workdays:taskDurationForInteraction(row,sc),visible:sc.end>=range.start&&sc.start<=end};}
-      // V66: one central visual geometry function.
-      // Working-day rules decide planning/capacity, but the screen/PDF must show one
-      // readable continuous bar over the calendar span. Legacy D1 rows can have a
-      // short/missing sched.end while their row.duration/workdays is correct; always
-      // choose the widest safe calendar span.
-      const start = nextWorkingIso(st, sc?.start || row?.start || row?.startDate || range.start);
-      const desiredWorkdays = row?.type === "summary"
-        ? Math.max(1, sc?.start && sc?.end ? duration(sc.start, sc.end) : 1)
-        : taskDurationForInteraction(row, sc || {});
-      const derivedEnd = addWorkingDays(st, start, desiredWorkdays);
-      const storedEnd = sc?.end ? previousWorkingIso(st, sc.end) : derivedEnd;
-      const storedWorkdays=storedEnd?workdaysBetween(st,start,storedEnd).length:0;
-      const end = row?.type==="summary" || storedWorkdays===desiredWorkdays ? storedEnd : derivedEnd;
-      const rangeEnd = addDays(range.start, Math.max(0, Number(range.days || 1) - 1));
-      const left=xFor(start,range),width=Math.max(pxPerDay(),calendarDuration(start,end)*pxPerDay());
-      return {start,end,left,width,workdays:desiredWorkdays,visible:end>=range.start&&start<=rangeEnd};
+      // Table dates, calendar cells and bars consume the same effective schedule.
+      // Pixel width is frozen for this render, so scrollbars cannot change scale
+      // between building the header, grid and bars.
+      const start=toIso(sc?.start),end=toIso(sc?.end);
+      if(!start||!end||end<start)return {start,end,left:0,width:0,workdays:0,visible:false};
+      const rangeEnd=range.end||addDays(range.start,Math.max(0,range.days-1));
+      return {start,end,left:xFor(start,range),width:calendarDuration(start,end)*pxPerDay(),workdays:taskDurationForInteraction(row,sc),visible:end>=range.start&&start<=rangeEnd};
     }
 
     function dragPreviewGeometry(row, sc, range, st=state()){
@@ -2462,9 +2476,9 @@ var CWS = window.CWS;</script>
             type:pred.type||"FS",
             lag:Number(pred.lag||0)
           }))).filter(dep=>rowIds.has(dep.from)&&rowIds.has(dep.to));
-          const printDates=rows.flatMap(row=>[row.start,row.end]).filter(Boolean).sort();
+          const printDates=rows.filter(row=>row.type!=="summary").flatMap(row=>[row.start,row.end]).filter(Boolean).sort();
           const first=printDates[0]||firstProjectStart(st,pid),last=printDates.at(-1)||first;
-          const range={start:addDays(first,-3),days:Math.max(14,dayDiff(first,last)+7)};
+          const range={start:addDays(first,-14),days:dayDiff(first,last)+29};
           const days=[];
           for(let i=0;i<range.days;i++) days.push(addDays(range.start,i));
           const project=clone(model._revision?.snapshot?.project||st.projects?.byId?.[pid]||{});
@@ -2479,6 +2493,8 @@ var CWS = window.CWS;</script>
             resources:clone(st.resources||{}),
             departments:clone(st.departments||{}),
             calendar:clone(model._revision?.snapshot?.calendar||st.settings?.calendar||{}),
+            preferences:{ganttHighlightWeekends:st.settings?.preferences?.ganttHighlightWeekends!==false},
+            nonWorkingDates:days.filter(date=>isNonWorkingIso(st,date,model._revision?.snapshot?.calendar)),
             dependencies,
             meta:{
               marker:"CWS_GANTT_PRINT_SOURCE_V145_SSOT",
@@ -2497,17 +2513,19 @@ var CWS = window.CWS;</script>
     installBwsPrintSource();
     function timelineRange(rows,st,pid){
       const anchor=toIso(firstProjectStart(st,pid))||toIso(new Date());
-      const dates=rows.flatMap(x=>[x.sc?.start,x.sc?.end]).map(toIso).filter(iso=>iso&&Math.abs(dayDiff(anchor,iso))<=MAX_DATE_SCAN_DAYS).sort();
-      const min=dates[0]||anchor,max=dates.at(-1)||anchor;
-      const start=UI.printMode?addDays(min,-3):UI.anchorDate||startOfWeek(min);
-      const base=UI.zoom==="day"?14:UI.zoom==="month"?120:42;
-      return {start,days:Math.min(MAX_SCREEN_TIMELINE_DAYS,Math.max(base,dayDiff(start,max)+8))};
+      const dates=rows.filter(item=>item.row?.type!=="summary"&&item.row?.type!=="phase").flatMap(item=>[item.sc?.start,item.sc?.end]).map(toIso).filter(Boolean).sort();
+      const first=dates[0]||anchor,last=dates.at(-1)||anchor;
+      const start=addDays(first,-14),end=addDays(last,14);
+      return {start,end,days:dayDiff(start,end)+1,firstTask:first,lastTask:last};
     }
-    function pxPerDay(){
-      if(UI.printMode) return Number(UI.printDayW||12);
+    function calculateDayWidth(range=UI._timelineRange){
       const panel=Math.max(200,Math.min(Number(UI.panelWidth)||Math.min(520,innerWidth*.42),innerWidth*.75));
       const available=Math.max(280,($("#boardWrap")?.clientWidth||innerWidth-32)-(UI.view==="both"?panel+5:0)-1);
-      return Math.max(UI.zoom==="day"?40:UI.zoom==="month"?6:15,available/(UI.zoom==="day"?14:UI.zoom==="month"?120:42));
+      const target=UI.zoom==="day"?14:UI.zoom==="month"?120:42;
+      return Math.max(UI.zoom==="day"?40:UI.zoom==="month"?6:15,available/Math.min(Math.max(1,range?.days||target),target));
+    }
+    function pxPerDay(){
+      return UI.printMode?Number(UI.printDayW||12):Number(UI._scaleDayWidth)||calculateDayWidth();
     }
     function targetPrintWidth(printLeftW=0){
       if(UI.printMode) return Math.max(820, 1500-Math.max(0,Number(printLeftW)||0));
@@ -2518,7 +2536,7 @@ var CWS = window.CWS;</script>
       UI.printDayW=Math.max(1.5, Math.min(18, Number(((target-2)/Math.max(1,range.days)).toFixed(3))));
       document.documentElement.style.setProperty("--dayW", UI.printDayW+"px");
     }
-    function extendRangeForViewport(range,leftW){ if(UI.printMode||UI.view==="table") return range; const wrap=$("#boardWrap"); const w=pxPerDay(); const visible=Math.max(0,(wrap?.clientWidth||0)-(UI.view==="both"?leftW:0)-2); const minDays=Math.ceil(visible/w); return minDays>range.days ? {...range, days:minDays} : range; }
+    function extendRangeForViewport(range){return range;}
     function buildTimeline(range){
       const w=pxPerDay(); document.documentElement.style.setProperty("--dayW",w+"px");
       const days=Array.from({length:range.days},(_,i)=>addDays(range.start,i));
@@ -2533,10 +2551,13 @@ var CWS = window.CWS;</script>
         return result.map(g=>`<div class="tl-cell" title="${esc(g.label)}" style="grid-column:span ${g.count}">${g.count*w<(kind==="month"?60:25)?"":esc(g.label)}</div>`).join("");
       };
       const st=state(),today=toIso(new Date());
-      const dayHtml=days.map(iso=>{const d=parseDate(iso);return `<div class="tl-cell day ${isNonWorkingIso(st,iso)?"nonwork":""} ${iso===today?"today":""}" data-iso="${esc(iso)}">${UI.zoom==="day"||UI.printMode?d.toLocaleDateString("nl-NL",{weekday:"short",timeZone:"UTC"})+" ":""}${pad(d.getUTCDate())}</div>`;}).join("");
+      const dayHtml=days.map(iso=>{const d=parseDate(iso);return `<div class="tl-cell day ${isWeekendIso(iso)&&st.settings?.preferences?.ganttHighlightWeekends!==false?"weekend":""} ${isNonWorkingIso(st,iso)?"nonwork":""} ${d.getUTCDay()===1?"week-start":""} ${iso===today?"today":""}" data-iso="${esc(iso)}" title="${esc(d.toLocaleDateString("nl-NL",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}))}">${UI.zoom==="day"||UI.printMode?d.toLocaleDateString("nl-NL",{weekday:"short",timeZone:"UTC"})+" ":""}${pad(d.getUTCDate())}</div>`;}).join("");
       const row=html=>`<div class="tl-row" style="grid-template-columns:repeat(${days.length},${w}px)">${html}</div>`;
       const timeline=$("#timeline");timeline.style.width=days.length*w+"px";timeline.classList.toggle("r02-month",UI.zoom==="month"&&!UI.printMode);
       timeline.innerHTML=row(groups("month"))+row(groups("week"))+(UI.zoom!=="month"||UI.printMode?row(dayHtml):"");
+      timeline.dataset.rangeStart=range.start;timeline.dataset.rangeEnd=range.end;timeline.dataset.dayWidth=String(w);
+      const bottom=$("#timelineBottom");
+      if(bottom){bottom.classList.toggle("r02-month",UI.zoom==="month"&&!UI.printMode);bottom.style.width=days.length*w+"px";bottom.innerHTML=timeline.innerHTML;bottom.dataset.rangeStart=range.start;bottom.dataset.rangeEnd=range.end;bottom.dataset.dayWidth=String(w);}
       return days;
     }
     function v53TimelineCellSpan(el){
@@ -2625,8 +2646,26 @@ var CWS = window.CWS;</script>
         if(mobileDept.innerHTML!==next) mobileDept.innerHTML=next;
         mobileDept.value=UI.dept||"";
       }
-      $$("[data-mobile-zoom]").forEach(b=>b.classList.toggle("active", b.dataset.mobileZoom===UI.zoom));
-      $$("[data-mobile-view]").forEach(b=>b.classList.toggle("active", b.dataset.mobileView===UI.view));
+      $$("[data-mobile-zoom]").forEach(b=>{const active=b.dataset.mobileZoom===UI.zoom;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});
+      $$("[data-mobile-view]").forEach(b=>{const active=b.dataset.mobileView===UI.mobileView;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});
+      document.body.dataset.mobileGanttView=UI.mobileView;
+    }
+    function renderMobileGanttList(rows,model){
+      const host=$("#mobileGanttList"),scrollTop=host.scrollTop;
+      host.innerHTML=rows.length?rows.map(({row,sc})=>{
+        const summary=row.type==="summary",selected=UI.selectedRows.has(row.id),hours=displayHours(row).toLocaleString("nl-NL",{maximumFractionDigits:2});
+        const compact=iso=>toNL(iso).slice(0,5)||"—";
+        return `<article class="mobile-gantt-card ${summary?"summary":""} ${selected?"selected":""}" data-mobile-row="${esc(row.id)}" aria-selected="${selected}"><div class="mobile-gantt-card-head"><input type="checkbox" data-mobile-select="${esc(row.id)}" aria-label="Selecteer ${esc(row.name||row.id)}" ${selected?"checked":""}>${summary?`<button class="mobile-gantt-collapse" data-mobile-collapse="${esc(row.id)}" aria-label="${UI.collapsed.has(row.id)?"Uitklappen":"Inklappen"} ${esc(row.name||row.id)}" aria-expanded="${!UI.collapsed.has(row.id)}">${UI.collapsed.has(row.id)?"▸":"▾"}</button>`:""}<button class="mobile-gantt-open" data-mobile-open="${esc(row.id)}">${esc(row._displayNo||"")} ${esc(row.name||row.id)}</button><button class="mobile-gantt-row-menu" data-mobile-menu="${esc(row.id)}" aria-label="Acties voor ${esc(row.name||row.id)}">⋯</button></div><p title="${esc(toNL(sc.start))} tot ${esc(toNL(sc.end))}">${compact(sc.start)} → ${compact(sc.end)} · ${hours} u${row.milestone?" · Mijlpaal":""}${row.locked?" · Vergrendeld":""}</p></article>`;
+      }).join(""):'<p class="mobile-gantt-empty">Geen taken binnen deze selectie.</p>';
+      host.scrollTop=UI._restoreMobileScroll??scrollTop;UI._restoreMobileScroll=null;
+      const revision=$("#mobileGanttRevision");revision.hidden=!model._revision;
+      revision.querySelector("span").textContent=model._revision?`Revisie ${model._revision.revNo||""} · alleen lezen`:"";
+    }
+    function toggleMobileGanttActions(open){
+      const active=typeof open==="boolean"?open:!document.body.classList.contains("mobile-gantt-actions-open");
+      document.body.classList.toggle("mobile-gantt-actions-open",active);
+      $("#mobileGanttMore").setAttribute("aria-expanded",String(active));
+      $("#mobileGanttMore").textContent=active?"×":"⋯";
     }
     function renderTemplateSelect(st,pid){
       const sel=$("#templateSel"); if(!sel) return;
@@ -2709,17 +2748,17 @@ var CWS = window.CWS;</script>
       return document.body?.classList?.contains("is-mobile") || vp.startsWith("mobile") || parentMobile || window.innerWidth<=430;
     }
     function queueMobileChartStart(){
-      if(!isMobileFrame() || UI.view==="table") return;
+      if(!isMobileFrame() || UI.mobileView!=="timeline" || UI.printMode) return;
       const wrap=$("#boardWrap");
       if(!wrap) return;
-      const key=[currentProjectId(),UI.zoom,UI.view,wrap.clientWidth].join("|");
+      const key=[currentProjectId(),UI.zoom,UI.mobileView,wrap.clientWidth].join("|");
       if(UI._mobileChartStartKey===key) return;
       UI._mobileChartStartKey=key;
       const apply=()=>{
-        if(!isMobileFrame() || UI.view==="table") return;
-        const table=$(".table-pane");
-        const tableW=Math.round(table?.getBoundingClientRect?.().width || 236);
-        const target=Math.max(0,Math.min(wrap.scrollWidth-wrap.clientWidth,tableW+8));
+        if(!isMobileFrame() || UI.mobileView!=="timeline" || UI.printMode) return;
+        const starts=$$("#lanes .bar").map(bar=>parseFloat(bar.style.left)).filter(Number.isFinite);
+        const first=starts.length?Math.min(...starts):0;
+        const target=Math.max(0,Math.min(wrap.scrollWidth-wrap.clientWidth,first-2*pxPerDay()));
         if(Math.abs(wrap.scrollLeft-target)>8) wrap.scrollLeft=target;
       };
       apply();
@@ -2769,7 +2808,7 @@ var CWS = window.CWS;</script>
         wrap.scrollTop+=dy;
         if(table.scrollLeft!==beforeX || wrap.scrollTop!==beforeY) event.preventDefault();
       },{passive:false});
-      window.addEventListener("resize",sizeGanttScrollViewport,{passive:true});
+      window.addEventListener("resize",()=>{sizeGanttScrollViewport();if(UI.drag)return;cancelAnimationFrame(UI._resizeFrame||0);UI._resizeFrame=requestAnimationFrame(()=>render());},{passive:true});
       if(typeof ResizeObserver!=="undefined"){
         const observer=new ResizeObserver(()=>{
           sizeGanttScrollViewport();
@@ -2797,13 +2836,15 @@ var CWS = window.CWS;</script>
         UI.lastSelectedRow=null;UI.revisionId=null;UI.anchorDate=null;UI._restoreScroll=null;
       }
       UI.projectId=pid;
-      if(!pid){ updateButtons(); UI._syncRowLayout=null; $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML='<div class="empty">Geen projecten beschikbaar.</div>'; return; }
+      if(!pid){ $("#mobileGanttList").innerHTML='<p class="mobile-gantt-empty">Geen projecten beschikbaar.</p>';$("#mobileGanttRevision").hidden=true;updateButtons(); UI._syncRowLayout=null; $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML="";$("#timelineBottom").innerHTML="";$("#ganttCalendarFoot").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML='<div class="empty">Geen projecten beschikbaar.</div>'; return; }
       const liveModel=modelForRender(pid, st);
+      const searchTaskId=consumeGlobalTaskTarget(st,pid,liveModel);
       const model=activeModelForRender(liveModel);
       UI._hoursModel=model; UI._hoursCache=null; UI._revisionCalendar=model._revision?.snapshot?.calendar||null;
       const scheduleMap=effectiveScheduleMap(model,st);
       const rows=filteredRows(model,scheduleMap);
       const rowNumbers=hierarchyNumbers(model); rows.forEach(x=>{ x.row._displayNo=rowNumbers.get(x.row.id)||""; });
+      renderMobileGanttList(rows,model);
       const printLeftW=renderPrintTaskTable(rows);
       const cids=UI.showCritical?criticalIds(model):new Set();
       const cols=visibleColumns();
@@ -2813,13 +2854,16 @@ var CWS = window.CWS;</script>
       document.documentElement.style.setProperty("--gantt-panel-w",panelWidth+"px");
       document.documentElement.style.setProperty("--leftW", leftW+"px");
       $("#ganttTable").style.width=leftW+"px";
-      let range=timelineRange(rows,st,pid);
+      let range=timelineRange(model.rows.map(row=>({row,sc:scheduleMap[row.id]||{}})),st,pid);
+      UI._timelineRange=range;UI._scaleDayWidth=calculateDayWidth(range);
       if(UI.printMode) setPrintDayWidth(range,printLeftW); else { UI.printDayW=null; range=extendRangeForViewport(range,panelWidth); }
       UI.originStart=range.start;
       updatePrintHeader(model, range);
       const days=buildTimeline(range);
-      const dayGridLineHtml=days.map((iso,i)=>`<span class="day-grid-line" style="left:${i*pxPerDay()}px"></span>`).join("");
-      const nonWorkShadeHtml=days.map((iso,i)=>isNonWorkingIso(st,iso)?`<span class="nonwork-shade" style="left:${i*pxPerDay()}px;width:${pxPerDay()}px"></span>`:"").join("");
+      const dayGridLineHtml=[...days,addDays(range.end,1)].map((iso,i)=>`<span class="day-grid-line ${parseDate(iso).getUTCDay()===1?"week-grid-line":""}" data-iso="${iso}" style="left:${i*pxPerDay()}px"></span>`).join("");
+      const nonWorkShadeHtml=days.map((iso,i)=>isNonWorkingIso(st,iso)?`<span class="nonwork-shade" data-iso="${iso}" style="left:${i*pxPerDay()}px;width:${pxPerDay()}px"></span>`:"").join("");
+      const weekendShadeHtml=st.settings?.preferences?.ganttHighlightWeekends===false?"":days.map((iso,i)=>isWeekendIso(iso)?`<span class="weekend-shade" data-iso="${iso}" style="left:${i*pxPerDay()}px;width:${pxPerDay()}px"></span>`:"").join("");
+      const gridHtml=`<div class="gantt-grid" aria-hidden="true">${weekendShadeHtml}${nonWorkShadeHtml}${dayGridLineHtml}</div>`;
       $("#ganttHead").innerHTML=cols.map((c,i)=>`<th draggable="true" data-col="${c.id}" style="width:${widths[i]}px">${esc(c.label)} <span class="smallmuted" title="Sleep kolom">↔</span></th>`).join("");
       $("#tableRows").innerHTML=rows.map(({row,index,sc})=>{
         const indent=Math.max(0,Number(row.level||0))*18;
@@ -2827,12 +2871,14 @@ var CWS = window.CWS;</script>
         const isMulti = UI.selectedRows?.has?.(row.id);
         return `<tr draggable="true" data-id="${esc(row.id)}" class="${row.id===UI.selected?"selected":""} ${isMulti?"multi-selected":""} ${row.type==="summary"?"summary":""}">${tds}</tr>`;
       }).join("");
+      $("#tableRows").insertAdjacentHTML("beforeend",`<tr class="gantt-empty-row" aria-hidden="true">${cols.map((c,i)=>`<td style="width:${widths[i]}px"></td>`).join("")}</tr>`);
+      $("#ganttCalendarFoot").innerHTML=`<tr><td colspan="${cols.length}" class="gantt-calendar-spacer"></td></tr>`;
       const chartW=days.length*pxPerDay();
       $("#chartPane").style.width=chartW+"px";
       $("#chartPane").style.minWidth=chartW+"px";
       $("#lanes").style.width=chartW+"px";
       $("#lanes").style.minWidth=chartW+"px";
-      $("#lanes").innerHTML=rows.map(({row,index,sc})=>{
+      $("#lanes").innerHTML=gridHtml+rows.map(({row,index,sc})=>{
         const geom=continuousBarGeometry(row, sc, range, st);
         const firstLeft=geom.left;
         const lastRight=geom.left+geom.width;
@@ -2865,14 +2911,15 @@ var CWS = window.CWS;</script>
           barHtml=`<div class="bar bar-continuous-task ${row.locked?"locked":""} ${isCritical?"critical":""} ${row.id===UI.selected?"selected":""} ${multiCls}" data-id="${esc(row.id)}" data-start="${esc(geom.start||"")}" data-end="${esc(geom.end||"")}" data-v65-continuous-task="1" data-v66-continuous-geometry="1" style="left:${barLeft}px;width:${barW}px;background:${esc(colorHex(row.colorKey))}"><span class="handle left"></span><span class="bar-progress ${Number(row.progress||0)>=100?"done":""}" style="width:${Math.max(0,Math.min(100,Number(row.progress||0)||0))}%"></span><span class="bar-label" title="${esc(title + (row.feedback||row.why?` | Terugkoppeling: ${row.feedback||row.why}`:""))}">${esc(insideText)}</span>${(row.feedback||row.why)?`<span class="bar-feedback-dot" title="${esc(row.feedback||row.why)}">i</span>`:""}<span class="handle right"></span></div>`;
         }
         if(!geom.visible)barHtml="";
-        return `<div class="lane ${row.type==="summary"?"summary-lane":""}" data-id="${esc(row.id)}">${dayGridLineHtml}${nonWorkShadeHtml}${base}${beforeHtml}${barHtml}${afterHtml}</div>`;
+        return `<div class="lane ${row.type==="summary"?"summary-lane":""}" data-id="${esc(row.id)}">${base}${beforeHtml}${barHtml}${afterHtml}</div>`;
       }).join("");
+      $("#lanes").insertAdjacentHTML("beforeend",'<div class="lane gantt-empty-row" aria-hidden="true"></div>');
       const today=toIso(new Date()), todayX=dayDiff(range.start,today)*pxPerDay();
       const tl=$("#todayLine");
       if(tl){ tl.style.display=(todayX>=0&&todayX<=chartW)?"block":"none"; tl.style.left=todayX+"px"; }
       $("#board").className="board "+(UI.view==="table"?"table-only":UI.view==="diagram"?"diagram-only":"");
       UI._syncRowLayout=()=>{
-        const rowMetrics=syncGanttRowHeights(rows.length);
+        const rowMetrics=syncGanttRowHeights(rows.length+1);
         if(tl) tl.style.height=`calc(var(--headH) + ${rowMetrics.totalHeight}px)`;
         drawDeps(model,rows,range,rowMetrics);
       };
@@ -2881,7 +2928,7 @@ var CWS = window.CWS;</script>
       const p=st.projects?.byId?.[pid]||{};
       const totalHours=model.rows.filter(r=>r.type!=="summary").reduce((n,r)=>n+displayHours(r),0);
       $("#metaLine").innerHTML=`<span>${esc(p.nr||p.id)} · ${rows.length} regels · ${totalHours.toLocaleString("nl-NL",{maximumFractionDigits:2})} u</span><span>Scheidingslijn slepen · Muiswiel: verticaal · Shift + wiel: tijd · Ctrl/Cmd + klik: selectie</span>`;
-      $("#r02Range").textContent=`${toNL(range.start)} – ${toNL(addDays(range.start,UI.zoom==="day"?13:UI.zoom==="week"?41:119))}`;
+      $("#r02Range").textContent=`${toNL(range.start)} – ${toNL(range.end)}`;
       $("#r02RevisionState").textContent=model._revision?`Revisie ${model._revision.revNo||""} · alleen lezen`:"Live planning";
       if(UI.criticalAnalysis?.errors?.length && UI.showCritical) $("#r02RevisionState").textContent="Afhankelijkheden controleren";
 
@@ -2897,6 +2944,12 @@ var CWS = window.CWS;</script>
       if(UI._lastPublishedRevision!==UI.revisionId){UI._lastPublishedRevision=UI.revisionId;try{window.parent.dispatchEvent(new window.parent.CustomEvent("cws:gantt-viewchange",{detail:{revisionId:UI.revisionId,projectId:UI.projectId}}));}catch(_e){}}
       sizeGanttScrollViewport();
       if(UI._restoreScroll){const position=UI._restoreScroll;UI._restoreScroll=null;$("#boardWrap").scrollLeft=Number(position.x)||0;$("#boardWrap").scrollTop=Number(position.y)||0;$(".table-pane").scrollLeft=Number(position.tableX)||0;}
+      if(searchTaskId){
+        const row=$$("#tableRows tr").find(node=>node.dataset.id===String(searchTaskId));
+        row?.scrollIntoView({block:"nearest",inline:"nearest"});
+        const schedule=scheduleMap[searchTaskId];if(schedule?.start)$("#boardWrap").scrollLeft=Math.max(0,xFor(schedule.start,range)-80);
+        if(window.innerWidth<=900)$$("#mobileGanttList [data-mobile-row]").find(node=>node.dataset.mobileRow===String(searchTaskId))?.scrollIntoView({block:"nearest"});
+      }
       saveR02Preferences();
     }
     function renderLegend(rows){
@@ -2963,7 +3016,7 @@ var CWS = window.CWS;</script>
       }).join(",");
     }
     function deleteRow(rowId){ if(!assertLiveMode()) return; 
-      const pid=currentProjectId(), model=getModel(pid);
+      const pid=currentProjectId(), model=modelForRender(pid);
       const [a,b]=blockRange(model,rowId);
       if(a<0) return;
       const row=model.rows[a];
@@ -2980,7 +3033,7 @@ var CWS = window.CWS;</script>
       render();
     }
     function duplicateRow(rowId){ if(!assertLiveMode()) return; 
-      const pid=currentProjectId(), model=getModel(pid);
+      const pid=currentProjectId(), model=modelForRender(pid);
       const [a,b]=blockRange(model,rowId);
       if(a<0) return;
       const source=model.rows.slice(a,b+1);
@@ -3013,7 +3066,7 @@ var CWS = window.CWS;</script>
       render();
     }
     function addTask(){ if(!assertLiveMode()) return; 
-      const pid=currentProjectId(), model=getModel(pid), st=state();
+      const pid=currentProjectId(), model=modelForRender(pid), st=state();
       let insertAt=model.rows.length;
       let level=1, parent="", dept=departments(st)[0]?.id || departments(st)[0]?.name || "Engineering";
       let start=firstProjectStart(st,pid), pred="";
@@ -3051,7 +3104,7 @@ var CWS = window.CWS;</script>
       render();
       setTimeout(()=>openEdit(id),80);
     }
-    function updateButtons(){ $$('[data-zoom]').forEach(b=>b.classList.toggle('active',b.dataset.zoom===UI.zoom)); $$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===UI.view)); $('#depsBtn').classList.toggle('active',UI.showDeps);$('#depsBtn').setAttribute('aria-pressed',String(UI.showDeps)); $('#criticalBtn').classList.toggle('active',UI.showCritical);$('#criticalBtn').setAttribute('aria-pressed',String(UI.showCritical)); $('#baselineBtn').classList.toggle('active',UI.showBaseline);$('#baselineBtn').setAttribute('aria-pressed',String(UI.showBaseline)); $('#undoBtn').disabled=!!UI.revisionId||!canEditPlanning()||!(CWS?.canUndo?.()); $('#redoBtn').disabled=!!UI.revisionId||!canEditPlanning()||!(CWS?.canRedo?.()); ['generateBtn','templateSel','addPhaseBtn','addTaskBtn','mobileAddTask','r02Milestone','recalcBtn','setBaselineBtn','indentBtn','outdentBtn','saveRevisionBtn'].forEach(id=>{ const el=$('#'+id); if(el) el.disabled=!currentProjectId()||!!UI.revisionId||!canEditPlanning(); }); document.querySelectorAll("[data-trigger]").forEach(button=>button.disabled=!!document.getElementById(button.dataset.trigger)?.disabled); const live=$('#liveBtn'); if(live) live.classList.toggle('hidden',!UI.revisionId); updateBulkUi(); }
+    function updateButtons(){ $$('[data-zoom]').forEach(b=>b.classList.toggle('active',b.dataset.zoom===UI.zoom)); $$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===UI.view)); $('#depsBtn').classList.toggle('active',UI.showDeps);$('#depsBtn').setAttribute('aria-pressed',String(UI.showDeps)); $('#criticalBtn').classList.toggle('active',UI.showCritical);$('#criticalBtn').setAttribute('aria-pressed',String(UI.showCritical)); $('#baselineBtn').classList.toggle('active',UI.showBaseline);$('#baselineBtn').setAttribute('aria-pressed',String(UI.showBaseline)); $('#undoBtn').disabled=!!UI.revisionId||!canEditPlanning()||!(CWS?.canUndo?.({projectId:currentProjectId()})); $('#redoBtn').disabled=!!UI.revisionId||!canEditPlanning()||!(CWS?.canRedo?.({projectId:currentProjectId()})); ['generateBtn','templateSel','addPhaseBtn','addTaskBtn','mobileAddTask','r02Milestone','recalcBtn','setBaselineBtn','indentBtn','outdentBtn','saveRevisionBtn'].forEach(id=>{ const el=$('#'+id); if(el) el.disabled=!currentProjectId()||!!UI.revisionId||!canEditPlanning(); }); document.querySelectorAll("[data-trigger]").forEach(button=>button.disabled=!!document.getElementById(button.dataset.trigger)?.disabled); const live=$('#liveBtn'); if(live) live.classList.toggle('hidden',!UI.revisionId); updateBulkUi(); }
     function updateRow(model,rowId,patch){ if(!assertLiveMode()) return; const row=model.rows.find(r=>r.id===rowId); if(!row) return; Object.assign(row,patch); saveModel(currentProjectId(),model); render(); }
     function saveModelNoRender(pid, model, msg="Opgeslagen"){ saveModel(pid,model,msg); }
     function scheduleRenderAfterInput(delay=220){ clearTimeout(UI.inputRenderTimer); UI.inputRenderTimer=setTimeout(()=>render(),delay); }
@@ -3071,6 +3124,10 @@ var CWS = window.CWS;</script>
         tr.classList.toggle("multi-selected", active);
         tr.classList.toggle("selected", tr.dataset.id===UI.selected || active);
         const checkbox=tr.querySelector(".r02-row-select"); if(checkbox) checkbox.checked=active;
+      });
+      $$("#mobileGanttList [data-mobile-row]").forEach(card=>{
+        const active=selected.has(card.dataset.mobileRow);card.classList.toggle("selected",active);card.setAttribute("aria-selected",String(active));
+        const checkbox=card.querySelector("[data-mobile-select]");if(checkbox)checkbox.checked=active;
       });
       $$(".bar").forEach(b=>{
         const active = selected.has(b.dataset.id);
@@ -3118,7 +3175,7 @@ var CWS = window.CWS;</script>
       if(!assertLiveMode()) return;
       const ids = selectedRowIds();
       if(!ids.length){ toast("Selecteer eerst een of meer taken/fases","warn"); return; }
-      const pid=currentProjectId(), model=getModel(pid);
+      const pid=currentProjectId(), model=modelForRender(pid);
       const selected = new Set(ids);
       let affected = 0;
       model.rows.forEach((row,index)=>{
@@ -3134,7 +3191,7 @@ var CWS = window.CWS;</script>
       if(!assertLiveMode()) return;
       const ids = selectedRowIds();
       if(!ids.length) return;
-      const pid=currentProjectId(), model=getModel(pid);
+      const pid=currentProjectId(), model=modelForRender(pid);
       const ranges = [];
       ids.forEach(id=>{ const [a,b]=blockRange(model,id); if(a>=0) ranges.push([a,b,model.rows[a]]); });
       ranges.sort((x,y)=>x[0]-y[0]);
@@ -3197,7 +3254,7 @@ var CWS = window.CWS;</script>
       });
     }
     function wireRows(model,pid){
-      $$("#tableRows tr").forEach(tr=>{
+      $$("#tableRows tr[data-id]").forEach(tr=>{
         const rowId=tr.dataset.id;
         tr.addEventListener("dragstart",e=>{ if(e.target && ["INPUT","SELECT","OPTION","BUTTON","TEXTAREA"].includes(e.target.tagName)) { e.preventDefault(); return; } e.dataTransfer.setData("text/plain", rowId); e.dataTransfer.effectAllowed="move"; });
         tr.addEventListener("dragover",e=>{ e.preventDefault(); e.dataTransfer.dropEffect="move"; });
@@ -3232,9 +3289,10 @@ var CWS = window.CWS;</script>
         tr.addEventListener("contextmenu",e=>{ if(e.target.closest("input:not(.r02-row-select),textarea,select")) return; showGanttContextMenu(e,rowId,"row"); });
         tr.addEventListener("click",e=>{selectRow(model,rowId,e);});
         tr.addEventListener("dblclick",(e)=>{
-          if(e.target && ["SELECT","OPTION"].includes(e.target.tagName)) return;
+          if(e.target && (["SELECT","OPTION"].includes(e.target.tagName)||e.target.closest(".cws-color-picker"))) return;
           openEdit(rowId);
         });
+        tr.querySelectorAll("select.dept-select").forEach(enhanceDepartmentSelect);
         tr.querySelectorAll("select.color-select").forEach(sel=>{
           setColorPickerPreview(sel);
           sel.addEventListener("input",()=>setColorPickerPreview(sel));
@@ -3370,6 +3428,7 @@ var CWS = window.CWS;</script>
             ...immutableRef,
             handle,
             startX:e.clientX,
+            startScrollLeft:$("#boardWrap").scrollLeft,
             dayWidth:pxPerDay(),
             pointerId:e.pointerId,
             originalSchedule:Object.freeze({...baseSc, workdays:originalDuration}),
@@ -3393,7 +3452,7 @@ var CWS = window.CWS;</script>
     window.addEventListener("pointermove",e=>{
       const drag=UI.drag;
       if(!drag || e.pointerId!==drag.pointerId) return;
-      const delta=Math.round((e.clientX-drag.startX)/drag.dayWidth);
+      const delta=Math.round((e.clientX-drag.startX+$("#boardWrap").scrollLeft-drag.startScrollLeft)/drag.dayWidth);
       const movedPx=Math.abs(e.clientX-drag.startX);
       if(movedPx > GANTT_POINTER_MOVE_THRESHOLD_PX){
         UI._lastPointerMoved = true;
@@ -3427,6 +3486,7 @@ var CWS = window.CWS;</script>
           bar.dataset.start=geom.start||"";
           bar.dataset.end=geom.end||"";
           bar.classList.add("drag-preview");
+          if(UI.showDeps)UI._drawDependencyPreview?.();
         }
       });
       e.preventDefault();
@@ -3452,7 +3512,8 @@ var CWS = window.CWS;</script>
           }
         }catch(_e){}
         if(cancelled || UI.revisionId || !drag.tempSchedule || !drag.moved) return;
-        const model=getModel(drag.projectId);
+        if(drag.tempSchedule.start===drag.originalStart&&drag.tempSchedule.end===drag.originalEnd)return;
+        const model=modelForRender(drag.projectId);
         const row=model.rows.find(item=>item.id===drag.rowId);
         if(!row || row.locked || row.type==="summary") return;
         const normalized={...drag.tempSchedule};
@@ -3504,72 +3565,69 @@ var CWS = window.CWS;</script>
     // const geom=continuousBarGeometry(row,sc,{start:UI.originStart,days:9999},st)
     // bar.dataset.tmpStart; saveModel(pid,model,"Balk bijgewerkt op werkbare dagen")
     function drawDeps(model,rows,range,rowMetrics=null){
-      const svg=$("#depSvg"); svg.innerHTML="";
-      if(!UI.showDeps) return;
-      const metrics=rowMetrics||measureGanttRowMetrics(rows.length);
-      const rowIndex=new Map(rows.map((x,i)=>[x.row.id,i]));
-      const w=pxPerDay();
-      const width=Math.max(900,(range.days*w));
-      svg.setAttribute("width",width);
-      svg.setAttribute("height",metrics.totalHeight);
+      const svg=$("#depSvg");svg.innerHTML="";UI._dependencyRoutes=[];UI._drawDependencyPreview=null;
+      if(!UI.showDeps||!window.CWS_GanttDependencyRouting?.route)return;
+      const metrics=rowMetrics||measureGanttRowMetrics(rows.length+1),width=range.days*pxPerDay();
+      svg.setAttribute("width",width);svg.setAttribute("height",metrics.totalHeight);
       svg.setAttribute("viewBox",`0 0 ${width} ${metrics.totalHeight}`);
-      svg.style.zIndex="14";
-      const defs=document.createElementNS("http://www.w3.org/2000/svg","defs");
-      const marker=document.createElementNS("http://www.w3.org/2000/svg","marker");
-      marker.setAttribute("id","depArrow");
-      marker.setAttribute("viewBox","0 0 10 10");
-      marker.setAttribute("refX","9");
-      marker.setAttribute("refY","5");
-      marker.setAttribute("markerWidth",UI.printMode?"4.6":"7.5");
-      marker.setAttribute("markerHeight",UI.printMode?"4.6":"7.5");
-      marker.setAttribute("orient","auto");
-      const mp=document.createElementNS("http://www.w3.org/2000/svg","path");
-      mp.setAttribute("d","M 0 0 L 10 5 L 0 10 z");
-      mp.setAttribute("fill","#334155");
-      marker.appendChild(mp); defs.appendChild(marker); svg.appendChild(defs);
-      const sourceGap = UI.printMode ? Math.max(2,w*.14) : Math.max(5,w*.18);
-      const targetGap = UI.printMode ? Math.max(3,w*.34) : Math.max(10,w*.46);
-      const minElbow = UI.printMode ? Math.max(8,w*.62) : Math.max(22,w*.95);
-      const effectiveMap=effectiveScheduleMap(model,state());
-      model.rows.forEach(row=>{
-        const i=rowIndex.get(row.id); if(i==null) return;
-        parsePred(row.predecessor).forEach(p=>{
-          const pi=rowIndex.get(p.id); if(pi==null) return;
-          const predSc=effectiveMap[p.id]||model.sched[p.id]||summarySchedule(model,model.rows.findIndex(r=>r.id===p.id));
-          const sc=effectiveMap[row.id]||model.sched[row.id]||summarySchedule(model,model.rows.findIndex(r=>r.id===row.id));
-          if(!predSc?.end||!sc?.start) return;
-          const predRow=model.rows.find(r=>r.id===p.id);
-          const sourceFinish=p.type[0]==="F",targetFinish=p.type[1]==="F";
-          const edgeX=(schedule,finish,milestone)=>xFor(finish?schedule.end:schedule.start,range)+(milestone?w/2:finish?w:0);
-          const x1=edgeX(predSc,sourceFinish,!!predRow?.milestone),xEnd=edgeX(sc,targetFinish,!!row.milestone);
-          const y1=metrics.centers[pi]??(pi*metrics.fallback+metrics.fallback/2),y2=metrics.centers[i]??(i*metrics.fallback+metrics.fallback/2);
-          const exit=x1+(sourceFinish?8:-8),entry=xEnd+(targetFinish?8:-8);
-          const midY=y2>y1?y2-metrics.fallback/2+2:y2+metrics.fallback/2-2;
-          const d=`M ${x1} ${y1} H ${exit} V ${midY} H ${entry} V ${y2} H ${xEnd}`;
-          const halo=document.createElementNS("http://www.w3.org/2000/svg","path");
-          halo.setAttribute("class","dep-halo");
-          halo.setAttribute("d",d); halo.setAttribute("fill","none"); halo.setAttribute("stroke","#fff"); halo.setAttribute("stroke-width",UI.printMode?"1.05":"4.8"); halo.setAttribute("stroke-linejoin","round"); halo.setAttribute("stroke-linecap","round"); halo.setAttribute("vector-effect","non-scaling-stroke");
-          svg.appendChild(halo);
-          const path=document.createElementNS("http://www.w3.org/2000/svg","path");
-          path.setAttribute("class","dep-line");
-          path.dataset.relation=p.type; path.dataset.from=p.id; path.dataset.to=row.id;
-          const title=document.createElementNS("http://www.w3.org/2000/svg","title");title.textContent=`${p.type}${p.lag?" "+p.lag+" werkdagen":""}`;path.appendChild(title);
-          path.setAttribute("d",d);
-          path.setAttribute("fill","none");
-          path.setAttribute("stroke","#334155");
-          path.setAttribute("stroke-width",UI.printMode?"0.52":"2.15");
-          path.setAttribute("stroke-linejoin","round");
-          path.setAttribute("stroke-linecap","round");
-          path.setAttribute("marker-end","url(#depArrow)");
-          path.setAttribute("vector-effect","non-scaling-stroke");
-          svg.appendChild(path);
-        });
+      svg.style.setProperty("width",`${width}px`,"important");svg.style.setProperty("height",`${metrics.totalHeight}px`,"important");
+      const nodeFor=(row,schedule,index)=>{
+        const geom=continuousBarGeometry(row,schedule,range);
+        if(!geom.visible)return null;
+        const centerY=metrics.centers[index]??index*metrics.fallback+metrics.fallback/2;
+        const left=row.milestone?xFor(schedule.start,range)+pxPerDay()/2-6:geom.left;
+        const height=row.milestone?12:row.type==='summary'?8:18;
+        return {id:String(row.id),left,right:left+(row.milestone?12:geom.width),top:centerY-height/2,bottom:centerY+height/2,centerY};
+      };
+      const nodes=rows.map(({row,sc},index)=>nodeFor(row,UI.drag?.rowId===row.id&&UI.drag.previewSchedule?UI.drag.previewSchedule:sc,index)).filter(Boolean);
+      const nodeIndex=new Map(nodes.map((node,index)=>[node.id,index]));
+      const rowIndex=new Map(rows.map((item,index)=>[String(item.row.id),index]));
+      const ids=new Set(nodes.map(node=>node.id));
+      const edges=rows.flatMap(({row})=>parsePred(row.predecessor).map(pred=>({from:String(pred.id),to:String(row.id),type:pred.type,lag:pred.lag||0}))).filter(edge=>ids.has(edge.from)&&ids.has(edge.to));
+      const routes=window.CWS_GanttDependencyRouting.route(nodes,edges,{gap:8,rowGap:8});
+      UI._dependencyRoutes=routes;
+      const ns="http://www.w3.org/2000/svg",defs=document.createElementNS(ns,'defs'),marker=document.createElementNS(ns,'marker');
+      marker.id='depArrow';marker.setAttribute('viewBox','0 0 8 8');marker.setAttribute('refX','7.5');marker.setAttribute('refY','4');marker.setAttribute('markerWidth','6');marker.setAttribute('markerHeight','6');marker.setAttribute('orient','auto');marker.setAttribute('markerUnits','userSpaceOnUse');
+      const arrow=document.createElementNS(ns,'path');arrow.setAttribute('d','M 0 0 L 8 4 L 0 8 z');arrow.setAttribute('fill','var(--gantt-dependency,#536b85)');marker.append(arrow);defs.append(marker);svg.append(defs);
+      const fragment=document.createDocumentFragment(),elements=new Map();
+      const routeKey=route=>`${route.from}\u0000${route.to}\u0000${route.type}\u0000${route.lag}`;
+      routes.forEach(route=>{
+        const halo=document.createElementNS(ns,'path');halo.setAttribute('class','dep-halo');halo.setAttribute('d',route.path);halo.setAttribute('fill','none');halo.setAttribute('vector-effect','non-scaling-stroke');fragment.append(halo);
+        const path=document.createElementNS(ns,'path');path.setAttribute('class','dep-line');path.dataset.relation=route.type;path.dataset.from=route.from;path.dataset.to=route.to;path.setAttribute('d',route.path);path.setAttribute('fill','none');path.setAttribute('marker-end','url(#depArrow)');path.setAttribute('vector-effect','non-scaling-stroke');
+        const title=document.createElementNS(ns,'title');title.textContent=`${route.from} → ${route.to}: ${route.type}${route.lag?' '+route.lag+' werkdagen':''}`;path.append(title);fragment.append(path);
+        elements.set(routeKey(route),{path,halo});
       });
+      svg.append(fragment);
+      // While dragging, the row grid and all other bars remain unchanged. Keep
+      // their SVG nodes and route only incident lines or lines crossing the old
+      // or new obstacle. A committed drop, filter or zoom rebuilds this cache.
+      const touches=(points,box)=>{
+        if(!box)return false;
+        const margin=2,left=box.left-margin,right=box.right+margin,top=box.top-margin,bottom=box.bottom+margin;
+        for(let i=1;i<points.length;i++){
+          const a=points[i-1],b=points[i];
+          if(Math.min(a.x,b.x)<=right&&Math.max(a.x,b.x)>=left&&Math.min(a.y,b.y)<=bottom&&Math.max(a.y,b.y)>=top)return true;
+        }
+        return false;
+      };
+      UI._drawDependencyPreview=()=>{
+        const drag=UI.drag,id=String(drag?.rowId||"");
+        if(!drag?.previewSchedule || !nodeIndex.has(id) || !svg.isConnected)return;
+        const index=nodeIndex.get(id),rIndex=rowIndex.get(id),previous=nodes[index],next=nodeFor(rows[rIndex].row,drag.previewSchedule,rIndex);
+        if(!next)return;
+        nodes[index]=next;
+        const affected=UI._dependencyRoutes.filter(route=>route.unroutable||route.from===id||route.to===id||touches(route.points,previous)||touches(route.points,next));
+        if(!affected.length)return;
+        const updated=window.CWS_GanttDependencyRouting.route(nodes,affected,{gap:8,rowGap:8});
+        const replacements=new Map(updated.map(route=>[routeKey(route),route]));
+        for(const [key,route] of replacements){const item=elements.get(key);if(item){item.path.setAttribute('d',route.path);item.halo.setAttribute('d',route.path);}}
+        UI._dependencyRoutes=UI._dependencyRoutes.map(route=>replacements.get(routeKey(route))||route);
+      };
     }
     function renderContext(model){ const row=model.rows.find(r=>r.id===UI.selected); const count=selectedRowIds().length; if(!row){ $("#contextBody").textContent="Selecteer een taak of balk om details te zien."; return; } const sc=model.sched[row.id]||{}; const status=row.status || (Number(row.progress||0)>=100?"Gereed":Number(row.progress||0)>0?"In uitvoering":"Niet gestart"); $("#contextBody").innerHTML=`<div class="ctx-grid"><div class="ctx-card"><b>Selectie</b>${count} geselecteerd</div><div class="ctx-card"><b>Taak</b>${esc(row.name)}</div><div class="ctx-card"><b>Start / eind</b>${esc(toNL(sc.start))} — ${esc(toNL(sc.end))}</div><div class="ctx-card"><b>Afdeling</b>${esc(row.department||"—")}</div><div class="ctx-card"><b>Voortgang/status</b>${Number(row.progress||0)}% · ${esc(status)}</div><div class="ctx-card" style="grid-column:1/-1"><b>Terugkoppeling / WHY</b>${esc(row.feedback||row.why||"Geen terugkoppeling")}</div></div>`; }
     function openPredecessorPicker(rowId){
       if(!assertLiveMode()) return;
-      const pid=currentProjectId(), model=getModel(pid);
+      const pid=currentProjectId(), model=modelForRender(pid);
       const row=model.rows.find(r=>r.id===rowId);
       if(!row) return;
       const opts=predecessorOptionsHtml(model,rowId,row.predecessor);
@@ -3592,17 +3650,17 @@ var CWS = window.CWS;</script>
 
     function applyPredecessors(){
       if(!assertLiveMode()) return;
-      const pid=currentProjectId(), model=getModel(pid), st=state();
+      const pid=currentProjectId(), model=modelForRender(pid), st=state();
       const result=CWS_GanttR02.recalculate({...model,sched:{...model.sched,...effectiveScheduleMap(model,st)}},iso=>isWorkingIso(st,iso));
       if(!result.ok){ toast(result.errors[0],"bad"); setNotice(result.errors.join(" "),"bad"); return; }
       const saved=saveModel(pid,result.model,result.changed?"Planning herberekend":"Planning ongewijzigd");
       if(saved.ok!==false) toast(result.changed?`${result.changed} taken herberekend op werkbare dagen`:"Planning voldoet aan de afhankelijkheden");
       render();
     }
-    function setBaseline(){ if(!assertLiveMode()) return;  const pid=currentProjectId(), model=getModel(pid); model.rows.forEach(row=>{ const sc=model.sched[row.id]; if(sc?.start&&sc?.end){ row.baselineStart=sc.start; row.baselineEnd=sc.end; }}); saveModel(pid,model,"Baseline ingesteld"); render(); }
-    function indent(delta){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=getModel(pid); const row=model.rows.find(r=>r.id===UI.selected); if(!row||row.type==="summary"||row.locked){toast("Selecteer een ontgrendelde taak","warn");return;} row.level=Math.max(1,Number(row.level||1)+delta); saveModel(pid,model); render(); }
+    function setBaseline(){ if(!assertLiveMode()) return;  const pid=currentProjectId(), model=modelForRender(pid); model.rows.forEach(row=>{ const sc=model.sched[row.id]; if(sc?.start&&sc?.end){ row.baselineStart=sc.start; row.baselineEnd=sc.end; }}); saveModel(pid,model,"Baseline ingesteld"); render(); }
+    function indent(delta){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid); const row=model.rows.find(r=>r.id===UI.selected); if(!row||row.type==="summary"||row.locked){toast("Selecteer een ontgrendelde taak","warn");return;} row.level=Math.max(1,Number(row.level||1)+delta); saveModel(pid,model); render(); }
     function openEdit(rowId){
-      const pid=currentProjectId(), liveModel=getModel(pid), model=activeModelForRender(liveModel), row=model.rows.find(r=>r.id===rowId), rowIndex=model.rows.findIndex(r=>r.id===rowId), sc=rowSchedule(model,row||{},rowIndex)||{};
+      const pid=currentProjectId(), liveModel=modelForRender(pid), model=activeModelForRender(liveModel), row=model.rows.find(r=>r.id===rowId), rowIndex=model.rows.findIndex(r=>r.id===rowId), sc=rowSchedule(model,row||{},rowIndex)||{};
       if(!row) return;
       const readOnly=!!UI.revisionId || !canEditPlanning();
       const st=state();
@@ -3646,6 +3704,7 @@ var CWS = window.CWS;</script>
       if(readOnly){ $$("#modalBody input,#modalBody select,#modalBody textarea").forEach(el=>el.disabled=true); }
       ["mStart","mEnd"].forEach(id=>{ const el=$("#"+id); if(el){ el.addEventListener("dblclick",()=>{ try{ el.showPicker?.(); }catch(_e){} }); el.addEventListener("input",()=>{ el.dataset.changed="1"; }); } });
       const durEl=$("#mDur"); if(durEl) durEl.addEventListener("input",()=>{ durEl.dataset.changed="1"; });
+      enhanceDepartmentSelect($("#mDept"));
       const colorSel=$("#modalBody select[data-k='mColor']");
       if(colorSel){ setColorPickerPreview(colorSel); colorSel.addEventListener("input",()=>setColorPickerPreview(colorSel)); }
       const hoursModeSel=$("#mHoursMode");
@@ -3803,12 +3862,12 @@ var CWS = window.CWS;</script>
 
 
     function childrenOf(model,rowId){ const [a,b]=blockRange(model,rowId); return a>=0 ? model.rows.slice(a+1,b+1) : []; }
-    function insertTaskAfter(rowId, asChild=false){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=getModel(pid), st=state(); const idx=model.rows.findIndex(r=>r.id===rowId); const sel=model.rows[idx]; if(!sel) return addTask(); const [a,b]=blockRange(model,rowId); const insertAt=asChild?a+1:b+1; const parent=asChild?sel.id:(sel.parent||""); const level=asChild?Number(sel.level||0)+1:Math.max(1,Number(sel.level||1)); const sc=model.sched[sel.id]||{}; const start=sc.end?nextWorkingIso(st,addDays(sc.end,1)):nextWorkingIso(st,firstProjectStart(st,pid)); const id=uniqueRowId(model,`${pid}-T`); const row={id,name:asChild?"Nieuwe subtaak":"Nieuwe taak",type:"task",level,parent,department:sel.department||departments(st)[0]?.id||"Engineering",resourceId:"",progress:0,status:"Niet gestart",predecessor:sel.type!=="summary"?`${sel.id}FS`:"",locked:false,colorKey:sel.colorKey||"c1",hours:0,why:"",feedback:""}; model.rows.splice(insertAt,0,row); model.sched[id]=normalizeSchedule(st,start,null,5); UI.selected=id; saveModel(pid,model,"Taak toegevoegd via rechtermuisknop"); render(); setTimeout(()=>openEdit(id),80); }
-    function insertSummaryAfter(rowId=null){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=getModel(pid), st=state(); let insertAt=model.rows.length, level=0, start=firstProjectStart(st,pid), dept="Fase"; if(rowId){ const [a,b]=blockRange(model,rowId); insertAt=b+1; level=Math.max(0,Number(model.rows[a]?.level||0)); dept=model.rows[a]?.department||dept; const sc=model.sched[model.rows[a]?.id]||{}; if(sc.end) start=nextWorkingIso(st,addDays(sc.end,1)); } start=nextWorkingIso(st,start); const id=uniqueRowId(model,`${pid}-F`); model.rows.splice(insertAt,0,{id,name:"Nieuwe fase",type:"summary",level,department:dept,resourceId:"",progress:0,status:"Niet gestart",predecessor:"",locked:false,colorKey:"c2",hours:0,manualHours:0,hoursMode:"auto",hoursSource:"project-dept-hours",why:"",feedback:""}); model.sched[id]=normalizeSchedule(st,start,null,5); UI.selected=id; UI.selectedRows=new Set([id]); UI.lastSelectedRow=id; saveModel(pid,model,"Nieuwe fase toegevoegd"); render(); setTimeout(()=>openEdit(id),80); }
-    function insertMilestoneAfter(rowId=null){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=getModel(pid), st=state(); let insertAt=model.rows.length, level=1, parent="", start=firstProjectStart(st,pid), dept=departments(st)[0]?.id||"Engineering"; if(rowId){ const [a,b]=blockRange(model,rowId); const sel=model.rows[a]; insertAt=b+1; level=Math.max(1,Number(sel?.level||1)); parent=sel?.parent||""; dept=sel?.department||dept; const sc=model.sched[sel?.id]||{}; if(sc.end) start=nextWorkingIso(st,addDays(sc.end,1)); } start=nextWorkingIso(st,start); const id=uniqueRowId(model,`${pid}-M`); model.rows.splice(insertAt,0,{id,name:"Nieuwe mijlpaal",type:"task",level,parent,department:dept,resourceId:"",progress:0,status:"Niet gestart",predecessor:"",locked:false,colorKey:"c5",hours:0,why:"",feedback:"",milestone:true}); model.sched[id]={start,end:start,workdays:0,explicitRange:true}; model.rows.find(r=>r.id===id).duration=0; UI.selected=id; saveModel(pid,model,"Mijlpaal toegevoegd via rechtermuisknop"); render(); setTimeout(()=>openEdit(id),80); }
-    function setTaskProgressFromMenu(rowId,progress){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=getModel(pid), row=model.rows.find(r=>r.id===rowId); if(!row) return; row.progress=Math.max(0,Math.min(100,Number(progress)||0)); row.status=row.progress>=100?"Gereed":row.progress>0?"In uitvoering":"Niet gestart"; row.progressUpdatedAt=new Date().toISOString(); saveModel(pid,model,"Voortgang aangepast via rechtermuisknop"); render(); }
-    function markBlockProgress(rowId,progress){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=getModel(pid), [a,b]=blockRange(model,rowId); if(a<0) return; for(let i=a;i<=b;i++){ const r=model.rows[i]; r.progress=Math.max(0,Math.min(100,Number(progress)||0)); r.status=r.progress>=100?"Gereed":r.progress>0?"In uitvoering":"Niet gestart"; r.progressUpdatedAt=new Date().toISOString(); } saveModel(pid,model,"Fasevoortgang aangepast via rechtermuisknop"); render(); }
-    function promptSet(rowId,field,label){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=getModel(pid), row=model.rows.find(r=>r.id===rowId); if(!row) return; const current=field==="colorKey"?colorLabel(row.colorKey):(row[field]||""); const v=window.prompt(label,current); if(v==null) return; if(field==="colorKey") row.colorKey=normalizeColorKey(v,row.colorKey||"c1"); else row[field]=String(v).trim(); if(field==="feedback") { row.why=row.feedback||row.why||""; row.feedbackUpdatedAt=new Date().toISOString(); } saveModel(pid,model,`${label} bijgewerkt via rechtermuisknop`); render(); }
+    function insertTaskAfter(rowId, asChild=false){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), st=state(); const idx=model.rows.findIndex(r=>r.id===rowId); const sel=model.rows[idx]; if(!sel) return addTask(); const [a,b]=blockRange(model,rowId); const insertAt=asChild?a+1:b+1; const parent=asChild?sel.id:(sel.parent||""); const level=asChild?Number(sel.level||0)+1:Math.max(1,Number(sel.level||1)); const sc=model.sched[sel.id]||{}; const start=sc.end?nextWorkingIso(st,addDays(sc.end,1)):nextWorkingIso(st,firstProjectStart(st,pid)); const id=uniqueRowId(model,`${pid}-T`); const row={id,name:asChild?"Nieuwe subtaak":"Nieuwe taak",type:"task",level,parent,department:sel.department||departments(st)[0]?.id||"Engineering",resourceId:"",progress:0,status:"Niet gestart",predecessor:sel.type!=="summary"?`${sel.id}FS`:"",locked:false,colorKey:sel.colorKey||"c1",hours:0,why:"",feedback:""}; model.rows.splice(insertAt,0,row); model.sched[id]=normalizeSchedule(st,start,null,5); UI.selected=id; saveModel(pid,model,"Taak toegevoegd via rechtermuisknop"); render(); setTimeout(()=>openEdit(id),80); }
+    function insertSummaryAfter(rowId=null){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), st=state(); let insertAt=model.rows.length, level=0, start=firstProjectStart(st,pid), dept="Fase"; if(rowId){ const [a,b]=blockRange(model,rowId); insertAt=b+1; level=Math.max(0,Number(model.rows[a]?.level||0)); dept=model.rows[a]?.department||dept; const sc=model.sched[model.rows[a]?.id]||{}; if(sc.end) start=nextWorkingIso(st,addDays(sc.end,1)); } start=nextWorkingIso(st,start); const id=uniqueRowId(model,`${pid}-F`); model.rows.splice(insertAt,0,{id,name:"Nieuwe fase",type:"summary",level,department:dept,resourceId:"",progress:0,status:"Niet gestart",predecessor:"",locked:false,colorKey:"c2",hours:0,manualHours:0,hoursMode:"auto",hoursSource:"project-dept-hours",why:"",feedback:""}); model.sched[id]=normalizeSchedule(st,start,null,5); UI.selected=id; UI.selectedRows=new Set([id]); UI.lastSelectedRow=id; saveModel(pid,model,"Nieuwe fase toegevoegd"); render(); setTimeout(()=>openEdit(id),80); }
+    function insertMilestoneAfter(rowId=null){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), st=state(); let insertAt=model.rows.length, level=1, parent="", start=firstProjectStart(st,pid), dept=departments(st)[0]?.id||"Engineering"; if(rowId){ const [a,b]=blockRange(model,rowId); const sel=model.rows[a]; insertAt=b+1; level=Math.max(1,Number(sel?.level||1)); parent=sel?.parent||""; dept=sel?.department||dept; const sc=model.sched[sel?.id]||{}; if(sc.end) start=nextWorkingIso(st,addDays(sc.end,1)); } start=nextWorkingIso(st,start); const id=uniqueRowId(model,`${pid}-M`); model.rows.splice(insertAt,0,{id,name:"Nieuwe mijlpaal",type:"task",level,parent,department:dept,resourceId:"",progress:0,status:"Niet gestart",predecessor:"",locked:false,colorKey:"c5",hours:0,why:"",feedback:"",milestone:true}); model.sched[id]={start,end:start,workdays:0,explicitRange:true}; model.rows.find(r=>r.id===id).duration=0; UI.selected=id; saveModel(pid,model,"Mijlpaal toegevoegd via rechtermuisknop"); render(); setTimeout(()=>openEdit(id),80); }
+    function setTaskProgressFromMenu(rowId,progress){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId); if(!row) return; row.progress=Math.max(0,Math.min(100,Number(progress)||0)); row.status=row.progress>=100?"Gereed":row.progress>0?"In uitvoering":"Niet gestart"; row.progressUpdatedAt=new Date().toISOString(); saveModel(pid,model,"Voortgang aangepast via rechtermuisknop"); render(); }
+    function markBlockProgress(rowId,progress){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), [a,b]=blockRange(model,rowId); if(a<0) return; for(let i=a;i<=b;i++){ const r=model.rows[i]; r.progress=Math.max(0,Math.min(100,Number(progress)||0)); r.status=r.progress>=100?"Gereed":r.progress>0?"In uitvoering":"Niet gestart"; r.progressUpdatedAt=new Date().toISOString(); } saveModel(pid,model,"Fasevoortgang aangepast via rechtermuisknop"); render(); }
+    function promptSet(rowId,field,label){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId); if(!row) return; const current=field==="colorKey"?colorLabel(row.colorKey):(row[field]||""); const v=window.prompt(label,current); if(v==null) return; if(field==="colorKey") row.colorKey=normalizeColorKey(v,row.colorKey||"c1"); else row[field]=String(v).trim(); if(field==="feedback") { row.why=row.feedback||row.why||""; row.feedbackUpdatedAt=new Date().toISOString(); } saveModel(pid,model,`${label} bijgewerkt via rechtermuisknop`); render(); }
     function openDropdownChoice({title,label,options,value,onSave}){
       const opts=(options||[]).map(o=>`<option value="${esc(o.value)}" ${String(o.value)===String(value)?"selected":""}>${esc(o.label||o.value)}</option>`).join("");
       $("#modalTitle").textContent=title;
@@ -3842,13 +3901,13 @@ var CWS = window.CWS;</script>
     function colorChoiceOptions(){ return Object.keys(colorMap).map(k=>({value:k,label:colorNames[k]})); }
     function setRowDepartmentDropdown(rowId){
       if(!assertLiveMode()) return;
-      const pid=currentProjectId(), model=getModel(pid), row=model.rows.find(r=>r.id===rowId);
+      const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId);
       if(!row) return;
       openDropdownChoice({title:"Afdeling wijzigen",label:"Afdeling",options:departmentChoiceOptions(state(),row.department),value:row.department,onSave:v=>{ row.department=v; saveModel(pid,model,"Afdeling bijgewerkt via dropdown"); render(); }});
     }
     function setRowColorDropdown(rowId){
       if(!assertLiveMode()) return;
-      const pid=currentProjectId(), model=getModel(pid), row=model.rows.find(r=>r.id===rowId);
+      const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId);
       if(!row) return;
       openColorChoice({title:"Kleur wijzigen",value:normalizeColorKey(row.colorKey),onSave:v=>{ row.colorKey=normalizeColorKey(v,row.colorKey||"c1"); saveModel(pid,model,"Kleur bijgewerkt via kleurpalet"); render(); }});
     }
@@ -3860,13 +3919,13 @@ var CWS = window.CWS;</script>
       if(!assertLiveMode()) return;
       openColorChoice({title:"Kleur voor selectie",value:"c1",onSave:v=>{ mutateSelectedRows("Bulk kleur gewijzigd", row=>{ row.colorKey=normalizeColorKey(v,row.colorKey||"c1"); }); }});
     }
-    function toggleLock(rowId){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=getModel(pid), row=model.rows.find(r=>r.id===rowId); if(!row) return; row.locked=!row.locked; saveModel(pid,model,row.locked?"Taak vergrendeld":"Taak ontgrendeld"); render(); }
-    function applyPhaseColor(rowId){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=getModel(pid), [a,b]=blockRange(model,rowId); if(a<0) return; const color=model.rows[a].colorKey||"c1"; for(let i=a+1;i<=b;i++) model.rows[i].colorKey=color; saveModel(pid,model,"Fasekleur toegepast op onderliggende taken"); render(); }
-    function runContextAction(action,rowId){ hideGanttContextMenu(); if(!["open","today","print"].includes(action)&&!assertLiveMode()) return; const pid=currentProjectId(), model=getModel(pid), row=model.rows.find(r=>r.id===rowId); if(action==="open") return rowId&&openEdit(rowId); if(action==="add-under") return rowId?insertTaskAfter(rowId,false):addTask(); if(action==="add-child") return rowId?insertTaskAfter(rowId,true):addTask(); if(action==="add-task") return addTask(); if(action==="add-phase") return insertSummaryAfter(rowId); if(action==="add-milestone") return insertMilestoneAfter(rowId); if(action==="duplicate") return duplicateRow(rowId); if(action==="delete") return deleteRow(rowId); if(action==="done") return row?.type==="summary"?markBlockProgress(rowId,100):setTaskProgressFromMenu(rowId,100); if(action==="zero") return row?.type==="summary"?markBlockProgress(rowId,0):setTaskProgressFromMenu(rowId,0); if(action==="progress"){ const v=window.prompt("Voortgang %",String(row?.progress??0)); if(v!=null) setTaskProgressFromMenu(rowId,v); return; } if(action==="color") return setRowColorDropdown(rowId); if(action==="dept") return setRowDepartmentDropdown(rowId); if(action==="resource") return promptSet(rowId,"resourceId","Resource wijzigen"); if(action==="pred") return openPredecessorPicker(rowId); if(action==="lock") return toggleLock(rowId); if(action==="why") return promptSet(rowId,"feedback","Notitie / WHY / terugkoppeling"); if(action==="apply-color") return applyPhaseColor(rowId); if(action==="generate") return generateConfirmed(); if(action==="today") return $("#todayBtn")?.click(); if(action==="recalc") return applyPredecessors(); if(action==="print") return printA3(); }
+    function toggleLock(rowId){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId); if(!row) return; row.locked=!row.locked; saveModel(pid,model,row.locked?"Taak vergrendeld":"Taak ontgrendeld"); render(); }
+    function applyPhaseColor(rowId){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), [a,b]=blockRange(model,rowId); if(a<0) return; const color=model.rows[a].colorKey||"c1"; for(let i=a+1;i<=b;i++) model.rows[i].colorKey=color; saveModel(pid,model,"Fasekleur toegepast op onderliggende taken"); render(); }
+    function runContextAction(action,rowId){ hideGanttContextMenu(); if(!["open","today","print"].includes(action)&&!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId); if(action==="open") return rowId&&openEdit(rowId); if(action==="add-under") return rowId?insertTaskAfter(rowId,false):addTask(); if(action==="add-child") return rowId?insertTaskAfter(rowId,true):addTask(); if(action==="add-task") return addTask(); if(action==="add-phase") return insertSummaryAfter(rowId); if(action==="add-milestone") return insertMilestoneAfter(rowId); if(action==="duplicate") return duplicateRow(rowId); if(action==="delete") return deleteRow(rowId); if(action==="done") return row?.type==="summary"?markBlockProgress(rowId,100):setTaskProgressFromMenu(rowId,100); if(action==="zero") return row?.type==="summary"?markBlockProgress(rowId,0):setTaskProgressFromMenu(rowId,0); if(action==="progress"){ const v=window.prompt("Voortgang %",String(row?.progress??0)); if(v!=null) setTaskProgressFromMenu(rowId,v); return; } if(action==="color") return setRowColorDropdown(rowId); if(action==="dept") return setRowDepartmentDropdown(rowId); if(action==="resource") return promptSet(rowId,"resourceId","Resource wijzigen"); if(action==="pred") return openPredecessorPicker(rowId); if(action==="lock") return toggleLock(rowId); if(action==="why") return promptSet(rowId,"feedback","Notitie / WHY / terugkoppeling"); if(action==="apply-color") return applyPhaseColor(rowId); if(action==="generate") return generateConfirmed(); if(action==="today") return $("#todayBtn")?.click(); if(action==="recalc") return applyPredecessors(); if(action==="print") return printA3(); }
     function menuButtons(items){ return items.map(it=>it.sep?'<div class="sep"></div>':it.title?`<div class="title">${esc(it.title)}</div>`:`<button type="button" class="${it.danger?'danger':''}" data-ctx-action="${esc(it.action)}">${esc(it.label)}</button>`).join(""); }
     function showGanttContextMenu(event,rowId=null,kind="empty"){
       event.preventDefault(); event.stopPropagation();
-      const model=activeModelForRender(getModel(currentProjectId())); const row=rowId?model.rows.find(r=>r.id===rowId):null;
+      const model=activeModelForRender(modelForRender(currentProjectId())); const row=rowId?model.rows.find(r=>r.id===rowId):null;
       if(rowId){
         if(UI.selectedRows?.has(rowId)){
           // Keep the bulk selection; existing menu actions target the clicked task.
@@ -3881,7 +3940,12 @@ var CWS = window.CWS;</script>
         {title:"Gantt"},{label:"Nieuwe taak toevoegen",action:"add-task"},{label:"Nieuwe fase toevoegen",action:"add-phase"},{label:"Nieuwe mijlpaal toevoegen",action:"add-milestone"},{label:"Genereer standaard fasen/taken",action:"generate"},{sep:true},{label:"Vandaag tonen",action:"today"},{label:"Planning herberekenen",action:"recalc"},{label:"Print A3",action:"print"}
       ];
       const menu=$("#ganttContextMenu"); menu.innerHTML=menuButtons(items); menu.querySelectorAll("button").forEach(button=>{if((UI.revisionId||!canEditPlanning())&&!["open","today","print"].includes(button.dataset.ctxAction))button.disabled=true;}); menu.dataset.rowId=rowId||""; menu.setAttribute("aria-hidden","false"); menu.classList.add("show");
-      const pad=8; const mw=240, mh=Math.min(520,items.length*38+40); let x=event.clientX, y=event.clientY; if(x+mw>window.innerWidth-pad) x=window.innerWidth-mw-pad; if(y+mh>window.innerHeight-pad) y=window.innerHeight-mh-pad; menu.style.left=Math.max(pad,x)+"px"; menu.style.top=Math.max(pad,y)+"px";
+      const pad=8;
+      menu.style.left=pad+"px"; menu.style.top=pad+"px";
+      const menuRect=menu.getBoundingClientRect();
+      const x=Math.max(pad,Math.min(Number(event.clientX)||pad,window.innerWidth-menuRect.width-pad));
+      const y=Math.max(pad,Math.min(Number(event.clientY)||pad,window.innerHeight-menuRect.height-pad));
+      menu.style.left=x+"px"; menu.style.top=y+"px";
       menu.querySelectorAll("button[data-ctx-action]").forEach(btn=>btn.onclick=()=>runContextAction(btn.dataset.ctxAction, menu.dataset.rowId||null));
       menu.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
     }
@@ -3976,7 +4040,7 @@ var CWS = window.CWS;</script>
           else if(e.key==="Escape"){ e.preventDefault(); closeProjectResults(); syncProjectSearchInput(currentProjectId()); }
         });
       }
-      $("#deptSel").onchange=e=>{UI.dept=e.target.value; render();}; const mobileDept=$("#mobileDeptSel"); if(mobileDept) mobileDept.onchange=e=>{ UI.dept=e.target.value; const sel=$("#deptSel"); if(sel) sel.value=e.target.value; render(); }; $("#resourceSel").onchange=e=>{UI.resource=e.target.value; render();}; const templateSel=$("#templateSel"); if(templateSel) templateSel.onchange=e=>{UI.chosenTemplate=e.target.value;}; $$('[data-zoom]').forEach(b=>b.onclick=()=>{UI.zoom=b.dataset.zoom; render();}); $$('[data-mobile-zoom]').forEach(b=>b.onclick=()=>{UI.zoom=b.dataset.mobileZoom; render();}); $$('[data-view]').forEach(b=>b.onclick=()=>{UI.view=b.dataset.view; render();}); $$('[data-mobile-view]').forEach(b=>b.onclick=()=>{UI.view=b.dataset.mobileView; render();}); $("#generateBtn").onclick=generateConfirmed; $("#addTaskBtn").onclick=addTask; $("#mobileAddTask").onclick=addTask; $("#mobileGanttMore").onclick=e=>showGanttContextMenu(e,null,"empty"); $("#recalcBtn").onclick=applyPredecessors; $("#depsBtn").onclick=()=>{UI.showDeps=!UI.showDeps; render();}; $("#criticalBtn").onclick=()=>{UI.showCritical=!UI.showCritical; render();}; $("#baselineBtn").onclick=()=>{UI.showBaseline=!UI.showBaseline; render();}; $("#setBaselineBtn").onclick=setBaseline; $("#saveRevisionBtn").onclick=openSaveRevision; $("#revisionsBtn").onclick=openRevisions; $("#liveBtn").onclick=exitRevision; $("#indentBtn").onclick=()=>indent(1); $("#outdentBtn").onclick=()=>indent(-1); $("#undoBtn").onclick=()=>{if(assertLiveMode()){CWS?.undo?.(); render();}}; $("#redoBtn").onclick=()=>{if(assertLiveMode()){CWS?.redo?.(); render();}}; $("#printBtn").onclick=printA3; $("#columnsBtn").onclick=openColumns; $("#labelsBtn").onclick=openLabels; $("#exportBtn").onclick=exportCsv; $("#todayBtn").onclick=()=>{ const wrap=$("#boardWrap"); const todayX=xFor(toIso(new Date()),{start:UI.originStart})-250; wrap.scrollLeft=Math.max(0,todayX); }; $("#chartPane").addEventListener("contextmenu",e=>{ if(e.target.closest(".bar")) return; showGanttContextMenu(e,null,"empty"); }); const boardWrap=$("#boardWrap"); boardWrap.addEventListener("contextmenu",e=>{ if(e.target.closest(".bar")||e.target.closest("#tableRows tr")||e.target.closest("#ganttContextMenu")) return; showGanttContextMenu(e,null,"empty"); }); bindGanttScrolling(boardWrap); document.body.addEventListener("contextmenu",e=>{ const inMenu=e.target.closest("#ganttContextMenu"); if(inMenu) return; if(e.target.closest("input,textarea,select,button")) return; if(e.target.closest(".bar")||e.target.closest("#tableRows tr")) return; if(e.target.closest(".gantt-shell,.board-wrap,.chart-pane,.table-pane,.panel")){ showGanttContextMenu(e,null,"empty"); } }); $("#chartPane").addEventListener("dblclick",e=>{ const bar=e.target.closest(".bar"); if(!bar) return; e.preventDefault(); e.stopPropagation(); UI.selected=bar.dataset.id; openEdit(bar.dataset.id); }); $("#modalClose").onclick=()=>$("#modalBack").classList.remove("show"); $("#modalBack").onclick=e=>{ if(e.target.id==="modalBack") $("#modalBack").classList.remove("show"); }; document.addEventListener("click",e=>{ if(!e.target.closest("#ganttContextMenu")) hideGanttContextMenu(); if(!e.target.closest("#projectPicker")) closeProjectResults(); }); window.addEventListener("keydown",e=>{ if(e.key==="Escape"){ $("#modalBack").classList.remove("show"); hideGanttContextMenu(); closeProjectResults(); } if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!e.target.closest("input,textarea,[contenteditable=true]")){e.preventDefault();if(assertLiveMode()){CWS?.undo?.();render();}} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"&&!e.target.closest("input,textarea,[contenteditable=true]")){e.preventDefault();if(assertLiveMode()){CWS?.redo?.();render();}} }); let relevantRefs=null; if(CWS?.subscribe) CWS.subscribe(()=>{
+      $("#deptSel").onchange=e=>{UI.dept=e.target.value; render();}; const mobileDept=$("#mobileDeptSel"); if(mobileDept) mobileDept.onchange=e=>{ UI.dept=e.target.value; const sel=$("#deptSel"); if(sel) sel.value=e.target.value; render(); }; $("#resourceSel").onchange=e=>{UI.resource=e.target.value; render();}; const templateSel=$("#templateSel"); if(templateSel) templateSel.onchange=e=>{UI.chosenTemplate=e.target.value;}; $$('[data-zoom]').forEach(b=>b.onclick=()=>{UI.zoom=b.dataset.zoom; render();}); $$('[data-mobile-zoom]').forEach(b=>b.onclick=()=>{UI.zoom=b.dataset.mobileZoom; render();}); $$('[data-view]').forEach(b=>b.onclick=()=>{UI.view=b.dataset.view; render();}); $$('[data-mobile-view]').forEach(b=>b.onclick=()=>{UI.mobileView=b.dataset.mobileView; render();}); $("#generateBtn").onclick=generateConfirmed; $("#addTaskBtn").onclick=addTask; $("#mobileGanttMore").onclick=()=>toggleMobileGanttActions(); $("#recalcBtn").onclick=applyPredecessors; $("#depsBtn").onclick=()=>{UI.showDeps=!UI.showDeps; render();}; $("#criticalBtn").onclick=()=>{UI.showCritical=!UI.showCritical; render();}; $("#baselineBtn").onclick=()=>{UI.showBaseline=!UI.showBaseline; render();}; $("#setBaselineBtn").onclick=setBaseline; $("#saveRevisionBtn").onclick=openSaveRevision; $("#revisionsBtn").onclick=openRevisions; $("#liveBtn").onclick=exitRevision; $("#indentBtn").onclick=()=>indent(1); $("#outdentBtn").onclick=()=>indent(-1); $("#undoBtn").onclick=()=>{if(assertLiveMode()){CWS?.undo?.({projectId:currentProjectId(),preserveProjectCompletion:true}); render();}}; $("#redoBtn").onclick=()=>{if(assertLiveMode()){CWS?.redo?.({projectId:currentProjectId(),preserveProjectCompletion:true}); render();}}; $("#printBtn").onclick=printA3; $("#columnsBtn").onclick=openColumns; $("#labelsBtn").onclick=openLabels; $("#exportBtn").onclick=exportCsv; $("#todayBtn").onclick=()=>{ const wrap=$("#boardWrap"); const todayX=xFor(toIso(new Date()),{start:UI.originStart})-250; wrap.scrollLeft=Math.max(0,todayX); }; $("#chartPane").addEventListener("contextmenu",e=>{ if(e.target.closest(".bar")) return; showGanttContextMenu(e,null,"empty"); }); const boardWrap=$("#boardWrap"); boardWrap.addEventListener("contextmenu",e=>{ if(e.target.closest(".bar")||e.target.closest("#tableRows tr")||e.target.closest("#ganttContextMenu")) return; showGanttContextMenu(e,null,"empty"); }); bindGanttScrolling(boardWrap); document.body.addEventListener("contextmenu",e=>{ const inMenu=e.target.closest("#ganttContextMenu"); if(inMenu) return; if(e.target.closest("input,textarea,select,button")) return; if(e.target.closest(".bar")||e.target.closest("#tableRows tr")) return; if(e.target.closest(".gantt-shell,.board-wrap,.chart-pane,.table-pane,.panel")){ showGanttContextMenu(e,null,"empty"); } }); $("#chartPane").addEventListener("dblclick",e=>{ const bar=e.target.closest(".bar"); if(!bar) return; e.preventDefault(); e.stopPropagation(); UI.selected=bar.dataset.id; openEdit(bar.dataset.id); }); $("#modalClose").onclick=()=>$("#modalBack").classList.remove("show"); $("#modalBack").onclick=e=>{ if(e.target.id==="modalBack") $("#modalBack").classList.remove("show"); }; document.addEventListener("click",e=>{ if(!e.target.closest("#ganttContextMenu")) hideGanttContextMenu(); if(!e.target.closest("#projectPicker")) closeProjectResults(); }); window.addEventListener("keydown",e=>{ if(e.key==="Escape"){ if(UI.drag)finishPointerMutation({pointerId:UI.drag.pointerId},true); $("#modalBack").classList.remove("show"); hideGanttContextMenu(); closeProjectResults(); } if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!e.target.closest("input,textarea,[contenteditable=true]")){e.preventDefault();if(assertLiveMode()){CWS?.undo?.({projectId:currentProjectId(),preserveProjectCompletion:true});render();}} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"&&!e.target.closest("input,textarea,[contenteditable=true]")){e.preventDefault();if(assertLiveMode()){CWS?.redo?.({projectId:currentProjectId(),preserveProjectCompletion:true});render();}} }); let relevantRefs=null; if(CWS?.subscribe) CWS.subscribe(()=>{
         const s=state(),refs=[s.projects,s.ganttV2,s.resources,s.settings,s.templates,s.user,s.ui?.globalSearchTarget,s.ui?.globalDepartmentChangedAt];
         if(relevantRefs&&refs.every((value,index)=>value===relevantRefs[index]))return;relevantRefs=refs;
         if(UI._suppressSubscriberRender || UI._finishingPointerMutation || UI.drag){
@@ -4067,14 +4131,27 @@ var CWS = window.CWS;</script>
         UI.anchorDate=CWS_GanttR02.isoDate(context.anchorDate);UI.revisionId=context.revisionId||null;
         UI.selected=context.selected||null;UI.selectedRows=new Set(context.selectedRows||[]);UI.lastSelectedRow=UI.selected;
         UI._restoreScroll=context.scroll||null;UI.appliedGlobalDepartmentAt=context.appliedGlobalDepartmentAt||null;
+        UI.mobileView=context.mobileView==="timeline"?"timeline":"list";UI._restoreMobileScroll=Number(context.mobileScroll)||0;
       }catch(_e){}
     }
     function saveR02Preferences(){
-      try{sessionStorage.setItem("cws.gantt.r02.context",JSON.stringify({projectId:UI.projectId,dept:UI.dept,resource:UI.resource,anchorDate:UI.anchorDate,revisionId:UI.revisionId,appliedGlobalDepartmentAt:UI.appliedGlobalDepartmentAt,selected:UI.selected,selectedRows:[...UI.selectedRows],scroll:{x:$("#boardWrap")?.scrollLeft||0,y:$("#boardWrap")?.scrollTop||0,tableX:$(".table-pane")?.scrollLeft||0}}));}catch(_e){}
+      try{sessionStorage.setItem("cws.gantt.r02.context",JSON.stringify({projectId:UI.projectId,dept:UI.dept,resource:UI.resource,mobileView:UI.mobileView,mobileScroll:$("#mobileGanttList")?.scrollTop||0,anchorDate:UI.anchorDate,revisionId:UI.revisionId,appliedGlobalDepartmentAt:UI.appliedGlobalDepartmentAt,selected:UI.selected,selectedRows:[...UI.selectedRows],scroll:{x:$("#boardWrap")?.scrollLeft||0,y:$("#boardWrap")?.scrollTop||0,tableX:$(".table-pane")?.scrollLeft||0}}));}catch(_e){}
       try {localStorage.setItem("cws.gantt.r02.preferences",JSON.stringify({zoom:UI.zoom,view:UI.view,showDeps:UI.showDeps,showCritical:UI.showCritical,showBaseline:UI.showBaseline,panelWidth:UI.panelWidth,collapsed:[...UI.collapsed]}));}catch(_e){}
     }
     function bindR02(){
       window.addEventListener("pagehide",saveR02Preferences);
+      $("#mobileGanttList").addEventListener("click",event=>{
+        const button=event.target.closest("[data-mobile-open],[data-mobile-menu],[data-mobile-collapse],[data-mobile-select]");if(!button)return;
+        const rowId=button.dataset.mobileOpen||button.dataset.mobileMenu||button.dataset.mobileCollapse||button.dataset.mobileSelect;
+        const model=activeModelForRender(getModel(currentProjectId()));
+        if(button.hasAttribute("data-mobile-select")){selectRow(model,rowId,{ctrlKey:true});saveR02Preferences();return;}
+        if(button.hasAttribute("data-mobile-collapse")){UI.collapsed.has(rowId)?UI.collapsed.delete(rowId):UI.collapsed.add(rowId);render();return;}
+        if(button.hasAttribute("data-mobile-open")){UI.selected=rowId;openEdit(rowId);return;}
+        const box=button.getBoundingClientRect();event.preventDefault();event.stopPropagation();
+        showGanttContextMenu({preventDefault(){},stopPropagation(){},clientX:box.right-240,clientY:box.bottom},rowId,"row");
+      });
+      $("#mobileGanttList").addEventListener("contextmenu",event=>{const card=event.target.closest("[data-mobile-row]");if(card)showGanttContextMenu(event,card.dataset.mobileRow,"row");});
+      window.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.body.classList.contains("mobile-gantt-actions-open")){toggleMobileGanttActions(false);$("#mobileGanttMore").focus();}});
       document.querySelectorAll("[data-trigger]").forEach(button=>button.addEventListener("click",()=>document.getElementById(button.dataset.trigger)?.click()));
       const menus=Array.from(document.querySelectorAll("details.r02-menu"));
       menus.forEach(menu=>{
@@ -4092,15 +4169,16 @@ var CWS = window.CWS;</script>
       });
       document.addEventListener("click",event=>{ if(!event.target.closest(".r02-menu")) menus.forEach(menu=>menu.open=false); });
       const changePeriod=direction=>{
-        const origin=UI.anchorDate||UI.originStart||toIso(new Date());
-        UI.anchorDate=addDays(origin,direction*(UI.zoom==="day"?14:UI.zoom==="week"?42:120));
-        render(); $("#boardWrap").scrollLeft=0;
+        const wrap=$("#boardWrap");
+        const distance=(UI.zoom==="day"?14:UI.zoom==="week"?42:120)*pxPerDay();
+        wrap.scrollLeft=Math.max(0,Math.min(wrap.scrollWidth-wrap.clientWidth,wrap.scrollLeft+direction*distance));
+        saveR02Preferences();
       };
-      $("#r02Prev").onclick=()=>changePeriod(-1); $("#r02Next").onclick=()=>changePeriod(1);
-      $("#todayBtn").onclick=()=>{UI.anchorDate=startOfWeek(toIso(new Date()));render();$("#boardWrap").scrollLeft=0;};
+      $("#r02Prev").onclick=()=>changePeriod(-1);$("#r02Next").onclick=()=>changePeriod(1);
+      $("#todayBtn").onclick=()=>{const wrap=$("#boardWrap"),panel=UI.view==="both"?Number(UI.panelWidth)||Math.min(520,innerWidth*.42):0;wrap.scrollLeft=Math.max(0,Math.min(wrap.scrollWidth-wrap.clientWidth,xFor(toIso(new Date()),UI._timelineRange)-Math.max(0,(wrap.clientWidth-panel)/2)));saveR02Preferences();};
       $("#r02Milestone").onclick=()=>insertMilestoneAfter(UI.selected||null);
       $("#r02ExpandAll").onclick=()=>{UI.collapsed.clear();render();};
-      $("#r02CollapseAll").onclick=()=>{UI.collapsed=new Set(activeModelForRender(getModel(currentProjectId())).rows.filter(r=>r.type==="summary").map(r=>r.id));render();};
+      $("#r02CollapseAll").onclick=()=>{UI.collapsed=new Set(activeModelForRender(modelForRender(currentProjectId())).rows.filter(r=>r.type==="summary").map(r=>r.id));render();};
       $("#r02ExportVisible").onclick=()=>exportCsv("visible");
       $("#r02ExportSelection").onclick=()=>exportCsv("selection");
       $("#r02ExportRevision").onclick=()=>exportCsv("revision");
@@ -4143,7 +4221,8 @@ var CWS = window.CWS;</script>
       render:()=>render(),
       printA3:()=>printA3(),
       closeModal:()=>$("#modalBack")?.classList?.remove("show"),
-      getUi:()=>({revisionId:UI.revisionId,projectId:UI.projectId,zoom:UI.zoom,view:UI.view,showBaseline:UI.showBaseline,showCritical:UI.showCritical,critical:UI.criticalAnalysis||null})
+      getDependencyRoutes:()=>deepClone(UI._dependencyRoutes||[]),
+      getUi:()=>({revisionId:UI.revisionId,projectId:UI.projectId,zoom:UI.zoom,view:UI.view,mobileView:UI.mobileView,showBaseline:UI.showBaseline,showCritical:UI.showCritical,critical:UI.criticalAnalysis||null})
     });
     restoreR02Preferences();
     bind();

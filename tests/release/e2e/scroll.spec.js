@@ -45,7 +45,7 @@ async function openGantt(page){
   await page.goto("/index.html?app=gantt", { waitUntil:"domcontentloaded" });
   await expect(page.locator("body")).toHaveAttribute("data-cws-ready", "true");
   await expect(page.locator("#appFrame")).toHaveAttribute("data-active-app", "gantt");
-  await expect(page.frameLocator("#appFrame").locator("#tableRows tr")).toHaveCount(50);
+  await expect(page.frameLocator("#appFrame").locator("#tableRows tr[data-id]")).toHaveCount(50);
   return page.frames().find(frame => frame.url().includes("laag4_gantt.html"));
 }
 

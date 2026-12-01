@@ -1,8 +1,9 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css?v=20261201-r02"/><link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
+<link rel="stylesheet" href="../css/theme.css?v=20261201-r03"/><link rel="stylesheet" href="../css/r02.css?v=20261201-r03">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r03">
 </head>
-<body style="background:transparent">
+<body style="background:transparent" class="r02-workflow">
 <div class="panel">
   <div class="panel-head">
     <div class="panel-tools">
@@ -40,9 +41,9 @@
         </select>
         <select class="input" id="status" style="min-width:220px;" aria-label="Projectstatus filteren">
           <option value="Alle">Alle statussen</option>
-          <option value="Te plannen">Te plannen</option>
+          <option value="In te plannen">In te plannen</option>
           <option value="Ingepland">Ingepland</option>
-          <option value="In uitvoering">In uitvoering</option>
+
           <option value="Gereed">Gereed</option>
         </select>
         <input class="input" id="q" placeholder="Filter (project/opdrachtgever)..." style="min-width:260px;" aria-label="Rapportprojecten filteren">
@@ -84,7 +85,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r03"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script>
@@ -104,29 +105,17 @@ var CWS = window.CWS;</script>
   c.addEventListener('click', ()=>{ q.value=''; applyFuzzy(); });
 })();
 </script>
-<script src="../js/core/permissions.js?v=20261201-r02"></script>
-<script src="../js/core/ui.js?v=20261201-r02"></script>
-<script src="../js/core/attention.js?v=20261201-r02"></script>
-<script src="../js/core/interactive_planning.js?v=20261201-r02"></script>
+<script src="../js/core/permissions.js?v=20261201-r03"></script>
+<script src="../js/core/ui.js?v=20261201-r03"></script>
+<script src="../js/core/attention.js?v=20261201-r03"></script>
+<script src="../js/core/interactive_planning.js?v=20261201-r03"></script>
 <script>
-  
-  function weekCapByDept(){
-    const st=CWS.getState();
-    const out={};
-    st.resources.order.forEach(rid=>{
-      const r=st.resources.byId[rid]||{};
-      const dept=(r.dept||"Onbekend").trim()||"Onbekend";
-      const daily=Number(r.daily||0);
-      out[dept]=(out[dept]||0) + daily*5;
-    });
-    return out;
-  }
 
   function reportProjectIds(){
     const st=CWS.getState(), status=document.getElementById("status").value, q=norm(document.getElementById("q").value);
     return (st.projects?.order || []).filter(id => {
       const p=st.projects.byId[id];
-      return p && (status === "Alle" || (p.status || "Te plannen") === status) && (!q || [p.nr,p.name,p.client,p.company].map(norm).join(" | ").includes(q));
+      return p && (status === "Alle" || (p.status || "In te plannen") === status) && (!q || [p.nr,p.name,p.client,p.company].map(norm).join(" | ").includes(q));
     });
   }
   function reportAllocations(scope){
@@ -166,14 +155,8 @@ var CWS = window.CWS;</script>
 function norm(s){ return (s||"").toString().toLowerCase().trim(); }
   function weekKey(){ return UI.weekKey(CWS.getState().ui.week); }
 
+  let reportViewActive="";
   function ensureReports(){
-    const st = CWS.getState();
-    if(st.reports && st.reports.templates && st.reports.templates.length){
-      if(!st.reports.templates.some(t=>t.id==="attention")){
-        CWS.setState(s=>{ s.reports.templates.push({ id:"attention", title:"Aandachtspuntenrapport", tag:"Overzicht", desc:"Alle rode/oranje aandachtspunten met oorzaak, ernst, afdeling en doorklikrichting." }); return s; });
-      }
-      return;
-    }
     const seed = {
       active: "cap_week",
       templates: [
@@ -186,22 +169,17 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
         { id:"attention", title:"Aandachtspuntenrapport", tag:"Overzicht", desc:"Alle rode/oranje aandachtspunten met oorzaak, ernst, afdeling en doorklikrichting." },
       ]
     };
-    CWS.setState(s=>{ s.reports = seed; return s; });
+    const stored=CWS.getState().reports;
+    const list=Array.isArray(stored?.templates)&&stored.templates.length ? stored.templates : seed.templates;
+    return {active:stored?.active||seed.active,templates:list.some(t=>t.id==="attention")?list:[...list,seed.templates.find(t=>t.id==="attention")]};
   }
-
-  function templates(){
-    return CWS.getState().reports.templates;
-  }
-
+  function templates(){return ensureReports().templates;}
   function setActive(id){
-    CWS.setState(s=>{ s.reports.active = id; return s; });
-    buildTemplates();
-    run();
+    reportViewActive=id;CWS.setUi(ui=>{ui.reportTemplate=id;});buildTemplates();run();
   }
-
   function active(){
-    const st = CWS.getState();
-    return st.reports.templates.find(t=>t.id===st.reports.active) || st.reports.templates[0];
+    const reports=ensureReports(),id=reportViewActive||CWS.getState().ui?.reportTemplate||reports.active;
+    return reports.templates.find(t=>t.id===id)||reports.templates[0];
   }
 
   function allocAgg(scope){
@@ -274,12 +252,11 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
     const totalHours = ids.reduce((s,id)=> s + (aggP[id]||0), 0);
 
     if(t.id==="proj_status"){
-      const counts = { "Te plannen":0, "Ingepland":0, "In uitvoering":0, "Gereed":0 };
-      ids.forEach(id=>{ const s=(proj[id]?.status||"Te plannen"); counts[s]=(counts[s]||0)+1; });
+      const counts = { "In te plannen":0, "Ingepland":0, "Gereed":0 };
+      ids.forEach(id=>{ const s=(proj[id]?.status||"In te plannen"); counts[s]=(counts[s]||0)+1; });
       kpis.append(
-        kpiBox("Te plannen", counts["Te plannen"]),
+        kpiBox("In te plannen", counts["In te plannen"]),
         kpiBox("Ingepland", counts["Ingepland"]),
-        kpiBox("In uitvoering", counts["In uitvoering"]),
         kpiBox("Gereed", counts["Gereed"]),
       );
     } else if(t.id==="res_load"){
@@ -344,24 +321,22 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
 
       setHeads("Afdeling","Capaciteit (h)","Ingepland (h)","Benutting");
       const byDept = (function(){
-        const out={};
-        const st=CWS.getState();
-        const addArr = (arr)=>{
-          (arr||[]).forEach(a=>{
-            const res = st.resources?.byId?.[a.resId] || {};
-            const dept = res.dept || "—";
-            out[dept]=out[dept]||{planned:0,cap:0};
-            out[dept].planned += Number(a.hours||0);
-          });
-        };
-        const selectedRows=reportAllocations(scope);
-        addArr(selectedRows);
-        const periods=scope === "week" ? 1 : new Set(selectedRows.map(a=>a.week)).size;
-        (st.resources?.order||[]).forEach(rid=>{
-          const r=st.resources.byId[rid]||{};
-          const dept=r.dept||"—";
-          out[dept]=out[dept]||{planned:0,cap:0};
-          out[dept].cap += ["ma","di","wo","do","vr"].reduce((sum,day)=>sum+Number(r[day] ?? r.daily ?? 0),0)*periods;
+        const out={},model=window.CWS_CapacityModel||window.parent?.CWS_CapacityModel;
+        if(!model) throw new Error("Het gedeelde capaciteitsmodel is nog niet beschikbaar.");
+        const ds=model.departments(st),selectedRows=reportAllocations(scope);
+        ds.list.forEach(d=>{out[d.id]={planned:0,cap:0};});
+        selectedRows.forEach(a=>{
+          const res=st.resources?.byId?.[a.resId]||{},dept=ds.canonical(res.dept||a.departmentId||a.dept||"Onbekend");
+          out[dept] ||= {planned:0,cap:0};
+          out[dept].planned+=Number(a.hours)||0;
+        });
+        const weeks=scope==="week"?[weekKey()]:[...new Set(selectedRows.map(a=>String(a.week).split("@")[0]))];
+        weeks.forEach(week=>{
+          const match=/^(\d{4})-W(\d{2})$/.exec(week);
+          if(!match)return;
+          const start=CWS_InteractivePlanning.isoWeekStart(Number(match[1]),Number(match[2])).toISOString().slice(0,10);
+          const days=Array.from({length:7},(_,i)=>model.iso(model.addDays(start,i)));
+          Object.keys(out).forEach(dept=>{out[dept].cap+=days.reduce((sum,day)=>sum+model.available(st,dept,day,ds.canonical),0);});
         });
         return out;
       })();
@@ -371,7 +346,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
         const cap=v.cap||0, planned=v.planned||0;
         const pct = cap ? Math.round((planned/cap)*100) : 0;
         const tr=document.createElement("tr");
-        tr.innerHTML = `<td style="font-weight:900;">${dept}</td><td>${cap.toFixed(1)}</td><td>${planned.toFixed(1)}</td><td>${pct}%</td>`;
+        [CWS.departments?.label?.(dept,st)||dept,cap.toFixed(1),planned.toFixed(1),cap?`${pct}%`:planned>0?"Geen capaciteit":"0%"].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
         tbody.appendChild(tr);
       });
     } else if(t.id==="res_load"){
@@ -381,7 +356,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       if(!rows.length) emptyRow();
       rows.forEach(([id,hours])=>{
         const r=resources[id] || {}, tr=document.createElement("tr");
-        [r.name || id,r.dept || "Onbekend",hours,scope === "week" ? weekKey() : "Alle weken"].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
+        [r.name || id,CWS.departments?.label?.(r.dept,st)||r.dept||"Onbekend",hours,scope === "week" ? weekKey() : "Alle weken"].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
         tbody.appendChild(tr);
       });
     } else if(t.id==="proj_kpis"){
@@ -403,7 +378,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
         const planned = aggP[id]||0;
         const tr=document.createElement("tr");
         tr.innerHTML = `<td><div style="font-weight:900;">${p.nr||id}</div><div class="smallmuted">${p.name||""}</div></td>
-                        <td>${p.status||"Te plannen"}</td>
+                        <td>${p.status||"In te plannen"}</td>
                         <td>${needed?needed.toFixed(1):"—"}</td>
                         <td>${planned.toFixed(1)}</td>`;
         tbody.appendChild(tr);
@@ -416,7 +391,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
         const tr=document.createElement("tr");
         const td1=document.createElement("td"); td1.innerHTML = `<div style="font-weight:900;">${p.nr||id}</div><div class="smallmuted">${p.name||""}</div>`;
         const td2=document.createElement("td"); td2.textContent = p.client||"—";
-        const td3=document.createElement("td"); td3.appendChild(UI.statusBadge(p.status||"Te plannen"));
+        const td3=document.createElement("td"); td3.appendChild(UI.statusBadge(p.status||"In te plannen"));
         const td4=document.createElement("td"); td4.textContent = aggP[id]||0;
         tr.append(td1,td2,td3,td4);
         tbody.appendChild(tr);

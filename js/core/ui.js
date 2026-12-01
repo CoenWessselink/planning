@@ -12,8 +12,12 @@ const UI = (() => {
     tmr = setTimeout(()=>el.classList.remove("show"), 1600);
   };
 
+  const projectStatusModel=()=>{try{return window.CWS?.projectStatus||window.CWS_ProjectStatusModel||window.parent?.CWS?.projectStatus;}catch(_){return null;}};
   const statusToColor = (status) => {
+    const color=projectStatusModel()?.colors?.[status];
+    if(color)return color.dot;
     switch(status){
+      case "In te plannen": return "var(--st-teplannen)";
       case "Te plannen": return "var(--st-teplannen)";
       case "Ingepland": return "var(--st-ingepland)";
       case "In uitvoering": return "var(--st-uitvoering)";
@@ -25,7 +29,9 @@ const UI = (() => {
   const statusBadge = (status) => {
     const span = document.createElement("span");
     span.className = "badge";
-    span.style.background = statusToColor(status);
+    const palette=projectStatusModel()?.colors?.[status];
+    span.style.background = palette?.background || statusToColor(status);
+    if(palette)span.style.color=palette.text;
     span.textContent = status;
     return span;
   };
@@ -71,6 +77,7 @@ const UI = (() => {
     const { companyName, logo } = companyPrintInfo();
     const logoHtml = logo ? `<img class="print-logo" src="${escapeHtml(logo)}" alt="Bedrijfslogo">` : `<div class="print-logo-placeholder">${escapeHtml(companyName).slice(0,2).toUpperCase()}</div>`;
     const paper = options.paper || "A3 landscape";
+    const pageSize=({"A0 landscape":"1189mm 841mm","A0 portrait":"841mm 1189mm","A1 landscape":"841mm 594mm","A1 portrait":"594mm 841mm"})[paper]||paper;
     const extraCss = options.extraCss || "";
     const printDate = new Date().toLocaleString("nl-NL");
     const frame = document.createElement("iframe");
@@ -82,7 +89,7 @@ const UI = (() => {
     doc.write(`<!doctype html><html><head><meta charset="utf-8"/>
       <title>${escapeHtml(title)}</title>
       <style>
-        @page { size: ${paper}; margin: 12mm; }
+        @page { size: ${pageSize}; margin: 12mm; }
         *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
         html,body{ width:100%; min-height:100%; }
         body{ font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial; color:#111827; margin:0; background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -475,10 +482,38 @@ const UI = (() => {
   };
 
   // Column wizard (Planbord-style): show/hide, reorder, rename.
-  // Persists per tableKey in state.ui.tableColumns.
+  // Column choices are personal view preferences, separate from shared planning.
+  const tableColumnStorageKey = () => {
+    const user = typeof CWS !== 'undefined' ? (CWS.getCurrentUser?.() || {}) : {};
+    return 'cws.table-columns.v1:' + encodeURIComponent(String(user.email || user.id || 'local').toLowerCase());
+  };
+  const savedTableColumns = (tableKey, state) => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(tableColumnStorageKey()) || '{}');
+      if(Array.isArray(saved[tableKey])) return saved[tableKey];
+    } catch(_) {}
+    return state?.ui?.tableColumns?.[tableKey];
+  };
+  const getTableColumns = (tableKey, defaults = null) => {
+    const state = typeof CWS !== 'undefined' && CWS.getState ? CWS.getState() : {};
+    const saved = savedTableColumns(tableKey, state);
+    return Array.isArray(saved) ? saved : defaults;
+  };
+  const persistTableColumns = (tableKey, columns) => {
+    const update = ui => { ui.tableColumns = ui.tableColumns || {}; ui.tableColumns[tableKey] = columns; };
+    if(typeof CWS !== 'undefined') {
+      if(CWS.setUi) CWS.setUi(update);
+      else CWS.setState(s => { s.ui = s.ui || {}; update(s.ui); return s; });
+    }
+    try {
+      const storageKey = tableColumnStorageKey();
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
+      localStorage.setItem(storageKey, JSON.stringify({...saved, [tableKey]: columns}));
+    } catch(_) { toast('Kolomkeuze geldt voor dit scherm; de browser kon de voorkeur niet bewaren.'); }
+  };
   const openColumnWizard = ({ tableKey, columns, onApply }) => {
     const st = (typeof CWS !== 'undefined' && CWS.getState) ? CWS.getState() : {};
-    const saved = st.ui?.tableColumns?.[tableKey];
+    const saved = savedTableColumns(tableKey, st);
     const defaultCols = (Array.isArray(columns) ? columns : []).map(c => ({...c}));
     const defaultByKey = new Map(defaultCols.map(c => [String(c.key), c]));
     const seen = new Set();
@@ -556,12 +591,7 @@ const UI = (() => {
         { label: 'Annuleren', className: 'btn', onClick: ({close}) => close() },
         { label: 'Toepassen', className: 'btn primary', onClick: ({close}) => {
             try{
-              CWS.setState(s=>{
-                s.ui = s.ui || {};
-                s.ui.tableColumns = s.ui.tableColumns || {};
-                s.ui.tableColumns[tableKey] = cols;
-                return s;
-              });
+              persistTableColumns(tableKey, cols);
             }catch(e){}
             try{ onApply && onApply(cols); }catch(e){ console.error(e); }
             close();
@@ -571,9 +601,49 @@ const UI = (() => {
     return api;
   };
 
+  const colorPalette = Object.freeze(Object.entries((typeof CWS!=="undefined"&&CWS.colors?.map)||{
+    c1:"#2f6fbd",c2:"#16a34a",c3:"#f59e0b",c4:"#dc2626",c5:"#8b5cf6",c6:"#14b8a6",c7:"#f97316",c8:"#22c55e",c9:"#1e3a8a",c10:"#38bdf8",c11:"#06b6d4",c12:"#ec4899",c13:"#db2777",c14:"#4f46e5",c15:"#92400e",c16:"#84cc16",c17:"#166534",c18:"#991b1b",c19:"#6b7280",c20:"#111827"
+  }).map(([value,color],index)=>Object.freeze({value,color,label:(typeof CWS!=="undefined"&&CWS.colors?.names?.[value])||["Blauw","Groen","Geel","Rood","Paars","Turquoise","Oranje","Lime","Donkerblauw","Hemelsblauw","Cyaan","Roze","Magenta","Indigo","Bruin","Olijf","Donkergroen","Donkerrood","Grijs","Zwart"][index]||value})));
+  function enhanceColorSelect(select,{palette=colorPalette}={}){
+    if(!select||select.dataset.colorEnhanced==="true")return select?.__colorPicker;
+    select.dataset.colorEnhanced="true";
+    const wrapper=document.createElement("span"),trigger=document.createElement("button");
+    wrapper.className="cws-color-picker";Object.assign(wrapper.style,{display:"inline-flex",position:"relative",minWidth:"150px",width:"100%"});
+    select.parentNode.insertBefore(wrapper,select);wrapper.append(select,trigger);
+    Object.assign(select.style,{position:"absolute",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});select.tabIndex=-1;select.setAttribute("aria-hidden","true");
+    trigger.type="button";trigger.className="btn cws-color-trigger";trigger.setAttribute("aria-haspopup","listbox");trigger.setAttribute("aria-expanded","false");
+    const label=select.getAttribute("aria-label")||"Kleur kiezen";trigger.setAttribute("aria-label",label);
+    Object.assign(trigger.style,{width:"100%",display:"flex",alignItems:"center",gap:"8px",minHeight:"32px",padding:"5px 8px",textAlign:"left",background:"#fff"});
+    let menu=null;
+    const entryFor=(value,text)=>{
+      const known=palette.find(item=>String(item.value)===value)||palette.find(item=>String(item.color).toLowerCase()===value.toLowerCase());
+      return known?{...known,value}:{value,label:text||`Eigen kleur (${value})`,color:/^#[0-9a-f]{3,8}$/i.test(value)?value:"#64748b"};
+    };
+    function content(button,entry){
+      button.replaceChildren();const swatch=document.createElement("span"),name=document.createElement("span");swatch.className="cws-color-swatch";swatch.setAttribute("aria-hidden","true");Object.assign(swatch.style,{display:"inline-block",width:"22px",height:"18px",flex:"0 0 22px",border:"1px solid rgba(15,23,42,.25)",borderRadius:"4px",backgroundColor:entry.color});name.textContent=entry.label;button.append(swatch,name);
+    }
+    function refresh(){const option=select.options[select.selectedIndex];content(trigger,entryFor(select.value,option?.textContent));trigger.disabled=select.disabled;}
+    const outside=event=>{if(!wrapper.contains(event.target)&&!menu?.contains(event.target))close(false);};
+    function close(focus=true){if(!menu)return;menu.remove();menu=null;trigger.setAttribute("aria-expanded","false");document.removeEventListener("pointerdown",outside,true);window.removeEventListener("resize",resize);if(focus&&trigger.isConnected)trigger.focus();}
+    const resize=()=>close(false);
+    function open(){
+      if(trigger.disabled)return;if(menu)return close();
+      menu=document.createElement("div");menu.className="cws-color-menu";menu.setAttribute("role","listbox");menu.setAttribute("aria-label",label);
+      const rect=trigger.getBoundingClientRect();Object.assign(menu.style,{position:"fixed",left:Math.max(8,Math.min(rect.left,window.innerWidth-252))+"px",top:Math.min(rect.bottom+4,Math.max(8,window.innerHeight-340))+"px",width:Math.max(220,Math.min(300,rect.width))+"px",maxHeight:"320px",overflowY:"auto",zIndex:"100000",padding:"6px",border:"1px solid #cbd5e1",borderRadius:"10px",boxShadow:"0 12px 30px #0f172a30",background:"#fff",display:"grid",gap:"2px"});
+      for(const option of select.options){
+        const button=document.createElement("button");button.type="button";button.setAttribute("role","option");button.setAttribute("aria-selected",String(option.value===select.value));button.dataset.value=option.value;button.disabled=option.disabled;Object.assign(button.style,{display:"flex",alignItems:"center",gap:"9px",minHeight:"32px",padding:"6px 8px",border:"0",borderRadius:"6px",background:option.value===select.value?"#e5efff":"#fff",textAlign:"left",color:"#0f172a",font:"inherit",cursor:"pointer"});content(button,entryFor(option.value,option.textContent));
+        button.onclick=()=>{select.value=option.value;close();refresh();select.dispatchEvent(new Event("change",{bubbles:true}));};menu.append(button);
+      }
+      menu.onkeydown=event=>{const choices=[...menu.querySelectorAll('button:not(:disabled)')],index=choices.indexOf(document.activeElement);if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();}else if(["ArrowDown","ArrowUp","Home","End"].includes(event.key)){event.preventDefault();const next=event.key==="Home"?0:event.key==="End"?choices.length-1:(index+(event.key==="ArrowDown"?1:-1)+choices.length)%choices.length;choices[next]?.focus();}else if(event.key==="Tab")close(false);};
+      document.body.append(menu);trigger.setAttribute("aria-expanded","true");document.addEventListener("pointerdown",outside,true);window.addEventListener("resize",resize);(menu.querySelector('[aria-selected="true"]')||menu.querySelector('button:not(:disabled)'))?.focus();
+    }
+    trigger.onclick=open;trigger.onkeydown=event=>{if(event.key==="ArrowDown"||event.key==="ArrowUp"){event.preventDefault();open();}};select.addEventListener("change",refresh);refresh();
+    return select.__colorPicker={refresh,close,trigger};
+  }
+
   // Generic Table Manager (Phase 21): CRUD + search + export + column wizard.
   // Data is stored at statePath, e.g. "settings.datasets.clients" (array of objects).
-  // Column layout is stored in state.ui.tableColumns[tableKey].
+  // Column layout uses the same personal cache as the column wizard.
   const openTableManager = ({
     title = 'Tabel',
     subtitle = '',
@@ -616,7 +686,7 @@ const UI = (() => {
     };
 
     const st0 = (typeof CWS !== 'undefined' && CWS.getState) ? CWS.getState() : {};
-    const savedCols = st0.ui?.tableColumns?.[tableKey];
+    const savedCols = savedTableColumns(tableKey, st0);
     const defaultCols = (Array.isArray(columns) ? columns : []).map(c=>({...c}));
     const defaultByKey = new Map(defaultCols.map(c => [String(c.key), c]));
     const seenCols = new Set();
@@ -791,8 +861,9 @@ const UI = (() => {
     const colorOptionsHtml = (value) => {
       const map = colorMap();
       const names = colorNames();
-      const key = normalizeColor(value);
-      return Object.keys(map).map(k => `<option value="${escapeHtml(k)}" ${k===key?'selected':''} style="background:linear-gradient(90deg, ${escapeHtml(map[k])} 0 22px, #fff 22px);color:#0f172a;padding-left:26px">${escapeHtml(names[k] || k)}</option>`).join('');
+      const raw=String(value??""),key=Object.keys(map).find(k=>k===raw||map[k].toLowerCase()===raw.toLowerCase()||String(names[k]).toLowerCase()===raw.toLowerCase())||raw;
+      const custom=raw&&!Object.hasOwn(map,key)?`<option value="${escapeHtml(raw)}" selected>Eigen kleur (${escapeHtml(raw)})</option>`:"";
+      return custom+Object.keys(map).map(k => `<option value="${escapeHtml(k)}" ${k===key?'selected':''}>${escapeHtml(names[k] || k)}</option>`).join('');
     };
     const departmentOptionsHtml = (value) => {
       const st = (typeof CWS !== 'undefined' && CWS.getState) ? CWS.getState() : {};
@@ -858,14 +929,15 @@ const UI = (() => {
             }
           }catch(_){ cellVal = (r?.[c.key] ?? ''); }
           if(isColor){
-            const key = normalizeColor(cellVal);
-            const hex = colorMap()[key] || cellVal || '#6b7280';
+            const raw=String(cellVal??''),known=colorPalette.find(entry=>entry.value===raw||entry.color.toLowerCase()===raw.toLowerCase());
+            const hex = known?.color || (/^#[0-9a-f]{3,8}$/i.test(raw)?raw:'#64748b');
             td.innerHTML = `<span class="color-pick"><span class="color-swatch" style="background:${escapeHtml(hex)}"></span><select class="input" data-kind="color">${colorOptionsHtml(cellVal)}</select></span>`;
             const sel = td.querySelector('select');
             sel.addEventListener('change', () => {
               writeRows(arr => { const rr = arr[idx] || {}; rr[c.key] = colorMap()[sel.value] || sel.value; arr[idx] = rr; return arr; });
               render();
             });
+            enhanceColorSelect(sel);
             tr.appendChild(td);
             return;
           }
@@ -962,7 +1034,7 @@ const UI = (() => {
     return api;
   };
 
-  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, printA3, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection };
+  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, printA3, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
 })();
 
 // Expose UI helpers globally for layer scripts

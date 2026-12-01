@@ -42,16 +42,18 @@
     return{list,canonical};
   }
   function globalNonWorking(st,day){
+    if(root.CWS?.calendar?.isNonWorkingDate)return root.CWS.calendar.isNonWorkingDate(st,day);
     const cal=st.settings?.calendar||{},legacy=st.settings?.nonWorking||{},wd=weekday(day);
     if(typeof cal.overrides?.[day]==="boolean")return cal.overrides[day];
     if(typeof legacy.overrides?.[day]==="boolean")return !legacy.overrides[day];
     const row=(st.settings?.tables?.calendar||[]).find(r=>r.date===day);
-    if(row&&row.isWorking===false)return true;
+    if(row&&typeof row.isWorking==="boolean")return !row.isWorking;
     if(cal.workweek&&typeof cal.workweek[wd]==="boolean")return !cal.workweek[wd];
     if(legacy.weekPattern&&typeof legacy.weekPattern[PATTERN_KEYS[wd-1]]==="boolean")return !legacy.weekPattern[PATTERN_KEYS[wd-1]];
     return wd>5;
   }
   function employeeNonWorking(st,e,day){
+    if(root.CWS?.calendar?.isEmployeeNonWorkingDate)return root.CWS.calendar.isEmployeeNonWorkingDate(st,e,day);
     if(globalNonWorking(st,day))return true;
     const personal=st.settings?.employeeWork?.[e.id]||{},wd=weekday(day);
     // Canonical employee values win; old employeeWork values remain a fallback.
