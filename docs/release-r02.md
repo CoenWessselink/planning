@@ -35,14 +35,28 @@ De controles omvatten de volledige flow verwijderen → opslaan → opnieuw open
 
 Een geïsoleerde planning met 76 projecten en 40 Gantt-rijen gebruikte bij beide opstartmetingen één state-aanvraag en nul automatische opslagaanvragen. In lokale Chromium-tests was de shell na circa 41/103 ms zichtbaar en de state na circa 71/129 ms gereed. Dit zijn lokale metingen zonder netwerk- of CPU-vertraging; ze voorspellen niet de reactietijd van de productieverbinding. De zichtbare projectlijst is daarnaast op alle 76 rijen gecontroleerd. De schermen Projecten, Gantt en Instellingen zijn ook handmatig visueel gecontroleerd.
 
-## Live overstap — nog niet uitgevoerd
+## Live overstap — doel bevestigd
 
-De nieuwe versie is afzonderlijk voorbereid. Er is geen wijziging aan de live database, geen migratie en geen productiepublicatie uitgevoerd.
+De Cloudflare-aanmelding op de Windows-computer is op 1 december 2026 geslaagd. De actuele Pages-projectlijst bevestigt deze mapping:
 
-1. Vernieuw de bestaande Cloudflare-aanmelding op de Windows-computer met `Set-Location C:\Planning` en `wrangler.cmd login`. De aangetroffen installatie is Wrangler 4.64.0; de opdracht gebruikt de bestaande OAuth-aanmelding.
-2. Controleer het juiste Cloudflare-account, de binding en het Pages-project. De live URL is `https://planning-cop.pages.dev/`; het bestaande `npm run deploy` noemt `cws-planning-intern`. Gebruik die deploymentopdracht daarom pas nadat het werkelijke doel is bevestigd.
-3. Maak en controleer een productie-export. Stel daarnaast eventuele nog niet gesynchroniseerde gegevens uit de reeds geopende planningtab veilig vóór herladen. Een database-export bevat die browserwijzigingen niet.
-4. Pas migratie 0004 toe na de gecontroleerde back-up, publiceer naar het bevestigde doel en voer vervolgens de live opslag-, herlaad-, rechten- en verwijder/herstelcontrole uit met een herkenbaar testproject.
+| Onderdeel | Bevestigde waarde |
+|---|---|
+| Pages-projectnaam voor Wrangler | `planning` |
+| Productiedomein | `https://planning-cop.pages.dev/` |
+| Productiebranch | `main` |
+| D1-database / binding | `cws-planning-intern` / `DB` |
+| Bestaande productiedeployment voor rollback | `5b06d59d-debe-4a31-83bc-87cb3087dea1` |
+| Broncommit van die deployment | `62695ce` |
+
+`wrangler.toml` en `npm run deploy` gebruiken nu beide Pages-project `planning`. De D1-naam, database-ID, binding en Cloudflare-variabelen zijn behouden. Productieplacement staat expliciet op `off` onder `[env.production.placement]`, overeenkomstig de aangetroffen productie-instelling. De [Pages-configuratiedocumentatie](https://developers.cloudflare.com/pages/functions/wrangler-configuration/) beschrijft de projectnaam, productieomgeving en branchkeuze; de domeinnaam hoeft niet gelijk te zijn aan de CLI-projectnaam.
+
+Op Windows is de SQL-export van **276.292.985 bytes** teruggelezen in een aparte SQLite-database. `integrity_check` is `ok`, de foreign-keycontrole heeft nul fouten en de actuele commit- en chunkchecksums kloppen. De SQL-export heeft SHA-256 `991527432276291679E8CD532530F984B31B4DCD95B8760347654B020C81D87E`.
+
+De bestaande browser is vóór herladen via **Export huidige state** veiliggesteld. De JSON-export bevat versie 3714, 128 projecten, 92 Gantt-modellen en 993 Gantt-rijen; alle planningssecties komen exact overeen met de database-export. De browser meldt geen nog op te slaan wijzigingen. De JSON heeft SHA-256 `1A02D70A977F611410441DA5B9FBB802AB8B48948BDA1B924EA127C93BE9EFED`. Beide volledige kopieën en hun verificatieverslagen staan naast de oorspronkelijke programmaback-up.
+
+1. De SQL-export en de browserexport zijn geverifieerd; migratie 0004 is daarna succesvol op productie uitgevoerd. De oorspronkelijke planningsversie blijft 3714.
+2. Publiceer de geverifieerde release met expliciete productiebranch: `npx --yes wrangler@4.120.0 pages deploy dist --project-name=planning --branch=main`. Het reguliere `npm run deploy` voert eerst de volledige verificatie uit; zonder expliciete branch volgt Wrangler de huidige Git-branch.
+3. Controleer live opslaan, herladen, rechten en verwijderen/herstellen met een herkenbaar testproject. Leg de nieuwe deployment-ID en uitkomst vast. De hierboven vermelde bestaande deployment is het terugkeerpunt voor de applicatie; de SQL-export is de afzonderlijke herstelbron voor gegevens.
 
 Bij een oude import met alleen `ganttV2` en uitsluitend lokaal afgeleide bronregels kan een afdelingsplanner de eerste bronverplaatsing nog niet opslaan: de server vereist de echte oorspronkelijke occurrence in opgeslagen `gantt.sourcesByDay`. Een reguliere planner/beheerder moet die planning eerst opslaan. Handmatige afdelingsplanning en capaciteitscorrecties werken direct. Deze grens voorkomt dat een gebruiker een zelfbedachte bron als toegestane wijziging kan aanbieden.
 
@@ -58,7 +72,7 @@ Een beheerder beheert echte accounts op **Instellingen → Gebruikers / Rollen &
 
 `migrations/0004_department_planner_scopes.sql` voegt uitsluitend de scope-tabel met samengestelde primaire sleutel toe. Er worden geen bestaande gebruikers of planningen aangepast en geen scopes automatisch toegekend. Pas deze migratie via de bestaande migratieroute toe vóór de nieuwe API wordt gepubliceerd. De runtime voert geen DDL uit. Als de tabel ontbreekt, stopt de schemacontrole met een concrete migratiefout. Dit voorkomt dat de nieuwe rol zonder beveiliging actief wordt.
 
-**De migratie is tijdens deze werkzaamheden uitsluitend in geïsoleerde lokale testdatabases uitgevoerd. Er is geen migratie op de productiedatabase gedaan.** De bestaande Cloudflare-aanmelding kon niet vernieuwd worden; een productie-export of verificatie van de live gegevens kon daardoor nog niet worden afgerond.
+De migratie is in geïsoleerde lokale testdatabases geverifieerd en op 1 december 2026 na de gecontroleerde productieback-up ook live uitgevoerd. Het migratiejournaal, de tabelcontrole en de behouden stateversie zijn naast de back-up vastgelegd.
 
 ### Controle
 
@@ -68,4 +82,4 @@ De serverintegratietests behandelen eigen-afdelingsmutaties, mutaties buiten sco
 
 De oude Windows-installatie is vóór bronwijzigingen volledig gekopieerd naar `C:\CWS_Backups\Planning\20261201_114131_voor_R02\CWS_Planning_Windows_volledig.zip`, inclusief lokale bron, `.git`, afhankelijkheden en bestaande distributie. Alle 469 bestanden zijn door vergelijking van SHA-256 per archiefbestand gecontroleerd. De ZIP heeft SHA-256 `9B61129BD9A9A10B0DF269F4BE20F2AC9D63ABB668A2B0F0EF779416DFD639E8`. Een bronmanifest en herstelnotitie staan ernaast. De bestaande bronmap is intact.
 
-Daarnaast zijn het actuele GitHub-commit `62695ce46b37d2ab7cc913b1902af5706f70f61c`, de bron-ZIP en een git-bundle veiliggesteld. De Windows-map betrof een oudere versie. De geopende browser is niet herladen of gewijzigd. Niet-gesynchroniseerde browsergegevens en de productiedatabase vallen niet onder de geverifieerde bronback-ups; daarvoor is nog geldige toegang tot de live omgeving nodig.
+Daarnaast zijn het actuele GitHub-commit `62695ce46b37d2ab7cc913b1902af5706f70f61c`, de bron-ZIP en een git-bundle veiliggesteld. De Windows-map betrof een oudere versie. Tijdens het maken van deze bronback-ups is de geopende browser niet herladen. De afzonderlijke browser- en database-export zijn inmiddels ook geverifieerd, zoals hierboven beschreven.
