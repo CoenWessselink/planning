@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Laag 4 - Gantt Planning</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261201-r03">
-  <link rel="stylesheet" href="../css/patches.css?v=20261201-r03">
-  <script src="../js/core/project_status_model.js?v=20261201-r03"></script>
-  <script src="../js/core/gantt-dependency-routing.js?v=20261201-r03"></script>
-  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261201-r03"></script>
+  <link rel="stylesheet" href="../css/theme.css?v=20261201-r04">
+  <link rel="stylesheet" href="../css/patches.css?v=20261201-r04">
+  <script src="../js/core/project_status_model.js?v=20261201-r04"></script>
+  <script src="../js/core/gantt-dependency-routing.js?v=20261201-r04"></script>
+  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261201-r04"></script>
   <style>
     :root{--rowH:48px;--headH:102px;--dayW:34px;--leftW:1120px;--blue:#2f6fbd;--dark:#172033;--line:#e5e7eb;--soft:#f8fafc;--text:#0f172a;--muted:#64748b;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626}
     html,body{height:100%;margin:0;background:#f5f7fb;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
@@ -214,7 +214,7 @@
 
 
     /* V25 — configureerbare tekst voor/in/achter taakbalken */
-    .bar-text-before,.bar-text-after{position:absolute;top:14px;height:20px;line-height:20px;font-size:12px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:9;text-shadow:0 1px 0 rgba(255,255,255,.85);}
+    .bar-text-before,.bar-text-after{position:absolute;top:14px;height:20px;line-height:20px;font-size:12px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:9;text-shadow:none;}
     .bar-text-before{text-align:right;}
     .bar-text-after{text-align:left;}
     .bar .bar-label{color:#fff!important;text-shadow:0 1px 1px rgba(15,23,42,.35);}
@@ -1048,11 +1048,11 @@
     .gantt-table tr.multi-selected td{background:#dbeafe!important;box-shadow:inset 0 0 0 1px rgba(37,99,235,.22)}
     .bar.multi-selected{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
     .lane{contain:paint}
-    .lane .bar-text-before,.lane .bar-text-after{top:12px;max-width:160px;padding:0 4px;border-radius:4px;background:rgba(255,255,255,.72);box-shadow:none;contain:paint;z-index:7}
+    .lane .bar-text-before,.lane .bar-text-after{top:12px;max-width:160px;padding:0 4px;border-radius:4px;background:transparent!important;box-shadow:none;contain:paint;z-index:7}
     .lane .bar-text-after{max-width:180px}
     .lane .bar .bar-label,.lane .bar-label{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
     .lane .bar.summary{overflow:hidden;contain:paint}
-    .lane .bar.summary .bar-label{max-width:min(180px,100%)!important;width:auto!important;background:rgba(255,255,255,.78)!important;border:1px solid rgba(15,23,42,.18)!important;padding:1px 5px!important;box-shadow:none!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+    .lane .bar.summary .bar-label{max-width:min(180px,100%)!important;width:auto!important;background:transparent!important;border:1px solid rgba(15,23,42,.18)!important;padding:1px 5px!important;box-shadow:none!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
     .day-grid-line{z-index:2}.nonwork-shade{z-index:1}.lane .bar{z-index:8}.lane .bar-text-before,.lane .bar-text-after{z-index:7}
     @media(max-width:1180px){
       .toolbar{flex-wrap:nowrap;overflow-x:auto;padding-bottom:12px}
@@ -1284,7 +1284,7 @@
         line-height:15px!important;
         font-size:5.4px!important;
         color:#000!important;
-        background:rgba(255,255,255,.82)!important;
+        background:transparent!important;
         text-shadow:none!important;
         z-index:6!important;
         overflow:hidden!important;
@@ -1368,7 +1368,7 @@
       max-height:18px!important;
       padding:0 3px!important;
       border-radius:3px!important;
-      background:rgba(255,255,255,.50)!important;
+      background:transparent!important;
       box-shadow:none!important;
       overflow:hidden!important;
       text-overflow:ellipsis!important;
@@ -1390,7 +1390,7 @@
     }
     body:not(.printing) .bar.summary .bar-label{
       max-width:min(136px,calc(100% - 4px))!important;
-      background:rgba(255,255,255,.54)!important;
+      background:transparent!important;
       border-color:rgba(15,23,42,.12)!important;
     }
     body:not(.printing) .dep-svg{z-index:8!important;}
@@ -1466,9 +1466,9 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="../css/r02.css?v=20261201-r03">
-  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261201-r03">
-  <script src="../js/core/gantt-r02-engine.js?v=20261201-r03"></script>
+  <link rel="stylesheet" href="../css/r02.css?v=20261201-r04">
+  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261201-r04">
+  <script src="../js/core/gantt-r02-engine.js?v=20261201-r04"></script>
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -1515,10 +1515,10 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r03"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r04"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201-r03"></script>
+<script src="../js/core/ui.js?v=20261201-r04"></script>
   <script>
   (function(){
     var CWS = window.CWS; try{ CWS = (window.parent && window.parent !== window && window.parent.CWS) ? window.parent.CWS : window.CWS; }catch(_e){ CWS = window.CWS; }
@@ -2747,6 +2747,62 @@ var CWS = window.CWS;</script>
       try{ parentMobile=window.parent && window.parent!==window && window.parent.innerWidth<=767; }catch(_e){ parentMobile=false; }
       return document.body?.classList?.contains("is-mobile") || vp.startsWith("mobile") || parentMobile || window.innerWidth<=430;
     }
+
+    function positionGanttRowLabels(lane,row,sc,range,chartWidth,config){
+      if(!lane)return;
+      const bar=lane.querySelector('.bar');if(!bar)return;
+      const geom=continuousBarGeometry(row,sc,range),gap=12;
+      const left=row.milestone?xFor(sc.start,range)+Math.max(0,pxPerDay()/2-6):geom.left;
+      const right=left+(row.milestone?12:geom.width),labels=config||loadLabelConfig();
+      const place=(element,anchor,available,content)=>{
+        if(!element)return;
+        if(content!=null&&element.textContent!==content)element.textContent=content;
+        element.style.left=`${anchor}px`;
+        element.style.setProperty('--gantt-label-space',`${Math.max(0,available)}px`);
+        element.hidden=available<4||!element.textContent;
+      };
+      place(lane.querySelector('.bar-text-before'),left-gap,left-gap,labelText(labels.before,row,sc));
+      let afterLeft=right+gap,afterText=labelText(labels.after,row,sc);
+      const barLabel=bar.querySelector('.bar-label');
+      if(row.milestone&&barLabel){
+        barLabel.dataset.ganttLabel='milestone';
+        barLabel.style.setProperty('--gantt-label-space',`${Math.max(0,chartWidth-afterLeft)}px`);
+        barLabel.hidden=chartWidth-afterLeft<4;
+        // The milestone name occupies the first text slot. Keep other selected
+        // fields after it instead of drawing two text blocks over one another.
+        afterText=afterText.split(' | ').filter(value=>value!==String(row.name||'')).join(' | ');
+        afterLeft+=barLabel.getBoundingClientRect().width+gap;
+      }else if(row.type==='summary'&&barLabel){
+        barLabel.dataset.ganttLabel='summary';
+        barLabel.style.setProperty('--gantt-label-space',`${Math.max(0,chartWidth-left-4)}px`);
+      }
+      place(lane.querySelector('.bar-text-after'),afterLeft,chartWidth-afterLeft,afterText);
+    }
+    function measureGanttLabelObstacles(lane,rowId,origin){
+      if(!lane)return [];
+      return [...lane.querySelectorAll('[data-gantt-label]')].flatMap(element=>{
+        const rect=element.getBoundingClientRect();
+        if(element.hidden||!element.textContent||rect.width<=0||rect.height<=0)return [];
+        return [{id:`${rowId}:${element.dataset.ganttLabel}`,rowId:String(rowId),kind:element.dataset.ganttLabel,
+          left:rect.left-origin.left,right:rect.right-origin.left,top:rect.top-origin.top,bottom:rect.bottom-origin.top}];
+      });
+    }
+    function layoutGanttLabels(rows,range){
+      const lanes=new Map($$('#lanes>.lane[data-id]').map(lane=>[lane.dataset.id,lane]));
+      const items=new Map(rows.map(item=>[String(item.row.id),item]));
+      const chartWidth=range.days*pxPerDay(),config=loadLabelConfig();
+      rows.forEach(({row,sc})=>positionGanttRowLabels(lanes.get(String(row.id)),row,sc,range,chartWidth,config));
+      const origin=$('#lanes').getBoundingClientRect();
+      UI._dependencyLabelObstacles=rows.flatMap(({row})=>measureGanttLabelObstacles(lanes.get(String(row.id)),row.id,origin));
+      UI._updateLabelPreview=(rowId,schedule)=>{
+        const id=String(rowId),item=items.get(id),lane=lanes.get(id);if(!item||!lane)return {previous:[],next:[]};
+        const previous=UI._dependencyLabelObstacles.filter(box=>box.rowId===id);
+        positionGanttRowLabels(lane,item.row,schedule,range,chartWidth,config);
+        const next=measureGanttLabelObstacles(lane,id,$('#lanes').getBoundingClientRect());
+        UI._dependencyLabelObstacles=UI._dependencyLabelObstacles.filter(box=>box.rowId!==id).concat(next);
+        return {previous,next};
+      };
+    }
     function queueMobileChartStart(){
       if(!isMobileFrame() || UI.mobileView!=="timeline" || UI.printMode) return;
       const wrap=$("#boardWrap");
@@ -2809,6 +2865,21 @@ var CWS = window.CWS;</script>
         if(table.scrollLeft!==beforeX || wrap.scrollTop!==beforeY) event.preventDefault();
       },{passive:false});
       window.addEventListener("resize",()=>{sizeGanttScrollViewport();if(UI.drag)return;cancelAnimationFrame(UI._resizeFrame||0);UI._resizeFrame=requestAnimationFrame(()=>render());},{passive:true});
+      let fontLayoutFrame=null;
+      const syncLoadedFonts=()=>{
+        if(fontLayoutFrame!==null)return;
+        fontLayoutFrame=requestAnimationFrame(()=>{
+          fontLayoutFrame=null;
+          // A font swap changes text widths without resizing the fixed table.
+          // Keep the active drag intact; its completion always renders afresh.
+          if(UI.drag||UI.printMode||document.body.classList.contains("printing"))return;
+          UI._syncRowLayout?.();
+        });
+      };
+      if(document.fonts){
+        document.fonts.ready.then(syncLoadedFonts).catch(()=>{});
+        document.fonts.addEventListener?.("loadingdone",syncLoadedFonts);
+      }
       if(typeof ResizeObserver!=="undefined"){
         const observer=new ResizeObserver(()=>{
           sizeGanttScrollViewport();
@@ -2888,12 +2959,8 @@ var CWS = window.CWS;</script>
         const beforeText=labelText(labels.before,row,sc);
         const insideText=labelText(labels.inside,row,sc);
         const afterText=labelText(labels.after,row,sc);
-        const beforeGap=5, afterGap=5;
-        const beforeW=Math.max(0,Math.min(132,firstLeft-beforeGap));
-        const afterLeft=lastRight+afterGap;
-        const afterW=Math.max(0,Math.min(132,chartW-afterLeft));
-        const beforeHtml=geom.visible&&beforeText&&beforeW>=36?`<span class="bar-text-before" title="${esc(beforeText)}" style="left:${Math.max(0,firstLeft-beforeGap-beforeW)}px;width:${beforeW}px">${esc(beforeText)}</span>`:"";
-        const afterHtml=geom.visible&&afterText&&afterW>=36?`<span class="bar-text-after" title="${esc(afterText)}" style="left:${afterLeft}px;width:${afterW}px">${esc(afterText)}</span>`:"";
+        const beforeHtml=geom.visible&&beforeText?`<span class="bar-text-before" data-gantt-label="before" title="${esc(beforeText)}">${esc(beforeText)}</span>`:"";
+        const afterHtml=geom.visible&&afterText?`<span class="bar-text-after" data-gantt-label="after" title="${esc(afterText)}">${esc(afterText)}</span>`:"";
         const title=[beforeText,insideText,afterText].filter(Boolean).join(" | ") || row.name;
         let barHtml="";
         if(row.type==="summary"){
@@ -2921,6 +2988,7 @@ var CWS = window.CWS;</script>
       UI._syncRowLayout=()=>{
         const rowMetrics=syncGanttRowHeights(rows.length+1);
         if(tl) tl.style.height=`calc(var(--headH) + ${rowMetrics.totalHeight}px)`;
+        layoutGanttLabels(rows,range);
         drawDeps(model,rows,range,rowMetrics);
       };
       queueMobileChartStart();
@@ -3410,6 +3478,11 @@ var CWS = window.CWS;</script>
           UI._barTap={ id, at:now, x:e.clientX, y:e.clientY };
           const handle=e.target.classList.contains("left")?"left":e.target.classList.contains("right")?"right":"move";
           if(e.pointerType==="touch" && window.matchMedia?.("(max-width: 767px)")?.matches && handle==="move") return;
+          // preventDefault below suppresses the browser's normal iframe focus.
+          // Give the accepted drag focus so its existing Escape handler can cancel.
+          bar.tabIndex=-1;
+          window.focus();
+          bar.focus({preventScroll:true});
           const rowIndex=model.rows.findIndex(r=>r.id===id);
           const eff=rowSchedule(model,row,rowIndex)||{};
           const stored=model.sched[id]||{};
@@ -3486,7 +3559,8 @@ var CWS = window.CWS;</script>
           bar.dataset.start=geom.start||"";
           bar.dataset.end=geom.end||"";
           bar.classList.add("drag-preview");
-          if(UI.showDeps)UI._drawDependencyPreview?.();
+          const labelChange=UI._updateLabelPreview?.(active.rowId,active.previewSchedule);
+          if(UI.showDeps)UI._drawDependencyPreview?.(labelChange);
         }
       });
       e.preventDefault();
@@ -3574,9 +3648,10 @@ var CWS = window.CWS;</script>
       const nodeFor=(row,schedule,index)=>{
         const geom=continuousBarGeometry(row,schedule,range);
         if(!geom.visible)return null;
-        const centerY=metrics.centers[index]??index*metrics.fallback+metrics.fallback/2;
+        const rowCenter=metrics.centers[index]??index*metrics.fallback+metrics.fallback/2;
+        const centerY=row.type==='summary'?rowCenter-(metrics.heights[index]||metrics.fallback)/2+12.5:rowCenter;
         const left=row.milestone?xFor(schedule.start,range)+pxPerDay()/2-6:geom.left;
-        const height=row.milestone?12:row.type==='summary'?8:18;
+        const height=row.milestone?12:row.type==='summary'?7:18;
         return {id:String(row.id),left,right:left+(row.milestone?12:geom.width),top:centerY-height/2,bottom:centerY+height/2,centerY};
       };
       const nodes=rows.map(({row,sc},index)=>nodeFor(row,UI.drag?.rowId===row.id&&UI.drag.previewSchedule?UI.drag.previewSchedule:sc,index)).filter(Boolean);
@@ -3584,7 +3659,7 @@ var CWS = window.CWS;</script>
       const rowIndex=new Map(rows.map((item,index)=>[String(item.row.id),index]));
       const ids=new Set(nodes.map(node=>node.id));
       const edges=rows.flatMap(({row})=>parsePred(row.predecessor).map(pred=>({from:String(pred.id),to:String(row.id),type:pred.type,lag:pred.lag||0}))).filter(edge=>ids.has(edge.from)&&ids.has(edge.to));
-      const routes=window.CWS_GanttDependencyRouting.route(nodes,edges,{gap:8,rowGap:8});
+      const routes=window.CWS_GanttDependencyRouting.route(nodes,edges,{gap:8,rowGap:8,obstacles:UI._dependencyLabelObstacles||[]});
       UI._dependencyRoutes=routes;
       const ns="http://www.w3.org/2000/svg",defs=document.createElementNS(ns,'defs'),marker=document.createElementNS(ns,'marker');
       marker.id='depArrow';marker.setAttribute('viewBox','0 0 8 8');marker.setAttribute('refX','7.5');marker.setAttribute('refY','4');marker.setAttribute('markerWidth','6');marker.setAttribute('markerHeight','6');marker.setAttribute('orient','auto');marker.setAttribute('markerUnits','userSpaceOnUse');
@@ -3610,15 +3685,16 @@ var CWS = window.CWS;</script>
         }
         return false;
       };
-      UI._drawDependencyPreview=()=>{
+      UI._drawDependencyPreview=(labelChange)=>{
         const drag=UI.drag,id=String(drag?.rowId||"");
         if(!drag?.previewSchedule || !nodeIndex.has(id) || !svg.isConnected)return;
         const index=nodeIndex.get(id),rIndex=rowIndex.get(id),previous=nodes[index],next=nodeFor(rows[rIndex].row,drag.previewSchedule,rIndex);
         if(!next)return;
         nodes[index]=next;
-        const affected=UI._dependencyRoutes.filter(route=>route.unroutable||route.from===id||route.to===id||touches(route.points,previous)||touches(route.points,next));
+        const changedLabels=[...(labelChange?.previous||[]),...(labelChange?.next||[])];
+        const affected=UI._dependencyRoutes.filter(route=>route.unroutable||route.from===id||route.to===id||touches(route.points,previous)||touches(route.points,next)||changedLabels.some(box=>touches(route.points,box)));
         if(!affected.length)return;
-        const updated=window.CWS_GanttDependencyRouting.route(nodes,affected,{gap:8,rowGap:8});
+        const updated=window.CWS_GanttDependencyRouting.route(nodes,affected,{gap:8,rowGap:8,obstacles:UI._dependencyLabelObstacles||[]});
         const replacements=new Map(updated.map(route=>[routeKey(route),route]));
         for(const [key,route] of replacements){const item=elements.get(key);if(item){item.path.setAttribute('d',route.path);item.halo.setAttribute('d',route.path);}}
         UI._dependencyRoutes=UI._dependencyRoutes.map(route=>replacements.get(routeKey(route))||route);
@@ -4222,6 +4298,7 @@ var CWS = window.CWS;</script>
       printA3:()=>printA3(),
       closeModal:()=>$("#modalBack")?.classList?.remove("show"),
       getDependencyRoutes:()=>deepClone(UI._dependencyRoutes||[]),
+      getDependencyLabelObstacles:()=>deepClone(UI._dependencyLabelObstacles||[]),
       getUi:()=>({revisionId:UI.revisionId,projectId:UI.projectId,zoom:UI.zoom,view:UI.view,mobileView:UI.mobileView,showBaseline:UI.showBaseline,showCritical:UI.showCritical,critical:UI.criticalAnalysis||null})
     });
     restoreR02Preferences();

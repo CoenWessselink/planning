@@ -153,6 +153,11 @@
   function route(inputNodes,inputEdges,options={}) {
     const nodes=(Array.isArray(inputNodes)?inputNodes:[]).map(normalizeNode).filter(Boolean);
     const byId=new Map(nodes.map(n=>[n.id,n]));
+    // Text is a physical obstacle, never a dependency endpoint. Give every
+    // extra rectangle its own identity so even an owner's label stays solid.
+    const obstacles=(Array.isArray(options.obstacles)?options.obstacles:[])
+      .map((rect,index)=>normalizeNode({...rect,id:`@text:${index}`})).filter(Boolean);
+    const scene=obstacles.length?nodes.concat(obstacles):nodes;
     const gap=Math.max(.5,Math.min(64,Number(options.gap)||8)),rowGap=Math.max(.5,Math.min(64,Number(options.rowGap)||8));
     const result=[];
     for(const edge of Array.isArray(inputEdges)?inputEdges:[]) {
@@ -160,7 +165,7 @@
       const type=String(edge?.type||"FS").toUpperCase();
       if(!from||!to||from.id===to.id||![/^FS$/,/^SS$/,/^FF$/,/^SF$/].some(re=>re.test(type)))continue;
       const lag=Number.isFinite(Number(edge.lag))?Number(edge.lag):0;
-      const points=connection(from,to,type,nodes,gap,rowGap);
+      const points=connection(from,to,type,scene,gap,rowGap);
       const path=points?.map((p,i)=>`${i?"L":"M"} ${Math.round(p.x*1000)/1000} ${Math.round(p.y*1000)/1000}`).join(" ")||"";
       // Overlapping endpoints can be physically impossible to connect outside all bars.
       result.push({from:from.id,to:to.id,type,lag,path,points:points||[],...(points?{}:{unroutable:true})});
