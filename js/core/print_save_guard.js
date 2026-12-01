@@ -103,7 +103,7 @@
     if (!window.CWS.storage.__v134PrintGuardInstalled) {
       const originalSave = window.CWS.storage.save;
       if (typeof originalSave !== "function") return false;
-      window.CWS.storage.save = async function(snapshot){
+      window.CWS.storage.save = async function(snapshot, options){
         if (isPrinting()) {
           if (window.CWS_PRINT_ACTIVE && !frameIsPrinting() && !document.body?.classList?.contains("printing")) {
             setPrintActive(false, "stale-active-reset-before-save");
@@ -122,7 +122,7 @@
           throw error;
         }
         if (snapshot?.state) sanitizeStateRevisionSnapshots(snapshot.state);
-        return originalSave.call(this, snapshot);
+        return originalSave.call(this, snapshot, options);
       };
       window.CWS.storage.__v134PrintGuardInstalled = true;
       window.CWS.storage.__v134PrintGuardMarker = PRINT_MARKER;

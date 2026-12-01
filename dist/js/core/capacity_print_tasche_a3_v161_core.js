@@ -244,7 +244,7 @@
       totals.availableTotal = round(totals.availableTotal);
       totals.plannedTotal = round(totals.plannedTotal);
       totals.overTekortTotal = round(totals.availableTotal - totals.plannedTotal);
-      return { id:dept.id, name:dept.name, color:departmentColor(dept.name), icon:"", projects, totals };
+      return { id:dept.id, name:dept.name, label:(window.CWS?.departments?.label?.(dept.name,st) || dept.name), color:departmentColor(dept.name), icon:"", projects, totals };
     }).filter(d => d.projects.length || options.includeEmptyDepartments);
     grandTotals.availableTotal = round(grandTotals.availableTotal);
     grandTotals.plannedTotal = round(grandTotals.plannedTotal);
@@ -264,7 +264,7 @@
     return "";
   }
   function departmentLabel(model){
-    const names = model.selectedDepartments.map(d => d.name);
+    const names = model.selectedDepartments.map(d => d.label || d.name);
     if(!names.length) return "Geen geselecteerde afdelingen";
     return names.length === 1 ? names[0] : "Alle geselecteerde afdelingen";
   }
@@ -305,7 +305,7 @@
       const span = Math.max(1, dept.projects.length) + 1;
       dept.projects.forEach((project, index) => {
         body.push(`<tr>
-          ${index === 0 ? `<td class="dept-cell" rowspan="${span}"><div class="dept-name">${esc(dept.name)}</div></td>` : ""}
+          ${index === 0 ? `<td class="dept-cell" rowspan="${span}"><div class="dept-name">${esc(dept.label || dept.name)}</div></td>` : ""}
           <td class="project-cell"><strong>${esc(project.name)}</strong>${project.projectnummer || project.opdrachtgever ? `<small>${esc([project.projectnummer, project.opdrachtgever].filter(Boolean).join(" | "))}</small>` : ""}</td>
           ${cell(project.availableTotal, "metric")}
           ${cell(project.plannedTotal, "metric")}
@@ -314,8 +314,8 @@
         </tr>`);
       });
       body.push(`<tr class="total-row">
-        ${dept.projects.length ? "" : `<td class="dept-cell"><div class="dept-name">${esc(dept.name)}</div></td>`}
-        <td>TOTAAL ${esc(dept.name.toUpperCase())} (u)</td>
+        ${dept.projects.length ? "" : `<td class="dept-cell"><div class="dept-name">${esc(dept.label || dept.name)}</div></td>`}
+        <td>TOTAAL ${esc((dept.label || dept.name).toUpperCase())} (u)</td>
         ${cell(dept.totals.availableTotal, "metric")}
         ${cell(dept.totals.plannedTotal, "metric")}
         ${cell(dept.totals.overTekortTotal, `metric ${metricClass(dept.totals.overTekortTotal)}`)}
@@ -332,21 +332,21 @@
     const rows = [];
     model.selectedDepartments.forEach(dept => {
       rows.push(`<tr>
-        <td class="summary-label">${esc(dept.name.toUpperCase())} - BENODIGD PER WEEK</td>
+        <td class="summary-label">${esc((dept.label || dept.name).toUpperCase())} - BENODIGD PER WEEK</td>
         ${cell("", "metric")}
         ${cell(dept.totals.plannedTotal, "metric")}
         ${cell("", "metric")}
         ${weekCells(weeks, dept.totals.weeks, dept.color)}
       </tr>`);
       rows.push(`<tr>
-        <td class="summary-label">${esc(dept.name.toUpperCase())} - BESCHIKBAAR PER WEEK</td>
+        <td class="summary-label">${esc((dept.label || dept.name).toUpperCase())} - BESCHIKBAAR PER WEEK</td>
         ${cell(dept.totals.availableTotal, "metric")}
         ${cell("", "metric")}
         ${cell("", "metric")}
         ${weekCells(weeks, dept.totals.availableWeeks, "#eef2f7")}
       </tr>`);
       rows.push(`<tr class="summary-balance-row">
-        <td class="summary-label">${esc(dept.name.toUpperCase())} - RESTANT PER WEEK</td>
+        <td class="summary-label">${esc((dept.label || dept.name).toUpperCase())} - RESTANT PER WEEK</td>
         ${cell("", "metric")}
         ${cell("", "metric")}
         ${cell(dept.totals.overTekortTotal, `metric ${metricClass(dept.totals.overTekortTotal)}`)}

@@ -82,13 +82,16 @@
     const gantt = currentGanttProjection();
     const signature = JSON.stringify({ rows:clean.rows, sched:clean.sched, revisions:clean.revisions?.map(r => ({ id:r.id, revNo:r.revNo, revisionDate:r.revisionDate, createdAt:r.createdAt })), gantt });
     const previous = postedGantt.get(projectId);
-    if(previous === signature) return { ok:true, skipped:true };
-    postedGantt.set(projectId, signature);
+    if(previous === signature && !window.CWS?.storageStatus?.unsynced) return { ok:true, skipped:true };
 
     // De Gantt-mutatie staat al in de centrale CWS-state. Gebruik uitsluitend
     // de centrale savequeue en dus één atomische /api/state-writer.
     if(typeof window.CWS?.persistNow !== "function") throw new Error("Centrale CWS-opslag is niet beschikbaar.");
-    await window.CWS.persistNow(`direct-gantt-bridge:${reason}`);
+    const saved = await window.CWS.persistNow(`direct-gantt-bridge:${reason}`);
+    if(saved !== true || window.CWS?.storageStatus?.unsynced){
+      throw new Error(window.CWS?.storageStatus?.lastError || "Gantt-wijziging is nog niet opgeslagen.");
+    }
+    postedGantt.set(projectId, signature);
     const version = Number(window.CWS?.getRemoteVersion?.() || 0);
     if(window.CWS?.storageStatus){
       window.CWS.storageStatus.lastDirectProjectGanttSaveAt = new Date().toISOString();

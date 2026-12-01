@@ -27,10 +27,10 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js"></script>
+<script src="../js/core/ui.js?v=20261201b"></script>
 <script>
 async function render(){
   const rows = document.getElementById("rows");

@@ -83,7 +83,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script>
@@ -104,7 +104,7 @@ var CWS = window.CWS;</script>
 })();
 </script>
 <script src="../js/core/permissions.js"></script>
-<script src="../js/core/ui.js"></script>
+<script src="../js/core/ui.js?v=20261201b"></script>
 <script>
   let __scrollBoundPB = false;
   function isoWeekStart(year, week){
@@ -169,7 +169,7 @@ var CWS = window.CWS;</script>
   }
 
   function populateFilters(){
-    const depts = Array.from(new Set(resList().map(r=> r.dept).filter(Boolean))).sort();
+    const depts = Array.from(new Set([...(CWS.departments?.list?.(CWS.getState())||[]).map(d=>d.name||d.id),...resList().map(r=>r.dept)].filter(Boolean))).sort();
     const sel = document.getElementById("deptFilter");
     const cur = sel.value || "Alle afdelingen";
     sel.innerHTML="";
@@ -178,7 +178,7 @@ var CWS = window.CWS;</script>
     sel.appendChild(opt0);
     depts.forEach(d=>{
       const o=document.createElement("option");
-      o.value=d; o.textContent=d;
+      o.value=d; o.textContent=CWS.departments?.label?.(d,CWS.getState()) || d;
       sel.appendChild(o);
     });
     sel.value = depts.includes(cur) ? cur : "Alle afdelingen";
@@ -244,7 +244,7 @@ var CWS = window.CWS;</script>
       nm.textContent = r.name || '—';
       const sub=document.createElement("div");
       sub.className="res-sub";
-      sub.textContent = r.dept || "—";
+      sub.textContent = CWS.departments?.label?.(r.dept,CWS.getState()) || r.dept || "—";
       mid.append(nm, sub);
 
       const hrs=document.createElement("div");

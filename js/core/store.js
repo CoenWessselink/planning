@@ -243,21 +243,17 @@ window.CWS = window.CWS || {};
   };
 
 
-  // Central department reconciliation.
-  // SSOT rule: every department defined anywhere (Instellingen, legacy departments,
-  // resources, Gantt/Capacity hour sources or imported project hours) must be available
-  // as a project-hours column immediately. This prevents the Projecten screen from
-  // showing only "Engineering" when settings/departments are stored in a newer path.
-  const deptNorm = (value) => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
-  const deptActive = (value) => {
-    if(value === undefined || value === null || value === "") return true;
-    if(value === false) return false;
-    const v = String(value).trim().toLowerCase();
-    return !(v === "false" || v === "nee" || v === "no" || v === "0" || v === "inactive" || v === "uit");
-  };
-  const deptRowName = (row) => String(row?.name ?? row?.afdeling ?? row?.Afdeling ?? row?.Naam ?? row?.dept ?? row?.department ?? row?.id ?? row?.code ?? "").trim();
-  const deptRowCode = (row) => String(row?.code ?? row?.Code ?? row?.afdelingCode ?? row?.departmentCode ?? "").trim();
-  const syncDepartments = (st) => {
+  // Settings is the only department master. References in planning/imported
+  // hours never create master records or resurrect a removed department.
+  const deptNorm = value => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  const deptActive = value => value == null || value === "" || !["false","nee","no","0","inactive","uit"].includes(String(value).trim().toLowerCase());
+  const deptRowName = row => String(row?.name ?? row?.afdeling ?? row?.Afdeling ?? row?.Naam ?? row?.dept ?? row?.department ?? "").trim();
+  const deptRowCode = row => String(row?.code ?? row?.Code ?? row?.afdelingCode ?? row?.departmentCode ?? "").trim();
+  const matchesDeletedDepartment = (row, deleted) => Boolean(
+    (row?.id && deleted?.id && String(row.id) === String(deleted.id)) ||
+    (deptRowName(row) && deptNorm(deptRowName(row)) === deptNorm(deleted?.name || deleted?.deletedName))
+  );
+  const syncDepartments = st => {
     st.company = st.company && typeof st.company === "object" && !Array.isArray(st.company) ? st.company : {};
     st.company.name = (Array.isArray(st.settings?.tables?.company) && st.settings.tables.company[0]?.name) || st.company.name || "Tasche Staalbouw";
     st.company.logo = normalizeSafeLogo(st.company.logo);
@@ -266,101 +262,111 @@ window.CWS = window.CWS || {};
     st.print.capacity = st.print.capacity && typeof st.print.capacity === "object" ? st.print.capacity : { paper:"A0 landscape", mode:"matrix" };
     st.settings = st.settings || {};
     st.settings.tables = st.settings.tables && typeof st.settings.tables === "object" ? st.settings.tables : {};
-    st.settings.tables.departments = Array.isArray(st.settings.tables.departments) ? st.settings.tables.departments : [];
-    st.settings.tables.afdelingen = Array.isArray(st.settings.tables.afdelingen) ? st.settings.tables.afdelingen : [];
     st.settings.deletedDepartments = Array.isArray(st.settings.deletedDepartments) ? st.settings.deletedDepartments : [];
-    st.departments = st.departments || { order:[], byId:{} };
-    st.departments.order = Array.isArray(st.departments.order) ? st.departments.order : [];
-    st.departments.byId = st.departments.byId && typeof st.departments.byId === "object" ? st.departments.byId : {};
-
-    const deletedMatches = (raw, preferredId=null) => {
-      const candidates = [preferredId, raw?.id, raw?.name, raw?.code, raw?.dept, raw?.department, deptRowName(raw), deptRowCode(raw)]
-        .map(deptNorm).filter(Boolean);
-      if(!candidates.length) return false;
-      return st.settings.deletedDepartments.some(d => {
-        const markers = [d?.id, d?.name, d?.code, d?.deletedName].map(deptNorm).filter(Boolean);
-        return markers.some(m => candidates.includes(m));
-      });
-    };
-    const removeDeletedMarker = (raw, preferredId=null) => {
-      const candidates = [preferredId, raw?.id, raw?.name, raw?.code, raw?.dept, raw?.department, deptRowName(raw), deptRowCode(raw)]
-        .map(deptNorm).filter(Boolean);
-      if(!candidates.length) return;
-      st.settings.deletedDepartments = st.settings.deletedDepartments.filter(d => {
-        const markers = [d?.id, d?.name, d?.code, d?.deletedName].map(deptNorm).filter(Boolean);
-        return !markers.some(m => candidates.includes(m));
-      });
-    };
-
-    const add = (raw, preferredId=null, options={}) => {
-      const name = deptRowName(raw);
-      const code = deptRowCode(raw);
-      if(!name && !code) return null;
-      if(!deptActive(raw?.active ?? raw?.actief ?? raw?.Actief ?? raw?.enabled)) return null;
-      if(!options.explicit && deletedMatches(raw, preferredId)) return null;
-      if(options.explicit) removeDeletedMarker(raw, preferredId);
-      const displayName = name || code;
-      const norm = deptNorm(displayName);
-      let id = null;
-      for(const did of st.departments.order){
-        const d = st.departments.byId?.[did];
-        if(!d) continue;
-        if(deptNorm(d.name || did) === norm || (code && deptNorm(d.code || "") === deptNorm(code))){ id = did; break; }
-      }
-      if(!id){
-        id = String(preferredId || raw?.id || displayName);
-        if(!id.trim()) id = displayName;
-        if(st.departments.byId[id] && deptNorm(st.departments.byId[id].name || id) !== norm){
-          id = displayName;
-        }
-        if(!st.departments.order.includes(id)) st.departments.order.push(id);
-      }
-      st.departments.byId[id] = { ...(st.departments.byId[id] || {}), id, name:displayName, code:code || st.departments.byId[id]?.code || "", active:true };
-      const tableHas = st.settings.tables.departments.some(r => deptNorm(deptRowName(r) || deptRowCode(r)) === norm || (code && deptNorm(deptRowCode(r)) === deptNorm(code)));
-      if(!tableHas){
-        st.settings.tables.departments.push({ name:displayName, code:code || String(displayName).slice(0,4).toUpperCase(), color:raw?.color || raw?.kleur || "#4B5563", active:true, source:raw?.source || "sync" });
-      }
-      return id;
-    };
-
-    // New canonical settings table + legacy Dutch alias.
-    st.settings.tables.departments.forEach(r => add(r, null, { explicit:true }));
-    st.settings.tables.afdelingen.forEach(r => add(r, null, { explicit:true }));
-
-    if(st.settings.deletedDepartments.length){
-      st.departments.order.slice().forEach(id => {
-        const d = st.departments.byId?.[id];
-        if(d && deletedMatches({ id, ...d }, id)){
-          delete st.departments.byId[id];
-        }
-      });
-      st.departments.order = st.departments.order.filter(id => st.departments.byId[id]);
+    const previous = st.departments?.byId || {};
+    const previousIds = [...new Set([...(st.departments?.order || []), ...Object.keys(previous)])];
+    if(!Array.isArray(st.settings.tables.departments)){
+      // One-time compatibility for an actual legacy master, never inference from
+      // resources, project hours, phase names or derived capacity.
+      st.settings.tables.departments = st.settings.departmentAuthorityVersion === 1 ? [] : (
+        Array.isArray(st.settings.tables.afdelingen) ? st.settings.tables.afdelingen.map(row => ({ ...row })) :
+        previousIds.map(id => ({ ...previous[id], id, name:previous[id]?.name || id }))
+      );
     }
-
-    // Legacy departments registry.
-    [...new Set(st.departments.order.slice())].forEach(id => add({ id, ...(st.departments.byId[id] || {}), name:(st.departments.byId[id]?.name || id) }, id));
-
-    // Resources/employees often carry the practical department names.
-    (st.resources?.order || []).forEach(id => { const r = st.resources?.byId?.[id]; if(r?.dept) add({ name:r.dept, source:"resource" }); });
-    (Array.isArray(st.settings.tables.employees) ? st.settings.tables.employees : []).forEach(e => { if(e?.dept) add({ name:e.dept, source:"employee" }); });
-
-    // Project-hours rows and generated Gantt/capacity maps can introduce department keys.
-    (Array.isArray(st.projects?.deptHours) ? st.projects.deptHours : []).forEach(r => { if(r?.deptId) add({ name:r.deptId, id:r.deptId, source:"project-hours" }, r.deptId); });
-    Object.values(st.gantt?.hoursByDay || {}).forEach(byDept => Object.keys(byDept || {}).forEach(name => add({ name, source:"gantt-hours" })));
-
-    // Gantt task phases imported from Excel/default models are also department phases.
-    Object.values(st.tasks?.byProject || {}).forEach(model => (model?.phases || []).forEach(ph => { if(ph?.name) add({ name:ph.name, source:"task-phase" }); }));
-
-    // Keep order unique and byId complete.
-    st.departments.order = [...new Set(st.departments.order)].filter(id => st.departments.byId[id]);
-
-    // Ensure every project has a deptHours object with all departments present as 0.
-    (st.projects?.order || []).forEach(pid => {
-      const p = st.projects?.byId?.[pid];
-      if(!p) return;
-      p.deptHours = p.deptHours && typeof p.deptHours === "object" && !Array.isArray(p.deptHours) ? p.deptHours : {};
-      st.departments.order.forEach(did => { if(p.deptHours[did] == null) p.deptHours[did] = 0; });
+    st.settings.departmentAuthorityVersion = 1;
+    st.settings.tables.afdelingen = [];
+    const order = [];
+    const byId = {};
+    st.settings.tables.departments = st.settings.tables.departments.filter(row => row && typeof row === "object" && !Array.isArray(row)).filter(row => {
+      if(st.settings.deletedDepartments.some(deleted => matchesDeletedDepartment(row, deleted))) return false;
+      const name = deptRowName(row);
+      if(!name) return true; // An editable new Settings row is not a department yet.
+      const oldId = previousIds.find(id => deptNorm(previous[id]?.name || id) === deptNorm(name));
+      const id = String(row.id || oldId || name);
+      if(["__proto__","constructor","prototype"].includes(id)) return true;
+      row.id = id;
+      row.name = name;
+      if(!deptActive(row.active ?? row.actief ?? row.Actief ?? row.enabled) || order.includes(id)) return true;
+      order.push(id);
+      byId[id] = { ...(previous[id] || {}), ...row, id, name, code:deptRowCode(row), active:true };
+      return true;
     });
+    st.departments = { order, byId };
+    (st.projects?.order || []).forEach(pid => {
+      const project = st.projects?.byId?.[pid];
+      if(!project) return;
+      project.deptHours = project.deptHours && typeof project.deptHours === "object" && !Array.isArray(project.deptHours) ? project.deptHours : {};
+      order.forEach(id => { if(project.deptHours[id] == null) project.deptHours[id] = 0; });
+    });
+  };
+
+  const departmentList = (candidate=state) => (candidate.departments?.order || []).map(id => candidate.departments?.byId?.[id]).filter(row => row && deptActive(row.active));
+  const resolveDepartment = (value, candidate=state) => {
+    const text = String(value ?? "").trim();
+    const rows = departmentList(candidate);
+    const id = rows.find(row => String(row.id) === text);
+    if(id) return id.id;
+    const named = rows.filter(row => deptNorm(row.name) === deptNorm(text));
+    if(named.length === 1) return named[0].id;
+    const coded = rows.filter(row => row.code && deptNorm(row.code) === deptNorm(text));
+    return coded.length === 1 ? coded[0].id : null;
+  };
+  const departmentLabel = (value, candidate=state) => {
+    const text = String(value ?? "").trim();
+    if(!text) return "Geen afdeling";
+    const id = resolveDepartment(text, candidate);
+    if(id) return candidate.departments.byId[id].name;
+    const deleted = (candidate.settings?.deletedDepartments || []).find(row => String(row.id || "") === text || deptNorm(row.name || row.deletedName) === deptNorm(text));
+    return deleted ? `${deleted.name || deleted.deletedName || text} (verwijderd)` : `${text} (niet ingesteld)`;
+  };
+
+  const updateDepartmentRows = fn => {
+    if(!hasPermission("admin_settings")) return { ok:false, errors:["Alleen een beheerder kan afdelingen aanpassen."] };
+    return mutate("settings_departments_updated", {}, draft => {
+      const current = draft.settings.tables.departments || [];
+      const rows = fn(deepClone(current));
+      if(!Array.isArray(rows)) throw new Error("De afdelingentabel is ongeldig.");
+      const names = new Set();
+      rows.forEach(row => {
+        const name = deptRowName(row);
+        if(!name) return;
+        if(names.has(deptNorm(name))) throw new Error(`Afdeling ${name} bestaat al.`);
+        names.add(deptNorm(name));
+      });
+      // Only this explicit Settings edit may deliberately re-create a removed master.
+      draft.settings.deletedDepartments = (draft.settings.deletedDepartments || []).filter(deleted => !rows.some(row => deptRowName(row) && matchesDeletedDepartment(row, deleted)));
+      draft.settings.tables.departments = rows;
+      draft.settings.tables.afdelingen = [];
+      draft.settings.departmentAuthorityVersion = 1;
+      return draft;
+    });
+  };
+  const removeDepartment = row => {
+    if(!hasPermission("admin_settings")) return { ok:false, errors:["Alleen een beheerder kan afdelingen verwijderen."] };
+    const currentRows = state.settings?.tables?.departments || [];
+    let index = row?.id ? currentRows.findIndex(item => String(item.id) === String(row.id)) : currentRows.indexOf(row);
+    if(index < 0) index = currentRows.findIndex(item => deptNorm(deptRowName(item)) === deptNorm(deptRowName(row)) && deptNorm(deptRowCode(item)) === deptNorm(deptRowCode(row)));
+    if(index < 0) return { ok:false, errors:["Afdeling bestaat niet meer in Instellingen."] };
+    return mutate("settings_department_removed", { departmentId:row?.id || "" }, draft => {
+      const [removed] = draft.settings.tables.departments.splice(index, 1);
+      if(removed?.id || deptRowName(removed)) draft.settings.deletedDepartments.push({ id:removed.id || deptRowName(removed), name:deptRowName(removed), code:deptRowCode(removed), deletedAt:new Date().toISOString() });
+      draft.settings.tables.afdelingen = [];
+      draft.settings.departmentAuthorityVersion = 1;
+      // Project hours, Gantt rows/schedules, resources and historical references
+      // are intentionally retained. Only the active master is removed.
+      return draft;
+    });
+  };
+
+  const preserveDepartmentMaster = (target, source=state) => {
+    target.settings = target.settings || {};
+    target.settings.tables = target.settings.tables || {};
+    target.settings.tables.departments = deepClone(source.settings?.tables?.departments || []);
+    target.settings.tables.afdelingen = [];
+    target.settings.deletedDepartments = deepClone(source.settings?.deletedDepartments || []);
+    target.settings.departmentAuthorityVersion = 1;
+    target.departments = deepClone(source.departments || { order:[], byId:{} });
+    return target;
   };
 
   const stateMetrics = (candidate) => {
@@ -1045,6 +1051,12 @@ window.CWS = window.CWS || {};
   let lastValidation = { valid:true, errors:[] };
   let saveTimer = null;
   let remoteSaveInFlight = false;
+  let remoteSavePromise = null;
+  let conflictRetryPromise = null;
+  let remoteBaseSnapshot = null;
+  let conflictBackupKey = null;
+  let confirmedConflictBackup = null;
+  let failedSaveReason = "";
   let remoteSaveQueued = false;
   let remoteSaveQueuedReason = "";
   let remoteSaveRetryTimer = null;
@@ -1082,6 +1094,10 @@ window.CWS = window.CWS || {};
     conflictActionRequired:false,
     conflictCurrentVersion:null,
     conflictAt:null,
+    conflictFields:[],
+    conflictResolving:false,
+    conflictBackupKey:null,
+    lastErrorCode:null,
     remoteSaveRetryScheduled:false,
     remoteSaveRetryAttempt:0,
     remoteSaveRetryAt:null,
@@ -1226,12 +1242,12 @@ window.CWS = window.CWS || {};
         return null;
       }
     },
-    async load(){
+    async load({ adoptVersion=true, background=false }={}){
       // V57 compatibility marker: if(data.stateJson && typeof data.stateJson === "string"){ data.state = JSON.parse(data.stateJson); }
       // V60: request the large planning state as raw JSON body instead of a JSON
       // wrapper with stateJson. This prevents the Worker from stringifying a huge
       // wrapper object and solves the remaining 1102/503 state-load failures.
-      markBootPhase("remote-state-loading");
+      if(!background) markBootPhase("remote-state-loading");
       const bootTest = runtimeInfo().isLocal ? String(new URLSearchParams(location?.search || "").get("bootTest") || "") : "";
       const stateUrl = `${API_STATE}?payload=raw-state&chunks=auto${bootTest ? `&bootTest=${encodeURIComponent(bootTest)}` : ""}`;
       const response = await fetchWithTimeout(stateUrl, {
@@ -1258,8 +1274,7 @@ window.CWS = window.CWS || {};
 
       const exists = response.headers.get("X-CWS-State-Exists") === "1";
       const version = Number(response.headers.get("X-CWS-Version") || 0);
-      remoteVersion = Number.isFinite(version) ? version : 0;
-      storageStatus.remoteVersion = remoteVersion;
+      const loadedVersion = Number.isFinite(version) ? version : 0;
 
       let raw = exists ? await response.text() : "";
       const chunkedManifest = response.headers.get("X-CWS-Chunked-Manifest") === "1";
@@ -1282,10 +1297,14 @@ window.CWS = window.CWS || {};
         }
       }
 
+      if(adoptVersion){
+        remoteVersion = loadedVersion;
+        storageStatus.remoteVersion = loadedVersion;
+      }
       return {
         ok:true,
         exists,
-        version:remoteVersion,
+        version:loadedVersion,
         state:remoteState,
         bytes:Number(response.headers.get("X-CWS-Bytes") || raw.length || 0),
         unrecoverableInvalidChunks: response.headers.get("X-CWS-Unrecoverable-Invalid-Chunks") === "1",
@@ -1346,6 +1365,8 @@ window.CWS = window.CWS || {};
         const err = new Error(data.error || "State is gewijzigd door een andere gebruiker.");
         err.status = 409;
         err.currentVersion = data.currentVersion;
+        err.code = data.code || null;
+        err.responseData = data;
         throw err;
       }
       if(!response.ok || !data.ok){
@@ -1356,6 +1377,7 @@ window.CWS = window.CWS || {};
       }
       remoteVersion = Number(data.version || remoteVersion);
       storageStatus.remoteVersion = remoteVersion;
+      remoteBaseSnapshot = deepClone(remoteSnapshot);
       storageStatus.label = data?.v82?.chunked ? "Cloudflare D1 - gedeelde planning" : "Cloudflare D1 - gedeelde planning";
       storageStatus.lastRemoteBytes = data?.bytes || remoteSnapshotBytes(snapshot);
       storageStatus.lastRemoteChunked = Boolean(data?.v82?.chunked);
@@ -1379,6 +1401,8 @@ window.CWS = window.CWS || {};
         const error = new Error(data.error || "State is gewijzigd door een andere gebruiker.");
         error.status = 409;
         error.currentVersion = data.currentVersion;
+        error.code = data.code || null;
+        error.responseData = data;
         throw error;
       }
       if(!response.ok || !data.ok){
@@ -1404,9 +1428,18 @@ window.CWS = window.CWS || {};
     }
   };
 
+  const isVersionConflict = (error) => Number(error?.status) === 409 && (
+    error?.code === "STATE_VERSION_CONFLICT" ||
+    (!error?.code && Number.isInteger(error?.currentVersion))
+  );
+
+  const samePlanning = (left, right) => Boolean(window.CWS_StateConflict) &&
+    window.CWS_StateConflict.equal(window.CWS_StateConflict.project(left), window.CWS_StateConflict.project(right));
+
   const handleRemoteSaveError = (error) => {
     storageStatus.unsynced = true;
     storageStatus.lastError = error.message;
+    storageStatus.lastErrorCode = error.code || error.cwsGuard || null;
     if(error.cwsGuard === "v63-catastrophic-overwrite" || error.cwsGuard === "v72-validation-guard"){
       storageStatus.label = "D1 beveiligd - demo/lege overwrite geblokkeerd";
       storageAdapter.audit("save_guard_blocked", {
@@ -1415,7 +1448,7 @@ window.CWS = window.CWS || {};
         localMetrics:error.localMetrics || stateMetrics(state)
       });
       try{ window.UI?.toast?.(error.message); }catch(_){}
-    }else if(error.status === 409){
+    }else if(isVersionConflict(error)){
       clearRemoteSaveRetry();
       storageStatus.label = "D1 conflict - herladen nodig";
       storageStatus.conflictActionRequired = true;
@@ -1427,7 +1460,9 @@ window.CWS = window.CWS || {};
       scheduleRemoteSaveRetry(error);
     }else{
       clearRemoteSaveRetry();
-      try{ window.UI?.toast?.("Serveropslag niet bereikbaar - wijzigingen lokaal bewaard."); }catch(_){}
+      storageStatus.label = "Niet opgeslagen - actie nodig";
+      if(error.status === 409) storageStatus.conflictActionRequired = false;
+      try{ window.UI?.toast?.(error.message || "Wijzigingen zijn nog niet opgeslagen."); }catch(_){}
     }
   };
 
@@ -1464,45 +1499,77 @@ window.CWS = window.CWS || {};
       throw error;
     }
     if(!intentionalDestructive) protectAgainstCatastrophicOverwrite(snapshot, "remote save");
-    if(reason === "clear-all") await storageAdapter.reset();
-    else await storageAdapter.save(snapshot, { reason });
+    if(reason === "clear-all"){
+      await storageAdapter.reset();
+      remoteBaseSnapshot = deepClone(snapshot);
+    }else{
+      const result = await storageAdapter.save(snapshot, { reason });
+      if(result?.local || !result?.ok) throw new Error("D1 heeft deze wijziging niet bevestigd.");
+    }
     clearRemoteSaveRetry();
-    markRemoteSaveOk(`remote-save-ok:${reason}`);
+    // The response confirms the sent snapshot, never edits made while awaiting it.
+    const pending = !samePlanning(state, remoteBaseSnapshot);
+    if(pending){
+      remoteSaveQueued = true;
+      remoteSaveQueuedReason = remoteSaveQueuedReason || "queued-user-mutation";
+    }
+    markRemoteSaveOk(`remote-save-ok:${reason}`, remoteBaseSnapshot, pending);
   };
 
-  const flushRemoteSaveQueue = async (reason="user-mutation") => {
+  const flushRemoteSaveQueue = (reason="user-mutation") => {
+    if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; }
+    if(deferredPersistenceTimer){
+      clearTimeout(deferredPersistenceTimer);
+      deferredPersistenceTimer = null;
+      // The Gantt bridge can flush before its delayed local persistence runs.
+      // Preserve that edit locally even if the following PUT is rejected.
+      writeLocalSnapshot(state);
+    }
+    if(storageStatus.conflictResolving) return conflictRetryPromise || Promise.resolve(false);
+    if(storageStatus.conflictActionRequired) return Promise.resolve(false);
     if(remoteSaveInFlight){
       remoteSaveQueued = true;
       remoteSaveQueuedReason = reason;
       storageStatus.remoteSaveQueued = true;
       storageStatus.label = "Opslaan ingepland";
       notify();
-      return true;
+      return remoteSavePromise;
     }
     remoteSaveInFlight = true;
     storageStatus.remoteSaveInFlight = true;
     storageStatus.remoteSaveQueued = false;
-    let currentReason = reason;
-    try{
-      do{
+    storageStatus.unsynced = true;
+    // Assign before running: every caller waits for the entire drain, including
+    // edits queued while a request is in flight, and receives its actual result.
+    remoteSavePromise = Promise.resolve().then(async () => {
+      let currentReason = reason;
+      try{
+        do{
+          remoteSaveQueued = false;
+          remoteSaveQueuedReason = "";
+          storageStatus.remoteSaveQueued = false;
+          storageStatus.label = "Opslaan...";
+          await runRemoteSaveOnce(currentReason);
+          currentReason = remoteSaveQueuedReason || "queued-user-mutation";
+        }while(remoteSaveQueued);
+        failedSaveReason = "";
+        return true;
+      }catch(error){
+        failedSaveReason = currentReason;
         remoteSaveQueued = false;
         remoteSaveQueuedReason = "";
         storageStatus.remoteSaveQueued = false;
-        storageStatus.label = "Opslaan...";
-        await runRemoteSaveOnce(currentReason);
-        currentReason = remoteSaveQueuedReason || "queued-user-mutation";
-      }while(remoteSaveQueued);
-    }catch(error){
-      remoteSaveQueued = false;
-      remoteSaveQueuedReason = "";
-      storageStatus.remoteSaveQueued = false;
-      handleRemoteSaveError(error);
-    }finally{
-      remoteSaveInFlight = false;
-      storageStatus.remoteSaveInFlight = false;
-      notify();
-    }
-    return true;
+        writeLocalSnapshot(state);
+        handleRemoteSaveError(error);
+        return false;
+      }finally{
+        remoteSaveInFlight = false;
+        remoteSavePromise = null;
+        storageStatus.remoteSaveInFlight = false;
+        notify();
+      }
+    });
+    return remoteSavePromise;
   };
 
   const scheduleRemoteSave = (reason="user-mutation") => {
@@ -1514,6 +1581,15 @@ window.CWS = window.CWS || {};
     if(storageStatus.stateSource !== "remote-d1"){
       recordWarning("Remote save geblokkeerd omdat de actieve state lokale fallback is.");
       return false;
+    }
+    storageStatus.unsynced = true;
+    state.meta.dirty = true;
+    if(storageStatus.conflictActionRequired || storageStatus.conflictResolving) return true;
+    if(remoteSaveInFlight){
+      remoteSaveQueued = true;
+      remoteSaveQueuedReason = reason;
+      storageStatus.remoteSaveQueued = true;
+      return true;
     }
     if(saveTimer) clearTimeout(saveTimer);
     if(remoteSaveRetryTimer){
@@ -1529,21 +1605,175 @@ window.CWS = window.CWS || {};
     return true;
   };
 
+  const writeConflictToIndexedDB = (key, raw) => new Promise((resolve, reject) => {
+    let database = null;
+    let settled = false;
+    const finish = (error=null) => {
+      if(settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try{ database?.close(); }catch(_){}
+      if(error) reject(error); else resolve(true);
+    };
+    const timer = setTimeout(() => finish(new Error("Herstelopslag reageert niet op tijd.")), 5000);
+    try{
+      const request = indexedDB.open("cws-conflict-recovery-v1", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("snapshots", { keyPath:"key" });
+      request.onerror = () => finish(request.error || new Error("Herstelopslag kon niet worden geopend."));
+      request.onblocked = () => finish(new Error("Herstelopslag wordt door een ander tabblad geblokkeerd."));
+      request.onsuccess = () => {
+        database = request.result;
+        if(settled){ database.close(); return; }
+        try{
+          const transaction = database.transaction("snapshots", "readwrite");
+          transaction.objectStore("snapshots").put({ key, raw });
+          transaction.onerror = transaction.onabort = () => finish(transaction.error || new Error("Herstelkopie schrijven is mislukt."));
+          transaction.oncomplete = () => {
+            try{
+              const verify = database.transaction("snapshots", "readonly");
+              const read = verify.objectStore("snapshots").get(key);
+              verify.onerror = verify.onabort = () => finish(verify.error || new Error("Herstelkopie lezen is mislukt."));
+              verify.oncomplete = () => finish(read.result?.raw === raw ? null : new Error("Herstelkopie wijkt af na teruglezen."));
+            }catch(error){ finish(error); }
+          };
+        }catch(error){ finish(error); }
+      };
+    }catch(error){ finish(error); }
+  });
+
+  const preserveConflictSnapshot = async (label) => {
+    if(!conflictBackupKey) conflictBackupKey = `tenant:default:cws.conflict-recovery.v1:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+    try{
+      for(let attempt = 0; attempt < 3; attempt += 1){
+        const snapshot = createRemoteSaveSnapshot(state);
+        const raw = JSON.stringify({ label, createdAt:new Date().toISOString(), baseVersion:remoteVersion,
+          serverVersion:storageStatus.conflictCurrentVersion, state:snapshot });
+        const written = safeSetLocalItem(conflictBackupKey, raw);
+        let verifiedLocal = false;
+        try{ verifiedLocal = written.ok && localStorage.getItem(conflictBackupKey) === raw; }catch(_){}
+        if(!verifiedLocal) await writeConflictToIndexedDB(conflictBackupKey, raw);
+        // IndexedDB is asynchronous: do not reload or replace state if a newer
+        // local edit arrived during the write. Capture and verify it as well.
+        if(!samePlanning(state, snapshot)) continue;
+        storageStatus.conflictBackupKey = conflictBackupKey;
+        storageStatus.conflictBackupStore = verifiedLocal ? "localStorage" : "indexedDB";
+        storageStatus.conflictBackupAt = new Date().toISOString();
+        storageStatus.conflictBackupError = null;
+        confirmedConflictBackup = snapshot;
+        return true;
+      }
+      throw new Error("Tijdens bewaren zijn nieuwe wijzigingen ingevoerd. Probeer opnieuw wanneer u klaar bent met invoeren.");
+    }catch(error){
+      storageStatus.conflictBackupError = error?.message || String(error);
+      storageStatus.lastError = "Lokale herstelkopie kon niet worden bewaard. Houd dit scherm open en download eerst uw wijzigingen.";
+      try{ window.UI?.toast?.(storageStatus.lastError); }catch(_){}
+      notify();
+      return false;
+    }
+  };
+
+  const downloadConflictBackup = () => {
+    const raw = JSON.stringify({ label:"conflict-export", createdAt:new Date().toISOString(),
+      baseVersion:remoteVersion, serverVersion:storageStatus.conflictCurrentVersion, state:createRemoteSaveSnapshot(state) }, null, 2);
+    const url = URL.createObjectURL(new Blob([raw], { type:"application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `CWS-planning-lokale-wijzigingen-${new Date().toISOString().replace(/[:.]/g,"-")}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  };
+
   const retryRemoteSave = (reason="manual-conflict-retry") => {
     if(storageStatus.stateSource !== "remote-d1"){
       try{ window.UI?.toast?.("Opnieuw opslaan kan alleen wanneer D1 actief is."); }catch(_){}
       return false;
     }
-    storageStatus.conflictActionRequired = false;
-    storageStatus.label = "Opslaan opnieuw proberen...";
-    notify();
-    return flushRemoteSaveQueue(reason);
+    if(conflictRetryPromise) return conflictRetryPromise;
+    if(!storageStatus.conflictActionRequired) return flushRemoteSaveQueue(reason);
+    conflictRetryPromise = Promise.resolve().then(async () => {
+      if(remoteSavePromise) await remoteSavePromise;
+      if(!remoteBaseSnapshot || !window.CWS_StateConflict){
+        storageStatus.lastError = "De oorspronkelijke serverversie ontbreekt. Download uw wijzigingen en laad daarna de serverversie.";
+        notify();
+        return false;
+      }
+      if(failedSaveReason === "clear-all" || failedSaveReason === "reset-demo" || failedSaveReason.startsWith("import:") || /restore|recovery|repair/i.test(failedSaveReason)){
+        storageStatus.lastError = "Importeren, herstellen of leegmaken vereist een nieuwe beoordeling vanaf de actuele serverversie. Download eerst uw lokale wijzigingen.";
+        notify();
+        return false;
+      }
+      if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; }
+      storageStatus.conflictResolving = true;
+      storageStatus.label = "Wijzigingen vergelijken...";
+      notify();
+      try{
+        if(!await preserveConflictSnapshot("before-conflict-retry")) return false;
+        const remote = await storageAdapter.load({ adoptVersion:false, background:true });
+        if(!remote.exists || !remote.state || remote.version < remoteVersion){
+          throw new Error("Actuele serverstate ontbreekt of is ouder dan de geladen versie; samenvoegen geblokkeerd.");
+        }
+        const incoming = normalizeState(deepClone(remote.state));
+        if(!stateIsValidRemoteDocument(incoming)) throw new Error("Actuele serverstate is ongeldig; samenvoegen geblokkeerd.");
+        if(!await preserveConflictSnapshot("before-conflict-merge")) return false;
+        // Read live state AFTER both GET and backup: preserve edits made during
+        // either asynchronous operation, including an IndexedDB quota fallback.
+        const merged = window.CWS_StateConflict.merge(remoteBaseSnapshot, state, incoming);
+        if(!merged.ok){
+          storageStatus.conflictFields = merged.conflicts;
+          storageStatus.conflictCurrentVersion = remote.version;
+          storageStatus.lastError = "Dezelfde gegevens zijn verschillend gewijzigd. Uw wijzigingen blijven in dit scherm; er is niets overschreven.";
+          storageStatus.label = "Niet opgeslagen - wijzigingen overlappen";
+          return false;
+        }
+        const candidate = normalizeState(merged.state);
+        rebuildGanttHoursByDay(candidate);
+        const validation = validateState(candidate);
+        if(!validation.valid) throw new Error(`Samengevoegde planning ongeldig: ${validation.errors[0]}`);
+        // Advance the CAS base only together with the verified merged document.
+        state = candidate;
+        remoteBaseSnapshot = createRemoteSaveSnapshot(incoming);
+        remoteVersion = remote.version;
+        storageStatus.remoteVersion = remote.version;
+        remoteSafetySnapshot = { ...stateMetrics(incoming), version:remote.version, bytes:remote.bytes, loadedAt:new Date().toISOString() };
+        undoStack.length = 0;
+        redoStack.length = 0;
+        storageStatus.conflictActionRequired = false;
+        storageStatus.conflictFields = [];
+        storageStatus.conflictResolving = false;
+        writeLocalSnapshot(state);
+        notify();
+        return await flushRemoteSaveQueue(reason);
+      }catch(error){
+        storageStatus.lastError = error.message;
+        storageStatus.unsynced = true;
+        storageStatus.label = "Niet opgeslagen - vergelijken mislukt";
+        return false;
+      }finally{
+        storageStatus.conflictResolving = false;
+        notify();
+      }
+    }).finally(() => { conflictRetryPromise = null; });
+    return conflictRetryPromise;
   };
 
-  const loadServerVersion = () => {
-    storageStatus.conflictActionRequired = false;
+  const loadServerVersion = async () => {
+    if(remoteSaveInFlight || storageStatus.conflictResolving) return false;
+    storageStatus.conflictResolving = true;
+    if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; }
+    if(deferredPersistenceTimer){ clearTimeout(deferredPersistenceTimer); deferredPersistenceTimer = null; }
+    clearRemoteSaveRetry();
     notify();
+    const preserved = await preserveConflictSnapshot("before-load-server-version");
+    storageStatus.conflictResolving = false;
+    if(!preserved){ notify(); return false; }
+    if(!samePlanning(state, confirmedConflictBackup)){
+      storageStatus.lastError = "Er is na de herstelkopie nog een wijziging ingevoerd. Herladen is uitgesteld; probeer opnieuw.";
+      notify();
+      return false;
+    }
     try{ window.location.reload(); }catch(_){}
+    return true;
   };
 
   const validateState = (candidate=state, options={}) => {
@@ -1700,18 +1930,21 @@ window.CWS = window.CWS || {};
     return report;
   };
 
-  const markRemoteSaveOk = (label='remote-save-ok') => {
-    storageStatus.unsynced = false;
+  const markRemoteSaveOk = (label='remote-save-ok', confirmed=remoteBaseSnapshot, pending=false) => {
+    storageStatus.unsynced = pending;
     storageStatus.lastError = null;
+    storageStatus.lastErrorCode = null;
     storageStatus.lastSuccessfulRemoteVersion = remoteVersion;
     storageStatus.lastSuccessfulSaveAt = new Date().toISOString();
     storageStatus.conflictActionRequired = false;
     storageStatus.conflictCurrentVersion = null;
     storageStatus.conflictAt = null;
-    state.meta.dirty = false;
+    storageStatus.conflictFields = [];
+    state.meta.dirty = pending;
     state.meta.lastSuccessfulRemoteVersion = remoteVersion;
     state.meta.lastSuccessfulSaveAt = storageStatus.lastSuccessfulSaveAt;
-    rememberLastGoodSnapshot(state, label);
+    if(confirmed) rememberLastGoodSnapshot(confirmed, label);
+    storageStatus.label = pending ? "Opslaan ingepland" : "Cloudflare D1 - gedeelde planning";
     appendAudit(state, "last_good_snapshot_created", {
       label,
       remoteVersion,
@@ -2561,6 +2794,7 @@ window.CWS = window.CWS || {};
       });
     }catch(e){ }
 
+    preserveDepartmentMaster(st);
     state = st;
     normalizeState(state);
     rebuildGanttHoursByDay(state);
@@ -3000,7 +3234,9 @@ window.CWS = window.CWS || {};
   const previewImport = (raw) => {
     try{
       const parsed = extractStateJsonFromAnyText(raw);
-      const next = normalizeState(deepClone(parsed));
+      // Import planning data without importing a second department master.
+      // Departments must first be explicitly created under Settings.
+      const next = normalizeState(preserveDepartmentMaster(deepClone(parsed)));
       rebuildGanttHoursByDay(next);
       const validation = validateState(next);
       const metrics = stateMetrics(next);
@@ -3218,6 +3454,7 @@ window.CWS = window.CWS || {};
           remoteSafetySnapshot = { ...incomingMetrics, bytes:Number(remote.bytes || 0), version:remoteVersion, loadedAt:new Date().toISOString() };
           if(stateHasBusinessData(incoming)){
             state = incoming;
+            remoteBaseSnapshot = createRemoteSaveSnapshot(incoming);
             state.meta = state.meta || {};
             state.meta.v77BootLoadedFromD1 = true;
             state.meta.v77BootLoadedAt = new Date().toISOString();
@@ -3321,6 +3558,7 @@ window.CWS = window.CWS || {};
           if(remoteStateValid){
             preserveLocalCandidateBeforeRemoteHydration(localCandidate, remoteSafetySnapshot);
             state = incoming;
+            remoteBaseSnapshot = createRemoteSaveSnapshot(incoming);
             state.meta = state.meta || {};
             state.meta.v78BootLoadedFromD1 = true;
             state.meta.v78BootLoadedAt = new Date().toISOString();
@@ -3366,6 +3604,7 @@ window.CWS = window.CWS || {};
           const emptyMetrics = stateMetrics(emptyRemoteState);
           preserveLocalCandidateBeforeRemoteHydration(localCandidate, { ...emptyMetrics, version:remoteVersion, bytes:0 });
           state = emptyRemoteState;
+          remoteBaseSnapshot = createRemoteSaveSnapshot(emptyRemoteState);
           remoteSafetySnapshot = { ...emptyMetrics, bytes:0, version:remoteVersion, loadedAt:new Date().toISOString() };
           storageStatus.mode = "api";
           storageStatus.stateSource = "remote-d1";
@@ -3457,12 +3696,20 @@ window.CWS = window.CWS || {};
     buildSourcesByDayFromGantt,
     recalculateCapacityFromGantt,
     gantt: ganttApi,
+    departments: {
+      list:departmentList,
+      resolve:resolveDepartment,
+      label:departmentLabel,
+      updateRows:updateDepartmentRows,
+      remove:removeDepartment
+    },
     storage: storageAdapter,
     storageStatus,
     getRemoteVersion: () => remoteVersion,
     syncRemoteVersion: (version) => {
       const next = Number(version || 0);
       if(Number.isInteger(next) && next >= remoteVersion){
+        if(next !== remoteVersion) remoteBaseSnapshot = null;
         remoteVersion = next;
         storageStatus.remoteVersion = next;
       }
@@ -3473,6 +3720,7 @@ window.CWS = window.CWS || {};
     safeLogoDataUrl,
     retryRemoteSave,
     loadServerVersion,
+    downloadConflictBackup,
     getRuntimeInfo: runtimeInfo,
     appBootMarker: V78_PRODUCTION_BOOT_DATA_HYDRATION_FIX,
     isStateReady: () => storageStatus.bootReady && storageStatus.bootPhase === "app-ready",

@@ -351,6 +351,9 @@ const UI = (() => {
     onChange = null,
     // Optional custom delete handler. Return false to keep the table unchanged.
     onDelete = null,
+    // Optional authoritative writer, used by Settings for department management.
+    // Receives the row mutator and returns { ok, errors? } synchronously.
+    onWriteRows = null,
   } = {}) => {
     const getAtPath = (obj, path) => {
       const parts = (path||'').split('.').filter(Boolean);
@@ -442,7 +445,13 @@ const UI = (() => {
     };
     const writeRows = (fn) => {
       try{
-        CWS.setState(s => {
+        if(typeof onWriteRows === 'function'){
+          const result = onWriteRows(fn);
+          if(result?.ok !== true){
+            toast((result?.errors || ['Wijziging kon niet worden toegepast.']).join(' '));
+            return false;
+          }
+        }else CWS.setState(s => {
           const arr = ensureAtPath(s, statePath, []);
           const next = fn(Array.isArray(arr) ? arr.slice() : []);
           // write back
@@ -462,7 +471,8 @@ const UI = (() => {
         try{
           if(typeof onChange === 'function') { try{ onChange(); }catch(_){} }
         }catch(_){ }
-      }catch(e){ console.error(e); }
+        return true;
+      }catch(e){ console.error(e); toast(e?.message || 'Wijziging kon niet worden toegepast.'); return false; }
     };
 
     const visibleCols = () => cols.filter(c => c.visible !== false);
@@ -478,20 +488,18 @@ const UI = (() => {
     };
     const departmentOptionsHtml = (value) => {
       const st = (typeof CWS !== 'undefined' && CWS.getState) ? CWS.getState() : {};
-      const seen = new Set();
-      const rows = [];
-      const add = (id, name) => {
-        const v = String(id || name || '').trim();
-        const label = String(name || id || '').trim();
-        if(!v || seen.has(v)) return;
-        seen.add(v);
-        rows.push({ value:v, label:label || v });
-      };
-      (st.departments?.order || []).forEach(id => add(id, st.departments?.byId?.[id]?.name || id));
-      (Array.isArray(st.settings?.tables?.departments) ? st.settings.tables.departments : []).forEach(d => add(d.id || d.name || d.code, d.name || d.id || d.code));
-      (st.resources?.order || []).forEach(id => add(st.resources?.byId?.[id]?.dept, st.resources?.byId?.[id]?.dept));
-      if(value && !rows.some(r => String(r.value) === String(value) || String(r.label) === String(value))) add(value, value);
-      return rows.map(r => `<option value="${escapeHtml(r.value)}" ${String(r.value)===String(value)||String(r.label)===String(value)?'selected':''}>${escapeHtml(r.label)}</option>`).join('');
+      const departments = (typeof CWS !== 'undefined') ? CWS.departments : null;
+      const rows = departments?.list?.(st) || [];
+      const current = String(value ?? '');
+      const resolved = current ? departments?.resolve?.(current, st) : null;
+      const placeholder = `<option value="" ${!current?'selected':''}>${rows.length ? 'Afdeling kiezen' : 'Maak een afdeling aan in Instellingen'}</option>`;
+      const options = rows.map(row => `<option value="${escapeHtml(row.id)}" ${String(row.id)===String(resolved)?'selected':''}>${escapeHtml(row.name || row.id)}</option>`).join('');
+      // Keep an existing historical reference visible, but do not offer it as a
+      // department for a new assignment or infer departments from employees.
+      const retained = current && !resolved
+        ? `<option value="${escapeHtml(current)}" selected disabled data-department-reference="retained">${escapeHtml(departments?.label?.(current, st) || `${current} (niet ingesteld)`)}</option>`
+        : '';
+      return placeholder + options + retained;
     };
 
     const render = () => {
@@ -509,6 +517,9 @@ const UI = (() => {
       thAct.textContent = 'Acties';
       thAct.style.textAlign = 'right';
       thAct.style.width = '120px';
+      if(statePath === 'settings.tables.departments'){
+        Object.assign(thAct.style, { position:'sticky', right:'0', background:'var(--panel, #fff)', zIndex:'3' });
+      }
       els.headRow.appendChild(thAct);
 
       els.body.innerHTML = '';
@@ -584,6 +595,9 @@ const UI = (() => {
         });
         const tdA = document.createElement('td');
         tdA.style.textAlign = 'right';
+        if(statePath === 'settings.tables.departments'){
+          Object.assign(tdA.style, { position:'sticky', right:'0', background:'var(--panel, #fff)', zIndex:'1', whiteSpace:'nowrap' });
+        }
         tdA.innerHTML = `<button class="btn" data-act="del">Verwijder</button>`;
         tdA.querySelector('[data-act=del]').addEventListener('click', () => {
           if(typeof onDelete === 'function'){

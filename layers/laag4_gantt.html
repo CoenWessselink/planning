@@ -1480,10 +1480,10 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js"></script>
+<script src="../js/core/ui.js?v=20261201b"></script>
   <script>
   (function(){
     var CWS = window.CWS; try{ CWS = (window.parent && window.parent !== window && window.parent.CWS) ? window.parent.CWS : window.CWS; }catch(_e){ CWS = window.CWS; }
@@ -1936,7 +1936,7 @@ var CWS = window.CWS;</script>
       return changed;
     }
     function dateInputCell(k, iso, disabled){ const v=toIso(iso); return `<div class="date-cell"><input class="cellinput dateinput" type="date" data-k="${esc(k)}" value="${esc(v)}" title="${esc(v?isoWeekLabel(v):"Geen datum")}" ${disabled||""}><span class="weekno">${esc(v?isoWeekLabel(v):"W--")}</span></div>`; }
-    function departmentOptionsHtml(st, selected){ return departments(st).map(d=>`<option value="${esc(d.id||d.name)}" ${String(selected)===String(d.id||d.name)||String(selected)===String(d.name)?"selected":""}>${esc(d.name||d.id)}</option>`).join("") + (selected && !departments(st).some(d=>String(selected)===String(d.id||d.name)||String(selected)===String(d.name)) ? `<option value="${esc(selected)}" selected>${esc(selected)}</option>` : ""); }
+    function departmentOptionsHtml(st, selected){ return departments(st).map(d=>`<option value="${esc(d.id||d.name)}" ${String(selected)===String(d.id||d.name)||String(selected)===String(d.name)?"selected":""}>${esc(d.name||d.id)}</option>`).join("") + (selected && !departments(st).some(d=>String(selected)===String(d.id||d.name)||String(selected)===String(d.name)) ? `<option value="${esc(selected)}" selected data-historical-department="true">${esc(CWS.departments?.label?.(selected,st) || `${selected} (niet ingesteld)`)}</option>` : ""); }
     function isNonWorkingIso(st, iso){
       const d=parseDate(iso);
       if(!d) return false;
@@ -1954,7 +1954,7 @@ var CWS = window.CWS;</script>
     }
     function state(){ return CWS?.getState?.() || { projects:{order:[],byId:{},deptHours:[]}, resources:{order:[],byId:{}}, departments:{order:[],byId:{}}, tasks:{byProject:{}}, ganttV2:{byProject:{},ui:{}}, gantt:{hoursByDay:{},sourcesByDay:{}} }; }
     function projects(st=state()){ return (st.projects?.order||[]).map(id=>st.projects.byId[id]).filter(Boolean); }
-    function departments(st=state()){ const byId=st.departments?.byId||{}; const order=st.departments?.order||Object.keys(byId); const out=order.map(id=>byId[id]).filter(Boolean); if(out.length) return out; const names=[...new Set((st.resources?.order||[]).map(id=>st.resources.byId[id]?.dept).filter(Boolean))]; return names.map(n=>({id:n,name:n})); }
+    function departments(st=state()){ return CWS.departments?.list?.(st) || []; }
     function resources(st=state()){ return (st.resources?.order||[]).map(id=>st.resources.byId[id]).filter(Boolean); }
     function selectableProjects(st=state()){
       const all = projects(st);

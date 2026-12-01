@@ -40,6 +40,22 @@ De server:
 
 Hierdoor kan een verouderde client geen nieuwere wijzigingen stil overschrijven.
 
+### Conflictherstel in de browser
+
+De store bewaart de laatst bevestigde geladen/verzonden snapshot als vergelijkingsbasis. `state_conflict_merge.js` vergelijkt die basis met de actuele lokale state en een nieuw opgehaalde serverstate. Alleen eenduidige, niet-overlappende wijzigingen worden samengevoegd. `projects.deptHours` wordt op unieke project-/afdelingssleutel vergeleken; onbekende arrays blijven atomair. Afgeleide data wordt na het samenvoegen opnieuw berekend en de volledige state wordt gevalideerd.
+
+De store neemt een nieuw versienummer pas over samen met het gecontroleerde samengevoegde document. Tijdens ophalen gemaakte lokale wijzigingen blijven behouden. Verandert de server opnieuw vóór de PUT, dan blokkeert dezelfde CAS-controle opnieuw. Er is geen force-write of onbeperkte automatische conflict-retry.
+
+Alle `persistNow()`-aanroepers wachten op het einde van dezelfde savequeue. Een mislukte save geeft `false`; een antwoord op een oudere snapshot maakt nieuwere wachtende wijzigingen niet schoon. De Gantt-bridge registreert een opgeslagen signature uitsluitend na bevestigde opslag.
+
+### Afdelingen worden uitsluitend in Instellingen beheerd
+
+`settings.tables.departments` is de enige actieve afdelingenstam. `departments.order/byId` is daarvan een afgeleide index. Alleen de tabel Afdelingen in Instellingen gebruikt `CWS.departments.updateRows()` en `remove()` om deze stam te wijzigen. Het openen van een scherm, medewerkers, projecturen, Gantt-fasen en capaciteit maken geen afdelingen aan. Een echte oude afdelingenstam kan eenmaal worden overgenomen wanneer de instellingentabel nog ontbreekt; een bewust lege lijst blijft leeg.
+
+Een beheerder mag een gebruikte afdeling verwijderen. Dit verwijdert de actieve stamregel en bewaart een verwijdermarkering. Projecturen, taakregels, schedules, medewerkers en historische verwijzingen blijven bestaan. Nieuwe keuzelijsten gebruiken uitsluitend de actieve stam; bestaande verwijzingen krijgen het label `verwijderd` of `niet ingesteld`. Rapportages behouden die uren. Een latere wijziging aan bijvoorbeeld alleen een projectnaam mag historische urenregels en notities niet wissen.
+
+Excel-import maakt geen afdelingen aan en meldt dat een ontbrekende benodigde afdeling eerst in Instellingen moet worden aangemaakt. JSON-/herstelimport en demo-reset behouden de bestaande afdelingenstam; geïmporteerde planningsverwijzingen kunnen daardoor zichtbaar als `niet ingesteld` overblijven. Een verwijderde afdeling kan alleen bewust opnieuw worden aangemaakt via Instellingen.
+
 ## 4. D1-tabellen
 
 | Tabel | Functie |
