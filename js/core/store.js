@@ -2,13 +2,13 @@
 window.CWS = window.CWS || {};
 
 (function(){
-  const KEY_GLOBAL = "cws.state.snapshot.v12";
-  const KEY_TENANT = "tenant:default:cws.state.snapshot.v12";
-  const KEY_BACKUP = "tenant:default:cws.state.snapshot.v12.backup";
-  const KEY_PENDING_BASE = "tenant:default:cws.pending-base.r02";
-  const LOCAL_TEST_PREFIX = "cws.local-test.r03:";
-  const LOCAL_TEST_SESSION_KEY = LOCAL_TEST_PREFIX + "session";
-  const LOCAL_TEST_STATE_KEY = LOCAL_TEST_PREFIX + "state";
+  let KEY_GLOBAL = "cws.state.snapshot.v12";
+  let KEY_TENANT = "tenant:default:cws.state.snapshot.v12";
+  let KEY_BACKUP = "tenant:default:cws.state.snapshot.v12.backup";
+  let KEY_PENDING_BASE = "tenant:default:cws.pending-base.r02";
+  let LOCAL_TEST_PREFIX = "cws.local-test.r03:";
+  let LOCAL_TEST_SESSION_KEY = LOCAL_TEST_PREFIX + "session";
+  let LOCAL_TEST_STATE_KEY = LOCAL_TEST_PREFIX + "state";
   let localTestSession = (()=>{ try{ const item=JSON.parse(sessionStorage.getItem(LOCAL_TEST_SESSION_KEY)||"null"); return item?.active===true ? item : null; }catch(_){ return null; } })();
   const isLocalTestMode = () => !!localTestSession;
   const recoveryStorage = () => isLocalTestMode() ? sessionStorage : localStorage;
@@ -37,7 +37,7 @@ window.CWS = window.CWS || {};
   };
   document.addEventListener("load",event=>{if(isLocalTestMode() && event.target?.tagName==="IFRAME")guardLocalTestWindow(event.target.contentWindow);},true);
   if(isLocalTestMode())guardLocalTestWindow(window);
-  const LEGACY_STATE_KEYS = ["cws.state.snapshot.v11", "cws.state.snapshot", "cwsPlanningState", "cws.state", "cws.planning.state"];
+  let LEGACY_STATE_KEYS = ["cws.state.snapshot.v11", "cws.state.snapshot", "cwsPlanningState", "cws.state", "cws.planning.state"];
   
   const V74_GANTT_DRAG_RESIZE_FREEZE_FIX_MARKER = "v74-gantt-drag-resize-freeze-fix";
   const SCHEMA_VERSION = 12;
@@ -244,7 +244,7 @@ window.CWS = window.CWS || {};
     capacity: { availabilityOverrides:{}, updatedAt:null },
     gantt: { hoursByDay:{}, sourcesByDay:{} },
     templates: { taskSets: [ { id:"default", name:"Standaard", phases:[] } ] },
-    company: { name:"Tasche Staalbouw", logo:null },
+    company: { name:window.CWSCompany?.get()?.company?.name || "Tasche Staalbouw", logo:null },
     print: { gantt:{ paper:"A3 landscape", rangeRule:"two-weeks-before-first-task-two-weeks-after-last-task" }, capacity:{ paper:"A3 landscape", mode:"matrix" } },
 
     settings: {
@@ -293,7 +293,7 @@ window.CWS = window.CWS || {};
   );
   const syncDepartments = st => {
     st.company = st.company && typeof st.company === "object" && !Array.isArray(st.company) ? st.company : {};
-    st.company.name = (Array.isArray(st.settings?.tables?.company) && st.settings.tables.company[0]?.name) || st.company.name || "Tasche Staalbouw";
+    st.company.name = (Array.isArray(st.settings?.tables?.company) && st.settings.tables.company[0]?.name) || st.company.name || window.CWSCompany?.get()?.company?.name || "Tasche Staalbouw";
     st.company.logo = normalizeSafeLogo(st.company.logo);
     st.print = st.print && typeof st.print === "object" && !Array.isArray(st.print) ? st.print : {};
     st.print.gantt = st.print.gantt && typeof st.print.gantt === "object" ? st.print.gantt : { paper:"A3 landscape", rangeRule:"two-weeks-before-first-task-two-weeks-after-last-task" };
@@ -587,14 +587,14 @@ window.CWS = window.CWS || {};
   // V67 BIG FOUNDATION: deterministic restored-D1 fixture + safe recovery snapshots.
   // This makes the real legacy D1 shape testable without Cloudflare Access:
   // projects.order/byId + ganttV2.byProject + tasks.byProject + gantt.hoursByDay/sourcesByDay.
-  const V67_RECOVERY_SNAPSHOT_KEY = "tenant:default:cws.state.snapshot.v67.recovery";
-  const V67_LAST_GOOD_KEY = "tenant:default:cws.state.snapshot.v67.lastGood";
+  let V67_RECOVERY_SNAPSHOT_KEY = "tenant:default:cws.state.snapshot.v67.recovery";
+  let V67_LAST_GOOD_KEY = "tenant:default:cws.state.snapshot.v67.lastGood";
   const V67_FIXTURE_MARKER = "v67-restored-d1-fixture";
   const V68_COMPLETE_MARKER = "v68-complete-foundation";
   const V69_TEST_RUNNER_HARDENING = "v69-test-runner-hardening";
   const V70_LIVE_STABILITY_MARKER = "v70-live-stability-gantt-capacity-hardening";
   const V72_COMPLETE_HARDENING_MARKER = "v72-complete-program-mobile-hardening";
-  const V68_LOCK_KEY = "tenant:default:cws.state.v68.recoveryLock";
+  let V68_LOCK_KEY = "tenant:default:cws.state.v68.recoveryLock";
 
   const makeIsoRangeTask = (id, name, parent, dept, start, workdays, colorKey="c1", extra={}) => ({
     row:{ id, name, type:extra.type || "task", level:extra.level ?? 1, parent:parent || "", department:dept, resourceId:extra.resourceId || "", progress:extra.progress || 0, status:extra.status || "Niet gestart", predecessor:extra.predecessor || "", locked:false, colorKey, hoursMode:extra.hoursMode || "auto", hoursSource:extra.hoursSource || "project-dept-hours", manualHours:0, hours:0, why:"", feedback:"", milestone:!!extra.milestone },
@@ -986,7 +986,7 @@ window.CWS = window.CWS || {};
     st.settings.tables = st.settings.tables && typeof st.settings.tables === "object" ? st.settings.tables : {};
     st.settings.datasets = st.settings.datasets && typeof st.settings.datasets === "object" ? st.settings.datasets : {};
     st.company = st.company && typeof st.company === "object" && !Array.isArray(st.company) ? st.company : {};
-    st.company.name = st.company.name || (Array.isArray(st.settings.tables.company) && st.settings.tables.company[0]?.name) || "Tasche Staalbouw";
+    st.company.name = st.company.name || (Array.isArray(st.settings.tables.company) && st.settings.tables.company[0]?.name) || window.CWSCompany?.get()?.company?.name || "Tasche Staalbouw";
     st.company.logo = normalizeSafeLogo(st.company.logo);
     st.print = st.print && typeof st.print === "object" && !Array.isArray(st.print) ? st.print : {};
     st.print.gantt = st.print.gantt && typeof st.print.gantt === "object" ? st.print.gantt : { paper:"A3 landscape", rangeRule:"two-weeks-before-first-task-two-weeks-after-last-task" };
@@ -1740,7 +1740,7 @@ window.CWS = window.CWS || {};
     };
     const timer = setTimeout(() => finish(new Error("Herstelopslag reageert niet op tijd.")), 5000);
     try{
-      const request = indexedDB.open("cws-conflict-recovery-v1", 1);
+      const request = indexedDB.open("cws-conflict-recovery-v1:"+companyCachePrefix, 1);
       request.onupgradeneeded = () => request.result.createObjectStore("snapshots", { keyPath:"key" });
       request.onerror = () => finish(request.error || new Error("Herstelopslag kon niet worden geopend."));
       request.onblocked = () => finish(new Error("Herstelopslag wordt door een ander tabblad geblokkeerd."));
@@ -1765,7 +1765,7 @@ window.CWS = window.CWS || {};
   });
 
   const preserveConflictSnapshot = async (label) => {
-    if(!conflictBackupKey) conflictBackupKey = `tenant:default:cws.conflict-recovery.v1:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+    if(!conflictBackupKey) conflictBackupKey = `${companyCachePrefix}conflict-recovery:${Date.now()}:${Math.random().toString(36).slice(2)}`;
     try{
       for(let attempt = 0; attempt < 3; attempt += 1){
         const snapshot = createRemoteSaveSnapshot(state);
@@ -3917,9 +3917,46 @@ window.CWS = window.CWS || {};
     return initPromise;
   };
 
+  // Namespace browser recovery data only after identity and membership are verified.
+  let companyCachePrefix = "tenant:default:";
+  const configureCompanyContext = context => {
+    if(initStarted) throw new Error("Bedrijfscontext kan niet tijdens een actieve planning worden gewijzigd.");
+    const id=String(context.companyId||"");
+    const email=String(context.email||"").trim().toLowerCase();
+    if(!id || !email) throw new Error("Gecontroleerde bedrijfscontext ontbreekt.");
+    companyCachePrefix=`cws.r05:${encodeURIComponent(email)}:${encodeURIComponent(id)}:`;
+    const previous={tenant:KEY_TENANT,global:KEY_GLOBAL,backup:KEY_BACKUP,pending:KEY_PENDING_BASE,last:V67_LAST_GOOD_KEY,recovery:V67_RECOVERY_SNAPSHOT_KEY,lock:V68_LOCK_KEY};
+    KEY_TENANT=companyCachePrefix+"state";
+    KEY_GLOBAL=companyCachePrefix+"snapshot";
+    KEY_BACKUP=companyCachePrefix+"backup";
+    KEY_PENDING_BASE=companyCachePrefix+"pending-base";
+    V67_LAST_GOOD_KEY=companyCachePrefix+"last-good";
+    V67_RECOVERY_SNAPSHOT_KEY=companyCachePrefix+"recovery";
+    V68_LOCK_KEY=companyCachePrefix+"recovery-lock";
+    if(id==="internal" && !localStorage.getItem(KEY_TENANT)){
+      const old=readStateFromLocalKey(previous.tenant)||readStateFromLocalKey(previous.global);
+      if(String(old?.user?.email||"").toLowerCase()===email){
+        for(const [from,to] of [[previous.tenant,KEY_TENANT],[previous.global,KEY_GLOBAL],[previous.backup,KEY_BACKUP],[previous.pending,KEY_PENDING_BASE],[previous.last,V67_LAST_GOOD_KEY],[previous.recovery,V67_RECOVERY_SNAPSHOT_KEY],[previous.lock,V68_LOCK_KEY]]){
+          const raw=localStorage.getItem(from);if(raw)safeSetLocalItem(to,raw);
+        }
+      }
+    }
+    LEGACY_STATE_KEYS=[];
+    LOCAL_TEST_PREFIX=companyCachePrefix+"local-test:";
+    LOCAL_TEST_SESSION_KEY=LOCAL_TEST_PREFIX+"session";
+    LOCAL_TEST_STATE_KEY=LOCAL_TEST_PREFIX+"state";
+    try{localTestSession=JSON.parse(sessionStorage.getItem(LOCAL_TEST_SESSION_KEY)||"null");if(localTestSession?.active!==true)localTestSession=null;}catch(_){localTestSession=null;}
+    state=load();
+    currentUser={email,role:context.company?.role||"viewer"};
+    storageStatus.companyId=id;
+    storageStatus.companyName=context.company?.name||id;
+    return {companyId:id,email};
+  };
+
   // expose API
   window.CWS = {
     DEFAULT_ROLES,
+    configureCompanyContext,
     init,
     getState,
     setState,

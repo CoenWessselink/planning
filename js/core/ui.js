@@ -485,7 +485,7 @@ const UI = (() => {
   // Column choices are personal view preferences, separate from shared planning.
   const tableColumnStorageKey = () => {
     const user = typeof CWS !== 'undefined' ? (CWS.getCurrentUser?.() || {}) : {};
-    return 'cws.table-columns.v1:' + encodeURIComponent(String(user.email || user.id || 'local').toLowerCase());
+    return 'cws.table-columns.v1:' + encodeURIComponent(window.parent.CWSCompany?.get()?.companyId || window.CWSCompany?.get()?.companyId || 'internal') + ':' + encodeURIComponent(String(user.email || user.id || 'local').toLowerCase());
   };
   const savedTableColumns = (tableKey, state) => {
     try {

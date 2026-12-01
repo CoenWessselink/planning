@@ -1,14 +1,12 @@
+import { requireModule } from "./_module_scope.js";
+import { requireCompanyContext } from "./_tenancy.js";
 import {
-  TENANT_ID,
   assertSameOrigin,
   canWriteState,
   errorResponse,
-  getAuthorizedUser,
   httpError,
   json,
   optionsResponse,
-  requireIdentity,
-  requireRuntimeSchema,
   writeAudit
 } from "./_shared.js";
 import { cleanString } from "./_validation.js";
@@ -18,11 +16,8 @@ const MARKER = "cws-revision-delete-v1";
 export async function onRequestDelete(context) {
   try {
     assertSameOrigin(context.request, context.env || {});
-    const db = context.env?.DB;
-    if (!db) throw httpError("D1-binding DB ontbreekt.", 500, "D1_BINDING_MISSING");
-    await requireRuntimeSchema(db);
-    const identity = await requireIdentity(context);
-    const user = await getAuthorizedUser(db, identity.email, context.env || {});
+    const { db, identity, user, tenantId } = await requireCompanyContext(context, { requireExpectedCompany: !["GET", "HEAD", "OPTIONS"].includes(context.request.method) });
+    requireModule(user,'gantt');
     if (!canWriteState(user)) throw httpError("Geen schrijfrechten.", 403, "WRITE_FORBIDDEN");
     const url = new URL(context.request.url);
     const projectId = cleanString(url.searchParams.get("projectId"), { max:120, field:"projectId", allowEmpty:false, pattern:/^[a-zA-Z0-9_.:-]+$/ });
@@ -30,7 +25,7 @@ export async function onRequestDelete(context) {
     const result = await db.prepare(
       `DELETE FROM app_revisions
         WHERE tenant_id = ? AND project_id = ? AND revision_id = ?`
-    ).bind(TENANT_ID, projectId, revisionId).run();
+    ).bind(tenantId, projectId, revisionId).run();
     const deleted = Number(result?.meta?.changes ?? result?.changes ?? 0) > 0;
     await writeAudit(db, identity.email, "revision_deleted", { projectId, revisionId, deleted, marker:MARKER }, "app_revision", `${projectId}/${revisionId}`);
     return json({ ok:true, deleted, projectId, revisionId, marker:MARKER });

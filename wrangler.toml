@@ -1,10 +1,21 @@
+# Protected planning app. Release packaging copies this as wrangler.toml.
+# No payment or mail secrets belong in source control.
 name = "planning"
 compatibility_date = "2026-08-12"
 pages_build_output_dir = "dist"
 
+[placement]
+mode = "off"
+
 [vars]
-CWS_ACCESS_AUTO_DISCOVERY = "true"
-CWS_BOOTSTRAP_ADMIN_EMAIL = "coenwessselink@hotmail.com"
+ACCESS_TEAM_DOMAIN = "https://dry-queen-2690.cloudflareaccess.com"
+ACCESS_AUD = "c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7"
+CWS_ACCESS_AUTO_DISCOVERY = "false"
+CWS_PLATFORM_ADMIN_EMAILS = "coen.wesselink@taschestaalbouw.nl"
+CWS_BOOTSTRAP_ADMIN_EMAIL = "coen.wesselink@taschestaalbouw.nl"
+CWS_SIGNUP_ENABLED = "true"
+CWS_APP_URL = "https://planning-cop.pages.dev"
+CWS_PUBLIC_URL = "https://cws-planning.pages.dev"
 
 [[d1_databases]]
 binding = "DB"
@@ -12,15 +23,34 @@ database_name = "cws-planning-intern"
 database_id = "731abdc6-5a69-44e8-a35e-12b543367a98"
 migrations_dir = "migrations"
 
-[env.production.placement]
-mode = "off"
-
 [env.production.vars]
-CWS_ACCESS_AUTO_DISCOVERY = "true"
-CWS_BOOTSTRAP_ADMIN_EMAIL = "coenwessselink@hotmail.com"
+ACCESS_TEAM_DOMAIN = "https://dry-queen-2690.cloudflareaccess.com"
+ACCESS_AUD = "c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7"
+CWS_ACCESS_AUTO_DISCOVERY = "false"
+CWS_PLATFORM_ADMIN_EMAILS = "coen.wesselink@taschestaalbouw.nl"
+CWS_BOOTSTRAP_ADMIN_EMAIL = "coen.wesselink@taschestaalbouw.nl"
+CWS_SIGNUP_ENABLED = "true"
+CWS_APP_URL = "https://planning-cop.pages.dev"
+CWS_PUBLIC_URL = "https://cws-planning.pages.dev"
 
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "cws-planning-intern"
 database_id = "731abdc6-5a69-44e8-a35e-12b543367a98"
+migrations_dir = "migrations"
+
+[env.preview.vars]
+ACCESS_TEAM_DOMAIN = "https://dry-queen-2690.cloudflareaccess.com"
+ACCESS_AUD = "c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7"
+CWS_ACCESS_AUTO_DISCOVERY = "false"
+CWS_PLATFORM_ADMIN_EMAILS = "coen.wesselink@taschestaalbouw.nl"
+CWS_BOOTSTRAP_ADMIN_EMAIL = "coen.wesselink@taschestaalbouw.nl"
+CWS_SIGNUP_ENABLED = "true"
+CWS_APP_URL = "https://r05-staging.planning-cop.pages.dev"
+CWS_PUBLIC_URL = "https://r05-staging.cws-planning.pages.dev"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "cws-planning-staging"
+database_id = "9767a572-3d06-4d1e-aea1-c0291166f025"
 migrations_dir = "migrations"

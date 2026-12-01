@@ -1,0 +1,267 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const source = await readFile(new URL('../../../js/core/company_context.js', import.meta.url), 'utf8');
+const origin = 'https://planning.example.test';
+const company = (changes = {}) => ({
+  id: 'company-a', name: 'Metaalbedrijf A', status: 'active',
+  moduleIds: ['*'], settings: {}, ...changes,
+});
+const response = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
+  status, headers: { 'Content-Type': 'application/json', ...headers },
+});
+
+/** A small DOM surface for observable blocking/navigation behavior, not a second implementation. */
+function browser({ selected = company(), email = 'alice@example.test', bootstrapStatus = 200,
+  bootstrapError = 'Toegang ontbreekt.', cws = {}, storageThrows = false } = {}) {
+  const calls = [], writes = [], configured = [], replacements = [], listeners = new Map();
+  const state = { focused: null, reloads: 0, backups: 0 };
+  class Element {
+    constructor(tag) { this.tagName = tag.toUpperCase(); this.dataset = {}; this.style = {}; this.attributes = {}; this.children = []; this.events = new Map(); this.hidden = false; this.inert = false; }
+    setAttribute(name, value) { this.attributes[name] = value; }
+    addEventListener(name, callback) { this.events.set(name, callback); }
+    append(...children) { this.children.push(...children); }
+    focus() { state.focused = this; }
+    click() { return this.events.get('click')?.({ target: this, currentTarget: this }); }
+    querySelector(selector) {
+      if (!this.controls) this.controls = { download: new Element('button'), reload: new Element('button') };
+      return selector === '[data-action="reload"]' ? this.controls.reload
+        : selector === '[data-action="download"]' || selector === 'button' ? this.controls.download : null;
+    }
+  }
+  const body = new Element('body'), frame = new Element('iframe');
+  body.append(frame);
+  const document = {
+    body, createElement: tag => new Element(tag),
+    getElementById: id => id === 'appFrame' ? frame : null,
+    querySelector: () => null, querySelectorAll: () => [],
+  };
+  const location = { href: origin + '/app/', origin,
+    reload: () => state.reloads++, replace: value => replacements.push(value) };
+  const localStorage = { setItem(key, value) {
+    if (storageThrows) throw new Error('Storage disabled');
+    writes.push({ key, value });
+  } };
+  let handler = async () => response({ ok: true }, 200, {
+    'X-CWS-Company': selected?.id || '', 'X-CWS-User-Email': email,
+  });
+  const window = {
+    CWS: {
+      configureCompanyContext: value => configured.push(value),
+      downloadConflictBackup: () => state.backups++,
+      ...cws,
+    },
+    addEventListener: (name, callback) => listeners.set(name, callback),
+    fetch: async (input, options = {}) => {
+      const requestUrl = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.href);
+      calls.push({ input, options, url: requestUrl, headers: new Headers(options.headers) });
+      if (requestUrl.pathname === '/api/companies') return response(bootstrapStatus === 200 ? {
+        ok: true, companies: selected ? [selected] : [], selectedCompanyId: selected?.id,
+        user: { email }, isPlatformAdmin: false,
+      } : { ok: false, error: bootstrapError }, bootstrapStatus);
+      return handler(input, options);
+    },
+  };
+  vm.runInNewContext(source, { window, document, location, localStorage, URL, Headers, Request, Response,
+    console, confirm: () => true }, { filename: 'js/core/company_context.js' });
+  return {
+    api: window.CWSCompany, window, body, frame, state, calls, writes, configured, replacements,
+    overlays: () => body.children.filter(child => child.className === 'company-blocked'),
+    setHandler: value => { handler = value; },
+    storage: value => listeners.get('storage')?.(value),
+  };
+}
+
+test('initialization pins the chosen company/account once and broadcasts a startup notice', async () => {
+  const b = browser();
+  const [first, second] = await Promise.all([b.api.initialize(), b.api.initialize()]);
+  assert.equal(first, second);
+  assert.equal(b.calls.length, 1);
+  assert.equal(b.calls[0].url.pathname, '/api/companies');
+  assert.equal(b.calls[0].options.credentials, 'same-origin');
+  assert.equal(b.calls[0].options.cache, 'no-store');
+  assert.equal(first.companyId, 'company-a');
+  assert.equal(first.email, 'alice@example.test');
+  assert.equal(Object.isFrozen(first), true);
+  assert.deepEqual(b.configured, [first]);
+  assert.equal(b.writes.length, 1);
+  assert.equal(b.writes[0].key, b.api.noticeKey);
+  const notice = JSON.parse(b.writes[0].value);
+  assert.equal(notice.companyId, first.companyId);
+  assert.equal(notice.email, first.email);
+  assert.ok(Number.isFinite(notice.at));
+});
+
+test('a Request-shaped object from another realm keeps its headers and receives both tab pins', async () => {
+  const b = browser(); await b.api.initialize();
+  // Browser Requests from an iframe fail the parent's instanceof Request check.
+  // This VM fixture reproduces that realm boundary without requiring a DOM browser.
+  const foreign = vm.runInNewContext(`new (class Request {
+    constructor() {
+      this.url = 'https://planning.example.test/api/state';
+      this.method = 'PUT';
+      this.headers = new Headers({'Content-Type':'application/json','If-Match':'version-7','X-Request-Trace':'from-iframe'});
+    }
+  })()`, { Headers });
+  assert.equal(foreign instanceof Request, false);
+  await b.window.fetch(foreign, {
+    method: 'PUT', body: '{"version":7}',
+    headers: { Accept: 'application/problem+json', 'X-CWS-Company': 'wrong-company', 'X-CWS-Identity': 'wrong@example.test' },
+  });
+  const call = b.calls.at(-1);
+  assert.equal(call.input, foreign);
+  assert.equal(call.options.method, 'PUT');
+  assert.equal(call.options.body, '{"version":7}');
+  assert.equal(call.headers.get('Content-Type'), 'application/json');
+  assert.equal(call.headers.get('If-Match'), 'version-7');
+  assert.equal(call.headers.get('X-Request-Trace'), 'from-iframe');
+  assert.equal(call.headers.get('Accept'), 'application/problem+json');
+  assert.equal(call.headers.get('X-CWS-Company'), 'company-a');
+  assert.equal(call.headers.get('X-CWS-Identity'), 'alice@example.test');
+});
+
+test('pins stay on the same-origin API and company selection carries only the account pin', async () => {
+  const b = browser(); await b.api.initialize();
+  await b.window.fetch('/api/companies');
+  assert.equal(b.calls.at(-1).headers.get('X-CWS-Company'), null);
+  assert.equal(b.calls.at(-1).headers.get('X-CWS-Identity'), 'alice@example.test');
+  for (const url of ['https://unrelated.example.test/api/state', origin + '/assets/logo.png']) {
+    await b.window.fetch(url, { headers: { 'X-Trace': 'keep-me' } });
+    assert.equal(b.calls.at(-1).headers.get('X-CWS-Company'), null);
+    assert.equal(b.calls.at(-1).headers.get('X-CWS-Identity'), null);
+    assert.equal(b.calls.at(-1).headers.get('X-Trace'), 'keep-me');
+  }
+});
+
+test('another account or company in a successful response is withheld and blocks further app requests', async t => {
+  for (const [label, headers] of [
+    ['company', { 'X-CWS-Company': 'company-b', 'X-CWS-User-Email': 'alice@example.test' }],
+    ['account', { 'X-CWS-Company': 'company-a', 'X-CWS-User-Email': 'bob@example.test' }],
+  ]) await t.test(label, async () => {
+    const b = browser(); await b.api.initialize();
+    b.setHandler(async () => response({ confidential: 'other-context-data' }, 200, headers));
+    const result = await b.window.fetch('/api/state');
+    assert.equal(result.status, 409);
+    const body = await result.json();
+    assert.equal(body.code, 'COMPANY_CONTEXT_CHANGED');
+    assert.equal(body.confidential, undefined);
+    assert.equal(b.body.dataset.companyBlocked, 'true');
+    assert.equal(b.frame.hidden, true);
+    assert.equal(b.frame.style.display, 'none');
+    assert.equal(b.frame.inert, true);
+    assert.equal(b.overlays().length, 1);
+    const overlay = b.overlays()[0];
+    assert.equal(overlay.attributes.role, 'alertdialog');
+    assert.equal(overlay.attributes['aria-modal'], 'true');
+    assert.equal(b.state.focused, overlay.querySelector('button'));
+    await overlay.querySelector('[data-action="download"]').click();
+    await overlay.querySelector('[data-action="reload"]').click();
+    assert.equal(b.state.backups, 1);
+    assert.equal(b.state.reloads, 1);
+    const requests = b.calls.length;
+    assert.equal((await b.window.fetch('/api/state', { method: 'PUT', body: '{}' })).status, 409);
+    assert.equal(b.calls.length, requests);
+    assert.equal(b.overlays().length, 1);
+    // The safe company-selection route remains usable to leave this context.
+    assert.equal((await b.window.fetch('/api/companies')).status, 200);
+  });
+});
+
+test('a matching response is usable without consuming its body; identity comparison ignores email case', async () => {
+  const b = browser(); await b.api.initialize();
+  const original = response({ ok: true, version: 42 }, 200, {
+    'X-CWS-Company': 'company-a', 'X-CWS-User-Email': 'ALICE@EXAMPLE.TEST',
+  });
+  b.setHandler(async () => original);
+  const result = await b.window.fetch('/api/state');
+  assert.equal(result, original);
+  assert.deepEqual(await result.json(), { ok: true, version: 42 });
+  assert.notEqual(b.body.dataset.companyBlocked, 'true');
+});
+
+test('server account/access revocation blocks the app while an ordinary role denial does not', async t => {
+  for (const [status, code, blocked] of [
+    [409, 'IDENTITY_CONTEXT_CHANGED', true],
+    [428, 'COMPANY_CONTEXT_REQUIRED', true],
+    [403, 'SUBSCRIPTION_EXPIRED', true],
+    [401, 'ACCESS_JWT_EXPIRED', true],
+    [403, 'ADMIN_REQUIRED', false],
+  ]) await t.test(code, async () => {
+    const b = browser(); await b.api.initialize();
+    b.setHandler(async () => response({ ok: false, code, error: '<script>untrusted-message</script>' }, status));
+    const result = await b.window.fetch('/api/state');
+    assert.equal(result.status, status);
+    assert.equal((await result.json()).code, code);
+    assert.equal(b.body.dataset.companyBlocked === 'true', blocked);
+    if (blocked) {
+      assert.match(b.overlays()[0].innerHTML, /&lt;script&gt;untrusted-message&lt;\/script&gt;/);
+      assert.doesNotMatch(b.overlays()[0].innerHTML, /<script>/);
+    }
+  });
+});
+
+test('cross-tab notices block a changed account or company and ignore unrelated/malformed notices', async t => {
+  for (const changed of [{ companyId: 'company-b', email: 'alice@example.test' },
+    { companyId: 'company-a', email: 'bob@example.test' }]) await t.test(JSON.stringify(changed), async () => {
+    const b = browser(); await b.api.initialize();
+    for (const event of [
+      { key: 'unrelated', newValue: JSON.stringify(changed) },
+      { key: b.api.noticeKey, newValue: 'invalid-json' },
+      { key: b.api.noticeKey, newValue: null },
+      { key: b.api.noticeKey, newValue: JSON.stringify({ companyId: 'company-a', email: 'alice@example.test' }) },
+    ]) b.storage(event);
+    assert.notEqual(b.body.dataset.companyBlocked, 'true');
+    b.storage({ key: b.api.noticeKey, newValue: JSON.stringify(changed) });
+    assert.equal(b.body.dataset.companyBlocked, 'true');
+    const requests = b.calls.length;
+    assert.equal((await b.window.fetch('/api/state')).status, 409);
+    assert.equal(b.calls.length, requests);
+  });
+});
+
+test('storage-denied startup still pins context; missing or inactive company never starts the app', async t => {
+  const b = browser({ storageThrows: true });
+  assert.equal((await b.api.initialize()).companyId, 'company-a');
+  await b.window.fetch('/api/state');
+  assert.equal(b.calls.at(-1).headers.get('X-CWS-Company'), 'company-a');
+  for (const selected of [null, company({ status: 'pending' }), company({ status: 'paused' })]) {
+    await t.test(selected?.status || 'no selection', async () => {
+      const blocked = browser({ selected });
+      await assert.rejects(blocked.api.initialize());
+      assert.equal(blocked.api.get(), null);
+      assert.equal(blocked.configured.length, 0);
+      assert.equal(blocked.writes.length, 0);
+      assert.deepEqual(blocked.replacements, ['/beheer/?tab=bedrijven']);
+    });
+  }
+  const denied = browser({ bootstrapStatus: 401 });
+  await assert.rejects(denied.api.initialize(), /Toegang ontbreekt/);
+  assert.equal(denied.api.get(), null);
+  assert.equal(denied.configured.length, 0);
+});
+
+test('unknown and external companies use neutral branding while internal legacy branding is preserved', async () => {
+  const unknown = browser({ cws: { getCompanyLogo: () => '/assets/tasche-logo.png' } });
+  assert.equal(unknown.api.logoUrl(), '/assets/cws-mark.svg');
+  assert.equal(unknown.api.companyName(), 'CWS Planning');
+  const external = browser({ cws: {
+    getCompanyName: () => 'Tasche Staalbouw', getCompanyLogo: () => 'javascript:alert(1)',
+  } });
+  await external.api.initialize();
+  assert.equal(external.api.companyName(), 'Metaalbedrijf A');
+  assert.equal(external.api.logoUrl(), '/assets/cws-mark.svg');
+  const uploaded = browser({ selected: company({ settings: { logoFileId: 'logo/?#&value' } }) });
+  await uploaded.api.initialize();
+  assert.equal(uploaded.api.logoUrl(), '/api/files?id=logo%2F%3F%23%26value&preview=1');
+  const internal = browser({ selected: company({ id: 'internal', name: 'Interne omgeving' }), cws: {
+    getCompanyName: () => 'Bestaande interne bedrijfsnaam',
+  } });
+  await internal.api.initialize();
+  assert.equal(internal.api.companyName(), 'Bestaande interne bedrijfsnaam');
+  assert.equal(internal.api.logoUrl(), '/assets/tasche-logo.png');
+  const legacyLogo = browser({ selected: company({ id: 'internal' }), cws: { getCompanyLogo: () => 'data:image/png;base64,QUJD' } });
+  await legacyLogo.api.initialize();
+  assert.equal(legacyLogo.api.logoUrl(), 'data:image/png;base64,QUJD');
+});

@@ -1,14 +1,12 @@
+import { requireModule } from "./_module_scope.js";
+import { requireCompanyContext } from "./_tenancy.js";
 import {
-  TENANT_ID,
   assertSameOrigin,
   canWriteState,
   errorResponse,
-  getAuthorizedUser,
   httpError,
   json,
   optionsResponse,
-  requireIdentity,
-  requireRuntimeSchema,
   writeAudit
 } from "./_shared.js";
 import { MAX_REVISION_BODY_BYTES, assertJsonComplexity, byteLength, cleanString, readJsonBody } from "./_validation.js";
@@ -32,11 +30,8 @@ function cleanSnapshot(snapshot) {
 export async function onRequestPost(context) {
   try {
     assertSameOrigin(context.request, context.env || {});
-    const db = context.env?.DB;
-    if (!db) throw httpError("D1-binding DB ontbreekt.", 500, "D1_BINDING_MISSING");
-    await requireRuntimeSchema(db);
-    const identity = await requireIdentity(context);
-    const user = await getAuthorizedUser(db, identity.email, context.env || {});
+    const { db, identity, user, tenantId } = await requireCompanyContext(context, { requireExpectedCompany: !["GET", "HEAD", "OPTIONS"].includes(context.request.method) });
+    requireModule(user,'gantt');
     if (!canWriteState(user)) throw httpError("Geen schrijfrechten.", 403, "WRITE_FORBIDDEN");
     const body = await readJsonBody(context.request, MAX_REVISION_BODY_BYTES);
     const revision = body.revision && typeof body.revision === "object" ? body.revision : {};
@@ -63,7 +58,7 @@ export async function onRequestPost(context) {
            snapshot_json=excluded.snapshot_json,
            created_at=CURRENT_TIMESTAMP,
            created_by=excluded.created_by`
-      ).bind(TENANT_ID, projectId, revisionId, revNo, revisionDate, status, description, note, snapshotJson, identity.email),
+      ).bind(tenantId, projectId, revisionId, revNo, revisionDate, status, description, note, snapshotJson, identity.email),
       db.prepare(
         `DELETE FROM app_revisions
           WHERE tenant_id = ? AND project_id = ?
@@ -73,7 +68,7 @@ export async function onRequestPost(context) {
                ORDER BY created_at DESC, revision_date DESC, revision_id DESC
                LIMIT 100
             )`
-      ).bind(TENANT_ID, projectId, TENANT_ID, projectId)
+      ).bind(tenantId, projectId, tenantId, projectId)
     ]);
     await writeAudit(db, identity.email, "revision_saved", { projectId, revisionId, snapshotBytes:byteLength(snapshotJson), retention:100, marker:MARKER }, "app_revision", `${projectId}/${revisionId}`);
     return json({ ok:true, projectId, revisionId, createdAt:new Date().toISOString(), createdBy:identity.email, marker:MARKER });

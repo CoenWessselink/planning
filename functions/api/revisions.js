@@ -1,12 +1,10 @@
+import { requireModule } from "./_module_scope.js";
+import { requireCompanyContext } from "./_tenancy.js";
 import {
-  TENANT_ID,
   errorResponse,
-  getAuthorizedUser,
   httpError,
   json,
   optionsResponse,
-  requireIdentity,
-  requireRuntimeSchema
 } from "./_shared.js";
 import { cleanString } from "./_validation.js";
 
@@ -25,11 +23,8 @@ function cleanSnapshot(snapshot) {
 
 export async function onRequestGet(context) {
   try {
-    const db = context.env?.DB;
-    if (!db) throw httpError("D1-binding DB ontbreekt.", 500, "D1_BINDING_MISSING");
-    await requireRuntimeSchema(db);
-    const identity = await requireIdentity(context);
-    await getAuthorizedUser(db, identity.email, context.env || {});
+    const { db, identity, user, tenantId } = await requireCompanyContext(context, { requireExpectedCompany: !["GET", "HEAD", "OPTIONS"].includes(context.request.method) });
+    requireModule(user,'gantt');
     const url = new URL(context.request.url);
     const projectId = cleanString(url.searchParams.get("projectId"), { max:120, field:"projectId", allowEmpty:false, pattern:/^[a-zA-Z0-9_.:-]+$/ });
     const result = await db.prepare(
@@ -38,7 +33,7 @@ export async function onRequestGet(context) {
         WHERE tenant_id = ? AND project_id = ?
         ORDER BY revision_date DESC, created_at DESC
         LIMIT 250`
-    ).bind(TENANT_ID, projectId).all();
+    ).bind(tenantId, projectId).all();
     const revisions = (result.results || []).map(row => {
       let snapshot = {};
       try { snapshot = cleanSnapshot(JSON.parse(row.snapshot_json || "{}")); } catch (_) { snapshot = cleanSnapshot({}); }

@@ -1,15 +1,13 @@
+import { requireCompanyContext } from "./_tenancy.js";
 import {
   STATE_KEY,
-  TENANT_ID,
+  tenantIdForDb,
   assertSameOrigin,
   canManageUsers,
   errorResponse,
-  getAuthorizedUser,
   httpError,
   json,
   optionsResponse,
-  requireIdentity,
-  requireRuntimeSchema,
   writeAudit
 } from "./_shared.js";
 import { readJsonBody } from "./_validation.js";
@@ -30,7 +28,7 @@ async function describe(db) {
   const state = await db.prepare(
     `SELECT version, updated_at, updated_by, length(state_json) AS state_chars
        FROM app_state WHERE tenant_id = ? AND state_key = ?`
-  ).bind(TENANT_ID, STATE_KEY).first();
+  ).bind(tenantIdForDb(db), STATE_KEY).first();
   const chunks = await db.prepare(
     `SELECT COUNT(*) AS row_count,
             COUNT(DISTINCT version) AS version_count,
@@ -38,15 +36,15 @@ async function describe(db) {
             MIN(version) AS min_version,
             MAX(version) AS max_version
        FROM app_state_chunks WHERE tenant_id = ? AND state_key = ?`
-  ).bind(TENANT_ID, STATE_KEY).first();
+  ).bind(tenantIdForDb(db), STATE_KEY).first();
   const commits = await db.prepare(
     `SELECT COUNT(*) AS row_count, MIN(version) AS min_version, MAX(version) AS max_version
        FROM app_state_commits WHERE tenant_id = ? AND state_key = ?`
-  ).bind(TENANT_ID, STATE_KEY).first();
+  ).bind(tenantIdForDb(db), STATE_KEY).first();
   const revisions = await db.prepare(
     `SELECT COUNT(*) AS row_count, COALESCE(SUM(length(snapshot_json)),0) AS total_chars
        FROM app_revisions WHERE tenant_id = ?`
-  ).bind(TENANT_ID).first();
+  ).bind(tenantIdForDb(db)).first();
   return {
     state:{
       version:Number(state?.version || 0),
@@ -71,11 +69,7 @@ async function describe(db) {
 }
 
 async function requireAdmin(context) {
-  const db = context.env?.DB;
-  if (!db) throw httpError("D1-binding DB ontbreekt.", 500, "D1_BINDING_MISSING");
-  await requireRuntimeSchema(db);
-  const identity = await requireIdentity(context);
-  const user = await getAuthorizedUser(db, identity.email, context.env || {});
+  const { db, identity, user, tenantId } = await requireCompanyContext(context, { requireExpectedCompany: !["GET", "HEAD", "OPTIONS"].includes(context.request.method) });
   if (!canManageUsers(user)) throw httpError("Alleen een actieve admin mag D1-onderhoud uitvoeren.", 403, "ADMIN_REQUIRED");
   return { db, identity, user };
 }
@@ -120,7 +114,7 @@ export async function onRequestPost(context) {
       db.prepare(
         `DELETE FROM app_state_chunks
           WHERE tenant_id = ? AND state_key = ? AND version < ?`
-      ).bind(TENANT_ID, STATE_KEY, minKeepVersion),
+      ).bind(tenantIdForDb(db), STATE_KEY, minKeepVersion),
       db.prepare(
         `DELETE FROM app_state_chunks
           WHERE tenant_id = ? AND state_key = ?
@@ -130,16 +124,16 @@ export async function onRequestPost(context) {
                  AND c.state_key = app_state_chunks.state_key
                  AND c.version = app_state_chunks.version
             )`
-      ).bind(TENANT_ID, STATE_KEY),
+      ).bind(tenantIdForDb(db), STATE_KEY),
       db.prepare(
         `DELETE FROM app_state_commits
           WHERE tenant_id = ? AND state_key = ? AND version < ?`
-      ).bind(TENANT_ID, STATE_KEY, minKeepVersion),
+      ).bind(tenantIdForDb(db), STATE_KEY, minKeepVersion),
       db.prepare(
         `INSERT INTO audit_log
           (tenant_id, actor_email, action, entity_type, entity_id, metadata_json)
          VALUES (?, ?, 'd1_cleanup_executed', 'maintenance', ?, ?)`
-      ).bind(TENANT_ID, identity.email, STATE_KEY, JSON.stringify({ plan, marker:MARKER }))
+      ).bind(tenantIdForDb(db), identity.email, STATE_KEY, JSON.stringify({ plan, marker:MARKER }))
     ]);
     const changes = results.slice(0, 3).map(result => Number(result?.meta?.changes ?? result?.changes ?? 0));
     const after = await describe(db);

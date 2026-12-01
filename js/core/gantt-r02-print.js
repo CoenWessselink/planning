@@ -5,11 +5,11 @@
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261201-r04";
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261201-r05";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#ce2525","#00b050","#b57a28"];
-  let cachedLogoDataUrl="";
+  let cachedLogoDataUrl="",cachedLogoKey="";
 
   if(window.__CWS_GANTT_A3===MARKER)return;
   window.__CWS_GANTT_A3=MARKER;
@@ -54,6 +54,44 @@
   function fileName(data){const now=new Date(),stamp=`${pad(now.getDate())}-${pad(now.getMonth()+1)}-${now.getFullYear()}`;return [projectTitle(data.project),projectClient(data.project),stamp].map(safeFilePart).join("-");}
   function getCws(){try{return window.CWS||(window.parent&&window.parent!==window?window.parent.CWS:null);}catch(_){return window.CWS||null;}}
 
+  function companyOwner(){
+    try{return window.CWSCompany||(window.parent&&window.parent!==window?window.parent.CWSCompany:null);}
+    catch(_){return window.CWSCompany||null;}
+  }
+  function safeRasterData(candidate){
+    const value=typeof candidate==="string"?candidate:candidate?.dataUrl;
+    return typeof value==="string"&&value.length<=1600000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)?value:"";
+  }
+  function safePrintLogo(candidate,companyId){
+    const inline=safeRasterData(candidate);if(inline)return inline;
+    if(typeof candidate!=="string"||!candidate)return "";
+    try{
+      const url=new URL(candidate,window.location.origin);
+      if(url.origin!==window.location.origin||url.username||url.password||url.hash)return "";
+      if(url.pathname==="/api/files"&&url.searchParams.get("id")&&url.searchParams.get("preview")==="1")return url.href;
+      if(companyId==="internal"&&url.pathname===LOGO_URL&&!url.search)return url.href;
+    }catch(_){}
+    return "";
+  }
+  function companyBranding(){
+    const owner=companyOwner(),context=owner?.get?.(),id=String(context?.companyId||"");
+    // Never infer an internal tenant from a legacy logo, report model or missing context.
+    if(!id)return {id:"",name:"Bedrijf",internal:false,logo:"",key:""};
+    const api=getCws(),internal=id==="internal";
+    const name=clean(internal?(api?.getCompanyName?.()||api?.getState?.()?.company?.name||"Tasche Staalbouw"):(context?.company?.name||owner?.companyName?.()||"Bedrijf"));
+    const logo=safePrintLogo(owner?.logoUrl?.(),id)||safePrintLogo(api?.getCompanyLogo?.(),id)||(internal?new URL(LOGO_URL,window.location.origin).href:"");
+    return {id,name,internal,logo,key:id+"|"+logo};
+  }
+  function printBranding(data){
+    const branding=companyBranding();
+    if(data&&Object.hasOwn(data,"printCompanyId")&&data.printCompanyId!==branding.id)throw new Error("De bedrijfskeuze is gewijzigd. Open de planning opnieuw voordat u afdrukt.");
+    return branding;
+  }
+  function cachedLogoFor(data){
+    const branding=printBranding(data);
+    return cachedLogoKey===branding.key?cachedLogoDataUrl:safeRasterData(branding.logo);
+  }
+
   function isGanttDocument(doc=document){
     return Boolean(doc?.getElementById?.("boardWrap")&&doc?.getElementById?.("chartPane")&&doc?.getElementById?.("tableRows"));
   }
@@ -73,20 +111,22 @@
   }
 
   async function resolveLogoDataUrl(data){
-    if(cachedLogoDataUrl)return cachedLogoDataUrl;
-    const api=getCws();
-    const candidates=[data?.company?.logo,api?.getCompanyLogo?.()].filter(Boolean);
-    for(const candidate of candidates){
-      try{
-        const safe=api?.safeLogoDataUrl?.(candidate)||(/^data:image\/(?:png|jpeg);base64,/i.test(String(candidate))?String(candidate):"");
-        if(safe){cachedLogoDataUrl=safe;return safe;}
-      }catch(_){ }
-    }
+    const branding=printBranding(data);
+    if(!branding.logo)return "";
+    if(cachedLogoKey===branding.key)return cachedLogoDataUrl;
+    const inline=safeRasterData(branding.logo);
+    if(inline){cachedLogoKey=branding.key;cachedLogoDataUrl=inline;return inline;}
     try{
-      const response=await fetch(new URL(LOGO_URL,window.location.origin).href,{cache:"no-store",credentials:"same-origin"});
-      if(!response.ok)throw new Error(`Logo HTTP ${response.status}`);
-      const dataUrl=await blobToDataUrl(await response.blob());
-      if(/^data:image\/(?:png|jpeg);base64,/i.test(dataUrl)){cachedLogoDataUrl=dataUrl;return dataUrl;}
+      const owner=companyOwner();
+      const request=owner?.fetch?owner.fetch.bind(owner):fetch;
+      const response=await request(branding.logo,{cache:"no-store",credentials:"same-origin",headers:{"X-CWS-Company":branding.id}});
+      if(!response.ok)throw new Error("Logo HTTP "+response.status);
+      const actual=response.headers?.get?.("X-CWS-Company");
+      if(actual&&actual!==branding.id)throw new Error("Logo hoort bij een andere bedrijfsomgeving.");
+      const blob=await response.blob();
+      if(!/^image\/(?:png|jpeg|webp)$/.test(blob.type)||blob.size>1200000)return "";
+      const dataUrl=safeRasterData(await blobToDataUrl(blob));
+      if(dataUrl&&companyBranding().key===branding.key){cachedLogoKey=branding.key;cachedLogoDataUrl=dataUrl;return dataUrl;}
     }catch(error){console.warn("Gantt printlogo kon niet worden ingebed",error);}
     return "";
   }
@@ -117,7 +157,7 @@
     const api=getCws(),current=api?.getState?.(),calendar=src.calendar||current?.settings?.calendar||{};
     const preferences=src.preferences||{ganttHighlightWeekends:current?.settings?.preferences?.ganttHighlightWeekends!==false};
     const nonWorkingDates=Array.isArray(src.nonWorkingDates)?src.nonWorkingDates:api?.calendar?.isNonWorkingDate&&current?days.filter(day=>api.calendar.isNonWorkingDate({...current,settings:{...current.settings,calendar}},day)):undefined;
-    return {...src,rows,calendar,preferences,nonWorkingDates,range:{start:first,end:days.at(-1)||last,days}};
+    return {...src,printCompanyId:companyBranding().id,rows,calendar,preferences,nonWorkingDates,range:{start:first,end:days.at(-1)||last,days}};
   }
 
   const text=(x,y,value,size=2,weight=700,anchor="middle",extra="")=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" ${extra}>${esc(value)}</text>`;
@@ -158,6 +198,7 @@
   }
 
   function renderSvg(data,logoDataUrl=""){
+    const branding=printBranding(data);logoDataUrl=safeRasterData(logoDataUrl);
     const W=420,H=297,m=4,headerH=24,calendarH=18,calendarY=m+headerH,leftW=142,chartX=m+leftW,chartW=W-2*m-leftW;
     const legendRows=[],seen=new Set();
     data.rows.forEach(row=>{if(isSummary(row))return;const key=`${row.dept}|${row.color}`;if(!seen.has(key)){seen.add(key);legendRows.push(row);}});
@@ -168,7 +209,8 @@
     const routeGap=Math.min(1.6,rowH*.25),labelGap=routeGap+.8;
     let out=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="420mm" height="297mm" viewBox="0 0 420 297">${rect(m,m,W-2*m,H-2*m,"#fff","#000",.45)}`;
     out+=rect(m,m,82,headerH,"#fff","#000",.18);
-    if(logoDataUrl){const href=esc(logoDataUrl);out+=`<image href="${href}" xlink:href="${href}" x="${m+6}" y="${m+3.2}" width="70" height="17.5" preserveAspectRatio="xMidYMid meet"/>`;}
+    if(logoDataUrl){const href=esc(logoDataUrl);out+=`<image href="${href}" xlink:href="${href}" x="${m+6}" y="${m+3.2}" width="70" height="${branding.internal?17.5:14.5}" preserveAspectRatio="xMidYMid meet" aria-label="${esc(branding.name)}"/>`;}
+    if(!logoDataUrl||!branding.internal)out+=text(m+41,m+(logoDataUrl?21:12),shorten(branding.name,48),logoDataUrl?2:2.6,800);
     out+=text(W/2,m+7.5,shorten(projectTitle(data.project),80),3.3,900)+text(W/2,m+13,`Opdrachtg.: ${shorten(projectClient(data.project),55)}`,2.15,800)+text(W/2,m+18,`Bouwplanning ${nl(data.range.start)} t/m ${nl(data.range.end)} · ${data.revision?.revNo||"Live"}`,1.65,700);
     out+=rect(m,calendarY,leftW,calendarH)+calendarSvg(data,chartX,calendarY,chartW);cols.forEach((w,index)=>out+=rect(colX[index],calendarY,w,calendarH));
     [[m+5,"Regel"],[m+35,"Naam"],[m+74,"Bouwkundig"],[m+108.5,"Resource"],[m+135.5,"Dagen"]].forEach(item=>out+=text(item[0],calendarY+calendarH-1.8,item[1],1.5,900));
@@ -267,7 +309,7 @@
       if(!isGanttPrintButton(event.target,document))return;
       event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();void printCurrentProject();
     },true);
-    window.CWS_BWS_A3_PRINT={marker:MARKER,version:VERSION,printCurrentProject,buildPrintModel:prepareModel,buildPrintHtml:data=>buildHtml(data,cachedLogoDataUrl),resolveLogoDataUrl,isGanttDocument};
+    window.CWS_BWS_A3_PRINT={marker:MARKER,version:VERSION,printCurrentProject,buildPrintModel:prepareModel,buildPrintHtml:data=>buildHtml(data,cachedLogoFor(data)),resolveLogoDataUrl,isGanttDocument};
     return true;
   }
 

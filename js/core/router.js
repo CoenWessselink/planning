@@ -96,12 +96,13 @@ const Router = (() => {
   };
 
   const safeBootApp = () => {
+    const allowed = id => Boolean(appFrames[id]) && (!window.CWSCompany || window.CWSCompany.moduleAllowed(id));
     const explicit = appFromUrl();
-    if(explicit) return explicit;
-    if(window.CWS_MobileAdapter?.profile?.().family === "mobile" || window.innerWidth <= 640) return "dashboard";
+    if(explicit && allowed(explicit)) return explicit;
+    if((window.CWS_MobileAdapter?.profile?.().family === "mobile" || window.innerWidth <= 640) && allowed("dashboard")) return "dashboard";
     // V77: always start the production shell on a cheap stable module. The previous
     // D1 ui.lastApp could force a heavy Gantt boot before the app was interactive.
-    return "projecten";
+    return allowed("projecten") ? "projecten" : Object.keys(appFrames).find(allowed) || null;
   };
 
   const showLoading = (app, message="Planningdata laden...") => {
@@ -122,6 +123,12 @@ const Router = (() => {
   const commitRouteState = (app) => { CWS.setUi(ui=>{ui.lastApp=app;}); };
 
   const renderApp = (app) => {
+    if(!app || !appFrames[app] || (window.CWSCompany && !window.CWSCompany.moduleAllowed(app))) {
+      const fallback = safeBootApp();
+      if(!fallback) { window.location.replace("/beheer/?tab=overzicht"); return; }
+      app = fallback;
+      requestedApp = fallback;
+    }
     const url = appFrames[app] || appFrames.projecten;
     const frame = document.getElementById("appFrame");
     if(!frame)return;
@@ -135,7 +142,7 @@ const Router = (() => {
       frame.dataset.loadedApp=app;
       restoreContext(frame,app,sequence);
     },{once:true});
-    frame.src = `${url}?app=${encodeURIComponent(app)}&v=20261201-r04`;
+    frame.src = `${url}?app=${encodeURIComponent(app)}&v=20261201-r05`;
     setTitle(appToTitle[app] || "App");
     commitRouteState(app);
     CWS.recordRender?.();
@@ -146,9 +153,10 @@ const Router = (() => {
   };
 
   const loadApp = (app) => {
+    if(window.CWSCompany && !window.CWSCompany.moduleAllowed(app))return UI.toast("Deze module is niet beschikbaar in je pakket.");
     const st = CWS.getState();
     if (!Permissions.can(st.ui.role, "switch_app", { appId: app })) return UI.toast("Geen rechten");
-    requestedApp = appFrames[app] ? app : "projecten";
+    requestedApp = appFrames[app] ? app : safeBootApp();
     if(!routerReady || !CWS.isStateReady?.()){
       showLoading(requestedApp);
       return;

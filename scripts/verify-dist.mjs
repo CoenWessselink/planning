@@ -16,8 +16,14 @@ async function walk(directory) {
 }
 
 await walk(dist);
-const violations = files.filter(file => forbiddenExtensions.has(path.extname(file).toLowerCase()) || forbiddenNames.test(file));
+const violations = files.filter(file => file !== "_routes.json" && (forbiddenExtensions.has(path.extname(file).toLowerCase()) || forbiddenNames.test(file)));
 if (violations.length) throw new Error(`Verboden bestanden in dist:\n${violations.join("\n")}`);
+
+const routes = JSON.parse(await readFile(path.join(dist, "_routes.json"), "utf8"));
+if (routes.version !== 1 || !Array.isArray(routes.include) || !Array.isArray(routes.exclude) || routes.exclude.length ||
+    JSON.stringify([...routes.include].sort()) !== JSON.stringify(["/api/*", "/assets/website/product-demo.mp4"].sort())) {
+  throw new Error("App-_routes.json moet exact alle API-routes en het specifieke productvideopad bevatten.");
+}
 
 const required = ["index.html", "_headers", "assets", "css", "js", "layers"];
 for (const entry of required) {
@@ -29,10 +35,11 @@ const htmlFiles = files.filter(file => file.endsWith(".html"));
 const missing = [];
 for (const htmlFile of htmlFiles) {
   const html = await readFile(path.join(dist, htmlFile), "utf8");
-  const baseDir = path.dirname(htmlFile);
+  const baseDir = html.includes('<base href="/">') ? "." : path.dirname(htmlFile);
   const refs = [...html.matchAll(/(?:src|href)=["']([^"'#?]+)(?:[?#][^"']*)?["']/gi)].map(match => match[1]);
   for (const ref of refs) {
     // Dynamisch samengestelde attributen in inline templates zijn geen statische bestandsverwijzingen.
+    if (ref.startsWith("/cdn-cgi/access/")) continue;
     if (ref.includes("${") || ref.includes("{{") || ref.includes("<%")) continue;
     if (/^(?:https?:|data:|blob:|mailto:|tel:|javascript:|#)/i.test(ref)) continue;
     const relative = ref.startsWith("/") ? ref.slice(1) : path.normalize(path.join(baseDir, ref)).split(path.sep).join("/");

@@ -1,0 +1,107 @@
+[
+  {
+    "path": "/",
+    "file": "index.html",
+    "title": "Projectplanning en capaciteit | CWS Planning",
+    "description": "Breng projecten, mensen en afdelingen samen met CWS Planning. Ontdek Gantt-planning, capaciteitsplanning en een eigen bedrijfsomgeving.",
+    "private": false
+  },
+  {
+    "path": "/functies/",
+    "file": "functies/index.html",
+    "title": "Alle functies en 19 modules | CWS Planning",
+    "description": "Ontdek de 19 CWS Planning-modules voor projecten, Gantt, capaciteit, resources, transport, rapportages en bedrijfsbeheer.",
+    "private": false
+  },
+  {
+    "path": "/functies/projectplanning/",
+    "file": "functies/projectplanning/index.html",
+    "title": "Projectplanning met Gantt en afhankelijkheden | CWS Planning",
+    "description": "Plan projecten, fasen en taken in een overzichtelijke Gantt. Verbind voorbereiding, productie en montage met heldere afdelingen en afhankelijkheden.",
+    "private": false
+  },
+  {
+    "path": "/functies/capaciteitsplanning/",
+    "file": "functies/capaciteitsplanning/index.html",
+    "title": "Capaciteitsplanning voor afdelingen en teams | CWS Planning",
+    "description": "Vergelijk geplande en beschikbare uren per afdeling. Bekijk capaciteit, bezetting en knelpunten voor productie, voorbereiding en montage.",
+    "private": false
+  },
+  {
+    "path": "/voor-wie/productie-montage/",
+    "file": "voor-wie/productie-montage/index.html",
+    "title": "Planning voor productie, werkplaats en montage | CWS Planning",
+    "description": "Verbind voorbereiding, productie en montage met CWS Planning. Eigen afdelingen, gezamenlijke projectplanning en inzicht in beschikbare capaciteit.",
+    "private": false
+  },
+  {
+    "path": "/demo/",
+    "file": "demo/index.html",
+    "title": "Demonstratie van CWS Planning | Projecten, Gantt en capaciteit",
+    "description": "Bekijk de CWS Planning ontwerpdemonstratie: bedrijfskeuze, projecten, taken verschuiven en gevolgen voor de capaciteit. Met Nederlandse ondertiteling.",
+    "private": false
+  },
+  {
+    "path": "/tarieven/",
+    "file": "tarieven/index.html",
+    "title": "Tarieven en pakketten | CWS Planning",
+    "description": "Bekijk de beschikbare CWS Planning-pakketten, betaalperioden en betaalinformatie. Een eigen bedrijfsomgeving met inzicht in abonnement en facturen.",
+    "private": false
+  },
+  {
+    "path": "/contact/",
+    "file": "contact/index.html",
+    "title": "Contact en informatie aanvragen | CWS Planning",
+    "description": "Stel uw vraag over CWS Planning, bedrijfsinrichting, projectplanning of pakketten. Vertel hoe uw organisatie werkt en waar u meer over wilt weten.",
+    "private": false
+  },
+  {
+    "path": "/veelgestelde-vragen/",
+    "file": "veelgestelde-vragen/index.html",
+    "title": "Veelgestelde vragen | CWS Planning",
+    "description": "Antwoorden op vragen over CWS Planning: bedrijfsomgevingen, gebruikersrechten, projectplanning, capaciteit, inloggen en betalen.",
+    "private": false
+  },
+  {
+    "path": "/aanmelden/",
+    "file": "aanmelden/index.html",
+    "title": "Bedrijf aanmelden | CWS Planning",
+    "description": "Begin met een eigen CWS Planning-bedrijfsomgeving. Log in, leg bedrijfsgegevens vast en richt afdelingen, gebruikers en de planning in.",
+    "private": true
+  },
+  {
+    "path": "/betalen/",
+    "file": "betalen/index.html",
+    "title": "Uw pakket en betaling | CWS Planning",
+    "description": "Controleer uw CWS Planning-pakket, factuurgegevens en de beschikbare betaalmethoden voordat u de betaling start.",
+    "private": true
+  },
+  {
+    "path": "/betalen/status/",
+    "file": "betalen/status/index.html",
+    "title": "Status van uw betaling | CWS Planning",
+    "description": "Bekijk de actuele status van uw CWS Planning-betaling en de activering van uw bedrijfsomgeving.",
+    "private": true
+  },
+  {
+    "path": "/privacy/",
+    "file": "privacy/index.html",
+    "title": "Privacy en gegevens | CWS Planning",
+    "description": "Lees hoe contactaanvragen, bedrijfsgegevens, inloggen en functionele opslag binnen CWS Planning worden gebruikt.",
+    "private": true
+  },
+  {
+    "path": "/voorwaarden/",
+    "file": "voorwaarden/index.html",
+    "title": "Voorwaarden en pakketafspraken | CWS Planning",
+    "description": "Informatie over pakketafspraken, betaalperioden en de voorwaarden die vóór een CWS Planning-abonnement worden getoond.",
+    "private": true
+  },
+  {
+    "path": "/niet-gevonden/",
+    "file": "niet-gevonden/index.html",
+    "title": "Pagina niet gevonden | CWS Planning",
+    "description": "De gevraagde pagina is niet beschikbaar. Ga naar de homepage van CWS Planning.",
+    "private": true
+  }
+]

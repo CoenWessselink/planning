@@ -1,0 +1,63 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ROOT, WRANGLER_VERSION, ENVIRONMENTS, TARGETS, acquireReleaseLock, assertSnapshot, loadVerification,
+  packageSnapshot, parseArguments, resolveCommit, runWrangler, sourceSnapshot, validateConfig, validatePublicRoutes } from './build-release.mjs';
+
+function fail(message) { throw new Error(message); }
+
+export async function validateRelease(options, root = ROOT) {
+  if (!Object.hasOwn(ENVIRONMENTS, options.environment || '')) fail('Geldige releaseomgeving ontbreekt.');
+  const manifest = JSON.parse(await readFile(path.join(root, '.release/release-manifest.json'), 'utf8'));
+  const environment = ENVIRONMENTS[options.environment];
+  const commit = resolveCommit(root, options.commit);
+  if (manifest.schemaVersion !== 1 || manifest.environment !== options.environment || manifest.branch !== environment.branch ||
+      manifest.commit !== commit.sha || manifest.wranglerVersion !== WRANGLER_VERSION) fail('Manifest past niet bij de gekozen omgeving, branch, commit of Wrangler-versie.');
+  const source = await sourceSnapshot(root); assertSnapshot(source, manifest.source, 'Releasebron');
+  const evidence = await loadVerification(path.join(root, '.release/verification.json'), commit.sha, source);
+  if (JSON.stringify(evidence.report) !== JSON.stringify(manifest.verification)) fail('Verificatiebewijs wijkt af van het release-manifest.');
+  if (!manifest.targets || JSON.stringify(Object.keys(manifest.targets).sort()) !== JSON.stringify(['app', 'website'])) fail('Beide releasedoelen zijn verplicht.');
+  for (const target of ['app', 'website']) {
+    const item = manifest.targets[target], expected = TARGETS[target], directory = path.join(root, '.release', target);
+    if (item.project !== expected.project || item.branch !== environment.branch || item.databaseId !== environment.databaseId ||
+        item.databaseName !== environment.databaseName || item.origin !== (target === 'app' ? environment.appOrigin : environment.publicOrigin) ||
+        item.directory !== target || item.output !== 'dist' || item.functionsCompiled !== true) fail(`Onjuist releasedoel: ${target}.`);
+    validateConfig(await readFile(path.join(directory, 'wrangler.toml'), 'utf8'), target);
+    assertSnapshot(await packageSnapshot(directory), item, `Releasepakket ${target}`);
+    if (target === 'website') await validatePublicRoutes(directory);
+  }
+  return manifest;
+}
+
+export async function deployRelease(options, root = ROOT) {
+  const unlock = await acquireReleaseLock(root, 'deploy');
+  try {
+    const manifest = await validateRelease(options, root), results = [];
+    console.log(`Deploy gecontroleerde ${options.environment}-release ${manifest.commit} op branch ${manifest.branch}.\nD1: ${ENVIRONMENTS[options.environment].databaseName}. Dit script voert geen databasemigraties uit.`);
+    // Never publish mixed artifacts if files change between the two uploads.
+    for (const target of ['app', 'website']) {
+      await validateRelease(options, root);
+      const directory = path.join(root, '.release', target);
+      await runWrangler(['pages', 'deploy', 'dist', `--project-name=${TARGETS[target].project}`,
+        `--branch=${manifest.branch}`, `--commit-hash=${manifest.commit}`, '--commit-dirty=false',
+        `--commit-message=CWS R05 ${options.environment} ${manifest.commit.slice(0, 12)}`], {
+        cwd: directory, logPath: path.join(root, '.release', `deploy-${target}.log`),
+      });
+      if (target === 'website') await validatePublicRoutes(directory);
+      results.push({ target, project: TARGETS[target].project, branch: manifest.branch, completedAt: new Date().toISOString() });
+      await writeFile(path.join(root, '.release/deployment-result.json'), JSON.stringify({
+        environment: options.environment, commit: manifest.commit, results,
+      }, null, 2) + '\n');
+    }
+    console.log('Beide Pages-deployments zijn uitgevoerd. Controleer de geretourneerde URLs en runtimebindingen.');
+    return results;
+  } finally { await unlock(); }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const options = parseArguments(process.argv.slice(2));
+    if (options.help) console.log('Gebruik: node scripts/deploy-release.mjs --environment=preview|production [--commit=<40-char-sha>]\nVereist een onveranderd, geverifieerd release-manifest. Geen --config, --force of migraties.');
+    else await deployRelease(options);
+  } catch (error) { console.error(`Deployment gestopt: ${error.message}`); process.exitCode = 1; }
+}

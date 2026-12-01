@@ -1,0 +1,91 @@
+import { httpError } from './_validation.js';
+export const COMPANY_MODULES=['dashboard','projecten','gantt','capaciteit','afdelingsplanning','werkvoorraad','resources','conflicten','mijnwerk','rollenrechten','projectoverzicht','planbord','rapporten','importexport','instellingen','audit','preflight','projectplanning','transport'];
+export function hasModule(user,moduleId){const ids=user?.moduleIds||['*'];return ids.includes('*')||ids.includes(moduleId);}
+export function requireModule(user,...moduleIds){if(!moduleIds.some(id=>hasModule(user,id)))throw httpError('Deze functie is niet beschikbaar binnen het bedrijfspakket.',403,'MODULE_NOT_AVAILABLE');}
+const stateSections={
+  projects:['projecten','gantt','projectoverzicht'],resources:['resources','instellingen'],departments:['instellingen'],
+  tasks:['gantt','afdelingsplanning','werkvoorraad'],allocations:['capaciteit','afdelingsplanning','planbord'],
+  planbord:['planbord'],settings:['instellingen'],gantt:['gantt','afdelingsplanning','capaciteit'],ganttV2:['gantt'],
+  projectOverview:['projectoverzicht'],projectPlanning:['projectplanning'],transport:['transport'],reports:['rapporten'],
+  capacity:['capaciteit','afdelingsplanning'],planningAssignments:['afdelingsplanning','werkvoorraad','planbord'],
+  roles:['rollenrechten','instellingen'],globalState:['instellingen','rollenrechten']
+};
+// Metadata is non-authoritative; membership and entitlements always come from D1.
+const metadata=new Set(['schemaVersion','ui','uiState','sessionState','user','meta','auditLog','tenantState']);
+
+// The browser's normalizer adds these exact compatibility defaults even when
+// the user only edits a project. They are not attempted configuration changes.
+// Keep this allowlist narrow and verify it against the real browser normalizer
+// in the integration test. Protected sections are restored from D1 below, so
+// recognizing a default cannot grant a write to a disabled module.
+const runtimeRoles={
+  admin:{name:'Admin',permissions:['*']},
+  planner:{name:'Planner',permissions:['view_projects','edit_projects','view_planning','edit_planning','planning_assign','invite_employee','view_resources','auto_plan','view_reports','audit_view','import_data','print_export']},
+  afdelingsplanner:{name:'Afdelingsplanner',permissions:['view_projects','view_planning','edit_planning','planning_assign','view_resources','view_reports','print_export']},
+  projectleider:{name:'Projectleider',permissions:['view_projects','edit_projects_limited','view_planning','view_reports','print_export']},
+  medewerker_viewer:{name:'Medewerker viewer',permissions:['view_own_work','view_planning_readonly','print_export']},
+  extern_viewer:{name:'Extern viewer',permissions:['view_shared_readonly','print_export']},
+  viewer:{name:'Viewer',permissions:['view_projects','view_planning','view_reports']}
+};
+function comparisonDefaults(user){
+  const dataset=()=>({order:[],byId:{}});
+  return {
+    roles:runtimeRoles,
+    projects:{order:[],byId:{},deptHours:[]},resources:dataset(),departments:dataset(),
+    tasks:{byProject:{}},allocations:{byWeek:{}},planbord:{byDeptWeek:{}},
+    settings:{tables:{departments:[],afdelingen:[]},datasets:{
+      users:dataset(),teams:dataset(),categories:dataset(),statuses:dataset(),labels:dataset(),
+      integrations:dataset(),portalInvites:dataset(),notifications:{email:true,push:false},
+      locale:{timezone:'Europe/Amsterdam',weekStart:1,dateFormat:'DD-MM-YYYY'}
+    },activeSection:'Accountinformatie',deletedDepartments:[],departmentAuthorityVersion:1},
+    projectOverview:{notesByProject:{},statusByProject:{},progressByProject:{},feedbackByProject:{},updatedAtByProject:{},taskProgressHistory:[]},
+    projectPlanning:{byWeek:{},columns:[]},transport:{vehicles:[],drivers:[],locations:[],trips:[]},
+    reports:{active:'cap_week',templates:[]},capacity:{availabilityOverrides:{},updatedAt:null},
+    gantt:{hoursByDay:{},sourcesByDay:{}},ganttV2:{expanded:{},byProject:{},ui:{showCritical:false,showDeps:true,viewMode:'both',zoom:'week'}},
+    globalState:{},planningAssignments:[],resourceAvailability:[],portalInvites:[],
+    templates:{taskSets:[{id:'default',name:'Standaard',phases:[]}],activeTaskSetId:'default'},
+    company:{name:user?.companyName||'Tasche Staalbouw',logo:null},
+    print:{gantt:{paper:'A3 landscape',rangeRule:'two-weeks-before-first-task-two-weeks-after-last-task'},capacity:{paper:'A3 landscape',mode:'matrix'}}
+  };
+}
+function isObject(value){return Boolean(value)&&typeof value==='object'&&!Array.isArray(value);}
+function fillDefaults(value,defaults){
+  if(value===undefined||value===null)return defaults===undefined?value:structuredClone(defaults);
+  if(!isObject(value)||!isObject(defaults))return value;
+  const result={...value};
+  for(const key of Object.keys(defaults))result[key]=fillDefaults(value[key],defaults[key]);
+  return result;
+}
+function canonical(value){
+  if(Array.isArray(value))return value.map(canonical);
+  if(!isObject(value))return value;
+  return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]));
+}
+function comparable(key,value,defaults){
+  let result=fillDefaults(value,defaults);
+  if(key==='globalState'&&isObject(result)){result={...result};delete result.auditLog;}
+  // Every project mutation recalculates this cache, including in packages that
+  // do not offer Gantt. Live tasks/schedules remain protected in ganttV2/tasks;
+  // this derived section is retained from D1 when Gantt/capacity is unavailable.
+  if(key==='gantt'&&isObject(result)){
+    result={...result};
+    for(const field of ['hoursByDay','sourcesByDay','projectDeptHoursValidation','allocationRule','recalculatedAt','autoRecalculated'])delete result[field];
+  }
+  if(key==='capacity'&&isObject(result)){result={...result};delete result.updatedAt;}
+  return JSON.stringify(canonical(result));
+}
+export function authorizeModuleState(current,incoming,user){
+  if(hasModule(user,'*'))return incoming;
+  const defaults=comparisonDefaults(user),result={...incoming};
+  for(const key of new Set([...Object.keys(current||{}),...Object.keys(incoming||{})])){
+    if(metadata.has(key))continue;
+    const modules=stateSections[key]||['instellingen'];
+    if(modules.some(id=>hasModule(user,id)))continue;
+    if(comparable(key,current?.[key],defaults[key])!==comparable(key,incoming?.[key],defaults[key])){
+      throw httpError('De wijziging gebruikt een functie die niet in het bedrijfspakket beschikbaar is.',403,'MODULE_WRITE_FORBIDDEN',{section:key});
+    }
+    if(Object.hasOwn(current||{},key))result[key]=structuredClone(current[key]);
+    else delete result[key];
+  }
+  return result;
+}

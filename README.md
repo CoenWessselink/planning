@@ -1,17 +1,22 @@
 # CWS Planning
 
-CWS Planning is een interne planningstoepassing voor projecten, Gantt-planning, capaciteit, afdelingsplanning, resources, transport, rapportages, revisies, rollen en auditregistratie.
+CWS Planning R05 combineert een openbare website, een beveiligde planningsapp en bedrijfsbeheer voor meerdere organisaties. De bestaande 19 modules blijven beschikbaar; gegevens, gebruikersrollen, bestanden en abonnementen worden per bedrijf beheerd.
 
-Deze release is ingericht voor **Cloudflare Pages Functions + D1**. De browser gebruikt één centrale state-API; D1-versies worden conditioneel en atomair opgeslagen. De statische website wordt uitsluitend uit `dist/` gepubliceerd.
+De technische basis is **Cloudflare Pages Functions + D1**, met Cloudflare Access voor de identiteit. D1-versies worden conditioneel en atomair opgeslagen. Private bestanden gebruiken een R2-binding wanneer die is ingericht en anders begrensde D1-opslag.
+
+**Start met de [R05-platformhandleiding](docs/R05_PLATFORM_HANDLEIDING.md)** voor aanmelden, bedrijfsinrichting, uitnodigingen, logo's, klantbeheer, betalingen, omgevingsscheiding en de releaseprocedure.
+
+De bestaande apphost is `planning-cop.pages.dev`. `cws-planning.pages.dev` is gereserveerd voor de openbare website; deze bronbeschrijving bevestigt geen productiepublicatie. Livebetalingen en automatische uitnodigingsmail zijn nog niet gekoppeld. Prijzen, verkopergegevens en voorwaarden moeten eerst worden vastgesteld.
 
 ## Releaseprofiel
 
 - Productienaam: `CWS Planning`
-- Packageversie: `2.0.1`
+- Packageversie: `3.0.0`
 - Node.js: `22` of hoger
 - Cloudflare Wrangler: exact `4.120.0` via de npm-scripts
 - Playwright Test: exact `1.62.1`
-- Pages-output: uitsluitend `dist/`
+- App-output: `dist/`; openbare website: `dist-website/`
+- Releasepakketten: afzonderlijke app en website, gebonden aan dezelfde broncommit en verificatie
 - D1-binding: `DB`
 - D1-databasenaam: `cws-planning-intern`
 
@@ -59,11 +64,13 @@ De releasepoort bestaat uit:
 | `index.html` | Applicatieshell en beveiligde iframe-communicatie |
 | `js/core/` | Centrale browserstate, router, import/export en interactieve planning |
 | `layers/` | Functionele modules die in de applicatieshell worden geladen |
-| `functions/api/` | Pages Functions voor state, identiteit, gebruikers, audit, revisies en onderhoud |
+| `portal/`, `js/portal/` | Bedrijfsbeheer, uitnodigingen, platformbeheer en abonnementen |
+| `website/`, `assets/website/` | Openbare pagina's, SEO, video en marketingbeelden |
+| `functions/api/` | Pages Functions voor bedrijfscontext, planning, gebruikers, bestanden, aanvragen en betalingen |
 | `migrations/` | Niet-destructieve D1-migraties en integriteits-triggers |
 | `scripts/` | Build, lokale server, tests en ingebouwde XLSX-conversie |
 | `tests/release/` | Actuele unit-, integratie-, statische en E2E-releaseproeven |
-| `dist/` | Enige publiceerbare statische output; opnieuw te genereren met `npm run build` |
+| `dist/`, `dist-website/` | Gegenereerde statische output voor de twee Pages-projecten |
 
 ## Productievariabelen
 
@@ -71,23 +78,30 @@ Configureer deze waarden in de Cloudflare Pages-omgeving:
 
 | Variabele | Vereist | Doel |
 |---|---:|---|
-| `ACCESS_TEAM_DOMAIN` | Nee* | Optionele vaste Cloudflare Access issuer; auto-discovery is voor deze installatie ingeschakeld. |
-| `ACCESS_AUD` | Nee* | Optionele vaste Audience; auto-discovery is voor deze installatie ingeschakeld. |
+| `ACCESS_TEAM_DOMAIN` | Ja voor R05-productie | Vaste issuer van de bedoelde Cloudflare Access-organisatie |
+| `ACCESS_AUD` | Ja voor R05-productie | Vaste audience van de Access-app die de planning beschermt |
+| `CWS_ACCESS_AUTO_DISCOVERY` | `false` voor R05-productie | Voorkomt dat de productie-identiteitsconfiguratie uit een aangeboden token wordt afgeleid |
 | `CWS_BOOTSTRAP_ADMIN_EMAIL` | Ja bij eerste installatie | Enige identiteit die als eerste admin mag worden aangemaakt wanneer `app_users` nog leeg is |
+| `CWS_PLATFORM_ADMIN_EMAILS` | Ja voor platformbeheer | Expliciete lijst platformbeheerders; een bedrijfsbeheerder krijgt deze rechten niet automatisch |
+| `CWS_SIGNUP_ENABLED` | Naar keuze | Staat bedrijfsaanmaak door een al geauthenticeerde gebruiker toe; wijzigt geen Cloudflare Access-policy |
 | `CWS_MAINTENANCE_TOKEN` | Ja voor onderhoud | Extra geheim voor het expliciete D1-cleanupendpoint |
 
 `CWS_LOCAL_AUTH_BYPASS=true` mag uitsluitend lokaal worden gebruikt en hoort niet in productievariabelen thuis.
 
+De [volledige variabelentabel](docs/R05_PLATFORM_HANDLEIDING.md#runtime-en-buildinstellingen) beschrijft ook website-origins, Mollie, de webhook, mail en optionele bestandsopslag. Geheimen horen in runtime-secretbindings.
+
 ## Gebruikersmodel
 
-- Onbekende gebruikers worden standaard geweigerd met HTTP 403.
+- Een geauthenticeerde nieuwe gebruiker kan bij ingeschakelde aanmelding een eigen bedrijf in de status `pending` aanmaken. Toegang tot planning vereist een actief bedrijf en een actief lidmaatschap.
 - Alleen wanneer `app_users` leeg is, mag het exact geconfigureerde bootstrapadres de eerste admin worden.
-- Daarna voegt een admin gebruikers expliciet toe als `admin`, `planner` of `viewer`.
-- De API en D1-triggers verhinderen dat de laatste actieve admin wordt verwijderd, gedeactiveerd of gedegradeerd.
+- Bedrijfsbeheerders beheren `admin`, `planner`, `viewer` en `afdelingsplanner`; afdelingsrechten worden door de server gecontroleerd.
+- Persoonlijke uitnodigingen zijn aan het geverifieerde e-mailadres gebonden. Zonder mailprovider geeft het portaal een deelbare link en meldt het geen verzending.
+- De API en D1-triggers beschermen de laatste actieve admin per bedrijf. De oorspronkelijke interne gebruikers en planning blijven onder `internal` behouden.
+- Browserherstelgegevens worden per geverifieerde identiteit en bedrijf opgeslagen. Een wissel in een ander tabblad blokkeert de oude context.
 
 ## Deployment
 
-Lees vóór productiepublicatie:
+De R05-releaseprocedure staat in de [platformhandleiding](docs/R05_PLATFORM_HANDLEIDING.md#release-van-app-en-openbare-website). De ondersteunende documenten zijn:
 
 - [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 - [`docs/OPERATIONS.md`](docs/OPERATIONS.md)
@@ -95,18 +109,6 @@ Lees vóór productiepublicatie:
 - [`SECURITY.md`](SECURITY.md)
 - [`RELEASE_NOTES.md`](RELEASE_NOTES.md)
 
-De korte route is:
+Gebruik voor de release van beide projecten `scripts/build-release.mjs` en `scripts/deploy-release.mjs` via de bijbehorende npm-scripts. De omgeving is verplicht, de broncommit wordt vastgelegd en de publicatiestap vereist passend verificatiebewijs. De releasepakketten bevatten elk hun eigen configuratie, Functions en statische output. Preview gebruikt een afzonderlijke database.
 
-```bash
-npm ci
-npm run test:e2e:install
-npm run db:migrate:remote
-npm run deploy
-```
-
-Controleer vóór deze commando’s dat `wrangler.toml`, de Pages-projectnaam, de D1-database-id, Cloudflare Access en alle productievariabelen bij de bedoelde omgeving horen.
-
-
-### Cloudflare Access zonder handmatige team/AUD-waarden
-
-Deze installatie gebruikt `CWS_ACCESS_AUTO_DISCOVERY=true` in `wrangler.toml`. Daardoor hoeven `ACCESS_TEAM_DOMAIN` en `ACCESS_AUD` niet vooraf handmatig te worden ingevuld. Cloudflare Access zelf moet wel voor het productie-hostname zijn ingeschakeld, zodat `Cf-Access-Jwt-Assertion` aanwezig is. De JWT-handtekening wordt nog steeds gecontroleerd tegen de Cloudflare Access JWKS en de gebruiker moet in D1 geautoriseerd zijn. Voor maximale tenant-pinning kunnen de twee expliciete waarden later alsnog worden toegevoegd; die krijgen automatisch voorrang.
+Migraties en een gecontroleerde databaseback-up gaan vooraf aan productiepublicatie. `npm run deploy` is een alias voor de gecontroleerde R05-publicatiestap en vereist ook een expliciete omgeving en passend releasebewijs. De meegeleverde configuraties zetten issuer en audience vast en gebruiken afzonderlijke databases voor preview en productie. Een geslaagde build is op zichzelf geen bewijs dat een versie gepubliceerd of live gekoppeld is.

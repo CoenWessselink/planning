@@ -1,0 +1,26 @@
+CWS Planning - ontwerpdemonstratie
+Duur: 40 seconden. Voorbeeldgegevens, geen opname van een live implementatie.
+
+00.0 - 05.5 s
+Eén platform. Je eigen bedrijfsomgeving.
+Selecteer een bedrijf en werk met de juiste projecten en rechten.
+
+05.5 - 12.0 s
+Van nieuw project naar een heldere planning.
+Projecten starten met de status In te plannen.
+
+12.0 - 18.0 s
+De hele planning op één tijdlijn.
+Taken, afdelingen en afhankelijkheden blijven samen zichtbaar.
+
+18.0 - 27.0 s
+Verschuif een taak. Zie wat er meebeweegt.
+Opvolgers volgen de ingestelde relaties en slaan niet-werkbare dagen over.
+
+27.0 - 34.0 s
+Zie direct waar de capaciteit knelt.
+Uren en bezetting tonen de gevolgen van een gewijzigde planning.
+
+34.0 - 40.0 s
+Snel wisselen. Steeds de juiste context.
+Elke onderneming heeft haar eigen projecten, gebruikers en instellingen.

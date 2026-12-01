@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Projectoverzicht</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261201-r04">
+  <link rel="stylesheet" href="../css/theme.css?v=20261201-r05">
   <style>
     body{padding:14px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     /* V52 — Projectoverzicht horizontale scrollbar altijd zichtbaar en A0-kleurprint */
@@ -26,8 +26,9 @@
   }
 }
 </style>
-<link rel="stylesheet" href="../css/r02.css?v=20261201-r04">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r04">
+<link rel="stylesheet" href="../css/r02.css?v=20261201-r05">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r05">
+<script src="../js/core/company_frame.js?v=20261201-r05"></script>
 </head>
 <body class="r02-workflow r02-projectoverview">
   <div class="panel">
@@ -51,11 +52,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r04"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r05"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201-r04"></script>
-  <script src="../js/core/attention.js?v=20261201-r04"></script>
+<script src="../js/core/ui.js?v=20261201-r05"></script>
+  <script src="../js/core/attention.js?v=20261201-r05"></script>
   <script>
     const $ = s => document.querySelector(s);
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));

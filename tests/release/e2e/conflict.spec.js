@@ -48,6 +48,18 @@ async function openPlanning(page) {
   expect(await page.evaluate(() => CWS.storageStatus.stateSource)).toBe("remote-d1");
 }
 
+async function recoveryStorageKeys(page) {
+  const context = await page.evaluate(() => CWSCompany.get());
+  expect(context?.email).toBeTruthy();
+  expect(context?.companyId).toBeTruthy();
+  const prefix = `cws.r05:${encodeURIComponent(context.email.trim().toLowerCase())}:${encodeURIComponent(context.companyId)}:`;
+  return {
+    stateKey: prefix + "state",
+    conflictPrefix: prefix + "conflict-recovery:",
+    database: "cws-conflict-recovery-v1:" + prefix
+  };
+}
+
 async function peerPage(browser) {
   const context = await browser.newContext({ baseURL: ORIGIN, extraHTTPHeaders: HEADERS });
   const page = await context.newPage();
@@ -319,24 +331,25 @@ test("IndexedDB bewaart de herstelkopie na reload wanneer localStorage vol is", 
     await changeProject(peer.page, "conflict-a", "name", "Lokale naam in IndexedDB");
     await expectConflict(peer.page);
     const beforeReload = await serverState(request);
-    await peer.page.evaluate(() => {
+    const recoveryKeys = await recoveryStorageKeys(peer.page);
+    await peer.page.evaluate(({ conflictPrefix }) => {
       const originalSetItem = Storage.prototype.setItem;
       Storage.prototype.setItem = function(key, value) {
-        if (String(key).includes("cws.conflict-recovery")) {
+        if (String(key).startsWith(conflictPrefix)) {
           throw new DOMException("Test conflict backup exceeds localStorage quota", "QuotaExceededError");
         }
         return originalSetItem.call(this, key, value);
       };
-    });
+    }, recoveryKeys);
     await Promise.all([
       peer.page.waitForEvent("framenavigated", frame => frame === peer.page.mainFrame()),
       peer.page.getByRole("button", { name: "Serverversie laden", exact: true }).click()
     ]);
     await expect(peer.page.locator("body")).toHaveAttribute("data-cws-ready", "true");
     expect(await peer.page.evaluate(() => CWS.getState().projects.byId["conflict-a"].name)).toBe("Naam op server");
-    const backups = await peer.page.evaluate(async () => {
+    const backups = await peer.page.evaluate(async ({ database: databaseName }) => {
       const database = await new Promise((resolve, reject) => {
-        const request = indexedDB.open("cws-conflict-recovery-v1");
+        const request = indexedDB.open(databaseName);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
@@ -348,8 +361,8 @@ test("IndexedDB bewaart de herstelkopie na reload wanneer localStorage vol is", 
           request.onerror = () => reject(request.error);
         });
       } finally { database.close(); }
-    });
-    expect(backups.some(backup => String(backup.key).includes("cws.conflict-recovery") &&
+    }, recoveryKeys);
+    expect(backups.some(backup => String(backup.key).startsWith(recoveryKeys.conflictPrefix) &&
       backup.state?.projects?.byId?.["conflict-a"]?.name === "Lokale naam in IndexedDB")).toBe(true);
     expect((await serverState(request)).version).toBe(beforeReload.version);
   } finally { await peer.context.close(); }
@@ -363,10 +376,11 @@ test("wijziging tijdens de tweede IndexedDB-herstelkopie gaat mee in de uiteinde
     await expectSynced(page);
     await changeProject(peer.page, "conflict-b", "name", "Mijn lokale wijziging");
     await expectConflict(peer.page);
-    await peer.page.evaluate(() => {
+    const recoveryKeys = await recoveryStorageKeys(peer.page);
+    await peer.page.evaluate(({ conflictPrefix, database }) => {
       const originalSetItem = Storage.prototype.setItem;
       Storage.prototype.setItem = function(key, value) {
-        if (String(key).includes("cws.conflict-recovery")) {
+        if (String(key).startsWith(conflictPrefix)) {
           throw new DOMException("Test backup localStorage full", "QuotaExceededError");
         }
         return originalSetItem.call(this, key, value);
@@ -375,7 +389,7 @@ test("wijziging tijdens de tweede IndexedDB-herstelkopie gaat mee in de uiteinde
       let opens = 0;
       IDBFactory.prototype.open = function(...args) {
         const request = originalOpen.apply(this, args);
-        if (args[0] === "cws-conflict-recovery-v1" && ++opens === 2) {
+        if (args[0] === database && ++opens === 2) {
           // Keep the genuine IndexedDB request, but delay the app's success
           // callback to simulate slow storage at the final pre-merge backup.
           request.addEventListener("success", event => {
@@ -387,7 +401,7 @@ test("wijziging tijdens de tweede IndexedDB-herstelkopie gaat mee in de uiteinde
         return request;
       };
       window.__conflictIdbRetry = CWS.retryRemoteSave("conflict-action-retry");
-    });
+    }, recoveryKeys);
     await expect.poll(() => peer.page.evaluate(() => Boolean(window.__conflictIdbWriteHeld))).toBe(true);
     await peer.page.evaluate(() => {
       CWS.setState(state => { state.projects.byId["conflict-b"].client = "Ingevoerd tijdens IndexedDB-backup"; });
@@ -488,18 +502,19 @@ for (const status of [409, 500]) {
         })
       });
     });
-    const result = await page.evaluate(async () => {
+    const recoveryKeys = await recoveryStorageKeys(page);
+    const result = await page.evaluate(async ({ stateKey }) => {
       const mutation = CWS.mutate("deferred-browser-test", { deferPersistence: true }, state => {
         state.projects.byId["conflict-a"].name = "Uitgestelde wijziging veilig bewaren";
       });
       const saved = await CWS.persistNow("direct-gantt-bridge:deferred-browser-test");
-      const local = JSON.parse(localStorage.getItem("tenant:default:cws.state.snapshot.v12"));
+      const local = JSON.parse(localStorage.getItem(stateKey));
       return {
         mutationOk: mutation.ok, saved,
         localName: local?.projects?.byId?.["conflict-a"]?.name,
         pending: CWS.storageStatus.unsynced
       };
-    });
+    }, recoveryKeys);
     expect(result).toEqual({
       mutationOk: true, saved: false, pending: true,
       localName: "Uitgestelde wijziging veilig bewaren"

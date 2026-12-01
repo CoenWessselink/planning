@@ -1,7 +1,9 @@
     (async()=>{
       try{
+        await window.CWSCompany?.initialize();
         document.body.dataset.cwsBuild = "CWS_PLANNING_R02_20261201";
         CWS_Shell.bind();
+        window.CWSCompany?.mount();
         AppsMenu.render();
         AppsMenu.bind();
         CWS_ExcelImport.bind();

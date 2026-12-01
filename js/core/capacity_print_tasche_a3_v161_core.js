@@ -8,7 +8,8 @@
   const STALE_BWS_FRAME_ID = "cwsBwsA3PrintFrame";
   const WEEK_COUNT = 29;
   const PERIOD_CONTRACT = "3 weken terug t/m 26 weken vooruit";
-  const LOGO_SRC = `${window.location.origin}/assets/tasche-logo.png`;
+  const LOGO_URL = "/assets/tasche-logo.png";
+  let cachedLogoDataUrl="",cachedLogoKey="";
   const NL_MONTHS = ["JANUARI","FEBRUARI","MAART","APRIL","MEI","JUNI","JULI","AUGUSTUS","SEPTEMBER","OKTOBER","NOVEMBER","DECEMBER"];
   const DEPARTMENT_COLORS = {
     productie:"#dff0d8",
@@ -30,6 +31,77 @@
     if(!n) return "";
     return new Intl.NumberFormat("nl-NL", { maximumFractionDigits:Number.isInteger(n) ? 0 : 2 }).format(round(n));
   };
+
+  const clean=value=>String(value??"").replace(/\s+/g," ").trim();
+  function getCws(){try{return window.CWS||(window.parent&&window.parent!==window?window.parent.CWS:null);}catch(_){return window.CWS||null;}}
+
+  function companyOwner(){
+    try{return window.CWSCompany||(window.parent&&window.parent!==window?window.parent.CWSCompany:null);}
+    catch(_){return window.CWSCompany||null;}
+  }
+  function safeRasterData(candidate){
+    const value=typeof candidate==="string"?candidate:candidate?.dataUrl;
+    return typeof value==="string"&&value.length<=1600000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)?value:"";
+  }
+  function safePrintLogo(candidate,companyId){
+    const inline=safeRasterData(candidate);if(inline)return inline;
+    if(typeof candidate!=="string"||!candidate)return "";
+    try{
+      const url=new URL(candidate,window.location.origin);
+      if(url.origin!==window.location.origin||url.username||url.password||url.hash)return "";
+      if(url.pathname==="/api/files"&&url.searchParams.get("id")&&url.searchParams.get("preview")==="1")return url.href;
+      if(companyId==="internal"&&url.pathname===LOGO_URL&&!url.search)return url.href;
+    }catch(_){}
+    return "";
+  }
+  function companyBranding(){
+    const owner=companyOwner(),context=owner?.get?.(),id=String(context?.companyId||"");
+    // Never infer an internal tenant from a legacy logo, report model or missing context.
+    if(!id)return {id:"",name:"Bedrijf",internal:false,logo:"",key:""};
+    const api=getCws(),internal=id==="internal";
+    const name=clean(internal?(api?.getCompanyName?.()||api?.getState?.()?.company?.name||"Tasche Staalbouw"):(context?.company?.name||owner?.companyName?.()||"Bedrijf"));
+    const logo=safePrintLogo(owner?.logoUrl?.(),id)||safePrintLogo(api?.getCompanyLogo?.(),id)||(internal?new URL(LOGO_URL,window.location.origin).href:"");
+    return {id,name,internal,logo,key:id+"|"+logo};
+  }
+  function printBranding(data){
+    const branding=companyBranding();
+    if(data&&Object.hasOwn(data,"printCompanyId")&&data.printCompanyId!==branding.id)throw new Error("De bedrijfskeuze is gewijzigd. Open de planning opnieuw voordat u afdrukt.");
+    return branding;
+  }
+  function cachedLogoFor(data){
+    const branding=printBranding(data);
+    return cachedLogoKey===branding.key?cachedLogoDataUrl:safeRasterData(branding.logo);
+  }
+
+  function blobToDataUrl(blob){
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(String(reader.result||""));
+      reader.onerror=()=>reject(reader.error||new Error("Logo kon niet als data-URL worden gelezen."));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function resolveLogoDataUrl(data){
+    const branding=printBranding(data);
+    if(!branding.logo)return "";
+    if(cachedLogoKey===branding.key)return cachedLogoDataUrl;
+    const inline=safeRasterData(branding.logo);
+    if(inline){cachedLogoKey=branding.key;cachedLogoDataUrl=inline;return inline;}
+    try{
+      const owner=companyOwner();
+      const request=owner?.fetch?owner.fetch.bind(owner):fetch;
+      const response=await request(branding.logo,{cache:"no-store",credentials:"same-origin",headers:{"X-CWS-Company":branding.id}});
+      if(!response.ok)throw new Error("Logo HTTP "+response.status);
+      const actual=response.headers?.get?.("X-CWS-Company");
+      if(actual&&actual!==branding.id)throw new Error("Logo hoort bij een andere bedrijfsomgeving.");
+      const blob=await response.blob();
+      if(!/^image\/(?:png|jpeg|webp)$/.test(blob.type)||blob.size>1200000)return "";
+      const dataUrl=safeRasterData(await blobToDataUrl(blob));
+      if(dataUrl&&companyBranding().key===branding.key){cachedLogoKey=branding.key;cachedLogoDataUrl=dataUrl;return dataUrl;}
+    }catch(error){console.warn("Capaciteit printlogo kon niet worden ingebed",error);}
+    return "";
+  }
 
   function state(){
     return window.CWS?.getState?.() || { projects:{ order:[], byId:{}, deptHours:[] }, resources:{ order:[], byId:{} }, departments:{ order:[], byId:{} }, gantt:{ hoursByDay:{}, sourcesByDay:{} }, settings:{ tables:{} } };
@@ -272,6 +344,7 @@
     grandTotals.overTekortTotal = round(grandTotals.availableTotal - grandTotals.plannedTotal);
     return {
       generatedAt:new Date().toISOString(),
+      printCompanyId:companyBranding().id,
       period:{ startDate:weeks[0]?.startDate || "", endDate:weeks[weeks.length - 1]?.endDate || "", weeks },
       selectedDepartments:selected,
       grandTotals
@@ -410,7 +483,10 @@
   function formatDate(date = new Date()){
     return new Intl.DateTimeFormat("nl-NL", { day:"2-digit", month:"2-digit", year:"numeric" }).format(date);
   }
-  function renderHtml(model){
+  function renderHtml(model,embeddedLogo){
+    const branding=printBranding(model);
+    const logo=embeddedLogo===undefined?(cachedLogoFor(model)||branding.logo):safeRasterData(embeddedLogo);
+    const logoHtml=logo?'<img src="'+esc(logo)+'" alt="'+esc(branding.name)+'">':'<div class="logo-placeholder">'+esc(branding.name)+'</div>';
     const first = model.period.weeks[0];
     const last = model.period.weeks[model.period.weeks.length - 1];
     const period = `Week ${pad(first?.isoWeek)}-${first?.isoYear} t/m Week ${pad(last?.isoWeek)}-${last?.isoYear}`;
@@ -422,7 +498,7 @@
       body{color:#050505;font-family:Arial,Helvetica,sans-serif;font-size:6.4px;line-height:1.15}
       .page{width:100%;min-height:auto;border:0.8pt solid #050505;padding:3mm;margin:0;overflow:visible;break-inside:auto;page-break-inside:auto}
       .top{display:grid;grid-template-columns:75mm 1fr 100mm;gap:4mm;align-items:start;margin-bottom:2.5mm;break-after:avoid}
-      .logo-box{height:24mm;display:flex;align-items:flex-start}.logo-box img{width:74mm;max-height:24mm;object-fit:contain}
+      .logo-box{height:24mm;display:flex;align-items:flex-start}.logo-box img{width:74mm;max-height:24mm;object-fit:contain}.logo-placeholder{max-width:74mm;font-size:18px;font-weight:800;overflow-wrap:anywhere;align-self:center}
       .title{text-align:center;padding-top:4mm}.title h1{font-size:26px;line-height:1;margin:0 0 3mm;font-weight:900;letter-spacing:0}.title div{font-size:14px;font-weight:800}
       .meta{width:100%;border-collapse:collapse;font-size:6.8px}.meta td{border:0.45pt solid #777;padding:1.2mm 1.8mm;height:4.2mm}.meta td:first-child{font-weight:800;width:48%}.meta .page-no{text-align:center;font-weight:800}
       .capacity-table{width:100%;border-collapse:collapse;table-layout:fixed;break-inside:auto;page-break-inside:auto}.capacity-table th,.capacity-table td{border:0.35pt solid #9ca3af;text-align:center;vertical-align:middle;padding:0.7mm 0.8mm;height:5.5mm;overflow:hidden}
@@ -438,9 +514,9 @@
       @media screen{body{background:#666!important;padding:8px!important}.page{background:#fff;box-shadow:0 8px 22px rgba(0,0,0,.35)}}
     </style></head><body data-cws-print-kind="capacity-overview" data-cws-print-marker="${MARKER}"><div class="page">
       <header class="top">
-        <div class="logo-box"><img src="${LOGO_SRC}" alt="Tasche Staalbouw"></div>
-        <div class="title"><h1>CAPACITEITSOVERZICHT</h1><div>Tasche Staalbouw</div></div>
-        <table class="meta"><tr><td>Projectgroep / Afdeling</td><td>${esc(departmentLabel(model))}</td></tr><tr><td>Periode</td><td>${esc(period)}</td></tr><tr><td>Auteur</td><td>${esc(window.CWS?.getCurrentUser?.()?.name || "Tasche Staalbouw")}</td></tr><tr><td>Plotdatum</td><td>${esc(formatDate())}</td></tr><tr><td>Revisie</td><td>A</td></tr><tr><td>Pagina</td><td class="page-no">1 van 1</td></tr></table>
+        <div class="logo-box">${logoHtml}</div>
+        <div class="title"><h1>CAPACITEITSOVERZICHT</h1><div>${esc(branding.name)}</div></div>
+        <table class="meta"><tr><td>Projectgroep / Afdeling</td><td>${esc(departmentLabel(model))}</td></tr><tr><td>Periode</td><td>${esc(period)}</td></tr><tr><td>Auteur</td><td>${esc(getCws()?.getCurrentUser?.()?.name || branding.name)}</td></tr><tr><td>Plotdatum</td><td>${esc(formatDate())}</td></tr><tr><td>Revisie</td><td>A</td></tr><tr><td>Pagina</td><td class="page-no">1 van 1</td></tr></table>
       </header>
       ${renderMainTable(model)}
       ${renderSummaryTable(model)}
@@ -512,31 +588,43 @@
   }
   function printCurrentDocument(options = {}){
     const model = buildPrintModel(options);
-    const printHtml = renderHtml(model);
-    if(options.returnHtml) return printHtml;
+    if(options.returnHtml) return renderHtml(model);
     if(options.returnModel) return model;
     removeStalePrintFrames();
-    window.__CWS_CAPACITY_PRINT_LAST_HTML__ = printHtml;
-    window.__CWS_CAPACITY_PRINT_LAST_MODEL__ = model;
-    const iframe = document.createElement("iframe");
-    iframe.setAttribute("aria-hidden", "true");
-    iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
-    document.body.appendChild(iframe);
-    const doc = iframe.contentDocument || iframe.contentWindow.document;
-    doc.open();
-    doc.write(printHtml);
-    doc.close();
-    setTimeout(() => {
+    // Embed protected logos with the pinned company header before opening the print frame.
+    void (async () => {
+      const logo = await resolveLogoDataUrl(model);
+      const printHtml = renderHtml(model,logo);
+      window.__CWS_CAPACITY_PRINT_LAST_HTML__ = printHtml;
+      window.__CWS_CAPACITY_PRINT_LAST_MODEL__ = model;
+      const iframe = document.createElement("iframe");
+      iframe.setAttribute("aria-hidden", "true");
+      iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
+      document.body.appendChild(iframe);
       try {
+        const doc = iframe.contentDocument || iframe.contentWindow.document;
+        doc.open();doc.write(printHtml);doc.close();
+        const images = Array.from(doc.images || []);
+        await Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
+          img.addEventListener("load",resolve,{once:true});
+          img.addEventListener("error",resolve,{once:true});
+          setTimeout(resolve,1500);
+        })));
+        await Promise.all(images.map(img => typeof img.decode === "function" ? img.decode().catch(() => {}) : Promise.resolve()));
+        printBranding(model);
         iframe.contentWindow.focus();
         iframe.contentWindow.print();
-      } catch (_error) {
-        const message = "Capaciteitsoverzicht kon niet worden geprint.";
-        if(window.UI?.toast) window.UI.toast(message);
-        else alert(message);
+        setTimeout(() => iframe.remove(),30000);
+      } catch(error) {
+        iframe.remove();
+        throw error;
       }
-      setTimeout(() => iframe.remove(), 30000);
-    }, 150);
+    })().catch(error => {
+      console.warn("Capaciteitsoverzicht kon niet worden geprint.",error);
+      const message = "Capaciteitsoverzicht kon niet worden geprint. Controleer de bedrijfsomgeving en probeer opnieuw.";
+      if(window.UI?.toast) window.UI.toast(message);
+      else alert(message);
+    });
     return model;
   }
   function print(options = {}){

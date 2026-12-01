@@ -20,7 +20,7 @@ for (let index = 0; index < cli.length; index += 1) {
 const port = Number(args.get("port") || process.env.PORT || 8788);
 const host = String(args.get("host") || "127.0.0.1");
 const profile = String(args.get("profile") || "dev").replace(/[^a-zA-Z0-9_.-]/g, "_");
-const dist = path.join(root, "dist");
+const dist = path.join(root, args.has("website") ? "dist-website" : "dist");
 const dataDir = path.join(root, ".local-d1");
 const dbPath = path.join(dataDir, `${profile}.sqlite`);
 const shouldReset = args.has("reset");
@@ -121,6 +121,8 @@ const env = {
   CWS_LOCAL_AUTH_BYPASS:"true",
   CWS_BOOTSTRAP_ADMIN_EMAIL:"local-admin@cws.test",
   CWS_MAINTENANCE_TOKEN:"local-maintenance-token",
+  CWS_PLATFORM_ADMIN_EMAILS:"local-admin@cws.test",
+  CWS_SIGNUP_ENABLED:"true",
   ...(process.env.CWS_BOOTSTRAP_ADMIN_EMAIL ? { CWS_BOOTSTRAP_ADMIN_EMAIL:process.env.CWS_BOOTSTRAP_ADMIN_EMAIL } : {}),
   ...(process.env.CWS_MAINTENANCE_TOKEN ? { CWS_MAINTENANCE_TOKEN:process.env.CWS_MAINTENANCE_TOKEN } : {})
 };
@@ -138,6 +140,16 @@ const apiModules = new Map([
   ["/api/state", "functions/api/state.js"],
   ["/api/users", "functions/api/users.js"]
 ]);
+// Register only concrete endpoint modules, never underscore-prefixed helpers.
+async function discoverApi(directory, prefix="/api") {
+  for(const entry of await readdir(directory,{withFileTypes:true})) {
+    if(entry.name.startsWith("_"))continue;
+    const absolute=path.join(directory,entry.name);
+    if(entry.isDirectory())await discoverApi(absolute,`${prefix}/${entry.name}`);
+    else if(entry.name.endsWith(".js"))apiModules.set(`${prefix}/${entry.name.slice(0,-3)}`,path.relative(root,absolute));
+  }
+}
+await discoverApi(path.join(root,"functions","api"));
 const moduleCache = new Map();
 
 async function loadApiModule(relative) {
@@ -170,7 +182,7 @@ const contentTypes = new Map([
   [".html", "text/html; charset=utf-8"], [".css", "text/css; charset=utf-8"], [".js", "text/javascript; charset=utf-8"],
   [".mjs", "text/javascript; charset=utf-8"], [".png", "image/png"], [".jpg", "image/jpeg"], [".jpeg", "image/jpeg"],
   [".svg", "image/svg+xml"], [".ico", "image/x-icon"], [".woff", "font/woff"], [".woff2", "font/woff2"],
-  [".pdf", "application/pdf"], [".csv", "text/csv; charset=utf-8"]
+  [".pdf", "application/pdf"], [".csv", "text/csv; charset=utf-8"], [".webp", "image/webp"], [".mp4", "video/mp4"], [".vtt", "text/vtt; charset=utf-8"], [".xml", "application/xml; charset=utf-8"], [".txt", "text/plain; charset=utf-8"]
 ]);
 
 function setNodeHeaders(response, webResponse) {
@@ -192,8 +204,10 @@ async function handleApi(nodeRequest, nodeResponse, url, relative) {
       nodeResponse.end();
       return;
     }
-    const context = { request, env, params:{}, data:{}, waitUntil() {}, passThroughOnException() {} };
+    const pending=[];
+    const context = { request, env, params:{}, data:{}, waitUntil(promise) { pending.push(Promise.resolve(promise)); }, passThroughOnException() {} };
     let result = await handler(context);
+    await Promise.allSettled(pending);
     if (!(result instanceof Response)) result = Response.json(result ?? null);
     result = applySecurityHeaders(result);
     nodeResponse.statusCode = result.status;
@@ -211,7 +225,7 @@ async function handleStatic(nodeRequest, nodeResponse, url) {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); }
   catch (_) { nodeResponse.writeHead(400, SECURITY_HEADERS); nodeResponse.end("Bad request"); return; }
-  if (pathname === "/") pathname = "/index.html";
+  if (pathname.endsWith("/")) pathname += "index.html";
   const relative = pathname.replace(/^\/+/, "");
   const absolute = path.resolve(dist, relative);
   if (absolute !== dist && !absolute.startsWith(`${dist}${path.sep}`)) {
@@ -222,13 +236,29 @@ async function handleStatic(nodeRequest, nodeResponse, url) {
     if (!info.isFile()) throw new Error("not-file");
     const data = await readFile(absolute);
     const extension = path.extname(absolute).toLowerCase();
-    nodeResponse.writeHead(200, {
+    let start = 0, end = data.length - 1, partial = false;
+    const range = nodeRequest.method === "GET" ? nodeRequest.headers.range : null;
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(String(range));
+      if (match && (match[1] || match[2])) {
+        start = match[1] ? Number(match[1]) : Math.max(0, data.length - Number(match[2]));
+        end = match[1] && match[2] ? Math.min(Number(match[2]), data.length - 1) : data.length - 1;
+      }
+      if (!match || (!match[1] && !match[2]) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= data.length || end < start || (!match[1] && Number(match[2]) === 0)) {
+        nodeResponse.writeHead(416, {...SECURITY_HEADERS,"Accept-Ranges":"bytes","Content-Range":`bytes */${data.length}`});
+        nodeResponse.end(); return;
+      }
+      partial = true;
+    }
+    nodeResponse.writeHead(partial ? 206 : 200, {
       "Content-Type":contentTypes.get(extension) || "application/octet-stream",
-      "Content-Length":String(data.length),
+      "Content-Length":String(partial ? end - start + 1 : data.length),
+      "Accept-Ranges":"bytes",
+      ...(partial ? {"Content-Range":`bytes ${start}-${end}/${data.length}`} : {}),
       "Cache-Control":extension === ".html" ? "no-store" : "public, max-age=300",
       ...SECURITY_HEADERS
     });
-    nodeResponse.end(nodeRequest.method === "HEAD" ? undefined : data);
+    nodeResponse.end(nodeRequest.method === "HEAD" ? undefined : partial ? data.subarray(start, end + 1) : data);
   } catch (_) {
     nodeResponse.writeHead(404, { "Content-Type":"text/plain; charset=utf-8", ...SECURITY_HEADERS });
     nodeResponse.end("Not found");

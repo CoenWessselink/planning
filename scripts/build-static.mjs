@@ -1,5 +1,6 @@
-import { cp, mkdir, rm, stat } from "node:fs/promises";
+import { cp, mkdir, rm, stat, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
 const dist = path.join(root, "dist");
@@ -19,4 +20,28 @@ for (const entry of allowlist) {
   }
 }
 
+// Keep the existing planning hostname and add dedicated management routes.
+for (const route of ["beheer", "uitnodiging", "inloggen"]) {
+  await mkdir(path.join(dist, route), {recursive:true});
+  await cp(path.join(root,"portal","index.html"), path.join(dist,route,"index.html"));
+}
+await mkdir(path.join(dist,"app"),{recursive:true});
+await cp(path.join(root,"index.html"),path.join(dist,"app","index.html"));
+const generator=path.join(root,"website","generate.mjs");
+try {
+  await stat(generator);
+  const generated=spawnSync(process.execPath,[generator],{cwd:root,stdio:"inherit"});
+  if(generated.status!==0)throw new Error("Websitegeneratie mislukt.");
+  await mkdir(path.join(dist,"website"),{recursive:true});
+  await cp(path.join(root,"website","public","index.html"),path.join(dist,"website","index.html"));
+  for(const route of await readdir(path.join(root,"website","public"))){
+    if(route==="index.html")continue;
+    await cp(path.join(root,"website","public",route),path.join(dist,route),{recursive:true});
+  }
+} catch(error){if(error.code!=="ENOENT")throw error;}
+await writeFile(path.join(dist, "_routes.json"), JSON.stringify({
+  version: 1,
+  include: ["/api/*", "/assets/website/product-demo.mp4"],
+  exclude: []
+}, null, 2) + "\n");
 console.log(`CWS static build gereed: ${dist}`);

@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = path.resolve(new URL("../../../", import.meta.url).pathname);
+const root = path.resolve(fileURLToPath(new URL("../../../", import.meta.url)));
 const read = relative => readFileSync(path.join(root, relative), "utf8");
 
 function walk(directory, { skip = new Set() } = {}) {
@@ -24,8 +25,11 @@ test("Pages publiceert uitsluitend de allowlisted dist-map", () => {
   const distFiles = walk("dist");
   assert.ok(distFiles.includes("dist/index.html"));
   assert.ok(distFiles.includes("dist/_headers"));
-  const forbidden = distFiles.filter(file => /(?:^|\/)(?:functions|migrations|scripts|tests|docs|artifacts)(?:\/|$)|\.(?:sql|sqlite|db|zip|md|log|toml|env|json)$/i.test(file));
+  const forbidden = distFiles.filter(file => file !== "dist/_routes.json" && /(?:^|\/)(?:functions|migrations|scripts|tests|docs|artifacts)(?:\/|$)|\.(?:sql|sqlite|db|zip|md|log|toml|env|json)$/i.test(file));
   assert.deepEqual(forbidden, []);
+  assert.deepEqual(JSON.parse(read("dist/_routes.json")), {
+    version: 1, include: ["/api/*", "/assets/website/product-demo.mp4"], exclude: []
+  });
 });
 
 test("bronpakket bevat geen databaseback-up of historische opleverballast", () => {
@@ -95,5 +99,7 @@ test("test- en deploymentcommando's zijn exact gepind", () => {
   assert.equal(pkg.devDependencies["@playwright/test"], "1.62.1");
   assert.equal(lock.packages["node_modules/@playwright/test"].version, "1.62.1");
   assert.match(pkg.scripts["test:e2e"], /playwright test/);
-  assert.match(pkg.scripts.deploy, /wrangler@4\.120\.0/);
+  assert.equal(pkg.scripts.deploy, "node scripts/deploy-release.mjs");
+  assert.match(read("scripts/build-release.mjs"), /WRANGLER_VERSION\s*=\s*'4\.120\.0'/);
+  assert.match(read("scripts/deploy-release.mjs"), /runWrangler\(\['pages', 'deploy'/);
 });

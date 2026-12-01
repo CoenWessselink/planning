@@ -1,6 +1,6 @@
 {
   "name": "cws-planning",
-  "version": "2.0.1",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "description": "CWS Planning-app voor Cloudflare Pages Functions en D1.",
@@ -27,7 +27,11 @@
     "test:e2e:headed": "playwright test --headed",
     "test": "npm run lint && npm run test:unit && npm run test:integration && npm run test:static && npm run build",
     "verify": "npm run test && npm run test:e2e",
-    "deploy": "npm run verify && npx --yes wrangler@4.120.0 pages deploy dist --project-name=planning"
+    "deploy": "node scripts/deploy-release.mjs",
+    "build:release": "node scripts/build-release.mjs",
+    "deploy:release": "node scripts/deploy-release.mjs",
+    "build:website": "node scripts/build-website.mjs",
+    "dev:website": "node scripts/local-pages-server.mjs --profile=website --port=8788 --website"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1"
