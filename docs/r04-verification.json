@@ -1,0 +1,621 @@
+{
+  "release": "20261201-r04",
+  "verifiedAtUtc": "2026-12-01T15:33:55.108405+00:00",
+  "baseCommit": "e10c6e85c57bbff3e63a709168614e76404159d7",
+  "command": "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/tmp/chromium npm run verify",
+  "exitCode": 0,
+  "results": {
+    "unit": {
+      "passed": 94,
+      "failed": 0
+    },
+    "apiIntegration": {
+      "passed": 24,
+      "failed": 0
+    },
+    "static": {
+      "passed": 13,
+      "failed": 0
+    },
+    "browser": {
+      "passed": 158,
+      "failed": 0,
+      "duration": "2.8 minutes"
+    },
+    "totalPassed": 289,
+    "syntax": "passed",
+    "security": {
+      "status": "passed",
+      "runtimeFiles": 81
+    },
+    "build": {
+      "status": "passed",
+      "publicFiles": 93
+    }
+  },
+  "runtime": {
+    "cacheVersion": "20261201-r04",
+    "fileCount": 93,
+    "bytes": 2152813,
+    "fingerprintSha256": "bc77b7b414e990e6c0c0835c0e6dc0ccedd20f61df327d76a786b58c3f2939af",
+    "fingerprintFormat": "SHA256 of UTF-8 lines: relative dist path + NUL + file SHA256, sorted by path, joined with LF (no final LF)",
+    "files": [
+      {
+        "path": "_headers",
+        "bytes": 863,
+        "sha256": "43997701e46cc73b37862184226ac66eb902d2cc993ce1630fa8d93da44c2942"
+      },
+      {
+        "path": "assets/fonts/LICENSE-Open-Sans.txt",
+        "bytes": 1031,
+        "sha256": "94d4b78643f99d7cfa872145b38da578299f401405ca5cba66a5c95bf13933b0"
+      },
+      {
+        "path": "assets/fonts/open-sans-bold.woff",
+        "bytes": 115448,
+        "sha256": "a6c7c546e0005b481b15a01cdd13958670d4de335530ff68c2ffd93ebed75893"
+      },
+      {
+        "path": "assets/fonts/open-sans-regular.woff",
+        "bytes": 112572,
+        "sha256": "f372664ef434d329a2af417e120c56536e8a80c845f3614173eb291f62072742"
+      },
+      {
+        "path": "assets/fonts/open-sans-semibold.woff",
+        "bytes": 114980,
+        "sha256": "e3dbe1b8de9d0a41b0ab6a07514183ba7aa4755dc18ffe6a13f05e57807415ea"
+      },
+      {
+        "path": "assets/tasche-logo.png",
+        "bytes": 5890,
+        "sha256": "01a95acf123de02a4751dc3e9552d2f7e913e9af3629d7d675ac9b24a99faaba"
+      },
+      {
+        "path": "css/capacity-r02.css",
+        "bytes": 16810,
+        "sha256": "ea4629033e2cc265ab441e401c48c744a9b7a2572ffeb6db8c895e2f78d2e0df"
+      },
+      {
+        "path": "css/complete-prompt-v190.css",
+        "bytes": 9915,
+        "sha256": "fe1f5088db6646330472c8856c868dcfdb45613744dffb0e0aedd610274fb41c"
+      },
+      {
+        "path": "css/cws-visual-system-v100.css",
+        "bytes": 527,
+        "sha256": "ce32eb6a90e1c34c4ba74ec66e81abea23cf1cdf8afc3dd2c190420c2fac6ac8"
+      },
+      {
+        "path": "css/gantt-r02.css",
+        "bytes": 33880,
+        "sha256": "00aff034dd79f7d9d7f97cf56e98f3adb47d09c4433a5d0952bf4748b1140bd3"
+      },
+      {
+        "path": "css/mobile-mockup-v93.css",
+        "bytes": 14299,
+        "sha256": "425542e44bb847282eea6f21784eb4445c4c85f5fa6c38845a932ac947831015"
+      },
+      {
+        "path": "css/mobile-mockup-v94.css",
+        "bytes": 6717,
+        "sha256": "19a9f97c075a76a62917cf43c2baed3224892679302c214d477e3d770a8a4d62"
+      },
+      {
+        "path": "css/mobile-mockup-v95.css",
+        "bytes": 8428,
+        "sha256": "471e03bce59123b8f7df439605a5cded226f63c3d51b12b62c7e14f141e15b0e"
+      },
+      {
+        "path": "css/mobile-mockup-v96.css",
+        "bytes": 8697,
+        "sha256": "75fcd7120fc668742ab8f39936572bd235b30a356d044af4ffc3c9d17c1d3200"
+      },
+      {
+        "path": "css/mobile-nav-v97.css",
+        "bytes": 6243,
+        "sha256": "7b5198a05be109db99afb42a4bf0eceac4b7f8eae895aa7a5012ee70f5b41494"
+      },
+      {
+        "path": "css/patches.css",
+        "bytes": 7754,
+        "sha256": "2682e2610c3c9464fb70bd291cfc08a9b2f8d9f38d80a2b4322f2afbbcf2b2b7"
+      },
+      {
+        "path": "css/r02.css",
+        "bytes": 41153,
+        "sha256": "5b88908fcceea1d30693d63cf2b5adeb8cd8db282e929660498ca8f04d7e6257"
+      },
+      {
+        "path": "css/responsive-v73.css",
+        "bytes": 10186,
+        "sha256": "0605324520aaa4e747a3f876b0f37b4e790bcc7090743912a1199767bd1067f6"
+      },
+      {
+        "path": "css/table-interactions.css",
+        "bytes": 4193,
+        "sha256": "48749899990858bf9df5dd9c3f1f098bdfbf54df90d245ea4f17dee43853a869"
+      },
+      {
+        "path": "css/theme.css",
+        "bytes": 57998,
+        "sha256": "c495c9749f6f93f76ea7a58f0642f0c49fe0127604464d538ac7fbdc8c667c65"
+      },
+      {
+        "path": "css/ui/00-tokens.css",
+        "bytes": 832,
+        "sha256": "eff40bd1ec4340b1b8d0debc9143fb60368fc7e2dd04674b8af7bc56e61d120f"
+      },
+      {
+        "path": "css/ui/01-reset.css",
+        "bytes": 1903,
+        "sha256": "866b7407a5be1488f9c6db3df9e82d2d3d507c86569ba593041d9c1abce3baf0"
+      },
+      {
+        "path": "css/ui/02-shell-apps.css",
+        "bytes": 11421,
+        "sha256": "4904a282690b11b12786b8e3f24245b639b2f4bd2f90e6225d127a3498d2a2c1"
+      },
+      {
+        "path": "css/ui/03-components.css",
+        "bytes": 1802,
+        "sha256": "9bb5fe0c0e0c0fe8d1f669743014523f2bef0bf0b24724a71749f7ede8e98b75"
+      },
+      {
+        "path": "css/ui/04-mobile-nav.css",
+        "bytes": 4919,
+        "sha256": "832237614492ed60721f3704fa89fe273fda2b0a0147da34e2abaccc37c4a908"
+      },
+      {
+        "path": "css/ui/05-mobile-dashboard-projects.css",
+        "bytes": 4380,
+        "sha256": "bc863fc1ae626d9adaef5a670066cc00bb33891bc8def21e9176b4847cf553ca"
+      },
+      {
+        "path": "css/ui/06-mobile-gantt-capacity.css",
+        "bytes": 12724,
+        "sha256": "71192e1dfe6d3d201820985cc5ebfb3a4be0f96ee4a9817ab00c5b7389ddaba8"
+      },
+      {
+        "path": "css/ui/10-print.css",
+        "bytes": 361,
+        "sha256": "facc41a87510d065884d290d3acf47cea967e2bc23afd5500cd383eb7328f7e8"
+      },
+      {
+        "path": "css/visual-system-v92.css",
+        "bytes": 12768,
+        "sha256": "7f57219fcbf8bfc76a122cb28292cf862359ba031f6d0b561708fdae3b6e8c05"
+      },
+      {
+        "path": "css/workflows-r02.css",
+        "bytes": 19081,
+        "sha256": "be02ceb2ee6b43b808fed76cced6e668d05d7358819798914ccd8e6e29deae22"
+      },
+      {
+        "path": "index.html",
+        "bytes": 5772,
+        "sha256": "728f644800fc1b2b509a3d2b89fb6403f8e6acee17e826305206a971c59d0cf7"
+      },
+      {
+        "path": "js/core/app_boot.js",
+        "bytes": 3896,
+        "sha256": "bed31528ed9d4e59db0992f08ff259ae339f75bf3a595ecb62241783749b9dbe"
+      },
+      {
+        "path": "js/core/apps_menu.js",
+        "bytes": 9913,
+        "sha256": "19fe4324faf8a6e61994137874747e6c4bfbfff150542351c3f5b64c0352c499"
+      },
+      {
+        "path": "js/core/attention.js",
+        "bytes": 11345,
+        "sha256": "ed53f1b4e4380c8b877f3e68144a9ecd93c1c9a8645c3e4a226db7d69b7c887e"
+      },
+      {
+        "path": "js/core/capacity-r02-model.js",
+        "bytes": 12129,
+        "sha256": "804950ce17622874b73c6f0150d2428da01288cd1de22bd0418d6bb4d2eb8b45"
+      },
+      {
+        "path": "js/core/capacity_print_tasche_a3.js",
+        "bytes": 4308,
+        "sha256": "9dae05ac09fa6ea4c00fecdd4b5995025074ac7236c7b3a49c4e77e0bc8eba7a"
+      },
+      {
+        "path": "js/core/capacity_print_tasche_a3_v161_core.js",
+        "bytes": 31390,
+        "sha256": "9fc56f743cd108dd845934584abb10d10aefd395c1125705f283ab8624286f87"
+      },
+      {
+        "path": "js/core/capacity_r02.js",
+        "bytes": 42365,
+        "sha256": "920db56a8549c2bee96a7cda12a4bc8798d58e5e05adf851489696982dfe83f4"
+      },
+      {
+        "path": "js/core/complete_prompt_layers.js",
+        "bytes": 82924,
+        "sha256": "c75856ec2491d1eca980cd64296bd643885049fb0377afe20561e0188a0eff22"
+      },
+      {
+        "path": "js/core/default_empty_project_filter.js",
+        "bytes": 898,
+        "sha256": "2c2f9724ee47d22085c4af9d47416d5952e4122d4c2a9f339ecef0f50c5d4221"
+      },
+      {
+        "path": "js/core/export.js",
+        "bytes": 929,
+        "sha256": "78f2da241ec6ade3de1b06088377fe9c0147177363b3b7b359388a7e3316c75b"
+      },
+      {
+        "path": "js/core/gantt-dependency-routing.js",
+        "bytes": 10629,
+        "sha256": "f8a04f2a388ef7ea003c09f1eccfd6a3b6db26794a586317411b475e1a2c12ff"
+      },
+      {
+        "path": "js/core/gantt-r02-engine.js",
+        "bytes": 7920,
+        "sha256": "10cb089fd873d31ce54e4e458e0bf5b8f188c18b571249c68d7409391e5ded1f"
+      },
+      {
+        "path": "js/core/gantt-r02-print.js",
+        "bytes": 24046,
+        "sha256": "17b177a5e6863132964083a6fa3d48ddba23af03ff8a69242033c8733f523122"
+      },
+      {
+        "path": "js/core/gantt_interaction_hydration_guard.js",
+        "bytes": 2323,
+        "sha256": "5619321d7024ede3ca59adb51242b8bec9f67cdb9917edb217f507149dcf1d3f"
+      },
+      {
+        "path": "js/core/gantt_print_a3_bouwplanning.js",
+        "bytes": 18860,
+        "sha256": "125a4e8b9f61ed9db3ba394042c1d425836d5f0345d1ec018cf54765c8f376e6"
+      },
+      {
+        "path": "js/core/gantt_print_bws_a3_final.js",
+        "bytes": 17628,
+        "sha256": "ff68f63534b4f673fae033340c402c43dc2f972a54aa9ce6680bcec772d8fb9b"
+      },
+      {
+        "path": "js/core/gantt_print_bws_css.js",
+        "bytes": 2137,
+        "sha256": "dc5304b298925cdfdef5b13bd6c51caf547a3cff85a25acb674586967693ea2a"
+      },
+      {
+        "path": "js/core/gantt_print_bws_final.js",
+        "bytes": 14198,
+        "sha256": "651522011f86d4c8c2a45e9258751a37cbb3610f43c4de24bb5b2486be4e467d"
+      },
+      {
+        "path": "js/core/global_search.js",
+        "bytes": 13378,
+        "sha256": "c2fae77d7925d659aeed6920eee817aaa755180245bb9ac40c47262fe3b0309a"
+      },
+      {
+        "path": "js/core/import_excel.js",
+        "bytes": 33346,
+        "sha256": "4fe86eb1b3780eaba7429d3b875eccf0f1b6dc9a8c78c6c165f48c5afab7f162"
+      },
+      {
+        "path": "js/core/interactive_planning.js",
+        "bytes": 46568,
+        "sha256": "e33fd300fc3336ca5b50a17e163a91927ae6b418c6311628c9db6c5734a96dca"
+      },
+      {
+        "path": "js/core/mobile_adapter.js",
+        "bytes": 4623,
+        "sha256": "23228504ed9ed171520bb9e6dec2630572a2471a4bd3afc4a8a2827b8019c84e"
+      },
+      {
+        "path": "js/core/mobile_mockup_v93.js",
+        "bytes": 4566,
+        "sha256": "1bd9c035ddcb5433aaa95046d84907a15a133b8c506f8e39714affa119db7f12"
+      },
+      {
+        "path": "js/core/permissions.js",
+        "bytes": 3178,
+        "sha256": "c909bd811ca13a4d1fa3c635d5c77a9a26b411a4e856311df3fc6c1752d5ee45"
+      },
+      {
+        "path": "js/core/print_save_guard.js",
+        "bytes": 6713,
+        "sha256": "3cce28c3d83faf153191c3d37cc8b38f1f22952eed491e605c2ebc815d207c91"
+      },
+      {
+        "path": "js/core/project_lifecycle.js",
+        "bytes": 1789,
+        "sha256": "7f9fc4b6b639682cbccabd33f961ffda4ac7e49eefd7ac5a42b6f191997a88a4"
+      },
+      {
+        "path": "js/core/project_lifecycle_model.js",
+        "bytes": 8163,
+        "sha256": "6da3f04c62eea8327837af9849f74762ac184d11b906715c7ac0b0b4933acba3"
+      },
+      {
+        "path": "js/core/project_status_model.js",
+        "bytes": 3545,
+        "sha256": "e33f93f98c8ff146a26358df28dfd936a322b24c0b75da597f7ffc78a7eae48d"
+      },
+      {
+        "path": "js/core/responsive.js",
+        "bytes": 11507,
+        "sha256": "0809f5c4d35c87d9b52712704a7d9df8912494dbf1ad131d9a25eab2e6ecc0f5"
+      },
+      {
+        "path": "js/core/revision_delete_sync.js",
+        "bytes": 3100,
+        "sha256": "65e5ee9e84575db0a39c589c7f187f1e921dd767c5580381f0d425625f775876"
+      },
+      {
+        "path": "js/core/revision_modal_d1_bridge.js",
+        "bytes": 5651,
+        "sha256": "bd5d2a7708302520cbd28dbd1d850d59460ca4cf8c546cd32abd0603fbfbafa4"
+      },
+      {
+        "path": "js/core/revision_save_direct.js",
+        "bytes": 14511,
+        "sha256": "e3f71387aa6c031cae5c565610499ce10fb16de10d4b4d55ec4e05b37e94058d"
+      },
+      {
+        "path": "js/core/router.js",
+        "bytes": 7904,
+        "sha256": "b3c5754ac026a8ffb8f1816068f1bb71df72c44a0e199d6ab18d40ae9f2cccbc"
+      },
+      {
+        "path": "js/core/settings_calendar_r02.js",
+        "bytes": 7626,
+        "sha256": "891f31cd9cd643609ed75a9a9e1f5e260e7b53151472815a2c25460bc4f845a1"
+      },
+      {
+        "path": "js/core/shell_r02.js",
+        "bytes": 11929,
+        "sha256": "c179eb1600179e62decb69fa6d3154b60e4383ae2e62e90f65ca6d733f7dbaa2"
+      },
+      {
+        "path": "js/core/state_chunk_boot_interceptor.js",
+        "bytes": 6542,
+        "sha256": "c5164f4495ca6f3b38482efaf7209a7339b54e8555d8fe4ded314d2d4072e8ab"
+      },
+      {
+        "path": "js/core/state_conflict_merge.js",
+        "bytes": 11817,
+        "sha256": "ffc02b38763886ddf1458eb05cd9362cab0f209bb1b353db239688e773a86ccc"
+      },
+      {
+        "path": "js/core/store.js",
+        "bytes": 205213,
+        "sha256": "8a9f2e42681c2727849a305e40b89304689d9c874ab562aba34e900875d211e1"
+      },
+      {
+        "path": "js/core/ui.js",
+        "bytes": 55143,
+        "sha256": "f1ed18eaa30c1534066f274a3840ce267010b8f51d1fe00f9a9700112738ed35"
+      },
+      {
+        "path": "layers/capacity_print_view.html",
+        "bytes": 1924,
+        "sha256": "3c6c58d789907fe2662ea0760893a4f4f741ea871316a73bf28e24f28f5a4c5e"
+      },
+      {
+        "path": "layers/laag10_instellingen.html",
+        "bytes": 109300,
+        "sha256": "d5c41677969820eb9ed3476b5f8046eef0808ca6a497d8e8e227db3aa6eb328c"
+      },
+      {
+        "path": "layers/laag10_nietwerkbaredagen.html",
+        "bytes": 1990,
+        "sha256": "4951a0a042c1270b3f00f8db573b571aee07acab1d7db1c36530db44f9940228"
+      },
+      {
+        "path": "layers/laag10_werknemers_werkweek.html",
+        "bytes": 1999,
+        "sha256": "41134b2252e201a5392f89e27b428ebd137f348c0a55c5092b541fc799a01c94"
+      },
+      {
+        "path": "layers/laag11_io.html",
+        "bytes": 32302,
+        "sha256": "77f9cf3e105ef72b1b62a9e69c3f3dba4f4eb4662c8a6a8ddffe29cec6603462"
+      },
+      {
+        "path": "layers/laag12_audit.html",
+        "bytes": 7131,
+        "sha256": "20140a0d2ca0b2259b9379030561c666800a8311c58707bb761c08834cf3ce77"
+      },
+      {
+        "path": "layers/laag13_preflight.html",
+        "bytes": 14620,
+        "sha256": "ceea8a0782c3379a646695f6ff8b7d5e145671f8d926989aef9e59182bb472aa"
+      },
+      {
+        "path": "layers/laag14_afdelingsplanning.html",
+        "bytes": 1115,
+        "sha256": "b40b2a6b202cc3b95ae5705a1f6e528310f8f73ba1492bbafc8982b71ebfb719"
+      },
+      {
+        "path": "layers/laag15_werkvoorraad.html",
+        "bytes": 1105,
+        "sha256": "44617c54dd158f7966cd6eb1f1ad049bea07307df21d07938d548d1ad359bb66"
+      },
+      {
+        "path": "layers/laag16_resources.html",
+        "bytes": 1099,
+        "sha256": "5117a84cd7f3f2280c682b79251755e662ba5afff713cc8522947064446bed1e"
+      },
+      {
+        "path": "layers/laag17_conflicten.html",
+        "bytes": 1101,
+        "sha256": "00949fdf952728ae8eefab172c532db6ec73121fc3143e355209a9c8ea94691d"
+      },
+      {
+        "path": "layers/laag18_mijn_werk.html",
+        "bytes": 1098,
+        "sha256": "4a303ca2de139289618848beecae1a602a22389d7141f09d128d307ed62e0a43"
+      },
+      {
+        "path": "layers/laag19_rollen_rechten.html",
+        "bytes": 1110,
+        "sha256": "c0c42a6bc62985217ffd3ab2c3b4c990d43a26c5579051fc2cec2a19df22f83a"
+      },
+      {
+        "path": "layers/laag3_projecten.html",
+        "bytes": 56301,
+        "sha256": "c5c2859e2e0d1d8d23b35e876febe3331965a486e141dd3a78240fb0045caccf"
+      },
+      {
+        "path": "layers/laag4_gantt.html",
+        "bytes": 357354,
+        "sha256": "15a0227195a7c26eacb686ff5870e5d12c1e9fd632e52c44c84dfad440e0050d"
+      },
+      {
+        "path": "layers/laag5_capaciteit.html",
+        "bytes": 6816,
+        "sha256": "51425560b7ec7e7bce75d83aa6d02b0485a0136c325672e9b100285c954b46ca"
+      },
+      {
+        "path": "layers/laag6_projectoverzicht.html",
+        "bytes": 39060,
+        "sha256": "b6fcd3bc787b5711e7f93d54c779c8d7028cf12cf5290000a6d22f75edc70c1f"
+      },
+      {
+        "path": "layers/laag7_projectplanning.html",
+        "bytes": 7742,
+        "sha256": "0627964386a82c06b99bf608675deee6320b77c64e2329d5209a9cd4c7ed0342"
+      },
+      {
+        "path": "layers/laag8_planbord.html",
+        "bytes": 35250,
+        "sha256": "61511d1e41fdacf14012a988367653343ced74d98e3e538df6c78d0e78b5bd0f"
+      },
+      {
+        "path": "layers/laag8_rapporten.html",
+        "bytes": 22185,
+        "sha256": "7d04625ab395ff72009a5363b204272e8a24da19493a56e543d70f6c9d956fd0"
+      },
+      {
+        "path": "layers/laag9_dashboard.html",
+        "bytes": 20235,
+        "sha256": "c9f128eef7ba2cdcee2965a894015c7b1af7267efc257908580e95bb4aa7da9d"
+      },
+      {
+        "path": "layers/laag9_transport.html",
+        "bytes": 9082,
+        "sha256": "211e2fc6141d501f6c16c4946913b91ea88d17fc65f2ae8877e353393bd64386"
+      },
+      {
+        "path": "layers/print_capaciteit_a3.html",
+        "bytes": 4697,
+        "sha256": "25393d9e08023a3162d6a84e252848d8676a2a49fd070925913b53863c0a3448"
+      }
+    ]
+  },
+  "verificationLogSha256": "f0e95c5827d975b1daf5c7d3992ee3b5b1078e9481e9e5cc47b581e9557a556f",
+  "labelRegression": {
+    "pureNewTests": 2,
+    "browserNewFlows": 5,
+    "checks": [
+      "Transparent dark external text without white backgrounds, shadows or fixed 132 px truncation.",
+      "Actual screen text rectangles and A3 SVG text bounds are avoided by dependency paths and arrowheads.",
+      "Before/after labels and obstacles move during drag; Escape cancels without saving.",
+      "An unrelated moving label causes crossing dependencies to reroute.",
+      "Late font loading remeasures text and routes without changing planning."
+    ],
+    "lateFontProbe": {
+      "delayedRequests": 7,
+      "changedLabelWidths": 14,
+      "measuredLabels": 15,
+      "maxCacheDifferencePx": 0,
+      "dependencies": 5,
+      "textCollisions": 0,
+      "businessWrites": 0
+    },
+    "performanceLocal": {
+      "taskCounts": [
+        100,
+        300
+      ],
+      "labels": [
+        200,
+        600
+      ],
+      "p95FrameMs": [
+        16.8,
+        16.8
+      ],
+      "p95RouteMs": [
+        0.2,
+        0.5
+      ],
+      "maxEdgesPerUpdate": 2,
+      "svgNodesReused": true,
+      "note": "Independent local directed probes; not a guarantee for every device or connection."
+    },
+    "visualVariants": [
+      "user-example-desktop-r04.png",
+      "user-example-drag-r04.png",
+      "user-example-mobile-timeline-r04.png",
+      "user-example-mobile-list-r04.png",
+      "user-example-a3-r04.pdf"
+    ],
+    "visualEvidenceDirectory": "pdf_reference/audit-r04 (separate local audit files, not public runtime)"
+  },
+  "previousVisualAudit": {
+    "referencePages": 129,
+    "note": "Document pages, function cards and checklist pages are mapped to actual screens and tests; not counted as 129 independent passing screens.",
+    "individualPrintVariants": 13,
+    "renderedPrintPages": 14,
+    "workflowScreensAndDialogs": 29,
+    "additionalFinalVariants": 6,
+    "ganttFinalContextAndColorChecks": 11,
+    "reports": [
+      "docs/pdf-r02-schermmatrix.md",
+      "docs/print-dialog-r02-audit.md",
+      "docs/settings-calendar-r02-audit.md"
+    ]
+  },
+  "backup": {
+    "fullBackupDirectory": "C:\\CWS_Backups\\Planning\\20261201_130609_voor_status_en_pdf_controle",
+    "fullSqlBytes": 276345308,
+    "fullSqlSha256": "f633aa12030f78b6c00fc16eb84953ddb6b1ac1ae0a9ea6c536032abc7cac4db",
+    "restoredSqliteIntegrity": "ok",
+    "foreignKeyErrors": 0,
+    "sourceAndDistVerifiedFiles": 264,
+    "checkpointFile": "C:\\CWS_Backups\\Planning\\20261201_151031_na_rooktest\\live_state_na_rooktest.json",
+    "checkpointVersion": 3770,
+    "checkpointBytes": 3209583,
+    "checkpointSha256": "e7f7f88db0c0d94eb09c353acdf14efb66e74bee6d26243638ca5d1678f2cb37",
+    "projects": 128,
+    "ganttProjects": 93,
+    "ganttRows": 1005,
+    "timeTravel": "00000207-00000000-00005134-78c65ac1a8b4a2b307f976bee850bf14",
+    "originalProjectsPreserved": 128,
+    "originalGanttModelsPreserved": 93,
+    "qaProjectOnlyInRecoverableTrash": true
+  },
+  "previousAuthenticatedProductionCheck": {
+    "commit": "e10c6e85c57bbff3e63a709168614e76404159d7",
+    "deploymentId": "1a58f206-19a9-4fdd-bbda-307a5fa16a9b",
+    "health": {
+      "ok": true,
+      "schemaOk": true,
+      "migrationRequired": false
+    },
+    "singleObservedStartupMs": 613,
+    "projectLifecycle": "Create, plan, complete, filter, delete, restore, reload and cleanup exercised through the real Windows UI.",
+    "userChangesPreserved": "Department colors, weekend planability, date exception and preferences retained."
+  },
+  "production": {
+    "url": "https://planning-cop.pages.dev/",
+    "status": "Awaiting R04 deployment and authenticated Windows verification; this file records pre-publication gates and completed R03 live evidence.",
+    "baselineDeploymentId": "1a58f206-19a9-4fdd-bbda-307a5fa16a9b",
+    "databaseMigrationsRequired": false,
+    "handoffStatusFile": "C:\\CWS_Releases\\Planning\\live_release_status_r04.json"
+  },
+  "limits": [
+    "Automated fixtures are isolated from production.",
+    "Local performance results do not guarantee network latency on every connection.",
+    "Real storage errors and conflicts remain visible.",
+    "Integration, portal and security records are configuration metadata, not activation of an external provider.",
+    "Language, timezone and date-format preferences remain metadata; no new application translation or global date-conversion layer.",
+    "No email was sent.",
+    "Very long labels may still be truncated at the actual timeline boundary; full task details remain available."
+  ]
+}
