@@ -191,25 +191,8 @@
   else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script>
-(function(){
-  const q=document.getElementById('fuzzyQ');
-  const c=document.getElementById('clearQ');
-  const tbl=document.querySelector('table');
-  if(!q||!c||!tbl) return;
-  function applyFuzzy(){
-    const v=(q.value||'').toLowerCase().trim();
-    tbl.querySelectorAll('tbody tr').forEach(tr=>{
-      const txt=tr.textContent.toLowerCase();
-      tr.style.display = (!v || txt.includes(v)) ? '' : 'none';
-    });
-  }
-  q.addEventListener('input', applyFuzzy);
-  c.addEventListener('click', ()=>{ q.value=''; applyFuzzy(); });
-})();
-</script>
 <script src="../js/core/permissions.js"></script>
-<script src="../js/core/ui.js?v=20261201b"></script>
+<script src="../js/core/ui.js?v=20261201c"></script>
 <script>
   // Projecturen per afdeling (prompt: enige bron voor benodigde uren richting Gantt/Capaciteit)
   function ensureDeptHoursRows(){
@@ -395,13 +378,13 @@ var CWS = window.CWS;</script>
     const vis=Object.fromEntries(cols.map(c=>[String(c.key), c.visible!==false]));
     const labels=Object.fromEntries(cols.map(c=>[String(c.key), c.label||c.key]));
     const headers=[...table.querySelectorAll('thead th')];
-    headers.forEach((th,idx)=>{
+    headers.forEach(th=>{
       const k=th.dataset.key;
       if(!k) return;
       if(labels[k]) th.textContent=labels[k];
       th.style.display = (vis[k]===false) ? 'none' : '';
       table.querySelectorAll('tbody tr').forEach(tr=>{
-        const td=tr.children[idx];
+        const td=Array.from(tr.cells).find(cell=>cell.dataset.key===k);
         if(td) td.style.display = (vis[k]===false) ? 'none' : '';
       });
     });
@@ -688,6 +671,16 @@ function bindNP(){
     return sel;
   }
 
+  let projectSelection = null;
+
+  function applyFuzzy(){
+    const value = (document.getElementById('fuzzyQ').value || '').toLowerCase().trim();
+    document.querySelectorAll('#rows tr').forEach(row=>{
+      row.style.display = (!value || row.textContent.toLowerCase().includes(value)) ? '' : 'none';
+    });
+    projectSelection?.refresh();
+  }
+
   function editableCell(text, onCommit){
     const td=document.createElement("td");
     td.textContent = text || "—";
@@ -772,10 +765,16 @@ function bindNP(){
     ids.forEach(id=>{
       const p = st.projects.byId[id] || {};
       const tr=document.createElement("tr");
+      tr.dataset.cwsRowKey = String(id);
+      tr.dataset.cwsRowLabel = `${p.nr || id} · ${p.name || 'Project'}`;
 
-      tr.addEventListener('dblclick', ()=> openProjectModal(id));
+      tr.addEventListener('dblclick', event=> {
+        if(event.target.closest('input,select,button,[contenteditable="true"],.cws-selection-cell')) return;
+        openProjectModal(id);
+      });
 
       const tdNr=document.createElement("td");
+      tdNr.dataset.key = 'nr';
       tdNr.style.fontWeight="800";
       tdNr.textContent = p.nr || id;
 
@@ -785,6 +784,7 @@ function bindNP(){
         CWS.audit("project_updated");
         UI.toast("Projectnaam bijgewerkt");
       });
+      tdName.dataset.key = 'name';
 
       const tdClient = editableCell(p.client, (val)=>{
         if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast("Geen rechten"); return; }
@@ -792,11 +792,14 @@ function bindNP(){
         CWS.audit("project_updated");
         UI.toast("Opdrachtgever bijgewerkt");
       });
+      tdClient.dataset.key = 'client';
 
       const tdStatus=document.createElement("td");
+      tdStatus.dataset.key = 'status';
       tdStatus.appendChild(statusSelect(id, p.status || "Te plannen"));
 
       const tdNeed=document.createElement('td');
+      tdNeed.dataset.key = 'needHours';
       tdNeed.style.textAlign='right';
       const need = Number(p.needHours||0);
       const btnNeed=document.createElement('button');
@@ -829,6 +832,7 @@ function bindNP(){
         CWS.audit("project_updated");
         UI.toast("Startdatum bijgewerkt");
       });
+      tdStart.dataset.key = 'start';
 
       // Dept columns (hours per afdeling) — handmatig invulbaar
       const deptTds = depts.map(d=>{
@@ -853,6 +857,7 @@ function bindNP(){
       tbody.appendChild(tr);
     });
 
+    applyFuzzy();
     applyProjectColumnSettings(st, depts);
 
     const countEl = document.getElementById("count");
@@ -881,6 +886,8 @@ function bindNP(){
   document.getElementById("mobileNewProject")?.addEventListener("click", (e)=>{ e.preventDefault(); openProjectModal(null); });
 
   document.getElementById("search").addEventListener("input", ()=>{ page=1; render(); });
+  document.getElementById('fuzzyQ').addEventListener('input', applyFuzzy);
+  document.getElementById('clearQ').addEventListener('click', ()=>{ document.getElementById('fuzzyQ').value=''; applyFuzzy(); });
   document.getElementById("mobileProjectSearch")?.addEventListener("input", (e)=>{
     document.getElementById("search").value = e.target.value;
     page=1;
@@ -938,7 +945,9 @@ function bindNP(){
     const q = document.getElementById("search").value;
     const title = "Projecten — " + active;
     const subtitle = q ? ("Filter: " + q) : "";
-    const tableHtml = document.querySelector("table")?.outerHTML || "";
+    const printTable = document.querySelector("table")?.cloneNode(true);
+    printTable?.querySelectorAll('.cws-selection-cell').forEach(cell=>cell.remove());
+    const tableHtml = printTable?.outerHTML || "";
     UI.printA3(title, subtitle, tableHtml);
   });
 bindNP();
@@ -1008,9 +1017,8 @@ bindNP();
           });
           // body
           table.querySelectorAll("tbody tr").forEach(tr=>{
-            tr.querySelectorAll("td").forEach((td, idx)=>{
-              const th = table.querySelectorAll("thead th")[idx];
-              const k = th?.dataset.key;
+            tr.querySelectorAll("td").forEach(td=>{
+              const k = td.dataset.key;
               if(k && vis[k]===false) td.style.display="none";
               else td.style.display="";
             });
@@ -1020,6 +1028,22 @@ bindNP();
     });
   }
 
+  projectSelection = UI.attachTableSelection({
+    table:document.getElementById('rows').closest('table'),
+    getAllKeys:()=>Object.keys(CWS.getState().projects.byId || {}),
+    onEdit:id=>openProjectModal(id),
+    editLabel:'Project openen / bewerken',
+    filename:'projecten-selectie.csv',
+    getExportRows:ids=>{
+      const st = CWS.getState();
+      const cols = mergedProjectColumns(st, getDeptList(st)).filter(col=>col.visible!==false);
+      return [cols.map(col=>col.label || col.key), ...ids.flatMap(id=>{
+        const project = st.projects.byId[id];
+        if(!project) return [];
+        return [cols.map(col=>col.key.startsWith('dept:') ? (project.deptHours?.[col.key.slice(5)] ?? 0) : (project[col.key] ?? ''))];
+      })];
+    }
+  });
   if(CWS?.subscribe){ CWS.subscribe(()=>{ try{ render(); }catch(e){ console.error("Projecten render na statewijziging mislukt", e); } }); }
   render();
 </script>

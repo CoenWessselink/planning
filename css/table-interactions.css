@@ -1,0 +1,134 @@
+.cws-table-selectionbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid var(--border, #dbe3ef);
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 13px;
+}
+.cws-table-selectionbar.has-selection {
+  border-color: #93baf0;
+  background: #edf5ff;
+}
+.cws-selection-count { font-weight: 800; margin-right: 5px; }
+.cws-table-selectionbar .btn { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+.cws-table-selectionbar button:disabled { opacity: .48; cursor: default; }
+.cws-selection-help { color: #516174; font-size: 11px; margin-left: auto; }
+.cws-selectable-table .cws-selection-cell {
+  box-sizing: border-box;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 76px;
+  min-width: 76px;
+  max-width: 76px;
+  padding: 7px 8px;
+  text-align: left;
+  background: var(--panel, #fff);
+  border-right: 1px solid #dbe3ef;
+}
+.cws-selectable-table thead .cws-selection-cell { z-index: 5; background: #eef2f6; }
+.cws-selection-controls { display: flex; align-items: center; gap: 7px; }
+.cws-selectable-table input.cws-row-selector,
+.cws-selectable-table input.cws-select-visible {
+  appearance: auto;
+  flex: none;
+  display: inline-block;
+  width: 18px !important;
+  min-width: 18px !important;
+  max-width: 18px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  margin: 0;
+  padding: 0;
+  accent-color: #1762b9;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.cws-selectable-table .cws-row-menu {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0;
+  background: transparent;
+  color: #475569;
+  line-height: 1;
+  font-size: 21px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cws-selectable-table .cws-row-menu:hover { background: #fff; border-color: #94a3b8; color: #0b4d99; }
+.cws-selectable-table tbody tr.cws-row-selected > td { background: #e8f2ff; }
+.cws-selectable-table tbody tr.cws-row-selected > .cws-selection-cell { background: #d7eaff; box-shadow: inset 3px 0 #1762b9; }
+.cws-selectable-table tbody tr:focus-within > .cws-selection-cell { box-shadow: inset 3px 0 #0b315d; }
+.cws-selectable-table input.cws-row-selector:focus-visible,
+.cws-selectable-table input.cws-select-visible:focus-visible,
+.cws-selectable-table .cws-row-menu:focus-visible,
+.cws-table-selectionbar button:focus-visible {
+  outline: 3px solid #1762b9;
+  outline-offset: 3px;
+}
+.cws-selectable-table [contenteditable="true"]:focus {
+  outline: 2px solid #1762b9 !important;
+  outline-offset: -2px;
+  background: #fff;
+}
+.cws-table-contextmenu {
+  position: fixed;
+  z-index: 12000;
+  box-sizing: border-box;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 6px;
+  background: #fff;
+  color: #172033;
+  border: 1px solid #aebdd0;
+  border-radius: 10px;
+  box-shadow: 0 12px 34px rgba(15, 23, 42, .24);
+}
+.cws-context-title {
+  padding: 7px 9px 9px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #dbe3ef;
+  overflow-wrap: anywhere;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 800;
+}
+.cws-table-contextmenu > button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.cws-table-contextmenu > button:hover,
+.cws-table-contextmenu > button:focus { outline: none; background: #e8f2ff; color: #0b4d99; }
+.cws-table-contextmenu > button.cws-context-danger { color: #a71919; border-top: 1px solid #e2e8f0; border-radius: 0; margin-top: 5px; }
+.cws-selection-copy { display: block; width: 100%; min-height: 240px; white-space: pre; font: 13px monospace; }
+@media (max-width: 760px) {
+  .projects-infinite-panel > .cws-table-selectionbar { display: none; }
+  .cws-selection-help { flex-basis: 100%; margin-left: 0; }
+}
+@media print {
+  .cws-table-selectionbar, .cws-selection-cell, .cws-table-contextmenu { display: none !important; }
+  .cws-selectable-table tbody tr.cws-row-selected > td { background: transparent; }
+}

@@ -152,7 +152,7 @@ test("gebruikte afdeling verwijderen en projectnaam wijzigen behoudt geplande ta
   const projects = await openModule(page, "projecten");
   await expect(projects.locator('th[data-key="dept:Montage"]')).toHaveCount(0);
   const projectRow = projects.locator("#rows tr").filter({ hasText: "TEST-DEPARTMENTS" });
-  await projectRow.locator("td").first().dblclick();
+  await projectRow.locator('td[data-key="nr"]').dblclick();
   await expect(projects.locator("#npBackdrop")).toBeVisible();
   await expect(projects.locator('#npDeptHours input[data-dept-id="Montage"]')).toHaveCount(0);
   await projects.locator("#npName").fill("Naam gewijzigd na verwijderen");
