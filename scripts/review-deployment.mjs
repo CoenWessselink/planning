@@ -124,7 +124,8 @@ Defaults komen uit scripts/build-release.mjs. --website verandert alleen het
 HTTP-doel; canonicals en appbestemming volgen de gekozen releaseomgeving tenzij
 expliciet overschreven. Productie verwacht alleen OTP en nog geen checkout;
 preview verwacht geen gepubliceerde loginmethoden. Geen login, cookies, bypass,
-mutaties of klantgegevens; privé-URL's worden uitsluitend met HEAD gecontroleerd.
+mutaties of klantgegevens; privé-URL's gebruiken HEAD, behalve de preview-API:
+daar wordt de ondersteunde GET gebruikt en de responsebody direct geannuleerd.
 Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle mislukt.`);
     return;
   }
@@ -250,15 +251,18 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     return { method: 'HEAD', status: response.status, bodyRead: false };
   });
   for (const endpoint of production ? ['/app/', '/beheer/', '/api/state'] : ['/api/identity', '/api/state', '/api/companies']) check('app-access:' + endpoint, appOrigin + endpoint, async () => {
-    const response = await request(new URL(endpoint, appOrigin), { method: 'HEAD', body: false });
-    if (!production && response.status === 401) return { method: 'HEAD', status: 401, followed: false, bodyRead: false };
+    // Pages onRequestGet handlers reject HEAD before authentication runs.
+    // Exercise their supported method without consuming a private response body.
+    const method = production ? 'HEAD' : 'GET';
+    const response = await request(new URL(endpoint, appOrigin), { method, body: false });
+    if (!production && response.status === 401) return { method, status: 401, followed: false, bodyRead: false };
     requireStatus(response, 302);
     const location = response.headers.get('location'); assert.ok(location, 'Access-redirect ontbreekt.');
     const target = new URL(location, appOrigin);
     assert.equal(target.origin, ACCESS_ORIGIN, 'Redirect gaat niet naar de vertrouwde Access-organisatie.');
     assert.ok(!target.username && !target.password && target.pathname.startsWith('/cdn-cgi/access/'), 'Onverwacht Access-redirectpad.');
     // Never store the redirect query: it may contain an Access state token.
-    return { method: 'HEAD', status: response.status, accessOrigin: target.origin, followed: false, bodyRead: false };
+    return { method, status: response.status, accessOrigin: target.origin, followed: false, bodyRead: false };
   });
 
   let cursor = 0;

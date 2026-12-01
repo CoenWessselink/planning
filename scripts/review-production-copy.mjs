@@ -80,7 +80,7 @@ function snapshot(filename, projection = null, omitActivity = false) {
     return result;
   } finally { db.close(); }
 }
-const changed = (before, after) => Object.keys(before).filter(table => before[table].sha256 !== after[table]?.sha256 || before[table].rows !== after[table]?.rows);
+function changed(before, after) { return Object.keys(before).filter(table => before[table].sha256 !== after[table]?.sha256 || before[table].rows !== after[table]?.rows); }
 
 async function prepareCopy(source, filename) {
   const migrations = (await readdir(path.join(source, 'migrations'))).filter(name => /^\d+.*\.sql$/.test(name)).sort();
