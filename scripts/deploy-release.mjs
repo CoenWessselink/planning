@@ -40,7 +40,7 @@ export async function deployRelease(options, root = ROOT) {
       const directory = path.join(root, '.release', target);
       await runWrangler(['pages', 'deploy', 'dist', `--project-name=${TARGETS[target].project}`,
         `--branch=${manifest.branch}`, `--commit-hash=${manifest.commit}`, '--commit-dirty=false',
-        `--commit-message=CWS R05 ${options.environment} ${manifest.commit.slice(0, 12)}`], {
+        `--commit-message=CWS R06 ${options.environment} ${manifest.commit.slice(0, 12)}`], {
         cwd: directory, logPath: path.join(root, '.release', `deploy-${target}.log`),
       });
       if (target === 'website') await validatePublicRoutes(directory);

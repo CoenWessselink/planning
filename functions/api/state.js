@@ -1,5 +1,6 @@
 import { authorizeModuleState } from "./_module_scope.js";
 import { requireCompanyContext } from "./_tenancy.js";
+import { stateDifferences } from './_state_diff.js';
 import "../../js/core/project_lifecycle_model.js";
 import { authorizeDepartmentState } from "./_department_scope.js";
 import {
@@ -206,6 +207,8 @@ export async function onRequestPut(context) {
         rawMode: incoming.rawMode,
         metrics: stateMetrics(result.state),
         destructiveAssessment: assessment,
+        role:user.role,
+        ...stateDifferences(current.state||{},result.state),
         marker: MARKER
       }, "app_state", STATE_KEY);
     } catch (_) {}

@@ -47,6 +47,7 @@ async function fixture(page,baseURL,options={}) {
       if(options.companies)return options.companies(route,entry,calls);
       return send(route,{ok:true,selectedCompanyId:COMPANY,user:{email:IDENTITY},isPlatformAdmin:false,signupEnabled:true,companies:[{id:COMPANY,name:'Contract Werkplaats',contactEmail:'facturen@cws.test',status:'active',role:'admin',settings:{}}]});
     }
+    if(url.pathname==='/api/billing/profile')return send(route,{ok:true,billing:{}});
     if(url.pathname==='/api/billing/catalog')return send(route,{ok:true,checkoutAvailable:true,mode:options.mode||'live',plans:options.plans||plans,termsVersion:TERMS});
     if(url.pathname==='/api/billing/overview'&&options.overview)return options.overview(route,entry,calls);
     if(url.pathname==='/api/billing/methods') {
@@ -76,7 +77,9 @@ async function fillBilling(page) {
   await page.getByRole('textbox',{name:'Postcode *',exact:true}).fill('7500 AA');
   await page.getByRole('textbox',{name:'Plaats *',exact:true}).fill('Enschede');
 }
-const submit=page=>page.getByRole('button',{name:'Verder naar betalen',exact:true});
+const submit=page=>page.locator('#checkout-form button[type=submit]');
+const toReview=page=>page.getByRole('button',{name:'Verder naar controleren',exact:true}).click();
+const toPayment=page=>page.getByRole('button',{name:'Verder naar betalen',exact:true}).click();
 const terms=page=>page.locator('input[name="acceptTerms"]');
 const recurring=page=>page.locator('input[name="acceptRecurring"]');
 async function expectCheckoutBlocked(page) {
@@ -87,7 +90,7 @@ async function expectCheckoutBlocked(page) {
   await expect(form).toHaveAttribute('aria-disabled','true');
   await expect(form.locator('button[type="submit"]')).toBeDisabled();
   await expect(form.locator('input:enabled,select:enabled,textarea:enabled,button:enabled')).toHaveCount(0);
-  await expect(submit(page)).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Betaling bevestigen',exact:true})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Controleer uw bedrijfsomgeving',exact:true})).toBeVisible();
 }
 async function contextNotice(context,baseURL,value) {
@@ -108,16 +111,22 @@ test('R05 payment contract: monthly totals, available method, both consents and 
   await expect(page.locator('[data-summary-tax]')).toHaveText(/€\s*21,00/);
   await expect(page.locator('[data-summary-total]')).toHaveText(/€\s*121,00/);
   await expect(page.locator('[data-recurring-text]')).toContainText('inclusief btw per maand automatisch');
-  await expect(page.getByRole('radio',{name:'iDEAL',exact:true})).toBeChecked();
+  await expect(page.locator('input[name=method][value=ideal]')).toBeChecked();
   await fillBilling(page);
-  await submit(page).click();
+  await toReview(page);
+  await expect(page.getByRole('heading',{name:'Controleer uw bestelling',exact:true})).toBeVisible();
+  await expect(page.locator('[data-checkout-review]')).toContainText('Werkplaats 12');
+  expect(calls.checkout).toHaveLength(0);
+  await toPayment(page);
   await expect(terms(page)).toBeFocused();
   expect(calls.checkout).toHaveLength(0);
   await terms(page).check();
-  await submit(page).click();
+  await toPayment(page);
   await expect(recurring(page)).toBeFocused();
   expect(calls.checkout).toHaveLength(0);
   await recurring(page).check();
+  await toPayment(page);
+  await expect(page.getByRole('heading',{name:'Kies hoe u betaalt',exact:true})).toBeVisible();
   await submit(page).click();
   await expect(page.getByRole('heading',{level:1})).toHaveText('Betaling ontvangen');
   expect(calls.checkout).toHaveLength(1);
@@ -137,15 +146,15 @@ test('R05 payment contract: annual and monthly one-off choices show their actual
   await expect(page.locator('[data-summary-total]')).toHaveText(/€\s*1\.452,00/);
   await expect(page.locator('[data-summary-note]')).toHaveText('U betaalt eenmalig voor één jaar. Er volgt geen automatische verlenging.');
   await expect(recurring(page)).toBeHidden();
-  await expect(page.getByRole('radio',{name:'Wero',exact:true})).toBeChecked();
+  await expect(page.locator('input[name=method][value=wero]')).toBeChecked();
   await page.getByRole('combobox',{name:'Pakket',exact:true}).selectOption('month-oneoff');
-  await expect(page.getByRole('radio',{name:'Creditcard',exact:true})).toBeChecked();
-  await expect(page.getByRole('radio',{name:'Wero',exact:true})).toHaveCount(0);
+  await expect(page.locator('input[name=method][value=creditcard]')).toBeChecked();
+  await expect(page.locator('input[name=method][value=wero]')).toHaveCount(0);
   await expect(page.locator('[data-summary-period]')).toHaveText('Per maand');
   await expect(page.locator('[data-summary-total]')).toHaveText(/€\s*211,75/);
   await expect(page.locator('[data-summary-note]')).toHaveText('U betaalt eenmalig voor één maand. Er volgt geen automatische verlenging.');
   await expect(recurring(page)).toBeHidden();
-  await fillBilling(page);await terms(page).check();await submit(page).click();
+  await fillBilling(page);await toReview(page);await terms(page).check();await toPayment(page);await submit(page).click();
   await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=order_month-oneoff$/);
   expect(calls.checkout[0].body).toMatchObject({planId:'month-oneoff',method:'creditcard',acceptTerms:true,acceptRecurring:false,termsVersion:TERMS});
 });
@@ -165,12 +174,12 @@ test('R05 payment contract: stale or unavailable payment methods cannot enable t
   await expect.poll(()=>Boolean(releaseYear)).toBe(true);
   await expect(submit(page)).toBeDisabled();
   await plan.selectOption('month-oneoff');
-  await expect(page.getByRole('radio',{name:'Creditcard',exact:true})).toBeChecked();
+  await expect(page.locator('input[name=method][value=creditcard]')).toBeChecked();
   const staleResponse=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/billing/methods'&&new URL(response.url()).searchParams.get('planId')==='year-oneoff');
   releaseYear();
   await (await staleResponse).finished();
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
-  await expect(page.getByRole('radio',{name:'Wero',exact:true})).toHaveCount(0);
+  await expect(page.locator('input[name=method][value=wero]')).toHaveCount(0);
   await expect(page.locator('[data-summary-plan]')).toHaveText('Losse maand');
   await page.getByRole('combobox',{name:'Land *',exact:true}).selectOption('BE');
   await expect(page.locator('[data-payment-help]')).toHaveText('Er is voor deze keuze momenteel geen betaalmethode beschikbaar.');
@@ -270,7 +279,7 @@ test('R05 payment contract: a late checkout response cannot navigate after the s
   }});
   await page.goto('/betalen/');
   await expect(submit(page)).toBeEnabled();
-  await fillBilling(page);await terms(page).check();await recurring(page).check();await submit(page).click();
+  await fillBilling(page);await toReview(page);await terms(page).check();await recurring(page).check();await toPayment(page);await submit(page).click();
   await expect.poll(()=>Boolean(release)).toBe(true);
   const other=await contextNotice(context,baseURL,{companyId:'co_other',email:IDENTITY});
   await expect(page.getByRole('alert')).toBeVisible();
@@ -292,7 +301,7 @@ test('R05 payment contract: server identity mismatch permanently blocks stale ch
   });
   await page.goto('/betalen/');
   await expect(submit(page)).toBeEnabled();
-  await fillBilling(page);await terms(page).check();await recurring(page).check();await submit(page).click();
+  await fillBilling(page);await toReview(page);await terms(page).check();await recurring(page).check();await toPayment(page);await submit(page).click();
   await expect(page.getByRole('alert')).toContainText('Het ingelogde account is gewijzigd.');
   await expectCheckoutBlocked(page);
   expect(calls.checkout).toHaveLength(1);

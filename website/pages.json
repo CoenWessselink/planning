@@ -103,5 +103,187 @@
     "title": "Pagina niet gevonden | CWS Planning",
     "description": "De gevraagde pagina is niet beschikbaar. Ga naar de homepage van CWS Planning.",
     "private": true
+  },
+  {
+    "path": "/demo/project-plannen/",
+    "file": "demo/project-plannen/index.html",
+    "title": "Een project plannen | Interactieve rondleiding | CWS Planning",
+    "description": "Van eerste project naar een samenhangende planning. Doorloop vier herkenbare stappen met fictieve bedrijfsgegevens en bekijk de samenhang in CWS Planning.",
+    "private": false
+  },
+  {
+    "path": "/demo/capaciteit/",
+    "file": "demo/capaciteit/index.html",
+    "title": "Capaciteit beoordelen | Interactieve rondleiding | CWS Planning",
+    "description": "Van een bezettingssignaal naar een onderbouwde planningskeuze. Doorloop vier herkenbare stappen met fictieve bedrijfsgegevens en bekijk de samenhang in CWS Planning.",
+    "private": false
+  },
+  {
+    "path": "/demo/bedrijf-inrichten/",
+    "file": "demo/bedrijf-inrichten/index.html",
+    "title": "Een bedrijf inrichten | Interactieve rondleiding | CWS Planning",
+    "description": "Een herkenbare werkomgeving met passende instellingen en toegang. Doorloop vier herkenbare stappen met fictieve bedrijfsgegevens en bekijk de samenhang in CWS Planning.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/dashboard/",
+    "file": "functies/modules/dashboard/index.html",
+    "title": "Dashboard uitgelegd | CWS Planning",
+    "description": "Bekijk de belangrijkste signalen en ga vanuit het overzicht naar het werk dat aandacht vraagt. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/projecten/",
+    "file": "functies/modules/projecten/index.html",
+    "title": "Projecten uitgelegd | CWS Planning",
+    "description": "Leg projectgegevens vast, houd de werkvoorraad bij en volg de overgang van In te plannen naar Ingepland en Gereed. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/gantt/",
+    "file": "functies/modules/gantt/index.html",
+    "title": "Gantt uitgelegd | CWS Planning",
+    "description": "Plan fasen en taken op een brede tijdlijn. Maak afhankelijkheden zichtbaar en wissel tussen dag, week en maand. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/capaciteit/",
+    "file": "functies/modules/capaciteit/index.html",
+    "title": "Capaciteit uitgelegd | CWS Planning",
+    "description": "Vergelijk de geplande uren met beschikbare capaciteit per afdeling en periode. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/afdelingsplanning/",
+    "file": "functies/modules/afdelingsplanning/index.html",
+    "title": "Afdelingsplanning uitgelegd | CWS Planning",
+    "description": "Bekijk het werk vanuit één afdeling, met de taken en uren die voor dat team relevant zijn. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/werkvoorraad/",
+    "file": "functies/modules/werkvoorraad/index.html",
+    "title": "Werkvoorraad uitgelegd | CWS Planning",
+    "description": "Breng werk dat nog ingepland moet worden in beeld en bereid de volgende planningsstap voor. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/resources/",
+    "file": "functies/modules/resources/index.html",
+    "title": "Resources uitgelegd | CWS Planning",
+    "description": "Beheer de inzetbare mensen en middelen die bij de planning horen. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/conflicten/",
+    "file": "functies/modules/conflicten/index.html",
+    "title": "Conflicten uitgelegd | CWS Planning",
+    "description": "Bekijk planningssignalen en onderzoek waar beschikbaarheid of afspraken om aandacht vragen. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/mijn-werk/",
+    "file": "functies/modules/mijn-werk/index.html",
+    "title": "Mijn werk uitgelegd | CWS Planning",
+    "description": "Ga naar het werk dat bij de eigen rol en afdeling hoort. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/rollen-rechten/",
+    "file": "functies/modules/rollen-rechten/index.html",
+    "title": "Rollen en rechten uitgelegd | CWS Planning",
+    "description": "Bepaal wie mag bekijken, plannen en beheren. Bedrijfsrechten worden ook op de server gecontroleerd. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/projectoverzicht/",
+    "file": "functies/modules/projectoverzicht/index.html",
+    "title": "Projectoverzicht uitgelegd | CWS Planning",
+    "description": "Bekijk projecten naast elkaar en houd overzicht op de belangrijkste projectinformatie. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/projectplanning/",
+    "file": "functies/modules/projectplanning/index.html",
+    "title": "Projectplanning uitgelegd | CWS Planning",
+    "description": "Breng de planning vanuit projecten samen in een overzicht dat aansluit op de voorbereiding. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/planbord/",
+    "file": "functies/modules/planbord/index.html",
+    "title": "Planbord uitgelegd | CWS Planning",
+    "description": "Bekijk en verdeel het werk vanuit de afdelingen en gekozen periode. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/transportplanning/",
+    "file": "functies/modules/transportplanning/index.html",
+    "title": "Transportplanning uitgelegd | CWS Planning",
+    "description": "Neem ritten, voertuigen, chauffeurs en locaties mee in een afzonderlijk transportoverzicht. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/rapporten/",
+    "file": "functies/modules/rapporten/index.html",
+    "title": "Rapporten uitgelegd | CWS Planning",
+    "description": "Maak planning en capaciteit bespreekbaar met de beschikbare rapportages. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/import-export/",
+    "file": "functies/modules/import-export/index.html",
+    "title": "Import en export uitgelegd | CWS Planning",
+    "description": "Lees ondersteunde gegevens in en deel overzichten. Controleer de import voordat wijzigingen worden verwerkt. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/instellingen/",
+    "file": "functies/modules/instellingen/index.html",
+    "title": "Instellingen uitgelegd | CWS Planning",
+    "description": "Richt afdelingen, kleuren, werkweek, niet-werkbare dagen en bedrijfsgegevens centraal in. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/auditlog/",
+    "file": "functies/modules/auditlog/index.html",
+    "title": "Auditlog uitgelegd | CWS Planning",
+    "description": "Zoek belangrijke wijzigingen en beheerhandelingen terug met de bijbehorende gebruiker en datum. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/functies/modules/self-test/",
+    "file": "functies/modules/self-test/index.html",
+    "title": "Self-test en preflight uitgelegd | CWS Planning",
+    "description": "Gebruik de aanwezige controles om technische en inhoudelijke aandachtspunten te herkennen. Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.",
+    "private": false
+  },
+  {
+    "path": "/demo/voorbeeld-metaal/",
+    "file": "demo/voorbeeld-metaal/index.html",
+    "title": "Voorbeeld Metaal | Voorbeeldomgeving | CWS Planning",
+    "description": "Van engineering en werkvoorbereiding naar fabricage, afwerking en montage. Bekijk hoe de werkzaamheden in één planning samenkomen. Doorloop de begeleide demonstratie met fictieve gegevens.",
+    "private": false
+  },
+  {
+    "path": "/demo/noord-montage/",
+    "file": "demo/noord-montage/index.html",
+    "title": "Noord Montage | Voorbeeldomgeving | CWS Planning",
+    "description": "Van montageploeg naar beschikbare uren. Bekijk hoe een wijziging in de werkvoorraad doorwerkt in de bezetting van het team. Doorloop de begeleide demonstratie met fictieve gegevens.",
+    "private": false
+  },
+  {
+    "path": "/demo/meerdere-bedrijven/",
+    "file": "demo/meerdere-bedrijven/index.html",
+    "title": "Meerdere bedrijven | Voorbeeldomgeving | CWS Planning",
+    "description": "Eén aanmelding, een bewuste keuze van bedrijfsomgeving. Iedere organisatie houdt eigen projecten, instellingen en gebruikersrechten. Doorloop de begeleide demonstratie met fictieve gegevens.",
+    "private": false
+  },
+  {
+    "path": "/inloggen/",
+    "file": "inloggen/index.html",
+    "title": "Veilig inloggen | CWS Planning",
+    "description": "Log via Cloudflare Access in op uw CWS Planning-bedrijfsomgeving. Kies een beschikbare inlogmethode en werk met uw eigen projecten, gebruikers en instellingen.",
+    "private": true
   }
 ]

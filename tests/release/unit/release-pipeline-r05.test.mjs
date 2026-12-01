@@ -71,11 +71,12 @@ test('verification evidence is tied to exact source, commit and immutable log by
   await assert.rejects(loadVerification(filename, commit, source), /niet geslaagd/);
 });
 
-test('public routing requires the four APIs and exact video path without opening any asset wildcard', async t => {
+test('public routing requires the five APIs and exact video path without opening any asset wildcard', async t => {
   const root = await temporary(t); await mkdir(path.join(root, 'dist'));
   const filename = path.join(root, 'dist/_routes.json');
   assert.deepEqual(PUBLIC_ROUTES.filter(route => !route.startsWith('/api/')), ['/assets/website/product-demo.mp4']);
-  assert.equal(PUBLIC_ROUTES.filter(route => route.startsWith('/api/')).length, 4);
+  assert.equal(PUBLIC_ROUTES.filter(route => route.startsWith('/api/')).length, 5);
+  assert.ok(PUBLIC_ROUTES.includes('/api/auth-methods'));
   await writeFile(filename, JSON.stringify({ version: 1, include: PUBLIC_ROUTES, exclude: [] }));
   await validatePublicRoutes(root);
   for (const routes of [

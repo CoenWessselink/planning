@@ -16,13 +16,13 @@
   const euro = (value) =>
     value == null
       ? "Nog niet ingesteld"
-      : new Intl.NumberFormat("nl-NL", {
+      : new Intl.NumberFormat(company?.settings?.locale || "nl-NL", {
           style: "currency",
           currency: "EUR",
         }).format(Number(value) / 100);
   const date = (value) =>
     value
-      ? new Date(value).toLocaleDateString("nl-NL", {
+      ? new Date(value).toLocaleDateString(company?.settings?.locale || "nl-NL", {
           day: "numeric",
           month: "short",
           year: "numeric",
@@ -53,7 +53,12 @@
     closed: "Afgerond",
     test: "Testmodus",
     live: "Live",
+    in_progress: "In behandeling",
+    waiting: "Wacht op klant",
+    resolved: "Afgerond",
+    scheduled: "Gepland",
     manual: "Handmatig beheerd",
+    legacy: "Bestaand pakket",
     fulfilled: "Toegang bijgewerkt",
     test_completed: "Test afgerond",
     subscription_pending: "Automatische verlenging in behandeling",
@@ -82,6 +87,17 @@
     if (order.fulfillmentStatus === "subscription_pending") return "De betaalde periode is verwerkt. Automatische verlenging wordt nog ingesteld.";
     if (order.fulfillmentStatus === "fulfilled") return "De betaalde periode is verwerkt in je bedrijfsomgeving.";
     return "De betaalstatus wordt gecontroleerd bij de betaalprovider.";
+  };
+  const paymentAgreementPanel = agreement => {
+    if (!agreement) return panel("Betaalafspraken", "Afspraken voor deze bedrijfsomgeving", '<div class="panel-body"><p class="muted">Er is nog geen betaalde betaalafspraak vastgelegd. Zodra een betaling is verwerkt, verschijnen hier het bedrag en de betaalperiode.</p></div>');
+    const recurring = agreement.type === "recurring";
+    const stopped = ["canceled", "completed"].includes(agreement.status);
+    const method = { directdebit: "SEPA-incasso", creditcard: "kaartbetaling", ideal: "iDEAL", wero: "Wero" }[agreement.method] || agreement.method || "Niet vastgelegd";
+    const kind = recurring ? `Maandelijkse ${method}` : agreement.interval === "year" ? "Eenmalig jaar vooruit" : "Eenmalig vooruitbetalen";
+    const frequency = recurring ? "Elke maand" : agreement.interval === "year" ? "Eenmalig · 12 maanden vooruit" : agreement.interval === "month" ? "Eenmalig · 1 maand vooruit" : "Eenmalig";
+    const next = !recurring ? "Geen automatische verlenging" : stopped ? "Geen volgende betaling · opgezegd" : agreement.nextPaymentDate ? date(agreement.nextPaymentDate) : "Nog niet vastgelegd";
+    const consent = agreement.consent;
+    return panel("Betaalafspraken", agreement.mode === "test" ? "Testafspraak · dit is geen live betaalverplichting." : "Vastgelegd bij je bestelling", `<div class="panel-body" data-payment-agreement><dl class="definition"><dt>Betaaltype</dt><dd><strong>${esc(kind)}</strong></dd><dt>Bedrag</dt><dd><strong>${euro(agreement.totalCents)} incl. btw</strong><br><span class="muted">${euro(agreement.amountCents)} excl. btw + ${euro(agreement.taxCents)} btw</span></dd><dt>Frequentie</dt><dd>${esc(frequency)}</dd><dt>Volgende betaling</dt><dd>${esc(next)}</dd>${recurring ? `<dt>Automatische verlenging</dt><dd>${stopped ? "Opgezegd" : status(agreement.status)}</dd>` : `<dt>Betaalmethode</dt><dd>${esc(method)}</dd>`}</dl>${recurring ? `<div class="consent-card"><h3>Toestemming en mandaat</h3>${consent ? `<p>Toestemming voor terugkerende betaling vastgelegd op <strong>${date(consent.acceptedAt)}</strong> door ${esc(consent.acceptedBy)}. Voorwaardenversie: <strong>${esc(consent.termsVersion)}</strong>.</p>` : '<p>Er is geen toestemmingsregistratie beschikbaar bij de eerste bestelling.</p>'}<p>${agreement.mandateId ? `Mandaatkenmerk vastgelegd: <strong>${esc(agreement.mandateId)}</strong>.` : "Er is nog geen mandaatkenmerk vastgelegd."}</p><p>Dit overzicht toont de opgeslagen registratie. De actuele geldigheid van het mandaat is hier niet gecontroleerd.</p></div>` : '<p class="muted">Deze betaling geldt voor de vastgelegde periode. Er is hiervoor geen terugkerende betaaltoestemming vastgelegd.</p>'}</div>`);
   };
   const invoiceTable = invoices => invoices.length ? `<div class="table-wrap"><table><thead><tr><th>Factuur</th><th>Datum</th><th>Bedrag</th><th></th></tr></thead><tbody>${invoices.map(i=>`<tr><td>${esc(i.number || i.id)}${i.mode === "test" ? " · TEST" : ""}${i.kind === "credit" ? " · Credit" : ""}</td><td>${date(i.issuedAt)}</td><td>${euro(i.totalCents)}</td><td><a class="button secondary small" href="${esc(i.downloadUrl || `/api/billing/invoice?id=${encodeURIComponent(i.id)}`)}">PDF downloaden</a></td></tr>`).join("")}</tbody></table></div>` : empty("Nog geen facturen", "Na een verwerkte betaling verschijnt je factuur hier.");
   const orderTable = (orders, platform=false) => orders.length ? `<div class="table-wrap"><table><thead><tr>${platform?"<th>Bedrijf</th>":""}<th>Omschrijving</th><th>Datum</th><th>Bedrag</th><th>Status</th></tr></thead><tbody>${orders.map(o=>`<tr>${platform?`<td><a class="inline-link" href="?tab=betalingen&amp;companyId=${encodeURIComponent(o.companyId)}">${esc(o.companyName)}</a></td>`:""}<td><strong>${esc(o.planName || "Abonnement")}</strong><small>${o.mode === "test" ? "TEST · " : ""}${esc(labels[o.fulfillmentStatus] || o.fulfillmentStatus || "")}</small></td><td>${date(o.createdAt)}</td><td>${euro(o.totalCents)}${o.refundedCents ? `<small>Terugbetaald: ${euro(o.refundedCents)}</small>` : ""}${o.chargebackCents ? `<small>Teruggeboekt: ${euro(o.chargebackCents)}</small>` : ""}</td><td>${status(o.status)}</td></tr>`).join("")}</tbody></table></div>` : empty("Nog geen betalingen", "Je betaalgeschiedenis komt hier te staan.");
@@ -130,8 +146,8 @@
     dialogSubmit = null,
     contextBlocked = false;
 
-  const contextCodes = new Set(["IDENTITY_CONTEXT_CHANGED", "COMPANY_CONTEXT_CHANGED", "COMPANY_CONTEXT_REQUIRED", "COMPANY_FORBIDDEN", "USER_INACTIVE", "MEMBERSHIP_INACTIVE"]);
-  function blockContext(message) {
+  const contextCodes = new Set(["IDENTITY_CONTEXT_CHANGED", "COMPANY_CONTEXT_CHANGED", "COMPANY_CONTEXT_REQUIRED", "COMPANY_FORBIDDEN", "USER_INACTIVE", "MEMBERSHIP_INACTIVE", "SUPPORT_SESSION_EXPIRED", "SUPPORT_SESSION_INVALID", "SUPPORT_READ_ONLY"]);
+  function blockContext(message, supportExpired = false) {
     if (contextBlocked) return;
     contextBlocked = true;
     closeDialog();
@@ -141,18 +157,19 @@
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-labelledby", "contextBlockedTitle");
     overlay.innerHTML = `<section><span class="eyebrow">CWS Planning</span><h2 id="contextBlockedTitle">Controleer je bedrijfsomgeving</h2><p>${esc(message)}</p><p>Open deze pagina opnieuw om met de juiste gebruiker en bedrijfsomgeving verder te gaan.</p><button class="button" type="button">Opnieuw openen</button></section>`;
-    overlay.querySelector("button").addEventListener("click", () => location.reload());
+    if(supportExpired)overlay.querySelector("button").textContent="Supportsessie beëindigen";
+    overlay.querySelector("button").addEventListener("click", async () => {if(supportExpired)await fetch("/api/support-sessions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"end"})});location.reload();});
     for (const child of document.body.children) child.inert = true;
     document.body.append(overlay);
     overlay.querySelector("button").focus();
   }
   function announceContext() {
-    try { localStorage.setItem("cws.company.changed.r05", JSON.stringify({companyId:company?.id || null,email:session.user.email,at:Date.now()})); } catch {}
+    try { localStorage.setItem("cws.company.changed.r05", JSON.stringify({companyId:company?.id || null,email:session.user.email,supportSessionId:session.supportSession?.id||null,at:Date.now()})); } catch {}
   }
   window.addEventListener("storage", event => {
     if (event.key !== "cws.company.changed.r05" || !session || !event.newValue) return;
     let value; try { value = JSON.parse(event.newValue); } catch { return; }
-    if (value.companyId !== (company?.id || null) || value.email !== session.user.email) blockContext("In een ander tabblad is een andere bedrijfsomgeving of gebruiker geopend.");
+    if (value.companyId !== (company?.id || null) || value.email !== session.user.email || (value.supportSessionId||null) !== (session.supportSession?.id||null)) blockContext("In een ander tabblad is een andere bedrijfsomgeving of gebruiker geopend.");
   });
 
   async function api(path, options = {}) {
@@ -186,7 +203,7 @@
       );
       error.code = payload.code;
       error.status = response.status;
-      if (response.status === 401 || contextCodes.has(payload.code)) blockContext(error.message);
+      if (response.status === 401 || contextCodes.has(payload.code)) blockContext(error.message,["SUPPORT_SESSION_EXPIRED","SUPPORT_SESSION_INVALID"].includes(payload.code));
       throw error;
     }
     return payload;
@@ -205,7 +222,7 @@
       const response = await fetch(url.href, {headers, credentials:"same-origin",cache:"no-store"});
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        if (response.status === 401 || contextCodes.has(error.code)) blockContext(error.error || "Je toegang is gewijzigd.");
+        if (response.status === 401 || contextCodes.has(error.code)) blockContext(error.error || "Je toegang is gewijzigd.",["SUPPORT_SESSION_EXPIRED","SUPPORT_SESSION_INVALID"].includes(error.code));
         throw new Error(error.error || "Het downloaden is niet gelukt.");
       }
       const disposition = response.headers.get("Content-Disposition") || "";
@@ -243,13 +260,15 @@
   }
   function dialog(title, html, submit, label = "Opslaan") {
     $("#dialogTitle").textContent = title;
+    $("#dialogBody").oninput = null;
     $("#dialogBody").innerHTML = html;
     $("#dialogError").hidden = true;
     $("#dialogSubmit").textContent = label;
     dialogSubmit = submit;
-    $("#portalDialog").showModal();
+    if (!$("#portalDialog").open) $("#portalDialog").showModal();
   }
   function closeDialog() {
+    $("#dialogBody").oninput = null;
     $("#portalDialog").close();
     dialogSubmit = null;
   }
@@ -261,11 +280,11 @@
     node.disabled = true;
     $("#dialogError").hidden = true;
     try {
-      await dialogSubmit?.(
+      const shouldClose = await dialogSubmit?.(
         Object.fromEntries(new FormData(event.currentTarget)),
         event.currentTarget,
       );
-      closeDialog();
+      if (shouldClose !== false) closeDialog();
     } catch (error) {
       $("#dialogError").textContent = error.message;
       $("#dialogError").hidden = false;
@@ -291,6 +310,7 @@
       ? `${labels[company.role] || company.role} · ${labels[company.status] || company.status}`
       : "Je account is geverifieerd";
     renderNav();
+    renderSupportBanner();
     announceContext();
   }
   function renderNav() {
@@ -308,9 +328,11 @@
           ["instellingen", "Bedrijfsgegevens", "⚙"],
         );
     }
+    if (company?.role === "admin" || session?.isPlatformAdmin) items.push(["support", "Support", "support"]);
     if (session?.isPlatformAdmin)
       items.push(
-        ["platform", "Platformbeheer", "▥"],
+        ["platform", "Platformbeheer", "platform"],
+        ["centralegebruikers", "Centrale gebruikers", "users"],
         ["betalingen", "Betaalbeheer", "◈"],
         ["aanvragen", "Aanvragen", "✉"],
         ["betaalinstellingen", "Betaalinstellingen", "◇"],
@@ -318,7 +340,7 @@
     $("#portalNav").innerHTML = items
       .map(
         ([id, text, icon]) =>
-          `<a class="nav-link ${tab === id ? "active" : ""}" href="?tab=${id}" data-tab="${id}"><span class="nav-icon" aria-hidden="true">${icon}</span>${text}</a>`,
+          `<a class="nav-link ${tab === id || (tab === "dossier" && id === "platform") ? "active" : ""}" href="?tab=${id}" data-tab="${id}"><span class="nav-icon" aria-hidden="true">${navIcon(id)}</span>${text}</a>`,
       )
       .join("");
     document.querySelectorAll("[data-tab]").forEach((link) =>
@@ -328,13 +350,14 @@
       }),
     );
   }
-  function navigate(next) {
+  function navigate(next, preserveQuery = false) {
     tab = next;
     const url = new URL(location.href);
     url.searchParams.set("tab", tab);
     url.searchParams.delete("start");
-    if (next !== "betalingen") url.searchParams.delete("companyId");
-    history.pushState({}, "", url);
+    if (!preserveQuery) for (const key of ["q","status","plan","role","active"]) url.searchParams.delete(key);
+    if (!preserveQuery && next !== "betalingen") { url.searchParams.delete("companyId"); url.searchParams.delete("section"); }
+    if (!preserveQuery) history.pushState({}, "", url);
     renderNav();
     render();
   }
@@ -363,31 +386,35 @@
     else navigate(company.status === "active" ? "overzicht" : "abonnement");
   }
   function newCompany(platform = false) {
-    dialog(
-      platform ? "Bedrijf toevoegen" : "Je bedrijfsomgeving aanmaken",
-      `<p class="muted">Begin met de basisgegevens. Je kunt je afdelingen en planning daarna inrichten.</p><div class="form-grid">${field("name", "Bedrijfsnaam", "", "text", "required maxlength=140")}${field("contactEmail", "Contactadres", session.user.email, "email", "required")}${platform ? field("ownerEmail", "E-mailadres beheerder", session.user.email, "email", "required") : field("displayName", "Jouw naam", "", "text", "required maxlength=100")}${
-        platform
-          ? select("status", "Startstatus", "pending", [
-              ["pending", "In afwachting"],
-              ["active", "Actief"],
-            ])
-          : ""
-      }</div>`,
-      async (values) => {
-        const result = await api(
-          platform ? "/api/platform" : "/api/companies",
-          {
-            method: "POST",
-            body: platform ? values : { action: "create", ...values },
-          },
-        );
-        await refreshSession(!platform);
-        if (!platform) await chooseCompany(result.company.id);
-        else await render();
-        toast("Bedrijfsomgeving aangemaakt.");
-      },
-      "Bedrijf aanmaken",
-    );
+    const key=`cws.company-draft.r06:${session.user.email}:${platform?'platform':'self'}`;
+    let saved={};try{saved=JSON.parse(sessionStorage.getItem(key)||'{}');}catch{}
+    let step=Math.min(saved.created?.company?.id?3:2,Math.max(0,Number(saved.step)||0)),values={requestId:crypto.randomUUID(),name:'',contactEmail:session.user.email,ownerEmail:'',ownerName:'',displayName:'',status:'pending',personalMessage:'',...(saved.values||{})},created=saved.created?.company?.id?saved.created:null;
+    const persist=()=>{const draftValues={...values};delete draftValues.inviteUrl;try{sessionStorage.setItem(key,JSON.stringify({step,values:draftValues,created:created?{company:created.company}:null,updatedAt:new Date().toISOString()}));}catch{}};
+    const collect=()=>{Object.assign(values,Object.fromEntries(new FormData($('#dialogForm'))));persist();};
+    const draw=()=>{
+      const stages=['Bedrijf','Beheerder','Controleren','Gereed'];
+      const progress=`<ol class="wizard-steps" aria-label="Voortgang">${stages.map((label,i)=>`<li class="${i===step?'current':i<step?'complete':''}" ${i===step?'aria-current="step"':''}><span>${i+1}</span>${label}</li>`).join('')}</ol>`;
+      let body='';
+      if(step===0)body=`<p class="muted">Vul de basis in. Je concept blijft tijdens deze browsersessie bewaard.</p><div class="form-grid">${field('name','Bedrijfsnaam',values.name,'text','required maxlength=140')}${field('contactEmail','Contactadres',values.contactEmail,'email','required')}${!platform?field('displayName','Jouw naam',values.displayName,'text','required maxlength=100'):''}</div>`;
+      if(step===1)body=platform?`<p>De eerste beheerder ontvangt pas toegang na acceptatie van een persoonlijke uitnodiging.</p><div class="form-grid">${field('ownerEmail','E-mailadres eerste beheerder',values.ownerEmail,'email','required')}${field('ownerName','Naam eerste beheerder',values.ownerName,'text','required maxlength=100')}${select('status','Startstatus',values.status,[['pending','In afwachting'],['active','Actief']])}<div class="field wide"><label for="field-personalMessage">Persoonlijk bericht</label><textarea id="field-personalMessage" name="personalMessage" maxlength="2000">${esc(values.personalMessage)}</textarea></div></div>`:`<h3>Je geverifieerde account wordt beheerder</h3><dl class="definition"><dt>Naam</dt><dd>${esc(values.displayName)}</dd><dt>E-mailadres</dt><dd>${esc(session.user.email)}</dd><dt>Rol</dt><dd>Beheerder van ${esc(values.name)}</dd></dl><p class="muted">De nieuwe omgeving start in afwachting. Je kunt de bedrijfsgegevens aanvullen; de planning wordt beschikbaar na toegestane activering.</p>`;
+      if(step===2)body=`<h3>Controleer je gegevens</h3><dl class="definition"><dt>Bedrijf</dt><dd>${esc(values.name)}</dd><dt>Contact</dt><dd>${esc(values.contactEmail)}</dd><dt>Eerste beheerder</dt><dd>${esc(platform?values.ownerName:values.displayName)}<br>${esc(platform?values.ownerEmail:session.user.email)}</dd><dt>Startstatus</dt><dd>${esc(labels[platform?values.status:'pending'])}</dd></dl><p class="muted">Er wordt één lege bedrijfsomgeving gemaakt. Bestaande bedrijven en planningen blijven behouden. Tarieven of betaalafspraken worden niet automatisch ingevuld.</p>`;
+      if(step===3)body=`<div class="onboarding-complete"><span class="success-icon" aria-hidden="true">✓</span><h3>${esc(created.company.name)} staat klaar</h3><p>${platform?'De eerste beheerder moet de persoonlijke uitnodiging accepteren. Deel de link met de bedoelde persoon.':'Je geverifieerde account is als beheerder gekoppeld. Richt je bedrijf in en rond de activering af.'}</p>${created.inviteUrl?field('inviteUrl','Persoonlijke uitnodigingslink',created.inviteUrl,'text','readonly'):''}${created.inviteUrl?button('Link kopiëren','copy-owner-invite',true):platform?button('Uitnodigingslink vernieuwen','reissue-owner',true):''}<p class="muted">${platform?'Er is geen uitnodigingsmail verstuurd. Een uitnodigingslink is zeven dagen geldig.':'Je nieuwe bedrijf staat onder Jouw bedrijven.'}</p></div>`;
+      dialog(platform?'Bedrijf toevoegen':'Je bedrijfsomgeving aanmaken',progress+body+(step>0&&step<3?'<button class="button secondary wizard-back" type="button" data-wizard-back>Vorige stap</button>':''),async(current)=>{
+        Object.assign(values,current);persist();
+        if(step<2){step++;persist();draw();return false;}
+        if(step===2){
+          created=await api(platform?'/api/platform':'/api/companies',{method:'POST',body:platform?{...values,inviteOwner:true}:{action:'create',requestId:values.requestId,name:values.name,contactEmail:values.contactEmail,displayName:values.displayName}});
+          step=3;persist();await refreshSession(!platform);await render();draw();return false;
+        }
+        try{sessionStorage.removeItem(key);}catch{}
+        if(platform)navigate('platform');else navigate('overzicht');toast('Bedrijfsomgeving aangemaakt.');
+      },step<2?'Volgende stap':step===2?'Bedrijf aanmaken':'Afronden');
+      $('#dialogBody').oninput=collect;
+      $('#dialogBody [data-wizard-back]')?.addEventListener('click',()=>{collect();step--;persist();draw();});
+      $('#dialogBody [data-action="reissue-owner"]')?.addEventListener('click',async()=>{try{const result=await api('/api/platform',{method:'POST',body:{action:'reissue-owner',companyId:created.company.id}});created={...created,...result};draw();}catch(e){toast(e.message);}});
+      $('#dialogBody [data-action="copy-owner-invite"]')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(created.inviteUrl);toast('Uitnodigingslink gekopieerd.');}catch{toast('Selecteer de link om deze te kopiëren.');}});
+    };
+    draw();
   }
   function companyCards() {
     return (session.companies || [])
@@ -411,7 +438,22 @@
     );
   }
 
+  function extensionContext() { return {api,company,session,esc,date,status,button,field,select,heading,panel,empty,toast,bindAction,render,dialog,labels,roles,modules,navigate,newCompany,platformCompanyDialog,memberDialog,refreshSession,showInvite}; }
+  function navIcon(id) {
+    const paths={overzicht:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',bedrijven:'M4 21V5h11v16 M8 9h3 M8 13h3 M8 17h3 M15 10h5v11 M3 21h18',bestanden:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6',gebruikers:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 3a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',abonnement:'M3 5h18v14H3z M3 10h18 M7 15h3',instellingen:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',platform:'M3 21h18 M5 21V3h14v18 M8 7h2 M14 7h2 M8 11h2 M14 11h2 M10 21v-6h4v6',betalingen:'M3 5h18v14H3z M3 10h18 M7 15h3',aanvragen:'M3 5h18v14H3z M3 5l9 7 9-7',betaalinstellingen:'M3 5h18v14H3z M3 10h18 M7 15h3',support:'M3 14v-3a9 9 0 0 1 18 0v3 M3 12h4v7H3z M17 12h4v7h-4z M21 19c0 3-4 3-9 3'};
+    return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]||paths.gebruikers}"/></svg>`;
+  }
+  function renderSupportBanner() {
+    document.querySelector('#supportSessionBanner')?.remove();
+    if(!session?.supportSession)return;
+    const support=session.supportSession,banner=document.createElement('div');banner.id='supportSessionBanner';banner.className='support-session-banner';banner.setAttribute('role','status');
+    banner.innerHTML=`<div><strong>Supportsessie · alleen lezen · ${esc(company?.name)}</strong><span>${esc(support.reason)} · eindigt om ${new Date(support.expiresAt).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})}</span></div><button class="button secondary" type="button">Supportsessie beëindigen</button>`;
+    document.querySelector('.portal-header').after(banner);banner.querySelector('button').addEventListener('click',async()=>{await fetch('/api/support-sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'end'})});location.href='/beheer/?tab=platform';});
+  }
   const views = {
+    async dossier() { return window.CWSAdmin.dossier(extensionContext()); },
+    async centralegebruikers() { return window.CWSAdmin.centralUsers(extensionContext()); },
+    async support() { return window.CWSAdmin.support(extensionContext()); },
     async bedrijven() {
       return {
         html:
@@ -442,7 +484,7 @@
           (c.status !== "active"
             ? `<div class="banner warning"><strong>Je bedrijfsomgeving staat klaar.</strong><p>Rond je abonnement af of laat de omgeving door de platformbeheerder activeren.</p><a class="button" href="?tab=abonnement" data-tab="abonnement">Abonnement bekijken</a></div>`
             : "") +
-          `<div class="stats"><div class="stat"><span>Bedrijfsstatus</span><strong>${esc(labels[c.status] || c.status)}</strong><small>Gegevens blijven bij dit bedrijf</small></div><div class="stat"><span>Jouw rol</span><strong style="font-size:23px">${esc(labels[detail.user.role] || detail.user.role)}</strong><small>${esc(detail.user.email)}</small></div><div class="stat"><span>Actieve gebruikers</span><strong>${detail.users ? detail.users.filter((u) => u.active).length : "—"}</strong><small>${c.seatLimit ? `Van ${esc(c.seatLimit)} beschikbare plaatsen` : "Beheerd door je organisatie"}</small></div><div class="stat"><span>Modules</span><strong>${c.moduleIds?.includes("*") ? 19 : c.moduleIds?.length || 19}</strong><small>Planning en bedrijfsvoering</small></div></div><div class="grid two">${panel("Bedrijfsgegevens", "De basis voor je omgeving", `<div class="panel-body"><dl class="definition"><dt>Bedrijf</dt><dd>${esc(c.name)}</dd><dt>Contact</dt><dd>${esc(c.contactEmail)}</dd><dt>Pakket</dt><dd>${esc(c.planKey || "Nog niet gekozen")}</dd><dt>Adres</dt><dd>${esc([c.settings?.address, c.settings?.postalCode, c.settings?.city].filter(Boolean).join(", ") || "Nog niet ingevuld")}</dd></dl>${company.role === "admin" ? '<a class="inline-link" href="?tab=instellingen">Bedrijfsgegevens aanpassen</a>' : ""}</div>`)}${panel("Aan de slag", "Je inrichting in drie stappen", '<div class="panel-body"><p class="step-label">1 · Bedrijfsgegevens</p><p class="muted">Vul contactgegevens en factuurgegevens aan.</p><p class="step-label">2 · Afdelingen en medewerkers</p><p class="muted">Richt afdelingen in bij Instellingen in de planning en geef medewerkers passende rechten.</p><p class="step-label">3 · Projecten en capaciteit</p><p class="muted">Maak je eerste project, plan de fasen en bekijk de beschikbare uren.</p></div>')}</div>`,
+          `<div class="stats"><div class="stat"><span>Bedrijfsstatus</span><strong>${esc(labels[c.status] || c.status)}</strong><small>Gegevens blijven bij dit bedrijf</small></div><div class="stat"><span>Jouw rol</span><strong style="font-size:23px">${esc(labels[detail.user.role] || detail.user.role)}</strong><small>${esc(detail.user.email)}</small></div><div class="stat"><span>Actieve gebruikers</span><strong>${detail.users ? detail.users.filter((u) => u.active).length : "—"}</strong><small>${c.seatLimit ? `Van ${esc(c.seatLimit)} beschikbare plaatsen` : "Beheerd door je organisatie"}</small></div><div class="stat"><span>Modules</span><strong>${c.moduleIds?.includes("*") ? 19 : (c.moduleIds?.length ?? 19)}</strong><small>Planning en bedrijfsvoering</small></div></div><div class="grid two">${panel("Bedrijfsgegevens", "De basis voor je omgeving", `<div class="panel-body"><dl class="definition"><dt>Bedrijf</dt><dd>${esc(c.name)}</dd><dt>Contact</dt><dd>${esc(c.contactEmail)}</dd><dt>Pakket</dt><dd>${esc(labels[c.planKey] || c.planKey || "Nog niet gekozen")}</dd><dt>Adres</dt><dd>${esc([c.settings?.address, c.settings?.postalCode, c.settings?.city].filter(Boolean).join(", ") || "Nog niet ingevuld")}</dd></dl>${company.role === "admin" ? '<a class="inline-link" href="?tab=instellingen">Bedrijfsgegevens aanpassen</a>' : ""}</div>`)}${panel("Aan de slag", "Je inrichting in drie stappen", '<div class="panel-body"><p class="step-label">1 · Bedrijfsgegevens</p><p class="muted">Vul contactgegevens en factuurgegevens aan.</p><p class="step-label">2 · Afdelingen en medewerkers</p><p class="muted">Richt afdelingen in bij Instellingen in de planning en geef medewerkers passende rechten.</p><p class="step-label">3 · Projecten en capaciteit</p><p class="muted">Maak je eerste project, plan de fasen en bekijk de beschikbare uren.</p></div>')}</div>`,
         bind: () => {},
       };
     },
@@ -458,7 +500,7 @@
           panel(
             "Organisatie",
             "Alleen beheerders kunnen deze gegevens wijzigen.",
-            `<form id="settingsForm" class="panel-body"><div class="form-grid">${field("name", "Bedrijfsnaam", c.name, "text", "required maxlength=140")}${field("contactEmail", "Contactadres", c.contactEmail, "email", "required")}${field("phone", "Telefoon", s.phone, "tel")}${field("website", "Website", s.website, "url")}${field("address", "Adres", s.address)}${field("postalCode", "Postcode", s.postalCode)}${field("city", "Plaats", s.city)}${select(
+            `<form id="settingsForm" class="panel-body"><div class="form-grid">${field("name", "Bedrijfsnaam", c.name, "text", "required maxlength=140")}${field("displayName", "Weergavenaam op rapporten", s.displayName || c.name, "text", "maxlength=140")}${select("locale", "Regio voor datums en getallen", s.locale || "nl-NL", [["nl-NL","Nederland"],["nl-BE","België"],["en-GB","Verenigd Koninkrijk"],["de-DE","Duitsland"],["fr-FR","Frankrijk"]])}${field("contactEmail", "Contactadres", c.contactEmail, "email", "required")}${field("phone", "Telefoon", s.phone, "tel")}${field("website", "Website", s.website, "url")}${field("address", "Adres", s.address)}${field("postalCode", "Postcode", s.postalCode)}${field("city", "Plaats", s.city)}${select(
               "country",
               "Land",
               s.country || "NL",
@@ -470,6 +512,7 @@
               ],
             )}${field("registrationNumber", "KvK- of ondernemingsnummer", s.registrationNumber)}${field("vatNumber", "Btw-nummer", s.vatNumber)}${field("invoiceEmail", "Factuuradres per e-mail", s.invoiceEmail || c.contactEmail, "email")}${field("accentColor", "Bedrijfskleur", s.accentColor || "#176be8", "color")}</div><div class="form-footer"><button class="button" type="submit">Wijzigingen opslaan</button><p>Afdelingen, kalender en planningsinstellingen beheer je in de planning.</p></div></form>`,
           ) +
+          panel("Voorbeeld rapportkop", "Dit voorbeeld volgt de ingevoerde gegevens. Sla op om ze toe te passen.", `<div class="panel-body"><div id="reportHeaderPreview" class="report-header-preview"></div></div>`) +
           panel(
             "Bedrijfslogo",
             "Je eigen logo verschijnt in de planning en op afdrukken.",
@@ -481,6 +524,8 @@
             `<div class="panel-body"><a class="button secondary" href="/api/company?action=export&amp;companyId=${encodeURIComponent(c.id)}">Bedrijfsgegevens exporteren</a></div>`,
           ),
         bind: () => {
+          const reportPreview=()=>{const v=Object.fromEntries(new FormData($("#settingsForm")));const node=$("#reportHeaderPreview");node.style.borderColor=/^#[0-9a-f]{6}$/i.test(v.accentColor)?v.accentColor:'#176be8';node.innerHTML=`<div class="report-brand">${s.logoFileId?`<img src="/api/files?id=${encodeURIComponent(s.logoFileId)}&preview=1" alt="Bedrijfslogo">`:''}<div><strong>${esc(v.displayName||v.name)}</strong><span>${esc([v.address,v.postalCode,v.city].filter(Boolean).join(' · '))}</span><span>${esc([v.phone,v.contactEmail,v.website].filter(Boolean).join(' · '))}</span></div></div><div class="report-caption"><strong>Projectplanning</strong><span>${esc(new Date().toLocaleDateString(v.locale||'nl-NL'))}</span></div>`;};
+          $("#settingsForm").addEventListener('input',reportPreview);reportPreview();
           bindAction("upload-logo", () => $("#logoInput").click());
           bindAction("remove-logo", async () => {
             await api("/api/company", {method:"PATCH", body:{settings:{logoFileId:""}}});
@@ -529,7 +574,7 @@
       const rows = users
         .map(
           (u, i) =>
-            `<tr><td><strong>${esc(u.displayName || u.display_name || u.email)}</strong><small>${esc(u.email)}</small></td><td>${esc(labels[u.role] || u.role)}</td><td>${status(u.active ? "active" : "paused")}</td><td>${button("Aanpassen", "edit-user", true, `data-index="${i}"`)}</td></tr>`,
+            `<tr data-user-search="${esc([u.email,u.displayName,u.display_name].join(" ").toLowerCase())}" data-role="${esc(u.role)}" data-active="${u.active ? "1" : "0"}"><td><strong>${esc(u.displayName || u.display_name || u.email)}</strong><small>${esc(u.email)}</small></td><td>${esc(labels[u.role] || u.role)}</td><td>${status(u.active ? "active" : "paused")}</td><td>${esc(u.departmentIds?.join(", ") || "Alle / niet van toepassing")}</td><td>${u.lastSeenAt ? date(u.lastSeenAt) : "Nog niet vastgelegd"}</td><td>${button("Aanpassen", "edit-user", true, `data-index="${i}"`)}</td></tr>`,
         )
         .join("");
       const inviteRows = (invites.invitations || [])
@@ -551,7 +596,7 @@
           panel(
             "Gebruikers",
             `${users.filter((u) => u.active).length} actief${company.seatLimit ? ` · limiet ${company.seatLimit}` : ""}`,
-            `<div class="table-wrap"><table><thead><tr><th>Medewerker</th><th>Rol</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`,
+            `<div class="filter-bar">${field("userSearch","Zoek naam of e-mailadres","","search")}${select("userRole","Rol","",[["","Alle rollen"],...roles])}${select("userStatus","Status","",[["","Alle statussen"],["1","Actief"],["0","Gepauzeerd"]])}</div><div class="table-wrap"><table id="companyUsersTable"><thead><tr><th>Medewerker</th><th>Rol</th><th>Status</th><th>Afdelingen</th><th>Laatste activiteit</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`,
           ) +
           panel(
             "Uitnodigingen",
@@ -564,6 +609,8 @@
                 ),
           ),
         bind: () => {
+          const filterUsers=()=>{const q=$("#field-userSearch").value.trim().toLowerCase(),r=$("#field-userRole").value,a=$("#field-userStatus").value;document.querySelectorAll('#companyUsersTable tbody tr').forEach(row=>row.hidden=Boolean(q&&!row.dataset.userSearch.includes(q)||r&&row.dataset.role!==r||a&&row.dataset.active!==a));};
+          ['userSearch','userRole','userStatus'].forEach(id=>$('#field-'+id).addEventListener('input',filterUsers));
           bindAction("invite-user", () => memberDialog());
           bindAction("edit-user", (_, node) =>
             memberDialog(users[Number(node.dataset.index)]),
@@ -589,6 +636,7 @@
       };
     },
     async bestanden() {
+      if (window.CWSDocuments) return window.CWSDocuments.view(extensionContext());
       const result = await api("/api/files");
       const files = result.files || [];
       return {
@@ -653,16 +701,18 @@
         // Refresh the account header and navigation from the resulting state.
         await refreshSession();
       }
-      const [overview, catalog] = await Promise.all([
+      const [overview, catalog, profile] = await Promise.all([
         api("/api/billing/overview"),
         api("/api/billing/catalog"),
+        api("/api/billing/profile"),
       ]);
+      const billing = profile.billing || {};
       const order = paymentResult?.order || null;
-      const subscription = overview.subscription;
-      const plans = catalog.plans || [];
+      const subscription = overview.paymentAgreement?.type === "oneoff" ? null : overview.subscription;
+      const plans = (catalog.plans || []).filter(plan => Number.isSafeInteger(plan.amountCents) && plan.amountCents > 0);
       const currentPlanKey = overview.planKey || company.planKey;
-      const currentPlanName = subscription?.plan?.name || subscription?.planName || subscription?.plan_name
-        || plans.find(plan => plan.id === currentPlanKey)?.name || currentPlanKey || "Nog niet gekozen";
+      const currentPlanName = overview.paymentAgreement?.planName || subscription?.plan?.name || subscription?.planName || subscription?.plan_name
+        || plans.find(plan => plan.id === currentPlanKey)?.name || labels[currentPlanKey] || currentPlanKey || "Nog niet gekozen";
       const invoices = overview.invoices || [];
       const orders = overview.orders || [];
       return {
@@ -681,12 +731,15 @@
               : "Abonnement voor deze bedrijfsomgeving",
             `<div class="panel-body"><dl class="definition"><dt>Pakket</dt><dd>${esc(currentPlanName)}</dd><dt>Status</dt><dd>${status(subscription?.status || overview.billingStatus || company.billingStatus || company.status)}</dd><dt>Toegang tot</dt><dd>${date(overview.accessUntil || subscription?.accessUntil || subscription?.currentPeriodEnd || subscription?.current_period_end || company.accessUntil)}</dd></dl>${subscription && !["canceled", "cancelled"].includes(subscription.status) ? button("Abonnement opzeggen", "cancel-subscription", true) : ""}</div>`,
           ) +
+          paymentAgreementPanel(overview.paymentAgreement) +
           (plans.length
             ? `<h2 class="company-list-heading">Beschikbare pakketten</h2><div class="grid two">${plans.map((p) => `<article class="plan-card"><h3>${esc(p.name)}</h3><div class="plan-price">${euro(p.amountCents)} <small>excl. btw / ${p.interval === "year" ? "jaar" : "maand"}</small></div><p>${esc(p.seatLimit || "—")} gebruikers · ${p.paymentType === "oneoff" ? "Eenmalig vooruitbetalen" : "Periodiek abonnement"}</p>${catalog.checkoutAvailable && p.enabled && Number.isSafeInteger(p.amountCents) && p.amountCents > 0 ? `<a class="button" href="/betalen/?plan=${encodeURIComponent(p.id)}">Pakket kiezen</a>` : `<p class="muted">Momenteel niet beschikbaar om af te sluiten.</p>`}</article>`).join("")}</div>`
             : "") +
+          panel("Factuurgegevens", "Deze gegevens gelden voor toekomstige betalingen. Uitgegeven facturen en bestaande bestellingen blijven behouden.", `<form id="billingProfileForm" class="panel-body"><div class="form-grid">${field("billingName","Factuurnaam",billing.name||company.name,"text","required maxlength=140")}${field("billingEmail","Factuur-e-mail",billing.email||company.contactEmail,"email","required")}${field("billingAddress","Adres",billing.addressLine||"","text","required")}${field("billingPostalCode","Postcode",billing.postalCode||"","text","required")}${field("billingCity","Plaats",billing.city||"","text","required")}${select("billingCountry","Land",billing.country||"NL",[["NL","Nederland"],["BE","België"],["DE","Duitsland"],["FR","Frankrijk"]])}${field("billingVatId","Btw-nummer",billing.vatId||"")}${field("billingRegistrationId","KvK- of ondernemingsnummer",billing.registrationId||"")}</div><div class="form-footer"><button class="button" type="submit">Factuurgegevens opslaan</button></div></form>`) +
           panel("Facturen", "Download de facturen van dit bedrijf.", invoiceTable(invoices)) +
           panel("Betalingen", "De status wordt bij de betaalprovider gecontroleerd.", orderTable(orders)),
         bind: () => {
+          $('#billingProfileForm').addEventListener('submit',async e=>{e.preventDefault();const b=e.currentTarget.querySelector('button');b.disabled=true;const v=Object.fromEntries(new FormData(e.currentTarget));try{await api('/api/billing/profile',{method:'PUT',body:{billing:{name:v.billingName,email:v.billingEmail,addressLine:v.billingAddress,postalCode:v.billingPostalCode,city:v.billingCity,country:v.billingCountry,vatId:v.billingVatId,registrationId:v.billingRegistrationId}}});toast('Factuurgegevens opgeslagen voor toekomstige betalingen.');}catch(error){toast(error.message);}finally{b.disabled=false;}});
           bindAction("refresh-billing", render);
           bindAction("reconcile-billing", () => reconcileBilling());
           bindAction("cancel-subscription", async () => {
@@ -707,6 +760,7 @@
       };
     },
     async platform() {
+      if (window.CWSAdmin) return window.CWSAdmin.platform(extensionContext());
       const result = await api("/api/platform");
       return {
         html:
@@ -963,7 +1017,7 @@
             ["0", "Gepauzeerd"],
           ])
         : ""
-    }<div class="field wide"><label>Afdelingen voor een afdelingsplanner</label><div class="modules-grid">${deptOptions.map((d) => `<label class="check"><input type="checkbox" name="departmentIds" value="${esc(d.id)}"${user?.departmentIds?.includes(d.id) ? " checked" : ""}>${esc(d.name)}</label>`).join("") || '<span class="muted">Maak eerst afdelingen aan onder Instellingen in de planning.</span>'}</div></div></div>`;
+    }<p id="roleExplanation" class="role-explanation field wide"></p>${!existing ? `<div class="field wide"><label for="field-personalMessage">Persoonlijk bericht bij de uitnodiging</label><textarea id="field-personalMessage" name="personalMessage" maxlength="2000"></textarea></div>` : ""}<div class="field wide"><label>Afdelingen voor een afdelingsplanner</label><div class="modules-grid">${deptOptions.map((d) => `<label class="check"><input type="checkbox" name="departmentIds" value="${esc(d.id)}"${user?.departmentIds?.includes(d.id) ? " checked" : ""}>${esc(d.name)}</label>`).join("") || '<span class="muted">Maak eerst afdelingen aan onder Instellingen in de planning.</span>'}</div></div></div>`;
     dialog(
       existing ? "Gebruiker aanpassen" : "Medewerker uitnodigen",
       fields,
@@ -972,6 +1026,7 @@
           email: values.email,
           displayName: values.displayName,
           role: values.role,
+          personalMessage: values.personalMessage || "",
           departmentIds:
             values.role === "afdelingsplanner"
               ? new FormData(form).getAll("departmentIds")
@@ -995,6 +1050,8 @@
       },
       existing ? "Opslaan" : "Uitnodiging maken",
     );
+    const roleHelp={admin:'Beheert dit bedrijf, gebruikers, documenten en de volledige beschikbare planning. Heeft geen platformbeheerrechten.',planner:'Wijzigt projecten en planning binnen het beschikbare pakket. Beheert geen gebruikers of betaalinstellingen.',afdelingsplanner:'Plant alleen voor de hieronder toegewezen actieve afdelingen. Kies minimaal één afdeling.',viewer:'Leest de beschikbare planning en documenten. Wijzigingen worden door de server geweigerd.'};
+    const showRole=()=>{$('#roleExplanation').textContent=roleHelp[$('#field-role').value]||'';};$('#field-role').addEventListener('change',showRole);showRole();
   }
   function showInvite(result) {
     if (result.emailSent) {
@@ -1025,7 +1082,7 @@
           ["paused", "Gepauzeerd"],
           ["archived", "Gearchiveerd"],
         ],
-      )}${field("seatLimit", "Gebruikerslimiet", c.seatLimit || "", "number", 'min="1" max="100000"')}${field("planKey", "Pakketcode", c.planKey || "custom", "text", "required")}</div><h3>Beschikbare modules</h3><div class="modules-grid">${modules.map(([id, name]) => `<label class="check"><input type="checkbox" name="moduleIds" value="${id}"${selected.includes("*") || selected.includes(id) ? " checked" : ""}>${esc(name)}</label>`).join("")}</div>`,
+      )}${field("seatLimit", "Gebruikerslimiet", c.seatLimit || "", "number", 'min="1" max="100000"')}${field("planKey", "Pakketcode", c.planKey || "custom", "text", "required")}${field("fileQuotaMB", "Documentopslag (MB)", Math.round(c.fileQuotaBytes / 1048576), "number", 'min="0" max="10240"')}${select("trialEnabled", "Afzonderlijke proefperiode", c.trial?.enabled ? "1" : "0", [["0","Niet ingesteld"],["1","Ingeschakeld"]])}${field("trialStart", "Begin proefperiode (UTC)", c.trial?.startsAt?.slice(0,16) || "", "datetime-local")}${field("trialEnd", "Einde proefperiode (UTC)", c.trial?.endsAt?.slice(0,16) || "", "datetime-local")}</div><p class="muted">Een proefperiode heeft eigen begin- en einddatums. Deze instelling registreert geen betaling en wijzigt geen vastgelegde facturen.</p><h3>Beschikbare modules</h3><div class="modules-grid">${modules.map(([id, name]) => `<label class="check"><input type="checkbox" name="moduleIds" value="${id}"${selected.includes("*") || selected.includes(id) ? " checked" : ""}>${esc(name)}</label>`).join("")}</div>`,
       async (values, form) => {
         await api("/api/platform", {
           method: "PATCH",
@@ -1036,6 +1093,8 @@
             status: values.status,
             seatLimit: values.seatLimit ? Number(values.seatLimit) : null,
             planKey: values.planKey,
+            fileQuotaBytes: Number(values.fileQuotaMB) * 1048576,
+            trial: { enabled: values.trialEnabled === "1", startsAt: values.trialStart ? values.trialStart+":00.000Z" : null, endsAt: values.trialEnd ? values.trialEnd+":00.000Z" : null },
             moduleIds: new FormData(form).getAll("moduleIds"),
           },
         });
@@ -1059,7 +1118,7 @@
       panel(
         "Uitnodiging accepteren",
         "Je identiteit wordt gecontroleerd via je inlogaccount.",
-        `<div class="panel-body onboarding"><dl class="definition"><dt>Bedrijf</dt><dd>${esc(result.companyName)}</dd><dt>E-mailadres</dt><dd>${esc(invite.email)}</dd><dt>Rol</dt><dd>${esc(labels[invite.role] || invite.role)}</dd><dt>Geldig tot</dt><dd>${date(invite.expiresAt)}</dd></dl>${result.expired ? '<div class="banner warning">Deze uitnodiging is verlopen. Vraag je beheerder om een nieuwe uitnodiging.</div>' : button("Uitnodiging accepteren", "accept-invite")}</div>`,
+        `<div class="panel-body onboarding">${invite.personalMessage ? `<blockquote class="preformatted">${esc(invite.personalMessage)}</blockquote>` : ""}<dl class="definition"><dt>Bedrijf</dt><dd>${esc(result.companyName)}</dd><dt>E-mailadres</dt><dd>${esc(invite.email)}</dd><dt>Rol</dt><dd>${esc(labels[invite.role] || invite.role)}</dd><dt>Geldig tot</dt><dd>${date(invite.expiresAt)}</dd></dl>${result.expired ? '<div class="banner warning">Deze uitnodiging is verlopen. Vraag je beheerder om een nieuwe uitnodiging.</div>' : button("Uitnodiging accepteren", "accept-invite")}</div>`,
       );
     bindAction("accept-invite", async () => {
       await api("/api/invitations", {

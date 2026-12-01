@@ -12,12 +12,12 @@ await mkdir(path.join(out,'assets'),{recursive:true});
 await cp(path.join(root,'assets/website'),path.join(out,'assets/website'),{recursive:true});
 await cp(path.join(root,'assets/fonts'),path.join(out,'assets/fonts'),{recursive:true});
 await cp(path.join(root,'_headers'),path.join(out,'_headers'));
-await writeFile(path.join(out,'_routes.json'),JSON.stringify({version:1,include:['/api/billing/catalog','/api/billing/methods','/api/billing/webhook','/api/enquiries','/assets/website/product-demo.mp4'],exclude:[]},null,2)+'\n');
+await writeFile(path.join(out,'_routes.json'),JSON.stringify({version:1,include:['/api/auth-methods','/api/billing/catalog','/api/billing/methods','/api/billing/webhook','/api/enquiries','/assets/website/product-demo.mp4'],exclude:[]},null,2)+'\n');
 const origin=process.env.CWS_APP_ORIGIN||process.env.CWS_APP_URL;
 if(origin){
   const parsed=new URL(origin);
   if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=='/')throw new Error('Ongeldige app-origin.');
-  await writeFile(path.join(out,'_redirects'),['/app/* '+parsed.origin+'/app/:splat 302','/beheer/* '+parsed.origin+'/beheer/:splat 302','/uitnodiging/* '+parsed.origin+'/uitnodiging/:splat 302','/inloggen/* '+parsed.origin+'/beheer/:splat 302'].join('\n')+'\n');
+  await writeFile(path.join(out,'_redirects'),['/app/* '+parsed.origin+'/app/:splat 302','/beheer/* '+parsed.origin+'/beheer/:splat 302','/uitnodiging/* '+parsed.origin+'/uitnodiging/:splat 302'].join('\n')+'\n');
 }
 const files=[];
 async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true})){const absolute=path.join(dir,item.name);if(item.isDirectory())await walk(absolute);else files.push(path.relative(out,absolute).split(path.sep).join('/'));}}

@@ -166,9 +166,11 @@ export async function paymentMethods(db, env, planId, country='NL') {
 }
 export function orderView(row) {
   const plan=parseJson(row.plan_snapshot_json);
+  const previousPaymentReview=row.last_error_code==='PREVIOUS_PAYMENT_REVIEW_REQUIRED';
   return {id:row.id,status:row.status,fulfillmentStatus:row.fulfillment_status,mode:row.mode,amountCents:row.amount_cents,taxCents:row.tax_cents,totalCents:row.total_cents,currency:row.currency,
     planId:row.plan_id,planName:plan.name,interval:plan.interval,paymentType:plan.paymentType,createdAt:row.created_at,paidAt:row.paid_at,accessUntil:row.access_until,
-    checkoutUrl:['open','pending','creating'].includes(row.status)?row.checkout_url:null,refundedCents:row.refunded_cents,chargebackCents:row.chargeback_cents,lastErrorCode:row.last_error_code||null};
+    checkoutUrl:!previousPaymentReview&&!row.paid_at&&['open','pending','creating'].includes(row.status)?row.checkout_url:null,refundedCents:row.refunded_cents,chargebackCents:row.chargeback_cents,lastErrorCode:row.last_error_code||null,
+    attemptNo:Number(row.attempt_no)||1,resumable:!previousPaymentReview&&Boolean(row.payment_id)&&['failed','canceled','expired'].includes(row.status)&&row.sequence_type!=='recurring'&&!row.paid_at};
 }
 export function validateOrderId(value) {
   if(!ORDER_PATTERN.test(String(value||'')))throw httpError('Bestelling is ongeldig.',400,'ORDER_INVALID');return String(value);
@@ -220,7 +222,9 @@ export async function startCheckout(scope,env,body) {
   const method=cleanString(body.method,{max:40,pattern:/^[a-z][a-z0-9_]+$/,allowEmpty:false,field:'Betaalmethode'});
   const fingerprint=await hash(JSON.stringify({planId:view.id,billing,method,termsVersion:body.termsVersion,by:identity.email}));
   let order=await db.prepare('SELECT * FROM cws_billing_orders WHERE company_id=? AND mode=? AND request_key=?').bind(tenantId,runtime.mode,requestKey).first();
+  const currentResult=async()=>{const current=await getCompanyOrder(db,tenantId,order.id);return{ok:true,orderId:current.id,checkoutUrl:orderView(current).checkoutUrl,mode:current.mode,status:current.status};};
   if(order&&order.request_fingerprint!==fingerprint)throw httpError('Dit bestelkenmerk hoort bij andere gegevens.',409,'IDEMPOTENCY_CONFLICT');
+  if(order?.last_error_code==='PREVIOUS_PAYMENT_REVIEW_REQUIRED')throw httpError('Een eerdere betaalpoging vereist controle. Maak geen nieuwe betaling aan.',409,'PREVIOUS_PAYMENT_REVIEW_REQUIRED');
   if(order?.payment_id)return{ok:true,orderId:order.id,checkoutUrl:orderView(order).checkoutUrl,mode:order.mode,status:order.status};
   const activeSub=await db.prepare("SELECT * FROM cws_billing_subscriptions WHERE company_id=? AND mode=? AND status IN('pending','active','past_due','creating','suspended')").bind(tenantId,runtime.mode).first();
   const settling=await db.prepare("SELECT o.id FROM cws_billing_orders o LEFT JOIN cws_billing_subscriptions s ON s.first_order_id=o.id WHERE o.company_id=? AND o.mode=? AND o.sequence_type='first' AND o.status='paid' AND o.refunded_cents<o.total_cents AND o.chargeback_cents=0 AND (s.id IS NULL OR (s.canceled_at IS NULL AND s.status NOT IN('canceled','completed'))) LIMIT 1").bind(tenantId,runtime.mode).first();
@@ -239,26 +243,35 @@ export async function startCheckout(scope,env,body) {
     if(!order)order=await getCompanyOrder(db,tenantId,id);
   }
   const customerId=order.provider_customer_id||await customerFor(db,env,company,identity,billing,runtime.mode);
-  await db.prepare('UPDATE cws_billing_orders SET provider_customer_id=? WHERE id=?').bind(customerId,order.id).run();
+  const customerLinked=await db.prepare('UPDATE cws_billing_orders SET provider_customer_id=? WHERE id=? AND company_id=? AND attempt_no=? AND payment_id IS NULL').bind(customerId,order.id,tenantId,Number(order.attempt_no)||1).run();
+  if(!Number(customerLinked.meta?.changes??customerLinked.changes))return currentResult();
   const keyHash=await hash(env.MOLLIE_API_KEY);
   let payment=null;
   if(order.provider_attempted_at){
-    payment=await findProviderRecord(env,`customers/${customerId}/payments?limit=250`,'payments',p=>p.metadata?.cwsOrderId===order.id);
+    payment=await findProviderRecord(env,`customers/${customerId}/payments?limit=250`,'payments',p=>p.metadata?.cwsOrderId===order.id&&Number(p.metadata?.cwsAttemptNo||1)===Number(order.attempt_no||1));
     if(!payment&&(Date.now()-Date.parse(order.provider_attempted_at)>45*60*1000||order.provider_key_hash!==keyHash))throw httpError('Een eerdere betaalpoging moet eerst worden gecontroleerd. Er wordt geen tweede betaling aangemaakt.',409,'PAYMENT_REVIEW_REQUIRED');
   }
   if(!payment){
     const redirect=new URL('/beheer/',runtime.appOrigin);redirect.searchParams.set('tab','abonnement');redirect.searchParams.set('orderId',order.id);
     const webhook=new URL('/api/billing/webhook',runtime.publicOrigin);webhook.searchParams.set('token',await webhookToken(env));
     const plan=parseJson(order.plan_snapshot_json);
-    await db.prepare('UPDATE cws_billing_orders SET provider_attempted_at=COALESCE(provider_attempted_at,?),provider_key_hash=COALESCE(provider_key_hash,?) WHERE id=?').bind(now(),keyHash,order.id).run();
-    try{payment=await mollie(env,'payments',{method:'POST',idempotencyKey:'cws-checkout-'+order.id,body:{amount:{currency:order.currency,value:money(order.total_cents)},description:`CWS ${plan.name} ${order.id.slice(0,8)}`,method:order.method,customerId,sequenceType:order.sequence_type,redirectUrl:redirect.href,webhookUrl:webhook.href,locale:'nl_NL',billingAddress:{organizationName:billing.name,streetAndNumber:billing.addressLine,postalCode:billing.postalCode,city:billing.city,country:billing.country,email:billing.email},metadata:{cwsOrderId:order.id,cwsCompanyId:tenantId}}});}
-    catch(error){await db.prepare('UPDATE cws_billing_orders SET last_error_code=?,updated_at=? WHERE id=?').bind(error.code||'PAYMENT_PROVIDER_UNAVAILABLE',now(),order.id).run();throw error;}
+    const claimed=await db.prepare("UPDATE cws_billing_orders SET provider_attempted_at=COALESCE(provider_attempted_at,?),provider_key_hash=COALESCE(provider_key_hash,?) WHERE id=? AND company_id=? AND attempt_no=? AND payment_id IS NULL AND (last_error_code IS NULL OR last_error_code<>'PREVIOUS_PAYMENT_REVIEW_REQUIRED')").bind(now(),keyHash,order.id,tenantId,Number(order.attempt_no)||1).run();
+    if(!Number(claimed.meta?.changes??claimed.changes))return currentResult();
+    try{payment=await mollie(env,'payments',{method:'POST',idempotencyKey:'cws-checkout-'+order.id+(Number(order.attempt_no)>1?'-a'+order.attempt_no:''),body:{amount:{currency:order.currency,value:money(order.total_cents)},description:`CWS ${plan.name} ${order.id.slice(0,8)}`,method:order.method,customerId,sequenceType:order.sequence_type,redirectUrl:redirect.href,webhookUrl:webhook.href,locale:'nl_NL',billingAddress:{organizationName:billing.name,streetAndNumber:billing.addressLine,postalCode:billing.postalCode,city:billing.city,country:billing.country,email:billing.email},metadata:{cwsOrderId:order.id,cwsCompanyId:tenantId,cwsAttemptNo:Number(order.attempt_no)||1}}});}
+    catch(error){await db.prepare("UPDATE cws_billing_orders SET last_error_code=?,updated_at=? WHERE id=? AND attempt_no=? AND payment_id IS NULL AND (last_error_code IS NULL OR last_error_code<>'PREVIOUS_PAYMENT_REVIEW_REQUIRED')").bind(error.code||'PAYMENT_PROVIDER_UNAVAILABLE',now(),order.id,Number(order.attempt_no)||1).run();throw error;}
   }
   validProviderId(payment.id,'tr');
-  if(payment.amount?.currency!==order.currency||cents(payment.amount?.value)!==order.total_cents||payment.metadata?.cwsOrderId!==order.id||payment.customerId!==customerId||payment.mode!==runtime.mode)throw httpError('Betaalgegevens komen niet overeen met de bestelling.',502,'PAYMENT_MISMATCH');
+  if(payment.amount?.currency!==order.currency||cents(payment.amount?.value)!==order.total_cents||payment.metadata?.cwsOrderId!==order.id||Number(payment.metadata?.cwsAttemptNo||1)!==Number(order.attempt_no||1)||payment.customerId!==customerId||payment.mode!==runtime.mode)throw httpError('Betaalgegevens komen niet overeen met de bestelling.',502,'PAYMENT_MISMATCH');
+  if(!['open','pending','authorized','paid','canceled','expired','failed'].includes(payment.status))throw httpError('Onbekende betaalstatus.',502,'PAYMENT_STATUS_INVALID');
   const url=payment._links?.checkout?.href?checkoutUrl(payment._links.checkout.href):null;
   if(!url&&!TERMINAL_PAYMENT_STATUSES.has(payment.status))throw httpError('Betaallink ontbreekt.',502,'CHECKOUT_URL_INVALID');
-  await db.prepare('UPDATE cws_billing_orders SET payment_id=?,status=?,checkout_url=?,last_error_code=NULL,updated_at=? WHERE id=? AND (payment_id IS NULL OR payment_id=?)').bind(payment.id,payment.status||'open',url,now(),order.id,payment.id).run();
-  return{ok:true,orderId:order.id,checkoutUrl:url,mode:runtime.mode,status:payment.status||'open'};
+  await db.prepare(`UPDATE cws_billing_orders SET payment_id=?,
+    status=CASE WHEN paid_at IS NOT NULL OR status='paid' OR ?='paid' THEN 'paid' WHEN status IN('failed','canceled','expired') THEN status ELSE ? END,
+    checkout_url=?,last_error_code=CASE WHEN last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED' THEN last_error_code ELSE NULL END,updated_at=?
+    WHERE id=? AND company_id=? AND mode=? AND attempt_no=? AND (payment_id IS NULL OR payment_id=?)`)
+    .bind(payment.id,payment.status,payment.status,url,now(),order.id,tenantId,runtime.mode,Number(order.attempt_no)||1,payment.id).run();
+  // Read the order after the guarded write. A webhook or a resumed attempt may
+  // have won the race; never return an obsolete checkout link from its response.
+  return currentResult();
 }
 export async function readBillingBody(request){return readJsonBody(request,32000);}

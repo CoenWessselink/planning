@@ -6,9 +6,9 @@ import { requireCompanyContext,memberView,memberError,COMPANY_ROLES,parseJson } 
 
 export async function listCompanyUsers(db,tenantId) {
   if(tenantId==='internal') {
-    const users=await db.prepare('SELECT email,display_name,role,active,created_at FROM app_users ORDER BY created_at,email').all();
+    const users=await db.prepare("SELECT u.email,u.display_name,u.role,u.active,u.created_at,m.last_seen_at FROM app_users u LEFT JOIN cws_memberships m ON m.company_id='internal' AND lower(m.email)=lower(u.email) ORDER BY u.created_at,u.email").all();
     const scopes=await db.prepare('SELECT user_email,department_id FROM app_user_departments ORDER BY department_id').all();
-    return (users.results||[]).map(u=>({...u,displayName:u.display_name,active:Boolean(Number(u.active)),departmentIds:(scopes.results||[]).filter(s=>s.user_email.toLowerCase()===u.email.toLowerCase()).map(s=>s.department_id)}));
+    return (users.results||[]).map(u=>({...u,displayName:u.display_name,active:Boolean(Number(u.active)),lastSeenAt:u.last_seen_at||null,departmentIds:(scopes.results||[]).filter(s=>s.user_email.toLowerCase()===u.email.toLowerCase()).map(s=>s.department_id)}));
   }
   const rows=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? ORDER BY created_at,email').bind(tenantId).all();
   return (rows.results||[]).map(memberView);
@@ -33,11 +33,7 @@ export async function onRequestGet(context) {
   try {const {db,tenantId}=await requireCompanyContext(context,{admin:true,allowInactive:true});return json({ok:true,companyId:tenantId,users:await listCompanyUsers(db,tenantId)});}
   catch(e){return errorResponse(e);}
 }
-export async function onRequestPut(context) {
-  try {
-    assertSameOrigin(context.request,context.env||{});
-    const {db,identity,tenantId}=await requireCompanyContext(context,{admin:true,requireExpectedCompany:true});
-    const body=await readJsonBody(context.request,16000);
+export async function updateCompanyMember(db,tenantId,actorEmail,body) {
     const email=normalizeEmail(body.email);
     let existing=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(tenantId,email).first();
     if(tenantId==='internal') {
@@ -55,7 +51,15 @@ export async function onRequestPut(context) {
       ON CONFLICT(company_id,email) DO UPDATE SET display_name=excluded.display_name,role=excluded.role,active=excluded.active,department_ids_json=excluded.department_ids_json,updated_at=CURRENT_TIMESTAMP`)
       .bind(tenantId,u.email,u.displayName,u.role,u.active,JSON.stringify(u.departmentIds)));
     try{await db.batch(statements);}catch(e){throw memberError(e);}
-    await writeAudit(db,identity.email,existing?'user_updated':'user_created',{targetEmail:u.email,role:u.role,departmentIds:u.departmentIds,active:Boolean(u.active)},'app_user',u.email);
+    await writeAudit(db,actorEmail,existing?'user_updated':'user_created',{targetEmail:u.email,role:u.role,departmentIds:u.departmentIds,active:Boolean(u.active),changes:{role:{old:existing?.role||null,new:u.role},active:{old:existing?Boolean(Number(existing.active)):null,new:Boolean(u.active)}}},'app_user',u.email);
+    return u;
+}
+export async function onRequestPut(context) {
+  try {
+    assertSameOrigin(context.request,context.env||{});
+    const {db,identity,tenantId}=await requireCompanyContext(context,{admin:true,requireExpectedCompany:true});
+    const body=await readJsonBody(context.request,16000);
+    const u=await updateCompanyMember(db,tenantId,identity.email,body);
     return json({ok:true,user:{...u,active:Boolean(u.active)}});
   }catch(e){return errorResponse(e);}
 }

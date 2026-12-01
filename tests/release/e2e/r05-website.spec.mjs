@@ -56,15 +56,23 @@ test('R05 desktop visitor can move 40 hours, see both capacity consequences and 
   await expect(example).toContainText('24 uur te veel');
   await expect(example).toContainText('224 uur gepland');
   await expect(example).toContainText('184 uur · 92%');
+  await expect(example.locator('[data-task="Afwerking"] time')).toHaveText(['11-12','11-12']);
   await page.getByRole('button',{name:'Verschuif 40 productie-uren',exact:true}).click();
   await expect(example).toContainText('16 uur ruimte');
   await expect(example).toContainText('184 uur gepland');
   await expect(example).toContainText('224 uur · 112%');
-  await expect(example.locator('[aria-live]')).toContainText('Het knelpunt is verplaatst naar week 51.');
+  await expect(example.locator('[data-task="Afwerking"] time')).toHaveText(['14-12','14-12']);
+  await expect(example.locator('[data-task="Transport"] time')).toHaveText(['15-12','15-12']);
+  await expect(example.locator('[data-task="Staal monteren"] time')).toHaveText(['16-12','21-12']);
+  await expect(example.locator('[data-task="Fabricage staal"] time')).toHaveText(['07-12','10-12']);
+  await expect(example.locator('.preview-heading')).toContainText('344 uur');
+  await expect(example.locator('[data-demo-live][aria-live]')).toContainText('Het knelpunt is verplaatst naar week 51.');
   await page.getByRole('button',{name:'Zet de voorbeeldplanning terug',exact:true}).click();
   await expect(example).toContainText('224 uur gepland');
   await expect(example).toContainText('184 uur · 92%');
-  await expect(example.locator('[aria-live]')).toContainText('Een verplaatsing verandert de verdeling, niet de totale hoeveelheid werk.');
+  await expect(example.locator('[data-task="Afwerking"] time')).toHaveText(['11-12','11-12']);
+  await expect(example.locator('[data-task="Staal monteren"] time')).toHaveText(['15-12','18-12']);
+  await expect(example.locator('[data-demo-live][aria-live]')).toContainText('Een verplaatsing verandert de verdeling, niet de totale hoeveelheid werk.');
 });
 
 for (const width of [360,390]) {
@@ -183,6 +191,10 @@ test('R05 contact validation prevents empty/invalid submissions and confirms onl
   await expect(page.getByRole('textbox',{name:'E-mailadres *',exact:true})).toBeFocused();
   expect(sent).toHaveLength(0);
   await page.getByRole('textbox',{name:'E-mailadres *',exact:true}).fill(tag+'@cws.test');
+  await submit.click();
+  await expect(page.locator('input[name=contactConsent]')).toBeFocused();
+  expect(sent).toHaveLength(0);
+  await page.locator('input[name=contactConsent]').check();
   const received = responseFor(page,'/api/enquiries','POST');
   await submit.click();
   const response = await received;
@@ -212,7 +224,7 @@ test('R05 unconfigured tariffs and checkout remain closed and show information i
   await expect(page).toHaveURL(/\/contact\/\?interest=tarieven$/);
   await expect(page.getByRole('combobox',{name:'Waar gaat uw vraag over?',exact:true})).toHaveValue('tarieven');
   await page.goto('/betalen/');
-  await expect(page.getByRole('button',{name:'Verder naar betalen',exact:true})).toBeHidden();
+  await expect(page.getByRole('button',{name:'Verder naar controleren',exact:true})).toBeHidden();
   await expect(page.locator('[data-checkout-message]')).toContainText(/nog niet beschikbaar|Kies of maak eerst de bedrijfsomgeving/);
   await page.goto('/betalen/status/');
   await expect(page.getByRole('heading',{level:1})).toHaveText('Geen bestelling geselecteerd');

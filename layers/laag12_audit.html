@@ -5,9 +5,9 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>CWS – Audit log</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261201-r05"/>
-<link rel="stylesheet" href="../css/r02.css?v=20261201-r05">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r05">
+  <link rel="stylesheet" href="../css/theme.css?v=20261201-r06"/>
+<link rel="stylesheet" href="../css/r02.css?v=20261201-r06">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r06">
 <style>
   .audit-page .header{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .audit-source{margin:8px 0 14px;color:#526b86}
@@ -22,8 +22,9 @@
   .audit-details dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:7px 12px;margin:0 0 14px}
   .audit-details dt{font-weight:700;color:#526b86}.audit-details dd{margin:0;overflow-wrap:anywhere}
   .audit-metadata{margin:0;padding:12px;border:1px solid #d5e0eb;border-radius:4px;background:#f8fafc;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:360px;font:12px/1.5 ui-monospace,Consolas,monospace}
+  .audit-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:14px 0}.audit-filters label{display:grid;gap:5px;font-size:14px}.audit-filters input,.audit-filters select{min-height:38px}.audit-diff-wrap{overflow:auto;margin:12px 0}.audit-diff{width:100%;border-collapse:collapse;table-layout:fixed}.audit-diff th,.audit-diff td{text-align:left;padding:10px;border:1px solid #d5e0eb;vertical-align:top;overflow-wrap:anywhere}.audit-diff th{background:#edf3fb}.audit-diff td:nth-child(2){background:#fff8f5}.audit-diff td:nth-child(3){background:#f2faf6}
 </style>
-<script src="../js/core/company_frame.js?v=20261201-r05"></script>
+<script src="../js/core/company_frame.js?v=20261201-r06"></script>
 </head>
 <body class="r02-workflow">
 <div class="page audit-page">
@@ -31,6 +32,7 @@
     <h1>Audit log</h1>
     <button class="btn" id="refresh">Vernieuwen</button>
   </div>
+  <div class="audit-filters" aria-label="Auditfilters"><label>Zoek gebruiker, project of handeling<input class="input" id="auditQuery" type="search"></label><label>Vanaf<input class="input" id="auditFrom" type="date"></label><label>Tot en met<input class="input" id="auditTo" type="date"></label><label>Handeling<select class="input" id="auditAction"><option value="">Alle handelingen</option></select></label><button class="btn" id="auditFilter">Toepassen</button><button class="btn" id="auditExport">Export overzicht</button></div>
   <p class="audit-source" id="auditSource" role="status">Auditlog laden…</p>
   <div class="audit-table-wrap">
     <table class="audit-table">
@@ -43,9 +45,12 @@
       <tbody id="rows"></tbody>
     </table>
   </div>
+  <button class="btn" id="auditMore" hidden>Meer gebeurtenissen laden</button>
   <section class="audit-details" id="auditDetail" aria-labelledby="auditDetailTitle" hidden>
     <h2 id="auditDetailTitle">Details van de geselecteerde logregel</h2>
     <dl id="auditDetailFields"></dl>
+    <div id="auditChanges" class="audit-diff-wrap"></div>
+    <button class="btn" id="auditOpenTarget" hidden>Open taak</button>
     <pre class="audit-metadata" id="auditMetadata" tabindex="0" aria-label="Volledige oorspronkelijke metadata"></pre>
   </section>
 </div>
@@ -54,66 +59,10 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r05"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r06"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201-r05"></script>
-<script>
-const actionLabels={state_saved:"Planning opgeslagen",project_updated:"Project gewijzigd",project_deleted:"Project verwijderd",project_restored:"Project hersteld",gantt_task_moved:"Taak verschoven",print_a3:"Afdruk gemaakt",projectoverview_progress:"Voortgang bijgewerkt",projectoverview_note:"Projectnotitie gewijzigd"};
-const text=value=>value===undefined||value===null||value===""?"—":String(value);
-function metadataText(value){if(typeof value==="string")return value;try{return JSON.stringify(value??{},null,2);}catch(_){return String(value);}}
-function actionLabel(row){const event=row.action==="client_event"&&row.meta&&typeof row.meta==="object"?row.meta.event:row.action;return actionLabels[event]||text(event);}
-function timestamp(value){
-  const raw=String(value||""),iso=/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw)?raw.replace(" ","T")+"Z":raw,d=new Date(iso);
-  return Number.isFinite(d.getTime())?d.toLocaleString("nl-NL"):text(value);
-}
-function selectRow(row,tr,reveal=false){
-  document.querySelectorAll("#rows tr").forEach(el=>el.classList.toggle("selected",el===tr));
-  const fields=document.getElementById("auditDetailFields");fields.replaceChildren();
-  for(const [label,value] of [["Tijd",timestamp(row.ts)],["Gebruiker",row.user],["Rol",row.role],["Actie",actionLabel(row)],["Oorspronkelijke actie",row.action]]){
-    const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=text(value);fields.append(dt,dd);
-  }
-  document.getElementById("auditMetadata").textContent=metadataText(row.meta);
-  const detail=document.getElementById("auditDetail");detail.hidden=false;
-  if(reveal)detail.scrollIntoView({block:"nearest"});
-}
-async function render(){
-  const rows=document.getElementById("rows"),source=document.getElementById("auditSource"),refresh=document.getElementById("refresh");
-  refresh.disabled=true;rows.replaceChildren();document.getElementById("auditDetail").hidden=true;
-  let log=Array.isArray(CWS.getState().auditLog)?CWS.getState().auditLog.slice().reverse():[];
-  source.textContent="Bron: lokale auditlog.";
-  if(CWS.storageStatus?.mode === "api"){
-    try{
-      const response = await fetch("/api/audit", { headers:{ "Accept":"application/json" } });
-      const data = await response.json();
-      if(response.ok && data.ok && Array.isArray(data.items)){
-        log = data.items.map(item => ({
-          ts:item.created_at,
-          user:item.actor_email,
-          role:item.role||"",
-          action:item.action,
-          meta:item.metadata
-        }));
-        source.textContent="Bron: serveraudit. Een ontbrekende rol wordt als — weergegeven.";
-      }else source.textContent="Bron: lokale auditlog. De serveraudit kon niet worden geladen.";
-    }catch(_){source.textContent="Bron: lokale auditlog. De serveraudit kon niet worden geladen.";}
-  }
-  log.forEach(r=>{
-    const tr=document.createElement("tr");
-    for(const value of [timestamp(r.ts),r.user,r.role,actionLabel(r)]){const td=document.createElement("td");td.textContent=text(value);tr.appendChild(td);}
-    const details=document.createElement("td"),preview=document.createElement("div"),button=document.createElement("button");
-    preview.className="audit-preview";preview.textContent=metadataText(r.meta);
-    button.className="btn";button.textContent="Details bekijken";button.type="button";
-    button.setAttribute("aria-label","Details van "+actionLabel(r));button.addEventListener("click",event=>{event.stopPropagation();selectRow(r,tr,true);});
-    details.append(preview,button);tr.appendChild(details);tr.addEventListener("click",()=>selectRow(r,tr,true));
-    rows.appendChild(tr);
-    if(rows.children.length===1)selectRow(r,tr);
-  });
-  if(!log.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent="Er zijn nog geen auditregels beschikbaar.";tr.appendChild(td);rows.appendChild(tr);}
-  refresh.disabled=false;
-}
-document.getElementById("refresh").addEventListener("click",render);
-render();
-</script>
+<script src="../js/core/ui.js?v=20261201-r06"></script>
+<script src="../js/core/audit_history.js?v=20261201-r06"></script>
 </body>
 </html>
