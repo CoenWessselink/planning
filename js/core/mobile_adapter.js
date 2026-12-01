@@ -31,13 +31,13 @@ const CWS_MobileAdapter = (() => {
   }
 
   function ensureStylesheet(doc) {
-    if (!doc?.head) return;
+    if (!doc?.head || /^about:(?:blank|srcdoc)(?:[?#]|$)/.test(String(doc.URL || ""))) return;
     RESPONSIVE_STYLESHEETS.forEach(sheet => {
       const selector = `link[data-cws-${sheet.marker}-stylesheet="true"]`;
       if (doc.querySelector(selector) || doc.querySelector('link[href*="css/r02.css"]')) return;
       const link = doc.createElement("link");
       link.rel = "stylesheet";
-      link.href = new URL(sheet.href, window.location.href).href;
+      link.href = new URL(sheet.href, document.baseURI).href;
       link.dataset[`cws${sheet.marker.toUpperCase()}Stylesheet`] = "true";
       link.dataset[sheet.attr] = "true";
       doc.head.appendChild(link);

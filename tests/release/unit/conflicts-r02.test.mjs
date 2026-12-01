@@ -90,3 +90,27 @@ test('resource references cannot duplicate capacity demand and checking never mu
   assert.equal(M.sourceRows(st).reduce((n,r)=>n+r.hours,0),8);const before=JSON.stringify(st),first=plain(CP.conflicts(st)),second=plain(CP.conflicts(st));
   assert.equal(first.some(c=>c.type==='OVER_CAPACITY'),false);assert.deepEqual(first,second);assert.equal(JSON.stringify(st),before);
 });
+
+test('one conflict calculation reuses department aliases across dates and rereads changed availability',()=>{
+  const st=fixture(),days=['2026-12-01','2026-12-02','2026-12-03'];
+  st.settings.tables.departments.push({id:'A',name:'Assembly'});
+  st.settings.tables.employees.push({id:'R2',name:'Ali',dept:'A',active:true,daily:6});
+  st.planningAssignments=days.flatMap(date=>[
+    assignment('steel_'+date,{date,departmentId:'D',hours:10}),
+    assignment('assembly_'+date,{date,departmentId:'Assembly',employeeIds:['R2'],hours:10})
+  ]);
+  const expected=days.flatMap(date=>[['Steel',8],['Assembly',6]].map(([departmentId,availableHours])=>({
+    type:'OVER_CAPACITY',projectId:'',task:'Capaciteit',departmentId,date,severity:'Hoog',
+    cause:`10u gepland / ${availableHours}u beschikbaar`,suggestion:'Open capaciteit en bekijk welke taken kunnen verschuiven.',
+    assignmentId:'',taskId:'',plannedHours:10,availableHours
+  })));
+  const original=M.departments;let departmentReads=0;
+  M.departments=(...args)=>{departmentReads++;return original(...args);};
+  try{
+    assert.deepEqual(plain(CP.conflicts(st)),expected);
+    assert.equal(departmentReads,1,'date/department demand buckets must share the same alias derivation');
+    st.capacity={availabilityOverrides:{Steel:{'2026-12-01':{hours:12}}}};
+    assert.deepEqual(plain(CP.conflicts(st)),expected.filter(item=>item.date!=='2026-12-01'||item.departmentId!=='Steel'));
+    assert.equal(departmentReads,2,'a fresh calculation must read current department state again');
+  }finally{M.departments=original;}
+});

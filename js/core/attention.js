@@ -137,8 +137,8 @@ window.CWS = window.CWS || {};
     if(departments.length)return departments.reduce((sum,h)=>sum+Math.max(0,Number(h)||0),0);
     return taskItems(st,projectId).reduce((sum,t)=>sum+Math.max(0,Number(t.row.hoursNeeded??t.row.hours??t.row.manualHours)||0),0);
   }
-  function healthForProject(st, projectId){
-    const p=st.projects?.byId?.[projectId]||{}; const s=progressSummary(st,projectId); const items=attentionItems(st).filter(i=>i.projectId===projectId);
+  function healthForProject(st, projectId, allItems){
+    const p=st.projects?.byId?.[projectId]||{}; const s=progressSummary(st,projectId); const items=(Array.isArray(allItems)?allItems:attentionItems(st)).filter(i=>i.projectId===projectId);
     let severity='green', label='Op schema';
     if(s.status==='Gereed' || s.pct>=100){ severity='gray'; label='Afgerond'; }
     else if(!s.tasks.length){ severity='blue'; label='Voorbereiding'; }
@@ -147,7 +147,8 @@ window.CWS = window.CWS || {};
     return { projectId, project:p, pct:s.pct, status:s.status, severity, label, reasons:items, latestFeedback:s.latestFeedback, taskCount:s.tasks.length, planningComplete:s.tasks.length>0 && !items.some(i=>['project_no_gantt','task_no_dept'].includes(i.type)) };
   }
   function dashboard(st){
-    const items=attentionItems(st); const projects=projectList(st); const health=projects.map(p=>healthForProject(st,p.id));
+    // Reuse this render's assessment; never cache mutable planning across renders.
+    const items=attentionItems(st); const projects=projectList(st); const health=projects.map(p=>healthForProject(st,p.id,items));
     return {
       items, health,
       counters:{
