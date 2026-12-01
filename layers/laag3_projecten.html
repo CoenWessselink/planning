@@ -188,7 +188,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script>
@@ -209,7 +209,7 @@ var CWS = window.CWS;</script>
 })();
 </script>
 <script src="../js/core/permissions.js"></script>
-<script src="../js/core/ui.js"></script>
+<script src="../js/core/ui.js?v=20261201b"></script>
 <script>
   // Projecturen per afdeling (prompt: enige bron voor benodigde uren richting Gantt/Capaciteit)
   function ensureDeptHoursRows(){
@@ -234,7 +234,7 @@ var CWS = window.CWS;</script>
           byProj[pid] = byProj[pid] || { total:0, byDept:{} };
           const v = Number.isFinite(h) ? Math.max(0,h) : 0;
           byProj[pid].total += v;
-          if(deptId) byProj[pid].byDept[deptId] = v;
+          if(deptId) byProj[pid].byDept[deptId] = (byProj[pid].byDept[deptId] || 0) + v;
         });
         // Write totals back into projects (needHours + deptHours map)
         (s.projects?.order||[]).forEach(pid=>{
@@ -302,25 +302,6 @@ var CWS = window.CWS;</script>
   if(__deptBtn){
     __deptBtn.addEventListener('click', ()=>{
       ensureDeptHoursRows();
-      // Ensure departments exist; fallback to known departments list if missing
-      try{
-        const st=CWS.getState();
-        if(!st.departments){
-          // Derive departments from resources if departments module not present
-          const depts=[...new Set((st.resources?.order||[]).map(id=>st.resources.byId[id]?.dept).filter(Boolean))];
-          if(depts.length){
-            CWS.setState(s=>{
-              s.departments = s.departments || { byId:{}, order:[] };
-              depts.forEach((name,i)=>{
-                const id = String(name);
-                if(!s.departments.byId[id]){ s.departments.byId[id]={ id, name }; s.departments.order.push(id); }
-              });
-              return s;
-            });
-          }
-        }
-      }catch(_){ }
-
       const st=CWS.getState();
       const projOpts=(st.projects?.order||[]).map(id=>({id, label:(st.projects.byId[id]?.nr||id)+" — "+(st.projects.byId[id]?.name||'')}));
       const deptOpts=getDeptList(st).map(d=>({id:d.id, label:d.name||d.id}));
@@ -372,41 +353,10 @@ var CWS = window.CWS;</script>
     }
   }
 
-  // Afdelingen komen uit Instellingen → Afdelingen en worden samengevoegd met legacy/import/Gantt bronnen.
-  // Belangrijk: nieuwe afdeling = direct nieuwe projecturen-kolom + veld in Project wijzigen.
+  // Only the active Settings registry supplies new department choices/columns.
+  // Historical hours retain their original reference outside this active list.
   function getDeptList(st){
-    const out=[];
-    const seen=new Set();
-    const norm=(v)=>String(v??'').trim().toLowerCase().replace(/\s+/g,' ');
-    const active=(v)=>{
-      if(v===undefined || v===null || v==='') return true;
-      if(v===false) return false;
-      const s=String(v).trim().toLowerCase();
-      return !(s==='false'||s==='nee'||s==='no'||s==='0'||s==='uit'||s==='inactive');
-    };
-    const add=(raw, preferredId)=>{
-      if(!raw) return;
-      if(!active(raw.active ?? raw.actief ?? raw.Actief ?? raw.enabled)) return;
-      const name=(raw.name ?? raw.afdeling ?? raw.Naam ?? raw.Afdeling ?? raw.dept ?? raw.department ?? raw.id ?? raw.code ?? '').toString().trim();
-      const code=(raw.code ?? raw.Code ?? '').toString().trim();
-      const display=name || code;
-      if(!display) return;
-      const key=norm(display);
-      if(seen.has(key)) return;
-      seen.add(key);
-      out.push({ id:String(preferredId || raw.id || display), name:display, code, active:true });
-    };
-
-    (Array.isArray(st?.settings?.tables?.departments) ? st.settings.tables.departments : []).forEach(r=>add(r));
-    (Array.isArray(st?.settings?.tables?.afdelingen) ? st.settings.tables.afdelingen : []).forEach(r=>add(r));
-    (st?.departments?.order||[]).forEach(id=>add({ id, ...(st.departments?.byId?.[id]||{}), name:(st.departments?.byId?.[id]?.name||id) }, id));
-    (st?.resources?.order||[]).forEach(id=>{ const r=st.resources?.byId?.[id]; if(r?.dept) add({name:r.dept}); });
-    (Array.isArray(st?.settings?.tables?.employees) ? st.settings.tables.employees : []).forEach(e=>{ if(e?.dept) add({name:e.dept}); });
-    (Array.isArray(st?.projects?.deptHours) ? st.projects.deptHours : []).forEach(r=>{ if(r?.deptId) add({id:r.deptId,name:r.deptId}, r.deptId); });
-    Object.values(st?.gantt?.hoursByDay||{}).forEach(byDept=>Object.keys(byDept||{}).forEach(name=>add({name})));
-    Object.values(st?.tasks?.byProject||{}).forEach(model=>(model?.phases||[]).forEach(ph=>{ if(ph?.name) add({name:ph.name}); }));
-
-    return out;
+    return CWS.departments?.list?.(st) || [];
   }
 
   function projectTableColumns(st, depts){
@@ -477,17 +427,31 @@ var CWS = window.CWS;</script>
       CWS.setState(s=>{
         s.projects = s.projects || { byId:{}, order:[] };
         s.projects.deptHours = Array.isArray(s.projects.deptHours) ? s.projects.deptHours : [];
-        // remove existing rows for project
-        s.projects.deptHours = s.projects.deptHours.filter(r=>String(r.projectId||r.project||'').trim()!==String(projectId));
-        Object.keys(deptHoursMap||{}).forEach(deptId=>{
+        Object.entries(deptHoursMap || {}).forEach(([deptId, value])=>{
+          if(CWS.departments?.resolve?.(deptId, s)) return;
+          const exists = s.projects.deptHours.some(r=>String(r.projectId||r.project||'').trim()===String(projectId) && String(r.deptId||r.dept||r.department||'').trim()===deptId);
+          const hours = Number(String(value??0).replace(',', '.'));
+          if(!exists && Number.isFinite(hours)) s.projects.deptHours.push({ projectId:String(projectId), deptId, hours:Math.max(0,hours), note:'' });
+        });
+        // Update only active department keys. Retired/unknown rows, notes and
+        // source references remain intact when another project field changes.
+        getDeptList(s).forEach(dept=>{
+          const deptId = String(dept.id);
+          if(!Object.prototype.hasOwnProperty.call(deptHoursMap || {}, deptId)) return;
           const h = Number(String(deptHoursMap[deptId]??0).replace(',', '.'));
           if(!Number.isFinite(h)) return;
-          s.projects.deptHours.push({ projectId:String(projectId), deptId:String(deptId), hours: Math.max(0,h), note:'' });
+          const matches = s.projects.deptHours.filter(r=>String(r.projectId||r.project||'').trim()===String(projectId) && CWS.departments.resolve(r.deptId||r.dept||r.department||'', s)===deptId);
+          const total = matches.reduce((sum,row)=>sum + Math.max(0,Number(row.hours)||0),0);
+          if(matches.length && Math.abs(total-Math.max(0,h))<0.000001) return;
+          if(matches.length > 1) throw new Error(`Afdeling ${dept.name || deptId} heeft meerdere urenregels. Wijzig deze afzonderlijk via Uren per afdeling.`);
+          if(matches.length) matches[0].hours = Math.max(0,h);
+          else s.projects.deptHours.push({ projectId:String(projectId), deptId, hours:Math.max(0,h), note:'' });
         });
         return s;
       });
       recalcNeedHoursFromDeptRows();
-    }catch(_){ }
+      return true;
+    }catch(error){ recalcNeedHoursFromDeptRows(); UI.toast(error.message || 'Uren konden niet worden bijgewerkt.'); return false; }
   }
 
   let __editProjectId = null;
@@ -546,7 +510,9 @@ function bindNP(){
 
       const nr = document.getElementById("npNr").value.trim() || ("P-" + Math.floor(1000 + Math.random()*9000));
       const id = (__editProjectId || nr);
-      const deptHours = {};
+      // Editing the visible active fields must not erase hours associated with
+      // a removed department. Those remain part of the project's total.
+      const deptHours = { ...(st.projects?.byId?.[id]?.deptHours || {}) };
       document.querySelectorAll('#npDeptHours input[data-dept-id]').forEach(inp=>{
         const deptId = inp.dataset.deptId;
         const v = Number(String(inp.value||'0').replace(',', '.'));
@@ -571,11 +537,11 @@ function bindNP(){
         return s;
       });
       const __wasEdit = !!__editProjectId;
-      syncDeptHoursRowsForProject(id, deptHours);
+      const hoursSynced = syncDeptHoursRowsForProject(id, deptHours);
       openNP(false);
       __editProjectId = null;
       CWS.audit(__wasEdit ? "project_updated" : "project_created");
-      UI.toast(__wasEdit ? "Project bijgewerkt" : "Project toegevoegd");
+      UI.toast(hoursSynced ? (__wasEdit ? "Project bijgewerkt" : "Project toegevoegd") : "Project bijgewerkt; dubbele urenregels zijn ongewijzigd. Controleer Uren per afdeling.");
       render();
     };
   }

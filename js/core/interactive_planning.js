@@ -72,17 +72,21 @@
     });
   }
   function departments(st = state()){
-    const seen = new Map();
-    const add = value => {
-      const name = String(value || "").trim();
-      if(name && !seen.has(norm(name))) seen.set(norm(name), name);
-    };
-    (st.departments?.order || []).forEach(id => add(st.departments?.byId?.[id]?.name || id));
-    (Array.isArray(st.settings?.tables?.departments) ? st.settings.tables.departments : []).forEach(row => add(row.name || row.id || row.dept));
-    resources(st).forEach(row => add(row.dept));
-    (Array.isArray(st.projects?.deptHours) ? st.projects.deptHours : []).forEach(row => add(row.deptId || row.dept || row.department));
-    Object.values(st.gantt?.hoursByDay || {}).forEach(byDept => Object.keys(byDept || {}).forEach(add));
-    return Array.from(seen.values()).sort((a, b) => a.localeCompare(b, "nl"));
+    return (cws()?.departments?.list?.(st) || []).map(row=>row.id || row.name);
+  }
+  function departmentLabel(value, st = state()){
+    return cws()?.departments?.label?.(value, st) || String(value || "");
+  }
+  function reportDepartments(st = state()){
+    // Historical demand remains visible, without becoming a selectable master.
+    const values = new Map();
+    const add = value=>{ const text=String(value || "").trim(); if(text && !values.has(norm(text))) values.set(norm(text),text); };
+    departments(st).forEach(add);
+    resources(st).forEach(row=>add(row.dept));
+    (st.projects?.deptHours || []).forEach(row=>add(row.deptId||row.dept||row.department));
+    Object.values(st.gantt?.hoursByDay || {}).forEach(byDept=>Object.keys(byDept || {}).forEach(add));
+    (st.planningAssignments || []).forEach(row=>add(row.departmentId));
+    return [...values.values()].sort((a,b)=>a.localeCompare(b,"nl"));
   }
   function projectName(projectId, st = state()){
     const p = st.projects?.byId?.[projectId] || {};
@@ -164,7 +168,7 @@
           const start = String(schedule.start || row.start || "").slice(0, 10);
           const end = String(schedule.end || row.end || start).slice(0, 10);
           if(!/^\d{4}-\d{2}-\d{2}$/.test(start)) return;
-          const dept = row.department || row.dept || departments(st)[0] || "";
+          const dept = row.department || row.dept || "";
           const days = [];
           let cursor = new Date(`${start}T00:00:00Z`);
           const last = new Date(`${/^\d{4}-\d{2}-\d{2}$/.test(end) ? end : start}T00:00:00Z`);
@@ -433,6 +437,8 @@
     projects,
     resources,
     departments,
+    reportDepartments,
+    departmentLabel,
     projectName,
     weekDays,
     availableByDeptDay,

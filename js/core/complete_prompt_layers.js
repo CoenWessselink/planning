@@ -155,9 +155,9 @@
   function planningToolbar(tab){
     const st = state();
     const anchor = planningAnchorDate(st);
-    const depts = CP().departments(st);
+    const depts = CP().reportDepartments(st);
     const dept = selectedDept(st);
-    const deptOptions = [`<option value="">Alle afdelingen</option>`].concat(depts.map(d => `<option value="${esc(d)}" ${norm(d) === norm(dept) ? "selected" : ""}>${esc(d)}</option>`)).join("");
+    const deptOptions = [`<option value="">Alle afdelingen</option>`].concat(depts.map(d => `<option value="${esc(d)}" ${norm(d) === norm(dept) ? "selected" : ""}>${esc(CP().departmentLabel(d,st))}</option>`)).join("");
     const assignments = visibleAssignments(st);
     const queue = CP().workQueue(st);
     const conflicts = CP().conflicts(st);
@@ -190,8 +190,8 @@
   }
   function resourceRows(st = state()){
     const dept = selectedDept(st);
-    const depts = (dept ? [dept] : CP().departments(st)).slice(0, 10);
-    const deptRows = depts.map(d => ({ id:`dept:${d}`, name:`Afdeling ${d}`, dept:d, type:"afdeling", isDept:true }));
+    const depts = (dept ? [dept] : CP().reportDepartments(st)).slice(0, 10);
+    const deptRows = depts.map(d => ({ id:`dept:${d}`, name:`Afdeling ${CP().departmentLabel(d,st)}`, dept:d, type:"afdeling", isDept:true }));
     const employees = CP().resources(st, "employee").filter(r => !dept || norm(r.dept) === norm(dept)).slice(0, 10);
     return deptRows.concat(employees).slice(0, 16);
   }
@@ -228,7 +228,7 @@
     const first = toDate(startOfWeekIso(anchor));
     first.setUTCDate(first.getUTCDate() - 14);
     const assignments = visibleAssignments(st);
-    const depts = selectedDept(st) ? [selectedDept(st)] : CP().departments(st);
+    const depts = selectedDept(st) ? [selectedDept(st)] : CP().reportDepartments(st);
     const days = Array.from({ length:35 }, (_, i) => {
       const date = new Date(first.getTime());
       date.setUTCDate(first.getUTCDate() + i);
@@ -395,12 +395,14 @@
     const projects = CP().projects(st);
     const resources = CP().resources(st, "employee");
     const depts = CP().departments(st);
+    if(!depts.length){ window.alert("Maak eerst een afdeling aan bij Instellingen → Afdelingen."); return; }
     const resource = resources.find(r => String(r.id) === String(resourceId)) || {};
-    const deptDefault = source.departmentId || resource.dept || selectedDept(st) || depts[0] || "";
+    const requestedDept = source.departmentId || resource.dept || selectedDept(st) || "";
+    const deptDefault = requestedDept ? (CP().cws()?.departments?.resolve?.(requestedDept,st) || "") : "";
     const projectDefault = source.projectId || projects[0]?.id || "";
     const queueOptions = [`<option value="">Losse planning</option>`].concat(queue.slice(0, 80).map(q => `<option value="${esc(q.id)}" ${q.id === queueId ? "selected" : ""}>${esc(q.title)} - ${esc(projectLabel(q.projectId))}</option>`)).join("");
     const projectOptions = projects.slice(0, 120).map(p => `<option value="${esc(p.id)}" ${p.id === projectDefault ? "selected" : ""}>${esc(projectLabel(p.id))}</option>`).join("");
-    const deptOptions = depts.map(d => `<option value="${esc(d)}" ${norm(d) === norm(deptDefault) ? "selected" : ""}>${esc(d)}</option>`).join("");
+    const deptOptions = `<option value="">Kies een ingestelde afdeling</option>` + depts.map(d => `<option value="${esc(d)}" ${norm(d) === norm(deptDefault) ? "selected" : ""}>${esc(CP().departmentLabel(d,st))}</option>`).join("");
     const resourceOptions = [`<option value="">Geen medewerker / afdelingstaak</option>`].concat(resources.map(r => `<option value="${esc(r.id)}" ${String(r.id) === String(resourceId) ? "selected" : ""}>${esc(r.name || r.id)} (${esc(r.dept || "-")})</option>`)).join("");
     const api = CP().openModal("Planning toevoegen", `<form class="cp-form-grid" data-assignment-form>
       <label>Werkvoorraad<select class="cp-select" data-field="queueId">${queueOptions}</select></label>
@@ -419,6 +421,8 @@
         const read = name => scope.querySelector(`[data-field="${name}"]`)?.value || "";
         const hours = Math.max(0.25, Number(read("hours")) || 1);
         const selectedQueue = queue.find(q => q.id === read("queueId"));
+        const selectedDepartment = CP().cws()?.departments?.resolve?.(read("departmentId"),CP().state());
+        if(!selectedDepartment){ window.alert("Kies een bestaande afdeling. Nieuwe afdelingen maakt u bij Instellingen."); return; }
         const resourceValue = read("resourceId");
         CP().cws()?.setState?.(draft => {
           draft.planningAssignments = Array.isArray(draft.planningAssignments) ? draft.planningAssignments : [];
@@ -427,7 +431,7 @@
             projectId:read("projectId") || selectedQueue?.projectId || "",
             ganttTaskId:selectedQueue?.id || "",
             title:read("title") || selectedQueue?.title || "Nieuwe planning",
-            departmentId:read("departmentId") || selectedQueue?.departmentId || "",
+            departmentId:selectedDepartment,
             date:read("date") || dateIso,
             startTime:read("startTime") || "08:00",
             endTime:hourEnd(read("startTime"), hours),

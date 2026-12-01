@@ -15,10 +15,16 @@ Stop bij vermoedelijke datacorruptie eerst nieuwe writes.
 
 ## 2. Normaal versieconflict
 
-1. Bewaar eventueel de lokale wijziging buiten de applicatie.
-2. Kies in de conflictmelding voor de serverversie of herlaad de pagina.
-3. Controleer de actuele planning.
-4. Pas de wijziging opnieuw toe.
+1. Houd het scherm open. De conflictmelding betekent dat de wijziging nog niet door D1 is bevestigd.
+2. Kies **Mijn wijziging opnieuw proberen**. De browser bewaart eerst een aparte lokale herstelkopie, haalt de actuele serverstate op en vergelijkt die met de bevestigde basis en uw huidige wijzigingen.
+3. Wijzigingen die niet overlappen worden samengevoegd en opnieuw via de normale versiecontrole opgeslagen. Projecturen worden per project en afdeling vergeleken; afgeleide totalen en Gantt-capaciteit worden opnieuw berekend.
+4. Zijn dezelfde gegevens verschillend gewijzigd, dan blijft opslaan geblokkeerd. Open **Verschillen bekijken** voor de oorspronkelijke waarde, uw waarde en de serverwaarde. Verwijderen tegenover wijzigen en onduidelijke lijsten worden eveneens geblokkeerd.
+5. Gebruik desgewenst **Lokale wijzigingen downloaden** voor een JSON-bestand. **Serverversie laden** bewaart altijd eerst een afzonderlijke herstelkopie in de browser, ook als alleen uren/status zijn gewijzigd. Lukt het schrijven en teruglezen van die kopie niet, dan wordt niet herladen.
+6. Importeer, herstel of wis niet automatisch opnieuw na een versieconflict. Beoordeel zo'n actie eerst opnieuw vanaf de actuele serverversie.
+
+De afzonderlijke herstelkopie gebruikt `tenant:default:cws.conflict-recovery.v1:` met een unieke suffix. Zij bevat de lokale state, de basisversie, de bekende serverversie en het tijdstip. Als de kopie niet naast de gewone snapshots in localStorage past, wordt zij opgeslagen en teruggelezen in IndexedDB (`cws-conflict-recovery-v1`, store `snapshots`, record `{key, raw}`). `storageStatus.conflictBackupStore` vermeldt welke opslag is gebruikt. Gewone boot- en snapshotwrites overschrijven die sleutel niet. Tijdens de asynchrone opslag ingevoerde wijzigingen worden opnieuw meegenomen voordat herladen of samenvoegen is toegestaan. Als beide opslagmethoden falen, blijft het scherm open. Een gedownloade lokale state is een herstelbron; importeer niet blind de volledige oude state over nieuw werk van collega's.
+
+Een andere HTTP 409, zoals `DESTRUCTIVE_CONFIRM_REQUIRED`, is geen versieconflict en start geen samenvoeging. De oorspronkelijke servermelding blijft zichtbaar.
 
 Forceer geen versienummer en wijzig D1-tabellen niet handmatig. De 409 voorkomt juist stil gegevensverlies.
 

@@ -77,16 +77,17 @@
   <div class="toast" id="toast"></div>
 
   <script src="js/core/state_chunk_boot_interceptor.js?v=144"></script>
-  <script src="js/core/store.js?v=144"></script>
-  <script src="js/core/print_save_guard.js?v=144"></script>
+  <script src="js/core/state_conflict_merge.js?v=20261201b"></script>
+  <script src="js/core/store.js?v=20261201b"></script>
+  <script src="js/core/print_save_guard.js?v=20261201b"></script>
   <script src="js/core/gantt_print_bws_a3_final.js?v=146"></script>
-  <script src="js/core/capacity_print_tasche_a3.js?v=161"></script>
+  <script src="js/core/capacity_print_tasche_a3.js?v=20261201b"></script>
   <script src="js/core/revision_delete_sync.js?v=144"></script>
-  <script src="js/core/revision_save_direct.js?v=190"></script>
+  <script src="js/core/revision_save_direct.js?v=20261201b"></script>
   <script src="js/core/gantt_interaction_hydration_guard.js?v=144"></script>
   <script src="js/core/permissions.js?v=144"></script>
-  <script src="js/core/ui.js?v=144"></script>
-  <script src="js/core/interactive_planning.js?v=190"></script>
+  <script src="js/core/ui.js?v=20261201b"></script>
+  <script src="js/core/interactive_planning.js?v=20261201b"></script>
   <script src="js/core/attention.js?v=144"></script>
   <script src="js/core/router.js?v=144"></script>
   <script src="js/core/mobile_adapter.js?v=144"></script>
@@ -95,11 +96,11 @@
   <script src="js/core/apps_menu.js?v=144"></script>
   <script src="js/core/global_search.js?v=144"></script>
   <script src="js/core/export.js?v=144"></script>
-  <script src="js/core/import_excel.js?v=144"></script>
+  <script src="js/core/import_excel.js?v=20261201b"></script>
   <script>
     (async()=>{
       try{
-        document.body.dataset.cwsBuild = "CWS_UI_REBUILD_V161_CAPACITY_PRINT_NO_STORAGE_QUOTA";
+        document.body.dataset.cwsBuild = "CWS_V163_SAFE_CONFLICT_SETTINGS_DEPARTMENTS_20261201";
         AppsMenu.render();
         AppsMenu.bind();
         CWS_ExcelImport.bind();
@@ -125,23 +126,48 @@
             const runtime = CWS.getRuntimeInfo?.() || {};
             if(CWS.storageStatus.conflictActionRequired){
               const msg = document.createElement("span");
-              msg.textContent = "D1 conflict: kies hoe je verder wilt. ";
+              msg.textContent = CWS.storageStatus.conflictResolving
+                ? "Actuele planning ophalen en uw wijzigingen vergelijken... "
+                : "Nog niet opgeslagen: de serverversie is gewijzigd. " + (CWS.storageStatus.lastError || "") + " ";
               const load = document.createElement("button");
               load.className = "btn";
               load.type = "button";
               load.textContent = "Serverversie laden";
+              load.title = "Bewaar eerst een herstelkopie in deze browser en laad daarna de serverversie.";
+              load.disabled = CWS.storageStatus.conflictResolving;
               load.onclick = () => CWS.loadServerVersion?.();
               const retry = document.createElement("button");
               retry.className = "btn primary";
               retry.type = "button";
               retry.textContent = "Mijn wijziging opnieuw proberen";
+              retry.disabled = CWS.storageStatus.conflictResolving;
               retry.onclick = () => CWS.retryRemoteSave?.("conflict-action-retry");
               const cancel = document.createElement("button");
               cancel.className = "btn";
               cancel.type = "button";
-              cancel.textContent = "Annuleren";
-              cancel.onclick = () => UI.toast("Conflict blijft open tot je herlaadt of opnieuw opslaat.");
+              cancel.textContent = "Lokale wijzigingen downloaden";
+              cancel.onclick = () => CWS.downloadConflictBackup?.();
               warning.replaceChildren(msg, load, retry, cancel);
+              const conflicts = CWS.storageStatus.conflictFields || [];
+              if(conflicts.length){
+                const details = document.createElement("details");
+                const summary = document.createElement("summary");
+                summary.textContent = `Verschillen bekijken (${conflicts.length})`;
+                const list = document.createElement("ul");
+                const show = value => value === undefined ? "verwijderd" : JSON.stringify(value).slice(0,180);
+                conflicts.slice(0,30).forEach(conflict => {
+                  const parts = String(conflict.path || "").split("/").map(part => part.replace(/~1/g,"/").replace(/~0/g,"~"));
+                  const projectId = parts[1] === "projects" ? parts[3] : "";
+                  const project = state.projects?.byId?.[projectId];
+                  const labels = { name:"Projectnaam", status:"Status", client:"Opdrachtgever", hours:"Uren", needHours:"Totaaluren" };
+                  const field = parts.includes("deptHours") ? `Uren ${parts[parts.length-1] === "hours" ? parts[parts.length-2] : parts[parts.length-1]}` : (labels[parts.at(-1)] || parts.at(-1) || "Planning");
+                  const item = document.createElement("li");
+                  item.textContent = `${project ? `${project.nr || project.number || projectId} ${project.name || ""} — ` : ""}${field}: oorspronkelijk ${show(conflict.base)}, uw waarde ${show(conflict.local)}, server ${show(conflict.remote)}.`;
+                  list.appendChild(item);
+                });
+                details.append(summary, list);
+                warning.appendChild(details);
+              }
             }else if(CWS.storageStatus.remoteSaveRetryScheduled){
               warning.classList.add("storage-sync-notice");
               const when = CWS.storageStatus.remoteSaveRetryAt ? new Date(CWS.storageStatus.remoteSaveRetryAt).toLocaleTimeString("nl-NL") : "zo";
