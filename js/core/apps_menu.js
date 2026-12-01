@@ -40,14 +40,15 @@ const AppsMenu = (() => {
     const st = CWS.getState();
     if (!Permissions.can(st.ui.role, "open_apps_menu")) return UI.toast("Geen rechten");
     lastFocus = document.activeElement;
+    render();
     const bd = backdrop();
     bd.classList.add("show");
     bd.removeAttribute("aria-hidden");
     renderFooter();
-    // focus first app card for accessibility
+    // Keep the search and close controls reachable without scrolling the list.
     setTimeout(()=>{
-      const first = bd.querySelector(".app-card");
-      if(first) first.focus();
+      const first = document.getElementById("appsSearch") || bd.querySelector(".app-card");
+      if(first) first.focus({ preventScroll:true });
     }, 0);
   };
 
@@ -81,10 +82,15 @@ const AppsMenu = (() => {
       card.type = "button";
       card.setAttribute("aria-label", `${it.label} openen`);
       card.dataset.appId = it.id;
+      const current = Router.getActiveApp();
+      const active = current === it.id || (it.id === "afdelingsplanning" && current.startsWith("afdelingsplanning-"));
+      card.classList.toggle("active", active);
+      if(active) card.setAttribute("aria-current", "page");
 
       const icon = document.createElement("div");
       icon.className = "app-icon";
-      icon.textContent = it.icon;
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = '<svg viewBox="0 0 16 16" focusable="false"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="9" y="1" width="5" height="5" rx="1"/><rect x="1" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>';
 
       const label = document.createElement("div");
       label.className = "app-label";
@@ -129,6 +135,11 @@ const AppsMenu = (() => {
       if(count){host.append(heading,section);total+=count;}
     }
     host.dataset.mainAppCount=String(total);
+    if(!total){
+      const empty=document.createElement("p");empty.className="apps-empty";
+      empty.setAttribute("role","status");empty.textContent="Geen apps gevonden. Probeer een andere zoekterm.";
+      host.append(empty);
+    }
     document.getElementById('appsUtility').hidden=true;
     renderFooter();
   };

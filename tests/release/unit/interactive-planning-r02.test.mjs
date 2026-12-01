@@ -96,5 +96,7 @@ test('long Gantt task has no silent forty-day cutoff or fabricated employees/tim
   const rows=CP.assignmentsFromGantt(st);
   assert.equal(rows.length,64);assert.ok(Math.abs(rows.reduce((sum,a)=>sum+a.hours,0)-80)<0.001);assert.ok(rows.some(a=>a.date==='2026-03-31'));
   assert.ok(rows.every(a=>a.employeeIds.length===0 && a.startTime===''));
+  const queue=CP.workQueue(st);assert.equal(queue.length,1);assert.equal(queue[0].reason,'Geen resource');assert.equal(queue[0].ganttTaskId,'T1');
+  st.ganttV2.byProject.P1.rows[0].resource='R1';
   assert.equal(CP.workQueue(st).length,0);
 });

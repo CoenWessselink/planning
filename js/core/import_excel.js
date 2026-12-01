@@ -359,11 +359,9 @@ window.CWS_ExcelImport = (() => {
 
   function statusToCws(value){
     const s = norm(value);
-    if(!s) return "Te plannen";
-    if(s.includes("gereed") || s.includes("definitief")) return "Gereed";
-    if(s.includes("geen werktekening") || s.includes("ntb") || s.includes("n t b")) return "Te plannen";
-    if(s.includes("uitvoering") || s.includes("controle") || s.includes("retour") || s.includes("ontvangen") || s.includes("aanpassen")) return "Ingepland";
-    return "Te plannen";
+    if(s==="gereed") return "Gereed";
+    if(s==="ingepland") return "Ingepland";
+    return "In te plannen";
   }
 
   function value(row, idx){ return idx >= 0 ? row.values[idx] : ""; }
@@ -447,6 +445,15 @@ window.CWS_ExcelImport = (() => {
     };
   }
 
+  function existingProjectForImport(st,row){
+    const projects=(st.projects?.order||[]).map(id=>st.projects.byId[id]).filter(Boolean);
+    const exact=projects.find(project=>project.importKey&&project.importKey===row.importKey);
+    if(exact)return exact;
+    const sameNumber=row.nr?projects.filter(project=>clean(project.nr)===clean(row.nr)):[];
+    if(sameNumber.length>1)throw new Error(`Projectnummer "${row.nr}" komt meerdere keren voor. Controleer dit nummer vóór importeren.`);
+    return sameNumber[0]||null;
+  }
+
   function importRows(importRows, options={}){
     if(!window.CWS?.setState) throw new Error("CWS store is nog niet geladen.");
     const summary = { added:0, updated:0, skipped:0, ganttModels:0, deptHours:0 };
@@ -461,15 +468,9 @@ window.CWS_ExcelImport = (() => {
       st.settings.excelImports = Array.isArray(st.settings.excelImports) ? st.settings.excelImports : [];
 
       const deptId = ensureDepartment(st, "Engineering");
-      const byImportKey = {};
-      st.projects.order.forEach(id => {
-        const p = st.projects.byId[id];
-        if(p?.importKey) byImportKey[p.importKey] = id;
-      });
-
       for(const row of importRows){
         if(!row.name && !row.nr){ summary.skipped++; continue; }
-        const existingId = byImportKey[row.importKey];
+        const existingId = existingProjectForImport(st,row)?.id;
         const id = existingId || `IMP-${safeIdPart(row.nr)}-${hash32(row.importKey).slice(0,6)}`;
         const existing = st.projects.byId[id] || {};
         const project = {
@@ -479,7 +480,7 @@ window.CWS_ExcelImport = (() => {
           code: row.nr || existing.code || id,
           name: row.name || existing.name || "Naamloos project",
           client: row.client || existing.client || "",
-          status: row.status || existing.status || "Te plannen",
+          status: CWS.projectStatus?.isComplete(existing.status) ? "Gereed" : (row.status || existing.status || "In te plannen"),
           start: row.start || existing.start || "",
           end: row.end || existing.end || "",
           needHours: Number.isFinite(Number(row.hours)) ? Number(row.hours) : (Number(existing.needHours) || 0),
@@ -654,16 +655,21 @@ window.CWS_ExcelImport = (() => {
       ? `<div class="excel-import-ok"><b>${rows.length}</b> projecten gevonden in <b>${esc(sheet.name)}</b>. Bestaande eerder geïmporteerde regels worden bijgewerkt.</div>`
       : `<div class="storage-warning" style="border-color:#f59e0b">Dit blad lijkt geen projectlijst. Verwachte kolommen: Nummer, Projectomschr., Opdrachtgever, Status.</div>`;
     head.innerHTML = `<tr><th>Rij</th><th>Nr.</th><th>Project</th><th>Opdrachtgever</th><th>Status</th><th>Start</th><th>Actie</th></tr>`;
-    body.innerHTML = rows.slice(0, 25).map(r => `
+    const current=window.CWS?.getState?.()||{};
+    body.innerHTML = rows.slice(0, 25).map(r => {
+      let existing=null,error="";try{existing=existingProjectForImport(current,r);}catch(cause){error=cause.message;importBtn.disabled=true;}
+      const status=existing&&CWS.projectStatus?.isComplete(existing.status)?"Gereed":existing&&CWS.projectStatus?.hasPlannedPhases(current,existing.id)?"Ingepland":r.status;
+      return `
       <tr>
         <td>${esc(r.sourceRow)}</td>
         <td>${esc(r.nr)}</td>
         <td>${esc(r.name)}</td>
         <td>${esc(r.client)}</td>
-        <td>${esc(r.statusOriginal || r.status)}</td>
+        <td>${esc(status)}</td>
         <td>${esc(r.start)}</td>
-        <td>${esc(r.action)}</td>
-      </tr>`).join("") || `<tr><td colspan="7" class="smallmuted">Geen projectregels gevonden.</td></tr>`;
+        <td>${esc(error|| (existing?"Bijwerken":"Toevoegen"))}</td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="7" class="smallmuted">Geen projectregels gevonden.</td></tr>`;
   }
 
   function handleImport(){

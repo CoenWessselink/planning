@@ -15,6 +15,8 @@
   function storePrefs(){try{sessionStorage.setItem("cws.capacity.r02",JSON.stringify(pref));}catch(_){}}
   function loadPrefs(){
     try{const saved=JSON.parse(sessionStorage.getItem("cws.capacity.r02")||"null");if(saved&&/^\d{4}-\d{2}-\d{2}$/.test(saved.anchor)&&["day","week","month","year"].includes(saved.mode))Object.assign(pref,saved);}catch(_){}
+    if(pref.status==="Te plannen")pref.status="In te plannen";
+    if(!["Alle","In te plannen","Ingepland","Gereed"].includes(pref.status))pref.status="Alle";
     if(!pref.open||typeof pref.open!=="object")pref.open={};
     if(!pref.departmentsOpen||typeof pref.departmentsOpen!=="object")pref.departmentsOpen={};
     searchTargetKey=pref.appliedSearchTarget||"";
@@ -43,7 +45,7 @@
   function heatClass(needed,available){if(needed>available)return"bad";if(available>0&&needed>available*.85)return"warn";if(needed>0)return"ok";return"neutral";}
   function percent(needed,available){return available>0?`${fmt(100*needed/available)}%`:needed>0?`Tekort ${fmt(needed)} u`:"—";}
   function datesLabel(start,end){const opts={day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"};return `${M.date(start).toLocaleDateString("nl-NL",opts)} – ${M.date(end).toLocaleDateString("nl-NL",opts)}`;}
-  function resetMenus(){ $("#contextMenu").hidden=true;$("#viewMenu").hidden=true;$("#viewMenuBtn").setAttribute("aria-expanded","false"); }
+  function resetMenus(){ $("#contextMenu").hidden=true;$("#viewMenu").hidden=true;$("#viewMenuBtn").setAttribute("aria-expanded","false");if($("#capMobileMore"))$("#capMobileMore").open=false; }
   function rowDescriptor(id,label,values,extra={}){return{id,label,values,total:sum(values),...extra};}
   function buildRows(){
     const out=[],cols=model.columns;
@@ -87,13 +89,29 @@
     }).join("");
     $("#bodyRows").innerHTML=html;
   }
+  function mobileDepartmentRow(dept){return rowDescriptor(`needed:${dept}`,deptLabel(dept),model.demand(null,dept),{kind:"needed",dept,available:model.supply.get(dept)});}
+  function renderMobile(){
+    const filter=$("#capMobileDept");if(!filter)return;
+    filter.innerHTML=$("#deptSel").innerHTML;filter.value=pref.dept;
+    $("#capMobileStatus").value=pref.status;$("#capMobileWeeks").value=String(pref.weeks);
+    $("#capMobileWeeksLabel").hidden=pref.mode!=="week";
+    $("#capMobilePeriod").textContent=datesLabel(model.start,model.end);
+    $("#capMobileScope").textContent=`${model.columns.length} ${pref.mode==="day"?"dagen":pref.mode==="week"?"weken":"maanden"} · ${pref.status==="Alle"?"Alle projectstatussen":pref.status} · ${model.projects.length} projecten`;
+    $(".cap-shell").classList.toggle("cap-mobile-matrix",pref.mobileView==="matrix");
+    $("#capMobileMatrix").textContent=pref.mobileView==="matrix"?"Afdelingskaarten tonen":"Projectmatrix tonen";
+    $$("[data-cap-mobile-view]").forEach(button=>{const active=button.dataset.capMobileView===pref.mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));});
+    $("#capMobileCards").innerHTML=model.departments.length?model.departments.map(d=>{
+      const row=mobileDepartmentRow(d.id),needed=row.total,available=sum(row.available),remaining=M.round(available-needed);
+      return `<article class="cap-mobile-card ${heatClass(needed,available)}" data-mobile-department="${esc(d.id)}" data-needed="${needed}" data-available="${available}" data-remaining="${remaining}"><header><h2>${esc(deptLabel(d.id))}</h2><button data-mobile-dept-menu="${esc(d.id)}" aria-label="Acties ${esc(deptLabel(d.id))}">⋯</button></header><p>Beschikbaar <b>${fmt(available)} u</b> · Benodigd <button class="cap-mobile-why" data-mobile-why="${esc(d.id)}" aria-label="Bronregels voor ${esc(deptLabel(d.id))}: ${fmt(needed)} uur benodigd">${fmt(needed)} u</button></p><strong class="cap-mobile-remaining">Resterend ${fmt(remaining)} u</strong></article>`;
+    }).join(""):'<p class="cap-mobile-empty">Geen afdelingen binnen deze selectie.</p>';
+  }
   function render(){
     try{
       const wrap=$("#matrixWrap"),position={top:wrap.scrollTop,left:wrap.scrollLeft};applySearchTarget();applyGlobalDepartment();model=M.build(st(),pref);
       const filter=$("#deptSel"),options='<option value="">Alle afdelingen</option>'+model.allDepartments.map(d=>`<option value="${esc(d.id)}">${esc(deptLabel(d.id))}</option>`).join("");if(filter.innerHTML!==options)filter.innerHTML=options;filter.value=model.dept;pref.dept=model.dept;
       if(pref.dept&&!model.allDepartments.some(d=>d.id===pref.dept)){pref.dept="";model=M.build(st(),pref);filter.value="";}
       $("#statusSel").value=pref.status;
-      rows=buildRows();renderTable();wrap.scrollTop=position.top;wrap.scrollLeft=position.left;
+      rows=buildRows();renderTable();renderMobile();wrap.scrollTop=position.top;wrap.scrollLeft=position.left;
       $("#availablePill").textContent=fmt(model.availableTotal)+" u";$("#plannedPill").textContent=fmt(model.plannedTotal)+" u";$("#remainingPill").textContent=fmt(model.remainingTotal)+" u";$("#remainingPill").classList.toggle("negative",model.remainingTotal<0);$("#pctPill").textContent=percent(model.plannedTotal,model.availableTotal);$("#totalPill").textContent=`Totaal uren: ${fmt(model.plannedTotal)} / ${fmt(model.availableTotal)}`;
       const pct=model.availableTotal>0?100*model.plannedTotal/model.availableTotal:model.plannedTotal?100:0;$("#progressFill").style.width=Math.min(100,pct)+"%";$("#progressFill").style.background=pct>100?"#c33434":pct>85?"#ae7600":"#176be8";
       $("#weekLabel").textContent=datesLabel(model.start,model.end);$("#scopeLabel").textContent=`${model.projects.length} projecten · status ${pref.status} · ${pref.dept?deptLabel(pref.dept):"alle afdelingen"}`;
@@ -205,6 +223,13 @@
     const preview=()=>{$("#capPrintPreview").srcdoc=$('input[name="capPrintScope"]:checked')?.value==="current"?currentPrintHtml():printer?.printCurrentDocument?.({selectedDept:pref.dept,returnHtml:true})||"<p>Afdrukmodule wordt geladen.</p>";};$$('input[name="capPrintScope"]').forEach(r=>r.onchange=preview);preview();
   }
   function bind(){
+    $$("[data-cap-mobile-view]").forEach(button=>button.onclick=()=>{$("#capMobileMore").open=false;choose(()=>{pref.mode=button.dataset.capMobileView;});});
+    $("#capMobileDept").onchange=e=>choose(()=>{pref.dept=e.target.value;});$("#capMobileStatus").onchange=e=>choose(()=>{pref.status=e.target.value;});
+    $("#capMobileWeeks").onchange=e=>choose(()=>{pref.mode="week";pref.weeks=Number(e.target.value);});
+    $("#capMobilePrev").onclick=()=>move(-1);$("#capMobileNext").onclick=()=>move(1);
+    $("#capMobileMatrix").onclick=()=>{$("#capMobileMore").open=false;choose(()=>{pref.mobileView=pref.mobileView==="matrix"?"cards":"matrix";});};
+    $("#capMobileCsv").onclick=()=>exportRows();$("#capMobilePrint").onclick=()=>{$("#capMobileMore").open=false;showPrint();};
+    $("#capMobileCards").onclick=e=>{const action=e.target.closest("[data-mobile-dept-menu],[data-mobile-why]");if(!action)return;const dept=action.dataset.mobileDeptMenu||action.dataset.mobileWhy,row=mobileDepartmentRow(dept);if(action.dataset.mobileWhy)return showWhy(row);const box=action.getBoundingClientRect();openContext(row,null,box.right-220,box.bottom+4);};
     $("#deptSel").onchange=e=>choose(()=>{pref.dept=e.target.value;});$("#statusSel").onchange=e=>choose(()=>{pref.status=e.target.value;});
     $$("[data-cap-view]").forEach(b=>b.onclick=()=>choose(()=>{pref.mode=b.dataset.capView;}));$$("[data-weeks]").forEach(b=>b.onclick=()=>choose(()=>{pref.mode="week";pref.weeks=Number(b.dataset.weeks);}));
     $("#prevBtn").onclick=()=>move(-1);$("#nextBtn").onclick=()=>move(1);$("#back26Btn").onclick=()=>move(-26);$("#forward26Btn").onclick=()=>move(26);$("#todayBtn").onclick=()=>choose(()=>{pref.anchor=today();});$("#afterTodayBtn").onclick=()=>choose(()=>{pref.anchor=today();pref.weeks=26;pref.mode="week";});
@@ -231,7 +256,7 @@
       if(!$("#modalBack").hidden&&e.key==="Tab"){const focus=$$('button:not(:disabled),input:not(:disabled),select,textarea,[tabindex="0"]',$("#modalBox")).filter(el=>el.offsetParent!==null),first=focus[0],last=focus.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===$("#modalBox"))){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="a"&&$("#modalBack").hidden&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();rows.filter(r=>r.kind==="project").forEach(r=>selected.add(r.id));render();}
     });
-    document.addEventListener("pointerdown",e=>{if(!e.target.closest(".cap-popup")&&!e.target.closest("#viewMenuBtn")&&!e.target.closest("[data-menu-row]"))resetMenus();});
+    document.addEventListener("pointerdown",e=>{if(!e.target.closest(".cap-popup")&&!e.target.closest("#viewMenuBtn")&&!e.target.closest("[data-menu-row]")&&!e.target.closest("#capMobileMore"))resetMenus();});
     window.addEventListener("resize",resetMenus);const unsubscribe=CWS.subscribe?.(scheduleRender);if(typeof unsubscribe==="function")window.addEventListener("pagehide",unsubscribe,{once:true});
   }
   window.CWS_CapacityR02={render,getPreferences:()=>structuredClone(pref),getModel:()=>model,getOutputRows:()=>outputRows(),currentPrintHtml};

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Projectoverzicht</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261201-r02">
+  <link rel="stylesheet" href="../css/theme.css?v=20261201-r03">
   <style>
     body{padding:14px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     /* V52 — Projectoverzicht horizontale scrollbar altijd zichtbaar en A0-kleurprint */
@@ -26,12 +26,13 @@
   }
 }
 </style>
-<link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
+<link rel="stylesheet" href="../css/r02.css?v=20261201-r03">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r03">
 </head>
-<body>
+<body class="r02-workflow r02-projectoverview">
   <div class="panel">
     <div class="panel-head">
-      <div><strong>Laag 6 - Projectoverzicht</strong><div class="smallmuted">Projectstatus komt uit Gantt-taken: voortgang, gereedmelding en terugkoppeling</div></div>
+      <div><strong>Projectoverzicht</strong><div class="smallmuted">Taakvoortgang, gezondheid en terugkoppeling uit dezelfde planning</div></div>
       <div class="toolbar">
         <input class="input search" id="search" placeholder="Zoeken..." aria-label="Projectoverzicht doorzoeken">
         <button class="btn" id="undo">Undo</button>
@@ -50,11 +51,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r03"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201-r02"></script>
-  <script src="../js/core/attention.js?v=20261201-r02"></script>
+<script src="../js/core/ui.js?v=20261201-r03"></script>
+  <script src="../js/core/attention.js?v=20261201-r03"></script>
   <script>
     const $ = s => document.querySelector(s);
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -107,7 +108,7 @@ var CWS = window.CWS;</script>
       draft.projectOverview.feedbackByProject[projectId] = summary.latestFeedback;
       draft.projectOverview.updatedAtByProject[projectId] = nowIso();
       if(draft.projects?.byId?.[projectId]){
-        draft.projects.byId[projectId].status = summary.status;
+        // Task completion never finishes or reopens the project automatically.
         draft.projects.byId[projectId].progressPct = summary.pct;
         draft.projects.byId[projectId].lastFeedback = summary.latestFeedback;
         draft.projects.byId[projectId].statusUpdatedAt = draft.projectOverview.updatedAtByProject[projectId];
@@ -119,7 +120,7 @@ var CWS = window.CWS;</script>
       Object.values(st.ganttV2?.byProject || {}).forEach(model => (model.rows || []).filter(r=>r.type!=="summary").forEach(t => {
         if(t.name && !names.includes(t.name)) names.push(t.name);
       }));
-      return names.slice(0, 8);
+      return names;
     }
     function taskStatusInfo(st, projectId, name){
       const model = st.ganttV2?.byProject?.[projectId] || { rows:[], sched:{} };
@@ -174,7 +175,7 @@ var CWS = window.CWS;</script>
     function render(){
       const st = CWS.getState();
       const dynamic = taskNames(st);
-      $("#head").innerHTML = `<tr><th>Gezondheid</th><th>Project</th><th>Opdrachtgever</th><th>Status uit Gantt</th><th>Start</th><th>Uren</th><th>Voortgang</th><th>Waarom aandacht?</th><th>Laatste terugkoppeling</th>${dynamic.map(n=>`<th>${esc(n)}</th>`).join("")}<th>Actie</th></tr>`;
+      $("#head").innerHTML = `<tr><th>Project / naam</th><th>Opdrachtgever</th><th>Voortgang</th><th>Gezondheid</th>${dynamic.map(n=>`<th>${esc(n)}</th>`).join("")}<th>Laatste terugkoppeling</th><th>Acties</th></tr>`;
       const q = $("#search").value.toLowerCase().trim();
       const rows = projects(st).filter(p => JSON.stringify(p).toLowerCase().includes(q));
       $("#body").innerHTML = rows.map(p => {
@@ -185,16 +186,13 @@ var CWS = window.CWS;</script>
         const health = CWS.attention?.healthForProject ? CWS.attention.healthForProject(st,p.id) : {severity:"green",label:"Op schema",reasons:[],planningComplete:true};
         const why = health.reasons?.[0]?.message || (health.planningComplete ? "Geen aandachtspunten" : "Planning controleren");
         return `<tr class="clickable-row" data-id="${esc(p.id)}">
-          <td><span class="health-badge ${CWS.attention?.severityClass?.(health.severity)||"att-green"}" data-why-open>${esc(health.label)}</span><br><span class="smallmuted">${health.planningComplete ? "Planning compleet" : "Planning incompleet"}</span></td>
-          <td><strong>${esc(p.nr || p.id)}</strong><br><span class="smallmuted">${esc(p.name)}</span></td>
+          <td class="overview-project"><button class="overview-project-link" data-360>${esc(p.nr||p.id)} · ${esc(p.name)}</button></td>
           <td>${esc(p.client)}</td>
-          <td><span class="status-badge ${statusClass(storedStatus)}">${esc(storedStatus)}</span><br><span class="smallmuted">${summary.count} Gantt-taken</span></td>
-          <td>${esc(p.start || "-")}</td><td>${Number(p.needHours || 0).toFixed(1)}</td>
-          <td class="progress-click" data-progress><div class="progress"><i style="width:${clampPct(progress)}%"></i></div><span class="smallmuted">${clampPct(progress)}% gereed</span></td>
-          <td class="feedback-cell why-link" data-why-open title="${esc(why)}">${esc(why)}</td>
-          <td class="feedback-cell" title="${esc(feedback)}">${feedback ? esc(feedback) : '<span class="smallmuted">Geen terugkoppeling</span>'}</td>
+          <td class="progress-click" data-progress><div class="progress"><i style="width:${clampPct(progress)}%"></i></div><span class="smallmuted">${clampPct(progress)}%</span></td>
+          <td><button class="health-badge ${CWS.attention?.severityClass?.(health.severity)||"att-green"}" data-why-open title="${esc(why)}">${esc(health.label)}</button></td>
           ${dynamic.map(n=>taskStatusCell(st,p.id,n)).join("")}
-          <td><button class="btn primary" data-progress-open>Voortgang bijwerken</button> <button class="btn" data-360>Project 360</button></td>
+          <td class="feedback-cell" title="${esc(feedback)}">${feedback?esc(feedback):'<span class="smallmuted">Nog geen terugkoppeling</span>'}</td>
+          <td class="overview-actions"><button class="btn" data-progress-open>Voortgang</button><button class="btn" data-360>360</button></td>
         </tr>`;
       }).join("");
       $("#count").textContent = `${rows.length} projecten`;
@@ -218,6 +216,7 @@ var CWS = window.CWS;</script>
       const st=CWS.getState(), p=st.projects.byId[projectId];
       const summary=progressSummary(st, projectId);
       const wrap=document.createElement("div");
+      wrap.className="progress-edit";
       if(!summary.tasks.length){
         wrap.innerHTML=`<p>Voor dit project zijn nog geen Gantt-taken aanwezig. Genereer eerst fasen/taken in de Gantt.</p>`;
         UI.openModal({title:"Voortgang bijwerken",subtitle:`${p.nr||p.id} - ${p.name||"Project"}`,contentEl:wrap,actions:[{label:"Sluiten",onClick:({close})=>close()}]});
@@ -238,7 +237,7 @@ var CWS = window.CWS;</script>
               ${summary.tasks.map(({row,sc})=>`
                 <tr data-task-id="${esc(row.id)}">
                   <td><strong>${esc(row.name||row.id)}</strong><br><span class="smallmuted">${esc(row.id)}</span></td>
-                  <td>${esc(row.department||"—")}</td>
+                  <td>${esc(CWS.departments?.label?.(row.department,st)||row.department||"—")}</td>
                   <td>${esc(toNL(sc.start)||"—")} t/m ${esc(toNL(sc.end)||"—")}</td>
                   <td>${Number(row.hours||0)>0?`${Number(row.hours).toFixed(1)} u`:"auto"}</td>
                   <td><input data-field="progress" type="number" min="0" max="100" value="${clampPct(row.progress)}" aria-label="Voortgang ${esc(row.name||row.id)} in procenten"></td>
@@ -271,7 +270,7 @@ var CWS = window.CWS;</script>
       wrap.querySelectorAll("[data-chip]").forEach(btn=>btn.addEventListener("click",()=>{ const tr=btn.closest("tr"); const pct=Number(btn.dataset.chip); tr.querySelector('[data-field="progress"]').value=pct; tr.querySelector('[data-field="done"]').checked=pct>=100; tr.querySelector('[data-field="status"]').value=pct>=100?"Gereed":pct>0?"In uitvoering":"Niet gestart"; recalcModal(); }));
       wrap.querySelectorAll('[data-field="done"]').forEach(cb=>cb.addEventListener("change",()=>{ const tr=cb.closest("tr"); if(cb.checked){ tr.querySelector('[data-field="progress"]').value=100; tr.querySelector('[data-field="status"]').value="Gereed"; } recalcModal(); }));
       wrap.querySelectorAll('[data-field="progress"],[data-field="status"]').forEach(el=>el.addEventListener("input",()=>{ const tr=el.closest("tr"); const pct=clampPct(tr.querySelector('[data-field="progress"]').value); tr.querySelector('[data-field="done"]').checked=pct>=100; if(el.dataset.field==="progress") tr.querySelector('[data-field="status"]').value=pct>=100?"Gereed":pct>0?"In uitvoering":"Niet gestart"; recalcModal(); }));
-      UI.openModal({
+      const progressModal=UI.openModal({
         title:"Voortgang Gantt-taken bijwerken",
         subtitle:`${p.nr||p.id} - ${p.name||"Project"}`,
         contentEl:wrap,
@@ -309,6 +308,7 @@ var CWS = window.CWS;</script>
           }}
         ]
       });
+      progressModal.modal.classList.add("progress-modal");
     }
     let globalSearch360OpenedAt = "";
     function open360(projectId){
@@ -321,22 +321,29 @@ var CWS = window.CWS;</script>
         const allocations=Object.entries(fresh.allocations.byWeek||{}).flatMap(([week,rs])=>(rs||[]).filter(r=>r.projectId===projectId).map(r=>({...r,week})));
         const notes=fresh.projectOverview.notesByProject[projectId]||"";
         const summary=progressSummary(fresh,projectId);
-        const history=(fresh.projectOverview.taskProgressHistory||[]).filter(a=>a.projectId===projectId).slice(-20).reverse();
+        const history=(fresh.projectOverview.taskProgressHistory||[]).filter(a=>a.projectId===projectId).slice().reverse();
+        const project=fresh.projects.byId[projectId]||p,table=(headers,rows)=>'<div class="cp-scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(value=>'<td>'+esc(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+        const taskRows=summary.tasks.map(({row,sc})=>[row.name,CWS.departments?.label?.(row.department,fresh)||row.department,fresh.resources?.byId?.[row.resourceId||row.resource]?.name||row.resource||'',toNL(sc.start),toNL(sc.end),clampPct(row.progress)+'%']);
+        const model=window.CWS_CapacityModel||window.parent?.CWS_CapacityModel,anchor=summary.tasks.map(t=>t.sc.start).filter(Boolean).sort()[0]||new Date().toISOString().slice(0,10);
+        let capacityHtml='<p>Er zijn nog geen afdelingsgegevens.</p>';
+        if(model){const capacity=model.build(fresh,{mode:'week',anchor,weeks:6}),budgets=new Map();Object.entries(project.deptHours||{}).forEach(([dept,hours])=>{const key=capacity.canonical(dept);budgets.set(key,(budgets.get(key)||0)+(Number(hours)||0));});const rows=capacity.departments.filter(d=>budgets.has(d.id)||capacity.sum(capacity.demand(projectId,d.id))>0).map(d=>[CWS.departments?.label?.(d.id,fresh)||d.id,budgets.get(d.id)||0,capacity.sum(capacity.demand(projectId,d.id)),capacity.sum(capacity.supply.get(d.id)||[])]);capacityHtml='<p>'+esc(toNL(capacity.start))+' t/m '+esc(toNL(capacity.end))+' · Beschikbaarheid geldt voor de hele afdeling.</p>'+table(['Afdeling','Projectbudget (u)','Gepland project (u)','Beschikbaar afdeling (u)'],rows);}
         const html={
-          Algemeen:`<h3>${esc(p.nr)} - ${esc(p.name)}</h3><p>Opdrachtgever: ${esc(p.client)}</p><p>Startdatum: ${esc(p.start||"-")}</p>`,
-          Planning:`<h3>Planning</h3><p>${allocations.length} toewijzingen, ${allocations.reduce((n,r)=>n+Number(r.hours||0),0)} uur ingepland.</p>`,
-          Capaciteit:`<h3>Capaciteit</h3><p>Benodigd: ${Number(p.needHours||0)} uur.</p>`,
+          Algemeen:`<div class="project360-general"><section><h3>Projectgegevens</h3><p class="smallmuted">Eén bron voor alle schermen</p>${table(["Veld","Waarde"],[["Projectnummer",project.nr],["Projectnaam",project.name],["Opdrachtgever",project.client],["Status",project.status],["Startdatum",project.start||"—"],["Benodigde uren",Number(project.needHours)||0]])}</section><section class="project360-context"><h3>Dezelfde context in alle tabs</h3><p class="smallmuted">Gegevens van dit project</p>${[["Planning","Taken, datums en huidige planning"],["Capaciteit","Afdelingsuren en beschikbare capaciteit"],["Status","Voortgang en terugkoppeling per taak"],["Notities","Projectnotitie met expliciet opslaan"],["Historie","Relevante wijzigingen in tijdsvolgorde"]].map(([name,description])=>`<button class="cp-link" data-tab-link="${name}">${name}</button><p>${description}</p>`).join("")}</section></div>`,
+          Planning:`<h3>Planning</h3>${table(["Taak","Afdeling","Resource","Start","Einde","Voortgang"],taskRows)}<p>${allocations.length} afzonderlijke resourcetoewijzingen · ${allocations.reduce((n,r)=>n+Number(r.hours||0),0)} uur</p><button class="btn primary" id="openGanttFrom360">Open Gantt</button>`,
+          Capaciteit:`<h3>Capaciteit</h3><p>Benodigd project: ${Number(project.needHours||0)} uur.</p>${capacityHtml}`,
           Status:`<h3>Status uit Gantt</h3><p><span class="status-badge ${statusClass(summary.status)}">${esc(summary.status)}</span> ${summary.pct}% voortgang</p><p>${esc(summary.latestFeedback||"Geen terugkoppeling")}</p><p><button class="btn primary" id="openProgressFrom360">Voortgang bijwerken</button></p>`,
           Notities:`<h3>Notities</h3><textarea class="input" id="notes360" style="width:100%;min-height:140px" aria-label="Projectnotities">${esc(notes)}</textarea><p><button class="btn" id="saveNotes">Opslaan</button></p>`,
           Historie:`<h3>Historie voortgang</h3>${history.length?history.map(a=>`<p><strong>${esc(a.taskName||a.taskId)}</strong>: ${esc(a.before?.progress)}% → ${esc(a.after?.progress)}% <span class="smallmuted">${esc(a.ts)}</span><br>${esc(a.after?.feedback||"")}</p>`).join(""):"<p>Geen historie.</p>"}`
         };
         wrap.querySelector("#section360").innerHTML=html[tab];
+        wrap.querySelectorAll("[data-tab-link]").forEach(button=>button.addEventListener("click",()=>wrap.querySelector(`.tab360[data-tab="${button.dataset.tabLink}"]`)?.click()));
         wrap.querySelector("#saveNotes")?.addEventListener("click",()=>{
           const value=wrap.querySelector("#notes360").value;
           CWS.mutate("projectoverview_note",{projectId},s=>{s.projectOverview.notesByProject[projectId]=value;});
           UI.toast("Notitie opgeslagen");
         });
         wrap.querySelector("#openProgressFrom360")?.addEventListener("click",()=>openProgress(projectId));
+        wrap.querySelector("#openGanttFrom360")?.addEventListener("click",()=>{CWS.setUi(ui=>{ui.activeProjectId=projectId;ui.projectId=projectId;ui.gantt={...(ui.gantt||{}),projectId};});window.parent?.Router?.loadApp("gantt");});
       };
       wrap.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{
         wrap.querySelectorAll("[data-tab]").forEach(x=>x.classList.remove("active")); b.classList.add("active"); show(b.dataset.tab);
@@ -356,7 +363,7 @@ var CWS = window.CWS;</script>
     $("#search").addEventListener("input",render);
     $("#undo").addEventListener("click",()=>{CWS.undo();render();});
     $("#redo").addEventListener("click",()=>{CWS.redo();render();});
-    $("#export").addEventListener("click",()=>{const st=CWS.getState();UI.downloadCSV("projectoverzicht.csv",[["Project","Naam","Klant","Status","Voortgang","Terugkoppeling"],...projects(st).map(p=>{const s=progressSummary(st,p.id);return [p.nr,p.name,p.client,s.status,s.pct,s.latestFeedback];})]);});
+    $("#export").addEventListener("click",()=>{const st=CWS.getState();UI.downloadCSV("projectoverzicht.csv",[["Project","Naam","Klant","Status","Voortgang","Terugkoppeling"],...projects(st).filter(p=>JSON.stringify(p).toLowerCase().includes($("#search").value.toLowerCase().trim())).map(p=>{const s=progressSummary(st,p.id);return [p.nr,p.name,p.client,p.status||"In te plannen",s.pct,s.latestFeedback];})]);});
     const projectOverviewA0Css = `
       table{width:100%;border-collapse:collapse;font-size:7.2px;line-height:1.08;table-layout:auto;}
       th,td{border:.45pt solid #cbd5e1;padding:2.2px 3px;white-space:nowrap;vertical-align:middle;text-align:left;}
@@ -372,7 +379,12 @@ var CWS = window.CWS;</script>
       .progress{width:70px;height:5px;background:#e5e7eb;border-radius:99px;overflow:hidden;border:.25pt solid #cbd5e1}.progress i{display:block;height:100%;background:#2f6fbd;}
       button{display:none!important;}
     `;
-    $("#print").addEventListener("click",()=>UI.printA3("Projectoverzicht","CWS Planning",document.querySelector(".tablewrap").innerHTML,{paper:"A0 landscape",extraCss:projectOverviewA0Css}));
+    $("#print").addEventListener("click",()=>{
+      const clone=document.querySelector('.tablewrap table').cloneNode(true);
+      clone.querySelectorAll('tr').forEach(tr=>tr.lastElementChild?.remove());
+      clone.querySelectorAll('button').forEach(button=>{const span=document.createElement('span');span.className=button.className;span.innerHTML=button.innerHTML;button.replaceWith(span);});
+      UI.printA3("Projectoverzicht","CWS Planning",clone.outerHTML,{paper:"A0 landscape",extraCss:projectOverviewA0Css});
+    });
     render();
     openGlobalSearchTarget360();
   </script>

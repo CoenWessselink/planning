@@ -45,27 +45,28 @@ window.CWS = window.CWS || {};
   }
   function weekKeyFromDate(iso){ const d=parseDate(iso); if(!d) return ""; const w=isoWeek(d); return `${w.year}-W${pad(w.week)}`; }
   function capacityDemandByWeekDept(st){
-    const out = {};
-    Object.entries(st.gantt?.hoursByDay||{}).forEach(([date,byDept])=>{
-      const wk = weekKeyFromDate(date); if(!wk) return;
-      Object.entries(byDept||{}).forEach(([dept,hours])=>{
-        const h = Number(hours||0); if(!h) return;
-        out[wk] = out[wk] || {}; out[wk][dept] = (out[wk][dept]||0)+h;
-      });
-    });
-    Object.keys(out).forEach(wk=>Object.keys(out[wk]).forEach(d=>out[wk][d]=Math.round(out[wk][d]*10)/10));
+    const out={},model=window.CWS_CapacityModel||window.parent?.CWS_CapacityModel;
+    const add=(date,dept,hours)=>{const wk=weekKeyFromDate(date),h=Number(hours)||0;if(!wk||!h)return;out[wk]||={};out[wk][dept]=(out[wk][dept]||0)+h;};
+    if(model?.sourceRows){const ds=model.departments(st);model.sourceRows(st,ds.canonical).forEach(r=>add(r.date,r.dept,r.hours));}
+    else Object.entries(st.gantt?.hoursByDay||{}).forEach(([date,byDept])=>Object.entries(byDept||{}).forEach(([dept,hours])=>add(date,dept,hours)));
+    Object.values(out).forEach(byDept=>Object.keys(byDept).forEach(d=>byDept[d]=Math.round(byDept[d]*100)/100));
     return out;
   }
-  function defaultAvailableWeek(st, dept){
+  function defaultAvailableWeek(st,dept,weekKey=weekKeyFromDate(todayIso())){
+    const model=window.CWS_CapacityModel||window.parent?.CWS_CapacityModel,m=String(weekKey).match(/^(\d{4})-W(\d{2})$/);
+    if(model?.available&&m){
+      const fourth=new Date(Date.UTC(+m[1],0,4)),first=new Date(fourth);first.setUTCDate(fourth.getUTCDate()+1-(fourth.getUTCDay()||7)+(+m[2]-1)*7);
+      const canonical=model.departments(st).canonical;let hours=0;
+      for(let i=0;i<7;i++){const day=new Date(first);day.setUTCDate(day.getUTCDate()+i);hours+=model.available(st,canonical(dept),day.toISOString().slice(0,10),canonical);}
+      return Math.round(hours*100)/100;
+    }
     let sum=0;
-    (st.resources?.order||[]).forEach(id=>{ const r=st.resources?.byId?.[id]||{}; if(String(r.dept||"")===String(dept)) sum += Number(r.daily||0)*5; });
-    if(sum>0) return Math.round(sum*10)/10;
-    const row=(st.settings?.tables?.departments||[]).find(d=>String(d.name||d.afdeling||d.code)===String(dept));
-    return Math.round(Number(row?.weeklyHours || row?.weekUren || row?.capacity || 40)*10)/10;
+    (st.resources?.order||[]).forEach(id=>{const r=st.resources?.byId?.[id]||{};if(String(r.dept||'')===String(dept))sum+=Number(r.daily||0)*5;});
+    return Math.round(sum*100)/100;
   }
   function overridesCount(st){ return Object.values(st.capacity?.availabilityOverrides||{}).reduce((n,days)=>n+Object.keys(days||{}).length,0); }
   function attentionItems(st){
-    const items=[]; const projects=projectList(st); const demand=capacityDemandByWeekDept(st);
+    const items=[]; const projects=projectList(st).filter(p=>p.status!=='Gereed'); const demand=capacityDemandByWeekDept(st);
     projects.forEach(p=>{
       const s=progressSummary(st,p.id);
       const hasGantt=s.tasks.length>0;
@@ -75,11 +76,11 @@ window.CWS = window.CWS || {};
       s.overdue.forEach(t=>items.push({severity:'red',type:'task_overdue',projectId:p.id,taskId:t.row.id,title:'Taak verlopen',message:`${p.nr||p.id} · ${t.row.name||t.row.id} is verlopen en ${clampPct(t.row.progress)}% gereed.`,module:'gantt',action:'Open Gantt'}));
       s.blocked.forEach(t=>items.push({severity:'red',type:'task_blocked',projectId:p.id,taskId:t.row.id,title:'Taak geblokkeerd/aandacht',message:`${p.nr||p.id} · ${t.row.name||t.row.id}: ${t.row.feedback||t.row.why||t.row.status||'aandacht nodig'}.`,module:'projectoverzicht',action:'Open voortgang'}));
       s.tasks.filter(t=>!t.row.department).forEach(t=>items.push({severity:'orange',type:'task_no_dept',projectId:p.id,taskId:t.row.id,title:'Taak zonder afdeling',message:`${p.nr||p.id} · ${t.row.name||t.row.id} heeft geen afdeling.`,module:'gantt',action:'Open Gantt'}));
-      s.tasks.filter(t=>!t.row.resource).forEach(t=>items.push({severity:'orange',type:'task_no_resource',projectId:p.id,taskId:t.row.id,title:'Taak zonder resource',message:`${p.nr||p.id} · ${t.row.name||t.row.id} heeft geen resource.`,module:'gantt',action:'Open Gantt'}));
+      s.tasks.filter(t=>!t.row.resource&&!t.row.resourceId&&!(t.row.employeeIds||[]).length).forEach(t=>items.push({severity:'orange',type:'task_no_resource',projectId:p.id,taskId:t.row.id,title:'Taak zonder resource',message:`${p.nr||p.id} · ${t.row.name||t.row.id} heeft geen resource.`,module:'gantt',action:'Open Gantt'}));
       const lastTs=s.latestFeedbackAt||p.statusUpdatedAt||"";
       if(s.status!=='Gereed' && s.tasks.length && lastTs){ const age=dayDiff(lastTs.slice(0,10), todayIso()); if(age>7) items.push({severity:'orange',type:'stale_feedback',projectId:p.id,title:'Terugkoppeling ouder dan 7 dagen',message:`${p.nr||p.id} heeft al ${age} dagen geen recente terugkoppeling.`,module:'projectoverzicht',action:'Open voortgang'}); }
     });
-    Object.entries(demand).forEach(([wk,byDept])=>Object.entries(byDept||{}).forEach(([dept,needed])=>{ const available=defaultAvailableWeek(st,dept); if(needed>available) items.push({severity:'red',type:'capacity_shortage',dept,week:wk,title:'Capaciteitstekort',message:`${dept} ${wk}: benodigd ${needed} u / beschikbaar ca. ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); else if(available && needed>available*.85) items.push({severity:'orange',type:'capacity_warn',dept,week:wk,title:'Capaciteit bijna vol',message:`${dept} ${wk}: ${needed} u van ca. ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); }));
+    Object.entries(demand).forEach(([wk,byDept])=>Object.entries(byDept||{}).forEach(([dept,needed])=>{ const available=defaultAvailableWeek(st,dept,wk); if(needed>available) items.push({severity:'red',type:'capacity_shortage',dept,week:wk,title:'Capaciteitstekort',message:`${dept} ${wk}: benodigd ${needed} u / beschikbaar ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); else if(available && needed>available*.85) items.push({severity:'orange',type:'capacity_warn',dept,week:wk,title:'Capaciteit bijna vol',message:`${dept} ${wk}: ${needed} u van ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); }));
     if(overridesCount(st)>0) items.push({severity:'blue',type:'capacity_overrides',title:'Handmatige capaciteitsafwijkingen',message:`${overridesCount(st)} handmatige dagcapaciteit-overrides actief.`,module:'capaciteit',action:'Open Capaciteit'});
     return items;
   }

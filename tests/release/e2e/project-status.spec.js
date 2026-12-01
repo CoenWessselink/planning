@@ -1,0 +1,43 @@
+import {test,expect} from '@playwright/test';
+import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
+
+const PROJECT='STATUS-NEW';
+const auth=baseURL=>({'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:new URL(baseURL).origin});
+async function seed(request,baseURL){
+  const headers=auth(baseURL),before=await request.get('/api/state?payload=raw-state',{headers});const version=Number(before.headers()['x-cws-version']);
+  const state=JSON.parse(DEFAULT_STATE_JSON);state.projects={order:['KEEP','DONE'],byId:{KEEP:{id:'KEEP',nr:'KEEP',name:'Bestaand actief',status:'In te plannen',deptHours:{},needHours:0},DONE:{id:'DONE',nr:'DONE',name:'Bestaand gereed',status:'Gereed',deptHours:{},needHours:0}},deptHours:[]};
+  state.settings.tables.departments=[{id:'D',name:'Engineering',active:true}];state.departments={order:['D'],byId:{D:{id:'D',name:'Engineering',active:true}}};
+  state.templates={activeTaskSetId:'TEMPLATE',taskSets:[{id:'TEMPLATE',name:'Statuscontrole',phases:[{id:'F1',name:'Engineering',dept:'D',tasks:[{id:'T1',name:'Tekenen',days:2,dept:'D'}]}]}]};
+  const saved=await request.put('/api/state',{headers:{...headers,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(version)},data:{state,baseVersion:version}});expect(saved.ok()).toBe(true);
+}
+async function open(page,app='projecten'){await page.goto(`/index.html?app=${app}`,{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',app);return page.frameLocator('#appFrame');}
+async function module(page,app){await page.evaluate(app=>Router.loadApp(app),app);await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',app);return page.frameLocator('#appFrame');}
+async function saved(page){expect(await page.evaluate(()=>CWS.persistNow('status-test'))).toBe(true);await expect(page.locator('#storagePill')).toHaveText('Alles opgeslagen');}
+const status=page=>page.evaluate(id=>CWS.getState().projects.byId[id]?.status,PROJECT);
+const row=f=>f.locator(`#rows tr[data-cws-row-key="${PROJECT}"]`);
+async function gantt(page){const f=await module(page,'gantt');await f.locator('#projectSearch').fill(PROJECT);await f.locator(`#projectResults [data-project-id="${PROJECT}"]`).click();return f;}
+test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
+
+test('new project becomes planned only after saved Gantt phases; completion, undo, recovery and reopening survive reload',async({page})=>{
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));let f=await open(page);
+  await expect(f.locator('#tabs .tab')).toHaveText(['Alle','In te plannen','Ingepland','Gereed']);await expect(f.locator('#rows tr')).toHaveCount(1);
+  await f.locator('#newProject').click();await expect(f.locator('#npStatus')).toBeDisabled();await expect(f.locator('#npStatus')).toHaveValue('In te plannen');
+  await f.locator('#npNr').fill(PROJECT);await f.locator('#npName').fill('Status levenscyclus');await f.locator('#npStart').fill('01-12-2026');await f.locator('#npSave').click();await saved(page);expect(await status(page)).toBe('In te plannen');
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await status(page)).toBe('In te plannen');
+  f=await gantt(page);expect(await status(page)).toBe('In te plannen');expect(await page.evaluate(id=>CWS.getState().ganttV2.byProject[id]?.rows?.length||0,PROJECT)).toBe(0);
+  const preview=f.locator('#tableRows tr').filter({hasText:'Tekenen'}).first();await preview.locator('.r02-row-select').check();expect(await status(page)).toBe('In te plannen');
+  await preview.click({button:'right'});await f.locator('#ganttContextMenu [data-ctx-action="open"]').click();await expect(f.locator('#mName')).toHaveValue('Tekenen');await f.locator('#mName').fill('Niet bewaren');await f.locator('#modalClose').click();
+  expect(await status(page)).toBe('In te plannen');expect(await page.evaluate(id=>CWS.getState().ganttV2.byProject[id]?.rows?.length||0,PROJECT)).toBe(0);
+  await f.locator('.r02-menu>summary').filter({hasText:'Taken & fasen'}).click();await f.locator('#generateBtn').click();await saved(page);expect(await status(page)).toBe('Ingepland');
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await status(page)).toBe('Ingepland');f=await gantt(page);
+  await f.locator('#addPhaseBtn').click();await saved(page);expect(await page.evaluate(id=>CWS.getState().ganttV2.byProject[id].rows.filter(r=>r.type==='summary').length,PROJECT)).toBe(2);
+  f=await module(page,'projecten');await row(f).locator('select.select-badge').selectOption('Gereed');await saved(page);await expect(row(f)).toHaveCount(0);expect(await status(page)).toBe('Gereed');
+  f=await gantt(page);await f.locator('#undoBtn').click();await saved(page);expect(await status(page)).toBe('Gereed');expect(await page.evaluate(id=>CWS.getState().ganttV2.byProject[id].rows.filter(r=>r.type==='summary').length,PROJECT)).toBe(1);
+  f=await module(page,'projecten');await f.locator('#tabs .tab').filter({hasText:/^Gereed$/}).click();await expect(row(f)).toHaveCount(1);
+  await row(f).locator('[data-key="nr"]').dblclick();await f.locator('#npDelete').click();await f.locator('.cws-modal').getByRole('button',{name:'Project verwijderen',exact:true}).click();await saved(page);
+  await f.locator('#deletedProjects').click();const recovery=f.locator('.r02-trash-item').filter({hasText:PROJECT});await recovery.getByRole('button',{name:'Herstellen',exact:true}).click();await saved(page);await f.locator('.cws-modal').getByRole('button',{name:'Sluiten',exact:true}).last().click();expect(await status(page)).toBe('Gereed');
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');f=page.frameLocator('#appFrame');await expect(row(f)).toHaveCount(1);await f.locator('#tabs .tab').filter({hasText:/^Alle$/}).click();await expect(row(f)).toHaveCount(0);
+  await f.locator('#tabs .tab').filter({hasText:/^Gereed$/}).click();await row(f).locator('select.select-badge').selectOption('Ingepland');await saved(page);await expect(row(f)).toHaveCount(0);
+  await f.locator('#tabs .tab').filter({hasText:/^Alle$/}).click();await expect(row(f)).toHaveCount(1);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await status(page)).toBe('Ingepland');
+  expect(await page.evaluate(()=>CWS.getState().projects.byId.KEEP.name)).toBe('Bestaand actief');expect(await page.evaluate(()=>CWS.getState().projects.byId.DONE.status)).toBe('Gereed');expect(errors).toEqual([]);
+});

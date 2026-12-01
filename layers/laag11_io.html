@@ -1,134 +1,55 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css?v=20261201-r02"/><link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
+<link rel="stylesheet" href="../css/theme.css?v=20261201-r03"/><link rel="stylesheet" href="../css/r02.css?v=20261201-r03">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r03">
 </head>
-<body style="background:transparent">
-<div class="panel">
-  <div class="panel-head">
-    <div class="panel-tools">
-      <button class="btn" onclick="UI.openAppsMenuSafe()">Apps Menu</button>
-      <span class="smallmuted">Import / Export</span>
+<body style="background:transparent" class="r02-workflow">
+<style>
+.io-shell{padding:0 0 16px}.io-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #d6e4ef;padding:10px 0;margin-bottom:16px}.io-tabs .btn[aria-selected="true"]{background:#176be8;color:#fff;border-color:#176be8}.io-view[hidden]{display:none!important}.io-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.io-view .card{padding:18px;border:1px solid #d6e4ef;border-radius:6px;background:#fff}.io-view h3{margin:0 0 10px;font-size:16px}.io-view .sub{min-height:44px;margin-bottom:14px;line-height:1.55}.io-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.io-analysis{margin:16px 0;border:1px solid #d6e4ef;border-radius:6px;background:#fff;padding:16px}.io-note{margin-top:16px;padding:12px 14px;background:#edf3fb;border:1px solid #d6e4ef;border-radius:6px;color:#425b74;line-height:1.55}.io-result{white-space:pre-wrap;margin:12px 0;padding:12px;border:1px solid #d6e4ef;background:#fff;border-radius:6px}.io-result[data-error="true"]{border-color:#e5b3b3;color:#8e2d2d;background:#fff6f6}.io-recovery-table{width:100%;border-collapse:collapse}.io-recovery-table th,.io-recovery-table td{text-align:left;padding:10px;border-bottom:1px solid #d6e4ef}.io-recovery-table th{background:#edf2f8;color:#62758b;font-weight:600}.io-test-banner{display:flex;align-items:center;gap:14px;justify-content:space-between;padding:12px;background:#fff2cf;border:1px solid #d7ad53;border-radius:6px;margin-bottom:14px}.io-test-banner[hidden]{display:none}.io-view textarea{width:100%;min-height:180px;font-family:monospace}.io-view input[type=file]{width:100%;margin-top:12px}.io-view pre{max-height:360px;overflow:auto;white-space:pre-wrap;background:#edf2f8;padding:14px;border:1px solid #d6e4ef;border-radius:6px}.io-section{margin-top:16px}.io-muted{color:#62758b;font-size:12px;line-height:1.55}@media(max-width:800px){.io-grid{grid-template-columns:1fr}.io-tabs .btn{flex:1 0 auto}.io-recovery-table{font-size:11px}.io-test-banner{align-items:flex-start;flex-direction:column}}
+</style>
+<main class="io-shell">
+  <div id="ioLocalTest" class="io-test-banner" role="status" hidden><span><strong>Lokale testmodus</strong> · Deze voorbeeldplanning blijft in dit browsertabblad. De gedeelde planning wordt niet gewijzigd.</span><button class="btn" id="ioLeaveTest">Terug naar gedeelde planning</button></div>
+  <nav class="io-tabs" role="tablist" aria-label="Import en gegevensbeheer">
+    <button class="btn" role="tab" data-io-tab="csv" aria-selected="true">CSV import</button>
+    <button class="btn" role="tab" data-io-tab="excel" aria-selected="false">Excel projecten</button>
+    <button class="btn" role="tab" data-io-tab="state" aria-selected="false">State JSON / SQL</button>
+    <button class="btn" role="tab" data-io-tab="recovery" aria-selected="false">Herstellen</button>
+    <button class="btn" role="tab" data-io-tab="diagnostics" aria-selected="false">Diagnose</button>
+  </nav>
+  <div id="ioResult" class="io-result" role="status" hidden></div>
+  <section class="io-view" data-io-panel="csv" role="tabpanel">
+    <div class="io-grid">
+      <article class="card"><h3>Projecten</h3><div class="sub">Projectnummer · Projectnaam · Opdrachtgever · Status · Startdatum (optioneel)</div><button class="btn" id="tplProjects">Template Projecten</button><input type="file" class="input" id="impProjects" accept=".csv,text/csv" aria-label="CSV-bestand met projecten"/></article>
+      <article class="card"><h3>Resources</h3><div class="sub">Naam · Afdeling · UrenPerDag<br>Een bestaande afdeling en 0–24 uren per dag.</div><button class="btn" id="tplResources">Template Resources</button><input type="file" class="input" id="impResources" accept=".csv,text/csv" aria-label="CSV-bestand met resources"/></article>
+      <article class="card"><h3>Toewijzingen</h3><div class="sub">Week (YYYY-Www) · Projectnummer · ResourceNaam · Dag (1–5) · Uren</div><button class="btn" id="tplAlloc">Template Toewijzingen</button><input type="file" class="input" id="impAlloc" accept=".csv,text/csv" aria-label="CSV-bestand met toewijzingen"/></article>
     </div>
-    <div class="panel-tools">
-      <button class="btn" id="demoBtn">Demo data vullen</button>
-      <button class="btn" id="clearBtn">Data leeg maken</button>
-    </div>
-  </div>
-
-  <div style="padding:12px;">
-    <div class="panel" style="margin-bottom:12px;">
-      <div class="panel-head">
-        <div class="panel-tools">
-          <strong>Templates</strong>
-          <span class="smallmuted">Download CSV templates om snel te starten.</span>
-        </div>
-        <div class="panel-tools">
-          <button class="btn" id="tplProjects">Template Projecten</button>
-          <button class="btn" id="tplResources">Template Resources</button>
-          <button class="btn" id="tplAlloc">Template Toewijzingen</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel" style="margin-bottom:12px;">
-      <div class="panel-head">
-        <div class="panel-tools">
-          <strong>Import Excel en CSV</strong>
-          <span class="smallmuted">Open Import Excel voor een werkmap, of kies hieronder een CSV-bestand per onderdeel.</span>
-        </div>
-      </div>
-      <div style="padding:12px 12px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <button class="btn primary" type="button" id="importExcelBtn">Import Excel</button>
-        <span class="smallmuted" id="excelImportStatus" role="status" hidden></span>
-      </div>
-      <div style="display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:12px; padding:12px;">
-        <div class="card">
-          <h3>Projecten</h3>
-          <div class="sub">Kolommen: Projectnummer, Projectnaam, Opdrachtgever, Status, Startdatum (optioneel)</div>
-          <input type="file" class="input" id="impProjects" accept=".csv,text/csv" aria-label="CSV-bestand met projecten"/>
-        </div>
-        <div class="card">
-          <h3>Resources</h3>
-          <div class="sub">Kolommen: Naam, Afdeling, UrenPerDag</div>
-          <input type="file" class="input" id="impResources" accept=".csv,text/csv" aria-label="CSV-bestand met resources"/>
-        </div>
-        <div class="card">
-          <h3>Toewijzingen</h3>
-          <div class="sub">Kolommen: Week (YYYY-Www), Projectnummer, ResourceNaam, Dag(1-5), Uren</div>
-          <input type="file" class="input" id="impAlloc" accept=".csv,text/csv" aria-label="CSV-bestand met toewijzingen"/>
-        </div>
-      </div>
-    </div>
-
-
-
-    <div class="panel" style="margin-top:12px; margin-bottom:12px; border:2px solid #bae6fd;">
-      <div class="panel-head">
-        <div class="panel-tools">
-          <strong>Back-up, herstel en testgegevens</strong><!-- compatibility: V72 V70 V67 Backup / Restore / Testmodus -->
-          <span class="smallmuted">Herstelkopieën, analyse en gecontroleerd importeren.</span>
-        </div>
-        <div class="panel-tools">
-          <button class="btn" id="v67Snapshot">Herstelkopie maken</button>
-          <button class="btn" id="v67Restore">Laatste goede kopie herstellen</button>
-          <button class="btn" id="v67Fixture">Testgegevens lokaal laden</button>
-        </div>
-      </div>
-      <div class="io-recovery-grid" style="padding:12px; display:grid; grid-template-columns: 1fr 1fr; gap:12px; align-items:start;">
-        <div class="card">
-          <h3>Planning importeren (JSON / SQL)</h3>
-          <div class="sub">Plak een planningsexport. Analyseer eerst de inhoud en de gevolgen voordat u deze importeert.</div>
-          <input type="file" class="input" id="v67ImportFile" accept=".json,.sql,application/json,text/plain" aria-label="JSON- of SQL-bestand met planning" style="margin:8px 0"/>
-          <textarea id="v67ImportText" class="input" maxlength="8388608" aria-label="JSON- of SQL-importtekst" style="min-height:140px;font-family:monospace" placeholder="Plak de JSON- of SQL-export hier…"></textarea>
-          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-            <button class="btn" id="v67PreviewBtn">Analyseer import</button>
-            <button class="btn" id="v67ImportBtn">Importeer planning</button>
-            <button class="btn" id="v67ExportBtn">Export huidige planning</button>
-            <button class="btn" id="v68DoctorBtn">Download diagnose</button>
-            <button class="btn" id="v70ReadinessBtn">Gereedheidsrapport</button>
-            <button class="btn" id="v78BootDiagnoseBtn">Opstartcontrole</button>
-            <button class="btn" id="v68LockBtn">Herstelbeveiliging aan</button>
-            <button class="btn" id="v68UnlockBtn">Herstelbeveiliging uit</button>
-          </div>
-        </div>
-        <div class="card">
-          <h3>Herstelstatus</h3>
-          <div class="sub" id="v67RecoveryStats">Nog niet geladen.</div>
-          <pre id="v78BootDiagnose" hidden style="margin-top:12px;max-height:360px;overflow:auto;white-space:pre-wrap;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:12px;font-size:12px"></pre>
-          <ul class="smallmuted" style="line-height:1.55">
-            <li>De gedeelde planning is beschermd tegen het onbedoeld overschrijven van veel projecten met een kleine of lege import.</li>
-            <li>De lokale testgegevens bevatten voorbeeldprojecten, taken en uren om de functies te oefenen.</li>
-            <li>Voor demogegevens laden en gegevens wissen moet u de bevestigingstekst zelf invoeren.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head">
-        <div class="panel-tools">
-          <strong>Volledige back-up</strong>
-          <span class="smallmuted">Download de volledige planning als JSON-bestand om deze te bewaren of later te herstellen.</span>
-        </div>
-        <div class="panel-tools">
-          <button class="btn" id="expJson">Export JSON</button>
-        </div>
-      </div>
-      <div style="padding:12px;" class="smallmuted" id="stats"></div>
-    </div>
-  </div>
-
-  <div class="footerbar">
-    <div class="smallmuted">Excel-import biedt een voorbeeld van de werkmap voordat u importeert. CSV-import gebruikt Projectnummer en ResourceNaam om gegevens te koppelen.</div>
-    <div class="smallmuted">CWS Planning</div>
-  </div>
-</div>
+    <p class="io-note">CSV-import koppelt aan projectnummer en resourcenaam. Maak een benodigde afdeling eerst aan bij Instellingen. De import voegt geen afdelingen toe. Bij ongeldige regels wordt het bestand niet gedeeltelijk toegepast.</p>
+  </section>
+  <section class="io-view" data-io-panel="excel" role="tabpanel" hidden>
+    <article class="card"><h3>Excel projecten importeren</h3><div class="sub">Kies een werkmap, controleer het werkblad en bekijk de herkende projectregels voordat u importeert.</div><button class="btn primary" id="importExcelBtn">Import Excel</button><span class="io-muted" id="excelImportStatus" role="status" hidden></span><p class="io-note">CSV en Excel gebruiken afzonderlijke importpaden. Excel toont vóór importeren een voorbeeld. Een benodigde afdeling maakt u bij Instellingen aan.</p></article>
+  </section>
+  <section class="io-view" data-io-panel="state" role="tabpanel" hidden>
+    <article class="card"><h3>Planning importeren (JSON / SQL)</h3><div class="sub">Bestand of tekst → analyse → gecontroleerd toepassen. Maximaal 8 MB.</div><div class="io-actions"><input type="file" class="input" id="v67ImportFile" accept=".json,.sql,application/json,text/plain" aria-label="JSON- of SQL-bestand met planning"/><button class="btn" id="v67ExportBtn">Export huidige planning</button></div><label for="v67ImportText">State JSON of SQL-importtekst</label><textarea id="v67ImportText" class="input" maxlength="8388608" aria-label="JSON- of SQL-importtekst" placeholder="Plak de JSON- of SQL-export hier…"></textarea><div class="io-actions"><button class="btn" id="v67PreviewBtn">Analyseer import</button><button class="btn primary" id="v67ImportBtn" disabled>Importeer planning</button></div></article>
+    <div class="io-analysis" id="ioImportAnalysis" role="status" hidden></div><p class="io-note">Analyseer exact de inhoud die u wilt importeren. Daarna vraagt toepassen om de tekst IMPORTEREN en maakt de planning een herstelkopie. De actieve afdelingsstam blijft door Instellingen bepaald.</p>
+  </section>
+  <section class="io-view" data-io-panel="recovery" role="tabpanel" hidden>
+    <div class="io-actions"><button class="btn" id="v67Snapshot">Herstelkopie maken</button><button class="btn" id="v67Restore">Laatste goede kopie herstellen</button><button class="btn" id="expJson">Export JSON</button></div>
+    <article class="card"><h3>Herstelstatus</h3><div id="ioSnapshotStatus"></div><p id="ioRecoveryLock" class="io-muted"></p><div class="io-actions"><button class="btn" id="v68LockBtn">Herstelbeveiliging aan</button><button class="btn" id="v68UnlockBtn">Herstelbeveiliging uit</button></div><div id="v67RecoveryStats" role="status" class="io-muted"></div></article>
+    <article class="card io-section"><h3>Gegevensbeheer</h3><p class="io-muted">Deze beheeracties vragen een exacte tekstbevestiging. Bewaar eerst een herstelkopie of JSON-export.</p><div class="io-actions"><button class="btn" id="demoBtn">Demo data vullen</button><button class="btn" id="clearBtn">Data leeg maken</button></div></article>
+  </section>
+  <section class="io-view" data-io-panel="diagnostics" role="tabpanel" hidden>
+    <article class="card"><h3>Diagnose en opstartcontrole</h3><p class="io-muted">Rapporten tonen concrete metingen en foutregels. Een rapport vervangt de controle van de werkstromen niet.</p><div class="io-actions"><button class="btn" id="v68DoctorBtn">Download diagnose</button><button class="btn" id="v70ReadinessBtn">Gereedheidsrapport</button><button class="btn" id="v78BootDiagnoseBtn">Opstartcontrole</button></div><pre id="v78BootDiagnose" hidden></pre></article>
+    <article class="card io-section"><h3>Geïsoleerde testgegevens</h3><p class="io-muted">Open een lokale kopie met 76 voorbeeldprojecten. Wijzigingen in deze testmodus worden alleen in dit browsertabblad bewaard.</p><button class="btn" id="v67Fixture">Testgegevens lokaal laden</button></article>
+  </section>
+  <p class="io-muted" id="stats"></p>
+</main>
+<div class="toast" id="toast"></div>
 
 <script>(function(){
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r03"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script>
@@ -138,14 +59,14 @@ var CWS = window.CWS;</script>
 })();
 </script>
 
-<script src="../js/core/permissions.js?v=20261201-r02"></script>
-<script src="../js/core/ui.js?v=20261201-r02"></script>
+<script src="../js/core/permissions.js?v=20261201-r03"></script>
+<script src="../js/core/ui.js?v=20261201-r03"></script>
 <script>
   let lastImportPreview=null;
   let lastImportRaw="";
   const currentRole=()=>String(CWS?.getCurrentUser?.()?.role || CWS?.getState?.()?.user?.role || "viewer").toLowerCase();
   const requireRole=(roles, action)=>{
-    if(roles.includes(currentRole())) return true;
+    if(roles.includes(currentRole()) && (!roles.includes("planner") || CWS.hasPermission?.("import_data"))) return true;
     CWS?.audit?.("permission_denied", { action, role:currentRole() });
     UI.toast(`Geen rechten voor ${action}`);
     return false;
@@ -166,196 +87,103 @@ var CWS = window.CWS;</script>
   };
 
   function parseCSV(text){
-    // Supports comma or semicolon. Handles quotes.
-    const lines = text.replace(/\r\n/g,"\n").replace(/\r/g,"\n").split("\n").filter(l=>l.trim().length);
-    if(!lines.length) return { headers:[], rows:[] };
-    const delim = (lines[0].includes(";") && !lines[0].includes(",")) ? ";" : ",";
-    const parseLine = (line)=>{
-      const out=[]; let cur=""; let q=false;
-      for(let i=0;i<line.length;i++){
-        const ch=line[i];
-        if(ch==='"'){
-          if(q && line[i+1]==='"'){ cur += '"'; i++; }
-          else q=!q;
-        } else if(ch===delim && !q){
-          out.push(cur); cur="";
-        } else {
-          cur += ch;
-        }
-      }
-      out.push(cur);
-      return out.map(s=>s.trim());
-    };
-    const headers = parseLine(lines[0]).map(h=>h.replace(/^﻿/,''));
-    const rows = lines.slice(1).map(parseLine);
-    return { headers, rows, delim };
+    const source=String(text||"").replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n");
+    const firstLine=source.split("\n")[0]||"";
+    const delimiter=(firstLine.match(/;/g)||[]).length>(firstLine.match(/,/g)||[]).length?";":",";
+    const parsed=[];let row=[],cell="",quoted=false;
+    for(let i=0;i<source.length;i++){
+      const ch=source[i];
+      if(ch==='"'){if(quoted&&source[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}
+      else if(!quoted&&(ch===delimiter||ch==='\n')){row.push(cell.trim());cell="";if(ch==='\n'){if(row.some(Boolean))parsed.push(row);row=[];}}
+      else cell+=ch;
+    }
+    if(quoted)throw new Error("CSV bevat een niet afgesloten tekstveld tussen aanhalingstekens.");
+    row.push(cell.trim());if(row.some(Boolean))parsed.push(row);
+    return {headers:parsed.shift()||[],rows:parsed,delim:delimiter};
   }
-
-  function mapRow(headers, row){
-    const o={};
-    headers.forEach((h,i)=> o[h]= row[i] ?? "");
-    return o;
+  function mapRow(headers,row){return Object.fromEntries(headers.map((header,index)=>[header,row[index]??""]));}
+  function showImportResult(message,error=false){
+    const output=document.getElementById("ioResult");output.textContent=message;output.dataset.error=String(error);output.hidden=false;
+    UI.toast(error?"Import niet toegepast":message);renderStats();
   }
-
+  const numberValue=value=>Number(String(value??"").replace(",","."));
   function upsertProject(rec){
-    const nr = (rec["Projectnummer"]||"").trim();
-    const name = (rec["Projectnaam"]||"").trim();
-    const client = (rec["Opdrachtgever"]||"").trim();
-    const status = (rec["Status"]||"Te plannen").trim() || "Te plannen";
-    const start = (rec["Startdatum"]||"").trim();
-
-    if(!nr) return null;
-
-    const st = CWS.getState();
-    // try find existing by nr
-    let id = st.projects.order.find(pid => (st.projects.byId[pid]?.nr||"")===nr);
-    if(!id) id = "P" + Math.random().toString(16).slice(2,8).toUpperCase();
-
-    CWS.setState(s=>{
-      if(!s.projects.byId[id]){
-        s.projects.order.unshift(id);
-        s.projects.byId[id] = { id, nr, name, client, status, start };
-      } else {
-        const p=s.projects.byId[id];
-        p.nr = nr;
-        if(name) p.name = name;
-        if(client) p.client = client;
-        if(status) p.status = status;
-        if(start) p.start = start;
-      }
+    const draft=arguments[1]||null;
+    const nr=(rec["Projectnummer"]||"").trim(),name=(rec["Projectnaam"]||"").trim(),client=(rec["Opdrachtgever"]||"").trim(),status=(rec["Status"]||"").trim(),start=(rec["Startdatum"]||"").trim();
+    if(!nr)return null;
+    const st=draft||CWS.getState();
+    let id=st.projects.order.find(pid=>(st.projects.byId[pid]?.nr||"")===nr);
+    if(!id)id="P"+Math.random().toString(16).slice(2,8).toUpperCase();
+    const apply=s=>{
+      if(!s.projects.byId[id]){s.projects.order.unshift(id);s.projects.byId[id]={id,nr,name,client,status:status||"In te plannen",start};}
+      else {const p=s.projects.byId[id];p.nr=nr;if(name)p.name=name;if(client)p.client=client;if(status&&!(CWS.projectStatus?.isComplete?.(p.status)||p.status==="Gereed"))p.status=status;if(start)p.start=start;}
       return s;
-    });
+    };
+    if(draft)apply(draft);else CWS.setState(apply);
     return id;
   }
-
   function upsertResource(rec){
-    const name = (rec["Naam"]||"").trim();
-    const dept = (rec["Afdeling"]||"").trim();
-    const daily = Number((rec["UrenPerDag"]||"").toString().replace(",",".")) || 0;
-    if(!name) return null;
-
-    const st = CWS.getState();
-    let id = st.resources.order.find(rid => (st.resources.byId[rid]?.name||"")===name);
-    if(!id) id = "R" + Math.random().toString(16).slice(2,8).toUpperCase();
-
-    CWS.setState(s=>{
-      if(!s.resources.byId[id]){
-        s.resources.order.push(id);
-        s.resources.byId[id] = { id, name, dept, daily: daily || 8 };
-      } else {
-        const r=s.resources.byId[id];
-        r.name = name;
-        if(dept) r.dept = dept;
-        if(daily) r.daily = daily;
-      }
-      return s;
-    });
+    const draft=arguments[1]||null,st=draft||CWS.getState();
+    const name=(rec["Naam"]||"").trim(),dept=CWS.departments.resolve(rec["Afdeling"],st),daily=numberValue(rec["UrenPerDag"]);
+    if(!name)return null;
+    if(!dept)throw new Error(`Afdeling "${rec["Afdeling"]}" is niet ingesteld. Maak deze eerst aan bij Instellingen.`);
+    if(String(rec["UrenPerDag"]??"").trim()===""||!Number.isFinite(daily)||daily<0||daily>24)throw new Error("UrenPerDag moet een getal van 0 tot en met 24 zijn.");
+    let id=st.resources.order.find(rid=>(st.resources.byId[rid]?.name||"")===name);
+    if(!id)id="R"+Math.random().toString(16).slice(2,8).toUpperCase();
+    const apply=s=>{if(!s.resources.byId[id]){s.resources.order.push(id);s.resources.byId[id]={id,name,dept,daily};}else Object.assign(s.resources.byId[id],{name,dept,daily});return s;};
+    if(draft)apply(draft);else CWS.setState(apply);
     return id;
   }
-
+  async function importCSV(file,kind,required,apply){
+    if(!requireRole(["admin","planner"],"CSV importeren"))return;
+    try{
+      validateFile(file,MAX_CSV_IMPORT_BYTES,[".csv"]);
+      const {headers,rows}=parseCSV(await file.text()),missing=required.filter(header=>!headers.includes(header));
+      if(missing.length)throw new Error("Ontbrekende kolommen: "+missing.join(", "));
+      if(new Set(headers).size!==headers.length)throw new Error("Dubbele kolomnamen zijn niet toegestaan.");
+      if(!rows.length)throw new Error("Het bestand bevat geen gegevensregels.");
+      const draft=structuredClone(CWS.getState()),errors=[];let count=0;
+      rows.forEach((row,index)=>{try{apply(draft,mapRow(headers,row));count++;}catch(error){errors.push(`Regel ${index+2}: ${error.message}`);}});
+      if(errors.length)throw new Error(errors.join("\n")+"\nEr zijn geen regels geïmporteerd.");
+      const validation=CWS.validateState?.(draft);if(validation?.valid===false)throw new Error(validation.errors.join("\n"));
+      CWS.setState(()=>draft,{userAction:true,reason:"csv-import-"+kind.toLowerCase()});
+      showImportResult(`${kind} geïmporteerd: ${count}.`);
+    }catch(error){showImportResult(`${kind} import niet toegepast.\n${error.message}`,true);}
+  }
   function importProjects(file){
-    try{ validateFile(file,MAX_CSV_IMPORT_BYTES,[".csv"]); }catch(error){ UI.toast(error.message); return; }
-    const rd=new FileReader();
-    rd.onerror=()=>UI.toast("CSV-bestand kon niet worden gelezen.");
-    rd.onload=()=>{
-      const t=String(rd.result||"");
-      const {headers, rows} = parseCSV(t);
-      const need = ["Projectnummer","Projectnaam","Opdrachtgever","Status"];
-      const miss = need.filter(h=>!headers.includes(h));
-      if(miss.length){ UI.toast("Projecten import mislukt: ontbrekende kolommen: "+miss.join(", ")); return; }
-
-      let n=0;
-      rows.forEach(r=>{
-        const rec=mapRow(headers,r);
-        const id = upsertProject(rec);
-        if(id) n++;
-      });
-      UI.toast(`Projecten geïmporteerd: ${n}`);
-      renderStats();
-    };
-    rd.readAsText(file);
+    return importCSV(file,"Projecten",["Projectnummer","Projectnaam","Opdrachtgever","Status"],(st,rec)=>{
+      if(!rec.Projectnummer)throw new Error("Projectnummer ontbreekt.");
+      const exists=st.projects.order.some(id=>st.projects.byId[id]?.nr===rec.Projectnummer);
+      if(!exists&&!rec.Projectnaam)throw new Error("Projectnaam ontbreekt bij het nieuwe project.");
+      upsertProject(rec,st);
+    });
   }
-
   function importResources(file){
-    try{ validateFile(file,MAX_CSV_IMPORT_BYTES,[".csv"]); }catch(error){ UI.toast(error.message); return; }
-    const rd=new FileReader();
-    rd.onerror=()=>UI.toast("CSV-bestand kon niet worden gelezen.");
-    rd.onload=()=>{
-      const t=String(rd.result||"");
-      const {headers, rows} = parseCSV(t);
-      const need = ["Naam","Afdeling","UrenPerDag"];
-      const miss = need.filter(h=>!headers.includes(h));
-      if(miss.length){ UI.toast("Resources import mislukt: ontbrekende kolommen: "+miss.join(", ")); return; }
-
-      let n=0;
-      rows.forEach(r=>{
-        const rec=mapRow(headers,r);
-        const id = upsertResource(rec);
-        if(id) n++;
-      });
-      UI.toast(`Resources geïmporteerd: ${n}`);
-      renderStats();
-    };
-    rd.readAsText(file);
+    return importCSV(file,"Resources",["Naam","Afdeling","UrenPerDag"],(st,rec)=>{if(!rec.Naam)throw new Error("Resourcenaam ontbreekt.");upsertResource(rec,st);});
   }
-
   function importAlloc(file){
-    try{ validateFile(file,MAX_CSV_IMPORT_BYTES,[".csv"]); }catch(error){ UI.toast(error.message); return; }
-    const rd=new FileReader();
-    rd.onerror=()=>UI.toast("CSV-bestand kon niet worden gelezen.");
-    rd.onload=()=>{
-      const t=String(rd.result||"");
-      const {headers, rows} = parseCSV(t);
-      const need = ["Week","Projectnummer","ResourceNaam","Dag","Uren"];
-      const miss = need.filter(h=>!headers.includes(h));
-      if(miss.length){ UI.toast("Toewijzingen import mislukt: ontbrekende kolommen: "+miss.join(", ")); return; }
-
-      // map week/projectnr/resourcename to ids
-      const st=CWS.getState();
-      const byProjNr = {};
-      st.projects.order.forEach(id=> byProjNr[st.projects.byId[id]?.nr] = id);
-      const byResName = {};
-      st.resources.order.forEach(id=> byResName[st.resources.byId[id]?.name] = id);
-
-      let n=0;
-      CWS.setState(s=>{
-        if(!s.allocations) s.allocations = { byWeek:{} };
-        rows.forEach(r=>{
-          const rec=mapRow(headers,r);
-          const wk=(rec["Week"]||"").trim();
-          const pnr=(rec["Projectnummer"]||"").trim();
-          const rnm=(rec["ResourceNaam"]||"").trim();
-          const day=Math.max(1, Math.min(5, Number(rec["Dag"]||1)));
-          const hours=Math.max(0, Math.min(8, Number((rec["Uren"]||0).toString().replace(",","."))||0));
-          if(!wk || !pnr || !rnm) return;
-          const pid = byProjNr[pnr] || null;
-          const rid = byResName[rnm] || null;
-          if(!pid || !rid) return;
-          if(!s.allocations.byWeek[wk]) s.allocations.byWeek[wk]=[];
-          s.allocations.byWeek[wk].push({ id:"A"+Math.random().toString(16).slice(2,8).toUpperCase(), projectId:pid, resId:rid, day, hours });
-          n++;
-        });
-        return s;
-      });
-
-      UI.toast(`Toewijzingen geïmporteerd: ${n}`);
-      renderStats();
-    };
-    rd.readAsText(file);
+    return importCSV(file,"Toewijzingen",["Week","Projectnummer","ResourceNaam","Dag","Uren"],(st,rec)=>{
+      const week=rec.Week,day=numberValue(rec.Dag),hours=numberValue(rec.Uren);
+      if(!/^\d{4}-W(?:0[1-9]|[1-4]\d|5[0-3])$/.test(week))throw new Error("Week moet het formaat YYYY-Www hebben.");
+      if(!Number.isInteger(day)||day<1||day>5)throw new Error("Dag moet 1 tot en met 5 zijn.");
+      if(String(rec.Uren??"").trim()===""||!Number.isFinite(hours)||hours<0||hours>24)throw new Error("Uren moet een getal van 0 tot en met 24 zijn.");
+      const projectId=st.projects.order.find(id=>st.projects.byId[id]?.nr===rec.Projectnummer),resId=st.resources.order.find(id=>st.resources.byId[id]?.name===rec.ResourceNaam);
+      if(!projectId)throw new Error(`Projectnummer "${rec.Projectnummer}" bestaat niet.`);
+      if(!resId)throw new Error(`Resource "${rec.ResourceNaam}" bestaat niet.`);
+      st.allocations=st.allocations||{byWeek:{}};st.allocations.byWeek=st.allocations.byWeek||{};
+      (st.allocations.byWeek[week]||(st.allocations.byWeek[week]=[])).push({id:"A"+Math.random().toString(16).slice(2,8).toUpperCase(),projectId,resId,day,hours});
+    });
   }
 
   function tplProjects(){
     UI.downloadCSV("projecten_template.csv", [
       ["Projectnummer","Projectnaam","Opdrachtgever","Status","Startdatum"],
-      ["P-1001","Voorbeeld project","ACME","Te plannen","2026-04-01"]
+      ["P-1001","Voorbeeld project","ACME","In te plannen","2026-04-01"]
     ]);
   }
   function tplResources(){
-    UI.downloadCSV("resources_template.csv", [
-      ["Naam","Afdeling","UrenPerDag"],
-      ["Jan","Montage","8"],
-      ["Piet","Werkvoorbereiding","8"]
-    ]);
+    const departments=CWS.departments.list();
+    UI.downloadCSV("resources_template.csv", [["Naam","Afdeling","UrenPerDag"],...departments.slice(0,2).map((dept,index)=>[index?"Piet":"Jan",dept.name,"8"])]);
   }
   function tplAlloc(){
     UI.downloadCSV("toewijzingen_template.csv", [
@@ -369,7 +197,24 @@ var CWS = window.CWS;</script>
     const weeks = Object.keys(st.allocations?.byWeek||{}).length;
     document.getElementById("stats").textContent = 
       `${st.projects.order.length} projecten • ${st.resources.order.length} resources • ${weeks} weken met toewijzingen`;
+    document.getElementById("ioLocalTest").hidden=!CWS.recovery?.isLocalTestMode?.();
   }
+  function selectIOTab(tab){
+    const available=["csv","excel","state","recovery","diagnostics"],next=available.includes(tab)?tab:"csv";
+    document.querySelectorAll("[data-io-tab]").forEach(button=>{const selected=button.dataset.ioTab===next;button.setAttribute("aria-selected",String(selected));button.id="ioTab-"+button.dataset.ioTab;button.setAttribute("aria-controls","ioPanel-"+button.dataset.ioTab);});
+    document.querySelectorAll("[data-io-panel]").forEach(panel=>{panel.hidden=panel.dataset.ioPanel!==next;panel.id="ioPanel-"+panel.dataset.ioPanel;panel.setAttribute("aria-labelledby","ioTab-"+panel.dataset.ioPanel);});
+    CWS.setUi?.(ui=>{ui.ioTab=next;});
+    if(next==="recovery")renderV67RecoveryStats();
+  }
+  document.querySelectorAll("[data-io-tab]").forEach(button=>button.onclick=()=>selectIOTab(button.dataset.ioTab));
+  document.getElementById("ioLeaveTest").onclick=()=>CWS.recovery.leaveLocalTestMode();
+  function invalidateImportPreview(){
+    lastImportPreview=null;lastImportRaw="";
+    document.getElementById("v67ImportBtn").disabled=true;
+    const output=document.getElementById("ioImportAnalysis");
+    if(!output.hidden)output.textContent="De importtekst is gewijzigd. Analyseer deze inhoud opnieuw.";
+  }
+  document.getElementById("v67ImportText").addEventListener("input",invalidateImportPreview);
 
   const __tplProjects = document.getElementById("tplProjects");
   if(__tplProjects) __tplProjects.addEventListener("click", tplProjects);
@@ -395,13 +240,13 @@ var CWS = window.CWS;</script>
   });
 
   const __impProjects = document.getElementById("impProjects");
-  if(__impProjects) __impProjects.addEventListener("change", (e)=>{ const f=e.target.files?.[0]; if(f) importProjects(f); });
+  if(__impProjects) __impProjects.addEventListener("change", (e)=>{ const f=e.target.files?.[0]; if(f) importProjects(f); e.target.value=""; });
 
   const __impResources = document.getElementById("impResources");
-  if(__impResources) __impResources.addEventListener("change", (e)=>{ const f=e.target.files?.[0]; if(f) importResources(f); });
+  if(__impResources) __impResources.addEventListener("change", (e)=>{ const f=e.target.files?.[0]; if(f) importResources(f); e.target.value=""; });
 
   const __impAlloc = document.getElementById("impAlloc");
-  if(__impAlloc) __impAlloc.addEventListener("change", (e)=>{ const f=e.target.files?.[0]; if(f) importAlloc(f); });
+  if(__impAlloc) __impAlloc.addEventListener("change", (e)=>{ const f=e.target.files?.[0]; if(f) importAlloc(f); e.target.value=""; });
 
   const __expJson = document.getElementById("expJson");
   if(__expJson) __expJson.addEventListener("click", ()=>{
@@ -439,7 +284,12 @@ var CWS = window.CWS;</script>
     if(!el || !window.CWS?.getStateMetrics) return;
     const m=window.CWS.getStateMetrics();
     const remote=window.CWS.getRemoteSafetyMetrics ? window.CWS.getRemoteSafetyMetrics() : {};
-    el.innerHTML = `Projecten: <b>${m.projectCount||0}</b><br>Gantt-projecten: <b>${m.ganttProjectCount||0}</b><br>Gantt-rijen: <b>${m.ganttRowCount||0}</b><br>Uurdagen: <b>${m.hourDays||0}</b><br>Bronregels: <b>${m.sourceCount||0}</b><br>Opslag: <b>${(CWS.storageStatus?.mode==='api'?'Gedeelde planning':'Lokale kopie')}</b><br>Beschermde gedeelde planning: <b>${remote.projectCount||0}</b> projecten / <b>${remote.ganttRowCount||0}</b> rijen${extra?`<hr>${extra}`:""}`;
+    const snapshot=CWS.recovery.readLastGoodSnapshot?.(),lock=CWS.recovery.getRecoveryLock?.();
+    const escape=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+    document.getElementById("ioSnapshotStatus").innerHTML=`<table class="io-recovery-table"><thead><tr><th>Kopie</th><th>Datum</th><th>Projecten</th><th>Gantt-rijen</th><th>Status</th></tr></thead><tbody><tr><td>Huidige planning</td><td>Nu</td><td>${m.projectCount||0}</td><td>${m.ganttRowCount||0}</td><td>Actief</td></tr><tr><td>Laatste goede kopie</td><td>${escape(snapshot?.createdAt?new Date(snapshot.createdAt).toLocaleString("nl-NL"):"—")}</td><td>${snapshot?.metrics?.projectCount??"—"}</td><td>${snapshot?.metrics?.ganttRowCount??"—"}</td><td>${snapshot?"Beschikbaar":"Nog geen kopie"}</td></tr></tbody></table>`;
+    document.getElementById("ioRecoveryLock").textContent=lock?.locked?`Herstelbeveiliging actief: minimaal ${lock.minProjects} actieve of herstelbare projecten.`:"Herstelbeveiliging is uitgeschakeld.";
+    el.textContent=`${m.hourDays||0} uurdagen · ${m.sourceCount||0} bronregels · ${CWS.recovery.isLocalTestMode?.()?"Lokale testmodus":CWS.storageStatus?.mode==='api'?"Gedeelde planning":"Lokale kopie"}${extra?" · "+extra:""}`;
+    renderStats();
   }
 
   function bindV67Recovery(){
@@ -457,7 +307,13 @@ var CWS = window.CWS;</script>
     const file=document.getElementById("v67ImportFile");
     if(snap) snap.onclick=()=>{ const r=CWS.recovery?.createRecoverySnapshot?.("ui-manual"); renderV67RecoveryStats(r?.ok?"Herstelkopie gemaakt.":"Herstelkopie mislukt: "+(r?.errors||[]).join(", ")); UI.toast(r?.ok?"Herstelkopie gemaakt":"Herstelkopie mislukt"); };
     if(restore) restore.onclick=()=>{ if(!requireRole(["admin"],"herstellen")) return; if(!typedConfirm("HERSTELLEN","Herstel de laatste goede kopie en vervang de actuele lokale planning.")) return; const r=CWS.recovery?.restoreLastGoodSnapshot?.(); renderV67RecoveryStats(r?.ok?"Laatste goede kopie hersteld.":"Herstel mislukt: "+(r?.errors||[]).join(", ")); UI.toast(r?.ok?"Herstelkopie hersteld":"Geen herstelkopie gevonden"); };
-    if(fixture) fixture.onclick=()=>{ if(!requireRole(["admin"],"testgegevens laden")) return; CWS.audit?.("demo_data_attempt", { source:"v72-fixture" }); if(!typedConfirm("TESTGEGEVENS LADEN","Laad lokale testgegevens met 76 voorbeeldprojecten.")) return; CWS.recovery?.createRecoverySnapshot?.("before-fixture"); const r=CWS.recovery?.loadRestoredD1Fixture?.(); renderV67RecoveryStats(r?.ok?"Lokale testgegevens geladen.":"Testgegevens laden mislukt: "+(r?.errors||[]).join(", ")); UI.toast(r?.ok?"Lokale testgegevens geladen":"Testgegevens laden mislukt"); };
+    if(fixture) fixture.onclick=()=>{
+      if(!requireRole(["admin"],"testgegevens laden"))return;
+      if(!typedConfirm("TESTGEGEVENS LADEN","Open een geïsoleerde lokale testkopie met 76 voorbeeldprojecten. De gedeelde planning blijft bewaard."))return;
+      const result=CWS.recovery?.loadRestoredD1Fixture?.();
+      renderV67RecoveryStats(result?.ok?"Lokale testgegevens geladen.":"Testgegevens laden mislukt: "+(result?.errors||[]).join(", "));
+      showImportResult(result?.ok?"Lokale testmodus actief. Wijzigingen blijven in dit browsertabblad.":(result?.errors||["Testgegevens laden mislukt."]).join("\n"),!result?.ok);
+    };
     if(file) file.onchange=()=>{
       const f=file.files&&file.files[0];
       if(!f) return;
@@ -469,12 +325,33 @@ var CWS = window.CWS;</script>
         const raw=String(rd.result||"");
         if(importByteLength(raw)>MAX_STATE_IMPORT_BYTES){ UI.toast("Import is te groot (maximaal 8 MB)."); return; }
         document.getElementById("v67ImportText").value=raw;
-        lastImportPreview=null; lastImportRaw="";
+        invalidateImportPreview();
       };
       rd.readAsText(f);
     };
-    if(preview) preview.onclick=()=>{ const raw=document.getElementById("v67ImportText").value.trim(); if(!raw){ UI.toast("Geen importtekst ingevuld"); return; } if(importByteLength(raw)>MAX_STATE_IMPORT_BYTES){ UI.toast("Import is te groot (maximaal 8 MB)."); return; } const r=CWS.recovery?.previewImport?.(raw); lastImportPreview=r; lastImportRaw=raw; const m=r?.metrics||{}, cur=r?.currentMetrics||{}, d=r?.delta||{}; renderV67RecoveryStats(r?.ok?`Preview ${r.canImport?"OK":"GEBLOKKEERD"}: ${cur.projectCount||0} naar ${m.projectCount||0} projecten (${d.projects>=0?"+":""}${d.projects||0}), ${cur.ganttRowCount||0} naar ${m.ganttRowCount||0} Gantt-rijen (${d.ganttRows>=0?"+":""}${d.ganttRows||0}). ${(r.validation?.errors||[]).slice(0,3).join(" | ")}`:`Preview fout: ${(r?.errors||[]).join(", ")}`); UI.toast(r?.canImport?"Preview OK":"Preview bevat blokkerende fouten"); };
-    if(imp) imp.onclick=()=>{ if(!requireRole(["admin","planner"],"import")) return; const raw=document.getElementById("v67ImportText").value.trim(); if(!raw){ UI.toast("Geen JSON/SQL ingevuld"); return; } if(raw!==lastImportRaw || !lastImportPreview){ UI.toast("Analyseer deze import eerst opnieuw"); return; } if(!lastImportPreview.canImport){ UI.toast("Import geblokkeerd door validatiefouten"); return; } CWS.audit?.("import_attempt", { currentMetrics:lastImportPreview.currentMetrics, incomingMetrics:lastImportPreview.metrics }); if(!typedConfirm("IMPORTEREN","Pas de geanalyseerde import toe. Er wordt eerst een herstelpunt gemaakt.")) return; const r=CWS.recovery?.importRawState?.(raw,"ui-v73-import"); renderV67RecoveryStats(r?.ok?"Planning geïmporteerd en herstelbeveiliging ingesteld.":"Import mislukt: "+(r?.errors||[]).join(", ")); UI.toast(r?.ok?"Planning geïmporteerd":"Import mislukt"); if(r?.ok){ lastImportPreview=null; lastImportRaw=""; } };
+    if(preview) preview.onclick=()=>{
+      const raw=document.getElementById("v67ImportText").value.trim();
+      if(!raw){showImportResult("Geen importtekst ingevuld.",true);return;}
+      if(importByteLength(raw)>MAX_STATE_IMPORT_BYTES){showImportResult("Import is te groot (maximaal 8 MB).",true);return;}
+      const result=CWS.recovery?.previewImport?.(raw);lastImportPreview=result;lastImportRaw=raw;
+      const m=result?.metrics||{},current=result?.currentMetrics||{},delta=result?.delta||{},output=document.getElementById("ioImportAnalysis");
+      output.hidden=false;
+      output.innerHTML=`<h3>Analyse van exact deze inhoud</h3><table class="io-recovery-table"><thead><tr><th>Controle</th><th>Huidig</th><th>Import</th><th>Verschil</th></tr></thead><tbody><tr><td>Projecten</td><td>${current.projectCount||0}</td><td>${m.projectCount||0}</td><td>${delta.projects>=0?"+":""}${delta.projects||0}</td></tr><tr><td>Gantt-rijen</td><td>${current.ganttRowCount||0}</td><td>${m.ganttRowCount||0}</td><td>${delta.ganttRows>=0?"+":""}${delta.ganttRows||0}</td></tr><tr><td>Validatie</td><td>—</td><td>${result?.canImport?"OK":"Geblokkeerd"}</td><td>${result?.canImport?"Geen blokkade":"Controleer de foutregels"}</td></tr></tbody></table>`;
+      const errors=result?.errors?.length?result.errors:result?.validation?.errors||[];
+      if(errors.length){const list=document.createElement("ul");errors.forEach(error=>{const item=document.createElement("li");item.textContent=error;list.append(item);});output.append(list);}
+      document.getElementById("v67ImportBtn").disabled=!result?.canImport;
+    };
+    if(imp) imp.onclick=()=>{
+      if(!requireRole(["admin","planner"],"import"))return;
+      const raw=document.getElementById("v67ImportText").value.trim();
+      if(raw!==lastImportRaw||!lastImportPreview){showImportResult("Analyseer deze import eerst opnieuw.",true);return;}
+      if(!lastImportPreview.canImport){showImportResult("Import geblokkeerd door validatiefouten.",true);return;}
+      if(!typedConfirm("IMPORTEREN","Pas de geanalyseerde import toe. Er wordt eerst een herstelpunt gemaakt."))return;
+      const result=CWS.recovery?.importRawState?.(raw,"ui-r03-import");
+      showImportResult(result?.ok?"Planning geïmporteerd en herstelbeveiliging ingesteld.":"Import mislukt: "+(result?.errors||[]).join(", "),!result?.ok);
+      renderV67RecoveryStats();
+      if(result?.ok){lastImportPreview=null;lastImportRaw="";imp.disabled=true;}
+    };
     if(exp) exp.onclick=()=>{ const raw=CWS.recovery?.exportStateJson?.() || JSON.stringify(CWS.getState(),null,2); const blob=new Blob([raw],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`cws-planning-state-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
     if(doctor) doctor.onclick=()=>{ const report=CWS.recovery?.buildStateDoctorReport?.() || {}; const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`cws-planning-diagnose-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); renderV67RecoveryStats(`Diagnose: ${report.ok?"OK":"FOUT"}`); };
     const readiness=document.getElementById("v70ReadinessBtn");
@@ -493,6 +370,8 @@ var CWS = window.CWS;</script>
   }
 
   bindV67Recovery();
+  selectIOTab(CWS.getState().ui?.ioTab||"csv");
   renderStats();
+  CWS.subscribe?.(()=>{renderStats();renderV67RecoveryStats();});
 </script>
 </body></html>

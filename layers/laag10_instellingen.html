@@ -1,6 +1,6 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css?v=20261201-r02"/>
+<link rel="stylesheet" href="../css/theme.css?v=20261201-r03"/>
 <style>
 /* V19 — centrale kleurkeuze voor standaard fasen/taken */
 .color-pick{display:flex;align-items:center;gap:8px;min-width:170px;}
@@ -18,6 +18,9 @@
 .admin-data-card.warn{border-color:#fed7aa;background:#fffaf2}
 .admin-data-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
 .admin-data-note{border:1px solid #f59e0b;background:#fffbeb;color:#92400e;border-radius:14px;padding:10px 12px;line-height:1.45;font-weight:750}
+.r02-settings-card .r02-settings-check{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}#r02WeekendHint{text-align:left}.r02-settings-check input{width:18px!important;height:18px!important;min-height:0!important}
+.r02-settings #settingsTables{height:auto;min-height:0}.r02-settings #settingsTables>section,.r02-settings #settingsTables>.side,.r02-settings #settingsTables>.tiles{flex:none;overflow:visible}
+.r02-settings-catalog{grid-column:1/-1;min-width:0}.r02-settings-catalog h2{margin:12px 0 8px;font-size:16px}.r02-settings-catalog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:18px}.r02-settings-catalog-grid button{padding:14px;text-align:left;background:#fff;border:1px solid #dce5ec;border-radius:10px;color:#18323a;cursor:pointer}.r02-settings-catalog-grid strong{display:block;font-size:13px;margin-bottom:6px}.r02-settings-catalog-grid span{font-size:11px;color:#637680}
 </style>
 <style id="v40-template-css">
 .tpl-pred-cell{display:flex;align-items:center;gap:6px;min-width:150px}.tpl-pred-nos{font-weight:900;color:#0f172a;min-width:24px}.tpl-pred-pick{height:30px;border:1px solid #d7dee8;border-radius:8px;background:#fff;color:#1d4ed8;font-weight:800;padding:0 8px;cursor:pointer}.tpl-pred-pick:hover{background:#eff6ff;border-color:#93c5fd}.tpl-rowno{font-weight:950;text-align:center;color:#0f172a}.tpl-pred-select{min-height:260px;width:100%;border:1px solid #d7dee8;border-radius:10px;padding:8px}.tpl-pred-help{font-size:12px;color:#64748b;margin-top:7px;line-height:1.4}
@@ -47,7 +50,7 @@
   .tpl-dept-select{width:100%;height:34px;border:1px solid #d7dee8;border-radius:10px;background:#fff;padding:0 8px;}
   .tpl-resource-input{width:100%;height:34px;border:1px solid #d7dee8;border-radius:10px;background:#fff;padding:0 8px;font-size:11px;}
 </style>
-<link rel="stylesheet" href="../css/r02.css?v=20261201-r02">
+<link rel="stylesheet" href="../css/r02.css?v=20261201-r03">
 </head>
 <body class="r02-settings" style="background:transparent">
 <div class="panel">
@@ -63,6 +66,9 @@
       <h2>Bedrijf en voorkeuren</h2><p>Eén plek voor instellingen die overal doorwerken</p>
       <label>Bedrijfsnaam<input class="input" id="r02CompanyName" autocomplete="organization"></label>
       <label>Standaard werkweek<select id="r02Workweek"><option value="weekdays">Maandag t/m vrijdag</option><option value="six">Maandag t/m zaterdag</option><option value="all">Alle dagen</option><option value="custom">Aangepast weekpatroon behouden</option></select></label>
+      <label class="r02-settings-check"><input type="checkbox" id="r02HighlightWeekends"> Weekenden markeren</label>
+      <label class="r02-settings-check"><input type="checkbox" id="r02BlockWeekends"> Weekenden niet planbaar</label>
+      <p class="smallmuted" id="r02WeekendHint">Datumuitzonderingen in de bedrijfskalender blijven gelden.</p>
       <div class="r02-settings-row"><label>Standaardweergave planning<select id="r02PlanningView"><option value="day">Dag</option><option value="week">Week</option><option value="month">Maand</option></select></label><label>Dichtheid tabellen<select id="r02Density"><option value="compact">Compact</option><option value="comfortable">Ruim</option></select></label></div>
       <button class="btn primary" id="r02SettingsSave">Instellingen opslaan</button>
       <button class="btn" id="quickCompany">Alle bedrijfsgegevens</button>
@@ -74,6 +80,7 @@
     </div>
   </div>
   <div class="settings-wrap" id="settingsTables" hidden>
+    <section class="r02-settings-catalog"><input class="input" id="settingsCatalogSearch" placeholder="Zoeken in instellingen…" aria-label="Zoeken in instellingen"><div id="settingsCatalog"></div></section>
     <div class="side" id="side"></div>
 
     <div class="tiles">
@@ -214,11 +221,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r02"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r03"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/permissions.js?v=20261201-r02"></script>
-<script src="../js/core/ui.js?v=20261201-r02"></script>
+<script src="../js/core/permissions.js?v=20261201-r03"></script>
+<script src="../js/core/ui.js?v=20261201-r03"></script>
 <script>
   function openAppsMenuSafe(){
     try{ UI.openAppsMenuSafe(); }
@@ -310,18 +317,20 @@ var CWS = window.CWS;</script>
     if(byName) return byName[0];
     const byHex=Object.entries(CWS_COLOR_MAP).find(([,hex])=>String(hex).toLowerCase()===lower);
     if(byHex) return byHex[0];
-    return CWS_COLOR_MAP[fallback] ? fallback : "c1";
+    return raw || (CWS_COLOR_MAP[fallback] ? fallback : "c1");
   }
+  function tplColorHex(value){return CWS_COLOR_MAP[value]||(/^#[0-9a-f]{3,8}$/i.test(String(value))?value:"#64748b");}
   function colorSelectHtml(k, pi, ti, value){
     const key=normalizeTplColor(value);
-    const opts=Object.keys(CWS_COLOR_MAP).map(c=>`<option value="${c}" ${key===c?"selected":""}>● ${CWS_COLOR_NAMES[c]}</option>`).join("");
-    return `<div class="color-pick"><span class="color-swatch" style="background:${CWS_COLOR_MAP[key]}"></span><select class="input" data-k="${k}" data-pi="${pi}" data-ti="${ti}" aria-label="Taakkleur kiezen">${opts}</select></div>`;
+    const custom=!CWS_COLOR_MAP[key]?`<option value="${tplEsc(key)}" selected>Eigen kleur (${tplEsc(key)})</option>`:"";
+    const opts=custom+UI.colorPalette.map(c=>`<option value="${tplEsc(c.value)}" ${key===c.value?"selected":""}>${tplEsc(c.label)}</option>`).join("");
+    return `<div class="color-pick"><span class="color-swatch" style="background:${tplColorHex(key)}"></span><select class="input" data-k="${k}" data-pi="${pi}" data-ti="${ti}" aria-label="Taakkleur kiezen">${opts}</select></div>`;
   }
   function bindColorPreviews(root){
     (root||document).querySelectorAll(".color-pick select[data-k]").forEach(sel=>{
-      const update=()=>{ const sw=sel.closest(".color-pick")?.querySelector(".color-swatch"); if(sw) sw.style.background=CWS_COLOR_MAP[normalizeTplColor(sel.value)]||CWS_COLOR_MAP.c1; };
+      const update=()=>{ const sw=sel.closest(".color-pick")?.querySelector(".color-swatch"); if(sw) sw.style.background=tplColorHex(normalizeTplColor(sel.value)); };
       update();
-      sel.addEventListener("input",update);
+      sel.addEventListener("input",update);sel.addEventListener("change",update);UI.enhanceColorSelect(sel);
     });
   }
 
@@ -353,7 +362,6 @@ var CWS = window.CWS;</script>
     bd.classList.toggle("show", !!open);
     bd.setAttribute("aria-hidden", open ? "false" : "true");
     if(open){
-      ensureRoles();
       renderRoleList();
       renderRoleEditor();
     }
@@ -491,7 +499,6 @@ function openTplModal(open){
     bd.classList.toggle("show", !!open);
     bd.setAttribute("aria-hidden", open ? "false" : "true");
     if(open){
-      ensureTemplatesInState();
       renderTplList();
       if(!tplCtx.activeId){
         const st=CWS.getState();
@@ -502,33 +509,7 @@ function openTplModal(open){
   }
 
   function ensureTemplatesInState(){
-    CWS.setState(s=>{
-      s.templates = s.templates || { taskSets: [] };
-      s.templates.taskSets = s.templates.taskSets || [];
-      if(!s.templates.taskSets.length){
-        s.templates.taskSets.push({ id:"default", name:"Standaard", phases:[] });
-      }
-      // normalize
-      s.templates.taskSets.forEach(ts=>{
-        ts.id = ts.id || ("tpl_" + Math.random().toString(16).slice(2,8));
-        ts.name = ts.name || "Template";
-        ts.phases = ts.phases || [];
-        ts.phases.forEach(ph=>{
-          ph.name = ph.name || "Fase";
-          ph.tasks = ph.tasks || [];
-          ph.colorKey = normalizeTplColor(ph.colorKey || ph.color || "c1");
-          ph.color = ph.colorKey;
-          ph.tasks.forEach(t=>{
-            t.name = t.name || "Taak";
-            t.hours = Number(t.hours||0);
-            if(!t.dept) t.dept = "";
-            t.colorKey = normalizeTplColor(t.colorKey || t.color || ph.colorKey || "c1");
-            t.color = t.colorKey;
-          });
-        });
-      });
-      return s;
-    });
+    CWS.setState(s=>{s.templates=s.templates||{};s.templates.taskSets=Array.isArray(s.templates.taskSets)?s.templates.taskSets:[];return s;});
   }
 
   function activeTpl(){
@@ -750,7 +731,9 @@ function openTplModal(open){
     // bind input updates
     bindColorPreviews(tbody);
     tbody.querySelectorAll("input[data-k], select[data-k]").forEach(inp=>{
+      let previousValue=inp.value;
       const commit = ()=>{
+        if(inp.value===previousValue)return;previousValue=inp.value;
         const k=inp.getAttribute("data-k");
         const pi=Number(inp.getAttribute("data-pi"));
         const ti=Number(inp.getAttribute("data-ti"));
@@ -835,7 +818,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const icon  = document.getElementById("fIcon").value.trim() || "⚙️";
 
     CWS.setState(s=>{
-      s.settings.sections=s.settings.sections||JSON.parse(JSON.stringify(sideModel()));
+      if(!Array.isArray(s.settings.sections)||!s.settings.sections.length)s.settings.sections=JSON.parse(JSON.stringify(sideModel()));
       const sec = s.settings.sections.find(x=>x.name===editCtx.sec);
       if(!sec) return s;
       if(editCtx.mode==="new"){
@@ -848,7 +831,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       return s;
     });
 
-    CWS.audit("template_changed");
+    CWS.audit("settings_item_changed");
       UI.toast("Opgeslagen");
     openCrud(false);
     render();
@@ -856,13 +839,13 @@ let editCtx = { mode:"new", sec:"", id:"" };
 
   function deleteCrud(){
     CWS.setState(s=>{
-      s.settings.sections=s.settings.sections||JSON.parse(JSON.stringify(sideModel()));
+      if(!Array.isArray(s.settings.sections)||!s.settings.sections.length)s.settings.sections=JSON.parse(JSON.stringify(sideModel()));
       const sec = s.settings.sections.find(x=>x.name===editCtx.sec);
       if(!sec) return s;
       sec.items = sec.items.filter(x=>x.id!==editCtx.id);
       return s;
     });
-    CWS.audit("template_changed");
+    CWS.audit("settings_item_changed");
       UI.toast("Verwijderd");
     openCrud(false);
     render();
@@ -898,6 +881,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       const card = document.createElement("button");
       card.type="button";
       card.className="tile";
+      card.dataset.settingId=it.id;
       const ic = document.createElement("div");
       ic.className="ticon";
       ic.textContent = it.icon || "⚙️";
@@ -1087,9 +1071,9 @@ let editCtx = { mode:"new", sec:"", id:"" };
       statePath: "settings.tables.roles",
       columns: [
         { key:"role", label:"Rol" },
-        { key:"canEdit", label:"Bewerken" },
-        { key:"canPlan", label:"Plannen" },
-        { key:"canManageSettings", label:"Instellingen" },
+        { key:"canEdit", label:"Bewerken", type:"boolean" },
+        { key:"canPlan", label:"Plannen", type:"boolean" },
+        { key:"canManageSettings", label:"Instellingen", type:"boolean" },
         { key:"notes", label:"Opmerkingen" }
       ],
       defaultRow: () => ({ role:"", canEdit:false, canPlan:false, canManageSettings:false, notes:"" })
@@ -1124,7 +1108,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
         { key:"date", label:"Datum" },
         { key:"type", label:"Type" },
         { key:"label", label:"Omschrijving" },
-        { key:"isWorking", label:"Werkdag?" }
+        { key:"isWorking", label:"Werkdag?", type:"boolean" }
       ],
       defaultRow: () => ({ date:"", type:"holiday", label:"", isWorking:false })
     },
@@ -1135,8 +1119,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
       columns: [
         { key:"name", label:"Uurtype" },
         { key:"code", label:"Code" },
-        { key:"factor", label:"Factor" },
-        { key:"default", label:"Standaard" }
+        { key:"factor", label:"Factor", type:"number" },
+        { key:"default", label:"Standaard", type:"boolean" }
       ],
       defaultRow: () => ({ name:"", code:"", factor:1, default:false })
     },
@@ -1148,10 +1132,10 @@ let editCtx = { mode:"new", sec:"", id:"" };
         { key:"name", label:"Status" },
         { key:"scope", label:"Scope" },
         { key:"color", label:"Kleur", type:"color" },
-        { key:"progressDefault", label:"Standaard (%)" },
-        { key:"order", label:"Volgorde" }
+        { key:"progressDefault", label:"Standaard (%)", type:"number" },
+        { key:"order", label:"Volgorde", type:"number" }
       ],
-      defaultRow: () => ({ name:"", scope:"project", color:"#6B7280", progressDefault:0, order:0 })
+      defaultRow: () => ({ name:"In te plannen", scope:"project", color:"#d99a16", progressDefault:0, order:1 })
     },
     kolommen: {
       title: "Kolommenbeheer",
@@ -1161,8 +1145,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
         { key:"module", label:"Module" },
         { key:"columnKey", label:"Kolom sleutel" },
         { key:"label", label:"Label" },
-        { key:"visible", label:"Zichtbaar" },
-        { key:"width", label:"Breedte" }
+        { key:"visible", label:"Zichtbaar", type:"boolean" },
+        { key:"width", label:"Breedte", type:"number" }
       ],
       defaultRow: () => ({ module:"", columnKey:"", label:"", visible:true, width:140 })
     },
@@ -1207,8 +1191,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
       tableKey: "settings.security",
       statePath: "settings.tables.security",
       columns: [
-        { key:"twoFA", label:"2FA" },
-        { key:"sessions", label:"Sessies actief" },
+        { key:"twoFA", label:"2FA", type:"boolean" },
+        { key:"sessions", label:"Sessies actief", type:"number" },
         { key:"lastPasswordChange", label:"Laatste wijziging" },
         { key:"notes", label:"Opmerkingen" }
       ],
@@ -1219,94 +1203,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
 
   let dsCtx = { moduleId:null, dsKey:null };
 
-  function ensureDatasets(){
-    CWS.setState(s=>{
-      s.settings = s.settings || { activeSection:"Accountinformatie", datasets:{} };
-      s.settings.datasets = s.settings.datasets || {};
-      s.settings.tables = s.settings.tables || {};
-      const d = s.settings.datasets;
-      Object.values(DS).forEach(m=>{
-        d[m.key] = d[m.key] || { order: [], byId: {} };
-      });
-      // Phase 21: ensure array-based tables exist
-      s.settings.tables.clients = Array.isArray(s.settings.tables.clients) ? s.settings.tables.clients : [];
-      s.settings.tables.contacts = Array.isArray(s.settings.tables.contacts) ? s.settings.tables.contacts : [];
-      s.settings.tables.addresses = Array.isArray(s.settings.tables.addresses) ? s.settings.tables.addresses : [];
-      s.settings.tables.projectProps = Array.isArray(s.settings.tables.projectProps) ? s.settings.tables.projectProps : [];
-      s.settings.tables.company = Array.isArray(s.settings.tables.company) ? s.settings.tables.company : [];
-      s.settings.tables.departments = Array.isArray(s.settings.tables.departments) ? s.settings.tables.departments : [];
-      s.settings.tables.roles = Array.isArray(s.settings.tables.roles) ? s.settings.tables.roles : [];
-      s.settings.tables.employees = Array.isArray(s.settings.tables.employees) ? s.settings.tables.employees : [];
-      s.settings.tables.calendar = Array.isArray(s.settings.tables.calendar) ? s.settings.tables.calendar : [];
-      s.settings.tables.hourTypes = Array.isArray(s.settings.tables.hourTypes) ? s.settings.tables.hourTypes : [];
-      s.settings.tables.statuses = Array.isArray(s.settings.tables.statuses) ? s.settings.tables.statuses : [];
-      s.settings.tables.columns = Array.isArray(s.settings.tables.columns) ? s.settings.tables.columns : [];
-      s.settings.tables.ioProfiles = Array.isArray(s.settings.tables.ioProfiles) ? s.settings.tables.ioProfiles : [];
-      s.settings.tables.integrations = Array.isArray(s.settings.tables.integrations) ? s.settings.tables.integrations : [];
-      s.settings.tables.profile = Array.isArray(s.settings.tables.profile) ? s.settings.tables.profile : [];
-      s.settings.tables.security = Array.isArray(s.settings.tables.security) ? s.settings.tables.security : [];
-
-      // Business records are created only by an explicit user action.
-      s.company = s.company || {};
-      s.company.name = s.company.name || s.settings.tables.company[0]?.name || "";
-      s.company.logo = s.company.logo && typeof s.company.logo === "object" ? s.company.logo : null;
-      s.settings.deletedDepartments = Array.isArray(s.settings.deletedDepartments) ? s.settings.deletedDepartments : [];
-      if(s.settings.tables.roles.length===0){
-        s.settings.tables.roles.push(
-          { role:"Admin", canEdit:true, canPlan:true, canManageSettings:true, notes:"Volledige rechten" },
-          { role:"Planner", canEdit:true, canPlan:true, canManageSettings:false, notes:"Planning & uren" },
-          { role:"Viewer", canEdit:false, canPlan:false, canManageSettings:false, notes:"Alleen lezen" }
-        );
-      }
-      if(s.settings.tables.hourTypes.length===0){
-        s.settings.tables.hourTypes.push(
-          { name:"Normaal", code:"N", factor:1, default:true },
-          { name:"Overuren", code:"OT", factor:1.25, default:false }
-        );
-      }
-      if(s.settings.tables.statuses.length===0){
-        s.settings.tables.statuses.push(
-          { name:"Te plannen", scope:"project", color:"#6B7280", progressDefault:0, order:1 },
-          { name:"Ingepland", scope:"project", color:"#2563EB", progressDefault:10, order:2 },
-          { name:"Uitvoering", scope:"project", color:"#16A34A", progressDefault:50, order:3 },
-          { name:"Gereed", scope:"project", color:"#111827", progressDefault:100, order:4 }
-        );
-      }
-      if(s.settings.tables.columns.length===0){
-        s.settings.tables.columns.push(
-          { module:"projecten", columnKey:"projectnummer", label:"Projectnr", visible:true, width:120 },
-          { module:"projecten", columnKey:"projectnaam", label:"Projectnaam", visible:true, width:220 },
-          { module:"gantt", columnKey:"voorganger", label:"Voorganger", visible:true, width:120 },
-          { module:"capaciteit", columnKey:"uren_benodigd", label:"Uren benodigd", visible:true, width:140 }
-        );
-      }
-      if(s.settings.tables.ioProfiles.length===0){
-        s.settings.tables.ioProfiles.push(
-          { name:"Standaard Excel", module:"projecten", format:"xlsx", notes:"Import projecten + fasen" },
-          { name:"CSV contactpersonen", module:"contactpersonen", format:"csv", notes:"Kolommen: naam, email, telefoon" }
-        );
-      }
-      if(s.settings.tables.integrations.length===0){
-        s.settings.tables.integrations.push(
-          { name:"Webhook – status updates", type:"webhook", endpoint:"", status:"inactief" }
-        );
-      }
-      if(s.settings.tables.profile.length===0){
-        s.settings.tables.profile.push(
-          { name:CWS.getCurrentUser?.().name || "", email:CWS.getCurrentUser?.().email || "", phone:"", signature:"" }
-        );
-      }
-      if(s.settings.tables.security.length===0){
-        s.settings.tables.security.push(
-          { twoFA:false, sessions:1, lastPasswordChange:"", notes:"" }
-        );
-      }
-
-      d.notifications = d.notifications || { email:true, push:false };
-      d.locale = d.locale || { timezone:"Europe/Amsterdam", weekStart:1, dateFormat:"DD-MM-YYYY" };
-      return s;
-    });
-  }
+  // Opening a settings view must never create records or rewrite source data.
+  function ensureDatasets(){ return CWS.getState().settings || {}; }
 
   function openDsModal(moduleId){
     ensureDatasets();
@@ -1329,12 +1227,19 @@ let editCtx = { mode:"new", sec:"", id:"" };
 
   function dsGet(){
     const st=CWS.getState();
-    return st.settings?.datasets?.[dsCtx.dsKey] || { order:[], byId:{} };
+    const stored=st.settings?.datasets?.[dsCtx.dsKey];
+    if(stored&&Array.isArray(stored.order)&&stored.byId)return stored;
+    if(stored&&typeof stored==="object"&&!Array.isArray(stored)&&Object.keys(stored).length){
+      const id="existing-"+dsCtx.dsKey;return{...stored,order:[id],byId:{[id]:{id,...stored}}};
+    }
+    return { order:[], byId:{} };
   }
 
   function dsSet(mut){
     CWS.setState(s=>{
-      const d=s.settings.datasets[dsCtx.dsKey];
+      if(!CWS.hasPermission("admin_settings"))throw new Error("Alleen een beheerder kan instellingen wijzigen.");
+      s.settings=s.settings||{};s.settings.datasets=s.settings.datasets||{};
+      const d=s.settings.datasets[dsCtx.dsKey]=JSON.parse(JSON.stringify(dsGet()));
       mut(d, s);
       return s;
     });
@@ -1345,7 +1250,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
   }
   function dsColorOptions(value){
     const key=normalizeTplColor(value);
-    return Object.keys(CWS_COLOR_MAP).map(c=>`<option value="${tplEsc(c)}" ${key===c?"selected":""}>${tplEsc(CWS_COLOR_NAMES[c])}</option>`).join("");
+    const custom=!CWS_COLOR_MAP[key]?`<option value="${tplEsc(key)}" selected>Eigen kleur (${tplEsc(key)})</option>`:"";
+    return custom+UI.colorPalette.map(c=>`<option value="${tplEsc(c.value)}" ${key===c.value?"selected":""}>${tplEsc(c.label)}</option>`).join("");
   }
   function dsDeptOptions(value){
     return settingsDepartmentOptions(value);
@@ -1373,10 +1279,10 @@ let editCtx = { mode:"new", sec:"", id:"" };
         if(String(k).toLowerCase()==="color"){
           const key=normalizeTplColor(r[k]||"c1");
           td.contentEditable = "false";
-          td.innerHTML=`<span class="color-pick"><span class="color-swatch" style="background:${CWS_COLOR_MAP[key]}"></span><select class="input" aria-label="Kleur kiezen">${dsColorOptions(r[k]||"c1")}</select></span>`;
+          td.innerHTML=`<span class="color-pick"><span class="color-swatch" style="background:${tplColorHex(key)}"></span><select class="input" aria-label="Kleur kiezen">${dsColorOptions(r[k]||"c1")}</select></span>`;
           const sel=td.querySelector("select");
           sel.addEventListener("change",()=>{ dsSet((d)=>{ d.byId[r.id] = d.byId[r.id] || { id:r.id }; d.byId[r.id][k]=CWS_COLOR_MAP[sel.value]||sel.value; }); renderDs(); });
-          tr.appendChild(td);
+          UI.enhanceColorSelect(sel);tr.appendChild(td);
           return;
         }
         if(["dept","department","afdeling"].includes(String(k).toLowerCase())){
@@ -1389,9 +1295,10 @@ let editCtx = { mode:"new", sec:"", id:"" };
         }
         td.contentEditable = "true";
         td.spellcheck = false;
-        td.textContent = r[k] || "";
+        td.textContent = r[k] ?? "";
+        let previousText=td.textContent;
         td.addEventListener("blur", ()=>{
-          const v = td.textContent.trim();
+          const v = td.textContent.trim();if(v===previousText)return;previousText=v;
           dsSet((d)=>{ d.byId[r.id] = d.byId[r.id] || { id:r.id }; d.byId[r.id][k]=v; });
         });
         tr.appendChild(td);
@@ -1594,11 +1501,92 @@ let editCtx = { mode:"new", sec:"", id:"" };
     });
   }
 
+  function preferenceRecord(key){
+    const stored=CWS.getState().settings?.datasets?.[key];
+    if(stored&&Array.isArray(stored.order)&&stored.byId)return stored.byId[stored.order[0]]||{};
+    return stored&&typeof stored==="object"&&!Array.isArray(stored)?stored:{};
+  }
+  function openPreferencePanel(moduleId){
+    const isDisplay=moduleId==="weergave",key=isDisplay?"display":"locale",current=preferenceRecord(key),prefs=CWS.getState().settings?.preferences||{};
+    const root=document.createElement("div");root.className="r02-settings-card";root.style.minWidth="min(550px,80vw)";
+    const fields=isDisplay?[
+      ["theme","Thema",prefs.theme||current.theme||"light",[["light","Licht"],["dark","Donker"]]],
+      ["density","Dichtheid",prefs.tableDensity||current.density||"compact",[["compact","Compact"],["comfortable","Ruim"]]],
+      ["grid","Raster",String(prefs.showGrid??(current.grid!==false&&current.grid!=="false")),[["true","Zichtbaar"],["false","Verborgen"]]],
+      ["notes","Opmerkingen",current.notes||"",null]
+    ]:[
+      ["language","Taal",prefs.language||current.language||"Nederlands",null],
+      ["timezone","Tijdzone",prefs.timezone||current.timezone||"Europe/Amsterdam",null],
+      ["dateFormat","Datumformat",prefs.dateFormat||current.dateFormat||"DD-MM-YYYY",[["DD-MM-YYYY","dd-mm-jjjj"],["YYYY-MM-DD","jjjj-mm-dd"],["DD/MM/YYYY","dd/mm/jjjj"]]],
+      ["weekStart","Week start",String(prefs.weekStart??current.weekStart??1),[["1","Maandag"],["0","Zondag"]]]
+    ];
+    const controls={};for(const [field,label,value,options]of fields){const wrapper=document.createElement("label"),input=document.createElement(options?"select":"input");wrapper.textContent=label;input.className="input";input.dataset.preference=field;input.setAttribute("aria-label",label);
+      if(options){const entries=[...options];if(!entries.some(([v])=>v===String(value)))entries.push([String(value),String(value)]);entries.forEach(([v,text])=>input.add(new Option(text,v)));}input.value=String(value);input.disabled=!CWS.hasPermission("admin_settings");wrapper.append(input);root.append(wrapper);controls[field]=input;
+    }
+    if(isDisplay){const preview=document.createElement("div");preview.className="r02-preference-preview";preview.setAttribute("aria-label","Voorbeeldweergave");preview.innerHTML='<table style="width:100%;border-collapse:collapse"><thead><tr><th>Project</th><th>Taak</th><th>Uren</th></tr></thead><tbody><tr><td>19432</td><td>Fabricage</td><td>80</td></tr><tr><td>19341</td><td>Montage</td><td>40</td></tr></tbody></table>';
+      const update=()=>{const dark=controls.theme.value==="dark",grid=controls.grid.value==="true";preview.style.background=dark?"#142e34":"#fff";preview.style.color=dark?"#eff7f5":"#173c3d";preview.querySelectorAll("th,td").forEach(cell=>{cell.style.padding=controls.density.value==="comfortable"?"12px":"6px";cell.style.borderBottom=grid?"1px solid #9aafac":"0";});};Object.values(controls).forEach(input=>input.addEventListener("input",update));update();root.append(preview);
+    }
+    UI.openModal({title:isDisplay?"Weergave":"Algemeen",subtitle:isDisplay?"Thema, dichtheid en raster voor het programma":"Taal- en datumvoorkeuren; de planning houdt haar bestaande datums",contentEl:root,actions:[
+      {label:"Alle records",onClick:({close})=>{close();openDsModal(isDisplay?"weergave":"locale");}},
+      {label:"Sluiten"},{label:"Opslaan",primary:true,onClick:({close})=>{
+        if(!CWS.hasPermission("admin_settings"))return;
+        const values=Object.fromEntries(Object.entries(controls).map(([field,input])=>[field,input.value]));
+        if(!isDisplay){try{new Intl.DateTimeFormat('nl-NL',{timeZone:values.timezone});}catch{UI.toast("Kies een geldige tijdzone, bijvoorbeeld Europe/Amsterdam.");return;}}
+        const result=CWS.mutate("settings_preferences_changed",{module:moduleId},state=>{
+          state.settings=state.settings||{};state.settings.datasets=state.settings.datasets||{};const stored=state.settings.datasets[key];
+          if(stored&&Array.isArray(stored.order)&&stored.byId){const id=stored.order[0]||'default';if(!stored.order.length)stored.order.push(id);stored.byId[id]={...(stored.byId[id]||{}),...values};}else state.settings.datasets[key]={...(stored||{}),...values};
+          state.settings.preferences={...(state.settings.preferences||{}),...(isDisplay?{theme:values.theme,tableDensity:values.density,showGrid:values.grid==="true"}:{language:values.language,timezone:values.timezone,dateFormat:values.dateFormat,weekStart:Number(values.weekStart)})};
+        });
+        if(result.ok){bindSettingsHome();close();UI.toast("Voorkeuren opgeslagen");}else UI.toast(result.errors?.[0]||"Opslaan is niet gelukt.");
+      }}
+    ]});
+  }
+
+  function renderSettingsCatalog(){
+    const root=document.getElementById("settingsCatalog");if(!root)return;
+    const query=(document.getElementById("settingsCatalogSearch").value||"").toLocaleLowerCase("nl-NL");
+    const standard=["bedrijf","afdelingen","werknemers","kalender","capaciteit","rollen","statussen","kolommen","io","integraties","profiel","beveiliging","opdrachtgevers","contactpersonen","adressen","projecteig"];
+    const extra=[
+      ["algemeen","Algemeen"],["weergave","Weergave"],["portaal","Klantportaal"],["gebruikers","Gebruikers en toegangsrechten"],["teams","Teams"],["categorieen","Projectcategorieën"],["labels","Labels"],
+      ["fasen","Templates – Taken & Fasen"],["logo","Bedrijfslogo"],["bedrijfskalender","Bedrijfskalender"],["werkweek","Werkweek & kalender per medewerker"],["rechten","Rollenmatrix"],["audit","Audit log"],["databeheer","Data beheer"]
+    ];
+    root.replaceChildren();
+    for(const [title,items] of [["Standaardtabellen",standard.map(id=>[id,TABLES[id].title])],["Voorkeuren en aanvullende instellingen",extra]]){
+      const matching=items.filter(([,name])=>name.toLocaleLowerCase("nl-NL").includes(query));if(!matching.length)continue;
+      const heading=document.createElement("h2");heading.textContent=title;const grid=document.createElement("div");grid.className="r02-settings-catalog-grid";
+      for(const [id,name]of matching){const button=document.createElement("button");button.type="button";button.dataset.settingId=id;const strong=document.createElement("strong"),hint=document.createElement("span");strong.textContent=name;hint.textContent=title==="Standaardtabellen"?"Open tabel →":"Open instellingen →";button.append(strong,hint);button.onclick=()=>openModule(id);grid.append(button);}
+      root.append(heading,grid);
+    }
+  }
+
+  function writeSettingsRows(moduleId,fn){
+    if(!CWS.hasPermission("admin_settings"))return{ok:false,errors:["Alleen een beheerder kan instellingen wijzigen."]};
+    if(moduleId==="afdelingen")return CWS.departments?.updateRows?.(fn)||{ok:false,errors:["Afdelingenbeheer is niet beschikbaar."]};
+    const table=TABLES[moduleId];
+    return CWS.mutate("settings_table_changed",{table:moduleId},state=>{
+      state.settings=state.settings||{};state.settings.tables=state.settings.tables||{};
+      const key=table.statePath.split(".").at(-1),previous=JSON.parse(JSON.stringify(state.settings.tables[key]||[])),rows=fn((state.settings.tables[key]||[]).slice());
+      if(moduleId==="statussen")for(const [index,row]of rows.entries()){
+        if((row.scope||"project")==="project"&&row.name&&!CWS.projectStatus.values.includes(row.name)&&(!previous[index]||previous[index].name!==row.name||previous[index].scope!==row.scope))throw new Error("Projectstatussen zijn In te plannen, Ingepland en Gereed. Gebruik voor taakstatussen de scope taak.");
+      }
+      if(moduleId==="kalender"){
+        const seen=new Set();for(const row of rows){
+          const date=String(row.date||"").trim();if(!date)continue;
+          const parsed=new Date(date+"T00:00:00Z");if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)throw new Error("Gebruik een geldige datum: jjjj-mm-dd.");
+          if(seen.has(date))throw new Error("Deze datum staat al in de tabel.");seen.add(date);
+        }
+      }
+      state.settings.tables[key]=rows;
+      if(moduleId==="bedrijf"&&rows[0]?.name){state.company=state.company||{};state.company.name=rows[0].name;}
+    });
+  }
+
   function openModule(moduleId){
     // Instellingen must always keep the underlying tables visible.
     // Dedicated SSOT screens are opened via an explicit button in the table manager.
 
-    if(moduleId==="rollen"||moduleId==="gebruikers"){window.parent.Router?.loadApp("rollenrechten");return;}
+    if(moduleId==="gebruikers"||moduleId==="accounts"){window.parent.Router?.loadApp("rollenrechten");return;}
+    if(moduleId==="algemeen"||moduleId==="locale"||moduleId==="weergave")return openPreferencePanel(moduleId);
     // Alias tiles to datasets/tables (keep SSOT UI intact)
     if(moduleId==="algemeen") moduleId = "locale";
     // keep weergave as its own dataset popup
@@ -1607,35 +1595,47 @@ let editCtx = { mode:"new", sec:"", id:"" };
     if(TABLES[moduleId]){
       ensureDatasets();
       const t = TABLES[moduleId];
-      // keep derived capacity fields (employee totals + dept totals) in sync
-      try{ CWS?.capacity?.recalcDerivedCapacityFields?.(); }catch(e){}
       const extraButtons = [];
       if(moduleId==="kalender") extraButtons.push({ label:"Open kalender", act:"openNonWork", primary:true });
       if(moduleId==="werknemers") extraButtons.push({ label:"Werkweek & kalender", act:"openWorkweek", primary:true });
       if(moduleId==="bedrijf") extraButtons.push({ label:"Logo uploaden", act:"openLogo", primary:true });
+      if(moduleId==="statussen") extraButtons.push({label:"Standaard projectstatussen",act:"projectStatuses",primary:true});
       UI.openTableManager({
         title: t.title,
-        subtitle: moduleId==="afdelingen" ? "Beheer actieve afdelingen. Verwijderen behoudt bestaande planning en uren." : "Instellingen – Standaard tabellen",
+        subtitle: moduleId==="afdelingen" ? "Beheer actieve afdelingen. Verwijderen behoudt bestaande planning en uren." : moduleId==="rollen" ? "Beschrijvende rollenafspraken. Beheer echte accounttoegang bij Gebruikers en toegangsrechten." : moduleId==="beveiliging" ? "Registratie van beveiligingsafspraken; aanmelden en tweestapsverificatie worden beheerd door de aanmeldprovider." : moduleId==="integraties" ? "Koppelingsgegevens registreren. Een endpoint invullen activeert nog geen externe verbinding." : moduleId==="kalender" ? "Vaste datumregels. Expliciete uitzonderingen in de bedrijfskalender gaan voor deze tabel." : "Instellingen – Standaard tabellen",
         tableKey: t.tableKey,
         statePath: t.statePath,
         columns: t.columns,
         defaultRow: t.defaultRow,
         extraButtons,
-        onAction: (act) => {
+        onAction: (act,dialog) => {
           if(act==="openNonWork"){ try{ openNonWorkCalendarModal(); }catch(e){ console.error(e); } }
           if(act==="openWorkweek"){ try{ openWorkweekCalendarModal(); }catch(e){ console.error(e); } }
           if(act==="openLogo"){ try{ openLogoModal(); }catch(e){ console.error(e); } }
+          if(act==="projectStatuses"){
+            if(!CWS.hasPermission("admin_settings"))return;
+            const result=CWS.mutate("project_status_metadata_updated",state=>{
+              state.settings=state.settings||{};state.settings.tables=state.settings.tables||{};
+              const rows=state.settings.tables.statuses||[],projectRows=rows.filter(row=>(row.scope||"project")==="project");
+              state.settings.projectStatusMetadataHistory=[...(state.settings.projectStatusMetadataHistory||[]),{updatedAt:new Date().toISOString(),rows:JSON.parse(JSON.stringify(projectRows))}];
+              state.settings.tables.statuses=[...CWS.projectStatus.values.map((name,index)=>({...projectRows.find(row=>row.name===name),name,scope:"project",color:CWS.projectStatus.colors[name].dot,progressDefault:index===2?100:index===1?10:0,order:index+1})),...rows.filter(row=>(row.scope||"project")!=="project")];
+            });
+            if(result.ok){UI.toast("De drie projectstatussen zijn ingesteld. Bestaande beschrijvingen zijn bewaard.");dialog.close();openModule("statussen");}
+          }
         },
-        onWriteRows: moduleId==="afdelingen" ? fn => CWS.departments?.updateRows?.(fn) || { ok:false, errors:["Afdelingenbeheer is niet beschikbaar."] } : null,
+        onWriteRows: fn => writeSettingsRows(moduleId,fn),
         onDelete: moduleId==="afdelingen" ? ({ row }) => removeDepartmentFromSettings(row) : null,
-        onChange: () => { try{ CWS?.capacity?.recalcDerivedCapacityFields?.(); }catch(e){} }
+        onChange: () => bindSettingsHome()
       });
       return;
     }
     if(moduleId==="fasen" || moduleId==="taken") return openTplModal(true);
     if(moduleId==="databeheer") return openDataManagementModal();
     if(moduleId==="rechten") return openRightsModal(true);
-    if(moduleId==="rollenrechten") return openRightsModal(true);
+    if(moduleId==="rollenrechten") return window.parent.Router?.loadApp("rollenrechten");
+    if(moduleId==="logo") return openLogoModal();
+    if(moduleId==="bedrijfskalender") return openNonWorkCalendarModal();
+    if(moduleId==="werkweek") return openWorkweekCalendarModal();
     if(moduleId==="audit") return openAuditModal(true);
 
     // Map tiles to datasets
@@ -1649,466 +1649,14 @@ let editCtx = { mode:"new", sec:"", id:"" };
   // - Weekpatroon Ma..Zo (werkdag aan/uit)
   // - Jaaroverzicht met date-overrides (klik om togglen)
   // -----------------------------
-  function ensureNonWorkModel(){
-    CWS.setState(st=>{
-      st.settings = st.settings || {};
-      st.settings.calendar = st.settings.calendar || {};
-      const cal = st.settings.calendar;
-      // workweek: 1=ma .. 7=zo (ISO)
-      // SSOT: default = all weekdays workbaar; user can toggle a weekday to "niet-werkbaar".
-      // Individual date clicks create overrides.
-      if(!cal.workweek){
-        cal.workweek = { 1:true, 2:true, 3:true, 4:true, 5:true, 6:false, 7:false };
-      }
-      if(!cal.overrides){
-        cal.overrides = {}; // { 'YYYY-MM-DD': true|false }  true = niet-werkdag, false = werkdag
-      }
-      return st;
-    });
-  }
-
-  function isoDate(d){
-    const y = d.getFullYear();
-    const m = String(d.getMonth()+1).padStart(2,'0');
-    const da = String(d.getDate()).padStart(2,'0');
-    return `${y}-${m}-${da}`;
-  }
-
-  function isoWeekday(d){
-    const js = d.getDay(); // 0=zo..6=za
-    return js===0 ? 7 : js;
-  }
-
-  function getNonWorkEffective(st, iso){
-    const cal = st.settings?.calendar;
-    const ov = cal?.overrides?.[iso];
-    if(typeof ov === 'boolean') return ov;
-    const d = new Date(iso + 'T00:00:00');
-    const wd = isoWeekday(d);
-    const isWork = !!cal?.workweek?.[wd];
-    return !isWork;
-  }
-
-  function defaultNonWorkForDate(st, iso){
-    const d = new Date(iso + 'T00:00:00');
-    const wd = isoWeekday(d);
-    const isWork = !!st.settings?.calendar?.workweek?.[wd];
-    return !isWork;
-  }
-
-  function openNonWorkCalendarModal(){
-    ensureNonWorkModel();
-    const st = CWS.getState();
-    const baseYear = (st.ui?.week?.year) || (new Date().getFullYear());
-    let year = baseYear;
-
-    const root = document.createElement('div');
-    root.className = 'cws-yearcal';
-
-    const top = document.createElement('div');
-    top.className = 'cws-yearcal-top';
-
-    const yearWrap = document.createElement('div');
-    yearWrap.className = 'cws-yearcal-year';
-    yearWrap.innerHTML = `
-      <button class="btn" data-act="prev">◀</button>
-      <div class="cws-yearcal-yearlbl"></div>
-      <button class="btn" data-act="next">▶</button>
-    `;
-
-    const toggles = document.createElement('div');
-    toggles.className = 'cws-week-toggles';
-    const days = [
-      {k:1, l:'Ma'}, {k:2, l:'Di'}, {k:3, l:'Wo'}, {k:4, l:'Do'}, {k:5, l:'Vr'}, {k:6, l:'Za'}, {k:7, l:'Zo'}
-    ];
-    days.forEach(d=>{
-      const b = document.createElement('button');
-      b.className = 'btn toggle';
-      b.dataset.wd = String(d.k);
-      b.textContent = d.l;
-      toggles.appendChild(b);
-    });
-
-    top.appendChild(yearWrap);
-    top.appendChild(toggles);
-    root.appendChild(top);
-
-    const grid = document.createElement('div');
-    grid.className = 'cws-yearcal-grid';
-    root.appendChild(grid);
-
-    const render = () => {
-      const stNow = CWS.getState();
-      root.querySelector('.cws-yearcal-yearlbl').textContent = `${year}`;
-
-      // toggles active state
-      // UI semantics: button ON = "Niet-werkbaar" for that weekday (matches user expectation).
-      toggles.querySelectorAll('button[data-wd]').forEach(btn=>{
-        const wd = Number(btn.dataset.wd);
-        const isWork = !!stNow.settings?.calendar?.workweek?.[wd];
-        const isNonWork = !isWork;
-        btn.classList.toggle('on', isNonWork);
-        btn.title = isNonWork ? 'Niet-werkbaar' : 'Werkbaar';
-      });
-
-      // months
-      grid.innerHTML = '';
-      for(let m=0;m<12;m++){
-        const card = document.createElement('div');
-        card.className = 'cws-month';
-        const first = new Date(year, m, 1);
-        const monthName = first.toLocaleString('nl-NL', { month:'long' });
-        const hdr = document.createElement('div');
-        hdr.className = 'cws-month-hdr';
-        hdr.textContent = `${monthName} ${year}`;
-        card.appendChild(hdr);
-
-        const table = document.createElement('table');
-        table.className = 'cws-cal';
-        table.innerHTML = `
-          <thead><tr>
-            <th>Ma</th><th>Di</th><th>Wo</th><th>Do</th><th>Vr</th><th>Za</th><th>Zo</th>
-          </tr></thead>
-          <tbody></tbody>
-        `;
-        const tbody = table.querySelector('tbody');
-
-        const startWd = isoWeekday(first); // 1..7
-        const daysInMonth = new Date(year, m+1, 0).getDate();
-        let day = 1;
-        let row = document.createElement('tr');
-        // leading blanks
-        for(let i=1;i<startWd;i++){
-          const td = document.createElement('td');
-          td.className='empty';
-          row.appendChild(td);
-        }
-        while(day<=daysInMonth){
-          const date = new Date(year, m, day);
-          const iso = isoDate(date);
-          const td = document.createElement('td');
-          td.className = 'day';
-          td.dataset.iso = iso;
-          td.innerHTML = `<button type="button" class="cws-daybtn" data-iso="${iso}">${day}</button>`;
-          const btn = td.querySelector('.cws-daybtn');
-          const toggle = (ev)=>{
-            ev.preventDefault();
-            ev.stopPropagation();
-            CWS.setState(st=>{
-              const eff = getNonWorkEffective(st, iso);
-              const next = !eff;
-              const def = defaultNonWorkForDate(st, iso);
-              if(next === def){
-                delete st.settings.calendar.overrides[iso];
-              }else{
-                st.settings.calendar.overrides[iso] = next;
-              }
-              return st;
-            });
-            render();
-          };
-          btn.addEventListener('pointerdown', toggle);
-          btn.addEventListener('click', toggle);
-          const effNonWork = getNonWorkEffective(stNow, iso);
-          const hasOv = Object.prototype.hasOwnProperty.call(stNow.settings?.calendar?.overrides||{}, iso);
-          td.classList.toggle('nonwork', effNonWork);
-          td.classList.toggle('override', hasOv);
-          td.style.background = effNonWork ? '#fee2e2' : '';
-          td.style.outline = hasOv ? '2px solid #60a5fa' : '';
-          td.style.outlineOffset = hasOv ? '-2px' : '';
-          row.appendChild(td);
-          if(isoWeekday(date)===7){
-            tbody.appendChild(row);
-            row = document.createElement('tr');
-          }
-          day++;
-        }
-        // trailing blanks
-        if(row.children.length){
-          while(row.children.length<7){
-            const td = document.createElement('td');
-            td.className='empty';
-            row.appendChild(td);
-          }
-          tbody.appendChild(row);
-        }
-
-        card.appendChild(table);
-        grid.appendChild(card);
-      }
-    };
-
-    yearWrap.addEventListener('click', (e)=>{
-      const act = e.target?.dataset?.act;
-      if(act==='prev'){ year--; render(); }
-      if(act==='next'){ year++; render(); }
-    });
-
-    toggles.addEventListener('click', (e)=>{
-      const wd = Number(e.target?.dataset?.wd);
-      if(!wd) return;
-      CWS.setState(st=>{
-        // toggle weekday default (workable <-> non-workable)
-        st.settings.calendar.workweek[wd] = !st.settings.calendar.workweek[wd];
-        return st;
-      });
-      render();
-    });
-
-    render();
-
-    UI.openModal({
-      title: 'Niet-werkbare dagen',
-      subtitle: 'Jaar-kalender',
-      contentEl: root,
-      actions: [ { label:'Sluiten', primary:true } ]
-    });
-  }
-
-  function ensureEmployeeCalendarFields(emp){
-    if(!emp) return;
-    // per-employee defaults: inherit global workweek at first use
-    const g = CWS.getState().settings?.calendar?.workweek || {1:true,2:true,3:true,4:true,5:true,6:false,7:false};
-    if(!emp.workweek){
-      emp.workweek = { 1:!!g[1], 2:!!g[2], 3:!!g[3], 4:!!g[4], 5:!!g[5], 6:!!g[6], 7:!!g[7] };
-    }
-    if(!emp.overrides){
-      emp.overrides = {}; // { 'YYYY-MM-DD': true|false }  true = niet-werkdag, false = werkdag
-    }
-  }
-
-  function getEmpNonWorkEffective(emp, st, iso){
-    if(!emp) return getNonWorkEffective(st, iso);
-    const ov = emp.overrides?.[iso];
-    if(typeof ov === 'boolean') return ov;
-    const d = new Date(iso + 'T00:00:00');
-    const wd = isoWeekday(d);
-    const isWork = !!emp.workweek?.[wd];
-    return !isWork;
-  }
-
-  function defaultEmpNonWorkForDate(emp, st, iso){
-    const d = new Date(iso + 'T00:00:00');
-    const wd = isoWeekday(d);
-    const isWork = !!emp?.workweek?.[wd];
-    // if emp has no workweek yet, fall back to global
-    if(emp && emp.workweek) return !isWork;
-    return defaultNonWorkForDate(st, iso);
-  }
-
-  function openWorkweekCalendarModal(){
-    ensureNonWorkModel();
-    const st = CWS.getState();
-    const emps = st.settings?.tables?.employees || [];
-    if(!Array.isArray(emps) || emps.length===0){
-      UI.toast('Geen werknemers');
-      return;
-    }
-
-    const baseYear = (st.ui?.week?.year) || (new Date().getFullYear());
-    let year = baseYear;
-    let selectedId = emps[0]?.id || 0;
-
-    const root = document.createElement('div');
-    root.className = 'cws-yearcal';
-
-    const top = document.createElement('div');
-    top.className = 'cws-yearcal-top';
-
-    const left = document.createElement('div');
-    left.className = 'cws-yearcal-left';
-    left.innerHTML = `
-      <div class="cws-emp-select">
-        <label>Werknemer</label>
-        <select class="cws-emp-dd" aria-label="Werknemer"></select>
-      </div>
-    `;
-    const dd = left.querySelector('select');
-    emps.forEach(e=>{
-      const opt = document.createElement('option');
-      opt.value = String(e.id || e.name || '');
-      opt.textContent = e.name || e.email || String(e.id||'');
-      dd.appendChild(opt);
-    });
-    dd.value = String(selectedId);
-
-    const yearWrap = document.createElement('div');
-    yearWrap.className = 'cws-yearcal-year';
-    yearWrap.innerHTML = `
-      <button class="btn" data-act="prev">◀</button>
-      <div class="cws-yearcal-yearlbl"></div>
-      <button class="btn" data-act="next">▶</button>
-    `;
-
-    const toggles = document.createElement('div');
-    toggles.className = 'cws-week-toggles';
-    const days = [
-      {k:1, l:'Ma'}, {k:2, l:'Di'}, {k:3, l:'Wo'}, {k:4, l:'Do'}, {k:5, l:'Vr'}, {k:6, l:'Za'}, {k:7, l:'Zo'}
-    ];
-    days.forEach(d=>{
-      const b = document.createElement('button');
-      b.className = 'btn toggle';
-      b.dataset.wd = String(d.k);
-      b.textContent = d.l;
-      toggles.appendChild(b);
-    });
-
-    top.appendChild(left);
-    top.appendChild(yearWrap);
-    top.appendChild(toggles);
-    root.appendChild(top);
-
-    const grid = document.createElement('div');
-    grid.className = 'cws-yearcal-grid';
-    root.appendChild(grid);
-
-    const getEmp = () => {
-      const stNow = CWS.getState();
-      const list = stNow.settings?.tables?.employees || [];
-      const id = dd.value;
-      const emp = list.find(e=>String(e.id||e.name||'')===String(id)) || list[0];
-      return emp;
-    };
-
-    const render = () => {
-      const stNow = CWS.getState();
-      const emp = getEmp();
-      if(emp) ensureEmployeeCalendarFields(emp);
-      root.querySelector('.cws-yearcal-yearlbl').textContent = `${year}`;
-
-      toggles.querySelectorAll('button[data-wd]').forEach(btn=>{
-        const wd = Number(btn.dataset.wd);
-        const isWork = !!emp?.workweek?.[wd];
-        const isNonWork = !isWork;
-        btn.classList.toggle('on', isNonWork);
-        btn.title = isNonWork ? 'Niet-werkbaar' : 'Werkbaar';
-      });
-
-      grid.innerHTML = '';
-      for(let m=0;m<12;m++){
-        const card = document.createElement('div');
-        card.className = 'cws-month';
-        const first = new Date(year, m, 1);
-        const monthName = first.toLocaleString('nl-NL', { month:'long' });
-        const hdr = document.createElement('div');
-        hdr.className = 'cws-month-hdr';
-        hdr.textContent = `${monthName} ${year}`;
-        card.appendChild(hdr);
-
-        const table = document.createElement('table');
-        table.className = 'cws-cal';
-        table.innerHTML = `
-          <thead><tr>
-            <th>Ma</th><th>Di</th><th>Wo</th><th>Do</th><th>Vr</th><th>Za</th><th>Zo</th>
-          </tr></thead>
-          <tbody></tbody>
-        `;
-        const tbody = table.querySelector('tbody');
-
-        const startWd = isoWeekday(first);
-        const daysInMonth = new Date(year, m+1, 0).getDate();
-        let day = 1;
-        let row = document.createElement('tr');
-        for(let i=1;i<startWd;i++){
-          const td = document.createElement('td');
-          td.className='empty';
-          row.appendChild(td);
-        }
-        while(day<=daysInMonth){
-          const date = new Date(year, m, day);
-          const iso = isoDate(date);
-          const td = document.createElement('td');
-          td.className = 'day';
-          td.dataset.iso = iso;
-          td.innerHTML = `<button type="button" class="cws-daybtn" data-iso="${iso}">${day}</button>`;
-          const btn = td.querySelector('.cws-daybtn');
-          const toggle = (ev)=>{
-            ev.preventDefault();
-            ev.stopPropagation();
-            const empKey = String(emp?.id || emp?.name || emp?.email || '');
-            CWS.setState(st=>{
-              const list = st.settings?.tables?.employees || [];
-              const target = list.find(x=>String(x?.id || x?.name || x?.email || '')===empKey) || list[0];
-              ensureEmployeeCalendarFields(target);
-              const eff = getEmpNonWorkEffective(target, st, iso);
-              const next = !eff;
-              const def = defaultEmpNonWorkForDate(target, st, iso);
-              if(next === def){
-                delete target.overrides[iso];
-              }else{
-                target.overrides[iso] = next;
-              }
-              return st;
-            });
-            render();
-          };
-          btn.addEventListener('pointerdown', toggle);
-          btn.addEventListener('click', toggle);
-          const effNonWork = getEmpNonWorkEffective(emp, stNow, iso);
-          const hasOv = Object.prototype.hasOwnProperty.call(emp?.overrides||{}, iso);
-          td.classList.toggle('nonwork', effNonWork);
-          td.classList.toggle('override', hasOv);
-          td.style.background = effNonWork ? '#fee2e2' : '';
-          td.style.outline = hasOv ? '2px solid #60a5fa' : '';
-          td.style.outlineOffset = hasOv ? '-2px' : '';
-          row.appendChild(td);
-          if(isoWeekday(date)===7){
-            tbody.appendChild(row);
-            row = document.createElement('tr');
-          }
-          day++;
-        }
-        if(row.children.length){
-          while(row.children.length<7){
-            const td = document.createElement('td');
-            td.className='empty';
-            row.appendChild(td);
-          }
-          tbody.appendChild(row);
-        }
-
-        card.appendChild(table);
-        grid.appendChild(card);
-      }
-    };
-
-    yearWrap.addEventListener('click', (e)=>{
-      const act = e.target?.dataset?.act;
-      if(act==='prev'){ year--; render(); }
-      if(act==='next'){ year++; render(); }
-    });
-
-    dd.addEventListener('change', ()=>{ render(); });
-
-    toggles.addEventListener('click', (e)=>{
-      const wd = Number(e.target?.dataset?.wd);
-      if(!wd) return;
-      CWS.setState(st2=>{
-        const list = st2.settings?.tables?.employees || [];
-        const id = dd.value;
-        const emp = list.find(e=>String(e.id||e.name||'')===String(id)) || list[0];
-        if(!emp) return st2;
-        ensureEmployeeCalendarFields(emp);
-        emp.workweek[wd] = !emp.workweek[wd];
-        return st2;
-      });
-      render();
-    });
-
-    render();
-
-    UI.openModal({
-      title: 'Werknemers',
-      subtitle: 'Werkweek & jaar-kalender',
-      contentEl: root,
-      actions: [ { label:'Sluiten', primary:true } ]
-    });
-  }
+  function openNonWorkCalendarModal(){ window.parent.Router?.loadApp("nietwerkbaredagen"); }
+  function openWorkweekCalendarModal(){ window.parent.Router?.loadApp("werknemerswerkweek"); }
 
   function render(){
     ensureSettings();
     renderSide();
     renderTiles();
+    renderSettingsCatalog();
     // Auto-open a module when requested (used by dedicated screens)
     try{
       const st = CWS.getState();
@@ -2128,12 +1676,23 @@ let editCtx = { mode:"new", sec:"", id:"" };
     if(!["general","tables"].includes(view))openModule(view);
   }
   function bindSettingsHome(){
-    const st=CWS.getState(),cal=st.settings?.calendar,ww=cal?.workweek||{1:true,2:true,3:true,4:true,5:true,6:false,7:false};
+    const st=CWS.getState(),ww=CWS.calendar.workweek(st);
+    let selectedWorkweek={...ww};
     document.getElementById("r02CompanyName").value=st.company?.name||st.settings?.tables?.company?.[0]?.name||"";
-    const pattern=[1,2,3,4,5,6,7].map(day=>!!ww[day]);
-    document.getElementById("r02Workweek").value=pattern.every(Boolean)?"all":pattern.slice(0,6).every(Boolean)&&!pattern[6]?"six":pattern.slice(0,5).every(Boolean)&&!pattern[5]&&!pattern[6]?"weekdays":"custom";
+    const workweekSelect=document.getElementById("r02Workweek"),blockWeekends=document.getElementById("r02BlockWeekends"),highlightWeekends=document.getElementById("r02HighlightWeekends");
+    const reflectWorkweek=()=>{
+      const pattern=[1,2,3,4,5,6,7].map(day=>!!selectedWorkweek[day]);
+      workweekSelect.value=pattern.every(Boolean)?"all":pattern.slice(0,6).every(Boolean)&&!pattern[6]?"six":pattern.slice(0,5).every(Boolean)&&!pattern[5]&&!pattern[6]?"weekdays":"custom";
+      blockWeekends.checked=!selectedWorkweek[6]&&!selectedWorkweek[7];blockWeekends.indeterminate=selectedWorkweek[6]!==selectedWorkweek[7];
+      document.getElementById("r02WeekendHint").textContent=blockWeekends.indeterminate?"Zaterdag en zondag hebben een verschillend weekpatroon. Datumuitzonderingen blijven gelden.":"Datumuitzonderingen in de bedrijfskalender blijven gelden.";
+    };
+    highlightWeekends.checked=st.settings?.preferences?.ganttHighlightWeekends!==false;
+    highlightWeekends.disabled=blockWeekends.disabled=workweekSelect.disabled=!CWS.hasPermission?.("admin_settings");
+    workweekSelect.onchange=()=>{const pattern=workweekSelect.value;if(pattern!=="custom")selectedWorkweek=Object.fromEntries([1,2,3,4,5,6,7].map(day=>[day,day<=(pattern==="all"?7:pattern==="six"?6:5)]));reflectWorkweek();};
+    blockWeekends.onchange=()=>{selectedWorkweek[6]=selectedWorkweek[7]=!blockWeekends.checked;reflectWorkweek();};reflectWorkweek();
     document.getElementById("r02PlanningView").value=st.settings?.preferences?.defaultPlanningView||"week";
     document.getElementById("r02Density").value=st.settings?.preferences?.tableDensity||"compact";
+    document.getElementById("settingsCatalogSearch").oninput=renderSettingsCatalog;
     document.querySelectorAll("[data-settings-view]").forEach(button=>button.onclick=()=>showSettingsView(button.dataset.settingsView));
     document.querySelectorAll("[data-open-setting]").forEach(button=>button.onclick=()=>openModule(button.dataset.openSetting));
     document.getElementById("r02WorkweekOpen").onclick=()=>openModule("werknemers");
@@ -2146,15 +1705,16 @@ let editCtx = { mode:"new", sec:"", id:"" };
       const result=CWS.mutate("settings_changed",s=>{
         s.company=s.company||{};s.company.name=name;s.settings=s.settings||{};s.settings.tables=s.settings.tables||{};
         if(s.settings.tables.company?.length)s.settings.tables.company[0].name=name;
-        s.settings.preferences={...(s.settings.preferences||{}),defaultPlanningView:zoom,tableDensity:density};
-        s.settings.calendar=s.settings.calendar||{};if(pattern!=="custom")s.settings.calendar.workweek=Object.fromEntries([1,2,3,4,5,6,7].map(day=>[day,day<=(pattern==="all"?7:pattern==="six"?6:5)]));
+        s.settings.preferences={...(s.settings.preferences||{}),defaultPlanningView:zoom,tableDensity:density,ganttHighlightWeekends:highlightWeekends.checked};
+        s.settings.calendar=s.settings.calendar||{};s.settings.calendar.workweek={...selectedWorkweek};
       });
       if(!result.ok){UI.toast(result.errors?.[0]||"Opslaan is niet gelukt.");return;}
       const stored=await CWS.persistNow?.("settings_changed");UI.toast(stored?"Instellingen opgeslagen":"Instellingen lokaal bewaard; nog niet gedeeld");
     };
   }
 
-  // Toolbar bindings (fixed)
+  function bindSettingsControls(){
+  // Bind after the late modal markup is present.
   const __addBtn=document.getElementById("addBtn"); if(__addBtn) __addBtn.addEventListener("click", startNew);
   // Template manager bindings
   const __tplClose = document.getElementById("tplClose");
@@ -2285,7 +1845,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
   const __auditExport=document.getElementById('auditExport');
   if(__auditExport) __auditExport.addEventListener('click', ()=>{
     const rows=(CWS.getState().auditLog||[]).map(e=>({ ts:e.ts, user:e.user, role:e.role, action:e.action, meta:JSON.stringify(e.meta||{}) }));
-    CWSExport.toCSV('audit_log.csv', rows);
+    UI.downloadCSV('audit_log.csv', [['Tijd','Gebruiker','Rol','Actie','Details'],...rows.map(row=>[row.ts,row.user,row.role,row.action,row.meta])]);
   });
   const __auditClear=document.getElementById('auditClear');
   if(__auditClear) __auditClear.addEventListener('click', ()=>{
@@ -2308,8 +1868,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
   bindV36QuickSettingsButtons();
   render();
   bindSettingsHome();
-
-
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bindSettingsControls,{once:true});else bindSettingsControls();
 
 </script>
 

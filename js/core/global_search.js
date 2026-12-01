@@ -2,6 +2,9 @@ const CWS_GlobalSearch = (() => {
   const MAX_RESULTS = 40;
   let activeIndex = 0;
   let lastResults = [];
+  let returnFocus = null;
+  let bound = false;
+  const keyboardDocuments = new WeakSet();
 
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
     "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;"
@@ -68,18 +71,20 @@ const CWS_GlobalSearch = (() => {
       });
     });
 
-    (st.resources?.order || Object.keys(st.resources?.byId || {})).forEach(id => {
-      const resource = st.resources?.byId?.[id];
+    const resources=window.CWS_InteractivePlanning?.resources?.(st) || (st.resources?.order || Object.keys(st.resources?.byId || {})).map(id=>({id,...st.resources.byId[id]}));
+    resources.forEach(resource => {
       if(!resource) return;
-      const hay = text(id, resource.name, resource.email, resource.dept, resource.role);
+      const id=resource.id,department=window.CWS?.departments?.label?.(resource.dept,st)||resource.dept;
+      const kind=({employee:"Medewerker",equipment:"Materieel",tool:"Gereedschap"})[resource.type]||"Resource";
+      const hay = text(id, resource.name, resource.email, resource.dept, department, resource.role, kind);
       if(includesAll(hay, query)){
         results.push({
           type:"resource",
           label:resource.name || id,
-          meta:[resource.dept, resource.role, "Resource"].filter(Boolean).join(" | "),
+          meta:[department, resource.role, kind].filter(Boolean).join(" | "),
           resourceId:id,
           dept:resource.dept,
-          defaultModule:"capaciteit",
+          defaultModule:"resources",
           score:70,
         });
       }
@@ -152,9 +157,9 @@ const CWS_GlobalSearch = (() => {
           </div>
           <button type="button" class="global-search-close" aria-label="Zoeken sluiten">X</button>
         </div>
-        <input id="globalSearchInput" class="global-search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Zoek projectnummer, opdrachtgever, taak, werknemer, afdeling of week...">
+        <input id="globalSearchInput" class="global-search-input" type="search" role="combobox" aria-label="Globale zoekterm" aria-controls="globalSearchResults" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Zoek projectnummer, opdrachtgever, taak, werknemer, afdeling of week...">
         <div id="globalSearchResults" class="global-search-results" role="listbox"></div>
-        <div class="global-search-foot">Enter opent het actieve resultaat. Gebruik de knoppen voor direct naar Gantt, Capaciteit of Project 360.</div>
+        <div class="global-search-foot">Pijlen kiezen een resultaat; Enter opent het. De knoppen openen direct Project, Gantt, Resource, Capaciteit of Project 360.</div>
       </div>`;
     document.body.appendChild(el);
     el.addEventListener("click", event => {
@@ -165,10 +170,10 @@ const CWS_GlobalSearch = (() => {
         if(result) navigate(result, action.dataset.globalSearchAction);
       }
     });
-    el.querySelector("#globalSearchInput")?.addEventListener("input", render);
+    el.querySelector("#globalSearchInput")?.addEventListener("input",()=>{activeIndex=0;render();});
     el.querySelector("#globalSearchInput")?.addEventListener("keydown", event => {
-      if(event.key === "ArrowDown"){ event.preventDefault(); activeIndex = Math.min(lastResults.length - 1, activeIndex + 1); render(); }
-      if(event.key === "ArrowUp"){ event.preventDefault(); activeIndex = Math.max(0, activeIndex - 1); render(); }
+      if(event.key === "ArrowDown"){ event.preventDefault(); activeIndex = Math.min(lastResults.length - 1, activeIndex + 1); render();document.getElementById(`globalSearchResult-${activeIndex}`)?.scrollIntoView({block:"nearest"}); }
+      if(event.key === "ArrowUp"){ event.preventDefault(); activeIndex = Math.max(0, activeIndex - 1); render();document.getElementById(`globalSearchResult-${activeIndex}`)?.scrollIntoView({block:"nearest"}); }
       if(event.key === "Enter"){ event.preventDefault(); if(lastResults[activeIndex]) navigate(lastResults[activeIndex], lastResults[activeIndex].defaultModule); }
       if(event.key === "Escape"){ event.preventDefault(); close(); }
     });
@@ -182,11 +187,12 @@ const CWS_GlobalSearch = (() => {
     lastResults = buildResults(input.value);
     activeIndex = Math.max(0, Math.min(activeIndex, Math.max(0, lastResults.length - 1)));
     if(!lastResults.length){
+      input.removeAttribute("aria-activedescendant");
       out.innerHTML = `<div class="global-search-empty">Geen resultaten. Zoek op projectnummer, projectnaam, opdrachtgever, taaknaam, werknemer, afdeling of weeknummer.</div>`;
       return;
     }
     out.innerHTML = lastResults.map((result, index) => `
-      <div class="global-search-result ${index === activeIndex ? "active" : ""}" role="option" aria-selected="${index === activeIndex ? "true" : "false"}">
+      <div id="globalSearchResult-${index}" class="global-search-result ${index === activeIndex ? "active" : ""}" role="option" aria-selected="${index === activeIndex ? "true" : "false"}">
         <button type="button" class="global-search-main" data-global-search-action="${esc(result.defaultModule)}" data-index="${index}">
           <span class="global-search-type">${esc(result.type)}</span>
           <span class="global-search-label">${esc(result.label)}</span>
@@ -195,10 +201,12 @@ const CWS_GlobalSearch = (() => {
         <div class="global-search-actions">
           ${result.projectId ? `<button type="button" data-global-search-action="projecten" data-index="${index}">Project</button>` : ""}
           ${result.projectId ? `<button type="button" data-global-search-action="gantt" data-index="${index}">Gantt</button>` : ""}
+          ${result.resourceId ? `<button type="button" data-global-search-action="resources" data-index="${index}">Resource</button>` : ""}
           <button type="button" data-global-search-action="capaciteit" data-index="${index}">Capaciteit</button>
           ${result.projectId ? `<button type="button" data-global-search-action="project360" data-index="${index}">Project 360</button>` : ""}
         </div>
       </div>`).join("");
+    input.setAttribute("aria-activedescendant",`globalSearchResult-${activeIndex}`);
   }
 
   function setTarget(result, module){
@@ -216,15 +224,13 @@ const CWS_GlobalSearch = (() => {
     };
     try{ sessionStorage.setItem("cws.globalSearchTarget", JSON.stringify(payload)); }catch(_){}
     try{
-      window.CWS?.setState?.(draft => {
-        draft.ui = draft.ui || {};
-        draft.ui.globalSearchTarget = payload;
+      window.CWS?.setUi?.(ui => {
+        ui.globalSearchTarget = payload;
         if(payload.projectId){
-          draft.ui.activeProjectId = payload.projectId;
-          draft.ui.lastProjectId = payload.projectId;
+          ui.activeProjectId = payload.projectId;
+          ui.lastProjectId = payload.projectId;
         }
-        return draft;
-      }, { userAction:false, reason:"global-search-target", persistLocal:false });
+      });
     }catch(_){}
     return payload;
   }
@@ -233,42 +239,56 @@ const CWS_GlobalSearch = (() => {
     const targetModule = module === "project360" ? "projectoverzicht" : (module || result.defaultModule || "projecten");
     const router = (typeof Router !== "undefined") ? Router : window.Router;
     setTarget(result, module || result.defaultModule);
-    close();
+    close(false);
     router?.loadApp?.(targetModule);
   }
 
   function open(initial=""){
     const el = ensureModal();
+    if(!el.classList.contains("show")){
+      returnFocus=document.activeElement;
+      try{if(returnFocus?.tagName==="IFRAME")returnFocus=returnFocus.contentDocument.activeElement;}catch(_){}
+    }
     el.classList.add("show");
     el.removeAttribute("aria-hidden");
     const input = el.querySelector("#globalSearchInput");
     if(input){
       input.value = initial;
+      input.setAttribute("aria-expanded","true");
       activeIndex = 0;
       render();
       setTimeout(() => input.focus(), 0);
     }
   }
 
-  function close(){
+  function close(restoreFocus=true){
     const el = document.getElementById("globalSearchBackdrop");
     if(!el) return;
     el.classList.remove("show");
     el.setAttribute("aria-hidden", "true");
+    el.querySelector("#globalSearchInput")?.setAttribute("aria-expanded","false");
+    if(restoreFocus&&returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
   }
 
   function bind(){
+    if(bound)return;bound=true;
     ensureModal();
     document.querySelector('[aria-label="Zoeken"]')?.addEventListener("click", () => open());
-    document.addEventListener("keydown", event => {
+    const onKey=event => {
       const key = String(event.key || "").toLowerCase();
       if((event.ctrlKey || event.metaKey) && key === "k"){
-        event.preventDefault();
+        event.preventDefault();event.stopPropagation();
         open();
       }
-      if(event.key === "Escape" && document.getElementById("globalSearchBackdrop")?.classList.contains("show")) close();
-    });
+      if(event.key === "Escape" && document.getElementById("globalSearchBackdrop")?.classList.contains("show")){event.preventDefault();event.stopPropagation();close();}
+    };
+    const bindDocument=doc=>{if(doc&&!keyboardDocuments.has(doc)){keyboardDocuments.add(doc);doc.addEventListener("keydown",onKey,true);}};
+    bindDocument(document);
+    const frame=document.getElementById("appFrame");
+    const bindFrame=()=>{try{bindDocument(frame?.contentDocument);}catch(_){}};
+    frame?.addEventListener("load",bindFrame);bindFrame();
   }
 
   return { bind, open, close, buildResults };
 })();
+window.CWS_GlobalSearch=CWS_GlobalSearch;

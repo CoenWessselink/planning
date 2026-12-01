@@ -5,7 +5,7 @@
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261201-r02";
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261201-r03";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#ce2525","#00b050","#b57a28"];
@@ -33,8 +33,19 @@
   function addDays(value,amount){const d=date(value)||new Date();d.setUTCDate(d.getUTCDate()+Number(amount||0));return iso(d);}
   function daysBetween(start,end){const a=date(start),b=date(end);return a&&b?Math.round((b-a)/86400000):0;}
   function isoWeek(value){const d=date(value),weekday=d.getUTCDay()||7,x=new Date(d);x.setUTCDate(d.getUTCDate()+4-weekday);return Math.ceil((((x-new Date(Date.UTC(x.getUTCFullYear(),0,1)))/86400000)+1)/7);}
+  function isoWeekYear(value){const d=date(value);d.setUTCDate(d.getUTCDate()+4-(d.getUTCDay()||7));return d.getUTCFullYear();}
   function isSummary(row){return /summary|phase|fase/i.test(row?.type||row?.kind||"")||row?.summary===true;}
-  function isNonWork(data,day){const d=date(day),wd=d?.getUTCDay()||7,cal=data?.calendar||{};if(typeof cal.overrides?.[day]==="boolean")return cal.overrides[day];if(typeof cal.workweek?.[wd]==="boolean")return !cal.workweek[wd];return wd>=6;}
+  function isNonWork(data,day){
+    if(Array.isArray(data.nonWorkingDates))return data.nonWorkingDates.includes(day);
+    const d=date(day),wd=d?.getUTCDay()||7,cal=data?.calendar||{};
+    if(typeof cal.overrides?.[day]==="boolean")return cal.overrides[day];
+    if(typeof cal.workweek?.[wd]==="boolean")return !cal.workweek[wd];return wd>=6;
+  }
+  function dayFill(data,day){
+    if(isNonWork(data,day))return "#d0d7e0";
+    const weekend=[0,6].includes(date(day)?.getUTCDay());
+    return weekend&&data.preferences?.ganttHighlightWeekends!==false?"#e8edf3":"#fff";
+  }
   function colorFor(row,index){const direct=clean(row?.color);return /^#[0-9a-f]{3,8}$/i.test(direct)?direct:PALETTE[index%PALETTE.length];}
   function discipline(row){return clean(row?.bouwkundig||row?.discipline||row?.department||row?.dept||row?.afdeling)||"-";}
   function projectTitle(project){return clean(project?.name||project?.title||project?.omschrijving||project?.description)||"Project";}
@@ -97,11 +108,16 @@
       for(let i=index+1;i<rows.length&&Number(rows[i].level||0)>Number(rows[index].level||0);i++)if(rows[i].start&&rows[i].end)children.push(rows[i]);
       if(children.length){rows[index].start=children.map(row=>row.start).sort()[0];rows[index].end=children.map(row=>row.end).sort().at(-1);}
     }
-    let first=rows.map(row=>row.start).filter(Boolean).sort()[0]||iso(src.range?.start)||iso(src.project?.startDate)||iso(new Date());
-    let last=rows.map(row=>row.end).filter(Boolean).sort().at(-1)||iso(src.range?.end)||addDays(first,28);
-    first=addDays(first,-7);last=addDays(last,7);
-    const days=[];for(let cursor=first,guard=0;daysBetween(cursor,last)>=0&&guard<1462;cursor=addDays(cursor,1),guard++)days.push(cursor);
-    return {...src,rows,range:{start:first,end:last,days}};
+    const datedTasks=rows.filter(row=>!isSummary(row)&&row.start&&row.end);
+    const bounds=datedTasks.length?datedTasks:rows;
+    let first=bounds.map(row=>row.start).filter(Boolean).sort()[0]||iso(src.range?.start)||iso(src.project?.startDate)||iso(new Date());
+    let last=bounds.map(row=>row.end).filter(Boolean).sort().at(-1)||iso(src.range?.end)||addDays(first,28);
+    first=addDays(first,-14);last=addDays(last,14);
+    const days=[];for(let cursor=first,guard=0;daysBetween(cursor,last)>=0&&guard<36600;cursor=addDays(cursor,1),guard++)days.push(cursor);
+    const api=getCws(),current=api?.getState?.(),calendar=src.calendar||current?.settings?.calendar||{};
+    const preferences=src.preferences||{ganttHighlightWeekends:current?.settings?.preferences?.ganttHighlightWeekends!==false};
+    const nonWorkingDates=Array.isArray(src.nonWorkingDates)?src.nonWorkingDates:api?.calendar?.isNonWorkingDate&&current?days.filter(day=>api.calendar.isNonWorkingDate({...current,settings:{...current.settings,calendar}},day)):undefined;
+    return {...src,rows,calendar,preferences,nonWorkingDates,range:{start:first,end:days.at(-1)||last,days}};
   }
 
   const text=(x,y,value,size=2,weight=700,anchor="middle",extra="")=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" ${extra}>${esc(value)}</text>`;
@@ -109,22 +125,25 @@
   const line=(x1,y1,x2,y2,sw=.15,stroke="#000",extra="")=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" ${extra}/>`;
 
   function calendarSvg(data,x,y,width){
-    const days=data.range.days,dayWidth=width/days.length;let out="",monthSegments=[];
-    days.forEach(day=>{const d=date(day),key=`${d.getUTCFullYear()}-${d.getUTCMonth()}`,last=monthSegments.at(-1);if(last&&last.key===key)last.count++;else monthSegments.push({key,count:1,label:MONTHS[d.getUTCMonth()]});});
-    let xx=x;monthSegments.forEach(seg=>{const w=seg.count*dayWidth;out+=rect(xx,y,w,5)+text(xx+w/2,y+2.5,seg.label,1.45,850);xx+=w;});
-    const step=Math.max(1,Math.ceil(.72/Math.max(dayWidth,.01)));
-    days.forEach((day,index)=>{const d=date(day),cx=x+index*dayWidth;out+=rect(cx,y+5,dayWidth,4.5,isNonWork(data,day)?"#ddd":"#fff","#555",.06);if(index%step===0||d.getUTCDate()===1)out+=text(cx+dayWidth/2,y+7.25,pad(d.getUTCDate()),clamp(dayWidth*.58,.45,.82),650);if(d.getUTCDay()===1)out+=text(cx+dayWidth*3.5,y+11.7,isoWeek(day),1.05,800);});
+    const days=data.range.days,dayWidth=width/days.length,segments=kind=>{
+      const out=[];days.forEach(day=>{const d=date(day),wk=isoWeek(day),key=kind==="month"?`${d.getUTCFullYear()}-${d.getUTCMonth()}`:`${isoWeekYear(day)}-${wk}`,label=kind==="month"?`${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`:`W${String(wk).padStart(2,"0")}`;const last=out.at(-1);if(last?.key===key)last.count++;else out.push({key,label,count:1});});return out;
+    };
+    let out="",xx=x;
+    segments("month").forEach(seg=>{const w=seg.count*dayWidth;out+=rect(xx,y,w,5)+text(xx+w/2,y+2.5,seg.label,Math.min(1.45,w/Math.max(3,seg.label.length)*1.5),850);xx+=w;});
+    const dayNames=["Zo","Ma","Di","Wo","Do","Vr","Za"],step=Math.max(1,Math.ceil(.72/Math.max(dayWidth,.01)));
+    days.forEach((day,index)=>{const d=date(day),cx=x+index*dayWidth,fill=dayFill(data,day),font=clamp(dayWidth*.55,.4,.85);out+=rect(cx,y+5,dayWidth,4,fill,"#95a4b5",.07)+rect(cx,y+9,dayWidth,4,fill,"#95a4b5",.07);if(index%step===0||d.getUTCDate()===1)out+=text(cx+dayWidth/2,y+7,pad(d.getUTCDate()),font,650)+text(cx+dayWidth/2,y+11,dayNames[d.getUTCDay()],font*.9,550);});
+    xx=x;segments("week").forEach(seg=>{const w=seg.count*dayWidth;out+=rect(xx,y+13,w,5,"#fff","#667b90",.18)+text(xx+w/2,y+15.5,seg.label,Math.min(1.1,w/Math.max(2,seg.label.length)),750);xx+=w;});
     return out;
   }
 
   function renderSvg(data,logoDataUrl=""){
-    const W=420,H=297,m=4,headerH=24,calendarH=14,calendarY=m+headerH,leftW=142,chartX=m+leftW,chartW=W-2*m-leftW;
+    const W=420,H=297,m=4,headerH=24,calendarH=18,calendarY=m+headerH,leftW=142,chartX=m+leftW,chartW=W-2*m-leftW;
     const legendRows=[],seen=new Set();
     data.rows.forEach(row=>{if(isSummary(row))return;const key=`${row.dept}|${row.color}`;if(!seen.has(key)){seen.add(key);legendRows.push(row);}});
-    const legendH=10+Math.ceil(Math.max(1,legendRows.length)/5)*5,visibleRows=data.rows.length+2;
+    const legendH=10+Math.ceil(Math.max(1,legendRows.length)/5)*5,visibleRows=data.rows.length+1;
     const rowH=Math.min(6.4,Math.max(1.25,(H-m-(calendarY+calendarH)-calendarH-1-legendH)/Math.max(visibleRows,1)));
     const bodyY=calendarY+calendarH,bodyH=visibleRows*rowH,bottomCalendarY=bodyY+bodyH,legendY=bottomCalendarY+calendarH+1,dayWidth=chartW/data.range.days.length;
-    const cols=[10,50,28,41,13],colX=[m,m+10,m+60,m+88,m+129];
+    const cols=[10,50,28,41,13],colX=[m,m+10,m+60,m+88,m+129],barNodes=[];
     let out=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="420mm" height="297mm" viewBox="0 0 420 297">${rect(m,m,W-2*m,H-2*m,"#fff","#000",.45)}`;
     out+=rect(m,m,82,headerH,"#fff","#000",.18);
     if(logoDataUrl){const href=esc(logoDataUrl);out+=`<image href="${href}" xlink:href="${href}" x="${m+6}" y="${m+3.2}" width="70" height="17.5" preserveAspectRatio="xMidYMid meet"/>`;}
@@ -135,16 +154,17 @@
       const row=data.rows[index],y=bodyY+index*rowH,fill=row&&isSummary(row)?"#63cfc9":index%2?"#f0f0f0":"#fff";cols.forEach((w,col)=>out+=rect(colX[col],y,w,rowH,fill,"#555",.1));
       if(row){const taskFs=clamp(rowH*.3,.9,1.85),cellFs=clamp(rowH*.27,.8,1.55);out+=text(m+5,y+rowH/2,row.no,taskFs,900)+text(m+12+clamp(Number(row.level||0)*2,0,8),y+rowH/2,shorten(row.name,44),taskFs,isSummary(row)?900:700,"start")+text(m+62,y+rowH/2,shorten(row.dept,23),cellFs,700,"start")+text(m+90,y+rowH/2,shorten(row.resource,33),cellFs,700,"start")+text(m+135.5,y+rowH/2,row.durationText,cellFs,700);}
     }
-    data.range.days.forEach((day,index)=>{const d=date(day),x=chartX+index*dayWidth;if(isNonWork(data,day))out+=rect(x,bodyY,dayWidth,bodyH,"#ddd","none",0);out+=line(x,bodyY,x,bottomCalendarY,d.getUTCDate()===1?.4:d.getUTCDay()===1?.24:.055,d.getUTCDate()===1||d.getUTCDay()===1?"#000":"#888");});
+    data.range.days.forEach((day,index)=>{const d=date(day),x=chartX+index*dayWidth;if(dayFill(data,day)!=="#fff")out+=rect(x,bodyY,dayWidth,bodyH,dayFill(data,day),"none",0,`data-date="${day}" data-nonworking="${isNonWork(data,day)}"`);out+=line(x,bodyY,x,bottomCalendarY,d.getUTCDate()===1?.45:d.getUTCDay()===1?.3:.075,d.getUTCDate()===1||d.getUTCDay()===1?"#657b91":"#9aaaba");});
     for(let index=0;index<=visibleRows;index++)out+=line(chartX,bodyY+index*rowH,chartX+chartW,bodyY+index*rowH,.07,"#777");
     const today=iso(new Date());if(today&&daysBetween(data.range.start,today)>=0&&daysBetween(today,data.range.end)>=0){const x=chartX+daysBetween(data.range.start,today)*dayWidth;out+=line(x,calendarY,x,bottomCalendarY,.45,"#dc2626")+text(x+1,calendarY+2,"Vandaag",1.05,900,"start",`fill="#dc2626"`);}
     data.rows.forEach((row,index)=>{
       if(!row.start||!row.end)return;
       const startIndex=clamp(daysBetween(data.range.start,row.start),0,data.range.days.length-1),endIndex=clamp(daysBetween(data.range.start,row.end),0,data.range.days.length-1),x=chartX+startIndex*dayWidth,width=Math.max(dayWidth,(endIndex-startIndex+1)*dayWidth),y=bodyY+index*rowH;
-      if(isSummary(row)){out+=line(x,y+rowH/2,x+width,y+rowH/2,.8,"#455f78")+line(x,y+rowH/2,x,y+rowH*.8,.5,"#455f78")+line(x+width,y+rowH/2,x+width,y+rowH*.8,.5,"#455f78");return;}
+      if(isSummary(row)){barNodes.push({id:row.id,left:x,right:x+width,top:y+rowH/2-.4,bottom:y+rowH/2+.4,centerY:y+rowH/2});out+=line(x,y+rowH/2,x+width,y+rowH/2,.8,"#455f78")+line(x,y+rowH/2,x,y+rowH*.8,.5,"#455f78")+line(x+width,y+rowH/2,x+width,y+rowH*.8,.5,"#455f78");return;}
       if(row.baselineStart&&row.baselineEnd){const bx=chartX+daysBetween(data.range.start,row.baselineStart)*dayWidth,bw=(daysBetween(row.baselineStart,row.baselineEnd)+1)*dayWidth;out+=rect(bx,y+rowH-.6,bw,.45,"#9caaba","none",0,`data-baseline="${esc(row.id)}"`);}
-      if(row.milestone){const cx=x+dayWidth/2,cy=y+rowH/2,size=Math.min(2,rowH*.35);out+=`<polygon data-milestone="${esc(row.id)}" points="${cx},${cy-size} ${cx+size},${cy} ${cx},${cy+size} ${cx-size},${cy}" fill="${esc(row.color)}" stroke="${row.critical?"#c54f51":"#142b44"}" stroke-width=".25"/>`+text(cx+size+.8,cy,shorten(row.name,38),Math.min(1.2,rowH*.3),700,"start");return;}
-      const barH=clamp(rowH*.65,2.2,4.2),barY=y+(rowH-barH)/2,labelFs=clamp(barH*.3,.65,1.15),before=clean(row.labels?.before),inside=clean(row.labels?.inside),after=clean(row.labels?.after);
+      if(row.milestone){const cx=x+dayWidth/2,cy=y+rowH/2,size=Math.min(2,rowH*.35);barNodes.push({id:row.id,left:cx-size,right:cx+size,top:cy-size,bottom:cy+size,centerY:cy});out+=`<polygon data-milestone="${esc(row.id)}" points="${cx},${cy-size} ${cx+size},${cy} ${cx},${cy+size} ${cx-size},${cy}" fill="${esc(row.color)}" stroke="${row.critical?"#c54f51":"#142b44"}" stroke-width=".25"/>`+text(cx+size+.8,cy,shorten(row.name,38),Math.min(1.2,rowH*.3),700,"start");return;}
+      const barH=Math.min(rowH*.65,4.2),barY=y+(rowH-barH)/2,labelFs=clamp(barH*.3,.65,1.15),before=clean(row.labels?.before),inside=clean(row.labels?.inside),after=clean(row.labels?.after);
+      barNodes.push({id:row.id,left:x,right:x+width,top:barY,bottom:barY+barH,centerY:barY+barH/2});
       if(before&&x-chartX>3.5)out+=text(x-.8,barY+barH/2,shorten(before,36),labelFs,800,"end",`fill="#000" data-label-before="1"`);
       out+=`<rect x="${x}" y="${barY}" width="${width}" height="${barH}" rx=".45" fill="${esc(row.color)}" stroke="#000" stroke-width=".25"/>`;
       if(row.critical)out+=line(x,barY,x+width,barY,.6,"#c54f51",`data-critical="${esc(row.id)}"`);
@@ -152,14 +172,13 @@
       if(after&&chartX+chartW-(x+width)>3.5)out+=text(x+width+.8,barY+barH/2,shorten(after,38),labelFs,800,"start",`fill="#000" data-label-after="1"`);
     });
     if(data.meta?.showDeps){
-      const positions=new Map(data.rows.map((row,index)=>[String(row.id),{row,index}]));
-      for(const dependency of data.dependencies||[]){
-        const from=positions.get(String(dependency.from)),to=positions.get(String(dependency.to));if(!from||!to)continue;
-        const type=dependency.type||"FS",sourceEnd=type[0]==="F",targetEnd=type[1]==="F";
-        const endpoint=(r,finish)=>chartX+daysBetween(data.range.start,finish?r.end:r.start)*dayWidth+(r.milestone?dayWidth/2:finish?dayWidth:0);
-        const x1=endpoint(from.row,sourceEnd),x2=endpoint(to.row,targetEnd),y1=bodyY+(from.index+.5)*rowH,y2=bodyY+(to.index+.5)*rowH,exit=x1+(sourceEnd?1:-1),entry=x2+(targetEnd?1:-1),mid=y2+(y2>y1?-1:1)*rowH*.4;
-        out+=`<path data-dependency="${esc(type)}" d="M ${x1} ${y1} H ${exit} V ${mid} H ${entry} V ${y2} H ${x2}" fill="none" stroke="#c25848" stroke-width=".2"/>`;
-        const direction=targetEnd?-1:1;out+=`<path d="M ${x2-direction*.8} ${y2-.45} L ${x2} ${y2} L ${x2-direction*.8} ${y2+.45}" fill="none" stroke="#c25848" stroke-width=".2"/>`;
+      const routing=window.CWS_GanttDependencyRouting||window.parent?.CWS_GanttDependencyRouting;
+      const routes=routing?.route(barNodes,data.dependencies||[],{gap:Math.min(1.6,rowH*.25),rowGap:rowH*.28})||[];
+      out+='<defs><marker id="print-dependency-arrow" markerWidth="1.5" markerHeight="1.5" refX="5" refY="3" viewBox="0 0 6 6" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 6 3 L 0 6 Z" fill="#9d4a45"/></marker></defs>';
+      for(const dependency of routes){
+        if(!dependency.path)continue;
+        out+=`<path d="${esc(dependency.path)}" fill="none" stroke="#fff" stroke-width=".65" stroke-linejoin="round" stroke-linecap="round"/>`;
+        out+=`<path data-dependency="${esc(dependency.type)}" data-from="${esc(dependency.from)}" data-to="${esc(dependency.to)}" d="${esc(dependency.path)}" fill="none" stroke="#9d4a45" stroke-width=".25" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#print-dependency-arrow)"><title>${esc(dependency.type)} ${Number(dependency.lag)||0} d</title></path>`;
       }
     }
     out+=rect(m,bottomCalendarY,leftW,calendarH)+calendarSvg(data,chartX,bottomCalendarY,chartW);

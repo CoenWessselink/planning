@@ -1,0 +1,114 @@
+import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { DEFAULT_STATE_JSON } from "../../../functions/api/_shared.js";
+
+const PROJECT="mobile-r03", ANCHOR="2026-11-30";
+test.use({viewport:{width:390,height:844}});
+function fixture(){
+  const s=JSON.parse(DEFAULT_STATE_JSON);
+  s.settings.tables.departments=["Engineering","Productie"].map(name=>({id:name,name,active:true}));
+  s.departments={order:["Engineering","Productie"],byId:Object.fromEntries(s.settings.tables.departments.map(d=>[d.id,d]))};
+  s.settings.tables.employees=s.settings.tables.departments.map(d=>({id:`person-${d.id}`,name:`Medewerker ${d.name}`,dept:d.id,active:true,ma:8,di:8,wo:8,do:8,vr:8,za:0,zo:0}));
+  s.settings.calendar={workweek:{1:true,2:true,3:true,4:true,5:true,6:false,7:false},overrides:{}};
+  s.projects.order=[PROJECT];s.projects.byId={[PROJECT]:{id:PROJECT,nr:"MOB-001",name:"Mobiele referentie",status:"Ingepland",start:"30-11-2026",needHours:32,deptHours:{Engineering:12,Productie:20}}};
+  s.projects.deptHours=[{projectId:PROJECT,deptId:"Engineering",hours:12},{projectId:PROJECT,deptId:"Productie",hours:20}];
+  const rows=[{id:"PH",name:"Voorbereiding",type:"summary",level:0,department:"Engineering"},{id:"A",name:"Werkvoorbereiding",type:"task",parent:"PH",level:1,department:"Engineering",hoursMode:"manual",manualHours:12,hours:12,duration:2},{id:"B",name:"Fabricage van staal",type:"task",parent:"PH",level:1,department:"Productie",hoursMode:"manual",manualHours:20,hours:20,duration:2,predecessor:"AFS"}];
+  const sched={A:{start:"2026-11-30",end:"2026-12-01",workdays:2,explicitRange:true},B:{start:"2026-12-02",end:"2026-12-03",workdays:2,explicitRange:true}};
+  s.ganttV2.byProject={[PROJECT]:{rows,sched,revisions:[{id:"MOBILE-REV",revNo:"R01",revisionDate:"2026-11-30",status:"Definitief",snapshot:{rows:structuredClone(rows),sched:structuredClone(sched)}}]}};
+  return s;
+}
+async function seed(request,baseURL){
+  const headers={"X-CWS-Local-User-Email":"local-admin@cws.test",Origin:new URL(baseURL).origin};
+  const old=await request.get("/api/state?payload=raw-state",{headers});expect(old.ok()).toBe(true);
+  const baseVersion=Number(old.headers()["x-cws-version"]||0);
+  const response=await request.put("/api/state",{headers:{...headers,"X-CWS-Destructive-Intent":"import","X-CWS-Destructive-Confirm":String(baseVersion)},data:{baseVersion,state:fixture()}});
+  expect(response.ok(),await response.text()).toBe(true);
+}
+async function open(page,app){
+  await page.addInitScript(anchor=>{if(window.top!==window||sessionStorage.getItem("cws.capacity.r02"))return;sessionStorage.setItem("cws.capacity.r02",JSON.stringify({mode:"week",anchor,weeks:8,status:"Alle",dept:"",open:{},departmentsOpen:{},showHeatmap:true,showProjects:true,showSummaries:true,compact:true}));},ANCHOR);
+  await page.goto(`/index.html?app=${app}`,{waitUntil:"domcontentloaded"});
+  await expect(page.locator("body")).toHaveAttribute("data-cws-ready","true");
+  await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app",app);
+  const frame=page.frames().find(f=>f.url().includes(app==="gantt"?"laag4_gantt":"laag5_capaciteit"));
+  await expect(frame.locator(app==="gantt"?"[data-mobile-row]":"[data-mobile-department]").first()).toBeAttached();return frame;
+}
+test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
+
+test("mobiele Gantt bewaart losse tijdschaal en lijst/tijdlijn, taaknamen en alle acties",async({page},testInfo)=>{
+  const errors=[],writes=[];page.on("pageerror",e=>errors.push(String(e)));page.on("request",r=>{if(r.method()==="PUT"&&new URL(r.url()).pathname==="/api/state")writes.push(r.url());});
+  const f=await open(page,"gantt");
+  for(const zoom of ["day","month","week"]){
+    await f.locator(`[data-mobile-zoom="${zoom}"]`).click();
+    expect(await f.evaluate(()=>CWS_GanttFrameAPI.getUi())).toMatchObject({zoom,mobileView:"list",view:"both"});
+    await expect(f.locator("#boardWrap")).toBeHidden();await expect(f.locator("#mobileGanttList")).toBeVisible();
+  }
+  await page.screenshot({path:testInfo.outputPath("mobile-gantt-list.png")});
+  await f.locator('[data-mobile-view="timeline"]').click();
+  await expect(f.locator("#boardWrap")).toBeVisible();await expect(f.locator("#mobileGanttList")).toBeHidden();
+  await expect(f.locator('[data-id="A"] .mobile-gantt-timeline-name')).toHaveText("Werkvoorbereiding");
+  const geometry=await f.evaluate(()=>{const row=document.querySelector('#tableRows tr[data-id="B"]'),lane=document.querySelector('#lanes .lane[data-id="B"]');return{drift:Math.abs(row.getBoundingClientRect().top-lane.getBoundingClientRect().top),sameCalendar:document.querySelector("#timeline").innerHTML===document.querySelector("#timelineBottom").innerHTML};});
+  expect(geometry.drift).toBeLessThan(1);expect(geometry.sameCalendar).toBe(true);
+  await page.screenshot({path:testInfo.outputPath("mobile-gantt-timeline.png")});
+  await f.locator('[data-mobile-view="list"]').click();await f.locator('[data-mobile-select="A"]').check();await f.locator('[data-mobile-select="B"]').check();await expect(f.locator("#bulkCount")).toHaveText("2 geselecteerd");await f.locator("#bulkClearBtn").click();
+  await f.locator('[data-mobile-collapse="PH"]').click();await expect(f.locator('[data-mobile-row="A"]')).toHaveCount(0);await f.locator('[data-mobile-collapse="PH"]').click();
+  await f.locator('[data-mobile-menu="A"]').click();await expect(f.locator("#ganttContextMenu.show")).toBeVisible();await f.locator('[data-ctx-action="open"]').click();await expect(f.locator("#mName")).toHaveValue("Werkvoorbereiding");await f.locator("#modalClose").click();
+  await f.locator("#mobileGanttMore").click();await expect(f.locator("details.r02-menu")).toHaveCount(5);await expect(f.locator("#addTaskBtn")).toBeVisible();await f.locator("#deptSel").selectOption("Productie");await f.locator("#mobileGanttMore").click();await expect(f.locator('[data-mobile-row="A"]')).toHaveCount(0);
+  await f.locator("#mobileGanttMore").click();await f.locator("#deptSel").selectOption("");await f.locator("#mobileGanttMore").click();
+  await f.evaluate(()=>CWS_GanttFrameAPI.setRevisionId("MOBILE-REV"));await expect(f.locator("#mobileGanttRevision")).toContainText("alleen lezen");await f.locator('[data-mobile-open="A"]').click();await expect(f.locator("#mName")).toBeDisabled();await expect(f.locator("#modalSave")).toHaveText("Sluiten");await f.locator("#modalSave").click();await f.locator('#mobileGanttRevision [data-trigger="liveBtn"]').click();
+  await page.setViewportSize({width:1440,height:1000});await expect(f.locator("#ganttToolbar")).toBeVisible();await expect(f.locator("#mobileGanttList")).toBeHidden();expect(await f.evaluate(()=>CWS_GanttFrameAPI.getUi().view)).toBe("both");
+  expect(writes).toEqual([]);expect(errors).toEqual([]);
+});
+
+test("mobiele taakeditor bewaart een wijziging na serveropslag en herladen",async({page})=>{
+  const f=await open(page,"gantt");await f.locator('[data-mobile-open="A"]').click();await f.locator("#mName").fill("Werkvoorbereiding mobiel gewijzigd");await f.locator("#modalSave").click();
+  await page.evaluate(()=>CWS.persistNow("mobile-edit-e2e"));await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.unsynced)).toBe(false);
+  await page.reload({waitUntil:"domcontentloaded"});await expect(page.locator("body")).toHaveAttribute("data-cws-ready","true");
+  const updated=page.frameLocator("#appFrame");await expect(updated.locator('[data-mobile-open="A"]')).toContainText("Werkvoorbereiding mobiel gewijzigd");
+  expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject["mobile-r03"].rows.length)).toBe(3);
+});
+
+test("mobiele capaciteitskaarten delen filters, WHY, matrix en CSV met desktop",async({page},testInfo)=>{
+  const f=await open(page,"capaciteit");
+  for(const mode of ["week","day","month"]){
+    await f.locator(`[data-cap-mobile-view="${mode}"]`).click();
+    const totals=await f.evaluate(()=>{const m=CWS_CapacityR02.getModel(),cards=[...document.querySelectorAll(".cap-mobile-card")];return{cards:cards.reduce((n,el)=>n+Number(el.dataset.needed),0),model:m.plannedTotal};});
+    expect(totals.cards).toBeCloseTo(totals.model,2);await expect(f.locator("#matrixWrap")).toBeHidden();
+  }
+  await f.locator('[data-cap-mobile-view="week"]').click();await page.screenshot({path:testInfo.outputPath("mobile-capacity-cards.png")});
+  await f.locator("#capMobileMore>summary").click();await f.locator("#capMobileDept").selectOption("Productie");await f.locator("#capMobileStatus").selectOption("Ingepland");await f.locator("#capMobileMore>summary").click();await expect(f.locator("#capMobileMore")).not.toHaveAttribute("open","");
+  await expect(f.locator(".cap-mobile-card")).toHaveCount(1);await expect(f.locator(".cap-mobile-card")).toHaveAttribute("data-needed","20");
+  await f.locator('[data-mobile-why="Productie"]').click();await expect(f.locator("#whyTotal")).toHaveText("20 u");await expect(f.locator("#modalBody")).toContainText("Fabricage van staal");await expect(f.locator("#modalBody")).not.toContainText("Werkvoorbereiding");await f.locator("#modalClose").click();
+  const before=await page.evaluate(()=>JSON.stringify(CWS.getState().capacity));
+  await f.locator('[data-mobile-dept-menu="Productie"]').click();await f.locator("#contextMenu button").filter({hasText:"Capaciteit per dag"}).click();await expect(f.locator("[data-cap-hours]")).toHaveCount(7);await f.locator("#modalCancel").click();expect(await page.evaluate(()=>JSON.stringify(CWS.getState().capacity))).toBe(before);
+  await f.locator("#capMobileMore>summary").click();await f.locator("#capMobileMatrix").click();await expect(f.locator("#matrixWrap")).toBeVisible();await expect(f.locator("#capMobileCards")).toBeHidden();
+  await f.locator("#capMobileMore>summary").click();const pending=page.waitForEvent("download");await f.locator("#capMobileCsv").click();const download=await pending,csv=await readFile(await download.path(),"utf8");expect(csv).toContain("Totaal gepland");expect(csv).toContain("20");expect(download.suggestedFilename()).toContain("Ingepland_Productie");
+});
+
+test("revisiedialoog leest zonder statemutatie en herstellen/verwijderen blijft na herladen behouden",async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});const f=await open(page,"gantt");
+  const openRevisions=async frame=>{await frame.locator(".r02-menu>summary").filter({hasText:"Revisies"}).click();await frame.locator("#revisionsBtn").click();await expect(frame.locator('[data-r02-rev-action="view"]')).toBeVisible();};
+  const calls=[];page.on("request",r=>{if(new URL(r.url()).pathname==="/api/revisions")calls.push(r.url());});
+  const before=await page.evaluate(()=>JSON.stringify(CWS.getState()));
+  await openRevisions(f);expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(before);
+  await f.locator('[data-r02-rev-action="view"]').click();await expect(f.locator("#modalBack")).not.toHaveClass(/show/);expect(await f.evaluate(()=>CWS_GanttFrameAPI.getUi().revisionId)).toBe("MOBILE-REV");expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(before);expect(calls).toHaveLength(1);
+  await f.locator("#liveBtn").click();
+  await f.locator('#tableRows tr[data-id="A"] .r02-row-menu').click();await f.locator('[data-ctx-action="open"]').click();await f.locator("#mName").fill("Actuele wijziging");await f.locator("#modalSave").click();
+  await page.evaluate(()=>CWS.persistNow("revision-live-change"));await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.unsynced)).toBe(false);
+  await openRevisions(f);page.once("dialog",d=>d.accept());await f.locator('[data-r02-rev-action="restore"]').click();await expect(f.locator("#modalBack")).not.toHaveClass(/show/);
+  await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.unsynced)).toBe(false);expect(await f.evaluate(()=>CWS_GanttFrameAPI.getModel().rows.find(r=>r.id==="A").name)).toBe("Werkvoorbereiding");
+  await openRevisions(f);page.once("dialog",d=>d.accept());await f.locator('[data-r02-rev-action="delete"]').click();await expect(f.locator("#modalBack")).not.toHaveClass(/show/);
+  await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.unsynced)).toBe(false);await page.reload({waitUntil:"domcontentloaded"});await expect(page.locator("body")).toHaveAttribute("data-cws-ready","true");
+  expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject["mobile-r03"].revisions.length)).toBe(0);
+});
+
+test("lokale revisieacties lezen of schrijven nooit het serverarchief",async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});const f=await open(page,"gantt");
+  expect(await page.evaluate(()=>CWS.recovery.loadRestoredD1Fixture().ok)).toBe(true);
+  await expect.poll(()=>f.evaluate(()=>CWS_GanttFrameAPI.getProjectId())).not.toBe(PROJECT);
+  await f.evaluate(()=>{const project=CWS_GanttFrameAPI.getProjectId(),model=CWS.gantt.getProjectGantt(project);model.revisions=[{id:"LOCAL-ONLY-REV",revNo:"T01",revisionDate:"2026-12-01",status:"Concept",snapshot:{rows:structuredClone(model.rows),sched:structuredClone(model.sched)}}];CWS.gantt.saveProjectGantt(project,model,{action:"gantt_revision_save"});CWS_GanttFrameAPI.render();});
+  const calls=[];page.on("request",r=>{if(new URL(r.url()).pathname.includes("revision"))calls.push({url:r.url(),method:r.method()});});
+  await f.locator(".r02-menu>summary").filter({hasText:"Revisies"}).click();await f.locator("#revisionsBtn").click();await expect(f.locator('[data-r02-rev-action="view"]')).toBeVisible();await expect(f.locator("#modalBody tr[data-rev]")).toHaveCount(1);
+  await f.locator('[data-r02-rev-action="view"]').click();expect(await f.evaluate(()=>CWS_GanttFrameAPI.getUi().revisionId)).toBe("LOCAL-ONLY-REV");await f.locator("#liveBtn").click();
+  await f.locator(".r02-menu>summary").filter({hasText:"Revisies"}).click();await f.locator("#revisionsBtn").click();await expect(f.locator('[data-r02-rev-action="delete"]')).toBeVisible();page.once("dialog",d=>d.accept());await f.locator('[data-r02-rev-action="delete"]').click();await expect(f.locator("#modalBack")).not.toHaveClass(/show/);
+  expect((await f.evaluate(()=>CWS_GanttFrameAPI.getModel())).revisions).toHaveLength(0);expect(calls).toEqual([]);
+});

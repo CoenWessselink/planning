@@ -22,3 +22,47 @@ body.capacity-r02:not(.cap-printing) .cap-shell .matrix-wrap{scrollbar-gutter:st
 @media(max-width:1180px){.capacity-kpis{gap:14px}.capacity-kpis>div:not(.progress){gap:12px}.capacity-r02 select{min-width:135px}.cap-period{padding:0 4px}.matrix{--label-width:240px;--status-width:90px;--total-width:75px}}
 @media(max-width:760px){.capacity-titlebar{gap:12px;flex-wrap:wrap;padding:8px 2px}.capacity-titlebar h1{font-size:18px}.capacity-titlebar p{font-size:12px}.cap-toolrow{gap:5px}.capacity-r02 button,.capacity-r02 select{min-height:36px;height:36px;font-size:13px;padding:0 8px}.capacity-r02 .segmented button{padding:0 10px;min-height:28px}.capacity-r02 select{width:calc(50% - 3px);min-width:0}.cap-spacer{display:none}.cap-tools{padding-bottom:4px}.cap-period{width:100%;order:1;font-size:13px;padding:4px 0}.capacity-kpis{flex-wrap:wrap;gap:7px;padding:8px;margin-bottom:6px}.capacity-kpis>div:not(.progress){display:block;flex:1}.capacity-kpis span{display:block;font-size:12px}.capacity-kpis strong{font-size:15px}.capacity-kpis .progress{display:none}.matrix{--label-width:155px;--status-width:0px;--total-width:65px;font-size:12px}.matrix .status-column{display:none}.matrix th,.matrix td{font-size:12px;padding:6px}.matrix .sticky{max-width:155px}.matrix tr.subrow .sticky{padding-left:24px}.matrix .row-menu{visibility:visible}.cap-footer{font-size:11px;padding-top:5px;gap:5px}.cap-footer>span:nth-child(2){display:none}.capacity-r02 .modalback{padding:7px}.capacity-r02 .modal{max-height:calc(100dvh - 14px)}.capacity-r02 .modal-head,.capacity-r02 .modal-foot{padding:10px}.capacity-r02 .modal-head h2{font-size:16px}.capacity-r02 .modal-body{padding:10px}.capacity-r02 .modal-body .cap-kpi-detail{gap:10px;flex-wrap:wrap;font-size:13px}.cap-selection{flex-wrap:wrap;font-size:13px}}
 @media print{body.capacity-r02{height:auto;overflow:visible}.cap-tools,.cap-footer,.cap-selection,.modalback,.cap-popup,.toast{display:none!important}.matrix-wrap{overflow:visible;height:auto;border:0}.matrix th,.matrix td{position:static!important}.matrix .row-check,.matrix .row-menu{display:none}}
+
+/* PDF p85: department cards share the exact period and facts of the desktop matrix. */
+.cap-mobile-tools,.cap-mobile-cards{display:none}
+@media(max-width:760px){
+  .capacity-r02 .cap-tools,.capacity-r02 .capacity-kpis{display:none}
+  .cap-mobile-tools{display:block;flex:none;padding:4px 0 8px}
+  .cap-mobile-modebar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .cap-mobile-modebar .segmented{flex:1;display:grid;grid-template-columns:repeat(3,1fr);padding:3px}
+  .cap-mobile-modebar .segmented button{height:31px;min-height:31px}
+  #capMobileMore{position:relative;flex:none}
+  #capMobileMore>summary{list-style:none;display:flex;align-items:center;justify-content:center;width:37px;height:37px;border:1px solid #D6E4EF;border-radius:5px;background:#fff;color:#142B44;font-size:23px;cursor:pointer}
+  #capMobileMore>summary::-webkit-details-marker{display:none}
+  .cap-mobile-options{position:absolute;right:0;top:calc(100% + 6px);z-index:90;display:flex;flex-direction:column;gap:6px;width:255px;max-height:65vh;overflow:auto;padding:12px;border:1px solid #D6E4EF;border-radius:6px;background:#fff;box-shadow:0 10px 30px #10233824}
+  .cap-mobile-options label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#62758B}
+  .cap-mobile-options select{width:100%;font-size:14px}
+  .cap-mobile-options button{text-align:left;justify-content:flex-start}
+  .cap-mobile-period{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+  .cap-mobile-period button{width:32px;min-width:32px;height:30px;min-height:30px;padding:0;font-size:20px}
+  .cap-mobile-period strong{font-size:13px;font-weight:600;text-align:center}
+  .cap-mobile-scope{margin:5px 0 0;text-align:center;font-size:10px;color:#62758B}
+  .cap-mobile-cards{display:flex;flex-direction:column;gap:9px;min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:0 0 4px}
+  .cap-mobile-card{flex:none;padding:12px;border:1px solid #D6E4EF;border-radius:6px;background:#fff}
+  .cap-mobile-card header{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+  .cap-mobile-card h2{flex:1;margin:0;font-size:14px;font-weight:700;line-height:20px}
+  .capacity-r02 .cap-mobile-card header button{flex:none;width:28px;height:28px;min-height:28px;padding:0;border:0;background:transparent;font-size:20px}
+  .cap-mobile-card p{margin:0 0 7px;font-size:12px;line-height:18px;color:#62758B}
+  .cap-mobile-card p b{font-weight:400}
+  .capacity-r02 .cap-mobile-why{display:inline;height:auto;min-height:0;padding:0;border:0;border-radius:0;background:none;color:inherit;font-weight:400;font-size:12px;line-height:18px;text-decoration:underline;text-decoration-color:#AFC7DF;text-underline-offset:2px}
+  .cap-mobile-remaining{display:block;font-size:13px;color:#0F897B;font-weight:600}
+  .cap-mobile-card.bad .cap-mobile-remaining{color:#BC4942}
+  .cap-mobile-card.warn .cap-mobile-remaining{color:#A5781F}
+  .cap-mobile-empty{padding:18px 12px;border:1px solid #D6E4EF;background:#fff;border-radius:6px;color:#62758B}
+  .capacity-r02 .cap-shell:not(.cap-mobile-matrix) .matrix-wrap,
+  .capacity-r02 .cap-shell:not(.cap-mobile-matrix) .cap-selection,
+  .capacity-r02 .cap-shell:not(.cap-mobile-matrix) .cap-footer{display:none!important}
+  .cap-mobile-matrix .cap-mobile-cards{display:none}
+}
+html[data-theme="dark"] body.capacity-r02{background:#182636!important;color:#E2EAF4}
+html[data-theme="dark"] body.capacity-r02 .cap-shell{background:#182636}
+html[data-theme="dark"] body.capacity-r02 :is(.cap-mobile-card,.cap-mobile-options,.cap-mobile-empty,#capMobileMore>summary,.matrix .status-column,.matrix .total-column){background:#213247;color:#E2EAF4;border-color:#42566D}
+html[data-theme="dark"] body.capacity-r02 .cap-mobile-card p{color:#AFBFD1}
+html[data-theme="dark"] body.capacity-r02 .cap-mobile-remaining{color:#7CD5BD}
+html[data-theme="dark"] body.capacity-r02 .cap-mobile-card.bad .cap-mobile-remaining{color:#FFAAA1}
+@media print{.cap-mobile-tools,.cap-mobile-cards{display:none!important}}
