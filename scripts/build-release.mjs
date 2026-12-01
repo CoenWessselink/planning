@@ -21,6 +21,12 @@ export const ENVIRONMENTS = Object.freeze({
     appOrigin: 'https://r05-staging.planning-cop.pages.dev', publicOrigin: 'https://r05-staging.cws-planning.pages.dev' },
 });
 export const PUBLIC_ROUTES = Object.freeze(['/api/billing/catalog', '/api/billing/methods', '/api/billing/webhook', '/api/enquiries']);
+// Functions import these browser/server models by their original relative path.
+// They must exist beside functions, outside the publicly served dist directory.
+export const PRIVATE_SHARED_MODULES = Object.freeze([
+  'js/core/project_status_model.js',
+  'js/core/project_lifecycle_model.js',
+]);
 const INPUTS = ['index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'migrations', 'portal', 'website',
   'scripts', 'tests', 'package.json', 'package-lock.json', 'playwright.config.js', 'wrangler.toml', 'wrangler.website.toml', '.env.example'];
 const sha = value => createHash('sha256').update(value).digest('hex');
@@ -87,11 +93,21 @@ export async function sourceSnapshot(root = ROOT) {
 }
 
 export async function packageSnapshot(root) {
-  const allowed = new Set(['dist', 'functions', 'wrangler.toml']);
+  const allowed = new Set(['dist', 'functions', 'wrangler.toml', 'js']);
   for (const entry of await readdir(root)) if (!allowed.has(entry) && entry !== '.wrangler') fail(`Onverwacht releasebestand: ${root}/${entry}`);
+  const shared = await filesUnder(root, 'js');
+  if (JSON.stringify(shared.sort()) !== JSON.stringify([...PRIVATE_SHARED_MODULES].sort())) fail('De private js-map moet exact de twee goedgekeurde gedeelde modellen bevatten.');
   const files = [];
   for (const entry of [...allowed]) files.push(...await filesUnder(root, entry));
   return snapshotFiles(root, files);
+}
+
+export async function copyPrivateSharedModules(sourceRoot, packageRoot) {
+  for (const name of PRIVATE_SHARED_MODULES) {
+    const destination = path.join(packageRoot, name);
+    await mkdir(path.dirname(destination), { recursive: true });
+    await copyFile(path.join(sourceRoot, name), destination);
+  }
 }
 
 export function assertSnapshot(actual, expected, label) {
@@ -253,6 +269,7 @@ async function packageTarget(work, releaseRoot, target, environment) {
   } else await run(process.execPath, ['scripts/build-website.mjs'], { cwd: work, env });
   await cp(path.join(work, target === 'app' ? 'dist' : 'dist-website'), path.join(directory, 'dist'), { recursive: true });
   await cp(path.join(work, 'functions'), path.join(directory, 'functions'), { recursive: true });
+  await copyPrivateSharedModules(work, directory);
   await copyFile(path.join(work, TARGETS[target].config), path.join(directory, 'wrangler.toml'));
   validateConfig(await readFile(path.join(directory, 'wrangler.toml'), 'utf8'), target);
   if (target === 'website') await validatePublicRoutes(directory);

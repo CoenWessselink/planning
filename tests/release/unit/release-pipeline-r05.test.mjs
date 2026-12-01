@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { ROOT, ENVIRONMENTS, WRANGLER_VERSION, PUBLIC_ROUTES, assertSnapshot, loadVerification,
+import { pathToFileURL } from 'node:url';
+import { ROOT, ENVIRONMENTS, WRANGLER_VERSION, PUBLIC_ROUTES, PRIVATE_SHARED_MODULES, copyPrivateSharedModules, assertSnapshot, loadVerification,
   packageSnapshot, parseArguments, resolveCommit, validateConfig, validatePublicRoutes } from '../../../scripts/build-release.mjs';
 import { validateRelease } from '../../../scripts/deploy-release.mjs';
 
@@ -90,6 +91,7 @@ test('package hashes detect edited/new files and no secret file may enter the pa
   await writeFile(path.join(root, 'dist/index.html'), '<h1>Fixture</h1>');
   await writeFile(path.join(root, 'functions/test.js'), 'export const marker = true;');
   await writeFile(path.join(root, 'wrangler.toml'), 'name = "fixture"');
+  await copyPrivateSharedModules(ROOT, root);
   const first = await packageSnapshot(root);
   assertSnapshot(await packageSnapshot(root), first, 'fixture');
   await writeFile(path.join(root, 'dist/index.html'), '<h1>Changed</h1>');
@@ -97,4 +99,40 @@ test('package hashes detect edited/new files and no secret file may enter the pa
   assert.notEqual((await packageSnapshot(root)).fingerprint, first.fingerprint);
   await writeFile(path.join(root, '.dev.vars'), 'SECRET=fixture');
   await assert.rejects(packageSnapshot(root), /Onverwacht releasebestand/);
+});
+
+test('isolated Functions resolve only the two packaged shared models and their private bytes are integrity checked', async t => {
+  const directory = await temporary(t), root = path.join(directory, 'package');
+  // Node's test loader needs ESM context; this stays outside the release package.
+  await writeFile(path.join(directory, 'package.json'), '{"type":"module"}');
+  await mkdir(path.join(root, 'dist'), { recursive: true });
+  await writeFile(path.join(root, 'dist/index.html'), '<h1>Isolated package fixture</h1>');
+  await cp(path.join(ROOT, 'functions'), path.join(root, 'functions'), { recursive: true });
+  await copyFile(path.join(ROOT, 'wrangler.toml'), path.join(root, 'wrangler.toml'));
+  await copyPrivateSharedModules(ROOT, root);
+  const originalStatus = globalThis.CWS_ProjectStatusModel, originalLifecycle = globalThis.CWS_ProjectLifecycleModel;
+  t.after(() => {
+    if (originalStatus === undefined) delete globalThis.CWS_ProjectStatusModel; else globalThis.CWS_ProjectStatusModel = originalStatus;
+    if (originalLifecycle === undefined) delete globalThis.CWS_ProjectLifecycleModel; else globalThis.CWS_ProjectLifecycleModel = originalLifecycle;
+  });
+  // This reproduces the formerly missing ../../js/... imports from the isolated package.
+  const route = await import(pathToFileURL(path.join(root, 'functions/api/state.js')).href);
+  assert.equal(typeof route.onRequestPut, 'function');
+  assert.equal(typeof globalThis.CWS_ProjectStatusModel.normalize, 'function');
+  assert.equal(typeof globalThis.CWS_ProjectLifecycleModel.isRecoverableRemoval, 'function');
+  const snapshot = await packageSnapshot(root);
+  assert.deepEqual(Object.keys(snapshot.files).filter(name => name.startsWith('js/')).sort(), [...PRIVATE_SHARED_MODULES].sort());
+  assert.equal(Object.keys(snapshot.files).some(name => name.startsWith('dist/js/')), false);
+  const model = path.join(root, PRIVATE_SHARED_MODULES[0]);
+  await writeFile(model, (await readFile(model, 'utf8')) + '\n// changed fixture\n');
+  assert.throws(() => assertSnapshot({ ...snapshot, fingerprint: '0'.repeat(64) }, snapshot, 'fixture'), /gewijzigd/);
+  const changed = await packageSnapshot(root);
+  assert.notEqual(changed.files[PRIVATE_SHARED_MODULES[0]], snapshot.files[PRIVATE_SHARED_MODULES[0]]);
+  assert.throws(() => assertSnapshot(changed, snapshot, 'private shared module'), /gewijzigd/);
+  const extra = path.join(root, 'js/core/store.js');
+  await writeFile(extra, '// A whole browser app must not enter this private allowlist.');
+  await assert.rejects(packageSnapshot(root), /exact de twee/);
+  await rm(extra);
+  await rm(model);
+  await assert.rejects(packageSnapshot(root), /exact de twee/);
 });
