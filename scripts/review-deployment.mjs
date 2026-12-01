@@ -13,6 +13,7 @@ const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
   'workflow_3d-640.webp', 'workflow_3d-960.webp',
   'video-poster-640.webp', 'video-poster-960.webp',
+  'video-poster-1440.webp',
 ];
 const PRIVATE_PATHS = [
   '/api/state', '/api/files', '/api/recovery', '/api/audit', '/api/identity',
@@ -205,6 +206,16 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     assert.ok(response.bytes.length > 12 && response.bytes.toString('ascii', 0, 4) === 'RIFF' && response.bytes.toString('ascii', 8, 12) === 'WEBP', 'Geen geldig WebP-containerformaat.');
     return { status: response.status, bytes: response.bytes.length };
   });
+  for (const weight of ['regular', 'semibold', 'bold']) {
+    const file = 'open-sans-' + weight + '.woff2';
+    check('font:' + file, '/assets/fonts/' + file, async () => {
+      const response = await request(new URL('/assets/fonts/' + file, website));
+      requireStatus(response, 200); requireType(response, /^font\/woff2(?:;|$)/i);
+      assert.equal(response.bytes.toString('ascii', 0, 4), 'wOF2', 'Geen WOFF2-container.');
+      assert.ok(response.bytes.equals(await readFile(path.join(ROOT, 'assets/fonts', file))), 'Lettertype wijkt af van de geverifieerde bron.');
+      return { status: response.status, bytes: response.bytes.length, sourceBytesMatch: true };
+    });
+  }
   check('video-range', '/assets/website/product-demo.mp4', async () => {
     const response = await request(new URL('/assets/website/product-demo.mp4', website), {
       headers: { Range: 'bytes=0-1023', 'Accept-Encoding': 'identity', Accept: 'video/mp4' }, maxBytes: 1024,
