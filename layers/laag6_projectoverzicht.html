@@ -179,12 +179,13 @@ var CWS = window.CWS;</script>
       $("#head").innerHTML = `<tr><th>Project / naam</th><th>Opdrachtgever</th><th>Voortgang</th><th>Gezondheid</th>${dynamic.map(n=>`<th>${esc(n)}</th>`).join("")}<th>Laatste terugkoppeling</th><th>Acties</th></tr>`;
       const q = $("#search").value.toLowerCase().trim();
       const rows = projects(st).filter(p => JSON.stringify(p).toLowerCase().includes(q));
+      const attentionItems = CWS.attention?.attentionItems?.(st);
       $("#body").innerHTML = rows.map(p => {
         const summary = progressSummary(st,p.id);
         const storedStatus = st.projectOverview?.statusByProject?.[p.id] || summary.status;
         const progress = st.projectOverview?.progressByProject?.[p.id] ?? summary.pct;
         const feedback = st.projectOverview?.feedbackByProject?.[p.id] || summary.latestFeedback || p.lastFeedback || "";
-        const health = CWS.attention?.healthForProject ? CWS.attention.healthForProject(st,p.id) : {severity:"green",label:"Op schema",reasons:[],planningComplete:true};
+        const health = CWS.attention?.healthForProject ? CWS.attention.healthForProject(st,p.id,attentionItems) : {severity:"green",label:"Op schema",reasons:[],planningComplete:true};
         const why = health.reasons?.[0]?.message || (health.planningComplete ? "Geen aandachtspunten" : "Planning controleren");
         return `<tr class="clickable-row" data-id="${esc(p.id)}">
           <td class="overview-project"><button class="overview-project-link" data-360>${esc(p.nr||p.id)} · ${esc(p.name)}</button></td>

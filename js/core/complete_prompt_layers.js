@@ -310,6 +310,8 @@
   }
   function renderDataList({title,subtitle,key,rows,columns,view,tabs="",actions="",open,actionLabel="Details",rowAttributes=()=>"",filter=()=>true}){
     const saved=window.UI.getTableColumns?.(key,state().ui?.tableColumns?.[key]);let cols=Array.isArray(saved)?saved:columns,visible=[],selection;
+    // Keep Array.find's first-ID semantics without scanning every row for each selection label.
+    const rowsById=new Map();for(const row of rows){const id=String(row.id);if(!rowsById.has(id))rowsById.set(id,row);}
     const textValue=(row,column)=>String(column.value(row)??""),csv=keys=>[columns.map(c=>c.label),...rows.filter(row=>!keys||keys.includes(String(row.id))).map(row=>columns.map(c=>textValue(row,c)))];
     const departments=CP().departments(state()),options='<option value="">Alle afdelingen</option>'+departments.map(d=>`<option value="${esc(d)}" ${view.department===d?"selected":""}>${esc(CP().departmentLabel(d))}</option>`).join("");
     shell(title,subtitle,`<div class="cp-list-toolbar no-print"><input class="cp-input" data-list-query aria-label="${esc(title)} doorzoeken" placeholder="${key==='resources'?'Zoek naam, type of afdeling':'Zoek oorzaak, project of resource'}" value="${esc(view.search)}"><select class="cp-select" data-list-department aria-label="Afdeling filteren">${options}</select>${btn("Kolommen","data-list-columns")}<span class="cp-spacer"></span>${btn("Exporteren","data-list-export")}</div><div class="cp-filter-tabs no-print">${tabs}</div><div data-list-selection></div><div class="cp-scroll"><table class="cp-table" data-list-table><thead></thead><tbody></tbody></table></div><div class="cp-table-footer" data-list-count></div>`,{actions});
@@ -319,9 +321,9 @@
       const shown=cols.filter(c=>c.visible!==false).map(c=>({...c,definition:columns.find(x=>x.key===c.key)})).filter(c=>c.definition),table=$("[data-list-table]");
       table.tHead.innerHTML='<tr>'+shown.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'<th class="no-print">Actie</th></tr>';
       table.tBodies[0].innerHTML=visible.map(row=>`<tr data-cws-row-key="${esc(row.id)}" ${rowAttributes(row)}>${shown.map(c=>'<td>'+(c.definition.html?c.definition.html(row):esc(textValue(row,c.definition)))+'</td>').join('')}<td class="no-print">${btn(actionLabel,`data-list-open="${esc(row.id)}"`)}</td></tr>`).join('')||`<tr><td colspan="${shown.length+1}" class="cp-muted">Geen gegevens voor deze selectie.</td></tr>`;
-      $("[data-list-count]").textContent=visible.length+" zichtbare rijen";table.querySelectorAll('[data-list-open]').forEach(button=>button.onclick=()=>open(rows.find(row=>String(row.id)===button.dataset.listOpen)));selection?.refresh();
+      $("[data-list-count]").textContent=visible.length+" zichtbare rijen";table.querySelectorAll('[data-list-open]').forEach(button=>button.onclick=()=>open(rowsById.get(button.dataset.listOpen)));selection?.refresh();
     };
-    refresh();selection=window.UI.attachTableSelection({table:$("[data-list-table]"),toolbarHost:$("[data-list-selection]"),getAllKeys:()=>rows.map(row=>String(row.id)),getRowLabel:id=>String(rows.find(row=>String(row.id)===id)?.name||title),getExportRows:csv,filename:key+'-selectie.csv',onEdit:id=>open(rows.find(row=>String(row.id)===id)),editLabel:"Details openen"});
+    refresh();selection=window.UI.attachTableSelection({table:$("[data-list-table]"),toolbarHost:$("[data-list-selection]"),getAllKeys:()=>rows.map(row=>String(row.id)),getRowLabel:id=>String(rowsById.get(id)?.name||title),getExportRows:csv,filename:key+'-selectie.csv',onEdit:id=>open(rowsById.get(id)),editLabel:"Details openen"});
     $("[data-list-query]").oninput=e=>{view.search=e.target.value;refresh();};$("[data-list-department]").onchange=e=>{view.department=e.target.value;refresh();};
     $("[data-list-columns]").onclick=()=>window.UI.openColumnWizard({tableKey:key,columns:cols.map(c=>({key:c.key,label:c.label,visible:c.visible!==false})),onApply:next=>{cols=next;refresh();}});
     $("[data-list-export]").onclick=()=>window.UI.downloadCSV(key+'.csv',csv(visible.map(row=>String(row.id))));

@@ -55,3 +55,20 @@ test('KPI hours use canonical project hours with and without Gantt, retaining a 
   st.projects.byId.P.needHours=0;assert.equal(report.projectNeededHours(st,'P'),0);
   delete st.projects.byId.P.needHours;assert.equal(report.projectNeededHours(st,'P'),80);
 });
+
+test('dashboard assesses capacity once per render while preserving project results and observing later edits',()=>{
+  const st=fixture(),before=JSON.stringify(st),expected=st.projects.order.map(id=>report.healthForProject(st,id));
+  const model=window.CWS_CapacityModel,original=model.sourceRows;let calculations=0;
+  model.sourceRows=function(...args){calculations++;return original.apply(this,args);};
+  try{
+    const first=report.dashboard(st);
+    assert.deepEqual(first.health,expected);
+    assert.equal(calculations,1,'one full capacity assessment for every project together');
+    assert.equal(JSON.stringify(st),before);
+    st.ganttV2.byProject.P.rows[0].status='In uitvoering';
+    const second=report.dashboard(st);
+    assert.equal(calculations,2,'a later render recomputes from its current state');
+    assert.ok(first.health.find(x=>x.projectId==='P').reasons.some(x=>x.type==='task_blocked'));
+    assert.equal(second.health.find(x=>x.projectId==='P').reasons.some(x=>x.type==='task_blocked'),false);
+  }finally{model.sourceRows=original;}
+});

@@ -423,7 +423,9 @@
       plannedByProject.set(p,(plannedByProject.get(p)||0)+hours);plannedByDept.set(`${p}|${dept}`,(plannedByDept.get(`${p}|${dept}`)||0)+hours);plannedByTask.set(`${p}|${task}`,(plannedByTask.get(`${p}|${task}`)||0)+hours);
     });
     demand.forEach((planned,key)=>{
-      const split=key.indexOf("|"),date=key.slice(0,split),dept=key.slice(split+1),available=availableByDeptDay(st,dept,date);
+      const split=key.indexOf("|"),date=key.slice(0,split),dept=key.slice(split+1);
+      // Reuse this calculation's aliases; deriving them per day scans all source days again.
+      const available=model?.available&&model?.departments ? model.available(st,canonical(dept),date,canonical) : availableByDeptDay(st,dept,date);
       if(planned>available+.005)push("OVER_CAPACITY",{title:"Capaciteit",departmentId:dept,date},`${round(planned)}u gepland / ${round(available)}u beschikbaar`,"Open capaciteit en bekijk welke taken kunnen verschuiven.","Hoog",{plannedHours:round(planned),availableHours:round(available)});
     });
     const byResourceDate=new Map();
