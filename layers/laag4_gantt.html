@@ -1445,6 +1445,25 @@
     body.is-tablet .gantt-shell .toolbar-group,body.is-desktop .gantt-shell .toolbar-group{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:wrap!important}
     body.is-tablet .gantt-shell .board-wrap,body.is-desktop .gantt-shell .board-wrap{margin:0 18px 18px!important;border-radius:13px!important;background:#fff!important;box-shadow:none!important}
   </style>
+  <style id="cws-gantt-scroll-fix">
+    @media screen{
+      /* Clip chart paint without creating a second vertical scroll container.
+         The calendar must stick to the shared task/diagram viewport. */
+      body:not(.printing) .chart-pane{overflow:clip!important}
+      body:not(.printing) .table-pane{overscroll-behavior-x:contain}
+      /* The task table has its own horizontal scrollbar. Its real header stays
+         aligned with those columns while following the shared vertical scroll. */
+      body:not(.printing):not(.is-mobile) #ganttTable thead{
+        position:relative;
+        z-index:90;
+        transform:translateY(var(--cws-gantt-scroll-y,0px));
+      }
+      body:not(.printing):not(.is-mobile) #boardWrap{
+        max-height:var(--cws-gantt-viewport-height,calc(100vh - 180px))!important;
+        overscroll-behavior:contain;
+      }
+    }
+  </style>
 </head>
 <body>
   <div class="print-header" id="printHeader"></div>
@@ -1483,7 +1502,7 @@
   else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201b"></script>
+<script src="../js/core/ui.js?v=20261201c"></script>
   <script>
   (function(){
     var CWS = window.CWS; try{ CWS = (window.parent && window.parent !== window && window.parent.CWS) ? window.parent.CWS : window.CWS; }catch(_e){ CWS = window.CWS; }
@@ -2643,6 +2662,65 @@ var CWS = window.CWS;</script>
       apply();
       requestAnimationFrame(()=>setTimeout(apply,0));
     }
+    function syncGanttScrollHeader(){
+      const wrap=$("#boardWrap");
+      if(!wrap) return;
+      const offset=UI.printMode || document.body.classList.contains("printing") ? "0px" : `${wrap.scrollTop}px`;
+      if(wrap.style.getPropertyValue("--cws-gantt-scroll-y")!==offset) wrap.style.setProperty("--cws-gantt-scroll-y",offset);
+    }
+    function sizeGanttScrollViewport(){
+      const wrap=$("#boardWrap");
+      if(!wrap || UI.printMode || document.body.classList.contains("printing")) return;
+      if(isMobileFrame()) wrap.style.removeProperty("--cws-gantt-viewport-height");
+      else{
+        // Toolbar wrapping changes with window width, language and selection.
+        // Use its real document position instead of assuming a 180px toolbar.
+        const top=wrap.getBoundingClientRect().top + window.scrollY;
+        const height=`${Math.max(220,Math.floor(window.innerHeight-top-16))}px`;
+        if(wrap.style.getPropertyValue("--cws-gantt-viewport-height")!==height) wrap.style.setProperty("--cws-gantt-viewport-height",height);
+      }
+      syncGanttScrollHeader();
+    }
+    function bindGanttScrolling(wrap){
+      let scrollFrame=null;
+      wrap.addEventListener("scroll",()=>{
+        if(scrollFrame!==null) return;
+        scrollFrame=requestAnimationFrame(()=>{ scrollFrame=null; syncGanttScrollHeader(); });
+      },{passive:true});
+      const table=wrap.querySelector(".table-pane");
+      // Native scrolling handles each ordinary wheel, Shift-wheel and pinch.
+      // A diagonal trackpad gesture over the nested horizontal table otherwise
+      // latches to that table and loses its vertical component in Chromium.
+      table?.addEventListener("wheel",event=>{
+        // Mobile has a vertically scrollable task pane of its own.
+        if(isMobileFrame()) return;
+        if(event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || !event.deltaX || !event.deltaY) return;
+        if(table.scrollWidth<=table.clientWidth) return;
+        const target=event.target;
+        if(target?.closest?.("textarea")) return;
+        const lineHeight=parseFloat(getComputedStyle(table).lineHeight) || 16;
+        const dx=event.deltaX * (event.deltaMode===1 ? lineHeight : event.deltaMode===2 ? table.clientWidth : 1);
+        const dy=event.deltaY * (event.deltaMode===1 ? lineHeight : event.deltaMode===2 ? wrap.clientHeight : 1);
+        const beforeX=table.scrollLeft, beforeY=wrap.scrollTop;
+        table.scrollLeft+=dx;
+        wrap.scrollTop+=dy;
+        if(table.scrollLeft!==beforeX || wrap.scrollTop!==beforeY) event.preventDefault();
+      },{passive:false});
+      window.addEventListener("resize",sizeGanttScrollViewport,{passive:true});
+      if(typeof ResizeObserver!=="undefined"){
+        const observer=new ResizeObserver(()=>{
+          sizeGanttScrollViewport();
+          // The shell injects its responsive stylesheet after this frame loads.
+          // Re-measure real rows when that style or a resize changes the table.
+          if(!UI.printMode && !document.body.classList.contains("printing")) UI._syncRowLayout?.();
+        });
+        [".module-head",".toolbar",".mobile-gantt-workbar","#metaLine","#notice","#ganttTable"].forEach(selector=>{
+          const element=$(selector);
+          if(element) observer.observe(element);
+        });
+      }
+      sizeGanttScrollViewport();
+    }
     function render(){
       if(!CWS?.getState){ setNotice("CWS Store is niet geladen.","bad"); return; }
       const st=state();
@@ -2654,7 +2732,7 @@ var CWS = window.CWS;</script>
         UI.lastSelectedRow=null;
       }
       UI.projectId=pid;
-      if(!pid){ $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML='<div class="empty">Geen projecten beschikbaar.</div>'; return; }
+      if(!pid){ UI._syncRowLayout=null; $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML='<div class="empty">Geen projecten beschikbaar.</div>'; return; }
       const liveModel=modelForRender(pid, st);
       const model=activeModelForRender(liveModel);
       const scheduleMap=effectiveScheduleMap(model,st);
@@ -2717,11 +2795,15 @@ var CWS = window.CWS;</script>
         }
         return `<div class="lane ${row.type==="summary"?"summary-lane":""}" data-id="${esc(row.id)}">${dayGridLineHtml}${nonWorkShadeHtml}${base}${beforeHtml}${barHtml}${afterHtml}</div>`;
       }).join("");
-      const rowMetrics=syncGanttRowHeights(rows.length);
       const today=toIso(new Date()), todayX=xFor(today,range);
       const tl=$("#todayLine");
-      if(tl){ tl.style.display=(todayX>=0&&todayX<=chartW)?"block":"none"; tl.style.left=todayX+"px"; tl.style.height=`calc(var(--headH) + ${rowMetrics.totalHeight}px)`; }
+      if(tl){ tl.style.display=(todayX>=0&&todayX<=chartW)?"block":"none"; tl.style.left=todayX+"px"; }
       $("#board").className="board "+(UI.view==="table"?"table-only":UI.view==="diagram"?"diagram-only":"");
+      UI._syncRowLayout=()=>{
+        const rowMetrics=syncGanttRowHeights(rows.length);
+        if(tl) tl.style.height=`calc(var(--headH) + ${rowMetrics.totalHeight}px)`;
+        drawDeps(model,rows,range,rowMetrics);
+      };
       queueMobileChartStart();
       const revMeta=model._revision ? ` | revisie ${model._revision.revNo||""} | revisiedatum ${toNL(model._revision.revisionDate)||model._revision.revisionDate||"—"} | status ${model._revision.status||"—"}${model._revision.description?` | ${model._revision.description}`:""}` : " | live planning";
       $("#metaLine").innerHTML=`${rows.length} regels | zoom ${UI.zoom}${UI.printMode?" | printbereik: 1 week vóór eerste taak t/m 1 week na laatste taak":""} | urenbron: Projecturen per afdeling | planning: werkbare dagen + PDF-balkweergave + V66 geometrie | dagen: ${days.length}${esc(revMeta)}${model._revision?` <span class="revision-pill">Alleen lezen</span>`:""}`;
@@ -2730,10 +2812,11 @@ var CWS = window.CWS;</script>
       syncSelectionClasses();
       updateBulkUi();
       wireColumnDrag();
-      wireRows(model,pid); wireBars(model,pid,range); drawDeps(model,rows,range,rowMetrics); renderContext(model);
+      wireRows(model,pid); wireBars(model,pid,range); UI._syncRowLayout(); renderContext(model);
       if(model._revision) setNotice(`Je bekijkt revisie ${model._revision.revNo||""} van ${toNL(model._revision.revisionDate)||model._revision.revisionDate||"—"}. Deze snapshot is alleen-lezen en verandert niet mee met de live planning.`,"warn");
       else setNotice(CWS.storageStatus?.mode==="api"?"":"Let op: je werkt nu met lokale browserdata. Collega's zien deze wijzigingen niet.","warn");
       updateButtons();
+      sizeGanttScrollViewport();
     }
     function renderLegend(rows){
       const seen=new Set(), items=[];
@@ -3073,7 +3156,7 @@ var CWS = window.CWS;</script>
         });
         tr.querySelectorAll("input,select").forEach(el=>{
           if(el.classList.contains("dateinput")){ el.addEventListener("dblclick",()=>{ try{ el.showPicker?.(); }catch(_e){} }); }
-          el.addEventListener("click",e=>selectRow(model,rowId,e));
+          // The row handles the bubbling click once, including Ctrl/Shift selection.
           el.addEventListener("change",()=>{
             if(!assertLiveMode()){ render(); return; }
             const row=model.rows.find(r=>r.id===rowId);
@@ -3680,7 +3763,13 @@ var CWS = window.CWS;</script>
     function showGanttContextMenu(event,rowId=null,kind="empty"){
       event.preventDefault(); event.stopPropagation();
       const model=getModel(currentProjectId()); const row=rowId?model.rows.find(r=>r.id===rowId):null;
-      UI.selected=rowId||UI.selected; if(rowId) selectRow(model,rowId);
+      if(rowId){
+        if(UI.selectedRows?.has(rowId)){
+          // Keep the bulk selection; existing menu actions target the clicked task.
+          UI.selected=rowId;
+          syncSelectionClasses(); renderContext(model); updateBulkUi();
+        }else selectRow(model,rowId);
+      }
       const phase=row?.type==="summary";
       const items=row ? [
         {title:phase?"Fase acties":"Taak acties"},{label:phase?"Fase openen":"Taak openen",action:"open"},{label:"Taak toevoegen onder deze regel",action:"add-under"}, phase?{label:"Taak toevoegen binnen fase",action:"add-child"}:{label:"Subtaak toevoegen",action:"add-child"},{label:phase?"Fase dupliceren met taken":"Taak dupliceren",action:"duplicate"},{label:phase?"Fase verwijderen met taken":"Taak verwijderen",action:"delete",danger:true},{sep:true},{label:phase?"Alle taken gereed melden":"Markeer als gereed",action:"done"},{label:phase?"Alle taken 0% zetten":"Voortgang instellen",action:phase?"zero":"progress"},{label:"Kleur wijzigen",action:"color"},{label:"Afdeling wijzigen",action:"dept"},{label:"Resource wijzigen",action:"resource"},{label:"Voorganger instellen",action:"pred"},{label:row.locked?"Ontgrendelen":"Vergrendelen",action:"lock"},{label:"Notitie / WHY toevoegen",action:"why"}, phase?{label:"Fasekleur toepassen op onderliggende taken",action:"apply-color"}:null
@@ -3780,7 +3869,7 @@ var CWS = window.CWS;</script>
           else if(e.key==="Escape"){ e.preventDefault(); closeProjectResults(); syncProjectSearchInput(currentProjectId()); }
         });
       }
-      $("#deptSel").onchange=e=>{UI.dept=e.target.value; render();}; const mobileDept=$("#mobileDeptSel"); if(mobileDept) mobileDept.onchange=e=>{ UI.dept=e.target.value; const sel=$("#deptSel"); if(sel) sel.value=e.target.value; render(); }; $("#resourceSel").onchange=e=>{UI.resource=e.target.value; render();}; const templateSel=$("#templateSel"); if(templateSel) templateSel.onchange=e=>{ const pid=currentProjectId(); CWS.setState(st=>{ st.templates=st.templates||{taskSets:[]}; st.templates.activeTaskSetId=e.target.value; if(pid && st.projects?.byId?.[pid]) st.projects.byId[pid].templateId=e.target.value; return st; }); render(); }; $$('[data-zoom]').forEach(b=>b.onclick=()=>{UI.zoom=b.dataset.zoom; render();}); $$('[data-mobile-zoom]').forEach(b=>b.onclick=()=>{UI.zoom=b.dataset.mobileZoom; render();}); $$('[data-view]').forEach(b=>b.onclick=()=>{UI.view=b.dataset.view; render();}); $$('[data-mobile-view]').forEach(b=>b.onclick=()=>{UI.view=b.dataset.mobileView; render();}); $("#generateBtn").onclick=()=>{ const pid=currentProjectId(); const selected=$("#templateSel")?.value||""; if(selected){ CWS.setState(st=>{ st.templates=st.templates||{taskSets:[]}; st.templates.activeTaskSetId=selected; if(pid && st.projects?.byId?.[pid]) st.projects.byId[pid].templateId=selected; return st; }); } const live=getModel(pid); if(live?.rows?.length){ const choice=window.confirm("Dit project bevat al Gantt-taken. OK = bestaande taken vervangen door gekozen template. Annuleren = alleen ontbrekende taken niet toevoegen en stoppen."); if(!choice) return; } const m=generateModel(pid); saveModel(pid,m,"Fasen uit gekozen template gegenereerd"); toast("Fasen uit gekozen template gegenereerd"); render();}; $("#addTaskBtn").onclick=addTask; $("#mobileAddTask").onclick=addTask; $("#mobileGanttMore").onclick=e=>showGanttContextMenu(e,null,"empty"); $("#recalcBtn").onclick=applyPredecessors; $("#depsBtn").onclick=()=>{UI.showDeps=!UI.showDeps; render();}; $("#criticalBtn").onclick=()=>{UI.showCritical=!UI.showCritical; render();}; $("#baselineBtn").onclick=()=>{UI.showBaseline=!UI.showBaseline; render();}; $("#setBaselineBtn").onclick=setBaseline; $("#saveRevisionBtn").onclick=openSaveRevision; $("#revisionsBtn").onclick=openRevisions; $("#liveBtn").onclick=exitRevision; $("#indentBtn").onclick=()=>indent(1); $("#outdentBtn").onclick=()=>indent(-1); $("#undoBtn").onclick=()=>{CWS?.undo?.(); render();}; $("#redoBtn").onclick=()=>{CWS?.redo?.(); render();}; $("#printBtn").onclick=printA3; $("#columnsBtn").onclick=openColumns; $("#labelsBtn").onclick=openLabels; $("#exportBtn").onclick=exportCsv; $("#todayBtn").onclick=()=>{ const wrap=$("#boardWrap"); const todayX=xFor(toIso(new Date()),{start:UI.originStart})-250; wrap.scrollLeft=Math.max(0,todayX); }; $("#chartPane").addEventListener("contextmenu",e=>{ if(e.target.closest(".bar")) return; showGanttContextMenu(e,null,"empty"); }); const boardWrap=$("#boardWrap"); boardWrap.addEventListener("contextmenu",e=>{ if(e.target.closest(".bar")||e.target.closest("#tableRows tr")||e.target.closest("#ganttContextMenu")) return; showGanttContextMenu(e,null,"empty"); }); boardWrap.addEventListener("wheel",e=>{ const horizontalDelta=Math.abs(e.deltaX)>1?e.deltaX:(e.shiftKey?e.deltaY:0); if(horizontalDelta){ const maxX=Math.max(0,boardWrap.scrollWidth-boardWrap.clientWidth); const nextX=Math.max(0,Math.min(maxX,boardWrap.scrollLeft+horizontalDelta)); if(nextX!==boardWrap.scrollLeft){ boardWrap.scrollLeft=nextX; e.preventDefault(); } return; } const maxY=Math.max(0,boardWrap.scrollHeight-boardWrap.clientHeight); const nextY=Math.max(0,Math.min(maxY,boardWrap.scrollTop+e.deltaY)); if(nextY!==boardWrap.scrollTop){ boardWrap.scrollTop=nextY; e.preventDefault(); return; } const maxX=Math.max(0,boardWrap.scrollWidth-boardWrap.clientWidth); const nextX=Math.max(0,Math.min(maxX,boardWrap.scrollLeft+e.deltaY)); if(nextX!==boardWrap.scrollLeft){ boardWrap.scrollLeft=nextX; e.preventDefault(); } },{passive:false,capture:true}); document.body.addEventListener("contextmenu",e=>{ const inMenu=e.target.closest("#ganttContextMenu"); if(inMenu) return; if(e.target.closest("input,textarea,select,button")) return; if(e.target.closest(".bar")||e.target.closest("#tableRows tr")) return; if(e.target.closest(".gantt-shell,.board-wrap,.chart-pane,.table-pane,.panel")){ showGanttContextMenu(e,null,"empty"); } }); $("#chartPane").addEventListener("dblclick",e=>{ const bar=e.target.closest(".bar"); if(!bar) return; e.preventDefault(); e.stopPropagation(); UI.selected=bar.dataset.id; openEdit(bar.dataset.id); }); $("#modalClose").onclick=()=>$("#modalBack").classList.remove("show"); $("#modalBack").onclick=e=>{ if(e.target.id==="modalBack") $("#modalBack").classList.remove("show"); }; document.addEventListener("click",e=>{ if(!e.target.closest("#ganttContextMenu")) hideGanttContextMenu(); if(!e.target.closest("#projectPicker")) closeProjectResults(); }); window.addEventListener("keydown",e=>{ if(e.key==="Escape"){ $("#modalBack").classList.remove("show"); hideGanttContextMenu(); closeProjectResults(); } if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();CWS?.undo?.();render();} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();CWS?.redo?.();render();} }); if(CWS?.subscribe) CWS.subscribe(()=>{
+      $("#deptSel").onchange=e=>{UI.dept=e.target.value; render();}; const mobileDept=$("#mobileDeptSel"); if(mobileDept) mobileDept.onchange=e=>{ UI.dept=e.target.value; const sel=$("#deptSel"); if(sel) sel.value=e.target.value; render(); }; $("#resourceSel").onchange=e=>{UI.resource=e.target.value; render();}; const templateSel=$("#templateSel"); if(templateSel) templateSel.onchange=e=>{ const pid=currentProjectId(); CWS.setState(st=>{ st.templates=st.templates||{taskSets:[]}; st.templates.activeTaskSetId=e.target.value; if(pid && st.projects?.byId?.[pid]) st.projects.byId[pid].templateId=e.target.value; return st; }); render(); }; $$('[data-zoom]').forEach(b=>b.onclick=()=>{UI.zoom=b.dataset.zoom; render();}); $$('[data-mobile-zoom]').forEach(b=>b.onclick=()=>{UI.zoom=b.dataset.mobileZoom; render();}); $$('[data-view]').forEach(b=>b.onclick=()=>{UI.view=b.dataset.view; render();}); $$('[data-mobile-view]').forEach(b=>b.onclick=()=>{UI.view=b.dataset.mobileView; render();}); $("#generateBtn").onclick=()=>{ const pid=currentProjectId(); const selected=$("#templateSel")?.value||""; if(selected){ CWS.setState(st=>{ st.templates=st.templates||{taskSets:[]}; st.templates.activeTaskSetId=selected; if(pid && st.projects?.byId?.[pid]) st.projects.byId[pid].templateId=selected; return st; }); } const live=getModel(pid); if(live?.rows?.length){ const choice=window.confirm("Dit project bevat al Gantt-taken. OK = bestaande taken vervangen door gekozen template. Annuleren = alleen ontbrekende taken niet toevoegen en stoppen."); if(!choice) return; } const m=generateModel(pid); saveModel(pid,m,"Fasen uit gekozen template gegenereerd"); toast("Fasen uit gekozen template gegenereerd"); render();}; $("#addTaskBtn").onclick=addTask; $("#mobileAddTask").onclick=addTask; $("#mobileGanttMore").onclick=e=>showGanttContextMenu(e,null,"empty"); $("#recalcBtn").onclick=applyPredecessors; $("#depsBtn").onclick=()=>{UI.showDeps=!UI.showDeps; render();}; $("#criticalBtn").onclick=()=>{UI.showCritical=!UI.showCritical; render();}; $("#baselineBtn").onclick=()=>{UI.showBaseline=!UI.showBaseline; render();}; $("#setBaselineBtn").onclick=setBaseline; $("#saveRevisionBtn").onclick=openSaveRevision; $("#revisionsBtn").onclick=openRevisions; $("#liveBtn").onclick=exitRevision; $("#indentBtn").onclick=()=>indent(1); $("#outdentBtn").onclick=()=>indent(-1); $("#undoBtn").onclick=()=>{CWS?.undo?.(); render();}; $("#redoBtn").onclick=()=>{CWS?.redo?.(); render();}; $("#printBtn").onclick=printA3; $("#columnsBtn").onclick=openColumns; $("#labelsBtn").onclick=openLabels; $("#exportBtn").onclick=exportCsv; $("#todayBtn").onclick=()=>{ const wrap=$("#boardWrap"); const todayX=xFor(toIso(new Date()),{start:UI.originStart})-250; wrap.scrollLeft=Math.max(0,todayX); }; $("#chartPane").addEventListener("contextmenu",e=>{ if(e.target.closest(".bar")) return; showGanttContextMenu(e,null,"empty"); }); const boardWrap=$("#boardWrap"); boardWrap.addEventListener("contextmenu",e=>{ if(e.target.closest(".bar")||e.target.closest("#tableRows tr")||e.target.closest("#ganttContextMenu")) return; showGanttContextMenu(e,null,"empty"); }); bindGanttScrolling(boardWrap); document.body.addEventListener("contextmenu",e=>{ const inMenu=e.target.closest("#ganttContextMenu"); if(inMenu) return; if(e.target.closest("input,textarea,select,button")) return; if(e.target.closest(".bar")||e.target.closest("#tableRows tr")) return; if(e.target.closest(".gantt-shell,.board-wrap,.chart-pane,.table-pane,.panel")){ showGanttContextMenu(e,null,"empty"); } }); $("#chartPane").addEventListener("dblclick",e=>{ const bar=e.target.closest(".bar"); if(!bar) return; e.preventDefault(); e.stopPropagation(); UI.selected=bar.dataset.id; openEdit(bar.dataset.id); }); $("#modalClose").onclick=()=>$("#modalBack").classList.remove("show"); $("#modalBack").onclick=e=>{ if(e.target.id==="modalBack") $("#modalBack").classList.remove("show"); }; document.addEventListener("click",e=>{ if(!e.target.closest("#ganttContextMenu")) hideGanttContextMenu(); if(!e.target.closest("#projectPicker")) closeProjectResults(); }); window.addEventListener("keydown",e=>{ if(e.key==="Escape"){ $("#modalBack").classList.remove("show"); hideGanttContextMenu(); closeProjectResults(); } if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();CWS?.undo?.();render();} if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();CWS?.redo?.();render();} }); if(CWS?.subscribe) CWS.subscribe(()=>{
         if(UI._suppressSubscriberRender || UI._finishingPointerMutation || UI.drag){
           UI._pendingSubscriberRender=true;
           return;

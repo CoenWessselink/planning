@@ -12,7 +12,7 @@ body{padding:14px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wra
   else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201b"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201b"></script><script>
+<script src="../js/core/ui.js?v=20261201c"></script><script>
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const byId=(rows,id)=>rows.find(r=>r.id===id)||{};
 function hasConflict(trip,trips){return trips.some(other=>other.id!==trip.id&&other.date===trip.date&&(other.vehicleId===trip.vehicleId||other.driverId===trip.driverId)&&trip.start<other.end&&trip.end>other.start);}

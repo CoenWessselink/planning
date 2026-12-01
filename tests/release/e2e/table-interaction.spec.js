@@ -1,0 +1,293 @@
+import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { DEFAULT_STATE_JSON } from '../../../functions/api/_shared.js';
+
+const HEADERS = { 'X-CWS-Local-User-Email':'local-admin@cws.test', Origin:'http://127.0.0.1:8788' };
+
+async function serverState(request) {
+  const response = await request.get('/api/state?payload=raw-state', { headers:{ ...HEADERS, 'X-CWS-State-Response':'raw-state' } });
+  expect(response.ok()).toBe(true);
+  return { version:Number(response.headers()['x-cws-version']), state:await response.json() };
+}
+
+async function seed(request) {
+  const before = await serverState(request);
+  const state = JSON.parse(DEFAULT_STATE_JSON);
+  state.settings.tables.departments = [{ id:'Engineering', name:'Engineering', code:'ENG', active:true }];
+  state.departments = { order:['Engineering'], byId:{ Engineering:{ id:'Engineering', name:'Engineering', active:true } } };
+  state.settings.tables.clients = ['Alpha klant', 'Beta klant', 'Gamma klant', 'Delta klant', '=SOM(A1:A2)'].map((name, index) => ({ name, code:`K${index + 1}`, phone:'', email:'' }));
+  state.projects.order = [];
+  state.projects.byId = {};
+  state.projects.deptHours = [];
+  ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta'].forEach((name, index) => {
+    const id = `table-project-${index + 1}`;
+    state.projects.order.push(id);
+    state.projects.byId[id] = { id, nr:`TBL00${index + 1}`, name:`${name} project`, client:index < 3 ? 'Noord' : 'Zuid', status:'Te plannen', needHours:0, deptHours:{}, start:'07-12-2026' };
+  });
+  const response = await request.put('/api/state', {
+    headers:{ ...HEADERS, 'X-CWS-Destructive-Intent':'import', 'X-CWS-Destructive-Confirm':String(before.version) },
+    data:{ baseVersion:before.version, state }
+  });
+  expect(response.ok()).toBe(true);
+}
+
+async function openProjects(page) {
+  await page.setViewportSize({ width:1440, height:1000 });
+  await page.goto('/index.html?app=projecten', { waitUntil:'domcontentloaded' });
+  await expect(page.locator('body')).toHaveAttribute('data-cws-ready', 'true');
+  const frame = page.frameLocator('#appFrame');
+  await expect(frame.locator('#rows .cws-row-selector')).toHaveCount(6);
+  await persist(page);
+  return frame;
+}
+
+async function persist(page) {
+  expect(await page.evaluate(() => CWS.persistNow('table-interaction-test'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => CWS.storageStatus.remoteSaveInFlight || CWS.storageStatus.remoteSaveQueued || CWS.storageStatus.unsynced)).toBe(false);
+}
+
+function projectRow(frame, n) { return frame.locator(`#rows tr[data-cws-row-key="table-project-${n}"]`); }
+function selected(frame) { return frame.locator('#rows tr[aria-selected="true"]'); }
+
+async function clients(page, frame) {
+  await frame.locator('#openBron').click();
+  await frame.getByRole('button', { name:'Opdrachtgevers', exact:true }).click();
+  const dialog = frame.locator('.cws-modal').last();
+  await expect(dialog.locator('tbody .cws-row-selector')).toHaveCount(5);
+  await persist(page);
+  return dialog;
+}
+
+test.beforeEach(async ({ request }) => { await seed(request); });
+
+test('Projecten: checkbox, Ctrl en Shift selecteren echte rijen zonder opgeslagen planning te wijzigen', async ({ page, request }) => {
+  const frame = await openProjects(page);
+  const before = await serverState(request);
+  await projectRow(frame, 2).locator('.cws-row-selector').click();
+  await projectRow(frame, 4).locator('.cws-row-selector').click({ modifiers:['Shift'] });
+  await expect(selected(frame)).toHaveCount(3);
+  await expect(projectRow(frame, 3)).toHaveAttribute('aria-selected', 'true');
+  await expect(frame.locator('.cws-selection-count')).toHaveText('3 geselecteerd');
+  await projectRow(frame, 6).locator('td[data-key="nr"]').click({ modifiers:['Control'] });
+  await expect(selected(frame)).toHaveCount(4);
+  await projectRow(frame, 3).locator('td[data-key="nr"]').click({ modifiers:['Control'] });
+  await expect(selected(frame)).toHaveCount(3);
+  await projectRow(frame, 1).locator('td[data-key="nr"]').click();
+  await expect(selected(frame)).toHaveCount(1);
+  await expect(projectRow(frame, 1)).toHaveClass(/cws-row-selected/);
+  const checkbox = projectRow(frame, 1).locator('.cws-row-selector');
+  await expect(checkbox).toBeFocused();
+  expect(await checkbox.evaluate(node => ({ width:node.getBoundingClientRect().width, height:node.getBoundingClientRect().height }))).toEqual({ width:18, height:18 });
+  expect(await page.evaluate(() => CWS.storageStatus.unsynced)).toBe(false);
+  expect((await serverState(request)).version).toBe(before.version);
+  expect((await serverState(request)).state.projects).toEqual(before.state.projects);
+});
+
+test('Projecten: selectie volgt IDs bij sorteren en beide filters, zichtbare selectie laat verborgen rijen intact', async ({ page }) => {
+  const frame = await openProjects(page);
+  await projectRow(frame, 1).locator('.cws-row-selector').click();
+  await projectRow(frame, 5).locator('.cws-row-selector').click();
+  await frame.locator('th[data-key="nr"]').click();
+  await expect(projectRow(frame, 1).locator('.cws-row-selector')).toBeChecked();
+  await expect(projectRow(frame, 5).locator('.cws-row-selector')).toBeChecked();
+  await frame.locator('#search').fill('Noord');
+  await expect(frame.locator('#rows tr')).toHaveCount(3);
+  await expect(frame.locator('.cws-selection-count')).toHaveText('2 geselecteerd · 1 buiten filter');
+  await frame.locator('#fuzzyQ').fill('Beta');
+  await expect(frame.locator('#rows tr:visible')).toHaveCount(1);
+  await expect(frame.locator('.cws-selection-count')).toHaveText('2 geselecteerd · 2 buiten filter');
+  await frame.locator('.cws-select-visible').check();
+  await expect(frame.locator('.cws-selection-count')).toHaveText('3 geselecteerd · 2 buiten filter');
+  await frame.locator('.cws-select-visible').uncheck();
+  await expect(frame.locator('.cws-selection-count')).toHaveText('2 geselecteerd · 2 buiten filter');
+  await frame.locator('#clearQ').click();
+  await frame.locator('#search').fill('');
+  await expect(projectRow(frame, 1).locator('.cws-row-selector')).toBeChecked();
+  await expect(projectRow(frame, 5).locator('.cws-row-selector')).toBeChecked();
+  await expect(frame.locator('.cws-select-visible')).toHaveJSProperty('indeterminate', true);
+  await frame.getByRole('button', { name:'Selectie wissen', exact:true }).click();
+  await expect(selected(frame)).toHaveCount(0);
+  await expect(frame.locator('.cws-selection-count')).toHaveText('0 geselecteerd');
+});
+
+test('Projecten: rechtsklik behoudt selectie; toetsenbordmenu opent alleen het gekozen project', async ({ page }) => {
+  const frame = await openProjects(page);
+  await projectRow(frame, 2).locator('.cws-row-selector').click();
+  await projectRow(frame, 4).locator('.cws-row-selector').click();
+  await projectRow(frame, 2).locator('td[data-key="nr"]').click({ button:'right' });
+  const menu = frame.getByRole('menu', { name:/Rijacties/ });
+  await expect(menu).toBeVisible();
+  await expect(selected(frame)).toHaveCount(2);
+  await expect(menu.getByRole('menuitem', { name:'Selectie exporteren (2)', exact:true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  const checkbox = projectRow(frame, 4).locator('.cws-row-selector');
+  await checkbox.focus();
+  await checkbox.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name:'Alleen deze rij selecteren', exact:true })).toBeFocused();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await expect(frame.locator('#npBackdrop')).toBeVisible();
+  await expect(frame.locator('#npName')).toHaveValue('Delta project');
+  await expect(selected(frame)).toHaveCount(2);
+  await frame.locator('#npCancel').click();
+  await projectRow(frame, 6).locator('td[data-key="nr"]').click({ button:'right' });
+  await expect(selected(frame)).toHaveCount(1);
+  await expect(projectRow(frame, 6)).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Projecten: celbewerking en ureninput wijzigen geen rijselectie en selectiekolom blijft apart van datakolommen', async ({ page, request }) => {
+  const frame = await openProjects(page);
+  await projectRow(frame, 1).locator('.cws-row-selector').click();
+  const name = projectRow(frame, 3).locator('td[data-key="name"]');
+  await name.dblclick();
+  await expect(frame.locator('#npBackdrop')).not.toBeVisible();
+  await expect(selected(frame)).toHaveCount(1);
+  await name.fill('Gamma gewijzigd');
+  await name.press('Enter');
+  await expect(projectRow(frame, 1).locator('.cws-row-selector')).toBeChecked();
+  await expect(projectRow(frame, 3)).toHaveAttribute('aria-selected', 'false');
+  const hours = projectRow(frame, 3).locator('td[data-key="dept:Engineering"] input');
+  await hours.fill('8');
+  await hours.press('Tab');
+  await expect(projectRow(frame, 1).locator('.cws-row-selector')).toBeChecked();
+  await expect(selected(frame)).toHaveCount(1);
+  await persist(page);
+  const saved = (await serverState(request)).state.projects.byId['table-project-3'];
+  expect(saved.name).toBe('Gamma gewijzigd');
+  expect(saved.deptHours.Engineering).toBe(8);
+  await frame.locator('#colsBtn').click();
+  const wizard = frame.locator('.cws-modal').last();
+  const clientSetting = wizard.locator('.cws-colwiz-row').filter({ hasText:'client' });
+  await clientSetting.locator('input[type="checkbox"]').uncheck();
+  await wizard.getByRole('button', { name:'Toepassen', exact:true }).click();
+  await expect(projectRow(frame, 1).locator('td[data-key="client"]')).toBeHidden();
+  await expect(projectRow(frame, 1).locator('.cws-selection-cell')).toBeVisible();
+  await expect(projectRow(frame, 1).locator('td[data-key="nr"]')).toBeVisible();
+  await expect(projectRow(frame, 1).locator('td[data-key="dept:Engineering"]')).toBeVisible();
+});
+
+test('TableManager: anonieme rijen houden hun selectie bij bewerken en verwijderen van een andere rij', async ({ page, request }) => {
+  const frame = await openProjects(page);
+  const dialog = await clients(page, frame);
+  const byName = name => dialog.locator('tbody tr').filter({ hasText:name });
+  await byName('Beta klant').locator('.cws-row-selector').click();
+  await byName('Delta klant').locator('.cws-row-selector').click();
+  const keysBefore = await dialog.locator('tr[aria-selected="true"]').evaluateAll(rows => rows.map(row => row.dataset.cwsRowKey));
+  const name = byName('Delta klant').locator('td[data-key="name"]');
+  await name.fill('Delta gewijzigd');
+  await page.keyboard.press('Tab');
+  await expect(dialog.locator('tr[aria-selected="true"]')).toHaveCount(2);
+  await expect(byName('Delta gewijzigd').locator('.cws-row-selector')).toBeChecked();
+  const confirm = page.waitForEvent('dialog');
+  const clicking = byName('Alpha klant').getByRole('button', { name:'Verwijder', exact:true }).click();
+  await (await confirm).accept(); await clicking;
+  await expect(dialog.locator('tbody tr')).toHaveCount(4);
+  expect(await dialog.locator('tr[aria-selected="true"]').evaluateAll(rows => rows.map(row => row.dataset.cwsRowKey))).toEqual(keysBefore);
+  await byName('Beta klant').locator('.cws-row-menu').click();
+  await expect(frame.getByRole('menu')).toBeVisible();
+  await expect(dialog.locator('.cws-selection-count')).toHaveText('2 geselecteerd');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await persist(page);
+  const saved = (await serverState(request)).state.settings.tables.clients;
+  expect(saved.map(row => row.name)).toEqual(['Beta klant', 'Gamma klant', 'Delta gewijzigd', '=SOM(A1:A2)']);
+  expect(saved.every(row => !Object.keys(row).some(key => /cwsRowKey|selected/.test(key)))).toBe(true);
+});
+
+test('Projecten: toetsenbordbereik en Ctrl+A blijven binnen de zichtbare rijen en laten tekstbewerking vrij', async ({ page }) => {
+  const frame = await openProjects(page);
+  const second = projectRow(frame, 2).locator('.cws-row-selector');
+  await second.focus();
+  await second.press('Space');
+  await second.press('Shift+ArrowDown');
+  await expect(selected(frame)).toHaveCount(2);
+  await expect(projectRow(frame, 3).locator('.cws-row-selector')).toBeFocused();
+  await frame.locator('#search').fill('Zuid');
+  await projectRow(frame, 4).locator('.cws-row-selector').focus();
+  await page.keyboard.press('Control+a');
+  await expect(frame.locator('.cws-selection-count')).toHaveText('5 geselecteerd · 2 buiten filter');
+  await frame.locator('#search').fill('');
+  await expect(projectRow(frame, 1).locator('.cws-row-selector')).not.toBeChecked();
+  const name = projectRow(frame, 1).locator('td[data-key="name"]');
+  await name.focus();
+  await page.keyboard.press('Control+a');
+  await expect(frame.locator('.cws-selection-count')).toHaveText('5 geselecteerd');
+});
+
+test('TableManager: gefilterde bulkselectie, CSV en kopiëren gebruiken expliciet de selectie inclusief verborgen rijen', async ({ page, request, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const frame = await openProjects(page);
+  const dialog = await clients(page, frame);
+  const before = await serverState(request);
+  const rows = dialog.locator('tbody tr');
+  await rows.filter({ hasText:'Beta klant' }).locator('.cws-row-selector').click();
+  await dialog.locator('[data-el="q"]').fill('SOM');
+  await expect(rows).toHaveCount(1);
+  await dialog.locator('.cws-select-visible').check();
+  await expect(dialog.locator('.cws-selection-count')).toHaveText('2 geselecteerd · 1 buiten filter');
+  const pending = page.waitForEvent('download');
+  await dialog.getByRole('button', { name:'Selectie exporteren', exact:true }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe('settings.clients-selectie.csv');
+  const csv = await readFile(await download.path(), 'utf8');
+  expect(csv).toContain('Beta klant');
+  expect(csv).toContain("'=SOM(A1:A2)");
+  expect(csv).not.toContain('Alpha klant');
+  expect(csv).not.toContain('Gamma klant');
+  await dialog.getByRole('button', { name:'Selectie kopiëren', exact:true }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('Beta klant');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("'=SOM(A1:A2)");
+  expect(copied).not.toContain('Gamma klant');
+  expect(await page.evaluate(() => CWS.storageStatus.unsynced)).toBe(false);
+  expect((await serverState(request)).version).toBe(before.version);
+});
+
+test('TableManager: rijmenu verwijdert alleen de doelrij en gebruikt de bestaande bevestiging', async ({ page, request }) => {
+  const frame = await openProjects(page);
+  const dialog = await clients(page, frame);
+  const rows = dialog.locator('tbody tr');
+  await rows.filter({ hasText:'Beta klant' }).locator('.cws-row-selector').click();
+  await rows.filter({ hasText:'Gamma klant' }).locator('.cws-row-selector').click();
+  await rows.filter({ hasText:'Gamma klant' }).locator('.cws-row-menu').click();
+  const menu = frame.getByRole('menu');
+  await expect(dialog.locator('.cws-selection-count')).toHaveText('2 geselecteerd');
+  const dismissed = page.waitForEvent('dialog');
+  const cancelClick = menu.getByRole('menuitem', { name:'Alleen deze rij verwijderen…', exact:true }).click();
+  const firstQuestion = await dismissed;
+  expect(firstQuestion.message()).toBe('Rij verwijderen?');
+  await firstQuestion.dismiss(); await cancelClick;
+  await expect(rows).toHaveCount(5);
+  await rows.filter({ hasText:'Gamma klant' }).locator('.cws-row-menu').click();
+  const confirmed = page.waitForEvent('dialog');
+  const deleteClick = menu.getByRole('menuitem', { name:'Alleen deze rij verwijderen…', exact:true }).click();
+  await (await confirmed).accept(); await deleteClick;
+  await expect(rows).toHaveCount(4);
+  await expect(rows.filter({ hasText:'Beta klant' }).locator('.cws-row-selector')).toBeChecked();
+  await expect(dialog.locator('.cws-selection-count')).toHaveText('1 geselecteerd');
+  await persist(page);
+  expect((await serverState(request)).state.settings.tables.clients.map(row => row.name)).toEqual(['Alpha klant', 'Beta klant', 'Delta klant', '=SOM(A1:A2)']);
+});
+
+test('TableManager: tussentijdse state-herordening exporteert de geselecteerde record en geen vervanger op dezelfde index', async ({ page }) => {
+  const frame = await openProjects(page);
+  const dialog = await clients(page, frame);
+  await dialog.locator('tbody tr').filter({ hasText:'Beta klant' }).locator('.cws-row-selector').click();
+  await page.evaluate(() => CWS.setState(state => {
+    state.settings.tables.clients.reverse();
+    return state;
+  }));
+  const pending = page.waitForEvent('download');
+  await dialog.getByRole('button', { name:'Selectie exporteren', exact:true }).click();
+  const csv = await readFile(await (await pending).path(), 'utf8');
+  expect(csv).toContain('Beta klant');
+  expect(csv).not.toContain('Delta klant');
+  expect(csv).not.toContain('Alpha klant');
+  await dialog.locator('[data-el="q"]').fill('Beta');
+  await expect(dialog.locator('tbody tr .cws-row-selector')).toBeChecked();
+  await expect(dialog.locator('.cws-selection-count')).toHaveText('1 geselecteerd');
+});

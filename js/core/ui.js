@@ -1,5 +1,6 @@
 
 const UI = (() => {
+  const uiScriptUrl = typeof document !== 'undefined' ? document.currentScript?.src : '';
   const toastEl = () => document.getElementById("toast");
   let tmr = null;
   const toast = (msg) => {
@@ -148,7 +149,7 @@ const UI = (() => {
   // -----------------------------
   // Modal + Wizard helpers
   // -----------------------------
-  const openModal = ({ title="", subtitle="", contentEl=null, actions=[] } = {}) => {
+  const openModal = ({ title="", subtitle="", contentEl=null, actions=[], onClose=null } = {}) => {
     const previousFocus = document.activeElement;
     const overlay = document.createElement('div');
     overlay.className = 'cws-modal-overlay';
@@ -219,6 +220,7 @@ const UI = (() => {
         if (closed) return;
         closed = true;
         window.removeEventListener('keydown', onKey);
+        try { onClose?.(); } catch (error) { console.error(error); }
         overlay.remove();
         if (previousFocus?.focus) requestAnimationFrame(() => previousFocus.focus());
       },
@@ -234,6 +236,241 @@ const UI = (() => {
   };
 
   const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  // Selection belongs to the view, never to the saved planning state. Call
+  // refresh after a filter/render, using stable record keys in data-cws-row-key.
+  const tableSelections = new WeakMap();
+  const attachTableSelection = ({ table, toolbarHost=null, getAllKeys=null, getRowLabel=null,
+    getExportRows=null, filename='selectie.csv', onEdit=null, editLabel='Rij bewerken', onDelete=null } = {}) => {
+    if (!table) return null;
+    if (tableSelections.has(table)) return tableSelections.get(table);
+    if (!document.querySelector('link[data-cws-table-interactions]')) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.dataset.cwsTableInteractions = '1';
+      const sourceUrl = new URL(uiScriptUrl || 'js/core/ui.js', document.baseURI);
+      const styleUrl = new URL('../../css/table-interactions.css', sourceUrl);
+      styleUrl.search = sourceUrl.search;
+      link.href = styleUrl.href;
+      document.head.appendChild(link);
+    }
+    table.classList.add('cws-selectable-table');
+    const selected = new Set();
+    let anchor = null;
+    let menu = null;
+    let menuOrigin = null;
+    const bar = document.createElement('div');
+    bar.className = 'cws-table-selectionbar';
+    bar.setAttribute('aria-label', 'Rijselectie');
+    bar.innerHTML = `<span class="cws-selection-count" role="status" aria-live="polite" aria-atomic="true">0 geselecteerd</span>
+      <button type="button" class="btn" data-selection-action="visible">Zichtbare selecteren</button>
+      <button type="button" class="btn" data-selection-action="clear">Selectie wissen</button>
+      ${getExportRows ? '<button type="button" class="btn" data-selection-action="copy">Selectie kopiëren</button><button type="button" class="btn" data-selection-action="export">Selectie exporteren</button>' : ''}
+      <span class="cws-selection-help">Vink rijen aan · Shift: bereik · Ctrl/Cmd: meerdere · ⋯: rijacties</span>`;
+    if (toolbarHost) toolbarHost.appendChild(bar);
+    else (table.closest('.table-wrap') || table).before(bar);
+    const rows = () => Array.from(table.tBodies).flatMap(body => Array.from(body.rows)).filter(row => row.dataset.cwsRowKey != null && !row.hidden && row.style.display !== 'none');
+    const keyOf = row => String(row.dataset.cwsRowKey);
+    const keys = () => Array.from(selected);
+    const labelOf = row => getRowLabel?.(keyOf(row), row) || row.dataset.cwsRowLabel || row.querySelector('td:not(.cws-selection-cell)')?.textContent?.trim() || 'rij';
+    const rowByKey = key => rows().find(row => keyOf(row) === key);
+    const isEditor = target => !!target.closest('input:not(.cws-row-selector),textarea,select,[contenteditable="true"],a,button:not(.cws-row-menu)');
+
+    const update = () => {
+      const shown = rows();
+      const visibleKeys = new Set(shown.map(keyOf));
+      const visibleSelected = shown.filter(row => selected.has(keyOf(row))).length;
+      shown.forEach(row => {
+        const checked = selected.has(keyOf(row));
+        row.classList.toggle('cws-row-selected', checked);
+        row.setAttribute('aria-selected', String(checked));
+        const checkbox = row.querySelector('.cws-row-selector');
+        if (checkbox) checkbox.checked = checked;
+      });
+      const all = table.querySelector('.cws-select-visible');
+      if (all) {
+        all.checked = shown.length > 0 && visibleSelected === shown.length;
+        all.indeterminate = visibleSelected > 0 && visibleSelected < shown.length;
+        all.disabled = shown.length === 0;
+        all.setAttribute('aria-label', all.checked ? 'Zichtbare rijen deselecteren' : 'Zichtbare rijen selecteren');
+      }
+      const hidden = keys().filter(key => !visibleKeys.has(key)).length;
+      bar.querySelector('.cws-selection-count').textContent = `${selected.size} geselecteerd${hidden ? ` · ${hidden} buiten filter` : ''}`;
+      bar.classList.toggle('has-selection', selected.size > 0);
+      bar.querySelectorAll('[data-selection-action]').forEach(button => {
+        button.disabled = button.dataset.selectionAction === 'visible' ? !shown.length : !selected.size;
+      });
+    };
+    const selectRange = (key, additive=false) => {
+      const visible = rows().map(keyOf);
+      const start = visible.indexOf(anchor);
+      const end = visible.indexOf(key);
+      if (!additive) selected.clear();
+      if (start < 0 || end < 0) { selected.add(key); anchor = key; }
+      else visible.slice(Math.min(start, end), Math.max(start, end) + 1).forEach(id => selected.add(id));
+    };
+    const choose = (key, event, checkbox=false) => {
+      if (event.shiftKey) selectRange(key, checkbox || event.ctrlKey || event.metaKey);
+      else if (checkbox || event.ctrlKey || event.metaKey) {
+        if (selected.has(key)) selected.delete(key); else selected.add(key);
+        anchor = key;
+      } else { selected.clear(); selected.add(key); anchor = key; }
+      update();
+    };
+    const selectVisible = () => { rows().forEach(row => selected.add(keyOf(row))); update(); };
+    const clear = () => { selected.clear(); anchor = null; update(); };
+    const focusRow = key => rowByKey(key)?.querySelector('.cws-row-selector')?.focus({ preventScroll: true });
+    const closeMenu = (restoreFocus=false) => {
+      if (!menu) return;
+      menu.remove(); menu = null;
+      document.removeEventListener('pointerdown', outsideMenu, true);
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onScroll);
+      if (restoreFocus && menuOrigin?.isConnected) menuOrigin.focus({ preventScroll: true });
+      menuOrigin = null;
+    };
+    const outsideMenu = event => { if (!menu?.contains(event.target)) closeMenu(); };
+    const onScroll = event => { if (!menu?.contains(event.target)) closeMenu(); };
+    const exportSelection = () => { if (selected.size && getExportRows) downloadCSV(filename, getExportRows(keys())); };
+    const copySelection = async () => {
+      if (!selected.size || !getExportRows) return;
+      const text = getExportRows(keys()).map(row => row.map(value => neutralizeSpreadsheetFormula(value).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+      try { await navigator.clipboard.writeText(text); toast('Selectie gekopieerd'); }
+      catch (_) {
+        const field = document.createElement('textarea');
+        field.className = 'input cws-selection-copy'; field.readOnly = true; field.value = text;
+        field.setAttribute('aria-label', 'Geselecteerde rijen om te kopiëren');
+        openModal({ title:'Selectie kopiëren', subtitle:'Druk op Ctrl+C of Cmd+C om de geselecteerde rijen te kopiëren.', contentEl:field,
+          actions:[{ label:'Sluiten', onClick:({close}) => close() }] });
+        requestAnimationFrame(() => { field.focus(); field.select(); });
+      }
+    };
+    const openMenu = (row, event, origin) => {
+      closeMenu();
+      const key = keyOf(row);
+      if (!selected.has(key)) { selected.clear(); selected.add(key); anchor = key; update(); }
+      menuOrigin = origin || row.querySelector('.cws-row-menu');
+      menu = document.createElement('div');
+      menu.className = 'cws-table-contextmenu'; menu.setAttribute('role', 'menu');
+      menu.setAttribute('aria-label', `Rijacties: ${labelOf(row)}`);
+      const title = document.createElement('div'); title.className = 'cws-context-title';
+      title.textContent = labelOf(row); menu.appendChild(title);
+      const add = (label, action, danger=false) => {
+        const button = document.createElement('button'); button.type = 'button'; button.setAttribute('role', 'menuitem');
+        button.textContent = label;
+        if (danger) button.className = 'cws-context-danger';
+        button.addEventListener('click', () => { closeMenu(true); action(); }); menu.appendChild(button);
+      };
+      if (onEdit) add(editLabel, () => onEdit(key));
+      add('Alleen deze rij selecteren', () => { selected.clear(); selected.add(key); anchor = key; update(); });
+      add('Deze rij deselecteren', () => { selected.delete(key); update(); });
+      add('Zichtbare rijen selecteren', selectVisible);
+      if (getExportRows) {
+        add(`Selectie kopiëren (${selected.size})`, copySelection);
+        add(`Selectie exporteren (${selected.size})`, exportSelection);
+      }
+      add('Selectie wissen', clear);
+      if (onDelete) add('Alleen deze rij verwijderen…', () => onDelete(key), true);
+      (table.closest('.cws-modal') || document.body).appendChild(menu);
+      const bounds = (origin || row.querySelector('.cws-row-menu') || row).getBoundingClientRect();
+      const x = Number.isFinite(event?.clientX) ? event.clientX : bounds.left;
+      const y = Number.isFinite(event?.clientY) ? event.clientY : bounds.bottom;
+      const rect = menu.getBoundingClientRect();
+      menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))}px`;
+      menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - rect.height - 8))}px`;
+      menu.addEventListener('keydown', event => {
+        const items = Array.from(menu.querySelectorAll('[role="menuitem"]'));
+        const index = items.indexOf(document.activeElement);
+        if (['ArrowDown', 'ArrowUp', 'Home', 'End', 'Escape', 'Tab'].includes(event.key)) {
+          event.preventDefault(); event.stopPropagation();
+          if (event.key === 'Escape' || event.key === 'Tab') closeMenu(true);
+          else items[event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+        }
+      });
+      document.addEventListener('pointerdown', outsideMenu, true);
+      document.addEventListener('scroll', onScroll, true);
+      window.addEventListener('resize', onScroll);
+      menu.querySelector('[role="menuitem"]')?.focus({ preventScroll:true });
+    };
+    const onClick = event => {
+      if (event.target.closest('.cws-select-visible')) {
+        rows().forEach(row => { if (event.target.checked) selected.add(keyOf(row)); else selected.delete(keyOf(row)); });
+        update(); return;
+      }
+      const row = event.target.closest('tbody tr[data-cws-row-key]');
+      if (!row || isEditor(event.target)) return;
+      if (event.target.closest('.cws-row-menu')) { openMenu(row, null, event.target.closest('button')); return; }
+      const checkbox = event.target.closest('.cws-row-selector');
+      choose(keyOf(row), event, !!checkbox);
+      if (!checkbox) focusRow(keyOf(row));
+    };
+    const onContextMenu = event => {
+      const row = event.target.closest('tbody tr[data-cws-row-key]');
+      if (!row || isEditor(event.target)) return;
+      event.preventDefault(); openMenu(row, event, row.querySelector('.cws-row-menu'));
+    };
+    const onKey = event => {
+      const row = event.target.closest('tbody tr[data-cws-row-key]');
+      if (!row || isEditor(event.target)) return;
+      const key = keyOf(row);
+      if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+        event.preventDefault(); event.stopPropagation(); openMenu(row, null, event.target); return;
+      }
+      if (event.target.closest('.cws-row-menu')) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') { event.preventDefault(); selectVisible(); return; }
+      if (event.key === ' ' || event.key === 'Spacebar') { event.preventDefault(); choose(key, event, true); }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const shown = rows(); const next = shown[shown.indexOf(row) + (event.key === 'ArrowDown' ? 1 : -1)];
+        if (next) { if (event.shiftKey) { if (!anchor) anchor = key; selectRange(keyOf(next), event.ctrlKey || event.metaKey); update(); } next.querySelector('.cws-row-selector')?.focus(); }
+      }
+    };
+    const onBarClick = event => {
+      const action = event.target.closest('[data-selection-action]')?.dataset.selectionAction;
+      if (action === 'visible') selectVisible();
+      if (action === 'clear') clear();
+      if (action === 'export') exportSelection();
+      if (action === 'copy') copySelection();
+    };
+    const refresh = () => {
+      closeMenu();
+      if (getAllKeys) {
+        const existing = new Set(getAllKeys().map(String));
+        selected.forEach(key => { if (!existing.has(key)) selected.delete(key); });
+        if (anchor && !existing.has(anchor)) anchor = null;
+      }
+      const header = table.tHead?.rows[0];
+      if (header && !header.querySelector('.cws-selection-cell')) {
+        const cell = document.createElement('th'); cell.className = 'cws-selection-cell'; cell.scope = 'col';
+        cell.innerHTML = '<input type="checkbox" class="cws-select-visible" aria-label="Zichtbare rijen selecteren" title="Alleen zichtbare rijen selecteren/deselecteren">';
+        header.prepend(cell);
+      }
+      rows().forEach(row => {
+        if (!row.querySelector('.cws-selection-cell')) {
+          const cell = document.createElement('td'); cell.className = 'cws-selection-cell';
+          cell.innerHTML = '<span class="cws-selection-controls"><input type="checkbox" class="cws-row-selector"><button type="button" class="cws-row-menu" aria-haspopup="menu">⋯</button></span>';
+          row.prepend(cell);
+        }
+        const label = labelOf(row);
+        row.querySelector('.cws-row-selector').setAttribute('aria-label', `Selecteer ${label}`);
+        row.querySelector('.cws-row-selector').setAttribute('aria-keyshortcuts', 'Shift+F10');
+        const button = row.querySelector('.cws-row-menu');
+        button.setAttribute('aria-label', `Rijacties ${label}`); button.title = `Rijacties ${label} (Shift+F10)`;
+      });
+      update();
+    };
+    table.addEventListener('click', onClick);
+    table.addEventListener('contextmenu', onContextMenu);
+    table.addEventListener('keydown', onKey);
+    bar.addEventListener('click', onBarClick);
+    const api = { refresh, clear, selectVisible, getSelectedKeys:keys, bar, destroy:() => {
+      closeMenu(); table.removeEventListener('click', onClick); table.removeEventListener('contextmenu', onContextMenu);
+      table.removeEventListener('keydown', onKey); bar.removeEventListener('click', onBarClick); bar.remove(); tableSelections.delete(table);
+    } };
+    tableSelections.set(table, api);
+    refresh();
+    return api;
+  };
 
   // Column wizard (Planbord-style): show/hide, reorder, rename.
   // Persists per tableKey in state.ui.tableColumns.
@@ -443,17 +680,55 @@ const UI = (() => {
       const arr = getAtPath(st, statePath);
       return Array.isArray(arr) ? arr : [];
     };
+    // Keep view selection attached to records through edits/deletes, including
+    // legacy datasets without IDs. These keys are never added to stored rows.
+    let rowKeys = [];
+    let rowSnapshots = [];
+    let nextRowKey = 0;
+    let selection = null;
+    const snapshotRow = row => ({ id:row?.id == null || row.id === '' ? null : String(row.id), raw:JSON.stringify(row) });
+    const rememberRows = (rows, keys) => {
+      rowKeys = keys;
+      rowSnapshots = rows.map(snapshotRow);
+    };
+    const reconcileKeys = rows => {
+      const available = new Set(rowKeys.map((_, index) => index));
+      const nextKeys = rows.map(row => {
+        const snapshot = snapshotRow(row);
+        const match = Array.from(available).find(index => snapshot.id !== null
+          ? snapshot.id === rowSnapshots[index]?.id
+          : snapshot.raw === rowSnapshots[index]?.raw);
+        if (match == null) return `row-${++nextRowKey}`;
+        available.delete(match);
+        return rowKeys[match];
+      });
+      rememberRows(rows, nextKeys);
+    };
     const writeRows = (fn) => {
       try{
+        reconcileKeys(readRows());
+        let changedKeys = null;
+        const mutateRows = arr => {
+          const before = arr.slice();
+          const next = fn(arr);
+          const used = new Set();
+          changedKeys = next.map(row => {
+            const index = before.findIndex((previous, i) => !used.has(i) && (previous === row || (row?.id && String(previous?.id) === String(row.id))));
+            if (index < 0) return `row-${++nextRowKey}`;
+            used.add(index);
+            return rowKeys[index] || `row-${++nextRowKey}`;
+          });
+          return next;
+        };
         if(typeof onWriteRows === 'function'){
-          const result = onWriteRows(fn);
+          const result = onWriteRows(mutateRows);
           if(result?.ok !== true){
             toast((result?.errors || ['Wijziging kon niet worden toegepast.']).join(' '));
             return false;
           }
         }else CWS.setState(s => {
           const arr = ensureAtPath(s, statePath, []);
-          const next = fn(Array.isArray(arr) ? arr.slice() : []);
+          const next = mutateRows(Array.isArray(arr) ? arr.slice() : []);
           // write back
           const parts = (statePath||'').split('.').filter(Boolean);
           let cur = s;
@@ -471,11 +746,42 @@ const UI = (() => {
         try{
           if(typeof onChange === 'function') { try{ onChange(); }catch(_){} }
         }catch(_){ }
+        const applied = readRows();
+        if (changedKeys?.length === applied.length) rememberRows(applied, changedKeys);
+        else reconcileKeys(applied);
         return true;
       }catch(e){ console.error(e); toast(e?.message || 'Wijziging kon niet worden toegepast.'); return false; }
     };
 
     const visibleCols = () => cols.filter(c => c.visible !== false);
+    const exportRows = selectedKeys => {
+      const all = readRows();
+      // Another view may have changed/reordered the backing array while this
+      // modal was open. Resolve selected records again before exporting data.
+      reconcileKeys(all);
+      selection?.refresh();
+      const chosen = selectedKeys ? new Set(selectedKeys) : null;
+      const vcols = visibleCols();
+      const state = CWS.getState();
+      return [vcols.map(c => c.label || c.key), ...all.flatMap((row, index) => {
+        if (chosen && !chosen.has(rowKeys[index])) return [];
+        return [vcols.map(c => typeof c.valueGetter === 'function' ? c.valueGetter(row, { rowIndex:index, rows:all, state }) : (row?.[c.key] ?? ''))];
+      })];
+    };
+    const deleteRow = key => {
+      const rows = readRows();
+      reconcileKeys(rows);
+      const index = rowKeys.indexOf(key);
+      if (index < 0) return;
+      if (typeof onDelete === 'function') {
+        const handled = onDelete({ row:rows[index], index, rows, render, writeRows });
+        if (handled !== false) render();
+        return;
+      }
+      if (!confirm('Rij verwijderen?')) return;
+      writeRows(arr => { arr.splice(index, 1); return arr; });
+      render();
+    };
     const colorApi = () => (typeof CWS !== 'undefined' && CWS.colors) ? CWS.colors : null;
     const colorMap = () => colorApi()?.map || {};
     const colorNames = () => colorApi()?.names || {};
@@ -505,6 +811,7 @@ const UI = (() => {
     const render = () => {
       const q = (els.q.value||'').toLowerCase().trim();
       const rows = readRows();
+      reconcileKeys(rows);
       const vcols = visibleCols();
       els.headRow.innerHTML = '';
       vcols.forEach(c => {
@@ -530,6 +837,8 @@ const UI = (() => {
         shown++;
         const tr = document.createElement('tr');
         tr.dataset.idx = String(idx);
+        tr.dataset.cwsRowKey = rowKeys[idx];
+        tr.dataset.cwsRowLabel = String(r?.name || r?.projectId || r?.code || r?.id || `rij ${idx + 1}`);
         vcols.forEach(c => {
           const td = document.createElement('td');
           const ro = !!(c.readonly || c.readOnly);
@@ -569,9 +878,10 @@ const UI = (() => {
             return;
           }
           td.textContent = (cellVal ?? '').toString();
+          const originalText = td.textContent;
           td.addEventListener('blur', () => {
             const key = td.dataset.key;
-            if(ro) return;
+            if(ro || td.textContent === originalText) return;
             let val = td.textContent;
             // Basic typing support
             if(c.type === 'number'){
@@ -599,20 +909,12 @@ const UI = (() => {
           Object.assign(tdA.style, { position:'sticky', right:'0', background:'var(--panel, #fff)', zIndex:'1', whiteSpace:'nowrap' });
         }
         tdA.innerHTML = `<button class="btn" data-act="del">Verwijder</button>`;
-        tdA.querySelector('[data-act=del]').addEventListener('click', () => {
-          if(typeof onDelete === 'function'){
-            const handled = onDelete({ row:r, index:idx, rows:readRows(), render, writeRows });
-            if(handled !== false) render();
-            return;
-          }
-          if(!confirm('Rij verwijderen?')) return;
-          writeRows(arr => { arr.splice(idx,1); return arr; });
-          render();
-        });
+        tdA.querySelector('[data-act=del]').addEventListener('click', () => deleteRow(tr.dataset.cwsRowKey));
         tr.appendChild(tdA);
         els.body.appendChild(tr);
       });
       els.count.textContent = `${shown} items`;
+      selection?.refresh();
     };
 
     top.addEventListener('click', (e) => {
@@ -625,11 +927,7 @@ const UI = (() => {
         render();
       }
       if(act === 'export'){
-        const vcols = visibleCols();
-        const rows = readRows();
-        const out = [ vcols.map(c=>c.label||c.key) ];
-        rows.forEach(r => out.push(vcols.map(c => (r?.[c.key] ?? ''))));
-        downloadCSV(`${tableKey}.csv`, out);
+        downloadCSV(`${tableKey}.csv`, exportRows());
       }
       if(act === 'cols'){
         openColumnWizard({ tableKey, columns: cols, onApply: (newCols) => { cols = newCols.map(c=>({...c})); render(); } });
@@ -641,19 +939,29 @@ const UI = (() => {
     });
     els.q.addEventListener('input', render);
 
+    selection = attachTableSelection({ table, getAllKeys:() => rowKeys,
+      getExportRows:exportRows, filename:`${tableKey}-selectie.csv`, onDelete:deleteRow,
+      onEdit:key => {
+        render();
+        const row = Array.from(els.body.rows).find(row => row.dataset.cwsRowKey === key);
+        row?.querySelector('[contenteditable="true"],select,input:not(.cws-row-selector)')?.focus();
+      }
+    });
+
     const api = openModal({
       title,
       subtitle,
       contentEl: wrap,
-      actions: [ { label: 'Sluiten', className: 'btn', onClick: ({close}) => close() } ]
+      actions: [ { label: 'Sluiten', className: 'btn', onClick: ({close}) => close() } ],
+      onClose:() => selection.destroy()
     });
     // initial ensure dataset exists
-    writeRows(arr => arr);
+    if (!Array.isArray(getAtPath(CWS.getState(), statePath))) writeRows(arr => arr);
     render();
     return api;
   };
 
-  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, printA3, openAppsMenuSafe, openModal, openColumnWizard, openTableManager };
+  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, printA3, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection };
 })();
 
 // Expose UI helpers globally for layer scripts
