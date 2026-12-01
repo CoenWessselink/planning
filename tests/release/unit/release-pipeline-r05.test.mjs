@@ -71,14 +71,18 @@ test('verification evidence is tied to exact source, commit and immutable log by
   await assert.rejects(loadVerification(filename, commit, source), /niet geslaagd/);
 });
 
-test('public routing cannot broaden beyond the four required endpoints', async t => {
+test('public routing requires the four APIs and exact video path without opening any asset wildcard', async t => {
   const root = await temporary(t); await mkdir(path.join(root, 'dist'));
   const filename = path.join(root, 'dist/_routes.json');
+  assert.deepEqual(PUBLIC_ROUTES.filter(route => !route.startsWith('/api/')), ['/assets/website/product-demo.mp4']);
+  assert.equal(PUBLIC_ROUTES.filter(route => route.startsWith('/api/')).length, 4);
   await writeFile(filename, JSON.stringify({ version: 1, include: PUBLIC_ROUTES, exclude: [] }));
   await validatePublicRoutes(root);
   for (const routes of [
     { version: 1, include: ['/*'], exclude: [] },
     { version: 1, include: [...PUBLIC_ROUTES, '/api/platform'], exclude: [] },
+    { version: 1, include: PUBLIC_ROUTES.filter(route => route !== '/assets/website/product-demo.mp4'), exclude: [] },
+    { version: 1, include: PUBLIC_ROUTES.map(route => route === '/assets/website/product-demo.mp4' ? '/assets/website/*' : route), exclude: [] },
     { version: 1, include: PUBLIC_ROUTES, exclude: ['/api/billing/webhook'] },
     { version: 2, include: PUBLIC_ROUTES, exclude: [] },
   ]) {

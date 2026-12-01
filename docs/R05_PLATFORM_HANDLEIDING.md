@@ -200,6 +200,8 @@ Pin de Access-issuer en audience op de waarden van de daadwerkelijk bedoelde Acc
 
 De openbare website heeft alleen de benodigde publieke API-routes voor catalogus, betaalmethoden, betaalwebhook en aanvragen. De Mollie-callback moet bereikbaar blijven zonder een interactieve Access-login. De planning, het portaal en hun bedrijfs-API's blijven op de beschermde apphost. Zet geen brede uitzondering open voor alle app-API's om een webhook te laten werken.
 
+Daarnaast draait uitsluitend `/assets/website/product-demo.mp4` via een Pages Function. De gewone statische Pages-afhandeling geeft bij een Range-verzoek het volledige bestand terug; deze specifieke videoroute haalt via `context.next()` het eigen statische bestand op en levert een geldig enkel bytebereik met `206` en `Content-Range`. Zo kan de videospeler ook op Safari delen van de video opvragen. Een niet-bestaand bereik krijgt `416`; `HEAD` geeft de volledige bestandsmetadata zonder body. De openbare `_routes.json` bevat daarom precies vier API-paden en dit ene videopad. De appvariant bevat `/api/*` en hetzelfde exacte videopad. Er is geen algemene assetproxy of `/assets/*`-uitzondering. Zie de [Cloudflare Pages-documentatie over Range-verzoeken](https://developers.cloudflare.com/pages/configuration/serving-pages/) en [HTTP Range-semantiek](https://www.rfc-editor.org/rfc/rfc9110.html#name-range).
+
 ### Websitebuild en SEO
 
 | Buildvariabele | Betekenis |

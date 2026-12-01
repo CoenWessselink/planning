@@ -16,8 +16,14 @@ async function walk(directory) {
 }
 
 await walk(dist);
-const violations = files.filter(file => forbiddenExtensions.has(path.extname(file).toLowerCase()) || forbiddenNames.test(file));
+const violations = files.filter(file => file !== "_routes.json" && (forbiddenExtensions.has(path.extname(file).toLowerCase()) || forbiddenNames.test(file)));
 if (violations.length) throw new Error(`Verboden bestanden in dist:\n${violations.join("\n")}`);
+
+const routes = JSON.parse(await readFile(path.join(dist, "_routes.json"), "utf8"));
+if (routes.version !== 1 || !Array.isArray(routes.include) || !Array.isArray(routes.exclude) || routes.exclude.length ||
+    JSON.stringify([...routes.include].sort()) !== JSON.stringify(["/api/*", "/assets/website/product-demo.mp4"].sort())) {
+  throw new Error("App-_routes.json moet exact alle API-routes en het specifieke productvideopad bevatten.");
+}
 
 const required = ["index.html", "_headers", "assets", "css", "js", "layers"];
 for (const entry of required) {

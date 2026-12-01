@@ -1,4 +1,4 @@
-import { cp, mkdir, rm, stat, readdir } from "node:fs/promises";
+import { cp, mkdir, rm, stat, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -39,4 +39,9 @@ try {
     await cp(path.join(root,"website","public",route),path.join(dist,route),{recursive:true});
   }
 } catch(error){if(error.code!=="ENOENT")throw error;}
+await writeFile(path.join(dist, "_routes.json"), JSON.stringify({
+  version: 1,
+  include: ["/api/*", "/assets/website/product-demo.mp4"],
+  exclude: []
+}, null, 2) + "\n");
 console.log(`CWS static build gereed: ${dist}`);

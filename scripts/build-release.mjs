@@ -20,7 +20,7 @@ export const ENVIRONMENTS = Object.freeze({
   preview: { branch: 'r05-staging', databaseName: 'cws-planning-staging', databaseId: '9767a572-3d06-4d1e-aea1-c0291166f025',
     appOrigin: 'https://r05-staging.planning-cop.pages.dev', publicOrigin: 'https://r05-staging.cws-planning.pages.dev' },
 });
-export const PUBLIC_ROUTES = Object.freeze(['/api/billing/catalog', '/api/billing/methods', '/api/billing/webhook', '/api/enquiries']);
+export const PUBLIC_ROUTES = Object.freeze(['/api/billing/catalog', '/api/billing/methods', '/api/billing/webhook', '/api/enquiries', '/assets/website/product-demo.mp4']);
 // Functions import these browser/server models by their original relative path.
 // They must exist beside functions, outside the publicly served dist directory.
 export const PRIVATE_SHARED_MODULES = Object.freeze([
@@ -161,7 +161,7 @@ export function validateConfig(text, target) {
 export async function validatePublicRoutes(packageRoot) {
   const routes = JSON.parse(await readFile(path.join(packageRoot, 'dist', '_routes.json'), 'utf8'));
   if (routes.version !== 1 || !Array.isArray(routes.include) || !Array.isArray(routes.exclude) || routes.exclude.length ||
-      JSON.stringify([...routes.include].sort()) !== JSON.stringify([...PUBLIC_ROUTES].sort())) fail('De openbare _routes.json moet exact de vier goedgekeurde API-routes bevatten.');
+      JSON.stringify([...routes.include].sort()) !== JSON.stringify([...PUBLIC_ROUTES].sort())) fail('De openbare _routes.json moet exact de vier goedgekeurde API-routes en het specifieke productvideopad bevatten.');
 }
 
 export async function acquireReleaseLock(root, operation) {

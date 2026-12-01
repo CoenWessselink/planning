@@ -25,8 +25,11 @@ test("Pages publiceert uitsluitend de allowlisted dist-map", () => {
   const distFiles = walk("dist");
   assert.ok(distFiles.includes("dist/index.html"));
   assert.ok(distFiles.includes("dist/_headers"));
-  const forbidden = distFiles.filter(file => /(?:^|\/)(?:functions|migrations|scripts|tests|docs|artifacts)(?:\/|$)|\.(?:sql|sqlite|db|zip|md|log|toml|env|json)$/i.test(file));
+  const forbidden = distFiles.filter(file => file !== "dist/_routes.json" && /(?:^|\/)(?:functions|migrations|scripts|tests|docs|artifacts)(?:\/|$)|\.(?:sql|sqlite|db|zip|md|log|toml|env|json)$/i.test(file));
   assert.deepEqual(forbidden, []);
+  assert.deepEqual(JSON.parse(read("dist/_routes.json")), {
+    version: 1, include: ["/api/*", "/assets/website/product-demo.mp4"], exclude: []
+  });
 });
 
 test("bronpakket bevat geen databaseback-up of historische opleverballast", () => {
