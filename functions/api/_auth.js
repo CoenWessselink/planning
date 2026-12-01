@@ -1,5 +1,6 @@
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]);
 const JWKS_TTL_MS = 5 * 60 * 1000;
+const MAX_JWT_LENGTH = 32_768;
 const jwksCache = new Map();
 
 function authError(message, status = 401, code = "AUTH_ERROR") {
@@ -12,7 +13,7 @@ function authError(message, status = 401, code = "AUTH_ERROR") {
 export function isLocalRequest(request) {
   try {
     const hostname = new URL(request.url).hostname.toLowerCase();
-    return LOCAL_HOSTS.has(hostname) || hostname.endsWith(".local");
+    return LOCAL_HOSTS.has(hostname);
   } catch (_) {
     return false;
   }
@@ -55,6 +56,8 @@ async function fetchJwks(issuer) {
   try {
     response = await fetch(`${issuer}/cdn-cgi/access/certs`, {
       headers: { Accept: "application/json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(6_000),
       cf: { cacheTtl: 300, cacheEverything: true }
     });
   } catch (_) {
@@ -81,42 +84,36 @@ async function verifyRs256(signingInput, signature, jwk) {
   } catch (_) {
     return false;
   }
-  return crypto.subtle.verify(
-    { name: "RSASSA-PKCS1-v1_5" },
-    key,
-    signature,
-    new TextEncoder().encode(signingInput)
-  );
+  try {
+    return await crypto.subtle.verify(
+      { name: "RSASSA-PKCS1-v1_5" }, key, signature,
+      new TextEncoder().encode(signingInput)
+    );
+  } catch (_) { return false; }
 }
 
 function isCloudflareAccessIssuer(value) {
   try {
     const url = new URL(normalizeIssuer(value));
-    return url.protocol === "https:" && /(^|\.)cloudflareaccess\.com$/i.test(url.hostname);
+    return url.protocol === "https:" && /^[a-z0-9-]+\.cloudflareaccess\.com$/i.test(url.hostname)
+      && !url.username && !url.password && !url.port && url.pathname === "/" && !url.search && !url.hash;
   } catch (_) {
     return false;
   }
 }
 
-function resolveAccessConfig(payload, env = {}) {
+function resolveAccessConfig(env = {}) {
   const configuredIssuer = normalizeIssuer(env.ACCESS_TEAM_DOMAIN);
   const configuredAudiences = parseAudiences(env.ACCESS_AUD || env.POLICY_AUD);
-  if (configuredIssuer && configuredAudiences.length) {
-    return { issuer: configuredIssuer, audiences: configuredAudiences, source: "configured" };
-  }
-
-  // Compatibility mode for Pages projects managed by wrangler.toml.
-  // The token still has to be RS256-signed by a Cloudflare Access team key,
-  // have a cloudflareaccess.com issuer and contain a non-empty audience.
-  if (String(env.CWS_ACCESS_AUTO_DISCOVERY || "").toLowerCase() !== "true") {
+  if (!configuredIssuer || !configuredAudiences.length) {
+    // Neither the issuer nor its audience may come from the untrusted token.
+    // A token signed by a different Access account must never configure trust.
     throw authError("Cloudflare Access-configuratie ontbreekt (ACCESS_TEAM_DOMAIN/ACCESS_AUD).", 500, "ACCESS_CONFIG_MISSING");
   }
-  const issuer = normalizeIssuer(payload?.iss);
-  const audiences = Array.isArray(payload?.aud) ? payload.aud.map(String).filter(Boolean) : parseAudiences(payload?.aud);
-  if (!issuer || !isCloudflareAccessIssuer(issuer) || !audiences.length) {
-    throw authError("Cloudflare Access JWT bevat geen bruikbare issuer/audience voor automatische configuratie.", 401, "ACCESS_AUTO_DISCOVERY_INVALID");
+  if (!isCloudflareAccessIssuer(configuredIssuer)) {
+    throw authError("Cloudflare Access teamdomein is ongeldig geconfigureerd.", 500, "ACCESS_CONFIG_INVALID");
   }
-  return { issuer, audiences, source: "token-auto-discovery" };
+  return { issuer: configuredIssuer, audiences: configuredAudiences };
 }
 
 function validateClaims(payload, issuer, audiences) {
@@ -128,13 +125,14 @@ function validateClaims(payload, issuer, audiences) {
   if (!audiences.some(audience => tokenAudiences.includes(audience))) {
     throw authError("Cloudflare Access audience is ongeldig.", 401, "ACCESS_AUDIENCE_INVALID");
   }
-  if (!Number.isFinite(Number(payload?.exp)) || Number(payload.exp) < now - skew) {
+  if (payload?.type !== "app") throw authError("Alleen een Cloudflare Access applicatietoken is toegestaan.", 401, "ACCESS_TOKEN_TYPE_INVALID");
+  if (typeof payload?.exp !== "number" || !Number.isFinite(payload.exp) || payload.exp < now - skew) {
     throw authError("Cloudflare Access JWT is verlopen.", 401, "ACCESS_JWT_EXPIRED");
   }
-  if (payload?.nbf != null && Number(payload.nbf) > now + skew) {
+  if (payload?.nbf != null && (typeof payload.nbf !== "number" || !Number.isFinite(payload.nbf) || payload.nbf > now + skew)) {
     throw authError("Cloudflare Access JWT is nog niet geldig.", 401, "ACCESS_JWT_NOT_YET_VALID");
   }
-  if (payload?.iat != null && Number(payload.iat) > now + skew) {
+  if (payload?.iat != null && (typeof payload.iat !== "number" || !Number.isFinite(payload.iat) || payload.iat > now + skew)) {
     throw authError("Cloudflare Access JWT heeft een ongeldige uitgiftetijd.", 401, "ACCESS_JWT_IAT_INVALID");
   }
 }
@@ -156,21 +154,23 @@ export async function authenticateRequest(request, env = {}) {
 
   const token = String(request.headers.get("Cf-Access-Jwt-Assertion") || "").trim();
   if (!token) throw authError("Cloudflare Access JWT ontbreekt.", 401, "ACCESS_JWT_MISSING");
+  if (token.length > MAX_JWT_LENGTH) throw authError("Cloudflare Access JWT is te groot.", 401, "ACCESS_JWT_FORMAT");
 
   const parts = token.split(".");
-  if (parts.length !== 3) throw authError("Cloudflare Access JWT heeft een ongeldig formaat.", 401, "ACCESS_JWT_FORMAT");
+  if (parts.length !== 3 || parts.some(part => !/^[A-Za-z0-9_-]+$/.test(part))) throw authError("Cloudflare Access JWT heeft een ongeldig formaat.", 401, "ACCESS_JWT_FORMAT");
   const header = decodeJsonPart(parts[0], "header");
   const payload = decodeJsonPart(parts[1], "payload");
   if (header?.alg !== "RS256" || !header?.kid) throw authError("Cloudflare Access JWT gebruikt geen toegestane sleutel.", 401, "ACCESS_JWT_ALGORITHM");
 
-  const accessConfig = resolveAccessConfig(payload, env);
-  const { issuer, audiences } = accessConfig;
+  const { issuer, audiences } = resolveAccessConfig(env);
+  validateClaims(payload, issuer, audiences);
   const keys = await fetchJwks(issuer);
-  const candidates = keys.filter(key => key?.kid === header.kid && (!key.alg || key.alg === "RS256"));
+  const matchingKey = key => key?.kid === header.kid && key.kty === "RSA" && (!key.alg || key.alg === "RS256") && (!key.use || key.use === "sig");
+  const candidates = keys.filter(matchingKey);
   if (!candidates.length) {
     jwksCache.delete(issuer);
     const refreshed = await fetchJwks(issuer);
-    candidates.push(...refreshed.filter(key => key?.kid === header.kid && (!key.alg || key.alg === "RS256")));
+    candidates.push(...refreshed.filter(matchingKey));
   }
   if (!candidates.length) throw authError("Cloudflare Access ondertekeningssleutel is onbekend.", 401, "ACCESS_JWT_KEY_UNKNOWN");
 
@@ -182,10 +182,9 @@ export async function authenticateRequest(request, env = {}) {
   }
   if (!verified) throw authError("Cloudflare Access JWT-handtekening is ongeldig.", 401, "ACCESS_JWT_SIGNATURE");
 
-  validateClaims(payload, issuer, audiences);
-  const email = String(payload.email || payload.sub || "").trim().toLowerCase();
+  const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw authError("Cloudflare Access JWT bevat geen geldig e-mailadres.", 401, "ACCESS_EMAIL_MISSING");
   const headerEmail = String(request.headers.get("CF-Access-Authenticated-User-Email") || "").trim().toLowerCase();
   if (headerEmail && headerEmail !== email) throw authError("Cloudflare Access identiteit komt niet overeen met de JWT.", 401, "ACCESS_IDENTITY_MISMATCH");
-  return { email, source: accessConfig.source === "configured" ? "cloudflare-access-jwt" : "cloudflare-access-jwt-auto", claims: payload };
+  return { email, source: "cloudflare-access-jwt", claims: payload };
 }

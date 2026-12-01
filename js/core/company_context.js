@@ -19,7 +19,18 @@
         })[char],
     );
 
-  function block(message) {
+  async function endSupportSession() {
+    const response = await nativeFetch('/api/support-sessions', {
+      method: 'POST', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'end'}),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Beëindigen is niet gelukt.');
+    location.href = '/beheer/?tab=platform';
+  }
+
+  function block(message, code = '') {
     if (blocked) return;
     blocked = true;
     document.body.dataset.companyBlocked = "true";
@@ -37,6 +48,16 @@
     overlay
       .querySelector('[data-action="reload"]')
       .addEventListener("click", () => location.reload());
+    if (context?.supportSession || ['SUPPORT_SESSION_EXPIRED', 'SUPPORT_SESSION_INVALID'].includes(code)) {
+      const end = document.createElement('button');
+      end.type = 'button'; end.textContent = 'Supportsessie beëindigen';
+      end.addEventListener('click', async () => {
+        end.disabled = true;
+        try { await endSupportSession(); }
+        catch (error) { overlay.querySelector('p').textContent = error.message; end.disabled = false; }
+      });
+      overlay.querySelector('.company-blocked-actions').prepend(end);
+    }
     for (const child of document.body.children) child.inert = true;
     document.body.append(overlay);
     overlay.querySelector("button").focus();
@@ -111,11 +132,13 @@
             "USER_INACTIVE",
             "USER_NOT_PROVISIONED",
             "MEMBERSHIP_INACTIVE",
+            "SUPPORT_SESSION_EXPIRED",
+            "SUPPORT_SESSION_INVALID",
           ].includes(payload.code)
         ) {
           block(
             payload.error ||
-              "Je toegang of bedrijfskeuze is gewijzigd. Controleer je omgeving.",
+              "Je toegang of bedrijfskeuze is gewijzigd. Controleer je omgeving.", payload.code,
           );
         }
       }
@@ -132,14 +155,16 @@
         cache: "no-store",
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok)
+      if (!response.ok) {
+        if (['SUPPORT_SESSION_EXPIRED', 'SUPPORT_SESSION_INVALID'].includes(payload.code)) block(payload.error, payload.code);
         throw new Error(
           payload.error || "De bedrijfsomgeving kon niet worden gecontroleerd.",
         );
+      }
       const company = (payload.companies || []).find(
         (item) => item.id === payload.selectedCompanyId,
       );
-      if (!company || company.status !== "active") {
+      if (!company || (company.status !== "active" && !payload.supportSession)) {
         location.replace("/beheer/?tab=bedrijven");
         throw new Error(
           company
@@ -152,10 +177,11 @@
         email: payload.user.email,
         company,
         isPlatformAdmin: Boolean(payload.isPlatformAdmin),
+        supportSession: payload.supportSession || null,
       });
       window.fetch = scopedFetch;
       window.CWS?.configureCompanyContext?.(context);
-      try { localStorage.setItem(noticeKey, JSON.stringify({companyId:context.companyId,email:context.email,at:Date.now()})); } catch {}
+      try { localStorage.setItem(noticeKey, JSON.stringify({companyId:context.companyId,email:context.email,supportSessionId:context.supportSession?.id||'',at:Date.now()})); } catch {}
       return context;
     })();
     return initialization;
@@ -173,6 +199,7 @@
     return !allowed || allowed.includes("*") || allowed.includes(key);
   }
   function companyName() {
+    if(context?.company?.settings?.displayName)return context.company.settings.displayName;
     if (context?.companyId === "internal") return window.CWS?.getCompanyName?.() || "Tasche Staalbouw";
     return (
       context?.company?.name ||
@@ -195,6 +222,19 @@
   }
   function mount() {
     if (!context) return;
+    if(context.supportSession&&!document.getElementById('cwsSupportBanner')){
+      const session=context.supportSession,banner=document.createElement('aside'),label=document.createElement('span'),end=document.createElement('button');
+      banner.id='cwsSupportBanner';banner.setAttribute('role','status');
+      banner.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:#fff2c9;color:#553b00;border-bottom:1px solid #d6b560;font:600 14px/1.5 Open Sans,Arial,sans-serif;position:relative;z-index:1100;flex-wrap:wrap';
+      label.textContent='Ondersteuning · Alleen lezen · '+companyName()+' · '+session.reason+' · Tot '+new Date(session.expiresAt).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+      end.type='button';end.className='btn';end.textContent='Supportsessie beëindigen';
+      end.addEventListener('click',async()=>{
+        end.disabled=true;
+        try{await endSupportSession();}
+        catch(error){label.textContent=error.message;end.disabled=false;}
+      });
+      banner.append(label,end);document.body.prepend(banner);
+    }
     document.querySelectorAll("[data-top-app]").forEach((node) => {
       node.hidden = !moduleAllowed(node.dataset.topApp);
     });
@@ -203,7 +243,7 @@
       const button = document.createElement("button");
       button.className = "company-switch";
       button.type = "button";
-      button.textContent = context.company.name;
+      button.textContent = companyName();
       button.title = "Bedrijfsbeheer en bedrijfskeuze";
       button.setAttribute(
         "aria-label",
@@ -245,9 +285,9 @@
     } catch {
       return;
     }
-    if (value.companyId !== context.companyId || value.email !== context.email)
+    if (value.companyId !== context.companyId || value.email !== context.email || (value.supportSessionId || '') !== (context.supportSession?.id || ''))
       block(
-        "In een ander tabblad is een andere bedrijfsomgeving of gebruiker geopend.",
+        "In een ander tabblad is de bedrijfsomgeving, gebruiker of supportsessie gewijzigd.",
       );
   });
   window.CWSCompany = {

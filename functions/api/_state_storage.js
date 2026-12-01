@@ -91,13 +91,13 @@ function prepareConditionalChunk(db, { version, index, text, baseVersion }) {
   `).bind(tenantIdForDb(db), STATE_KEY, version, index, text, ...predicateBindings(baseVersion, tenantIdForDb(db)));
 }
 
-function prepareConditionalCommit(db, { version, baseVersion, storedJson, checksum, bytes, chunkCount, email }) {
+function prepareConditionalCommit(db, { version, baseVersion, storedJson, checksum, bytes, chunkCount, email, strict = false }) {
   return db.prepare(`
     INSERT INTO app_state_commits
       (tenant_id, state_key, version, parent_version, state_json, checksum, bytes, chunk_count, created_at, created_by)
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?
-    WHERE ${stateVersionPredicate()}
-  `).bind(tenantIdForDb(db), STATE_KEY, version, baseVersion, storedJson, checksum, bytes, chunkCount, email, ...predicateBindings(baseVersion, tenantIdForDb(db)));
+    ${strict ? '' : 'WHERE ' + stateVersionPredicate()}
+  `).bind(tenantIdForDb(db), STATE_KEY, version, baseVersion, storedJson, checksum, bytes, chunkCount, email, ...(strict ? [] : predicateBindings(baseVersion, tenantIdForDb(db))));
 }
 
 function prepareConditionalUpdate(db, { version, baseVersion, storedJson, email }) {
@@ -176,7 +176,7 @@ export function sanitizeStateForPersistence(input) {
   return clean;
 }
 
-export async function writeStateCAS(db, { state, baseVersion, email }) {
+export async function writeStateCAS(db, { state, baseVersion, email, atomicStatements }) {
   if (!Number.isInteger(baseVersion) || baseVersion < 0) throw httpError("baseVersion ontbreekt of is ongeldig.", 428, "BASE_VERSION_REQUIRED");
   const cleanState = sanitizeStateForPersistence(state);
   const raw = JSON.stringify(cleanState);
@@ -205,7 +205,10 @@ export async function writeStateCAS(db, { state, baseVersion, email }) {
     checksum,
     bytes,
     chunkCount: chunks.length,
-    email
+    email,
+    // The existing parent-version trigger aborts stale transactions. A no-op
+    // conditional INSERT cannot safely guard extra transactional side effects.
+    strict: typeof atomicStatements === 'function'
   }));
   chunks.forEach((text, index) => statements.push(prepareConditionalChunk(db, { version, index, text, baseVersion })));
   const updateIndex = statements.length;
@@ -214,6 +217,11 @@ export async function writeStateCAS(db, { state, baseVersion, email }) {
   statements.push(prepareConditionalInsert(db, { version, baseVersion, storedJson, email }));
   statements.push(prepareRetentionCleanup(db, "app_state_chunks", version));
   statements.push(prepareRetentionCleanup(db, "app_state_commits", version));
+  if (typeof atomicStatements === 'function') {
+    const extra = atomicStatements({ state: cleanState, baseVersion, version, checksum });
+    if (!Array.isArray(extra)) throw new TypeError('Atomic state statements must be an array.');
+    statements.push(...extra);
+  }
 
   let results;
   try {
@@ -295,6 +303,15 @@ export async function readActiveState(db, { recover = true } = {}) {
     }
     throw activeError;
   }
+}
+
+export async function readCommittedState(db, version){
+  if(!Number.isInteger(version)||version<1)throw httpError('Ongeldig herstelpunt.',400,'RECOVERY_VERSION_INVALID');
+  const row=await db.prepare('SELECT version,state_json,checksum,bytes,chunk_count,created_at,created_by FROM app_state_commits WHERE tenant_id=? AND state_key=? AND version=?').bind(tenantIdForDb(db),STATE_KEY,version).first();
+  if(!row)throw httpError('Dit herstelpunt is niet meer beschikbaar. Vernieuw het overzicht.',404,'RECOVERY_NOT_FOUND');
+  const resolved=await readStoredJson(db,row.state_json,row.version);
+  if(row.checksum&&resolved.checksum!==row.checksum)throw httpError('De checksum van dit herstelpunt klopt niet.',409,'RECOVERY_CHECKSUM_MISMATCH');
+  return{...resolved,row};
 }
 
 export async function readStateChunk(db, { version, index }) {

@@ -4,17 +4,40 @@ import { cleanString, normalizeEmail } from './_validation.js';
 export const COMPANY_COOKIE = 'cws_company';
 export const COMPANY_ROLES = ['admin','planner','viewer','afdelingsplanner'];
 export const COMPANY_STATUSES = ['pending','active','paused','archived'];
+export const SUPPORT_COOKIE = 'cws_support';
+
+export function trialView(row) {
+  if (!Number(row?.trial_enabled)) return { enabled:false, status:'none', startsAt:row?.trial_starts_at || null, endsAt:row?.trial_ends_at || null };
+  const now=Date.now(), start=Date.parse(row.trial_starts_at), end=Date.parse(row.trial_ends_at);
+  return {enabled:true,status:!Number.isFinite(start)||!Number.isFinite(end)?'invalid':now<start?'scheduled':now>=end?'expired':'active',startsAt:row.trial_starts_at,endsAt:row.trial_ends_at};
+}
+export function supportSessionView(row) {
+  return row ? {id:row.id,companyId:row.company_id,companyName:row.company_name||null,actorEmail:row.actor_email,reason:row.reason,expiresAt:row.expires_at,readOnly:true} : null;
+}
+export function supportCookie(id, request) {
+  return `${SUPPORT_COOKIE}=${encodeURIComponent(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${id?1800:0}${new URL(request.url).protocol==='https:'?'; Secure':''}`;
+}
+function cookieValue(request,name) {
+  const raw=String(request.headers.get('Cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='));
+  if(!raw)return '';
+  try{return decodeURIComponent(raw.slice(name.length+1));}catch{return '__invalid__';}
+}
+export function assertWritePermission(request,support) {
+  if(support && !['GET','HEAD','OPTIONS'].includes(request.method.toUpperCase()) && new URL(request.url).pathname!=='/api/support-sessions') {
+    throw httpError('Deze supportsessie heeft uitsluitend leesrechten. Beëindig de supportsessie voordat je gegevens wijzigt.',403,'SUPPORT_READ_ONLY');
+  }
+}
 
 export function parseJson(value, fallback = {}) { try { return JSON.parse(value || ''); } catch { return fallback; } }
 export function companyView(row) {
   if (!row) return null;
   return { id:row.id, slug:row.slug, name:row.name, status:row.status, contactEmail:row.contact_email,
     settings:parseJson(row.settings_json), planKey:row.plan_key, seatLimit:row.seat_limit == null ? null : Number(row.seat_limit),
-    moduleIds:parseJson(row.module_ids_json,['*']), fileQuotaBytes:Number(row.file_quota_bytes), billingStatus:row.billing_status, accessUntil:row.billing_access_until, createdAt:row.created_at, updatedAt:row.updated_at };
+    moduleIds:parseJson(row.module_ids_json,['*']), fileQuotaBytes:Number(row.file_quota_bytes), billingStatus:row.billing_status, accessUntil:row.billing_access_until, trial:trialView(row), createdAt:row.created_at, updatedAt:row.updated_at };
 }
 export function memberView(row) {
   return { email:row.email, displayName:row.display_name || row.email, display_name:row.display_name || row.email,
-    role:row.role, active:Boolean(Number(row.active)), departmentIds:parseJson(row.department_ids_json,[]), created_at:row.created_at };
+    role:row.role, active:Boolean(Number(row.active)), departmentIds:parseJson(row.department_ids_json,[]), created_at:row.created_at,lastSeenAt:row.last_seen_at||null };
 }
 export function isPlatformAdmin(email, env = {}) {
   // Bootstrapping the legacy company's first admin must never grant authority
@@ -46,7 +69,19 @@ export async function identityContext(context) {
     String(context.request.headers.get('X-CWS-Identity')||'').trim().toLowerCase()!==identity.email){
     throw httpError('Het ingelogde account is gewijzigd. Open de bedrijfsomgeving opnieuw.',409,'IDENTITY_CONTEXT_CHANGED');
   }
-  return {db,identity,isPlatformAdmin:isPlatformAdmin(identity.email,context.env)};
+  const platform=isPlatformAdmin(identity.email,context.env);
+  const supportId=cookieValue(context.request,SUPPORT_COOKIE);
+  let supportSession=null;
+  if(supportId && new URL(context.request.url).pathname!=='/api/support-sessions') {
+    if(!platform)throw httpError('De supportsessie hoort bij een ander account.',403,'SUPPORT_SESSION_INVALID');
+    supportSession=await db.prepare(`SELECT s.*,co.name AS company_name FROM cws_support_sessions s JOIN cws_companies co ON co.id=s.company_id JOIN cws_support_consents c ON c.id=s.consent_id
+      JOIN cws_memberships m ON m.company_id=c.company_id AND lower(m.email)=lower(c.granted_by)
+      WHERE s.id=? AND lower(s.actor_email)=lower(?) AND s.ended_at IS NULL AND s.expires_at>? AND c.revoked_at IS NULL AND c.expires_at>?
+      AND m.role='admin' AND m.active=1`).bind(supportId,identity.email,new Date().toISOString(),new Date().toISOString()).first();
+    if(!supportSession)throw httpError('De supportsessie is verlopen of de toestemming is ingetrokken. Beëindig de supportsessie.',403,'SUPPORT_SESSION_EXPIRED');
+    assertWritePermission(context.request,supportSession);
+  }
+  return {db,identity,isPlatformAdmin:platform&&!supportSession,supportSession,supportSessionId:supportId};
 }
 export async function syncInternalMembership(db, email, env = {}) {
   // Only legacy app_users belong to the legacy company. New external-company
@@ -75,6 +110,15 @@ export async function listMemberships(db,email,env={}) {
 }
 export async function requireCompanyContext(context,{admin=false,allowInactive=false,requireExpectedCompany=false}={}) {
   const base=await identityContext(context);
+  if(base.supportSession) {
+    const company=await base.db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(base.supportSession.company_id).first();
+    if(!company)throw httpError('Bedrijfsomgeving niet gevonden.',404,'COMPANY_NOT_FOUND');
+    const expected=String(context.request.headers.get('X-CWS-Company')||'');
+    if(expected&&expected!==company.id)throw httpError('De supportsessie hoort bij een andere bedrijfsomgeving.',409,'COMPANY_CONTEXT_CHANGED');
+    if(admin)throw httpError('De supportsessie heeft uitsluitend leesrechten.',403,'SUPPORT_READ_ONLY');
+    const user={email:base.identity.email,display_name:base.identity.email,role:'viewer',active:1,departmentIds:[],moduleIds:parseJson(company.module_ids_json,['*']),tenantId:company.id,companyName:company.name,supportReadOnly:true};
+    return {...base,db:scopedDatabase(base.db,company.id),rawDb:base.db,user,tenantId:company.id,company};
+  }
   const memberships=await listMemberships(base.db,base.identity.email,context.env||{});
   const selected=selectedCompanyId(context.request);
   const requested=selected || memberships[0]?.id || '';
@@ -89,6 +133,8 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
   if (requireExpectedCompany && requested!=='internal' && !expected) throw httpError('Bevestig de actieve bedrijfsomgeving.',428,'COMPANY_CONTEXT_REQUIRED');
   if (!allowInactive && company.status!=='active') throw httpError(company.status==='pending'?'De bedrijfsomgeving wacht op activering.':'Deze bedrijfsomgeving is gepauzeerd.',403,'COMPANY_NOT_ACTIVE',{status:company.status});
   if (!allowInactive && company.billing_access_until && new Date(company.billing_access_until).getTime()<=Date.now()) throw httpError('Het abonnement moet worden vernieuwd.',403,'SUBSCRIPTION_EXPIRED');
+  const trial=trialView(company);
+  if(!allowInactive&&trial.enabled&&trial.status!=='active'&&!company.billing_access_until)throw httpError(trial.status==='scheduled'?'De proefperiode is nog niet begonnen.':'De proefperiode is afgelopen.',403,'TRIAL_NOT_ACTIVE',{trial});
   const user={email:base.identity.email,display_name:company.display_name||base.identity.email,role:company.role,active:1,departmentIds:parseJson(company.department_ids_json,[]),moduleIds:parseJson(company.module_ids_json,['*']),tenantId:requested,companyName:company.name};
   if (admin && user.role!=='admin') throw httpError('Alleen een bedrijfsbeheerder mag deze handeling uitvoeren.',403,'ADMIN_REQUIRED');
   return {...base,db:scopedDatabase(base.db,requested),rawDb:base.db,user,tenantId:requested,company};
@@ -115,14 +161,19 @@ export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactE
   if (existing) {
     const owner=await db.prepare("SELECT email FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?) AND role='admin' AND active=1").bind(companyId,email).first();
     if (!owner) throw httpError('Deze bedrijfs-ID is al in gebruik.',409,'COMPANY_EXISTS');
+    if(existing.name!==companyName||existing.contact_email!==contact)throw httpError('Deze aanvraag is al voor andere bedrijfsgegevens gebruikt.',409,'COMPANY_REQUEST_CONFLICT');
     return existing;
   }
   const slug=companyName.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,45)+'-'+companyId.slice(-8);
-  await db.batch([
+  try { await db.batch([
     db.prepare('INSERT INTO cws_companies(id,slug,name,status,contact_email) VALUES(?,?,?,?,?)').bind(companyId,slug,companyName,status,contact),
     db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES(?,?,?,'admin',1)").bind(companyId,email,displayName),
     db.prepare('INSERT INTO app_state(tenant_id,state_key,state_json,version,updated_by) VALUES(?,?,?,?,?)').bind(companyId,'main',DEFAULT_STATE_JSON,1,email)
-  ]);
+  ]); } catch(error) {
+    const retry=await db.prepare("SELECT c.* FROM cws_companies c JOIN cws_memberships m ON m.company_id=c.id WHERE c.id=? AND lower(m.email)=lower(?) AND m.role='admin' AND m.active=1").bind(companyId,email).first();
+    if(retry&&retry.name===companyName&&retry.contact_email===contact)return retry;
+    throw error;
+  }
   await writeAudit(scopedDatabase(db,companyId),email,'company_created',{name:companyName,status},'company',companyId);
   return db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first();
 }

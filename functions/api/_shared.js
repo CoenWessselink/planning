@@ -33,10 +33,19 @@ export const DEFAULT_STATE_JSON = JSON.stringify({
 });
 
 const REQUIRED_SCHEMA = {
-  cws_companies: ["id", "name", "status", "seat_limit", "module_ids_json"],
-  cws_memberships: ["company_id", "email", "role", "active", "department_ids_json"],
-  cws_invitations: ["id", "company_id", "token_hash", "status", "expires_at"],
-  cws_files: ["id", "company_id", "object_key", "sha256", "storage_provider"],
+  cws_companies: ["id", "name", "status", "seat_limit", "module_ids_json", "trial_enabled", "trial_starts_at", "trial_ends_at"],
+  cws_memberships: ["company_id", "email", "role", "active", "department_ids_json", "last_seen_at"],
+  cws_invitations: ["id", "company_id", "token_hash", "status", "expires_at", "personal_message", "initial_owner"],
+  cws_files: ["id", "company_id", "object_key", "sha256", "storage_provider", "audience", "reader_emails_json", "metadata_version", "revision", "category"],
+  cws_company_admin: ["company_id", "contacts_json", "notes", "updated_at", "updated_by"],
+  cws_support_tickets: ["id", "company_id", "subject", "description", "status", "priority", "assignee_email", "created_by", "created_at", "updated_at"],
+  cws_support_notes: ["id", "ticket_id", "body", "internal", "created_by", "created_at"],
+  cws_support_consents: ["id", "company_id", "granted_by", "reason", "expires_at", "revoked_at", "created_at"],
+  cws_support_sessions: ["id", "company_id", "consent_id", "actor_email", "reason", "expires_at", "ended_at", "created_at"],
+  cws_billing_orders: ["id", "company_id", "attempt_no", "resume_key"],
+  cws_billing_attempts: ["order_id", "attempt_no", "company_id", "payment_id", "status"],
+  cws_billing_profiles: ["company_id", "billing_json", "updated_by"],
+  cws_recovery_exports: ["id", "company_id", "actor_email", "state_version", "checksum", "expires_at", "used_at"],
   cws_file_chunks: ["company_id", "file_id", "chunk_index", "chunk_base64"],
   app_state: ["tenant_id", "state_key", "state_json", "version", "updated_at", "updated_by"],
   app_state_chunks: ["tenant_id", "state_key", "version", "chunk_index", "chunk_text", "created_at"],
@@ -226,16 +235,20 @@ export function canManageUsers(user) {
   return Boolean(Number(user?.active)) && String(user?.role || "").toLowerCase() === "admin";
 }
 
-export async function writeAudit(db, email, action, metadata = {}, entityType = null, entityId = null) {
+export function prepareAudit(db, email, action, metadata = {}, entityType = null, entityId = null) {
   const safeAction = String(action || "unknown").trim().slice(0, 100).replace(/[^a-zA-Z0-9_.:-]/g, "_") || "unknown";
   const safeEntityType = entityType == null ? null : String(entityType).slice(0, 80);
   const safeEntityId = entityId == null ? null : String(entityId).slice(0, 200);
   const cleanMetadata = safeMetadata(metadata);
-  await db.prepare(
+  return db.prepare(
     `INSERT INTO audit_log
       (tenant_id, actor_email, action, entity_type, entity_id, metadata_json)
      VALUES (?, ?, ?, ?, ?, ?)`
-  ).bind(tenantIdForDb(db), normalizeEmail(email), safeAction, safeEntityType, safeEntityId, JSON.stringify(cleanMetadata)).run();
+  ).bind(tenantIdForDb(db), normalizeEmail(email), safeAction, safeEntityType, safeEntityId, JSON.stringify(cleanMetadata));
+}
+
+export async function writeAudit(db, email, action, metadata = {}, entityType = null, entityId = null) {
+  await prepareAudit(db, email, action, metadata, entityType, entityId).run();
 }
 
 export function stateResponseHeaders({ exists, version, updatedAt, updatedBy, user, bytes, chunked, chunkCount, checksum = "" }) {

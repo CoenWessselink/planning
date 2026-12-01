@@ -1,17 +1,19 @@
 # CWS Planning
 
-CWS Planning R05 combineert een openbare website, een beveiligde planningsapp en bedrijfsbeheer voor meerdere organisaties. De bestaande 19 modules blijven beschikbaar; gegevens, gebruikersrollen, bestanden en abonnementen worden per bedrijf beheerd.
+CWS Planning R06 combineert een openbare website, een beveiligde planningsapp en bedrijfsbeheer voor meerdere organisaties. De bestaande 19 modules blijven beschikbaar; gegevens, gebruikersrollen, bestanden en abonnementen worden per bedrijf beheerd.
 
 De technische basis is **Cloudflare Pages Functions + D1**, met Cloudflare Access voor de identiteit. D1-versies worden conditioneel en atomair opgeslagen. Private bestanden gebruiken een R2-binding wanneer die is ingericht en anders begrensde D1-opslag.
 
 **Start met de [R05-platformhandleiding](docs/R05_PLATFORM_HANDLEIDING.md)** voor aanmelden, bedrijfsinrichting, uitnodigingen, logo's, klantbeheer, betalingen, omgevingsscheiding en de releaseprocedure.
+
+De R06-aanvullingen zijn vastgelegd in de [platformcontrole](docs/R06_PLATFORM_QA.md), [websitecontrole ten opzichte van R04](docs/R06_WEBSITE_REVIEW.md), [documenten en zoeken](docs/R06_DOCUMENTEN_ZOEKEN.md), [Cloudflare-inloggen](docs/R06_CLOUDFLARE_LOGIN.md) en [release- en herstelplan](docs/R06_RELEASE_PLAN.md). Rapporten gebruiken nu de gekozen project-, status-, week- en scenarioscope en de werkelijke projectbegroting. Herstel vergelijkt een volledige planningsversie, vereist een actuele export en registreert herstel en historie in één transactie.
 
 De bestaande apphost is `planning-cop.pages.dev`. `cws-planning.pages.dev` is gereserveerd voor de openbare website; deze bronbeschrijving bevestigt geen productiepublicatie. Livebetalingen en automatische uitnodigingsmail zijn nog niet gekoppeld. Prijzen, verkopergegevens en voorwaarden moeten eerst worden vastgesteld.
 
 ## Releaseprofiel
 
 - Productienaam: `CWS Planning`
-- Packageversie: `3.0.0`
+- Packageversie: `3.1.0`
 - Node.js: `22` of hoger
 - Cloudflare Wrangler: exact `4.120.0` via de npm-scripts
 - Playwright Test: exact `1.62.1`
@@ -78,9 +80,10 @@ Configureer deze waarden in de Cloudflare Pages-omgeving:
 
 | Variabele | Vereist | Doel |
 |---|---:|---|
-| `ACCESS_TEAM_DOMAIN` | Ja voor R05-productie | Vaste issuer van de bedoelde Cloudflare Access-organisatie |
-| `ACCESS_AUD` | Ja voor R05-productie | Vaste audience van de Access-app die de planning beschermt |
-| `CWS_ACCESS_AUTO_DISCOVERY` | `false` voor R05-productie | Voorkomt dat de productie-identiteitsconfiguratie uit een aangeboden token wordt afgeleid |
+| `ACCESS_TEAM_DOMAIN` | Ja | Vaste issuer van de bedoelde Cloudflare Access-organisatie |
+| `ACCESS_AUD` | Ja | Vaste audience van de Access-app die de planning beschermt |
+| `CWS_ACCESS_AUTO_DISCOVERY` | `false` | Legacy configuratie; R06 vertrouwt uitsluitend expliciete issuer en audience |
+| `CWS_ACCESS_LOGIN_METHODS` | Voor de publieke inlogpagina | Alleen daadwerkelijk geactiveerde Cloudflare-methoden; deze instelling activeert zelf geen identity provider |
 | `CWS_BOOTSTRAP_ADMIN_EMAIL` | Ja bij eerste installatie | Enige identiteit die als eerste admin mag worden aangemaakt wanneer `app_users` nog leeg is |
 | `CWS_PLATFORM_ADMIN_EMAILS` | Ja voor platformbeheer | Expliciete lijst platformbeheerders; een bedrijfsbeheerder krijgt deze rechten niet automatisch |
 | `CWS_SIGNUP_ENABLED` | Naar keuze | Staat bedrijfsaanmaak door een al geauthenticeerde gebruiker toe; wijzigt geen Cloudflare Access-policy |
@@ -111,4 +114,4 @@ De R05-releaseprocedure staat in de [platformhandleiding](docs/R05_PLATFORM_HAND
 
 Gebruik voor de release van beide projecten `scripts/build-release.mjs` en `scripts/deploy-release.mjs` via de bijbehorende npm-scripts. De omgeving is verplicht, de broncommit wordt vastgelegd en de publicatiestap vereist passend verificatiebewijs. De releasepakketten bevatten elk hun eigen configuratie, Functions en statische output. Preview gebruikt een afzonderlijke database.
 
-Migraties en een gecontroleerde databaseback-up gaan vooraf aan productiepublicatie. `npm run deploy` is een alias voor de gecontroleerde R05-publicatiestap en vereist ook een expliciete omgeving en passend releasebewijs. De meegeleverde configuraties zetten issuer en audience vast en gebruiken afzonderlijke databases voor preview en productie. Een geslaagde build is op zichzelf geen bewijs dat een versie gepubliceerd of live gekoppeld is.
+Migraties en een gecontroleerde databaseback-up gaan vooraf aan productiepublicatie. `npm run deploy` is een alias voor de gecontroleerde publicatiestap en vereist ook een expliciete omgeving en passend releasebewijs. De meegeleverde configuraties zetten issuer en audience vast en gebruiken afzonderlijke databases voor preview en productie. Een geslaagde build is op zichzelf geen bewijs dat een versie gepubliceerd of live gekoppeld is.

@@ -4002,6 +4002,7 @@ window.CWS = window.CWS || {};
       }
       return remoteVersion;
     },
+    hasPendingChanges: () => Boolean(storageStatus.unsynced || remoteSaveInFlight || remoteSaveQueued || storageStatus.conflictResolving || storageStatus.conflictActionRequired || saveTimer || deferredPersistenceTimer || state.meta?.dirty),
     persistNow: (reason="manual-persist") => flushRemoteSaveQueue(reason),
     normalizeSafeLogo,
     safeLogoDataUrl,

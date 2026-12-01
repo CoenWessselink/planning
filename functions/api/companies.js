@@ -1,9 +1,10 @@
 import { assertSameOrigin,errorResponse,httpError,json,optionsResponse } from './_shared.js';
-import { readJsonBody } from './_validation.js';
-import { identityContext,listMemberships,selectedCompanyId,companyView,companyCookie,provisionCompany } from './_tenancy.js';
+import { cleanString,readJsonBody } from './_validation.js';
+import { identityContext,listMemberships,selectedCompanyId,companyView,companyCookie,provisionCompany,supportSessionView } from './_tenancy.js';
 export async function onRequestGet(context) {
   try {
-    const {db,identity,isPlatformAdmin}=await identityContext(context);
+    const {db,identity,isPlatformAdmin,supportSession}=await identityContext(context);
+    if(supportSession){const row=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(supportSession.company_id).first();return json({ok:true,companies:[{...companyView(row),role:'viewer'}],selectedCompanyId:row.id,isPlatformAdmin:false,user:{email:identity.email},signupEnabled:false,supportSession:supportSessionView(supportSession)});}
     const rows=await listMemberships(db,identity.email,context.env||{});
     const selected=selectedCompanyId(context.request),current=rows.find(x=>x.id===selected)||(!selected?rows[0]:null);
     return json({ok:true,companies:rows.map(row=>({...companyView(row),role:row.role})),selectedCompanyId:current?.id||null,isPlatformAdmin,user:{email:identity.email},signupEnabled:String(context.env?.CWS_SIGNUP_ENABLED)==='true'});
@@ -21,9 +22,12 @@ export async function onRequestPost(context) {
     }
     if(body.action==='create') {
       if(!isPlatformAdmin&&String(context.env?.CWS_SIGNUP_ENABLED)!=='true')throw httpError('Aanmelden is momenteel alleen op uitnodiging mogelijk.',403,'SIGNUP_DISABLED');
+      const requestId=body.requestId===undefined?null:cleanString(body.requestId,{max:36,field:'Aanvraag',allowEmpty:false,pattern:/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i});
+      const retry=requestId?await db.prepare("SELECT c.name FROM cws_companies c JOIN cws_memberships m ON m.company_id=c.id WHERE c.id=? AND lower(m.email)=lower(?) AND m.role='admin' AND m.active=1").bind('co_'+requestId.replace(/-/g,''),identity.email).first():null;
+      if(retry&&retry.name!==String(body.name||'').trim())throw httpError('Deze aanvraag is al voor een andere bedrijfsnaam gebruikt.',409,'COMPANY_REQUEST_CONFLICT');
       const count=await db.prepare("SELECT COUNT(*) AS n FROM cws_memberships WHERE lower(email)=lower(?) AND role='admin'").bind(identity.email).first();
-      if(!isPlatformAdmin&&Number(count?.n||0)>=5)throw httpError('Neem contact op om meer bedrijfsomgevingen toe te voegen.',429,'COMPANY_LIMIT_REACHED');
-      const company=await provisionCompany(db,{name:body.name,ownerEmail:identity.email,ownerName:body.displayName,contactEmail:body.contactEmail,status:'pending'});
+      if(!isPlatformAdmin&&!retry&&Number(count?.n||0)>=5)throw httpError('Neem contact op om meer bedrijfsomgevingen toe te voegen.',429,'COMPANY_LIMIT_REACHED');
+      const company=await provisionCompany(db,{...(requestId?{id:'co_'+requestId.replace(/-/g,'')}:{}),name:body.name,ownerEmail:identity.email,ownerName:body.displayName,contactEmail:body.contactEmail,status:'pending'});
       return json({ok:true,company:companyView(company),selectedCompanyId:company.id},201,{'Set-Cookie':companyCookie(company.id,context.request),'X-CWS-Company':company.id});
     }
     throw httpError('Onbekende bedrijfshandeling.',400,'ACTION_INVALID');

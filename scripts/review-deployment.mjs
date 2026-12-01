@@ -1,0 +1,298 @@
+#!/usr/bin/env node
+// Read-only remote release review. No cookies, login, redirect following, or
+// write requests. Only the explicitly requested local JSON report is written.
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ENVIRONMENTS } from './build-release.mjs';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const ACCESS_ORIGIN = 'https://dry-queen-2690.cloudflareaccess.com';
+const WEBP_FILES = [
+  'hero_3d-800.webp', 'hero_3d-1200.webp',
+  'workflow_3d-640.webp', 'workflow_3d-960.webp',
+  'video-poster-640.webp', 'video-poster-960.webp',
+];
+const PRIVATE_PATHS = [
+  '/api/state', '/api/files', '/api/recovery', '/api/audit', '/api/identity',
+  '/api/companies', '/api/company', '/api/users', '/api/platform', '/api/support-sessions',
+  '/api/billing/status', '/api/billing/checkout', '/api/billing/settings', '/api/billing/profile',
+  '/functions/api/_auth.js', '/migrations/0011_recovery_r06.sql',
+  '/scripts/review-deployment.mjs', '/tests/release/unit/auth.test.mjs',
+  '/wrangler.toml', '/wrangler.website.toml', '/.env', '/.git/config',
+  '/js/core/store.js', '/portal/index.html', '/_worker.js',
+];
+
+function parseArgs(argv) {
+  const args = {};
+  for (let index = 0; index < argv.length; index += 1) {
+    if (argv[index] === '--help') { args.help = true; continue; }
+    const match = /^--(environment|output|website|public-origin|app-origin)(?:=(.*))?$/.exec(argv[index]);
+    assert.ok(match, `Onbekend argument: ${argv[index]}`);
+    assert.ok(!Object.hasOwn(args, match[1]), `Dubbel argument: --${match[1]}`);
+    const value = match[2] ?? argv[++index];
+    assert.ok(value && !value.startsWith('--'), `Waarde ontbreekt: --${match[1]}`);
+    args[match[1]] = value;
+  }
+  if (args.help) return args;
+  assert.ok(['preview', 'production'].includes(args.environment), '--environment preview|production is verplicht.');
+  assert.ok(args.output, '--output <rapport.json> is verplicht.');
+  return args;
+}
+
+function trustedOrigin(value, projectHost) {
+  const url = new URL(value);
+  assert.ok(url.protocol === 'https:' && !url.username && !url.password && !url.port &&
+    url.pathname === '/' && !url.search && !url.hash, 'Een HTTPS-origin zonder pad, query of credentials is vereist.');
+  assert.ok(url.hostname === projectHost || url.hostname.endsWith('.' + projectHost), 'De origin hoort niet bij het bestaande Pages-project.');
+  return url.origin;
+}
+
+function decodeEntities(value) {
+  return String(value).replace(/&(?:amp|quot|apos|lt|gt|#39|#\d+|#x[0-9a-f]+);/gi, entity => {
+    const named = { '&amp;': '&', '&quot;': '"', '&apos;': "'", '&lt;': '<', '&gt;': '>', '&#39;': "'" };
+    if (Object.hasOwn(named, entity.toLowerCase())) return named[entity.toLowerCase()];
+    const hex = entity.slice(0, 3).toLowerCase() === '&#x';
+    return String.fromCodePoint(parseInt(entity.slice(hex ? 3 : 2, -1), hex ? 16 : 10));
+  });
+}
+
+function attributes(tag) {
+  const result = {};
+  for (const match of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    result[match[1].toLowerCase()] = decodeEntities(match[2] ?? match[3]);
+  }
+  return result;
+}
+
+function pageConfig(html) {
+  for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    if (attributes(match[1]).id === 'cws-public-config') return JSON.parse(match[2]);
+  }
+  assert.fail('De openbare buildconfiguratie ontbreekt.');
+}
+
+async function request(url, { method = 'GET', headers = {}, body = true, maxBytes = 1_500_000 } = {}) {
+  assert.ok(['GET', 'HEAD'].includes(method), 'Alleen GET en HEAD zijn toegestaan.');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const response = await fetch(url, {
+      method, redirect: 'manual', credentials: 'omit', cache: 'no-store', signal: controller.signal,
+      headers: { 'User-Agent': 'CWS-ReleaseReview/1.0 (read-only deployment checks)', ...headers },
+    });
+    let bytes = Buffer.alloc(0);
+    if (body && method !== 'HEAD' && response.body) {
+      const reader = response.body.getReader(), chunks = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) { await reader.cancel(); throw new Error('HTTP-body overschrijdt de controlelimiet.'); }
+        chunks.push(Buffer.from(value));
+      }
+      bytes = Buffer.concat(chunks);
+    } else await response.body?.cancel();
+    return { status: response.status, headers: response.headers, bytes, text: bytes.toString('utf8') };
+  } finally { clearTimeout(timeout); }
+}
+
+function requireStatus(response, expected) {
+  assert.equal(response.status, expected, `HTTP ${response.status}; verwacht ${expected}.`);
+}
+
+function requireType(response, pattern) {
+  assert.match(response.headers.get('content-type') || '', pattern, 'Onjuist content-type.');
+}
+
+function parseJson(response) {
+  requireStatus(response, 200);
+  requireType(response, /^application\/json(?:;|$)/i);
+  return JSON.parse(response.text);
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    console.log(`Gebruik: node scripts/review-deployment.mjs --environment preview|production --output rapport.json
+Optioneel: --website https://<deployment>.cws-planning.pages.dev
+           --public-origin https://<canonical>.cws-planning.pages.dev
+           --app-origin https://<deployment>.planning-cop.pages.dev
+Defaults komen uit scripts/build-release.mjs. --website verandert alleen het
+HTTP-doel; canonicals en appbestemming volgen de gekozen releaseomgeving tenzij
+expliciet overschreven. Productie verwacht alleen OTP en nog geen checkout;
+preview verwacht geen gepubliceerde loginmethoden. Geen login, cookies, bypass,
+mutaties of klantgegevens; privé-URL's worden uitsluitend met HEAD gecontroleerd.
+Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle mislukt.`);
+    return;
+  }
+  const defaults = ENVIRONMENTS[args.environment];
+  const website = trustedOrigin(args.website || defaults.publicOrigin, 'cws-planning.pages.dev');
+  const publicOrigin = trustedOrigin(args['public-origin'] || defaults.publicOrigin, 'cws-planning.pages.dev');
+  const appOrigin = trustedOrigin(args['app-origin'] || defaults.appOrigin, 'planning-cop.pages.dev');
+  const output = path.resolve(args.output);
+  const pages = JSON.parse(await readFile(path.join(ROOT, 'website/pages.json'), 'utf8'));
+  const production = args.environment === 'production';
+  const report = {
+    schemaVersion: 1, environment: args.environment, startedAt: new Date().toISOString(),
+    website, publicOrigin, appOrigin, trustedAccessOrigin: ACCESS_ORIGIN,
+    readOnly: true, followsRedirects: false, usesCredentials: false,
+    manifestPages: pages.length, sitemapExpected: pages.filter(page => !page.private).length,
+    checks: [],
+    limitations: ['HTTP-controle zonder login; geen bewijs van een voltooide OTP-login, passkeyregistratie, betaling of ingelogde applicatiewerking.'],
+  };
+  const jobs = [];
+  function check(id, endpoint, run) { jobs.push({ id, endpoint, run }); }
+
+  check('manifest', 'website/pages.json', async () => {
+    assert.equal(pages.length, 41, 'R06 verwacht 41 pagina’s in het manifest.');
+    assert.equal(new Set(pages.map(page => page.path)).size, pages.length, 'Dubbele manifestpaden.');
+    for (const page of pages) assert.ok(/^\/(?!\/)[^?#\\]*$/.test(page.path) && typeof page.private === 'boolean', 'Ongeldige manifestpagina.');
+    return { pages: pages.length, sitemapEntries: report.sitemapExpected };
+  });
+
+  for (const page of pages) check('page:' + page.path, page.path, async () => {
+    const response = await request(new URL(page.path, website), { headers: { Accept: 'text/html' } });
+    requireStatus(response, 200); requireType(response, /^text\/html(?:;|$)/i);
+    const title = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(response.text)?.[1];
+    assert.equal(decodeEntities(title || '').trim(), page.title, 'Paginatitel wijkt af van het manifest.');
+    const metas = [...response.text.matchAll(/<meta\b[^>]*>/gi)].map(match => attributes(match[0]));
+    const robots = metas.filter(meta => meta.name?.toLowerCase() === 'robots');
+    assert.equal(robots.length, 1, 'Verwacht één robots-meta.');
+    assert.equal(robots[0].content, production && !page.private ? 'index,follow' : 'noindex,follow');
+    const links = [...response.text.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]));
+    const canonicals = links.filter(link => link.rel?.toLowerCase().split(/\s+/).includes('canonical'));
+    assert.deepEqual(canonicals.map(link => link.href), page.private ? [] : [publicOrigin + page.path], 'Canonical wijkt af van de generatorregels.');
+    assert.ok(links.some(link => link.href === '/assets/website/site.css?v=r06'), 'R06 CSS-verwijzing ontbreekt.');
+    const scripts = [...response.text.matchAll(/<script\b[^>]*>/gi)].map(match => attributes(match[0]));
+    assert.ok(scripts.some(script => script.src === '/assets/website/site.js?v=r06'), 'R06 JS-verwijzing ontbreekt.');
+    const config = pageConfig(response.text);
+    assert.equal(config.publicOrigin, publicOrigin); assert.equal(config.appOrigin, appOrigin);
+    assert.equal(config.indexing, production, 'Build heeft de verkeerde indexeringsmodus.');
+    return { status: response.status, robots: robots[0].content, canonical: canonicals[0]?.href || null };
+  });
+
+  check('robots', '/robots.txt', async () => {
+    const response = await request(new URL('/robots.txt', website)); requireStatus(response, 200);
+    const expected = 'User-agent: *\nAllow: /\nDisallow: /api/\n' + (production ? `Sitemap: ${publicOrigin}/sitemap.xml\n` : '');
+    assert.equal(response.text.replace(/\r\n/g, '\n').trim(), expected.trim(), 'robots.txt wijkt af van website/generate.mjs.');
+    return { status: response.status, sitemapAdvertised: production };
+  });
+  check('sitemap', '/sitemap.xml', async () => {
+    const response = await request(new URL('/sitemap.xml', website)); requireStatus(response, 200);
+    requireType(response, /^(?:application|text)\/xml(?:;|$)/i);
+    assert.match(response.text, /<urlset\b[^>]*xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
+    const locations = [...response.text.matchAll(/<loc>(.*?)<\/loc>/gs)].map(match => decodeEntities(match[1]));
+    const expected = pages.filter(page => !page.private).map(page => publicOrigin + page.path);
+    assert.deepEqual(locations.slice().sort(), expected.slice().sort(), 'Sitemap bevat ontbrekende, dubbele of private pagina’s.');
+    return { status: response.status, entries: locations.length };
+  });
+  for (const [file, type, tokens] of [
+    ['site.css', /^text\/css(?:;|$)/i, ['.login-methods', '.tour-stage', '.module-card']],
+    ['site.js', /^(?:application|text)\/(?:java|ecma)script(?:;|$)/i, ['/api/auth-methods', 'resumeOrderId', 'data-module-filter']],
+  ]) check('asset:' + file, '/assets/website/' + file + '?v=r06', async () => {
+    const response = await request(new URL('/assets/website/' + file + '?v=r06', website));
+    requireStatus(response, 200); requireType(response, type);
+    for (const token of tokens) assert.ok(response.text.includes(token), `R06-token ontbreekt: ${token}`);
+    return { status: response.status, bytes: response.bytes.length, verifiedTokens: tokens };
+  });
+  for (const file of WEBP_FILES) check('webp:' + file, '/assets/website/' + file, async () => {
+    const response = await request(new URL('/assets/website/' + file, website), { headers: { Accept: 'image/webp' } });
+    requireStatus(response, 200); requireType(response, /^image\/webp(?:;|$)/i);
+    assert.ok(response.bytes.length > 12 && response.bytes.toString('ascii', 0, 4) === 'RIFF' && response.bytes.toString('ascii', 8, 12) === 'WEBP', 'Geen geldig WebP-containerformaat.');
+    return { status: response.status, bytes: response.bytes.length };
+  });
+  check('video-range', '/assets/website/product-demo.mp4', async () => {
+    const response = await request(new URL('/assets/website/product-demo.mp4', website), {
+      headers: { Range: 'bytes=0-1023', 'Accept-Encoding': 'identity', Accept: 'video/mp4' }, maxBytes: 1024,
+    });
+    requireStatus(response, 206); requireType(response, /^video\/mp4(?:;|$)/i);
+    const range = /^bytes 0-1023\/(\d+)$/.exec(response.headers.get('content-range') || '');
+    assert.ok(range && Number(range[1]) > 1024, 'Content-Range komt niet overeen met de aangevraagde bytes.');
+    assert.equal(response.bytes.length, 1024);
+    return { status: response.status, range: response.headers.get('content-range'), bytes: response.bytes.length };
+  });
+
+  for (const [next, expectedPath] of [
+    ['/beheer/', '/beheer/'], ['/app/?app=dashboard', '/app/?app=dashboard'],
+    ['https://invalid.example/', '/beheer/'], ['//invalid.example/', '/beheer/'],
+    ['/app/../../other', '/beheer/'],
+  ]) check('auth-methods:' + next, '/api/auth-methods?next=' + encodeURIComponent(next), async () => {
+    const url = new URL('/api/auth-methods', website); url.searchParams.set('next', next);
+    const data = parseJson(await request(url, { headers: { Accept: 'application/json' }, maxBytes: 32_000 }));
+    assert.equal(data.ok, true); assert.equal(data.available, true);
+    assert.equal(data.provider, 'cloudflare-access'); assert.equal(data.selection, 'cloudflare-access');
+    assert.equal(data.loginUrl, appOrigin + expectedPath, 'Loginbestemming wijkt af van de vertrouwde app.');
+    assert.ok(Array.isArray(data.methods));
+    assert.deepEqual(data.methods.map(method => method.type), production ? ['onetimepin'] : [], 'Alleen productie mag de bevestigde OTP-methode tonen.');
+    assert.equal(data.methodsConfigured, production);
+    assert.deepEqual(Object.keys(data).sort(), ['ok', 'provider', 'selection', 'loginUrl', 'methods', 'methodsConfigured', 'available'].sort(), 'Onverwachte velden in het openbare auth-contract.');
+    for (const method of data.methods) {
+      assert.deepEqual(Object.keys(method).sort(), ['type', 'label', 'icon'].sort(), 'Niet-openbare providermetadata aangetroffen.');
+      assert.equal(method.icon, 'mail');
+      assert.ok(typeof method.label === 'string' && method.label.length > 0 && method.label.length <= 64 && !/[<>\u0000-\u001f]/.test(method.label));
+    }
+    return { safeDestination: true, methods: data.methods.map(method => method.type) };
+  });
+  check('catalog-checkout-disabled', '/api/billing/catalog', async () => {
+    const data = parseJson(await request(new URL('/api/billing/catalog', website), { headers: { Accept: 'application/json' }, maxBytes: 128_000 }));
+    assert.equal(data.ok, true); assert.equal(data.checkoutAvailable, false, 'Checkout moet uit blijven zolang de betaalinrichting niet is vrijgegeven.');
+    assert.ok(Array.isArray(data.plans));
+    return { checkoutAvailable: data.checkoutAvailable, planCount: data.plans.length };
+  });
+  for (const endpoint of PRIVATE_PATHS) check('private-404:' + endpoint, endpoint, async () => {
+    // HEAD deliberately avoids fetching a customer/source body even if a
+    // deployment accidentally exposes this private route.
+    const response = await request(new URL(endpoint, website), { method: 'HEAD', body: false });
+    requireStatus(response, 404);
+    return { method: 'HEAD', status: response.status, bodyRead: false };
+  });
+  for (const endpoint of production ? ['/app/', '/beheer/', '/api/state'] : ['/api/identity', '/api/state', '/api/companies']) check('app-access:' + endpoint, appOrigin + endpoint, async () => {
+    const response = await request(new URL(endpoint, appOrigin), { method: 'HEAD', body: false });
+    if (!production && response.status === 401) return { method: 'HEAD', status: 401, followed: false, bodyRead: false };
+    requireStatus(response, 302);
+    const location = response.headers.get('location'); assert.ok(location, 'Access-redirect ontbreekt.');
+    const target = new URL(location, appOrigin);
+    assert.equal(target.origin, ACCESS_ORIGIN, 'Redirect gaat niet naar de vertrouwde Access-organisatie.');
+    assert.ok(!target.username && !target.password && target.pathname.startsWith('/cdn-cgi/access/'), 'Onverwacht Access-redirectpad.');
+    // Never store the redirect query: it may contain an Access state token.
+    return { method: 'HEAD', status: response.status, accessOrigin: target.origin, followed: false, bodyRead: false };
+  });
+
+  let cursor = 0;
+  async function worker() {
+    for (;;) {
+      const index = cursor++; if (index >= jobs.length) return;
+      const job = jobs[index], started = Date.now();
+      try {
+        const evidence = await job.run();
+        report.checks.push({ id: job.id, endpoint: job.endpoint, status: 'pass', durationMs: Date.now() - started, evidence });
+      } catch (error) {
+        // Assertions only use public expectations; response bodies and headers
+        // are never copied into the report.
+        report.checks.push({ id: job.id, endpoint: job.endpoint, status: 'fail', durationMs: Date.now() - started,
+          error: String(error.message || 'Controle mislukt.').slice(0, 1200) });
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker));
+  report.checks.sort((a, b) => a.id.localeCompare(b.id));
+  report.finishedAt = new Date().toISOString();
+  report.summary = {
+    passed: report.checks.filter(check => check.status === 'pass').length,
+    failed: report.checks.filter(check => check.status === 'fail').length,
+    notApplicable: report.checks.filter(check => check.status === 'not_applicable').length,
+  };
+  report.ok = report.summary.failed === 0;
+  await mkdir(path.dirname(output), { recursive: true });
+  await writeFile(output, JSON.stringify(report, null, 2) + '\n', 'utf8');
+  console.log(`HTTP-review ${args.environment}: ${report.summary.passed} geslaagd, ${report.summary.failed} mislukt. Rapport: ${output}`);
+  if (!report.ok) process.exitCode = 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { await main(); }
+  catch (error) { console.error('HTTP-review gestopt: ' + error.message); process.exitCode = 1; }
+}

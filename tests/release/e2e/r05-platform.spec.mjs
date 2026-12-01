@@ -38,11 +38,17 @@ async function signup(page, name, displayName) {
   await expect(page.locator('#dialogTitle')).toHaveText('Je bedrijfsomgeving aanmaken');
   await page.locator('#field-name').fill(name);
   await page.locator('#field-displayName').fill(displayName);
+  await page.locator('#dialogSubmit').click();
+  await expect(page.locator('#dialogBody')).toContainText('Je geverifieerde account wordt beheerder');
+  await page.locator('#dialogSubmit').click();
+  await expect(page.locator('#dialogBody')).toContainText('Controleer je gegevens');
   const created = apiResponse(page, '/api/companies', 'POST');
   await page.locator('#dialogSubmit').click();
   const response = await created;
   expect(response.status(), await response.text()).toBe(201);
   const company = (await response.json()).company;
+  await expect(page.locator('#dialogSubmit')).toHaveText('Afronden');
+  await page.locator('#dialogSubmit').click();
   await expect(page.locator('#portalDialog')).not.toBeVisible();
   await expect(page.locator('#companyLabel')).toHaveText(name);
   expect(company.status).toBe('pending');
@@ -417,6 +423,7 @@ test('R05 public website enquiry is received, visible only to the platform owner
     await contact.getByLabel('E-mailadres *', { exact: true }).fill(`${tag}@prospect.test`);
     await contact.getByLabel('Waar gaat uw vraag over?', { exact: true }).selectOption('demo');
     await contact.getByLabel('Uw vraag *', { exact: true }).fill(`Graag een demonstratie voor onze productieplanning. Referentie ${tag}.`);
+    await contact.locator('input[name=contactConsent]').check();
     const submitted = apiResponse(contact, '/api/enquiries', 'POST');
     await contact.getByRole('button', { name: 'Verstuur uw aanvraag', exact: true }).click();
     const response = await submitted;

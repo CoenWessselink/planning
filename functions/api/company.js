@@ -7,14 +7,17 @@ import { readActiveState } from './_state_storage.js';
 export async function cleanCompanySettings(db,tenantId,input,previous={}) {
   if(!input||typeof input!=='object'||Array.isArray(input))throw httpError('Ongeldige bedrijfsinstellingen.',400,'COMPANY_SETTINGS_INVALID');
   const settings={...previous};
-  for(const key of ['website','phone','address','postalCode','city','country','vatNumber','registrationNumber','invoiceEmail','logoFileId','accentColor']) {
+  for(const key of ['website','phone','address','postalCode','city','country','vatNumber','registrationNumber','invoiceEmail','logoFileId','accentColor','displayName','locale']) {
     if(input[key]===undefined)continue;
     const value=cleanString(input[key],{max:key==='website'?500:200,field:key});
+    if(key==='locale'&&value&&!['nl-NL','nl-BE','en-GB','de-DE','fr-FR'].includes(value))throw httpError('Kies een ondersteunde regio.',400,'LOCALE_INVALID');
+    if(key==='displayName'&&value.length>140)throw httpError('De weergavenaam is te lang.',400,'DISPLAY_NAME_INVALID');
     if(key==='invoiceEmail'&&value)normalizeEmail(value);
     if(key==='website'&&value&&!/^https?:\/\//i.test(value))throw httpError('Website moet met https:// beginnen.',400,'WEBSITE_INVALID');
     if(key==='accentColor'&&value&&!/^#[0-9a-f]{6}$/i.test(value))throw httpError('Ongeldige kleur.',400,'COLOR_INVALID');
     if(key==='logoFileId'&&value){
-      const file=await db.prepare('SELECT id,content_type,size_bytes FROM cws_files WHERE company_id=? AND id=?').bind(tenantId,value).first();
+      const file=await db.prepare('SELECT id,content_type,size_bytes,audience,project_id FROM cws_files WHERE company_id=? AND id=?').bind(tenantId,value).first();
+      if(file&&(file.audience!=='company'||file.project_id))throw httpError('Kies voor het bedrijfslogo een bedrijfsbreed bestand zonder projectkoppeling.',400,'LOGO_ACCESS_INVALID');
       if(!file||!/^image\/(png|jpeg|webp)$/.test(file.content_type))throw httpError('Kies een bedrijfsafbeelding.',400,'LOGO_INVALID');
       if(Number(file.size_bytes)>2*1024*1024)throw httpError('Kies een bedrijfslogo van maximaal 2 MB.',400,'LOGO_TOO_LARGE');
     }
@@ -47,7 +50,7 @@ function companyExportResponse(db,tenantId,company,state) {
     yield '],"audit":[';
     yield* rows('SELECT * FROM audit_log WHERE tenant_id=? ORDER BY id',[tenantId]);
     yield '],"files":[';
-    yield* rows('SELECT id,name,content_type,size_bytes,sha256,project_id,created_by,created_at FROM cws_files WHERE company_id=? ORDER BY id',[tenantId]);
+    yield* rows('SELECT id,name,content_type,size_bytes,sha256,project_id,project_label,revision,category,audience,reader_emails_json,metadata_version,created_by,created_at,updated_by,updated_at FROM cws_files WHERE company_id=? ORDER BY id',[tenantId]);
     yield '],"exportComplete":true}';
   }
   const iterator=body(),encoder=new TextEncoder();
@@ -79,7 +82,15 @@ export async function onRequestPatch(context) {
     const name=body.name===undefined?company.name:cleanString(body.name,{max:140,field:'Bedrijfsnaam',allowEmpty:false});
     const contact=body.contactEmail===undefined?company.contact_email:normalizeEmail(body.contactEmail);
     const settings=body.settings===undefined?parseJson(company.settings_json):await cleanCompanySettings(db,tenantId,body.settings,parseJson(company.settings_json));
-    await db.prepare('UPDATE cws_companies SET name=?,contact_email=?,settings_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(name,contact,JSON.stringify(settings),tenantId).run();
+    // Keep the profile merge tied to the snapshot the request actually read.
+    // A selected logo must also remain a public-to-this-company image at the
+    // exact write, even if a document editor changed its ACL in the meantime.
+    const logo=body.settings?.logoFileId?settings.logoFileId:'';
+    const result=await db.prepare(`UPDATE cws_companies SET name=?,contact_email=?,settings_json=?,updated_at=CURRENT_TIMESTAMP
+      WHERE id=? AND name=? AND contact_email=? AND settings_json=?
+      AND (?='' OR EXISTS(SELECT 1 FROM cws_files f WHERE f.company_id=cws_companies.id AND f.id=? AND f.audience='company' AND COALESCE(f.project_id,'')='' AND f.content_type IN ('image/png','image/jpeg','image/webp') AND f.size_bytes<=2097152))`)
+      .bind(name,contact,JSON.stringify(settings),tenantId,company.name,company.contact_email,company.settings_json,logo,logo).run();
+    if(!Number(result.meta?.changes??result.changes))throw httpError('De bedrijfsgegevens of het gekozen logo zijn intussen gewijzigd. Herlaad voordat je opnieuw opslaat.',409,'COMPANY_SETTINGS_CHANGED');
     await writeAudit(db,identity.email,'company_updated',{fields:Object.keys(body)},'company',tenantId);
     return json({ok:true,company:companyView(await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(tenantId).first())});
   }catch(e){return errorResponse(e);}

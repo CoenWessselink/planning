@@ -65,8 +65,8 @@ window.CWS = window.CWS || {};
     return Math.round(sum*100)/100;
   }
   function overridesCount(st){ return Object.values(st.capacity?.availabilityOverrides||{}).reduce((n,days)=>n+Object.keys(days||{}).length,0); }
-  function attentionItems(st){
-    const items=[]; const projects=projectList(st).filter(p=>p.status!=='Gereed'); const demand=capacityDemandByWeekDept(st);
+  function attentionItems(st, options={}){
+    const items=[]; const projects=projectList(st).filter(p=>p.status!=='Gereed'); const demand=options.demand || capacityDemandByWeekDept(st);
     projects.forEach(p=>{
       const s=progressSummary(st,p.id);
       const hasGantt=s.tasks.length>0;
@@ -81,8 +81,61 @@ window.CWS = window.CWS || {};
       if(s.status!=='Gereed' && s.tasks.length && lastTs){ const age=dayDiff(lastTs.slice(0,10), todayIso()); if(age>7) items.push({severity:'orange',type:'stale_feedback',projectId:p.id,title:'Terugkoppeling ouder dan 7 dagen',message:`${p.nr||p.id} heeft al ${age} dagen geen recente terugkoppeling.`,module:'projectoverzicht',action:'Open voortgang'}); }
     });
     Object.entries(demand).forEach(([wk,byDept])=>Object.entries(byDept||{}).forEach(([dept,needed])=>{ const available=defaultAvailableWeek(st,dept,wk); if(needed>available) items.push({severity:'red',type:'capacity_shortage',dept,week:wk,title:'Capaciteitstekort',message:`${dept} ${wk}: benodigd ${needed} u / beschikbaar ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); else if(available && needed>available*.85) items.push({severity:'orange',type:'capacity_warn',dept,week:wk,title:'Capaciteit bijna vol',message:`${dept} ${wk}: ${needed} u van ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); }));
-    if(overridesCount(st)>0) items.push({severity:'blue',type:'capacity_overrides',title:'Handmatige capaciteitsafwijkingen',message:`${overridesCount(st)} handmatige dagcapaciteit-overrides actief.`,module:'capaciteit',action:'Open Capaciteit'});
+    if(options.includeOverrides!==false && overridesCount(st)>0) items.push({severity:'blue',type:'capacity_overrides',title:'Handmatige capaciteitsafwijkingen',message:`${overridesCount(st)} handmatige dagcapaciteit-overrides actief.`,module:'capaciteit',action:'Open Capaciteit'});
     return items;
+  }
+  // Reports deliberately use a bounded source set. Dashboard totals must never
+  // leak into a selected company/project/week/scenario report.
+  function reportItems(st, {projectIds=null, scope='all', weekKey='', scenario=''}={}){
+    const ids=new Set((projectIds || st.projects?.order || []).map(String));
+    const model=window.CWS_CapacityModel||window.parent?.CWS_CapacityModel;
+    const planning=window.CWS_InteractivePlanning||window.parent?.CWS_InteractivePlanning;
+    const canonical=model?.departments ? model.departments(st).canonical : value=>String(value||'');
+    const allocations=planning?.scenarioAllocations ? planning.scenarioAllocations(st,{scope,weekKey,scenario,projectIds:[...ids]}) : [];
+    const demand={}, relevant=new Set();
+    const add=(week,dept,hours,projectId)=>{
+      const h=Number(hours)||0;
+      if(!week||!h||!ids.has(String(projectId))||(scope==='week'&&week!==weekKey))return;
+      relevant.add(String(projectId)); demand[week]||={};
+      const key=canonical(dept)||'Onbekend';demand[week][key]=(demand[week][key]||0)+h;
+    };
+    if(scenario){
+      allocations.forEach(a=>add(String(a.week).split('@')[0],a.departmentId||a.dept||st.resources?.byId?.[a.resId]?.dept,a.hours,a.projectId));
+    }else if(model?.sourceRows){
+      model.sourceRows(st,canonical).forEach(r=>add(weekKeyFromDate(r.date),r.dept,r.hours,r.projectId));
+    }
+    Object.values(demand).forEach(byDept=>Object.keys(byDept).forEach(d=>byDept[d]=Math.round(byDept[d]*100)/100));
+    allocations.forEach(a=>relevant.add(String(a.projectId)));
+    const match=/^(\d{4})-W(\d{2})$/.exec(weekKey);
+    let start=null,end=null;
+    if(scope==='week'&&match){
+      start=new Date(Date.UTC(+match[1],0,4));start.setUTCDate(start.getUTCDate()+1-(start.getUTCDay()||7)+(+match[2]-1)*7);
+      end=new Date(start);end.setUTCDate(end.getUTCDate()+6);
+    }
+    const overlaps=(a,b)=>{const first=parseDate(a||b),last=parseDate(b||a);return scope!=='week'||!!(first&&last&&start&&end&&first<=end&&last>=start);};
+    const projectMatches=id=>{
+      if(scope!=='week'||relevant.has(String(id)))return true;
+      const p=st.projects?.byId?.[id]||{};
+      return overlaps(p.start,p.end)||taskItems(st,id).some(t=>overlaps(t.sched.start||t.row.start,t.sched.end||t.row.end));
+    };
+    const selected=[...ids].filter(projectMatches);
+    const bounded={...st,projects:{...st.projects,order:selected}};
+    return attentionItems(bounded,{demand,includeOverrides:false}).filter(item=>{
+      if(item.week)return scope!=='week'||item.week===weekKey;
+      if(item.taskId&&scope==='week'){
+        const t=taskItems(st,item.projectId).find(t=>String(t.row.id)===String(item.taskId));
+        return !!t&&overlaps(t.sched.start||t.row.start,t.sched.end||t.row.end);
+      }
+      return !item.projectId||ids.has(String(item.projectId));
+    });
+  }
+  function projectNeededHours(st,projectId){
+    const project=st.projects?.byId?.[projectId]||{};
+    const value=project.needHours;
+    if(value!==undefined&&value!==null&&value!==''&&Number.isFinite(Number(value)))return Math.max(0,Number(value));
+    const departments=Object.values(project.deptHours||{});
+    if(departments.length)return departments.reduce((sum,h)=>sum+Math.max(0,Number(h)||0),0);
+    return taskItems(st,projectId).reduce((sum,t)=>sum+Math.max(0,Number(t.row.hoursNeeded??t.row.hours??t.row.manualHours)||0),0);
   }
   function healthForProject(st, projectId){
     const p=st.projects?.byId?.[projectId]||{}; const s=progressSummary(st,projectId); const items=attentionItems(st).filter(i=>i.projectId===projectId);
@@ -113,5 +166,5 @@ window.CWS = window.CWS || {};
   function severityLabel(sev){ return ({red:'Rood',orange:'Oranje',green:'Groen',blue:'Blauw',gray:'Grijs'}[sev] || 'Info'); }
   function reasonHtml(items){ if(!items?.length) return '<p class="smallmuted">Geen aandachtspunten. Project staat op schema.</p>'; return `<ul class="attention-list">${items.map(i=>`<li class="${severityClass(i.severity)}"><strong>${esc(i.title)}</strong><br><span>${esc(i.message)}</span></li>`).join('')}</ul>`; }
   function openModule(module){ try{ if(window.parent?.Router) window.parent.Router.loadApp(module); else if(window.Router) window.Router.loadApp(module); }catch(_e){} }
-  CWS.attention = { attentionItems, healthForProject, progressSummary, dashboard, deptList, capacityDemandByWeekDept, defaultAvailableWeek, severityClass, severityLabel, reasonHtml, openModule, esc };
+  CWS.attention = { attentionItems, reportItems, projectNeededHours, healthForProject, progressSummary, dashboard, deptList, capacityDemandByWeekDept, defaultAvailableWeek, severityClass, severityLabel, reasonHtml, openModule, esc };
 })();

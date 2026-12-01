@@ -39,7 +39,10 @@ async function settleEntitlements(db,order,payment){
   const until=addPeriod(start,plan.interval);
   const reversed=order.chargeback_cents>0||order.refunded_cents>=order.total_cents;
   const fulfillment=reversed?'revoked':order.mode==='test'?'test_completed':'fulfilled';
-  const statements=[db.prepare(`UPDATE cws_billing_orders SET paid_at=COALESCE(paid_at,?),access_until=COALESCE(access_until,?),fulfillment_status=?,last_error_code=NULL,updated_at=? WHERE id=? AND status='paid'`).bind(paidAt,until,fulfillment,now(),order.id)];
+  const statements=[db.prepare(`UPDATE cws_billing_orders SET paid_at=COALESCE(paid_at,?),access_until=COALESCE(access_until,?),
+    fulfillment_status=CASE WHEN last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED' THEN 'review_required' ELSE ? END,
+    last_error_code=CASE WHEN last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED' THEN last_error_code ELSE NULL END,updated_at=?
+    WHERE id=? AND status='paid' AND payment_id=? AND attempt_no=?`).bind(paidAt,until,fulfillment,now(),order.id,payment.id,Number(order.attempt_no)||1)];
   if(order.mode==='live')statements.push(db.prepare(`UPDATE cws_companies SET
     status=CASE WHEN status='pending' THEN 'active' ELSE status END,
     seat_limit=?,module_ids_json=?,plan_key=?,billing_status='active',
@@ -53,7 +56,7 @@ async function settleEntitlements(db,order,payment){
   if(!reversed&&order.mode==='live'){
     const effective=await db.prepare('SELECT billing_access_until,(SELECT COUNT(*) FROM cws_memberships WHERE company_id=? AND active=1) AS seats FROM cws_companies WHERE id=?').bind(order.company_id,order.company_id).first();
     if(Number(effective.seats)>plan.seatLimit&&(!effective.billing_access_until||effective.billing_access_until<fresh.access_until)){
-      await db.prepare("UPDATE cws_billing_orders SET fulfillment_status='review_required',last_error_code='PLAN_SEAT_LIMIT_BELOW_USAGE' WHERE id=?").bind(order.id).run();
+      await db.prepare("UPDATE cws_billing_orders SET fulfillment_status='review_required',last_error_code=CASE WHEN last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED' THEN last_error_code ELSE 'PLAN_SEAT_LIMIT_BELOW_USAGE' END WHERE id=?").bind(order.id).run();
       throw httpError('De betaling is ontvangen, maar het aantal actieve gebruikers overschrijdt het pakket. Pas de gebruikers aan en controleer de betaling opnieuw.',409,'ENTITLEMENT_REVIEW_REQUIRED');
     }
   }
@@ -101,6 +104,11 @@ async function createSubscriptionIfReady(db,env,order){
 async function findOrderForPayment(db,payment,mode){
   let order=await db.prepare('SELECT * FROM cws_billing_orders WHERE payment_id=? AND mode=?').bind(payment.id,mode).first();
   if(order)return order;
+  const archived=await db.prepare('SELECT order_id,attempt_no FROM cws_billing_attempts WHERE payment_id=? AND mode=?').bind(payment.id,mode).first();
+  if(archived){
+    order=await db.prepare('SELECT * FROM cws_billing_orders WHERE id=? AND mode=?').bind(archived.order_id,mode).first();
+    if(order)return {...order,_archivedPayment:payment.id,_archivedAttempt:archived.attempt_no};
+  }
   if(payment.subscriptionId){
     const sub=await db.prepare('SELECT * FROM cws_billing_subscriptions WHERE provider_subscription_id=? AND mode=?').bind(payment.subscriptionId,mode).first();
     if(!sub||payment.customerId!==sub.provider_customer_id||payment.metadata?.cwsSubscriptionId!==sub.id)throw httpError('Onbekende abonnementsbetaling.',404,'PAYMENT_NOT_LINKED');
@@ -114,9 +122,22 @@ async function findOrderForPayment(db,payment,mode){
   // A webhook may beat the response to the original payment creation call.
   const proposed=String(payment.metadata?.cwsOrderId||'');
   if(/^[a-zA-Z0-9_-]{8,100}$/.test(proposed))order=await db.prepare('SELECT * FROM cws_billing_orders WHERE id=? AND mode=? AND payment_id IS NULL').bind(proposed,mode).first();
-  if(!order)throw httpError('Betaling hoort niet bij een bekende bestelling.',404,'PAYMENT_NOT_LINKED');
+  if(!order||Number(payment.metadata?.cwsAttemptNo||1)!==Number(order.attempt_no||1))throw httpError('Betaling hoort niet bij de huidige betaalpoging.',404,'PAYMENT_NOT_LINKED');
   if(payment.metadata?.cwsCompanyId!==order.company_id||payment.customerId!==order.provider_customer_id||payment.amount?.currency!==order.currency||cents(payment.amount?.value)!==order.total_cents)throw httpError('Betaalgegevens komen niet overeen.',409,'PAYMENT_MISMATCH');
   await db.prepare('UPDATE cws_billing_orders SET payment_id=? WHERE id=? AND payment_id IS NULL').bind(payment.id,order.id).run();
+  return getCompanyOrder(db,order.company_id,order.id);
+}
+async function reconcileArchivedPayment(db,order,payment){
+  const archived=await db.prepare('SELECT * FROM cws_billing_attempts WHERE order_id=? AND company_id=? AND mode=? AND payment_id=?').bind(order.id,order.company_id,order.mode,payment.id).first();
+  if(!archived)throw httpError('De betaalpoging is intussen gewijzigd. Vernieuw de bestelstatus.',409,'ORDER_CHANGED');
+  await db.prepare("UPDATE cws_billing_attempts SET status=CASE WHEN status='paid' THEN status ELSE ? END,updated_at=? WHERE order_id=? AND payment_id=?").bind(payment.status,now(),order.id,payment.id).run();
+  if(archived.status==='paid'||!['failed','canceled','expired'].includes(payment.status)){
+    await db.batch([
+      db.prepare("UPDATE cws_billing_orders SET last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED',fulfillment_status='review_required' WHERE id=? AND company_id=?").bind(order.id,order.company_id),
+      eventStatement(db,order.company_id,order.id,'previous_payment_requires_review',{paymentId:payment.id,status:payment.status,attemptNo:archived.attempt_no})
+    ]);
+    throw httpError('Een eerdere betaalpoging is onverwacht gewijzigd en vereist controle.',409,'PREVIOUS_PAYMENT_REVIEW_REQUIRED');
+  }
   return getCompanyOrder(db,order.company_id,order.id);
 }
 async function reconcileReversal(db,order){
@@ -138,21 +159,26 @@ export async function reconcilePayment(db,env,paymentId,{expectedCompanyId=null}
     (order.provider_subscription_id&&payment.subscriptionId!==order.provider_subscription_id&&order.sequence_type==='recurring')||
     (order.sequence_type!=='recurring'&&payment.metadata?.cwsOrderId!==order.id))throw httpError('Betaalgegevens komen niet overeen met de bestelling.',409,'PAYMENT_MISMATCH');
   if(!validStatuses.has(payment.status))throw httpError('Onbekende betaalstatus.',502,'PAYMENT_STATUS_INVALID');
+  if(order._archivedPayment)return reconcileArchivedPayment(db,order,payment);
   const refunded=payment.amountRefunded?cents(payment.amountRefunded.value):0;
   const chargedBack=payment.amountChargedBack?cents(payment.amountChargedBack.value):0;
   if(refunded>order.total_cents||chargedBack>order.total_cents)throw httpError('Onverwachte terugboeking.',502,'PAYMENT_REVERSAL_INVALID');
   // Paid cannot regress to a stale open status; reversal amounts are monotone.
-  const status=order.paid_at?'paid':payment.status;
-  await db.batch([
-    db.prepare("UPDATE cws_billing_orders SET status=CASE WHEN paid_at IS NOT NULL THEN 'paid' ELSE ? END,refunded_cents=MAX(refunded_cents,?),chargeback_cents=MAX(chargeback_cents,?),updated_at=? WHERE id=?").bind(status,refunded,chargedBack,now(),order.id),
-    eventStatement(db,order.company_id,order.id,'payment_verified',{paymentId,status,mode:payment.mode,refundedCents:refunded,chargebackCents:chargedBack})
+  const status=order.paid_at||order.status==='paid'?'paid':payment.status;
+  const verified=await db.batch([
+    db.prepare("UPDATE cws_billing_orders SET status=CASE WHEN paid_at IS NOT NULL OR status='paid' THEN 'paid' ELSE ? END,refunded_cents=MAX(refunded_cents,?),chargeback_cents=MAX(chargeback_cents,?),updated_at=? WHERE id=? AND company_id=? AND mode=? AND payment_id=? AND attempt_no=?")
+      .bind(status,refunded,chargedBack,now(),order.id,order.company_id,order.mode,payment.id,Number(order.attempt_no)||1),
+    db.prepare(`INSERT INTO cws_billing_events(company_id,order_id,event_type,metadata_json)
+      SELECT ?,?,'payment_verified',? WHERE EXISTS(SELECT 1 FROM cws_billing_orders WHERE id=? AND company_id=? AND mode=? AND payment_id=? AND attempt_no=?)`)
+      .bind(order.company_id,order.id,JSON.stringify({paymentId,status,mode:payment.mode,refundedCents:refunded,chargebackCents:chargedBack}),order.id,order.company_id,order.mode,payment.id,Number(order.attempt_no)||1)
   ]);
+  if(!Number(verified[0]?.meta?.changes??verified[0]?.changes))return reconcileArchivedPayment(db,await getCompanyOrder(db,order.company_id,order.id),payment);
   let fresh=await getCompanyOrder(db,order.company_id,order.id);
   if(paidStates.has(payment.status)){
     fresh=await settleEntitlements(db,fresh,payment);
     if(fresh.refunded_cents<fresh.total_cents&&!fresh.chargeback_cents&&order.sequence_type==='recurring')await db.prepare("UPDATE cws_billing_subscriptions SET status=CASE WHEN canceled_at IS NULL THEN 'active' ELSE 'canceled' END,access_until=CASE WHEN access_until IS NULL OR access_until<? THEN ? ELSE access_until END,updated_at=? WHERE provider_subscription_id=?").bind(fresh.access_until,fresh.access_until,now(),fresh.provider_subscription_id).run();
-    try{if(fresh.refunded_cents<fresh.total_cents&&!fresh.chargeback_cents)await createSubscriptionIfReady(db,env,fresh);}catch(error){
-      await db.prepare('UPDATE cws_billing_orders SET fulfillment_status=?,last_error_code=? WHERE id=?').bind(fresh.mode==='test'?'test_subscription_pending':'subscription_pending',error.code||'SUBSCRIPTION_PENDING',fresh.id).run();throw error;
+    try{if(fresh.refunded_cents<fresh.total_cents&&!fresh.chargeback_cents&&fresh.last_error_code!=='PREVIOUS_PAYMENT_REVIEW_REQUIRED')await createSubscriptionIfReady(db,env,fresh);}catch(error){
+      await db.prepare("UPDATE cws_billing_orders SET fulfillment_status=CASE WHEN last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED' THEN 'review_required' ELSE ? END,last_error_code=CASE WHEN last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED' THEN last_error_code ELSE ? END WHERE id=?").bind(fresh.mode==='test'?'test_subscription_pending':'subscription_pending',error.code||'SUBSCRIPTION_PENDING',fresh.id).run();throw error;
     }
   }else if(['failed','canceled','expired'].includes(payment.status)&&order.sequence_type==='recurring'){
     await db.prepare("UPDATE cws_billing_subscriptions SET status=CASE WHEN canceled_at IS NULL THEN 'past_due' ELSE 'canceled' END,updated_at=? WHERE provider_subscription_id=?").bind(now(),order.provider_subscription_id).run();
@@ -170,7 +196,7 @@ export async function orderStatus(scope,env,orderId,{refresh=true}={}){
     catch(error){refreshError={code:error.code||'PAYMENT_PROVIDER_UNAVAILABLE',message:error.message};order=await getCompanyOrder(scope.db,scope.tenantId,orderId);}
   }
   const invoice=await scope.db.prepare("SELECT id FROM cws_billing_invoices WHERE order_id=? AND company_id=? AND kind='invoice'").bind(order.id,scope.tenantId).first();
-  return{ok:true,order:{...orderView(order),invoiceId:invoice?.id||null},canRetry:['failed','canceled','expired'].includes(order.status),refreshError};
+  return{ok:true,order:{...orderView(order),billing:parseJson(order.billing_json),plan:parseJson(order.plan_snapshot_json),method:order.method,termsVersion:order.terms_version,invoiceId:invoice?.id||null},canRetry:orderView(order).resumable,refreshError};
 }
 export async function cancelSubscription(scope,env,body){
   if(body.action!=='cancel'||body.confirm!=='CANCEL_SUBSCRIPTION')throw httpError('Bevestig het stoppen van de automatische verlenging.',400,'CANCEL_CONFIRM_REQUIRED');
@@ -199,7 +225,23 @@ export async function billingOverview(scope,env){
   const orders=(await scope.db.prepare('SELECT * FROM cws_billing_orders WHERE company_id=? ORDER BY created_at DESC LIMIT 100').bind(scope.tenantId).all()).results||[];
   const invoices=(await scope.db.prepare('SELECT id,order_id,kind,mode,amount_cents,tax_cents,total_cents,issued_at FROM cws_billing_invoices WHERE company_id=? ORDER BY id DESC LIMIT 100').bind(scope.tenantId).all()).results||[];
   const sub=await scope.db.prepare("SELECT * FROM cws_billing_subscriptions WHERE company_id=? AND mode=? ORDER BY CASE WHEN canceled_at IS NULL THEN 0 ELSE 1 END,updated_at DESC,id DESC LIMIT 1").bind(scope.tenantId,mode).first();
-  return{ok:true,companyId:scope.tenantId,mode,subscription:sub?{id:sub.id,status:sub.status,planId:sub.plan_id,plan:parseJson(sub.plan_snapshot_json),accessUntil:sub.access_until,nextPaymentDate:sub.next_payment_date,canceledAt:sub.canceled_at}:null,
+  // Use immutable paid-order snapshots, never today's catalogue prices. Read the
+  // first order separately: it can be older than the 100 visible payment rows.
+  const first=sub?await scope.db.prepare('SELECT * FROM cws_billing_orders WHERE id=? AND company_id=? AND mode=?').bind(sub.first_order_id,scope.tenantId,mode).first():null;
+  const latest=await scope.db.prepare("SELECT * FROM cws_billing_orders WHERE company_id=? AND mode=? AND sequence_type IN('oneoff','first') AND status='paid' AND refunded_cents<total_cents AND chargeback_cents=0 ORDER BY paid_at DESC,created_at DESC,id DESC LIMIT 1").bind(scope.tenantId,mode).first();
+  const currentSub=Boolean(sub&&first&&(!sub.canceled_at&&!['canceled','completed'].includes(sub.status)||latest?.id===first.id));
+  const agreementOrder=currentSub?first:latest;
+  const agreementPlan=agreementOrder?parseJson(agreementOrder.plan_snapshot_json):null;
+  const recurring=agreementOrder?.sequence_type==='first'&&agreementPlan?.paymentType==='recurring';
+  const agreementSub=recurring&&sub?.first_order_id===agreementOrder.id?sub:null;
+  const stopped=Boolean(agreementSub?.canceled_at||['canceled','completed'].includes(agreementSub?.status));
+  const paymentAgreement=agreementOrder?{type:recurring?'recurring':'oneoff',mode:agreementOrder.mode,sourceOrderId:agreementOrder.id,planName:agreementPlan.name,
+    interval:agreementPlan.interval,amountCents:agreementOrder.amount_cents,taxCents:agreementOrder.tax_cents,totalCents:agreementOrder.total_cents,currency:agreementOrder.currency,
+    method:recurring&&agreementOrder.method==='ideal'?'directdebit':agreementOrder.method,status:recurring?(stopped?'canceled':agreementSub?.status||'pending'):agreementOrder.status,
+    nextPaymentDate:recurring&&!stopped?agreementSub?.next_payment_date||null:null,accessUntil:agreementSub?.access_until||agreementOrder.access_until,
+    consent:recurring&&agreementOrder.consent_at&&agreementOrder.terms_version?{acceptedAt:agreementOrder.consent_at,termsVersion:agreementOrder.terms_version,acceptedBy:agreementOrder.created_by}:null,
+    mandateId:recurring?agreementSub?.mandate_id||null:null}:null;
+  return{ok:true,companyId:scope.tenantId,mode,paymentAgreement,subscription:sub?{id:sub.id,status:sub.status,planId:sub.plan_id,plan:parseJson(sub.plan_snapshot_json),accessUntil:sub.access_until,nextPaymentDate:sub.next_payment_date,canceledAt:sub.canceled_at}:null,
     orders:orders.map(orderView),invoices:invoices.map(i=>({id:i.id,orderId:i.order_id,kind:i.kind,mode:i.mode,amountCents:i.amount_cents,taxCents:i.tax_cents,totalCents:i.total_cents,issuedAt:i.issued_at,downloadUrl:`/api/billing/invoice?id=${i.id}`})),
     billingStatus:scope.company.billing_status||'manual',accessUntil:scope.company.billing_access_until||null,planKey:scope.company.plan_key||null};
 }

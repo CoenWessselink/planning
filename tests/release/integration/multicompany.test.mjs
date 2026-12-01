@@ -364,7 +364,9 @@ test('additive company migration preserves existing chunked planning and legacy 
   await writeStateCAS(db,{state,baseVersion:1,email:'legacy-owner@example.test'});
   const tables=['app_state','app_state_chunks','app_state_commits','app_users','app_revisions','audit_log'];
   const snapshot=()=>Object.fromEntries(tables.map(name=>[name,JSON.stringify(db.sqlite.prepare('SELECT * FROM '+name).all())]));
-  const before=snapshot();db.sqlite.exec(fs.readFileSync('migrations/0005_multicompany.sql','utf8'));assert.deepEqual(snapshot(),before);
+  const before=snapshot();
+  for(const name of fs.readdirSync('migrations').filter(x=>/^\d+.*\.sql$/.test(x)&&Number(x.slice(0,4))>=5).sort())db.sqlite.exec(fs.readFileSync('migrations/'+name,'utf8'));
+  assert.deepEqual(snapshot(),before);
   const response=await stateApi.onRequestGet(ctx(db,'/api/state',{companyId:'internal',email:'legacy-planner@example.test'}));assert.equal(response.status,200);
   const payload=await jsonBody(response);assert.equal(payload.tenantId,'internal');assert.equal(payload.version,2);assert.equal(JSON.parse(payload.stateJson).settings.datasets.historical.length,960000);
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id='internal'").first()).n,2);

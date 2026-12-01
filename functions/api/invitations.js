@@ -4,13 +4,13 @@ import { sha256Hex } from './_state_storage.js';
 import { identityContext,requireCompanyContext,scopedDatabase,companyCookie,memberError,companyView } from './_tenancy.js';
 import { validateMember } from './users.js';
 const DAYS=7;
-function invitationView(row){return {id:row.id,email:row.email,displayName:row.display_name,role:row.role,departmentIds:JSON.parse(row.department_ids_json||'[]'),status:row.status,deliveryStatus:row.delivery_status,expiresAt:row.expires_at,createdAt:row.created_at,acceptedAt:row.accepted_at};}
+function invitationView(row){return {id:row.id,email:row.email,displayName:row.display_name,role:row.role,departmentIds:JSON.parse(row.department_ids_json||'[]'),status:row.status,deliveryStatus:row.delivery_status,expiresAt:row.expires_at,createdAt:row.created_at,acceptedAt:row.accepted_at,personalMessage:row.personal_message||'',initialOwner:Boolean(Number(row.initial_owner))};}
 function escapeHtml(text){return String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function sendInvitation(context,invite,company,url){
   const key=String(context.env?.RESEND_API_KEY||''),from=String(context.env?.CWS_MAIL_FROM||'');
   if(!key||!from)return {status:'not_configured',id:null};
   try {
-    const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':`cws-invitation-${invite.id}`},body:JSON.stringify({from,to:[invite.email],subject:`Uitnodiging voor ${company.name} in CWS Planning`,text:`U bent uitgenodigd voor ${company.name}. Open ${url} en log in met ${invite.email}. De uitnodiging is zeven dagen geldig.`,html:`<p>U bent uitgenodigd voor <strong>${escapeHtml(company.name)}</strong>.</p><p><a href="${escapeHtml(url)}">Uitnodiging openen</a></p><p>Log in met ${escapeHtml(invite.email)}. De uitnodiging is zeven dagen geldig.</p>`}),signal:AbortSignal.timeout(15000)});
+    const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':`cws-invitation-${invite.id}`},body:JSON.stringify({from,to:[invite.email],subject:`Uitnodiging voor ${company.name} in CWS Planning`,text:`${invite.personalMessage?invite.personalMessage+'\n\n':''}U bent uitgenodigd voor ${company.name}. Open ${url} en log in met ${invite.email}. De uitnodiging is zeven dagen geldig.`,html:`${invite.personalMessage?'<p>'+escapeHtml(invite.personalMessage).replace(/\n/g,'<br>')+'</p>':''}<p>U bent uitgenodigd voor <strong>${escapeHtml(company.name)}</strong>.</p><p><a href="${escapeHtml(url)}">Uitnodiging openen</a></p><p>Log in met ${escapeHtml(invite.email)}. De uitnodiging is zeven dagen geldig.</p>`}),signal:AbortSignal.timeout(15000)});
     const result=await response.json().catch(()=>({}));
     return response.ok&&result.id?{status:'sent',id:String(result.id).slice(0,200)}:{status:'failed',id:null};
   }catch{return {status:'failed',id:null};}
@@ -36,7 +36,7 @@ async function accept(context,body){
   if(!invitation)throw httpError('Uitnodiging niet gevonden voor dit e-mailadres.',404,'INVITATION_NOT_FOUND');
   if(invitation.status!=='pending'||invitation.expires_at<=now)throw httpError('Deze uitnodiging is gebruikt, ingetrokken of verlopen.',410,'INVITATION_EXPIRED');
   const company=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(invitation.company_id).first();
-  if(company.status!=='active')throw httpError('Deze bedrijfsomgeving is nog niet actief.',403,'COMPANY_NOT_ACTIVE');
+  if(company.status!=='active'&&!(Number(invitation.initial_owner)&&company.status==='pending'))throw httpError('Deze bedrijfsomgeving is nog niet actief.',403,'COMPANY_NOT_ACTIVE');
   const scoped=scopedDatabase(db,company.id);
   const u=await validateMember(scoped,{email:identity.email,displayName:invitation.display_name,role:invitation.role,departmentIds:JSON.parse(invitation.department_ids_json),active:true});
   const gate="EXISTS(SELECT 1 FROM cws_invitations WHERE id=? AND token_hash=? AND status='pending' AND expires_at>?)";
@@ -70,9 +70,10 @@ export async function onRequestPost(context){
     if(body.action==='resend'){
       const previous=await db.prepare("SELECT * FROM cws_invitations WHERE id=? AND company_id=? AND status='pending'").bind(String(body.id||''),tenantId).first();
       if(!previous)throw httpError('Openstaande uitnodiging niet gevonden.',404,'INVITATION_NOT_FOUND');
-      input={email:previous.email,displayName:previous.display_name,role:previous.role,departmentIds:JSON.parse(previous.department_ids_json)};
+      input={email:previous.email,displayName:previous.display_name,role:previous.role,departmentIds:JSON.parse(previous.department_ids_json),personalMessage:previous.personal_message||''};
     }else if(body.action&&body.action!=='create')throw httpError('Onbekende uitnodigingshandeling.',400,'ACTION_INVALID');
     const u=await validateMember(db,input);
+    const personalMessage=cleanString(input.personalMessage||'',{max:2000,field:'Persoonlijk bericht'});
     const existing=await db.prepare('SELECT active FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(tenantId,u.email).first();
     if(company.seat_limit!==null&&!Number(existing?.active)){
       const count=await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(tenantId).first();
@@ -82,11 +83,11 @@ export async function onRequestPost(context){
     const expires=new Date(Date.now()+DAYS*86400000).toISOString();
     await db.batch([
       db.prepare("UPDATE cws_invitations SET status='revoked' WHERE company_id=? AND lower(email)=lower(?) AND status='pending'").bind(tenantId,u.email),
-      db.prepare('INSERT INTO cws_invitations(id,company_id,email,display_name,role,department_ids_json,token_hash,expires_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,tenantId,u.email,u.displayName,u.role,JSON.stringify(u.departmentIds),hash,expires,identity.email)
+      db.prepare('INSERT INTO cws_invitations(id,company_id,email,display_name,role,department_ids_json,token_hash,expires_at,created_by,personal_message) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,tenantId,u.email,u.displayName,u.role,JSON.stringify(u.departmentIds),hash,expires,identity.email,personalMessage)
     ]);
     const configuredOrigin=String(context.env?.CWS_APP_ORIGIN||context.env?.CWS_APP_URL||new URL(context.request.url).origin).replace(/\/$/,'');
     const url=new URL('/uitnodiging/',configuredOrigin);url.searchParams.set('token',token);
-    const delivery=await sendInvitation(context,{id,email:u.email},company,url.href);
+    const delivery=await sendInvitation(context,{id,email:u.email,personalMessage},company,url.href);
     await db.prepare('UPDATE cws_invitations SET delivery_status=?,provider_message_id=? WHERE id=? AND company_id=?').bind(delivery.status,delivery.id,id,tenantId).run();
     await writeAudit(db,identity.email,'invitation_created',{targetEmail:u.email,role:u.role,deliveryStatus:delivery.status},'invitation',id);
     const row=await db.prepare('SELECT * FROM cws_invitations WHERE id=? AND company_id=?').bind(id,tenantId).first();

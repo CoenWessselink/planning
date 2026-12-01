@@ -15,6 +15,7 @@ import { onRequestPut as settings } from '../../../functions/api/billing/setting
 import { onRequestGet as overview } from '../../../functions/api/billing/overview.js';
 import { onRequestPost as reconcile } from '../../../functions/api/billing/reconcile.js';
 import { onRequestGet as adminGet, onRequestPost as adminPost } from '../../../functions/api/billing/admin.js';
+import { onRequestGet as profileGet, onRequestPut as profilePut } from '../../../functions/api/billing/profile.js';
 
 const runtime=(mode='live')=>({MOLLIE_API_KEY:mode+'_123456789012345678901234567890',CWS_BILLING_WEBHOOK_SECRET:'fixture-secret-at-least-thirty-two-characters',CWS_PUBLIC_URL:'https://public.example.test',CWS_APP_URL:'https://app.example.test',CWS_BILLING_LIVE_ENABLED:'true',CWS_PLATFORM_ADMIN_EMAILS:'admin@example.test'});
 const approvedConfig={enabled:true,approved:true,currency:'EUR',taxRateBps:2100,termsVersion:'2026-12-test',seller:{legalName:'Testverkoper BV',addressLine:'Teststraat 1',postalCode:'1000 AA',city:'Teststad',country:'NL',email:'billing@example.test',vatId:'NL123456789B01',registrationId:'12345678'},plans:[
@@ -266,4 +267,179 @@ test('annual recurring configuration is rejected and an inconsistent stored inte
   await f.db.prepare('UPDATE cws_billing_orders SET plan_snapshot_json=? WHERE id=?').bind(JSON.stringify(snapshot),b.data.orderId).run();
   const notification=await f.notify(p.id);assert.equal(notification.status,409);assert.equal((await jsonBody(notification)).code,'SUBSCRIPTION_INTERVAL_REVIEW_REQUIRED');assert.equal(f.provider.subscriptions.size,0);
   assert.equal(f.provider.calls.filter(c=>c.method==='POST'&&c.path.endsWith('/subscriptions')).length,0);
+});
+
+test('R06 failed checkout resumes the same order with complete address and retained payment history',async t=>{
+  const f=await fixture(t);const first=await f.begin();const old=f.provider.payments.values().next().value;
+  old.status='failed';assert.equal((await f.notify(old.id)).status,200);
+  const status=await jsonBody(await getStatus(f.ctx('/api/billing/status?orderId='+first.data.orderId)));
+  assert.deepEqual(status.order.billing,normalizeFixtureAddress(f.body().billing));assert.equal(status.order.resumable,true);assert.equal(status.order.plan.id,'test-year');
+  const resumed=await f.begin({resumeOrderId:first.data.orderId,idempotencyKey:'resume-fixture-000001'});
+  assert.equal(resumed.response.status,200,JSON.stringify(resumed.data));assert.equal(resumed.data.orderId,first.data.orderId);assert.equal(f.provider.payments.size,2);
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_billing_orders').first()).n,1);
+  const previous=await f.db.prepare('SELECT * FROM cws_billing_attempts WHERE order_id=?').bind(first.data.orderId).first();
+  assert.equal(previous.payment_id,old.id);assert.equal(previous.status,'failed');assert.equal(previous.attempt_no,1);
+  const replay=await f.begin({resumeOrderId:first.data.orderId,idempotencyKey:'resume-fixture-000001'});assert.equal(replay.response.status,200);assert.equal(f.provider.payments.size,2);
+  assert.equal((await f.notify(old.id)).status,200);
+  assert.equal((await f.db.prepare('SELECT status,attempt_no FROM cws_billing_orders').first()).status,'open');
+  const paid=await f.markPaid(first.data.orderId);assert.equal((await f.notify(paid.id)).status,200);
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_billing_invoices').first()).n,1);
+});
+
+function normalizeFixtureAddress(billing){return{...billing,vatId:billing.vatId||'',registrationId:billing.registrationId||''};}
+
+test('R06 repeated resume action never retries again after immediate provider failure',async t=>{
+  const f=await fixture(t);const first=await f.begin();f.provider.payments.values().next().value.status='canceled';
+  const request={resumeOrderId:first.data.orderId,idempotencyKey:'resume-fixture-000002'};
+  assert.equal((await f.begin(request)).response.status,200);
+  const row=await f.db.prepare('SELECT payment_id FROM cws_billing_orders').first();f.provider.payments.get(row.payment_id).status='failed';await f.notify(row.payment_id);
+  assert.equal((await f.begin(request)).response.status,200);assert.equal(f.provider.payments.size,2);
+  assert.equal((await f.begin({...request,idempotencyKey:'resume-fixture-000003'})).response.status,200);assert.equal(f.provider.payments.size,3);
+});
+
+test('R06 active or paid checkout is not duplicated and another company cannot resume it',async t=>{
+  const f=await fixture(t);const first=await f.begin();const request={resumeOrderId:first.data.orderId,idempotencyKey:'resume-fixture-000004'};
+  assert.equal((await f.begin(request)).response.status,200);assert.equal(f.provider.payments.size,1);
+  const other=await f.begin(request,{company:'company_b'});assert.equal(other.response.status,404);
+  await f.markPaid(first.data.orderId);assert.equal((await f.begin(request)).response.status,200);assert.equal(f.provider.payments.size,1);
+});
+
+test('R06 retry refuses changed prices and uncertain provider status before creating a payment',async t=>{
+  const f=await fixture(t);const first=await f.begin();const payment=f.provider.payments.values().next().value;payment.status='expired';
+  await f.db.prepare("UPDATE cws_billing_plans SET amount_cents=99900 WHERE id='test-year'").run();
+  const retry=await f.begin({resumeOrderId:first.data.orderId,idempotencyKey:'resume-fixture-000005'});
+  assert.equal(retry.response.status,409);assert.equal(retry.data.code,'ORDER_PRICE_CHANGED');assert.equal(f.provider.payments.size,1);
+  assert.equal((await f.db.prepare('SELECT attempt_no FROM cws_billing_orders').first()).attempt_no,1);
+});
+
+test('R06 delayed archived callback cannot corrupt the current order or fulfill it twice',async t=>{
+  const f=await fixture(t);const first=await f.begin();const old=f.provider.payments.values().next().value;old.status='failed';
+  await f.begin({resumeOrderId:first.data.orderId,idempotencyKey:'resume-fixture-000006'});
+  old.status='paid';old.paidAt='2026-12-01T10:00:00Z';const callback=await f.notify(old.id);
+  assert.equal(callback.status,409);assert.equal((await jsonBody(callback)).code,'PREVIOUS_PAYMENT_REVIEW_REQUIRED');
+  assert.equal((await f.db.prepare('SELECT status FROM cws_billing_orders').first()).status,'open');
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_billing_invoices').first()).n,0);
+});
+
+test('R06 billing profile changes future invoices only and remains company/admin scoped',async t=>{
+  const f=await fixture(t);const first=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});const p=await f.markPaid(first.data.orderId);await f.notify(p.id);
+  const original=await f.db.prepare('SELECT snapshot_json FROM cws_billing_invoices').first();
+  const billing={...f.body().billing,addressLine:'Nieuwe straat 9',city:'Nieuwe plaats'};
+  const changed=await profilePut(f.ctx('/api/billing/profile',{method:'PUT',body:{billing}}));assert.equal(changed.status,200,await changed.text());
+  assert.equal((await jsonBody(await profileGet(f.ctx('/api/billing/profile')))).billing.city,'Nieuwe plaats');
+  assert.equal((await f.db.prepare('SELECT snapshot_json FROM cws_billing_invoices').first()).snapshot_json,original.snapshot_json);
+  assert.equal(JSON.parse((await f.db.prepare('SELECT billing_json FROM cws_billing_subscriptions').first()).billing_json).city,'Nieuwe plaats');
+  assert.notEqual((await jsonBody(await profileGet(f.ctx('/api/billing/profile',{company:'company_b'})))).billing.city,'Nieuwe plaats');
+  await f.db.prepare("INSERT INTO cws_memberships(company_id,email,role,active) VALUES('company_a','reader@example.test','viewer',1)").run();
+  assert.equal((await profilePut(f.ctx('/api/billing/profile',{email:'reader@example.test',method:'PUT',body:{billing}}))).status,403);
+});
+
+test('R06 callback read before resume cannot overwrite the next attempt after its guarded write',async t=>{
+  const f=await fixture(t),first=await f.begin(),old=f.provider.payments.values().next().value;
+  old.status='failed';await f.notify(old.id);
+  const originalBatch=f.db.batch.bind(f.db);
+  let release,entered,intercept=true;
+  const gate=new Promise(resolve=>{release=resolve;}),waiting=new Promise(resolve=>{entered=resolve;});
+  f.db.batch=async statements=>{
+    if(intercept&&statements[0]?.sql.includes('UPDATE cws_billing_orders SET status=CASE')){intercept=false;entered();await gate;}
+    return originalBatch(statements);
+  };
+  const delayed=f.notify(old.id);await waiting;
+  const resumed=await f.begin({resumeOrderId:first.data.orderId,idempotencyKey:'resume-race-00000001'});
+  assert.equal(resumed.response.status,200,JSON.stringify(resumed.data));
+  const currentBefore=await f.db.prepare('SELECT * FROM cws_billing_orders').first();assert.notEqual(currentBefore.payment_id,old.id);assert.equal(currentBefore.attempt_no,2);assert.equal(currentBefore.status,'open');
+  release();assert.equal((await delayed).status,200);
+  const current=await f.db.prepare('SELECT * FROM cws_billing_orders').first();
+  assert.equal(current.payment_id,currentBefore.payment_id);assert.equal(current.status,'open');assert.equal(current.attempt_no,2);assert.equal(current.paid_at,null);
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_billing_invoices').first()).n,0);
+});
+
+test('R06 webhook winning the creation response preserves paid state and never returns its old checkout URL',async t=>{
+  const f=await fixture(t),providerFetch=globalThis.fetch;let intercepted=false;
+  globalThis.fetch=async(input,init={})=>{
+    const response=await providerFetch(input,init);
+    if(!intercepted&&init.method==='POST'&&new URL(input).pathname==='/v2/payments'){
+      intercepted=true;const snapshot=await response.clone().json(),payment=f.provider.payments.get(snapshot.id);
+      payment.status='paid';payment.paidAt='2026-12-01T10:00:00.000Z';
+      const callback=await f.notify(payment.id);assert.equal(callback.status,200,await callback.clone().text());
+    }
+    return response;
+  };
+  const created=await f.begin();assert.equal(created.response.status,200,JSON.stringify(created.data));assert.equal(created.data.status,'paid');assert.equal(created.data.checkoutUrl,null);
+  const order=await f.db.prepare('SELECT * FROM cws_billing_orders').first();assert.equal(order.status,'paid');assert.equal(order.paid_at,'2026-12-01T10:00:00.000Z');
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_billing_invoices').first()).n,1);
+  assert.equal(f.provider.payments.size,1);
+});
+
+test('R06 stale open callback between verified paid state and entitlement settlement cannot downgrade the payment',async t=>{
+  const f=await fixture(t),first=await f.begin(),payment=f.provider.payments.values().next().value;
+  const providerFetch=globalThis.fetch,originalBatch=f.db.batch.bind(f.db);
+  let releaseOpen,sawOpen,releasePaid,sawPaid,holdOpen=true,holdPaid=true;
+  const openGate=new Promise(resolve=>{releaseOpen=resolve;}),openSeen=new Promise(resolve=>{sawOpen=resolve;});
+  const paidGate=new Promise(resolve=>{releasePaid=resolve;}),paidSeen=new Promise(resolve=>{sawPaid=resolve;});
+  globalThis.fetch=async(input,init={})=>{
+    const response=await providerFetch(input,init);
+    if(holdOpen&&new URL(input).pathname==='/v2/payments/'+payment.id){holdOpen=false;sawOpen();await openGate;}
+    return response;
+  };
+  const stale=f.notify(payment.id);await openSeen;
+  f.db.batch=async statements=>{
+    const result=await originalBatch(statements);
+    if(holdPaid&&statements[0]?.sql.includes('UPDATE cws_billing_orders SET status=CASE')&&statements[0].values[0]==='paid'){holdPaid=false;sawPaid();await paidGate;}
+    return result;
+  };
+  await f.markPaid(first.data.orderId);const paid=f.notify(payment.id);await paidSeen;
+  releaseOpen();assert.equal((await stale).status,200);
+  assert.equal((await f.db.prepare('SELECT status,paid_at FROM cws_billing_orders').first()).status,'paid');
+  releasePaid();assert.equal((await paid).status,200);
+  const order=await f.db.prepare('SELECT * FROM cws_billing_orders').first();assert.equal(order.status,'paid');assert.ok(order.paid_at);assert.ok(order.access_until);
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_billing_invoices').first()).n,1);
+});
+
+test('R06 unexpected archived payment remains under review through current settlement and blocks another checkout',async t=>{
+  const f=await fixture(t),first=await f.begin(),old=f.provider.payments.values().next().value;old.status='failed';
+  await f.begin({resumeOrderId:first.data.orderId,idempotencyKey:'resume-sticky-0000001'});
+  old.status='paid';old.paidAt='2026-12-01T10:00:00.000Z';assert.equal((await f.notify(old.id)).status,409);
+  const active=await f.db.prepare('SELECT * FROM cws_billing_orders').first();
+  const status=await jsonBody(await getStatus(f.ctx('/api/billing/status?orderId='+active.id)));assert.equal(status.order.lastErrorCode,'PREVIOUS_PAYMENT_REVIEW_REQUIRED');assert.equal(status.order.checkoutUrl,null);assert.equal(status.order.resumable,false);
+  await f.markPaid(active.id);assert.equal((await f.notify(active.payment_id)).status,200);
+  const settled=await f.db.prepare('SELECT * FROM cws_billing_orders').first();assert.equal(settled.last_error_code,'PREVIOUS_PAYMENT_REVIEW_REQUIRED');assert.equal(settled.fulfillment_status,'review_required');
+  const again=await f.begin({resumeOrderId:first.data.orderId,idempotencyKey:'resume-sticky-0000002'});assert.equal(again.response.status,409);assert.equal(again.data.code,'PREVIOUS_PAYMENT_REVIEW_REQUIRED');assert.equal(f.provider.payments.size,2);
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_billing_invoices').first()).n,1);
+});
+
+test('R06 C09 one-off agreement keeps the paid price, has no recurring consent and stays within company and mode',async t=>{
+  const f=await fixture(t);assert.equal((await jsonBody(await overview(f.ctx('/api/billing/overview')))).paymentAgreement,null);
+  const b=await f.begin(),p=await f.markPaid(b.data.orderId);assert.equal((await f.notify(p.id)).status,200);
+  await f.db.prepare("UPDATE cws_billing_plans SET amount_cents=500 WHERE id='test-year'").run();
+  const calls=f.provider.calls.length,read=await jsonBody(await overview(f.ctx('/api/billing/overview'))),a=read.paymentAgreement;
+  assert.equal(a.type,'oneoff');assert.equal(a.interval,'year');assert.equal(a.totalCents,119790);assert.equal(a.amountCents,99000);assert.equal(a.taxCents,20790);
+  assert.equal(a.sourceOrderId,b.data.orderId);assert.equal(a.method,'wero');assert.equal(a.nextPaymentDate,null);assert.equal(a.consent,null);assert.equal(a.mandateId,null);
+  assert.equal((await jsonBody(await overview(f.ctx('/api/billing/overview',{company:'company_b'})))).paymentAgreement,null);
+  const testContext=f.ctx('/api/billing/overview');testContext.env={...testContext.env,...runtime('test')};assert.equal((await jsonBody(await overview(testContext))).paymentAgreement,null);
+  assert.equal(f.provider.calls.length,calls,'Overview must read stored data without claiming provider verification');
+});
+
+test('R06 C09 monthly agreement reads original consent and mandate even when the first order is outside payment pagination',async t=>{
+  const f=await fixture(t),b=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true}),p=await f.markPaid(b.data.orderId);assert.equal((await f.notify(p.id)).status,200);
+  const first=await f.db.prepare('SELECT * FROM cws_billing_orders WHERE id=?').bind(b.data.orderId).first();
+  await f.db.prepare("UPDATE cws_billing_orders SET created_at='2020-01-01' WHERE id=?").bind(first.id).run();
+  for(let i=0;i<101;i++)await f.db.prepare(`INSERT INTO cws_billing_orders(id,company_id,created_by,plan_id,plan_snapshot_json,seller_snapshot_json,billing_json,currency,amount_cents,tax_cents,total_cents,tax_rate_bps,mode,request_key,request_fingerprint,method,sequence_type,terms_version,consent_at,status)
+    SELECT ?,company_id,created_by,plan_id,plan_snapshot_json,seller_snapshot_json,billing_json,currency,amount_cents,tax_cents,total_cents,tax_rate_bps,mode,?,request_fingerprint,method,'recurring',terms_version,consent_at,'failed' FROM cws_billing_orders WHERE id=?`).bind('history-'+i,'history-'+i,first.id).run();
+  const before=JSON.stringify((await f.db.prepare('SELECT * FROM cws_billing_subscriptions').all()).results),calls=f.provider.calls.length;
+  const read=await jsonBody(await overview(f.ctx('/api/billing/overview'))),a=read.paymentAgreement;
+  assert.equal(read.orders.length,100);assert.ok(!read.orders.some(o=>o.id===first.id));
+  assert.equal(a.type,'recurring');assert.equal(a.interval,'month');assert.equal(a.method,'directdebit');assert.equal(a.totalCents,11979);assert.equal(a.nextPaymentDate,'2027-01-01');assert.equal(a.mandateId,'mdt_valid12345');
+  assert.deepEqual(a.consent,{acceptedAt:first.consent_at,termsVersion:first.terms_version,acceptedBy:first.created_by});
+  assert.equal(f.provider.calls.length,calls);assert.equal(JSON.stringify((await f.db.prepare('SELECT * FROM cws_billing_subscriptions').all()).results),before);
+  await f.db.prepare('UPDATE cws_billing_subscriptions SET mandate_id=NULL,next_payment_date=NULL').run();
+  const pending=(await jsonBody(await overview(f.ctx('/api/billing/overview')))).paymentAgreement;assert.equal(pending.mandateId,null);assert.equal(pending.nextPaymentDate,null);assert.deepEqual(pending.consent,a.consent);
+});
+
+test('R06 C09 cancellation suppresses the old collection date and a later annual payment becomes the current agreement',async t=>{
+  const f=await fixture(t),b=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true}),p=await f.markPaid(b.data.orderId);assert.equal((await f.notify(p.id)).status,200);
+  assert.equal((await cancel(f.ctx('/api/billing/subscription',{method:'POST',body:{action:'cancel',confirm:'CANCEL_SUBSCRIPTION'}}))).status,200);
+  const canceled=(await jsonBody(await overview(f.ctx('/api/billing/overview')))).paymentAgreement;assert.equal(canceled.status,'canceled');assert.equal(canceled.nextPaymentDate,null);assert.equal(canceled.mandateId,'mdt_valid12345');
+  const year=await f.begin({idempotencyKey:'annual-after-month-0001'});assert.equal(year.response.status,200,JSON.stringify(year.data));const annual=await f.markPaid(year.data.orderId,'2027-01-02T10:00:00.000Z');assert.equal((await f.notify(annual.id)).status,200);
+  const a=(await jsonBody(await overview(f.ctx('/api/billing/overview')))).paymentAgreement;assert.equal(a.type,'oneoff');assert.equal(a.sourceOrderId,year.data.orderId);assert.equal(a.planName,'Test jaarpakket');assert.equal(a.consent,null);assert.equal(a.mandateId,null);
 });

@@ -4,6 +4,13 @@ const CWS_GlobalSearch = (() => {
   let lastResults = [];
   let returnFocus = null;
   let bound = false;
+  let documentResults = [];
+  let documentQuery = '';
+  let documentCompany = '';
+  let documentStatus = '';
+  let documentSearchId = 0;
+  let documentTimer = null;
+  let documentRequest = null;
   const keyboardDocuments = new WeakSet();
 
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
@@ -20,6 +27,8 @@ const CWS_GlobalSearch = (() => {
   };
 
   const text = (...parts) => parts.flat().filter(Boolean).join(" ").toLowerCase();
+  const companyKey = () => window.CWSCompany?.get?.()?.companyId || '';
+  const companyLabel = () => window.CWSCompany?.companyName?.() || window.CWSCompany?.get?.()?.company?.name || window.CWS?.getCompanyName?.() || 'Actieve bedrijfsomgeving';
   const includesAll = (haystack, query) => {
     const q = String(query || "").trim().toLowerCase();
     if(!q) return true;
@@ -129,16 +138,51 @@ const CWS_GlobalSearch = (() => {
       }
     });
 
+    if(documentCompany === companyKey() && documentQuery === String(query || '').trim()) {
+      for(const file of documentResults) results.push({
+        type:'document',label:file.name,
+        meta:[file.projectLabel || file.projectId || 'Bedrijfsdocument',file.revision && 'Revisie '+file.revision,file.type?.toUpperCase(),'Document'].filter(Boolean).join(' | '),
+        projectId:file.projectId || '',documentId:file.id,companyId:documentCompany,defaultModule:'documenten',score:80
+      });
+    }
+
     const seen = new Set();
     return results
       .sort((a,b) => b.score - a.score || String(a.label).localeCompare(String(b.label)))
       .filter(result => {
-        const key = `${result.type}|${result.projectId||""}|${result.taskId||""}|${result.resourceId||""}|${result.dept||""}|${result.weekLabel||""}`;
+        const key = `${result.type}|${result.projectId||""}|${result.taskId||""}|${result.resourceId||""}|${result.dept||""}|${result.weekLabel||""}|${result.documentId||""}`;
         if(seen.has(key)) return false;
         seen.add(key);
         return true;
       })
       .slice(0, MAX_RESULTS);
+  }
+
+  async function searchDocuments(query) {
+    const q=String(query||'').trim(),company=companyKey(),searchId=++documentSearchId;
+    documentRequest?.abort();documentResults=[];documentQuery=q;documentCompany=company;
+    if(!company||q.length<2){documentStatus=q.length<2?'Documenten worden vanaf twee tekens doorzocht.':'';render();return [];}
+    documentStatus='Documenten doorzoeken…';render();
+    const controller=new AbortController();documentRequest=controller;
+    try{
+      const request=window.CWSCompany?.fetch || window.fetch.bind(window);
+      const response=await request('/api/files?q='+encodeURIComponent(q)+'&limit=30',{headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal});
+      if(!response.ok)throw new Error('Bestanden niet bereikbaar');
+      const payload=await response.json();
+      if(searchId!==documentSearchId||company!==companyKey())return [];
+      if(payload.companyId!==company)throw new Error('Bedrijfscontext gewijzigd');
+      documentResults=(payload.files||[]).filter(file=>file&&typeof file.id==='string'&&typeof file.name==='string');
+      documentStatus=payload.hasMore?'Meer documenten gevonden. Verfijn je zoekterm of open Bestanden.':`${documentResults.length} documenten gevonden in ${companyLabel()}.`;
+      render();return documentResults;
+    }catch(error){
+      if(searchId!==documentSearchId||error.name==='AbortError')return [];
+      documentResults=[];documentStatus='Documenten konden niet worden doorzocht. Probeer opnieuw of open Bestanden.';render();return [];
+    }
+  }
+  function scheduleDocumentSearch(query){
+    clearTimeout(documentTimer);documentRequest?.abort();documentSearchId++;
+    documentResults=[];documentQuery=String(query||'').trim();documentCompany=companyKey();documentStatus=documentQuery.length>=2?'Documenten doorzoeken…':'Documenten worden vanaf twee tekens doorzocht.';
+    documentTimer=setTimeout(()=>searchDocuments(query),180);
   }
 
   function ensureModal(){
@@ -153,13 +197,15 @@ const CWS_GlobalSearch = (() => {
         <div class="global-search-head">
           <div>
             <b id="globalSearchTitle">Zoeken</b>
-            <span>Ctrl+K zoekt in projecten, taken, werknemers, afdelingen en weken.</span>
+            <span id="globalSearchCompany"></span>
+            <span>Ctrl+K zoekt in projecten, taken, werknemers, afdelingen, weken en documenten.</span>
           </div>
           <button type="button" class="global-search-close" aria-label="Zoeken sluiten">X</button>
         </div>
-        <input id="globalSearchInput" class="global-search-input" type="search" role="combobox" aria-label="Globale zoekterm" aria-controls="globalSearchResults" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Zoek projectnummer, opdrachtgever, taak, werknemer, afdeling of week...">
+        <input id="globalSearchInput" class="global-search-input" type="search" role="combobox" aria-label="Globale zoekterm" aria-controls="globalSearchResults" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Zoek project, taak, werknemer, afdeling, week of document...">
         <div id="globalSearchResults" class="global-search-results" role="listbox"></div>
-        <div class="global-search-foot">Pijlen kiezen een resultaat; Enter opent het. De knoppen openen direct Project, Gantt, Resource, Capaciteit of Project 360.</div>
+        <div id="globalSearchDocuments" class="global-search-foot" role="status" aria-live="polite"></div>
+        <div class="global-search-foot">Pijlen kiezen een resultaat; Enter opent het. De knoppen openen direct Project, Gantt, Resource, Capaciteit, Project 360 of Bestanden.</div>
       </div>`;
     document.body.appendChild(el);
     el.addEventListener("click", event => {
@@ -170,7 +216,7 @@ const CWS_GlobalSearch = (() => {
         if(result) navigate(result, action.dataset.globalSearchAction);
       }
     });
-    el.querySelector("#globalSearchInput")?.addEventListener("input",()=>{activeIndex=0;render();});
+    el.querySelector("#globalSearchInput")?.addEventListener("input",event=>{activeIndex=0;scheduleDocumentSearch(event.target.value);render();});
     el.querySelector("#globalSearchInput")?.addEventListener("keydown", event => {
       if(event.key === "ArrowDown"){ event.preventDefault(); activeIndex = Math.min(lastResults.length - 1, activeIndex + 1); render();document.getElementById(`globalSearchResult-${activeIndex}`)?.scrollIntoView({block:"nearest"}); }
       if(event.key === "ArrowUp"){ event.preventDefault(); activeIndex = Math.max(0, activeIndex - 1); render();document.getElementById(`globalSearchResult-${activeIndex}`)?.scrollIntoView({block:"nearest"}); }
@@ -184,17 +230,20 @@ const CWS_GlobalSearch = (() => {
     const input = document.getElementById("globalSearchInput");
     const out = document.getElementById("globalSearchResults");
     if(!input || !out) return;
+    const companyNode=document.getElementById('globalSearchCompany'),documentsNode=document.getElementById('globalSearchDocuments');
+    if(companyNode)companyNode.textContent='Je doorzoekt: '+companyLabel();
+    if(documentsNode)documentsNode.textContent=documentStatus;
     lastResults = buildResults(input.value);
     activeIndex = Math.max(0, Math.min(activeIndex, Math.max(0, lastResults.length - 1)));
     if(!lastResults.length){
       input.removeAttribute("aria-activedescendant");
-      out.innerHTML = `<div class="global-search-empty">Geen resultaten. Zoek op projectnummer, projectnaam, opdrachtgever, taaknaam, werknemer, afdeling of weeknummer.</div>`;
+      out.innerHTML = `<div class="global-search-empty">Geen resultaten. Zoek op projectnummer, projectnaam, opdrachtgever, taaknaam, werknemer, afdeling, weeknummer of documentnaam.</div>`;
       return;
     }
     out.innerHTML = lastResults.map((result, index) => `
       <div id="globalSearchResult-${index}" class="global-search-result ${index === activeIndex ? "active" : ""}" role="option" aria-selected="${index === activeIndex ? "true" : "false"}">
         <button type="button" class="global-search-main" data-global-search-action="${esc(result.defaultModule)}" data-index="${index}">
-          <span class="global-search-type">${esc(result.type)}</span>
+          <span class="global-search-type">${esc(result.type==='document'?'Document':result.type)}</span>
           <span class="global-search-label">${esc(result.label)}</span>
           <span class="global-search-meta">${esc(result.meta)}</span>
         </button>
@@ -202,7 +251,7 @@ const CWS_GlobalSearch = (() => {
           ${result.projectId ? `<button type="button" data-global-search-action="projecten" data-index="${index}">Project</button>` : ""}
           ${result.projectId ? `<button type="button" data-global-search-action="gantt" data-index="${index}">Gantt</button>` : ""}
           ${result.resourceId ? `<button type="button" data-global-search-action="resources" data-index="${index}">Resource</button>` : ""}
-          <button type="button" data-global-search-action="capaciteit" data-index="${index}">Capaciteit</button>
+          ${result.documentId ? `<button type="button" data-global-search-action="documenten" data-index="${index}">Bestand openen</button>` : `<button type="button" data-global-search-action="capaciteit" data-index="${index}">Capaciteit</button>`}
           ${result.projectId ? `<button type="button" data-global-search-action="project360" data-index="${index}">Project 360</button>` : ""}
         </div>
       </div>`).join("");
@@ -236,6 +285,12 @@ const CWS_GlobalSearch = (() => {
   }
 
   function navigate(result, module){
+    if((module||result.defaultModule)==='documenten'&&result.documentId){
+      if(result.companyId!==companyKey()||document.body?.dataset?.companyBlocked==='true')return;
+      close(false);
+      window.location.assign('/beheer/?tab=bestanden&fileId='+encodeURIComponent(result.documentId)+'&q='+encodeURIComponent(result.label));
+      return;
+    }
     const targetModule = module === "project360" ? "projectoverzicht" : (module || result.defaultModule || "projecten");
     const router = (typeof Router !== "undefined") ? Router : window.Router;
     setTarget(result, module || result.defaultModule);
@@ -256,6 +311,7 @@ const CWS_GlobalSearch = (() => {
       input.value = initial;
       input.setAttribute("aria-expanded","true");
       activeIndex = 0;
+      scheduleDocumentSearch(initial);
       render();
       setTimeout(() => input.focus(), 0);
     }
@@ -264,6 +320,7 @@ const CWS_GlobalSearch = (() => {
   function close(restoreFocus=true){
     const el = document.getElementById("globalSearchBackdrop");
     if(!el) return;
+    clearTimeout(documentTimer);documentRequest?.abort();documentSearchId++;
     el.classList.remove("show");
     el.setAttribute("aria-hidden", "true");
     el.querySelector("#globalSearchInput")?.setAttribute("aria-expanded","false");
@@ -289,6 +346,6 @@ const CWS_GlobalSearch = (() => {
     frame?.addEventListener("load",bindFrame);bindFrame();
   }
 
-  return { bind, open, close, buildResults };
+  return { bind, open, close, buildResults, searchDocuments };
 })();
 window.CWS_GlobalSearch=CWS_GlobalSearch;

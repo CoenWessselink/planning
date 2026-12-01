@@ -1,8 +1,8 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css?v=20261201-r05"/><link rel="stylesheet" href="../css/r02.css?v=20261201-r05">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r05">
-<script src="../js/core/company_frame.js?v=20261201-r05"></script>
+<link rel="stylesheet" href="../css/theme.css?v=20261201-r06"/><link rel="stylesheet" href="../css/r02.css?v=20261201-r06">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r06">
+<script src="../js/core/company_frame.js?v=20261201-r06"></script>
 </head>
 <body style="background:transparent" class="r02-workflow">
 <div class="panel">
@@ -86,7 +86,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r05"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r06"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script>
@@ -106,10 +106,10 @@ var CWS = window.CWS;</script>
   c.addEventListener('click', ()=>{ q.value=''; applyFuzzy(); });
 })();
 </script>
-<script src="../js/core/permissions.js?v=20261201-r05"></script>
-<script src="../js/core/ui.js?v=20261201-r05"></script>
-<script src="../js/core/attention.js?v=20261201-r05"></script>
-<script src="../js/core/interactive_planning.js?v=20261201-r05"></script>
+<script src="../js/core/permissions.js?v=20261201-r06"></script>
+<script src="../js/core/ui.js?v=20261201-r06"></script>
+<script src="../js/core/attention.js?v=20261201-r06"></script>
+<script src="../js/core/interactive_planning.js?v=20261201-r06"></script>
 <script>
 
   function reportProjectIds(){
@@ -300,8 +300,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
 
 
     if(t.id==="attention"){
-      const dash=CWS.attention.dashboard(st);
-      const visible=dash.items.filter(i=>!q || JSON.stringify(i).toLowerCase().includes(q));
+      const visible=CWS.attention.reportItems(st,{projectIds:ids,scope,weekKey:weekKey(),scenario:document.getElementById('scenarioSel').value});
       kpis.innerHTML="";
       kpis.append(
         kpiBox("Rode punten", visible.filter(i=>i.severity==='red').length),
@@ -315,7 +314,16 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
         const p=i.projectId ? (st.projects?.byId?.[i.projectId]||{}) : null;
         const tr=document.createElement("tr");
         const sev=CWS.attention.severityLabel(i.severity);
-        tr.innerHTML=`<td><strong>${sev}</strong></td><td>${p?`<strong>${p.nr||i.projectId}</strong><br><span class="smallmuted">${p.name||""}</span>`:(i.dept||"—")}</td><td><strong>${i.title}</strong><br><span class="smallmuted">${i.message}</span></td><td>${i.action||"Open"} · ${i.module||"dashboard"}</td>`;
+        const esc=CWS.attention.esc;
+        tr.innerHTML=`<td><strong>${esc(sev)}</strong></td><td>${p?`<strong>${esc(p.nr||i.projectId)}</strong><br><span class="smallmuted">${esc(p.name||"")}</span>`:esc(i.dept||"—")}</td><td><strong>${esc(i.title)}</strong><br><span class="smallmuted">${esc(i.message)}</span></td><td><button class="btn" type="button">${esc(i.action||"Open")}</button></td>`;
+        tr.querySelector('button').addEventListener('click',()=>{
+          if(i.projectId){
+            const target={module:i.module||'gantt',projectId:i.projectId,taskId:i.taskId||'',source:'report',openedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+120000).toISOString()};
+            CWS.setUi(ui=>{ui.activeProjectId=i.projectId;ui.lastProjectId=i.projectId;ui.globalSearchTarget=target;});
+            try{(window.parent!==window?window.parent:window).sessionStorage.setItem('cws.globalSearchTarget',JSON.stringify(target));}catch(_error){}
+          }
+          CWS.attention.openModule(i.module||'dashboard');
+        });
         tbody.appendChild(tr);
       });
     } else if(t.id==="dept_load"){
@@ -362,26 +370,13 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       });
     } else if(t.id==="proj_kpis"){
       setHeads("Project","Status","Benodigd (h)","Ingepland (h)");
-      const model = (st.ganttV2?.byProject)||{};
       if(!ids.length) emptyRow(4);
       ids.forEach(id=>{
         const p=proj[id]||{};
-        let needed = Number(p.hoursNeeded||0);
-        const pm=model[id];
-        if(pm){
-          let sum=0;
-          (pm.rows||[]).forEach(value=>{
-            const r=typeof value === "object" ? value : pm.byId?.[value];
-            if(r && r.type!=="summary") sum += Number(r.hoursNeeded||r.hours||0);
-          });
-          if(sum>0) needed=sum;
-        }
+        const needed = CWS.attention.projectNeededHours(st,id);
         const planned = aggP[id]||0;
         const tr=document.createElement("tr");
-        tr.innerHTML = `<td><div style="font-weight:900;">${p.nr||id}</div><div class="smallmuted">${p.name||""}</div></td>
-                        <td>${p.status||"In te plannen"}</td>
-                        <td>${needed?needed.toFixed(1):"—"}</td>
-                        <td>${planned.toFixed(1)}</td>`;
+        [String(p.nr||id)+' · '+String(p.name||''),p.status||'In te plannen',needed.toFixed(1),planned.toFixed(1)].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.appendChild(td);});
         tbody.appendChild(tr);
       });
     } else {
@@ -390,7 +385,8 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       ids.forEach(id=>{
         const p=proj[id]||{};
         const tr=document.createElement("tr");
-        const td1=document.createElement("td"); td1.innerHTML = `<div style="font-weight:900;">${p.nr||id}</div><div class="smallmuted">${p.name||""}</div>`;
+        const td1=document.createElement("td"),number=document.createElement('div'),name=document.createElement('div');
+        number.style.fontWeight='900';number.textContent=p.nr||id;name.className='smallmuted';name.textContent=p.name||'';td1.append(number,name);
         const td2=document.createElement("td"); td2.textContent = p.client||"—";
         const td3=document.createElement("td"); td3.appendChild(UI.statusBadge(p.status||"In te plannen"));
         const td4=document.createElement("td"); td4.textContent = aggP[id]||0;
@@ -400,7 +396,8 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
     }
 
 document.getElementById("title").textContent = t.title;
-    document.getElementById("meta").textContent = `• ${totalProjects} projecten • ${totalHours} uur`;
+    const scenarioName=document.getElementById('scenarioSel').value||'Live';
+    document.getElementById("meta").textContent = `• ${totalProjects} geselecteerde projecten • ${totalHours} uur • ${scope==='week'?weekKey():'Alle weken'} • ${status} • Scenario ${scenarioName}`;
     document.getElementById("fuzzyQ").dispatchEvent(new Event("input"));
   }
 

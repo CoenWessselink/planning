@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { configuredLoginMethods, loginDestination, onRequestGet, onRequest } from '../../../functions/api/auth-methods.js';
+
+const origin = 'https://planning-cop.pages.dev';
+const env = { CWS_APP_URL:origin };
+const request = next => new Request('https://cws-planning.pages.dev/api/auth-methods'+(next===undefined?'':'?next='+encodeURIComponent(next)));
+
+test('methoden tonen alleen expliciet ingeschakelde bekende providers zonder geheimen', () => {
+  const result = configuredLoginMethods(JSON.stringify([
+    {type:'onetimepin',enabled:true},
+    {type:'google',enabled:true,client_secret:'never-expose'},
+    {type:'azureAD',enabled:true,label:'Microsoft 365'},
+    {type:'oidc',enabled:false,label:'Niet ingesteld'},
+    {type:'invented',enabled:true},
+    {type:'saml',enabled:true,label:'<script>'},
+    {type:'google',enabled:true}
+  ]));
+  assert.deepEqual(result,[{type:'onetimepin',label:'E-mailcode',icon:'mail'},{type:'google',label:'Google',icon:'google'},{type:'azureAD',label:'Microsoft 365',icon:'microsoft'}]);
+  assert.ok(!JSON.stringify(result).includes('never-expose'));
+  for (const value of [undefined,'broken','{}','null']) assert.deepEqual(configuredLoginMethods(value),[]);
+});
+
+test('auth endpoint werkt zonder database of JWT en claimt geen ongeconfigureerde methoden', async () => {
+  const response = await onRequestGet({request:request(),env});
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  const body = await response.json();
+  assert.deepEqual(body.methods,[]);
+  assert.equal(body.methodsConfigured,false);
+  assert.equal(body.loginUrl,origin+'/beheer/');
+  assert.equal(body.available,true);
+  assert.equal(body.selection,'cloudflare-access');
+});
+
+test('alleen interne app beheer en uitnodigingsroutes zijn inlogbestemmingen', () => {
+  assert.equal(loginDestination(request('/app/?company=known'),env),origin+'/app/?company=known');
+  assert.equal(loginDestination(request('/uitnodiging/?token=opaque'),env),origin+'/uitnodiging/?token=opaque');
+  for (const next of ['https://evil.example','//evil.example','/\\evil.example','/app/../../other','/app/%2f%2fevil.example','/app/%5cevil','/cdn-cgi/access/logout','/api/state','/beheer\n/']) {
+    assert.equal(loginDestination(request(next),env),origin+'/beheer/',next);
+  }
+});
+
+test('ontbrekende of onveilige app-origin wordt niet vervangen door bezoekersinput', async () => {
+  for (const app of ['', 'http://planning-cop.pages.dev','https://user:pass@planning-cop.pages.dev','https://planning-cop.pages.dev/path','https://planning-cop.pages.dev?next=evil']) {
+    assert.equal(loginDestination(request(),{CWS_APP_URL:app}),null,app);
+  }
+  const body = await (await onRequestGet({request:request(),env:{}})).json();
+  assert.equal(body.available,false);
+  assert.equal(body.loginUrl,null);
+  assert.equal(onRequest().status,405);
+});
+
+test('lokale ontwikkelbestemming vereist expliciete bypass en loopback-adres', () => {
+  const local = new Request('http://127.0.0.1:8788/api/auth-methods?next=%2Fapp%2F');
+  assert.equal(loginDestination(local,{CWS_LOCAL_AUTH_BYPASS:'true'}),'http://127.0.0.1:8788/app/');
+  assert.equal(loginDestination(local,{}),null);
+});

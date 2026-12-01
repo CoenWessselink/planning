@@ -23,20 +23,32 @@ async function guard(context, mode) {
 export async function onRequestGet(context) {
   try {
     const { db, tenantId } = await guard(context, "view");
+    const url=new URL(context.request.url),q=String(url.searchParams.get('q')||'').trim().slice(0,200),action=String(url.searchParams.get('action')||'').slice(0,80);
+    const clauses=['tenant_id = ?'],values=[tenantId];
+    if(q){clauses.push('(actor_email LIKE ? OR action LIKE ? OR entity_id LIKE ? OR metadata_json LIKE ?)');const pattern='%'+q.replace(/[\\%_]/g,'\\$&')+'%';clauses[clauses.length-1]='(actor_email LIKE ? ESCAPE \'\\\' OR action LIKE ? ESCAPE \'\\\' OR entity_id LIKE ? ESCAPE \'\\\' OR metadata_json LIKE ? ESCAPE \'\\\')';values.push(pattern,pattern,pattern,pattern);}
+    if(action){clauses.push("(action = ? OR (action='client_event' AND json_extract(metadata_json,'$.event') = ?))");values.push(action,action);}
+    for(const [param,operator] of [['from','>='],['to','<=']]){
+      const date=url.searchParams.get(param);if(!date)continue;
+      if(!/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(date)||!Number.isFinite(Date.parse(date)))throw httpError('Ongeldige datumfilter.',400,'AUDIT_DATE_INVALID');
+      clauses.push('julianday(created_at) '+operator+' julianday(?)');values.push(date);
+    }
+    const cursor=url.searchParams.get('cursor');if(cursor){if(!/^\d+$/.test(cursor))throw httpError('Ongeldige vervolgsleutel.',400,'AUDIT_CURSOR_INVALID');clauses.push('id < ?');values.push(Number(cursor));}
+    const limit=Math.trunc(Math.min(500,Math.max(1,Number(url.searchParams.get('limit'))||200)));values.push(limit+1);
     const result = await db.prepare(
       `SELECT id, actor_email, action, entity_type, entity_id, metadata_json, created_at
          FROM audit_log
-        WHERE tenant_id = ?
+        WHERE ${clauses.join(' AND ')}
         ORDER BY id DESC
-        LIMIT 200`
-    ).bind(tenantId).all();
-    const items = (result.results || []).map(row => {
+        LIMIT ?`
+    ).bind(...values).all();
+    const hasMore=(result.results||[]).length>limit;
+    const items = (result.results || []).slice(0,limit).map(row => {
       let metadata = {};
       try { metadata = row.metadata_json ? JSON.parse(row.metadata_json) : {}; } catch (_) { metadata = { parseError:true }; }
       const { metadata_json, ...rest } = row;
       return { ...rest, metadata };
     });
-    return json({ ok:true, items });
+    return json({ ok:true, items, hasMore, nextCursor:hasMore?items.at(-1)?.id:null });
   } catch (error) {
     return errorResponse(error);
   }

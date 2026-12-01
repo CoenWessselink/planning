@@ -156,6 +156,29 @@
       event.currentTarget.lastChild.nodeType === Node.TEXT_NODE
         ? event.currentTarget.lastChild.textContent = label
         : event.currentTarget.append(document.createTextNode(label));
+      $$("[data-shift-start]",demo).forEach(row=>{
+        const track=$(".gantt-track",row),dates=$$("time",row),task=$("[data-gantt-note]",row);
+        if(!row.dataset.originalStart){
+          row.dataset.originalStart=track.style.getPropertyValue("--start");
+          row.dataset.originalLength=track.style.getPropertyValue("--length");
+          row.dataset.originalBegin=dates[0].textContent;
+          row.dataset.originalEnd=dates[1].textContent;
+          row.dataset.originalNote=task.dataset.ganttNote;
+        }
+        const begin=shifted?row.dataset.shiftBegin:row.dataset.originalBegin;
+        const end=shifted?row.dataset.shiftEnd:row.dataset.originalEnd;
+        dates[0].textContent=begin;dates[1].textContent=end;
+        track.style.setProperty("--start",shifted?row.dataset.shiftStart:row.dataset.originalStart);
+        track.style.setProperty("--length",shifted?row.dataset.shiftLength:row.dataset.originalLength);
+        task.dataset.ganttNote=row.dataset.originalNote.replace(row.dataset.originalBegin+" tot en met "+row.dataset.originalEnd,begin+" tot en met "+end);
+      });
+      const dependencies=$("[data-gantt-dependencies]",demo);
+      if(dependencies){
+        dependencies.firstElementChild.setAttribute("d",shifted?"M380 90H397V162H420M580 198H592V270H580M600 270H612V306H600":"M380 90H397V162H420M520 198H534V270H560M580 270H592V306H580");
+        dependencies.lastElementChild.setAttribute("d",shifted?"M414 158L420 162L414 166M586 266L580 270L586 274M606 302L600 306L606 310":"M414 158L420 162L414 166M554 266L560 270L554 274M586 302L580 306L586 310");
+      }
+      const selectedTask=$("[data-gantt-note][aria-pressed=true]",demo);
+      text("[data-gantt-feedback]",selectedTask?selectedTask.dataset.ganttNote:shifted?"Afwerking: 14 december. Transport en montage volgen één werkdag later.":"Selecteer een taak voor datums en uren.",demo);
       text("[data-capacity-percent]", shifted ? "92" : "112", demo);
       text("[data-capacity-hours]", shifted ? "184" : "224", demo);
       text("[data-capacity-delta]", shifted ? "16 uur ruimte" : "24 uur te veel", demo);
@@ -164,6 +187,200 @@
       text("[data-demo-live]", shifted ? "Voorbeeld gewijzigd: 40 uur verplaatst. Week 50: 184 van 200 uur. Week 51: 224 van 200 uur. Het knelpunt is verplaatst naar week 51." : "Voorbeeldgegevens. Capaciteit per week: 200 uur. Een verplaatsing verandert de verdeling, niet de totale hoeveelheid werk.", demo);
     });
   });
+
+
+  // Product demonstrations stay local and explicitly use fictitious data.
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const smoothOptions = () => ({behavior:reducedMotion.matches ? "instant" : "smooth",block:"nearest"});
+  function initializeGanttViewport(preview){
+    if(preview.dataset.viewReady==="1")return;
+    const scroll=$(".gantt-preview-scroll",preview),canvas=$(".gantt-preview-canvas",preview);
+    if(!scroll?.clientWidth)return;
+    const style=getComputedStyle(canvas),label=parseFloat(style.getPropertyValue("--label-width"))||310,day=parseFloat(style.getPropertyValue("--day-width"))||18;
+    // Narrow previews begin at the work. Context weeks stay available by swiping.
+    if(canvas.scrollWidth>scroll.clientWidth+1)scroll.scrollLeft=Math.max(0,14*day-(scroll.clientWidth-label)/4);
+    preview.dataset.viewReady="1";
+  }
+  function bindGantt(preview) {
+    if (preview.dataset.bound === "1") return;
+    preview.dataset.bound = "1";
+    $$("[data-gantt-scale]",preview).forEach(button => button.addEventListener("click",()=>{
+      preview.dataset.scale = button.dataset.ganttScale;
+      $$("[data-gantt-scale]",preview).forEach(control=>control.setAttribute("aria-pressed",String(control===button)));
+      const scroll=$(".gantt-preview-scroll",preview), canvas=$(".gantt-preview-canvas",preview);
+      const dialog=preview.closest(".preview-dialog");
+      if(dialog){
+        const zoom=({day:30,week:20,month:12})[button.dataset.ganttScale];
+        canvas.style.setProperty("--zoom-day",zoom+"px");
+        $("input[type=range]",dialog).value=String(zoom);
+      }
+      // Bring the first task into view after switching scale; context weeks remain available.
+      const label=parseFloat(getComputedStyle(canvas).getPropertyValue("--label-width"))||310;
+      const day=parseFloat(getComputedStyle(canvas).getPropertyValue("--day-width"))||18;
+      scroll.scrollTo({left:Math.max(0,14*day-(scroll.clientWidth-label)/3),behavior:reducedMotion.matches?"instant":"smooth"});
+      text("[data-gantt-feedback]",({day:"Dagdetail",week:"Weekoverzicht",month:"Maandoverzicht"})[button.dataset.ganttScale]+" · dezelfde zes voorbeeldtaken.",preview);
+    }));
+    $$("[data-gantt-note]",preview).forEach(button=>button.addEventListener("click",()=>{
+      text("[data-gantt-feedback]",button.dataset.ganttNote,preview);
+      $$("[data-gantt-note]",preview).forEach(control=>control.setAttribute("aria-pressed",String(control===button)));
+    }));
+    $("[data-enlarge-preview]",preview)?.addEventListener("click",()=>openPreview(preview));
+    initializeGanttViewport(preview);
+  }
+  let previewDialog, previewTrigger;
+  function openPreview(source) {
+    previewTrigger=document.activeElement;
+    if (!previewDialog) {
+      previewDialog=document.createElement("dialog");
+      previewDialog.className="preview-dialog";
+      previewDialog.setAttribute("aria-labelledby","preview-dialog-title");
+      previewDialog.innerHTML='<header class="preview-dialog-header"><h2 id="preview-dialog-title">De planning van dichtbij</h2><label class="preview-dialog-zoom">Zoom <input type="range" min="12" max="36" value="20" step="2" aria-label="Zoom van de voorbeeldplanning"></label><button type="button" class="preview-dialog-close">Sluiten</button></header><div class="preview-dialog-content"></div>';
+      document.body.append(previewDialog);
+      $(".preview-dialog-close",previewDialog).addEventListener("click",()=>previewDialog.close());
+      previewDialog.addEventListener("click",event=>{if(event.target===previewDialog){const b=previewDialog.getBoundingClientRect();if(event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom)previewDialog.close();}});
+      previewDialog.addEventListener("close",()=>{document.documentElement.style.overflow="";previewTrigger?.focus();});
+      $("input",previewDialog).addEventListener("input",event=>{
+        const canvas=$(".gantt-preview-canvas",previewDialog),scroll=$(".gantt-preview-scroll",previewDialog);
+        const style=getComputedStyle(canvas),day=parseFloat(style.getPropertyValue("--day-width"))||20,label=parseFloat(style.getPropertyValue("--label-width"))||345;
+        const visible=Math.max(0,scroll.clientWidth-label),centre=(scroll.scrollLeft+visible/2)/day;
+        canvas.style.setProperty("--zoom-day",event.target.value+"px");
+        scroll.scrollLeft=Math.max(0,centre*Number(event.target.value)-visible/2);
+      });
+    }
+    const clone=source.cloneNode(true); delete clone.dataset.bound;delete clone.dataset.viewReady;
+    clone.dataset.scale="week";
+    $$("[data-gantt-scale]",clone).forEach(control=>control.setAttribute("aria-pressed",String(control.dataset.ganttScale==="week")));
+    const selectedTask=$("[data-gantt-note][aria-pressed=true]",clone);
+    text("[data-gantt-feedback]",selectedTask?selectedTask.dataset.ganttNote:"Veeg of scroll om alle weken te bekijken. Selecteer een taak voor datums en uren.",clone);
+    $(".preview-dialog-content",previewDialog).replaceChildren(clone);
+    $("input",previewDialog).value="20";
+    bindGantt(clone);
+    document.documentElement.style.overflow="hidden";
+    previewDialog.showModal();
+    $(".preview-dialog-close",previewDialog).focus();
+    const scroll=$(".gantt-preview-scroll",clone),canvas=$(".gantt-preview-canvas",clone),style=getComputedStyle(canvas);
+    const label=parseFloat(style.getPropertyValue("--label-width"))||345;
+    scroll.scrollLeft=Math.max(0,14*20-(scroll.clientWidth-label)/4);
+  }
+  $$("[data-gantt-preview]").forEach(bindGantt);
+
+  const matrixDepartments=[
+    {name:"Voorbereiding",tone:"blue",load:[88,104,96,72],capacity:[120,120,120,96]},
+    {name:"Productie",tone:"purple",load:[224,184,160,80],capacity:[200,200,200,160]},
+    {name:"Montage",tone:"teal",load:[152,168,144,72],capacity:[160,160,160,128]},
+    {name:"Transport",tone:"amber",load:[36,24,32,16],capacity:[40,40,40,32]}
+  ];
+  const hours=value=>new Intl.NumberFormat("nl-NL",{maximumFractionDigits:1}).format(value);
+  const matrixPeriods=scale=>scale==="day"?["Ma 7 dec.","Di 8 dec.","Wo 9 dec.","Do 10 dec.","Vr 11 dec."]:
+    scale==="month"?["December 2026 · vanaf 7 dec.","Januari 2027 · t/m 3 jan."]:["W50 · 7–13 dec.","W51 · 14–20 dec.","W52 · 21–27 dec.","W53 · 28 dec.–3 jan."];
+  const matrixValues=(values,scale)=>scale==="day"?Array(5).fill(values[0]/5):scale==="month"?[values.reduce((a,b)=>a+b,0),0]:values;
+  function renderMatrixCards(matrix,scale,index=0){
+    const cards=$("[data-matrix-cards]",matrix);if(!cards)return;
+    cards.replaceChildren();
+    matrixDepartments.forEach(dept=>{
+      const load=matrixValues(dept.load,scale)[index],capacity=matrixValues(dept.capacity,scale)[index];
+      const percent=capacity?Math.round(load/capacity*100):null;
+      const card=document.createElement("article");card.className="matrix-mobile-card"+(load>capacity?" capacity-over":"");card.dataset.department=dept.name;
+      const head=document.createElement("div"),title=document.createElement("h4"),dot=document.createElement("i"),percentage=document.createElement("strong");
+      dot.className="legend-dot "+dept.tone;title.append(dot,document.createTextNode(dept.name));percentage.textContent=percent===null?"—":percent+"%";head.append(title,percentage);
+      const detail=document.createElement("p");detail.className="matrix-card-hours";detail.textContent=hours(load)+" / "+hours(capacity)+" uur";
+      const label=document.createElement("p");label.className="matrix-card-label";label.textContent="gepland / beschikbaar";
+      const signal=document.createElement("span");signal.className="matrix-card-signal";signal.textContent=percent===null?"Geen werk of capaciteit in deze periode":load>capacity?hours(load-capacity)+" uur te veel":hours(capacity-load)+" uur ruimte";
+      card.append(head,detail,label,signal);cards.append(card);
+    });
+  }
+  function renderMatrix(matrix,scale) {
+    const names=matrixPeriods(scale);matrix.dataset.capacityScale=scale;
+    const head=$("thead tr",matrix); head.replaceChildren();
+    ["Afdeling",...names].forEach(label=>{const cell=document.createElement("th");cell.scope="col";cell.textContent=label;head.append(cell);});
+    const body=$("tbody",matrix);body.replaceChildren();
+    matrixDepartments.forEach(dept=>{
+      const loads=matrixValues(dept.load,scale),capacities=matrixValues(dept.capacity,scale);
+      const row=document.createElement("tr"),label=document.createElement("th");label.scope="row";
+      const dot=document.createElement("i");dot.className="legend-dot "+dept.tone;label.append(dot,document.createTextNode(dept.name));row.append(label);
+      loads.forEach((load,index)=>{
+        const capacity=capacities[index], percent=capacity?Math.round(load/capacity*100):null;
+        const cell=document.createElement("td");if(load>capacity)cell.className="capacity-over";
+        const percentage=document.createElement("span");percentage.className="matrix-percent";percentage.textContent=percent===null?"—":percent+"%";
+        const meter=document.createElement("span");meter.className="matrix-meter";const fill=document.createElement("i");fill.style.setProperty("--fill",Math.min(percent||0,125)/1.25+"%");meter.append(fill);
+        const detail=document.createElement("span");detail.className="matrix-hours";detail.textContent=hours(load)+" / "+hours(capacity)+" uur";
+        cell.append(percentage,meter,detail);row.append(cell);
+      });body.append(row);
+    });
+    text("[data-matrix-note]",scale==="day"?"Alle projecten van het voorbeeldbedrijf · dagdetail van week 50. Dezelfde 224 productie-uren verdeeld over vijf werkdagen.":scale==="month"?"Alle projecten van het voorbeeldbedrijf · 7 december t/m 3 januari. Op 1 januari en in de weekenden staat geen capaciteit gepland.":"Alle projecten van het voorbeeldbedrijf · weekoverzicht. Rood markeert meer geplande dan beschikbare uren. De tabel toont beide aantallen.",matrix);
+    const periods=$("[data-matrix-period]",matrix);periods.replaceChildren();
+    names.forEach((name,index)=>{const option=document.createElement("option");option.value=String(index);option.textContent=name;periods.append(option);});
+    renderMatrixCards(matrix,scale);
+  }
+  $$("[data-capacity-matrix]").forEach(matrix=>{
+    $("[data-matrix-period]",matrix)?.addEventListener("change",event=>renderMatrixCards(matrix,matrix.dataset.capacityScale||"week",Number(event.target.value)));
+    $$("[data-capacity-scale]",matrix).forEach(button=>button.addEventListener("click",()=>{
+      $$("[data-capacity-scale]",matrix).forEach(control=>control.setAttribute("aria-pressed",String(control===button)));
+      renderMatrix(matrix,button.dataset.capacityScale);
+    }));
+  });
+  $$("[data-guided-tour]").forEach(tour=>{
+    let step=0;
+    const panels=$$("[data-tour-panel]",tour),steps=$$("[data-tour-step]",tour);
+    function selectStep(value,focus=false) {
+      step=Math.max(0,Math.min(panels.length-1,value));
+      panels.forEach((panel,index)=>{panel.hidden=index!==step;});
+      $$("[data-gantt-preview]",panels[step]).forEach(initializeGanttViewport);
+      steps.forEach((button,index)=>{button.classList.toggle("active",index===step);button.setAttribute("aria-current",index===step?"step":"false");});
+      $("[data-tour-prev]",tour).disabled=step===0;
+      $("[data-tour-next]",tour).textContent=step===panels.length-1?"Opnieuw bekijken":"Volgende stap";
+      text("[data-tour-progress]","Stap "+(step+1)+" van "+panels.length,tour);
+      if (focus) {$("h2",panels[step]).focus({preventScroll:true});panels[step].scrollIntoView(smoothOptions());}
+    }
+    steps.forEach(button=>button.addEventListener("click",()=>selectStep(Number(button.dataset.tourStep),true)));
+    $("[data-tour-prev]",tour).addEventListener("click",()=>selectStep(step-1,true));
+    $("[data-tour-next]",tour).addEventListener("click",()=>selectStep(step===panels.length-1?0:step+1,true));
+  });
+  if ("IntersectionObserver" in window) {
+    const products=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add("is-visible","capacity-visible");products.unobserve(entry.target);}}),{threshold:.15});
+    $$("[data-company-animation],.capacity-card,[data-capacity-matrix]").forEach(element=>products.observe(element));
+    const process=new IntersectionObserver(entries=>entries.filter(entry=>entry.isIntersecting).forEach(entry=>{
+      $$(".workflow-step",entry.target.parentElement).forEach(step=>step.classList.toggle("process-active",step===entry.target));
+    }),{rootMargin:"-20% 0px -35% 0px",threshold:.5});
+    $$("[data-process-steps] .workflow-step").forEach(step=>process.observe(step));
+  }
+  const hero=$("[data-hero-parallax]");
+  if(hero && matchMedia("(pointer:fine)").matches){
+    let frame=0,position=null;
+    hero.addEventListener("pointermove",event=>{if(reducedMotion.matches)return;position={x:event.clientX,y:event.clientY};if(frame)return;frame=requestAnimationFrame(()=>{frame=0;const box=hero.getBoundingClientRect();hero.style.setProperty("--parallax-x",((position.x-box.left)/box.width-.5)*12+"px");hero.style.setProperty("--parallax-y",((position.y-box.top)/box.height-.5)*9+"px");});},{passive:true});
+    hero.addEventListener("pointerleave",()=>{if(frame){cancelAnimationFrame(frame);frame=0;}hero.style.setProperty("--parallax-x","0px");hero.style.setProperty("--parallax-y","0px");});
+  }
+  const productVideo=$("#product-video");
+  productVideo?.addEventListener("timeupdate",()=>{
+    const chapters=$$("[data-seek]");
+    chapters.forEach((chapter,index)=>chapter.setAttribute("aria-current",String(productVideo.currentTime>=Number(chapter.dataset.seek)&&(!chapters[index+1]||productVideo.currentTime<Number(chapters[index+1].dataset.seek)))));
+  });
+  async function setupLogin(){
+    const panel=$("[data-login-panel]");if(!panel)return;
+    const primary=$("[data-login-primary]",panel), methods=$("[data-login-methods]",panel);
+    const requested=new URLSearchParams(location.search).get("next")||"/app/";
+    const safeNext=/^\/(?:app|beheer|uitnodiging)(?:\/|\?|$)/.test(requested)&&!requested.includes("\\")&&!requested.includes("//")?requested:"/app/";
+    primary.href=appLink(safeNext);
+    try{
+      const result=await api("/api/auth-methods?next="+encodeURIComponent(safeNext));
+      const url=new URL(result.loginUrl,appOrigin);
+      if(url.origin!==appOrigin||!["http:","https:"].includes(url.protocol))throw new Error("De inlogroute is niet beschikbaar.");
+      primary.href=url.href;
+      const configured=Array.isArray(result.methods)?result.methods:[];
+      configured.forEach(method=>{
+        if(!["onetimepin","google","azureAD","oidc","saml","passkeys"].includes(method.type))return;
+        const link=document.createElement("a");link.className="login-method";link.href=url.href;
+        const symbol=document.createElement("span");symbol.className="login-method-icon";symbol.setAttribute("aria-hidden","true");
+        if(method.type==="azureAD")symbol.innerHTML='<svg viewBox="0 0 24 24"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M13 1h10v10H13z"/><path fill="#00a4ef" d="M1 13h10v10H1z"/><path fill="#ffb900" d="M13 13h10v10H13z"/></svg>';
+        else if(method.type==="google")symbol.textContent="G";
+        else symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="m3 8 9 6 9-6"/></svg>';
+        const label=document.createElement("span");label.textContent=method.label;
+        link.append(symbol,label);methods.append(link);
+      });
+      if(configured.length)text("[data-login-copy]","Deze methoden zijn beschikbaar via Cloudflare Access. Kies uw methode op de beveiligde inlogpagina.",panel);
+    }catch(_){text("[data-login-copy]","Open de beveiligde inlogpagina en kies daar de beschikbare methode. Uw bedrijfstoegang wordt na het aanmelden gecontroleerd.",panel);}
+  }
+  setupLogin();
 
   const filter = $("[data-module-filter]");
   filter?.addEventListener("input", () => {
@@ -256,133 +473,169 @@
   populatePlans();
 
   const checkout = $("#checkout-form");
+  function setCheckoutProgress(current) {
+    $$("[data-checkout-step]").forEach((item,index)=>{
+      if(index===current)item.setAttribute("aria-current","step");else item.removeAttribute("aria-current");
+      item.classList.toggle("complete",index<current);
+      $(".step-index",item).textContent=index<current?"✓":String(index+1);
+    });
+  }
   async function setupCheckout() {
     if (!checkout) return;
-    const message = $("[data-checkout-message]");
-    const messageText = $("span", message);
-    const content = $("[data-checkout-content]");
+    const message = $("[data-checkout-message]"), messageText = $("span", message), content = $("[data-checkout-content]");
+    const search = new URLSearchParams(location.search), resumeOrderId = search.get("orderId");
     if (appOrigin !== location.origin) {
       message.hidden = true;
-      const handoff = $("[data-checkout-handoff]");
-      handoff.hidden = false;
+      const handoff = $("[data-checkout-handoff]"); handoff.hidden = false;
       $("a.button", handoff).href = appLink("/betalen/" + location.search);
       return;
     }
+    if(resumeOrderId&&!/^[a-zA-Z0-9_-]{1,160}$/.test(resumeOrderId)) {messageText.textContent="De bestellingsverwijzing is niet geldig. Open de bestelling vanuit uw abonnementsoverzicht.";return;}
     let catalog, companies;
     try { [catalog, companies] = await Promise.all([getCatalog(), api("/api/companies")]); }
     catch (error) {
       messageText.textContent = errorMessage(error);
-      const link = document.createElement("a");
-      link.className = "text-link";
-      link.href = appLink("/beheer/?start=1");
-      link.textContent = "Open uw bedrijfsomgeving";
-      messageText.append(document.createTextNode(" "), link);
-      return;
+      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/beheer/?start=1"); link.textContent = "Open uw bedrijfsomgeving";
+      messageText.append(document.createTextNode(" "), link); return;
     }
-    const companyId = companies.selectedCompanyId;
-    const company = (companies.companies || []).find(item => item.id === companyId);
+    const companyId = companies.selectedCompanyId, company = (companies.companies || []).find(item => item.id === companyId);
     if (!companyId || !company) {
       messageText.textContent = "Kies of maak eerst de bedrijfsomgeving waarvoor u wilt betalen. ";
       const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/beheer/?start=1"); link.textContent = "Naar bedrijfskeuze"; messageText.append(link); return;
     }
-    if (!pinPaymentContext(companies)) {
-      if (!paymentBlocked) messageText.textContent = "Uw ingelogde account kon niet worden gecontroleerd. Open uw bedrijfsomgeving opnieuw.";
-      return;
-    }
+    if (!pinPaymentContext(companies)) {if (!paymentBlocked) messageText.textContent = "Uw ingelogde account kon niet worden gecontroleerd. Open uw bedrijfsomgeving opnieuw."; return;}
     if (company.role !== "admin" && !companies.isPlatformAdmin) { messageText.textContent = "Alleen een bedrijfsbeheerder kan voor deze omgeving een abonnement afsluiten."; return; }
-    const plans = (catalog.plans || []).filter(plan => plan.enabled && Number.isSafeInteger(plan.amountCents) && plan.amountCents > 0);
-    if (!catalog.checkoutAvailable || !plans.length || !catalog.termsVersion) {
-      messageText.textContent = "Online betalen is voor deze omgeving nog niet beschikbaar. U kunt informatie aanvragen via de contactpagina.";
-      return;
+    let plans = (catalog.plans || []).filter(plan => plan.enabled && Number.isSafeInteger(plan.amountCents) && plan.amountCents > 0);
+    if (!catalog.checkoutAvailable || !plans.length || !catalog.termsVersion) {messageText.textContent = "Online betalen is voor deze omgeving nog niet beschikbaar. U kunt informatie aanvragen via de contactpagina.";return;}
+    let resumeOrder=null, profile=null;
+    try {
+      if(resumeOrderId){
+        const result=await paymentApi("/api/billing/status?orderId="+encodeURIComponent(resumeOrderId));
+        resumeOrder=result.order;
+        if(!resumeOrder||resumeOrder.id!==resumeOrderId)throw new Error("De bewaarde bestelling kon niet worden gecontroleerd.");
+        if(result.refreshError){messageText.textContent="De laatste betaalstatus kon niet worden gecontroleerd. Open de betaalstatus voordat u opnieuw probeert.";const link=document.createElement("a");link.href="/betalen/status/?orderId="+encodeURIComponent(resumeOrderId);link.className="text-link";link.textContent="Betaalstatus bekijken";messageText.append(" ",link);return;}
+        if(!resumeOrder.resumable&&!result.canRetry){location.replace("/betalen/status/?orderId="+encodeURIComponent(resumeOrderId));return;}
+        if(!resumeOrder.plan||!resumeOrder.billing)throw new Error("De opgeslagen pakket- of factuurgegevens ontbreken. Open uw abonnementsoverzicht.");
+        const snapshot={...resumeOrder.plan,id:resumeOrder.planId||resumeOrder.plan.id,amountCents:resumeOrder.amountCents??resumeOrder.plan.amountCents,totalCents:resumeOrder.totalCents??resumeOrder.plan.totalCents,currency:resumeOrder.currency||resumeOrder.plan.currency,enabled:true};
+        plans=[snapshot];
+      }else{
+        profile=await paymentApi("/api/billing/profile");
+      }
+    } catch(error) {
+      if(paymentBlocked)return;
+      if(resumeOrderId){messageText.textContent=errorMessage(error);return;}
+      // A temporary profile read failure may fall back to already-authorized company data.
+      // The order still receives an explicit, reviewed address; no write is made here.
+      profile=null;
     }
+    if(paymentBlocked)return;
     content.hidden = false;
     if (catalog.mode === "test") messageText.textContent = "Testbetaling: deze route controleert de betaalafhandeling en activeert geen live abonnement.";
-    else { message.hidden = true; }
+    else message.hidden = true;
+    text("[data-checkout-company]",company.name||"Uw bedrijfsomgeving");
+    text("[data-checkout-identity]","Aangemeld als "+paymentContext.email);
     const planSelect = checkout.elements.planId;
     plans.forEach(plan => { const option = document.createElement("option"); option.value = plan.id; option.textContent = plan.name + " · " + (plan.interval === "month" ? "per maand" : "per jaar"); planSelect.append(option); });
-    const selected = new URLSearchParams(location.search).get("plan");
+    const selected = resumeOrder ? plans[0].id : search.get("plan");
     if (plans.some(plan => plan.id === selected)) planSelect.value = selected;
-    checkout.elements["billing-name"].value = company.name || "";
-    checkout.elements["billing-email"].value = company.contactEmail || companies.user?.email || "";
-    const submit = $("button[type=submit]", checkout);
-    const recurringConsent = $("[data-recurring-consent]");
-    let methodRequest = 0;
-    let methodsReady = false;
-    let checkoutBusy = false;
+    if(resumeOrder){planSelect.disabled=true;const notice=$("[data-resume-notice]");notice.hidden=false;notice.textContent="Bewaarde bestelling "+resumeOrder.id+". Pakket en factuurgegevens zijn hersteld. Een nieuwe betaalpoging blijft aan deze bestelling gekoppeld.";}
+    const settings=company.settings||{};
+    const billing={name:company.name||"",email:settings.billingEmail||company.contactEmail||companies.user?.email||"",addressLine:settings.address||"",postalCode:settings.postalCode||"",city:settings.city||"",country:settings.country||"NL",vatId:settings.vatId||"",...(profile?.billing||{}),...(resumeOrder?.billing||{})};
+    ["name","email","addressLine","postalCode","city","country","vatId"].forEach(key=>{
+      const control=checkout.elements["billing-"+key];if(!control)return;
+      if(key==="country"&&billing[key]&&!Array.from(control.options).some(option=>option.value===billing[key])){const option=document.createElement("option");option.value=billing[key];option.textContent=billing[key];control.append(option);}
+      control.value=String(billing[key]||"");
+    });
+    const submit = $("button[type=submit]", checkout), recurringConsent = $("[data-recurring-consent]");
+    const stages=$$("[data-checkout-stage]",checkout);
+    let methodRequest=0,methodsReady=false,checkoutBusy=false,currentStep=0,idempotencyKey="",requestFingerprint="";
     paymentStops.add(() => { methodRequest++; methodsReady = false; submit.disabled = true; });
-    let idempotencyKey = "";
-    let requestFingerprint = "";
+    const planNow=()=>plans.find(item=>item.id===planSelect.value);
+    function changeStage(step,focus=true){
+      if(paymentBlocked||checkoutBusy)return;
+      currentStep=step;stages.forEach((stage,index)=>stage.hidden=index!==step);setCheckoutProgress(step);
+      if(focus){$("h2",stages[step]).focus({preventScroll:true});checkout.scrollIntoView({behavior:reducedMotion.matches?"instant":"smooth",block:"start"});}
+    }
+    function stageValid(step){
+      for(const field of $$("input,select,textarea",stages[step])){
+        if(field.disabled||field.closest("[hidden]")&&step===currentStep)continue;
+        if(!field.checkValidity()){changeStage(step,false);field.reportValidity();return false;}
+      }return true;
+    }
+    function billingValue(){return Object.fromEntries(["name","email","addressLine","postalCode","city","country","vatId"].map(key=>[key,String(checkout.elements["billing-"+key]?.value||"").trim()]));}
+    function review(){
+      const plan=planNow(), b=billingValue();if(!plan)return;
+      const root=$("[data-checkout-review]");root.replaceChildren();
+      const modules=Array.isArray(plan.moduleIds)?(plan.moduleIds.includes("*")?19:plan.moduleIds.length):null;
+      const entries=[
+        ["Bedrijf en factuurgegevens",b.name,[b.addressLine,[b.postalCode,b.city].filter(Boolean).join(" "),b.country,b.email,b.vatId?"Btw-nummer: "+b.vatId:""].filter(Boolean).join("\n")],
+        ["Uw pakket",plan.name,[(modules?modules+" modules":""),(Number.isInteger(plan.seatLimit)?"Maximaal "+plan.seatLimit+" gebruikers":"")].filter(Boolean).join(" · ")],
+        ["Periode en betaling",plan.interval==="year"?"Twaalf maanden toegang":"Eén maand toegang",plan.paymentType==="recurring"?"Automatische vervolgbetaling per "+(plan.interval==="year"?"jaar":"maand")+". Het bedrag inclusief btw staat in uw keuze.":"Eenmalig vooruitbetalen. Er volgt geen automatische verlenging."],
+      ];
+      entries.forEach(([label,title,copy])=>{const block=document.createElement("div");block.className="review-block";const key=document.createElement("span");key.className="review-label";key.textContent=label;const h=document.createElement("h3");h.textContent=title;const p=document.createElement("p");p.textContent=copy;block.append(key,h,p);root.append(block);});
+    }
+    $$("[data-checkout-next]",checkout).forEach(button=>button.addEventListener("click",()=>{
+      const step=Number(button.dataset.checkoutNext);if(paymentBlocked||checkoutBusy||!stageValid(step))return;
+      review();changeStage(step+1);
+    }));
+    $$("[data-checkout-back]",checkout).forEach(button=>button.addEventListener("click",()=>changeStage(Number(button.dataset.checkoutBack))));
     async function updatePlan() {
       if (paymentBlocked || checkoutBusy) return;
-      const sequence = ++methodRequest;
-      const plan = plans.find(item => item.id === planSelect.value);
-      methodsReady = false;
-      submit.disabled = true;
-      const methodsContainer = $("[data-payment-methods]");
-      methodsContainer.replaceChildren();
+      const sequence = ++methodRequest, plan = planNow();
+      methodsReady = false; submit.disabled = true;
+      const methodsContainer = $("[data-payment-methods]");methodsContainer.replaceChildren();
       text("[data-payment-help]", "Beschikbare betaalmethoden worden opgehaald…");
       if (!plan) return;
       const total = Number.isSafeInteger(plan.totalCents) ? plan.totalCents : Math.round(plan.amountCents * (1 + (plan.taxRateBps || 0) / 10000));
-      text("[data-summary-plan]", plan.name);
-      text("[data-summary-period]", plan.interval === "month" ? "Per maand" : "Per jaar");
-      text("[data-summary-net]", money(plan.amountCents, plan.currency));
-      text("[data-summary-tax]", money(total - plan.amountCents, plan.currency));
-      text("[data-summary-total]", money(total, plan.currency));
+      text("[data-summary-plan]", plan.name);text("[data-summary-period]", plan.interval === "month" ? "Per maand" : "Per jaar");
+      text("[data-summary-net]", money(plan.amountCents, plan.currency));text("[data-summary-tax]", money(total - plan.amountCents, plan.currency));text("[data-summary-total]", money(total, plan.currency));
       recurringConsent.hidden = plan.paymentType !== "recurring";
       checkout.elements.acceptRecurring.required = plan.paymentType === "recurring";
-      checkout.elements.acceptRecurring.checked = false;
+      checkout.elements.acceptRecurring.checked = false;checkout.elements.acceptTerms.checked=false;
       const period = plan.interval === "year" ? "jaar" : "maand";
       text("[data-recurring-text]", "Ik geef toestemming om " + money(total, plan.currency) + " inclusief btw per " + period + " automatisch te betalen voor dit abonnement.");
-      text("[data-summary-note]", plan.paymentType === "recurring"
-        ? "De eerste betaling legt de ondersteunde betaalroute vast. Vervolgbetalingen per " + period + " vragen een geldig mandaat."
-        : "U betaalt eenmalig voor één " + period + ". Er volgt geen automatische verlenging.");
+      text("[data-summary-note]", plan.paymentType === "recurring" ? "De eerste betaling legt de ondersteunde betaalroute vast. Vervolgbetalingen per " + period + " vragen een geldig mandaat." : "U betaalt eenmalig voor één " + period + ". Er volgt geen automatische verlenging.");
       try {
         const result = await paymentApi("/api/billing/methods?planId=" + encodeURIComponent(plan.id) + "&country=" + encodeURIComponent(checkout.elements["billing-country"].value));
         if (sequence !== methodRequest) return;
         const methods = Array.isArray(result.methods) ? result.methods.filter(item => /^[a-z][a-z0-9_]{0,40}$/.test(item.id)) : [];
-        if (!result.available || !methods.length) { text("[data-payment-help]", "Er is voor deze keuze momenteel geen betaalmethode beschikbaar."); return; }
-        methods.forEach((method, index) => {
-          const label = document.createElement("label"); label.className = "payment-option";
-          const radio = document.createElement("input"); radio.type = "radio"; radio.name = "method"; radio.value = method.id; radio.required = true; radio.checked = index === 0;
-          const name = document.createElement("span"); name.textContent = method.name || method.id;
-          label.append(radio, name); methodsContainer.append(label);
+        if (!result.available || !methods.length) {text("[data-payment-help]", "Er is voor deze keuze momenteel geen betaalmethode beschikbaar.");return;}
+        methods.forEach((method,index)=>{
+          const label=document.createElement("label");label.className="payment-option";
+          const radio=document.createElement("input");radio.type="radio";radio.name="method";radio.value=method.id;radio.required=true;
+          radio.checked=resumeOrder?.method&&methods.some(m=>m.id===resumeOrder.method)?method.id===resumeOrder.method:index===0;
+          const name=document.createElement("span");name.textContent=method.name||method.id;label.append(radio,name);methodsContainer.append(label);
         });
-        methodsReady = true; submit.disabled = false;
-        text("[data-payment-help]", catalog.mode === "test" ? "U doorloopt de testomgeving van de betaalprovider." : "U gaat voor de betaling verder via Mollie.");
-      } catch (error) { if (sequence === methodRequest) text("[data-payment-help]", errorMessage(error)); }
+        methodsReady=true;submit.disabled=false;
+        text("[data-payment-help]",catalog.mode==="test"?"U doorloopt de testomgeving van de betaalprovider.":"U gaat voor de betaling verder via Mollie.");
+      }catch(error){if(sequence===methodRequest)text("[data-payment-help]",errorMessage(error));}
     }
-    planSelect.addEventListener("change", updatePlan);
-    checkout.elements["billing-country"].addEventListener("change", updatePlan);
+    planSelect.addEventListener("change",updatePlan);checkout.elements["billing-country"].addEventListener("change",updatePlan);
     await updatePlan();
-    checkout.addEventListener("submit", async event => {
+    changeStage(0,false);
+    checkout.addEventListener("submit",async event=>{
       event.preventDefault();
-      if (paymentBlocked || checkoutBusy || !methodsReady || !checkout.reportValidity()) return;
-      const fields = new FormData(checkout);
-      const billing = Object.fromEntries(["name","email","addressLine","postalCode","city","country","vatId"].map(key => [key, String(fields.get("billing-" + key) || "").trim()]));
-      const payload = { planId:fields.get("planId"), method:fields.get("method"), billing, acceptTerms:fields.get("acceptTerms") === "on", acceptRecurring:fields.get("acceptRecurring") === "on", termsVersion:catalog.termsVersion };
-      const fingerprint = JSON.stringify(payload);
-      if (fingerprint !== requestFingerprint) { idempotencyKey = crypto.randomUUID(); requestFingerprint = fingerprint; }
-      payload.idempotencyKey = idempotencyKey;
-      checkoutBusy = true;
-      const controls = $$("input,select,textarea", checkout).map(control => [control,control.disabled]);
-      controls.forEach(([control]) => { control.disabled = true; });
-      submit.disabled = true;
-      showFormStatus(checkout, "Uw betaling wordt voorbereid. Een ogenblik…");
-      try {
-        const result = await paymentApi("/api/billing/checkout", { method:"POST", body:JSON.stringify(payload) });
-        if (result.checkoutUrl) {
-          const next = new URL(result.checkoutUrl);
-          if (next.protocol !== "https:" || next.username || next.password) throw new Error("De betaalroute is niet beschikbaar.");
-          location.assign(next.href);
-        } else if (result.orderId) {
-          location.assign("/betalen/status/?orderId=" + encodeURIComponent(result.orderId));
-        } else { throw new Error("Er is geen betaalroute ontvangen. Probeer het opnieuw."); }
-      } catch (error) {
-        if (!paymentBlocked) showFormStatus(checkout, errorMessage(error), "error");
-        submit.disabled = paymentBlocked;
-      } finally {
-        checkoutBusy = false;
-        if (!paymentBlocked) controls.forEach(([control,disabled]) => { control.disabled = disabled; });
+      if(paymentBlocked||checkoutBusy)return;
+      // Pressing Enter in an earlier step advances only to that step's review.
+      if(currentStep<2){if(stageValid(currentStep)){review();changeStage(currentStep+1);}return;}
+      if(!methodsReady||![0,1,2].every(stageValid))return;
+      const plan=planNow();
+      const payload={planId:plan.id,method:checkout.elements.method?.value,billing:billingValue(),acceptTerms:checkout.elements.acceptTerms.checked,acceptRecurring:checkout.elements.acceptRecurring.checked,termsVersion:catalog.termsVersion,...(resumeOrderId?{resumeOrderId}:{} )};
+      const fingerprint=JSON.stringify(payload);
+      if(fingerprint!==requestFingerprint){idempotencyKey=crypto.randomUUID();requestFingerprint=fingerprint;}
+      payload.idempotencyKey=idempotencyKey;
+      checkoutBusy=true;
+      const controls=$$("input,select,textarea,button",checkout).map(control=>[control,control.disabled]);controls.forEach(([control])=>control.disabled=true);
+      showFormStatus(checkout,"Uw betaling wordt voorbereid. Een ogenblik…");
+      try{
+        const result=await paymentApi("/api/billing/checkout",{method:"POST",body:JSON.stringify(payload)});
+        if(result.checkoutUrl){const next=new URL(result.checkoutUrl);if(next.protocol!=="https:"||next.username||next.password)throw new Error("De betaalroute is niet beschikbaar.");location.assign(next.href);}
+        else if(result.orderId){location.assign("/betalen/status/?orderId="+encodeURIComponent(result.orderId));}
+        else throw new Error("Er is geen betaalroute ontvangen. Probeer het opnieuw.");
+      }catch(error){
+        if(!paymentBlocked)showFormStatus(checkout,error.code==="ORDER_PRICE_CHANGED"?"De pakketafspraken zijn gewijzigd sinds deze bestelling. Er is geen nieuwe betaling gestart. Laat de bestelling door de beheerder beoordelen.":errorMessage(error),"error");
+      }finally{
+        checkoutBusy=false;if(!paymentBlocked)controls.forEach(([control,disabled])=>control.disabled=disabled);
       }
     });
   }
@@ -444,6 +697,7 @@
         const test = order.mode === "test";
         const successful = ["fulfilled","active","completed"].includes(fulfillment);
         const renewalPending = fulfillment === "subscription_pending";
+        setCheckoutProgress(status === "paid" && (successful || renewalPending) && !test ? 3 : 2);
         panel.classList.remove("success","error");
         primary.href = appLink("/beheer/?tab=abonnement&orderId=" + encodeURIComponent(orderId));
         primary.textContent = "Naar bedrijfsbeheer";
@@ -488,7 +742,7 @@
           text("[data-status-title]", status === "expired" ? "De betaaltermijn is verlopen" : status === "failed" ? "De betaling is niet gelukt" : "De betaling is geannuleerd");
           text("[data-status-copy]", "Er is voor deze bestelling geen geslaagde betaling bevestigd. Controleer uw abonnement voordat u opnieuw begint.");
           text("[data-status-note]", "Heeft uw bank wel een afschrijving getoond? Controleer de status opnieuw of neem contact op.");
-          if (result.canRetry) { primary.href = "/betalen/"; primary.textContent = "Opnieuw een betaling starten"; }
+          if (result.canRetry) { primary.href = "/betalen/?orderId=" + encodeURIComponent(orderId); primary.textContent = "Bestelling hervatten"; }
         } else {
           text("[data-status-title]", "De betaling is nog in behandeling");
           text("[data-status-copy]", "Er is nog geen definitieve betaalbevestiging. Deze pagina controleert de status opnieuw.");
