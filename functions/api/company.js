@@ -1,0 +1,89 @@
+import { assertSameOrigin,errorResponse,httpError,json,optionsResponse,responseHeaders,writeAudit } from './_shared.js';
+import { cleanString,normalizeEmail,readJsonBody } from './_validation.js';
+import { requireCompanyContext,companyView,parseJson } from './_tenancy.js';
+import { listCompanyUsers } from './users.js';
+import { readActiveState } from './_state_storage.js';
+
+export async function cleanCompanySettings(db,tenantId,input,previous={}) {
+  if(!input||typeof input!=='object'||Array.isArray(input))throw httpError('Ongeldige bedrijfsinstellingen.',400,'COMPANY_SETTINGS_INVALID');
+  const settings={...previous};
+  for(const key of ['website','phone','address','postalCode','city','country','vatNumber','registrationNumber','invoiceEmail','logoFileId','accentColor']) {
+    if(input[key]===undefined)continue;
+    const value=cleanString(input[key],{max:key==='website'?500:200,field:key});
+    if(key==='invoiceEmail'&&value)normalizeEmail(value);
+    if(key==='website'&&value&&!/^https?:\/\//i.test(value))throw httpError('Website moet met https:// beginnen.',400,'WEBSITE_INVALID');
+    if(key==='accentColor'&&value&&!/^#[0-9a-f]{6}$/i.test(value))throw httpError('Ongeldige kleur.',400,'COLOR_INVALID');
+    if(key==='logoFileId'&&value){
+      const file=await db.prepare('SELECT id,content_type,size_bytes FROM cws_files WHERE company_id=? AND id=?').bind(tenantId,value).first();
+      if(!file||!/^image\/(png|jpeg|webp)$/.test(file.content_type))throw httpError('Kies een bedrijfsafbeelding.',400,'LOGO_INVALID');
+      if(Number(file.size_bytes)>2*1024*1024)throw httpError('Kies een bedrijfslogo van maximaal 2 MB.',400,'LOGO_TOO_LARGE');
+    }
+    settings[key]=value;
+  }
+  return settings;
+}
+// Stream bounded database pages. Revision snapshots can be large; collecting
+// every revision and audit row in memory would exceed a Worker isolate budget.
+function companyExportResponse(db,tenantId,company,state) {
+  async function* rows(sql,bindings,pageSize=100) {
+    let offset=0,first=true;
+    while(true){
+      const result=await db.prepare(sql+' LIMIT ? OFFSET ?').bind(...bindings,pageSize,offset).all();
+      const items=result.results||[];
+      for(const row of items){yield (first?'':',')+JSON.stringify(row);first=false;}
+      if(items.length<pageSize)break;offset+=items.length;
+    }
+  }
+  async function* body() {
+    const head={format:'cws-company-export-v1',exportedAt:new Date().toISOString(),company:companyView(company),state:state.state,stateVersion:state.activeVersion,filesEmbedded:false};
+    yield JSON.stringify(head).slice(0,-1)+',"users":[';
+    if(tenantId==='internal'){
+      yield* rows("SELECT u.email,u.display_name,u.role,u.active,u.created_at,COALESCE((SELECT json_group_array(department_id) FROM app_user_departments d WHERE lower(d.user_email)=lower(u.email)),'[]') AS department_ids_json FROM app_users u ORDER BY email",[]);
+    }else{
+      yield* rows('SELECT email,display_name,role,active,department_ids_json,created_at FROM cws_memberships WHERE company_id=? ORDER BY email',[tenantId]);
+    }
+    yield '],"revisions":[';
+    yield* rows('SELECT * FROM app_revisions WHERE tenant_id=? ORDER BY project_id,revision_id',[tenantId],5);
+    yield '],"audit":[';
+    yield* rows('SELECT * FROM audit_log WHERE tenant_id=? ORDER BY id',[tenantId]);
+    yield '],"files":[';
+    yield* rows('SELECT id,name,content_type,size_bytes,sha256,project_id,created_by,created_at FROM cws_files WHERE company_id=? ORDER BY id',[tenantId]);
+    yield '],"exportComplete":true}';
+  }
+  const iterator=body(),encoder=new TextEncoder();
+  return new Response(new ReadableStream({async pull(controller){try{const next=await iterator.next();if(next.done)controller.close();else controller.enqueue(encoder.encode(next.value));}catch(e){controller.error(e);}},async cancel(){await iterator.return?.();}}),{status:200,headers:responseHeaders({'Content-Type':'application/json; charset=utf-8','Content-Disposition':`attachment; filename="cws-${company.slug}-export.json"`})});
+}
+export async function onRequestGet(context) {
+  try {
+    const {db,user,tenantId,company,isPlatformAdmin}=await requireCompanyContext(context,{allowInactive:true});
+    const url=new URL(context.request.url);
+    const exportRequested=url.searchParams.get('action')==='export';
+    if(exportRequested) {
+      // Resource-free exports also support normal browser navigation. Pin the
+      // displayed company in the link so opening it in a new tab cannot export
+      // a different company after the shared selection cookie changes.
+      const expectedCompany=url.searchParams.get('companyId');
+      if(expectedCompany!==null&&expectedCompany!==tenantId)throw httpError('De bedrijfsomgeving is gewijzigd. Open de export opnieuw vanuit het juiste bedrijf.',409,'COMPANY_CONTEXT_CHANGED');
+      if(user.role!=='admin')throw httpError('Alleen een beheerder kan bedrijfsgegevens exporteren.',403,'ADMIN_REQUIRED');
+      const state=await readActiveState(db,{recover:true});
+      return companyExportResponse(db,tenantId,company,state);
+    }
+    return json({ok:true,company:companyView(company),user:{email:user.email,role:user.role,displayName:user.display_name,departmentIds:user.departmentIds},isPlatformAdmin,...(user.role==='admin'?{users:await listCompanyUsers(db,tenantId)}:{})});
+  }catch(e){return errorResponse(e);}
+}
+export async function onRequestPatch(context) {
+  try {
+    assertSameOrigin(context.request,context.env||{});
+    const {db,identity,tenantId,company}=await requireCompanyContext(context,{admin:true,allowInactive:true,requireExpectedCompany:true});
+    const body=await readJsonBody(context.request,16000);
+    const name=body.name===undefined?company.name:cleanString(body.name,{max:140,field:'Bedrijfsnaam',allowEmpty:false});
+    const contact=body.contactEmail===undefined?company.contact_email:normalizeEmail(body.contactEmail);
+    const settings=body.settings===undefined?parseJson(company.settings_json):await cleanCompanySettings(db,tenantId,body.settings,parseJson(company.settings_json));
+    await db.prepare('UPDATE cws_companies SET name=?,contact_email=?,settings_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(name,contact,JSON.stringify(settings),tenantId).run();
+    await writeAudit(db,identity.email,'company_updated',{fields:Object.keys(body)},'company',tenantId);
+    return json({ok:true,company:companyView(await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(tenantId).first())});
+  }catch(e){return errorResponse(e);}
+}
+export const onRequestPut=onRequestPatch;
+export function onRequestOptions(){return optionsResponse('GET,PATCH,PUT,OPTIONS');}
+export function onRequest(){return json({ok:false,error:'Method not allowed.'},405,{Allow:'GET,PATCH,PUT,OPTIONS'});}

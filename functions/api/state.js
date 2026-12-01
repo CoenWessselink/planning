@@ -1,18 +1,16 @@
+import { authorizeModuleState } from "./_module_scope.js";
+import { requireCompanyContext } from "./_tenancy.js";
 import "../../js/core/project_lifecycle_model.js";
 import { authorizeDepartmentState } from "./_department_scope.js";
 import {
   MAX_STATE_BYTES,
   STATE_KEY,
-  TENANT_ID,
   assertSameOrigin,
   canWriteState,
   errorResponse,
-  getAuthorizedUser,
   json,
   optionsResponse,
   rawStateResponse,
-  requireIdentity,
-  requireRuntimeSchema,
   stateResponseHeaders,
   writeAudit
 } from "./_shared.js";
@@ -82,13 +80,9 @@ function destructiveIntentAllowed(request, user, baseVersion, assessment) {
 }
 
 async function authenticate(context, { write = false } = {}) {
-  const db = context.env?.DB;
-  if (!db) throw httpError("D1-binding DB ontbreekt.", 500, "D1_BINDING_MISSING");
-  const identity = await requireIdentity(context);
-  await requireRuntimeSchema(db);
-  const user = await getAuthorizedUser(db, identity.email, context.env || {});
+  const { db, identity, user, tenantId } = await requireCompanyContext(context, { requireExpectedCompany: !["GET", "HEAD", "OPTIONS"].includes(context.request.method) });
   if (write && !canWriteState(user) && String(user.role).toLowerCase() !== "afdelingsplanner") throw httpError("Gebruiker heeft alleen leesrechten.", 403, "STATE_WRITE_FORBIDDEN");
-  return { db, identity, user };
+  return { db, identity, user, tenantId };
 }
 
 function responseMeta(resolved, user) {
@@ -107,7 +101,7 @@ function responseMeta(resolved, user) {
 
 export async function onRequestGet(context) {
   try {
-    const { db, user } = await authenticate(context);
+    const { db, user, tenantId } = await authenticate(context);
     const url = new URL(context.request.url);
     const resolved = await readActiveState(db, { recover: true });
     const headers = responseMeta(resolved, user);
@@ -146,7 +140,7 @@ export async function onRequestGet(context) {
     return json({
       ok: true,
       exists: resolved.exists,
-      tenantId: TENANT_ID,
+      tenantId,
       stateKey: STATE_KEY,
       version: Number(resolved.activeVersion ?? resolved.version ?? 0),
       stateJson: resolved.exists ? resolved.raw : null,
@@ -172,13 +166,15 @@ export async function onRequestPut(context) {
     const incoming = await readIncomingState(context);
     const current = await readActiveState(db, { recover: true });
     const activeVersion=Number(current.activeVersion ?? current.version ?? 0);
-    // A stale scoped document cannot be compared against a newer authority
-    // snapshot as if it were an attempted settings edit. Keep CAS conflict
-    // semantics so the client can safely merge its permitted planning fields.
-    if(String(user.role).toLowerCase()==="afdelingsplanner" && incoming.baseVersion!==activeVersion){
+    // A stale document cannot be compared against a newer authority snapshot
+    // as if it were an attempted settings edit. This also applies to restricted
+    // module packages: return the normal CAS conflict so permitted planning
+    // fields can be merged while newer protected configuration is retained.
+    if(incoming.baseVersion!==activeVersion){
       return json({ok:false,error:"State is gewijzigd door een andere gebruiker. Herlaad eerst de actuele versie.",code:"STATE_VERSION_CONFLICT",currentVersion:activeVersion,baseVersion:incoming.baseVersion,marker:MARKER},409);
     }
     incoming.state = authorizeDepartmentState(current.state || {}, incoming.state, user);
+    incoming.state = authorizeModuleState(current.state || {}, incoming.state, user);
     const assessment = isDestructiveReplacement(current.state || {}, incoming.state);
     const recoverableRemoval=globalThis.CWS_ProjectLifecycleModel.isRecoverableRemoval(current.state || {},incoming.state);
     if(!recoverableRemoval) destructiveIntentAllowed(context.request, user, incoming.baseVersion, assessment);

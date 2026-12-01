@@ -1,0 +1,264 @@
+import { test as base, expect } from '@playwright/test';
+
+// These journeys use the real local Pages/SQLite server configured by Playwright.
+// Never send a contact request, checkout or navigation to an external environment.
+const test = base.extend({
+  localOnly: [async ({ context, baseURL }, use) => {
+    const local = new URL(baseURL);
+    expect(['127.0.0.1','localhost','[::1]']).toContain(local.hostname);
+    const external = [];
+    await context.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (['http:','https:'].includes(url.protocol) && url.origin !== local.origin) {
+        external.push(url.origin + url.pathname);
+        await route.abort('blockedbyclient');
+      } else await route.continue();
+    });
+    await use();
+    expect(external, 'Website and portal must work without external requests').toEqual([]);
+  }, { auto:true }]
+});
+
+const unique = label => label + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,7);
+const responseFor = (page, path, method='GET') => page.waitForResponse(response =>
+  new URL(response.url()).pathname === path && response.request().method() === method);
+
+async function noHorizontalOverflow(page) {
+  await expect.poll(() => page.evaluate(() => ({
+    document: document.documentElement.scrollWidth <= innerWidth + 1,
+    body: document.body.scrollWidth <= innerWidth + 1
+  })), { message:'The page must fit the viewport; tables and navigation may scroll inside their own containers' })
+    .toEqual({document:true,body:true});
+}
+
+async function selectFreshCompany(context, baseURL, label) {
+  const headers = {Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':'local-admin@cws.test'};
+  const created = await context.request.post('/api/platform', {
+    headers, data:{name:label,ownerEmail:'local-admin@cws.test',contactEmail:'local-admin@cws.test',status:'active'}
+  });
+  expect(created.status(),await created.text()).toBe(201);
+  const company = (await created.json()).company;
+  const selected = await context.request.post('/api/companies', {headers,data:{action:'select',companyId:company.id}});
+  expect(selected.ok(),await selected.text()).toBe(true);
+  return company;
+}
+
+test('R05 desktop visitor can move 40 hours, see both capacity consequences and restore the example', async ({page}) => {
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto('/website/');
+  await expect(page.getByRole('heading',{level:1})).toHaveText('Maak ruimte voor goed werk.',{useInnerText:true});
+  const hero = page.getByRole('img',{name:'3D-illustratie van een werkplaats met verbonden digitale planningen',exact:true});
+  await expect.poll(() => hero.evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
+  await noHorizontalOverflow(page);
+  const workflow = await page.locator('.workflow-art').boundingBox();
+  expect(workflow.width / workflow.height).toBeCloseTo(1.28, 1);
+  const example = page.locator('[data-planning-demo]');
+  await expect(example).toContainText('24 uur te veel');
+  await expect(example).toContainText('224 uur gepland');
+  await expect(example).toContainText('184 uur · 92%');
+  await page.getByRole('button',{name:'Verschuif 40 productie-uren',exact:true}).click();
+  await expect(example).toContainText('16 uur ruimte');
+  await expect(example).toContainText('184 uur gepland');
+  await expect(example).toContainText('224 uur · 112%');
+  await expect(example.locator('[aria-live]')).toContainText('Het knelpunt is verplaatst naar week 51.');
+  await page.getByRole('button',{name:'Zet de voorbeeldplanning terug',exact:true}).click();
+  await expect(example).toContainText('224 uur gepland');
+  await expect(example).toContainText('184 uur · 92%');
+  await expect(example.locator('[aria-live]')).toContainText('Een verplaatsing verandert de verdeling, niet de totale hoeveelheid werk.');
+});
+
+for (const width of [360,390]) {
+  test('R05 mobile '+width+'px has usable menu, feature search and demo CTA without page overflow', async ({page}) => {
+    await page.setViewportSize({width,height:844});
+    await page.goto('/website/');
+    const menu = page.getByRole('button',{name:'Menu openen',exact:true});
+    const nav = page.getByRole('navigation',{name:'Hoofdnavigatie',exact:true});
+    await expect(menu).toBeVisible();
+    await expect(nav).toBeHidden();
+    await noHorizontalOverflow(page);
+    const workflow = await page.locator('.workflow-art').boundingBox();
+    expect(workflow.width / workflow.height).toBeCloseTo(1.45, 1);
+    const teaser = await page.locator('.video-teaser img').boundingBox();
+    expect(teaser.width / teaser.height).toBeCloseTo(16 / 9, 1);
+    await menu.click();
+    await expect(nav).toBeVisible();
+    await noHorizontalOverflow(page);
+    await page.keyboard.press('Escape');
+    await expect(nav).toBeHidden();
+    await expect(menu).toBeFocused();
+    await menu.click();
+    await nav.getByRole('link',{name:'Functies',exact:true}).click();
+    await expect(page).toHaveURL(/\/functies\/$/);
+    await expect(page.getByRole('navigation',{name:'Hoofdnavigatie',exact:true})).toBeHidden();
+    await page.getByRole('searchbox',{name:'Zoek een module',exact:true}).fill('transport');
+    const transport = page.getByRole('article').filter({has:page.getByRole('heading',{name:'Transportplanning',exact:true})});
+    await expect(transport).toBeVisible();
+    await expect(page.locator('[data-module-count]')).toHaveText('1 module');
+    await noHorizontalOverflow(page);
+    await page.getByRole('searchbox',{name:'Zoek een module',exact:true}).fill('onvindbaar-voorbeeld');
+    await expect(page.getByText('Geen module gevonden.',{exact:false})).toBeVisible();
+    await page.goto('/website/');
+    await page.getByRole('link',{name:'Bekijk CWS in actie',exact:true}).click();
+    await expect(page).toHaveURL(/\/demo\/$/);
+    await expect(page.getByRole('heading',{level:1})).toHaveText('Van eerste klik naar overzicht.',{useInnerText:true});
+    await noHorizontalOverflow(page);
+    const video = await page.locator('#product-video').boundingBox();
+    expect(video.width / video.height).toBeCloseTo(16 / 9, 1);
+    await page.getByRole('button',{name:'Menu openen',exact:true}).click();
+    await page.getByRole('navigation',{name:'Hoofdnavigatie',exact:true}).getByRole('link',{name:'Contact',exact:true}).click();
+    await expect(page.getByRole('textbox',{name:'Bedrijf *',exact:true})).toBeVisible();
+    await noHorizontalOverflow(page);
+  });
+
+  test('R05 portal '+width+'px supports company navigation, settings and billing without page overflow', async ({page,context,baseURL}) => {
+    await page.setViewportSize({width,height:844});
+    const company = await selectFreshCompany(context,baseURL,unique('Werkplaats '+width));
+    await page.goto('/beheer/?tab=overzicht');
+    await expect(page.getByRole('heading',{level:1,name:'Welkom bij '+company.name,exact:true})).toBeVisible();
+    await noHorizontalOverflow(page);
+    const nav = page.locator('#portalNav');
+    await nav.getByRole('link',{name:'Bedrijfsgegevens',exact:true}).click();
+    await expect(page.getByRole('heading',{level:1,name:'Bedrijfsgegevens',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Wijzigingen opslaan',exact:true})).toBeVisible();
+    await noHorizontalOverflow(page);
+    await nav.getByRole('link',{name:'Bedrijven',exact:true}).click();
+    await expect(page.getByRole('heading',{level:1,name:'Jouw bedrijven',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Bedrijf toevoegen',exact:true}).click();
+    const dialog = page.locator('#portalDialog');
+    await expect(dialog).toBeVisible();
+    const bounds = await dialog.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x+bounds.width).toBeLessThanOrEqual(width+1);
+    await dialog.getByRole('button',{name:'Annuleren',exact:true}).click();
+    await nav.getByRole('link',{name:'Abonnement',exact:true}).click();
+    await expect(page.getByRole('heading',{level:1,name:'Abonnement en facturen',exact:true})).toBeVisible();
+    await expect(page.getByText('Online afrekenen wordt beschikbaar zodra de tarieven en betaalinstellingen zijn vastgesteld.',{exact:false})).toBeVisible();
+    await noHorizontalOverflow(page);
+  });
+}
+
+test('R05 video is a real 40-second local asset with controls, Dutch captions and working chapter navigation', async ({page,request}) => {
+  await page.goto('/demo/');
+  const video = page.locator('video');
+  await expect(video).toHaveAttribute('controls','');
+  await expect(video).toHaveAttribute('aria-label','CWS Planning ontwerpdemonstratie');
+  await expect(page.getByText('De huidige video is een ontwerpdemonstratie met fictieve voorbeeldgegevens.',{exact:false})).toBeVisible();
+  await expect.poll(() => video.evaluate(element=>element.readyState>=1&&Number.isFinite(element.duration))).toBe(true);
+  expect(await video.evaluate(element=>element.duration)).toBeCloseTo(40,0);
+  const bounds = await video.boundingBox();
+  expect(bounds.width / bounds.height).toBeCloseTo(16 / 9, 1);
+  const track = video.locator('track[kind="captions"][srclang="nl"]');
+  await expect(track).toHaveCount(1);
+  const vtt = await request.get(await track.getAttribute('src'));
+  expect(vtt.ok()).toBe(true);
+  expect(await vtt.text()).toMatch(/^WEBVTT[\s\S]+-->/);
+  const videoSource = await video.locator('source').getAttribute('src');
+  const range = await request.get(videoSource,{headers:{Range:'bytes=0-63'}});
+  expect(range.status()).toBe(206);
+  expect(range.headers()['accept-ranges']).toBe('bytes');
+  expect(range.headers()['content-range']).toMatch(/^bytes 0-63\/\d+$/);
+  expect((await range.body()).length).toBe(64);
+  await page.getByRole('button',{name:'0:27 Beoordeel de capaciteit',exact:true}).click();
+  await expect.poll(() => video.evaluate(element=>element.currentTime>=27&&element.currentTime<34)).toBe(true);
+  expect(await video.evaluate(element=>element.error?.code||null)).toBeNull();
+  await page.getByText('Lees de uitleg uit de video',{exact:true}).click();
+  await expect(page.getByText('Dit is een ontwerpdemonstratie en geen opname van een klantomgeving.',{exact:true})).toBeVisible();
+});
+
+test('R05 contact validation prevents empty/invalid submissions and confirms only an enquiry saved in D1', async ({page,request}) => {
+  const tag = unique('r05-website-contact');
+  const sent = [];
+  page.on('request',req=>{if(new URL(req.url()).pathname==='/api/enquiries'&&req.method()==='POST')sent.push(req);});
+  await page.goto('/contact/?interest=tarieven');
+  await expect(page.getByRole('combobox',{name:'Waar gaat uw vraag over?',exact:true})).toHaveValue('tarieven');
+  const submit = page.getByRole('button',{name:'Verstuur uw aanvraag',exact:true});
+  await submit.click();
+  await expect(page.getByRole('textbox',{name:'Naam *',exact:true})).toBeFocused();
+  expect(sent).toHaveLength(0);
+  await page.getByRole('textbox',{name:'Naam *',exact:true}).fill('Website test');
+  await page.getByRole('textbox',{name:'Bedrijf *',exact:true}).fill(tag);
+  await page.getByRole('textbox',{name:'E-mailadres *',exact:true}).fill('ongeldig');
+  await page.getByRole('textbox',{name:'Uw vraag *',exact:true}).fill('Ik wil projectplanning en capaciteit voor onze werkplaats bespreken. '+tag);
+  await submit.click();
+  await expect(page.getByRole('textbox',{name:'E-mailadres *',exact:true})).toBeFocused();
+  expect(sent).toHaveLength(0);
+  await page.getByRole('textbox',{name:'E-mailadres *',exact:true}).fill(tag+'@cws.test');
+  const received = responseFor(page,'/api/enquiries','POST');
+  await submit.click();
+  const response = await received;
+  expect(response.status(),await response.text()).toBe(201);
+  const saved = await response.json();
+  expect(saved.ok).toBe(true);
+  await expect(page.getByRole('status')).toContainText('Uw aanvraag is ontvangen.');
+  await expect(page.getByRole('status')).toContainText(saved.id);
+  await expect(page.getByRole('textbox',{name:'Naam *',exact:true})).toHaveValue('');
+  const stored = await request.get('/api/enquiries');
+  expect(stored.ok(),await stored.text()).toBe(true);
+  const enquiry = (await stored.json()).enquiries.find(item=>item.id===saved.id);
+  expect(enquiry).toMatchObject({name:'Website test',company:tag,email:tag+'@cws.test',interest:'tarieven',status:'new'});
+  expect(enquiry.message).toContain(tag);
+});
+
+test('R05 unconfigured tariffs and checkout remain closed and show information instead of invented prices', async ({page}) => {
+  const loaded = responseFor(page,'/api/billing/catalog');
+  await page.goto('/tarieven/');
+  const catalog = await (await loaded).json();
+  expect(catalog.checkoutAvailable).toBe(false);
+  await expect(page.locator('[data-plan-price]')).toHaveText(['Op aanvraag','Op aanvraag']);
+  await expect(page.getByText('Online bestellen is nog niet beschikbaar.',{exact:false})).toBeVisible();
+  const projectRow = page.getByRole('row').filter({hasText:'Projecten en planning'});
+  await expect(projectRow.getByRole('cell')).toHaveText(['Projecten en planning','Werkvoorraad, fasen, taken en afhankelijkheden samenbrengen.']);
+  await page.getByRole('link',{name:'Vraag informatie aan',exact:true}).first().click();
+  await expect(page).toHaveURL(/\/contact\/\?interest=tarieven$/);
+  await expect(page.getByRole('combobox',{name:'Waar gaat uw vraag over?',exact:true})).toHaveValue('tarieven');
+  await page.goto('/betalen/');
+  await expect(page.getByRole('button',{name:'Verder naar betalen',exact:true})).toBeHidden();
+  await expect(page.locator('[data-checkout-message]')).toContainText(/nog niet beschikbaar|Kies of maak eerst de bedrijfsomgeving/);
+  await page.goto('/betalen/status/');
+  await expect(page.getByRole('heading',{level:1})).toHaveText('Geen bestelling geselecteerd');
+  await expect(page.getByRole('link',{name:'Naar bedrijfsbeheer',exact:true})).toBeVisible();
+});
+
+test('R05 all 15 public routes have distinct readable page heads and safe preview indexing', async ({page,request}) => {
+  test.setTimeout(90_000);
+  const routes = [
+    ['/website/','/',false],['/functies/','/functies/',false],
+    ['/functies/projectplanning/','/functies/projectplanning/',false],
+    ['/functies/capaciteitsplanning/','/functies/capaciteitsplanning/',false],
+    ['/voor-wie/productie-montage/','/voor-wie/productie-montage/',false],
+    ['/demo/','/demo/',false],['/tarieven/','/tarieven/',false],
+    ['/contact/','/contact/',false],['/veelgestelde-vragen/','/veelgestelde-vragen/',false],
+    ['/aanmelden/','/aanmelden/',true],['/betalen/','/betalen/',true],
+    ['/betalen/status/','/betalen/status/',true],['/privacy/','/privacy/',true],
+    ['/voorwaarden/','/voorwaarden/',true],['/niet-gevonden/','/niet-gevonden/',true]
+  ];
+  const titles = new Set(), descriptions = new Set();
+  for (const [path,canonicalPath,isPrivate] of routes) {
+    await test.step(path,async()=>{
+      const response = await page.goto(path,{waitUntil:'domcontentloaded'});
+      expect(response.status(),path).toBe(200);
+      await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
+      await expect(page.getByRole('heading',{level:1})).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('lang','nl');
+      await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content',/width=device-width/);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,follow');
+      const title = await page.title(), description = await page.locator('meta[name="description"]').getAttribute('content');
+      expect(title.length).toBeGreaterThan(15);
+      expect(description.length).toBeGreaterThan(70);
+      expect(titles.has(title),'Unique page title for '+path).toBe(false);
+      expect(descriptions.has(description),'Unique description for '+path).toBe(false);
+      titles.add(title); descriptions.add(description);
+      if(path.includes('projectplanning'))expect(title).toMatch(/Projectplanning/);
+      if(path.includes('capaciteitsplanning'))expect(title).toMatch(/Capaciteitsplanning/);
+      const config = JSON.parse(await page.locator('#cws-public-config').textContent());
+      expect(config.indexing).toBe(false);
+      if(config.publicOrigin&&!isPrivate)await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href',config.publicOrigin+canonicalPath);
+      else await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+      await expect(page.locator('head')).not.toContainText('__CWS_');
+    });
+  }
+  expect(titles.size).toBe(15);
+  const robots = await request.get('/robots.txt');
+  expect(robots.ok()).toBe(true);
+  expect(await robots.text()).not.toMatch(/Disallow:\s*\/(?:aanmelden|betalen)(?:\/|\s)/);
+});

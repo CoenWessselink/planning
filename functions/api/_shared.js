@@ -3,6 +3,7 @@ import { byteLength, httpError, normalizeEmail, safeMetadata } from "./_validati
 
 export const TENANT_ID = "internal";
 export const STATE_KEY = "main";
+export function tenantIdForDb(db) { return db?.cwsTenantId || TENANT_ID; }
 export const MAX_STATE_BYTES = 4_500_000;
 
 export const DEFAULT_STATE_JSON = JSON.stringify({
@@ -32,6 +33,11 @@ export const DEFAULT_STATE_JSON = JSON.stringify({
 });
 
 const REQUIRED_SCHEMA = {
+  cws_companies: ["id", "name", "status", "seat_limit", "module_ids_json"],
+  cws_memberships: ["company_id", "email", "role", "active", "department_ids_json"],
+  cws_invitations: ["id", "company_id", "token_hash", "status", "expires_at"],
+  cws_files: ["id", "company_id", "object_key", "sha256", "storage_provider"],
+  cws_file_chunks: ["company_id", "file_id", "chunk_index", "chunk_base64"],
   app_state: ["tenant_id", "state_key", "state_json", "version", "updated_at", "updated_by"],
   app_state_chunks: ["tenant_id", "state_key", "version", "chunk_index", "chunk_text", "created_at"],
   app_state_commits: ["tenant_id", "state_key", "version", "parent_version", "state_json", "checksum", "bytes", "chunk_count", "created_at", "created_by"],
@@ -229,13 +235,14 @@ export async function writeAudit(db, email, action, metadata = {}, entityType = 
     `INSERT INTO audit_log
       (tenant_id, actor_email, action, entity_type, entity_id, metadata_json)
      VALUES (?, ?, ?, ?, ?, ?)`
-  ).bind(TENANT_ID, normalizeEmail(email), safeAction, safeEntityType, safeEntityId, JSON.stringify(cleanMetadata)).run();
+  ).bind(tenantIdForDb(db), normalizeEmail(email), safeAction, safeEntityType, safeEntityId, JSON.stringify(cleanMetadata)).run();
 }
 
 export function stateResponseHeaders({ exists, version, updatedAt, updatedBy, user, bytes, chunked, chunkCount, checksum = "" }) {
   const clean = value => String(value ?? "").replace(/[\r\n]/g, " ");
   return {
     "X-CWS-OK": "true",
+    "X-CWS-Company": clean(user?.tenantId || TENANT_ID),
     "X-CWS-State-Exists": exists ? "1" : "0",
     "X-CWS-Version": String(Number(version || 0)),
     "X-CWS-Updated-At": clean(updatedAt),
@@ -248,7 +255,7 @@ export function stateResponseHeaders({ exists, version, updatedAt, updatedBy, us
     "X-CWS-Chunked": chunked ? "1" : "0",
     "X-CWS-Chunk-Count": String(Number(chunkCount || 0)),
     "X-CWS-Checksum": clean(checksum),
-    "Access-Control-Expose-Headers": "X-CWS-OK,X-CWS-State-Exists,X-CWS-Version,X-CWS-Updated-At,X-CWS-Updated-By,X-CWS-User-Email,X-CWS-User-Role,X-CWS-User-Departments,X-CWS-User-Display-Name,X-CWS-Bytes,X-CWS-Chunked,X-CWS-Chunk-Count,X-CWS-Checksum"
+    "Access-Control-Expose-Headers": "X-CWS-Company,X-CWS-OK,X-CWS-State-Exists,X-CWS-Version,X-CWS-Updated-At,X-CWS-Updated-By,X-CWS-User-Email,X-CWS-User-Role,X-CWS-User-Departments,X-CWS-User-Display-Name,X-CWS-Bytes,X-CWS-Chunked,X-CWS-Chunk-Count,X-CWS-Checksum"
   };
 }
 

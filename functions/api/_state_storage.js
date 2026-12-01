@@ -1,4 +1,4 @@
-import { MAX_STATE_BYTES, STATE_KEY, TENANT_ID, httpError } from "./_shared.js";
+import { MAX_STATE_BYTES, STATE_KEY, TENANT_ID, tenantIdForDb, httpError } from "./_shared.js";
 import { byteLength, sanitizeStateObject } from "./_validation.js";
 import "../../js/core/project_status_model.js";
 
@@ -51,11 +51,11 @@ export function parseStateManifest(raw) {
   return null;
 }
 
-function makeManifest({ version, bytes, chunkCount, checksum, email }) {
+function makeManifest({ version, bytes, chunkCount, checksum, email, tenantId }) {
   return JSON.stringify({
     __cwsStateManifest: 2,
     marker: MANIFEST_MARKER,
-    tenantId: TENANT_ID,
+    tenantId,
     stateKey: STATE_KEY,
     version,
     bytes,
@@ -78,8 +78,8 @@ function stateVersionPredicate() {
   )`;
 }
 
-function predicateBindings(baseVersion) {
-  return [baseVersion, TENANT_ID, STATE_KEY, TENANT_ID, STATE_KEY, baseVersion];
+function predicateBindings(baseVersion, tenantId) {
+  return [baseVersion, tenantId, STATE_KEY, tenantId, STATE_KEY, baseVersion];
 }
 
 function prepareConditionalChunk(db, { version, index, text, baseVersion }) {
@@ -88,7 +88,7 @@ function prepareConditionalChunk(db, { version, index, text, baseVersion }) {
       (tenant_id, state_key, version, chunk_index, chunk_text, created_at)
     SELECT ?, ?, ?, ?, ?, CURRENT_TIMESTAMP
     WHERE ${stateVersionPredicate()}
-  `).bind(TENANT_ID, STATE_KEY, version, index, text, ...predicateBindings(baseVersion));
+  `).bind(tenantIdForDb(db), STATE_KEY, version, index, text, ...predicateBindings(baseVersion, tenantIdForDb(db)));
 }
 
 function prepareConditionalCommit(db, { version, baseVersion, storedJson, checksum, bytes, chunkCount, email }) {
@@ -97,7 +97,7 @@ function prepareConditionalCommit(db, { version, baseVersion, storedJson, checks
       (tenant_id, state_key, version, parent_version, state_json, checksum, bytes, chunk_count, created_at, created_by)
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?
     WHERE ${stateVersionPredicate()}
-  `).bind(TENANT_ID, STATE_KEY, version, baseVersion, storedJson, checksum, bytes, chunkCount, email, ...predicateBindings(baseVersion));
+  `).bind(tenantIdForDb(db), STATE_KEY, version, baseVersion, storedJson, checksum, bytes, chunkCount, email, ...predicateBindings(baseVersion, tenantIdForDb(db)));
 }
 
 function prepareConditionalUpdate(db, { version, baseVersion, storedJson, email }) {
@@ -105,7 +105,7 @@ function prepareConditionalUpdate(db, { version, baseVersion, storedJson, email 
     UPDATE app_state
        SET state_json = ?, version = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ?
      WHERE tenant_id = ? AND state_key = ? AND version = ?
-  `).bind(storedJson, version, email, TENANT_ID, STATE_KEY, baseVersion);
+  `).bind(storedJson, version, email, tenantIdForDb(db), STATE_KEY, baseVersion);
 }
 
 function prepareConditionalInsert(db, { version, baseVersion, storedJson, email }) {
@@ -115,7 +115,7 @@ function prepareConditionalInsert(db, { version, baseVersion, storedJson, email 
     WHERE ? = 0 AND NOT EXISTS (
       SELECT 1 FROM app_state WHERE tenant_id = ? AND state_key = ?
     )
-  `).bind(TENANT_ID, STATE_KEY, storedJson, version, email, baseVersion, TENANT_ID, STATE_KEY);
+  `).bind(tenantIdForDb(db), STATE_KEY, storedJson, version, email, baseVersion, tenantIdForDb(db), STATE_KEY);
 }
 
 function prepareRetentionCleanup(db, tableName, version) {
@@ -126,7 +126,7 @@ function prepareRetentionCleanup(db, tableName, version) {
        AND EXISTS (
          SELECT 1 FROM app_state WHERE tenant_id = ? AND state_key = ? AND version = ?
        )
-  `).bind(TENANT_ID, STATE_KEY, Math.max(0, version - RETAIN_VERSIONS + 1), TENANT_ID, STATE_KEY, version);
+  `).bind(tenantIdForDb(db), STATE_KEY, Math.max(0, version - RETAIN_VERSIONS + 1), tenantIdForDb(db), STATE_KEY, version);
 }
 
 export function stateMetrics(state) {
@@ -185,7 +185,7 @@ export async function writeStateCAS(db, { state, baseVersion, email }) {
 
   const current = await db.prepare(
     "SELECT version FROM app_state WHERE tenant_id = ? AND state_key = ?"
-  ).bind(TENANT_ID, STATE_KEY).first();
+  ).bind(tenantIdForDb(db), STATE_KEY).first();
   const currentVersion = Number(current?.version || 0);
   if (currentVersion !== baseVersion) {
     return { ok: false, conflict: true, currentVersion, baseVersion };
@@ -194,7 +194,7 @@ export async function writeStateCAS(db, { state, baseVersion, email }) {
   const version = baseVersion + 1;
   const checksum = await sha256Hex(raw);
   const chunks = bytes > CHUNK_THRESHOLD_BYTES ? splitStateIntoChunks(raw) : [];
-  const storedJson = chunks.length ? makeManifest({ version, bytes, chunkCount: chunks.length, checksum, email }) : raw;
+  const storedJson = chunks.length ? makeManifest({ version, bytes, chunkCount: chunks.length, checksum, email, tenantId: tenantIdForDb(db) }) : raw;
   const statements = [];
   // Publiceer eerst een immutable commitrecord en vervolgens de bijbehorende chunks.
   // D1 batch() is atomair: iedere fout draait de volledige set terug voordat de actieve pointer wijzigt.
@@ -221,13 +221,13 @@ export async function writeStateCAS(db, { state, baseVersion, email }) {
   } catch (error) {
     if (!isVersionConflictError(error)) throw error;
     const latest = await db.prepare("SELECT version FROM app_state WHERE tenant_id = ? AND state_key = ?")
-      .bind(TENANT_ID, STATE_KEY).first();
+      .bind(tenantIdForDb(db), STATE_KEY).first();
     return { ok: false, conflict: true, currentVersion: Number(latest?.version || 0), baseVersion };
   }
   const stateChanges = resultChanges(results?.[updateIndex]) + resultChanges(results?.[insertIndex]);
   if (stateChanges !== 1) {
     const latest = await db.prepare("SELECT version FROM app_state WHERE tenant_id = ? AND state_key = ?")
-      .bind(TENANT_ID, STATE_KEY).first();
+      .bind(tenantIdForDb(db), STATE_KEY).first();
     return { ok: false, conflict: true, currentVersion: Number(latest?.version || 0), baseVersion };
   }
   return { ok: true, state: cleanState, version, baseVersion, bytes, checksum, chunked: chunks.length > 0, chunkCount: chunks.length };
@@ -238,7 +238,7 @@ async function readChunks(db, version, expectedCount, expectedChecksum = "", exp
     SELECT chunk_index, chunk_text FROM app_state_chunks
      WHERE tenant_id = ? AND state_key = ? AND version = ?
      ORDER BY chunk_index ASC
-  `).bind(TENANT_ID, STATE_KEY, version).all();
+  `).bind(tenantIdForDb(db), STATE_KEY, version).all();
   const rows = result.results || [];
   if (rows.length !== expectedCount) throw httpError(`Statechunks zijn incompleet voor versie ${version}.`, 500, "STATE_CHUNKS_INCOMPLETE", { found: rows.length, expected: expectedCount });
   for (let index = 0; index < rows.length; index += 1) {
@@ -257,6 +257,7 @@ async function readStoredJson(db, storedJson, fallbackVersion = 0) {
     const state = JSON.parse(storedJson);
     return { raw: storedJson, state, manifest: null, version: Number(fallbackVersion || 0), bytes: byteLength(storedJson), checksum: await sha256Hex(storedJson), chunked: false, chunkCount: 0 };
   }
+  if (manifest.tenantId && manifest.tenantId !== tenantIdForDb(db)) throw httpError("State hoort niet bij deze bedrijfsomgeving.",500,"STATE_TENANT_MISMATCH");
   const raw = await readChunks(db, Number(manifest.version || fallbackVersion), Number(manifest.chunkCount), String(manifest.checksum || ""), Number(manifest.bytes || 0));
   return { raw, state: JSON.parse(raw), manifest, version: Number(manifest.version || fallbackVersion), bytes: byteLength(raw), checksum: manifest.checksum || await sha256Hex(raw), chunked: true, chunkCount: Number(manifest.chunkCount) };
 }
@@ -265,7 +266,7 @@ export async function readActiveState(db, { recover = true } = {}) {
   const row = await db.prepare(`
     SELECT state_json, version, updated_at, updated_by
       FROM app_state WHERE tenant_id = ? AND state_key = ?
-  `).bind(TENANT_ID, STATE_KEY).first();
+  `).bind(tenantIdForDb(db), STATE_KEY).first();
   if (!row?.state_json) return { exists: false, state: null, raw: "", version: 0, activeVersion: 0, row: null, recovered: false, chunked: false, chunkCount: 0, bytes: 0, checksum: "" };
   try {
     const resolved = await readStoredJson(db, row.state_json, row.version);
@@ -277,7 +278,7 @@ export async function readActiveState(db, { recover = true } = {}) {
         FROM app_state_commits
        WHERE tenant_id = ? AND state_key = ? AND version <= ?
        ORDER BY version DESC LIMIT ?
-    `).bind(TENANT_ID, STATE_KEY, Number(row.version || 0), RETAIN_VERSIONS).all();
+    `).bind(tenantIdForDb(db), STATE_KEY, Number(row.version || 0), RETAIN_VERSIONS).all();
     for (const commit of (commits.results || [])) {
       try {
         const resolved = await readStoredJson(db, commit.state_json, commit.version);
@@ -301,7 +302,7 @@ export async function readStateChunk(db, { version, index }) {
   const row = await db.prepare(`
     SELECT chunk_text FROM app_state_chunks
      WHERE tenant_id = ? AND state_key = ? AND version = ? AND chunk_index = ?
-  `).bind(TENANT_ID, STATE_KEY, version, index).first();
+  `).bind(tenantIdForDb(db), STATE_KEY, version, index).first();
   if (!row) throw httpError("Statechunk niet gevonden.", 404, "STATE_CHUNK_NOT_FOUND");
   return String(row.chunk_text || "");
 }

@@ -19,3 +19,9 @@ out/
 *.db
 npm-debug.log*
 .DS_Store
+
+dist-website/
+website/public/
+.release/
+
+tmp/

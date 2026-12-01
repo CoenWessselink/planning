@@ -29,10 +29,11 @@ const htmlFiles = files.filter(file => file.endsWith(".html"));
 const missing = [];
 for (const htmlFile of htmlFiles) {
   const html = await readFile(path.join(dist, htmlFile), "utf8");
-  const baseDir = path.dirname(htmlFile);
+  const baseDir = html.includes('<base href="/">') ? "." : path.dirname(htmlFile);
   const refs = [...html.matchAll(/(?:src|href)=["']([^"'#?]+)(?:[?#][^"']*)?["']/gi)].map(match => match[1]);
   for (const ref of refs) {
     // Dynamisch samengestelde attributen in inline templates zijn geen statische bestandsverwijzingen.
+    if (ref.startsWith("/cdn-cgi/access/")) continue;
     if (ref.includes("${") || ref.includes("{{") || ref.includes("<%")) continue;
     if (/^(?:https?:|data:|blob:|mailto:|tel:|javascript:|#)/i.test(ref)) continue;
     const relative = ref.startsWith("/") ? ref.slice(1) : path.normalize(path.join(baseDir, ref)).split(path.sep).join("/");

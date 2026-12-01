@@ -69,13 +69,14 @@ const AppsMenu = (() => {
   const renderFooter = () => {
     const st = CWS.getState();
     const n = st.projects.order.length;
-    footer().textContent = `${n} projecten · Alle onderdelen van CWS Planning`;
+    footer().textContent = `${n} projecten · CWS Planning · `;
+    const manage=document.createElement("a");manage.href="/beheer/";manage.className="company-management-link";manage.textContent="Bedrijfsbeheer";footer().append(manage);
   };
 
   const renderCards = (host, list, className) => {
     host.innerHTML = "";
     const st = CWS.getState();
-    const visible = list.filter(it => Permissions.can(st.ui.role, "switch_app", { appId:it.id }));
+    const visible = list.filter(it => (!window.CWSCompany || window.CWSCompany.moduleAllowed(it.id)) && Permissions.can(st.ui.role, "switch_app", { appId:it.id }));
     visible.forEach(it => {
       const card = document.createElement("button");
       card.className = className;

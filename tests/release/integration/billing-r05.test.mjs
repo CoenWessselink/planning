@@ -1,0 +1,269 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
+import { makeContext, makeRequest, jsonBody } from '../helpers/context.mjs';
+import { provisionCompany } from '../../../functions/api/_tenancy.js';
+import { saveSettings, webhookToken, catalog } from '../../../functions/api/_billing.js';
+import { reconcilePayment } from '../../../functions/api/_billing_lifecycle.js';
+import { onRequestGet as getCatalog } from '../../../functions/api/billing/catalog.js';
+import { onRequestPost as checkout } from '../../../functions/api/billing/checkout.js';
+import { onRequestGet as getStatus } from '../../../functions/api/billing/status.js';
+import { onRequestPost as webhook } from '../../../functions/api/billing/webhook.js';
+import { onRequestPost as cancel } from '../../../functions/api/billing/subscription.js';
+import { onRequestGet as invoice } from '../../../functions/api/billing/invoice.js';
+import { onRequestPut as settings } from '../../../functions/api/billing/settings.js';
+import { onRequestGet as overview } from '../../../functions/api/billing/overview.js';
+import { onRequestPost as reconcile } from '../../../functions/api/billing/reconcile.js';
+import { onRequestGet as adminGet, onRequestPost as adminPost } from '../../../functions/api/billing/admin.js';
+
+const runtime=(mode='live')=>({MOLLIE_API_KEY:mode+'_123456789012345678901234567890',CWS_BILLING_WEBHOOK_SECRET:'fixture-secret-at-least-thirty-two-characters',CWS_PUBLIC_URL:'https://public.example.test',CWS_APP_URL:'https://app.example.test',CWS_BILLING_LIVE_ENABLED:'true',CWS_PLATFORM_ADMIN_EMAILS:'admin@example.test'});
+const approvedConfig={enabled:true,approved:true,currency:'EUR',taxRateBps:2100,termsVersion:'2026-12-test',seller:{legalName:'Testverkoper BV',addressLine:'Teststraat 1',postalCode:'1000 AA',city:'Teststad',country:'NL',email:'billing@example.test',vatId:'NL123456789B01',registrationId:'12345678'},plans:[
+  {id:'test-year',name:'Test jaarpakket',interval:'year',paymentType:'oneoff',amountCents:99000,seatLimit:10,moduleIds:['*'],enabled:true},
+  {id:'test-month',name:'Test maandpakket',interval:'month',paymentType:'recurring',amountCents:9900,seatLimit:10,moduleIds:['*'],enabled:true}
+]};
+function fakeMollie(t){
+  const original=globalThis.fetch;const state={payments:new Map(),customers:new Map(),subscriptions:new Map(),calls:[],replays:new Map(),validMandate:true,failPaymentCreate:false};
+  globalThis.fetch=async (input,init={})=>{
+    const url=new URL(input);assert.equal(url.origin,'https://api.mollie.com');
+    const method=init.method||'GET',body=init.body?JSON.parse(init.body):null;
+    state.calls.push({method,path:url.pathname,query:url.search,body,headers:init.headers});
+    const reply=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
+    const mode=String(init.headers.Authorization).includes('test_')?'test':'live';
+    const key=init.headers['Idempotency-Key'];
+    if(method==='POST'&&key&&state.replays.has(key))return reply(state.replays.get(key),201);
+    if(url.pathname==='/v2/methods')return reply({_embedded:{methods:(url.searchParams.get('sequenceType')==='recurring'?['directdebit','creditcard']:['ideal','wero','creditcard']).map(id=>({id,description:id}))}});
+    if(url.pathname==='/v2/customers'&&method==='POST'){
+      const c={id:'cst_mock'+String(state.customers.size+1).padStart(6,'0'),...body};state.customers.set(c.id,c);state.replays.set(key,c);return reply(c,201);
+    }
+    if(url.pathname==='/v2/payments'&&method==='POST'){
+      if(state.failPaymentCreate)throw new Error('injected uncertain network failure');
+      const p={id:'tr_mock'+String(state.payments.size+1).padStart(6,'0'),...body,mode,status:'open',createdAt:'2026-12-01T10:00:00.000Z',_links:{checkout:{href:'https://www.mollie.com/checkout/fixture'}}};state.payments.set(p.id,p);state.replays.set(key,p);return reply(p,201);
+    }
+    const paymentMatch=/^\/v2\/payments\/(tr_\w+)$/.exec(url.pathname);
+    if(paymentMatch){const p=state.payments.get(paymentMatch[1]);return reply(p||{},p?200:404);}
+    const customerPayments=/^\/v2\/customers\/(cst_\w+)\/payments$/.exec(url.pathname);
+    if(customerPayments)return reply({_embedded:{payments:[...state.payments.values()].filter(p=>p.customerId===customerPayments[1])}});
+    const mandates=/^\/v2\/customers\/(cst_\w+)\/mandates$/.exec(url.pathname);
+    if(mandates)return reply({_embedded:{mandates:state.validMandate?[{id:'mdt_valid12345',status:'valid',method:'directdebit',scopes:['customer-not-present']}]:[]}});
+    const subscriptions=/^\/v2\/customers\/(cst_\w+)\/subscriptions$/.exec(url.pathname);
+    if(subscriptions){
+      if(method==='GET')return reply({_embedded:{subscriptions:[...state.subscriptions.values()].filter(s=>s.customerId===subscriptions[1])}});
+      if(method==='POST'){const s={id:'sub_mock'+String(state.subscriptions.size+1).padStart(6,'0'),customerId:subscriptions[1],...body,status:'active',nextPaymentDate:body.startDate};state.subscriptions.set(s.id,s);state.replays.set(key,s);return reply(s,201);}
+    }
+    const sub=/^\/v2\/customers\/(cst_\w+)\/subscriptions\/(sub_\w+)$/.exec(url.pathname);
+    if(sub&&['GET','DELETE'].includes(method)){const s=state.subscriptions.get(sub[2]);if(!s||s.customerId!==sub[1])return reply({},404);if(method==='DELETE')s.status='canceled';return reply(s);}
+    throw new Error('Unexpected mocked Mollie request '+method+' '+url.pathname);
+  };
+  t.after(()=>{globalThis.fetch=original;});return state;
+}
+async function fixture(t,{mode='live',configure=true}={}){
+  const db=createMigratedDb();t.after(()=>db.close());const provider=fakeMollie(t);
+  await provisionCompany(db,{id:'company_a',name:'Bedrijf A',ownerEmail:'a@example.test'});
+  await provisionCompany(db,{id:'company_b',name:'Bedrijf B',ownerEmail:'b@example.test'});
+  if(configure)await saveSettings(db,{email:'admin@example.test'},approvedConfig);
+  const env=runtime(mode);
+  function ctx(path,{company='company_a',email=company==='company_b'?'b@example.test':'a@example.test',...options}={}){
+    return makeContext(db,makeRequest('http://127.0.0.1'+path,{...options,email,headers:{Cookie:'cws_company='+company,'X-CWS-Company':company,...options.headers}}),env);
+  }
+  const body=(changes={})=>({planId:'test-year',method:'wero',billing:{name:'Bedrijf A',email:'a@example.test',addressLine:'Klantstraat 2',postalCode:'2000 BB',city:'Klantstad',country:'NL'},acceptTerms:true,termsVersion:approvedConfig.termsVersion,idempotencyKey:'fixture-checkout-0001',...changes});
+  async function begin(changes={},options={}){const response=await checkout(ctx('/api/billing/checkout',{method:'POST',body:body(changes),...options}));return{response,data:await jsonBody(response)};}
+  async function markPaid(orderId,at='2026-12-01T10:00:00.000Z'){
+    const order=await db.prepare('SELECT * FROM cws_billing_orders WHERE id=?').bind(orderId).first();const p=provider.payments.get(order.payment_id);p.status='paid';p.paidAt=at;return p;
+  }
+  async function notify(id){const token=await webhookToken(env);return webhook(makeContext(db,new Request('https://public.example.test/api/billing/webhook?token='+token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({id})}),env));}
+  return{db,provider,env,ctx,body,begin,markPaid,notify};
+}
+
+test('new installation has no invented prices or enabled checkout and performs no provider request',async t=>{
+  const f=await fixture(t,{configure:false});const r=await getCatalog(f.ctx('/api/billing/catalog'));const c=await jsonBody(r);
+  assert.equal(r.status,200);assert.equal(c.checkoutAvailable,false);assert.ok(c.plans.every(p=>p.amountCents===null));assert.equal(f.provider.calls.length,0);
+  const bad=await f.begin();assert.equal(bad.response.status,503);assert.equal(bad.data.code,'BILLING_NOT_ENABLED');assert.equal(f.provider.calls.length,0);
+});
+test('only platform owner can approve commercial prices',async t=>{
+  const f=await fixture(t,{configure:false});const r=await settings(f.ctx('/api/billing/settings',{method:'PUT',body:approvedConfig}));assert.equal(r.status,403);
+  assert.equal((await catalog(f.db,f.env)).checkoutAvailable,false);
+});
+test('checkout snapshots server prices, customer address and mode and uses app return/public webhook',async t=>{
+  const f=await fixture(t);const {response,data}=await f.begin({amountCents:1,totalCents:1});assert.equal(response.status,200,JSON.stringify(data));
+  const p=f.provider.payments.values().next().value;assert.equal(p.amount.value,'1197.90');assert.equal(p.sequenceType,'oneoff');
+  assert.equal(new URL(p.redirectUrl).origin,'https://app.example.test');assert.equal(new URL(p.webhookUrl).origin,'https://public.example.test');
+  assert.ok(new URL(p.webhookUrl).searchParams.get('token'));assert.equal(data.mode,'live');
+  const replay=await f.begin();assert.equal(replay.data.orderId,data.orderId);assert.equal(f.provider.payments.size,1);
+  const conflict=await f.begin({billing:{...f.body().billing,city:'Andere plaats'}});assert.equal(conflict.response.status,409);assert.equal(conflict.data.code,'IDEMPOTENCY_CONFLICT');
+});
+test('wrong-company tab header and unauthorized role cannot create checkout',async t=>{
+  const f=await fixture(t);let r=await f.begin({}, {headers:{'X-CWS-Company':'company_b'}});assert.equal(r.response.status,409);
+  await f.db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES('company_a','viewer@example.test','Viewer','viewer',1)").run();
+  r=await f.begin({}, {email:'viewer@example.test'});assert.equal(r.response.status,403);assert.equal(f.provider.payments.size,0);
+});
+test('monthly Wero is rejected and explicit recurring consent is required',async t=>{
+  const f=await fixture(t);let r=await f.begin({planId:'test-month'});assert.equal(r.data.code,'RECURRING_CONSENT_REQUIRED');
+  r=await f.begin({planId:'test-month',acceptRecurring:true});assert.equal(r.data.code,'PAYMENT_METHOD_UNAVAILABLE');assert.equal(f.provider.payments.size,0);
+});
+test('verified live payment activates only the linked company once and emits a scoped PDF',async t=>{
+  const f=await fixture(t);const b=await f.begin();assert.equal(b.response.status,200,JSON.stringify(b.data));const p=await f.markPaid(b.data.orderId);
+  let r=await f.notify(p.id);assert.equal(r.status,200,await r.text());
+  const first=await f.db.prepare('SELECT * FROM cws_companies WHERE id=?').bind('company_a').first();assert.equal(first.status,'active');assert.equal(first.seat_limit,10);assert.equal(first.billing_access_until,'2027-12-01T10:00:00.000Z');
+  r=await f.notify(p.id);assert.equal(r.status,200);assert.equal((await f.db.prepare("SELECT COUNT(*) AS n FROM cws_billing_invoices WHERE kind='invoice'").first()).n,1);
+  assert.equal((await f.db.prepare("SELECT billing_access_until FROM cws_companies WHERE id='company_a'").first()).billing_access_until,first.billing_access_until);
+  assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_b'").first()).status,'pending');
+  const currentOverview=await jsonBody(await overview(f.ctx('/api/billing/overview')));
+  assert.equal(currentOverview.planKey,'test-year');assert.equal(currentOverview.billingStatus,'active');assert.equal(currentOverview.accessUntil,first.billing_access_until);
+  const inv=await f.db.prepare('SELECT id FROM cws_billing_invoices').first();
+  const pdf=await invoice(f.ctx('/api/billing/invoice?id='+inv.id));assert.equal(pdf.status,200);assert.equal(pdf.headers.get('Content-Type'),'application/pdf');assert.ok((await pdf.text()).startsWith('%PDF-1.7'));
+  const other=await invoice(f.ctx('/api/billing/invoice?id='+inv.id,{company:'company_b'}));assert.equal(other.status,404);
+  const statusOther=await getStatus(f.ctx('/api/billing/status?orderId='+b.data.orderId,{company:'company_b'}));assert.equal(statusOther.status,404);
+});
+test('a test-mode paid callback never grants live company access',async t=>{
+  const f=await fixture(t,{mode:'test'});const b=await f.begin();const p=await f.markPaid(b.data.orderId);const r=await f.notify(p.id);assert.equal(r.status,200,await r.text());
+  const c=await f.db.prepare("SELECT status,billing_access_until FROM cws_companies WHERE id='company_a'").first();assert.equal(c.status,'pending');assert.equal(c.billing_access_until,null);
+  const order=await f.db.prepare('SELECT fulfillment_status FROM cws_billing_orders WHERE id=?').bind(b.data.orderId).first();assert.equal(order.fulfillment_status,'test_completed');
+});
+test('invalid callback token or forged amount cannot activate a company',async t=>{
+  const f=await fixture(t);const b=await f.begin();const p=await f.markPaid(b.data.orderId);
+  const before=f.provider.calls.length;
+  const denied=await webhook(makeContext(f.db,new Request('https://public.example.test/api/billing/webhook?token=forged',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+p.id}),f.env));
+  assert.equal(denied.status,403);assert.equal(f.provider.calls.length,before);
+  p.amount.value='0.01';const bad=await f.notify(p.id);assert.equal(bad.status,409);assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_a'").first()).status,'pending');
+});
+test('manual pause survives a successful payment callback',async t=>{
+  const f=await fixture(t);const b=await f.begin();await f.db.prepare("UPDATE cws_companies SET status='paused' WHERE id='company_a'").run();const p=await f.markPaid(b.data.orderId);
+  const r=await f.notify(p.id);assert.equal(r.status,200,await r.text());assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_a'").first()).status,'paused');
+});
+test('first monthly payment creates one mandated subscription after its paid term; renewal is idempotent',async t=>{
+  const f=await fixture(t);const b=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});assert.equal(b.response.status,200,JSON.stringify(b.data));const p=await f.markPaid(b.data.orderId);
+  let r=await f.notify(p.id);assert.equal(r.status,200,await r.text());assert.equal(f.provider.subscriptions.size,1);
+  const sub=f.provider.subscriptions.values().next().value;assert.equal(sub.startDate,'2027-01-01');assert.equal(sub.interval,'1 month');assert.equal(sub.method,'directdebit');assert.equal(sub.mandateId,'mdt_valid12345');
+  r=await f.notify(p.id);assert.equal(r.status,200);assert.equal(f.provider.subscriptions.size,1);
+  const renewal={id:'tr_renewal0001',mode:'live',customerId:p.customerId,subscriptionId:sub.id,metadata:sub.metadata,status:'paid',paidAt:'2027-01-01T10:00:00.000Z',amount:sub.amount,method:'directdebit'};f.provider.payments.set(renewal.id,renewal);
+  r=await f.notify(renewal.id);assert.equal(r.status,200,await r.text());
+  r=await f.notify(renewal.id);assert.equal(r.status,200);
+  assert.equal((await f.db.prepare("SELECT billing_access_until FROM cws_companies WHERE id='company_a'").first()).billing_access_until,'2027-02-01T10:00:00.000Z');
+  assert.equal((await f.db.prepare("SELECT COUNT(*) AS n FROM cws_billing_orders").first()).n,2);
+  assert.equal((await f.db.prepare("SELECT COUNT(*) AS n FROM cws_billing_invoices WHERE kind='invoice'").first()).n,2);
+});
+test('pending mandate is recoverable without a second payment or first-period extension',async t=>{
+  const f=await fixture(t);f.provider.validMandate=false;const b=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});const p=await f.markPaid(b.data.orderId);
+  assert.equal((await f.notify(p.id)).status,200);assert.equal(f.provider.subscriptions.size,0);
+  assert.equal((await f.db.prepare('SELECT fulfillment_status FROM cws_billing_orders WHERE id=?').bind(b.data.orderId).first()).fulfillment_status,'subscription_pending');
+  f.provider.validMandate=true;assert.equal((await f.notify(p.id)).status,200);assert.equal(f.provider.subscriptions.size,1);assert.equal(f.provider.payments.size,1);
+  assert.equal((await f.db.prepare("SELECT billing_access_until FROM cws_companies WHERE id='company_a'").first()).billing_access_until,'2027-01-01T10:00:00.000Z');
+});
+test('cancellation stops renewal but retains the already paid term',async t=>{
+  const f=await fixture(t);const b=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});const p=await f.markPaid(b.data.orderId);await f.notify(p.id);
+  const response=await cancel(f.ctx('/api/billing/subscription',{method:'POST',body:{action:'cancel',confirm:'CANCEL_SUBSCRIPTION'}}));const data=await jsonBody(response);
+  assert.equal(response.status,200,JSON.stringify(data));assert.equal(data.status,'canceled');assert.equal(data.accessUntil,'2027-01-01T10:00:00.000Z');
+  assert.equal(f.provider.subscriptions.values().next().value.status,'canceled');
+  assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_a'").first()).status,'active');
+  await f.notify(p.id);assert.equal(f.provider.subscriptions.size,1);assert.equal((await f.db.prepare("SELECT status FROM cws_billing_subscriptions").first()).status,'canceled');
+});
+test('refund reconciliation issues one credit and revokes fully refunded entitlement',async t=>{
+  const f=await fixture(t);const b=await f.begin();const p=await f.markPaid(b.data.orderId);await f.notify(p.id);
+  p.amountRefunded={currency:'EUR',value:p.amount.value};assert.equal((await f.notify(p.id)).status,200);assert.equal((await f.notify(p.id)).status,200);
+  const credit=await f.db.prepare("SELECT COUNT(*) AS n,SUM(total_cents) AS total FROM cws_billing_invoices WHERE kind='credit'").first();assert.equal(credit.n,1);assert.equal(credit.total,-119790);
+  assert.equal((await f.db.prepare("SELECT billing_status FROM cws_companies WHERE id='company_a'").first()).billing_status,'refunded');
+  assert.equal((await f.db.prepare('SELECT fulfillment_status FROM cws_billing_orders WHERE id=?').bind(b.data.orderId).first()).fulfillment_status,'revoked');
+});
+test('a refunded payment received before first webhook still preserves original invoice and credit',async t=>{
+  const f=await fixture(t);const b=await f.begin();const p=await f.markPaid(b.data.orderId);p.amountRefunded={currency:'EUR',value:p.amount.value};const r=await f.notify(p.id);assert.equal(r.status,200,await r.text());
+  const rows=(await f.db.prepare('SELECT kind FROM cws_billing_invoices ORDER BY id').all()).results;assert.deepEqual(rows.map(x=>x.kind),['invoice','credit']);assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_a'").first()).status,'pending');
+});
+test('uncertain provider create older than idempotency window is not blindly repeated',async t=>{
+  const f=await fixture(t);f.provider.failPaymentCreate=true;const first=await f.begin();assert.equal(first.response.status,503);
+  await f.db.prepare("UPDATE cws_billing_orders SET provider_attempted_at='2025-01-01T00:00:00.000Z'").run();f.provider.failPaymentCreate=false;
+  const second=await f.begin();assert.equal(second.response.status,409);assert.equal(second.data.code,'PAYMENT_REVIEW_REQUIRED');assert.equal(f.provider.payments.size,0);
+});
+test('billing overview exposes only selected company orders',async t=>{
+  const f=await fixture(t);await f.begin();const r=await overview(f.ctx('/api/billing/overview',{company:'company_b'}));assert.equal(r.status,200);const body=await jsonBody(r);assert.equal(body.companyId,'company_b');assert.equal(body.orders.length,0);assert.equal(body.invoices.length,0);
+});
+
+test('parallel callbacks grant one term and generate one invoice',async t=>{
+  const f=await fixture(t);const b=await f.begin();const p=await f.markPaid(b.data.orderId);
+  const results=await Promise.all([f.notify(p.id),f.notify(p.id),f.notify(p.id)]);assert.ok(results.every(r=>r.status===200));
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_billing_invoices').first()).n,1);
+  assert.equal((await f.db.prepare("SELECT billing_access_until FROM cws_companies WHERE id='company_a'").first()).billing_access_until,'2027-12-01T10:00:00.000Z');
+});
+test('partial refund credits add up exactly to the eventual full refund',async t=>{
+  const f=await fixture(t);const b=await f.begin();const p=await f.markPaid(b.data.orderId);await f.notify(p.id);
+  p.amountRefunded={currency:'EUR',value:'0.01'};assert.equal((await f.notify(p.id)).status,200);
+  p.amountRefunded.value='10.00';const results=await Promise.all([f.notify(p.id),f.notify(p.id)]);assert.ok(results.every(r=>r.status===200));
+  p.amountRefunded.value=p.amount.value;assert.equal((await f.notify(p.id)).status,200);
+  const sums=await f.db.prepare("SELECT SUM(amount_cents) AS net,SUM(tax_cents) AS tax,SUM(total_cents) AS gross FROM cws_billing_invoices WHERE kind='credit'").first();
+  assert.equal(sums.net,-99000);assert.equal(sums.tax,-20790);assert.equal(sums.gross,-119790);
+});
+test('a canceled subscription can be replaced while its history is retained',async t=>{
+  const f=await fixture(t);const b=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});const p=await f.markPaid(b.data.orderId);await f.notify(p.id);
+  assert.equal((await cancel(f.ctx('/api/billing/subscription',{method:'POST',body:{action:'cancel',confirm:'CANCEL_SUBSCRIPTION'}}))).status,200);
+  const b2=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true,idempotencyKey:'fixture-checkout-0002'});assert.equal(b2.response.status,200,JSON.stringify(b2.data));
+  const p2=await f.markPaid(b2.data.orderId,'2026-12-02T10:00:00.000Z');const result=await f.notify(p2.id);assert.equal(result.status,200,await result.text());
+  assert.equal(f.provider.subscriptions.size,2);const rows=(await f.db.prepare('SELECT status,first_order_id FROM cws_billing_subscriptions ORDER BY first_order_id').all()).results;
+  assert.equal(rows.length,2);assert.deepEqual(rows.map(r=>r.status).sort(),['active','canceled']);
+});
+test('a failed renewal does not extend an existing paid term',async t=>{
+  const f=await fixture(t);const b=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});const p=await f.markPaid(b.data.orderId);await f.notify(p.id);const s=f.provider.subscriptions.values().next().value;
+  const renewal={id:'tr_failed00001',mode:'live',customerId:p.customerId,subscriptionId:s.id,metadata:s.metadata,status:'failed',amount:s.amount,method:'directdebit'};f.provider.payments.set(renewal.id,renewal);
+  const result=await f.notify(renewal.id);assert.equal(result.status,200,await result.text());
+  assert.equal((await f.db.prepare("SELECT billing_access_until FROM cws_companies WHERE id='company_a'").first()).billing_access_until,'2027-01-01T10:00:00.000Z');
+  assert.equal((await f.db.prepare("SELECT status FROM cws_billing_subscriptions").first()).status,'past_due');
+});
+
+test('checkout refuses a plan below existing active seat usage',async t=>{
+  const f=await fixture(t);await f.db.prepare('UPDATE cws_billing_plans SET seat_limit=1').run();
+  await f.db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES('company_a','other@example.test','Other','viewer',1)").run();
+  const r=await f.begin();assert.equal(r.response.status,409);assert.equal(r.data.code,'PLAN_SEAT_LIMIT_BELOW_USAGE');assert.equal(f.provider.payments.size,0);
+});
+test('seat usage changing during payment is held for review without silently lowering limits',async t=>{
+  const f=await fixture(t);await f.db.prepare('UPDATE cws_billing_plans SET seat_limit=1').run();const b=await f.begin();
+  await f.db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES('company_a','other@example.test','Other','viewer',1)").run();
+  const p=await f.markPaid(b.data.orderId);const r=await f.notify(p.id);assert.equal(r.status,409);assert.equal((await jsonBody(r)).code,'ENTITLEMENT_REVIEW_REQUIRED');
+  assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_a'").first()).status,'pending');
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_billing_invoices').first()).n,1);
+  await f.db.prepare("UPDATE cws_memberships SET active=0 WHERE email='other@example.test'").run();assert.equal((await f.notify(p.id)).status,200);
+  assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_a'").first()).status,'active');
+});
+
+test('company reconciliation recovers missing payment and renewal callbacks in either order',async t=>{
+  const f=await fixture(t);const b=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});const p=await f.markPaid(b.data.orderId);
+  let r=await reconcile(f.ctx('/api/billing/reconcile',{method:'POST',body:{}}));let data=await jsonBody(r);assert.equal(r.status,200,JSON.stringify(data));assert.equal(data.checked,1);assert.equal(data.ok,true);
+  const s=f.provider.subscriptions.values().next().value;
+  for(const [id,date] of [['tr_later000001','2027-02-01T10:00:00.000Z'],['tr_earlier0001','2027-01-01T10:00:00.000Z']])f.provider.payments.set(id,{id,mode:'live',customerId:p.customerId,subscriptionId:s.id,metadata:s.metadata,status:'paid',createdAt:date,paidAt:date,amount:s.amount,method:'directdebit'});
+  r=await reconcile(f.ctx('/api/billing/reconcile',{method:'POST',body:{}}));data=await jsonBody(r);assert.equal(data.ok,true,JSON.stringify(data));assert.equal(data.checked,3);
+  assert.equal((await f.db.prepare("SELECT billing_access_until FROM cws_companies WHERE id='company_a'").first()).billing_access_until,'2027-03-01T10:00:00.000Z');
+  assert.equal((await f.db.prepare("SELECT COUNT(*) AS n FROM cws_billing_invoices WHERE kind='invoice'").first()).n,3);
+  const denied=await reconcile(f.ctx('/api/billing/reconcile',{company:'company_b',method:'POST',body:{orderId:b.data.orderId}}));assert.equal(denied.status,404);
+});
+
+test('central billing management and invoice access require platform authority and explicit company',async t=>{
+  const f=await fixture(t);const b=await f.begin();await f.markPaid(b.data.orderId);
+  assert.equal((await adminGet(f.ctx('/api/billing/admin'))).status,403);
+  assert.equal((await adminPost(f.ctx('/api/billing/admin',{method:'POST',body:{companyId:'company_a',action:'reconcile'}}))).status,403);
+  const r=await adminPost(f.ctx('/api/billing/admin',{email:'admin@example.test',method:'POST',body:{companyId:'company_a',action:'reconcile',orderId:b.data.orderId}}));assert.equal(r.status,200,await r.text());
+  const listing=await adminGet(f.ctx('/api/billing/admin?companyId=company_a',{email:'admin@example.test'}));const data=await jsonBody(listing);assert.equal(data.invoices.length,1);assert.match(data.invoices[0].downloadUrl,/companyId=company_a&invoiceId=/);
+  assert.equal((await adminGet(f.ctx(data.invoices[0].downloadUrl,{email:'admin@example.test'}))).headers.get('Content-Type'),'application/pdf');
+  assert.equal((await adminGet(f.ctx('/api/billing/admin?companyId=company_b&invoiceId='+data.invoices[0].id,{email:'admin@example.test'}))).status,404);
+});
+
+test('a provider chargeback revokes the disputed term without issuing a fictitious refund credit',async t=>{
+  const f=await fixture(t);const b=await f.begin();const p=await f.markPaid(b.data.orderId);await f.notify(p.id);
+  p.amountChargedBack={currency:'EUR',value:p.amount.value};assert.equal((await f.notify(p.id)).status,200);
+  const c=await f.db.prepare("SELECT billing_status,billing_access_until FROM cws_companies WHERE id='company_a'").first();assert.equal(c.billing_status,'chargeback');assert.ok(Date.parse(c.billing_access_until)<=Date.now());
+  assert.equal((await f.db.prepare("SELECT COUNT(*) AS n FROM cws_billing_invoices WHERE kind='credit'").first()).n,0);
+});
+
+test('late mandate recovery cannot silently start a subscription in an elapsed first period',async t=>{
+  const f=await fixture(t);const b=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});const p=await f.markPaid(b.data.orderId,'2020-01-01T10:00:00.000Z');
+  const r=await f.notify(p.id);assert.equal(r.status,409);assert.equal((await jsonBody(r)).code,'SUBSCRIPTION_START_DATE_REVIEW_REQUIRED');assert.equal(f.provider.subscriptions.size,0);
+  assert.equal((await f.db.prepare('SELECT fulfillment_status FROM cws_billing_orders WHERE id=?').bind(b.data.orderId).first()).fulfillment_status,'subscription_pending');
+});
+
+test('annual recurring configuration is rejected and an inconsistent stored interval never starts monthly collection',async t=>{
+  const f=await fixture(t);const body=structuredClone(approvedConfig);body.plans[0].paymentType='recurring';
+  const saved=await settings(f.ctx('/api/billing/settings',{email:'admin@example.test',method:'PUT',body}));assert.equal(saved.status,400);assert.equal((await jsonBody(saved)).code,'PLAN_INTERVAL_INVALID');
+  assert.equal((await f.db.prepare("SELECT payment_type FROM cws_billing_plans WHERE id='test-year'").first()).payment_type,'oneoff');assert.equal(f.provider.calls.length,0);
+  const b=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});const p=await f.markPaid(b.data.orderId);
+  // An inconsistent snapshot from a manual repair or import must fail closed too.
+  const row=await f.db.prepare('SELECT plan_snapshot_json FROM cws_billing_orders WHERE id=?').bind(b.data.orderId).first();const snapshot=JSON.parse(row.plan_snapshot_json);snapshot.interval='year';
+  await f.db.prepare('UPDATE cws_billing_orders SET plan_snapshot_json=? WHERE id=?').bind(JSON.stringify(snapshot),b.data.orderId).run();
+  const notification=await f.notify(p.id);assert.equal(notification.status,409);assert.equal((await jsonBody(notification)).code,'SUBSCRIPTION_INTERVAL_REVIEW_REQUIRED');assert.equal(f.provider.subscriptions.size,0);
+  assert.equal(f.provider.calls.filter(c=>c.method==='POST'&&c.path.endsWith('/subscriptions')).length,0);
+});

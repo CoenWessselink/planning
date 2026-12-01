@@ -5,9 +5,9 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>CWS – Audit log</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261201-r04"/>
-<link rel="stylesheet" href="../css/r02.css?v=20261201-r04">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r04">
+  <link rel="stylesheet" href="../css/theme.css?v=20261201-r05"/>
+<link rel="stylesheet" href="../css/r02.css?v=20261201-r05">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r05">
 <style>
   .audit-page .header{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .audit-source{margin:8px 0 14px;color:#526b86}
@@ -23,6 +23,7 @@
   .audit-details dt{font-weight:700;color:#526b86}.audit-details dd{margin:0;overflow-wrap:anywhere}
   .audit-metadata{margin:0;padding:12px;border:1px solid #d5e0eb;border-radius:4px;background:#f8fafc;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:360px;font:12px/1.5 ui-monospace,Consolas,monospace}
 </style>
+<script src="../js/core/company_frame.js?v=20261201-r05"></script>
 </head>
 <body class="r02-workflow">
 <div class="page audit-page">
@@ -53,10 +54,10 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r04"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r05"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201-r04"></script>
+<script src="../js/core/ui.js?v=20261201-r05"></script>
 <script>
 const actionLabels={state_saved:"Planning opgeslagen",project_updated:"Project gewijzigd",project_deleted:"Project verwijderd",project_restored:"Project hersteld",gantt_task_moved:"Taak verschoven",print_a3:"Afdruk gemaakt",projectoverview_progress:"Voortgang bijgewerkt",projectoverview_note:"Projectnotitie gewijzigd"};
 const text=value=>value===undefined||value===null||value===""?"—":String(value);

@@ -1,0 +1,371 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { D1Sqlite,createMigratedDb } from '../helpers/d1-sqlite.mjs';
+import { makeContext,makeRequest,jsonBody } from '../helpers/context.mjs';
+import { provisionCompany,scopedDatabase,requireCompanyContext } from '../../../functions/api/_tenancy.js';
+import { DEFAULT_STATE_JSON } from '../../../functions/api/_shared.js';
+import { writeStateCAS,readActiveState } from '../../../functions/api/_state_storage.js';
+import * as stateApi from '../../../functions/api/state.js';
+import * as companyApi from '../../../functions/api/company.js';
+import * as companiesApi from '../../../functions/api/companies.js';
+import * as platformApi from '../../../functions/api/platform.js';
+import * as usersApi from '../../../functions/api/users.js';
+import * as identityApi from '../../../functions/api/identity.js';
+import * as invitationsApi from '../../../functions/api/invitations.js';
+import * as filesApi from '../../../functions/api/files.js';
+import * as revisionsApi from '../../../functions/api/revisions.js';
+import * as revisionSave from '../../../functions/api/revision-save.js';
+import * as revisionDelete from '../../../functions/api/revision-delete.js';
+import * as auditApi from '../../../functions/api/audit.js';
+import * as ganttApi from '../../../functions/api/gantt-save.js';
+import * as resetApi from '../../../functions/api/state-reset.js';
+import * as cleanupApi from '../../../functions/api/d1-cleanup.js';
+
+const A='company_a',B='company_b',OWNER_A='alice@example.test',OWNER_B='bob@example.test';
+function ctx(db,path,{email=OWNER_A,companyId=A,method='GET',body,headers={},env={}}={}){
+  return makeContext(db,makeRequest('http://127.0.0.1'+path,{email,method,body,headers:{...(companyId?{Cookie:`cws_company=${companyId}`,'X-CWS-Company':companyId}:{}),...headers}}),env);
+}
+async function fixture(t){const db=createMigratedDb();t.after(()=>db.close());await provisionCompany(db,{id:A,name:'Bedrijf A',ownerEmail:OWNER_A,status:'active'});await provisionCompany(db,{id:B,name:'Bedrijf B',ownerEmail:OWNER_B,status:'active'});return db;}
+function blank(label){const value=JSON.parse(DEFAULT_STATE_JSON);value.meta.label=label;return value;}
+function normalizedBrowserState(state,companyName='Bedrijf A'){
+  const storage={getItem(){return null;},setItem(){},removeItem(){}};
+  const location={href:'http://127.0.0.1/app/',origin:'http://127.0.0.1',hostname:'127.0.0.1',protocol:'http:',search:''};
+  const window={location,addEventListener(){},CWS:{},CWSCompany:{get:()=>({company:{name:companyName,role:'admin',moduleIds:['projecten']}})}};
+  const scope=vm.createContext({window,location,document:{addEventListener(){}},localStorage:storage,sessionStorage:storage,console,URL,URLSearchParams,Date,Map,Set,Math,structuredClone,TextEncoder,TextDecoder,performance,setTimeout(){return 1;},clearTimeout(){}});
+  for(const name of ['project_status_model.js','project_lifecycle_model.js'])vm.runInContext(fs.readFileSync('js/core/'+name,'utf8'),scope);
+  window.CWS_ProjectStatusModel=scope.CWS_ProjectStatusModel;
+  window.CWS_ProjectLifecycleModel=scope.CWS_ProjectLifecycleModel;
+  vm.runInContext(fs.readFileSync('js/core/store.js','utf8'),scope);
+  const normalized=window.CWS.normalizeState(structuredClone(state));
+  window.CWS.recalculateCapacityFromGantt(normalized);
+  return JSON.parse(JSON.stringify(normalized));
+}
+async function upload(db,name,data,opts={}){
+  const request=new Request('http://127.0.0.1/api/files?name='+encodeURIComponent(name),{method:'POST',headers:{Origin:'http://127.0.0.1','X-CWS-Local-User-Email':opts.email||OWNER_A,Cookie:`cws_company=${opts.companyId||A}`,'X-CWS-Company':opts.companyId||A,...opts.headers},body:data});
+  return filesApi.onRequestPost(makeContext(db,request,opts.env||{}));
+}
+
+test('external company identity never gains legacy internal membership',async t=>{
+  const db=await fixture(t);
+  const list=await jsonBody(await companiesApi.onRequestGet(ctx(db,'/api/companies')));
+  assert.deepEqual(list.companies.map(x=>x.id),[A]);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM app_users').first()).n,0);
+  const denied=await stateApi.onRequestGet(ctx(db,'/api/state',{companyId:'internal'}));assert.equal(denied.status,403);
+});
+test('company choice cookie is HttpOnly and validates membership',async t=>{
+  const db=await fixture(t);
+  const select=await companiesApi.onRequestPost(ctx(db,'/api/companies',{method:'POST',body:{action:'select',companyId:A}}));
+  assert.equal(select.status,200);assert.match(select.headers.get('Set-Cookie'),/HttpOnly; SameSite=Lax/);
+  const denied=await companiesApi.onRequestPost(ctx(db,'/api/companies',{method:'POST',body:{action:'select',companyId:B}}));assert.equal(denied.status,403);
+});
+test('stale tab headers and missing non-legacy write context cannot corrupt another company',async t=>{
+  const db=await fixture(t);
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role) VALUES(?,?,?,'admin')").bind(B,OWNER_A,'Alice').run();
+  const stale=await stateApi.onRequestPut(ctx(db,'/api/state',{companyId:B,headers:{'X-CWS-Company':A},method:'PUT',body:{state:blank('wrong'),baseVersion:1}}));
+  assert.equal(stale.status,409);assert.equal((await jsonBody(stale)).code,'COMPANY_CONTEXT_CHANGED');
+  const missing=await stateApi.onRequestPut(ctx(db,'/api/state',{headers:{'X-CWS-Company':''},method:'PUT',body:{state:blank('wrong'),baseVersion:1}}));assert.equal(missing.status,428);
+  assert.equal((await readActiveState(scopedDatabase(db,B))).activeVersion,1);
+});
+test('pinned identity rejects a different verified member of the same selected company before reads or writes',async t=>{
+  const db=await fixture(t),other='other-member@example.test';
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role) VALUES(?,?,?,'admin')").bind(A,other,'Other').run();
+  const stale={email:other,headers:{'X-CWS-Identity':OWNER_A}};
+  for(const [path,handler]of [['/api/state',stateApi.onRequestGet],['/api/company?action=export',companyApi.onRequestGet],['/api/users',usersApi.onRequestGet],['/api/files',filesApi.onRequestGet],['/api/companies',companiesApi.onRequestGet]]){
+    const response=await handler(ctx(db,path,stale));assert.equal(response.status,409,path);assert.equal((await jsonBody(response)).code,'IDENTITY_CONTEXT_CHANGED');
+  }
+  const write=await stateApi.onRequestPut(ctx(db,'/api/state',{...stale,method:'PUT',body:{state:blank('wrong identity'),baseVersion:1}}));assert.equal(write.status,409);
+  assert.equal((await readActiveState(scopedDatabase(db,A))).activeVersion,1);
+  assert.equal((await stateApi.onRequestGet(ctx(db,'/api/state',{email:other,headers:{'X-CWS-Identity':other.toUpperCase()}}))).status,200);
+  assert.equal((await stateApi.onRequestGet(ctx(db,'/api/state',{email:other}))).status,200,'legacy callers without a pin remain compatible');
+});
+test('stale identity cannot change the company cookie, provision a company or use platform privileges',async t=>{
+  const db=await fixture(t),env={CWS_PLATFORM_ADMIN_EMAILS:OWNER_A,CWS_SIGNUP_ENABLED:'true'},headers={'X-CWS-Identity':'previous-account@example.test'};
+  const before=await db.prepare('SELECT COUNT(*) AS n FROM cws_companies').first();
+  for(const body of [{action:'select',companyId:A},{action:'create',name:'Unintended company'}]){
+    const response=await companiesApi.onRequestPost(ctx(db,'/api/companies',{method:'POST',headers,env,body}));
+    assert.equal(response.status,409);assert.equal(response.headers.get('Set-Cookie'),null);assert.equal((await jsonBody(response)).code,'IDENTITY_CONTEXT_CHANGED');
+  }
+  const list=await platformApi.onRequestGet(ctx(db,'/api/platform',{headers,env}));assert.equal(list.status,409);
+  const create=await platformApi.onRequestPost(ctx(db,'/api/platform',{method:'POST',headers,env,body:{name:'Unintended platform company'}}));assert.equal(create.status,409);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_companies').first()).n,before.n);
+  const forged=await platformApi.onRequestGet(ctx(db,'/api/platform',{email:OWNER_B,headers:{'X-CWS-Identity':OWNER_A},env}));assert.equal(forged.status,409,'claiming a privileged email never grants authentication');
+});
+test('state and CAS versions are independent across companies',async t=>{
+  const db=await fixture(t);
+  const [a,b]=await Promise.all([
+    stateApi.onRequestPut(ctx(db,'/api/state',{method:'PUT',body:{state:blank('A secret'),baseVersion:1}})),
+    stateApi.onRequestPut(ctx(db,'/api/state',{email:OWNER_B,companyId:B,method:'PUT',body:{state:blank('B secret'),baseVersion:1}}))]);
+  assert.equal(a.status,200);assert.equal(b.status,200);
+  const res=await stateApi.onRequestGet(ctx(db,'/api/state'));assert.equal(res.headers.get('X-CWS-Company'),A);
+  const data=await jsonBody(res);assert.equal(data.tenantId,A);assert.equal(JSON.parse(data.stateJson).meta.label,'A secret');assert.doesNotMatch(data.stateJson,/B secret/);
+  assert.equal((await readActiveState(db)).activeVersion,1);
+});
+test('large chunk manifests and recovery stay within company',async t=>{
+  const db=await fixture(t),a=blank('A'),b=blank('B');a.meta.payload='a'.repeat(780000);b.meta.payload='b'.repeat(780000);
+  await writeStateCAS(scopedDatabase(db,A),{state:a,baseVersion:1,email:OWNER_A});await writeStateCAS(scopedDatabase(db,B),{state:b,baseVersion:1,email:OWNER_B});
+  const ar=await readActiveState(scopedDatabase(db,A));assert.equal(ar.manifest.tenantId,A);assert.equal(ar.state.meta.payload[10000],'a');
+  const chunk=await stateApi.onRequestGet(ctx(db,'/api/state?chunkIndex=0&version=2'));assert.equal(chunk.status,200);assert.match(await chunk.text(),/aaaaa/);
+  const denied=await stateApi.onRequestGet(ctx(db,'/api/state?chunkIndex=0&version=2',{companyId:B}));assert.equal(denied.status,403);
+});
+test('all legacy routes reject forged cross-company selection before touching data',async t=>{
+  const db=await fixture(t);
+  const routes=[
+    ['GET','/api/state',stateApi.onRequestGet],['PUT','/api/state',stateApi.onRequestPut],
+    ['GET','/api/revisions?projectId=p1',revisionsApi.onRequestGet],['POST','/api/revision-save',revisionSave.onRequestPost],['DELETE','/api/revision-delete?projectId=p1&revisionId=r1',revisionDelete.onRequestDelete],
+    ['GET','/api/audit',auditApi.onRequestGet],['POST','/api/audit',auditApi.onRequestPost],['POST','/api/gantt-save',ganttApi.onRequestPost],['POST','/api/state-reset',resetApi.onRequestPost],['POST','/api/d1-cleanup',cleanupApi.onRequestPost],['GET','/api/users',usersApi.onRequestGet],['PUT','/api/users',usersApi.onRequestPut]
+  ];
+  for(const [method,path,handler]of routes){const response=await handler(ctx(db,path,{companyId:B,method,...(!['GET','DELETE'].includes(method)?{body:{}}:{})}));assert.equal(response.status,403,method+' '+path);}
+});
+test('identical revision IDs and audits do not leak across companies',async t=>{
+  const db=await fixture(t);
+  for(const [companyId,email,label]of [[A,OWNER_A,'secret A'],[B,OWNER_B,'secret B']]){
+    const response=await revisionSave.onRequestPost(ctx(db,'/api/revision-save',{companyId,email,method:'POST',body:{projectId:'same',revision:{id:'r1',description:label,snapshot:{label}}}}));assert.equal(response.status,200);
+  }
+  const revisions=await jsonBody(await revisionsApi.onRequestGet(ctx(db,'/api/revisions?projectId=same')));assert.equal(revisions.revisions.length,1);assert.equal(revisions.revisions[0].description,'secret A');
+  await revisionDelete.onRequestDelete(ctx(db,'/api/revision-delete?projectId=same&revisionId=r1',{method:'DELETE'}));
+  const rb=await jsonBody(await revisionsApi.onRequestGet(ctx(db,'/api/revisions?projectId=same',{companyId:B,email:OWNER_B})));assert.equal(rb.revisions.length,1);
+  const audit=await jsonBody(await auditApi.onRequestGet(ctx(db,'/api/audit')));assert.ok(audit.items.length);assert.ok(audit.items.every(x=>x.actor_email===OWNER_A));
+});
+test('company-local roles, admin protection and seat limits cannot cross boundaries',async t=>{
+  const db=await fixture(t);
+  const deny=await usersApi.onRequestPut(ctx(db,'/api/users',{method:'PUT',body:{email:OWNER_A,role:'viewer'}}));assert.equal(deny.status,409);
+  await db.prepare('UPDATE cws_companies SET seat_limit=2 WHERE id=?').bind(A).run();
+  const add=await usersApi.onRequestPut(ctx(db,'/api/users',{method:'PUT',body:{email:'shared@example.test',role:'viewer'}}));assert.equal(add.status,200);
+  const full=await usersApi.onRequestPut(ctx(db,'/api/users',{method:'PUT',body:{email:'extra@example.test',role:'planner'}}));assert.equal(full.status,409);assert.equal((await jsonBody(full)).code,'SEAT_LIMIT_REACHED');
+  const read=await stateApi.onRequestGet(ctx(db,'/api/state',{email:'shared@example.test'}));assert.equal(read.status,200);
+  const write=await stateApi.onRequestPut(ctx(db,'/api/state',{email:'shared@example.test',method:'PUT',body:{state:blank('no'),baseVersion:1}}));assert.equal(write.status,403);
+  assert.equal((await stateApi.onRequestGet(ctx(db,'/api/state',{companyId:B,email:'shared@example.test'}))).status,403);
+});
+test('pending paused and expired subscriptions deny app access but retain billing/admin metadata',async t=>{
+  const db=await fixture(t);
+  for(const status of ['pending','paused','archived']){await db.prepare('UPDATE cws_companies SET status=? WHERE id=?').bind(status,A).run();assert.equal((await stateApi.onRequestGet(ctx(db,'/api/state'))).status,403);assert.equal((await companyApi.onRequestGet(ctx(db,'/api/company'))).status,200);}
+  await db.prepare("UPDATE cws_companies SET status='active',billing_access_until='2000-01-01T00:00:00Z' WHERE id=?").bind(A).run();
+  const expired=await stateApi.onRequestGet(ctx(db,'/api/state'));assert.equal((await jsonBody(expired)).code,'SUBSCRIPTION_EXPIRED');
+  assert.equal((await requireCompanyContext(ctx(db,'/api/billing'),{admin:true,allowInactive:true})).tenantId,A);
+});
+test('platform management requires explicit platform identity not a company admin',async t=>{
+  const db=await fixture(t);
+  const forbidden=await platformApi.onRequestGet(ctx(db,'/api/platform'));assert.equal(forbidden.status,403);
+  const allowed=await platformApi.onRequestGet(ctx(db,'/api/platform',{env:{CWS_PLATFORM_ADMIN_EMAILS:OWNER_A}}));assert.equal(allowed.status,200);assert.equal((await jsonBody(allowed)).companies.length,3);
+  const list=await companiesApi.onRequestGet(ctx(db,'/api/companies'));assert.equal((await jsonBody(list)).isPlatformAdmin,false);
+});
+test('legacy bootstrap administration does not grant platform authority',async t=>{
+  const db=await fixture(t);
+  for(const env of [
+    {CWS_BOOTSTRAP_ADMIN_EMAIL:OWNER_A},
+    {CWS_BOOTSTRAP_ADMIN_EMAIL:'',CWS_BOOTSTRAP_ADMIN_EMAILS:OWNER_A},
+    {CWS_BOOTSTRAP_ADMIN_EMAIL:OWNER_A,CWS_PLATFORM_ADMIN_EMAILS:''}
+  ]){
+    const denied=await platformApi.onRequestGet(ctx(db,'/api/platform',{env}));
+    assert.equal(denied.status,403);
+    assert.equal((await jsonBody(denied)).code,'PLATFORM_ADMIN_REQUIRED');
+    const companyList=await jsonBody(await companiesApi.onRequestGet(ctx(db,'/api/companies',{env})));
+    assert.equal(companyList.isPlatformAdmin,false);
+  }
+  const explicit=await platformApi.onRequestGet(ctx(db,'/api/platform',{env:{CWS_PLATFORM_ADMIN_EMAILS:`other@example.test; ${OWNER_A.toUpperCase()}`}}));
+  assert.equal(explicit.status,200);
+});
+test('signup creates only own pending company and requires enabled signup',async t=>{
+  const db=await fixture(t);
+  const req={email:'new@example.test',companyId:null,method:'POST',body:{action:'create',name:'Nieuw bedrijf',ownerEmail:OWNER_A,status:'active'}};
+  assert.equal((await companiesApi.onRequestPost(ctx(db,'/api/companies',req))).status,403);
+  const response=await companiesApi.onRequestPost(ctx(db,'/api/companies',{...req,env:{CWS_SIGNUP_ENABLED:'true'}}));assert.equal(response.status,201);const payload=await jsonBody(response);assert.equal(payload.company.status,'pending');
+  const owner=await db.prepare('SELECT email FROM cws_memberships WHERE company_id=?').bind(payload.company.id).first();assert.equal(owner.email,'new@example.test');
+});
+test('company export contains only selected company state and users',async t=>{
+  const db=await fixture(t);
+  await writeStateCAS(scopedDatabase(db,A),{state:blank('A only'),baseVersion:1,email:OWNER_A});await writeStateCAS(scopedDatabase(db,B),{state:blank('B only'),baseVersion:1,email:OWNER_B});
+  const response=await companyApi.onRequestGet(ctx(db,'/api/company?action=export'));assert.equal(response.status,200);assert.match(response.headers.get('Content-Disposition'),/attachment/);
+  const text=await response.text();assert.match(text,/A only/);assert.doesNotMatch(text,/B only|bob@example/);
+});
+test('company export URL pins the intended company even when opened without custom headers in a new tab',async t=>{
+  const db=await fixture(t);
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role) VALUES(?,?,?,'admin')").bind(B,OWNER_A,'Alice').run();
+  const url='/api/company?action=export&companyId='+A;
+  const stale=await companyApi.onRequestGet(ctx(db,url,{companyId:B,headers:{'X-CWS-Company':''}}));
+  assert.equal(stale.status,409);assert.equal((await jsonBody(stale)).code,'COMPANY_CONTEXT_CHANGED');
+  const correct=await companyApi.onRequestGet(ctx(db,url,{headers:{'X-CWS-Company':''}}));
+  assert.equal(correct.status,200);assert.equal((await jsonBody(correct)).company.id,A);
+});
+test('invitations store only hash, bind verified email and consume once',async t=>{
+  const db=await fixture(t),inviteEmail='invite@example.test';
+  const response=await invitationsApi.onRequestPost(ctx(db,'/api/invitations',{method:'POST',body:{action:'create',email:inviteEmail,displayName:'Invited',role:'planner'}}));assert.equal(response.status,201);
+  const issued=await jsonBody(response);assert.equal(issued.emailSent,false);assert.equal(issued.deliveryStatus,'not_configured');const token=new URL(issued.inviteUrl).searchParams.get('token');
+  const stored=await db.prepare('SELECT * FROM cws_invitations WHERE id=?').bind(issued.invitation.id).first();assert.notEqual(stored.token_hash,token);
+  const wrong=await invitationsApi.onRequestPost(ctx(db,'/api/invitations',{email:'wrong@example.test',companyId:null,method:'POST',body:{action:'accept',token}}));assert.equal(wrong.status,404);
+  const accepted=await invitationsApi.onRequestPost(ctx(db,'/api/invitations',{email:inviteEmail,companyId:null,method:'POST',body:{action:'accept',token}}));assert.equal(accepted.status,200);assert.match(accepted.headers.get('Set-Cookie'),new RegExp(A));
+  const twice=await invitationsApi.onRequestPost(ctx(db,'/api/invitations',{email:inviteEmail,companyId:null,method:'POST',body:{action:'accept',token}}));assert.equal(twice.status,410);
+  assert.equal((await stateApi.onRequestGet(ctx(db,'/api/state',{email:inviteEmail}))).status,200);
+});
+test('revoked expired and resent invitation tokens cannot be accepted',async t=>{
+  const db=await fixture(t),email='invite2@example.test';
+  const create=()=>invitationsApi.onRequestPost(ctx(db,'/api/invitations',{method:'POST',body:{email,role:'viewer'}}));
+  const first=await jsonBody(await create()),token=new URL(first.inviteUrl).searchParams.get('token');
+  const resent=await jsonBody(await invitationsApi.onRequestPost(ctx(db,'/api/invitations',{method:'POST',body:{action:'resend',id:first.invitation.id}})));
+  assert.equal((await invitationsApi.onRequestPost(ctx(db,'/api/invitations',{email,companyId:null,method:'POST',body:{action:'accept',token}}))).status,410);
+  await db.prepare("UPDATE cws_invitations SET expires_at='2000-01-01T00:00:00Z' WHERE id=?").bind(resent.invitation.id).run();
+  assert.equal((await invitationsApi.onRequestPost(ctx(db,'/api/invitations',{email,companyId:null,method:'POST',body:{action:'accept',token:new URL(resent.inviteUrl).searchParams.get('token')}}))).status,410);
+});
+test('mail delivery is reported sent only after provider accepts',async t=>{
+  const db=await fixture(t),original=globalThis.fetch;t.after(()=>{globalThis.fetch=original;});
+  const opts={method:'POST',body:{email:'mail@example.test',role:'viewer'},env:{RESEND_API_KEY:'test-placeholder',CWS_MAIL_FROM:'CWS <noreply@example.test>'}};
+  globalThis.fetch=async()=>new Response(JSON.stringify({message:'rejected'}),{status:422});
+  const rejected=await jsonBody(await invitationsApi.onRequestPost(ctx(db,'/api/invitations',opts)));assert.equal(rejected.emailSent,false);assert.equal(rejected.deliveryStatus,'failed');
+  globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.resend.com/emails');assert.match(init.headers['Idempotency-Key'],/^cws-invitation-/);return new Response(JSON.stringify({id:'accepted-message'}),{status:200});};
+  const sent=await jsonBody(await invitationsApi.onRequestPost(ctx(db,'/api/invitations',opts)));assert.equal(sent.emailSent,true);assert.equal(sent.deliveryStatus,'sent');
+});
+test('private D1 files roundtrip with integrity and reject cross-company read/delete',async t=>{
+  const db=await fixture(t),bytes=new TextEncoder().encode('%PDF-1.7\nCompany A private content');
+  const response=await upload(db,'document.pdf',bytes);assert.equal(response.status,201);const file=(await jsonBody(response)).file;
+  const downloaded=await filesApi.onRequestGet(ctx(db,'/api/files?id='+file.id));assert.equal(downloaded.status,200);assert.deepEqual(new Uint8Array(await downloaded.arrayBuffer()),bytes);assert.match(downloaded.headers.get('Content-Disposition'),/attachment/);
+  const other=await filesApi.onRequestGet(ctx(db,'/api/files?id='+file.id,{companyId:B,email:OWNER_B}));assert.equal(other.status,404);
+  const deletion=await filesApi.onRequestDelete(ctx(db,'/api/files?id='+file.id,{companyId:B,email:OWNER_B,method:'DELETE'}));assert.equal(deletion.status,404);
+  const listed=await jsonBody(await filesApi.onRequestGet(ctx(db,'/api/files',{companyId:B,email:OWNER_B})));assert.equal(listed.files.length,0);
+  const ownDelete=await filesApi.onRequestDelete(ctx(db,'/api/files?id='+file.id,{method:'DELETE'}));assert.equal(ownDelete.status,200);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_file_chunks').first()).n,0);
+});
+test('D1 upload rollback, quota, signatures and limits prevent partial or dangerous files',async t=>{
+  const db=await fixture(t);
+  assert.equal((await upload(db,'payload.html','<script>alert(1)</script>')).status,415);
+  assert.equal((await upload(db,'fake.png','not a PNG')).status,415);
+  assert.equal((await upload(db,'large.txt','x',{headers:{'Content-Length':String(6*1024*1024)}})).status,413);
+  db.failBatchAt=1;const failure=await upload(db,'hello.txt','hello');assert.equal(failure.status,500);db.failBatchAt=null;
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_files').first()).n,0);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_file_chunks').first()).n,0);
+  await db.prepare('UPDATE cws_companies SET file_quota_bytes=4 WHERE id=?').bind(A).run();assert.equal((await upload(db,'hello.txt','hello')).status,409);
+});
+test('company logos enforce their own size limit and retain file ownership and stale-tab guards',async t=>{
+  const db=await fixture(t);
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
+  const own=(await jsonBody(await upload(db,'logo-a.png',png))).file;
+  const foreign=(await jsonBody(await upload(db,'logo-b.png',png,{companyId:B,email:OWNER_B}))).file;
+  const changeLogo=id=>companyApi.onRequestPatch(ctx(db,'/api/company',{method:'PATCH',body:{settings:{logoFileId:id}}}));
+  const wrong=await changeLogo(foreign.id);
+  assert.equal(wrong.status,400);
+  assert.equal((await jsonBody(wrong)).code,'LOGO_INVALID');
+  assert.equal((await changeLogo(own.id)).status,200);
+  const protectedFile=await filesApi.onRequestDelete(ctx(db,'/api/files?id='+own.id,{method:'DELETE'}));
+  assert.equal(protectedFile.status,409);
+  assert.equal((await jsonBody(protectedFile)).code,'FILE_IN_USE');
+  const other='other-member@example.test';
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role) VALUES(?,?,?,'admin')").bind(A,other,'Other').run();
+  for(const path of ['/api/files?id='+own.id,'/api/files?id='+own.id+'&preview=1']){
+    const stale=await filesApi.onRequestGet(ctx(db,path,{email:other,headers:{'X-CWS-Identity':OWNER_A}}));
+    assert.equal(stale.status,409);
+    assert.equal((await jsonBody(stale)).code,'IDENTITY_CONTEXT_CHANGED');
+    const preview=await filesApi.onRequestGet(ctx(db,path));
+    assert.equal(preview.status,200);
+    assert.deepEqual(new Uint8Array(await preview.arrayBuffer()),new Uint8Array(png));
+  }
+  const large=new Uint8Array(2*1024*1024+1);large.set(png);
+  const storedLarge=await upload(db,'large-logo.png',large);
+  assert.equal(storedLarge.status,201,'general company files keep their larger upload allowance');
+  const excessive=await changeLogo((await jsonBody(storedLarge)).file.id);
+  assert.equal(excessive.status,400);
+  assert.equal((await jsonBody(excessive)).code,'LOGO_TOO_LARGE');
+  const current=await jsonBody(await companyApi.onRequestGet(ctx(db,'/api/company')));
+  assert.equal(current.company.settings.logoFileId,own.id,'a rejected replacement keeps the current logo');
+  assert.equal((await changeLogo('')).status,200);
+  assert.equal((await filesApi.onRequestDelete(ctx(db,'/api/files?id='+own.id,{method:'DELETE'}))).status,200);
+});
+test('D1 chunk tampering is refused and R2 requests use private company keys',async t=>{
+  const db=await fixture(t),response=await upload(db,'hello.txt','hello world'),file=(await jsonBody(response)).file;
+  await db.prepare('UPDATE cws_file_chunks SET chunk_base64=? WHERE file_id=?').bind(btoa('changed'),file.id).run();assert.equal((await filesApi.onRequestGet(ctx(db,'/api/files?id='+file.id))).status,500);
+  const objects=new Map(),storage={async put(key,bytes){objects.set(key,new Uint8Array(bytes));},async get(key){const bytes=objects.get(key);return bytes?{body:new Blob([bytes]).stream()}:null;},async delete(key){objects.delete(key);}};
+  const uploaded=await upload(db,'secure.txt','secret',{env:{FILES:storage}});assert.equal(uploaded.status,201);const r2file=(await jsonBody(uploaded)).file;assert.ok([...objects.keys()][0].startsWith('companies/'+A+'/'));
+  const read=await filesApi.onRequestGet(ctx(db,'/api/files?id='+r2file.id,{env:{FILES:storage}}));assert.equal(await read.text(),'secret');
+  const other=await filesApi.onRequestGet(ctx(db,'/api/files?id='+r2file.id,{companyId:B,email:OWNER_B,env:{FILES:storage}}));assert.equal(other.status,404);
+});
+
+test('restricted packages enforce real module writes and dedicated API access',async t=>{
+  const db=await fixture(t);
+  await db.prepare('UPDATE cws_companies SET module_ids_json=? WHERE id=?').bind(JSON.stringify(['projecten']),A).run();
+  const current=(await readActiveState(scopedDatabase(db,A))).state;
+  const permitted=structuredClone(current);permitted.projects.order.push('p1');permitted.projects.byId.p1={id:'p1',name:'Allowed'};
+  const yes=await stateApi.onRequestPut(ctx(db,'/api/state',{method:'PUT',body:{state:permitted,baseVersion:1}}));assert.equal(yes.status,200);
+  const updated=(await readActiveState(scopedDatabase(db,A))).state;updated.transport.trips.push({id:'not-entitled'});
+  const no=await stateApi.onRequestPut(ctx(db,'/api/state',{method:'PUT',body:{state:updated,baseVersion:2}}));assert.equal(no.status,403);assert.equal((await jsonBody(no)).code,'MODULE_WRITE_FORBIDDEN');
+  const gantt=await ganttApi.onRequestPost(ctx(db,'/api/gantt-save',{method:'POST',body:{}}));assert.equal(gantt.status,403);assert.equal((await jsonBody(gantt)).code,'MODULE_NOT_AVAILABLE');
+  assert.equal((await auditApi.onRequestGet(ctx(db,'/api/audit'))).status,403);
+  assert.equal((await usersApi.onRequestGet(ctx(db,'/api/users'))).status,200,'account administration stays available');
+});
+
+test('a project-only package saves real browser normalization while preserving protected D1 configuration',async t=>{
+  const db=await fixture(t);
+  await db.prepare('UPDATE cws_companies SET module_ids_json=? WHERE id=?').bind(JSON.stringify(['projecten']),A).run();
+  const initial=(await readActiveState(scopedDatabase(db,A))).state;
+  const raw=structuredClone(initial);raw.projects.order.push('P-NORMALIZED');raw.projects.byId['P-NORMALIZED']={id:'P-NORMALIZED',nr:'P-NORMALIZED',name:'Echt browserproject',status:'In te plannen',deptHours:{},needHours:0};
+  const normalized=normalizedBrowserState(raw);
+  assert.ok(normalized.roles.afdelingsplanner,'real browser fills the additional role defaults');
+  assert.equal(normalized.settings.datasets.locale.timezone,'Europe/Amsterdam');
+  assert.equal(normalized.gantt.autoRecalculated,true,'real project save recalculates derived Gantt data');
+  const saved=await stateApi.onRequestPut(ctx(db,'/api/state',{method:'PUT',body:{state:normalized,baseVersion:1}}));
+  assert.equal(saved.status,200,await saved.clone().text());
+  const persisted=(await readActiveState(scopedDatabase(db,A))).state;
+  assert.equal(persisted.projects.byId['P-NORMALIZED'].name,'Echt browserproject');
+  for(const key of ['roles','settings','gantt','transport','projectOverview'])assert.deepEqual(persisted[key],initial[key],`protected ${key} is retained from D1`);
+  for(const key of ['company','templates','print','capacity'])assert.equal(persisted[key],undefined,`default-only ${key} is not granted a configuration write`);
+  const second=normalizedBrowserState(persisted);second.projects.byId['P-NORMALIZED'].name='Tweede wijziging';
+  assert.equal((await stateApi.onRequestPut(ctx(db,'/api/state',{method:'PUT',body:{state:second,baseVersion:2}}))).status,200);
+  const after=(await readActiveState(scopedDatabase(db,A))).state;
+  for(const change of [
+    value=>{value.settings.datasets.locale.timezone='UTC';},
+    value=>{value.settings.tables.departments.push({id:'secret-dept',name:'Verboden afdeling'});},
+    value=>{value.roles.viewer.permissions=['*'];},
+    value=>{value.templates.taskSets[0].name='Verboden sjabloon';},
+    value=>{value.ganttV2.byProject['P-NORMALIZED']={rows:[{id:'forbidden-phase',name:'Verboden fase',type:'summary'}],sched:{}};},
+    value=>{value.transport.trips.push({id:'forbidden-trip'});}
+  ]){
+    const attempt=normalizedBrowserState(after);change(attempt);
+    const response=await stateApi.onRequestPut(ctx(db,'/api/state',{method:'PUT',body:{state:attempt,baseVersion:3}}));
+    assert.equal(response.status,403,await response.clone().text());assert.equal((await jsonBody(response)).code,'MODULE_WRITE_FORBIDDEN');
+  }
+  assert.equal((await readActiveState(scopedDatabase(db,A))).activeVersion,3);
+});
+
+test('a stale restricted-package project edit receives a recoverable conflict before module authorization',async t=>{
+  const db=await fixture(t),scoped=scopedDatabase(db,A);
+  await db.prepare('UPDATE cws_companies SET module_ids_json=? WHERE id=?').bind(JSON.stringify(['projecten']),A).run();
+  const initial=(await readActiveState(scoped)).state;
+  const editor=normalizedBrowserState(initial);
+  editor.projects.order.push('P-CONCURRENT');
+  editor.projects.byId['P-CONCURRENT']={id:'P-CONCURRENT',nr:'P-CONCURRENT',name:'Bewaar mijn werk',status:'In te plannen',deptHours:{},needHours:0};
+  const concurrent=structuredClone(initial);
+  concurrent.settings.datasets.locale={timezone:'UTC',weekStart:1,dateFormat:'DD-MM-YYYY'};
+  await writeStateCAS(scoped,{state:concurrent,baseVersion:1,email:OWNER_A});
+  const stale=await stateApi.onRequestPut(ctx(db,'/api/state',{method:'PUT',body:{state:editor,baseVersion:1}}));
+  assert.equal(stale.status,409,await stale.clone().text());
+  const conflict=await jsonBody(stale);
+  assert.equal(conflict.code,'STATE_VERSION_CONFLICT');
+  assert.equal(conflict.currentVersion,2);
+  const stored=(await readActiveState(scoped)).state;
+  assert.equal(stored.projects.byId['P-CONCURRENT'],undefined);
+  assert.equal(stored.settings.datasets.locale.timezone,'UTC');
+  const merged=normalizedBrowserState(stored);
+  merged.projects=editor.projects;
+  const retry=await stateApi.onRequestPut(ctx(db,'/api/state',{method:'PUT',body:{state:merged,baseVersion:2}}));
+  assert.equal(retry.status,200,await retry.clone().text());
+  const after=(await readActiveState(scoped)).state;
+  assert.equal(after.projects.byId['P-CONCURRENT'].name,'Bewaar mijn werk');
+  assert.equal(after.settings.datasets.locale.timezone,'UTC');
+  const attemptedOverride=normalizedBrowserState(after);
+  attemptedOverride.settings.datasets.locale.timezone='Europe/Amsterdam';
+  const denied=await stateApi.onRequestPut(ctx(db,'/api/state',{method:'PUT',body:{state:attemptedOverride,baseVersion:3}}));
+  assert.equal(denied.status,403);
+  assert.equal((await jsonBody(denied)).code,'MODULE_WRITE_FORBIDDEN');
+});
+
+
+test('additive company migration preserves existing chunked planning and legacy users exactly',async t=>{
+  const db=new D1Sqlite();t.after(()=>db.close());
+  for(const name of fs.readdirSync('migrations').filter(x=>/^000[1-4]_/.test(x)).sort())db.sqlite.exec(fs.readFileSync('migrations/'+name,'utf8'));
+  db.sqlite.exec("INSERT INTO app_users(email,display_name,role,active) VALUES('legacy-owner@example.test','Eigenaar','admin',1),('legacy-planner@example.test','Planner','planner',1)");
+  const state=blank('historical source');state.settings.datasets.historical='original'.repeat(120000);
+  await writeStateCAS(db,{state,baseVersion:1,email:'legacy-owner@example.test'});
+  const tables=['app_state','app_state_chunks','app_state_commits','app_users','app_revisions','audit_log'];
+  const snapshot=()=>Object.fromEntries(tables.map(name=>[name,JSON.stringify(db.sqlite.prepare('SELECT * FROM '+name).all())]));
+  const before=snapshot();db.sqlite.exec(fs.readFileSync('migrations/0005_multicompany.sql','utf8'));assert.deepEqual(snapshot(),before);
+  const response=await stateApi.onRequestGet(ctx(db,'/api/state',{companyId:'internal',email:'legacy-planner@example.test'}));assert.equal(response.status,200);
+  const payload=await jsonBody(response);assert.equal(payload.tenantId,'internal');assert.equal(payload.version,2);assert.equal(JSON.parse(payload.stateJson).settings.datasets.historical.length,960000);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id='internal'").first()).n,2);
+});

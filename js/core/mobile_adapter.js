@@ -1,7 +1,7 @@
 const CWS_MobileAdapter = (() => {
   const DEVICE_CLASSES = ["is-mobile", "is-tablet", "is-desktop", "is-touch"];
   const RESPONSIVE_STYLESHEETS = [
-    { marker:"r02", href:"css/r02.css?v=20261201-r04", attr:"cwsR02VisualSystem" }
+    { marker:"r02", href:"css/r02.css?v=20261201-r05", attr:"cwsR02VisualSystem" }
   ];
   let resizeQueued = false;
   let frameObserver = null;

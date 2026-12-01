@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Laag 4 - Gantt Planning</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261201-r04">
-  <link rel="stylesheet" href="../css/patches.css?v=20261201-r04">
-  <script src="../js/core/project_status_model.js?v=20261201-r04"></script>
-  <script src="../js/core/gantt-dependency-routing.js?v=20261201-r04"></script>
-  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261201-r04"></script>
+  <link rel="stylesheet" href="../css/theme.css?v=20261201-r05">
+  <link rel="stylesheet" href="../css/patches.css?v=20261201-r05">
+  <script src="../js/core/project_status_model.js?v=20261201-r05"></script>
+  <script src="../js/core/gantt-dependency-routing.js?v=20261201-r05"></script>
+  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261201-r05"></script>
   <style>
     :root{--rowH:48px;--headH:102px;--dayW:34px;--leftW:1120px;--blue:#2f6fbd;--dark:#172033;--line:#e5e7eb;--soft:#f8fafc;--text:#0f172a;--muted:#64748b;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626}
     html,body{height:100%;margin:0;background:#f5f7fb;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
@@ -1466,9 +1466,10 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="../css/r02.css?v=20261201-r04">
-  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261201-r04">
-  <script src="../js/core/gantt-r02-engine.js?v=20261201-r04"></script>
+  <link rel="stylesheet" href="../css/r02.css?v=20261201-r05">
+  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261201-r05">
+  <script src="../js/core/gantt-r02-engine.js?v=20261201-r05"></script>
+<script src="../js/core/company_frame.js?v=20261201-r05"></script>
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -1515,10 +1516,10 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r04"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r05"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201-r04"></script>
+<script src="../js/core/ui.js?v=20261201-r05"></script>
   <script>
   (function(){
     var CWS = window.CWS; try{ CWS = (window.parent && window.parent !== window && window.parent.CWS) ? window.parent.CWS : window.CWS; }catch(_e){ CWS = window.CWS; }
@@ -1566,8 +1567,33 @@ var CWS = window.CWS;</script>
       return `<div class="color-choice-grid">${Object.keys(colorMap).map(k=>`<button type="button" class="color-choice-btn ${selected===k?"active":""}" data-color-key="${esc(k)}"><span class="color-choice-swatch" style="background:${esc(colorMap[k])}"></span><span>${esc(colorNames[k]||k)}</span></button>`).join("")}</div>`;
     }
 
-    function companyName(st){ return CWS?.getCompanyName?.() || (Array.isArray(st.settings?.tables?.company)&&st.settings.tables.company[0]?.name) || st.company?.name || ""; }
-    function logoHtml(st){ const src=CWS?.safeLogoDataUrl?.(st.company?.logo) || CWS?.getCompanyLogo?.() || "../assets/tasche-logo.png"; const name=companyName(st)||"Bedrijf"; return src ? `<img class="print-logo" src="${esc(src)}" alt="Bedrijfslogo">` : `<div class="print-logo print-logo-placeholder" aria-label="Bedrijfslogo placeholder">${esc(name).slice(0,2).toUpperCase()}</div>`; }
+    function companyName(st){
+      let owner;try{owner=window.CWSCompany||(window.parent!==window?window.parent.CWSCompany:null);}catch(_){}
+      const context=owner?.get?.();
+      if(!context?.companyId)return "Bedrijf";
+      return context.companyId==="internal"
+        ? CWS?.getCompanyName?.()||(Array.isArray(st.settings?.tables?.company)&&st.settings.tables.company[0]?.name)||st.company?.name||"Tasche Staalbouw"
+        : context.company?.name||owner?.companyName?.()||"Bedrijf";
+    }
+    function logoHtml(st){
+      let owner;try{owner=window.CWSCompany||(window.parent!==window?window.parent.CWSCompany:null);}catch(_){}
+      const context=owner?.get?.(),id=String(context?.companyId||""),name=companyName(st);
+      let src="";
+      if(id){
+        const candidates=[owner?.logoUrl?.(),CWS?.getCompanyLogo?.(),CWS?.safeLogoDataUrl?.(st.company?.logo)];
+        for(const candidate of candidates){
+          if(typeof candidate!=="string"||!candidate)continue;
+          if(candidate.length<=1600000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(candidate)){src=candidate;break;}
+          try{
+            const url=new URL(candidate,window.location.origin);
+            if(url.origin!==window.location.origin||url.username||url.password||url.hash)continue;
+            if((url.pathname==="/api/files"&&url.searchParams.get("id")&&url.searchParams.get("preview")==="1")||(id==="internal"&&url.pathname==="/assets/tasche-logo.png"&&!url.search)){src=url.href;break;}
+          }catch(_){}
+        }
+        if(!src&&id==="internal")src="/assets/tasche-logo.png";
+      }
+      return src?'<img class="print-logo" src="'+esc(src)+'" alt="'+esc(name)+'">':'<div class="print-logo print-logo-placeholder" aria-label="'+esc(name)+'">'+esc(String(name).slice(0,2).toUpperCase())+'</div>';
+    }
     function safeFilePart(v){ return String(v||"").normalize("NFKD").replace(/[\/:*?"<>|]+/g,"-").replace(/\s+/g," ").trim().slice(0,80) || "planning"; }
     function projectClient(p){ return p.client || p.opdrachtgever || p.customer || p.klant || ""; }
     function printFileName(p){ const d=new Date(); const date=`${pad(d.getDate())}-${pad(d.getMonth()+1)}-${d.getFullYear()}`; return [p.name||"project", p.nr||p.code||p.id||"nummer", projectClient(p)||"opdrachtgever", date].map(safeFilePart).join(" - "); }

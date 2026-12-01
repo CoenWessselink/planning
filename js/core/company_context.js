@@ -1,0 +1,264 @@
+/* Company context is pinned to this tab, independently of the shared session cookie. */
+(() => {
+  "use strict";
+  const nativeFetch = window.fetch.bind(window);
+  let context = null;
+  let initialization = null;
+  let blocked = false;
+  const noticeKey = "cws.company.changed.r05";
+  const escape = (value) =>
+    String(value ?? "").replace(
+      /[&<>"']/g,
+      (char) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[char],
+    );
+
+  function block(message) {
+    if (blocked) return;
+    blocked = true;
+    document.body.dataset.companyBlocked = "true";
+    const frame = document.getElementById("appFrame");
+    if (frame) { frame.hidden = true; frame.style.display = "none"; }
+    const overlay = document.createElement("div");
+    overlay.className = "company-blocked";
+    overlay.setAttribute("role", "alertdialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-labelledby", "company-blocked-title");
+    overlay.innerHTML = `<section><span class="cws-brand-mark">CWS</span><h2 id="company-blocked-title">Controleer je bedrijfsomgeving</h2><p>${escape(message)}</p><p>Eventuele wijzigingen in dit tabblad blijven bewaard bij het oorspronkelijke bedrijf.</p><div class="company-blocked-actions"><button type="button" data-action="download">Wijzigingen downloaden</button><button type="button" data-action="reload">Opnieuw openen</button><a href="/beheer/?tab=bedrijven">Bedrijf kiezen</a></div></section>`;
+    overlay
+      .querySelector('[data-action="download"]')
+      .addEventListener("click", () => window.CWS?.downloadConflictBackup?.());
+    overlay
+      .querySelector('[data-action="reload"]')
+      .addEventListener("click", () => location.reload());
+    for (const child of document.body.children) child.inert = true;
+    document.body.append(overlay);
+    overlay.querySelector("button").focus();
+  }
+
+  async function scopedFetch(input, options = {}) {
+    const url = new URL(
+      typeof input === "string" || input instanceof URL
+        ? String(input)
+        : input.url,
+      location.href,
+    );
+    const ownApi =
+      url.origin === location.origin && url.pathname.startsWith("/api/");
+    const scoped =
+      ownApi &&
+      !["/api/companies", "/api/health", "/api/billing/catalog"].includes(
+        url.pathname,
+      );
+    if (scoped && blocked)
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          code: "COMPANY_CONTEXT_CHANGED",
+          error: "Open de bedrijfsomgeving opnieuw.",
+        }),
+        { status: 409, headers: { "Content-Type": "application/json" } },
+      );
+    const headers = new Headers(
+      input && typeof input === "object" && "headers" in input ? input.headers : undefined,
+    );
+    new Headers(options.headers || {}).forEach((value, key) =>
+      headers.set(key, value),
+    );
+    if (scoped && context?.companyId)
+      headers.set("X-CWS-Company", context.companyId);
+    if (ownApi && context?.email) headers.set("X-CWS-Identity", context.email);
+    const response = await nativeFetch(input, { ...options, headers });
+    if (scoped && context) {
+      const actual = response.headers.get("X-CWS-Company");
+      const actualEmail = response.headers.get("X-CWS-User-Email");
+      if ((actual && actual !== context.companyId) || (actualEmail && actualEmail.toLowerCase() !== context.email.toLowerCase())) {
+        block(
+          "Het actieve bedrijf is in een ander tabblad gewijzigd. Open de juiste omgeving opnieuw.",
+        );
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            code: "COMPANY_CONTEXT_CHANGED",
+            error: "Bedrijfscontext gewijzigd.",
+          }),
+          { status: 409, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if ([401, 403, 409, 428].includes(response.status)) {
+        const payload = await response
+          .clone()
+          .json()
+          .catch(() => ({}));
+        if (
+          response.status === 401 ||
+          [
+            "COMPANY_CONTEXT_CHANGED",
+            "IDENTITY_CONTEXT_CHANGED",
+            "COMPANY_CONTEXT_REQUIRED",
+            "COMPANY_FORBIDDEN",
+            "COMPANY_NOT_ACTIVE",
+            "SUBSCRIPTION_EXPIRED",
+            "COMPANY_ACCESS_FORBIDDEN",
+            "COMPANY_INACTIVE",
+            "COMPANY_PAUSED",
+            "USER_INACTIVE",
+            "USER_NOT_PROVISIONED",
+            "MEMBERSHIP_INACTIVE",
+          ].includes(payload.code)
+        ) {
+          block(
+            payload.error ||
+              "Je toegang of bedrijfskeuze is gewijzigd. Controleer je omgeving.",
+          );
+        }
+      }
+    }
+    return response;
+  }
+
+  async function initialize() {
+    if (initialization) return initialization;
+    initialization = (async () => {
+      const response = await nativeFetch("/api/companies", {
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok)
+        throw new Error(
+          payload.error || "De bedrijfsomgeving kon niet worden gecontroleerd.",
+        );
+      const company = (payload.companies || []).find(
+        (item) => item.id === payload.selectedCompanyId,
+      );
+      if (!company || company.status !== "active") {
+        location.replace("/beheer/?tab=bedrijven");
+        throw new Error(
+          company
+            ? "Je bedrijf is nog niet actief. Open bedrijfsbeheer."
+            : "Kies eerst je bedrijfsomgeving.",
+        );
+      }
+      context = Object.freeze({
+        companyId: company.id,
+        email: payload.user.email,
+        company,
+        isPlatformAdmin: Boolean(payload.isPlatformAdmin),
+      });
+      window.fetch = scopedFetch;
+      window.CWS?.configureCompanyContext?.(context);
+      try { localStorage.setItem(noticeKey, JSON.stringify({companyId:context.companyId,email:context.email,at:Date.now()})); } catch {}
+      return context;
+    })();
+    return initialization;
+  }
+
+  function moduleAllowed(id) {
+    const aliases = {
+      nietwerkbaredagen: "instellingen",
+      werknemerswerkweek: "instellingen",
+    };
+    const key =
+      aliases[id] ||
+      (String(id).startsWith("afdelingsplanning-") ? "afdelingsplanning" : id);
+    const allowed = context?.company?.moduleIds;
+    return !allowed || allowed.includes("*") || allowed.includes(key);
+  }
+  function companyName() {
+    if (context?.companyId === "internal") return window.CWS?.getCompanyName?.() || "Tasche Staalbouw";
+    return (
+      context?.company?.name ||
+      window.CWS?.getState?.()?.company?.name ||
+      "CWS Planning"
+    );
+  }
+  function logoUrl() {
+    const id = context?.company?.settings?.logoFileId;
+    if (id) return `/api/files?id=${encodeURIComponent(id)}&preview=1`;
+    const safe = window.CWS?.getCompanyLogo?.();
+    if (
+      safe &&
+      /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(safe)
+    )
+      return safe;
+    return context?.companyId === "internal"
+      ? "/assets/tasche-logo.png"
+      : "/assets/cws-mark.svg";
+  }
+  function mount() {
+    if (!context) return;
+    document.querySelectorAll("[data-top-app]").forEach((node) => {
+      node.hidden = !moduleAllowed(node.dataset.topApp);
+    });
+    const text = document.querySelector(".cws-brand-text");
+    if (text) {
+      const button = document.createElement("button");
+      button.className = "company-switch";
+      button.type = "button";
+      button.textContent = context.company.name;
+      button.title = "Bedrijfsbeheer en bedrijfskeuze";
+      button.setAttribute(
+        "aria-label",
+        `Bedrijf ${context.company.name}. Bedrijfsbeheer openen`,
+      );
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          await window.CWS?.persistNow?.("company-navigation");
+          if (
+            window.CWS?.storageStatus?.unsynced &&
+            !confirm(
+              "Er zijn nog niet opgeslagen wijzigingen. Deze blijven lokaal bewaard bij dit bedrijf. Bedrijfsbeheer openen?",
+            )
+          )
+            return;
+          location.href = "/beheer/?tab=bedrijven";
+        } finally {
+          button.disabled = false;
+        }
+      });
+      text.replaceWith(button);
+    }
+    const footer = document.getElementById("appsFooter");
+    if (footer) {
+      const link = document.createElement("a");
+      link.href = "/beheer/";
+      link.textContent = "Bedrijfsbeheer";
+      link.className = "company-management-link";
+      footer.append(" · ", link);
+    }
+  }
+
+  window.addEventListener("storage", (event) => {
+    if (event.key !== noticeKey || !context || !event.newValue) return;
+    let value;
+    try {
+      value = JSON.parse(event.newValue);
+    } catch {
+      return;
+    }
+    if (value.companyId !== context.companyId || value.email !== context.email)
+      block(
+        "In een ander tabblad is een andere bedrijfsomgeving of gebruiker geopend.",
+      );
+  });
+  window.CWSCompany = {
+    initialize,
+    mount,
+    fetch: scopedFetch,
+    get: () => context,
+    block,
+    noticeKey,
+    moduleAllowed,
+    companyName,
+    logoUrl,
+  };
+})();

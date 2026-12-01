@@ -1,13 +1,12 @@
+import { requireModule } from "./_module_scope.js";
+import { requireCompanyContext } from "./_tenancy.js";
 import {
   assertSameOrigin,
   canWriteState,
   errorResponse,
-  getAuthorizedUser,
   httpError,
   json,
   optionsResponse,
-  requireIdentity,
-  requireRuntimeSchema,
   writeAudit
 } from "./_shared.js";
 import { assertJsonComplexity, cleanString, readJsonBody } from "./_validation.js";
@@ -48,11 +47,8 @@ function cleanGanttProjection(value) {
 export async function onRequestPost(context) {
   try {
     assertSameOrigin(context.request, context.env || {});
-    const db = context.env?.DB;
-    if (!db) throw httpError("D1-binding DB ontbreekt.", 500, "D1_BINDING_MISSING");
-    const identity = await requireIdentity(context);
-    await requireRuntimeSchema(db);
-    const user = await getAuthorizedUser(db, identity.email, context.env || {});
+    const { db, identity, user, tenantId } = await requireCompanyContext(context, { requireExpectedCompany: !["GET", "HEAD", "OPTIONS"].includes(context.request.method) });
+    requireModule(user,'gantt');
     if (!canWriteState(user)) throw httpError("Geen schrijfrechten.", 403, "WRITE_FORBIDDEN");
 
     const body = await readJsonBody(context.request, 2_500_000);

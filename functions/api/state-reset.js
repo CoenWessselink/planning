@@ -1,15 +1,14 @@
+import { requireModule } from "./_module_scope.js";
+import { requireCompanyContext } from "./_tenancy.js";
 import {
   DEFAULT_STATE_JSON,
   STATE_KEY,
   assertSameOrigin,
   canManageUsers,
   errorResponse,
-  getAuthorizedUser,
   httpError,
   json,
   optionsResponse,
-  requireIdentity,
-  requireRuntimeSchema,
   writeAudit
 } from "./_shared.js";
 import { readJsonBody } from "./_validation.js";
@@ -20,11 +19,8 @@ const MARKER = "cws-state-reset-v1";
 export async function onRequestPost(context) {
   try {
     assertSameOrigin(context.request, context.env || {});
-    const db = context.env?.DB;
-    if (!db) throw httpError("D1-binding DB ontbreekt.", 500, "D1_BINDING_MISSING");
-    const identity = await requireIdentity(context);
-    await requireRuntimeSchema(db);
-    const user = await getAuthorizedUser(db, identity.email, context.env || {});
+    const { db, identity, user, tenantId } = await requireCompanyContext(context, { requireExpectedCompany: !["GET", "HEAD", "OPTIONS"].includes(context.request.method) });
+    requireModule(user,'instellingen','importexport');
     if (!canManageUsers(user)) throw httpError("Alleen een actieve admin mag de planning leegmaken.", 403, "ADMIN_REQUIRED");
 
     const body = await readJsonBody(context.request, 8_000);

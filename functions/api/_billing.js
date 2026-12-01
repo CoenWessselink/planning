@@ -1,0 +1,264 @@
+import { supportsInvoiceText } from './_billing_pdf.js';
+import { COMPANY_MODULES } from './_module_scope.js';
+import { cleanString, httpError, normalizeEmail, readJsonBody } from './_validation.js';
+
+const MOLLIE_ORIGIN = 'https://api.mollie.com';
+const KEY_PATTERN = /^(test|live)_[A-Za-z0-9]{10,}$/;
+const PLAN_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
+const ORDER_PATTERN = /^[a-zA-Z0-9_-]{8,100}$/;
+export const PAYMENT_PATTERN = /^tr_[a-zA-Z0-9]{5,80}$/;
+export const TERMINAL_PAYMENT_STATUSES = new Set(['paid','failed','canceled','expired']);
+const textEncoder = new TextEncoder();
+const now = () => new Date().toISOString();
+export const parseJson = (value, fallback = {}) => { try { return JSON.parse(value || ''); } catch { return fallback; } };
+export const money = cents => (Number(cents) / 100).toFixed(2);
+export function cents(value) {
+  if (!/^\d+\.\d{2}$/.test(String(value ?? ''))) throw httpError('Ongeldig bedrag ontvangen van de betaalprovider.', 502, 'PAYMENT_AMOUNT_INVALID');
+  const [whole, fraction] = String(value).split('.');
+  const result = Number(whole) * 100 + Number(fraction);
+  if (!Number.isSafeInteger(result)) throw httpError('Betaalbedrag is te groot.', 502, 'PAYMENT_AMOUNT_INVALID');
+  return result;
+}
+export async function hash(value) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', textEncoder.encode(String(value))))).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+function integer(value, min, max, field) {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < min || n > max) throw httpError(`${field} is ongeldig.`, 400, 'BILLING_VALUE_INVALID');
+  return n;
+}
+function secureOrigin(value) {
+  try { const u = new URL(String(value)); return u.protocol === 'https:' && !u.username && !u.password && u.pathname === '/' && !u.search && !u.hash ? u.origin : null; } catch { return null; }
+}
+export function runtimeBilling(env = {}) {
+  const key = String(env.MOLLIE_API_KEY || '');
+  const match = KEY_PATTERN.exec(key);
+  const mode = match?.[1] || 'disabled';
+  const publicOrigin = secureOrigin(env.CWS_PUBLIC_URL);
+  const appOrigin = secureOrigin(env.CWS_APP_URL || env.CWS_PUBLIC_URL);
+  const secretReady = String(env.CWS_BILLING_WEBHOOK_SECRET || '').length >= 32;
+  const reasons = [];
+  if (!match) reasons.push('PAYMENT_PROVIDER_NOT_CONFIGURED');
+  if (!publicOrigin || !appOrigin) reasons.push('BILLING_URL_NOT_CONFIGURED');
+  if (!secretReady) reasons.push('WEBHOOK_NOT_CONFIGURED');
+  if (mode === 'live' && String(env.CWS_BILLING_LIVE_ENABLED) !== 'true') reasons.push('LIVE_BILLING_NOT_ENABLED');
+  return { mode, publicOrigin, appOrigin, ready:reasons.length === 0, reasons };
+}
+export async function getBillingConfig(db) {
+  if (!db) throw httpError('Gegevensopslag is niet beschikbaar.', 503, 'D1_BINDING_MISSING');
+  const config = await db.prepare('SELECT * FROM cws_billing_config WHERE id=1').first();
+  if (!config) throw httpError('Betalingen zijn nog niet ingericht.', 503, 'BILLING_MIGRATION_REQUIRED');
+  const plans = (await db.prepare('SELECT * FROM cws_billing_plans ORDER BY interval DESC,id').all()).results || [];
+  return { ...config, seller:parseJson(config.seller_json), plans };
+}
+export function planView(plan, config, { hideUnapproved = true } = {}) {
+  const amount = hideUnapproved && !Number(config.approved) ? null : plan.amount_cents;
+  const tax = amount == null ? null : Math.round(Number(amount) * Number(config.tax_rate_bps) / 10000);
+  return { id:plan.id, name:plan.name, interval:plan.interval, paymentType:plan.payment_type, amountCents:amount,
+    taxRateBps:Number(config.tax_rate_bps), taxCents:tax, totalCents:amount == null ? null : Number(amount) + tax,
+    currency:config.currency, seatLimit:Number(plan.seat_limit), moduleIds:parseJson(plan.module_ids_json, ['*']), enabled:Boolean(Number(plan.enabled)) };
+}
+export async function catalog(db, env) {
+  const config = await getBillingConfig(db);
+  const runtime = runtimeBilling(env);
+  const configReady = Number(config.enabled) && Number(config.approved) && config.terms_version;
+  const plans = config.plans.map(plan => planView(plan, config));
+  const checkoutAvailable = Boolean(configReady && runtime.ready && plans.some(plan => plan.enabled && plan.amountCents > 0));
+  return { ok:true, checkoutAvailable, mode:runtime.mode, reason:checkoutAvailable ? null : 'Betalen is nog niet beschikbaar. Neem contact op voor de mogelijkheden.',
+    plans, termsVersion:config.terms_version, appUrl:runtime.appOrigin, testMode:runtime.mode === 'test' };
+}
+export async function settingsView(db, env) {
+  const config = await getBillingConfig(db);
+  return { ok:true, enabled:Boolean(config.enabled), approved:Boolean(config.approved), currency:config.currency,
+    taxRateBps:config.tax_rate_bps, termsVersion:config.terms_version, seller:config.seller,
+    plans:config.plans.map(p => planView(p, config, {hideUnapproved:false})), runtime:runtimeBilling(env), updatedAt:config.updated_at };
+}
+export function normalizeBillingAddress(value = {}, {seller = false, required = true} = {}) {
+  const clean = (key, max=180) => cleanString(value[key] || '', { max, field:key, allowEmpty:!required });
+  const result = { name:clean(seller ? 'legalName' : 'name'), addressLine:clean('addressLine'), postalCode:clean('postalCode',24), city:clean('city',100),
+    country:cleanString(value.country || 'NL', {max:2, pattern:/^[A-Z]{2}$/, field:'Land', allowEmpty:false}),
+    email:value.email ? normalizeEmail(value.email) : '', vatId:cleanString(value.vatId || '',{max:40}),
+    registrationId:cleanString(value.registrationId || '',{max:40}) };
+  if (required && !result.email) throw httpError('E-mailadres ontbreekt.',400,'EMAIL_REQUIRED');
+  if(Object.values(result).some(v=>!supportsInvoiceText(v)))throw httpError('De factuurgegevens bevatten een teken dat het factuurlettertype nog niet ondersteunt.',400,'INVOICE_CHARACTER_UNSUPPORTED');
+  if (seller) { result.legalName=result.name; delete result.name; }
+  return result;
+}
+export async function saveSettings(db, identity, body) {
+  const enabled = body.enabled === true ? 1 : 0;
+  const approved = body.approved === true ? 1 : 0;
+  if (enabled && !approved) throw httpError('Bevestig eerst de definitieve verkoopprijzen en bedrijfsgegevens.',400,'BILLING_APPROVAL_REQUIRED');
+  if (body.currency && body.currency !== 'EUR') throw httpError('Alleen EUR wordt ondersteund.',400,'BILLING_CURRENCY_UNSUPPORTED');
+  const taxRateBps = integer(body.taxRateBps ?? 2100,0,10000,'Btw-tarief');
+  const seller = normalizeBillingAddress(body.seller || {}, {seller:true,required:Boolean(approved)});
+  if (approved && (!seller.vatId || !seller.registrationId)) throw httpError('Btw- en registratienummer van de verkoper ontbreken.',400,'SELLER_INCOMPLETE');
+  const termsVersion=cleanString(body.termsVersion || '',{max:100,allowEmpty:!approved,field:'Versie verkoopvoorwaarden'});
+  if (!Array.isArray(body.plans) || !body.plans.length || body.plans.length > 20) throw httpError('Geef 1 tot 20 pakketten op.',400,'PLANS_INVALID');
+  const seen=new Set();
+  const plans=body.plans.map(p=>{
+    const id=cleanString(p.id,{max:64,pattern:PLAN_PATTERN,allowEmpty:false,field:'Pakketcode'});
+    if(seen.has(id))throw httpError('Pakketcodes moeten uniek zijn.',400,'PLAN_DUPLICATE'); seen.add(id);
+    if(!['month','year'].includes(p.interval)||!['recurring','oneoff'].includes(p.paymentType)) throw httpError('Ongeldige betaalperiode.',400,'PLAN_INTERVAL_INVALID');
+    if(p.paymentType==='recurring'&&p.interval!=='month')throw httpError('Automatische verlenging is alleen beschikbaar per maand. Kies eenmalig vooruitbetalen voor een jaarpakket.',400,'PLAN_INTERVAL_INVALID');
+    if(!supportsInvoiceText(p.name))throw httpError('De pakketnaam bevat een niet ondersteund factuurteken.',400,'INVOICE_CHARACTER_UNSUPPORTED');
+    const amount=p.amountCents == null || p.amountCents === '' ? null : integer(p.amountCents,1,10000000,'Pakketprijs');
+    if(p.enabled && amount == null)throw httpError('Een actief pakket heeft een prijs nodig.',400,'PLAN_PRICE_REQUIRED');
+    const modules=Array.isArray(p.moduleIds)?[...new Set(p.moduleIds)]:['*'];
+    if(!modules.length||modules.length>40||modules.some(m=>m!=='*'&&!COMPANY_MODULES.includes(m)))throw httpError('Modulekeuze is ongeldig.',400,'PLAN_MODULES_INVALID');
+    return {id,name:cleanString(p.name,{max:120,allowEmpty:false,field:'Pakketnaam'}),interval:p.interval,type:p.paymentType,amount,seat:integer(p.seatLimit??10,1,100000,'Gebruikerslimiet'),modules,enabled:p.enabled===true?1:0};
+  });
+  await db.batch([
+    db.prepare('UPDATE cws_billing_config SET enabled=?,approved=?,tax_rate_bps=?,seller_json=?,terms_version=?,updated_by=?,updated_at=? WHERE id=1').bind(enabled,approved,taxRateBps,JSON.stringify(seller),termsVersion,identity.email,now()),
+    db.prepare('UPDATE cws_billing_plans SET enabled=0'),
+    ...plans.map(p=>db.prepare(`INSERT INTO cws_billing_plans(id,name,interval,payment_type,amount_cents,seat_limit,module_ids_json,enabled) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,interval=excluded.interval,payment_type=excluded.payment_type,amount_cents=excluded.amount_cents,seat_limit=excluded.seat_limit,module_ids_json=excluded.module_ids_json,enabled=excluded.enabled,updated_at=CURRENT_TIMESTAMP`).bind(p.id,p.name,p.interval,p.type,p.amount,p.seat,JSON.stringify(p.modules),p.enabled)),
+    eventStatement(db,null,null,'billing_settings_changed',{by:identity.email,enabled:Boolean(enabled),approved:Boolean(approved),planIds:plans.map(p=>p.id)})
+  ]);
+}
+export function eventStatement(db, companyId, orderId, type, metadata={}) {
+  return db.prepare('INSERT INTO cws_billing_events(company_id,order_id,event_type,metadata_json) VALUES(?,?,?,?)').bind(companyId,orderId,type,JSON.stringify(metadata));
+}
+export async function mollie(env, path, { method='GET', body, idempotencyKey }={}) {
+  const key=String(env.MOLLIE_API_KEY||'');
+  if(!KEY_PATTERN.test(key))throw httpError('Betaalprovider is niet ingericht.',503,'PAYMENT_PROVIDER_NOT_CONFIGURED');
+  const url=new URL(path,MOLLIE_ORIGIN+'/v2/');
+  if(url.origin!==MOLLIE_ORIGIN||!url.pathname.startsWith('/v2/'))throw httpError('Ongeldige betaalproviderroute.',500,'PAYMENT_ROUTE_INVALID');
+  let response;
+  try { response=await fetch(url.href,{method,headers:{Authorization:`Bearer ${key}`,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(12000)}); }
+  catch { throw httpError('Betaalprovider is tijdelijk niet bereikbaar. Controleer de bestaande bestelling voordat u opnieuw probeert.',503,'PAYMENT_PROVIDER_UNAVAILABLE'); }
+  if(!response.ok){
+    const code=response.status===429?'PAYMENT_PROVIDER_RATE_LIMIT':response.status===409?'PAYMENT_PROVIDER_BUSY':response.status===404?'PAYMENT_PROVIDER_NOT_FOUND':'PAYMENT_PROVIDER_REJECTED';
+    throw httpError(response.status===404?'Betaling is niet gevonden bij de provider.':'De betaalprovider kon dit verzoek niet verwerken.',response.status===404?404:503,code);
+  }
+  if(response.status===204)return null;
+  try{return await response.json();}catch{throw httpError('Ongeldig antwoord van de betaalprovider.',502,'PAYMENT_PROVIDER_INVALID_RESPONSE');}
+}
+export async function webhookToken(env) {
+  const secret=String(env.CWS_BILLING_WEBHOOK_SECRET||'');
+  if(secret.length<32)throw httpError('Betaalmeldingen zijn niet ingericht.',503,'WEBHOOK_NOT_CONFIGURED');
+  const key=await crypto.subtle.importKey('raw',textEncoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,textEncoder.encode('cws-mollie-webhook-v1')))).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+export async function checkWebhookToken(env, supplied) {
+  const expected=await webhookToken(env); let diff=expected.length^String(supplied||'').length;
+  for(let i=0;i<expected.length;i++)diff|=expected.charCodeAt(i)^(String(supplied||'').charCodeAt(i)||0);
+  if(diff!==0)throw httpError('Betaalmelding geweigerd.',403,'WEBHOOK_FORBIDDEN');
+}
+export async function billingPlan(db, env, planId) {
+  const config=await getBillingConfig(db),runtime=runtimeBilling(env);
+  if(!Number(config.enabled)||!Number(config.approved))throw httpError('Betalen is nog niet beschikbaar.',503,'BILLING_NOT_ENABLED');
+  if(!runtime.ready)throw httpError('Betalen is nog niet beschikbaar.',503,runtime.reasons[0]);
+  const plan=config.plans.find(p=>p.id===planId&&Number(p.enabled)&&Number(p.amount_cents)>0);
+  if(!plan)throw httpError('Dit pakket is niet beschikbaar.',400,'PLAN_UNAVAILABLE');
+  return{config,runtime,plan,view:planView(plan,config)};
+}
+export async function paymentMethods(db, env, planId, country='NL') {
+  const {runtime,view}=await billingPlan(db,env,planId);
+  if(!/^[A-Z]{2}$/.test(country))throw httpError('Ongeldige landcode.',400,'COUNTRY_INVALID');
+  const params=new URLSearchParams({sequenceType:view.paymentType==='recurring'?'first':'oneoff','amount[value]':money(view.totalCents),'amount[currency]':view.currency,billingCountry:country,locale:'nl_NL'});
+  const result=await mollie(env,'methods?'+params);
+  let methods=(result?._embedded?.methods||[]).filter(m=>/^[a-z][a-z0-9_]{1,40}$/.test(m.id)).map(m=>({id:m.id,name:String(m.description||m.id).slice(0,100)}));
+  if(view.paymentType==='recurring'){
+    const recurring=await mollie(env,'methods?'+new URLSearchParams({sequenceType:'recurring','amount[value]':money(view.totalCents),'amount[currency]':view.currency}));
+    const enabled=new Set((recurring?._embedded?.methods||[]).map(m=>m.id));
+    methods=methods.filter(m=>m.id==='ideal'?enabled.has('directdebit'):m.id==='creditcard'||m.id==='paypal'?enabled.has(m.id):false);
+  }
+  return {ok:true,available:methods.length>0,mode:runtime.mode,methods,reason:methods.length?null:'Er is momenteel geen passende betaalmethode beschikbaar.'};
+}
+export function orderView(row) {
+  const plan=parseJson(row.plan_snapshot_json);
+  return {id:row.id,status:row.status,fulfillmentStatus:row.fulfillment_status,mode:row.mode,amountCents:row.amount_cents,taxCents:row.tax_cents,totalCents:row.total_cents,currency:row.currency,
+    planId:row.plan_id,planName:plan.name,interval:plan.interval,paymentType:plan.paymentType,createdAt:row.created_at,paidAt:row.paid_at,accessUntil:row.access_until,
+    checkoutUrl:['open','pending','creating'].includes(row.status)?row.checkout_url:null,refundedCents:row.refunded_cents,chargebackCents:row.chargeback_cents,lastErrorCode:row.last_error_code||null};
+}
+export function validateOrderId(value) {
+  if(!ORDER_PATTERN.test(String(value||'')))throw httpError('Bestelling is ongeldig.',400,'ORDER_INVALID');return String(value);
+}
+export async function getCompanyOrder(db, companyId, orderId) {
+  const row=await db.prepare('SELECT * FROM cws_billing_orders WHERE id=? AND company_id=?').bind(validateOrderId(orderId),companyId).first();
+  if(!row)throw httpError('Bestelling niet gevonden.',404,'ORDER_NOT_FOUND');return row;
+}
+export function addPeriod(value,interval) {
+  const start=new Date(value);if(!Number.isFinite(start.getTime()))throw httpError('Ongeldige betaalperiode.',502,'PAYMENT_DATE_INVALID');
+  const day=start.getUTCDate();start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()+(interval==='year'?12:1));
+  const last=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();start.setUTCDate(Math.min(day,last));return start.toISOString();
+}
+function validProviderId(value,prefix) { if(!new RegExp(`^${prefix}_[A-Za-z0-9]{5,80}$`).test(String(value||'')))throw httpError('Ongeldig antwoord van de betaalprovider.',502,'PAYMENT_PROVIDER_ID_INVALID');return value; }
+export function checkoutUrl(value) {
+  let u;try{u=new URL(value);}catch{throw httpError('Betaallink ontbreekt.',502,'CHECKOUT_URL_INVALID');}
+  if(u.protocol!=='https:'||u.username||u.password||!(u.hostname==='mollie.com'||u.hostname.endsWith('.mollie.com')))throw httpError('Betaallink is ongeldig.',502,'CHECKOUT_URL_INVALID');return u.href;
+}
+async function customerFor(db,env,company,identity,billing,mode) {
+  const current=await db.prepare('SELECT provider_customer_id FROM cws_billing_customers WHERE company_id=? AND mode=?').bind(company.id,mode).first();
+  if(current)return current.provider_customer_id;
+  const customer=await mollie(env,'customers',{method:'POST',idempotencyKey:'cws-customer-'+await hash(company.id+':'+mode),body:{name:billing.name,email:billing.email,locale:'nl_NL',metadata:{cwsCompanyId:company.id}}});
+  const id=validProviderId(customer.id,'cst');
+  await db.prepare('INSERT OR IGNORE INTO cws_billing_customers(company_id,mode,provider_customer_id) VALUES(?,?,?)').bind(company.id,mode,id).run();
+  return (await db.prepare('SELECT provider_customer_id FROM cws_billing_customers WHERE company_id=? AND mode=?').bind(company.id,mode).first()).provider_customer_id;
+}
+export async function findProviderRecord(env,path,collection,predicate) {
+  let next=path;
+  for(let page=0;page<20;page++){
+    const result=await mollie(env,next);const items=result?._embedded?.[collection]||[];
+    const matches=items.filter(predicate);if(matches.length>1)throw httpError('Meerdere betaalregistraties vereisen controle.',409,'PAYMENT_REVIEW_REQUIRED');
+    if(matches[0])return matches[0];
+    next=result?._links?.next?.href;if(!next)return null;
+  }
+  throw httpError('De betaalregistratie vereist verdere controle.',409,'PAYMENT_REVIEW_REQUIRED');
+}
+export async function startCheckout(scope,env,body) {
+  const {db,identity,company,tenantId}=scope;
+  if(!['pending','active'].includes(company.status))throw httpError('Dit bedrijf kan momenteel geen abonnement afsluiten.',409,'COMPANY_NOT_BILLABLE');
+  const {config,runtime,view}=await billingPlan(db,env,body.planId);
+  const usedSeats=await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(tenantId).first();
+  if(Number(usedSeats.n)>view.seatLimit)throw httpError('Dit pakket heeft minder gebruikersplaatsen dan er momenteel actief zijn. Pas eerst de gebruikers aan.',409,'PLAN_SEAT_LIMIT_BELOW_USAGE');
+  const billing=normalizeBillingAddress(body.billing,{required:true});
+  // Cross-border VAT/reverse-charge is deliberately not inferred from a VAT ID.
+  if(billing.country!==config.seller.country)throw httpError('Voor een buitenlands factuuradres is een offerte op maat nodig.',400,'BILLING_COUNTRY_REVIEW_REQUIRED');
+  if(body.acceptTerms!==true||body.termsVersion!==config.terms_version)throw httpError('Accepteer de actuele verkoopvoorwaarden.',400,'TERMS_ACCEPTANCE_REQUIRED');
+  if(view.paymentType==='recurring'&&body.acceptRecurring!==true)throw httpError('Toestemming voor de terugkerende betaling ontbreekt.',400,'RECURRING_CONSENT_REQUIRED');
+  const requestKey=cleanString(body.idempotencyKey,{max:100,min:16,pattern:/^[A-Za-z0-9_-]+$/,allowEmpty:false,field:'Bestelkenmerk'});
+  const method=cleanString(body.method,{max:40,pattern:/^[a-z][a-z0-9_]+$/,allowEmpty:false,field:'Betaalmethode'});
+  const fingerprint=await hash(JSON.stringify({planId:view.id,billing,method,termsVersion:body.termsVersion,by:identity.email}));
+  let order=await db.prepare('SELECT * FROM cws_billing_orders WHERE company_id=? AND mode=? AND request_key=?').bind(tenantId,runtime.mode,requestKey).first();
+  if(order&&order.request_fingerprint!==fingerprint)throw httpError('Dit bestelkenmerk hoort bij andere gegevens.',409,'IDEMPOTENCY_CONFLICT');
+  if(order?.payment_id)return{ok:true,orderId:order.id,checkoutUrl:orderView(order).checkoutUrl,mode:order.mode,status:order.status};
+  const activeSub=await db.prepare("SELECT * FROM cws_billing_subscriptions WHERE company_id=? AND mode=? AND status IN('pending','active','past_due','creating','suspended')").bind(tenantId,runtime.mode).first();
+  const settling=await db.prepare("SELECT o.id FROM cws_billing_orders o LEFT JOIN cws_billing_subscriptions s ON s.first_order_id=o.id WHERE o.company_id=? AND o.mode=? AND o.sequence_type='first' AND o.status='paid' AND o.refunded_cents<o.total_cents AND o.chargeback_cents=0 AND (s.id IS NULL OR (s.canceled_at IS NULL AND s.status NOT IN('canceled','completed'))) LIMIT 1").bind(tenantId,runtime.mode).first();
+  if(activeSub||settling)throw httpError('Er bestaat al een abonnement voor dit bedrijf. Beheer dit eerst in het abonnementsoverzicht.',409,'SUBSCRIPTION_EXISTS');
+  if(!order){
+    const methods=await paymentMethods(db,env,view.id,billing.country);
+    if(!methods.methods.some(m=>m.id===method))throw httpError('Deze betaalmethode is niet beschikbaar voor dit pakket.',400,'PAYMENT_METHOD_UNAVAILABLE');
+    const id=crypto.randomUUID();
+    try{await db.prepare(`INSERT INTO cws_billing_orders(id,company_id,created_by,plan_id,plan_snapshot_json,seller_snapshot_json,billing_json,currency,amount_cents,tax_cents,total_cents,tax_rate_bps,mode,request_key,request_fingerprint,method,sequence_type,terms_version,consent_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,tenantId,identity.email,view.id,JSON.stringify(view),JSON.stringify(config.seller),JSON.stringify(billing),view.currency,view.amountCents,view.taxCents,view.totalCents,view.taxRateBps,runtime.mode,requestKey,fingerprint,method,view.paymentType==='recurring'?'first':'oneoff',config.terms_version,now()).run();}
+    catch(error){
+      const same=await db.prepare('SELECT * FROM cws_billing_orders WHERE company_id=? AND mode=? AND request_key=?').bind(tenantId,runtime.mode,requestKey).first();
+      if(same&&same.request_fingerprint===fingerprint)order=same;
+      else if(await db.prepare("SELECT id FROM cws_billing_orders WHERE company_id=? AND mode=? AND status IN('creating','open','pending','authorized')").bind(tenantId,runtime.mode).first())throw httpError('Er staat al een betaling open. Bekijk eerst de bestaande bestelling.',409,'CHECKOUT_ALREADY_OPEN');
+      else throw error;
+    }
+    if(!order)order=await getCompanyOrder(db,tenantId,id);
+  }
+  const customerId=order.provider_customer_id||await customerFor(db,env,company,identity,billing,runtime.mode);
+  await db.prepare('UPDATE cws_billing_orders SET provider_customer_id=? WHERE id=?').bind(customerId,order.id).run();
+  const keyHash=await hash(env.MOLLIE_API_KEY);
+  let payment=null;
+  if(order.provider_attempted_at){
+    payment=await findProviderRecord(env,`customers/${customerId}/payments?limit=250`,'payments',p=>p.metadata?.cwsOrderId===order.id);
+    if(!payment&&(Date.now()-Date.parse(order.provider_attempted_at)>45*60*1000||order.provider_key_hash!==keyHash))throw httpError('Een eerdere betaalpoging moet eerst worden gecontroleerd. Er wordt geen tweede betaling aangemaakt.',409,'PAYMENT_REVIEW_REQUIRED');
+  }
+  if(!payment){
+    const redirect=new URL('/beheer/',runtime.appOrigin);redirect.searchParams.set('tab','abonnement');redirect.searchParams.set('orderId',order.id);
+    const webhook=new URL('/api/billing/webhook',runtime.publicOrigin);webhook.searchParams.set('token',await webhookToken(env));
+    const plan=parseJson(order.plan_snapshot_json);
+    await db.prepare('UPDATE cws_billing_orders SET provider_attempted_at=COALESCE(provider_attempted_at,?),provider_key_hash=COALESCE(provider_key_hash,?) WHERE id=?').bind(now(),keyHash,order.id).run();
+    try{payment=await mollie(env,'payments',{method:'POST',idempotencyKey:'cws-checkout-'+order.id,body:{amount:{currency:order.currency,value:money(order.total_cents)},description:`CWS ${plan.name} ${order.id.slice(0,8)}`,method:order.method,customerId,sequenceType:order.sequence_type,redirectUrl:redirect.href,webhookUrl:webhook.href,locale:'nl_NL',billingAddress:{organizationName:billing.name,streetAndNumber:billing.addressLine,postalCode:billing.postalCode,city:billing.city,country:billing.country,email:billing.email},metadata:{cwsOrderId:order.id,cwsCompanyId:tenantId}}});}
+    catch(error){await db.prepare('UPDATE cws_billing_orders SET last_error_code=?,updated_at=? WHERE id=?').bind(error.code||'PAYMENT_PROVIDER_UNAVAILABLE',now(),order.id).run();throw error;}
+  }
+  validProviderId(payment.id,'tr');
+  if(payment.amount?.currency!==order.currency||cents(payment.amount?.value)!==order.total_cents||payment.metadata?.cwsOrderId!==order.id||payment.customerId!==customerId||payment.mode!==runtime.mode)throw httpError('Betaalgegevens komen niet overeen met de bestelling.',502,'PAYMENT_MISMATCH');
+  const url=payment._links?.checkout?.href?checkoutUrl(payment._links.checkout.href):null;
+  if(!url&&!TERMINAL_PAYMENT_STATUSES.has(payment.status))throw httpError('Betaallink ontbreekt.',502,'CHECKOUT_URL_INVALID');
+  await db.prepare('UPDATE cws_billing_orders SET payment_id=?,status=?,checkout_url=?,last_error_code=NULL,updated_at=? WHERE id=? AND (payment_id IS NULL OR payment_id=?)').bind(payment.id,payment.status||'open',url,now(),order.id,payment.id).run();
+  return{ok:true,orderId:order.id,checkoutUrl:url,mode:runtime.mode,status:payment.status||'open'};
+}
+export async function readBillingBody(request){return readJsonBody(request,32000);}
