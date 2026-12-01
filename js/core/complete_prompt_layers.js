@@ -308,24 +308,37 @@
     }
     return CP().round(hours)+" u / week";
   }
-  function renderDataList({title,subtitle,key,rows,columns,view,tabs="",actions="",open,actionLabel="Details",rowAttributes=()=>"",filter=()=>true}){
+  const fullListPrintRenderers=new WeakMap();
+  function renderDataList({title,subtitle,key,rows,columns,view,tabs="",actions="",open,actionLabel="Details",rowAttributes=()=>"",filter=()=>true,pageSize=0}){
     const saved=window.UI.getTableColumns?.(key,state().ui?.tableColumns?.[key]);let cols=Array.isArray(saved)?saved:columns,visible=[],selection;
+    let currentPage=0;
     // Keep Array.find's first-ID semantics without scanning every row for each selection label.
     const rowsById=new Map();for(const row of rows){const id=String(row.id);if(!rowsById.has(id))rowsById.set(id,row);}
     const textValue=(row,column)=>String(column.value(row)??""),csv=keys=>[columns.map(c=>c.label),...rows.filter(row=>!keys||keys.includes(String(row.id))).map(row=>columns.map(c=>textValue(row,c)))];
     const departments=CP().departments(state()),options='<option value="">Alle afdelingen</option>'+departments.map(d=>`<option value="${esc(d)}" ${view.department===d?"selected":""}>${esc(CP().departmentLabel(d))}</option>`).join("");
     shell(title,subtitle,`<div class="cp-list-toolbar no-print"><input class="cp-input" data-list-query aria-label="${esc(title)} doorzoeken" placeholder="${key==='resources'?'Zoek naam, type of afdeling':'Zoek oorzaak, project of resource'}" value="${esc(view.search)}"><select class="cp-select" data-list-department aria-label="Afdeling filteren">${options}</select>${btn("Kolommen","data-list-columns")}<span class="cp-spacer"></span>${btn("Exporteren","data-list-export")}</div><div class="cp-filter-tabs no-print">${tabs}</div><div data-list-selection></div><div class="cp-scroll"><table class="cp-table" data-list-table><thead></thead><tbody></tbody></table></div><div class="cp-table-footer" data-list-count></div>`,{actions});
+    const shownColumns=()=>cols.filter(c=>c.visible!==false).map(c=>({...c,definition:columns.find(x=>x.key===c.key)})).filter(c=>c.definition);
+    const cells=(row,shown)=>shown.map(c=>'<td>'+(c.definition.html?c.definition.html(row):esc(textValue(row,c.definition)))+'</td>').join('');
     const refresh=()=>{
       const query=norm(view.search),department=norm(CP().departmentLabel(view.department));
       visible=rows.filter(row=>filter(row)&&(!view.department||norm(CP().departmentLabel(row.departmentId||row.dept))===department)&&(!query||norm(columns.map(c=>textValue(row,c)).join(" ")).includes(query)));
-      const shown=cols.filter(c=>c.visible!==false).map(c=>({...c,definition:columns.find(x=>x.key===c.key)})).filter(c=>c.definition),table=$("[data-list-table]");
+      const shown=shownColumns(),table=$("[data-list-table]");
+      currentPage=pageSize?Math.max(0,Math.min(currentPage,Math.ceil(visible.length/pageSize)-1)):0;
+      const start=pageSize?currentPage*pageSize:0,pageRows=pageSize?visible.slice(start,start+pageSize):visible;
       table.tHead.innerHTML='<tr>'+shown.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'<th class="no-print">Actie</th></tr>';
-      table.tBodies[0].innerHTML=visible.map(row=>`<tr data-cws-row-key="${esc(row.id)}" ${rowAttributes(row)}>${shown.map(c=>'<td>'+(c.definition.html?c.definition.html(row):esc(textValue(row,c.definition)))+'</td>').join('')}<td class="no-print">${btn(actionLabel,`data-list-open="${esc(row.id)}"`)}</td></tr>`).join('')||`<tr><td colspan="${shown.length+1}" class="cp-muted">Geen gegevens voor deze selectie.</td></tr>`;
-      $("[data-list-count]").textContent=visible.length+" zichtbare rijen";table.querySelectorAll('[data-list-open]').forEach(button=>button.onclick=()=>open(rowsById.get(button.dataset.listOpen)));selection?.refresh();
+      table.tBodies[0].innerHTML=pageRows.map(row=>`<tr data-cws-row-key="${esc(row.id)}" ${rowAttributes(row)}>${cells(row,shown)}<td class="no-print">${btn(actionLabel,`data-list-open="${esc(row.id)}"`)}</td></tr>`).join('')||`<tr><td colspan="${shown.length+1}" class="cp-muted">Geen gegevens voor deze selectie.</td></tr>`;
+      const footer=$("[data-list-count]");
+      if(pageSize){
+        footer.innerHTML=`<div class="cp-row"><span data-list-range role="status" aria-live="polite">${visible.length?start+1:0}–${Math.min(start+pageSize,visible.length)} van ${visible.length}</span><span class="cp-spacer"></span><nav class="cp-row no-print" aria-label="Pagina's met conflicten">${btn("Vorige pagina",`data-list-prev ${currentPage===0?'disabled':''}`)}${btn("Volgende pagina",`data-list-next ${start+pageSize>=visible.length?'disabled':''}`)}</nav></div>`;
+        const turnPage=direction=>{currentPage+=direction;refresh();const preferred=footer.querySelector(direction<0?'[data-list-prev]':'[data-list-next]'),opposite=footer.querySelector(direction<0?'[data-list-next]':'[data-list-prev]');(preferred.disabled?opposite:preferred).focus();};
+        footer.querySelector('[data-list-prev]').onclick=()=>turnPage(-1);footer.querySelector('[data-list-next]').onclick=()=>turnPage(1);
+      }else footer.textContent=visible.length+" zichtbare rijen";
+      table.querySelectorAll('[data-list-open]').forEach(button=>button.onclick=()=>open(rowsById.get(button.dataset.listOpen)));selection?.refresh();
     };
-    refresh();selection=window.UI.attachTableSelection({table:$("[data-list-table]"),toolbarHost:$("[data-list-selection]"),getAllKeys:()=>rows.map(row=>String(row.id)),getRowLabel:id=>String(rowsById.get(id)?.name||title),getExportRows:csv,filename:key+'-selectie.csv',onEdit:id=>open(rowsById.get(id)),editLabel:"Details openen"});
-    $("[data-list-query]").oninput=e=>{view.search=e.target.value;refresh();};$("[data-list-department]").onchange=e=>{view.department=e.target.value;refresh();};
-    $("[data-list-columns]").onclick=()=>window.UI.openColumnWizard({tableKey:key,columns:cols.map(c=>({key:c.key,label:c.label,visible:c.visible!==false})),onApply:next=>{cols=next;refresh();}});
+    refresh();selection=window.UI.attachTableSelection({table:$("[data-list-table]"),toolbarHost:$("[data-list-selection]"),getAllKeys:()=>rows.map(row=>String(row.id)),getRowLabel:id=>String(rowsById.get(id)?.name||title),getExportRows:csv,filename:key+'-selectie.csv',onEdit:id=>open(rowsById.get(id)),editLabel:"Details openen",outsideSelectionLabel:pageSize?'buiten deze pagina':'buiten filter'});
+    if(pageSize){const table=$("[data-list-table]");table.dataset.fullListPrint=key;fullListPrintRenderers.set(table,()=>{const shown=shownColumns();return{count:visible.length,html:'<thead><tr>'+shown.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'</tr></thead><tbody>'+visible.map(row=>'<tr>'+cells(row,shown)+'</tr>').join('')+'</tbody>'};});}
+    $("[data-list-query]").oninput=e=>{view.search=e.target.value;currentPage=0;refresh();};$("[data-list-department]").onchange=e=>{view.department=e.target.value;currentPage=0;refresh();};
+    $("[data-list-columns]").onclick=()=>window.UI.openColumnWizard({tableKey:key,columns:cols.map(c=>({key:c.key,label:c.label,visible:c.visible!==false})),onApply:next=>{cols=next;currentPage=0;refresh();}});
     $("[data-list-export]").onclick=()=>window.UI.downloadCSV(key+'.csv',csv(visible.map(row=>String(row.id))));
     bindCommon();return {refresh};
   }
@@ -364,7 +377,7 @@
   function renderConflicts(){
     const rows=reviewedConflicts(),tabs=[["open","Open"],["in_progress","In behandeling"],["resolved","Opgelost"]].map(([key,label])=>btn(label+' '+rows.filter(r=>r.reviewStatus===key).length,`data-conflict-tab="${key}"`,conflictView.status===key?'active':'')).join('');
     const columns=[{key:"type",label:"Type",value:c=>conflictTypeName(c.type),html:c=>`<span class="cp-pill ${c.severity==='Hoog'?'red':c.severity==='Midden'?'orange':'blue'}">${esc(conflictTypeName(c.type))}</span>`},{key:"where",label:"Waar",value:c=>[CP().departmentLabel(c.departmentId),fmtDate(c.date)].filter(Boolean).join(' · ')},{key:"cause",label:"Oorzaak",value:c=>c.cause},{key:"involved",label:"Betrokken",value:c=>[projectLabel(c.projectId),c.task].filter(Boolean).join(' · ')},{key:"status",label:"Status",value:c=>c.resolved?'Opgelost':c.reviewStatus==='in_progress'?'In behandeling':c.severity==='Hoog'?'Aandacht':'Controleren'},{key:"suggestion",label:"Voorstel",visible:false,value:c=>c.suggestion}];
-    renderDataList({title:"Conflicten",subtitle:"Oorzaak, betrokken planning en gerichte acties",key:"conflicts",rows,columns,view:conflictView,tabs,filter:r=>r.reviewStatus===conflictView.status,open:openConflictRecord,actionLabel:"Oplossen",rowAttributes:c=>`data-conflict-type="${esc(c.type)}" data-conflict-index="${c.sourceIndex??''}"`,actions:btn("Planningcheck","data-run-planning-check")+btn("Print conflicten","data-print-current")});
+    renderDataList({title:"Conflicten",subtitle:"Oorzaak, betrokken planning en gerichte acties",key:"conflicts",rows,columns,view:conflictView,tabs,filter:r=>r.reviewStatus===conflictView.status,open:openConflictRecord,actionLabel:"Oplossen",rowAttributes:c=>`data-conflict-type="${esc(c.type)}" data-conflict-index="${c.sourceIndex??''}"`,actions:btn("Planningcheck","data-run-planning-check")+btn("Print conflicten","data-print-current"),pageSize:100});
     $$('[data-conflict-tab]').forEach(button=>button.onclick=()=>{conflictView.status=button.dataset.conflictTab;renderConflicts();});
   }
   function myWorkTable(assignments,options={}){
@@ -736,6 +749,7 @@
   }
   function printableContent(node){
     const clone=node.cloneNode(true);
+    node.querySelectorAll('[data-full-list-print]').forEach(table=>{const render=fullListPrintRenderers.get(table),target=clone.querySelector('[data-full-list-print]');if(!render||!target)return;const all=render();target.innerHTML=all.html;const footer=clone.querySelector('[data-list-count]');if(footer)footer.textContent=all.count+' gefilterde rijen';});
     clone.querySelectorAll('[hidden],.no-print,.cws-table-selectionbar,.cws-selection-cell,.cws-row-menu').forEach(el=>el.remove());
     clone.querySelectorAll('button.cp-day,button.cp-link').forEach(button=>{const div=document.createElement('div');div.className=button.className;div.innerHTML=button.innerHTML;clone.contains(button)&&button.replaceWith(div);});
     clone.querySelectorAll('.cp-week').forEach(grid=>{
