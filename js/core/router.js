@@ -142,7 +142,7 @@ const Router = (() => {
       frame.dataset.loadedApp=app;
       restoreContext(frame,app,sequence);
     },{once:true});
-    frame.src = `${url}?app=${encodeURIComponent(app)}&v=20261202-r08a`;
+    frame.src = `${url}?app=${encodeURIComponent(app)}&v=20261202-r09a`;
     setTitle(appToTitle[app] || "App");
     commitRouteState(app);
     CWS.recordRender?.();
@@ -156,6 +156,13 @@ const Router = (() => {
     if(window.CWSCompany && !window.CWSCompany.moduleAllowed(app))return UI.toast("Deze module is niet beschikbaar in je pakket.");
     const st = CWS.getState();
     if (!Permissions.can(st.ui.role, "switch_app", { appId: app })) return UI.toast("Geen rechten");
+    // A module may finish a direct field edit before its frame is replaced.
+    // Returning false keeps the existing module and its validation message visible.
+    const frame=document.getElementById("appFrame");
+    try{
+      const beforeLeave=frame?.contentWindow?.CWS_ModuleBeforeLeave;
+      if(typeof beforeLeave==="function"&&beforeLeave({app})===false)return;
+    }catch(error){UI.toast("De huidige invoer kon niet worden opgeslagen. Controleer het geopende veld.");return;}
     requestedApp = appFrames[app] ? app : safeBootApp();
     if(!routerReady || !CWS.isStateReady?.()){
       showLoading(requestedApp);

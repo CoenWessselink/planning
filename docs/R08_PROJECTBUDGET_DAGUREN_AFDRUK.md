@@ -1,5 +1,7 @@
 # R08 — projectbudget, daguren en afdrukinstellingen
 
+De bediening van capaciteitscellen is in [R09](R09_CAPACITEIT_INLINE.md) aangepast: rechtstreeks in de cel typen, zonder pop-up. De overige bron-, budget- en afdrukafspraken hieronder blijven gelden.
+
 ## Betekenis van capaciteit
 
 Deze versie vervangt de betekenis van de hoofdtotalen uit R07. **Beschikbaar** is het urenbudget dat bij Projecten is ingevuld. **Benodigd** is de werkelijk ingeplande hoeveelheid uit Gantt en de gekoppelde planningregels. **Verschil** is Beschikbaar min Benodigd. De vaste totalen gelden voor de hele projectplanning en volgen de gekozen projectstatus en afdeling. De datumkolommen tonen alleen de gekozen periode. Een andere tijdschaal of periode verandert het projectbudget en het totale benodigde aantal uren niet.

@@ -2,11 +2,17 @@ import {test,expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
 const ANCHOR='2026-11-30';
-async function seed(request,baseURL){
+const LONG_PROJECT='Uitbreiding productiehal met overdekte laadplaats en technische installatieruimte';
+const LONG_DEPARTMENT='Werkvoorbereiding en engineering voor speciale staalconstructies en verbindingen';
+async function seed(request,baseURL,{longNames=false}={}){
   const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:new URL(baseURL).origin},old=await request.get('/api/state?payload=raw-state',{headers}),version=Number(old.headers()['x-cws-version']||0),state=JSON.parse(DEFAULT_STATE_JSON);
   state.settings.tables.departments=['Productie','Montage','Engineering'].map(name=>({id:name,name,active:true}));state.settings.tables.employees=[];state.projects.order=['geometry'];state.projects.byId={geometry:{id:'geometry',nr:'R08-GRID',name:'Projectkolommen en zichtbare uren',status:'Ingepland'}};
   state.projects.deptHours=[{id:'P',projectId:'geometry',deptId:'Productie',hours:40323.5},{id:'M',projectId:'geometry',deptId:'Montage',hours:7100},{id:'E',projectId:'geometry',deptId:'Engineering',hours:4212.9}];
   state.ganttV2.byProject={geometry:{rows:[['P','Productie',39171.2],['M','Montage',6668],['E','Engineering',3000]].map(([id,department,hours])=>({id,name:department+' werk',department,type:'task',hoursMode:'manual',manualHours:hours,hours})),sched:Object.fromEntries(['P','M','E'].map(id=>[id,{start:ANCHOR,end:'2026-12-02',explicitRange:true}])),revisions:[]}};state.planningAssignments=[];
+  if(longNames){
+    state.projects.byId.geometry.name=LONG_PROJECT;state.projects.order.push('short');state.projects.byId.short={id:'short',nr:'R09-KORT',name:'Korte klus',status:'Gereed'};
+    state.settings.tables.departments.push({id:'LONG',name:LONG_DEPARTMENT,active:true});state.projects.deptHours.push({id:'S',projectId:'short',deptId:'LONG',hours:20});state.ganttV2.byProject.short={rows:[{id:'S',name:'Voorbereiding',department:'LONG',type:'task',hoursMode:'manual',manualHours:10,hours:10}],sched:{S:{start:ANCHOR,end:ANCHOR,explicitRange:true}},revisions:[]};
+  }
   const response=await request.put('/api/state',{headers:{...headers,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(version)},data:{baseVersion:version,state}});expect(response.ok(),await response.text()).toBe(true);
 }
 async function geometry(frame){
@@ -28,7 +34,7 @@ async function geometry(frame){
       }
     }
     const wrap=document.querySelector('#matrixWrap');
-    return {expected,headers,rows,clipped,covered,statusCount:table.querySelectorAll('#headRow .status-column').length,colCount:[...table.querySelectorAll('colgroup col')].reduce((n,col)=>n+(Number(col.span)||1),0),cellCount:table.querySelector('#headRow').children.length,periods:table.querySelectorAll('#headRow .period-column').length,groupSpan:table.querySelector('#weekGroupRow .calendar-group-lead')?.colSpan,scrollLeft:wrap.scrollLeft,maxScroll:wrap.scrollWidth-wrap.clientWidth};
+    return {expected,headers,rows,clipped,covered,prefixScrolls:table.classList.contains('prefix-scrolls'),statusCount:table.querySelectorAll('#headRow .status-column').length,colCount:[...table.querySelectorAll('colgroup col')].reduce((n,col)=>n+(Number(col.span)||1),0),cellCount:table.querySelector('#headRow').children.length,periods:table.querySelectorAll('#headRow .period-column').length,groupSpan:table.querySelector('#weekGroupRow .calendar-group-lead')?.colSpan,scrollLeft:wrap.scrollLeft,maxScroll:wrap.scrollWidth-wrap.clientWidth};
   });
 }
 function fixedColumnsMatch(data,{glyphs=true}={}){
@@ -36,6 +42,37 @@ function fixedColumnsMatch(data,{glyphs=true}={}){
   for(const row of [data.headers,...data.rows])for(let i=0;i<row.length;i++){expect(Math.abs(row[i].width-data.expected[i])).toBeLessThan(1);if(i)expect(Math.abs(row[i].left-row[i-1].right)).toBeLessThan(1);}
   if(glyphs){expect(data.clipped).toEqual([]);expect(data.covered).toEqual([]);}
 }
+
+async function intrinsicLabelWidth(frame){
+  return frame.locator('#matrix').evaluate(table=>{
+    const cells=[...table.querySelectorAll('#bodyRows>tr[data-row-id]>.sticky')],clipped=[],ellipsis=[],width=table.querySelector('#headRow>.sticky').getBoundingClientRect().width;
+    let required=0;
+    for(const cell of cells){
+      const style=getComputedStyle(cell),label=cell.querySelector('.row-label'),sample=label.cloneNode(true);
+      // Let the browser lay out a max-content copy independently from the controller's
+      // numeric text/control measurement; no configured width is reused here.
+      Object.assign(sample.style,{position:'fixed',left:'-10000px',top:'0',visibility:'hidden',display:'inline-flex',width:'max-content',minWidth:'max-content',maxWidth:'none'});cell.appendChild(sample);
+      required=Math.max(required,sample.getBoundingClientRect().width+parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+parseFloat(style.borderLeftWidth)+parseFloat(style.borderRightWidth));sample.remove();
+      const text=label.querySelector('span'),range=document.createRange();range.selectNodeContents(text);const bounds=cell.getBoundingClientRect(),glyph=range.getBoundingClientRect();
+      if(glyph.left<bounds.left-1||glyph.right>bounds.right+1)clipped.push(text.textContent);
+      if(getComputedStyle(text).textOverflow==='ellipsis')ellipsis.push(text.textContent);
+    }
+    return {width,required,clipped,ellipsis,prefixScrolls:table.classList.contains('prefix-scrolls')};
+  });
+}
+function exactLabelWidth(data){expect(data.width).toBeGreaterThanOrEqual(data.required-0.1);expect(data.width-data.required).toBeLessThan(1.1);expect(data.clipped).toEqual([]);expect(data.ellipsis).toEqual([]);}
+
+test('project column fits the longest visible label exactly and recalculates on filtering, expansion and smaller screens without clipping text',async({page,request,baseURL},testInfo)=>{
+  await seed(request,baseURL,{longNames:true});await page.setViewportSize({width:1440,height:960});
+  await page.addInitScript(anchor=>{if(window.top!==window)return;sessionStorage.setItem('cws.capacity.r02',JSON.stringify({mode:'day',anchor,weeks:8,status:'Alle',dept:'',open:{},showHeatmap:true,showProjects:true,showSummaries:false,compact:true,columnWidth:64}));},ANCHOR);
+  await page.goto('/index.html?app=capaciteit',{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');const f=page.frameLocator('#appFrame');await expect(f.locator('body')).toHaveAttribute('data-capacity-ready','true');
+  await expect(f.locator('[data-row-id="project:geometry"] .row-label>span')).toHaveText('R08-GRID · '+LONG_PROJECT);const full=await intrinsicLabelWidth(f);exactLabelWidth(full);expect(full.width).toBeGreaterThan(500);await page.screenshot({path:testInfo.outputPath('capacity-auto-width-long-project.png')});
+  await f.locator('#statusSel').selectOption('Gereed');await expect(f.locator('[data-row-id="project:geometry"]')).toHaveCount(0);const short=await intrinsicLabelWidth(f);exactLabelWidth(short);expect(full.width-short.width).toBeGreaterThan(100);
+  await f.locator('[data-row-id="project:short"] [data-toggle-row]').click();await expect(f.locator('[data-row-id="projectDept:short|LONG"] .row-label>span')).toHaveText(LONG_DEPARTMENT);const expanded=await intrinsicLabelWidth(f);exactLabelWidth(expanded);expect(expanded.width-short.width).toBeGreaterThan(100);await page.screenshot({path:testInfo.outputPath('capacity-auto-width-department-indent.png')});
+  await f.locator('[data-row-id="project:short"] [data-toggle-row]').click();const collapsed=await intrinsicLabelWidth(f);exactLabelWidth(collapsed);expect(Math.abs(collapsed.width-short.width)).toBeLessThan(1);
+  await f.locator('#statusSel').selectOption('Ingepland');await page.setViewportSize({width:1024,height:900});await expect.poll(async()=>{const d=await intrinsicLabelWidth(f);return Math.abs(d.width-Math.ceil(d.required));}).toBeLessThan(1);const small=await intrinsicLabelWidth(f);exactLabelWidth(small);
+  if(small.prefixScrolls){const before=await f.locator('#headRow>.sticky').boundingBox();await f.locator('#matrixWrap').evaluate(el=>{el.scrollLeft=300;});const after=await f.locator('#headRow>.sticky').boundingBox();expect(before.x-after.x).toBeGreaterThan(100);}
+});
 
 test('grouped day header preserves fixed column widths, complete visible numbers and sticky alignment through scales, scrolling and the mobile breakpoint',async({page,request,baseURL},testInfo)=>{
   await seed(request,baseURL);await page.setViewportSize({width:1440,height:960});
@@ -50,7 +87,8 @@ test('grouped day header preserves fixed column widths, complete visible numbers
         await page.screenshot({path:testInfo.outputPath(`capacity-columns-${viewport.width}-day.png`)});
         const scrollTarget=Math.min(400,Math.floor(before.maxScroll/2));
         await f.locator('#matrixWrap').evaluate((el,left)=>{el.scrollLeft=left;},scrollTarget);const after=await geometry(f);expect(Math.abs(after.scrollLeft-scrollTarget)).toBeLessThan(1);expect(after.scrollLeft).toBeGreaterThan(100);fixedColumnsMatch(after);
-        for(let i=0;i<before.headers.length;i++){expect(Math.abs(after.headers[i].left-before.headers[i].left)).toBeLessThan(1);expect(Math.abs(after.rows[0][i].left-before.rows[0][i].left)).toBeLessThan(1);}
+        const shift=before.prefixScrolls?before.scrollLeft-after.scrollLeft:0;
+        for(let i=0;i<before.headers.length;i++){expect(Math.abs(after.headers[i].left-before.headers[i].left-shift)).toBeLessThan(1);expect(Math.abs(after.rows[0][i].left-before.rows[0][i].left-shift)).toBeLessThan(1);}
       }
     }
   }

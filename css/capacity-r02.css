@@ -131,3 +131,28 @@ html[data-theme="dark"] body.capacity-r02 .matrix .bad{color:#FFAAA1;background:
 html[data-theme="dark"] body.capacity-r02 .matrix .period-column.has-hours{color:#142b44}
 html[data-theme="dark"] body.capacity-r02 .matrix .period-column.over-budget{color:#a1161f}
 html[data-theme="dark"] body.capacity-r02 .matrix .period-column.within-budget{color:#12623c}
+
+/* Cell edits stay in the report grid; extra choices occupy a regular table row. */
+.matrix td.is-inline-editing{padding:3px 4px;box-shadow:inset 0 0 0 2px #176be8}
+.capacity-r02 .matrix .cap-inline-editor{display:block;width:100%;min-width:0}
+.capacity-r02 .matrix [data-cap-inline-hours]{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:28px;min-height:28px;border:1px solid #176be8;border-radius:3px;padding:3px 5px;background:#ffffffdf;color:inherit;font:inherit;text-align:inherit;font-weight:600;outline:none}
+.capacity-r02 .matrix [data-cap-inline-hours]:focus{box-shadow:0 0 0 1px #176be8}
+.capacity-r02 .matrix [data-cap-inline-hours]:disabled{border-color:#aab7c5;background:#eef2f6;color:#62758b}
+.capacity-r02 .matrix [data-cap-inline-hours][aria-invalid="true"]{border-color:#b42328;box-shadow:0 0 0 1px #b42328}
+.matrix tr.cap-inline-details>td{padding:8px 12px;background:#eff5fb!important;white-space:normal;text-align:left;border-bottom:1px solid #c8d8e8;color:#28445d;position:static;overflow:visible}
+.cap-inline-controls{display:flex;position:sticky;left:12px;width:fit-content;align-items:center;gap:8px 12px;flex-wrap:wrap;max-width:min(1100px,calc(100vw - 80px));font-size:12px;line-height:1.45}
+.cap-inline-context{font-weight:600}
+.cap-inline-controls label{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.capacity-r02 .cap-inline-controls select{max-width:min(420px,calc(100vw - 110px));height:30px;min-height:30px;font-size:12px}
+.capacity-r02 .cap-inline-controls button{height:30px;min-height:30px;padding:0 9px;font-size:12px}
+.cap-inline-controls [data-cap-inline-date]{box-sizing:border-box;height:30px;min-height:30px;border:1px solid #c5d6e5;border-radius:3px;padding:2px 6px;background:#fff;color:#28445d;font:inherit}
+.cap-inline-controls [data-cap-inline-error]{flex-basis:100%;color:#a82328;font-weight:600}
+.cap-inline-controls [data-cap-inline-extension] label{font-weight:600}
+.cap-inline-controls>.cap-inline-editor{max-width:120px}
+html[data-theme="dark"] body.capacity-r02 .matrix tr.cap-inline-details>td{background:#233b50!important;color:#e2eaf4}
+@media print{.cap-inline-details{display:none!important}.matrix td.is-inline-editing{box-shadow:none}}
+
+/* The first column follows its longest visible label, including row controls. */
+.matrix .sticky{max-width:var(--label-width);overflow:visible;text-overflow:clip}
+.matrix .row-label>span{flex:none;overflow:visible;text-overflow:clip;white-space:nowrap}
+.matrix.prefix-scrolls :is(.sticky,.status-column,.available-column,.total-column,.remaining-column,#weekGroupRow .calendar-group-lead){left:auto}

@@ -46,6 +46,20 @@ test('project budget edits preserve individual duplicate rows and legacy departm
   const legacy=fixture();legacy.projects.deptHours=[];legacy.projects.byId.P.deptHours={PR:10,EN:20};const source=M.budgetEditSources(legacy,{projectId:'P',dept:'PR'})[0];M.applyBudgetEdits(legacy,[{source,hours:0}]);assert.deepEqual(plain(legacy.projects.deptHours),[{projectId:'P',deptId:'PR',hours:0},{projectId:'P',deptId:'EN',hours:20}]);assert.equal(M.build(legacy,opts).budgetTotal('P','PR'),0);
 });
 
+test('budget editing rejects a shifted global row index after an unrelated project inserts a budget, without partial writes',()=>{
+  const {state,M}=harness(),sources=M.budgetEditSources(state,{projectId:'P'});
+  state.projects.order.push('NEW');state.projects.byId.NEW={id:'NEW',name:'Ander project',status:'Ingepland'};
+  state.projects.deptHours.splice(1,0,{id:'BN',projectId:'NEW',deptId:'EN',hours:42});
+  const before=JSON.stringify(state);
+  assert.throws(()=>M.applyBudgetEdits(state,[{source:sources[0],hours:100},{source:sources[1],hours:20}]),/ondertussen/);
+  assert.equal(JSON.stringify(state),before);
+  const fresh=M.budgetEditSources(state,{projectId:'P',dept:'EN'})[0];
+  M.applyBudgetEdits(state,[{source:fresh,hours:20}]);
+  assert.equal(state.projects.deptHours.find(row=>row.id==='BN').hours,42);
+  assert.equal(state.projects.deptHours.find(row=>row.id==='B1').hours,90);
+  assert.equal(state.projects.deptHours.find(row=>row.id==='B2').hours,20);
+});
+
 test('company calendar marks holidays and closures grey even when explicit staffing or planned hours are nonzero; zero supply alone is not a closure',()=>{
   const {state,M,printer}=harness();state.settings.calendar.overrides={'2026-12-01':true,'2026-12-05':false};state.settings.tables.calendar=[{date:'2026-12-02',isWorking:false}];state.capacity.availabilityOverrides.PR={'2026-12-01':{hours:12},'2026-12-03':{hours:0}};
   const before=JSON.stringify(state),model=M.build(state,opts);assert.deepEqual(plain(model.columns.map(c=>c.nonWorking)),[true,true,false,false,false,true]);assert.equal(model.supply.get('PR')[0],12);assert.equal(model.supply.get('PR')[2],0);assert.equal(model.totalDemand[0],3.56);

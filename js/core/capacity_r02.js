@@ -9,7 +9,7 @@
   const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
   const st=()=>CWS.getState();
   const pref={mode:"week",anchor:M.iso(M.monday(today())),weeks:8,status:"Alle",dept:"",open:{},departmentsOpen:{},showHeatmap:true,showProjects:true,showSummaries:true,compact:true,columnWidth:88,globalDepartmentAppliedAt:"",appliedSearchTarget:""};
-  const selected=new Set();let lastSelected=null,model=null,rows=[],queued=false,modalAction=null,modalKind=null,restoreFocus=null,editSession=null,demandEditSession=null,budgetEditSession=null,searchTargetKey="",modalGeneration=0,hourPointer=null;
+  const selected=new Set();let lastSelected=null,model=null,rows=[],queued=false,modalAction=null,modalKind=null,restoreFocus=null,editSession=null,demandEditSession=null,budgetEditSession=null,searchTargetKey="",modalGeneration=0,hourPointer=null,inlineEdit=null;
   const sum=arr=>M.round(arr.reduce((s,n)=>s+n,0));
   function deptLabel(d){return d===M.UNASSIGNED?"Zonder afdeling":CWS.departments?.label?.(d,st())||model?.allDepartments.find(item=>item.id===model.canonical(d))?.label||"Zonder afdeling";}
   function toast(message){$("#toast").textContent=message;$("#toast").classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("#toast").classList.remove("show"),3000);}
@@ -69,7 +69,7 @@
     return `${label} voor ${action==="available"?(row?.dept?deptLabel(row.dept):"Alle afdelingen"):row?.label||"Alle afdelingen"}${col===null?"":" · "+model.columns[col].label}`;
   }
   function hourButton(text,label,attributes="",className="cap-cell-value"){
-    return `<button type="button" class="${className}" aria-haspopup="dialog" aria-label="${esc(label)}" ${attributes}>${esc(text)}</button>`;
+    return `<button type="button" class="${className}" aria-label="${esc(label)}" ${attributes}>${esc(text)}</button>`;
   }
   function activateHours(action,row=null,col=null,event=null){
     // A native double-click must not reopen an editor or clear its draft.
@@ -106,6 +106,7 @@
     return out.map(row=>({...row,summary:rowTotals(row)}));
   }
   function renderTable(){
+    captureInlineEditor();
     const table=$("#matrix");
     const showStatus=window.matchMedia("(min-width:761px)").matches;
     // Fixed table layout reads colgroup before the first (grouped week) row.
@@ -116,23 +117,59 @@
     table.style.setProperty("--period-width",`${pref.columnWidth}px`);
     table.style.width=`max(100%, calc(var(--label-width) + var(--status-width) + var(--total-width) + var(--total-width) + var(--total-width) + ${model.columns.length*pref.columnWidth}px))`;
     $("#headRow").innerHTML=`<th class="sticky" scope="col">Project / afdeling<span>Vaste kolommen · uren</span></th>${showStatus?'<th class="status-column" scope="col">Status</th>':""}<th class="available-column" scope="col">Beschikbaar<span>projectbudget</span></th><th class="total-column" scope="col">Benodigd<span>hele planning</span></th><th class="remaining-column" scope="col">Verschil<span>beschikbaar − benodigd</span></th>${model.columns.map(c=>`<th scope="col" class="period-column${c.nonWorking?" nonworking":""}" data-period-start="${c.start}" data-nonworking="${c.nonWorking}" title="${esc(datesLabel(c.start,c.end))}${c.nonWorking?" · Geen werkdagen volgens de bedrijfskalender":""}">${esc(c.label)}<span>${esc(c.detail)}</span></th>`).join("")}`;
-    const html=rows.map((r,ri)=>{
+    const palette=reportCellPalette(),html=rows.map((r,ri)=>{
       const expandable=r.kind==="project",sub=r.kind==="projectDept";
       const cls=[r.kind==="heatmap"?"heatmap-row":"",r.kind==="project"?"project-row":"",r.kind==="department"?"department-title":"",r.kind==="total"||r.kind==="remaining"?"total-row":"",sub?"subrow":"",selected.has(r.id)?"is-selected":""].filter(Boolean).join(" ");
       const label=`<div class="row-label">${r.kind==="project"?`<input type="checkbox" class="row-check" aria-label="Selecteer ${esc(r.label)}" data-select-row="${ri}" ${selected.has(r.id)?"checked":""}>`:""}${expandable?`<button class="toggle" data-toggle-row="${ri}" aria-expanded="${r.open}" aria-label="${r.open?"Inklappen":"Uitklappen"} ${esc(r.label)}">${r.open?"▾":"▸"}</button>`:""}<span>${esc(r.label)}</span><button class="row-menu" data-menu-row="${ri}" aria-label="Acties ${esc(r.label)}">⋯</button></div>`;
       const cells=r.values.map((v,i)=>{
         const c=model.columns[i],action=r.kind==="unlinked"?"sources":"planned";
-        let cn="period-column hour-cell",title=`${fmt(v)} uur benodigd in ${c.label}. Klik om de afzonderlijke daguren te wijzigen.`;
+        let cn="period-column hour-cell",title=`${fmt(v)} uur benodigd in ${c.label}. Klik om de uren direct in dit veld te wijzigen.`;
         if(v>0)cn+=" has-hours "+(r.summary.remaining<0?"over-budget":"within-budget");
-        const color=r.dept?M.departmentColor(st(),r.dept):"";
+        const colors=palette(r,i),color=colors.background;if(colors.labels)title+=` Afdeling: ${colors.labels}.`;
         if(c.nonWorking){cn+=" nonworking";title="Geen werkdagen volgens de bedrijfskalender. "+title;}
         return `<td class="${cn}" data-cell-row="${ri}" data-col="${i}" data-value="${v??""}" data-nonworking="${c.nonWorking}" ${v>0&&color&&pref.showHeatmap?`style="--department-color:${color}"`:""} data-hour-action="${action}" title="${esc(title)}">${hourButton(v?fmt(v):"",hourCellLabel(action,r,i))}</td>`;
       }).join("");
       const summary=r.summary,availableButton=r.kind!=="unlinked",plannedButton=summary.planned!==null,plannedAction=r.kind==="unlinked"?"sources":"planned",remainingClass=summary.remaining===null?"":summary.remaining<0?"bad":"positive";
       const availableText=summary.available===null?"—":fmt(summary.available),plannedText=summary.planned===null?"—":fmt(summary.planned);
-      return `<tr data-row-index="${ri}" data-row-id="${esc(r.id)}" class="${cls}" aria-selected="${selected.has(r.id)}"><td class="sticky">${label}</td>${showStatus?`<td class="status-column">${esc(r.status||"")}</td>`:""}<td class="available-column ${availableButton?"hour-cell":""}" data-summary-available="${summary.available??""}" ${availableButton?'data-hour-action="budget" title="Klik op de uren om het projectbudget te bekijken of te wijzigen."':""}>${availableButton?hourButton(availableText,hourCellLabel("budget",r),`data-edit-available="${ri}"`,"cap-cell-edit"):esc(availableText)}</td><td class="total-column ${plannedButton?"hour-cell":""}" data-row-total="${ri}" data-value="${r.total??""}" data-summary-planned="${summary.planned??""}" ${plannedButton?`data-hour-action="${plannedAction}" title="${plannedAction==="sources"?"Ongekoppelde bronregels bekijken":"Klik op de uren om de afzonderlijke daguren te wijzigen."}"`:""}>${plannedButton?hourButton(plannedText,hourCellLabel(plannedAction,r),`data-edit-planned="${ri}"`,"cap-cell-edit"):esc(plannedText)}</td><td class="remaining-column ${remainingClass}" data-summary-remaining="${summary.remaining??""}" ${summary.remaining!==null?'title="Berekend: projectbudget − totale geplande uren. Wijzig projecturen of daguren."':""}>${summary.remaining===null?"—":esc(fmt(summary.remaining))}</td>${cells}</tr>`;
+      return `<tr data-row-index="${ri}" data-row-id="${esc(r.id)}" class="${cls}" aria-selected="${selected.has(r.id)}"><td class="sticky">${label}</td>${showStatus?`<td class="status-column">${esc(r.status||"")}</td>`:""}<td class="available-column ${availableButton?"hour-cell":""}" data-summary-available="${summary.available??""}" ${availableButton?'data-hour-action="budget" title="Klik op de uren om het projectbudget te bekijken of te wijzigen."':""}>${availableButton?hourButton(availableText,hourCellLabel("budget",r),`data-edit-available="${ri}"`,"cap-cell-edit"):esc(availableText)}</td><td class="total-column ${plannedButton?"hour-cell":""}" data-row-total="${ri}" data-value="${r.total??""}" data-summary-planned="${summary.planned??""}" ${plannedButton?`data-hour-action="${plannedAction}" title="${plannedAction==="sources"?"Ongekoppelde bronregels bekijken":"Klik om het totaal direct in dit veld te wijzigen."}"`:""}>${plannedButton?hourButton(plannedText,hourCellLabel(plannedAction,r),`data-edit-planned="${ri}"`,"cap-cell-edit"):esc(plannedText)}</td><td class="remaining-column ${remainingClass}" data-summary-remaining="${summary.remaining??""}" ${summary.remaining!==null?'title="Berekend: projectbudget − totale geplande uren. Wijzig projecturen of daguren."':""}>${summary.remaining===null?"—":esc(fmt(summary.remaining))}</td>${cells}</tr>`;
     }).join("");
     $("#bodyRows").innerHTML=html;
+    sizeProjectColumn();
+    if(inlineEdit)mountInlineEditor();
+  }
+  function sizeProjectColumn(){
+    const table=$("#matrix"),wrap=$("#matrixWrap");if(!table||!wrap||!table.getBoundingClientRect().width)return;
+    const numeric=value=>Number.parseFloat(value)||0,textWidth=node=>{const range=document.createRange();range.selectNodeContents(node);return range.getBoundingClientRect().width;};
+    let needed=0;
+    for(const cell of $$("#headRow>.sticky,#bodyRows>tr>.sticky")){
+      const style=getComputedStyle(cell),label=$(".row-label",cell);let content=0;
+      if(label){
+        const parts=[...label.children],labelStyle=getComputedStyle(label);content=numeric(labelStyle.columnGap)*Math.max(0,parts.length-1);
+        for(const part of parts){const partStyle=getComputedStyle(part);content+=(part.tagName==="SPAN"?textWidth(part):part.getBoundingClientRect().width)+(part.classList.contains("row-menu")?0:numeric(partStyle.marginLeft))+numeric(partStyle.marginRight);}
+      }else{
+        for(const child of cell.childNodes){if(child.nodeType===Node.TEXT_NODE&&!child.textContent.trim())continue;content=Math.max(content,textWidth(child));}
+      }
+      needed=Math.max(needed,content+numeric(style.paddingLeft)+numeric(style.paddingRight)+numeric(style.borderLeftWidth)+numeric(style.borderRightWidth));
+    }
+    if(!needed)return;
+    const width=Math.ceil(needed);table.style.setProperty("--label-width",`${width}px`);table.dataset.labelWidth=String(width);
+    const style=getComputedStyle(table),fixed=width+numeric(style.getPropertyValue("--status-width"))+3*numeric(style.getPropertyValue("--total-width"));
+    table.classList.toggle("prefix-scrolls",wrap.clientWidth-fixed<Number(pref.columnWidth));
+  }
+  function reportCellPalette(){
+    const colors=new Map(model.departments.map(d=>[d.id,M.departmentColor(st(),d.id)])),byProject=new Map(),byColumn=new Map(),unlinked=new Map(),projectIds=new Set(model.projects.map(project=>String(project.id))),dayToColumn=new Map();
+    model.columns.forEach((column,index)=>M.rangeDays(column.start,column.end).forEach(day=>dayToColumn.set(day,index)));
+    const add=(map,key,dept,hours)=>{if(!map.has(key))map.set(key,new Map());const group=map.get(key);group.set(dept,(group.get(dept)||0)+hours);};
+    for(const fact of model.facts){if(fact.hours<=0)continue;const column=dayToColumn.get(fact.date);if(column===undefined)continue;add(byProject,`${fact.projectId}|${column}`,fact.dept,fact.hours);add(byColumn,column,fact.dept,fact.hours);if(!projectIds.has(fact.projectId))add(unlinked,column,fact.dept,fact.hours);}
+    return(row,column)=>{
+      const fixed=row.dept||pref.dept,parts=fixed?[[fixed,1]]:[...(row.projectId?byProject.get(`${row.projectId}|${column}`):(row.kind==="unlinked"?unlinked:byColumn).get(column))||[]];
+      if(!parts.length)return {background:"",labels:""};
+      const labels=parts.map(([dept])=>deptLabel(dept)).join(", ");
+      if(parts.length===1)return {background:colors.get(parts[0][0])||"#e8edf3",labels};
+      const total=parts.reduce((n,[,hours])=>n+hours,0);let cursor=0;
+      const stops=parts.map(([dept,hours])=>{const first=cursor;cursor+=100*hours/total;return `${colors.get(dept)||"#e8edf3"} ${first.toFixed(3)}% ${cursor.toFixed(3)}%`;});
+      return {background:`linear-gradient(90deg,${stops.join(",")})`,labels};
+    };
   }
   function mobileDepartmentRow(dept){return rowDescriptor(`department:${dept}`,deptLabel(dept),model.demand(null,dept),{kind:"department",dept,total:model.requiredTotal(null,dept)});}
   function renderMobile(){
@@ -152,11 +189,11 @@
   }
   function render(){
     try{
-      const wrap=$("#matrixWrap"),position={top:wrap.scrollTop,left:wrap.scrollLeft};applySearchTarget();applyGlobalDepartment();model=M.build(st(),pref);
+      const wrap=$("#matrixWrap"),position={top:wrap.scrollTop,left:wrap.scrollLeft};if(!inlineEdit){applySearchTarget();applyGlobalDepartment();}model=M.build(st(),pref);
       const filter=$("#deptSel"),options='<option value="">Alle afdelingen</option>'+model.allDepartments.map(d=>`<option value="${esc(d.id)}">${esc(deptLabel(d.id))}</option>`).join("");if(filter.innerHTML!==options)filter.innerHTML=options;filter.value=model.dept;pref.dept=model.dept;
       if(pref.dept&&!model.allDepartments.some(d=>d.id===pref.dept)){pref.dept="";model=M.build(st(),pref);filter.value="";}
       $("#statusSel").value=pref.status;
-      rows=buildRows();renderTable();renderMobile();wrap.scrollTop=position.top;wrap.scrollLeft=position.left;
+      rows=buildRows();renderTable();renderMobile();sizeProjectColumn();wrap.scrollTop=position.top;wrap.scrollLeft=position.left;
       const totals=model.projectTotals;$("#availablePill").textContent=fmt(totals.available)+" u";$("#plannedPill").textContent=fmt(totals.needed)+" u";$("#remainingPill").textContent=fmt(totals.remaining)+" u";$("#remainingPill").classList.toggle("negative",totals.remaining<0);$("#remainingPill").classList.remove("zero");$("#pctPill").textContent=percent(totals.needed,totals.available);$("#totalPill").textContent=`Projectbudget ${fmt(totals.available)} u · Totaal benodigd ${fmt(totals.needed)} u`;
       $("#scopeExplanation").textContent=`Vaste kolommen: projectbudget en totaal geplande uren over de hele planning. Datumkolommen: ${datesLabel(model.start,model.end)} · ${fmt(model.plannedTotal)} uur in beeld.`;
       const pct=totals.available>0?100*totals.needed/totals.available:totals.needed?100:0;$("#progressFill").style.width=Math.min(100,pct)+"%";$("#progressFill").style.background=pct>100?"#c33434":"#008675";
@@ -178,7 +215,7 @@
     }catch(error){$("#notice").hidden=false;$("#notice").textContent="Capaciteit kon niet laden. Probeer het scherm opnieuw te openen. "+String(error.message||error);console.error("Capaciteit",error);}
   }
   function scheduleRender(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;render();});}
-  function choose(action){action();storePrefs();render();}
+  function choose(action){if(inlineEdit&&!commitInlineEditor())return;action();storePrefs();render();}
   function move(amount){choose(()=>{const d=M.date(pref.anchor);if(pref.mode==="year")d.setUTCFullYear(d.getUTCFullYear()+amount);else if(pref.mode==="month")d.setUTCMonth(d.getUTCMonth()+amount,1);else d.setUTCDate(d.getUTCDate()+amount*(pref.mode==="week"?7:1));pref.anchor=M.iso(d);});}
   function closeModal(){
     // Never leave an edit callback attached to a read-only WHY dialog.
@@ -195,6 +232,7 @@
   function scopeFacts(row,col=null){const period=col===null?plannedScope(row,col):model.columns[col];return (col===null?model.wholeFacts:model.facts).filter(f=>f.date>=period.start&&f.date<=period.end&&(!row?.dept||f.dept===row.dept)&&(!row?.projectId||f.projectId===row.projectId)&&(row?.kind!=="unlinked"||!model.projects.some(p=>String(p.id)===f.projectId)));}
   function scopeSupply(row,col=null){const arr=row?.dept?model.supply.get(row.dept)||model.totalSupply:model.totalSupply;return col===null?sum(arr):arr[col]||0;}
   function showWhy(row,col=null){
+    if(inlineEdit&&!commitInlineEditor())return;
     const period=col===null?plannedScope(row,col):model.columns[col],facts=scopeFacts(row,col),planned=sum(facts.map(f=>f.hours)),available=row?.kind==="unlinked"?0:model.budgetTotal(row?.projectId||null,row?.dept||null),wholePlanned=row?.kind==="unlinked"?planned:model.requiredTotal(row?.projectId||null,row?.dept||null);
     const sources=facts.map(f=>{
       const p=st().projects?.byId?.[f.projectId]||{},res=st().resources?.byId?.[f.resourceId],emp=(st().settings?.tables?.employees||[]).find(e=>String(e.id)===String(f.resourceId));
@@ -210,7 +248,158 @@
     const bounds=M.planningBounds(st(),scope),dates=[bounds.start,bounds.end].concat(model.wholeFacts.filter(f=>(!scope.projectId||f.projectId===scope.projectId)&&(!scope.dept||f.dept===scope.dept)).map(f=>f.date)).filter(Boolean).sort();
     return {...scope,start:dates[0]||model.start,end:dates.at(-1)||model.end,label:"hele planning"};
   }
+  function inlineDemandSources(scope,extra={}){
+    return CWS.gantt.dailyEditSources(st(),{...scope,dept:scope.dept===M.UNASSIGNED?"":scope.dept,...extra}).filter(source=>scope.dept!==M.UNASSIGNED||model.displayDepartment(source.dept)===M.UNASSIGNED);
+  }
+  function inlineSourceGroups(sources){
+    const groups=new Map();
+    for(const source of sources){const key=JSON.stringify([source.type,source.projectId,source.taskId,source.assignmentId||""]);if(!groups.has(key))groups.set(key,{key,sources:[],label:`${source.name} · ${deptLabel(source.dept)}${inlineEdit?.scope.projectId?"":` · ${st().projects?.byId?.[source.projectId]?.nr||source.projectId}`}`});groups.get(key).sources.push(source);}
+    return [...groups.values()];
+  }
+  function configureInlineDemand(session){
+    const editable=session.sources.filter(canEditDemand),positive=editable.some(source=>source.hours>0);
+    session.choices=[];session.choice="";session.needsChoice=false;session.extension=false;session.allowExtend=false;session.readOnly=false;
+    if(!session.sources.length){
+      session.extension=true;
+      const candidates=session.scope.projectId?inlineDemandSources(session.scope,{start:session.date,end:session.date,includeUnscheduled:true}).filter(canEditDemand):[];
+      session.choices=inlineSourceGroups(candidates);session.needsChoice=true;
+      if(!session.choices.length){session.readOnly=true;session.reason="Er is geen bewerkbare taak voor deze selectie. Voeg eerst een taak toe in Gantt of een planningregel in Afdelingsplanning.";}
+      return;
+    }
+    if(!editable.length){session.readOnly=true;session.reason=session.sources.find(source=>source.reason)?.reason||demandReadOnlyReason(session.sources[0])||"Deze uren zijn alleen leesbaar.";return;}
+    if(!positive){session.choices=inlineSourceGroups(editable);session.needsChoice=session.choices.length>1;if(!session.needsChoice)session.choice=session.choices[0]?.key||"";}
+  }
+  function openInlineEditor(cell,row,col,action,typed=""){
+    if(action!=="budget"&&action!=="planned")return activateHours(action,row,col);
+    if(inlineEdit?.rowId===row.id&&inlineEdit.col===col&&inlineEdit.action===action){$("[data-cap-inline-hours]",inlineEdit.editor)?.focus({preventScroll:true});return;}
+    if(inlineEdit&&!commitInlineEditor())return;
+    row=rows.find(item=>item.id===row.id)||row;
+    if(!CWS.gantt?.dailyEditSources)return toast("De dagurenmodule wordt nog geladen. Probeer opnieuw.");
+    const scope=action==="budget"?{projectId:row.projectId||"",dept:row.dept||pref.dept,status:pref.status}:plannedScope(row,col);
+    const value=action==="budget"?row.summary.available:col===null?row.summary.planned:row.values[col];
+    const session={rowId:row.id,rowLabel:row.label,action,col,scope,value:inputHours(value),originalValue:inputHours(value),sources:action==="budget"?M.budgetEditSources(st(),scope):inlineDemandSources(scope),choices:[],choice:"",needsChoice:false,extension:false,allowExtend:false,date:scope.start,error:"",readOnly:false,reason:"",focus:true,select:true};
+    inlineEdit=session;
+    if(action==="budget"){
+      session.readOnly=!canEditBudget()||!session.sources.length;session.reason=!canEditBudget()?"Projecturen zijn voor uw rol alleen leesbaar.":!session.sources.length?"Kies een project en afdeling om beschikbare uren in te vullen.":"";
+      if(session.sources.length>1){session.needsChoice=true;session.choices=session.sources.map((source,index)=>({key:source.key,sources:[source],label:`${st().projects?.byId?.[source.projectId]?.nr||source.projectId} · ${deptLabel(source.dept)}${session.sources.filter(other=>other.projectId===source.projectId&&other.dept===source.dept).length>1?` · regel ${index+1}`:""}`}));}
+    }else{
+      session.date=M.rangeDays(scope.start,scope.end).find(day=>!M.globalNonWorking(st(),day))||scope.start;configureInlineDemand(session);
+    }
+    if(typed)session.value=typed;
+    mountInlineEditor();
+  }
+  function captureInlineEditor(){
+    const session=inlineEdit,input=session?.editor&&$("[data-cap-inline-hours]",session.editor);if(!input?.isConnected)return;
+    session.value=input.value;session.focus=document.activeElement===input;session.selection=[input.selectionStart,input.selectionEnd];
+  }
+  function inlineTargetCell(session){
+    const row=$$("tr[data-row-id]",$("#bodyRows")).find(tr=>tr.dataset.rowId===session.rowId);if(!row)return null;
+    if(session.col===null)return $(session.action==="budget"?"[data-summary-available]":"[data-summary-planned]",row);
+    const column=model.columns.findIndex(c=>c.start===session.scope.start&&c.end===session.scope.end);
+    return column<0?null:$(`[data-col="${column}"]`,row);
+  }
+  function mountInlineEditor(){
+    const session=inlineEdit;if(!session)return;
+    session.details?.remove();const cell=inlineTargetCell(session),editor=document.createElement("span");editor.className="cap-inline-editor";editor.dataset.capInlineEditor="";
+    editor.innerHTML=`<input type="text" inputmode="decimal" autocomplete="off" data-cap-inline-hours aria-label="${esc(session.action==="budget"?"Beschikbare uren":"Benodigde uren")} ${esc(session.rowLabel)}${session.col===null?"":" · "+esc(session.scope.label)}" aria-describedby="capInlineHelp capInlineError" value="${esc(session.value)}" ${session.readOnly?"disabled":""}>`;
+    if(cell){cell.replaceChildren(editor);cell.classList.add("is-inline-editing");}
+    session.editor=editor;session.cell=cell;
+    const details=document.createElement("tr");details.dataset.capInlineDetails="";details.className="cap-inline-details";
+    const span=(window.matchMedia("(min-width:761px)").matches?5:4)+model.columns.length;
+    details.innerHTML=`<td colspan="${span}"><div class="cap-inline-controls"><span class="cap-inline-context">${esc(session.rowLabel)}${session.action==="budget"?" · Beschikbaar":` · ${esc(datesLabel(session.scope.start,session.scope.end))}`}</span><span id="capInlineHelp" data-cap-inline-help></span>${session.needsChoice?`<label>${session.action==="budget"?"Project / afdeling":"Taak"}<select data-cap-inline-source aria-label="${session.action==="budget"?"Kies projecturen":"Kies taak voor deze uren"}" ${session.readOnly?"disabled":""}><option value="">${session.action==="budget"?"Kies project en afdeling":"Kies een bestaande taak"}</option>${session.choices.map((choice,index)=>`<option value="${index}" ${session.choice===choice.key?"selected":""}>${esc(choice.label)}</option>`).join("")}</select></label>`:""}${session.extension&&session.scope.start!==session.scope.end?`<label>Dag<input type="date" data-cap-inline-date min="${session.scope.start}" max="${session.scope.end}" value="${session.date}"></label>`:""}<span data-cap-inline-extension></span><button type="button" data-cap-inline-save ${session.readOnly?"disabled":""}>Opslaan</button><button type="button" data-cap-inline-cancel>Annuleren</button><span id="capInlineError" data-cap-inline-error role="alert" ${session.error?"":"hidden"}>${esc(session.error)}</span></div></td>`;
+    if(cell)cell.closest("tr").after(details);else{$("#bodyRows").prepend(details);$(".cap-inline-controls",details).prepend(editor);}
+    session.details=details;updateInlineHelp();
+    const input=$("[data-cap-inline-hours]",editor);
+    input.addEventListener("input",()=>{session.value=input.value;session.error="";$("[data-cap-inline-error]",details).hidden=true;input.removeAttribute("aria-invalid");});
+    input.addEventListener("keydown",event=>{
+      if(event.key==="Escape"){event.preventDefault();event.stopPropagation();cancelInlineEditor();}
+      else if(event.key==="Enter"){event.preventDefault();event.stopPropagation();commitInlineEditor({focus:true});}
+      else if(event.key==="Tab"){event.preventDefault();event.stopPropagation();commitInlineEditor({next:event.shiftKey?-1:1});}
+    });
+    $("[data-cap-inline-save]",details).onclick=()=>commitInlineEditor({focus:true});$("[data-cap-inline-cancel]",details).onclick=cancelInlineEditor;
+    const picker=$("[data-cap-inline-source]",details);if(picker)picker.onchange=()=>{
+      captureInlineEditor();const choice=picker.value===""?null:session.choices[Number(picker.value)];session.choice=choice?.key||"";session.allowExtend=false;session.error="";
+      if(session.action==="budget"&&choice)session.value=inputHours(choice.sources[0].hours);
+      session.focus=true;session.select=true;mountInlineEditor();
+    };
+    const date=$("[data-cap-inline-date]",details);if(date)date.onchange=()=>{
+      captureInlineEditor();if(!/^\d{4}-\d{2}-\d{2}$/.test(date.value)||date.value<session.scope.start||date.value>session.scope.end)return inlineError("Kies een dag binnen deze kolom.");
+      session.date=date.value;configureInlineDemand(session);session.error="";session.focus=false;mountInlineEditor();
+    };
+    if(session.focus){
+      if(session.readOnly)$("[data-cap-inline-cancel]",details).focus({preventScroll:true});
+      else{input.focus({preventScroll:true});if(session.select){input.select();session.select=false;}else if(session.selection)input.setSelectionRange(...session.selection);}
+      if(cell&&session.col!==null){const wrap=$("#matrixWrap"),box=wrap.getBoundingClientRect(),rect=cell.getBoundingClientRect(),fixed=$("#matrix").classList.contains("prefix-scrolls")?box.left:$("#headRow .remaining-column").getBoundingClientRect().right;if(rect.left<fixed)wrap.scrollLeft+=rect.left-fixed;else if(rect.right>box.right)wrap.scrollLeft+=rect.right-box.right;}
+    }
+    session.focus=false;
+  }
+  function updateInlineHelp(){
+    const session=inlineEdit;if(!session?.details)return;
+    const choice=session.choices.find(item=>item.key===session.choice),sources=choice?.sources||session.sources,extension=sources.find(source=>source.outsideSchedule),help=$("[data-cap-inline-help]",session.details),container=$("[data-cap-inline-extension]",session.details);
+    help.textContent=session.readOnly?session.reason:session.action==="budget"?(session.needsChoice&&!choice?"Kies welke projecturen u wilt wijzigen.":"Beschikbare projecturen wijzigen. Enter of Tab slaat op; Escape annuleert."):session.needsChoice&&!choice?"Kies de taak waarvoor u de uren wilt invullen.":sources.filter(canEditDemand).length>1?"Het nieuwe totaal wordt naar verhouding over de ingevulde dagen verdeeld. Andere perioden blijven gelijk. Enter of Tab slaat op; Escape annuleert.":"Wijzig de uren in het veld. Enter of Tab slaat op; Escape annuleert.";
+    container.innerHTML=extension?`<label><input type="checkbox" data-cap-inline-extend ${session.allowExtend?"checked":""}> Taakbereik uitbreiden naar ${esc(datesLabel(extension.requiredExtension.start,extension.requiredExtension.end))}</label>`:"";
+    const check=$("[data-cap-inline-extend]",container);if(check)check.onchange=()=>{session.allowExtend=check.checked;};
+  }
+  function inlineError(message){
+    const session=inlineEdit;if(!session)return false;session.error=message;const input=$("[data-cap-inline-hours]",session.editor),error=$("[data-cap-inline-error]",session.details);error.hidden=false;error.textContent=message;input.setAttribute("aria-invalid","true");return false;
+  }
+  function inlineHourChanges(session,value){
+    const choice=session.choices.find(item=>item.key===session.choice);if(session.needsChoice&&!choice)throw new Error(session.action==="budget"?"Kies eerst het project en de afdeling.":"Kies eerst een taak voor deze uren.");
+    if(session.action==="budget"){
+      if(!canEditBudget())throw new Error("Projecturen zijn voor uw rol alleen leesbaar.");
+      const source=choice?.sources[0]||session.sources[0];return value===source.hours?[]:[{source,hours:value}];
+    }
+    const targets=choice?.sources||session.sources,editable=targets.filter(canEditDemand),editableKeys=new Set(editable.map(source=>source.key)),fixed=session.sources.filter(source=>!editableKeys.has(source.key));
+    if(!editable.length)throw new Error("Deze bronuren zijn alleen leesbaar.");
+    const scale=1000000,fixedUnits=Math.round(fixed.reduce((n,source)=>n+Number(source.hours||0),0)*scale),remaining=Math.round(value*scale)-fixedUnits;
+    if(remaining<0)throw new Error(`Het totaal kan niet lager zijn dan ${fmt(fixedUnits/scale)} uur: dat deel is vergrendeld of alleen leesbaar.`);
+    if(editable.some(source=>source.outsideSchedule)&&!session.allowExtend)throw new Error("Bevestig het uitbreiden van het taakbereik om uren op deze dag toe te voegen.");
+    const filled=editable.filter(source=>source.hours>0),workdays=editable.filter(source=>!M.globalNonWorking(st(),source.date));
+    const weighted=filled.length?filled:workdays.length?workdays:editable,weight=weighted.reduce((n,source)=>n+(filled.length?source.hours:1),0);
+    const allocations=weighted.map((source,index)=>{const exact=remaining/10000*(filled.length?source.hours:1)/weight,units=Math.floor(exact)*10000;return {source,index,units,remainder:exact-Math.floor(exact)};});
+    let residual=remaining-allocations.reduce((n,item)=>n+item.units,0);
+    const priority=[...allocations].sort((a,b)=>b.remainder-a.remainder||a.index-b.index);
+    for(const item of priority){if(residual<10000)break;item.units+=10000;residual-=10000;}
+    if(residual&&priority[0])priority[0].units+=residual;
+    const amounts=new Map(allocations.map(item=>[item.source.key,item.units/scale]));
+    return editable.map(source=>({source,hours:amounts.get(source.key)||0,...(source.outsideSchedule?{allowExtend:true}:{})})).filter(({source,hours})=>Math.round(source.hours*scale)!==Math.round(hours*scale));
+  }
+  function commitInlineEditor(options={}){
+    const session=inlineEdit;if(!session)return true;captureInlineEditor();
+    if(session.saving)return false;
+    if(session.readOnly){cancelInlineEditor(false);return true;}
+    if(session.value===session.originalValue&&!session.choice){finishInlineEditor(session,options);return true;}
+    const value=M.parseHours(session.value);if(value===null||!Number.isSafeInteger(Math.round(value*1000000)))return inlineError("Vul nul of een positief aantal uren in.");
+    let changes;try{changes=inlineHourChanges(session,value);}catch(error){return inlineError(String(error.message||error));}
+    if(!changes.length){finishInlineEditor(session,options);return true;}
+    try{
+      session.saving=true;
+      if(session.action==="budget"){
+        const expected=structuredClone(st());M.applyBudgetEdits(expected,changes);CWS.setState(s=>M.applyBudgetEdits(s,changes),{reason:"capacity-project-budget-inline-edit"});
+        const expectedRows=M.projectBudgetRows(expected),actualRows=M.projectBudgetRows(st()),total=(list,source)=>M.round(list.filter(item=>item.projectId===source.projectId&&model.canonical(item.dept)===model.canonical(source.dept)).reduce((n,item)=>n+item.hours,0));
+        if(changes.some(({source})=>total(expectedRows,source)!==total(actualRows,source)))throw new Error("De wijziging is niet geaccepteerd. Uw invoer blijft hier staan.");
+      }else{
+        const current=inlineDemandSources(session.scope),roster=list=>JSON.stringify(list.map(source=>[source.key,source.signature,source.hours]).sort((a,b)=>a[0].localeCompare(b[0])));
+        if(roster(current)!==roster(session.sources))throw new Error("De uren in dit veld zijn ondertussen gewijzigd. Uw invoer is behouden. Annuleer en open het veld opnieuw om de actuele uren te gebruiken.");
+        CWS.setState(s=>CWS.gantt.applyDailyEdits(s,changes),{reason:"capacity-planned-hours-inline-edit"});
+        const fresh=inlineDemandSources(session.scope),byKey=new Map(fresh.map(source=>[source.key,source])),accepted=changes.every(({source,hours})=>byKey.has(source.key)&&Math.round(byKey.get(source.key).hours*1000000)===Math.round(hours*1000000))&&Math.round(fresh.reduce((n,source)=>n+source.hours,0)*1000000)===Math.round(value*1000000);
+        if(!accepted)throw new Error("De wijziging is niet geaccepteerd. Uw invoer blijft hier staan.");
+        CWS.audit?.("capacity_planned_hours_inline_edit",{start:session.scope.start,end:session.scope.end,sources:changes.map(({source,hours})=>({type:source.type,projectId:source.projectId,date:source.date,...(source.taskId?{taskId:source.taskId}:{}),...(source.assignmentId?{assignmentId:source.assignmentId}:{}),hours}))});
+      }
+      finishInlineEditor(session,options);toast("Uren bijgewerkt. Opslag wordt automatisch bevestigd.");return true;
+    }catch(error){session.saving=false;return inlineError(String(error.message||error));}
+  }
+  function finishInlineEditor(session,options={}){
+    const cells=$$("td[data-hour-action]",$("#bodyRows")).filter(cell=>["budget","planned"].includes(cell.dataset.hourAction)),index=cells.indexOf(session.cell),next=options.next?cells[index+options.next]:null;
+    const nextTarget=next?{rowId:next.closest("tr").dataset.rowId,col:next.dataset.col===undefined?null:Number(next.dataset.col),action:next.dataset.hourAction}:null;
+    inlineEdit=null;render();
+    if(nextTarget){const row=rows.find(item=>item.id===nextTarget.rowId),cell=inlineTargetCell({...session,...nextTarget,scope:nextTarget.col===null?session.scope:model.columns[nextTarget.col]});if(row&&cell)openInlineEditor(cell,row,nextTarget.col,nextTarget.action);}
+    else if(options.focus||options.next){inlineTargetCell(session)?.querySelector("button")?.focus({preventScroll:true});}
+  }
+  function cancelInlineEditor(focus=true){const session=inlineEdit;if(!session)return;inlineEdit=null;render();if(focus)inlineTargetCell(session)?.querySelector("button")?.focus({preventScroll:true});}
+  function blurInlineEditor(){const session=inlineEdit;if(!session||session.saving)return;setTimeout(()=>{if(inlineEdit!==session)return;const focus=document.activeElement;if(!session.editor?.contains(focus)&&!session.details?.contains(focus))commitInlineEditor();},0);}
   function openDemandEditor(row=null,col=null){
+    if(inlineEdit&&!commitInlineEditor())return;
     if(!CWS.gantt?.dailyEditSources)return toast("De dagurenmodule wordt nog geladen. Probeer opnieuw.");
     const scope=plannedScope(row,col),project=scope.projectId?st().projects?.byId?.[scope.projectId]:null;
     const sources=CWS.gantt.dailyEditSources(st(),{...scope,dept:scope.dept===M.UNASSIGNED?"":scope.dept}).filter(source=>scope.dept!==M.UNASSIGNED||model.displayDepartment(source.dept)===M.UNASSIGNED);
@@ -267,6 +456,7 @@
   }
   function canEditBudget(){return !!(CWS.hasPermission?.("edit_projects")||CWS.hasPermission?.("admin_settings"));}
   function openBudgetEditor(row=null){
+    if(inlineEdit&&!commitInlineEditor())return;
     const scope={projectId:row?.projectId||"",dept:row?.dept||pref.dept,status:pref.status},sources=M.budgetEditSources(st(),scope),editable=canEditBudget();
     openModal({title:"Projectbudget wijzigen",kind:"budget-edit",ok:"Projecturen opslaan",cancel:true,action:saveBudgetHours,html:`<p>Beschikbaar zijn de ingevulde projecturen. Elke invoer hoort bij één project en afdeling, over het hele project. Deze bedragen zijn dezelfde als in Projecten. Automatisch verdeelde Gantt-taken volgen het aangepaste projectbudget.</p><div id="budgetEditError" class="cap-dialog-error" hidden></div>${sources.length?`<table class="detail-table cap-budget-table"><thead><tr><th>Project</th><th>Afdeling</th><th>Beschikbaar (u)</th></tr></thead><tbody>${sources.map((source,index)=>{const project=st().projects.byId[source.projectId]||{};return `<tr data-budget-source="${index}"><td>${esc(project.nr||source.projectId)} · ${esc(project.name||"Project")}</td><td>${esc(deptLabel(source.dept))}</td><td><input class="cap-input" type="text" inputmode="decimal" data-budget-hours="${index}" value="${esc(inputHours(source.hours))}" aria-label="Projectbudget ${esc(project.nr||source.projectId)} ${esc(deptLabel(source.dept))} regel ${index+1}" ${editable?"":"disabled"}></td></tr>`;}).join("")}</tbody></table>`:'<p>Geen projecturen in deze selectie. Open een afzonderlijke project- en afdelingsregel om het budget in te vullen.</p>'}${editable?"":"<p>Projecturen zijn voor uw rol alleen leesbaar.</p>"}`});
     budgetEditSession={sources,scope};$("#modalOk").disabled=!editable||!sources.length;
@@ -305,6 +495,7 @@
     });
   }
   function openAvailability(row=null,col=null){
+    if(inlineEdit&&!commitInlineEditor())return;
     const period=selectedPeriod(col),dept=row?.dept||pref.dept;
     if(dept===M.UNASSIGNED)return showWhy(row,col);
     if(dept)return openCapacity(dept,period.start,period);
@@ -341,6 +532,8 @@
   }
   function popupAt(popup,x,y){popup.hidden=false;popup.style.left=Math.max(8,Math.min(x,innerWidth-popup.offsetWidth-8))+"px";popup.style.top=Math.max(8,Math.min(y,innerHeight-popup.offsetHeight-8))+"px";}
   function openContext(row,col,x,y){
+    if(inlineEdit&&!commitInlineEditor())return;
+    row=rows.find(item=>item.id===row.id)||row;
     resetMenus();const popup=$("#contextMenu"),actions=[{label:"Bronregels / WHY",fn:()=>showWhy(row,col)},{label:"Daguren wijzigen",fn:()=>openDemandEditor(row,col),disabled:row.kind==="unlinked"},{label:"Projectbudget wijzigen",fn:()=>openBudgetEditor(row),disabled:row.kind==="unlinked"}];if(row.dept&&model.isActiveDepartment(row.dept))actions.push({label:"Personeelscapaciteit wijzigen",fn:()=>openAvailability(row,col)});
     if(row.projectId)actions.push({label:"Open Gantt",fn:()=>{const target={module:"gantt",projectId:row.projectId,openedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+120000).toISOString()};CWS.setUi(ui=>{ui.selectedProjectId=row.projectId;ui.globalSearchTarget=target;});try{sessionStorage.setItem("cws.globalSearchTarget",JSON.stringify(target));}catch(_){}window.parent.Router.loadApp("gantt");}});
     if(row.kind==="project")actions.push({label:row.open?"Inklappen":"Uitklappen",fn:()=>toggleRow(row)});
@@ -349,8 +542,8 @@
   }
   function toggleRow(row){choose(()=>{if(row.kind==="project")pref.open[row.projectId]=!row.open;else pref.departmentsOpen[row.dept]=!row.open;});}
   function outputRows(chosen=rows){return[["Project / afdeling","Status","Beschikbaar (projectbudget)","Benodigd (hele planning)","Verschil",...model.columns.map(c=>`${c.label} (${c.start} t/m ${c.end})`)],...chosen.map(r=>{const summary=r.summary||rowTotals(r);return[r.label,r.status||"",summary.available??"",summary.planned??"",summary.remaining??"",...r.values.map(v=>v??"")];})];}
-  async function copyRows(chosen){if(!chosen.length)return toast("Selecteer eerst één of meer zichtbare rijen.");const text=outputRows(chosen).map(r=>r.join("\t")).join("\n");try{await navigator.clipboard.writeText(text);toast("Rijen gekopieerd.");}catch(_){openModal({title:"Rijen kopiëren",kind:"copy",html:`<p>Kopieer de geselecteerde tekst.</p><textarea id="copyText" style="width:100%;height:220px">${esc(text)}</textarea>`});$("#copyText").select();}}
-  function exportRows(chosen=rows){if(!chosen.length)return toast("Geen zichtbare rijen geselecteerd.");const exporter=window.UI||window.parent?.UI,filename=`Capaciteit_${model.start}_${model.end}_${pref.status.replace(/\s+/g,"_")}${pref.dept?"_"+pref.dept.replace(/[^\w-]/g,"_"):""}.csv`;if(exporter?.downloadCSV){exporter.downloadCSV(filename,outputRows(chosen));return;}const safe=v=>{const s=String(v??"");return /^[\t\r\n ]*[=+\-@]/.test(s)?"'"+s:s;},csv=outputRows(chosen).map(r=>r.map(v=>'"'+safe(v).replaceAll('"','""')+'"').join(",")).join("\r\n"),url=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+  async function copyRows(chosen){const ids=new Set(chosen.map(row=>row.id));if(inlineEdit&&!commitInlineEditor())return;chosen=rows.filter(row=>ids.has(row.id));if(!chosen.length)return toast("Selecteer eerst één of meer zichtbare rijen.");const text=outputRows(chosen).map(r=>r.join("\t")).join("\n");try{await navigator.clipboard.writeText(text);toast("Rijen gekopieerd.");}catch(_){openModal({title:"Rijen kopiëren",kind:"copy",html:`<p>Kopieer de geselecteerde tekst.</p><textarea id="copyText" style="width:100%;height:220px">${esc(text)}</textarea>`});$("#copyText").select();}}
+  function exportRows(chosen=rows){const ids=new Set(chosen.map(row=>row.id));if(inlineEdit&&!commitInlineEditor())return;chosen=rows.filter(row=>ids.has(row.id));if(!chosen.length)return toast("Geen zichtbare rijen geselecteerd.");const exporter=window.UI||window.parent?.UI,filename=`Capaciteit_${model.start}_${model.end}_${pref.status.replace(/\s+/g,"_")}${pref.dept?"_"+pref.dept.replace(/[^\w-]/g,"_"):""}.csv`;if(exporter?.downloadCSV){exporter.downloadCSV(filename,outputRows(chosen));return;}const safe=v=>{const s=String(v??"");return /^[\t\r\n ]*[=+\-@]/.test(s)?"'"+s:s;},csv=outputRows(chosen).map(r=>r.map(v=>'"'+safe(v).replaceAll('"','""')+'"').join(",")).join("\r\n"),url=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
   function printOptions(chosen={}){
     return {...pref,range:"current",selectedDept:pref.dept,status:pref.status,start:model.start,end:model.end,paper:"A3",detail:"projects",...chosen};
   }
@@ -360,6 +553,7 @@
     return printer.renderHtml(printer.buildPrintModel(printOptions(options)));
   }
   function showPrint(){
+    if(inlineEdit&&!commitInlineEditor())return;
     const printer=window.CWS_CapacityPrintTascheA3,helper=window.CWS_UI||window.UI;
     if(!printer?.buildPrintModel||!helper?.openPrintPreview)return toast("De afdrukmodule wordt nog geladen. Probeer opnieuw.");
     const current={...structuredClone(pref),state:structuredClone(st()),selectedDept:model.dept,status:pref.status,start:model.start,end:model.end,today:today(),includeEmptyDepartments:true};
@@ -408,27 +602,32 @@
     }
     $("#exportBtn").onclick=()=>exportRows();$("#printBtn").onclick=showPrint;$("#copySelection").onclick=()=>copyRows(rows.filter(r=>selected.has(r.id)));$("#exportSelection").onclick=()=>exportRows(rows.filter(r=>selected.has(r.id)));$("#clearSelection").onclick=()=>{selected.clear();render();};
     $("#bodyRows").addEventListener("click",e=>{
+      if(e.target.closest("[data-cap-inline-editor],[data-cap-inline-details]"))return;
       const toggle=e.target.closest("[data-toggle-row]"),check=e.target.closest("[data-select-row]"),menu=e.target.closest("[data-menu-row]");
       if(toggle)return toggleRow(rows[Number(toggle.dataset.toggleRow)]);if(check)return selectRow(Number(check.dataset.selectRow),{...e,checkbox:true,shiftKey:e.shiftKey});
       if(menu){const box=menu.getBoundingClientRect();return openContext(rows[Number(menu.dataset.menuRow)],null,box.left,box.bottom);}
       const cell=e.target.closest("[data-hour-action]"),tr=e.target.closest("tr[data-row-index]");if(!tr)return;const row=rows[Number(tr.dataset.rowIndex)];
       if(e.ctrlKey||e.metaKey||e.shiftKey)return selectRow(Number(tr.dataset.rowIndex),e);
-      if(cell)return activateHours(cell.dataset.hourAction,row,cell.dataset.col===undefined?null:Number(cell.dataset.col),e);
+      if(cell)return openInlineEditor(cell,row,cell.dataset.col===undefined?null:Number(cell.dataset.col),cell.dataset.hourAction);
       selectRow(Number(tr.dataset.rowIndex),e);
     });
-    $("#bodyRows").addEventListener("dblclick",e=>{const cell=e.target.closest("[data-hour-action]"),tr=cell?.closest("tr[data-row-index]");if(!tr||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();activateHours(cell.dataset.hourAction,rows[Number(tr.dataset.rowIndex)],cell.dataset.col===undefined?null:Number(cell.dataset.col),e);});
+    $("#bodyRows").addEventListener("dblclick",e=>{if(e.target.closest("[data-cap-inline-editor],[data-cap-inline-details]"))return;const cell=e.target.closest("[data-hour-action]"),tr=cell?.closest("tr[data-row-index]");if(!tr||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();openInlineEditor(cell,rows[Number(tr.dataset.rowIndex)],cell.dataset.col===undefined?null:Number(cell.dataset.col),cell.dataset.hourAction);});
     $("#bodyRows").addEventListener("contextmenu",e=>{const tr=e.target.closest("tr[data-row-index]");if(!tr)return;e.preventDefault();const row=rows[Number(tr.dataset.rowIndex)],col=e.target.closest("[data-col]")?.dataset.col;if(!selected.has(row.id)){selected.clear();selected.add(row.id);render();}openContext(row,col!==undefined?Number(col):null,e.clientX,e.clientY);});
-    $("#bodyRows").addEventListener("keydown",e=>{const cell=e.target.closest("[data-hour-action]"),tr=e.target.closest("tr[data-row-index]");if(!tr)return;const row=rows[Number(tr.dataset.rowIndex)],col=cell?.dataset.col===undefined?null:Number(cell.dataset.col);if((e.key==="Enter"||e.key===" ")&&cell&&e.target.tagName!=="BUTTON"&&e.target.tagName!=="INPUT"){e.preventDefault();if(e.ctrlKey||e.metaKey||e.shiftKey)selectRow(Number(tr.dataset.rowIndex),e);else activateHours(cell.dataset.hourAction,row,col,e);}if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")){e.preventDefault();const b=e.target.getBoundingClientRect();openContext(row,col,b.left,b.bottom);}});
+    $("#bodyRows").addEventListener("keydown",e=>{if(e.target.closest("[data-cap-inline-editor],[data-cap-inline-details]"))return;const cell=e.target.closest("[data-hour-action]"),tr=e.target.closest("tr[data-row-index]");if(!tr)return;const row=rows[Number(tr.dataset.rowIndex)],col=cell?.dataset.col===undefined?null:Number(cell.dataset.col);if(cell&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^[0-9.,]$/.test(e.key)){e.preventDefault();openInlineEditor(cell,row,col,cell.dataset.hourAction,e.key);}else if((e.key==="Enter"||e.key===" ")&&cell&&e.target.tagName!=="BUTTON"&&e.target.tagName!=="INPUT"){e.preventDefault();if(e.ctrlKey||e.metaKey||e.shiftKey)selectRow(Number(tr.dataset.rowIndex),e);else openInlineEditor(cell,row,col,cell.dataset.hourAction);}if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")){e.preventDefault();const b=e.target.getBoundingClientRect();openContext(row,col,b.left,b.bottom);}});
+    $("#bodyRows").addEventListener("focusout",blurInlineEditor);
+    window.addEventListener("blur",()=>{if(inlineEdit&&!document.hasFocus())commitInlineEditor();});
+    window.addEventListener("pagehide",()=>{if(inlineEdit)commitInlineEditor();});
     for(const event of ["pointerdown","click","dblclick"])document.addEventListener(event,ignoreRepeatedHourPointer,true);
     $("#modalClose").onclick=closeModal;$("#modalCancel").onclick=closeModal;$("#modalBack").onclick=e=>{if(e.target===$("#modalBack"))closeModal();};
     document.addEventListener("keydown",e=>{
-      if(e.key==="Escape"){resetMenus();if(!$("#modalBack").hidden){e.preventDefault();closeModal();}return;}
+      if(e.key==="Escape"){resetMenus();if(inlineEdit){e.preventDefault();cancelInlineEditor();}else if(!$("#modalBack").hidden){e.preventDefault();closeModal();}return;}
       if(!$("#modalBack").hidden&&e.key==="Tab"){const focus=$$('button:not(:disabled),input:not(:disabled),select,textarea,[tabindex="0"]',$("#modalBox")).filter(el=>el.offsetParent!==null),first=focus[0],last=focus.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===$("#modalBox"))){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="a"&&$("#modalBack").hidden&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();rows.filter(r=>r.kind==="project").forEach(r=>selected.add(r.id));render();}
     });
     document.addEventListener("pointerdown",e=>{if(!e.target.closest(".cap-popup")&&!e.target.closest("#viewMenuBtn")&&!e.target.closest("[data-menu-row]")&&!e.target.closest("#capMobileMore"))resetMenus();});
-    window.addEventListener("resize",resetMenus);window.matchMedia("(min-width:761px)").addEventListener("change",scheduleRender);const unsubscribe=CWS.subscribe?.(scheduleRender);if(typeof unsubscribe==="function")window.addEventListener("pagehide",unsubscribe,{once:true});
+    window.addEventListener("resize",()=>{resetMenus();sizeProjectColumn();});window.matchMedia("(min-width:761px)").addEventListener("change",scheduleRender);document.fonts?.ready?.then(sizeProjectColumn);document.fonts?.addEventListener?.("loadingdone",sizeProjectColumn);const unsubscribe=CWS.subscribe?.(scheduleRender);if(typeof unsubscribe==="function")window.addEventListener("pagehide",unsubscribe,{once:true});
   }
+  window.CWS_ModuleBeforeLeave=()=>{const accepted=commitInlineEditor();if(!accepted)$("[data-cap-inline-hours]",inlineEdit?.editor)?.focus({preventScroll:true});return accepted;};
   window.CWS_CapacityR02={render,getPreferences:()=>structuredClone(pref),getModel:()=>model,getRows:()=>structuredClone(rows),getOutputRows:()=>outputRows(),currentPrintHtml};
   function start(){try{if(window.parent!==window&&window.parent.document.querySelector(".r02-modulebar"))$(".capacity-titlebar").hidden=true;}catch(_){}loadPrefs();bind();render();}
   if(CWS?.isStateReady?.()||window.parent!==window)start();else Promise.resolve(CWS.init?.()).then(start).catch(e=>{console.error(e);$("#notice").hidden=false;$("#notice").textContent="Capaciteit is nog niet beschikbaar.";});

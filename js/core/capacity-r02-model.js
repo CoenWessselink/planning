@@ -181,7 +181,7 @@
     }
     return rows;
   }
-  function budgetSourceSignature(st,source){return JSON.stringify({rows:(st.projects?.deptHours||[]).filter(row=>String(row.projectId||row.project||"")===source.projectId),project:st.projects?.byId?.[source.projectId]||null});}
+  function budgetSourceSignature(st,source){return JSON.stringify({rows:(st.projects?.deptHours||[]).filter(row=>String(row.projectId||row.project||"")===source.projectId),project:st.projects?.byId?.[source.projectId]||null,indexedRow:source.type==="row"?st.projects?.deptHours?.[source.index]||null:null});}
   function budgetEditSources(st,options={}){
     const ds=departments(st),dept=options.dept?ds.display(options.dept):"",projectId=String(options.projectId||"");
     const rows=projectBudgetRows(st).filter(row=>(!projectId||row.projectId===projectId)&&(!dept||ds.display(row.dept)===dept)&&(!options.status||options.status==="Alle"||st.projects.byId[row.projectId]?.status===options.status));
