@@ -127,7 +127,7 @@ test('top period capacity and need remain neutral and independent of whole-proje
   for(const [budget,delta,kind] of [['41,1','0','zero'],['35','-6,1','negative'],['50','8,9','positive']]){
     await edit(projectRow(f).locator('[data-summary-available]'),budget);const projectDifference=projectRow(f).locator('[data-summary-remaining]');await expect(projectDifference).toHaveText(delta);
     await expect(capacity).toHaveText('72 u');await expect(needed).toHaveText('31,1 u');await expect(difference).toHaveText('40,9 u');await expect(capacity).toHaveCSS('color',neutral);await expect(needed).toHaveCSS('color',neutral);
-    if(kind==='negative')await expect(projectDifference).toHaveClass(/negative/);else await expect(projectDifference).toHaveClass(/positive/);
+    if(kind==='negative')await expect(projectDifference).toHaveClass(/bad/);else await expect(projectDifference).toHaveClass(/positive/);
     const [red,green]=await difference.evaluate(node=>getComputedStyle(node).color.match(/[\d.]+/g).map(Number));expect(green).toBeGreaterThan(red+40);
   }
   await page.screenshot({path:testInfo.outputPath('neutral-capacity-kpis-positive-difference.png')});await f.locator('#printBtn').click();await expect(f.locator('#cwsPrintStatus')).toContainText('Capaciteit 72 u · Benodigd 31,1 u · Verschil 40,9 u');
