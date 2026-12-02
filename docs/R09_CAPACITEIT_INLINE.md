@@ -36,4 +36,6 @@ Filteren, uitklappen en een gewijzigde weergave berekenen de breedte opnieuw. Op
 
 De wijziging gebruikt de bestaande gedeelde dagcorrecties en budgetbronnen. Er is geen databasemigratie. Rollen, vergrendelingen, bronvergelijking bij gelijktijdige wijzigingen en de centrale opslagbevestiging blijven van toepassing.
 
+De browser en server bewaren het tijdstip van hetzelfde bedrijfslogo voortaan onder dezelfde veldnaam. De oudere naam wordt bij het lezen herkend. Alleen die twee tijdstempelvelden zijn uitgezonderd van de zakelijke gegevensvergelijking; een werkelijk gewijzigd logobeeld, naam, type of bestandsgrootte blijft een verschil. Zo veroorzaakt opnieuw openen van een bevestigde urenwijziging geen onterechte conflictmelding door logo-metadata. Bij een samenvoeging blijft het tijdstip bij het gekozen logobeeld horen.
+
 Voor publicatie geldt de volledige bestaande releasepoort op de definitieve commit. De aanvullende browserproeven omvatten directe invoer en annuleren, Nederlandse decimalen, dag- en periodetotalen, nuluren, afdelingskleuren, rolgrenzen, vergrendelingen, gelijktijdige wijzigingen en herladen vanuit de server. Werkelijke testuitslagen, visuele controle en productiegegevensvergelijking worden afzonderlijk bij de vrijgave vastgelegd.

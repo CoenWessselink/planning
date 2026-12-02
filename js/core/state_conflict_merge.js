@@ -7,6 +7,7 @@
   const LOCAL_ROOT = ["ui", "uiState", "sessionState", "user", "meta"];
   const REMOTE_ROOT = ["auditLog", "globalState"];
   const GANTT_DERIVED = ["hoursByDay", "sourcesByDay", "projectDeptHoursValidation", "allocationRule", "recalculatedAt", "autoRecalculated"];
+  const LOGO_METADATA = ["uploadedAt", "updatedAt"];
   const UNSAFE_KEYS = new Set(["__proto__", "prototype", "constructor"]);
   const has = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
   const field = (value, key) => object(value) && has(value, key) ? value[key] : MISSING;
@@ -92,6 +93,9 @@
     omitBranch(result, "gantt", GANTT_DERIVED);
     omitBranch(result, "ganttV2", ["ui", "expanded"]);
     omitBranch(result, "capacity", ["updatedAt"]);
+    // Older clients regenerated uploadedAt when the server returned updatedAt.
+    // Compare the actual logo data and attributes, not those transport timestamps.
+    if(object(result.company)) omitBranch(result.company, "logo", LOGO_METADATA);
     const indexed = indexRows(result.projects?.deptHours);
     // The project editor moves updated department rows to the end of this table.
     // Their identity, not their array position, defines the planning value.
@@ -188,6 +192,20 @@
     names.forEach(name => { if(has(source[key], name)) result[key][name] = clone(source[key][name]); });
   }
 
+  function restoreLogoMetadata(result, originals){
+    const logo=result.company?.logo;
+    if(!object(logo)) return;
+    for(const source of [originals[2], originals[1], originals[0]]){
+      const candidate=source.company?.logo;
+      if(!object(candidate)) continue;
+      const content=clone(candidate);LOGO_METADATA.forEach(key=>{delete content[key];});
+      if(!equal(logo,content)) continue;
+      const timestamp=String(candidate.updatedAt||candidate.uploadedAt||"");
+      if(/^\d{4}-\d{2}-\d{2}T/.test(timestamp)) logo.updatedAt=timestamp;
+      return;
+    }
+  }
+
   function merge(base, local, remote){
     const conflicts = [];
     try{
@@ -230,6 +248,7 @@
       restoreBranch(result, originals[1], "ganttV2", ["ui", "expanded"]);
       restoreBranch(result, originals[2], "gantt", GANTT_DERIVED);
       restoreBranch(result, originals[2], "capacity", ["updatedAt"]);
+      restoreLogoMetadata(result, originals);
       return { ok:true, state:result, conflicts:[] };
     }catch(error){
       return { ok:false, state:null, conflicts:[{ path:error.path || "/", reason:String(error.message || error) }] };

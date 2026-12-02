@@ -94,7 +94,9 @@ window.CWS = window.CWS || {};
       name,
       type,
       size:Math.max(0, Math.min(Number(value.size || 0) || 0, MAX_SAFE_LOGO_DATA_URL_CHARS)),
-      uploadedAt:/^\d{4}-\d{2}-\d{2}T/.test(String(value.uploadedAt || "")) ? String(value.uploadedAt) : new Date().toISOString()
+      // Match the server representation. A read of an existing logo must not
+      // invent a new upload time or turn a confirmed save into a local conflict.
+      updatedAt:/^\d{4}-\d{2}-\d{2}T/.test(String(value.updatedAt || value.uploadedAt || "")) ? String(value.updatedAt || value.uploadedAt) : new Date().toISOString()
     };
   };
   const safeLogoDataUrl = (value) => normalizeSafeLogo(value)?.dataUrl || "";
