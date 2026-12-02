@@ -1,6 +1,16 @@
 # R06 — meerdere inlogmethoden via Cloudflare Access
 
-## Actuele status en geobserveerde beheerblokkade — 1 december 2026
+## Actuele status — 2 december 2026
+
+**Passkeys is daadwerkelijk toegevoegd in het Cloudflare-beheerdashboard.** De bevestiging en providerlijst tonen **One-time PIN + Passkeys**. Zowel een anonieme opvraag van de echte native Access-pagina als het privévenster van de gebruiker toont de passkeyroute en e-mailcoderoute; het registratieformulier is bereikt.
+
+De bestaande CWS-app accepteert al alle ingestelde identiteitsproviders. Deze instelling blijft **On**, Instant Authentication blijft uit en dezelfde bestaande policy bevat de twee expliciet toegelaten e-mailadressen, zonder Require-regel. Een conceptwijziging naar afzonderlijk geselecteerde providers is geannuleerd; het opnieuw uitlezen bevestigde de oorspronkelijke instelling en dezelfde policy-ID.
+
+De gebruiker heeft verduidelijkt dat de **e-mailcode nog moet worden ingevuld**. De registratie bevindt zich daarmee bij de identiteitsverificatie; een voltooide Passkey-registratie, apparaatbevestiging of nieuwe Passkey-login is nog niet bewezen. De eerdere succesmelding is door deze verduidelijking vervangen. Daarna moeten de ingelogde identiteit en bestaande bedrijfsgegevens worden gecontroleerd. Ruwe productie-JWT's of apparaat-PIN's hoeven daarvoor niet te worden opgeslagen.
+
+De voorbereidende PR bevat de publieke metadata en het sleutelicoon; bronreview of samenvoegen is geen publicatiebewijs. **Publiceer OTP + Passkeys pas na vrijgave van de volledige echte login en de controle van identiteit, bedrijfskeuze en bestaande planning.** Previewmetadata blijft leeg. De onderstaande historische inspectie en het activeringsplan beschrijven de eerdere blokkade en de relevante controles; zij betekenen niet dat de provider nog ontbreekt. Google en Microsoft worden niet als actief gepresenteerd.
+
+## Historische inspectie en beheerblokkade — 1 december 2026
 
 De **echte Cloudflare Access-loginpagina** voor `planning-cop.pages.dev` is in de browser bekeken: het Cloudflare Access-inlogscherm met applicatienaam `planning-cop.pages.dev`, e-mailveld en `Send login code`. Er is tijdens die inspectie geen code verstuurd. Hiermee is de zichtbare OTP-inlogroute vastgesteld; mailaflevering en een volledig doorlopen gebruikerslogin zijn daarmee nog niet bewezen. Passkeys, Google en Microsoft zijn niet als actieve keuzemethode waargenomen.
 
@@ -22,7 +32,7 @@ De openbare website kan `GET /api/auth-methods?next=/beheer/` lezen. Het antwoor
 
 `CWS_APP_URL` moet de vaste HTTPS-origin van de beschermde app zijn. Toegestane vervolgpagina's zijn `/app/`, `/beheer/` en `/uitnodiging/`. Externe en ongeldige bestemmingen vallen terug op `/beheer/`. Zonder geldige app-origin retourneert de route `available: false`.
 
-De optionele omgevingsvariabele `CWS_ACCESS_LOGIN_METHODS` is een JSON-array. Vul uitsluitend methoden in die daadwerkelijk voor de Access-app zijn ingesteld en ingeschakeld; leg een geslaagde volledige login afzonderlijk vast. De onderstaande **doelvorm na activering en praktijktest** is geen bewering dat Passkeys reeds actief is:
+De optionele omgevingsvariabele `CWS_ACCESS_LOGIN_METHODS` is een JSON-array. Vul uitsluitend methoden in die daadwerkelijk voor de Access-app zijn ingesteld en ingeschakeld; leg een geslaagde volledige login afzonderlijk vast. De onderstaande **doelvorm voor publicatie na de volledige praktijktest** staat los van de hierboven vastgelegde providerinrichting:
 
 ```json
 [
@@ -68,7 +78,7 @@ De standaard Pages-knop voor [previewbescherming](https://developers.cloudflare.
 
 ## Concreet activeringsplan: bestaande OTP + Passkeys
 
-De aanbevolen twee routes voor CWS-gebruikers zijn e-mailcode en Passkeys. Hiervoor zijn geen Google- of Microsoft-appsecrets nodig. Dit plan is voorbereid; de bovengenoemde beheerblokkade moet eerst worden opgelost.
+De twee routes voor CWS-gebruikers zijn e-mailcode en Passkeys. Hiervoor zijn geen Google- of Microsoft-appsecrets nodig. De providerinrichting is op 2 december uitgevoerd; onderstaande stappen blijven het controlekader voor de afgeronde inrichting, de praktijktest en de daaropvolgende publicatie.
 
 1. **Bestaande configuratie vastleggen.** Lees de juiste bestaande Access-app, policies en providers. Bewaar app-ID, audience, teamdomein, host/path-afbakening, sessieduur en toelatingsregels. Hergebruik de bestaande OTP-provider. Een lege lijst in de huidige deploymentcontext is geen reden om OTP opnieuw aan te maken.
 2. **Rechten en impact vaststellen.** Providerbeheer vereist bijvoorbeeld `Access: Organizations, Identity Providers, and Groups Write` of een passende specifieke Identity Provider Admin/Write-permissie; applicatiebeheer vereist een passende Access App Admin/Write-permissie. Providers staan op accountniveau. Apps die alle providers accepteren kunnen een nieuw toegevoegde provider automatisch gaan aanbieden; inventariseer dat effect vóór toevoeging.
