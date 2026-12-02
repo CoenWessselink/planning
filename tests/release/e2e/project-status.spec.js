@@ -26,7 +26,8 @@ test('new project becomes planned only after saved Gantt phases; completion, und
   await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await status(page)).toBe('In te plannen');
   f=await gantt(page);expect(await status(page)).toBe('In te plannen');expect(await page.evaluate(id=>CWS.getState().ganttV2.byProject[id]?.rows?.length||0,PROJECT)).toBe(0);
   const preview=f.locator('#tableRows tr').filter({hasText:'Tekenen'}).first();await preview.locator('.r02-row-select').check();expect(await status(page)).toBe('In te plannen');
-  await preview.click({button:'right'});await f.locator('#ganttContextMenu [data-ctx-action="open"]').click();await expect(f.locator('#mName')).toHaveValue('Tekenen');await f.locator('#mName').fill('Niet bewaren');await f.locator('#modalClose').click();
+  // Target the static row number: the row centre can be an input with its native context menu.
+  await preview.locator('td[data-col="rowno"] .rowno-cell').click({button:'right'});await f.locator('#ganttContextMenu [data-ctx-action="open"]').click();await expect(f.locator('#mName')).toHaveValue('Tekenen');await f.locator('#mName').fill('Niet bewaren');await f.locator('#modalClose').click();
   expect(await status(page)).toBe('In te plannen');expect(await page.evaluate(id=>CWS.getState().ganttV2.byProject[id]?.rows?.length||0,PROJECT)).toBe(0);
   await f.locator('.r02-menu>summary').filter({hasText:'Taken & fasen'}).click();await f.locator('#generateBtn').click();await saved(page);expect(await status(page)).toBe('Ingepland');
   await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await status(page)).toBe('Ingepland');f=await gantt(page);
