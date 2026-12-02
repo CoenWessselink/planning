@@ -22,20 +22,21 @@ async function geometry(frame){
     const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,top:r.top,bottom:r.bottom};};
     const headers=names.map(name=>box(table.querySelector('#headRow .'+name))),rows=[...table.querySelectorAll('#bodyRows>tr')].slice(0,8).map(row=>names.map(name=>box(row.querySelector('.'+name))));
     const periodHeaders=[...table.querySelectorAll('#headRow .period-column')].map(cell=>({...box(cell),start:cell.dataset.periodStart})),summaryRows=[...table.querySelectorAll('#capacitySummaryRows>tr')].map(row=>({metric:row.dataset.capacityMetric,labelSpan:row.querySelector('.capacity-summary-label').colSpan,cells:[...row.querySelectorAll('[data-period-start]')].map(cell=>({...box(cell),start:cell.dataset.periodStart}))}));
+    const wrap=document.querySelector('#matrixWrap'),wrapBounds=wrap.getBoundingClientRect(),scrollport={left:Math.max(0,wrapBounds.left+wrap.clientLeft),right:Math.min(innerWidth,wrapBounds.left+wrap.clientLeft+wrap.clientWidth),top:Math.max(0,wrapBounds.top+wrap.clientTop),bottom:Math.min(innerHeight,wrapBounds.top+wrap.clientTop+wrap.clientHeight)},bodyViewportTop=Math.max(scrollport.top,...headers.map(header=>header.bottom));
     const clipped=[],covered=[];
     const targets=[...table.querySelectorAll('#headRow .sticky,#headRow .status-column,#headRow .available-column,#headRow .total-column,#headRow .remaining-column'),...[...table.querySelectorAll('#bodyRows>tr')].slice(0,8).flatMap(row=>[...row.querySelectorAll('.available-column,.total-column,.remaining-column')])];
     for(const cell of targets){
-      const bounds=cell.getBoundingClientRect();if(bounds.top<0||bounds.bottom>innerHeight)continue;
+      const bounds=cell.getBoundingClientRect(),visibleTop=cell.closest('thead')?scrollport.top:bodyViewportTop;if(bounds.right<=scrollport.left||bounds.left>=scrollport.right||bounds.bottom<=visibleTop||bounds.top>=scrollport.bottom)continue;
       const walker=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT);
       while(walker.nextNode()){const node=walker.currentNode;if(!node.textContent.trim())continue;const range=document.createRange();range.selectNodeContents(node);
         for(const rect of range.getClientRects()){
           if(rect.left<bounds.left-1||rect.right>bounds.right+1||rect.top<bounds.top-1||rect.bottom>bounds.bottom+1)clipped.push({text:node.textContent.trim(),cell:cell.className,bounds:{left:bounds.left,right:bounds.right},glyph:{left:rect.left,right:rect.right}});
-          for(const x of [rect.left+1,(rect.left+rect.right)/2,rect.right-1]){const y=(rect.top+rect.bottom)/2;if(x<0||x>=innerWidth||y<0||y>=innerHeight)continue;const hit=document.elementFromPoint(x,y);if(hit&&!cell.contains(hit))covered.push({text:node.textContent.trim(),cell:cell.className,cover:hit.className});}
+          for(const x of [rect.left+1,(rect.left+rect.right)/2,rect.right-1]){const y=(rect.top+rect.bottom)/2;if(x<scrollport.left||x>=scrollport.right||y<visibleTop||y>=scrollport.bottom)continue;const hit=document.elementFromPoint(x,y);if(hit&&!cell.contains(hit))covered.push({text:node.textContent.trim(),cell:cell.className,cover:hit.className});}
         }
       }
     }
-    const wrap=document.querySelector('#matrixWrap');
-    return {expected,headers,rows,periodHeaders,summaryRows,clipped,covered,prefixScrolls:table.classList.contains('prefix-scrolls'),statusCount:table.querySelectorAll('#headRow .status-column').length,colCount:[...table.querySelectorAll('colgroup col')].reduce((n,col)=>n+(Number(col.span)||1),0),cellCount:table.querySelector('#headRow').children.length,periods:table.querySelectorAll('#headRow .period-column').length,groupSpan:table.querySelector('#weekGroupRow .calendar-group-lead')?.colSpan,scrollLeft:wrap.scrollLeft,maxScroll:wrap.scrollWidth-wrap.clientWidth};
+    const offscreenProjectRows=[...table.querySelectorAll('#bodyRows>tr')].filter(row=>row.getBoundingClientRect().top>=scrollport.bottom).map(row=>({id:row.dataset.rowId,...box(row),values:[...row.querySelectorAll('.available-column,.total-column,.remaining-column')].map(cell=>cell.textContent.trim())}));
+    return {expected,headers,rows,periodHeaders,summaryRows,scrollport,bodyViewportTop,footer:box(document.querySelector('.cap-footer')),offscreenProjectRows,clipped,covered,prefixScrolls:table.classList.contains('prefix-scrolls'),statusCount:table.querySelectorAll('#headRow .status-column').length,colCount:[...table.querySelectorAll('colgroup col')].reduce((n,col)=>n+(Number(col.span)||1),0),cellCount:table.querySelector('#headRow').children.length,periods:table.querySelectorAll('#headRow .period-column').length,groupSpan:table.querySelector('#weekGroupRow .calendar-group-lead')?.colSpan,scrollLeft:wrap.scrollLeft,maxScroll:wrap.scrollWidth-wrap.clientWidth};
   });
 }
 function fixedColumnsMatch(data,{glyphs=true}={}){
@@ -92,6 +93,9 @@ test('grouped day header preserves fixed column widths, complete visible numbers
         await f.locator('#matrixWrap').evaluate((el,left)=>{el.scrollLeft=left;},scrollTarget);const after=await geometry(f);expect(Math.abs(after.scrollLeft-scrollTarget)).toBeLessThan(1);expect(after.scrollLeft).toBeGreaterThan(100);fixedColumnsMatch(after);
         const shift=before.prefixScrolls?before.scrollLeft-after.scrollLeft:0;
         for(let i=0;i<before.headers.length;i++){expect(Math.abs(after.headers[i].left-before.headers[i].left-shift)).toBeLessThan(1);expect(Math.abs(after.rows[0][i].left-before.rows[0][i].left-shift)).toBeLessThan(1);}
+        await f.locator('#matrixWrap').evaluate(el=>{el.scrollTop=el.scrollHeight;});const bottom=await geometry(f);fixedColumnsMatch(bottom);
+        const lastRow=await f.locator('#bodyRows>tr').last().evaluate(row=>{const bounds=row.getBoundingClientRect();return{top:bounds.top,bottom:bounds.bottom};});expect(lastRow.top).toBeGreaterThanOrEqual(bottom.bodyViewportTop-1);expect(lastRow.bottom).toBeLessThanOrEqual(bottom.scrollport.bottom+1);
+        if(viewport.width===1280)await testInfo.attach('matrix-scrollport-diagnosis.json',{body:JSON.stringify({before:{scrollport:before.scrollport,footer:before.footer,offscreenProjectRows:before.offscreenProjectRows},after:{scrollport:bottom.scrollport,lastRow,clipped:bottom.clipped,covered:bottom.covered}},null,2),contentType:'application/json'});
       }
     }
   }
