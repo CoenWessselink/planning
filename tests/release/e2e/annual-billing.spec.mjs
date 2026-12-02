@@ -37,27 +37,36 @@ async function fixture(page, options = {}) {
 }
 
 test('approved monthly and annual prices remain visible while checkout is closed', async ({ page }) => {
-  await fixture(page, { closed: true });
+  const calls = await fixture(page, { closed: true });
   await page.goto('/tarieven/');
+  await expect(page.locator('[data-catalog-notice]')).toContainText('Online bestellen is nog niet beschikbaar');
   for (const [interval, amount, period] of [['month', '59,00', 'maand'], ['year', '599,00', 'jaar']]) {
     const card = page.locator(`[data-plan-interval="${interval}"]`);
-    await expect(card.locator('[data-plan-price]')).toContainText(amount);
+    await expect(card.locator('[data-plan-price]')).toHaveText('€ ' + amount);
     await expect(card.locator('[data-plan-tax]')).toHaveText('Exclusief btw · per ' + period);
     await expect(card.locator('[data-plan-limits]')).toContainText('5 accounts per bedrijfsomgeving');
-    await expect(card.locator('.plan-description')).toContainText('automatische vervolgbetalingen per ' + period);
+    await expect(card.locator('.plan-description')).toContainText(interval === 'month' ? 'Maandelijks gefactureerd.' : 'Jaarlijks gefactureerd.');
+    await expect(card.locator('.plan-description')).toContainText('Automatische verlenging vraagt uw afzonderlijke toestemming.');
     await expect(card.locator('[data-plan-action]')).toHaveText('Vraag informatie aan');
     await expect(card.locator('[data-plan-action]')).toHaveAttribute('href', '/contact/?interest=tarieven');
   }
-  await expect(page.locator('[data-catalog-notice]')).toContainText('Online bestellen is nog niet beschikbaar.');
+  expect(calls.checkout).toHaveLength(0);
+  expect(calls.methods).toHaveLength(0);
 });
 
-test('catalog prices withheld by the backend remain on request', async ({ page }) => {
-  await fixture(page, { closed: true, unpriced: true });
+test('published tariffs remain visible when the closed backend catalog has no prices', async ({ page }) => {
+  const calls = await fixture(page, { closed: true, unpriced: true });
   await page.goto('/tarieven/');
-  await expect(page.locator('[data-catalog-notice]')).toContainText('Online bestellen is nog niet beschikbaar.');
-  await expect(page.locator('[data-plan-price]')).toHaveText(['Op aanvraag', 'Op aanvraag']);
-  await expect(page.locator('[data-plan-grid]')).not.toContainText('€');
+  await expect(page.locator('[data-catalog-notice]')).toContainText('Online bestellen is nog niet beschikbaar');
+  await expect(page.locator('[data-plan-price]')).toHaveText(['€ 59,00', '€ 599,00']);
+  await expect(page.locator('[data-plan-tax]')).toHaveText(['Exclusief btw · per maand', 'Exclusief btw · per jaar']);
+  await expect(page.locator('[data-plan-limits]')).toHaveText(['Tot 5 accounts per bedrijfsomgeving · 19 modules', 'Tot 5 accounts per bedrijfsomgeving · 19 modules']);
   await expect(page.locator('[data-plan-action]')).toHaveText(['Vraag informatie aan', 'Vraag informatie aan']);
+  for (const interval of ['month', 'year']) {
+    await expect(page.locator(`[data-plan-interval="${interval}"] [data-plan-action]`)).toHaveAttribute('href', '/contact/?interest=tarieven');
+  }
+  expect(calls.checkout).toHaveLength(0);
+  expect(calls.methods).toHaveLength(0);
 });
 
 for (const [planId, period, net, total] of [['maand', 'maand', '59,00', '71,39'], ['jaar', 'jaar', '599,00', '724,79']]) {
