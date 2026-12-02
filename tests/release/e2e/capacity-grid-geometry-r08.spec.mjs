@@ -20,9 +20,10 @@ async function geometry(frame){
     const css=getComputedStyle(table),label=Number.parseFloat(css.getPropertyValue('--label-width')),status=Number.parseFloat(css.getPropertyValue('--status-width')),total=Number.parseFloat(css.getPropertyValue('--total-width'));
     const names=['sticky',...(table.querySelector('#headRow .status-column')?['status-column']:[]),'available-column','total-column','remaining-column'],expected=[label,...(names.includes('status-column')?[status]:[]),total,total,total];
     const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,top:r.top,bottom:r.bottom};};
-    const headers=names.map(name=>box(table.querySelector('#headRow .'+name))),rows=[...table.querySelectorAll('tbody tr')].slice(0,8).map(row=>names.map(name=>box(row.querySelector('.'+name))));
+    const headers=names.map(name=>box(table.querySelector('#headRow .'+name))),rows=[...table.querySelectorAll('#bodyRows>tr')].slice(0,8).map(row=>names.map(name=>box(row.querySelector('.'+name))));
+    const periodHeaders=[...table.querySelectorAll('#headRow .period-column')].map(cell=>({...box(cell),start:cell.dataset.periodStart})),summaryRows=[...table.querySelectorAll('#capacitySummaryRows>tr')].map(row=>({metric:row.dataset.capacityMetric,labelSpan:row.querySelector('.capacity-summary-label').colSpan,cells:[...row.querySelectorAll('[data-period-start]')].map(cell=>({...box(cell),start:cell.dataset.periodStart}))}));
     const clipped=[],covered=[];
-    const targets=[...table.querySelectorAll('#headRow .sticky,#headRow .status-column,#headRow .available-column,#headRow .total-column,#headRow .remaining-column'),...[...table.querySelectorAll('tbody tr')].slice(0,8).flatMap(row=>[...row.querySelectorAll('.available-column,.total-column,.remaining-column')])];
+    const targets=[...table.querySelectorAll('#headRow .sticky,#headRow .status-column,#headRow .available-column,#headRow .total-column,#headRow .remaining-column'),...[...table.querySelectorAll('#bodyRows>tr')].slice(0,8).flatMap(row=>[...row.querySelectorAll('.available-column,.total-column,.remaining-column')])];
     for(const cell of targets){
       const bounds=cell.getBoundingClientRect();if(bounds.top<0||bounds.bottom>innerHeight)continue;
       const walker=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT);
@@ -34,12 +35,14 @@ async function geometry(frame){
       }
     }
     const wrap=document.querySelector('#matrixWrap');
-    return {expected,headers,rows,clipped,covered,prefixScrolls:table.classList.contains('prefix-scrolls'),statusCount:table.querySelectorAll('#headRow .status-column').length,colCount:[...table.querySelectorAll('colgroup col')].reduce((n,col)=>n+(Number(col.span)||1),0),cellCount:table.querySelector('#headRow').children.length,periods:table.querySelectorAll('#headRow .period-column').length,groupSpan:table.querySelector('#weekGroupRow .calendar-group-lead')?.colSpan,scrollLeft:wrap.scrollLeft,maxScroll:wrap.scrollWidth-wrap.clientWidth};
+    return {expected,headers,rows,periodHeaders,summaryRows,clipped,covered,prefixScrolls:table.classList.contains('prefix-scrolls'),statusCount:table.querySelectorAll('#headRow .status-column').length,colCount:[...table.querySelectorAll('colgroup col')].reduce((n,col)=>n+(Number(col.span)||1),0),cellCount:table.querySelector('#headRow').children.length,periods:table.querySelectorAll('#headRow .period-column').length,groupSpan:table.querySelector('#weekGroupRow .calendar-group-lead')?.colSpan,scrollLeft:wrap.scrollLeft,maxScroll:wrap.scrollWidth-wrap.clientWidth};
   });
 }
 function fixedColumnsMatch(data,{glyphs=true}={}){
   expect(data.colCount).toBe(data.cellCount);
   for(const row of [data.headers,...data.rows])for(let i=0;i<row.length;i++){expect(Math.abs(row[i].width-data.expected[i])).toBeLessThan(1);if(i)expect(Math.abs(row[i].left-row[i-1].right)).toBeLessThan(1);}
+  expect(data.summaryRows.map(row=>row.metric)).toEqual(['capacity','needed','difference']);
+  for(const row of data.summaryRows){expect(row.labelSpan).toBe(data.expected.length);expect(row.cells).toHaveLength(data.periodHeaders.length);for(let i=0;i<row.cells.length;i++){expect(row.cells[i].start).toBe(data.periodHeaders[i].start);expect(Math.abs(row.cells[i].left-data.periodHeaders[i].left)).toBeLessThan(1);expect(Math.abs(row.cells[i].right-data.periodHeaders[i].right)).toBeLessThan(1);}}
   if(glyphs){expect(data.clipped).toEqual([]);expect(data.covered).toEqual([]);}
 }
 
