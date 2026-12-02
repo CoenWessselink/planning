@@ -11,7 +11,8 @@ function harness(){
   const context=vm.createContext({window,document:{querySelector(){return null;}},console,Date,Map,Set,Math,URL,structuredClone});
   for(const file of ['capacity-r02-model.js','capacity_print_tasche_a3_v161_core.js'])vm.runInContext(read('js/core/'+file),context);
   const printer=window.CWS_CapacityPrintTascheA3;printer.resolveLogoDataUrl=async()=>'';
-  Object.assign(context,{pref,model:window.CWS_CapacityModel.build(state,pref),st:()=>state,today:()=> '2026-12-01',deptLabel:value=>{const d=window.CWS_CapacityModel.departments(state);return d.list.find(row=>row.id===d.canonical(value))?.label||"Zonder afdeling";},datesLabel:(a,b)=>`${a} – ${b}`,fmt:value=>Number(value).toLocaleString('nl-NL',{maximumFractionDigits:2}),toast:message=>{throw new Error(message);}});
+  // Match the controller's initial closure state: no inline edit is open.
+  Object.assign(context,{inlineEdit:null,pref,model:window.CWS_CapacityModel.build(state,pref),st:()=>state,today:()=> '2026-12-01',deptLabel:value=>{const d=window.CWS_CapacityModel.departments(state);return d.list.find(row=>row.id===d.canonical(value))?.label||"Zonder afdeling";},datesLabel:(a,b)=>`${a} – ${b}`,fmt:value=>Number(value).toLocaleString('nl-NL',{maximumFractionDigits:2}),toast:message=>{throw new Error(message);}});
   const source=read('js/core/capacity_r02.js'),start=source.indexOf('  function showPrint(){'),end=source.indexOf('  function bind(){',start);assert.ok(start>=0&&end>start);vm.runInContext(source.slice(start,end),context);
   return {state,pref,printer,configs,open:()=>vm.runInContext('showPrint()',context)};
 }
