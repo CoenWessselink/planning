@@ -76,6 +76,10 @@ html[data-theme="dark"] body.capacity-r02 .cap-mobile-card.bad .cap-mobile-remai
 .matrix th.available-column,.matrix th.remaining-column{z-index:8;background:#ecf2f8;color:#142b44}
 .matrix th.remaining-column span{white-space:normal;font-size:10px;line-height:1.15}
 .matrix .period-column{width:var(--period-width);min-width:var(--period-width)}
+.matrix col.matrix-label-col{width:var(--label-width)}
+.matrix col.matrix-status-col{width:var(--status-width)}
+.matrix col.matrix-total-col{width:var(--total-width)}
+.matrix col.matrix-period-col,.matrix th.period-column,.matrix td.period-column{width:auto}
 .matrix .positive,.detail-table td.positive{background:#e5f3ed;color:#008675}
 .matrix .zero,.detail-table td.zero{color:#62758b}
 .capacity-kpis #remainingPill.zero{color:#62758b}
