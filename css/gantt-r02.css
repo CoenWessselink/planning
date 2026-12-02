@@ -277,3 +277,9 @@
   html body.r02-gantt[data-mobile-gantt-view="timeline"]:not(.printing) #ganttTable .mobile-gantt-timeline-name{display:block;flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:10px;line-height:12px}
 }
 @media print{.mobile-gantt-timeline-name{display:none!important}}
+
+/* R07: primary actions remain visible and share the application blue. */
+.r07-primary-actions{display:flex;gap:6px;flex-wrap:wrap}
+html body.r02-gantt:not(.printing) .r07-primary-actions .btn.primary{background:#176be8!important;color:#fff!important;border-color:#176be8!important;font-weight:700!important}
+html body.r02-gantt:not(.printing) .r07-primary-actions .btn.primary:hover{background:#125ac6!important}
+@media(max-width:980px){.r07-primary-actions{order:-1;width:100%}.r07-primary-actions button{flex:1}}

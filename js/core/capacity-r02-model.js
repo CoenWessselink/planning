@@ -23,7 +23,29 @@
   function monday(value){const d=value instanceof Date?new Date(value):date(value);return addDays(d,1-(d.getUTCDay()||7));}
   function rangeDays(start,end){const out=[];for(let d=date(start),i=0;iso(d)<=end&&i<1100;d=addDays(d,1),i++)out.push(iso(d));return out;}
   function periods(options){
-    const mode=options.mode||"week",anchor=date(options.anchor),out=[];
+    const mode=options.mode||"week",out=[];
+    if(options.start!==undefined||options.end!==undefined){
+      const start=String(options.start||""),end=String(options.end||"");
+      const valid=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(date(value).getTime())&&iso(date(value))===value;
+      if(!valid(start)||!valid(end)||end<start)throw new Error("Kies een geldige begin- en einddatum voor de capaciteit.");
+      if((date(end)-date(start))/86400000>=1100)throw new Error("Kies een capaciteitsperiode van maximaal 1.100 dagen.");
+      // A scale change only groups the selected dates: partial first/last periods
+      // retain their exact bounds so demand and supply cannot silently expand.
+      for(let cursor=date(start);iso(cursor)<=end;){
+        const first=iso(cursor);let last,label,detail,key;
+        if(mode==="day"){
+          last=first;key=first;label=cursor.toLocaleDateString("nl-NL",{day:"2-digit",month:"2-digit",timeZone:"UTC"});detail=cursor.toLocaleDateString("nl-NL",{weekday:"short",timeZone:"UTC"});
+        }else if(mode==="month"||mode==="year"){
+          last=iso(new Date(Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth()+1,0)));key=first.slice(0,7);label=cursor.toLocaleDateString("nl-NL",{month:"long",timeZone:"UTC"});detail=String(cursor.getUTCFullYear());
+        }else{
+          const mondayDate=monday(cursor),week=isoWeek(mondayDate);last=iso(addDays(mondayDate,6));key=`${week.year}-W${String(week.week).padStart(2,"0")}`;label=`W${String(week.week).padStart(2,"0")} ${week.year}`;detail=cursor.toLocaleDateString("nl-NL",{day:"2-digit",month:"2-digit",timeZone:"UTC"});
+        }
+        if(last>end)last=end;
+        out.push({key,start:first,end:last,label,detail});cursor=addDays(last,1);
+      }
+      return out;
+    }
+    const anchor=date(options.anchor);
     if(mode==="day")for(let i=0;i<14;i++){const d=addDays(anchor,i);out.push({key:iso(d),start:iso(d),end:iso(d),label:d.toLocaleDateString("nl-NL",{day:"2-digit",month:"2-digit",timeZone:"UTC"}),detail:d.toLocaleDateString("nl-NL",{weekday:"short",timeZone:"UTC"})});}
     else if(mode==="month"||mode==="year")for(let i=0;i<(mode==="year"?12:6);i++){const d=new Date(Date.UTC(anchor.getUTCFullYear(),mode==="year"?i:anchor.getUTCMonth()+i,1)),end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0));out.push({key:iso(d).slice(0,7),start:iso(d),end:iso(end),label:d.toLocaleDateString("nl-NL",{month:"long",timeZone:"UTC"}),detail:String(d.getUTCFullYear())});}
     else for(let i=0;i<Math.max(1,Math.min(52,Number(options.weeks)||8));i++){const d=addDays(monday(anchor),i*7),w=isoWeek(d);out.push({key:`${w.year}-W${String(w.week).padStart(2,"0")}`,start:iso(d),end:iso(addDays(d,6)),label:`W${String(w.week).padStart(2,"0")} ${w.year}`,detail:d.toLocaleDateString("nl-NL",{day:"2-digit",month:"2-digit",timeZone:"UTC"})});}
@@ -96,7 +118,7 @@
     Object.entries(st.gantt?.hoursByDay||{}).forEach(([day,byDept])=>Object.entries(byDept||{}).forEach(([rawDept,h])=>{const dept=canonical(rawDept);if(Number(h)>0&&!covered.has(`${day}|${dept}`))out.push({date:day,dept,projectId:"",taskId:"",hours:Number(h),taskName:"Bronregels ontbreken",hoursSource:"Ongekoppelde bron",unlinked:true});}));
     const replaced=new Set();
     for(const a of st.planningAssignments||[]){
-      if(!a?.date||!Number(a.hours)||a.status==="geannuleerd")continue;
+      if(!a?.date||(!Number(a.hours)&&!a.sourceAssignmentId)||a.status==="geannuleerd")continue;
       if(a.sourceAssignmentId){
         const sourceKey=[a.sourceDate,canonical(a.sourceDepartmentId),a.sourceProjectId,a.sourceTaskId].join("|");
         if(replaced.has(sourceKey))continue;replaced.add(sourceKey);
@@ -108,6 +130,59 @@
     }
     return out.filter(r=>r.hours>0);
   }
+  function parseHours(value){
+    const text=String(value??"").trim();
+    if(!/^\d+(?:[.,]\d+)?$/.test(text))return null;
+    const hours=Number(text.replace(",","."));
+    return Number.isFinite(hours)&&hours>=0?round(hours):null;
+  }
+  function demandSourceSignature(st,item){
+    if(item.type==="assignment")return JSON.stringify((st.planningAssignments||[]).find(a=>String(a.id)===item.assignmentId)||null);
+    const model=st.ganttV2?.byProject?.[item.projectId],row=model?.rows?.find(r=>String(r.id)===item.taskId),project=st.projects?.byId?.[item.projectId];
+    return JSON.stringify({row:row||null,schedule:model?.sched?.[item.taskId]||null,budget:(st.projects?.deptHours||[]).filter(r=>String(r.projectId||r.project||"")===item.projectId),deptHours:project?.deptHours,requiredDeptHours:project?.requiredDeptHours});
+  }
+  function demandEditSources(st,options={}){
+    const ds=departments(st),dept=ds.canonical(options.dept||""),facts=sourceRows(st,ds.canonical),projectId=String(options.projectId||""),start=options.start||"0000-01-01",end=options.end||"9999-12-31",items=[];
+    const taskFacts=new Map();facts.forEach(f=>{if(f.assignmentId)return;const key=JSON.stringify([f.projectId,f.taskId]);if(!taskFacts.has(key))taskFacts.set(key,[]);taskFacts.get(key).push(f);});
+    const allowed=(pid,d,a,b)=>{
+      const p=st.projects?.byId?.[pid];
+      return (!projectId||pid===projectId)&&(!dept||norm(d)===norm(dept))&&(!options.status||options.status==="Alle"||p?.status===options.status)&&a&&b&&a<=end&&b>=start;
+    };
+    Object.entries(st.ganttV2?.byProject||{}).forEach(([pid,model])=>(model?.rows||[]).forEach(row=>{
+      if(!row||["summary","phase"].includes(row.type)||row.milestone)return;
+      const taskId=String(row.id||""),d=ds.canonical(row.department||row.dept||row.afdeling||"(Geen)"),sc=model.sched?.[row.id]||{};
+      if(!taskId||!allowed(pid,d,sc.start,sc.end))return;
+      const matching=taskFacts.get(JSON.stringify([pid,taskId]))||[],mode=String(row.hoursMode||row.hoursSource||row.allocationMode||"").trim().toLowerCase(),manual=["manual","handmatig","manual-override","task-hours"].includes(mode),taskHours=matching.find(f=>Number.isFinite(Number(f.taskHours)))?.taskHours;
+      const totalHours=manual?Math.max(0,Number(String(row.manualHours??row.hours??0).replace(",","."))||0):taskHours!==undefined?Number(taskHours):matching.reduce((n,f)=>n+f.hours,0);
+      items.push({key:JSON.stringify(["task",pid,taskId]),type:"task",projectId:pid,taskId,dept:d,name:row.name||taskId,start:sc.start,end:sc.end,totalHours:round(totalHours),scopeHours:round(matching.filter(f=>f.date>=start&&f.date<=end).reduce((n,f)=>n+f.hours,0)),mode:manual?"Handmatig":"Automatisch",locked:!!row.locked});
+    }));
+    (st.planningAssignments||[]).forEach(a=>{
+      const pid=String(a.projectId||""),d=ds.canonical(a.departmentId||a.dept),day=String(a.date||"").slice(0,10);
+      if(!a.id||a.status==="geannuleerd"||!allowed(pid,d,day,day))return;
+      items.push({key:JSON.stringify(["assignment",a.id]),type:"assignment",assignmentId:String(a.id),sourceAssignmentId:String(a.sourceAssignmentId||""),projectId:pid,taskId:String(a.ganttTaskId||""),dept:d,name:a.title||"Planningregel",start:day,end:day,totalHours:round(a.hours),scopeHours:round(a.hours),mode:a.sourceAssignmentId?"Verplaatste planning":"Handmatige planning",locked:!!a.locked});
+    });
+    return items.map(item=>({...item,signature:demandSourceSignature(st,item)}));
+  }
+  function applyDemandEdits(st,changes){
+    // Validate the entire batch before changing one source. A daily derived cell is
+    // never stored as a second demand record; edits go back to its canonical task.
+    for(const {source,hours}of changes){
+      if(parseHours(hours)===null)throw new Error("Vul geldige uren in: nul of een positief getal.");
+      if(source.locked)throw new Error("Een vergrendelde taak kan niet worden gewijzigd.");
+      if(demandSourceSignature(st,source)!==source.signature)throw new Error("Een bronregel is ondertussen gewijzigd. Open de actuele uren opnieuw.");
+    }
+    for(const {source,hours}of changes){
+      const value=parseHours(hours);
+      if(source.type==="assignment"){
+        const assignment=st.planningAssignments.find(a=>String(a.id)===source.assignmentId);
+        assignment.hours=value;assignment.updatedAt=new Date().toISOString();
+      }else{
+        const row=st.ganttV2.byProject[source.projectId].rows.find(r=>String(r.id)===source.taskId);
+        row.hoursMode="manual";row.hoursSource="manual";row.manualHours=value;row.hours=value;
+      }
+    }
+    return st;
+  }
   function build(st,options={}){
     st=readState(st);
     const ds=departments(st),cols=periods(options),start=cols[0].start,end=cols.at(-1).end;
@@ -117,13 +192,18 @@
     const allowedProjects=new Set(projectRows.map(p=>String(p.id))),allFacts=sourceRows(st,ds.canonical);
     const facts=allFacts.filter(r=>r.date>=start&&r.date<=end&&(!selected||norm(r.dept)===norm(selected))&&(!options.status||options.status==="Alle"||allowedProjects.has(r.projectId)));
     const dayToCol=new Map();cols.forEach((c,i)=>rangeDays(c.start,c.end).forEach(day=>dayToCol.set(day,i)));
-    const buckets=new Map(),empty=()=>cols.map(()=>0),get=key=>{if(!buckets.has(key))buckets.set(key,empty());return buckets.get(key);};
-    facts.forEach(r=>{const i=dayToCol.get(r.date);if(i===undefined)return;["all",`dept:${r.dept}`,`project:${r.projectId}`,`projectDept:${r.projectId}|${r.dept}`].forEach(k=>get(k)[i]+=r.hours);});
-    const demand=(projectId=null,dept=null)=>{const key=projectId!==null&&dept?`projectDept:${projectId}|${dept}`:projectId!==null?`project:${projectId}`:dept?`dept:${dept}`:"all";return(get(key)||empty()).map(round);};
+    const buckets=new Map(),totals=new Map(),empty=()=>cols.map(()=>0),get=key=>{if(!buckets.has(key))buckets.set(key,empty());return buckets.get(key);};
+    facts.forEach(r=>{const i=dayToCol.get(r.date);if(i===undefined)return;["all",`dept:${r.dept}`,`project:${r.projectId}`,`projectDept:${r.projectId}|${r.dept}`].forEach(k=>{get(k)[i]+=r.hours;totals.set(k,(totals.get(k)||0)+r.hours);});});
+    const demandKey=(projectId,dept)=>projectId!==null&&dept?`projectDept:${projectId}|${dept}`:projectId!==null?`project:${projectId}`:dept?`dept:${dept}`:"all";
+    const demand=(projectId=null,dept=null)=>(get(demandKey(projectId,dept))||empty()).map(round);
+    // Full-period totals aggregate the source once, before rounding. Summing
+    // rounded day/week/month cells would change the total when the scale changes.
+    const demandTotal=(projectId=null,dept=null)=>round(totals.get(demandKey(projectId,dept))||0);
     const supply=new Map();deps.forEach(d=>supply.set(d.id,cols.map(c=>round(rangeDays(c.start,c.end).reduce((s,day)=>s+available(st,d.id,day,ds.canonical),0)))));
     const totalSupply=cols.map((_,i)=>round(deps.reduce((s,d)=>s+(supply.get(d.id)?.[i]||0),0))),totalDemand=demand();
     const sum=arr=>round(arr.reduce((s,h)=>s+h,0));
-    return{columns:cols,start,end,days:rangeDays(start,end),departments:deps,allDepartments:ds.list,projects:projectRows,facts,demand,supply,totalSupply,totalDemand,availableTotal:sum(totalSupply),plannedTotal:sum(totalDemand),remainingTotal:round(sum(totalSupply)-sum(totalDemand)),sum,canonical:ds.canonical,unlinkedHours:round(facts.filter(r=>r.unlinked).reduce((s,r)=>s+r.hours,0)),status:options.status||"Alle",dept:selected};
+    const departmentTotals=deps.map(d=>{const available=sum(supply.get(d.id)||[]),planned=demandTotal(null,d.id);return{...d,available,planned,remaining:round(available-planned)};});
+    return{columns:cols,start,end,departmentTotals,days:rangeDays(start,end),departments:deps,allDepartments:ds.list,projects:projectRows,facts,demand,demandTotal,supply,totalSupply,totalDemand,availableTotal:sum(totalSupply),plannedTotal:demandTotal(),remainingTotal:round(sum(totalSupply)-demandTotal()),sum,canonical:ds.canonical,unlinkedHours:round(facts.filter(r=>r.unlinked).reduce((s,r)=>s+r.hours,0)),status:options.status||"Alle",dept:selected};
   }
-  root.CWS_CapacityModel={build,periods,departments,sourceRows,globalNonWorking,employeeNonWorking,baseAvailable,available,departmentOverride,isoWeek,monday,iso,date,addDays,rangeDays,round};
+  root.CWS_CapacityModel={build,periods,departments,sourceRows,parseHours,demandEditSources,demandSourceSignature,applyDemandEdits,globalNonWorking,employeeNonWorking,baseAvailable,available,departmentOverride,isoWeek,monday,iso,date,addDays,rangeDays,round};
 })(typeof window!=="undefined"?window:globalThis);

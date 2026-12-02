@@ -18,11 +18,29 @@ async function seed(request,baseURL){
   st.settings.preferences={weekStart:1};
   const saved=await request.put('/api/state',{headers:{...headers,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(version)},data:{state:st,baseVersion:version}});expect(saved.ok(),await saved.text()).toBe(true);
 }
-async function open(page,app){await page.goto('/index.html?app='+app,{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',app);return page.frameLocator('#appFrame');}
+async function open(page,app){
+  await page.goto('/index.html?app='+app,{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',app);
+  // App-ready precedes the deferred integrity check; snapshot only after its
+  // diagnostic metadata is complete so later navigation remains strictly read-only.
+  await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.liveReadiness?.lightweight===true)).toBe(true);
+  return page.frameLocator('#appFrame');
+}
 async function module(page,app){await page.evaluate(app=>Router.loadApp(app),app);await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',app);return page.frameLocator('#appFrame');}
 async function save(page){expect(await page.evaluate(()=>CWS.persistNow('workflow-r03-test'))).toBe(true);await expect(page.locator('#storagePill')).toHaveText('Alles opgeslagen');}
 async function downloaded(page,button){const wait=page.waitForEvent('download');await button.click();return fs.readFile(await(await wait).path(),'utf8');}
-async function printContent(frame,button){await button.click();const node=frame.locator('iframe[aria-hidden="true"]').last();await expect(node).toBeAttached();return node.evaluate(el=>({html:el.contentDocument.documentElement.outerHTML,text:el.contentDocument.body.innerText,buttons:el.contentDocument.querySelectorAll('button,select,input').length,calendar:el.contentDocument.querySelectorAll('.cp-day').length}));}
+async function printContent(frame,button,settings={}){
+  const business=()=>frame.locator('body').evaluate(()=>JSON.stringify((({ui,...rest})=>rest)((window.CWS||window.parent.CWS).getState()))),before=await business();
+  await button.click();await expect(frame.locator('#cwsPrintDialog')).toBeVisible();await expect(frame.locator('#cwsPrintOutput')).toHaveCount(0);
+  for(const [key,value] of Object.entries(settings))await frame.locator('#cwsPrint-'+key).selectOption(value);
+  await expect(frame.locator('#cwsPrintConfirm')).toBeEnabled();await expect(frame.frameLocator('#cwsPrintPreview').locator('h1').first()).toBeAttached();
+  await expect.poll(()=>frame.locator('#cwsPrintPreview').evaluate(el=>el.contentDocument?.documentElement.outerHTML===new DOMParser().parseFromString(el.srcdoc,'text/html').documentElement.outerHTML)).toBe(true);
+  const preview=await frame.locator('#cwsPrintPreview').evaluate(el=>el.contentDocument.documentElement.outerHTML);
+  await frame.locator('#cwsPrintConfirm').click();await expect(frame.locator('#cwsPrintStatus')).toHaveText('Afdrukvenster geopend');
+  const node=frame.locator('#cwsPrintOutput');await expect(node).toBeAttached();
+  const output=await node.evaluate(el=>({html:el.contentDocument.documentElement.outerHTML,text:el.contentDocument.body.innerText,buttons:el.contentDocument.querySelectorAll('button,select,input').length,calendar:el.contentDocument.querySelectorAll('.cp-day').length}));
+  expect(output.html).toBe(preview);await frame.getByRole('button',{name:'Afdrukvoorbeeld sluiten',exact:true}).click();await expect(frame.locator('#cwsPrintDialog')).toHaveCount(0);expect(await business()).toBe(before);
+  return output;
+}
 test.beforeEach(async({request,baseURL,page})=>{await seed(request,baseURL);await page.clock.setFixedTime(new Date('2026-12-01T10:00:00Z'));});
 
 test('opening every workflow and report selection is read only and reports real capacity shortages',async({page})=>{
@@ -44,7 +62,7 @@ test('work queue includes missing resources, excludes completed projects and exp
 
 test('month, day and own-week prints keep their real scope and calendar cells',async({page})=>{
   let f=await open(page,'afdelingsplanning-maand');await expect(f.locator('.cp-month-weekday')).toHaveText(['Ma','Di','Wo','Do','Vr','Za','Zo']);await expect(f.locator('.cp-day')).toHaveCount(35);await expect(f.locator('.cp-day[data-day-date="2026-12-25"]')).toHaveClass(/nonwork/);
-  const month=await printContent(f,f.locator('[data-print-current]'));expect(month.calendar).toBe(35);expect(month.text).toContain('December 2026');expect(month.buttons).toBe(0);
+  const month=await printContent(f,f.locator('[data-print-current]'),{paper:'A4',orientation:'portrait'});expect(month.calendar).toBe(35);expect(month.text).toContain('December 2026');expect(month.buttons).toBe(0);expect(month.html).toMatch(/size:\s*A4 portrait/);
   f=await module(page,'afdelingsplanning-dag');await f.locator('[data-planning-resource]').selectOption('E1');const day=await printContent(f,f.locator('[data-print-current]'));expect(day.text).toContain('Ada Planner');expect(day.text).toContain('Handtaak 1');expect(day.text).not.toContain('Handtaak 8');expect(day.text).not.toContain('02-12-2026');expect(day.buttons).toBe(0);
   f=await module(page,'mijnwerk');const own=await printContent(f,f.locator('[data-print-own="week"]'));expect(own.text).toContain('Handtaak 1');expect(own.text).not.toContain('Handtaak 8');expect(own.buttons).toBe(0);
 });

@@ -104,14 +104,21 @@ test('moving an unrelated label into a dependency reroutes it even while the mov
 
 test('A3 SVG dependencies avoid actual rendered external, milestone and phase text bounds',async({page,request,baseURL},testInfo)=>{
   await seed(request,baseURL,fixture());const frame=await open(page);
-  const html=await frame.evaluate(()=>CWS_BWS_A3_PRINT.buildPrintHtml(CWS_BWS_A3_PRINT.buildPrintModel()));
-  const printed=await page.context().newPage();await printed.setContent(html);await printed.evaluate(()=>document.fonts.ready);
-  const result=await printed.evaluate(()=>{
+  for(const [layout,paper]of [['single','A3'],['pages','A3'],['pages','A4']]){
+    const html=await frame.evaluate(options=>CWS_BWS_A3_PRINT.buildPrintHtml(CWS_BWS_A3_PRINT.buildPrintModel(),options),{layout,paper,scale:'week'});
+    const printed=await page.context().newPage();await printed.setContent(html);await printed.evaluate(()=>document.fonts.ready);
+    await expect(printed.locator('.gantt-print-page')).toHaveCount(1);await expect(printed.locator('svg')).toHaveAttribute('data-print-layout','single');
+    const result=await printed.evaluate(()=>{
     const labels=Array.from(document.querySelectorAll('[data-label-before],[data-label-after],[data-label-milestone],[data-label-summary]')).map(node=>{const r=node.getBBox();return {text:node.textContent,left:r.x,right:r.x+r.width,top:r.y,bottom:r.y+r.height};});
     const paths=Array.from(document.querySelectorAll('path[data-dependency]')),collisions=[];
     for(const path of paths){const values=(path.getAttribute('d').match(/-?\d+(?:\.\d+)?/g)||[]).map(Number),points=[];for(let i=0;i<values.length;i+=2)points.push({x:values[i],y:values[i+1]});for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];for(const label of labels){const cross=Math.abs(a.y-b.y)<.001?a.y>label.top+.01&&a.y<label.bottom-.01&&Math.min(a.x,b.x)<label.right-.01&&Math.max(a.x,b.x)>label.left+.01:a.x>label.left+.01&&a.x<label.right-.01&&Math.min(a.y,b.y)<label.bottom-.01&&Math.max(a.y,b.y)>label.top+.01;if(cross)collisions.push({type:path.dataset.dependency,text:label.text,segment:i});}}}
-    return {labels,types:paths.map(p=>p.dataset.dependency),collisions};
-  });
-  expect(result.labels.length).toBeGreaterThan(8);expect(result.types).toHaveLength(5);expect(new Set(result.types)).toEqual(new Set(['FS','SS','FF','SF']));expect(result.collisions).toEqual([]);
-  await testInfo.attach('gantt-labels-r04-print',{body:await printed.screenshot({fullPage:true}),contentType:'image/png'});await printed.close();
+    const cellOverflow=[...document.querySelectorAll('[data-print-cell]')].filter(node=>node.getBBox().width>Number(node.dataset.cellWidth)+.05).map(node=>({cell:node.dataset.printCell,text:node.textContent}));
+    return {labels,types:paths.map(p=>p.dataset.dependency),collisions,cellOverflow,fonts:[...document.querySelectorAll('svg text')].filter(node=>node.textContent).map(node=>Number(node.getAttribute('font-size')))};
+    });
+    expect(result.labels.length).toBeGreaterThan(8);expect(result.types).toHaveLength(5);expect(new Set(result.types)).toEqual(new Set(['FS','SS','FF','SF']));expect(result.collisions).toEqual([]);
+    expect(result.cellOverflow).toEqual([]);
+    const physicalScale=paper==='A4'?Math.min(297/420,210/297):1;
+    expect(Math.min(...result.fonts)*physicalScale*72/25.4).toBeGreaterThanOrEqual(7);
+    await testInfo.attach(`gantt-labels-r04-print-${layout}-${paper}`,{body:await printed.screenshot({fullPage:true}),contentType:'image/png'});await printed.close();
+  }
 });

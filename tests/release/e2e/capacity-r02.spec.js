@@ -31,7 +31,7 @@ test("status en afdeling begrenzen dezelfde vraag in matrix, KPI, heatmap en WHY
   await f.locator("#deptSel").selectOption("Productie");await f.locator("#statusSel").selectOption("Ingepland");
   await expect(f.locator("#plannedPill")).toHaveText("16 u");await expect(f.locator("#availablePill")).toHaveText("632 u");
   await expect(f.locator('[data-row-id="heat:Productie"] [data-col="0"]')).toHaveText("22,22%");
-  await f.locator('[data-row-id="total"] [data-col="0"]').click();await expect(f.locator("#whyTotal")).toHaveText("16 u");await expect(f.locator("#modalBody")).not.toContainText("Afgeronde hal");await expect(f.locator("#modalBody")).not.toContainText("Montage staal");
+  await f.locator('[data-row-id="total"] [data-col="0"]').click();await expect(f.locator("#modalTitle")).toHaveText("Ingeplande uren wijzigen");await f.getByRole("button",{name:"Bronregels / WHY",exact:true}).click();await expect(f.locator("#whyTotal")).toHaveText("16 u");await expect(f.locator("#modalBody")).not.toContainText("Afgeronde hal");await expect(f.locator("#modalBody")).not.toContainText("Montage staal");
   expect(await f.locator("[data-why-hours]").evaluateAll(cells=>cells.reduce((s,c)=>s+Number(c.dataset.whyHours),0))).toBe(16);await f.locator("#modalOk").click();
   await page.evaluate(()=>CWS.setUi(ui=>{ui.globalDepartment="Montage";ui.globalDepartmentChangedAt="2026-12-01T10:00:00.000Z";}));await expect(f.locator("#deptSel")).toHaveValue("Montage");await expect(f.locator("#plannedPill")).toHaveText("20 u");
   await page.evaluate(()=>CWS.setUi(ui=>{ui.globalDepartment="";ui.globalDepartmentChangedAt="2026-12-01T10:00:01.000Z";}));await expect(f.locator("#deptSel")).toHaveValue("");await expect(f.locator("#plannedPill")).toHaveText("36 u");await expect(f.locator("#availablePill")).toHaveText("1.032 u");expect(errors).toEqual([]);
@@ -42,7 +42,7 @@ test("dagcapaciteit annuleren gevolgd door WHY sluiten schrijft nooit nul-overri
   for(const close of ["escape","backdrop","close","cancel"]){
     await f.locator('[data-row-id="heat:Productie"] [data-col="0"]').click();await f.locator('[data-cap-hours="2026-12-01"]').fill("0");
     if(close==="escape")await f.locator("#modalBox").press("Escape");else if(close==="backdrop")await f.locator("#modalBack").click({position:{x:1,y:1}});else await f.locator(close==="cancel"?"#modalCancel":"#modalClose").click();
-    await expect(f.locator("#modalBack")).toBeHidden();await f.locator('[data-row-id="total"] [data-col="0"]').click();await expect(f.locator("#modalTitle")).toContainText("WHY");await f.locator("#modalOk").click();expect(await cleanCapacity(page)).toBe(before);
+    await expect(f.locator("#modalBack")).toBeHidden();await f.locator('[data-row-id="total"] [data-col="0"]').click({button:"right"});await f.locator("#contextMenu").getByRole("menuitem",{name:"Bronregels / WHY",exact:true}).click();await expect(f.locator("#modalTitle")).toContainText("WHY");await f.locator("#modalOk").click();expect(await cleanCapacity(page)).toBe(before);
   }
 });
 
@@ -74,10 +74,18 @@ test("matrix behoudt kop en rijlabels en voldoende hoogte op 1280 bij 720",async
 
 test("CSV volgt gerenderde scope en actuele afdruk behoudt dezelfde cijfers en logo",async({page})=>{
   const f=await open(page);await f.locator("#deptSel").selectOption("Productie");await f.locator("#statusSel").selectOption("Ingepland");const pending=page.waitForEvent("download");await f.locator("#exportBtn").click();const download=await pending,text=await readFile(await download.path(),"utf8");expect(text).toContain("Totaal gepland");expect(text).not.toContain("Afgeronde hal");expect(text).not.toContain("Montage staal");expect(download.suggestedFilename()).toContain("Ingepland_Productie");
-  const html=await f.evaluate(()=>CWS_CapacityR02.currentPrintHtml());expect(html).toContain('alt="Bedrijfslogo"');expect(html).toContain("16 u");expect(html).toContain("632 u");expect(html).toContain("Status: Ingepland");expect(html).not.toContain("D1");
+  const html=await f.evaluate(()=>CWS_CapacityR02.currentPrintHtml());expect(html).toContain('tasche-logo.png');expect(html).toContain('>16</td>');expect(html).toContain('>632</td>');expect(html).toContain('<td>Projectstatus</td><td>Ingepland</td>');expect(html).not.toContain("D1");
   const legacy=await f.evaluate(()=>{const m=CWS_CapacityPrintTascheA3.buildPrintModel({selectedDept:"Productie",today:"2026-12-01"});return{start:m.period.startDate,end:m.period.endDate,weeks:m.period.weeks.length,available:m.grandTotals.availableTotal,planned:m.grandTotals.plannedTotal,departments:m.selectedDepartments.map(d=>d.name)};});
   expect(legacy).toEqual({start:"2026-11-09",end:"2027-05-30",weeks:29,available:2312,planned:28,departments:["Productie"]});
-  await f.locator("#printBtn").click();await expect(f.locator("#modalBody")).toContainText("29 weken");await f.locator('input[value="current"]').check();await expect(f.frameLocator("#capPrintPreview").locator("body")).toContainText("632 u");
+  await f.locator("#printBtn").click();await expect(f.locator("#cwsPrintDialog")).toBeVisible();await expect(f.locator("#cwsPrint-range")).toHaveValue("current");await expect(f.locator("#cwsPrint-range")).toContainText("29 weken");await expect(f.locator("#cwsPrintStatus")).toContainText("632 u");await expect(f.frameLocator("#cwsPrintPreview").locator("body")).toContainText("OVERZICHT PER AFDELING");
+  await expect(f.locator("#cwsPrintPreview")).toHaveAttribute("data-preview-fit","paper");
+  for(const paper of ["A3","A4"]){
+    await f.locator("#cwsPrint-paper").selectOption(paper);
+    const preview=f.frameLocator("#cwsPrintPreview");await expect(preview.locator(".meta")).toContainText(`${paper} liggend`);await expect(preview.locator(".top")).toBeVisible();
+    const edges=await preview.locator(".top").evaluate(el=>({contentRight:Math.max(...[...el.querySelectorAll("*")].map(node=>node.getBoundingClientRect().right)),pageRight:el.closest(".page").getBoundingClientRect().right}));
+    expect(edges.contentRight).toBeLessThanOrEqual(edges.pageRight+1);
+    const fitted=await f.locator("#cwsPrintPreview").evaluate(el=>({width:el.getBoundingClientRect().width,available:el.parentElement.clientWidth}));expect(fitted.width).toBeLessThanOrEqual(fitted.available+1);
+  }
 });
 
 test("modulewissel bewaart filters en scroll, en Open Gantt schrijft alleen navigatiecontext",async({page})=>{

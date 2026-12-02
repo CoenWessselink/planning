@@ -3,8 +3,8 @@
   "use strict";
 
   const WRAPPER_MARKER = "CWS_CAPACITY_PRINT_ROUTE_V162";
-  const CORE_URL = "/js/core/capacity_print_tasche_a3_v161_core.js?v=20261201-r06";
-  const MODEL_URL = "/js/core/capacity-r02-model.js?v=20261201-r06";
+  const CORE_URL = "/js/core/capacity_print_tasche_a3_v161_core.js?v=20261202-r07b";
+  const MODEL_URL = "/js/core/capacity-r02-model.js?v=20261202-r07b";
   const VIEW_URL = "/layers/capacity_print_view.html";
   const PRINT_WINDOW_NAME = "cws_capacity_overview_print";
 

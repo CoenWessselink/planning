@@ -5,10 +5,12 @@
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261201-r06";
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261202-r07b";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#ce2525","#00b050","#b57a28"];
+  const PAPER_SIZE={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594],A0:[1189,841]};
+  const PRINT_SCALES=["day","week","month"];
   let cachedLogoDataUrl="",cachedLogoKey="";
 
   if(window.__CWS_GANTT_A3===MARKER)return;
@@ -24,9 +26,10 @@
     if(value instanceof Date&&Number.isFinite(value.getTime()))return new Date(Date.UTC(value.getFullYear(),value.getMonth(),value.getDate()));
     const raw=String(value||"").trim().slice(0,10);
     let match=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-    if(match)return new Date(Date.UTC(+match[1],+match[2]-1,+match[3]));
-    match=raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
-    return match?new Date(Date.UTC(+match[3],+match[2]-1,+match[1])):null;
+    if(!match){const local=raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);if(local)match=[local[0],local[3],local[2],local[1]];}
+    if(!match)return null;
+    const result=new Date(Date.UTC(+match[1],+match[2]-1,+match[3]));
+    return result.getUTCFullYear()===+match[1]&&result.getUTCMonth()===+match[2]-1&&result.getUTCDate()===+match[3]?result:null;
   }
   function iso(value){const d=date(value);return d?`${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`:"";}
   function nl(value){const d=date(value);return d?`${pad(d.getUTCDate())}-${pad(d.getUTCMonth()+1)}-${d.getUTCFullYear()}`:"-";}
@@ -131,11 +134,9 @@
     return "";
   }
 
-  function prepareModel(){
-    const src=window.CWS_GANTT_PRINT_SOURCE?.getBwsPrintModel?.()||{project:{name:"Project"},rows:[]};
-    const rows=(src.rows||[])
-      .filter(row=>clean(row.name||row.title||row.resource||row.department)||iso(row.start||src.schedules?.[row.id]?.start)||iso(row.end||src.schedules?.[row.id]?.end))
-      .map((row,index)=>{
+  function prepareModel(options={}){
+    const src=window.CWS_GANTT_PRINT_SOURCE?.getBwsPrintModel?.(options)||{project:{name:"Project"},rows:[]};
+    const rows=(src.rows||[]).map((row,index)=>{
         const schedule=src.schedules?.[row.id]||{};
         let start=iso(row.start||schedule.start),end=iso(row.end||schedule.end);
         if(start&&end&&daysBetween(start,end)<0)[start,end]=[end,start];
@@ -148,16 +149,18 @@
       for(let i=index+1;i<rows.length&&Number(rows[i].level||0)>Number(rows[index].level||0);i++)if(rows[i].start&&rows[i].end)children.push(rows[i]);
       if(children.length){rows[index].start=children.map(row=>row.start).sort()[0];rows[index].end=children.map(row=>row.end).sort().at(-1);}
     }
-    const datedTasks=rows.filter(row=>!isSummary(row)&&row.start&&row.end);
-    const bounds=datedTasks.length?datedTasks:rows;
-    let first=bounds.map(row=>row.start).filter(Boolean).sort()[0]||iso(src.range?.start)||iso(src.project?.startDate)||iso(new Date());
-    let last=bounds.map(row=>row.end).filter(Boolean).sort().at(-1)||iso(src.range?.end)||addDays(first,28);
+    // Print the selected source snapshot, never the viewport, baseline or a
+    // manually dated summary. Retain known endpoints of partially dated tasks.
+    const knownDates=rows.filter(row=>!isSummary(row)).flatMap(row=>[row.start,row.end]).filter(Boolean).sort();
+    let first=knownDates[0]||iso(new Date());
+    let last=knownDates.at(-1)||first;
+    if(last<first)last=first;
     first=addDays(first,-14);last=addDays(last,14);
-    const days=[];for(let cursor=first,guard=0;daysBetween(cursor,last)>=0&&guard<36600;cursor=addDays(cursor,1),guard++)days.push(cursor);
+    const days=[];for(let cursor=first;cursor<=last;cursor=addDays(cursor,1))days.push(cursor);
     const api=getCws(),current=api?.getState?.(),calendar=src.calendar||current?.settings?.calendar||{};
     const preferences=src.preferences||{ganttHighlightWeekends:current?.settings?.preferences?.ganttHighlightWeekends!==false};
     const nonWorkingDates=Array.isArray(src.nonWorkingDates)?src.nonWorkingDates:api?.calendar?.isNonWorkingDate&&current?days.filter(day=>api.calendar.isNonWorkingDate({...current,settings:{...current.settings,calendar}},day)):undefined;
-    return {...src,printCompanyId:companyBranding().id,rows,calendar,preferences,nonWorkingDates,range:{start:first,end:days.at(-1)||last,days}};
+    return {...src,revision:src.revision||src.meta?.revision||null,printCompanyId:companyBranding().id,rows,calendar,preferences,nonWorkingDates,range:{start:first,end:days.at(-1)||last,days}};
   }
 
   const text=(x,y,value,size=2,weight=700,anchor="middle",extra="")=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" ${extra}>${esc(value)}</text>`;
@@ -177,6 +180,9 @@
     labelWidths.set(key,width);return width;
   }
   function fitPrintLabel(value,available,size,weight=600){
+    // SVG ink can extend beyond the canvas advance width, especially for the
+    // final glyph or ellipsis. Keep a small font-relative margin inside the cell.
+    available=Math.max(0,available-size*.2);
     const full=clean(value),width=printTextWidth(full,size,weight);
     if(width<=available)return {value:full,width};
     if(available<printTextWidth('…',size,weight))return {value:'',width:0};
@@ -185,12 +191,53 @@
     const shown=full.slice(0,low).trimEnd()+'…';return {value:shown,width:printTextWidth(shown,size,weight)};
   }
 
+  function printTypography(data){
+    const [width,height]=PAPER_SIZE[data.printSettings?.paper]||PAPER_SIZE.A3;
+    // Keep headings physically readable; the table uses the entire remaining
+    // height and may shrink further so every source row stays on this one sheet.
+    const scale=Math.max(420/width,297/height);
+    return {readable:true,scale,font:size=>Math.max(2.5,size)*scale};
+  }
+
   function calendarSvg(data,x,y,width){
     const days=data.range.days,dayWidth=width/days.length,segments=kind=>{
-      const out=[];days.forEach(day=>{const d=date(day),wk=isoWeek(day),key=kind==="month"?`${d.getUTCFullYear()}-${d.getUTCMonth()}`:`${isoWeekYear(day)}-${wk}`,label=kind==="month"?`${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`:`W${String(wk).padStart(2,"0")}`;const last=out.at(-1);if(last?.key===key)last.count++;else out.push({key,label,count:1});});return out;
+      const out=[];days.forEach(day=>{const d=date(day),wk=isoWeek(day),key=kind==="month"?`${d.getUTCFullYear()}-${d.getUTCMonth()}`:`${isoWeekYear(day)}-${wk}`,label=kind==="month"?`${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`:`W${String(wk).padStart(2,"0")}`;const last=out.at(-1);if(last?.key===key)last.count++;else out.push({key,label,start:day,count:1});});return out;
     };
+    const typography=printTypography(data);
+    if(typography.readable){
+      const font=typography.font(2.5),scale=data.printSettings?.scale||"week",dayNames=["Zo","Ma","Di","Wo","Do","Vr","Za"];
+      const label=(cx,cy,value,available,kind,alternative="")=>{
+        const shown=printTextWidth(value,font,750)<=available?value:alternative&&printTextWidth(alternative,font,750)<=available?alternative:"";
+        return shown?text(cx,cy,shown,font,750,"middle",`data-print-calendar="${kind}"`):"";
+      };
+      let out="",xx=x;
+      segments("month").forEach(seg=>{
+        const w=seg.count*dayWidth,d=date(seg.start),name=MONTHS[d.getUTCMonth()],year=String(d.getUTCFullYear());
+        out+=rect(xx,y,w,scale==="month"?24:7);
+        if(scale==="month")out+=label(xx+w/2,y+7,name,w-1,"month",name.slice(0,3))+label(xx+w/2,y+17,year,w-1,"year");
+        else out+=label(xx+w/2,y+3.5,seg.label,w-1,"month",name.slice(0,3)+" "+year);
+        xx+=w;
+      });
+      if(scale==="month")return out;
+      xx=x;segments("week").forEach(seg=>{
+        const w=seg.count*dayWidth;
+        out+=rect(xx,y+7,w,scale==="day"?6:17,"#f3f6fa","#667b90",.18)+label(xx+w/2,y+(scale==="day"?10:12),seg.label,w-1,"week");
+        if(scale==="week")out+=label(xx+w/2,y+19,nl(seg.start).slice(0,5),w-1,"week-start");
+        xx+=w;
+      });
+      if(scale==="day")days.forEach((day,index)=>{
+        const d=date(day),cx=x+index*dayWidth,fill=dayFill(data,day);
+        out+=rect(cx,y+13,dayWidth,5.5,fill,"#95a4b5",.07)+rect(cx,y+18.5,dayWidth,5.5,fill,"#95a4b5",.07)
+          +label(cx+dayWidth/2,y+15.75,pad(d.getUTCDate()),dayWidth-1,"day")+label(cx+dayWidth/2,y+21.25,dayNames[d.getUTCDay()],dayWidth-1,"weekday");
+      });
+      return out;
+    }
     let out="",xx=x;
     segments("month").forEach(seg=>{const w=seg.count*dayWidth;out+=rect(xx,y,w,5)+text(xx+w/2,y+2.5,seg.label,Math.min(1.45,w/Math.max(3,seg.label.length)*1.5),850);xx+=w;});
+    if(data.printSettings?.scale==="month"){
+      xx=x;segments("week").forEach(seg=>{const w=seg.count*dayWidth;out+=rect(xx,y+5,w,13,"#f3f6fa","#667b90",.18)+text(xx+w/2,y+11.5,seg.label,Math.min(1.6,w/Math.max(2,seg.label.length)),750);xx+=w;});
+      return out;
+    }
     const dayNames=["Zo","Ma","Di","Wo","Do","Vr","Za"],step=Math.max(1,Math.ceil(.72/Math.max(dayWidth,.01)));
     days.forEach((day,index)=>{const d=date(day),cx=x+index*dayWidth,fill=dayFill(data,day),font=clamp(dayWidth*.55,.4,.85);out+=rect(cx,y+5,dayWidth,4,fill,"#95a4b5",.07)+rect(cx,y+9,dayWidth,4,fill,"#95a4b5",.07);if(index%step===0||d.getUTCDate()===1)out+=text(cx+dayWidth/2,y+7,pad(d.getUTCDate()),font,650)+text(cx+dayWidth/2,y+11,dayNames[d.getUTCDay()],font*.9,550);});
     xx=x;segments("week").forEach(seg=>{const w=seg.count*dayWidth;out+=rect(xx,y+13,w,5,"#fff","#667b90",.18)+text(xx+w/2,y+15.5,seg.label,Math.min(1.1,w/Math.max(2,seg.label.length)),750);xx+=w;});
@@ -199,28 +246,39 @@
 
   function renderSvg(data,logoDataUrl=""){
     const branding=printBranding(data);logoDataUrl=safeRasterData(logoDataUrl);
-    const W=420,H=297,m=4,headerH=24,calendarH=18,calendarY=m+headerH,leftW=142,chartX=m+leftW,chartW=W-2*m-leftW;
+    const {readable,scale:fontScale,font}=printTypography(data);
+    const W=420,H=297,m=4,headerH=24,calendarH=readable?24:18,calendarY=m+headerH,leftW=142,chartX=m+leftW,chartW=W-2*m-leftW;
     const legendRows=[],seen=new Set();
     data.rows.forEach(row=>{if(isSummary(row))return;const key=`${row.dept}|${row.color}`;if(!seen.has(key)){seen.add(key);legendRows.push(row);}});
-    const legendH=10+Math.ceil(Math.max(1,legendRows.length)/5)*5,visibleRows=data.rows.length+1;
-    const rowH=Math.min(6.4,Math.max(1.25,(H-m-(calendarY+calendarH)-calendarH-1-legendH)/Math.max(visibleRows,1)));
+    const legendLines=Math.max(1,Math.ceil(legendRows.length/5));
+    const legendH=Math.min(42,(9+legendLines*5)*fontScale),legendTitleH=Math.min(7*fontScale,legendH/3);
+    const legendRowH=(legendH-legendTitleH-1)/legendLines,legendFs=Math.min(font(2.5),legendRowH*.55),visibleRows=data.rows.length+1;
+    const rowH=(H-m-(calendarY+calendarH)-calendarH-1-legendH)/visibleRows;
     const bodyY=calendarY+calendarH,bodyH=visibleRows*rowH,bottomCalendarY=bodyY+bodyH,legendY=bottomCalendarY+calendarH+1,dayWidth=chartW/data.range.days.length;
     const cols=[10,50,28,41,13],colX=[m,m+10,m+60,m+88,m+129],barNodes=[],labelObstacles=[];
-    const routeGap=Math.min(1.6,rowH*.25),labelGap=routeGap+.8;
-    let out=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="420mm" height="297mm" viewBox="0 0 420 297">${rect(m,m,W-2*m,H-2*m,"#fff","#000",.45)}`;
+    const routeGap=Math.min(1.6*fontScale,rowH*.25),labelGap=routeGap+Math.min(.8*fontScale,rowH*.15),rowStroke=Math.min(.1,rowH*.05);
+    let out=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="420mm" height="297mm" viewBox="0 0 420 297" data-print-layout="single" data-row-count="${data.rows.length}" data-range-start="${data.range.start}" data-range-end="${data.range.end}">${rect(m,m,W-2*m,H-2*m,"#fff","#000",.45)}`;
     out+=rect(m,m,82,headerH,"#fff","#000",.18);
     if(logoDataUrl){const href=esc(logoDataUrl);out+=`<image href="${href}" xlink:href="${href}" x="${m+6}" y="${m+3.2}" width="70" height="${branding.internal?17.5:14.5}" preserveAspectRatio="xMidYMid meet" aria-label="${esc(branding.name)}"/>`;}
-    if(!logoDataUrl||!branding.internal)out+=text(m+41,m+(logoDataUrl?21:12),shorten(branding.name,48),logoDataUrl?2:2.6,800);
-    out+=text(W/2,m+7.5,shorten(projectTitle(data.project),80),3.3,900)+text(W/2,m+13,`Opdrachtg.: ${shorten(projectClient(data.project),55)}`,2.15,800)+text(W/2,m+18,`Bouwplanning ${nl(data.range.start)} t/m ${nl(data.range.end)} · ${data.revision?.revNo||"Live"}`,1.65,700);
+    if(!logoDataUrl||!branding.internal)out+=text(m+41,m+(logoDataUrl?21:12),readable?fitPrintLabel(branding.name,78,font(logoDataUrl?2:2.6),800).value:shorten(branding.name,48),font(logoDataUrl?2:2.6),800);
+    const versionLabel=data.revision?`Revisie ${data.revision.revNo||""}`:data.meta?.generatedFromPreview?"Voorbeeld · niet opgeslagen":"Live";
+    out+=text(W/2,m+7.5,readable?fitPrintLabel(projectTitle(data.project),244,font(3.3),900).value:shorten(projectTitle(data.project),80),font(3.3),900)+text(W/2,m+13,readable?fitPrintLabel(`Opdrachtg.: ${projectClient(data.project)}`,244,font(2.15),800).value:`Opdrachtg.: ${shorten(projectClient(data.project),55)}`,font(2.15),800)+text(W/2,m+18,`Bouwplanning ${nl(data.range.start)} t/m ${nl(data.range.end)} · ${versionLabel}`,font(1.65),700);
+    if(data.pageCount>1)out+=text(W-m-3,m+22,`Blad ${data.pageNumber} / ${data.pageCount} · regels ${data.rowStart+1}–${data.rowStart+data.rows.length} van ${data.totalRows}`,font(1.4),700,"end");
     out+=rect(m,calendarY,leftW,calendarH)+calendarSvg(data,chartX,calendarY,chartW);cols.forEach((w,index)=>out+=rect(colX[index],calendarY,w,calendarH));
-    [[m+5,"Regel"],[m+35,"Naam"],[m+74,"Bouwkundig"],[m+108.5,"Resource"],[m+135.5,"Dagen"]].forEach(item=>out+=text(item[0],calendarY+calendarH-1.8,item[1],1.5,900));
+    [[m+5,"Regel"],[m+35,"Naam"],[m+74,"Bouwkundig"],[m+108.5,"Resource"],[m+135.5,"Dagen"]].forEach((item,index)=>out+=text(item[0],calendarY+calendarH-(readable?font(2.5):1.8),readable?fitPrintLabel(item[1],cols[index]-.8,font(1.5),900).value:item[1],font(1.5),900,"middle",'data-print-header="1"'));
     for(let index=0;index<visibleRows;index++){
-      const row=data.rows[index],y=bodyY+index*rowH,fill=row&&isSummary(row)?"#63cfc9":index%2?"#f0f0f0":"#fff";cols.forEach((w,col)=>out+=rect(colX[col],y,w,rowH,fill,"#555",.1));
-      if(row){const taskFs=clamp(rowH*.3,.9,1.85),cellFs=clamp(rowH*.27,.8,1.55);out+=text(m+5,y+rowH/2,row.no,taskFs,900)+text(m+12+clamp(Number(row.level||0)*2,0,8),y+rowH/2,shorten(row.name,44),taskFs,isSummary(row)?900:700,"start")+text(m+62,y+rowH/2,shorten(row.dept,23),cellFs,700,"start")+text(m+90,y+rowH/2,shorten(row.resource,33),cellFs,700,"start")+text(m+135.5,y+rowH/2,row.durationText,cellFs,700);}
+      const row=data.rows[index],y=bodyY+index*rowH,fill=row&&isSummary(row)?"#63cfc9":index%2?"#f0f0f0":"#fff";cols.forEach((w,col)=>out+=rect(colX[col],y,w,rowH,fill,"#555",rowStroke));
+      if(row){
+        const taskFs=Math.min(font(2.7),rowH*.58),cellFs=Math.min(font(2.5),rowH*.55),indent=clamp(Number(row.level||0)*2,0,8);
+        const cell=(kind,x,value,available,size,weight=700,anchor="start")=>text(x,y+rowH/2,readable?fitPrintLabel(value,available,size,weight).value:value,size,weight,anchor,`data-print-cell="${kind}" data-full-text="${esc(value)}" data-cell-width="${available}"`);
+        out+=cell("number",m+5,row.no,8,taskFs,900,"middle")+cell("name",m+12+indent,readable?row.name:shorten(row.name,44),46-indent,taskFs,isSummary(row)?900:700)
+          +cell("department",m+62,readable?row.dept:shorten(row.dept,23),24,cellFs)+cell("resource",m+90,readable?row.resource:shorten(row.resource,33),37,cellFs)+cell("duration",m+135.5,row.durationText,11,cellFs,700,"middle");
+      }
     }
     data.range.days.forEach((day,index)=>{const d=date(day),x=chartX+index*dayWidth;if(dayFill(data,day)!=="#fff")out+=rect(x,bodyY,dayWidth,bodyH,dayFill(data,day),"none",0,`data-date="${day}" data-nonworking="${isNonWork(data,day)}"`);out+=line(x,bodyY,x,bottomCalendarY,d.getUTCDate()===1?.45:d.getUTCDay()===1?.3:.075,d.getUTCDate()===1||d.getUTCDay()===1?"#657b91":"#9aaaba");});
-    for(let index=0;index<=visibleRows;index++)out+=line(chartX,bodyY+index*rowH,chartX+chartW,bodyY+index*rowH,.07,"#777");
-    const today=iso(new Date());if(today&&daysBetween(data.range.start,today)>=0&&daysBetween(today,data.range.end)>=0){const x=chartX+daysBetween(data.range.start,today)*dayWidth;out+=line(x,calendarY,x,bottomCalendarY,.45,"#dc2626")+text(x+1,calendarY+2,"Vandaag",1.05,900,"start",`fill="#dc2626"`);}
+    for(let index=0;index<=visibleRows;index++)out+=line(chartX,bodyY+index*rowH,chartX+chartW,bodyY+index*rowH,Math.min(.07,rowH*.04),"#777");
+    const today=iso(new Date()),hasToday=today&&daysBetween(data.range.start,today)>=0&&daysBetween(today,data.range.end)>=0;
+    if(hasToday){const x=chartX+daysBetween(data.range.start,today)*dayWidth;out+=line(x,calendarY,x,bottomCalendarY,.45,"#dc2626");if(!readable)out+=text(x+1,calendarY+2,"Vandaag",1.05,900,"start",`fill="#dc2626"`);}
     const appendLabel=(kind,row,value,x,y,available,size,anchor='start')=>{
       const fitted=fitPrintLabel(value,Math.max(0,available),size);if(!fitted.value)return 0;
       out+=text(x,y,fitted.value,size,600,anchor,`fill="#142b44" data-label-${kind}="1" data-row-id="${esc(row.id)}" data-full-label="${esc(clean(value))}"`);
@@ -229,55 +287,100 @@
       return fitted.width;
     };
     data.rows.forEach((row,index)=>{
+      const y=bodyY+index*rowH;
+      if(row.baselineStart&&row.baselineEnd&&row.baselineEnd>=data.range.start&&row.baselineStart<=data.range.end){const bs=row.baselineStart<data.range.start?data.range.start:row.baselineStart,be=row.baselineEnd>data.range.end?data.range.end:row.baselineEnd,bx=chartX+daysBetween(data.range.start,bs)*dayWidth,bw=(daysBetween(bs,be)+1)*dayWidth,bh=Math.min(.45,rowH*.1);out+=rect(bx,y+rowH-bh-Math.min(.15,rowH*.03),bw,bh,"#9caaba","none",0,`data-baseline="${esc(row.id)}"`);}
       if(!row.start||!row.end)return;
-      const startIndex=clamp(daysBetween(data.range.start,row.start),0,data.range.days.length-1),endIndex=clamp(daysBetween(data.range.start,row.end),0,data.range.days.length-1),x=chartX+startIndex*dayWidth,width=Math.max(dayWidth,(endIndex-startIndex+1)*dayWidth),y=bodyY+index*rowH;
+      if(row.end<data.range.start||row.start>data.range.end)return;
+      const startIndex=clamp(daysBetween(data.range.start,row.start),0,data.range.days.length-1),endIndex=clamp(daysBetween(data.range.start,row.end),0,data.range.days.length-1),x=chartX+startIndex*dayWidth,width=Math.max(dayWidth,(endIndex-startIndex+1)*dayWidth);
       if(isSummary(row)){
-        const cy=y+rowH/2,fs=clamp(rowH*.18,.55,1.15);
-        barNodes.push({id:row.id,left:x,right:x+width,top:cy-.4,bottom:cy+.4,centerY:cy});
-        out+=line(x,cy,x+width,cy,.8,"#455f78")+line(x,cy,x,y+rowH*.8,.5,"#455f78")+line(x+width,cy,x+width,y+rowH*.8,.5,"#455f78");
+        const cy=y+rowH*.3,fs=Math.min(font(2.5),rowH*.28),stroke=Math.min(.8,rowH*.12);
+        barNodes.push({id:row.id,left:x,right:x+width,top:cy-stroke/2,bottom:cy+stroke/2,centerY:cy});
+        out+=line(x,cy,x+width,cy,stroke,"#455f78")+line(x,cy,x,y+rowH*.8,stroke*.625,"#455f78")+line(x+width,cy,x+width,y+rowH*.8,stroke*.625,"#455f78");
         appendLabel('before',row,row.labels?.before,x-labelGap,cy,x-chartX-labelGap,fs,'end');
-        appendLabel('summary',row,row.labels?.inside,x+.6,y+rowH*.83,chartX+chartW-x-.6,fs);
+        appendLabel('summary',row,row.labels?.inside,x+.6,y+rowH-fs*.8-Math.min(.15*fontScale,rowH*.03),chartX+chartW-x-.6,fs);
         appendLabel('after',row,row.labels?.after,x+width+labelGap,cy,chartX+chartW-x-width-labelGap,fs);
         return;
       }
-      if(row.baselineStart&&row.baselineEnd){const bx=chartX+daysBetween(data.range.start,row.baselineStart)*dayWidth,bw=(daysBetween(row.baselineStart,row.baselineEnd)+1)*dayWidth;out+=rect(bx,y+rowH-.6,bw,.45,"#9caaba","none",0,`data-baseline="${esc(row.id)}"`);}
       if(row.milestone){
-        const cx=x+dayWidth/2,cy=y+rowH/2,size=Math.min(2,rowH*.35),fs=Math.min(1.2,rowH*.3);
+        const cx=x+dayWidth/2,cy=y+rowH/2,size=Math.min(2*fontScale,rowH*.35),fs=Math.min(font(2.5),rowH*.55);
         barNodes.push({id:row.id,left:cx-size,right:cx+size,top:cy-size,bottom:cy+size,centerY:cy});
-        out+=`<polygon data-milestone="${esc(row.id)}" points="${cx},${cy-size} ${cx+size},${cy} ${cx},${cy+size} ${cx-size},${cy}" fill="${esc(row.color)}" stroke="${row.critical?"#c54f51":"#142b44"}" stroke-width=".25"/>`;
+        out+=`<polygon data-milestone="${esc(row.id)}" points="${cx},${cy-size} ${cx+size},${cy} ${cx},${cy+size} ${cx-size},${cy}" fill="${esc(row.color)}" stroke="${row.critical?"#c54f51":"#142b44"}" stroke-width="${Math.min(.25,rowH*.06)}"/>`;
         appendLabel('before',row,row.labels?.before,cx-size-labelGap,cy,cx-size-labelGap-chartX,fs,'end');
         const nameX=cx+size+labelGap,nameW=appendLabel('milestone',row,row.name,nameX,cy,chartX+chartW-nameX,fs);
         const after=clean(row.labels?.after).split(' | ').filter(value=>value!==row.name).join(' | '),afterX=nameX+nameW+labelGap;
         appendLabel('after',row,after,afterX,cy,chartX+chartW-afterX,fs);
         return;
       }
-      const barH=Math.min(rowH*.65,4.2),barY=y+(rowH-barH)/2,labelFs=clamp(barH*.3,.65,1.15),before=clean(row.labels?.before),inside=clean(row.labels?.inside),after=clean(row.labels?.after);
+      const barH=Math.min(rowH*.65,5.2*fontScale),barY=y+(rowH-barH)/2,labelFs=Math.min(font(2.5),barH*.6),before=clean(row.labels?.before),inside=clean(row.labels?.inside),after=clean(row.labels?.after);
       barNodes.push({id:row.id,left:x,right:x+width,top:barY,bottom:barY+barH,centerY:barY+barH/2});
       appendLabel('before',row,before,x-labelGap,barY+barH/2,x-chartX-labelGap,labelFs,'end');
-      out+=`<rect x="${x}" y="${barY}" width="${width}" height="${barH}" rx=".45" fill="${esc(row.color)}" stroke="#000" stroke-width=".25"/>`;
-      if(row.critical)out+=line(x,barY,x+width,barY,.6,"#c54f51",`data-critical="${esc(row.id)}"`);
+      out+=`<rect data-task-bar="${esc(row.id)}" x="${x}" y="${barY}" width="${width}" height="${barH}" rx="${Math.min(.45,barH*.15)}" fill="${esc(row.color)}" stroke="#000" stroke-width="${Math.min(.25,rowH*.06)}"/>`;
+      if(row.critical)out+=line(x,barY,x+width,barY,Math.min(.6,rowH*.1),"#c54f51",`data-critical="${esc(row.id)}"`);
       if(inside&&width>1.2)out+=text(x+.6,barY+barH/2,fitPrintLabel(inside,width-1.2,labelFs,900).value,labelFs,900,"start",`fill="#fff" data-label-inside="1"`);
       appendLabel('after',row,after,x+width+labelGap,barY+barH/2,chartX+chartW-x-width-labelGap,labelFs);
     });
     if(data.meta?.showDeps){
       const routing=window.CWS_GanttDependencyRouting||window.parent?.CWS_GanttDependencyRouting;
-      const routes=routing?.route(barNodes,data.dependencies||[],{gap:routeGap,rowGap:rowH*.28,obstacles:labelObstacles})||[];
-      out+='<defs><marker id="print-dependency-arrow" markerWidth="1.5" markerHeight="1.5" refX="5" refY="3" viewBox="0 0 6 6" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 6 3 L 0 6 Z" fill="#9d4a45"/></marker></defs>';
+      // Route in larger coordinates for dense plans so the shared router's
+      // minimum clearance does not overpower the shrunken row spacing.
+      const routeScale=Math.max(1,2/rowH),scaled=node=>({...node,left:node.left*routeScale,right:node.right*routeScale,top:node.top*routeScale,bottom:node.bottom*routeScale,...(node.centerY==null?{}:{centerY:node.centerY*routeScale})});
+      const routes=routing?.route(barNodes.map(scaled),data.dependencies||[],{gap:routeGap*routeScale,rowGap:rowH*.28*routeScale,obstacles:labelObstacles.map(scaled)})||[];
+      const arrowSize=Math.min(1.5,rowH*.28);
+      out+=`<defs><marker id="print-dependency-arrow" markerWidth="${arrowSize}" markerHeight="${arrowSize}" refX="5" refY="3" viewBox="0 0 6 6" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 6 3 L 0 6 Z" fill="#9d4a45"/></marker></defs>`;
       for(const dependency of routes){
         if(!dependency.path)continue;
-        out+=`<path d="${esc(dependency.path)}" fill="none" stroke="#fff" stroke-width=".65" stroke-linejoin="round" stroke-linecap="round"/>`;
-        out+=`<path data-dependency="${esc(dependency.type)}" data-from="${esc(dependency.from)}" data-to="${esc(dependency.to)}" d="${esc(dependency.path)}" fill="none" stroke="#9d4a45" stroke-width=".25" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#print-dependency-arrow)"><title>${esc(dependency.type)} ${Number(dependency.lag)||0} d</title></path>`;
+        const path=routeScale===1?dependency.path:dependency.points.map((point,index)=>`${index?"L":"M"} ${point.x/routeScale} ${point.y/routeScale}`).join(" ");
+        out+=`<path d="${esc(path)}" fill="none" stroke="#fff" stroke-width="${Math.min(.65,rowH*.15)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+        out+=`<path data-dependency="${esc(dependency.type)}" data-from="${esc(dependency.from)}" data-to="${esc(dependency.to)}" d="${esc(path)}" fill="none" stroke="#9d4a45" stroke-width="${Math.min(.25,rowH*.06)}" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#print-dependency-arrow)"><title>${esc(dependency.type)} ${Number(dependency.lag)||0} d</title></path>`;
       }
     }
     out+=rect(m,bottomCalendarY,leftW,calendarH)+calendarSvg(data,chartX,bottomCalendarY,chartW);
-    out+=rect(m,legendY,W-2*m,legendH,"#fff","#000",.3)+text(m+3,legendY+5,"Legenda",1.55,900,"start");
-    legendRows.forEach((row,index)=>{const x=m+28+(index%5)*76,y=legendY+3+Math.floor(index/5)*5;out+=rect(x,y,10,2.3,row.color)+text(x+12,y+1.15,shorten(row.dept,26),1.25,700,"start");});
+    out+=rect(m,legendY,W-2*m,legendH,"#fff","#000",.3)+text(m+3,legendY+legendTitleH/2,"Legenda",Math.min(font(2.5),legendTitleH*.65),900,"start");
+    if(hasToday)out+=text(W-m-3,legendY+legendTitleH/2,"Vandaag",Math.min(font(2.5),legendTitleH*.65),900,"end",'fill="#dc2626"');
+    legendRows.forEach((row,index)=>{const x=m+3+(index%5)*81,y=legendY+legendTitleH+Math.floor(index/5)*legendRowH,swatchH=Math.min(2.3*fontScale,legendRowH*.6);out+=rect(x,y+(legendRowH-swatchH)/2,10,swatchH,row.color,"#000",Math.min(.15,swatchH*.1))+text(x+12,y+legendRowH/2,fitPrintLabel(row.dept,65,legendFs,700).value,legendFs,700,"start",`data-print-legend="1" data-full-text="${esc(row.dept)}"`);});
     return `${out}</svg>`;
   }
 
-  function buildHtml(data,logoDataUrl=""){
-    const name=fileName(data);
-    return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(name)}</title><style>@page{size:A3 landscape;margin:0}html,body{margin:0;width:420mm;height:297mm;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}svg{width:420mm;height:297mm;display:block}</style></head><body>${renderSvg(data,logoDataUrl)}</body></html>`;
+  function printPages(data,options={}){
+    // One physical page is the contract, including callers with old saved
+    // layout/maxRows options. Never partition rows, dates or dependencies.
+    const settings={paper:Object.hasOwn(PAPER_SIZE,options.paper)?options.paper:"A3",layout:"single",scale:PRINT_SCALES.includes(options.scale)?options.scale:"week"};
+    return [{...data,printSettings:settings,pageNumber:1,pageCount:1,rowStart:0,totalRows:data.rows.length}];
+  }
+  function buildHtml(data,logoDataUrl="",options={}){
+    const name=fileName(data),page=printPages(data,options)[0],paper=page.printSettings.paper;
+    const [width,height]=PAPER_SIZE[paper];
+    return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(name)}</title><style>@page{size:${width}mm ${height}mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.gantt-print-page{width:${width}mm;height:${height}mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid}.gantt-print-page svg{width:100%;height:100%;display:block}@media screen{body{background:#e8eef5}.gantt-print-page{background:white;margin:0 auto;max-width:100%;height:auto}.gantt-print-page svg{height:auto}}</style></head><body data-cws-print-kind="gantt" data-pages="1" data-dependency-register="0"><section class="gantt-print-page" data-page="1">${renderSvg(page,logoDataUrl)}</section></body></html>`;
+  }
+
+  function resetLegacyPagePreference(){
+    try{
+      const key=`cws.print.r07.${companyBranding().id||"local"}.gantt`,saved=JSON.parse(window.localStorage.getItem(key)||"null");
+      if(saved&&saved.layout!=="single")window.localStorage.setItem(key,JSON.stringify({...saved,layout:"single"}));
+    }catch(_){}
+  }
+
+  async function showPrintPreview(){
+    const helper=window.CWS_UI||window.UI;
+    if(!helper?.openPrintPreview)return printCurrentProject();
+    const initial=prepareModel(),wholeProject=prepareModel({scope:"all"}),version=initial.revision?`Revisie ${initial.revision.revNo||""}`:initial.meta?.generatedFromPreview?"Voorbeeld · nog niet opgeslagen":"Live planning";
+    const scale=PRINT_SCALES.includes(initial.meta?.zoom)?initial.meta.zoom:"week";
+    resetLegacyPagePreference();
+    return helper.openPrintPreview({
+      key:"gantt",title:"Gantt · afdrukken",description:`${projectTitle(initial.project)} · ${version}. De planning past op één pagina, met precies 14 kalenderdagen vóór en ná de taken.`,outputId:"cwsGanttPrintFrame",
+      defaults:{scope:"current",paper:"A3",layout:"single",scale},
+      fields:[
+        {key:"scope",label:"Inhoud",persist:false,options:[{value:"current",label:"Huidige afdelings- en resourcefilters"},{value:"all",label:"Hele projectplanning"}]},
+        {key:"paper",label:"Papier · liggend",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
+        {key:"layout",label:"Verdeling",persist:false,options:[{value:"single",label:"Altijd één pagina"}]},
+        {key:"scale",label:"Tijdschaal",options:[{value:"day",label:"Dag"},{value:"week",label:"Week"},{value:"month",label:"Maand"}]}
+      ],
+      render:async options=>{
+        const data=options.scope==="all"?wholeProject:initial,logo=await resolveLogoDataUrl(data),html=buildHtml(data,logo,options);
+        window.__CWS_BWS_PRINT_LAST_HTML__=html;window.__CWS_BWS_PRINT_LAST_MODEL__=data;window.__CWS_BWS_PRINT_LAST_FILENAME__=fileName(data);
+        return {html,summary:`${data.rows.length} regels · 1 planningsblad · ${options.paper} liggend · ${nl(data.range.start)} t/m ${nl(data.range.end)}`};
+      }
+    });
   }
 
   async function waitForPrintAssets(doc){
@@ -307,9 +410,9 @@
     document.__CWS_GANTT_A3=MARKER;
     document.addEventListener("click",event=>{
       if(!isGanttPrintButton(event.target,document))return;
-      event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();void printCurrentProject();
+      event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();void showPrintPreview().catch(error=>(window.CWS_UI||window.UI)?.toast?.(error.message));
     },true);
-    window.CWS_BWS_A3_PRINT={marker:MARKER,version:VERSION,printCurrentProject,buildPrintModel:prepareModel,buildPrintHtml:data=>buildHtml(data,cachedLogoFor(data)),resolveLogoDataUrl,isGanttDocument};
+    window.CWS_BWS_A3_PRINT={marker:MARKER,version:VERSION,printCurrentProject,showPrintPreview,buildPrintModel:prepareModel,buildPrintHtml:(data,options)=>buildHtml(data,cachedLogoFor(data),options),printPages,resolveLogoDataUrl,isGanttDocument};
     return true;
   }
 

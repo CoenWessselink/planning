@@ -41,7 +41,7 @@ test('R06 report preview and CSV use canonical budget hours without a Gantt plan
   await expect(f.locator('#previewRows tr')).toHaveCount(1);
   await expect(f.locator('#previewRows tr td')).toHaveText(['R06-002 · Budget zonder Gantt','In te plannen','80.0','0.0']);
   const csv=await download(page,f.locator('#exportBtn'));expect(csv).toContain('80.0');expect(csv).not.toContain('Toekomst 2027');
-  await f.locator('#printBtn').click();const print=f.locator('iframe[aria-hidden="true"]').last();await expect(print).toBeAttached();
+  await f.locator('#printBtn').click();await expect(f.locator('#cwsPrintDialog')).toBeVisible();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();await f.locator('#cwsPrintConfirm').click();const print=f.locator('iframe[aria-hidden="true"]').last();await expect(print).toBeAttached();
   expect(await print.evaluate(el=>el.contentDocument.body.innerText)).toContain('80.0');
 });
 

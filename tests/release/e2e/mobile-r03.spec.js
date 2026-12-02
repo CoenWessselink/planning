@@ -79,7 +79,13 @@ test("mobiele capaciteitskaarten delen filters, WHY, matrix en CSV met desktop",
   await expect(f.locator(".cap-mobile-card")).toHaveCount(1);await expect(f.locator(".cap-mobile-card")).toHaveAttribute("data-needed","20");
   await f.locator('[data-mobile-why="Productie"]').click();await expect(f.locator("#whyTotal")).toHaveText("20 u");await expect(f.locator("#modalBody")).toContainText("Fabricage van staal");await expect(f.locator("#modalBody")).not.toContainText("Werkvoorbereiding");await f.locator("#modalClose").click();
   const before=await page.evaluate(()=>JSON.stringify(CWS.getState().capacity));
-  await f.locator('[data-mobile-dept-menu="Productie"]').click();await f.locator("#contextMenu button").filter({hasText:"Capaciteit per dag"}).click();await expect(f.locator("[data-cap-hours]")).toHaveCount(7);await f.locator("#modalCancel").click();expect(await page.evaluate(()=>JSON.stringify(CWS.getState().capacity))).toBe(before);
+  await f.locator('[data-mobile-dept-menu="Productie"]').click();
+  await f.getByRole("menuitem",{name:"Beschikbare uren wijzigen",exact:true}).click();
+  await expect(f.locator("#modalTitle")).toHaveText("Dagbeschikbaarheid · Productie");
+  await expect(f.locator("[data-cap-hours]")).toHaveCount(7);
+  await f.locator('[data-cap-hours="2026-11-30"]').fill("0");
+  await f.locator("#modalCancel").click();await expect(f.locator("#modalBack")).toBeHidden();
+  expect(await page.evaluate(()=>JSON.stringify(CWS.getState().capacity))).toBe(before);
   await f.locator("#capMobileMore>summary").click();await f.locator("#capMobileMatrix").click();await expect(f.locator("#matrixWrap")).toBeVisible();await expect(f.locator("#capMobileCards")).toBeHidden();
   await f.locator("#capMobileMore>summary").click();const pending=page.waitForEvent("download");await f.locator("#capMobileCsv").click();const download=await pending,csv=await readFile(await download.path(),"utf8");expect(csv).toContain("Totaal gepland");expect(csv).toContain("20");expect(download.suggestedFilename()).toContain("Ingepland_Productie");
 });

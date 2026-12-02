@@ -25,6 +25,34 @@ test('only a real live phase promotes a new project; task rows, previews and rev
   for(const model of invalidModels){const state=fixture();state.ganttV2.byProject.P=clone(model);assert.equal(M.statusFor(state,'P'),'In te plannen');}
   const state=fixture();state.ganttV2.byProject.P.rows=[clone(phase)];M.normalize(state);assert.equal(state.projects.byId.P.status,'Ingepland');
 });
+test('a stale preview flag cannot hide saved phases with an explicit live task schedule',()=>{
+  // Regression shape from a persisted legacy model: the old preview flag
+  // survived real date edits, including an explicitRange on each task.
+  const state=fixture();state.projects.byId.P.status='In te plannen';
+  state.ganttV2.byProject.P={rows:[clone(phase),clone(task)],sched:{T1:{start:'2026-11-23',end:'2026-11-27',workdays:5,explicitRange:true}},_previewOnly:true,revisions:[{id:'OLD',snapshot:{rows:[clone(phase)],_previewOnly:true}}]};
+  const before=JSON.stringify(state);
+  assert.equal(M.statusFor(state,'P'),'Ingepland');
+  assert.equal(M.matchesTab(state,'P','Ingepland'),true);assert.equal(M.matchesTab(state,'P','In te plannen'),false);
+  assert.deepEqual([...M.manualOptions(state,'P')],['Ingepland','Gereed']);
+  assert.equal(JSON.stringify(state),before,'status/filter reads must not materialize or save a model');
+  assert.deepEqual([...M.normalize(state)],['P']);
+  const expected=JSON.parse(before);expected.projects.byId.P.status='Ingepland';assert.deepEqual(state,expected,'normalization changes only project status');
+  state.projects.byId.P.status='Gereed';M.normalize(state);assert.equal(state.projects.byId.P.status,'Gereed');
+});
+test('preview dates without an explicit live task range, malformed ranges and orphan schedule keys stay pending',()=>{
+  const ranges=[undefined,{start:'2026-11-23',end:'2026-11-27'},
+    {start:'2026-11-23',end:'2026-11-27',explicitRange:'true'},
+    {start:'2026-11-27',end:'2026-11-23',explicitRange:true},
+    {start:'2026-02-30',end:'2026-03-02',explicitRange:true},
+    {start:'2026-11-23',explicitRange:true}];
+  for(const range of ranges){
+    const state=fixture();state.ganttV2.byProject.P={rows:[clone(phase),clone(task)],_previewOnly:true,sched:{T1:range}};
+    assert.equal(M.statusFor(state,'P'),'In te plannen');
+  }
+  const state=fixture();state.ganttV2.byProject.P={rows:[clone(phase)],_previewOnly:true,sched:{T1:{start:'2026-11-23',end:'2026-11-27',explicitRange:true}}};
+  assert.equal(M.statusFor(state,'P'),'In te plannen');
+  state.ganttV2.byProject.P.rows=[clone(task)];assert.equal(M.statusFor(state,'P'),'In te plannen','a scheduled preview task does not replace a real phase');
+});
 test('legacy actual phases count, but an Excel task template and an explicit empty live model do not',()=>{
   const state=fixture();delete state.ganttV2.byProject.P;state.tasks.byProject.P={phases:[{id:'Legacy',tasks:[task]}]};
   assert.equal(M.statusFor(state,'P'),'Ingepland');state.tasks.byProject.P.source='excel-import';assert.equal(M.statusFor(state,'P'),'In te plannen');

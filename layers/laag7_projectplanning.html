@@ -2,16 +2,16 @@
 <html lang="nl">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Projectplanning</title><link rel="stylesheet" href="../css/theme.css?v=20261201-r06">
+  <title>Projectplanning</title><link rel="stylesheet" href="../css/theme.css?v=20261202-r07b">
   <style>
     body{padding:14px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.content{padding:14px}
     .tablewrap{overflow:auto;border:1px solid var(--border);border-radius:8px}table{width:100%;border-collapse:collapse}
     th,td{padding:9px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}th{position:sticky;top:0;background:#f8fafc}
     td[contenteditable=true]:focus{outline:2px solid #2f6fbd;background:#eff6ff}.danger{color:#b91c1c}
   </style>
-<link rel="stylesheet" href="../css/r02.css?v=20261201-r06">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261201-r06">
-<script src="../js/core/company_frame.js?v=20261201-r06"></script>
+<link rel="stylesheet" href="../css/r02.css?v=20261202-r07b">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r07b">
+<script src="../js/core/company_frame.js?v=20261202-r07b"></script>
 </head>
 <body class="r02-workflow">
   <div class="panel">
@@ -29,11 +29,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r06"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r07b"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201-r06"></script>
-<script src="../js/core/interactive_planning.js?v=20261201-r06"></script>
+<script src="../js/core/ui.js?v=20261202-r07b"></script>
+<script src="../js/core/interactive_planning.js?v=20261202-r07b"></script>
   <script>
     const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
     const canEdit=()=>CWS_InteractivePlanning.canEditGeneral();

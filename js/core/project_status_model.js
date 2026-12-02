@@ -13,13 +13,29 @@
   const isComplete=value=>token(value)===token(DONE);
   const projectOf=(state,id)=>state?.projects?.byId?.[String(id)];
   const validPhase=row=>row&&typeof row==="object"&&text(row.id)!==""&&["summary","phase"].includes(token(row.type));
+  const validDate=value=>{
+    const iso=text(value);if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return false;
+    const date=new Date(iso+"T00:00:00Z");
+    return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===iso;
+  };
+  function hasSavedTaskRange(model){
+    // Older saves could retain _previewOnly after editing a real planning.
+    // A generated preview has dates too, so require an explicit saved range
+    // attached to an actual task, rather than a loose schedule or revision.
+    return model.rows.some(row=>{
+      if(!row||token(row.type)!=="task"||text(row.id)==="")return false;
+      const sc=model.sched?.[row.id];
+      return sc?.explicitRange===true&&validDate(sc.start)&&validDate(sc.end)&&sc.start<=sc.end;
+    });
+  }
 
   function hasPlannedPhases(state,id){
     const model=state?.ganttV2?.byProject?.[String(id)];
     // An explicitly empty live model takes precedence over old task packs. A
     // template, rendered preview or saved revision is never a live phase.
     if(model&&typeof model==="object"){
-      return model._previewOnly!==true&&Array.isArray(model.rows)&&model.rows.some(validPhase);
+      return Array.isArray(model.rows)&&model.rows.some(validPhase)&&
+        (model._previewOnly!==true||hasSavedTaskRange(model));
     }
     const pack=state?.tasks?.byProject?.[String(id)];
     if(pack?.source==="excel-import")return false;

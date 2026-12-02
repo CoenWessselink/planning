@@ -16,6 +16,9 @@ const MARKER = "cws-gantt-save-v2-atomic-cas";
 
 function cleanRevisionSnapshots(model) {
   const clean = model && typeof model === "object" && !Array.isArray(model) ? JSON.parse(JSON.stringify(model)) : {};
+  // Posting a live Gantt model is an explicit save. The temporary renderer
+  // flag must not suppress its project status after persistence.
+  delete clean._previewOnly;
   clean.rows = Array.isArray(clean.rows) ? clean.rows : [];
   clean.sched = clean.sched && typeof clean.sched === "object" && !Array.isArray(clean.sched) ? clean.sched : {};
   clean.revisions = Array.isArray(clean.revisions) ? clean.revisions.map(revision => {

@@ -73,20 +73,33 @@ const UI = (() => {
     return { companyName, logo };
   };
 
+  let printWorkflowLoading;
+  const openPrintPreview = async config => {
+    let companyId = "local";
+    try {companyId = String((window.CWSCompany || window.parent?.CWSCompany)?.get?.()?.companyId || "local");} catch (_) {}
+    if (!window.CWS_PrintWorkflow) {
+      printWorkflowLoading ||= new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = new URL("print-workflow.js?v=20261202-r07b", uiScriptUrl || new URL("/js/core/ui.js", location.origin)).href;
+        script.onload = resolve;
+        script.onerror = () => {printWorkflowLoading = null; reject(new Error("Afdrukmodule kon niet laden. Probeer opnieuw."));};
+        document.head.appendChild(script);
+      });
+      await printWorkflowLoading;
+    }
+    return window.CWS_PrintWorkflow.open({...config, companyId});
+  };
+
   const printA3 = (title, subtitle, html, options = {}) => {
     const { companyName, logo } = companyPrintInfo();
     const logoHtml = logo ? `<img class="print-logo" src="${escapeHtml(logo)}" alt="Bedrijfslogo">` : `<div class="print-logo-placeholder">${escapeHtml(companyName).slice(0,2).toUpperCase()}</div>`;
-    const paper = options.paper || "A3 landscape";
-    const pageSize=({"A0 landscape":"1189mm 841mm","A0 portrait":"841mm 1189mm","A1 landscape":"841mm 594mm","A1 portrait":"594mm 841mm"})[paper]||paper;
     const extraCss = options.extraCss || "";
     const printDate = new Date().toLocaleString("nl-NL");
-    const frame = document.createElement("iframe");
-    frame.setAttribute("aria-hidden", "true");
-    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
-    document.body.appendChild(frame);
-    const doc = frame.contentDocument || frame.contentWindow.document;
-    doc.open();
-    doc.write(`<!doctype html><html><head><meta charset="utf-8"/>
+    const defaultPaper = String(options.paper || "A3 landscape").split(" ");
+    const buildDocument = chosen => {
+      const paper = `${chosen.paper} ${chosen.orientation}`;
+      const pageSize=({"A0 landscape":"1189mm 841mm","A0 portrait":"841mm 1189mm","A1 landscape":"841mm 594mm","A1 portrait":"594mm 841mm","A2 landscape":"594mm 420mm","A2 portrait":"420mm 594mm"})[paper]||paper;
+      return `<!doctype html><html lang="nl"><head><meta charset="utf-8"/>
       <title>${escapeHtml(title)}</title>
       <style>
         @page { size: ${pageSize}; margin: 12mm; }
@@ -103,6 +116,7 @@ const UI = (() => {
         tr{ page-break-inside:avoid; page-break-after:auto;}
         th,td{ border:1px solid #dbe3ef; padding:5px 7px; text-align:left; vertical-align:top;}
         th{ background:#f8fafc; font-weight:900; color:#334155;}
+        thead{display:table-header-group}tfoot{display:table-footer-group}th,td{overflow-wrap:anywhere}
         .print-meta{font-size:10px;color:#64748b;margin-top:5px;}
         .status-badge,.health-badge,.task-state{display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;border-radius:999px;border:1px solid #dbe3ef;font-weight:800;font-size:10px;}
         .status-badge.gereed,.task-state.gereed{background:#dcfce7;border-color:#86efac;color:#166534;}
@@ -119,18 +133,19 @@ const UI = (() => {
       </style></head><body>
       <div class="hdr"><div><h1>${escapeHtml(title)}</h1><div class="sub"><b>${escapeHtml(companyName)}</b>${subtitle ? ` · ${escapeHtml(subtitle)}` : ""}</div><div class="print-meta">Afdruk: ${escapeHtml(printDate)}</div></div><div class="logo-wrap">${logoHtml}</div></div>
       ${html}
-    </body></html>`);
-    doc.close();
-    try{ CWS.audit?.('print_a3', { title, paper }); }catch(e){}
-    setTimeout(() => {
-      try{
-        frame.contentWindow.focus();
-        frame.contentWindow.print();
-      }catch(_error){
-        toast("Printvenster kon niet starten.");
-      }
-      setTimeout(() => frame.remove(), 30000);
-    }, 120);
+    </body></html>`;
+    };
+    const defaults = {paper:defaultPaper[0], orientation:defaultPaper[1] || "landscape"};
+    if (options.returnHtml) return buildDocument(defaults);
+    return openPrintPreview({
+      key:options.key || document.body.dataset.module || location.pathname,
+      title:`${title} · afdrukken`, description:subtitle || "Volledige lijst met de huidige filters.", defaults,
+      fields:[
+        {key:"paper",label:"Papierformaat",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
+        {key:"orientation",label:"Richting",options:[{value:"landscape",label:"Liggend"},{value:"portrait",label:"Staand"}]}
+      ],
+      render:buildDocument
+    }).catch(error=>toast(error.message));
   };
 
   // Cross-origin safe Apps Menu opener.
@@ -1034,7 +1049,7 @@ const UI = (() => {
     return api;
   };
 
-  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, printA3, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
+  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, printA3, openPrintPreview, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
 })();
 
 // Expose UI helpers globally for layer scripts

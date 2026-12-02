@@ -41,3 +41,19 @@ test('new project becomes planned only after saved Gantt phases; completion, und
   await f.locator('#tabs .tab').filter({hasText:/^Alle$/}).click();await expect(row(f)).toHaveCount(1);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await status(page)).toBe('Ingepland');
   expect(await page.evaluate(()=>CWS.getState().projects.byId.KEEP.name)).toBe('Bestaand actief');expect(await page.evaluate(()=>CWS.getState().projects.byId.DONE.status)).toBe('Gereed');expect(errors).toEqual([]);
 });
+
+test('explicit store saves materialize a detached preview and retain its planned status after reload',async({page})=>{
+  let f=await open(page);
+  const outcome=await page.evaluate(()=>{
+    const model={_previewOnly:true,rows:[{id:'KEEP-F1',name:'Engineering',type:'summary',level:0,department:'D'},{id:'KEEP-T1',name:'Werkelijk opgeslagen taak',type:'task',level:1,parent:'KEEP-F1',department:'D'}],sched:{'KEEP-T1':{start:'2026-12-01',end:'2026-12-02'}},revisions:[]};
+    const before=JSON.stringify(model),result=CWS.gantt.saveProjectGantt('KEEP',model,{action:'gantt_save'});
+    return {ok:result.ok,callerUnchanged:before===JSON.stringify(model),preview:CWS.getState().ganttV2.byProject.KEEP._previewOnly,status:CWS.getState().projects.byId.KEEP.status};
+  });
+  expect(outcome).toEqual({ok:true,callerUnchanged:true,preview:undefined,status:'Ingepland'});
+  await saved(page);
+  await f.locator('#tabs .tab').filter({hasText:/^Ingepland$/}).click();
+  await expect(f.locator('#rows tr[data-cws-row-key="KEEP"] select.select-badge')).toHaveValue('Ingepland');
+  await f.locator('#tabs .tab').filter({hasText:/^In te plannen$/}).click();await expect(f.locator('#rows tr[data-cws-row-key="KEEP"]')).toHaveCount(0);
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  expect(await page.evaluate(()=>({status:CWS.getState().projects.byId.KEEP.status,hasPreview:Object.hasOwn(CWS.getState().ganttV2.byProject.KEEP,'_previewOnly'),done:CWS.getState().projects.byId.DONE.status}))).toEqual({status:'Ingepland',hasPreview:false,done:'Gereed'});
+});

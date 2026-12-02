@@ -555,12 +555,22 @@
     ["touchend", "touchmove", "touchcancel"].forEach(type => node.addEventListener(type, clear, { passive:true }));
   }
   function printHtml(title, body, options = {}){
-    const iframe = document.createElement("iframe");
-    iframe.setAttribute("aria-hidden", "true");
-    iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
-    const paper = options.paper || "A4 portrait";
+    // Keep the content and report metadata chosen at opening. Changing paper
+    // settings must never read a newer planning, user or report selection.
+    const snapshot = {
+      title:String(title ?? ""), body:String(body ?? ""),
+      subtitle:String(options.subtitle || "CWS Planning"), extraCss:String(options.extraCss || ""),
+      author:String(cws()?.getCurrentUser?.()?.email || "CWS Planning"),
+      printedAt:new Date().toLocaleString("nl-NL")
+    };
+    const requestedPaper = String(options.paper || "A4 portrait").trim().split(/\s+/);
+    const defaults = {
+      paper:["A4","A3","A2","A1","A0"].includes(requestedPaper[0]) ? requestedPaper[0] : "A4",
+      orientation:requestedPaper[1] === "landscape" ? "landscape" : "portrait"
+    };
     const rawLogo = String(options.logo || "");
     const logo = (() => {
+      if (!rawLogo) return "";
       const api = cws();
       const safeData = api?.safeLogoDataUrl?.({ dataUrl:rawLogo, name:"print-logo" }) || "";
       if (safeData) return safeData;
@@ -569,8 +579,11 @@
         return parsed.origin === location.origin && !/^javascript:/i.test(parsed.protocol) ? parsed.href : "";
       } catch (_) { return ""; }
     })();
-    const docHtml = `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-      @page{size:${paper};margin:10mm}
+    const buildDocument = chosen => {
+      const paper = `${chosen.paper} ${chosen.orientation}`;
+      const pageSize = ({"A0 landscape":"1189mm 841mm","A0 portrait":"841mm 1189mm","A1 landscape":"841mm 594mm","A1 portrait":"594mm 841mm","A2 landscape":"594mm 420mm","A2 portrait":"420mm 594mm"})[paper] || paper;
+      return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(snapshot.title)}</title><style>
+      @page{size:${pageSize};margin:10mm}
       *{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
       body{font:11px Arial,Helvetica,sans-serif;color:#0f172a;background:#fff;margin:0}
       .print-page{border:1px solid #111;padding:10mm;min-height:100%}
@@ -584,18 +597,20 @@
       .cp-week{display:grid;grid-template-columns:32mm repeat(5,minmax(0,1fr));border-left:1px solid #bccbd9;border-top:1px solid #bccbd9}.cp-headcell,.cp-cell{border-right:1px solid #bccbd9;border-bottom:1px solid #bccbd9;padding:5px;min-height:12mm;break-inside:avoid}.cp-headcell{background:#edf2f8;font-weight:bold}.cp-task{display:block;background:#eaf2ff;border-left:3px solid var(--task-color,#176be8);padding:4px;margin:3px 0;font-size:8px}.cp-task strong,.cp-task span{display:block}.cp-week-print{table-layout:fixed;min-width:0!important}.cp-week-print th:first-child,.cp-week-print td:first-child{width:32mm}.cp-week-print thead{display:table-header-group}.cp-week-print tr{break-inside:avoid}.cp-week-print .cp-task{break-inside:avoid}.cp-empty-slot,.cp-scroll-hint{display:none}.cp-pill{padding:2px 6px;border-radius:8px;background:#eaf2ff}.cp-pill.red{background:#ffebeb;color:#ab3434}.cp-pill.orange{background:#fff3d9;color:#9b6500}
       .cp-card{margin:0 0 7mm;padding:0;break-inside:avoid}.cp-card-heading{display:flex;justify-content:space-between}.cp-card h2{font-size:14px;margin:3mm 0}.cp-department-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px}.cp-detail-list{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.cp-details dt{font-weight:bold}.cp-details dd{margin:0}
 
-    </style>${options.extraCss || ""}</head><body><div class="print-page"><header class="print-head"><div>${logo ? `<img class="print-logo" src="${esc(logo)}" alt="">` : ""}</div><div class="print-title"><h1>${esc(title)}</h1><div>${esc(options.subtitle || "CWS Planning")}</div></div><table class="print-meta"><tr><td>Datum</td><td>${new Date().toLocaleString("nl-NL")}</td></tr><tr><td>Auteur</td><td>${esc(cws()?.getCurrentUser?.()?.email || "CWS Planning")}</td></tr></table></header>${body}</div></body></html>`;
-    document.body.appendChild(iframe);
-    const doc = iframe.contentDocument || iframe.contentWindow.document;
-    doc.open();
-    doc.write(docHtml);
-    doc.close();
-    setTimeout(() => {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
-      setTimeout(() => iframe.remove(), 30000);
-    }, 120);
-    return iframe;
+    </style>${snapshot.extraCss}</head><body><div class="print-page"><header class="print-head"><div>${logo ? `<img class="print-logo" src="${esc(logo)}" alt="">` : ""}</div><div class="print-title"><h1>${esc(snapshot.title)}</h1><div>${esc(snapshot.subtitle)}</div></div><table class="print-meta"><tr><td>Datum</td><td>${esc(snapshot.printedAt)}</td></tr><tr><td>Auteur</td><td>${esc(snapshot.author)}</td></tr></table></header>${snapshot.body}</div></body></html>`;
+    };
+    if (options.returnHtml) return buildDocument(defaults);
+    return window.UI.openPrintPreview({
+      key:options.key || document.body.dataset.module || location.pathname,
+      title:`${snapshot.title} · afdrukken`,
+      description:options.subtitle ? snapshot.subtitle : "Huidige selectie met de gekozen filters en periode.",
+      defaults,
+      fields:[
+        {key:"paper",label:"Papierformaat",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
+        {key:"orientation",label:"Richting",options:[{value:"landscape",label:"Liggend"},{value:"portrait",label:"Staand"}]}
+      ],
+      render:buildDocument
+    }).catch(error=>window.UI.toast?.(error.message));
   }
   async function sha256(value){
     const bytes = new TextEncoder().encode(value);

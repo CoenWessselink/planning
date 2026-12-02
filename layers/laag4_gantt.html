@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Laag 4 - Gantt Planning</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261201-r06">
-  <link rel="stylesheet" href="../css/patches.css?v=20261201-r06">
-  <script src="../js/core/project_status_model.js?v=20261201-r06"></script>
-  <script src="../js/core/gantt-dependency-routing.js?v=20261201-r06"></script>
-  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261201-r06"></script>
+  <link rel="stylesheet" href="../css/theme.css?v=20261202-r07b">
+  <link rel="stylesheet" href="../css/patches.css?v=20261202-r07b">
+  <script src="../js/core/project_status_model.js?v=20261202-r07b"></script>
+  <script src="../js/core/gantt-dependency-routing.js?v=20261202-r07b"></script>
+  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261202-r07b"></script>
   <style>
     :root{--rowH:48px;--headH:102px;--dayW:34px;--leftW:1120px;--blue:#2f6fbd;--dark:#172033;--line:#e5e7eb;--soft:#f8fafc;--text:#0f172a;--muted:#64748b;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626}
     html,body{height:100%;margin:0;background:#f5f7fb;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
@@ -1466,10 +1466,10 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="../css/r02.css?v=20261201-r06">
-  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261201-r06">
-  <script src="../js/core/gantt-r02-engine.js?v=20261201-r06"></script>
-<script src="../js/core/company_frame.js?v=20261201-r06"></script>
+  <link rel="stylesheet" href="../css/r02.css?v=20261202-r07b">
+  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261202-r07b">
+  <script src="../js/core/gantt-r02-engine.js?v=20261202-r07b"></script>
+<script src="../js/core/company_frame.js?v=20261202-r07b"></script>
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -1490,14 +1490,14 @@
         <select class="select" id="deptSel" aria-label="Afdeling selecteren"><option value="">Alle afdelingen</option></select><select class="select" id="resourceSel" aria-label="Resource selecteren"><option value="">Alle resources</option></select>
         <div class="toolbar-group"><button class="btn" id="r02Prev" aria-label="Vorige periode">‹</button><button class="btn" id="todayBtn">Vandaag</button><button class="btn" id="r02Next" aria-label="Volgende periode">›</button></div>
         <div class="r02-segments"><button class="btn" data-zoom="day">Dag</button><button class="btn active" data-zoom="week">Week</button><button class="btn" data-zoom="month">Maand</button></div>
-        <span class="r02-spacer"></span><button class="btn" id="addPhaseBtn">+ Fase</button><button class="btn primary" id="addTaskBtn">+ Taak</button>
+        <span class="r02-spacer"></span><div class="r07-primary-actions"><button class="btn primary" id="generateBtn">Genereer fasen</button><button class="btn primary" id="printBtn">Print</button><button class="btn primary" id="saveRevisionBtn">Revisie opslaan</button></div><button class="btn" id="addPhaseBtn">+ Fase</button><button class="btn" id="addTaskBtn">+ Taak</button>
       </div>
       <div class="r02-toolbar-row">
-        <details class="r02-menu"><summary class="btn">Taken &amp; fasen</summary><div class="r02-menu-panel"><label>Template<select class="select" id="templateSel"><option value="">Standaard</option></select></label><button class="btn" id="generateBtn">Genereer fasen / taken</button><button class="btn" data-trigger="addPhaseBtn">Nieuwe fase</button><button class="btn" data-trigger="addTaskBtn">Nieuwe taak</button><button class="btn" id="r02Milestone">Nieuwe mijlpaal</button><button class="btn" id="indentBtn">Inspringen</button><button class="btn" id="outdentBtn">Uitspringen</button></div></details>
+        <details class="r02-menu"><summary class="btn">Taken &amp; fasen</summary><div class="r02-menu-panel"><label>Template<select class="select" id="templateSel"><option value="">Standaard</option></select></label><button class="btn" data-trigger="generateBtn">Genereer fasen / taken</button><button class="btn" data-trigger="addPhaseBtn">Nieuwe fase</button><button class="btn" data-trigger="addTaskBtn">Nieuwe taak</button><button class="btn" id="r02Milestone">Nieuwe mijlpaal</button><button class="btn" id="indentBtn">Inspringen</button><button class="btn" id="outdentBtn">Uitspringen</button></div></details>
         <details class="r02-menu"><summary class="btn">Planning</summary><div class="r02-menu-panel"><button class="btn" id="recalcBtn">Herbereken planning</button><button class="btn" data-trigger="depsBtn">Afhankelijkheden aan / uit</button><button class="btn" data-trigger="criticalBtn">Kritiek pad aan / uit</button><button class="btn" data-trigger="baselineBtn">Baseline aan / uit</button><button class="btn" id="setBaselineBtn">Baseline = actueel</button><button class="btn" data-trigger="undoBtn">Ongedaan maken</button><button class="btn" data-trigger="redoBtn">Opnieuw</button></div></details>
         <details class="r02-menu"><summary class="btn">Weergave</summary><div class="r02-menu-panel"><button class="btn" data-trigger="columnsBtn">Tabelkolommen (16 velden)</button><button class="btn" data-trigger="labelsBtn">Tekst vóór / in / achter balk</button><button class="btn" data-trigger="todayBtn">Vandaag tonen</button><button class="btn" id="r02ExpandAll">Alle fasen uitklappen</button><button class="btn" id="r02CollapseAll">Alle fasen inklappen</button></div></details>
-        <details class="r02-menu"><summary class="btn">Revisies</summary><div class="r02-menu-panel"><button class="btn" id="saveRevisionBtn">Opslaan als revisie</button><button class="btn" id="revisionsBtn">Revisies openen / bekijken</button><button class="btn" data-trigger="printBtn">Geselecteerde versie printen</button><button class="btn" data-trigger="liveBtn">Terug naar live planning</button></div></details>
-        <details class="r02-menu"><summary class="btn">Uitvoer</summary><div class="r02-menu-panel"><button class="btn" id="exportBtn">CSV: alle live modelrijen</button><button class="btn" id="r02ExportVisible">CSV: zichtbare filterset</button><button class="btn" id="r02ExportSelection">CSV: geselecteerde regels</button><button class="btn" id="r02ExportRevision">CSV: geselecteerde revisie</button><button class="btn" id="printBtn">Gantt A3 print / PDF</button></div></details>
+        <details class="r02-menu"><summary class="btn">Revisies</summary><div class="r02-menu-panel"><button class="btn" data-trigger="saveRevisionBtn">Opslaan als revisie</button><button class="btn" id="revisionsBtn">Revisies openen / bekijken</button><button class="btn" data-trigger="printBtn">Geselecteerde versie printen</button><button class="btn" data-trigger="liveBtn">Terug naar live planning</button></div></details>
+        <details class="r02-menu"><summary class="btn">Uitvoer</summary><div class="r02-menu-panel"><button class="btn" id="exportBtn">CSV: alle live modelrijen</button><button class="btn" id="r02ExportVisible">CSV: zichtbare filterset</button><button class="btn" id="r02ExportSelection">CSV: geselecteerde regels</button><button class="btn" id="r02ExportRevision">CSV: geselecteerde revisie</button><button class="btn" data-trigger="printBtn">Gantt print / PDF</button></div></details>
         <button class="btn" id="undoBtn">↶ Ongedaan</button><button class="btn" id="redoBtn">Opnieuw ↷</button><span id="r02RevisionState">Live planning</span><button class="btn hidden" id="liveBtn">Terug naar live</button>
       </div>
       <div class="r02-toolbar-row r02-display-row"><div class="r02-segments"><button class="btn" data-view="table">Tabel</button><button class="btn active" data-view="both">Beide</button><button class="btn" data-view="diagram">Diagram</button></div><button class="btn r02-toggle" id="depsBtn" aria-pressed="false">Afhankelijkheden</button><button class="btn r02-toggle" id="criticalBtn" aria-pressed="false">Kritiek pad</button><button class="btn r02-toggle" id="baselineBtn" aria-pressed="false">Baseline</button><button class="btn" id="columnsBtn">Kolommen</button><button class="btn" id="labelsBtn">Tekst balken</button><span id="r02Range"></span></div>
@@ -1516,10 +1516,10 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261201-r06"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r07b"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261201-r06"></script>
+<script src="../js/core/ui.js?v=20261202-r07b"></script>
   <script>
   (function(){
     var CWS = window.CWS; try{ CWS = (window.parent && window.parent !== window && window.parent.CWS) ? window.parent.CWS : window.CWS; }catch(_e){ CWS = window.CWS; }
@@ -2453,7 +2453,7 @@ var CWS = window.CWS;</script>
       const clone = value => deepClone(value);
       window.CWS_GANTT_PRINT_SOURCE = Object.freeze({
         marker: "CWS_GANTT_PRINT_SOURCE_V145_SSOT",
-        getBwsPrintModel(){
+        getBwsPrintModel(options={}){
           const st=state();
           const pid=currentProjectId(st);
           const liveModel=modelForRender(pid, st);
@@ -2461,7 +2461,8 @@ var CWS = window.CWS;</script>
           const scheduleMap=effectiveScheduleMap(model,st);
           const labelConfig=cleanLabelConfig(loadLabelConfig());
           const printCritical=UI.showCritical?criticalIds(model):new Set(),printNumbers=hierarchyNumbers(model);
-          const rows=filteredRows(model,scheduleMap,true).map((item,displayIndex)=>({
+          const printRows=options.scope==="all"?model.rows.map((row,index)=>({row,index,sc:scheduleMap[row.id]||{}})):filteredRows(model,scheduleMap,true);
+          const rows=printRows.map((item,displayIndex)=>({
             id:item.row.id,
             no:printNumbers.get(item.row.id)||displayIndex+1,
             index:item.index,
@@ -2529,7 +2530,8 @@ var CWS = window.CWS;</script>
               rowCount:rows.length,
               showDeps:!!UI.showDeps,
               labelConfig,
-              generatedFromPreview:!!liveModel?._previewOnly,
+              generatedFromPreview:!st.ganttV2?.byProject?.[pid]?.rows?.length&&!!liveModel?._previewOnly,
+              zoom:UI.zoom,
               filters:{department:UI.dept||"",resource:UI.resource||"",search:String($("#searchInput")?.value||"")}
             }
           });
@@ -3023,7 +3025,7 @@ var CWS = window.CWS;</script>
       const totalHours=model.rows.filter(r=>r.type!=="summary").reduce((n,r)=>n+displayHours(r),0);
       $("#metaLine").innerHTML=`<span>${esc(p.nr||p.id)} · ${rows.length} regels · ${totalHours.toLocaleString("nl-NL",{maximumFractionDigits:2})} u</span><span>Scheidingslijn slepen · Muiswiel: verticaal · Shift + wiel: tijd · Ctrl/Cmd + klik: selectie</span>`;
       $("#r02Range").textContent=`${toNL(range.start)} – ${toNL(range.end)}`;
-      $("#r02RevisionState").textContent=model._revision?`Revisie ${model._revision.revNo||""} · alleen lezen`:"Live planning";
+      $("#r02RevisionState").textContent=model._revision?`Revisie ${model._revision.revNo||""} · alleen lezen`:(!st.ganttV2?.byProject?.[pid]?.rows?.length&&liveModel._previewOnly?"Voorbeeld · nog niet ingepland":"Live planning");
       if(UI.criticalAnalysis?.errors?.length && UI.showCritical) $("#r02RevisionState").textContent="Afhankelijkheden controleren";
 
       renderLegend(rows);
@@ -3033,6 +3035,7 @@ var CWS = window.CWS;</script>
       wireColumnDrag();
       wireRows(model,pid); wireBars(model,pid,range); UI._syncRowLayout(); renderContext(model);
       if(model._revision) setNotice(`Je bekijkt revisie ${model._revision.revNo||""} van ${toNL(model._revision.revisionDate)||model._revision.revisionDate||"—"}. Deze snapshot is alleen-lezen en verandert niet mee met de live planning.`,"warn");
+      else if(!st.ganttV2?.byProject?.[pid]?.rows?.length&&liveModel._previewOnly) setNotice("Dit project heeft nog geen opgeslagen planning. De getoonde fasen zijn een voorbeeld. Kies Genereer fasen om ze als planning op te slaan.", "warn");
       else setNotice("", "warn");
       updateButtons();
       if(UI._lastPublishedRevision!==UI.revisionId){UI._lastPublishedRevision=UI.revisionId;try{window.parent.dispatchEvent(new window.parent.CustomEvent("cws:gantt-viewchange",{detail:{revisionId:UI.revisionId,projectId:UI.projectId}}));}catch(_e){}}
@@ -4075,8 +4078,8 @@ var CWS = window.CWS;</script>
       UI._hoursModel=activeModelForRender(live);UI._hoursCache=null;
     }
     function printA3(){
-      if(window.CWS_BWS_A3_PRINT?.printCurrentProject){
-        return window.CWS_BWS_A3_PRINT.printCurrentProject();
+      if(window.CWS_BWS_A3_PRINT?.showPrintPreview){
+        return window.CWS_BWS_A3_PRINT.showPrintPreview();
       }
       const oldView=UI.view, oldZoom=UI.zoom, oldPrint=UI.printMode, oldDayW=UI.printDayW, oldTitle=document.title;
       let oldParentTitle=null;

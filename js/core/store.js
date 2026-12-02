@@ -3264,9 +3264,14 @@ window.CWS = window.CWS || {};
         draft.ganttV2 = draft.ganttV2 || { byProject:{}, ui:{} };
         draft.ganttV2.byProject = draft.ganttV2.byProject || {};
         const preserveExplicitRange = action === "gantt_task_moved" || action === "gantt_task_resized";
+        // This API is an explicit edit commit. A detached render preview may
+        // reach it through integrations, but must never remain a preview once
+        // saved. Do not alter the caller's model or historical snapshots.
+        const savedModel = deepClone(model);
+        if(savedModel && typeof savedModel === "object")delete savedModel._previewOnly;
         draft.ganttV2.byProject[projectId] = normalizeGanttModelSchedules(
           draft,
-          deepClone(model),
+          savedModel,
           { preserveExplicitRange }
         );
         rebuildGanttHoursByDay(draft);
