@@ -88,7 +88,13 @@ function fakeMollie(t){
     const subscriptions=/^\/v2\/customers\/(cst_\w+)\/subscriptions$/.exec(url.pathname);
     if(subscriptions){
       if(method==='GET')return reply({_embedded:{subscriptions:[...state.subscriptions.values()].filter(s=>s.customerId===subscriptions[1])}});
-      if(method==='POST'){const s={id:'sub_mock'+String(state.subscriptions.size+1).padStart(6,'0'),customerId:subscriptions[1],...body,status:'active',nextPaymentDate:body.startDate};state.subscriptions.set(s.id,s);state.replays.set(key,s);return reply(s,201);}
+      if(method==='POST'){
+        // Observed Mollie contract: selecting a specific mandate excludes method.
+        // Returning the request unchanged hid this real provider rejection.
+        if(body.method!=null&&body.mandateId!=null)return reply({status:422,title:'Unprocessable Entity',detail:"The 'method' and 'mandateId' parameters are mutually exclusive."},422);
+        const selectedMethod=body.method??(body.mandateId==='mdt_valid12345'?'directdebit':null);
+        const s={id:'sub_mock'+String(state.subscriptions.size+1).padStart(6,'0'),customerId:subscriptions[1],...body,method:selectedMethod,status:'active',nextPaymentDate:body.startDate};state.subscriptions.set(s.id,s);state.replays.set(key,s);return reply(s,201);
+      }
     }
     const sub=/^\/v2\/customers\/(cst_\w+)\/subscriptions\/(sub_\w+)$/.exec(url.pathname);
     if(sub&&['GET','DELETE'].includes(method)){const s=state.subscriptions.get(sub[2]);if(!s||s.customerId!==sub[1])return reply({},404);if(method==='DELETE')s.status='canceled';return reply(s);}
@@ -524,6 +530,9 @@ test('annual checkout requires recurring consent and a mandate-compatible method
 
 test('paid first annual payment schedules twelve months after the paid year, with no second immediate charge or duplicate invoice',async t=>{
   const f=await paidAnnual(t);
+  const request=f.provider.calls.find(c=>c.method==='POST'&&c.path.endsWith('/subscriptions'));
+  assert.equal(Object.hasOwn(request.body,'method'),false,'Mollie rejects method together with an explicit mandate');
+  assert.equal(request.body.mandateId,'mdt_valid12345','the prevalidated mandate still selects the recurring payment source');
   assert.equal(f.sub.interval,'12 months');assert.equal(f.sub.startDate,'2027-12-01');assert.equal(f.sub.nextPaymentDate,'2027-12-01');
   assert.equal(f.sub.method,'directdebit');assert.equal(f.sub.mandateId,'mdt_valid12345');assert.equal(f.sub.amount.value,'724.79');
   const results=await Promise.all([f.notify(f.p.id),f.notify(f.p.id)]);assert.ok(results.every(r=>r.status===200));
@@ -662,12 +671,12 @@ test('annual reconciliation verifies actual provider cadence and refreshes chang
   const row=await f.db.prepare('SELECT * FROM cws_billing_subscriptions').first();assert.equal(row.status,'canceled');assert.ok(row.canceled_at);assert.equal(row.next_payment_date,null);assert.equal(row.access_until,'2027-12-01T10:00:00.000Z');
 });
 
-for(const mismatch of ['interval','startDate','mandateId'])test('annual schedule '+mismatch+' mismatch is held for review without a second create',async t=>{
+for(const mismatch of ['interval','startDate','mandateId','method'])test('annual schedule '+mismatch+' mismatch is held for review without a second create',async t=>{
   const f=await annualFixture(t),providerFetch=globalThis.fetch;
   globalThis.fetch=async(input,init={})=>{
     const response=await providerFetch(input,init);
     if(init.method==='POST'&&new URL(input).pathname.endsWith('/subscriptions')){
-      const sub=f.provider.subscriptions.values().next().value;sub[mismatch]={interval:'1 month',startDate:'2026-12-01',mandateId:'mdt_wrong12345'}[mismatch];return new Response(JSON.stringify(sub),{status:201,headers:{'Content-Type':'application/json'}});
+      const sub=f.provider.subscriptions.values().next().value;sub[mismatch]={interval:'1 month',startDate:'2026-12-01',mandateId:'mdt_wrong12345',method:'creditcard'}[mismatch];return new Response(JSON.stringify(sub),{status:201,headers:{'Content-Type':'application/json'}});
     }
     return response;
   };
@@ -688,7 +697,7 @@ for(const nullable of [false,true])test('annual schedule accepts documented '+(n
     return response;
   };
   const b=await f.beginAnnual(),p=await f.markPaid(b.data.orderId),r=await f.notify(p.id);assert.equal(r.status,200,await r.text());
-  const request=f.provider.calls.find(c=>c.method==='POST'&&c.path.endsWith('/subscriptions'));assert.equal(request.body.method,'directdebit');assert.equal(request.body.mandateId,'mdt_valid12345');
+  const request=f.provider.calls.find(c=>c.method==='POST'&&c.path.endsWith('/subscriptions'));assert.equal(Object.hasOwn(request.body,'method'),false);assert.equal(request.body.mandateId,'mdt_valid12345');
   const row=await f.db.prepare('SELECT status,mandate_id FROM cws_billing_subscriptions').first();assert.equal(row.status,'active');assert.equal(row.mandate_id,'mdt_valid12345');
 });
 

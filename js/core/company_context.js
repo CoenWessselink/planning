@@ -41,7 +41,7 @@
     overlay.setAttribute("role", "alertdialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-labelledby", "company-blocked-title");
-    overlay.innerHTML = `<section><span class="cws-brand-mark">CWS</span><h2 id="company-blocked-title">Controleer je bedrijfsomgeving</h2><p>${escape(message)}</p><p>Eventuele wijzigingen in dit tabblad blijven bewaard bij het oorspronkelijke bedrijf.</p><div class="company-blocked-actions"><button type="button" data-action="download">Wijzigingen downloaden</button><button type="button" data-action="reload">Opnieuw openen</button><a href="/beheer/?tab=bedrijven">Bedrijf kiezen</a></div></section>`;
+    overlay.innerHTML = `<section><img class="cws-brand-mark" src="/assets/website/cws-logo.svg" width="40" height="40" alt="CWS"><h2 id="company-blocked-title">Controleer je bedrijfsomgeving</h2><p>${escape(message)}</p><p>Eventuele wijzigingen in dit tabblad blijven bewaard bij het oorspronkelijke bedrijf.</p><div class="company-blocked-actions"><button type="button" data-action="download">Wijzigingen downloaden</button><button type="button" data-action="reload">Opnieuw openen</button><a href="/beheer/?tab=bedrijven">Bedrijf kiezen</a></div></section>`;
     overlay
       .querySelector('[data-action="download"]')
       .addEventListener("click", () => window.CWS?.downloadConflictBackup?.());

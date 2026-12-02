@@ -126,7 +126,9 @@ async function createSubscriptionIfReady(db,env,order){
     const runtime=runtimeBilling(env),url=new URL('/api/billing/webhook',runtime.publicOrigin);url.searchParams.set('token',await webhookToken(env));
     const claimed=await db.prepare("UPDATE cws_billing_subscriptions SET provider_attempted_at=COALESCE(provider_attempted_at,?),provider_key_hash=COALESCE(provider_key_hash,?),status='creating',mandate_id=? WHERE id=? AND canceled_at IS NULL").bind(now(),keyHash,mandate.id,sub.id).run();
     if(!Number(claimed.meta?.changes||claimed.changes))throw httpError('Dit abonnement is inmiddels opgezegd.',409,'SUBSCRIPTION_CANCELED');
-    remote=await mollie(env,providerPath,{method:'POST',idempotencyKey:'cws-subscription-'+order.id,body:{amount:{currency:order.currency,value:money(order.total_cents)},interval,startDate:order.access_until.slice(0,10),description:`${plan.name} ${sub.company_id}`,method:desired,mandateId:mandate.id,webhookUrl:url.href,metadata:{cwsSubscriptionId:sub.id,cwsCompanyId:sub.company_id}}});
+    // Mollie rejects method together with mandateId. The prevalidated mandate
+    // fixes the payment source; retain the expected method in response checks.
+    remote=await mollie(env,providerPath,{method:'POST',idempotencyKey:'cws-subscription-'+order.id,body:{amount:{currency:order.currency,value:money(order.total_cents)},interval,startDate:order.access_until.slice(0,10),description:`${plan.name} ${sub.company_id}`,mandateId:mandate.id,webhookUrl:url.href,metadata:{cwsSubscriptionId:sub.id,cwsCompanyId:sub.company_id}}});
   }
   verifiedSubscription(sub,remote,{startDate:order.access_until.slice(0,10),method:desired,mandateId:mandate.id});
   await db.batch([

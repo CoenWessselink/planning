@@ -31,7 +31,14 @@ export function invoicePdf(row){
   const seller=data.seller||{},buyer=data.billing||{};const pages=[[]];let commands=pages[0];
   const text=(x,y,value,size=11,bold=false,color='0.08 0.16 0.24')=>commands.push(`BT /${bold?'F2':'F1'} ${size} Tf ${color} rg 1 0 0 1 ${x} ${y} Tm <${glyphHex(value,invoiceFonts[bold?'bold':'regular'])}> Tj ET`);
   const right=(x,y,value,size=11,bold=false)=>text(x-measure(value,size,bold),y,value,size,bold);
-  const header=()=>{commands.push('0.06 0.14 0.22 rg 0 744 595 98 re f');text(42,793,'CWS Planning',22,true,'1 1 1');text(42,767,row.kind==='credit'?'Creditfactuur':'Factuur',12,false,'0.8 0.88 1');};
+  // Match assets/website/cws-logo.svg using vector shapes and the embedded font.
+  // The invoice stays self-contained; rendering never fetches a remote logo.
+  const brandMark=(x,y,size)=>{
+    const scale=size/64;
+    commands.push(`q ${scale} 0 0 ${scale} ${x} ${y} cm 0.090196 0.419608 0.909804 rg 12 0 m 52 0 l 58.627 0 64 5.373 64 12 c 64 52 l 64 58.627 58.627 64 52 64 c 12 64 l 5.373 64 0 58.627 0 52 c 0 12 l 0 5.373 5.373 0 12 0 c h f 0.458824 0.882353 0.796078 rg 9 21 28 4 re f 27 13 28 4 re f Q`);
+    text(x+(64-measure('CWS',22,true))*scale/2,y+33*scale,'CWS',22*scale,true,'1 1 1');
+  };
+  const header=()=>{commands.push('0.06 0.14 0.22 rg 0 744 595 98 re f');brandMark(42,772,42);text(96,793,'Planning',22,true,'1 1 1');text(96,767,row.kind==='credit'?'Creditfactuur':'Factuur',12,false,'0.8 0.88 1');};
   header();text(42,709,invoiceNumber(row),20,true);text(42,686,`Factuurdatum ${date(row.issued_at)}`,10);
   if(row.mode==='test')text(42,661,'TESTDOCUMENT — geen fiscale factuur of bewijs van live betaling',10,true,'0.65 0.3 0.05');
   let y=625;text(42,y,'Van',10,true);text(320,y,'Aan',10,true);y-=20;
