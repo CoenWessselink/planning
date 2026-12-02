@@ -46,7 +46,7 @@ test('current capacity print has the exact screen period, department and status 
   assert.equal(JSON.stringify(h.state),before);
 });
 
-test('all department summaries precede every project row; deficits are red and nonnegative budget balances remain green',()=>{
+test('all department summaries precede every project row; deficits are red, positive budget balances green and zero neutral',()=>{
   const h=harness();h.state.projects.byId.P1.deptHours.Productie=100;h.state.projects.byId.P2.deptHours={Montage:40,Engineering:40};
   const output=h.print.buildPrintModel({range:'current'}),html=h.print.renderHtml(output);
   assert.ok(html.indexOf('class="summary"')<html.indexOf('class="details"'));
@@ -54,9 +54,9 @@ test('all department summaries precede every project row; deficits are red and n
   assert.doesNotMatch(html,/<tfoot|class="total-row"/);
   assert.match(html,/data-summary-department="PRODUCTIE"[\s\S]*?<td class="metric">100<\/td><td class="metric">130<\/td><td class="metric neg">-30<\/td>/);
   assert.match(html,/data-summary-department="MONTAGE"[\s\S]*?<td class="metric">40<\/td><td class="metric">12<\/td><td class="metric pos">28<\/td>/);
-  assert.match(html,/data-summary-department="ENGINEERING"[\s\S]*?<td class="metric">40<\/td><td class="metric">40<\/td><td class="metric pos">0<\/td>/);
+  assert.match(html,/data-summary-department="ENGINEERING"[\s\S]*?<td class="metric">40<\/td><td class="metric">40<\/td><td class="metric">0<\/td>/);
   assert.match(html,/metric\.neg[^}]*#b91c1c/);assert.match(html,/metric\.pos[^}]*#047857/);
-  assert.match(html,/Beschikbaar = ingevulde projecturen/);assert.match(html,/Benodigd = totaal geplande uren over de hele planning/);
+  assert.match(html,/Capaciteit = opgetelde projecturen van de gekozen afdelingen/);assert.match(html,/Benodigd = totaal geplande uren over de hele planning/);
 });
 
 test('day and month output preserve shared buckets and totals instead of rebuilding weekly demand',()=>{

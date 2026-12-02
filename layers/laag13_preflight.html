@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preflight</title><link rel="stylesheet" href="../css/theme.css?v=20261202-r09a"><style>body{padding:14px}.content{padding:14px}.ok{color:#166534}.fail{color:#991b1b}.warn{color:#92400e}li{padding:7px}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre-wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.card{border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.card b{display:block;margin-bottom:4px}</style><link rel="stylesheet" href="../css/r02.css?v=20261202-r09a">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r09a">
-<script src="../js/core/company_frame.js?v=20261202-r09a"></script>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preflight</title><link rel="stylesheet" href="../css/theme.css?v=20261202-r10a"><style>body{padding:14px}.content{padding:14px}.ok{color:#166534}.fail{color:#991b1b}.warn{color:#92400e}li{padding:7px}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre-wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.card{border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.card b{display:block;margin-bottom:4px}</style><link rel="stylesheet" href="../css/r02.css?v=20261202-r10a">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r10a">
+<script src="../js/core/company_frame.js?v=20261202-r10a"></script>
 </head>
 <body class="r02-workflow"><div class="panel"><div class="panel-head"><div><strong>Preflight / planningcontrole</strong><div class="smallmuted">Controle van verbinding, aanmelding, planning, logo en afdrukinstellingen</div><span style="display:none">Preflight V29 compatibel</span></div><button class="btn" id="run">Opnieuw uitvoeren</button></div><div class="content"><h3 id="summary"></h3><div class="grid" id="cards"></div><ul id="results"></ul><details><summary>Diagnose bekijken</summary><pre class="mono" id="details"></pre></details></div></div>
 <script>(function(){
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r09a"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r10a"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261202-r09a"></script><script src="../js/core/attention.js?v=20261202-r09a"></script><script>
+<script src="../js/core/ui.js?v=20261202-r10a"></script><script src="../js/core/attention.js?v=20261202-r10a"></script><script>
 async function fetchJson(url, options){try{const r=await fetch(url,{headers:{Accept:'application/json'},...(options||{})});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,data:d};}catch(error){return {ok:false,status:0,data:{error:error.message}};}}
 function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function li(name,ok,detail,warn=false){return `<li class="${ok?'ok':warn?'warn':'fail'}"><strong>${ok?'OK':warn?'WAARSCHUWING':'FOUT'}</strong> - ${esc(name)}${detail?`: ${esc(detail)}`:''}</li>`;}

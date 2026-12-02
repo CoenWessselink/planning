@@ -5,9 +5,9 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>CWS – Audit log</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261202-r09a"/>
-<link rel="stylesheet" href="../css/r02.css?v=20261202-r09a">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r09a">
+  <link rel="stylesheet" href="../css/theme.css?v=20261202-r10a"/>
+<link rel="stylesheet" href="../css/r02.css?v=20261202-r10a">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r10a">
 <style>
   .audit-page .header{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .audit-source{margin:8px 0 14px;color:#526b86}
@@ -24,7 +24,7 @@
   .audit-metadata{margin:0;padding:12px;border:1px solid #d5e0eb;border-radius:4px;background:#f8fafc;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:360px;font:12px/1.5 ui-monospace,Consolas,monospace}
   .audit-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:14px 0}.audit-filters label{display:grid;gap:5px;font-size:14px}.audit-filters input,.audit-filters select{min-height:38px}.audit-diff-wrap{overflow:auto;margin:12px 0}.audit-diff{width:100%;border-collapse:collapse;table-layout:fixed}.audit-diff th,.audit-diff td{text-align:left;padding:10px;border:1px solid #d5e0eb;vertical-align:top;overflow-wrap:anywhere}.audit-diff th{background:#edf3fb}.audit-diff td:nth-child(2){background:#fff8f5}.audit-diff td:nth-child(3){background:#f2faf6}
 </style>
-<script src="../js/core/company_frame.js?v=20261202-r09a"></script>
+<script src="../js/core/company_frame.js?v=20261202-r10a"></script>
 </head>
 <body class="r02-workflow">
 <div class="page audit-page">
@@ -59,10 +59,10 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r09a"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r10a"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261202-r09a"></script>
-<script src="../js/core/audit_history.js?v=20261202-r09a"></script>
+<script src="../js/core/ui.js?v=20261202-r10a"></script>
+<script src="../js/core/audit_history.js?v=20261202-r10a"></script>
 </body>
 </html>

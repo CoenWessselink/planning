@@ -284,7 +284,8 @@
     const selectedDept=String(options.selectedDept??options.dept??preferences.dept??document.querySelector("#deptSel")?.value??"");
     const status=String(options.status??(current?(preferences.status??document.querySelector("#statusSel")?.value):"Alle")??"Alle");
     const modelOptions={...preferences,mode,anchor:current?(options.anchor||preferences.anchor||iso(todayDate())):standardWeeks[0].startDate,
-      weeks:current?(options.weeks||preferences.weeks||8):WEEK_COUNT,status,dept:selectedDept};
+      weeks:current?(options.weeks||preferences.weeks||8):WEEK_COUNT,
+      dayWeeks:options.dayWeeks??preferences.dayWeeks??2,months:options.months??preferences.months??6,status,dept:selectedDept};
     // Both screen and output use the same source, filters and calendar calculation.
     // A changed scale must never introduce a separate interpretation of hours.
     if(current&&(options.start!==undefined||options.range==="custom"))modelOptions.start=options.start??"";
@@ -360,7 +361,7 @@
     const n = Number(value || 0);
     if(n > 0) return "pos";
     if(n < 0) return "neg";
-    return "pos";
+    return "";
   }
   function departmentLabel(model){
     const names = model.selectedDepartments.map(d => d.label || d.name);
@@ -368,7 +369,7 @@
     return names.length === 1 ? names[0] : "Alle geselecteerde afdelingen";
   }
   function cell(value, cls = ""){
-    return `<td class="${cls}">${esc(value===0?"0":num(value))}</td>`;
+    return `<td class="${cls.trim()}">${esc(value===0?"0":num(value))}</td>`;
   }
   function weekCells(weeks, values, color, remaining=0){
     return weeks.map(w => {
@@ -396,7 +397,7 @@
     const groups=weeks[0]?.mode==="day"&&window.CWS_CapacityModel?window.CWS_CapacityModel.weekGroups(weeks):monthGroups(weeks);
     // Let the compound wrap at its word boundary in the fixed 16.5 mm column.
     // Its accessible text remains "projectbudget" and period widths stay intact.
-    const lead=summary?`<th rowspan="3">AFDELING / SAMENVATTING</th><th rowspan="3">Beschikbaar<br>project<wbr>budget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`:`<th rowspan="3">AFDELING</th><th rowspan="3">PROJECTEN</th><th rowspan="3">Beschikbaar<br>project<wbr>budget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`;
+    const lead=summary?`<th rowspan="3">AFDELING / SAMENVATTING</th><th rowspan="3">Capaciteit<br>project<wbr>budget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`:`<th rowspan="3">AFDELING</th><th rowspan="3">PROJECTEN</th><th rowspan="3">Beschikbaar<br>project<wbr>budget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`;
     return `<thead>
       <tr class="month-row">${lead}${groups.map(g=>`<th scope="colgroup" colspan="${g.span}" class="${g.nonWorking?"nonworking":""}"${g.key?` data-iso-week="${g.key}"`:""}>${esc(g.label)}</th>`).join("")}</tr>
       <tr class="week-row">${labels.main.map((label,i)=>`<th class="${weeks[i].nonWorking?"nonworking":""}" data-period-start="${weeks[i].startDate}" data-nonworking="${!!weeks[i].nonWorking}">${esc(label)}</th>`).join("")}</tr>
@@ -430,7 +431,7 @@
     if(model.selectedDepartments.length>1)add("TOTAAL",model.grandTotals,"",true);
     model.selectedDepartments.forEach(dept=>add((dept.label||dept.name).toUpperCase(),dept.totals,dept.color));
     if(!rows.length)rows.push(`<tr><td class="empty" colspan="${4+weeks.length}">Geen afdelingen in deze selectie.</td></tr>`);
-    return `<section class="summary"><h2>OVERZICHT PER AFDELING</h2><p class="scope-note">Beschikbaar = ingevulde projecturen. Benodigd = totaal geplande uren over de hele planning. Verschil = beschikbaar − benodigd. Datumkolommen tonen alleen de gekozen periode. Rood = overschrijding; groen = binnen budget. Grijs = geen werkdag.</p><table class="capacity-table summary-table">${summaryColgroup(weeks)}${calendarHead(weeks,true)}<tbody>${rows.join("")}</tbody></table></section>`;
+    return `<section class="summary"><h2>OVERZICHT PER AFDELING</h2><p class="scope-note">Capaciteit = opgetelde projecturen van de gekozen afdelingen. Benodigd = totaal geplande uren over de hele planning. Verschil = capaciteit − benodigd. Datumkolommen tonen alleen de gekozen periode. Rood = overschrijding; groen = binnen budget. Grijs = geen werkdag.</p><table class="capacity-table summary-table">${summaryColgroup(weeks)}${calendarHead(weeks,true)}<tbody>${rows.join("")}</tbody></table></section>`;
   }
   function formatDate(date = new Date()){
     return new Intl.DateTimeFormat("nl-NL", { day:"2-digit", month:"2-digit", year:"numeric" }).format(date);

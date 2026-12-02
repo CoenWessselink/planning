@@ -156,3 +156,27 @@ html[data-theme="dark"] body.capacity-r02 .matrix tr.cap-inline-details>td{backg
 .matrix .sticky{max-width:var(--label-width);overflow:visible;text-overflow:clip}
 .matrix .row-label>span{flex:none;overflow:visible;text-overflow:clip;white-space:nowrap}
 .matrix.prefix-scrolls :is(.sticky,.status-column,.available-column,.total-column,.remaining-column,#weekGroupRow .calendar-group-lead){left:auto}
+
+/* Period choices stay compact; custom dates are applied together, in place. */
+.cap-duration-label{font-size:12px;color:#62758b;margin-left:4px}
+.capacity-r02 #periodPreset{min-width:145px}
+.cap-custom-period{flex:none;padding:9px 12px;margin:0 0 8px;border:1px solid #d6e4ef;border-radius:5px;background:#fff}
+.cap-custom-period-fields{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.cap-custom-period-fields label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.capacity-r02 .cap-custom-period input{height:32px;min-height:32px;min-width:145px;max-width:100%;border:1px solid #c5d6e5;border-radius:4px;padding:4px 7px;background:#fff;color:#142b44}
+.capacity-r02 .cap-custom-period input[aria-invalid="true"]{border-color:#b42328}
+.cap-custom-period p{margin:6px 0 0;font-size:12px;color:#62758b;line-height:1.4}
+.cap-custom-period #periodError{color:#b42328;font-weight:600}
+.capacity-kpis #availablePill,.capacity-kpis #plannedPill{color:inherit}
+@media(max-width:760px){
+  .capacity-r02 .capacity-kpis{display:flex}
+  .cap-mobile-range-controls{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .cap-mobile-range-controls label{font-size:12px;color:#62758b}
+  .capacity-r02 #capMobilePeriodPreset{flex:1;width:auto;min-width:0}
+  .cap-custom-period{padding:9px;margin-bottom:6px}
+  .cap-custom-period-fields label{flex:1;min-width:130px;flex-direction:column;align-items:stretch;gap:4px}
+  .capacity-r02 .cap-custom-period input{width:100%;min-width:0}
+}
+html[data-theme="dark"] body.capacity-r02 .cap-custom-period{background:#213247;color:#e2eaf4;border-color:#42566d}
+html[data-theme="dark"] body.capacity-r02 .cap-custom-period input{background:#182636;color:#e2eaf4;border-color:#70869e}
+@media print{.cap-custom-period{display:none!important}}

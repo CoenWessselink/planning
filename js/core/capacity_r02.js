@@ -8,14 +8,18 @@
   const inputHours=v=>String(M.round(v)).replace(".",",");
   const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
   const st=()=>CWS.getState();
-  const pref={mode:"week",anchor:M.iso(M.monday(today())),weeks:8,status:"Alle",dept:"",open:{},departmentsOpen:{},showHeatmap:true,showProjects:true,showSummaries:true,compact:true,columnWidth:88,globalDepartmentAppliedAt:"",appliedSearchTarget:""};
-  const selected=new Set();let lastSelected=null,model=null,rows=[],queued=false,modalAction=null,modalKind=null,restoreFocus=null,editSession=null,demandEditSession=null,budgetEditSession=null,searchTargetKey="",modalGeneration=0,hourPointer=null,inlineEdit=null;
+  const PERIOD_CHOICES={day:[2,4,8,16,26],week:[6,8,12,26],month:[2,4,6,12],year:[12]};
+  const pref={mode:"week",anchor:M.iso(M.monday(today())),range:"preset",dayWeeks:2,weeks:8,months:6,status:"Alle",dept:"",open:{},departmentsOpen:{},showHeatmap:true,showProjects:true,showSummaries:true,compact:true,columnWidth:88,globalDepartmentAppliedAt:"",appliedSearchTarget:""};
+  const selected=new Set();let lastSelected=null,model=null,rows=[],queued=false,modalAction=null,modalKind=null,restoreFocus=null,editSession=null,demandEditSession=null,budgetEditSession=null,searchTargetKey="",modalGeneration=0,hourPointer=null,inlineEdit=null,periodDraft=null;
   const sum=arr=>M.round(arr.reduce((s,n)=>s+n,0));
   function deptLabel(d){return d===M.UNASSIGNED?"Zonder afdeling":CWS.departments?.label?.(d,st())||model?.allDepartments.find(item=>item.id===model.canonical(d))?.label||"Zonder afdeling";}
   function toast(message){$("#toast").textContent=message;$("#toast").classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("#toast").classList.remove("show"),3000);}
   function storePrefs(){try{sessionStorage.setItem("cws.capacity.r02",JSON.stringify(pref));}catch(_){}}
   function loadPrefs(){
-    try{const saved=JSON.parse(sessionStorage.getItem("cws.capacity.r02")||"null");if(saved&&/^\d{4}-\d{2}-\d{2}$/.test(saved.anchor)&&["day","week","month","year"].includes(saved.mode))Object.assign(pref,saved);}catch(_){}
+    try{const saved=JSON.parse(sessionStorage.getItem("cws.capacity.r02")||"null");if(saved&&M.validDate(saved.anchor)&&["day","week","month","year"].includes(saved.mode))Object.assign(pref,saved);}catch(_){}
+    for(const [key,mode,fallback]of [["dayWeeks","day",2],["weeks","week",8],["months","month",6]])pref[key]=PERIOD_CHOICES[mode].includes(Number(pref[key]))?Number(pref[key]):fallback;
+    if(pref.range==="custom")try{M.periods({mode:pref.mode,start:pref.start,end:pref.end});}catch(_){pref.range="preset";}
+    if(pref.range!=="custom"){pref.range="preset";delete pref.start;delete pref.end;}
     if(pref.status==="Te plannen")pref.status="In te plannen";
     if(!["Alle","In te plannen","Ingepland","Gereed"].includes(pref.status))pref.status="Alle";
     if(!pref.open||typeof pref.open!=="object")pref.open={};
@@ -35,7 +39,13 @@
     const expires=Date.parse(target.expiresAt||target.openedAt||"");if(!Number.isFinite(expires)||Date.now()>expires+(target.expiresAt?0:120000))return;
     const key=JSON.stringify(target);if(key===searchTargetKey)return;searchTargetKey=key;pref.appliedSearchTarget=key;
     const dept=target.dept||st().resources?.byId?.[target.resourceId]?.dept;if(dept)pref.dept=String(dept);
-    if(/^\d{4}-\d{2}-\d{2}$/.test(String(target.date||"").slice(0,10)))pref.anchor=String(target.date).slice(0,10);
+    const targetDate=String(target.date||"").slice(0,10);
+    if(M.validDate(targetDate)){
+      pref.anchor=targetDate;
+      if(pref.range==="custom"&&(targetDate<pref.start||targetDate>pref.end)){
+        const days=M.rangeDays(pref.start,pref.end).length;pref.start=targetDate;pref.end=M.iso(M.addDays(targetDate,days-1));periodDraft=null;
+      }
+    }
     storePrefs();
   }
   function canEdit(dept){
@@ -61,6 +71,46 @@
   function heatClass(needed,available){if(needed>available)return"bad";if(available>0&&needed>available*.85)return"warn";if(needed>0)return"ok";return"neutral";}
   function percent(needed,available){return available>0?`${fmt(100*needed/available)}%`:needed>0?`Tekort ${fmt(needed)} u`:"—";}
   function datesLabel(start,end){const opts={day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"};return `${M.date(start).toLocaleDateString("nl-NL",opts)} – ${M.date(end).toLocaleDateString("nl-NL",opts)}`;}
+  function periodKey(){return pref.mode==="day"?"dayWeeks":pref.mode==="month"?"months":"weeks";}
+  function renderPeriodControls(){
+    const custom=!!periodDraft||pref.range==="custom",unit=["day","week"].includes(pref.mode)?"weken":"maanden";
+    const options=PERIOD_CHOICES[pref.mode].map(value=>`<option value="${value}">${value} ${unit}</option>`).join("")+'<option value="custom">Vrije periode</option>';
+    for(const id of ["periodPreset","capMobilePeriodPreset"]){const select=$("#"+id);if(select.innerHTML!==options)select.innerHTML=options;select.value=custom?"custom":String(pref.mode==="year"?12:pref[periodKey()]);}
+    const draft=periodDraft||(pref.range==="custom"?{start:pref.start,end:pref.end,error:""}:null);
+    $("#customPeriod").hidden=!draft;
+    if(draft){
+      for(const [id,key]of [["periodStart","start"],["periodEnd","end"]]){const field=$("#"+id);if(field.value!==draft[key])field.value=draft[key];field.setAttribute("aria-invalid",String(!!draft.error));}
+      $("#periodError").textContent=draft.error||"";$("#periodError").hidden=!draft.error;
+      $("#cancelPeriodBtn").textContent=pref.range==="custom"?"Herstellen":"Annuleren";
+    }
+    const presetWeek=pref.mode==="week"&&pref.range!=="custom";
+    for(const id of ["back26Btn","forward26Btn","afterTodayBtn"])$("#"+id).hidden=!presetWeek;
+    const navigationUnit=pref.range==="custom"?"Periode":{day:"Dag",week:"Week",month:"Maand",year:"Jaar"}[pref.mode];
+    $("#prevBtn").textContent="‹ "+navigationUnit;$("#nextBtn").textContent=navigationUnit+" ›";
+    for(const id of ["prevBtn","capMobilePrev"])$("#"+id).title=pref.range==="custom"?`${model.days.length} dagen terug`:`Vorige ${navigationUnit.toLowerCase()}`;
+    for(const id of ["nextBtn","capMobileNext"])$("#"+id).title=pref.range==="custom"?`${model.days.length} dagen vooruit`:`Volgende ${navigationUnit.toLowerCase()}`;
+  }
+  function choosePeriod(value){
+    if(value==="custom"){
+      const accepted=choose(()=>{periodDraft={start:pref.start||model.start,end:pref.end||model.end,error:""};});
+      if(accepted)$("#periodStart").focus();else renderPeriodControls();return;
+    }
+    if(!PERIOD_CHOICES[pref.mode].includes(Number(value)))return;
+    if(!choose(()=>{if(pref.mode!=="year")pref[periodKey()]=Number(value);pref.range="preset";delete pref.start;delete pref.end;periodDraft=null;}))renderPeriodControls();
+  }
+  function applyPeriod(){
+    const start=$("#periodStart").value,end=$("#periodEnd").value;periodDraft={start,end,error:""};
+    if(!start||!end)periodDraft.error="Vul een begin- en einddatum in.";
+    else if(!M.validDate(start)||!M.validDate(end))periodDraft.error="Vul geldige datums in.";
+    else if(end<start)periodDraft.error="Tot en met moet op of na Van liggen.";
+    else try{M.periods({mode:pref.mode,start,end});}catch(error){periodDraft.error=error.message;}
+    if(periodDraft.error){renderPeriodControls();return;}
+    choose(()=>{pref.range="custom";pref.start=start;pref.end=end;pref.anchor=start;periodDraft=null;});
+  }
+  function moveToToday(){choose(()=>{
+    const start=today();if(pref.range==="custom"){const days=model.days.length;pref.start=start;pref.end=M.iso(M.addDays(start,days-1));}
+    pref.anchor=start;periodDraft=null;
+  });}
   function resetMenus(){ $("#contextMenu").hidden=true;$("#viewMenu").hidden=true;$("#viewMenuBtn").setAttribute("aria-expanded","false");if($("#capMobileMore"))$("#capMobileMore").open=false; }
   function rowDescriptor(id,label,values,extra={}){return{id,label,values,total:sum(values),...extra};}
   function selectedPeriod(col=null){return col===null?{start:model.start,end:model.end,label:"hele periode"}:model.columns[col];}
@@ -175,8 +225,7 @@
   function renderMobile(){
     const filter=$("#capMobileDept");if(!filter)return;
     filter.innerHTML=$("#deptSel").innerHTML;filter.value=pref.dept;
-    $("#capMobileStatus").value=pref.status;$("#capMobileWeeks").value=String(pref.weeks);$("#capMobileColumnWidth").value=String(pref.columnWidth);$("#capMobileEditHours").disabled=!(CWS.hasPermission?.("edit_planning")||CWS.hasPermission?.("admin_settings"));
-    $("#capMobileWeeksLabel").hidden=pref.mode!=="week";
+    $("#capMobileStatus").value=pref.status;$("#capMobileColumnWidth").value=String(pref.columnWidth);$("#capMobileEditHours").disabled=!(CWS.hasPermission?.("edit_planning")||CWS.hasPermission?.("admin_settings"));
     $("#capMobilePeriod").textContent=datesLabel(model.start,model.end);
     $("#capMobileScope").textContent=`${model.columns.length} ${pref.mode==="day"?"dagen":pref.mode==="week"?"weken":"maanden"} · ${pref.status==="Alle"?"Alle projectstatussen":pref.status} · ${model.projects.length} projecten`;
     $(".cap-shell").classList.toggle("cap-mobile-matrix",pref.mobileView==="matrix");
@@ -194,14 +243,13 @@
       if(pref.dept&&!model.allDepartments.some(d=>d.id===pref.dept)){pref.dept="";model=M.build(st(),pref);filter.value="";}
       $("#statusSel").value=pref.status;
       rows=buildRows();renderTable();renderMobile();sizeProjectColumn();wrap.scrollTop=position.top;wrap.scrollLeft=position.left;
-      const totals=model.projectTotals;$("#availablePill").textContent=fmt(totals.available)+" u";$("#plannedPill").textContent=fmt(totals.needed)+" u";$("#remainingPill").textContent=fmt(totals.remaining)+" u";$("#remainingPill").classList.toggle("negative",totals.remaining<0);$("#remainingPill").classList.remove("zero");$("#pctPill").textContent=percent(totals.needed,totals.available);$("#totalPill").textContent=`Projectbudget ${fmt(totals.available)} u · Totaal benodigd ${fmt(totals.needed)} u`;
+      const totals=model.projectTotals;$("#availablePill").textContent=fmt(totals.available)+" u";$("#plannedPill").textContent=fmt(totals.needed)+" u";$("#remainingPill").textContent=fmt(totals.remaining)+" u";$("#remainingPill").classList.toggle("negative",totals.remaining<0);$("#remainingPill").classList.toggle("zero",totals.remaining===0);$("#pctPill").textContent=percent(totals.needed,totals.available);$("#totalPill").textContent=`Projectbudget ${fmt(totals.available)} u · Totaal benodigd ${fmt(totals.needed)} u`;
+      $("#availablePill").title="Som van de ingevulde projecturen voor de gekozen afdeling en filters. Klik om de projecturen te wijzigen.";$("#plannedPill").title="Totaal ingeplande uren over de hele planning voor de gekozen afdeling en filters. Klik om deze uren te wijzigen.";
       $("#scopeExplanation").textContent=`Vaste kolommen: projectbudget en totaal geplande uren over de hele planning. Datumkolommen: ${datesLabel(model.start,model.end)} · ${fmt(model.plannedTotal)} uur in beeld.`;
       const pct=totals.available>0?100*totals.needed/totals.available:totals.needed?100:0;$("#progressFill").style.width=Math.min(100,pct)+"%";$("#progressFill").style.background=pct>100?"#c33434":"#008675";
       $("#weekLabel").textContent=datesLabel(model.start,model.end);$("#scopeLabel").textContent=`${model.projects.length} projecten · status ${pref.status} · ${pref.dept?deptLabel(pref.dept):"alle afdelingen"}`;
-      $$("[data-cap-view]").forEach(b=>{const on=b.dataset.capView===pref.mode;b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});$$("[data-weeks]").forEach(b=>{const on=Number(b.dataset.weeks)===pref.weeks;b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});
+      $$("[data-cap-view]").forEach(b=>{const on=b.dataset.capView===pref.mode;b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});renderPeriodControls();
       try{if(window.parent!==window&&window.parent.document.body.dataset.activeApp==="capaciteit"){const label=window.parent.document.getElementById("moduleSubtitle");if(label)label.textContent=$("#scopeLabel").textContent;}}catch(_){}
-      const week=pref.mode==="week";$("#weekChoices").hidden=!week;$("#back26Btn").hidden=!week;$("#forward26Btn").hidden=!week;$("#afterTodayBtn").hidden=!week;$("#periodUnit").textContent=week?"weken":pref.mode==="day"?"14 dagen":pref.mode==="month"?"6 maanden":"12 maanden";
-      const unit={day:"Dag",week:"Week",month:"Maand",year:"Jaar"}[pref.mode];$("#prevBtn").textContent="‹ "+unit;$("#nextBtn").textContent=unit+" ›";
       const allOpen=model.projects.length>0&&model.projects.every(p=>pref.open[p.id]);$("#expandBtn").textContent=allOpen?"Projecten inklappen":"Projecten uitklappen";
       $("#rowCount").textContent=`${rows.length} regels · ${model.columns.length} ${pref.mode==="day"?"dagen":pref.mode==="week"?"weken":"maanden"}`;
       $(".cap-shell").classList.toggle("compact",pref.compact);
@@ -215,8 +263,15 @@
     }catch(error){$("#notice").hidden=false;$("#notice").textContent="Capaciteit kon niet laden. Probeer het scherm opnieuw te openen. "+String(error.message||error);console.error("Capaciteit",error);}
   }
   function scheduleRender(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;render();});}
-  function choose(action){if(inlineEdit&&!commitInlineEditor())return;action();storePrefs();render();}
-  function move(amount){choose(()=>{const d=M.date(pref.anchor);if(pref.mode==="year")d.setUTCFullYear(d.getUTCFullYear()+amount);else if(pref.mode==="month")d.setUTCMonth(d.getUTCMonth()+amount,1);else d.setUTCDate(d.getUTCDate()+amount*(pref.mode==="week"?7:1));pref.anchor=M.iso(d);});}
+  function choose(action){if(inlineEdit&&!commitInlineEditor())return false;action();storePrefs();render();return true;}
+  function move(amount){choose(()=>{
+    if(pref.range==="custom"){
+      const shift=amount*model.days.length;pref.start=M.iso(M.addDays(pref.start,shift));pref.end=M.iso(M.addDays(pref.end,shift));pref.anchor=pref.start;
+    }else{
+      const d=M.date(pref.anchor);if(pref.mode==="year")d.setUTCFullYear(d.getUTCFullYear()+amount);else if(pref.mode==="month")d.setUTCMonth(d.getUTCMonth()+amount,1);else d.setUTCDate(d.getUTCDate()+amount*(pref.mode==="week"?7:1));pref.anchor=M.iso(d);
+    }
+    periodDraft=null;
+  });}
   function closeModal(){
     // Never leave an edit callback attached to a read-only WHY dialog.
     modalAction=null;modalKind=null;editSession=null;demandEditSession=null;budgetEditSession=null;hourPointer=null;$("#modalOk").onclick=null;$("#modalExtra").replaceChildren();$("#modalBack").hidden=true;$("#modalBack").classList.remove("show");$("#modalBody").replaceChildren();
@@ -577,22 +632,29 @@
         if(chosen.range==="current"){options.start=current.start;options.end=current.end;}
         const report=printer.buildPrintModel(options),logo=await printer.resolveLogoDataUrl(report),html=printer.renderHtml(report,logo);
         window.__CWS_CAPACITY_PRINT_LAST_HTML__=html;
-        return {html,description:describe(report),summary:`Beschikbaar ${fmt(report.grandTotals.availableTotal)} u · Benodigd ${fmt(report.grandTotals.plannedTotal)} u · Verschil ${fmt(report.grandTotals.overTekortTotal)} u`};
+        return {html,description:describe(report),summary:`Capaciteit ${fmt(report.grandTotals.availableTotal)} u · Benodigd ${fmt(report.grandTotals.plannedTotal)} u · Verschil ${fmt(report.grandTotals.overTekortTotal)} u`};
       }
     }).catch(error=>toast(error.message));
   }
   function bind(){
     $$("[data-cap-mobile-view]").forEach(button=>button.onclick=()=>{$("#capMobileMore").open=false;choose(()=>{pref.mode=button.dataset.capMobileView;});});
     $("#capMobileDept").onchange=e=>choose(()=>{pref.dept=e.target.value;});$("#capMobileStatus").onchange=e=>choose(()=>{pref.status=e.target.value;});
-    $("#capMobileWeeks").onchange=e=>choose(()=>{pref.mode="week";pref.weeks=Number(e.target.value);});
+    for(const id of ["periodPreset","capMobilePeriodPreset"])$("#"+id).onchange=e=>choosePeriod(e.target.value);
+    for(const id of ["periodStart","periodEnd"])$("#"+id).oninput=()=>{
+      periodDraft={start:$("#periodStart").value,end:$("#periodEnd").value,error:""};$("#periodError").hidden=true;
+      $("#periodStart").setAttribute("aria-invalid","false");$("#periodEnd").setAttribute("aria-invalid","false");
+    };
+    $("#applyPeriodBtn").onclick=applyPeriod;$("#cancelPeriodBtn").onclick=()=>{periodDraft=null;renderPeriodControls();};
+    $("#customPeriod").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();applyPeriod();}else if(e.key==="Escape"){e.preventDefault();periodDraft=null;renderPeriodControls();}};
+    $("#capMobileToday").onclick=()=>{$("#capMobileMore").open=false;moveToToday();};
     $("#capMobilePrev").onclick=()=>move(-1);$("#capMobileNext").onclick=()=>move(1);
     $("#capMobileMatrix").onclick=()=>{$("#capMobileMore").open=false;choose(()=>{pref.mobileView=pref.mobileView==="matrix"?"cards":"matrix";});};
     $("#capMobileColumnWidth").onchange=e=>choose(()=>{pref.columnWidth=Number(e.target.value);});$("#capMobileEditHours").onclick=()=>{$("#capMobileMore").open=false;openDemandEditor();};
     $("#capMobileCsv").onclick=()=>exportRows();$("#capMobilePrint").onclick=()=>{$("#capMobileMore").open=false;showPrint();};
     $("#capMobileCards").onclick=e=>{const action=e.target.closest("[data-mobile-dept-menu],[data-mobile-why],[data-mobile-edit-available],[data-mobile-edit-planned]");if(!action)return;const dept=action.dataset.mobileDeptMenu||action.dataset.mobileWhy||action.dataset.mobileEditAvailable||action.dataset.mobileEditPlanned,row=mobileDepartmentRow(dept);if(action.dataset.mobileEditAvailable)return activateHours("budget",row,null,e);if(action.dataset.mobileEditPlanned)return activateHours("planned",row,null,e);if(action.dataset.mobileWhy)return showWhy(row);const box=action.getBoundingClientRect();openContext(row,null,box.right-220,box.bottom+4);};
     $("#deptSel").onchange=e=>choose(()=>{pref.dept=e.target.value;});$("#statusSel").onchange=e=>choose(()=>{pref.status=e.target.value;});
-    $$("[data-cap-view]").forEach(b=>b.onclick=()=>choose(()=>{pref.mode=b.dataset.capView;}));$$("[data-weeks]").forEach(b=>b.onclick=()=>choose(()=>{pref.mode="week";pref.weeks=Number(b.dataset.weeks);}));
-    $("#prevBtn").onclick=()=>move(-1);$("#nextBtn").onclick=()=>move(1);$("#back26Btn").onclick=()=>move(-26);$("#forward26Btn").onclick=()=>move(26);$("#todayBtn").onclick=()=>choose(()=>{pref.anchor=today();});$("#afterTodayBtn").onclick=()=>choose(()=>{pref.anchor=today();pref.weeks=26;pref.mode="week";});
+    $$("[data-cap-view]").forEach(b=>b.onclick=()=>choose(()=>{pref.mode=b.dataset.capView;}));
+    $("#prevBtn").onclick=()=>move(-1);$("#nextBtn").onclick=()=>move(1);$("#back26Btn").onclick=()=>move(-26);$("#forward26Btn").onclick=()=>move(26);$("#todayBtn").onclick=moveToToday;$("#afterTodayBtn").onclick=()=>choose(()=>{pref.anchor=today();pref.weeks=26;pref.mode="week";pref.range="preset";delete pref.start;delete pref.end;periodDraft=null;});
     $("#expandBtn").onclick=()=>choose(()=>{const open=!model.projects.every(p=>pref.open[p.id]);model.projects.forEach(p=>pref.open[p.id]=open);});
     $("#viewMenuBtn").onclick=e=>{const visible=!$("#viewMenu").hidden;resetMenus();if(!visible){const box=e.currentTarget.getBoundingClientRect();popupAt($("#viewMenu"),box.right-220,box.bottom+4);e.currentTarget.setAttribute("aria-expanded","true");}};
     for(const [id,key]of [["showHeatmap","showHeatmap"],["showProjects","showProjects"],["showSummaries","showSummaries"],["compactRows","compact"]])$("#"+id).onchange=e=>choose(()=>{pref[key]=e.target.checked;});
