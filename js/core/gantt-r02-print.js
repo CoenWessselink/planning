@@ -341,7 +341,9 @@
       if(row.end<data.range.start||row.start>data.range.end)return;
       const startIndex=clamp(daysBetween(data.range.start,row.start),0,data.range.days.length-1),endIndex=clamp(daysBetween(data.range.start,row.end),0,data.range.days.length-1),x=chartX+startIndex*dayWidth,width=Math.max(dayWidth,(endIndex-startIndex+1)*dayWidth);
       if(isSummary(row)){
-        const cy=y+rowH*.3,fs=Math.min(font(2.5),rowH*.28),stroke=Math.min(.8,rowH*.12);
+        // A standard 8 mm row retains the same readable 2.5 mm phase text as
+        // task labels; only compressed rows reduce it to their available space.
+        const cy=y+rowH*.3,fs=Math.min(font(2.5),rowH*.32),stroke=Math.min(.8,rowH*.12);
         barNodes.push({id:row.id,left:x,right:x+width,top:cy-stroke/2,bottom:cy+stroke/2,centerY:cy});
         out+=line(x,cy,x+width,cy,stroke,"#455f78")+line(x,cy,x,y+rowH*.8,stroke*.625,"#455f78")+line(x+width,cy,x+width,y+rowH*.8,stroke*.625,"#455f78");
         appendLabel('before',row,row.labels?.before,x-labelGap,cy,x-chartX-labelGap,fs,'end');

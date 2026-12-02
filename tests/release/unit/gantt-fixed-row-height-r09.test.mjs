@@ -7,7 +7,7 @@ const PAPERS=[['A4',297,210],['A3',420,297],['A2',594,420],['A1',841,594],['A0',
 const copy=value=>JSON.parse(JSON.stringify(value));
 function fixture(count){
   return {project:{id:'fixed-height',name:'Vaste regelhoogte'},rows:[
-    {id:'PH',name:'Productiefase',type:'summary',level:0,department:'Productie'},
+    {id:'PH',name:'Productiefase',type:'summary',level:0,department:'Productie',labels:{before:'Begin fase',inside:'Fase',after:'Einde fase'}},
     ...Array.from({length:count},(_,index)=>({id:'T'+index,name:'Werkregel '+index,type:'task',parent:'PH',level:1,department:'Productie',color:'#176be8',start:'2026-12-01',end:'2026-12-14',workdays:10}))
   ]};
 }
@@ -42,7 +42,12 @@ for(const [paper,width,height] of PAPERS)test(`${paper}: small and ordinary Gant
       if(i)assert.ok(Math.abs(Number(rows[i].y)-Number(rows[i-1].y)-Number(rows[i-1].height))<1e-8,'rows stay contiguous');
     }
     measurements.push(mm);
-    if(tasks<160)assert.ok(Math.abs(mm-8)<1e-8,`${tasks} tasks must remain 8 mm, got ${mm}`);
+    if(tasks<160){
+      assert.ok(Math.abs(mm-8)<1e-8,`${tasks} tasks must remain 8 mm, got ${mm}`);
+      assert.match(html,/data-label-summary="1"/,'the fixture includes real phase text within the fixed-height row');
+      const points=[...html.matchAll(/<text\b[^>]*font-size="([\d.e+-]+)"[^>]*>([^<]+)<\/text>/g)].map(([,font])=>Number(font)*physicalScale*72/25.4);
+      assert.ok(Math.min(...points)>=7,`${tasks} tasks: every ordinary label, including the phase, remains at least 7 pt`);
+    }
     else assert.ok(mm>0&&mm<8,'only the dense plan needs a smaller row height');
     for(const rect of rects){
       assert.ok(Number(rect.x)>=0&&Number(rect.x)+Number(rect.width)<=420.001);
