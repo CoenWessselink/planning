@@ -4,6 +4,7 @@ import { cleanString,normalizeEmail,readJsonBody } from './_validation.js';
 import { requirePlatformContext,companyView,provisionCompany,scopedDatabase,COMPANY_STATUSES,parseJson } from './_tenancy.js';
 import { listCompanyUsers } from './users.js';
 import {sha256Hex} from './_state_storage.js';
+import {sendInvitationEmail} from './_mail.js';
 
 export async function companyUsage(db,id){
   const summary=await db.prepare('SELECT COUNT(*) AS file_count,COALESCE(SUM(size_bytes),0) AS bytes,MAX(created_at) AS latest_upload FROM cws_files WHERE company_id=?').bind(id).first();
@@ -56,8 +57,11 @@ export async function onRequestPost(context) {
       const id=crypto.randomUUID(),token=crypto.randomUUID().replace(/-/g,'')+crypto.randomUUID().replace(/-/g,''),hash=await sha256Hex(token),expiresAt=new Date(Date.now()+7*86400000).toISOString();
       await db.batch([db.prepare("UPDATE cws_invitations SET status='revoked' WHERE company_id=? AND initial_owner=1 AND status='pending'").bind(companyId),db.prepare("INSERT INTO cws_invitations(id,company_id,email,display_name,role,token_hash,expires_at,created_by,personal_message,initial_owner,delivery_status) VALUES(?,?,?,?,'admin',?,?,?,?,1,'not_configured')").bind(id,companyId,old.email,old.display_name,hash,expiresAt,identity.email,old.personal_message||'')]);
       const url=new URL('/uitnodiging/',context.env?.CWS_APP_ORIGIN||context.env?.CWS_APP_URL||new URL(context.request.url).origin);url.searchParams.set('token',token);
-      await writeAudit(scopedDatabase(db,companyId),identity.email,'owner_invitation_reissued',{invitationId:id,previousInvitationId:old.id},'invitation',id);
-      return json({ok:true,inviteUrl:url.href,emailSent:false,deliveryStatus:'not_configured'},201);
+      const company=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first();
+      const delivery=await sendInvitationEmail(context.env,{id,email:old.email,personalMessage:old.personal_message||''},company,url.href);
+      await db.prepare('UPDATE cws_invitations SET delivery_status=?,provider_message_id=? WHERE id=? AND company_id=?').bind(delivery.status,delivery.id,id,companyId).run();
+      await writeAudit(scopedDatabase(db,companyId),identity.email,'owner_invitation_reissued',{invitationId:id,previousInvitationId:old.id,deliveryStatus:delivery.status},'invitation',id);
+      return json({ok:true,inviteUrl:url.href,emailSent:delivery.status==='sent',deliveryStatus:delivery.status},201);
     }
     if(body.action)throw httpError('Onbekende platformhandeling.',400,'ACTION_INVALID');
     if(body.inviteOwner===true){
@@ -67,7 +71,7 @@ export async function onRequestPost(context) {
       const requestId=body.requestId===undefined?crypto.randomUUID():cleanString(body.requestId,{max:36,field:'Aanvraag',allowEmpty:false,pattern:/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i});
       const companyId=`co_${requestId.replace(/-/g,'')}`;
       const existing=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first();
-      if(existing){const owned=await db.prepare('SELECT id FROM cws_invitations WHERE company_id=? AND initial_owner=1 AND lower(created_by)=lower(?) AND lower(email)=lower(?)').bind(companyId,identity.email,ownerEmail).first();if(!owned||existing.name!==name||existing.contact_email!==contact)throw httpError('Deze aanvraag is al voor andere bedrijfsgegevens gebruikt.',409,'COMPANY_REQUEST_CONFLICT');return json({ok:true,company:companyView(existing),initialOwnerPending:true,emailSent:false,resumed:true,inviteUrl:null},200);}
+      if(existing){const owned=await db.prepare('SELECT id,delivery_status FROM cws_invitations WHERE company_id=? AND initial_owner=1 AND lower(created_by)=lower(?) AND lower(email)=lower(?) ORDER BY created_at DESC,rowid DESC LIMIT 1').bind(companyId,identity.email,ownerEmail).first();if(!owned||existing.name!==name||existing.contact_email!==contact)throw httpError('Deze aanvraag is al voor andere bedrijfsgegevens gebruikt.',409,'COMPANY_REQUEST_CONFLICT');return json({ok:true,company:companyView(existing),initialOwnerPending:true,emailSent:owned.delivery_status==='sent',deliveryStatus:owned.delivery_status,resumed:true,inviteUrl:null},200);}
       const slug=name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,45)+'-'+companyId.slice(-8);
       const inviteId=crypto.randomUUID(),token=crypto.randomUUID().replace(/-/g,'')+crypto.randomUUID().replace(/-/g,''),hash=await sha256Hex(token),expiresAt=new Date(Date.now()+7*86400000).toISOString();
       const personalMessage=cleanString(body.personalMessage||'',{max:2000,field:'Persoonlijk bericht'});
@@ -76,13 +80,16 @@ export async function onRequestPost(context) {
         db.prepare('INSERT INTO app_state(tenant_id,state_key,state_json,version,updated_by) VALUES(?,?,?,?,?)').bind(companyId,'main',DEFAULT_STATE_JSON,1,identity.email),
         db.prepare("INSERT INTO cws_invitations(id,company_id,email,display_name,role,token_hash,expires_at,created_by,personal_message,initial_owner,delivery_status) VALUES(?,?,?,?,'admin',?,?,?,?,1,'not_configured')").bind(inviteId,companyId,ownerEmail,ownerName,hash,expiresAt,identity.email,personalMessage)
       ]); } catch(error) {
-        const retry=await db.prepare('SELECT c.* FROM cws_companies c JOIN cws_invitations i ON i.company_id=c.id WHERE c.id=? AND i.initial_owner=1 AND lower(i.created_by)=lower(?) AND lower(i.email)=lower(?) LIMIT 1').bind(companyId,identity.email,ownerEmail).first();
-        if(retry&&retry.name===name&&retry.contact_email===contact)return json({ok:true,company:companyView(retry),initialOwnerPending:true,emailSent:false,resumed:true,inviteUrl:null},200);
+        const retry=await db.prepare('SELECT c.*,i.delivery_status AS owner_delivery_status FROM cws_companies c JOIN cws_invitations i ON i.company_id=c.id WHERE c.id=? AND i.initial_owner=1 AND lower(i.created_by)=lower(?) AND lower(i.email)=lower(?) ORDER BY i.created_at DESC,i.rowid DESC LIMIT 1').bind(companyId,identity.email,ownerEmail).first();
+        if(retry&&retry.name===name&&retry.contact_email===contact)return json({ok:true,company:companyView(retry),initialOwnerPending:true,emailSent:retry.owner_delivery_status==='sent',deliveryStatus:retry.owner_delivery_status,resumed:true,inviteUrl:null},200);
         throw error;
       }
       const url=new URL('/uitnodiging/',context.env?.CWS_APP_ORIGIN||context.env?.CWS_APP_URL||new URL(context.request.url).origin);url.searchParams.set('token',token);
-      await writeAudit(scopedDatabase(db,companyId),identity.email,'platform_company_created',{ownerEmail,status,ownerInvitationRequired:true},'company',companyId);
-      return json({ok:true,company:companyView(await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first()),inviteUrl:url.href,emailSent:false,initialOwnerPending:true},201);
+      const company=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first();
+      const delivery=await sendInvitationEmail(context.env,{id:inviteId,email:ownerEmail,personalMessage},company,url.href);
+      await db.prepare('UPDATE cws_invitations SET delivery_status=?,provider_message_id=? WHERE id=? AND company_id=?').bind(delivery.status,delivery.id,inviteId,companyId).run();
+      await writeAudit(scopedDatabase(db,companyId),identity.email,'platform_company_created',{ownerEmail,status,ownerInvitationRequired:true,deliveryStatus:delivery.status},'company',companyId);
+      return json({ok:true,company:companyView(company),inviteUrl:url.href,emailSent:delivery.status==='sent',deliveryStatus:delivery.status,initialOwnerPending:true},201);
     }
     const company=await provisionCompany(db,{name:body.name,ownerEmail:body.ownerEmail||identity.email,ownerName:body.ownerName,contactEmail:body.contactEmail,status:body.status||'pending'});
     await writeAudit(scopedDatabase(db,company.id),identity.email,'platform_company_created',{ownerEmail:body.ownerEmail||identity.email,status:company.status},'company',company.id);
