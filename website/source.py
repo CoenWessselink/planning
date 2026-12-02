@@ -95,7 +95,7 @@ def add(path,title,description,body,active="",dark=False,private=False):
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#102338">
 <title>{escape(title)}</title><meta name="description" content="{escape(description,quote=True)}"><!--CWS_META-->
 <link rel="icon" type="image/svg+xml" href="/assets/website/favicon.svg"><link rel="preload" href="/assets/fonts/open-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/website/site.css?v=r06"><!--CWS_CONFIG--><script src="/assets/website/site.js?v=r06" defer></script></head>
+<link rel="stylesheet" href="/assets/website/site.css?v=r06"><!--CWS_CONFIG--><script src="/assets/website/site.js?v=r06-passkeys-20261202" defer></script></head>
 <body>{nav(active,dark)}<main id="inhoud">{body}</main>{footer()}</body></html>'''
     p.write_text(html,encoding="utf-8")
     PAGES.append({"path":path,"file":file,"title":title,"description":description,"private":private})

@@ -33,6 +33,15 @@ test('auth endpoint werkt zonder database of JWT en claimt geen ongeconfigureerd
   assert.equal(body.selection,'cloudflare-access');
 });
 
+test('expliciet ingeschakelde OTP en Passkey krijgen hun eigen label en icoon', async () => {
+  const methods = [{type:'onetimepin',enabled:true},{type:'passkeys',enabled:true}];
+  const body = await (await onRequestGet({request:request('/app/'),env:{...env,CWS_ACCESS_LOGIN_METHODS:JSON.stringify(methods)}})).json();
+  assert.deepEqual(body.methods,[{type:'onetimepin',label:'E-mailcode',icon:'mail'},{type:'passkeys',label:'Passkey',icon:'key'}]);
+  assert.equal(body.methodsConfigured,true);
+  assert.equal(body.loginUrl,origin+'/app/');
+  assert.deepEqual(configuredLoginMethods([{type:'passkeys',enabled:false}]),[]);
+});
+
 test('alleen interne app beheer en uitnodigingsroutes zijn inlogbestemmingen', () => {
   assert.equal(loginDestination(request('/app/?company=known'),env),origin+'/app/?company=known');
   assert.equal(loginDestination(request('/uitnodiging/?token=opaque'),env),origin+'/uitnodiging/?token=opaque');

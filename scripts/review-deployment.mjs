@@ -123,7 +123,7 @@ Optioneel: --website https://<deployment>.cws-planning.pages.dev
            --app-origin https://<deployment>.planning-cop.pages.dev
 Defaults komen uit scripts/build-release.mjs. --website verandert alleen het
 HTTP-doel; canonicals en appbestemming volgen de gekozen releaseomgeving tenzij
-expliciet overschreven. Productie verwacht alleen OTP en nog geen checkout;
+expliciet overschreven. Productie verwacht OTP + Passkeys en nog geen checkout;
 preview verwacht geen gepubliceerde loginmethoden. Geen login, cookies, bypass,
 mutaties of klantgegevens; privé-URL's gebruiken HEAD, behalve de preview-API:
 daar wordt de ondersteunde GET gebruikt en de responsebody direct geannuleerd.
@@ -238,12 +238,12 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     assert.equal(data.provider, 'cloudflare-access'); assert.equal(data.selection, 'cloudflare-access');
     assert.equal(data.loginUrl, appOrigin + expectedPath, 'Loginbestemming wijkt af van de vertrouwde app.');
     assert.ok(Array.isArray(data.methods));
-    assert.deepEqual(data.methods.map(method => method.type), production ? ['onetimepin'] : [], 'Alleen productie mag de bevestigde OTP-methode tonen.');
+    assert.deepEqual(data.methods.map(method => method.type), production ? ['onetimepin', 'passkeys'] : [], 'Productie verwacht de vrijgegeven OTP- en Passkey-methoden; preview blijft leeg.');
     assert.equal(data.methodsConfigured, production);
     assert.deepEqual(Object.keys(data).sort(), ['ok', 'provider', 'selection', 'loginUrl', 'methods', 'methodsConfigured', 'available'].sort(), 'Onverwachte velden in het openbare auth-contract.');
     for (const method of data.methods) {
       assert.deepEqual(Object.keys(method).sort(), ['type', 'label', 'icon'].sort(), 'Niet-openbare providermetadata aangetroffen.');
-      assert.equal(method.icon, 'mail');
+      assert.equal(method.icon, { onetimepin: 'mail', passkeys: 'key' }[method.type], 'Inlogicoon past niet bij de methode.');
       assert.ok(typeof method.label === 'string' && method.label.length > 0 && method.label.length <= 64 && !/[<>\u0000-\u001f]/.test(method.label));
     }
     return { safeDestination: true, methods: data.methods.map(method => method.type) };

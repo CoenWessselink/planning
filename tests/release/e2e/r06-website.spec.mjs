@@ -151,6 +151,23 @@ test('R06 login only shows configured methods and uses the native Access destina
   await noOverflow(page);
 });
 
+test('R06 login presents configured OTP and Passkey through the native Access chooser',async({page,baseURL},info)=>{
+  const origin=new URL(baseURL).origin;
+  // Presentation contract only: this fixture does not activate or authenticate a real Passkey provider.
+  await page.route('**/api/auth-methods?**',route=>json(route,{ok:true,provider:'cloudflare-access',selection:'cloudflare-access',loginUrl:origin+'/app/',available:true,methodsConfigured:true,methods:[{type:'onetimepin',label:'E-mailcode',icon:'mail'},{type:'passkeys',label:'Passkey',icon:'key'}]}));
+  for(const width of [1440,390]){
+    await page.setViewportSize({width,height:1000});
+    await page.goto('/inloggen/?next=/app/');
+    await expect(page.locator('.login-method')).toHaveText(['E-mailcode','Passkey']);
+    for(const label of ['E-mailcode','Passkey'])await expect(page.getByRole('link',{name:label,exact:true})).toHaveAttribute('href',origin+'/app/');
+    await expect(page.locator('[data-login-copy]')).toContainText('Kies uw methode op de beveiligde inlogpagina.');
+    await expect(page.locator('[data-login-panel]')).not.toContainText('Microsoft');
+    await expect(page.locator('[data-login-panel]')).not.toContainText('Google');
+    await noOverflow(page);
+    await page.screenshot({path:info.outputPath('login-otp-passkey-'+width+'.png')});
+  }
+});
+
 const plan={id:'annual',name:'Bewaard jaarpakket',interval:'year',paymentType:'oneoff',amountCents:10000,taxRateBps:2100,totalCents:12100,currency:'EUR',seatLimit:6,moduleIds:['*'],enabled:true};
 const billing={name:'Bewaarde Werkplaats',email:'facturen@example.test',addressLine:'Werkstraat 42',postalCode:'7600 AA',city:'Borne',country:'NL',vatId:'NL123456789B01'};
 async function billingFixture(page,options={}){
