@@ -49,7 +49,7 @@ test("dagcapaciteit annuleren gevolgd door WHY sluiten schrijft nooit nul-overri
 test("bewust nul opslaan, herladen en leeg naar standaard herstellen behouden andere dagen",async({page})=>{
   const f=await open(page);await f.locator('[data-row-id="heat:Productie"] [data-col="0"]').click();await f.locator('[data-cap-hours="2026-12-01"]').fill("0");await f.locator('[data-cap-note="2026-12-01"]').fill("Geen bezetting");await f.locator("#modalOk").click();
   await expect.poll(()=>page.evaluate(()=>CWS.getState().capacity.availabilityOverrides.Productie?.["2026-12-01"]?.hours)).toBe(0);await saveComplete(page);
-  await page.reload();await expect(page.locator("body")).toHaveAttribute("data-cws-ready","true");const f2=page.frames().find(frame=>frame.url().includes("laag5_capaciteit.html"));await expect(f2.locator("body")).toHaveAttribute("data-capacity-ready","true");
+  await page.reload();await expect(page.locator("body")).toHaveAttribute("data-cws-ready","true");const f2=page.frameLocator("#appFrame");await expect(f2.locator("body")).toHaveAttribute("data-capacity-ready","true");
   expect(await page.evaluate(()=>CWS.getState().capacity.availabilityOverrides.Productie["2026-12-01"].hours)).toBe(0);
   await f2.locator('[data-row-id="heat:Productie"] [data-col="0"]').click();await f2.locator('[data-cap-hours="2026-12-01"]').fill("");await f2.locator("#modalOk").click();await saveComplete(page);
   expect(await page.evaluate(()=>Object.keys(CWS.getState().capacity.availabilityOverrides))).toEqual([]);
