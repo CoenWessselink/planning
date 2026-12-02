@@ -26,5 +26,5 @@ test('A3 excludes staffing-only hours from project budgets and keeps an explicit
   assert.equal(screen.departmentTotals.find(d=>d.id==='D2').available,580);
   assert.equal(print.grandTotals.availableTotal,screen.projectTotals.available);assert.equal(print.grandTotals.availableTotal,5);
   const only=P.buildPrintModel({today:'2026-12-01',selectedDept:'D2'});assert.deepEqual(plain(only.selectedDepartments.map(d=>d.name)),['Site']);assert.equal(only.grandTotals.availableTotal,0);assert.equal(only.grandTotals.plannedTotal,0);assert.equal(only.selectedDepartments[0].projects.length,0);
-  assert.match(P.renderHtml(only),/data-summary-department="SITE"/);assert.match(P.renderHtml(only),/Beschikbaar<br>projectbudget/);
+  assert.match(P.renderHtml(only),/data-summary-department="SITE"/);assert.match(P.renderHtml(only),/Beschikbaar<br>project<wbr>budget/);
 });

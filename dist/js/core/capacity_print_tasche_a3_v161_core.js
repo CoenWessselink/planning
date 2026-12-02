@@ -394,7 +394,9 @@
   function calendarHead(weeks,summary=false){
     const labels=periodLabels(weeks);
     const groups=weeks[0]?.mode==="day"&&window.CWS_CapacityModel?window.CWS_CapacityModel.weekGroups(weeks):monthGroups(weeks);
-    const lead=summary?`<th rowspan="3">AFDELING / SAMENVATTING</th><th rowspan="3">Beschikbaar<br>projectbudget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`:`<th rowspan="3">AFDELING</th><th rowspan="3">PROJECTEN</th><th rowspan="3">Beschikbaar<br>projectbudget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`;
+    // Let the compound wrap at its word boundary in the fixed 16.5 mm column.
+    // Its accessible text remains "projectbudget" and period widths stay intact.
+    const lead=summary?`<th rowspan="3">AFDELING / SAMENVATTING</th><th rowspan="3">Beschikbaar<br>project<wbr>budget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`:`<th rowspan="3">AFDELING</th><th rowspan="3">PROJECTEN</th><th rowspan="3">Beschikbaar<br>project<wbr>budget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`;
     return `<thead>
       <tr class="month-row">${lead}${groups.map(g=>`<th scope="colgroup" colspan="${g.span}" class="${g.nonWorking?"nonworking":""}"${g.key?` data-iso-week="${g.key}"`:""}>${esc(g.label)}</th>`).join("")}</tr>
       <tr class="week-row">${labels.main.map((label,i)=>`<th class="${weeks[i].nonWorking?"nonworking":""}" data-period-start="${weeks[i].startDate}" data-nonworking="${!!weeks[i].nonWorking}">${esc(label)}</th>`).join("")}</tr>
