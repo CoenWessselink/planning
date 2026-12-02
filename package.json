@@ -1,6 +1,6 @@
 {
   "name": "cws-planning",
-  "version": "3.3.2",
+  "version": "3.3.3",
   "private": true,
   "type": "module",
   "description": "CWS Planning-app voor Cloudflare Pages Functions en D1.",

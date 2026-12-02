@@ -296,9 +296,10 @@
       const day=new Date(`${column.start}T00:00:00Z`),week=isoWeekFromDate(day);
       return {...column,mode,calendarYear:day.getUTCFullYear(),isoYear:week.isoYear,isoWeek:week.isoWeek,monthLabel:NL_MONTHS[day.getUTCMonth()],mondayDate:column.start,startDate:column.start,endDate:column.end};
     }):standardWeeks.map(week=>({...week,mode:"week",nonWorking:Array.from({length:7},(_,i)=>iso(addDays(new Date(`${week.startDate}T00:00:00Z`),i))).every(day=>isNonWorkingIso(st,day))}));
-    const departments=capacityModel?capacityModel.departments.filter(d=>!d.unassigned||capacityModel.budgetTotal(null,d.id)>0||capacityModel.requiredTotal(null,d.id)>0).map(d=>({id:d.id,name:d.label,unassigned:d.unassigned})):selectedDepartments(st,{...options,selectedDept});
+    const departments=capacityModel?capacityModel.departments.filter(d=>!d.unassigned||capacityModel.budgetTotal(null,d.id)>0||capacityModel.requiredTotal(null,d.id)>0||capacityModel.supply.get(d.id)?.some(value=>value>0)).map(d=>({id:d.id,name:d.label,unassigned:d.unassigned})):selectedDepartments(st,{...options,selectedDept});
     const scopedProjects=capacityModel?.projects||projectRows(st).filter(p=>status==="Alle"||p.status===status);
     const grandTotals = { availableTotal:0, plannedTotal:0, overTekortTotal:0, weeks:{}, availableWeeks:{}, remainingWeeks:{} };
+    const periodTotals = { availableTotal:0, plannedTotal:0, overTekortTotal:0, weeks:{}, availableWeeks:{}, remainingWeeks:{} };
     const selected = departments.map(dept => {
       const projects = scopedProjects.map(project => {
         const weekValues = {};
@@ -338,14 +339,30 @@
       const totals={availableTotal,plannedTotal,overTekortTotal:round(availableTotal-plannedTotal),weeks:{}};
       const departmentDemand=capacityModel?.demand(null,dept.id);
       weeks.forEach((week,index)=>{totals.weeks[week.key]=departmentDemand?departmentDemand[index]:round(projects.reduce((n,p)=>n+Number(p.weeks[week.key]||0),0));grandTotals.weeks[week.key]=round(Number(grandTotals.weeks[week.key]||0)+totals.weeks[week.key]);});
+      const period={availableTotal:0,plannedTotal:0,overTekortTotal:0,weeks:{...totals.weeks},availableWeeks:{},remainingWeeks:{}};
+      weeks.forEach(week=>{
+        const available=availableByDeptWeek(st,dept.id,week,capacityModel),needed=Number(period.weeks[week.key]||0);
+        period.availableWeeks[week.key]=available;period.remainingWeeks[week.key]=round(available-needed);
+        period.availableTotal+=available;
+        periodTotals.availableWeeks[week.key]=round(Number(periodTotals.availableWeeks[week.key]||0)+available);
+        periodTotals.weeks[week.key]=round(Number(periodTotals.weeks[week.key]||0)+needed);
+      });
+      period.availableTotal=round(period.availableTotal);
+      period.plannedTotal=capacityModel?capacityModel.demandTotal(null,dept.id):round(Object.values(period.weeks).reduce((n,value)=>n+value,0));
+      period.overTekortTotal=round(period.availableTotal-period.plannedTotal);
+      periodTotals.availableTotal+=period.availableTotal;periodTotals.plannedTotal+=period.plannedTotal;
       grandTotals.availableTotal+=availableTotal;grandTotals.plannedTotal+=plannedTotal;
-      return {id:dept.id,name:dept.name,label:dept.name,color:window.CWS_CapacityModel?.departmentColor(st,dept.id)||departmentColor(dept.name),icon:"",projects,totals};
-    }).filter(d=>current||!!selectedDept||d.projects.length||d.totals.availableTotal>0||options.includeEmptyDepartments);
+      return {id:dept.id,name:dept.name,label:dept.name,color:window.CWS_CapacityModel?.departmentColor(st,dept.id)||departmentColor(dept.name),icon:"",projects,totals,periodTotals:period};
+    }).filter(d=>current||!!selectedDept||d.projects.length||d.periodTotals.availableTotal>0||d.totals.availableTotal>0||options.includeEmptyDepartments);
     grandTotals.availableTotal=round(grandTotals.availableTotal);grandTotals.plannedTotal=round(grandTotals.plannedTotal);grandTotals.overTekortTotal=round(grandTotals.availableTotal-grandTotals.plannedTotal);
     if(capacityModel){
       grandTotals.availableTotal=capacityModel.projectTotals.available;grandTotals.plannedTotal=capacityModel.projectTotals.needed;grandTotals.overTekortTotal=capacityModel.projectTotals.remaining;
       weeks.forEach((week,index)=>{grandTotals.weeks[week.key]=capacityModel.totalDemand[index];});
+      periodTotals.availableTotal=capacityModel.availableTotal;periodTotals.plannedTotal=capacityModel.plannedTotal;
+      weeks.forEach((week,index)=>{periodTotals.availableWeeks[week.key]=capacityModel.totalSupply[index];periodTotals.weeks[week.key]=capacityModel.totalDemand[index];});
     }
+    periodTotals.availableTotal=round(periodTotals.availableTotal);periodTotals.plannedTotal=round(periodTotals.plannedTotal);periodTotals.overTekortTotal=round(periodTotals.availableTotal-periodTotals.plannedTotal);
+    weeks.forEach(week=>{periodTotals.remainingWeeks[week.key]=round(periodTotals.availableWeeks[week.key]-periodTotals.weeks[week.key]);});
     return {
       generatedAt:new Date().toISOString(),
       printCompanyId:companyBranding().id,
@@ -353,7 +370,7 @@
       filters:{status,department:capacityModel?.dept??selectedDept},
       print:{paper:["A4","A3","A2","A1","A0"].includes(options.paper)?options.paper:"A3",orientation:"landscape",detail:options.detail==="summary"?"summary":"projects"},
       selectedDepartments:selected,
-      grandTotals
+      grandTotals,periodTotals
     };
   }
 
@@ -397,7 +414,7 @@
     const groups=weeks[0]?.mode==="day"&&window.CWS_CapacityModel?window.CWS_CapacityModel.weekGroups(weeks):monthGroups(weeks);
     // Let the compound wrap at its word boundary in the fixed 16.5 mm column.
     // Its accessible text remains "projectbudget" and period widths stay intact.
-    const lead=summary?`<th rowspan="3">AFDELING / SAMENVATTING</th><th rowspan="3">Capaciteit<br>project<wbr>budget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`:`<th rowspan="3">AFDELING</th><th rowspan="3">PROJECTEN</th><th rowspan="3">Beschikbaar<br>project<wbr>budget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`;
+    const lead=summary?`<th rowspan="3" colspan="3">AFDELING / SAMENVATTING</th><th rowspan="3">Totaal<br>gekozen periode (u)</th>`:`<th rowspan="3">AFDELING</th><th rowspan="3">PROJECTEN</th><th rowspan="3">Beschikbaar<br>project<wbr>budget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`;
     return `<thead>
       <tr class="month-row">${lead}${groups.map(g=>`<th scope="colgroup" colspan="${g.span}" class="${g.nonWorking?"nonworking":""}"${g.key?` data-iso-week="${g.key}"`:""}>${esc(g.label)}</th>`).join("")}</tr>
       <tr class="week-row">${labels.main.map((label,i)=>`<th class="${weeks[i].nonWorking?"nonworking":""}" data-period-start="${weeks[i].startDate}" data-nonworking="${!!weeks[i].nonWorking}">${esc(label)}</th>`).join("")}</tr>
@@ -425,13 +442,20 @@
   }
   function renderSummaryTable(model){
     const weeks=model.period.weeks,rows=[];
-    function add(label,totals,color,grand=false){
-      rows.push(`<tr class="${grand?"grand-row":"department-summary-row"}" data-summary-department="${esc(label)}"><td class="summary-label">${esc(label)}</td>${cell(totals.availableTotal,"metric")}${cell(totals.plannedTotal,"metric")}${cell(totals.overTekortTotal,`metric ${metricClass(totals.overTekortTotal)}`)}${weekCells(weeks,totals.weeks,color,totals.overTekortTotal)}</tr>`);
+    function add(label,totals,grand=false){
+      for(const [metric,name,total,values]of [["capacity","Capaciteit",totals.availableTotal,totals.availableWeeks],["needed","Benodigd",totals.plannedTotal,totals.weeks],["difference","Verschil",totals.overTekortTotal,totals.remainingWeeks]]){
+        const difference=metric==="difference";
+        const cells=weeks.map(week=>{
+          const value=Number(values[week.key]||0),classes=["period-summary-cell",week.nonWorking?"nonworking":"",difference?metricClass(value):""].filter(Boolean).join(" ");
+          return `<td class="${classes}" data-period-start="${week.startDate}" data-nonworking="${!!week.nonWorking}" data-value="${value}">${esc(value===0?"0":num(value))}</td>`;
+        }).join("");
+        rows.push(`<tr class="${grand?"grand-row":"department-summary-row"}" data-summary-department="${esc(label)}" data-capacity-metric="${metric}"><td class="summary-label" colspan="3">${esc(label)} · ${name}</td>${cell(total,`metric ${difference?metricClass(total):""}`)}${cells}</tr>`);
+      }
     }
-    if(model.selectedDepartments.length>1)add("TOTAAL",model.grandTotals,"",true);
-    model.selectedDepartments.forEach(dept=>add((dept.label||dept.name).toUpperCase(),dept.totals,dept.color));
+    if(model.selectedDepartments.length>1)add("TOTAAL",model.periodTotals,true);
+    model.selectedDepartments.forEach(dept=>add((dept.label||dept.name).toUpperCase(),dept.periodTotals));
     if(!rows.length)rows.push(`<tr><td class="empty" colspan="${4+weeks.length}">Geen afdelingen in deze selectie.</td></tr>`);
-    return `<section class="summary"><h2>OVERZICHT PER AFDELING</h2><p class="scope-note">Capaciteit = opgetelde projecturen van de gekozen afdelingen. Benodigd = totaal geplande uren over de hele planning. Verschil = capaciteit − benodigd. Datumkolommen tonen alleen de gekozen periode. Rood = overschrijding; groen = binnen budget. Grijs = geen werkdag.</p><table class="capacity-table summary-table">${summaryColgroup(weeks)}${calendarHead(weeks,true)}<tbody>${rows.join("")}</tbody></table></section>`;
+    return `<section class="summary"><h2>CAPACITEIT PER AFDELING</h2><p class="scope-note">Capaciteit = beschikbare afdelingsuren volgens medewerkers, kalender en eventuele dagcorrecties. Benodigd = ingevulde planninguren binnen dezelfde datumkolom. Verschil = capaciteit − benodigd. Het totaal links omvat de volledige gekozen periode. Rood = tekort; groen = over; nul is neutraal. Grijs = geen werkdag.</p><table class="capacity-table summary-table">${summaryColgroup(weeks)}${calendarHead(weeks,true)}<tbody>${rows.join("")}</tbody></table></section>`;
   }
   function formatDate(date = new Date()){
     return new Intl.DateTimeFormat("nl-NL", { day:"2-digit", month:"2-digit", year:"numeric" }).format(date);
@@ -449,7 +473,7 @@
     if(!parts.length)parts.push([]);
     const pages=parts.map((weeks,index)=>{
       const pageModel={...model,period:{...model.period,weeks}};
-      const sectionRange=parts.length>1?`<p class="part-note">Periodekolommen ${index*columnsPerPart+1}–${Math.min((index+1)*columnsPerPart,model.period.weeks.length)} van ${model.period.weeks.length}: ${formatted(weeks[0]?.startDate)} t/m ${formatted(weeks.at(-1)?.endDate)}. De totalen links blijven voor de hele projectplanning.</p>`:"";
+      const sectionRange=parts.length>1?`<p class="part-note">Periodekolommen ${index*columnsPerPart+1}–${Math.min((index+1)*columnsPerPart,model.period.weeks.length)} van ${model.period.weeks.length}: ${formatted(weeks[0]?.startDate)} t/m ${formatted(weeks.at(-1)?.endDate)}. De samenvatting telt de volledige gekozen periode; vaste projectkolommen gelden voor de hele projectplanning.</p>`:"";
       return `<div class="page" data-print-part="${index+1}"><header class="top">
         <div class="logo-box">${logoHtml}</div>
         <div class="title"><h1>CAPACITEITSOVERZICHT</h1><div>${esc(branding.name)}</div></div>
@@ -472,6 +496,7 @@
       .dept-col{width:22mm}.project-col{width:52mm}.metric-col{width:16.5mm}.week-col{width:auto}.summary-label-col{width:74mm}
       .dept-cell{font-weight:800;text-transform:uppercase;background:#f8fafc;font-size:8px}.project-cell{text-align:left!important;padding-left:2mm!important;background:#fffdf3}.project-cell strong{display:block;font-size:9px}.project-cell small{display:block;color:#4b5563;font-size:8px;margin-top:0.5mm}
       .metric{font-weight:900}.metric.pos{color:#047857!important;background:#ecfdf5!important}.metric.neg{color:#b91c1c!important;background:#fef2f2!important}.week-cell{color:#050505;font-weight:700;background:#fff}.week-cell.over-budget{color:#b42328!important}.week-cell.within-budget{color:#146b45!important}.capacity-table td.nonworking,.capacity-table th.nonworking{background:#e5e8ec!important}.capacity-table th.nonworking{color:#4b5563!important}.balance-cell{font-weight:900}.empty{text-align:left!important;padding:3mm!important}
+      .period-summary-cell{color:#050505;background:#fff;font-weight:700}.period-summary-cell.pos{color:#047857!important}.period-summary-cell.neg{color:#b91c1c!important}
       .summary,.details{margin-top:3mm;break-inside:auto}.summary h2,.details h2{margin:0;background:#00566a;color:#fff;font-size:11px;padding:1.5mm 2mm;border:0.35pt solid #00566a;break-after:avoid}.scope-note,.part-note{font-size:9px;color:#374151;margin:1.5mm 0 2mm;break-after:avoid}.part-note{font-weight:700}
       .summary-table th:first-child,.summary-table td:first-child{text-align:left}.summary-label{font-weight:700;background:#f3f4f6}.department-summary-row td,.grand-row td{font-weight:900}.summary-detail-row td:first-child,.summary-balance-row td:first-child{padding-left:4mm}
       thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}

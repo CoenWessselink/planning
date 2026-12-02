@@ -1,6 +1,8 @@
 # CWS Planning
 
-CWS Planning R10 combineert een openbare website, een beveiligde planningsapp en bedrijfsbeheer voor meerdere organisaties. De bestaande 19 modules blijven beschikbaar; gegevens, gebruikersrollen, bestanden en abonnementen worden per bedrijf beheerd.
+CWS Planning R11 combineert een openbare website, een beveiligde planningsapp en bedrijfsbeheer voor meerdere organisaties. De bestaande 19 modules blijven beschikbaar; gegevens, gebruikersrollen, bestanden en abonnementen worden per bedrijf beheerd.
+
+De [R11-correctie](docs/R11_CAPACITEIT_PER_PERIODE.md) toont beschikbare afdelingsuren, benodigde planninguren en het verschil per datumkolom boven de projectregels. De losse totaalbalk en afdruk gebruiken dezelfde gekozen periode; de vaste projectkolommen behouden hun projectbudgetvergelijking.
 
 De [R10-aanvulling](docs/R10_CAPACITEIT_PERIODEN.md) beschrijft de neutrale capaciteitstotalen, instelbare dag- en maandperioden en een exacte vrije periode bij dag, week en maand. De afdruk neemt dezelfde grenzen over.
 
@@ -19,7 +21,7 @@ De bestaande apphost is `planning-cop.pages.dev`. `cws-planning.pages.dev` is ge
 ## Releaseprofiel
 
 - Productienaam: `CWS Planning`
-- Packageversie: `3.3.2`
+- Packageversie: `3.3.3`
 - Node.js: `22` of hoger
 - Cloudflare Wrangler: exact `4.120.0` via de npm-scripts
 - Playwright Test: exact `1.62.1`

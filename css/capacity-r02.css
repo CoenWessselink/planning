@@ -180,3 +180,27 @@ html[data-theme="dark"] body.capacity-r02 .matrix tr.cap-inline-details>td{backg
 html[data-theme="dark"] body.capacity-r02 .cap-custom-period{background:#213247;color:#e2eaf4;border-color:#42566d}
 html[data-theme="dark"] body.capacity-r02 .cap-custom-period input{background:#182636;color:#e2eaf4;border-color:#70869e}
 @media print{.cap-custom-period{display:none!important}}
+
+/* Available department hours and demand share the exact visible date columns. */
+.capacity-kpi-scope{display:flex;flex:none;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 2px 0;color:#52657a;font-size:12px;line-height:1.5}
+.capacity-kpi-scope strong{font-weight:600}
+.matrix #capacitySummaryRows td{font-weight:700;border-bottom:1px solid #d6e4ef}
+.matrix #capacitySummaryRows .capacity-summary-label{position:sticky;left:0;z-index:3;text-align:left;background:#f3f7fa;color:#142b44;overflow:hidden}
+.matrix #capacitySummaryRows .capacity-summary-label strong{display:inline-block;min-width:110px}
+.matrix #capacitySummaryRows .capacity-summary-label span{margin-left:10px;font-size:11px;font-weight:400;color:#62758b}
+.matrix #capacitySummaryRows .capacity-summary-value{background:#f8fafc;color:#142b44}
+.matrix #capacitySummaryRows .capacity-negative{color:#b42328}
+.matrix #capacitySummaryRows .capacity-positive{color:#008675}
+.matrix #capacitySummaryRows .capacity-zero{color:#62758b}
+.matrix.prefix-scrolls #capacitySummaryRows .capacity-summary-label{position:static}
+.cap-mobile-card .cap-mobile-card-scope{font-size:11px;margin-bottom:6px;color:#62758b}
+@media(max-width:760px){.capacity-kpi-scope{gap:4px 10px;font-size:11px}.matrix #capacitySummaryRows .capacity-summary-label strong{min-width:85px}.matrix #capacitySummaryRows .capacity-summary-label span{font-size:10px}}
+html[data-theme="dark"] body.capacity-r02 .capacity-kpi-scope{color:#AFBFD1}
+html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows :is(.capacity-summary-label,.capacity-summary-value){background:#213247;color:#E2EAF4;border-color:#42566D}
+html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows .capacity-summary-label span{color:#AFBFD1}
+html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows .capacity-negative{color:#FFAAA1}
+html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows .capacity-positive{color:#7CD5BD}
+html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows .capacity-zero{color:#AFBFD1}
+html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows .nonworking{color:#142b44}
+html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows .nonworking.capacity-negative{color:#b42328}
+html[data-theme="dark"] body.capacity-r02 .matrix #capacitySummaryRows .nonworking.capacity-positive{color:#008675}

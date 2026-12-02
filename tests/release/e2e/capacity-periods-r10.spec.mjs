@@ -118,19 +118,19 @@ test('custom navigation moves contiguous complete periods and Today preserves du
   await exactRange(f,'2028-03-01','2028-03-01',1);expect(await preferences(f)).toEqual(saved);expect(saved.dayWeeks).toBe(16);expect(saved.months).toBe(4);expect(await business(page)).toBe(before);
 });
 
-test('top capacity and needed values remain neutral while only the difference signals negative, positive or zero',async({page},testInfo)=>{
+test('top period capacity and need remain neutral and independent of whole-project budget edits',async({page},testInfo)=>{
   const f=await open(page),capacity=f.locator('#availablePill'),needed=f.locator('#plannedPill'),difference=f.locator('#remainingPill');
   await expect(capacity.locator('..').locator('span')).toHaveText('Capaciteit');await expect(needed.locator('..').locator('span')).toHaveText('Benodigd');
-  await expect(capacity).toHaveText('50 u');await expect(needed).toHaveText('41,1 u');expect((await model(f)).availableTotal).not.toBe(50);
+  await expect(capacity).toHaveText('72 u');await expect(needed).toHaveText('31,1 u');await expect(difference).toHaveText('40,9 u');
+  await expect(projectRow(f).locator('[data-summary-available]')).toHaveText('50');await expect(projectRow(f).locator('[data-summary-planned]')).toHaveText('41,1');
   const neutral=await capacity.evaluate(node=>getComputedStyle(node).color);expect(neutral).not.toBe('rgb(23, 107, 232)');await expect(needed).toHaveCSS('color',neutral);
-  for(const [budget,delta,kind] of [['41,1','0 u','zero'],['35','-6,1 u','negative'],['50','8,9 u','positive']]){
-    await edit(projectRow(f).locator('[data-summary-available]'),budget);await expect(difference).toHaveText(delta);await expect(capacity).toHaveCSS('color',neutral);await expect(needed).toHaveCSS('color',neutral);await expect(needed).toHaveText('41,1 u');
-    const [red,green,blue]=await difference.evaluate(node=>getComputedStyle(node).color.match(/[\d.]+/g).map(Number));
-    if(kind==='negative'){await expect(difference).toHaveClass(/negative/);expect(red).toBeGreaterThan(green+40);expect(red).toBeGreaterThan(blue+40);}
-    else if(kind==='positive'){expect(green).toBeGreaterThan(red+40);expect(green).toBeGreaterThan(blue);}
-    else{await expect(difference).toHaveClass(/zero/);expect(Math.max(red,green,blue)-Math.min(red,green,blue)).toBeLessThan(80);}
+  for(const [budget,delta,kind] of [['41,1','0','zero'],['35','-6,1','negative'],['50','8,9','positive']]){
+    await edit(projectRow(f).locator('[data-summary-available]'),budget);const projectDifference=projectRow(f).locator('[data-summary-remaining]');await expect(projectDifference).toHaveText(delta);
+    await expect(capacity).toHaveText('72 u');await expect(needed).toHaveText('31,1 u');await expect(difference).toHaveText('40,9 u');await expect(capacity).toHaveCSS('color',neutral);await expect(needed).toHaveCSS('color',neutral);
+    if(kind==='negative')await expect(projectDifference).toHaveClass(/negative/);else await expect(projectDifference).toHaveClass(/positive/);
+    const [red,green]=await difference.evaluate(node=>getComputedStyle(node).color.match(/[\d.]+/g).map(Number));expect(green).toBeGreaterThan(red+40);
   }
-  await page.screenshot({path:testInfo.outputPath('neutral-capacity-kpis-positive-difference.png')});await f.locator('#printBtn').click();await expect(f.locator('#cwsPrintStatus')).toContainText('Capaciteit 50 u · Benodigd 41,1 u · Verschil 8,9 u');
+  await page.screenshot({path:testInfo.outputPath('neutral-capacity-kpis-positive-difference.png')});await f.locator('#printBtn').click();await expect(f.locator('#cwsPrintStatus')).toContainText('Capaciteit 72 u · Benodigd 31,1 u · Verschil 40,9 u');
   const preview=f.frameLocator('#cwsPrintPreview');await expect(preview.locator('.summary')).toContainText(/Capaciteit/i);await expect(preview.locator('.details')).toContainText('Beschikbaar');
 });
 

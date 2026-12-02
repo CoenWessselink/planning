@@ -142,7 +142,7 @@ const Router = (() => {
       frame.dataset.loadedApp=app;
       restoreContext(frame,app,sequence);
     },{once:true});
-    frame.src = `${url}?app=${encodeURIComponent(app)}&v=20261202-r10a`;
+    frame.src = `${url}?app=${encodeURIComponent(app)}&v=20261202-r11a`;
     setTitle(appToTitle[app] || "App");
     commitRouteState(app);
     CWS.recordRender?.();

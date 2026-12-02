@@ -19,12 +19,12 @@ test('A3 shows orphan and historical daily demand explicitly, including anonymou
   const html=P.renderHtml(print);assert.match(html,/Ongekoppelde bronregels/);assert.match(html,/Geen gekoppeld projectbudget/);
 });
 
-test('A3 excludes staffing-only hours from project budgets and keeps an explicitly selected empty department',()=>{
+test('A3 includes staffing-only capacity in the period summary while excluding it from project budgets',()=>{
   const st=fixture(),print=P.buildPrintModel({today:'2026-12-01'}),screen=M.build(st,{mode:'week',anchor:'2026-11-09',weeks:29,status:'Alle'});
-  assert.equal(print.selectedDepartments.some(d=>d.name==='Site'),false);
+  const site=print.selectedDepartments.find(d=>d.name==='Site');assert.ok(site);assert.equal(site.periodTotals.availableTotal,580);assert.equal(site.totals.availableTotal,0);assert.equal(site.projects.length,0);
   assert.equal(screen.availableTotal,1740,'staffing remains available to explicitly labelled staffing reports');
   assert.equal(screen.departmentTotals.find(d=>d.id==='D2').available,580);
-  assert.equal(print.grandTotals.availableTotal,screen.projectTotals.available);assert.equal(print.grandTotals.availableTotal,5);
+  assert.equal(print.periodTotals.availableTotal,1740);assert.equal(print.grandTotals.availableTotal,screen.projectTotals.available);assert.equal(print.grandTotals.availableTotal,5);
   const only=P.buildPrintModel({today:'2026-12-01',selectedDept:'D2'});assert.deepEqual(plain(only.selectedDepartments.map(d=>d.name)),['Site']);assert.equal(only.grandTotals.availableTotal,0);assert.equal(only.grandTotals.plannedTotal,0);assert.equal(only.selectedDepartments[0].projects.length,0);
   assert.match(P.renderHtml(only),/data-summary-department="SITE"/);assert.match(P.renderHtml(only),/Beschikbaar<br>project<wbr>budget/);
 });

@@ -34,13 +34,13 @@ test("status en afdeling begrenzen projectbudget, benodigde uren, tijdlijn en WH
   const errors=[];page.on("pageerror",e=>errors.push(String(e)));const f=await open(page);
   expect(await f.evaluate(()=>CWS_CapacityR02.getModel().plannedTotal)).toBe(48);
   await f.locator("#deptSel").selectOption("Productie");await f.locator("#statusSel").selectOption("Ingepland");
-  await expect(f.locator("#plannedPill")).toHaveText("16 u");await expect(f.locator("#availablePill")).toHaveText("16 u");
+  await expect(f.locator("#plannedPill")).toHaveText("16 u");await expect(f.locator("#availablePill")).toHaveText("632 u");
   expect(await f.evaluate(()=>CWS_CapacityR02.getModel().availableTotal)).toBe(632);
   await expect(f.locator('[data-row-id="department:Productie"] [data-col="0"]')).toHaveText("16");await expect(f.locator('[data-row-id="department:Productie"] [data-summary-available]')).toHaveAttribute('data-summary-available','16');await expect(f.locator('[data-row-id="department:Productie"] [data-summary-remaining]')).toHaveAttribute('data-summary-remaining','0');
   await f.locator('[data-row-id="total"] [data-col="0"]').click({button:"right"});await f.locator("#contextMenu").getByRole("menuitem",{name:"Daguren wijzigen",exact:true}).click();await expect(f.locator("#modalTitle")).toHaveText("Daguren wijzigen");await expect(f.locator('[data-demand-hours]')).toHaveCount(2);await f.getByRole("button",{name:"Bronregels / WHY",exact:true}).click();await expect(f.locator("#whyTotal")).toHaveText("16 u");await expect(f.locator("#modalBody")).not.toContainText("Afgeronde hal");await expect(f.locator("#modalBody")).not.toContainText("Montage staal");
   expect(await f.locator("[data-why-hours]").evaluateAll(cells=>cells.reduce((s,c)=>s+Number(c.dataset.whyHours),0))).toBe(16);await f.locator("#modalOk").click();
   await page.evaluate(()=>CWS.setUi(ui=>{ui.globalDepartment="Montage";ui.globalDepartmentChangedAt="2026-12-01T10:00:00.000Z";}));await expect(f.locator("#deptSel")).toHaveValue("Montage");await expect(f.locator("#plannedPill")).toHaveText("20 u");
-  await page.evaluate(()=>CWS.setUi(ui=>{ui.globalDepartment="";ui.globalDepartmentChangedAt="2026-12-01T10:00:01.000Z";}));await expect(f.locator("#deptSel")).toHaveValue("");await expect(f.locator("#plannedPill")).toHaveText("36 u");await expect(f.locator("#availablePill")).toHaveText("36 u");expect(await f.evaluate(()=>CWS_CapacityR02.getModel().availableTotal)).toBe(1032);expect(errors).toEqual([]);
+  await page.evaluate(()=>CWS.setUi(ui=>{ui.globalDepartment="";ui.globalDepartmentChangedAt="2026-12-01T10:00:01.000Z";}));await expect(f.locator("#deptSel")).toHaveValue("");await expect(f.locator("#plannedPill")).toHaveText("36 u");await expect(f.locator("#availablePill")).toHaveText("1.032 u");expect(await f.evaluate(()=>CWS_CapacityR02.getModel().availableTotal)).toBe(1032);expect(errors).toEqual([]);
 });
 
 test("personeelscapaciteit annuleren gevolgd door WHY sluiten schrijft nooit nul-overrides",async({page})=>{
@@ -59,12 +59,12 @@ test("bewust nul opslaan, herladen en leeg naar standaard herstellen behouden an
   expect(await page.evaluate(()=>CWS.getState().capacity.availabilityOverrides.Productie["2026-12-01"].hours)).toBe(0);
   await openStaffing(f2);await f2.locator('[data-cap-hours="2026-12-01"]').fill("");await f2.locator("#modalOk").click();await saveComplete(page);
   expect(await page.evaluate(()=>Object.keys(CWS.getState().capacity.availabilityOverrides))).toEqual([]);
-  await f2.locator("#deptSel").selectOption("Productie");await expect(f2.locator("#availablePill")).toHaveText("28 u");await expect.poll(()=>f2.locator('body').evaluate(()=>CWS_CapacityR02.getModel().availableTotal)).toBe(632);
+  await f2.locator("#deptSel").selectOption("Productie");await expect(f2.locator("#availablePill")).toHaveText("632 u");await expect.poll(()=>f2.locator('body').evaluate(()=>CWS_CapacityR02.getModel().availableTotal)).toBe(632);
 });
 
 test("dag, week en kalendermaand tellen dezelfde grensdatums eenmaal en volgen persoonlijke kalender",async({page})=>{
   const f=await open(page);await f.locator("#deptSel").selectOption("Productie");await f.locator('[data-cap-view="day"]').click();
-  await expect(f.locator("#plannedPill")).toHaveText("28 u");await expect(f.locator("#availablePill")).toHaveText("28 u");expect(await f.evaluate(()=>CWS_CapacityR02.getModel().availableTotal)).toBe(152);
+  await expect(f.locator("#plannedPill")).toHaveText("28 u");await expect(f.locator("#availablePill")).toHaveText("152 u");expect(await f.evaluate(()=>CWS_CapacityR02.getModel().availableTotal)).toBe(152);
   await expect(f.locator('[data-row-id="department:Productie"] [data-col="1"]')).toHaveText("20");await expect(f.locator('[data-row-id="department:Productie"] [data-col="5"]')).toHaveText("");await expect(f.locator('[data-row-id="department:Productie"] [data-col="5"]')).toHaveAttribute('data-value','0');await expect(f.locator('[data-row-id="department:Productie"] [data-col="5"]')).toHaveAttribute('data-nonworking','true');
   await openStaffing(f);await expect(f.locator('[data-cap-hours="2026-12-01"]')).toHaveAttribute('placeholder','8');await expect(f.locator('[data-cap-hours="2026-12-05"]')).toHaveAttribute('placeholder','0');await f.locator('#modalCancel').click();
   await f.locator('[data-cap-view="month"]').click();await expect(f.locator('[data-row-id="total"] [data-col="0"]')).toHaveText("8");await expect(f.locator('[data-row-id="total"] [data-col="1"]')).toHaveText("20");
@@ -81,10 +81,10 @@ test("matrix behoudt kop en rijlabels en voldoende hoogte op 1280 bij 720",async
 
 test("CSV volgt gerenderde scope en actuele afdruk behoudt dezelfde cijfers en logo",async({page})=>{
   const f=await open(page);await f.locator("#deptSel").selectOption("Productie");await f.locator("#statusSel").selectOption("Ingepland");const pending=page.waitForEvent("download");await f.locator("#exportBtn").click();const download=await pending,text=await readFile(await download.path(),"utf8");expect(text).toContain("Totaal projecten");expect(text).toContain('Beschikbaar (projectbudget),Benodigd (hele planning),Verschil');expect(text).not.toContain("Afgeronde hal");expect(text).not.toContain("Montage staal");expect(download.suggestedFilename()).toContain("Ingepland_Productie");
-  const html=await f.evaluate(()=>CWS_CapacityR02.currentPrintHtml());expect(html).toContain('tasche-logo.png');expect(html).toContain('<td class="metric">16</td><td class="metric">16</td><td class="metric">0</td>');expect(html).not.toContain('>632</td>');expect(html).toContain('<td>Projectstatus</td><td>Ingepland</td>');expect(html).not.toContain("D1");
+  const html=await f.evaluate(()=>CWS_CapacityR02.currentPrintHtml());expect(html).toContain('tasche-logo.png');expect(html).toContain('<td class="metric">16</td><td class="metric">16</td><td class="metric">0</td>');expect(html).toContain('>632</td>');expect(html).toContain('<td>Projectstatus</td><td>Ingepland</td>');expect(html).not.toContain("D1");
   const legacy=await f.evaluate(()=>{const m=CWS_CapacityPrintTascheA3.buildPrintModel({selectedDept:"Productie",today:"2026-12-01"});return{start:m.period.startDate,end:m.period.endDate,weeks:m.period.weeks.length,available:m.grandTotals.availableTotal,planned:m.grandTotals.plannedTotal,departments:m.selectedDepartments.map(d=>d.name)};});
   expect(legacy).toEqual({start:"2026-11-09",end:"2027-05-30",weeks:29,available:28,planned:28,departments:["Productie"]});
-  await f.locator("#printBtn").click();await expect(f.locator("#cwsPrintDialog")).toBeVisible();await expect(f.locator("#cwsPrint-range")).toHaveValue("current");await expect(f.locator("#cwsPrint-range")).toContainText("29 weken");await expect(f.locator("#cwsPrintStatus")).toHaveText("Capaciteit 16 u · Benodigd 16 u · Verschil 0 u");await expect(f.frameLocator("#cwsPrintPreview").locator("body")).toContainText("OVERZICHT PER AFDELING");
+  await f.locator("#printBtn").click();await expect(f.locator("#cwsPrintDialog")).toBeVisible();await expect(f.locator("#cwsPrint-range")).toHaveValue("current");await expect(f.locator("#cwsPrint-range")).toContainText("29 weken");await expect(f.locator("#cwsPrintStatus")).toHaveText("Capaciteit 632 u · Benodigd 16 u · Verschil 616 u");await expect(f.frameLocator("#cwsPrintPreview").locator("body")).toContainText("CAPACITEIT PER AFDELING");
   await expect(f.locator("#cwsPrintPreview")).toHaveAttribute("data-preview-fit","paper");
   for(const paper of ["A3","A4"]){
     await f.locator("#cwsPrint-paper").selectOption(paper);

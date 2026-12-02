@@ -80,7 +80,7 @@ const UI = (() => {
     if (!window.CWS_PrintWorkflow) {
       printWorkflowLoading ||= new Promise((resolve, reject) => {
         const script = document.createElement("script");
-        script.src = new URL("print-workflow.js?v=20261202-r10a", uiScriptUrl || new URL("/js/core/ui.js", location.origin)).href;
+        script.src = new URL("print-workflow.js?v=20261202-r11a", uiScriptUrl || new URL("/js/core/ui.js", location.origin)).href;
         script.onload = resolve;
         script.onerror = () => {printWorkflowLoading = null; reject(new Error("Afdrukmodule kon niet laden. Probeer opnieuw."));};
         document.head.appendChild(script);

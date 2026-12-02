@@ -23,7 +23,7 @@ test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
 
 test('one click changes 3.56 to 10 on one day, turns the deficit red and updates Gantt phase/table/print after server reload',async({page},testInfo)=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));const f=await open(page),beforeBudget=await budget(page);
-  await expect(cell(f,0)).toHaveText('3,56');await expect(cell(f,0)).toHaveClass(/within-budget/);await expect(f.locator('#availablePill')).toHaveText('10,68 u');
+  await expect(cell(f,0)).toHaveText('3,56');await expect(cell(f,0)).toHaveClass(/within-budget/);await expect(f.locator('#availablePill')).toHaveText('0 u');await expect(f.locator('[data-row-id="project:daily-r08"] [data-summary-available]')).toHaveText('10,68');
   await cell(f,0).click();await expect(f.locator('#modalBack')).toBeHidden();await cell(f,0).locator('[data-cap-inline-hours]').fill('10');await cell(f,0).locator('[data-cap-inline-hours]').press('Enter');await expect(f.locator('[data-cap-inline-editor]')).toHaveCount(0);
   await expect(cell(f,0)).toHaveText('10');await expect(cell(f,0)).toHaveClass(/over-budget/);await expect(cell(f,1)).toHaveText('3,56');await expect(cell(f,2)).toHaveText('3,56');await expect(f.locator('#plannedPill')).toHaveText('17,12 u');await expect(f.locator('[data-row-id="department:PR"] [data-summary-remaining]')).toHaveText('-6,44');expect(await budget(page)).toBe(beforeBudget);
   expect(await sources(page)).toEqual([{date:ANCHOR,hours:10},{date:'2026-12-01',hours:3.56},{date:'2026-12-02',hours:3.56}]);

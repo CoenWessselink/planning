@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Capaciteit · CWS Planning</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261202-r10a">
-  <link rel="stylesheet" href="../css/r02.css?v=20261202-r10a">
-  <link rel="stylesheet" href="../css/capacity-r02.css?v=20261202-r10a">
-<script src="../js/core/company_frame.js?v=20261202-r10a"></script>
+  <link rel="stylesheet" href="../css/theme.css?v=20261202-r11a">
+  <link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
+  <link rel="stylesheet" href="../css/capacity-r02.css?v=20261202-r11a">
+<script src="../js/core/company_frame.js?v=20261202-r11a"></script>
 </head>
 <body class="capacity-r02">
   <main class="cap-shell compact" data-testid="capacity-root">
@@ -35,22 +35,23 @@
       <div class="cap-custom-period-fields"><label for="periodStart">Van <input id="periodStart" type="date" aria-describedby="periodHint periodError"></label><label for="periodEnd">Tot en met <input id="periodEnd" type="date" aria-describedby="periodHint periodError"></label><button class="primary" id="applyPeriodBtn" type="button">Toepassen</button><button id="cancelPeriodBtn" type="button">Annuleren</button></div>
       <p id="periodHint">Beide datums tellen mee. Kies Toepassen om het overzicht te wijzigen.</p><p id="periodError" role="alert" hidden></p>
     </section>
-    <div class="capacity-kpis" aria-label="Capaciteitstotalen"><div><span id="capacityPillLabel">Capaciteit</span><strong id="availablePill">0 u</strong></div><div><span>Benodigd</span><strong id="plannedPill">0 u</strong></div><div><span>Verschil</span><strong id="remainingPill">0 u</strong></div><strong id="pctPill">—</strong><div class="progress" aria-hidden="true"><div class="fill" id="progressFill"></div></div><span class="visually-hidden" id="totalPill"></span></div>
+    <p class="capacity-kpi-scope" id="capacityKpiScope"><strong>Totaal gekozen periode</strong><span id="capacityKpiPeriod"></span></p>
+    <div class="capacity-kpis" aria-label="Capaciteitstotalen" aria-describedby="capacityKpiScope"><div><span id="capacityPillLabel">Capaciteit</span><strong id="availablePill">0 u</strong></div><div><span>Benodigd</span><strong id="plannedPill">0 u</strong></div><div><span>Verschil</span><strong id="remainingPill">0 u</strong></div><strong id="pctPill">—</strong><div class="progress" aria-hidden="true"><div class="fill" id="progressFill"></div></div><span class="visually-hidden" id="totalPill"></span></div>
     <p id="scopeExplanation" class="cap-scope-explanation"></p>
     <div class="cap-notice" id="notice" role="status" hidden></div>
     <div id="selectionBar" class="cap-selection" hidden><strong id="selectionCount"></strong><button id="copySelection">Kopiëren</button><button id="exportSelection">Export selectie</button><button id="clearSelection">Selectie wissen</button></div>
     <section class="cap-mobile-cards" id="capMobileCards" aria-label="Capaciteit per afdeling"></section>
-    <section class="matrix-wrap" id="matrixWrap" aria-label="Capaciteitsmatrix" tabindex="0"><table class="matrix" id="matrix"><colgroup id="matrixColumns"></colgroup><thead><tr id="weekGroupRow" hidden></tr><tr id="headRow"></tr></thead><tbody id="bodyRows"></tbody></table></section>
+    <section class="matrix-wrap" id="matrixWrap" aria-label="Capaciteitsmatrix" tabindex="0"><table class="matrix" id="matrix"><colgroup id="matrixColumns"></colgroup><thead><tr id="weekGroupRow" hidden></tr><tr id="headRow"></tr></thead><tbody id="capacitySummaryRows" aria-label="Capaciteit per periode"></tbody><tbody id="bodyRows"></tbody></table></section>
     <footer class="cap-footer"><span id="rowCount"></span><span>Klik op een uurcel om te wijzigen · Rechtsklik / …: bronregels en acties</span><span class="cap-legend"><i class="sw ok"></i> Binnen budget <i class="sw bad"></i> Overschrijding <i class="sw neutral"></i> Geen werkdag</span></footer>
   </main>
   <div class="cap-popup" id="viewMenu" role="menu" hidden><label>Kolombreedte<select id="columnWidth" aria-label="Kolombreedte capaciteit"><option value="64">Compact · 75%</option><option value="88">Normaal · 100%</option><option value="112">Ruim · 125%</option><option value="144">Breed · 165%</option><option value="176">Extra breed · 200%</option></select></label><label><input id="showHeatmap" type="checkbox" checked> Afdelingskleuren</label><label><input id="showProjects" type="checkbox" checked> Projecten</label><label><input id="showSummaries" type="checkbox" checked> Samenvatting per afdeling</label><label><input id="compactRows" type="checkbox" checked> Compacte rijen</label></div>
   <div class="cap-popup" id="contextMenu" role="menu" hidden></div>
   <div class="modalback" id="modalBack" hidden><section class="modal wide" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1"><header class="modal-head"><h2 id="modalTitle">Bronregels</h2><button id="modalClose" aria-label="Venster sluiten">Sluiten</button></header><div class="modal-body" id="modalBody"></div><footer class="modal-foot"><div id="modalExtra"></div><button id="modalCancel">Annuleren</button><button class="primary" id="modalOk">OK</button></footer></section></div>
   <div class="toast" id="toast" role="status"></div>
-  <script>(function(){try{if(window.parent&&window.parent!==window&&window.parent.CWS)window.CWS=window.parent.CWS;}catch(_){}if(!window.CWS)document.write('<script src="../js/core/store.js?v=20261202-r10a"><\/script>');})();</script>
-  <script src="../js/core/ui.js?v=20261202-r10a"></script>
-  <script src="../js/core/capacity-r02-model.js?v=20261202-r10a"></script>
-  <script src="../js/core/capacity_print_tasche_a3.js?v=20261202-r10a"></script>
-  <script src="../js/core/capacity_r02.js?v=20261202-r10a"></script>
+  <script>(function(){try{if(window.parent&&window.parent!==window&&window.parent.CWS)window.CWS=window.parent.CWS;}catch(_){}if(!window.CWS)document.write('<script src="../js/core/store.js?v=20261202-r11a"><\/script>');})();</script>
+  <script src="../js/core/ui.js?v=20261202-r11a"></script>
+  <script src="../js/core/capacity-r02-model.js?v=20261202-r11a"></script>
+  <script src="../js/core/capacity_print_tasche_a3.js?v=20261202-r11a"></script>
+  <script src="../js/core/capacity_r02.js?v=20261202-r11a"></script>
 </body>
 </html>

@@ -19,7 +19,7 @@ test('R06 nested app shell resolves responsive CSS against its base and never lo
   const frame=documentAt('https://planning.example.test/layers/laag9_dashboard.html');
   adapter.enhanceDocument(frame);
   assert.equal(frame.links.length,1);
-  assert.equal(frame.links[0].href,'https://planning.example.test/css/r02.css?v=20261202-r10a');
+  assert.equal(frame.links[0].href,'https://planning.example.test/css/r02.css?v=20261202-r11a');
   adapter.enhanceDocument(frame);
   assert.equal(frame.links.length,1,'Repeated enhancement must not issue another stylesheet load');
   for(const url of ['about:blank','about:srcdoc']){

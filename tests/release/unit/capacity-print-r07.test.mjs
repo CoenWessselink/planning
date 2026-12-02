@@ -46,17 +46,22 @@ test('current capacity print has the exact screen period, department and status 
   assert.equal(JSON.stringify(h.state),before);
 });
 
-test('all department summaries precede every project row; deficits are red, positive budget balances green and zero neutral',()=>{
+test('all department period summaries precede project rows; capacity and need are neutral, deficits red, positive balances green and zero neutral',()=>{
   const h=harness();h.state.projects.byId.P1.deptHours.Productie=100;h.state.projects.byId.P2.deptHours={Montage:40,Engineering:40};
   const output=h.print.buildPrintModel({range:'current'}),html=h.print.renderHtml(output);
   assert.ok(html.indexOf('class="summary"')<html.indexOf('class="details"'));
   assert.ok(html.lastIndexOf('data-summary-department=')<html.indexOf('data-project-id='));
   assert.doesNotMatch(html,/<tfoot|class="total-row"/);
-  assert.match(html,/data-summary-department="PRODUCTIE"[\s\S]*?<td class="metric">100<\/td><td class="metric">130<\/td><td class="metric neg">-30<\/td>/);
-  assert.match(html,/data-summary-department="MONTAGE"[\s\S]*?<td class="metric">40<\/td><td class="metric">12<\/td><td class="metric pos">28<\/td>/);
-  assert.match(html,/data-summary-department="ENGINEERING"[\s\S]*?<td class="metric">40<\/td><td class="metric">40<\/td><td class="metric">0<\/td>/);
+  for(const [department,capacity,needed,difference] of [['PRODUCTIE',40,50,-10],['MONTAGE',40,12,28],['ENGINEERING',40,40,0]]){
+    for(const [metric,value,color] of [['capacity',capacity,''],['needed',needed,''],['difference',difference,difference<0?'neg':difference>0?'pos':'']]){
+      const row=html.match(new RegExp('<tr[^>]*data-summary-department="'+department+'" data-capacity-metric="'+metric+'"[\\s\\S]*?<\\/tr>'))?.[0];assert.ok(row,department+' '+metric);
+      assert.match(row,new RegExp('<td class="metric(?: '+color+')?">'+value+'<\\/td>'));
+      if(metric!=='difference'||difference===0)assert.doesNotMatch(row,/class="[^"]*\b(?:pos|neg)\b/);
+    }
+  }
+  const production=output.selectedDepartments.find(d=>d.name==='Productie');assert.equal(production.totals.availableTotal,100);assert.equal(production.totals.plannedTotal,130);assert.equal(production.totals.overTekortTotal,-30,'whole-project budget remains distinct from the period capacity summary');
   assert.match(html,/metric\.neg[^}]*#b91c1c/);assert.match(html,/metric\.pos[^}]*#047857/);
-  assert.match(html,/Capaciteit = opgetelde projecturen van de gekozen afdelingen/);assert.match(html,/Benodigd = totaal geplande uren over de hele planning/);
+  assert.match(html,/Capaciteit = beschikbare afdelingsuren volgens medewerkers, kalender en eventuele dagcorrecties/);assert.match(html,/Benodigd = ingevulde planninguren binnen dezelfde datumkolom/);
 });
 
 test('day and month output preserve shared buckets and totals instead of rebuilding weekly demand',()=>{
@@ -67,7 +72,7 @@ test('day and month output preserve shared buckets and totals instead of rebuild
     assert.equal(output.grandTotals.plannedTotal,screen.projectTotals.needed);assert.equal(output.grandTotals.availableTotal,screen.projectTotals.available);
     assert.deepEqual(plain(output.period.weeks.map(w=>w.key)),plain(screen.columns.map(c=>c.key)));
     assert.deepEqual(plain(output.grandTotals.weeks),Object.fromEntries(screen.columns.map((column,index)=>[column.key,screen.totalDemand[index]])));
-    assert.match(html,/Datumkolommen tonen alleen de gekozen periode/);assert.doesNotMatch(html,/BESCHIKBAAR PER/);
+    assert.match(html,/Datumkolommen tonen de benodigde uren in de gekozen periode/);assert.doesNotMatch(html,/BESCHIKBAAR PER/);
   }
 });
 

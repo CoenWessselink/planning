@@ -30,8 +30,8 @@ test('capacity preview uses actual fixed 29-week dates and disables an incompati
 test('capacity department and project-status options apply to output totals without changing screen selection or state',async()=>{
   const h=harness(),before=JSON.stringify(h.state),preferences=JSON.stringify(h.pref),config=await h.open();
   assert.deepEqual(Array.from(config.fields.find(f=>f.key==='selectedDept').options,o=>o.value),['','D1','D2','D3']);
-  const montage=await config.render({...config.defaults,selectedDept:'D2'});assert.match(montage.description,/Montage · status Ingepland/);assert.match(montage.summary,/Capaciteit 20 u · Benodigd 12 u · Verschil 8 u/);assert.match(montage.html,/<td>Afdeling<\/td><td>Montage<\/td>/);assert.doesNotMatch(montage.html,/data-summary-department="PRODUCTIE"/);
-  const all=await config.render({...config.defaults,selectedDept:'',status:'Alle'});assert.match(all.description,/Alle afdelingen · status Alle/);assert.match(all.summary,/Capaciteit 147 u · Benodigd 149 u · Verschil -2 u/);assert.match(all.html,/data-summary-department="PRODUCTIE"/);assert.match(all.html,/data-summary-department="MONTAGE"/);
+  const montage=await config.render({...config.defaults,selectedDept:'D2'});assert.match(montage.description,/Montage · status Ingepland/);assert.match(montage.summary,/Capaciteit 40 u · Benodigd 12 u · Verschil 28 u/);assert.match(montage.html,/<td>Afdeling<\/td><td>Montage<\/td>/);assert.doesNotMatch(montage.html,/data-summary-department="PRODUCTIE"/);
+  const all=await config.render({...config.defaults,selectedDept:'',status:'Alle'});assert.match(all.description,/Alle afdelingen · status Alle/);assert.match(all.summary,/Capaciteit 120 u · Benodigd 149 u · Verschil -29 u/);assert.match(all.html,/data-summary-department="PRODUCTIE"/);assert.match(all.html,/data-summary-department="MONTAGE"/);
   const empty=await config.render({...config.defaults,range:'standard29',selectedDept:'D3'});assert.match(empty.html,/<td>Afdeling<\/td><td>Werkvoorbereiding<\/td>/);assert.match(empty.summary,/Capaciteit 0 u · Benodigd 0 u · Verschil 0 u/);
   assert.equal(JSON.stringify(h.state),before);assert.equal(JSON.stringify(h.pref),preferences);
 });
@@ -40,7 +40,7 @@ test('custom inclusive capacity dates keep identical totals across scales and re
   const h=harness(),config=await h.open();
   for(const mode of ['day','week','month']){
     const options={...config.defaults,range:'custom',start:'2026-12-02',end:'2026-12-07',mode},model=h.printer.buildPrintModel(options),result=await config.render(options);
-    assert.equal(model.period.range,'custom');assert.equal(model.period.startDate,'2026-12-02');assert.equal(model.period.endDate,'2026-12-07');assert.equal(model.grandTotals.plannedTotal,130);assert.equal(model.grandTotals.availableTotal,120);assert.equal(Object.values(model.grandTotals.weeks).reduce((a,b)=>a+b,0),80);assert.match(result.summary,/Capaciteit 120 u · Benodigd 130 u · Verschil -10 u/);assert.match(result.description,/2026-12-02 – 2026-12-07/);
+    assert.equal(model.period.range,'custom');assert.equal(model.period.startDate,'2026-12-02');assert.equal(model.period.endDate,'2026-12-07');assert.equal(model.grandTotals.plannedTotal,130);assert.equal(model.grandTotals.availableTotal,120);assert.equal(Object.values(model.grandTotals.weeks).reduce((a,b)=>a+b,0),80);assert.match(result.summary,/Capaciteit 32 u · Benodigd 80 u · Verschil -48 u/);assert.match(result.description,/2026-12-02 – 2026-12-07/);
   }
   for(const overrides of [{start:'',end:''},{start:'2026-12-07',end:'2026-12-02'},{start:'2026-02-30',end:'2026-03-01'}])await assert.rejects(config.render({...config.defaults,range:'custom',...overrides}),/geldige begin- en einddatum/);
   assert.throws(()=>h.printer.buildPrintModel({range:'custom'}),/geldige begin- en einddatum/);
