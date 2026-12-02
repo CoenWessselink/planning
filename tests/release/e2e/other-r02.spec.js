@@ -151,7 +151,14 @@ test('R02 scoped planner saves own board move and capacity while other departmen
   const remote=await request.get('/api/state?payload=raw-state',{headers});expect((await remote.json()).planningAssignments.find(a=>a.id==='OTHER-TASK-0').date).toBe('2026-12-03');
   await page.evaluate(()=>sessionStorage.setItem('cws.capacity.r02',JSON.stringify({mode:'week',anchor:'2026-11-30',weeks:8,status:'Alle',dept:'',open:{},departmentsOpen:{},showHeatmap:true,showProjects:true,showSummaries:true,compact:true})));
   const capacity=await module(page,'capaciteit');await expect(capacity.locator('body')).toHaveAttribute('data-capacity-ready','true');
-  await capacity.locator('[data-row-id="heat:QA"] [data-col="0"]').click();
+  await capacity.locator('#staffingBtn').click();
+  await capacity.locator('[data-capacity-department="OTHER"]').click();
+  await expect(capacity.locator('[data-cap-hours="2026-12-01"]')).toBeDisabled();
+  await expect(capacity.locator('#modalOk')).toBeDisabled();
+  await capacity.locator('#modalCancel').click();
+  await capacity.locator('#staffingBtn').click();
+  await capacity.locator('[data-capacity-department="QA"]').click();
+  await expect(capacity.locator('[data-cap-hours="2026-12-01"]')).toBeEnabled();
   await capacity.locator('[data-cap-hours="2026-12-01"]').fill('0');
   await capacity.locator('#modalOk').click();
   const savedCapacity=await page.evaluate(async()=>({ok:await CWS.persistNow('r02-scoped-capacity'),error:CWS.storageStatus.lastError}));expect(savedCapacity.ok,JSON.stringify(savedCapacity)).toBe(true);
