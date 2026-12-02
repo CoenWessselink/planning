@@ -110,7 +110,7 @@ test('R05 payment contract: monthly totals, available method, both consents and 
   await expect(page.locator('[data-summary-net]')).toHaveText(/€\s*100,00/);
   await expect(page.locator('[data-summary-tax]')).toHaveText(/€\s*21,00/);
   await expect(page.locator('[data-summary-total]')).toHaveText(/€\s*121,00/);
-  await expect(page.locator('[data-recurring-text]')).toContainText('inclusief btw per maand automatisch');
+  await expect(page.locator('[data-recurring-text]')).toHaveText(/^Ik geef toestemming om €\s*121,00 inclusief btw \(€\s*100,00 exclusief btw\) per maand automatisch te betalen voor dit abonnement\.$/);
   await expect(page.locator('input[name=method][value=ideal]')).toBeChecked();
   await fillBilling(page);
   await toReview(page);
@@ -142,7 +142,7 @@ test('R05 payment contract: annual and monthly one-off choices show their actual
   const calls=await fixture(page,baseURL);
   await page.goto('/betalen/?plan=year-oneoff');
   await expect(submit(page)).toBeEnabled();
-  await expect(page.locator('[data-summary-period]')).toHaveText('Per jaar');
+  await expect(page.locator('[data-summary-period]')).toHaveText('Eén jaar');
   await expect(page.locator('[data-summary-total]')).toHaveText(/€\s*1\.452,00/);
   await expect(page.locator('[data-summary-note]')).toHaveText('U betaalt eenmalig voor één jaar. Er volgt geen automatische verlenging.');
   await expect(recurring(page)).toBeHidden();
@@ -150,7 +150,7 @@ test('R05 payment contract: annual and monthly one-off choices show their actual
   await page.getByRole('combobox',{name:'Pakket',exact:true}).selectOption('month-oneoff');
   await expect(page.locator('input[name=method][value=creditcard]')).toBeChecked();
   await expect(page.locator('input[name=method][value=wero]')).toHaveCount(0);
-  await expect(page.locator('[data-summary-period]')).toHaveText('Per maand');
+  await expect(page.locator('[data-summary-period]')).toHaveText('Eén maand');
   await expect(page.locator('[data-summary-total]')).toHaveText(/€\s*211,75/);
   await expect(page.locator('[data-summary-note]')).toHaveText('U betaalt eenmalig voor één maand. Er volgt geen automatische verlenging.');
   await expect(recurring(page)).toBeHidden();
@@ -160,10 +160,10 @@ test('R05 payment contract: annual and monthly one-off choices show their actual
 });
 
 test('R05 payment contract: stale or unavailable payment methods cannot enable the wrong plan',async({page,baseURL})=>{
-  let releaseYear;
+  let releaseYear,unavailable=false;
   const calls=await fixture(page,baseURL,{methods:async(route,entry)=>{
     const planId=entry.url.searchParams.get('planId');
-    if(entry.url.searchParams.get('country')==='BE')return send(route,{ok:true,available:false,mode:'live',methods:[]});
+    if(unavailable)return send(route,{ok:true,available:false,mode:'live',methods:[]});
     if(planId==='year-oneoff')await new Promise(resolve=>{releaseYear=resolve;});
     return send(route,{ok:true,available:true,mode:'live',methods:methodByPlan[planId]});
   }});
@@ -181,16 +181,20 @@ test('R05 payment contract: stale or unavailable payment methods cannot enable t
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
   await expect(page.locator('input[name=method][value=wero]')).toHaveCount(0);
   await expect(page.locator('[data-summary-plan]')).toHaveText('Losse maand');
-  await page.getByRole('combobox',{name:'Land *',exact:true}).selectOption('BE');
+  unavailable=true;
+  await plan.selectOption('month-recurring');
+  await expect(page.getByRole('combobox',{name:'Land *',exact:true})).toHaveValue('NL');
+  await expect(page.locator('[name="billing-country"] option:not(:disabled)')).toHaveText(['Nederland']);
   await expect(page.locator('[data-payment-help]')).toHaveText('Er is voor deze keuze momenteel geen betaalmethode beschikbaar.');
   await expect(submit(page)).toBeDisabled();
+  await expect(page.locator('input[name=method]')).toHaveCount(0);
   expect(calls.checkout).toHaveLength(0);
 });
 
 test('R05 payment contract: wildcard module entitlement is presented as all 19 modules',async({page,baseURL})=>{
   await fixture(page,baseURL);
   await page.goto('/tarieven/');
-  await expect(page.locator('[data-plan-limits]')).toHaveText(['Tot 10 gebruikers · 19 modules','Tot 10 gebruikers · 19 modules']);
+  await expect(page.locator('[data-plan-limits]')).toHaveText(['Tot 10 accounts per bedrijfsomgeving · 19 modules','Tot 10 accounts per bedrijfsomgeving · 19 modules']);
 });
 
 for(const entry of [
