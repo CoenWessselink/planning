@@ -71,17 +71,19 @@ test("mobiele capaciteitskaarten delen filters, WHY, matrix en CSV met desktop",
   const f=await open(page,"capaciteit");
   for(const mode of ["week","day","month"]){
     await f.locator(`[data-cap-mobile-view="${mode}"]`).click();
-    const totals=await f.evaluate(()=>{const m=CWS_CapacityR02.getModel(),cards=[...document.querySelectorAll(".cap-mobile-card")];return{needed:cards.reduce((n,el)=>n+Number(el.dataset.needed),0),available:cards.reduce((n,el)=>n+Number(el.dataset.available),0),remaining:cards.reduce((n,el)=>n+Number(el.dataset.remaining),0),model:m.projectTotals};});
-    expect(totals.needed).toBeCloseTo(totals.model.needed,2);expect(totals.available).toBeCloseTo(totals.model.available,2);expect(totals.remaining).toBeCloseTo(totals.model.remaining,2);await expect(f.locator("#matrixWrap")).toBeHidden();
+    const totals=await f.evaluate(()=>{const m=CWS_CapacityR02.getModel(),cards=[...document.querySelectorAll(".cap-mobile-card")];return{needed:cards.reduce((n,el)=>n+Number(el.dataset.needed),0),available:cards.reduce((n,el)=>n+Number(el.dataset.available),0),remaining:cards.reduce((n,el)=>n+Number(el.dataset.remaining),0),model:{needed:m.plannedTotal,available:m.availableTotal,remaining:m.remainingTotal},projectTotals:m.projectTotals};});
+    expect(totals.needed).toBeCloseTo(totals.model.needed,2);expect(totals.available).toBeCloseTo(totals.model.available,2);expect(totals.remaining).toBeCloseTo(totals.model.remaining,2);
+    expect(totals.available).toBe({week:640,day:160,month:2080}[mode]);expect(totals.projectTotals).toMatchObject({available:32,needed:32,remaining:0});await expect(f.locator("#matrixWrap")).toBeHidden();
   }
   await f.locator('[data-cap-mobile-view="week"]').click();await page.screenshot({path:testInfo.outputPath("mobile-capacity-cards.png")});
   await f.locator("#capMobileMore>summary").click();await f.locator("#capMobileDept").selectOption("Productie");await f.locator("#capMobileStatus").selectOption("Ingepland");await f.locator("#capMobileMore>summary").click();await expect(f.locator("#capMobileMore")).not.toHaveAttribute("open","");
-  await expect(f.locator(".cap-mobile-card")).toHaveCount(1);await expect(f.locator(".cap-mobile-card")).toHaveAttribute("data-needed","20");
+  await expect(f.locator(".cap-mobile-card")).toHaveCount(1);await expect(f.locator(".cap-mobile-card")).toHaveAttribute("data-needed","20");await expect(f.locator(".cap-mobile-card")).toHaveAttribute("data-available","320");await expect(f.locator(".cap-mobile-card")).toHaveAttribute("data-remaining","300");
   await f.locator('[data-mobile-why="Productie"]').click();await expect(f.locator("#whyTotal")).toHaveText("20 u");await expect(f.locator("#modalBody")).toContainText("Fabricage van staal");await expect(f.locator("#modalBody")).not.toContainText("Werkvoorbereiding");await f.locator("#modalClose").click();
   const before=await page.evaluate(()=>JSON.stringify(CWS.getState().capacity));
   await f.locator('[data-mobile-dept-menu="Productie"]').click();
   await f.getByRole("menuitem",{name:"Personeelscapaciteit wijzigen",exact:true}).click();
   await expect(f.locator("#modalTitle")).toHaveText("Personeelscapaciteit · Productie");
+  await expect(f.locator("[data-capacity-scope]")).toHaveAttribute("data-start","2026-11-30");await expect(f.locator("[data-capacity-scope]")).toHaveAttribute("data-end","2027-01-24");
   await expect(f.locator("[data-cap-hours]")).toHaveCount(7);
   await f.locator('[data-cap-hours="2026-11-30"]').fill("0");
   await f.locator("#modalCancel").click();await expect(f.locator("#modalBack")).toBeHidden();
