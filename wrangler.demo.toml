@@ -1,0 +1,38 @@
+# Separate demonstration gateway. Never bind a production planning database here.
+# Signing secrets are configured privately per environment.
+name = "cws-planning-demo"
+compatibility_date = "2026-08-12"
+pages_build_output_dir = "dist"
+
+[placement]
+mode = "off"
+
+[vars]
+CWS_PUBLIC_URL = "https://cws-planning.pages.dev"
+CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
+
+[[d1_databases]]
+binding = "DEMO_DB"
+database_name = "cws-planning-demo-access"
+database_id = "d469cbc7-4643-4933-9d7a-0a2dfde577e4"
+migrations_dir = "demo/migrations"
+
+[env.production.vars]
+CWS_PUBLIC_URL = "https://cws-planning.pages.dev"
+CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
+
+[[env.production.d1_databases]]
+binding = "DEMO_DB"
+database_name = "cws-planning-demo-access"
+database_id = "d469cbc7-4643-4933-9d7a-0a2dfde577e4"
+migrations_dir = "demo/migrations"
+
+[env.preview.vars]
+CWS_PUBLIC_URL = "https://r05-staging.cws-planning.pages.dev"
+CWS_DEMO_URL = "https://r05-staging.cws-planning-demo.pages.dev"
+
+[[env.preview.d1_databases]]
+binding = "DEMO_DB"
+database_name = "cws-planning-demo-access-staging"
+database_id = "a602165e-3dda-4230-9158-9d13897df0fc"
+migrations_dir = "demo/migrations"

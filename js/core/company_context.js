@@ -149,6 +149,13 @@
   async function initialize() {
     if (initialization) return initialization;
     initialization = (async () => {
+      // Only the dedicated demo build includes this runtime. Its session is
+      // verified by the separate demo gateway; production keeps the normal flow.
+      if (window.CWSDemo?.companyContext) {
+        context = await window.CWSDemo.companyContext();
+        window.CWS.configurePublicDemo(context);
+        return context;
+      }
       const response = await nativeFetch("/api/companies", {
         headers: { Accept: "application/json" },
         credentials: "same-origin",
@@ -222,6 +229,10 @@
   }
   function mount() {
     if (!context) return;
+    if (context.demoSession && window.CWSDemo?.isActive()) {
+      window.CWSDemo.mountCompany();
+      return;
+    }
     if(context.supportSession&&!document.getElementById('cwsSupportBanner')){
       const session=context.supportSession,banner=document.createElement('aside'),label=document.createElement('span'),end=document.createElement('button');
       banner.id='cwsSupportBanner';banner.setAttribute('role','status');

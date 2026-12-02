@@ -23,6 +23,7 @@
         AppsMenu.render();
         Router.markReady();
         document.body.dataset.cwsReady = "true";
+        window.CWSDemo?.mount?.();
 
         const runDemoData = () => {
           if(!CWS.hasPermission("admin_settings")){

@@ -13,7 +13,7 @@ const TRUSTED_HOSTS = Object.freeze({
   website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.nl', 'www.cws-planning.nl'] },
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.nl'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=r06-passkeys-20261202';
+const SITE_JS_URL = '/assets/website/site.js?v=20261202-quality';
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
   'workflow_3d-640.webp', 'workflow_3d-960.webp',
@@ -181,7 +181,8 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   function check(id, endpoint, run) { jobs.push({ id, endpoint, run }); }
 
   check('manifest', 'website/pages.json', async () => {
-    assert.equal(pages.length, 41, 'R06 verwacht 41 pagina’s in het manifest.');
+    assert.equal(pages.length, 46, 'De sectordemo-release verwacht 46 pagina’s in het manifest.');
+    for (const required of ['/demo/aanvragen/', '/voor-wie/', '/voor-wie/staalbouwer/', '/voor-wie/aannemer/', '/voor-wie/projectontwikkelaar/']) assert.ok(pages.some(page => page.path === required), 'Verplichte demopagina ontbreekt.');
     assert.equal(new Set(pages.map(page => page.path)).size, pages.length, 'Dubbele manifestpaden.');
     for (const page of pages) assert.ok(/^\/(?!\/)[^?#\\]*$/.test(page.path) && typeof page.private === 'boolean', 'Ongeldige manifestpagina.');
     return { pages: pages.length, sitemapEntries: report.sitemapExpected };
@@ -199,11 +200,12 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     const links = [...response.text.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]));
     const canonicals = links.filter(link => link.rel?.toLowerCase().split(/\s+/).includes('canonical'));
     assert.deepEqual(canonicals.map(link => link.href), page.private ? [] : [publicOrigin + page.path], 'Canonical wijkt af van de generatorregels.');
-    assert.ok(links.some(link => link.href === '/assets/website/site.css?v=r06'), 'R06 CSS-verwijzing ontbreekt.');
+    assert.ok(links.some(link => link.href === '/assets/website/site.css?v=20261202-quality'), 'R06 CSS-verwijzing ontbreekt.');
     const scripts = [...response.text.matchAll(/<script\b[^>]*>/gi)].map(match => attributes(match[0]));
     assert.ok(scripts.some(script => script.src === SITE_JS_URL), 'R06 JS-verwijzing ontbreekt.');
     const config = pageConfig(response.text);
     assert.equal(config.publicOrigin, publicOrigin); assert.equal(config.appOrigin, appOrigin);
+    assert.equal(config.demoOrigin, defaults.demoOrigin);
     assert.equal(config.indexing, production, 'Build heeft de verkeerde indexeringsmodus.');
     return { status: response.status, robots: robots[0].content, canonical: canonicals[0]?.href || null };
   });
@@ -224,7 +226,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     return { status: response.status, entries: locations.length };
   });
   for (const [file, assetUrl, type, tokens] of [
-    ['site.css', '/assets/website/site.css?v=r06', /^text\/css(?:;|$)/i, ['.login-methods', '.tour-stage', '.module-card']],
+    ['site.css', '/assets/website/site.css?v=20261202-quality', /^text\/css(?:;|$)/i, ['.login-methods', '.tour-stage', '.module-card']],
     ['site.js', SITE_JS_URL, /^(?:application|text)\/(?:java|ecma)script(?:;|$)/i, ['/api/auth-methods', 'resumeOrderId', 'data-module-filter']],
   ]) check('asset:' + file, assetUrl, async () => {
     const response = await request(new URL(assetUrl, website));

@@ -6,7 +6,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { ROOT, ENVIRONMENTS, WRANGLER_VERSION, PUBLIC_ROUTES, PRIVATE_SHARED_MODULES, copyPrivateSharedModules, assertSnapshot, loadVerification,
-  packageSnapshot, parseArguments, resolveCommit, validateConfig, validatePublicRoutes } from '../../../scripts/build-release.mjs';
+  packageSnapshot, parseArguments, resolveCommit, validateConfig, validatePublicRoutes, validateDemoRoutes } from '../../../scripts/build-release.mjs';
+import {buildDemo} from '../../../scripts/build-demo.mjs';
 import { validateRelease } from '../../../scripts/deploy-release.mjs';
 
 const commit = '0123456789abcdef0123456789abcdef01234567';
@@ -71,11 +72,12 @@ test('verification evidence is tied to exact source, commit and immutable log by
   await assert.rejects(loadVerification(filename, commit, source), /niet geslaagd/);
 });
 
-test('public routing requires the five APIs and exact video path without opening any asset wildcard', async t => {
+test('public routing requires six exact APIs including demo request and exact video path without any wildcard', async t => {
   const root = await temporary(t); await mkdir(path.join(root, 'dist'));
   const filename = path.join(root, 'dist/_routes.json');
   assert.deepEqual(PUBLIC_ROUTES.filter(route => !route.startsWith('/api/')), ['/assets/website/product-demo.mp4']);
-  assert.equal(PUBLIC_ROUTES.filter(route => route.startsWith('/api/')).length, 5);
+  assert.equal(PUBLIC_ROUTES.filter(route => route.startsWith('/api/')).length, 6);
+  assert.ok(PUBLIC_ROUTES.includes('/api/demo/request'));
   assert.ok(PUBLIC_ROUTES.includes('/api/auth-methods'));
   await writeFile(filename, JSON.stringify({ version: 1, include: PUBLIC_ROUTES, exclude: [] }));
   await validatePublicRoutes(root);
@@ -89,6 +91,55 @@ test('public routing requires the five APIs and exact video path without opening
   ]) {
     await writeFile(filename, JSON.stringify(routes)); await assert.rejects(validatePublicRoutes(root));
   }
+});
+
+test('demo configuration pins only its isolated access database and cannot acquire production or payment bindings', async () => {
+  const demo = await readFile(path.join(ROOT, 'wrangler.demo.toml'), 'utf8');
+  validateConfig(demo, 'demo');
+  assert.notEqual(ENVIRONMENTS.production.demoDatabaseId, ENVIRONMENTS.production.databaseId);
+  assert.notEqual(ENVIRONMENTS.production.demoDatabaseId, ENVIRONMENTS.preview.demoDatabaseId);
+  for (const changed of [
+    demo.replaceAll(ENVIRONMENTS.production.demoDatabaseId, ENVIRONMENTS.production.databaseId),
+    demo.replace('binding = "DEMO_DB"', 'binding = "DB"'),
+    demo.replace('[vars]', '[vars]\nCWS_BILLING_LIVE_ENABLED = "true"'),
+    demo.replaceAll(ENVIRONMENTS.preview.publicOrigin, ENVIRONMENTS.production.publicOrigin),
+  ]) assert.throws(() => validateConfig(changed, 'demo'));
+});
+
+test('demo gateway cannot be bypassed by static routing exclusions or production Functions in its package', async t => {
+  const root = await temporary(t); await mkdir(path.join(root, 'dist'));
+  await cp(path.join(ROOT, 'demo/functions'), path.join(root, 'functions'), {recursive: true});
+  await copyFile(path.join(ROOT, 'wrangler.demo.toml'), path.join(root, 'wrangler.toml'));
+  const file = path.join(root, 'dist/_routes.json');
+  await writeFile(file, JSON.stringify({version: 1, include: ['/*'], exclude: []}));
+  await validateDemoRoutes(root); await packageSnapshot(root, 'demo');
+  for (const routes of [{version: 1, include: ['/api/*'], exclude: []}, {version: 1, include: ['/*'], exclude: ['/assets/*']}]) {
+    await writeFile(file, JSON.stringify(routes)); await assert.rejects(validateDemoRoutes(root));
+  }
+  await copyFile(path.join(ROOT, 'functions/api/state.js'), path.join(root, 'functions/api/state.js'));
+  await assert.rejects(packageSnapshot(root, 'demo'), /uitsluitend/);
+});
+
+test('demo build protects every app page before inline startup and leaves the production entry unchanged', async t => {
+  const directory = await temporary(t), output = path.join(directory, 'dist');
+  const original = await readFile(path.join(ROOT, 'index.html'), 'utf8');
+  const result = await buildDemo({root: ROOT, output, publicOrigin: 'https://public.example.test'});
+  assert.ok(result.htmlCount >= 21);
+  assert.equal(await readFile(path.join(ROOT, 'index.html'), 'utf8'), original);
+  assert.ok(!original.includes('/js/demo/runtime.js'));
+  for (const file of ['app/index.html', 'index.html', 'layers/laag3_projecten.html']) {
+    const html = await readFile(path.join(output, file), 'utf8');
+    const scripts = [...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]);
+    assert.deepEqual(scripts.slice(0, 3), ['<script src="/js/demo/config.js">', '<script src="/js/demo/fixtures.js">', '<script src="/js/demo/runtime.js">']);
+  }
+  const config = await readFile(path.join(output, 'js/demo/config.js'), 'utf8');
+  assert.ok(config.includes('https://public.example.test/aanmelden/'));
+  assert.ok(!config.includes('SIGNING_SECRET'));
+  await assert.rejects(readFile(path.join(output, 'functions/api/state.js')));
+  await assert.rejects(readFile(path.join(output, 'beheer/index.html')));
+  const headers = await readFile(path.join(output, '_headers'), 'utf8');
+  assert.ok(headers.includes('private, no-store')); assert.ok(!headers.includes('immutable'));
+  await validateDemoRoutes(directory);
 });
 
 test('package hashes detect edited/new files and no secret file may enter the package root', async t => {

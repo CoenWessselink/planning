@@ -20,6 +20,10 @@ for (const entry of allowlist) {
   }
 }
 
+// Public-demo activation scripts belong only on the separately gated demo host.
+await rm(path.join(dist, "js", "demo"), { recursive:true, force:true });
+await rm(path.join(dist, "css", "demo.css"), { force:true });
+
 // Keep the existing planning hostname and add dedicated management routes.
 for (const route of ["beheer", "uitnodiging", "inloggen"]) {
   await mkdir(path.join(dist, route), {recursive:true});

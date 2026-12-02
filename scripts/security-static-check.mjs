@@ -14,7 +14,7 @@ function list(directory) {
     .map(entry => path.join(entry.parentPath || entry.path, entry.name));
 }
 
-const runtimeFiles = [path.join(root, "index.html"), ...list("functions"), ...list("js"), ...list("layers")]
+const runtimeFiles = [path.join(root, "index.html"), ...list("functions"), ...list("demo/functions"), ...list("js"), ...list("layers")]
   .filter(file => /\.(?:html|js|mjs)$/i.test(file));
 const runtimeText = runtimeFiles.map(file => `\n/* ${path.relative(root, file)} */\n${fs.readFileSync(file, "utf8")}`).join("\n");
 
@@ -23,7 +23,7 @@ assert(!/Access-Control-Allow-Origin["']?\s*[:=]\s*["']\*/i.test(runtimeText), "
 assert(!/\b(?:eval\s*\(|new\s+Function\s*\()/i.test(runtimeText), "eval/new Function is niet toegestaan.");
 assert(!/postMessage\s*\([\s\S]{0,400}?,\s*["']\*["']\s*\)/i.test(runtimeText), "postMessage met targetOrigin * is niet toegestaan.");
 assert(!/company\?*\.logo\?*\.dataUrl\s*\|\|/i.test(runtimeText), "Ruwe company.logo.dataUrl mag niet rechtstreeks worden gerenderd.");
-assert(!/\b(?:CREATE|ALTER|DROP)\s+TABLE\b/i.test(list("functions").map(file => fs.readFileSync(file,"utf8")).join("\n")), "Pages Functions mogen geen runtime-DDL uitvoeren.");
+assert(!/\b(?:CREATE|ALTER|DROP)\s+TABLE\b/i.test([...list("functions"), ...list("demo/functions")].map(file => fs.readFileSync(file,"utf8")).join("\n")), "Pages Functions mogen geen runtime-DDL uitvoeren.");
 
 const headers = read("_headers");
 for (const required of ["Content-Security-Policy", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy", "Strict-Transport-Security"]) {

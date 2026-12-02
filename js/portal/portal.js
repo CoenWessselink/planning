@@ -355,7 +355,8 @@
     const url = new URL(location.href);
     url.searchParams.set("tab", tab);
     url.searchParams.delete("start");
-    if (!preserveQuery) for (const key of ["q","status","plan","role","active"]) url.searchParams.delete(key);
+    if (!preserveQuery) for (const key of ["q","status","plan","role","active","invite","expectedCompany"]) url.searchParams.delete(key);
+    if (!preserveQuery && next !== "abonnement") url.searchParams.delete("orderId");
     if (!preserveQuery && next !== "betalingen") { url.searchParams.delete("companyId"); url.searchParams.delete("section"); }
     if (!preserveQuery) history.pushState({}, "", url);
     renderNav();
@@ -372,6 +373,7 @@
       body: { action: "select", companyId: id },
     });
     await refreshSession(true);
+    clearCompanyNavigation();
     try {
       localStorage.setItem(
         "cws.company.changed.r05",
@@ -384,6 +386,14 @@
     } catch {}
     if (planning) location.href = "/app/";
     else navigate(company.status === "active" ? "overzicht" : "abonnement");
+  }
+  function clearCompanyNavigation() {
+    // Order and dossier identifiers belong to the previous company. Keep the
+    // return-order link only while its original company remains selected.
+    const url = new URL(location.href);
+    for (const key of ["orderId", "companyId", "section", "start", "invite", "expectedCompany"])
+      url.searchParams.delete(key);
+    history.replaceState({}, "", url);
   }
   function newCompany(platform = false) {
     const key=`cws.company-draft.r06:${session.user.email}:${platform?'platform':'self'}`;
@@ -404,7 +414,7 @@
         if(step<2){step++;persist();draw();return false;}
         if(step===2){
           created=await api(platform?'/api/platform':'/api/companies',{method:'POST',body:platform?{...values,inviteOwner:true}:{action:'create',requestId:values.requestId,name:values.name,contactEmail:values.contactEmail,displayName:values.displayName}});
-          step=3;persist();await refreshSession(!platform);await render();draw();return false;
+          step=3;persist();await refreshSession(!platform);if(!platform)clearCompanyNavigation();await render();draw();return false;
         }
         try{sessionStorage.removeItem(key);}catch{}
         if(platform)navigate('platform');else navigate('overzicht');toast('Bedrijfsomgeving aangemaakt.');
@@ -693,10 +703,16 @@
     async abonnement() {
       const orderId = new URLSearchParams(location.search).get("orderId");
       let paymentResult = null;
+      let paymentNotice = "";
       if (orderId) {
-        paymentResult = await api(
-          `/api/billing/status?orderId=${encodeURIComponent(orderId)}`,
-        );
+        try {
+          paymentResult = await api(`/api/billing/status?orderId=${encodeURIComponent(orderId)}`);
+        } catch (error) {
+          if (error.code !== "ORDER_NOT_FOUND") throw error;
+          const clean = new URL(location.href); clean.searchParams.delete("orderId");
+          history.replaceState({}, "", clean);
+          paymentNotice = "Deze betaalverwijzing is niet beschikbaar voor het gekozen bedrijf. Hieronder staan het abonnement en de facturen van je huidige bedrijfsomgeving.";
+        }
         // Reconciliation can activate the company while this page is loading.
         // Refresh the account header and navigation from the resulting state.
         await refreshSession();
@@ -722,6 +738,7 @@
             "Bekijk je pakket, betalingen en facturen.",
             button("Vernieuwen", "refresh-billing", true) + button("Betaalgegevens controleren", "reconcile-billing", true),
           ) +
+          (paymentNotice ? `<div class="banner" role="status">${esc(paymentNotice)}</div>` : "") +
           (order ? `<div class="banner ${order.mode === "live" && order.fulfillmentStatus === "fulfilled" ? "success" : ""}"><strong>${order.mode === "test" ? "TEST · " : ""}Betaalstatus: ${esc(labels[order.status] || order.status)}</strong><p>${esc(fulfillmentText(order))}</p>${paymentResult.refreshError ? `<p class="form-error">De providercontrole kon niet worden afgerond: ${esc(paymentResult.refreshError.message || paymentResult.refreshError.code || "Controle tijdelijk niet beschikbaar")}. Vernieuw de status later.</p>` : ""}</div>` : "") +
           (!catalog.checkoutAvailable ? '<div class="banner warning"><strong>Abonnement aanvragen</strong><p>Online afrekenen wordt beschikbaar zodra de tarieven en betaalinstellingen zijn vastgesteld. Je bedrijfsomgeving blijft bewaard.</p></div>' : "") +
           panel(
@@ -1154,12 +1171,29 @@
         await invitationView();
         return;
       }
+      const entry = new URL(location.href);
+      const expectedCompany = entry.searchParams.get("expectedCompany");
+      const openInvite = entry.searchParams.get("invite") === "1";
+      if (expectedCompany && expectedCompany !== company?.id) {
+        clearCompanyNavigation();
+        tab = "bedrijven";
+        const destination = new URL(location.href);
+        destination.searchParams.set("tab", tab);
+        history.replaceState({}, "", destination);
+        await render(); renderNav();
+        toast("Je bedrijfskeuze is gewijzigd. Kies eerst het bedrijf waarvoor je gebruikers wilt beheren.");
+        return;
+      }
+      if (expectedCompany || openInvite) {
+        entry.searchParams.delete("expectedCompany"); entry.searchParams.delete("invite");
+        history.replaceState({}, "", entry);
+      }
       if (!company) tab = "bedrijven";
       if (new URLSearchParams(location.search).has("start")) {
         tab = "bedrijven";
         await render();
         if (session.signupEnabled || session.isPlatformAdmin) newCompany();
-      } else await render();
+      } else { await render(); if (openInvite && tab === "gebruikers" && company?.role === "admin") memberDialog(); }
       renderNav();
     } catch (error) {
       $("#portalMain").innerHTML =

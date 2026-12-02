@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, WRANGLER_VERSION, ENVIRONMENTS, TARGETS, acquireReleaseLock, assertSnapshot, loadVerification,
-  packageSnapshot, parseArguments, resolveCommit, runWrangler, sourceSnapshot, validateConfig, validatePublicRoutes } from './build-release.mjs';
+  packageSnapshot, parseArguments, resolveCommit, runWrangler, sourceSnapshot, validateConfig, validatePublicRoutes, validateDemoRoutes } from './build-release.mjs';
 
 function fail(message) { throw new Error(message); }
 
@@ -16,15 +16,16 @@ export async function validateRelease(options, root = ROOT) {
   const source = await sourceSnapshot(root); assertSnapshot(source, manifest.source, 'Releasebron');
   const evidence = await loadVerification(path.join(root, '.release/verification.json'), commit.sha, source);
   if (JSON.stringify(evidence.report) !== JSON.stringify(manifest.verification)) fail('Verificatiebewijs wijkt af van het release-manifest.');
-  if (!manifest.targets || JSON.stringify(Object.keys(manifest.targets).sort()) !== JSON.stringify(['app', 'website'])) fail('Beide releasedoelen zijn verplicht.');
-  for (const target of ['app', 'website']) {
+  if (!manifest.targets || JSON.stringify(Object.keys(manifest.targets).sort()) !== JSON.stringify(['app', 'demo', 'website'])) fail('Alle drie releasedoelen zijn verplicht.');
+  for (const target of ['app', 'website', 'demo']) {
     const item = manifest.targets[target], expected = TARGETS[target], directory = path.join(root, '.release', target);
-    if (item.project !== expected.project || item.branch !== environment.branch || item.databaseId !== environment.databaseId ||
-        item.databaseName !== environment.databaseName || item.origin !== (target === 'app' ? environment.appOrigin : environment.publicOrigin) ||
+    if (item.project !== expected.project || item.branch !== environment.branch || item.databaseId !== (target === 'demo' ? environment.demoDatabaseId : environment.databaseId) ||
+        item.databaseName !== (target === 'demo' ? environment.demoDatabaseName : environment.databaseName) || item.origin !== (target === 'app' ? environment.appOrigin : target === 'demo' ? environment.demoOrigin : environment.publicOrigin) ||
         item.directory !== target || item.output !== 'dist' || item.functionsCompiled !== true) fail(`Onjuist releasedoel: ${target}.`);
     validateConfig(await readFile(path.join(directory, 'wrangler.toml'), 'utf8'), target);
-    assertSnapshot(await packageSnapshot(directory), item, `Releasepakket ${target}`);
+    assertSnapshot(await packageSnapshot(directory, target), item, `Releasepakket ${target}`);
     if (target === 'website') await validatePublicRoutes(directory);
+    if (target === 'demo') await validateDemoRoutes(directory);
   }
   return manifest;
 }
@@ -34,8 +35,9 @@ export async function deployRelease(options, root = ROOT) {
   try {
     const manifest = await validateRelease(options, root), results = [];
     console.log(`Deploy gecontroleerde ${options.environment}-release ${manifest.commit} op branch ${manifest.branch}.\nD1: ${ENVIRONMENTS[options.environment].databaseName}. Dit script voert geen databasemigraties uit.`);
-    // Never publish mixed artifacts if files change between the two uploads.
-    for (const target of ['app', 'website']) {
+    // Make the gateway available before exposing its website entry point.
+    // Never publish artifacts changed since the verified manifest.
+    for (const target of ['demo', 'app', 'website']) {
       await validateRelease(options, root);
       const directory = path.join(root, '.release', target);
       await runWrangler(['pages', 'deploy', 'dist', `--project-name=${TARGETS[target].project}`,
@@ -44,12 +46,13 @@ export async function deployRelease(options, root = ROOT) {
         cwd: directory, logPath: path.join(root, '.release', `deploy-${target}.log`),
       });
       if (target === 'website') await validatePublicRoutes(directory);
+      if (target === 'demo') await validateDemoRoutes(directory);
       results.push({ target, project: TARGETS[target].project, branch: manifest.branch, completedAt: new Date().toISOString() });
       await writeFile(path.join(root, '.release/deployment-result.json'), JSON.stringify({
         environment: options.environment, commit: manifest.commit, results,
       }, null, 2) + '\n');
     }
-    console.log('Beide Pages-deployments zijn uitgevoerd. Controleer de geretourneerde URLs en runtimebindingen.');
+    console.log('Alle drie Pages-deployments zijn uitgevoerd. Controleer de geretourneerde URLs en gescheiden runtimebindingen.');
     return results;
   } finally { await unlock(); }
 }

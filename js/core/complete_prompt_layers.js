@@ -362,7 +362,7 @@
     }
     const tabs=["all","employee","equipment","tool"].map(value=>btn(value==='all'?"Alle":value==='employee'?"Medewerkers":resourceTypeName(value),`data-resource-tab="${value}"`,type===value?"active":"")).join('');
     const columns=[{key:"name",label:"Naam",value:r=>r.name||r.id},{key:"type",label:"Type",value:r=>resourceTypeName(r.type)},{key:"department",label:"Afdeling",value:r=>CP().departmentLabel(r.dept),html:r=>`<span class="cp-department-dot" style="background:${deptColor(r.dept)}"></span>${esc(CP().departmentLabel(r.dept))}`},{key:"email",label:"E-mail",value:r=>r.email||"—"},{key:"availability",label:"Beschikbaarheid",value:resourceAvailability},{key:"daily",label:"Uren/dag",visible:false,value:r=>r.daily??r.ma??""},{key:"active",label:"Status",visible:false,value:r=>r.active===false?"Niet actief":"Actief"}];
-    renderDataList({title:"Resources",subtitle:"Medewerkers, materieel, gereedschap en beschikbaarheid",key:"resources",rows:CP().resources(state(),type==='all'?null:type),columns,view:resourceView,tabs,open:r=>r&&openResourceDetail(r.id),rowAttributes:r=>`data-resource-id="${esc(r.id)}"`,actions:btn("Medewerker uitnodigen",`data-new-invite ${CP().canInvite()?"":"disabled"}`)+btn("Print resources","data-print-current")});
+    renderDataList({title:"Resources",subtitle:"Medewerkers, materieel, gereedschap en beschikbaarheid",key:"resources",rows:CP().resources(state(),type==='all'?null:type),columns,view:resourceView,tabs,open:r=>r&&openResourceDetail(r.id),rowAttributes:r=>`data-resource-id="${esc(r.id)}"`,actions:btn("Medewerker uitnodigen",`data-company-users ${CP().currentUser().role==='admin'?"":"disabled"}`,"primary")+btn("Print resources","data-print-current")});
     if(selectedResource){
       const row=Array.from(document.querySelectorAll("tr[data-resource-id]")).find(r=>r.dataset.resourceId===String(selectedResource.id));
       row?.scrollIntoView({block:"nearest"});openResourceDetail(selectedResource.id);
@@ -446,11 +446,11 @@
     });
     const inviteRows = (Array.isArray(st.portalInvites) ? st.portalInvites : []).map((i, index) => `<tr><td>${esc(i.email)}</td><td>${esc(i.role)}</td><td>${esc(i.invitedAt)}</td><td>${esc(i.expiresAt)}</td><td>${esc(i.revokedAt ? "Ingetrokken" : i.sentAt ? "Verzonden" : "Geregistreerd; niet verzonden")}</td><td>${i.revokedAt ? "" : btn("Token intrekken", `data-revoke-invite="${index}"`)}</td></tr>`);
     const admin=CP().currentUser().role==="admin";
-    const accounts=admin ? `<article class="cp-card"><div class="cp-row"><h2>Accounts en afdelingstoegang</h2>${btn("Account toevoegen","data-new-account","primary")}${btn("Vernieuwen","data-reload-accounts")}</div><p class="cp-muted">Een afdelingsplanner wijzigt alleen planning en capaciteit van de toegewezen afdelingen. Projecten, Gantt en instellingen blijven voor deze rol alleen leesbaar.</p><div data-accounts-list aria-live="polite">Accounts laden…</div></article>` : `<div class="cp-alert">Alleen een beheerder kan accounts en afdelingstoegang aanpassen.</div>`;
+    const accounts=admin ? `<article class="cp-card"><div class="cp-row"><h2>Accounts en afdelingstoegang</h2>${btn("Account toevoegen","data-new-account")}${btn("Vernieuwen","data-reload-accounts")}</div><p class="cp-muted">Nodig een nieuwe collega uit via Medewerker uitnodigen. In bedrijfsbeheer staan de persoonlijke uitnodigingslink, verzendstatus en accountrechten bij elkaar. Hieronder kun je bestaande toegang rechtstreeks aanpassen.</p><p class="cp-muted">Een afdelingsplanner wijzigt alleen planning en capaciteit van de toegewezen afdelingen. Projecten, Gantt en instellingen blijven voor deze rol alleen leesbaar.</p><div data-accounts-list aria-live="polite">Accounts laden…</div></article>` : `<div class="cp-alert">Alleen een beheerder kan accounts en afdelingstoegang aanpassen.</div>`;
     const descriptions=`<details class="cp-card" style="margin-top:12px"><summary>Rolbeschrijvingen en werkafspraken</summary><p class="cp-muted">Een rolbeschrijving bepaalt welke schermfuncties worden aangeboden. De accountrol en toegewezen afdelingen begrenzen de wijzigingen die opgeslagen kunnen worden. Een extra beschrijving maakt geen nieuwe accountrol aan.</p>${table(["Rol"].concat(PERMISSIONS.map(([,label])=>label)),rows,"data-role-matrix")}</details>`;
-    const body=`<section data-role-panel="users" ${rolesTab==='users'?'':'hidden'}>${accounts}</section><section data-role-panel="rights" ${rolesTab==='rights'?'':'hidden'}><p class="cp-muted">De vier beschikbare accountrollen en hun geldende scope. Extra werkafspraken blijven afzonderlijk bewaard.</p>${effectiveRightsTable()}${descriptions}</section><section data-role-panel="invites" ${rolesTab==='invites'?'':'hidden'}><article class="cp-card"><h2>Uitnodigingen</h2><p class="cp-muted">Uitnodigingen worden hier geregistreerd. Automatisch verzenden is nog niet aangesloten.</p>${table(["E-mail","Rol","Uitgenodigd","Verloopt","Status","Actie"],inviteRows)}</article></section>`;
+    const body=`<section data-role-panel="users" ${rolesTab==='users'?'':'hidden'}>${accounts}</section><section data-role-panel="rights" ${rolesTab==='rights'?'':'hidden'}><p class="cp-muted">De vier beschikbare accountrollen en hun geldende scope. Extra werkafspraken blijven afzonderlijk bewaard.</p>${effectiveRightsTable()}${descriptions}</section><section data-role-panel="invites" ${rolesTab==='invites'?'':'hidden'}><article class="cp-card"><h2>Uitnodigingen</h2><p class="cp-muted">Persoonlijke uitnodigingen en hun werkelijke verzendstatus beheer je via Medewerker uitnodigen. Een geregistreerde notitie hieronder verleent geen accounttoegang.</p><details data-invitation-notes><summary>Uitnodigingsnotities en eerdere registraties</summary><p class="cp-muted">Deze notities blijven behouden als werkafspraak. Er wordt vanuit deze registratie geen e-mail verstuurd.</p>${admin?btn("Uitnodigingsnotitie maken","data-new-invite"):''}${table(["E-mail","Rol","Uitgenodigd","Verloopt","Status","Actie"],inviteRows)}</details></article></section>`;
     const tabs=[['users','Gebruikers'],['rights','Rechtenmatrix'],['invites','Uitnodigingen']].map(([id,label])=>btn(label,`data-roles-tab="${id}"`,rolesTab===id?'active':'')).join('');
-    shell("Rollen & rechten","Accountbeheer en toegang per afdeling",body,{tabs,actions:(admin?btn("Rolbeschrijving toevoegen","data-new-role")+btn("Uitnodiging","data-new-invite"):'')+btn("Rechtenoverzicht","data-security-check")+btn("Print rollen","data-print-current")});
+    shell("Rollen & rechten","Accountbeheer en toegang per afdeling",body,{tabs,actions:(admin?btn("Medewerker uitnodigen","data-company-users","primary")+btn("Rolbeschrijving toevoegen","data-new-role"):'')+btn("Rechtenoverzicht","data-security-check")+btn("Print rollen","data-print-current")});
     $$('[data-roles-tab]').forEach(button=>button.onclick=()=>{rolesTab=button.dataset.rolesTab;renderRoles();});
     bindCommon();
     if(admin){
@@ -670,14 +670,25 @@
     ]);
   }
   async function inviteResource(resourceId){
-    const resource = CP().resources(state()).find(r => String(r.id) === String(resourceId));
-    try{
-      const invitation=await CP().createInvite(resource, "medewerker_viewer");
-      showRegisteredInvitation(invitation);
-    }catch(error){
-      CP().openModal("Uitnodiging registreren mislukt", `<p>${esc(error.message || error)}</p>`);
+    if (!CP().resources(state()).some(r => String(r.id) === String(resourceId))) return;
+    await openCompanyUsers();
+  }
+  async function openCompanyUsers(){
+    const host=window.parent===window?window:window.parent, cws=CP().cws();
+    if (CP().currentUser().role!=="admin") return notify("Vraag een beheerder om deze medewerker toegang te geven.");
+    if (host.CWS_DEMO_CONFIG?.build==='cws-public-demo-v1' || cws?.recovery?.isLocalTestMode?.()) {
+      CP().openModal("Medewerkers uitnodigen", "<p>In een eigen bedrijfsomgeving maak je hier een persoonlijke uitnodiging. De ontvanger krijgt toegang na het accepteren met het juiste account.</p><p>In deze oefenomgeving worden geen uitnodigingen of accountrechten aangemaakt.</p>");
+      return;
     }
-    render();
+    const storage=cws?.storageStatus || {};
+    if (cws?.hasPendingChanges?.() || storage.unsynced || storage.remoteSaveInFlight || storage.remoteSaveQueued) {
+      if (!await cws?.persistNow?.("open-company-users")) return notify("Sla je wijzigingen eerst op voordat je het gebruikersbeheer opent.");
+      if (cws?.hasPendingChanges?.()) return notify("Er zijn nog wijzigingen die aandacht nodig hebben. Rond het opslaan eerst af.");
+    }
+    const url=new URL('/beheer/?tab=gebruikers&invite=1',host.location.origin);
+    const context=host.CWSCompany?.get?.();
+    if(context?.companyId)url.searchParams.set('expectedCompany',context.companyId);
+    host.location.assign(url.href);
   }
   function showRegisteredInvitation(invitation){
     const greeting=invitation.name || "collega", department=CP().departmentLabel(invitation.departmentId);
@@ -691,7 +702,7 @@
     if(!CP().canInvite())return;
     const roles = Object.keys(state().roles || ROLE_TEMPLATE);
     const roleOptions = roles.map(role => `<option value="${esc(role)}" ${role === "medewerker_viewer" ? "selected" : ""}>${esc(role)}</option>`).join("");
-    const api = CP().openModal("Uitnodiging maken", `<form class="cp-form-grid"><label>Naam<input class="cp-input" data-field="name" placeholder="Naam medewerker"></label><label>E-mail<input class="cp-input" type="email" data-field="email" placeholder="medewerker@example.nl"></label><label>Afdeling<select class="cp-select" data-field="departmentId"><option value="">Kies afdeling</option>${CP().departments().map(id=>`<option value="${esc(id)}">${esc(CP().departmentLabel(id))}</option>`).join("")}</select></label><label>Rol<select class="cp-select" data-field="role">${roleOptions}</select></label></form><p class="cp-muted">Deze stap registreert een uitnodiging. Er wordt geen bericht verzonden.</p>`, [
+    const api = CP().openModal("Uitnodigingsnotitie maken", `<form class="cp-form-grid"><label>Naam<input class="cp-input" data-field="name" placeholder="Naam medewerker"></label><label>E-mail<input class="cp-input" type="email" data-field="email" placeholder="medewerker@example.nl"></label><label>Afdeling<select class="cp-select" data-field="departmentId"><option value="">Kies afdeling</option>${CP().departments().map(id=>`<option value="${esc(id)}">${esc(CP().departmentLabel(id))}</option>`).join("")}</select></label><label>Rol<select class="cp-select" data-field="role">${roleOptions}</select></label></form><p class="cp-muted">Deze stap bewaart een notitie. Er wordt geen bericht verzonden en geen accounttoegang verleend. Gebruik Medewerker uitnodigen voor een persoonlijke uitnodigingslink.</p>`, [
       { label:"Uitnodiging registreren", className:"btn primary", onClick:async ({ close }) => {
         const scope = api.overlay || document;
         const email = scope.querySelector('[data-field="email"]')?.value || "";
@@ -708,7 +719,7 @@
   }
   function openNewRoleModal(){
     if(CP().currentUser().role!=="admin")return;
-    const api = CP().openModal("Nieuwe rol", `<form class="cp-form-grid"><label>Rol-ID<input class="cp-input" data-field="roleId" placeholder="werkvoorbereider"></label><label>Naam<input class="cp-input" data-field="roleName" placeholder="Werkvoorbereider"></label></form><p class="cp-muted">Nieuwe rollen starten met kijkrechten voor projecten en planning.</p>`, [
+    const api = CP().openModal("Nieuwe rolbeschrijving", `<form class="cp-form-grid"><label>Rol-ID<input class="cp-input" data-field="roleId" placeholder="werkvoorbereider"></label><label>Naam<input class="cp-input" data-field="roleName" placeholder="Werkvoorbereider"></label></form><p class="cp-muted">Een rolbeschrijving legt werkafspraken vast. De bestaande accountrol bepaalt de daadwerkelijke toegang en opgeslagen wijzigingen.</p>`, [
       { label:"Aanmaken", className:"btn primary", onClick:({ close }) => {
         const scope = api.overlay || document;
         const rawId = scope.querySelector('[data-field="roleId"]')?.value || "";
@@ -954,6 +965,7 @@
     $$("[data-role-name]").forEach(input => input.onchange = () => updateRoleName(input.dataset.roleName, input.value));
     $$("[data-new-role]").forEach(button => button.onclick = () => openNewRoleModal());
     $$("[data-new-invite]").forEach(button => button.onclick = () => openInviteModal());
+    $$("[data-company-users]").forEach(button => button.onclick = () => openCompanyUsers());
     $$("[data-security-check]").forEach(button => button.onclick = () => openSecurityCheck());
     $$("[data-seen-work]").forEach(button => button.onclick = () => CP().openModal("Gezien", "<p>Werkoverzicht is gemarkeerd als gezien voor deze sessie.</p>"));
     $$("[data-resolve-conflict]").forEach(button => button.onclick = () => openConflictWizard(button.dataset.resolveConflict));

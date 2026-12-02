@@ -1,0 +1,82 @@
+import {test,expect} from '@playwright/test';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../..');
+const injections='<link rel="stylesheet" href="/css/demo.css"><script src="/js/demo/config.js"></script><script src="/js/demo/fixtures.js"></script><script src="/js/demo/runtime.js"></script>';
+const sessions=new Map(),apiHits=[];let server,origin;
+const payload=id=>({ok:true,session:{id,selectedSector:sessions.get(id)||null,expiresAt:new Date(Date.now()+3600000).toISOString()},sectors:[{id:'staalbouwer',name:'Staalbouwer'},{id:'aannemer',name:'Aannemer'},{id:'projectontwikkelaar',name:'Projectontwikkelaar'}]});
+test.beforeAll(async()=>{
+  server=createServer(async(req,res)=>{
+    try{
+      const url=new URL(req.url,'http://localhost'),pathname=url.pathname;
+      const id=/\bdemo_test_session=([^;]+)/.exec(req.headers.cookie||'')?.[1];
+      const json=(data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
+      if(pathname.startsWith('/api/')){
+        apiHits.push({path:pathname,method:req.method,id});
+        if(pathname==='/api/demo/session')return id?json(payload(id)):json({ok:false,error:'Demotoegang ontbreekt.'},401);
+        if(pathname==='/api/demo/sector'&&req.method==='POST'&&id){let raw='';for await(const chunk of req)raw+=chunk;const {sector}=JSON.parse(raw);if(!['staalbouwer','aannemer','projectontwikkelaar'].includes(sector))return json({ok:false},400);sessions.set(id,sector);return json(payload(id));}
+        return json({ok:false,error:'Niet beschikbaar'},404);
+      }
+      if(pathname==='/js/demo/config.js'){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end('window.CWS_DEMO_CONFIG=Object.freeze({build:"cws-public-demo-v1",websiteUrl:"https://website.example.test/",signupUrl:"https://app.example.test/aanmelden/"});');}
+      let filename=['/','/app/','/app/index.html'].includes(pathname)?'index.html':pathname==='/keuze/'?'demo/keuze/index.html':pathname==='/start/'?'demo/start/index.html':pathname.replace(/^\//,'');
+      const full=path.resolve(root,filename);if(!full.startsWith(root+path.sep))return json({ok:false},404);
+      let bytes=await readFile(full);const extension=path.extname(full);
+      if(extension==='.html'&&!filename.startsWith('demo/'))bytes=Buffer.from(bytes.toString().replace(/<head>/i,'<head>'+injections));
+      res.writeHead(200,{'Content-Type':({'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff':'font/woff','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp'})[extension]||'application/octet-stream','Cache-Control':'no-store'});res.end(bytes);
+    }catch{res.writeHead(404);res.end('Not found');}
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${server.address().port}`;
+});
+test.afterAll(async()=>{if(server)await new Promise(resolve=>server.close(resolve));});
+async function visitor(browser,id,options={}){
+  const context=await browser.newContext({viewport:{width:1440,height:1000},...options});await context.addCookies([{name:'demo_test_session',value:id,url:origin}]);return {context,page:await context.newPage()};
+}
+async function choose(page,sector){await page.goto(origin+'/keuze/');await page.locator(`[data-demo-sector="${sector}"]`).click();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#cwsDemoBar')).toBeVisible();}
+async function module(page,name){await page.evaluate(name=>Router.loadApp(name),name);await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',name);return page.frameLocator('#appFrame');}
+async function addProject(page,number,name){const frame=await module(page,'projecten');await frame.locator('#newProject').click();await frame.locator('#npNr').fill(number);await frame.locator('#npName').fill(name);await frame.locator('#npSave').click();await expect(frame.locator('#rows')).toContainText(number);expect(await page.evaluate(()=>CWS.persistNow('demo-browser-proof'))).toBe(true);}
+
+test('demo editing, reload, three-sector switching and reset preserve the right local example',async({browser},testInfo)=>{
+  const {context,page}=await visitor(browser,'demo-edit-'+testInfo.workerIndex),errors=[];page.on('pageerror',error=>errors.push(String(error)));
+  await choose(page,'staalbouwer');await expect(page.frameLocator('#appFrame').locator('#tableRows tr[data-id]')).toHaveCount(9);
+  expect(await page.evaluate(()=>Object.keys(CWS.getState().gantt.hoursByDay).length)).toBeGreaterThan(0);
+  await addProject(page,'TRY-1','Mijn demo wijziging');await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(4);
+  await page.getByRole('button',{name:'Andere demo kiezen',exact:true}).click();await page.locator('[data-demo-sector="aannemer"]').click();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(3);
+  await addProject(page,'BUILD-1','Bouwvoorbeeld bewaren');
+  await choose(page,'projectontwikkelaar');expect(await page.evaluate(()=>CWS.getState().projects.byId['ON-DEMO-1'].name)).toBe('Woonkwartier Parkzicht');
+  await choose(page,'staalbouwer');expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(4);
+  page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Opnieuw beginnen',exact:true}).click();expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(3);
+  await choose(page,'aannemer');expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(4);expect(await page.evaluate(()=>Object.values(CWS.getState().projects.byId).some(p=>p.name==='Bouwvoorbeeld bewaren'))).toBe(true);
+  await module(page,'capaciteit');await expect(page.frameLocator('#appFrame').locator('#matrix')).toBeVisible();await page.screenshot({path:testInfo.outputPath('demo-capaciteit-desktop.png'),fullPage:true});
+  expect(errors).toEqual([]);await context.close();
+});
+
+test('separate visitors never share edits; production API reads and writes are blocked even inside modules',async({browser},testInfo)=>{
+  const a=await visitor(browser,'demo-a-'+testInfo.workerIndex),b=await visitor(browser,'demo-b-'+testInfo.workerIndex);
+  await choose(a.page,'staalbouwer');await addProject(a.page,'PRIVATE-DEMO','Alleen bezoeker A');
+  await choose(b.page,'staalbouwer');expect(await b.page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(3);
+  const blocked=await a.page.evaluate(async()=>Promise.all(['/api/state','/api/users','/api/files','/api/billing/checkout','https://planning-cop.pages.dev/api/state'].map(async url=>({url,status:(await fetch(url)).status}))));expect(blocked.every(result=>result.status===403)).toBe(true);
+  const frame=a.page.frames().find(frame=>frame.url().includes('laag3_projecten'));
+  expect(await frame.evaluate(async()=>({read:(await fetch('/api/state')).status,write:(await fetch('/api/users',{method:'POST',body:'{}'})).status}))).toEqual({read:403,write:403});
+  expect(apiHits.filter(hit=>!hit.path.startsWith('/api/demo/'))).toEqual([]);
+  await a.context.close();await b.context.close();
+});
+
+test('mobile chooser and tour fit the viewport; unavailable session never boots a local company',async({browser},testInfo)=>{
+  const {context,page}=await visitor(browser,'demo-mobile-'+testInfo.workerIndex,{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  await page.goto(origin+'/keuze/');await expect(page.locator('[data-demo-sector]')).toHaveCount(3);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:testInfo.outputPath('demo-keuze-mobile.png'),fullPage:true});
+  await page.locator('[data-demo-sector="projectontwikkelaar"]').click();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await page.getByRole('button',{name:'Rondleiding',exact:true}).click();await expect(page.locator('#demoTour')).toContainText('Verplaats een taak');await page.getByRole('button',{name:'Volgende',exact:true}).click();await expect(page.locator('#demoTour')).toContainText('Bekijk wat er verandert');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:testInfo.outputPath('demo-capaciteit-mobile.png'),fullPage:true});await context.close();
+  const missing=await browser.newContext();const noSession=await missing.newPage();await noSession.goto(origin+'/app/');await expect(noSession.locator('.demo-expired')).toBeVisible();await expect(noSession.locator('body')).not.toHaveAttribute('data-cws-ready','true');expect(await noSession.evaluate(()=>window.CWS?.storageStatus?.stateSource)).not.toBe('demo');await missing.close();
+});
+
+test('all nineteen demo modules load without script errors or production API traffic',async({browser},testInfo)=>{
+  const {context,page}=await visitor(browser,'demo-modules-'+testInfo.workerIndex),errors=[];
+  page.on('pageerror',error=>errors.push(String(error)));
+  await choose(page,'staalbouwer');
+  const modules=['dashboard','projecten','gantt','capaciteit','afdelingsplanning','werkvoorraad','resources','conflicten','mijnwerk','rollenrechten','projectoverzicht','planbord','rapporten','importexport','instellingen','audit','preflight','projectplanning','transport'];
+  for(const name of modules){const frame=await module(page,name);await expect(frame.locator('body')).not.toBeEmpty();await expect(frame.locator('body')).not.toContainText('Opstarten is niet voltooid');if(['rollenrechten','importexport','instellingen','audit','preflight'].includes(name))await expect(frame.locator('.demo-feature-note')).toBeVisible();}
+  expect(errors).toEqual([]);expect(apiHits.filter(hit=>!hit.path.startsWith('/api/demo/'))).toEqual([]);await context.close();
+});

@@ -106,8 +106,8 @@ for (const width of [360,390]) {
     await page.getByRole('searchbox',{name:'Zoek een module',exact:true}).fill('onvindbaar-voorbeeld');
     await expect(page.getByText('Geen module gevonden.',{exact:false})).toBeVisible();
     await page.goto('/website/');
-    await page.getByRole('link',{name:'Bekijk CWS in actie',exact:true}).click();
-    await expect(page).toHaveURL(/\/demo\/$/);
+    await page.getByRole('link',{name:'Bekijk video · 40 sec',exact:true}).first().click();
+    await expect(page).toHaveURL(/\/demo\/#video$/);
     await expect(page.getByRole('heading',{level:1})).toHaveText('Van eerste klik naar overzicht.',{useInnerText:true});
     await noHorizontalOverflow(page);
     const video = await page.locator('#product-video').boundingBox();
@@ -211,13 +211,13 @@ test('R05 contact validation prevents empty/invalid submissions and confirms onl
   expect(enquiry.message).toContain(tag);
 });
 
-test('R05 unconfigured tariffs and checkout remain closed and show information instead of invented prices', async ({page}) => {
+test('Published tariffs stay visible while an unconfigured checkout remains closed', async ({page}) => {
   const loaded = responseFor(page,'/api/billing/catalog');
   await page.goto('/tarieven/');
   const catalog = await (await loaded).json();
   expect(catalog.checkoutAvailable).toBe(false);
-  await expect(page.locator('[data-plan-price]')).toHaveText(['Op aanvraag','Op aanvraag']);
-  await expect(page.getByText('Online bestellen is nog niet beschikbaar.',{exact:false})).toBeVisible();
+  await expect(page.locator('[data-plan-price]')).toHaveText(['€ 59,00','€ 599,00']);
+  await expect(page.getByText('Online bestellen is nog niet beschikbaar',{exact:false})).toBeVisible();
   const projectRow = page.getByRole('row').filter({hasText:'Projecten en planning'});
   await expect(projectRow.getByRole('cell')).toHaveText(['Projecten en planning','Werkvoorraad, fasen, taken en afhankelijkheden samenbrengen.']);
   await page.getByRole('link',{name:'Vraag informatie aan',exact:true}).first().click();

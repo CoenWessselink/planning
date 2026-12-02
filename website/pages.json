@@ -35,17 +35,52 @@
     "private": false
   },
   {
+    "path": "/voor-wie/",
+    "file": "voor-wie/index.html",
+    "title": "Planning voor staalbouwers, aannemers en projectontwikkelaars | CWS Planning",
+    "description": "Ontdek CWS Planning voor staalbouw, aannemerij en projectontwikkeling. Verbind projectfasen, mensen en capaciteit en vraag een passende demo aan.",
+    "private": false
+  },
+  {
+    "path": "/voor-wie/staalbouwer/",
+    "file": "voor-wie/staalbouwer/index.html",
+    "title": "Staalbouwer projectplanning en capaciteit | CWS Planning",
+    "description": "Verbind werkvoorbereiding, productie en montage. Zie hoe een gewijzigde leverdatum doorwerkt in taken en bezetting. Vraag de CWS-demo aan en bekijk een fictief voorbeeld voor uw branche.",
+    "private": false
+  },
+  {
+    "path": "/voor-wie/aannemer/",
+    "file": "voor-wie/aannemer/index.html",
+    "title": "Aannemer projectplanning en capaciteit | CWS Planning",
+    "description": "Breng uitvoering, eigen teams en het werk van onderaannemers samen in uw projectplanning. Houd de volgorde en mijlpalen zichtbaar. Vraag de CWS-demo aan en bekijk een fictief voorbeeld voor uw branche.",
+    "private": false
+  },
+  {
+    "path": "/voor-wie/projectontwikkelaar/",
+    "file": "voor-wie/projectontwikkelaar/index.html",
+    "title": "Projectontwikkelaar projectplanning en capaciteit | CWS Planning",
+    "description": "Houd samenhang tussen ontwikkeling, vergunningen, inkoop en realisatie. Bekijk meerdere projecten vanuit dezelfde planning en mijlpalen. Vraag de CWS-demo aan en bekijk een fictief voorbeeld voor uw branche.",
+    "private": false
+  },
+  {
     "path": "/demo/",
     "file": "demo/index.html",
     "title": "Demonstratie van CWS Planning | Projecten, Gantt en capaciteit",
-    "description": "Bekijk de CWS Planning ontwerpdemonstratie: bedrijfskeuze, projecten, taken verschuiven en gevolgen voor de capaciteit. Met Nederlandse ondertiteling.",
+    "description": "Vraag een CWS Planning-demo aan voor staalbouw, aannemerij of projectontwikkeling. Bekijk ook de video en rondleidingen over projecten, Gantt en capaciteit.",
     "private": false
+  },
+  {
+    "path": "/demo/aanvragen/",
+    "file": "demo/aanvragen/index.html",
+    "title": "Demo aanvragen | CWS Planning",
+    "description": "Vraag toegang tot de CWS Planning-demo aan. Kies daarna een fictief voorbeeldbedrijf voor staalbouw, aannemerij of projectontwikkeling.",
+    "private": true
   },
   {
     "path": "/tarieven/",
     "file": "tarieven/index.html",
     "title": "Tarieven en pakketten | CWS Planning",
-    "description": "Bekijk de beschikbare CWS Planning-pakketten, betaalperioden en betaalinformatie. Een eigen bedrijfsomgeving met inzicht in abonnement en facturen.",
+    "description": "CWS Planning: €59 per maand of €599 per jaar, exclusief btw. Beide pakketten voor 5 accounts per bedrijf. Bekijk de actuele bestelbaarheid of vraag de demo aan.",
     "private": false
   },
   {

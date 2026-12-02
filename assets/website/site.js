@@ -24,6 +24,7 @@
   const text = (selector, value, root = document) => { const element = $(selector, root); if (element) element.textContent = String(value); };
   const errorMessage = error => {
     if (error?.name === "AbortError") return "Het antwoord duurt langer dan verwacht. Probeer het nog een keer.";
+    if (error?.name === "TypeError") return "Er kon geen verbinding worden gemaakt. Controleer uw verbinding en probeer opnieuw.";
     if (error?.status === 401 || error?.code?.startsWith("ACCESS_")) return "Log eerst in via uw bedrijfsomgeving en probeer het daarna opnieuw.";
     if (error?.status === 429) return "Er zijn kort na elkaar meerdere verzoeken gedaan. Wacht even en probeer het opnieuw.";
     if (error?.status === 403) return "Uw account heeft geen toegang tot deze handeling. Controleer uw bedrijfskeuze en rol.";
@@ -138,6 +139,16 @@
   document.addEventListener("keydown", event => { if (event.key === "Escape" && nav?.classList.contains("is-open")) { closeMenu(); toggle?.focus(); } });
   nav?.addEventListener("click", event => { if (event.target.closest("a")) closeMenu(); });
   window.addEventListener("resize", () => { if (innerWidth > 760) closeMenu(); });
+
+  // The repeated full-width example stays available without dominating a phone.
+  $$("[data-compact-showcase]").forEach(details => {
+    const compact = matchMedia("(max-width:760px)");
+    details.open = !compact.matches;
+    compact.addEventListener("change", event => { if (!event.matches) details.open = true; });
+    details.addEventListener("toggle", () => {
+      if (details.open) $$("[data-gantt-preview]", details).forEach(initializeGanttViewport);
+    });
+  });
 
   if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     const observer = new IntersectionObserver(entries => {
@@ -436,6 +447,101 @@
     });
   }
 
+  function configuredDemoOrigin() {
+    try {
+      const target = new URL(config.demoOrigin);
+      const local = ["localhost", "127.0.0.1", "[::1]"];
+      const localDevelopment = local.includes(location.hostname) && local.includes(target.hostname) && target.protocol === "http:";
+      if (target.protocol !== "https:" && !localDevelopment) return "";
+      if (target.username || target.password || target.pathname !== "/" || target.search || target.hash) return "";
+      return target.origin;
+    } catch (_) { return ""; }
+  }
+  function demoHandoff(value) {
+    const origin = configuredDemoOrigin();
+    if (!origin || typeof value !== "string") return "";
+    try {
+      const target = new URL(value);
+      if (target.origin !== origin || target.username || target.password || target.pathname !== "/start/" || target.search) return "";
+      // The signed grant belongs in the fragment, never a request URL or log.
+      if (!/^#[A-Za-z0-9._~-]{20,4096}$/.test(target.hash)) return "";
+      return target.href;
+    } catch (_) { return ""; }
+  }
+  const demoRequest = $("#demo-request-form");
+  if (demoRequest) {
+    const submit = $('button[type="submit"]', demoRequest);
+    const continuation = $("[data-demo-continue]", demoRequest);
+    const status = $(".form-status", demoRequest);
+    const controls = $$("input,textarea,button", demoRequest);
+    let pending = false, complete = false, requestId = "", lastRequestBody = "";
+    const report = (message, kind = "error") => {
+      showFormStatus(demoRequest, message, kind);
+      status.setAttribute("role", kind === "error" ? "alert" : "status");
+      status.focus();
+    };
+    const ready = Boolean(configuredDemoOrigin() && typeof crypto.randomUUID === "function");
+    submit.disabled = !ready;
+    if (!ready) showFormStatus(demoRequest, "De demo kan momenteel niet worden geopend. Probeer het later opnieuw of neem contact op via de contactpagina.", "error");
+    demoRequest.addEventListener("input", event => {
+      if (event.target.matches("input,textarea")) {
+        event.target.setCustomValidity("");
+        event.target.removeAttribute("aria-invalid");
+      }
+    });
+    demoRequest.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!ready || pending || complete) return;
+      for (const name of ["name", "company"]) {
+        const field = demoRequest.elements[name];
+        field.setCustomValidity(field.value.trim() ? "" : "Vul dit veld in.");
+      }
+      if (!demoRequest.reportValidity()) {
+        const invalid = $(":invalid", demoRequest);
+        invalid?.setAttribute("aria-invalid", "true");
+        invalid?.focus();
+        return;
+      }
+      const payload = {
+        name:demoRequest.elements.name.value.trim(), company:demoRequest.elements.company.value.trim(),
+        email:demoRequest.elements.email.value.trim(), message:demoRequest.elements.message.value.trim(),
+        acceptPrivacy:demoRequest.elements.acceptPrivacy.checked, website:demoRequest.elements.website.value.trim()
+      };
+      const serialized = JSON.stringify(payload);
+      // Retrying an unanswered request is idempotent. Editing the details starts a new request.
+      if (!requestId || serialized !== lastRequestBody) requestId = crypto.randomUUID();
+      lastRequestBody = serialized;
+      pending = true;
+      continuation.hidden = true;
+      controls.forEach(control => { control.disabled = true; });
+      demoRequest.setAttribute("aria-busy", "true");
+      showFormStatus(demoRequest, "Uw demoaanvraag wordt verwerkt…");
+      try {
+        const result = await api("/api/demo/request", {method:"POST",body:JSON.stringify({...payload,requestId})});
+        if (result.id === "received" && !result.handoffUrl) {
+          report("Uw aanvraag is ontvangen.", "success");
+          complete = true;
+          return;
+        }
+        const handoff = demoHandoff(result.handoffUrl);
+        if (!handoff) throw new Error("Uw aanvraag is ontvangen, maar de demo kon niet veilig worden geopend. Probeer het opnieuw of neem contact op.");
+        complete = true;
+        continuation.href = handoff;
+        continuation.hidden = false;
+        report("Uw aanvraag is ontvangen. De keuze uit drie voorbeeldbedrijven wordt geopend. Gebruik ‘Open de demo’ als u op deze pagina blijft.", "success");
+        location.assign(handoff);
+      } catch (error) {
+        if (error.code === "DEMO_REQUEST_CONFLICT") requestId = "";
+        report(errorMessage(error) + " Uw ingevulde gegevens zijn behouden.");
+      } finally {
+        pending = false;
+        demoRequest.removeAttribute("aria-busy");
+        controls.forEach(control => { control.disabled = false; });
+        submit.disabled = complete || !ready;
+      }
+    });
+  }
+
   let catalogPromise;
   const getCatalog = () => catalogPromise ||= api("/api/billing/catalog");
   async function populatePlans() {
@@ -446,7 +552,9 @@
       const live = catalog.checkoutAvailable && catalog.mode === "live";
       const plans = Array.isArray(catalog.plans) ? catalog.plans : [];
       $$("[data-plan-interval]").forEach(card => {
-        const plan = plans.find(item => item.interval === card.dataset.planInterval && item.enabled);
+        // Published tariff information remains useful while checkout is closed.
+        // Never replace it with amounts from a provider test environment.
+        const plan = catalog.mode === "live" ? plans.find(item => item.interval === card.dataset.planInterval && item.enabled) : null;
         const priced = Number.isSafeInteger(plan?.amountCents) && plan.amountCents > 0;
         if (!priced) return;
         text("[data-plan-price]", money(plan.amountCents, plan.currency), card);
@@ -468,9 +576,9 @@
       });
       if (notice) notice.textContent = live
         ? "De beschikbare betaalmethoden en het totaal inclusief btw worden op de betaalpagina getoond."
-        : "Online bestellen is nog niet beschikbaar. Vraag informatie aan over het pakket dat bij uw organisatie past.";
+        : "De tarieven staan hierboven. Online bestellen is nog niet beschikbaar; u kunt de demo aanvragen of informatie vragen over uw pakket.";
     } catch (_) {
-      if (notice) notice.textContent = "De actuele pakketten kunnen nu niet worden opgehaald. Vraag informatie aan; we helpen u met de mogelijkheden.";
+      if (notice) notice.textContent = "De gepubliceerde tarieven staan hierboven. De actuele online bestelbaarheid kan nu niet worden gecontroleerd. Vraag informatie aan vóór u bestelt.";
     }
   }
   populatePlans();

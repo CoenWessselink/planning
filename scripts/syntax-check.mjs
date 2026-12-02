@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const root = process.cwd();
 const failures = [];
-const skippedDirectories = new Set([".git", "node_modules", "dist", ".wrangler", "playwright-report", "playwright-artifacts", "test-results", "artifacts"]);
+const skippedDirectories = new Set([".git", "node_modules", "dist", "dist-website", "dist-demo", ".release", ".wrangler", "playwright-report", "playwright-artifacts", "test-results", "artifacts"]);
 
 function walk(directory) {
   return fs.readdirSync(directory, { withFileTypes:true }).flatMap(entry => {

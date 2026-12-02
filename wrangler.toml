@@ -17,6 +17,7 @@ CWS_BOOTSTRAP_ADMIN_EMAIL = "coen.wesselink@taschestaalbouw.nl"
 CWS_SIGNUP_ENABLED = "true"
 CWS_APP_URL = "https://planning-cop.pages.dev"
 CWS_PUBLIC_URL = "https://cws-planning.pages.dev"
+CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
 
 [[d1_databases]]
 binding = "DB"
@@ -34,6 +35,7 @@ CWS_BOOTSTRAP_ADMIN_EMAIL = "coen.wesselink@taschestaalbouw.nl"
 CWS_SIGNUP_ENABLED = "true"
 CWS_APP_URL = "https://planning-cop.pages.dev"
 CWS_PUBLIC_URL = "https://cws-planning.pages.dev"
+CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
 
 [[env.production.d1_databases]]
 binding = "DB"
@@ -51,6 +53,7 @@ CWS_BOOTSTRAP_ADMIN_EMAIL = "coen.wesselink@taschestaalbouw.nl"
 CWS_SIGNUP_ENABLED = "true"
 CWS_APP_URL = "https://r05-staging.planning-cop.pages.dev"
 CWS_PUBLIC_URL = "https://r05-staging.cws-planning.pages.dev"
+CWS_DEMO_URL = "https://r05-staging.cws-planning-demo.pages.dev"
 
 [[env.preview.d1_databases]]
 binding = "DB"

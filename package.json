@@ -32,7 +32,8 @@
     "build:release": "node scripts/build-release.mjs",
     "deploy:release": "node scripts/deploy-release.mjs",
     "build:website": "node scripts/build-website.mjs",
-    "dev:website": "node scripts/local-pages-server.mjs --profile=website --port=8788 --website"
+    "dev:website": "node scripts/local-pages-server.mjs --profile=website --port=8788 --website",
+    "build:demo": "node scripts/build-demo.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",

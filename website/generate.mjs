@@ -15,10 +15,11 @@ function origin(value) {
 }
 const publicOrigin = origin(process.env.CWS_PUBLIC_ORIGIN || "");
 const appOrigin = origin(process.env.CWS_APP_ORIGIN || process.env.CWS_APP_URL || "");
+const demoOrigin = origin(process.env.CWS_DEMO_URL || "");
 const indexable = process.env.CWS_PUBLIC_INDEXING === "true" && Boolean(publicOrigin);
 const configuredVideoDate = String(process.env.CWS_VIDEO_UPLOAD_DATE || "").trim();
 if (configuredVideoDate && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(configuredVideoDate) || !Number.isFinite(Date.parse(configuredVideoDate)))) throw new Error("CWS_VIDEO_UPLOAD_DATE must be the actual publication timestamp in ISO 8601 format.");
-const config = { publicOrigin, appOrigin, indexing: indexable, videoType: "design", videoDuration: 40 };
+const config = { publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "design", videoDuration: 40 };
 const html = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const safeJSON = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 await rm(out, { recursive:true, force:true });

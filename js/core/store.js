@@ -11,7 +11,10 @@ window.CWS = window.CWS || {};
   let LOCAL_TEST_STATE_KEY = LOCAL_TEST_PREFIX + "state";
   let localTestSession = (()=>{ try{ const item=JSON.parse(sessionStorage.getItem(LOCAL_TEST_SESSION_KEY)||"null"); return item?.active===true ? item : null; }catch(_){ return null; } })();
   const isLocalTestMode = () => !!localTestSession;
-  const recoveryStorage = () => isLocalTestMode() ? sessionStorage : localStorage;
+  const isPublicDemo = () => window.CWSDemo?.isActive?.() === true;
+  const localTestStorage = () => isPublicDemo() ? localStorage : sessionStorage;
+  const localTestLabel = () => isPublicDemo() ? "Demo bewaard in deze browser" : "Lokale testmodus";
+  const recoveryStorage = () => isLocalTestMode() ? localTestStorage() : localStorage;
   const recoveryKey = key => isLocalTestMode() ? LOCAL_TEST_PREFIX + key : key;
   // Isolate direct API writers as well as the central state queue. Every module
   // frame receives the same guard; ordinary shared sessions retain native fetch.
@@ -22,7 +25,7 @@ window.CWS = window.CWS || {};
       target.fetch=function(input,options={}){
         const method=String(options.method || input?.method || "GET").toUpperCase();
         const url=new URL(typeof input==="string" || input instanceof URL ? String(input) : input.url,target.location.href);
-        if(isLocalTestMode() && url.origin===window.location.origin && url.pathname.startsWith("/api/") && !["GET","HEAD","OPTIONS"].includes(method)){
+        if(isLocalTestMode() && !isPublicDemo() && url.origin===window.location.origin && url.pathname.startsWith("/api/") && !["GET","HEAD","OPTIONS"].includes(method)){
           return Promise.resolve(new target.Response(JSON.stringify({ok:false,code:"LOCAL_TEST_MODE",error:"Lokale testmodus: gedeelde beheeracties zijn uitgeschakeld. Keer terug naar de gedeelde planning om deze actie uit te voeren."}),{status:409,headers:{"Content-Type":"application/json"}}));
         }
         return original.call(this,input,options);
@@ -557,7 +560,7 @@ window.CWS = window.CWS || {};
       const raw = JSON.stringify(projected);
       const bytes = remoteSnapshotBytes(projected);
       if(isLocalTestMode()){
-        sessionStorage.setItem(LOCAL_TEST_STATE_KEY,raw);
+        localTestStorage().setItem(LOCAL_TEST_STATE_KEY,raw);
         storageStatus.lastLocalSnapshotBytes=bytes;
         storageStatus.lastLocalSnapshotAt=new Date().toISOString();
         storageStatus.lastLocalSnapshotError=null;
@@ -729,8 +732,8 @@ window.CWS = window.CWS || {};
 
   const load = () => {
     if(isLocalTestMode()){
-      try{const saved=JSON.parse(sessionStorage.getItem(LOCAL_TEST_STATE_KEY)||"null");if(saved)return normalizeState(saved);}catch(_){}
-      return normalizeState(createRestoredD1Fixture());
+      try{const saved=JSON.parse(localTestStorage().getItem(LOCAL_TEST_STATE_KEY)||"null");if(saved)return normalizeState(saved);}catch(_){}
+      return normalizeState(isPublicDemo() ? window.CWSDemo.fixture() : createRestoredD1Fixture());
     }
     try{
       const params = new URLSearchParams(window.location?.search || "");
@@ -1676,7 +1679,7 @@ window.CWS = window.CWS || {};
       if(deferredPersistenceTimer){clearTimeout(deferredPersistenceTimer);deferredPersistenceTimer=null;}
       state.meta=state.meta||{};state.meta.dirty=false;
       const ok=writeLocalSnapshot(state);
-      storageStatus.unsynced=false;storageStatus.label="Lokale testmodus";
+      storageStatus.unsynced=isPublicDemo()&&!ok;storageStatus.label=localTestLabel();
       notify();return Promise.resolve(ok);
     }
     if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; }
@@ -2152,7 +2155,7 @@ window.CWS = window.CWS || {};
         state.meta=state.meta||{};state.meta.dirty=false;
         rememberLastGoodSnapshot(state,"local-test-save");
         const ok=writeLocalSnapshot(state);
-        storageStatus.unsynced=false;storageStatus.label="Lokale testmodus";
+        storageStatus.unsynced=isPublicDemo()&&!ok;storageStatus.label=localTestLabel();
         lastUserActionAt=new Date().toISOString();
         return ok;
       }
@@ -2754,7 +2757,7 @@ window.CWS = window.CWS || {};
     }
     createRecoverySnapshot("before_clear_all");
     audit("clear_data");
-    if(isLocalTestMode())sessionStorage.removeItem(LOCAL_TEST_STATE_KEY);
+    if(isLocalTestMode())localTestStorage().removeItem(LOCAL_TEST_STATE_KEY);
     else {localStorage.removeItem(KEY_TENANT);localStorage.removeItem(KEY_GLOBAL);}
     state = defaultState();
     undoStack.length = 0;
@@ -2765,6 +2768,7 @@ window.CWS = window.CWS || {};
   };
 
   const resetDemo = () => {
+    if(isPublicDemo())return resetPublicDemo();
     if(!hasPermission("admin_settings")){
       audit("demo_data_attempt_blocked", { reason:"permission", role:state.user?.role || "unknown" });
       toast("Alleen een beheerder kan demo data laden.", "error");
@@ -3671,6 +3675,7 @@ window.CWS = window.CWS || {};
   };
 
   const loadRestoredD1Fixture = () => {
+    if(isPublicDemo())return {ok:false,errors:["Gebruik Opnieuw beginnen om alleen dit demovoorbeeld terug te zetten."]};
     if(currentUser.role!=="admin")return {ok:false,errors:["Alleen een beheerder kan lokale testgegevens laden."]};
     if(!isLocalTestMode() && (storageStatus.unsynced || remoteSaveInFlight || storageStatus.conflictResolving || saveTimer || deferredPersistenceTimer)){
       return {ok:false,errors:["Sla uw gedeelde wijzigingen eerst op voordat u de lokale testmodus opent."]};
@@ -3697,6 +3702,7 @@ window.CWS = window.CWS || {};
   };
 
   const leaveLocalTestMode = () => {
+    if(isPublicDemo()){window.CWSDemo.choose();return true;}
     if(!isLocalTestMode())return false;
     // Keep isolation enabled until the document is unloaded: a delayed bridge
     // must not send the old test state after the return button was pressed.
@@ -4072,7 +4078,7 @@ window.CWS = window.CWS || {};
       if(isLocalTestMode()){
         currentUser={...localTestSession.user};
         state.user={...state.user,...currentUser};state.meta=state.meta||{};state.meta.dirty=false;
-        Object.assign(storageStatus,{mode:"local",stateSource:"fixture",localTestMode:true,label:"Lokale testmodus",unsynced:false,lastError:null,identityPresent:true,identityEmail:currentUser.email});
+        Object.assign(storageStatus,{mode:"local",stateSource:isPublicDemo()?"demo":"fixture",localTestMode:true,label:localTestLabel(),unsynced:false,lastError:null,identityPresent:true,identityEmail:currentUser.email});
         guardLocalTestFrames();
         markBootPhase("state-normalized");
         markBootPhase("app-ready",{booting:false,bootReady:true,bootDurationMs:Math.round(performance.now()-bootStarted)});
@@ -4277,10 +4283,42 @@ window.CWS = window.CWS || {};
     return {companyId:id,email};
   };
 
+  const configurePublicDemo = context => {
+    if(!isPublicDemo() || context.demoSession!==window.CWSDemo.getSession().id || context.demoSector!==window.CWSDemo.getSector())throw new Error("Een geldige, afzonderlijke democontext is vereist.");
+    configureCompanyContext(context);
+    LOCAL_TEST_PREFIX=window.CWSDemo.storagePrefix();
+    LOCAL_TEST_SESSION_KEY=LOCAL_TEST_PREFIX+"session";
+    LOCAL_TEST_STATE_KEY=LOCAL_TEST_PREFIX+"state";
+    localTestSession={active:true,user:{name:"Demo bezoeker",email:"demo@example.invalid",role:"admin",departmentIds:[]}};
+    state=load();
+    currentUser={...localTestSession.user};state.user={...state.user,...currentUser};
+    state.meta=state.meta||{};state.meta.dirty=false;
+    rebuildGanttHoursByDay(state);
+    remoteBaseSnapshot=null;remoteSaveQueued=false;remoteSaveQueuedReason="";
+    Object.assign(storageStatus,{mode:"local",stateSource:"demo",localTestMode:true,label:localTestLabel(),unsynced:false,lastError:null});
+    guardLocalTestFrames();
+    if(!writeLocalSnapshot(state))throw new Error("Je browser kan de demo niet bewaren. Sta lokale browseropslag toe en probeer opnieuw.");
+    return {companyId:context.companyId,sector:context.demoSector};
+  };
+  const resetPublicDemo = () => {
+    if(!isPublicDemo()||!isLocalTestMode())return false;
+    if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
+    if(deferredPersistenceTimer){clearTimeout(deferredPersistenceTimer);deferredPersistenceTimer=null;}
+    const next=normalizeState(window.CWSDemo.fixture());
+    rebuildGanttHoursByDay(next);
+    next.user={...next.user,...currentUser};state=next;
+    undoStack.length=0;redoStack.length=0;
+    // Reset only this visitor's selected sector; other sector examples survive.
+    for(const storage of [localStorage,sessionStorage])for(const key of Object.keys(storage))if(key.startsWith(LOCAL_TEST_PREFIX))storage.removeItem(key);
+    const ok=save({userAction:true,reason:"reset-demo"});notify();return ok;
+  };
+
   // expose API
   window.CWS = {
     DEFAULT_ROLES,
     configureCompanyContext,
+    configurePublicDemo,
+    resetPublicDemo,
     init,
     getState,
     setState,

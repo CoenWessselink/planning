@@ -186,9 +186,9 @@ test('R02 scoped save conflict merges permitted work over a newer project withou
   expect(await page.evaluate(()=>CWS.getCurrentUser().role)).toBe('afdelingsplanner');
 });
 
-test('R02 invitation records name and department and truthfully remains unsent',async({page})=>{
+test('R02 legacy invitation note records name and department and truthfully remains unsent',async({page})=>{
   const mailRequests=[];page.on('request',request=>{if(/\/api\/(mail|invite)/.test(new URL(request.url()).pathname))mailRequests.push(request.url());});
-  const frame=await open(page,'rollenrechten');await frame.locator('[data-new-invite]').click();
+  const frame=await open(page,'rollenrechten');await frame.locator('[data-roles-tab="invites"]').click();await frame.locator('[data-invitation-notes] summary').click();await frame.getByRole('button',{name:'Uitnodigingsnotitie maken',exact:true}).click();
   await frame.locator('[data-field="name"]').fill('Nieuwe medewerker');await frame.locator('[data-field="email"]').fill('invited@example.test');await frame.locator('[data-field="departmentId"]').selectOption('QA');
   await frame.getByRole('button',{name:'Uitnodiging registreren',exact:true}).click();
   await expect(frame.locator('.cws-modal-body')).toContainText('nog niet verzonden');

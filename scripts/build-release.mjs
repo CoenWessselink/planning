@@ -13,22 +13,26 @@ export const COMPATIBILITY_DATE = '2026-08-12';
 export const TARGETS = Object.freeze({
   app: { project: 'planning', config: 'wrangler.toml' },
   website: { project: 'cws-planning', config: 'wrangler.website.toml' },
+  demo: { project: 'cws-planning-demo', config: 'wrangler.demo.toml' },
 });
 export const ENVIRONMENTS = Object.freeze({
   production: { branch: 'main', databaseName: 'cws-planning-intern', databaseId: '731abdc6-5a69-44e8-a35e-12b543367a98',
-    appOrigin: 'https://planning-cop.pages.dev', publicOrigin: 'https://cws-planning.pages.dev' },
+    appOrigin: 'https://planning-cop.pages.dev', publicOrigin: 'https://cws-planning.pages.dev',
+    demoOrigin: 'https://cws-planning-demo.pages.dev', demoDatabaseName: 'cws-planning-demo-access', demoDatabaseId: 'd469cbc7-4643-4933-9d7a-0a2dfde577e4' },
   preview: { branch: 'r05-staging', databaseName: 'cws-planning-staging', databaseId: '9767a572-3d06-4d1e-aea1-c0291166f025',
-    appOrigin: 'https://r05-staging.planning-cop.pages.dev', publicOrigin: 'https://r05-staging.cws-planning.pages.dev' },
+    appOrigin: 'https://r05-staging.planning-cop.pages.dev', publicOrigin: 'https://r05-staging.cws-planning.pages.dev',
+    demoOrigin: 'https://r05-staging.cws-planning-demo.pages.dev', demoDatabaseName: 'cws-planning-demo-access-staging', demoDatabaseId: 'a602165e-3dda-4230-9158-9d13897df0fc' },
 });
-export const PUBLIC_ROUTES = Object.freeze(['/api/auth-methods', '/api/billing/catalog', '/api/billing/methods', '/api/billing/webhook', '/api/enquiries', '/assets/website/product-demo.mp4']);
+export const PUBLIC_ROUTES = Object.freeze(['/api/auth-methods', '/api/billing/catalog', '/api/billing/methods', '/api/billing/webhook', '/api/enquiries', '/api/demo/request', '/assets/website/product-demo.mp4']);
 // Functions import these browser/server models by their original relative path.
 // They must exist beside functions, outside the publicly served dist directory.
 export const PRIVATE_SHARED_MODULES = Object.freeze([
   'js/core/project_status_model.js',
   'js/core/project_lifecycle_model.js',
 ]);
-const INPUTS = ['index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'migrations', 'portal', 'website',
-  'scripts', 'tests', 'package.json', 'package-lock.json', 'playwright.config.js', 'wrangler.toml', 'wrangler.website.toml', '.env.example'];
+export const PRIVATE_DEMO_MODULES = Object.freeze(['demo/functions/_demo_core.js']);
+const INPUTS = ['index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'migrations', 'portal', 'website', 'demo',
+  'scripts', 'tests', 'package.json', 'package-lock.json', 'playwright.config.js', 'wrangler.toml', 'wrangler.website.toml', 'wrangler.demo.toml', '.env.example'];
 const sha = value => createHash('sha256').update(value).digest('hex');
 const json = value => JSON.stringify(value, null, 2) + '\n';
 const fail = message => { throw new Error(message); };
@@ -92,18 +96,27 @@ export async function sourceSnapshot(root = ROOT) {
   return snapshotFiles(root, paths);
 }
 
-export async function packageSnapshot(root) {
-  const allowed = new Set(['dist', 'functions', 'wrangler.toml', 'js']);
+export async function packageSnapshot(root, target = 'app') {
+  if (!Object.hasOwn(TARGETS, target)) fail('Onbekend releasepakket.');
+  const allowed = new Set(target === 'demo' ? ['dist', 'functions', 'wrangler.toml'] : ['dist', 'functions', 'wrangler.toml', 'js', 'demo']);
   for (const entry of await readdir(root)) if (!allowed.has(entry) && entry !== '.wrangler') fail(`Onverwacht releasebestand: ${root}/${entry}`);
-  const shared = await filesUnder(root, 'js');
-  if (JSON.stringify(shared.sort()) !== JSON.stringify([...PRIVATE_SHARED_MODULES].sort())) fail('De private js-map moet exact de twee goedgekeurde gedeelde modellen bevatten.');
+  if (target !== 'demo') {
+    const shared = await filesUnder(root, 'js');
+    if (JSON.stringify(shared.sort()) !== JSON.stringify([...PRIVATE_SHARED_MODULES].sort())) fail('De private js-map moet exact de twee goedgekeurde gedeelde modellen bevatten.');
+    const demo = await filesUnder(root, 'demo');
+    if (JSON.stringify(demo.sort()) !== JSON.stringify([...PRIVATE_DEMO_MODULES].sort())) fail('De private demo-map moet exact de goedgekeurde grantmodule bevatten.');
+  } else {
+    const functions = await filesUnder(root, 'functions');
+    const expected = ['functions/_demo_core.js', 'functions/_gateway.js', 'functions/_middleware.js', 'functions/api/demo/exchange.js', 'functions/api/demo/session.js', 'functions/api/demo/sector.js'];
+    if (JSON.stringify(functions.sort()) !== JSON.stringify(expected.sort())) fail('De demo mag uitsluitend de afzonderlijke toegangsgateway bevatten.');
+  }
   const files = [];
   for (const entry of [...allowed]) files.push(...await filesUnder(root, entry));
   return snapshotFiles(root, files);
 }
 
 export async function copyPrivateSharedModules(sourceRoot, packageRoot) {
-  for (const name of PRIVATE_SHARED_MODULES) {
+  for (const name of [...PRIVATE_SHARED_MODULES, ...PRIVATE_DEMO_MODULES]) {
     const destination = path.join(packageRoot, name);
     await mkdir(path.dirname(destination), { recursive: true });
     await copyFile(path.join(sourceRoot, name), destination);
@@ -115,7 +128,7 @@ export function assertSnapshot(actual, expected, label) {
       JSON.stringify(actual.files) !== JSON.stringify(expected.files)) fail(`${label} is gewijzigd of ontbreekt. Bouw en verifieer dezelfde bron opnieuw.`);
 }
 
-// Only the small, reviewed configuration grammar used by our two TOMLs is
+// Only the small, reviewed configuration grammar used by our release TOMLs is
 // accepted. Unsupported settings cannot silently bypass a deployment guard.
 export function parseReleaseToml(text) {
   const sections = { '': {} }, arrays = {};
@@ -141,22 +154,34 @@ const varsFor = environment => ({
   CWS_ACCESS_LOGIN_METHODS: environment==='production' ? '[{"type":"onetimepin","enabled":true},{"type":"passkeys","enabled":true}]' : '[]',
   CWS_BOOTSTRAP_ADMIN_EMAIL: 'coen.wesselink@taschestaalbouw.nl', CWS_SIGNUP_ENABLED: 'true',
   CWS_APP_URL: ENVIRONMENTS[environment].appOrigin, CWS_PUBLIC_URL: ENVIRONMENTS[environment].publicOrigin,
+  CWS_DEMO_URL: ENVIRONMENTS[environment].demoOrigin,
 });
 const databaseFor = environment => ({ binding: 'DB', database_name: ENVIRONMENTS[environment].databaseName,
   database_id: ENVIRONMENTS[environment].databaseId, migrations_dir: 'migrations' });
+const demoVarsFor = environment => ({CWS_PUBLIC_URL: ENVIRONMENTS[environment].publicOrigin, CWS_DEMO_URL: ENVIRONMENTS[environment].demoOrigin});
+const demoDatabaseFor = environment => ({binding: 'DEMO_DB', database_name: ENVIRONMENTS[environment].demoDatabaseName,
+  database_id: ENVIRONMENTS[environment].demoDatabaseId, migrations_dir: 'demo/migrations'});
 
 export function validateConfig(text, target) {
   if (!Object.hasOwn(TARGETS, target)) fail('Onbekend releasedoel.');
+  const variables = target === 'demo' ? demoVarsFor : varsFor;
+  const database = target === 'demo' ? demoDatabaseFor : databaseFor;
   const expected = { sections: {
     '': { name: TARGETS[target].project, compatibility_date: COMPATIBILITY_DATE, pages_build_output_dir: 'dist' },
-    placement: { mode: 'off' }, vars: varsFor('production'),
-    'env.production.vars': varsFor('production'), 'env.preview.vars': varsFor('preview'),
+    placement: { mode: 'off' }, vars: variables('production'),
+    'env.production.vars': variables('production'), 'env.preview.vars': variables('preview'),
   }, arrays: {
-    d1_databases: [databaseFor('production')], 'env.production.d1_databases': [databaseFor('production')],
-    'env.preview.d1_databases': [databaseFor('preview')],
+    d1_databases: [database('production')], 'env.production.d1_databases': [database('production')],
+    'env.preview.d1_databases': [database('preview')],
   } };
   try { assert.deepEqual(parseReleaseToml(text), expected); }
   catch { fail(`Wranglerconfig ${target} wijkt af van de gecontroleerde projecten, origins, Access-config of databases. Geen deployment uitgevoerd.`); }
+}
+
+export async function validateDemoRoutes(packageRoot) {
+  const routes = JSON.parse(await readFile(path.join(packageRoot, 'dist', '_routes.json'), 'utf8'));
+  try { assert.deepEqual(routes, {version: 1, include: ['/*'], exclude: []}); }
+  catch { fail('Elke demoroute en asset moet door de toegangsgateway gaan; uitsluitingen zijn niet toegestaan.'); }
 }
 
 export async function validatePublicRoutes(packageRoot) {
@@ -223,6 +248,7 @@ function safeBuildEnvironment(environment, { indexing = false, verification = fa
   const target = ENVIRONMENTS[environment];
   return { ...env, CWS_PUBLIC_ORIGIN: verification ? '' : target.publicOrigin,
     CWS_APP_ORIGIN: verification ? '' : target.appOrigin, CWS_APP_URL: verification ? '' : target.appOrigin,
+    CWS_DEMO_URL: verification ? '' : target.demoOrigin,
     CWS_PUBLIC_INDEXING: indexing && environment === 'production' ? 'true' : 'false',
     ...(!verification && videoDate ? { CWS_VIDEO_UPLOAD_DATE: videoDate } : {}) };
 }
@@ -267,20 +293,22 @@ async function packageTarget(work, releaseRoot, target, environment) {
   if (target === 'app') {
     await run(process.execPath, ['scripts/build-static.mjs'], { cwd: work, env });
     await run(process.execPath, ['scripts/verify-dist.mjs'], { cwd: work, env });
-  } else await run(process.execPath, ['scripts/build-website.mjs'], { cwd: work, env });
-  await cp(path.join(work, target === 'app' ? 'dist' : 'dist-website'), path.join(directory, 'dist'), { recursive: true });
-  await cp(path.join(work, 'functions'), path.join(directory, 'functions'), { recursive: true });
-  await copyPrivateSharedModules(work, directory);
+  } else await run(process.execPath, [target === 'demo' ? 'scripts/build-demo.mjs' : 'scripts/build-website.mjs'], { cwd: work, env });
+  await cp(path.join(work, target === 'app' ? 'dist' : target === 'demo' ? 'dist-demo' : 'dist-website'), path.join(directory, 'dist'), { recursive: true });
+  await cp(path.join(work, target === 'demo' ? 'demo/functions' : 'functions'), path.join(directory, 'functions'), { recursive: true });
+  if (target !== 'demo') await copyPrivateSharedModules(work, directory);
   await copyFile(path.join(work, TARGETS[target].config), path.join(directory, 'wrangler.toml'));
   validateConfig(await readFile(path.join(directory, 'wrangler.toml'), 'utf8'), target);
   if (target === 'website') await validatePublicRoutes(directory);
+  if (target === 'demo') await validateDemoRoutes(directory);
   const compiled = path.join(releaseRoot, '.checks', target); await mkdir(compiled, { recursive: true });
   await runWrangler(['pages', 'functions', 'build', 'functions', `--outdir=${compiled}`,
     `--compatibility-date=${COMPATIBILITY_DATE}`], { cwd: directory, env, logPath: path.join(releaseRoot, `compile-${target}.log`) });
   if (target === 'website') await validatePublicRoutes(directory);
-  return { project: TARGETS[target].project, branch: config.branch, databaseName: config.databaseName,
-    databaseId: config.databaseId, origin: target === 'app' ? config.appOrigin : config.publicOrigin,
-    directory: target, output: 'dist', functionsCompiled: true, ...await packageSnapshot(directory) };
+  if (target === 'demo') await validateDemoRoutes(directory);
+  return { project: TARGETS[target].project, branch: config.branch, databaseName: target === 'demo' ? config.demoDatabaseName : config.databaseName,
+    databaseId: target === 'demo' ? config.demoDatabaseId : config.databaseId, origin: target === 'app' ? config.appOrigin : target === 'demo' ? config.demoOrigin : config.publicOrigin,
+    directory: target, output: 'dist', functionsCompiled: true, ...await packageSnapshot(directory, target) };
 }
 
 export async function buildRelease(options, root = ROOT) {
@@ -297,9 +325,9 @@ export async function buildRelease(options, root = ROOT) {
     await writeFile(path.join(releaseRoot, 'verification.log'), verified.log);
     const report = { ...verified.report, logFile: 'verification.log' };
     await writeFile(path.join(releaseRoot, 'verification.json'), json(report));
-    // Both generators share website/public. Always build/copy them sequentially.
+    // The generators share source/output assets. Build/copy sequentially.
     const targets = {};
-    for (const target of ['app', 'website']) targets[target] = await packageTarget(work, releaseRoot, target, options.environment);
+    for (const target of ['app', 'website', 'demo']) targets[target] = await packageTarget(work, releaseRoot, target, options.environment);
     assertSnapshot(await sourceSnapshot(root), source, 'Bron sinds verificatie');
     assertSnapshot(await sourceSnapshot(work), source, 'Gebouwde bronkopie');
     if (resolveCommit(root, options.commit).sha !== commit.sha) fail('Git HEAD wijzigde tijdens de build.');
