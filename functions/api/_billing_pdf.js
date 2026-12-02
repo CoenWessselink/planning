@@ -41,7 +41,7 @@ export function invoicePdf(row){
   if(y<340){commands=[];pages.push(commands);header();text(42,708,invoiceNumber(row),18,true);y=654;}
   commands.push(`0.92 0.95 0.98 rg 42 ${y-8} 511 28 re f`);text(52,y+2,'Omschrijving',10,true);right(543,y+2,'Exclusief btw',10,true);y-=28;
   const lines=wrap(`${row.kind==='credit'?'Terugbetaling — ':''}${data.planName||'CWS Planning'}`,355,11);lines.forEach((v,i)=>text(52,y-i*16,v,11));right(543,y,amount(row.amount_cents),11);y-=lines.length*16+8;
-  text(52,y,`Periode: ${date(data.paidAt)} t/m ${date(data.accessUntil)}`,10);y-=30;
+  text(52,y,`Periode: ${date(data.accessFrom||data.paidAt)} ${data.accessFrom?'tot':'t/m'} ${date(data.accessUntil)}`,10);y-=30;
   commands.push(`0.83 0.88 0.92 RG 42 ${y} m 553 ${y} l S`);y-=26;
   text(330,y,'Subtotaal',11);right(543,y,amount(row.amount_cents),11);y-=22;text(330,y,`Btw ${Number(data.taxRateBps||0)/100}%`,11);right(543,y,amount(row.tax_cents),11);y-=28;
   text(330,y,'Totaal',14,true);right(543,y,amount(row.total_cents),14,true);y-=34;

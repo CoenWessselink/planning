@@ -40,7 +40,7 @@ export async function resumeCheckout(scope,env,body){
       db.prepare(`INSERT OR IGNORE INTO cws_billing_attempts(order_id,attempt_no,company_id,mode,payment_id,status,method,billing_json)
         SELECT id,attempt_no,company_id,mode,payment_id,status,method,billing_json FROM cws_billing_orders
         WHERE id=? AND company_id=? AND payment_id=? AND attempt_no=? AND status IN('failed','canceled','expired') AND paid_at IS NULL AND (last_error_code IS NULL OR last_error_code<>'PREVIOUS_PAYMENT_REVIEW_REQUIRED')`).bind(order.id,tenantId,order.payment_id,order.attempt_no),
-      db.prepare(`UPDATE cws_billing_orders SET attempt_no=attempt_no+1,resume_key=?,payment_id=NULL,checkout_url=NULL,status='creating',provider_attempted_at=NULL,provider_key_hash=NULL,last_error_code=NULL,billing_json=?,method=?,request_fingerprint=?,terms_version=?,consent_at=?,updated_at=?
+      db.prepare(`UPDATE cws_billing_orders SET attempt_no=attempt_no+1,resume_key=?,payment_id=NULL,checkout_url=NULL,status='creating',provider_attempted_at=NULL,provider_key_hash=NULL,provider_created_at=NULL,last_error_code=NULL,billing_json=?,method=?,request_fingerprint=?,terms_version=?,consent_at=?,updated_at=?
         WHERE id=? AND company_id=? AND payment_id=? AND attempt_no=? AND status IN('failed','canceled','expired') AND paid_at IS NULL AND (last_error_code IS NULL OR last_error_code<>'PREVIOUS_PAYMENT_REVIEW_REQUIRED')`).bind(key,JSON.stringify(billing),method,fingerprint,body.termsVersion,timestamp,timestamp,order.id,tenantId,order.payment_id,order.attempt_no)
     ]);
   }catch(error){

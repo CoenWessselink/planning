@@ -93,11 +93,11 @@
     const recurring = agreement.type === "recurring";
     const stopped = ["canceled", "completed"].includes(agreement.status);
     const method = { directdebit: "SEPA-incasso", creditcard: "kaartbetaling", ideal: "iDEAL", wero: "Wero" }[agreement.method] || agreement.method || "Niet vastgelegd";
-    const kind = recurring ? `Maandelijkse ${method}` : agreement.interval === "year" ? "Eenmalig jaar vooruit" : "Eenmalig vooruitbetalen";
-    const frequency = recurring ? "Elke maand" : agreement.interval === "year" ? "Eenmalig · 12 maanden vooruit" : agreement.interval === "month" ? "Eenmalig · 1 maand vooruit" : "Eenmalig";
+    const kind = recurring ? `${agreement.interval === "year" ? "Jaarlijkse" : "Maandelijkse"} ${method}` : agreement.interval === "year" ? "Eenmalig jaar vooruit" : "Eenmalig vooruitbetalen";
+    const frequency = recurring ? agreement.interval === "year" ? "Elk jaar" : "Elke maand" : agreement.interval === "year" ? "Eenmalig · 12 maanden vooruit" : agreement.interval === "month" ? "Eenmalig · 1 maand vooruit" : "Eenmalig";
     const next = !recurring ? "Geen automatische verlenging" : stopped ? "Geen volgende betaling · opgezegd" : agreement.nextPaymentDate ? date(agreement.nextPaymentDate) : "Nog niet vastgelegd";
     const consent = agreement.consent;
-    return panel("Betaalafspraken", agreement.mode === "test" ? "Testafspraak · dit is geen live betaalverplichting." : "Vastgelegd bij je bestelling", `<div class="panel-body" data-payment-agreement><dl class="definition"><dt>Betaaltype</dt><dd><strong>${esc(kind)}</strong></dd><dt>Bedrag</dt><dd><strong>${euro(agreement.totalCents)} incl. btw</strong><br><span class="muted">${euro(agreement.amountCents)} excl. btw + ${euro(agreement.taxCents)} btw</span></dd><dt>Frequentie</dt><dd>${esc(frequency)}</dd><dt>Volgende betaling</dt><dd>${esc(next)}</dd>${recurring ? `<dt>Automatische verlenging</dt><dd>${stopped ? "Opgezegd" : status(agreement.status)}</dd>` : `<dt>Betaalmethode</dt><dd>${esc(method)}</dd>`}</dl>${recurring ? `<div class="consent-card"><h3>Toestemming en mandaat</h3>${consent ? `<p>Toestemming voor terugkerende betaling vastgelegd op <strong>${date(consent.acceptedAt)}</strong> door ${esc(consent.acceptedBy)}. Voorwaardenversie: <strong>${esc(consent.termsVersion)}</strong>.</p>` : '<p>Er is geen toestemmingsregistratie beschikbaar bij de eerste bestelling.</p>'}<p>${agreement.mandateId ? `Mandaatkenmerk vastgelegd: <strong>${esc(agreement.mandateId)}</strong>.` : "Er is nog geen mandaatkenmerk vastgelegd."}</p><p>Dit overzicht toont de opgeslagen registratie. De actuele geldigheid van het mandaat is hier niet gecontroleerd.</p></div>` : '<p class="muted">Deze betaling geldt voor de vastgelegde periode. Er is hiervoor geen terugkerende betaaltoestemming vastgelegd.</p>'}</div>`);
+    return panel("Betaalafspraken", agreement.mode === "test" ? "Testafspraak · dit is geen live betaalverplichting." : "Vastgelegd bij je bestelling", `<div class="panel-body" data-payment-agreement><dl class="definition"><dt>Betaaltype</dt><dd><strong>${esc(kind)}</strong></dd><dt>Bedrag</dt><dd><strong>${euro(agreement.totalCents)} incl. btw</strong><br><span class="muted">${euro(agreement.amountCents)} excl. btw + ${euro(agreement.taxCents)} btw</span></dd><dt>Frequentie</dt><dd>${esc(frequency)}</dd><dt>Volgende betaling</dt><dd>${esc(next)}</dd>${recurring ? `<dt>Automatische verlenging</dt><dd>${stopped ? "Opgezegd" : status(agreement.status)}</dd>` : `<dt>Betaalmethode</dt><dd>${esc(method)}</dd>`}</dl>${recurring ? `<div class="consent-card"><h3>Toestemming en mandaat</h3>${consent ? `<p>Toestemming voor terugkerende betaling vastgelegd op <strong>${date(consent.acceptedAt)}</strong> door ${esc(consent.acceptedBy)}. Voorwaardenversie: <strong>${esc(consent.termsVersion)}</strong>.</p>` : '<p>Er is geen toestemmingsregistratie beschikbaar bij de eerste bestelling.</p>'}<p>${agreement.mandateId ? `Mandaatkenmerk vastgelegd: <strong>${esc(agreement.mandateId)}</strong>.` : "Er is nog geen mandaatkenmerk vastgelegd."}</p><p>Bij opzeggen stopt de automatische verlenging. Je toegang blijft behouden tot het einde van de betaalde periode.</p><p>Dit overzicht toont de opgeslagen registratie. De actuele geldigheid van het mandaat is hier niet gecontroleerd.</p></div>` : '<p class="muted">Deze betaling geldt voor de vastgelegde periode. Er is hiervoor geen terugkerende betaaltoestemming vastgelegd.</p>'}</div>`);
   };
   const invoiceTable = invoices => invoices.length ? `<div class="table-wrap"><table><thead><tr><th>Factuur</th><th>Datum</th><th>Bedrag</th><th></th></tr></thead><tbody>${invoices.map(i=>`<tr><td>${esc(i.number || i.id)}${i.mode === "test" ? " · TEST" : ""}${i.kind === "credit" ? " · Credit" : ""}</td><td>${date(i.issuedAt)}</td><td>${euro(i.totalCents)}</td><td><a class="button secondary small" href="${esc(i.downloadUrl || `/api/billing/invoice?id=${encodeURIComponent(i.id)}`)}">PDF downloaden</a></td></tr>`).join("")}</tbody></table></div>` : empty("Nog geen facturen", "Na een verwerkte betaling verschijnt je factuur hier.");
   const orderTable = (orders, platform=false) => orders.length ? `<div class="table-wrap"><table><thead><tr>${platform?"<th>Bedrijf</th>":""}<th>Omschrijving</th><th>Datum</th><th>Bedrag</th><th>Status</th></tr></thead><tbody>${orders.map(o=>`<tr>${platform?`<td><a class="inline-link" href="?tab=betalingen&amp;companyId=${encodeURIComponent(o.companyId)}">${esc(o.companyName)}</a></td>`:""}<td><strong>${esc(o.planName || "Abonnement")}</strong><small>${o.mode === "test" ? "TEST · " : ""}${esc(labels[o.fulfillmentStatus] || o.fulfillmentStatus || "")}</small></td><td>${date(o.createdAt)}</td><td>${euro(o.totalCents)}${o.refundedCents ? `<small>Terugbetaald: ${euro(o.refundedCents)}</small>` : ""}${o.chargebackCents ? `<small>Teruggeboekt: ${euro(o.chargebackCents)}</small>` : ""}</td><td>${status(o.status)}</td></tr>`).join("")}</tbody></table></div>` : empty("Nog geen betalingen", "Je betaalgeschiedenis komt hier te staan.");
@@ -733,7 +733,7 @@
           ) +
           paymentAgreementPanel(overview.paymentAgreement) +
           (plans.length
-            ? `<h2 class="company-list-heading">Beschikbare pakketten</h2><div class="grid two">${plans.map((p) => `<article class="plan-card"><h3>${esc(p.name)}</h3><div class="plan-price">${euro(p.amountCents)} <small>excl. btw / ${p.interval === "year" ? "jaar" : "maand"}</small></div><p>${esc(p.seatLimit || "—")} gebruikers · ${p.paymentType === "oneoff" ? "Eenmalig vooruitbetalen" : "Periodiek abonnement"}</p>${catalog.checkoutAvailable && p.enabled && Number.isSafeInteger(p.amountCents) && p.amountCents > 0 ? `<a class="button" href="/betalen/?plan=${encodeURIComponent(p.id)}">Pakket kiezen</a>` : `<p class="muted">Momenteel niet beschikbaar om af te sluiten.</p>`}</article>`).join("")}</div>`
+            ? `<h2 class="company-list-heading">Beschikbare pakketten</h2><div class="grid two">${plans.map((p) => `<article class="plan-card"><h3>${esc(p.name)}</h3><div class="plan-price">${euro(p.amountCents)} <small>excl. btw / ${p.interval === "year" ? "jaar" : "maand"}</small></div><p>${esc(p.seatLimit || "—")} accounts per bedrijfsomgeving · ${p.paymentType === "oneoff" ? "Eenmalig vooruitbetalen" : p.interval === "year" ? "Automatische jaarlijkse verlenging" : "Automatische maandelijkse verlenging"}</p>${catalog.checkoutAvailable && p.enabled && Number.isSafeInteger(p.amountCents) && p.amountCents > 0 ? `<a class="button" href="/betalen/?plan=${encodeURIComponent(p.id)}">Pakket kiezen</a>` : `<p class="muted">Momenteel niet beschikbaar om af te sluiten.</p>`}</article>`).join("")}</div>`
             : "") +
           panel("Factuurgegevens", "Deze gegevens gelden voor toekomstige betalingen. Uitgegeven facturen en bestaande bestellingen blijven behouden.", `<form id="billingProfileForm" class="panel-body"><div class="form-grid">${field("billingName","Factuurnaam",billing.name||company.name,"text","required maxlength=140")}${field("billingEmail","Factuur-e-mail",billing.email||company.contactEmail,"email","required")}${field("billingAddress","Adres",billing.addressLine||"","text","required")}${field("billingPostalCode","Postcode",billing.postalCode||"","text","required")}${field("billingCity","Plaats",billing.city||"","text","required")}${select("billingCountry","Land",billing.country||"NL",[["NL","Nederland"],["BE","België"],["DE","Duitsland"],["FR","Frankrijk"]])}${field("billingVatId","Btw-nummer",billing.vatId||"")}${field("billingRegistrationId","KvK- of ondernemingsnummer",billing.registrationId||"")}</div><div class="form-footer"><button class="button" type="submit">Factuurgegevens opslaan</button></div></form>`) +
           panel("Facturen", "Download de facturen van dit bedrijf.", invoiceTable(invoices)) +
@@ -889,7 +889,7 @@
                     interval: "month",
                     paymentType: "recurring",
                     amountCents: null,
-                    seatLimit: 10,
+                    seatLimit: 5,
                     moduleIds: ["*"],
                     enabled: false,
                   },
@@ -897,9 +897,9 @@
                     id: "jaar",
                     name: "CWS Planning jaarlijks",
                     interval: "year",
-                    paymentType: "oneoff",
+                    paymentType: "recurring",
                     amountCents: null,
-                    seatLimit: 10,
+                    seatLimit: 5,
                     moduleIds: ["*"],
                     enabled: false,
                   },
@@ -918,7 +918,7 @@
                   )}${select(`planType${i}`, "Betaalwijze", p.paymentType, [
                     ["recurring", "Automatisch terugkerend"],
                     ["oneoff", "Eenmalig vooruit"],
-                  ])}${field(`planSeats${i}`, "Aantal gebruikers", p.seatLimit || 10, "number", 'min="1" max="100000" required')}</div><label class="check"><input type="checkbox" name="planEnabled${i}"${p.enabled ? " checked" : ""}> Dit pakket aanbieden</label></section>`,
+                  ])}${field(`planSeats${i}`, "Aantal accounts per bedrijf", p.seatLimit || 5, "number", 'min="1" max="100000" required')}</div><label class="check"><input type="checkbox" name="planEnabled${i}"${p.enabled ? " checked" : ""}> Dit pakket aanbieden</label></section>`,
               )
               .join(
                 "",
@@ -930,9 +930,7 @@
             const interval = card.querySelector(`[name="planInterval${index}"]`);
             const type = card.querySelector(`[name="planType${index}"]`);
             const syncPeriod = () => {
-              const annual = interval.value === "year";
-              type.querySelector('option[value="recurring"]').disabled = annual;
-              if (annual) type.value = "oneoff";
+              type.querySelector('option[value="recurring"]').textContent = interval.value === "year" ? "Automatisch jaarlijks" : "Automatisch maandelijks";
             };
             interval.addEventListener("change", syncPeriod); syncPeriod();
           }

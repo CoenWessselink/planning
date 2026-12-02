@@ -99,13 +99,12 @@ export async function saveSettings(db, identity, body) {
     const id=cleanString(p.id,{max:64,pattern:PLAN_PATTERN,allowEmpty:false,field:'Pakketcode'});
     if(seen.has(id))throw httpError('Pakketcodes moeten uniek zijn.',400,'PLAN_DUPLICATE'); seen.add(id);
     if(!['month','year'].includes(p.interval)||!['recurring','oneoff'].includes(p.paymentType)) throw httpError('Ongeldige betaalperiode.',400,'PLAN_INTERVAL_INVALID');
-    if(p.paymentType==='recurring'&&p.interval!=='month')throw httpError('Automatische verlenging is alleen beschikbaar per maand. Kies eenmalig vooruitbetalen voor een jaarpakket.',400,'PLAN_INTERVAL_INVALID');
     if(!supportsInvoiceText(p.name))throw httpError('De pakketnaam bevat een niet ondersteund factuurteken.',400,'INVOICE_CHARACTER_UNSUPPORTED');
     const amount=p.amountCents == null || p.amountCents === '' ? null : integer(p.amountCents,1,10000000,'Pakketprijs');
     if(p.enabled && amount == null)throw httpError('Een actief pakket heeft een prijs nodig.',400,'PLAN_PRICE_REQUIRED');
     const modules=Array.isArray(p.moduleIds)?[...new Set(p.moduleIds)]:['*'];
     if(!modules.length||modules.length>40||modules.some(m=>m!=='*'&&!COMPANY_MODULES.includes(m)))throw httpError('Modulekeuze is ongeldig.',400,'PLAN_MODULES_INVALID');
-    return {id,name:cleanString(p.name,{max:120,allowEmpty:false,field:'Pakketnaam'}),interval:p.interval,type:p.paymentType,amount,seat:integer(p.seatLimit??10,1,100000,'Gebruikerslimiet'),modules,enabled:p.enabled===true?1:0};
+    return {id,name:cleanString(p.name,{max:120,allowEmpty:false,field:'Pakketnaam'}),interval:p.interval,type:p.paymentType,amount,seat:integer(p.seatLimit??5,1,100000,'Gebruikerslimiet'),modules,enabled:p.enabled===true?1:0};
   });
   await db.batch([
     db.prepare('UPDATE cws_billing_config SET enabled=?,approved=?,tax_rate_bps=?,seller_json=?,terms_version=?,updated_by=?,updated_at=? WHERE id=1').bind(enabled,approved,taxRateBps,JSON.stringify(seller),termsVersion,identity.email,now()),
@@ -169,7 +168,7 @@ export function orderView(row) {
   const plan=parseJson(row.plan_snapshot_json);
   const previousPaymentReview=row.last_error_code==='PREVIOUS_PAYMENT_REVIEW_REQUIRED';
   return {id:row.id,status:row.status,fulfillmentStatus:row.fulfillment_status,mode:row.mode,amountCents:row.amount_cents,taxCents:row.tax_cents,totalCents:row.total_cents,currency:row.currency,
-    planId:row.plan_id,planName:plan.name,interval:plan.interval,paymentType:plan.paymentType,createdAt:row.created_at,paidAt:row.paid_at,accessUntil:row.access_until,
+    planId:row.plan_id,planName:plan.name,interval:plan.interval,paymentType:plan.paymentType,createdAt:row.created_at,paidAt:row.paid_at,accessFrom:row.access_from||null,accessUntil:row.access_until,
     checkoutUrl:!previousPaymentReview&&!row.paid_at&&['open','pending','creating'].includes(row.status)?row.checkout_url:null,refundedCents:row.refunded_cents,chargebackCents:row.chargeback_cents,lastErrorCode:row.last_error_code||null,
     attemptNo:Number(row.attempt_no)||1,resumable:!previousPaymentReview&&Boolean(row.payment_id)&&['failed','canceled','expired'].includes(row.status)&&row.sequence_type!=='recurring'&&!row.paid_at};
 }
@@ -181,9 +180,17 @@ export async function getCompanyOrder(db, companyId, orderId) {
   if(!row)throw httpError('Bestelling niet gevonden.',404,'ORDER_NOT_FOUND');return row;
 }
 export function addPeriod(value,interval) {
+  if(!['month','year'].includes(interval))throw httpError('Ongeldige betaalperiode.',502,'PAYMENT_INTERVAL_INVALID');
   const start=new Date(value);if(!Number.isFinite(start.getTime()))throw httpError('Ongeldige betaalperiode.',502,'PAYMENT_DATE_INVALID');
   const day=start.getUTCDate();start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()+(interval==='year'?12:1));
   const last=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();start.setUTCDate(Math.min(day,last));return start.toISOString();
+}
+export function mollieSubscriptionInterval(interval) {
+  // Mollie's API accepts days/weeks/months, not "1 year". Twelve calendar
+  // months keep the annual anniversary, including February date clamping.
+  if(interval==='month')return '1 month';
+  if(interval==='year')return '12 months';
+  throw httpError('De opgeslagen abonnementsperiode vereist controle.',409,'SUBSCRIPTION_INTERVAL_REVIEW_REQUIRED');
 }
 function validProviderId(value,prefix) { if(!new RegExp(`^${prefix}_[A-Za-z0-9]{5,80}$`).test(String(value||'')))throw httpError('Ongeldig antwoord van de betaalprovider.',502,'PAYMENT_PROVIDER_ID_INVALID');return value; }
 export function checkoutUrl(value) {

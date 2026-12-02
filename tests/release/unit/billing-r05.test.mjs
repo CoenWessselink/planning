@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addPeriod, cents, checkoutUrl, money, runtimeBilling, webhookToken, checkWebhookToken } from '../../../functions/api/_billing.js';
+import { addPeriod, cents, checkoutUrl, mollieSubscriptionInterval, money, runtimeBilling, webhookToken, checkWebhookToken } from '../../../functions/api/_billing.js';
 import { invoiceNumber, invoicePdf } from '../../../functions/api/_billing_pdf.js';
 
 test('billing runtime fails closed for missing secrets, origin, or live enable flag',()=>{
@@ -16,6 +16,14 @@ test('money uses exact decimal cents and rejects ambiguous or overflow values',(
 test('paid period arithmetic clamps month ends and preserves leap-year boundaries',()=>{
   assert.equal(addPeriod('2028-01-31T12:00:00.000Z','month'),'2028-02-29T12:00:00.000Z');
   assert.equal(addPeriod('2028-02-29T12:00:00.000Z','year'),'2029-02-28T12:00:00.000Z');
+  assert.equal(addPeriod('2027-02-28T12:00:00.000Z','year'),'2028-02-28T12:00:00.000Z');
+  assert.equal(addPeriod('2027-12-31T12:00:00.000Z','year'),'2028-12-31T12:00:00.000Z');
+  assert.throws(()=>addPeriod('2027-01-01T00:00:00.000Z','quarter'),e=>e.code==='PAYMENT_INTERVAL_INVALID');
+});
+test('Mollie cadence uses documented calendar months and refuses unsupported stored periods',()=>{
+  assert.equal(mollieSubscriptionInterval('month'),'1 month');
+  assert.equal(mollieSubscriptionInterval('year'),'12 months');
+  for(const interval of ['1 year','quarter',null])assert.throws(()=>mollieSubscriptionInterval(interval),e=>e.code==='SUBSCRIPTION_INTERVAL_REVIEW_REQUIRED');
 });
 test('checkout redirect permits only HTTPS Mollie hosts without credentials',()=>{
   assert.equal(checkoutUrl('https://www.mollie.com/checkout/123'),'https://www.mollie.com/checkout/123');

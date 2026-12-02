@@ -192,9 +192,12 @@ test('R06 resume restores the same order, full address, method and review before
   const calls=await billingFixture(page);await page.goto('/betalen/?orderId=order_resume');
   await expect(page.locator('[data-resume-notice]')).toContainText('Bewaarde bestelling order_resume');
   await expect(page.getByRole('combobox',{name:'Pakket',exact:true})).toBeDisabled();
+  await expect(page.locator('[data-summary-period]')).toHaveText('Eén jaar');
+  await expect(page.locator('[data-summary-note]')).toContainText('Er volgt geen automatische verlenging.');
   for(const key of Object.keys(billing))await expect(page.locator('[name="billing-'+key+'"]')).toHaveValue(billing[key]);
   await page.getByRole('button',{name:'Verder naar controleren',exact:true}).click();
   await expect(page.locator('[data-checkout-review]')).toContainText('Werkstraat 42');await expect(page.locator('[data-checkout-review]')).toContainText('Bewaard jaarpakket');
+  await expect(page.locator('[data-recurring-consent]')).toBeHidden();
   expect(calls.checkout).toHaveLength(0);
   await page.getByRole('button',{name:'Verder naar betalen',exact:true}).click();await expect(page.locator('[name=acceptTerms]')).toBeFocused();
   await page.locator('[name=acceptTerms]').check();await page.getByRole('button',{name:'Verder naar betalen',exact:true}).click();

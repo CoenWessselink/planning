@@ -1,5 +1,5 @@
 import { httpError } from './_validation.js';
-import { addPeriod, cents, eventStatement, findProviderRecord, getCompanyOrder, hash, mollie, money, orderView, parseJson, PAYMENT_PATTERN, runtimeBilling, webhookToken } from './_billing.js';
+import { addPeriod, cents, eventStatement, findProviderRecord, getCompanyOrder, hash, mollie, mollieSubscriptionInterval, money, orderView, parseJson, PAYMENT_PATTERN, runtimeBilling, webhookToken } from './_billing.js';
 
 const now=()=>new Date().toISOString();
 const paidStates=new Set(['paid']);
@@ -7,10 +7,42 @@ const validStatuses=new Set(['open','pending','authorized','paid','canceled','ex
 function modeMatches(env,mode){if(runtimeBilling(env).mode!==mode)throw httpError('De betaalmodus van deze bestelling is niet actief.',409,'BILLING_MODE_MISMATCH');}
 function providerId(value,prefix){if(!new RegExp(`^${prefix}_[A-Za-z0-9]{5,80}$`).test(String(value||'')))throw httpError('Ongeldige betaalproviderregistratie.',502,'PAYMENT_PROVIDER_ID_INVALID');return String(value);}
 function verifiedTime(value){const d=new Date(value);if(!value||!Number.isFinite(d.getTime()))throw httpError('Betaaldatum ontbreekt bij de provider.',502,'PAYMENT_DATE_INVALID');return d.toISOString();}
+function verifiedSubscription(sub,remote,{startDate,method,mandateId}={}){
+  const plan=parseJson(sub.plan_snapshot_json),interval=mollieSubscriptionInterval(plan.interval),expectedMandateId=mandateId||sub.mandate_id;
+  providerId(remote?.id,'sub');
+  if(plan.paymentType!=='recurring'||(sub.provider_subscription_id&&remote.id!==sub.provider_subscription_id)||
+    (remote.customerId&&remote.customerId!==sub.provider_customer_id)||(remote.mode&&remote.mode!==sub.mode)||
+    remote.metadata?.cwsSubscriptionId!==sub.id||remote.metadata?.cwsCompanyId!==sub.company_id||
+    remote.amount?.currency!==plan.currency||cents(remote.amount?.value)!==plan.totalCents||remote.interval!==interval||
+    (startDate&&remote.startDate!==startDate)||(method&&remote.method!=null&&remote.method!==method)||
+    (expectedMandateId&&remote.mandateId!=null&&remote.mandateId!==expectedMandateId)||
+    !['pending','active','canceled','completed','suspended'].includes(remote.status)){
+    throw httpError('Abonnementsgegevens komen niet overeen met de betaalafspraak.',502,'SUBSCRIPTION_MISMATCH');
+  }
+  // The documented response permits method:null and an absent/null mandateId.
+  // A concrete conflicting value fails verification; the request still fixes
+  // the mandate after its status, method and customer-not-present scope check.
+  if(remote.nextPaymentDate!=null&&(!/^\d{4}-\d{2}-\d{2}$/.test(remote.nextPaymentDate)||verifiedTime(remote.nextPaymentDate).slice(0,10)!==remote.nextPaymentDate)){
+    throw httpError('De volgende incassodatum van de provider is ongeldig.',502,'SUBSCRIPTION_DATE_INVALID');
+  }
+  return remote;
+}
+async function refreshSubscription(db,env,sub){
+  const remote=verifiedSubscription(sub,await mollie(env,`customers/${providerId(sub.provider_customer_id,'cst')}/subscriptions/${providerId(sub.provider_subscription_id,'sub')}`));
+  // Mollie can adjust the next collection after a retry and does not send
+  // subscription-status webhooks. Never derive that date from our own clock.
+  // An active provider schedule does not clear an unpaid local renewal.
+  await db.prepare(`UPDATE cws_billing_subscriptions SET
+    status=CASE WHEN canceled_at IS NOT NULL THEN status WHEN ? IN('canceled','completed','suspended') THEN ? WHEN status='past_due' THEN status ELSE ? END,
+    canceled_at=CASE WHEN ? IN('canceled','completed') THEN COALESCE(canceled_at,?) ELSE canceled_at END,
+    next_payment_date=CASE WHEN canceled_at IS NOT NULL OR ? IN('canceled','completed') THEN NULL ELSE ? END,updated_at=? WHERE id=?`)
+    .bind(remote.status,remote.status,remote.status,remote.status,now(),remote.status,remote.nextPaymentDate||null,now(),sub.id).run();
+  return remote;
+}
 async function recordInvoice(db,order,kind='invoice',refundedTotal=0){
   const plan=parseJson(order.plan_snapshot_json),seller=parseJson(order.seller_snapshot_json),billing=parseJson(order.billing_json);
   const snapshot={seller,billing,planName:plan.name,interval:plan.interval,currency:order.currency,taxRateBps:order.tax_rate_bps,paymentId:order.payment_id,orderId:order.id,
-    paidAt:order.paid_at,accessUntil:order.access_until,amountCents:order.amount_cents,taxCents:order.tax_cents,totalCents:order.total_cents,mode:order.mode,kind};
+    paidAt:order.paid_at,accessFrom:order.access_from||null,accessUntil:order.access_until,amountCents:order.amount_cents,taxCents:order.tax_cents,totalCents:order.total_cents,mode:order.mode,kind};
   if(kind==='credit'){
     // Calculate the incremental credit in one SQLite statement. Two concurrent
     // webhook deliveries cannot both credit the same cumulative refund amount.
@@ -33,23 +65,26 @@ async function settleEntitlements(db,order,payment){
   const prior=await db.prepare("SELECT MAX(access_until) AS until FROM cws_billing_orders WHERE company_id=? AND mode=? AND id<>? AND paid_at IS NOT NULL AND chargeback_cents=0 AND refunded_cents<total_cents").bind(order.company_id,order.mode,order.id).first();
   // A recurring charge pays its own billing period. Delayed or out-of-order
   // webhook delivery must not append an older renewal after a newer one.
-  const start=order.sequence_type==='recurring'
-    ? verifiedTime(payment.createdAt||payment.paidAt)
-    : prior?.until&&Date.parse(prior.until)>Date.parse(paidAt)?prior.until:paidAt;
+  const start=order.access_from||(order.sequence_type==='recurring'
+    ? verifiedTime(order.provider_created_at||payment.createdAt||payment.paidAt)
+    : prior?.until&&Date.parse(prior.until)>Date.parse(paidAt)?prior.until:paidAt);
   const until=addPeriod(start,plan.interval);
   const reversed=order.chargeback_cents>0||order.refunded_cents>=order.total_cents;
   const fulfillment=reversed?'revoked':order.mode==='test'?'test_completed':'fulfilled';
-  const statements=[db.prepare(`UPDATE cws_billing_orders SET paid_at=COALESCE(paid_at,?),access_until=COALESCE(access_until,?),
+  const statements=[db.prepare(`UPDATE cws_billing_orders SET paid_at=COALESCE(paid_at,?),
+    access_from=CASE WHEN access_until IS NULL THEN COALESCE(access_from,?) ELSE access_from END,access_until=COALESCE(access_until,?),
     fulfillment_status=CASE WHEN last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED' THEN 'review_required' ELSE ? END,
     last_error_code=CASE WHEN last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED' THEN last_error_code ELSE NULL END,updated_at=?
-    WHERE id=? AND status='paid' AND payment_id=? AND attempt_no=?`).bind(paidAt,until,fulfillment,now(),order.id,payment.id,Number(order.attempt_no)||1)];
+    WHERE id=? AND status='paid' AND payment_id=? AND attempt_no=?`).bind(paidAt,start,until,fulfillment,now(),order.id,payment.id,Number(order.attempt_no)||1)];
   if(order.mode==='live')statements.push(db.prepare(`UPDATE cws_companies SET
     status=CASE WHEN status='pending' THEN 'active' ELSE status END,
-    seat_limit=?,module_ids_json=?,plan_key=?,billing_status='active',
+    seat_limit=?,module_ids_json=?,plan_key=?,billing_status=CASE WHEN EXISTS(
+      SELECT 1 FROM cws_billing_subscriptions WHERE (first_order_id=? OR provider_subscription_id=?) AND canceled_at IS NOT NULL
+    ) THEN 'canceled' ELSE 'active' END,
     billing_access_until=(SELECT access_until FROM cws_billing_orders WHERE id=?),updated_at=?
     WHERE id=? AND EXISTS(SELECT 1 FROM cws_billing_orders WHERE id=? AND status='paid' AND chargeback_cents=0 AND refunded_cents<total_cents AND access_until IS NOT NULL)
     AND (billing_access_until IS NULL OR billing_access_until<=(SELECT access_until FROM cws_billing_orders WHERE id=?))
-    AND ? >= (SELECT COUNT(*) FROM cws_memberships WHERE company_id=? AND active=1)`).bind(plan.seatLimit,JSON.stringify(plan.moduleIds),plan.id,order.id,now(),order.company_id,order.id,order.id,plan.seatLimit,order.company_id));
+    AND ? >= (SELECT COUNT(*) FROM cws_memberships WHERE company_id=? AND active=1)`).bind(plan.seatLimit,JSON.stringify(plan.moduleIds),plan.id,order.id,order.provider_subscription_id,order.id,now(),order.company_id,order.id,order.id,plan.seatLimit,order.company_id));
   await db.batch(statements);
   const fresh=await getCompanyOrder(db,order.company_id,order.id);
   await recordInvoice(db,fresh);
@@ -74,7 +109,8 @@ async function createSubscriptionIfReady(db,env,order){
   if(order.sequence_type!=='first'||orderPlan.paymentType!=='recurring')return;
   let sub=await db.prepare('SELECT * FROM cws_billing_subscriptions WHERE first_order_id=?').bind(order.id).first();
   if(!sub||sub.first_order_id!==order.id||sub.provider_subscription_id||sub.canceled_at||sub.status==='canceled')return;
-  if(orderPlan.interval!=='month'||parseJson(sub.plan_snapshot_json).interval!=='month')throw httpError('De opgeslagen abonnementsperiode vereist controle. Jaarpakketten worden eenmalig betaald; automatische verlenging is alleen beschikbaar per maand.',409,'SUBSCRIPTION_INTERVAL_REVIEW_REQUIRED');
+  const plan=parseJson(sub.plan_snapshot_json),interval=mollieSubscriptionInterval(orderPlan.interval);
+  if(plan.paymentType!=='recurring'||plan.interval!==orderPlan.interval)throw httpError('De opgeslagen abonnementsperiode vereist controle.',409,'SUBSCRIPTION_INTERVAL_REVIEW_REQUIRED');
   // Verify a mandate suitable for subsequent, customer-not-present payments.
   const mandates=await mollie(env,`customers/${providerId(sub.provider_customer_id,'cst')}/mandates?limit=250`);
   const desired=order.method==='ideal'?'directdebit':order.method;
@@ -90,14 +126,11 @@ async function createSubscriptionIfReady(db,env,order){
     const runtime=runtimeBilling(env),url=new URL('/api/billing/webhook',runtime.publicOrigin);url.searchParams.set('token',await webhookToken(env));
     const claimed=await db.prepare("UPDATE cws_billing_subscriptions SET provider_attempted_at=COALESCE(provider_attempted_at,?),provider_key_hash=COALESCE(provider_key_hash,?),status='creating',mandate_id=? WHERE id=? AND canceled_at IS NULL").bind(now(),keyHash,mandate.id,sub.id).run();
     if(!Number(claimed.meta?.changes||claimed.changes))throw httpError('Dit abonnement is inmiddels opgezegd.',409,'SUBSCRIPTION_CANCELED');
-    const plan=parseJson(sub.plan_snapshot_json);
-    remote=await mollie(env,providerPath,{method:'POST',idempotencyKey:'cws-subscription-'+order.id,body:{amount:{currency:order.currency,value:money(order.total_cents)},interval:'1 month',startDate:order.access_until.slice(0,10),description:`${plan.name} ${sub.company_id}`,method:desired,mandateId:mandate.id,webhookUrl:url.href,metadata:{cwsSubscriptionId:sub.id,cwsCompanyId:sub.company_id}}});
+    remote=await mollie(env,providerPath,{method:'POST',idempotencyKey:'cws-subscription-'+order.id,body:{amount:{currency:order.currency,value:money(order.total_cents)},interval,startDate:order.access_until.slice(0,10),description:`${plan.name} ${sub.company_id}`,method:desired,mandateId:mandate.id,webhookUrl:url.href,metadata:{cwsSubscriptionId:sub.id,cwsCompanyId:sub.company_id}}});
   }
-  providerId(remote.id,'sub');
-  if(remote.customerId&&remote.customerId!==sub.provider_customer_id)throw httpError('Abonnementsgegevens komen niet overeen.',502,'SUBSCRIPTION_MISMATCH');
-  if(remote.metadata?.cwsSubscriptionId!==sub.id||remote.amount?.currency!==order.currency||cents(remote.amount?.value)!==order.total_cents)throw httpError('Abonnementsgegevens komen niet overeen.',502,'SUBSCRIPTION_MISMATCH');
+  verifiedSubscription(sub,remote,{startDate:order.access_until.slice(0,10),method:desired,mandateId:mandate.id});
   await db.batch([
-    db.prepare("UPDATE cws_billing_subscriptions SET provider_subscription_id=?,mandate_id=?,status=CASE WHEN canceled_at IS NOT NULL THEN 'canceled' ELSE ? END,next_payment_date=?,updated_at=? WHERE id=?").bind(remote.id,mandate.id,remote.status==='active'?'active':remote.status||'pending',remote.nextPaymentDate||null,now(),sub.id),
+    db.prepare("UPDATE cws_billing_subscriptions SET provider_subscription_id=?,mandate_id=?,status=CASE WHEN canceled_at IS NOT NULL THEN 'canceled' ELSE ? END,next_payment_date=CASE WHEN canceled_at IS NOT NULL OR ? IN('canceled','completed') THEN NULL ELSE ? END,updated_at=? WHERE id=?").bind(remote.id,mandate.id,remote.status,remote.status,remote.nextPaymentDate||null,now(),sub.id),
     db.prepare('UPDATE cws_billing_orders SET provider_subscription_id=?,fulfillment_status=?,last_error_code=NULL WHERE id=?').bind(remote.id,order.mode==='test'?'test_completed':'fulfilled',order.id)
   ]);
 }
@@ -143,6 +176,10 @@ async function reconcileArchivedPayment(db,order,payment){
 async function reconcileReversal(db,order){
   if(order.refunded_cents>0)await recordInvoice(db,order,'credit',order.refunded_cents);
   if(order.mode!=='live')return;
+  // A partial refund keeps the purchased term. It only creates its credit;
+  // it must not overwrite cancellation, a later unpaid renewal, or a newer
+  // contract's status/access when an old refund notification is replayed.
+  if(!order.chargeback_cents&&order.refunded_cents<order.total_cents)return;
   const available=await db.prepare("SELECT MAX(access_until) AS until FROM cws_billing_orders WHERE company_id=? AND mode='live' AND paid_at IS NOT NULL AND chargeback_cents=0 AND refunded_cents<total_cents").bind(order.company_id).first();
   const until=available?.until||now();
   const status=available?.until&&Date.parse(available.until)>Date.now()?'active':order.chargeback_cents>0?'chargeback':order.refunded_cents>=order.total_cents?'refunded':'active';
@@ -160,14 +197,20 @@ export async function reconcilePayment(db,env,paymentId,{expectedCompanyId=null}
     (order.sequence_type!=='recurring'&&payment.metadata?.cwsOrderId!==order.id))throw httpError('Betaalgegevens komen niet overeen met de bestelling.',409,'PAYMENT_MISMATCH');
   if(!validStatuses.has(payment.status))throw httpError('Onbekende betaalstatus.',502,'PAYMENT_STATUS_INVALID');
   if(order._archivedPayment)return reconcileArchivedPayment(db,order,payment);
+  const providerCreatedAt=payment.createdAt?verifiedTime(payment.createdAt):payment.paidAt?verifiedTime(payment.paidAt):null;
+  if(order.sequence_type==='recurring'){
+    const sub=await db.prepare('SELECT * FROM cws_billing_subscriptions WHERE provider_subscription_id=? AND company_id=? AND mode=?').bind(order.provider_subscription_id,order.company_id,order.mode).first();
+    if(!sub||parseJson(order.plan_snapshot_json).interval!==parseJson(sub.plan_snapshot_json).interval)throw httpError('Abonnementsgegevens komen niet overeen.',409,'SUBSCRIPTION_MISMATCH');
+    await refreshSubscription(db,env,sub);
+  }
   const refunded=payment.amountRefunded?cents(payment.amountRefunded.value):0;
   const chargedBack=payment.amountChargedBack?cents(payment.amountChargedBack.value):0;
   if(refunded>order.total_cents||chargedBack>order.total_cents)throw httpError('Onverwachte terugboeking.',502,'PAYMENT_REVERSAL_INVALID');
   // Paid cannot regress to a stale open status; reversal amounts are monotone.
   const status=order.paid_at||order.status==='paid'?'paid':payment.status;
   const verified=await db.batch([
-    db.prepare("UPDATE cws_billing_orders SET status=CASE WHEN paid_at IS NOT NULL OR status='paid' THEN 'paid' ELSE ? END,refunded_cents=MAX(refunded_cents,?),chargeback_cents=MAX(chargeback_cents,?),updated_at=? WHERE id=? AND company_id=? AND mode=? AND payment_id=? AND attempt_no=?")
-      .bind(status,refunded,chargedBack,now(),order.id,order.company_id,order.mode,payment.id,Number(order.attempt_no)||1),
+    db.prepare("UPDATE cws_billing_orders SET status=CASE WHEN paid_at IS NOT NULL OR status='paid' THEN 'paid' ELSE ? END,refunded_cents=MAX(refunded_cents,?),chargeback_cents=MAX(chargeback_cents,?),provider_created_at=COALESCE(provider_created_at,?),updated_at=? WHERE id=? AND company_id=? AND mode=? AND payment_id=? AND attempt_no=?")
+      .bind(status,refunded,chargedBack,providerCreatedAt,now(),order.id,order.company_id,order.mode,payment.id,Number(order.attempt_no)||1),
     db.prepare(`INSERT INTO cws_billing_events(company_id,order_id,event_type,metadata_json)
       SELECT ?,?,'payment_verified',? WHERE EXISTS(SELECT 1 FROM cws_billing_orders WHERE id=? AND company_id=? AND mode=? AND payment_id=? AND attempt_no=?)`)
       .bind(order.company_id,order.id,JSON.stringify({paymentId,status,mode:payment.mode,refundedCents:refunded,chargebackCents:chargedBack}),order.id,order.company_id,order.mode,payment.id,Number(order.attempt_no)||1)
@@ -176,15 +219,31 @@ export async function reconcilePayment(db,env,paymentId,{expectedCompanyId=null}
   let fresh=await getCompanyOrder(db,order.company_id,order.id);
   if(paidStates.has(payment.status)){
     fresh=await settleEntitlements(db,fresh,payment);
-    if(fresh.refunded_cents<fresh.total_cents&&!fresh.chargeback_cents&&order.sequence_type==='recurring')await db.prepare("UPDATE cws_billing_subscriptions SET status=CASE WHEN canceled_at IS NULL THEN 'active' ELSE 'canceled' END,access_until=CASE WHEN access_until IS NULL OR access_until<? THEN ? ELSE access_until END,updated_at=? WHERE provider_subscription_id=?").bind(fresh.access_until,fresh.access_until,now(),fresh.provider_subscription_id).run();
+    if(fresh.refunded_cents<fresh.total_cents&&!fresh.chargeback_cents&&order.sequence_type==='recurring')await db.prepare(`UPDATE cws_billing_subscriptions SET status=CASE
+      WHEN canceled_at IS NOT NULL OR status IN('completed','suspended') THEN status
+      WHEN EXISTS(SELECT 1 FROM cws_billing_orders WHERE provider_subscription_id=? AND sequence_type='recurring'
+        AND paid_at IS NULL AND status IN('failed','canceled','expired') AND provider_created_at>?) THEN 'past_due' ELSE 'active' END,
+      access_until=CASE WHEN access_until IS NULL OR access_until<? THEN ? ELSE access_until END,updated_at=? WHERE provider_subscription_id=?`)
+      .bind(fresh.provider_subscription_id,fresh.provider_created_at,fresh.access_until,fresh.access_until,now(),fresh.provider_subscription_id).run();
     try{if(fresh.refunded_cents<fresh.total_cents&&!fresh.chargeback_cents&&fresh.last_error_code!=='PREVIOUS_PAYMENT_REVIEW_REQUIRED')await createSubscriptionIfReady(db,env,fresh);}catch(error){
       await db.prepare("UPDATE cws_billing_orders SET fulfillment_status=CASE WHEN last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED' THEN 'review_required' ELSE ? END,last_error_code=CASE WHEN last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED' THEN last_error_code ELSE ? END WHERE id=?").bind(fresh.mode==='test'?'test_subscription_pending':'subscription_pending',error.code||'SUBSCRIPTION_PENDING',fresh.id).run();throw error;
     }
-  }else if(['failed','canceled','expired'].includes(payment.status)&&order.sequence_type==='recurring'){
-    await db.prepare("UPDATE cws_billing_subscriptions SET status=CASE WHEN canceled_at IS NULL THEN 'past_due' ELSE 'canceled' END,updated_at=? WHERE provider_subscription_id=?").bind(now(),order.provider_subscription_id).run();
-    if(order.mode==='live')await db.prepare("UPDATE cws_companies SET billing_status='past_due' WHERE id=? AND (billing_access_until IS NULL OR billing_access_until<=?)").bind(order.company_id,now()).run();
+  }else if(['failed','canceled','expired'].includes(payment.status)&&order.sequence_type==='recurring'&&!fresh.paid_at&&fresh.status!=='paid'){
+    // A delayed failure must not undo a later successful collection or revive
+    // a canceled schedule. Provider timestamps, not callback order, decide.
+    await db.prepare(`UPDATE cws_billing_subscriptions SET
+      status=CASE WHEN canceled_at IS NOT NULL OR status IN('completed','suspended') THEN status ELSE 'past_due' END,updated_at=?
+      WHERE provider_subscription_id=? AND NOT EXISTS(SELECT 1 FROM cws_billing_orders WHERE provider_subscription_id=?
+        AND sequence_type='recurring' AND paid_at IS NOT NULL AND chargeback_cents=0 AND refunded_cents<total_cents
+        AND COALESCE(provider_created_at,access_from,paid_at)>=?)`).bind(now(),order.provider_subscription_id,order.provider_subscription_id,fresh.provider_created_at).run();
   }
   fresh=await getCompanyOrder(db,order.company_id,order.id);
+  // This also runs after a paid replay. Settlement of an old paid term must
+  // not leave the company marked active when a newer renewal is still unpaid.
+  if(fresh.mode==='live'&&fresh.provider_subscription_id)await db.prepare(`UPDATE cws_companies SET billing_status='past_due'
+    WHERE id=? AND (billing_access_until IS NULL OR billing_access_until<=?)
+    AND EXISTS(SELECT 1 FROM cws_billing_subscriptions WHERE provider_subscription_id=? AND status='past_due')`)
+    .bind(fresh.company_id,now(),fresh.provider_subscription_id).run();
   if(fresh.refunded_cents||fresh.chargeback_cents)await reconcileReversal(db,fresh);
   return getCompanyOrder(db,order.company_id,order.id);
 }
@@ -212,10 +271,17 @@ export async function cancelSubscription(scope,env,body){
     if(remote){const result=await mollie(env,`customers/${sub.provider_customer_id}/subscriptions/${providerId(remote.id,'sub')}`,{method:'DELETE'});if(result&&result.status!=='canceled')throw httpError('Opzegging is nog niet bevestigd.',502,'SUBSCRIPTION_CANCELLATION_PENDING');}
     else throw httpError('De eerdere abonnementsaanvraag moet eerst worden gecontroleerd voordat opzegging kan worden bevestigd.',409,'SUBSCRIPTION_REVIEW_REQUIRED');
   }
-  await scope.db.batch([
-    scope.db.prepare("UPDATE cws_billing_subscriptions SET status='canceled',canceled_at=?,updated_at=? WHERE id=?").bind(now(),now(),sub.id),
-    eventStatement(scope.db,scope.tenantId,null,'subscription_canceled',{by:scope.identity.email,accessUntil:sub.access_until})
+  const unattempted=!sub.provider_subscription_id&&!sub.provider_attempted_at;
+  const canceled=await scope.db.batch([
+    // A concurrent first-payment callback may have claimed creation after our
+    // read. Do not confirm a local-only cancellation of that in-flight request.
+    scope.db.prepare(`UPDATE cws_billing_subscriptions SET status='canceled',canceled_at=?,next_payment_date=NULL,updated_at=?
+      WHERE id=? AND (?=0 OR (provider_attempted_at IS NULL AND provider_subscription_id IS NULL))`).bind(now(),now(),sub.id,unattempted?1:0),
+    scope.db.prepare(`INSERT INTO cws_billing_events(company_id,order_id,event_type,metadata_json)
+      SELECT ?,NULL,'subscription_canceled',? WHERE EXISTS(SELECT 1 FROM cws_billing_subscriptions WHERE id=? AND canceled_at IS NOT NULL)`)
+      .bind(scope.tenantId,JSON.stringify({by:scope.identity.email,accessUntil:sub.access_until}),sub.id)
   ]);
+  if(!Number(canceled[0]?.meta?.changes??canceled[0]?.changes))throw httpError('De abonnementsaanvraag wordt intussen verwerkt. Controleer het abonnement en bevestig daarna de opzegging opnieuw.',409,'SUBSCRIPTION_REVIEW_REQUIRED');
   if(mode==='live')await scope.db.prepare("UPDATE cws_companies SET billing_status='canceled' WHERE id=?").bind(scope.tenantId).run();
   return{ok:true,status:'canceled',accessUntil:sub.access_until};
 }
@@ -265,9 +331,7 @@ export async function reconcileCompany(scope,env,{orderId=null,cursor=null}={}){
   const subscriptions=(await scope.db.prepare('SELECT * FROM cws_billing_subscriptions WHERE company_id=? AND mode=? AND canceled_at IS NULL AND provider_subscription_id IS NOT NULL').bind(scope.tenantId,mode).all()).results||[];
   for(const sub of subscriptions){
     try{
-      const remote=await mollie(env,`customers/${providerId(sub.provider_customer_id,'cst')}/subscriptions/${providerId(sub.provider_subscription_id,'sub')}`);
-      if(remote.id!==sub.provider_subscription_id)throw httpError('Abonnementsgegevens komen niet overeen.',502,'SUBSCRIPTION_MISMATCH');
-      if(['canceled','completed','suspended'].includes(remote.status))await scope.db.prepare('UPDATE cws_billing_subscriptions SET status=?,canceled_at=CASE WHEN ? IN(\'canceled\',\'completed\') THEN COALESCE(canceled_at,?) ELSE canceled_at END,next_payment_date=?,updated_at=? WHERE id=?').bind(remote.status,remote.status,now(),remote.nextPaymentDate||null,now(),sub.id).run();
+      await refreshSubscription(scope.db,env,sub);
     }catch(error){failures.push({subscriptionId:sub.id,code:error.code||'PAYMENT_PROVIDER_UNAVAILABLE'});}
   }
   let nextCursor=null;

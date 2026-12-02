@@ -447,7 +447,7 @@
       const plans = Array.isArray(catalog.plans) ? catalog.plans : [];
       $$("[data-plan-interval]").forEach(card => {
         const plan = plans.find(item => item.interval === card.dataset.planInterval && item.enabled);
-        const priced = live && Number.isSafeInteger(plan?.amountCents) && plan.amountCents > 0;
+        const priced = Number.isSafeInteger(plan?.amountCents) && plan.amountCents > 0;
         if (!priced) return;
         text("[data-plan-price]", money(plan.amountCents, plan.currency), card);
         const period = plan.interval === "year" ? "jaar" : "maand";
@@ -457,12 +457,14 @@
           ? "Een abonnement met automatische vervolgbetalingen per " + period + " via een ondersteunde betaalroute."
           : "Eén " + period + " met één voorafgaande betaling. Er volgt geen automatische verlenging.";
         const limits = [];
-        if (Number.isInteger(plan.seatLimit)) limits.push("Tot " + plan.seatLimit + " gebruikers");
+        if (Number.isInteger(plan.seatLimit)) limits.push("Tot " + plan.seatLimit + " accounts per bedrijfsomgeving");
         if (Array.isArray(plan.moduleIds) && plan.moduleIds.length) limits.push((plan.moduleIds.includes("*") ? 19 : plan.moduleIds.length) + " modules");
         text("[data-plan-limits]", limits.join(" · "), card);
         const action = $("[data-plan-action]", card);
-        action.href = appLink("/beheer/?start=1&plan=" + encodeURIComponent(plan.id));
-        action.textContent = "Kies " + (plan.interval === "month" ? "maandbetaling" : "jaarbetaling");
+        if (live) {
+          action.href = appLink("/beheer/?start=1&plan=" + encodeURIComponent(plan.id));
+          action.textContent = "Kies " + (plan.interval === "month" ? "maandbetaling" : "jaarbetaling");
+        }
       });
       if (notice) notice.textContent = live
         ? "De beschikbare betaalmethoden en het totaal inclusief btw worden op de betaalpagina getoond."
@@ -536,7 +538,7 @@
     text("[data-checkout-company]",company.name||"Uw bedrijfsomgeving");
     text("[data-checkout-identity]","Aangemeld als "+paymentContext.email);
     const planSelect = checkout.elements.planId;
-    plans.forEach(plan => { const option = document.createElement("option"); option.value = plan.id; option.textContent = plan.name + " · " + (plan.interval === "month" ? "per maand" : "per jaar"); planSelect.append(option); });
+    plans.forEach(plan => { const option = document.createElement("option"); option.value = plan.id; option.textContent = plan.name + " · " + (plan.paymentType === "recurring" ? "per " : "één ") + (plan.interval === "year" ? "jaar" : "maand") + (plan.paymentType === "oneoff" ? " vooruit" : ""); planSelect.append(option); });
     const selected = resumeOrder ? plans[0].id : search.get("plan");
     if (plans.some(plan => plan.id === selected)) planSelect.value = selected;
     if(resumeOrder){planSelect.disabled=true;const notice=$("[data-resume-notice]");notice.hidden=false;notice.textContent="Bewaarde bestelling "+resumeOrder.id+". Pakket en factuurgegevens zijn hersteld. Een nieuwe betaalpoging blijft aan deze bestelling gekoppeld.";}
@@ -544,7 +546,7 @@
     const billing={name:company.name||"",email:settings.billingEmail||company.contactEmail||companies.user?.email||"",addressLine:settings.address||"",postalCode:settings.postalCode||"",city:settings.city||"",country:settings.country||"NL",vatId:settings.vatId||"",...(profile?.billing||{}),...(resumeOrder?.billing||{})};
     ["name","email","addressLine","postalCode","city","country","vatId"].forEach(key=>{
       const control=checkout.elements["billing-"+key];if(!control)return;
-      if(key==="country"&&billing[key]&&!Array.from(control.options).some(option=>option.value===billing[key])){const option=document.createElement("option");option.value=billing[key];option.textContent=billing[key];control.append(option);}
+      if(key==="country"&&billing[key]&&!Array.from(control.options).some(option=>option.value===billing[key])){const option=document.createElement("option");option.value=billing[key];option.textContent=billing[key]+" · offerte aanvragen";option.disabled=true;control.append(option);}
       control.value=String(billing[key]||"");
     });
     const submit = $("button[type=submit]", checkout), recurringConsent = $("[data-recurring-consent]");
@@ -552,6 +554,7 @@
     let methodRequest=0,methodsReady=false,checkoutBusy=false,currentStep=0,idempotencyKey="",requestFingerprint="";
     paymentStops.add(() => { methodRequest++; methodsReady = false; submit.disabled = true; });
     const planNow=()=>plans.find(item=>item.id===planSelect.value);
+    const planTotal=plan=>Number.isSafeInteger(plan.totalCents)?plan.totalCents:Math.round(plan.amountCents*(1+(plan.taxRateBps||0)/10000));
     function changeStage(step,focus=true){
       if(paymentBlocked||checkoutBusy)return;
       currentStep=step;stages.forEach((stage,index)=>stage.hidden=index!==step);setCheckoutProgress(step);
@@ -570,8 +573,8 @@
       const modules=Array.isArray(plan.moduleIds)?(plan.moduleIds.includes("*")?19:plan.moduleIds.length):null;
       const entries=[
         ["Bedrijf en factuurgegevens",b.name,[b.addressLine,[b.postalCode,b.city].filter(Boolean).join(" "),b.country,b.email,b.vatId?"Btw-nummer: "+b.vatId:""].filter(Boolean).join("\n")],
-        ["Uw pakket",plan.name,[(modules?modules+" modules":""),(Number.isInteger(plan.seatLimit)?"Maximaal "+plan.seatLimit+" gebruikers":"")].filter(Boolean).join(" · ")],
-        ["Periode en betaling",plan.interval==="year"?"Twaalf maanden toegang":"Eén maand toegang",plan.paymentType==="recurring"?"Automatische vervolgbetaling per "+(plan.interval==="year"?"jaar":"maand")+". Het bedrag inclusief btw staat in uw keuze.":"Eenmalig vooruitbetalen. Er volgt geen automatische verlenging."],
+        ["Uw pakket",plan.name,[(modules?modules+" modules":""),(Number.isInteger(plan.seatLimit)?"Maximaal "+plan.seatLimit+" accounts per bedrijfsomgeving":"")].filter(Boolean).join(" · ")],
+        ["Periode en betaling",plan.interval==="year"?"Twaalf maanden toegang":"Eén maand toegang",plan.paymentType==="recurring"?"Automatische vervolgbetaling van "+money(planTotal(plan),plan.currency)+" inclusief btw ("+money(plan.amountCents,plan.currency)+" exclusief btw) per "+(plan.interval==="year"?"jaar":"maand")+". Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode.":"Eenmalig vooruitbetalen. Er volgt geen automatische verlenging."],
       ];
       entries.forEach(([label,title,copy])=>{const block=document.createElement("div");block.className="review-block";const key=document.createElement("span");key.className="review-label";key.textContent=label;const h=document.createElement("h3");h.textContent=title;const p=document.createElement("p");p.textContent=copy;block.append(key,h,p);root.append(block);});
     }
@@ -587,15 +590,21 @@
       const methodsContainer = $("[data-payment-methods]");methodsContainer.replaceChildren();
       text("[data-payment-help]", "Beschikbare betaalmethoden worden opgehaald…");
       if (!plan) return;
-      const total = Number.isSafeInteger(plan.totalCents) ? plan.totalCents : Math.round(plan.amountCents * (1 + (plan.taxRateBps || 0) / 10000));
-      text("[data-summary-plan]", plan.name);text("[data-summary-period]", plan.interval === "month" ? "Per maand" : "Per jaar");
+      const total = planTotal(plan);
+      const period = plan.interval === "year" ? "jaar" : "maand";
+      text("[data-summary-plan]", plan.name);text("[data-summary-period]", (plan.paymentType === "recurring" ? "Per " : "Eén ") + period);
       text("[data-summary-net]", money(plan.amountCents, plan.currency));text("[data-summary-tax]", money(total - plan.amountCents, plan.currency));text("[data-summary-total]", money(total, plan.currency));
       recurringConsent.hidden = plan.paymentType !== "recurring";
       checkout.elements.acceptRecurring.required = plan.paymentType === "recurring";
       checkout.elements.acceptRecurring.checked = false;checkout.elements.acceptTerms.checked=false;
-      const period = plan.interval === "year" ? "jaar" : "maand";
-      text("[data-recurring-text]", "Ik geef toestemming om " + money(total, plan.currency) + " inclusief btw per " + period + " automatisch te betalen voor dit abonnement.");
-      text("[data-summary-note]", plan.paymentType === "recurring" ? "De eerste betaling legt de ondersteunde betaalroute vast. Vervolgbetalingen per " + period + " vragen een geldig mandaat." : "U betaalt eenmalig voor één " + period + ". Er volgt geen automatische verlenging.");
+      text("[data-recurring-text]", "Ik geef toestemming om " + money(total, plan.currency) + " inclusief btw (" + money(plan.amountCents, plan.currency) + " exclusief btw) per " + period + " automatisch te betalen voor dit abonnement.");
+      text("[data-summary-note]", plan.paymentType === "recurring" ? "Uw abonnement wordt automatisch per " + period + " verlengd. Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode." : "U betaalt eenmalig voor één " + period + ". Er volgt geen automatische verlenging.");
+      const country = checkout.elements["billing-country"];
+      country.setCustomValidity(country.value === "NL" ? "" : "Online afsluiten is beschikbaar voor Nederlandse factuuradressen. Vraag voor uw buitenlandse factuuradres een offerte aan via de contactpagina.");
+      if (country.value !== "NL") {
+        text("[data-payment-help]", "Vraag een offerte aan voor uw buitenlandse factuuradres via de contactpagina.");
+        return;
+      }
       try {
         const result = await paymentApi("/api/billing/methods?planId=" + encodeURIComponent(plan.id) + "&country=" + encodeURIComponent(checkout.elements["billing-country"].value));
         if (sequence !== methodRequest) return;
