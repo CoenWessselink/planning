@@ -10,6 +10,7 @@
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#ce2525","#00b050","#b57a28"];
   const PAPER_SIZE={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594],A0:[1189,841]};
+  const ROW_HEIGHT_MM=8;
   const PRINT_SCALES=["day","week","month"];
   let cachedLogoDataUrl="",cachedLogoKey="";
 
@@ -238,8 +239,8 @@
 
   function printTypography(data){
     const [width,height]=PAPER_SIZE[data.printSettings?.paper]||PAPER_SIZE.A3;
-    // Keep headings physically readable; the table uses the entire remaining
-    // height and may shrink further so every source row stays on this one sheet.
+    // Undo the SVG's physical paper scale for readable text and fixed row sizes.
+    // Only a table that would overflow may shrink to retain every source row.
     const scale=Math.max(420/width,297/height);
     return {readable:true,scale,font:size=>Math.max(2.5,size)*scale};
   }
@@ -298,7 +299,8 @@
     const legendLines=Math.max(1,Math.ceil(legendRows.length/5));
     const legendH=Math.min(42,(9+legendLines*5)*fontScale),legendTitleH=Math.min(7*fontScale,legendH/3);
     const legendRowH=(legendH-legendTitleH-1)/legendLines,legendFs=Math.min(font(2.5),legendRowH*.55),visibleRows=data.rows.length+1;
-    const rowH=(H-m-(calendarY+calendarH)-calendarH-1-legendH)/visibleRows;
+    const availableBodyH=H-m-(calendarY+calendarH)-calendarH-1-legendH;
+    const rowH=Math.min(ROW_HEIGHT_MM*fontScale,availableBodyH/visibleRows);
     const bodyY=calendarY+calendarH,bodyH=visibleRows*rowH,bottomCalendarY=bodyY+bodyH,legendY=bottomCalendarY+calendarH+1,dayWidth=chartW/data.range.days.length;
     const cols=[10,50,28,41,13],colX=[m,m+10,m+60,m+88,m+129],barNodes=[],labelObstacles=[];
     const routeGap=Math.min(1.6*fontScale,rowH*.25),labelGap=routeGap+Math.min(.8*fontScale,rowH*.15),rowStroke=Math.min(.1,rowH*.05);
@@ -421,7 +423,7 @@
       fields:[
         {key:"department",label:"Afdeling",persist:false,options:choices.options,help:"Kies alle afdelingen of de taken van één afdeling. Bijbehorende fasen blijven zichtbaar."},
         {key:"scope",label:"Projectregels",persist:false,options:[{value:"current",label:"Huidige resource- en zoekfilters"},{value:"all",label:"Alle projectregels"}],help:"De afdelingskeuze blijft bij beide opties gelden."},
-        {key:"paper",label:"Papier · liggend",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value})),help:"De planning blijft op één pagina. Kies groter papier voor meer leesruimte."},
+        {key:"paper",label:"Papier · liggend",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value})),help:"Vaste regelhoogte van 8 mm. Alleen bij ruimtegebrek verkleinen om op één pagina te passen. Groter papier geeft meer ruimte."},
         {key:"layout",label:"Verdeling",persist:false,options:[{value:"single",label:"Altijd één pagina"}],help:"Het bereik volgt automatisch de inbegrepen taken, met 14 kalenderdagen vóór en ná."},
         {key:"scale",label:"Tijdschaal",options:[{value:"day",label:"Dag"},{value:"week",label:"Week"},{value:"month",label:"Maand"}]}
       ],

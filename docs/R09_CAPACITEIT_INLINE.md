@@ -32,6 +32,16 @@ De eerste kolom volgt de werkelijke benodigde tekstbreedte van de getoonde proje
 
 Filteren, uitklappen en een gewijzigde weergave berekenen de breedte opnieuw. Op een smaller scherm blijft de volledige tekst behouden en kan horizontaal worden geschoven. Als de vaste kolommen geen ruimte meer voor de tijdkolommen overlaten, wordt hun vaste positie losgelaten zodat alle datumvelden bereikbaar blijven.
 
+## Vaste afdrukregelhoogte en Gantt-knoppen
+
+De Gantt-afdruk gebruikt een standaard regelhoogte van 8 mm op A4, A3, A2, A1 en A0. De regels worden nooit uitgerekt om de pagina te vullen. De onderste kalender en legenda sluiten direct op de tabel aan; bij een klein project blijft de overige ruimte op het papier leeg.
+
+De eerdere afspraak van precies één pagina blijft gelden. Alleen wanneer het aantal regels bij de gekozen papiermaat niet binnen die pagina past, worden de regels zoveel als nodig verkleind. Een groter papierformaat geeft dan meer ruimte, zonder kleine planningen uit te rekken. Het tijdbereik blijft precies 14 kalenderdagen vóór de eerste en na de laatste inbegrepen taak.
+
+Capaciteitsrapporten en de overige tabelafdrukken gebruiken al de inhoudshoogte van hun regels. Zij rekken de tabel niet verticaal op naar de paginahoogte.
+
+De knoppen **+ Fase** en **+ Taak** hebben dezelfde blauwe primaire knopstijl als **Genereer fasen**, **Print** en **Revisie opslaan**.
+
 ## Bron en verificatie
 
 De wijziging gebruikt de bestaande gedeelde dagcorrecties en budgetbronnen. Er is geen databasemigratie. Rollen, vergrendelingen, bronvergelijking bij gelijktijdige wijzigingen en de centrale opslagbevestiging blijven van toepassing.
