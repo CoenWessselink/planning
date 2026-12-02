@@ -71,8 +71,8 @@ test("mobiele capaciteitskaarten delen filters, WHY, matrix en CSV met desktop",
   const f=await open(page,"capaciteit");
   for(const mode of ["week","day","month"]){
     await f.locator(`[data-cap-mobile-view="${mode}"]`).click();
-    const totals=await f.evaluate(()=>{const m=CWS_CapacityR02.getModel(),cards=[...document.querySelectorAll(".cap-mobile-card")];return{cards:cards.reduce((n,el)=>n+Number(el.dataset.needed),0),model:m.plannedTotal};});
-    expect(totals.cards).toBeCloseTo(totals.model,2);await expect(f.locator("#matrixWrap")).toBeHidden();
+    const totals=await f.evaluate(()=>{const m=CWS_CapacityR02.getModel(),cards=[...document.querySelectorAll(".cap-mobile-card")];return{needed:cards.reduce((n,el)=>n+Number(el.dataset.needed),0),available:cards.reduce((n,el)=>n+Number(el.dataset.available),0),remaining:cards.reduce((n,el)=>n+Number(el.dataset.remaining),0),model:m.projectTotals};});
+    expect(totals.needed).toBeCloseTo(totals.model.needed,2);expect(totals.available).toBeCloseTo(totals.model.available,2);expect(totals.remaining).toBeCloseTo(totals.model.remaining,2);await expect(f.locator("#matrixWrap")).toBeHidden();
   }
   await f.locator('[data-cap-mobile-view="week"]').click();await page.screenshot({path:testInfo.outputPath("mobile-capacity-cards.png")});
   await f.locator("#capMobileMore>summary").click();await f.locator("#capMobileDept").selectOption("Productie");await f.locator("#capMobileStatus").selectOption("Ingepland");await f.locator("#capMobileMore>summary").click();await expect(f.locator("#capMobileMore")).not.toHaveAttribute("open","");
@@ -80,14 +80,14 @@ test("mobiele capaciteitskaarten delen filters, WHY, matrix en CSV met desktop",
   await f.locator('[data-mobile-why="Productie"]').click();await expect(f.locator("#whyTotal")).toHaveText("20 u");await expect(f.locator("#modalBody")).toContainText("Fabricage van staal");await expect(f.locator("#modalBody")).not.toContainText("Werkvoorbereiding");await f.locator("#modalClose").click();
   const before=await page.evaluate(()=>JSON.stringify(CWS.getState().capacity));
   await f.locator('[data-mobile-dept-menu="Productie"]').click();
-  await f.getByRole("menuitem",{name:"Beschikbare uren wijzigen",exact:true}).click();
-  await expect(f.locator("#modalTitle")).toHaveText("Dagbeschikbaarheid · Productie");
+  await f.getByRole("menuitem",{name:"Personeelscapaciteit wijzigen",exact:true}).click();
+  await expect(f.locator("#modalTitle")).toHaveText("Personeelscapaciteit · Productie");
   await expect(f.locator("[data-cap-hours]")).toHaveCount(7);
   await f.locator('[data-cap-hours="2026-11-30"]').fill("0");
   await f.locator("#modalCancel").click();await expect(f.locator("#modalBack")).toBeHidden();
   expect(await page.evaluate(()=>JSON.stringify(CWS.getState().capacity))).toBe(before);
   await f.locator("#capMobileMore>summary").click();await f.locator("#capMobileMatrix").click();await expect(f.locator("#matrixWrap")).toBeVisible();await expect(f.locator("#capMobileCards")).toBeHidden();
-  await f.locator("#capMobileMore>summary").click();const pending=page.waitForEvent("download");await f.locator("#capMobileCsv").click();const download=await pending,csv=await readFile(await download.path(),"utf8");expect(csv).toContain("Totaal gepland");expect(csv).toContain("20");expect(download.suggestedFilename()).toContain("Ingepland_Productie");
+  await f.locator("#capMobileMore>summary").click();const pending=page.waitForEvent("download");await f.locator("#capMobileCsv").click();const download=await pending,csv=await readFile(await download.path(),"utf8");expect(csv).toContain("Totaal projecten");expect(csv).toContain('Beschikbaar (projectbudget),Benodigd (hele planning),Verschil');expect(csv).toContain("20");expect(download.suggestedFilename()).toContain("Ingepland_Productie");
 });
 
 test("revisiedialoog leest zonder statemutatie en herstellen/verwijderen blijft na herladen behouden",async({page})=>{

@@ -80,7 +80,7 @@ const UI = (() => {
     if (!window.CWS_PrintWorkflow) {
       printWorkflowLoading ||= new Promise((resolve, reject) => {
         const script = document.createElement("script");
-        script.src = new URL("print-workflow.js?v=20261202-r07b", uiScriptUrl || new URL("/js/core/ui.js", location.origin)).href;
+        script.src = new URL("print-workflow.js?v=20261202-r08a", uiScriptUrl || new URL("/js/core/ui.js", location.origin)).href;
         script.onload = resolve;
         script.onerror = () => {printWorkflowLoading = null; reject(new Error("Afdrukmodule kon niet laden. Probeer opnieuw."));};
         document.head.appendChild(script);
@@ -96,11 +96,16 @@ const UI = (() => {
     const extraCss = options.extraCss || "";
     const printDate = new Date().toLocaleString("nl-NL");
     const defaultPaper = String(options.paper || "A3 landscape").split(" ");
-    const buildDocument = chosen => {
+    const contentFor = chosen => {
+      const value = options.renderContent?.({...chosen});
+      return typeof value === "string" ? {html:value} : {html, ...(value || {})};
+    };
+    const buildDocument = (chosen, content=contentFor(chosen)) => {
+      const contentTitle=String(content.title ?? title),contentSubtitle=String(content.subtitle ?? subtitle ?? "");
       const paper = `${chosen.paper} ${chosen.orientation}`;
       const pageSize=({"A0 landscape":"1189mm 841mm","A0 portrait":"841mm 1189mm","A1 landscape":"841mm 594mm","A1 portrait":"594mm 841mm","A2 landscape":"594mm 420mm","A2 portrait":"420mm 594mm"})[paper]||paper;
       return `<!doctype html><html lang="nl"><head><meta charset="utf-8"/>
-      <title>${escapeHtml(title)}</title>
+      <title>${escapeHtml(contentTitle)}</title>
       <style>
         @page { size: ${pageSize}; margin: 12mm; }
         *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -129,23 +134,62 @@ const UI = (() => {
         .progress{width:120px;height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(15,23,42,.06);}
         .progress i{display:block;height:100%;background:#2f6fbd;border-radius:999px;}
         .smallmuted{color:#64748b;font-size:10px;}
+        .print-summary{margin:0 0 12px;padding:8px 10px;background:#f1f5f9;font-weight:700;break-inside:avoid}
         ${extraCss}
       </style></head><body>
-      <div class="hdr"><div><h1>${escapeHtml(title)}</h1><div class="sub"><b>${escapeHtml(companyName)}</b>${subtitle ? ` · ${escapeHtml(subtitle)}` : ""}</div><div class="print-meta">Afdruk: ${escapeHtml(printDate)}</div></div><div class="logo-wrap">${logoHtml}</div></div>
-      ${html}
+      <div class="hdr"><div><h1>${escapeHtml(contentTitle)}</h1><div class="sub"><b>${escapeHtml(companyName)}</b>${contentSubtitle ? ` · ${escapeHtml(contentSubtitle)}` : ""}</div><div class="print-meta">Afdruk: ${escapeHtml(printDate)}</div></div><div class="logo-wrap">${logoHtml}</div></div>
+      ${content.summary ? `<p class="print-summary">${escapeHtml(content.summary)}</p>` : ""}${content.html}
     </body></html>`;
     };
-    const defaults = {paper:defaultPaper[0], orientation:defaultPaper[1] || "landscape"};
+    const defaults = {paper:defaultPaper[0], orientation:defaultPaper[1] || "landscape", ...(options.defaults || {})};
     if (options.returnHtml) return buildDocument(defaults);
     return openPrintPreview({
       key:options.key || document.body.dataset.module || location.pathname,
       title:`${title} · afdrukken`, description:subtitle || "Volledige lijst met de huidige filters.", defaults,
       fields:[
         {key:"paper",label:"Papierformaat",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
-        {key:"orientation",label:"Richting",options:[{value:"landscape",label:"Liggend"},{value:"portrait",label:"Staand"}]}
+        {key:"orientation",label:"Richting",options:[{value:"landscape",label:"Liggend"},{value:"portrait",label:"Staand"}]},
+        ...(options.fields || [])
       ],
-      render:buildDocument
+      render:chosen=>{const content=contentFor(chosen),html=buildDocument(chosen,content);return options.renderContent?{html,summary:content.summary,description:content.description}:html;}
     }).catch(error=>toast(error.message));
+  };
+
+  // Rows are captured before opening. Department/selection controls only narrow
+  // the caller's current accessible dataset; they never read a newer app state.
+  const printTable = ({title,subtitle="",columns,rows,selectedIds=[],departments=[],departmentLabel="Afdeling binnen huidige selectie",departmentHelp="",paper="A3 landscape",key,defaults={},fields=[],validate,filterRow,renderRows,summary,description,extraCss=""}) => {
+    const frozenRows=structuredClone(rows || []),frozenColumns=structuredClone(columns || []),selected=new Set(selectedIds.map(String));
+    const selectedCount=frozenRows.filter(row=>selected.has(String(row.id))).length;
+    const api=window.CWS||window.parent?.CWS,printState=api?.getState?.(),catalog=api?.departments?.list?.(printState)||departments;
+    const labels=new Map(catalog.map(dept=>typeof dept==='string'?[dept,dept]:[String(dept.id),String(dept.name||dept.label||dept.id)]));
+    const activeId=value=>String(api?.departments?.displayId?api.departments.displayId(value,printState):labels.has(String(value))?value:'');
+    for(const row of frozenRows){row.departmentIds=[...new Set((row.departmentIds||[row.departmentId]).filter(Boolean).map(activeId).filter(Boolean))];if(Object.hasOwn(row.values||{},'department'))row.values.department=row.departmentIds.length?row.departmentIds.map(id=>labels.get(id)||'Zonder afdeling').join(', '):'Zonder afdeling';}
+    const deptIds=new Set(frozenRows.flatMap(row=>row.departmentIds));
+    const deptOptions=[...deptIds].filter(Boolean).map(id=>({value:id,label:labels.get(id)||id})).sort((a,b)=>a.label.localeCompare(b.label,'nl'));
+    if(deptOptions.length&&frozenRows.some(row=>!row.departmentIds.length)){deptOptions.push({value:'__unassigned__',label:'Zonder afdeling'});labels.set('__unassigned__','Zonder afdeling');}
+    const contextFields=[
+      ...(selectedCount?[{key:"selection",label:"Rijen",persist:false,options:[{value:"current",label:"Alle rijen binnen huidige filters"},{value:"selected",label:`Geselecteerde rijen binnen filters (${selectedCount})`}]}]:[]),
+      ...(deptOptions.length?[{key:"department",label:departmentLabel,help:departmentHelp,persist:false,options:[{value:"",label:"Alle afdelingen binnen selectie"},...deptOptions]}]:[]),
+      ...fields.map(field=>({...field,persist:false}))
+    ];
+    return printA3(title,subtitle,"",{key,paper,extraCss,defaults:{selection:selectedCount?"selected":"current",department:"",...defaults},fields:contextFields,renderContent:chosen=>{
+      validate?.(chosen);
+      const visible=frozenRows.filter(row=>(chosen.selection!=="selected"||selected.has(String(row.id)))&&(!chosen.department||(chosen.department==='__unassigned__'?!row.departmentIds.length:row.departmentIds.includes(chosen.department)))&&(!filterRow||filterRow(row,chosen)));
+      const shown=frozenColumns.filter(column=>!column.departmentId||!chosen.department||String(column.departmentId)===chosen.department);
+      const html=renderRows?.(visible,chosen,shown)||'<table><thead><tr>'+shown.map(column=>'<th>'+escapeHtml(column.label)+'</th>').join('')+'</tr></thead><tbody>'+visible.map(row=>'<tr data-print-row="'+escapeHtml(row.id)+'">'+shown.map(column=>'<td>'+escapeHtml(row.values?.[column.key]??'')+'</td>').join('')+'</tr>').join('')+(visible.length?'':'<tr><td colspan="'+Math.max(1,shown.length)+'">Geen gegevens binnen deze selectie.</td></tr>')+'</tbody></table>';
+      const departmentLabel=chosen.department?labels.get(chosen.department)||chosen.department:"Alle afdelingen binnen selectie";
+      return {html,subtitle:[subtitle,deptOptions.length?departmentLabel:""].filter(Boolean).join(' · '),summary:summary?summary(visible,chosen):`${visible.length} regels`,description:typeof description==='function'?description(chosen,visible):description||subtitle||"De huidige filters en kolommen blijven behouden."};
+    }});
+  };
+
+  const projectDepartmentIds = (state,projectId) => {
+    const root=window.CWS||window.parent?.CWS,project=state.projects?.byId?.[projectId]||{},values=[];
+    Object.entries(project.deptHours||{}).forEach(([dept,hours])=>{if(Number(hours)>0)values.push(dept);});
+    (state.projects?.deptHours||[]).filter(row=>String(row.projectId||row.project)===String(projectId)&&Number(row.hours)>0).forEach(row=>values.push(row.deptId||row.dept||row.department));
+    (state.ganttV2?.byProject?.[projectId]?.rows||[]).filter(row=>!/summary|phase|fase/i.test(row.type||'')).forEach(row=>values.push(row.department||row.departmentId||row.dept));
+    (state.planningAssignments||[]).filter(row=>String(row.projectId)===String(projectId)).forEach(row=>values.push(row.departmentId||row.dept));
+    const active=new Set((root?.departments?.list?.(state)||[]).map(dept=>String(dept.id||dept.name)));
+    return [...new Set(values.filter(Boolean).map(value=>String(root?.departments?.displayId?root.departments.displayId(value,state):root?.departments?.resolve?.(value,state)||'')).filter(id=>id&&active.has(id)))];
   };
 
   // Cross-origin safe Apps Menu opener.
@@ -1049,7 +1093,7 @@ const UI = (() => {
     return api;
   };
 
-  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, printA3, openPrintPreview, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
+  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, printA3, printTable, projectDepartmentIds, openPrintPreview, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
 })();
 
 // Expose UI helpers globally for layer scripts

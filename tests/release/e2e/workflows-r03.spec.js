@@ -123,7 +123,7 @@ test('department reports use employee calendars and availability overrides in pr
 
 test('all Project 360 columns and progress feedback are visible and notes survive reload',async({page})=>{
   await page.setViewportSize({width:1440,height:1000});let f=await open(page,'projectoverzicht');await f.locator('#body tr[data-id="P1"] [data-360]').first().click();
-  for(const [tab,headers] of [['Planning',['Taak','Afdeling','Resource','Start','Einde','Voortgang']],['Capaciteit',['Afdeling','Projectbudget (u)','Gepland project (u)','Beschikbaar afdeling (u)']]]){
+  for(const [tab,headers] of [['Planning',['Taak','Afdeling','Resource','Start','Einde','Voortgang']],['Capaciteit',['Afdeling','Projectbudget (u)','Gepland project in periode (u)','Personeelscapaciteit afdeling (u)']]]){
     await f.locator('.tab360').getByText(tab,{exact:true}).click();await expect(f.locator('.section360 th')).toHaveText(headers);
     expect(await f.locator('.section360 table').evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('.cws-modal-body').getBoundingClientRect();return a.left>=b.left&&a.right<=b.right;})).toBe(true);
   }

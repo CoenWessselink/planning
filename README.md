@@ -1,6 +1,8 @@
 # CWS Planning
 
-CWS Planning R06 combineert een openbare website, een beveiligde planningsapp en bedrijfsbeheer voor meerdere organisaties. De bestaande 19 modules blijven beschikbaar; gegevens, gebruikersrollen, bestanden en abonnementen worden per bedrijf beheerd.
+CWS Planning R08 combineert een openbare website, een beveiligde planningsapp en bedrijfsbeheer voor meerdere organisaties. De bestaande 19 modules blijven beschikbaar; gegevens, gebruikersrollen, bestanden en abonnementen worden per bedrijf beheerd.
+
+De [R08-handleiding](docs/R08_PROJECTBUDGET_DAGUREN_AFDRUK.md) beschrijft projectbudget versus benodigde Gantt-uren, rechtstreeks bewerkbare daguren, de rapportweergave en gedeelde afdrukinstellingen van A4 tot A0. De vaste Gantt-afdruk blijft één pagina met veertien dagen marge aan beide kanten.
 
 De technische basis is **Cloudflare Pages Functions + D1**, met Cloudflare Access voor de identiteit. D1-versies worden conditioneel en atomair opgeslagen. Private bestanden gebruiken een R2-binding wanneer die is ingericht en anders begrensde D1-opslag.
 
@@ -13,7 +15,7 @@ De bestaande apphost is `planning-cop.pages.dev`. `cws-planning.pages.dev` is ge
 ## Releaseprofiel
 
 - Productienaam: `CWS Planning`
-- Packageversie: `3.1.0`
+- Packageversie: `3.3.0`
 - Node.js: `22` of hoger
 - Cloudflare Wrangler: exact `4.120.0` via de npm-scripts
 - Playwright Test: exact `1.62.1`

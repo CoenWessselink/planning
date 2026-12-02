@@ -65,13 +65,14 @@ const CWS_GlobalSearch = (() => {
     Object.entries(st.ganttV2?.byProject || {}).forEach(([projectId, model]) => {
       const project = st.projects?.byId?.[projectId] || {};
       (model?.rows || []).forEach(row => {
-        const hay = text(row.id, row.name, row.department, row.resourceId, row.status, project.nr, project.name, project.client);
+        const department=window.CWS?.departments?.label?.(row.department,st)||"Zonder afdeling";
+        const hay = text(row.id, row.name, department, row.resourceId, row.status, project.nr, project.name, project.client);
         if(!includesAll(hay, query)) return;
         const sched = model?.sched?.[row.id] || {};
         results.push({
           type:"task",
           label:row.name || row.id,
-          meta:[projectLabel(project) || projectId, row.department, sched.start && sched.end ? `${sched.start} - ${sched.end}` : "", "Gantt-taak"].filter(Boolean).join(" | "),
+          meta:[projectLabel(project) || projectId, department, sched.start && sched.end ? `${sched.start} - ${sched.end}` : "", "Gantt-taak"].filter(Boolean).join(" | "),
           projectId,
           taskId:row.id,
           defaultModule:"gantt",
@@ -85,7 +86,7 @@ const CWS_GlobalSearch = (() => {
       if(!resource) return;
       const id=resource.id,department=window.CWS?.departments?.label?.(resource.dept,st)||resource.dept;
       const kind=({employee:"Medewerker",equipment:"Materieel",tool:"Gereedschap"})[resource.type]||"Resource";
-      const hay = text(id, resource.name, resource.email, resource.dept, department, resource.role, kind);
+      const hay = text(id, resource.name, resource.email, department, resource.role, kind);
       if(includesAll(hay, query)){
         results.push({
           type:"resource",
@@ -99,19 +100,13 @@ const CWS_GlobalSearch = (() => {
       }
     });
 
-    const deptNames = new Set();
-    (st.departments?.order || Object.keys(st.departments?.byId || {})).forEach(id => {
-      const dept = st.departments?.byId?.[id];
-      deptNames.add(dept?.name || id);
-    });
-    Object.values(st.gantt?.sourcesByDay || {}).forEach(byDept => Object.keys(byDept || {}).forEach(name => deptNames.add(name)));
-    [...deptNames].filter(Boolean).forEach(dept => {
-      if(includesAll(text(dept, "afdeling capaciteit"), query)){
+    (window.CWS?.departments?.list?.(st)||[]).forEach(department => {
+      if(includesAll(text(department.name, department.code, "afdeling capaciteit"), query)){
         results.push({
           type:"department",
-          label:dept,
+          label:department.name,
           meta:"Afdeling | Capaciteit",
-          dept,
+          dept:department.id,
           defaultModule:"capaciteit",
           score:60,
         });

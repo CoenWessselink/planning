@@ -11,17 +11,20 @@ function fixture(){return live={settings:{tables:{departments:[{id:'D1',name:'St
 
 test('A3 shows orphan and historical daily demand explicitly, including anonymous sources',()=>{
   const st=fixture(),before=JSON.stringify(st),print=P.buildPrintModel({today:'2026-12-01'}),screen=M.build(st,{mode:'week',anchor:'2026-11-09',weeks:29,status:'Alle'});
-  assert.equal(screen.plannedTotal,19);assert.equal(print.grandTotals.plannedTotal,screen.plannedTotal);
+  assert.equal(screen.plannedTotal,19);assert.equal(print.grandTotals.plannedTotal,screen.projectTotals.needed);
+  assert.equal(print.grandTotals.availableTotal,5);assert.equal(print.grandTotals.overTekortTotal,-14);
   const steel=print.selectedDepartments.find(d=>d.name==='Steel'),unlinked=steel.projects.find(p=>p.unlinked);
   assert.equal(unlinked.name,'Ongekoppelde bronregels');assert.equal(unlinked.plannedTotal,14);assert.equal(steel.projects.find(p=>p.id==='P').plannedTotal,5);
   assert.equal(unlinked.availableTotal,0);assert.equal(JSON.stringify(st),before);
   const html=P.renderHtml(print);assert.match(html,/Ongekoppelde bronregels/);assert.match(html,/Geen gekoppeld projectbudget/);
 });
 
-test('A3 retains departments with available hours and no project demand, and totals equal the same scope',()=>{
+test('A3 excludes staffing-only hours from project budgets and keeps an explicitly selected empty department',()=>{
   const st=fixture(),print=P.buildPrintModel({today:'2026-12-01'}),screen=M.build(st,{mode:'week',anchor:'2026-11-09',weeks:29,status:'Alle'});
-  const site=print.selectedDepartments.find(d=>d.name==='Site');assert.ok(site);assert.equal(site.projects.length,0);assert.equal(site.totals.plannedTotal,0);assert.equal(site.totals.availableTotal,580);
-  assert.equal(print.grandTotals.availableTotal,screen.availableTotal);assert.equal(print.grandTotals.availableTotal,1740);
-  const only=P.buildPrintModel({today:'2026-12-01',selectedDept:'D2'});assert.deepEqual(plain(only.selectedDepartments.map(d=>d.name)),['Site']);assert.equal(only.grandTotals.availableTotal,580);assert.equal(only.grandTotals.plannedTotal,0);
-  assert.match(P.renderHtml(only),/SITE - BESCHIKBAAR PER WEEK/);
+  assert.equal(print.selectedDepartments.some(d=>d.name==='Site'),false);
+  assert.equal(screen.availableTotal,1740,'staffing remains available to explicitly labelled staffing reports');
+  assert.equal(screen.departmentTotals.find(d=>d.id==='D2').available,580);
+  assert.equal(print.grandTotals.availableTotal,screen.projectTotals.available);assert.equal(print.grandTotals.availableTotal,5);
+  const only=P.buildPrintModel({today:'2026-12-01',selectedDept:'D2'});assert.deepEqual(plain(only.selectedDepartments.map(d=>d.name)),['Site']);assert.equal(only.grandTotals.availableTotal,0);assert.equal(only.grandTotals.plannedTotal,0);assert.equal(only.selectedDepartments[0].projects.length,0);
+  assert.match(P.renderHtml(only),/data-summary-department="SITE"/);assert.match(P.renderHtml(only),/Beschikbaar<br>projectbudget/);
 });

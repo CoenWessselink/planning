@@ -28,7 +28,7 @@ test('Gantt print expands collapsed rows, applies current filters and uses the s
   Object.assign(h.context,{UI:{dept:'D1',resource:'',collapsed:new Set(['PH']),showCritical:false,showDeps:false,zoom:'week'},
     state:()=>h.state,currentProjectId:()=> 'P',modelForRender:()=>live,activeModelForRender:()=>selected,effectiveScheduleMap:model=>model.sched,
     deepClone:plain,cleanLabelConfig:value=>value,loadLabelConfig:()=>({before:[],inside:[],after:[]}),hierarchyNumbers:model=>new Map(model.rows.map((row,i)=>[row.id,i+1])),
-    $:()=>({value:''}),colorHex:()=> '#176be8',taskDurationForInteraction:()=>3,textForCol:col=>col.id==='duration'?'3 d':'Resource',toIso:value=>value||'',labelText:()=>'',parsePred:()=>[],
+    $:()=>({value:''}),colorHex:()=> '#176be8',taskDurationForInteraction:()=>3,textForCol:col=>col.id==='duration'?'3 d':'Resource',displayHours:row=>Number(row.hours)||0,toIso:value=>value||'',labelText:()=>'',parsePred:()=>[],
     firstProjectStart:()=> '2026-12-01',addDays:dayAdd,dayDiff:(a,b)=>(Date.parse(b)-Date.parse(a))/86400000,isNonWorkingIso:()=>false,
     blockRange:()=>{throw new Error('Collapsed UI must not limit printed rows');}});
   const page=read('layers/laag4_gantt.html'),start=page.indexOf('    function filteredRows('),end=page.indexOf('    function timelineRange(',start);
@@ -252,4 +252,49 @@ test('UI lazy loading pins the company at invocation and cannot open old content
   const pending=h.window.UI.openPrintPreview(config());h.setCompany('co_b');h.window.CWS_PrintWorkflow=h.api;
   const script=h.document.head.find(node=>node.tagName==='SCRIPT');assert.ok(script);script.onload();await assert.rejects(pending,/bedrijfskeuze/);
   assert.equal(h.document.getElementById('cwsPrintDialog'),null);
+});
+
+test('R08 custom dates and conditional controls keep invalid ranges unprintable and print the corrected exact preview',async()=>{
+  const h=workflowHarness(),session=h.api.open({key:'dates',defaults:{range:'standard',start:'2026-12-01',end:'2026-12-07',mode:'week'},
+    fields:[{key:'range',label:'Periode',persist:false,options:[{value:'standard',label:'Standaard'},{value:'custom',label:'Eigen periode'}]},
+      {key:'start',label:'Van',type:'date',persist:false,visibleWhen:v=>v.range==='custom',max:v=>v.end},
+      {key:'end',label:'Tot en met',type:'date',persist:false,visibleWhen:v=>v.range==='custom',min:v=>v.start,help:v=>'Inclusief '+v.end},
+      {key:'mode',label:'Tijdschaal',disabledWhen:v=>v.range==='standard',options:[{value:'week',label:'Week'},{value:'day',label:'Dag'}]}],
+    description:v=>v.range==='custom'?v.start+' – '+v.end:'Standaardperiode',render:v=>{if(v.range==='custom'&&(!v.start||!v.end||v.end<v.start))throw new Error('Kies een geldige periode.');return {html:'<html>'+v.start+' / '+v.end+'</html>',description:'Rapport '+v.start+' – '+v.end};}});
+  await session.ready();const start=h.document.getElementById('cwsPrint-start'),end=h.document.getElementById('cwsPrint-end'),mode=h.document.getElementById('cwsPrint-mode');
+  assert.equal(start.parentNode.hidden,true);assert.equal(start.disabled,true);assert.equal(mode.disabled,true);
+  h.change('mode','day');await session.ready();assert.equal(session.getValues().mode,'week','disabled controls cannot alter the printed report');
+  h.change('range','custom');await session.ready();assert.equal(start.parentNode.hidden,false);assert.equal(start.disabled,false);assert.equal(mode.disabled,false);
+  assert.equal(start.max,'2026-12-07');assert.equal(end.min,'2026-12-01');assert.equal(h.document.getElementById('cwsPrint-end-help').textContent,'Inclusief 2026-12-07');
+  h.change('end','2026-11-30');await session.ready();assert.equal(session.getHtml(),'');assert.equal(h.document.getElementById('cwsPrintConfirm').disabled,true);
+  await h.document.getElementById('cwsPrintConfirm').onclick();assert.equal(h.prints.length,0);
+  end.value='2026-12-31';end.emit('input');await session.ready();assert.equal(h.document.getElementById('cwsPrintDescription').textContent,'Rapport 2026-12-01 – 2026-12-31');
+  const preview=session.getHtml();await h.document.getElementById('cwsPrintConfirm').onclick();assert.deepEqual(h.prints,[preview]);
+  assert.deepEqual(JSON.parse(h.storage.get('cws.print.r07.co_a.dates')),{mode:'week'},'period and dates must never replace a future report context');
+});
+
+test('R08 asynchronous descriptions remain paired with their latest preview and reset uses current context',async()=>{
+  const h=workflowHarness(),a=deferred(),b=deferred();h.storage.set('cws.print.r07.co_a.test',JSON.stringify({paper:'A4',scope:'all'}));
+  const session=h.api.open(config({render:v=>v.paper==='A4'?a.promise:b.promise,description:v=>'Preparing '+v.paper}));
+  const first=session.ready();await Promise.resolve();h.change('paper','A3');const second=session.ready();await Promise.resolve();
+  b.resolve({html:'<html>A3 current</html>',description:'A3 latest'});await second;a.resolve({html:'<html>A4 stale</html>',description:'A4 stale'});await first;
+  assert.equal(h.document.getElementById('cwsPrintDescription').textContent,'A3 latest');assert.equal(session.getHtml(),'<html>A3 current</html>');
+  h.change('scope','all');await session.ready();h.document.body.find(node=>node.tagName==='BUTTON'&&node.textContent==='Standaardinstellingen').onclick();await session.ready();
+  assert.deepEqual(plain(session.getValues()),{paper:'A3',scope:'current'});assert.equal(h.storage.has('cws.print.r07.co_a.test'),false);
+});
+
+test('R08 boolean content settings render, reset and persist as booleans without leaking transient choices',async()=>{
+  const h=workflowHarness(),session=h.api.open({key:'boolean',defaults:{notes:false,selectionOnly:true},fields:[{key:'notes',label:'Notities',type:'checkbox'},{key:'selectionOnly',label:'Geselecteerde rijen',type:'checkbox',persist:false}],render:v=>'<html>'+String(v.notes)+' '+String(v.selectionOnly)+'</html>'});
+  await session.ready();const notes=h.document.getElementById('cwsPrint-notes');assert.equal(notes.checked,false);notes.checked=true;notes.emit('change');await session.ready();
+  await h.document.getElementById('cwsPrintConfirm').onclick();assert.deepEqual(JSON.parse(h.storage.get('cws.print.r07.co_a.boolean')),{notes:true});assert.equal(session.getValues().notes,true);
+  h.document.body.find(node=>node.tagName==='BUTTON'&&node.textContent==='Standaardinstellingen').onclick();await session.ready();assert.equal(notes.checked,false);assert.equal(session.getValues().selectionOnly,true);
+});
+
+test('R08 corrupt preferences and retired choices fall back to configured defaults, including A0',async()=>{
+  for(const remembered of ['null','[]','"A4"','{bad',JSON.stringify({paper:'retired'})]){
+    const h=workflowHarness();h.storage.set('cws.print.r07.co_a.test',remembered);
+    const session=h.api.open(config({defaults:{paper:'A0'},fields:[{key:'paper',label:'Papier',options:h.api.paperOptions}]}));await session.ready();
+    assert.equal(session.getValues().paper,'A0');assert.match(session.getHtml(),/A0/);
+    for(const paper of ['A4','A3','A2','A1','A0']){h.change('paper',paper);await session.ready();assert.equal(session.getValues().paper,paper);}
+  }
 });

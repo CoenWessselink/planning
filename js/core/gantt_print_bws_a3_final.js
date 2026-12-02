@@ -5,7 +5,7 @@
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL=`/js/core/gantt_print_bws_a3_final.js?v=${VERSION}`;
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261202-r08a";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#ce2525","#00b050","#b57a28"];
@@ -238,6 +238,7 @@
     try{
       const doc=frame?.contentDocument||frame?.contentWindow?.document;
       if(!doc?.head||!isGanttDocument(doc))return false;
+      if(doc.defaultView?.CWS_BWS_A3_PRINT?.showPrintPreview)return true;
       let script=doc.getElementById(SCRIPT_ID);
       if(script&&String(script.src||"").includes(`v=${VERSION}`))return true;
       if(script)script.remove();

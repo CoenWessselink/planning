@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Projectoverzicht</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261202-r07b">
+  <link rel="stylesheet" href="../css/theme.css?v=20261202-r08a">
   <style>
     body{padding:14px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     /* V52 — Projectoverzicht horizontale scrollbar altijd zichtbaar en A0-kleurprint */
@@ -26,9 +26,9 @@
   }
 }
 </style>
-<link rel="stylesheet" href="../css/r02.css?v=20261202-r07b">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r07b">
-<script src="../js/core/company_frame.js?v=20261202-r07b"></script>
+<link rel="stylesheet" href="../css/r02.css?v=20261202-r08a">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r08a">
+<script src="../js/core/company_frame.js?v=20261202-r08a"></script>
 </head>
 <body class="r02-workflow r02-projectoverview">
   <div class="panel">
@@ -52,11 +52,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r07b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r08a"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261202-r07b"></script>
-  <script src="../js/core/attention.js?v=20261202-r07b"></script>
+<script src="../js/core/ui.js?v=20261202-r08a"></script>
+  <script src="../js/core/attention.js?v=20261202-r08a"></script>
   <script>
     const $ = s => document.querySelector(s);
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -328,7 +328,7 @@ var CWS = window.CWS;</script>
         const taskRows=summary.tasks.map(({row,sc})=>[row.name,CWS.departments?.label?.(row.department,fresh)||row.department,fresh.resources?.byId?.[row.resourceId||row.resource]?.name||row.resource||'',toNL(sc.start),toNL(sc.end),clampPct(row.progress)+'%']);
         const model=window.CWS_CapacityModel||window.parent?.CWS_CapacityModel,anchor=summary.tasks.map(t=>t.sc.start).filter(Boolean).sort()[0]||new Date().toISOString().slice(0,10);
         let capacityHtml='<p>Er zijn nog geen afdelingsgegevens.</p>';
-        if(model){const capacity=model.build(fresh,{mode:'week',anchor,weeks:6}),budgets=new Map();Object.entries(project.deptHours||{}).forEach(([dept,hours])=>{const key=capacity.canonical(dept);budgets.set(key,(budgets.get(key)||0)+(Number(hours)||0));});const rows=capacity.departments.filter(d=>budgets.has(d.id)||capacity.sum(capacity.demand(projectId,d.id))>0).map(d=>[CWS.departments?.label?.(d.id,fresh)||d.id,budgets.get(d.id)||0,capacity.sum(capacity.demand(projectId,d.id)),capacity.sum(capacity.supply.get(d.id)||[])]);capacityHtml='<p>'+esc(toNL(capacity.start))+' t/m '+esc(toNL(capacity.end))+' · Beschikbaarheid geldt voor de hele afdeling.</p>'+table(['Afdeling','Projectbudget (u)','Gepland project (u)','Beschikbaar afdeling (u)'],rows);}
+        if(model){const capacity=model.build(fresh,{mode:'week',anchor,weeks:6}),rows=capacity.departments.filter(d=>capacity.budgetTotal(projectId,d.id)>0||capacity.demandTotal(projectId,d.id)>0).map(d=>[CWS.departments?.label?.(d.id,fresh)||'Zonder afdeling',capacity.budgetTotal(projectId,d.id),capacity.demandTotal(projectId,d.id),capacity.sum(capacity.supply.get(d.id)||[])]);capacityHtml='<p>'+esc(toNL(capacity.start))+' t/m '+esc(toNL(capacity.end))+' · Gepland project en personeelscapaciteit gelden voor deze periode. Het projectbudget geldt voor het hele project.</p>'+table(['Afdeling','Projectbudget (u)','Gepland project in periode (u)','Personeelscapaciteit afdeling (u)'],rows);}
         const html={
           Algemeen:`<div class="project360-general"><section><h3>Projectgegevens</h3><p class="smallmuted">Eén bron voor alle schermen</p>${table(["Veld","Waarde"],[["Projectnummer",project.nr],["Projectnaam",project.name],["Opdrachtgever",project.client],["Status",project.status],["Startdatum",project.start||"—"],["Benodigde uren",Number(project.needHours)||0]])}</section><section class="project360-context"><h3>Dezelfde context in alle tabs</h3><p class="smallmuted">Gegevens van dit project</p>${[["Planning","Taken, datums en huidige planning"],["Capaciteit","Afdelingsuren en beschikbare capaciteit"],["Status","Voortgang en terugkoppeling per taak"],["Notities","Projectnotitie met expliciet opslaan"],["Historie","Relevante wijzigingen in tijdsvolgorde"]].map(([name,description])=>`<button class="cp-link" data-tab-link="${name}">${name}</button><p>${description}</p>`).join("")}</section></div>`,
           Planning:`<h3>Planning</h3>${table(["Taak","Afdeling","Resource","Start","Einde","Voortgang"],taskRows)}<p>${allocations.length} afzonderlijke resourcetoewijzingen · ${allocations.reduce((n,r)=>n+Number(r.hours||0),0)} uur</p><button class="btn primary" id="openGanttFrom360">Open Gantt</button>`,
@@ -367,10 +367,10 @@ var CWS = window.CWS;</script>
     $("#redo").addEventListener("click",()=>{CWS.redo();render();});
     $("#export").addEventListener("click",()=>{const st=CWS.getState();UI.downloadCSV("projectoverzicht.csv",[["Project","Naam","Klant","Status","Voortgang","Terugkoppeling"],...projects(st).filter(p=>JSON.stringify(p).toLowerCase().includes($("#search").value.toLowerCase().trim())).map(p=>{const s=progressSummary(st,p.id);return [p.nr,p.name,p.client,p.status||"In te plannen",s.pct,s.latestFeedback];})]);});
     const projectOverviewA0Css = `
-      table{width:100%;border-collapse:collapse;font-size:7.2px;line-height:1.08;table-layout:auto;}
-      th,td{border:.45pt solid #cbd5e1;padding:2.2px 3px;white-space:nowrap;vertical-align:middle;text-align:left;}
+      table{width:100%;border-collapse:collapse;font-size:10.5px;line-height:1.2;table-layout:auto;}
+      th,td{border:.45pt solid #cbd5e1;padding:4px 5px;white-space:normal;overflow-wrap:anywhere;vertical-align:middle;text-align:left;}
       th{background:#e8edf5;color:#0f172a;font-weight:900;}
-      .smallmuted{font-size:6.2px;color:#475569;}
+      .smallmuted{font-size:10px;color:#475569;}
       .status-badge,.health-badge,.task-state{display:inline-flex;align-items:center;justify-content:center;border-radius:7px;padding:2px 4px;font-weight:900;border:.45pt solid transparent;}
       .status-badge.gereed,.task-state.task-done,.project-task-cell.task-done{background:#22c55e!important;color:#052e16!important;border-color:#15803d!important;}
       .status-badge.vertraagd,.task-state.task-late,.project-task-cell.task-late{background:#ef4444!important;color:#fff!important;border-color:#b91c1c!important;}
@@ -382,10 +382,16 @@ var CWS = window.CWS;</script>
       button{display:none!important;}
     `;
     $("#print").addEventListener("click",()=>{
+      const st=CWS.getState(),search=$("#search").value,taskColumns=taskNames(st);
       const clone=document.querySelector('.tablewrap table').cloneNode(true);
       clone.querySelectorAll('tr').forEach(tr=>tr.lastElementChild?.remove());
       clone.querySelectorAll('button').forEach(button=>{const span=document.createElement('span');span.className=button.className;span.innerHTML=button.innerHTML;button.replaceWith(span);});
-      UI.printA3("Projectoverzicht","CWS Planning",clone.outerHTML,{paper:"A0 landscape",extraCss:projectOverviewA0Css});
+      const heads=[...clone.tHead.rows[0].cells].map(cell=>cell.outerHTML),records=[...clone.tBodies[0].rows].map(row=>({id:row.dataset.id,departmentIds:UI.projectDepartmentIds(st,row.dataset.id),status:CWS.projectStatus?.statusFor?.(st,row.dataset.id)||st.projects.byId[row.dataset.id]?.status||'In te plannen',cells:[...row.cells].map(cell=>cell.outerHTML)}));
+      const labels=new Map((CWS.departments?.list?.(st)||[]).map(d=>[String(d.id),d.name||d.id])),departmentIds=[...new Set(records.flatMap(row=>row.departmentIds))].sort(),columnDepartments=taskColumns.map(name=>new Set(Object.values(st.ganttV2?.byProject||{}).flatMap(model=>(model.rows||[]).filter(row=>row.type!=='summary'&&(row.name||row.id)===name).map(row=>String(CWS.departments?.resolve?.(row.department||row.dept,st)||row.department||row.dept||'')))));
+      UI.printA3('Projectoverzicht',search?`Zoekfilter: ${search}`:'Huidige projecten',clone.outerHTML,{key:'projectoverview',paper:'A0 landscape',extraCss:projectOverviewA0Css,defaults:{department:'',detail:'tasks',status:''},fields:[...(departmentIds.length?[{key:'department',label:'Projectafdeling',persist:false,options:[{value:'',label:'Alle afdelingen'},...departmentIds.map(value=>({value,label:labels.get(value)||value}))]}]:[]),{key:'detail',label:'Inhoud',persist:false,options:[{value:'tasks',label:'Projecten en taakstatussen'},{value:'summary',label:'Alleen projectoverzicht'}]},{key:'status',label:'Projectstatus',persist:false,options:[{value:'',label:'Alle statussen'},...[...new Set(records.map(row=>row.status))].map(value=>({value,label:value}))]}],renderContent:chosen=>{
+        const visible=records.filter(row=>(!chosen.department||row.departmentIds.includes(chosen.department))&&(!chosen.status||row.status===chosen.status)),indices=heads.map((_,index)=>index).filter(index=>index<4||index>=4+taskColumns.length||(chosen.detail==='tasks'&&(!chosen.department||columnDepartments[index-4].has(chosen.department))));
+        return {html:'<table><thead><tr>'+indices.map(index=>heads[index]).join('')+'</tr></thead><tbody>'+visible.map(row=>'<tr data-print-row="'+esc(row.id)+'">'+indices.map(index=>row.cells[index]).join('')+'</tr>').join('')+(visible.length?'':'<tr><td colspan="'+indices.length+'">Geen projecten binnen deze selectie.</td></tr>')+'</tbody></table>',summary:`${visible.length} projecten · ${chosen.detail==='tasks'?'met taakstatussen':'projectoverzicht'}`,subtitle:[search?`Zoekfilter: ${search}`:'',chosen.department?labels.get(chosen.department)||chosen.department:'Alle afdelingen',chosen.status||'Alle statussen'].filter(Boolean).join(' · ')};
+      }});
     });
     render();
     openGlobalSearchTarget360();

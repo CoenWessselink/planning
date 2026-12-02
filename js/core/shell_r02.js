@@ -2,7 +2,7 @@
 const CWS_Shell = (() => {
   const subtitles = {
     projecten:"Projectgegevens en uren per afdeling", gantt:"Taken, fasen, afhankelijkheden en voortgang",
-    capaciteit:"Beschikbaarheid, benodigde uren en bezetting", afdelingsplanning:"Maand, week en dag per afdeling en resource",
+    capaciteit:"Projectbudget, benodigde uren en verschil", afdelingsplanning:"Maand, week en dag per afdeling en resource",
     dashboard:"Planning, voortgang en aandachtspunten", werkvoorraad:"Werk dat nog moet worden gepland",
     resources:"Medewerkers, materieel en beschikbaarheid", conflicten:"Aandachtspunten in de actuele planning",
     mijnwerk:"Uw eigen dag- en weekplanning", rollenrechten:"Gebruikers en toegangsrechten",
@@ -51,7 +51,7 @@ const CWS_Shell = (() => {
     const localTestMode=!!(s.localTestMode||CWS.recovery?.isLocalTestMode?.());
     applyPreferences(st);
     $("rolePill").textContent=st.ui?.role || st.user?.role || "—";
-    $("deptPill").textContent=st.ui?.globalDepartment ? CWS.departments?.label?.(st.ui.globalDepartment,st) || st.ui.globalDepartment : "Alle";
+    $("deptPill").textContent=CWS.departments?.isActive?.(st.ui?.globalDepartment,st) ? CWS.departments.label(st.ui.globalDepartment,st) : "Alle";
     $("storagePill").textContent=status.text;$("storagePill").dataset.state=status.state;
     const user=CWS.getCurrentUser();
     $("userPill").textContent=user.name && user.name!=="Gebruiker" ? user.name : user.email || "Gebruiker";

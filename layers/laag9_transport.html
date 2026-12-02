@@ -1,22 +1,22 @@
 <!doctype html>
 <html lang="nl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Transportplanning</title><link rel="stylesheet" href="../css/theme.css?v=20261202-r07b">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Transportplanning</title><link rel="stylesheet" href="../css/theme.css?v=20261202-r08a">
 <style>
 body{padding:14px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.content{padding:14px}.tablewrap{overflow:auto;border:1px solid var(--border);border-radius:8px}table{width:100%;border-collapse:collapse}th,td{padding:9px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}th{background:#f8fafc;position:sticky;top:0}.conflict{background:#fef2f2;color:#991b1b}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.grid label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:600;min-width:0}.grid .input{width:100%;min-width:0}.danger{color:#b91c1c}@media(max-width:600px){.grid{grid-template-columns:1fr}}
-</style><link rel="stylesheet" href="../css/r02.css?v=20261202-r07b">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r07b">
-<script src="../js/core/company_frame.js?v=20261202-r07b"></script>
+</style><link rel="stylesheet" href="../css/r02.css?v=20261202-r08a">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r08a">
+<script src="../js/core/company_frame.js?v=20261202-r08a"></script>
 </head>
 <body class="r02-workflow"><div class="panel"><div class="panel-head"><div><strong>Transportplanning</strong><div class="smallmuted">Ritlijst, projectkoppeling en overlapcontrole</div></div><div class="toolbar"><input class="input" id="dateFilter" type="date" aria-label="Transportdatum filteren"><button class="btn" id="newTrip">Nieuwe rit</button><button class="btn" id="export">Export</button><button class="btn" id="print">Print</button></div></div><div class="content"><div class="tablewrap"><table><thead><tr><th>Datum</th><th>Tijd</th><th>Project</th><th>Voertuig</th><th>Chauffeur</th><th>Van</th><th>Naar</th><th>Rijtijd</th><th>Status</th><th></th></tr></thead><tbody id="body"></tbody></table></div><div class="smallmuted" id="count" style="margin-top:8px"></div></div></div>
 <script>(function(){
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r07b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r08a"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261202-r07b"></script>
-<script src="../js/core/interactive_planning.js?v=20261202-r07b"></script>
+<script src="../js/core/ui.js?v=20261202-r08a"></script>
+<script src="../js/core/interactive_planning.js?v=20261202-r08a"></script>
 <script>
 const $=s=>document.querySelector(s), CP=CWS_InteractivePlanning, esc=CP.esc;
 const byId=(rows,id)=>(rows || []).find(r=>r.id===id)||{};
@@ -63,6 +63,10 @@ function openTrip(id){
 }
 $("#newTrip").onclick=()=>openTrip(null);$("#dateFilter").onchange=render;
 $("#export").onclick=()=>{const st=CWS.getState();UI.downloadCSV("transport.csv",[["Datum","Start","Einde","Project","Voertuig","Chauffeur","Van","Naar","Minuten","Status","Overlap"],...visibleTrips().map(r=>[r.date,r.start,r.end,st.projects.byId[r.projectId]?.nr,byId(st.transport.vehicles,r.vehicleId).name,byId(st.transport.drivers,r.driverId).name,byId(st.transport.locations,r.fromId).name,byId(st.transport.locations,r.toId).name,r.minutes,r.status,hasConflict(r,st.transport.trips)?"Ja":"Nee"])]);};
-$("#print").onclick=()=>{const table=document.querySelector('.tablewrap table').cloneNode(true);table.querySelectorAll('tr').forEach(tr=>tr.lastElementChild?.remove());UI.printA3("Transportplanning",$("#dateFilter").value||"Alle datums",table.outerHTML);};
+$("#print").onclick=()=>{
+  const st=CWS.getState(),dateFilter=$("#dateFilter").value,trips=st.transport?.trips||[],columns=['Datum','Tijd','Project','Voertuig','Chauffeur','Van','Naar','Rijtijd','Status'].map((label,index)=>({key:String(index),label}));
+  const rows=trips.slice().sort((a,b)=>`${a.date}|${a.start}`.localeCompare(`${b.date}|${b.start}`)).map((r,index)=>{const conflict=hasConflict(r,trips);return{id:r.id||String(index),date:r.date,status:r.status,conflict,minutes:Number(r.minutes)||0,departmentIds:UI.projectDepartmentIds(st,r.projectId),values:Object.fromEntries([r.date,`${r.start} – ${r.end}`,st.projects.byId[r.projectId]?.nr||r.projectId||'—',byId(st.transport.vehicles,r.vehicleId).name||'Niet toegewezen',byId(st.transport.drivers,r.driverId).name||'Niet toegewezen',byId(st.transport.locations,r.fromId).name,byId(st.transport.locations,r.toId).name,`${Number(r.minutes)||0} min`,(conflict?'Overlap · ':'')+(r.status||'')].map((value,index)=>[String(index),value]))};});
+  UI.printTable({key:'transport',title:'Transportplanning',subtitle:dateFilter?`Huidige datum: ${dateFilter}`:'Alle datums',columns,rows,departments:CWS.departments?.list?.(st)||[],departmentLabel:'Projectafdeling',departmentHelp:'Filtert ritten op de afdelingen van het gekoppelde project.',defaults:{period:'current',start:dateFilter,end:dateFilter,status:'',conflicts:'all'},fields:[{key:'period',label:'Periode',options:[{value:'current',label:'Huidige datumfilter'},{value:'custom',label:'Eigen datumbereik'},{value:'all',label:'Alle datums'}]},{key:'start',type:'date',label:'Vanaf',visibleWhen:value=>value.period==='custom'},{key:'end',type:'date',label:'Tot en met',visibleWhen:value=>value.period==='custom'},{key:'status',label:'Ritstatus',options:[{value:'',label:'Alle statussen'},...[...new Set(rows.map(row=>row.status).filter(Boolean))].map(value=>({value,label:value}))]},{key:'conflicts',label:'Overlappingen',options:[{value:'all',label:'Alle ritten'},{value:'only',label:'Alleen ritten met overlap'}]}],validate:chosen=>{if(chosen.period==='custom'&&chosen.start&&chosen.end&&chosen.start>chosen.end)throw new Error('De einddatum ligt vóór de begindatum.');},filterRow:(row,chosen)=>{return(chosen.period!=='current'||!dateFilter||row.date===dateFilter)&&(chosen.period!=='custom'||(!chosen.start||row.date>=chosen.start)&&(!chosen.end||row.date<=chosen.end))&&(!chosen.status||row.status===chosen.status)&&(chosen.conflicts!=='only'||row.conflict);},summary:visible=>`${visible.length} ritten · ${visible.reduce((sum,row)=>sum+row.minutes,0)} minuten rijtijd · ${visible.filter(row=>row.conflict).length} met overlap`});
+};
 render();
 </script></body></html>

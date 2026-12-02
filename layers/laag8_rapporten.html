@@ -1,8 +1,8 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css?v=20261202-r07b"/><link rel="stylesheet" href="../css/r02.css?v=20261202-r07b">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r07b">
-<script src="../js/core/company_frame.js?v=20261202-r07b"></script>
+<link rel="stylesheet" href="../css/theme.css?v=20261202-r08a"/><link rel="stylesheet" href="../css/r02.css?v=20261202-r08a">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r08a">
+<script src="../js/core/company_frame.js?v=20261202-r08a"></script>
 </head>
 <body style="background:transparent" class="r02-workflow">
 <div class="panel">
@@ -86,7 +86,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r07b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r08a"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script>
@@ -106,10 +106,10 @@ var CWS = window.CWS;</script>
   c.addEventListener('click', ()=>{ q.value=''; applyFuzzy(); });
 })();
 </script>
-<script src="../js/core/permissions.js?v=20261202-r07b"></script>
-<script src="../js/core/ui.js?v=20261202-r07b"></script>
-<script src="../js/core/attention.js?v=20261202-r07b"></script>
-<script src="../js/core/interactive_planning.js?v=20261202-r07b"></script>
+<script src="../js/core/permissions.js?v=20261202-r08a"></script>
+<script src="../js/core/ui.js?v=20261202-r08a"></script>
+<script src="../js/core/attention.js?v=20261202-r08a"></script>
+<script src="../js/core/interactive_planning.js?v=20261202-r08a"></script>
 <script>
 
   function reportProjectIds(){
@@ -313,9 +313,11 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       visible.forEach(i=>{
         const p=i.projectId ? (st.projects?.byId?.[i.projectId]||{}) : null;
         const tr=document.createElement("tr");
+        tr.dataset.printDepartments=JSON.stringify(i.dept?[CWS.departments?.resolve?.(i.dept,st)||i.dept]:i.projectId?UI.projectDepartmentIds(st,i.projectId):[]);
+        tr.dataset.printSeverity=i.severity||'';
         const sev=CWS.attention.severityLabel(i.severity);
         const esc=CWS.attention.esc;
-        tr.innerHTML=`<td><strong>${esc(sev)}</strong></td><td>${p?`<strong>${esc(p.nr||i.projectId)}</strong><br><span class="smallmuted">${esc(p.name||"")}</span>`:esc(i.dept||"—")}</td><td><strong>${esc(i.title)}</strong><br><span class="smallmuted">${esc(i.message)}</span></td><td><button class="btn" type="button">${esc(i.action||"Open")}</button></td>`;
+        tr.innerHTML=`<td><strong>${esc(sev)}</strong></td><td>${p?`<strong>${esc(p.nr||i.projectId)}</strong><br><span class="smallmuted">${esc(p.name||"")}</span>`:esc(CWS.departments?.label?.(i.dept,st)||'Zonder afdeling')}</td><td><strong>${esc(i.title)}</strong><br><span class="smallmuted">${esc(i.message)}</span></td><td><button class="btn" type="button">${esc(i.action||"Open")}</button></td>`;
         tr.querySelector('button').addEventListener('click',()=>{
           if(i.projectId){
             const target={module:i.module||'gantt',projectId:i.projectId,taskId:i.taskId||'',source:'report',openedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+120000).toISOString()};
@@ -328,7 +330,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       });
     } else if(t.id==="dept_load"){
 
-      setHeads("Afdeling","Capaciteit (h)","Ingepland (h)","Benutting");
+      setHeads("Afdeling","Personeelscapaciteit (h)","Ingepland (h)","Benutting");
       const byDept = (function(){
         const out={},model=window.CWS_CapacityModel||window.parent?.CWS_CapacityModel;
         if(!model) throw new Error("Het gedeelde capaciteitsmodel is nog niet beschikbaar.");
@@ -349,12 +351,13 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
         });
         return out;
       })();
-      const rows = Object.entries(byDept).sort((a,b)=> (b[1].planned/b[1].cap||0)-(a[1].planned/a[1].cap||0));
+      const rows = Object.entries(byDept).filter(([dept,value])=>dept||value.planned||value.cap).sort((a,b)=> (b[1].planned/b[1].cap||0)-(a[1].planned/a[1].cap||0));
       if(!rows.length) emptyRow(4,"Geen afdeling-data.");
       rows.forEach(([dept,v])=>{
         const cap=v.cap||0, planned=v.planned||0;
         const pct = cap ? Math.round((planned/cap)*100) : 0;
         const tr=document.createElement("tr");
+        tr.dataset.printDepartments=JSON.stringify([dept]);
         [CWS.departments?.label?.(dept,st)||dept,cap.toFixed(1),planned.toFixed(1),cap?`${pct}%`:planned>0?"Geen capaciteit":"0%"].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
         tbody.appendChild(tr);
       });
@@ -365,6 +368,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       if(!rows.length) emptyRow();
       rows.forEach(([id,hours])=>{
         const r=resources[id] || {}, tr=document.createElement("tr");
+        tr.dataset.printDepartments=JSON.stringify([CWS.departments?.resolve?.(r.dept,st)||r.dept||'Onbekend']);
         [r.name || id,CWS.departments?.label?.(r.dept,st)||r.dept||"Onbekend",hours,scope === "week" ? weekKey() : "Alle weken"].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
         tbody.appendChild(tr);
       });
@@ -376,6 +380,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
         const needed = CWS.attention.projectNeededHours(st,id);
         const planned = aggP[id]||0;
         const tr=document.createElement("tr");
+        tr.dataset.printDepartments=JSON.stringify(UI.projectDepartmentIds(st,id));
         [String(p.nr||id)+' · '+String(p.name||''),p.status||'In te plannen',needed.toFixed(1),planned.toFixed(1)].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.appendChild(td);});
         tbody.appendChild(tr);
       });
@@ -385,6 +390,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       ids.forEach(id=>{
         const p=proj[id]||{};
         const tr=document.createElement("tr");
+        tr.dataset.printDepartments=JSON.stringify(UI.projectDepartmentIds(st,id));
         const td1=document.createElement("td"),number=document.createElement('div'),name=document.createElement('div');
         number.style.fontWeight='900';number.textContent=p.nr||id;name.className='smallmuted';name.textContent=p.name||'';td1.append(number,name);
         const td2=document.createElement("td"); td2.textContent = p.client||"—";
@@ -404,9 +410,17 @@ document.getElementById("title").textContent = t.title;
   document.getElementById("runBtn").addEventListener("click", run);
   document.getElementById("printBtn").addEventListener("click", ()=>{
     const title = document.getElementById("title").textContent || "Rapport";
-    const meta = document.getElementById("meta").textContent || "";
-    const tableHtml = document.querySelector("#previewRows")?.closest("table")?.outerHTML || "";
-    UI.printA3(title, meta, tableHtml);
+    const meta = [document.getElementById('scope').value==='week'?weekKey():'Alle weken',document.getElementById('status').value,`Scenario ${document.getElementById('scenarioSel').value||'Live'}`,document.getElementById('q').value?`Projectfilter: ${document.getElementById('q').value}`:'',document.getElementById('fuzzyQ').value?`Tekstfilter: ${document.getElementById('fuzzyQ').value}`:''].filter(Boolean).join(' · ');
+    const table=document.querySelector('#previewRows').closest('table'),template=active().id,st=CWS.getState(),columns=[...table.querySelectorAll('thead th')].map((th,index)=>({key:String(index),label:th.textContent,visible:th.style.display!=='none'})).filter(column=>column.visible);
+    const rows=[...table.tBodies[0].rows].filter(row=>!row.hidden&&row.style.display!=='none'&&row.cells[0]?.colSpan===1).map((row,index)=>({id:String(index),departmentIds:JSON.parse(row.dataset.printDepartments||'[]'),severity:row.dataset.printSeverity||'',values:Object.fromEntries([...row.cells].map((cell,index)=>[String(index),cell.innerText||cell.textContent||'']))}));
+    const format=value=>Number(value||0).toLocaleString('nl-NL',{maximumFractionDigits:2});
+    UI.printTable({key:'reports-'+template,title,subtitle:meta,columns,rows,departments:CWS.departments?.list?.(st)||[],departmentLabel:['attention','dept_load','res_load'].includes(template)?'Afdeling':'Projectafdeling',departmentHelp:['attention','dept_load','res_load'].includes(template)?'De huidige rapportfilters, periode en het scenario blijven behouden.':'Toont projecten met taken of uren in de afdeling. Rapporturen blijven de uren van het hele project.',summary:visible=>{
+      const total=key=>visible.reduce((sum,row)=>sum+(Number(row.values[key])||0),0);
+      if(template==='dept_load')return `${visible.length} afdelingen · ${format(total('1'))} uur personeelscapaciteit · ${format(total('2'))} uur ingepland · ${format(total('1')-total('2'))} uur verschil`;
+      if(template==='attention')return `${visible.length} aandachtspunten · ${visible.filter(row=>row.severity==='red').length} rood · ${visible.filter(row=>row.severity==='orange').length} oranje`;
+      if(template==='res_load')return `${visible.length} resources · ${format(total('2'))} uur ingepland`;
+      return `${visible.length} projecten · ${format(total('3'))} uur ingepland in de geselecteerde projecten`;
+    }});
   });
 
   document.getElementById("exportBtn").addEventListener("click", ()=>{

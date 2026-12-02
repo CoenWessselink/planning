@@ -5,7 +5,7 @@
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261202-r07b";
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261202-r08a";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#ce2525","#00b050","#b57a28"];
@@ -37,7 +37,7 @@
   function daysBetween(start,end){const a=date(start),b=date(end);return a&&b?Math.round((b-a)/86400000):0;}
   function isoWeek(value){const d=date(value),weekday=d.getUTCDay()||7,x=new Date(d);x.setUTCDate(d.getUTCDate()+4-weekday);return Math.ceil((((x-new Date(Date.UTC(x.getUTCFullYear(),0,1)))/86400000)+1)/7);}
   function isoWeekYear(value){const d=date(value);d.setUTCDate(d.getUTCDate()+4-(d.getUTCDay()||7));return d.getUTCFullYear();}
-  function isSummary(row){return /summary|phase|fase/i.test(row?.type||row?.kind||"")||row?.summary===true;}
+  function isSummary(row){return /summary|phase|fase/i.test(row?.type||row?.kind||"")||row?.summary===true||row?.printContextOnly===true;}
   function isNonWork(data,day){
     if(Array.isArray(data.nonWorkingDates))return data.nonWorkingDates.includes(day);
     const d=date(day),wd=d?.getUTCDay()||7,cal=data?.calendar||{};
@@ -51,6 +51,11 @@
   }
   function colorFor(row,index){const direct=clean(row?.color);return /^#[0-9a-f]{3,8}$/i.test(direct)?direct:PALETTE[index%PALETTE.length];}
   function discipline(row){return clean(row?.bouwkundig||row?.discipline||row?.department||row?.dept||row?.afdeling)||"-";}
+  function visibleDepartment(row){
+    const api=getCws(),raw=clean(row?.department??row?.afdeling??row?.raw?.department??row?.dept),state=api?.getState?.();
+    if(api?.departments?.resolve)return api.departments.resolve(raw,state)?api.departments.label(raw,state):"Zonder afdeling";
+    return discipline(row);
+  }
   function projectTitle(project){return clean(project?.name||project?.title||project?.omschrijving||project?.description)||"Project";}
   function projectClient(project){return clean(project?.client||project?.customer||project?.opdrachtgever||project?.klant)||"-";}
   function safeFilePart(value){return clean(value).normalize("NFKD").replace(/[\/:*?"<>|]+/g,"-").slice(0,80)||"planning";}
@@ -136,12 +141,15 @@
 
   function prepareModel(options={}){
     const src=window.CWS_GANTT_PRINT_SOURCE?.getBwsPrintModel?.(options)||{project:{name:"Project"},rows:[]};
+    return prepareSourceModel(src,companyBranding().id);
+  }
+  function prepareSourceModel(src,printCompanyId){
     const rows=(src.rows||[]).map((row,index)=>{
         const schedule=src.schedules?.[row.id]||{};
         let start=iso(row.start||schedule.start),end=iso(row.end||schedule.end);
         if(start&&end&&daysBetween(start,end)<0)[start,end]=[end,start];
         const rawDuration=row.milestone?0:row.workdays||row.duration||schedule.workdays||"";
-        return {...row,no:row.no||index+1,name:clean(row.name||row.title||row.id),start,end,resource:clean(row.resource||row.resourceName||row.resourceId)||"-",dept:discipline(row),color:colorFor(row,index),durationText:row.milestone?"0 d":clean(row.durationText)||(rawDuration?`${rawDuration} d`:"-"),labels:row.labels&&typeof row.labels==="object"?{before:clean(row.labels.before),inside:clean(row.labels.inside),after:clean(row.labels.after)}:{before:"",inside:"",after:""}};
+        return {...row,no:row.no||index+1,name:clean(row.name||row.title||row.id),start,end,resource:clean(row.resource||row.resourceName||row.resourceId)||"-",dept:visibleDepartment(row),color:colorFor(row,index),durationText:row.milestone?"0 d":clean(row.durationText)||(rawDuration?`${rawDuration} d`:"-"),labels:row.labels&&typeof row.labels==="object"?{before:clean(row.labels.before),inside:clean(row.labels.inside),after:clean(row.labels.after)}:{before:"",inside:"",after:""}};
       });
     for(let index=rows.length-1;index>=0;index--){
       if(!isSummary(rows[index]))continue;
@@ -160,7 +168,44 @@
     const api=getCws(),current=api?.getState?.(),calendar=src.calendar||current?.settings?.calendar||{};
     const preferences=src.preferences||{ganttHighlightWeekends:current?.settings?.preferences?.ganttHighlightWeekends!==false};
     const nonWorkingDates=Array.isArray(src.nonWorkingDates)?src.nonWorkingDates:api?.calendar?.isNonWorkingDate&&current?days.filter(day=>api.calendar.isNonWorkingDate({...current,settings:{...current.settings,calendar}},day)):undefined;
-    return {...src,revision:src.revision||src.meta?.revision||null,printCompanyId:companyBranding().id,rows,calendar,preferences,nonWorkingDates,range:{start:first,end:days.at(-1)||last,days}};
+    return {...src,revision:src.revision||src.meta?.revision||null,printCompanyId,rows,calendar,preferences,nonWorkingDates,range:{start:first,end:days.at(-1)||last,days}};
+  }
+
+  function printDepartmentChoices(model){
+    const api=getCws(),state=api?.getState?.(),departments=api?.departments,known=new Map(),rowKeys=new Map();
+    const canonical=value=>String(departments?.resolve?departments.resolve(value,state)||"":clean(value));
+    for(const row of model.rows){
+      const raw=clean(row.department??row.afdeling??row.raw?.department??row.dept),resolved=raw&&raw!=="-"?canonical(raw):"",key=resolved||"__unassigned__";
+      rowKeys.set(String(row.id),key);
+      if(isSummary(row))continue;
+      if(!known.has(key))known.set(key,{value:key,label:resolved?(departments?.label?.(raw,state)||raw):"Zonder afdeling"});
+    }
+    const current=canonical(model.meta?.filters?.department||"");
+    return {options:[{value:"",label:"Alle afdelingen"},...Array.from(known.values()).sort((a,b)=>a.label.localeCompare(b.label,"nl"))],rowKeys,current:known.has(current)?current:""};
+  }
+
+  function selectPrintModel(snapshot,choices,options={}){
+    const department=String(options.department||""),filters=snapshot.meta?.filters||{},scope=options.scope==="all"?"all":"current";
+    if(!choices.options.some(option=>option.value===department))throw new Error("Kies een afdeling uit deze projectplanning.");
+    const resource=scope==="current"?String(filters.resource||""):"",search=scope==="current"?clean(filters.search).toLowerCase():"";
+    const departmentLabel=choices.options.find(option=>option.value===department).label;
+    let rows=snapshot.rows;
+    if(department||resource||search){
+      const selected=new Set(rows.filter(row=>!isSummary(row)&&(!department||choices.rowKeys.get(String(row.id))===department)&&(!resource||String(row.resourceId||"")===resource)&&(!search||[row.id,row.name,row.department].join(" ").toLowerCase().includes(search))).map(row=>String(row.id)));
+      const keep=new Set(selected),byId=new Map(rows.map(row=>[String(row.id),row])),ancestors=[];
+      for(const row of rows){
+        while(ancestors.length&&Number(ancestors.at(-1).level||0)>=Number(row.level||0))ancestors.pop();
+        if(selected.has(String(row.id))){
+          ancestors.forEach(parent=>keep.add(String(parent.id)));
+          const visited=new Set();let parent=byId.get(String(row.parent||""));
+          while(parent&&!visited.has(String(parent.id))){visited.add(String(parent.id));keep.add(String(parent.id));parent=byId.get(String(parent.parent||""));}
+        }
+        ancestors.push(row);
+      }
+      rows=rows.filter(row=>keep.has(String(row.id))).map(row=>selected.has(String(row.id))||isSummary(row)?row:{...row,printContextOnly:true});
+    }
+    const ids=new Set(rows.map(row=>String(row.id))),dependencies=(snapshot.dependencies||[]).filter(dep=>ids.has(String(dep.from))&&ids.has(String(dep.to)));
+    return prepareSourceModel({...snapshot,rows,dependencies,meta:{...snapshot.meta,printSelection:{department,departmentLabel,scope,resource,search}}},snapshot.printCompanyId);
   }
 
   const text=(x,y,value,size=2,weight=700,anchor="middle",extra="")=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" dominant-baseline="middle" font-family="Arial,Helvetica,sans-serif" ${extra}>${esc(value)}</text>`;
@@ -265,6 +310,7 @@
     out+=text(W/2,m+7.5,readable?fitPrintLabel(projectTitle(data.project),244,font(3.3),900).value:shorten(projectTitle(data.project),80),font(3.3),900)+text(W/2,m+13,readable?fitPrintLabel(`Opdrachtg.: ${projectClient(data.project)}`,244,font(2.15),800).value:`Opdrachtg.: ${shorten(projectClient(data.project),55)}`,font(2.15),800)+text(W/2,m+18,`Bouwplanning ${nl(data.range.start)} t/m ${nl(data.range.end)} · ${versionLabel}`,font(1.65),700);
     if(data.pageCount>1)out+=text(W-m-3,m+22,`Blad ${data.pageNumber} / ${data.pageCount} · regels ${data.rowStart+1}–${data.rowStart+data.rows.length} van ${data.totalRows}`,font(1.4),700,"end");
     out+=rect(m,calendarY,leftW,calendarH)+calendarSvg(data,chartX,calendarY,chartW);cols.forEach((w,index)=>out+=rect(colX[index],calendarY,w,calendarH));
+    if(data.meta?.printSelection){const selection=data.meta.printSelection;out+=text(m+leftW/2,calendarY+6,fitPrintLabel(selection.departmentLabel,leftW-4,font(2.5),800).value,font(2.5),800,"middle",`data-print-department="${esc(selection.department)}"`);if(selection.resource||selection.search)out+=text(m+leftW/2,calendarY+12,"Huidige resource- en zoekfilters",font(2.5),600);}
     [[m+5,"Regel"],[m+35,"Naam"],[m+74,"Bouwkundig"],[m+108.5,"Resource"],[m+135.5,"Dagen"]].forEach((item,index)=>out+=text(item[0],calendarY+calendarH-(readable?font(2.5):1.8),readable?fitPrintLabel(item[1],cols[index]-.8,font(1.5),900).value:item[1],font(1.5),900,"middle",'data-print-header="1"'));
     for(let index=0;index<visibleRows;index++){
       const row=data.rows[index],y=bodyY+index*rowH,fill=row&&isSummary(row)?"#63cfc9":index%2?"#f0f0f0":"#fff";cols.forEach((w,col)=>out+=rect(colX[col],y,w,rowH,fill,"#555",rowStroke));
@@ -362,47 +408,36 @@
 
   async function showPrintPreview(){
     const helper=window.CWS_UI||window.UI;
-    if(!helper?.openPrintPreview)return printCurrentProject();
-    const initial=prepareModel(),wholeProject=prepareModel({scope:"all"}),version=initial.revision?`Revisie ${initial.revision.revNo||""}`:initial.meta?.generatedFromPreview?"Voorbeeld · nog niet opgeslagen":"Live planning";
-    const scale=PRINT_SCALES.includes(initial.meta?.zoom)?initial.meta.zoom:"week";
+    if(!helper?.openPrintPreview)throw new Error("Afdrukvoorbeeld is nog niet beschikbaar. Vernieuw de pagina en probeer opnieuw.");
+    const menu=document.getElementById("ganttContextMenu");menu?.classList?.remove("show");menu?.setAttribute?.("aria-hidden","true");
+    const snapshot=prepareModel({scope:"all"}),choices=printDepartmentChoices(snapshot),version=snapshot.revision?`Revisie ${snapshot.revision.revNo||""}`:snapshot.meta?.generatedFromPreview?"Voorbeeld · nog niet opgeslagen":"Live planning";
+    const scale=PRINT_SCALES.includes(snapshot.meta?.zoom)?snapshot.meta.zoom:"week";
+    const describe=data=>`${projectTitle(data.project)} · ${version} · ${data.meta.printSelection.departmentLabel} · ${data.meta.printSelection.scope==="all"?"Alle projectregels":"Huidige resource- en zoekfilters"}. Eén pagina met precies 14 kalenderdagen vóór en ná de inbegrepen taken.`;
+    const defaults={scope:"current",department:choices.current,paper:"A3",layout:"single",scale};
     resetLegacyPagePreference();
     return helper.openPrintPreview({
-      key:"gantt",title:"Gantt · afdrukken",description:`${projectTitle(initial.project)} · ${version}. De planning past op één pagina, met precies 14 kalenderdagen vóór en ná de taken.`,outputId:"cwsGanttPrintFrame",
-      defaults:{scope:"current",paper:"A3",layout:"single",scale},
+      key:"gantt",title:"Gantt · afdrukken",description:describe(selectPrintModel(snapshot,choices,defaults)),outputId:"cwsGanttPrintFrame",
+      defaults,
       fields:[
-        {key:"scope",label:"Inhoud",persist:false,options:[{value:"current",label:"Huidige afdelings- en resourcefilters"},{value:"all",label:"Hele projectplanning"}]},
-        {key:"paper",label:"Papier · liggend",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
-        {key:"layout",label:"Verdeling",persist:false,options:[{value:"single",label:"Altijd één pagina"}]},
+        {key:"department",label:"Afdeling",persist:false,options:choices.options,help:"Kies alle afdelingen of de taken van één afdeling. Bijbehorende fasen blijven zichtbaar."},
+        {key:"scope",label:"Projectregels",persist:false,options:[{value:"current",label:"Huidige resource- en zoekfilters"},{value:"all",label:"Alle projectregels"}],help:"De afdelingskeuze blijft bij beide opties gelden."},
+        {key:"paper",label:"Papier · liggend",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value})),help:"De planning blijft op één pagina. Kies groter papier voor meer leesruimte."},
+        {key:"layout",label:"Verdeling",persist:false,options:[{value:"single",label:"Altijd één pagina"}],help:"Het bereik volgt automatisch de inbegrepen taken, met 14 kalenderdagen vóór en ná."},
         {key:"scale",label:"Tijdschaal",options:[{value:"day",label:"Dag"},{value:"week",label:"Week"},{value:"month",label:"Maand"}]}
       ],
       render:async options=>{
-        const data=options.scope==="all"?wholeProject:initial,logo=await resolveLogoDataUrl(data),html=buildHtml(data,logo,options);
+        const data=selectPrintModel(snapshot,choices,options);
+        if(!data.rows.some(row=>!isSummary(row)))throw new Error("Geen taken binnen deze afdeling en filters. Kies een andere afdeling of alle projectregels.");
+        const logo=await resolveLogoDataUrl(data),html=buildHtml(data,logo,options);
         window.__CWS_BWS_PRINT_LAST_HTML__=html;window.__CWS_BWS_PRINT_LAST_MODEL__=data;window.__CWS_BWS_PRINT_LAST_FILENAME__=fileName(data);
-        return {html,summary:`${data.rows.length} regels · 1 planningsblad · ${options.paper} liggend · ${nl(data.range.start)} t/m ${nl(data.range.end)}`};
+        return {html,description:describe(data),summary:`${data.rows.length} regels · 1 planningsblad · ${options.paper} liggend · ${nl(data.range.start)} t/m ${nl(data.range.end)} · ${data.meta.printSelection.departmentLabel}`};
       }
     });
   }
 
-  async function waitForPrintAssets(doc){
-    const images=Array.from(doc.images||[]);
-    await Promise.all(images.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.addEventListener("load",resolve,{once:true});img.addEventListener("error",resolve,{once:true});setTimeout(resolve,1200);})));
-    await Promise.all(images.map(img=>typeof img.decode==="function"?img.decode().catch(()=>{}):Promise.resolve()));
-  }
-
-  async function printCurrentProject(){
-    if(!isGanttDocument())return false;
-    const data=prepareModel(),filename=fileName(data),logoDataUrl=await resolveLogoDataUrl(data),html=buildHtml(data,logoDataUrl);
-    window.__CWS_BWS_PRINT_LAST_HTML__=html;window.__CWS_BWS_PRINT_LAST_MODEL__=data;window.__CWS_BWS_PRINT_LAST_FILENAME__=filename;
-    let frame=document.getElementById("cwsGanttPrintFrame");
-    if(!frame){frame=document.createElement("iframe");frame.id="cwsGanttPrintFrame";frame.title="Gantt A3 afdruk";frame.setAttribute("aria-hidden","true");frame.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none";document.body.appendChild(frame);}
-    const doc=frame.contentDocument,win=frame.contentWindow;if(!doc||!win)return false;
-    doc.open();doc.write(html);doc.close();await waitForPrintAssets(doc);
-    const oldTitle=document.title;let parentTitle=null;try{parentTitle=window.parent&&window.parent!==window?window.parent.document.title:null;}catch(_){ }
-    document.title=filename;doc.title=filename;try{if(window.parent?.document)window.parent.document.title=filename;}catch(_){ }
-    win.focus();win.print();
-    setTimeout(()=>{document.title=oldTitle;try{if(parentTitle!=null&&window.parent?.document)window.parent.document.title=parentTitle;}catch(_){ }},300000);
-    return true;
-  }
+  // Keep the historical API name, but every active entry first opens the same
+  // settings/preview dialog. Only its confirmation may call native printing.
+  async function printCurrentProject(){return showPrintPreview();}
 
   function install(){
     if(!isGanttDocument())return false;

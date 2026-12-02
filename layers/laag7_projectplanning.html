@@ -2,16 +2,16 @@
 <html lang="nl">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Projectplanning</title><link rel="stylesheet" href="../css/theme.css?v=20261202-r07b">
+  <title>Projectplanning</title><link rel="stylesheet" href="../css/theme.css?v=20261202-r08a">
   <style>
     body{padding:14px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.content{padding:14px}
     .tablewrap{overflow:auto;border:1px solid var(--border);border-radius:8px}table{width:100%;border-collapse:collapse}
     th,td{padding:9px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}th{position:sticky;top:0;background:#f8fafc}
     td[contenteditable=true]:focus{outline:2px solid #2f6fbd;background:#eff6ff}.danger{color:#b91c1c}
   </style>
-<link rel="stylesheet" href="../css/r02.css?v=20261202-r07b">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r07b">
-<script src="../js/core/company_frame.js?v=20261202-r07b"></script>
+<link rel="stylesheet" href="../css/r02.css?v=20261202-r08a">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r08a">
+<script src="../js/core/company_frame.js?v=20261202-r08a"></script>
 </head>
 <body class="r02-workflow">
   <div class="panel">
@@ -29,11 +29,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r07b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r08a"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261202-r07b"></script>
-<script src="../js/core/interactive_planning.js?v=20261202-r07b"></script>
+<script src="../js/core/ui.js?v=20261202-r08a"></script>
+<script src="../js/core/interactive_planning.js?v=20261202-r08a"></script>
   <script>
     const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
     const canEdit=()=>CWS_InteractivePlanning.canEditGeneral();
@@ -74,9 +74,9 @@ var CWS = window.CWS;</script>
     $("#undo").addEventListener("click",()=>{CWS.undo();render();});$("#redo").addEventListener("click",()=>{CWS.redo();render();});
     $("#export").addEventListener("click",()=>{const st=CWS.getState(),rows=st.projectPlanning?.byWeek?.[wk()]||[];UI.downloadCSV(`projectplanning-${wk()}.csv`,[["Project","Projectnaam","Opdrachtgever","Eigenaar","Prioriteit","Status","Notitie"],...rows.map(r=>{const p=st.projects.byId[r.projectId]||{};return [p.nr,p.name,p.client,r.owner,r.priority,p.status,r.note];})]);});
     $("#print").addEventListener("click",()=>{
-      const st=CWS.getState(),rows=st.projectPlanning?.byWeek?.[wk()]||[];
-      const html='<table><thead><tr>'+["Project","Opdrachtgever","Eigenaar","Prioriteit","Status","Notitie"].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>{const p=st.projects.byId[r.projectId]||{};return '<tr>'+[[p.nr,p.name].filter(Boolean).join(' · '),p.client,r.owner,r.priority,p.status,r.note].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>';}).join('')+'</tbody></table>';
-      UI.printA3(`Projectplanning ${wk()}`,"CWS Planning",html);
+      const st=CWS.getState(),week=wk(),weeks=[...new Set([week,...Object.keys(st.projectPlanning?.byWeek||{})])].sort(),columns=['Project','Opdrachtgever','Eigenaar','Prioriteit','Status','Notitie'].map((label,index)=>({key:String(index),label}));
+      const rows=Object.entries(st.projectPlanning?.byWeek||{}).flatMap(([sourceWeek,list])=>list.map((r,index)=>{const p=st.projects.byId[r.projectId]||{},status=CWS.projectStatus?.statusFor?.(st,r.projectId)||p.status||'In te plannen';return{id:`${sourceWeek}:${r.id||index}`,week:sourceWeek,status,departmentIds:UI.projectDepartmentIds(st,r.projectId),values:Object.fromEntries([[p.nr,p.name].filter(Boolean).join(' · '),p.client,r.owner,r.priority,status,r.note].map((value,index)=>[String(index),value]))};}));
+      UI.printTable({key:'projectplanning',title:'Projectplanning',subtitle:`Geopend vanuit ${week}`,columns,rows,departments:CWS.departments?.list?.(st)||[],departmentLabel:'Projectafdeling',departmentHelp:'Projecten met uren of taken in de gekozen afdeling.',defaults:{week,status:''},fields:[{key:'week',label:'Planningsweek',options:weeks.map(value=>({value,label:value}))},{key:'status',label:'Projectstatus',options:[{value:'',label:'Alle statussen'},...[...new Set(rows.map(row=>row.status))].map(value=>({value,label:value}))]}],filterRow:(row,chosen)=>row.week===chosen.week&&(!chosen.status||row.status===chosen.status),summary:(visible,chosen)=>`${chosen.week} · ${visible.length} projectregels`});
     });
     render();
   </script>

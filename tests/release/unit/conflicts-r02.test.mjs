@@ -8,7 +8,7 @@ class FixedDate extends Date {
   constructor(...args){ super(...(args.length?args:['2026-12-01T10:00:00Z'])); }
   static now(){ return Date.parse('2026-12-01T10:00:00Z'); }
 }
-const context=vm.createContext({window:{CWS:{getState:()=>live,storageStatus:{mode:'api',unsynced:false},getCurrentUser:()=>({role:'admin'}),hasPermission:()=>true,departments:{list:()=>[{id:'D',name:'Steel'}]}}},document:{addEventListener(){}},console,Date:FixedDate,Map,Set,Math,URL,structuredClone});
+const context=vm.createContext({window:{CWS:{getState:()=>live,storageStatus:{mode:'api',unsynced:false},getCurrentUser:()=>({role:'admin'}),hasPermission:()=>true,departments:{list:(st=live)=>st.settings.tables.departments.filter(row=>row.active!==false)}}},document:{addEventListener(){}},console,Date:FixedDate,Map,Set,Math,URL,structuredClone});
 for(const file of ['capacity-r02-model.js','interactive_planning.js'])vm.runInContext(fs.readFileSync(new URL('../../../js/core/'+file,import.meta.url),'utf8'),context);
 const CP=context.window.CWS_InteractivePlanning,M=context.window.CWS_CapacityModel;
 const plain=x=>JSON.parse(JSON.stringify(x));
@@ -76,7 +76,7 @@ test('unplanned hours follow actual budgets, keep departments canonical and do n
   const st=fixture();st.planningAssignments=[assignment('a',{hours:4,endTime:'12:00'})];
   st.projects.order.push('P2');st.projects.byId.P2={id:'P2',name:'Tweede',status:'Ingepland'};
   st.projects.deptHours=[{id:'same',projectId:'P',deptId:'D',hours:10},{id:'same',projectId:'P',deptId:'D',hours:10},{id:'same',projectId:'P2',deptId:'D',hours:7}];
-  const result=type(st,'UNSCHEDULED_HOURS');assert.equal(result.length,2);assert.equal(result.find(c=>c.projectId==='P').unplannedHours,6);assert.equal(result.find(c=>c.projectId==='P2').unplannedHours,7);assert.equal(result[0].departmentId,'Steel');
+  const result=type(st,'UNSCHEDULED_HOURS');assert.equal(result.length,2);assert.equal(result.find(c=>c.projectId==='P').unplannedHours,6);assert.equal(result.find(c=>c.projectId==='P2').unplannedHours,7);assert.equal(result[0].departmentId,'D');
   st.projects.byId.P2.status='Gereed';assert.equal(type(st,'UNSCHEDULED_HOURS').length,1);
 });
 
@@ -99,7 +99,7 @@ test('one conflict calculation reuses department aliases across dates and reread
     assignment('steel_'+date,{date,departmentId:'D',hours:10}),
     assignment('assembly_'+date,{date,departmentId:'Assembly',employeeIds:['R2'],hours:10})
   ]);
-  const expected=days.flatMap(date=>[['Steel',8],['Assembly',6]].map(([departmentId,availableHours])=>({
+  const expected=days.flatMap(date=>[['D',8],['A',6]].map(([departmentId,availableHours])=>({
     type:'OVER_CAPACITY',projectId:'',task:'Capaciteit',departmentId,date,severity:'Hoog',
     cause:`10u gepland / ${availableHours}u beschikbaar`,suggestion:'Open capaciteit en bekijk welke taken kunnen verschuiven.',
     assignmentId:'',taskId:'',plannedHours:10,availableHours
@@ -110,7 +110,22 @@ test('one conflict calculation reuses department aliases across dates and reread
     assert.deepEqual(plain(CP.conflicts(st)),expected);
     assert.equal(departmentReads,1,'date/department demand buckets must share the same alias derivation');
     st.capacity={availabilityOverrides:{Steel:{'2026-12-01':{hours:12}}}};
-    assert.deepEqual(plain(CP.conflicts(st)),expected.filter(item=>item.date!=='2026-12-01'||item.departmentId!=='Steel'));
+    assert.deepEqual(plain(CP.conflicts(st)),expected.filter(item=>item.date!=='2026-12-01'||item.departmentId!=='D'));
     assert.equal(departmentReads,2,'a fresh calculation must read current department state again');
   }finally{M.departments=original;}
+});
+
+test('historical department demand and staffing share one neutral group without losing hours or recreating a department',()=>{
+  const st=fixture();
+  st.settings.deletedDepartments=[{id:'OLD',name:'Retired',code:'OLD-CODE'}];
+  st.settings.tables.employees.push({id:'R2',name:'Former department employee',dept:'OLD',active:true,daily:6},{id:'R3',name:'Unknown department employee',dept:'Unknown',active:true,daily:2},{id:'R4',name:'Unassigned employee',dept:'',active:true,daily:1});
+  st.planningAssignments=[assignment('old-id',{departmentId:'OLD',hours:4,employeeIds:['R2']}),assignment('old-name',{departmentId:'Retired',hours:3,employeeIds:['R2']}),assignment('unknown',{departmentId:'Unknown',hours:5,employeeIds:['R3']})];
+  st.projects.deptHours=[{id:'old-id',projectId:'P',deptId:'OLD',hours:8},{id:'old-name',projectId:'P',deptId:'Retired',hours:4},{id:'unknown',projectId:'P',deptId:'Unknown',hours:3}];
+  const before=JSON.stringify(st),capacity=M.build(st,{mode:'day',anchor:'2026-12-01',status:'Alle'}),result=plain(CP.conflicts(st)),over=result.filter(c=>c.type==='OVER_CAPACITY'),unplanned=result.filter(c=>c.type==='UNSCHEDULED_HOURS');
+  assert.equal(over.length,1);assert.equal(over[0].departmentId,M.UNASSIGNED);assert.equal(over[0].plannedHours,12);assert.equal(over[0].availableHours,9);
+  assert.equal(over[0].availableHours,capacity.supply.get(M.UNASSIGNED)[0]);assert.equal(over[0].plannedHours,capacity.demand(null,M.UNASSIGNED)[0]);
+  assert.equal(unplanned.length,1);assert.equal(unplanned[0].departmentId,M.UNASSIGNED);assert.equal(unplanned[0].unplannedHours,3);
+  assert.equal(CP.departmentLabel(over[0].departmentId,st),'Zonder afdeling');assert.deepEqual(plain(CP.reportDepartments(st)),['D']);assert.equal(JSON.stringify(st),before);
+  st.capacity={availabilityOverrides:{OLD:{'2026-12-01':{hours:4}}}};
+  const changed=type(st,'OVER_CAPACITY');assert.equal(changed.length,1);assert.equal(changed[0].availableHours,7);assert.equal(changed[0].plannedHours,12);
 });

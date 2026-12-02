@@ -10,12 +10,7 @@ window.CWS = window.CWS || {};
   function duration(start,end){ return Math.max(1, dayDiff(start,end)+1 || 1); }
   function projectList(st){ return (st.projects?.order||[]).map(id=>st.projects?.byId?.[id]).filter(Boolean); }
   function deptList(st){
-    const set = new Set();
-    (st.departments?.order||[]).forEach(id=>set.add(st.departments?.byId?.[id]?.name || id));
-    (st.settings?.tables?.departments||[]).forEach(d=>set.add(d.name||d.afdeling||d.code));
-    Object.values(st.gantt?.hoursByDay||{}).forEach(byDept=>Object.keys(byDept||{}).forEach(d=>set.add(d)));
-    (st.resources?.order||[]).forEach(id=>{ const d=st.resources?.byId?.[id]?.dept; if(d) set.add(d); });
-    return [...set].filter(Boolean).sort((a,b)=>String(a).localeCompare(String(b),'nl'));
+    return (window.CWS?.departments?.list?.(st)||[]).map(row=>row.name).sort((a,b)=>a.localeCompare(b,'nl'));
   }
   function taskItems(st, projectId){
     const model = st.ganttV2?.byProject?.[projectId] || {rows:[], sched:{}};
@@ -80,7 +75,7 @@ window.CWS = window.CWS || {};
       const lastTs=s.latestFeedbackAt||p.statusUpdatedAt||"";
       if(s.status!=='Gereed' && s.tasks.length && lastTs){ const age=dayDiff(lastTs.slice(0,10), todayIso()); if(age>7) items.push({severity:'orange',type:'stale_feedback',projectId:p.id,title:'Terugkoppeling ouder dan 7 dagen',message:`${p.nr||p.id} heeft al ${age} dagen geen recente terugkoppeling.`,module:'projectoverzicht',action:'Open voortgang'}); }
     });
-    Object.entries(demand).forEach(([wk,byDept])=>Object.entries(byDept||{}).forEach(([dept,needed])=>{ const available=defaultAvailableWeek(st,dept,wk); if(needed>available) items.push({severity:'red',type:'capacity_shortage',dept,week:wk,title:'Capaciteitstekort',message:`${dept} ${wk}: benodigd ${needed} u / beschikbaar ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); else if(available && needed>available*.85) items.push({severity:'orange',type:'capacity_warn',dept,week:wk,title:'Capaciteit bijna vol',message:`${dept} ${wk}: ${needed} u van ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); }));
+    Object.entries(demand).forEach(([wk,byDept])=>Object.entries(byDept||{}).forEach(([dept,needed])=>{ const available=defaultAvailableWeek(st,dept,wk),label=window.CWS?.departments?.label?.(dept,st)||'Zonder afdeling'; if(needed>available) items.push({severity:'red',type:'capacity_shortage',dept,week:wk,title:'Tekort personeelscapaciteit',message:`${label} ${wk}: benodigd ${needed} u / personeelscapaciteit ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); else if(available && needed>available*.85) items.push({severity:'orange',type:'capacity_warn',dept,week:wk,title:'Personeelscapaciteit bijna vol',message:`${label} ${wk}: ${needed} u van ${available} u.`,module:'capaciteit',action:'Open Capaciteit'}); }));
     if(options.includeOverrides!==false && overridesCount(st)>0) items.push({severity:'blue',type:'capacity_overrides',title:'Handmatige capaciteitsafwijkingen',message:`${overridesCount(st)} handmatige dagcapaciteit-overrides actief.`,module:'capaciteit',action:'Open Capaciteit'});
     return items;
   }

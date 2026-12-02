@@ -84,18 +84,12 @@
     return (cws()?.departments?.list?.(st) || []).map(row=>row.id || row.name);
   }
   function departmentLabel(value, st = state()){
-    return cws()?.departments?.label?.(value, st) || String(value || "");
+    return cws()?.departments?.label?.(value, st) || (departments(st).includes(value)?String(value):"Zonder afdeling");
   }
   function reportDepartments(st = state()){
-    // Historical demand remains visible, without becoming a selectable master.
-    const values = new Map();
-    const add = value=>{ const text=String(value || "").trim(); if(text && !values.has(norm(text))) values.set(norm(text),text); };
-    departments(st).forEach(add);
-    resources(st).forEach(row=>add(row.dept));
-    (st.projects?.deptHours || []).forEach(row=>add(row.deptId||row.dept||row.department));
-    Object.values(st.gantt?.hoursByDay || {}).forEach(byDept=>Object.keys(byDept || {}).forEach(add));
-    (st.planningAssignments || []).forEach(row=>add(row.departmentId));
-    return [...values.values()].sort((a,b)=>a.localeCompare(b,"nl"));
+    // Master departments are authoritative. Historical task/hour records stay
+    // in the source dataset but never become ghost department headings/options.
+    return departments(st).slice().sort((a,b)=>departmentLabel(a,st).localeCompare(departmentLabel(b,st),'nl'));
   }
   function projectName(projectId, st = state()){
     const p = st.projects?.byId?.[projectId] || {};
@@ -385,14 +379,17 @@
   }
   function conflicts(st = state()){
     const out=[],seen=new Set(),today=iso(new Date()),model=capacityModel();
-    const canonical=model?.departments?.(st)?.canonical || (value=>String(value || ""));
+    const departmentScope=model?.departments?.(st),canonical=departmentScope?.canonical || (value=>String(value || ""));
+    const unassigned=model?.UNASSIGNED || "__cws_capacity_unassigned__";
+    const displayDepartment=departmentScope?.display || (cws()?.departments?.displayId ? value=>cws().departments.displayId(value,st)||unassigned : canonical);
     const assignments=assignmentsFromGantt(st).filter(a=>!/^(geannuleerd|cancelled)$/i.test(String(a.status || "")));
     const taskModels=st.ganttV2?.byProject || {},taskMaps=new Map(Object.entries(taskModels).map(([id,m])=>[id,new Map((m.rows || []).map(r=>[String(r.id),r]))]));
     const resourceMap=new Map(resources(st).map(r=>[String(r.id),r]));
     // Canonical employee calendars override old resource copies with the same ID.
     (st.settings?.tables?.employees || []).forEach((e,i)=>{const id=String(e.id || e.email || e.name || `emp_${i+1}`);resourceMap.set(id,{...resourceMap.get(id),...e,id,type:"employee"});});
     const push=(type,a,cause,suggestion,severity="Midden",extra={})=>{
-      const item={type,projectId:a.projectId || "",task:a.title || a.name || a.ganttTaskId || "Planning",departmentId:canonical(a.departmentId || a.department || ""),date:a.date || "",severity,cause,suggestion,assignmentId:a.id || "",taskId:a.ganttTaskId || "",...extra};
+      const departmentId=Object.hasOwn(a,"departmentId")||Object.hasOwn(a,"department")?displayDepartment(a.departmentId||a.department||""):"";
+      const item={type,projectId:a.projectId || "",task:a.title || a.name || a.ganttTaskId || "Planning",departmentId,date:a.date || "",severity,cause,suggestion,assignmentId:a.id || "",taskId:a.ganttTaskId || "",...extra};
       const key=JSON.stringify([type,item.projectId,item.taskId,item.task,item.departmentId,item.date,cause]);
       if(!seen.has(key)){seen.add(key);out.push(item);}
     };
@@ -416,16 +413,27 @@
       return children.length ? {done:children.every(conflictTaskDone),started:children.some(conflictTaskStarted)} : {done:conflictTaskDone(row),started:conflictTaskStarted(row)};
     };
     const facts=model?.sourceRows ? model.sourceRows(st,canonical) : assignments.filter(a=>validDate(a.date)).map(a=>({date:a.date,dept:canonical(a.departmentId),projectId:a.projectId,taskId:a.ganttTaskId,hours:Number(a.hours)||0}));
+    // Keep historical supply under the same neutral grouping as capacity. Its
+    // original keys still select the correct employee calendars and overrides.
+    const orphanDepartments=new Map(),addOrphan=value=>{const id=canonical(value);if(displayDepartment(id)===unassigned)orphanDepartments.set(norm(id),id);};
+    facts.forEach(f=>addOrphan(f.dept));
+    (st.settings?.tables?.employees||[]).forEach(e=>addOrphan(e.dept||e.department));
+    Object.values(st.resources?.byId||{}).forEach(r=>addOrphan(r.dept||r.department));
+    Object.keys(st.capacity?.availabilityOverrides||{}).forEach(addOrphan);
+    const supplyFor=(dept,date)=>{
+      const read=id=>model?.available ? model.available(st,id,date,canonical) : availableByDeptDay(st,id,date);
+      return dept===unassigned ? [...orphanDepartments.values()].reduce((total,id)=>total+read(id),0) : read(dept);
+    };
     const demand=new Map(),plannedByProject=new Map(),plannedByDept=new Map(),plannedByTask=new Map();
     facts.forEach(f=>{
-      if(!validDate(f.date))return;const hours=Math.max(0,Number(f.hours)||0),dept=canonical(f.dept),p=String(f.projectId || ""),task=String(f.taskId || "");
+      if(!validDate(f.date))return;const hours=Math.max(0,Number(f.hours)||0),dept=displayDepartment(f.dept),p=String(f.projectId || ""),task=String(f.taskId || "");
       const key=`${f.date}|${dept}`;demand.set(key,(demand.get(key)||0)+hours);
       plannedByProject.set(p,(plannedByProject.get(p)||0)+hours);plannedByDept.set(`${p}|${dept}`,(plannedByDept.get(`${p}|${dept}`)||0)+hours);plannedByTask.set(`${p}|${task}`,(plannedByTask.get(`${p}|${task}`)||0)+hours);
     });
     demand.forEach((planned,key)=>{
       const split=key.indexOf("|"),date=key.slice(0,split),dept=key.slice(split+1);
       // Reuse this calculation's aliases; deriving them per day scans all source days again.
-      const available=model?.available&&model?.departments ? model.available(st,canonical(dept),date,canonical) : availableByDeptDay(st,dept,date);
+      const available=supplyFor(dept,date);
       if(planned>available+.005)push("OVER_CAPACITY",{title:"Capaciteit",departmentId:dept,date},`${round(planned)}u gepland / ${round(available)}u beschikbaar`,"Open capaciteit en bekijk welke taken kunnen verschuiven.","Hoog",{plannedHours:round(planned),availableHours:round(available)});
     });
     const byResourceDate=new Map();
@@ -480,14 +488,15 @@
       let total=0,start=null,end=null;for(const interval of intervals){if(start===null){[start,end]=interval;}else if(interval[0]<=end)end=Math.max(end,interval[1]);else{total+=end-start;[start,end]=interval;}}if(start!==null)total+=end-start;
       if(total/60>available+.005)push("OUTSIDE_WORKING_HOURS",arr[0],`${resource.name||id}: ${round(total/60)} uur ingeplande tijd bij ${round(available)} uur beschikbaar op deze dag`,"Verdeel de ingeplande tijd over beschikbare werkdagen.","Midden",{resourceIds:[id],plannedHours:round(total/60),availableHours:round(available)});
     });
-    const budgets=new Map(),budgetRows=new Set();
+    const rawBudgets=new Map(),budgetRows=new Set();
     (st.projects?.deptHours || []).forEach(r=>{
       const projectId=String(r.projectId||r.project||""),departmentId=canonical(r.deptId||r.dept||r.department||""),hours=Math.max(0,Number(r.hours)||0),key=`${projectId}|${departmentId}`,rowKey=`${key}|${r.id||r.rowId||hours}`;
-      if(!projectId||!departmentId||budgetRows.has(rowKey))return;budgetRows.add(rowKey);budgets.set(key,(budgets.get(key)||0)+hours);
+      if(!projectId||!departmentId||budgetRows.has(rowKey))return;budgetRows.add(rowKey);rawBudgets.set(key,(rawBudgets.get(key)||0)+hours);
     });
     projects(st).forEach(p=>{
-      const fallback={...(p.requiredDeptHours||{}),...(p.deptHours||{})};Object.entries(fallback).forEach(([dept,hours])=>{const key=`${p.id}|${canonical(dept)}`;if(!budgets.get(key))budgets.set(key,Math.max(0,Number(hours)||0));});
+      const fallback={...(p.requiredDeptHours||{}),...(p.deptHours||{})};Object.entries(fallback).forEach(([dept,hours])=>{const key=`${p.id}|${canonical(dept)}`;if(!rawBudgets.get(key))rawBudgets.set(key,Math.max(0,Number(hours)||0));});
     });
+    const budgets=new Map();rawBudgets.forEach((hours,key)=>{const split=key.indexOf("|"),group=`${key.slice(0,split)}|${displayDepartment(key.slice(split+1))}`;budgets.set(group,(budgets.get(group)||0)+hours);});
     const deficitGroups=new Set();
     budgets.forEach((needed,key)=>{
       const planned=plannedByDept.get(key)||0;if(needed<=planned+.005)return;
@@ -498,7 +507,7 @@
       if(conflictTaskDone(p))return;
       if(![...budgets.keys()].some(key=>key.startsWith(`${p.id}|`))){const needed=Math.max(0,Number(p.needHours)||0),planned=plannedByProject.get(String(p.id))||0;if(needed>planned+.005){deficitGroups.add(`${p.id}|`);push("UNSCHEDULED_HOURS",{projectId:p.id,title:"Projecturen"},`${round(needed-planned)} benodigde projecturen zijn nog niet op een datum gepland`,"Open het project en verdeel de ontbrekende uren.","Midden",{unplannedHours:round(needed-planned)});}}
       (taskModels[p.id]?.rows||[]).filter(row=>row.type!=="summary"&&!row.milestone&&!conflictTaskDone(row)).forEach(row=>{
-        const manual=row.hoursMode==="manual"||row.hoursSource==="manual"||(row.hoursMode!=="auto"&&Number(row.manualHours)>0),hours=manual?Math.max(0,Number(row.manualHours??row.hours)||0):0,planned=plannedByTask.get(`${p.id}|${row.id}`)||0,dept=canonical(row.department||row.dept||"");
+        const manual=row.hoursMode==="manual"||row.hoursSource==="manual"||(row.hoursMode!=="auto"&&Number(row.manualHours)>0),hours=manual?Math.max(0,Number(row.manualHours??row.hours)||0):0,planned=plannedByTask.get(`${p.id}|${row.id}`)||0,dept=displayDepartment(row.department||row.dept||"");
         if(hours>planned+.005&&!deficitGroups.has(`${p.id}|${dept}`)&&!deficitGroups.has(`${p.id}|`))push("UNSCHEDULED_HOURS",{projectId:p.id,ganttTaskId:row.id,title:row.name,departmentId:dept},`${round(hours-planned)} handmatige taakuren hebben nog geen geplande datum`,"Open de taak in Gantt of plan deze vanuit de werkvoorraad.","Midden",{unplannedHours:round(hours-planned)});
       });
     });
@@ -566,7 +575,8 @@
     const requestedPaper = String(options.paper || "A4 portrait").trim().split(/\s+/);
     const defaults = {
       paper:["A4","A3","A2","A1","A0"].includes(requestedPaper[0]) ? requestedPaper[0] : "A4",
-      orientation:requestedPaper[1] === "landscape" ? "landscape" : "portrait"
+      orientation:requestedPaper[1] === "landscape" ? "landscape" : "portrait",
+      ...(options.defaults || {})
     };
     const rawLogo = String(options.logo || "");
     const logo = (() => {
@@ -579,17 +589,18 @@
         return parsed.origin === location.origin && !/^javascript:/i.test(parsed.protocol) ? parsed.href : "";
       } catch (_) { return ""; }
     })();
-    const buildDocument = chosen => {
+    const contentFor=chosen=>{const value=options.renderContent?.({...chosen});return typeof value==='string'?{body:value}:{body:snapshot.body,...(value||{})};};
+    const buildDocument = (chosen,content=contentFor(chosen)) => {
       const paper = `${chosen.paper} ${chosen.orientation}`;
       const pageSize = ({"A0 landscape":"1189mm 841mm","A0 portrait":"841mm 1189mm","A1 landscape":"841mm 594mm","A1 portrait":"594mm 841mm","A2 landscape":"594mm 420mm","A2 portrait":"420mm 594mm"})[paper] || paper;
-      return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(snapshot.title)}</title><style>
+      return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(content.title??snapshot.title)}</title><style>
       @page{size:${pageSize};margin:10mm}
       *{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
       body{font:11px Arial,Helvetica,sans-serif;color:#0f172a;background:#fff;margin:0}
       .print-page{border:1px solid #111;padding:10mm;min-height:100%}
       .print-head{display:grid;grid-template-columns:38mm 1fr 58mm;gap:8mm;align-items:start;margin-bottom:8mm}
       .print-logo{max-width:38mm;max-height:18mm;object-fit:contain}.print-title{text-align:center}.print-title h1{margin:0 0 3mm;font-size:20px}.print-meta{border-collapse:collapse;width:100%}.print-meta td{border:1px solid #888;padding:3px 5px}
-      table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#f1f5f9}
+      table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{break-inside:avoid}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#f1f5f9}.print-summary{margin:0 0 6mm;padding:3mm;background:#f1f5f9;font-weight:bold}
       .no-print-ui,.no-print,.cp-planning-queue,button{display:none!important}
       .cp-muted,.cp-table-footer{font-size:9px;color:#62758b}.cp-scroll{overflow:visible!important;border:0!important}.cp-table{min-width:0!important;font-size:9px}.cp-table thead{display:table-header-group}.cp-table tr{break-inside:avoid}.cp-table td,.cp-table th{word-break:normal;overflow-wrap:anywhere;white-space:normal}
       .cp-period-title{display:flex;align-items:baseline;gap:14px}.cp-period-title h2{text-transform:capitalize}.cp-period-title>span{font-size:9px;color:#62758b}
@@ -597,7 +608,7 @@
       .cp-week{display:grid;grid-template-columns:32mm repeat(5,minmax(0,1fr));border-left:1px solid #bccbd9;border-top:1px solid #bccbd9}.cp-headcell,.cp-cell{border-right:1px solid #bccbd9;border-bottom:1px solid #bccbd9;padding:5px;min-height:12mm;break-inside:avoid}.cp-headcell{background:#edf2f8;font-weight:bold}.cp-task{display:block;background:#eaf2ff;border-left:3px solid var(--task-color,#176be8);padding:4px;margin:3px 0;font-size:8px}.cp-task strong,.cp-task span{display:block}.cp-week-print{table-layout:fixed;min-width:0!important}.cp-week-print th:first-child,.cp-week-print td:first-child{width:32mm}.cp-week-print thead{display:table-header-group}.cp-week-print tr{break-inside:avoid}.cp-week-print .cp-task{break-inside:avoid}.cp-empty-slot,.cp-scroll-hint{display:none}.cp-pill{padding:2px 6px;border-radius:8px;background:#eaf2ff}.cp-pill.red{background:#ffebeb;color:#ab3434}.cp-pill.orange{background:#fff3d9;color:#9b6500}
       .cp-card{margin:0 0 7mm;padding:0;break-inside:avoid}.cp-card-heading{display:flex;justify-content:space-between}.cp-card h2{font-size:14px;margin:3mm 0}.cp-department-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px}.cp-detail-list{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.cp-details dt{font-weight:bold}.cp-details dd{margin:0}
 
-    </style>${snapshot.extraCss}</head><body><div class="print-page"><header class="print-head"><div>${logo ? `<img class="print-logo" src="${esc(logo)}" alt="">` : ""}</div><div class="print-title"><h1>${esc(snapshot.title)}</h1><div>${esc(snapshot.subtitle)}</div></div><table class="print-meta"><tr><td>Datum</td><td>${esc(snapshot.printedAt)}</td></tr><tr><td>Auteur</td><td>${esc(snapshot.author)}</td></tr></table></header>${snapshot.body}</div></body></html>`;
+    </style>${snapshot.extraCss}</head><body><div class="print-page"><header class="print-head"><div>${logo ? `<img class="print-logo" src="${esc(logo)}" alt="">` : ""}</div><div class="print-title"><h1>${esc(content.title??snapshot.title)}</h1><div>${esc(content.subtitle??snapshot.subtitle)}</div></div><table class="print-meta"><tr><td>Datum</td><td>${esc(snapshot.printedAt)}</td></tr><tr><td>Auteur</td><td>${esc(snapshot.author)}</td></tr></table></header>${content.summary?`<p class="print-summary">${esc(content.summary)}</p>`:""}${content.body}</div></body></html>`;
     };
     if (options.returnHtml) return buildDocument(defaults);
     return window.UI.openPrintPreview({
@@ -607,9 +618,10 @@
       defaults,
       fields:[
         {key:"paper",label:"Papierformaat",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
-        {key:"orientation",label:"Richting",options:[{value:"landscape",label:"Liggend"},{value:"portrait",label:"Staand"}]}
+        {key:"orientation",label:"Richting",options:[{value:"landscape",label:"Liggend"},{value:"portrait",label:"Staand"}]},
+        ...(options.fields || [])
       ],
-      render:buildDocument
+      render:chosen=>{const content=contentFor(chosen),html=buildDocument(chosen,content);return options.renderContent?{html,summary:content.summary,description:content.description}:html;}
     }).catch(error=>window.UI.toast?.(error.message));
   }
   async function sha256(value){

@@ -103,3 +103,27 @@ html[data-theme="dark"] body.capacity-r02 .matrix .positive{color:#7CD5BD;backgr
 html[data-theme="dark"] body.capacity-r02 .matrix .bad{color:#FFAAA1;background:#533b3a}
 
 @media(max-width:760px){.cap-mobile-card.warn .cap-mobile-remaining{color:#008675}}
+
+/* Project budgets and actual daily demand use the same report grid. */
+.cap-scope-explanation{flex:none;margin:0 2px 8px;font-size:12px;line-height:1.4;color:#52657a}
+.matrix .period-column{border-right:1px solid #e3e9ee}
+.matrix tbody tr :is(td.period-column,td.period-column:hover){background:#fff}
+.matrix tbody tr td.period-column.has-hours{background:var(--department-color,#f3f6f9)}
+.matrix .period-column.over-budget{color:#b42328;font-weight:700}
+.matrix .period-column.within-budget{color:#146b45}
+.matrix tbody tr td.period-column.nonworking,.matrix thead th.nonworking,.detail-table tr.nonworking>td{background:#e5e8ec!important}
+.matrix th.nonworking{color:#4b5563}
+.matrix .period-column.nonworking.over-budget{color:#b42328}
+.matrix .period-column.nonworking.within-budget{color:#146b45}
+.matrix .cap-cell-value:empty{display:block;min-height:22px;text-decoration:none}
+.matrix .department-title .sticky{border-left:3px solid #7d98ae}
+.matrix.has-day-weeks #headRow th{top:26px}
+.matrix #weekGroupRow th{height:26px;min-height:26px;padding:4px 8px;top:0;background:#dfe8ef;border-bottom:1px solid #bbcbd9;font-size:12px}
+.matrix #weekGroupRow .calendar-group-lead{left:0;z-index:10;text-align:left;width:calc(var(--label-width) + var(--status-width) + 3 * var(--total-width));min-width:calc(var(--label-width) + var(--status-width) + 3 * var(--total-width))}
+.matrix #weekGroupRow .week-group{text-align:center}
+.cap-add-day{margin-top:14px;padding:12px;border:1px solid #c9d8e6;border-radius:4px}
+.cap-add-day label{display:flex;align-items:center;gap:8px;margin:6px 0}
+.cap-add-day select{max-width:100%}
+html[data-theme="dark"] body.capacity-r02 .matrix .period-column.has-hours{color:#142b44}
+html[data-theme="dark"] body.capacity-r02 .matrix .period-column.over-budget{color:#a1161f}
+html[data-theme="dark"] body.capacity-r02 .matrix .period-column.within-budget{color:#12623c}

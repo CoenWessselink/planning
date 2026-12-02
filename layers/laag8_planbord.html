@@ -1,8 +1,8 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css?v=20261202-r07b"/><link rel="stylesheet" href="../css/r02.css?v=20261202-r07b">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r07b">
-<script src="../js/core/company_frame.js?v=20261202-r07b"></script>
+<link rel="stylesheet" href="../css/theme.css?v=20261202-r08a"/><link rel="stylesheet" href="../css/r02.css?v=20261202-r08a">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r08a">
+<script src="../js/core/company_frame.js?v=20261202-r08a"></script>
 </head>
 <body style="background:transparent" class="r02-workflow">
 <div class="panel">
@@ -86,7 +86,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r07b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r08a"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script>
@@ -106,9 +106,9 @@ var CWS = window.CWS;</script>
   c.addEventListener('click', ()=>{ q.value=''; applyFuzzy(); });
 })();
 </script>
-<script src="../js/core/permissions.js?v=20261202-r07b"></script>
-<script src="../js/core/ui.js?v=20261202-r07b"></script>
-<script src="../js/core/interactive_planning.js?v=20261202-r07b"></script>
+<script src="../js/core/permissions.js?v=20261202-r08a"></script>
+<script src="../js/core/ui.js?v=20261202-r08a"></script>
+<script src="../js/core/interactive_planning.js?v=20261202-r08a"></script>
 <script>
   const CP=CWS_InteractivePlanning;
   let __scrollBoundPB = false;
@@ -167,8 +167,8 @@ var CWS = window.CWS;</script>
   }
 
   function populateFilters(){
-    const st=CWS.getState(),canonical=v=>CWS.departments?.resolve?.(v,st)?.id || (CWS.departments?.list?.(st)||[]).find(d=>[d.id,d.name,d.code].some(x=>norm(x)===norm(v)))?.id || v;
-    const depts = Array.from(new Set([...(CWS.departments?.list?.(st)||[]).map(d=>d.id||d.name),...resList().map(r=>canonical(r.dept))].filter(Boolean))).sort((a,b)=>(CWS.departments?.label?.(a,st)||a).localeCompare(CWS.departments?.label?.(b,st)||b,"nl"));
+    const st=CWS.getState();
+    const depts = (CWS.departments?.list?.(st)||[]).map(d=>d.id).sort((a,b)=>CWS.departments.label(a,st).localeCompare(CWS.departments.label(b,st),"nl"));
     const sel = document.getElementById("deptFilter");
     const cur = sel.value || "Alle afdelingen";
     sel.innerHTML="";
@@ -191,7 +191,7 @@ var CWS = window.CWS;</script>
     if(dept && dept!=="Alle afdelingen") rows = rows.filter(r=> norm(CWS.departments?.label?.(r.dept,CWS.getState())||r.dept)===norm(CWS.departments?.label?.(dept,CWS.getState())||dept));
     if(q){
       rows = rows.filter(r=>{
-        const hay = norm(r.name) + " | " + norm(r.dept);
+        const hay = norm(r.name) + " | " + norm(CWS.departments?.label?.(r.dept,CWS.getState()));
         return hay.includes(q);
       });
     }
@@ -220,7 +220,8 @@ var CWS = window.CWS;</script>
   }
   function assignedForRow(row, assignments=CP.weekAssignments(CWS.getState())){
     const resourceId=String(row.resId || row.id);
-    return assignments.filter(a=>row.isDept ? !(a.employeeIds || []).length && norm(a.departmentId)===norm(row.dept) : (a.employeeIds || []).map(String).includes(resourceId));
+    const st=CWS.getState(),displayId=value=>CWS.departments?.displayId?.(value,st)||'';
+    return assignments.filter(a=>row.isDept ? !(a.employeeIds || []).length && displayId(a.departmentId)===displayId(row.dept) : (a.employeeIds || []).map(String).includes(resourceId));
   }
   function filteredPlanRows(model){
     const q=norm(document.getElementById("search").value), dept=document.getElementById("deptFilter").value;
@@ -228,11 +229,11 @@ var CWS = window.CWS;</script>
     let rows=(model.rows||[]).map(r=>({...r,name:String(r.label || r.cells?.res || r.name || ''),dept:String(r.dept || '')}));
     const existing=new Set(rows.map(r=>String(r.resId || r.id)));
     CP.resources(CWS.getState(),"employee").filter(r=>!existing.has(String(r.id))).forEach(r=>rows.push({...r,virtual:true}));
-    const unassignedDepts=new Set(assignments.filter(a=>!(a.employeeIds||[]).length).map(a=>a.departmentId || ''));
-    unassignedDepts.forEach(dept=>rows.unshift({id:`dept:${dept}`,name:dept ? `Afdeling ${CP.departmentLabel(dept)}` : "Afdeling nog te bepalen",dept,isDept:true,virtual:true}));
+    const unassignedDepts=new Set(assignments.filter(a=>!(a.employeeIds||[]).length).map(a=>CWS.departments?.displayId?.(a.departmentId,CWS.getState())||''));
+    unassignedDepts.forEach(dept=>rows.unshift({id:`dept:${dept}`,name:dept ? `Afdeling ${CP.departmentLabel(dept)}` : "Zonder afdeling",dept,isDept:true,virtual:true}));
     if(dept && dept!=="Alle afdelingen")rows=rows.filter(r=>norm(CWS.departments?.label?.(r.dept,CWS.getState())||r.dept)===norm(CWS.departments?.label?.(dept,CWS.getState())||dept));
     if(document.getElementById("statusFilter").value!=="Alle")rows=rows.filter(r=>assignedForRow(r,assignments).some(statusMatches) || (r.projectId && statusMatches(r)) || (r.status && statusMatches(r)));
-    if(q)rows=rows.filter(r=>norm([r.name,r.dept,...Object.values(r.cells || {}),...assignedForRow(r,assignments).map(a=>`${CP.projectName(a.projectId)} ${CWS.getState().projects.byId[a.projectId]?.nr || ''} ${a.title}`)].join(' | ')).includes(q));
+    if(q)rows=rows.filter(r=>norm([r.name,CWS.departments?.label?.(r.dept,CWS.getState()),...Object.values(r.cells || {}),...assignedForRow(r,assignments).map(a=>`${CP.projectName(a.projectId)} ${CWS.getState().projects.byId[a.projectId]?.nr || ''} ${a.title}`)].join(' | ')).includes(q));
     return rows;
   }
 

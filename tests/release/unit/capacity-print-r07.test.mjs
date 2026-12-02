@@ -33,26 +33,30 @@ test('current capacity print has the exact screen period, department and status 
   const h=harness(),before=JSON.stringify(h.state);
   const screen=h.model.build(h.state,h.preferences),output=h.print.buildPrintModel({range:'current'});
   assert.equal(output.period.startDate,'2026-11-30');assert.equal(output.period.endDate,'2026-12-06');
-  assert.equal(output.grandTotals.plannedTotal,102);assert.equal(output.grandTotals.availableTotal,120);
-  assert.equal(output.grandTotals.overTekortTotal,18);
-  assert.equal(output.grandTotals.plannedTotal,screen.plannedTotal);assert.equal(output.grandTotals.availableTotal,screen.availableTotal);
+  assert.equal(output.grandTotals.plannedTotal,182);assert.equal(output.grandTotals.availableTotal,400);
+  assert.equal(output.grandTotals.overTekortTotal,218);
+  assert.equal(output.grandTotals.plannedTotal,screen.projectTotals.needed);assert.equal(output.grandTotals.availableTotal,screen.projectTotals.available);
+  assert.equal(screen.plannedTotal,102);assert.equal(screen.availableTotal,120,'personnel capacity is retained separately from the project budget');
+  assert.equal(Object.values(output.grandTotals.weeks).reduce((sum,hours)=>sum+hours,0),102,'date columns retain the exact visible period, while fixed totals include the later 80 hours');
   assert.deepEqual(plain(output.period.weeks.map(w=>[w.key,w.startDate,w.endDate])),plain(screen.columns.map(c=>[c.key,c.start,c.end])));
   assert.equal(output.selectedDepartments.flatMap(d=>d.projects).some(p=>p.id==='P3'),false);
   const filtered=h.print.buildPrintModel({range:'current',selectedDept:'D1'});
-  assert.equal(filtered.selectedDepartments.length,1);assert.equal(filtered.grandTotals.availableTotal,40);assert.equal(filtered.grandTotals.plannedTotal,50);assert.equal(filtered.grandTotals.overTekortTotal,-10);
+  assert.equal(filtered.selectedDepartments.length,1);assert.equal(filtered.grandTotals.availableTotal,400);assert.equal(filtered.grandTotals.plannedTotal,130);assert.equal(filtered.grandTotals.overTekortTotal,270);
+  assert.equal(Object.values(filtered.grandTotals.weeks).reduce((sum,hours)=>sum+hours,0),50);
   assert.equal(JSON.stringify(h.state),before);
 });
 
-test('all department summaries precede every project row; deficits are red, spare hours green and zero neutral',()=>{
-  const h=harness(),output=h.print.buildPrintModel({range:'current'}),html=h.print.renderHtml(output);
+test('all department summaries precede every project row; deficits are red and nonnegative budget balances remain green',()=>{
+  const h=harness();h.state.projects.byId.P1.deptHours.Productie=100;h.state.projects.byId.P2.deptHours={Montage:40,Engineering:40};
+  const output=h.print.buildPrintModel({range:'current'}),html=h.print.renderHtml(output);
   assert.ok(html.indexOf('class="summary"')<html.indexOf('class="details"'));
   assert.ok(html.lastIndexOf('data-summary-department=')<html.indexOf('data-project-id='));
   assert.doesNotMatch(html,/<tfoot|class="total-row"/);
-  assert.match(html,/data-summary-department="PRODUCTIE"[\s\S]*?<td class="metric">40<\/td><td class="metric">50<\/td><td class="metric neg">-10<\/td>/);
+  assert.match(html,/data-summary-department="PRODUCTIE"[\s\S]*?<td class="metric">100<\/td><td class="metric">130<\/td><td class="metric neg">-30<\/td>/);
   assert.match(html,/data-summary-department="MONTAGE"[\s\S]*?<td class="metric">40<\/td><td class="metric">12<\/td><td class="metric pos">28<\/td>/);
-  assert.match(html,/data-summary-department="ENGINEERING"[\s\S]*?<td class="metric">40<\/td><td class="metric">40<\/td><td class="metric ">0<\/td>/);
+  assert.match(html,/data-summary-department="ENGINEERING"[\s\S]*?<td class="metric">40<\/td><td class="metric">40<\/td><td class="metric pos">0<\/td>/);
   assert.match(html,/metric\.neg[^}]*#b91c1c/);assert.match(html,/metric\.pos[^}]*#047857/);
-  assert.match(html,/Projectbudget = begrote uren van het hele project/);
+  assert.match(html,/Beschikbaar = ingevulde projecturen/);assert.match(html,/Benodigd = totaal geplande uren over de hele planning/);
 });
 
 test('day and month output preserve shared buckets and totals instead of rebuilding weekly demand',()=>{
@@ -60,9 +64,10 @@ test('day and month output preserve shared buckets and totals instead of rebuild
     const h=harness({mode,anchor:'2026-12-01',weeks:8,status:'Alle',dept:'Productie'});
     const screen=h.model.build(h.state,h.preferences),output=h.print.buildPrintModel({range:'current'}),html=h.print.renderHtml(output);
     assert.equal(output.period.mode,mode);assert.equal(output.period.startDate,screen.start);assert.equal(output.period.endDate,screen.end);
-    assert.equal(output.grandTotals.plannedTotal,screen.plannedTotal);assert.equal(output.grandTotals.availableTotal,screen.availableTotal);
+    assert.equal(output.grandTotals.plannedTotal,screen.projectTotals.needed);assert.equal(output.grandTotals.availableTotal,screen.projectTotals.available);
     assert.deepEqual(plain(output.period.weeks.map(w=>w.key)),plain(screen.columns.map(c=>c.key)));
-    assert.match(html,new RegExp('BESCHIKBAAR PER '+(mode==='day'?'DAG':'MAAND')));
+    assert.deepEqual(plain(output.grandTotals.weeks),Object.fromEntries(screen.columns.map((column,index)=>[column.key,screen.totalDemand[index]])));
+    assert.match(html,/Datumkolommen tonen alleen de gekozen periode/);assert.doesNotMatch(html,/BESCHIKBAAR PER/);
   }
 });
 
@@ -76,7 +81,8 @@ test('printing retains an empty selected department and exact shared totals at e
     const options={range:'current',mode,start:'2026-12-01',end:'2027-01-31',status:'Alle'};
     const output=h.print.buildPrintModel(options),screen=h.model.build(h.state,{...h.preferences,...options});
     assert.equal(output.period.startDate,'2026-12-01');assert.equal(output.period.endDate,'2027-01-31');
-    assert.equal(output.grandTotals.plannedTotal,screen.plannedTotal);assert.equal(output.grandTotals.availableTotal,screen.availableTotal);
+    assert.equal(output.grandTotals.plannedTotal,screen.projectTotals.needed);assert.equal(output.grandTotals.availableTotal,screen.projectTotals.available);
+    assert.deepEqual(plain(output.grandTotals.weeks),Object.fromEntries(screen.columns.map((column,index)=>[column.key,screen.totalDemand[index]])));
   }
 });
 
@@ -100,13 +106,13 @@ test('full-range source totals stay identical across scales when daily allocatio
     const options={range:'current',start:'2026-12-01',end:'2026-12-31',status:'Alle',mode};
     const screen=h.model.build(h.state,options),output=h.print.buildPrintModel(options);
     assert.equal(screen.plannedTotal,4.01);assert.equal(output.grandTotals.plannedTotal,4.01);
-    assert.equal(screen.demandTotal('P1'),2);assert.equal(screen.demandTotal('P1','Productie'),1);
-    assert.equal(screen.departmentTotals.find(d=>d.id==='Productie').planned,3.01);
+    assert.equal(screen.demandTotal('P1'),2);assert.equal(screen.demandTotal('P1','D1'),1);
+    assert.equal(screen.departmentTotals.find(d=>d.id==='D1').planned,3.01);
     const production=output.selectedDepartments.find(d=>d.name==='Productie');
     assert.equal(production.totals.plannedTotal,3.01);
     assert.equal(production.projects.find(p=>p.id==='P1').plannedTotal,1);
     assert.equal(production.projects.find(p=>p.unlinked).plannedTotal,1);
-    assert.equal(output.grandTotals.overTekortTotal,screen.remainingTotal);
+    assert.equal(output.grandTotals.overTekortTotal,screen.projectTotals.remaining);
   }
   assert.equal(JSON.stringify(h.state),before);
 });

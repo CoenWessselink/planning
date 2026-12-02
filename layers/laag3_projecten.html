@@ -1,7 +1,7 @@
 <!doctype html><html lang="nl"><head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css?v=20261202-r07b"/>
-<script src="../js/core/project_status_model.js?v=20261202-r07b"></script>
+<link rel="stylesheet" href="../css/theme.css?v=20261202-r08a"/>
+<script src="../js/core/project_status_model.js?v=20261202-r08a"></script>
 <style>
   /* V55 — Projecten: alles op één pagina met infinite scroll, zonder paginering */
   .projects-infinite-panel{
@@ -78,8 +78,8 @@
     .mobile-project-sheet h2{margin:0 0 10px;font-size:18px;color:#081b35}
     .mobile-project-sheet button{width:100%;height:46px;margin-top:8px;border:1px solid #dbe3ef;background:#fff;border-radius:14px;font-weight:900;color:#172033;text-align:left;padding:0 14px}
   }
-</style><link rel="stylesheet" href="../css/r02.css?v=20261202-r07b">
-<script src="../js/core/company_frame.js?v=20261202-r07b"></script>
+</style><link rel="stylesheet" href="../css/r02.css?v=20261202-r08a">
+<script src="../js/core/company_frame.js?v=20261202-r08a"></script>
 </head>
 <body style="background:transparent">
 <div class="panel projects-infinite-panel" data-projects-mode="infinite-scroll">
@@ -191,11 +191,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r07b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r08a"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/permissions.js?v=20261202-r07b"></script>
-<script src="../js/core/ui.js?v=20261202-r07b"></script>
+<script src="../js/core/permissions.js?v=20261202-r08a"></script>
+<script src="../js/core/ui.js?v=20261202-r08a"></script>
 <script>
   // Projecturen per afdeling (prompt: enige bron voor benodigde uren richting Gantt/Capaciteit)
   function recalcNeedHoursFromDeptRows(previousProjectIds = new Set()){
@@ -347,6 +347,7 @@ var CWS = window.CWS;</script>
     const cols=[];
     saved.forEach(c=>{
       const k=String(c.key);
+      if(k.startsWith('dept:')&&!defByKey.has(k))return;
       const base=defByKey.get(k)||{};
       cols.push({...base, ...c, locked:base.locked||c.locked});
       seen.add(k);
@@ -629,7 +630,8 @@ function bindNP(){
     cards.innerHTML = idsAll.length ? idsAll.map(id=>{
       const p=st.projects.byId[id] || {};
       const pct=projectProgress(p);
-      const deptEntries=Object.entries(p.deptHours||{}).filter(([,v])=>Number(v)>0).slice(0,2).map(([d,h])=>`${esc(d)} ${esc(h)}u`).join(" | ");
+      const deptBudgets=new Map();Object.entries(p.deptHours||{}).forEach(([dept,hours])=>{if(Number(hours)>0){const id=CWS.departments?.displayId?.(dept,st)||CWS.departments?.resolve?.(dept,st)||'';deptBudgets.set(id,(deptBudgets.get(id)||0)+Number(hours));}});
+      const deptEntries=[...deptBudgets].slice(0,2).map(([d,h])=>`${esc(CWS.departments?.label?.(d,st)||'Zonder afdeling')} ${esc(h)}u`).join(" | ");
       return `<article class="mobile-project-card" data-project-id="${esc(id)}">
         <div class="mobile-project-top"><div><div class="mobile-project-nr">${esc(p.nr||id)}</div><div class="mobile-project-name">${esc(p.name||"Project")}</div><div class="mobile-project-client">${esc(p.client||"Geen opdrachtgever")}</div></div><span class="mobile-status-badge" style="background:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].background};color:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].text}">${esc(ProjectStatus.statusFor(st,id))}</span></div>
         <div class="mobile-project-meta"><div><span>Start</span><b>${esc(p.start||"-")}</b></div><div><span>Uren</span><b>${esc(p.needHours??0)} u</b></div><div><span>Afdeling</span><b>${deptEntries||"-"}</b></div></div>
@@ -937,12 +939,10 @@ function bindNP(){
     const st = CWS.getState();
     const active = TABS.includes(st.ui.lastTab) ? st.ui.lastTab : "Alle";
     const q = document.getElementById("search").value;
-    const title = "Projecten — " + active;
-    const subtitle = q ? ("Filter: " + q) : "";
-    const printTable = document.querySelector("table")?.cloneNode(true);
-    printTable?.querySelectorAll('.cws-selection-cell').forEach(cell=>cell.remove());
-    const tableHtml = printTable?.outerHTML || "";
-    UI.printA3(title, subtitle, tableHtml);
+    const depts=getDeptList(st),columns=mergedProjectColumns(st,depts).filter(col=>col.visible!==false).map(col=>({key:col.key,label:col.label||col.key,...(col.key.startsWith('dept:')?{departmentId:col.key.slice(5)}:{})}));
+    const ids=[...document.querySelectorAll('#rows tr[data-cws-row-key]')].filter(row=>row.style.display!=='none'&&!row.hidden).map(row=>row.dataset.cwsRowKey);
+    const rows=ids.map(id=>{const p=st.projects.byId[id]||{},status=ProjectStatus.statusFor(st,id);return{id,status,departmentIds:UI.projectDepartmentIds(st,id),values:{needHours:Number(p.needHours)||0,...Object.fromEntries(depts.map(dept=>['dept:'+dept.id,Number(p.deptHours?.[dept.id])||0])),...Object.fromEntries(columns.map(col=>[col.key,col.key.startsWith('dept:')?(p.deptHours?.[col.key.slice(5)]??0):col.key==='status'?status:p[col.key]??'']))}};});
+    UI.printTable({key:'projects',title:'Projecten — '+active,subtitle:[q?'Filter: '+q:'',document.getElementById('fuzzyQ').value?'Tekstfilter: '+document.getElementById('fuzzyQ').value:''].filter(Boolean).join(' · '),columns,rows,departments:depts,selectedIds:projectSelection?.getSelectedKeys?.()||[],summary:(visible,chosen)=>`${visible.length} projecten · ${visible.reduce((sum,row)=>sum+Number(row.values[chosen.department&&chosen.department!=='__unassigned__'?'dept:'+chosen.department:'needHours']||0),0).toLocaleString('nl-NL')} uur ${chosen.department&&chosen.department!=='__unassigned__'?'in de gekozen afdeling':'benodigd'}`});
   });
 bindNP();
 

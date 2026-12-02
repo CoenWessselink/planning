@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Laag 4 - Gantt Planning</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261202-r07b">
-  <link rel="stylesheet" href="../css/patches.css?v=20261202-r07b">
-  <script src="../js/core/project_status_model.js?v=20261202-r07b"></script>
-  <script src="../js/core/gantt-dependency-routing.js?v=20261202-r07b"></script>
-  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261202-r07b"></script>
+  <link rel="stylesheet" href="../css/theme.css?v=20261202-r08a">
+  <link rel="stylesheet" href="../css/patches.css?v=20261202-r08a">
+  <script src="../js/core/project_status_model.js?v=20261202-r08a"></script>
+  <script src="../js/core/gantt-dependency-routing.js?v=20261202-r08a"></script>
+  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261202-r08a"></script>
   <style>
     :root{--rowH:48px;--headH:102px;--dayW:34px;--leftW:1120px;--blue:#2f6fbd;--dark:#172033;--line:#e5e7eb;--soft:#f8fafc;--text:#0f172a;--muted:#64748b;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626}
     html,body{height:100%;margin:0;background:#f5f7fb;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
@@ -1466,10 +1466,10 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="../css/r02.css?v=20261202-r07b">
-  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261202-r07b">
-  <script src="../js/core/gantt-r02-engine.js?v=20261202-r07b"></script>
-<script src="../js/core/company_frame.js?v=20261202-r07b"></script>
+  <link rel="stylesheet" href="../css/r02.css?v=20261202-r08a">
+  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261202-r08a">
+  <script src="../js/core/gantt-r02-engine.js?v=20261202-r08a"></script>
+<script src="../js/core/company_frame.js?v=20261202-r08a"></script>
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -1516,10 +1516,10 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r07b"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-r08a"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261202-r07b"></script>
+<script src="../js/core/ui.js?v=20261202-r08a"></script>
   <script>
   (function(){
     var CWS = window.CWS; try{ CWS = (window.parent && window.parent !== window && window.parent.CWS) ? window.parent.CWS : window.CWS; }catch(_e){ CWS = window.CWS; }
@@ -1718,7 +1718,7 @@ var CWS = window.CWS;</script>
       if(col.id==="feedback") return row.feedback || row.why || "";
       if(col.id==="hours") return `${displayHours(row)} u`;
       if(col.id==="predecessor") return predecessorDisplay(row.predecessor);
-      if(col.id==="department") { const st=state(); const d=departments(st).find(x=>String(x.id||x.name)===String(row.department)||String(x.name)===String(row.department)); return d?(d.name||d.id):(row.department||""); }
+      if(col.id==="department") return visibleDepartmentLabel(row.department,state());
       if(col.id==="resource") { const st=state(); const r=(st.resources?.byId||{})[row.resourceId]; return r?(r.name||r.id):(row.resourceId||"—"); }
       if(col.id==="color") return colorLabel(row.colorKey);
       if(col.id==="locked") return row.locked?"ja":"nee";
@@ -1749,12 +1749,18 @@ var CWS = window.CWS;</script>
       return Math.round(total*100)/100;
     }
     function hoursSourceLabel(row){
-      return rowHoursMode(row)==="manual" ? `${rowManualHours(row)} u handmatig` : "Auto uit projecturen";
+      const daily=Object.keys(row.dailyHoursOverrides||{}).length;
+      return daily ? `${displayHours(row)} u gepland · daguren aangepast` : rowHoursMode(row)==="manual" ? `${rowManualHours(row)} u handmatig` : "Auto uit projecturen";
     }
 
     function displayHours(row) {
       if(!UI._hoursCache){
         const model=UI._hoursModel||activeModelForRender(getModel(currentProjectId()));
+        if(CWS?.gantt?.taskHoursTotals){
+          const totals=CWS.gantt.taskHoursTotals(state(),{projectId:currentProjectId(),model,snapshot:model._revision?.snapshot});
+          UI._hoursCache=new Map(Object.entries(totals));
+          return Math.round((UI._hoursCache.get(String(row.id))||0)*100)/100;
+        }
         const cache=new Map(), sources=model._revision?.snapshot?.capacity?.sourcesByDay||state().gantt?.sourcesByDay||{};
         for(const byDept of Object.values(sources)) for(const entries of Object.values(byDept||{})) for(const entry of Array.isArray(entries)?entries:[]){
           if(String(entry.projectId)!==String(currentProjectId())) continue;
@@ -1779,7 +1785,7 @@ var CWS = window.CWS;</script>
         for(const phase of model.rows.filter(r=>r.type==="summary")) cache.set(phase.id,childrenOf(model,phase.id).filter(r=>r.type!=="summary").reduce((n,r)=>n+(cache.get(r.id)||0),0));
         UI._hoursCache=cache;
       }
-      return Math.round((UI._hoursCache.get(row.id)||0)*100)/100;
+      return Math.round((UI._hoursCache.get(String(row.id))||0)*100)/100;
     }
     function labelTextForField(id,row,sc){ return textForCol({id},row,sc); }
     function labelText(ids,row,sc){
@@ -1841,15 +1847,14 @@ var CWS = window.CWS;</script>
       if(col.id==="hours"){
         if(row.type==="summary"||row.milestone)return `<span class="r02-hours-total">${displayHours(row).toLocaleString("nl-NL",{maximumFractionDigits:2})}</span>`;
         const mode=rowHoursMode(row);
-        const manual=rowManualHours(row);
         const autoTotal=displayHours(row);
         const disabledInput=(mode==="auto"||row.locked||readOnly)?"disabled":"";
         return `<div class="hours-source-cell" data-v58-hours-source="1">
-          <select class="hours-source-select" data-k="hoursMode" title="Urenbron voor Gantt en Capaciteit" ${dis}>
+          <select class="hours-source-select" data-k="hoursMode" title="Urenbron wijzigen verdeelt de taakuren opnieuw en vervangt dagcorrecties." ${dis}>
             <option value="auto" ${mode==="auto"?"selected":""}>Auto</option>
             <option value="manual" ${mode==="manual"?"selected":""}>Handmatig</option>
           </select>
-          <input class="cellinput smallinput" data-k="hours" title="Alleen actief bij handmatige override. Auto gebruikt projecturen per afdeling." value="${Number(mode==="manual"?manual:autoTotal).toLocaleString("nl-NL",{maximumFractionDigits:2})}" ${disabledInput}>
+          <input class="cellinput smallinput" data-k="hours" title="Geplande taakuren, inclusief dagcorrecties. Wijzigen verdeelt dit totaal opnieuw over werkdagen en vervangt dagcorrecties. Bewerk één dag in Capaciteit." value="${Number(autoTotal).toLocaleString("nl-NL",{maximumFractionDigits:2})}" ${disabledInput}>
         </div>`;
       }
       if(col.id==="predecessor") return `<div class="pred-cell" title="${esc(predecessorTitle(row.predecessor))}"><span class="pred-nos">${esc(predecessorDisplay(row.predecessor)||"—")}</span><button class="pred-pick" data-pred-pick="${esc(row.id)}" type="button" ${dis}>Kies</button></div>`;
@@ -1972,6 +1977,7 @@ var CWS = window.CWS;</script>
     }
     function taskDurationForInteraction(row, sc){
       if(row?.milestone) return 0;
+      if(Object.keys(row?.dailyHoursOverrides||{}).length&&sc?.start&&sc?.end)return workdaysBetween(state(),sc.start,sc.end).length;
       const rowDuration=Number(row?.duration||row?.days||row?.duur||row?.workdays);
       if(Number.isFinite(rowDuration)&&rowDuration>=1) return Math.round(rowDuration);
       const scheduleDuration=Number(sc?.workdays||sc?.duration||sc?.days);
@@ -2042,7 +2048,14 @@ var CWS = window.CWS;</script>
       return changed;
     }
     function dateInputCell(k,iso,disabled){const v=toIso(iso);return `<div class="date-cell"><input class="cellinput dateinput" type="text" inputmode="numeric" data-k="${esc(k)}" value="${esc(toNL(v))}" aria-label="${k==="start"?"Startdatum":"Einddatum"}" title="${esc(v?isoWeekLabel(v)+" · dubbelklik voor kalender":"Geen datum")}" ${disabled||""}><span class="weekno">${esc(v?isoWeekLabel(v):"W--")}</span></div>`;}
-    function departmentOptionsHtml(st, selected){ return departments(st).map(d=>`<option value="${esc(d.id||d.name)}" ${String(selected)===String(d.id||d.name)||String(selected)===String(d.name)?"selected":""}>${esc(d.name||d.id)}</option>`).join("") + (selected && !departments(st).some(d=>String(selected)===String(d.id||d.name)||String(selected)===String(d.name)) ? `<option value="${esc(selected)}" selected data-historical-department="true">${esc(CWS.departments?.label?.(selected,st) || `${selected} (niet ingesteld)`)}</option>` : ""); }
+    function visibleDepartmentLabel(value,st=state()){
+      const id=CWS.departments?.resolve?.(value,st);
+      return id?(CWS.departments?.label?.(id,st)||id):"Zonder afdeling";
+    }
+    function departmentOptionsHtml(st, selected){
+      const resolved=CWS.departments?.resolve?.(selected,st),neutral=resolved?"":String(selected||"");
+      return (resolved?"":`<option value="${esc(neutral)}" selected>Zonder afdeling</option>`)+departments(st).map(d=>`<option value="${esc(d.id||d.name)}" ${String(resolved)===String(d.id||d.name)?"selected":""}>${esc(d.name||d.id)}</option>`).join("");
+    }
     function isNonWorkingIso(st, iso, calendarOverride=undefined){
       const d=parseDate(iso);if(!d)return false;
       const revisionCalendar=calendarOverride || (UI.revisionId&&UI._revisionCalendar?UI._revisionCalendar:null);
@@ -2191,6 +2204,8 @@ var CWS = window.CWS;</script>
         projectLabel: projectLabel(p),
         project:deepClone(p),
         calendar:deepClone(st.settings?.calendar||{}),
+        projectDeptHours:deepClone((st.projects?.deptHours||[]).filter(row=>String(row.projectId||row.project||"")===String(projectId))),
+        planningAssignments:deepClone((st.planningAssignments||[]).filter(row=>String(row.projectId||row.sourceProjectId||"")===String(projectId))),
         rows: deepClone(model.rows||[]),
         sched: deepClone(model.sched||{}),
         visibleColumns: Array.from(loadVisibleCols()),
@@ -2352,6 +2367,7 @@ var CWS = window.CWS;</script>
     function effectiveTaskSchedule(st, row, rawSc){
       const sc = rawSc || {};
       if(row?.milestone){ const start=nextWorkingIso(st,sc.start||row.start||sc.end||toIso(new Date())); return {start,end:start,workdays:0,derived:false}; }
+      if(Object.keys(row?.dailyHoursOverrides||{}).length&&CWS_GanttR02.isoDate(sc.start)&&CWS_GanttR02.isoDate(sc.end)&&sc.start<=sc.end)return {...sc,workdays:workdaysBetween(st,sc.start,sc.end).length,derived:false};
       const rawStart = sc.start || row?.start || row?.startDate || row?.datumStart || row?.begindatum;
       const start = nextWorkingIso(st, rawStart || sc.end || toIso(new Date()));
       const desired = taskDurationForInteraction(row,sc);
@@ -2458,6 +2474,7 @@ var CWS = window.CWS;</script>
           const pid=currentProjectId(st);
           const liveModel=modelForRender(pid, st);
           const model=activeModelForRender(liveModel);
+          UI._hoursModel=model;UI._hoursCache=null;
           const scheduleMap=effectiveScheduleMap(model,st);
           const labelConfig=cleanLabelConfig(loadLabelConfig());
           const printCritical=UI.showCritical?criticalIds(model):new Set(),printNumbers=hierarchyNumbers(model);
@@ -2479,6 +2496,8 @@ var CWS = window.CWS;</script>
             progress:Number(item.row.progress||0),
             duration:taskDurationForInteraction(item.row,item.sc||{}),
             durationText:textForCol({id:"duration"},item.row,item.sc||{}),
+            hours:displayHours(item.row),
+            hoursText:textForCol({id:"hours"},item.row,item.sc||{}),
             milestone:!!item.row.milestone,
             critical:printCritical.has(item.row.id),
             baselineStart:UI.showBaseline?item.row.baselineStart:null,
@@ -2927,6 +2946,7 @@ var CWS = window.CWS;</script>
       const st=state();
       const departmentChanged=st.ui?.globalDepartmentChangedAt;
       if(departmentChanged&&String(departmentChanged)!==String(UI.appliedGlobalDepartmentAt||"")){UI.dept=String(st.ui?.globalDepartment||"");UI.appliedGlobalDepartmentAt=departmentChanged;}
+      if(UI.dept&&!CWS.departments?.resolve?.(UI.dept,st))UI.dept="";
       renderFilters(st);
       const pid=currentProjectId(st);
       if(UI.projectId && pid && String(UI.projectId)!==String(pid)){
@@ -3428,15 +3448,19 @@ var CWS = window.CWS;</script>
               row.progressUpdatedAt=new Date().toISOString();
             } else if(k==="hoursMode"){
               const mode=el.value==="manual" ? "manual" : "auto";
+              const planned=displayHours(row);
               row.hoursMode=mode;
               row.hoursSource=mode==="manual" ? "manual" : "project-dept-hours";
               if(mode==="auto"){ row.hours=0; row.manualHours=0; }
+              else {row.hours=planned;row.manualHours=planned;}
+              delete row.dailyHoursOverrides;delete row.dailyHoursBaseWeight;
             } else if(k==="hours"){
               const v=Math.max(0,Number(String(el.value).replace(",","."))||0);
               row.hoursMode="manual";
               row.hoursSource="manual";
               row.manualHours=v;
               row.hours=v;
+              delete row.dailyHoursOverrides;delete row.dailyHoursBaseWeight;
             } else if(k==="status"){
               row.status=el.value;
             } else if(k==="feedback"){
@@ -3729,7 +3753,7 @@ var CWS = window.CWS;</script>
         UI._dependencyRoutes=UI._dependencyRoutes.map(route=>replacements.get(routeKey(route))||route);
       };
     }
-    function renderContext(model){ const row=model.rows.find(r=>r.id===UI.selected); const count=selectedRowIds().length; if(!row){ $("#contextBody").textContent="Selecteer een taak of balk om details te zien."; return; } const sc=model.sched[row.id]||{}; const status=row.status || (Number(row.progress||0)>=100?"Gereed":Number(row.progress||0)>0?"In uitvoering":"Niet gestart"); $("#contextBody").innerHTML=`<div class="ctx-grid"><div class="ctx-card"><b>Selectie</b>${count} geselecteerd</div><div class="ctx-card"><b>Taak</b>${esc(row.name)}</div><div class="ctx-card"><b>Start / eind</b>${esc(toNL(sc.start))} — ${esc(toNL(sc.end))}</div><div class="ctx-card"><b>Afdeling</b>${esc(row.department||"—")}</div><div class="ctx-card"><b>Voortgang/status</b>${Number(row.progress||0)}% · ${esc(status)}</div><div class="ctx-card" style="grid-column:1/-1"><b>Terugkoppeling / WHY</b>${esc(row.feedback||row.why||"Geen terugkoppeling")}</div></div>`; }
+    function renderContext(model){ const row=model.rows.find(r=>r.id===UI.selected); const count=selectedRowIds().length; if(!row){ $("#contextBody").textContent="Selecteer een taak of balk om details te zien."; return; } const sc=model.sched[row.id]||{}; const status=row.status || (Number(row.progress||0)>=100?"Gereed":Number(row.progress||0)>0?"In uitvoering":"Niet gestart"); $("#contextBody").innerHTML=`<div class="ctx-grid"><div class="ctx-card"><b>Selectie</b>${count} geselecteerd</div><div class="ctx-card"><b>Taak</b>${esc(row.name)}</div><div class="ctx-card"><b>Start / eind</b>${esc(toNL(sc.start))} — ${esc(toNL(sc.end))}</div><div class="ctx-card"><b>Afdeling</b>${esc(visibleDepartmentLabel(row.department))}</div><div class="ctx-card"><b>Voortgang/status</b>${Number(row.progress||0)}% · ${esc(status)}</div><div class="ctx-card" style="grid-column:1/-1"><b>Terugkoppeling / WHY</b>${esc(row.feedback||row.why||"Geen terugkoppeling")}</div></div>`; }
     function openPredecessorPicker(rowId){
       if(!assertLiveMode()) return;
       const pid=currentProjectId(), model=modelForRender(pid);
@@ -3796,9 +3820,9 @@ var CWS = window.CWS;</script>
             <option value="auto" ${rowHoursMode(row)==="auto"?"selected":""}>Automatisch uit projecturen per afdeling</option>
             <option value="manual" ${rowHoursMode(row)==="manual"?"selected":""}>Handmatige override</option>
           </select>
-          <small class="hours-mode-note"><strong>Projecturen zijn SSOT.</strong> Auto gebruikt de uren van afdeling "${esc(row.department||"(Geen)")}" uit Projecten (${projectDeptHoursTotalFor(row)} u). Handmatig wijkt bewust af.</small>
+          <small class="hours-mode-note">Auto verdeelt het projectbudget van "${esc(visibleDepartmentLabel(row.department,st))}" (${projectDeptHoursTotalFor(row)} u). Dagcorrecties uit Capaciteit tellen mee in de geplande taakuren. De urenbron of het totaal wijzigen verdeelt de taak opnieuw over werkdagen en vervangt die dagcorrecties; het projectbudget blijft gelijk.</small>
         </label>
-        <label class="field">Uren handmatige override<input id="mHours" type="number" min="0" step="0.25" value="${rowManualHours(row)}" ${rowHoursMode(row)==="auto"?"disabled":""}></label>
+        <label class="field">Geplande taakuren<input id="mHours" type="number" min="0" step="0.01" value="${displayHours(row)}" ${rowHoursMode(row)==="auto"?"disabled":""}></label>
         <label class="field">Lock<select id="mLock"><option value="0" ${!row.locked?"selected":""}>Nee</option><option value="1" ${row.locked?"selected":""}>Ja</option></select></label>
         <label class="field" style="grid-column:1/-1">Terugkoppeling / WHY<textarea id="mWhy">${esc(row.feedback||row.why||"")}</textarea></label>
       </div>`;
@@ -3813,7 +3837,8 @@ var CWS = window.CWS;</script>
       const colorSel=$("#modalBody select[data-k='mColor']");
       if(colorSel){ setColorPickerPreview(colorSel); colorSel.addEventListener("input",()=>setColorPickerPreview(colorSel)); }
       const hoursModeSel=$("#mHoursMode");
-      if(hoursModeSel){ hoursModeSel.addEventListener("input",()=>{ const inp=$("#mHours"); if(inp) inp.disabled=hoursModeSel.value!=="manual"; }); }
+      if(hoursModeSel){ hoursModeSel.addEventListener("input",()=>{ hoursModeSel.dataset.changed="1";const inp=$("#mHours"); if(inp) inp.disabled=hoursModeSel.value!=="manual"; }); }
+      $("#mHours")?.addEventListener("input",event=>{event.target.dataset.changed="1";});
       function syncTypeControls(){
         const selectedType=$("#mType")?.value||row.type||"task";
         const isSummary=selectedType==="summary";
@@ -3842,22 +3867,19 @@ var CWS = window.CWS;</script>
         row.predecessor=nextType==="summary" ? "" : encodePred(readPredRelations("mPredSel",row.predecessor));
         row.colorKey=normalizeColorKey(colorSel?.value||row.colorKey);
         const hMode=nextType==="summary"||row.milestone ? "auto" : ($("#mHoursMode")?.value==="manual" ? "manual" : "auto");
-        row.hoursMode=hMode;
-        row.hoursSource=hMode==="manual" ? "manual" : "project-dept-hours";
-        if(hMode==="manual"){
-          const hv=Math.max(0,Number($("#mHours").value)||0);
-          row.manualHours=hv;
-          row.hours=hv;
-        }else{
-          row.manualHours=0;
-          row.hours=0;
+        if(hoursModeSel?.dataset.changed==="1"||$("#mHours")?.dataset.changed==="1"||nextType==="summary"||row.milestone){
+          row.hoursMode=hMode;
+          row.hoursSource=hMode==="manual" ? "manual" : "project-dept-hours";
+          const hv=hMode==="manual"?Math.max(0,Number($("#mHours").value)||0):0;
+          row.manualHours=hv;row.hours=hv;
+          delete row.dailyHoursOverrides;delete row.dailyHoursBaseWeight;
         }
         row.locked=$("#mLock").value==="1";
         row.feedback=$("#mWhy").value.trim();
         row.why=row.feedback || row.why || "";
         row.progressUpdatedAt=new Date().toISOString();
         row.feedbackUpdatedAt=row.feedback ? new Date().toISOString() : (row.feedbackUpdatedAt || "");
-        if(nextType!=="summary"){
+        if(nextType!=="summary"&&($("#mStart")?.dataset.changed==="1"||$("#mEnd")?.dataset.changed==="1"||$("#mDur")?.dataset.changed==="1"||wasSummary||row.milestone||!sc.start||!sc.end)){
           const start=toIso($("#mStart").value)||sc.start;
           let end=toIso($("#mEnd").value)||sc.end;
           const dur=Number($("#mDur")?.value||0);
@@ -4000,7 +4022,7 @@ var CWS = window.CWS;</script>
     function departmentChoiceOptions(st=state(), selected=""){
       const seen=new Set();
       const out=departments(st).map(d=>({value:d.id||d.name,label:d.name||d.id})).filter(o=>{ const key=String(o.value||o.label||""); if(!key||seen.has(key)) return false; seen.add(key); return true; });
-      if(selected && !out.some(o=>String(o.value)===String(selected)||String(o.label)===String(selected))) out.push({value:selected,label:selected});
+      if(selected && !out.some(o=>String(o.value)===String(selected)||String(o.label)===String(selected))) out.push({value:selected,label:visibleDepartmentLabel(selected,st)});
       return out;
     }
     function colorChoiceOptions(){ return Object.keys(colorMap).map(k=>({value:k,label:colorNames[k]})); }
@@ -4078,32 +4100,9 @@ var CWS = window.CWS;</script>
       UI._hoursModel=activeModelForRender(live);UI._hoursCache=null;
     }
     function printA3(){
-      if(window.CWS_BWS_A3_PRINT?.showPrintPreview){
-        return window.CWS_BWS_A3_PRINT.showPrintPreview();
-      }
-      const oldView=UI.view, oldZoom=UI.zoom, oldPrint=UI.printMode, oldDayW=UI.printDayW, oldTitle=document.title;
-      let oldParentTitle=null;
-      try{ oldParentTitle=window.parent && window.parent!==window ? window.parent.document.title : null; }catch(_e){}
-      const st=state();
-      const p=projects(st).find(x=>String(x.id)===String(currentProjectId())) || {};
-      const wantedTitle=printFileName(p);
-      // V47: set both iframe/module title AND parent shell title; PDF drivers usually read the top document title.
-      document.title=wantedTitle;
-      try{ if(window.parent && window.parent.document) window.parent.document.title=wantedTitle; }catch(_e){}
-      document.body.dataset.printFilename=wantedTitle;
-      UI.printMode=true; UI.view="both"; UI.zoom="print"; document.body.classList.add("printing");
-      render();
-      const restore=()=>{ UI.printMode=oldPrint; UI.view=oldView; UI.zoom=oldZoom; UI.printDayW=oldDayW; document.body.classList.remove("printing"); render(); };
-      requestAnimationFrame(()=>setTimeout(()=>{
-        document.title=wantedTitle;
-        try{ if(window.parent && window.parent.document) window.parent.document.title=wantedTitle; }catch(_e){}
-        window.print();
-        // Keep title active while the Save as PDF dialog is open. Restore very late.
-        setTimeout(()=>{ document.title=oldTitle; try{ if(oldParentTitle!=null && window.parent?.document) window.parent.document.title=oldParentTitle; }catch(_e){} },300000);
-      },180));
-      const after=()=>{ window.removeEventListener("afterprint",after); setTimeout(restore,900); };
-      window.addEventListener("afterprint",after);
-      setTimeout(()=>{ if(UI.printMode) restore(); },15000);
+      const preview=window.CWS_BWS_A3_PRINT?.showPrintPreview;
+      if(!preview){toast("Afdrukvoorbeeld is nog niet beschikbaar. Vernieuw de pagina en probeer opnieuw.","warn");return false;}
+      return preview().catch(error=>{toast(error.message||"Afdrukvoorbeeld kon niet openen.","warn");return false;});
     }
     function scheduleRender(reason="state"){
       if(UI._renderScheduled) return;
@@ -4118,7 +4117,7 @@ var CWS = window.CWS;</script>
       const statusSel=$("#bulkStatus");
       if(statusSel) statusSel.onchange=()=>{ const value=statusSel.value; if(!value) return; mutateSelectedRows("Bulk status gewijzigd", row=>{ row.status=value; row.progressUpdatedAt=new Date().toISOString(); }); statusSel.value=""; };
       const modeSel=$("#bulkHoursMode");
-      if(modeSel) modeSel.onchange=()=>{ const value=modeSel.value; if(!value) return; mutateSelectedRows("Bulk urenbron gewijzigd", row=>{ if(row.type==="summary") return false; row.hoursMode=value==="manual"?"manual":"auto"; row.hoursSource=value==="manual"?"manual":"project-dept-hours"; if(value!=="manual"){ row.hours=0; row.manualHours=0; } }); modeSel.value=""; };
+      if(modeSel) modeSel.onchange=()=>{ const value=modeSel.value; if(!value) return; mutateSelectedRows("Bulk urenbron gewijzigd", row=>{ if(row.type==="summary") return false; const planned=displayHours(row);row.hoursMode=value==="manual"?"manual":"auto"; row.hoursSource=value==="manual"?"manual":"project-dept-hours";row.hours=value==="manual"?planned:0;row.manualHours=row.hours;delete row.dailyHoursOverrides;delete row.dailyHoursBaseWeight; }); modeSel.value=""; };
       const lock=$("#bulkLockBtn"); if(lock) lock.onclick=()=>mutateSelectedRows("Bulk lock", row=>{ row.locked=true; });
       const unlock=$("#bulkUnlockBtn"); if(unlock) unlock.onclick=()=>mutateSelectedRows("Bulk unlock", row=>{ row.locked=false; });
       const dept=$("#bulkDeptBtn"); if(dept) dept.onclick=bulkDepartmentDropdown;

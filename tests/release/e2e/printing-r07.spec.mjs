@@ -45,7 +45,7 @@ test('Gantt primary actions are blue; preview prints complete filtered rows and 
   await expect(f.locator('#cwsPrint-layout')).toHaveValue('single');await expect(f.locator('#cwsPrint-layout option')).toHaveCount(1);
   expect(await f.evaluate(()=>JSON.parse(localStorage.getItem(`cws.print.r07.${(window.CWSCompany||window.parent.CWSCompany).get().companyId}.gantt`)).layout)).toBe('single');
   const preview=f.frameLocator('#cwsPrintPreview');await expect(preview.locator('body')).toContainText('Werkregel 39');await expect(preview.locator('body')).not.toContainText('Werkregel 40');
-  await f.locator('#cwsPrint-scope').selectOption('all');await expect(f.locator('#cwsPrintStatus')).toContainText('41 regels');await expect(preview.locator('body')).toContainText('Werkregel 40');
+  await f.locator('#cwsPrint-scope').selectOption('all');await f.locator('#cwsPrint-department').selectOption('');await expect(f.locator('#cwsPrintStatus')).toContainText('41 regels');await expect(preview.locator('body')).toContainText('Werkregel 40');
   await f.locator('#cwsPrint-paper').selectOption('A4');await expect(f.locator('#cwsPrintStatus')).toContainText('A4 liggend');
   await expect(preview.locator('.gantt-print-page')).toHaveCount(1);
   await expect(preview.locator('svg[data-print-layout="single"]')).toHaveCount(1);

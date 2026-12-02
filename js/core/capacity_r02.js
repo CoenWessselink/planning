@@ -5,12 +5,13 @@
   const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
   const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const fmt=v=>Number(v||0).toLocaleString("nl-NL",{maximumFractionDigits:2});
+  const inputHours=v=>String(M.round(v)).replace(".",",");
   const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
   const st=()=>CWS.getState();
   const pref={mode:"week",anchor:M.iso(M.monday(today())),weeks:8,status:"Alle",dept:"",open:{},departmentsOpen:{},showHeatmap:true,showProjects:true,showSummaries:true,compact:true,columnWidth:88,globalDepartmentAppliedAt:"",appliedSearchTarget:""};
-  const selected=new Set();let lastSelected=null,model=null,rows=[],queued=false,modalAction=null,modalKind=null,restoreFocus=null,editSession=null,demandEditSession=null,searchTargetKey="",modalGeneration=0,hourPointer=null;
+  const selected=new Set();let lastSelected=null,model=null,rows=[],queued=false,modalAction=null,modalKind=null,restoreFocus=null,editSession=null,demandEditSession=null,budgetEditSession=null,searchTargetKey="",modalGeneration=0,hourPointer=null;
   const sum=arr=>M.round(arr.reduce((s,n)=>s+n,0));
-  function deptLabel(d){return CWS.departments?.label?.(d,st())||d;}
+  function deptLabel(d){return d===M.UNASSIGNED?"Zonder afdeling":CWS.departments?.label?.(d,st())||model?.allDepartments.find(item=>item.id===model.canonical(d))?.label||"Zonder afdeling";}
   function toast(message){$("#toast").textContent=message;$("#toast").classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("#toast").classList.remove("show"),3000);}
   function storePrefs(){try{sessionStorage.setItem("cws.capacity.r02",JSON.stringify(pref));}catch(_){}}
   function loadPrefs(){
@@ -39,18 +40,20 @@
   }
   function canEdit(dept){
     if(!CWS.hasPermission?.("edit_planning")&&!CWS.hasPermission?.("admin_settings"))return false;
+    if(!model.isActiveDepartment(dept))return false;
     const user=CWS.getCurrentUser?.()||{};
-    if(user.role!=="afdelingsplanner")return true;
-    return Array.isArray(user.departmentIds)&&user.departmentIds.some(id=>model.canonical(id)===model.canonical(dept));
+    if(String(user.role||"").trim().toLowerCase()!=="afdelingsplanner")return true;
+    return Array.isArray(user.departmentIds)&&user.departmentIds.some(id=>model.isActiveDepartment(id)&&model.canonical(id)===model.canonical(dept));
   }
   function canEditDemand(source){
-    if(!source||source.locked||!canEdit(source.dept))return false;
+    if(!source||source.locked||(!CWS.hasPermission?.("edit_planning")&&!CWS.hasPermission?.("admin_settings")))return false;
     // Match the server's existing department-planner contract. This role may
     // edit own manual assignments; canonical Gantt and linked source hours are read-only.
-    return String(CWS.getCurrentUser?.()?.role||"").trim().toLowerCase()!=="afdelingsplanner"||(source.type==="assignment"&&!source.sourceAssignmentId);
+    return String(CWS.getCurrentUser?.()?.role||"").trim().toLowerCase()!=="afdelingsplanner"||(canEdit(source.dept)&&source.type==="assignment"&&!source.sourceAssignmentId);
   }
   function demandReadOnlyReason(source){
     if(source.locked)return "Vergrendeld";
+    if(canEditDemand(source))return "";
     if(!canEdit(source.dept))return "Alleen lezen voor uw rol of afdeling";
     if(!canEditDemand(source))return source.type==="task"?"Alleen lezen · Gantt-taak":"Alleen lezen · gekoppelde bronuren";
     return "";
@@ -62,7 +65,7 @@
   function rowDescriptor(id,label,values,extra={}){return{id,label,values,total:sum(values),...extra};}
   function selectedPeriod(col=null){return col===null?{start:model.start,end:model.end,label:"hele periode"}:model.columns[col];}
   function hourCellLabel(action,row,col=null){
-    const label=action==="available"?"Beschikbare uren wijzigen":action==="planned"?"Ingeplande uren wijzigen":"Bronregels bekijken";
+    const label=action==="budget"?"Projectbudget wijzigen":action==="available"?"Personeelscapaciteit wijzigen":action==="planned"?"Daguren wijzigen":"Bronregels bekijken";
     return `${label} voor ${action==="available"?(row?.dept?deptLabel(row.dept):"Alle afdelingen"):row?.label||"Alle afdelingen"}${col===null?"":" · "+model.columns[col].label}`;
   }
   function hourButton(text,label,attributes="",className="cap-cell-value"){
@@ -73,7 +76,7 @@
     if(!$("#modalBack").hidden)return;
     const target=event?.target?.closest?.("button,[role=button]")||event?.target?.closest?.("[data-hour-action]")?.querySelector("button");
     target?.focus({preventScroll:true});
-    if(action==="available")openAvailability(row,col);else if(action==="planned")openDemandEditor(row,col);else showWhy(row,col);
+    if(action==="budget")openBudgetEditor(row);else if(action==="available")openAvailability(row,col);else if(action==="planned")openDemandEditor(row,col);else showWhy(row,col);
     if(event?.detail>0)hourPointer={x:event.clientX,y:event.clientY,at:performance.now(),generation:modalGeneration};
   }
   function ignoreRepeatedHourPointer(event){
@@ -83,76 +86,64 @@
     if(Math.abs(event.clientX-hourPointer.x)<=4&&Math.abs(event.clientY-hourPointer.y)<=4){event.preventDefault();event.stopImmediatePropagation();}
   }
   function rowTotals(row){
-    if(row.kind==="heatmap"||row.kind==="department"||row.kind==="total"){
-      const available=row.dept?sum(model.supply.get(row.dept)||[]):model.availableTotal,planned=row.dept?model.demandTotal(null,row.dept):model.plannedTotal;
-      return{available,planned,remaining:M.round(available-planned)};
-    }
-    if(row.kind==="available")return{available:row.total,planned:null,remaining:null};
-    if(row.kind==="remaining"||row.kind==="remainingDept")return{available:null,planned:null,remaining:row.total};
-    return{available:null,planned:row.total,remaining:null};
+    const project=row.projectId||null,dept=row.dept||null;
+    const available=row.kind==="unlinked"?0:model.budgetTotal(project,dept),planned=row.kind==="unlinked"?row.total:model.requiredTotal(project,dept);
+    return {available,planned,remaining:M.round(available-planned)};
   }
   function buildRows(){
-    const out=[],cols=model.columns;
-    // All department and overall summaries precede every project detail row.
-    out.push(rowDescriptor("total","Totaal gepland",model.totalDemand,{kind:"total",available:model.totalSupply,total:model.plannedTotal}));
-    out.push(rowDescriptor("remaining","Saldo totaal",model.totalSupply.map((v,i)=>M.round(v-model.totalDemand[i])),{kind:"remaining",total:model.remainingTotal}));
-    if(pref.showHeatmap)model.departments.forEach(d=>{const values=model.demand(null,d.id),available=model.supply.get(d.id);out.push(rowDescriptor(`heat:${d.id}`,`● ${deptLabel(d.id)}`,values,{kind:"heatmap",dept:d.id,available,total:model.demandTotal(null,d.id),displayTotal:percent(model.demandTotal(null,d.id),sum(available))}));});
-    if(pref.showSummaries)model.departments.forEach(d=>{
-      const supply=model.supply.get(d.id),needed=model.demand(null,d.id),open=pref.departmentsOpen[d.id]!==false;
-      out.push(rowDescriptor(`department:${d.id}`,`${deptLabel(d.id)} · capaciteit`,cols.map(()=>null),{kind:"department",dept:d.id,open,total:null}));
-      if(open){out.push(rowDescriptor(`available:${d.id}`,"Beschikbaar",supply,{kind:"available",dept:d.id}));out.push(rowDescriptor(`needed:${d.id}`,"Ingepland",needed,{kind:"needed",dept:d.id,available:supply,total:model.demandTotal(null,d.id)}));out.push(rowDescriptor(`remaining:${d.id}`,"Verschil",supply.map((v,i)=>M.round(v-needed[i])),{kind:"remainingDept",dept:d.id,total:M.round(sum(supply)-model.demandTotal(null,d.id))}));}
-    });
+    const out=[];
+    out.push(rowDescriptor("total","Totaal projecten",model.totalDemand,{kind:"total",total:model.requiredTotal()}));
+    if(pref.showSummaries)model.departments.filter(d=>!d.unassigned||model.budgetTotal(null,d.id)>0||model.requiredTotal(null,d.id)>0).forEach(d=>out.push(rowDescriptor(`department:${d.id}`,deptLabel(d.id),model.demand(null,d.id),{kind:"department",dept:d.id,total:model.requiredTotal(null,d.id)})));
     if(pref.showProjects){
       model.projects.forEach(p=>{
         const values=model.demand(String(p.id)),open=!!pref.open[p.id];
-        out.push(rowDescriptor(`project:${p.id}`,`${p.nr||p.code||p.id} · ${p.name||"Project"}`,values,{kind:"project",projectId:String(p.id),status:p.status||"",open,available:model.totalSupply,total:model.demandTotal(String(p.id))}));
-        if(open)model.departments.forEach(d=>out.push(rowDescriptor(`projectDept:${p.id}|${d.id}`,deptLabel(d.id),model.demand(String(p.id),d.id),{kind:"projectDept",projectId:String(p.id),dept:d.id,available:model.supply.get(d.id),total:model.demandTotal(String(p.id),d.id)})));
+        out.push(rowDescriptor(`project:${p.id}`,`${p.nr||p.code||p.id} · ${p.name||"Project"}`,values,{kind:"project",projectId:String(p.id),status:p.status||"",open,total:model.requiredTotal(String(p.id))}));
+        if(open)model.departments.filter(d=>!d.unassigned||model.budgetTotal(String(p.id),d.id)>0||model.requiredTotal(String(p.id),d.id)>0).forEach(d=>out.push(rowDescriptor(`projectDept:${p.id}|${d.id}`,deptLabel(d.id),model.demand(String(p.id),d.id),{kind:"projectDept",projectId:String(p.id),dept:d.id,total:model.requiredTotal(String(p.id),d.id)})));
       });
-      const knownProjects=new Set(model.projects.map(p=>String(p.id))),unlinked=model.facts.filter(f=>!knownProjects.has(f.projectId));
-      if(unlinked.length){const vals=cols.map(c=>sum(unlinked.filter(f=>f.date>=c.start&&f.date<=c.end).map(f=>f.hours)));out.push(rowDescriptor("unlinked","Ongekoppelde bronregels",vals,{kind:"unlinked",available:model.totalSupply,total:sum(unlinked.map(f=>f.hours))}));}
+      const knownProjects=new Set(model.projects.map(p=>String(p.id))),unlinked=model.wholeFacts.filter(f=>!knownProjects.has(f.projectId));
+      if(unlinked.length){const vals=model.columns.map(c=>sum(unlinked.filter(f=>f.date>=c.start&&f.date<=c.end).map(f=>f.hours)));out.push(rowDescriptor("unlinked","Ongekoppelde bronregels",vals,{kind:"unlinked",total:sum(unlinked.map(f=>f.hours))}));}
     }
     return out.map(row=>({...row,summary:rowTotals(row)}));
   }
   function renderTable(){
     const table=$("#matrix");
+    const dayView=pref.mode==="day",group=$("#weekGroupRow");group.hidden=!dayView;table.classList.toggle("has-day-weeks",dayView);
+    group.innerHTML=dayView?`<th colspan="5" class="calendar-group-lead">Projecttotalen · daguren in de gekozen periode</th>${M.weekGroups(model.columns).map(g=>`<th scope="colgroup" colspan="${g.span}" class="week-group${g.nonWorking?" nonworking":""}" data-iso-week="${g.key}">${esc(g.label)}</th>`).join("")}`:"";
     table.style.setProperty("--period-width",`${pref.columnWidth}px`);
     table.style.width=`max(100%, calc(var(--label-width) + var(--status-width) + var(--total-width) + var(--total-width) + var(--total-width) + ${model.columns.length*pref.columnWidth}px))`;
-    $("#headRow").innerHTML=`<th class="sticky" scope="col">Project / afdeling<span>Vaste kolommen · uren</span></th><th class="status-column" scope="col">Status</th><th class="available-column" scope="col">Beschikbaar<span>hele periode</span></th><th class="total-column" scope="col">Ingepland<span>hele periode</span></th><th class="remaining-column" scope="col">Verschil<span>beschikbaar − ingepland</span></th>${model.columns.map(c=>`<th scope="col" class="period-column" title="${esc(datesLabel(c.start,c.end))}">${esc(c.label)}<span>${esc(c.detail)}</span></th>`).join("")}`;
+    $("#headRow").innerHTML=`<th class="sticky" scope="col">Project / afdeling<span>Vaste kolommen · uren</span></th><th class="status-column" scope="col">Status</th><th class="available-column" scope="col">Beschikbaar<span>projectbudget</span></th><th class="total-column" scope="col">Benodigd<span>hele planning</span></th><th class="remaining-column" scope="col">Verschil<span>beschikbaar − benodigd</span></th>${model.columns.map(c=>`<th scope="col" class="period-column${c.nonWorking?" nonworking":""}" data-period-start="${c.start}" data-nonworking="${c.nonWorking}" title="${esc(datesLabel(c.start,c.end))}${c.nonWorking?" · Geen werkdagen volgens de bedrijfskalender":""}">${esc(c.label)}<span>${esc(c.detail)}</span></th>`).join("")}`;
     const html=rows.map((r,ri)=>{
-      const expandable=r.kind==="project"||r.kind==="department",sub=["projectDept","available","needed","remainingDept"].includes(r.kind);
+      const expandable=r.kind==="project",sub=r.kind==="projectDept";
       const cls=[r.kind==="heatmap"?"heatmap-row":"",r.kind==="project"?"project-row":"",r.kind==="department"?"department-title":"",r.kind==="total"||r.kind==="remaining"?"total-row":"",sub?"subrow":"",selected.has(r.id)?"is-selected":""].filter(Boolean).join(" ");
       const label=`<div class="row-label">${r.kind==="project"?`<input type="checkbox" class="row-check" aria-label="Selecteer ${esc(r.label)}" data-select-row="${ri}" ${selected.has(r.id)?"checked":""}>`:""}${expandable?`<button class="toggle" data-toggle-row="${ri}" aria-expanded="${r.open}" aria-label="${r.open?"Inklappen":"Uitklappen"} ${esc(r.label)}">${r.open?"▾":"▸"}</button>`:""}<span>${esc(r.label)}</span><button class="row-menu" data-menu-row="${ri}" aria-label="Acties ${esc(r.label)}">⋯</button></div>`;
       const cells=r.values.map((v,i)=>{
-        const c=model.columns[i];let cn="period-column",text=v===null?"":fmt(v),title="",action="";
-        if(r.kind==="heatmap"){cn+=" hm-cell "+heatClass(v,r.available[i]);text=percent(v,r.available[i]);title=`${deptLabel(r.dept)} · ${c.label}: ${fmt(v)} u ingepland / ${fmt(r.available[i])} u beschikbaar. Klik om beschikbare uren te wijzigen.`;}
-        else if(r.kind==="available"){cn+=" available-cell";if(M.rangeDays(c.start,c.end).some(day=>M.departmentOverride(st(),r.dept,day,model.canonical)))cn+=" override";title="Klik om beschikbare uren te wijzigen";}
-        else if(r.kind==="remaining"||r.kind==="remainingDept"){cn+=" "+(v<0?"bad":v>0?"positive":"zero");title="Berekend: beschikbaar − ingepland. Wijzig de beschikbare uren of bronuren.";}
-        else if(r.kind!=="department"){if(r.kind==="needed")cn+=" "+heatClass(v,r.available[i]);title=r.kind==="unlinked"?"Ongekoppelde bronregels bekijken":"Klik op de uren om de gekoppelde taak of planningregel te wijzigen.";}
-        if(r.kind==="heatmap"||r.kind==="available")action="available";else if(v!==null&&!["remaining","remainingDept","department"].includes(r.kind))action=r.kind==="unlinked"?"sources":"planned";
-        if(action)cn+=" hour-cell";
-        if(pref.mode==="day"&&M.globalNonWorking(st(),c.start)&&!v)cn+=" nonworking";
-        return `<td class="${cn}" data-cell-row="${ri}" data-col="${i}" data-value="${v??""}" ${action?`data-hour-action="${action}"`:""} title="${esc(title)}">${action?hourButton(text,hourCellLabel(action,r,i)):esc(text)}</td>`;
+        const c=model.columns[i],action=r.kind==="unlinked"?"sources":"planned";
+        let cn="period-column hour-cell",title=`${fmt(v)} uur benodigd in ${c.label}. Klik om de afzonderlijke daguren te wijzigen.`;
+        if(v>0)cn+=" has-hours "+(r.summary.remaining<0?"over-budget":"within-budget");
+        const color=r.dept?M.departmentColor(st(),r.dept):"";
+        if(c.nonWorking){cn+=" nonworking";title="Geen werkdagen volgens de bedrijfskalender. "+title;}
+        return `<td class="${cn}" data-cell-row="${ri}" data-col="${i}" data-value="${v??""}" data-nonworking="${c.nonWorking}" ${v>0&&color&&pref.showHeatmap?`style="--department-color:${color}"`:""} data-hour-action="${action}" title="${esc(title)}">${hourButton(v?fmt(v):"",hourCellLabel(action,r,i))}</td>`;
       }).join("");
-      const summary=r.summary,availableButton=summary.available!==null,plannedButton=summary.planned!==null,plannedAction=r.kind==="unlinked"?"sources":"planned",remainingClass=summary.remaining===null?"":summary.remaining<0?"bad":summary.remaining>0?"positive":"zero";
+      const summary=r.summary,availableButton=r.kind!=="unlinked",plannedButton=summary.planned!==null,plannedAction=r.kind==="unlinked"?"sources":"planned",remainingClass=summary.remaining===null?"":summary.remaining<0?"bad":"positive";
       const availableText=summary.available===null?"—":fmt(summary.available),plannedText=summary.planned===null?"—":fmt(summary.planned);
-      return `<tr data-row-index="${ri}" data-row-id="${esc(r.id)}" class="${cls}" aria-selected="${selected.has(r.id)}"><td class="sticky">${label}</td><td class="status-column">${esc(r.status||"")}</td><td class="available-column ${availableButton?"hour-cell":""}" data-summary-available="${summary.available??""}" ${availableButton?'data-hour-action="available" title="Klik op de uren om de beschikbaarheid per dag te wijzigen."':""}>${availableButton?hourButton(availableText,hourCellLabel("available",r),`data-edit-available="${ri}"`,"cap-cell-edit"):esc(availableText)}</td><td class="total-column ${plannedButton?"hour-cell":""}" data-row-total="${ri}" data-value="${r.total??""}" data-summary-planned="${summary.planned??""}" ${plannedButton?`data-hour-action="${plannedAction}" title="${plannedAction==="sources"?"Ongekoppelde bronregels bekijken":"Klik op de uren om de gekoppelde taak of planningregel te wijzigen."}"`:""}>${plannedButton?hourButton(plannedText,hourCellLabel(plannedAction,r),`data-edit-planned="${ri}"`,"cap-cell-edit"):esc(plannedText)}</td><td class="remaining-column ${remainingClass}" data-summary-remaining="${summary.remaining??""}" ${summary.remaining!==null?'title="Berekend: beschikbaar − ingepland. Wijzig de beschikbare uren of bronuren."':""}>${summary.remaining===null?"—":esc(fmt(summary.remaining))}</td>${cells}</tr>`;
+      return `<tr data-row-index="${ri}" data-row-id="${esc(r.id)}" class="${cls}" aria-selected="${selected.has(r.id)}"><td class="sticky">${label}</td><td class="status-column">${esc(r.status||"")}</td><td class="available-column ${availableButton?"hour-cell":""}" data-summary-available="${summary.available??""}" ${availableButton?'data-hour-action="budget" title="Klik op de uren om het projectbudget te bekijken of te wijzigen."':""}>${availableButton?hourButton(availableText,hourCellLabel("budget",r),`data-edit-available="${ri}"`,"cap-cell-edit"):esc(availableText)}</td><td class="total-column ${plannedButton?"hour-cell":""}" data-row-total="${ri}" data-value="${r.total??""}" data-summary-planned="${summary.planned??""}" ${plannedButton?`data-hour-action="${plannedAction}" title="${plannedAction==="sources"?"Ongekoppelde bronregels bekijken":"Klik op de uren om de afzonderlijke daguren te wijzigen."}"`:""}>${plannedButton?hourButton(plannedText,hourCellLabel(plannedAction,r),`data-edit-planned="${ri}"`,"cap-cell-edit"):esc(plannedText)}</td><td class="remaining-column ${remainingClass}" data-summary-remaining="${summary.remaining??""}" ${summary.remaining!==null?'title="Berekend: projectbudget − totale geplande uren. Wijzig projecturen of daguren."':""}>${summary.remaining===null?"—":esc(fmt(summary.remaining))}</td>${cells}</tr>`;
     }).join("");
     $("#bodyRows").innerHTML=html;
   }
-  function mobileDepartmentRow(dept){return rowDescriptor(`needed:${dept}`,deptLabel(dept),model.demand(null,dept),{kind:"needed",dept,available:model.supply.get(dept),total:model.demandTotal(null,dept)});}
+  function mobileDepartmentRow(dept){return rowDescriptor(`department:${dept}`,deptLabel(dept),model.demand(null,dept),{kind:"department",dept,total:model.requiredTotal(null,dept)});}
   function renderMobile(){
     const filter=$("#capMobileDept");if(!filter)return;
     filter.innerHTML=$("#deptSel").innerHTML;filter.value=pref.dept;
-    $("#capMobileStatus").value=pref.status;$("#capMobileWeeks").value=String(pref.weeks);$("#capMobileColumnWidth").value=String(pref.columnWidth);$("#capMobileEditHours").disabled=!model.departments.some(d=>canEdit(d.id));
+    $("#capMobileStatus").value=pref.status;$("#capMobileWeeks").value=String(pref.weeks);$("#capMobileColumnWidth").value=String(pref.columnWidth);$("#capMobileEditHours").disabled=!(CWS.hasPermission?.("edit_planning")||CWS.hasPermission?.("admin_settings"));
     $("#capMobileWeeksLabel").hidden=pref.mode!=="week";
     $("#capMobilePeriod").textContent=datesLabel(model.start,model.end);
     $("#capMobileScope").textContent=`${model.columns.length} ${pref.mode==="day"?"dagen":pref.mode==="week"?"weken":"maanden"} · ${pref.status==="Alle"?"Alle projectstatussen":pref.status} · ${model.projects.length} projecten`;
     $(".cap-shell").classList.toggle("cap-mobile-matrix",pref.mobileView==="matrix");
     $("#capMobileMatrix").textContent=pref.mobileView==="matrix"?"Afdelingskaarten tonen":"Projectmatrix tonen";
     $$("[data-cap-mobile-view]").forEach(button=>{const active=button.dataset.capMobileView===pref.mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));});
-    $("#capMobileCards").innerHTML=model.departments.length?model.departments.map(d=>{
-      const row=mobileDepartmentRow(d.id),needed=row.total,available=sum(row.available),remaining=M.round(available-needed);
-      return `<article class="cap-mobile-card ${heatClass(needed,available)}" data-mobile-department="${esc(d.id)}" data-needed="${needed}" data-available="${available}" data-remaining="${remaining}"><header><h2>${esc(deptLabel(d.id))}</h2><button data-mobile-dept-menu="${esc(d.id)}" aria-label="Acties ${esc(deptLabel(d.id))}">⋯</button></header><p>Beschikbaar <button class="cap-mobile-why" data-mobile-edit-available="${esc(d.id)}" aria-haspopup="dialog" aria-label="Beschikbare uren wijzigen voor ${esc(deptLabel(d.id))}">${fmt(available)} u</button> · Ingepland <button class="cap-mobile-why" data-mobile-edit-planned="${esc(d.id)}" aria-haspopup="dialog" aria-label="Ingeplande uren wijzigen voor ${esc(deptLabel(d.id))}">${fmt(needed)} u</button></p><div class="cap-mobile-card-footer"><strong class="cap-mobile-remaining">Verschil ${fmt(remaining)} u</strong><button class="cap-mobile-why" data-mobile-why="${esc(d.id)}" aria-label="Bronregels voor ${esc(deptLabel(d.id))}: ${fmt(needed)} uur ingepland">Bronregels</button></div></article>`;
+    $("#capMobileCards").innerHTML=model.departments.length?model.departments.filter(d=>!d.unassigned||model.budgetTotal(null,d.id)>0||model.requiredTotal(null,d.id)>0).map(d=>{
+      const row=mobileDepartmentRow(d.id),needed=row.total,available=model.budgetTotal(null,d.id),remaining=M.round(available-needed);
+      return `<article class="cap-mobile-card ${remaining<0?"bad":"ok"}" data-mobile-department="${esc(d.id)}" data-needed="${needed}" data-available="${available}" data-remaining="${remaining}"><header><h2>${esc(deptLabel(d.id))}</h2><button data-mobile-dept-menu="${esc(d.id)}" aria-label="Acties ${esc(deptLabel(d.id))}">⋯</button></header><p>Beschikbaar <button class="cap-mobile-why" data-mobile-edit-available="${esc(d.id)}" aria-haspopup="dialog" aria-label="Projectbudget wijzigen voor ${esc(deptLabel(d.id))}">${fmt(available)} u</button> · Benodigd <button class="cap-mobile-why" data-mobile-edit-planned="${esc(d.id)}" aria-haspopup="dialog" aria-label="Daguren wijzigen voor ${esc(deptLabel(d.id))}">${fmt(needed)} u</button></p><div class="cap-mobile-card-footer"><strong class="cap-mobile-remaining">Verschil ${fmt(remaining)} u</strong><button class="cap-mobile-why" data-mobile-why="${esc(d.id)}" aria-label="Bronregels voor ${esc(deptLabel(d.id))}: ${fmt(needed)} uur ingepland">Bronregels</button></div></article>`;
     }).join(""):'<p class="cap-mobile-empty">Geen afdelingen binnen deze selectie.</p>';
   }
   function render(){
@@ -162,8 +153,9 @@
       if(pref.dept&&!model.allDepartments.some(d=>d.id===pref.dept)){pref.dept="";model=M.build(st(),pref);filter.value="";}
       $("#statusSel").value=pref.status;
       rows=buildRows();renderTable();renderMobile();wrap.scrollTop=position.top;wrap.scrollLeft=position.left;
-      $("#availablePill").textContent=fmt(model.availableTotal)+" u";$("#plannedPill").textContent=fmt(model.plannedTotal)+" u";$("#remainingPill").textContent=fmt(model.remainingTotal)+" u";$("#remainingPill").classList.toggle("negative",model.remainingTotal<0);$("#remainingPill").classList.toggle("zero",model.remainingTotal===0);$("#pctPill").textContent=percent(model.plannedTotal,model.availableTotal);$("#totalPill").textContent=`Totaal uren: ${fmt(model.plannedTotal)} / ${fmt(model.availableTotal)}`;
-      const pct=model.availableTotal>0?100*model.plannedTotal/model.availableTotal:model.plannedTotal?100:0;$("#progressFill").style.width=Math.min(100,pct)+"%";$("#progressFill").style.background=pct>100?"#c33434":pct>85?"#ae7600":"#176be8";
+      const totals=model.projectTotals;$("#availablePill").textContent=fmt(totals.available)+" u";$("#plannedPill").textContent=fmt(totals.needed)+" u";$("#remainingPill").textContent=fmt(totals.remaining)+" u";$("#remainingPill").classList.toggle("negative",totals.remaining<0);$("#remainingPill").classList.remove("zero");$("#pctPill").textContent=percent(totals.needed,totals.available);$("#totalPill").textContent=`Projectbudget ${fmt(totals.available)} u · Totaal benodigd ${fmt(totals.needed)} u`;
+      $("#scopeExplanation").textContent=`Vaste kolommen: projectbudget en totaal geplande uren over de hele planning. Datumkolommen: ${datesLabel(model.start,model.end)} · ${fmt(model.plannedTotal)} uur in beeld.`;
+      const pct=totals.available>0?100*totals.needed/totals.available:totals.needed?100:0;$("#progressFill").style.width=Math.min(100,pct)+"%";$("#progressFill").style.background=pct>100?"#c33434":"#008675";
       $("#weekLabel").textContent=datesLabel(model.start,model.end);$("#scopeLabel").textContent=`${model.projects.length} projecten · status ${pref.status} · ${pref.dept?deptLabel(pref.dept):"alle afdelingen"}`;
       $$("[data-cap-view]").forEach(b=>{const on=b.dataset.capView===pref.mode;b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});$$("[data-weeks]").forEach(b=>{const on=Number(b.dataset.weeks)===pref.weeks;b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});
       try{if(window.parent!==window&&window.parent.document.body.dataset.activeApp==="capaciteit"){const label=window.parent.document.getElementById("moduleSubtitle");if(label)label.textContent=$("#scopeLabel").textContent;}}catch(_){}
@@ -173,8 +165,11 @@
       $("#rowCount").textContent=`${rows.length} regels · ${model.columns.length} ${pref.mode==="day"?"dagen":pref.mode==="week"?"weken":"maanden"}`;
       $(".cap-shell").classList.toggle("compact",pref.compact);
       for(const [id,key]of [["showHeatmap","showHeatmap"],["showProjects","showProjects"],["showSummaries","showSummaries"],["compactRows","compact"]])$("#"+id).checked=pref[key];
-      $("#notice").hidden=!model.unlinkedHours;$("#notice").textContent=model.unlinkedHours?`${fmt(model.unlinkedHours)} uur heeft geen gekoppelde Gantt-bronregel. Deze uren blijven zichtbaar onder Ongekoppelde bronregels.`:"";
-      $("#columnWidth").value=String(pref.columnWidth);$("#editHoursBtn").disabled=!model.departments.some(d=>canEdit(d.id));
+      const notices=[];
+      if(model.unlinkedHours)notices.push(`${fmt(model.unlinkedHours)} uur heeft geen gekoppelde Gantt-bronregel. Deze uren blijven zichtbaar onder Ongekoppelde bronregels.`);
+      if(model.departments.some(d=>d.unassigned&&(model.budgetTotal(null,d.id)>0||model.requiredTotal(null,d.id)>0)))notices.push(`Zonder afdeling bundelt bestaande project- en planninguren zonder actieve afdeling. De oorspronkelijke bronnen blijven behouden; verwijderde afdelingen worden niet opnieuw aangemaakt.`);
+      $("#notice").hidden=!notices.length;$("#notice").textContent=notices.join(" ");
+      $("#columnWidth").value=String(pref.columnWidth);$("#editHoursBtn").disabled=!(CWS.hasPermission?.("edit_planning")||CWS.hasPermission?.("admin_settings"));
       renderSelection();document.body.dataset.capacityReady="true";
     }catch(error){$("#notice").hidden=false;$("#notice").textContent="Capaciteit kon niet laden. Probeer het scherm opnieuw te openen. "+String(error.message||error);console.error("Capaciteit",error);}
   }
@@ -183,62 +178,114 @@
   function move(amount){choose(()=>{const d=M.date(pref.anchor);if(pref.mode==="year")d.setUTCFullYear(d.getUTCFullYear()+amount);else if(pref.mode==="month")d.setUTCMonth(d.getUTCMonth()+amount,1);else d.setUTCDate(d.getUTCDate()+amount*(pref.mode==="week"?7:1));pref.anchor=M.iso(d);});}
   function closeModal(){
     // Never leave an edit callback attached to a read-only WHY dialog.
-    modalAction=null;modalKind=null;editSession=null;demandEditSession=null;hourPointer=null;$("#modalOk").onclick=null;$("#modalExtra").replaceChildren();$("#modalBack").hidden=true;$("#modalBack").classList.remove("show");$("#modalBody").replaceChildren();
+    modalAction=null;modalKind=null;editSession=null;demandEditSession=null;budgetEditSession=null;hourPointer=null;$("#modalOk").onclick=null;$("#modalExtra").replaceChildren();$("#modalBack").hidden=true;$("#modalBack").classList.remove("show");$("#modalBody").replaceChildren();
     if(restoreFocus?.isConnected)restoreFocus.focus();restoreFocus=null;
   }
   function openModal({title,kind,html,ok="OK",action=null,cancel=false,extra=[]}){
-    const focus=document.activeElement;modalAction=null;$("#modalOk").onclick=null;$("#modalExtra").replaceChildren();editSession=null;demandEditSession=null;resetMenus();
+    const focus=document.activeElement;modalAction=null;$("#modalOk").onclick=null;$("#modalExtra").replaceChildren();editSession=null;demandEditSession=null;budgetEditSession=null;resetMenus();
     modalGeneration++;restoreFocus=focus;modalKind=kind;$("#modalTitle").textContent=title;$("#modalBody").innerHTML=html;$("#modalOk").textContent=ok;$("#modalOk").disabled=false;$("#modalCancel").hidden=!cancel;$("#modalBack").hidden=false;$("#modalBack").classList.add("show");
     modalAction=action;$("#modalOk").onclick=()=>{if(modalAction)modalAction();else closeModal();};
     extra.forEach(({label,fn,disabled=false})=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.disabled=disabled;b.onclick=fn;$("#modalExtra").appendChild(b);});
     $("#modalBox").focus();
   }
-  function scopeFacts(row,col=null){const period=col===null?{start:model.start,end:model.end}:model.columns[col];return model.facts.filter(f=>f.date>=period.start&&f.date<=period.end&&(!row?.dept||f.dept===row.dept)&&(!row?.projectId||f.projectId===row.projectId)&&(row?.kind!=="unlinked"||!model.projects.some(p=>String(p.id)===f.projectId)));}
+  function scopeFacts(row,col=null){const period=col===null?plannedScope(row,col):model.columns[col];return (col===null?model.wholeFacts:model.facts).filter(f=>f.date>=period.start&&f.date<=period.end&&(!row?.dept||f.dept===row.dept)&&(!row?.projectId||f.projectId===row.projectId)&&(row?.kind!=="unlinked"||!model.projects.some(p=>String(p.id)===f.projectId)));}
   function scopeSupply(row,col=null){const arr=row?.dept?model.supply.get(row.dept)||model.totalSupply:model.totalSupply;return col===null?sum(arr):arr[col]||0;}
   function showWhy(row,col=null){
-    const period=col===null?{start:model.start,end:model.end,label:"hele periode"}:model.columns[col],facts=scopeFacts(row,col),planned=sum(facts.map(f=>f.hours)),available=scopeSupply(row,col);
+    const period=col===null?plannedScope(row,col):model.columns[col],facts=scopeFacts(row,col),planned=sum(facts.map(f=>f.hours)),available=row?.kind==="unlinked"?0:model.budgetTotal(row?.projectId||null,row?.dept||null),wholePlanned=row?.kind==="unlinked"?planned:model.requiredTotal(row?.projectId||null,row?.dept||null);
     const sources=facts.map(f=>{
       const p=st().projects?.byId?.[f.projectId]||{},res=st().resources?.byId?.[f.resourceId],emp=(st().settings?.tables?.employees||[]).find(e=>String(e.id)===String(f.resourceId));
       const working=!M.globalNonWorking(st(),f.date)&&!(emp&&M.employeeNonWorking(st(),emp,f.date));
       const source=String(f.hoursSource||f.allocationMode||"").includes("manual")?"Handmatig":f.hoursSource==="gantt-override"?"Verplaatste Gantt-taak":f.unlinked?"Ongekoppelde bron":"Auto / projecturen";
       return `<tr><td>${esc(f.date.split("-").reverse().join("-"))}</td><td>${esc(deptLabel(f.dept))}</td><td>${esc(p.nr||p.code||f.projectId||"—")}</td><td>${esc(p.name||"—")}</td><td>${esc(f.taskName||f.taskId||"—")}</td><td>${esc(res?.name||emp?.name||f.resourceId||"—")}</td><td data-why-hours="${f.hours}">${fmt(f.hours)}</td><td>${esc(source)}</td><td>${working?"Ja":"Nee"}</td></tr>`;
     }).join("");
-    openModal({title:`WHY · ${row?.dept?deptLabel(row.dept):row?.projectId?(st().projects.byId[row.projectId]?.name||row.projectId):"Alle afdelingen"} · ${period.label}`,kind:"why",html:`<p>${esc(datesLabel(period.start,period.end))} · status ${esc(pref.status)} · ${esc(row?.projectId?"projectscope":"afdelingsscope")}</p><div class="cap-kpi-detail"><span>Beschikbaar <strong>${fmt(available)} u</strong></span><span>Benodigd <strong id="whyTotal">${fmt(planned)} u</strong></span><span>Resterend <strong>${fmt(available-planned)} u</strong></span></div>${sources?`<table class="detail-table"><thead><tr>${["Datum","Afdeling","Project","Projectnaam","Taak","Resource","Uren","Bron","Werkbare dag"].map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${sources}</tbody></table>`:"<p>Geen Gantt-bronregels binnen deze selectie.</p>"}`,extra:[{label:"Uren wijzigen",fn:()=>openDemandEditor(row,col),disabled:row?.kind==="unlinked"||!(row?.dept?canEdit(row.dept):model.departments.some(d=>canEdit(d.id)))},...(row?.dept?[{label:"Capaciteit per dag",fn:()=>openCapacity(row.dept,period.start,period)}]:[])]});
+    openModal({title:`WHY · ${row?.dept?deptLabel(row.dept):row?.projectId?(st().projects.byId[row.projectId]?.name||row.projectId):"Alle afdelingen"} · ${period.label}`,kind:"why",html:`<p>${esc(datesLabel(period.start,period.end))} · status ${esc(pref.status)} · ${esc(row?.projectId?"projectscope":"afdelingsscope")}</p><div class="cap-kpi-detail"><span>Projectbudget <strong>${fmt(available)} u</strong></span><span>Benodigd in selectie <strong id="whyTotal">${fmt(planned)} u</strong></span><span>Verschil hele planning <strong>${fmt(available-wholePlanned)} u</strong></span></div>${sources?`<table class="detail-table"><thead><tr>${["Datum","Afdeling","Project","Projectnaam","Taak","Resource","Uren","Bron","Werkbare dag"].map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${sources}</tbody></table>`:"<p>Geen Gantt-bronregels binnen deze selectie.</p>"}`,extra:[{label:"Daguren wijzigen",fn:()=>openDemandEditor(row,col),disabled:row?.kind==="unlinked"},...(row?.dept&&row.dept!==M.UNASSIGNED?[{label:"Personeelscapaciteit",fn:()=>openCapacity(row.dept,period.start,period)}]:[])]});
+  }
+  function plannedScope(row,col){
+    const scope={projectId:row?.projectId||"",dept:row?.dept||pref.dept,status:pref.status};
+    if(col!==null)return {...scope,...selectedPeriod(col)};
+    const bounds=M.planningBounds(st(),scope),dates=[bounds.start,bounds.end].concat(model.wholeFacts.filter(f=>(!scope.projectId||f.projectId===scope.projectId)&&(!scope.dept||f.dept===scope.dept)).map(f=>f.date)).filter(Boolean).sort();
+    return {...scope,start:dates[0]||model.start,end:dates.at(-1)||model.end,label:"hele planning"};
   }
   function openDemandEditor(row=null,col=null){
-    const period=selectedPeriod(col),scope={start:period.start,end:period.end,projectId:row?.projectId||"",dept:row?.dept||pref.dept,status:pref.status},project=scope.projectId?st().projects?.byId?.[scope.projectId]:null;
-    const sources=M.demandEditSources(st(),scope),editable=sources.some(canEditDemand),departmentPlanner=String(CWS.getCurrentUser?.()?.role||"").trim().toLowerCase()==="afdelingsplanner";
-    openModal({title:"Ingeplande uren wijzigen",kind:"demand-edit",ok:"Uren opslaan",cancel:true,action:saveDemandHours,html:`<p data-demand-scope data-start="${esc(scope.start)}" data-end="${esc(scope.end)}" data-project-id="${esc(scope.projectId)}" data-department="${esc(scope.dept)}">${scope.projectId?`<strong>${esc(project?.nr||scope.projectId)} · ${esc(project?.name||"Project")}</strong><br>`:""}${esc(datesLabel(period.start,period.end))} · ${esc(scope.dept?deptLabel(scope.dept):"Alle afdelingen")} · status ${esc(pref.status)}. Wijzig de totale uren van de taak of planningregel. Gantt en capaciteit worden samen bijgewerkt.</p><p>Bij Gantt-taken geldt het nieuwe totaal voor de hele taak, ook buiten de gekozen periode. De kolom ‘In selectie’ toont het deel in de aangeklikte periode. Andere automatische taken volgen het resterende projectbudget. Nul is toegestaan.</p>${departmentPlanner?'<p data-demand-role-policy>Als afdelingsplanner kunt u alleen uren van handmatige planningregels binnen uw eigen afdeling wijzigen. Gantt-taakuren en gekoppelde bronuren zijn alleen leesbaar; de algemeen planner of beheerder kan deze wijzigen.</p>':""}<div id="demandEditError" class="cap-dialog-error" hidden></div>${sources.length?`<label class="cap-edit-search">Zoeken<input id="demandEditSearch" class="cap-note" placeholder="Project, taak of afdeling" type="search"></label><table class="detail-table cap-demand-table"><thead><tr>${["Project / taak","Afdeling","Taakperiode","In selectie (u)","Totale uren","Urenbron"].map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${sources.map((source,index)=>{const project=st().projects?.byId?.[source.projectId]||{},allowed=canEditDemand(source),readOnlyReason=demandReadOnlyReason(source);return `<tr data-demand-source="${index}"><td><strong>${esc(project.nr||source.projectId||"—")} · ${esc(project.name||"Planningregel")}</strong><br>${esc(source.name)}</td><td>${esc(deptLabel(source.dept))}</td><td>${esc(datesLabel(source.start,source.end))}</td><td data-demand-scope-hours="${source.scopeHours}">${fmt(source.scopeHours)}</td><td><input class="cap-input" type="text" inputmode="decimal" data-demand-hours="${index}" value="${esc(source.totalHours)}" aria-label="Totale uren ${esc(source.name)}" ${allowed?"":"disabled"}></td><td>${esc(readOnlyReason||source.mode)}</td></tr>`;}).join("")}</tbody></table>`:'<p data-demand-empty>Geen gekoppelde taak of planningregel binnen deze selectie. Voeg de taak of planningregel eerst toe in Gantt of Afdelingsplanning. Er worden hier geen uren aangemaakt of willekeurig verdeeld.</p>'}`,extra:[{label:"Bronregels / WHY",fn:()=>showWhy(row,col)},...(scope.dept?[{label:"Beschikbare uren",fn:()=>openCapacity(scope.dept,period.start,period)}]:[])]});
-    demandEditSession={sources,scope};$("#modalOk").disabled=!editable;
-    if($("#demandEditSearch"))$("#demandEditSearch").oninput=e=>{const query=e.target.value.trim().toLocaleLowerCase("nl-NL");$$('[data-demand-source]').forEach(tr=>{tr.hidden=!!query&&!tr.textContent.toLocaleLowerCase("nl-NL").includes(query);});};
+    if(!CWS.gantt?.dailyEditSources)return toast("De dagurenmodule wordt nog geladen. Probeer opnieuw.");
+    const scope=plannedScope(row,col),project=scope.projectId?st().projects?.byId?.[scope.projectId]:null;
+    const sources=CWS.gantt.dailyEditSources(st(),{...scope,dept:scope.dept===M.UNASSIGNED?"":scope.dept}).filter(source=>scope.dept!==M.UNASSIGNED||model.displayDepartment(source.dept)===M.UNASSIGNED);
+    const editable=sources.some(canEditDemand),departmentPlanner=String(CWS.getCurrentUser?.()?.role||"").trim().toLowerCase()==="afdelingsplanner";
+    openModal({title:"Daguren wijzigen",kind:"demand-edit",ok:"Uren opslaan",cancel:true,action:saveDemandHours,html:`<p data-demand-scope data-start="${esc(scope.start)}" data-end="${esc(scope.end)}" data-project-id="${esc(scope.projectId)}" data-department="${esc(scope.dept)}">${scope.projectId?`<strong>${esc(project?.nr||scope.projectId)} · ${esc(project?.name||"Project")}</strong><br>`:""}${esc(datesLabel(scope.start,scope.end))} · ${esc(scope.dept?deptLabel(scope.dept):"Alle afdelingen")} · status ${esc(pref.status)}.</p><p>Elke invoer wijzigt de geplande uren op de genoemde dag. Het projectbudget en de uren op andere dagen blijven gelijk. Meerdere taken op één dag hebben elk een eigen invoer. Nul is toegestaan.</p>${departmentPlanner?'<p data-demand-role-policy>Als afdelingsplanner kunt u alleen uren van eigen handmatige planningregels wijzigen. Gantt-taken en gekoppelde bronuren zijn alleen leesbaar.</p>':""}<div id="demandEditError" class="cap-dialog-error" hidden></div>${sources.length?`<label class="cap-edit-search">Zoeken<input id="demandEditSearch" class="cap-note" placeholder="Datum, project, taak of afdeling" type="search"></label><table class="detail-table cap-demand-table"><thead><tr>${["Project / taak","Afdeling","Datum","Huidige daguren","Nieuwe daguren","Bron"].map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody id="demandRows"></tbody></table><div class="cap-edit-nav" id="demandPages"><button id="demandPrev">‹ Vorige</button><span id="demandPageLabel"></span><button id="demandNext">Volgende ›</button></div>`:'<p data-demand-empty>Er is nog geen taak of planningregel voor deze selectie. Kies een projectregel en voeg de taak toe in Gantt of een handmatige planningregel in Afdelingsplanning.</p>'}`,extra:[{label:"Bronregels / WHY",fn:()=>showWhy(row,col)}]});
+    demandEditSession={sources,scope,drafts:new Map(),page:0,query:"",baseCount:sources.length};$("#modalOk").disabled=!editable;renderDemandRows();
+    if(scope.start===scope.end&&scope.projectId&&String(CWS.getCurrentUser?.()?.role||"").trim().toLowerCase()!=="afdelingsplanner"){
+      const optional=CWS.gantt.dailyEditSources(st(),{...scope,dept:scope.dept===M.UNASSIGNED?"":scope.dept,includeUnscheduled:true}).filter(source=>source.outsideSchedule&&canEditDemand(source)&&(scope.dept!==M.UNASSIGNED||model.displayDepartment(source.dept)===M.UNASSIGNED));
+      if(optional.length){
+        const panel=document.createElement("section");panel.className="cap-add-day";panel.innerHTML=`<h3>Dag aan bestaande taak toevoegen</h3><p>Kies de taak waarvan u het bereik naar deze dag wilt uitbreiden. Bestaande daguren blijven behouden; eventuele tussenliggende dagen krijgen nul uur.</p><label>Taak<select id="demandAddTask"><option value="">Kies een bestaande taak</option>${optional.map((source,index)=>`<option value="${index}">${esc(source.name)} · ${esc(deptLabel(source.dept))}</option>`).join("")}</select></label><div id="demandAddFields"></div>`;$("#modalBody").appendChild(panel);
+        $("#demandAddTask").onchange=e=>{
+          captureDemandEdits();for(const source of demandEditSession.sources.slice(sources.length))demandEditSession.drafts.delete(source.key);demandEditSession.sources=sources.slice();const chosen=e.target.value===""?null:optional[Number(e.target.value)];
+          $("#demandAddFields").innerHTML=chosen?`<label>Daguren<input class="cap-input" type="text" inputmode="decimal" data-demand-hours="${sources.length}" value="0" aria-label="Uren ${esc(chosen.name)} op ${esc(chosen.date)}"></label><label><input id="demandAllowExtend" type="checkbox"> Taakbereik uitbreiden naar ${esc(datesLabel(chosen.requiredExtension.start,chosen.requiredExtension.end))}</label>`:"";
+          if(chosen)demandEditSession.sources.push(chosen);$("#modalOk").disabled=!editable&&!chosen;
+        };
+      }
+    }
+    if($("#demandEditSearch"))$("#demandEditSearch").oninput=e=>{captureDemandEdits();demandEditSession.query=e.target.value.trim().toLocaleLowerCase("nl-NL");demandEditSession.page=0;renderDemandRows();};
+  }
+  function captureDemandEdits(){
+    const session=demandEditSession;if(!session)return;
+    $$('[data-demand-hours]').forEach(input=>{const source=session.sources[Number(input.dataset.demandHours)];if(!source)return;if(input.value===inputHours(source.hours))session.drafts.delete(source.key);else session.drafts.set(source.key,{hours:input.value,allowExtend:!!$("#demandAllowExtend")?.checked});});
+  }
+  function renderDemandRows(){
+    const session=demandEditSession,body=$("#demandRows");if(!session||!body)return;
+    const entries=session.sources.slice(0,session.baseCount).map((source,index)=>({source,index})).filter(({source})=>{if(!session.query)return true;const project=st().projects?.byId?.[source.projectId]||{};return [source.date,source.date.split("-").reverse().join("-"),source.name,deptLabel(source.dept),project.nr,project.name].join(" ").toLocaleLowerCase("nl-NL").includes(session.query);});
+    const pages=Math.max(1,Math.ceil(entries.length/100));session.page=Math.min(session.page,pages-1);const from=session.page*100;
+    body.innerHTML=entries.slice(from,from+100).map(({source,index})=>{const project=st().projects?.byId?.[source.projectId]||{},allowed=canEditDemand(source),reason=source.reason||demandReadOnlyReason(source),value=session.drafts.get(source.key)?.hours??inputHours(source.hours);return `<tr data-demand-source="${index}" data-source-date="${esc(source.date)}" class="${M.globalNonWorking(st(),source.date)?"nonworking":""}"><td><strong>${esc(project.nr||source.projectId||"—")} · ${esc(project.name||"Planningregel")}</strong><br>${esc(source.name)}</td><td>${esc(deptLabel(source.dept))}</td><td>${esc(source.date.split("-").reverse().join("-"))}</td><td data-demand-scope-hours="${source.hours}">${fmt(source.hours)}</td><td><input class="cap-input" type="text" inputmode="decimal" data-demand-hours="${index}" value="${esc(value)}" aria-label="Uren ${esc(source.name)} op ${esc(source.date)}" ${allowed?"":"disabled"}></td><td>${esc(reason||(source.type==="task"?"Gantt-taak":"Planningregel"))}</td></tr>`;}).join("")||'<tr><td colspan="6">Geen daguren gevonden voor deze zoekterm.</td></tr>';
+    $("#demandPageLabel").textContent=entries.length?`${from+1}–${Math.min(from+100,entries.length)} van ${entries.length} dagregels${session.drafts.size?` · ${session.drafts.size} wijzigingen`:""}`:"Geen dagregels";
+    $("#demandPrev").disabled=session.page===0;$("#demandNext").disabled=session.page>=pages-1;$("#demandPrev").onclick=()=>{captureDemandEdits();session.page--;renderDemandRows();};$("#demandNext").onclick=()=>{captureDemandEdits();session.page++;renderDemandRows();};
   }
   function saveDemandHours(){
     if(modalKind!=="demand-edit"||!demandEditSession)return;
     const error=message=>{const el=$("#demandEditError");el.hidden=false;el.textContent=message;},changes=[];
-    for(const input of $$('[data-demand-hours]')){
-      if(input.disabled)continue;
-      const source=demandEditSession.sources[Number(input.dataset.demandHours)],value=M.parseHours(input.value);
-      if(value===null)return error(`Vul geldige uren in bij ${source.name}. Gebruik bijvoorbeeld 12,5 of 0.`);
-      if(value===source.totalHours)continue;
-      if(!canEditDemand(source))return error("Deze bronuren zijn voor uw rol alleen leesbaar. Open de actuele uren opnieuw.");
-      changes.push({source,hours:value});
+    captureDemandEdits();
+    for(const [key,draft]of demandEditSession.drafts){
+      const source=demandEditSession.sources.find(item=>item.key===key),value=M.parseHours(draft.hours);
+      if(!source)continue;
+      if(value===null)return error(`Vul geldige daguren in bij ${source.name} op ${source.date}.`);
+      if(value===M.round(source.hours))continue;
+      if(!canEditDemand(source))return error("Uw rol mag deze bronuren niet wijzigen.");
+      if(source.outsideSchedule&&!draft.allowExtend)return error("Bevestig het uitbreiden van het taakbereik om uren op deze dag toe te voegen.");
+      changes.push({source,hours:value,...(source.outsideSchedule?{allowExtend:true}:{})});
     }
     if(!changes.length){closeModal();return;}
     try{
-      // Reject stale edits as a complete batch; no partial source changes are saved.
-      CWS.setState(s=>M.applyDemandEdits(s,changes),{reason:"capacity-planned-hours-edit"});
-      const accepted=changes.every(({source,hours})=>{if(source.type==="assignment")return Number(st().planningAssignments?.find(a=>String(a.id)===source.assignmentId)?.hours)===hours;const row=st().ganttV2?.byProject?.[source.projectId]?.rows?.find(r=>String(r.id)===source.taskId);return row?.hoursMode==="manual"&&Number(row.manualHours)===hours;});
+      CWS.setState(s=>CWS.gantt.applyDailyEdits(s,changes),{reason:"capacity-planned-day-hours-edit"});
+      const fresh=CWS.gantt.dailyEditSources(st(),{...demandEditSession.scope,dept:demandEditSession.scope.dept===M.UNASSIGNED?"":demandEditSession.scope.dept});
+      const accepted=changes.every(({source,hours})=>fresh.some(item=>item.key===source.key&&M.round(item.hours)===hours));
       if(!accepted)return error("De wijziging is niet geaccepteerd. Uw invoer blijft hier staan.");
-      CWS.audit?.("capacity_planned_hours_edit",{sources:changes.map(({source,hours})=>({type:source.type,projectId:source.projectId,...(source.taskId?{taskId:source.taskId}:{}),...(source.assignmentId?{assignmentId:source.assignmentId}:{}),hours}))});
-      closeModal();render();toast("Uren bijgewerkt in Gantt en capaciteit. Opslag wordt automatisch bevestigd.");
+      CWS.audit?.("capacity_planned_day_hours_edit",{sources:changes.map(({source,hours})=>({type:source.type,projectId:source.projectId,date:source.date,...(source.taskId?{taskId:source.taskId}:{}),...(source.assignmentId?{assignmentId:source.assignmentId}:{}),hours}))});
+      closeModal();render();toast("Daguren bijgewerkt in Gantt en capaciteit. Opslag wordt automatisch bevestigd.");
+    }catch(e){error(String(e.message||e));}
+  }
+  function canEditBudget(){return !!(CWS.hasPermission?.("edit_projects")||CWS.hasPermission?.("admin_settings"));}
+  function openBudgetEditor(row=null){
+    const scope={projectId:row?.projectId||"",dept:row?.dept||pref.dept,status:pref.status},sources=M.budgetEditSources(st(),scope),editable=canEditBudget();
+    openModal({title:"Projectbudget wijzigen",kind:"budget-edit",ok:"Projecturen opslaan",cancel:true,action:saveBudgetHours,html:`<p>Beschikbaar zijn de ingevulde projecturen. Elke invoer hoort bij één project en afdeling, over het hele project. Deze bedragen zijn dezelfde als in Projecten. Automatisch verdeelde Gantt-taken volgen het aangepaste projectbudget.</p><div id="budgetEditError" class="cap-dialog-error" hidden></div>${sources.length?`<table class="detail-table cap-budget-table"><thead><tr><th>Project</th><th>Afdeling</th><th>Beschikbaar (u)</th></tr></thead><tbody>${sources.map((source,index)=>{const project=st().projects.byId[source.projectId]||{};return `<tr data-budget-source="${index}"><td>${esc(project.nr||source.projectId)} · ${esc(project.name||"Project")}</td><td>${esc(deptLabel(source.dept))}</td><td><input class="cap-input" type="text" inputmode="decimal" data-budget-hours="${index}" value="${esc(inputHours(source.hours))}" aria-label="Projectbudget ${esc(project.nr||source.projectId)} ${esc(deptLabel(source.dept))} regel ${index+1}" ${editable?"":"disabled"}></td></tr>`;}).join("")}</tbody></table>`:'<p>Geen projecturen in deze selectie. Open een afzonderlijke project- en afdelingsregel om het budget in te vullen.</p>'}${editable?"":"<p>Projecturen zijn voor uw rol alleen leesbaar.</p>"}`});
+    budgetEditSession={sources,scope};$("#modalOk").disabled=!editable||!sources.length;
+  }
+  function saveBudgetHours(){
+    if(modalKind!=="budget-edit"||!budgetEditSession||!canEditBudget())return;
+    const error=message=>{const el=$("#budgetEditError");el.hidden=false;el.textContent=message;},changes=[];
+    for(const input of $$('[data-budget-hours]')){const source=budgetEditSession.sources[Number(input.dataset.budgetHours)],value=M.parseHours(input.value);if(value===null)return error("Vul nul of een positief aantal projecturen in.");if(value!==source.hours)changes.push({source,hours:value});}
+    if(!changes.length){closeModal();return;}
+    try{
+      const expected=structuredClone(st());M.applyBudgetEdits(expected,changes);
+      CWS.setState(s=>M.applyBudgetEdits(s,changes),{reason:"capacity-project-budget-edit"});
+      const expectedRows=M.projectBudgetRows(expected),actualRows=M.projectBudgetRows(st());
+      if(changes.some(({source})=>{const total=rows=>M.round(rows.filter(r=>r.projectId===source.projectId&&model.canonical(r.dept)===model.canonical(source.dept)).reduce((n,r)=>n+r.hours,0));return total(expectedRows)!==total(actualRows);}))return error("De wijziging is niet geaccepteerd. Uw invoer blijft hier staan.");
+      closeModal();render();toast("Projecturen bijgewerkt. Opslag wordt automatisch bevestigd.");
     }catch(e){error(String(e.message||e));}
   }
   function renderCapacityEditor(){
     const session=editSession;if(!session)return;
     const current=st(),from=session.page*7,days=session.days.slice(from,from+7),editable=canEdit(session.dept);
-    $("#modalBody").innerHTML=`<p data-capacity-scope data-start="${session.days[0]}" data-end="${session.days.at(-1)}" data-department="${esc(session.dept)}">Gekozen periode: ${esc(datesLabel(session.days[0],session.days.at(-1)))} · ${session.days.length} dagen. Wijzig de beschikbare uren per dag; het periodetotaal wordt berekend. Leeg = standaard; nul = bewust nul. Een handmatige afdelingswaarde is de eindcapaciteit.</p><div class="cap-edit-nav"><button id="capPrev" ${session.page===0?"disabled":""}>‹ Vorige week</button><span>${esc(datesLabel(days[0],days.at(-1)))}</span><button id="capNext" ${from+7>=session.days.length?"disabled":""}>Volgende week ›</button></div><div id="capEditError" class="cap-dialog-error" hidden></div><table class="detail-table"><thead><tr>${["Datum","Dag","Standaard u","Beschikbaar u","Ingepland u","Verschil u","Opmerking","Bron"].map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${days.map(day=>{
+    $("#modalBody").innerHTML=`<p data-capacity-scope data-start="${session.days[0]}" data-end="${session.days.at(-1)}" data-department="${esc(session.dept)}">Gekozen periode: ${esc(datesLabel(session.days[0],session.days.at(-1)))} · ${session.days.length} dagen. Wijzig de beschikbare uren per dag; het periodetotaal wordt berekend. Leeg = standaard; nul = bewust nul. Een handmatige afdelingswaarde is de eindcapaciteit.</p><div class="cap-edit-nav"><button id="capPrev" ${session.page===0?"disabled":""}>‹ Vorige week</button><span>${esc(datesLabel(days[0],days.at(-1)))}</span><button id="capNext" ${from+7>=session.days.length?"disabled":""}>Volgende week ›</button></div><div id="capEditError" class="cap-dialog-error" hidden></div><table class="detail-table"><thead><tr>${["Datum","Dag","Standaard u","Personeelsuren","Gepland in periode","Personeel − gepland","Opmerking","Bron"].map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${days.map(day=>{
       const draft=session.drafts.get(day),ov=M.departmentOverride(current,session.dept,day,model.canonical),base=M.baseAvailable(current,session.dept,day,model.canonical),value=draft?draft.hours:ov?String(ov.hours):"",note=draft?draft.note:ov?.note||"",available=value===""?base:(M.parseHours(value)??base),needed=sum(model.facts.filter(f=>f.date===day&&f.dept===session.dept).map(f=>f.hours));
-      return `<tr data-day="${day}"><td>${day.split("-").reverse().join("-")}</td><td>${M.date(day).toLocaleDateString("nl-NL",{weekday:"short",timeZone:"UTC"})}</td><td>${fmt(base)}</td><td><input class="cap-input" type="text" inputmode="decimal" data-cap-hours="${day}" value="${esc(value)}" placeholder="${base}" aria-label="Beschikbare uren ${esc(session.dept)} op ${day}" ${editable?"":"disabled"}></td><td>${fmt(needed)}</td><td class="${available-needed<0?"negative":available-needed>0?"positive":"zero"}" data-cap-remaining="${day}" data-needed="${needed}" data-base="${base}">${fmt(available-needed)}</td><td><input class="cap-note" data-cap-note="${day}" value="${esc(note)}" placeholder="Opmerking / reden afwijking" aria-label="Capaciteitsopmerking ${esc(session.dept)} op ${day}" ${editable?"":"disabled"}></td><td>${value===""?"Standaard":"Handmatig"}</td></tr>`;
+      return `<tr data-day="${day}"><td>${day.split("-").reverse().join("-")}</td><td>${M.date(day).toLocaleDateString("nl-NL",{weekday:"short",timeZone:"UTC"})}</td><td>${fmt(base)}</td><td><input class="cap-input" type="text" inputmode="decimal" data-cap-hours="${day}" value="${esc(value)}" placeholder="${base}" aria-label="Personeelsuren ${esc(session.dept)} op ${day}" ${editable?"":"disabled"}></td><td>${fmt(needed)}</td><td class="${available-needed<0?"negative":available-needed>0?"positive":"zero"}" data-cap-remaining="${day}" data-needed="${needed}" data-base="${base}">${fmt(available-needed)}</td><td><input class="cap-note" data-cap-note="${day}" value="${esc(note)}" placeholder="Opmerking / reden afwijking" aria-label="Capaciteitsopmerking ${esc(session.dept)} op ${day}" ${editable?"":"disabled"}></td><td>${value===""?"Standaard":"Handmatig"}</td></tr>`;
     }).join("")}</tbody></table>${editable?"":"<p>Deze capaciteit is voor uw rol alleen leesbaar.</p>"}`;
     $("#capPrev").onclick=()=>{captureEdits();session.page--;renderCapacityEditor();};$("#capNext").onclick=()=>{captureEdits();session.page++;renderCapacityEditor();};
     $$('[data-cap-hours],[data-cap-note]').forEach(input=>input.addEventListener("input",()=>{
@@ -255,14 +302,17 @@
   }
   function openAvailability(row=null,col=null){
     const period=selectedPeriod(col),dept=row?.dept||pref.dept;
+    if(dept===M.UNASSIGNED)return showWhy(row,col);
     if(dept)return openCapacity(dept,period.start,period);
-    if(model.departments.length===1)return openCapacity(model.departments[0].id,period.start,period);
-    openModal({title:"Beschikbare uren wijzigen",kind:"capacity-departments",ok:"Sluiten",html:`<p>${esc(datesLabel(period.start,period.end))}. Kies de afdeling waarvan u de beschikbare uren per dag wilt wijzigen. Het totaal over afdelingen wordt berekend.</p><table class="detail-table"><thead><tr><th>Afdeling</th><th>Beschikbare uren</th><th>Toegang</th></tr></thead><tbody>${model.departments.map(d=>`<tr><td>${esc(deptLabel(d.id))}</td><td><button type="button" data-capacity-department="${esc(d.id)}" aria-label="Beschikbare uren wijzigen voor ${esc(deptLabel(d.id))}">${fmt(scopeSupply({dept:d.id},col))} u</button></td><td>${canEdit(d.id)?"Wijzigen":"Alleen lezen"}</td></tr>`).join("")}</tbody></table>`});
+    const activeDepartments=model.departments.filter(d=>!d.unassigned);
+    if(activeDepartments.length===1)return openCapacity(activeDepartments[0].id,period.start,period);
+    openModal({title:"Personeelscapaciteit",kind:"capacity-departments",ok:"Sluiten",html:`<p>${esc(datesLabel(period.start,period.end))}. Kies de afdeling waarvan u de personeelsuren per dag wilt wijzigen. Deze medewerkerscapaciteit staat los van de projectbudgetten.</p><table class="detail-table"><thead><tr><th>Afdeling</th><th>Personeelscapaciteit (u)</th><th>Toegang</th></tr></thead><tbody>${activeDepartments.map(d=>`<tr><td>${esc(deptLabel(d.id))}</td><td><button type="button" data-capacity-department="${esc(d.id)}" aria-label="Personeelscapaciteit wijzigen voor ${esc(deptLabel(d.id))}">${fmt(scopeSupply({dept:d.id},col))} u</button></td><td>${canEdit(d.id)?"Wijzigen":"Alleen lezen"}</td></tr>`).join("")}</tbody></table>`});
     $$("[data-capacity-department]").forEach(button=>button.onclick=()=>openCapacity(button.dataset.capacityDepartment,period.start,period));
   }
   function openCapacity(dept,dateHint=model.start,period=null){
+    if(!model.isActiveDepartment(dept))return toast("Kies een actieve afdeling om beschikbare uren te wijzigen.");
     const days=period?M.rangeDays(period.start,period.end):model.days.slice(),first=Math.max(0,days.indexOf(dateHint)),original=new Map(days.map(day=>[day,structuredClone(M.departmentOverride(st(),dept,day,model.canonical))]));
-    openModal({title:`Dagbeschikbaarheid · ${deptLabel(dept)}`,kind:"capacity",html:"",ok:"Opslaan",cancel:true,action:saveCapacity,extra:[{label:"Standaard herstellen",disabled:!canEdit(dept),fn:()=>{if(!editSession)return;editSession.days.slice(editSession.page*7,editSession.page*7+7).forEach(day=>editSession.drafts.set(day,{hours:"",note:""}));renderCapacityEditor();}}]});
+    openModal({title:`Personeelscapaciteit · ${deptLabel(dept)}`,kind:"capacity",html:"",ok:"Opslaan",cancel:true,action:saveCapacity,extra:[{label:"Standaard herstellen",disabled:!canEdit(dept),fn:()=>{if(!editSession)return;editSession.days.slice(editSession.page*7,editSession.page*7+7).forEach(day=>editSession.drafts.set(day,{hours:"",note:""}));renderCapacityEditor();}}]});
     editSession={dept,days,original,drafts:new Map(),page:Math.floor(first/7)};renderCapacityEditor();
   }
   async function saveCapacity(){
@@ -287,14 +337,14 @@
   }
   function popupAt(popup,x,y){popup.hidden=false;popup.style.left=Math.max(8,Math.min(x,innerWidth-popup.offsetWidth-8))+"px";popup.style.top=Math.max(8,Math.min(y,innerHeight-popup.offsetHeight-8))+"px";}
   function openContext(row,col,x,y){
-    resetMenus();const popup=$("#contextMenu"),actions=[{label:"Bronregels / WHY",fn:()=>showWhy(row,col)},{label:"Ingeplande uren wijzigen",fn:()=>openDemandEditor(row,col),disabled:row.kind==="unlinked"||!(row.dept?canEdit(row.dept):model.departments.some(d=>canEdit(d.id)))}];if(row.dept)actions.push({label:"Beschikbare uren wijzigen",fn:()=>openAvailability(row,col)});
+    resetMenus();const popup=$("#contextMenu"),actions=[{label:"Bronregels / WHY",fn:()=>showWhy(row,col)},{label:"Daguren wijzigen",fn:()=>openDemandEditor(row,col),disabled:row.kind==="unlinked"},{label:"Projectbudget wijzigen",fn:()=>openBudgetEditor(row),disabled:row.kind==="unlinked"}];if(row.dept&&model.isActiveDepartment(row.dept))actions.push({label:"Personeelscapaciteit wijzigen",fn:()=>openAvailability(row,col)});
     if(row.projectId)actions.push({label:"Open Gantt",fn:()=>{const target={module:"gantt",projectId:row.projectId,openedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+120000).toISOString()};CWS.setUi(ui=>{ui.selectedProjectId=row.projectId;ui.globalSearchTarget=target;});try{sessionStorage.setItem("cws.globalSearchTarget",JSON.stringify(target));}catch(_){}window.parent.Router.loadApp("gantt");}});
-    if(row.kind==="project"||row.kind==="department")actions.push({label:row.open?"Inklappen":"Uitklappen",fn:()=>toggleRow(row)});
+    if(row.kind==="project")actions.push({label:row.open?"Inklappen":"Uitklappen",fn:()=>toggleRow(row)});
     actions.push({label:"Rij kopiëren",fn:()=>copyRows([row])},{label:"Rij exporteren",fn:()=>exportRows([row])},{label:"Selectie exporteren",fn:()=>exportRows(rows.filter(r=>selected.has(r.id))),disabled:!selected.size});
     popup.replaceChildren();actions.forEach(a=>{const b=document.createElement("button");b.type="button";b.role="menuitem";b.textContent=a.label;b.disabled=!!a.disabled;b.onclick=()=>{resetMenus();a.fn();};popup.appendChild(b);});popupAt(popup,x,y);popup.querySelector("button")?.focus();
   }
   function toggleRow(row){choose(()=>{if(row.kind==="project")pref.open[row.projectId]=!row.open;else pref.departmentsOpen[row.dept]=!row.open;});}
-  function outputRows(chosen=rows){return[["Project / afdeling","Status","Beschikbaar","Ingepland","Verschil",...model.columns.map(c=>`${c.label} (${c.start} t/m ${c.end})`)],...chosen.map(r=>{const summary=r.summary||rowTotals(r);return[r.label,r.status||"",summary.available??"",summary.planned??"",summary.remaining??"",...r.values.map((v,i)=>r.kind==="heatmap"?percent(v,r.available[i]):v??"")];})];}
+  function outputRows(chosen=rows){return[["Project / afdeling","Status","Beschikbaar (projectbudget)","Benodigd (hele planning)","Verschil",...model.columns.map(c=>`${c.label} (${c.start} t/m ${c.end})`)],...chosen.map(r=>{const summary=r.summary||rowTotals(r);return[r.label,r.status||"",summary.available??"",summary.planned??"",summary.remaining??"",...r.values.map(v=>v??"")];})];}
   async function copyRows(chosen){if(!chosen.length)return toast("Selecteer eerst één of meer zichtbare rijen.");const text=outputRows(chosen).map(r=>r.join("\t")).join("\n");try{await navigator.clipboard.writeText(text);toast("Rijen gekopieerd.");}catch(_){openModal({title:"Rijen kopiëren",kind:"copy",html:`<p>Kopieer de geselecteerde tekst.</p><textarea id="copyText" style="width:100%;height:220px">${esc(text)}</textarea>`});$("#copyText").select();}}
   function exportRows(chosen=rows){if(!chosen.length)return toast("Geen zichtbare rijen geselecteerd.");const exporter=window.UI||window.parent?.UI,filename=`Capaciteit_${model.start}_${model.end}_${pref.status.replace(/\s+/g,"_")}${pref.dept?"_"+pref.dept.replace(/[^\w-]/g,"_"):""}.csv`;if(exporter?.downloadCSV){exporter.downloadCSV(filename,outputRows(chosen));return;}const safe=v=>{const s=String(v??"");return /^[\t\r\n ]*[=+\-@]/.test(s)?"'"+s:s;},csv=outputRows(chosen).map(r=>r.map(v=>'"'+safe(v).replaceAll('"','""')+'"').join(",")).join("\r\n"),url=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
   function printOptions(chosen={}){
@@ -308,20 +358,28 @@
   function showPrint(){
     const printer=window.CWS_CapacityPrintTascheA3,helper=window.CWS_UI||window.UI;
     if(!printer?.buildPrintModel||!helper?.openPrintPreview)return toast("De afdrukmodule wordt nog geladen. Probeer opnieuw.");
-    const current={...pref,selectedDept:pref.dept,status:pref.status,start:model.start,end:model.end};
-    helper.openPrintPreview({
-      key:"capacity",title:"Capaciteit · afdrukken",description:`${datesLabel(model.start,model.end)} · ${pref.dept?deptLabel(pref.dept):"Alle afdelingen"} · status ${pref.status}. Samenvattingen staan boven de projectregels.`,
-      outputId:"cwsCapacityPrintFrame",defaults:{range:"current",paper:"A3",mode:pref.mode,detail:"projects"},
+    const current={...structuredClone(pref),state:structuredClone(st()),selectedDept:model.dept,status:pref.status,start:model.start,end:model.end,today:today(),includeEmptyDepartments:true};
+    const departments=model.allDepartments.map(d=>({value:d.id,label:deptLabel(d.id)})),labels=new Map(departments.map(d=>[d.value,d.label]));
+    const describe=report=>`${datesLabel(report.period.startDate,report.period.endDate)} · ${report.filters.department?(labels.get(report.filters.department)||report.filters.department):"Alle afdelingen"} · status ${report.filters.status} · ${report.period.mode==="day"?"Dag":report.period.mode==="week"?"Week":"Maand"}${report.period.range==="standard29"?" · 29 weken":""}. Projecttotalen gelden voor de hele planning; datumkolommen voor de gekozen periode.`;
+    return helper.openPrintPreview({
+      key:"capacity",title:"Capaciteit · afdrukken",description:`${datesLabel(current.start,current.end)} · ${current.selectedDept?(labels.get(current.selectedDept)||current.selectedDept):"Alle afdelingen"} · status ${current.status}. Projecttotalen gelden voor de hele planning; datumkolommen voor de gekozen periode.`,
+      outputId:"cwsCapacityPrintFrame",defaults:{range:"current",selectedDept:current.selectedDept,status:current.status,start:current.start,end:current.end,paper:"A3",orientation:"landscape",mode:pref.mode==="year"?"month":pref.mode,detail:"projects"},
       fields:[
-        {key:"range",label:"Periode",persist:false,options:[{value:"current",label:"Huidige periode en filters"},{value:"standard29",label:"Standaardoverzicht · 29 weken"}]},
-        {key:"paper",label:"Papier · liggend",options:[{value:"A3",label:"A3"},{value:"A4",label:"A4"}]},
-        {key:"mode",label:"Tijdschaal huidige periode",persist:false,options:[{value:"day",label:"Dag"},{value:"week",label:"Week"},{value:"month",label:"Maand"},{value:"year",label:"Jaar · per maand"}]},
+        {key:"selectedDept",label:"Afdeling",persist:false,options:[{value:"",label:"Alle afdelingen"},...departments]},
+        {key:"status",label:"Projectstatus",persist:false,help:"Projectbudget en totaal benodigd volgen dezelfde projectstatus en afdeling.",options:[{value:"Alle",label:"Alle statussen"},...["In te plannen","Ingepland","Gereed"].map(value=>({value,label:value}))]},
+        {key:"range",label:"Periode",persist:false,help:values=>values.range==="standard29"?"Vaste indeling in 29 weekkolommen, vanaf de maandag drie weken vóór de huidige week.":values.range==="custom"?"De begin- en einddatum tellen beide mee.":"Dezelfde datums als op het capaciteitsscherm bij het openen van deze afdruk.",options:[{value:"current",label:"Huidige periode"},{value:"custom",label:"Zelf kiezen"},{value:"standard29",label:"Standaardoverzicht · 29 weken"}]},
+        {key:"start",type:"date",label:"Van",persist:false,visibleWhen:values=>values.range==="custom"},
+        {key:"end",type:"date",label:"Tot en met",persist:false,visibleWhen:values=>values.range==="custom",min:values=>values.start||""},
+        {key:"mode",label:"Tijdschaal",persist:false,visibleWhen:values=>values.range!=="standard29",disabledWhen:values=>values.range==="standard29",help:"Groepeert dezelfde datums per dag, week of maand. Totalen blijven gelijk.",options:[{value:"day",label:"Dag"},{value:"week",label:"Week"},{value:"month",label:"Maand"}]},
+        {key:"paper",label:"Papier · liggend",help:"Lange perioden worden over meerdere bladen verdeeld.",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
         {key:"detail",label:"Inhoud",options:[{value:"projects",label:"Samenvatting en projectregels"},{value:"summary",label:"Alleen samenvatting per afdeling"}]}
       ],
       render:async chosen=>{
-        const report=printer.buildPrintModel({...current,...chosen}),logo=await printer.resolveLogoDataUrl(report),html=printer.renderHtml(report,logo);
+        const options={...current,...chosen,mode:chosen.range==="standard29"?"week":chosen.mode};
+        if(chosen.range==="current"){options.start=current.start;options.end=current.end;}
+        const report=printer.buildPrintModel(options),logo=await printer.resolveLogoDataUrl(report),html=printer.renderHtml(report,logo);
         window.__CWS_CAPACITY_PRINT_LAST_HTML__=html;
-        return {html,summary:`Beschikbaar ${fmt(report.grandTotals.availableTotal)} u · Ingepland ${fmt(report.grandTotals.plannedTotal)} u · Verschil ${fmt(report.grandTotals.overTekortTotal)} u`};
+        return {html,description:describe(report),summary:`Beschikbaar ${fmt(report.grandTotals.availableTotal)} u · Benodigd ${fmt(report.grandTotals.plannedTotal)} u · Verschil ${fmt(report.grandTotals.overTekortTotal)} u`};
       }
     }).catch(error=>toast(error.message));
   }
@@ -333,15 +391,15 @@
     $("#capMobileMatrix").onclick=()=>{$("#capMobileMore").open=false;choose(()=>{pref.mobileView=pref.mobileView==="matrix"?"cards":"matrix";});};
     $("#capMobileColumnWidth").onchange=e=>choose(()=>{pref.columnWidth=Number(e.target.value);});$("#capMobileEditHours").onclick=()=>{$("#capMobileMore").open=false;openDemandEditor();};
     $("#capMobileCsv").onclick=()=>exportRows();$("#capMobilePrint").onclick=()=>{$("#capMobileMore").open=false;showPrint();};
-    $("#capMobileCards").onclick=e=>{const action=e.target.closest("[data-mobile-dept-menu],[data-mobile-why],[data-mobile-edit-available],[data-mobile-edit-planned]");if(!action)return;const dept=action.dataset.mobileDeptMenu||action.dataset.mobileWhy||action.dataset.mobileEditAvailable||action.dataset.mobileEditPlanned,row=mobileDepartmentRow(dept);if(action.dataset.mobileEditAvailable)return activateHours("available",row,null,e);if(action.dataset.mobileEditPlanned)return activateHours("planned",row,null,e);if(action.dataset.mobileWhy)return showWhy(row);const box=action.getBoundingClientRect();openContext(row,null,box.right-220,box.bottom+4);};
+    $("#capMobileCards").onclick=e=>{const action=e.target.closest("[data-mobile-dept-menu],[data-mobile-why],[data-mobile-edit-available],[data-mobile-edit-planned]");if(!action)return;const dept=action.dataset.mobileDeptMenu||action.dataset.mobileWhy||action.dataset.mobileEditAvailable||action.dataset.mobileEditPlanned,row=mobileDepartmentRow(dept);if(action.dataset.mobileEditAvailable)return activateHours("budget",row,null,e);if(action.dataset.mobileEditPlanned)return activateHours("planned",row,null,e);if(action.dataset.mobileWhy)return showWhy(row);const box=action.getBoundingClientRect();openContext(row,null,box.right-220,box.bottom+4);};
     $("#deptSel").onchange=e=>choose(()=>{pref.dept=e.target.value;});$("#statusSel").onchange=e=>choose(()=>{pref.status=e.target.value;});
     $$("[data-cap-view]").forEach(b=>b.onclick=()=>choose(()=>{pref.mode=b.dataset.capView;}));$$("[data-weeks]").forEach(b=>b.onclick=()=>choose(()=>{pref.mode="week";pref.weeks=Number(b.dataset.weeks);}));
     $("#prevBtn").onclick=()=>move(-1);$("#nextBtn").onclick=()=>move(1);$("#back26Btn").onclick=()=>move(-26);$("#forward26Btn").onclick=()=>move(26);$("#todayBtn").onclick=()=>choose(()=>{pref.anchor=today();});$("#afterTodayBtn").onclick=()=>choose(()=>{pref.anchor=today();pref.weeks=26;pref.mode="week";});
     $("#expandBtn").onclick=()=>choose(()=>{const open=!model.projects.every(p=>pref.open[p.id]);model.projects.forEach(p=>pref.open[p.id]=open);});
     $("#viewMenuBtn").onclick=e=>{const visible=!$("#viewMenu").hidden;resetMenus();if(!visible){const box=e.currentTarget.getBoundingClientRect();popupAt($("#viewMenu"),box.right-220,box.bottom+4);e.currentTarget.setAttribute("aria-expanded","true");}};
     for(const [id,key]of [["showHeatmap","showHeatmap"],["showProjects","showProjects"],["showSummaries","showSummaries"],["compactRows","compact"]])$("#"+id).onchange=e=>choose(()=>{pref[key]=e.target.checked;});
-    $("#editHoursBtn").onclick=()=>openDemandEditor();$("#columnWidth").onchange=e=>choose(()=>{pref.columnWidth=Number(e.target.value);});
-    for(const [id,action]of [["availablePill","available"],["plannedPill","planned"]]){
+    $("#editHoursBtn").onclick=()=>openDemandEditor();$("#staffingBtn").onclick=()=>openAvailability();$("#capMobileStaffing").onclick=()=>openAvailability();$("#columnWidth").onchange=e=>choose(()=>{pref.columnWidth=Number(e.target.value);});
+    for(const [id,action]of [["availablePill","budget"],["plannedPill","planned"]]){
       const field=$("#"+id);field.setAttribute("role","button");field.setAttribute("tabindex","0");field.setAttribute("aria-haspopup","dialog");field.setAttribute("aria-label",hourCellLabel(action,null));field.title="Klik op de uren om te wijzigen";field.classList.add("cap-kpi-hour");field.onclick=e=>activateHours(action,null,null,e);field.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activateHours(action,null,null,e);}};
     }
     $("#exportBtn").onclick=()=>exportRows();$("#printBtn").onclick=showPrint;$("#copySelection").onclick=()=>copyRows(rows.filter(r=>selected.has(r.id)));$("#exportSelection").onclick=()=>exportRows(rows.filter(r=>selected.has(r.id)));$("#clearSelection").onclick=()=>{selected.clear();render();};

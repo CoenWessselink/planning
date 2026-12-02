@@ -180,11 +180,12 @@ test("gebruikte afdeling verwijderen en projectnaam wijzigen behoudt geplande ta
   const departmentName = "Afdeling voor Montagetaak behouden";
   const departmentSelect = gantt.locator(`select[aria-label="${departmentName}"]`);
   await expect(departmentSelect).toHaveValue("Montage");
-  await expect(departmentSelect.locator('option[value="Montage"]')).toHaveText("Montage (verwijderd)");
+  await expect(departmentSelect.locator('option[value="Montage"]')).toHaveText("Zonder afdeling");
   const departmentPicker = gantt.getByRole("button", { name: departmentName, exact: true });
-  await expect(departmentPicker).toContainText("Montage (verwijderd)");
+  await expect(departmentPicker).toContainText("Zonder afdeling");
+  await expect(departmentPicker).not.toContainText("Montage");
   await departmentPicker.click();
-  await expect(gantt.getByRole("listbox", { name: departmentName, exact: true }).getByRole("option", { name: "Montage (verwijderd)", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(gantt.getByRole("listbox", { name: departmentName, exact: true }).getByRole("option", { name: "Zonder afdeling", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
   expect(retainedPlanning((await serverState(request)).state)).toEqual(before);
 });

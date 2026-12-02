@@ -1,5 +1,7 @@
 # R07 — projecten, capaciteit en afdrukken
 
+Dit document beschrijft de eerdere R07-versie. De actuele betekenis van Beschikbaar/Benodigd, dagurenbewerking en uitgebreide afdrukkeuzes staan in [R08](R08_PROJECTBUDGET_DAGUREN_AFDRUK.md).
+
 ## Gedrag
 
 De bestaande negentien modules blijven behouden. R07 werkt de dagelijkse planningshandelingen uit: primaire Ganttacties, bewerkbare capaciteit en één afdrukdialoog met voorbeeld.

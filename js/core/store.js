@@ -339,9 +339,31 @@ window.CWS = window.CWS || {};
     });
   };
 
-  const departmentList = (candidate=state) => (candidate.departments?.order || []).map(id => candidate.departments?.byId?.[id]).filter(row => row && deptActive(row.active));
+  const departmentList = (candidate=state) => {
+    // Read the authoritative Settings catalog, including in frozen print
+    // snapshots. Derived rows and historical references cannot add departments.
+    const tables = candidate.settings?.tables || {}, previous = candidate.departments?.byId || {};
+    const previousIds = [...new Set([...(candidate.departments?.order || []), ...Object.keys(previous)])];
+    const master = Array.isArray(tables.departments) ? tables.departments :
+      candidate.settings?.departmentAuthorityVersion === 1 ? [] :
+      Array.isArray(tables.afdelingen) ? tables.afdelingen : previousIds.map(id => ({...previous[id], id}));
+    const deleted = Array.isArray(candidate.settings?.deletedDepartments) ? candidate.settings.deletedDepartments : [];
+    const seen = new Set(), rows = [];
+    for (const row of master) {
+      if (!row || typeof row !== "object" || Array.isArray(row) || deleted.some(item => matchesDeletedDepartment(row, item))) continue;
+      const name = deptRowName(row);
+      if (!name || !deptActive(row.active ?? row.actief ?? row.Actief ?? row.enabled)) continue;
+      const oldId = previousIds.find(id => deptNorm(previous[id]?.name || id) === deptNorm(name));
+      const id = String(row.id || oldId || name);
+      if (seen.has(id) || ["__proto__", "constructor", "prototype"].includes(id)) continue;
+      seen.add(id);
+      rows.push({...previous[id], ...row, id, name, code:deptRowCode(row), active:true});
+    }
+    return rows;
+  };
   const resolveDepartment = (value, candidate=state) => {
     const text = String(value ?? "").trim();
+    if (!text) return null;
     const rows = departmentList(candidate);
     const id = rows.find(row => String(row.id) === text);
     if(id) return id.id;
@@ -350,18 +372,21 @@ window.CWS = window.CWS || {};
     const coded = rows.filter(row => row.code && deptNorm(row.code) === deptNorm(text));
     return coded.length === 1 ? coded[0].id : null;
   };
-  const departmentLabel = (value, candidate=state) => {
+  const departmentDisplayId = (value, candidate=state) => resolveDepartment(value, candidate) || "";
+  const departmentIsActive = (value, candidate=state) => Boolean(resolveDepartment(value, candidate));
+  const departmentIsDeleted = (value, candidate=state) => {
     const text = String(value ?? "").trim();
-    if(!text) return "Geen afdeling";
-    const id = resolveDepartment(text, candidate);
-    if(id) return candidate.departments.byId[id].name;
-    const deleted = (candidate.settings?.deletedDepartments || []).find(row => String(row.id || "") === text || deptNorm(row.name || row.deletedName) === deptNorm(text));
-    return deleted ? `${deleted.name || deleted.deletedName || text} (verwijderd)` : `${text} (niet ingesteld)`;
+    if (!text || resolveDepartment(text, candidate)) return false;
+    return (candidate.settings?.deletedDepartments || []).some(row =>
+      String(row.id || "") === text || [row.name, row.deletedName, row.code].some(alias => alias && deptNorm(alias) === deptNorm(text)));
+  };
+  const departmentLabel = (value, candidate=state) => {
+    const id = resolveDepartment(value, candidate);
+    return departmentList(candidate).find(row => row.id === id)?.name || "Zonder afdeling";
   };
   const departmentColor = (value,candidate=state) => {
-    const text=String(value??"").trim();if(!text)return "#64748b";
-    const id=resolveDepartment(text,candidate)||text;
-    const row=candidate.departments?.byId?.[id] || (candidate.settings?.tables?.departments||[]).find(item=>String(item.id)===id||deptNorm(item.name)===deptNorm(text)) || (candidate.settings?.deletedDepartments||[]).find(item=>String(item.id)===id);
+    const id=resolveDepartment(value,candidate);if(!id)return "#64748b";
+    const row=departmentList(candidate).find(item=>item.id===id);
     const color=String(row?.color||row?.colour||row?.colorKey||"").trim();
     if(color)return colorHex(color);
     let hash=0;for(const char of id)hash=(Math.imul(hash,31)+char.codePointAt(0))>>>0;
@@ -844,6 +869,18 @@ window.CWS = window.CWS || {};
     return workweek && workweek[weekday] === false;
   };
 
+  // An explicit task-day entry may intentionally use a weekend or closed day.
+  // Derived automatic hours on such dates are still an invalid allocation.
+  function unexplainedNonWorkingHours(st,iso,dept,total){
+    let explicit=0;
+    for(const model of Object.values(st.ganttV2?.byProject||{}))for(const row of model?.rows||[]){
+      if(row.type==="summary"||row.type==="phase"||row.milestone)continue;
+      const raw=String(row.department||row.dept||row.afdeling||"(Geen)").trim()||"(Geen)",schedule=model.sched?.[row.id]||{},value=row.dailyHoursOverrides?.[iso];
+      if(raw===dept&&iso>=schedule.start&&iso<=schedule.end&&Number.isFinite(value)&&value>=0)explicit+=value;
+    }
+    return Math.max(0,(Number(total)||0)-explicit)>0.000001;
+  }
+
   const collectGanttDiagnostics = (st) => {
     const diagnostics = {
       orphanScheduleCount:0,
@@ -880,7 +917,7 @@ window.CWS = window.CWS || {};
       });
     });
     Object.entries(st?.gantt?.hoursByDay || {}).forEach(([iso, byDept]) => {
-      if(isDiagnosticNonWorkday(st, iso) && Object.values(byDept || {}).some(value => Number(value) > 0)){
+      if(isDiagnosticNonWorkday(st, iso) && Object.entries(byDept || {}).some(([dept,value]) => unexplainedNonWorkingHours(st,iso,dept,value))){
         diagnostics.weekendHourViolationCount += 1;
       }
     });
@@ -1931,7 +1968,7 @@ window.CWS = window.CWS || {};
       });
     });
     Object.entries(st.gantt?.hoursByDay || {}).forEach(([iso, depts]) => {
-      if(getGlobalNonWorkISO(st, iso) && Object.values(depts || {}).some(v => Number(v) > 0)){
+      if(getGlobalNonWorkISO(st, iso) && Object.entries(depts || {}).some(([dept,v]) => unexplainedNonWorkingHours(st,iso,dept,v))){
         errors.push(`Geplande uren op niet-werkbare dag ${iso}.`);
       }
       Object.entries(depts || {}).forEach(([dept, hours]) => {
@@ -1967,6 +2004,12 @@ window.CWS = window.CWS || {};
         const end = schedule.end ? parseDiagnosticDate(schedule.end) : null;
         if(schedule.start && (!start || !Number.isFinite(start.getTime()))) errors.push(`Gantt ${projectId}/${row.id}: ongeldige startdatum.`);
         if(schedule.end && (!end || !Number.isFinite(end.getTime()))) errors.push(`Gantt ${projectId}/${row.id}: ongeldige einddatum.`);
+        if(row.dailyHoursOverrides!==undefined){
+          if(!row.dailyHoursOverrides||typeof row.dailyHoursOverrides!=="object"||Array.isArray(row.dailyHoursOverrides))errors.push(`Gantt ${projectId}/${row.id}: ongeldige daguren.`);
+          else Object.entries(row.dailyHoursOverrides).forEach(([date,hours])=>{
+            if(!ganttIsoDate(date)||!Number.isFinite(hours)||hours<0||date<schedule.start||date>schedule.end)errors.push(`Gantt ${projectId}/${row.id}: ongeldige daguren op ${date}.`);
+          });
+        }
         [row.predecessor, row.predecessors].filter(Boolean).forEach(value => {
           String(value).split(/[;,]/).map(token => token.trim()).filter(Boolean).forEach(token => {
             const predecessorId = token.replace(/(FS|SS|FF|SF)([+-]\d+)?$/i, "").trim();
@@ -2008,7 +2051,7 @@ window.CWS = window.CWS || {};
     Object.entries(st.gantt?.hoursByDay || {}).forEach(([iso, byDept]) => {
       if(!getGlobalNonWorkISO(st, iso)) return;
       const total = Object.values(byDept || {}).reduce((sum, value) => sum + Math.max(0, baseNum(value)), 0);
-      if(total > 0) workingDayHourViolations.push({ iso, total });
+      if(Object.entries(byDept||{}).some(([dept,hours])=>unexplainedNonWorkingHours(st,iso,dept,hours)))workingDayHourViolations.push({ iso, total });
     });
     const longTasks = [];
     ganttProjects.forEach(([projectId, model]) => {
@@ -3066,8 +3109,8 @@ window.CWS = window.CWS || {};
         row.duration=0;row.days=0;row.manualHours=0;row.hours=0;
         return;
       }
-      if(options.preserveExplicitRange && sc.start && sc.end && sc.start <= sc.end){
-        const explicitWorkdays = Math.max(
+      if((options.preserveExplicitRange || Object.keys(row.dailyHoursOverrides || {}).length) && sc.start && sc.end && sc.start <= sc.end){
+        const explicitWorkdays = Object.keys(row.dailyHoursOverrides || {}).length ? getTaskWorkdays(st,sc.start,sc.end).length : Math.max(
           1,
           baseNum(sc.workdays) ||
           getTaskWorkdays(st, sc.start, sc.end).length ||
@@ -3128,7 +3171,8 @@ window.CWS = window.CWS || {};
         if(!sc.start || !sc.end) return;
         const dept = String(row.department || row.dept || row.afdeling || "(Geen)").trim() || "(Geen)";
         const days = getTaskWorkdays(st, sc.start, sc.end);
-        if(!days.length) return;
+        // A task can receive an explicit allocation on a nonworking day. Such
+        // a task has no automatic share until it has actual working days.
         const key = `${projectId}|${dept}`;
         if(!groups.has(key)) groups.set(key, { projectId, dept, tasks:[] });
         groups.get(key).tasks.push({
@@ -3139,7 +3183,7 @@ window.CWS = window.CWS || {};
           days,
           hoursMode: ganttTaskHoursMode(row),
           explicitHours: ganttTaskHoursMode(row) === "manual" ? ganttTaskManualHours(row) : 0,
-          weight: Math.max(1, Number(row.allocationWeight || row.weight || days.length) || days.length || 1)
+          weight: days.length ? (Number.isFinite(row.dailyHoursBaseWeight) && row.dailyHoursBaseWeight>=0 ? row.dailyHoursBaseWeight : Math.max(1, Number(row.allocationWeight || row.weight || days.length) || days.length || 1)) : 0
         });
       });
     });
@@ -3152,19 +3196,31 @@ window.CWS = window.CWS || {};
     allocationRule:gantt.allocationRule || ""
   });
 
-  const rebuildGanttHoursByDay = (target=state) => {
-    normalizeState(target);
-    target.gantt = target.gantt || { hoursByDay:{}, sourcesByDay:{} };
+  const ganttRoundHours = value => Math.round((Number(value) || 0) * 1000000) / 1000000;
+  const ganttIsoDate = value => {
+    const text=String(value || ""), d=new Date(text + "T00:00:00Z");
+    return /^\d{4}-\d{2}-\d{2}$/.test(text) && Number.isFinite(d.getTime()) && d.toISOString().slice(0,10)===text;
+  };
+  const ganttCalendarDays = (start,end) => {
+    if(!ganttIsoDate(start)||!ganttIsoDate(end)||end<start)return [];
+    const count=Math.round((new Date(end+"T00:00:00Z")-new Date(start+"T00:00:00Z"))/86400000)+1;
+    if(count>MAX_GANTT_DATE_SCAN_DAYS)throw new Error("De periode voor daguren is te lang.");
+    return Array.from({length:count},(_,i)=>isoDateUTC(addDaysUTC(new Date(start+"T00:00:00Z"),i)));
+  };
+  const ganttDailyOverrides = row => row?.dailyHoursOverrides && typeof row.dailyHoursOverrides==="object" && !Array.isArray(row.dailyHoursOverrides) ? row.dailyHoursOverrides : {};
 
-    const previousSignature = ganttHoursSignature(target.gantt);
+  // The automatic/manual base distribution remains unchanged. Explicit day
+  // values replace that day's base only; they never consume or redivide budget.
+  const calculateGanttDailyAllocation = target => {
     const hoursByDay = {};
     const sourcesByDay = {};
     const taskGroups = getGanttTaskGroups(target);
+    const tasks = [];
 
     taskGroups.forEach(group => {
       const projectTotal = getProjectDeptHoursTotal(target, group.projectId, group.dept);
-      const explicitSum = group.tasks.reduce((sum, t) => sum + (t.hoursMode === "manual" ? t.explicitHours : 0), 0);
-      const tasksWithoutExplicit = group.tasks.filter(t => t.hoursMode !== "manual");
+      const explicitSum = group.tasks.reduce((sum, t) => sum + (t.days.length && t.hoursMode === "manual" ? t.explicitHours : 0), 0);
+      const tasksWithoutExplicit = group.tasks.filter(t => t.days.length && t.hoursMode !== "manual");
       const allWeight = group.tasks.reduce((sum, t) => sum + t.weight, 0) || group.tasks.length || 1;
       const emptyWeight = tasksWithoutExplicit.reduce((sum, t) => sum + t.weight, 0) || tasksWithoutExplicit.length || 1;
 
@@ -3184,14 +3240,19 @@ window.CWS = window.CWS || {};
           allocationMode = "project-dept-hours-auto";
         }
 
-        taskHours = Math.round(taskHours * 1000000) / 1000000;
-        if(taskHours <= 0 || !task.days.length) return;
-        const perDay = Math.round((taskHours / task.days.length) * 1000000) / 1000000;
-
-        task.days.forEach(iso => {
-          if(getGlobalNonWorkISO(target, iso)) return;
+        const baseTaskHours = task.days.length ? ganttRoundHours(taskHours) : 0;
+        const perDay = task.days.length ? ganttRoundHours(baseTaskHours / task.days.length) : 0;
+        const overrides=ganttDailyOverrides(task.row), dayHours={};
+        task.days.forEach(iso=>{dayHours[iso]=perDay;});
+        Object.entries(overrides).forEach(([iso,hours])=>{
+          if(ganttIsoDate(iso)&&iso>=task.start&&iso<=task.end&&Number.isFinite(hours)&&hours>=0)dayHours[iso]=hours;
+        });
+        taskHours=ganttRoundHours(Object.values(dayHours).reduce((sum,hours)=>sum+hours,0));
+        tasks.push({...task,projectId:group.projectId,dept:group.dept,dayHours,taskHours,baseTaskHours});
+        Object.entries(dayHours).forEach(([iso,hours]) => {
+          if(!hours&&!Object.prototype.hasOwnProperty.call(overrides,iso))return;
           hoursByDay[iso] = hoursByDay[iso] || {};
-          hoursByDay[iso][group.dept] = Math.round(((hoursByDay[iso][group.dept] || 0) + perDay) * 1000000) / 1000000;
+          hoursByDay[iso][group.dept] = ganttRoundHours((hoursByDay[iso][group.dept] || 0) + hours);
           sourcesByDay[iso] = sourcesByDay[iso] || {};
           sourcesByDay[iso][group.dept] = sourcesByDay[iso][group.dept] || [];
           sourcesByDay[iso][group.dept].push({
@@ -3204,13 +3265,15 @@ window.CWS = window.CWS || {};
             start: task.start,
             end: task.end,
             dept: group.dept,
-            hours: perDay,
+            hours,
             taskHours,
+            baseTaskHours,
+            dailyOverride:Object.prototype.hasOwnProperty.call(overrides,iso),
             projectDeptHoursTotal: projectTotal,
             manualOverrideHours: task.hoursMode === "manual" ? task.explicitHours : 0,
             workdays: task.days.length,
             allocationMode,
-            hoursSource: task.hoursMode === "manual" ? "manual-override" : "project-dept-hours"
+            hoursSource: Object.prototype.hasOwnProperty.call(overrides,iso) ? "task-day-override" : task.hoursMode === "manual" ? "manual-override" : "project-dept-hours"
           });
         });
       });
@@ -3224,10 +3287,18 @@ window.CWS = window.CWS || {};
       }, 0);
       return { projectId:group.projectId, dept:group.dept, projectDeptHours:projectTotal, manualOverrideHours:plannedTotal, hasManualOverride:plannedTotal > 0 };
     });
+    return {hoursByDay,sourcesByDay,validation,tasks};
+  };
+
+  const rebuildGanttHoursByDay = (target=state) => {
+    normalizeState(target);
+    target.gantt = target.gantt || { hoursByDay:{}, sourcesByDay:{} };
+    const previousSignature = ganttHoursSignature(target.gantt);
+    const {hoursByDay,sourcesByDay,validation}=calculateGanttDailyAllocation(target);
     target.gantt.hoursByDay = hoursByDay;
     target.gantt.sourcesByDay = sourcesByDay;
     target.gantt.projectDeptHoursValidation = validation;
-    target.gantt.allocationRule = "v58-project-dept-hours-ssot-manual-override-only-explicit|v59-working-days-only";
+    target.gantt.allocationRule = "v58-project-dept-hours-ssot-manual-override-only-explicit|v59-working-days-only|r08-explicit-task-day-hours";
     const nextSignature = ganttHoursSignature(target.gantt);
     if(previousSignature !== nextSignature || !target.gantt.recalculatedAt){
       target.gantt.recalculatedAt = new Date().toISOString();
@@ -3254,7 +3325,246 @@ window.CWS = window.CWS || {};
     return { changed:true, state:updated, gantt:updated.gantt };
   };
 
+  const ganttCanonicalDepartment = (target,value) => resolveDepartment(value,target) || String(value || "").trim();
+  const ganttDisplayDepartment = (target,value) => departmentDisplayId(value,target) || "__cws_capacity_unassigned__";
+  const ganttSourceReplacement = (target,source) => (target.planningAssignments || []).find(a=>a?.sourceAssignmentId && a.status!=="geannuleerd" && (
+    a.sourceAssignmentId===source.sourceAssignmentId ||
+    String(a.sourceDate || "").slice(0,10)===source.date &&
+    String(a.sourceProjectId || a.projectId || "")===source.projectId &&
+    String(a.sourceTaskId || a.ganttTaskId || "")===source.taskId &&
+    ganttCanonicalDepartment(target,a.sourceDepartmentId)===ganttCanonicalDepartment(target,source.dept)
+  ));
+
+  // Same source identity and replacement rule as the capacity model. Historical
+  // unlinked totals remain visible; a zero-valued replacement still suppresses
+  // its source. Callers may include zero sources for an explicit day editor.
+  const ganttDailyFacts = (target,options={}) => {
+    const calculated=options.allocation || (options.recalculate || (!Object.keys(target.gantt?.sourcesByDay || {}).length && !Object.keys(target.gantt?.hoursByDay || {}).length) ? calculateGanttDailyAllocation(target) : null);
+    const gantt=calculated || target.gantt || {}, out=[],seen=new Set(),covered=new Set();
+    const departmentKeys=new Map(),canonical=value=>{const key=String(value||"");if(!departmentKeys.has(key))departmentKeys.set(key,ganttCanonicalDepartment(target,key));return departmentKeys.get(key);};
+    Object.entries(gantt.sourcesByDay || {}).forEach(([day,byDept])=>Object.entries(byDept || {}).forEach(([rawDept,items])=>{
+      const dept=canonical(rawDept);
+      (Array.isArray(items)?items:[]).forEach((item,index)=>{
+        const hours=Number(item?.hours)||0;if(!hours&&!options.includeZero)return;
+        const taskId=String(item.taskId||item.rowId||""),projectId=String(item.projectId||"");
+        const identity=taskId?[projectId,taskId]:item.sourceId||item.id?[projectId,"source",item.sourceId||item.id]:[projectId,"anonymous",index];
+        const key=JSON.stringify([day,dept,...identity]);if(seen.has(key))return;
+        seen.add(key);covered.add(`${day}|${dept}`);
+        out.push({...item,date:day,dept,projectId,taskId,hours,sourceAssignmentId:`gantt_${day}_${rawDept}_${projectId||"project"}_${taskId||index}`});
+      });
+    }));
+    Object.entries(gantt.hoursByDay || {}).forEach(([day,byDept])=>Object.entries(byDept || {}).forEach(([rawDept,h])=>{
+      const dept=canonical(rawDept);
+      if(Number(h)>0&&!covered.has(`${day}|${dept}`))out.push({date:day,dept,projectId:"",taskId:"",hours:Number(h),taskName:"Bronregels ontbreken",hoursSource:"Ongekoppelde bron",unlinked:true});
+    }));
+    const indexed=new Map(),originKey=(date,dept,projectId,taskId)=>JSON.stringify([date,canonical(dept),String(projectId||""),String(taskId||"")]);
+    for(const fact of out){const key=originKey(fact.date,fact.dept,fact.projectId,fact.taskId);if(!indexed.has(key))indexed.set(key,[]);indexed.get(key).push(fact);if(fact.sourceAssignmentId)indexed.set(fact.sourceAssignmentId,[fact]);}
+    const replaced=new Set();
+    for(const a of target.planningAssignments || []){
+      if(!a?.date||(!Number(a.hours)&&!a.sourceAssignmentId&&!options.includeZero)||a.status==="geannuleerd")continue;
+      if(a.sourceAssignmentId){
+        const key=[a.sourceDate,canonical(a.sourceDepartmentId),a.sourceProjectId,a.sourceTaskId].join("|");
+        if(replaced.has(key))continue;replaced.add(key);
+        const candidates=[...new Set([...(indexed.get(a.sourceAssignmentId)||[]),...(indexed.get(originKey(a.sourceDate,a.sourceDepartmentId,a.sourceProjectId||a.projectId,a.sourceTaskId||a.ganttTaskId))||[])])];
+        let remaining=Math.max(0,Number(a.sourceHours??a.hours)||0);
+        for(const row of candidates){const reduce=Math.min(row.hours,remaining);row.hours=ganttRoundHours(row.hours-reduce);remaining-=reduce;if(remaining<=0)break;}
+      }
+      out.push({date:String(a.date).slice(0,10),dept:canonical(a.departmentId||a.dept),projectId:String(a.projectId||""),taskId:String(a.ganttTaskId||a.id||""),taskName:a.title||"Planningregel",resourceId:(a.employeeIds||[]).join(", "),hours:Number(a.hours)||0,hoursSource:a.hoursSource||(a.sourceAssignmentId?"gantt-override":"manual-assignment"),assignmentId:a.id});
+    }
+    return options.includeZero?out:out.filter(r=>r.hours>0);
+  };
+
+  // Bounded optimistic-edit fingerprints. Shared project data is serialized
+  // once per editor request, not once per displayed day. Four independent
+  // 32-bit lanes plus the input length guard local staleness; server CAS remains
+  // the authoritative cross-session concurrency check.
+  const ganttDailyFingerprint = text => {
+    let a=2166136261,b=3335557771,c=2246822507,d=3266489909;
+    for(let i=0;i<text.length;i++){const ch=text.charCodeAt(i);a=Math.imul(a^ch,16777619);b=Math.imul(b^ch,2246822507);c=Math.imul(c^ch,3266489909);d=Math.imul(d^ch,668265263);}
+    return text.length.toString(36)+"-"+[a,b,c,d].map(n=>(n>>>0).toString(16).padStart(8,"0")).join("");
+  };
+  const ganttDailySignatureFactory = target => {
+    const projects=new Map(),assignments=new Map((target.planningAssignments||[]).map(a=>[String(a.id),a])),budgets=new Map(),assigned=new Map();
+    for(const row of target.projects?.deptHours||[]){const id=String(row.projectId||row.project||"");if(!budgets.has(id))budgets.set(id,[]);budgets.get(id).push(row);}
+    for(const row of target.planningAssignments||[]){const id=String(row.projectId||row.sourceProjectId||"");if(!assigned.has(id))assigned.set(id,[]);assigned.get(id).push(row);}
+    const calendar=ganttDailyFingerprint(JSON.stringify({calendar:target.settings?.calendar,nonWorking:target.settings?.nonWorking,rows:target.settings?.tables?.calendar}));
+    const projectSignature=id=>{
+      if(!projects.has(id)){
+        const model=target.ganttV2?.byProject?.[id],project=target.projects?.byId?.[id];
+        projects.set(id,ganttDailyFingerprint(JSON.stringify({model:model?{rows:model.rows,sched:model.sched}:null,budget:budgets.get(id)||[],deptHours:project?.deptHours,requiredDeptHours:project?.requiredDeptHours,calendar,assignments:assigned.get(id)||[]})));
+      }
+      return projects.get(id);
+    };
+    return source=>{
+      const identity=[source?.type,String(source?.projectId||""),String(source?.taskId||""),String(source?.assignmentId||""),String(source?.date||"")];
+      if(source?.type==="assignment"){
+        const assignment=assignments.get(identity[3]);
+        return JSON.stringify(identity)+":"+ganttDailyFingerprint(JSON.stringify({assignment:assignment||null,origin:assignment?.sourceAssignmentId?projectSignature(String(assignment.sourceProjectId||assignment.projectId||"")):null}));
+      }
+      return JSON.stringify(identity)+":"+projectSignature(identity[1]);
+    };
+  };
+  const ganttDailySourceSignature = (target,source) => ganttDailySignatureFactory(target)(source);
+
+  const ganttDailyEditSources = (target,options={}) => {
+    const start=String(options.start||""),end=String(options.end||options.start||"");
+    if(!ganttIsoDate(start)||!ganttIsoDate(end)||end<start)throw new Error("Kies geldige datums voor de daguren.");
+    const days=ganttCalendarDays(start,end),projectId=String(options.projectId||""),dept=String(options.dept||"");
+    const allowed=(pid,value)=>{
+      const project=target.projects?.byId?.[pid];
+      return (!projectId||pid===projectId)&&(!dept||ganttDisplayDepartment(target,value)===(dept==="__cws_capacity_unassigned__"?dept:ganttDisplayDepartment(target,dept)))&&(!options.status||options.status==="Alle"||project?.status===options.status);
+    };
+    const scopedProjects=Object.fromEntries(Object.entries(target.ganttV2?.byProject||{}).filter(([pid])=>(!projectId||pid===projectId)&&(!options.status||options.status==="Alle"||target.projects?.byId?.[pid]?.status===options.status)));
+    const allocation=options.allocation || calculateGanttDailyAllocation({...target,ganttV2:{byProject:scopedProjects}}),facts=ganttDailyFacts(target,{allocation,includeZero:true}),out=[];
+    const totals=new Map(),remaining=new Map(),replacementByOrigin=new Map(),replacementById=new Map(),signature=ganttDailySignatureFactory(target);
+    const taskKey=(pid,id)=>JSON.stringify([String(pid),String(id)]),originKey=(pid,id,date,department)=>JSON.stringify([String(pid),String(id),date,ganttCanonicalDepartment(target,department)]);
+    for(const fact of facts){const key=taskKey(fact.projectId,fact.taskId);totals.set(key,(totals.get(key)||0)+fact.hours);if(!fact.assignmentId){const dayKey=JSON.stringify([key,fact.date]);remaining.set(dayKey,(remaining.get(dayKey)||0)+fact.hours);}}
+    for(const a of target.planningAssignments||[])if(a.sourceAssignmentId&&a.status!=="geannuleerd"){
+      const key=originKey(a.sourceProjectId||a.projectId,a.sourceTaskId||a.ganttTaskId,a.sourceDate,a.sourceDepartmentId);
+      if(!replacementByOrigin.has(key))replacementByOrigin.set(key,a);if(!replacementById.has(a.sourceAssignmentId))replacementById.set(a.sourceAssignmentId,a);
+    }
+    for(const task of allocation.tasks){
+      if(!allowed(task.projectId,task.dept))continue;
+      const key=taskKey(task.projectId,task.row.id),totalHours=ganttRoundHours(totals.get(key)||0);
+      const selectedDays=options.includeUnscheduled&&projectId&&start===end?days:ganttCalendarDays(start>task.start?start:task.start,end<task.end?end:task.end);
+      const originDept=ganttCanonicalDepartment(target,task.dept),displayDept=ganttDisplayDepartment(target,task.dept);
+      for(const date of selectedDays){
+        const outsideSchedule=date<task.start||date>task.end;
+        if(outsideSchedule&&!(options.includeUnscheduled&&projectId&&start===end))continue;
+        const source={key:`task:${task.projectId}:${task.row.id}:${date}`,type:"task",projectId:task.projectId,taskId:String(task.row.id),date,dept:displayDept,sourceDepartment:task.dept,name:task.row.name||task.row.id,hours:task.dayHours[date]||0,totalHours,locked:!!task.row.locked,sourceAssignmentId:`gantt_${date}_${task.dept}_${task.projectId}_${task.row.id}`,outsideSchedule};
+        const replacement=replacementById.get(source.sourceAssignmentId)||replacementByOrigin.get(JSON.stringify([String(task.projectId),String(task.row.id),date,originDept]));
+        if(replacement){source.locked=true;source.replacementAssignmentId=String(replacement.id);source.reason="Deze dag is verplaatst naar een planningregel. Wijzig de planningregel op de geplande datum.";source.hours=ganttRoundHours(remaining.get(JSON.stringify([key,date]))||0);}
+        if(outsideSchedule)source.requiredExtension={start:date<task.start?date:task.start,end:date>task.end?date:task.end};
+        source.signature=signature(source);out.push(source);
+      }
+    }
+    for(const assignment of target.planningAssignments || []){
+      const date=String(assignment.date||"").slice(0,10),pid=String(assignment.projectId||""),rawDept=assignment.departmentId||assignment.dept;
+      if(!assignment.id||assignment.status==="geannuleerd"||date<start||date>end||!ganttIsoDate(date)||!allowed(pid,rawDept))continue;
+      const source={key:`assignment:${assignment.id}:${date}`,type:"assignment",assignmentId:String(assignment.id),projectId:pid,taskId:String(assignment.ganttTaskId||""),date,dept:ganttDisplayDepartment(target,rawDept),sourceDepartment:rawDept,name:assignment.title||"Planningregel",hours:Number(assignment.hours)||0,totalHours:Number(assignment.hours)||0,locked:!!assignment.locked};
+      if(assignment.sourceAssignmentId)source.sourceAssignmentId=assignment.sourceAssignmentId;
+      source.signature=signature(source);out.push(source);
+    }
+    return out.sort((a,b)=>a.date.localeCompare(b.date)||a.projectId.localeCompare(b.projectId)||a.name.localeCompare(b.name)||a.key.localeCompare(b.key));
+  };
+
+  const ganttApplyDailyEdits = (target,changes) => {
+    if(!Array.isArray(changes))throw new Error("Dagurenwijzigingen ontbreken.");
+    const allocation=calculateGanttDailyAllocation(target),validated=[],seen=new Set(),signature=ganttDailySignatureFactory(target);
+    const tasks=new Map(allocation.tasks.map(task=>[JSON.stringify([task.projectId,String(task.row.id)]),task])),assignments=new Map((target.planningAssignments||[]).map(a=>[String(a.id),a]));
+    for(const change of changes){
+      const source=change?.source,text=String(change?.hours??"").trim(),hours=Number(text.replace(",","."));
+      if(!/^\d+(?:[.,]\d{1,6})?$/.test(text)||!Number.isFinite(hours)||hours<0)throw new Error("Vul geldige daguren in: nul of een positief getal met maximaal zes decimalen.");
+      if(!source||!["task","assignment"].includes(source.type)||!ganttIsoDate(source.date))throw new Error("Kies een bestaande taak of planningregel voor deze dag.");
+      if(signature(source)!==source.signature)throw new Error("Een bronregel is ondertussen gewijzigd. Open de actuele daguren opnieuw.");
+      let current;
+      if(source.type==="task"){
+        const task=tasks.get(JSON.stringify([String(source.projectId),String(source.taskId)]));
+        if(task&&source.key===`task:${task.projectId}:${task.row.id}:${source.date}`){
+          current={...source,locked:!!task.row.locked,outsideSchedule:source.date<task.start||source.date>task.end,requiredExtension:{start:source.date<task.start?source.date:task.start,end:source.date>task.end?source.date:task.end}};
+          if(ganttSourceReplacement(target,{...current,dept:task.dept,sourceAssignmentId:`gantt_${source.date}_${task.dept}_${task.projectId}_${task.row.id}`})){current.locked=true;current.reason="Deze dag is verplaatst naar een planningregel. Wijzig de planningregel op de geplande datum.";}
+        }
+      }else{
+        const a=assignments.get(String(source.assignmentId));
+        if(a&&a.status!=="geannuleerd"&&String(a.projectId||"")===source.projectId&&String(a.ganttTaskId||"")===source.taskId&&String(a.date||"").slice(0,10)===source.date&&source.key===`assignment:${a.id}:${source.date}`)current={...source,locked:!!a.locked,outsideSchedule:false};
+      }
+      if(!current)throw new Error("De bronregel bestaat niet meer op deze datum.");
+      if(current.locked)throw new Error(current.reason||"Een vergrendelde taak kan niet worden gewijzigd.");
+      if(current.outsideSchedule&&change.allowExtend!==true)throw new Error("Bevestig dat het taakbereik tot de gekozen datum wordt uitgebreid.");
+      if(current.outsideSchedule)ganttCalendarDays(current.requiredExtension.start,current.requiredExtension.end);
+      if(seen.has(current.key))throw new Error("Dezelfde dagbron staat meer dan één keer in deze wijziging.");
+      seen.add(current.key);validated.push({source:current,hours:ganttRoundHours(hours),allowExtend:change.allowExtend===true});
+    }
+    // Validate the complete batch first. The caller persists this draft through
+    // normal permission/CAS checks; no UI or persistence happens in this API.
+    for(const {source,hours} of validated){
+      if(source.type==="assignment"){
+        const assignment=target.planningAssignments.find(a=>String(a.id)===source.assignmentId);
+        assignment.hours=hours;assignment.updatedAt=new Date().toISOString();continue;
+      }
+      const model=target.ganttV2.byProject[source.projectId],row=model.rows.find(r=>String(r.id)===source.taskId);
+      if(source.outsideSchedule){
+        const task=allocation.tasks.find(t=>t.projectId===source.projectId&&String(t.row.id)===source.taskId),schedule=model.sched[row.id];
+        const nextStart=source.date<schedule.start?source.date:schedule.start,nextEnd=source.date>schedule.end?source.date:schedule.end;
+        // Lock the existing allocation weight while extending the bar. This
+        // prevents this task's larger duration from taking another task's hours.
+        if(task.hoursMode!=="manual")row.dailyHoursBaseWeight=task.weight;
+        const frozen={};ganttCalendarDays(nextStart,nextEnd).forEach(date=>{frozen[date]=task.dayHours[date]||0;});
+        row.dailyHoursOverrides={...frozen,...ganttDailyOverrides(row)};
+        const workdays=getTaskWorkdays(target,nextStart,nextEnd).length;
+        model.sched[row.id]={...schedule,start:nextStart,end:nextEnd,workdays,explicitRange:true};row.duration=workdays;
+      }
+      row.dailyHoursOverrides={...ganttDailyOverrides(row),[source.date]:hours};
+    }
+    return target;
+  };
+
+  const ganttTaskHoursTotals = (target,options={}) => {
+    const projectId=String(options.projectId||""),model=options.model||target.ganttV2?.byProject?.[projectId],snapshot=options.snapshot;
+    if(!model)return {};
+    let derived=target;
+    if(options.model){
+      derived={...target,ganttV2:{byProject:{[projectId]:model}}};
+      if(snapshot){
+        const project=snapshot.project||target.projects?.byId?.[projectId]||{};
+        derived={...derived,settings:{...target.settings,calendar:snapshot.calendar||target.settings?.calendar},projects:{...target.projects,byId:{...target.projects?.byId,[projectId]:project},deptHours:snapshot.projectDeptHours||[]},planningAssignments:snapshot.planningAssignments||[]};
+      }
+    }
+    const facts=snapshot?.capacity?.sourcesByDay?ganttDailyFacts({...derived,gantt:snapshot.capacity}):ganttDailyFacts(derived,{recalculate:true});
+    const totals={};
+    for(const row of model.rows||[])if(row.type!=="summary"&&row.type!=="phase")totals[String(row.id)]=0;
+    for(const fact of facts)if(fact.projectId===projectId&&Object.prototype.hasOwnProperty.call(totals,fact.taskId))totals[fact.taskId]+=fact.hours;
+    (model.rows||[]).forEach((row,index)=>{
+      if(row.type!=="summary"&&row.type!=="phase")return;
+      let total=0;for(let i=index+1;i<model.rows.length;i++){const child=model.rows[i];if(Number(child.level||0)<=Number(row.level||0))break;if(child.type!=="summary"&&child.type!=="phase")total+=totals[String(child.id)]||0;}
+      totals[String(row.id)]=total;
+    });
+    Object.keys(totals).forEach(id=>{totals[id]=ganttRoundHours(totals[id]);});return totals;
+  };
+
+  // A move carries day corrections with the task. Resizing cannot silently
+  // discard positive corrections. A deliberate whole-task hours change resets
+  // them and uses the existing automatic/manual distribution again.
+  const reconcileGanttDailyHours = (target,projectId,savedModel,mutationMeta={}) => {
+    const changedOrigins=new Set(),previous=target.ganttV2?.byProject?.[projectId];if(!previous)return changedOrigins;
+    for(const row of savedModel.rows||[]){
+      const old=(previous.rows||[]).find(r=>String(r.id)===String(row.id));if(!old)continue;
+      const oldSchedule=previous.sched?.[row.id]||{},schedule=savedModel.sched?.[row.id]||{};
+      const startChanged=schedule.start!==oldSchedule.start,endChanged=schedule.end!==oldSchedule.end;
+      const delta=ganttIsoDate(schedule.start)&&ganttIsoDate(oldSchedule.start)?Math.round((new Date(schedule.start+"T00:00:00Z")-new Date(oldSchedule.start+"T00:00:00Z"))/86400000):0;
+      const oldLength=getTaskWorkdays(target,oldSchedule.start,oldSchedule.end).length,newLength=getTaskWorkdays(target,schedule.start,schedule.end).length;
+      const moving=startChanged&&mutationMeta.action!=="gantt_task_resized"&&(mutationMeta.action==="gantt_task_moved"||endChanged&&oldLength===newLength);
+      const reset=ganttTaskHoursMode(old)!==ganttTaskHoursMode(row)||ganttTaskHoursMode(row)==="manual"&&ganttTaskManualHours(old)!==ganttTaskManualHours(row)||mutationMeta.resetDailyHoursFor?.map(String).includes(String(row.id));
+      for(const assignment of target.planningAssignments||[]){
+        if(!startChanged&&!endChanged&&!reset&&row.department===old.department)continue;
+        if(!assignment.sourceAssignmentId||String(assignment.sourceProjectId||assignment.projectId)!==String(projectId)||String(assignment.sourceTaskId||assignment.ganttTaskId)!==String(row.id))continue;
+        // A department-planning move remains at its explicit destination. Only
+        // its original task-day identity follows a later Gantt task move.
+        if(moving&&ganttIsoDate(assignment.sourceDate))assignment.sourceDate=isoDateUTC(addDaysUTC(new Date(assignment.sourceDate+"T00:00:00Z"),delta));
+        assignment.sourceDepartmentId=String(row.department||row.dept||row.afdeling||"(Geen)");
+        assignment.sourceAssignmentId=`gantt_${assignment.sourceDate}_${assignment.sourceDepartmentId}_${projectId}_${row.id}`;
+        changedOrigins.add(String(assignment.id));
+      }
+      if(reset){delete row.dailyHoursOverrides;delete row.dailyHoursBaseWeight;continue;}
+      const overrides=ganttDailyOverrides(row);if(!Object.keys(overrides).length)continue;
+      if(!startChanged&&!endChanged)continue;
+      const next={};
+      for(const [date,hours] of Object.entries(overrides)){
+        const moved=moving?isoDateUTC(addDaysUTC(new Date(date+"T00:00:00Z"),delta)):date;
+        if(moved<schedule.start||moved>schedule.end){if(hours>0)throw new Error(`De taak bevat daguren op ${moved} buiten het nieuwe bereik. Verplaats die daguren eerst of wijzig bewust de totale taakuren om ze opnieuw te verdelen.`);continue;}
+        next[moved]=hours;
+      }
+      row.dailyHoursOverrides=next;
+    }
+    return changedOrigins;
+  };
+
   const ganttApi = {
+    dailyFacts:ganttDailyFacts,
+    dailyEditSources:ganttDailyEditSources,
+    dailySourceSignature:ganttDailySourceSignature,
+    applyDailyEdits:ganttApplyDailyEdits,
+    taskHoursTotals:ganttTaskHoursTotals,
     getProjectGantt(projectId){
       return deepClone(state.ganttV2?.byProject?.[projectId] || { rows:[], sched:{} });
     },
@@ -3269,11 +3579,18 @@ window.CWS = window.CWS || {};
         // saved. Do not alter the caller's model or historical snapshots.
         const savedModel = deepClone(model);
         if(savedModel && typeof savedModel === "object")delete savedModel._previewOnly;
+        const changedOrigins=reconcileGanttDailyHours(draft,projectId,savedModel,mutationMeta);
         draft.ganttV2.byProject[projectId] = normalizeGanttModelSchedules(
           draft,
           savedModel,
           { preserveExplicitRange }
         );
+        const allocation=calculateGanttDailyAllocation(draft);
+        for(const assignment of draft.planningAssignments||[]){
+          if(!changedOrigins.has(String(assignment.id)))continue;
+          const task=allocation.tasks.find(t=>t.projectId===String(projectId)&&String(t.row.id)===String(assignment.sourceTaskId||assignment.ganttTaskId));
+          if(task)assignment.sourceHours=task.dayHours[assignment.sourceDate]||0;
+        }
         rebuildGanttHoursByDay(draft);
       });
     },
@@ -3506,8 +3823,8 @@ window.CWS = window.CWS || {};
     add("validation", validation.valid, validation.errors.slice(0,5).join(" | "));
     const orphanGantt = Object.keys(st.ganttV2?.byProject || {}).filter(pid => !st.projects?.byId?.[pid]);
     add("no-orphan-gantt-projects", orphanGantt.length === 0, orphanGantt.slice(0,5).join(", "));
-    const weekendHours = Object.entries(st.gantt?.hoursByDay || {}).filter(([iso, depts]) => getGlobalNonWorkISO(st, iso) && Object.values(depts || {}).some(v => Number(v)>0));
-    add("no-weekend-hours", weekendHours.length === 0, `${weekendHours.length} dagen met uren op niet-werkbare dag`);
+    const weekendHours = Object.entries(st.gantt?.hoursByDay || {}).filter(([iso, depts]) => getGlobalNonWorkISO(st, iso) && Object.entries(depts || {}).some(([dept,v]) => unexplainedNonWorkingHours(st,iso,dept,v)));
+    add("no-weekend-hours", weekendHours.length === 0, `${weekendHours.length} dagen met niet-expliciete uren op niet-werkbare dag`);
     const longBars = Object.values(st.ganttV2?.byProject || {}).flatMap(model => (model?.rows||[]).filter(r => r.type!=="summary").map(r => ({ row:r, sc:model.sched?.[r.id]||{} }))).filter(x => Number(x.sc?.workdays || x.row?.duration || 0) >= 20);
     add("long-gantt-bars-detectable", longBars.length >= 1 || metrics.ganttRowCount === 0, `${longBars.length} lange taken gevonden`);
     const diagnostics = collectGanttDiagnostics(st);
@@ -3990,6 +4307,9 @@ window.CWS = window.CWS || {};
     departments: {
       list:departmentList,
       resolve:resolveDepartment,
+      displayId:departmentDisplayId,
+      isActive:departmentIsActive,
+      isDeleted:departmentIsDeleted,
       label:departmentLabel,
       color:departmentColor,
       updateRows:updateDepartmentRows,

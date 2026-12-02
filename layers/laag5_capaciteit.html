@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Capaciteit · CWS Planning</title>
-  <link rel="stylesheet" href="../css/theme.css?v=20261202-r07b">
-  <link rel="stylesheet" href="../css/r02.css?v=20261202-r07b">
-  <link rel="stylesheet" href="../css/capacity-r02.css?v=20261202-r07b">
-<script src="../js/core/company_frame.js?v=20261202-r07b"></script>
+  <link rel="stylesheet" href="../css/theme.css?v=20261202-r08a">
+  <link rel="stylesheet" href="../css/r02.css?v=20261202-r08a">
+  <link rel="stylesheet" href="../css/capacity-r02.css?v=20261202-r08a">
+<script src="../js/core/company_frame.js?v=20261202-r08a"></script>
 </head>
 <body class="capacity-r02">
   <main class="cap-shell compact" data-testid="capacity-root">
     <header class="capacity-titlebar"><h1>Capaciteit</h1><p id="scopeLabel">Alle projecten · status Alle · afdelingen Alle</p></header>
     <section class="cap-mobile-tools" aria-label="Mobiele capaciteitsweergave">
-      <div class="cap-mobile-modebar"><div class="segmented" aria-label="Tijdschaal"><button data-cap-mobile-view="day">Dag</button><button data-cap-mobile-view="week">Week</button><button data-cap-mobile-view="month">Maand</button></div><details id="capMobileMore"><summary aria-label="Capaciteitsacties en filters">⋯</summary><div class="cap-mobile-options"><label>Afdeling<select id="capMobileDept" aria-label="Mobiele afdeling"></select></label><label>Projectstatus<select id="capMobileStatus" aria-label="Mobiele projectstatus"><option value="Alle">Alle statussen</option><option>In te plannen</option><option>Ingepland</option><option>Gereed</option></select></label><label id="capMobileWeeksLabel">Aantal weken<select id="capMobileWeeks"><option value="6">6 weken</option><option value="8">8 weken</option><option value="12">12 weken</option><option value="26">26 weken</option></select></label><button data-cap-mobile-view="year">Jaarweergave</button><button id="capMobileMatrix">Projectmatrix tonen</button><label>Kolombreedte<select id="capMobileColumnWidth" aria-label="Mobiele kolombreedte capaciteit"><option value="64">Compact · 75%</option><option value="88">Normaal · 100%</option><option value="112">Ruim · 125%</option><option value="144">Breed · 165%</option><option value="176">Extra breed · 200%</option></select></label><button id="capMobileEditHours">Uren wijzigen</button><button id="capMobileCsv">CSV export</button><button id="capMobilePrint">Print A3</button></div></details></div>
+      <div class="cap-mobile-modebar"><div class="segmented" aria-label="Tijdschaal"><button data-cap-mobile-view="day">Dag</button><button data-cap-mobile-view="week">Week</button><button data-cap-mobile-view="month">Maand</button></div><details id="capMobileMore"><summary aria-label="Capaciteitsacties en filters">⋯</summary><div class="cap-mobile-options"><label>Afdeling<select id="capMobileDept" aria-label="Mobiele afdeling"></select></label><label>Projectstatus<select id="capMobileStatus" aria-label="Mobiele projectstatus"><option value="Alle">Alle statussen</option><option>In te plannen</option><option>Ingepland</option><option>Gereed</option></select></label><label id="capMobileWeeksLabel">Aantal weken<select id="capMobileWeeks"><option value="6">6 weken</option><option value="8">8 weken</option><option value="12">12 weken</option><option value="26">26 weken</option></select></label><button data-cap-mobile-view="year">Jaarweergave</button><button id="capMobileMatrix">Projectmatrix tonen</button><label>Kolombreedte<select id="capMobileColumnWidth" aria-label="Mobiele kolombreedte capaciteit"><option value="64">Compact · 75%</option><option value="88">Normaal · 100%</option><option value="112">Ruim · 125%</option><option value="144">Breed · 165%</option><option value="176">Extra breed · 200%</option></select></label><button id="capMobileEditHours">Daguren wijzigen</button><button id="capMobileStaffing">Personeelscapaciteit</button><button id="capMobileCsv">CSV export</button><button id="capMobilePrint">Print</button></div></details></div>
       <div class="cap-mobile-period"><button id="capMobilePrev" aria-label="Vorige periode">‹</button><strong id="capMobilePeriod"></strong><button id="capMobileNext" aria-label="Volgende periode">›</button></div>
       <p class="cap-mobile-scope" id="capMobileScope"></p>
     </section>
@@ -23,28 +23,29 @@
         <select id="statusSel" aria-label="Capaciteit status selecteren"><option value="Alle">Alle statussen</option><option>In te plannen</option><option>Ingepland</option><option>Gereed</option></select>
         <div class="segmented" aria-label="Tijdschaal"><button data-cap-view="day">Dag</button><button data-cap-view="week" class="active">Week</button><button data-cap-view="month">Maand</button><button data-cap-view="year">Jaar</button></div>
         <div class="segmented" id="weekChoices" aria-label="Aantal weken"><button data-weeks="6">6</button><button data-weeks="8" class="active">8</button><button data-weeks="12">12</button><button data-weeks="26">26</button></div><span class="cap-muted" id="periodUnit">weken</span>
-        <div class="cap-spacer"></div><button id="exportBtn">CSV export</button><button class="primary" id="printBtn">Print A3</button>
+        <div class="cap-spacer"></div><button id="exportBtn">CSV export</button><button class="primary" id="printBtn">Print</button>
       </div>
       <div class="cap-toolrow">
         <button id="back26Btn" title="26 weken terug">« 26</button><button id="prevBtn" aria-label="Vorige periode">‹ Week</button><button id="todayBtn">Vandaag</button><button id="afterTodayBtn">Na vandaag</button><button id="nextBtn" aria-label="Volgende periode">Week ›</button><button id="forward26Btn" title="26 weken vooruit">26 »</button>
-        <strong id="weekLabel" class="cap-period"></strong><div class="cap-spacer"></div><button id="editHoursBtn">Uren wijzigen</button><button id="expandBtn">Projecten uitklappen</button><button id="viewMenuBtn" aria-expanded="false">Weergave ▾</button>
+        <strong id="weekLabel" class="cap-period"></strong><div class="cap-spacer"></div><button id="editHoursBtn">Daguren wijzigen</button><button id="staffingBtn">Personeelscapaciteit</button><button id="expandBtn">Projecten uitklappen</button><button id="viewMenuBtn" aria-expanded="false">Weergave ▾</button>
       </div>
     </section>
-    <div class="capacity-kpis" aria-label="Capaciteitstotalen"><div><span>Beschikbaar</span><strong id="availablePill">0 u</strong></div><div><span>Ingepland</span><strong id="plannedPill">0 u</strong></div><div><span>Verschil</span><strong id="remainingPill">0 u</strong></div><strong id="pctPill">—</strong><div class="progress" aria-hidden="true"><div class="fill" id="progressFill"></div></div><span class="visually-hidden" id="totalPill"></span></div>
+    <div class="capacity-kpis" aria-label="Capaciteitstotalen"><div><span>Beschikbaar</span><strong id="availablePill">0 u</strong></div><div><span>Benodigd</span><strong id="plannedPill">0 u</strong></div><div><span>Verschil</span><strong id="remainingPill">0 u</strong></div><strong id="pctPill">—</strong><div class="progress" aria-hidden="true"><div class="fill" id="progressFill"></div></div><span class="visually-hidden" id="totalPill"></span></div>
+    <p id="scopeExplanation" class="cap-scope-explanation"></p>
     <div class="cap-notice" id="notice" role="status" hidden></div>
     <div id="selectionBar" class="cap-selection" hidden><strong id="selectionCount"></strong><button id="copySelection">Kopiëren</button><button id="exportSelection">Export selectie</button><button id="clearSelection">Selectie wissen</button></div>
     <section class="cap-mobile-cards" id="capMobileCards" aria-label="Capaciteit per afdeling"></section>
-    <section class="matrix-wrap" id="matrixWrap" aria-label="Capaciteitsmatrix" tabindex="0"><table class="matrix" id="matrix"><thead><tr id="headRow"></tr></thead><tbody id="bodyRows"></tbody></table></section>
-    <footer class="cap-footer"><span id="rowCount"></span><span>Klik op een uurcel om te wijzigen · Rechtsklik / …: bronregels en acties</span><span class="cap-legend"><i class="sw ok"></i> Ruimte <i class="sw warn"></i> &gt;85% <i class="sw bad"></i> Tekort <i class="sw neutral"></i> Geen inzet</span></footer>
+    <section class="matrix-wrap" id="matrixWrap" aria-label="Capaciteitsmatrix" tabindex="0"><table class="matrix" id="matrix"><thead><tr id="weekGroupRow" hidden></tr><tr id="headRow"></tr></thead><tbody id="bodyRows"></tbody></table></section>
+    <footer class="cap-footer"><span id="rowCount"></span><span>Klik op een uurcel om te wijzigen · Rechtsklik / …: bronregels en acties</span><span class="cap-legend"><i class="sw ok"></i> Binnen budget <i class="sw bad"></i> Overschrijding <i class="sw neutral"></i> Geen werkdag</span></footer>
   </main>
-  <div class="cap-popup" id="viewMenu" role="menu" hidden><label>Kolombreedte<select id="columnWidth" aria-label="Kolombreedte capaciteit"><option value="64">Compact · 75%</option><option value="88">Normaal · 100%</option><option value="112">Ruim · 125%</option><option value="144">Breed · 165%</option><option value="176">Extra breed · 200%</option></select></label><label><input id="showHeatmap" type="checkbox" checked> Heatmap</label><label><input id="showProjects" type="checkbox" checked> Projecten</label><label><input id="showSummaries" type="checkbox" checked> Capaciteit per afdeling</label><label><input id="compactRows" type="checkbox" checked> Compacte rijen</label></div>
+  <div class="cap-popup" id="viewMenu" role="menu" hidden><label>Kolombreedte<select id="columnWidth" aria-label="Kolombreedte capaciteit"><option value="64">Compact · 75%</option><option value="88">Normaal · 100%</option><option value="112">Ruim · 125%</option><option value="144">Breed · 165%</option><option value="176">Extra breed · 200%</option></select></label><label><input id="showHeatmap" type="checkbox" checked> Afdelingskleuren</label><label><input id="showProjects" type="checkbox" checked> Projecten</label><label><input id="showSummaries" type="checkbox" checked> Samenvatting per afdeling</label><label><input id="compactRows" type="checkbox" checked> Compacte rijen</label></div>
   <div class="cap-popup" id="contextMenu" role="menu" hidden></div>
   <div class="modalback" id="modalBack" hidden><section class="modal wide" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1"><header class="modal-head"><h2 id="modalTitle">Bronregels</h2><button id="modalClose" aria-label="Venster sluiten">Sluiten</button></header><div class="modal-body" id="modalBody"></div><footer class="modal-foot"><div id="modalExtra"></div><button id="modalCancel">Annuleren</button><button class="primary" id="modalOk">OK</button></footer></section></div>
   <div class="toast" id="toast" role="status"></div>
-  <script>(function(){try{if(window.parent&&window.parent!==window&&window.parent.CWS)window.CWS=window.parent.CWS;}catch(_){}if(!window.CWS)document.write('<script src="../js/core/store.js?v=20261202-r07b"><\/script>');})();</script>
-  <script src="../js/core/ui.js?v=20261202-r07b"></script>
-  <script src="../js/core/capacity-r02-model.js?v=20261202-r07b"></script>
-  <script src="../js/core/capacity_print_tasche_a3.js?v=20261202-r07b"></script>
-  <script src="../js/core/capacity_r02.js?v=20261202-r07b"></script>
+  <script>(function(){try{if(window.parent&&window.parent!==window&&window.parent.CWS)window.CWS=window.parent.CWS;}catch(_){}if(!window.CWS)document.write('<script src="../js/core/store.js?v=20261202-r08a"><\/script>');})();</script>
+  <script src="../js/core/ui.js?v=20261202-r08a"></script>
+  <script src="../js/core/capacity-r02-model.js?v=20261202-r08a"></script>
+  <script src="../js/core/capacity_print_tasche_a3.js?v=20261202-r08a"></script>
+  <script src="../js/core/capacity_r02.js?v=20261202-r08a"></script>
 </body>
 </html>
