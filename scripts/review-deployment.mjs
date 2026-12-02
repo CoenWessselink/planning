@@ -9,6 +9,10 @@ import { ENVIRONMENTS } from './build-release.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const ACCESS_ORIGIN = 'https://dry-queen-2690.cloudflareaccess.com';
+const TRUSTED_HOSTS = Object.freeze({
+  website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.nl', 'www.cws-planning.nl'] },
+  app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.nl'] },
+});
 const SITE_JS_URL = '/assets/website/site.js?v=r06-passkeys-20261202';
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
@@ -26,11 +30,11 @@ const PRIVATE_PATHS = [
   '/js/core/store.js', '/portal/index.html', '/_worker.js',
 ];
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const args = {};
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === '--help') { args.help = true; continue; }
-    const match = /^--(environment|output|website|public-origin|app-origin)(?:=(.*))?$/.exec(argv[index]);
+    const match = /^--(environment|output|website|public-origin|app-origin|expected-billing-mode|expected-checkout)(?:=(.*))?$/.exec(argv[index]);
     assert.ok(match, `Onbekend argument: ${argv[index]}`);
     assert.ok(!Object.hasOwn(args, match[1]), `Dubbel argument: --${match[1]}`);
     const value = match[2] ?? argv[++index];
@@ -40,15 +44,34 @@ function parseArgs(argv) {
   if (args.help) return args;
   assert.ok(['preview', 'production'].includes(args.environment), '--environment preview|production is verplicht.');
   assert.ok(args.output, '--output <rapport.json> is verplicht.');
+  args['expected-billing-mode'] ??= 'disabled';
+  args['expected-checkout'] ??= 'disabled';
+  assert.ok(['disabled', 'test', 'live'].includes(args['expected-billing-mode']), '--expected-billing-mode disabled|test|live is vereist.');
+  assert.ok(['disabled', 'enabled'].includes(args['expected-checkout']), '--expected-checkout disabled|enabled is vereist.');
+  assert.ok(args['expected-checkout'] !== 'enabled' || args['expected-billing-mode'] !== 'disabled',
+    'Beschikbare checkout vereist expliciet --expected-billing-mode test|live.');
   return args;
 }
 
-function trustedOrigin(value, projectHost) {
+export function trustedOrigin(value, role) {
+  assert.ok(Object.hasOwn(TRUSTED_HOSTS, role), 'Een vertrouwde originrol website|app is vereist.');
+  const { pages, custom } = TRUSTED_HOSTS[role];
   const url = new URL(value);
   assert.ok(url.protocol === 'https:' && !url.username && !url.password && !url.port &&
     url.pathname === '/' && !url.search && !url.hash, 'Een HTTPS-origin zonder pad, query of credentials is vereist.');
-  assert.ok(url.hostname === projectHost || url.hostname.endsWith('.' + projectHost), 'De origin hoort niet bij het bestaande Pages-project.');
+  assert.ok(url.hostname === pages || url.hostname.endsWith('.' + pages) || custom.includes(url.hostname),
+    'De origin hoort niet bij het vertrouwde Pages-project of eigen domein voor deze rol.');
   return url.origin;
+}
+
+export function reviewBillingCatalog(data, { mode, checkoutAvailable, appOrigin }) {
+  assert.equal(data.ok, true);
+  assert.equal(data.mode, mode, 'Betaalmodus wijkt af van de expliciet verwachte inrichting.');
+  assert.equal(data.checkoutAvailable, checkoutAvailable, 'Checkoutbeschikbaarheid wijkt af van de verwachte vrijgave.');
+  assert.equal(data.testMode, mode === 'test', 'Testmarkering past niet bij de verwachte betaalmodus.');
+  assert.equal(data.appUrl, appOrigin, 'Betaalbestemming wijkt af van de vertrouwde app.');
+  assert.ok(Array.isArray(data.plans));
+  return { mode: data.mode, checkoutAvailable: data.checkoutAvailable, testMode: data.testMode, planCount: data.plans.length };
 }
 
 function decodeEntities(value) {
@@ -122,25 +145,33 @@ async function main() {
 Optioneel: --website https://<deployment>.cws-planning.pages.dev
            --public-origin https://<canonical>.cws-planning.pages.dev
            --app-origin https://<deployment>.planning-cop.pages.dev
+           --expected-billing-mode disabled|test|live (standaard disabled)
+           --expected-checkout disabled|enabled (standaard disabled)
+Vertrouwde eigen domeinen: website/public-origin cws-planning.nl of
+www.cws-planning.nl; app-origin uitsluitend app.cws-planning.nl (altijd HTTPS).
 Defaults komen uit scripts/build-release.mjs. --website verandert alleen het
 HTTP-doel; canonicals en appbestemming volgen de gekozen releaseomgeving tenzij
-expliciet overschreven. Productie verwacht OTP + Passkeys en nog geen checkout;
-preview verwacht geen gepubliceerde loginmethoden. Geen login, cookies, bypass,
+expliciet overschreven. Productie verwacht OTP + Passkeys; preview verwacht geen
+gepubliceerde loginmethoden. De betaalcontrole blijft standaard disabled; een
+test- of livecontrole vereist expliciete verwachtingen en schakelt niets in.
+Geen login, cookies, bypass,
 mutaties of klantgegevens; privé-URL's gebruiken HEAD, behalve de preview-API:
 daar wordt de ondersteunde GET gebruikt en de responsebody direct geannuleerd.
 Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle mislukt.`);
     return;
   }
   const defaults = ENVIRONMENTS[args.environment];
-  const website = trustedOrigin(args.website || defaults.publicOrigin, 'cws-planning.pages.dev');
-  const publicOrigin = trustedOrigin(args['public-origin'] || defaults.publicOrigin, 'cws-planning.pages.dev');
-  const appOrigin = trustedOrigin(args['app-origin'] || defaults.appOrigin, 'planning-cop.pages.dev');
+  const website = trustedOrigin(args.website || defaults.publicOrigin, 'website');
+  const publicOrigin = trustedOrigin(args['public-origin'] || defaults.publicOrigin, 'website');
+  const appOrigin = trustedOrigin(args['app-origin'] || defaults.appOrigin, 'app');
+  const expectedBilling = { mode: args['expected-billing-mode'], checkoutAvailable: args['expected-checkout'] === 'enabled' };
   const output = path.resolve(args.output);
   const pages = JSON.parse(await readFile(path.join(ROOT, 'website/pages.json'), 'utf8'));
   const production = args.environment === 'production';
   const report = {
     schemaVersion: 1, environment: args.environment, startedAt: new Date().toISOString(),
     website, publicOrigin, appOrigin, trustedAccessOrigin: ACCESS_ORIGIN,
+    expectedBilling,
     readOnly: true, followsRedirects: false, usesCredentials: false,
     manifestPages: pages.length, sitemapExpected: pages.filter(page => !page.private).length,
     checks: [],
@@ -249,11 +280,9 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     }
     return { safeDestination: true, methods: data.methods.map(method => method.type) };
   });
-  check('catalog-checkout-disabled', '/api/billing/catalog', async () => {
+  check('catalog-checkout-' + (expectedBilling.checkoutAvailable ? 'enabled' : 'disabled'), '/api/billing/catalog', async () => {
     const data = parseJson(await request(new URL('/api/billing/catalog', website), { headers: { Accept: 'application/json' }, maxBytes: 128_000 }));
-    assert.equal(data.ok, true); assert.equal(data.checkoutAvailable, false, 'Checkout moet uit blijven zolang de betaalinrichting niet is vrijgegeven.');
-    assert.ok(Array.isArray(data.plans));
-    return { checkoutAvailable: data.checkoutAvailable, planCount: data.plans.length };
+    return reviewBillingCatalog(data, { ...expectedBilling, appOrigin });
   });
   for (const endpoint of PRIVATE_PATHS) check('private-404:' + endpoint, endpoint, async () => {
     // HEAD deliberately avoids fetching a customer/source body even if a

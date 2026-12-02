@@ -26,11 +26,38 @@ test('R06 platform onboarding resumes its draft and invites an owner before assi
   await portal(page,'platform');await page.getByRole('button',{name:'Bedrijf toevoegen',exact:true}).click();await page.locator('#field-name').fill(name);await page.locator('#field-contactEmail').fill(email);await page.locator('#dialogSubmit').click();await expect(page.locator('#field-ownerEmail')).toBeVisible();await page.locator('#field-ownerEmail').fill(email);await page.locator('#field-ownerName').fill('Eerste eigenaar');await page.locator('#field-personalMessage').fill('Welkom. Je eigen planning staat klaar.');await page.locator('#closeDialog').click();
   await page.reload();await page.getByRole('button',{name:'Bedrijf toevoegen',exact:true}).click();await expect(page.locator('#field-ownerEmail')).toHaveValue(email);await page.locator('#dialogSubmit').click();await expect(page.locator('#dialogBody')).toContainText('Controleer je gegevens');
   const created=await submitDialog(page,'/api/platform','POST');expect(created.initialOwnerPending).toBe(true);await expect(page.locator('#field-inviteUrl')).toHaveValue(created.inviteUrl);
+  await expect(page.locator('#dialogBody')).toContainText('Er is geen uitnodigingsmail verstuurd.');
   expect(await page.evaluate(token=>Object.values(sessionStorage).some(value=>value.includes(token)),new URL(created.inviteUrl).searchParams.get('token'))).toBe(false);
   await page.reload();await page.getByRole('button',{name:'Bedrijf toevoegen',exact:true}).click();await expect(page.locator('#dialogBody')).toContainText(name+' staat klaar');await expect(page.locator('#field-inviteUrl')).toHaveCount(0);const reissue=apiResponse(page,'/api/platform','POST');await page.getByRole('button',{name:'Uitnodigingslink vernieuwen',exact:true}).click();const replacement=await(await reissue).json();created.inviteUrl=replacement.inviteUrl;await expect(page.locator('#field-inviteUrl')).toHaveValue(created.inviteUrl);await page.locator('#dialogSubmit').click();
   const detail=await request.get('/api/platform?companyId='+created.company.id);expect((await detail.json()).users).toEqual([]);
   const owner=await browser.newContext({baseURL,viewport:{width:390,height:844},extraHTTPHeaders:{'X-CWS-Local-User-Email':email}});
   try{const p=await owner.newPage();await p.goto(created.inviteUrl);await expect(p.locator('#portalMain')).toContainText('Welkom. Je eigen planning staat klaar.');await p.getByRole('button',{name:'Uitnodiging accepteren',exact:true}).click();await expect(p).toHaveURL(/tab=bedrijven/);await expect(p.locator('.company-card').filter({hasText:name})).toContainText('Beheerder');await evidence(p,testInfo,'onboarding-mobile.png');}finally{await owner.close();}
+});
+for(const delivery of [
+  {status:'sent',text:'De uitnodigingsmail is verstuurd. Controleer of de eerste beheerder deze heeft ontvangen.'},
+  {status:'failed',text:'De uitnodigingsmail kon niet worden verstuurd. Deel de link met de bedoelde persoon.'},
+])test('owner onboarding shows the returned mail outcome: '+delivery.status,async({page})=>{
+  // The integration tests exercise real handlers/provider contracts. This UI
+  // probe varies only the delivery response; it never sends external mail.
+  await page.route('**/api/platform',async route=>{
+    const request=route.request();
+    if(request.method()!=='POST'||!request.postDataJSON()?.inviteOwner)return route.continue();
+    const response=await route.fetch(),body=await response.json();
+    expect(response.status()).toBe(201);
+    return route.fulfill({response,json:{...body,emailSent:delivery.status==='sent',deliveryStatus:delivery.status}});
+  });
+  await portal(page,'platform');await page.getByRole('button',{name:'Bedrijf toevoegen',exact:true}).click();
+  await page.locator('#field-name').fill(unique('Mailuitkomst '+delivery.status));
+  await page.locator('#field-contactEmail').fill('owner@example.test');await page.locator('#dialogSubmit').click();
+  await page.locator('#field-ownerEmail').fill('owner@example.test');await page.locator('#field-ownerName').fill('Eerste eigenaar');await page.locator('#dialogSubmit').click();
+  await submitDialog(page,'/api/platform','POST');
+  await expect(page.locator('#dialogBody')).toContainText(delivery.text);
+  await expect(page.locator('#dialogBody')).not.toContainText('Er is geen uitnodigingsmail verstuurd.');
+  await expect(page.locator('#field-inviteUrl')).toBeVisible();
+  // A restored draft must retain the recorded delivery outcome, but not its token.
+  await page.reload();await page.getByRole('button',{name:'Bedrijf toevoegen',exact:true}).click();
+  await expect(page.locator('#dialogBody')).toContainText(delivery.text);
+  await expect(page.locator('#field-inviteUrl')).toHaveCount(0);
 });
 test('R06 central account role edits stay within one selected membership',async({page,context,request,baseURL})=>{
   const tag=unique('R06 Lidmaatschap'),email=unique('member')+'@example.test',a=await create(request,baseURL,tag+' A'),b=await create(request,baseURL,tag+' B');

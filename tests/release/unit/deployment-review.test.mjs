@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { parseArgs, reviewBillingCatalog, trustedOrigin } from '../../../scripts/review-deployment.mjs';
+import { ENVIRONMENTS } from '../../../scripts/build-release.mjs';
+import { catalog } from '../../../functions/api/_billing.js';
+import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
+
+const baseArgs = ['--environment=production', '--output=fixture-review.json'];
+const appOrigin = 'https://app.cws-planning.nl';
+const expected = args => ({ mode: args['expected-billing-mode'], checkoutAvailable: args['expected-checkout'] === 'enabled', appOrigin });
+
+test('deployment review defaults remain closed for preview and production', () => {
+  for (const environment of ['preview', 'production']) {
+    const args = parseArgs(['--environment', environment, '--output', 'fixture-review.json']);
+    assert.equal(args['expected-billing-mode'], 'disabled');
+    assert.equal(args['expected-checkout'], 'disabled');
+    assert.equal(trustedOrigin(ENVIRONMENTS[environment].publicOrigin, 'website'), ENVIRONMENTS[environment].publicOrigin);
+    assert.equal(trustedOrigin(ENVIRONMENTS[environment].appOrigin, 'app'), ENVIRONMENTS[environment].appOrigin);
+  }
+});
+
+test('test/live billing and checkout expectations require valid explicit options', () => {
+  for (const mode of ['test', 'live']) {
+    const prepared = parseArgs([...baseArgs, '--expected-billing-mode', mode]);
+    assert.equal(prepared['expected-checkout'], 'disabled', 'a key alone does not imply checkout approval');
+    const enabled = parseArgs([...baseArgs, '--expected-billing-mode=' + mode, '--expected-checkout=enabled']);
+    assert.deepEqual(expected(enabled), { mode, checkoutAvailable: true, appOrigin });
+  }
+  for (const extra of [
+    ['--expected-checkout=enabled'],
+    ['--expected-billing-mode=disabled', '--expected-checkout=enabled'],
+    ['--expected-billing-mode=automatic'], ['--expected-checkout=true'],
+    ['--expected-billing-mode=test', '--expected-billing-mode=live'],
+    ['--expected-checkout=disabled', '--expected-checkout=enabled'],
+    ['--expected-billing-mode'], ['--expected-checkout'],
+    ['--skip-billing'], ['--force'],
+  ]) assert.throws(() => parseArgs([...baseArgs, ...extra]));
+});
+
+test('custom origins are exact and isolated by website and app roles', () => {
+  for (const origin of ['https://cws-planning.nl', 'https://www.cws-planning.nl']) {
+    assert.equal(trustedOrigin(origin, 'website'), origin);
+    assert.throws(() => trustedOrigin(origin, 'app'));
+  }
+  assert.equal(trustedOrigin(appOrigin, 'app'), appOrigin);
+  assert.throws(() => trustedOrigin(appOrigin, 'website'));
+  for (const [role, host] of [['website', 'cws-planning.pages.dev'], ['app', 'planning-cop.pages.dev']]) {
+    assert.equal(trustedOrigin('https://' + host, role), 'https://' + host);
+    assert.equal(trustedOrigin('https://release-123.' + host, role), 'https://release-123.' + host);
+    assert.throws(() => trustedOrigin('https://' + host, role === 'app' ? 'website' : 'app'));
+  }
+  assert.throws(() => trustedOrigin(appOrigin, 'other'));
+});
+
+test('custom-domain support cannot widen review targets to unrelated origins or credential URLs', () => {
+  for (const value of [
+    'https://cws-planning.nl.evil.example', 'https://www.cws-planning.nl.evil.example',
+    'https://preview.cws-planning.nl', 'https://other.cws-planning.nl',
+    'https://evil-cws-planning.pages.dev', 'https://cws-planning.pages.dev.evil.example',
+    'https://cws-planning.nl@evil.example', 'https://user:pass@www.cws-planning.nl',
+    'http://www.cws-planning.nl', 'https://www.cws-planning.nl:8443',
+    'https://www.cws-planning.nl/path', 'https://www.cws-planning.nl/?next=other',
+    'https://www.cws-planning.nl/#fragment', 'https://cws-planning.nl.',
+  ]) assert.throws(() => trustedOrigin(value, 'website'), value);
+  for (const value of ['https://preview.app.cws-planning.nl', 'https://app.cws-planning.nl.evil.example']) {
+    assert.throws(() => trustedOrigin(value, 'app'), value);
+  }
+});
+
+test('review accepts actual catalog output only for the requested billing and release state', async t => {
+  const db = createMigratedDb();
+  t.after(() => db.close());
+  const env = { CWS_PUBLIC_URL: 'https://www.cws-planning.nl', CWS_APP_URL: appOrigin,
+    CWS_BILLING_WEBHOOK_SECRET: 'deployment-review-fixture-secret-at-least-32-characters' };
+  const defaults = expected(parseArgs(baseArgs));
+  const disabled = await catalog(db, env);
+  assert.equal(reviewBillingCatalog(disabled, defaults).checkoutAvailable, false);
+
+  for (const mode of ['test', 'live']) {
+    const withKey = { ...env, MOLLIE_API_KEY: mode + '_123456789012345678901234567890', CWS_BILLING_LIVE_ENABLED: 'true' };
+    const prepared = await catalog(db, withKey);
+    assert.equal(prepared.checkoutAvailable, false, 'unapproved database configuration stays closed');
+    assert.equal(reviewBillingCatalog(prepared, expected(parseArgs([...baseArgs, '--expected-billing-mode=' + mode]))).mode, mode);
+    assert.throws(() => reviewBillingCatalog(prepared, defaults), /Betaalmodus/);
+    assert.throws(() => reviewBillingCatalog(prepared, { mode, checkoutAvailable: true, appOrigin }), /Checkout/);
+  }
+
+  db.sqlite.exec("UPDATE cws_billing_config SET enabled=1, approved=1, terms_version='review-fixture'; UPDATE cws_billing_plans SET enabled=1, amount_cents=1000;");
+  for (const mode of ['test', 'live']) {
+    const ready = await catalog(db, { ...env, MOLLIE_API_KEY: mode + '_123456789012345678901234567890', CWS_BILLING_LIVE_ENABLED: 'true' });
+    const options = expected(parseArgs([...baseArgs, '--expected-billing-mode=' + mode, '--expected-checkout=enabled']));
+    assert.equal(reviewBillingCatalog(ready, options).checkoutAvailable, true);
+    assert.throws(() => reviewBillingCatalog(ready, { ...options, checkoutAvailable: false }), /Checkout/);
+    assert.throws(() => reviewBillingCatalog(ready, { ...options, mode: mode === 'test' ? 'live' : 'test' }), /Betaalmodus/);
+  }
+  const blockedLive = await catalog(db, { ...env, MOLLIE_API_KEY: 'live_123456789012345678901234567890' });
+  assert.throws(() => reviewBillingCatalog(blockedLive, { mode: 'live', checkoutAvailable: true, appOrigin }), /Checkout/);
+});
+
+test('catalog review rejects incorrect test markers, application destinations and malformed public data', () => {
+  const data = { ok: true, mode: 'test', checkoutAvailable: true, testMode: true, appUrl: appOrigin, plans: [] };
+  const options = { mode: 'test', checkoutAvailable: true, appOrigin };
+  for (const change of [
+    { ok: false }, { testMode: false }, { testMode: undefined },
+    { appUrl: 'https://app.cws-planning.nl.evil.example' }, { appUrl: 'https://www.cws-planning.nl' },
+    { appUrl: undefined }, { checkoutAvailable: 'true' }, { plans: null },
+  ]) assert.throws(() => reviewBillingCatalog({ ...data, ...change }, options));
+});
