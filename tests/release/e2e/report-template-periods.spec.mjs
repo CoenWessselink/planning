@@ -133,6 +133,81 @@ test('the first report render honors a previously selected all-data template wit
   await assertUnchanged(request, baseURL, before, writes);
 });
 
+test('resource report company search keeps project selection, status and Live/A/B consistent in UI, CSV and print', async ({page, request, baseURL}) => {
+  const state = fixture('cap_all');
+  state.projects.byId['REP-NOW'].company = 'Voorbeeld Groep';
+  state.projects.byId['REP-NOW'].client = 'Opdrachtgever Eén';
+  state.projects.byId['REP-LATER'].company = 'Voorbeeld Groep';
+  state.projects.byId['REP-LATER'].status = 'Gereed';
+  state.projects.order.push('REP-OTHER');
+  state.projects.byId['REP-OTHER'] = {id: 'REP-OTHER', nr: 'REP-03', name: 'Ander Project', company: 'Andere Groep', status: 'Ingepland'};
+  state.ui.activeProjectId = 'REP-OTHER';
+  // These legacy reports intentionally use resource allocations. Give each
+  // scenario distinct totals so a filter or scenario leak changes the result.
+  state.allocations = {byWeek: Object.fromEntries([
+    ['', [3, 5, 7]], ['@A', [11, 13, 17]], ['@B', [21, 23, 27]],
+  ].map(([suffix, hours]) => ['2026-W49' + suffix, state.projects.order.map((projectId, index) => ({projectId, resId: 'REP-E', hours: hours[index]}))]))};
+  const before = await seed(request, baseURL, state), writes = observeWrites(page);
+  const frame = await open(page), query = frame.locator('#q'), status = frame.locator('#status'), scenario = frame.locator('#scenarioSel');
+  const rows = frame.locator('#previewRows tr'), meta = frame.locator('#meta');
+  await expect(meta).toContainText('15 uur');
+  await query.fill('  voorbeeld groep  ');
+  await expect(rows).toHaveCount(2);
+  await expect(rows).toContainText(['Periode Nu', 'Periode Later']);
+  await expect(meta).toContainText('2 geselecteerde projecten');
+  await expect(meta).toContainText('8 uur');
+  await status.selectOption('Ingepland');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Periode Nu');
+  await expect(rows.locator('td').last()).toHaveText('3');
+
+  for (const [value, hours] of [['A', '11'], ['B', '21'], ['', '3']]) {
+    await scenario.selectOption(value);
+    await expect(rows.locator('td').last()).toHaveText(hours);
+    await expect(meta).toContainText('1 geselecteerde projecten');
+    await expect(meta).toContainText(hours + ' uur');
+    await expect(meta).toContainText('Scenario ' + (value || 'Live'));
+  }
+  await scenario.selectOption('A');
+  for (const term of ['REP-01', 'Periode Nu', 'Opdrachtgever Eén', 'Voorbeeld Groep']) {
+    await query.fill(term);
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('Periode Nu');
+    await expect(rows.locator('td').last()).toHaveText('11');
+  }
+
+  const download = page.waitForEvent('download');
+  await frame.locator('#exportBtn').click();
+  const file = await download, csv = await readFile(await file.path(), 'utf8');
+  expect(file.suggestedFilename()).toBe('rapport_cap_all_all_A.csv');
+  expect(csv).toMatch(/"?REP-01\s+Periode Nu"?,Opdrachtgever Eén,Ingepland,11(?:\r?\n|$)/);
+  expect(csv).not.toContain('Periode Later');
+  expect(csv).not.toContain('Ander Project');
+  await frame.locator('#printBtn').click();
+  await expect(frame.locator('#cwsPrintDialog')).toBeVisible();
+  const print = frame.frameLocator('#cwsPrintPreview');
+  await expect(print.locator('[data-print-row]')).toHaveCount(1);
+  await expect(print.locator('[data-print-row]')).toContainText('Periode Nu');
+  await expect(print.locator('[data-print-row] td').last()).toHaveText('11');
+  await expect(print.locator('body')).toContainText('Scenario A');
+  await expect(print.locator('body')).toContainText('Projectfilter: Voorbeeld Groep');
+  await expect(print.locator('body')).not.toContainText('Periode Later');
+  await expect(print.locator('body')).not.toContainText('Ander Project');
+  await frame.getByRole('button', {name: 'Annuleren', exact: true}).click();
+
+  await status.selectOption('Gereed');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Periode Later');
+  await expect(rows.locator('td').last()).toHaveText('13');
+  await status.selectOption('Alle');
+  await expect(rows).toHaveCount(2);
+  await expect(meta).toContainText('24 uur');
+  await query.fill('');
+  await expect(rows).toHaveCount(3);
+  await expect(meta).toContainText('41 uur');
+  await assertUnchanged(request, baseURL, before, writes);
+});
+
 test('Gantt-only task hours use the shared capacity source in all-data, week, CSV and print without business writes', async ({page, request, baseURL}) => {
   const state = fixture('gantt_plan');
   state.allocations = {byWeek: {}};

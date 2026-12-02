@@ -280,19 +280,9 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
 
     const scope=document.getElementById("scope").value;
     const status=document.getElementById("status").value;
-    const q=norm(document.getElementById("q").value);
 
     const proj=st.projects.byId;
-    let ids=reportProjectIds();
-
-    if(!taskReport&&status!=="Alle") ids = ids.filter(id => (proj[id]?.status||"")===status);
-    if(!taskReport&&q){
-      ids = ids.filter(id=>{
-        const p=proj[id]||{};
-        const hay = [p.nr,p.name,p.client].map(norm).join(" | ");
-        return hay.includes(q);
-      });
-    }
+    const ids=reportProjectIds();
 
     document.getElementById("title").textContent=reportTitle(t,scope);
     document.getElementById("reportSource").textContent=taskReport
