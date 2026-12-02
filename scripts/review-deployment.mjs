@@ -9,6 +9,7 @@ import { ENVIRONMENTS } from './build-release.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const ACCESS_ORIGIN = 'https://dry-queen-2690.cloudflareaccess.com';
+const SITE_JS_URL = '/assets/website/site.js?v=r06-passkeys-20261202';
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
   'workflow_3d-640.webp', 'workflow_3d-960.webp',
@@ -169,7 +170,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     assert.deepEqual(canonicals.map(link => link.href), page.private ? [] : [publicOrigin + page.path], 'Canonical wijkt af van de generatorregels.');
     assert.ok(links.some(link => link.href === '/assets/website/site.css?v=r06'), 'R06 CSS-verwijzing ontbreekt.');
     const scripts = [...response.text.matchAll(/<script\b[^>]*>/gi)].map(match => attributes(match[0]));
-    assert.ok(scripts.some(script => script.src === '/assets/website/site.js?v=r06'), 'R06 JS-verwijzing ontbreekt.');
+    assert.ok(scripts.some(script => script.src === SITE_JS_URL), 'R06 JS-verwijzing ontbreekt.');
     const config = pageConfig(response.text);
     assert.equal(config.publicOrigin, publicOrigin); assert.equal(config.appOrigin, appOrigin);
     assert.equal(config.indexing, production, 'Build heeft de verkeerde indexeringsmodus.');
@@ -191,11 +192,11 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     assert.deepEqual(locations.slice().sort(), expected.slice().sort(), 'Sitemap bevat ontbrekende, dubbele of private pagina’s.');
     return { status: response.status, entries: locations.length };
   });
-  for (const [file, type, tokens] of [
-    ['site.css', /^text\/css(?:;|$)/i, ['.login-methods', '.tour-stage', '.module-card']],
-    ['site.js', /^(?:application|text)\/(?:java|ecma)script(?:;|$)/i, ['/api/auth-methods', 'resumeOrderId', 'data-module-filter']],
-  ]) check('asset:' + file, '/assets/website/' + file + '?v=r06', async () => {
-    const response = await request(new URL('/assets/website/' + file + '?v=r06', website));
+  for (const [file, assetUrl, type, tokens] of [
+    ['site.css', '/assets/website/site.css?v=r06', /^text\/css(?:;|$)/i, ['.login-methods', '.tour-stage', '.module-card']],
+    ['site.js', SITE_JS_URL, /^(?:application|text)\/(?:java|ecma)script(?:;|$)/i, ['/api/auth-methods', 'resumeOrderId', 'data-module-filter']],
+  ]) check('asset:' + file, assetUrl, async () => {
+    const response = await request(new URL(assetUrl, website));
     requireStatus(response, 200); requireType(response, type);
     for (const token of tokens) assert.ok(response.text.includes(token), `R06-token ontbreekt: ${token}`);
     return { status: response.status, bytes: response.bytes.length, verifiedTokens: tokens };
