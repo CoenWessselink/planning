@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import test from "node:test";
 import { authenticateRequest, isLocalRequest } from "../../../functions/api/_auth.js";
 import { assertSameOrigin } from "../../../functions/api/_shared.js";
@@ -69,7 +70,7 @@ test('geldige RS256-appidentiteit gebruikt de vaste trustconfiguratie en accepte
   let fetches = 0;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, trustedIssuer+'/cdn-cgi/access/certs');
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     fetches++;
     return Response.json({ keys:[publicKey] });
   });
@@ -79,6 +80,47 @@ test('geldige RS256-appidentiteit gebruikt de vaste trustconfiguratie en accepte
     assert.equal(identity.source, 'cloudflare-access-jwt');
   }
   assert.equal(fetches, 1, 'JWK cache hergebruikt de vertrouwde sleutel');
+});
+
+test('JWK redirects 301/302/303/307/308 worden zonder vervolgaanvraag of doorgestuurde identiteit geweigerd', async t => {
+  const nativeFetch = globalThis.fetch;
+  const requests = [], optionsSeen = [];
+  const server = createServer((request, response) => {
+    requests.push({ path:request.url, headers:request.headers });
+    const url = new URL(request.url, 'http://localhost');
+    const status = url.pathname === '/certs' ? Number(url.searchParams.get('status')) : 200;
+    response.writeHead(status, { 'Content-Type':'application/json', Location:'/redirect-target' });
+    response.end(JSON.stringify({ keys:[publicKey] }));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  let responseStatus = 301;
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    optionsSeen.push({ url, redirect:options.redirect });
+    // Keep actual HTTP redirect handling; only the network destination is local.
+    return nativeFetch(`${origin}/certs?status=${responseStatus}`, options);
+  });
+  for (const status of [301,302,303,307,308]) {
+    responseStatus = status;
+    const issuer = `https://redirect-${status}.cloudflareaccess.com`;
+    const request = await signedRequest({ iss:issuer }, {}, {
+      Cookie:'CF_Authorization=fixture-cookie', Authorization:'Bearer fixture-inbound-secret'
+    });
+    await assert.rejects(() => authenticateRequest(request, {...env,ACCESS_TEAM_DOMAIN:issuer}),
+      error => error?.status === 503 && error?.code === 'ACCESS_JWKS_UNAVAILABLE');
+    assert.equal(optionsSeen.at(-1).url, issuer+'/cdn-cgi/access/certs');
+    // Outside the fetch mock so the verifier's catch cannot hide a failed assertion.
+    assert.equal(optionsSeen.at(-1).redirect, 'manual');
+  }
+  assert.equal(requests.length, 5, 'geen redirectdoel of tweede certaanvraag benaderd');
+  assert.ok(requests.every(request => request.path.startsWith('/certs?status=')));
+  for (const {headers} of requests) {
+    assert.equal(headers.authorization, undefined);
+    assert.equal(headers.cookie, undefined);
+    assert.equal(headers['cf-access-jwt-assertion'], undefined);
+    assert.equal(headers['cf-access-authenticated-user-email'], undefined);
+  }
 });
 
 test('juiste handtekening verleent geen toegang bij verkeerde issuer audience type of claimtijd', async t => {

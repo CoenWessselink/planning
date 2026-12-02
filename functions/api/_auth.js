@@ -56,7 +56,8 @@ async function fetchJwks(issuer) {
   try {
     response = await fetch(`${issuer}/cdn-cgi/access/certs`, {
       headers: { Accept: "application/json" },
-      redirect: "error",
+      // Supported by the pinned Workers runtime; non-2xx responses fail below.
+      redirect: "manual",
       signal: AbortSignal.timeout(6_000),
       cf: { cacheTtl: 300, cacheEverything: true }
     });

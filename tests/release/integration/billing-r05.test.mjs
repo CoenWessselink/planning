@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import test from 'node:test';
 import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
 import { makeContext, makeRequest, jsonBody } from '../helpers/context.mjs';
 import { provisionCompany } from '../../../functions/api/_tenancy.js';
-import { saveSettings, webhookToken, catalog } from '../../../functions/api/_billing.js';
+import { saveSettings, webhookToken, catalog, mollie } from '../../../functions/api/_billing.js';
 import { reconcilePayment } from '../../../functions/api/_billing_lifecycle.js';
 import { onRequestGet as getCatalog } from '../../../functions/api/billing/catalog.js';
 import { onRequestPost as checkout } from '../../../functions/api/billing/checkout.js';
@@ -22,6 +23,44 @@ const approvedConfig={enabled:true,approved:true,currency:'EUR',taxRateBps:2100,
   {id:'test-year',name:'Test jaarpakket',interval:'year',paymentType:'oneoff',amountCents:99000,seatLimit:10,moduleIds:['*'],enabled:true},
   {id:'test-month',name:'Test maandpakket',interval:'month',paymentType:'recurring',amountCents:9900,seatLimit:10,moduleIds:['*'],enabled:true}
 ]};
+
+test('provider redirects 301/302/303/307/308 never receive a follow-up request or forwarded payment secrets',async t=>{
+  const nativeFetch=globalThis.fetch,requests=[],optionsSeen=[];
+  let responseStatus=301;
+  const server=createServer(async(request,response)=>{
+    let body='';for await(const chunk of request)body+=chunk;
+    requests.push({path:request.url,method:request.method,headers:request.headers,body});
+    response.writeHead(request.url==='/provider'?responseStatus:200,{'Content-Type':'application/json',Location:'/redirect-target'});
+    response.end(JSON.stringify({id:'tr_redirect_guard_fixture'}));
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>{server.closeAllConnections();server.close(resolve);}));
+  const origin=`http://127.0.0.1:${server.address().port}`,env=runtime('test');
+  t.mock.method(globalThis,'fetch',(url,options)=>{
+    optionsSeen.push({url,redirect:options.redirect});
+    // Native fetch proves that Location is not followed; the provider is local.
+    return nativeFetch(origin+'/provider',options);
+  });
+  const body={description:'fixture payment',amount:{currency:'EUR',value:'10.00'}};
+  for(const status of [301,302,303,307,308]){
+    responseStatus=status;
+    await assert.rejects(()=>mollie(env,'payments',{method:'POST',body,idempotencyKey:'redirect-fixture-'+status}),
+      error=>error?.status===503&&error?.code==='PAYMENT_PROVIDER_REJECTED');
+    assert.equal(optionsSeen.at(-1).url,'https://api.mollie.com/v2/payments');
+    assert.equal(optionsSeen.at(-1).redirect,'manual');
+  }
+  assert.equal(requests.length,5,'only five initial requests; no redirect target is contacted');
+  for(const request of requests){
+    assert.equal(request.path,'/provider');assert.equal(request.method,'POST');
+    assert.equal(request.headers.authorization,'Bearer '+env.MOLLIE_API_KEY);
+    assert.match(request.headers['idempotency-key'],/^redirect-fixture-(301|302|303|307|308)$/);
+    assert.deepEqual(JSON.parse(request.body),body);
+  }
+  responseStatus=200;
+  assert.deepEqual(await mollie(env,'payments',{method:'POST',body}),{id:'tr_redirect_guard_fixture'});
+  assert.equal(requests.length,6,'a direct successful provider response remains accepted');
+});
+
 function fakeMollie(t){
   const original=globalThis.fetch;const state={payments:new Map(),customers:new Map(),subscriptions:new Map(),calls:[],replays:new Map(),validMandate:true,failPaymentCreate:false};
   globalThis.fetch=async (input,init={})=>{
