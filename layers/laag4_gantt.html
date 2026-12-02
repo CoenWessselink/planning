@@ -1468,8 +1468,33 @@
   </style>
   <link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
   <link rel="stylesheet" href="../css/gantt-r02.css?v=20261202-r11a">
-  <script src="../js/core/gantt-r02-engine.js?v=20261202-r11a"></script>
+  <script src="../js/core/gantt-r02-engine.js?v=20261202-hierarchy1"></script>
+  <script src="../js/core/gantt-hierarchy.js?v=20261202-hierarchy1"></script>
 <script src="../js/core/company_frame.js?v=20261202-r11a"></script>
+  <style id="cws-hierarchy-controls">
+    body.r02-gantt .row-actions{display:flex;flex-wrap:nowrap;gap:3px;align-items:center;justify-content:center;min-width:183px}
+    body.r02-gantt .row-actions .iconbtn{flex:0 0 28px;width:28px;height:28px;padding:0;font-size:16px;border-radius:6px;touch-action:manipulation}
+    body.r02-gantt .row-actions .iconbtn:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+    html body.r02-gantt:not(.printing) #ganttTable tbody td[data-col="actions"]{position:sticky!important;right:0!important;left:auto!important;z-index:5;background:#fff;box-shadow:-1px 0 0 #e2e8f0}
+    html body.r02-gantt:not(.printing) #ganttTable thead th[data-col="actions"]{position:sticky!important;right:0!important;left:auto!important;z-index:95!important;box-shadow:-1px 0 0 #d6e4ef}
+    body.r02-gantt .gantt-table tr.summary td{background:#f1f5f9}
+    body.r02-gantt .gantt-table tr.selected td[data-col="actions"],body.r02-gantt .gantt-table tr.multi-selected td[data-col="actions"]{background:#eaf3ff}
+    body.r02-gantt .mobile-gantt-card .row-actions{justify-content:flex-start;padding:8px 0 2px 0;gap:6px}
+    body.r02-gantt .mobile-gantt-card .row-actions .iconbtn{width:36px;height:36px;flex-basis:36px}
+    html body.r02-gantt:not(.printing) #mobileGanttList .mobile-gantt-card{padding-inline-start:calc(12px + min(var(--task-level,0),4)*10px)}
+    body.r02-gantt .gantt-context-menu{max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain}
+    body.r02-gantt .gantt-context-menu button:disabled{opacity:.5;cursor:not-allowed}
+    body.r02-gantt .hierarchy-selection-actions{display:inline-flex;gap:3px;align-items:center}
+    .mobile-timeline-actions{display:none}
+    @media screen and (max-width:760px){
+      html body.r02-gantt[data-mobile-gantt-view="timeline"]:not(.printing) #ganttTable .mobile-timeline-actions{display:block;padding:0 0 3px}
+      html body.r02-gantt[data-mobile-gantt-view="timeline"]:not(.printing) #ganttTable .mobile-timeline-actions .row-actions{min-width:144px;width:144px;gap:0;justify-content:flex-start;margin-inline:-3px}
+      html body.r02-gantt[data-mobile-gantt-view="timeline"]:not(.printing) #ganttTable .mobile-timeline-actions .iconbtn{width:24px;min-width:24px;height:28px;flex-basis:24px;font-size:14px;border-radius:3px}
+    }
+    html[data-theme="dark"] body.r02-gantt .row-actions .iconbtn{background:#213247;color:#e2eaf4;border-color:#42566d}
+    html[data-theme="dark"] body.r02-gantt:not(.printing) #ganttTable tbody td[data-col="actions"]{background:#213247}
+    @media print{.row-actions,[data-col="actions"],.hierarchy-selection-actions,.mobile-timeline-actions{display:none!important}}
+  </style>
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -1493,7 +1518,7 @@
         <span class="r02-spacer"></span><div class="r07-primary-actions"><button class="btn primary" id="generateBtn">Genereer fasen</button><button class="btn primary" id="printBtn">Print</button><button class="btn primary" id="saveRevisionBtn">Revisie opslaan</button></div><button class="btn primary" id="addPhaseBtn">+ Fase</button><button class="btn primary" id="addTaskBtn">+ Taak</button>
       </div>
       <div class="r02-toolbar-row">
-        <details class="r02-menu"><summary class="btn">Taken &amp; fasen</summary><div class="r02-menu-panel"><label>Template<select class="select" id="templateSel"><option value="">Standaard</option></select></label><button class="btn" data-trigger="generateBtn">Genereer fasen / taken</button><button class="btn" data-trigger="addPhaseBtn">Nieuwe fase</button><button class="btn" data-trigger="addTaskBtn">Nieuwe taak</button><button class="btn" id="r02Milestone">Nieuwe mijlpaal</button><button class="btn" id="indentBtn">Inspringen</button><button class="btn" id="outdentBtn">Uitspringen</button></div></details>
+        <details class="r02-menu"><summary class="btn">Taken &amp; fasen</summary><div class="r02-menu-panel"><label>Template<select class="select" id="templateSel"><option value="">Standaard</option></select></label><button class="btn" data-trigger="generateBtn">Genereer fasen / taken</button><button class="btn" data-trigger="addPhaseBtn">Nieuwe fase</button><button class="btn" data-trigger="addTaskBtn">Nieuwe taak</button><button class="btn" id="r02Milestone">Nieuwe mijlpaal</button><button class="btn" id="outdentBtn" data-hierarchy-selection="outdent">← Uitspringen</button><button class="btn" id="indentBtn" data-hierarchy-selection="indent">→ Inspringen</button><button class="btn" id="moveUpBtn" data-hierarchy-selection="up">↑ Omhoog</button><button class="btn" id="moveDownBtn" data-hierarchy-selection="down">↓ Omlaag</button><button class="btn" id="copySelectionBtn" data-hierarchy-selection="duplicate">Selectie kopiëren</button></div></details>
         <details class="r02-menu"><summary class="btn">Planning</summary><div class="r02-menu-panel"><button class="btn" id="recalcBtn">Herbereken planning</button><button class="btn" data-trigger="depsBtn">Afhankelijkheden aan / uit</button><button class="btn" data-trigger="criticalBtn">Kritiek pad aan / uit</button><button class="btn" data-trigger="baselineBtn">Baseline aan / uit</button><button class="btn" id="setBaselineBtn">Baseline = actueel</button><button class="btn" data-trigger="undoBtn">Ongedaan maken</button><button class="btn" data-trigger="redoBtn">Opnieuw</button></div></details>
         <details class="r02-menu"><summary class="btn">Weergave</summary><div class="r02-menu-panel"><button class="btn" data-trigger="columnsBtn">Tabelkolommen (16 velden)</button><button class="btn" data-trigger="labelsBtn">Tekst vóór / in / achter balk</button><button class="btn" data-trigger="todayBtn">Vandaag tonen</button><button class="btn" id="r02ExpandAll">Alle fasen uitklappen</button><button class="btn" id="r02CollapseAll">Alle fasen inklappen</button></div></details>
         <details class="r02-menu"><summary class="btn">Revisies</summary><div class="r02-menu-panel"><button class="btn" data-trigger="saveRevisionBtn">Opslaan als revisie</button><button class="btn" id="revisionsBtn">Revisies openen / bekijken</button><button class="btn" data-trigger="printBtn">Geselecteerde versie printen</button><button class="btn" data-trigger="liveBtn">Terug naar live planning</button></div></details>
@@ -1506,7 +1531,7 @@
     <div class="meta-line" id="metaLine">—</div>
     <section id="mobileGanttList" class="mobile-gantt-list" aria-label="Gantt takenlijst"></section>
     <div class="board-wrap" id="boardWrap"><div class="print-calendar print-calendar-top" id="printCalendarTop" aria-hidden="true"></div><div class="board" id="board"><div class="table-pane"><table class="gantt-table" id="ganttTable"><thead><tr id="ganttHead"></tr></thead><tbody id="tableRows"></tbody><tfoot id="ganttCalendarFoot" aria-hidden="true"></tfoot></table></div><div id="ganttSplitter" role="separator" tabindex="0" aria-label="Breedte takentabel" aria-orientation="vertical"></div><div class="print-task-table" id="printTaskTable" aria-hidden="true"></div><div class="chart-pane" id="chartPane"><div class="timeline" id="timeline"></div><div id="lanes"></div><div class="timeline gantt-bottom-timeline" id="timelineBottom" aria-label="Tijdschaal onderzijde"></div><svg class="dep-svg" id="depSvg"></svg><div class="today-line" id="todayLine" aria-hidden="true"></div></div></div><div class="print-calendar print-calendar-bottom" id="printCalendarBottom" aria-hidden="true"></div></div><div class="print-legend" id="printLegend"></div>
-<div class="bulk-group" id="r02Bulk" data-v86-bulk-actions="1"><span class="bulk-count" id="bulkCount">0 geselecteerd</span><select class="select" id="bulkStatus" aria-label="Status voor bulkbewerking"><option value="">Status...</option><option>Niet gestart</option><option>In uitvoering</option><option>Gereed</option><option>Aandacht</option><option>Geblokkeerd</option><option>N.v.t.</option></select><select class="select" id="bulkHoursMode" aria-label="Urenmodus voor bulkbewerking"><option value="">Urenbron...</option><option value="auto">Auto</option><option value="manual">Handmatig</option></select><button class="btn" id="bulkLockBtn">Lock</button><button class="btn" id="bulkUnlockBtn">Unlock</button><button class="btn" id="bulkDeptBtn">Afdeling</button><button class="btn" id="bulkColorBtn">Kleur</button><button class="btn" id="bulkShiftBtn">Verschuif</button><button class="btn danger" id="bulkDeleteBtn">Verwijder</button><button class="btn" id="bulkClearBtn">Wis selectie</button></div>
+<div class="bulk-group" id="r02Bulk" data-v86-bulk-actions="1"><span class="bulk-count" id="bulkCount">0 geselecteerd</span><span class="hierarchy-selection-actions" role="group" aria-label="Geselecteerde taken indelen"><button class="btn" data-hierarchy-selection="outdent" title="Selectie uitspringen">←</button><button class="btn" data-hierarchy-selection="indent" title="Selectie inspringen">→</button><button class="btn" data-hierarchy-selection="up" title="Selectie omhoog">↑</button><button class="btn" data-hierarchy-selection="down" title="Selectie omlaag">↓</button><button class="btn" data-hierarchy-selection="duplicate">Kopieer</button></span><select class="select" id="bulkStatus" aria-label="Status voor bulkbewerking"><option value="">Status...</option><option>Niet gestart</option><option>In uitvoering</option><option>Gereed</option><option>Aandacht</option><option>Geblokkeerd</option><option>N.v.t.</option></select><select class="select" id="bulkHoursMode" aria-label="Urenmodus voor bulkbewerking"><option value="">Urenbron...</option><option value="auto">Auto</option><option value="manual">Handmatig</option></select><button class="btn" id="bulkLockBtn">Lock</button><button class="btn" id="bulkUnlockBtn">Unlock</button><button class="btn" id="bulkDeptBtn">Afdeling</button><button class="btn" id="bulkColorBtn">Kleur</button><button class="btn" id="bulkShiftBtn">Verschuif</button><button class="btn danger" id="bulkDeleteBtn">Verwijder</button><button class="btn" id="bulkClearBtn">Wis selectie</button></div>
       <details class="context"><summary>Taakdetails / WHY</summary><div class="context-body" id="contextBody">Selecteer een taak of balk om details te zien.</div></details><div class="r02-footer-legend">Fasebalk ━ &nbsp; Taak ▬ &nbsp; Mijlpaal ◆ &nbsp; Baseline: grijs &nbsp; Kritieke taak: rode bovenrand &nbsp; Vandaag: rode lijn</div>
   </div>
   <div class="modalback" id="modalBack"><div class="modal"><div class="modal-head"><b id="modalTitle">Taak bewerken</b><button class="btn" id="modalClose">Sluiten</button></div><div class="modal-body" id="modalBody"></div><div class="modal-foot"><button class="btn primary" id="modalSave">Opslaan</button></div></div></div>
@@ -1636,9 +1661,9 @@ var CWS = window.CWS;</script>
       {id:"resource",label:"Resource",min:70,control:"select"},
       {id:"color",label:"Kleur",min:126,control:"select"},
       {id:"locked",label:"Lock",min:46,control:"checkbox"},
-      {id:"actions",label:"Acties",min:74,control:"actions"}
+      {id:"actions",label:"Acties",min:201,control:"actions"}
     ];
-    const DEFAULT_COLS = ["rowno","name","start","end","hours"];
+    const DEFAULT_COLS = ["rowno","name","start","end","hours","actions"];
     const BASIC_COLS = ["rowno","id","name","start","end","duration","hours","predecessor","actions"];
     const LABEL_KEY = "cws.gantt.barLabels.v25";
     const LABEL_POSITIONS = [
@@ -1684,13 +1709,14 @@ var CWS = window.CWS;</script>
           if(clean.length){
             // V23: urenkolom standaard zichtbaar maken bij bestaande browsers.
             if(clean.includes("progress") && !clean.includes("hours")) clean.splice(clean.indexOf("progress")+1,0,"hours");
+            if(!clean.includes("actions")) clean.push("actions");
             return new Set(clean);
           }
         }
       }catch(e){}
       return new Set(DEFAULT_COLS);
     }
-    function saveVisibleCols(set){ try{ localStorage.setItem(COL_KEY, JSON.stringify(Array.from(set))); }catch(e){} }
+    function saveVisibleCols(set){ set.add("actions"); try{ localStorage.setItem(COL_KEY, JSON.stringify(Array.from(set))); }catch(e){} }
     function loadColumnOrder(){
       try{
         const raw=JSON.parse(localStorage.getItem(COL_ORDER_KEY)||"null");
@@ -1698,12 +1724,12 @@ var CWS = window.CWS;</script>
           const allowed=new Set(ALL_COLUMNS.map(c=>c.id));
           const clean=raw.filter(id=>allowed.has(id));
           ALL_COLUMNS.forEach(c=>{ if(!clean.includes(c.id)) clean.push(c.id); });
-          return clean;
+          return clean.filter(id=>id!=="actions").concat("actions");
         }
       }catch(e){}
       return ALL_COLUMNS.map(c=>c.id);
     }
-    function saveColumnOrder(ids){ try{ localStorage.setItem(COL_ORDER_KEY, JSON.stringify(ids)); }catch(e){} }
+    function saveColumnOrder(ids){ const order=ids.filter(id=>id!=="actions").concat("actions");try{ localStorage.setItem(COL_ORDER_KEY, JSON.stringify(order)); }catch(e){} }
     function visibleColumns(){ const set=loadVisibleCols(); const order=loadColumnOrder(); const byId=new Map(ALL_COLUMNS.map(c=>[c.id,c])); return order.map(id=>byId.get(id)).filter(c=>c&&set.has(c.id)); }
     function textForCol(col,row,sc){
       const d=taskDurationForInteraction(row,sc);
@@ -1814,17 +1840,18 @@ var CWS = window.CWS;</script>
       if(col.control==="input" || col.control==="date") return 30;
       return 24;
     }
+    function ganttPanelWidth(){return Math.max(200,Math.min(Number(UI.panelWidth)||Math.min(760,innerWidth*.62),innerWidth*.75));}
     function columnWidths(cols, rows){
-      if(cols.length===5&&DEFAULT_COLS.every(id=>cols.some(c=>c.id===id))){
-        const panel=Math.max(200,Math.min(Number(UI.panelWidth)||Math.min(520,innerWidth*.42),innerWidth*.75));
-        const sizes={rowno:58,name:Math.max(135,panel-298),start:90,end:90,hours:60};
+      if(cols.length===DEFAULT_COLS.length&&DEFAULT_COLS.every(id=>cols.some(c=>c.id===id))){
+        const panel=ganttPanelWidth();
+        const sizes={rowno:58,name:Math.max(135,panel-499),start:90,end:90,hours:60,actions:201};
         return cols.map(col=>sizes[col.id]);
       }
       return cols.map(col=>{
         let width = measurePx(col.label, 800) + 22;
         rows.forEach(({row,sc})=>{
           const content = textForCol(col,row,sc);
-          const indent = col.id==="name" ? Math.max(0,Number(row.level||0))*18 : 0;
+          const indent = col.id==="name" ? Math.max(0,UI._hierarchyIndex?.byId.get(String(row.id))?.depth??Number(row.level||0))*18 : 0;
           const weight = (col.id==="name" && row.type==="summary") ? 900 : 600;
           width = Math.max(width, measurePx(content, weight) + columnPadding(col) + indent);
         });
@@ -1837,7 +1864,7 @@ var CWS = window.CWS;</script>
       const dis=(row.locked||readOnly)?"disabled":"";
       if(col.id==="rowno") return `<span class="r02-row-number"><input class="r02-row-select" type="checkbox" aria-label="Selecteer ${esc(row.name||row.id)}" ${UI.selectedRows.has(row.id)?"checked":""}><span class="rowno-cell">${esc(row._displayNo||"")}</span></span>`;
       if(col.id==="id") return esc(row.id);
-      if(col.id==="name") return `<div class="taskcell"><button type="button" class="twisty" data-collapse="${esc(row.id)}" aria-label="${UI.collapsed.has(row.id)?"Uitklappen":"Inklappen"} ${esc(row.name)}" aria-expanded="${!UI.collapsed.has(row.id)}" ${row.type!=="summary"?'tabindex="-1" style="visibility:hidden"':""}>${row.type==="summary"?(UI.collapsed.has(row.id)?"▸":"▾"):""}</button><span style="width:${indent}px"></span><input class="taskname" data-k="name" value="${esc(row.name)}" aria-label="Taaknaam ${esc(row.name||row.id)}" ${dis}><span class="mobile-gantt-timeline-name">${esc(row.name||row.id)}</span><button type="button" class="r02-row-menu" aria-label="Acties voor ${esc(row.name||row.id)}">⋯</button></div>`;
+      if(col.id==="name") return `<div class="taskcell"><button type="button" class="twisty" data-collapse="${esc(row.id)}" aria-label="${UI.collapsed.has(row.id)?"Uitklappen":"Inklappen"} ${esc(row.name)}" aria-expanded="${!UI.collapsed.has(row.id)}" ${row.type!=="summary"?'tabindex="-1" style="visibility:hidden"':""}>${row.type==="summary"?(UI.collapsed.has(row.id)?"▸":"▾"):""}</button><span style="width:${indent}px"></span><input class="taskname" data-k="name" value="${esc(row.name)}" aria-label="Taaknaam ${esc(row.name||row.id)}" ${dis}><span class="mobile-gantt-timeline-name">${esc(row.name||row.id)}</span><button type="button" class="r02-row-menu" aria-label="Acties voor ${esc(row.name||row.id)}">⋯</button></div>${isCompactTimeline()?`<div class="mobile-timeline-actions">${hierarchyButtonsHtml(row)}</div>`:""}`;
       if(col.id==="start") return dateInputCell("start", sc.start, row.type==="summary"||row.locked||readOnly?"disabled":"");
       if(col.id==="end") return dateInputCell("end", sc.end, row.type==="summary"||row.milestone||row.locked||readOnly?"disabled":"");
       if(col.id==="duration") return `<input class="cellinput duration-input" type="number" min="1" step="1" data-k="duration" value="${taskDurationForInteraction(row,sc)}" aria-label="Duur in dagen voor ${esc(row.name||row.id)}" ${row.type==="summary"||row.milestone||row.locked||readOnly?"disabled":""}> d`;
@@ -1862,7 +1889,7 @@ var CWS = window.CWS;</script>
       if(col.id==="resource") return `<input class="cellinput resource-input" data-k="resourceId" list="resourceOptions" value="${esc(row.resourceId||"")}" placeholder="Resource" aria-label="Resource voor ${esc(row.name||row.id)}" ${dis}>`;
       if(col.id==="color") return colorPickerHtml("colorKey", row.colorKey, dis);
       if(col.id==="locked") return `<input class="lockbox" type="checkbox" data-k="locked" aria-label="Taak ${esc(row.name||row.id)} vergrendelen" ${row.locked?"checked":""} ${readOnly?"disabled":""}>`;
-      if(col.id==="actions") return `<div class="row-actions"><button class="iconbtn" type="button" data-action="duplicate" title="Taak dupliceren" ${readOnly?"disabled":""}>⧉</button><button class="iconbtn danger" type="button" data-action="delete" title="Taak verwijderen" ${readOnly?"disabled":""}>×</button></div>`;
+      if(col.id==="actions") return isCompactTimeline()?"":hierarchyButtonsHtml(row);
       return esc(textForCol(col,row,sc));
     }
     function openColumns(){
@@ -1879,10 +1906,10 @@ var CWS = window.CWS;</script>
           <button class="btn" type="button" id="colsDefault">Standaard</button>
         </div>
         <div class="form-grid" id="colsGrid">
-          ${ALL_COLUMNS.map(c=>`<label class="field" style="flex-direction:row;align-items:center;color:#0f172a;border:1px solid #e2e8f0;border-radius:10px;padding:9px 10px;background:#f8fafc"><input type="checkbox" data-col="${c.id}" ${set.has(c.id)?"checked":""} style="width:18px;height:18px;flex:0 0 auto"> <span>${esc(c.label)}</span></label>`).join("")}
+          ${ALL_COLUMNS.map(c=>`<label class="field" style="flex-direction:row;align-items:center;color:#0f172a;border:1px solid #e2e8f0;border-radius:10px;padding:9px 10px;background:#f8fafc"><input type="checkbox" data-col="${c.id}" ${set.has(c.id)||c.id==="actions"?"checked":""} ${c.id==="actions"?'disabled title="Actieknoppen blijven zichtbaar"':""} style="width:18px;height:18px;flex:0 0 auto"> <span>${esc(c.label)}</span></label>`).join("")}
         </div>
       `;
-      const applyPreset=(ids)=>{ const use=new Set(ids); $$("#modalBody input[data-col]").forEach(x=>x.checked=use.has(x.dataset.col)); };
+      const applyPreset=(ids)=>{ const use=new Set(ids); $$("#modalBody input[data-col]").forEach(x=>x.checked=x.dataset.col==="actions"||use.has(x.dataset.col)); };
       $("#colsAll").onclick=()=>applyPreset(ALL_COLUMNS.map(c=>c.id));
       $("#colsBasic").onclick=()=>applyPreset(BASIC_COLS);
       $("#colsDefault").onclick=()=>applyPreset(DEFAULT_COLS);
@@ -1976,6 +2003,7 @@ var CWS = window.CWS;</script>
       return wd===0?{start,end:start,workdays:0}:normalizeSchedule(st,start,null,wd);
     }
     function taskDurationForInteraction(row, sc){
+      if(row?.type==="summary")return sc?.start&&sc?.end?workdaysBetween(state(),sc.start,sc.end).length:0;
       if(row?.milestone) return 0;
       if(Object.keys(row?.dailyHoursOverrides||{}).length&&sc?.start&&sc?.end)return workdaysBetween(state(),sc.start,sc.end).length;
       const rowDuration=Number(row?.duration||row?.days||row?.duur||row?.workdays);
@@ -2215,13 +2243,23 @@ var CWS = window.CWS;</script>
         capacity: { hoursByDay: deepClone(st.gantt?.hoursByDay||{}), sourcesByDay: deepClone(st.gantt?.sourcesByDay||{}) }
       };
     }
+    const hierarchyRenderViews = new WeakMap();
+    function canonicalRenderModel(model){
+      // Explicit parent IDs may come from older, non-contiguous source rows.
+      // Canonicalize a detached view only. Loading, collapsing and printing must
+      // never write the reordered representation back to the stored planning.
+      if(hierarchyRenderViews.has(model))return model;
+      const result=CWS_GanttHierarchy.canonicalize(model);
+      hierarchyRenderViews.set(result.model,result.errors||[]);
+      return result.model;
+    }
     function activeModelForRender(liveModel){
-      if(!UI.revisionId) return liveModel;
+      if(!UI.revisionId) return canonicalRenderModel(liveModel);
       const rev=revisionById(liveModel, UI.revisionId);
-      if(!rev){ UI.revisionId=null; return liveModel; }
+      if(!rev){ UI.revisionId=null; return canonicalRenderModel(liveModel); }
       const snap=rev.snapshot||{};
       const view={rows:deepClone(snap.rows||[]),sched:deepClone(snap.sched||{}),revisions:revisionList(liveModel),_revision:rev,_readOnly:true};
-      return window.parent?.CWS_GanttHydration?.normalizedCopy?window.parent.CWS_GanttHydration.normalizedCopy(view):view;
+      return canonicalRenderModel(window.parent?.CWS_GanttHydration?.normalizedCopy?window.parent.CWS_GanttHydration.normalizedCopy(view):view);
     }
     function canEditPlanning(){ const role=String(CWS?.getCurrentUser?.()?.role||state().user?.role||"viewer").toLowerCase(); return role!=="afdelingsplanner" && !!CWS?.hasPermission?.("edit_planning"); }
     function assertLiveMode(){ if(UI.revisionId || !canEditPlanning()){ toast(UI.revisionId?"Je bekijkt een revisie. Ga eerst terug naar live planning.":"U kunt deze planning alleen bekijken.","warn"); return false; } return true; }
@@ -2345,12 +2383,12 @@ var CWS = window.CWS;</script>
     }
     function modelForRender(projectId, st=state()){
       const live = getModel(projectId);
-      if(live?.rows?.length) return live;
+      if(live?.rows?.length) return canonicalRenderModel(live);
       // Render-only preview: toon template/projectplanning zonder D1/localStorage te muteren.
       // Alleen expliciet genereren of een daadwerkelijke bewerking slaat dit losse model op.
       const generated = projectId ? generateModel(projectId) : { rows:[], sched:{} };
       generated._previewOnly = true;
-      return generated;
+      return canonicalRenderModel(generated);
     }
     function storedRowSchedule(model, row){ return (model?.sched && row?.id ? (model.sched[row.id]||{}) : {}) || {}; }
     function rowWorkdayDuration(row, sc){
@@ -2391,6 +2429,7 @@ var CWS = window.CWS;</script>
       return { start, end:fixedEnd || sc.end, workdays:Math.max(1,currentWorkdays), derived:false };
     }
     function effectiveScheduleMap(model, st=state()){
+      model=canonicalRenderModel(model);
       const map = {};
       const rows = Array.isArray(model?.rows) ? model.rows : [];
       rows.forEach((row,index)=>{
@@ -2398,14 +2437,11 @@ var CWS = window.CWS;</script>
         const sc=storedRowSchedule(model,row);
         map[row.id]=model._readOnly&&CWS_GanttR02.isoDate(sc.start)&&CWS_GanttR02.isoDate(sc.end)?{...sc,workdays:row.milestone?0:Number(sc.workdays??row.duration??row.days)||workdaysBetween(st,sc.start,sc.end).length}:effectiveTaskSchedule(st,row,sc);
       });
-      rows.forEach((row,index)=>{
-        if(!row || row.type !== "summary") return;
-        const children=[];
-        for(let i=index+1;i<rows.length&&Number(rows[i].level)>Number(row.level||0);i++){
-          const sc=map[rows[i].id];
-          if(sc?.start&&sc?.end) children.push(sc);
-        }
-        map[row.id] = children.length ? { start:children.map(x=>x.start).sort()[0], end:children.map(x=>x.end).sort().at(-1) } : {};
+      const index=CWS_GanttHierarchy.tree(model);
+      rows.forEach((row)=>{
+        if(!row||row.type!=="summary")return;
+        const node=index.byId.get(String(row.id)),children=node?rows.slice(node.index+1,node.end+1).filter(child=>child.type!=="summary").map(child=>map[child.id]).filter(sc=>sc?.start&&sc?.end):[];
+        map[row.id]=children.length?{start:children.map(sc=>sc.start).sort()[0],end:children.map(sc=>sc.end).sort().at(-1)}:{};
       });
       return map;
     }
@@ -2451,20 +2487,29 @@ var CWS = window.CWS;</script>
     }
     function predecessorTitle(raw, model=getModel(currentProjectId())){
       const rows=model?.rows||[];
-      const byId=new Map(rows.map((r,i)=>[String(r.id),{row:r,nr:i+1}]));
+      const numbers=hierarchyNumbers(model),byId=new Map(rows.map((r,i)=>[String(r.id),{row:r,nr:numbers.get(String(r.id))||i+1}]));
       return parsePred(raw).map(p=>{ const item=byId.get(String(p.id)); return item?`${item.nr}. ${item.row.name||p.id} (${p.id})`:p.id; }).join(", ") || "Geen voorgangers";
     }
     function predecessorCandidates(model,rowId){
       const rows=model?.rows||[];
-      const idx=rows.findIndex(r=>r.id===rowId);
-      return rows.map((r,i)=>({row:r,nr:i+1,index:i})).filter(x=>x.row.id!==rowId && (idx<0 || x.index<idx));
+      const [start,end]=blockRange(model,rowId),numbers=hierarchyNumbers(model);
+      return rows.map((r,i)=>({row:r,nr:numbers.get(String(r.id))||i+1,index:i})).filter(x=>x.row.id!==rowId && !(start>=0&&x.index>start&&x.index<=end));
     }
     function predecessorOptionsHtml(model,rowId,raw){
       const selected=new Set(parsePred(raw).map(p=>String(p.id)));
       return predecessorCandidates(model,rowId).map(x=>`<option value="${esc(x.row.id)}" ${selected.has(String(x.row.id))?"selected":""}>${x.nr} - ${esc(x.row.name||x.row.id)}</option>`).join("");
     }
-    function filteredRows(model, scheduleMap=null,includeCollapsed=false){ const dept=UI.dept, res=UI.resource, q=String($("#searchInput")?.value||"").toLowerCase(); const sm=scheduleMap || effectiveScheduleMap(model,state()); return model.rows.map((row,index)=>({row,index,sc:sm[row.id]||{}})).filter(x=>{ const r=x.row; if(!UI.printMode&&!includeCollapsed){ for(let i=x.index-1;i>=0;i--){ const ancestor=model.rows[i]; if(Number(ancestor.level||0)<Number(r.level||0) && UI.collapsed.has(ancestor.id)){ const [,end]=blockRange(model,ancestor.id); if(x.index<=end) return false; } } } const matchSelf=(!dept||r.department===dept)&&(!res||r.resourceId===res)&&(!q||[r.id,r.name,r.department].join(" ").toLowerCase().includes(q)); if(r.type!=="summary") return matchSelf; // keep summary if any direct/desc child visible
-      if(matchSelf) return true; for(let i=x.index+1;i<model.rows.length&&Number(model.rows[i].level)>Number(r.level||0);i++){ const c=model.rows[i]; if((!dept||c.department===dept)&&(!res||c.resourceId===res)&&(!q||[c.id,c.name,c.department].join(" ").toLowerCase().includes(q))) return true; } return false; }); }
+    function filteredRows(model,scheduleMap=null,includeCollapsed=false){
+      model=canonicalRenderModel(model);
+      const dept=UI.dept,res=UI.resource,q=String($("#searchInput")?.value||"").toLowerCase(),sm=scheduleMap||effectiveScheduleMap(model,state()),index=CWS_GanttHierarchy.tree(model);
+      const matches=row=>(!dept||row.department===dept)&&(!res||row.resourceId===res)&&(!q||[row.id,row.name,row.department].join(" ").toLowerCase().includes(q));
+      return model.rows.map((row,i)=>({row,index:i,sc:sm[row.id]||{}})).filter(item=>{
+        const node=index.byId.get(String(item.row.id));
+        if(!UI.printMode&&!includeCollapsed){const seen=new Set();for(let parent=node?.parent;parent&&!seen.has(parent.id);parent=parent.parent){seen.add(parent.id);if(UI.collapsed.has(parent.id))return false;}}
+        if(matches(item.row))return true;
+        return item.row.type==="summary"&&node&&model.rows.slice(node.index+1,node.end+1).some(matches);
+      });
+    }
     function installBwsPrintSource(){
       const clone = value => deepClone(value);
       window.CWS_GANTT_PRINT_SOURCE = Object.freeze({
@@ -2477,7 +2522,7 @@ var CWS = window.CWS;</script>
           UI._hoursModel=model;UI._hoursCache=null;
           const scheduleMap=effectiveScheduleMap(model,st);
           const labelConfig=cleanLabelConfig(loadLabelConfig());
-          const printCritical=UI.showCritical?criticalIds(model):new Set(),printNumbers=hierarchyNumbers(model);
+          const printCritical=UI.showCritical?criticalIds(model):new Set(),printNumbers=hierarchyNumbers(model),printTree=CWS_GanttHierarchy.tree(model);
           const printRows=options.scope==="all"?model.rows.map((row,index)=>({row,index,sc:scheduleMap[row.id]||{}})):filteredRows(model,scheduleMap,true);
           const rows=printRows.map((item,displayIndex)=>({
             id:item.row.id,
@@ -2485,8 +2530,8 @@ var CWS = window.CWS;</script>
             index:item.index,
             name:item.row.name||item.row.title||item.row.id||"",
             type:item.row.type==="summary"?"summary":"task",
-            level:Number(item.row.level||0),
-            parent:item.row.parent||"",
+            level:printTree.byId.get(String(item.row.id))?.depth??Number(item.row.level||0),
+            parent:printTree.byId.get(String(item.row.id))?.parentId??item.row.parent??"",
             department:item.row.department||item.row.dept||item.row.afdeling||"",
             bouwkundig:item.row.bouwkundig||item.row.discipline||item.row.department||item.row.dept||item.row.afdeling||"",
             resourceId:item.row.resourceId||"",
@@ -2513,7 +2558,7 @@ var CWS = window.CWS;</script>
               inside:labelText(labelConfig.inside,item.row,item.sc||{}),
               after:labelText(labelConfig.after,item.row,item.sc||{})
             },
-            raw:clone(item.row)
+            raw:{...clone(item.row),level:printTree.byId.get(String(item.row.id))?.depth??Number(item.row.level||0),parent:printTree.byId.get(String(item.row.id))?.parentId??item.row.parent??""}
           }));
           const rowIds=new Set(rows.map(row=>String(row.id)));
           const dependencies=rows.flatMap(row=>parsePred(row.predecessor).map(pred=>({
@@ -2566,7 +2611,7 @@ var CWS = window.CWS;</script>
       return {start,end,days:dayDiff(start,end)+1,firstTask:first,lastTask:last};
     }
     function calculateDayWidth(range=UI._timelineRange){
-      const panel=Math.max(200,Math.min(Number(UI.panelWidth)||Math.min(520,innerWidth*.42),innerWidth*.75));
+      const panel=ganttPanelWidth();
       const available=Math.max(280,($("#boardWrap")?.clientWidth||innerWidth-32)-(UI.view==="both"?panel+5:0)-1);
       const target=UI.zoom==="day"?14:UI.zoom==="month"?120:42;
       return Math.max(UI.zoom==="day"?40:UI.zoom==="month"?6:15,available/Math.min(Math.max(1,range?.days||target),target));
@@ -2702,7 +2747,7 @@ var CWS = window.CWS;</script>
       host.innerHTML=rows.length?rows.map(({row,sc})=>{
         const summary=row.type==="summary",selected=UI.selectedRows.has(row.id),hours=displayHours(row).toLocaleString("nl-NL",{maximumFractionDigits:2});
         const compact=iso=>toNL(iso).slice(0,5)||"—";
-        return `<article class="mobile-gantt-card ${summary?"summary":""} ${selected?"selected":""}" data-mobile-row="${esc(row.id)}" aria-selected="${selected}"><div class="mobile-gantt-card-head"><input type="checkbox" data-mobile-select="${esc(row.id)}" aria-label="Selecteer ${esc(row.name||row.id)}" ${selected?"checked":""}>${summary?`<button class="mobile-gantt-collapse" data-mobile-collapse="${esc(row.id)}" aria-label="${UI.collapsed.has(row.id)?"Uitklappen":"Inklappen"} ${esc(row.name||row.id)}" aria-expanded="${!UI.collapsed.has(row.id)}">${UI.collapsed.has(row.id)?"▸":"▾"}</button>`:""}<button class="mobile-gantt-open" data-mobile-open="${esc(row.id)}">${esc(row._displayNo||"")} ${esc(row.name||row.id)}</button><button class="mobile-gantt-row-menu" data-mobile-menu="${esc(row.id)}" aria-label="Acties voor ${esc(row.name||row.id)}">⋯</button></div><p title="${esc(toNL(sc.start))} tot ${esc(toNL(sc.end))}">${compact(sc.start)} → ${compact(sc.end)} · ${hours} u${row.milestone?" · Mijlpaal":""}${row.locked?" · Vergrendeld":""}</p></article>`;
+        return `<article class="mobile-gantt-card ${summary?"summary":""} ${selected?"selected":""}" data-mobile-row="${esc(row.id)}" style="--task-level:${Math.max(0,UI._hierarchyIndex?.byId.get(String(row.id))?.depth??(Number(row.level)||0))}" aria-selected="${selected}"><div class="mobile-gantt-card-head"><input type="checkbox" data-mobile-select="${esc(row.id)}" aria-label="Selecteer ${esc(row.name||row.id)}" ${selected?"checked":""}>${summary?`<button class="mobile-gantt-collapse" data-mobile-collapse="${esc(row.id)}" aria-label="${UI.collapsed.has(row.id)?"Uitklappen":"Inklappen"} ${esc(row.name||row.id)}" aria-expanded="${!UI.collapsed.has(row.id)}">${UI.collapsed.has(row.id)?"▸":"▾"}</button>`:""}<button class="mobile-gantt-open" data-mobile-open="${esc(row.id)}">${esc(row._displayNo||"")} ${esc(row.name||row.id)}</button><button class="mobile-gantt-row-menu" data-mobile-menu="${esc(row.id)}" aria-label="Acties voor ${esc(row.name||row.id)}">⋯</button></div><p title="${esc(toNL(sc.start))} tot ${esc(toNL(sc.end))}">${compact(sc.start)} → ${compact(sc.end)} · ${hours} u${row.milestone?" · Mijlpaal":""}${row.locked?" · Vergrendeld":""}</p>${hierarchyButtonsHtml(row)}</article>`;
       }).join(""):'<p class="mobile-gantt-empty">Geen taken binnen deze selectie.</p>';
       host.scrollTop=UI._restoreMobileScroll??scrollTop;UI._restoreMobileScroll=null;
       const revision=$("#mobileGanttRevision");revision.hidden=!model._revision;
@@ -2960,6 +3005,7 @@ var CWS = window.CWS;</script>
       const searchTaskId=consumeGlobalTaskTarget(st,pid,liveModel);
       const model=activeModelForRender(liveModel);
       UI._hoursModel=model; UI._hoursCache=null; UI._revisionCalendar=model._revision?.snapshot?.calendar||null;
+      UI._hierarchyModel=model;UI._hierarchyIndex=CWS_GanttHierarchy.tree(model);UI._hierarchyCache=new Map();
       const scheduleMap=effectiveScheduleMap(model,st);
       const rows=filteredRows(model,scheduleMap);
       const rowNumbers=hierarchyNumbers(model); rows.forEach(x=>{ x.row._displayNo=rowNumbers.get(x.row.id)||""; });
@@ -2969,7 +3015,7 @@ var CWS = window.CWS;</script>
       const cols=visibleColumns();
       const widths=columnWidths(cols, rows);
       const leftW=widths.reduce((a,b)=>a+b,0);
-      const panelWidth=Math.max(200,Math.min(Number(UI.panelWidth)||Math.min(520,innerWidth*.42),innerWidth*.75));
+      const panelWidth=ganttPanelWidth();
       document.documentElement.style.setProperty("--gantt-panel-w",panelWidth+"px");
       document.documentElement.style.setProperty("--leftW", leftW+"px");
       $("#ganttTable").style.width=leftW+"px";
@@ -2983,9 +3029,9 @@ var CWS = window.CWS;</script>
       const nonWorkShadeHtml=days.map((iso,i)=>isNonWorkingIso(st,iso)?`<span class="nonwork-shade" data-iso="${iso}" style="left:${i*pxPerDay()}px;width:${pxPerDay()}px"></span>`:"").join("");
       const weekendShadeHtml=st.settings?.preferences?.ganttHighlightWeekends===false?"":days.map((iso,i)=>isWeekendIso(iso)?`<span class="weekend-shade" data-iso="${iso}" style="left:${i*pxPerDay()}px;width:${pxPerDay()}px"></span>`:"").join("");
       const gridHtml=`<div class="gantt-grid" aria-hidden="true">${weekendShadeHtml}${nonWorkShadeHtml}${dayGridLineHtml}</div>`;
-      $("#ganttHead").innerHTML=cols.map((c,i)=>`<th draggable="true" data-col="${c.id}" style="width:${widths[i]}px">${esc(c.label)} <span class="smallmuted" title="Sleep kolom">↔</span></th>`).join("");
+      $("#ganttHead").innerHTML=cols.map((c,i)=>`<th draggable="${c.id!=="actions"}" data-col="${c.id}" style="width:${widths[i]}px">${esc(c.label)} ${c.id==="actions"?"":'<span class="smallmuted" title="Sleep kolom">↔</span>'}</th>`).join("");
       $("#tableRows").innerHTML=rows.map(({row,index,sc})=>{
-        const indent=Math.max(0,Number(row.level||0))*18;
+        const indent=Math.max(0,UI._hierarchyIndex?.byId.get(String(row.id))?.depth??Number(row.level||0))*18;
         const tds=cols.map((c,i)=>`<td data-col="${c.id}" style="width:${widths[i]}px">${buildCell(c,row,sc,st,indent)}</td>`).join("");
         const isMulti = UI.selectedRows?.has?.(row.id);
         return `<tr draggable="true" data-id="${esc(row.id)}" class="${row.id===UI.selected?"selected":""} ${isMulti?"multi-selected":""} ${row.type==="summary"?"summary":""}">${tds}</tr>`;
@@ -3054,7 +3100,9 @@ var CWS = window.CWS;</script>
       updateBulkUi();
       wireColumnDrag();
       wireRows(model,pid); wireBars(model,pid,range); UI._syncRowLayout(); renderContext(model);
-      if(model._revision) setNotice(`Je bekijkt revisie ${model._revision.revNo||""} van ${toNL(model._revision.revisionDate)||model._revision.revisionDate||"—"}. Deze snapshot is alleen-lezen en verandert niet mee met de live planning.`,"warn");
+      const hierarchyErrors=hierarchyRenderViews.get(model)||[];
+      if(hierarchyErrors.length)setNotice(`Taakindeling controleren: ${hierarchyErrors[0]}`,"warn");
+      else if(model._revision) setNotice(`Je bekijkt revisie ${model._revision.revNo||""} van ${toNL(model._revision.revisionDate)||model._revision.revisionDate||"—"}. Deze snapshot is alleen-lezen en verandert niet mee met de live planning.`,"warn");
       else if(!st.ganttV2?.byProject?.[pid]?.rows?.length&&liveModel._previewOnly) setNotice("Dit project heeft nog geen opgeslagen planning. De getoonde fasen zijn een voorbeeld. Kies Genereer fasen om ze als planning op te slaan.", "warn");
       else setNotice("", "warn");
       updateButtons();
@@ -3067,6 +3115,7 @@ var CWS = window.CWS;</script>
         const schedule=scheduleMap[searchTaskId];if(schedule?.start)$("#boardWrap").scrollLeft=Math.max(0,xFor(schedule.start,range)-80);
         if(window.innerWidth<=900)$$("#mobileGanttList [data-mobile-row]").find(node=>node.dataset.mobileRow===String(searchTaskId))?.scrollIntoView({block:"nearest"});
       }
+      restoreHierarchyFocus();
       saveR02Preferences();
     }
     function renderLegend(rows){
@@ -3100,7 +3149,7 @@ var CWS = window.CWS;</script>
       host.style.setProperty("--v47-col-dur",durW+"px");
       document.documentElement.style.setProperty("--v46-print-left-w",leftW+"px");
       document.documentElement.style.setProperty("--v47-print-left-w",leftW+"px");
-      const body=rowsData.map(({row,res,days})=>`<tr class="${row.type==="summary"?"summary-row":""}"><td>${esc(row._displayNo||"")}</td><td title="${esc(row.name)}">${esc(row.name)}</td><td title="${esc(res)}">${esc(res)}</td><td>${esc(days)} d</td></tr>`).join("");
+      const body=rowsData.map(({row,res,days})=>`<tr class="${row.type==="summary"?"summary-row":""}"><td>${esc(row._displayNo||"")}</td><td title="${esc(row.name)}"><span style="padding-left:${Math.min(40,(UI._hierarchyIndex?.byId.get(String(row.id))?.depth??Number(row.level||0))*8)}px">${esc(row.name)}</span></td><td title="${esc(res)}">${esc(res)}</td><td>${esc(days)} d</td></tr>`).join("");
       host.innerHTML=`<table><colgroup><col style="width:var(--v47-col-no,var(--v46-col-no))"><col style="width:var(--v47-col-name,var(--v46-col-name))"><col style="width:var(--v47-col-res,var(--v46-col-res))"><col style="width:var(--v47-col-dur,var(--v46-col-dur))"></colgroup><thead><tr><th>Regel nr</th><th>Naam</th><th>Resource</th><th>Duur</th></tr></thead><tbody>${body}</tbody></table>`;
       return leftW;
     }
@@ -3113,17 +3162,7 @@ var CWS = window.CWS;</script>
       return id;
     }
     function blockRange(model, rowId){
-      const idx=model.rows.findIndex(r=>r.id===rowId);
-      if(idx<0) return [-1,-1];
-      const row=model.rows[idx];
-      if(row.type!=="summary") return [idx,idx];
-      let end=idx;
-      const lvl=Number(row.level||0);
-      for(let i=idx+1;i<model.rows.length;i++){
-        if(Number(model.rows[i].level||0)<=lvl) break;
-        end=i;
-      }
-      return [idx,end];
+      return CWS_GanttHierarchy.blockRange(model,rowId,model===UI._hierarchyModel?UI._hierarchyIndex:undefined);
     }
     function removePredRefs(raw, removed){
       return String(raw||"").split(/[;,]+/).map(x=>x.trim()).filter(Boolean).filter(part=>{
@@ -3132,60 +3171,107 @@ var CWS = window.CWS;</script>
         return !removed.has(id);
       }).join(",");
     }
-    function deleteRow(rowId){ if(!assertLiveMode()) return; 
-      const pid=currentProjectId(), model=modelForRender(pid);
-      const [a,b]=blockRange(model,rowId);
-      if(a<0) return;
-      const row=model.rows[a];
-      const label=row.type==="summary" ? "fase inclusief onderliggende taken" : "taak";
-      if(!window.confirm(`${label} verwijderen?`)) return;
-      const removedRows=model.rows.slice(a,b+1);
-      const removed=new Set(removedRows.map(r=>r.id));
-      model.rows.splice(a,b-a+1);
-      removed.forEach(id=>{ delete model.sched[id]; });
-      model.rows.forEach(r=>{ if(r.predecessor) r.predecessor=removePredRefs(r.predecessor, removed); if(removed.has(r.parent)) delete r.parent; });
-      UI.selected=null;
-      saveModel(pid,model,"Taak verwijderd");
-      toast(row.type==="summary" ? "Fase verwijderd" : "Taak verwijderd");
-      render();
+    const HIERARCHY_ACTIONS = ["outdent","indent","up","down","duplicate","delete"];
+    const HIERARCHY_LABELS = {outdent:"Uitspringen",indent:"Inspringen",up:"Omhoog verplaatsen",down:"Omlaag verplaatsen",duplicate:"Kopiëren",delete:"Verwijderen"};
+    const HIERARCHY_ICONS = {outdent:"←",indent:"→",up:"↑",down:"↓",duplicate:"⧉",delete:"×"};
+    function hierarchySelection(rowId=null){
+      const selected=selectedRowIds();
+      return rowId ? (selected.length>1&&selected.includes(rowId)?selected:[rowId]) : selected.length?selected:UI.selected?[UI.selected]:[];
     }
-    function duplicateRow(rowId){ if(!assertLiveMode()) return; 
-      const pid=currentProjectId(), model=modelForRender(pid);
-      const [a,b]=blockRange(model,rowId);
-      if(a<0) return;
-      const source=model.rows.slice(a,b+1);
-      const idMap=new Map();
-      source.forEach(r=>idMap.set(r.id, uniqueRowId(model, r.id)));
-      const clones=source.map((r,idx)=>{
-        const c=JSON.parse(JSON.stringify(r));
-        c.id=idMap.get(r.id);
-        if(idx===0) c.name=`${c.name || "Taak"} kopie`;
-        if(c.parent && idMap.has(c.parent)) c.parent=idMap.get(c.parent);
-        if(c.predecessor){
-          c.predecessor=String(c.predecessor).split(/[;,]+/).map(part=>{
-            const x=part.trim();
-            const m=x.match(/^(.+?)(FS|SS|FF|SF)([+-]\d+)?$/i);
-            if(!m){ const target=idMap.get(x) || idMap.get(sanitizeIdPart(x,x)); return target?`${target}FS`:x; }
-            const repl=idMap.get(m[1].trim()) || m[1].trim();
-            return `${repl}${m[2].toUpperCase()}${m[3]||""}`;
-          }).filter(Boolean).join(",");
-        }
-        return c;
-      });
-      clones.forEach((c,idx)=>{
-        const old=source[idx];
-        if(model.sched[old.id]) model.sched[c.id]=JSON.parse(JSON.stringify(model.sched[old.id]));
-      });
-      model.rows.splice(b+1,0,...clones);
-      UI.selected=clones[0]?.id || rowId;
-      saveModel(pid,model,"Taak gedupliceerd");
-      toast(source[0].type==="summary" ? "Fase gedupliceerd" : "Taak gedupliceerd");
-      render();
+    function hierarchyOptions(model){
+      return {index:model===UI._hierarchyModel?UI._hierarchyIndex:undefined,hasOwnWork:row=>displayHours(row)>0};
     }
+    function hierarchyInspection(model,ids){
+      if(!window.CWS_GanttHierarchy)return {actions:{},errors:["Taakindeling wordt geladen. Vernieuw de pagina."]};
+      if(UI._hierarchyModel!==model){UI._hierarchyModel=model;UI._hierarchyIndex=CWS_GanttHierarchy.tree(model);UI._hierarchyCache=new Map();}
+      const key=ids.join("\u0000");
+      if(!UI._hierarchyCache.has(key)) UI._hierarchyCache.set(key,CWS_GanttHierarchy.inspect(model,ids,hierarchyOptions(model)));
+      return UI._hierarchyCache.get(key);
+    }
+    function isCompactTimeline(){return UI.mobileView==="timeline"&&(isMobileFrame()||window.innerWidth<=760);}
+    function hierarchyButtonsHtml(row){
+      const model=UI._hoursModel||activeModelForRender(getModel(currentProjectId()));
+      const inspection=hierarchyInspection(model,hierarchySelection(row.id)),readOnly=!!UI.revisionId||!canEditPlanning();
+      return `<div class="row-actions" data-hierarchy-row="${esc(row.id)}" role="group" aria-label="Acties voor ${esc(row.name||row.id)}">${HIERARCHY_ACTIONS.map(action=>{
+        const allowed=inspection.actions?.[action],disabled=readOnly||!allowed?.enabled;
+        const label=`${HIERARCHY_LABELS[action]}: ${row.name||row.id}`,reason=readOnly?"Deze planning is alleen-lezen.":allowed?.reason||"";
+        return `<button class="iconbtn ${action==="delete"?"danger":""}" type="button" data-action="${action}" aria-label="${esc(label)}" title="${esc(disabled&&reason?label+" — "+reason:label)}" ${disabled?"disabled":""}>${HIERARCHY_ICONS[action]}</button>`;
+      }).join("")}</div>`;
+    }
+    function updateHierarchyButtons(){
+      const pid=currentProjectId(),model=UI._hoursModel||modelForRender(pid),ids=hierarchySelection(),inspection=hierarchyInspection(model,ids);
+      const readOnly=!pid||!!UI.revisionId||!canEditPlanning();
+      $$('[data-hierarchy-selection]').forEach(button=>{
+        const action=button.dataset.hierarchySelection,status=inspection.actions?.[action];
+        button.disabled=readOnly||!status?.enabled;
+        button.title=readOnly?"Deze planning is alleen-lezen.":status?.reason||HIERARCHY_LABELS[action];
+      });
+      $$('[data-hierarchy-row]').forEach(group=>{
+        const status=hierarchyInspection(model,hierarchySelection(group.dataset.hierarchyRow));
+        group.querySelectorAll('[data-action]').forEach(button=>{
+          const item=status.actions?.[button.dataset.action];button.disabled=readOnly||!item?.enabled;
+          button.title=button.getAttribute('aria-label')+(button.disabled&&item?.reason?" — "+item.reason:"");
+        });
+      });
+    }
+    function captureHierarchyView(){
+      const wrap=$("#boardWrap"),table=$(".table-pane");
+      UI._restoreScroll={x:wrap?.scrollLeft||0,y:wrap?.scrollTop||0,tableX:table?.scrollLeft||0};
+      UI._restoreMobileScroll=$("#mobileGanttList")?.scrollTop||0;
+    }
+    function revealHierarchySelection(model,ids,action){
+      const rows=model.rows||[],byId=new Map(rows.map(row=>[String(row.id),row]));
+      ids.forEach(id=>{
+        let current=byId.get(String(id)),seen=new Set();
+        while(current?.parent&&!seen.has(current.parent)){seen.add(current.parent);UI.collapsed.delete(current.parent);current=byId.get(String(current.parent));}
+        const index=rows.findIndex(row=>String(row.id)===String(id));
+        for(let i=index-1,level=Number(rows[index]?.level||0);i>=0;i--)if(Number(rows[i].level||0)<level){UI.collapsed.delete(rows[i].id);level=Number(rows[i].level||0);}
+      });
+      UI.selectedRows=new Set(ids);UI.selected=ids[0]||null;UI.lastSelectedRow=UI.selected;
+      UI._hierarchyFocus={id:UI.selected,action};
+    }
+    function restoreHierarchyFocus(){
+      const focus=UI._hierarchyFocus;if(!focus)return;UI._hierarchyFocus=null;
+      if(!focus.id)return;
+      const mobile=isMobileFrame()&&UI.mobileView==="list",container=mobile?$("#mobileGanttList"):$("#boardWrap");
+      const row=mobile?document.querySelector(`[data-mobile-row="${cssEsc(focus.id)}"]`):document.querySelector(`#tableRows tr[data-id="${cssEsc(focus.id)}"]`);
+      const button=row?.querySelector(`[data-action="${cssEsc(focus.action)}"]`),target=button&&!button.disabled?button:row;
+      if(target){if(mobile&&!target.hasAttribute("tabindex"))target.tabIndex=-1;target.focus({preventScroll:true});}
+      if(container&&row){const bounds=container.getBoundingClientRect(),box=row.getBoundingClientRect(),header=mobile?0:$("#ganttTable thead")?.getBoundingClientRect().height||0;if(box.top<bounds.top+header)container.scrollTop-=bounds.top+header-box.top;else if(box.bottom>bounds.bottom)container.scrollTop+=box.bottom-bounds.bottom;}
+    }
+    function runHierarchy(action,rowId=null,options={}){
+      if(!assertLiveMode())return {ok:false};
+      const pid=currentProjectId(),model=modelForRender(pid),ids=options.ids||hierarchySelection(rowId);
+      if(!ids.length){toast("Selecteer eerst een of meer taken of fases","warn");return {ok:false};}
+      const engine=window.CWS_GanttHierarchy;if(!engine){toast("Taakindeling is nog niet geladen. Vernieuw de pagina.","warn");return {ok:false};}
+      const inspect=engine.inspect(model,ids,{...hierarchyOptions(model),...options});
+      const status=inspect.actions?.[action];
+      if(status&&!status.enabled){toast(status.reason||"Deze bewerking is hier niet mogelijk.","warn");return {ok:false};}
+      if(action==="delete"){
+        const affected=new Set(inspect.affectedIds||ids),count=affected.size,phaseCount=model.rows.filter(row=>affected.has(row.id)&&row.type==="summary").length;
+        const assignments=(state().planningAssignments||[]).some(item=>[item.sourceTaskId,item.ganttTaskId,item.taskId].some(id=>affected.has(id)));
+        const message=`${count} regel${count===1?"":"s"} verwijderen${phaseCount?`, inclusief ${phaseCount} fase${phaseCount===1?"":"s"} en onderliggende taken`:""}${assignments?" en gekoppelde verplaatste daguren":""}?`;
+        if(!window.confirm(message))return {ok:false,cancelled:true};
+      }
+      const result=engine.apply(model,action,ids,{...hierarchyOptions(model),...options});
+      if(!result.ok){toast(result.errors?.[0]||"Taakindeling kon niet worden aangepast.","warn");return result;}
+      if(result.changed===false)return result;
+      captureHierarchyView();
+      const labels={indent:"Taken ingesprongen",outdent:"Taken uitgesprongen",up:"Taken omhoog verplaatst",down:"Taken omlaag verplaatst",moveBefore:"Rijvolgorde opgeslagen",duplicate:"Selectie gekopieerd",delete:"Selectie verwijderd"};
+      UI._suppressSubscriberRender=true;
+      let saved;
+      try{saved=saveModel(pid,result.model,labels[action]||"Taakindeling aangepast",{action:`gantt_hierarchy_${action}`,rowIds:ids,selectedIds:result.selectedIds,removedIds:result.removedIds||[],createdIds:result.createdIds||[],idMap:result.idMap instanceof Map?Object.fromEntries(result.idMap):result.idMap||{}});}finally{UI._suppressSubscriberRender=false;UI._pendingSubscriberRender=false;}
+      if(saved?.ok===false){toast(saved.errors?.[0]||"Opslaan mislukt.","warn");return saved;}
+      revealHierarchySelection(result.model,result.selectedIds||[],action);
+      render();toast(labels[action]||"Taakindeling aangepast");
+      return result;
+    }
+    function deleteRow(rowId){return runHierarchy("delete",rowId);}
+    function duplicateRow(rowId){return runHierarchy("duplicate",rowId);}
     function addTask(){ if(!assertLiveMode()) return; 
       const pid=currentProjectId(), model=modelForRender(pid), st=state();
       let insertAt=model.rows.length;
-      let level=1, parent="", dept=departments(st)[0]?.id || departments(st)[0]?.name || "Engineering";
+      let level=0, parent="", dept=departments(st)[0]?.id || departments(st)[0]?.name || "Engineering";
       let start=firstProjectStart(st,pid), pred="";
       if(UI.selected){
         const [a,b]=blockRange(model,UI.selected);
@@ -3201,7 +3287,7 @@ var CWS = window.CWS;</script>
             if(lastSc?.end){ start=nextWorkingIso(st,addDays(lastSc.end,1)); pred=`${lastChild.id}FS`; }
           } else {
             insertAt=b+1;
-            level=Math.max(1,Number(sel.level||1));
+            level=Math.max(0,Number(sel.level)||0);
             parent=sel.parent || "";
             dept=sel.department || dept;
             const selSc=model.sched[sel.id];
@@ -3210,13 +3296,13 @@ var CWS = window.CWS;</script>
         }
       } else if(model.rows.length){
         const prev=model.rows.filter(r=>r.type!=="summary").at(-1);
-        if(prev){ const sc=model.sched[prev.id]; if(sc?.end){ start=nextWorkingIso(st,addDays(sc.end,1)); pred=`${prev.id}FS`; } level=Math.max(1,Number(prev.level||1)); parent=prev.parent||""; dept=prev.department||dept; }
+        if(prev){ const sc=model.sched[prev.id]; if(sc?.end){ start=nextWorkingIso(st,addDays(sc.end,1)); pred=`${prev.id}FS`; } level=Math.max(0,Number(prev.level)||0); parent=prev.parent||""; dept=prev.department||dept; }
       }
       const id=uniqueRowId(model, `${pid}-T`);
       const row={id,name:"Nieuwe taak",type:"task",level,parent,department:dept,resourceId:"",progress:0,predecessor:pred,locked:false,colorKey:"c1",hours:0,why:""};
       model.rows.splice(insertAt,0,row);
       model.sched[id]=normalizeSchedule(st,start,null,5);
-      UI.selected=id;
+      UI.selected=id;UI.selectedRows=new Set([id]);UI.lastSelectedRow=id;
       saveModel(pid,model,"Taak toegevoegd");
       render();
       setTimeout(()=>openEdit(id),80);
@@ -3261,6 +3347,7 @@ var CWS = window.CWS;</script>
         const node=$("#"+id);
         if(node) node.disabled = (id!=="bulkClearBtn"&&(!!UI.revisionId||!canEditPlanning())) || count === 0;
       });
+      updateHierarchyButtons();
     }
     function selectRow(model,rowId,event=null){
       const rows = filteredRows(model).map(x=>x.row);
@@ -3304,37 +3391,7 @@ var CWS = window.CWS;</script>
       toast(`${affected} regel(s) bijgewerkt`);
       render();
     }
-    function deleteSelectedRows(){
-      if(!assertLiveMode()) return;
-      const ids = selectedRowIds();
-      if(!ids.length) return;
-      const pid=currentProjectId(), model=modelForRender(pid);
-      const ranges = [];
-      ids.forEach(id=>{ const [a,b]=blockRange(model,id); if(a>=0) ranges.push([a,b,model.rows[a]]); });
-      ranges.sort((x,y)=>x[0]-y[0]);
-      const merged=[];
-      ranges.forEach(r=>{
-        const last=merged.at(-1);
-        if(last && r[0]<=last[1]) last[1]=Math.max(last[1],r[1]);
-        else merged.push([...r]);
-      });
-      const summaryCount = merged.reduce((n,[a,b])=>n+model.rows.slice(a,b+1).filter(r=>r.type==="summary").length,0);
-      const total = merged.reduce((n,[a,b])=>n+(b-a+1),0);
-      const msg = summaryCount ? `${total} regels verwijderen, inclusief ${summaryCount} fase(s) en onderliggende taken?` : `${total} geselecteerde taak/taken verwijderen?`;
-      if(!window.confirm(msg)) return;
-      const removed = new Set();
-      merged.sort((a,b)=>b[0]-a[0]).forEach(([a,b])=>{
-        model.rows.slice(a,b+1).forEach(r=>removed.add(r.id));
-        model.rows.splice(a,b-a+1);
-      });
-      removed.forEach(id=>{ delete model.sched[id]; });
-      model.rows.forEach(r=>{ if(r.predecessor) r.predecessor=removePredRefs(r.predecessor, removed); if(removed.has(r.parent)) delete r.parent; });
-      UI.selected=null;
-      clearSelection();
-      saveModel(pid,model,"Bulk verwijderen");
-      toast(`${total} regel(s) verwijderd`);
-      render();
-    }
+    function deleteSelectedRows(){return runHierarchy("delete");}
     function shiftSelectedRows(){
       const raw = window.prompt("Aantal werkdagen verschuiven (+ vooruit, - terug)", "1");
       if(raw == null) return;
@@ -3373,29 +3430,21 @@ var CWS = window.CWS;</script>
     function wireRows(model,pid){
       $$("#tableRows tr[data-id]").forEach(tr=>{
         const rowId=tr.dataset.id;
-        tr.addEventListener("dragstart",e=>{ if(e.target && ["INPUT","SELECT","OPTION","BUTTON","TEXTAREA"].includes(e.target.tagName)) { e.preventDefault(); return; } e.dataTransfer.setData("text/plain", rowId); e.dataTransfer.effectAllowed="move"; });
+        tr.addEventListener("dragstart",e=>{ if(e.target?.closest?.("input,select,option,button,textarea")) { e.preventDefault(); return; } e.dataTransfer.setData("text/plain", rowId); e.dataTransfer.effectAllowed="move"; });
         tr.addEventListener("dragover",e=>{ e.preventDefault(); e.dataTransfer.dropEffect="move"; });
         tr.addEventListener("drop",e=>{
           e.preventDefault();
           if(!assertLiveMode()) return;
           const from=e.dataTransfer.getData("text/plain"), to=rowId;
           if(!from||!to||from===to) return;
-          const fromIdx=model.rows.findIndex(r=>r.id===from), toIdx=model.rows.findIndex(r=>r.id===to);
-          if(fromIdx<0||toIdx<0) return;
-          const [moved]=model.rows.splice(fromIdx,1);
-          model.rows.splice(toIdx,0,moved);
-          UI.selected=from;
-          saveModel(pid,model,"Rijvolgorde opgeslagen");
-          toast("Rij versleept");
-          render();
+          runHierarchy("moveBefore",from,{targetId:to});
         });
         tr.querySelectorAll("button[data-action]").forEach(btn=>{
           btn.addEventListener("click",e=>{
             e.preventDefault(); e.stopPropagation();
             const action=btn.dataset.action;
             if(!assertLiveMode()) return;
-            if(action==="duplicate") duplicateRow(rowId);
-            if(action==="delete") deleteRow(rowId);
+            if(HIERARCHY_ACTIONS.includes(action)) runHierarchy(action,rowId);
           });
         });
         tr.tabIndex=0;
@@ -3406,7 +3455,7 @@ var CWS = window.CWS;</script>
         tr.addEventListener("contextmenu",e=>{ if(e.target.closest("input:not(.r02-row-select),textarea,select")) return; showGanttContextMenu(e,rowId,"row"); });
         tr.addEventListener("click",e=>{selectRow(model,rowId,e);});
         tr.addEventListener("dblclick",(e)=>{
-          if(e.target && (["SELECT","OPTION"].includes(e.target.tagName)||e.target.closest(".cws-color-picker"))) return;
+          if(e.target && (["SELECT","OPTION"].includes(e.target.tagName)||e.target.closest("button,.cws-color-picker"))) return;
           openEdit(rowId);
         });
         tr.querySelectorAll("select.dept-select").forEach(enhanceDepartmentSelect);
@@ -3762,7 +3811,7 @@ var CWS = window.CWS;</script>
       const opts=predecessorOptionsHtml(model,rowId,row.predecessor);
       $("#modalTitle").textContent="Voorgangers kiezen";
       $("#modalBody").classList.remove("revision-readonly");
-      $("#modalBody").innerHTML=`<p style="margin-top:0;color:#64748b;line-height:1.45">Kies één of meerdere voorgangers. De Gantt-tabel toont deze als regelnummers; intern blijven de taak-id's bewaard voor planning en afhankelijkheden.</p><label class="field">Voorgangers<select id="predMulti" class="pred-select" multiple>${opts}</select><span class="pred-help">Ctrl/Command-klik om meerdere regels te selecteren. Alleen bovenliggende/eerdere regels zijn selecteerbaar om circulaire afhankelijkheden te voorkomen.</span></label>`;
+      $("#modalBody").innerHTML=`<p style="margin-top:0;color:#64748b;line-height:1.45">Kies één of meerdere voorgangers. De Gantt-tabel toont deze als regelnummers; intern blijven de taak-id's bewaard voor planning en afhankelijkheden.</p><label class="field">Voorgangers<select id="predMulti" class="pred-select" multiple>${opts}</select><span class="pred-help">Ctrl/Command-klik om meerdere regels te selecteren. De regelvolgorde verandert de afhankelijkheden niet. Ongeldige of circulaire koppelingen worden bij opslaan geweigerd.</span></label>`;
       $("#modalSave").textContent="Opslaan";
       enhancePredSelect("predMulti",model,rowId,row.predecessor);
       $("#modalSave").onclick=()=>{
@@ -3787,9 +3836,11 @@ var CWS = window.CWS;</script>
       render();
     }
     function setBaseline(){ if(!assertLiveMode()) return;  const pid=currentProjectId(), model=modelForRender(pid); model.rows.forEach(row=>{ const sc=model.sched[row.id]; if(sc?.start&&sc?.end){ row.baselineStart=sc.start; row.baselineEnd=sc.end; }}); saveModel(pid,model,"Baseline ingesteld"); render(); }
-    function indent(delta){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid); const row=model.rows.find(r=>r.id===UI.selected); if(!row||row.type==="summary"||row.locked){toast("Selecteer een ontgrendelde taak","warn");return;} row.level=Math.max(1,Number(row.level||1)+delta); saveModel(pid,model); render(); }
+    function indent(delta){return runHierarchy(delta>0?"indent":"outdent");}
     function openEdit(rowId){
-      const pid=currentProjectId(), liveModel=modelForRender(pid), model=activeModelForRender(liveModel), row=model.rows.find(r=>r.id===rowId), rowIndex=model.rows.findIndex(r=>r.id===rowId), sc=rowSchedule(model,row||{},rowIndex)||{};
+      const pid=currentProjectId(), liveModel=modelForRender(pid);
+      let model=activeModelForRender(liveModel), row=model.rows.find(r=>r.id===rowId);
+      const rowIndex=model.rows.findIndex(r=>r.id===rowId),sc=rowSchedule(model,row||{},rowIndex)||{};
       if(!row) return;
       const readOnly=!!UI.revisionId || !canEditPlanning();
       const st=state();
@@ -3804,7 +3855,7 @@ var CWS = window.CWS;</script>
             <option value="summary" ${row.type==="summary"?"selected":""}>Fase / samenvatting</option>
             <option value="task" ${row.type!=="summary"&&!row.milestone?"selected":""}>Taak</option><option value="milestone" ${row.milestone?"selected":""}>Mijlpaal</option>
           </select>
-          <small class="type-mode-note">Fase/samenvatting toont een fasebalk. Taak is planbaar en kan voorgangers, duur en uren krijgen.</small>
+          <small class="type-mode-note">Een fase vat haar subtaken samen. Bestaand eigen werk blijft bij omzetting als subtaak behouden. Haal subtaken met uitspringen uit de fase om haar weer als gewone taak te gebruiken.</small>
         </label>
         <label class="field">Afdeling<select id="mDept">${deptOptions}</select></label>
         <label class="field">Resource<input id="mResource" list="modalResourceOptions" value="${esc(row.resourceId||"")}" placeholder="Resource"><datalist id="modalResourceOptions">${resOptions}</datalist></label>
@@ -3855,43 +3906,53 @@ var CWS = window.CWS;</script>
       $("#modalSave").onclick=()=>{
         if(readOnly){ $("#modalBack").classList.remove("show"); return; }
         if(!assertLiveMode()) return;
+        const selectedType=$("#mType")?.value||"task",nextType=selectedType==="summary"?"summary":"task",wasSummary=row.type==="summary";
+        const convertingToSummary=!wasSummary&&nextType==="summary",convertingToTask=wasSummary&&nextType!=="summary";
+        let conversion=null;
+        if(convertingToTask){
+          conversion=CWS_GanttHierarchy.apply(model,"toTask",[row.id],hierarchyOptions(model));
+          if(!conversion.ok){toast(conversion.errors?.[0]||"Haal eerst de subtaken uit deze fase.","warn");return;}
+          model=conversion.model;row=model.rows.find(item=>item.id===conversion.selectedIds[0]);
+          if(!row)return;
+        }
         row.name=$("#mName").value.trim()||row.name;
-        const nextType=$("#mType")?.value==="summary" ? "summary" : "task";
-        const wasSummary=row.type==="summary";
-        row.type=nextType;
-        row.milestone = $("#mType")?.value==="milestone";
+        // A task keeps its own data until the hierarchy engine has wrapped it.
+        if(!convertingToSummary)row.type=nextType;
+        if(!convertingToSummary)row.milestone=selectedType==="milestone";
         row.department=$("#mDept").value.trim()||row.department;
         row.resourceId=$("#mResource").value.trim();
         row.progress=Math.max(0,Math.min(100,Number($("#mProg").value)||0));
         row.status=$("#mStatus").value;
-        row.predecessor=nextType==="summary" ? "" : encodePred(readPredRelations("mPredSel",row.predecessor));
+        if(!wasSummary&&nextType!=="summary")row.predecessor=encodePred(readPredRelations("mPredSel",row.predecessor));
         row.colorKey=normalizeColorKey(colorSel?.value||row.colorKey);
-        const hMode=nextType==="summary"||row.milestone ? "auto" : ($("#mHoursMode")?.value==="manual" ? "manual" : "auto");
-        if(hoursModeSel?.dataset.changed==="1"||$("#mHours")?.dataset.changed==="1"||nextType==="summary"||row.milestone){
-          row.hoursMode=hMode;
-          row.hoursSource=hMode==="manual" ? "manual" : "project-dept-hours";
+        if(nextType!=="summary"&&(hoursModeSel?.dataset.changed==="1"||$("#mHours")?.dataset.changed==="1"||row.milestone)){
+          const hMode=row.milestone?"auto":($("#mHoursMode")?.value==="manual"?"manual":"auto");
+          row.hoursMode=hMode;row.hoursSource=hMode==="manual"?"manual":"project-dept-hours";
           const hv=hMode==="manual"?Math.max(0,Number($("#mHours").value)||0):0;
-          row.manualHours=hv;row.hours=hv;
-          delete row.dailyHoursOverrides;delete row.dailyHoursBaseWeight;
+          row.manualHours=hv;row.hours=hv;delete row.dailyHoursOverrides;delete row.dailyHoursBaseWeight;
         }
         row.locked=$("#mLock").value==="1";
-        row.feedback=$("#mWhy").value.trim();
-        row.why=row.feedback || row.why || "";
-        row.progressUpdatedAt=new Date().toISOString();
-        row.feedbackUpdatedAt=row.feedback ? new Date().toISOString() : (row.feedbackUpdatedAt || "");
-        if(nextType!=="summary"&&($("#mStart")?.dataset.changed==="1"||$("#mEnd")?.dataset.changed==="1"||$("#mDur")?.dataset.changed==="1"||wasSummary||row.milestone||!sc.start||!sc.end)){
-          const start=toIso($("#mStart").value)||sc.start;
-          let end=toIso($("#mEnd").value)||sc.end;
-          const dur=Number($("#mDur")?.value||0);
-          const endChanged=$("#mEnd")?.dataset.changed==="1";
-          if(endChanged && end<start){ toast("Einddatum kan niet vóór de startdatum liggen.","bad"); return; }
-          const fixed=row.milestone?{start:nextWorkingIso(st,start),end:nextWorkingIso(st,start),workdays:0}:endChanged ? normalizeSchedule(st,start,end) : normalizeSchedule(st,start,null,Math.max(1,dur||editDuration));
-          model.sched[rowId]={start:fixed.start,end:fixed.end,workdays:fixed.workdays,explicitRange:true};
-          row.duration=fixed.workdays;
+        row.feedback=$("#mWhy").value.trim();row.why=row.feedback||row.why||"";
+        row.progressUpdatedAt=new Date().toISOString();row.feedbackUpdatedAt=row.feedback?new Date().toISOString():(row.feedbackUpdatedAt||"");
+        const workingSc=model.sched[row.id]||sc;
+        if(nextType!=="summary"&&($("#mStart")?.dataset.changed==="1"||$("#mEnd")?.dataset.changed==="1"||$("#mDur")?.dataset.changed==="1"||row.milestone||!workingSc.start||!workingSc.end)){
+          const start=toIso($("#mStart").value)||workingSc.start;
+          const end=toIso($("#mEnd").value)||workingSc.end,dur=Number($("#mDur")?.value||0),endChanged=$("#mEnd")?.dataset.changed==="1";
+          if(endChanged&&end<start){toast("Einddatum kan niet vóór de startdatum liggen.","bad");return;}
+          const fixed=row.milestone?{start:nextWorkingIso(st,start),end:nextWorkingIso(st,start),workdays:0}:endChanged?normalizeSchedule(st,start,end):normalizeSchedule(st,start,null,Math.max(1,dur||editDuration));
+          model.sched[row.id]={...workingSc,start:fixed.start,end:fixed.end,workdays:fixed.workdays,explicitRange:true};row.duration=fixed.workdays;
         }
-        saveModel(pid,model,"Taak bijgewerkt");
-        $("#modalBack").classList.remove("show");
-        render();
+        if(convertingToSummary){
+          conversion=CWS_GanttHierarchy.apply(model,"makePhase",[row.id],hierarchyOptions(model));
+          if(!conversion.ok){toast(conversion.errors?.[0]||"Fase maken is hier niet mogelijk.","warn");return;}
+          model=conversion.model;
+        }
+        const mutationMeta=conversion?{action:`gantt_hierarchy_${convertingToSummary?"makePhase":"toTask"}`,rowIds:[rowId],selectedIds:conversion.selectedIds,removedIds:conversion.removedIds||[],createdIds:conversion.createdIds||[]}:{};
+        captureHierarchyView();
+        const saved=saveModel(pid,model,"Taak bijgewerkt",mutationMeta);
+        if(saved?.ok===false){toast(saved.errors?.[0]||"Opslaan mislukt.","warn");return;}
+        if(conversion)revealHierarchySelection(model,conversion.selectedIds,"open");
+        $("#modalBack").classList.remove("show");render();
       };
     }
     function openSaveRevision(){
@@ -3989,9 +4050,25 @@ var CWS = window.CWS;</script>
 
 
     function childrenOf(model,rowId){ const [a,b]=blockRange(model,rowId); return a>=0 ? model.rows.slice(a+1,b+1) : []; }
-    function insertTaskAfter(rowId, asChild=false){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), st=state(); const idx=model.rows.findIndex(r=>r.id===rowId); const sel=model.rows[idx]; if(!sel) return addTask(); const [a,b]=blockRange(model,rowId); const insertAt=asChild?a+1:b+1; const parent=asChild?sel.id:(sel.parent||""); const level=asChild?Number(sel.level||0)+1:Math.max(1,Number(sel.level||1)); const sc=model.sched[sel.id]||{}; const start=sc.end?nextWorkingIso(st,addDays(sc.end,1)):nextWorkingIso(st,firstProjectStart(st,pid)); const id=uniqueRowId(model,`${pid}-T`); const row={id,name:asChild?"Nieuwe subtaak":"Nieuwe taak",type:"task",level,parent,department:sel.department||departments(st)[0]?.id||"Engineering",resourceId:"",progress:0,status:"Niet gestart",predecessor:sel.type!=="summary"?`${sel.id}FS`:"",locked:false,colorKey:sel.colorKey||"c1",hours:0,why:"",feedback:""}; model.rows.splice(insertAt,0,row); model.sched[id]=normalizeSchedule(st,start,null,5); UI.selected=id; saveModel(pid,model,"Taak toegevoegd via rechtermuisknop"); render(); setTimeout(()=>openEdit(id),80); }
-    function insertSummaryAfter(rowId=null){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), st=state(); let insertAt=model.rows.length, level=0, start=firstProjectStart(st,pid), dept="Fase"; if(rowId){ const [a,b]=blockRange(model,rowId); insertAt=b+1; level=Math.max(0,Number(model.rows[a]?.level||0)); dept=model.rows[a]?.department||dept; const sc=model.sched[model.rows[a]?.id]||{}; if(sc.end) start=nextWorkingIso(st,addDays(sc.end,1)); } start=nextWorkingIso(st,start); const id=uniqueRowId(model,`${pid}-F`); model.rows.splice(insertAt,0,{id,name:"Nieuwe fase",type:"summary",level,department:dept,resourceId:"",progress:0,status:"Niet gestart",predecessor:"",locked:false,colorKey:"c2",hours:0,manualHours:0,hoursMode:"auto",hoursSource:"project-dept-hours",why:"",feedback:""}); model.sched[id]=normalizeSchedule(st,start,null,5); UI.selected=id; UI.selectedRows=new Set([id]); UI.lastSelectedRow=id; saveModel(pid,model,"Nieuwe fase toegevoegd"); render(); setTimeout(()=>openEdit(id),80); }
-    function insertMilestoneAfter(rowId=null){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), st=state(); let insertAt=model.rows.length, level=1, parent="", start=firstProjectStart(st,pid), dept=departments(st)[0]?.id||"Engineering"; if(rowId){ const [a,b]=blockRange(model,rowId); const sel=model.rows[a]; insertAt=b+1; level=Math.max(1,Number(sel?.level||1)); parent=sel?.parent||""; dept=sel?.department||dept; const sc=model.sched[sel?.id]||{}; if(sc.end) start=nextWorkingIso(st,addDays(sc.end,1)); } start=nextWorkingIso(st,start); const id=uniqueRowId(model,`${pid}-M`); model.rows.splice(insertAt,0,{id,name:"Nieuwe mijlpaal",type:"task",level,parent,department:dept,resourceId:"",progress:0,status:"Niet gestart",predecessor:"",locked:false,colorKey:"c5",hours:0,why:"",feedback:"",milestone:true}); model.sched[id]={start,end:start,workdays:0,explicitRange:true}; model.rows.find(r=>r.id===id).duration=0; UI.selected=id; saveModel(pid,model,"Mijlpaal toegevoegd via rechtermuisknop"); render(); setTimeout(()=>openEdit(id),80); }
+    function insertTaskAfter(rowId, asChild=false){
+      if(!assertLiveMode())return;
+      const pid=currentProjectId(),st=state();let model=modelForRender(pid);
+      const sel=model.rows.find(row=>row.id===rowId);if(!sel)return addTask();
+      if(sel.locked){toast("Ontgrendel de taak of fase eerst.","warn");return;}
+      const [,end]=blockRange(model,rowId),inExistingPhase=asChild&&sel.type==="summary";
+      const parent=inExistingPhase?sel.id:sel.parent||"",level=inExistingPhase?Number(sel.level||0)+1:Math.max(0,Number(sel.level)||0);
+      const sc=model.sched[sel.id]||{},start=sc.end?nextWorkingIso(st,addDays(sc.end,1)):nextWorkingIso(st,firstProjectStart(st,pid));
+      const id=uniqueRowId(model,`${pid}-T`),row={id,name:asChild?"Nieuwe subtaak":"Nieuwe taak",type:"task",level,parent,department:sel.department||departments(st)[0]?.id||"Engineering",resourceId:"",progress:0,status:"Niet gestart",predecessor:!asChild&&sel.type!=="summary"?`${sel.id}FS`:"",locked:false,colorKey:sel.colorKey||"c1",hours:0,why:"",feedback:""};
+      model.rows.splice(end+1,0,row);model.sched[id]=normalizeSchedule(st,start,null,5);
+      let conversion=null;
+      if(asChild&&!inExistingPhase){conversion=CWS_GanttHierarchy.apply(model,"indent",[id],hierarchyOptions(model));if(!conversion.ok){toast(conversion.errors?.[0]||"Subtaak toevoegen is hier niet mogelijk.","warn");return;}model=conversion.model;}
+      captureHierarchyView();
+      const saved=saveModel(pid,model,"Taak toegevoegd via rechtermuisknop",{action:"gantt_hierarchy_insert",rowIds:[rowId],selectedIds:[id],createdIds:[id,...(conversion?.createdIds||[])]});
+      if(saved?.ok===false){toast(saved.errors?.[0]||"Opslaan mislukt.","warn");return;}
+      revealHierarchySelection(model,[id],"open");render();setTimeout(()=>openEdit(id),80);
+    }
+    function insertSummaryAfter(rowId=null){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), st=state(); let insertAt=model.rows.length, level=0, parent="", start=firstProjectStart(st,pid), dept="Fase"; if(rowId){ const [a,b]=blockRange(model,rowId); insertAt=b+1; level=Math.max(0,Number(model.rows[a]?.level||0)); parent=model.rows[a]?.parent||""; dept=model.rows[a]?.department||dept; const sc=model.sched[model.rows[a]?.id]||{}; if(sc.end) start=nextWorkingIso(st,addDays(sc.end,1)); } start=nextWorkingIso(st,start); const id=uniqueRowId(model,`${pid}-F`); model.rows.splice(insertAt,0,{id,name:"Nieuwe fase",type:"summary",level,parent,department:dept,resourceId:"",progress:0,status:"Niet gestart",predecessor:"",locked:false,colorKey:"c2",hours:0,manualHours:0,hoursMode:"auto",hoursSource:"project-dept-hours",why:"",feedback:""}); model.sched[id]=normalizeSchedule(st,start,null,5); UI.selected=id; UI.selectedRows=new Set([id]); UI.lastSelectedRow=id; saveModel(pid,model,"Nieuwe fase toegevoegd"); render(); setTimeout(()=>openEdit(id),80); }
+    function insertMilestoneAfter(rowId=null){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), st=state(); let insertAt=model.rows.length, level=0, parent="", start=firstProjectStart(st,pid), dept=departments(st)[0]?.id||"Engineering"; if(rowId){ const [a,b]=blockRange(model,rowId); const sel=model.rows[a]; insertAt=b+1; level=Math.max(0,Number(sel?.level)||0); parent=sel?.parent||""; dept=sel?.department||dept; const sc=model.sched[sel?.id]||{}; if(sc.end) start=nextWorkingIso(st,addDays(sc.end,1)); } start=nextWorkingIso(st,start); const id=uniqueRowId(model,`${pid}-M`); model.rows.splice(insertAt,0,{id,name:"Nieuwe mijlpaal",type:"task",level,parent,department:dept,resourceId:"",progress:0,status:"Niet gestart",predecessor:"",locked:false,colorKey:"c5",hours:0,why:"",feedback:"",milestone:true}); model.sched[id]={start,end:start,workdays:0,explicitRange:true}; model.rows.find(r=>r.id===id).duration=0; UI.selected=id; saveModel(pid,model,"Mijlpaal toegevoegd via rechtermuisknop"); render(); setTimeout(()=>openEdit(id),80); }
     function setTaskProgressFromMenu(rowId,progress){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId); if(!row) return; row.progress=Math.max(0,Math.min(100,Number(progress)||0)); row.status=row.progress>=100?"Gereed":row.progress>0?"In uitvoering":"Niet gestart"; row.progressUpdatedAt=new Date().toISOString(); saveModel(pid,model,"Voortgang aangepast via rechtermuisknop"); render(); }
     function markBlockProgress(rowId,progress){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), [a,b]=blockRange(model,rowId); if(a<0) return; for(let i=a;i<=b;i++){ const r=model.rows[i]; r.progress=Math.max(0,Math.min(100,Number(progress)||0)); r.status=r.progress>=100?"Gereed":r.progress>0?"In uitvoering":"Niet gestart"; r.progressUpdatedAt=new Date().toISOString(); } saveModel(pid,model,"Fasevoortgang aangepast via rechtermuisknop"); render(); }
     function promptSet(rowId,field,label){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId); if(!row) return; const current=field==="colorKey"?colorLabel(row.colorKey):(row[field]||""); const v=window.prompt(label,current); if(v==null) return; if(field==="colorKey") row.colorKey=normalizeColorKey(v,row.colorKey||"c1"); else row[field]=String(v).trim(); if(field==="feedback") { row.why=row.feedback||row.why||""; row.feedbackUpdatedAt=new Date().toISOString(); } saveModel(pid,model,`${label} bijgewerkt via rechtermuisknop`); render(); }
@@ -4048,7 +4125,7 @@ var CWS = window.CWS;</script>
     }
     function toggleLock(rowId){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId); if(!row) return; row.locked=!row.locked; saveModel(pid,model,row.locked?"Taak vergrendeld":"Taak ontgrendeld"); render(); }
     function applyPhaseColor(rowId){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), [a,b]=blockRange(model,rowId); if(a<0) return; const color=model.rows[a].colorKey||"c1"; for(let i=a+1;i<=b;i++) model.rows[i].colorKey=color; saveModel(pid,model,"Fasekleur toegepast op onderliggende taken"); render(); }
-    function runContextAction(action,rowId){ hideGanttContextMenu(); if(!["open","today","print"].includes(action)&&!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId); if(action==="open") return rowId&&openEdit(rowId); if(action==="add-under") return rowId?insertTaskAfter(rowId,false):addTask(); if(action==="add-child") return rowId?insertTaskAfter(rowId,true):addTask(); if(action==="add-task") return addTask(); if(action==="add-phase") return insertSummaryAfter(rowId); if(action==="add-milestone") return insertMilestoneAfter(rowId); if(action==="duplicate") return duplicateRow(rowId); if(action==="delete") return deleteRow(rowId); if(action==="done") return row?.type==="summary"?markBlockProgress(rowId,100):setTaskProgressFromMenu(rowId,100); if(action==="zero") return row?.type==="summary"?markBlockProgress(rowId,0):setTaskProgressFromMenu(rowId,0); if(action==="progress"){ const v=window.prompt("Voortgang %",String(row?.progress??0)); if(v!=null) setTaskProgressFromMenu(rowId,v); return; } if(action==="color") return setRowColorDropdown(rowId); if(action==="dept") return setRowDepartmentDropdown(rowId); if(action==="resource") return promptSet(rowId,"resourceId","Resource wijzigen"); if(action==="pred") return openPredecessorPicker(rowId); if(action==="lock") return toggleLock(rowId); if(action==="why") return promptSet(rowId,"feedback","Notitie / WHY / terugkoppeling"); if(action==="apply-color") return applyPhaseColor(rowId); if(action==="generate") return generateConfirmed(); if(action==="today") return $("#todayBtn")?.click(); if(action==="recalc") return applyPredecessors(); if(action==="print") return printA3(); }
+    function runContextAction(action,rowId){ hideGanttContextMenu(); if(HIERARCHY_ACTIONS.includes(action)) return runHierarchy(action,rowId); if(!["open","today","print"].includes(action)&&!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId); if(action==="open") return rowId&&openEdit(rowId); if(action==="add-under") return rowId?insertTaskAfter(rowId,false):addTask(); if(action==="add-child") return rowId?insertTaskAfter(rowId,true):addTask(); if(action==="add-task") return addTask(); if(action==="add-phase") return insertSummaryAfter(rowId); if(action==="add-milestone") return insertMilestoneAfter(rowId); if(action==="duplicate") return duplicateRow(rowId); if(action==="delete") return deleteRow(rowId); if(action==="done") return row?.type==="summary"?markBlockProgress(rowId,100):setTaskProgressFromMenu(rowId,100); if(action==="zero") return row?.type==="summary"?markBlockProgress(rowId,0):setTaskProgressFromMenu(rowId,0); if(action==="progress"){ const v=window.prompt("Voortgang %",String(row?.progress??0)); if(v!=null) setTaskProgressFromMenu(rowId,v); return; } if(action==="color") return setRowColorDropdown(rowId); if(action==="dept") return setRowDepartmentDropdown(rowId); if(action==="resource") return promptSet(rowId,"resourceId","Resource wijzigen"); if(action==="pred") return openPredecessorPicker(rowId); if(action==="lock") return toggleLock(rowId); if(action==="why") return promptSet(rowId,"feedback","Notitie / WHY / terugkoppeling"); if(action==="apply-color") return applyPhaseColor(rowId); if(action==="generate") return generateConfirmed(); if(action==="today") return $("#todayBtn")?.click(); if(action==="recalc") return applyPredecessors(); if(action==="print") return printA3(); }
     function menuButtons(items){ return items.map(it=>it.sep?'<div class="sep"></div>':it.title?`<div class="title">${esc(it.title)}</div>`:`<button type="button" class="${it.danger?'danger':''}" data-ctx-action="${esc(it.action)}">${esc(it.label)}</button>`).join(""); }
     function showGanttContextMenu(event,rowId=null,kind="empty"){
       event.preventDefault(); event.stopPropagation();
@@ -4062,11 +4139,11 @@ var CWS = window.CWS;</script>
       }
       const phase=row?.type==="summary";
       const items=row ? [
-        {title:`${phase?"Fase":"Taak"} · ${row.name||row.id} · ${selectedRowIds().length} geselecteerd`},{label:phase?"Fase openen":"Taak openen",action:"open"},{label:"Taak toevoegen onder deze regel",action:"add-under"}, phase?{label:"Taak toevoegen binnen fase",action:"add-child"}:{label:"Subtaak toevoegen",action:"add-child"},{label:phase?"Fase dupliceren met taken":"Taak dupliceren",action:"duplicate"},{label:phase?"Fase verwijderen met taken":"Taak verwijderen",action:"delete",danger:true},{sep:true},{label:phase?"Alle taken gereed melden":"Markeer als gereed",action:"done"},{label:phase?"Alle taken 0% zetten":"Voortgang instellen",action:phase?"zero":"progress"},{label:"Kleur wijzigen",action:"color"},{label:"Afdeling wijzigen",action:"dept"},{label:"Resource wijzigen",action:"resource"},{label:"Voorganger instellen",action:"pred"},{label:row.locked?"Ontgrendelen":"Vergrendelen",action:"lock"},{label:"Notitie / WHY toevoegen",action:"why"}, phase?{label:"Fasekleur toepassen op onderliggende taken",action:"apply-color"}:null
+        {title:`${phase?"Fase":"Taak"} · ${row.name||row.id} · ${selectedRowIds().length} geselecteerd`},{label:phase?"Fase openen":"Taak openen",action:"open"},...HIERARCHY_ACTIONS.slice(0,4).map(action=>({label:`${HIERARCHY_ICONS[action]} ${HIERARCHY_LABELS[action]}`,action})),{sep:true},{label:"Taak toevoegen onder deze regel",action:"add-under"}, phase?{label:"Taak toevoegen binnen fase",action:"add-child"}:{label:"Subtaak toevoegen",action:"add-child"},{label:phase?"Fase dupliceren met taken":"Taak dupliceren",action:"duplicate"},{label:phase?"Fase verwijderen met taken":"Taak verwijderen",action:"delete",danger:true},{sep:true},{label:phase?"Alle taken gereed melden":"Markeer als gereed",action:"done"},{label:phase?"Alle taken 0% zetten":"Voortgang instellen",action:phase?"zero":"progress"},{label:"Kleur wijzigen",action:"color"},{label:"Afdeling wijzigen",action:"dept"},{label:"Resource wijzigen",action:"resource"},{label:"Voorganger instellen",action:"pred"},{label:row.locked?"Ontgrendelen":"Vergrendelen",action:"lock"},{label:"Notitie / WHY toevoegen",action:"why"}, phase?{label:"Fasekleur toepassen op onderliggende taken",action:"apply-color"}:null
       ].filter(Boolean) : [
         {title:"Gantt"},{label:"Nieuwe taak toevoegen",action:"add-task"},{label:"Nieuwe fase toevoegen",action:"add-phase"},{label:"Nieuwe mijlpaal toevoegen",action:"add-milestone"},{label:"Genereer standaard fasen/taken",action:"generate"},{sep:true},{label:"Vandaag tonen",action:"today"},{label:"Planning herberekenen",action:"recalc"},{label:"Print A3",action:"print"}
       ];
-      const menu=$("#ganttContextMenu"); menu.innerHTML=menuButtons(items); menu.querySelectorAll("button").forEach(button=>{if((UI.revisionId||!canEditPlanning())&&!["open","today","print"].includes(button.dataset.ctxAction))button.disabled=true;}); menu.dataset.rowId=rowId||""; menu.setAttribute("aria-hidden","false"); menu.classList.add("show");
+      const menu=$("#ganttContextMenu"); menu.innerHTML=menuButtons(items); const inspection=hierarchyInspection(model,hierarchySelection(rowId)); menu.querySelectorAll("button").forEach(button=>{const action=button.dataset.ctxAction,status=inspection.actions?.[action];if(((UI.revisionId||!canEditPlanning())&&!["open","today","print"].includes(action))||(status&&!status.enabled)){button.disabled=true;button.title=status?.reason||"Deze planning is alleen-lezen.";}}); menu.dataset.rowId=rowId||""; menu.setAttribute("aria-hidden","false"); menu.classList.add("show");
       const pad=8;
       menu.style.left=pad+"px"; menu.style.top=pad+"px";
       const menuRect=menu.getBoundingClientRect();
@@ -4082,7 +4159,7 @@ var CWS = window.CWS;</script>
       const pid=currentProjectId(),live=getModel(pid);
       if(scope==="revision"&&!UI.revisionId){toast("Kies eerst een revisie om te exporteren.","warn");return;}
       if(scope==="selection"&&!selectedRowIds().length){toast("Selecteer eerst regels om te exporteren.","warn");return;}
-      const model=scope==="live"?live:activeModelForRender(live),map=effectiveScheduleMap(model,state());
+      const model=scope==="live"?canonicalRenderModel(live):activeModelForRender(live),map=effectiveScheduleMap(model,state());
       const numbers=hierarchyNumbers(model),selected=new Set(selectedRowIds());
       const rows=scope==="visible"?filteredRows(model,map).map(x=>x.row):scope==="selection"?model.rows.filter(r=>selected.has(r.id)):model.rows;
       const cols=visibleColumns().filter(c=>c.id!=="actions");
@@ -4125,6 +4202,7 @@ var CWS = window.CWS;</script>
       const shift=$("#bulkShiftBtn"); if(shift) shift.onclick=shiftSelectedRows;
       const del=$("#bulkDeleteBtn"); if(del) del.onclick=deleteSelectedRows;
       const clear=$("#bulkClearBtn"); if(clear) clear.onclick=()=>{ UI.selected=null; clearSelection(getModel(currentProjectId())); toast("Selectie gewist"); };
+      $$("[data-hierarchy-selection]").forEach(button=>button.onclick=()=>runHierarchy(button.dataset.hierarchySelection));
       updateBulkUi();
     }
     function bind(){
@@ -4154,15 +4232,9 @@ var CWS = window.CWS;</script>
         scheduleRender("store-subscribe");
       }); let resizeTimer=null; window.addEventListener("resize",()=>{ if(UI.printMode) return; clearTimeout(resizeTimer); resizeTimer=setTimeout(()=>scheduleRender("resize"),120); }); }
     function hierarchyNumbers(model){
-      const numbers=new Map(), counters=[];
-      for(const row of model.rows||[]){
-        const level=Math.max(0,Number(row.level||0));
-        counters.length=level+1;
-        for(let i=0;i<level;i++) if(!counters[i]) counters[i]=1;
-        counters[level]=(counters[level]||0)+1;
-        numbers.set(String(row.id),counters.join("."));
-      }
-      return numbers;
+      const numbers=new Map(),index=CWS_GanttHierarchy.tree(model);
+      const seen=new Set(),visit=(nodes,prefix="")=>nodes.forEach((node,i)=>{if(seen.has(node.id))return;seen.add(node.id);const number=prefix?`${prefix}.${i+1}`:String(i+1);numbers.set(node.id,number);visit(node.children,number);});
+      visit(index.roots);return numbers;
     }
     function togglePhase(rowId){
       const model=activeModelForRender(getModel(currentProjectId()));
@@ -4184,7 +4256,7 @@ var CWS = window.CWS;</script>
       host.innerHTML=candidates.length?`<table class="r02-pred-table"><thead><tr><th style="width:45%">Voorganger</th><th>Relatie</th><th>Werkdagen +/−</th></tr></thead><tbody>${candidates.map(x=>{
         const rel=relations.get(x.row.id)||{type:"FS",lag:0};
         return `<tr data-pred-id="${esc(x.row.id)}"><td><label><input type="checkbox" ${relations.has(x.row.id)?"checked":""}> ${esc(x.nr)} · ${esc(x.row.name||x.row.id)}</label></td><td><select aria-label="Relatie met ${esc(x.row.name)}">${["FS","SS","FF","SF"].map(type=>`<option ${type===rel.type?"selected":""}>${type}</option>`).join("")}</select></td><td><input type="number" step="1" value="${Number(rel.lag)||0}" aria-label="Vertraging in werkdagen bij ${esc(x.row.name)}"></td></tr>`;
-      }).join("")}</tbody></table>`:`<p>Er zijn nog geen eerdere taken om als voorganger te kiezen.</p>`;
+      }).join("")}</tbody></table>`:`<p>Er zijn geen andere taken om als voorganger te kiezen.</p>`;
       select.after(host);
       host.addEventListener("change",()=>{
         const checked=new Set(Array.from(host.querySelectorAll("tr[data-pred-id]")).filter(tr=>tr.querySelector("input[type=checkbox]").checked).map(tr=>tr.dataset.predId));
@@ -4244,7 +4316,10 @@ var CWS = window.CWS;</script>
     }
     function bindR02(){
       window.addEventListener("pagehide",saveR02Preferences);
+      window.addEventListener("keydown",event=>{const action={ArrowLeft:"outdent",ArrowRight:"indent",ArrowUp:"up",ArrowDown:"down"}[event.key];if(action&&event.altKey&&event.shiftKey&&!event.target.closest("input,textarea,select,[contenteditable=true]")){event.preventDefault();runHierarchy(action);}});
       $("#mobileGanttList").addEventListener("click",event=>{
+        const actionButton=event.target.closest("[data-hierarchy-row] [data-action]");
+        if(actionButton){event.preventDefault();event.stopPropagation();runHierarchy(actionButton.dataset.action,actionButton.closest("[data-hierarchy-row]").dataset.hierarchyRow);return;}
         const button=event.target.closest("[data-mobile-open],[data-mobile-menu],[data-mobile-collapse],[data-mobile-select]");if(!button)return;
         const rowId=button.dataset.mobileOpen||button.dataset.mobileMenu||button.dataset.mobileCollapse||button.dataset.mobileSelect;
         const model=activeModelForRender(getModel(currentProjectId()));
@@ -4279,7 +4354,7 @@ var CWS = window.CWS;</script>
         saveR02Preferences();
       };
       $("#r02Prev").onclick=()=>changePeriod(-1);$("#r02Next").onclick=()=>changePeriod(1);
-      $("#todayBtn").onclick=()=>{const wrap=$("#boardWrap"),panel=UI.view==="both"?Number(UI.panelWidth)||Math.min(520,innerWidth*.42):0;wrap.scrollLeft=Math.max(0,Math.min(wrap.scrollWidth-wrap.clientWidth,xFor(toIso(new Date()),UI._timelineRange)-Math.max(0,(wrap.clientWidth-panel)/2)));saveR02Preferences();};
+      $("#todayBtn").onclick=()=>{const wrap=$("#boardWrap"),panel=UI.view==="both"?ganttPanelWidth():0;wrap.scrollLeft=Math.max(0,Math.min(wrap.scrollWidth-wrap.clientWidth,xFor(toIso(new Date()),UI._timelineRange)-Math.max(0,(wrap.clientWidth-panel)/2)));saveR02Preferences();};
       $("#r02Milestone").onclick=()=>insertMilestoneAfter(UI.selected||null);
       $("#r02ExpandAll").onclick=()=>{UI.collapsed.clear();render();};
       $("#r02CollapseAll").onclick=()=>{UI.collapsed=new Set(activeModelForRender(modelForRender(currentProjectId())).rows.filter(r=>r.type==="summary").map(r=>r.id));render();};
@@ -4325,9 +4400,10 @@ var CWS = window.CWS;</script>
       render:()=>render(),
       printA3:()=>printA3(),
       closeModal:()=>$("#modalBack")?.classList?.remove("show"),
+      hierarchy:(action,ids)=>runHierarchy(action,null,{ids}),
       getDependencyRoutes:()=>deepClone(UI._dependencyRoutes||[]),
       getDependencyLabelObstacles:()=>deepClone(UI._dependencyLabelObstacles||[]),
-      getUi:()=>({revisionId:UI.revisionId,projectId:UI.projectId,zoom:UI.zoom,view:UI.view,mobileView:UI.mobileView,showBaseline:UI.showBaseline,showCritical:UI.showCritical,critical:UI.criticalAnalysis||null})
+      getUi:()=>({revisionId:UI.revisionId,projectId:UI.projectId,zoom:UI.zoom,view:UI.view,mobileView:UI.mobileView,showBaseline:UI.showBaseline,showCritical:UI.showCritical,critical:UI.criticalAnalysis||null,selected:UI.selected,selectedRows:selectedRowIds()})
     });
     restoreR02Preferences();
     bind();

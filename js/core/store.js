@@ -2389,6 +2389,22 @@ window.CWS = window.CWS || {};
       restored=deepClone(state);
       restored.ganttV2=restored.ganttV2||{byProject:{}};
       restored.ganttV2.byProject=restored.ganttV2.byProject||{};
+      // Copy/delete of a task also changes its explicitly moved day hours.
+      // Restore only assignments for task identities entering/leaving this
+      // project's model. Independent manual planning and other projects remain.
+      const currentIds=new Set((state.ganttV2?.byProject?.[options.projectId]?.rows||[]).map(row=>String(row.id)));
+      const restoredIds=new Set((snapshot.ganttV2?.byProject?.[options.projectId]?.rows||[]).map(row=>String(row.id)));
+      const changedIds=new Set([...currentIds,...restoredIds].filter(id=>currentIds.has(id)!==restoredIds.has(id)));
+      const linked=assignment=>assignment?.sourceAssignmentId&&String(assignment.sourceProjectId||assignment.projectId||"")===String(options.projectId)&&changedIds.has(String(assignment.sourceTaskId||assignment.ganttTaskId||""));
+      if(changedIds.size){
+        const previous=new Map((snapshot.planningAssignments||[]).filter(linked).map(assignment=>[String(assignment.id),assignment]));
+        restored.planningAssignments=(state.planningAssignments||[]).flatMap(assignment=>{
+          if(!linked(assignment))return [deepClone(assignment)];
+          const replacement=previous.get(String(assignment.id));previous.delete(String(assignment.id));
+          return replacement?[deepClone(replacement)]:[];
+        });
+        restored.planningAssignments.push(...Array.from(previous.values(),deepClone));
+      }
       restored.ganttV2.byProject[options.projectId]=deepClone(snapshot.ganttV2?.byProject?.[options.projectId]||{rows:[],sched:{}});
       const project=restored.projects?.byId?.[options.projectId];
       if(project&&!window.CWS_ProjectStatusModel?.isComplete(project.status))project.status=window.CWS_ProjectStatusModel?.activeStatus(restored,options.projectId)||project.status;
@@ -3106,6 +3122,11 @@ window.CWS = window.CWS || {};
   const normalizeGanttModelSchedules = (st, model, options={}) => {
     if(!model || !Array.isArray(model.rows)) return model || { rows:[], sched:{} };
     model.sched = model.sched && typeof model.sched === "object" ? model.sched : {};
+    // Ordering and nesting are structural edits. Existing task ranges, duration,
+    // milestones and explicit day corrections must survive them exactly, even
+    // when an older task ends on a nonworking day. Date edits still use the
+    // normal calendar rules below; phase ranges are derived from their leaves.
+    if(options.preserveTaskSchedules) return model;
     model.rows.forEach(row => {
       if(!row || row.type === "summary" || row.type === "phase") return;
       const sc = model.sched[row.id] || {};
@@ -3520,9 +3541,14 @@ window.CWS = window.CWS || {};
     const totals={};
     for(const row of model.rows||[])if(row.type!=="summary"&&row.type!=="phase")totals[String(row.id)]=0;
     for(const fact of facts)if(fact.projectId===projectId&&Object.prototype.hasOwnProperty.call(totals,fact.taskId))totals[fact.taskId]+=fact.hours;
+    const hierarchy=window.CWS_GanttHierarchy?.tree(model);
     (model.rows||[]).forEach((row,index)=>{
       if(row.type!=="summary"&&row.type!=="phase")return;
-      let total=0;for(let i=index+1;i<model.rows.length;i++){const child=model.rows[i];if(Number(child.level||0)<=Number(row.level||0))break;if(child.type!=="summary"&&child.type!=="phase")total+=totals[String(child.id)]||0;}
+      let total=0;
+      if(hierarchy&&!hierarchy.errors.length){
+        const node=hierarchy.byId.get(String(row.id));
+        for(let i=(node?.index??index)+1;i<=(node?.end??index);i++){const child=hierarchy.rows[i];if(child.type!=="summary"&&child.type!=="phase")total+=totals[String(child.id)]||0;}
+      }else for(let i=index+1;i<model.rows.length;i++){const child=model.rows[i];if(Number(child.level||0)<=Number(row.level||0))break;if(child.type!=="summary"&&child.type!=="phase")total+=totals[String(child.id)]||0;}
       totals[String(row.id)]=total;
     });
     Object.keys(totals).forEach(id=>{totals[id]=ganttRoundHours(totals[id]);});return totals;
@@ -3580,16 +3606,38 @@ window.CWS = window.CWS || {};
         draft.ganttV2 = draft.ganttV2 || { byProject:{}, ui:{} };
         draft.ganttV2.byProject = draft.ganttV2.byProject || {};
         const preserveExplicitRange = action === "gantt_task_moved" || action === "gantt_task_resized";
+        const preserveTaskSchedules = /^gantt_hierarchy_/.test(action);
         // This API is an explicit edit commit. A detached render preview may
         // reach it through integrations, but must never remain a preview once
         // saved. Do not alter the caller's model or historical snapshots.
         const savedModel = deepClone(model);
         if(savedModel && typeof savedModel === "object")delete savedModel._previewOnly;
+        if(action === "gantt_hierarchy_delete"){
+          const nextIds=new Set((savedModel.rows||[]).map(row=>String(row.id)));
+          const removedIds=new Set((draft.ganttV2.byProject[projectId]?.rows||[]).map(row=>String(row.id)).filter(id=>!nextIds.has(id)));
+          for(const assignment of draft.planningAssignments||[]){
+            if(!assignment.sourceAssignmentId||String(assignment.sourceProjectId||assignment.projectId||"")!==String(projectId)||!removedIds.has(String(assignment.sourceTaskId||assignment.ganttTaskId||""))||assignment.status==="geannuleerd")continue;
+            if(assignment.locked)throw new Error("Deze taak heeft vergrendelde verplaatste daguren. Ontgrendel deze eerst.");
+            assignment.status="geannuleerd";
+          }
+        }
+        if(action === "gantt_hierarchy_duplicate" && mutationMeta.idMap){
+          const idMap=mutationMeta.idMap,existing=new Set((draft.planningAssignments||[]).map(assignment=>String(assignment.id))),copies=[];
+          for(const assignment of draft.planningAssignments||[]){
+            const sourceId=String(assignment.sourceTaskId||assignment.ganttTaskId||""),taskId=idMap[sourceId];
+            if(!taskId||!assignment.sourceAssignmentId||assignment.status==="geannuleerd"||String(assignment.sourceProjectId||assignment.projectId||"")!==String(projectId))continue;
+            let suffix=1,id=`${assignment.id}-kopie-${suffix}`;while(existing.has(id))id=`${assignment.id}-kopie-${++suffix}`;existing.add(id);
+            const copy={...deepClone(assignment),id,sourceProjectId:String(projectId),sourceTaskId:taskId,ganttTaskId:taskId};
+            copy.sourceAssignmentId=`gantt_${copy.sourceDate}_${copy.sourceDepartmentId}_${projectId}_${taskId}`;
+            copies.push(copy);
+          }
+          draft.planningAssignments=[...(draft.planningAssignments||[]),...copies];
+        }
         const changedOrigins=reconcileGanttDailyHours(draft,projectId,savedModel,mutationMeta);
         draft.ganttV2.byProject[projectId] = normalizeGanttModelSchedules(
           draft,
           savedModel,
-          { preserveExplicitRange }
+          { preserveExplicitRange, preserveTaskSchedules }
         );
         const allocation=calculateGanttDailyAllocation(draft);
         for(const assignment of draft.planningAssignments||[]){

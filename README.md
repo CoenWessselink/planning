@@ -2,6 +2,8 @@
 
 CWS Planning R11 combineert een openbare website, een beveiligde planningsapp en bedrijfsbeheer voor meerdere organisaties. De bestaande 19 modules blijven beschikbaar; gegevens, gebruikersrollen, bestanden en abonnementen worden per bedrijf beheerd.
 
+De [taakindeling](docs/TASK_HIERARCHY.md) biedt per regel uitspringen, inspringen, omhoog, omlaag, kopiëren en verwijderen. Dezelfde bewerkingen werken in menu's, meervoudige selectie en de mobiele planning. Fases ontstaan automatisch, behouden oorspronkelijk werk en tellen onderliggende uren eenmaal mee.
+
 De [R11-correctie](docs/R11_CAPACITEIT_PER_PERIODE.md) toont beschikbare afdelingsuren, benodigde planninguren en het verschil per datumkolom boven de projectregels. De losse totaalbalk en afdruk gebruiken dezelfde gekozen periode; de vaste projectkolommen behouden hun projectbudgetvergelijking.
 
 De [R10-aanvulling](docs/R10_CAPACITEIT_PERIODEN.md) beschrijft de neutrale capaciteitstotalen, instelbare dag- en maandperioden en een exacte vrije periode bij dag, week en maand. De afdruk neemt dezelfde grenzen over.

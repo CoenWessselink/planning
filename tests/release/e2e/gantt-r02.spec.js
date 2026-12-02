@@ -93,7 +93,7 @@ test.describe("R02 Gantt scherm en opslag",()=>{
   test("R02 compacte weergave, dag/week/maand, baseline, mijlpaal en fase-collapse",async({page},testInfo)=>{
     const errors=[];page.on("pageerror",error=>errors.push(error.message));
     const f=await open(page);
-    expect(await f.locator("#ganttHead th").evaluateAll(nodes=>nodes.map(n=>n.dataset.col))).toEqual(["rowno","name","start","end","hours"]);
+    expect(await f.locator("#ganttHead th").evaluateAll(nodes=>nodes.map(n=>n.dataset.col))).toEqual(["rowno","name","start","end","hours","actions"]);
     await expect(f.locator("#timeline .tl-row")).toHaveCount(3);
     await expect(f.locator('.bar[data-id="M"] .milestone-diamond')).toHaveCount(1);
     await expect(f.locator(".baseline")).toHaveCount(0);

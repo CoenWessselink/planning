@@ -14,6 +14,8 @@ function rendererHarness(source={project:{name:'Project'},rows:[],range:{start:'
   const document={readyState:'complete',addEventListener(){},getElementById:id=>['boardWrap','chartPane','tableRows'].includes(id)?{}:null};
   const window={location:{origin:'https://planning.example.test'},CWS:{getState:()=>state},CWSCompany:{get:()=>selected},CWS_GANTT_PRINT_SOURCE:{getBwsPrintModel:()=>plain(source)}};window.parent=window;
   const context=vm.createContext({window,document,Date,Map,Set,Math,URL,console});
+  vm.runInContext(read('js/core/gantt-hierarchy.js'),context);
+  context.CWS_GanttHierarchy=window.CWS_GanttHierarchy;
   vm.runInContext(read('js/core/gantt-r02-print.js'),context);
   return {context,window,state,api:window.CWS_BWS_A3_PRINT,setSource:value=>{source=value;},setCompany:value=>{selected=value;}};
 }
@@ -23,24 +25,31 @@ test('Gantt print expands collapsed rows, applies current filters and uses the s
   const h=rendererHarness(),live={rows:[task('LIVE')],sched:{LIVE:{start:'2026-12-01',end:'2026-12-02'}}};
   const revision={id:'REV',revNo:'R12',snapshot:{project:{name:'Vastgestelde planning'},calendar:{workweek:{1:false,2:true}},rows:[{id:'PH',name:'Fase',type:'summary',level:0,department:'D0'},task('R1',{department:'D1',parent:'PH'}),task('R2',{department:'D2',parent:'PH'}),task('LAST-REVISION-ROW',{department:'D1',parent:'PH'})],sched:{}}};
   for(const row of revision.snapshot.rows)revision.snapshot.sched[row.id]={start:'2026-12-01',end:'2026-12-03',workdays:3};
-  const selected={...plain(revision.snapshot),_revision:revision};
+  live.revisions=[revision];
   Object.assign(h.state,{ganttV2:{byProject:{P:live}},projects:{byId:{P:{name:'Nieuwe live planning'}}},resources:{},departments:{}});
-  Object.assign(h.context,{UI:{dept:'D1',resource:'',collapsed:new Set(['PH']),showCritical:false,showDeps:false,zoom:'week'},
-    state:()=>h.state,currentProjectId:()=> 'P',modelForRender:()=>live,activeModelForRender:()=>selected,effectiveScheduleMap:model=>model.sched,
+  Object.assign(h.context,{UI:{dept:'D1',resource:'',collapsed:new Set(['PH']),showCritical:false,showDeps:false,zoom:'week',revisionId:'REV'},
+    state:()=>h.state,currentProjectId:()=> 'P',modelForRender:()=>live,effectiveScheduleMap:model=>model.sched,
     deepClone:plain,cleanLabelConfig:value=>value,loadLabelConfig:()=>({before:[],inside:[],after:[]}),hierarchyNumbers:model=>new Map(model.rows.map((row,i)=>[row.id,i+1])),
     $:()=>({value:''}),colorHex:()=> '#176be8',taskDurationForInteraction:()=>3,textForCol:col=>col.id==='duration'?'3 d':'Resource',displayHours:row=>Number(row.hours)||0,toIso:value=>value||'',labelText:()=>'',parsePred:()=>[],
     firstProjectStart:()=> '2026-12-01',addDays:dayAdd,dayDiff:(a,b)=>(Date.parse(b)-Date.parse(a))/86400000,isNonWorkingIso:()=>false,
     blockRange:()=>{throw new Error('Collapsed UI must not limit printed rows');}});
   const page=read('layers/laag4_gantt.html'),start=page.indexOf('    function filteredRows('),end=page.indexOf('    function timelineRange(',start);
+  const revisionStart=page.indexOf('    function deepClone('),revisionEnd=page.indexOf('    function revisionSnapshot(',revisionStart);
+  const viewStart=page.indexOf('    const hierarchyRenderViews ='),viewEnd=page.indexOf('    function canEditPlanning(',viewStart);
+  assert.ok(revisionStart>=0&&revisionEnd>revisionStart&&viewStart>=0&&viewEnd>viewStart);
+  // Use the real revision selection and detached canonical view, just as the
+  // frame does; an identity stub here would miss hierarchy/filter regressions.
+  vm.runInContext(page.slice(revisionStart,revisionEnd),h.context);
+  vm.runInContext(page.slice(viewStart,viewEnd),h.context);
   assert.ok(start>=0&&end>start);vm.runInContext(page.slice(start,end),h.context);
-  const before=JSON.stringify({state:h.state,selected});
+  const before=JSON.stringify(h.state);
   const filtered=h.api.buildPrintModel({scope:'current'}),all=h.api.buildPrintModel({scope:'all'});
   assert.deepEqual(plain(filtered.rows.map(row=>row.id)),['PH','R1','LAST-REVISION-ROW']);
   assert.deepEqual(plain(all.rows.map(row=>row.id)),['PH','R1','R2','LAST-REVISION-ROW']);
   assert.equal(all.revision.revNo,'R12');assert.equal(all.project.name,'Vastgestelde planning');assert.equal(all.calendar.workweek[1],false);
   const html=h.api.buildPrintHtml(all,{layout:'pages',scale:'week',paper:'A3'});
   assert.match(html,/Revisie R12/);assert.doesNotMatch(html,/Nieuwe live planning|Taak LIVE/);
-  assert.equal(JSON.stringify({state:h.state,selected}),before);
+  assert.equal(JSON.stringify(h.state),before);
 });
 
 test('one-page Gantt retains every row, exact date and revision for all paper sizes and stale layout settings',()=>{

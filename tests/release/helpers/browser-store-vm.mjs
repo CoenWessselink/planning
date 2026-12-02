@@ -11,7 +11,7 @@ export async function browserStoreHarness(initial){
   const window={location,frames:[],addEventListener(){},CWS:{},CWSCompany:{get:()=>({company:{name:'Test',role:'admin',moduleIds:['projecten']}})}};
   const document={addEventListener(){},querySelectorAll(){return[];}};
   const context=vm.createContext({window,location,document,localStorage:storage(new Map()),sessionStorage:storage(sessionValues),console,URL,URLSearchParams,Date,Map,Set,Math,structuredClone,TextEncoder,TextDecoder,performance,setTimeout(){return 1;},clearTimeout(){}});
-  for(const name of ['project_status_model.js','project_lifecycle_model.js'])vm.runInContext(fs.readFileSync('js/core/'+name,'utf8'),context);
+  for(const name of ['project_status_model.js','project_lifecycle_model.js','gantt-hierarchy.js'])vm.runInContext(fs.readFileSync('js/core/'+name,'utf8'),context);
   window.CWS_ProjectStatusModel=context.CWS_ProjectStatusModel;window.CWS_ProjectLifecycleModel=context.CWS_ProjectLifecycleModel;
   vm.runInContext(fs.readFileSync('js/core/store.js','utf8'),context);
   vm.runInContext(fs.readFileSync('js/core/capacity-r02-model.js','utf8'),context);
