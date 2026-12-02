@@ -225,6 +225,9 @@ async function handleStatic(nodeRequest, nodeResponse, url) {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); }
   catch (_) { nodeResponse.writeHead(400, SECURITY_HEADERS); nodeResponse.end("Bad request"); return; }
+  // Explicit per-test opt-in: a redirected Pages module URL serves its original
+  // HTML bytes. Ordinary local development and all other e2e requests stay exact.
+  if(profile === "e2e" && nodeRequest.headers["x-cws-qa-canonical-html"] === "true" && /^\/layers\/[A-Za-z0-9_-]+$/.test(pathname)) pathname += ".html";
   if (pathname.endsWith("/")) pathname += "index.html";
   const relative = pathname.replace(/^\/+/, "");
   const absolute = path.resolve(dist, relative);

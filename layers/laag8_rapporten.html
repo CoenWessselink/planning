@@ -51,6 +51,7 @@
         <span class="smallmuted" id="meta"></span>
       </div>
 
+      <p class="smallmuted" id="reportSource" role="status" style="margin:12px;"></p>
       <div class="kpi" id="kpis"></div>
 
       <div class="panel" style="margin:12px;">
@@ -110,6 +111,7 @@ var CWS = window.CWS;</script>
 <script src="../js/core/ui.js?v=20261202-r11a"></script>
 <script src="../js/core/attention.js?v=20261202-r11a"></script>
 <script src="../js/core/interactive_planning.js?v=20261202-r11a"></script>
+<script src="../js/core/capacity-r02-model.js?v=20261202-r11a"></script>
 <script>
 
   function reportProjectIds(){
@@ -163,19 +165,36 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       templates: [
         { id:"cap_week", title:"Capaciteit per project (week)", tag:"Capaciteit", desc:"Uren ingepland per project in geselecteerde week." },
         { id:"cap_all",  title:"Capaciteit per project (alle data)", tag:"Capaciteit", desc:"Uren ingepland per project over alle weken." },
+        { id:"gantt_plan", title:"Geplande taakuren (Gantt)", tag:"Taakplanning", desc:"Taakuren uit Gantt en Afdelingsplanning per project, gelijk aan Capaciteit." },
         { id:"proj_status", title:"Projecten per status", tag:"Projecten", desc:"Aantallen projecten per status." },
         { id:"res_load", title:"Resource belasting (week)", tag:"Planbord", desc:"Uren per resource in geselecteerde week." },
-        { id:"proj_kpis", title:"Project KPI overzicht", tag:"Projecten", desc:"Status, voortgang en ingeplande uren per project." },
+        { id:"proj_kpis", title:"Project KPI overzicht", tag:"Projecten", desc:"Status, benodigde en ingeplande uren per project." },
         { id:"dept_load", title:"Afdeling belasting (week)", tag:"Capaciteit", desc:"Benutting per afdeling in geselecteerde week." },
         { id:"attention", title:"Aandachtspuntenrapport", tag:"Overzicht", desc:"Alle rode/oranje aandachtspunten met oorzaak, ernst, afdeling en doorklikrichting." },
       ]
     };
     const stored=CWS.getState().reports;
     const list=Array.isArray(stored?.templates)&&stored.templates.length ? stored.templates : seed.templates;
-    return {active:stored?.active||seed.active,templates:list.some(t=>t.id==="attention")?list:[...list,seed.templates.find(t=>t.id==="attention")]};
+    const additions=seed.templates.filter(t=>["attention","gantt_plan"].includes(t.id)&&!list.some(existing=>existing.id===t.id));
+    return {active:stored?.active||seed.active,templates:[...list,...additions]};
   }
   function templates(){return ensureReports().templates;}
+  const templatePeriods = new Map([
+    ['cap_all','all'], ['gantt_plan','all'], ['cap_week','week'], ['res_load','week'], ['dept_load','week']
+  ]);
+  function applyTemplatePeriod(id){
+    const period=templatePeriods.get(id);
+    if(period)document.getElementById('scope').value=period;
+  }
+  function reportTitle(template,scope){
+    if(!templatePeriods.has(template.id))return template.title;
+    const title=template.title.replace(/\s*\((?:week|alle data)\)\s*$/i,'');
+    return `${title} (${scope==='week'?'week':'alle data'})`;
+  }
   function setActive(id){
+    // A template supplies its initial period. Later filter changes keep the
+    // visitor's chosen range; run() must never reapply the template default.
+    applyTemplatePeriod(id);
     reportViewActive=id;CWS.setUi(ui=>{ui.reportTemplate=id;});buildTemplates();run();
   }
   function active(){
@@ -192,6 +211,39 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
     const out={};
     reportAllocations(scope).forEach(a => { out[a.resId]=(out[a.resId] || 0)+Number(a.hours || 0); });
     return out;
+  }
+
+  function taskAgg(scope,ids){
+    const model=window.CWS_CapacityModel||window.parent?.CWS_CapacityModel;
+    if(!model)throw new Error("Het gedeelde capaciteitsmodel is nog niet beschikbaar.");
+    const st=CWS.getState(),ds=model.departments(st),allowed=new Set(ids.map(String)),week=st.ui.week;
+    const byProject=Object.create(null);
+    let total=0;
+    for(const row of model.sourceRows(st,ds.canonical)){
+      const id=String(row.projectId||"");
+      if(!allowed.has(id))continue;
+      if(scope==="week"){
+        const period=model.isoWeek(row.date);
+        if(period.year!==Number(week.year)||period.week!==Number(week.week))continue;
+      }
+      const hours=Number(row.hours)||0;
+      byProject[id]=(byProject[id]||0)+hours;total+=hours;
+    }
+    // Keep source precision until each project or the overall total is shown.
+    return {byProject,total:model.round(total),round:model.round};
+  }
+
+  let resourceScenario=null;
+  function selectReportScenario(taskReport){
+    const selector=document.getElementById("scenarioSel");
+    if(taskReport){
+      if(resourceScenario===null)resourceScenario=selector.value;
+      selector.value="";
+    }else if(resourceScenario!==null){
+      selector.value=resourceScenario;resourceScenario=null;
+    }
+    selector.disabled=taskReport;
+    selector.title=taskReport?"Gantt en Afdelingsplanning gebruiken de liveplanning.":"";
   }
 
   function buildTemplates(){
@@ -223,21 +275,18 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
 
   function run(){
     const st=CWS.getState();
-    const t=active();
+    const t=active(),taskReport=t.id==="gantt_plan";
+    selectReportScenario(taskReport);
 
     const scope=document.getElementById("scope").value;
     const status=document.getElementById("status").value;
     const q=norm(document.getElementById("q").value);
 
     const proj=st.projects.byId;
-    const order=st.projects.order;
-    const aggP = allocAgg(scope);
-    const aggR = resAgg(scope);
-
     let ids=reportProjectIds();
 
-    if(status!=="Alle") ids = ids.filter(id => (proj[id]?.status||"")===status);
-    if(q){
+    if(!taskReport&&status!=="Alle") ids = ids.filter(id => (proj[id]?.status||"")===status);
+    if(!taskReport&&q){
       ids = ids.filter(id=>{
         const p=proj[id]||{};
         const hay = [p.nr,p.name,p.client].map(norm).join(" | ");
@@ -245,12 +294,37 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       });
     }
 
+    document.getElementById("title").textContent=reportTitle(t,scope);
+    document.getElementById("reportSource").textContent=taskReport
+      ? "Taakuren uit Gantt en Afdelingsplanning, gelijk aan Capaciteit"
+      : t.id==="attention" ? "Aandachtspunten in de gekozen periode, projecten en het geselecteerde scenario."
+      : "Resource-uren uit Planbord; taakuren staan in Geplande taakuren (Gantt)";
+    document.getElementById("exportBtn").disabled=false;
+    document.getElementById("printBtn").disabled=false;
+    let taskHours=null;
+    if(taskReport){
+      try{taskHours=taskAgg(scope,ids);}catch(_error){
+        const message="De bron voor taakuren is niet beschikbaar. Vernieuw het rapport of open het opnieuw vanuit de app.";
+        document.getElementById("reportSource").textContent=message;
+        document.getElementById("meta").textContent="Rapport niet beschikbaar";
+        document.getElementById("kpis").replaceChildren();
+        const row=document.createElement("tr"),cell=document.createElement("td");
+        cell.colSpan=4;cell.textContent=message;row.appendChild(cell);
+        document.getElementById("previewRows").replaceChildren(row);
+        document.getElementById("exportBtn").disabled=true;
+        document.getElementById("printBtn").disabled=true;
+        return;
+      }
+    }
+    const aggP=taskReport?taskHours.byProject:allocAgg(scope);
+    const aggR=taskReport?{}:resAgg(scope);
+
     // KPI area
     const kpis=document.getElementById("kpis");
     kpis.innerHTML="";
 
     const totalProjects = ids.length;
-    const totalHours = ids.reduce((s,id)=> s + (aggP[id]||0), 0);
+    const totalHours = taskReport?taskHours.total:ids.reduce((s,id)=> s + (aggP[id]||0), 0);
 
     if(t.id==="proj_status"){
       const counts = { "In te plannen":0, "Ingepland":0, "Gereed":0 };
@@ -277,7 +351,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
     } else {
       kpis.append(
         kpiBox("Projecten", totalProjects),
-        kpiBox("Uren ingepland", totalHours),
+        kpiBox(taskReport?"Taakuren geselecteerde projecten":"Uren ingepland", totalHours),
         kpiBox("Scope", scope==="week" ? "Week" : "Alle"),
         kpiBox("Template", t.tag),
       );
@@ -385,23 +459,23 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
         tbody.appendChild(tr);
       });
     } else {
-      setHeads("Project","Opdrachtgever","Status","Uren ingepland");
+      setHeads("Project","Opdrachtgever","Status",taskReport?"Geplande taakuren":"Uren ingepland");
       if(!ids.length) emptyRow(4);
       ids.forEach(id=>{
         const p=proj[id]||{};
         const tr=document.createElement("tr");
         tr.dataset.printDepartments=JSON.stringify(UI.projectDepartmentIds(st,id));
+        if(taskReport)tr.dataset.taskHours=String(aggP[id]||0);
         const td1=document.createElement("td"),number=document.createElement('div'),name=document.createElement('div');
         number.style.fontWeight='900';number.textContent=p.nr||id;name.className='smallmuted';name.textContent=p.name||'';td1.append(number,name);
         const td2=document.createElement("td"); td2.textContent = p.client||"—";
         const td3=document.createElement("td"); td3.appendChild(UI.statusBadge(p.status||"In te plannen"));
-        const td4=document.createElement("td"); td4.textContent = aggP[id]||0;
+        const td4=document.createElement("td"); td4.textContent = taskReport?taskHours.round(aggP[id]||0):(aggP[id]||0);
         tr.append(td1,td2,td3,td4);
         tbody.appendChild(tr);
       });
     }
 
-document.getElementById("title").textContent = t.title;
     const scenarioName=document.getElementById('scenarioSel').value||'Live';
     document.getElementById("meta").textContent = `• ${totalProjects} geselecteerde projecten • ${totalHours} uur • ${scope==='week'?weekKey():'Alle weken'} • ${status} • Scenario ${scenarioName}`;
     document.getElementById("fuzzyQ").dispatchEvent(new Event("input"));
@@ -410,15 +484,16 @@ document.getElementById("title").textContent = t.title;
   document.getElementById("runBtn").addEventListener("click", run);
   document.getElementById("printBtn").addEventListener("click", ()=>{
     const title = document.getElementById("title").textContent || "Rapport";
-    const meta = [document.getElementById('scope').value==='week'?weekKey():'Alle weken',document.getElementById('status').value,`Scenario ${document.getElementById('scenarioSel').value||'Live'}`,document.getElementById('q').value?`Projectfilter: ${document.getElementById('q').value}`:'',document.getElementById('fuzzyQ').value?`Tekstfilter: ${document.getElementById('fuzzyQ').value}`:''].filter(Boolean).join(' · ');
+    const meta = [document.getElementById('scope').value==='week'?weekKey():'Alle weken',document.getElementById('status').value,`Scenario ${document.getElementById('scenarioSel').value||'Live'}`,document.getElementById('q').value?`Projectfilter: ${document.getElementById('q').value}`:'',document.getElementById('fuzzyQ').value?`Tekstfilter: ${document.getElementById('fuzzyQ').value}`:'',document.getElementById('reportSource').textContent].filter(Boolean).join(' · ');
     const table=document.querySelector('#previewRows').closest('table'),template=active().id,st=CWS.getState(),columns=[...table.querySelectorAll('thead th')].map((th,index)=>({key:String(index),label:th.textContent,visible:th.style.display!=='none'})).filter(column=>column.visible);
-    const rows=[...table.tBodies[0].rows].filter(row=>!row.hidden&&row.style.display!=='none'&&row.cells[0]?.colSpan===1).map((row,index)=>({id:String(index),departmentIds:JSON.parse(row.dataset.printDepartments||'[]'),severity:row.dataset.printSeverity||'',values:Object.fromEntries([...row.cells].map((cell,index)=>[String(index),cell.innerText||cell.textContent||'']))}));
+    const rows=[...table.tBodies[0].rows].filter(row=>!row.hidden&&row.style.display!=='none'&&row.cells[0]?.colSpan===1).map((row,index)=>({id:String(index),departmentIds:JSON.parse(row.dataset.printDepartments||'[]'),severity:row.dataset.printSeverity||'',taskHours:Number(row.dataset.taskHours)||0,values:Object.fromEntries([...row.cells].map((cell,index)=>[String(index),cell.innerText||cell.textContent||'']))}));
     const format=value=>Number(value||0).toLocaleString('nl-NL',{maximumFractionDigits:2});
     UI.printTable({key:'reports-'+template,title,subtitle:meta,columns,rows,departments:CWS.departments?.list?.(st)||[],departmentLabel:['attention','dept_load','res_load'].includes(template)?'Afdeling':'Projectafdeling',departmentHelp:['attention','dept_load','res_load'].includes(template)?'De huidige rapportfilters, periode en het scenario blijven behouden.':'Toont projecten met taken of uren in de afdeling. Rapporturen blijven de uren van het hele project.',summary:visible=>{
       const total=key=>visible.reduce((sum,row)=>sum+(Number(row.values[key])||0),0);
       if(template==='dept_load')return `${visible.length} afdelingen · ${format(total('1'))} uur personeelscapaciteit · ${format(total('2'))} uur ingepland · ${format(total('1')-total('2'))} uur verschil`;
       if(template==='attention')return `${visible.length} aandachtspunten · ${visible.filter(row=>row.severity==='red').length} rood · ${visible.filter(row=>row.severity==='orange').length} oranje`;
       if(template==='res_load')return `${visible.length} resources · ${format(total('2'))} uur ingepland`;
+      if(template==='gantt_plan')return `${visible.length} projecten · ${format(CWS_CapacityModel.round(visible.reduce((sum,row)=>sum+row.taskHours,0)))} taakuren in de geselecteerde projecten`;
       return `${visible.length} projecten · ${format(total('3'))} uur ingepland in de geselecteerde projecten`;
     }});
   });
@@ -491,6 +566,7 @@ document.getElementById("title").textContent = t.title;
   }
 
   ensureReports();
+  applyTemplatePeriod(active().id);
   buildTemplates();
   run();
 </script>

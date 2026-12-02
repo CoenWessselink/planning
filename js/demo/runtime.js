@@ -98,18 +98,33 @@
     if(!active()||!confirm(`Alleen de demo ${sectors[sector()].name} opnieuw beginnen? Je wijzigingen in dit voorbeeld worden vervangen. De andere demo’s blijven bewaard.`))return;
     window.CWS.resetPublicDemo();closeTour();window.Router?.loadApp?.("gantt");refresh();
   }
-  const tourSteps=[
-    {app:"gantt",title:"1. Verplaats een taak",text:"Sleep een gekleurde taakbalk naar een andere werkdag. Open een taak om uren, duur en voorgangers te bekijken. Je probeert dezelfde Gantt-functies als in de app."},
-    {app:"capaciteit",title:"2. Bekijk wat er verandert",text:"Vergelijk beschikbare en benodigde uren. Wissel tussen dag, week en maand en open een afdelingsregel om de taken achter de uren te zien."},
-    {app:"resources",title:"3. Verdeel het werk",text:"Bekijk de fictieve medewerkers en hun afdeling. Via Apps → Afdelingsplanning kun je werk aan medewerkers koppelen."},
-    {app:"rapporten",title:"4. Deel het overzicht",text:"Kies een rapport, controleer de afbakening en probeer de afdruk. Verken daarna vrij de andere modules via Apps. Je kunt je eigen bedrijfsomgeving apart starten."}
-  ];
+  const sectorTour={
+    staalbouwer:[
+      {app:"gantt",title:"1. Verplaats een taak in productie",text:"Gebruik voorbeeldproject Bedrijfshal Noord, fase Productie. Sleep de taakbalk Staalconstructie produceren één werkdag naar rechts. Daarna volgen de montagetaken.",mobileText:"Gebruik voorbeeldproject Bedrijfshal Noord, fase Productie. Tik op Staalconstructie produceren in de takenlijst om de startdatum en duur te bekijken."},
+      {app:"capaciteit",title:"2. Bekijk wat er verandert in de bezetting",text:"Kies Dag bij de tijdschaal. De productie- en montage-uren worden dan per werkdag getoond, naast de beschikbare capaciteit."},
+      {app:"resources",title:"3. Bekijk de montagebezetting",text:"Kies Montage bij het afdelingsfilter. Je ziet de fictieve montagemedewerkers en hun werkbare uren per week. Taken toewijzen gebeurt bij Afdelingsplanning."},
+      {app:"rapporten",title:"4. Controleer de geplande taakuren",text:"Kies Geplande taakuren (Gantt). Je ziet per staalbouwproject dezelfde taakuren als bij Capaciteit. Het rapport opent voor alle weken; je kunt het bereik daarna aanpassen."}
+    ],
+    aannemer:[
+      {app:"gantt",title:"1. Verplaats een taak in de ruwbouw",text:"Gebruik voorbeeldproject Nieuwbouw 12 woningen, fase Uitvoering. Sleep de taakbalk Ruwbouw uitvoeren één werkdag naar rechts. De volgende fase is Onderaannemers.",mobileText:"Gebruik voorbeeldproject Nieuwbouw 12 woningen, fase Uitvoering. Tik op Ruwbouw uitvoeren in de takenlijst om de startdatum en duur te bekijken."},
+      {app:"capaciteit",title:"2. Bekijk wat er verandert in de uitvoering",text:"Kies Maand bij de tijdschaal. Zo zie je de uren van Uitvoering en Onderaannemers verdeeld over de bouwperiode."},
+      {app:"resources",title:"3. Bekijk de uitvoeringsploeg",text:"Kies Uitvoering bij het afdelingsfilter. Je ziet de fictieve uitvoeringsploeg en hun werkbare uren per week. Taken toewijzen gebeurt bij Afdelingsplanning."},
+      {app:"rapporten",title:"4. Controleer de bouwprojecten",text:"Kies het rapport Projecten per status. Het overzicht groepeert de bouwprojecten naar In te plannen, Ingepland en Gereed."}
+    ],
+    projectontwikkelaar:[
+      {app:"gantt",title:"1. Verplaats een taak in vergunningen",text:"Gebruik voorbeeldproject Woonkwartier Parkzicht, fase Vergunningen. Sleep de taakbalk Vergunningstraject begeleiden één werkdag naar rechts. De planning loopt over meerdere maanden; Overdracht is de eindmijlpaal.",mobileText:"Gebruik voorbeeldproject Woonkwartier Parkzicht, fase Vergunningen. Tik op Vergunningstraject begeleiden voor de startdatum en duur. De planning loopt over meerdere maanden; Overdracht is de eindmijlpaal."},
+      {app:"capaciteit",title:"2. Bekijk wat er verandert per maand",text:"Kies Maand bij de tijdschaal. De langere vergunning- en realisatietrajecten zijn zo per maand te vergelijken met de beschikbare capaciteit."},
+      {app:"resources",title:"3. Bekijk de realisatiecapaciteit",text:"Kies Realisatie bij het afdelingsfilter. Je ziet de fictieve medewerkers voor realisatie en hun werkbare uren per week. Taken toewijzen gebeurt bij Afdelingsplanning."},
+      {app:"rapporten",title:"4. Overzie het hele ontwikkeltraject",text:"Kies Geplande taakuren (Gantt). Het rapport telt het hele traject mee, ook de vergunningen- en realisatie-uren buiten de huidige week. Bij Bereik kun je terug naar één week."}
+    ]
+  };
   function closeTour(){document.getElementById("demoTour")?.remove();tourIndex=-1;}
   function showTour(index=0){
+    const tourSteps=sectorTour[sector()]||sectorTour.staalbouwer,sectorName=sectors[sector()]?.name||"Staalbouwer";
     const step=tourSteps[index];if(!step)return closeTour();tourIndex=index;window.Router?.loadApp?.(step.app);
-    document.getElementById("demoTour")?.remove();const card=document.createElement("aside");card.id="demoTour";card.className="demo-tips";card.setAttribute("aria-label","Rondleiding door de demo");
+    document.getElementById("demoTour")?.remove();const card=document.createElement("aside");card.id="demoTour";card.className="demo-tips";card.setAttribute("aria-label",`Rondleiding demo ${sectorName}, stap ${index+1} van ${tourSteps.length}`);
     const progress=document.createElement("div"),title=document.createElement("h2"),text=document.createElement("p"),close=document.createElement("button"),actions=document.createElement("div"),back=document.createElement("button"),next=document.createElement("button");
-    progress.className="demo-tips-progress";progress.textContent=`Stap ${index+1} van ${tourSteps.length}`;title.textContent=step.title;text.textContent=step.text;
+    progress.className="demo-tips-progress";progress.textContent=`${sectorName} · stap ${index+1} van ${tourSteps.length}`;title.textContent=step.title;text.textContent=window.innerWidth<=640&&step.mobileText?step.mobileText:step.text;
     close.className="demo-tips-close";close.type="button";close.textContent="×";close.setAttribute("aria-label","Rondleiding sluiten");close.onclick=closeTour;
     actions.className="demo-tips-actions";back.type=next.type="button";back.className="demo-secondary";back.textContent=index?"Vorige":"Vrij verkennen";back.onclick=()=>index?showTour(index-1):closeTour();
     next.className="demo-primary";next.textContent=index===tourSteps.length-1?"Afronden":"Volgende";next.onclick=()=>index===tourSteps.length-1?closeTour():showTour(index+1);

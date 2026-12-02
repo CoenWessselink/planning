@@ -6,10 +6,25 @@ const Router = (() => {
   let routeSequence = 0;
   const contexts=new Map();
   const scrollSelector=".table-wrap,.tablewrap,.gantt-left,.gantt-right,.gantt-wrap,.timeline-wrap,.matrix-wrap,.cp-scroll,.rep-right,.pb-right";
+  function moduleDocumentMatches(documentUrl,app){
+    if(!appFrames[app])return false;
+    try{
+      const actual=new URL(documentUrl),expected=new URL(appFrames[app],document.baseURI);
+      if(actual.origin!==location.origin||expected.origin!==location.origin)return false;
+      // Pages redirects module.html to module. Both identify the same document;
+      // substring matches could also accept a different path or a foreign URL.
+      if(actual.pathname!==expected.pathname&&actual.pathname!==expected.pathname.replace(/\.html$/,""))return false;
+      const views=actual.searchParams.getAll("app");
+      if(views.length)return views.length===1&&views[0]===app;
+      // Month/week/day share one file, so a missing view cannot confirm which
+      // module finished loading. Normal router URLs always carry this query.
+      return Object.values(appFrames).filter(value=>value===appFrames[app]).length===1;
+    }catch(_){return false;}
+  }
   function captureContext(frame){
     try{
       const doc=frame?.contentDocument, app=frame?.dataset.loadedApp;
-      if(!doc?.body||!app||!doc.URL.includes(appFrames[app]))return;
+      if(!doc?.body||!moduleDocumentMatches(doc.URL,app))return;
       contexts.set(app,{x:frame.contentWindow.scrollX,y:frame.contentWindow.scrollY,areas:Array.from(doc.querySelectorAll(scrollSelector)).map((node,index)=>({id:node.id,index,x:node.scrollLeft,y:node.scrollTop}))});
     }catch(_){}
   }
@@ -134,15 +149,16 @@ const Router = (() => {
     if(!frame)return;
     captureContext(frame);
     const sequence=++routeSequence;
+    delete frame.dataset.loadedApp;
     frame.removeAttribute("srcdoc");
     frame.dataset.activeApp = app;
     frame.addEventListener("load",()=>{
       if(sequence!==routeSequence)return;
-      try{if(!frame.contentDocument?.URL.includes(url))return;}catch(_){return;}
+      try{if(!moduleDocumentMatches(frame.contentDocument?.URL,app))return;}catch(_){return;}
       frame.dataset.loadedApp=app;
       restoreContext(frame,app,sequence);
     },{once:true});
-    frame.src = `${url}?app=${encodeURIComponent(app)}&v=20261202-r11a`;
+    frame.src = `${url}?app=${encodeURIComponent(app)}&v=20261202-quality-final1`;
     setTitle(appToTitle[app] || "App");
     commitRouteState(app);
     CWS.recordRender?.();
