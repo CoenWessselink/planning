@@ -123,7 +123,8 @@ export async function mollie(env, path, { method='GET', body, idempotencyKey }={
   const url=new URL(path,MOLLIE_ORIGIN+'/v2/');
   if(url.origin!==MOLLIE_ORIGIN||!url.pathname.startsWith('/v2/'))throw httpError('Ongeldige betaalproviderroute.',500,'PAYMENT_ROUTE_INVALID');
   let response;
-  try { response=await fetch(url.href,{method,headers:{Authorization:`Bearer ${key}`,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(12000)}); }
+  // Never follow a provider redirect with credentials or payment data.
+  try { response=await fetch(url.href,{method,headers:{Authorization:`Bearer ${key}`,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},body:body?JSON.stringify(body):undefined,redirect:'manual',signal:AbortSignal.timeout(12000)}); }
   catch { throw httpError('Betaalprovider is tijdelijk niet bereikbaar. Controleer de bestaande bestelling voordat u opnieuw probeert.',503,'PAYMENT_PROVIDER_UNAVAILABLE'); }
   if(!response.ok){
     const code=response.status===429?'PAYMENT_PROVIDER_RATE_LIMIT':response.status===409?'PAYMENT_PROVIDER_BUSY':response.status===404?'PAYMENT_PROVIDER_NOT_FOUND':'PAYMENT_PROVIDER_REJECTED';
