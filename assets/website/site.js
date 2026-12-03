@@ -391,6 +391,18 @@
     hero.addEventListener("pointerleave",()=>{if(frame){cancelAnimationFrame(frame);frame=0;}hero.style.setProperty("--parallax-x","0px");hero.style.setProperty("--parallax-y","0px");});
   }
   const productVideo=$("#product-video");
+  const videoSound=$("[data-video-sound]");
+  if(productVideo&&videoSound){
+    const syncVideoButton=()=>{videoSound.textContent=productVideo.paused?"Afspelen met geluid":"Pauzeren";videoSound.setAttribute("aria-label",productVideo.paused?"CWS Planning-video afspelen met geluid":"CWS Planning-video pauzeren");};
+    videoSound.addEventListener("click",async()=>{
+      const feedback=$("[data-video-feedback]");if(feedback)feedback.hidden=true;
+      if(!productVideo.paused){productVideo.pause();return;}
+      productVideo.muted=false;productVideo.volume=0.7;
+      try{await productVideo.play();}catch(_){if(feedback){feedback.hidden=false;feedback.textContent="Gebruik de afspeelknop in de video. Controleer het volume van uw apparaat als u geen geluid hoort.";}productVideo.focus();}
+    });
+    ["play","pause","ended"].forEach(event=>productVideo.addEventListener(event,syncVideoButton));
+    syncVideoButton();
+  }
   productVideo?.addEventListener("timeupdate",()=>{
     const chapters=$$("[data-seek]");
     chapters.forEach((chapter,index)=>chapter.setAttribute("aria-current",String(productVideo.currentTime>=Number(chapter.dataset.seek)&&(!chapters[index+1]||productVideo.currentTime<Number(chapters[index+1].dataset.seek)))));
@@ -732,6 +744,21 @@
       if (selected) { const notice = $("[data-resume-notice]"); notice.hidden = false; notice.textContent = "Het eerder gekozen pakket is niet beschikbaar. Kies hieronder zelf een ander pakket voordat u verdergaat."; }
     }
     if(resumeOrder){planSelect.disabled=true;const notice=$("[data-resume-notice]");notice.hidden=false;notice.textContent="Bewaarde bestelling "+resumeOrder.id+". Pakket en factuurgegevens zijn hersteld. Een nieuwe betaalpoging blijft aan deze bestelling gekoppeld.";}
+    const planOptions=$("[data-plan-options]",checkout);
+    plans.forEach(plan=>{
+      const label=document.createElement("label");label.className="plan-option";
+      const radio=document.createElement("input");radio.type="radio";radio.name="planChoice";radio.value=plan.id;radio.checked=plan.id===planSelect.value;radio.required=true;radio.disabled=Boolean(resumeOrder);
+      const copy=document.createElement("span");copy.className="plan-option-copy";
+      const title=document.createElement("strong");title.textContent=plan.interval==="year"?"Per jaar":"Per maand";
+      const price=document.createElement("span");price.className="plan-option-price";price.textContent=money(plan.amountCents,plan.currency);
+      const description=document.createElement("small");description.textContent="Excl. btw · "+(plan.paymentType==="recurring"?"automatische verlenging":"eenmalig vooruit");
+      copy.append(title,price,description);label.append(radio,copy);
+      const monthly=plans.find(item=>item.interval==="month"&&item.paymentType===plan.paymentType&&item.currency===plan.currency&&item.seatLimit===plan.seatLimit&&JSON.stringify(item.moduleIds)===JSON.stringify(plan.moduleIds));
+      if(plan.interval==="year"&&monthly&&monthly.amountCents*12>plan.amountCents){const saving=document.createElement("span");saving.className="plan-saving";saving.textContent="Bespaar "+money(monthly.amountCents*12-plan.amountCents,plan.currency)+" per jaar";copy.append(saving);}
+      radio.addEventListener("change",()=>{if(radio.checked&&!paymentBlocked&&!checkoutBusy){planSelect.value=radio.value;void updatePlan();}});
+      planOptions.append(label);
+    });
+    if(plans.length){planSelect.tabIndex=-1;planSelect.setAttribute("aria-hidden","true");$(".plan-select-fallback",checkout).classList.add("sr-only");}
     const settings=company.settings||{};
     const billing={name:company.name||"",email:settings.invoiceEmail||settings.billingEmail||company.contactEmail||companies.user?.email||"",addressLine:settings.address||"",postalCode:settings.postalCode||"",city:settings.city||"",country:settings.country||"NL",vatId:settings.vatNumber||settings.vatId||"",registrationId:settings.registrationNumber||settings.registrationId||"",...(profile?.billing||{}),...(resumeOrder?.billing||{})};
     ["name","email","addressLine","postalCode","city","country","vatId","registrationId"].forEach(key=>{
@@ -779,11 +806,15 @@
       methodsReady = false; submit.disabled = true;
       const methodsContainer = $("[data-payment-methods]");methodsContainer.replaceChildren();
       text("[data-payment-help]", "Beschikbare betaalmethoden worden opgehaald…");
+      const summaryMethods=$("[data-summary-methods]");summaryMethods?.replaceChildren();
+      const explainer=$("[data-payment-explainer]");if(explainer)explainer.hidden=true;
+      $$("input[name=planChoice]",checkout).forEach(radio=>radio.checked=radio.value===planSelect.value);
       if (!plan) { text("[data-payment-help]", "Kies eerst uw pakket bij de factuurgegevens."); return; }
       const total = planTotal(plan);
       const period = plan.interval === "year" ? "jaar" : "maand";
+      text("[data-summary-includes]",[(Number.isInteger(plan.seatLimit)?"Tot "+plan.seatLimit+" accounts per bedrijfsomgeving":""),(plan.moduleIds?.includes("*")?"Alle 19 modules":"Projectplanning en capaciteit")].filter(Boolean).join(" · "));
       text("[data-summary-plan]", plan.name);text("[data-summary-period]", (plan.paymentType === "recurring" ? "Per " : "Eén ") + period);
-      text("[data-summary-net]", money(plan.amountCents, plan.currency));text("[data-summary-tax]", money(total - plan.amountCents, plan.currency));text("[data-summary-total]", money(total, plan.currency));
+      text("[data-summary-net]", money(plan.amountCents, plan.currency));text("[data-summary-tax]", money(total - plan.amountCents, plan.currency));text("[data-summary-total]", money(total, plan.currency));text("[data-payment-total]", money(total, plan.currency));
       recurringConsent.hidden = plan.paymentType !== "recurring";
       checkout.elements.acceptRecurring.required = plan.paymentType === "recurring";
       checkout.elements.acceptRecurring.checked = false;checkout.elements.acceptTerms.checked=false;
@@ -801,12 +832,29 @@
         if (sequence !== methodRequest) return;
         const methods = Array.isArray(result.methods) ? result.methods.filter(item => /^[a-z][a-z0-9_]{0,40}$/.test(item.id)) : [];
         if (!result.available || !methods.length) {text("[data-payment-help]", "Er is voor deze keuze momenteel geen betaalmethode beschikbaar.");return;}
+        const methodNames={ideal:"iDEAL | Wero",directdebit:"SEPA-incasso",creditcard:"Betaalkaart",paypal:"PayPal",wero:"Wero"};
+        const localLogos=new Set(["ideal","directdebit","creditcard","paypal","wero"]);
+        const methodLogo=(id,name)=>{const image=document.createElement("img");image.className="payment-logo";image.src="/assets/website/payments/"+id+".svg";image.alt=name;image.width=64;image.height=40;image.addEventListener("error",()=>image.hidden=true,{once:true});return image;};
+        function explainSelectedMethod(){
+          const chosen=methods.find(method=>method.id===checkout.elements.method?.value);
+          // Recurring iDEAL is returned only after the backend has checked that
+          // SEPA direct debit is activated for this amount and merchant.
+          const sepa=plan.paymentType==="recurring"&&chosen&&(chosen.recurringMethod==="directdebit"||chosen.id==="ideal");
+          if(explainer)explainer.hidden=!sepa;
+          if(sepa)text("[data-renewal-explanation]","U betaalt nu "+money(total,plan.currency)+" via iDEAL | Wero. Na uw toestemming wordt hetzelfde bedrag per "+period+" automatisch geïncasseerd. Opzeggen kan via Bedrijfsbeheer vóór de volgende verlenging.");
+        }
         methods.forEach((method,index)=>{
           const label=document.createElement("label");label.className="payment-option";
           const radio=document.createElement("input");radio.type="radio";radio.name="method";radio.value=method.id;radio.required=true;
           radio.checked=resumeOrder?.method&&methods.some(m=>m.id===resumeOrder.method)?method.id===resumeOrder.method:index===0;
-          const name=document.createElement("span");name.textContent=method.name||method.id;label.append(radio,name);methodsContainer.append(label);
+          const copy=document.createElement("span");copy.className="payment-option-copy";
+          const name=document.createElement("strong");name.id="payment-method-name-"+method.id;name.textContent=methodNames[method.id]||method.name||method.id;copy.append(name);radio.setAttribute("aria-labelledby",name.id);
+          const detail=document.createElement("small");detail.id="payment-method-help-"+method.id;detail.textContent=method.id==="ideal"?"Eerste betaling via uw eigen bank":method.id==="creditcard"?"Betalen met uw betaalkaart":"Veilig bevestigen bij Mollie";copy.append(detail);radio.setAttribute("aria-describedby",detail.id);
+          label.append(radio,copy);if(localLogos.has(method.id)){const logo=methodLogo(method.id,name.textContent);logo.alt="";label.append(logo);}methodsContainer.append(label);
+          radio.addEventListener("change",explainSelectedMethod);
+          if(summaryMethods){const badge=document.createElement("span");badge.className="summary-method-badge";if(localLogos.has(method.id))badge.append(methodLogo(method.id,name.textContent));else badge.textContent=name.textContent;summaryMethods.append(badge);}
         });
+        explainSelectedMethod();
         methodsReady=true;submit.disabled=false;
         text("[data-payment-help]",catalog.mode==="test"?"U doorloopt de testomgeving van de betaalprovider.":"U gaat voor de betaling verder via Mollie.");
       }catch(error){if(sequence===methodRequest)text("[data-payment-help]",errorMessage(error));}

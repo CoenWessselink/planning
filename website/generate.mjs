@@ -20,7 +20,7 @@ const demoOrigin = origin(process.env.CWS_DEMO_URL || "");
 const indexable = process.env.CWS_PUBLIC_INDEXING === "true" && Boolean(publicOrigin);
 const configuredVideoDate = String(process.env.CWS_VIDEO_UPLOAD_DATE || "").trim();
 if (configuredVideoDate && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(configuredVideoDate) || !Number.isFinite(Date.parse(configuredVideoDate)))) throw new Error("CWS_VIDEO_UPLOAD_DATE must be the actual publication timestamp in ISO 8601 format.");
-const config = { publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "design", videoDuration: 40 };
+const config = { publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: 40 };
 const html = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const safeJSON = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 const byPath = new Map(pages.map(page => [page.path, page]));
@@ -76,14 +76,14 @@ for (const page of pages) {
     '<meta name="twitter:description" content="' + html(page.description) + '">'
   ];
   if (canonical && !page.private) {
-    const imageURL = publicOrigin + "/assets/website/hero_3d-1200.webp";
-    const imageAlt = "CWS Planning: illustratie van een werkplaats met verbonden digitale planningen";
+    const imageURL = publicOrigin + "/assets/website/photos/planning-site.webp";
+    const imageAlt = "CWS Planning: sfeerbeeld van een bouwproject in uitvoering";
     meta.push('<link rel="canonical" href="' + html(canonical) + '">');
     meta.push('<meta property="og:url" content="' + html(canonical) + '">');
     meta.push('<meta property="og:image" content="' + html(imageURL) + '">');
     meta.push('<meta property="og:image:type" content="image/webp">');
-    meta.push('<meta property="og:image:width" content="1200">');
-    meta.push('<meta property="og:image:height" content="675">');
+    meta.push('<meta property="og:image:width" content="1600">');
+    meta.push('<meta property="og:image:height" content="1200">');
     meta.push('<meta property="og:image:alt" content="' + imageAlt + '">');
     meta.push('<meta name="twitter:image" content="' + html(imageURL) + '">');
     meta.push('<meta name="twitter:image:alt" content="' + imageAlt + '">');
@@ -95,7 +95,7 @@ for (const page of pages) {
     if (crumbs.length) graph.push({"@type":"BreadcrumbList","@id":canonical + "#breadcrumb",itemListElement:crumbs.map((crumb, index) => ({"@type":"ListItem",position:index + 1,name:crumb.label,item:publicOrigin + crumb.path}))});
     // Do not fabricate a publication date or ratings to obtain video/app rich
     // results. Video markup is emitted only with a real supplied upload date.
-    if (page.path === "/demo/" && configuredVideoDate) graph.push({"@type":"VideoObject",name:"CWS Planning ontwerpdemonstratie",description:"Ontwerpdemonstratie met fictieve voorbeeldgegevens. Bedrijfskeuze, projectplanning, taken verschuiven en de gevolgen voor de capaciteit.",thumbnailUrl:publicOrigin + "/assets/website/video-poster.jpg",contentUrl:publicOrigin + "/assets/website/product-demo.mp4",uploadDate:configuredVideoDate,duration:"PT40S",inLanguage:"nl-NL",isFamilyFriendly:true});
+    if (page.path === "/demo/" && configuredVideoDate) graph.push({"@type":"VideoObject",name:"CWS Planning in 40 seconden",description:"Korte productintroductie met geluid, branchefotografie en de CWS-demo met fictieve voorbeeldgegevens. Projecten, taken, afhankelijkheden en capaciteit.",thumbnailUrl:publicOrigin + "/assets/website/product-demo-poster.webp?v=20261203-media",contentUrl:publicOrigin + "/assets/website/product-demo.mp4?v=20261203-media",uploadDate:configuredVideoDate,duration:"PT40S",inLanguage:"nl-NL",isFamilyFriendly:true});
     meta.push('<script type="application/ld+json">' + safeJSON({"@context":"https://schema.org","@graph":graph}) + "</script>");
   }
   if ((content.match(/<!--CWS_META-->/g) || []).length !== 1 || (content.match(/<!--CWS_CONFIG-->/g) || []).length !== 1) throw new Error("Metadata/config anchor missing or duplicated: " + page.file);
@@ -104,7 +104,7 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-legal-seo");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-media-checkout");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   const target = path.join(out, page.file);
   await mkdir(path.dirname(target), { recursive:true });

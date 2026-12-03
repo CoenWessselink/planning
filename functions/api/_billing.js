@@ -163,7 +163,7 @@ export async function paymentMethods(db, env, planId, country='NL') {
   if(view.paymentType==='recurring'){
     const recurring=await mollie(env,'methods?'+new URLSearchParams({sequenceType:'recurring','amount[value]':money(view.totalCents),'amount[currency]':view.currency}));
     const enabled=new Set((recurring?._embedded?.methods||[]).map(m=>m.id));
-    methods=methods.filter(m=>m.id==='ideal'?enabled.has('directdebit'):m.id==='creditcard'||m.id==='paypal'?enabled.has(m.id):false);
+    methods=methods.filter(m=>m.id==='ideal'?enabled.has('directdebit'):m.id==='creditcard'||m.id==='paypal'?enabled.has(m.id):false).map(m=>({...m,recurringMethod:m.id==='ideal'?'directdebit':m.id}));
   }
   return {ok:true,available:methods.length>0,mode:runtime.mode,methods,reason:methods.length?null:'Er is momenteel geen passende betaalmethode beschikbaar.'};
 }

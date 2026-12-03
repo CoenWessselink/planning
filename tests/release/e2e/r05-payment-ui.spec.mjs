@@ -147,7 +147,7 @@ test('R05 payment contract: annual and monthly one-off choices show their actual
   await expect(page.locator('[data-summary-note]')).toHaveText('U betaalt eenmalig voor één jaar. Er volgt geen automatische verlenging.');
   await expect(recurring(page)).toBeHidden();
   await expect(page.locator('input[name=method][value=wero]')).toBeChecked();
-  await page.getByRole('combobox',{name:'Pakket',exact:true}).selectOption('month-oneoff');
+  await page.locator('[name=planChoice][value=month-oneoff]').check();
   await expect(page.locator('input[name=method][value=creditcard]')).toBeChecked();
   await expect(page.locator('input[name=method][value=wero]')).toHaveCount(0);
   await expect(page.locator('[data-summary-period]')).toHaveText('Eén maand');
@@ -169,11 +169,11 @@ test('R05 payment contract: stale or unavailable payment methods cannot enable t
   }});
   await page.goto('/betalen/');
   await expect(submit(page)).toBeEnabled();
-  const plan=page.getByRole('combobox',{name:'Pakket',exact:true});
-  await plan.selectOption('year-oneoff');
+  const choosePlan=value=>page.locator(`[name=planChoice][value="${value}"]`).check();
+  await choosePlan('year-oneoff');
   await expect.poll(()=>Boolean(releaseYear)).toBe(true);
   await expect(submit(page)).toBeDisabled();
-  await plan.selectOption('month-oneoff');
+  await choosePlan('month-oneoff');
   await expect(page.locator('input[name=method][value=creditcard]')).toBeChecked();
   const staleResponse=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/billing/methods'&&new URL(response.url()).searchParams.get('planId')==='year-oneoff');
   releaseYear();
@@ -182,7 +182,7 @@ test('R05 payment contract: stale or unavailable payment methods cannot enable t
   await expect(page.locator('input[name=method][value=wero]')).toHaveCount(0);
   await expect(page.locator('[data-summary-plan]')).toHaveText('Losse maand');
   unavailable=true;
-  await plan.selectOption('month-recurring');
+  await choosePlan('month-recurring');
   await expect(page.getByRole('combobox',{name:'Land *',exact:true})).toHaveValue('NL');
   await expect(page.locator('[name="billing-country"] option:not(:disabled)')).toHaveText(['Nederland']);
   await expect(page.locator('[data-payment-help]')).toHaveText('Er is voor deze keuze momenteel geen betaalmethode beschikbaar.');
