@@ -3,10 +3,11 @@ import { DEFAULT_STATE_JSON } from '../../../functions/api/_shared.js';
 import fs from 'node:fs/promises';
 
 const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:'http://127.0.0.1:8788'};
-async function seed(request,{own=false}={}){
+async function seed(request,{own=false,portalInvites=[]}={}){
   const response=await request.get('/api/state?payload=raw-state',{headers:{...headers,'X-CWS-State-Response':'raw-state'}});
   expect(response.ok()).toBe(true);
   const version=Number(response.headers()['x-cws-version']), st=JSON.parse(DEFAULT_STATE_JSON);
+  st.portalInvites=structuredClone(portalInvites);
   st.ui.week={year:2026,week:49};st.ui.departmentPlanningDate='2026-12-01';
   st.settings.tables.departments=[{id:'QA',name:'QA',active:true}];st.departments={order:['QA'],byId:{QA:{id:'QA',name:'QA',active:true}}};
   st.projects.order=['OTHER-A','OTHER-B'];
@@ -16,7 +17,7 @@ async function seed(request,{own=false}={}){
   st.planningAssignments=st.resources.order.map((id,i)=>({id:'OTHER-TASK-'+i,projectId:i===19?'OTHER-B':'OTHER-A',title:'Taak '+(i+1),date:'2026-12-01',startTime:'08:30',endTime:'10:30',hours:2,departmentId:'QA',employeeIds:[id],source:'manual',hoursSource:'manual-assignment',status:i===19?'gereed':'gepland'}));
   st.allocations.byWeek={'2026-W49':[{id:'AL1',projectId:'OTHER-A',resId:'QA-1',hours:2}],'2026-W50':[{id:'AL2',projectId:'OTHER-B',resId:'QA-2',hours:3}],'2026-W49@A':[{id:'ALA',projectId:'OTHER-A',resId:'QA-1',hours:7}],'2026-W49@B':[{id:'ALB',projectId:'OTHER-A',resId:'QA-1',hours:11}]};
   st.transport={vehicles:[{id:'V1',name:'Wagen 1'}],drivers:[{id:'D1',name:'Chauffeur 1'}],locations:[],trips:[{id:'TR1',date:'2026-12-01',start:'08:00',end:'10:00',projectId:'OTHER-A',vehicleId:'V1',driverId:'D1',minutes:60,status:'Gepland'},{id:'TR2',date:'2026-12-01',start:'09:30',end:'10:30',projectId:'OTHER-B',vehicleId:'V1',driverId:'D1',minutes:60,status:'Gepland'},{id:'TR3',date:'2026-12-02',start:'09:30',end:'10:30',projectId:'OTHER-B',vehicleId:'V1',driverId:'D1',minutes:60,status:'Gepland'}]};
-  const saved=await request.put('/api/state',{headers:{...headers,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(version)},data:{baseVersion:version,state:st}});
+  const saved=await request.put('/api/state',{headers:{...headers,Origin:new URL(response.url()).origin,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(version)},data:{baseVersion:version,state:st}});
   expect(saved.ok()).toBe(true);
 }
 async function open(page,app){
@@ -186,12 +187,16 @@ test('R02 scoped save conflict merges permitted work over a newer project withou
   expect(await page.evaluate(()=>CWS.getCurrentUser().role)).toBe('afdelingsplanner');
 });
 
-test('R02 legacy invitation note records name and department and truthfully remains unsent',async({page})=>{
+test('R02 historical invitation note preserves name, department and unsent status through reload and revocation',async({page,request})=>{
+  const historical={id:'r02-historical-invitation',name:'Nieuwe medewerker',email:'invited@example.test',departmentId:'QA',role:'viewer',invitedAt:'2026-12-01T10:00:00.000Z',expiresAt:'2026-12-15T10:00:00.000Z',status:'registered_not_sent',sentAt:null,tokenHash:'a'.repeat(64)};
+  await seed(request,{portalInvites:[historical]});
   const mailRequests=[];page.on('request',request=>{if(/\/api\/(mail|invite)/.test(new URL(request.url()).pathname))mailRequests.push(request.url());});
-  const frame=await open(page,'rollenrechten');await frame.locator('[data-roles-tab="invites"]').click();await frame.locator('[data-invitation-notes] summary').click();await frame.getByRole('button',{name:'Uitnodigingsnotitie maken',exact:true}).click();
-  await frame.locator('[data-field="name"]').fill('Nieuwe medewerker');await frame.locator('[data-field="email"]').fill('invited@example.test');await frame.locator('[data-field="departmentId"]').selectOption('QA');
-  await frame.getByRole('button',{name:'Uitnodiging registreren',exact:true}).click();
-  await expect(frame.locator('.cws-modal-body')).toContainText('nog niet verzonden');
-  await expect(frame.locator('[data-invitation-message]')).toHaveValue(/Nieuwe medewerker/);
-  const invite=await page.evaluate(()=>CWS.getState().portalInvites.at(-1));expect(invite.name).toBe('Nieuwe medewerker');expect(invite.departmentId).toBe('QA');expect(invite.status).toBe('registered_not_sent');expect(invite.sentAt).toBeNull();expect(invite.token).toBeUndefined();expect(invite.tokenHash).toHaveLength(64);expect(mailRequests).toEqual([]);
+  const frame=await open(page,'rollenrechten');await expect(frame.locator('[data-company-users]')).toHaveText('Medewerker uitnodigen');await expect(frame.locator('[data-new-invite]')).toHaveCount(0);
+  await frame.locator('[data-roles-tab="invites"]').click();await frame.locator('[data-invitation-notes] summary').click();await expect(frame.locator('[data-role-panel="invites"]')).toContainText('invited@example.test');await expect(frame.locator('[data-role-panel="invites"]')).toContainText('Geregistreerd; niet verzonden');
+  expect(await page.evaluate(()=>CWS.getState().portalInvites.at(-1))).toMatchObject(historical);
+  expect(await page.evaluate(()=>CWS.persistNow('r02-historical-invitation-preserve'))).toBe(true);
+  await page.reload({waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await page.evaluate(()=>CWS.getState().portalInvites.at(-1))).toMatchObject(historical);
+  await frame.locator('[data-roles-tab="invites"]').click();await frame.locator('[data-invitation-notes] summary').click();await frame.locator('[data-revoke-invite]').click();expect(await page.evaluate(()=>CWS.persistNow('r02-historical-invitation-revoke'))).toBe(true);
+  await page.reload({waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await frame.locator('[data-roles-tab="invites"]').click();await frame.locator('[data-invitation-notes] summary').click();await expect(frame.locator('[data-role-panel="invites"]')).toContainText('Ingetrokken');
+  const stored=await request.get('/api/state?payload=raw-state',{headers});expect(stored.ok()).toBe(true);const invite=(await stored.json()).portalInvites.at(-1);expect(invite).toMatchObject(historical);expect(invite.revokedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);expect(invite.token).toBeUndefined();expect(mailRequests).toEqual([]);
 });

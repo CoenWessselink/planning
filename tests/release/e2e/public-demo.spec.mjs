@@ -85,13 +85,46 @@ test('mobile chooser and tour fit the viewport; unavailable session never boots 
   const missing=await browser.newContext();const noSession=await missing.newPage();await noSession.goto(origin+'/app/');await expect(noSession.locator('.demo-expired')).toBeVisible();await expect(noSession.locator('body')).not.toHaveAttribute('data-cws-ready','true');expect(await noSession.evaluate(()=>window.CWS?.storageStatus?.stateSource)).not.toBe('demo');await missing.close();
 });
 
-test('all nineteen demo modules load without script errors or production API traffic',async({browser},testInfo)=>{
-  const {context,page}=await visitor(browser,'demo-modules-'+testInfo.workerIndex),errors=[];
+test('only the four released demo modules open through navigation or direct hashes without script errors or production API traffic',async({browser},testInfo)=>{
+  const {context,page}=await visitor(browser,'demo-modules-'+testInfo.workerIndex,{viewport:{width:1680,height:1000}}),errors=[],moduleDocuments=[];
   page.on('pageerror',error=>errors.push(String(error)));
-  await choose(page,'staalbouwer');
-  const modules=['dashboard','projecten','gantt','capaciteit','afdelingsplanning','werkvoorraad','resources','conflicten','mijnwerk','rollenrechten','projectoverzicht','planbord','rapporten','importexport','instellingen','audit','preflight','projectplanning','transport'];
-  for(const name of modules){const frame=await module(page,name);await expect(frame.locator('body')).not.toBeEmpty();await expect(frame.locator('body')).not.toContainText('Opstarten is niet voltooid');if(['rollenrechten','importexport','instellingen','audit','preflight'].includes(name))await expect(frame.locator('.demo-feature-note')).toBeVisible();}
-  expect(errors).toEqual([]);expect(apiHits.filter(hit=>!hit.path.startsWith('/api/demo/'))).toEqual([]);await context.close();
+  page.on('request',request=>{const pathname=new URL(request.url()).pathname;if(request.resourceType()==='document'&&pathname.startsWith('/layers/'))moduleDocuments.push(pathname);});
+  const released=['projecten','gantt','capaciteit','instellingen'];
+  const unreleased=['dashboard','afdelingsplanning','werkvoorraad','resources','conflicten','mijnwerk','rollenrechten','projectoverzicht','planbord','rapporten','importexport','audit','preflight','projectplanning','transport'];
+  try{
+    await choose(page,'staalbouwer');
+    await expect(page.locator('[data-top-app]:visible')).toHaveCount(released.length);
+    expect(await page.locator('[data-top-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.topApp))).toEqual(released);
+    for(const name of released){
+      await page.locator('#openApps').click();
+      await expect(page.locator('#appsGrid [data-app-id]:visible')).toHaveCount(released.length);
+      expect(await page.locator('#appsGrid [data-app-id]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.appId))).toEqual(released);
+      await page.locator(`#appsGrid [data-app-id="${name}"]`).click();
+      await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',name);
+      const frame=page.frameLocator('#appFrame');
+      await expect(frame.locator('body')).not.toBeEmpty();
+      await expect(frame.locator('body')).not.toContainText('Opstarten is niet voltooid');
+      if(name==='instellingen')await expect(frame.locator('.demo-feature-note')).toBeVisible();
+    }
+    const settingsFrame=await page.locator('#appFrame').getAttribute('src');
+    for(const name of unreleased){
+      expect(await page.evaluate(name=>{Router.loadApp(name);return {allowed:CWSCompany.moduleAllowed(name),active:Router.getActiveApp()};},name)).toEqual({allowed:false,active:'instellingen'});
+      await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','instellingen');
+      await expect(page.locator('#appFrame')).toHaveAttribute('src',settingsFrame);
+    }
+    // Hashes are read at boot. Reload each bookmark so this tests the actual
+    // entry route rather than an unchanged frame after a hash-only navigation.
+    for(const name of [...released,...unreleased]){
+      await page.goto(origin+'/app/#'+name);
+      await page.reload();
+      await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+      await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',released.includes(name)?name:'projecten');
+      await expect(page.locator('#cwsDemoBar')).toBeVisible();
+    }
+    const releasedDocuments=['/layers/laag3_projecten.html','/layers/laag4_gantt.html','/layers/laag5_capaciteit.html','/layers/laag10_instellingen.html'];
+    expect(moduleDocuments.filter(document=>!releasedDocuments.includes(document))).toEqual([]);
+    expect(errors).toEqual([]);expect(apiHits.filter(hit=>!hit.path.startsWith('/api/demo/'))).toEqual([]);
+  }finally{await context.close();}
 });
 
 test('branch discovery supports searching, groups and a validated preselection without opening it',async({browser},testInfo)=>{
