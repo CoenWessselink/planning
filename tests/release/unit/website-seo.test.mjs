@@ -125,7 +125,7 @@ test('all eleven branch pages are discoverable and their previews describe the a
 test('locale-ready branch pages keep fixture names intact and load one interface asset version', async t => {
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
-  const version = '20261203-branches-languages';
+  const version = '20261203-visible-order';
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {

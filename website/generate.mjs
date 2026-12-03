@@ -134,7 +134,7 @@ for (const page of pages) {
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');
   content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-visible-order");
-  content = content.replace(/\/assets\/website\/(site|locale-catalog)\.js\?v=[^"']+/g, "/assets/website/$1.js?v=20261203-visible-order");
+  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261203-visible-order");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   const target = path.join(out, page.file);
   await mkdir(path.dirname(target), { recursive:true });
