@@ -117,8 +117,10 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
   const scripts = fs.readdirSync(path.join(root, "scripts")).sort();
   assert.deepEqual(scripts, [
     "build-demo.mjs",
+    "build-legal-documents.py",
     "build-release.mjs",
     "build-static.mjs",
+    "build-website-fonts.py",
     "build-website.mjs",
     "clean.mjs",
     "deploy-release.mjs",
