@@ -14,6 +14,13 @@
   const validPlanId = value => typeof value === "string" && /^[a-z0-9][a-z0-9-]{1,63}$/.test(value);
   const requestedPlan = new URLSearchParams(location.search).get("plan");
   const signupPath = "/beheer/?" + new URLSearchParams({start:"1",...(validPlanId(requestedPlan)?{plan:requestedPlan}:{})});
+  // Ordering is navigation only. The existing portal verifies the customer and
+  // company before checkout; no payment is created by a header or cart link.
+  $$('[data-order-link],[data-order-summary-link]').forEach(link => { link.href = appLink(signupPath); });
+  if (/^\/betalen(?:\/status)?\/?$/.test(location.pathname)) {
+    const login = $('.checkout-nav-actions .login-link');
+    if (login) login.href = CWSUI.url((publicOrigin || location.origin) + '/inloggen/?' + new URLSearchParams({next:location.pathname + location.search}));
+  }
   if (/^\/aanmelden\/?$/.test(location.pathname)) {
     // Carry only the validated package selection into the owned app route.
     // Other incoming query parameters never become part of the destination.
@@ -45,7 +52,11 @@
   const text = (selector, value, root = document) => { const element = $(selector, root); if (element) CWSUI.setText(element, value); };
   const planName = plan => ["CWS Planning maandelijks","CWS Planning jaarlijks"].includes(plan?.name) ? _t(plan.name) : plan?.name || "";
   const languageHost = document.createElement("div");languageHost.className="language-switcher";
-  ($(".nav-actions")||$(".checkout-header .nav-shell")||$(".site-header .nav-shell"))?.append(languageHost);
+  ($(".site-header .nav-shell")||$(".nav-actions"))?.append(languageHost);
+  const siteHeader = $('.site-header');
+  if (siteHeader && typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => document.documentElement.style.setProperty('--site-header-offset', Math.ceil(siteHeader.getBoundingClientRect().height) + 'px')).observe(siteHeader);
+  }
   L.mountSelector(languageHost,{beforeChange:()=>{
     if($("#checkout-form"))return true;
     const form=$$("form").find(form=>$$("input,textarea,select",form).some(control=>{
@@ -109,6 +120,8 @@
       $$("input,select,textarea,button", form).forEach(control => { control.disabled = true; });
       form.setAttribute("aria-disabled", "true");
       $("[data-checkout-content]").hidden = true;
+      const summaryLink = $('[data-order-summary-link]');
+      if (summaryLink) summaryLink.href = appLink(signupPath);
       const notice = $("[data-checkout-message]");
       notice.hidden = false;
       notice.setAttribute("role", "alert");
@@ -727,6 +740,8 @@
       message.hidden = true;
       const handoff = $("[data-checkout-handoff]"); handoff.hidden = false;
       $("a.button", handoff).href = appLink("/betalen/" + location.search);
+      const summaryLink = $('[data-order-summary-link]');
+      if (summaryLink) summaryLink.href = appLink('/betalen/' + location.search);
       return;
     }
     if(resumeOrderId&&!/^[a-zA-Z0-9_-]{1,160}$/.test(resumeOrderId)) {CWSUI.setText(messageText, () => _t("De bestellingsverwijzing is niet geldig. Open de bestelling vanuit uw abonnementsoverzicht."));return;}
@@ -804,6 +819,8 @@
       const help=document.createElement('p');help.id='business-registration-help';help.className='field-hint';CWSUI.setText(help, () => _t('Alleen zakelijke afnemers. Vul uw KvK-nummer van acht cijfers in. Voor een organisatie zonder KvK-nummer kunt u contact opnemen.'));registration.after(help);
     }
     content.hidden = false;
+    const summaryLink = $('[data-order-summary-link]');
+    if (summaryLink) summaryLink.href = '#bestelling';
     if (catalog.mode === "test") CWSUI.setText(messageText, () => _t("Testbetaling: deze route controleert de betaalafhandeling en activeert geen live abonnement."));
     else message.hidden = true;
     text("[data-checkout-company]",() => company.name||_t("Uw bedrijfsomgeving"));

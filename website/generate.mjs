@@ -24,6 +24,9 @@ if (configuredVideoDate && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z
 const config = { publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: 40, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
 const html = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const safeJSON = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+const cartIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h2l2.4 12h11.2l2-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>';
+const orderLink = (label = "Bestellen", classes = "button small-button") => '<a class="' + classes + ' order-link" href="' + html(appOrigin + '/beheer/?start=1') + '" data-order-link>' + cartIcon + '<span data-cws-i18n="' + html(label) + '">' + html(label) + '</span></a>';
+const loginLink = '<a class="login-link" href="/inloggen/" data-cws-i18n="Inloggen">Inloggen</a>';
 const byPath = new Map(pages.map(page => [page.path, page]));
 if (byPath.size !== pages.length) throw new Error("Duplicate website routes are not allowed.");
 if (new Set(pages.map(page => page.file)).size !== pages.length) throw new Error("Duplicate website output files are not allowed.");
@@ -49,6 +52,23 @@ await mkdir(out, { recursive:true });
 for (const page of pages) {
   if (!/^\/(?:[a-z0-9-]+\/)*$/.test(page.path) || !page.file.endsWith("index.html") || page.file.includes("..")) throw new Error("Invalid website route: " + page.path);
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
+  // Share the customer entry points across every generated public page.
+  // Both links remain usable before scripts load.
+  content = content.replace(/<div class="nav-actions">.*?<\/div>/s, () => '<div class="nav-actions">' + loginLink + orderLink() + '</div>');
+  if (page.path === '/betalen/' || page.path === '/betalen/status/') {
+    const statusPage = page.path === '/betalen/status/';
+    const destination = statusPage ? '#betaalstatus' : appOrigin + '/beheer/?start=1';
+    content = content.replace(/(<a class="checkout-support"[^>]*>.*?<\/a>)/s, '$1<div class="nav-actions checkout-nav-actions">' + loginLink + '<a class="button small-button order-link" href="' + html(destination) + '" ' + (statusPage ? 'data-order-status-link' : 'data-order-summary-link') + '>' + cartIcon + '<span data-cws-i18n="Uw bestelling">Uw bestelling</span></a></div>');
+    content = statusPage
+      ? content.replace('<div class="status-panel"', '<div id="betaalstatus" class="status-panel" tabindex="-1"')
+      : content.replace('<aside class="checkout-summary"', '<aside id="bestelling" class="checkout-summary" tabindex="-1"');
+  }
+  // Main purchase calls to action use the established account/checkout handoff;
+  // informational signup links remain in the footer.
+  content = content.replace(/<a class="button [^"]*" href="\/aanmelden\/"[^>]*>.*?<\/a>/gs, () => orderLink('Direct bestellen', 'button'));
+  if (page.path === '/' || page.path === '/demo/') {
+    content = content.replace(/<div class="actions">(.*?)<\/div>/s, (_, actions) => '<div class="actions purchase-actions">' + orderLink('Direct bestellen', 'button') + actions.replace('class="button "', 'class="button ' + (page.path === '/' ? 'ghost' : 'secondary') + '"') + '</div>');
+  }
   // The manifest owns page metadata: template copy cannot silently drift from
   // the title, social preview and sitemap used by a release.
   for (const [pattern, replacement, name] of [
@@ -113,7 +133,8 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-branches-languages");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-visible-order");
+  content = content.replace(/\/assets\/website\/(site|locale-catalog)\.js\?v=[^"']+/g, "/assets/website/$1.js?v=20261203-visible-order");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   const target = path.join(out, page.file);
   await mkdir(path.dirname(target), { recursive:true });
