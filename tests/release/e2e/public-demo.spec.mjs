@@ -3,11 +3,12 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {DEMO_SECTORS,isDemoSector} from '../../../demo/functions/_demo_core.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../..');
 const injections='<link rel="stylesheet" href="/css/demo.css"><script src="/js/demo/config.js"></script><script src="/js/demo/fixtures.js"></script><script src="/js/demo/runtime.js"></script>';
 const sessions=new Map(),apiHits=[];let server,origin;
-const payload=id=>({ok:true,session:{id,selectedSector:sessions.get(id)||null,expiresAt:new Date(Date.now()+3600000).toISOString()},sectors:[{id:'staalbouwer',name:'Staalbouwer'},{id:'aannemer',name:'Aannemer'},{id:'projectontwikkelaar',name:'Projectontwikkelaar'}]});
+const payload=id=>({ok:true,session:{id,selectedSector:sessions.get(id)||null,expiresAt:new Date(Date.now()+3600000).toISOString()},sectors:DEMO_SECTORS});
 test.beforeAll(async()=>{
   server=createServer(async(req,res)=>{
     try{
@@ -17,7 +18,7 @@ test.beforeAll(async()=>{
       if(pathname.startsWith('/api/')){
         apiHits.push({path:pathname,method:req.method,id});
         if(pathname==='/api/demo/session')return id?json(payload(id)):json({ok:false,error:'Demotoegang ontbreekt.'},401);
-        if(pathname==='/api/demo/sector'&&req.method==='POST'&&id){let raw='';for await(const chunk of req)raw+=chunk;const {sector}=JSON.parse(raw);if(!['staalbouwer','aannemer','projectontwikkelaar'].includes(sector))return json({ok:false},400);sessions.set(id,sector);return json(payload(id));}
+        if(pathname==='/api/demo/sector'&&req.method==='POST'&&id){let raw='';for await(const chunk of req)raw+=chunk;const {sector}=JSON.parse(raw);if(!isDemoSector(sector))return json({ok:false},400);sessions.set(id,sector);return json(payload(id));}
         return json({ok:false,error:'Niet beschikbaar'},404);
       }
       if(pathname==='/js/demo/config.js'){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end('window.CWS_DEMO_CONFIG=Object.freeze({build:"cws-public-demo-v1",websiteUrl:"https://website.example.test/",signupUrl:"https://app.example.test/aanmelden/"});');}
@@ -72,13 +73,13 @@ test('the separate demo never offers Cloudflare account logout',async({browser},
   await page.setViewportSize({width:390,height:844});await expect(page.locator('#logoutButton')).toBeHidden();
   await expect(page.getByRole('button',{name:'Andere demo kiezen',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Andere demo kiezen',exact:true}).click();
-  await expect(page.locator('[data-demo-sector]')).toHaveCount(3);expect(accessRequests).toEqual([]);
+  await expect(page.locator('[data-demo-sector]')).toHaveCount(11);expect(accessRequests).toEqual([]);
   await context.close();
 });
 
 test('mobile chooser and tour fit the viewport; unavailable session never boots a local company',async({browser},testInfo)=>{
   const {context,page}=await visitor(browser,'demo-mobile-'+testInfo.workerIndex,{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  await page.goto(origin+'/keuze/');await expect(page.locator('[data-demo-sector]')).toHaveCount(3);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:testInfo.outputPath('demo-keuze-mobile.png'),fullPage:true});
+  await page.goto(origin+'/keuze/');await expect(page.locator('[data-demo-sector]')).toHaveCount(11);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:testInfo.outputPath('demo-keuze-mobile.png'),fullPage:true});
   await page.locator('[data-demo-sector="projectontwikkelaar"]').click();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await page.getByRole('button',{name:'Rondleiding',exact:true}).click();await expect(page.locator('#demoTour')).toContainText('Verplaats een taak');await page.getByRole('button',{name:'Volgende',exact:true}).click();await expect(page.locator('#demoTour')).toContainText('Bekijk wat er verandert');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:testInfo.outputPath('demo-capaciteit-mobile.png'),fullPage:true});await context.close();
   const missing=await browser.newContext();const noSession=await missing.newPage();await noSession.goto(origin+'/app/');await expect(noSession.locator('.demo-expired')).toBeVisible();await expect(noSession.locator('body')).not.toHaveAttribute('data-cws-ready','true');expect(await noSession.evaluate(()=>window.CWS?.storageStatus?.stateSource)).not.toBe('demo');await missing.close();
@@ -91,4 +92,83 @@ test('all nineteen demo modules load without script errors or production API tra
   const modules=['dashboard','projecten','gantt','capaciteit','afdelingsplanning','werkvoorraad','resources','conflicten','mijnwerk','rollenrechten','projectoverzicht','planbord','rapporten','importexport','instellingen','audit','preflight','projectplanning','transport'];
   for(const name of modules){const frame=await module(page,name);await expect(frame.locator('body')).not.toBeEmpty();await expect(frame.locator('body')).not.toContainText('Opstarten is niet voltooid');if(['rollenrechten','importexport','instellingen','audit','preflight'].includes(name))await expect(frame.locator('.demo-feature-note')).toBeVisible();}
   expect(errors).toEqual([]);expect(apiHits.filter(hit=>!hit.path.startsWith('/api/demo/'))).toEqual([]);await context.close();
+});
+
+test('branch discovery supports searching, groups and a validated preselection without opening it',async({browser},testInfo)=>{
+  const {context,page}=await visitor(browser,'demo-discovery-'+testInfo.workerIndex);
+  try{
+    await page.goto(origin+'/keuze/?sector=installateur&lang=en');
+    await expect(page.locator('[data-demo-sector]')).toHaveCount(11);
+    await expect(page.locator('[data-demo-card]').first()).toHaveAttribute('data-demo-card','installateur');
+    await expect(page.locator('#demoChoiceHint')).toContainText('Installatiebedrijf');
+    expect(await page.evaluate(()=>CWSDemo.getSector())).toBeNull();
+    await page.getByLabel('Zoek je branche of werkzaamheden').fill('interieur');
+    await expect(page.locator('[data-demo-card]:visible')).toHaveCount(1);
+    await expect(page.locator('[data-demo-card="interieurbouwer"]')).toBeVisible();
+    await expect(page.locator('#demoResultsStatus')).toHaveText('1 van 11 branches');
+    await page.getByLabel('Zoek je branche of werkzaamheden').fill('');
+    await page.getByRole('button',{name:'Productie & montage',exact:true}).click();
+    await expect(page.locator('[data-demo-card]:visible')).toHaveCount(4);
+    await page.getByLabel('Zoek je branche of werkzaamheden').fill('qwerty-geen-branche');
+    await expect(page.locator('#demoNoResults')).toBeVisible();
+    await page.getByLabel('Zoek je branche of werkzaamheden').fill('');
+    await page.getByRole('button',{name:'Alle branches',exact:true}).click();
+    await page.locator('[data-demo-sector="installateur"]').click();
+    await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+    expect(new URL(page.url()).searchParams.get('lang')).toBe('en');
+    expect(await page.evaluate(()=>CWSDemo.getSector())).toBe('installateur');
+    await page.getByRole('button',{name:'Andere demo kiezen',exact:true}).click();
+    expect(new URL(page.url()).searchParams.get('lang')).toBe('en');
+    await expect(page.locator('[data-demo-card]').first()).toHaveAttribute('data-demo-card','installateur');
+    await page.goto(origin+'/keuze/?sector=constructor');
+    await expect(page.locator('[data-demo-sector]')).toHaveCount(11);
+    await expect(page.locator('#demoChoiceHint')).toBeHidden();
+    await expect(page.locator('[data-demo-card][data-recommended="true"]')).toHaveCount(0);
+    await page.screenshot({path:testInfo.outputPath('eleven-demo-branches-desktop.png'),fullPage:true});
+  }finally{await context.close();}
+});
+
+test('each added branch opens its own projects, phases and relevant tour',async({browser},testInfo)=>{
+  test.setTimeout(90000);
+  const {context,page}=await visitor(browser,'demo-branches-'+testInfo.workerIndex),errors=[];
+  page.on('pageerror',error=>errors.push(String(error)));
+  const examples=[
+    ['installateur','IN','Renovatie techniekruimte','Kabelwegen en aansluitingen monteren'],
+    ['machinebouwer','MB','Ombouw verpakkingsmachine','Machine en modules assembleren'],
+    ['interieurbouwer','IB','Balie en maatwerkkasten','Inmeten en tekenwerk uitwerken'],
+    ['prefab','PF','Prefab dakdelen uitbreiding','Elementen per bouwdeel produceren'],
+    ['dak-gevel','DG','Dakrenovatie werkplaats','Dakvlakken monteren en afwerken'],
+    ['infra','GW','Riolering bedrijventerrein','Riolering per werkvak aanbrengen'],
+    ['engineering','EN','Tekenwerk installatieframe','Tekenwerk uitwerken'],
+    ['onderhoud','OH','Onderhoud bedrijfspand West','Werkzaamheden per ruimte uitvoeren']
+  ];
+  try{
+    for(const [id,prefix,project,task] of examples){
+      await choose(page,id);
+      expect(await page.evaluate(id=>CWS.getState().projects.byId[id].name,prefix+'-DEMO-2')).toBe(project);
+      await expect(page.frameLocator('#appFrame').locator('#tableRows tr[data-id]')).toHaveCount(9);
+      await page.getByRole('button',{name:'Rondleiding',exact:true}).click();
+      await expect(page.locator('#demoTour')).toContainText(project);
+      await expect(page.locator('#demoTour')).toContainText(task);
+      await page.getByRole('button',{name:'Volgende',exact:true}).click();
+      await expect(page.locator('#demoTour')).toContainText('2. Bekijk de uren');
+      await page.getByRole('button',{name:'Rondleiding sluiten',exact:true}).click();
+    }
+    expect(errors).toEqual([]);
+  }finally{await context.close();}
+});
+
+test('edits in added branches survive reloads and reset only the selected branch',async({browser},testInfo)=>{
+  const {context,page}=await visitor(browser,'demo-new-edit-'+testInfo.workerIndex);
+  try{
+    await choose(page,'installateur');await addProject(page,'INSTALL-ONLY','Eigen installatievoorbeeld');
+    await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+    expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(4);
+    await choose(page,'onderhoud');expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(3);
+    await addProject(page,'RENOVATE-ONLY','Eigen renovatievoorbeeld');
+    await choose(page,'installateur');expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(4);
+    page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Opnieuw beginnen',exact:true}).click();
+    expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(3);
+    await choose(page,'onderhoud');expect(await page.evaluate(()=>Object.values(CWS.getState().projects.byId).some(p=>p.name==='Eigen renovatievoorbeeld'))).toBe(true);
+  }finally{await context.close();}
 });

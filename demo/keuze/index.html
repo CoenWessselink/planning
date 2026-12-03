@@ -11,9 +11,21 @@
   <main class="demo-choice">
     <header class="demo-choice-header"><a class="demo-entry-brand" data-demo-website href="https://www.cws-planning.nl/"><img src="/assets/cws-mark.svg" alt="CWS" width="44" height="44"><span>CWS Planning</span></a><span class="demo-badge">Interactieve demo</span></header>
     <p class="demo-eyebrow">Ervaar het met een herkenbaar project</p><h1>Welke planning wil je proberen?</h1>
-    <p class="demo-lead">Drie verschillende voorbeelden, dezelfde complete planningsapp. Verschuif taken, bekijk de bezetting en probeer de rapporten.</p>
-    <p id="demoChoiceStatus" role="status">Je demo’s laden…</p>
+    <p class="demo-lead">Kies uit elf branches met herkenbare voorbeeldprojecten. Verschuif taken, bekijk de bezetting en probeer de rapporten in dezelfde complete planningsapp.</p>
+    <p id="demoChoiceStatus" class="demo-access-status" role="status">Je demo’s laden…</p>
+    <p id="demoChoiceHint" class="demo-choice-hint" hidden></p>
+    <section class="demo-find" aria-label="Vind jouw demobranche" hidden id="demoChoiceFilters">
+      <div class="demo-search-field"><label for="demoSectorSearch">Zoek je branche of werkzaamheden</label><input id="demoSectorSearch" type="search" placeholder="Bijvoorbeeld installatie, montage of onderhoud" autocomplete="off" aria-controls="demoSectorChoices"></div>
+      <div class="demo-group-filters" role="group" aria-label="Filter branches">
+        <button type="button" class="demo-filter" data-demo-group="all" aria-pressed="true">Alle branches</button>
+        <button type="button" class="demo-filter" data-demo-group="bouw" aria-pressed="false">Bouw &amp; buitenwerk</button>
+        <button type="button" class="demo-filter" data-demo-group="maak" aria-pressed="false">Productie &amp; montage</button>
+        <button type="button" class="demo-filter" data-demo-group="techniek" aria-pressed="false">Techniek &amp; advies</button>
+      </div>
+      <p id="demoResultsStatus" class="demo-results-status" role="status" aria-live="polite"></p>
+    </section>
     <div id="demoSectorChoices" class="demo-sector-grid"></div>
+    <p id="demoNoResults" class="demo-no-results" hidden>Geen passende branche gevonden. Probeer een andere zoekterm of kies Alle branches.</p>
     <section class="demo-choice-note"><h2>Alle ruimte om te proberen</h2><p>Je wijzigingen blijven in deze browser bij jouw demo bewaard, ook als je naar een ander voorbeeld wisselt. Met <strong>Opnieuw beginnen</strong> zet je alleen het gekozen voorbeeld terug. Gebruik uitsluitend voorbeeldgegevens.</p><p>Een eigen bedrijfsomgeving begint apart. Je neemt geen fictieve projecten of demo-instellingen mee.</p></section>
   </main>
 </body>

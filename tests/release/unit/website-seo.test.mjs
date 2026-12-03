@@ -84,3 +84,38 @@ test('all website fragment links resolve and legal downloads are excluded from s
   for(const page of pages.filter(page=>page.private))assert.ok(!sitemap.includes('<loc>'+ORIGIN+page.path+'</loc>'));
   assert.ok(!sitemap.includes('/assets/legal/'));
 });
+
+test('all eleven branch pages are discoverable and their previews describe the actual branch example', async t => {
+  const {pages, directory} = await generated(t);
+  const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
+  assert.equal(branches.length,11);
+  const sitemap = await readFile(path.join(directory,'sitemap.xml'),'utf8');
+  const overview = await readFile(path.join(directory,'voor-wie/index.html'),'utf8');
+  const home = await readFile(path.join(directory,'index.html'),'utf8');
+  const demo = await readFile(path.join(directory,'demo/index.html'),'utf8');
+  const request = await readFile(path.join(directory,'demo/aanvragen/index.html'),'utf8');
+  assert.equal([...overview.matchAll(/data-sector-card="/g)].length,11);
+  assert.match(demo, /<details class="branch-disclosure"><summary>Bekijk de elf branchevoorbeelden<\/summary>/);
+  assert.doesNotMatch(request, /[Dd]rie (?:branches|voorbeeldbedrijven)/);
+  const config = JSON.parse(overview.match(/<script type="application\/json" id="cws-public-config">([^<]+)<\/script>/)[1]);
+  assert.deepEqual(config.demoSectors,branches.map(branch=>({id:branch.slug,name:branch.name})));
+  const summaries = new Set();
+  for(const branch of branches){
+    const route = `/voor-wie/${branch.slug}/`;
+    const entry = pages.find(page=>page.path===route);
+    assert.ok(entry && !entry.private,route+' is a public page');
+    assert.ok(sitemap.includes('<loc>'+ORIGIN+route+'</loc>'),route+' is in the sitemap');
+    for(const html of [overview,home,demo])assert.ok(html.includes('href="'+route+'"'),route+' can be reached from discovery');
+    const source = await readFile(path.join(directory,entry.file),'utf8');
+    assert.ok(source.includes('href="/demo/aanvragen/?sector='+branch.slug+'"'),route+' retains the branch for the requested demo');
+    assert.ok(source.includes('id="werkproces"'));
+    for(const project of branch.projects)assert.ok(decode(source).includes(project),route+' names its real fictitious fixture');
+    for(const phase of branch.phases)assert.ok(decode(source).includes(phase),route+' describes its departments');
+    const socialImage=source.match(/<meta property="og:image" content="([^"]+)">/)[1];
+    assert.equal(socialImage,ORIGIN+entry.image.path);
+    assert.equal(Number(source.match(/<meta property="og:image:width" content="(\d+)">/)[1]),branch.photo.width);
+    assert.equal(Number(source.match(/<meta property="og:image:height" content="(\d+)">/)[1]),branch.photo.height);
+    assert.equal(summaries.has(branch.bottleneck),false,route+' has its own planning problem');
+    summaries.add(branch.bottleneck);
+  }
+});

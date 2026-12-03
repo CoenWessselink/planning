@@ -14,9 +14,15 @@
   const allowedApi=new Map([["/api/demo/session","GET"],["/api/demo/sector","POST"]]);
   let session=null,expired=false,expiryTimer=null,mounted=false,tourIndex=-1;
   const sectors=fixtureSource?.sectors||{};
+  const query=new URLSearchParams(location.search);
+  const language=["nl","en","de"].includes(query.get("lang"))?query.get("lang"):null;
+  const requestedSector=Object.hasOwn(sectors,query.get("sector"))?query.get("sector"):null;
+  const demoUrl=(pathname,values={})=>{const url=new URL(pathname,location.origin);if(language)url.searchParams.set("lang",language);for(const [key,value] of Object.entries(values))if(value)url.searchParams.set(key,value);return url.pathname+url.search;};
+  if(language){signup.searchParams.set("lang",language);requestUrl.searchParams.set("lang",language);website.searchParams.set("lang",language);}
+  if(requestedSector)requestUrl.searchParams.set("sector",requestedSector);
   const sector=()=>session?.selectedSector;
   const prefix=()=>`cws.public-demo.v1:${encodeURIComponent(session?.id||"")}:${sector()||""}:`;
-  const active=()=>Boolean(session&&!expired&&sectors[sector()]&&Date.parse(session.expiresAt)>Date.now());
+  const active=()=>Boolean(session&&!expired&&Object.hasOwn(sectors,sector())&&Date.parse(session.expiresAt)>Date.now());
   function allowedRequest(target,input,options={}){
     const url=new URL(typeof input==="string"||input instanceof URL?String(input):input.url,target.location.href);
     const method=String(options.method||input?.method||"GET").toUpperCase();
@@ -64,8 +70,9 @@
   function acceptSession(payload){
     const candidate=payload?.session;
     if(!payload?.ok||!candidate||typeof candidate.id!=="string"||!candidate.id||!Number.isFinite(Date.parse(candidate.expiresAt))||Date.parse(candidate.expiresAt)<=Date.now())throw new Error("Je demotoegang is verlopen. Vraag een nieuwe demo aan.");
-    if(candidate.selectedSector&&!sectors[candidate.selectedSector])throw new Error("De gekozen demo is niet beschikbaar.");
+    if(candidate.selectedSector&&!Object.hasOwn(sectors,candidate.selectedSector))throw new Error("De gekozen demo is niet beschikbaar.");
     session=Object.freeze({...candidate});
+    if(candidate.selectedSector)requestUrl.searchParams.set("sector",candidate.selectedSector);
     if(expiryTimer)clearTimeout(expiryTimer);
     expiryTimer=setTimeout(()=>expire(),Math.min(2147483647,Math.max(1,Date.parse(session.expiresAt)-Date.now())));
     return session;
@@ -76,7 +83,7 @@
   }).catch(error=>{expire(error.message);return null;});
   async function companyContext(){
     await ready;if(!session||expired)throw new Error("Geen geldige demotoegang.");
-    if(!sector()){location.replace("/keuze/");throw new Error("Kies eerst een demo.");}
+    if(!sector()){location.replace(demoUrl("/keuze/",{sector:requestedSector}));throw new Error("Kies eerst een demo.");}
     const choice=sectors[sector()];
     const company={id:`demo-${session.id}-${sector()}`,name:choice.company,status:"active",role:"admin",moduleIds:["*"],settings:{displayName:choice.company},demo:true};
     return Object.freeze({companyId:company.id,email:"demo@example.invalid",company,isPlatformAdmin:false,supportSession:null,demoSession:session.id,demoSector:sector()});
@@ -92,7 +99,7 @@
   }
   async function choose(){
     if(window.CWS&&!(await window.CWS.persistNow("demo-sector-change"))){window.UI?.toast?.("Bewaren lukte niet. Houd dit venster open.");return;}
-    location.assign("/keuze/");
+    location.assign(demoUrl("/keuze/",{sector:sector()}));
   }
   async function reset(){
     if(!active()||!confirm(`Alleen de demo ${sectors[sector()].name} opnieuw beginnen? Je wijzigingen in dit voorbeeld worden vervangen. De andere demo’s blijven bewaard.`))return;
@@ -118,9 +125,19 @@
       {app:"rapporten",title:"4. Overzie het hele ontwikkeltraject",text:"Kies Geplande taakuren (Gantt). Het rapport telt het hele traject mee, ook de vergunningen- en realisatie-uren buiten de huidige week. Bij Bereik kun je terug naar één week."}
     ]
   };
+  function branchedTour(choice){
+    const index=choice.tourFocus??2,department=choice.departments[index],task=choice.tasks[index],project=choice.projects[1];
+    return [
+      {app:"gantt",title:`1. Verplaats een taak: ${department}`,text:`Begin bij ${project}. Sleep de taakbalk ${task} één werkdag naar rechts en bekijk de opvolgende taken tot ${choice.milestone}.`,mobileText:`Begin bij ${project}. Tik op ${task} in de takenlijst om de startdatum en duur te bekijken. De eindmijlpaal is ${choice.milestone}.`},
+      {app:"capaciteit",title:`2. Bekijk de uren voor ${department}`,text:choice.capacityHint||`Kies Week bij de tijdschaal en ${department} bij het afdelingsfilter. Vergelijk de geplande taakuren met de projecturen en de inzet van medewerkers.`},
+      {app:"resources",title:`3. Bekijk de mensen voor ${department}`,text:`Kies ${department} bij het afdelingsfilter. De fictieve medewerkers en hun werkbare uren staan hier bij elkaar. In Afdelingsplanning kun je werk aan hen toewijzen.`},
+      {app:"rapporten",title:`4. Bespreek de planning voor ${choice.name.toLowerCase()}`,text:`Kies Geplande taakuren (Gantt). Vergelijk ${choice.projects.join(", ")} in hetzelfde overzicht. Controleer het bereik voordat je het rapport afdrukt of deelt.`}
+    ];
+  }
   function closeTour(){document.getElementById("demoTour")?.remove();tourIndex=-1;}
   function showTour(index=0){
-    const tourSteps=sectorTour[sector()]||sectorTour.staalbouwer,sectorName=sectors[sector()]?.name||"Staalbouwer";
+    const choice=sectors[sector()];if(!choice)return;
+    const tourSteps=sectorTour[sector()]||branchedTour(choice),sectorName=choice.name;
     const step=tourSteps[index];if(!step)return closeTour();tourIndex=index;window.Router?.loadApp?.(step.app);
     document.getElementById("demoTour")?.remove();const card=document.createElement("aside");card.id="demoTour";card.className="demo-tips";card.setAttribute("aria-label",`Rondleiding demo ${sectorName}, stap ${index+1} van ${tourSteps.length}`);
     const progress=document.createElement("div"),title=document.createElement("h2"),text=document.createElement("p"),close=document.createElement("button"),actions=document.createElement("div"),back=document.createElement("button"),next=document.createElement("button");
@@ -155,18 +172,44 @@
     await ready;if(!session||expired)return;
     const host=document.getElementById("demoSectorChoices"),status=document.getElementById("demoChoiceStatus");if(!host)return;
     status.textContent=`Je demotoegang is geldig tot ${new Date(session.expiresAt).toLocaleDateString("nl-NL",{day:"numeric",month:"long",year:"numeric"})}.`;
-    for(const [id,choice] of Object.entries(sectors)){
-      const card=document.createElement("article"),symbol=document.createElement("span"),title=document.createElement("h2"),description=document.createElement("p"),list=document.createElement("ul"),button=document.createElement("button");
-      card.className="demo-sector-card";symbol.className="demo-sector-symbol";symbol.textContent=choice.prefix;symbol.setAttribute("aria-hidden","true");title.textContent=choice.name;description.textContent=choice.intro;
+    const groups={bouw:"Bouw & buitenwerk",maak:"Productie & montage",techniek:"Techniek & advies"};
+    const hint=document.getElementById("demoChoiceHint"),filters=document.getElementById("demoChoiceFilters"),search=document.getElementById("demoSectorSearch"),results=document.getElementById("demoResultsStatus"),empty=document.getElementById("demoNoResults");
+    if(requestedSector&&hint){hint.hidden=false;hint.textContent=`Je koos ${sectors[requestedSector].name}. Open dit voorbeeld of verken een andere branche.`;}
+    const entries=Object.entries(sectors).sort(([a],[b])=>a===requestedSector?-1:b===requestedSector?1:0);
+    const cards=[];let selectedGroup="all",opening=false;
+    for(const [id,choice] of entries){
+      const card=document.createElement("article"),top=document.createElement("div"),symbol=document.createElement("span"),group=document.createElement("span"),title=document.createElement("h2"),description=document.createElement("p"),workflow=document.createElement("ol"),exampleLabel=document.createElement("p"),list=document.createElement("ul"),button=document.createElement("button");
+      card.className="demo-sector-card";card.dataset.demoCard=id;card.dataset.group=choice.group;card.dataset.recommended=String(id===requestedSector);
+      top.className="demo-sector-top";symbol.className="demo-sector-symbol";symbol.textContent=choice.prefix;symbol.setAttribute("aria-hidden","true");group.className="demo-sector-group";group.textContent=groups[choice.group];top.append(symbol,group);
+      title.id=`demo-title-${id}`;title.textContent=choice.name;card.setAttribute("aria-labelledby",title.id);description.textContent=choice.intro;
+      if(id===requestedSector){const recommendation=document.createElement("span");recommendation.className="demo-sector-recommendation";recommendation.textContent="Jouw gekozen branche";top.append(recommendation);}
+      workflow.className="demo-sector-workflow";workflow.setAttribute("aria-label","Voorbeeldvolgorde");
+      for(const name of choice.departments){const item=document.createElement("li");item.textContent=name;workflow.append(item);}
+      exampleLabel.className="demo-sector-examples-label";exampleLabel.textContent="Drie fictieve voorbeeldprojecten";
+      list.className="demo-sector-projects";
       for(const text of choice.projects){const item=document.createElement("li");item.textContent=text;list.append(item);}
       button.type="button";button.className="demo-primary";button.textContent=`Open demo ${choice.name.toLowerCase()}`;button.dataset.demoSector=id;
       button.onclick=async()=>{
-        host.querySelectorAll("button").forEach(b=>b.disabled=true);status.textContent="Je voorbeeldomgeving openen…";
-        try{const response=await nativeFetch("/api/demo/sector",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({sector:id})});const payload=await response.json();if(!response.ok)throw new Error(payload.error||"Kiezen is niet gelukt.");acceptSession(payload);location.assign("/app/?app=gantt");}
-        catch(error){status.textContent=error.message;status.setAttribute("role","alert");host.querySelectorAll("button").forEach(b=>b.disabled=false);}
+        if(opening)return;opening=true;host.querySelectorAll("button").forEach(b=>b.disabled=true);status.textContent="Je voorbeeldomgeving openen…";
+        try{const response=await nativeFetch("/api/demo/sector",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({sector:id})});const payload=await response.json();if(!response.ok)throw new Error(payload.error||"Kiezen is niet gelukt.");acceptSession(payload);location.assign(demoUrl("/app/",{app:"gantt",sector:id}));}
+        catch(error){opening=false;status.textContent=error.message;status.setAttribute("role","alert");host.querySelectorAll("button").forEach(b=>b.disabled=false);}
       };
-      card.append(symbol,title,description,list,button);host.append(card);
+      card.append(top,title,description,workflow,exampleLabel,list,button);host.append(card);
+      const searchable=[choice.name,choice.intro,choice.keywords,...choice.departments,...choice.tasks,...choice.projects].join(" ").toLocaleLowerCase("nl");
+      cards.push({card,group:choice.group,searchable});
     }
+    function applyFilter(){
+      const terms=(search?.value||"").trim().toLocaleLowerCase("nl").split(/\s+/).filter(Boolean);let visible=0;
+      for(const entry of cards){entry.card.hidden=(selectedGroup!=="all"&&entry.group!==selectedGroup)||!terms.every(term=>entry.searchable.includes(term));if(!entry.card.hidden)visible++;}
+      if(results)results.textContent=`${visible} van ${cards.length} branches`;
+      if(empty)empty.hidden=visible!==0;
+      if(hint)hint.hidden=!requestedSector||!cards.find(entry=>entry.card.dataset.demoCard===requestedSector&&!entry.card.hidden);
+    }
+    search?.addEventListener("input",applyFilter);
+    filters?.querySelectorAll("[data-demo-group]").forEach(button=>button.addEventListener("click",()=>{
+      selectedGroup=button.dataset.demoGroup;filters.querySelectorAll("[data-demo-group]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));applyFilter();
+    }));
+    if(filters)filters.hidden=false;applyFilter();
   }
   window.CWSDemo=Object.freeze({isActive:active,ready,companyContext,mountCompany,mount,mountFrame,guardWindow,choose,reset,showTour,unavailable,getSession:()=>session,getSector:sector,storagePrefix:prefix,fixture:()=>fixtureSource.create(sector()),signupUrl:signup.href});
   if(/^\/keuze\/?$/.test(location.pathname))document.addEventListener("DOMContentLoaded",mountChoices,{once:true});

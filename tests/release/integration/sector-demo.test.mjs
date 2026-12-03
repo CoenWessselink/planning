@@ -9,7 +9,7 @@ import * as exchange from '../../../demo/functions/api/demo/exchange.js';
 import * as sessions from '../../../demo/functions/api/demo/session.js';
 import * as sectors from '../../../demo/functions/api/demo/sector.js';
 import * as middleware from '../../../demo/functions/_middleware.js';
-import {DEMO_COOKIE, DEMO_GRANT_SECONDS, DEMO_SESSION_SECONDS, demoDigest, newDemoToken, signDemoGrant, verifyDemoGrant} from '../../../demo/functions/_demo_core.js';
+import {DEMO_COOKIE, DEMO_SECTORS, DEMO_GRANT_SECONDS, DEMO_SESSION_SECONDS, demoDigest, newDemoToken, signDemoGrant, verifyDemoGrant} from '../../../demo/functions/_demo_core.js';
 
 const PUBLIC = 'https://public.example.test';
 const DEMO = 'https://demo.example.test';
@@ -18,7 +18,8 @@ const INPUT = {name: 'Demo aanvrager', company: 'Fictief Voorbeeldbedrijf', emai
 function fixture(t) {
   const leads = createMigratedDb();
   const demo = new D1Sqlite();
-  demo.sqlite.exec(fs.readFileSync(new URL('../../../demo/migrations/0001_demo_gateway.sql', import.meta.url), 'utf8'));
+  const migrations=new URL('../../../demo/migrations/', import.meta.url);
+  for(const name of fs.readdirSync(migrations).filter(name=>name.endsWith('.sql')).sort())demo.sqlite.exec(fs.readFileSync(new URL(name,migrations),'utf8'));
   t.after(() => {leads.close(); demo.close();});
   return {leads, demo};
 }
@@ -176,7 +177,7 @@ test('exchange consumes a nonce once and creates a separate seven-day HttpOnly S
   assert.equal(await count(demo, 'demo_sessions'), 1);
   const view = await jsonBody(await sessions.onRequestGet(gatewayContext(demo, '/api/demo/session', {cookie})));
   assert.deepEqual(view.session, session);
-  assert.deepEqual(view.sectors.map(sector => sector.id), ['staalbouwer', 'aannemer', 'projectontwikkelaar']);
+  assert.deepEqual(view.sectors, DEMO_SECTORS);assert.equal(view.sectors.length,11);
   assert.ok(!JSON.stringify(view).includes(INPUT.email));
   assert.ok(!JSON.stringify(view).includes(created.id));
 });
@@ -229,18 +230,18 @@ test('exchange rejects cross-origin requests and cannot fall back to a productio
   assert.equal(await count(demo, 'demo_sessions'), 0);
 });
 
-test('sector selection validates the fixed three sectors, persists independently and rejects CSRF', async t => {
+test('sector selection validates all eleven registered sectors, persists independently and rejects CSRF', async t => {
   const {demo, cookie, session} = await opened(t);
-  for (const sector of ['staalbouwer', 'aannemer', 'projectontwikkelaar']) {
+  for (const {id:sector} of DEMO_SECTORS) {
     const response = await sectors.onRequestPost(gatewayContext(demo, '/api/demo/sector', {method: 'POST', cookie, body: {sector}}));
     assert.equal(response.status, 200);
     assert.equal((await jsonBody(response)).session.selectedSector, sector);
   }
-  for (const sector of ['internal', '../../app', 'STAALBOUWER', null, {id: 'staalbouwer'}]) {
+  for (const sector of ['internal', '../../app', 'STAALBOUWER', 'constructor', '__proto__', 'toString', null, {id: 'staalbouwer'}]) {
     assert.equal((await sectors.onRequestPost(gatewayContext(demo, '/api/demo/sector', {method: 'POST', cookie, body: {sector}}))).status, 400);
   }
   assert.equal((await sectors.onRequestPost(gatewayContext(demo, '/api/demo/sector', {method: 'POST', cookie, body: {sector: 'aannemer'}, origin: PUBLIC}))).status, 403);
-  assert.equal((await demo.prepare('SELECT selected_sector FROM demo_sessions WHERE id=?').bind(session.id).first()).selected_sector, 'projectontwikkelaar');
+  assert.equal((await demo.prepare('SELECT selected_sector FROM demo_sessions WHERE id=?').bind(session.id).first()).selected_sector, 'onderhoud');
 });
 
 test('normal app cookies, fake IDs, duplicate cookies and expired demo sessions cannot authenticate', async t => {

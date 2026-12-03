@@ -121,13 +121,13 @@ test('Approved live catalogue prices override published information and show che
 
 for(const width of [390,1440])test('Demo request and sector information fit '+width+'px and the form stays non-indexable',async({page,baseURL})=>{
   await configureDemo(page,baseURL);await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:'reduce'});
-  for(const path of ['/demo/','/demo/aanvragen/','/voor-wie/','/voor-wie/staalbouwer/','/voor-wie/aannemer/','/voor-wie/projectontwikkelaar/']){
+  for(const path of ['/demo/','/demo/aanvragen/','/voor-wie/','/voor-wie/staalbouwer/','/voor-wie/aannemer/','/voor-wie/projectontwikkelaar/','/voor-wie/installateur/','/voor-wie/machinebouwer/','/voor-wie/interieurbouwer/','/voor-wie/prefab/','/voor-wie/dak-gevel/','/voor-wie/infra/','/voor-wie/engineering/','/voor-wie/onderhoud/']){
     await page.goto(path);await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path).toBe(true);
     if(path==='/demo/aanvragen/')await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex,follow');
     if(path==='/demo/'){
       await expect(page.locator('main a[href="/demo/"]')).toHaveCount(0);
-      await expect(page.locator('.demo-entry .sector-card')).toHaveCount(3);
+      await expect(page.locator('.demo-entry .sector-card')).toHaveCount(11);
       await expect(page.locator('.demo-entry [data-demo-sector]')).toHaveCount(0);
     }
   }
