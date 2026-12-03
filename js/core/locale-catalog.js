@@ -9034,6 +9034,266 @@
   "{0} regels · 1 planningsblad · {1} liggend · {2} t/m {3} · {4}": {
     "en": "{0} rows · 1 schedule sheet · {1} landscape · {2} to {3} · {4}",
     "de": "{0} Zeilen · 1 Planungsblatt · {1} Querformat · {2} bis {3} · {4}"
+  },
+  "Kleur en vorm": {
+    "en": "Colour and shape",
+    "de": "Farbe und Form"
+  },
+  "Ongedaan maken en opnieuw": {
+    "en": "Undo and redo",
+    "de": "Rückgängig und Wiederholen"
+  },
+  "Project en periode": {
+    "en": "Project and period",
+    "de": "Projekt und Zeitraum"
+  },
+  "Revisies en uitvoer": {
+    "en": "Revisions and output",
+    "de": "Revisionen und Ausgabe"
+  },
+  "Taken en fasen": {
+    "en": "Tasks and phases",
+    "de": "Aufgaben und Phasen"
+  },
+  "Versleep aan ⋮⋮ of gebruik ↑ en ↓. Taken blijven in hun fase; fasen bewegen met hun taken.": {
+    "en": "Drag using ⋮⋮ or use ↑ and ↓. Tasks stay in their phase; phases move with their tasks.",
+    "de": "Am Griff ⋮⋮ ziehen oder ↑ und ↓ verwenden. Aufgaben bleiben in ihrer Phase; Phasen werden mit ihren Aufgaben verschoben."
+  },
+  "Wijzigingen worden automatisch opgeslagen.": {
+    "en": "Changes are saved automatically.",
+    "de": "Änderungen werden automatisch gespeichert."
+  },
+  "Template {0} openen": {
+    "en": "Open template {0}",
+    "de": "Vorlage {0} öffnen"
+  },
+  "{0} verwijderen": {
+    "en": "Delete {0}",
+    "de": "{0} löschen"
+  },
+  "{0} {1} verwijderen": {
+    "en": "Delete {0} {1}",
+    "de": "{0} {1} löschen"
+  },
+  "{0} verslepen": {
+    "en": "Drag {0}",
+    "de": "{0} ziehen"
+  },
+  "{0} {1} verslepen": {
+    "en": "Drag {0} {1}",
+    "de": "{0} {1} ziehen"
+  },
+  "{0} {1} omhoog": {
+    "en": "Move {0} {1} up",
+    "de": "{0} {1} nach oben"
+  },
+  "{0} {1} omlaag": {
+    "en": "Move {0} {1} down",
+    "de": "{0} {1} nach unten"
+  },
+  "Alleen een beheerder kan standaardtaken wijzigen.": {
+    "en": "Only an administrator can edit standard tasks.",
+    "de": "Nur Administratoren können Standardaufgaben ändern."
+  },
+  "Alleen een beheerder kan templates wijzigen.": {
+    "en": "Only an administrator can edit templates.",
+    "de": "Nur Administratoren können Vorlagen ändern."
+  },
+  "Het template is niet meer beschikbaar.": {
+    "en": "The template is no longer available.",
+    "de": "Die Vorlage ist nicht mehr verfügbar."
+  },
+  "De fase is niet meer beschikbaar.": {
+    "en": "The phase is no longer available.",
+    "de": "Die Phase ist nicht mehr verfügbar."
+  },
+  "De taak is niet meer beschikbaar.": {
+    "en": "The task is no longer available.",
+    "de": "Die Aufgabe ist nicht mehr verfügbar."
+  },
+  "De taak is niet toegevoegd.": {
+    "en": "The task was not added.",
+    "de": "Die Aufgabe wurde nicht hinzugefügt."
+  },
+  "De wijziging is niet opgeslagen.": {
+    "en": "The change was not saved.",
+    "de": "Die Änderung wurde nicht gespeichert."
+  },
+  "De volgorde is niet opgeslagen.": {
+    "en": "The order was not saved.",
+    "de": "Die Reihenfolge wurde nicht gespeichert."
+  },
+  "Taak toegevoegd.": {
+    "en": "Task added.",
+    "de": "Aufgabe hinzugefügt."
+  },
+  "Templatevolgorde opgeslagen.": {
+    "en": "Template order saved.",
+    "de": "Vorlagenreihenfolge gespeichert."
+  },
+  "Fase met taken verplaatst.": {
+    "en": "Phase moved with its tasks.",
+    "de": "Phase mit ihren Aufgaben verschoben."
+  },
+  "Taakvolgorde opgeslagen.": {
+    "en": "Task order saved.",
+    "de": "Aufgabenreihenfolge gespeichert."
+  },
+  "{0} verwijzing(en) naar verwijderde taken zijn verwijderd.": {
+    "en": "{0} reference(s) to deleted tasks were removed.",
+    "de": "{0} Verweis(e) auf gelöschte Aufgaben wurden entfernt."
+  },
+  "Geen andere taken beschikbaar": {
+    "en": "No other tasks available",
+    "de": "Keine weiteren Aufgaben verfügbar"
+  },
+  "Kies de voorgangers, ook als deze lager in de lijst staan. Bestaande relatietypen en verschuivingen blijven behouden. Een nieuwe koppeling gebruikt einde-begin (FS).": {
+    "en": "Choose predecessors, including tasks further down the list. Existing relationship types and offsets are retained. A new dependency uses finish-to-start (FS).",
+    "de": "Wählen Sie Vorgänger aus, auch wenn sie weiter unten in der Liste stehen. Vorhandene Beziehungstypen und Zeitabstände bleiben erhalten. Neue Abhängigkeiten verwenden Ende-Anfang (FS)."
+  },
+  "De huidige voorgangers van deze taak zijn niet eenduidig. Kies de juiste taken opnieuw om de koppeling te herstellen.": {
+    "en": "The current predecessors of this task are ambiguous. Select the correct tasks again to repair the dependency.",
+    "de": "Die aktuellen Vorgänger dieser Aufgabe sind nicht eindeutig. Wählen Sie die richtigen Aufgaben erneut aus, um die Verknüpfung zu reparieren."
+  },
+  "Voorgangers opgeslagen.": {
+    "en": "Predecessors saved.",
+    "de": "Vorgänger gespeichert."
+  },
+  "Taak toevoegen aan fase {0}": {
+    "en": "Add task to phase {0}",
+    "de": "Aufgabe zu Phase {0} hinzufügen"
+  },
+  "Balkvorm regel {0}": {
+    "en": "Bar shape for row {0}",
+    "de": "Balkenform für Zeile {0}"
+  },
+  "Balkvorm": {
+    "en": "Bar shape",
+    "de": "Balkenform"
+  },
+  "Afgerond": {
+    "en": "Rounded",
+    "de": "Abgerundet"
+  },
+  "Rechthoek": {
+    "en": "Rectangle",
+    "de": "Rechteck"
+  },
+  "Capsule": {
+    "en": "Capsule",
+    "de": "Kapselform"
+  },
+  "Vorm": {
+    "en": "Shape",
+    "de": "Form"
+  },
+  "Fase “{0}” met {1} taken verwijderen uit dit template?\n\nVerwijzingen naar deze taken worden ook verwijderd. Bestaande projectplanningen blijven behouden.": {
+    "en": "Delete phase “{0}” and its {1} tasks from this template?\n\nReferences to these tasks will also be removed. Existing project schedules are retained.",
+    "de": "Phase „{0}“ mit {1} Aufgaben aus dieser Vorlage löschen?\n\nVerweise auf diese Aufgaben werden ebenfalls entfernt. Bestehende Projektpläne bleiben erhalten."
+  },
+  "Taak “{0}” verwijderen uit dit template?\n\nVerwijzingen naar deze taak worden ook verwijderd. Bestaande projectplanningen blijven behouden.": {
+    "en": "Delete task “{0}” from this template?\n\nReferences to this task will also be removed. Existing project schedules are retained.",
+    "de": "Aufgabe „{0}“ aus dieser Vorlage löschen?\n\nVerweise auf diese Aufgabe werden ebenfalls entfernt. Bestehende Projektpläne bleiben erhalten."
+  },
+  "Fase en bijbehorende taken verwijderd.": {
+    "en": "Phase and its tasks deleted.",
+    "de": "Phase und zugehörige Aufgaben gelöscht."
+  },
+  "Taak verwijderd.": {
+    "en": "Task deleted.",
+    "de": "Aufgabe gelöscht."
+  },
+  "Voorganger “{0}” is niet eenduidig. Kies eerst de juiste taak.": {
+    "en": "Predecessor “{0}” is ambiguous. Select the correct task first.",
+    "de": "Vorgänger „{0}“ ist nicht eindeutig. Wählen Sie zuerst die richtige Aufgabe."
+  },
+  "Voorganger “{0}” ontbreekt. Herstel deze koppeling eerst.": {
+    "en": "Predecessor “{0}” is missing. Repair this dependency first.",
+    "de": "Vorgänger „{0}“ fehlt. Reparieren Sie zuerst diese Verknüpfung."
+  },
+  "Taak “{0}” heeft tegenstrijdige voorgangers. Herstel deze koppeling eerst.": {
+    "en": "Task “{0}” has conflicting predecessors. Repair this dependency first.",
+    "de": "Aufgabe „{0}“ hat widersprüchliche Vorgänger. Reparieren Sie zuerst diese Verknüpfung."
+  },
+  "Taak “{0}”: {1}": {
+    "en": "Task “{0}”: {1}",
+    "de": "Aufgabe „{0}“: {1}"
+  },
+  "Voorganger “{0}” ontbreekt.": {
+    "en": "Predecessor “{0}” is missing.",
+    "de": "Vorgänger „{0}“ fehlt."
+  },
+  "Deze koppeling maakt een cirkel in de voorgangers. De wijziging is niet opgeslagen.": {
+    "en": "This dependency creates a cycle among predecessors. The change was not saved.",
+    "de": "Diese Verknüpfung erzeugt einen Zyklus in den Vorgängern. Die Änderung wurde nicht gespeichert."
+  },
+  "Deze verplaatsing is niet meer beschikbaar.": {
+    "en": "This move is no longer available.",
+    "de": "Diese Verschiebung ist nicht mehr verfügbar."
+  },
+  "Onbekende templatebewerking.": {
+    "en": "Unknown template action.",
+    "de": "Unbekannte Vorlagenaktion."
+  },
+  "Template controleren": {
+    "en": "Check template",
+    "de": "Vorlage prüfen"
+  },
+  "Voorganger \"{0}\" is niet eenduidig in de template. Geef de taken een unieke ID.": {
+    "en": "Predecessor \"{0}\" is ambiguous in the template. Give each task a unique ID.",
+    "de": "Vorgänger „{0}“ ist in der Vorlage nicht eindeutig. Geben Sie jeder Aufgabe eine eindeutige ID."
+  },
+  "Voorganger \"{0}\" ontbreekt in de template.": {
+    "en": "Predecessor \"{0}\" is missing from the template.",
+    "de": "Vorgänger „{0}“ fehlt in der Vorlage."
+  },
+  "Ongeldige vaste datum bij \"{0}\". Controleer start en einde in de template.": {
+    "en": "Invalid fixed date for \"{0}\". Check the start and end dates in the template.",
+    "de": "Ungültiges festes Datum bei „{0}“. Prüfen Sie Anfang und Ende in der Vorlage."
+  },
+  "Taak \"{0}\" kan niet worden ingepland: {1}": {
+    "en": "Task \"{0}\" cannot be scheduled: {1}",
+    "de": "Aufgabe „{0}“ kann nicht eingeplant werden: {1}"
+  },
+  "Vaste datum van \"{0}\" valt buiten de werkbare kalender. Pas de template of kalender aan.": {
+    "en": "The fixed date for \"{0}\" falls outside the working calendar. Update the template or calendar.",
+    "de": "Das feste Datum von „{0}“ liegt außerhalb des Arbeitskalenders. Passen Sie die Vorlage oder den Kalender an."
+  },
+  "Vaste datum van \"{0}\" past niet bij de voorgangers. Pas de datum of relatie in de template aan; de planning is niet gewijzigd.": {
+    "en": "The fixed date for \"{0}\" conflicts with its predecessors. Update the date or dependency in the template; the schedule was not changed.",
+    "de": "Das feste Datum von „{0}“ passt nicht zu den Vorgängern. Passen Sie das Datum oder die Beziehung in der Vorlage an; der Plan wurde nicht geändert."
+  },
+  "Vink de gewenste taken aan. De regelvolgorde verandert de afhankelijkheden niet. Ongeldige of circulaire koppelingen worden bij opslaan geweigerd.": {
+    "en": "Select the required tasks. Row order does not change dependencies. Invalid or circular dependencies are rejected when saving.",
+    "de": "Markieren Sie die gewünschten Aufgaben. Die Zeilenreihenfolge ändert die Abhängigkeiten nicht. Ungültige oder zyklische Verknüpfungen werden beim Speichern abgelehnt."
+  },
+  "Meerdere voorgangers mogelijk. Kies per taak de relatie en de verschuiving in werkdagen.": {
+    "en": "Multiple predecessors are supported. Choose the relationship and offset in working days for each task.",
+    "de": "Mehrere Vorgänger sind möglich. Wählen Sie für jede Aufgabe die Beziehung und den Abstand in Arbeitstagen."
+  },
+  "De vorm verandert alleen de weergave. Fasen en mijlpalen behouden hun vaste vorm.": {
+    "en": "The shape changes only the display. Phases and milestones keep their fixed shape.",
+    "de": "Die Form ändert nur die Darstellung. Phasen und Meilensteine behalten ihre feste Form."
+  },
+  "Controleer de template voordat je de planning afdrukt.": {
+    "en": "Check the template before printing the schedule.",
+    "de": "Prüfen Sie die Vorlage, bevor Sie den Plan drucken."
+  },
+  "{0} · {1} als voorganger": {
+    "en": "{0} · {1} as predecessor",
+    "de": "{0} · {1} als Vorgänger"
+  },
+  "Selecteren": {
+    "en": "Select",
+    "de": "Auswählen"
+  },
+  "Omhoog": {
+    "en": "Move up",
+    "de": "Nach oben"
+  },
+  "Omlaag": {
+    "en": "Move down",
+    "de": "Nach unten"
   }
 });
 })();

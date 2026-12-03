@@ -8,6 +8,7 @@
     return;
   }
   const nativeFetch=window.fetch.bind(window),fixtureSource=window.CWSDemoFixtures;
+  const L=window.CWSLocale,D=window.CWSDemoLocale,_t=(source,values)=>L.t(source,values);
   const website=new URL(config.websiteUrl||"https://www.cws-planning.nl/");
   const signup=new URL(config.signupUrl||"/aanmelden/",website);
   const requestUrl=new URL("/demo/aanvragen/",website);
@@ -34,9 +35,9 @@
       for(const method of ["getItem","removeItem","setItem"]){const original=storagePrototype[method];storagePrototype[method]=function(key,...args){return original.call(this,scopedKey(key),...args);};}
     }
     const original=target.fetch.bind(target);
-    target.fetch=(input,options={})=>allowedRequest(target,input,options)?original(input,options):Promise.resolve(new target.Response(JSON.stringify({ok:false,code:"DEMO_FEATURE_UNAVAILABLE",error:"Dit is een demo met voorbeeldgegevens. Gedeelde bedrijfsgegevens, uitnodigingen, uploads en betalingen zijn hier niet beschikbaar."}),{status:403,headers:{"Content-Type":"application/json"}}));
+    target.fetch=(input,options={})=>allowedRequest(target,input,options)?original(input,options):Promise.resolve(new target.Response(JSON.stringify({ok:false,code:"DEMO_FEATURE_UNAVAILABLE",error:_t("Dit is een demo met voorbeeldgegevens. Gedeelde bedrijfsgegevens, uitnodigingen, uploads en betalingen zijn hier niet beschikbaar.")}),{status:403,headers:{"Content-Type":"application/json"}}));
     const open=target.XMLHttpRequest?.prototype.open;
-    if(open)target.XMLHttpRequest.prototype.open=function(method,url,...rest){if(!allowedRequest(target,String(url),{method}))throw new target.DOMException("Deze verbinding is in de demo uitgeschakeld.","SecurityError");return open.call(this,method,url,...rest);};
+    if(open)target.XMLHttpRequest.prototype.open=function(method,url,...rest){if(!allowedRequest(target,String(url),{method}))throw new target.DOMException(_t("Deze verbinding is in de demo uitgeschakeld."),"SecurityError");return open.call(this,method,url,...rest);};
     const beacon=target.navigator.sendBeacon?.bind(target.navigator);
     if(beacon)target.navigator.sendBeacon=(url,data)=>allowedRequest(target,String(url),{method:"POST"})?beacon(url,data):false;
     target.__cwsPublicDemoGuard=true;
@@ -47,8 +48,8 @@
     },true);
   }
   function unavailable(){
-    const message="In een eigen bedrijfsomgeving beheer je gebruikers, documenten, abonnementen en facturen. De demo bewaart alleen de voorbeeldplanning in deze browser en verstuurt geen uitnodigingen of betalingen.";
-    if(window.UI?.openModal){const body=document.createElement("p");body.textContent=message;window.UI.openModal({title:"Bedrijfsbeheer in je eigen omgeving",contentEl:body,actions:[{label:"Verder met de demo",onClick:({close})=>close()},{label:"Eigen bedrijf starten",onClick:()=>location.assign(signup.href)}]});}
+    const message=_t("In een eigen bedrijfsomgeving beheer je gebruikers, documenten, abonnementen en facturen. De demo bewaart alleen de voorbeeldplanning in deze browser en verstuurt geen uitnodigingen of betalingen.");
+    if(window.UI?.openModal){const body=document.createElement("p");body.textContent=message;window.UI.openModal({title:_t("Bedrijfsbeheer in je eigen omgeving"),contentEl:body,actions:[{label:_t("Verder met de demo"),onClick:({close})=>close()},{label:_t("Eigen bedrijf starten"),onClick:()=>location.assign(D.url(signup.href))}]});}
     else window.alert(message);
   }
   function expire(message="Je demotoegang is verlopen. Vraag een nieuwe demo aan om verder te gaan."){
@@ -56,15 +57,15 @@
     if(expiryTimer)clearTimeout(expiryTimer);
     const show=()=>{
       const overlay=document.createElement("div");overlay.className="demo-expired";overlay.setAttribute("role","alertdialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-labelledby","demoExpiredTitle");
-      const panel=document.createElement("section"),title=document.createElement("h1"),text=document.createElement("p"),link=document.createElement("a");title.id="demoExpiredTitle";title.textContent="Demo opnieuw openen";text.textContent=message;link.className="demo-primary";link.href=requestUrl.href;link.textContent="Nieuwe demotoegang aanvragen";link.setAttribute("data-demo-exit","");panel.append(title,text,link);overlay.append(panel);
+      const panel=document.createElement("section"),title=document.createElement("h1"),text=document.createElement("p"),link=document.createElement("a");title.id="demoExpiredTitle";title.textContent=_t("Demo opnieuw openen");text.textContent=D.error({message},"Je demotoegang is verlopen. Vraag een nieuwe demo aan om verder te gaan.");link.className="demo-primary";link.href=D.url(requestUrl.href);link.textContent=_t("Nieuwe demotoegang aanvragen");link.setAttribute("data-demo-exit","");panel.append(title,text,link);overlay.append(panel);
       for(const child of document.body.children)child.inert=true;document.body.append(overlay);link.focus();
     };
     if(document.body)show();else document.addEventListener("DOMContentLoaded",show,{once:true});
   }
   function acceptSession(payload){
     const candidate=payload?.session;
-    if(!payload?.ok||!candidate||typeof candidate.id!=="string"||!candidate.id||!Number.isFinite(Date.parse(candidate.expiresAt))||Date.parse(candidate.expiresAt)<=Date.now())throw new Error("Je demotoegang is verlopen. Vraag een nieuwe demo aan.");
-    if(candidate.selectedSector&&!sectors[candidate.selectedSector])throw new Error("De gekozen demo is niet beschikbaar.");
+    if(!payload?.ok||!candidate||typeof candidate.id!=="string"||!candidate.id||!Number.isFinite(Date.parse(candidate.expiresAt))||Date.parse(candidate.expiresAt)<=Date.now())throw new Error(_t("Je demotoegang is verlopen. Vraag een nieuwe demo aan."));
+    if(candidate.selectedSector&&!sectors[candidate.selectedSector])throw new Error(_t("De gekozen demo is niet beschikbaar."));
     session=Object.freeze({...candidate});
     if(expiryTimer)clearTimeout(expiryTimer);
     expiryTimer=setTimeout(()=>expire(),Math.min(2147483647,Math.max(1,Date.parse(session.expiresAt)-Date.now())));
@@ -72,11 +73,11 @@
   }
   guardWindow(window);
   const ready=nativeFetch("/api/demo/session",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).then(async response=>{
-    const payload=await response.json();if(!response.ok)throw new Error(payload.error||"Je demotoegang is verlopen.");return acceptSession(payload);
-  }).catch(error=>{expire(error.message);return null;});
+    const payload=await response.json();if(!response.ok)throw Object.assign(new Error(payload.error||"Je demotoegang is verlopen."),{code:payload.code});return acceptSession(payload);
+  }).catch(error=>{expire(D.error(error,"Je demotoegang is verlopen. Vraag een nieuwe demo aan om verder te gaan."));return null;});
   async function companyContext(){
-    await ready;if(!session||expired)throw new Error("Geen geldige demotoegang.");
-    if(!sector()){location.replace("/keuze/");throw new Error("Kies eerst een demo.");}
+    await ready;if(!session||expired)throw new Error(_t("Geen geldige demotoegang."));
+    if(!sector()){location.replace(D.url("/keuze/"));throw new Error(_t("Kies eerst een demo."));}
     const choice=sectors[sector()];
     const company={id:`demo-${session.id}-${sector()}`,name:choice.company,status:"active",role:"admin",moduleIds:["*"],settings:{displayName:choice.company},demo:true};
     return Object.freeze({companyId:company.id,email:"demo@example.invalid",company,isPlatformAdmin:false,supportSession:null,demoSession:session.id,demoSector:sector()});
@@ -87,15 +88,15 @@
   function refresh(){
     if(!mounted)return;
     const status=window.CWS?.storageStatus,pill=document.getElementById("storagePill"),warning=document.getElementById("storageWarning");
-    if(pill){pill.textContent=status?.unsynced?"Demo niet bewaard":"Demo bewaard";pill.dataset.state=status?.unsynced?"attention":"saved";pill.title="Alleen in deze browser, bij dit voorbeeld";}
-    if(warning){warning.hidden=!status?.unsynced;warning.textContent=status?.unsynced?"Je browser kon deze wijziging niet bewaren. Houd dit venster open en download zo nodig een export.":"";}
+    if(pill){pill.textContent=_t(status?.unsynced?"Demo niet bewaard":"Demo bewaard");pill.dataset.state=status?.unsynced?"attention":"saved";pill.title=_t("Alleen in deze browser, bij dit voorbeeld");}
+    if(warning){warning.hidden=!status?.unsynced;warning.textContent=status?.unsynced?_t("Je browser kon deze wijziging niet bewaren. Houd dit venster open en download zo nodig een export."):"";}
   }
   async function choose(){
-    if(window.CWS&&!(await window.CWS.persistNow("demo-sector-change"))){window.UI?.toast?.("Bewaren lukte niet. Houd dit venster open.");return;}
-    location.assign("/keuze/");
+    if(window.CWS&&!(await window.CWS.persistNow("demo-sector-change"))){window.UI?.toast?.(_t("Bewaren lukte niet. Houd dit venster open."));return;}
+    location.assign(D.url("/keuze/"));
   }
   async function reset(){
-    if(!active()||!confirm(`Alleen de demo ${sectors[sector()].name} opnieuw beginnen? Je wijzigingen in dit voorbeeld worden vervangen. De andere demo’s blijven bewaard.`))return;
+    if(!active()||!confirm(_t("Alleen de demo {sector} opnieuw beginnen? Je wijzigingen in dit voorbeeld worden vervangen. De andere demo’s blijven bewaard.",{sector:_t(sectors[sector()].name)})))return;
     window.CWS.resetPublicDemo();closeTour();window.Router?.loadApp?.("gantt");refresh();
   }
   const sectorTour={
@@ -120,23 +121,23 @@
   };
   function closeTour(){document.getElementById("demoTour")?.remove();tourIndex=-1;}
   function showTour(index=0){
-    const tourSteps=sectorTour[sector()]||sectorTour.staalbouwer,sectorName=sectors[sector()]?.name||"Staalbouwer";
+    const tourSteps=sectorTour[sector()]||sectorTour.staalbouwer,sectorName=_t(sectors[sector()]?.name||"Staalbouwer");
     const step=tourSteps[index];if(!step)return closeTour();tourIndex=index;window.Router?.loadApp?.(step.app);
-    document.getElementById("demoTour")?.remove();const card=document.createElement("aside");card.id="demoTour";card.className="demo-tips";card.setAttribute("aria-label",`Rondleiding demo ${sectorName}, stap ${index+1} van ${tourSteps.length}`);
+    document.getElementById("demoTour")?.remove();const card=document.createElement("aside");card.id="demoTour";card.className="demo-tips";card.setAttribute("aria-label",_t("Rondleiding demo {sector}, stap {step} van {total}",{sector:sectorName,step:index+1,total:tourSteps.length}));
     const progress=document.createElement("div"),title=document.createElement("h2"),text=document.createElement("p"),close=document.createElement("button"),actions=document.createElement("div"),back=document.createElement("button"),next=document.createElement("button");
-    progress.className="demo-tips-progress";progress.textContent=`${sectorName} · stap ${index+1} van ${tourSteps.length}`;title.textContent=step.title;text.textContent=window.innerWidth<=640&&step.mobileText?step.mobileText:step.text;
-    close.className="demo-tips-close";close.type="button";close.textContent="×";close.setAttribute("aria-label","Rondleiding sluiten");close.onclick=closeTour;
-    actions.className="demo-tips-actions";back.type=next.type="button";back.className="demo-secondary";back.textContent=index?"Vorige":"Vrij verkennen";back.onclick=()=>index?showTour(index-1):closeTour();
-    next.className="demo-primary";next.textContent=index===tourSteps.length-1?"Afronden":"Volgende";next.onclick=()=>index===tourSteps.length-1?closeTour():showTour(index+1);
+    progress.className="demo-tips-progress";progress.textContent=_t("{sector} · stap {step} van {total}",{sector:sectorName,step:index+1,total:tourSteps.length});title.textContent=_t(step.title);text.textContent=_t(window.innerWidth<=640&&step.mobileText?step.mobileText:step.text);
+    close.className="demo-tips-close";close.type="button";close.textContent="×";close.setAttribute("aria-label",_t("Rondleiding sluiten"));close.onclick=closeTour;
+    actions.className="demo-tips-actions";back.type=next.type="button";back.className="demo-secondary";back.textContent=_t(index?"Vorige":"Vrij verkennen");back.onclick=()=>index?showTour(index-1):closeTour();
+    next.className="demo-primary";next.textContent=_t(index===tourSteps.length-1?"Afronden":"Volgende");next.onclick=()=>index===tourSteps.length-1?closeTour():showTour(index+1);
     actions.append(back,next);card.append(close,progress,title,text,actions);document.body.append(card);
   }
   function mount(){
     if(mounted||!active())return;mounted=true;document.body.dataset.cwsPublicDemo="true";
-    const bar=document.createElement("aside");bar.className="demo-bar";bar.id="cwsDemoBar";bar.setAttribute("aria-label","Demobediening");
+    const bar=document.createElement("aside");bar.className="demo-bar";bar.id="cwsDemoBar";bar.setAttribute("aria-label",_t("Demobediening"));
     const title=document.createElement("div"),strong=document.createElement("strong"),copy=document.createElement("span"),actions=document.createElement("div");
-    title.className="demo-bar-title";strong.textContent=`DEMO · ${sectors[sector()].name}`;copy.className="demo-bar-copy";copy.textContent="Fictieve gegevens · alleen in deze browser";title.append(strong,copy);actions.className="demo-bar-actions";
-    for(const [text,fn] of [["Andere demo kiezen",choose],["Opnieuw beginnen",reset],["Rondleiding",()=>showTour()]]){const button=document.createElement("button");button.type="button";button.className="demo-secondary";button.textContent=text;button.onclick=fn;actions.append(button);}
-    const start=document.createElement("a");start.className="demo-primary";start.textContent="Eigen bedrijf starten";start.href=signup.href;start.setAttribute("data-demo-exit","");actions.append(start);bar.append(title,actions);document.body.prepend(bar);
+    title.className="demo-bar-title";strong.textContent=`DEMO · ${_t(sectors[sector()].name)}`;copy.className="demo-bar-copy";copy.textContent=_t("Fictieve gegevens · alleen in deze browser");title.append(strong,copy);actions.className="demo-bar-actions";
+    for(const [text,fn] of [["Andere demo kiezen",choose],["Opnieuw beginnen",reset],["Rondleiding",()=>showTour()]]){const button=document.createElement("button");button.type="button";button.className="demo-secondary";button.textContent=_t(text);button.onclick=fn;actions.append(button);}
+    const start=document.createElement("a");start.className="demo-primary";start.textContent=_t("Eigen bedrijf starten");start.href=D.url(signup.href);start.setAttribute("data-demo-exit","");actions.append(start);bar.append(title,actions);document.body.prepend(bar);
     window.CWS.subscribe(refresh);document.getElementById("appFrame")?.addEventListener("load",refresh);refresh();
     document.addEventListener("visibilitychange",async()=>{
       if(document.hidden||expired)return;
@@ -147,27 +148,28 @@
     guardWindow(target);
     const name=target.document.body?.dataset.cpModule||new URL(target.location.href).pathname;
     if(!/rollenrechten|laag19|laag10_instellingen|laag12_audit|laag13_preflight|laag11_io/.test(name))return;
-    const note=target.document.createElement("div");note.className="demo-feature-note";note.textContent="Demogegevens worden alleen in deze browser bewaard. Echt accountbeheer, uitnodigingen, documentopslag en serverherstel zijn beschikbaar in je eigen bedrijfsomgeving.";
+    const note=target.document.createElement("div");note.className="demo-feature-note";note.textContent=_t("Demogegevens worden alleen in deze browser bewaard. Echt accountbeheer, uitnodigingen, documentopslag en serverherstel zijn beschikbaar in je eigen bedrijfsomgeving.");
     target.document.body.prepend(note);
   }
   async function mountChoices(){
-    document.querySelectorAll("[data-demo-website]").forEach(link=>link.href=website.href);
+    L.mountSelector(document.getElementById("demoLanguage"),{reload:true});
+    document.querySelectorAll("[data-demo-website]").forEach(link=>link.href=D.url(website.href));
     await ready;if(!session||expired)return;
     const host=document.getElementById("demoSectorChoices"),status=document.getElementById("demoChoiceStatus");if(!host)return;
-    status.textContent=`Je demotoegang is geldig tot ${new Date(session.expiresAt).toLocaleDateString("nl-NL",{day:"numeric",month:"long",year:"numeric"})}.`;
+    status.textContent=_t("Je demotoegang is geldig tot {date}.",{date:L.formatDate(session.expiresAt,{day:"numeric",month:"long",year:"numeric"})});
     for(const [id,choice] of Object.entries(sectors)){
       const card=document.createElement("article"),symbol=document.createElement("span"),title=document.createElement("h2"),description=document.createElement("p"),list=document.createElement("ul"),button=document.createElement("button");
-      card.className="demo-sector-card";symbol.className="demo-sector-symbol";symbol.textContent=choice.prefix;symbol.setAttribute("aria-hidden","true");title.textContent=choice.name;description.textContent=choice.intro;
+      card.className="demo-sector-card";symbol.className="demo-sector-symbol";symbol.textContent=choice.prefix;symbol.setAttribute("aria-hidden","true");title.textContent=_t(choice.name);description.textContent=_t(choice.intro);
       for(const text of choice.projects){const item=document.createElement("li");item.textContent=text;list.append(item);}
-      button.type="button";button.className="demo-primary";button.textContent=`Open demo ${choice.name.toLowerCase()}`;button.dataset.demoSector=id;
+      button.type="button";button.className="demo-primary";button.textContent=_t("Open demo {sector}",{sector:L.get()==="de"?_t(choice.name):_t(choice.name).toLocaleLowerCase(L.locale())});button.dataset.demoSector=id;
       button.onclick=async()=>{
-        host.querySelectorAll("button").forEach(b=>b.disabled=true);status.textContent="Je voorbeeldomgeving openen…";
-        try{const response=await nativeFetch("/api/demo/sector",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({sector:id})});const payload=await response.json();if(!response.ok)throw new Error(payload.error||"Kiezen is niet gelukt.");acceptSession(payload);location.assign("/app/?app=gantt");}
-        catch(error){status.textContent=error.message;status.setAttribute("role","alert");host.querySelectorAll("button").forEach(b=>b.disabled=false);}
+        host.querySelectorAll("button").forEach(b=>b.disabled=true);status.textContent=_t("Je voorbeeldomgeving openen…");
+        try{const response=await nativeFetch("/api/demo/sector",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({sector:id})});const payload=await response.json();if(!response.ok)throw Object.assign(new Error(payload.error||"Kiezen is niet gelukt."),{code:payload.code});acceptSession(payload);location.assign(D.url("/app/?app=gantt"));}
+        catch(error){status.textContent=D.error(error,"Kiezen is niet gelukt. Probeer het opnieuw.");status.setAttribute("role","alert");host.querySelectorAll("button").forEach(b=>b.disabled=false);}
       };
       card.append(symbol,title,description,list,button);host.append(card);
     }
   }
-  window.CWSDemo=Object.freeze({isActive:active,ready,companyContext,mountCompany,mount,mountFrame,guardWindow,choose,reset,showTour,unavailable,getSession:()=>session,getSector:sector,storagePrefix:prefix,fixture:()=>fixtureSource.create(sector()),signupUrl:signup.href});
+  window.CWSDemo=Object.freeze({isActive:active,ready,companyContext,mountCompany,mount,mountFrame,guardWindow,choose,reset,showTour,unavailable,getSession:()=>session,getSector:sector,storagePrefix:prefix,fixture:()=>fixtureSource.create(sector()),signupUrl:D.url(signup.href)});
   if(/^\/keuze\/?$/.test(location.pathname))document.addEventListener("DOMContentLoaded",mountChoices,{once:true});
 })();

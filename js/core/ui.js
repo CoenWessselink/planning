@@ -663,7 +663,7 @@ const UI = (() => {
 
   const colorPalette = Object.freeze(Object.entries((typeof CWS!=="undefined"&&CWS.colors?.map)||{
     c1:"#2f6fbd",c2:"#16a34a",c3:"#f59e0b",c4:"#dc2626",c5:"#8b5cf6",c6:"#14b8a6",c7:"#f97316",c8:"#22c55e",c9:"#1e3a8a",c10:"#38bdf8",c11:"#06b6d4",c12:"#ec4899",c13:"#db2777",c14:"#4f46e5",c15:"#92400e",c16:"#84cc16",c17:"#166534",c18:"#991b1b",c19:"#6b7280",c20:"#111827"
-  }).map(([value,color],index)=>Object.freeze({value,color,label:(typeof CWS!=="undefined"&&CWS.colors?.names?.[value])||[CWSL.t("Blauw"),CWSL.t("Groen"),CWSL.t("Geel"),CWSL.t("Rood"),CWSL.t("Paars"),CWSL.t("Turquoise"),CWSL.t("Oranje"),CWSL.t("Lime"),CWSL.t("Donkerblauw"),CWSL.t("Hemelsblauw"),CWSL.t("Cyaan"),CWSL.t("Roze"),CWSL.t("Magenta"),CWSL.t("Indigo"),CWSL.t("Bruin"),CWSL.t("Olijf"),CWSL.t("Donkergroen"),CWSL.t("Donkerrood"),CWSL.t("Grijs"),CWSL.t("Zwart")][index]||value})));
+  }).map(([value,color],index)=>Object.freeze({value,color,label:CWSL.t((typeof CWS!=="undefined"&&CWS.colors?.names?.[value])||["Blauw","Groen","Geel","Rood","Paars","Turquoise","Oranje","Lime","Donkerblauw","Hemelsblauw","Cyaan","Roze","Magenta","Indigo","Bruin","Olijf","Donkergroen","Donkerrood","Grijs","Zwart"][index]||value)})));
   function enhanceColorSelect(select,{palette=colorPalette}={}){
     if(!select||select.dataset.colorEnhanced==="true")return select?.__colorPicker;
     select.dataset.colorEnhanced="true";
@@ -672,7 +672,7 @@ const UI = (() => {
     select.parentNode.insertBefore(wrapper,select);wrapper.append(select,trigger);
     Object.assign(select.style,{position:"absolute",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});select.tabIndex=-1;select.setAttribute("aria-hidden","true");
     trigger.type="button";trigger.className="btn cws-color-trigger";trigger.setAttribute("aria-haspopup","listbox");trigger.setAttribute("aria-expanded","false");
-    const label=select.getAttribute("aria-label")||"Kleur kiezen";trigger.setAttribute("aria-label",label);
+    const label=select.getAttribute("aria-label")||CWSL.t("Kleur kiezen");trigger.setAttribute("aria-label",label);
     Object.assign(trigger.style,{width:"100%",display:"flex",alignItems:"center",gap:"8px",minHeight:"32px",padding:"5px 8px",textAlign:"left",background:"#fff"});
     let menu=null;
     const entryFor=(value,text)=>{
@@ -923,7 +923,7 @@ const UI = (() => {
       const names = colorNames();
       const raw=String(value??""),key=Object.keys(map).find(k=>k===raw||map[k].toLowerCase()===raw.toLowerCase()||String(names[k]).toLowerCase()===raw.toLowerCase())||raw;
       const custom=raw&&!Object.hasOwn(map,key)?CWSL.html`<option value="${escapeHtml(raw)}" selected>Eigen kleur (${escapeHtml(raw)})</option>`:"";
-      return custom+Object.keys(map).map(k => CWSL.html`<option value="${escapeHtml(k)}" ${k===key?'selected':''}>${escapeHtml(names[k] || k)}</option>`).join('');
+      return custom+Object.keys(map).map(k => CWSL.html`<option value="${escapeHtml(k)}" ${k===key?'selected':''}>${escapeHtml(CWSL.t(names[k] || k))}</option>`).join('');
     };
     const departmentOptionsHtml = (value) => {
       const st = (typeof CWS !== 'undefined' && CWS.getState) ? CWS.getState() : {};

@@ -1,3 +1,4 @@
+import { language } from './_navigation.js';
 import { acceptedLegalEvidence } from './_legal.js';
 import { httpError } from './_validation.js';
 import { addPeriod, cents, eventStatement, findProviderRecord, getCompanyOrder, hash, mollie, mollieSubscriptionInterval, money, orderView, parseJson, PAYMENT_PATTERN, runtimeBilling, webhookToken } from './_billing.js';
@@ -42,7 +43,7 @@ async function refreshSubscription(db,env,sub){
 }
 async function recordInvoice(db,order,kind='invoice',refundedTotal=0){
   const plan=parseJson(order.plan_snapshot_json),seller=parseJson(order.seller_snapshot_json),billing=parseJson(order.billing_json);
-  const snapshot={seller,billing,planName:plan.name,interval:plan.interval,currency:order.currency,taxRateBps:order.tax_rate_bps,paymentId:order.payment_id,orderId:order.id,
+  const snapshot={seller,billing,language:language(plan.language),planName:plan.name,interval:plan.interval,currency:order.currency,taxRateBps:order.tax_rate_bps,paymentId:order.payment_id,orderId:order.id,
     paidAt:order.paid_at,accessFrom:order.access_from||null,accessUntil:order.access_until,amountCents:order.amount_cents,taxCents:order.tax_cents,totalCents:order.total_cents,mode:order.mode,kind};
   if(kind==='credit'){
     // Calculate the incremental credit in one SQLite statement. Two concurrent

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import { selectApp } from '../helpers/app-navigation.mjs';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
 const PID='daily-r08',ANCHOR='2026-11-30';
@@ -28,7 +29,7 @@ test('one click changes 3.56 to 10 on one day, turns the deficit red and updates
   await expect(cell(f,0)).toHaveText('10');await expect(cell(f,0)).toHaveClass(/over-budget/);await expect(cell(f,1)).toHaveText('3,56');await expect(cell(f,2)).toHaveText('3,56');await expect(f.locator('#plannedPill')).toHaveText('17,12 u');await expect(f.locator('[data-row-id="department:PR"] [data-summary-remaining]')).toHaveText('-6,44');expect(await budget(page)).toBe(beforeBudget);
   expect(await sources(page)).toEqual([{date:ANCHOR,hours:10},{date:'2026-12-01',hours:3.56},{date:'2026-12-02',hours:3.56}]);
   await page.screenshot({path:testInfo.outputPath('daguren-3-56-naar-10.png')});await persist(page);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.frameLocator('#appFrame').locator('#plannedPill')).toHaveText('17,12 u');expect(await budget(page)).toBe(beforeBudget);
-  await page.locator('[data-top-app="gantt"]').click();const g=page.frameLocator('#appFrame');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');await g.locator('#projectSel').selectOption(PID);
+  await selectApp(page, 'gantt');const g=page.frameLocator('#appFrame');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');await g.locator('#projectSel').selectOption(PID);
   await expect(g.locator('#tableRows tr[data-id="T"] [data-k="hours"]')).toHaveValue('17,12');await expect(g.locator('#tableRows tr[data-id="PH"] .r02-hours-total')).toHaveText('17,12');
   await g.locator('#printBtn').click();await expect(g.locator('#cwsPrintConfirm')).toBeEnabled();const preview=g.frameLocator('#cwsPrintPreview');await expect(preview.locator('[data-row-id="T"][data-label-after]')).toHaveAttribute('data-full-label',/17[,.]12 u/);await expect(preview.locator('.gantt-print-page')).toHaveCount(1);
   expect(await page.evaluate(pid=>CWS.getState().ganttV2.byProject[pid].rows.find(r=>r.id==='T').manualHours,PID)).toBe(10.68);expect(await budget(page)).toBe(beforeBudget);expect(errors).toEqual([]);
@@ -39,7 +40,7 @@ test('a blank weekend can be filled through an explicitly chosen existing task w
   await cell(f,5).dblclick();await expect(f.locator('#modalBack')).toBeHidden();await f.locator('[data-cap-inline-source]').selectOption({label:'Laswerk · Productie'});await cell(f,5).locator('[data-cap-inline-hours]').fill('10');await cell(f,5).locator('[data-cap-inline-hours]').press('Enter');await expect(f.locator('[data-cap-inline-error]')).toContainText('Bevestig');expect(await sources(page)).toEqual(before);
   await f.locator('[data-cap-inline-extend]').check();await cell(f,5).locator('[data-cap-inline-hours]').press('Enter');await expect(f.locator('[data-cap-inline-editor]')).toHaveCount(0);await expect(f.locator('#modalBack')).toBeHidden();await expect(cell(f,5)).toHaveText('10');await expect(cell(f,5)).toHaveClass(/nonworking/);await expect(cell(f,5)).toHaveClass(/over-budget/);await expect(f.locator('#plannedPill')).toHaveText('20,68 u');
   expect(await sources(page)).toEqual([...before,{date:'2026-12-03',hours:0},{date:'2026-12-04',hours:0},{date:'2026-12-05',hours:10}]);expect(await budget(page)).toBe(beforeBudget);await persist(page);
-  await page.locator('[data-top-app="gantt"]').click();const g=page.frameLocator('#appFrame');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');await g.locator('#projectSel').selectOption(PID);await expect(g.locator('#tableRows tr[data-id="T"] [data-k="hours"]')).toHaveValue('20,68');await g.locator('#printBtn').click();await expect(g.locator('#cwsPrintConfirm')).toBeEnabled();await expect(g.frameLocator('#cwsPrintPreview').locator('svg')).toHaveAttribute('data-range-end','2026-12-19');
+  await selectApp(page, 'gantt');const g=page.frameLocator('#appFrame');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');await g.locator('#projectSel').selectOption(PID);await expect(g.locator('#tableRows tr[data-id="T"] [data-k="hours"]')).toHaveValue('20,68');await g.locator('#printBtn').click();await expect(g.locator('#cwsPrintConfirm')).toBeEnabled();await expect(g.frameLocator('#cwsPrintPreview').locator('svg')).toHaveAttribute('data-range-end','2026-12-19');
 });
 
 test('an existing zero-hour day is editable and an explicit zero clears the cell and restores the green budget result',async({page})=>{

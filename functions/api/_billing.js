@@ -1,4 +1,5 @@
 import { supportsInvoiceText } from './_billing_pdf.js';
+import { language } from './_navigation.js';
 import { COMPANY_MODULES } from './_module_scope.js';
 import { cleanString, httpError, normalizeEmail, readJsonBody } from './_validation.js';
 import { legalPackage, publicLegalPackage, assertLegalConsent, legalEvidence, insertLegalEvidence } from './_legal.js';
@@ -154,10 +155,10 @@ export async function billingPlan(db, env, planId) {
   if(!plan)throw httpError('Dit pakket is niet beschikbaar.',400,'PLAN_UNAVAILABLE');
   return{config,runtime,plan,view:planView(plan,config),legal:await legalPackage(config.terms_version)};
 }
-export async function paymentMethods(db, env, planId, country='NL') {
+export async function paymentMethods(db, env, planId, country='NL', uiLanguage='nl') {
   const {runtime,view}=await billingPlan(db,env,planId);
   if(!/^[A-Z]{2}$/.test(country))throw httpError('Ongeldige landcode.',400,'COUNTRY_INVALID');
-  const params=new URLSearchParams({sequenceType:view.paymentType==='recurring'?'first':'oneoff','amount[value]':money(view.totalCents),'amount[currency]':view.currency,billingCountry:country,locale:'nl_NL'});
+  const params=new URLSearchParams({sequenceType:view.paymentType==='recurring'?'first':'oneoff','amount[value]':money(view.totalCents),'amount[currency]':view.currency,billingCountry:country,locale:{nl:'nl_NL',de:'de_DE',en:'en_US'}[language(uiLanguage)]});
   const result=await mollie(env,'methods?'+params);
   let methods=(result?._embedded?.methods||[]).filter(m=>/^[a-z][a-z0-9_]{1,40}$/.test(m.id)).map(m=>({id:m.id,name:String(m.description||m.id).slice(0,100)}));
   if(view.paymentType==='recurring'){
@@ -201,10 +202,10 @@ export function checkoutUrl(value) {
   let u;try{u=new URL(value);}catch{throw httpError('Betaallink ontbreekt.',502,'CHECKOUT_URL_INVALID');}
   if(u.protocol!=='https:'||u.username||u.password||!(u.hostname==='mollie.com'||u.hostname.endsWith('.mollie.com')))throw httpError('Betaallink is ongeldig.',502,'CHECKOUT_URL_INVALID');return u.href;
 }
-async function customerFor(db,env,company,identity,billing,mode) {
+async function customerFor(db,env,company,identity,billing,mode,uiLanguage='nl') {
   const current=await db.prepare('SELECT provider_customer_id FROM cws_billing_customers WHERE company_id=? AND mode=?').bind(company.id,mode).first();
   if(current)return current.provider_customer_id;
-  const customer=await mollie(env,'customers',{method:'POST',idempotencyKey:'cws-customer-'+await hash(company.id+':'+mode),body:{name:billing.name,email:billing.email,locale:'nl_NL',metadata:{cwsCompanyId:company.id}}});
+  const customer=await mollie(env,'customers',{method:'POST',idempotencyKey:'cws-customer-'+await hash(company.id+':'+mode),body:{name:billing.name,email:billing.email,locale:{nl:'nl_NL',de:'de_DE',en:'en_US'}[language(uiLanguage)],metadata:{cwsCompanyId:company.id}}});
   const id=validProviderId(customer.id,'cst');
   await db.prepare('INSERT OR IGNORE INTO cws_billing_customers(company_id,mode,provider_customer_id) VALUES(?,?,?)').bind(company.id,mode,id).run();
   return (await db.prepare('SELECT provider_customer_id FROM cws_billing_customers WHERE company_id=? AND mode=?').bind(company.id,mode).first()).provider_customer_id;
@@ -221,6 +222,7 @@ export async function findProviderRecord(env,path,collection,predicate) {
 }
 export async function startCheckout(scope,env,body) {
   const {db,identity,company,tenantId}=scope;
+  const requestedLanguage=language(body.language);
   if(!['pending','active'].includes(company.status))throw httpError('Dit bedrijf kan momenteel geen abonnement afsluiten.',409,'COMPANY_NOT_BILLABLE');
   const {config,runtime,view,legal}=await billingPlan(db,env,body.planId);
   const usedSeats=await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(tenantId).first();
@@ -243,12 +245,12 @@ export async function startCheckout(scope,env,body) {
   const settling=await db.prepare("SELECT o.id FROM cws_billing_orders o LEFT JOIN cws_billing_subscriptions s ON s.first_order_id=o.id WHERE o.company_id=? AND o.mode=? AND o.sequence_type='first' AND o.status='paid' AND o.refunded_cents<o.total_cents AND o.chargeback_cents=0 AND (s.id IS NULL OR (s.canceled_at IS NULL AND s.status NOT IN('canceled','completed'))) LIMIT 1").bind(tenantId,runtime.mode).first();
   if(activeSub||settling)throw httpError('Er bestaat al een abonnement voor dit bedrijf. Beheer dit eerst in het abonnementsoverzicht.',409,'SUBSCRIPTION_EXISTS');
   if(!order){
-    const methods=await paymentMethods(db,env,view.id,billing.country);
+    const methods=await paymentMethods(db,env,view.id,billing.country,requestedLanguage);
     if(!methods.methods.some(m=>m.id===method))throw httpError('Deze betaalmethode is niet beschikbaar voor dit pakket.',400,'PAYMENT_METHOD_UNAVAILABLE');
     const id=crypto.randomUUID();
     const acceptedAt=now(),evidence=await legalEvidence({bundle:legal,orderId:id,attemptNo:1,companyId:tenantId,companyName:company.name,identity,billing,plan:view,seller:config.seller,recurring:view.paymentType==='recurring',acceptedAt});
     try{await db.batch([
-      db.prepare(`INSERT INTO cws_billing_orders(id,company_id,created_by,plan_id,plan_snapshot_json,seller_snapshot_json,billing_json,currency,amount_cents,tax_cents,total_cents,tax_rate_bps,mode,request_key,request_fingerprint,method,sequence_type,terms_version,consent_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,tenantId,identity.email,view.id,JSON.stringify(view),JSON.stringify(config.seller),JSON.stringify(billing),view.currency,view.amountCents,view.taxCents,view.totalCents,view.taxRateBps,runtime.mode,requestKey,fingerprint,method,view.paymentType==='recurring'?'first':'oneoff',config.terms_version,acceptedAt),
+      db.prepare(`INSERT INTO cws_billing_orders(id,company_id,created_by,plan_id,plan_snapshot_json,seller_snapshot_json,billing_json,currency,amount_cents,tax_cents,total_cents,tax_rate_bps,mode,request_key,request_fingerprint,method,sequence_type,terms_version,consent_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,tenantId,identity.email,view.id,JSON.stringify({...view,language:requestedLanguage}),JSON.stringify(config.seller),JSON.stringify(billing),view.currency,view.amountCents,view.taxCents,view.totalCents,view.taxRateBps,runtime.mode,requestKey,fingerprint,method,view.paymentType==='recurring'?'first':'oneoff',config.terms_version,acceptedAt),
       ...(evidence?[insertLegalEvidence(db,evidence),db.prepare('UPDATE cws_billing_orders SET legal_acceptance_id=? WHERE id=? AND company_id=?').bind(evidence.id,id,tenantId)]:[])
     ]);}
     catch(error){
@@ -260,7 +262,10 @@ export async function startCheckout(scope,env,body) {
     if(!order)order=await getCompanyOrder(db,tenantId,id);
   }
   if(legal&&!order.legal_acceptance_id)throw httpError('De contractregistratie ontbreekt. Er wordt geen betaling gestart; laat deze bestelling controleren.',409,'LEGAL_EVIDENCE_MISSING');
-  const customerId=order.provider_customer_id||await customerFor(db,env,company,identity,billing,runtime.mode);
+  // Snapshot the initial language with the order so retries, renewals and invoices
+  // cannot drift with the browser or a delayed provider callback.
+  const checkoutLanguage=language(parseJson(order.plan_snapshot_json).language,requestedLanguage);
+  const customerId=order.provider_customer_id||await customerFor(db,env,company,identity,billing,runtime.mode,checkoutLanguage);
   const customerLinked=await db.prepare('UPDATE cws_billing_orders SET provider_customer_id=? WHERE id=? AND company_id=? AND attempt_no=? AND payment_id IS NULL').bind(customerId,order.id,tenantId,Number(order.attempt_no)||1).run();
   if(!Number(customerLinked.meta?.changes??customerLinked.changes))return currentResult();
   const keyHash=await hash(env.MOLLIE_API_KEY);
@@ -272,8 +277,7 @@ export async function startCheckout(scope,env,body) {
   if(!payment){
     const redirect=new URL('/betalen/status/',runtime.appOrigin);
     redirect.searchParams.set('orderId',order.id);redirect.searchParams.set('company',tenantId);
-    const checkoutLanguage=['nl','de','en'].includes(body.language)?body.language:'nl';
-    if(body.language!==undefined)redirect.searchParams.set('lang',checkoutLanguage);
+    if(body.language!==undefined||parseJson(order.plan_snapshot_json).language)redirect.searchParams.set('lang',checkoutLanguage);
     const webhook=new URL('/api/billing/webhook',runtime.publicOrigin);webhook.searchParams.set('token',await webhookToken(env));
     const plan=parseJson(order.plan_snapshot_json);
     const claimed=await db.prepare("UPDATE cws_billing_orders SET provider_attempted_at=COALESCE(provider_attempted_at,?),provider_key_hash=COALESCE(provider_key_hash,?) WHERE id=? AND company_id=? AND attempt_no=? AND payment_id IS NULL AND (last_error_code IS NULL OR last_error_code<>'PREVIOUS_PAYMENT_REVIEW_REQUIRED')").bind(now(),keyHash,order.id,tenantId,Number(order.attempt_no)||1).run();

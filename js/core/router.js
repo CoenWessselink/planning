@@ -160,7 +160,9 @@ const Router = (() => {
       restoreContext(frame,app,sequence);
     },{once:true});
     const frameUrl=`${url}?app=${encodeURIComponent(app)}&v=20261203-gantt-controls`;
-    frame.src = window.CWSLocale?.hasPreference()||CWSL.get()!=="nl"?CWSL.url(frameUrl):frameUrl;
+    // Respect the app base URL before adding presentation language. On /app/ a
+    // relative layer path must still point at /layers/, not /app/layers/.
+    frame.src = window.CWSLocale?.hasPreference()||CWSL.get()!=="nl"?CWSL.url(new URL(frameUrl,document.baseURI).href):frameUrl;
     setTitle(appToTitle[app] || CWSL.t("App"));
     commitRouteState(app);
     CWS.recordRender?.();

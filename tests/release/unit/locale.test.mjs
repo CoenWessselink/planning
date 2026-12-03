@@ -46,3 +46,15 @@ test('catalogue reports missing source strings instead of silently claiming cove
   locale.register({'Untranslated authored fixture':{de:'Übersetzte feste Testquelle',en:'Translated authored fixture'}});
   assert.equal(locale.missing().includes('Untranslated authored fixture'),false);
 });
+
+test('template validation is localized without translating task names, dependency IDs or mutating input',async()=>{
+ const order=await readFile(new URL('../../../js/core/template-order.js',import.meta.url),'utf8');
+ for(const language of ['de','en']){
+  const env=context({stored:language});vm.runInContext(order,env.sandbox);
+  const input={phases:[{id:'PH',name:'Kalender',tasks:[{id:'A',name:'Opslaan',pred:'ProjectenFS'}]}]},before=JSON.stringify(input);
+  const result=env.sandbox.CWS_TemplateOrder.canonicalize(input);
+  assert.equal(result.ok,false);assert.equal(JSON.stringify(input),before);
+  assert.equal(result.errors[0],language==='de'?'Aufgabe „Opslaan“: Vorgänger „Projecten“ fehlt. Reparieren Sie zuerst diese Verknüpfung.':'Task “Opslaan”: Predecessor “Projecten” is missing. Repair this dependency first.');
+  assert.deepEqual(Array.from(env.locale.missing()),[]);
+ }
+});

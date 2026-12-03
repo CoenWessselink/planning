@@ -150,7 +150,7 @@
   .r02-pred-table input[type="checkbox"] { width:16px; height:16px; accent-color:#176BE8; }
   .r02-pred-table select { max-width:160px; }
   .r02-editor { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
-  .r02-editor section { display:flex; flex-direction:column; gap:12px; }
+  .r02-editor section { display:flex; flex-direction:column; gap:12px; min-width:0; }
   .r02-editor h3 { margin:0; color:#176BE8; font-size:13px; }
   .r02-editor .field { font-weight:400; }
   .r02-editor .pred-select { min-height:65px; height:65px; }
@@ -289,4 +289,89 @@ html body.r02-gantt:not(.printing) .r07-primary-actions .btn.primary:hover{backg
   .r12-shortcut-row { flex-wrap:wrap; padding:0 0 7px; border-bottom:1px solid #D6E4EF; }
   .r12-shortcut-hint { color:#62758B; font-size:11px; margin-left:3px; }
   @media(max-width:980px) { .r12-shortcut-hint { display:none; } }
+}
+
+/* Planning controls follow the workflow: context, actions, management, view. */
+@media screen {
+  html body.r02-gantt:not(.printing) #ganttToolbar { gap:7px!important; }
+  #ganttToolbar>.r02-toolbar-row { flex-wrap:wrap; gap:8px; align-items:center; }
+  .r13-toolbar-group { display:flex; align-items:center; flex-wrap:wrap; gap:6px; min-width:0; }
+  .r13-context-filters { display:grid; grid-template-columns:minmax(210px,2fr) minmax(140px,1fr) minmax(140px,1fr); align-items:center; gap:7px; flex:1 1 540px; min-width:0; }
+  html body.r02-gantt:not(.printing) .r13-context-filters .project-picker { width:100%; min-width:0!important; max-width:100%; }
+  html body.r02-gantt:not(.printing) .r13-context-filters :is(#deptSel,#resourceSel) { width:100%; max-width:100%; min-width:0!important; }
+  .r13-period-controls { flex:0 0 auto; margin-left:auto; }
+  .r13-actions-row { padding-top:7px; border-top:1px solid #D6E4EF; }
+  .r13-history-controls { padding-left:8px; border-left:1px solid #D6E4EF; }
+  .r13-output-controls { margin-left:auto; }
+  .r13-output-controls>.r02-menu>.r02-menu-panel { left:auto; right:0; }
+  #ganttToolbar>.r12-shortcut-row { padding-bottom:7px; }
+  #ganttToolbar>.r02-display-row { overflow:visible; }
+  #ganttToolbar .r02-segments { flex:none; }
+  #ganttToolbar .btn:focus-visible { outline:2px solid #176BE8; outline-offset:2px; }
+  @media(max-width:1180px) {
+    .r13-output-controls { margin-left:0; }
+    #ganttToolbar #r02Range { margin-left:auto; }
+  }
+  @media(max-width:760px) {
+    .r13-context-filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr); flex-basis:100%; }
+    .r13-context-filters .project-picker { grid-column:1/-1; }
+    .r13-period-controls { margin-left:0; justify-content:space-between; width:100%; }
+    .r13-history-controls { padding-left:0; border-left:0; }
+    .r13-output-controls { padding-top:5px; }
+    #ganttToolbar>.r02-display-row { flex-wrap:wrap; overflow:visible; }
+    #ganttToolbar #r02Range { margin-left:0; white-space:normal; }
+    #ganttToolbar #r02RevisionState { margin-left:0; white-space:normal; }
+    .r13-output-controls>.r02-menu>.r02-menu-panel { left:8px; right:8px; }
+  }
+}
+
+/* Shape changes only the outline of an ordinary task; dates and handles stay fixed. */
+@media screen {
+  html body.r02-gantt:not(.printing) .bar.bar-continuous-task.bar-shape-rounded { border-radius:6px!important; }
+  html body.r02-gantt:not(.printing) .bar.bar-continuous-task.bar-shape-rectangle { border-radius:0!important; }
+  html body.r02-gantt:not(.printing) .bar.bar-continuous-task.bar-shape-capsule { border-radius:999px!important; }
+  .r13-shape-preview { display:flex; align-items:center; height:26px; padding:0 2px; }
+  .r13-shape-preview>span { display:block; width:104px; height:20px; }
+  .r13-shape-preview [data-bar-shape="rounded"] { border-radius:6px; }
+  .r13-shape-preview [data-bar-shape="rectangle"] { border-radius:0; }
+  .r13-shape-preview [data-bar-shape="capsule"] { border-radius:999px; }
+  .r13-shape-preview.is-inactive { display:none; }
+  #mBarShapeHelp { line-height:1.45; color:#62758B; }
+}
+
+/* Keep predecessor labels and controls in their own full-width table. */
+.r13-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+@media screen {
+  .r02-editor>.r13-pred-section { grid-column:1/-1; padding-top:16px; border-top:1px solid #D6E4EF; }
+  .r13-pred-field { min-width:0; }
+  html body.r02-gantt:not(.printing) .r02-pred-config { max-height:280px; overflow:auto; min-width:0; width:100%; border:1px solid #D6E4EF; border-radius:6px; background:#fff; }
+  html body.r02-gantt:not(.printing) .r02-pred-config:focus-visible { outline:2px solid #176BE8; outline-offset:2px; }
+  html body.r02-gantt:not(.printing) .r02-pred-table { table-layout:fixed; width:100%; min-width:300px; border-collapse:separate; border-spacing:0; font-size:12px; }
+  .r02-pred-table .r13-pred-check-col { width:36px; }
+  .r02-pred-table .r13-pred-relation-col { width:100px; }
+  .r02-pred-table .r13-pred-lag-col { width:126px; }
+  html body.r02-gantt:not(.printing) .r02-pred-config :is(th,td) { box-sizing:border-box; padding:8px; vertical-align:middle; white-space:normal; line-height:1.45; overflow-wrap:anywhere; }
+  html body.r02-gantt:not(.printing) .r02-pred-config th { position:sticky; top:0; z-index:1; background:#EDF2F8; color:#355373; font-size:11px; font-weight:700; }
+  html body.r02-gantt:not(.printing) .r02-pred-config td { background:transparent; }
+  html body.r02-gantt:not(.printing) .r02-pred-config tr:has(input[type="checkbox"]:checked) { background:#EFF6FF; }
+  html body.r02-gantt:not(.printing) .r02-pred-config tr:last-child td { border-bottom:0; }
+  .r13-pred-task-label { display:flex; align-items:baseline; gap:8px; min-width:0; max-width:100%; color:#142B44; font-weight:400; cursor:pointer; }
+  .r13-pred-task-label>span:last-child { min-width:0; overflow-wrap:anywhere; }
+  .r13-pred-number { flex:none; font-variant-numeric:tabular-nums; color:#62758B; }
+  html body.r02-gantt:not(.printing) .r02-pred-config :is(select,input[type="number"]) { box-sizing:border-box; display:block; width:100%; min-width:0; max-width:100%; height:32px; min-height:32px; padding:3px 6px; font-size:12px!important; }
+  html body.r02-gantt:not(.printing) .r02-pred-config input[type="checkbox"] { display:block; box-sizing:border-box; width:16px; min-width:16px; max-width:16px; height:16px; min-height:16px; max-height:16px; padding:0; margin:0 auto; border-radius:3px; cursor:pointer; }
+  html body.r02-gantt:not(.printing) .r02-pred-config :is(input,select):disabled { cursor:not-allowed; opacity:.65; }
+  .r13-pred-field .pred-help { line-height:1.5; font-size:11px; color:#62758B; }
+  html[data-theme="dark"] body.r02-gantt:not(.printing) .r02-pred-config { background:#213247; border-color:#42566D; }
+  html[data-theme="dark"] body.r02-gantt:not(.printing) .r02-pred-config th { background:#293D54; color:#E2EAF4; }
+  html[data-theme="dark"] body.r02-gantt:not(.printing) .r02-pred-config tr:has(input[type="checkbox"]:checked) { background:#28466A; }
+  html[data-theme="dark"] body.r02-gantt:not(.printing) .r13-pred-task-label { color:#E2EAF4; }
+  html[data-theme="dark"] body.r02-gantt:not(.printing) :is(.r13-pred-number,.r13-pred-field .pred-help,#mBarShapeHelp) { color:#AFBFD1; }
+  @media(max-width:760px) {
+    .r02-pred-table .r13-pred-check-col { width:30px; }
+    .r02-pred-table .r13-pred-relation-col { width:66px; }
+    .r02-pred-table .r13-pred-lag-col { width:86px; }
+    html body.r02-gantt:not(.printing) .r02-pred-config :is(th,td) { padding:7px 5px; }
+    .r13-pred-task-label { gap:5px; }
+  }
 }

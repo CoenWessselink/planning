@@ -140,7 +140,8 @@ test('checkout snapshots server prices, customer address and mode and uses app r
   assert.equal(returnUrl.pathname,'/betalen/status/');
   assert.equal(returnUrl.searchParams.get('orderId'),data.orderId);
   assert.equal(returnUrl.searchParams.get('company'),'company_a');
-  assert.deepEqual([...returnUrl.searchParams.keys()].sort(),['company','orderId']);
+  assert.deepEqual([...returnUrl.searchParams.keys()].sort(),['company','lang','orderId']);
+  assert.equal(returnUrl.searchParams.get('lang'),'nl');
   assert.equal(new URL(p.webhookUrl).origin,'https://public.example.test');
   assert.ok(new URL(p.webhookUrl).searchParams.get('token'));assert.equal(data.mode,'live');
   const replay=await f.begin();assert.equal(replay.data.orderId,data.orderId);assert.equal(f.provider.payments.size,1);
@@ -855,4 +856,38 @@ test('recurring renewal inherits the accepted package and does not invent a fres
   assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_legal_acceptances').first()).n,1);
   const agreement=(await jsonBody(await overview(f.ctx('/api/billing/overview')))).paymentAgreement;
   assert.equal(agreement.contract.version,LEGAL_PACKAGE_VERSION);assert.equal(agreement.contract.acceptedBy,'a@example.test');assert.equal(agreement.consent.termsVersion,LEGAL_PACKAGE_VERSION);
+});
+for(const [language,locale] of [['de','de_DE'],['en','en_US']])test(`selected ${language} is persisted through customer, payment, renewal and immutable invoice`,async t=>{
+  const f=await fixture(t);const first=await f.begin({language,planId:'test-month',method:'ideal',acceptRecurring:true});
+  assert.equal(first.response.status,200,JSON.stringify(first.data));
+  const customer=f.provider.customers.values().next().value,payment=f.provider.payments.values().next().value;
+  assert.equal(customer.locale,locale);assert.equal(payment.locale,locale);
+  const methods=f.provider.calls.find(call=>call.path==='/v2/methods');assert.equal(new URLSearchParams(methods.query).get('locale'),locale);
+  assert.equal(new URL(payment.redirectUrl).searchParams.get('lang'),language);
+  await f.markPaid(first.data.orderId);assert.equal((await f.notify(payment.id)).status,200);
+  const original=await f.db.prepare('SELECT * FROM cws_billing_invoices WHERE order_id=?').bind(first.data.orderId).first();
+  assert.equal(JSON.parse(original.snapshot_json).language,language);
+  const savedBytes=await (await invoice(f.ctx('/api/billing/invoice?id='+original.id+'&lang=nl'))).arrayBuffer();
+  assert.match(Buffer.from(savedBytes).toString('latin1'),new RegExp(`/Lang \\(${language==='de'?'de-DE':'en-GB'}\\)`));
+  const subscription=f.provider.subscriptions.values().next().value;
+  const renewal={id:'tr_languagerenewal'+language,mode:'live',customerId:payment.customerId,subscriptionId:subscription.id,metadata:subscription.metadata,status:'paid',paidAt:'2027-01-01T10:00:00.000Z',amount:subscription.amount,method:'directdebit'};
+  f.provider.payments.set(renewal.id,renewal);assert.equal((await f.notify(renewal.id)).status,200);assert.equal((await f.notify(renewal.id)).status,200);
+  const rows=(await f.db.prepare('SELECT snapshot_json,total_cents FROM cws_billing_invoices ORDER BY id').all()).results;
+  assert.equal(rows.length,2);assert.ok(rows.every(row=>JSON.parse(row.snapshot_json).language===language&&row.total_cents===11979));
+  const fetchedAgain=await (await invoice(f.ctx('/api/billing/invoice?id='+original.id+'&lang=en'))).arrayBuffer();
+  assert.deepEqual(new Uint8Array(fetchedAgain),new Uint8Array(savedBytes));
+});
+
+test('a deliberate language switch before retry affects the new attempt without changing prices or duplicating payment',async t=>{
+  const f=await fixture(t);const first=await f.begin({language:'de'});
+  const oldPayment=f.provider.payments.values().next().value;oldPayment.status='canceled';
+  assert.equal((await f.notify(oldPayment.id)).status,200);
+  const retry=await f.begin({language:'en',resumeOrderId:first.data.orderId,idempotencyKey:'language-changed-retry-001'});
+  assert.equal(retry.response.status,200,JSON.stringify(retry.data));assert.equal(retry.data.orderId,first.data.orderId);
+  const nextPayment=[...f.provider.payments.values()].at(-1);assert.equal(nextPayment.locale,'en_US');
+  assert.equal(new URL(nextPayment.redirectUrl).searchParams.get('lang'),'en');assert.deepEqual(nextPayment.amount,oldPayment.amount);
+  const repeated=await f.begin({language:'nl',resumeOrderId:first.data.orderId,idempotencyKey:'language-changed-retry-001'});
+  assert.equal(repeated.response.status,200);assert.equal(f.provider.payments.size,2);
+  const stored=await f.db.prepare('SELECT plan_snapshot_json FROM cws_billing_orders WHERE id=?').bind(first.data.orderId).first();
+  assert.equal(JSON.parse(stored.plan_snapshot_json).language,'en');
 });

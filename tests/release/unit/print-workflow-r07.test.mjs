@@ -36,11 +36,13 @@ test('Gantt print expands collapsed rows, applies current filters and uses the s
   const page=read('layers/laag4_gantt.html'),start=page.indexOf('    function filteredRows('),end=page.indexOf('    function timelineRange(',start);
   const revisionStart=page.indexOf('    function deepClone('),revisionEnd=page.indexOf('    function revisionSnapshot(',revisionStart);
   const viewStart=page.indexOf('    const hierarchyRenderViews ='),viewEnd=page.indexOf('    function canEditPlanning(',viewStart);
-  assert.ok(revisionStart>=0&&revisionEnd>revisionStart&&viewStart>=0&&viewEnd>viewStart);
+  const shapeStart=page.indexOf('    function normalizeBarShape('),shapeEnd=page.indexOf('    function normalizeColorKey(',shapeStart);
+  assert.ok(revisionStart>=0&&revisionEnd>revisionStart&&viewStart>=0&&viewEnd>viewStart&&shapeStart>=0&&shapeEnd>shapeStart);
   // Use the real revision selection and detached canonical view, just as the
   // frame does; an identity stub here would miss hierarchy/filter regressions.
   vm.runInContext(page.slice(revisionStart,revisionEnd),h.context);
   vm.runInContext(page.slice(viewStart,viewEnd),h.context);
+  vm.runInContext(page.slice(shapeStart,shapeEnd),h.context);
   assert.ok(start>=0&&end>start);vm.runInContext(page.slice(start,end),h.context);
   const before=JSON.stringify(h.state);
   const filtered=h.api.buildPrintModel({scope:'current'}),all=h.api.buildPrintModel({scope:'all'});

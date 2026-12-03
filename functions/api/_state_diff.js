@@ -1,7 +1,7 @@
 // Bounded, identity-aware differences used by history and recovery previews.
 // Derived demand and browser navigation are excluded from the human change log.
 const OMIT=new Set(['ui','meta','auditLog','gantt','user']);
-const FIELD_LABELS={name:'Naam',start:'Start',end:'Einde',needHours:'Benodigde uren',hours:'Uren',manualHours:'Uren',department:'Afdeling',status:'Status',progress:'Voortgang',note:'Opmerking',notes:'Opmerking',colorKey:'Kleur',predecessor:'Afhankelijkheid','$order':'Volgorde'};
+const FIELD_LABELS={name:'Naam',start:'Start',end:'Einde',needHours:'Benodigde uren',hours:'Uren',manualHours:'Uren',department:'Afdeling',status:'Status',progress:'Voortgang',note:'Opmerking',notes:'Opmerking',colorKey:'Kleur',barShape:'Balkvorm',predecessor:'Afhankelijkheid','$order':'Volgorde'};
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const own=(x,k)=>x!=null&&Object.hasOwn(x,k);
 function display(value,max=1000){
