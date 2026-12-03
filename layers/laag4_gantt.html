@@ -2290,7 +2290,7 @@ var CWS = window.CWS;</script>
       const view={rows:deepClone(snap.rows||[]),sched:deepClone(snap.sched||{}),revisions:revisionList(liveModel),_revision:rev,_readOnly:true};
       return canonicalRenderModel(window.parent?.CWS_GanttHydration?.normalizedCopy?window.parent.CWS_GanttHydration.normalizedCopy(view):view);
     }
-    function canEditPlanning(){ const role=String(CWS?.getCurrentUser?.()?.role||state().user?.role||"viewer").toLowerCase(); return role!=="afdelingsplanner" && !!CWS?.hasPermission?.("edit_planning"); }
+    function canEditPlanning(){ const role=String(CWS?.getCurrentUser?.()?.role||state().user?.role||"viewer").toLowerCase(), context={projectId:currentProjectId()}; return (role!=="afdelingsplanner" || window.parent?.CWS_ProjectAccess?.allowed?.("edit_planning",context)===true) && !!CWS?.hasPermission?.("edit_planning",context); }
     function assertLiveMode(){ if(UI.revisionId || !canEditPlanning()){ toast(UI.revisionId?CWSL.t("Je bekijkt een revisie. Ga eerst terug naar live planning."):CWSL.t("U kunt deze planning alleen bekijken."),"warn"); return false; } return true; }
     function firstProjectStart(st, pid){ const p=st.projects?.byId?.[pid]||{}; return toIso(p.startDate||p.start||p.date)||toIso(new Date()); }
     function sanitizeIdPart(value, fallback){
@@ -4463,6 +4463,7 @@ var CWS = window.CWS;</script>
     window.CWS_GanttFrameAPI = Object.freeze({
       marker:"cws-gantt-frame-api-v1",
       getProjectId:()=>currentProjectId(),
+      selectProject:(projectId)=>selectProject(projectId),
       getModel:(projectId)=>deepClone(getModel(projectId || currentProjectId())),
       materializePreview:(projectId=currentProjectId())=>{
         if(!projectId || UI.revisionId || !canEditPlanning()) return getModel(projectId);

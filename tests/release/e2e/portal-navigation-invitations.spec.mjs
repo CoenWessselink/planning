@@ -22,6 +22,13 @@ async function company(request, baseURL, label, status = 'active') {
   expect(response.status(), await response.text()).toBe(201);
   return (await response.json()).company;
 }
+async function internalCompany(context, baseURL) {
+  const response = await context.request.get('/api/companies', {headers: auth(baseURL)});
+  expect(response.ok(), await response.text()).toBe(true);
+  const company = (await response.json()).companies.find(item => item.id === 'internal');
+  expect(company, 'Resources en rollenrechten worden getest in de interne ontwikkelomgeving.').toBeTruthy();
+  return company;
+}
 async function select(context, baseURL, id) {
   const response = await context.request.post('/api/companies', {headers: auth(baseURL), data: {action: 'select', companyId: id}});
   expect(response.ok(), await response.text()).toBe(true);
@@ -39,7 +46,8 @@ async function seedPlanning(context, baseURL, id) {
   state.settings.tables.departments = [{id: 'ENG', name: 'Engineering', active: true}];
   state.departments = {order: ['ENG'], byId: {ENG: {id: 'ENG', name: 'Engineering', active: true}}};
   state.resources = {order: ['EMP'], byId: {EMP: {id: 'EMP', name: 'Fictieve medewerker', email: 'resource@example.test', type: 'employee', dept: 'ENG', daily: 8}}};
-  const saved = await context.request.put('/api/state', {headers: auth(baseURL, id), data: {baseVersion: Number(before.headers()['x-cws-version']), state}});
+  const version = Number(before.headers()['x-cws-version']);
+  const saved = await context.request.put('/api/state', {headers: {...auth(baseURL, id), 'X-CWS-Destructive-Intent': 'import', 'X-CWS-Destructive-Confirm': String(version)}, data: {baseVersion: version, state}});
   expect(saved.ok(), await saved.text()).toBe(true);
 }
 async function openApp(page, module) {
@@ -143,8 +151,8 @@ test('an invite link for another company stops at explicit company choice withou
   await expect(page.getByRole('heading', {name: 'Jouw bedrijven', exact: true})).toBeVisible();
 });
 
-for (const module of ['rollenrechten', 'resources']) test('primary invitation from ' + module + ' opens real company invitation and preserves pending planning edits', async ({page, context, request, baseURL}) => {
-  const selected = await company(request, baseURL, 'Uitnodigen vanuit ' + module);
+for (const module of ['rollenrechten', 'resources']) test('primary invitation from ' + module + ' opens real company invitation and preserves pending planning edits', async ({page, context, baseURL}) => {
+  const selected = await internalCompany(context, baseURL);
   await select(context, baseURL, selected.id);
   await seedPlanning(context, baseURL, selected.id);
   const navigation = [];
@@ -180,8 +188,8 @@ for (const module of ['rollenrechten', 'resources']) test('primary invitation fr
   expect((await users.json()).users.some(user => user.email === email)).toBe(false);
 });
 
-test('an unsaved planning error keeps the invitation action in the app rather than losing edits', async ({page, context, request, baseURL}) => {
-  const selected = await company(request, baseURL, 'Opslagfout vóór uitnodiging');
+test('an unsaved planning error keeps the invitation action in the app rather than losing edits', async ({page, context, baseURL}) => {
+  const selected = await internalCompany(context, baseURL);
   await select(context, baseURL, selected.id);
   await seedPlanning(context, baseURL, selected.id);
   const frame = await openApp(page, 'rollenrechten');

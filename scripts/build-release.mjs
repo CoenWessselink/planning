@@ -31,6 +31,8 @@ export const PUBLIC_ROUTES = Object.freeze(['/api/auth-methods', '/api/billing/c
 export const PRIVATE_SHARED_MODULES = Object.freeze([
   'js/core/project_status_model.js',
   'js/core/project_lifecycle_model.js',
+  'js/core/capacity-r02-model.js',
+  'js/core/gantt-hierarchy.js',
 ]);
 export const PRIVATE_DEMO_MODULES = Object.freeze(['demo/functions/_demo_core.js']);
 const INPUTS = ['index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'migrations', 'portal', 'website', 'demo',
@@ -104,7 +106,7 @@ export async function packageSnapshot(root, target = 'app') {
   for (const entry of await readdir(root)) if (!allowed.has(entry) && entry !== '.wrangler') fail(`Onverwacht releasebestand: ${root}/${entry}`);
   if (target !== 'demo') {
     const shared = await filesUnder(root, 'js');
-    if (JSON.stringify(shared.sort()) !== JSON.stringify([...PRIVATE_SHARED_MODULES].sort())) fail('De private js-map moet exact de twee goedgekeurde gedeelde modellen bevatten.');
+    if (JSON.stringify(shared.sort()) !== JSON.stringify([...PRIVATE_SHARED_MODULES].sort())) fail('De private js-map moet exact de goedgekeurde gedeelde modellen bevatten.');
     const demo = await filesUnder(root, 'demo');
     if (JSON.stringify(demo.sort()) !== JSON.stringify([...PRIVATE_DEMO_MODULES].sort())) fail('De private demo-map moet exact de goedgekeurde grantmodule bevatten.');
   } else {

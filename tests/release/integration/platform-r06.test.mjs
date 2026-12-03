@@ -159,6 +159,7 @@ test('R06 internal notes and customer replies preserve concurrent commercial and
   db._runBound=bound=>{if(!injected&&bound.sql.startsWith('UPDATE cws_companies SET')){injected=true;db.sqlite.prepare("UPDATE cws_companies SET plan_key='paid-concurrent',seat_limit=12,module_ids_json='[\"dashboard\"]' WHERE id='a'").run();}return run(bound);};
   let r=await call(platform.onRequestPatch,db,'/api/platform',{method:'PATCH',body:{companyId:'a',administration:{notes:'Nieuwe interne notitie'}}});db._runBound=run;
   assert.equal(r.status,200);assert.equal(r.company.planKey,'paid-concurrent');assert.equal(r.company.seatLimit,12);assert.deepEqual(r.company.moduleIds,['dashboard']);
+  assert.equal((await db.prepare("SELECT module_ids_json FROM cws_companies WHERE id='a'").first()).module_ids_json,'["dashboard"]','stored commercial changes remain intact even when the module is not released');
   const ticket=await call(support.onRequestPost,db,'/api/support',{email:A,companyId:'a',method:'POST',body:{subject:'Vraag',description:'Nieuwe vraag'}});injected=false;
   db._runBound=bound=>{if(!injected&&bound.sql.startsWith('UPDATE cws_support_tickets SET')){injected=true;db.sqlite.prepare("UPDATE cws_support_tickets SET status='in_progress',assignee_email=? WHERE id=?").run(ADMIN,ticket.ticket.id);}return run(bound);};
   r=await call(support.onRequestPatch,db,'/api/support',{email:A,companyId:'a',method:'PATCH',body:{id:ticket.ticket.id,note:'Aanvullende informatie'}});db._runBound=run;

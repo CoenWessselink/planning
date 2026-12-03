@@ -132,6 +132,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
             "COMPANY_PAUSED",
             "USER_INACTIVE",
             "USER_NOT_PROVISIONED",
+            "PROJECT_ACCESS_REVOKED",
             "MEMBERSHIP_INACTIVE",
             "SUPPORT_SESSION_EXPIRED",
             "SUPPORT_SESSION_INVALID",
@@ -204,6 +205,10 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       aliases[id] ||
       (String(id).startsWith("afdelingsplanning-") ? "afdelingsplanning" : id);
     const allowed = context?.company?.moduleIds;
+    if(window.CWS?.getCurrentUser?.()?.accessScope==='projects' && !["projecten","gantt","capaciteit"].includes(key))return false;
+    // Customer workspaces and public demos expose only the released modules.
+    // The internal workspace retains all enabled modules for development.
+    if(context && context.companyId !== "internal" && !["projecten","gantt","capaciteit","instellingen"].includes(key))return false;
     return !allowed || allowed.includes("*") || allowed.includes(key);
   }
   function companyName() {
@@ -228,6 +233,12 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       ? "/assets/tasche-logo.png"
       : "/assets/cws-mark.svg";
   }
+  function refreshNavigation(){
+    document.querySelectorAll('[data-top-app]').forEach(node=>{
+      const id=node.dataset.topApp;
+      node.hidden=!moduleAllowed(id)||(typeof Permissions!=='undefined'&&!Permissions.can(null,'switch_app',{appId:id}));
+    });
+  }
   function mount() {
     if (!context) return;
     if (context.demoSession && window.CWSDemo?.isActive()) {
@@ -247,9 +258,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       });
       banner.append(label,end);document.body.prepend(banner);
     }
-    document.querySelectorAll("[data-top-app]").forEach((node) => {
-      node.hidden = !moduleAllowed(node.dataset.topApp);
-    });
+    refreshNavigation();
     const text = document.querySelector(".cws-brand-text");
     if (text) {
       const button = document.createElement("button");
@@ -310,6 +319,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     block,
     noticeKey,
     moduleAllowed,
+    refreshNavigation,
     companyName,
     logoUrl,
   };

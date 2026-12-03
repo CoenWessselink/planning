@@ -1205,6 +1205,18 @@ window.CWS = window.CWS || {};
   let privilegedMutation = false;
   let currentUser = { email:"Identiteit laden...", role:state.user?.role || "admin" };
   const isScopedDepartmentUser = () => currentUser.role === "afdelingsplanner";
+  const isScopedProjectUser = () => currentUser.accessScope === "projects";
+  const hasScopedProjectWrite = () => (isScopedProjectUser() || ["viewer","afdelingsplanner"].includes(currentUser.role)) && (currentUser.projectGrants || []).some(grant => ["member","planner","manager"].includes(grant.role) && (!grant.expiresAt || Date.parse(grant.expiresAt) > Date.now()));
+  const createProjectRemoteSnapshot = (candidate, base=remoteBaseSnapshot) => {
+    if(!base) throw new Error(CWSL.t("De oorspronkelijke projectplanning ontbreekt. Open deze opnieuw."));
+    const snapshot=isScopedDepartmentUser()&&!isScopedProjectUser()?createDepartmentRemoteSnapshot(candidate,base):deepClone(base);
+    // The projected server base is retained outside writable task branches.
+    // Normalizer defaults never become requests to alter company settings.
+    for(const key of ["ganttV2","tasks","planningAssignments"]){
+      if(candidate[key] !== undefined) snapshot[key]=deepClone(candidate[key]);
+    }
+    return snapshot;
+  };
   const departmentPlanningValues = candidate => ({
     planningAssignments:deepClone(candidate?.planningAssignments || []),
     allocations:{byWeek:deepClone(candidate?.allocations?.byWeek || {})},
@@ -1395,7 +1407,7 @@ window.CWS = window.CWS || {};
         storageStatus.identityPresent = true;
         storageStatus.identityEmail = data.email || null;
         storageStatus.accessMissing = false;
-        if(data.email) currentUser = { email:data.email, displayName:data.displayName || "", role:data.role || currentUser.role || "viewer", departmentIds:Array.isArray(data.departmentIds)?data.departmentIds.map(String):[] };
+        if(data.email) currentUser = { email:data.email, displayName:data.displayName || "", role:data.role || currentUser.role || "viewer", departmentIds:Array.isArray(data.departmentIds)?data.departmentIds.map(String):[], accessScope:data.accessScope || "company", projectGrants:Array.isArray(data.projectGrants)?deepClone(data.projectGrants):[] };
         if(!storageStatus.bootReady) markBootPhase("identity-ready");
         notify();
         return data;
@@ -1475,6 +1487,8 @@ window.CWS = window.CWS || {};
         bytes:Number(response.headers.get("X-CWS-Bytes") || raw.length || 0),
         unrecoverableInvalidChunks: response.headers.get("X-CWS-Unrecoverable-Invalid-Chunks") === "1",
         user:{
+          ...(String(currentUser.email||"").toLowerCase()===String(response.headers.get("X-CWS-User-Email")||"").toLowerCase()?currentUser:{}),
+          accessScope:response.headers.get("X-CWS-Access-Scope") || currentUser.accessScope || "company",
           email:response.headers.get("X-CWS-User-Email") || null,
           displayName:response.headers.get("X-CWS-User-Display-Name") || "",
           role:response.headers.get("X-CWS-User-Role") || "viewer",
@@ -1494,7 +1508,7 @@ window.CWS = window.CWS || {};
       }
       const reason = String(options.reason || "state-save");
       const intentionalDestructive = reason === "reset-demo" || reason.startsWith("import:") || /restore|recovery|repair/i.test(reason);
-      const remoteSnapshot = isScopedDepartmentUser() ? createDepartmentRemoteSnapshot(snapshot) : createRemoteSaveSnapshot(snapshot);
+      const remoteSnapshot = (isScopedProjectUser() || hasScopedProjectWrite()) ? createProjectRemoteSnapshot(snapshot) : isScopedDepartmentUser() ? createDepartmentRemoteSnapshot(snapshot) : createRemoteSaveSnapshot(snapshot);
       if(!intentionalDestructive) protectAgainstCatastrophicOverwrite(remoteSnapshot, "remote save");
       // V82: send a pruned remote projection. The Worker stores large states in
       // D1 chunks, while transient UI/diagnostic data stays local only.
@@ -1539,6 +1553,7 @@ window.CWS = window.CWS || {};
       if(!response.ok || !data.ok){
         const err = new Error(data.error || CWSL.text`State opslaan mislukt (${response.status}).`);
         err.status = response.status;
+        err.code = data.code || null;
         err.responseData = data;
         throw err;
       }
@@ -1584,7 +1599,7 @@ window.CWS = window.CWS || {};
       return data;
     },
     async audit(action, metadata){
-      if(storageStatus.mode !== "api") return;
+      if(storageStatus.mode !== "api" || isScopedProjectUser()) return;
       try{
         await fetch("/api/audit", {
           method:"POST",
@@ -1600,17 +1615,28 @@ window.CWS = window.CWS || {};
     (!error?.code && Number.isInteger(error?.currentVersion))
   );
 
+  const projectPlanningValues = candidate => ({ganttV2:{byProject:candidate?.ganttV2?.byProject||{}},tasks:candidate?.tasks||{},planningAssignments:candidate?.planningAssignments||[]});
+  const scopedPlanningValues = candidate => isScopedProjectUser()||hasScopedProjectWrite()
+    ? {...(isScopedDepartmentUser()&&!isScopedProjectUser()?departmentPlanningValues(candidate):{}),...projectPlanningValues(candidate)}
+    : isScopedDepartmentUser()?departmentPlanningValues(candidate):window.CWS_StateConflict.project(candidate);
   const samePlanning = (left, right) => Boolean(window.CWS_StateConflict) &&
     window.CWS_StateConflict.equal(
-      isScopedDepartmentUser() ? departmentPlanningValues(left) : window.CWS_StateConflict.project(left),
-      isScopedDepartmentUser() ? departmentPlanningValues(right) : window.CWS_StateConflict.project(right)
+      scopedPlanningValues(left),scopedPlanningValues(right)
     );
 
   const handleRemoteSaveError = (error) => {
     storageStatus.unsynced = true;
     storageStatus.lastError = error.message;
     storageStatus.lastErrorCode = error.code || error.cwsGuard || null;
-    if(error.cwsGuard === "v63-catastrophic-overwrite" || error.cwsGuard === "v72-validation-guard"){
+    if(["PROJECT_AUTHORITY_CHANGED","PROJECT_ACCESS_REVOKED","PROJECT_SCOPE_FORBIDDEN"].includes(error.code) || error.code==="STATE_WRITE_FORBIDDEN"&&(isScopedProjectUser()||hasScopedProjectWrite())){
+      clearRemoteSaveRetry();
+      storageStatus.projectAccessChanged=true;
+      storageStatus.label="Niet opgeslagen - projectrechten controleren";
+      const message=error.code==="PROJECT_SCOPE_FORBIDDEN"
+        ? CWSL.t("Deze wijziging valt buiten je huidige projectrechten. Open de planning opnieuw. Je wijzigingen blijven lokaal bewaard.")
+        : CWSL.t("Je projectrechten zijn gewijzigd. Open de planning opnieuw. Je wijzigingen blijven lokaal bewaard.");
+      window.CWSCompany?.block?.(message,error.code);
+    }else if(error.cwsGuard === "v63-catastrophic-overwrite" || error.cwsGuard === "v72-validation-guard"){
       storageStatus.label = "Herstelbeveiliging actief";
       storageAdapter.audit("save_guard_blocked", {
         message:error.message,
@@ -1687,6 +1713,7 @@ window.CWS = window.CWS || {};
   };
 
   const flushRemoteSaveQueue = (reason="user-mutation") => {
+    if(storageStatus.projectAccessChanged)return Promise.resolve(false);
     if(isLocalTestMode()){
       if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
       if(deferredPersistenceTimer){clearTimeout(deferredPersistenceTimer);deferredPersistenceTimer=null;}
@@ -1751,6 +1778,7 @@ window.CWS = window.CWS || {};
   };
 
   const scheduleRemoteSave = (reason="user-mutation") => {
+    if(storageStatus.projectAccessChanged)return false;
     if(initStarted && (!storageStatus.bootReady || storageStatus.bootPhase !== "app-ready")){
       storageStatus.savesBlockedDuringBoot += 1;
       recordWarning(`Remote save tijdens boot geblokkeerd (${reason}).`);
@@ -1897,8 +1925,9 @@ window.CWS = window.CWS || {};
         if(!await preserveConflictSnapshot("before-conflict-merge")) return false;
         // Read live state AFTER both GET and backup: preserve edits made during
         // either asynchronous operation, including an IndexedDB quota fallback.
-        const merged = isScopedDepartmentUser()
-          ? window.CWS_StateConflict.merge(...[remoteBaseSnapshot,state,incomingRaw].map(departmentPlanningValues))
+        const scopedWrite=isScopedDepartmentUser()||isScopedProjectUser()||hasScopedProjectWrite();
+        const merged = scopedWrite
+          ? window.CWS_StateConflict.merge(...[remoteBaseSnapshot,state,incomingRaw].map(scopedPlanningValues))
           : window.CWS_StateConflict.merge(remoteBaseSnapshot, state, incoming);
         if(!merged.ok){
           storageStatus.conflictFields = merged.conflicts;
@@ -1907,8 +1936,8 @@ window.CWS = window.CWS || {};
           storageStatus.label = "Niet opgeslagen - wijzigingen overlappen";
           return false;
         }
-        const candidate = normalizeState(isScopedDepartmentUser() ? createDepartmentRemoteSnapshot(merged.state,incomingRaw) : merged.state);
-        if(isScopedDepartmentUser()){
+        const candidate = normalizeState(isScopedProjectUser()||hasScopedProjectWrite()?createProjectRemoteSnapshot(merged.state,incomingRaw):isScopedDepartmentUser()?createDepartmentRemoteSnapshot(merged.state,incomingRaw):merged.state);
+        if(scopedWrite){
           candidate.user={...(state.user || {}),...currentUser};
           candidate.ui=deepClone(state.ui || {});
         }
@@ -1917,7 +1946,7 @@ window.CWS = window.CWS || {};
         if(!validation.valid) throw new Error(CWSL.text`Samengevoegde planning ongeldig: ${validation.errors[0]}`);
         // Advance the CAS base only together with the verified merged document.
         state = candidate;
-        remoteBaseSnapshot = isScopedDepartmentUser() ? incomingRaw : createRemoteSaveSnapshot(incoming);
+        remoteBaseSnapshot = (isScopedDepartmentUser() || isScopedProjectUser() || hasScopedProjectWrite()) ? incomingRaw : createRemoteSaveSnapshot(incoming);
         remoteVersion = remote.version;
         storageStatus.remoteVersion = remote.version;
         remoteSafetySnapshot = { ...stateMetrics(incoming), version:remote.version, bytes:remote.bytes, loadedAt:new Date().toISOString() };
@@ -2227,7 +2256,7 @@ window.CWS = window.CWS || {};
   };
 
   const viewerBlocked = (before, next) => {
-    if(privilegedMutation || state.user?.role !== "viewer") return false;
+    if(privilegedMutation || hasScopedProjectWrite() || state.user?.role !== "viewer") return false;
     return JSON.stringify(tenantProjection(before)) !== JSON.stringify(tenantProjection(next));
   };
 
@@ -2754,7 +2783,9 @@ window.CWS = window.CWS || {};
     recalcDerivedCapacityFields
   };
 
-  const hasPermission = (perm) => {
+  const hasPermission = (perm, context={}) => {
+    const projectPermission=window.CWS_ProjectAccess?.allowed?.(perm,context);
+    if(typeof projectPermission === "boolean") return projectPermission;
     const rid = state.user?.role || "viewer";
     const role = (state.roles||{})[rid] || {};
     const perms = role.permissions || [];
@@ -4069,13 +4100,13 @@ window.CWS = window.CWS || {};
         storageStatus.remoteVersion = remoteVersion;
         if(remote?.exists && remote.state && typeof remote.state === "object"){
           markBootPhase("normalizing-remote-state");
-          const rawRemoteSnapshot = isScopedDepartmentUser() ? deepClone(remote.state) : null;
+          const rawRemoteSnapshot = (isScopedDepartmentUser() || isScopedProjectUser() || hasScopedProjectWrite()) ? deepClone(remote.state) : null;
           const incoming = normalizeState(remote.state);
           const incomingMetrics = stateMetrics(incoming);
           remoteSafetySnapshot = { ...incomingMetrics, bytes:Number(remote.bytes || 0), version:remoteVersion, loadedAt:new Date().toISOString() };
           if(stateHasBusinessData(incoming)){
             state = incoming;
-            remoteBaseSnapshot = isScopedDepartmentUser() ? rawRemoteSnapshot : createRemoteSaveSnapshot(incoming);
+            remoteBaseSnapshot = (isScopedDepartmentUser() || isScopedProjectUser() || hasScopedProjectWrite()) ? rawRemoteSnapshot : createRemoteSaveSnapshot(incoming);
             state.meta = state.meta || {};
             state.meta.v77BootLoadedFromD1 = true;
             state.meta.v77BootLoadedAt = new Date().toISOString();
@@ -4159,6 +4190,7 @@ window.CWS = window.CWS || {};
       markBootPhase("identity-loading");
       let identityPromise = null;
       let healthPromise = null;
+      await storageAdapter.identity();
 
       try{
         markBootPhase("remote-state-loading");
@@ -4175,7 +4207,7 @@ window.CWS = window.CWS || {};
         }
 
         if(remote?.exists && remote.state && typeof remote.state === "object"){
-          const rawRemoteSnapshot = isScopedDepartmentUser() ? deepClone(remote.state) : null;
+          const rawRemoteSnapshot = (isScopedDepartmentUser() || isScopedProjectUser() || hasScopedProjectWrite()) ? deepClone(remote.state) : null;
           const incoming = normalizeState(remote.state);
           const incomingMetrics = stateMetrics(incoming);
           remoteSafetySnapshot = {
@@ -4189,7 +4221,7 @@ window.CWS = window.CWS || {};
           if(remoteStateValid){
             preserveLocalCandidateBeforeRemoteHydration(localCandidate, remoteSafetySnapshot);
             state = incoming;
-            remoteBaseSnapshot = isScopedDepartmentUser() ? rawRemoteSnapshot : createRemoteSaveSnapshot(incoming);
+            remoteBaseSnapshot = (isScopedDepartmentUser() || isScopedProjectUser() || hasScopedProjectWrite()) ? rawRemoteSnapshot : createRemoteSaveSnapshot(incoming);
             state.meta = state.meta || {};
             state.meta.v78BootLoadedFromD1 = true;
             state.meta.v78BootLoadedAt = new Date().toISOString();

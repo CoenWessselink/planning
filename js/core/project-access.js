@@ -1,0 +1,243 @@
+/* Project membership UI. Identity and grants are supplied by the backend. */
+(() => {
+  'use strict';
+  const labels = {
+    demoInvite:['In je eigen bedrijfsomgeving nodig je hier mensen uit voor dit project. In deze demo worden geen uitnodigingen of accountrechten aangemaakt.','In your own company workspace, invite people to this project here. This demo does not create invitations or account access.','In Ihrer eigenen Unternehmensumgebung laden Sie hier Personen zu diesem Projekt ein. Diese Demo erstellt keine Einladungen oder Kontoberechtigungen.'], projectGuest:['Projectgast','Project guest','Projektgast'], guestHelp:['Projectrechten beheer je bij Mensen & rechten in de betreffende planning.','Manage project permissions in People & permissions in that planning.','Projektrechte verwalten Sie unter Personen & Rechte in der jeweiligen Planung.'], people:['Mensen & rechten','People & permissions','Personen & Rechte'], invite:['Mensen uitnodigen','Invite people','Personen einladen'], project:['Project','Project','Projekt'], chooseProject:['Kies een project','Choose a project','Projekt auswählen'], close:['Sluiten','Close','Schließen'], cancel:['Annuleren','Cancel','Abbrechen'], back:['Terug','Back','Zurück'], save:['Opslaan','Save','Speichern'], loading:['Gegevens laden…','Loading…','Daten werden geladen…'], retry:['Opnieuw proberen','Try again','Erneut versuchen'],
+    viewer:['Alleen bekijken','View only','Nur ansehen'], member:['Eigen taken bijwerken','Update own tasks','Eigene Aufgaben aktualisieren'], planner:['Planning bewerken','Edit planning','Planung bearbeiten'], manager:['Project beheren','Manage project','Projekt verwalten'], scopeProject:['Hele projectplanning','Entire project planning','Gesamte Projektplanung'], scopeDepartments:['Geselecteerde afdelingen','Selected departments','Ausgewählte Abteilungen'], scopeOwn:['Alleen eigen taken','Own tasks only','Nur eigene Aufgaben'],
+    rights:['Rechten','Permissions','Rechte'], scope:['Toegang tot','Access to','Zugriff auf'], department:['Afdeling','Department','Abteilung'], departments:['Afdelingen','Departments','Abteilungen'], company:['Bedrijf','Company','Unternehmen'], allCompanies:['Alle bedrijven','All companies','Alle Unternehmen'], allDepartments:['Alle afdelingen','All departments','Alle Abteilungen'], existing:['Bestaande gebruikers','Existing users','Vorhandene Benutzer'], selectVisible:['Zichtbare personen selecteren','Select visible people','Sichtbare Personen auswählen'], noCandidates:['Geen gebruikers in deze selectie. Voeg hieronder een e-mailadres toe.','No users in this selection. Add an email address below.','Keine Benutzer in dieser Auswahl. Fügen Sie unten eine E-Mail-Adresse hinzu.'], newEmails:['E-mailadressen toevoegen','Add email addresses','E-Mail-Adressen hinzufügen'], emailHint:['Scheid adressen met een komma, puntkomma of nieuwe regel.','Separate addresses with a comma, semicolon or new line.','Adressen durch Komma, Semikolon oder neue Zeile trennen.'], search:['Zoek naam of e-mailadres','Search name or email','Name oder E-Mail suchen'], name:['Naam','Name','Name'], email:['E-mailadres','Email address','E-Mail-Adresse'], companyOptional:['Bedrijf van externe personen (optioneel)','External company (optional)','Externes Unternehmen (optional)'], message:['Persoonlijk bericht','Personal message','Persönliche Nachricht'], more:['Meer instellingen','More settings','Weitere Einstellungen'], expires:['Toegang tot en met','Access through','Zugriff bis einschließlich'], unlimited:['Geen einddatum','No end date','Kein Enddatum'], expiryHint:['De uitnodigingslink is tijdelijk geldig. Deze datum bepaalt wanneer de projecttoegang eindigt.','The invitation link expires separately. This date controls when project access ends.','Der Einladungslink läuft separat ab. Dieses Datum bestimmt das Ende des Projektzugriffs.'], review:['Uitnodigingen controleren','Review invitations','Einladungen prüfen'], send:['Uitnodigingen versturen','Send invitations','Einladungen senden'], selected:['Geselecteerde personen','Selected people','Ausgewählte Personen'], selectPerson:['Selecteer minstens één persoon of vul een e-mailadres in.','Select at least one person or enter an email address.','Wählen Sie mindestens eine Person oder geben Sie eine E-Mail-Adresse ein.'], invalidEmail:['Controleer dit e-mailadres: ','Check this email address: ','Prüfen Sie diese E-Mail-Adresse: '], chooseDepartments:['Kies minstens één bestaande afdeling.','Select at least one existing department.','Wählen Sie mindestens eine vorhandene Abteilung.'], checkDate:['Kies een einddatum in de toekomst.','Choose a future end date.','Wählen Sie ein zukünftiges Enddatum.'], snapshot:['Alleen de hieronder geselecteerde personen worden uitgenodigd. Nieuwe afdelingsleden krijgen niet automatisch toegang.','Only the people selected below are invited. Future department members do not gain access automatically.','Nur die unten ausgewählten Personen werden eingeladen. Neue Abteilungsmitglieder erhalten nicht automatisch Zugriff.'], billing:['Toegang valt onder de bedrijfsomgeving. Eventuele gebruikerslimieten worden vóór aanmaken gecontroleerd. Er wordt niets gekocht.','Access belongs to this company workspace. User limits are checked before creation. No purchase is made.','Der Zugriff gehört zu dieser Unternehmensumgebung. Benutzerlimits werden vor dem Anlegen geprüft. Es erfolgt kein Kauf.'], seats:['Gebruikersplaatsen','User seats','Benutzerplätze'], available:['beschikbaar','available','verfügbar'], reserved:['gereserveerd','reserved','reserviert'],
+    members:['Projectleden','Project members','Projektmitglieder'], invitations:['Uitnodigingen','Invitations','Einladungen'], ownTasks:['Mijn taken bijwerken','Update my tasks','Meine Aufgaben aktualisieren'], noMembers:['Nog geen projectleden toegevoegd.','No project members added yet.','Noch keine Projektmitglieder hinzugefügt.'], noInvites:['Geen uitnodigingen voor dit project.','No invitations for this project.','Keine Einladungen für dieses Projekt.'], noTasks:['Geen eigen toegewezen taken in dit project.','No tasks assigned to you in this project.','Keine Ihnen zugewiesenen Aufgaben in diesem Projekt.'], status:['Toegang','Access','Zugriff'], mail:['Mailstatus','Email status','E-Mail-Status'], active:['Actief','Active','Aktiv'], pending:['In afwachting','Pending','Ausstehend'], accepted:['Geaccepteerd','Accepted','Angenommen'], expired:['Verlopen','Expired','Abgelaufen'], revoked:['Ingetrokken','Revoked','Widerrufen'], sent:['Verstuurd aan maildienst','Sent to email service','An E-Mail-Dienst gesendet'], queued:['In behandeling','Processing','In Bearbeitung'], failed:['Niet verstuurd','Not sent','Nicht gesendet'], not_configured:['Niet verstuurd · link beschikbaar','Not sent · link available','Nicht gesendet · Link verfügbar'], notSent:['Niet verstuurd','Not sent','Nicht gesendet'], edit:['Rechten wijzigen','Change permissions','Rechte ändern'], revoke:['Toegang intrekken','Revoke access','Zugriff widerrufen'], revokeInvite:['Uitnodiging intrekken','Revoke invitation','Einladung widerrufen'], resend:['Opnieuw uitnodigen','Invite again','Erneut einladen'], confirmRevoke:['Projecttoegang intrekken voor','Revoke project access for','Projektzugriff widerrufen für'], confirmInviteRevoke:['Uitnodiging intrekken voor','Revoke invitation for','Einladung widerrufen für'], companyAccess:['Heeft ook bedrijfsrechten. Deze projectrechten beperken die bestaande toegang niet.','Also has company permissions. Project permissions do not restrict that existing access.','Hat auch Unternehmensrechte. Projektrechte schränken den bestehenden Zugriff nicht ein.'], denied:['Je mag dit project bekijken. Mensen en rechten worden beheerd door de projectbeheerder.','You can view this project. Its manager controls people and permissions.','Sie können dieses Projekt ansehen. Der Projektverwalter verwaltet Personen und Rechte.'], delivery:['Resultaat per persoon','Result per person','Ergebnis pro Person'], copy:['Link kopiëren','Copy link','Link kopieren'], copied:['Gekopieerd','Copied','Kopiert'], link:['Persoonlijke uitnodigingslink','Personal invitation link','Persönlicher Einladungslink'], failedRequest:['Niet aangemaakt','Not created','Nicht angelegt'], error:['De handeling is niet gelukt. Probeer opnieuw.','The action failed. Try again.','Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut.'], done:['Gereed','Done','Fertig'], busy:['Bezig…','Working…','Wird bearbeitet…'], progress:['Voortgang (%)','Progress (%)','Fortschritt (%)'], notes:['Opmerking','Comment','Anmerkung'], task:['Taak','Task','Aufgabe'], saved:['Opgeslagen','Saved','Gespeichert'], saveFirst:['Sla de planning eerst op.','Save the planning first.','Speichern Sie zuerst die Planung.'], rightsDescription:['Rechten gelden alleen binnen het gekozen bereik van dit project.','Permissions apply only within the selected scope of this project.','Rechte gelten nur innerhalb des gewählten Bereichs dieses Projekts.'], acceptance:['Na accepteren opent direct deze planning.','Accepting opens this planning directly.','Nach Annahme wird diese Planung direkt geöffnet.'], viewInvite:['Uitnodiging bekijken','View invitation','Einladung ansehen'], ongoing:['Bezig','In progress','In Bearbeitung'], planned:['Gepland','Planned','Geplant'], completed:['Gereed','Completed','Erledigt'], expiryManager:['De toegang eindigt uiterlijk wanneer jouw eigen beheerrecht eindigt.','Access ends no later than your own management permission.','Der Zugriff endet spätestens mit Ihrer eigenen Verwaltungsberechtigung.'],
+  };
+  const lang = () => ({nl:0,en:1,de:2}[window.CWSLocale?.get?.() || 'nl'] ?? 0);
+  const t = key => labels[key]?.[lang()] || key;
+  window.CWSProjectText = t;
+  if (!document.getElementById('appFrame')) return;
+  const C = () => window.CWS;
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const user = () => C()?.getCurrentUser?.() || {};
+  const st = () => C()?.getState?.() || {};
+  const frame = () => document.getElementById('appFrame');
+  const frameApp = () => { const fr=frame();return fr?.dataset.loadedApp||new URL(fr?.src||location.href,location.href).searchParams.get('app')||''; };
+  const roleNames = ['viewer','member','planner','manager'];
+  const grants = () => (user().projectGrants || []).filter(g => !g.expiresAt || Date.parse(g.expiresAt) > Date.now());
+  let selectedProject = '', currentDialog = null, frameObserver = null, hookTimer = null;
+  const selected = () => {
+    try { if (frameApp() === 'gantt') return String(frame().contentWindow.CWS_GanttFrameAPI?.getProjectId?.() || ''); } catch {}
+    return selectedProject || String(st().ui?.activeProjectId || st().ui?.lastProjectId || '');
+  };
+  const grantFor = id => grants().find(g => String(g.projectId) === String(id || selected()));
+  const managementExpiry = id => user().accessScope!=='projects'&&['admin','planner'].includes(user().role)?null:grantFor(id)?.expiresAt||null;
+  function allowed(permission, context = {}) {
+    const scoped=user().accessScope === 'projects';
+    const grant = grantFor(context.projectId);
+    if(!scoped){
+      if(['admin','planner'].includes(user().role))return null;
+      if(grant&&['edit_planning','planning_assign','drag_gantt','drag_planbord'].includes(permission)&&['planner','manager'].includes(grant.role))return true;
+      if(grant&&['invite_employee','manage_project'].includes(permission)&&grant.role==='manager'&&grant.scopeKind==='project')return true;
+      if(grant&&['view_own_work','update_own_task'].includes(permission)&&['member','planner','manager'].includes(grant.role))return true;
+      return null;
+    }
+    if (['view_projects','view_planning','view_planning_readonly','view_shared_readonly','print_export'].includes(permission)) return true;
+    if (['admin_settings','import_data','auto_plan','audit_view','view_resources','view_reports','edit_projects','create_project','edit_project'].includes(permission)) return false;
+    if (['edit_planning','planning_assign','drag_gantt','drag_planbord'].includes(permission)) return !!grant && ['planner','manager'].includes(grant.role);
+    if (['invite_employee','manage_project'].includes(permission)) return !!grant && grant.role === 'manager' && grant.scopeKind === 'project';
+    if (['view_own_work','update_own_task'].includes(permission)) return grants().some(g => ['member','planner','manager'].includes(g.role));
+    return false;
+  }
+  function canManage(id) {
+    if (user().accessScope === 'projects') return allowed('manage_project', {projectId:id});
+    return ['admin','planner'].includes(user().role)||allowed('manage_project',{projectId:id})===true;
+  }
+  function readableDate(value) { return value ? new Date(value).toLocaleDateString(window.CWSLocale?.locale?.() || 'nl-NL') : t('unlimited'); }
+  async function api(path, body) {
+    const url=new URL(path,location.href);url.searchParams.set('lang',window.CWSLocale?.get?.()||'nl');
+    const response = await fetch(url.pathname+url.search, {credentials:'same-origin', headers:{Accept:'application/json', ...(body ? {'Content-Type':'application/json'} : {})}, ...(body ? {method:'POST',body:JSON.stringify(body)} : {})});
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.ok === false) throw Object.assign(new Error(result.error || t('error')), {code:result.code});
+    return result;
+  }
+  async function flush() {
+    const status = C()?.storageStatus || {};
+    if (C()?.hasPendingChanges?.() || status.unsynced || status.remoteSaveInFlight || status.remoteSaveQueued) {
+      const result = await C()?.persistNow?.('before-project-members');
+      if (result === false || result?.ok === false || C()?.hasPendingChanges?.()) throw new Error(t('saveFirst'));
+    }
+  }
+  function button(key, action, attrs = '') { return `<button type="button" class="pa-button" data-pa-action="${action}" ${attrs}>${esc(t(key))}</button>`; }
+  function makeDialog(title, subtitle = '') {
+    currentDialog?.close(); currentDialog?.remove();
+    const dialog = document.createElement('dialog');
+    dialog.id = 'projectAccessDialog'; dialog.className = 'pa-dialog'; dialog.setAttribute('aria-labelledby','pa-title');
+    dialog.innerHTML = `<header class="pa-head"><div><h2 id="pa-title">${esc(title)}</h2><p id="pa-subtitle">${esc(subtitle)}</p></div><button type="button" class="pa-close" data-pa-action="close" aria-label="${esc(t('close'))}">×</button></header><div id="pa-error" class="pa-error" role="alert" hidden></div><div id="pa-body" class="pa-body"></div><footer id="pa-footer" class="pa-footer"></footer>`;
+    document.body.append(dialog); currentDialog = dialog;
+    dialog.querySelector('[data-pa-action="close"]').onclick = () => dialog.close();
+    dialog.addEventListener('close', () => {if(currentDialog === dialog) currentDialog = null; dialog.remove();});
+    dialog.showModal(); return dialog;
+  }
+  function errorIn(dialog, message) { const box=dialog.querySelector('#pa-error'); if(box){box.textContent=message;box.hidden=!message;} }
+  function bind(dialog, action, fn) { dialog.querySelectorAll(`[data-pa-action="${action}"]`).forEach(node => node.onclick = async () => { node.disabled=true;errorIn(dialog,'');try{await fn(node);}catch(error){errorIn(dialog,error.message||t('error'));}finally{if(node.isConnected)node.disabled=false;} }); }
+  const scopeText = row => row.scopeKind === 'departments' ? t('scopeDepartments') : row.scopeKind === 'own' ? t('scopeOwn') : t('scopeProject');
+  function memberStatus(row) { return row.active === false || row.active === 0 ? 'revoked' : row.expiresAt && Date.parse(row.expiresAt)<=Date.now() ? 'expired' : 'active'; }
+  function statusBadge(key) { return `<span class="pa-badge pa-${esc(key)}">${esc(t(key))}</span>`; }
+  async function open(id, initial = 'people') {
+    const projectId = String(id || selected()); if(!projectId) return;
+    selectedProject = projectId;
+    const project = st().projects?.byId?.[projectId] || {};
+    const dialog = makeDialog(t(initial === 'invite' ? 'invite' : 'people'), project.name || projectId);
+    dialog.dataset.projectId=projectId;
+    if(window.CWS_DEMO_CONFIG || C()?.recovery?.isLocalTestMode?.()){dialog.querySelector('#pa-body').innerHTML=`<p>${esc(t('demoInvite'))}</p>`;dialog.querySelector('#pa-footer').innerHTML=button('close','close-footer');bind(dialog,'close-footer',()=>dialog.close());return;}
+    dialog.querySelector('#pa-body').innerHTML = `<p role="status">${esc(t('loading'))}</p>`;
+    try {
+      await flush();
+      const data = await api('/api/project-members?projectId='+encodeURIComponent(projectId));
+      if(!dialog.isConnected) return;
+      data.projectId = projectId; data.project ||= {id:projectId,name:project.name || projectId};
+      if(initial === 'invite' && data.canManage) renderInvite(dialog, data); else renderOverview(dialog,data);
+    } catch(error) {errorIn(dialog,error.message);dialog.querySelector('#pa-body').innerHTML='';dialog.querySelector('#pa-footer').innerHTML=button('retry','retry');bind(dialog,'retry',()=>open(projectId,initial));}
+  }
+  function tabBar(data, tab) {
+    const mine=ownTaskRows(data.projectId).length;
+    return `<nav class="pa-tabs" aria-label="${esc(t('people'))}"><button type="button" data-pa-action="overview" aria-current="${tab==='people'?'page':'false'}">${esc(t('members'))}</button>${mine?`<button type="button" data-pa-action="own-tasks" aria-current="${tab==='tasks'?'page':'false'}">${esc(t('ownTasks'))}</button>`:''}</nav>`;
+  }
+  function renderOverview(dialog, data) {
+    const members=data.members||[], invites=data.invitations||[], manage=data.canManage;
+    dialog.querySelector('#pa-title').textContent=t('people');
+    dialog.querySelector('#pa-body').innerHTML = tabBar(data,'people') + (manage?'':`<p class="pa-help">${esc(t('denied'))}</p>`) + `<section><div class="pa-section-heading"><h3>${esc(t('members'))} <span>${members.length}</span></h3>${manage?button('invite','invite'):''}</div><div class="pa-member-list">${members.map((m,i)=>`<article class="pa-person"><div class="pa-person-title"><strong>${esc(m.displayName||m.email)}</strong>${statusBadge(memberStatus(m))}</div><div class="pa-muted">${esc(m.email)}${m.externalCompany?' · '+esc(m.externalCompany):''}</div><dl class="pa-person-meta"><div><dt>${esc(t('rights'))}</dt><dd>${esc(t(m.role))}</dd></div><div><dt>${esc(t('scope'))}</dt><dd>${esc(scopeText(m))}${m.departmentIds?.length?' · '+esc(m.departmentIds.map(id=>(data.departments||[]).find(d=>d.id===id)?.name||id).join(', ')):''}</dd></div><div><dt>${esc(t('expires'))}</dt><dd>${esc(readableDate(m.expiresAt))}</dd></div></dl>${m.hasCompanyAccess?`<p class="pa-help">${esc(t('companyAccess'))}</p>`:''}${manage?`<div class="pa-actions">${button('edit','edit-member',`data-index="${i}"`)}${memberStatus(m)!=='revoked'?button('revoke','revoke-member',`data-index="${i}"`):''}</div>`:''}</article>`).join('') || `<p class="pa-empty">${esc(t('noMembers'))}</p>`}</div></section><section><h3>${esc(t('invitations'))}</h3><div class="pa-member-list">${invites.map((inv,i)=>`<article class="pa-person"><div class="pa-person-title"><strong>${esc(inv.displayName||inv.email)}</strong>${statusBadge(inv.status==='pending'&&(inv.expired||Date.parse(inv.expiresAt)<=Date.now())?'expired':inv.status)}</div><p class="pa-muted">${esc(inv.email)} · ${esc(t(inv.projectRole||'viewer'))}</p><p>${esc(scopeText(inv))} · ${esc(t('mail'))}: ${statusBadge(inv.deliveryStatus||'notSent')}</p>${manage&&inv.status==='pending'?`<div class="pa-actions">${button('resend','resend',`data-index="${i}"`)}${button('revokeInvite','revoke-invite',`data-index="${i}"`)}</div>`:''}</article>`).join('')||`<p class="pa-empty">${esc(t('noInvites'))}</p>`}</div></section>`;
+    dialog.querySelector('#pa-footer').innerHTML=button('close','close-footer');
+    bind(dialog,'close-footer',()=>dialog.close());bind(dialog,'invite',()=>renderInvite(dialog,data));bind(dialog,'own-tasks',()=>renderOwnTasks(dialog,data));bind(dialog,'overview',()=>renderOverview(dialog,data));
+    bind(dialog,'edit-member',node=>renderEdit(dialog,data,members[Number(node.dataset.index)]));
+    bind(dialog,'revoke-member',node=>confirmAction(dialog,data,t('confirmRevoke'),members[Number(node.dataset.index)],()=>api('/api/project-members',{action:'revoke',projectId:data.projectId,email:members[Number(node.dataset.index)].email})));
+    bind(dialog,'revoke-invite',node=>confirmAction(dialog,data,t('confirmInviteRevoke'),invites[Number(node.dataset.index)],()=>api('/api/invitations',{action:'revoke',projectId:data.projectId,id:invites[Number(node.dataset.index)].id})));
+    bind(dialog,'resend',async node=>{const inv=invites[Number(node.dataset.index)],result=await api('/api/invitations',{action:'resend',projectId:data.projectId,id:inv.id});renderResults(dialog,data,[{email:inv.email,...result}]);});
+  }
+  function confirmAction(dialog,data,title,row,action) {
+    dialog.querySelector('#pa-body').innerHTML=`<h3>${esc(title)}</h3><p><strong>${esc(row.displayName||row.email)}</strong><br>${esc(row.email)}</p><p>${esc(data.project.name)}</p>${row.hasCompanyAccess?`<p class="pa-help">${esc(t('companyAccess'))}</p>`:''}`;
+    dialog.querySelector('#pa-footer').innerHTML=button('cancel','cancel-action')+button(row.status?'revokeInvite':'revoke','confirm-action');
+    bind(dialog,'cancel-action',()=>renderOverview(dialog,data));bind(dialog,'confirm-action',async()=>{await action();await open(data.projectId);});
+  }
+  const opt = (value,label,selectedValue) => `<option value="${esc(value)}"${String(value)===String(selectedValue)?' selected':''}>${esc(label)}</option>`;
+  function rightsFields(data, values={}) {
+    const role=values.role||'viewer',scope=values.scopeKind||'project';
+    return `<div class="pa-grid"><label>${esc(t('rights'))}<select name="projectRole" id="pa-role">${roleNames.map(r=>opt(r,t(r),role)).join('')}</select></label><label>${esc(t('scope'))}<select name="scopeKind" id="pa-scope">${opt('project',t('scopeProject'),scope)}${opt('departments',t('scopeDepartments'),scope)}${opt('own',t('scopeOwn'),scope)}</select></label><fieldset class="pa-wide pa-departments" id="pa-departments"${scope!=='departments'?' hidden':''}><legend>${esc(t('departments'))}</legend><div class="pa-check-grid">${(data.departments||[]).map(d=>`<label class="pa-check"><input type="checkbox" name="departmentIds" value="${esc(d.id)}"${values.departmentIds?.includes(d.id)?' checked':''}>${esc(d.name)}</label>`).join('')||`<span>${esc(t('chooseDepartments'))}</span>`}</div></fieldset></div><p class="pa-help">${esc(t('rightsDescription'))}</p>${managementExpiry(data.projectId)?`<p class="pa-help">${esc(t('expiryManager'))} ${esc(readableDate(managementExpiry(data.projectId)))}</p>`:''}`;
+  }
+  function bindScope(dialog) {const scope=dialog.querySelector('#pa-scope'),depts=dialog.querySelector('#pa-departments'),role=dialog.querySelector('#pa-role');scope.onchange=()=>{depts.hidden=scope.value!=='departments';};role.onchange=()=>{if(role.value==='manager')scope.value='project';scope.disabled=role.value==='manager';scope.onchange();};role.onchange();}
+  function readRights(dialog) {
+    const role=dialog.querySelector('#pa-role').value,scopeKind=dialog.querySelector('#pa-scope').value;
+    const departmentIds=scopeKind==='departments'?[...dialog.querySelectorAll('[name="departmentIds"]:checked')].map(n=>n.value):[];
+    if(scopeKind==='departments'&&!departmentIds.length) throw new Error(t('chooseDepartments'));
+    const date=dialog.querySelector('[name="accessExpiresAt"]')?.value;
+    const maximum=managementExpiry(dialog.dataset.projectId);
+    let expiresAt=date?new Date(date+'T23:59:59').toISOString():maximum;
+    if(maximum&&expiresAt&&Date.parse(expiresAt)>Date.parse(maximum)){
+      if(date&&date>maximum.slice(0,10))throw new Error(t('expiryManager'));
+      expiresAt=maximum;
+    }
+    if(expiresAt&&Date.parse(expiresAt)<=Date.now()) throw new Error(t('checkDate'));
+    return {role,scopeKind,departmentIds,expiresAt};
+  }
+  function renderEdit(dialog,data,member) {
+    dialog.querySelector('#pa-body').innerHTML=`<h3>${esc(t('edit'))}</h3><p><strong>${esc(member.displayName||member.email)}</strong><br>${esc(member.email)}</p>${rightsFields(data,member)}<label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(member.expiresAt?.slice(0,10)||'')}"></label>${member.hasCompanyAccess?`<p class="pa-help">${esc(t('companyAccess'))}</p>`:''}`;
+    dialog.querySelector('#pa-footer').innerHTML=button('cancel','cancel-edit')+button('save','save-edit');bindScope(dialog);
+    bind(dialog,'cancel-edit',()=>renderOverview(dialog,data));bind(dialog,'save-edit',async()=>{await api('/api/project-members',{action:'update',projectId:data.projectId,email:member.email,...readRights(dialog)});await open(data.projectId);});
+  }
+  function renderInvite(dialog,data,values={}) {
+    const candidates=data.candidates||[],candidateEmails=new Set(candidates.map(person=>person.email));
+    const selectedEmails=new Set((values.people||[]).filter(person=>candidateEmails.has(person.email)).map(person=>person.email));
+    const companies=[...new Set(candidates.map(c=>c.externalCompany||c.companyName||'').filter(Boolean))];
+    dialog.querySelector('#pa-title').textContent=t('invite');
+    dialog.querySelector('#pa-body').innerHTML=`<p class="pa-help">${esc(t('acceptance'))}</p><h3>${esc(t('existing'))}</h3><div class="pa-grid"><label class="pa-wide">${esc(t('search'))}<input type="search" id="pa-search"></label><label>${esc(t('company'))}<select id="pa-company-filter">${opt('',t('allCompanies'),'')}${companies.map(c=>opt(c,c,'')).join('')}</select></label><label>${esc(t('department'))}<select id="pa-dept-filter">${opt('',t('allDepartments'),'')}${(data.departments||[]).map(d=>opt(d.id,d.name,'')).join('')}</select></label></div><div class="pa-selection-tools"><label class="pa-check"><input type="checkbox" id="pa-select-visible">${esc(t('selectVisible'))}</label><span id="pa-selection-count" aria-live="polite"></span></div><div class="pa-candidates" id="pa-candidates"></div><label>${esc(t('newEmails'))}<textarea id="pa-emails" rows="3" placeholder="naam@bedrijf.nl" spellcheck="false">${esc(values.newEmails||'')}</textarea><small>${esc(t('emailHint'))}</small></label><h3>${esc(t('rights'))}</h3>${rightsFields(data,values)}<label>${esc(t('message'))}<textarea id="pa-message" maxlength="2000" rows="3">${esc(values.personalMessage||'')}</textarea></label><details class="pa-more"${values.expiresAt||values.externalCompany?' open':''}><summary>${esc(t('more'))}</summary><div class="pa-grid"><label>${esc(t('companyOptional'))}<input id="pa-external-company" maxlength="140" value="${esc(values.externalCompany||'')}"></label><label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(values.expiresAt?.slice(0,10)||'')}"></label></div><p class="pa-help">${esc(t('expiryHint'))}</p></details>${seatSummary(data)}<p class="pa-help">${esc(t('billing'))}</p>`;
+    dialog.querySelector('#pa-footer').innerHTML=button('back','overview')+button('review','review-invites');bindScope(dialog);
+    const renderCandidates=()=>{
+      const q=dialog.querySelector('#pa-search').value.toLowerCase(),company=dialog.querySelector('#pa-company-filter').value,dept=dialog.querySelector('#pa-dept-filter').value;
+      const visible=candidates.filter(c=>(!q||[c.email,c.displayName].join(' ').toLowerCase().includes(q))&&(!company||(c.externalCompany||c.companyName)===company)&&(!dept||(c.departmentIds||[]).includes(dept)));
+      dialog.querySelector('#pa-candidates').innerHTML=visible.map(c=>`<label class="pa-candidate"><input type="checkbox" value="${esc(c.email)}"${selectedEmails.has(c.email)?' checked':''}><span><strong>${esc(c.displayName||c.email)}</strong><small>${esc(c.email)}${c.externalCompany?' · '+esc(c.externalCompany):''}</small></span></label>`).join('')||`<p class="pa-empty">${esc(t('noCandidates'))}</p>`;
+      const count=()=>{dialog.querySelector('#pa-selection-count').textContent=selectedEmails.size+' '+t('selected').toLowerCase();dialog.querySelector('#pa-select-visible').checked=visible.length>0&&visible.every(c=>selectedEmails.has(c.email));};
+      dialog.querySelectorAll('#pa-candidates input').forEach(node=>node.onchange=()=>{node.checked?selectedEmails.add(node.value):selectedEmails.delete(node.value);count();});
+      dialog.querySelector('#pa-select-visible').onchange=e=>{visible.forEach(c=>e.target.checked?selectedEmails.add(c.email):selectedEmails.delete(c.email));renderCandidates();};count();
+    };
+    ['#pa-search','#pa-company-filter','#pa-dept-filter'].forEach(sel=>dialog.querySelector(sel).addEventListener('input',renderCandidates));renderCandidates();
+    bind(dialog,'overview',()=>renderOverview(dialog,data));
+    bind(dialog,'review-invites',()=>{
+      const rights=readRights(dialog),newEmails=dialog.querySelector('#pa-emails').value;
+      const addresses=[...new Set([...selectedEmails,...newEmails.split(/[\s,;]+/).filter(Boolean).map(s=>s.trim().toLowerCase())])];
+      if(!addresses.length)throw new Error(t('selectPerson'));
+      for(const email of addresses)if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new Error(t('invalidEmail')+email);
+      const value={...rights,newEmails,personalMessage:dialog.querySelector('#pa-message').value,externalCompany:dialog.querySelector('#pa-external-company').value,people:addresses.map(email=>candidates.find(c=>c.email.toLowerCase()===email.toLowerCase())||{email,displayName:email.split('@')[0]})};
+      renderReview(dialog,data,value);
+    });
+  }
+  function seatSummary(data) {const s=data.seats||{},limit=s.limit??data.seatLimit;if(limit==null)return '';return `<p class="pa-seats">${esc(t('seats'))}: ${esc(s.active??data.activeUsers??0)} / ${esc(limit)} · ${esc(s.pending??data.pendingInvites??0)} ${esc(t('reserved'))}${s.available!=null?' · '+esc(s.available)+' '+esc(t('available')):''}</p>`;}
+  function renderReview(dialog,data,value) {
+    const depts=(value.departmentIds||[]).map(id=>(data.departments||[]).find(d=>d.id===id)?.name||id).join(', ');
+    dialog.querySelector('#pa-body').innerHTML=`<h3>${esc(t('review'))}</h3><dl class="pa-review"><dt>${esc(t('project'))}</dt><dd>${esc(data.project.name)}</dd><dt>${esc(t('rights'))}</dt><dd>${esc(t(value.role))}</dd><dt>${esc(t('scope'))}</dt><dd>${esc(scopeText(value))}${depts?' · '+esc(depts):''}</dd><dt>${esc(t('expires'))}</dt><dd>${esc(readableDate(value.expiresAt))}</dd></dl><h3>${value.people.length} ${esc(t('selected').toLowerCase())}</h3><ul class="pa-recipient-list">${value.people.map(p=>`<li><strong>${esc(p.displayName||p.email)}</strong><span>${esc(p.email)}</span></li>`).join('')}</ul><p class="pa-help">${esc(t('snapshot'))}</p>${value.personalMessage?`<blockquote>${esc(value.personalMessage)}</blockquote>`:''}${seatSummary(data)}`;
+    dialog.querySelector('#pa-footer').innerHTML=button('back','back-edit')+button('send','send-invites');
+    bind(dialog,'back-edit',()=>renderInvite(dialog,data,value));bind(dialog,'send-invites',async node=>{
+      dialog.querySelectorAll('button').forEach(b=>b.disabled=true);node.textContent=t('busy');const results=[];
+      for(const p of value.people){try{const result=await api('/api/invitations',{action:'create',projectId:data.projectId,email:p.email,displayName:p.displayName||p.email.split('@')[0],projectRole:value.role,scopeKind:value.scopeKind,departmentIds:value.departmentIds,accessExpiresAt:value.expiresAt,personalMessage:value.personalMessage,externalCompany:p.externalCompany||value.externalCompany});results.push({email:p.email,...result});}catch(error){results.push({email:p.email,error:error.message});}}
+      renderResults(dialog,data,results);dialog.querySelector('[data-pa-action="close"]').disabled=false;
+    });
+  }
+  function renderResults(dialog,data,results) {
+    dialog.querySelector('#pa-body').innerHTML=`<h3>${esc(t('delivery'))}</h3><div class="pa-member-list">${results.map((r,i)=>`<article class="pa-person"><strong>${esc(r.email)}</strong><p>${r.error?`${statusBadge('failedRequest')} ${esc(r.error)}`:statusBadge(r.deliveryStatus||'notSent')}</p>${r.inviteUrl?`<label>${esc(t('link'))}<input type="text" readonly value="${esc(r.inviteUrl)}" id="pa-link-${i}"></label>${button('copy','copy-link',`data-index="${i}"`)}`:''}</article>`).join('')}</div>`;
+    dialog.querySelector('#pa-footer').innerHTML=button('people','refresh-people')+button('done','done');bind(dialog,'done',()=>dialog.close());bind(dialog,'refresh-people',()=>open(data.projectId));bind(dialog,'copy-link',async node=>{const input=dialog.querySelector('#pa-link-'+node.dataset.index);try{await navigator.clipboard.writeText(input.value);node.textContent=t('copied');}catch{input.focus();input.select();}});
+  }
+  function ownTaskRows(projectId) {
+    const u=user(),state=st();const grant=grantFor(projectId);
+    if((u.accessScope==='projects'||!['admin','planner'].includes(u.role)) && (!grant||!['member','planner','manager'].includes(grant.role)))return [];
+    const resources=[...Object.entries(state.resources?.byId||{}),...(state.settings?.tables?.employees||[]).map(row=>[String(row.id),row])];
+    const ids=new Set(resources.filter(([,row])=>String(row.email||'').toLowerCase()===String(u.email||'').toLowerCase()).map(([id])=>String(id)));
+    const directlyOwned=row=>[...(row.employeeIds||[]),row.resourceId,row.resource].some(id=>id&&ids.has(String(id)));
+    const assigned=new Set((state.planningAssignments||[]).filter(row=>String(row.projectId)===String(projectId)&&row.ganttTaskId&&directlyOwned(row)).map(row=>String(row.ganttTaskId)));
+    const companyWriter=u.accessScope!=='projects'&&['admin','planner'].includes(u.role);
+    return (state.ganttV2?.byProject?.[projectId]?.rows||[]).filter(row=>{
+      if(row.scopeContext||row.type==='summary'||row.type==='milestone'||!directlyOwned(row)&&!assigned.has(String(row.id)))return false;
+      if(!companyWriter&&grant?.scopeKind==='departments')return grant.departmentIds?.includes(C()?.departments?.resolve?.(row.departmentId||row.department||row.dept,state)||String(row.departmentId||row.department||row.dept||''));
+      return true;
+    });
+  }
+  function renderOwnTasks(dialog,data) {
+    const rows=ownTaskRows(data.projectId);
+    dialog.querySelector('#pa-body').innerHTML=tabBar(data,'tasks')+`<h3>${esc(t('ownTasks'))}</h3><div class="pa-member-list">${rows.map((row,i)=>`<form class="pa-person pa-task" data-task-id="${esc(row.id)}"><h4>${esc(row.name||row.title||row.id)}</h4><div class="pa-grid"><label>${esc(t('progress'))}<input type="number" name="progress" min="0" max="100" step="1" required value="${esc(Number(row.progress)||0)}"></label><label>${esc(t('status'))}<select name="status">${opt('gepland',t('planned'),String(row.status||'gepland').toLowerCase())}${opt('bezig',t('ongoing'),String(row.status||'').toLowerCase())}${opt('gereed',t('completed'),String(row.status||'').toLowerCase())}</select></label><label class="pa-wide">${esc(t('notes'))}<textarea name="notes" maxlength="10000">${esc(row.notes||'')}</textarea></label></div><div class="pa-actions"><button class="pa-button" type="submit">${esc(t('save'))}</button><span class="pa-task-result" aria-live="polite"></span></div></form>`).join('')||`<p>${esc(t('noTasks'))}</p>`}</div>`;
+    dialog.querySelector('#pa-footer').innerHTML=button('close','close-footer');bind(dialog,'close-footer',()=>dialog.close());bind(dialog,'overview',()=>renderOverview(dialog,data));bind(dialog,'own-tasks',()=>renderOwnTasks(dialog,data));
+    dialog.querySelectorAll('.pa-task').forEach(form=>form.onsubmit=async event=>{event.preventDefault();const submit=form.querySelector('button');submit.disabled=true;errorIn(dialog,'');try{const values=new FormData(form),progress=Number(values.get('progress'));if(!Number.isFinite(progress)||progress<0||progress>100)throw new Error(t('progress'));const result=C().mutate('project_task_progress',{projectId:data.projectId,taskId:form.dataset.taskId},draft=>{const row=draft.ganttV2?.byProject?.[data.projectId]?.rows?.find(r=>String(r.id)===form.dataset.taskId);if(!row)throw new Error(t('noTasks'));row.progress=progress;row.status=String(values.get('status'));row.notes=String(values.get('notes'));});if(result?.ok===false)throw new Error(result.errors?.[0]||t('error'));const saved=await C().persistNow('project-task-progress');if(saved===false||saved?.ok===false||C().hasPendingChanges?.())throw new Error(saved?.error?.message||C().storageStatus?.lastError||t('error'));form.querySelector('.pa-task-result').textContent=t('saved');}catch(error){errorIn(dialog,error.message);}finally{submit.disabled=false;}});
+  }
+  function attachFrame() {
+    const fr=frame(); let doc;
+    try {doc=fr?.contentDocument;}catch{return;}
+    if(!doc?.body)return;
+    const app=frameApp();
+    if(!['projecten','gantt'].includes(app))return;
+    if(app==='gantt')applyRequestedProject();
+    if(!doc.getElementById('pa-frame-style')){const link=doc.createElement('link');link.id='pa-frame-style';link.rel='stylesheet';link.href='/css/project-access.css?v=20261203-project-access';doc.head.append(link);}
+    let bar=doc.getElementById('pa-project-toolbar');
+    if(!bar){bar=doc.createElement('div');bar.id='pa-project-toolbar';bar.className='pa-toolbar';bar.dataset.noPrint='true';const container=app==='gantt'?doc.querySelector('.gantt-shell'):doc.querySelector('.projects-infinite-panel');if(!container)return;container.prepend(bar);}
+    const projects=Object.entries(st().projects?.byId||{}).filter(([,p])=>!p.deletedAt&&!p.deleted);
+    if(app==='projecten'&&(!selectedProject||!st().projects?.byId?.[selectedProject]))selectedProject=projects[0]?.[0]||'';
+    const id=app==='gantt'?String(fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.()||''):selectedProject;
+    const key=[app,id,canManage(id),projects.map(([id,p])=>id+':'+p.name).join('|'),lang()].join('~');
+    if(bar.dataset.key!==key){bar.dataset.key=key;bar.innerHTML=`${app==='projecten'?`<label><span>${esc(t('project'))}</span><select id="pa-project-select" aria-label="${esc(t('chooseProject'))}">${opt('',t('chooseProject'),id)}${projects.map(([pid,p])=>opt(pid,[p.nr,p.name||pid].filter(Boolean).join(' · '),id)).join('')}</select></label>`:`<span class="pa-toolbar-title">${esc(t('people'))}</span>`}<div class="pa-actions"><button class="pa-button" data-pa-open="people"${!id?' disabled':''}>${esc(t('people'))}</button>${canManage(id)?`<button class="pa-button pa-primary" data-pa-open="invite"${!id?' disabled':''}>${esc(t('invite'))}</button>`:''}${ownTaskRows(id).length?`<button class="pa-button" data-pa-open="tasks">${esc(t('ownTasks'))}</button>`:''}</div>`;bar.querySelector('select')?.addEventListener('change',e=>{selectedProject=e.target.value;attachFrame();});bar.querySelectorAll('[data-pa-open]').forEach(btn=>btn.onclick=async()=>{await open(app==='gantt'?fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.():selectedProject,btn.dataset.paOpen);if(btn.dataset.paOpen==='tasks'&&currentDialog)currentDialog.querySelector('[data-pa-action="own-tasks"]')?.click();});}
+    if(app==='projecten'){
+      doc.querySelectorAll('tr[data-cws-row-key]').forEach(row=>{if(row.querySelector('[data-pa-row]'))return;const cell=row.querySelector('td[data-key="nr"]')||row.children[0];if(!cell)return;const btn=doc.createElement('button');btn.type='button';btn.className='pa-row-button';btn.dataset.paRow=row.dataset.cwsRowKey;btn.textContent=t('people');btn.addEventListener('click',e=>{e.stopPropagation();open(btn.dataset.paRow);});cell.append(btn);});
+      doc.querySelectorAll('.mobile-project-card[data-project-id]').forEach(card=>{if(card.querySelector('[data-pa-row]'))return;const btn=doc.createElement('button');btn.type='button';btn.className='pa-row-button';btn.dataset.paRow=card.dataset.projectId;btn.textContent=t('people');btn.onclick=()=>open(btn.dataset.paRow);(card.querySelector('.mobile-card-actions')||card).append(btn);});
+    }
+    if(user().accessScope==='projects'){
+      ['saveRevisionBtn','revisionsBtn','setBaselineBtn','generateBtn','templateSel'].forEach(id=>{const el=doc.getElementById(id);if(el){el.disabled=true;doc.querySelectorAll(`[data-trigger="${id}"]`).forEach(b=>b.disabled=true);}});
+    }
+  }
+  function scheduleHook() {if(hookTimer)return;hookTimer=setTimeout(()=>{hookTimer=null;attachFrame();},50);}
+  function applyRequestedProject() {
+    const url=new URL(location.href),projectId=url.searchParams.get('projectId');
+    if(!projectId||!st().projects?.byId?.[projectId])return;
+    const api=frame()?.contentWindow?.CWS_GanttFrameAPI;if(typeof api?.selectProject!=='function')return;
+    if(String(api.getProjectId?.()||'')!==projectId)api.selectProject(projectId);
+    if(String(api.getProjectId?.()||'')!==projectId)return;
+    selectedProject=projectId;url.searchParams.delete('projectId');history.replaceState(null,'',url);
+  }
+  function frameLoaded() {
+    frameObserver?.disconnect();attachFrame();
+    try {const doc=frame().contentDocument;frameObserver=new MutationObserver(scheduleHook);frameObserver.observe(doc.body,{childList:true,subtree:true});doc.addEventListener('change',scheduleHook);doc.addEventListener('click',scheduleHook);
+      scheduleHook();
+    }catch{}
+  }
+  window.CWS_ProjectAccess={open,allowed,canManage,selectedProject:selected,grantFor,ownTaskRows,refresh:attachFrame};
+  frame().addEventListener('load',frameLoaded);document.addEventListener('cws:appchange',scheduleHook);window.addEventListener('cws:gantt-viewchange',scheduleHook);C()?.subscribe?.(scheduleHook);scheduleHook();
+})();

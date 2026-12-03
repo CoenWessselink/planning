@@ -10,6 +10,11 @@ const invitationCopy = Object.freeze({
   de: {subject:name=>`Einladung zu ${name} in CWS Planning`,intro:name=>`Sie wurden zu ${name} eingeladen.`,open:'Einladung öffnen',instructions:email=>`Melden Sie sich mit ${email} an. Die Einladung ist sieben Tage gültig.`,link:url=>`Öffnen Sie ${url}.`},
   en: {subject:name=>`Invitation to ${name} in CWS Planning`,intro:name=>`You have been invited to ${name}.`,open:'Open invitation',instructions:email=>`Sign in with ${email}. The invitation is valid for seven days.`,link:url=>`Open ${url}.`},
 });
+const projectCopy = Object.freeze({
+  nl:{roles:{viewer:'Alleen bekijken',member:'Eigen taken bijwerken',planner:'Planning bewerken',manager:'Project beheren'},scopes:{project:'Het hele project',departments:'De geselecteerde afdelingen',own:'Eigen toegewezen taken'},details:(role,scope)=>`Rechten: ${role}. Toegang: ${scope}. Na accepteren opent direct de gedeelde planning.`},
+  en:{roles:{viewer:'View only',member:'Update own tasks',planner:'Edit planning',manager:'Manage project'},scopes:{project:'The whole project',departments:'The selected departments',own:'Your assigned tasks'},details:(role,scope)=>`Permissions: ${role}. Access: ${scope}. Accepting opens the shared planning directly.`},
+  de:{roles:{viewer:'Nur ansehen',member:'Eigene Aufgaben aktualisieren',planner:'Planung bearbeiten',manager:'Projekt verwalten'},scopes:{project:'Das gesamte Projekt',departments:'Die ausgewählten Abteilungen',own:'Eigene zugewiesene Aufgaben'},details:(role,scope)=>`Rechte: ${role}. Zugriff: ${scope}. Nach dem Annehmen öffnet sich die geteilte Planung direkt.`}
+});
 
 function sender(value) {
   const raw = String(value || '').trim();
@@ -43,18 +48,20 @@ export async function sendInvitationEmail(env, invite, company, url) {
   if (!config) return { status: 'not_configured', id: null };
   const recipient = String(invite.email || '').trim().toLowerCase();
   if (!EMAIL_PATTERN.test(recipient) || recipient.length > 254 || !/^[a-zA-Z0-9_-]{1,100}$/.test(String(invite.id || ''))) return failed();
-  const name = String(company.name || '');
+  const name = invite.projectName ? `${String(invite.projectName)} (${String(company.name||'')})` : String(company.name || '');
   const personalMessage = String(invite.personalMessage || '');
   let linkLanguage;try{linkLanguage=new URL(url).searchParams.get('lang');}catch{}
   const selectedLanguage=language(invite.language,language(linkLanguage)),copy=invitationCopy[selectedLanguage];
+  const projectLabels=projectCopy[selectedLanguage];
+  const details=invite.projectName?projectLabels.details(projectLabels.roles[invite.projectRole]||projectLabels.roles.viewer,projectLabels.scopes[invite.scopeKind]||projectLabels.scopes.project):'';
   const message = {
     from: config.provider === 'cloudflare'
       ? (config.from.name ? { address: config.from.address, name: config.from.name } : config.from.address)
       : config.from.raw,
     to: [recipient],
     subject: copy.subject(name.replace(/[\r\n]/g, ' ')),
-    text: `${personalMessage ? personalMessage + '\n\n' : ''}${copy.intro(name)} ${copy.link(url)} ${copy.instructions(recipient)}`,
-    html: `<div lang="${selectedLanguage}">${personalMessage ? '<p>' + escapeHtml(personalMessage).replace(/\n/g, '<br>') + '</p>' : ''}<p>${copy.intro('<strong>'+escapeHtml(name)+'</strong>')}</p><p><a href="${escapeHtml(url)}">${copy.open}</a></p><p>${copy.instructions(escapeHtml(recipient))}</p></div>`,
+    text: `${personalMessage ? personalMessage + '\n\n' : ''}${copy.intro(name)} ${details?details+' ':''}${copy.link(url)} ${copy.instructions(recipient)}`,
+    html: `<div lang="${selectedLanguage}">${personalMessage ? '<p>' + escapeHtml(personalMessage).replace(/\n/g, '<br>') + '</p>' : ''}<p>${copy.intro('<strong>'+escapeHtml(name)+'</strong>')}</p>${details?'<p>'+escapeHtml(details)+'</p>':''}<p><a href="${escapeHtml(url)}">${copy.open}</a></p><p>${copy.instructions(escapeHtml(recipient))}</p></div>`,
   };
   try {
     const response = await fetch(config.endpoint, {

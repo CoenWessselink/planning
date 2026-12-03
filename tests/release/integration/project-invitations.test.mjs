@@ -1,0 +1,311 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createMigratedDb} from '../helpers/d1-sqlite.mjs';
+import {makeContext,makeRequest,jsonBody} from '../helpers/context.mjs';
+import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
+import {provisionCompany,scopedDatabase,syncInternalMembership} from '../../../functions/api/_tenancy.js';
+import {writeStateCAS,readActiveState} from '../../../functions/api/_state_storage.js';
+import * as invitations from '../../../functions/api/invitations.js';
+import * as members from '../../../functions/api/project-members.js';
+import * as identity from '../../../functions/api/identity.js';
+import * as companies from '../../../functions/api/companies.js';
+import * as users from '../../../functions/api/users.js';
+import * as audit from '../../../functions/api/audit.js';
+import * as ganttSave from '../../../functions/api/gantt-save.js';
+import * as revisionSave from '../../../functions/api/revision-save.js';
+import * as revisionDelete from '../../../functions/api/revision-delete.js';
+
+const OWNER='owner@example.test',GUEST='guest@example.test',OTHER='other@example.test',COMPANY='project-company';
+function ctx(db,path,{email=OWNER,companyId=COMPANY,method='GET',body,env={},headers={}}={}) {
+  return makeContext(db,makeRequest('http://127.0.0.1'+path,{email,method,body,headers:{...(companyId?{Cookie:'cws_company='+companyId,'X-CWS-Company':companyId}:{}),...headers}}),{CWS_APP_URL:'https://app.example.test',...env});
+}
+async function call(fn,db,path,options={}) {const response=await fn(ctx(db,path,options));return {httpStatus:response.status,headers:response.headers,...await jsonBody(response)};}
+async function fixture(t) {
+  const db=createMigratedDb();t.after(()=>db.close());
+  await provisionCompany(db,{id:COMPANY,name:'Projectbedrijf',ownerEmail:OWNER,status:'active'});
+  await provisionCompany(db,{id:'other-company',name:'Ander bedrijf',ownerEmail:OTHER,status:'active'});
+  const state=JSON.parse(DEFAULT_STATE_JSON);
+  state.projects={order:['P1','P2'],byId:{P1:{id:'P1',nr:'001',name:'Gedeelde planning'},P2:{id:'P2',nr:'002',name:'Ander project'}},deptHours:[]};
+  state.departments={order:['MONT','WERK'],byId:{MONT:{id:'MONT',name:'Montage'},WERK:{id:'WERK',name:'Werkplaats'}}};
+  state.settings.tables.departments=Object.values(state.departments.byId);
+  state.resources={order:['EMP'],byId:{EMP:{id:'EMP',name:'Projectmedewerker',email:GUEST,dept:'MONT',type:'employee'}}};
+  state.ganttV2.byProject={P1:{rows:[{id:'T1',name:'Montage',department:'MONT',employeeIds:['EMP'],start:'2027-01-04',duration:1,progress:0}],sched:{}}};
+  await writeStateCAS(scopedDatabase(db,COMPANY),{state,baseVersion:1,email:OWNER});
+  return db;
+}
+async function invite(db,body={},options={}) {
+  return call(invitations.onRequestPost,db,'/api/invitations',{method:'POST',...options,body:{email:GUEST,displayName:'Gast',projectId:'P1',projectRole:'viewer',scopeKind:'project',...body}});
+}
+const token=result=>new URL(result.inviteUrl).searchParams.get('token');
+async function accept(db,result,email=GUEST,options={}) {
+  return call(invitations.onRequestPost,db,'/api/invitations',{method:'POST',email,companyId:'',...options,body:{action:'accept',token:token(result)}});
+}
+async function grant(db,body={},options={}) {
+  const created=await invite(db,body,options);assert.equal(created.httpStatus,201,JSON.stringify(created));
+  const accepted=await accept(db,created,body.email||GUEST);assert.equal(accepted.httpStatus,200,JSON.stringify(accepted));
+  return {created,accepted};
+}
+
+test('project invitation accepts only its verified address and opens that project with restricted membership',async t=>{
+  const db=await fixture(t),created=await invite(db,{projectRole:'planner',scopeKind:'departments',departmentIds:['MONT'],externalCompany:'Onderaannemer'});
+  assert.equal(created.httpStatus,201);assert.equal(created.emailSent,false);assert.equal(created.deliveryStatus,'not_configured');
+  const stored=await db.prepare('SELECT * FROM cws_invitations WHERE id=?').bind(created.invitation.id).first();
+  assert.notEqual(stored.token_hash,token(created));
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,GUEST).first()).n,0);
+  assert.equal((await accept(db,created,OTHER)).httpStatus,404);
+  const viewed=await call(invitations.onRequestGet,db,'/api/invitations?token='+token(created),{email:GUEST,companyId:''});
+  assert.equal(viewed.projectName,'Gedeelde planning');assert.equal(viewed.invitation.projectRole,'planner');
+  assert.ok(!JSON.stringify(viewed).includes('token_hash'));
+  const accepted=await accept(db,created);assert.equal(accepted.httpStatus,200,JSON.stringify(accepted));
+  assert.equal(new URL(accepted.nextUrl,'https://app.example.test').searchParams.get('projectId'),'P1');
+  assert.match(accepted.headers.get('Set-Cookie'),/^cws_company=project-company;/);assert.equal(accepted.hasCompanyAccess,false);
+  assert.equal(accepted.company.settings,undefined);assert.equal(accepted.company.contactEmail,undefined);
+  const membership=await db.prepare('SELECT role,access_scope FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,GUEST).first();
+  assert.equal(membership.role,'viewer');assert.equal(membership.access_scope,'projects');
+  const current=await call(identity.onRequestGet,db,'/api/identity',{email:GUEST});
+  assert.equal(current.accessScope,'projects');assert.deepEqual(current.projectGrants,[{projectId:'P1',role:'planner',scopeKind:'departments',departmentIds:['MONT'],expiresAt:null}]);
+  assert.equal((await accept(db,created)).httpStatus,410);
+  assert.equal((await call(audit.onRequestGet,db,'/api/audit',{email:GUEST})).httpStatus,403);
+  assert.equal((await call(users.onRequestGet,db,'/api/users',{email:GUEST})).httpStatus,403);
+  const list=await call(companies.onRequestGet,db,'/api/companies',{email:GUEST});
+  assert.equal(list.companies.length,1);assert.equal(list.companies[0].contactEmail,undefined);assert.equal(list.companies[0].billingStatus,undefined);
+});
+
+test('project acceptance preserves an existing broader company account and independent other-company account',async t=>{
+  const db=await fixture(t);
+  const before=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,OWNER).first();
+  const owner=await grant(db,{email:OWNER,projectRole:'viewer'});assert.equal(owner.accepted.hasCompanyAccess,true);
+  const after=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,OWNER).first();assert.deepEqual(after,before);
+  await grant(db,{email:OTHER});
+  const rows=await db.prepare('SELECT company_id,role,access_scope FROM cws_memberships WHERE email=? ORDER BY company_id').bind(OTHER).all();
+  assert.deepEqual(rows.results.map(row=>({...row})),[{company_id:'other-company',role:'admin',access_scope:'company'},{company_id:COMPANY,role:'viewer',access_scope:'projects'}]);
+});
+
+test('inactive account cannot be invited or reactivated by accepting a project invitation',async t=>{
+  const db=await fixture(t);
+  const created=await invite(db);
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES(?,?,?,'viewer',0)").bind(COMPANY,GUEST,'Uitgeschakeld').run();
+  assert.equal((await invite(db)).code,'MEMBER_INACTIVE');
+  assert.equal((await accept(db,created)).code,'MEMBER_INACTIVE');
+  assert.equal((await db.prepare('SELECT active FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,GUEST).first()).active,0);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_project_members').first()).n,0);
+});
+
+test('multiple project invitations coexist; resend and revoke affect only the selected project',async t=>{
+  const db=await fixture(t),one=await invite(db),two=await invite(db,{projectId:'P2'});
+  assert.equal(two.httpStatus,201);
+  const resent=await call(invitations.onRequestPost,db,'/api/invitations',{method:'POST',body:{action:'resend',id:one.invitation.id,projectId:'P1'}});
+  assert.equal(resent.httpStatus,201);assert.notEqual(token(resent),token(one));
+  assert.equal((await accept(db,one)).httpStatus,410);
+  const revoke=await call(invitations.onRequestPost,db,'/api/invitations',{method:'POST',body:{action:'revoke',id:resent.invitation.id,projectId:'P1'}});
+  assert.equal(revoke.httpStatus,200);assert.equal((await accept(db,resent)).httpStatus,410);
+  assert.equal((await accept(db,two)).httpStatus,200);
+  assert.deepEqual((await call(identity.onRequestGet,db,'/api/identity',{email:GUEST})).projectGrants.map(row=>row.projectId),['P2']);
+});
+
+test('project manager can invite only within their project and validity, without company management',async t=>{
+  const db=await fixture(t),until=new Date(Date.now()+4*86400000).toISOString();
+  await grant(db,{projectRole:'manager',accessExpiresAt:until});
+  const invited=await invite(db,{email:'colleague@example.test',projectRole:'planner'},{email:GUEST});
+  assert.equal(invited.httpStatus,201,JSON.stringify(invited));assert.equal(invited.invitation.accessExpiresAt,until);
+  assert.equal((await invite(db,{email:'else@example.test',projectId:'P2'},{email:GUEST})).code,'PROJECT_MANAGE_FORBIDDEN');
+  assert.equal((await invite(db,{email:'else@example.test',projectRole:'manager',scopeKind:'departments',departmentIds:['MONT']},{email:GUEST})).code,'PROJECT_MANAGER_SCOPE_INVALID');
+  assert.equal((await invite(db,{email:'else@example.test',accessExpiresAt:new Date(Date.now()+10*86400000).toISOString()},{email:GUEST})).code,'PROJECT_GRANT_EXCEEDS_AUTHORITY');
+  assert.equal((await call(invitations.onRequestPost,db,'/api/invitations',{method:'POST',email:GUEST,body:{email:'else@example.test',role:'admin'}})).code,'ADMIN_REQUIRED');
+  const listing=await call(members.onRequestGet,db,'/api/project-members?projectId=P1',{email:GUEST});assert.equal(listing.canManage,true);assert.deepEqual(listing.candidates,[]);
+  assert.equal((await invite(db,{email:'else@example.test'},{email:GUEST,companyId:'other-company'})).httpStatus,403);
+});
+
+test('seat reservations count distinct recipients across projects and block overbooking before mail',async t=>{
+  const db=await fixture(t);await db.prepare('UPDATE cws_companies SET seat_limit=2 WHERE id=?').bind(COMPANY).run();
+  const one=await invite(db);assert.equal(one.httpStatus,201);
+  assert.equal((await invite(db,{projectId:'P2'})).httpStatus,201);
+  assert.equal((await invite(db,{email:'third@example.test'})).code,'SEAT_LIMIT_REACHED');
+  const listing=await call(members.onRequestGet,db,'/api/project-members?projectId=P1');assert.deepEqual(listing.seats,{limit:2,active:1,pending:1,available:0});
+  const bypass=await call(users.onRequestPut,db,'/api/users',{method:'PUT',body:{email:'third@example.test',displayName:'Derde',role:'viewer'}});assert.equal(bypass.code,'SEAT_LIMIT_REACHED');
+  assert.equal((await accept(db,one)).httpStatus,200);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(COMPANY).first()).n,2);
+});
+
+test('changing or revoking project rights invalidates earlier pending upgrades and applies on next request',async t=>{
+  const db=await fixture(t);await grant(db,{projectRole:'planner'});
+  const staleUpgrade=await invite(db,{projectRole:'manager'});
+  const updated=await call(members.onRequestPost,db,'/api/project-members',{method:'POST',body:{action:'update',projectId:'P1',email:GUEST,projectRole:'viewer',scopeKind:'own'}});
+  assert.equal(updated.httpStatus,200,JSON.stringify(updated));
+  assert.equal((await accept(db,staleUpgrade)).httpStatus,410);
+  assert.equal((await call(identity.onRequestGet,db,'/api/identity',{email:GUEST})).projectGrants[0].scopeKind,'own');
+  const revoked=await call(members.onRequestPost,db,'/api/project-members',{method:'POST',body:{action:'revoke',projectId:'P1',email:GUEST}});assert.equal(revoked.httpStatus,200);
+  assert.deepEqual((await call(identity.onRequestGet,db,'/api/identity',{email:GUEST})).projectGrants,[]);
+  assert.equal((await call(members.onRequestGet,db,'/api/project-members?projectId=P1',{email:GUEST})).code,'PROJECT_ACCESS_REVOKED');
+});
+
+test('viewers see only their own grant and expired access is removed from trusted identity',async t=>{
+  const db=await fixture(t);await grant(db);await grant(db,{email:'another@example.test'});
+  const listing=await call(members.onRequestGet,db,'/api/project-members?projectId=P1',{email:GUEST});
+  assert.equal(listing.canManage,false);assert.deepEqual(listing.members.map(row=>row.email),[GUEST]);assert.deepEqual(listing.invitations,[]);assert.deepEqual(listing.candidates,[]);
+  assert.equal((await call(members.onRequestGet,db,'/api/project-members?projectId=P2',{email:GUEST})).httpStatus,403);
+  await db.prepare("UPDATE cws_project_members SET expires_at='2001-01-01T00:00:00.000Z' WHERE company_id=? AND email=?").bind(COMPANY,GUEST).run();
+  assert.deepEqual((await call(identity.onRequestGet,db,'/api/identity',{email:GUEST})).projectGrants,[]);
+});
+
+test('concurrent manager revocation prevents invitation insertion and direct access update',async t=>{
+  const db=await fixture(t);await grant(db,{projectRole:'manager'});await grant(db,{email:'colleague@example.test'});
+  const batch=db.batch.bind(db);let intercept=true;
+  db.batch=async statements=>{if(intercept){intercept=false;await db.prepare('UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?').bind(COMPANY,GUEST).run();}return batch(statements);};
+  const result=await invite(db,{email:'new@example.test'},{email:GUEST});assert.equal(result.code,'PROJECT_MANAGE_FORBIDDEN');
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_invitations WHERE email=?').bind('new@example.test').first()).n,0);
+  await db.prepare('UPDATE cws_project_members SET active=1 WHERE company_id=? AND email=?').bind(COMPANY,GUEST).run();intercept=true;
+  const update=await call(members.onRequestPost,db,'/api/project-members',{email:GUEST,method:'POST',body:{action:'update',projectId:'P1',email:'colleague@example.test',projectRole:'manager',scopeKind:'project'}});
+  assert.equal(update.code,'PROJECT_MANAGE_FORBIDDEN');
+  assert.equal((await db.prepare('SELECT role FROM cws_project_members WHERE company_id=? AND email=?').bind(COMPANY,'colleague@example.test').first()).role,'viewer');
+});
+
+test('concurrent invitation revocation leaves no partial membership or grant on acceptance',async t=>{
+  const db=await fixture(t),created=await invite(db),batch=db.batch.bind(db);let intercept=true;
+  db.batch=async statements=>{if(intercept){intercept=false;await db.prepare("UPDATE cws_invitations SET status='revoked' WHERE id=?").bind(created.invitation.id).run();}return batch(statements);};
+  const result=await accept(db,created);assert.equal(result.httpStatus,409,JSON.stringify(result));
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,GUEST).first()).n,0);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_project_members').first()).n,0);
+});
+
+test('internal project guest is centrally listed without a legacy app_users record or broader access',async t=>{
+  const db=await fixture(t);
+  await db.prepare("INSERT INTO app_users(email,display_name,role,active) VALUES(?,?,'admin',1)").bind(OWNER,'Eigenaar').run();
+  await syncInternalMembership(db,OWNER);
+  const source=await db.prepare('SELECT state_json FROM app_state WHERE tenant_id=?').bind(COMPANY).first();
+  const internal=await readActiveState(scopedDatabase(db,'internal'));
+  const saved=await writeStateCAS(scopedDatabase(db,'internal'),{state:JSON.parse(source.state_json),baseVersion:Number(internal.activeVersion??internal.version??0),email:OWNER});assert.notEqual(saved.conflict,true);
+  const created=await invite(db,{}, {companyId:'internal'});assert.equal(created.httpStatus,201,JSON.stringify(created));
+  assert.equal((await accept(db,created)).httpStatus,200);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM app_users WHERE lower(email)=lower(?)').bind(GUEST).first()).n,0);
+  const first=await call(identity.onRequestGet,db,'/api/identity',{email:GUEST,companyId:'internal'});
+  assert.equal(first.accessScope,'projects');assert.equal(first.role,'viewer');assert.deepEqual(first.projectGrants.map(row=>row.projectId),['P1']);
+  const listing=await call(users.onRequestGet,db,'/api/users',{companyId:'internal'});
+  assert.equal(listing.httpStatus,200);assert.equal(listing.users.find(row=>row.email===GUEST).accessScope,'projects');
+  const updated=await call(users.onRequestPut,db,'/api/users',{companyId:'internal',method:'PUT',body:{email:GUEST,displayName:'Aangepaste gast',role:'viewer',accessScope:'projects'}});
+  assert.equal(updated.httpStatus,200);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM app_users WHERE lower(email)=lower(?)').bind(GUEST).first()).n,0);
+  const second=await call(identity.onRequestGet,db,'/api/identity',{email:GUEST,companyId:'internal'});assert.equal(second.accessScope,'projects');
+});
+
+test('internal active legacy roles are retained while disabled legacy users cannot accept project access',async t=>{
+  const db=await fixture(t);
+  await db.prepare("INSERT INTO app_users(email,display_name,role,active) VALUES(?,?,'admin',1),(?,?,'planner',1)").bind(OWNER,'Eigenaar',GUEST,'Planner').run();
+  await syncInternalMembership(db,OWNER);await syncInternalMembership(db,GUEST);
+  const source=await db.prepare('SELECT state_json FROM app_state WHERE tenant_id=?').bind(COMPANY).first();
+  const internal=await readActiveState(scopedDatabase(db,'internal'));
+  const saved=await writeStateCAS(scopedDatabase(db,'internal'),{state:JSON.parse(source.state_json),baseVersion:Number(internal.activeVersion??internal.version??0),email:OWNER});assert.notEqual(saved.conflict,true);
+  const created=await invite(db,{}, {companyId:'internal'});assert.equal(created.httpStatus,201);
+  const accepted=await accept(db,created);assert.equal(accepted.httpStatus,200);assert.equal(accepted.hasCompanyAccess,true);
+  const current=await call(identity.onRequestGet,db,'/api/identity',{email:GUEST,companyId:'internal'});assert.equal(current.role,'planner');assert.equal(current.accessScope,'company');
+  const another=await invite(db,{projectId:'P2'},{companyId:'internal'});
+  await db.prepare('UPDATE app_users SET active=0 WHERE email=?').bind(GUEST).run();
+  assert.equal((await accept(db,another)).code,'MEMBER_INACTIVE');
+  assert.equal((await invite(db,{projectId:'P2'},{companyId:'internal'})).code,'MEMBER_INACTIVE');
+});
+
+test('company viewer with bounded project-manager grant cannot issue longer grants or enumerate company candidates',async t=>{
+  const db=await fixture(t);
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role) VALUES(?,?,?,'viewer')").bind(COMPANY,GUEST,'Bedrijfskijker').run();
+  const until=new Date(Date.now()+4*86400000).toISOString();await grant(db,{projectRole:'manager',accessExpiresAt:until});
+  const invited=await invite(db,{email:'colleague@example.test'},{email:GUEST});assert.equal(invited.invitation.accessExpiresAt,until);
+  assert.equal((await invite(db,{email:'later@example.test',accessExpiresAt:new Date(Date.now()+8*86400000).toISOString()},{email:GUEST})).code,'PROJECT_GRANT_EXCEEDS_AUTHORITY');
+  assert.deepEqual((await call(members.onRequestGet,db,'/api/project-members?projectId=P1',{email:GUEST})).candidates,[]);
+});
+
+test('company and department selection uses known same-company partner metadata only',async t=>{
+  const db=await fixture(t);await grant(db,{externalCompany:'Montagebedrijf',scopeKind:'departments',departmentIds:['MONT']});
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role) VALUES('other-company','hidden@example.test','Verborgen collega','viewer')").run();
+  const listing=await call(members.onRequestGet,db,'/api/project-members?projectId=P1');
+  const candidate=listing.candidates.find(row=>row.email===GUEST);assert.equal(candidate.externalCompany,'Montagebedrijf');assert.deepEqual(candidate.departmentIds,['MONT']);
+  assert.ok(!JSON.stringify(listing).includes('hidden@example.test'));
+});
+
+test('concurrently shortened manager expiry cannot issue or accept access beyond its new end',async t=>{
+  const db=await fixture(t),long=new Date(Date.now()+8*86400000).toISOString(),short=new Date(Date.now()+2*86400000).toISOString();
+  await grant(db,{projectRole:'manager',accessExpiresAt:long});
+  const created=await invite(db,{email:'colleague@example.test'},{email:GUEST});assert.equal(created.httpStatus,201);
+  const batch=db.batch.bind(db);let intercept=true;
+  db.batch=async statements=>{if(intercept){intercept=false;await db.prepare('UPDATE cws_project_members SET expires_at=? WHERE company_id=? AND email=?').bind(short,COMPANY,GUEST).run();}return batch(statements);};
+  const accepted=await accept(db,created,'colleague@example.test');assert.equal(accepted.httpStatus,409);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,'colleague@example.test').first()).n,0);
+});
+
+test('access or company expiry immediately before acceptance leaves no membership, grant or marker',async t=>{
+  for(const scope of ['invitation','subscription','trial']) {
+    const db=await fixture(t),created=await invite(db),batch=db.batch.bind(db);let intercept=true;
+    db.batch=async statements=>{
+      if(intercept){intercept=false;
+        if(scope==='invitation')await db.prepare("UPDATE cws_invitations SET access_expires_at='2001-01-01T00:00:00.000Z' WHERE id=?").bind(created.invitation.id).run();
+        if(scope==='subscription')await db.prepare("UPDATE cws_companies SET billing_access_until='2001-01-01T00:00:00.000Z' WHERE id=?").bind(COMPANY).run();
+        if(scope==='trial')await db.prepare("UPDATE cws_companies SET trial_enabled=1,trial_starts_at='2000-01-01T00:00:00.000Z',trial_ends_at='2001-01-01T00:00:00.000Z' WHERE id=?").bind(COMPANY).run();
+      }
+      return batch(statements);
+    };
+    const accepted=await accept(db,created);assert.equal(accepted.httpStatus,409,scope+': '+JSON.stringify(accepted));
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,GUEST).first()).n,0,scope);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_project_members WHERE company_id=? AND email=?').bind(COMPANY,GUEST).first()).n,0,scope);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_project_authority_checks').first()).n,0,scope);
+    assert.equal((await db.prepare('SELECT status FROM cws_invitations WHERE id=?').bind(created.invitation.id).first()).status,'pending',scope);
+  }
+});
+
+test('a project manager can accept an intentional self-downgrade atomically',async t=>{
+  const db=await fixture(t);await grant(db,{projectRole:'manager'});
+  const created=await invite(db,{projectRole:'viewer'},{email:GUEST});assert.equal(created.httpStatus,201);
+  const accepted=await accept(db,created);assert.equal(accepted.httpStatus,200,JSON.stringify(accepted));
+  assert.equal((await db.prepare('SELECT role FROM cws_project_members WHERE company_id=? AND project_id=? AND email=?').bind(COMPANY,'P1',GUEST).first()).role,'viewer');
+  assert.equal((await db.prepare('SELECT status FROM cws_invitations WHERE id=?').bind(created.invitation.id).first()).status,'accepted');
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_project_authority_checks').first()).n,0);
+});
+
+test('invalid project identities, impossible dates and malformed invitation bodies fail before insertion',async t=>{
+  const db=await fixture(t);
+  assert.equal((await invite(db,{projectId:'__proto__'})).code,'PROJECT_NOT_FOUND');
+  assert.equal((await invite(db,{accessExpiresAt:'2099-02-31'})).code,'PROJECT_EXPIRY_INVALID');
+  assert.equal((await invite(db,{scopeKind:'departments',departmentIds:['UNKNOWN']})).code,'DEPARTMENT_SCOPE_INVALID');
+  assert.equal((await call(invitations.onRequestPost,db,'/api/invitations',{method:'POST',body:null})).code,'BODY_INVALID');
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_invitations').first()).n,0);
+});
+
+test('access end date expires an invitation before its link and an expired organiser cannot grant guest access',async t=>{
+  const db=await fixture(t),created=await invite(db);
+  await db.prepare("UPDATE cws_invitations SET access_expires_at='2001-01-01T00:00:00.000Z' WHERE id=?").bind(created.invitation.id).run();
+  const info=await call(invitations.onRequestGet,db,'/api/invitations?token='+token(created),{email:GUEST,companyId:''});assert.equal(info.expired,true);
+  assert.equal((await accept(db,created)).code,'INVITATION_EXPIRED');
+  const fresh=await invite(db);
+  await db.prepare("UPDATE cws_companies SET billing_access_until='2001-01-01T00:00:00.000Z' WHERE id=?").bind(COMPANY).run();
+  assert.equal((await accept(db,fresh)).code,'PROJECT_COMPANY_UNAVAILABLE');
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,GUEST).first()).n,0);
+});
+
+test('expired access releases its pending seat even when the invitation link has not expired',async t=>{
+  const db=await fixture(t);await db.prepare('UPDATE cws_companies SET seat_limit=2 WHERE id=?').bind(COMPANY).run();
+  const created=await invite(db);assert.equal(created.httpStatus,201);
+  await db.prepare("UPDATE cws_invitations SET access_expires_at='2001-01-01T00:00:00.000Z' WHERE id=?").bind(created.invitation.id).run();
+  const listing=await call(members.onRequestGet,db,'/api/project-members?projectId=P1');assert.equal(listing.seats.pending,0);assert.equal(listing.seats.available,1);
+  assert.equal((await invite(db,{email:'replacement@example.test'})).httpStatus,201);
+});
+
+test('extra project grant cannot bypass legacy whole-project write and revision handlers',async t=>{
+  const db=await fixture(t);
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role) VALUES(?,?,?,'viewer')").bind(COMPANY,GUEST,'Bedrijfskijker').run();
+  await grant(db,{projectRole:'manager'});
+  await grant(db,{email:'scoped@example.test',projectRole:'manager'});
+  const before=await readActiveState(scopedDatabase(db,COMPANY));
+  for(const email of [GUEST,'scoped@example.test']) {
+    const gantt=await call(ganttSave.onRequestPost,db,'/api/gantt-save',{email,method:'POST',body:{projectId:'P2',baseVersion:before.version,model:{rows:[{id:'HACK',name:'Forbidden'}],sched:{}}}});assert.equal(gantt.httpStatus,403);
+    const revision=await call(revisionSave.onRequestPost,db,'/api/revision-save',{email,method:'POST',body:{projectId:'P2',revision:{id:'FORBIDDEN',snapshot:{rows:[]}}}});assert.equal(revision.httpStatus,403);
+    const removed=await call(revisionDelete.onRequestDelete,db,'/api/revision-delete?projectId=P2&revisionId=FORBIDDEN',{email,method:'DELETE'});assert.equal(removed.httpStatus,403);
+  }
+  const after=await readActiveState(scopedDatabase(db,COMPANY));assert.equal(after.version,before.version);assert.equal(after.raw,before.raw);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM app_revisions WHERE tenant_id=?').bind(COMPANY).first()).n,0);
+});
+
+for(const lang of ['nl','en','de'])test('project invitation mail communicates role and project in '+lang,async t=>{
+  const db=await fixture(t),previous=globalThis.fetch;let message;
+  t.after(()=>{globalThis.fetch=previous;});globalThis.fetch=async(_url,options)=>{message=JSON.parse(options.body);return Response.json({id:'test-message'});};
+  const result=await invite(db,{projectRole:'member',scopeKind:'own'},{headers:{Cookie:'cws_company='+COMPANY+'; cws_language='+lang},env:{RESEND_API_KEY:'test-only-key',CWS_MAIL_FROM:'info@example.test'}});
+  assert.equal(result.httpStatus,201);assert.equal(result.deliveryStatus,'sent');assert.match(message.subject,/Gedeelde planning/);
+  assert.ok(message.text.includes({nl:'Eigen taken bijwerken',en:'Update own tasks',de:'Eigene Aufgaben aktualisieren'}[lang]),message.text);
+  assert.ok(message.html.includes('lang="'+lang+'"'));
+});

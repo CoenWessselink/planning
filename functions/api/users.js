@@ -6,9 +6,10 @@ import { requireCompanyContext,memberView,memberError,COMPANY_ROLES,parseJson } 
 
 export async function listCompanyUsers(db,tenantId) {
   if(tenantId==='internal') {
-    const users=await db.prepare("SELECT u.email,u.display_name,u.role,u.active,u.created_at,m.last_seen_at FROM app_users u LEFT JOIN cws_memberships m ON m.company_id='internal' AND lower(m.email)=lower(u.email) ORDER BY u.created_at,u.email").all();
+    const users=await db.prepare("SELECT u.email,u.display_name,u.role,u.active,u.created_at,m.last_seen_at,m.access_scope FROM app_users u LEFT JOIN cws_memberships m ON m.company_id='internal' AND lower(m.email)=lower(u.email) ORDER BY u.created_at,u.email").all();
     const scopes=await db.prepare('SELECT user_email,department_id FROM app_user_departments ORDER BY department_id').all();
-    return (users.results||[]).map(u=>({...u,displayName:u.display_name,active:Boolean(Number(u.active)),lastSeenAt:u.last_seen_at||null,departmentIds:(scopes.results||[]).filter(s=>s.user_email.toLowerCase()===u.email.toLowerCase()).map(s=>s.department_id)}));
+    const guests=await db.prepare("SELECT * FROM cws_memberships m WHERE company_id='internal' AND NOT EXISTS(SELECT 1 FROM app_users u WHERE lower(u.email)=lower(m.email)) ORDER BY created_at,email").all();
+    return (users.results||[]).map(u=>({...u,displayName:u.display_name,accessScope:u.access_scope||'company',active:Boolean(Number(u.active)),lastSeenAt:u.last_seen_at||null,departmentIds:(scopes.results||[]).filter(s=>s.user_email.toLowerCase()===u.email.toLowerCase()).map(s=>s.department_id)})).concat((guests.results||[]).map(memberView));
   }
   const rows=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? ORDER BY created_at,email').bind(tenantId).all();
   return (rows.results||[]).map(memberView);
@@ -35,21 +36,25 @@ export async function onRequestGet(context) {
 }
 export async function updateCompanyMember(db,tenantId,actorEmail,body) {
     const email=normalizeEmail(body.email);
-    let existing=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(tenantId,email).first();
+    let existing=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(tenantId,email).first(),hasLegacy=false;
     if(tenantId==='internal') {
       const legacy=await db.prepare('SELECT * FROM app_users WHERE lower(email)=lower(?)').bind(email).first();
-      if(legacy){const scopes=await db.prepare('SELECT department_id FROM app_user_departments WHERE lower(user_email)=lower(?)').bind(email).all();existing={...legacy,department_ids_json:JSON.stringify((scopes.results||[]).map(x=>x.department_id))};}
+      if(legacy){hasLegacy=true;const scopes=await db.prepare('SELECT department_id FROM app_user_departments WHERE lower(user_email)=lower(?)').bind(email).all();existing={...existing,...legacy,department_ids_json:JSON.stringify((scopes.results||[]).map(x=>x.department_id))};}
     }
     const u=await validateMember(db,body,existing);
+    const accessScope=body.accessScope===undefined?(existing?.access_scope||'company'):body.accessScope;
+    if(!['company','projects'].includes(accessScope))throw httpError('Ongeldig toegangsbereik.',400,'ACCESS_SCOPE_INVALID');
+    if(accessScope==='projects'&&u.role!=='viewer')throw httpError('Een projectgast krijgt rechten per project. Gebruik de bedrijfsrol Kijker.',400,'PROJECT_MEMBERSHIP_ROLE_INVALID');
+    u.accessScope=accessScope;
     const statements=[];
-    if(tenantId==='internal') {
+    if(tenantId==='internal'&&(accessScope==='company'||hasLegacy)) {
       statements.push(db.prepare(`INSERT INTO app_users(email,display_name,role,active) VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET display_name=excluded.display_name,role=excluded.role,active=excluded.active`).bind(u.email,u.displayName,u.role,u.active));
       statements.push(db.prepare('DELETE FROM app_user_departments WHERE lower(user_email)=lower(?)').bind(u.email));
       for(const dept of u.departmentIds)statements.push(db.prepare('INSERT INTO app_user_departments(user_email,department_id) VALUES(?,?)').bind(existing?.email||u.email,dept));
     }
-    statements.push(db.prepare(`INSERT INTO cws_memberships(company_id,email,display_name,role,active,department_ids_json) VALUES(?,?,?,?,?,?)
-      ON CONFLICT(company_id,email) DO UPDATE SET display_name=excluded.display_name,role=excluded.role,active=excluded.active,department_ids_json=excluded.department_ids_json,updated_at=CURRENT_TIMESTAMP`)
-      .bind(tenantId,u.email,u.displayName,u.role,u.active,JSON.stringify(u.departmentIds)));
+    statements.push(db.prepare(`INSERT INTO cws_memberships(company_id,email,display_name,role,active,department_ids_json,access_scope) VALUES(?,?,?,?,?,?,?)
+      ON CONFLICT(company_id,email) DO UPDATE SET display_name=excluded.display_name,role=excluded.role,active=excluded.active,department_ids_json=excluded.department_ids_json,access_scope=excluded.access_scope,updated_at=CURRENT_TIMESTAMP`)
+      .bind(tenantId,u.email,u.displayName,u.role,u.active,JSON.stringify(u.departmentIds),accessScope));
     try{await db.batch(statements);}catch(e){throw memberError(e);}
     await writeAudit(db,actorEmail,existing?'user_updated':'user_created',{targetEmail:u.email,role:u.role,departmentIds:u.departmentIds,active:Boolean(u.active),changes:{role:{old:existing?.role||null,new:u.role},active:{old:existing?Boolean(Number(existing.active)):null,new:Boolean(u.active)}}},'app_user',u.email);
     return u;

@@ -1,5 +1,7 @@
 import { DEFAULT_STATE_JSON, getAuthorizedUser, getUser, httpError, requireIdentity, requireRuntimeSchema, writeAudit } from './_shared.js';
 import { cleanString, normalizeEmail } from './_validation.js';
+import { readUserProjectGrants } from './_project_members.js';
+import { effectiveCompanyModules } from './_module_scope.js';
 
 export const COMPANY_COOKIE = 'cws_company';
 export const COMPANY_ROLES = ['admin','planner','viewer','afdelingsplanner'];
@@ -31,13 +33,14 @@ export function assertWritePermission(request,support) {
 export function parseJson(value, fallback = {}) { try { return JSON.parse(value || ''); } catch { return fallback; } }
 export function companyView(row) {
   if (!row) return null;
+  if(row.access_scope==='projects')return {id:row.id,slug:row.slug,name:row.name,status:row.status,accessScope:'projects',moduleIds:effectiveCompanyModules(row)};
   return { id:row.id, slug:row.slug, name:row.name, status:row.status, contactEmail:row.contact_email,
     settings:parseJson(row.settings_json), planKey:row.plan_key, seatLimit:row.seat_limit == null ? null : Number(row.seat_limit),
-    moduleIds:parseJson(row.module_ids_json,['*']), fileQuotaBytes:Number(row.file_quota_bytes), billingStatus:row.billing_status, accessUntil:row.billing_access_until, trial:trialView(row), createdAt:row.created_at, updatedAt:row.updated_at };
+    accessScope:row.access_scope||'company',moduleIds:effectiveCompanyModules(row), fileQuotaBytes:Number(row.file_quota_bytes), billingStatus:row.billing_status, accessUntil:row.billing_access_until, trial:trialView(row), createdAt:row.created_at, updatedAt:row.updated_at };
 }
 export function memberView(row) {
   return { email:row.email, displayName:row.display_name || row.email, display_name:row.display_name || row.email,
-    role:row.role, active:Boolean(Number(row.active)), departmentIds:parseJson(row.department_ids_json,[]), created_at:row.created_at,lastSeenAt:row.last_seen_at||null };
+    role:row.role, accessScope:row.access_scope||'company',active:Boolean(Number(row.active)), departmentIds:parseJson(row.department_ids_json,[]), created_at:row.created_at,lastSeenAt:row.last_seen_at||null };
 }
 export function isPlatformAdmin(email, env = {}) {
   // Bootstrapping the legacy company's first admin must never grant authority
@@ -86,6 +89,8 @@ export async function identityContext(context) {
 export async function syncInternalMembership(db, email, env = {}) {
   // Only legacy app_users belong to the legacy company. New external-company
   // identities are deliberately NOT inserted into app_users.
+  const projectMember=await db.prepare("SELECT access_scope FROM cws_memberships WHERE company_id='internal' AND lower(email)=lower(?)").bind(email).first();
+  if(projectMember?.access_scope==='projects')return null;
   let user=await getUser(db,email);
   if (!user) {
     try { user=await getAuthorizedUser(db,email,env); }
@@ -103,7 +108,7 @@ export async function syncInternalMembership(db, email, env = {}) {
 }
 export async function listMemberships(db,email,env={}) {
   await syncInternalMembership(db,email,env);
-  const rows=await db.prepare(`SELECT c.*,m.role,m.department_ids_json,m.display_name,m.active AS membership_active
+  const rows=await db.prepare(`SELECT c.*,m.role,m.department_ids_json,m.display_name,m.access_scope,m.active AS membership_active
     FROM cws_memberships m JOIN cws_companies c ON c.id=m.company_id
     WHERE lower(m.email)=lower(?) AND m.active=1 ORDER BY CASE c.id WHEN 'internal' THEN 0 ELSE 1 END,c.name,c.id`).bind(email).all();
   return rows.results||[];
@@ -116,7 +121,7 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
     const expected=String(context.request.headers.get('X-CWS-Company')||'');
     if(expected&&expected!==company.id)throw httpError('De supportsessie hoort bij een andere bedrijfsomgeving.',409,'COMPANY_CONTEXT_CHANGED');
     if(admin)throw httpError('De supportsessie heeft uitsluitend leesrechten.',403,'SUPPORT_READ_ONLY');
-    const user={email:base.identity.email,display_name:base.identity.email,role:'viewer',active:1,departmentIds:[],moduleIds:parseJson(company.module_ids_json,['*']),tenantId:company.id,companyName:company.name,supportReadOnly:true};
+    const user={email:base.identity.email,display_name:base.identity.email,role:'viewer',active:1,departmentIds:[],accessScope:'company',projectGrants:[],moduleIds:effectiveCompanyModules(company),tenantId:company.id,companyName:company.name,supportReadOnly:true};
     return {...base,db:scopedDatabase(base.db,company.id),rawDb:base.db,user,tenantId:company.id,company};
   }
   const memberships=await listMemberships(base.db,base.identity.email,context.env||{});
@@ -135,8 +140,16 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
   if (!allowInactive && company.billing_access_until && new Date(company.billing_access_until).getTime()<=Date.now()) throw httpError('Het abonnement moet worden vernieuwd.',403,'SUBSCRIPTION_EXPIRED');
   const trial=trialView(company);
   if(!allowInactive&&trial.enabled&&trial.status!=='active'&&!company.billing_access_until)throw httpError(trial.status==='scheduled'?'De proefperiode is nog niet begonnen.':'De proefperiode is afgelopen.',403,'TRIAL_NOT_ACTIVE',{trial});
-  const user={email:base.identity.email,display_name:company.display_name||base.identity.email,role:company.role,active:1,departmentIds:parseJson(company.department_ids_json,[]),moduleIds:parseJson(company.module_ids_json,['*']),tenantId:requested,companyName:company.name};
-  if (admin && user.role!=='admin') throw httpError('Alleen een bedrijfsbeheerder mag deze handeling uitvoeren.',403,'ADMIN_REQUIRED');
+  const accessScope=company.access_scope||'company';
+  const projectGrants=await readUserProjectGrants(base.db,requested,base.identity.email);
+  const user={email:base.identity.email,display_name:company.display_name||base.identity.email,role:company.role,active:1,departmentIds:parseJson(company.department_ids_json,[]),accessScope,projectGrants,moduleIds:effectiveCompanyModules(company),tenantId:requested,companyName:company.name};
+  if(accessScope==='projects') {
+    const path=new URL(context.request.url).pathname;
+    const permitted=new Set(['/api/state','/api/identity','/api/project-members','/api/invitations','/api/project-task-update']);
+    if(!permitted.has(path))throw httpError('Deze functie valt buiten uw projecttoegang.',403,'PROJECT_SCOPE_FORBIDDEN');
+    if(!projectGrants.length&&path!=='/api/identity')throw httpError('Uw projecttoegang is verlopen of ingetrokken.',403,'PROJECT_ACCESS_REVOKED');
+  }
+  if (admin && (user.role!=='admin'||accessScope==='projects')) throw httpError('Alleen een bedrijfsbeheerder mag deze handeling uitvoeren.',403,'ADMIN_REQUIRED');
   return {...base,db:scopedDatabase(base.db,requested),rawDb:base.db,user,tenantId:requested,company};
 }
 export async function requirePlatformContext(context) {

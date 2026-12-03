@@ -34,8 +34,10 @@ export const DEFAULT_STATE_JSON = JSON.stringify({
 
 const REQUIRED_SCHEMA = {
   cws_companies: ["id", "name", "status", "seat_limit", "module_ids_json", "trial_enabled", "trial_starts_at", "trial_ends_at"],
-  cws_memberships: ["company_id", "email", "role", "active", "department_ids_json", "last_seen_at"],
-  cws_invitations: ["id", "company_id", "token_hash", "status", "expires_at", "personal_message", "initial_owner"],
+  cws_memberships: ["company_id", "email", "role", "active", "department_ids_json", "last_seen_at", "access_scope"],
+  cws_invitations: ["id", "company_id", "token_hash", "status", "expires_at", "personal_message", "initial_owner", "project_id", "project_role", "scope_kind", "access_expires_at", "external_company"],
+  cws_project_members: ["company_id", "project_id", "email", "role", "scope_kind", "department_ids_json", "expires_at", "active", "created_by", "updated_by"],
+  cws_project_authority_checks: ["id", "allowed"],
   cws_files: ["id", "company_id", "object_key", "sha256", "storage_provider", "audience", "reader_emails_json", "metadata_version", "revision", "category"],
   cws_company_admin: ["company_id", "contacts_json", "notes", "updated_at", "updated_by"],
   cws_support_tickets: ["id", "company_id", "subject", "description", "status", "priority", "assignee_email", "created_by", "created_at", "updated_at"],
@@ -160,12 +162,13 @@ export async function verifyRequiredSchema(db) {
     }
     const missing = columns.filter(column => !existing.includes(column));
     if (missing.length) errors.push(`Tabel ${tableName} mist kolom(men): ${missing.join(", ")}.`);
-    if (["app_state", "app_state_chunks", "app_state_commits", "app_revisions"].includes(tableName)) {
+    if (["app_state", "app_state_chunks", "app_state_commits", "app_revisions", "cws_project_members"].includes(tableName)) {
       const expected = {
         app_state: ["tenant_id", "state_key"],
         app_state_chunks: ["tenant_id", "state_key", "version", "chunk_index"],
         app_state_commits: ["tenant_id", "state_key", "version"],
-        app_revisions: ["tenant_id", "project_id", "revision_id"]
+        app_revisions: ["tenant_id", "project_id", "revision_id"],
+        cws_project_members: ["company_id", "project_id", "email"]
       }[tableName];
       if (!hasCompositePrimaryKey(info, expected)) errors.push(`Tabel ${tableName} heeft niet de vereiste primary key.`);
     }

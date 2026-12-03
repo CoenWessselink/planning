@@ -700,23 +700,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     ]);
   }
   function openInviteModal(){
-    if(!CP().canInvite())return;
-    const roles = Object.keys(state().roles || ROLE_TEMPLATE);
-    const roleOptions = roles.map(role => CWSL.html`<option value="${esc(role)}" ${role === "medewerker_viewer" ? "selected" : ""}>${esc(role)}</option>`).join("");
-    const api = CP().openModal(CWSL.t("Uitnodigingsnotitie maken"), CWSL.html`<form class="cp-form-grid"><label>Naam<input class="cp-input" data-field="name" placeholder="Naam medewerker"></label><label>E-mail<input class="cp-input" type="email" data-field="email" placeholder="medewerker@example.nl"></label><label>Afdeling<select class="cp-select" data-field="departmentId"><option value="">Kies afdeling</option>${CP().departments().map(id=>CWSL.html`<option value="${esc(id)}">${esc(CP().departmentLabel(id))}</option>`).join("")}</select></label><label>Rol<select class="cp-select" data-field="role">${roleOptions}</select></label></form><p class="cp-muted">Deze stap bewaart een notitie. Er wordt geen bericht verzonden en geen accounttoegang verleend. Gebruik Medewerker uitnodigen voor een persoonlijke uitnodigingslink.</p>`, [
-      { label:CWSL.t("Uitnodiging registreren"), className:"btn primary", onClick:async ({ close }) => {
-        const scope = api.overlay || document;
-        const email = scope.querySelector('[data-field="email"]')?.value || "";
-        const role = scope.querySelector('[data-field="role"]')?.value || "medewerker_viewer";
-        const name=scope.querySelector('[data-field="name"]').value.trim(), departmentId=scope.querySelector('[data-field="departmentId"]').value;
-        if(!name || !departmentId || !scope.querySelector('[data-field="email"]').checkValidity() || !email){notify(CWSL.t("Vul naam, e-mailadres en afdeling in."));return;}
-        try{
-          const invitation=await CP().createInvite({ email, name, departmentId }, role);
-          close();showRegisteredInvitation(invitation);render();
-        }catch(error){notify(error.message || String(error));}
-      } },
-      { label:CWSL.t("Annuleren"), className:"btn", onClick:({ close }) => close() }
-    ]);
+    return openCompanyUsers();
   }
   function openNewRoleModal(){
     if(CP().currentUser().role!=="admin")return;

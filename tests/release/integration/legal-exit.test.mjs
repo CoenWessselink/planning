@@ -26,6 +26,9 @@ async function fixture(t) {
 test('expired tenant admin can export own records and original files, with no tokens or other company data',async t=>{
   const {db,ctx,file}=await fixture(t);const sha=await file('a_document','exit_a','origineel A');await file('b_document','exit_b','geheim B');
   await db.prepare("INSERT INTO cws_invitations(id,company_id,email,display_name,role,token_hash,expires_at,created_by) VALUES('invite_a','exit_a','invitee@example.test','Invitee','viewer','NEVER_EXPORT_INVITATION_SECRET','2099-01-01','a@example.test')").run();
+  await db.prepare("UPDATE cws_invitations SET project_id='project_a',project_role='planner',scope_kind='departments',department_ids_json='[\"montage\"]',access_expires_at='2098-01-01',external_company='Partner A' WHERE id='invite_a'").run();
+  await db.prepare("UPDATE cws_memberships SET access_scope='projects' WHERE company_id='exit_a' AND email='reader@example.test'").run();
+  await db.prepare("INSERT INTO cws_project_members(company_id,project_id,email,display_name,role,scope_kind,department_ids_json,created_by,updated_by) VALUES('exit_a','project_a','reader@example.test','Projectgast','viewer','departments','[\"montage\"]','a@example.test','a@example.test'),('exit_b','NEVER_EXPORT_PROJECT','b@example.test','Andere beheerder','manager','project','[]','b@example.test','b@example.test')").run();
   await db.prepare("INSERT INTO cws_support_tickets(id,company_id,subject,description,created_by) VALUES('ticket_a','exit_a','Vraag','Eigen vraag','a@example.test')").run();
   await db.prepare("INSERT INTO cws_support_notes(id,ticket_id,body,internal,created_by) VALUES('note_public','ticket_a','Klantzichtbaar antwoord',0,'admin@example.test'),('note_private','ticket_a','NEVER_EXPORT_INTERNAL_NOTE',1,'admin@example.test')").run();
   await db.prepare("UPDATE cws_companies SET status='paused',billing_access_until='2001-01-01',billing_status='expired' WHERE id='exit_a'").run();
@@ -33,6 +36,9 @@ test('expired tenant admin can export own records and original files, with no to
   const text=await exported.text(),data=JSON.parse(text);
   assert.equal(data.format,'cws-company-export-v2');assert.equal(data.exportComplete,true);assert.equal(data.filesEmbedded,false);assert.equal(data.stateVersion,1);
   assert.equal(data.files.length,1);assert.equal(data.files[0].sha256,sha);assert.equal(data.supportReplies.length,1);
+  assert.equal(data.users.find(user=>user.email==='reader@example.test').access_scope,'projects');
+  assert.equal(data.projectMembers.length,1);assert.equal(data.projectMembers[0].project_id,'project_a');assert.equal(data.projectMembers[0].scope_kind,'departments');
+  assert.equal(data.invitations[0].project_role,'planner');assert.equal(data.invitations[0].access_expires_at,'2098-01-01');assert.equal(data.invitations[0].external_company,'Partner A');
   assert.doesNotMatch(text,/NEVER_EXPORT|geheim B|b_document|token_hash|provider_key_hash/);
   const original=await filesApi.onRequestGet(ctx(data.files[0].downloadUrl));assert.equal(original.status,200);assert.equal(await original.text(),'origineel A');
   assert.equal((await filesApi.onRequestGet(ctx('/api/files?id=a_document'))).status,403,'ordinary planning document access remains inactive');
@@ -40,6 +46,17 @@ test('expired tenant admin can export own records and original files, with no to
   assert.equal((await filesApi.onRequestGet(ctx('/api/files?id=a_document&exit=1&companyId=exit_b'))).status,409);
   assert.equal((await filesApi.onRequestGet(ctx('/api/files?id=a_document&exit=1&companyId=exit_a',{email:'reader@example.test'}))).status,403);
   assert.equal((await companyApi.onRequestGet(ctx('/api/company?action=export&companyId=exit_a',{email:'reader@example.test'}))).status,403);
+});
+
+test('internal export includes project guests without duplicating legacy company users',async t=>{
+  const {db,ctx}=await fixture(t);
+  await db.prepare("INSERT INTO app_users(email,display_name,role,active) VALUES('internal-admin@example.test','Interne beheerder','admin',1)").run();
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active,access_scope) VALUES('internal','internal-guest@example.test','Projectgast','viewer',1,'projects')").run();
+  const response=await companyApi.onRequestGet(ctx('/api/company?action=export&companyId=internal',{company:'internal',email:'internal-admin@example.test'}));
+  assert.equal(response.status,200);const payload=await response.json();
+  assert.equal(payload.users.filter(user=>user.email==='internal-admin@example.test').length,1);
+  assert.equal(payload.users.find(user=>user.email==='internal-guest@example.test').access_scope,'projects');
+  assert.equal(await db.prepare("SELECT email FROM app_users WHERE email='internal-guest@example.test'").first(),null);
 });
 
 test('data request is durable and idempotent, does not cancel or delete, and only platform can record completion with 30 retrieval days',async t=>{

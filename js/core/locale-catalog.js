@@ -1583,6 +1583,22 @@
     "en": "The original shared schedule is missing. Reload it before saving.",
     "de": "Die ursprüngliche gemeinsame Planung fehlt. Laden Sie sie vor dem Speichern erneut."
   },
+  "De oorspronkelijke projectplanning ontbreekt. Open deze opnieuw.": {
+    "en": "The original project schedule is missing. Open it again.",
+    "de": "Die ursprüngliche Projektplanung fehlt. Öffnen Sie sie erneut."
+  },
+  "Deze wijziging valt buiten je huidige projectrechten. Open de planning opnieuw. Je wijzigingen blijven lokaal bewaard.": {
+    "en": "This change is outside your current project permissions. Open the schedule again. Your changes remain saved locally.",
+    "de": "Diese Änderung liegt außerhalb Ihrer aktuellen Projektberechtigungen. Öffnen Sie die Planung erneut. Ihre Änderungen bleiben lokal gespeichert."
+  },
+  "Je projectrechten zijn gewijzigd. Open de planning opnieuw. Je wijzigingen blijven lokaal bewaard.": {
+    "en": "Your project permissions have changed. Open the schedule again. Your changes remain saved locally.",
+    "de": "Ihre Projektberechtigungen wurden geändert. Öffnen Sie die Planung erneut. Ihre Änderungen bleiben lokal gespeichert."
+  },
+  "Niet opgeslagen - projectrechten controleren": {
+    "en": "Not saved - check project permissions",
+    "de": "Nicht gespeichert - Projektberechtigungen prüfen"
+  },
   "De periode voor daguren is te lang.": {
     "en": "The period for daily hours is too long.",
     "de": "Der Zeitraum für Tagesstunden ist zu lang."

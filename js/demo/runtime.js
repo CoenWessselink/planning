@@ -84,7 +84,7 @@
     await ready;if(!session||expired)throw new Error(_t("Geen geldige demotoegang."));
     if(!sector()){location.replace(demoUrl("/keuze/",{sector:requestedSector}));throw new Error(_t("Kies eerst een demo."));}
     const choice=sectors[sector()];
-    const company={id:`demo-${session.id}-${sector()}`,name:choice.company,status:"active",role:"admin",moduleIds:["*"],settings:{displayName:choice.company},demo:true};
+    const company={id:`demo-${session.id}-${sector()}`,name:choice.company,status:"active",role:"admin",moduleIds:["projecten","gantt","capaciteit","instellingen"],settings:{displayName:choice.company},demo:true};
     return Object.freeze({companyId:company.id,email:"demo@example.invalid",company,isPlatformAdmin:false,supportSession:null,demoSession:session.id,demoSector:sector()});
   }
   function mountCompany(){

@@ -1,0 +1,84 @@
+import { assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit } from './_shared.js';
+import { readJsonBody,normalizeEmail } from './_validation.js';
+import { requireCompanyContext,memberError } from './_tenancy.js';
+import { departmentIndex } from './_department_scope.js';
+import { readProject,projectSummary,projectMemberView,invitationView,canManageProject,canSeeProject,requireProjectManager,validateProjectGrant,seatAvailability,isProjectGuest,projectManagementGate } from './_project_members.js';
+
+export async function onRequestGet(context) {
+  try {
+    const {db,user,tenantId,company}=await requireCompanyContext(context);
+    const projectId=String(new URL(context.request.url).searchParams.get('projectId')||'');
+    if(!canSeeProject(user,projectId))throw httpError('Geen toegang tot deze planning.',403,'PROJECT_SCOPE_FORBIDDEN');
+    const {id,project,state}=await readProject(db,projectId),canManage=canManageProject(user,id);
+    const rows=await db.prepare(`SELECT p.*,m.access_scope,m.active AS membership_active FROM cws_project_members p
+      JOIN cws_memberships m ON m.company_id=p.company_id AND lower(m.email)=lower(p.email)
+      WHERE p.company_id=? AND p.project_id=? ORDER BY p.display_name,p.email`).bind(tenantId,id).all();
+    // Readers can inspect only their own grant; project people administration is not an address directory.
+    const members=(rows.results||[]).filter(row=>canManage||row.email.toLowerCase()===user.email.toLowerCase()).map(projectMemberView);
+    const inviteRows=canManage?await db.prepare('SELECT * FROM cws_invitations WHERE company_id=? AND project_id=? ORDER BY created_at DESC LIMIT 200').bind(tenantId,id).all():{results:[]};
+    const index=departmentIndex(state);
+    const source=Array.isArray(state.settings?.tables?.departments)?state.settings.tables.departments:Object.entries(state.departments?.byId||{}).map(([key,row])=>({id:key,...row}));
+    const departments=canManage?source.filter(row=>index.ids.has(String(row.id||row.name||''))).map(row=>({id:String(row.id||row.name),name:String(row.name||row.id)})):[];
+    let candidates=[];
+    if(canManage&&!isProjectGuest(user)&&['admin','planner'].includes(user.role)) {
+      const users=await db.prepare('SELECT email,display_name,department_ids_json,access_scope FROM cws_memberships WHERE company_id=? AND active=1 ORDER BY display_name,email').bind(tenantId).all();
+      const partnerRows=await db.prepare(`SELECT email,external_company,department_ids_json FROM cws_project_members WHERE company_id=? AND active=1
+        AND (expires_at IS NULL OR expires_at>?) ORDER BY CASE WHEN project_id=? THEN 0 ELSE 1 END,updated_at DESC`).bind(tenantId,new Date().toISOString(),id).all();
+      const resources=Object.values(state.resources?.byId||{}).concat(Array.isArray(state.settings?.tables?.employees)?state.settings.tables.employees:[]);
+      candidates=(users.results||[]).map(row=>{
+        let scopes=[];try{scopes=JSON.parse(row.department_ids_json||'[]');}catch{}
+        const ownResources=resources.filter(resource=>String(resource.email||'').trim().toLowerCase()===row.email.toLowerCase());
+        const resourceScopes=ownResources.map(resource=>index.canonical(resource.departmentId||resource.dept||resource.department)).filter(Boolean);
+        const ownPartners=(partnerRows.results||[]).filter(partner=>partner.email.toLowerCase()===row.email.toLowerCase());
+        const partner=ownPartners.find(value=>value.external_company);
+        const resourceCompany=ownResources.map(resource=>resource.externalCompany||resource.employer||resource.companyName||resource.company).find(value=>typeof value==='string'&&value.trim());
+        const grantScopes=ownPartners.flatMap(value=>{try{return JSON.parse(value.department_ids_json||'[]');}catch{return [];}}).filter(value=>index.ids.has(String(value)));
+        return {email:row.email,displayName:row.display_name||row.email,departmentIds:[...new Set(scopes.concat(resourceScopes,grantScopes))],externalCompany:partner?.external_company||resourceCompany||company.name,hasCompanyAccess:row.access_scope==='company'};
+      });
+    }
+    const seats=canManage?await seatAvailability(db,tenantId,company.seat_limit):null;
+    return json({ok:true,companyId:tenantId,project:projectSummary(id,project),members,invitations:(inviteRows.results||[]).map(invitationView),
+      candidates,departments,canManage,seats,seatLimit:seats?.limit??null,activeUsers:seats?.active??null,pendingInvites:seats?.pending??null});
+  }catch(error){return errorResponse(error);}
+}
+export async function onRequestPost(context) {
+  try {
+    assertSameOrigin(context.request,context.env||{});
+    const body=await readJsonBody(context.request,16000);
+    if(!body||typeof body!=='object'||Array.isArray(body))throw httpError('Vul geldige projectrechten in.',400,'BODY_INVALID');
+    const {db,user,identity,tenantId}=await requireCompanyContext(context,{requireExpectedCompany:true});
+    const projectId=String(body.projectId||'');requireProjectManager(user,projectId);
+    const {id,state}=await readProject(db,projectId),email=normalizeEmail(body.email);
+    const existing=await db.prepare('SELECT * FROM cws_project_members WHERE company_id=? AND project_id=? AND lower(email)=lower(?)').bind(tenantId,id,email).first();
+    if(!existing)throw httpError('Deze persoon heeft geen projecttoegang. Gebruik Mensen uitnodigen.',404,'PROJECT_MEMBER_NOT_FOUND');
+    if(body.action==='revoke') {
+      const authority=projectManagementGate(tenantId,identity.email,id);
+      const result=await db.batch([
+        db.prepare(`UPDATE cws_invitations SET status='revoked' WHERE company_id=? AND project_id=? AND lower(email)=lower(?) AND status='pending' AND ${authority.sql}`).bind(tenantId,id,email,...authority.values),
+        db.prepare(`UPDATE cws_project_members SET active=0,updated_by=?,updated_at=? WHERE company_id=? AND project_id=? AND lower(email)=lower(?) AND ${authority.sql}`).bind(identity.email,new Date().toISOString(),tenantId,id,email,...authority.values)
+      ]);
+      if(!Number(result.at(-1)?.meta?.changes||0))throw httpError('Uw beheerrechten zijn gewijzigd. Herlaad de planning.',403,'PROJECT_MANAGE_FORBIDDEN');
+      await writeAudit(db,identity.email,'project_access_revoked',{projectId:id,targetEmail:email},'project_member',id);
+      const membership=await db.prepare('SELECT access_scope,active FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(tenantId,email).first();
+      return json({ok:true,projectId:id,email,hasCompanyAccess:membership?.access_scope==='company'&&Boolean(Number(membership.active))});
+    }
+    if(body.action!=='update')throw httpError('Onbekende handeling voor projecttoegang.',400,'ACTION_INVALID');
+    const grant=validateProjectGrant(state,{...body,displayName:body.displayName??existing.display_name,externalCompany:body.externalCompany??existing.external_company},user,id);
+    const membership=await db.prepare('SELECT active,access_scope FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(tenantId,email).first();
+    if(!membership||!Number(membership.active))throw httpError('Dit account is uitgeschakeld. Een bedrijfsbeheerder moet het eerst activeren.',403,'MEMBER_INACTIVE');
+    const authority=projectManagementGate(tenantId,identity.email,id,grant.expiresAt);
+    const targetActive='EXISTS(SELECT 1 FROM cws_memberships target WHERE target.company_id=? AND lower(target.email)=lower(?) AND target.active=1)';
+    const result=await db.batch([
+      db.prepare(`UPDATE cws_invitations SET status='revoked' WHERE company_id=? AND project_id=? AND lower(email)=lower(?) AND status='pending' AND ${authority.sql} AND ${targetActive}`).bind(tenantId,id,email,...authority.values,tenantId,email),
+      db.prepare(`UPDATE cws_project_members SET display_name=?,role=?,scope_kind=?,department_ids_json=?,expires_at=?,external_company=?,active=1,updated_by=?,updated_at=?
+        WHERE company_id=? AND project_id=? AND lower(email)=lower(?) AND ${authority.sql} AND ${targetActive}`)
+        .bind(grant.displayName,grant.role,grant.scopeKind,JSON.stringify(grant.departmentIds),grant.expiresAt,grant.externalCompany,identity.email,new Date().toISOString(),tenantId,id,email,...authority.values,tenantId,email)
+    ]);
+    if(!Number(result.at(-1)?.meta?.changes||0))throw httpError('De account- of beheerrechten zijn gewijzigd. Herlaad de planning.',403,'PROJECT_MANAGE_FORBIDDEN');
+    await writeAudit(db,identity.email,'project_access_updated',{projectId:id,targetEmail:email,role:grant.role,scopeKind:grant.scopeKind,departmentIds:grant.departmentIds,expiresAt:grant.expiresAt},'project_member',id);
+    const row=await db.prepare('SELECT * FROM cws_project_members WHERE company_id=? AND project_id=? AND lower(email)=lower(?)').bind(tenantId,id,email).first();
+    return json({ok:true,member:projectMemberView({...row,...membership,membership_active:membership.active})});
+  }catch(error){return errorResponse(memberError(error));}
+}
+export function onRequestOptions(){return optionsResponse('GET,POST,OPTIONS');}
+export function onRequest(){return json({ok:false,error:'Method not allowed.'},405,{Allow:'GET,POST,OPTIONS'});}

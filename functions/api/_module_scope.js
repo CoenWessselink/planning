@@ -1,5 +1,21 @@
 import { httpError } from './_validation.js';
 export const COMPANY_MODULES=['dashboard','projecten','gantt','capaciteit','afdelingsplanning','werkvoorraad','resources','conflicten','mijnwerk','rollenrechten','projectoverzicht','planbord','rapporten','importexport','instellingen','audit','preflight','projectplanning','transport'];
+// Published customer modules are a release decision, independent of commercial
+// entitlements. Keep stored packages and internal development modules intact.
+export const CUSTOMER_MODULES=Object.freeze(['projecten','gantt','capaciteit','instellingen']);
+export function configuredCompanyModules(company={}){
+  let configured=company.moduleIds;
+  if(!Array.isArray(configured)){
+    try{configured=JSON.parse(company.module_ids_json||'["*"]');}catch{configured=[];}
+  }
+  if(!Array.isArray(configured))configured=[];
+  return [...new Set(configured.filter(id=>typeof id==='string'&&(id==='*'||COMPANY_MODULES.includes(id))))];
+}
+export function effectiveCompanyModules(company={}){
+  const configured=configuredCompanyModules(company);
+  if(company.id==='internal')return configured;
+  return CUSTOMER_MODULES.filter(id=>configured.includes('*')||configured.includes(id));
+}
 export function hasModule(user,moduleId){const ids=user?.moduleIds||['*'];return ids.includes('*')||ids.includes(moduleId);}
 export function requireModule(user,...moduleIds){if(!moduleIds.some(id=>hasModule(user,id)))throw httpError('Deze functie is niet beschikbaar binnen het bedrijfspakket.',403,'MODULE_NOT_AVAILABLE');}
 const stateSections={

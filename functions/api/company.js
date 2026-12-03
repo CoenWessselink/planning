@@ -43,10 +43,12 @@ function companyExportResponse(db,tenantId,company,state) {
       exportScope:'Deze export bevat alleen gegevens van dit bedrijf. Authenticatiegeheimen en interne platformnotities zijn uitgesloten. Wijzigingen tijdens het downloaden kunnen in verschillende onderdelen op verschillende momenten zijn verwerkt.'};
     yield JSON.stringify(head).slice(0,-1)+',"users":[';
     if(tenantId==='internal'){
-      yield* rows("SELECT u.email,u.display_name,u.role,u.active,u.created_at,COALESCE((SELECT json_group_array(department_id) FROM app_user_departments d WHERE lower(d.user_email)=lower(u.email)),'[]') AS department_ids_json FROM app_users u ORDER BY email",[]);
+      yield* rows("SELECT u.email,u.display_name,u.role,u.active,u.created_at,COALESCE((SELECT json_group_array(department_id) FROM app_user_departments d WHERE lower(d.user_email)=lower(u.email)),'[]') AS department_ids_json,COALESCE(m.access_scope,'company') AS access_scope FROM app_users u LEFT JOIN cws_memberships m ON m.company_id='internal' AND lower(m.email)=lower(u.email) UNION ALL SELECT email,display_name,role,active,created_at,department_ids_json,access_scope FROM cws_memberships m WHERE company_id='internal' AND NOT EXISTS(SELECT 1 FROM app_users u WHERE lower(u.email)=lower(m.email)) ORDER BY email",[]);
     }else{
-      yield* rows('SELECT email,display_name,role,active,department_ids_json,created_at FROM cws_memberships WHERE company_id=? ORDER BY email',[tenantId]);
+      yield* rows('SELECT email,display_name,role,active,department_ids_json,access_scope,created_at FROM cws_memberships WHERE company_id=? ORDER BY email',[tenantId]);
     }
+    yield '],"projectMembers":[';
+    yield* rows('SELECT project_id,email,display_name,role,scope_kind,department_ids_json,expires_at,external_company,active,created_by,updated_by,created_at,updated_at FROM cws_project_members WHERE company_id=? ORDER BY project_id,email',[tenantId]);
     yield '],"revisions":[';
     yield* rows('SELECT * FROM app_revisions WHERE tenant_id=? ORDER BY project_id,revision_id',[tenantId],5);
     yield '],"savedPlanningVersions":[';
@@ -60,7 +62,7 @@ function companyExportResponse(db,tenantId,company,state) {
     yield '],"files":[';
     yield* rows('SELECT id,name,content_type,size_bytes,sha256,project_id,project_label,revision,category,audience,reader_emails_json,metadata_version,created_by,created_at,updated_by,updated_at FROM cws_files WHERE company_id=? ORDER BY id',[tenantId],100,row=>({...row,downloadUrl:`/api/files?id=${encodeURIComponent(row.id)}&exit=1&companyId=${encodeURIComponent(tenantId)}`}));
     yield '],"invitations":[';
-    yield* rows('SELECT id,email,display_name,role,department_ids_json,status,delivery_status,expires_at,created_by,created_at,accepted_at,personal_message FROM cws_invitations WHERE company_id=? ORDER BY created_at,id',[tenantId]);
+    yield* rows('SELECT id,email,display_name,role,department_ids_json,status,delivery_status,expires_at,created_by,created_at,accepted_at,personal_message,project_id,project_role,scope_kind,access_expires_at,external_company FROM cws_invitations WHERE company_id=? ORDER BY created_at,id',[tenantId]);
     yield '],"billingProfile":[';
     yield* rows('SELECT billing_json,updated_at FROM cws_billing_profiles WHERE company_id=?',[tenantId]);
     yield '],"orders":[';

@@ -1,0 +1,84 @@
+import {test,expect} from '@playwright/test';
+import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
+
+const ADMIN='local-admin@cws.test';
+const unique=prefix=>`${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`;
+const headers=(baseURL,email=ADMIN,id='')=>({'X-CWS-Local-User-Email':email,Origin:new URL(baseURL).origin,...(id?{'X-CWS-Company':id,Cookie:'cws_company='+id}:{})});
+async function fixture(request,baseURL,email='own@example.test') {
+  const created=await request.post('/api/platform',{headers:headers(baseURL),data:{name:unique('Uitnodigingen'),ownerEmail:ADMIN,status:'active'}});
+  expect(created.status(),await created.text()).toBe(201);const company=(await created.json()).company;
+  const before=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});expect(before.ok(),await before.text()).toBe(true);
+  const state=JSON.parse(DEFAULT_STATE_JSON);
+  state.projects={order:['P-A','P-B'],byId:{'P-A':{id:'P-A',nr:'A-01',name:'Project Alfa',status:'In te plannen',start:'2026-12-07'},'P-B':{id:'P-B',nr:'B-01',name:'Project Beta',status:'In te plannen',start:'2026-12-07'}},deptHours:[]};
+  state.departments={order:['ENG','MONT'],byId:{ENG:{id:'ENG',name:'Engineering',active:true,color:'c1'},MONT:{id:'MONT',name:'Montage',active:true,color:'c2'}}};
+  state.settings.tables.departments=Object.values(state.departments.byId);
+  state.resources={order:['OWN','OTHER'],byId:{OWN:{id:'OWN',type:'employee',name:'Eigen medewerker',email,dept:'MONT',active:true},OTHER:{id:'OTHER',type:'employee',name:'Andere medewerker',email:'other@example.test',dept:'ENG',active:true}}};
+  for(const pid of state.projects.order)state.ganttV2.byProject[pid]={rows:[{id:pid+'-OWN',name:'Eigen montagetaak',type:'task',department:'MONT',employeeIds:['OWN'],resourceId:'OWN',duration:2,manualHours:16,hours:16,start:'2026-12-07',end:'2026-12-08',progress:0,status:'gepland'},{id:pid+'-OTHER',name:'Andere engineeringtaak',type:'task',department:'ENG',employeeIds:['OTHER'],resourceId:'OTHER',duration:2,manualHours:16,hours:16,start:'2026-12-09',end:'2026-12-10',progress:0,status:'gepland'}],sched:{[pid+'-OWN']:{start:'2026-12-07',end:'2026-12-08',workdays:2},[pid+'-OTHER']:{start:'2026-12-09',end:'2026-12-10',workdays:2}}};
+  const saved=await request.put('/api/state',{headers:headers(baseURL,ADMIN,company.id),data:{baseVersion:Number(before.headers()['x-cws-version']),state}});expect(saved.ok(),await saved.text()).toBe(true);
+  return company;
+}
+async function select(context,baseURL,id,email=ADMIN) {const r=await context.request.post('/api/companies',{headers:headers(baseURL,email),data:{action:'select',companyId:id}});expect(r.ok(),await r.text()).toBe(true);}
+async function app(page,id='projecten',extra='') {await page.goto('/index.html?app='+id+extra,{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',id);return page.frameLocator('#appFrame');}
+async function invite(request,baseURL,company,email,projectId,projectRole='viewer',scopeKind='project',departmentIds=[]) {const r=await request.post('/api/invitations',{headers:headers(baseURL,ADMIN,company.id),data:{email,displayName:'Testgebruiker',projectId,projectRole,scopeKind,departmentIds}});expect(r.status(),await r.text()).toBe(201);return r.json();}
+async function guestContext(browser,baseURL,email) {return browser.newContext({baseURL,extraHTTPHeaders:{'X-CWS-Local-User-Email':email}});}
+async function accept(context,baseURL,email,inv) {const token=new URL(inv.inviteUrl).searchParams.get('token'),r=await context.request.post('/api/invitations',{headers:headers(baseURL,email),data:{action:'accept',token}});expect(r.ok(),await r.text()).toBe(true);return r.json();}
+
+test('project invitation review and honest mail result work on desktop and phone, without changing planning',async({page,context,request,baseURL},info)=>{
+  const company=await fixture(request,baseURL);
+  for(const [email,displayName,departmentId] of [['montage@example.test','Montage collega','MONT'],['engineering@example.test','Engineering collega','ENG']]){
+    const member=await request.put('/api/users',{headers:headers(baseURL,ADMIN,company.id),data:{email,displayName,role:'afdelingsplanner',departmentIds:[departmentId],active:true}});expect(member.ok(),await member.text()).toBe(true);
+  }
+  await select(context,baseURL,company.id);const f=await app(page);
+  await expect(f.locator('#pa-project-toolbar')).toBeVisible();await f.locator('#pa-project-select').selectOption('P-B');await f.getByRole('button',{name:'Mensen uitnodigen',exact:true}).click();
+  const dlg=page.locator('#projectAccessDialog');await expect(dlg).toBeVisible();await expect(dlg.locator('#pa-subtitle')).toHaveText('Project Beta');
+  for(const width of [1440,390]){await page.setViewportSize({width,height:900});const box=await dlg.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);await info.attach('uitnodigen-'+width,{body:await page.screenshot(),contentType:'image/png'});}
+  await dlg.locator('#pa-company-filter').selectOption(company.name);await dlg.locator('#pa-dept-filter').selectOption('MONT');await expect(dlg.locator('.pa-candidate')).toHaveCount(1);await dlg.locator('#pa-select-visible').check();await dlg.locator('#pa-emails').fill('second@example.test; second@example.test');await dlg.locator('#pa-role').selectOption('planner');await dlg.locator('#pa-scope').selectOption('departments');await dlg.locator('[name=departmentIds][value=MONT]').check();await dlg.locator('#pa-message').fill('Graag de montageplanning controleren.');
+  await dlg.getByRole('button',{name:'Uitnodigingen controleren'}).click();await expect(dlg).toContainText('Project Beta');await expect(dlg).toContainText('2 geselecteerde personen');await expect(dlg).toContainText('Montage');await expect(dlg).toContainText('Nieuwe afdelingsleden krijgen niet automatisch toegang.');
+  await dlg.getByRole('button',{name:'Uitnodigingen versturen'}).click();await expect(dlg.getByRole('heading',{name:'Resultaat per persoon'})).toBeVisible();await expect(dlg.locator('.pa-person')).toHaveCount(2);await expect(dlg).toContainText('Niet verstuurd · link beschikbaar');
+  const result=await request.get('/api/project-members?projectId=P-B',{headers:headers(baseURL,ADMIN,company.id)});const data=await result.json();expect(data.invitations.map(i=>i.email).sort()).toEqual(['montage@example.test','second@example.test']);expect(data.invitations.every(i=>i.projectRole==='planner'&&i.scopeKind==='departments'&&i.departmentIds.join()==='MONT')).toBe(true);
+  const state=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});expect(Object.keys((await state.json()).projects.byId)).toEqual(['P-A','P-B']);
+});
+
+test('acceptance preserves language and opens the invited project without checkout or other projects',async({browser,request,baseURL})=>{
+  const email=unique('guest')+'@example.test',company=await fixture(request,baseURL,email),inv=await invite(request,baseURL,company,email,'P-B');const context=await guestContext(browser,baseURL,email);try{
+    const page=await context.newPage();const token=new URL(inv.inviteUrl).searchParams.get('token');await page.goto('/uitnodiging/?token='+token+'&lang=en');await expect(page.getByRole('button',{name:'Accept invitation',exact:true})).toBeVisible();await expect(page.locator('#portalMain')).toContainText('Project Beta');await expect(page.locator('#portalMain')).toContainText('View only');await page.getByRole('button',{name:'Accept invitation',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');expect(new URL(page.url()).searchParams.get('lang')).toBe('en');
+    const actual=await page.evaluate(()=>({user:CWS.getCurrentUser(),ids:Object.keys(CWS.getState().projects.byId),pid:document.getElementById('appFrame').contentWindow.CWS_GanttFrameAPI.getProjectId()}));expect(actual.ids).toEqual(['P-B']);expect(actual.pid).toBe('P-B');expect(actual.user.accessScope).toBe('projects');expect(actual.user.projectGrants[0].role).toBe('viewer');await expect(page.frameLocator('#appFrame').locator('#addTaskBtn')).toBeDisabled();expect(page.url()).not.toContain('betalen');
+  }finally{await context.close();}
+});
+
+test('mixed project grants enable planning only for the selected permitted project',async({browser,request,baseURL})=>{
+  const email=unique('planner')+'@example.test',company=await fixture(request,baseURL,email),view=await invite(request,baseURL,company,email,'P-A'),edit=await invite(request,baseURL,company,email,'P-B','planner');const context=await guestContext(browser,baseURL,email);try{await accept(context,baseURL,email,view);await accept(context,baseURL,email,edit);const page=await context.newPage(),f=await app(page,'gantt','&projectId=P-A');await expect(f.locator('#addTaskBtn')).toBeDisabled();await f.locator('#projectSearch').fill('Project Beta');await f.locator('.project-result[data-project-id="P-B"]').click();await expect(f.locator('#addTaskBtn')).toBeEnabled();
+    await f.locator('.bar[data-id="P-B-OWN"]').dblclick();await f.locator('#mName').fill('Planning door projectplanner');await f.locator('#modalSave').click();
+    await expect.poll(async()=>{const r=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});return (await r.json()).ganttV2.byProject['P-B'].rows[0].name;}).toBe('Planning door projectplanner');
+    await expect(page.locator('#storagePill')).toHaveText('Alles opgeslagen');await expect(f.getByRole('button',{name:'Mensen uitnodigen',exact:true})).toHaveCount(0);await f.locator('#projectSearch').fill('Project Alfa');await f.locator('.project-result[data-project-id="P-A"]').click();await expect(f.locator('#addTaskBtn')).toBeDisabled();
+  }finally{await context.close();}
+});
+
+test('own-task member updates progress in the project dialog and hidden work remains unchanged',async({browser,request,baseURL})=>{
+  const email=unique('member')+'@example.test',company=await fixture(request,baseURL,email),inv=await invite(request,baseURL,company,email,'P-B','member','own');const context=await guestContext(browser,baseURL,email);try{await accept(context,baseURL,email,inv);const page=await context.newPage(),f=await app(page,'gantt','&projectId=P-B');await f.getByRole('button',{name:'Mijn taken bijwerken',exact:true}).click();const dlg=page.locator('#projectAccessDialog');await expect(dlg.locator('.pa-task')).toHaveCount(1);await expect(dlg).not.toContainText('Andere engineeringtaak');await dlg.locator('[name=progress]').fill('65');await dlg.locator('[name=status]').selectOption('bezig');await dlg.locator('[name=notes]').fill('Montage gestart.');await dlg.getByRole('button',{name:'Opslaan',exact:true}).click();await expect(dlg.locator('.pa-task-result')).toHaveText('Opgeslagen');
+    const result=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)}),state=await result.json();expect(state.ganttV2.byProject['P-B'].rows[0].progress).toBe(65);expect(state.ganttV2.byProject['P-B'].rows[0].notes).toBe('Montage gestart.');expect(state.ganttV2.byProject['P-B'].rows[1].progress).toBe(0);expect(state.ganttV2.byProject['P-A'].rows[0].progress).toBe(0);
+  }finally{await context.close();}
+});
+
+test('project access can be changed and revoked in the overview and revocation reaches an already open guest',async({page,context,browser,request,baseURL})=>{
+  const email=unique('revoke')+'@example.test',company=await fixture(request,baseURL,email),inv=await invite(request,baseURL,company,email,'P-A');const guest=await guestContext(browser,baseURL,email);try{await accept(guest,baseURL,email,inv);const guestPage=await guest.newPage();await app(guestPage,'gantt','&projectId=P-A');await select(context,baseURL,company.id);const f=await app(page);await f.locator('#pa-project-select').selectOption('P-A');await f.locator('#pa-project-toolbar').getByRole('button',{name:'Mensen & rechten',exact:true}).click();const dlg=page.locator('#projectAccessDialog');await dlg.getByRole('button',{name:'Rechten wijzigen',exact:true}).click();await dlg.locator('#pa-role').selectOption('planner');await dlg.getByRole('button',{name:'Opslaan',exact:true}).click();await expect(page.locator('#projectAccessDialog .pa-person').first()).toContainText('Planning bewerken');await page.locator('#projectAccessDialog').getByRole('button',{name:'Toegang intrekken',exact:true}).click();await page.locator('#projectAccessDialog').getByRole('button',{name:'Toegang intrekken',exact:true}).click();await expect(page.locator('#projectAccessDialog .pa-person').first()).toContainText('Ingetrokken');const check=await guest.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,email,company.id)});expect(check.status()).toBe(403);expect(await guestPage.evaluate(()=>fetch('/api/state?payload=raw-state').then(response=>response.status))).toBe(403);await expect(guestPage.locator('body')).toHaveAttribute('data-company-blocked','true');await expect(guestPage.getByRole('button',{name:'Opnieuw openen',exact:true})).toBeVisible();
+  }finally{await guest.close();}
+});
+
+for(const [locale,heading,review] of [['en','Invite people','Review invitations'],['de','Personen einladen','Einladungen prüfen']])test('project invitation form uses '+locale+' consistently',async({page,context,request,baseURL})=>{const company=await fixture(request,baseURL);await select(context,baseURL,company.id);const f=await app(page,'projecten','&lang='+locale);await f.getByRole('button',{name:heading,exact:true}).click();await expect(page.locator('#pa-title')).toHaveText(heading);await expect(page.locator('#projectAccessDialog').getByRole('button',{name:review,exact:true})).toBeVisible();await expect(page.locator('#projectAccessDialog')).not.toContainText('Mensen uitnodigen');});
+
+
+test('existing company viewer receives additive editing in one project and stays viewer elsewhere',async({browser,request,baseURL})=>{
+  const email=unique('existing-viewer')+'@example.test',company=await fixture(request,baseURL,email);
+  const member=await request.put('/api/users',{headers:headers(baseURL,ADMIN,company.id),data:{email,displayName:'Bestaande kijker',role:'viewer',active:true}});expect(member.ok(),await member.text()).toBe(true);
+  const invitation=await invite(request,baseURL,company,email,'P-B','planner');const context=await guestContext(browser,baseURL,email);
+  try{await accept(context,baseURL,email,invitation);const page=await context.newPage(),f=await app(page,'gantt','&projectId=P-B');
+    await expect.poll(()=>page.evaluate(()=>document.getElementById('appFrame').contentWindow.CWS_GanttFrameAPI.getProjectId())).toBe('P-B');
+    expect(await page.evaluate(()=>({role:CWS.getCurrentUser().role,accessScope:CWS.getCurrentUser().accessScope,projects:Object.keys(CWS.getState().projects.byId)}))).toEqual({role:'viewer',accessScope:'company',projects:['P-A','P-B']});
+    await f.locator('#projectSearch').fill('Project Alfa');await f.locator('.project-result[data-project-id="P-A"]').click();await expect(f.locator('#addTaskBtn')).toBeDisabled();
+    await f.locator('#projectSearch').fill('Project Beta');await f.locator('.project-result[data-project-id="P-B"]').click();await expect(f.locator('#addTaskBtn')).toBeEnabled();
+    await f.locator('.bar[data-id="P-B-OWN"]').dblclick();await f.locator('#mName').fill('Bestaande kijker met projectrecht');await f.locator('#modalSave').click();
+    await expect.poll(async()=>{const r=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});return (await r.json()).ganttV2.byProject['P-B'].rows[0].name;}).toBe('Bestaande kijker met projectrecht');await expect(page.locator('#storagePill')).toHaveText('Alles opgeslagen');
+    await f.locator('#projectSearch').fill('Project Alfa');await f.locator('.project-result[data-project-id="P-A"]').click();await expect(f.locator('#addTaskBtn')).toBeDisabled();
+  }finally{await context.close();}
+});

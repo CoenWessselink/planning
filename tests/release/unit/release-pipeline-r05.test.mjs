@@ -182,7 +182,7 @@ test('package hashes detect edited/new files and no secret file may enter the pa
   await assert.rejects(packageSnapshot(root), /Onverwacht releasebestand/);
 });
 
-test('isolated Functions resolve only the two packaged shared models and their private bytes are integrity checked', async t => {
+test('isolated Functions resolve only approved shared models and their private bytes are integrity checked', async t => {
   const directory = await temporary(t), root = path.join(directory, 'package');
   // Node's test loader needs ESM context; this stays outside the release package.
   await writeFile(path.join(directory, 'package.json'), '{"type":"module"}');
@@ -212,8 +212,8 @@ test('isolated Functions resolve only the two packaged shared models and their p
   assert.throws(() => assertSnapshot(changed, snapshot, 'private shared module'), /gewijzigd/);
   const extra = path.join(root, 'js/core/store.js');
   await writeFile(extra, '// A whole browser app must not enter this private allowlist.');
-  await assert.rejects(packageSnapshot(root), /exact de twee/);
+  await assert.rejects(packageSnapshot(root), /exact de goedgekeurde/);
   await rm(extra);
   await rm(model);
-  await assert.rejects(packageSnapshot(root), /exact de twee/);
+  await assert.rejects(packageSnapshot(root), /exact de goedgekeurde/);
 });

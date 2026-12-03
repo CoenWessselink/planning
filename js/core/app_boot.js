@@ -30,6 +30,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
 
         refreshStatus();
         CWS.subscribe(refreshStatus);
+        window.CWSCompany?.refreshNavigation?.();
+        CWS_Responsive.ensureBottomNav();
         AppsMenu.render();
         Router.markReady();
         document.body.dataset.cwsReady = "true";

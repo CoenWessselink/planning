@@ -15,7 +15,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   function projectId(doc){return doc?.getElementById("projectSel")?.value||doc?.getElementById("mobileProjectSel")?.value||"";}
   function canWrite(){
     const user=window.CWS?.getCurrentUser?.();
-    return ["admin","planner"].includes(String(user?.role||"").toLowerCase())&&!!window.CWS?.hasPermission?.("edit_planning");
+    const context={projectId:projectId(getFrameDoc())};
+    return (["admin","planner"].includes(String(user?.role||"").toLowerCase()) || window.CWS_ProjectAccess?.allowed?.("edit_planning",context)===true) && !!window.CWS?.hasPermission?.("edit_planning",context);
   }
   function isRevisionView(doc=getFrameDoc()){return !!frameApi(doc)?.getUi?.().revisionId;}
   function cleanSnapshot(snapshot){

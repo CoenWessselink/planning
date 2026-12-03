@@ -44,6 +44,11 @@ const CWS_Responsive = (() => {
   const appsMenuApi = () => window.AppsMenu || (typeof AppsMenu !== "undefined" ? AppsMenu : null);
   const viewport = () => window.CWS_MobileAdapter?.profile?.().family || (window.innerWidth <= 767 ? "mobile" : (window.innerWidth <= 1199 ? "tablet" : "desktop"));
   const activeApp = () => (routerApi()?.getActiveApp?.() || window.CWS?.getState?.()?.ui?.lastApp || "projecten");
+  const moduleAllowed = id => (!window.CWSCompany?.moduleAllowed || window.CWSCompany.moduleAllowed(id)) && (typeof Permissions === 'undefined' || Permissions.can(null,'switch_app',{appId:id}));
+  const customerNavigation = () => {
+    const company=window.CWSCompany?.get?.();
+    return !!company && (company.companyId!=='internal' || window.CWS?.getCurrentUser?.()?.accessScope==='projects');
+  };
 
   function applyViewport(){
     window.CWS_MobileAdapter?.apply?.();
@@ -64,7 +69,10 @@ const CWS_Responsive = (() => {
       nav.setAttribute("aria-label",CWSL.t("Mobiele snelnavigatie"));
       document.body.appendChild(nav);
     }
-    nav.innerHTML = navItems.map(item => CWSL.html`<button type="button" class="${item.primary ? "mobile-nav-primary" : ""}" data-mobile-app="${item.id}" aria-label="${item.label}"><span class="nav-icon">${item.icon}</span><span class="nav-label">${item.label}</span></button>`).join("");
+    const releasedItems=customerNavigation()?navItems.filter(item=>['projecten','gantt','capaciteit'].includes(item.id)).concat({id:'instellingen',label:CWSL.t('Instellingen'),icon:icon.settings}):navItems;
+    const visibleItems=releasedItems.filter(item=>item.id==='more'?moreItems.some(entry=>moduleAllowed(entry.id)):moduleAllowed(item.id));
+    nav.style.gridTemplateColumns=`repeat(${Math.max(1,visibleItems.length)},minmax(0,1fr))`;
+    nav.innerHTML = visibleItems.map(item => CWSL.html`<button type="button" class="${item.primary ? "mobile-nav-primary" : ""}" data-mobile-app="${item.id}" aria-label="${item.label}"><span class="nav-icon">${item.icon}</span><span class="nav-label">${item.label}</span></button>`).join("");
     if(nav.dataset.cwsPremiumNavBound !== "true"){
       nav.dataset.cwsPremiumNavBound = "true";
       nav.addEventListener("click", event => {
@@ -113,7 +121,7 @@ const CWS_Responsive = (() => {
     }
     const grid = sheet.querySelector(".mobile-more-grid");
     if(grid){
-      grid.innerHTML = moreItems.map(item => CWSL.html`<button type="button" data-more-app="${item.id}"><span class="more-icon">${item.icon}</span><b>${item.label}</b></button>`).join("");
+      grid.innerHTML = moreItems.filter(item=>moduleAllowed(item.id)).map(item => CWSL.html`<button type="button" data-more-app="${item.id}"><span class="more-icon">${item.icon}</span><b>${item.label}</b></button>`).join("");
       grid.querySelectorAll("[data-more-app]").forEach(button => {
         button.addEventListener("click", () => {
           hideMobileMore();

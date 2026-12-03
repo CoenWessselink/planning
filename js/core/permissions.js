@@ -26,6 +26,13 @@ const Permissions = (() => {
 
   const can = (roleIgnored, action, ctx={}) => {
     const trustedUser=CWS?.getCurrentUser?.() || {};
+    if(trustedUser.accessScope === "projects"){
+      if(action === "open_apps_menu") return true;
+      if(action === "switch_app") return ["projecten","gantt","capaciteit"].includes(ctx.appId);
+      const permission=window.CWS_ProjectAccess?.allowed?.(action,ctx);
+      return permission === true;
+    }
+    if(window.CWS_ProjectAccess?.allowed?.(action,ctx) === true) return true;
     if(trustedUser.role==="afdelingsplanner" && ["drag_gantt","edit_project","create_project","edit_projects","invite_employee","auto_plan","admin_settings","import_data"].includes(action))return false;
     if(trustedUser.role==="afdelingsplanner" && ["edit_planning","planning_assign","drag_planbord"].includes(action)){
       const grants=Array.isArray(trustedUser.departmentIds)?trustedUser.departmentIds:[];

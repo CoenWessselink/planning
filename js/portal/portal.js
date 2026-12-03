@@ -716,7 +716,7 @@
       const rows = users
         .map(
           (u, i) =>
-            L.html`<tr data-user-search="${esc([u.email,u.displayName,u.display_name].join(" ").toLowerCase())}" data-role="${esc(u.role)}" data-active="${u.active ? "1" : "0"}"><td><strong>${esc(u.displayName || u.display_name || u.email)}</strong><small>${esc(u.email)}</small></td><td>${esc(labels[u.role] || u.role)}</td><td>${status(u.active ? "active" : "paused")}</td><td>${esc(u.departmentIds?.join(", ") || _t("Alle / niet van toepassing"))}</td><td>${u.lastSeenAt ? date(u.lastSeenAt) : _t("Nog niet vastgelegd")}</td><td>${button(_t("Aanpassen"), "edit-user", true, `data-index="${i}"`)}</td></tr>`,
+            L.html`<tr data-user-search="${esc([u.email,u.displayName,u.display_name].join(" ").toLowerCase())}" data-role="${esc(u.role)}" data-active="${u.active ? "1" : "0"}"><td><strong>${esc(u.displayName || u.display_name || u.email)}</strong><small>${esc(u.email)}</small></td><td>${esc(u.accessScope==="projects"?window.CWSProjectText("projectGuest"):(labels[u.role] || u.role))}</td><td>${status(u.active ? "active" : "paused")}</td><td>${esc(u.departmentIds?.join(", ") || _t("Alle / niet van toepassing"))}</td><td>${u.lastSeenAt ? date(u.lastSeenAt) : _t("Nog niet vastgelegd")}</td><td>${button(_t("Aanpassen"), "edit-user", true, `data-index="${i}"`)}</td></tr>`,
         )
         .join("");
       const inviteRows = (invites.invitations || [])
@@ -1184,7 +1184,8 @@
         const payload = {
           email: values.email,
           displayName: values.displayName,
-          role: values.role,
+          role: user?.accessScope === "projects" ? user.role : values.role,
+          ...(user?.accessScope === "projects" ? {accessScope:"projects"} : {}),
           personalMessage: values.personalMessage || "",
           departmentIds:
             values.role === "afdelingsplanner"
@@ -1209,8 +1210,9 @@
       },
       existing ? _t("Opslaan") : _t("Uitnodiging maken"),
     );
+    if(user?.accessScope==="projects"){$('#field-role').disabled=true;$('#field-role').insertAdjacentHTML('afterend',`<strong>${esc(window.CWSProjectText("projectGuest"))}</strong>`);}
     const roleHelp={admin:_t('Beheert dit bedrijf, gebruikers, documenten en de volledige beschikbare planning. Heeft geen platformbeheerrechten.'),planner:_t('Wijzigt projecten en planning binnen het beschikbare pakket. Beheert geen gebruikers of betaalinstellingen.'),afdelingsplanner:_t('Plant alleen voor de hieronder toegewezen actieve afdelingen. Kies minimaal één afdeling.'),viewer:_t('Leest de beschikbare planning en documenten. Wijzigingen worden door de server geweigerd.')};
-    const showRole=()=>{$('#roleExplanation').textContent=roleHelp[$('#field-role').value]||'';};$('#field-role').addEventListener('change',showRole);showRole();
+    const showRole=()=>{$('#roleExplanation').textContent=user?.accessScope==="projects"?window.CWSProjectText("guestHelp"):(roleHelp[$('#field-role').value]||'');};$('#field-role').addEventListener('change',showRole);showRole();
   }
   function showInvite(result) {
     if (result.emailSent) {
@@ -1265,26 +1267,20 @@
   }
   async function invitationView() {
     const token = new URLSearchParams(location.search).get("token");
-    const result = await api(
-      `/api/invitations?token=${encodeURIComponent(token || "")}`,
-    );
+    const pt=window.CWSProjectText || _t;
+    const result = await api(`/api/invitations?token=${encodeURIComponent(token || "")}`);
     const invite = result.invitation || {};
-    $("#portalMain").innerHTML =
-      heading(
-        _t("Je bent uitgenodigd"),
-        L.text`Werk samen met ${result.companyName || _t("je bedrijf")} in CWS Planning.`,
-      ) +
-      panel(
-        _t("Uitnodiging accepteren"),
-        _t("Je identiteit wordt gecontroleerd via je inlogaccount."),
-        L.html`<div class="panel-body onboarding">${invite.personalMessage ? L.html`<blockquote class="preformatted">${esc(invite.personalMessage)}</blockquote>` : ""}<dl class="definition"><dt>Bedrijf</dt><dd>${esc(result.companyName)}</dd><dt>E-mailadres</dt><dd>${esc(invite.email)}</dd><dt>Rol</dt><dd>${esc(labels[invite.role] || invite.role)}</dd><dt>Geldig tot</dt><dd>${date(invite.expiresAt)}</dd></dl>${result.expired ? L.html('<div class="banner warning">Deze uitnodiging is verlopen. Vraag je beheerder om een nieuwe uitnodiging.</div>') : button(_t("Uitnodiging accepteren"), "accept-invite")}</div>`,
-      );
+    const projectName=result.projectName || invite.projectName;
+    const projectDetails=invite.projectId ? `<dt>${esc(pt("project"))}</dt><dd>${esc(projectName||invite.projectId)}</dd><dt>${esc(pt("rights"))}</dt><dd>${esc(pt(invite.projectRole||"viewer"))}</dd><dt>${esc(pt("scope"))}</dt><dd>${esc(pt(invite.scopeKind==="departments"?"scopeDepartments":invite.scopeKind==="own"?"scopeOwn":"scopeProject"))}</dd>${invite.accessExpiresAt?`<dt>${esc(pt("expires"))}</dt><dd>${date(invite.accessExpiresAt)}</dd>`:""}` : `<dt>${esc(_t("Rol"))}</dt><dd>${esc(labels[invite.role] || invite.role)}</dd>`;
+    $("#portalMain").innerHTML = heading(_t("Je bent uitgenodigd"),projectName||L.text`Werk samen met ${result.companyName || _t("je bedrijf")} in CWS Planning.`) + panel(_t("Uitnodiging accepteren"), _t("Je identiteit wordt gecontroleerd via je inlogaccount."), L.html`<div class="panel-body onboarding">${invite.personalMessage ? L.html`<blockquote class="preformatted">${esc(invite.personalMessage)}</blockquote>` : ""}<dl class="definition"><dt>Bedrijf</dt><dd>${esc(result.companyName)}</dd><dt>E-mailadres</dt><dd>${esc(invite.email)}</dd>${projectDetails}<dt>Geldig tot</dt><dd>${date(invite.expiresAt)}</dd></dl>${invite.projectId?`<p>${esc(pt("acceptance"))}</p>`:""}${result.expired ? L.html('<div class="banner warning">Deze uitnodiging is verlopen. Vraag je beheerder om een nieuwe uitnodiging.</div>') : invite.status!=="pending" ? `<div class="banner">${esc(labels[invite.status]||invite.status)}</div>` : button(_t("Uitnodiging accepteren"), "accept-invite")}</div>`);
     bindAction("accept-invite", async () => {
-      await api("/api/invitations", {
-        method: "POST",
-        body: { action: "accept", token },
-      });
-      location.href = CWSUI.url("/beheer/?tab=bedrijven");
+      const accepted=await api("/api/invitations", {method:"POST",body:{action:"accept",token}});
+      let next="/beheer/?tab=bedrijven";
+      if(accepted.nextUrl){
+        const candidate=new URL(accepted.nextUrl,location.origin);
+        if(candidate.origin===location.origin && candidate.pathname==="/index.html" && candidate.searchParams.get("app")==="gantt")next=candidate.pathname+candidate.search;
+      }
+      location.href=CWSUI.url(next);
     });
   }
   async function render() {

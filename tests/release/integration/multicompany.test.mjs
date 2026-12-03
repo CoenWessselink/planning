@@ -126,7 +126,10 @@ test('identical revision IDs and audits do not leak across companies',async t=>{
   const revisions=await jsonBody(await revisionsApi.onRequestGet(ctx(db,'/api/revisions?projectId=same')));assert.equal(revisions.revisions.length,1);assert.equal(revisions.revisions[0].description,'secret A');
   await revisionDelete.onRequestDelete(ctx(db,'/api/revision-delete?projectId=same&revisionId=r1',{method:'DELETE'}));
   const rb=await jsonBody(await revisionsApi.onRequestGet(ctx(db,'/api/revisions?projectId=same',{companyId:B,email:OWNER_B})));assert.equal(rb.revisions.length,1);
-  const audit=await jsonBody(await auditApi.onRequestGet(ctx(db,'/api/audit')));assert.ok(audit.items.length);assert.ok(audit.items.every(x=>x.actor_email===OWNER_A));
+  // The audit module is still internal. Customer API access is gated while
+  // persisted audit rows must retain their company boundary.
+  const audit=await auditApi.onRequestGet(ctx(db,'/api/audit'));assert.equal(audit.status,403);assert.equal((await jsonBody(audit)).code,'MODULE_NOT_AVAILABLE');
+  const storedAudit=(await db.prepare('SELECT * FROM audit_log WHERE tenant_id=?').bind(A).all()).results;assert.ok(storedAudit.length);assert.ok(storedAudit.every(x=>x.actor_email===OWNER_A));
 });
 test('company-local roles, admin protection and seat limits cannot cross boundaries',async t=>{
   const db=await fixture(t);

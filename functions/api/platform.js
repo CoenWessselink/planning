@@ -2,7 +2,12 @@ import { requestLanguage } from './_navigation.js';
 import { COMPANY_MODULES } from './_module_scope.js';
 import { DEFAULT_STATE_JSON,assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit } from './_shared.js';
 import { cleanString,normalizeEmail,readJsonBody } from './_validation.js';
-import { requirePlatformContext,companyView,provisionCompany,scopedDatabase,COMPANY_STATUSES,parseJson } from './_tenancy.js';
+import { requirePlatformContext,companyView as customerCompanyView,provisionCompany,scopedDatabase,COMPANY_STATUSES,parseJson } from './_tenancy.js';
+import { configuredCompanyModules } from './_module_scope.js';
+
+// Platform administration edits commercial entitlements, including modules still
+// in development. Customer identity and navigation use the released subset.
+function companyView(row){return row?{...customerCompanyView(row),moduleIds:configuredCompanyModules(row)}:null;}
 import { listCompanyUsers } from './users.js';
 import {sha256Hex} from './_state_storage.js';
 import {sendInvitationEmail} from './_mail.js';

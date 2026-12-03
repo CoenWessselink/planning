@@ -5,15 +5,18 @@ const ADMIN='local-admin@cws.test';
 const headers=(baseURL,id)=>({Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':ADMIN,...(id?{'X-CWS-Company':id}:{})});
 
 async function setup({page,context,baseURL}){
-  const created=await context.request.post('/api/platform',{headers:headers(baseURL),data:{name:'R06 Herstelvolgorde '+Date.now(),ownerEmail:ADMIN,status:'active'}});
-  expect(created.status(),await created.text()).toBe(201);const company=(await created.json()).company;
+  const available=await context.request.get('/api/companies',{headers:headers(baseURL)});
+  expect(available.ok(),await available.text()).toBe(true);
+  const company=(await available.json()).companies.find(item=>item.id==='internal');
+  expect(company,'Herstel wordt getest in de bestaande interne ontwikkelomgeving.').toBeTruthy();
   expect((await context.request.post('/api/companies',{headers:headers(baseURL),data:{action:'select',companyId:company.id}})).ok()).toBe(true);
   const initial=await context.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,company.id)});
+  expect(initial.ok(),await initial.text()).toBe(true);
   let version=Number(initial.headers()['x-cws-version']);const versions=[];
   for(const name of ['Oorspronkelijk ontwerp','Tweede ontwerp','Actuele uitvoering']){
     const state=JSON.parse(DEFAULT_STATE_JSON);
     state.projects={order:['REC-P'],byId:{'REC-P':{id:'REC-P',nr:'R06-REC',name,status:'In te plannen',needHours:0,deptHours:{}}},deptHours:[]};
-    const saved=await context.request.put('/api/state',{headers:headers(baseURL,company.id),data:{state,baseVersion:version}});
+    const saved=await context.request.put('/api/state',{headers:{...headers(baseURL,company.id),'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(version)},data:{state,baseVersion:version}});
     expect(saved.ok(),await saved.text()).toBe(true);version=(await saved.json()).version;versions.push(version);
   }
   await page.goto('/app/?app=importexport');

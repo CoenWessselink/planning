@@ -3,6 +3,7 @@ import { requireCompanyContext } from "./_tenancy.js";
 import { stateDifferences } from './_state_diff.js';
 import "../../js/core/project_lifecycle_model.js";
 import { authorizeDepartmentState } from "./_department_scope.js";
+import { authorizeProjectState, canWriteProjectState, isProjectScoped, projectStateView, projectWriteAuthorizationStatements } from "./_project_scope.js";
 import {
   MAX_STATE_BYTES,
   STATE_KEY,
@@ -21,6 +22,7 @@ import {
   parseStateManifest,
   readActiveState,
   readStateChunk,
+  sha256Hex,
   stateMetrics,
   writeStateCAS
 } from "./_state_storage.js";
@@ -82,7 +84,7 @@ function destructiveIntentAllowed(request, user, baseVersion, assessment) {
 
 async function authenticate(context, { write = false } = {}) {
   const { db, identity, user, tenantId } = await requireCompanyContext(context, { requireExpectedCompany: !["GET", "HEAD", "OPTIONS"].includes(context.request.method) });
-  if (write && !canWriteState(user) && String(user.role).toLowerCase() !== "afdelingsplanner") throw httpError("Gebruiker heeft alleen leesrechten.", 403, "STATE_WRITE_FORBIDDEN");
+  if (write && (isProjectScoped(user) ? !canWriteProjectState(user) : !canWriteState(user) && !canWriteProjectState(user) && String(user.role).toLowerCase() !== "afdelingsplanner")) throw httpError("Gebruiker heeft alleen leesrechten.", 403, "STATE_WRITE_FORBIDDEN");
   return { db, identity, user, tenantId };
 }
 
@@ -104,11 +106,21 @@ export async function onRequestGet(context) {
   try {
     const { db, user, tenantId } = await authenticate(context);
     const url = new URL(context.request.url);
-    const resolved = await readActiveState(db, { recover: true });
+    let resolved = await readActiveState(db, { recover: true });
+    const scoped = isProjectScoped(user);
+    if (scoped) {
+      // Manifest/chunk retrieval must never expose the complete company state.
+      if (url.searchParams.has('chunkIndex')) throw httpError('Statechunks zijn niet beschikbaar voor projecttoegang.', 403, 'PROJECT_CHUNK_FORBIDDEN');
+      const state = projectStateView(resolved.state || {}, user);
+      const raw = JSON.stringify(state);
+      resolved = { ...resolved, state, raw, bytes: byteLength(raw), checksum: await sha256Hex(raw), chunked: false, chunkCount: 0, manifest: null,
+        row: resolved.row ? { ...resolved.row, updated_by: '' } : resolved.row };
+    }
     const headers = responseMeta(resolved, user);
     headers["X-CWS-Marker"] = MARKER;
     headers["X-CWS-Recovered-Truncated-State"] = resolved.recovered ? "1" : "0";
     headers["X-CWS-Unrecoverable-Invalid-Chunks"] = "0";
+    headers["X-CWS-Access-Scope"] = scoped ? 'projects' : 'company';
 
     const chunkIndexValue = url.searchParams.get("chunkIndex");
     if (chunkIndexValue !== null) {
@@ -152,7 +164,7 @@ export async function onRequestGet(context) {
       updatedBy: resolved.row?.updated_by || null,
       recovered: Boolean(resolved.recovered),
       recoveredFromVersion: resolved.recoveredFromVersion || null,
-      user: { email: user.email, displayName: user.display_name, role: user.role, departmentIds: user.departmentIds || [], active: Boolean(Number(user.active)) },
+      user: { email: user.email, displayName: user.display_name, role: user.role, departmentIds: user.departmentIds || [], accessScope: user.accessScope || 'company', projectGrants: user.projectGrants || [], active: Boolean(Number(user.active)) },
       storage: { chunked: resolved.chunked, chunkCount: resolved.chunkCount, marker: MARKER }
     }, 200, headers);
   } catch (error) {
@@ -174,7 +186,8 @@ export async function onRequestPut(context) {
     if(incoming.baseVersion!==activeVersion){
       return json({ok:false,error:"State is gewijzigd door een andere gebruiker. Herlaad eerst de actuele versie.",code:"STATE_VERSION_CONFLICT",currentVersion:activeVersion,baseVersion:incoming.baseVersion,marker:MARKER},409);
     }
-    incoming.state = authorizeDepartmentState(current.state || {}, incoming.state, user);
+    incoming.state = authorizeProjectState(current.state || {}, incoming.state, user);
+    if (!isProjectScoped(user) && !canWriteProjectState(user)) incoming.state = authorizeDepartmentState(current.state || {}, incoming.state, user);
     incoming.state = authorizeModuleState(current.state || {}, incoming.state, user);
     const assessment = isDestructiveReplacement(current.state || {}, incoming.state);
     const recoverableRemoval=globalThis.CWS_ProjectLifecycleModel.isRecoverableRemoval(current.state || {},incoming.state);
@@ -183,7 +196,9 @@ export async function onRequestPut(context) {
     const result = await writeStateCAS(db, {
       state: incoming.state,
       baseVersion: incoming.baseVersion,
-      email: identity.email
+      email: identity.email,
+      ...((isProjectScoped(user) || (user.projectGrants?.length && !['admin', 'planner'].includes(user.role)))
+        ? { atomicStatements: () => projectWriteAuthorizationStatements(db, user) } : {})
     });
     if (result.conflict) {
       return json({
@@ -213,19 +228,23 @@ export async function onRequestPut(context) {
       }, "app_state", STATE_KEY);
     } catch (_) {}
 
+    const responseProjection = isProjectScoped(user) ? JSON.stringify(projectStateView(result.state, user)) : null;
+    const responseChecksum = responseProjection === null ? result.checksum : await sha256Hex(responseProjection);
+    const responseBytes = responseProjection === null ? result.bytes : byteLength(responseProjection);
     return json({
       ok: true,
       version: result.version,
       updatedBy: identity.email,
-      bytes: result.bytes,
-      checksum: result.checksum,
-      storage: { chunked: result.chunked, chunkCount: result.chunkCount, marker: MARKER },
-      v82: { marker: MARKER, chunked: result.chunked, chunkCount: result.chunkCount }
+      bytes: responseBytes,
+      checksum: responseChecksum,
+      storage: { chunked: responseProjection === null && result.chunked, chunkCount: responseProjection === null ? result.chunkCount : 0, marker: MARKER },
+      v82: { marker: MARKER, chunked: responseProjection === null && result.chunked, chunkCount: responseProjection === null ? result.chunkCount : 0 }
     }, 200, {
       "X-CWS-Version": String(result.version),
-      "X-CWS-Checksum": safeHeader(result.checksum)
+      "X-CWS-Checksum": safeHeader(responseChecksum)
     });
   } catch (error) {
+    if (/CWS_PROJECT_AUTHORITY_CHANGED/.test(String(error?.message || error))) return errorResponse(httpError('Uw project- of bedrijfsrechten zijn gewijzigd. Herlaad de planning voordat u verdergaat.', 403, 'PROJECT_AUTHORITY_CHANGED'), 403, { marker: MARKER });
     return errorResponse(error, 500, { marker: MARKER });
   }
 }

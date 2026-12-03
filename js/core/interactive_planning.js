@@ -630,40 +630,19 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const digest = await crypto.subtle.digest("SHA-256", bytes);
     return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
   }
-  async function createInvite(employee, role = "medewerker_viewer"){
+  async function createInvite(employee, role = "viewer"){
     if(!canInvite()) throw new Error(CWSL.t("Geen rechten om medewerkers uit te nodigen."));
-    const api = cws();
-    const email = String(employee?.email || "").trim();
+    const api=cws(), email=String(employee?.email||"").trim().toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error(CWSL.t("Vul een geldig e-mailadres in."));
-    const name=String(employee?.name || "").trim();
-    const departmentId=employee?.departmentId || employee?.dept || "";
-    const random = new Uint8Array(32);
-    crypto.getRandomValues(random);
-    const token = Array.from(random).map(b => b.toString(16).padStart(2, "0")).join("");
-    const tokenHash = await sha256(token);
-    const now = new Date();
-    const expires = new Date(now.getTime() + 1000 * 60 * 60 * 24 * 30);
-    const mailConfigured = !!(state().settings?.mail?.provider || state().settings?.tables?.mail?.[0]?.provider);
-    api?.setState?.(draft => {
-      draft.portalInvites = Array.isArray(draft.portalInvites) ? draft.portalInvites : [];
-      draft.portalInvites.push({
-        invitedAt:now.toISOString(),
-        invitedBy:api?.getCurrentUser?.()?.email || "planner",
-        email,
-        name,
-        departmentId,
-        tokenHash,
-        expiresAt:expires.toISOString(),
-        acceptedAt:null,
-        revokedAt:null,
-        role,
-        status:"registered_not_sent",
-        sentAt:null,
-        mailConfigured
-      });
-      return draft;
-    }, { userAction:true, reason:"employee-invite" });
-    return { email, name, departmentId, role, expiresAt:expires.toISOString(), sent:false, status:"registered_not_sent", mailConfigured };
+    const host=window.parent===window?window:window.parent;
+    if(host.CWS_DEMO_CONFIG || api?.recovery?.isLocalTestMode?.()) throw new Error(CWSL.t("Uitnodigen is alleen beschikbaar in een eigen bedrijfsomgeving."));
+    if(api?.hasPendingChanges?.() && (!await api.persistNow("before-invitation") || api.hasPendingChanges()))throw new Error(CWSL.t("Sla je wijzigingen eerst op voordat je het gebruikersbeheer opent."));
+    const departmentId=String(employee?.departmentId||employee?.dept||"");
+    const body={action:"create",email,displayName:String(employee?.name||email.split("@")[0]),role:["admin","planner","afdelingsplanner","viewer"].includes(role)?role:"viewer",departmentIds:role==="afdelingsplanner"?[departmentId]:[]};
+    if(employee?.projectId){body.projectId=String(employee.projectId);body.projectRole=["viewer","member","planner","manager"].includes(role)?role:"viewer";body.scopeKind=departmentId?"departments":"project";body.departmentIds=departmentId?[departmentId]:[];}
+    const response=await host.fetch("/api/invitations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),result=await response.json();
+    if(!response.ok||result.ok===false)throw new Error(result.error||CWSL.t("Uitnodiging versturen is niet gelukt."));
+    return {...result,email,name:body.displayName,departmentId,sent:result.emailSent===true,status:result.invitation?.status||"pending"};
   }
   function route(app){
     try{
