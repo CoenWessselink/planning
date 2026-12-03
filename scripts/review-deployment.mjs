@@ -13,8 +13,8 @@ const TRUSTED_HOSTS = Object.freeze({
   website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.nl', 'www.cws-planning.nl'] },
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.nl'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=20261203-media-checkout';
-const SITE_CSS_URL = '/assets/website/site.css?v=20261203-media-checkout';
+const SITE_JS_URL = '/assets/website/site.js?v=20261203-branches';
+const SITE_CSS_URL = '/assets/website/site.css?v=20261203-branches';
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
   'workflow_3d-640.webp', 'workflow_3d-960.webp',
@@ -208,8 +208,8 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   function check(id, endpoint, run) { jobs.push({ id, endpoint, run }); }
 
   check('manifest', 'website/pages.json', async () => {
-    assert.equal(pages.length, 48, 'De juridische en SEO-release verwacht 48 pagina’s in het manifest.');
-    for (const required of ['/demo/aanvragen/', '/voor-wie/', '/voor-wie/staalbouwer/', '/voor-wie/aannemer/', '/voor-wie/projectontwikkelaar/', '/voorwaarden/', '/privacy/', '/verwerkersovereenkomst/', '/gegevens-en-overstappen/']) assert.ok(pages.some(page => page.path === required), 'Verplichte openbare pagina ontbreekt.');
+    assert.equal(pages.length, 56, 'De branche-uitbreiding verwacht 56 pagina’s in het manifest.');
+    for (const required of ['/demo/aanvragen/', '/voor-wie/', '/voor-wie/staalbouwer/', '/voor-wie/aannemer/', '/voor-wie/projectontwikkelaar/', '/voor-wie/installateur/', '/voor-wie/machinebouwer/', '/voor-wie/interieurbouwer/', '/voor-wie/prefab/', '/voor-wie/dak-gevel/', '/voor-wie/infra/', '/voor-wie/engineering/', '/voor-wie/onderhoud/', '/voorwaarden/', '/privacy/', '/verwerkersovereenkomst/', '/gegevens-en-overstappen/']) assert.ok(pages.some(page => page.path === required), 'Verplichte openbare pagina ontbreekt.');
     assert.equal(new Set(pages.map(page => page.path)).size, pages.length, 'Dubbele manifestpaden.');
     for (const page of pages) assert.ok(/^\/(?!\/)[^?#\\]*$/.test(page.path) && typeof page.private === 'boolean', 'Ongeldige manifestpagina.');
     return { pages: pages.length, sitemapEntries: report.sitemapExpected };
