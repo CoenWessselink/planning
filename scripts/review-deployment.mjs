@@ -14,8 +14,8 @@ const TRUSTED_HOSTS = Object.freeze({
   website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.com', 'www.cws-planning.com'] },
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.com'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=20261203-com-seo';
-const SITE_CSS_URL = '/assets/website/site.css?v=20261203-com-seo';
+const SITE_JS_URL = '/assets/website/site.js?v=20261203-video-pace';
+const SITE_CSS_URL = '/assets/website/site.css?v=20261203-video-pace';
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
   'workflow_3d-640.webp', 'workflow_3d-960.webp',

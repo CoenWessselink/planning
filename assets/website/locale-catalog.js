@@ -68,9 +68,9 @@ window.CWSLocale?.register({
     "en": "One clear schedule for your projects, people and departments. From initial preparation to the final day on site.",
     "de": "Ein übersichtlicher Plan für Ihre Projekte, Mitarbeiter und Abteilungen. Von der ersten Vorbereitung bis zum letzten Montagetag."
   },
-  "Bekijk video · 40 sec": {
-    "en": "Watch video · 40 sec",
-    "de": "Video ansehen · 40 Sek."
+  "Bekijk video · 30 sec": {
+    "en": "Watch video · 30 sec",
+    "de": "Video ansehen · 30 Sek."
   },
   "Voor staalbouwers, aannemers en projectontwikkelaars.": {
     "en": "For steel fabricators, contractors and property developers.",
@@ -636,17 +636,17 @@ window.CWSLocale?.register({
     "en": "to a clear overview.",
     "de": "zum Überblick."
   },
-  "Bekijk in 40 seconden hoe de bedrijfskeuze, projectplanning en capaciteit op elkaar aansluiten.": {
-    "en": "See in 40 seconds how company selection, project planning and capacity fit together.",
-    "de": "Sehen Sie in 40 Sekunden, wie Unternehmensauswahl, Projektplanung und Kapazität zusammenhängen."
+  "Bekijk in 30 seconden hoe de bedrijfskeuze, projectplanning en capaciteit op elkaar aansluiten.": {
+    "en": "See in 30 seconds how company selection, project planning and capacity fit together.",
+    "de": "Sehen Sie in 30 Sekunden, wie Unternehmensauswahl, Projektplanung und Kapazität zusammenhängen."
   },
   "Een korte productintroductie met geluid, echte sfeerbeelden en fictieve demogegevens.": {
     "en": "A short product introduction with sound, real industry images and fictional demo data.",
     "de": "Eine kurze Produkteinführung mit Ton, echten Branchenbildern und fiktiven Demodaten."
   },
-  "40 seconden · met geluid": {
-    "en": "40 seconds · with sound",
-    "de": "40 Sekunden · mit Ton"
+  "30 seconden · met geluid": {
+    "en": "30 seconds · with sound",
+    "de": "30 Sekunden · mit Ton"
   },
   "Goed om te weten": {
     "en": "Good to know",
@@ -696,9 +696,9 @@ window.CWSLocale?.register({
     "en": ". Then choose an example for steel fabrication, contracting or property development. You can also watch the",
     "de": "an. Wählen Sie danach ein Beispiel für Stahlbau, Bauunternehmen oder Projektentwicklung. Sie können auch zuerst das"
   },
-  "video van 40 seconden": {
-    "en": "40-second video",
-    "de": "40-Sekunden-Video"
+  "video van 30 seconden": {
+    "en": "30-second video",
+    "de": "30-Sekunden-Video"
   },
   "bekijken.": {
     "en": "first.",
@@ -1456,9 +1456,9 @@ window.CWSLocale?.register({
     "en": "Keep development, permits, procurement and construction connected. Review multiple projects through the same schedule and milestones.",
     "de": "Behalten Sie die Zusammenhänge zwischen Entwicklung, Genehmigungen, Einkauf und Realisierung im Blick. Betrachten Sie mehrere Projekte mit derselben Planung und denselben Meilensteinen."
   },
-  "Bekijk de video in 40 seconden.": {
-    "en": "Watch the video in 40 seconds.",
-    "de": "Sehen Sie das Video in 40 Sekunden."
+  "Bekijk de video in 30 seconden.": {
+    "en": "Watch the video in 30 seconds.",
+    "de": "Sehen Sie das Video in 30 Sekunden."
   },
   "De video combineert sfeerbeelden uit de bouw met de CWS-demo en fictieve voorbeeldgegevens.": {
     "en": "The video combines construction images with the CWS demo and fictional sample data.",
@@ -1476,9 +1476,9 @@ window.CWSLocale?.register({
     "en": "CWS Planning · short demonstration",
     "de": "CWS Planning · kurze Demonstration"
   },
-  "40 seconden · met geluid · Nederlandse ondertiteling": {
-    "en": "40 seconds · with sound · Dutch subtitles",
-    "de": "40 Sekunden · mit Ton · niederländische Untertitel"
+  "30 seconden · met geluid · Nederlandse ondertiteling": {
+    "en": "30 seconds · with sound · Dutch subtitles",
+    "de": "30 Sekunden · mit Ton · niederländische Untertitel"
   },
   "Afspelen met geluid": {
     "en": "Play with sound",
@@ -1504,49 +1504,25 @@ window.CWSLocale?.register({
     "en": "Read the video explanation",
     "de": "Erklärung zum Video lesen"
   },
-  "0:00 · Samen plannen": {
-    "en": "0:00 · Planning together",
-    "de": "0:00 · Gemeinsam planen"
-  },
   "Maak ruimte voor goed werk: stem projecten, mensen en afdelingen op elkaar af.": {
     "en": "Make room for good work: coordinate projects, people and departments.",
     "de": "Schaffen Sie Raum für gute Arbeit: Stimmen Sie Projekte, Mitarbeiter und Abteilungen aufeinander ab."
-  },
-  "0:05 · Projecten": {
-    "en": "0:05 · Projects",
-    "de": "0:05 · Projekte"
   },
   "Begin vanuit een helder overzicht van projecten en voorbereiding.": {
     "en": "Start with a clear overview of projects and preparation.",
     "de": "Beginnen Sie mit einer klaren Übersicht über Projekte und Vorbereitung."
   },
-  "0:12 · Planning op één tijdlijn": {
-    "en": "0:12 · Planning on one timeline",
-    "de": "0:12 · Planung auf einer Zeitachse"
-  },
   "Bekijk taken, fasen en afdelingen in de CWS-demo met fictieve voorbeeldgegevens.": {
     "en": "View tasks, phases and departments in the CWS demo with fictional sample data.",
     "de": "Betrachten Sie Aufgaben, Phasen und Abteilungen in der CWS-Demo mit fiktiven Beispieldaten."
-  },
-  "0:18 · Taken en afhankelijkheden": {
-    "en": "0:18 · Tasks and dependencies",
-    "de": "0:18 · Aufgaben und Abhängigkeiten"
   },
   "Houd de volgorde van werkzaamheden en de samenhang tussen taken zichtbaar.": {
     "en": "Keep the order of activities and the connections between tasks visible.",
     "de": "Behalten Sie die Reihenfolge der Arbeiten und die Zusammenhänge zwischen Aufgaben im Blick."
   },
-  "0:27 · Capaciteit": {
-    "en": "0:27 · Capacity",
-    "de": "0:27 · Kapazität"
-  },
   "Vergelijk de benodigde uren met de beschikbare capaciteit per afdeling.": {
     "en": "Compare required hours with the available capacity by department.",
     "de": "Vergleichen Sie die benötigten Stunden mit der verfügbaren Kapazität je Abteilung."
-  },
-  "0:34 · Kies uw demo": {
-    "en": "0:34 · Choose your demo",
-    "de": "0:34 · Demo auswählen"
   },
   "Ervaar CWS Planning. Kies uw demo: staalbouwer, aannemer of projectontwikkelaar.": {
     "en": "Experience CWS Planning. Choose your demo: steel fabrication, contracting or property development.",
@@ -4108,9 +4084,9 @@ window.CWSLocale?.register({
     "en": "Want a first impression?",
     "de": "Möchten Sie einen ersten Eindruck?"
   },
-  "Bekijk de video van 40 seconden": {
-    "en": "Watch the 40-second video",
-    "de": "Sehen Sie das 40-Sekunden-Video"
+  "Bekijk de video van 30 seconden": {
+    "en": "Watch the 30-second video",
+    "de": "Sehen Sie das 30-Sekunden-Video"
   },
   "Uw gegevens": {
     "en": "Your details",
@@ -4735,6 +4711,94 @@ window.CWSLocale?.register({
   "U hoeft niet opnieuw te betalen terwijl de status nog wordt gecontroleerd.": {
     "en": "You do not need to pay again while the status is being checked.",
     "de": "Sie müssen nicht erneut zahlen, während der Status geprüft wird."
+  },
+  "Zie in 30 seconden hoe u projecten plant, taken verschuift en de capaciteit bewaakt.": {
+    "en": "See how to plan projects, move tasks and manage capacity in 30 seconds.",
+    "de": "Sehen Sie in 30 Sekunden, wie Sie Projekte planen, Aufgaben verschieben und die Kapazität im Blick behalten."
+  },
+  "Een korte productintroductie met geluid en fictieve demogegevens.": {
+    "en": "A short product introduction with sound and fictional demo data.",
+    "de": "Eine kurze Produkteinführung mit Ton und fiktiven Demodaten."
+  },
+  "Bekijk de planning in actie met fictieve voorbeeldgegevens. Probeer daarna zelf de demo voor uw branche.": {
+    "en": "See the schedule in action with fictional sample data. Then try the demo for your industry.",
+    "de": "Sehen Sie die Planung mit fiktiven Beispieldaten in Aktion. Probieren Sie danach die Demo für Ihre Branche aus."
+  },
+  "De programmaschermen tonen fictieve demogegevens, geen klantomgeving.": {
+    "en": "The application screens show fictional demo data, not a customer's workspace.",
+    "de": "Die Programmbildschirme zeigen fiktive Demodaten, keine Kundenumgebung."
+  },
+  "Uw planning. Direct in beeld.": {
+    "en": "Your schedule. Clear at a glance.",
+    "de": "Ihre Planung. Sofort im Blick."
+  },
+  "Projecten, taken en capaciteit op één plek.": {
+    "en": "Projects, tasks and capacity in one place.",
+    "de": "Projekte, Aufgaben und Kapazität an einem Ort."
+  },
+  "Open uw project.": {
+    "en": "Open your project.",
+    "de": "Öffnen Sie Ihr Projekt."
+  },
+  "Van projectenoverzicht naar de juiste planning.": {
+    "en": "From the project overview to the right schedule.",
+    "de": "Von der Projektübersicht zur richtigen Planung."
+  },
+  "Plan taken en fasen.": {
+    "en": "Plan tasks and phases.",
+    "de": "Planen Sie Aufgaben und Phasen."
+  },
+  "Zet het werk helder op één tijdlijn.": {
+    "en": "Arrange the work clearly on one timeline.",
+    "de": "Ordnen Sie die Arbeit übersichtlich auf einer Zeitachse an."
+  },
+  "Verschuif met samenhang.": {
+    "en": "Move tasks together.",
+    "de": "Zusammenhängend verschieben."
+  },
+  "Verschuif een taak en herbereken de planning.": {
+    "en": "Move a task and recalculate the schedule.",
+    "de": "Verschieben Sie eine Aufgabe und berechnen Sie die Planung neu."
+  },
+  "Stuur op capaciteit.": {
+    "en": "Manage capacity.",
+    "de": "Steuern Sie die Kapazität."
+  },
+  "Capaciteit, benodigd en verschil direct in beeld.": {
+    "en": "See capacity, requirements and the difference at a glance.",
+    "de": "Kapazität, Bedarf und Differenz sofort im Blick."
+  },
+  "Kies uw demo.": {
+    "en": "Choose your demo.",
+    "de": "Wählen Sie Ihre Demo."
+  },
+  "Ontdek de planning voor uw branche.": {
+    "en": "Explore the schedule for your industry.",
+    "de": "Entdecken Sie die Planung für Ihre Branche."
+  },
+  "0:00 · Uw planning. Direct in beeld.": {
+    "en": "0:00 · Your schedule. Clear at a glance.",
+    "de": "0:00 · Ihre Planung. Sofort im Blick."
+  },
+  "0:03 · Open uw project.": {
+    "en": "0:03 · Open your project.",
+    "de": "0:03 · Öffnen Sie Ihr Projekt."
+  },
+  "0:07 · Plan taken en fasen.": {
+    "en": "0:07 · Plan tasks and phases.",
+    "de": "0:07 · Planen Sie Aufgaben und Phasen."
+  },
+  "0:13 · Verschuif met samenhang.": {
+    "en": "0:13 · Move tasks together.",
+    "de": "0:13 · Zusammenhängend verschieben."
+  },
+  "0:18 · Stuur op capaciteit.": {
+    "en": "0:18 · Manage capacity.",
+    "de": "0:18 · Steuern Sie die Kapazität."
+  },
+  "0:25 · Kies uw demo.": {
+    "en": "0:25 · Choose your demo.",
+    "de": "0:25 · Wählen Sie Ihre Demo."
   }
 });
 

@@ -126,6 +126,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "deploy-release.mjs",
     "export_to_xlsx.mjs",
     "local-pages-server.mjs",
+    "media",
     "restore-d1-backup.mjs",
     "review-deployment.mjs",
     "review-production-copy.mjs",
@@ -137,5 +138,11 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "verify-dist.mjs",
     "xlsx-lite.mjs",
     "xlsx_convert.mjs"
+  ]);
+  assert.deepEqual(fs.readdirSync(path.join(root, "scripts/media")).sort(), [
+    "README.md",
+    "capture-demo-motion.mjs",
+    "create-video-score.py",
+    "render-product-video.py"
   ]);
 });

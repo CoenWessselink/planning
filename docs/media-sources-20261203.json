@@ -99,79 +99,92 @@
   ],
   "video": {
     "path": "product-demo.mp4",
-    "bytes": 5066942,
-    "sha256": "523627046dae9cbf40b76f01cf09051c722a294d817c547305e0f739938e2acc",
-    "durationSeconds": 40.0,
-    "content": "Branded 40-second montage of genuine industry photographs and actual captured app screens with demo/test data. Gentle camera motion; no simulated product interaction.",
+    "bytes": 3860474,
+    "sha256": "b38e9e784f5dc4a9d11bb7137dc914e154c7a21fea0a5decf102f3d68d649ab7",
+    "durationSeconds": 30.0,
+    "content": "30-second CWS product film with real locally recorded demo interactions and fictional project data. The planning is visible from the first frame; editorial close-ups enlarge the actual UI. Project navigation is compressed, recalculation is shown explicitly, and its result is held briefly for readability. A genuine previously sourced industry photograph ends the film.",
     "audio": {
-      "provenance": "Original instrumental composition generated for this project. No third-party samples or music, no voice-over, no voice imitation.",
-      "composition": "Original layered synth chords, plucked motif, bass and restrained percussion; distinct CWS and WeldInspectPro variations.",
-      "sourcePcmSha256": "c7405aaff2f917d885820afc016c3ef0deb1543f392d170a2da1884bb64a6539",
-      "targetLoudnessLufs": -18,
-      "targetTruePeakDbtp": -1.5,
-      "measuredIntegratedLoudnessLufs": -17.6,
-      "measuredTruePeakDbfs": -2.1
+      "provenance": "Original instrumental composition synthesized for this CWS project. No third-party samples or music, no voice-over, no voice imitation.",
+      "composition": "136 BPM driving kick/clap rhythm, eighth-note hats, syncopated bass, short melodic synth and six edit accents.",
+      "bpm": 136,
+      "sourcePcmSha256": "3b49a85acf8bf6964b0fe03697612f66c93da598fa238e3a29c55ecbd8b704ec",
+      "targetLoudnessLufs": -14,
+      "pcmTruePeakHeadroomDbtp": -3,
+      "targetDeliveredTruePeakDbtp": -1.5,
+      "measuredIntegratedLoudnessLufs": -14.55,
+      "measuredTruePeakDbtp": -1.7,
+      "measurement": "FFmpeg loudnorm analysis of the fully decoded final AAC track. Target and delivered measurements are distinct."
     },
     "streams": [
       {
-        "codec_type": "video",
         "codec_name": "h264",
+        "codec_type": "video",
         "width": 1600,
         "height": 900,
-        "duration": "40.000000"
+        "duration": "30.000000"
       },
       {
-        "codec_type": "audio",
         "codec_name": "aac",
+        "codec_type": "audio",
         "sample_rate": "48000",
         "channels": 2,
-        "duration": "40.000000"
+        "duration": "30.000000"
       }
     ],
     "captions": {
       "path": "product-demo.vtt",
-      "bytes": 693,
-      "sha256": "20233c31069361147f606f1b361f121cbec5b3ea33d2f45e470629e0df04f833"
+      "bytes": 661,
+      "sha256": "dcec776f434f14f315479303177bd08e572d26ad7f6c3e575cf794e241f8d47c"
+    },
+    "transcript": {
+      "path": "video-transcript.txt",
+      "bytes": 555,
+      "sha256": "a4b60c508be09966bc0b779ea1e133948accdf9ee2b1a32e2187aa9d41f59fac"
     },
     "poster": {
       "path": "product-demo-poster.webp",
-      "bytes": 66686,
-      "sha256": "94556643ba9f2780b342744c9aebd5bf840157d3cda7de80581039a283594d6e",
+      "bytes": 102278,
+      "sha256": "ce8690924a4a8ddf69ffca3d761046799bffbd97e68bcff14e558e11137af336",
       "width": 1600,
       "height": 900
     },
-    "generatorSha256": "e198a8d740409c718071c6c973f25a46811040bdcc843769f299772032a2f56c",
-    "soundGeneratorSha256": "099584ac9604b5ff45d7bc1919a63841cc1683c5770448898ba5054a85ebd7b3",
-    "sourceScreenCaptures": [
+    "sceneManifest": "website/product-video.json",
+    "generator": "scripts/media/render-product-video.py",
+    "generatorSha256": "80721ed4b9804cd2d79f6aee7930ba662428efa1e9329c43990a60e54a547574",
+    "soundGenerator": "scripts/media/create-video-score.py",
+    "soundGeneratorSha256": "c49d7ac44ef1dfa55d6178cd92921e86d2f7b018b21cbd70f58fee0ce582a34f",
+    "captureManifest": "website/video-source/manifest.json",
+    "sourceCommit": "106914fe3a6a06dde2005a3649ec0af0dc11f49f",
+    "sourceRecordings": [
       {
-        "sourceName": "cws-projects-demo.png",
-        "sha256": "7b31f0f2faaac2f5a650ccacda3bf5f473f0c31d73e2097d8306160211bf1b68",
+        "path": "website/video-source/projects.webm",
+        "sha256": "fd2a14e72028209b88db7f5c7e2d565f13743d2dba12c6c26f8be0a9cc9440dd",
+        "bytes": 994496,
+        "durationSeconds": 10.4,
         "width": 1600,
-        "height": 1000,
-        "data": "Demo or test data; current captured app UI, not invented interface artwork."
+        "height": 900,
+        "data": "Actual local public-demo UI, fictional Staalbouwer sector project data; not a customer environment."
       },
       {
-        "sourceName": "cws-gantt-demo.png",
-        "sha256": "c2d978bd1abb2283064a914d4b315d1fbbc88d19d44a440f9e2d3b3bd4e38ceb",
+        "path": "website/video-source/gantt-recalculate.webm",
+        "sha256": "d4196453e608dc7f9a1a063d290c290d7f09bbc478ea44e9e9ec388e22f01167",
+        "bytes": 1107620,
+        "durationSeconds": 14.04,
         "width": 1600,
-        "height": 1000,
-        "data": "Demo or test data; current captured app UI, not invented interface artwork."
+        "height": 900,
+        "data": "Actual local public-demo UI, fictional Staalbouwer sector project data; not a customer environment."
       },
       {
-        "sourceName": "cws-gantt-dependencies-demo.png",
-        "sha256": "d698980d459757e1cc8ac6bc5ace8e41af42584a98d73d68c902e5d22e95108b",
+        "path": "website/video-source/capacity.webm",
+        "sha256": "7586240a95113f47f99dbfc922b88e350583188b32f91a60d4f35ecc56ceff23",
+        "bytes": 863218,
+        "durationSeconds": 10.4,
         "width": 1600,
-        "height": 1000,
-        "data": "Demo or test data; current captured app UI, not invented interface artwork."
-      },
-      {
-        "sourceName": "cws-capaciteit-demo.png",
-        "sha256": "460cd4713cd5f3b6fd58e30a9366634b66dd00884f403db8c386b610c6be6793",
-        "width": 1600,
-        "height": 1000,
-        "data": "Demo or test data; current captured app UI, not invented interface artwork."
+        "height": 900,
+        "data": "Actual local public-demo UI, fictional Staalbouwer sector project data; not a customer environment."
       }
-    ]
+    ],
+    "rebuild": "See scripts/media/README.md. Retained source clips are included in the repository so the exact edit remains reproducible."
   },
   "paymentIcons": [
     {
@@ -228,10 +241,11 @@
   "verification": {
     "photographs": "All six selected source photos visually inspected; subjects and framing checked.",
     "icons": "All five retrieved SVGs visually inspected and checked for script, event handlers and external embedded resources.",
-    "storyboard": "All six scene compositions per app visually inspected.",
+    "storyboard": "All six compositions checked: planning immediately, project dialog/navigation, task drag, explicit recalculation, capacity selection and demo call to action.",
     "deliveryScope": "Media assets only. Merchant method activation and production/browser checks are separate.",
-    "finalEncodedFrames": "Visually inspected six frames from the encoded MP4, at 3, 9, 15, 23, 30.5 and 37.5 seconds; checked layout, real screenshots, retained demo context and photo subjects.",
-    "mediaDecode": "FFmpeg decoded the complete 40-second MP4 without errors; H.264 video and AAC stereo audio both report 40.000 seconds."
+    "finalEncodedFrames": "Visually inspected encoded frames across all scenes; verified final close-ups at 1.5 and 16.3 seconds include the dependency chain and milestone. The initial edit was corrected to exclude the later day-view switch that would put tasks outside the viewport.",
+    "mediaDecode": "FFmpeg decoded all 900 frames of the final 30-second MP4 without errors. H.264 video and AAC stereo audio both report 30.000 seconds. Delivered AAC measured -14.55 LUFS and -1.70 dBTP.",
+    "captureBehavior": "Capture evidence confirms an actual task drag and Planning → Herbereken planning: Production and Assembly dates and the milestone move after recalculation. Browser captures report no errors; external requests were blocked."
   },
   "assetBase": "assets/website"
 }

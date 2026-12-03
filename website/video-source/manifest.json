@@ -1,0 +1,387 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "106914fe3a6a06dde2005a3649ec0af0dc11f49f",
+  "capturedOn": "2026-12-03",
+  "viewport": {
+    "width": 1600,
+    "height": 900
+  },
+  "scene": "Real CWS public demo; fictional Staalbouwer sector data",
+  "demoCaption": "Demo · fictieve projectgegevens",
+  "timingNote": "Markers are approximate seconds from page creation. Source clips contain initial loading and a short static ending.",
+  "coordinateNote": "Coordinates in this original capture manifest are approximate regions/points inspected in decoded video frames. The capture script records exact Playwright target boxes for future captures.",
+  "behaviorNote": "Dragging updates the task and dependency lines. Successor dates move after the real Planning → Herbereken planning command.",
+  "rebuild": {
+    "capture": "node scripts/media/capture-demo-motion.mjs",
+    "browser": "Playwright Chromium by default; override with --chromium PATH",
+    "output": "website/video-source by default; override with --out PATH",
+    "dependencies": "Project @playwright/test dependency; install browsers with npx playwright install chromium; ffprobe supplies optional metadata",
+    "date": "Recapture uses the public demo fixture current date. Committed clips preserve the exact footage used in the edit."
+  },
+  "cropGuidance": {
+    "demoBanner": {
+      "x": 0,
+      "y": 0,
+      "width": 1600,
+      "height": 46
+    },
+    "projects": {
+      "x": 16,
+      "y": 150,
+      "width": 1567,
+      "height": 280
+    },
+    "projectDialog": {
+      "x": 160,
+      "y": 167,
+      "width": 1280,
+      "height": 539
+    },
+    "ganttTasksAndChart": {
+      "x": 175,
+      "y": 320,
+      "width": 1408,
+      "height": 405
+    },
+    "ganttChart": {
+      "x": 780,
+      "y": 320,
+      "width": 803,
+      "height": 405
+    },
+    "capacity": {
+      "x": 16,
+      "y": 150,
+      "width": 1567,
+      "height": 600
+    }
+  },
+  "clips": [
+    {
+      "name": "projects",
+      "file": "projects.webm",
+      "sourceCommit": "106914fe3a6a06dde2005a3649ec0af0dc11f49f",
+      "durationSeconds": 10.4,
+      "width": 1600,
+      "height": 900,
+      "frameRate": "25/1",
+      "codec": "vp8",
+      "bytes": 994496,
+      "sha256": "fd2a14e72028209b88db7f5c7e2d565f13743d2dba12c6c26f8be0a9cc9440dd",
+      "markers": [
+        {
+          "label": "ready",
+          "seconds": 1.305
+        },
+        {
+          "label": "project-open",
+          "seconds": 2.671,
+          "action": {
+            "type": "double-click",
+            "selector": "#rows tr[data-cws-row-key=\"ST-DEMO-2\"] [data-key=\"nr\"]",
+            "approximatePoint": {
+              "x": 146,
+              "y": 376
+            }
+          }
+        },
+        {
+          "label": "project-close",
+          "seconds": 4.61,
+          "action": {
+            "type": "click",
+            "selector": "#npClose",
+            "approximatePoint": {
+              "x": 1412,
+              "y": 195
+            }
+          }
+        },
+        {
+          "label": "gantt-open",
+          "seconds": 5.846,
+          "action": {
+            "type": "project-selection",
+            "selector": "#projectSearch / [data-project-id=\"ST-DEMO-2\"]",
+            "projectId": "ST-DEMO-2"
+          }
+        },
+        {
+          "label": "end",
+          "seconds": 8.654
+        }
+      ],
+      "browserErrors": []
+    },
+    {
+      "name": "gantt-recalculate",
+      "file": "gantt-recalculate.webm",
+      "sourceCommit": "106914fe3a6a06dde2005a3649ec0af0dc11f49f",
+      "durationSeconds": 14.04,
+      "width": 1600,
+      "height": 900,
+      "frameRate": "25/1",
+      "codec": "vp8",
+      "bytes": 1107620,
+      "sha256": "d4196453e608dc7f9a1a063d290c290d7f09bbc478ea44e9e9ec388e22f01167",
+      "markers": [
+        {
+          "label": "ready",
+          "seconds": 1.563
+        },
+        {
+          "label": "before-drag",
+          "seconds": 2.63,
+          "schedule": {
+            "ST-DEMO-2-T1": {
+              "start": "2026-11-30",
+              "end": "2026-12-02",
+              "workdays": 3,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-T2": {
+              "start": "2026-12-03",
+              "end": "2026-12-04",
+              "workdays": 2,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-T3": {
+              "start": "2026-12-07",
+              "end": "2026-12-11",
+              "workdays": 5,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-T4": {
+              "start": "2026-12-14",
+              "end": "2026-12-16",
+              "workdays": 3,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-M1": {
+              "start": "2026-12-17",
+              "end": "2026-12-17",
+              "workdays": 0,
+              "explicitRange": true
+            }
+          }
+        },
+        {
+          "label": "drag-committed",
+          "seconds": 6.008,
+          "schedule": {
+            "ST-DEMO-2-T1": {
+              "start": "2026-11-30",
+              "end": "2026-12-02",
+              "workdays": 3,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-T2": {
+              "start": "2026-12-07",
+              "end": "2026-12-08",
+              "workdays": 2,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-T3": {
+              "start": "2026-12-07",
+              "end": "2026-12-11",
+              "workdays": 5,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-T4": {
+              "start": "2026-12-14",
+              "end": "2026-12-16",
+              "workdays": 3,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-M1": {
+              "start": "2026-12-17",
+              "end": "2026-12-17",
+              "workdays": 0,
+              "explicitRange": true
+            }
+          },
+          "action": {
+            "type": "drag",
+            "selector": ".bar[data-id=\"ST-DEMO-2-T2\"]",
+            "approximateFrom": {
+              "x": 1125,
+              "y": 504
+            },
+            "approximateTo": {
+              "x": 1201,
+              "y": 504
+            },
+            "calendarDays": 4,
+            "approximateMotionSeconds": [
+              4.35,
+              6.008
+            ]
+          }
+        },
+        {
+          "label": "recalculated",
+          "seconds": 7.439,
+          "schedule": {
+            "ST-DEMO-2-T1": {
+              "start": "2026-11-30",
+              "end": "2026-12-02",
+              "workdays": 3,
+              "derived": false,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-T2": {
+              "start": "2026-12-07",
+              "end": "2026-12-08",
+              "workdays": 2,
+              "derived": false,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-T3": {
+              "start": "2026-12-09",
+              "end": "2026-12-15",
+              "workdays": 5,
+              "derived": false,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-T4": {
+              "start": "2026-12-16",
+              "end": "2026-12-18",
+              "workdays": 3,
+              "derived": false,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-M1": {
+              "start": "2026-12-21",
+              "end": "2026-12-21",
+              "workdays": 0,
+              "derived": false,
+              "explicitRange": true
+            },
+            "ST-DEMO-2-F1": {
+              "start": "2026-11-30",
+              "end": "2026-12-02"
+            },
+            "ST-DEMO-2-F2": {
+              "start": "2026-12-07",
+              "end": "2026-12-08"
+            },
+            "ST-DEMO-2-F3": {
+              "start": "2026-12-07",
+              "end": "2026-12-11"
+            },
+            "ST-DEMO-2-F4": {
+              "start": "2026-12-14",
+              "end": "2026-12-16"
+            }
+          },
+          "action": {
+            "type": "menu-click",
+            "selector": "#recalcBtn",
+            "label": "Planning → Herbereken planning",
+            "approximateMenuPoint": {
+              "x": 327,
+              "y": 218
+            },
+            "approximatePoint": {
+              "x": 402,
+              "y": 262
+            }
+          }
+        },
+        {
+          "label": "day-view",
+          "seconds": 9.422,
+          "action": {
+            "type": "click",
+            "selector": "[data-zoom=\"day\"]",
+            "approximatePoint": {
+              "x": 1431,
+              "y": 174
+            }
+          }
+        },
+        {
+          "label": "end",
+          "seconds": 12.338
+        }
+      ],
+      "browserErrors": []
+    },
+    {
+      "name": "capacity",
+      "file": "capacity.webm",
+      "sourceCommit": "106914fe3a6a06dde2005a3649ec0af0dc11f49f",
+      "durationSeconds": 10.4,
+      "width": 1600,
+      "height": 900,
+      "frameRate": "25/1",
+      "codec": "vp8",
+      "bytes": 863218,
+      "sha256": "7586240a95113f47f99dbfc922b88e350583188b32f91a60d4f35ecc56ceff23",
+      "markers": [
+        {
+          "label": "ready",
+          "seconds": 1.194
+        },
+        {
+          "label": "production-selected",
+          "seconds": 2.745,
+          "action": {
+            "type": "select",
+            "selector": "#deptSel",
+            "value": "D3",
+            "label": "Productie",
+            "approximatePoint": {
+              "x": 110,
+              "y": 169
+            }
+          }
+        },
+        {
+          "label": "projects-expanded",
+          "seconds": 4.409,
+          "action": {
+            "type": "click",
+            "selector": "#expandBtn",
+            "approximatePoint": {
+              "x": 1395,
+              "y": 205
+            }
+          }
+        },
+        {
+          "label": "assembly-selected",
+          "seconds": 6.041,
+          "action": {
+            "type": "select",
+            "selector": "#deptSel",
+            "value": "D4",
+            "label": "Montage",
+            "approximatePoint": {
+              "x": 110,
+              "y": 169
+            }
+          }
+        },
+        {
+          "label": "kpis",
+          "seconds": 7.846,
+          "values": "Capaciteit\n640 u\nBenodigd\n176 u\nVerschil\n464 u\n27,5%\nCapaciteit 640 u · Benodigd 176 u in de gekozen periode"
+        },
+        {
+          "label": "end",
+          "seconds": 8.847
+        }
+      ],
+      "browserErrors": []
+    }
+  ],
+  "network": {
+    "externalRequestsBlocked": true,
+    "allowedApiPaths": [
+      "/api/demo/session",
+      "/api/demo/sector"
+    ],
+    "productionWrites": false
+  }
+}

@@ -213,7 +213,7 @@ Daarnaast draait uitsluitend `/assets/website/product-demo.mp4` via een Pages Fu
 
 De releasebuild vult de origins voor de gekozen omgeving zelf in en zet indexering alleen aan voor de openbare productiebuild. Preview en private pagina's krijgen geen indexeerbare productiepresentatie. `noindex` en `robots.txt` vervangen nooit authenticatie. Controleer na de definitieve domeinkeuze canonical-links, sitemap, interne links, mobiele weergave en de bereikbaarheid van video, poster, ondertitels en transcript. Verifieer het domein afzonderlijk voor Search Console.
 
-De meegeleverde video is een 40 seconden durende **ontwerpdemonstratie met fictieve voorbeeldgegevens**. De bron labelt haar zo. Zij is geen bewijs van een live uitgevoerde klantplanning. Een latere opname van de werkende versie moet afzonderlijk worden gecontroleerd en van de juiste beschrijving en publicatiedatum worden voorzien.
+De meegeleverde video duurt **30 seconden** en toont echte handelingen in de lokale CWS-demo met **fictieve projectgegevens**: een project openen, een taak verschuiven, de planning herberekenen en capaciteit bekijken. De opvolgers verschuiven na de zichtbare opdracht **Herbereken planning**. De video opent direct met de planning en gebruikt originele instrumentale muziek van 136 BPM. Het is geen opname van een klantomgeving. De bronclips, actiegegevens en herbouwinstructies staan in `website/video-source/` en `scripts/media/`; `website/product-video.json` houdt hoofdstukken, ondertitels, transcript en duurmetadata gelijk. Vul `CWS_VIDEO_UPLOAD_DATE` uitsluitend met het werkelijke publicatietijdstip.
 
 ## Lokaal ontwikkelen en preview gescheiden houden
 
