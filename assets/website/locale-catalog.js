@@ -1,5 +1,13 @@
 /* Reviewed interface translations. Dutch contract documents remain authoritative and unchanged. */
 window.CWSLocale?.register({
+  "Bestellen": {
+    "en": "Buy now",
+    "de": "Bestellen"
+  },
+  "Direct bestellen": {
+    "en": "Buy now",
+    "de": "Jetzt bestellen"
+  },
   "Projectplanning software voor bouw en productie | CWS Planning": {
     "en": "Project planning software for construction and production | CWS Planning",
     "de": "Projektplanungssoftware für Bau und Produktion | CWS Planning"
