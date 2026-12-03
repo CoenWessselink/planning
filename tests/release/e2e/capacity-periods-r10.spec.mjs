@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import { selectApp } from '../helpers/app-navigation.mjs';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
 const PID='period-r10',ANCHOR='2028-02-28';
@@ -114,7 +115,7 @@ test('custom navigation moves contiguous complete periods and Today preserves du
   await f.locator('#capMobilePeriodPreset').selectOption('4');await exactRange(f,'2028-02-01','2028-05-31',4);
   await f.locator('[data-cap-mobile-view="day"]').click();await f.locator('#capMobilePeriodPreset').selectOption('16');await exactRange(f,'2028-02-28','2028-06-18',112);
   await custom(f,'2028-02-29','2028-02-29',{mobile:true});await exactRange(f,'2028-02-29','2028-02-29',1);await f.locator('#capMobileNext').click();await exactRange(f,'2028-03-01','2028-03-01',1);
-  await page.setViewportSize({width:1440,height:960});const saved=await preferences(f);await page.locator('[data-top-app="projecten"]').click();await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');await page.locator('[data-top-app="capaciteit"]').click();await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit');
+  await page.setViewportSize({width:1440,height:960});const saved=await preferences(f);await selectApp(page, 'projecten');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');await selectApp(page, 'capaciteit');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit');
   await exactRange(f,'2028-03-01','2028-03-01',1);expect(await preferences(f)).toEqual(saved);expect(saved.dayWeeks).toBe(16);expect(saved.months).toBe(4);expect(await business(page)).toBe(before);
 });
 

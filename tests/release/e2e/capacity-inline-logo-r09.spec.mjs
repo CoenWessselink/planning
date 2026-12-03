@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import { selectApp } from '../helpers/app-navigation.mjs';
 import fs from 'node:fs';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
@@ -40,7 +41,7 @@ test('a confirmed inline save reloads cleanly with a PNG logo even when quota le
   expect(await page.evaluate(()=>window.__logoQuotaRejected)).toBeGreaterThan(0);expect(await page.evaluate(()=>CWS.storageStatus.localSnapshotQuotaExceeded)).toBe(true);
   expect(await page.evaluate(({state,pid})=>{const cached=JSON.parse(localStorage.getItem(state));return{dirty:cached.meta.dirty,hours:cached.ganttV2.byProject[pid].rows.find(r=>r.id==='T').dailyHoursOverrides['2026-11-30']};},{...storageKeys,pid:PID})).toEqual({dirty:true,hours:10});
   await page.reload({waitUntil:'domcontentloaded'});await ready(page);await synced(page);expect(await hours(page)).toEqual([10,3.56,3.56]);expect(await page.evaluate(()=>CWS.getState().company.logo)).toEqual(LOGO);
-  await page.locator('[data-top-app="gantt"]').click();await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');await expect(page.frameLocator('#appFrame').locator('#tableRows tr[data-id="T"] [data-k="hours"]')).toHaveValue('17,12');await page.locator('[data-top-app="capaciteit"]').click();await ready(page);await synced(page);await persist(page);
+  await selectApp(page, 'gantt');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');await expect(page.frameLocator('#appFrame').locator('#tableRows tr[data-id="T"] [data-k="hours"]')).toHaveValue('17,12');await selectApp(page, 'capaciteit');await ready(page);await synced(page);await persist(page);
   const confirmed=await serverState(request,baseURL);expect(confirmed.state.company.logo).toEqual(LOGO);
   // R08 caches used uploadedAt and could invent a different timestamp at load.
   // The actual logo and all planning values are already confirmed on the server.

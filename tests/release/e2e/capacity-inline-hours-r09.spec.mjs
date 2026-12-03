@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import { selectApp } from '../helpers/app-navigation.mjs';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
 const PID='inline-r09',ANCHOR='2026-11-30';
@@ -71,13 +72,13 @@ test('Enter, Tab, Shift-Tab, blur and Escape behave like a spreadsheet and inval
 
 test('switching directly to a total uses the newly committed total and navigating to Gantt preserves the last typed cell',async({page})=>{
   const f=await open(page,{mode:'day'}),first=cell(f,0),second=cell(f,1),needed=row(f).locator('[data-summary-planned]');await first.click();await input(first).fill('10');await needed.click();await expect(first).toHaveText('10');await expect(input(needed)).toHaveValue('23,12');await input(needed).press('Escape');
-  await second.click();await input(second).fill('11');await page.locator('[data-top-app="gantt"]').click();await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');const gantt=page.frameLocator('#appFrame');await gantt.locator('#projectSel').selectOption(PID);await expect(gantt.locator('#tableRows tr[data-id="T"] [data-k="hours"]')).toHaveValue('24,56');expect((await taskDays(page,'T')).map(d=>d.hours)).toEqual([10,11,3.56]);await persist(page);
+  await second.click();await input(second).fill('11');await selectApp(page, 'gantt');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');const gantt=page.frameLocator('#appFrame');await gantt.locator('#projectSel').selectOption(PID);await expect(gantt.locator('#tableRows tr[data-id="T"] [data-k="hours"]')).toHaveValue('24,56');expect((await taskDays(page,'T')).map(d=>d.hours)).toEqual([10,11,3.56]);await persist(page);
 });
 
 test('invalid inline hours block module navigation and keep the draft until corrected or cancelled',async({page})=>{
-  const f=await open(page,{mode:'day'}),target=cell(f,0),before=await days(page);await target.click();await input(target).fill('ongeldig');await page.locator('[data-top-app="gantt"]').click();
+  const f=await open(page,{mode:'day'}),target=cell(f,0),before=await days(page);await target.click();await input(target).fill('ongeldig');await selectApp(page, 'gantt');
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit');await expect(input(target)).toHaveValue('ongeldig');await expect(f.locator('[data-cap-inline-error]')).toBeVisible();expect(await days(page)).toEqual(before);await expect(f.locator('#modalBack')).toBeHidden();
-  await input(target).press('Escape');await page.locator('[data-top-app="gantt"]').click();await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');expect(await days(page)).toEqual(before);
+  await input(target).press('Escape');await selectApp(page, 'gantt');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');expect(await days(page)).toEqual(before);
 });
 
 test('locked hours remain fixed within an aggregate and stale source edits are rejected atomically without losing the inline draft',async({page,request,baseURL})=>{

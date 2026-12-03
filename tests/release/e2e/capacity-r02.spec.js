@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selectApp } from '../helpers/app-navigation.mjs';
 import { readFile } from "node:fs/promises";
 import { DEFAULT_STATE_JSON } from "../../../functions/api/_shared.js";
 
@@ -98,15 +99,15 @@ test("CSV volgt gerenderde scope en actuele afdruk behoudt dezelfde cijfers en l
 test("modulewissel bewaart filters en scroll, en Open Gantt schrijft alleen navigatiecontext",async({page})=>{
   const errors=[],writes=[];page.on("pageerror",e=>errors.push(String(e)));page.on("request",r=>{if(r.method()==="PUT"&&new URL(r.url()).pathname==="/api/state")writes.push(r.url());});
   const f=await open(page);await f.locator("#deptSel").selectOption("Productie");await f.locator("#statusSel").selectOption("Ingepland");await f.locator('#periodPreset').selectOption('26');await f.locator("#matrixWrap").evaluate(el=>{el.scrollLeft=400;});
-  await page.locator('[data-top-app="projecten"]').click();await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app","projecten");
+  await selectApp(page, 'projecten');await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app","projecten");
   let projectFrame=page.frameLocator("#appFrame");await projectFrame.locator("#search").fill("Nieuwe");await projectFrame.locator("#tabs .tab").filter({hasText:/^Ingepland$/}).click();
   const before=await page.evaluate(()=>JSON.stringify(CWS.getState()));await page.evaluate(()=>{CWS_DefaultEmptyProjectFilter.enhanceFrame();CWS_DefaultEmptyProjectFilter.enhanceFrame();});expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(before);
   await expect(projectFrame.locator("#search")).toHaveValue("Nieuwe");await expect(projectFrame.locator("#tabs .tab.active")).toHaveText("Ingepland");
-  await page.locator('[data-top-app="capaciteit"]').click();await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app","capaciteit");
+  await selectApp(page, 'capaciteit');await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app","capaciteit");
   const cap=page.frameLocator("#appFrame");await expect(cap.locator("#deptSel")).toHaveValue("Productie");await expect(cap.locator("#statusSel")).toHaveValue("Ingepland");await expect(cap.locator('#periodPreset')).toHaveValue('26');await expect.poll(()=>cap.locator("#matrixWrap").evaluate(el=>el.scrollLeft)).toBeGreaterThan(300);
   await cap.locator('[data-row-id="project:p1"] .sticky').click({button:"right"});await cap.locator("#contextMenu button").filter({hasText:"Open Gantt"}).click();
   await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app","gantt");await expect(page.frameLocator("#appFrame").locator("#projectSel")).toHaveValue("p1");
-  await page.locator('[data-top-app="projecten"]').click();await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app","projecten");projectFrame=page.frameLocator("#appFrame");await expect(projectFrame.locator("#search")).toHaveValue("Nieuwe");await expect(projectFrame.locator("#tabs .tab.active")).toHaveText("Ingepland");
+  await selectApp(page, 'projecten');await expect(page.locator("#appFrame")).toHaveAttribute("data-loaded-app","projecten");projectFrame=page.frameLocator("#appFrame");await expect(projectFrame.locator("#search")).toHaveValue("Nieuwe");await expect(projectFrame.locator("#tabs .tab.active")).toHaveText("Ingepland");
   expect(writes).toEqual([]);expect(errors).toEqual([]);
 });
 
