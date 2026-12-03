@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../css/patches.css?v=20261202-r11a">
   <script src="../js/core/project_status_model.js?v=20261202-r11a"></script>
   <script src="../js/core/gantt-dependency-routing.js?v=20261202-r11a"></script>
-  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261202-r11a"></script>
+  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261203-notepad1"></script>
   <style>
     :root{--rowH:48px;--headH:102px;--dayW:34px;--leftW:1120px;--blue:#2f6fbd;--dark:#172033;--line:#e5e7eb;--soft:#f8fafc;--text:#0f172a;--muted:#64748b;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626}
     html,body{height:100%;margin:0;background:#f5f7fb;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
@@ -1467,9 +1467,9 @@
     }
   </style>
   <link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
-  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261203-gantt-controls">
+  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261203-notepad1">
   <script src="../js/core/gantt-r02-engine.js?v=20261202-hierarchy1"></script>
-  <script src="../js/core/gantt-hierarchy.js?v=20261202-hierarchy1"></script>
+  <script src="../js/core/gantt-hierarchy.js?v=20261203-notepad1"></script>
 <script src="../js/core/company_frame.js?v=20261202-r11a"></script>
 <script src="../js/core/planning-settings-dialog.js?v=20261203-gantt-controls"></script>
   <style id="cws-hierarchy-controls">
@@ -1511,29 +1511,44 @@
       <div id="mobileGanttRevision" class="mobile-gantt-revision" hidden><span></span><button data-trigger="liveBtn">Terug naar live</button></div>
     </div>
     <div class="toolbar" id="ganttToolbar" data-testid="gantt-toolbar">
-      <div class="r02-toolbar-row">
-        <div class="project-picker" id="projectPicker"><input class="select project project-search" id="projectSearch" type="search" autocomplete="off" placeholder="Kies project…" aria-label="Project zoeken" aria-controls="projectResults" aria-expanded="false"><select class="select project project-native-select" id="projectSel" aria-label="Project fallback"></select><div class="project-results" id="projectResults" role="listbox" hidden></div></div>
-        <select class="select" id="deptSel" aria-label="Afdeling selecteren"><option value="">Alle afdelingen</option></select><select class="select" id="resourceSel" aria-label="Resource selecteren"><option value="">Alle resources</option></select>
-        <div class="toolbar-group"><button class="btn" id="r02Prev" aria-label="Vorige periode">‹</button><button class="btn" id="todayBtn">Vandaag</button><button class="btn" id="r02Next" aria-label="Volgende periode">›</button></div>
-        <div class="r02-segments"><button class="btn" data-zoom="day">Dag</button><button class="btn active" data-zoom="week">Week</button><button class="btn" data-zoom="month">Maand</button></div>
-        <span class="r02-spacer"></span><div class="r07-primary-actions"><button class="btn primary" id="generateBtn">Genereer fasen</button><button class="btn primary" id="printBtn">Print</button><button class="btn primary" id="saveRevisionBtn">Revisie opslaan</button></div><button class="btn primary" id="addPhaseBtn">+ Fase</button><button class="btn primary" id="addTaskBtn">+ Taak</button>
+      <div class="r02-toolbar-row r13-context-row" role="group" aria-label="Project en periode">
+        <div class="r13-context-filters">
+          <div class="project-picker" id="projectPicker"><input class="select project project-search" id="projectSearch" type="search" autocomplete="off" placeholder="Kies project…" aria-label="Project zoeken" aria-controls="projectResults" aria-expanded="false"><select class="select project project-native-select" id="projectSel" aria-label="Project fallback"></select><div class="project-results" id="projectResults" role="listbox" hidden></div></div>
+          <select class="select" id="deptSel" aria-label="Afdeling selecteren"><option value="">Alle afdelingen</option></select><select class="select" id="resourceSel" aria-label="Resource selecteren"><option value="">Alle resources</option></select>
+        </div>
+        <div class="r13-toolbar-group r13-period-controls">
+          <div class="toolbar-group"><button class="btn" id="r02Prev" aria-label="Vorige periode">‹</button><button class="btn" id="todayBtn">Vandaag</button><button class="btn" id="r02Next" aria-label="Volgende periode">›</button></div>
+          <div class="r02-segments" role="group" aria-label="Tijdschaal"><button class="btn" data-zoom="day">Dag</button><button class="btn active" data-zoom="week">Week</button><button class="btn" data-zoom="month">Maand</button></div>
+        </div>
       </div>
-      <div class="r02-toolbar-row r12-shortcut-row" role="group" aria-label="Planning beheren">
-        <button class="btn" id="departmentsBtn" data-settings-popup="afdelingen" aria-haspopup="dialog">Afdelingen</button>
-        <button class="btn" id="standardTasksBtn" data-settings-popup="taken" aria-haspopup="dialog">Standaard taken</button>
-        <button class="btn" id="revisionsBtn" aria-haspopup="dialog">Revisies</button>
-        <button class="btn" id="nonWorkingDaysBtn" data-settings-popup="kalender" aria-haspopup="dialog">Niet werkbare dagen</button>
-        <span class="r12-shortcut-hint">Beheer direct vanuit de planning</span>
-      </div>
-      <div class="r02-toolbar-row">
+      <div class="r02-toolbar-row r13-actions-row">
+        <div class="r13-toolbar-group" role="group" aria-label="Taken en fasen">
+        <button class="btn primary" id="addPhaseBtn">+ Fase</button><button class="btn primary" id="addTaskBtn">+ Taak</button>
         <details class="r02-menu"><summary class="btn">Taken &amp; fasen</summary><div class="r02-menu-panel"><label>Template<select class="select" id="templateSel"><option value="">Standaard</option></select></label><button class="btn" data-trigger="generateBtn">Genereer fasen / taken</button><button class="btn" data-trigger="addPhaseBtn">Nieuwe fase</button><button class="btn" data-trigger="addTaskBtn">Nieuwe taak</button><button class="btn" id="r02Milestone">Nieuwe mijlpaal</button><button class="btn" id="outdentBtn" data-hierarchy-selection="outdent">← Uitspringen</button><button class="btn" id="indentBtn" data-hierarchy-selection="indent">→ Inspringen</button><button class="btn" id="moveUpBtn" data-hierarchy-selection="up">↑ Omhoog</button><button class="btn" id="moveDownBtn" data-hierarchy-selection="down">↓ Omlaag</button><button class="btn" id="copySelectionBtn" data-hierarchy-selection="duplicate">Selectie kopiëren</button></div></details>
         <details class="r02-menu"><summary class="btn">Planning</summary><div class="r02-menu-panel"><button class="btn" id="recalcBtn">Herbereken planning</button><button class="btn" data-trigger="depsBtn">Afhankelijkheden aan / uit</button><button class="btn" data-trigger="criticalBtn">Kritiek pad aan / uit</button><button class="btn" data-trigger="baselineBtn">Baseline aan / uit</button><button class="btn" id="setBaselineBtn">Baseline = actueel</button><button class="btn" data-trigger="undoBtn">Ongedaan maken</button><button class="btn" data-trigger="redoBtn">Opnieuw</button></div></details>
-        <details class="r02-menu"><summary class="btn">Weergave</summary><div class="r02-menu-panel"><button class="btn" data-trigger="columnsBtn">Tabelkolommen (16 velden)</button><button class="btn" data-trigger="labelsBtn">Tekst vóór / in / achter balk</button><button class="btn" data-trigger="todayBtn">Vandaag tonen</button><button class="btn" id="r02ExpandAll">Alle fasen uitklappen</button><button class="btn" id="r02CollapseAll">Alle fasen inklappen</button></div></details>
+        </div>
+        <div class="r13-toolbar-group r13-history-controls" role="group" aria-label="Ongedaan maken en opnieuw"><button class="btn" id="undoBtn">↶ Ongedaan</button><button class="btn" id="redoBtn">Opnieuw ↷</button></div>
+        <div class="r13-toolbar-group r13-output-controls" role="group" aria-label="Revisies en uitvoer">
+        <button class="btn primary" id="generateBtn">Genereer fasen</button><button class="btn primary" id="saveRevisionBtn">Revisie opslaan</button><button class="btn primary" id="printBtn">Print</button>
         <details class="r02-menu"><summary class="btn">Revisies</summary><div class="r02-menu-panel"><button class="btn" data-trigger="saveRevisionBtn">Opslaan als revisie</button><button class="btn" data-trigger="revisionsBtn">Revisies openen / bekijken</button><button class="btn" data-trigger="printBtn">Geselecteerde versie printen</button><button class="btn" data-trigger="liveBtn">Terug naar live planning</button></div></details>
         <details class="r02-menu"><summary class="btn">Uitvoer</summary><div class="r02-menu-panel"><button class="btn" id="exportBtn">CSV: alle live modelrijen</button><button class="btn" id="r02ExportVisible">CSV: zichtbare filterset</button><button class="btn" id="r02ExportSelection">CSV: geselecteerde regels</button><button class="btn" id="r02ExportRevision">CSV: geselecteerde revisie</button><button class="btn" data-trigger="printBtn">Gantt print / PDF</button></div></details>
-        <button class="btn" id="undoBtn">↶ Ongedaan</button><button class="btn" id="redoBtn">Opnieuw ↷</button><span id="r02RevisionState">Live planning</span><button class="btn hidden" id="liveBtn">Terug naar live</button>
+        </div>
       </div>
-      <div class="r02-toolbar-row r02-display-row"><div class="r02-segments"><button class="btn" data-view="table">Tabel</button><button class="btn active" data-view="both">Beide</button><button class="btn" data-view="diagram">Diagram</button></div><button class="btn r02-toggle" id="depsBtn" aria-pressed="false">Afhankelijkheden</button><button class="btn r02-toggle" id="criticalBtn" aria-pressed="false">Kritiek pad</button><button class="btn r02-toggle" id="baselineBtn" aria-pressed="false">Baseline</button><button class="btn" id="columnsBtn">Kolommen</button><button class="btn" id="labelsBtn">Tekst balken</button><span id="r02Range"></span></div>
+      <div class="r02-toolbar-row r12-shortcut-row" role="group" aria-label="Planning beheren">
+        <div class="r13-toolbar-group">
+          <button class="btn" id="departmentsBtn" data-settings-popup="afdelingen" aria-haspopup="dialog">Afdelingen</button>
+          <button class="btn" id="standardTasksBtn" data-settings-popup="taken" aria-haspopup="dialog">Standaard taken</button>
+          <button class="btn" id="revisionsBtn" aria-haspopup="dialog">Revisies</button>
+          <button class="btn" id="nonWorkingDaysBtn" data-settings-popup="kalender" aria-haspopup="dialog">Niet werkbare dagen</button>
+        </div>
+        <span class="r12-shortcut-hint">Beheer direct vanuit de planning</span><span id="r02RevisionState">Live planning</span><button class="btn hidden" id="liveBtn">Terug naar live</button>
+      </div>
+      <div class="r02-toolbar-row r02-display-row" role="group" aria-label="Weergave">
+        <div class="r13-toolbar-group"><div class="r02-segments"><button class="btn" data-view="table">Tabel</button><button class="btn active" data-view="both">Beide</button><button class="btn" data-view="diagram">Diagram</button></div>
+        <button class="btn" id="columnsBtn">Kolommen</button><button class="btn" id="labelsBtn">Tekst balken</button>
+        <details class="r02-menu"><summary class="btn">Weergave</summary><div class="r02-menu-panel"><button class="btn" data-trigger="columnsBtn">Tabelkolommen (16 velden)</button><button class="btn" data-trigger="labelsBtn">Tekst vóór / in / achter balk</button><button class="btn" data-trigger="todayBtn">Vandaag tonen</button><button class="btn" id="r02ExpandAll">Alle fasen uitklappen</button><button class="btn" id="r02CollapseAll">Alle fasen inklappen</button></div></details></div>
+        <div class="r13-toolbar-group"><button class="btn r02-toggle" id="depsBtn" aria-pressed="false">Afhankelijkheden</button><button class="btn r02-toggle" id="criticalBtn" aria-pressed="false">Kritiek pad</button><button class="btn r02-toggle" id="baselineBtn" aria-pressed="false">Baseline</button></div><span id="r02Range"></span>
+      </div>
     </div>
     <div class="notice hidden" id="notice"></div>
     <div class="meta-line" id="metaLine">—</div>
@@ -1549,7 +1564,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-quality"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261203-notepad1"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/ui.js?v=20261202-r11a"></script>
@@ -1562,6 +1577,8 @@ var CWS = window.CWS;</script>
     const cssEsc = (v) => (window.CSS && CSS.escape) ? CSS.escape(String(v)) : String(v).replace(/[^a-zA-Z0-9_-]/g, "\\$&");
     const colorMap = CWS.colors?.map || { c1:"#2f6fbd", c2:"#16a34a", c3:"#f59e0b", c4:"#dc2626", c5:"#8b5cf6", c6:"#14b8a6", c7:"#f97316", c8:"#22c55e", c9:"#1e3a8a", c10:"#38bdf8", c11:"#06b6d4", c12:"#ec4899", c13:"#db2777", c14:"#4f46e5", c15:"#92400e", c16:"#84cc16", c17:"#166534", c18:"#991b1b", c19:"#6b7280", c20:"#111827" };
     const colorNames = CWS.colors?.names || { c1:"Blauw", c2:"Groen", c3:"Geel", c4:"Rood", c5:"Paars", c6:"Turquoise", c7:"Oranje", c8:"Lime", c9:"Donkerblauw", c10:"Hemelsblauw", c11:"Cyaan", c12:"Roze", c13:"Magenta", c14:"Indigo", c15:"Bruin", c16:"Olijf", c17:"Donkergroen", c18:"Donkerrood", c19:"Grijs", c20:"Zwart" };
+    const barShapes = Object.freeze({rounded:"Afgerond",rectangle:"Rechthoek",capsule:"Capsule"});
+    function normalizeBarShape(value){ return value==="rectangle"||value==="capsule"?value:"rounded"; }
     function normalizeColorKey(value, fallback="c1"){
       const raw = String(value ?? "").trim();
       if(colorMap[raw]) return raw;
@@ -2214,6 +2231,7 @@ var CWS = window.CWS;</script>
     function saveModel(projectId, model, msg="Opgeslagen", mutationMeta={}){
       if(!assertLiveMode()) return {ok:false,errors:["Deze planning is alleen-lezen."]};
       if(!projectId) return {ok:false,errors:["Project ontbreekt."]};
+      if(model._generationErrors?.length){setNotice(model._generationErrors.join(" "),"bad");setSave("Template controleren","bad");return {ok:false,errors:[...model._generationErrors]};}
       delete model._previewOnly;
       model.revisions = Array.isArray(model.revisions) ? model.revisions : [];
       let result={ok:true};
@@ -2282,17 +2300,15 @@ var CWS = window.CWS;</script>
       const wanted = project?.templateId || project?.taskSetId || st.templates?.activeTaskSetId || "default";
       return sets.find(t=>String(t.id)===String(wanted)) || sets.find(t=>(t.name||"").toLowerCase()==="standaard") || sets.find(t=>String(t.id)==="default") || sets[0];
     }
-    function normalizeTemplatePredecessor(raw, projectId, idMap){
+    function normalizeTemplatePredecessor(raw, resolveId){
       const s=String(raw||"").trim();
       if(!s) return "";
       return s.split(/[;,]+/).map(part=>{
         const x=part.trim();
         const m=x.match(/^(.+?)(FS|SS|FF|SF)([+-]\d+)?$/i);
-        if(!m){ const target=idMap.get(x) || idMap.get(sanitizeIdPart(x,x)); return target?`${target}FS`:x; }
-        const sourceId=m[1].trim();
-        const targetId=idMap.get(sourceId) || idMap.get(sanitizeIdPart(sourceId, sourceId)) || (sourceId.includes(projectId) ? sourceId : `${projectId}-${sanitizeIdPart(sourceId, sourceId)}`);
-        return `${targetId}${m[2].toUpperCase()}${m[3]||""}`;
-      }).join(",");
+        const targetId=resolveId(m?m[1].trim():x);
+        return targetId?`${targetId}${m?m[2].toUpperCase():"FS"}${m?.[3]||""}`:"";
+      }).filter(Boolean).join(",");
     }
     function generateModel(projectId,templateId=null){
       const st=state(), p=st.projects.byId[projectId];
@@ -2309,50 +2325,70 @@ var CWS = window.CWS;</script>
         phaseData = rows.length ? rows.map((r,i)=>({ id:`PH-${i+1}`, name:r.deptId||"Afdeling", tasks:[{id:`T-${i+1}`,name:r.deptId||"Werkzaamheden", days:5, colorKey:`c${(i%8)+1}`}]})) : [{id:"PH-E",name:"Engineering",tasks:[{id:"T-1",name:"Voorbereiding",days:5,colorKey:"c1"},{id:"T-2",name:"Uitvoering",days:5,colorKey:"c1"}]}];
       }
       const model={rows:[],sched:{}};
+      const errors=[],fixedDates=new Map(),usedIds=new Set(),exactAliases=new Map(),sanitizedAliases=new Map(),nameAliases=new Map(),numberAliases=new Map();
+      const failed=()=>({rows:[],sched:{},_generationErrors:[...new Set(errors)]});
+      const addAlias=(index,key,id)=>{if(key==null||String(key).trim()==="")return;const text=String(key).trim();if(!index.has(text))index.set(text,new Set());index.get(text).add(id);};
+      const allocateId=(raw,fallback)=>{
+        const base=`${projectId}-${sanitizeIdPart(raw,fallback)}`;let id=base,suffix=2;
+        while(usedIds.has(id))id=`${base}-${suffix++}`;
+        usedIds.add(id);return id;
+      };
+      const resolveId=source=>{
+        const text=String(source).trim();
+        for(const index of [exactAliases,numberAliases,sanitizedAliases,nameAliases]){
+          const matches=index.get(text);if(!matches)continue;
+          if(matches.size===1)return [...matches][0];
+          errors.push(`Voorganger "${text}" is niet eenduidig in de template. Geef de taken een unieke ID.`);return "";
+        }
+        if(usedIds.has(text))return text;
+        errors.push(`Voorganger "${text}" ontbreekt in de template.`);return "";
+      };
       let cursor=firstProjectStart(st,projectId);
       let taskSeq=1;
-      const globalTemplateIdMap=new Map();
-      let flatNo=1;
-      phaseData.forEach((ph,pi)=>{
-        const phIdRaw = ph.id || ph.name || `PH-${pi+1}`;
-        const phaseIdPart = sanitizeIdPart(phIdRaw, `PH-${pi+1}`);
-        const summaryId=`${projectId}-${phaseIdPart}`;
+      // Resolve the complete template first: reordered tasks may refer to a later phase.
+      const preparedPhases=phaseData.map((ph,pi)=>{
         const phaseName=String(ph.name || ph.title || `Fase ${pi+1}`).trim() || `Fase ${pi+1}`;
+        const phaseRaw=ph.id||ph.name||`PH-${pi+1}`,summaryId=allocateId(phaseRaw,`PH-${pi+1}`);
+        addAlias(exactAliases,phaseRaw,summaryId);addAlias(sanitizedAliases,sanitizeIdPart(phaseRaw,`PH-${pi+1}`),summaryId);addAlias(nameAliases,phaseName,summaryId);
         const tasks=(ph.tasks&&ph.tasks.length?ph.tasks:[{id:`T-${pi+1}`,name:phaseName,days:Number(ph.days||5)||5,colorKey:ph.colorKey||ph.color}]);
+        const ids=[];
+        tasks.forEach(t=>{
+          const rawId=t.id || t.code || `T-${taskSeq}`,finalId=allocateId(rawId,`T-${taskSeq}`);
+          addAlias(exactAliases,rawId,finalId);addAlias(exactAliases,t.code,finalId);
+          addAlias(sanitizedAliases,sanitizeIdPart(rawId,`T-${taskSeq}`),finalId);addAlias(nameAliases,t.name||t.title,finalId);addAlias(numberAliases,String(taskSeq),finalId);
+          ids.push(finalId);taskSeq++;
+        });
+        return {ph,pi,phaseName,summaryId,tasks,ids};
+      });
+      preparedPhases.forEach(({ph,pi,phaseName,summaryId,tasks,ids})=>{
         const firstTaskDept=tasks.map(t=>String(t.dept||t.department||t.afdeling||"").trim()).find(Boolean);
         const phaseDept=String(ph.dept || ph.department || ph.afdeling || firstTaskDept || departments(st)[0]?.id || departments(st)[0]?.name || "").trim();
         const phaseColor=normalizeColorKey(ph.colorKey||ph.color||tasks[0]?.colorKey||tasks[0]?.color||`c${(pi%8)+1}`);
         model.rows.push({id:summaryId,name:phaseName,type:"summary",level:0,department:phaseDept,progress:0,predecessor:"",locked:false,colorKey:phaseColor,templateId:template?.id||""});
-        const idMap=new Map();
         tasks.forEach((t,ti)=>{
-          const rawId = t.id || t.code || `T-${taskSeq}`;
-          const idPart=sanitizeIdPart(rawId, `T-${taskSeq}`);
-          const finalId=`${projectId}-${idPart}`;
-          idMap.set(String(rawId), finalId);
-          idMap.set(idPart, finalId);
-          idMap.set(String(flatNo), finalId);
-          globalTemplateIdMap.set(String(rawId), finalId);
-          globalTemplateIdMap.set(idPart, finalId);
-          globalTemplateIdMap.set(String(flatNo), finalId);
-          t.__v40FlatNo=flatNo;
-          taskSeq++; flatNo++;
-        });
-        tasks.forEach((t,ti)=>{
-          const rawId=t.id || t.code || `T-${ti+1}`;
-          const id=idMap.get(String(rawId)) || `${projectId}-${sanitizeIdPart(rawId,`T-${ti+1}`)}`;
+          const id=ids[ti];
           const taskDays=Math.max(1, Number(t.days ?? t.duration ?? t.duur ?? 5) || 5);
-          const explicitStart=toIso(t.start||t.startDate||"");
-          const explicitEnd=toIso(t.end||t.endDate||"");
-          const fixedSchedule = explicitEnd
-            ? normalizeSchedule(st, explicitStart || cursor, explicitEnd)
-            : normalizeSchedule(st, explicitStart || cursor, null, taskDays);
+          const rawStart=t.start||t.startDate||"",rawEnd=t.end||t.endDate||"",explicitStart=toIso(rawStart),explicitEnd=toIso(rawEnd);
+          const taskName=String(t.name||t.title||id);
+          if((rawStart&&!explicitStart)||(rawEnd&&!explicitEnd)||(explicitStart&&explicitEnd&&explicitEnd<explicitStart)){
+            errors.push(`Ongeldige vaste datum bij "${taskName}". Controleer start en einde in de template.`);return;
+          }
+          let fixedSchedule;
+          try{
+            const startSeed=explicitStart||(explicitEnd?CWS_GanttR02.shift(explicitEnd,-(taskDays-1),iso=>isWorkingIso(st,iso)):cursor);
+            fixedSchedule=explicitEnd?normalizeSchedule(st,startSeed,explicitEnd):normalizeSchedule(st,startSeed,null,taskDays);
+          }catch(error){errors.push(`Taak "${taskName}" kan niet worden ingepland: ${error.message}`);return;}
+          if((explicitStart&&fixedSchedule.start!==explicitStart)||(explicitEnd&&fixedSchedule.end!==explicitEnd)){
+            errors.push(`Vaste datum van "${taskName}" valt buiten de werkbare kalender. Pas de template of kalender aan.`);return;
+          }
+          if(explicitStart||explicitEnd)fixedDates.set(id,{start:explicitStart,end:explicitEnd,name:taskName});
           const start=fixedSchedule.start;
           const end=fixedSchedule.end;
           let pred = t.pred || t.predecessor || t.predecessors || "";
-          pred = normalizeTemplatePredecessor(pred, projectId, new Map([...globalTemplateIdMap,...idMap]));
-          if(!pred && ti>0){
-            const prevRaw=tasks[ti-1].id || tasks[ti-1].code || `T-${ti}`;
-            const prev=idMap.get(String(prevRaw));
+          const hasDeclaredPredecessor=!!String(pred).trim();
+          pred = normalizeTemplatePredecessor(pred,resolveId);
+          if(!pred && !hasDeclaredPredecessor && ti>0 && !t.predecessorExplicit){
+            const prev=ids[ti-1];
             if(prev) pred=`${prev}FS`;
           }
           const taskColor=normalizeColorKey(t.colorKey||t.color||ph.colorKey||ph.color||phaseColor);
@@ -2368,8 +2404,10 @@ var CWS = window.CWS;</script>
             resourceId,
             progress:Math.max(0,Math.min(100,Number(t.progress||0))),
             predecessor:pred,
+            predecessorExplicit:!!t.predecessorExplicit,
             locked:!!t.locked,
             colorKey:taskColor,
+            barShape:normalizeBarShape(t.barShape),
             hoursMode:(String(t.hoursMode||t.hoursSource||"").toLowerCase()==="manual"||String(t.hoursMode||t.hoursSource||"").toLowerCase()==="handmatig")?"manual":"auto",
             hoursSource:(String(t.hoursMode||t.hoursSource||"").toLowerCase()==="manual"||String(t.hoursMode||t.hoursSource||"").toLowerCase()==="handmatig")?"manual":"project-dept-hours",
             hours:(String(t.hoursMode||t.hoursSource||"").toLowerCase()==="manual"||String(t.hoursMode||t.hoursSource||"").toLowerCase()==="handmatig")?Math.max(0,Number(t.hours||0)):0,
@@ -2377,11 +2415,22 @@ var CWS = window.CWS;</script>
             why:t.why||t.note||"",
             templateId:template?.id||""
           });
-          model.sched[id]={start,end};
+          model.sched[id]={start,end,workdays:fixedSchedule.workdays,explicitRange:true};
           cursor=nextWorkingIso(st,addDays(end,1));
         });
       });
-      return model;
+      if(errors.length)return failed();
+      // Reconcile only the newly generated model, never an existing project or revision.
+      // Explicit template dates are constraints: a conflict blocks the complete operation.
+      let calculated;
+      try{calculated=CWS_GanttR02.recalculate(model,iso=>isWorkingIso(st,iso));}
+      catch(error){errors.push(error.message);return failed();}
+      if(!calculated.ok){errors.push(...calculated.errors);return failed();}
+      for(const [id,fixed] of fixedDates){
+        const schedule=calculated.model.sched[id];
+        if((fixed.start&&schedule.start!==fixed.start)||(fixed.end&&schedule.end!==fixed.end))errors.push(`Vaste datum van "${fixed.name}" past niet bij de voorgangers. Pas de datum of relatie in de template aan; de planning is niet gewijzigd.`);
+      }
+      return errors.length?failed():calculated.model;
     }
     function ensureModel(projectId){
       // V76 boot/performance fix: renderen mag nooit saveModel/CWS.setState aanroepen.
@@ -2546,6 +2595,7 @@ var CWS = window.CWS;</script>
             resource:item.row.resource||item.row.resourceName||textForCol({id:"resource"},item.row,item.sc||{})||item.row.resourceId||"",
             colorKey:item.row.colorKey||"c1",
             color:colorHex(item.row.colorKey||"c1"),
+            barShape:normalizeBarShape(item.row.barShape),
             progress:Number(item.row.progress||0),
             duration:taskDurationForInteraction(item.row,item.sc||{}),
             durationText:textForCol({id:"duration"},item.row,item.sc||{}),
@@ -3078,7 +3128,8 @@ var CWS = window.CWS;</script>
           const barLeft=geom.left;
           const barW=geom.width;
           const multiCls=UI.selectedRows?.has?.(row.id)?"multi-selected":"";
-          barHtml=`<div class="bar bar-continuous-task ${row.locked?"locked":""} ${isCritical?"critical":""} ${row.id===UI.selected?"selected":""} ${multiCls}" data-id="${esc(row.id)}" data-start="${esc(geom.start||"")}" data-end="${esc(geom.end||"")}" data-v65-continuous-task="1" data-v66-continuous-geometry="1" style="left:${barLeft}px;width:${barW}px;background:${esc(colorHex(row.colorKey))}"><span class="handle left"></span><span class="bar-progress ${Number(row.progress||0)>=100?"done":""}" style="width:${Math.max(0,Math.min(100,Number(row.progress||0)||0))}%"></span><span class="bar-label" title="${esc(title + (row.feedback||row.why?` | Terugkoppeling: ${row.feedback||row.why}`:""))}">${esc(insideText)}</span>${(row.feedback||row.why)?`<span class="bar-feedback-dot" title="${esc(row.feedback||row.why)}">i</span>`:""}<span class="handle right"></span></div>`;
+          const shape=normalizeBarShape(row.barShape);
+          barHtml=`<div class="bar bar-continuous-task bar-shape-${shape} ${row.locked?"locked":""} ${isCritical?"critical":""} ${row.id===UI.selected?"selected":""} ${multiCls}" data-bar-shape="${shape}" data-id="${esc(row.id)}" data-start="${esc(geom.start||"")}" data-end="${esc(geom.end||"")}" data-v65-continuous-task="1" data-v66-continuous-geometry="1" style="left:${barLeft}px;width:${barW}px;background:${esc(colorHex(row.colorKey))}"><span class="handle left"></span><span class="bar-progress ${Number(row.progress||0)>=100?"done":""}" style="width:${Math.max(0,Math.min(100,Number(row.progress||0)||0))}%"></span><span class="bar-label" title="${esc(title + (row.feedback||row.why?` | Terugkoppeling: ${row.feedback||row.why}`:""))}">${esc(insideText)}</span>${(row.feedback||row.why)?`<span class="bar-feedback-dot" title="${esc(row.feedback||row.why)}">i</span>`:""}<span class="handle right"></span></div>`;
         }
         if(!geom.visible)barHtml="";
         return `<div class="lane ${row.type==="summary"?"summary-lane":""}" data-id="${esc(row.id)}">${base}${beforeHtml}${barHtml}${afterHtml}</div>`;
@@ -3110,7 +3161,8 @@ var CWS = window.CWS;</script>
       wireColumnDrag();
       wireRows(model,pid); wireBars(model,pid,range); UI._syncRowLayout(); renderContext(model);
       const hierarchyErrors=hierarchyRenderViews.get(model)||[];
-      if(hierarchyErrors.length)setNotice(`Taakindeling controleren: ${hierarchyErrors[0]}`,"warn");
+      if(liveModel._generationErrors?.length&&!model._revision)setNotice(liveModel._generationErrors.join(" "),"bad");
+      else if(hierarchyErrors.length)setNotice(`Taakindeling controleren: ${hierarchyErrors[0]}`,"warn");
       else if(model._revision) setNotice(`Je bekijkt revisie ${model._revision.revNo||""} van ${toNL(model._revision.revisionDate)||model._revision.revisionDate||"—"}. Deze snapshot is alleen-lezen en verandert niet mee met de live planning.`,"warn");
       else if(!st.ganttV2?.byProject?.[pid]?.rows?.length&&liveModel._previewOnly) setNotice("Dit project heeft nog geen opgeslagen planning. De getoonde fasen zijn een voorbeeld. Kies Genereer fasen om ze als planning op te slaan.", "warn");
       else setNotice("", "warn");
@@ -3820,7 +3872,7 @@ var CWS = window.CWS;</script>
       const opts=predecessorOptionsHtml(model,rowId,row.predecessor);
       $("#modalTitle").textContent="Voorgangers kiezen";
       $("#modalBody").classList.remove("revision-readonly");
-      $("#modalBody").innerHTML=`<p style="margin-top:0;color:#64748b;line-height:1.45">Kies één of meerdere voorgangers. De Gantt-tabel toont deze als regelnummers; intern blijven de taak-id's bewaard voor planning en afhankelijkheden.</p><label class="field">Voorgangers<select id="predMulti" class="pred-select" multiple>${opts}</select><span class="pred-help">Ctrl/Command-klik om meerdere regels te selecteren. De regelvolgorde verandert de afhankelijkheden niet. Ongeldige of circulaire koppelingen worden bij opslaan geweigerd.</span></label>`;
+      $("#modalBody").innerHTML=`<p style="margin-top:0;color:#64748b;line-height:1.45">Kies één of meerdere voorgangers. De Gantt-tabel toont deze als regelnummers; intern blijven de taak-id's bewaard voor planning en afhankelijkheden.</p><div class="field r13-pred-field"><span id="predMultiTitle">Voorgangers</span><select id="predMulti" class="pred-select" multiple aria-labelledby="predMultiTitle">${opts}</select><span class="pred-help">Vink de gewenste taken aan. De regelvolgorde verandert de afhankelijkheden niet. Ongeldige of circulaire koppelingen worden bij opslaan geweigerd.</span></div>`;
       $("#modalSave").textContent="Opslaan";
       enhancePredSelect("predMulti",model,rowId,row.predecessor);
       $("#modalSave").onclick=()=>{
@@ -3873,8 +3925,9 @@ var CWS = window.CWS;</script>
         <label class="field">Duur<input id="mDur" type="number" min="1" step="1" value="${editDuration}" ${row.type==="summary"?"disabled":""}><small class="workday-rule-note">Duur telt alleen werkbare dagen. Weekend/niet-werkbaar wordt automatisch overgeslagen.</small></label>
         <label class="field">Voortgang<input id="mProg" type="number" min="0" max="100" value="${Number(row.progress||0)}"></label>
         <label class="field">Status<select id="mStatus">${["Niet gestart","In uitvoering","Gereed","Aandacht","Geblokkeerd","N.v.t."].map(v=>`<option value="${v}" ${(row.status||((Number(row.progress||0)>=100)?"Gereed":(Number(row.progress||0)>0?"In uitvoering":"Niet gestart")))===v?"selected":""}>${v}</option>`).join("")}</select></label>
-        <label class="field">Voorgangers<select id="mPredSel" class="pred-select" multiple>${predecessorOptionsHtml(model,rowId,row.predecessor)}</select><span class="pred-help">Meerdere voorgangers mogelijk. In de tabel worden regelnummers getoond.</span></label>
+        <div class="field r13-pred-field"><span id="mPredTitle">Voorgangers</span><select id="mPredSel" class="pred-select" multiple aria-labelledby="mPredTitle">${predecessorOptionsHtml(model,rowId,row.predecessor)}</select><span class="pred-help">Meerdere voorgangers mogelijk. Kies per taak de relatie en de verschuiving in werkdagen.</span></div>
         <label class="field">Kleur${colorPickerHtml("mColor", row.colorKey, "")}</label>
+        <label class="field">Balkvorm<select id="mBarShape" aria-label="Balkvorm" aria-describedby="mBarShapeHelp">${Object.entries(barShapes).map(([value,label])=>`<option value="${value}" ${normalizeBarShape(row.barShape)===value?"selected":""}>${label}</option>`).join("")}</select><span class="r13-shape-preview" aria-hidden="true"><span id="mBarShapePreview" data-bar-shape="${normalizeBarShape(row.barShape)}" style="background:${esc(colorHex(row.colorKey))}"></span></span><small id="mBarShapeHelp">De vorm verandert alleen de weergave. Fasen en mijlpalen behouden hun vaste vorm.</small></label>
         <label class="field">Urenbron
           <select id="mHoursMode">
             <option value="auto" ${rowHoursMode(row)==="auto"?"selected":""}>Automatisch uit projecturen per afdeling</option>
@@ -3895,7 +3948,10 @@ var CWS = window.CWS;</script>
       const durEl=$("#mDur"); if(durEl) durEl.addEventListener("input",()=>{ durEl.dataset.changed="1"; });
       enhanceDepartmentSelect($("#mDept"));
       const colorSel=$("#modalBody select[data-k='mColor']");
-      if(colorSel){ setColorPickerPreview(colorSel); colorSel.addEventListener("input",()=>setColorPickerPreview(colorSel)); }
+      const shapeSel=$("#mBarShape"),shapePreview=$("#mBarShapePreview");
+      const syncShapePreview=()=>{if(shapePreview){shapePreview.dataset.barShape=normalizeBarShape(shapeSel?.value);shapePreview.style.background=colorHex(colorSel?.value||row.colorKey);}};
+      shapeSel?.addEventListener("change",syncShapePreview);
+      if(colorSel){ setColorPickerPreview(colorSel); colorSel.addEventListener("input",()=>{setColorPickerPreview(colorSel);syncShapePreview();}); }
       const hoursModeSel=$("#mHoursMode");
       if(hoursModeSel){ hoursModeSel.addEventListener("input",()=>{ hoursModeSel.dataset.changed="1";const inp=$("#mHours"); if(inp) inp.disabled=hoursModeSel.value!=="manual"; }); }
       $("#mHours")?.addEventListener("input",event=>{event.target.dataset.changed="1";});
@@ -3906,6 +3962,9 @@ var CWS = window.CWS;</script>
         ["mStart","mEnd","mDur"].forEach(id=>{ const el=$("#"+id); if(el) el.disabled=readOnly||isSummary||(isMilestone&&id!=="mStart"); });
         if(isMilestone){ $("#mDur").value="0"; $("#mEnd").value=$("#mStart").value; }
         const pred=$("#mPredSel"); if(pred) pred.disabled=readOnly||isSummary;
+        $$('[data-pred-for="mPredSel"] input,[data-pred-for="mPredSel"] select').forEach(el=>el.disabled=readOnly||isSummary);
+        if(shapeSel) shapeSel.disabled=readOnly||isSummary||isMilestone;
+        shapePreview?.parentElement?.classList.toggle("is-inactive",isSummary||isMilestone);
         if(hoursModeSel) hoursModeSel.disabled=readOnly||isSummary||isMilestone;
         const hoursInp=$("#mHours"); if(hoursInp) hoursInp.disabled=readOnly||isSummary||isMilestone || (hoursModeSel?.value!=="manual");
       }
@@ -3934,6 +3993,7 @@ var CWS = window.CWS;</script>
         row.status=$("#mStatus").value;
         if(!wasSummary&&nextType!=="summary")row.predecessor=encodePred(readPredRelations("mPredSel",row.predecessor));
         row.colorKey=normalizeColorKey(colorSel?.value||row.colorKey);
+        if(!wasSummary||selectedType==="task")row.barShape=normalizeBarShape(shapeSel?.value||row.barShape);
         if(nextType!=="summary"&&(hoursModeSel?.dataset.changed==="1"||$("#mHours")?.dataset.changed==="1"||row.milestone)){
           const hMode=row.milestone?"auto":($("#mHoursMode")?.value==="manual"?"manual":"auto");
           row.hoursMode=hMode;row.hoursSource=hMode==="manual"?"manual":"project-dept-hours";
@@ -4186,6 +4246,8 @@ var CWS = window.CWS;</script>
       UI._hoursModel=activeModelForRender(live);UI._hoursCache=null;
     }
     function printA3(){
+      const current=modelForRender(currentProjectId());
+      if(current._generationErrors?.length&&!UI.revisionId){setNotice(current._generationErrors.join(" "),"bad");toast("Controleer de template voordat je de planning afdrukt.","warn");return false;}
       const preview=window.CWS_BWS_A3_PRINT?.showPrintPreview;
       if(!preview){toast("Afdrukvoorbeeld is nog niet beschikbaar. Vernieuw de pagina en probeer opnieuw.","warn");return false;}
       return preview().catch(error=>{toast(error.message||"Afdrukvoorbeeld kon niet openen.","warn");return false;});
@@ -4262,9 +4324,11 @@ var CWS = window.CWS;</script>
       select.innerHTML=candidates.map(x=>`<option value="${esc(x.row.id)}" ${relations.has(x.row.id)?"selected":""}>${esc(x.nr)} — ${esc(x.row.name)}</option>`).join("");
       select.hidden=true; select.style.display="none";
       const host=document.createElement("div"); host.className="r02-pred-config"; host.dataset.predFor=selectId;
-      host.innerHTML=candidates.length?`<table class="r02-pred-table"><thead><tr><th style="width:45%">Voorganger</th><th>Relatie</th><th>Werkdagen +/−</th></tr></thead><tbody>${candidates.map(x=>{
+      host.setAttribute("role","region");host.setAttribute("aria-label","Voorgangers");host.tabIndex=0;
+      host.innerHTML=candidates.length?`<table class="r02-pred-table"><colgroup><col class="r13-pred-check-col"><col><col class="r13-pred-relation-col"><col class="r13-pred-lag-col"></colgroup><thead><tr><th scope="col"><span class="r13-sr-only">Selecteren</span></th><th scope="col">Voorganger</th><th scope="col">Relatie</th><th scope="col">Werkdagen +/−</th></tr></thead><tbody>${candidates.map((x,index)=>{
         const rel=relations.get(x.row.id)||{type:"FS",lag:0};
-        return `<tr data-pred-id="${esc(x.row.id)}"><td><label><input type="checkbox" ${relations.has(x.row.id)?"checked":""}> ${esc(x.nr)} · ${esc(x.row.name||x.row.id)}</label></td><td><select aria-label="Relatie met ${esc(x.row.name)}">${["FS","SS","FF","SF"].map(type=>`<option ${type===rel.type?"selected":""}>${type}</option>`).join("")}</select></td><td><input type="number" step="1" value="${Number(rel.lag)||0}" aria-label="Vertraging in werkdagen bij ${esc(x.row.name)}"></td></tr>`;
+        const checkboxId=`${selectId}-predecessor-${index}`;
+        return `<tr data-pred-id="${esc(x.row.id)}"><td class="r13-pred-check"><input id="${checkboxId}" type="checkbox" ${relations.has(x.row.id)?"checked":""} aria-label="${esc(x.nr)} · ${esc(x.row.name||x.row.id)} als voorganger"></td><td><label class="r13-pred-task-label" for="${checkboxId}"><span class="r13-pred-number">${esc(x.nr)}</span><span>${esc(x.row.name||x.row.id)}</span></label></td><td><select aria-label="Relatie met ${esc(x.row.name)}">${["FS","SS","FF","SF"].map(type=>`<option ${type===rel.type?"selected":""}>${type}</option>`).join("")}</select></td><td><input type="number" step="1" value="${Number(rel.lag)||0}" aria-label="Vertraging in werkdagen bij ${esc(x.row.name)}"></td></tr>`;
       }).join("")}</tbody></table>`:`<p>Er zijn geen andere taken om als voorganger te kiezen.</p>`;
       select.after(host);
       host.addEventListener("change",()=>{
@@ -4280,9 +4344,10 @@ var CWS = window.CWS;</script>
     function arrangeEditorR02(){
       const grid=$("#modalBody .form-grid"); if(!grid) return;
       grid.className="r02-editor";
-      const groups=[{title:"Identiteit & toewijzing",ids:["mName","mType","mDept","mResource","color"]},{title:"Planning & uren",ids:["mStart","mEnd","mDur","mPredSel","mHoursMode","mHours"]},{title:"Voortgang & toelichting",ids:["mProg","mStatus","mWhy","mLock"]}];
+      const groups=[{title:"Identiteit & toewijzing",ids:["mName","mType","mDept","mResource","color","mBarShape"]},{title:"Planning & uren",ids:["mStart","mEnd","mDur","mHoursMode","mHours"]},{title:"Voortgang & toelichting",ids:["mProg","mStatus","mWhy","mLock"]},{title:"Afhankelijkheden",ids:["mPredSel"],fullWidth:true}];
       const fragments=groups.map(group=>{
         const section=document.createElement("section"), heading=document.createElement("h3"); heading.textContent=group.title; section.append(heading);
+        if(group.fullWidth)section.className="r13-pred-section";
         for(const id of group.ids){ const field=(id==="color"?grid.querySelector("[data-k=mColor]"):document.getElementById(id))?.closest(".field"); if(field){field.style.gridColumn="";section.append(field);} }
         return section;
       });
@@ -4401,6 +4466,7 @@ var CWS = window.CWS;</script>
         const live=getModel(projectId);
         if(live?.rows?.length) return live;
         const generated=generateModel(projectId);
+        if(generated._generationErrors?.length){setNotice(generated._generationErrors.join(" "),"bad");return live;}
         if(!generated?.rows?.length) return live;
         const next=deepClone(generated);
         delete next._previewOnly;

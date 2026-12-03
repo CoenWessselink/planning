@@ -5,7 +5,7 @@
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261202-r11a";
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261203-notepad1";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#ce2525","#00b050","#b57a28"];
@@ -21,6 +21,7 @@
   const pad=value=>String(value).padStart(2,"0");
   const clean=value=>String(value??"").replace(/\s+/g," ").trim();
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+  const normalizeBarShape=value=>value==="rectangle"||value==="capsule"?value:"rounded";
   const shorten=(value,max)=>clean(value).length>max?`${clean(value).slice(0,Math.max(1,max-1)).trimEnd()}…`:clean(value);
 
   function date(value){
@@ -362,9 +363,10 @@
         return;
       }
       const barH=Math.min(rowH*.65,5.2*fontScale),barY=y+(rowH-barH)/2,labelFs=Math.min(font(2.5),barH*.6),before=clean(row.labels?.before),inside=clean(row.labels?.inside),after=clean(row.labels?.after);
+      const barShape=normalizeBarShape(row.barShape),barRadius=barShape==="rectangle"?0:barShape==="capsule"?Math.min(width,barH)/2:Math.min(.45,barH*.15,width/2);
       barNodes.push({id:row.id,left:x,right:x+width,top:barY,bottom:barY+barH,centerY:barY+barH/2});
       appendLabel('before',row,before,x-labelGap,barY+barH/2,x-chartX-labelGap,labelFs,'end');
-      out+=`<rect data-task-bar="${esc(row.id)}" x="${x}" y="${barY}" width="${width}" height="${barH}" rx="${Math.min(.45,barH*.15)}" fill="${esc(row.color)}" stroke="#000" stroke-width="${Math.min(.25,rowH*.06)}"/>`;
+      out+=`<rect data-task-bar="${esc(row.id)}" data-bar-shape="${barShape}" x="${x}" y="${barY}" width="${width}" height="${barH}" rx="${barRadius}" fill="${esc(row.color)}" stroke="#000" stroke-width="${Math.min(.25,rowH*.06)}"/>`;
       if(row.critical)out+=line(x,barY,x+width,barY,Math.min(.6,rowH*.1),"#c54f51",`data-critical="${esc(row.id)}"`);
       if(inside&&width>1.2)out+=text(x+.6,barY+barH/2,fitPrintLabel(inside,width-1.2,labelFs,900).value,labelFs,900,"start",`fill="#fff" data-label-inside="1"`);
       appendLabel('after',row,after,x+width+labelGap,barY+barH/2,chartX+chartW-x-width-labelGap,labelFs);

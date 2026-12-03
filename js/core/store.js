@@ -217,6 +217,11 @@ window.CWS = window.CWS || {};
     const key=normalizeColorKey(value);
     return /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(key)?key:(CWS_COLOR_MAP[key]||CWS_COLOR_MAP.c1);
   };
+  const normalizeGanttBarShape = value => value === "rectangle" || value === "capsule" ? value : "rounded";
+  const normalizeStoredGanttAppearance = row => {
+    // Missing appearance is the existing rounded style, not a bulk data migration.
+    if(row && typeof row === "object" && !Array.isArray(row) && Object.hasOwn(row,"barShape")) row.barShape = normalizeGanttBarShape(row.barShape);
+  };
 
   const defaultState = () => ({
     schemaVersion: SCHEMA_VERSION,
@@ -1059,6 +1064,11 @@ window.CWS = window.CWS || {};
     st.allocations.byWeek = st.allocations.byWeek && typeof st.allocations.byWeek === "object" ? st.allocations.byWeek : {};
     st.tasks = st.tasks || { byProject:{} };
     st.tasks.byProject = st.tasks.byProject && typeof st.tasks.byProject === "object" ? st.tasks.byProject : {};
+    Object.values(st.tasks.byProject).forEach(pack => {
+      (Array.isArray(pack?.phases) ? pack.phases : []).forEach(phase => {
+        (Array.isArray(phase?.tasks) ? phase.tasks : []).forEach(normalizeStoredGanttAppearance);
+      });
+    });
     st.planbord = st.planbord || { byDeptWeek:{} };
     st.planbord.byDeptWeek = st.planbord.byDeptWeek && typeof st.planbord.byDeptWeek === "object" ? st.planbord.byDeptWeek : {};
     st.projectOverview = st.projectOverview || { notesByProject:{}, statusByProject:{} };
@@ -1089,6 +1099,7 @@ window.CWS = window.CWS || {};
     Object.entries(st.ganttV2.byProject || {}).forEach(([projectId, model]) => {
       if(!model || !Array.isArray(model.rows)) return;
       model.rows.forEach(row => {
+        normalizeStoredGanttAppearance(row);
         if(!row || row.type === "summary" || row.type === "phase") return;
         const legacyHours = Math.max(0, num(row.manualHours ?? row.hours));
         const mode = ganttTaskHoursMode(row);
@@ -1160,6 +1171,7 @@ window.CWS = window.CWS || {};
           task.hours = Math.max(0, Number(task.hours || 0) || 0);
           task.colorKey = normalizeColorKey(task.colorKey || task.color || phase.colorKey || "c1");
           task.color = task.colorKey;
+          normalizeStoredGanttAppearance(task);
         });
       });
     });
@@ -3669,7 +3681,7 @@ window.CWS = window.CWS || {};
             const start = cursorIso;
             const end = addGanttWorkdays(draft, start, 5);
             const taskDept = String(task.dept || task.department || task.afdeling || phaseDept || "").trim();
-            model.rows.push({ id, name:task.name, type:"task", level:1, department:taskDept, progress:0, predecessor:index ? `${projectId}-${phase.tasks[index-1].id}FS` : "", locked:false, hoursMode:"auto", hoursSource:"project-dept-hours", hours:0, manualHours:0 });
+            model.rows.push({ id, name:task.name, type:"task", level:1, department:taskDept, progress:0, predecessor:index ? `${projectId}-${phase.tasks[index-1].id}FS` : "", locked:false, hoursMode:"auto", hoursSource:"project-dept-hours", hours:0, manualHours:0, ...(Object.hasOwn(task,"barShape") ? {barShape:normalizeGanttBarShape(task.barShape)} : {}) });
             model.sched[id] = { start, end };
             cursorIso = nextGanttWorkIso(draft, isoDateUTC(addDaysUTC(new Date(end + "T00:00:00Z"), 1)));
             day += 5;

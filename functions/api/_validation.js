@@ -112,6 +112,19 @@ export function sanitizeStateObject(state) {
   clean.settings = clean.settings && typeof clean.settings === "object" && !Array.isArray(clean.settings) ? clean.settings : {};
   if (Object.prototype.hasOwnProperty.call(clean.settings, "logo")) clean.settings.logo = normalizeSafeLogo(clean.settings.logo, { rejectInvalid: true });
   if (Object.prototype.hasOwnProperty.call(clean, "logo")) clean.logo = normalizeSafeLogo(clean.logo, { rejectInvalid: true });
+  const normalizeAppearance = row => {
+    if (!row || typeof row !== "object" || Array.isArray(row) || !Object.hasOwn(row, "barShape")) return;
+    row.barShape = row.barShape === "rectangle" || row.barShape === "capsule" ? row.barShape : "rounded";
+  };
+  // Only current explicitly stored appearance is normalized. Legacy rows keep
+  // their absent default and historical revision snapshots remain immutable.
+  for (const model of Object.values(clean.ganttV2?.byProject || {})) {
+    (Array.isArray(model?.rows) ? model.rows : []).forEach(normalizeAppearance);
+  }
+  const packs = [...(Array.isArray(clean.templates?.taskSets) ? clean.templates.taskSets : []), ...Object.values(clean.tasks?.byProject || {})];
+  for (const pack of packs) for (const phase of (Array.isArray(pack?.phases) ? pack.phases : [])) {
+    (Array.isArray(phase?.tasks) ? phase.tasks : []).forEach(normalizeAppearance);
+  }
   return clean;
 }
 

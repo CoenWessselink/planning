@@ -172,7 +172,7 @@
     if (Object.values(model.sched?.[row.id] || {}).some(populated)) return true;
     if (row.milestone || row.predecessor || row.resourceId || row.feedback || row.why || Number(row.duration || row.days || row.progress || row.hours || row.manualHours)) return true;
     if (row.hoursMode === "auto" || row.hoursSource === "project-dept-hours") return true;
-    const emptyFields = new Set(["id","name","type","level","parent","department","dept","afdeling","colorKey","color","locked","progress","hours","manualHours","hoursMode","hoursSource","milestone","predecessor","resourceId","feedback","why","duration","days","status","_displayNo",META]);
+    const emptyFields = new Set(["id","name","type","level","parent","department","dept","afdeling","colorKey","color","barShape","locked","progress","hours","manualHours","hoursMode","hoursSource","milestone","predecessor","resourceId","feedback","why","duration","days","status","_displayNo",META]);
     if (row.status && row.status !== "Niet gestart") return true;
     return Object.entries(row).some(([key, value]) => !emptyFields.has(key) && populated(value));
   }

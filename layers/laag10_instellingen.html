@@ -49,6 +49,44 @@
   #tplBackdrop select,#tplBackdrop option{font-size:10px!important;line-height:1.15;}
   .tpl-dept-select{width:100%;height:34px;border:1px solid #d7dee8;border-radius:10px;background:#fff;padding:0 8px;}
   .tpl-resource-input{width:100%;height:34px;border:1px solid #d7dee8;border-radius:10px;background:#fff;padding:0 8px;font-size:11px;}
+  #tplBackdrop th:nth-child(1),#tplBackdrop td:nth-child(1){min-width:118px;width:118px}
+  #tplBackdrop th:nth-child(2),#tplBackdrop td:nth-child(2){left:118px}
+  #tplBackdrop th:nth-child(3),#tplBackdrop td:nth-child(3){left:308px}
+  #tplBackdrop .tpl-phase-row td{background:#edf4f8;border-top:1px solid #cbd9e4;font-weight:700}
+  #tplBackdrop .tpl-phase-row td:nth-child(3){position:static;min-width:0}
+  .tpl-order-controls{display:flex;align-items:center;gap:4px;justify-content:center;white-space:nowrap}
+  .tpl-order-controls button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:28px;min-width:26px;padding:0;border:1px solid #cad7e2;border-radius:6px;background:#fff;color:#28465a;font-size:16px;cursor:pointer}
+  .tpl-order-controls button:disabled{opacity:.35;cursor:default}
+  .tpl-order-controls button:focus-visible,.tpl-card-open:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+  .tpl-order-controls [draggable="true"]{cursor:grab;touch-action:pan-y}
+  .tpl-order-controls [draggable="true"]:active{cursor:grabbing}
+  .tpl-row-controls{gap:2px}
+  .tpl-row-controls button{width:24px;min-width:24px}
+  .tpl-row-controls .tpl-delete-control{color:#b91c1c;border-color:#fecaca}
+  .tpl-delete-control:hover{background:#fff1f2}
+  .tpl-rowno-value{display:block;margin-bottom:4px}
+  #tplList .tpl-list-item{display:flex;align-items:center;gap:8px;padding:10px;border-bottom:1px solid #e2e8f0}
+  #tplList .tpl-list-item .tpl-order-controls{flex-wrap:wrap;width:56px;flex-shrink:0}
+  #tplList .tpl-list-item [draggable="true"]{width:56px}
+  .tpl-card-open{flex:1;min-width:0;padding:4px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+  .tpl-card-open strong{display:block;overflow-wrap:anywhere;font-size:13px}
+  .tpl-order-help{margin:0;padding:8px 12px;color:#526b7a;font-size:12px;line-height:1.45;border-bottom:1px solid #dbe5ed}
+  #tplBackdrop .tpl-drop-before>td,#tplList .tpl-drop-before{box-shadow:inset 0 3px #2563eb}
+  #tplBackdrop .tpl-drop-after>td,#tplList .tpl-drop-after{box-shadow:inset 0 -3px #2563eb}
+  #tplBackdrop .tpl-dragging{opacity:.55}
+  #tplOrderStatus{min-height:18px;font-size:12px;color:#315d4c}
+  .tpl-shape-pick{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11px;color:#526b7a}
+  .tpl-shape-pick select{width:128px;min-height:28px;border:1px solid #d7dee8;border-radius:6px;background:#fff}
+  .tpl-mobile-phase-name{display:none}
+  @media(max-width:767px){
+    #tplBackdrop .modal-body.tpl-modal-body{grid-template-columns:1fr!important}
+    #tplBackdrop th:nth-child(2),#tplBackdrop td:nth-child(2),#tplBackdrop th:nth-child(3),#tplBackdrop td:nth-child(3){position:static}
+    #tplBackdrop .template-table-wrap{max-height:55dvh!important}
+  }
+  @media(max-width:640px){
+    #tplBackdrop thead th:nth-child(2),#tplBackdrop .tpl-task-row td:nth-child(2),#tplBackdrop .tpl-phase-row td:nth-child(2){display:none}
+    .tpl-mobile-phase-name{display:inline-block;margin-right:10px}
+  }
 </style>
 <style id="cws-settings-popup-layout">
   body.settings-popup{padding:0!important;margin:0!important;overflow:hidden!important}
@@ -171,12 +209,13 @@
             <button class="btn" id="taskAdd">Taak toevoegen</button>
           </div>
         </div>
+        <p class="tpl-order-help">Versleep aan ⋮⋮ of gebruik ↑ en ↓. Taken blijven in hun fase; fasen bewegen met hun taken.</p>
 
         <div class="table-wrap template-table-wrap">
           <table>
             <thead>
               <tr>
-                <th style="width:56px;">Nr</th>
+                <th style="width:118px;">Volgorde</th>
                 <th style="width:160px;">Fase</th>
                 <th>Taak</th>
                 <th style="width:170px;">Voorgangers</th>
@@ -186,8 +225,7 @@
                 <th style="width:120px;">Einde</th>
                 <th style="width:90px;">Dagen</th>
                 <th style="width:110px;">Uren</th>
-                <th style="width:90px;">Kleur</th>
-                <th style="width:130px; text-align:right;">Acties</th>
+                <th style="width:90px;">Kleur en vorm</th>
 </tr>
             </thead>
             <tbody id="tplRows"></tbody>
@@ -195,8 +233,8 @@
         </div>
 
         <div class="footerbar">
-          <div class="smallmuted">Wijzigingen worden direct opgeslagen in templates.taskSets.</div>
-          <div class="smallmuted">Phase 14</div>
+          <div class="smallmuted">Wijzigingen worden automatisch opgeslagen.</div>
+          <div id="tplOrderStatus" role="status" aria-live="polite"></div>
         </div>
       </div>
     </div>
@@ -231,11 +269,12 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-quality"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261203-notepad1"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261202-r11a"></script>
 <script src="../js/core/ui.js?v=20261202-r11a"></script>
+<script src="../js/core/template-order.js?v=20261203-notepad1"></script>
 <script>
   function openAppsMenuSafe(){
     try{ UI.openAppsMenuSafe(); }
@@ -509,11 +548,9 @@ function openTplModal(open){
     bd.classList.toggle("show", !!open);
     bd.setAttribute("aria-hidden", open ? "false" : "true");
     if(open){
+      const st=CWS.getState(),sets=st.templates?.taskSets||[];
+      if(!sets.some(t=>t.id===tplCtx.activeId))tplCtx.activeId=sets.find(t=>t.id===st.templates?.activeTaskSetId)?.id||sets[0]?.id||"default";
       renderTplList();
-      if(!tplCtx.activeId){
-        const st=CWS.getState();
-        tplCtx.activeId = st.templates?.activeTaskSetId || (st.templates?.taskSets?.[0]?.id) || "default";
-      }
       renderTplEditor();
     }
   }
@@ -533,12 +570,103 @@ function openTplModal(open){
     if(!root) return;
     root.innerHTML="";
     const st=CWS.getState();
-    (st.templates?.taskSets||[]).forEach(t=>{
+    const sets=st.templates?.taskSets||[];
+    sets.forEach((t,index)=>{
       const d=document.createElement("div");
-      d.className="pitem" + (t.id===tplCtx.activeId ? " active":"");
-      d.innerHTML = `<div style="font-weight:900;">${t.name}</div><div class="pmeta">${t.phases?.length||0} fasen</div>`;
-      d.addEventListener("click", ()=>{ tplCtx.activeId=t.id; renderTplEditor(); renderTplList(); });
+      d.className="pitem tpl-list-item" + (t.id===tplCtx.activeId ? " active":"");
+      d.dataset.tplIndex=String(index);d.dataset.templateId=t.id;
+      d.innerHTML = `<button type="button" class="tpl-card-open" aria-label="Template ${tplEsc(t.name)} openen" aria-pressed="${t.id===tplCtx.activeId}"><strong>${tplEsc(t.name)}</strong><span class="pmeta">${t.phases?.length||0} fasen</span></button>${tplOrderControls("template",index,index,sets.length,t.name)}`;
+      d.addEventListener("click", e=>{
+        const move=e.target.closest("[data-order-move]");
+        if(move){tplMoveTemplate(index,index+Number(move.dataset.orderMove));return;}
+        if(e.target.closest("[data-order-drag]"))return;
+        tplCtx.activeId=t.id;renderTplEditor();renderTplList();
+      });
       root.appendChild(d);
+    });
+    tplBindDrag(root,".tpl-list-item","template");
+  }
+
+  function tplOrderControls(kind,pi,index,count,name){
+    const label=kind==="template"?"Template":kind==="phase"?"Fase":"Taak";
+    const remove=kind==="template"?"":`<button type="button" class="tpl-delete-control" data-act="${kind==="phase"?"delph":"delt"}" data-pi="${pi}" data-ti="${index}" title="${label} verwijderen" aria-label="${label} ${tplEsc(name)} verwijderen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button>`;
+    return `<span class="tpl-order-controls${kind!=="template"?" tpl-row-controls":""}"><button type="button" draggable="true" data-order-drag="${kind}" data-pi="${pi}" data-order-index="${index}" title="${label} verslepen" aria-label="${label} ${tplEsc(name)} verslepen">⋮⋮</button><button type="button" data-order-move="-1" data-order-kind="${kind}" data-pi="${pi}" data-order-index="${index}" ${index===0?"disabled":""} title="Omhoog" aria-label="${label} ${tplEsc(name)} omhoog">↑</button><button type="button" data-order-move="1" data-order-kind="${kind}" data-pi="${pi}" data-order-index="${index}" ${index===count-1?"disabled":""} title="Omlaag" aria-label="${label} ${tplEsc(name)} omlaag">↓</button>${remove}</span>`;
+  }
+  function tplAnnounce(message){const status=document.getElementById("tplOrderStatus");if(status)status.textContent=message;}
+  function tplNewId(prefix){return prefix+"-"+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10));}
+  function tplAddTask(pi=0){
+    if(!CWS.hasPermission("admin_settings")){UI.toast("Alleen een beheerder kan standaardtaken wijzigen.");return;}
+    const result=CWS.mutate("template_changed",{templateId:tplCtx.activeId,action:"addTask"},s=>{
+      const ts=s.templates.taskSets.find(x=>x.id===tplCtx.activeId);if(!ts)throw new Error("Het template is niet meer beschikbaar.");
+      if(!ts.phases.length)ts.phases.push({id:tplNewId("PH"),name:"Fase 1",colorKey:"c1",color:"c1",tasks:[]});
+      const phase=ts.phases[pi];if(!phase)throw new Error("De fase is niet meer beschikbaar.");
+      phase.tasks.push({id:tplNewId("T"),name:"Nieuwe taak",hours:8,dept:"",days:5,colorKey:"c1",color:"c1"});
+    });
+    if(!result.ok){UI.toast(result.errors?.[0]||"De taak is niet toegevoegd.");return;}
+    renderTplList();renderTplEditor();tplAnnounce("Taak toegevoegd.");
+  }
+  function tplChange(action,options,message){
+    if(!CWS.hasPermission("admin_settings")){UI.toast("Alleen een beheerder kan standaardtaken wijzigen.");return false;}
+    let detail;
+    const result=CWS.mutate("template_changed",{templateId:tplCtx.activeId,action},s=>{
+      const index=(s.templates?.taskSets||[]).findIndex(t=>t.id===tplCtx.activeId);
+      if(index<0)throw new Error("Het template is niet meer beschikbaar.");
+      detail=CWS_TemplateOrder.apply(s.templates.taskSets[index],action,options);
+      if(!detail.ok)throw new Error(detail.errors[0]);
+      s.templates.taskSets[index]=detail.template;
+    });
+    if(!result.ok){UI.toast(result.errors?.[0]||"De wijziging is niet opgeslagen.");return false;}
+    renderTplEditor();renderTplList();
+    tplAnnounce(message+(detail.removedDependencyCount?` ${detail.removedDependencyCount} verwijzing(en) naar verwijderde taken zijn verwijderd.`:""));
+    return true;
+  }
+  function tplMoveTemplate(from,to){
+    if(from===to)return;
+    if(!CWS.hasPermission("admin_settings")){UI.toast("Alleen een beheerder kan templates wijzigen.");return;}
+    const result=CWS.mutate("template_order_changed",{from,to},s=>{
+      const ordered=CWS_TemplateOrder.reorder(s.templates.taskSets,from,to);
+      if(!ordered.ok)throw new Error(ordered.errors[0]);
+      s.templates.taskSets=ordered.list;
+    });
+    if(!result.ok){UI.toast(result.errors?.[0]||"De volgorde is niet opgeslagen.");return;}
+    renderTplList();tplAnnounce("Templatevolgorde opgeslagen.");
+    document.querySelector(`#tplList [data-tpl-index="${to}"] [data-order-drag]`)?.focus();
+  }
+  function tplMoveRow(kind,pi,from,to){
+    if(from===to)return;
+    if(tplChange(kind==="phase"?"movePhase":"moveTask",{pi,from,to},kind==="phase"?"Fase met taken verplaatst.":"Taakvolgorde opgeslagen.")){
+      const selector=kind==="phase"?`.tpl-phase-row[data-pi="${to}"]`:`.tpl-task-row[data-pi="${pi}"][data-ti="${to}"]`;
+      document.querySelector(`#tplRows ${selector} [data-order-drag]`)?.focus();
+    }
+  }
+  let tplDrag=null;
+  function tplClearDrag(){
+    document.querySelectorAll(".tpl-drop-before,.tpl-drop-after,.tpl-dragging").forEach(el=>el.classList.remove("tpl-drop-before","tpl-drop-after","tpl-dragging"));
+    tplDrag=null;
+  }
+  function tplBindDrag(root,selector,kind){
+    root.querySelectorAll(`[data-order-drag="${kind}"]`).forEach(handle=>{
+      handle.addEventListener("dragstart",event=>{
+        if(!CWS.hasPermission("admin_settings")){event.preventDefault();return;}
+        tplDrag={kind,pi:Number(handle.dataset.pi),from:Number(handle.dataset.orderIndex)};
+        event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",kind);
+        handle.closest(selector)?.classList.add("tpl-dragging");
+      });
+      handle.addEventListener("dragend",tplClearDrag);
+    });
+    root.querySelectorAll(selector).forEach(row=>{
+      const accepts=()=>tplDrag?.kind===kind&&(kind!=="task"||tplDrag.pi===Number(row.dataset.pi));
+      row.addEventListener("dragover",event=>{
+        if(!accepts())return;event.preventDefault();event.dataTransfer.dropEffect="move";
+        root.querySelectorAll(".tpl-drop-before,.tpl-drop-after").forEach(el=>el.classList.remove("tpl-drop-before","tpl-drop-after"));
+        const box=row.getBoundingClientRect();row.classList.add(event.clientY>box.top+box.height/2?"tpl-drop-after":"tpl-drop-before");
+      });
+      row.addEventListener("drop",event=>{
+        if(!accepts())return;event.preventDefault();event.stopPropagation();
+        const {from,pi}=tplDrag,box=row.getBoundingClientRect(),target=Number(kind==="template"?row.dataset.tplIndex:kind==="phase"?row.dataset.pi:row.dataset.ti);
+        let to=target+(event.clientY>box.top+box.height/2?1:0);if(from<to)to--;
+        tplClearDrag();if(kind==="template")tplMoveTemplate(from,to);else tplMoveRow(kind,pi,from,to);
+      });
     });
   }
 
@@ -670,32 +798,30 @@ function openTplModal(open){
     });
     return out;
   }
-  function tplPredNumbers(tpl, raw){
-    const rows=tplFlatRows(tpl); const vals=String(raw||"").split(/[;,]+/).map(x=>x.trim()).filter(Boolean);
-    if(!vals.length) return "";
-    return vals.map(v=>{
-      const m=v.match(/^(.+?)(FS|SS|FF|SF)?([+-]\d+)?$/i); const src=(m?m[1]:v).trim();
-      const found=rows.find(r=>String(r.task.id||r.task.code||r.nr)===src || String(r.nr)===src || String(r.task.name||"")===src);
-      const suffix=(m&&m[2]&&m[2].toUpperCase()!=="FS"?m[2].toUpperCase():"") + (m&&m[3]?m[3]:"");
-      return `${found?found.nr:src}${suffix}`;
+  function tplPredNumbers(tpl,raw){
+    const rows=tplFlatRows(tpl);
+    return CWS_TemplateOrder.relations(raw).map(rel=>{
+      let matches=rows.filter(row=>String(row.task.id||"")===rel.id);
+      if(!matches.length&&/^\d+$/.test(rel.id))matches=rows.filter(row=>String(row.nr)===rel.id);
+      if(!matches.length)matches=rows.filter(row=>String(row.task.code||"")===rel.id||String(row.task.name||"")===rel.id);
+      const nr=matches.length===1?matches[0].nr:rel.id;
+      return `${nr}${rel.type!=="FS"?rel.type:""}${rel.lag||""}`;
     }).join(", ");
   }
-  function tplEncodePredFromNumbers(tpl, currentNr, selectedNrs){
-    const rows=tplFlatRows(tpl); const byNr=new Map(rows.map(r=>[String(r.nr),r]));
-    return (selectedNrs||[]).map(n=>String(n)).filter(n=>Number(n)<Number(currentNr)).map(n=>{
-      const r=byNr.get(n); return `${(r?.task?.id||r?.task?.code||n)}FS`;
-    }).join(",");
-  }
   function openTplPredPicker(pi,ti){
-    const tpl=activeTpl(); const rows=tplFlatRows(tpl); const cur=rows.find(r=>r.pi===pi&&r.ti===ti); if(!cur) return;
-    const currentRaw=cur.task.pred||cur.task.predecessor||cur.task.predecessors||"";
-    const selected=new Set(tplPredNumbers(tpl,currentRaw).split(/[,;]+/).map(x=>x.trim().match(/^\d+/)?.[0]).filter(Boolean));
-    const opts=rows.filter(r=>r.nr<cur.nr).map(r=>`<option value="${r.nr}" ${selected.has(String(r.nr))?"selected":""}>${r.nr} - ${String(r.task.name||"Taak").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]))}</option>`).join("");
-    const bd=document.createElement("div"); bd.className="modal-backdrop show"; bd.setAttribute("aria-hidden","false");
-    bd.innerHTML=`<div class="modal modal-sm" role="dialog" aria-modal="true"><div class="modal-head">Voorgangers kiezen - regel ${cur.nr}<button class="close" type="button">✕</button></div><div class="modal-body"><select class="tpl-pred-select" multiple aria-label="Voorgangers kiezen">${opts||'<option disabled>Geen eerdere regels beschikbaar</option>'}</select><div class="tpl-pred-help">Meerdere voorgangers mogelijk. Alleen eerdere regelnummers kunnen gekozen worden. In templates en Gantt worden regelnummers getoond; intern blijven taak-id's bewaard.</div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn cancel" type="button">Annuleren</button><button class="btn primary save" type="button">Opslaan</button></div></div></div>`;
+    const source=activeTpl(),prepared=CWS_TemplateOrder.preparePredecessors(source,pi,ti);
+    if(!prepared.ok){UI.toast(prepared.errors[0]);return;}
+    const tpl=prepared.template,rows=CWS_TemplateOrder.flat(tpl),cur=rows.find(r=>r.pi===pi&&r.ti===ti);if(!cur)return;
+    const selected=new Set(CWS_TemplateOrder.relations(cur.task.pred).map(rel=>rel.id));
+    const opts=rows.filter(r=>r.task.id!==cur.task.id).map(r=>`<option value="${r.nr}" ${selected.has(r.task.id)?"selected":""}>${r.nr} - ${tplEsc(r.task.name||"Taak")} (${tplEsc(r.phase.name||"Fase")})</option>`).join("");
+    const bd=document.createElement("div");bd.className="modal-backdrop show";bd.setAttribute("aria-hidden","false");
+    bd.innerHTML=`<div class="modal modal-sm" role="dialog" aria-modal="true"><div class="modal-head">Voorgangers kiezen - regel ${cur.nr}<button class="close" type="button" aria-label="Sluiten">✕</button></div><div class="modal-body"><select class="tpl-pred-select" multiple aria-label="Voorgangers kiezen">${opts||'<option disabled>Geen andere taken beschikbaar</option>'}</select><div class="tpl-pred-help">Kies de voorgangers, ook als deze lager in de lijst staan. Bestaande relatietypen en verschuivingen blijven behouden. Een nieuwe koppeling gebruikt einde-begin (FS).</div>${prepared.repairRequired?'<p role="alert">De huidige voorgangers van deze taak zijn niet eenduidig. Kies de juiste taken opnieuw om de koppeling te herstellen.</p>':""}<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn cancel" type="button">Annuleren</button><button class="btn primary save" type="button">Opslaan</button></div></div></div>`;
     document.body.appendChild(bd);
-    const close=()=>bd.remove(); bd.querySelector(".close").onclick=close; bd.querySelector(".cancel").onclick=close; bd.addEventListener("click",e=>{ if(e.target===bd) close(); });
-    bd.querySelector(".save").onclick=()=>{ const nums=Array.from(bd.querySelector("select").selectedOptions).map(o=>o.value); CWS.setState(s=>{ const ts=(s.templates?.taskSets||[]).find(x=>x.id===tplCtx.activeId); const tk=ts?.phases?.[pi]?.tasks?.[ti]; if(tk){ tk.pred=tplEncodePredFromNumbers(ts,cur.nr,nums); tk.predecessors=tk.pred; } return s; }); close(); renderTplEditor(); };
+    const close=()=>bd.remove();bd.querySelector(".close").onclick=close;bd.querySelector(".cancel").onclick=close;bd.addEventListener("click",e=>{if(e.target===bd)close();});
+    bd.querySelector(".save").onclick=()=>{
+      const ids=Array.from(bd.querySelector("select").selectedOptions).map(o=>rows.find(r=>String(r.nr)===o.value)?.task.id).filter(Boolean);
+      if(tplChange("setPredecessors",{pi,ti,ids},"Voorgangers opgeslagen."))close();
+    };
   }
 
   function renderTplEditor(){
@@ -710,33 +836,32 @@ function openTplModal(open){
     if(!tbody) return;
     tbody.innerHTML="";
 
+    const flatRows=tplFlatRows(tpl);
     (tpl.phases||[]).forEach((ph,pi)=>{
-      if(!(ph.tasks||[]).length){
-        const tr=document.createElement("tr");
-        tr.innerHTML = `<td class="smallmuted">—</td><td><strong>${ph.name}</strong></td><td class="smallmuted">—</td><td class="smallmuted">—</td><td class="smallmuted">—</td><td class="smallmuted">—</td><td class="smallmuted">—</td><td class="smallmuted">—</td><td class="smallmuted" style="text-align:center;">—</td><td class="smallmuted" style="text-align:right;">0</td><td class="smallmuted">—</td>
-          <td style="text-align:right;"><button class="smallbtn" data-act="delph" data-pi="${pi}">Verwijder fase</button></td>`;
-        tbody.appendChild(tr);
-      }
+      const phaseRow=document.createElement("tr");phaseRow.className="tpl-phase-row";phaseRow.dataset.pi=String(pi);phaseRow.dataset.phaseId=ph.id||"";
+      phaseRow.innerHTML=`<td>${tplOrderControls("phase",pi,pi,tpl.phases.length,ph.name)}</td><td><strong>${tplEsc(ph.name)}</strong></td><td colspan="9"><strong class="tpl-mobile-phase-name">${tplEsc(ph.name)}</strong>${(ph.tasks||[]).length} taken <button type="button" class="smallbtn" data-act="addt" data-pi="${pi}" aria-label="Taak toevoegen aan fase ${tplEsc(ph.name)}">Taak toevoegen</button></td>`;
+      tbody.appendChild(phaseRow);
       (ph.tasks||[]).forEach((t,ti)=>{
-        const tr=document.createElement("tr");
-        const flat = tplFlatRows(tpl).find(x=>x.pi===pi && x.ti===ti) || {nr:""};
-        const predText = tplPredNumbers(tpl, t.pred||t.predecessors||t.predecessor||"") || "—";
-        tr.innerHTML = `<td class="tpl-rowno">${flat.nr}</td><td><strong>${ph.name}</strong></td>
-          <td><input class="input" data-k="tname" data-pi="${pi}" data-ti="${ti}" value="${t.name||""}" aria-label="Taaknaam regel ${flat.nr}"/></td>
-          <td><div class="tpl-pred-cell"><span class="tpl-pred-nos" title="${t.pred||t.predecessors||""}">${predText}</span><button class="tpl-pred-pick" type="button" data-act="predpick" data-pi="${pi}" data-ti="${ti}">Kies</button></div></td>
+        const tr=document.createElement("tr");tr.className="tpl-task-row";tr.dataset.pi=String(pi);tr.dataset.ti=String(ti);tr.dataset.taskId=t.id||"";
+        const flat=flatRows.find(x=>x.pi===pi&&x.ti===ti)||{nr:""};
+        const predText=tplPredNumbers(tpl,t.pred||t.predecessors||t.predecessor||"")||"—";
+        tr.innerHTML=`<td class="tpl-rowno"><span class="tpl-rowno-value">${flat.nr}</span>${tplOrderControls("task",pi,ti,ph.tasks.length,t.name)}</td><td>${tplEsc(ph.name)}</td>
+          <td><input class="input" data-k="tname" data-pi="${pi}" data-ti="${ti}" value="${tplEsc(t.name)}" aria-label="Taaknaam regel ${flat.nr}"/></td>
+          <td><div class="tpl-pred-cell"><span class="tpl-pred-nos" title="${tplEsc(t.pred||t.predecessors||"")}">${tplEsc(predText)}</span><button class="tpl-pred-pick" type="button" data-act="predpick" data-pi="${pi}" data-ti="${ti}">Kies</button></div></td>
           <td>${tplDeptSelect(pi,ti,t.dept||t.department||t.afdeling||"")}</td>
-          <td><input class="tpl-resource-input" data-k="resource" data-pi="${pi}" data-ti="${ti}" value="${t.resource||t.resourceId||""}" placeholder="Resource" aria-label="Resource regel ${flat.nr}"/></td>
-          <td><input class="input" data-k="start" data-pi="${pi}" data-ti="${ti}" type="date" value="${t.start||t.startDate||""}" aria-label="Startdatum regel ${flat.nr}"/></td>
-          <td><input class="input" data-k="end" data-pi="${pi}" data-ti="${ti}" type="date" value="${t.end||t.endDate||""}" aria-label="Einddatum regel ${flat.nr}"/></td>
+          <td><input class="tpl-resource-input" data-k="resource" data-pi="${pi}" data-ti="${ti}" value="${tplEsc(t.resource||t.resourceId||"")}" placeholder="Resource" aria-label="Resource regel ${flat.nr}"/></td>
+          <td><input class="input" data-k="start" data-pi="${pi}" data-ti="${ti}" type="date" value="${tplEsc(t.start||t.startDate||"")}" aria-label="Startdatum regel ${flat.nr}"/></td>
+          <td><input class="input" data-k="end" data-pi="${pi}" data-ti="${ti}" type="date" value="${tplEsc(t.end||t.endDate||"")}" aria-label="Einddatum regel ${flat.nr}"/></td>
           <td><input class="input" data-k="days" data-pi="${pi}" data-ti="${ti}" type="number" min="1" step="1" style="width:86px" value="${Number(t.days||1)}" aria-label="Duur in dagen regel ${flat.nr}"/></td>
           <td><input class="input" data-k="hours" data-pi="${pi}" data-ti="${ti}" type="number" min="0" step="0.25" style="width:100px" value="${Number(t.hours||0)}" aria-label="Uren regel ${flat.nr}"/></td>
-          <td>${colorSelectHtml("color", pi, ti, t.colorKey||t.color||"c1")}</td>
-          <td style="text-align:right; display:flex; justify-content:flex-end; gap:8px;">
-            <button class="smallbtn" data-act="delt" data-pi="${pi}" data-ti="${ti}">Verwijder taak</button>
-          </td>`;
+          <td>${colorSelectHtml("color",pi,ti,t.colorKey||t.color||"c1")}<label class="tpl-shape-pick">Vorm <select data-k="barShape" data-pi="${pi}" data-ti="${ti}" aria-label="Balkvorm regel ${flat.nr}">${[["rounded","Afgerond"],["rectangle","Rechthoek"],["capsule","Capsule"]].map(([value,label])=>`<option value="${value}" ${(t.barShape||"rounded")===value?"selected":""}>${label}</option>`).join("")}</select></label></td>`;
         tbody.appendChild(tr);
       });
     });
+    tplBindDrag(tbody,".tpl-phase-row","phase");tplBindDrag(tbody,".tpl-task-row","task");
+    tbody.querySelectorAll("[data-order-move]").forEach(button=>button.addEventListener("click",()=>{
+      const from=Number(button.dataset.orderIndex);tplMoveRow(button.dataset.orderKind,Number(button.dataset.pi),from,from+Number(button.dataset.orderMove));
+    }));
 
     // bind input updates
     bindColorPreviews(tbody);
@@ -775,23 +900,17 @@ function openTplModal(open){
         if(act==="predpick"){
           openTplPredPicker(pi,ti);
           return;
+        } else if(act==="addt"){
+          tplAddTask(pi);
         } else if(act==="delph"){
-          CWS.setState(s=>{
-            const ts = (s.templates?.taskSets||[]).find(x=>x.id===tplCtx.activeId);
-            if(!ts) return s;
-            ts.phases.splice(pi,1);
-            return s;
-          });
+          const phase=activeTpl()?.phases?.[pi];if(!phase)return;
+          if(!confirm(`Fase “${phase.name}” met ${(phase.tasks||[]).length} taken verwijderen uit dit template?\n\nVerwijzingen naar deze taken worden ook verwijderd. Bestaande projectplanningen blijven behouden.`))return;
+          tplChange("deletePhase",{pi},"Fase en bijbehorende taken verwijderd.");
         } else if(act==="delt"){
-          CWS.setState(s=>{
-            const ts = (s.templates?.taskSets||[]).find(x=>x.id===tplCtx.activeId);
-            if(!ts) return s;
-            ts.phases?.[pi]?.tasks?.splice(ti,1);
-            return s;
-          });
+          const task=activeTpl()?.phases?.[pi]?.tasks?.[ti];if(!task)return;
+          if(!confirm(`Taak “${task.name}” verwijderen uit dit template?\n\nVerwijzingen naar deze taak worden ook verwijderd. Bestaande projectplanningen blijven behouden.`))return;
+          tplChange("deleteTask",{pi,ti},"Taak verwijderd.");
         }
-        renderTplEditor();
-        renderTplList();
       });
     });
   }
@@ -1763,7 +1882,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     ensureTemplatesInState();
     CWS.setState(s=>{
       const id = "tpl_" + Math.random().toString(16).slice(2,8);
-      s.templates.taskSets.unshift({ id, name:"Nieuw template", phases:[{ name:"Fase 1", colorKey:"c1", color:"c1", tasks:[{ name:"Taak 1", hours:8, dept:"", colorKey:"c1", color:"c1", days:5 }]}] });
+      s.templates.taskSets.unshift({ id, name:"Nieuw template", phases:[{ id:tplNewId("PH"), name:"Fase 1", colorKey:"c1", color:"c1", tasks:[{ id:tplNewId("T"), name:"Taak 1", hours:8, dept:"", colorKey:"c1", color:"c1", days:5 }]}] });
       return s;
     });
     tplCtx.activeId = CWS.getState().templates.taskSets[0].id;
@@ -1790,6 +1909,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       const i = s.templates.taskSets.findIndex(x=>x.id===tplCtx.activeId);
       if(i>=0) s.templates.taskSets.splice(i,1);
       if(!s.templates.taskSets.length) s.templates.taskSets.push({ id:"default", name:"Standaard", phases:[] });
+      if(s.templates.activeTaskSetId===tplCtx.activeId)s.templates.activeTaskSetId=s.templates.taskSets[0].id;
       return s;
     });
     tplCtx.activeId = CWS.getState().templates.taskSets[0].id;
@@ -1825,23 +1945,14 @@ let editCtx = { mode:"new", sec:"", id:"" };
     CWS.setState(s=>{
       const ts = s.templates.taskSets.find(x=>x.id===tplCtx.activeId);
       if(!ts) return s;
-      ts.phases.push({ name:"Nieuwe fase", colorKey:"c1", color:"c1", tasks:[] });
+      ts.phases.push({ id:tplNewId("PH"), name:"Nieuwe fase", colorKey:"c1", color:"c1", tasks:[] });
       return s;
     });
     renderTplList(); renderTplEditor();
   };
 
   const __taskAdd = document.getElementById("taskAdd");
-  if(__taskAdd) __taskAdd.onclick = ()=>{
-    CWS.setState(s=>{
-      const ts = s.templates.taskSets.find(x=>x.id===tplCtx.activeId);
-      if(!ts) return s;
-      if(!ts.phases.length) ts.phases.push({ name:"Fase 1", colorKey:"c1", color:"c1", tasks:[] });
-      ts.phases[0].tasks.push({ name:"Nieuwe taak", hours:8, dept:"", days:5, colorKey:"c1", color:"c1" });
-      return s;
-    });
-    renderTplList(); renderTplEditor();
-  };
+  if(__taskAdd) __taskAdd.onclick = ()=>tplAddTask(0);
 
 
   // Rights modal bindings (fixed)
