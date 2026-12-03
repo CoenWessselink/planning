@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFile, cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -142,7 +142,7 @@ test('demo gateway cannot be bypassed by static routing exclusions or production
   await assert.rejects(packageSnapshot(root, 'demo'), /uitsluitend/);
 });
 
-test('demo build protects every app page before inline startup and leaves the production entry unchanged', async t => {
+test('demo build protects every app page, excludes public legal documents and leaves the production entry unchanged', async t => {
   const directory = await temporary(t), output = path.join(directory, 'dist');
   const original = await readFile(path.join(ROOT, 'index.html'), 'utf8');
   const result = await buildDemo({root: ROOT, output, publicOrigin: 'https://public.example.test'});
@@ -159,6 +159,9 @@ test('demo build protects every app page before inline startup and leaves the pr
   assert.ok(!config.includes('SIGNING_SECRET'));
   await assert.rejects(readFile(path.join(output, 'functions/api/state.js')));
   await assert.rejects(readFile(path.join(output, 'beheer/index.html')));
+  assert.ok((await readdir(path.join(ROOT, 'assets/legal'))).some(file => file.endsWith('.html')),'the source contains public contract pages');
+  await assert.rejects(readdir(path.join(output, 'assets/legal')), {code: 'ENOENT'}, 'the separate demo must not serve or inject its runtime into public contract documents');
+  assert.equal(await readFile(path.join(output, 'assets/cws-mark.svg'), 'utf8'), await readFile(path.join(ROOT, 'assets/website/cws-logo.svg'), 'utf8'));
   const headers = await readFile(path.join(output, '_headers'), 'utf8');
   assert.ok(headers.includes('private, no-store')); assert.ok(!headers.includes('immutable'));
   await validateDemoRoutes(directory);

@@ -26,7 +26,12 @@ export async function buildDemo({root = ROOT, output = path.join(root, 'dist-dem
   await mkdir(output, {recursive: true});
   // Only the planning frontend is reused. No production Functions, portal,
   // website forms or database migrations enter the served demo directory.
-  for (const entry of ['assets', 'css', 'js', 'layers']) await cp(path.join(root, entry), path.join(output, entry), {recursive: true});
+  // Versioned contract documents belong to the public website. They are not
+  // planning app pages and must not receive the fictitious demo runtime.
+  for (const entry of ['assets', 'css', 'js', 'layers']) await cp(path.join(root, entry), path.join(output, entry), {
+    recursive: true,
+    filter: source => path.relative(root, source) !== path.join('assets', 'legal'),
+  });
   await rm(path.join(output, 'js/portal'), {recursive: true, force: true});
   await rm(path.join(output, 'assets/website/product-demo.mp4'), {force: true});
   await mkdir(path.join(output, 'app'), {recursive: true});
