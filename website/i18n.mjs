@@ -61,7 +61,8 @@ export function translateAuthoredHTML(source, language, translate) {
     if (/^<(?:script|style)\b|^<!/i.test(token)) { parent.index += 1; rendered.push(token); continue; }
     if (token.startsWith('<')) {
       const tag = token.match(/^<([\w:-]+)/)[1].toLowerCase(), attrs = attributes(token);
-      const skip = parent.skip || attrs.translate === 'no' || ['script','style','svg','math','code','pre','textarea','noscript'].includes(tag);
+      const skip = parent.skip || attrs.translate === 'no' || ['script','style','svg','math','code','pre','textarea'].includes(tag);
+      const inNoscript = parent.inNoscript || tag === 'noscript';
       if (!skip) for (const attribute of ['title','placeholder','aria-label','alt']) {
         const marker = 'data-cws-i18n-' + attribute;
         if (!Object.hasOwn(attrs,marker)) continue;
@@ -69,13 +70,17 @@ export function translateAuthoredHTML(source, language, translate) {
         token = token.replace(new RegExp('(\\s'+attribute+'=)(?:"[^"]*"|\'[^\']*\')'), (_whole,prefix) => prefix + '"' + translated + '"');
       }
       parent.index += 1;
-      if (!VOID_ELEMENTS.has(tag) && !token.endsWith('/>')) stack.push({tag,attrs,index:0,skip});
+      if (!VOID_ELEMENTS.has(tag) && !token.endsWith('/>')) stack.push({tag,attrs,index:0,skip,inNoscript});
       rendered.push(token); continue;
     }
     if (!parent.skip) {
       let original;
       if (Object.hasOwn(parent.attrs,'data-cws-i18n')) original = parent.attrs['data-cws-i18n'] || decodeHTML(token);
       else if (parent.attrs['data-cws-i18n-node']) original = JSON.parse(parent.attrs['data-cws-i18n-node'])[parent.index];
+      // Runtime bindings deliberately skip noscript because browsers expose it
+      // differently when scripting is enabled. Its authored fallback still
+      // needs the chosen language in the static response itself.
+      if (original === undefined && parent.inNoscript) original = decodeHTML(token);
       if (typeof original === 'string') token = escapeHTML(translate(original,language));
     }
     parent.index += 1; rendered.push(token);

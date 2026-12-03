@@ -220,6 +220,18 @@ test('German and English landing content is rendered before JavaScript, with pre
   const germanFeatures=visibleText(await readFile(path.join(directory,'de/functies/projectplanning/index.html'),'utf8'));
   assert.ok(englishFeatures.includes('Project planning'));
   assert.ok(germanFeatures.includes('Projektplanung'));
+  for(const [language,expectedText,expectedLink] of [
+    ['en','Prices are shown above. Enable JavaScript to check current online ordering availability, or','request information'],
+    ['de','Die Preise stehen oben. Aktivieren Sie JavaScript, um die aktuelle Verfügbarkeit der Online-Bestellung zu prüfen, oder','fordern Sie Informationen an']
+  ]){
+    const pricing=await readFile(path.join(directory,language,'tarieven/index.html'),'utf8');
+    const fallback=pricing.match(/<noscript>(.*?)<\/noscript>/s)?.[1];
+    assert.ok(fallback,'The no-JavaScript pricing fallback is retained');
+    assert.ok(visibleText(fallback).includes(expectedText));
+    assert.ok(visibleText(fallback).includes(expectedLink));
+    assert.ok(!visibleText(fallback).includes('De tarieven staan hierboven'));
+    assert.ok(fallback.includes('href="/'+language+'/contact/?interest=tarieven"'));
+  }
   const branches=JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
   for(const language of ['en','de'])for(const branch of branches){
     const source=await readFile(path.join(directory,language,'voor-wie',branch.slug,'index.html'),'utf8');
