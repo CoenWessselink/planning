@@ -33,7 +33,7 @@ async function requestAccess(page,suffix){
   const saved=harness.mainDb.sqlite.prepare('SELECT id FROM cws_enquiries WHERE email=?').get('gateway-'+suffix+'@example.test');
   const result=harness.handoffFor(saved.id);expect(result?.ok).toBe(true);
   await expect(page).toHaveURL(harness.demoOrigin+'/keuze/');
-  await expect(page.locator('[data-demo-sector]')).toHaveCount(3);
+  await expect(page.locator('[data-demo-sector]')).toHaveCount(11);
   // Playwright's URL filter omits Secure cookies on http even though Chromium
   // correctly treats loopback as trustworthy and sends the cookie itself.
   expect((await page.context().cookies()).find(cookie=>cookie.name===DEMO_COOKIE)).toMatchObject({httpOnly:true,secure:true,sameSite:'Lax',path:'/'});
@@ -109,7 +109,7 @@ test('real demo request, signed grant, secure session, app edit and replay stay 
 
     // Reopening the link in its existing browser resumes the same real session.
     await first.page.goto(result.handoffUrl);await expect(first.page).toHaveURL(harness.demoOrigin+'/keuze/');
-    await expect(first.page.locator('[data-demo-sector]')).toHaveCount(3);
+    await expect(first.page.locator('[data-demo-sector]')).toHaveCount(11);
     expect(harness.demoDb.sqlite.prepare('SELECT COUNT(*) AS n FROM demo_sessions').get().n).toBe(sessionsBefore);
     expect(harness.demoDb.sqlite.prepare('SELECT selected_sector FROM demo_sessions WHERE id=?').get(sessionRow.id).selected_sector).toBe('staalbouwer');
     expect(harness.snapshotMain()).toBe(harness.mainBefore);

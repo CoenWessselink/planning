@@ -1,7 +1,7 @@
 {
   "/": {
-    "title": "Projectplanning software voor bouw en productie | CWS Planning",
-    "description": "Plan projecten, Gantt-taken en capaciteit in één bedrijfsomgeving. Voor staalbouwers, aannemers en projectontwikkelaars. Ontdek CWS Planning en vraag de demo aan.",
+    "title": "Projectplanning voor bouw, techniek en productie | CWS Planning",
+    "description": "Plan projecten, taken en capaciteit in één omgeving. Ontdek elf branchevoorbeelden voor bouw, installaties, machinebouw, interieurbouw en onderhoud.",
     "label": "Home",
     "h1": "Projectplanning.<br>Grip op <span>capaciteit.</span>"
   },
@@ -59,236 +59,24 @@
     ]
   },
   "/voor-wie/": {
-    "title": "Planning voor staalbouw en bouwbedrijven | CWS Planning",
-    "description": "Ontdek planningssoftware voor staalbouwers, aannemers en projectontwikkelaars. Verbind projectfasen, afdelingen en capaciteit en bekijk uw branchevoorbeeld.",
-    "label": "Voor wie",
-    "h1": "Planning voor bouw<br><span class=\"blue\">en productie.</span>",
-    "sections": [
-      {
-        "heading": "Kies de route die bij uw planning past",
-        "paragraphs": [
-          "Een staalbouwer plant bijvoorbeeld engineering, fabricage en montage. Een aannemer bespreekt de bouwvolgorde en de aansluiting tussen eigen teams en onderaannemers. Een projectontwikkelaar volgt meerdere trajecten en beslismomenten. CWS Planning biedt daarvoor dezelfde basis van projecten, fasen, taken en uren.",
-          "U bepaalt zelf de afdelingen, werkweek en projectindeling. De branchevoorbeelden laten een mogelijke inrichting zien; zij schrijven geen bouwmethode of contractplanning voor. Probeer een herkenbaar voorbeeld en beoordeel of de overzichten bij uw werkwijze passen."
-        ],
-        "links": [
-          [
-            "/voor-wie/staalbouwer/",
-            "Projectplanning voor staalbouw"
-          ],
-          [
-            "/voor-wie/aannemer/",
-            "Bouwplanning voor aannemers"
-          ],
-          [
-            "/voor-wie/projectontwikkelaar/",
-            "Planning voor projectontwikkeling"
-          ]
-        ]
-      }
-    ]
+    "title": "Planning per branche: bouw, techniek en productie | CWS Planning",
+    "description": "Bekijk elf branchevoorbeelden met eigen projecten, afdelingen en taken. Probeer planningssoftware voor bouw, installatie, productie, infra en onderhoud.",
+    "label": "Voor wie"
   },
   "/voor-wie/staalbouwer/": {
     "title": "Planningssoftware voor staalbouwers | CWS Planning",
-    "description": "Verbind engineering, werkvoorbereiding, productie en montage in één staalbouwplanning. Bekijk afhankelijkheden en uren per afdeling. Vraag de CWS-demo aan.",
-    "label": "Staalbouw",
-    "h1": "Planning voor<br><span class=\"blue\">staalbouw.</span>",
-    "sections": [
-      {
-        "heading": "Van engineering naar productie: maak de volgorde zichtbaar",
-        "paragraphs": [
-          "Een staalbouwproject bestaat uit werkzaamheden die op elkaar aansluiten. Tekenwerk, werkvoorbereiding, materiaalbeschikbaarheid, fabricage en montage hebben elk hun eigen datums en uren. In CWS Planning verdeelt u het project in herkenbare fasen en taken. U koppelt deze aan de afdelingen van uw bedrijf.",
-          "Leg afhankelijkheden vast wanneer het ene werk pas na het andere kan beginnen. Een gewijzigde leverdatum of langere voorbereiding wordt zo in de context van het vervolg besproken. Controleer na iedere wijziging de taakdatums, ingestelde relaties en niet-werkbare dagen; de planning neemt uw inhoudelijke beoordeling niet over."
-        ],
-        "links": [
-          [
-            "/functies/projectplanning/",
-            "Projectplanning met fasen en afhankelijkheden"
-          ],
-          [
-            "/functies/modules/gantt/",
-            "Werken met de Gantt-tijdlijn"
-          ]
-        ]
-      },
-      {
-        "heading": "Beoordeel werkplaatsuren naast montagewerk",
-        "paragraphs": [
-          "Een tijdlijn vertelt wanneer het werk staat gepland. Het capaciteitsoverzicht helpt de verdeling van uren per afdeling en periode te onderzoeken. Zo kunt u productie en montage apart bekijken en daarna teruggaan naar de projecten die de belasting veroorzaken.",
-          "Begin met betrouwbare projecturen en een passende afdelingsindeling. Beoordeel bij een verschuiving niet alleen de week die rustiger wordt, maar ook de periode waarin het werk terechtkomt. Gebruik het verschil tussen capaciteit en benodigd als aanleiding om de inzet en volgorde gezamenlijk te bespreken."
-        ],
-        "items": [
-          "Leg projectgegevens en uren per afdeling vast.",
-          "Werk de fasen en taken uit op de tijdlijn.",
-          "Controleer de gevolgen voor productie én montage.",
-          "Deel een actueel overzicht met de betrokken collega’s."
-        ],
-        "links": [
-          [
-            "/functies/capaciteitsplanning/",
-            "Capaciteitsplanning per afdeling"
-          ],
-          [
-            "/functies/modules/rapporten/",
-            "Planningsoverzichten en rapportages"
-          ]
-        ]
-      },
-      {
-        "heading": "Probeer een staalbouwvoorbeeld vóór uw eigen inrichting",
-        "paragraphs": [
-          "Na een demoaanvraag kiest u het voorbeeld voor een staalbouwer. De gegevens zijn fictief. U kunt de planning verkennen, een wijziging beoordelen en opnieuw beginnen zonder een abonnement af te sluiten.",
-          "Voor een eigen bedrijfsomgeving kiest u een zakelijk maand- of jaarabonnement. Beide standaardpakketten omvatten vijf accounts en alle 19 modules. Uw beheerder nodigt collega’s uit en verdeelt de rollen. CWS Planning is planningssoftware; constructieve berekeningen, productiegegevens en de beoordeling van een veilig montageplan blijven afzonderlijke werkzaamheden."
-        ],
-        "links": [
-          [
-            "/demo/aanvragen/",
-            "Vraag de staalbouwdemo aan"
-          ],
-          [
-            "/tarieven/",
-            "Bekijk de abonnementstarieven"
-          ]
-        ]
-      }
-    ]
+    "description": "Plan engineering, werkvoorbereiding, productie en montage samen. Bekijk de uren per afdeling en probeer drie fictieve staalbouwprojecten in de CWS-demo.",
+    "label": "Staalbouw"
   },
   "/voor-wie/aannemer/": {
     "title": "Bouwplanning software voor aannemers | CWS Planning",
-    "description": "Plan voorbereiding, uitvoering en oplevering met CWS Planning. Verbind bouwtaken, mijlpalen, eigen teams en afhankelijkheden. Bekijk de aannemersdemo.",
-    "label": "Aannemers",
-    "h1": "Bouwplanning voor<br><span class=\"blue\">aannemers.</span>",
-    "sections": [
-      {
-        "heading": "Maak de bouwvolgorde bespreekbaar",
-        "paragraphs": [
-          "Een bruikbare bouwplanning laat zien welk werk moet gebeuren, wanneer het is gepland en welke werkzaamheden op elkaar wachten. Verdeel het project in fasen zoals voorbereiding, uitvoering en oplevering en voeg de taken toe die voor uw werk nodig zijn.",
-          "In de Gantt-weergave bekijkt u de samenhang per dag, week of maand. Gebruik afhankelijkheden waar de werkvolgorde dat vraagt. Stem datums en mijlpalen af op de werkelijke opdracht en uitvoering; de software stelt geen contractuele opleverdatum of uitvoeringsmethode voor u vast."
-        ],
-        "links": [
-          [
-            "/functies/modules/gantt/",
-            "Bekijk de Gantt-planning"
-          ],
-          [
-            "/functies/modules/projectplanning/",
-            "Projectplanning per project"
-          ]
-        ]
-      },
-      {
-        "heading": "Eigen teams en aansluitende werkzaamheden naast elkaar",
-        "paragraphs": [
-          "De planning kan werkzaamheden van verschillende betrokken partijen zichtbaar maken. U voert de taken, afspraken en afdelingen in die voor het project relevant zijn. Een taak voor een onderaannemer betekent op zichzelf niet dat deze partij toegang tot uw bedrijfsomgeving heeft.",
-          "Voor de eigen teams onderzoekt u de benodigde uren en capaciteit per afdeling en periode. Bij een verschoven taak bekijkt u ook het vervolg: ontstaat er ruimte, schuift werk naar een andere week of raakt een volgend onderdeel in de knel? Leg wijzigingen vast en stem ze af met de betrokkenen."
-        ],
-        "items": [
-          "Maak een herkenbare fasering voor het bouwproject.",
-          "Leg de volgorde en belangrijke datums vast.",
-          "Controleer uren en inzet binnen dezelfde periode.",
-          "Bepaal per collega welke rol en toegang nodig zijn."
-        ],
-        "links": [
-          [
-            "/functies/capaciteitsplanning/",
-            "Bekijk capaciteit en benodigde uren"
-          ],
-          [
-            "/functies/modules/rollen-rechten/",
-            "Rollen en toegang binnen uw bedrijf"
-          ]
-        ]
-      },
-      {
-        "heading": "Van demonstratie naar uw eigen bedrijfsomgeving",
-        "paragraphs": [
-          "De aannemersdemo gebruikt een fictieve planning. Daarmee kunt u de indeling en het gedrag van de overzichten bekijken voordat u met eigen projectgegevens begint. Een demoaanvraag sluit geen abonnement af.",
-          "Na het inloggen en kiezen of aanmaken van een bedrijfsomgeving controleert u het pakket en de factuurgegevens. Toegang tot het betaalde pakket wordt gekoppeld aan de gecontroleerde betaalstatus. Daarna richt de bedrijfsbeheerder afdelingen, werkweek en gebruikers in."
-        ],
-        "links": [
-          [
-            "/demo/aanvragen/",
-            "Probeer de demo voor aannemers"
-          ],
-          [
-            "/demo/bedrijf-inrichten/",
-            "Bekijk hoe u een bedrijf inricht"
-          ],
-          [
-            "/tarieven/",
-            "Vergelijk maand- en jaarabonnement"
-          ]
-        ]
-      }
-    ]
+    "description": "Stem voorbereiding, uitvoering, onderaannemers en oplevering op elkaar af. Probeer de bouwplanning en capaciteit met drie fictieve aannemersprojecten.",
+    "label": "Aannemerij"
   },
   "/voor-wie/projectontwikkelaar/": {
     "title": "Planning voor projectontwikkelaars | CWS Planning",
-    "description": "Houd ontwikkeling, vergunningen, inkoop en realisatie in samenhang. Plan fasen en beslismomenten over meerdere projecten met CWS Planning. Bekijk de demo.",
-    "label": "Projectontwikkeling",
-    "h1": "Planning voor<br><span class=\"blue\">project&shy;ontwikkeling.</span>",
-    "sections": [
-      {
-        "heading": "Van ontwikkeling naar realisatie op één tijdlijn",
-        "paragraphs": [
-          "Projectontwikkeling kent stappen die elkaar beïnvloeden: voorbereiding, besluitvorming, vergunningen, inkoop en realisatie. CWS Planning helpt u deze werkzaamheden als projecten, fasen en taken op een gezamenlijke tijdlijn te zetten. U kiest de indeling en datums die bij het betreffende traject horen.",
-          "Een vergunningstaak is een planningsregistratie, geen voorspelling van een overheidsbesluit. Leg verwachtingen en afspraken daarom duidelijk vast en werk de planning bij zodra nieuwe informatie beschikbaar is. Met afhankelijkheden maakt u zichtbaar welk vervolgwerk aan een eerdere stap is gekoppeld."
-        ],
-        "links": [
-          [
-            "/functies/projectplanning/",
-            "Projectfasen en afhankelijkheden plannen"
-          ],
-          [
-            "/functies/modules/projectoverzicht/",
-            "Projecten gezamenlijk beoordelen"
-          ]
-        ]
-      },
-      {
-        "heading": "Overzicht over meerdere trajecten",
-        "paragraphs": [
-          "Wanneer meerdere projecten tegelijk lopen, is het nuttig zowel het totale overzicht als de details van één project te kunnen bekijken. Filter op de relevante context en onderzoek de taken en uren die aandacht vragen. Houd het onderscheid tussen geplande datums, harde afspraken en nog te bevestigen uitgangspunten in uw werkproces zichtbaar.",
-          "Voor werkzaamheden van uw eigen organisatie kunt u uren per afdeling vastleggen en de verdeling over perioden beoordelen. Die uren zijn zo betrouwbaar als de invoer. Controleer wijzigingen samen met de projectverantwoordelijken en gebruik rapportages als basis voor overleg."
-        ],
-        "items": [
-          "Werk met herkenbare projectnamen en fasen.",
-          "Neem beslismomenten en aansluitende taken op.",
-          "Bekijk de gevolgen van een wijziging voor andere werkzaamheden.",
-          "Gebruik passende rollen voor beheerders, planners en lezers."
-        ],
-        "links": [
-          [
-            "/functies/modules/projecten/",
-            "Projectgegevens beheren"
-          ],
-          [
-            "/functies/modules/rapporten/",
-            "Overzichten delen en bespreken"
-          ]
-        ]
-      },
-      {
-        "heading": "Begin met een herkenbaar voorbeeld",
-        "paragraphs": [
-          "Kies na de demoaanvraag het fictieve voorbeeld voor een projectontwikkelaar. Verken de samenhang tussen fasen, taken en capaciteit. De demonstratie bevat geen echte project- of klantgegevens en sluit geen abonnement af.",
-          "De standaardabonnementen bieden vijf accounts per bedrijfsomgeving en alle 19 modules. Een gebruiker met lidmaatschappen bij meerdere bedrijven kiest bewust de juiste omgeving. Elke bedrijfsomgeving heeft eigen projecten, instellingen en rollen; het abonnement hoort bij de gekozen bedrijfsomgeving."
-        ],
-        "links": [
-          [
-            "/demo/aanvragen/",
-            "Vraag de projectontwikkelaarsdemo aan"
-          ],
-          [
-            "/demo/meerdere-bedrijven/",
-            "Bekijk het voorbeeld met meerdere bedrijven"
-          ],
-          [
-            "/tarieven/",
-            "Bekijk tarieven en pakketten"
-          ]
-        ]
-      }
-    ]
+    "description": "Verbind ontwikkeling, vergunningen, inkoop en realisatie. Bekijk fasen, mijlpalen en uren over drie fictieve vastgoedprojecten in de CWS Planning-demo.",
+    "label": "Projectontwikkeling"
   },
   "/voor-wie/productie-montage/": {
     "title": "Productieplanning en montageplanning | CWS Planning",
@@ -298,7 +86,7 @@
   },
   "/demo/": {
     "title": "Demo planningssoftware: Gantt en capaciteit | CWS Planning",
-    "description": "Vraag de CWS Planning-demo aan voor staalbouw, aannemerij of projectontwikkeling. Bekijk de video en probeer rondleidingen met fictieve planningsgegevens.",
+    "description": "Probeer CWS Planning met een van de elf branchevoorbeelden. Ontdek projecten, Gantt en capaciteit in uw eigen demo en bekijk de korte productvideo.",
     "label": "Demo"
   },
   "/tarieven/": {
@@ -898,5 +686,45 @@
         ]
       }
     ]
+  },
+  "/voor-wie/installateur/": {
+    "title": "Planningssoftware voor installatiebedrijven | CWS Planning",
+    "description": "Plan engineering, materiaalvoorbereiding en E- en W-montage samen. Vergelijk uren en ploegen per project. Probeer de demo voor installatietechniek.",
+    "label": "Installatietechniek"
+  },
+  "/voor-wie/machinebouwer/": {
+    "title": "Project- en capaciteitsplanning machinebouw | CWS Planning",
+    "description": "Verbind engineering, werkvoorbereiding, assemblage en testen in één machinebouwplanning. Bekijk werkplaatsuren en probeer drie fictieve projecten.",
+    "label": "Machinebouw"
+  },
+  "/voor-wie/interieurbouwer/": {
+    "title": "Planning voor interieurbouw en meubelbouw | CWS Planning",
+    "description": "Plan inmeten, tekenwerk, werkplaats en plaatsing in samenhang. Bekijk de uren van uw interieurprojecten en probeer de CWS-demo voor interieurbouw.",
+    "label": "Interieur- en meubelbouw"
+  },
+  "/voor-wie/prefab/": {
+    "title": "Planning voor prefab en houtskeletbouw | CWS Planning",
+    "description": "Stem engineering, elementproductie, expeditie en montage per bouwdeel af. Bekijk de capaciteitsplanning en probeer drie fictieve prefabprojecten.",
+    "label": "Prefab en houtskeletbouw"
+  },
+  "/voor-wie/dak-gevel/": {
+    "title": "Planning voor dak- en gevelbedrijven | CWS Planning",
+    "description": "Plan voorbereiding, logistiek, dakmontage en gevelmontage samen. Bekijk ploegen en niet-werkbare dagen en probeer de CWS Planning-demo voor dak en gevel.",
+    "label": "Dak en gevel"
+  },
+  "/voor-wie/infra/": {
+    "title": "Projectplanning voor infra en GWW | CWS Planning",
+    "description": "Plan werkvoorbereiding, grondwerk, riolering en verharding per werkvak. Bekijk de uren over meerdere infraprojecten en probeer de CWS Planning-demo.",
+    "label": "Infra en GWW"
+  },
+  "/voor-wie/engineering/": {
+    "title": "Planning voor engineering- en tekenbureaus | CWS Planning",
+    "description": "Verdeel ontwerp, tekenwerk en controle over projecten en beschikbare uren. Maak aanlevermomenten zichtbaar en probeer de CWS-demo voor engineering.",
+    "label": "Engineering en tekenwerk"
+  },
+  "/voor-wie/onderhoud/": {
+    "title": "Planning voor onderhoud en renovatie | CWS Planning",
+    "description": "Plan opname, werkvoorbereiding, uitvoering en oplevering per werkpakket. Bekijk teamuren over meerdere locaties en probeer de onderhouds- en renovatiedemo.",
+    "label": "Onderhoud en renovatie"
   }
 }

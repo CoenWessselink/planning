@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(root, "public");
 const pages = JSON.parse(await readFile(path.join(root, "pages.json"), "utf8"));
+const branches = JSON.parse(await readFile(path.join(root, "branches.json"), "utf8"));
 const providerFooter = await readFile(path.join(root, "partials", "provider-footer.html"), "utf8");
 function origin(value) {
   if (!value) return "";
@@ -20,7 +21,7 @@ const demoOrigin = origin(process.env.CWS_DEMO_URL || "");
 const indexable = process.env.CWS_PUBLIC_INDEXING === "true" && Boolean(publicOrigin);
 const configuredVideoDate = String(process.env.CWS_VIDEO_UPLOAD_DATE || "").trim();
 if (configuredVideoDate && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(configuredVideoDate) || !Number.isFinite(Date.parse(configuredVideoDate)))) throw new Error("CWS_VIDEO_UPLOAD_DATE must be the actual publication timestamp in ISO 8601 format.");
-const config = { publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: 40 };
+const config = { publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: 40, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
 const html = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const safeJSON = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 const byPath = new Map(pages.map(page => [page.path, page]));
@@ -76,17 +77,19 @@ for (const page of pages) {
     '<meta name="twitter:description" content="' + html(page.description) + '">'
   ];
   if (canonical && !page.private) {
-    const imageURL = publicOrigin + "/assets/website/photos/planning-site.webp";
-    const imageAlt = "CWS Planning: sfeerbeeld van een bouwproject in uitvoering";
+    const preview = page.image || {path:"/assets/website/photos/planning-site.webp", alt:"CWS Planning: sfeerbeeld van een bouwproject in uitvoering", width:1600, height:1200};
+    if (!/^\/assets\/website\/photos\/[a-z0-9-]+\.webp$/.test(preview.path) || !Number.isSafeInteger(preview.width) || !Number.isSafeInteger(preview.height)) throw new Error("Invalid social preview: " + page.path);
+    const imageURL = publicOrigin + preview.path;
+    const imageAlt = preview.alt;
     meta.push('<link rel="canonical" href="' + html(canonical) + '">');
     meta.push('<meta property="og:url" content="' + html(canonical) + '">');
     meta.push('<meta property="og:image" content="' + html(imageURL) + '">');
     meta.push('<meta property="og:image:type" content="image/webp">');
-    meta.push('<meta property="og:image:width" content="1600">');
-    meta.push('<meta property="og:image:height" content="1200">');
-    meta.push('<meta property="og:image:alt" content="' + imageAlt + '">');
+    meta.push('<meta property="og:image:width" content="' + preview.width + '">');
+    meta.push('<meta property="og:image:height" content="' + preview.height + '">');
+    meta.push('<meta property="og:image:alt" content="' + html(imageAlt) + '">');
     meta.push('<meta name="twitter:image" content="' + html(imageURL) + '">');
-    meta.push('<meta name="twitter:image:alt" content="' + imageAlt + '">');
+    meta.push('<meta name="twitter:image:alt" content="' + html(imageAlt) + '">');
     const graph = [
       organization(),
       {"@type":"WebSite","@id":publicOrigin + "/#website",name:"CWS Planning",alternateName:"CWS Planning software",url:publicOrigin + "/",inLanguage:"nl-NL",publisher:{"@id":publicOrigin + "/#organization"}},
@@ -101,7 +104,7 @@ for (const page of pages) {
   if ((content.match(/<!--CWS_META-->/g) || []).length !== 1 || (content.match(/<!--CWS_CONFIG-->/g) || []).length !== 1) throw new Error("Metadata/config anchor missing or duplicated: " + page.file);
   content = content.replace("<!--CWS_META-->", meta.join("\n"));
   content = content.replace("<!--CWS_CONFIG-->", '<script type="application/json" id="cws-public-config">' + safeJSON(config) + "</script>");
-  content = content.replace(/<script src="\/assets\/website\/site\.js[^>]*>/, '<script src="/js/core/locale.js?v=20261203-language-complete2" defer></script><script src="/assets/website/locale-catalog.js?v=20261203-language-complete2" defer></script><script src="/assets/website/locale-dynamic.js?v=20261203-language-complete2" defer></script><script src="/assets/website/locale-ui.js?v=20261203-language-complete2" defer></script>$&');
+  content = content.replace(/<script src="\/assets\/website\/site\.js[^>]*>/, '<script src="/js/core/locale.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-catalog.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-dynamic.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-ui.js?v=20261203-branches-languages" defer></script>$&');
   if (["/voorwaarden/", "/privacy/", "/verwerkersovereenkomst/", "/gegevens-en-overstappen/"].includes(page.path)) {
     const notice = 'De juridische documenten zijn in het Nederlands opgesteld. De Nederlandse tekst en de vermelde documentversie blijven van toepassing.';
     content = content.replace(/(<main\b[^>]*>)/, '$1<div class="container legal-language-notice" role="note" data-cws-i18n="' + html(notice) + '">' + html(notice) + '</div>');
@@ -110,7 +113,7 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-language-complete2");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-branches-languages");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   const target = path.join(out, page.file);
   await mkdir(path.dirname(target), { recursive:true });

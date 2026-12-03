@@ -2,8 +2,8 @@
   {
     "path": "/",
     "file": "index.html",
-    "title": "Projectplanning software voor bouw en productie | CWS Planning",
-    "description": "Plan projecten, Gantt-taken en capaciteit in één bedrijfsomgeving. Voor staalbouwers, aannemers en projectontwikkelaars. Ontdek CWS Planning en vraag de demo aan.",
+    "title": "Projectplanning voor bouw, techniek en productie | CWS Planning",
+    "description": "Plan projecten, taken en capaciteit in één omgeving. Ontdek elf branchevoorbeelden voor bouw, installaties, machinebouw, interieurbouw en onderhoud.",
     "private": false,
     "label": "Home"
   },
@@ -42,8 +42,8 @@
   {
     "path": "/voor-wie/",
     "file": "voor-wie/index.html",
-    "title": "Planning voor staalbouw en bouwbedrijven | CWS Planning",
-    "description": "Ontdek planningssoftware voor staalbouwers, aannemers en projectontwikkelaars. Verbind projectfasen, afdelingen en capaciteit en bekijk uw branchevoorbeeld.",
+    "title": "Planning per branche: bouw, techniek en productie | CWS Planning",
+    "description": "Bekijk elf branchevoorbeelden met eigen projecten, afdelingen en taken. Probeer planningssoftware voor bouw, installatie, productie, infra en onderhoud.",
     "private": false,
     "label": "Voor wie"
   },
@@ -51,31 +51,161 @@
     "path": "/voor-wie/staalbouwer/",
     "file": "voor-wie/staalbouwer/index.html",
     "title": "Planningssoftware voor staalbouwers | CWS Planning",
-    "description": "Verbind engineering, werkvoorbereiding, productie en montage in één staalbouwplanning. Bekijk afhankelijkheden en uren per afdeling. Vraag de CWS-demo aan.",
+    "description": "Plan engineering, werkvoorbereiding, productie en montage samen. Bekijk de uren per afdeling en probeer drie fictieve staalbouwprojecten in de CWS-demo.",
     "private": false,
-    "label": "Staalbouw"
+    "label": "Staalbouw",
+    "image": {
+      "path": "/assets/website/photos/planning-team.webp",
+      "alt": "Collega’s bespreken tekeningen tijdens een projectoverleg",
+      "width": 1600,
+      "height": 1067
+    }
   },
   {
     "path": "/voor-wie/aannemer/",
     "file": "voor-wie/aannemer/index.html",
     "title": "Bouwplanning software voor aannemers | CWS Planning",
-    "description": "Plan voorbereiding, uitvoering en oplevering met CWS Planning. Verbind bouwtaken, mijlpalen, eigen teams en afhankelijkheden. Bekijk de aannemersdemo.",
+    "description": "Stem voorbereiding, uitvoering, onderaannemers en oplevering op elkaar af. Probeer de bouwplanning en capaciteit met drie fictieve aannemersprojecten.",
     "private": false,
-    "label": "Aannemers"
+    "label": "Aannemerij",
+    "image": {
+      "path": "/assets/website/photos/planning-site.webp",
+      "alt": "Bouwkraan boven een gebouw in aanbouw",
+      "width": 1600,
+      "height": 1200
+    }
   },
   {
     "path": "/voor-wie/projectontwikkelaar/",
     "file": "voor-wie/projectontwikkelaar/index.html",
     "title": "Planning voor projectontwikkelaars | CWS Planning",
-    "description": "Houd ontwikkeling, vergunningen, inkoop en realisatie in samenhang. Plan fasen en beslismomenten over meerdere projecten met CWS Planning. Bekijk de demo.",
+    "description": "Verbind ontwikkeling, vergunningen, inkoop en realisatie. Bekijk fasen, mijlpalen en uren over drie fictieve vastgoedprojecten in de CWS Planning-demo.",
     "private": false,
-    "label": "Projectontwikkeling"
+    "label": "Projectontwikkeling",
+    "image": {
+      "path": "/assets/website/photos/planning-drawings.webp",
+      "alt": "Twee mensen werken samen aan een technische bouwtekening",
+      "width": 1600,
+      "height": 1067
+    }
+  },
+  {
+    "path": "/voor-wie/installateur/",
+    "file": "voor-wie/installateur/index.html",
+    "title": "Planningssoftware voor installatiebedrijven | CWS Planning",
+    "description": "Plan engineering, materiaalvoorbereiding en E- en W-montage samen. Vergelijk uren en ploegen per project. Probeer de demo voor installatietechniek.",
+    "private": false,
+    "label": "Installatietechniek",
+    "image": {
+      "path": "/assets/website/photos/branch-installatie.webp",
+      "alt": "Monteur werkt aan een elektrische schakelkast.",
+      "width": 1200,
+      "height": 800
+    }
+  },
+  {
+    "path": "/voor-wie/machinebouwer/",
+    "file": "voor-wie/machinebouwer/index.html",
+    "title": "Project- en capaciteitsplanning machinebouw | CWS Planning",
+    "description": "Verbind engineering, werkvoorbereiding, assemblage en testen in één machinebouwplanning. Bekijk werkplaatsuren en probeer drie fictieve projecten.",
+    "private": false,
+    "label": "Machinebouw",
+    "image": {
+      "path": "/assets/website/photos/branch-machinebouw.webp",
+      "alt": "Medewerker bij een groot machineonderdeel in een fabriek.",
+      "width": 1200,
+      "height": 800
+    }
+  },
+  {
+    "path": "/voor-wie/interieurbouwer/",
+    "file": "voor-wie/interieurbouwer/index.html",
+    "title": "Planning voor interieurbouw en meubelbouw | CWS Planning",
+    "description": "Plan inmeten, tekenwerk, werkplaats en plaatsing in samenhang. Bekijk de uren van uw interieurprojecten en probeer de CWS-demo voor interieurbouw.",
+    "private": false,
+    "label": "Interieur- en meubelbouw",
+    "image": {
+      "path": "/assets/website/photos/branch-interieur.webp",
+      "alt": "Interieurbouwer maakt aantekeningen naast een laptop in de werkplaats.",
+      "width": 1200,
+      "height": 800
+    }
+  },
+  {
+    "path": "/voor-wie/prefab/",
+    "file": "voor-wie/prefab/index.html",
+    "title": "Planning voor prefab en houtskeletbouw | CWS Planning",
+    "description": "Stem engineering, elementproductie, expeditie en montage per bouwdeel af. Bekijk de capaciteitsplanning en probeer drie fictieve prefabprojecten.",
+    "private": false,
+    "label": "Prefab en houtskeletbouw",
+    "image": {
+      "path": "/assets/website/photos/branch-prefab.webp",
+      "alt": "Houten wand- en dakconstructie van een gebouw in aanbouw.",
+      "width": 1200,
+      "height": 800
+    }
+  },
+  {
+    "path": "/voor-wie/dak-gevel/",
+    "file": "voor-wie/dak-gevel/index.html",
+    "title": "Planning voor dak- en gevelbedrijven | CWS Planning",
+    "description": "Plan voorbereiding, logistiek, dakmontage en gevelmontage samen. Bekijk ploegen en niet-werkbare dagen en probeer de CWS Planning-demo voor dak en gevel.",
+    "private": false,
+    "label": "Dak en gevel",
+    "image": {
+      "path": "/assets/website/photos/branch-dak-gevel.webp",
+      "alt": "Dakwerkers met bouwmaterialen op een dak in uitvoering.",
+      "width": 1200,
+      "height": 960
+    }
+  },
+  {
+    "path": "/voor-wie/infra/",
+    "file": "voor-wie/infra/index.html",
+    "title": "Projectplanning voor infra en GWW | CWS Planning",
+    "description": "Plan werkvoorbereiding, grondwerk, riolering en verharding per werkvak. Bekijk de uren over meerdere infraprojecten en probeer de CWS Planning-demo.",
+    "private": false,
+    "label": "Infra en GWW",
+    "image": {
+      "path": "/assets/website/photos/branch-infra.webp",
+      "alt": "Wegenbouwmedewerkers bij een graafmachine en vrachtwagen.",
+      "width": 1200,
+      "height": 676
+    }
+  },
+  {
+    "path": "/voor-wie/engineering/",
+    "file": "voor-wie/engineering/index.html",
+    "title": "Planning voor engineering- en tekenbureaus | CWS Planning",
+    "description": "Verdeel ontwerp, tekenwerk en controle over projecten en beschikbare uren. Maak aanlevermomenten zichtbaar en probeer de CWS-demo voor engineering.",
+    "private": false,
+    "label": "Engineering en tekenwerk",
+    "image": {
+      "path": "/assets/website/photos/planning-drawings.webp",
+      "alt": "Twee mensen werken samen aan een technische bouwtekening.",
+      "width": 1600,
+      "height": 1067
+    }
+  },
+  {
+    "path": "/voor-wie/onderhoud/",
+    "file": "voor-wie/onderhoud/index.html",
+    "title": "Planning voor onderhoud en renovatie | CWS Planning",
+    "description": "Plan opname, werkvoorbereiding, uitvoering en oplevering per werkpakket. Bekijk teamuren over meerdere locaties en probeer de onderhouds- en renovatiedemo.",
+    "private": false,
+    "label": "Onderhoud en renovatie",
+    "image": {
+      "path": "/assets/website/photos/branch-onderhoud.webp",
+      "alt": "Medewerkers werken aan de afwerking van een binnenruimte tijdens renovatie.",
+      "width": 1200,
+      "height": 800
+    }
   },
   {
     "path": "/demo/",
     "file": "demo/index.html",
     "title": "Demo planningssoftware: Gantt en capaciteit | CWS Planning",
-    "description": "Vraag de CWS Planning-demo aan voor staalbouw, aannemerij of projectontwikkeling. Bekijk de video en probeer rondleidingen met fictieve planningsgegevens.",
+    "description": "Probeer CWS Planning met een van de elf branchevoorbeelden. Ontdek projecten, Gantt en capaciteit in uw eigen demo en bekijk de korte productvideo.",
     "private": false,
     "label": "Demo"
   },
@@ -83,7 +213,7 @@
     "path": "/demo/aanvragen/",
     "file": "demo/aanvragen/index.html",
     "title": "Demo aanvragen | CWS Planning",
-    "description": "Vraag toegang tot de CWS Planning-demo aan. Kies daarna een fictief voorbeeldbedrijf voor staalbouw, aannemerij of projectontwikkeling.",
+    "description": "Vraag toegang tot de CWS Planning-demo aan. Kies een van de elf branchevoorbeelden en probeer projecten, taken en capaciteit met fictieve gegevens.",
     "private": true,
     "label": "Demo aanvragen"
   },

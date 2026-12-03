@@ -1,0 +1,275 @@
+{
+  "schemaVersion": 1,
+  "app": "CWS Planning",
+  "updatedOn": "2026-12-03",
+  "note": "Branch stock photography, not a CWS customer case or a picture of the fictitious demo project. Sources and subjects visually inspected before use. Existing media license records are in docs/media-sources-20261203.json.",
+  "photography": [
+    {
+      "sector": "installateur",
+      "id": "branch-installatie",
+      "photoId": 17842832,
+      "author": "Fatih Yurtman",
+      "sourceUrl": "https://www.pexels.com/photo/electrician-by-fuse-box-17842832/",
+      "altNl": "Monteur werkt aan een elektrische schakelkast.",
+      "altEn": "Technician working on an electrical control cabinet.",
+      "altDe": "Monteur bei der Arbeit an einem elektrischen Schaltschrank.",
+      "cropGuidance": "Keep worker at left and open cabinet at centre/right. Centre crop works.",
+      "provider": "Pexels",
+      "kind": "genuine-stock-photography",
+      "downloadUrl": "https://images.pexels.com/photos/17842832/pexels-photo-17842832.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "commercialUseGuidanceUrl": "https://help.pexels.com/hc/en-us/articles/360042295214-Can-I-use-the-photos-and-videos-for-a-commercial-project",
+      "retrievedOn": "2026-12-03",
+      "visuallyInspected": true,
+      "usage": "Illustrative industry stock photography. Do not identify people/sites as CWS customers, employees or owned projects, and do not imply endorsement.",
+      "derivatives": [
+        {
+          "path": "assets/website/photos/branch-installatie.webp",
+          "width": 1200,
+          "height": 800,
+          "bytes": 81856,
+          "sha256": "38f4210b9e1a32afe3eb72fba8fd7978dfba88f87b2e145a738a8a9e5e9ad02e"
+        },
+        {
+          "path": "assets/website/photos/branch-installatie-800.webp",
+          "width": 800,
+          "height": 533,
+          "bytes": 46840,
+          "sha256": "a59a65c17a60bf5f5ed2a213b890099604e166489394ac5b82d6033e81339c10"
+        }
+      ]
+    },
+    {
+      "sector": "machinebouwer",
+      "id": "branch-machinebouw",
+      "photoId": 2965258,
+      "author": "Kateryna Babaieva",
+      "sourceUrl": "https://www.pexels.com/photo/man-standing-in-front-of-gray-metal-machine-part-2965258/",
+      "altNl": "Medewerker bij een groot machineonderdeel in een fabriek.",
+      "altEn": "Worker beside a large machine component in a factory.",
+      "altDe": "Mitarbeiter neben einem großen Maschinenbauteil in einer Fabrik.",
+      "cropGuidance": "Keep machine component left and worker right. Centre crop works.",
+      "provider": "Pexels",
+      "kind": "genuine-stock-photography",
+      "downloadUrl": "https://images.pexels.com/photos/2965258/pexels-photo-2965258.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "commercialUseGuidanceUrl": "https://help.pexels.com/hc/en-us/articles/360042295214-Can-I-use-the-photos-and-videos-for-a-commercial-project",
+      "retrievedOn": "2026-12-03",
+      "visuallyInspected": true,
+      "usage": "Illustrative industry stock photography. Do not identify people/sites as CWS customers, employees or owned projects, and do not imply endorsement.",
+      "derivatives": [
+        {
+          "path": "assets/website/photos/branch-machinebouw.webp",
+          "width": 1200,
+          "height": 800,
+          "bytes": 99864,
+          "sha256": "72b10b4242375425ab972499c4c1af08801712ca6d066182f749b2d263808c88"
+        },
+        {
+          "path": "assets/website/photos/branch-machinebouw-800.webp",
+          "width": 800,
+          "height": 533,
+          "bytes": 58596,
+          "sha256": "665adcffce14abae5d49b728b526c635f5576b0fe34db0b06491dc9edf97f62c"
+        }
+      ]
+    },
+    {
+      "sector": "interieurbouwer",
+      "id": "branch-interieur",
+      "photoId": 6790752,
+      "author": "Tima Miroshnichenko",
+      "sourceUrl": "https://www.pexels.com/photo/a-man-doing-a-woodwork-6790752/",
+      "altNl": "Interieurbouwer maakt aantekeningen naast een laptop in de werkplaats.",
+      "altEn": "Woodworker taking notes beside a laptop in a workshop.",
+      "altDe": "Holzhandwerker macht sich neben einem Laptop in der Werkstatt Notizen.",
+      "cropGuidance": "Keep person centre/right and laptop bottom/left. Centre crop works.",
+      "provider": "Pexels",
+      "kind": "genuine-stock-photography",
+      "downloadUrl": "https://images.pexels.com/photos/6790752/pexels-photo-6790752.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "commercialUseGuidanceUrl": "https://help.pexels.com/hc/en-us/articles/360042295214-Can-I-use-the-photos-and-videos-for-a-commercial-project",
+      "retrievedOn": "2026-12-03",
+      "visuallyInspected": true,
+      "usage": "Illustrative industry stock photography. Do not identify people/sites as CWS customers, employees or owned projects, and do not imply endorsement.",
+      "derivatives": [
+        {
+          "path": "assets/website/photos/branch-interieur.webp",
+          "width": 1200,
+          "height": 800,
+          "bytes": 82228,
+          "sha256": "2d6b2e6bbbfffe8311a87a26c3b373f9cbbf5e9592e2ab27acfd5a0cfb0d8af5"
+        },
+        {
+          "path": "assets/website/photos/branch-interieur-800.webp",
+          "width": 800,
+          "height": 533,
+          "bytes": 48096,
+          "sha256": "23026142ea07be31e582f5775280668371034af8c98f43b34b63bc0274af0701"
+        }
+      ]
+    },
+    {
+      "sector": "prefab",
+      "id": "branch-prefab",
+      "photoId": 8830259,
+      "author": "Ron Lach",
+      "sourceUrl": "https://www.pexels.com/photo/wooden-construction-of-a-house-8830259/",
+      "altNl": "Houten wand- en dakconstructie van een gebouw in aanbouw.",
+      "altEn": "Timber wall and roof framing of a building under construction.",
+      "altDe": "Holzwand- und Dachkonstruktion eines Gebäudes im Bau.",
+      "cropGuidance": "Full timber framing context; illustrative timber construction, do not claim a particular prefab factory or CWS project.",
+      "provider": "Pexels",
+      "kind": "genuine-stock-photography",
+      "downloadUrl": "https://images.pexels.com/photos/8830259/pexels-photo-8830259.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "commercialUseGuidanceUrl": "https://help.pexels.com/hc/en-us/articles/360042295214-Can-I-use-the-photos-and-videos-for-a-commercial-project",
+      "retrievedOn": "2026-12-03",
+      "visuallyInspected": true,
+      "usage": "Illustrative industry stock photography. Do not identify people/sites as CWS customers, employees or owned projects, and do not imply endorsement.",
+      "derivatives": [
+        {
+          "path": "assets/website/photos/branch-prefab.webp",
+          "width": 1200,
+          "height": 800,
+          "bytes": 106858,
+          "sha256": "0b23d2698c69490a7d3cc5af2769982bea046aabebc4b8c409df9b3fccf6b027"
+        },
+        {
+          "path": "assets/website/photos/branch-prefab-800.webp",
+          "width": 800,
+          "height": 533,
+          "bytes": 59828,
+          "sha256": "9a8df6882a2c1c59a10e9867b4ad72b9a43247523902aba6916fe50576b3d233"
+        }
+      ]
+    },
+    {
+      "sector": "dak-gevel",
+      "id": "branch-dak-gevel",
+      "photoId": 8576025,
+      "author": "hans middendorp",
+      "sourceUrl": "https://www.pexels.com/photo/men-working-on-the-roof-8576025/",
+      "altNl": "Dakwerkers met bouwmaterialen op een dak in uitvoering.",
+      "altEn": "Roofing workers and building materials on a roof under construction.",
+      "altDe": "Dacharbeiter mit Baumaterial auf einem Dach im Bau.",
+      "cropGuidance": "Prefer object-position centre 60% to keep workers and roof when card is wide.",
+      "provider": "Pexels",
+      "kind": "genuine-stock-photography",
+      "downloadUrl": "https://images.pexels.com/photos/8576025/pexels-photo-8576025.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "commercialUseGuidanceUrl": "https://help.pexels.com/hc/en-us/articles/360042295214-Can-I-use-the-photos-and-videos-for-a-commercial-project",
+      "retrievedOn": "2026-12-03",
+      "visuallyInspected": true,
+      "usage": "Illustrative industry stock photography. Do not identify people/sites as CWS customers, employees or owned projects, and do not imply endorsement.",
+      "derivatives": [
+        {
+          "path": "assets/website/photos/branch-dak-gevel.webp",
+          "width": 1200,
+          "height": 960,
+          "bytes": 76848,
+          "sha256": "64186e922d47e4824805d2e29825b88562066c90c19e2f2dfa03e60897e8dce2"
+        },
+        {
+          "path": "assets/website/photos/branch-dak-gevel-800.webp",
+          "width": 800,
+          "height": 640,
+          "bytes": 42900,
+          "sha256": "87f606af59865ceb18b3d6d4f07e1eedff2a7db9b4441e39ba78e5ee0f10cb76"
+        }
+      ]
+    },
+    {
+      "sector": "infra",
+      "id": "branch-infra",
+      "photoId": 17843294,
+      "author": "Fatih Yurtman",
+      "sourceUrl": "https://www.pexels.com/photo/builders-on-road-17843294/",
+      "altNl": "Wegenbouwmedewerkers bij een graafmachine en vrachtwagen.",
+      "altEn": "Road construction workers beside an excavator and a truck.",
+      "altDe": "Straßenbaumitarbeiter neben einem Bagger und einem Lastwagen.",
+      "cropGuidance": "Landscape fits 16:9. Clothing carries employer lettering; use neutral stock caption, never present as CWS employees or endorsement.",
+      "provider": "Pexels",
+      "kind": "genuine-stock-photography",
+      "downloadUrl": "https://images.pexels.com/photos/17843294/pexels-photo-17843294.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "commercialUseGuidanceUrl": "https://help.pexels.com/hc/en-us/articles/360042295214-Can-I-use-the-photos-and-videos-for-a-commercial-project",
+      "retrievedOn": "2026-12-03",
+      "visuallyInspected": true,
+      "usage": "Illustrative industry stock photography. Do not identify people/sites as CWS customers, employees or owned projects, and do not imply endorsement.",
+      "derivatives": [
+        {
+          "path": "assets/website/photos/branch-infra.webp",
+          "width": 1200,
+          "height": 676,
+          "bytes": 70320,
+          "sha256": "a5cf9474239c0cf86ed63f3dfe474b1abaa1a3605b9e0b6d43e904ebda84dbfd"
+        },
+        {
+          "path": "assets/website/photos/branch-infra-800.webp",
+          "width": 800,
+          "height": 451,
+          "bytes": 42844,
+          "sha256": "9c4a1a32595ce2e899c69512a9803dc303d3bcf2d3b1b130ec5ef46e26fe6629"
+        }
+      ]
+    },
+    {
+      "sector": "onderhoud",
+      "id": "branch-onderhoud",
+      "photoId": 5493664,
+      "author": "Antoni Shkraba",
+      "sourceUrl": "https://www.pexels.com/photo/man-in-white-t-shirt-wearing-hard-hat-using-a-hose-to-wash-the-house-5493664/",
+      "altNl": "Medewerkers werken aan de afwerking van een binnenruimte tijdens renovatie.",
+      "altEn": "Workers finishing an interior during renovation.",
+      "altDe": "Mitarbeiter beim Innenausbau während einer Renovierung.",
+      "cropGuidance": "Photo title is inaccurate about washing; visually shows interior spraying/finishing. Use supplied factual alt.",
+      "provider": "Pexels",
+      "kind": "genuine-stock-photography",
+      "downloadUrl": "https://images.pexels.com/photos/5493664/pexels-photo-5493664.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "commercialUseGuidanceUrl": "https://help.pexels.com/hc/en-us/articles/360042295214-Can-I-use-the-photos-and-videos-for-a-commercial-project",
+      "retrievedOn": "2026-12-03",
+      "visuallyInspected": true,
+      "usage": "Illustrative industry stock photography. Do not identify people/sites as CWS customers, employees or owned projects, and do not imply endorsement.",
+      "derivatives": [
+        {
+          "path": "assets/website/photos/branch-onderhoud.webp",
+          "width": 1200,
+          "height": 800,
+          "bytes": 51806,
+          "sha256": "11162034f488fcb7b5531fd6572ccbb5dc55053a5456c308807d7d4d36aae10b"
+        },
+        {
+          "path": "assets/website/photos/branch-onderhoud-800.webp",
+          "width": 800,
+          "height": 533,
+          "bytes": 29756,
+          "sha256": "648213034e1ed411d884e97a0c4a6bf488e6502a317aad11b525f4bc0ffabfe6"
+        }
+      ]
+    },
+    {
+      "sector": "engineering",
+      "id": "planning-drawings",
+      "photoId": 13812421,
+      "author": "Maksim Romashkin",
+      "sourceUrl": "https://www.pexels.com/photo/men-creating-an-architecture-construction-drawing-13812421/",
+      "altNl": "Twee mensen werken samen aan een technische bouwtekening.",
+      "altEn": "Two people working together on a technical construction drawing.",
+      "altDe": "Zwei Personen arbeiten gemeinsam an einer technischen Bauzeichnung.",
+      "width": 1600,
+      "height": 1067,
+      "reuseExisting": "assets/website/photos/planning-drawings.webp",
+      "cropGuidance": "Existing licensed site asset; visually re-inspected. Hands and drawing remain central.",
+      "provider": "Pexels",
+      "kind": "genuine-stock-photography",
+      "downloadUrl": "https://images.pexels.com/photos/13812421/pexels-photo-13812421.jpeg?auto=compress&cs=tinysrgb&w=1800",
+      "licenseUrl": "https://www.pexels.com/license/",
+      "commercialUseGuidanceUrl": "https://help.pexels.com/hc/en-us/articles/360042295214-Can-I-use-the-photos-and-videos-for-a-commercial-project",
+      "retrievedOn": "2026-12-03",
+      "visuallyInspected": true,
+      "usage": "Illustrative industry stock photography. Do not identify people/sites as CWS customers, employees or owned projects, and do not imply endorsement."
+    }
+  ]
+}

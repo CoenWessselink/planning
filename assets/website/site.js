@@ -566,12 +566,41 @@
       return target.href;
     } catch (_) { return ""; }
   }
+  // Only public catalogue hints may cross the website/demo boundary. The
+  // signed grant still comes exclusively from the validated server response.
+  const demoChoices = Array.isArray(config.demoSectors) ? config.demoSectors : [];
+  const demoQuery = new URLSearchParams(location.search);
+  const branchPath = /^\/voor-wie\/([a-z0-9-]+)\/$/.exec(location.pathname)?.[1];
+  const requestedDemo = demoChoices.find(choice => typeof choice?.id === "string" && choice.id === (demoQuery.get("sector") || branchPath));
+  const requestedDemoLanguage = ["nl", "en", "de"].includes(demoQuery.get("lang")) ? demoQuery.get("lang") : "";
+  function withDemoSelection(value) {
+    const target = new URL(CWSUI.url(value));
+    if (requestedDemo) target.searchParams.set("sector", requestedDemo.id);
+    if (requestedDemoLanguage) target.searchParams.set("lang", requestedDemoLanguage);
+    return target.href;
+  }
+  if (requestedDemo || requestedDemoLanguage) {
+    $$('a[href]').forEach(link => {
+      const target = new URL(link.href, location.href);
+      if (target.pathname !== "/demo/aanvragen/" || ![location.origin, publicOrigin].includes(target.origin)) return;
+      if (requestedDemo && !target.searchParams.has("sector")) target.searchParams.set("sector", requestedDemo.id);
+      if (requestedDemoLanguage) target.searchParams.set("lang", requestedDemoLanguage);
+      link.href = target.href;
+    });
+  }
   const demoRequest = $("#demo-request-form");
   if (demoRequest) {
     const submit = $('button[type="submit"]', demoRequest);
     const continuation = $("[data-demo-continue]", demoRequest);
     const status = $(".form-status", demoRequest);
     const controls = $$("input,textarea,button", demoRequest);
+    if (requestedDemo) {
+      const selected = document.createElement("p");
+      selected.className = "notice demo-selection-notice";
+      selected.dataset.demoSelection = requestedDemo.id;
+      CWSUI.setText(selected, () => _t("Gekozen voorbeeld: {sector}. Na uw aanvraag staat deze branche voor u klaar. U kunt ook de andere voorbeelden proberen.", {sector:_t(requestedDemo.name)}));
+      demoRequest.before(selected);
+    }
     let pending = false, complete = false, requestId = "", lastRequestBody = "";
     const report = (message, kind = "error") => {
       showFormStatus(demoRequest, message, kind);
@@ -621,13 +650,14 @@
           complete = true;
           return;
         }
-        const handoff = demoHandoff(result.handoffUrl);
-        if (!handoff) throw new Error(_t("Uw aanvraag is ontvangen, maar de demo kon niet veilig worden geopend. Probeer het opnieuw of neem contact op."));
+        const approvedHandoff = demoHandoff(result.handoffUrl);
+        if (!approvedHandoff) throw new Error(_t("Uw aanvraag is ontvangen, maar de demo kon niet veilig worden geopend. Probeer het opnieuw of neem contact op."));
+        const handoff = withDemoSelection(approvedHandoff);
         complete = true;
         continuation.href = handoff;
         continuation.hidden = false;
-        report(_t("Uw aanvraag is ontvangen. De keuze uit drie voorbeeldbedrijven wordt geopend. Gebruik ‘Open de demo’ als u op deze pagina blijft."), "success");
-        location.assign(CWSUI.url(handoff));
+        report(_t("Uw aanvraag is ontvangen. De branchevoorbeelden worden geopend. Gebruik ‘Open de demo’ als u op deze pagina blijft."), "success");
+        location.assign(handoff);
       } catch (error) {
         if (error.code === "DEMO_REQUEST_CONFLICT") requestId = "";
         report(errorMessage(error) + _t(" Uw ingevulde gegevens zijn behouden."));

@@ -1,0 +1,1094 @@
+[
+  {
+    "slug": "staalbouwer",
+    "name": "Staalbouwer",
+    "label": "Staalbouw",
+    "group": "maak",
+    "headline": "Planning voor<br><span class=\"blue\">staalbouw.</span>",
+    "copy": "Verbind werkvoorbereiding, productie en montage. Zie hoe een gewijzigde leverdatum doorwerkt in taken en bezetting.",
+    "cardCopy": "Van tekenwerk naar werkplaats en montage. Zie hoe projectvolgorde en afdelingsuren samenhangen.",
+    "keywords": [
+      "planningssoftware staalbouw",
+      "planning staalbouwer",
+      "capaciteitsplanning staalbouw"
+    ],
+    "phases": [
+      "Engineering",
+      "Werkvoorbereiding",
+      "Productie",
+      "Montage"
+    ],
+    "tasks": [
+      "Constructie uitwerken",
+      "Materiaal en werkpakketten voorbereiden",
+      "Staalconstructie produceren",
+      "Constructie monteren"
+    ],
+    "workflowTitle": "Van tekening naar gemonteerde constructie.",
+    "workflowIntro": "Bekijk de samenhang tussen werkplaatsuren en montagewerk over meerdere projecten.",
+    "workflow": [
+      "Plan de uitwerking van de constructie en het moment waarop deze gereed moet zijn.",
+      "Zet materiaalvoorbereiding en werkpakketten voor de productie op de tijdlijn.",
+      "Verdeel de fabricage over de beschikbare werkplaatsperiode en projecturen.",
+      "Laat de geplande montage aansluiten op het voorafgaande werk."
+    ],
+    "bottleneckTitle": "Tekening later klaar. Wat betekent dat voor montage?",
+    "bottleneck": "Een latere afronding van het tekenwerk verandert de aansluiting op productie en montage. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.",
+    "exercise": [
+      "Open het voorbeeldproject Entresolvloer Werkplaats.",
+      "Verschuif de productietaak en bekijk de opvolgende montage en uren per afdeling.",
+      "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling."
+    ],
+    "projects": [
+      "Bedrijfshal Noord",
+      "Entresolvloer Werkplaats",
+      "Trappenhuis Centrum"
+    ],
+    "projectDetails": [
+      "Een staalconstructie met opeenvolgend tekenwerk, productie en montage.",
+      "Een extra opdracht die tegelijk ruimte vraagt in de werkplaats.",
+      "Een tweede montagestroom om de inzet over projecten te vergelijken."
+    ],
+    "modulesIntro": "Bekijk de samenhang tussen werkplaatsuren en montagewerk over meerdere projecten.",
+    "modules": [
+      {
+        "href": "/functies/modules/gantt/",
+        "icon": "gantt",
+        "name": "Gantt en afhankelijkheden",
+        "description": "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn."
+      },
+      {
+        "href": "/functies/capaciteitsplanning/",
+        "icon": "chart",
+        "name": "Capaciteit per afdeling",
+        "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
+      },
+      {
+        "href": "/functies/modules/afdelingsplanning/",
+        "icon": "team",
+        "name": "Afdelingsplanning",
+        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+      }
+    ],
+    "faq": [
+      {
+        "question": "Kan ik productie en montage afzonderlijk bekijken?",
+        "answer": "U richt deze als afzonderlijke afdelingen in. De planning en capaciteit gebruiken dezelfde afdelingsindeling."
+      },
+      {
+        "question": "Zijn de projecten in de staalbouwdemo echte klantprojecten?",
+        "answer": "Nee, de demo bevat fictieve projecten en medewerkers. U kunt het voorbeeld verkennen en opnieuw beginnen."
+      },
+      {
+        "question": "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?",
+        "answer": "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie."
+      }
+    ],
+    "ctaTitle": "Bekijk uw staalbouwplanning als één geheel.",
+    "ctaCopy": "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.",
+    "photo": {
+      "file": "planning-team",
+      "width": 1600,
+      "height": 1067,
+      "alt": "Collega’s bespreken tekeningen tijdens een projectoverleg"
+    },
+    "seo": {
+      "title": "Planningssoftware voor staalbouwers | CWS Planning",
+      "description": "Plan engineering, werkvoorbereiding, productie en montage samen. Bekijk de uren per afdeling en probeer drie fictieve staalbouwprojecten in de CWS-demo.",
+      "label": "Staalbouw"
+    }
+  },
+  {
+    "slug": "aannemer",
+    "name": "Aannemer",
+    "label": "Aannemerij",
+    "group": "bouw",
+    "headline": "Bouwplanning voor<br><span class=\"blue\">aannemers.</span>",
+    "copy": "Breng uitvoering, eigen teams en het werk van onderaannemers samen in uw projectplanning. Houd volgorde en mijlpalen zichtbaar.",
+    "cardCopy": "Houd bouwfasen, eigen teams en aansluitend werk bij elkaar. Van voorbereiding tot oplevering.",
+    "keywords": [
+      "bouwplanning software",
+      "planning aannemer",
+      "projectplanning bouwbedrijf"
+    ],
+    "phases": [
+      "Voorbereiding",
+      "Uitvoering",
+      "Onderaannemers",
+      "Oplevering"
+    ],
+    "tasks": [
+      "Werkvoorbereiding afronden",
+      "Ruwbouw uitvoeren",
+      "Installaties en afbouw afstemmen",
+      "Opleverpunten controleren"
+    ],
+    "workflowTitle": "De bouwvolgorde voor iedereen in beeld.",
+    "workflowIntro": "Bespreek de bouwvolgorde en beschikbare uren vanuit één planning.",
+    "workflow": [
+      "Maak de voorbereiding en benodigde uitgangspunten zichtbaar vóór de uitvoering.",
+      "Plan de ruwbouw met de benodigde uren voor het eigen uitvoeringsteam.",
+      "Zet installaties en afbouw in de juiste volgorde naast de bouwtaken.",
+      "Reserveer tijd om opleverpunten te controleren en af te ronden."
+    ],
+    "bottleneckTitle": "Ruwbouw schuift. Het vervolg moet mee.",
+    "bottleneck": "Een uitloop in de ruwbouw vraagt om nieuwe afstemming met installateurs en afbouwteams. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.",
+    "exercise": [
+      "Open het voorbeeldproject Renovatie Dorpshuis.",
+      "Verschuif de ruwbouw en bekijk wat er met de opvolgende werkzaamheden gebeurt.",
+      "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling."
+    ],
+    "projects": [
+      "Nieuwbouw 12 woningen",
+      "Renovatie Dorpshuis",
+      "Uitbreiding Sportgebouw"
+    ],
+    "projectDetails": [
+      "Een nieuwbouwtraject met een duidelijke volgorde van ruwbouw tot oplevering.",
+      "Een renovatie die dezelfde teams in een andere periode nodig heeft.",
+      "Een uitbreiding om de projectbezetting naast de andere opdrachten te bekijken."
+    ],
+    "modulesIntro": "Bespreek de bouwvolgorde en beschikbare uren vanuit één planning.",
+    "modules": [
+      {
+        "href": "/functies/modules/gantt/",
+        "icon": "gantt",
+        "name": "Gantt en afhankelijkheden",
+        "description": "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn."
+      },
+      {
+        "href": "/functies/capaciteitsplanning/",
+        "icon": "chart",
+        "name": "Capaciteit per afdeling",
+        "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
+      },
+      {
+        "href": "/functies/modules/afdelingsplanning/",
+        "icon": "team",
+        "name": "Afdelingsplanning",
+        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+      }
+    ],
+    "faq": [
+      {
+        "question": "Kan ik eigen teams en onderaannemers onderscheiden?",
+        "answer": "U kunt herkenbare afdelingen en taken gebruiken om hun werkzaamheden apart in de planning te zetten. De inrichting en afspraken bepaalt uw bedrijf."
+      },
+      {
+        "question": "Kan ik meerdere bouwprojecten plannen?",
+        "answer": "De demo bevat drie fictieve projecten. Daarmee kunt u de planning en de benodigde uren over projecten vergelijken."
+      },
+      {
+        "question": "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?",
+        "answer": "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie."
+      }
+    ],
+    "ctaTitle": "Bespreek de bouwvolgorde met het hele beeld erbij.",
+    "ctaCopy": "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.",
+    "photo": {
+      "file": "planning-site",
+      "width": 1600,
+      "height": 1200,
+      "alt": "Bouwkraan boven een gebouw in aanbouw"
+    },
+    "seo": {
+      "title": "Bouwplanning software voor aannemers | CWS Planning",
+      "description": "Stem voorbereiding, uitvoering, onderaannemers en oplevering op elkaar af. Probeer de bouwplanning en capaciteit met drie fictieve aannemersprojecten.",
+      "label": "Aannemerij"
+    }
+  },
+  {
+    "slug": "projectontwikkelaar",
+    "name": "Projectontwikkelaar",
+    "label": "Projectontwikkeling",
+    "group": "bouw",
+    "headline": "Planning voor<br><span class=\"blue\">project&shy;ontwikkeling.</span>",
+    "copy": "Houd samenhang tussen ontwikkeling, vergunningen, inkoop en realisatie. Bekijk meerdere projecten vanuit dezelfde planning en mijlpalen.",
+    "cardCopy": "Houd ontwikkeling, beslismomenten en realisatie in samenhang over meerdere trajecten.",
+    "keywords": [
+      "planning projectontwikkeling",
+      "projectplanning vastgoed",
+      "planning projectontwikkelaar"
+    ],
+    "phases": [
+      "Ontwikkeling",
+      "Vergunningen",
+      "Inkoop",
+      "Realisatie"
+    ],
+    "tasks": [
+      "Plan en haalbaarheid uitwerken",
+      "Vergunningstraject begeleiden",
+      "Partners en contracten afstemmen",
+      "Voortgang realisatie begeleiden"
+    ],
+    "workflowTitle": "Van eerste plan naar overdracht.",
+    "workflowIntro": "Houd de datums, werkzaamheden en mijlpalen van meerdere ontwikkeltrajecten bij elkaar.",
+    "workflow": [
+      "Plan de uitwerking van het plan en de afstemming over haalbaarheid.",
+      "Maak werkzaamheden in het vergunningstraject zichtbaar met hun geplande datums.",
+      "Zet partnerafstemming en contractvoorbereiding op het juiste moment.",
+      "Volg werkzaamheden in de realisatie tot de overdrachtsmijlpaal."
+    ],
+    "bottleneckTitle": "Een besluit schuift. Welke fase raakt dat?",
+    "bottleneck": "Een later beslismoment werkt door in de voorbereiding van de volgende projectfase. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.",
+    "exercise": [
+      "Open het voorbeeldproject Transformatie Havenkade.",
+      "Verplaats een taak in het vergunningstraject en beoordeel het vervolg.",
+      "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling."
+    ],
+    "projects": [
+      "Woonkwartier Parkzicht",
+      "Transformatie Havenkade",
+      "Gemengd project Stationsplein"
+    ],
+    "projectDetails": [
+      "Een woningontwikkeling met voorbereiding, vergunningstraject en realisatie.",
+      "Een transformatie met andere startdatums en dezelfde projectafdelingen.",
+      "Een gemengd project om de samenhang in de portefeuille te bekijken."
+    ],
+    "modulesIntro": "Houd de datums, werkzaamheden en mijlpalen van meerdere ontwikkeltrajecten bij elkaar.",
+    "modules": [
+      {
+        "href": "/functies/modules/gantt/",
+        "icon": "gantt",
+        "name": "Gantt en afhankelijkheden",
+        "description": "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn."
+      },
+      {
+        "href": "/functies/capaciteitsplanning/",
+        "icon": "chart",
+        "name": "Capaciteit per afdeling",
+        "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
+      },
+      {
+        "href": "/functies/modules/projectoverzicht/",
+        "icon": "folder",
+        "name": "Projectoverzicht",
+        "description": "Open de juiste projectcontext vanuit het gezamenlijke overzicht."
+      }
+    ],
+    "faq": [
+      {
+        "question": "Kan ik besluitvorming als mijlpaal opnemen?",
+        "answer": "U kunt mijlpalen aan de planning toevoegen. Leg de feitelijke uitgangspunten en besluiten zelf vast en houd de planning daarop actueel."
+      },
+      {
+        "question": "Berekent CWS de haalbaarheid van een ontwikkeling?",
+        "answer": "CWS brengt projecten, taken, uren en datums samen. Financiële haalbaarheid en inhoudelijke projectbeoordeling voert u afzonderlijk uit."
+      },
+      {
+        "question": "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?",
+        "answer": "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie."
+      }
+    ],
+    "ctaTitle": "Houd de volgende stap in elk traject zichtbaar.",
+    "ctaCopy": "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.",
+    "photo": {
+      "file": "planning-drawings",
+      "width": 1600,
+      "height": 1067,
+      "alt": "Twee mensen werken samen aan een technische bouwtekening"
+    },
+    "seo": {
+      "title": "Planning voor projectontwikkelaars | CWS Planning",
+      "description": "Verbind ontwikkeling, vergunningen, inkoop en realisatie. Bekijk fasen, mijlpalen en uren over drie fictieve vastgoedprojecten in de CWS Planning-demo.",
+      "label": "Projectontwikkeling"
+    }
+  },
+  {
+    "slug": "installateur",
+    "name": "Installatiebedrijf",
+    "label": "Installatietechniek",
+    "group": "techniek",
+    "headline": "Planning voor<br><span class=\"blue\">installatiebedrijven.</span>",
+    "copy": "Breng engineering, materiaalvoorbereiding en montage samen in één projectplanning. Zie welke ploegen wanneer nodig zijn en houd ruimte voor afmontage en oplevering.",
+    "cardCopy": "Stem tekenwerk, voorbereiding en E- en W-montage af. Houd de inzet van ploegen zichtbaar.",
+    "keywords": [
+      "planningssoftware installatiebedrijf",
+      "projectplanning installatietechniek",
+      "planning installateur"
+    ],
+    "phases": [
+      "Engineering",
+      "Werkvoorbereiding",
+      "Elektromontage",
+      "Werktuigbouwkundige montage"
+    ],
+    "tasks": [
+      "Installatietekeningen uitwerken",
+      "Materiaal en uitvoering voorbereiden",
+      "Kabelwegen en aansluitingen monteren",
+      "Leidingwerk en afmontage uitvoeren"
+    ],
+    "workflowTitle": "Van installatietekening naar afmontage.",
+    "workflowIntro": "Bekijk de benodigde uren van elektrotechniek en werktuigbouw afzonderlijk, ook wanneer meerdere projecten tegelijk lopen.",
+    "workflow": [
+      "Plan de uitwerking van installatietekeningen voordat het montagewerk start.",
+      "Breng materiaalvoorbereiding en de geplande uitvoeringsvolgorde bij elkaar.",
+      "Verdeel kabelwegen en aansluitingen over de elektrotechnische taken en uren.",
+      "Plan leidingwerk en afmontage met een eigen afdeling en eigen inzet."
+    ],
+    "bottleneckTitle": "Een werkgebied is later vrij. Waar kunnen uw ploegen heen?",
+    "bottleneck": "Een later beschikbaar werkgebied of extra voorbereiding verschuift de inzet van montageploegen. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.",
+    "exercise": [
+      "Open het voorbeeldproject Renovatie techniekruimte.",
+      "Verplaats het begin van de montage en beoordeel de opvolgende taken en benodigde montage-uren.",
+      "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling."
+    ],
+    "projects": [
+      "Kantoorinstallatie Havenstraat",
+      "Renovatie techniekruimte",
+      "Installaties bedrijfsunit Oost"
+    ],
+    "projectDetails": [
+      "Een kantoorproject met elektrotechnische en werktuigbouwkundige werkzaamheden.",
+      "Een techniekruimte die voorbereiding en montage in een korter werkgebied samenbrengt.",
+      "Een bedrijfsunit om de inzet van beide montageafdelingen te vergelijken."
+    ],
+    "modulesIntro": "Bekijk de benodigde uren van elektrotechniek en werktuigbouw afzonderlijk, ook wanneer meerdere projecten tegelijk lopen.",
+    "modules": [
+      {
+        "href": "/functies/modules/gantt/",
+        "icon": "gantt",
+        "name": "Gantt en afhankelijkheden",
+        "description": "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn."
+      },
+      {
+        "href": "/functies/capaciteitsplanning/",
+        "icon": "chart",
+        "name": "Capaciteit per afdeling",
+        "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
+      },
+      {
+        "href": "/functies/modules/afdelingsplanning/",
+        "icon": "team",
+        "name": "Afdelingsplanning",
+        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+      }
+    ],
+    "faq": [
+      {
+        "question": "Kan ik elektrotechniek en werktuigbouw afzonderlijk plannen?",
+        "answer": "Ja. In het voorbeeld zijn dit afzonderlijke afdelingen met eigen taken en uren. U past de afdelingsindeling aan uw bedrijf aan."
+      },
+      {
+        "question": "Kan ik voorbereiding en montage in één planning zetten?",
+        "answer": "U verdeelt het project in fasen en taken en legt de gewenste volgorde vast met afhankelijkheden."
+      },
+      {
+        "question": "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?",
+        "answer": "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie."
+      }
+    ],
+    "ctaTitle": "Breng uw installatieprojecten en ploegen samen.",
+    "ctaCopy": "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.",
+    "photo": {
+      "file": "branch-installatie",
+      "width": 1200,
+      "height": 800,
+      "alt": "Monteur werkt aan een elektrische schakelkast."
+    },
+    "seo": {
+      "title": "Planningssoftware voor installatiebedrijven | CWS Planning",
+      "description": "Plan engineering, materiaalvoorbereiding en E- en W-montage samen. Vergelijk uren en ploegen per project. Probeer de demo voor installatietechniek.",
+      "label": "Installatietechniek"
+    }
+  },
+  {
+    "slug": "machinebouwer",
+    "name": "Machinebouwer",
+    "label": "Machinebouw",
+    "group": "maak",
+    "headline": "Planning voor<br><span class=\"blue\">machinebouw.</span>",
+    "copy": "Houd engineering, assemblage en testwerk op elkaar afgestemd. Maak zichtbaar wanneer een project de werkplaats nodig heeft en wat een verschuiving betekent voor andere opdrachten.",
+    "cardCopy": "Verbind engineering, assemblage en testen. Zie wanneer iedere opdracht de werkplaats nodig heeft.",
+    "keywords": [
+      "projectplanning machinebouw",
+      "capaciteitsplanning machinebouw",
+      "planning assemblage"
+    ],
+    "phases": [
+      "Engineering",
+      "Werkvoorbereiding",
+      "Assemblage",
+      "Testen en oplevering"
+    ],
+    "tasks": [
+      "Machineontwerp uitwerken",
+      "Onderdelen en montage voorbereiden",
+      "Machine en modules assembleren",
+      "Testwerk en herstelpunten uitvoeren"
+    ],
+    "workflowTitle": "Van machineontwerp naar geteste module.",
+    "workflowIntro": "Beoordeel de bezetting van assemblage en testen naast het voorbereidende werk.",
+    "workflow": [
+      "Zet ontwerpwerk en de bijbehorende engineeringuren in de projectplanning.",
+      "Plan de voorbereiding van onderdelen en montage vóór de assemblage.",
+      "Maak zichtbaar wanneer machines en modules capaciteit in de werkplaats vragen.",
+      "Neem testwerk en herstelpunten als aparte taken op vóór de overdracht."
+    ],
+    "bottleneckTitle": "Assemblage loopt uit. Blijft er ruimte om te testen?",
+    "bottleneck": "Uitloop in de assemblage kan overlappen met testwerk of de start van een volgende opdracht. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.",
+    "exercise": [
+      "Open het voorbeeldproject Ombouw verpakkingsmachine.",
+      "Geef de assemblage extra tijd en bekijk de aansluiting op het testwerk en andere projecten.",
+      "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling."
+    ],
+    "projects": [
+      "Assemblagelijn module A",
+      "Ombouw verpakkingsmachine",
+      "Testopstelling werkplaats"
+    ],
+    "projectDetails": [
+      "Een module met een langere assemblagefase en aansluitend testwerk.",
+      "Een ombouwopdracht die dezelfde afdelingen in een andere periode nodig heeft.",
+      "Een testopstelling om engineering, assemblage en testcapaciteit te vergelijken."
+    ],
+    "modulesIntro": "Beoordeel de bezetting van assemblage en testen naast het voorbereidende werk.",
+    "modules": [
+      {
+        "href": "/functies/modules/gantt/",
+        "icon": "gantt",
+        "name": "Gantt en afhankelijkheden",
+        "description": "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn."
+      },
+      {
+        "href": "/functies/capaciteitsplanning/",
+        "icon": "chart",
+        "name": "Capaciteit per afdeling",
+        "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
+      },
+      {
+        "href": "/functies/modules/afdelingsplanning/",
+        "icon": "team",
+        "name": "Afdelingsplanning",
+        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+      }
+    ],
+    "faq": [
+      {
+        "question": "Kan ik engineering, assemblage en testen apart bekijken?",
+        "answer": "In de demo heeft elk onderdeel een eigen afdeling en taken. U kunt de planning en benodigde uren per afdeling beoordelen."
+      },
+      {
+        "question": "Kan ik testen na assemblage laten volgen?",
+        "answer": "U kunt een afhankelijkheid tussen de taken vastleggen en de datums na een wijziging controleren."
+      },
+      {
+        "question": "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?",
+        "answer": "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie."
+      }
+    ],
+    "ctaTitle": "Maak ruimte voor assemblage én testwerk.",
+    "ctaCopy": "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.",
+    "photo": {
+      "file": "branch-machinebouw",
+      "width": 1200,
+      "height": 800,
+      "alt": "Medewerker bij een groot machineonderdeel in een fabriek."
+    },
+    "seo": {
+      "title": "Project- en capaciteitsplanning machinebouw | CWS Planning",
+      "description": "Verbind engineering, werkvoorbereiding, assemblage en testen in één machinebouwplanning. Bekijk werkplaatsuren en probeer drie fictieve projecten.",
+      "label": "Machinebouw"
+    }
+  },
+  {
+    "slug": "interieurbouwer",
+    "name": "Interieurbouwer",
+    "label": "Interieur- en meubelbouw",
+    "group": "maak",
+    "headline": "Planning voor<br><span class=\"blue\">interieurbouw.</span>",
+    "copy": "Van inmeten tot plaatsing: houd tekenwerk, werkplaats en montage bij elkaar. Bekijk welke opdrachten tegelijk door de werkplaats gaan en wanneer het montageteam nodig is.",
+    "cardCopy": "Houd inmeten, tekenwerk, werkplaats en plaatsing bij elkaar. Overzicht voor elk maatwerkproject.",
+    "keywords": [
+      "planning interieurbouw",
+      "werkplaatsplanning meubelbouw",
+      "planningssoftware interieurbouwer"
+    ],
+    "phases": [
+      "Ontwerp en tekenwerk",
+      "Werkvoorbereiding",
+      "Werkplaats",
+      "Montage"
+    ],
+    "tasks": [
+      "Inmeten en tekenwerk uitwerken",
+      "Materiaal en werkplaatswerk voorbereiden",
+      "Meubeldelen produceren en afwerken",
+      "Interieur plaatsen en afwerken"
+    ],
+    "workflowTitle": "Van inmeten naar geplaatst maatwerk.",
+    "workflowIntro": "Houd de werkplaatsuren en montagedagen van verschillende interieurprojecten in hetzelfde overzicht.",
+    "workflow": [
+      "Plan het inmeten en de uitwerking van tekenwerk als begin van de opdracht.",
+      "Maak materiaal- en werkplaatsvoorbereiding zichtbaar vóór de productie.",
+      "Verdeel het produceren en afwerken van meubeldelen over de werkplaatsuren.",
+      "Laat plaatsing en afwerking aansluiten op de gereed geplande werkplaatsdelen."
+    ],
+    "bottleneckTitle": "Tekenwerk verandert. Wat doet dat met de plaatsing?",
+    "bottleneck": "Latere afstemming over tekenwerk kan de werkplaatsplanning en afgesproken plaatsing raken. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.",
+    "exercise": [
+      "Open het voorbeeldproject Balie en maatwerkkasten.",
+      "Verschuif het tekenwerk en beoordeel het vervolg tot de plaatsing.",
+      "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling."
+    ],
+    "projects": [
+      "Kantoorinrichting Parkgebouw",
+      "Balie en maatwerkkasten",
+      "Winkelinterieur Centrum"
+    ],
+    "projectDetails": [
+      "Een kantoorinrichting van tekenwerk tot plaatsing en afwerking.",
+      "Een maatwerkopdracht die naast groter werk door de werkplaats loopt.",
+      "Een winkelinterieur om de inzet van werkplaats en montageteam te vergelijken."
+    ],
+    "modulesIntro": "Houd de werkplaatsuren en montagedagen van verschillende interieurprojecten in hetzelfde overzicht.",
+    "modules": [
+      {
+        "href": "/functies/modules/gantt/",
+        "icon": "gantt",
+        "name": "Gantt en afhankelijkheden",
+        "description": "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn."
+      },
+      {
+        "href": "/functies/capaciteitsplanning/",
+        "icon": "chart",
+        "name": "Capaciteit per afdeling",
+        "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
+      },
+      {
+        "href": "/functies/modules/afdelingsplanning/",
+        "icon": "team",
+        "name": "Afdelingsplanning",
+        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+      }
+    ],
+    "faq": [
+      {
+        "question": "Kan ik werkplaats en montage apart plannen?",
+        "answer": "Ja. De demo gebruikt afzonderlijke afdelingen en taken, zodat u hun benodigde uren en datums kunt vergelijken."
+      },
+      {
+        "question": "Kan ik dezelfde inrichting voor maatwerkmeubels gebruiken?",
+        "answer": "U bepaalt zelf de projectnamen, fasen, afdelingen en taken. Het interieurvoorbeeld laat een mogelijke inrichting voor projectmatig maatwerk zien."
+      },
+      {
+        "question": "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?",
+        "answer": "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie."
+      }
+    ],
+    "ctaTitle": "Van goed tekenwerk naar een haalbare montagedag.",
+    "ctaCopy": "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.",
+    "photo": {
+      "file": "branch-interieur",
+      "width": 1200,
+      "height": 800,
+      "alt": "Interieurbouwer maakt aantekeningen naast een laptop in de werkplaats."
+    },
+    "seo": {
+      "title": "Planning voor interieurbouw en meubelbouw | CWS Planning",
+      "description": "Plan inmeten, tekenwerk, werkplaats en plaatsing in samenhang. Bekijk de uren van uw interieurprojecten en probeer de CWS-demo voor interieurbouw.",
+      "label": "Interieur- en meubelbouw"
+    }
+  },
+  {
+    "slug": "prefab",
+    "name": "Prefab en houtskeletbouw",
+    "label": "Prefab en houtskeletbouw",
+    "group": "maak",
+    "headline": "Planning voor prefab<br><span class=\"blue\">en houtskeletbouw.</span>",
+    "copy": "Verbind productie en montage per bouwdeel. Breng tekenwerk, elementproductie en levermomenten samen, zodat zichtbaar blijft welk werk klaar moet zijn voor de volgende stap.",
+    "cardCopy": "Plan bouwdelen van uitwerking tot montage. Verbind elementproductie met de levervolgorde.",
+    "keywords": [
+      "planning prefab productie",
+      "planning houtskeletbouw",
+      "capaciteitsplanning prefab",
+      "modulair bouwen",
+      "prefab elementen",
+      "HSB"
+    ],
+    "phases": [
+      "Engineering",
+      "Werkvoorbereiding",
+      "Productie",
+      "Expeditie en montage"
+    ],
+    "tasks": [
+      "Bouwdeelindeling en tekenwerk uitwerken",
+      "Elementproductie voorbereiden",
+      "Elementen per bouwdeel produceren",
+      "Levering en montage per bouwdeel uitvoeren"
+    ],
+    "workflowTitle": "Elk bouwdeel op het juiste moment.",
+    "workflowIntro": "Bespreek per bouwdeel de samenhang tussen engineering, productie en uitvoering.",
+    "workflow": [
+      "Werk de bouwdeelindeling en tekenwerkzaamheden uit als projecttaken.",
+      "Plan de voorbereiding die nodig is om de elementproductie te starten.",
+      "Verdeel de productie per bouwdeel over de werkplaatsperiode.",
+      "Breng levering en montage samen met het voorafgaande productiewerk."
+    ],
+    "bottleneckTitle": "De montagedag nadert. Welke bouwdelen zijn ingepland?",
+    "bottleneck": "Productie en levervolgorde moeten aansluiten op de beschikbare montagedagen. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.",
+    "exercise": [
+      "Open het voorbeeldproject Prefab dakdelen uitbreiding.",
+      "Verschuif een productietaak en bekijk de aansluiting op expeditie en montage.",
+      "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling."
+    ],
+    "projects": [
+      "Woningelementen bouwblok A",
+      "Prefab dakdelen uitbreiding",
+      "Gevelelementen werkgebouw"
+    ],
+    "projectDetails": [
+      "Woningelementen die van engineering via productie naar montage gaan.",
+      "Dakdelen om de aansluiting tussen elementproductie en levering te bekijken.",
+      "Gevelelementen die tegelijk beslag leggen op productie- en montagecapaciteit."
+    ],
+    "modulesIntro": "Bespreek per bouwdeel de samenhang tussen engineering, productie en uitvoering.",
+    "modules": [
+      {
+        "href": "/functies/modules/gantt/",
+        "icon": "gantt",
+        "name": "Gantt en afhankelijkheden",
+        "description": "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn."
+      },
+      {
+        "href": "/functies/capaciteitsplanning/",
+        "icon": "chart",
+        "name": "Capaciteit per afdeling",
+        "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
+      },
+      {
+        "href": "/functies/modules/afdelingsplanning/",
+        "icon": "team",
+        "name": "Afdelingsplanning",
+        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+      }
+    ],
+    "faq": [
+      {
+        "question": "Kan ik een project in bouwdelen verdelen?",
+        "answer": "U kunt herkenbare fasen en taken per bouwdeel gebruiken en de gewenste volgorde in de planning vastleggen."
+      },
+      {
+        "question": "Kan ik productie en montage naast elkaar beoordelen?",
+        "answer": "De demo verdeelt het werk over productie en expeditie/montage. De uren en datums komen terug in de projectplanning en capaciteit."
+      },
+      {
+        "question": "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?",
+        "answer": "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie."
+      }
+    ],
+    "ctaTitle": "Verbind de werkplaats met de bouwdeelplanning.",
+    "ctaCopy": "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.",
+    "photo": {
+      "file": "branch-prefab",
+      "width": 1200,
+      "height": 800,
+      "alt": "Houten wand- en dakconstructie van een gebouw in aanbouw."
+    },
+    "seo": {
+      "title": "Planning voor prefab en houtskeletbouw | CWS Planning",
+      "description": "Stem engineering, elementproductie, expeditie en montage per bouwdeel af. Bekijk de capaciteitsplanning en probeer drie fictieve prefabprojecten.",
+      "label": "Prefab en houtskeletbouw"
+    }
+  },
+  {
+    "slug": "dak-gevel",
+    "name": "Dak- en gevelbedrijf",
+    "label": "Dak en gevel",
+    "group": "bouw",
+    "headline": "Planning voor<br><span class=\"blue\">dak en gevel.</span>",
+    "copy": "Plan dakvlakken, gevelzones en ploegen in samenhang. Houd leveringen en montage naast elkaar en beoordeel een verschuiving vanuit het hele project.",
+    "cardCopy": "Stem werkvlakken, levering en montageploegen af. Houd de volgorde over opdrachten zichtbaar.",
+    "keywords": [
+      "planning dakdekkersbedrijf",
+      "planning gevelmontage",
+      "planningssoftware dak en gevel"
+    ],
+    "phases": [
+      "Opname en voorbereiding",
+      "Logistiek",
+      "Dakmontage",
+      "Gevelmontage"
+    ],
+    "tasks": [
+      "Opname en werkvoorbereiding uitvoeren",
+      "Leveringen en werkvolgorde afstemmen",
+      "Dakvlakken monteren en afwerken",
+      "Gevelzones monteren en afwerken"
+    ],
+    "workflowTitle": "Van opname naar afgewerkt dak en gevel.",
+    "workflowIntro": "Houd de volgorde van levering, dakmontage en gevelmontage zichtbaar over meerdere opdrachten.",
+    "workflow": [
+      "Maak opname en voorbereiding zichtbaar vóór het werk aan dak of gevel.",
+      "Stem de geplande leveringen af op de volgorde van de werkzaamheden.",
+      "Plan dakvlakken en afwerking met hun eigen uren en montageafdeling.",
+      "Zet gevelzones apart op de tijdlijn en bekijk hun aansluiting op het geheel."
+    ],
+    "bottleneckTitle": "Een werkvlak is later beschikbaar. Hoe schuift de ploeg?",
+    "bottleneck": "Een niet-werkbare dag of later beschikbaar werkvlak kan de inzet van beide montageploegen wijzigen. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.",
+    "exercise": [
+      "Open het voorbeeldproject Dakrenovatie werkplaats.",
+      "Pas een niet-werkbare dag aan en controleer de datums en uren van de betrokken ploegen.",
+      "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling."
+    ],
+    "projects": [
+      "Dak en gevel bedrijfshal",
+      "Dakrenovatie werkplaats",
+      "Gevelbekleding kantoorvleugel"
+    ],
+    "projectDetails": [
+      "Een hal met dak- en gevelwerk in één projectplanning.",
+      "Een dakrenovatie om de inzet van dakmontage apart te bekijken.",
+      "Een kantoorvleugel met nadruk op de planning van gevelzones."
+    ],
+    "modulesIntro": "Houd de volgorde van levering, dakmontage en gevelmontage zichtbaar over meerdere opdrachten.",
+    "modules": [
+      {
+        "href": "/functies/modules/gantt/",
+        "icon": "gantt",
+        "name": "Gantt en afhankelijkheden",
+        "description": "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn."
+      },
+      {
+        "href": "/functies/capaciteitsplanning/",
+        "icon": "chart",
+        "name": "Capaciteit per afdeling",
+        "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
+      },
+      {
+        "href": "/functies/modules/instellingen/",
+        "icon": "calendar",
+        "name": "Werkweek en vrije dagen",
+        "description": "Beheer de werkweek en niet-werkbare dagen centraal voor uw bedrijf."
+      }
+    ],
+    "faq": [
+      {
+        "question": "Kan ik dak- en gevelploegen apart inplannen?",
+        "answer": "Ja. Het voorbeeld gebruikt twee montageafdelingen met eigen taken en uren."
+      },
+      {
+        "question": "Hoe verwerk ik een niet-werkbare dag?",
+        "answer": "U beheert niet-werkbare dagen via de centrale kalenderinstellingen en controleert daarna de taakdatums en bezetting."
+      },
+      {
+        "question": "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?",
+        "answer": "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie."
+      }
+    ],
+    "ctaTitle": "Houd werkvlakken en montageploegen op elkaar afgestemd.",
+    "ctaCopy": "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.",
+    "photo": {
+      "file": "branch-dak-gevel",
+      "width": 1200,
+      "height": 960,
+      "alt": "Dakwerkers met bouwmaterialen op een dak in uitvoering."
+    },
+    "seo": {
+      "title": "Planning voor dak- en gevelbedrijven | CWS Planning",
+      "description": "Plan voorbereiding, logistiek, dakmontage en gevelmontage samen. Bekijk ploegen en niet-werkbare dagen en probeer de CWS Planning-demo voor dak en gevel.",
+      "label": "Dak en gevel"
+    }
+  },
+  {
+    "slug": "infra",
+    "name": "Infra en GWW",
+    "label": "Infra en GWW",
+    "group": "bouw",
+    "headline": "Planning voor<br><span class=\"blue\">infra en GWW.</span>",
+    "copy": "Maak de volgorde per werkvak helder. Verbind voorbereiding, grondwerk, riolering en verharding en bekijk de inzet van teams over meerdere projecten.",
+    "cardCopy": "Maak de uitvoering per werkvak helder. Verbind grondwerk, riolering en verharding.",
+    "keywords": [
+      "projectplanning infra",
+      "planning GWW",
+      "planning grondwerk"
+    ],
+    "phases": [
+      "Werkvoorbereiding",
+      "Grondwerk",
+      "Riolering",
+      "Verharding"
+    ],
+    "tasks": [
+      "Werkvakken en uitvoering voorbereiden",
+      "Grondwerk per werkvak uitvoeren",
+      "Riolering per werkvak aanbrengen",
+      "Verharding en terrein afronden"
+    ],
+    "workflowTitle": "Een heldere volgorde per werkvak.",
+    "workflowIntro": "Bespreek de uitvoering per werkvak met de benodigde uren van de betrokken teams erbij.",
+    "workflow": [
+      "Leg de werkvakken en voorbereidende werkzaamheden vast in de planning.",
+      "Zet het grondwerk op de tijdlijn met de geplande inzet van het team.",
+      "Laat de rioleringswerkzaamheden aansluiten op het voorafgaande werk.",
+      "Plan de verharding en afronding tot de mijlpaal van het werkvak."
+    ],
+    "bottleneckTitle": "Grondwerk duurt langer. Wat kan er daarna beginnen?",
+    "bottleneck": "Later gereed grondwerk beïnvloedt het begin van riolering en verharding. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.",
+    "exercise": [
+      "Open het voorbeeldproject Riolering bedrijventerrein.",
+      "Verleng het grondwerk en bekijk de afhankelijkheden en belasting van de volgende afdeling.",
+      "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling."
+    ],
+    "projects": [
+      "Herinrichting werkvak Noord",
+      "Riolering bedrijventerrein",
+      "Terreinverharding logistiek"
+    ],
+    "projectDetails": [
+      "Een herinrichting waarin de opvolging tussen vier afdelingen centraal staat.",
+      "Riolering op een bedrijventerrein met een eigen projectstart.",
+      "Een terreinopdracht om benodigde uren naast de andere werkvakken te beoordelen."
+    ],
+    "modulesIntro": "Bespreek de uitvoering per werkvak met de benodigde uren van de betrokken teams erbij.",
+    "modules": [
+      {
+        "href": "/functies/modules/gantt/",
+        "icon": "gantt",
+        "name": "Gantt en afhankelijkheden",
+        "description": "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn."
+      },
+      {
+        "href": "/functies/capaciteitsplanning/",
+        "icon": "chart",
+        "name": "Capaciteit per afdeling",
+        "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
+      },
+      {
+        "href": "/functies/modules/afdelingsplanning/",
+        "icon": "team",
+        "name": "Afdelingsplanning",
+        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+      }
+    ],
+    "faq": [
+      {
+        "question": "Kan ik verschillende werkvakken opnemen?",
+        "answer": "U kunt werkvakken als herkenbare fasen en taken inrichten. De demo laat de opvolging van grondwerk, riolering en verharding zien."
+      },
+      {
+        "question": "Kan ik teams over meerdere projecten bekijken?",
+        "answer": "De demo bevat drie fictieve infraprojecten. Hun taken en benodigde uren zijn per afdeling te beoordelen."
+      },
+      {
+        "question": "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?",
+        "answer": "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie."
+      }
+    ],
+    "ctaTitle": "Bespreek ieder werkvak met de hele volgorde erbij.",
+    "ctaCopy": "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.",
+    "photo": {
+      "file": "branch-infra",
+      "width": 1200,
+      "height": 676,
+      "alt": "Wegenbouwmedewerkers bij een graafmachine en vrachtwagen."
+    },
+    "seo": {
+      "title": "Projectplanning voor infra en GWW | CWS Planning",
+      "description": "Plan werkvoorbereiding, grondwerk, riolering en verharding per werkvak. Bekijk de uren over meerdere infraprojecten en probeer de CWS Planning-demo.",
+      "label": "Infra en GWW"
+    }
+  },
+  {
+    "slug": "engineering",
+    "name": "Engineering- en tekenbureau",
+    "label": "Engineering en tekenwerk",
+    "group": "techniek",
+    "headline": "Planning voor<br><span class=\"blue\">engineering en tekenwerk.</span>",
+    "copy": "Houd overzicht op ontwerpwerk, uitwerking en controles. Plan benodigde uren per discipline en maak zichtbaar welke aanlevermomenten bepalend zijn voor het vervolg.",
+    "cardCopy": "Houd ontwerpers, tekenaars en controleurs in één planning. Zie wat een later aanlevermoment doet.",
+    "keywords": [
+      "capaciteitsplanning ingenieursbureau",
+      "planning tekenbureau",
+      "planning engineering"
+    ],
+    "phases": [
+      "Projectleiding",
+      "Ontwerp",
+      "Uitwerking",
+      "Controle"
+    ],
+    "tasks": [
+      "Uitgangspunten verzamelen en afstemmen",
+      "Ontwerp opstellen",
+      "Tekenwerk uitwerken",
+      "Controle en opmerkingen verwerken"
+    ],
+    "workflowTitle": "Van uitgangspunten naar gecontroleerde uitwerking.",
+    "workflowIntro": "Houd ontwerpers, tekenaars en controleurs in dezelfde projectplanning en vergelijk hun benodigde uren.",
+    "workflow": [
+      "Plan het verzamelen en afstemmen van de benodigde uitgangspunten.",
+      "Maak ontwerpwerk zichtbaar met de hiervoor benodigde uren.",
+      "Verdeel het tekenwerk over de uitwerkingsperiode en betrokken medewerkers.",
+      "Reserveer tijd voor controle en het verwerken van opmerkingen."
+    ],
+    "bottleneckTitle": "Uitgangspunten komen later. Welke uren verschuiven mee?",
+    "bottleneck": "Een later aanlevermoment voor uitgangspunten beïnvloedt de verdeling van uitwerkings- en controlewerk. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.",
+    "exercise": [
+      "Open het voorbeeldproject Tekenwerk installatieframe.",
+      "Verplaats een voorbereidende taak en beoordeel de bezetting van uitwerking en controle.",
+      "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling."
+    ],
+    "projects": [
+      "Uitwerking bedrijfsgebouw",
+      "Tekenwerk installatieframe",
+      "Revisie bestaand ontwerp"
+    ],
+    "projectDetails": [
+      "Een gebouwuitwerking met ontwerp-, teken- en controlewerk in samenhang.",
+      "Een installatieframe om de bezetting van uitwerking naast groter werk te zien.",
+      "Een revisietraject met een eigen startdatum en controlemoment."
+    ],
+    "modulesIntro": "Houd ontwerpers, tekenaars en controleurs in dezelfde projectplanning en vergelijk hun benodigde uren.",
+    "modules": [
+      {
+        "href": "/functies/modules/gantt/",
+        "icon": "gantt",
+        "name": "Gantt en afhankelijkheden",
+        "description": "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn."
+      },
+      {
+        "href": "/functies/capaciteitsplanning/",
+        "icon": "chart",
+        "name": "Capaciteit per afdeling",
+        "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
+      },
+      {
+        "href": "/functies/modules/rapporten/",
+        "icon": "file",
+        "name": "Overzichten delen",
+        "description": "Maak een actueel overzicht van de planning voor overleg met uw team."
+      }
+    ],
+    "faq": [
+      {
+        "question": "Kan ik ontwerp, tekenwerk en controle afzonderlijk plannen?",
+        "answer": "Ja. Het voorbeeld heeft herkenbare afdelingen en taken voor deze stappen, elk met eigen uren."
+      },
+      {
+        "question": "Kan ik aanlevermomenten als mijlpalen vastleggen?",
+        "answer": "U kunt mijlpalen opnemen en afhankelijkheden gebruiken voor taken die daarop volgen. Beoordeel zelf of de inhoudelijke uitgangspunten gereed zijn."
+      },
+      {
+        "question": "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?",
+        "answer": "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie."
+      }
+    ],
+    "ctaTitle": "Geef uitwerking en controle beide hun eigen ruimte.",
+    "ctaCopy": "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.",
+    "photo": {
+      "file": "planning-drawings",
+      "width": 1600,
+      "height": 1067,
+      "alt": "Twee mensen werken samen aan een technische bouwtekening."
+    },
+    "seo": {
+      "title": "Planning voor engineering- en tekenbureaus | CWS Planning",
+      "description": "Verdeel ontwerp, tekenwerk en controle over projecten en beschikbare uren. Maak aanlevermomenten zichtbaar en probeer de CWS-demo voor engineering.",
+      "label": "Engineering en tekenwerk"
+    }
+  },
+  {
+    "slug": "onderhoud",
+    "name": "Onderhoud en renovatie",
+    "label": "Onderhoud en renovatie",
+    "group": "bouw",
+    "headline": "Planning voor<br><span class=\"blue\">onderhoud en renovatie.</span>",
+    "copy": "Plan onderhoud en renovatie per locatie, ruimte of werkpakket. Houd voorbereiding, uitvoering en opleverpunten samen in beeld terwijl meerdere projecten naast elkaar lopen.",
+    "cardCopy": "Plan werkpakketten per locatie of ruimte. Houd opname, uitvoering en restpunten in samenhang.",
+    "keywords": [
+      "planning onderhoudsprojecten",
+      "planning renovatiebedrijf",
+      "planningssoftware onderhoud"
+    ],
+    "phases": [
+      "Opname",
+      "Werkvoorbereiding",
+      "Uitvoering",
+      "Controle en oplevering"
+    ],
+    "tasks": [
+      "Locatie en werkzaamheden opnemen",
+      "Werkpakket en uitvoering voorbereiden",
+      "Werkzaamheden per ruimte uitvoeren",
+      "Restpunten controleren en opleveren"
+    ],
+    "workflowTitle": "Van locatieopname naar afgerond werkpakket.",
+    "workflowIntro": "Breng gepland onderhoud en renovatiewerk samen zonder de samenhang tussen voorbereiding en uitvoering te verliezen.",
+    "workflow": [
+      "Begin met de locatieopname en de inventarisatie van werkzaamheden.",
+      "Plan de uitwerking van het werkpakket en de voorbereiding van de uitvoering.",
+      "Verdeel werkzaamheden per ruimte over de geplande periode en teamuren.",
+      "Neem de controle van restpunten en oplevering op als afzonderlijke stap."
+    ],
+    "bottleneckTitle": "Een ruimte komt later vrij. Waar belandt het werk?",
+    "bottleneck": "Een ruimte die later beschikbaar komt verschuift het werkpakket en de inzet van het uitvoeringsteam. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.",
+    "exercise": [
+      "Open het voorbeeldproject Onderhoud bedrijfspand West.",
+      "Verschuif het begin van de uitvoering en bekijk naar welke periode de benodigde uren gaan.",
+      "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling."
+    ],
+    "projects": [
+      "Renovatie kantoorverdieping",
+      "Onderhoud bedrijfspand West",
+      "Opknappen algemene ruimten"
+    ],
+    "projectDetails": [
+      "Een kantoorverdieping met opvolgend opname-, uitvoerings- en opleverwerk.",
+      "Onderhoud aan een bedrijfspand dat dezelfde uitvoeringsteams nodig heeft.",
+      "Algemene ruimten om werkpakketten en beschikbare teamuren te vergelijken."
+    ],
+    "modulesIntro": "Breng gepland onderhoud en renovatiewerk samen zonder de samenhang tussen voorbereiding en uitvoering te verliezen.",
+    "modules": [
+      {
+        "href": "/functies/modules/gantt/",
+        "icon": "gantt",
+        "name": "Gantt en afhankelijkheden",
+        "description": "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn."
+      },
+      {
+        "href": "/functies/capaciteitsplanning/",
+        "icon": "chart",
+        "name": "Capaciteit per afdeling",
+        "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
+      },
+      {
+        "href": "/functies/modules/afdelingsplanning/",
+        "icon": "team",
+        "name": "Afdelingsplanning",
+        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+      }
+    ],
+    "faq": [
+      {
+        "question": "Kan ik het werk per locatie of ruimte indelen?",
+        "answer": "U bepaalt zelf de projectnamen, fasen en taken. Het onderhoudsvoorbeeld gebruikt herkenbare werkpakketten per project."
+      },
+      {
+        "question": "Is dit geschikt voor meerdere onderhoudsprojecten tegelijk?",
+        "answer": "De demo bevat drie fictieve projecten. Daarmee kunt u de verdeling van werk en benodigde uren over projecten onderzoeken."
+      },
+      {
+        "question": "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?",
+        "answer": "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie."
+      }
+    ],
+    "ctaTitle": "Maak gepland onderhoud overzichtelijk voor uw team.",
+    "ctaCopy": "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.",
+    "photo": {
+      "file": "branch-onderhoud",
+      "width": 1200,
+      "height": 800,
+      "alt": "Medewerkers werken aan de afwerking van een binnenruimte tijdens renovatie."
+    },
+    "seo": {
+      "title": "Planning voor onderhoud en renovatie | CWS Planning",
+      "description": "Plan opname, werkvoorbereiding, uitvoering en oplevering per werkpakket. Bekijk teamuren over meerdere locaties en probeer de onderhouds- en renovatiedemo.",
+      "label": "Onderhoud en renovatie"
+    }
+  }
+]

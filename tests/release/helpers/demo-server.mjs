@@ -140,6 +140,7 @@ export async function startDemoGatewayHarness(){
       cp(path.join(ROOT,'js/core/locale.js'),path.join(buildRoot,'js/core/locale.js')),
       cp(path.join(ROOT,'website/generate.mjs'),path.join(buildRoot,'website/generate.mjs')),
       cp(path.join(ROOT,'website/pages.json'),path.join(buildRoot,'website/pages.json')),
+      cp(path.join(ROOT,'website/branches.json'),path.join(buildRoot,'website/branches.json')),
       cp(path.join(ROOT,'website/templates'),path.join(buildRoot,'website/templates'),{recursive:true}),
       cp(path.join(ROOT,'website/partials'),path.join(buildRoot,'website/partials'),{recursive:true}),
       cp(path.join(ROOT,'assets/website'),path.join(buildRoot,'assets/website'),{recursive:true}),

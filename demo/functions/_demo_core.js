@@ -4,9 +4,17 @@ export const DEMO_GRANT_SECONDS = 5 * 60;
 export const DEMO_SESSION_SECONDS = 7 * 24 * 60 * 60;
 export const DEMO_COOKIE = '__Host-cws-demo';
 export const DEMO_SECTORS = Object.freeze([
-  Object.freeze({id: 'staalbouwer', name: 'Staalbouwer'}),
-  Object.freeze({id: 'aannemer', name: 'Aannemer'}),
-  Object.freeze({id: 'projectontwikkelaar', name: 'Projectontwikkelaar'}),
+  Object.freeze({"id":"staalbouwer","name":"Staalbouwer"}),
+  Object.freeze({"id":"aannemer","name":"Aannemer"}),
+  Object.freeze({"id":"projectontwikkelaar","name":"Projectontwikkelaar"}),
+  Object.freeze({"id":"installateur","name":"Installatiebedrijf"}),
+  Object.freeze({"id":"machinebouwer","name":"Machinebouwer"}),
+  Object.freeze({"id":"interieurbouwer","name":"Interieurbouwer"}),
+  Object.freeze({"id":"prefab","name":"Prefab en houtskeletbouw"}),
+  Object.freeze({"id":"dak-gevel","name":"Dak- en gevelbedrijf"}),
+  Object.freeze({"id":"infra","name":"Infra en GWW"}),
+  Object.freeze({"id":"engineering","name":"Engineering- en tekenbureau"}),
+  Object.freeze({"id":"onderhoud","name":"Onderhoud en renovatie"}),
 ]);
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const encoder = new TextEncoder();

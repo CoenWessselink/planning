@@ -4729,3 +4729,1815 @@ window.CWSLocale?.register({
     "de": "Sie müssen nicht erneut zahlen, während der Status geprüft wird."
   }
 });
+
+/* Industry expansion: authored marketing text; fictional project names remain data references. */
+window.CWSLocale?.register({
+  "Planning per branche: bouw, techniek en productie | CWS Planning": {
+    "en": "Scheduling by industry: construction, engineering and production | CWS Planning",
+    "de": "Planung nach Branche: Bau, Technik und Produktion | CWS Planning"
+  },
+  "Bekijk elf branchevoorbeelden met eigen projecten, afdelingen en taken. Probeer planningssoftware voor bouw, installatie, productie, infra en onderhoud.": {
+    "en": "Explore eleven industry examples with their own projects, departments and tasks. Try planning software for construction, building services, production, civil engineering and maintenance.",
+    "de": "Entdecken Sie elf Branchenbeispiele mit eigenen Projekten, Abteilungen und Aufgaben. Testen Sie Planungssoftware für Bau, Installation, Produktion, Tiefbau und Instandhaltung."
+  },
+  "Uw werk. Uw teams.": {
+    "en": "Your work. Your teams.",
+    "de": "Ihre Arbeit. Ihre Teams."
+  },
+  "Een planning die past.": {
+    "en": "A schedule that fits.",
+    "de": "Eine Planung, die passt."
+  },
+  "Van staalbouw en installatietechniek tot interieurbouw en onderhoud: breng projecten, mensen en uren samen. Kies een herkenbaar voorbeeld en probeer uw werkproces in CWS Planning.": {
+    "en": "From steel construction and building services to interior fit-out and maintenance: bring projects, people and hours together. Choose a familiar example and try your workflow in CWS Planning.",
+    "de": "Von Stahlbau und Installationstechnik bis zu Innenausbau und Instandhaltung: Bringen Sie Projekte, Mitarbeiter und Stunden zusammen. Wählen Sie ein passendes Beispiel und testen Sie Ihren Arbeitsablauf in CWS Planning."
+  },
+  "Zoek uw branche": {
+    "en": "Find your industry",
+    "de": "Ihre Branche suchen"
+  },
+  "Bijvoorbeeld installatie, interieur of infra": {
+    "en": "For example building services, interiors or civil engineering",
+    "de": "Zum Beispiel Installation, Innenausbau oder Tiefbau"
+  },
+  "Filter branches": {
+    "en": "Filter industries",
+    "de": "Branchen filtern"
+  },
+  "Alle branches": {
+    "en": "All industries",
+    "de": "Alle Branchen"
+  },
+  "Productie & montage": {
+    "en": "Production & assembly",
+    "de": "Fertigung & Montage"
+  },
+  "Bouw & buitenwerk": {
+    "en": "Construction & site work",
+    "de": "Bau & Außenarbeiten"
+  },
+  "Techniek & advies": {
+    "en": "Engineering & consultancy",
+    "de": "Technik & Beratung"
+  },
+  "11 branches": {
+    "en": "11 industries",
+    "de": "11 Branchen"
+  },
+  "Collega’s bespreken tekeningen tijdens een projectoverleg": {
+    "en": "Colleagues discuss drawings during a project meeting",
+    "de": "Kollegen besprechen Zeichnungen in einer Projektbesprechung"
+  },
+  "Van tekenwerk naar werkplaats en montage. Zie hoe projectvolgorde en afdelingsuren samenhangen.": {
+    "en": "From drawings to workshop and installation. See how the sequence of projects relates to departmental hours.",
+    "de": "Vom Zeichnen zur Werkstatt und Montage. Sehen Sie, wie Projektfolge und Abteilungsstunden zusammenhängen."
+  },
+  "Bekijk de toepassing": {
+    "en": "Explore this application",
+    "de": "Anwendung ansehen"
+  },
+  "voor staalbouwer": {
+    "en": "for steel fabricators",
+    "de": "für Stahlbauer"
+  },
+  "Houd bouwfasen, eigen teams en aansluitend werk bij elkaar. Van voorbereiding tot oplevering.": {
+    "en": "Keep construction phases, your own teams and follow-on work together. From preparation to handover.",
+    "de": "Behalten Sie Bauphasen, eigene Teams und Folgearbeiten zusammen im Blick. Von der Vorbereitung bis zur Übergabe."
+  },
+  "voor aannemer": {
+    "en": "for contractors",
+    "de": "für Bauunternehmen"
+  },
+  "Twee mensen werken samen aan een technische bouwtekening": {
+    "en": "Two people work together on a technical construction drawing",
+    "de": "Zwei Personen arbeiten gemeinsam an einer technischen Bauzeichnung"
+  },
+  "Houd ontwikkeling, beslismomenten en realisatie in samenhang over meerdere trajecten.": {
+    "en": "Keep development, decision points and delivery connected across multiple projects.",
+    "de": "Behalten Sie Entwicklung, Entscheidungen und Realisierung über mehrere Vorhaben hinweg im Zusammenhang."
+  },
+  "voor projectontwikkelaar": {
+    "en": "for property developers",
+    "de": "für Projektentwickler"
+  },
+  "Monteur werkt aan een elektrische schakelkast.": {
+    "en": "Technician working on an electrical control cabinet.",
+    "de": "Monteur bei der Arbeit an einem elektrischen Schaltschrank."
+  },
+  "Installatiebedrijf": {
+    "en": "Building services contractor",
+    "de": "Installationsbetrieb"
+  },
+  "Stem tekenwerk, voorbereiding en E- en W-montage af. Houd de inzet van ploegen zichtbaar.": {
+    "en": "Coordinate drawings, preparation and electrical and mechanical installation. Keep crew allocation visible.",
+    "de": "Stimmen Sie Zeichnungen, Vorbereitung sowie Elektro- und Gebäudetechnikmontage ab. Behalten Sie den Einsatz Ihrer Teams im Blick."
+  },
+  "Elektromontage": {
+    "en": "Electrical installation",
+    "de": "Elektromontage"
+  },
+  "voor installatiebedrijf": {
+    "en": "for building services contractors",
+    "de": "für Installationsbetriebe"
+  },
+  "Medewerker bij een groot machineonderdeel in een fabriek.": {
+    "en": "Worker beside a large machine component in a factory.",
+    "de": "Mitarbeiter neben einem großen Maschinenbauteil in einer Fabrik."
+  },
+  "Machinebouwer": {
+    "en": "Machine builder",
+    "de": "Maschinenbauer"
+  },
+  "Verbind engineering, assemblage en testen. Zie wanneer iedere opdracht de werkplaats nodig heeft.": {
+    "en": "Connect engineering, assembly and testing. See when each order needs workshop capacity.",
+    "de": "Verbinden Sie Konstruktion, Montage und Prüfung. Sehen Sie, wann jeder Auftrag die Werkstatt benötigt."
+  },
+  "Assemblage": {
+    "en": "Assembly",
+    "de": "Montage"
+  },
+  "voor machinebouwer": {
+    "en": "for machine builders",
+    "de": "für Maschinenbauer"
+  },
+  "Interieurbouwer maakt aantekeningen naast een laptop in de werkplaats.": {
+    "en": "Interior fit-out specialist taking notes beside a laptop in the workshop.",
+    "de": "Innenausbauer macht neben einem Laptop in der Werkstatt Notizen."
+  },
+  "Interieurbouwer": {
+    "en": "Interior fit-out contractor",
+    "de": "Innenausbaubetrieb"
+  },
+  "Houd inmeten, tekenwerk, werkplaats en plaatsing bij elkaar. Overzicht voor elk maatwerkproject.": {
+    "en": "Keep surveys, drawings, workshop production and installation together. An overview of every bespoke project.",
+    "de": "Behalten Sie Aufmaß, Zeichnungen, Werkstatt und Einbau zusammen im Blick. Übersicht für jedes individuelle Projekt."
+  },
+  "Ontwerp en tekenwerk": {
+    "en": "Design and drawings",
+    "de": "Entwurf und Zeichnung"
+  },
+  "Werkplaats": {
+    "en": "Workshop",
+    "de": "Werkstatt"
+  },
+  "voor interieurbouwer": {
+    "en": "for interior fit-out contractors",
+    "de": "für Innenausbaubetriebe"
+  },
+  "Houten wand- en dakconstructie van een gebouw in aanbouw.": {
+    "en": "Timber wall and roof structure of a building under construction.",
+    "de": "Holzwand- und Dachkonstruktion eines Gebäudes im Bau."
+  },
+  "Prefab en houtskeletbouw": {
+    "en": "Prefabrication and timber framing",
+    "de": "Vorfertigung und Holzrahmenbau"
+  },
+  "Plan bouwdelen van uitwerking tot montage. Verbind elementproductie met de levervolgorde.": {
+    "en": "Plan building components from detailing to installation. Connect component production with the delivery sequence.",
+    "de": "Planen Sie Bauteile von der Ausarbeitung bis zur Montage. Verbinden Sie die Elementfertigung mit der Lieferreihenfolge."
+  },
+  "voor prefab en houtskeletbouw": {
+    "en": "for prefabrication and timber framing",
+    "de": "für Vorfertigung und Holzrahmenbau"
+  },
+  "Dakwerkers met bouwmaterialen op een dak in uitvoering.": {
+    "en": "Roofers with building materials on a roof under construction.",
+    "de": "Dachdecker mit Baumaterialien auf einem Dach in Ausführung."
+  },
+  "Dak- en gevelbedrijf": {
+    "en": "Roofing and cladding contractor",
+    "de": "Dach- und Fassadenbaubetrieb"
+  },
+  "Stem werkvlakken, levering en montageploegen af. Houd de volgorde over opdrachten zichtbaar.": {
+    "en": "Coordinate work areas, deliveries and installation crews. Keep the sequence visible across orders.",
+    "de": "Stimmen Sie Arbeitsflächen, Lieferungen und Montageteams ab. Behalten Sie die Reihenfolge über mehrere Aufträge hinweg im Blick."
+  },
+  "Opname en voorbereiding": {
+    "en": "Survey and preparation",
+    "de": "Aufnahme und Vorbereitung"
+  },
+  "Logistiek": {
+    "en": "Logistics",
+    "de": "Logistik"
+  },
+  "Dakmontage": {
+    "en": "Roof installation",
+    "de": "Dachmontage"
+  },
+  "voor dak- en gevelbedrijf": {
+    "en": "for roofing and cladding contractors",
+    "de": "für Dach- und Fassadenbaubetriebe"
+  },
+  "Wegenbouwmedewerkers bij een graafmachine en vrachtwagen.": {
+    "en": "Road workers beside an excavator and a lorry.",
+    "de": "Straßenbaumitarbeiter neben einem Bagger und einem Lastwagen."
+  },
+  "Infra en GWW": {
+    "en": "Infrastructure and civil engineering",
+    "de": "Infrastruktur und Tiefbau"
+  },
+  "Maak de uitvoering per werkvak helder. Verbind grondwerk, riolering en verharding.": {
+    "en": "Make the work sequence clear for each section. Connect earthworks, drainage and paving.",
+    "de": "Machen Sie die Ausführung je Bauabschnitt übersichtlich. Verbinden Sie Erdarbeiten, Kanalbau und Befestigung."
+  },
+  "Grondwerk": {
+    "en": "Earthworks",
+    "de": "Erdarbeiten"
+  },
+  "Riolering": {
+    "en": "Drainage",
+    "de": "Kanalbau"
+  },
+  "voor infra en gww": {
+    "en": "for infrastructure and civil engineering",
+    "de": "für Infrastruktur und Tiefbau"
+  },
+  "Twee mensen werken samen aan een technische bouwtekening.": {
+    "en": "Two people work together on a technical construction drawing.",
+    "de": "Zwei Personen arbeiten gemeinsam an einer technischen Bauzeichnung."
+  },
+  "Engineering- en tekenbureau": {
+    "en": "Engineering and drafting consultancy",
+    "de": "Ingenieur- und Zeichenbüro"
+  },
+  "Houd ontwerpers, tekenaars en controleurs in één planning. Zie wat een later aanlevermoment doet.": {
+    "en": "Keep designers, draughtspersons and reviewers in one schedule. See the effect of a later delivery of information.",
+    "de": "Behalten Sie Planer, Zeichner und Prüfer in einer gemeinsamen Planung im Blick. Sehen Sie, was eine spätere Informationsbereitstellung bewirkt."
+  },
+  "Projectleiding": {
+    "en": "Project management",
+    "de": "Projektleitung"
+  },
+  "Ontwerp": {
+    "en": "Design",
+    "de": "Entwurf"
+  },
+  "Uitwerking": {
+    "en": "Detailing",
+    "de": "Ausarbeitung"
+  },
+  "voor engineering- en tekenbureau": {
+    "en": "for engineering and drafting consultancies",
+    "de": "für Ingenieur- und Zeichenbüros"
+  },
+  "Medewerkers werken aan de afwerking van een binnenruimte tijdens renovatie.": {
+    "en": "Workers finishing an interior space during renovation.",
+    "de": "Mitarbeiter bei Ausbauarbeiten in einem Innenraum während einer Renovierung."
+  },
+  "Onderhoud en renovatie": {
+    "en": "Maintenance and renovation",
+    "de": "Instandhaltung und Renovierung"
+  },
+  "Plan werkpakketten per locatie of ruimte. Houd opname, uitvoering en restpunten in samenhang.": {
+    "en": "Plan work packages by location or room. Keep surveys, execution and outstanding items connected.",
+    "de": "Planen Sie Arbeitspakete nach Standort oder Raum. Behalten Sie Aufnahme, Ausführung und Restarbeiten im Zusammenhang."
+  },
+  "Opname": {
+    "en": "Survey",
+    "de": "Aufnahme"
+  },
+  "voor onderhoud en renovatie": {
+    "en": "for maintenance and renovation",
+    "de": "für Instandhaltung und Renovierung"
+  },
+  "Geen passende branche gevonden.": {
+    "en": "No matching industry found.",
+    "de": "Keine passende Branche gefunden."
+  },
+  "Probeer een andere zoekterm of bekijk alle voorbeelden. U kiest de afdelingen en taken zelf.": {
+    "en": "Try another search term or view all examples. You choose the departments and tasks yourself.",
+    "de": "Versuchen Sie einen anderen Suchbegriff oder sehen Sie sich alle Beispiele an. Abteilungen und Aufgaben bestimmen Sie selbst."
+  },
+  "Toon alle branches": {
+    "en": "Show all industries",
+    "de": "Alle Branchen anzeigen"
+  },
+  "Branchefoto’s zijn sfeerbeelden. De projecten in de demo’s zijn fictief.": {
+    "en": "Industry photos are illustrative stock images. The projects in the demos are fictional.",
+    "de": "Die Branchenfotos sind illustrative Stockbilder. Die Projekte in den Demos sind fiktiv."
+  },
+  "Herkenbaar vanaf het eerste project": {
+    "en": "Familiar from the first project",
+    "de": "Vertraut ab dem ersten Projekt"
+  },
+  "Start met uw branche.": {
+    "en": "Start with your industry.",
+    "de": "Starten Sie mit Ihrer Branche."
+  },
+  "Maak de planning eigen.": {
+    "en": "Make the schedule your own.",
+    "de": "Passen Sie die Planung an."
+  },
+  "Elk voorbeeld bevat drie fictieve projecten, vier afdelingen en een eigen rondleiding. Probeer een wijziging in de tijdlijn en bekijk de benodigde uren in de capaciteit.": {
+    "en": "Each example contains three fictional projects, four departments and its own guided tour. Try changing the timeline and review the required hours in the capacity view.",
+    "de": "Jedes Beispiel enthält drei fiktive Projekte, vier Abteilungen und eine eigene Einführung. Ändern Sie etwas im Zeitplan und prüfen Sie die benötigten Stunden in der Kapazitätsansicht."
+  },
+  "Waar CWS Planning bij past": {
+    "en": "Where CWS Planning fits",
+    "de": "Wofür CWS Planning geeignet ist"
+  },
+  "U werkt aan meerdere projecten. Werk gaat van de ene afdeling naar de andere. Mensen en beschikbare uren bepalen wat er tegelijk kan.": {
+    "en": "You work on several projects. Work passes from one department to another. People and available hours determine what can happen at the same time.",
+    "de": "Sie bearbeiten mehrere Projekte. Arbeit geht von einer Abteilung zur nächsten über. Mitarbeiter und verfügbare Stunden bestimmen, was gleichzeitig möglich ist."
+  },
+  "Eigen afdelingen, kleuren en werkweek": {
+    "en": "Your own departments, colours and working week",
+    "de": "Eigene Abteilungen, Farben und Arbeitswoche"
+  },
+  "Fasen, taken en afhankelijkheden op één tijdlijn": {
+    "en": "Phases, tasks and dependencies on one timeline",
+    "de": "Phasen, Aufgaben und Abhängigkeiten auf einer Zeitachse"
+  },
+  "Uren en capaciteit samen bespreken": {
+    "en": "Discuss hours and capacity together",
+    "de": "Stunden und Kapazität gemeinsam besprechen"
+  },
+  "Wijzigingen per demo apart bewaren en opnieuw beginnen": {
+    "en": "Save changes separately for each demo and start again",
+    "de": "Änderungen je Demo getrennt speichern und neu beginnen"
+  },
+  "Planning voor onderhoud en renovatie | CWS Planning": {
+    "en": "Planning for maintenance and renovation | CWS Planning",
+    "de": "Planung für Instandhaltung und Renovierung | CWS Planning"
+  },
+  "Plan opname, werkvoorbereiding, uitvoering en oplevering per werkpakket. Bekijk teamuren over meerdere locaties en probeer de onderhouds- en renovatiedemo.": {
+    "en": "Plan surveys, work preparation, execution and handover by work package. Review team hours across locations and try the maintenance and renovation demo.",
+    "de": "Planen Sie Aufnahme, Arbeitsvorbereitung, Ausführung und Übergabe je Arbeitspaket. Prüfen Sie Teamstunden über mehrere Standorte und testen Sie die Demo für Instandhaltung und Renovierung."
+  },
+  "CWS Planning · Onderhoud en renovatie": {
+    "en": "CWS Planning · Maintenance and renovation",
+    "de": "CWS Planning · Instandhaltung und Renovierung"
+  },
+  "onderhoud en renovatie.": {
+    "en": "maintenance and renovation.",
+    "de": "Instandhaltung und Renovierung."
+  },
+  "Plan onderhoud en renovatie per locatie, ruimte of werkpakket. Houd voorbereiding, uitvoering en opleverpunten samen in beeld terwijl meerdere projecten naast elkaar lopen.": {
+    "en": "Plan maintenance and renovation by location, room or work package. Keep preparation, execution and handover items together as several projects run alongside each other.",
+    "de": "Planen Sie Instandhaltung und Renovierung nach Standort, Raum oder Arbeitspaket. Behalten Sie Vorbereitung, Ausführung und Übergabepunkte zusammen im Blick, während mehrere Projekte parallel laufen."
+  },
+  "Probeer deze demo": {
+    "en": "Try this demo",
+    "de": "Diese Demo testen"
+  },
+  "Bekijk het werkproces": {
+    "en": "View the workflow",
+    "de": "Arbeitsablauf ansehen"
+  },
+  "Fictieve voorbeeldprojecten · geen betaalgegevens nodig": {
+    "en": "Fictional sample projects · no payment details required",
+    "de": "Fiktive Beispielprojekte · keine Zahlungsdaten erforderlich"
+  },
+  "Fictief demoproject": {
+    "en": "Fictional demo project",
+    "de": "Fiktives Demoprojekt"
+  },
+  "Renovatie kantoorverdieping": {
+    "en": "Renovatie kantoorverdieping",
+    "de": "Renovatie kantoorverdieping"
+  },
+  "Sfeerbeeld · stockfotografie": {
+    "en": "Illustrative image · stock photography",
+    "de": "Illustratives Bild · Stockfotografie"
+  },
+  "Van eerste stap naar oplevering": {
+    "en": "From the first step to handover",
+    "de": "Vom ersten Schritt bis zur Übergabe"
+  },
+  "Van locatieopname naar afgerond werkpakket.": {
+    "en": "From site survey to completed work package.",
+    "de": "Von der Bestandsaufnahme zum fertigen Arbeitspaket."
+  },
+  "Breng gepland onderhoud en renovatiewerk samen zonder de samenhang tussen voorbereiding en uitvoering te verliezen.": {
+    "en": "Bring planned maintenance and renovation together while keeping preparation and execution connected.",
+    "de": "Führen Sie geplante Instandhaltung und Renovierung zusammen und behalten Sie den Zusammenhang zwischen Vorbereitung und Ausführung."
+  },
+  "Begin met de locatieopname en de inventarisatie van werkzaamheden.": {
+    "en": "Start with the site survey and a list of the work required.",
+    "de": "Beginnen Sie mit der Bestandsaufnahme vor Ort und der Erfassung der Arbeiten."
+  },
+  "Plan de uitwerking van het werkpakket en de voorbereiding van de uitvoering.": {
+    "en": "Plan the work package details and preparation for execution.",
+    "de": "Planen Sie die Ausarbeitung des Arbeitspakets und die Vorbereitung der Ausführung."
+  },
+  "Verdeel werkzaamheden per ruimte over de geplande periode en teamuren.": {
+    "en": "Distribute the work by room across the planned period and team hours.",
+    "de": "Verteilen Sie die Arbeiten je Raum über den geplanten Zeitraum und die Teamstunden."
+  },
+  "Controle en oplevering": {
+    "en": "Inspection and handover",
+    "de": "Kontrolle und Übergabe"
+  },
+  "Neem de controle van restpunten en oplevering op als afzonderlijke stap.": {
+    "en": "Include inspection of outstanding items and handover as a separate step.",
+    "de": "Nehmen Sie die Kontrolle von Restarbeiten und die Übergabe als eigenen Schritt auf."
+  },
+  "Voorbeeldindeling uit de demo. U bepaalt zelf de afdelingen, taken, uren en werkweek.": {
+    "en": "Sample structure from the demo. You define the departments, tasks, hours and working week yourself.",
+    "de": "Beispielstruktur aus der Demo. Abteilungen, Aufgaben, Stunden und Arbeitswoche bestimmen Sie selbst."
+  },
+  "Als de planning verandert": {
+    "en": "When the schedule changes",
+    "de": "Wenn sich die Planung ändert"
+  },
+  "Een ruimte komt later vrij. Waar belandt het werk?": {
+    "en": "A room becomes available later. Where does the work move?",
+    "de": "Ein Raum wird später frei. Wohin verschiebt sich die Arbeit?"
+  },
+  "Een ruimte die later beschikbaar komt verschuift het werkpakket en de inzet van het uitvoeringsteam. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.": {
+    "en": "A room becoming available later shifts the work package and the delivery team's allocation. First check which task and department are affected. Then review the next steps and allocation in the same schedule.",
+    "de": "Wird ein Raum später verfügbar, verschieben sich das Arbeitspaket und der Einsatz des Ausführungsteams. Prüfen Sie zuerst, welche Aufgabe und Abteilung betroffen sind. Danach können Sie die Folgearbeiten und den Einsatz in derselben Planung beurteilen."
+  },
+  "Probeer dit in de demo": {
+    "en": "Try this in the demo",
+    "de": "Probieren Sie es in der Demo aus"
+  },
+  "Open het voorbeeldproject Onderhoud bedrijfspand West.": {
+    "en": "Open the sample project “Onderhoud bedrijfspand West”.",
+    "de": "Öffnen Sie das Beispielprojekt „Onderhoud bedrijfspand West“."
+  },
+  "Verschuif het begin van de uitvoering en bekijk naar welke periode de benodigde uren gaan.": {
+    "en": "Move the start of execution and see which period the required hours move to.",
+    "de": "Verschieben Sie den Beginn der Ausführung und prüfen Sie, in welchen Zeitraum die benötigten Stunden fallen."
+  },
+  "Kies dezelfde periode in Capaciteit en vergelijk de benodigde uren per betrokken afdeling.": {
+    "en": "Choose the same period in Capacity and compare the required hours for each affected department.",
+    "de": "Wählen Sie in Kapazität denselben Zeitraum und vergleichen Sie die benötigten Stunden je betroffener Abteilung."
+  },
+  "Start met onderhoud en renovatie": {
+    "en": "Start with maintenance and renovation",
+    "de": "Mit Instandhaltung und Renovierung starten"
+  },
+  "Direct iets om mee te werken": {
+    "en": "Ready to work with",
+    "de": "Direkt zum Ausprobieren"
+  },
+  "Drie projecten.": {
+    "en": "Three projects.",
+    "de": "Drei Projekte."
+  },
+  "De demo opent met deze fictieve projecten. Nieuwe voorbeelden en Opnieuw beginnen gebruiken de actuele week. Uw bewaarde wijzigingen blijven behouden wanneer u het voorbeeld opnieuw opent.": {
+    "en": "The demo opens with these fictional projects. New examples and Start again use the current week. Your saved changes remain when you reopen an example.",
+    "de": "Die Demo startet mit diesen fiktiven Projekten. Neue Beispiele und Neu beginnen verwenden die aktuelle Woche. Ihre gespeicherten Änderungen bleiben beim erneuten Öffnen eines Beispiels erhalten."
+  },
+  "Een kantoorverdieping met opvolgend opname-, uitvoerings- en opleverwerk.": {
+    "en": "An office floor with successive survey, execution and handover work.",
+    "de": "Eine Büroetage mit aufeinanderfolgenden Aufnahme-, Ausführungs- und Übergabearbeiten."
+  },
+  "Onderhoud bedrijfspand West": {
+    "en": "Onderhoud bedrijfspand West",
+    "de": "Onderhoud bedrijfspand West"
+  },
+  "Onderhoud aan een bedrijfspand dat dezelfde uitvoeringsteams nodig heeft.": {
+    "en": "Maintenance of a commercial building that requires the same delivery teams.",
+    "de": "Instandhaltung eines Gewerbegebäudes, für die dieselben Ausführungsteams benötigt werden."
+  },
+  "Opknappen algemene ruimten": {
+    "en": "Opknappen algemene ruimten",
+    "de": "Opknappen algemene ruimten"
+  },
+  "Algemene ruimten om werkpakketten en beschikbare teamuren te vergelijken.": {
+    "en": "Shared spaces for comparing work packages and available team hours.",
+    "de": "Gemeinschaftsräume zum Vergleich von Arbeitspaketen und verfügbaren Teamstunden."
+  },
+  "Demo voor onderhoud en renovatie": {
+    "en": "Maintenance and renovation demo",
+    "de": "Demo für Instandhaltung und Renovierung"
+  },
+  "De overzichten die hierbij helpen": {
+    "en": "Views that help with this",
+    "de": "Die passenden Übersichten"
+  },
+  "Van planning naar gesprek.": {
+    "en": "From schedule to discussion.",
+    "de": "Von der Planung zur Besprechung."
+  },
+  "Gantt en afhankelijkheden": {
+    "en": "Gantt and dependencies",
+    "de": "Gantt und Abhängigkeiten"
+  },
+  "Bekijk fasen, taken en de volgorde van het werk op één tijdlijn.": {
+    "en": "View phases, tasks and the work sequence on one timeline.",
+    "de": "Sehen Sie Phasen, Aufgaben und die Arbeitsreihenfolge auf einer Zeitachse."
+  },
+  "Bekijk deze functie": {
+    "en": "Explore this feature",
+    "de": "Funktion ansehen"
+  },
+  "Capaciteit per afdeling": {
+    "en": "Capacity by department",
+    "de": "Kapazität je Abteilung"
+  },
+  "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode.": {
+    "en": "Assess capacity, required hours and the difference within the same period.",
+    "de": "Beurteilen Sie Kapazität, benötigte Stunden und die Differenz im selben Zeitraum."
+  },
+  "Ga vanuit het project naar het werk dat voor één team relevant is.": {
+    "en": "Go from the project to the work relevant to a particular team.",
+    "de": "Wechseln Sie vom Projekt zu den Arbeiten, die für ein bestimmtes Team relevant sind."
+  },
+  "Voor u begint": {
+    "en": "Before you start",
+    "de": "Bevor Sie beginnen"
+  },
+  "Vragen uit uw branche.": {
+    "en": "Questions from your industry.",
+    "de": "Fragen aus Ihrer Branche."
+  },
+  "Kan ik het werk per locatie of ruimte indelen?": {
+    "en": "Can I organise work by location or room?",
+    "de": "Kann ich Arbeiten nach Standort oder Raum gliedern?"
+  },
+  "U bepaalt zelf de projectnamen, fasen en taken. Het onderhoudsvoorbeeld gebruikt herkenbare werkpakketten per project.": {
+    "en": "You define the project names, phases and tasks yourself. The maintenance example uses familiar work packages for each project.",
+    "de": "Projektnamen, Phasen und Aufgaben bestimmen Sie selbst. Das Instandhaltungsbeispiel verwendet nachvollziehbare Arbeitspakete je Projekt."
+  },
+  "Is dit geschikt voor meerdere onderhoudsprojecten tegelijk?": {
+    "en": "Is this suitable for several maintenance projects at once?",
+    "de": "Eignet sich dies für mehrere Instandhaltungsprojekte gleichzeitig?"
+  },
+  "De demo bevat drie fictieve projecten. Daarmee kunt u de verdeling van werk en benodigde uren over projecten onderzoeken.": {
+    "en": "The demo contains three fictional projects. Use them to explore how work and required hours are distributed across projects.",
+    "de": "Die Demo enthält drei fiktive Projekte. Damit können Sie die Verteilung von Arbeiten und benötigten Stunden über mehrere Projekte untersuchen."
+  },
+  "Kan ik dit voorbeeld aanpassen aan mijn eigen werkwijze?": {
+    "en": "Can I adapt this example to the way I work?",
+    "de": "Kann ich das Beispiel an meine eigene Arbeitsweise anpassen?"
+  },
+  "Ja. U kunt in de demo taken en projectgegevens wijzigen en per branche opnieuw beginnen. In uw eigen bedrijfsomgeving richt u de afdelingen, kleuren, werkweek en gebruikers in op uw organisatie.": {
+    "en": "Yes. You can edit tasks and project details in the demo and start again for each industry. In your own company workspace, you configure departments, colours, the working week and users to suit your organisation.",
+    "de": "Ja. In der Demo können Sie Aufgaben und Projektdaten ändern und je Branche neu beginnen. In Ihrem eigenen Unternehmensbereich richten Sie Abteilungen, Farben, Arbeitswoche und Benutzer passend zu Ihrer Organisation ein."
+  },
+  "Maak gepland onderhoud overzichtelijk voor uw team.": {
+    "en": "Make planned maintenance clear for your team.",
+    "de": "Machen Sie geplante Instandhaltung für Ihr Team übersichtlich."
+  },
+  "Vraag toegang aan en ga verder met het branchevoorbeeld. U gebruikt fictieve gegevens en sluit met een demoaanvraag geen abonnement af.": {
+    "en": "Request access and continue with the industry example. You work with fictional data, and requesting a demo does not start a subscription.",
+    "de": "Fordern Sie Zugang an und fahren Sie mit dem Branchenbeispiel fort. Sie verwenden fiktive Daten und schließen mit der Demoanfrage kein Abonnement ab."
+  },
+  "Planning voor prefab en houtskeletbouw | CWS Planning": {
+    "en": "Planning for prefabrication and timber framing | CWS Planning",
+    "de": "Planung für Vorfertigung und Holzrahmenbau | CWS Planning"
+  },
+  "Stem engineering, elementproductie, expeditie en montage per bouwdeel af. Bekijk de capaciteitsplanning en probeer drie fictieve prefabprojecten.": {
+    "en": "Coordinate engineering, component production, dispatch and installation by building component. Review capacity planning and try three fictional prefab projects.",
+    "de": "Stimmen Sie Konstruktion, Elementfertigung, Versand und Montage je Bauteil ab. Prüfen Sie die Kapazitätsplanung und testen Sie drei fiktive Vorfertigungsprojekte."
+  },
+  "CWS Planning · Prefab en houtskeletbouw": {
+    "en": "CWS Planning · Prefabrication and timber framing",
+    "de": "CWS Planning · Vorfertigung und Holzrahmenbau"
+  },
+  "Planning voor prefab": {
+    "en": "Planning for prefabrication",
+    "de": "Planung für Vorfertigung"
+  },
+  "en houtskeletbouw.": {
+    "en": "and timber framing.",
+    "de": "und Holzrahmenbau."
+  },
+  "Verbind productie en montage per bouwdeel. Breng tekenwerk, elementproductie en levermomenten samen, zodat zichtbaar blijft welk werk klaar moet zijn voor de volgende stap.": {
+    "en": "Connect production and installation by building component. Bring drawings, component production and delivery dates together so it stays clear what must be ready for the next step.",
+    "de": "Verbinden Sie Produktion und Montage je Bauteil. Führen Sie Zeichnungen, Elementfertigung und Liefertermine zusammen, damit sichtbar bleibt, welche Arbeiten vor dem nächsten Schritt fertig sein müssen."
+  },
+  "Woningelementen bouwblok A": {
+    "en": "Woningelementen bouwblok A",
+    "de": "Woningelementen bouwblok A"
+  },
+  "Elk bouwdeel op het juiste moment.": {
+    "en": "Every component at the right time.",
+    "de": "Jedes Bauteil zur richtigen Zeit."
+  },
+  "Bespreek per bouwdeel de samenhang tussen engineering, productie en uitvoering.": {
+    "en": "Discuss the relationship between engineering, production and execution for each building component.",
+    "de": "Besprechen Sie je Bauteil den Zusammenhang zwischen Konstruktion, Produktion und Ausführung."
+  },
+  "Werk de bouwdeelindeling en tekenwerkzaamheden uit als projecttaken.": {
+    "en": "Define the component breakdown and drawing work as project tasks.",
+    "de": "Erfassen Sie die Bauteilgliederung und Zeichnungsarbeiten als Projektaufgaben."
+  },
+  "Plan de voorbereiding die nodig is om de elementproductie te starten.": {
+    "en": "Plan the preparation needed to start component production.",
+    "de": "Planen Sie die Vorbereitung, die für den Start der Elementfertigung nötig ist."
+  },
+  "Verdeel de productie per bouwdeel over de werkplaatsperiode.": {
+    "en": "Distribute production by component across the workshop period.",
+    "de": "Verteilen Sie die Produktion je Bauteil über den Werkstattzeitraum."
+  },
+  "Expeditie en montage": {
+    "en": "Dispatch and installation",
+    "de": "Versand und Montage"
+  },
+  "Breng levering en montage samen met het voorafgaande productiewerk.": {
+    "en": "Connect delivery and installation with the preceding production work.",
+    "de": "Verbinden Sie Lieferung und Montage mit den vorausgehenden Produktionsarbeiten."
+  },
+  "De montagedag nadert. Welke bouwdelen zijn ingepland?": {
+    "en": "Installation day is approaching. Which components are scheduled?",
+    "de": "Der Montagetag rückt näher. Welche Bauteile sind eingeplant?"
+  },
+  "Productie en levervolgorde moeten aansluiten op de beschikbare montagedagen. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.": {
+    "en": "Production and the delivery sequence must fit the available installation days. First check which task and department are affected. Then review the next steps and allocation in the same schedule.",
+    "de": "Produktion und Lieferreihenfolge müssen zu den verfügbaren Montagetagen passen. Prüfen Sie zuerst, welche Aufgabe und Abteilung betroffen sind. Danach können Sie die Folgearbeiten und den Einsatz in derselben Planung beurteilen."
+  },
+  "Open het voorbeeldproject Prefab dakdelen uitbreiding.": {
+    "en": "Open the sample project “Prefab dakdelen uitbreiding”.",
+    "de": "Öffnen Sie das Beispielprojekt „Prefab dakdelen uitbreiding“."
+  },
+  "Verschuif een productietaak en bekijk de aansluiting op expeditie en montage.": {
+    "en": "Move a production task and review its connection to dispatch and installation.",
+    "de": "Verschieben Sie eine Produktionsaufgabe und prüfen Sie den Anschluss an Versand und Montage."
+  },
+  "Start met prefab en houtskeletbouw": {
+    "en": "Start with prefabrication and timber framing",
+    "de": "Mit Vorfertigung und Holzrahmenbau starten"
+  },
+  "Woningelementen die van engineering via productie naar montage gaan.": {
+    "en": "Housing components that move from engineering through production to installation.",
+    "de": "Wohnbauelemente, die von der Konstruktion über die Produktion zur Montage gehen."
+  },
+  "Prefab dakdelen uitbreiding": {
+    "en": "Prefab dakdelen uitbreiding",
+    "de": "Prefab dakdelen uitbreiding"
+  },
+  "Dakdelen om de aansluiting tussen elementproductie en levering te bekijken.": {
+    "en": "Roof components for exploring the connection between component production and delivery.",
+    "de": "Dachelemente, um den Anschluss zwischen Elementfertigung und Lieferung zu betrachten."
+  },
+  "Gevelelementen werkgebouw": {
+    "en": "Gevelelementen werkgebouw",
+    "de": "Gevelelementen werkgebouw"
+  },
+  "Gevelelementen die tegelijk beslag leggen op productie- en montagecapaciteit.": {
+    "en": "Facade components that also require production and installation capacity.",
+    "de": "Fassadenelemente, die gleichzeitig Produktions- und Montagekapazität beanspruchen."
+  },
+  "Demo voor prefab en houtskeletbouw": {
+    "en": "Prefabrication and timber framing demo",
+    "de": "Demo für Vorfertigung und Holzrahmenbau"
+  },
+  "Kan ik een project in bouwdelen verdelen?": {
+    "en": "Can I divide a project into building components?",
+    "de": "Kann ich ein Projekt nach Bauteilen gliedern?"
+  },
+  "U kunt herkenbare fasen en taken per bouwdeel gebruiken en de gewenste volgorde in de planning vastleggen.": {
+    "en": "You can use recognisable phases and tasks for each component and record the required sequence in the schedule.",
+    "de": "Sie können nachvollziehbare Phasen und Aufgaben je Bauteil verwenden und die gewünschte Reihenfolge in der Planung festhalten."
+  },
+  "Kan ik productie en montage naast elkaar beoordelen?": {
+    "en": "Can I assess production and installation side by side?",
+    "de": "Kann ich Produktion und Montage nebeneinander beurteilen?"
+  },
+  "De demo verdeelt het werk over productie en expeditie/montage. De uren en datums komen terug in de projectplanning en capaciteit.": {
+    "en": "The demo divides work between production and dispatch/installation. Their hours and dates appear in both project planning and capacity.",
+    "de": "Die Demo verteilt die Arbeiten auf Produktion und Versand/Montage. Stunden und Termine erscheinen in der Projektplanung und in der Kapazität."
+  },
+  "Verbind de werkplaats met de bouwdeelplanning.": {
+    "en": "Connect the workshop to your component schedule.",
+    "de": "Verbinden Sie die Werkstatt mit der Bauteilplanung."
+  },
+  "Plan engineering, werkvoorbereiding, productie en montage samen. Bekijk de uren per afdeling en probeer drie fictieve staalbouwprojecten in de CWS-demo.": {
+    "en": "Plan engineering, work preparation, production and installation together. Review departmental hours and try three fictional steel construction projects in the CWS demo.",
+    "de": "Planen Sie Konstruktion, Arbeitsvorbereitung, Produktion und Montage gemeinsam. Prüfen Sie die Stunden je Abteilung und testen Sie drei fiktive Stahlbauprojekte in der CWS-Demo."
+  },
+  "CWS Planning · Staalbouwer": {
+    "en": "CWS Planning · Steel fabricator",
+    "de": "CWS Planning · Stahlbauer"
+  },
+  "Bedrijfshal Noord": {
+    "en": "Bedrijfshal Noord",
+    "de": "Bedrijfshal Noord"
+  },
+  "Van tekening naar gemonteerde constructie.": {
+    "en": "From drawing to installed structure.",
+    "de": "Von der Zeichnung zur montierten Konstruktion."
+  },
+  "Bekijk de samenhang tussen werkplaatsuren en montagewerk over meerdere projecten.": {
+    "en": "Review the relationship between workshop hours and installation work across several projects.",
+    "de": "Prüfen Sie den Zusammenhang zwischen Werkstattstunden und Montagearbeiten über mehrere Projekte hinweg."
+  },
+  "Plan de uitwerking van de constructie en het moment waarop deze gereed moet zijn.": {
+    "en": "Plan the structural detailing and when it needs to be ready.",
+    "de": "Planen Sie die Ausarbeitung der Konstruktion und den Zeitpunkt, zu dem sie fertig sein muss."
+  },
+  "Zet materiaalvoorbereiding en werkpakketten voor de productie op de tijdlijn.": {
+    "en": "Put material preparation and production work packages on the timeline.",
+    "de": "Setzen Sie Materialvorbereitung und Produktionsarbeitspakete auf die Zeitachse."
+  },
+  "Verdeel de fabricage over de beschikbare werkplaatsperiode en projecturen.": {
+    "en": "Distribute fabrication across the available workshop period and project hours.",
+    "de": "Verteilen Sie die Fertigung über den verfügbaren Werkstattzeitraum und die Projektstunden."
+  },
+  "Laat de geplande montage aansluiten op het voorafgaande werk.": {
+    "en": "Connect planned installation to the preceding work.",
+    "de": "Lassen Sie die geplante Montage an die vorausgehenden Arbeiten anschließen."
+  },
+  "Tekening later klaar. Wat betekent dat voor montage?": {
+    "en": "Drawings are ready later. What does that mean for installation?",
+    "de": "Die Zeichnung wird später fertig. Was bedeutet das für die Montage?"
+  },
+  "Een latere afronding van het tekenwerk verandert de aansluiting op productie en montage. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.": {
+    "en": "Later completion of drawings changes the connection to production and installation. First check which task and department are affected. Then review the next steps and allocation in the same schedule.",
+    "de": "Ein späterer Abschluss der Zeichnungsarbeiten verändert den Anschluss an Produktion und Montage. Prüfen Sie zuerst, welche Aufgabe und Abteilung betroffen sind. Danach können Sie die Folgearbeiten und den Einsatz in derselben Planung beurteilen."
+  },
+  "Open het voorbeeldproject Entresolvloer Werkplaats.": {
+    "en": "Open the sample project “Entresolvloer Werkplaats”.",
+    "de": "Öffnen Sie das Beispielprojekt „Entresolvloer Werkplaats“."
+  },
+  "Verschuif de productietaak en bekijk de opvolgende montage en uren per afdeling.": {
+    "en": "Move the production task and review the following installation work and hours by department.",
+    "de": "Verschieben Sie die Produktionsaufgabe und prüfen Sie die folgende Montage sowie die Stunden je Abteilung."
+  },
+  "Start met staalbouwer": {
+    "en": "Start with steel fabrication",
+    "de": "Mit Stahlbau starten"
+  },
+  "Een staalconstructie met opeenvolgend tekenwerk, productie en montage.": {
+    "en": "A steel structure with consecutive drawing, production and installation work.",
+    "de": "Eine Stahlkonstruktion mit aufeinanderfolgenden Zeichnungs-, Produktions- und Montagearbeiten."
+  },
+  "Entresolvloer Werkplaats": {
+    "en": "Entresolvloer Werkplaats",
+    "de": "Entresolvloer Werkplaats"
+  },
+  "Een extra opdracht die tegelijk ruimte vraagt in de werkplaats.": {
+    "en": "An additional order that needs workshop space at the same time.",
+    "de": "Ein zusätzlicher Auftrag, der gleichzeitig Platz in der Werkstatt benötigt."
+  },
+  "Trappenhuis Centrum": {
+    "en": "Trappenhuis Centrum",
+    "de": "Trappenhuis Centrum"
+  },
+  "Een tweede montagestroom om de inzet over projecten te vergelijken.": {
+    "en": "A second stream of installation work for comparing allocation across projects.",
+    "de": "Ein weiterer Montageablauf zum Vergleich des Einsatzes über mehrere Projekte."
+  },
+  "Demo voor staalbouwer": {
+    "en": "Steel fabrication demo",
+    "de": "Demo für Stahlbauer"
+  },
+  "Kan ik productie en montage afzonderlijk bekijken?": {
+    "en": "Can I view production and installation separately?",
+    "de": "Kann ich Produktion und Montage getrennt betrachten?"
+  },
+  "U richt deze als afzonderlijke afdelingen in. De planning en capaciteit gebruiken dezelfde afdelingsindeling.": {
+    "en": "You configure these as separate departments. Planning and capacity use the same department structure.",
+    "de": "Sie richten diese als getrennte Abteilungen ein. Planung und Kapazität verwenden dieselbe Abteilungsstruktur."
+  },
+  "Zijn de projecten in de staalbouwdemo echte klantprojecten?": {
+    "en": "Are the steel construction demo projects real customer projects?",
+    "de": "Sind die Projekte in der Stahlbaudemo echte Kundenprojekte?"
+  },
+  "Nee, de demo bevat fictieve projecten en medewerkers. U kunt het voorbeeld verkennen en opnieuw beginnen.": {
+    "en": "No, the demo contains fictional projects and employees. You can explore the example and start again.",
+    "de": "Nein, die Demo enthält fiktive Projekte und Mitarbeiter. Sie können das Beispiel erkunden und neu beginnen."
+  },
+  "Bekijk uw staalbouwplanning als één geheel.": {
+    "en": "View your steel construction schedule as a whole.",
+    "de": "Betrachten Sie Ihre Stahlbauplanung als Ganzes."
+  },
+  "Stem voorbereiding, uitvoering, onderaannemers en oplevering op elkaar af. Probeer de bouwplanning en capaciteit met drie fictieve aannemersprojecten.": {
+    "en": "Coordinate preparation, execution, subcontractors and handover. Try construction scheduling and capacity with three fictional contractor projects.",
+    "de": "Stimmen Sie Vorbereitung, Ausführung, Nachunternehmer und Übergabe ab. Testen Sie Bauplanung und Kapazität mit drei fiktiven Bauprojekten."
+  },
+  "CWS Planning · Aannemer": {
+    "en": "CWS Planning · Contractor",
+    "de": "CWS Planning · Bauunternehmen"
+  },
+  "Breng uitvoering, eigen teams en het werk van onderaannemers samen in uw projectplanning. Houd volgorde en mijlpalen zichtbaar.": {
+    "en": "Bring construction work, your own teams and subcontractor work together in your project schedule. Keep the sequence and milestones visible.",
+    "de": "Führen Sie Ausführung, eigene Teams und Nachunternehmerarbeiten in Ihrer Projektplanung zusammen. Behalten Sie Reihenfolge und Meilensteine im Blick."
+  },
+  "Nieuwbouw 12 woningen": {
+    "en": "Nieuwbouw 12 woningen",
+    "de": "Nieuwbouw 12 woningen"
+  },
+  "De bouwvolgorde voor iedereen in beeld.": {
+    "en": "The construction sequence in view for everyone.",
+    "de": "Die Bauabfolge für alle im Blick."
+  },
+  "Bespreek de bouwvolgorde en beschikbare uren vanuit één planning.": {
+    "en": "Discuss the construction sequence and available hours from one schedule.",
+    "de": "Besprechen Sie Bauabfolge und verfügbare Stunden anhand einer gemeinsamen Planung."
+  },
+  "Maak de voorbereiding en benodigde uitgangspunten zichtbaar vóór de uitvoering.": {
+    "en": "Make preparation and required inputs visible before execution.",
+    "de": "Machen Sie Vorbereitung und benötigte Grundlagen vor der Ausführung sichtbar."
+  },
+  "Plan de ruwbouw met de benodigde uren voor het eigen uitvoeringsteam.": {
+    "en": "Plan structural work with the hours needed by your own construction team.",
+    "de": "Planen Sie den Rohbau mit den benötigten Stunden Ihres eigenen Ausführungsteams."
+  },
+  "Zet installaties en afbouw in de juiste volgorde naast de bouwtaken.": {
+    "en": "Put building services and fit-out in the right sequence alongside construction tasks.",
+    "de": "Ordnen Sie Installation und Ausbau in der richtigen Reihenfolge neben den Bauaufgaben ein."
+  },
+  "Reserveer tijd om opleverpunten te controleren en af te ronden.": {
+    "en": "Reserve time to check and complete handover items.",
+    "de": "Reservieren Sie Zeit, um Übergabepunkte zu prüfen und abzuschließen."
+  },
+  "Ruwbouw schuift. Het vervolg moet mee.": {
+    "en": "Structural work shifts. The next steps need to follow.",
+    "de": "Der Rohbau verschiebt sich. Die Folgearbeiten müssen mitziehen."
+  },
+  "Een uitloop in de ruwbouw vraagt om nieuwe afstemming met installateurs en afbouwteams. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.": {
+    "en": "A delay in structural work calls for renewed coordination with building services and fit-out teams. First check which task and department are affected. Then review the next steps and allocation in the same schedule.",
+    "de": "Eine Verzögerung im Rohbau erfordert neue Abstimmung mit Installations- und Ausbauteams. Prüfen Sie zuerst, welche Aufgabe und Abteilung betroffen sind. Danach können Sie die Folgearbeiten und den Einsatz in derselben Planung beurteilen."
+  },
+  "Open het voorbeeldproject Renovatie Dorpshuis.": {
+    "en": "Open the sample project “Renovatie Dorpshuis”.",
+    "de": "Öffnen Sie das Beispielprojekt „Renovatie Dorpshuis“."
+  },
+  "Verschuif de ruwbouw en bekijk wat er met de opvolgende werkzaamheden gebeurt.": {
+    "en": "Move the structural work and see what happens to the following activities.",
+    "de": "Verschieben Sie den Rohbau und prüfen Sie, was mit den Folgearbeiten passiert."
+  },
+  "Start met aannemer": {
+    "en": "Start with construction",
+    "de": "Mit Bauprojekten starten"
+  },
+  "Een nieuwbouwtraject met een duidelijke volgorde van ruwbouw tot oplevering.": {
+    "en": "A new-build project with a clear sequence from structural work to handover.",
+    "de": "Ein Neubauvorhaben mit klarer Abfolge vom Rohbau bis zur Übergabe."
+  },
+  "Renovatie Dorpshuis": {
+    "en": "Renovatie Dorpshuis",
+    "de": "Renovatie Dorpshuis"
+  },
+  "Een renovatie die dezelfde teams in een andere periode nodig heeft.": {
+    "en": "A renovation that needs the same teams in a different period.",
+    "de": "Eine Renovierung, die dieselben Teams in einem anderen Zeitraum benötigt."
+  },
+  "Uitbreiding Sportgebouw": {
+    "en": "Uitbreiding Sportgebouw",
+    "de": "Uitbreiding Sportgebouw"
+  },
+  "Een uitbreiding om de projectbezetting naast de andere opdrachten te bekijken.": {
+    "en": "An extension for reviewing project staffing alongside other orders.",
+    "de": "Eine Erweiterung, um den Projekteinsatz neben den anderen Aufträgen zu betrachten."
+  },
+  "Demo voor aannemer": {
+    "en": "Contractor demo",
+    "de": "Demo für Bauunternehmen"
+  },
+  "Kan ik eigen teams en onderaannemers onderscheiden?": {
+    "en": "Can I distinguish between my own teams and subcontractors?",
+    "de": "Kann ich eigene Teams und Nachunternehmer unterscheiden?"
+  },
+  "U kunt herkenbare afdelingen en taken gebruiken om hun werkzaamheden apart in de planning te zetten. De inrichting en afspraken bepaalt uw bedrijf.": {
+    "en": "You can use recognisable departments and tasks to show their work separately in the schedule. Your company decides the structure and arrangements.",
+    "de": "Sie können nachvollziehbare Abteilungen und Aufgaben nutzen, um deren Arbeiten getrennt zu planen. Struktur und Vereinbarungen legt Ihr Unternehmen fest."
+  },
+  "Kan ik meerdere bouwprojecten plannen?": {
+    "en": "Can I plan multiple construction projects?",
+    "de": "Kann ich mehrere Bauprojekte planen?"
+  },
+  "De demo bevat drie fictieve projecten. Daarmee kunt u de planning en de benodigde uren over projecten vergelijken.": {
+    "en": "The demo contains three fictional projects. Use them to compare schedules and required hours across projects.",
+    "de": "Die Demo enthält drei fiktive Projekte. Damit können Sie die Planung und die benötigten Stunden über mehrere Projekte vergleichen."
+  },
+  "Bespreek de bouwvolgorde met het hele beeld erbij.": {
+    "en": "Discuss the construction sequence with the full picture in view.",
+    "de": "Besprechen Sie die Bauabfolge mit dem Gesamtbild vor Augen."
+  },
+  "Planning voor dak- en gevelbedrijven | CWS Planning": {
+    "en": "Planning for roofing and cladding contractors | CWS Planning",
+    "de": "Planung für Dach- und Fassadenbaubetriebe | CWS Planning"
+  },
+  "Plan voorbereiding, logistiek, dakmontage en gevelmontage samen. Bekijk ploegen en niet-werkbare dagen en probeer de CWS Planning-demo voor dak en gevel.": {
+    "en": "Plan preparation, logistics, roofing and cladding together. Review crews and non-working days, and try the CWS Planning roofing and cladding demo.",
+    "de": "Planen Sie Vorbereitung, Logistik, Dach- und Fassadenmontage gemeinsam. Prüfen Sie Teams und arbeitsfreie Tage und testen Sie die CWS Planning-Demo für Dach und Fassade."
+  },
+  "CWS Planning · Dak- en gevelbedrijf": {
+    "en": "CWS Planning · Roofing and cladding contractor",
+    "de": "CWS Planning · Dach- und Fassadenbaubetrieb"
+  },
+  "dak en gevel.": {
+    "en": "roofing and cladding.",
+    "de": "Dach und Fassade."
+  },
+  "Plan dakvlakken, gevelzones en ploegen in samenhang. Houd leveringen en montage naast elkaar en beoordeel een verschuiving vanuit het hele project.": {
+    "en": "Plan roof areas, facade zones and crews together. Keep deliveries and installation side by side and assess a change in the context of the whole project.",
+    "de": "Planen Sie Dachflächen, Fassadenbereiche und Teams im Zusammenhang. Behalten Sie Lieferungen und Montage nebeneinander im Blick und beurteilen Sie Verschiebungen anhand des gesamten Projekts."
+  },
+  "Dak en gevel bedrijfshal": {
+    "en": "Dak en gevel bedrijfshal",
+    "de": "Dak en gevel bedrijfshal"
+  },
+  "Van opname naar afgewerkt dak en gevel.": {
+    "en": "From survey to finished roof and facade.",
+    "de": "Von der Aufnahme zum fertigen Dach und zur fertigen Fassade."
+  },
+  "Houd de volgorde van levering, dakmontage en gevelmontage zichtbaar over meerdere opdrachten.": {
+    "en": "Keep the sequence of deliveries, roof installation and facade installation visible across several orders.",
+    "de": "Behalten Sie die Reihenfolge von Lieferung, Dachmontage und Fassadenmontage über mehrere Aufträge hinweg im Blick."
+  },
+  "Maak opname en voorbereiding zichtbaar vóór het werk aan dak of gevel.": {
+    "en": "Make surveys and preparation visible before work on the roof or facade.",
+    "de": "Machen Sie Aufnahme und Vorbereitung vor den Dach- oder Fassadenarbeiten sichtbar."
+  },
+  "Stem de geplande leveringen af op de volgorde van de werkzaamheden.": {
+    "en": "Coordinate planned deliveries with the work sequence.",
+    "de": "Stimmen Sie die geplanten Lieferungen auf die Arbeitsreihenfolge ab."
+  },
+  "Plan dakvlakken en afwerking met hun eigen uren en montageafdeling.": {
+    "en": "Plan roof areas and finishing with their own hours and installation department.",
+    "de": "Planen Sie Dachflächen und Fertigstellung mit eigenen Stunden und einer eigenen Montageabteilung."
+  },
+  "Gevelmontage": {
+    "en": "Facade installation",
+    "de": "Fassadenmontage"
+  },
+  "Zet gevelzones apart op de tijdlijn en bekijk hun aansluiting op het geheel.": {
+    "en": "Put facade zones separately on the timeline and review how they connect to the whole project.",
+    "de": "Setzen Sie Fassadenbereiche getrennt auf die Zeitachse und prüfen Sie ihren Anschluss an das Gesamtprojekt."
+  },
+  "Een werkvlak is later beschikbaar. Hoe schuift de ploeg?": {
+    "en": "A work area becomes available later. How does the crew move?",
+    "de": "Eine Arbeitsfläche wird später verfügbar. Wie verschiebt sich das Team?"
+  },
+  "Een niet-werkbare dag of later beschikbaar werkvlak kan de inzet van beide montageploegen wijzigen. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.": {
+    "en": "A non-working day or later availability of a work area can change both installation crews' allocation. First check which task and department are affected. Then review the next steps and allocation in the same schedule.",
+    "de": "Ein arbeitsfreier Tag oder eine später verfügbare Arbeitsfläche kann den Einsatz beider Montageteams verändern. Prüfen Sie zuerst, welche Aufgabe und Abteilung betroffen sind. Danach können Sie die Folgearbeiten und den Einsatz in derselben Planung beurteilen."
+  },
+  "Open het voorbeeldproject Dakrenovatie werkplaats.": {
+    "en": "Open the sample project “Dakrenovatie werkplaats”.",
+    "de": "Öffnen Sie das Beispielprojekt „Dakrenovatie werkplaats“."
+  },
+  "Pas een niet-werkbare dag aan en controleer de datums en uren van de betrokken ploegen.": {
+    "en": "Change a non-working day and check the dates and hours for the affected crews.",
+    "de": "Ändern Sie einen arbeitsfreien Tag und prüfen Sie Termine und Stunden der betroffenen Teams."
+  },
+  "Start met dak- en gevelbedrijf": {
+    "en": "Start with roofing and cladding",
+    "de": "Mit Dach und Fassade starten"
+  },
+  "Een hal met dak- en gevelwerk in één projectplanning.": {
+    "en": "A hall with roofing and cladding work in one project schedule.",
+    "de": "Eine Halle mit Dach- und Fassadenarbeiten in einer gemeinsamen Projektplanung."
+  },
+  "Dakrenovatie werkplaats": {
+    "en": "Dakrenovatie werkplaats",
+    "de": "Dakrenovatie werkplaats"
+  },
+  "Een dakrenovatie om de inzet van dakmontage apart te bekijken.": {
+    "en": "A roof renovation for reviewing the roofing crew's allocation separately.",
+    "de": "Eine Dachsanierung, um den Einsatz der Dachmontage getrennt zu betrachten."
+  },
+  "Gevelbekleding kantoorvleugel": {
+    "en": "Gevelbekleding kantoorvleugel",
+    "de": "Gevelbekleding kantoorvleugel"
+  },
+  "Een kantoorvleugel met nadruk op de planning van gevelzones.": {
+    "en": "An office wing with a focus on scheduling facade zones.",
+    "de": "Ein Büroflügel mit Schwerpunkt auf der Planung von Fassadenbereichen."
+  },
+  "Demo voor dak- en gevelbedrijf": {
+    "en": "Roofing and cladding demo",
+    "de": "Demo für Dach und Fassade"
+  },
+  "Werkweek en vrije dagen": {
+    "en": "Working week and days off",
+    "de": "Arbeitswoche und freie Tage"
+  },
+  "Beheer de werkweek en niet-werkbare dagen centraal voor uw bedrijf.": {
+    "en": "Manage the working week and non-working days centrally for your company.",
+    "de": "Verwalten Sie Arbeitswoche und arbeitsfreie Tage zentral für Ihr Unternehmen."
+  },
+  "Kan ik dak- en gevelploegen apart inplannen?": {
+    "en": "Can I schedule roofing and cladding crews separately?",
+    "de": "Kann ich Dach- und Fassadenteams getrennt einplanen?"
+  },
+  "Ja. Het voorbeeld gebruikt twee montageafdelingen met eigen taken en uren.": {
+    "en": "Yes. The example uses two installation departments with their own tasks and hours.",
+    "de": "Ja. Das Beispiel verwendet zwei Montageabteilungen mit eigenen Aufgaben und Stunden."
+  },
+  "Hoe verwerk ik een niet-werkbare dag?": {
+    "en": "How do I handle a non-working day?",
+    "de": "Wie berücksichtige ich einen arbeitsfreien Tag?"
+  },
+  "U beheert niet-werkbare dagen via de centrale kalenderinstellingen en controleert daarna de taakdatums en bezetting.": {
+    "en": "Manage non-working days in the central calendar settings, then check task dates and staffing.",
+    "de": "Verwalten Sie arbeitsfreie Tage in den zentralen Kalendereinstellungen und prüfen Sie danach Aufgabentermine und Auslastung."
+  },
+  "Houd werkvlakken en montageploegen op elkaar afgestemd.": {
+    "en": "Keep work areas and installation crews coordinated.",
+    "de": "Stimmen Sie Arbeitsflächen und Montageteams aufeinander ab."
+  },
+  "Project- en capaciteitsplanning machinebouw | CWS Planning": {
+    "en": "Project and capacity planning for machine building | CWS Planning",
+    "de": "Projekt- und Kapazitätsplanung im Maschinenbau | CWS Planning"
+  },
+  "Verbind engineering, werkvoorbereiding, assemblage en testen in één machinebouwplanning. Bekijk werkplaatsuren en probeer drie fictieve projecten.": {
+    "en": "Connect engineering, work preparation, assembly and testing in one machine-building schedule. Review workshop hours and try three fictional projects.",
+    "de": "Verbinden Sie Konstruktion, Arbeitsvorbereitung, Montage und Prüfung in einer Maschinenbauplanung. Prüfen Sie Werkstattstunden und testen Sie drei fiktive Projekte."
+  },
+  "CWS Planning · Machinebouwer": {
+    "en": "CWS Planning · Machine builder",
+    "de": "CWS Planning · Maschinenbauer"
+  },
+  "machinebouw.": {
+    "en": "machine building.",
+    "de": "Maschinenbau."
+  },
+  "Houd engineering, assemblage en testwerk op elkaar afgestemd. Maak zichtbaar wanneer een project de werkplaats nodig heeft en wat een verschuiving betekent voor andere opdrachten.": {
+    "en": "Keep engineering, assembly and testing coordinated. Show when a project needs workshop capacity and what a shift means for other orders.",
+    "de": "Stimmen Sie Konstruktion, Montage und Prüfungen aufeinander ab. Machen Sie sichtbar, wann ein Projekt die Werkstatt benötigt und was eine Verschiebung für andere Aufträge bedeutet."
+  },
+  "Assemblagelijn module A": {
+    "en": "Assemblagelijn module A",
+    "de": "Assemblagelijn module A"
+  },
+  "Van machineontwerp naar geteste module.": {
+    "en": "From machine design to tested module.",
+    "de": "Vom Maschinenentwurf zum geprüften Modul."
+  },
+  "Beoordeel de bezetting van assemblage en testen naast het voorbereidende werk.": {
+    "en": "Assess assembly and testing workloads alongside preparation work.",
+    "de": "Beurteilen Sie die Auslastung von Montage und Prüfung neben den vorbereitenden Arbeiten."
+  },
+  "Zet ontwerpwerk en de bijbehorende engineeringuren in de projectplanning.": {
+    "en": "Put design work and the associated engineering hours into the project schedule.",
+    "de": "Nehmen Sie Entwurfsarbeiten und die zugehörigen Konstruktionsstunden in die Projektplanung auf."
+  },
+  "Plan de voorbereiding van onderdelen en montage vóór de assemblage.": {
+    "en": "Plan the preparation of parts and installation work before assembly.",
+    "de": "Planen Sie die Teile- und Montagevorbereitung vor dem Zusammenbau."
+  },
+  "Maak zichtbaar wanneer machines en modules capaciteit in de werkplaats vragen.": {
+    "en": "Show when machines and modules require workshop capacity.",
+    "de": "Machen Sie sichtbar, wann Maschinen und Module Werkstattkapazität benötigen."
+  },
+  "Testen en oplevering": {
+    "en": "Testing and handover",
+    "de": "Prüfung und Übergabe"
+  },
+  "Neem testwerk en herstelpunten als aparte taken op vóór de overdracht.": {
+    "en": "Include testing and corrective work as separate tasks before handover.",
+    "de": "Nehmen Sie Prüfungen und Nacharbeiten als eigene Aufgaben vor der Übergabe auf."
+  },
+  "Assemblage loopt uit. Blijft er ruimte om te testen?": {
+    "en": "Assembly overruns. Is there still room for testing?",
+    "de": "Die Montage dauert länger. Bleibt noch Zeit für Prüfungen?"
+  },
+  "Uitloop in de assemblage kan overlappen met testwerk of de start van een volgende opdracht. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.": {
+    "en": "An assembly overrun may overlap with testing or the start of the next order. First check which task and department are affected. Then review the next steps and allocation in the same schedule.",
+    "de": "Eine längere Montage kann sich mit Prüfungen oder dem Beginn des nächsten Auftrags überschneiden. Prüfen Sie zuerst, welche Aufgabe und Abteilung betroffen sind. Danach können Sie die Folgearbeiten und den Einsatz in derselben Planung beurteilen."
+  },
+  "Open het voorbeeldproject Ombouw verpakkingsmachine.": {
+    "en": "Open the sample project “Ombouw verpakkingsmachine”.",
+    "de": "Öffnen Sie das Beispielprojekt „Ombouw verpakkingsmachine“."
+  },
+  "Geef de assemblage extra tijd en bekijk de aansluiting op het testwerk en andere projecten.": {
+    "en": "Give assembly more time and review the connection to testing and other projects.",
+    "de": "Geben Sie der Montage mehr Zeit und prüfen Sie den Anschluss an die Prüfungen und andere Projekte."
+  },
+  "Start met machinebouwer": {
+    "en": "Start with machine building",
+    "de": "Mit Maschinenbau starten"
+  },
+  "Een module met een langere assemblagefase en aansluitend testwerk.": {
+    "en": "A module with a longer assembly phase followed by testing.",
+    "de": "Ein Modul mit einer längeren Montagephase und anschließenden Prüfungen."
+  },
+  "Ombouw verpakkingsmachine": {
+    "en": "Ombouw verpakkingsmachine",
+    "de": "Ombouw verpakkingsmachine"
+  },
+  "Een ombouwopdracht die dezelfde afdelingen in een andere periode nodig heeft.": {
+    "en": "A conversion order that needs the same departments in a different period.",
+    "de": "Ein Umbauauftrag, der dieselben Abteilungen in einem anderen Zeitraum benötigt."
+  },
+  "Testopstelling werkplaats": {
+    "en": "Testopstelling werkplaats",
+    "de": "Testopstelling werkplaats"
+  },
+  "Een testopstelling om engineering, assemblage en testcapaciteit te vergelijken.": {
+    "en": "A test rig for comparing engineering, assembly and testing capacity.",
+    "de": "Ein Prüfaufbau zum Vergleich der Kapazität für Konstruktion, Montage und Prüfung."
+  },
+  "Demo voor machinebouwer": {
+    "en": "Machine building demo",
+    "de": "Demo für Maschinenbauer"
+  },
+  "Kan ik engineering, assemblage en testen apart bekijken?": {
+    "en": "Can I view engineering, assembly and testing separately?",
+    "de": "Kann ich Konstruktion, Montage und Prüfung getrennt betrachten?"
+  },
+  "In de demo heeft elk onderdeel een eigen afdeling en taken. U kunt de planning en benodigde uren per afdeling beoordelen.": {
+    "en": "Each part of the demo has its own department and tasks. You can assess the schedule and required hours by department.",
+    "de": "Jeder Bereich der Demo hat eine eigene Abteilung und eigene Aufgaben. Sie können Planung und benötigte Stunden je Abteilung beurteilen."
+  },
+  "Kan ik testen na assemblage laten volgen?": {
+    "en": "Can I make testing follow assembly?",
+    "de": "Kann ich Prüfungen auf die Montage folgen lassen?"
+  },
+  "U kunt een afhankelijkheid tussen de taken vastleggen en de datums na een wijziging controleren.": {
+    "en": "You can create a dependency between the tasks and check the dates after a change.",
+    "de": "Sie können eine Abhängigkeit zwischen den Aufgaben festlegen und die Termine nach einer Änderung prüfen."
+  },
+  "Maak ruimte voor assemblage én testwerk.": {
+    "en": "Make room for both assembly and testing.",
+    "de": "Schaffen Sie Raum für Montage und Prüfung."
+  },
+  "Verbind ontwikkeling, vergunningen, inkoop en realisatie. Bekijk fasen, mijlpalen en uren over drie fictieve vastgoedprojecten in de CWS Planning-demo.": {
+    "en": "Connect development, permits, procurement and delivery. Review phases, milestones and hours across three fictional property projects in the CWS Planning demo.",
+    "de": "Verbinden Sie Entwicklung, Genehmigungen, Beschaffung und Realisierung. Prüfen Sie Phasen, Meilensteine und Stunden in drei fiktiven Immobilienprojekten der CWS Planning-Demo."
+  },
+  "CWS Planning · Projectontwikkelaar": {
+    "en": "CWS Planning · Property developer",
+    "de": "CWS Planning · Projektentwickler"
+  },
+  "Woonkwartier Parkzicht": {
+    "en": "Woonkwartier Parkzicht",
+    "de": "Woonkwartier Parkzicht"
+  },
+  "Van eerste plan naar overdracht.": {
+    "en": "From first plan to handover.",
+    "de": "Vom ersten Plan bis zur Übergabe."
+  },
+  "Houd de datums, werkzaamheden en mijlpalen van meerdere ontwikkeltrajecten bij elkaar.": {
+    "en": "Keep dates, activities and milestones for several development projects together.",
+    "de": "Behalten Sie Termine, Arbeiten und Meilensteine mehrerer Entwicklungsvorhaben zusammen im Blick."
+  },
+  "Plan de uitwerking van het plan en de afstemming over haalbaarheid.": {
+    "en": "Plan the development of the proposal and discussions about feasibility.",
+    "de": "Planen Sie die Ausarbeitung des Vorhabens und die Abstimmung zur Machbarkeit."
+  },
+  "Maak werkzaamheden in het vergunningstraject zichtbaar met hun geplande datums.": {
+    "en": "Show work in the permitting process with its planned dates.",
+    "de": "Machen Sie Arbeiten im Genehmigungsverfahren mit ihren geplanten Terminen sichtbar."
+  },
+  "Zet partnerafstemming en contractvoorbereiding op het juiste moment.": {
+    "en": "Schedule partner coordination and contract preparation at the right time.",
+    "de": "Planen Sie Partnerabstimmung und Vertragsvorbereitung zum richtigen Zeitpunkt ein."
+  },
+  "Volg werkzaamheden in de realisatie tot de overdrachtsmijlpaal.": {
+    "en": "Follow delivery activities through to the handover milestone.",
+    "de": "Verfolgen Sie die Arbeiten der Realisierung bis zum Übergabemeilenstein."
+  },
+  "Een besluit schuift. Welke fase raakt dat?": {
+    "en": "A decision moves. Which phase is affected?",
+    "de": "Eine Entscheidung verschiebt sich. Welche Phase ist betroffen?"
+  },
+  "Een later beslismoment werkt door in de voorbereiding van de volgende projectfase. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.": {
+    "en": "A later decision affects preparation for the next project phase. First check which task and department are affected. Then review the next steps and allocation in the same schedule.",
+    "de": "Eine spätere Entscheidung wirkt sich auf die Vorbereitung der nächsten Projektphase aus. Prüfen Sie zuerst, welche Aufgabe und Abteilung betroffen sind. Danach können Sie die Folgearbeiten und den Einsatz in derselben Planung beurteilen."
+  },
+  "Open het voorbeeldproject Transformatie Havenkade.": {
+    "en": "Open the sample project “Transformatie Havenkade”.",
+    "de": "Öffnen Sie das Beispielprojekt „Transformatie Havenkade“."
+  },
+  "Verplaats een taak in het vergunningstraject en beoordeel het vervolg.": {
+    "en": "Move a task in the permitting process and assess the next steps.",
+    "de": "Verschieben Sie eine Aufgabe im Genehmigungsverfahren und beurteilen Sie die Folgearbeiten."
+  },
+  "Start met projectontwikkelaar": {
+    "en": "Start with property development",
+    "de": "Mit Projektentwicklung starten"
+  },
+  "Een woningontwikkeling met voorbereiding, vergunningstraject en realisatie.": {
+    "en": "A housing development with preparation, permitting and construction.",
+    "de": "Eine Wohnungsentwicklung mit Vorbereitung, Genehmigungsverfahren und Realisierung."
+  },
+  "Transformatie Havenkade": {
+    "en": "Transformatie Havenkade",
+    "de": "Transformatie Havenkade"
+  },
+  "Een transformatie met andere startdatums en dezelfde projectafdelingen.": {
+    "en": "A conversion project with different start dates and the same project departments.",
+    "de": "Ein Umnutzungsprojekt mit anderen Startterminen und denselben Projektabteilungen."
+  },
+  "Gemengd project Stationsplein": {
+    "en": "Gemengd project Stationsplein",
+    "de": "Gemengd project Stationsplein"
+  },
+  "Een gemengd project om de samenhang in de portefeuille te bekijken.": {
+    "en": "A mixed-use project for reviewing the relationships within the portfolio.",
+    "de": "Ein gemischt genutztes Projekt, um die Zusammenhänge im Portfolio zu betrachten."
+  },
+  "Demo voor projectontwikkelaar": {
+    "en": "Property development demo",
+    "de": "Demo für Projektentwickler"
+  },
+  "Open de juiste projectcontext vanuit het gezamenlijke overzicht.": {
+    "en": "Open the right project context from the shared overview.",
+    "de": "Öffnen Sie den passenden Projektkontext aus der gemeinsamen Übersicht."
+  },
+  "Kan ik besluitvorming als mijlpaal opnemen?": {
+    "en": "Can I include decisions as milestones?",
+    "de": "Kann ich Entscheidungen als Meilensteine aufnehmen?"
+  },
+  "U kunt mijlpalen aan de planning toevoegen. Leg de feitelijke uitgangspunten en besluiten zelf vast en houd de planning daarop actueel.": {
+    "en": "You can add milestones to the schedule. Record the actual assumptions and decisions yourself and keep the schedule up to date accordingly.",
+    "de": "Sie können Meilensteine zur Planung hinzufügen. Halten Sie die tatsächlichen Grundlagen und Entscheidungen selbst fest und aktualisieren Sie die Planung entsprechend."
+  },
+  "Berekent CWS de haalbaarheid van een ontwikkeling?": {
+    "en": "Does CWS calculate a development project's feasibility?",
+    "de": "Berechnet CWS die Machbarkeit eines Entwicklungsvorhabens?"
+  },
+  "CWS brengt projecten, taken, uren en datums samen. Financiële haalbaarheid en inhoudelijke projectbeoordeling voert u afzonderlijk uit.": {
+    "en": "CWS brings projects, tasks, hours and dates together. You assess financial feasibility and the substance of the project separately.",
+    "de": "CWS führt Projekte, Aufgaben, Stunden und Termine zusammen. Finanzielle Machbarkeit und inhaltliche Projektbewertung führen Sie separat durch."
+  },
+  "Houd de volgende stap in elk traject zichtbaar.": {
+    "en": "Keep the next step visible in every project.",
+    "de": "Behalten Sie den nächsten Schritt in jedem Vorhaben im Blick."
+  },
+  "Breng voorbereiding, werkplaats, transport en montage samen in de planning. Bekijk taken en capaciteit per afdeling en stem de opeenvolgende werkzaamheden af.": {
+    "en": "Bring preparation, workshop production, transport and installation together in the schedule. Review tasks and capacity by department and coordinate successive activities.",
+    "de": "Führen Sie Vorbereitung, Werkstatt, Transport und Montage in der Planung zusammen. Prüfen Sie Aufgaben und Kapazität je Abteilung und stimmen Sie aufeinanderfolgende Arbeiten ab."
+  },
+  "Projectplanning voor infra en GWW | CWS Planning": {
+    "en": "Project planning for infrastructure and civil engineering | CWS Planning",
+    "de": "Projektplanung für Infrastruktur und Tiefbau | CWS Planning"
+  },
+  "Plan werkvoorbereiding, grondwerk, riolering en verharding per werkvak. Bekijk de uren over meerdere infraprojecten en probeer de CWS Planning-demo.": {
+    "en": "Plan work preparation, earthworks, drainage and paving by work section. Review hours across infrastructure projects and try the CWS Planning demo.",
+    "de": "Planen Sie Arbeitsvorbereitung, Erdarbeiten, Kanalbau und Befestigung je Bauabschnitt. Prüfen Sie die Stunden über mehrere Infrastrukturprojekte und testen Sie die CWS Planning-Demo."
+  },
+  "CWS Planning · Infra en GWW": {
+    "en": "CWS Planning · Infrastructure and civil engineering",
+    "de": "CWS Planning · Infrastruktur und Tiefbau"
+  },
+  "infra en GWW.": {
+    "en": "infrastructure and civil engineering.",
+    "de": "Infrastruktur und Tiefbau."
+  },
+  "Maak de volgorde per werkvak helder. Verbind voorbereiding, grondwerk, riolering en verharding en bekijk de inzet van teams over meerdere projecten.": {
+    "en": "Make the sequence clear for each work section. Connect preparation, earthworks, drainage and paving, and review team allocation across several projects.",
+    "de": "Machen Sie die Reihenfolge je Bauabschnitt übersichtlich. Verbinden Sie Vorbereitung, Erdarbeiten, Kanalbau und Befestigung und prüfen Sie den Teameinsatz über mehrere Projekte hinweg."
+  },
+  "Herinrichting werkvak Noord": {
+    "en": "Herinrichting werkvak Noord",
+    "de": "Herinrichting werkvak Noord"
+  },
+  "Een heldere volgorde per werkvak.": {
+    "en": "A clear sequence for each work section.",
+    "de": "Eine klare Reihenfolge je Bauabschnitt."
+  },
+  "Bespreek de uitvoering per werkvak met de benodigde uren van de betrokken teams erbij.": {
+    "en": "Discuss execution by work section alongside the hours needed by the teams involved.",
+    "de": "Besprechen Sie die Ausführung je Bauabschnitt mit den benötigten Stunden der beteiligten Teams."
+  },
+  "Leg de werkvakken en voorbereidende werkzaamheden vast in de planning.": {
+    "en": "Record work sections and preparatory activities in the schedule.",
+    "de": "Erfassen Sie Bauabschnitte und vorbereitende Arbeiten in der Planung."
+  },
+  "Zet het grondwerk op de tijdlijn met de geplande inzet van het team.": {
+    "en": "Put earthworks on the timeline with the planned team allocation.",
+    "de": "Setzen Sie die Erdarbeiten mit dem geplanten Teameinsatz auf die Zeitachse."
+  },
+  "Laat de rioleringswerkzaamheden aansluiten op het voorafgaande werk.": {
+    "en": "Connect drainage work to the preceding activities.",
+    "de": "Lassen Sie die Kanalarbeiten an die vorausgehenden Arbeiten anschließen."
+  },
+  "Verharding": {
+    "en": "Paving",
+    "de": "Befestigung"
+  },
+  "Plan de verharding en afronding tot de mijlpaal van het werkvak.": {
+    "en": "Plan paving and completion through to the work section's milestone.",
+    "de": "Planen Sie Befestigung und Fertigstellung bis zum Meilenstein des Bauabschnitts."
+  },
+  "Grondwerk duurt langer. Wat kan er daarna beginnen?": {
+    "en": "Earthworks take longer. What can start afterwards?",
+    "de": "Die Erdarbeiten dauern länger. Was kann danach beginnen?"
+  },
+  "Later gereed grondwerk beïnvloedt het begin van riolering en verharding. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.": {
+    "en": "Later completion of earthworks affects the start of drainage and paving. First check which task and department are affected. Then review the next steps and allocation in the same schedule.",
+    "de": "Später abgeschlossene Erdarbeiten beeinflussen den Beginn von Kanalbau und Befestigung. Prüfen Sie zuerst, welche Aufgabe und Abteilung betroffen sind. Danach können Sie die Folgearbeiten und den Einsatz in derselben Planung beurteilen."
+  },
+  "Open het voorbeeldproject Riolering bedrijventerrein.": {
+    "en": "Open the sample project “Riolering bedrijventerrein”.",
+    "de": "Öffnen Sie das Beispielprojekt „Riolering bedrijventerrein“."
+  },
+  "Verleng het grondwerk en bekijk de afhankelijkheden en belasting van de volgende afdeling.": {
+    "en": "Extend the earthworks and review dependencies and the next department's workload.",
+    "de": "Verlängern Sie die Erdarbeiten und prüfen Sie die Abhängigkeiten sowie die Auslastung der folgenden Abteilung."
+  },
+  "Start met infra en gww": {
+    "en": "Start with infrastructure and civil engineering",
+    "de": "Mit Infrastruktur und Tiefbau starten"
+  },
+  "Een herinrichting waarin de opvolging tussen vier afdelingen centraal staat.": {
+    "en": "A redevelopment project centred on the handoffs between four departments.",
+    "de": "Eine Umgestaltung, bei der die Abfolge zwischen vier Abteilungen im Mittelpunkt steht."
+  },
+  "Riolering bedrijventerrein": {
+    "en": "Riolering bedrijventerrein",
+    "de": "Riolering bedrijventerrein"
+  },
+  "Riolering op een bedrijventerrein met een eigen projectstart.": {
+    "en": "Drainage on a business park with its own project start date.",
+    "de": "Kanalbau in einem Gewerbegebiet mit eigenem Projektstart."
+  },
+  "Terreinverharding logistiek": {
+    "en": "Terreinverharding logistiek",
+    "de": "Terreinverharding logistiek"
+  },
+  "Een terreinopdracht om benodigde uren naast de andere werkvakken te beoordelen.": {
+    "en": "A site project for assessing required hours alongside the other work sections.",
+    "de": "Ein Geländeprojekt, um die benötigten Stunden neben den anderen Bauabschnitten zu beurteilen."
+  },
+  "Demo voor infra en gww": {
+    "en": "Infrastructure and civil engineering demo",
+    "de": "Demo für Infrastruktur und Tiefbau"
+  },
+  "Kan ik verschillende werkvakken opnemen?": {
+    "en": "Can I include different work sections?",
+    "de": "Kann ich verschiedene Bauabschnitte aufnehmen?"
+  },
+  "U kunt werkvakken als herkenbare fasen en taken inrichten. De demo laat de opvolging van grondwerk, riolering en verharding zien.": {
+    "en": "You can organise work sections as recognisable phases and tasks. The demo shows the sequence of earthworks, drainage and paving.",
+    "de": "Sie können Bauabschnitte als nachvollziehbare Phasen und Aufgaben einrichten. Die Demo zeigt die Abfolge von Erdarbeiten, Kanalbau und Befestigung."
+  },
+  "Kan ik teams over meerdere projecten bekijken?": {
+    "en": "Can I view teams across several projects?",
+    "de": "Kann ich Teams über mehrere Projekte hinweg betrachten?"
+  },
+  "De demo bevat drie fictieve infraprojecten. Hun taken en benodigde uren zijn per afdeling te beoordelen.": {
+    "en": "The demo contains three fictional infrastructure projects. Their tasks and required hours can be assessed by department.",
+    "de": "Die Demo enthält drei fiktive Infrastrukturprojekte. Ihre Aufgaben und benötigten Stunden lassen sich je Abteilung beurteilen."
+  },
+  "Bespreek ieder werkvak met de hele volgorde erbij.": {
+    "en": "Discuss each work section with the full sequence in view.",
+    "de": "Besprechen Sie jeden Bauabschnitt mit der gesamten Abfolge im Blick."
+  },
+  "Planningssoftware voor installatiebedrijven | CWS Planning": {
+    "en": "Planning software for building services contractors | CWS Planning",
+    "de": "Planungssoftware für Installationsbetriebe | CWS Planning"
+  },
+  "Plan engineering, materiaalvoorbereiding en E- en W-montage samen. Vergelijk uren en ploegen per project. Probeer de demo voor installatietechniek.": {
+    "en": "Plan engineering, material preparation and electrical and mechanical installation together. Compare hours and crews by project. Try the building services demo.",
+    "de": "Planen Sie Konstruktion, Materialvorbereitung sowie Elektro- und Gebäudetechnikmontage gemeinsam. Vergleichen Sie Stunden und Teams je Projekt. Testen Sie die Demo für Installationstechnik."
+  },
+  "CWS Planning · Installatiebedrijf": {
+    "en": "CWS Planning · Building services contractor",
+    "de": "CWS Planning · Installationsbetrieb"
+  },
+  "installatiebedrijven.": {
+    "en": "building services contractors.",
+    "de": "Installationsbetriebe."
+  },
+  "Breng engineering, materiaalvoorbereiding en montage samen in één projectplanning. Zie welke ploegen wanneer nodig zijn en houd ruimte voor afmontage en oplevering.": {
+    "en": "Bring engineering, material preparation and installation together in one project schedule. See which crews are needed when and allow time for final installation and handover.",
+    "de": "Führen Sie Konstruktion, Materialvorbereitung und Montage in einer Projektplanung zusammen. Sehen Sie, welche Teams wann benötigt werden, und planen Sie Zeit für Endmontage und Übergabe ein."
+  },
+  "Kantoorinstallatie Havenstraat": {
+    "en": "Kantoorinstallatie Havenstraat",
+    "de": "Kantoorinstallatie Havenstraat"
+  },
+  "Van installatietekening naar afmontage.": {
+    "en": "From installation drawing to final fit-out.",
+    "de": "Von der Installationszeichnung zur Endmontage."
+  },
+  "Bekijk de benodigde uren van elektrotechniek en werktuigbouw afzonderlijk, ook wanneer meerdere projecten tegelijk lopen.": {
+    "en": "View the hours required for electrical and mechanical work separately, even when several projects run at once.",
+    "de": "Betrachten Sie die benötigten Stunden für Elektro- und Gebäudetechnik getrennt, auch wenn mehrere Projekte gleichzeitig laufen."
+  },
+  "Plan de uitwerking van installatietekeningen voordat het montagewerk start.": {
+    "en": "Plan the detailed installation drawings before installation work starts.",
+    "de": "Planen Sie die Ausarbeitung der Installationszeichnungen vor Beginn der Montage."
+  },
+  "Breng materiaalvoorbereiding en de geplande uitvoeringsvolgorde bij elkaar.": {
+    "en": "Bring material preparation and the planned work sequence together.",
+    "de": "Führen Sie Materialvorbereitung und die geplante Ausführungsreihenfolge zusammen."
+  },
+  "Verdeel kabelwegen en aansluitingen over de elektrotechnische taken en uren.": {
+    "en": "Allocate cable routes and connections to electrical tasks and hours.",
+    "de": "Ordnen Sie Kabelwege und Anschlüsse den elektrotechnischen Aufgaben und Stunden zu."
+  },
+  "Werktuigbouwkundige montage": {
+    "en": "Mechanical installation",
+    "de": "Gebäudetechnikmontage"
+  },
+  "Plan leidingwerk en afmontage met een eigen afdeling en eigen inzet.": {
+    "en": "Plan pipework and final installation with a separate department and its own allocation.",
+    "de": "Planen Sie Rohrleitungen und Endmontage mit einer eigenen Abteilung und eigenem Einsatz."
+  },
+  "Een werkgebied is later vrij. Waar kunnen uw ploegen heen?": {
+    "en": "A work area is freed up later. Where can your crews go?",
+    "de": "Ein Arbeitsbereich wird später frei. Wohin können Ihre Teams wechseln?"
+  },
+  "Een later beschikbaar werkgebied of extra voorbereiding verschuift de inzet van montageploegen. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.": {
+    "en": "A work area becoming available later or extra preparation shifts installation crew allocation. First check which task and department are affected. Then review the next steps and allocation in the same schedule.",
+    "de": "Ein später verfügbarer Arbeitsbereich oder zusätzliche Vorbereitung verschiebt den Einsatz der Montageteams. Prüfen Sie zuerst, welche Aufgabe und Abteilung betroffen sind. Danach können Sie die Folgearbeiten und den Einsatz in derselben Planung beurteilen."
+  },
+  "Open het voorbeeldproject Renovatie techniekruimte.": {
+    "en": "Open the sample project “Renovatie techniekruimte”.",
+    "de": "Öffnen Sie das Beispielprojekt „Renovatie techniekruimte“."
+  },
+  "Verplaats het begin van de montage en beoordeel de opvolgende taken en benodigde montage-uren.": {
+    "en": "Move the start of installation and assess the following tasks and required installation hours.",
+    "de": "Verschieben Sie den Montagebeginn und beurteilen Sie die Folgeaufgaben und benötigten Montagestunden."
+  },
+  "Start met installatiebedrijf": {
+    "en": "Start with building services",
+    "de": "Mit Installationstechnik starten"
+  },
+  "Een kantoorproject met elektrotechnische en werktuigbouwkundige werkzaamheden.": {
+    "en": "An office project with electrical and mechanical building services work.",
+    "de": "Ein Büroprojekt mit elektrotechnischen und gebäudetechnischen Arbeiten."
+  },
+  "Renovatie techniekruimte": {
+    "en": "Renovatie techniekruimte",
+    "de": "Renovatie techniekruimte"
+  },
+  "Een techniekruimte die voorbereiding en montage in een korter werkgebied samenbrengt.": {
+    "en": "A plant room bringing preparation and installation together in a confined work area.",
+    "de": "Ein Technikraum, der Vorbereitung und Montage in einem begrenzten Arbeitsbereich zusammenführt."
+  },
+  "Installaties bedrijfsunit Oost": {
+    "en": "Installaties bedrijfsunit Oost",
+    "de": "Installaties bedrijfsunit Oost"
+  },
+  "Een bedrijfsunit om de inzet van beide montageafdelingen te vergelijken.": {
+    "en": "A commercial unit for comparing allocation between the two installation departments.",
+    "de": "Eine Gewerbeeinheit zum Vergleich des Einsatzes beider Montageabteilungen."
+  },
+  "Demo voor installatiebedrijf": {
+    "en": "Building services demo",
+    "de": "Demo für Installationsbetriebe"
+  },
+  "Kan ik elektrotechniek en werktuigbouw afzonderlijk plannen?": {
+    "en": "Can I plan electrical and mechanical work separately?",
+    "de": "Kann ich Elektro- und Gebäudetechnik getrennt planen?"
+  },
+  "Ja. In het voorbeeld zijn dit afzonderlijke afdelingen met eigen taken en uren. U past de afdelingsindeling aan uw bedrijf aan.": {
+    "en": "Yes. In the example, these are separate departments with their own tasks and hours. Adapt the department structure to your company.",
+    "de": "Ja. Im Beispiel sind dies getrennte Abteilungen mit eigenen Aufgaben und Stunden. Sie passen die Abteilungsstruktur an Ihr Unternehmen an."
+  },
+  "Kan ik voorbereiding en montage in één planning zetten?": {
+    "en": "Can I put preparation and installation in one schedule?",
+    "de": "Kann ich Vorbereitung und Montage in einer Planung zusammenführen?"
+  },
+  "U verdeelt het project in fasen en taken en legt de gewenste volgorde vast met afhankelijkheden.": {
+    "en": "Divide the project into phases and tasks, and use dependencies to record the required sequence.",
+    "de": "Gliedern Sie das Projekt in Phasen und Aufgaben und legen Sie die gewünschte Reihenfolge mit Abhängigkeiten fest."
+  },
+  "Breng uw installatieprojecten en ploegen samen.": {
+    "en": "Bring your building services projects and crews together.",
+    "de": "Bringen Sie Ihre Installationsprojekte und Teams zusammen."
+  },
+  "Planning voor engineering- en tekenbureaus | CWS Planning": {
+    "en": "Planning for engineering and drafting consultancies | CWS Planning",
+    "de": "Planung für Ingenieur- und Zeichenbüros | CWS Planning"
+  },
+  "Verdeel ontwerp, tekenwerk en controle over projecten en beschikbare uren. Maak aanlevermomenten zichtbaar en probeer de CWS-demo voor engineering.": {
+    "en": "Distribute design, drawing and review work across projects and available hours. Make delivery dates visible and try the CWS engineering demo.",
+    "de": "Verteilen Sie Entwurf, Zeichnung und Prüfung auf Projekte und verfügbare Stunden. Machen Sie Abgabetermine sichtbar und testen Sie die CWS-Demo für Ingenieurbüros."
+  },
+  "CWS Planning · Engineering- en tekenbureau": {
+    "en": "CWS Planning · Engineering and drafting consultancy",
+    "de": "CWS Planning · Ingenieur- und Zeichenbüro"
+  },
+  "engineering en tekenwerk.": {
+    "en": "engineering and drafting.",
+    "de": "Ingenieur- und Zeichenarbeiten."
+  },
+  "Houd overzicht op ontwerpwerk, uitwerking en controles. Plan benodigde uren per discipline en maak zichtbaar welke aanlevermomenten bepalend zijn voor het vervolg.": {
+    "en": "Keep an overview of design, detailing and reviews. Plan required hours by discipline and show which delivery dates determine the next steps.",
+    "de": "Behalten Sie Entwurf, Ausarbeitung und Prüfungen im Blick. Planen Sie die benötigten Stunden je Fachbereich und machen Sie sichtbar, welche Abgabetermine die Folgearbeiten bestimmen."
+  },
+  "Uitwerking bedrijfsgebouw": {
+    "en": "Uitwerking bedrijfsgebouw",
+    "de": "Uitwerking bedrijfsgebouw"
+  },
+  "Van uitgangspunten naar gecontroleerde uitwerking.": {
+    "en": "From initial inputs to checked details.",
+    "de": "Von den Grundlagen zur geprüften Ausarbeitung."
+  },
+  "Houd ontwerpers, tekenaars en controleurs in dezelfde projectplanning en vergelijk hun benodigde uren.": {
+    "en": "Keep designers, draughtspersons and reviewers in the same project schedule and compare their required hours.",
+    "de": "Behalten Sie Planer, Zeichner und Prüfer in derselben Projektplanung im Blick und vergleichen Sie ihre benötigten Stunden."
+  },
+  "Plan het verzamelen en afstemmen van de benodigde uitgangspunten.": {
+    "en": "Plan the collection and coordination of the required inputs.",
+    "de": "Planen Sie das Sammeln und Abstimmen der benötigten Grundlagen."
+  },
+  "Maak ontwerpwerk zichtbaar met de hiervoor benodigde uren.": {
+    "en": "Make design work visible with its required hours.",
+    "de": "Machen Sie Entwurfsarbeiten mit den dafür benötigten Stunden sichtbar."
+  },
+  "Verdeel het tekenwerk over de uitwerkingsperiode en betrokken medewerkers.": {
+    "en": "Distribute drawing work across the detailing period and the employees involved.",
+    "de": "Verteilen Sie Zeichnungsarbeiten über den Ausarbeitungszeitraum und die beteiligten Mitarbeiter."
+  },
+  "Reserveer tijd voor controle en het verwerken van opmerkingen.": {
+    "en": "Reserve time for reviews and addressing comments.",
+    "de": "Reservieren Sie Zeit für Prüfungen und die Bearbeitung von Anmerkungen."
+  },
+  "Uitgangspunten komen later. Welke uren verschuiven mee?": {
+    "en": "Inputs arrive later. Which hours shift with them?",
+    "de": "Grundlagen kommen später. Welche Stunden verschieben sich mit?"
+  },
+  "Een later aanlevermoment voor uitgangspunten beïnvloedt de verdeling van uitwerkings- en controlewerk. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.": {
+    "en": "Later delivery of inputs affects the distribution of detailing and review work. First check which task and department are affected. Then review the next steps and allocation in the same schedule.",
+    "de": "Später bereitgestellte Grundlagen beeinflussen die Verteilung von Ausarbeitungs- und Prüfarbeiten. Prüfen Sie zuerst, welche Aufgabe und Abteilung betroffen sind. Danach können Sie die Folgearbeiten und den Einsatz in derselben Planung beurteilen."
+  },
+  "Open het voorbeeldproject Tekenwerk installatieframe.": {
+    "en": "Open the sample project “Tekenwerk installatieframe”.",
+    "de": "Öffnen Sie das Beispielprojekt „Tekenwerk installatieframe“."
+  },
+  "Verplaats een voorbereidende taak en beoordeel de bezetting van uitwerking en controle.": {
+    "en": "Move a preparatory task and assess the workload for detailing and review.",
+    "de": "Verschieben Sie eine vorbereitende Aufgabe und beurteilen Sie die Auslastung für Ausarbeitung und Prüfung."
+  },
+  "Start met engineering- en tekenbureau": {
+    "en": "Start with engineering and drafting",
+    "de": "Mit Ingenieur- und Zeichenarbeiten starten"
+  },
+  "Een gebouwuitwerking met ontwerp-, teken- en controlewerk in samenhang.": {
+    "en": "Building detailing with design, drawing and review work kept together.",
+    "de": "Eine Gebäudeausarbeitung, die Entwurfs-, Zeichnungs- und Prüfarbeiten zusammenführt."
+  },
+  "Tekenwerk installatieframe": {
+    "en": "Tekenwerk installatieframe",
+    "de": "Tekenwerk installatieframe"
+  },
+  "Een installatieframe om de bezetting van uitwerking naast groter werk te zien.": {
+    "en": "An installation frame for viewing detailing workload alongside larger projects.",
+    "de": "Ein Installationsrahmen, um die Auslastung der Ausarbeitung neben größeren Projekten zu betrachten."
+  },
+  "Revisie bestaand ontwerp": {
+    "en": "Revisie bestaand ontwerp",
+    "de": "Revisie bestaand ontwerp"
+  },
+  "Een revisietraject met een eigen startdatum en controlemoment.": {
+    "en": "A revision project with its own start date and review point.",
+    "de": "Ein Überarbeitungsprojekt mit eigenem Starttermin und Prüfzeitpunkt."
+  },
+  "Demo voor engineering- en tekenbureau": {
+    "en": "Engineering and drafting demo",
+    "de": "Demo für Ingenieur- und Zeichenbüros"
+  },
+  "Overzichten delen": {
+    "en": "Share overviews",
+    "de": "Übersichten teilen"
+  },
+  "Maak een actueel overzicht van de planning voor overleg met uw team.": {
+    "en": "Create an up-to-date view of the schedule for discussion with your team.",
+    "de": "Erstellen Sie eine aktuelle Planungsübersicht für die Besprechung mit Ihrem Team."
+  },
+  "Kan ik ontwerp, tekenwerk en controle afzonderlijk plannen?": {
+    "en": "Can I plan design, drawing and review work separately?",
+    "de": "Kann ich Entwurf, Zeichnung und Prüfung getrennt planen?"
+  },
+  "Ja. Het voorbeeld heeft herkenbare afdelingen en taken voor deze stappen, elk met eigen uren.": {
+    "en": "Yes. The example has recognisable departments and tasks for these steps, each with its own hours.",
+    "de": "Ja. Das Beispiel hat nachvollziehbare Abteilungen und Aufgaben für diese Schritte, jeweils mit eigenen Stunden."
+  },
+  "Kan ik aanlevermomenten als mijlpalen vastleggen?": {
+    "en": "Can I record delivery dates as milestones?",
+    "de": "Kann ich Abgabetermine als Meilensteine festhalten?"
+  },
+  "U kunt mijlpalen opnemen en afhankelijkheden gebruiken voor taken die daarop volgen. Beoordeel zelf of de inhoudelijke uitgangspunten gereed zijn.": {
+    "en": "You can include milestones and use dependencies for the tasks that follow. Assess yourself whether the required technical inputs are ready.",
+    "de": "Sie können Meilensteine aufnehmen und Abhängigkeiten für die folgenden Aufgaben verwenden. Beurteilen Sie selbst, ob die benötigten fachlichen Grundlagen vorliegen."
+  },
+  "Geef uitwerking en controle beide hun eigen ruimte.": {
+    "en": "Give detailing and review the time each needs.",
+    "de": "Geben Sie Ausarbeitung und Prüfung jeweils den nötigen Raum."
+  },
+  "Planning voor interieurbouw en meubelbouw | CWS Planning": {
+    "en": "Planning for interior fit-out and furniture making | CWS Planning",
+    "de": "Planung für Innenausbau und Möbelbau | CWS Planning"
+  },
+  "Plan inmeten, tekenwerk, werkplaats en plaatsing in samenhang. Bekijk de uren van uw interieurprojecten en probeer de CWS-demo voor interieurbouw.": {
+    "en": "Plan surveys, drawings, workshop production and installation together. Review hours for your interior projects and try the CWS interior fit-out demo.",
+    "de": "Planen Sie Aufmaß, Zeichnungen, Werkstatt und Einbau im Zusammenhang. Prüfen Sie die Stunden Ihrer Innenausbauprojekte und testen Sie die CWS-Demo für Innenausbau."
+  },
+  "CWS Planning · Interieurbouwer": {
+    "en": "CWS Planning · Interior fit-out contractor",
+    "de": "CWS Planning · Innenausbaubetrieb"
+  },
+  "interieurbouw.": {
+    "en": "interior fit-out.",
+    "de": "Innenausbau."
+  },
+  "Van inmeten tot plaatsing: houd tekenwerk, werkplaats en montage bij elkaar. Bekijk welke opdrachten tegelijk door de werkplaats gaan en wanneer het montageteam nodig is.": {
+    "en": "From surveys to installation: keep drawings, workshop production and fitting together. See which orders move through the workshop at the same time and when the installation team is needed.",
+    "de": "Vom Aufmaß bis zum Einbau: Behalten Sie Zeichnungen, Werkstatt und Montage zusammen im Blick. Sehen Sie, welche Aufträge gleichzeitig durch die Werkstatt laufen und wann das Montageteam benötigt wird."
+  },
+  "Kantoorinrichting Parkgebouw": {
+    "en": "Kantoorinrichting Parkgebouw",
+    "de": "Kantoorinrichting Parkgebouw"
+  },
+  "Van inmeten naar geplaatst maatwerk.": {
+    "en": "From survey to installed bespoke work.",
+    "de": "Vom Aufmaß zur montierten Maßanfertigung."
+  },
+  "Houd de werkplaatsuren en montagedagen van verschillende interieurprojecten in hetzelfde overzicht.": {
+    "en": "Keep workshop hours and installation days for different interior projects in the same overview.",
+    "de": "Behalten Sie Werkstattstunden und Montagetage verschiedener Innenausbauprojekte in derselben Übersicht im Blick."
+  },
+  "Plan het inmeten en de uitwerking van tekenwerk als begin van de opdracht.": {
+    "en": "Plan surveys and detailed drawings as the start of the order.",
+    "de": "Planen Sie Aufmaß und Zeichnungsausarbeitung als Beginn des Auftrags."
+  },
+  "Maak materiaal- en werkplaatsvoorbereiding zichtbaar vóór de productie.": {
+    "en": "Make material and workshop preparation visible before production.",
+    "de": "Machen Sie Material- und Werkstattvorbereitung vor der Produktion sichtbar."
+  },
+  "Verdeel het produceren en afwerken van meubeldelen over de werkplaatsuren.": {
+    "en": "Distribute the production and finishing of furniture components across workshop hours.",
+    "de": "Verteilen Sie Herstellung und Oberflächenbearbeitung der Möbelteile auf die Werkstattstunden."
+  },
+  "Laat plaatsing en afwerking aansluiten op de gereed geplande werkplaatsdelen.": {
+    "en": "Connect installation and finishing to the scheduled completion of workshop components.",
+    "de": "Lassen Sie Einbau und Fertigstellung an die geplante Fertigstellung der Werkstattteile anschließen."
+  },
+  "Tekenwerk verandert. Wat doet dat met de plaatsing?": {
+    "en": "Drawings change. What does that mean for installation?",
+    "de": "Die Zeichnungen ändern sich. Was bedeutet das für den Einbau?"
+  },
+  "Latere afstemming over tekenwerk kan de werkplaatsplanning en afgesproken plaatsing raken. Bekijk eerst welke taak en afdeling dit raakt. Daarna kunt u het vervolg en de inzet in dezelfde planning beoordelen.": {
+    "en": "Later agreement on drawings can affect the workshop schedule and agreed installation date. First check which task and department are affected. Then review the next steps and allocation in the same schedule.",
+    "de": "Eine spätere Abstimmung der Zeichnungen kann Werkstattplanung und vereinbarten Einbau betreffen. Prüfen Sie zuerst, welche Aufgabe und Abteilung betroffen sind. Danach können Sie die Folgearbeiten und den Einsatz in derselben Planung beurteilen."
+  },
+  "Open het voorbeeldproject Balie en maatwerkkasten.": {
+    "en": "Open the sample project “Balie en maatwerkkasten”.",
+    "de": "Öffnen Sie das Beispielprojekt „Balie en maatwerkkasten“."
+  },
+  "Verschuif het tekenwerk en beoordeel het vervolg tot de plaatsing.": {
+    "en": "Move the drawing work and assess the next steps through to installation.",
+    "de": "Verschieben Sie die Zeichnungsarbeiten und beurteilen Sie die Folgearbeiten bis zum Einbau."
+  },
+  "Start met interieurbouwer": {
+    "en": "Start with interior fit-out",
+    "de": "Mit Innenausbau starten"
+  },
+  "Een kantoorinrichting van tekenwerk tot plaatsing en afwerking.": {
+    "en": "An office fit-out from drawings to installation and finishing.",
+    "de": "Eine Büroeinrichtung von den Zeichnungen bis zum Einbau und zur Fertigstellung."
+  },
+  "Balie en maatwerkkasten": {
+    "en": "Balie en maatwerkkasten",
+    "de": "Balie en maatwerkkasten"
+  },
+  "Een maatwerkopdracht die naast groter werk door de werkplaats loopt.": {
+    "en": "A bespoke order passing through the workshop alongside larger projects.",
+    "de": "Ein Maßanfertigungsauftrag, der neben größeren Arbeiten durch die Werkstatt läuft."
+  },
+  "Winkelinterieur Centrum": {
+    "en": "Winkelinterieur Centrum",
+    "de": "Winkelinterieur Centrum"
+  },
+  "Een winkelinterieur om de inzet van werkplaats en montageteam te vergelijken.": {
+    "en": "A shop interior for comparing workshop and installation team allocation.",
+    "de": "Ein Ladenausbau zum Vergleich des Einsatzes von Werkstatt und Montageteam."
+  },
+  "Demo voor interieurbouwer": {
+    "en": "Interior fit-out demo",
+    "de": "Demo für Innenausbaubetriebe"
+  },
+  "Kan ik werkplaats en montage apart plannen?": {
+    "en": "Can I plan workshop work and installation separately?",
+    "de": "Kann ich Werkstatt und Montage getrennt planen?"
+  },
+  "Ja. De demo gebruikt afzonderlijke afdelingen en taken, zodat u hun benodigde uren en datums kunt vergelijken.": {
+    "en": "Yes. The demo uses separate departments and tasks so you can compare their required hours and dates.",
+    "de": "Ja. Die Demo verwendet getrennte Abteilungen und Aufgaben, sodass Sie deren benötigte Stunden und Termine vergleichen können."
+  },
+  "Kan ik dezelfde inrichting voor maatwerkmeubels gebruiken?": {
+    "en": "Can I use the same structure for bespoke furniture?",
+    "de": "Kann ich dieselbe Struktur für maßgefertigte Möbel verwenden?"
+  },
+  "U bepaalt zelf de projectnamen, fasen, afdelingen en taken. Het interieurvoorbeeld laat een mogelijke inrichting voor projectmatig maatwerk zien.": {
+    "en": "You define the project names, phases, departments and tasks yourself. The interior example shows one possible structure for bespoke project work.",
+    "de": "Projektnamen, Phasen, Abteilungen und Aufgaben bestimmen Sie selbst. Das Innenausbaubeispiel zeigt eine mögliche Struktur für projektbezogene Maßanfertigung."
+  },
+  "Van goed tekenwerk naar een haalbare montagedag.": {
+    "en": "From clear drawings to a feasible installation date.",
+    "de": "Von guten Zeichnungen zu einem realistischen Montagetag."
+  },
+  "Projectplanning voor bouw, techniek en productie | CWS Planning": {
+    "en": "Project planning for construction, engineering and production | CWS Planning",
+    "de": "Projektplanung für Bau, Technik und Produktion | CWS Planning"
+  },
+  "Plan projecten, taken en capaciteit in één omgeving. Ontdek elf branchevoorbeelden voor bouw, installaties, machinebouw, interieurbouw en onderhoud.": {
+    "en": "Plan projects, tasks and capacity in one workspace. Explore eleven industry examples for construction, building services, machine building, interior fit-out and maintenance.",
+    "de": "Planen Sie Projekte, Aufgaben und Kapazität in einem Bereich. Entdecken Sie elf Branchenbeispiele für Bau, Installation, Maschinenbau, Innenausbau und Instandhaltung."
+  },
+  "Voor bouw, techniek, productie en projectteams.": {
+    "en": "For construction, engineering, production and project teams.",
+    "de": "Für Bau, Technik, Produktion und Projektteams."
+  },
+  "Meer branches. Dezelfde heldere planning.": {
+    "en": "More industries. The same clear schedule.",
+    "de": "Mehr Branchen. Dieselbe übersichtliche Planung."
+  },
+  "Herken uw werk.": {
+    "en": "Recognise your work.",
+    "de": "Erkennen Sie Ihre Arbeit wieder."
+  },
+  "Kies uw voorbeeld.": {
+    "en": "Choose your example.",
+    "de": "Wählen Sie Ihr Beispiel."
+  },
+  "Bouw, techniek, productie en projectteams: elk met een eigen demo en herkenbare taken. Ontdek hoe uw werk in de planning past.": {
+    "en": "Construction, engineering, production and project teams: each with its own demo and familiar tasks. Discover how your work fits into the schedule.",
+    "de": "Bau, Technik, Produktion und Projektteams: jeweils mit eigener Demo und vertrauten Aufgaben. Entdecken Sie, wie Ihre Arbeit in die Planung passt."
+  },
+  "Branchevoorbeelden": {
+    "en": "Industry examples",
+    "de": "Branchenbeispiele"
+  },
+  "Vind uw branche": {
+    "en": "Find your industry",
+    "de": "Ihre Branche finden"
+  },
+  "aan. Daarna kiest u uit elf branchevoorbeelden, van staalbouw en installatietechniek tot interieurbouw en onderhoud. U kunt ook eerst de": {
+    "en": ". Then choose from eleven industry examples, from steel construction and building services to interior fit-out and maintenance. You can also start with the",
+    "de": "an. Wählen Sie anschließend aus elf Branchenbeispielen, von Stahlbau und Installationstechnik bis zu Innenausbau und Instandhaltung. Sie können auch zuerst die"
+  },
+  "Probeer CWS Planning met een van de elf branchevoorbeelden. Ontdek projecten, Gantt en capaciteit in uw eigen demo en bekijk de korte productvideo.": {
+    "en": "Try CWS Planning with one of eleven industry examples. Explore projects, Gantt and capacity in your own demo and watch the short product video.",
+    "de": "Testen Sie CWS Planning mit einem von elf Branchenbeispielen. Entdecken Sie Projekte, Gantt und Kapazität in Ihrer eigenen Demo und sehen Sie sich das kurze Produktvideo an."
+  },
+  "Kies uit elf branches met eigen projecten en taken. U kunt plannen, wijzigen en opnieuw beginnen.": {
+    "en": "Choose from eleven industries with their own projects and tasks. Plan, make changes and start again.",
+    "de": "Wählen Sie aus elf Branchen mit eigenen Projekten und Aufgaben. Planen Sie, nehmen Sie Änderungen vor und beginnen Sie neu."
+  },
+  "Kies na de aanvraag het voorbeeld dat bij uw werk past.": {
+    "en": "After requesting access, choose the example that fits your work.",
+    "de": "Wählen Sie nach der Anfrage das Beispiel, das zu Ihrer Arbeit passt."
+  },
+  "Bekijk de elf branchevoorbeelden": {
+    "en": "Explore the eleven industry examples",
+    "de": "Die elf Branchenbeispiele ansehen"
+  },
+  "De video combineert sfeerbeelden uit de bouw met de CWS-demo en fictieve voorbeeldgegevens. In de volledige demo kiest u inmiddels uit elf branches.": {
+    "en": "The video combines illustrative construction footage with the CWS demo and fictional sample data. The full demo now offers eleven industries to choose from.",
+    "de": "Das Video kombiniert illustrative Aufnahmen aus dem Bau mit der CWS-Demo und fiktiven Beispieldaten. In der vollständigen Demo können Sie inzwischen aus elf Branchen wählen."
+  },
+  "Vraag toegang tot de CWS Planning-demo aan. Kies een van de elf branchevoorbeelden en probeer projecten, taken en capaciteit met fictieve gegevens.": {
+    "en": "Request access to the CWS Planning demo. Choose one of eleven industry examples and try projects, tasks and capacity with fictional data.",
+    "de": "Fordern Sie Zugang zur CWS Planning-Demo an. Wählen Sie eines von elf Branchenbeispielen und testen Sie Projekte, Aufgaben und Kapazität mit fiktiven Daten."
+  },
+  "Laat uw gegevens achter. Daarna kiest u uit elf branchevoorbeelden en kunt u zelf aan de slag met projecten, taken en capaciteit.": {
+    "en": "Leave your details. Then choose from eleven industry examples and get started with projects, tasks and capacity.",
+    "de": "Hinterlassen Sie Ihre Angaben. Danach wählen Sie aus elf Branchenbeispielen und können Projekte, Aufgaben und Kapazität ausprobieren."
+  },
+  "Elf branches, elk met eigen projecten en taken": {
+    "en": "Eleven industries, each with its own projects and tasks",
+    "de": "Elf Branchen, jeweils mit eigenen Projekten und Aufgaben"
+  },
+  "Na verzenden opent de keuze uit elf branchevoorbeelden. De demo gebruikt fictieve gegevens; vul daar geen klantgegevens in.": {
+    "en": "After submitting, you can choose from eleven industry examples. The demo uses fictional data; do not enter customer data there.",
+    "de": "Nach dem Absenden können Sie aus elf Branchenbeispielen wählen. Die Demo verwendet fiktive Daten; geben Sie dort keine Kundendaten ein."
+  },
+  "Aannemerij": {
+    "en": "Construction contracting",
+    "de": "Bauunternehmen"
+  },
+  "Installatietechniek": {
+    "en": "Building services",
+    "de": "Installationstechnik"
+  },
+  "Machinebouw": {
+    "en": "Machine building",
+    "de": "Maschinenbau"
+  },
+  "Interieur- en meubelbouw": {
+    "en": "Interior fit-out and furniture making",
+    "de": "Innenausbau und Möbelbau"
+  },
+  "Dak en gevel": {
+    "en": "Roofing and cladding",
+    "de": "Dach und Fassade"
+  },
+  "Engineering en tekenwerk": {
+    "en": "Engineering and drafting",
+    "de": "Ingenieur- und Zeichenarbeiten"
+  },
+  ", van bouw en productie tot installatietechniek, engineering en onderhoud.": {
+    "en": ", from construction and production to building services, engineering and maintenance.",
+    "de": ", von Bau und Produktion bis zu Installationstechnik, Ingenieurleistungen und Instandhaltung."
+  },
+  "CWS is bedoeld voor projectmatig werk waarin mensen, afdelingen en uren op elkaar moeten aansluiten. Bekijk de": {
+    "en": "CWS is designed for project work that requires people, departments and hours to fit together. Explore the",
+    "de": "CWS ist für Projektarbeit gedacht, bei der Mitarbeiter, Abteilungen und Stunden aufeinander abgestimmt sein müssen. Sehen Sie sich die"
+  },
+  "Open het voorbeeldproject": {
+    "en": "Open the sample project",
+    "de": "Öffnen Sie das Beispielprojekt"
+  },
+  "Pagina niet gevonden": {
+    "en": "Page not found",
+    "de": "Seite nicht gefunden"
+  },
+  "Status van uw betaling": {
+    "en": "Your payment status",
+    "de": "Status Ihrer Zahlung"
+  },
+  "Uw pakket en betaling": {
+    "en": "Your plan and payment",
+    "de": "Ihr Paket und Ihre Zahlung"
+  },
+  "elf branchevoorbeelden": {
+    "en": "eleven industry examples",
+    "de": "elf Branchenbeispiele"
+  }
+});

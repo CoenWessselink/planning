@@ -1157,3 +1157,23 @@ window.CWSLocale?.register({
   "Uw abonnement wordt automatisch per {0} verlengd. Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode.":{"en":"Your subscription renews automatically every {0}. If you cancel, your access remains until the end of the paid period.","de":"Ihr Abonnement verlängert sich automatisch je {0}. Bei Kündigung bleibt Ihr Zugriff bis zum Ende des bezahlten Zeitraums bestehen."},
   "U betaalt eenmalig voor één {0}. Er volgt geen automatische verlenging.":{"en":"You pay once for one {0}. There is no automatic renewal.","de":"Sie zahlen einmalig für einen Zeitraum von einem {0}. Es erfolgt keine automatische Verlängerung."}
 });
+
+/* Industry discovery and the validated request hint. */
+window.CWSLocale?.register({
+  "{count} van {total} branches": {
+    "en": "{count} of {total} industries",
+    "de": "{count} von {total} Branchen"
+  },
+  "{count} van {total} branche": {
+    "en": "{count} of {total} industries",
+    "de": "{count} von {total} Branchen"
+  },
+  "Gekozen voorbeeld: {sector}. Na uw aanvraag staat deze branche voor u klaar. U kunt ook de andere voorbeelden proberen.": {
+    "en": "Selected example: {sector}. This industry will be ready for you after your request. You can also try the other examples.",
+    "de": "Ausgewähltes Beispiel: {sector}. Nach Ihrer Anfrage steht diese Branche für Sie bereit. Sie können auch die anderen Beispiele ausprobieren."
+  },
+  "Uw aanvraag is ontvangen. De branchevoorbeelden worden geopend. Gebruik ‘Open de demo’ als u op deze pagina blijft.": {
+    "en": "Your request has been received. The industry examples are opening. Use “Open the demo” if you remain on this page.",
+    "de": "Ihre Anfrage ist eingegangen. Die Branchenbeispiele werden geöffnet. Verwenden Sie „Demo öffnen“, falls Sie auf dieser Seite bleiben."
+  }
+});

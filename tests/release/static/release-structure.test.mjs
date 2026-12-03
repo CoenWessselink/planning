@@ -36,7 +36,8 @@ test("bronpakket bevat geen databaseback-up of historische opleverballast", () =
   const files = walk(".", { skip: new Set([".git", "dist", "node_modules", ".local-d1", ".wrangler"]) });
   const backups = files.filter(file => /(?:backup|oplevering).*\.(?:sql|md|zip|log)$/i.test(file));
   assert.deepEqual(backups, []);
-  const sqlOutsideMigrations = files.filter(file => file.endsWith(".sql") && !file.startsWith("migrations/") && file !== "demo/migrations/0001_demo_gateway.sql");
+  const demoMigrations = new Set(["demo/migrations/0001_demo_gateway.sql", "demo/migrations/0002_expand_demo_sectors.sql"]);
+  const sqlOutsideMigrations = files.filter(file => file.endsWith(".sql") && !file.startsWith("migrations/") && !demoMigrations.has(file));
   assert.deepEqual(sqlOutsideMigrations, []);
 });
 

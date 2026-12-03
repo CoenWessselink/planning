@@ -370,7 +370,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   }
   function captureInlineEditor(){
     const session=inlineEdit,input=session?.editor&&$("[data-cap-inline-hours]",session.editor);if(!input?.isConnected)return;
-    session.value=input.value;session.focus=document.activeElement===input;session.selection=[input.selectionStart,input.selectionEnd];
+    const active=document.activeElement;
+    // Read-only cells focus Cancel; preserve it when a save notification redraws the table.
+    session.value=input.value;session.focus=active===input||(session.readOnly&&active===$("[data-cap-inline-cancel]",session.details));session.selection=[input.selectionStart,input.selectionEnd];
   }
   function inlineTargetCell(session){
     const row=$$("tr[data-row-id]",$("#bodyRows")).find(tr=>tr.dataset.rowId===session.rowId);if(!row)return null;

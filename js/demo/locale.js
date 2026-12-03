@@ -368,6 +368,201 @@
     "de": "Wählen Sie Geplante Aufgabenstunden (Gantt). Der Bericht umfasst den gesamten Prozess, einschließlich der Genehmigungs- und Realisierungsstunden außerhalb der aktuellen Woche. Unter Zeitraum können Sie zu einer einzelnen Woche zurückkehren."
   }
 };
+  // Authored industry discovery and tour copy; fixture names remain data.
+  Object.assign(catalog,{
+  "Kies uit elf branches met herkenbare voorbeeldprojecten. Verschuif taken, bekijk de bezetting en probeer de rapporten in dezelfde complete planningsapp.": {
+    "en": "Choose from eleven industries with familiar sample projects. Move tasks, review capacity and try the reports in the same complete planning app.",
+    "de": "Wählen Sie aus elf Branchen mit passenden Beispielprojekten. Verschieben Sie Aufgaben, prüfen Sie die Auslastung und testen Sie die Berichte in derselben vollständigen Planungsapp."
+  },
+  "Vind jouw demobranche": {
+    "en": "Find your demo industry",
+    "de": "Passende Demobranche finden"
+  },
+  "Zoek je branche of werkzaamheden": {
+    "en": "Search your industry or type of work",
+    "de": "Branche oder Tätigkeiten suchen"
+  },
+  "Bijvoorbeeld installatie, montage of onderhoud": {
+    "en": "For example installation, assembly or maintenance",
+    "de": "Zum Beispiel Installation, Montage oder Instandhaltung"
+  },
+  "Filter branches": {
+    "en": "Filter industries",
+    "de": "Branchen filtern"
+  },
+  "Alle branches": {
+    "en": "All industries",
+    "de": "Alle Branchen"
+  },
+  "Bouw & buitenwerk": {
+    "en": "Construction & site work",
+    "de": "Bau & Außenarbeiten"
+  },
+  "Productie & montage": {
+    "en": "Production & assembly",
+    "de": "Fertigung & Montage"
+  },
+  "Techniek & advies": {
+    "en": "Engineering & consultancy",
+    "de": "Technik & Beratung"
+  },
+  "Geen passende branche gevonden. Probeer een andere zoekterm of kies Alle branches.": {
+    "en": "No matching industry found. Try another search term or choose All industries.",
+    "de": "Keine passende Branche gefunden. Versuchen Sie einen anderen Suchbegriff oder wählen Sie Alle Branchen."
+  },
+  "Je koos {sector}. Open dit voorbeeld of verken een andere branche.": {
+    "en": "You chose {sector}. Open this example or explore another industry.",
+    "de": "Sie haben {sector} gewählt. Öffnen Sie dieses Beispiel oder erkunden Sie eine andere Branche."
+  },
+  "Jouw gekozen branche": {
+    "en": "Your selected industry",
+    "de": "Ihre ausgewählte Branche"
+  },
+  "Voorbeeldvolgorde": {
+    "en": "Sample workflow",
+    "de": "Beispielablauf"
+  },
+  "Drie fictieve voorbeeldprojecten": {
+    "en": "Three fictional sample projects",
+    "de": "Drei fiktive Beispielprojekte"
+  },
+  "{visible} van {total} branches": {
+    "en": "{visible} of {total} industries",
+    "de": "{visible} von {total} Branchen"
+  },
+  "1. Verplaats een taak: {department}": {
+    "en": "1. Move a task: {department}",
+    "de": "1. Eine Aufgabe verschieben: {department}"
+  },
+  "Begin bij {project}. Sleep de taakbalk {task} één werkdag naar rechts en bekijk de opvolgende taken tot {milestone}.": {
+    "en": "Start with {project}. Drag the {task} task bar one working day to the right and review the tasks that follow through to {milestone}.",
+    "de": "Beginnen Sie mit {project}. Ziehen Sie den Aufgabenbalken {task} einen Arbeitstag nach rechts und prüfen Sie die folgenden Aufgaben bis {milestone}."
+  },
+  "Begin bij {project}. Tik op {task} in de takenlijst om de startdatum en duur te bekijken. De eindmijlpaal is {milestone}.": {
+    "en": "Start with {project}. Tap {task} in the task list to view its start date and duration. The final milestone is {milestone}.",
+    "de": "Beginnen Sie mit {project}. Tippen Sie in der Aufgabenliste auf {task}, um Startdatum und Dauer zu sehen. Der letzte Meilenstein ist {milestone}."
+  },
+  "2. Bekijk de uren voor {department}": {
+    "en": "2. Review the hours for {department}",
+    "de": "2. Die Stunden für {department} prüfen"
+  },
+  "Kies Week bij de tijdschaal en {department} bij het afdelingsfilter. Vergelijk de geplande taakuren met de projecturen en de inzet van medewerkers.": {
+    "en": "Choose Week as the timescale and {department} in the department filter. Compare planned task hours with project hours and staff capacity.",
+    "de": "Wählen Sie Woche als Zeitskala und {department} im Abteilungsfilter. Vergleichen Sie geplante Aufgabenstunden mit Projektstunden und Personalkapazität."
+  },
+  "3. Bekijk de mensen voor {department}": {
+    "en": "3. Review the people for {department}",
+    "de": "3. Die Mitarbeiter für {department} ansehen"
+  },
+  "Kies {department} bij het afdelingsfilter. De fictieve medewerkers en hun werkbare uren staan hier bij elkaar. In Afdelingsplanning kun je werk aan hen toewijzen.": {
+    "en": "Choose {department} in the department filter. The fictional staff and their working hours are shown together here. Assign work to them in Department planning.",
+    "de": "Wählen Sie {department} im Abteilungsfilter. Hier sehen Sie die fiktiven Mitarbeiter und ihre Arbeitsstunden. In der Abteilungsplanung können Sie ihnen Arbeit zuweisen."
+  },
+  "4. Bespreek de planning voor {sector}": {
+    "en": "4. Discuss the schedule for {sector}",
+    "de": "4. Die Planung für {sector} besprechen"
+  },
+  "Kies Geplande taakuren (Gantt). Vergelijk {projects} in hetzelfde overzicht. Controleer het bereik voordat je het rapport afdrukt of deelt.": {
+    "en": "Choose Planned task hours (Gantt). Compare {projects} in the same overview. Check the range before printing or sharing the report.",
+    "de": "Wählen Sie Geplante Aufgabenstunden (Gantt). Vergleichen Sie {projects} in derselben Übersicht. Prüfen Sie den Zeitraum, bevor Sie den Bericht drucken oder teilen."
+  },
+  "Installatiebedrijf": {
+    "en": "Building services contractor",
+    "de": "Installationsbetrieb"
+  },
+  "Breng engineering, materiaalvoorbereiding en montage samen in één projectplanning. Zie welke ploegen wanneer nodig zijn en houd ruimte voor afmontage en oplevering.": {
+    "en": "Bring engineering, material preparation and installation together in one project schedule. See which crews are needed when and allow time for final installation and handover.",
+    "de": "Führen Sie Konstruktion, Materialvorbereitung und Montage in einer Projektplanung zusammen. Sehen Sie, welche Teams wann benötigt werden, und planen Sie Zeit für Endmontage und Übergabe ein."
+  },
+  "Machinebouwer": {
+    "en": "Machine builder",
+    "de": "Maschinenbauer"
+  },
+  "Houd engineering, assemblage en testwerk op elkaar afgestemd. Maak zichtbaar wanneer een project de werkplaats nodig heeft en wat een verschuiving betekent voor andere opdrachten.": {
+    "en": "Keep engineering, assembly and testing coordinated. Show when a project needs workshop capacity and what a shift means for other orders.",
+    "de": "Stimmen Sie Konstruktion, Montage und Prüfungen aufeinander ab. Machen Sie sichtbar, wann ein Projekt die Werkstatt benötigt und was eine Verschiebung für andere Aufträge bedeutet."
+  },
+  "Interieurbouwer": {
+    "en": "Interior fit-out contractor",
+    "de": "Innenausbaubetrieb"
+  },
+  "Van inmeten tot plaatsing: houd tekenwerk, werkplaats en montage bij elkaar. Bekijk welke opdrachten tegelijk door de werkplaats gaan en wanneer het montageteam nodig is.": {
+    "en": "From surveys to installation: keep drawings, workshop production and fitting together. See which orders move through the workshop at the same time and when the installation team is needed.",
+    "de": "Vom Aufmaß bis zum Einbau: Behalten Sie Zeichnungen, Werkstatt und Montage zusammen im Blick. Sehen Sie, welche Aufträge gleichzeitig durch die Werkstatt laufen und wann das Montageteam benötigt wird."
+  },
+  "Prefab en houtskeletbouw": {
+    "en": "Prefabrication and timber framing",
+    "de": "Vorfertigung und Holzrahmenbau"
+  },
+  "Verbind productie en montage per bouwdeel. Breng tekenwerk, elementproductie en levermomenten samen, zodat zichtbaar blijft welk werk klaar moet zijn voor de volgende stap.": {
+    "en": "Connect production and installation by building component. Bring drawings, component production and delivery dates together so it stays clear what must be ready for the next step.",
+    "de": "Verbinden Sie Produktion und Montage je Bauteil. Führen Sie Zeichnungen, Elementfertigung und Liefertermine zusammen, damit sichtbar bleibt, welche Arbeiten vor dem nächsten Schritt fertig sein müssen."
+  },
+  "Dak- en gevelbedrijf": {
+    "en": "Roofing and cladding contractor",
+    "de": "Dach- und Fassadenbaubetrieb"
+  },
+  "Plan dakvlakken, gevelzones en ploegen in samenhang. Houd leveringen en montage naast elkaar en beoordeel een verschuiving vanuit het hele project.": {
+    "en": "Plan roof areas, facade zones and crews together. Keep deliveries and installation side by side and assess a change in the context of the whole project.",
+    "de": "Planen Sie Dachflächen, Fassadenbereiche und Teams im Zusammenhang. Behalten Sie Lieferungen und Montage nebeneinander im Blick und beurteilen Sie Verschiebungen anhand des gesamten Projekts."
+  },
+  "Infra en GWW": {
+    "en": "Infrastructure and civil engineering",
+    "de": "Infrastruktur und Tiefbau"
+  },
+  "Maak de volgorde per werkvak helder. Verbind voorbereiding, grondwerk, riolering en verharding en bekijk de inzet van teams over meerdere projecten.": {
+    "en": "Make the sequence clear for each work section. Connect preparation, earthworks, drainage and paving, and review team allocation across several projects.",
+    "de": "Machen Sie die Reihenfolge je Bauabschnitt übersichtlich. Verbinden Sie Vorbereitung, Erdarbeiten, Kanalbau und Befestigung und prüfen Sie den Teameinsatz über mehrere Projekte hinweg."
+  },
+  "Engineering- en tekenbureau": {
+    "en": "Engineering and drafting consultancy",
+    "de": "Ingenieur- und Zeichenbüro"
+  },
+  "Houd overzicht op ontwerpwerk, uitwerking en controles. Plan benodigde uren per discipline en maak zichtbaar welke aanlevermomenten bepalend zijn voor het vervolg.": {
+    "en": "Keep an overview of design, detailing and reviews. Plan required hours by discipline and show which delivery dates determine the next steps.",
+    "de": "Behalten Sie Entwurf, Ausarbeitung und Prüfungen im Blick. Planen Sie die benötigten Stunden je Fachbereich und machen Sie sichtbar, welche Abgabetermine die Folgearbeiten bestimmen."
+  },
+  "Onderhoud en renovatie": {
+    "en": "Maintenance and renovation",
+    "de": "Instandhaltung und Renovierung"
+  },
+  "Plan onderhoud en renovatie per locatie, ruimte of werkpakket. Houd voorbereiding, uitvoering en opleverpunten samen in beeld terwijl meerdere projecten naast elkaar lopen.": {
+    "en": "Plan maintenance and renovation by location, room or work package. Keep preparation, execution and handover items together as several projects run alongside each other.",
+    "de": "Planen Sie Instandhaltung und Renovierung nach Standort, Raum oder Arbeitspaket. Behalten Sie Vorbereitung, Ausführung und Übergabepunkte zusammen im Blick, während mehrere Projekte parallel laufen."
+  },
+  "Kies Week bij de tijdschaal. Bekijk de geplande taakuren voor Elektromontage en Werktuigbouwkundige montage en vergelijk ze met de projecturen en beschikbare inzet.": {
+    "en": "Choose Week as the timescale. Review the planned task hours for “Elektromontage” and “Werktuigbouwkundige montage” and compare them with project hours and available capacity.",
+    "de": "Wählen Sie Woche als Zeitskala. Prüfen Sie die geplanten Aufgabenstunden für „Elektromontage“ und „Werktuigbouwkundige montage“ und vergleichen Sie diese mit den Projektstunden und der verfügbaren Kapazität."
+  },
+  "Kies Week bij de tijdschaal. Bekijk de geplande taakuren voor Assemblage en Testen en oplevering en vergelijk ze met de projecturen en beschikbare inzet.": {
+    "en": "Choose Week as the timescale. Review the planned task hours for “Assemblage” and “Testen en oplevering” and compare them with project hours and available capacity.",
+    "de": "Wählen Sie Woche als Zeitskala. Prüfen Sie die geplanten Aufgabenstunden für „Assemblage“ und „Testen en oplevering“ und vergleichen Sie diese mit den Projektstunden und der verfügbaren Kapazität."
+  },
+  "Kies Week bij de tijdschaal. Bekijk de geplande taakuren voor Werkplaats en Montage en vergelijk ze met de projecturen en beschikbare inzet.": {
+    "en": "Choose Week as the timescale. Review the planned task hours for “Werkplaats” and “Montage” and compare them with project hours and available capacity.",
+    "de": "Wählen Sie Woche als Zeitskala. Prüfen Sie die geplanten Aufgabenstunden für „Werkplaats“ und „Montage“ und vergleichen Sie diese mit den Projektstunden und der verfügbaren Kapazität."
+  },
+  "Kies Week bij de tijdschaal. Bekijk de geplande taakuren voor Productie en Expeditie en montage en vergelijk ze met de projecturen en beschikbare inzet.": {
+    "en": "Choose Week as the timescale. Review the planned task hours for “Productie” and “Expeditie en montage” and compare them with project hours and available capacity.",
+    "de": "Wählen Sie Woche als Zeitskala. Prüfen Sie die geplanten Aufgabenstunden für „Productie“ und „Expeditie en montage“ und vergleichen Sie diese mit den Projektstunden und der verfügbaren Kapazität."
+  },
+  "Kies Week bij de tijdschaal. Bekijk de geplande taakuren voor Dakmontage en Gevelmontage en vergelijk ze met de projecturen en beschikbare inzet.": {
+    "en": "Choose Week as the timescale. Review the planned task hours for “Dakmontage” and “Gevelmontage” and compare them with project hours and available capacity.",
+    "de": "Wählen Sie Woche als Zeitskala. Prüfen Sie die geplanten Aufgabenstunden für „Dakmontage“ und „Gevelmontage“ und vergleichen Sie diese mit den Projektstunden und der verfügbaren Kapazität."
+  },
+  "Kies Week bij de tijdschaal. Bekijk de geplande taakuren voor Grondwerk en Riolering en vergelijk ze met de projecturen en beschikbare inzet.": {
+    "en": "Choose Week as the timescale. Review the planned task hours for “Grondwerk” and “Riolering” and compare them with project hours and available capacity.",
+    "de": "Wählen Sie Woche als Zeitskala. Prüfen Sie die geplanten Aufgabenstunden für „Grondwerk“ und „Riolering“ und vergleichen Sie diese mit den Projektstunden und der verfügbaren Kapazität."
+  },
+  "Kies Week bij de tijdschaal. Bekijk na het verschuiven van de uitgangspunten de geplande taakuren voor Uitwerking en Controle en vergelijk ze met de projecturen en beschikbare inzet.": {
+    "en": "Choose Week as the timescale. After moving the preparatory task, review the planned task hours for “Uitwerking” and “Controle” and compare them with project hours and available capacity.",
+    "de": "Wählen Sie Woche als Zeitskala. Prüfen Sie nach dem Verschieben der vorbereitenden Aufgabe die geplanten Aufgabenstunden für „Uitwerking“ und „Controle“ und vergleichen Sie diese mit den Projektstunden und der verfügbaren Kapazität."
+  },
+  "Kies Week bij de tijdschaal. Bekijk de geplande taakuren voor Uitvoering en Controle en oplevering en vergelijk ze met de projecturen en beschikbare inzet.": {
+    "en": "Choose Week as the timescale. Review the planned task hours for “Uitvoering” and “Controle en oplevering” and compare them with project hours and available capacity.",
+    "de": "Wählen Sie Woche als Zeitskala. Prüfen Sie die geplanten Aufgabenstunden für „Uitvoering“ und „Controle en oplevering“ und vergleichen Sie diese mit den Projektstunden und der verfügbaren Kapazität."
+  }
+});
   L.register(catalog);
   const knownTranslations=new Set(Object.values(catalog).flatMap(entry=>Object.values(entry)));
   function url(value) {

@@ -156,7 +156,7 @@ test('generated production SEO uses www throughout; preview and private routes r
       const html = await readFile(path.join(output, page.file), 'utf8');
       reviewPageAssets(html);
       if (production && page.path === '/') {
-        assert.throws(() => reviewPageAssets(html.replace('site.css?v=20261203-language-complete2', 'site.css?v=20261203-login')), /CSS/);
+        assert.throws(() => reviewPageAssets(html.replace('site.css?v=20261203-branches-languages', 'site.css?v=20261203-language-complete2')), /CSS/);
       }
       assert.ok(html.includes('<meta name="robots" content="' + (production && !page.private ? 'index,follow,max-image-preview:large' : 'noindex,follow') + '">'));
       const canonical = [...html.matchAll(/<link rel="canonical" href="([^"]+)">/g)].map(match => match[1]);

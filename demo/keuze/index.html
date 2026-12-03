@@ -4,16 +4,28 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title data-cws-i18n>Kies je demo | CWS Planning</title>
-  <link rel="icon" href="/assets/cws-mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/demo.css?v=20261203-language-complete2">
-  <script src="/js/core/locale.js?v=20261203-language-complete2"></script><script src="/js/demo/locale.js?v=20261203-language-complete2"></script><script src="/js/demo/config.js?v=20261203-language-complete2"></script><script src="/js/demo/fixtures.js?v=20261203-language-complete2"></script><script src="/js/demo/runtime.js?v=20261203-language-complete2"></script>
+  <link rel="icon" href="/assets/cws-mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/demo.css?v=20261203-branches-languages">
+  <script src="/js/core/locale.js?v=20261203-branches-languages"></script><script src="/js/demo/locale.js?v=20261203-branches-languages"></script><script src="/js/demo/config.js?v=20261203-branches-languages"></script><script src="/js/demo/fixtures.js?v=20261203-branches-languages"></script><script src="/js/demo/runtime.js?v=20261203-branches-languages"></script>
 </head>
 <body class="demo-entry">
   <main class="demo-choice">
     <header class="demo-choice-header"><a class="demo-entry-brand" data-demo-website href="https://www.cws-planning.nl/"><img src="/assets/cws-mark.svg" alt="CWS" width="44" height="44"><span>CWS Planning</span></a><div class="demo-choice-tools"><div id="demoLanguage"></div><span class="demo-badge" data-cws-i18n>Interactieve demo</span></div></header>
     <p class="demo-eyebrow" data-cws-i18n>Ervaar het met een herkenbaar project</p><h1 data-cws-i18n>Welke planning wil je proberen?</h1>
-    <p class="demo-lead" data-cws-i18n>Drie verschillende voorbeelden, dezelfde complete planningsapp. Verschuif taken, bekijk de bezetting en probeer de rapporten.</p>
-    <p id="demoChoiceStatus" data-cws-i18n role="status">Je demo’s laden…</p>
+    <p class="demo-lead" data-cws-i18n>Kies uit elf branches met herkenbare voorbeeldprojecten. Verschuif taken, bekijk de bezetting en probeer de rapporten in dezelfde complete planningsapp.</p>
+    <p id="demoChoiceStatus" class="demo-access-status" data-cws-i18n role="status">Je demo’s laden…</p>
+    <p id="demoChoiceHint" class="demo-choice-hint" hidden></p>
+    <section class="demo-find" aria-label="Vind jouw demobranche" data-cws-i18n-aria-label hidden id="demoChoiceFilters">
+      <div class="demo-search-field"><label for="demoSectorSearch" data-cws-i18n>Zoek je branche of werkzaamheden</label><input id="demoSectorSearch" type="search" placeholder="Bijvoorbeeld installatie, montage of onderhoud" data-cws-i18n-placeholder autocomplete="off" aria-controls="demoSectorChoices"></div>
+      <div class="demo-group-filters" role="group" aria-label="Filter branches" data-cws-i18n-aria-label>
+        <button type="button" class="demo-filter" data-demo-group="all" data-cws-i18n aria-pressed="true">Alle branches</button>
+        <button type="button" class="demo-filter" data-demo-group="bouw" data-cws-i18n aria-pressed="false">Bouw &amp; buitenwerk</button>
+        <button type="button" class="demo-filter" data-demo-group="maak" data-cws-i18n aria-pressed="false">Productie &amp; montage</button>
+        <button type="button" class="demo-filter" data-demo-group="techniek" data-cws-i18n aria-pressed="false">Techniek &amp; advies</button>
+      </div>
+      <p id="demoResultsStatus" class="demo-results-status" role="status" aria-live="polite"></p>
+    </section>
     <div id="demoSectorChoices" class="demo-sector-grid"></div>
+    <p id="demoNoResults" class="demo-no-results" data-cws-i18n hidden>Geen passende branche gevonden. Probeer een andere zoekterm of kies Alle branches.</p>
     <section class="demo-choice-note"><h2 data-cws-i18n>Alle ruimte om te proberen</h2><p data-cws-i18n>Je wijzigingen blijven in deze browser bij jouw demo bewaard, ook als je naar een ander voorbeeld wisselt. Met Opnieuw beginnen zet je alleen het gekozen voorbeeld terug. Gebruik uitsluitend voorbeeldgegevens.</p><p data-cws-i18n>Een eigen bedrijfsomgeving begint apart. Je neemt geen fictieve projecten of demo-instellingen mee.</p></section>
   </main>
 </body>

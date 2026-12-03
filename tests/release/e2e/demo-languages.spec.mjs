@@ -25,7 +25,7 @@ async function visitor(browser,language){
 for(const language of ['nl','de','en'])test(`real demo handoff, chooser, app, tour and return keep ${language} across separate hosts`,async({browser},testInfo)=>{
   const {context,page,errors,external}=await visitor(browser,language),c=copy[language];
   try{
-    await page.goto(harness.publicOrigin+'/demo/aanvragen/?lang='+language);
+    await page.goto(harness.publicOrigin+'/demo/aanvragen/?sector=installateur&lang='+language);
     await expect(page.locator('[data-cws-language]')).toHaveValue(language);
     await page.locator('[name=name]').fill('Language visitor '+language);
     await page.locator('[name=company]').fill('Language sample '+language);
@@ -35,13 +35,15 @@ for(const language of ['nl','de','en'])test(`real demo handoff, chooser, app, to
     await page.locator('#demo-request-form button[type=submit]').click();
     const exchanged=await exchange;
     expect(new URL(exchanged.url()).search).toBe('');
-    await expect(page).toHaveURL(harness.demoOrigin+'/keuze/?lang='+language);
+    await expect(page).toHaveURL(harness.demoOrigin+'/keuze/?sector=installateur&lang='+language);
     expect(new URL(page.url()).hash).toBe('');
     await expect(page.locator('html')).toHaveAttribute('lang',language);
     await expect(page.locator('[data-cws-language]')).toHaveValue(language);
     await expect(page.locator('h1')).toHaveText(c.heading);
-    await expect(page.locator('.demo-sector-card h2').first()).toHaveText(c.sector);
-    await expect(page.locator('.demo-sector-card ul').first()).toContainText('Bedrijfshal Noord');
+    await expect(page.locator('[data-demo-sector]')).toHaveCount(11);
+    await expect(page.locator('[data-demo-card]').first()).toHaveAttribute('data-demo-card','installateur');
+    await expect(page.locator('[data-demo-card=staalbouwer] h2')).toHaveText(c.sector);
+    await expect(page.locator('[data-demo-card=staalbouwer] ul')).toContainText('Bedrijfshal Noord');
     await expect(page.locator('[data-demo-website]')).toHaveAttribute('href',harness.publicOrigin+'/?lang='+language);
     expect(await page.evaluate(()=>localStorage.getItem('cws_language'))).toBe(language);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -62,7 +64,7 @@ for(const language of ['nl','de','en'])test(`real demo handoff, chooser, app, to
     await page.screenshot({path:testInfo.outputPath('demo-tour-'+language+'.png'),fullPage:true});
     await page.locator('.demo-tips-close').click();
     await page.getByRole('button',{name:c.choose,exact:true}).click();
-    await expect(page).toHaveURL(harness.demoOrigin+'/keuze/?lang='+language);
+    await expect(page).toHaveURL(harness.demoOrigin+'/keuze/?sector=staalbouwer&lang='+language);
     await expect(page.locator('h1')).toHaveText(c.heading);
     const nextLanguage=language==='en'?'de':'en';
     await page.locator('[data-cws-language]').selectOption(nextLanguage);
