@@ -46,7 +46,7 @@ async function selectFreshCompany(context, baseURL, label) {
 test('R05 desktop visitor can move 40 hours, see both capacity consequences and restore the example', async ({page}) => {
   await page.setViewportSize({width:1440,height:1000});
   await page.goto('/website/');
-  await expect(page.getByRole('heading',{level:1})).toHaveText('Maak ruimte voor goed werk.',{useInnerText:true});
+  await expect(page.getByRole('heading',{level:1})).toHaveText('Projectplanning. Grip op capaciteit.',{useInnerText:true});
   const hero = page.getByRole('img',{name:'3D-illustratie van een werkplaats met verbonden digitale planningen',exact:true});
   await expect.poll(() => hero.evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
   await noHorizontalOverflow(page);

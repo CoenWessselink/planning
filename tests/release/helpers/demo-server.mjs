@@ -141,6 +141,7 @@ export async function startDemoGatewayHarness(){
       cp(path.join(ROOT,'website/templates'),path.join(buildRoot,'website/templates'),{recursive:true}),
       cp(path.join(ROOT,'website/partials'),path.join(buildRoot,'website/partials'),{recursive:true}),
       cp(path.join(ROOT,'assets/website'),path.join(buildRoot,'assets/website'),{recursive:true}),
+      cp(path.join(ROOT,'assets/legal'),path.join(buildRoot,'assets/legal'),{recursive:true}),
       cp(path.join(ROOT,'assets/fonts'),path.join(buildRoot,'assets/fonts'),{recursive:true}),
       cp(path.join(ROOT,'_headers'),path.join(buildRoot,'_headers')),
       buildDemo({root:ROOT,output:demoOutput,publicOrigin})
