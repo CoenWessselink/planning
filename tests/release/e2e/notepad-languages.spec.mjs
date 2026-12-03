@@ -39,7 +39,7 @@ for(const lang of ['de','en'])test(`new Gantt and template editors use ${lang} w
   await expect(frame.getByRole('group',{name:labels.period,exact:true})).toBeVisible();
   await frame.locator('.bar[data-id="B"]').dblclick();
   await expect(frame.locator('#mName')).toHaveValue('Opslaan');
-  await expect(frame.locator('#modalBack .cws-color-trigger')).toContainText(lang==='de'?'Grün':'Green');
+  await expect(frame.getByRole('button',{name:lang==='de'?'Aufgabenfarbe wählen':'Choose task colour',exact:true})).toContainText(lang==='de'?'Grün':'Green');
   await expect(frame.locator('#mBarShape option')).toHaveText(labels.shape);
   expect(await frame.locator('#mBarShape option').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['rounded','rectangle','capsule']);
   expect(await frame.locator('#mStatus option').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['Niet gestart','In uitvoering','Gereed','Aandacht','Geblokkeerd','N.v.t.']);

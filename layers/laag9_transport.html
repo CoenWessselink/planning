@@ -1,24 +1,24 @@
 <!doctype html>
 <html lang="nl">
 <head>
-<script src="/js/core/locale.js?v=20261203-languages"></script>
-<script src="/js/core/locale-catalog.js?v=20261203-languages"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title data-cws-i18n-node="{&quot;0&quot;:&quot;Transportplanning&quot;}">Transportplanning</title><link rel="stylesheet" href="../css/theme.css?v=20261202-r11a">
+<script src="/js/core/locale.js?v=20261203-language-complete2"></script>
+<script src="/js/core/locale-catalog.js?v=20261203-language-complete2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title data-cws-i18n-node="{&quot;0&quot;:&quot;Transportplanning&quot;}">Transportplanning</title><link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2">
 <style>
 body{padding:14px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.content{padding:14px}.tablewrap{overflow:auto;border:1px solid var(--border);border-radius:8px}table{width:100%;border-collapse:collapse}th,td{padding:9px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}th{background:#f8fafc;position:sticky;top:0}.conflict{background:#fef2f2;color:#991b1b}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.grid label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:600;min-width:0}.grid .input{width:100%;min-width:0}.danger{color:#b91c1c}@media(max-width:600px){.grid{grid-template-columns:1fr}}
-</style><link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
-<link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r11a">
-<script src="../js/core/company_frame.js?v=20261202-r11a"></script>
+</style><link rel="stylesheet" href="../css/r02.css?v=20261203-language-complete2">
+<link rel="stylesheet" href="../css/workflows-r02.css?v=20261203-language-complete2">
+<script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
 </head>
 <body class="r02-workflow"><div class="panel"><div class="panel-head"><div><strong data-cws-i18n-node="{&quot;0&quot;:&quot;Transportplanning&quot;}">Transportplanning</strong><div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Ritlijst, projectkoppeling en overlapcontrole&quot;}">Ritlijst, projectkoppeling en overlapcontrole</div></div><div class="toolbar"><input class="input" id="dateFilter" type="date" aria-label="Transportdatum filteren" data-cws-i18n-aria-label="Transportdatum filteren"><button class="btn" id="newTrip" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuwe rit&quot;}">Nieuwe rit</button><button class="btn" id="export" data-cws-i18n-node="{&quot;0&quot;:&quot;Export&quot;}">Export</button><button class="btn" id="print" data-cws-i18n-node="{&quot;0&quot;:&quot;Print&quot;}">Print</button></div></div><div class="content"><div class="tablewrap"><table><thead><tr><th data-cws-i18n-node="{&quot;0&quot;:&quot;Datum&quot;}">Datum</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Tijd&quot;}">Tijd</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Project&quot;}">Project</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Voertuig&quot;}">Voertuig</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Chauffeur&quot;}">Chauffeur</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Van&quot;}">Van</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Naar&quot;}">Naar</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Rijtijd&quot;}">Rijtijd</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Status&quot;}">Status</th><th></th></tr></thead><tbody id="body"></tbody></table></div><div class="smallmuted" id="count" style="margin-top:8px"></div></div></div>
 <script>(function(){
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261203-notepad1"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261203-language-complete2"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261202-r11a"></script>
-<script src="../js/core/interactive_planning.js?v=20261202-r11a"></script>
+<script src="../js/core/ui.js?v=20261203-language-complete2"></script>
+<script src="../js/core/interactive_planning.js?v=20261203-language-complete2"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
 const $=s=>document.querySelector(s), CP=CWS_InteractivePlanning, esc=CP.esc;

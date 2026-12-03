@@ -1,9 +1,9 @@
 <!doctype html><html lang="nl"><head>
-<script src="/js/core/locale.js?v=20261203-languages"></script>
-<script src="/js/core/locale-catalog.js?v=20261203-languages"></script>
+<script src="/js/core/locale.js?v=20261203-language-complete2"></script>
+<script src="/js/core/locale-catalog.js?v=20261203-language-complete2"></script>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<link rel="stylesheet" href="../css/theme.css?v=20261202-r11a"/>
-<script src="../js/core/project_status_model.js?v=20261202-r11a"></script>
+<link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2"/>
+<script src="../js/core/project_status_model.js?v=20261203-language-complete2"></script>
 <style>
   /* V55 — Projecten: alles op één pagina met infinite scroll, zonder paginering */
   .projects-infinite-panel{
@@ -80,8 +80,8 @@
     .mobile-project-sheet h2{margin:0 0 10px;font-size:18px;color:#081b35}
     .mobile-project-sheet button{width:100%;height:46px;margin-top:8px;border:1px solid #dbe3ef;background:#fff;border-radius:14px;font-weight:900;color:#172033;text-align:left;padding:0 14px}
   }
-</style><link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
-<script src="../js/core/company_frame.js?v=20261202-r11a"></script>
+</style><link rel="stylesheet" href="../css/r02.css?v=20261203-language-complete2">
+<script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
 </head>
 <body style="background:transparent">
 <div class="panel projects-infinite-panel" data-projects-mode="infinite-scroll">
@@ -193,11 +193,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261203-notepad1"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261203-language-complete2"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/permissions.js?v=20261202-r11a"></script>
-<script src="../js/core/ui.js?v=20261202-r11a"></script>
+<script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
+<script src="../js/core/ui.js?v=20261203-language-complete2"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
   // Projecturen per afdeling (prompt: enige bron voor benodigde uren richting Gantt/Capaciteit)

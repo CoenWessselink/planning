@@ -348,6 +348,14 @@ window.CWSLocale?.register({
     "en": "Choose",
     "de": "Wählen Sie"
   },
+  "Kies maandbetaling": {
+    "en": "Choose monthly payment",
+    "de": "Monatliche Zahlung wählen"
+  },
+  "Kies jaarbetaling": {
+    "en": "Choose annual payment",
+    "de": "Jährliche Zahlung wählen"
+  },
   "De beschikbare betaalmethoden en het totaal inclusief btw worden op de betaalpagina getoond.": {
     "en": "Available payment methods and the total including VAT are shown at checkout.",
     "de": "Verfügbare Zahlungsmethoden und der Gesamtbetrag einschließlich MwSt. werden auf der Bezahlseite angezeigt."

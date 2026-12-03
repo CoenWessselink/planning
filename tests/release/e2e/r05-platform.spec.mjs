@@ -349,7 +349,7 @@ test('R05 invitation links, role management and browser recovery data remain bou
     await expect(memberPage.getByRole('heading', { name: 'Je bent uitgenodigd', exact: true })).toBeVisible();
     await expect(memberPage.locator('#portalMain')).toContainText(company.name);
     await memberPage.getByRole('button', { name: 'Uitnodiging accepteren', exact: true }).click();
-    await expect(memberPage).toHaveURL(/\/beheer\/\?tab=bedrijven$/);
+    await expect(memberPage).toHaveURL(/\/beheer\/\?tab=bedrijven&lang=nl$/);
     await expect(companyCard(memberPage, company.name)).toContainText('Planner');
     const acceptedAgain = await member.request.post('/api/invitations', { headers: headers(baseURL, memberEmail), data: { action: 'accept', token: new URL(fresh.inviteUrl).searchParams.get('token') } });
     expect(acceptedAgain.status()).toBe(410);

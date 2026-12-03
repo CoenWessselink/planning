@@ -6,7 +6,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261203-notepad1";
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261203-language-complete2";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"].map(name=>CWSL.t(name));
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#ce2525","#00b050","#b57a28"];

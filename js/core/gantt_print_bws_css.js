@@ -4,7 +4,7 @@
   const MARKER = "v140-bws-a3-fullpage-svg-renderer-bridge";
   const RENDERER_ID = "cwsBwsPrintA3RendererScript";
   const RENDERER_MARKER = "CWS_BWS_PRINT_A3_RENDERER_V140";
-  const RENDERER_SRC = "/js/core/gantt_print_a3_bouwplanning.js?v=140";
+  const RENDERER_SRC = "/js/core/gantt_print_a3_bouwplanning.js?v=20261203-language-complete2";
   if (window.CWS_BWS_PRINT_CSS?.marker === MARKER) return;
 
   function isGanttFrame(frame){

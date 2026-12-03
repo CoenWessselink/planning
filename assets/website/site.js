@@ -12,6 +12,21 @@
   const publicOrigin = safeOrigin(config.publicOrigin);
   const appLink = route => CWSUI.url(appOrigin + route);
   const validPlanId = value => typeof value === "string" && /^[a-z0-9][a-z0-9-]{1,63}$/.test(value);
+  const requestedPlan = new URLSearchParams(location.search).get("plan");
+  const signupPath = "/beheer/?" + new URLSearchParams({start:"1",...(validPlanId(requestedPlan)?{plan:requestedPlan}:{})});
+  if (/^\/aanmelden\/?$/.test(location.pathname)) {
+    // Carry only the validated package selection into the owned app route.
+    // Other incoming query parameters never become part of the destination.
+    $$("a[href]").forEach(link => {
+      try {
+        const target = new URL(link.getAttribute("href"), location.href);
+        if (target.origin === appOrigin && target.pathname === "/beheer/" && target.searchParams.get("start") === "1") link.href = appLink(signupPath);
+        else if (target.origin === location.origin && target.pathname === "/inloggen/" && !target.searchParams.has("next")) {
+          target.searchParams.set("next", signupPath); link.href = CWSUI.url(target.href);
+        }
+      } catch (_) { /* Leave non-navigation links unchanged. */ }
+    });
+  }
   const paymentRoute = (pathname, orderId, companyId) => CWSUI.url(pathname + "?" + new URLSearchParams({orderId, ...(companyId ? {company:companyId} : {})}));
   const hasPlanningAccess = company => company?.status === "active"
     && (!company.accessUntil || Date.parse(company.accessUntil) > Date.now())
@@ -433,7 +448,7 @@
   async function setupLogin(){
     const panel=$("[data-login-panel]");if(!panel)return;
     const primary=$("[data-login-primary]",panel), methods=$("[data-login-methods]",panel);
-    const requested=new URLSearchParams(location.search).get("next")||"/app/";
+    const requested=new URLSearchParams(location.search).get("next")||(validPlanId(requestedPlan)?signupPath:"/app/");
     const validDestination=value=>{
       if(typeof value!=="string"||!value||/[\\\u0000-\u001f]/.test(value))return null;
       try{
@@ -457,7 +472,7 @@
       configured.forEach(method=>{
         if(!method||!Object.hasOwn(descriptions,method.type)||typeof method.label!=="string"||!method.label.trim()||/[<>\u0000-\u001f]/.test(method.label))return;
         const methodLabels={onetimepin:_t("E-mailcode"),google:_t("Google"), "google-apps":_t("Google Workspace"),azureAD:_t("Microsoft"),oidc:_t("Bedrijfsaccount"),saml:_t("Bedrijfsaccount"),passkeys:_t("Passkey")};
-        const name=_t(methodLabels[method.type]||method.label.trim().slice(0,64)),key=method.type+":"+name;
+        const name=methodLabels[method.type]||_t(method.label.trim().slice(0,64)),key=method.type+":"+name;
         if(seen.has(key))return;seen.add(key);
         const link=document.createElement("a");link.className="login-method";link.href=url.href;link.setAttribute("aria-label",name);link.dataset.loginMethod=method.type;
         const symbol=document.createElement("span");symbol.className="login-method-icon";symbol.setAttribute("aria-hidden","true");
@@ -654,7 +669,7 @@
         const action = $("[data-plan-action]", card);
         if (live) {
           action.href = appLink("/beheer/?start=1&plan=" + encodeURIComponent(plan.id));
-          CWSUI.setText(action, () => _t("Kies ") + (plan.interval === "month" ? "maandbetaling" : "jaarbetaling"));
+          CWSUI.setText(action, () => _t(plan.interval === "month" ? "Kies maandbetaling" : "Kies jaarbetaling"));
         }
       });
       if (notice) CWSUI.setText(notice, () => live
@@ -772,7 +787,7 @@
       planSelect.prepend(placeholder); planSelect.value = "";
       if (selected) { const notice = $("[data-resume-notice]"); notice.hidden = false; CWSUI.setText(notice, () => _t("Het eerder gekozen pakket is niet beschikbaar. Kies hieronder zelf een ander pakket voordat u verdergaat.")); }
     }
-    if(resumeOrder){planSelect.disabled=true;const notice=$("[data-resume-notice]");notice.hidden=false;CWSUI.setText(notice, () => _t("Bewaarde bestelling ")+resumeOrder.id+". Pakket en factuurgegevens zijn hersteld. Een nieuwe betaalpoging blijft aan deze bestelling gekoppeld.");}
+    if(resumeOrder){planSelect.disabled=true;const notice=$("[data-resume-notice]");notice.hidden=false;CWSUI.setText(notice, () => _t("Bewaarde bestelling ")+resumeOrder.id+_t(". Pakket en factuurgegevens zijn hersteld. Een nieuwe betaalpoging blijft aan deze bestelling gekoppeld."));}
     const planOptions=$("[data-plan-options]",checkout);
     plans.forEach(plan=>{
       const label=document.createElement("label");label.className="plan-option";

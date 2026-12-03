@@ -2,13 +2,39 @@ import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 
 const pages=JSON.parse(await readFile(new URL('../../../website/pages.json',import.meta.url),'utf8'));
+const plans=[
+  {id:'maand',name:'CWS Planning maandelijks',interval:'month',amountCents:5900,totalCents:7139},
+  {id:'jaar',name:'CWS Planning jaarlijks',interval:'year',amountCents:59900,totalCents:72479},
+].map(plan=>({...plan,paymentType:'recurring',currency:'EUR',taxRateBps:2100,seatLimit:5,moduleIds:['*'],enabled:true}));
+const translated={
+  nl:{month:'Kies maandbetaling',year:'Kies jaarbetaling',methods:['E-mailcode','Passkey','Google']},
+  de:{month:'Monatliche Zahlung wählen',year:'Jährliche Zahlung wählen',methods:['E-Mail-Code','Passkey','Google']},
+  en:{month:'Choose monthly payment',year:'Choose annual payment',methods:['Email code','Passkey','Google']},
+};
+async function publicFixtures(page,baseURL){
+  const origin=new URL(baseURL).origin;
+  expect(['127.0.0.1','localhost','[::1]']).toContain(new URL(baseURL).hostname);
+  await page.context().route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort('blockedbyclient'));
+  await page.route('**/api/billing/catalog',route=>route.fulfill({json:{ok:true,mode:'live',checkoutAvailable:true,testMode:false,appUrl:origin,plans}}));
+  await page.route('**/api/auth-methods?**',route=>{
+    const query=new URL(route.request().url()).searchParams,next=new URL(query.get('next')||'/app/',origin);
+    next.searchParams.set('lang',query.get('lang')||'nl');
+    return route.fulfill({json:{ok:true,available:true,provider:'cloudflare-access',selection:'cloudflare-access',loginUrl:next.href,methodsConfigured:true,methods:[
+      {type:'onetimepin',label:'E-mailcode',icon:'mail'},
+      {type:'passkeys',label:'Passkey',icon:'key'},
+      {type:'google',label:'Google',icon:'google'},
+    ]}});
+  });
+  return origin;
+}
 // Render the shipped HTML and scripts. External identity/payment providers are
 // not involved in this presentation audit; customer checkout has its own tests.
 for(const language of ['de','en'])test(`public website ${language}: authored page copy, language links and narrow layout`,async({page,baseURL},info)=>{
   test.setTimeout(180000);
-  const origin=new URL(baseURL).origin,errors=[],missing=new Set();
+  const origin=await publicFixtures(page,baseURL),errors=[],missing=new Set();
   page.on('pageerror',error=>errors.push(error.message));
-  await page.context().route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort('blockedbyclient'));
+  // Match the enabled production contracts so asynchronous tariff and identity
+  // labels are audited as well as the authored static HTML. No provider is used.
   await page.setViewportSize({width:390,height:844});
   for(const entry of pages.filter(p=>!['/betalen/','/betalen/status/'].includes(p.path))){
     // The local combined app build exposes the public homepage at /website/;
@@ -16,6 +42,18 @@ for(const language of ['de','en'])test(`public website ${language}: authored pag
     await page.goto((entry.path==='/'?'/website/':entry.path)+'?lang='+language,{waitUntil:'domcontentloaded'});
     await expect(page.locator('html')).toHaveAttribute('lang',language);
     await expect(page.locator('[data-cws-language]')).toBeVisible();
+    if(await page.locator('[data-plan-grid]').count())for(const plan of plans){
+      const action=page.locator(`[data-plan-interval="${plan.interval}"] [data-plan-action]`);
+      await expect(action).toHaveText(translated[language][plan.interval]);
+      const target=new URL(await action.getAttribute('href'),origin);
+      expect(target.pathname).toBe('/beheer/');expect(target.searchParams.get('start')).toBe('1');
+      expect(target.searchParams.get('plan')).toBe(plan.id);expect(target.searchParams.get('lang')).toBe(language);
+    }
+    if(entry.path==='/inloggen/'){
+      await expect(page.locator('[data-login-methods] .login-method-label')).toHaveText(translated[language].methods);
+      await expect(page.locator('[data-login-email-help]')).toBeVisible();
+      for(const link of await page.locator('[data-login-method]').all())await expect(link).toHaveAttribute('href',new RegExp(`lang=${language}`));
+    }
     const audit=await page.evaluate(()=>({missing:CWSLocale.missing(),overflow:document.documentElement.scrollWidth>innerWidth+1,sourceMarkers:[...document.querySelectorAll('[data-cws-i18n-node]')].filter(n=>!n.closest('.legal-document')).length}));
     audit.missing.forEach(source=>missing.add(source));
     expect(audit.overflow,'page width '+entry.path).toBe(false);
@@ -25,4 +63,49 @@ for(const language of ['de','en'])test(`public website ${language}: authored pag
   await info.attach('missing-authored-catalogue-keys',{body:JSON.stringify([...missing].sort(),null,2),contentType:'application/json'});
   expect([...missing].sort()).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+async function expectLoginDestinations(page,origin,{language,pathname='/beheer/',plan,start='1'}){
+  await expect(page.locator('[data-login-methods] .login-method-label')).toHaveText(translated[language].methods);
+  for(const link of await page.locator('[data-login-primary],[data-login-method]').all()){
+    const target=new URL(await link.getAttribute('href'),origin);
+    expect(target.origin).toBe(origin);expect(target.pathname).toBe(pathname);
+    expect(target.searchParams.get('plan')).toBe(plan);expect(target.searchParams.get('start')).toBe(start);
+    expect(target.searchParams.get('lang')).toBe(language);
+    expect([...target.searchParams.keys()].sort()).toEqual(['lang',...(plan?['plan']:[]),...(start?['start']:[])].sort());
+  }
+  expect(await page.evaluate(()=>CWSLocale.missing())).toEqual([]);
+}
+
+for(const language of ['nl','de','en'])for(const plan of ['maand','jaar'])test(`direct signup ${language}/${plan} keeps its package through primary and all sign-in methods`,async({page,baseURL})=>{
+  const origin=await publicFixtures(page,baseURL);
+  await page.goto(`/aanmelden/?plan=${plan}&lang=${language}&unexpected=discard`);
+  const signup=page.locator('main a.button[href*="/beheer/"]');
+  const target=new URL(await signup.getAttribute('href'),origin);
+  expect(target.origin).toBe(origin);expect(target.pathname).toBe('/beheer/');
+  expect(Object.fromEntries(target.searchParams)).toEqual({start:'1',plan,lang:language});
+  await page.locator('.nav-actions .login-link').click();
+  await expectLoginDestinations(page,origin,{language,plan});
+  await page.goto(`/inloggen/?plan=${plan}&lang=${language}`);
+  await expectLoginDestinations(page,origin,{language,plan});
+});
+
+test('signup rejects an invalid package and never copies arbitrary destination queries',async({page,baseURL})=>{
+  const origin=await publicFixtures(page,baseURL);
+  await page.goto('/aanmelden/?plan=%2F%2Fforeign.example&lang=de&next=https%3A%2F%2Fforeign.example%2F&unexpected=discard');
+  const target=new URL(await page.locator('main a.button[href*="/beheer/"]').getAttribute('href'),origin);
+  expect(target.origin).toBe(origin);expect(target.pathname).toBe('/beheer/');
+  expect(Object.fromEntries(target.searchParams)).toEqual({start:'1',lang:'de'});
+  await page.locator('.nav-actions .login-link').click();
+  await expectLoginDestinations(page,origin,{language:'de',plan:null});
+  await page.goto('/inloggen/?plan=%2F%2Fforeign.example&lang=de');
+  await expectLoginDestinations(page,origin,{language:'de',pathname:'/app/',plan:null,start:null});
+});
+
+test('an explicit trusted login destination takes precedence over a separate package query',async({page,baseURL})=>{
+  const origin=await publicFixtures(page,baseURL);
+  await page.goto('/inloggen/?'+new URLSearchParams({next:'/betalen/?plan=jaar',plan:'maand',lang:'en',unexpected:'discard'}));
+  await expectLoginDestinations(page,origin,{language:'en',pathname:'/betalen/',plan:'jaar',start:null});
+  await page.goto('/inloggen/?'+new URLSearchParams({next:'https://foreign.example/',plan:'jaar',lang:'en'}));
+  await expectLoginDestinations(page,origin,{language:'en',pathname:'/app/',plan:null,start:null});
 });

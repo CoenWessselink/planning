@@ -5,7 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../..');
-const injections='<link rel="stylesheet" href="/css/demo.css"><script src="/js/core/locale.js"></script><script src="/js/demo/locale.js"></script><script src="/js/demo/config.js"></script><script src="/js/demo/fixtures.js"></script><script src="/js/demo/runtime.js"></script>';
+const injections='<link rel="stylesheet" href="/css/demo.css?v=20261203-language-complete2"><script src="/js/core/locale.js?v=20261203-language-complete2"></script><script src="/js/demo/locale.js?v=20261203-language-complete2"></script><script src="/js/demo/config.js?v=20261203-language-complete2"></script><script src="/js/demo/fixtures.js?v=20261203-language-complete2"></script><script src="/js/demo/runtime.js?v=20261203-language-complete2"></script>';
 const sessions=new Map(),apiHits=[];let server,origin;
 const payload=id=>({ok:true,session:{id,selectedSector:sessions.get(id)||null,expiresAt:new Date(Date.now()+3600000).toISOString()},sectors:[{id:'staalbouwer',name:'Staalbouwer'},{id:'aannemer',name:'Aannemer'},{id:'projectontwikkelaar',name:'Projectontwikkelaar'}]});
 test.beforeAll(async()=>{

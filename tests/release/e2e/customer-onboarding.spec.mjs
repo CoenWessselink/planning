@@ -304,6 +304,9 @@ for (const language of ['de','en']) test(`checkout ${language}: language change 
   await expect(page.locator('#checkout-form')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang',changed);
   await expect(page.locator('#planId')).toHaveValue('jaar');
+  await expect(page.locator('[data-resume-notice]')).toHaveText(changed==='de'
+    ? `Gespeicherte Bestellung ${ORDER}. Paket und Rechnungsdaten wurden wiederhergestellt. Ein neuer Zahlungsversuch bleibt mit dieser Bestellung verknüpft.`
+    : `Saved order ${ORDER}. Plan and billing details have been restored. A new payment attempt stays linked to this order.`);
   state.phase='paid';await page.goto(`/betalen/status/?orderId=${ORDER}&company=${COMPANY}&lang=${changed}`);
   await expect(page.locator('[data-status-title]')).toContainText(changed==='de'?'eingegangen':'received');
   await expect(page.locator('[data-status-primary]')).toHaveAttribute('href',new RegExp(`/app/\\?lang=${changed}$`));

@@ -4,7 +4,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   "use strict";
   const MARKER="CWS_BWS_PRINT_A3_RENDERER_V142";
   const SCRIPT_ID="cwsBwsPrintA3RendererScript";
-  const SCRIPT_SRC="/js/core/gantt_print_a3_bouwplanning.js?v=142";
+  const SCRIPT_SRC="/js/core/gantt_print_a3_bouwplanning.js?v=20261203-language-complete2";
   if(window.__CWS_BWS_PRINT_A3_RENDERER__===MARKER) return;
   window.__CWS_BWS_PRINT_A3_RENDERER__=MARKER;
   try{document.documentElement.dataset.cwsBwsPrintA3Renderer=MARKER;}catch(_){}
