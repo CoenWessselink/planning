@@ -47,7 +47,7 @@ test('R05 desktop visitor can move 40 hours, see both capacity consequences and 
   await page.setViewportSize({width:1440,height:1000});
   await page.goto('/website/');
   await expect(page.getByRole('heading',{level:1})).toHaveText('Projectplanning. Grip op capaciteit.',{useInnerText:true});
-  const hero = page.getByRole('img',{name:'3D-illustratie van een werkplaats met verbonden digitale planningen',exact:true});
+  const hero = page.getByRole('img',{name:'Bouwkraan boven een gebouw in aanbouw',exact:true});
   await expect.poll(() => hero.evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
   await noHorizontalOverflow(page);
   const workflow = await page.locator('.workflow-art').boundingBox();
@@ -149,8 +149,10 @@ test('R05 video is a real 40-second local asset with controls, Dutch captions an
   await page.goto('/demo/');
   const video = page.locator('video');
   await expect(video).toHaveAttribute('controls','');
-  await expect(video).toHaveAttribute('aria-label','CWS Planning ontwerpdemonstratie');
-  await expect(page.getByText('De huidige video is een ontwerpdemonstratie met fictieve voorbeeldgegevens.',{exact:false})).toBeVisible();
+  await expect(video).toHaveAttribute('aria-label','CWS Planning productintroductie met geluid');
+  await expect(video).not.toHaveAttribute('autoplay','');
+  await expect(video).toHaveAttribute('poster',/product-demo-poster\.webp\?v=20261203-media$/);
+  await expect(page.getByText('De video combineert sfeerbeelden uit de bouw met de CWS-demo en fictieve voorbeeldgegevens.',{exact:false})).toBeVisible();
   await expect.poll(() => video.evaluate(element=>element.readyState>=1&&Number.isFinite(element.duration))).toBe(true);
   expect(await video.evaluate(element=>element.duration)).toBeCloseTo(40,0);
   const bounds = await video.boundingBox();
@@ -166,11 +168,17 @@ test('R05 video is a real 40-second local asset with controls, Dutch captions an
   expect(range.headers()['accept-ranges']).toBe('bytes');
   expect(range.headers()['content-range']).toMatch(/^bytes 0-63\/\d+$/);
   expect((await range.body()).length).toBe(64);
-  await page.getByRole('button',{name:'0:27 Beoordeel de capaciteit',exact:true}).click();
+  expect(await video.evaluate(element=>element.paused)).toBe(true);
+  await page.getByRole('button',{name:'CWS Planning-video afspelen met geluid',exact:true}).click();
+  await expect.poll(() => video.evaluate(element=>!element.paused&&element.currentTime>0)).toBe(true);
+  expect(await video.evaluate(element=>({muted:element.muted,volume:element.volume}))).toEqual({muted:false,volume:0.7});
+  await page.getByRole('button',{name:'CWS Planning-video pauzeren',exact:true}).click();
+  expect(await video.evaluate(element=>element.paused)).toBe(true);
+  await page.getByRole('button',{name:'0:27 Capaciteit',exact:true}).click();
   await expect.poll(() => video.evaluate(element=>element.currentTime>=27&&element.currentTime<34)).toBe(true);
   expect(await video.evaluate(element=>element.error?.code||null)).toBeNull();
   await page.getByText('Lees de uitleg uit de video',{exact:true}).click();
-  await expect(page.getByText('Dit is een ontwerpdemonstratie en geen opname van een klantomgeving.',{exact:true})).toBeVisible();
+  await expect(page.getByText('De branchefoto’s zijn stockfotografie. De programmaschermen tonen fictieve demogegevens, geen klantomgeving.',{exact:true})).toBeVisible();
 });
 
 test('R05 contact validation prevents empty/invalid submissions and confirms only an enquiry saved in D1', async ({page,request}) => {

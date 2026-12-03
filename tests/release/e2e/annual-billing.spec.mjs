@@ -24,7 +24,7 @@ async function fixture(page, options = {}) {
     if (url.pathname === '/api/companies') return send({ ok: true, selectedCompanyId: 'annual-company', user: { email: 'owner@example.test' }, isPlatformAdmin: options.admin === true, signupEnabled: true, companies: [{ id: 'annual-company', name: 'Werkplaats', contactEmail: 'owner@example.test', role: 'admin', status: 'active', settings: {} }] });
     if (url.pathname === '/api/billing/catalog') return send({ ok: true, checkoutAvailable: options.closed !== true, mode: options.closed ? 'disabled' : 'test', plans: catalogPlans, termsVersion: 'reviewed-2026' });
     if (url.pathname === '/api/billing/profile') return send({ ok: true, billing: { ...billing, country: options.country || 'NL' } });
-    if (url.pathname === '/api/billing/methods') { calls.methods.push(url.searchParams.get('country')); return send({ ok: true, available: true, mode: 'test', methods: [{ id: 'creditcard', name: 'Betaalkaart' }] }); }
+    if (url.pathname === '/api/billing/methods') { calls.methods.push(url.searchParams.get('country')); return send({ ok: true, available: true, mode: 'test', methods: options.methods || [{ id: 'creditcard', name: 'Betaalkaart' }] }); }
     if (url.pathname === '/api/billing/checkout') { calls.checkout.push(request.postDataJSON()); return send({ ok: true, orderId: 'annual-order', mode: 'test' }); }
     if (url.pathname === '/api/billing/status') return send({ ok: true, order: { id: 'annual-order', status: 'paid', mode: 'test', fulfillmentStatus: 'test_paid', planName: 'CWS Planning', totalCents: 72479, currency: 'EUR' } });
     if (url.pathname === '/api/billing/settings') {
@@ -145,3 +145,32 @@ test('platform settings preserve annual recurring and five account plans when sa
   expect(calls.settings[0].plans).toMatchObject(plans.map(({ id, amountCents, interval, paymentType, seatLimit }) => ({ id, amountCents, interval, paymentType, seatLimit })));
   expect(calls.settings[0]).toMatchObject({ approved: true, enabled: false });
 });
+
+
+for (const viewport of [{ width: 1440, height: 1100 }, { width: 390, height: 844 }]) {
+  test(`radio plan cards show authoritative totals and distinguish first payment from SEPA at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const calls = await fixture(page, { methods: [{ id: 'ideal', name: 'iDEAL', recurringMethod: 'directdebit' }] });
+    await page.goto('/betalen/?plan=maand');
+    await expect(page.locator('[name=planChoice][value=maand]')).toBeChecked();
+    await page.locator('[name=planChoice][value=jaar]').check();
+    await expect(page.locator('[data-summary-net]')).toContainText('599,00');
+    await expect(page.locator('[data-summary-tax]')).toContainText('125,79');
+    await expect(page.locator('[data-summary-total]')).toContainText('724,79');
+    await expect(page.locator('.plan-saving')).toContainText('109,00');
+    await page.getByRole('button', { name: 'Verder naar controleren', exact: true }).click();
+    await expect(page.locator('[data-checkout-review]')).toContainText('724,79 inclusief btw');
+    await page.locator('[name=acceptTerms]').check();
+    await page.locator('[name=acceptRecurring]').check();
+    await page.getByRole('button', { name: 'Verder naar betalen', exact: true }).click();
+    await expect(page.locator('.payment-option')).toContainText('iDEAL | Wero');
+    await expect(page.locator('.payment-option img')).toHaveAttribute('src', '/assets/website/payments/ideal.svg');
+    await expect(page.locator('[data-payment-explainer]')).toBeVisible();
+    await expect(page.locator('[data-renewal-explanation]')).toContainText('724,79');
+    await expect(page.locator('[data-renewal-explanation]')).toContainText('per jaar');
+    await expect(page.locator('[data-payment-total]')).toContainText('724,79');
+    await expect(page.locator('[name=method][value=wero]')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    expect(calls.checkout).toHaveLength(0);
+  });
+}

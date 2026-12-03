@@ -61,7 +61,7 @@ export async function onRequest(context) {
     return new Response(source.body, { status: source.status, statusText: source.statusText, headers });
   }
 
-  // This route handles only the bundled, approximately 1.1 MB product video.
+  // This route handles only the bundled product video.
   // Use its real bytes, not a client-supplied size or an arbitrary fetch URL.
   const bytes = await source.arrayBuffer();
   const total = BigInt(bytes.byteLength);

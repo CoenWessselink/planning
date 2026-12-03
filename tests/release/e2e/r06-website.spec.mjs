@@ -83,7 +83,7 @@ for(const width of [1440,768,390])test('R06 product showcase '+width+'px has usa
   await page.goto('/website/');await noOverflow(page);
   await expect(page.locator('.hero-board')).toHaveCSS('opacity','1');
   await expect.poll(()=>page.locator('.hero-art').evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
-  expect(await page.locator('.hero-art').evaluate(image=>image.currentSrc)).toMatch(/hero_3d-(800|1200)\.webp$/);
+  expect(await page.locator('.hero-art').evaluate(image=>image.currentSrc)).toMatch(/planning-site(?:-800)?\.webp$/);
   await page.screenshot({path:info.outputPath('home-'+width+'.png')});
   if(width===1440)await page.locator('.product-showcase').screenshot({path:info.outputPath('showcase-1440.png')});
 });
@@ -223,7 +223,7 @@ async function billingFixture(page,options={}){
 test('R06 resume restores the same order, full address, method and review before one new attempt',async({page})=>{
   const calls=await billingFixture(page);await page.goto('/betalen/?orderId=order_resume');
   await expect(page.locator('[data-resume-notice]')).toContainText('Bewaarde bestelling order_resume');
-  await expect(page.getByRole('combobox',{name:'Pakket',exact:true})).toBeDisabled();
+  await expect(page.locator('[name=planChoice]')).toBeDisabled();
   await expect(page.locator('[data-summary-period]')).toHaveText('Eén jaar');
   await expect(page.locator('[data-summary-note]')).toContainText('Er volgt geen automatische verlenging.');
   for(const key of Object.keys(billing))await expect(page.locator('[name="billing-'+key+'"]')).toHaveValue(billing[key]);
@@ -251,7 +251,7 @@ test('R06 saved billing profile prefills a new order and changed saved prices re
   for(const key of Object.keys(billing))await expect(page.locator('[name="billing-'+key+'"]')).toHaveValue(billing[key]);
   await page.unroute('**/api/**');const calls=await billingFixture(page,{checkoutError:true});await page.goto('/betalen/?orderId=order_resume');
   await page.getByRole('button',{name:'Verder naar controleren',exact:true}).click();await page.locator('[name=acceptTerms]').check();await page.getByRole('button',{name:'Verder naar betalen',exact:true}).click();await page.getByRole('button',{name:'Betaling bevestigen',exact:true}).click();
-  await expect(page.getByRole('status')).toContainText('Er is geen nieuwe betaling gestart.');
+  await expect(page.locator('#checkout-form .form-status[role="status"]')).toContainText('Er is geen nieuwe betaling gestart.');
   await expect(page).toHaveURL(/\/betalen\/\?orderId=order_resume$/);expect(calls.checkout).toHaveLength(1);
   await page.getByRole('button',{name:'Bestelling controleren',exact:true}).click();await page.getByRole('button',{name:'Gegevens wijzigen',exact:true}).click();
   await expect(page.locator('[name="billing-addressLine"]')).toHaveValue('Werkstraat 42');
