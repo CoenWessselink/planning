@@ -151,6 +151,27 @@ test('existing memberships require a deliberate company choice and never automat
   expect(state.select[0].body).toEqual({ action: 'select', companyId: 'co_next' });
 });
 
+test('a verified purchase with one current company continues directly to checkout without selecting or creating another company', async ({ page }) => {
+  const state = await fixture(page, { companies: [company()] });
+  await page.goto('/beheer/?start=1&plan=jaar');
+  await expect(page).toHaveURL(new RegExp(`/betalen/\\?plan=jaar&company=${COMPANY}$`));
+  await expect(page.locator('[name=planId]')).toHaveValue('jaar');
+  await expect(page.locator('[data-checkout-company]')).toHaveText('Klantreis Werkplaats');
+  expect(state.create).toHaveLength(0);
+  expect(state.select).toHaveLength(0);
+  expect(state.checkout).toHaveLength(0);
+});
+
+test('signup without a prior package still reaches checkout for the known current company', async ({ page }) => {
+  const state = await fixture(page, { companies: [company()] });
+  await page.goto('/beheer/?start=1');
+  await expect(page).toHaveURL(new RegExp(`/betalen/\\?company=${COMPANY}$`));
+  await expect(page.locator('#checkout-form')).toBeVisible();
+  expect(state.create).toHaveLength(0);
+  expect(state.select).toHaveLength(0);
+  expect(state.checkout).toHaveLength(0);
+});
+
 test('return company is verified before reading an order and selection occurs only after an explicit click', async ({ page }) => {
   const state = await fixture(page, { companies: [company('co_old', { name: 'Huidig bedrijf' }), company('co_next', { name: 'Betaald bedrijf' })] });
   await page.goto(`/betalen/status/?orderId=${ORDER}&company=co_next`);

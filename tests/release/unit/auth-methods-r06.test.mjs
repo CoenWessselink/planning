@@ -74,12 +74,22 @@ test('de voorbereide productieconfiguraties publiceren OTP, Passkey en Google; p
   }
 });
 
-test('alleen interne app beheer en uitnodigingsroutes zijn inlogbestemmingen', () => {
+test('interne app beheer uitnodiging en betaalroutes blijven veilige inlogbestemmingen', () => {
   assert.equal(loginDestination(request('/app/?company=known'),env),origin+'/app/?company=known');
   assert.equal(loginDestination(request('/uitnodiging/?token=opaque'),env),origin+'/uitnodiging/?token=opaque');
+  assert.equal(loginDestination(request('/betalen/?plan=standard-year&company=co_known'),env),origin+'/betalen/?plan=standard-year&company=co_known');
+  assert.equal(loginDestination(request('/betalen/status/?orderId=order_known&company=co_known&lang=de'),env),origin+'/betalen/status/?orderId=order_known&company=co_known&lang=de');
+  assert.equal(loginDestination(request('/beheer/?return=%2Fbetalen%2F'),env),origin+'/beheer/?return=%2Fbetalen%2F');
   for (const next of ['https://evil.example','//evil.example','/\\evil.example','/app/../../other','/app/%2f%2fevil.example','/app/%5cevil','/cdn-cgi/access/logout','/api/state','/beheer\n/']) {
     assert.equal(loginDestination(request(next),env),origin+'/beheer/',next);
   }
+});
+
+test('taalkeuze overleeft de beveiligde inlogoverdracht zonder andere bedrijfs- of bestelcontext', () => {
+  const url = new URL(request('/betalen/?plan=standard-month&company=co_known').url);
+  url.searchParams.set('lang','de');
+  assert.equal(loginDestination(new Request(url),env),origin+'/betalen/?plan=standard-month&company=co_known&lang=de');
+  assert.equal(loginDestination(new Request(request('/betalen/status/?orderId=known').url,{headers:{Cookie:'cws_language=en'}}),env),origin+'/betalen/status/?orderId=known&lang=en');
 });
 
 test('ontbrekende of onveilige app-origin wordt niet vervangen door bezoekersinput', async () => {

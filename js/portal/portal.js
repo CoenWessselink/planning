@@ -483,10 +483,10 @@
         }
         try{sessionStorage.removeItem(key);}catch{}
         if(platform)navigate('platform');
-        else if(purchasePlanId)await chooseCompany(created.company.id,false,true);
+        else if(purchasePlanId || onboardingEntry)await chooseCompany(created.company.id,false,true);
         else { onboardingEntry=false; if(company?.id!==created.company.id)await chooseCompany(created.company.id);else navigate('abonnement'); }
         toast('Bedrijfsomgeving aangemaakt.');
-      },step<2?'Volgende stap':step===2?'Bedrijf aanmaken':!platform&&purchasePlanId?'Verder naar factuurgegevens':'Afronden');
+      },step<2?'Volgende stap':step===2?'Bedrijf aanmaken':!platform&&(purchasePlanId || onboardingEntry)?'Verder naar factuurgegevens':'Afronden');
       $('#dialogBody').oninput=collect;
       $('#dialogBody [data-wizard-back]')?.addEventListener('click',()=>{collect();step--;persist();draw();});
       $('#dialogBody [data-action="reissue-owner"]')?.addEventListener('click',async()=>{try{const result=await api('/api/platform',{method:'POST',body:{action:'reissue-owner',companyId:created.company.id}});created={...created,...result};persist();draw();}catch(e){toast(e.message);}});
@@ -511,7 +511,7 @@
   }
   function bindCompanies() {
     bindAction("new-company", () => newCompany());
-    bindAction("continue-company", (_, node) => chooseCompany(node.dataset.id, false, Boolean(purchasePlanId)));
+    bindAction("continue-company", (_, node) => chooseCompany(node.dataset.id, false, Boolean(purchasePlanId) || onboardingEntry));
     bindAction("cancel-purchase", () => { clearPurchaseIntent(); navigate("bedrijven"); });
     bindAction("select-company", (_, node) =>
       chooseCompany(node.dataset.id, node.dataset.planning === "true"),
@@ -1292,6 +1292,17 @@
         history.replaceState({}, "", entry);
       }
       if (!company) tab = "bedrijven";
+      // A purchase started on the website resumes at checkout after Access.
+      // Do not change the selected company or guess between memberships. An
+      // ambiguous account still gets the explicit company chooser below.
+      if ((onboardingEntry || purchasePlanId) && !entry.searchParams.has("tab") && !session.supportSession
+        && company?.role === "admin" && ["pending", "active"].includes(company.status)
+        && session.companies.length === 1 && (!expectedCompany || expectedCompany === company.id)) {
+        const destination = checkoutHref(company.id);
+        clearPurchaseIntent();
+        location.replace(destination);
+        return;
+      }
       if (new URLSearchParams(location.search).has("start")) {
         tab = "bedrijven";
         await render();

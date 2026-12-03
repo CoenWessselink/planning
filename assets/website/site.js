@@ -412,10 +412,12 @@
     const primary=$("[data-login-primary]",panel), methods=$("[data-login-methods]",panel);
     const requested=new URLSearchParams(location.search).get("next")||"/app/";
     const validDestination=value=>{
-      if(typeof value!=="string"||!value||/[\\\u0000-\u001f]/.test(value)||/%(?:2f|5c)/i.test(value))return null;
+      if(typeof value!=="string"||!value||/[\\\u0000-\u001f]/.test(value))return null;
       try{
         const url=new URL(value,appOrigin);
-        return url.origin===appOrigin&&["http:","https:"].includes(url.protocol)&&!url.username&&!url.password&&/^\/(?:app|beheer|uitnodiging)(?:\/|$)/.test(url.pathname)?url:null;
+        const path=value.replace(/^https?:\/\/[^/]+/i,"").split(/[?#]/,1)[0];
+        if(/%(?:2f|5c|25|2e)/i.test(path)||path.split("/").some(part=>part==="."||part===".."))return null;
+        return url.origin===appOrigin&&["http:","https:"].includes(url.protocol)&&!url.username&&!url.password&&/^\/(?:app|beheer|uitnodiging|betalen)(?:\/|$)/.test(url.pathname)?url:null;
       }catch(_){return null;}
     };
     const requestedUrl=requested.startsWith("/")&&!requested.startsWith("//")?validDestination(requested):null;

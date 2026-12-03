@@ -1,5 +1,6 @@
 import { errorResponse, json, optionsResponse } from './_shared.js';
 import { isLocalRequest } from './_auth.js';
+import { safeAppPath, requestLanguage } from './_navigation.js';
 
 const METHODS = Object.freeze({
   onetimepin: { label: 'E-mailcode', icon: 'mail' },
@@ -41,14 +42,10 @@ export function loginDestination(request, env = {}) {
   if ((app.protocol !== 'https:' && !(local && app.protocol === 'http:' && isLocalRequest(new Request(app))))
     || app.username || app.password || app.search || app.hash || app.pathname !== '/') return null;
 
-  const value = new URL(request.url).searchParams.get('next') || '/beheer/';
-  let next = '/beheer/';
-  if (/^\/(?:app|beheer|uitnodiging)(?:\/|\?|$)/.test(value)
-    && !/[\\\u0000-\u001f]/.test(value) && !/%(?:2f|5c)/i.test(value)) {
-    const parsed = new URL(value, app.origin);
-    if (parsed.origin === app.origin && /^\/(?:app|beheer|uitnodiging)(?:\/|$)/.test(parsed.pathname)) next = parsed.pathname + parsed.search + parsed.hash;
-  }
-  return new URL(next, app.origin).href;
+  const query = new URL(request.url).searchParams;
+  const target = new URL(safeAppPath(query.get('next') || '/beheer/'), app.origin);
+  if (query.has('lang') || requestLanguage(request) !== 'nl') target.searchParams.set('lang', requestLanguage(request));
+  return target.href;
 }
 
 export async function onRequestGet(context) {
