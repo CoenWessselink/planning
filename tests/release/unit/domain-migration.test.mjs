@@ -178,9 +178,11 @@ test('generated production SEO uses www throughout; preview and private routes r
     for (const page of pages) for (const language of page.private ? ['nl'] : WEBSITE_LANGUAGES) {
       const route = localizedPath(page.path,language);
       const html = await readFile(path.join(output, language === 'nl' ? page.file : language + '/' + page.file), 'utf8');
-      reviewPageAssets(html);
+      const assets = reviewPageAssets(html);
       if (production && page.path === '/') {
-        assert.throws(() => reviewPageAssets(html.replace('site.css?v=20261203-com-seo', 'site.css?v=20261203-language-complete3')), /CSS/);
+        const staleCSS = html.replace(assets.css, '/assets/website/site.css?v=stale-review-fixture');
+        assert.notEqual(staleCSS, html, 'The stale CSS fixture must actually change the generated page');
+        assert.throws(() => reviewPageAssets(staleCSS), /CSS/);
       }
       assert.ok(html.includes('<meta name="robots" content="' + (production && !page.private ? 'index,follow,max-image-preview:large' : 'noindex,follow') + '">'));
       const canonical = [...html.matchAll(/<link rel="canonical" href="([^"]+)">/g)].map(match => match[1]);
