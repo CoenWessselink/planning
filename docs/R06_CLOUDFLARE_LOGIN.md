@@ -1,6 +1,24 @@
 # R06 — meerdere inlogmethoden via Cloudflare Access
 
-## Actuele status — 2 december 2026
+## Actuele controle en gebruikersverbetering — 3 december 2026
+
+De openbare productie-API `https://cws-planning.pages.dev/api/auth-methods?next=%2Fapp%2F` retourneert HTTP 200 met **E-mailcode** en **Passkey**, en als bestemming `https://planning-cop.pages.dev/app/`. Een afzonderlijke anonieme opvraag van die beschermde app bereikt de echte Access-pagina op `https://dry-queen-2690.cloudflareaccess.com`, met **Send login code**, **Sign in with a passkey** en de registratieoptie. Google wordt op deze pagina niet aangeboden. Dit controleert de beschikbare routes; er is tijdens deze controle geen inlogmail aangevraagd of externe gebruikerslogin uitgevoerd.
+
+De uitsluitend lezende Access-app- en providerlijsten via het bestaande deploymentcredential retourneren opnieuw lege resultaten in die accountcontext. Dit is geen bewijs dat de bestaande, zichtbaar werkende Access-app ontbreekt. Er is geen provider of policy op basis van deze lege lijsten aangemaakt of verruimd.
+
+De inlogpagina verduidelijkt de e-mailroute met uitleg over de eenmalige code, ongewenste e-mail en het gebruik van de nieuwste code na opnieuw aanvragen. Elke ingestelde methode heeft een korte toelichting; alle methoden openen de echte Access-keuzepagina. De tekst vraagt om het e-mailadres waaraan de bestaande bedrijfstoegang is gekoppeld. De algemene inlogroute blijft bruikbaar als de openbare methodenlijst niet beschikbaar is. Ongeldige of lege metadata kan geen `/null`-inloglink meer maken; ook de fallback bij een ongeldige `next` blijft binnen `/app/`, `/beheer/` of `/uitnodiging/`.
+
+Het bestaande Google-contract blijft voorbereid. Ook `google-apps` is als expliciet instelbare Google Workspace-presentatie ondersteund; dit activeert geen provider. Google wordt pas getoond wanneer het voor deze omgeving werkelijk is ingericht. Voor Google is volgens de op 3 december geraadpleegde [officiële Cloudflare-instructie](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/) een Google OAuth-webclient nodig met:
+
+- JavaScript-origin: `https://dry-queen-2690.cloudflareaccess.com`;
+- redirect-URI: `https://dry-queen-2690.cloudflareaccess.com/cdn-cgi/access/callback`;
+- client-ID en clientsecret, uitsluitend in de Google/Cloudflare-inrichting;
+- de Google-provider toegelaten op dezelfde Access-app, naast de bestaande e-mailroute;
+- een geslaagde providercontrole en een echte login waarbij identiteit, bedrijfskeuze en bestaande planning aansluiten.
+
+Er zijn geen Google-credentials toegevoegd, geen toegangspolicies veranderd en geen Google-login als voltooid aangemerkt. De tests met Google-fixtures bewijzen de veilige websitepresentatie en identiteitsverwerking van CWS, niet een live Google OAuth-login.
+
+## Eerdere status — 2 december 2026
 
 **Passkeys is daadwerkelijk toegevoegd in het Cloudflare-beheerdashboard.** De bevestiging en providerlijst tonen **One-time PIN + Passkeys**. Zowel een anonieme opvraag van de echte native Access-pagina als het privévenster van de gebruiker toont de passkeyroute en e-mailcoderoute; het registratieformulier is bereikt.
 
@@ -41,7 +59,7 @@ De optionele omgevingsvariabele `CWS_ACCESS_LOGIN_METHODS` is een JSON-array. Vu
 ]
 ```
 
-Ondersteunde typen: `onetimepin`, `google`, `azureAD`, `oidc`, `saml`, `passkeys`. Onbekende, uitgeschakelde en ongeldige entries worden niet getoond. Er verschijnen geen verzonnen standaardproviders. Een lege lijst blijft bruikbaar via de algemene knop naar Cloudflare Access. Provider-ID's, secrets en de ruwe configuratie worden niet teruggegeven.
+Ondersteunde typen: `onetimepin`, `google`, `google-apps`, `azureAD`, `oidc`, `saml`, `passkeys`. Onbekende, uitgeschakelde en ongeldige entries worden niet getoond. Er verschijnen geen verzonnen standaardproviders. Een lege lijst blijft bruikbaar via de algemene knop naar Cloudflare Access. Provider-ID's, secrets en de ruwe configuratie worden niet teruggegeven.
 
 Deze variabele wijzigt **geen** Access-policy of identiteitsprovider. Providerpresentatie alleen is geen bewijs van een voltooide echte login.
 

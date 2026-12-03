@@ -4,6 +4,7 @@ import { isLocalRequest } from './_auth.js';
 const METHODS = Object.freeze({
   onetimepin: { label: 'E-mailcode', icon: 'mail' },
   google: { label: 'Google', icon: 'google' },
+  'google-apps': { label: 'Google Workspace', icon: 'google' },
   azureAD: { label: 'Microsoft', icon: 'microsoft' },
   oidc: { label: 'Bedrijfsaccount', icon: 'building' },
   saml: { label: 'Bedrijfsaccount', icon: 'building' },

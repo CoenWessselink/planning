@@ -370,26 +370,42 @@
     const panel=$("[data-login-panel]");if(!panel)return;
     const primary=$("[data-login-primary]",panel), methods=$("[data-login-methods]",panel);
     const requested=new URLSearchParams(location.search).get("next")||"/app/";
-    const safeNext=/^\/(?:app|beheer|uitnodiging)(?:\/|\?|$)/.test(requested)&&!requested.includes("\\")&&!requested.includes("//")?requested:"/app/";
+    const validDestination=value=>{
+      if(typeof value!=="string"||!value||/[\\\u0000-\u001f]/.test(value)||/%(?:2f|5c)/i.test(value))return null;
+      try{
+        const url=new URL(value,appOrigin);
+        return url.origin===appOrigin&&["http:","https:"].includes(url.protocol)&&!url.username&&!url.password&&/^\/(?:app|beheer|uitnodiging)(?:\/|$)/.test(url.pathname)?url:null;
+      }catch(_){return null;}
+    };
+    const requestedUrl=requested.startsWith("/")&&!requested.startsWith("//")?validDestination(requested):null;
+    const safeNext=requestedUrl?requestedUrl.pathname+requestedUrl.search+requestedUrl.hash:"/app/";
     primary.href=appLink(safeNext);
     try{
       const result=await api("/api/auth-methods?next="+encodeURIComponent(safeNext));
-      const url=new URL(result.loginUrl,appOrigin);
-      if(url.origin!==appOrigin||!["http:","https:"].includes(url.protocol))throw new Error("De inlogroute is niet beschikbaar.");
+      const url=validDestination(result.loginUrl);
+      if(result.available===false||!url)throw new Error("De inlogroute is niet beschikbaar.");
       primary.href=url.href;
       const configured=Array.isArray(result.methods)?result.methods:[];
+      const descriptions={onetimepin:"Ontvang een eenmalige code in uw mailbox.",google:"Gebruik uw Google-account.","google-apps":"Gebruik uw Google Workspace-werkaccount.",azureAD:"Gebruik uw Microsoft-werkaccount.",oidc:"Gebruik uw bedrijfsaccount.",saml:"Gebruik uw bedrijfsaccount.",passkeys:"Gebruik uw opgeslagen passkey, bijvoorbeeld met vingerafdruk of pincode."};
+      const seen=new Set();
       configured.forEach(method=>{
-        if(!["onetimepin","google","azureAD","oidc","saml","passkeys"].includes(method.type))return;
-        const link=document.createElement("a");link.className="login-method";link.href=url.href;
+        if(!method||!Object.hasOwn(descriptions,method.type)||typeof method.label!=="string"||!method.label.trim()||/[<>\u0000-\u001f]/.test(method.label))return;
+        const name=method.label.trim().slice(0,64),key=method.type+":"+name;
+        if(seen.has(key))return;seen.add(key);
+        const link=document.createElement("a");link.className="login-method";link.href=url.href;link.setAttribute("aria-label",name);link.dataset.loginMethod=method.type;
         const symbol=document.createElement("span");symbol.className="login-method-icon";symbol.setAttribute("aria-hidden","true");
         if(method.type==="azureAD")symbol.innerHTML='<svg viewBox="0 0 24 24"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M13 1h10v10H13z"/><path fill="#00a4ef" d="M1 13h10v10H1z"/><path fill="#ffb900" d="M13 13h10v10H13z"/></svg>';
-        else if(method.type==="google")symbol.textContent="G";
+        else if(method.type==="google"||method.type==="google-apps")symbol.textContent="G";
         else if(method.type==="passkeys")symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 9-9m-4 4 3 3m-6 0 3 3"/></svg>';
         else symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="m3 8 9 6 9-6"/></svg>';
-        const label=document.createElement("span");label.textContent=method.label;
-        link.append(symbol,label);methods.append(link);
+        const copy=document.createElement("span");copy.className="login-method-copy";
+        const label=document.createElement("span");label.className="login-method-label";label.textContent=name;
+        const description=document.createElement("small");description.id="login-method-help-"+seen.size;description.textContent=descriptions[method.type];link.setAttribute("aria-describedby",description.id);
+        copy.append(label,description);link.append(symbol,copy);methods.append(link);
       });
-      if(configured.length)text("[data-login-copy]","Deze methoden zijn beschikbaar via Cloudflare Access. Kies uw methode op de beveiligde inlogpagina.",panel);
+      if(methods.children.length)text("[data-login-copy]","Kies uw methode op de beveiligde inlogpagina. Gebruik het e-mailadres waarmee u toegang heeft tot CWS.",panel);
+      const emailHelp=$("[data-login-email-help]",panel);
+      if(emailHelp)emailHelp.hidden=!methods.querySelector('[data-login-method="onetimepin"]');
     }catch(_){text("[data-login-copy]","Open de beveiligde inlogpagina en kies daar de beschikbare methode. Uw bedrijfstoegang wordt na het aanmelden gecontroleerd.",panel);}
   }
   setupLogin();

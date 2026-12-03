@@ -74,7 +74,7 @@ test('geldige RS256-appidentiteit gebruikt de vaste trustconfiguratie en accepte
     fetches++;
     return Response.json({ keys:[publicKey] });
   });
-  for (const idp of ['google', 'azureAD', 'onetimepin']) {
+  for (const idp of ['google', 'google-apps', 'azureAD', 'onetimepin', 'passkeys']) {
     const identity = await authenticateRequest(await signedRequest({ idp }), env);
     assert.equal(identity.email, 'admin@example.test');
     assert.equal(identity.source, 'cloudflare-access-jwt');

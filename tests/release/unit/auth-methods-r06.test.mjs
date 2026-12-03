@@ -42,6 +42,14 @@ test('expliciet ingeschakelde OTP en Passkey krijgen hun eigen label en icoon', 
   assert.deepEqual(configuredLoginMethods([{type:'passkeys',enabled:false}]),[]);
 });
 
+test('Google en Google Workspace verschijnen uitsluitend bij afzonderlijke expliciete configuratie', async () => {
+  const methods=[{type:'google',enabled:true},{type:'google-apps',enabled:true},{type:'onetimepin',enabled:true}];
+  const body=await (await onRequestGet({request:request('/uitnodiging/?token=uitnodiging'),env:{...env,CWS_ACCESS_LOGIN_METHODS:JSON.stringify(methods)}})).json();
+  assert.deepEqual(body.methods,[{type:'google',label:'Google',icon:'google'},{type:'google-apps',label:'Google Workspace',icon:'google'},{type:'onetimepin',label:'E-mailcode',icon:'mail'}]);
+  assert.equal(body.loginUrl,origin+'/uitnodiging/?token=uitnodiging');
+  assert.deepEqual(configuredLoginMethods([{type:'google-apps',enabled:false}]),[]);
+});
+
 test('alleen interne app beheer en uitnodigingsroutes zijn inlogbestemmingen', () => {
   assert.equal(loginDestination(request('/app/?company=known'),env),origin+'/app/?company=known');
   assert.equal(loginDestination(request('/uitnodiging/?token=opaque'),env),origin+'/uitnodiging/?token=opaque');

@@ -153,8 +153,14 @@ async function main() {
     const staticFiles = await filesUnder(source, ['assets', 'css', 'js', 'layers']);
     const code = createHash('sha256');
     for (const name of [...staticFiles, 'index.html', '_headers', 'portal/index.html', ...await filesUnder(source, ['functions', 'migrations']), 'scripts/local-pages-server.mjs']) {
-      const hash = await fileHash(path.join(source, name)); code.update(name.split(path.sep).join('/') + '\0' + hash + '\n');
-      if (staticFiles.includes(name) || name === 'index.html') {
+      const relative = name.split(path.sep).join('/');
+      const hash = await fileHash(path.join(source, name)); code.update(relative + '\0' + hash + '\n');
+      // build-static.mjs intentionally excludes the standalone demo assets from the app.
+      // Keep them in the source fingerprint and also verify that they stay out of dist.
+      const demoOnly = relative === 'css/demo.css' || relative.startsWith('js/demo/');
+      if (demoOnly) {
+        if (await lstat(path.join(source, 'dist', name)).then(() => true, error => { if (error.code === 'ENOENT') return false; throw error; })) fail('DEMO_ASSET_IN_APP_DIST');
+      } else if (staticFiles.includes(name) || name === 'index.html') {
         const built = name === 'index.html' ? path.join('app', 'index.html') : name;
         if (await fileHash(path.join(source, 'dist', built)).catch(() => '') !== hash) fail('DIST_DOES_NOT_MATCH_SOURCE');
       }

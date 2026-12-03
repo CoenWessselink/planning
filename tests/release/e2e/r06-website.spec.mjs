@@ -144,10 +144,13 @@ test('R06 login only shows configured methods and uses the native Access destina
   const origin=new URL(baseURL).origin;
   await page.route('**/api/auth-methods?**',route=>json(route,{ok:true,provider:'cloudflare-access',selection:'cloudflare-access',loginUrl:origin+'/app/',methodsConfigured:true,methods:[{type:'onetimepin',label:'E-mailcode',icon:'mail'}]}));
   await page.goto('/inloggen/?next=/app/');
-  await expect(page.locator('.login-method')).toHaveCount(1);await expect(page.locator('.login-method')).toHaveText('E-mailcode');
+  await expect(page.locator('.login-method')).toHaveCount(1);await expect(page.locator('.login-method-label')).toHaveText('E-mailcode');
   await expect(page.locator('.login-method')).toHaveAttribute('href',origin+'/app/');
   await expect(page.locator('[data-login-primary]')).toHaveAttribute('href',origin+'/app/');
   await expect(page.locator('[data-login-panel]')).not.toContainText('Microsoft');await expect(page.locator('[data-login-panel]')).not.toContainText('Google');
+  await page.getByText('Hoe werkt inloggen met e-mail?',{exact:true}).click();
+  await expect(page.locator('[data-login-email-help]')).toContainText('Een apart CWS-wachtwoord is niet nodig.');
+  await expect(page.locator('[data-login-email-help]')).toContainText('de laatst ontvangen code');
   await noOverflow(page);
 });
 
@@ -158,7 +161,7 @@ test('R06 login presents configured OTP and Passkey through the native Access ch
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:1000});
     await page.goto('/inloggen/?next=/app/');
-    await expect(page.locator('.login-method')).toHaveText(['E-mailcode','Passkey']);
+    await expect(page.locator('.login-method-label')).toHaveText(['E-mailcode','Passkey']);
     for(const label of ['E-mailcode','Passkey'])await expect(page.getByRole('link',{name:label,exact:true})).toHaveAttribute('href',origin+'/app/');
     await expect(page.locator('[data-login-copy]')).toContainText('Kies uw methode op de beveiligde inlogpagina.');
     await expect(page.locator('[data-login-panel]')).not.toContainText('Microsoft');
@@ -166,6 +169,35 @@ test('R06 login presents configured OTP and Passkey through the native Access ch
     await noOverflow(page);
     await page.screenshot({path:info.outputPath('login-otp-passkey-'+width+'.png')});
   }
+});
+
+test('login preserves invitation destination for configured Google and email without activating providers',async({page,baseURL})=>{
+  const origin=new URL(baseURL).origin,target='/uitnodiging/?token=uitnodiging&company=bedrijf',requests=[];
+  await page.route('**/api/auth-methods?**',route=>{requests.push(new URL(route.request().url()).searchParams.get('next'));return json(route,{ok:true,available:true,loginUrl:origin+target,methods:[{type:'google',label:'Google'},{type:'google-apps',label:'Google Workspace'},{type:'onetimepin',label:'E-mailcode'}]});});
+  await page.goto('/inloggen/?next='+encodeURIComponent(target));
+  await expect(page.locator('.login-method-label')).toHaveText(['Google','Google Workspace','E-mailcode']);
+  for(const name of ['Google','Google Workspace','E-mailcode'])await expect(page.getByRole('link',{name,exact:true})).toHaveAttribute('href',origin+target);
+  expect(requests).toEqual([target]);
+  await expect(page.locator('[data-login-copy]')).toContainText('het e-mailadres waarmee u toegang heeft');
+});
+
+test('login unavailable metadata keeps a safe app destination and never creates a null login link',async({page,baseURL})=>{
+  const origin=new URL(baseURL).origin;
+  await page.route('**/api/auth-methods?**',route=>json(route,{ok:true,available:false,loginUrl:null,methods:[{type:'google',label:'Google'}]}));
+  await page.goto('/inloggen/?next='+encodeURIComponent('/app/../../unrelated'));
+  await expect(page.locator('[data-login-copy]')).toContainText('Open de beveiligde inlogpagina');
+  await expect(page.locator('[data-login-primary]')).toHaveAttribute('href',origin+'/app/');
+  await expect(page.locator('.login-method')).toHaveCount(0);
+  await expect(page.locator('[data-login-email-help]')).toBeHidden();
+});
+
+test('login malformed provider metadata is ignored without breaking the valid email choice',async({page,baseURL})=>{
+  const origin=new URL(baseURL).origin;
+  await page.route('**/api/auth-methods?**',route=>json(route,{ok:true,available:true,loginUrl:origin+'/app/',methods:[null,{type:'google',label:'<script>'},{type:'invented',label:'Fake'},{type:'onetimepin',label:'E-mailcode'},{type:'onetimepin',label:'E-mailcode'}]}));
+  await page.goto('/inloggen/');
+  await expect(page.locator('.login-method-label')).toHaveText(['E-mailcode']);
+  await expect(page.locator('[data-login-panel]')).not.toContainText('Google');
+  await expect(page.locator('[data-login-email-help]')).toBeVisible();
 });
 
 const plan={id:'annual',name:'Bewaard jaarpakket',interval:'year',paymentType:'oneoff',amountCents:10000,taxRateBps:2100,totalCents:12100,currency:'EUR',seatLimit:6,moduleIds:['*'],enabled:true};

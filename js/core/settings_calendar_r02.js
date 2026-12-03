@@ -68,7 +68,13 @@
       section.append(grid);$("calendarGrid").append(section);
     }
   }
-  $("calendarBack").onclick=()=>window.parent.Router?.loadApp("instellingen");
+  const popup=window.frameElement?.cwsSettingsPopupKey==="kalender";
+  if(popup){
+    $("calendarBack").hidden=true;
+    $("calendarTitle").hidden=true;
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!document.querySelector(".cws-modal-overlay")){event.preventDefault();window.frameElement?.cwsCloseDialog?.();}});
+  }
+  $("calendarBack").onclick=()=>popup?window.frameElement?.cwsCloseDialog?.():window.parent.Router?.loadApp("instellingen");
   $("calendarEmployee").onchange=event=>{selected=event.target.value;render();};
   $("calendarPrev").onclick=()=>{year--;render();};$("calendarNext").onclick=()=>{year++;render();};
   $("calendarReset").onclick=()=>{

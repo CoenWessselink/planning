@@ -1,6 +1,6 @@
 /* R02 screen layout: PDF pages 6, 13–25, 87–89. Existing A3 renderer stays isolated. */
 @media screen {
-  :root { --rowH:34px!important; --headH:64px!important; --gantt-panel-w:520px; --r02-bar-height:18px; --gantt-grid-day:#9AAABA; --gantt-grid-week:#657B91; --gantt-grid-row:#B6C3D0; --gantt-weekend-bg:#E8EDF3; --gantt-nonwork-bg:#D0D7E0; --gantt-dependency:#9D4A45; }
+  :root { --rowH:34px!important; --headH:64px!important; --gantt-panel-w:520px; --r02-bar-height:24px; --gantt-grid-day:#9AAABA; --gantt-grid-week:#657B91; --gantt-grid-row:#B6C3D0; --gantt-weekend-bg:#E8EDF3; --gantt-nonwork-bg:#D0D7E0; --gantt-dependency:#9D4A45; }
   html,html body.r02-gantt:not(.printing) { height:100%; overflow:hidden; background:#F2F5F9!important; }
   html body.r02-gantt:not(.printing) { padding:0 0 8px!important; margin:0!important; color:#142B44!important; font-family:"Open Sans",Arial,sans-serif!important; font-size:12px; }
   html body.r02-gantt:not(.printing) .gantt-shell { height:100%; display:flex; flex-direction:column; border:0!important; border-radius:0!important; background:#F2F5F9!important; box-shadow:none!important; overflow:visible!important; min-height:0; }
@@ -109,8 +109,8 @@
   }
   html body.r02-gantt:not(.printing) #ganttTable tfoot td { border-top:1px solid #D6E4EF!important; }
   html body.r02-gantt:not(.printing) #ganttTable tbody tr.gantt-empty-row td { background:transparent!important; }
-  html body.r02-gantt:not(.printing) .bar { box-sizing:border-box!important; border:0!important; border-radius:2px!important; box-shadow:none!important; height:18px!important; min-height:18px!important; max-height:18px!important; top:8px!important; padding:0 5px!important; font:400 11px "Open Sans",Arial,sans-serif!important; text-shadow:none!important; }
-  html body.r02-gantt:not(.printing) .bar .bar-label { font:400 11px "Open Sans",Arial,sans-serif!important; line-height:18px!important; text-shadow:none!important; max-width:100%!important; }
+  html body.r02-gantt:not(.printing) .bar { box-sizing:border-box!important; border:0!important; border-radius:2px!important; box-shadow:none!important; height:var(--r02-bar-height)!important; min-height:var(--r02-bar-height)!important; max-height:var(--r02-bar-height)!important; top:5px!important; padding:0 5px!important; font:400 11px "Open Sans",Arial,sans-serif!important; text-shadow:none!important; }
+  html body.r02-gantt:not(.printing) .bar .bar-label { font:400 11px "Open Sans",Arial,sans-serif!important; line-height:var(--r02-bar-height)!important; text-shadow:none!important; max-width:100%!important; }
   html body.r02-gantt:not(.printing) .bar.critical { border-top:3px solid #C54F51!important; }
   html body.r02-gantt:not(.printing) .bar-progress { background:#10233838!important; border-right:0!important; }
   html body.r02-gantt:not(.printing) .handle { width:6px!important; min-width:6px!important; background:transparent!important; }
@@ -119,7 +119,7 @@
   html body.r02-gantt:not(.printing) .bar.summary::before { top:9px!important; height:7px!important; border:0!important; background:#455F78!important; border-radius:0!important; }
   html body.r02-gantt:not(.printing) .bar.summary::after { top:9px!important; height:12px!important; border-top:0!important; border-left:2px solid #455F78!important; border-right:2px solid #455F78!important; background:none!important; }
   html body.r02-gantt:not(.printing) .bar.summary .bar-label { top:17px!important; left:4px!important; width:max-content!important; max-width:var(--gantt-label-space,100%)!important; background:none!important; padding:0!important; border:0!important; color:#142B44!important; font:600 11px "Open Sans",Arial,sans-serif!important; line-height:16px!important; height:16px!important; }
-  html body.r02-gantt:not(.printing) .baseline { height:3px!important; bottom:3px!important; background:#ABB9CA!important; opacity:1!important; border-radius:1px; }
+  html body.r02-gantt:not(.printing) .baseline { height:3px!important; bottom:1px!important; background:#ABB9CA!important; opacity:1!important; border-radius:1px; }
   html body.r02-gantt:not(.printing) .bar.milestone { width:12px!important; height:12px!important; min-height:12px!important; max-height:12px!important; top:11px!important; padding:0!important; overflow:visible!important; contain:none!important; background:none!important; border:0!important; }
   .bar.milestone .milestone-diamond { position:absolute; inset:0; background:var(--milestone-color,#B27B20); transform:rotate(45deg); border:1px solid #fff; }
   .bar.milestone.critical .milestone-diamond { border-top:3px solid #C54F51; }
@@ -283,3 +283,10 @@
 html body.r02-gantt:not(.printing) .r07-primary-actions .btn.primary{background:#176be8!important;color:#fff!important;border-color:#176be8!important;font-weight:700!important}
 html body.r02-gantt:not(.printing) .r07-primary-actions .btn.primary:hover{background:#125ac6!important}
 @media(max-width:980px){.r07-primary-actions{order:-1;width:100%}.r07-primary-actions button{flex:1}}
+
+/* Direct management shortcuts stay below the primary blue actions. */
+@media screen {
+  .r12-shortcut-row { flex-wrap:wrap; padding:0 0 7px; border-bottom:1px solid #D6E4EF; }
+  .r12-shortcut-hint { color:#62758B; font-size:11px; margin-left:3px; }
+  @media(max-width:980px) { .r12-shortcut-hint { display:none; } }
+}

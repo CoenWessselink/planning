@@ -141,7 +141,7 @@ test.describe('Gantt task hierarchy — desktop and persisted data', () => {
   test('legacy column preferences keep six real row actions and indentation is reversible without changing leaf work or the project budget', async ({page, request, baseURL}, testInfo) => {
     const frame = await open(page, {legacyColumns: true});
     const before = await model(frame), beforeBudget = await budget(page), work = originalWork(before);
-    expect(await frame.locator('#ganttHead th').evaluateAll(nodes => nodes.map(node => node.dataset.col))).toEqual(['name', 'rowno', 'department', 'start', 'end', 'hours', 'actions']);
+    expect(await frame.locator('#ganttHead th').evaluateAll(nodes => nodes.map(node => node.dataset.col))).toEqual(['actions', 'name', 'rowno', 'department', 'start', 'end', 'hours']);
     expect(await row(frame, 'B').locator('[data-hierarchy-row] [data-action]').evaluateAll(nodes => nodes.map(node => node.dataset.action))).toEqual(ACTIONS);
     for (const operation of ACTIONS) await expect(action(frame, 'B', operation)).toBeVisible();
     await expect(action(frame, 'A', 'indent')).toBeDisabled();
@@ -213,8 +213,8 @@ test.describe('Gantt task hierarchy — desktop and persisted data', () => {
     expect(Math.abs(layout.head.right - layout.actions.right)).toBeLessThan(1);
     expect(layout.head.left).toBeGreaterThanOrEqual(0);
     expect(layout.head.right).toBeLessThanOrEqual(layout.viewport + 1);
-    expect(layout.hours.right).toBeLessThanOrEqual(layout.actions.left + 1);
-    expect(layout.end.right).toBeLessThanOrEqual(layout.actions.left + 1);
+    expect(layout.hours.left).toBeGreaterThanOrEqual(layout.actions.right - 1);
+    expect(layout.end.left).toBeGreaterThanOrEqual(layout.actions.right - 1);
     for (const button of layout.buttons) {
       expect(button.left).toBeGreaterThanOrEqual(layout.actions.left);
       expect(button.right).toBeLessThanOrEqual(layout.actions.right + 1);
@@ -355,9 +355,9 @@ test.describe('Gantt task hierarchy — desktop and persisted data', () => {
       const box=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};};
       return {head:box('#ganttHead [data-col="actions"]'),actions:box('#tableRows tr[data-id="B"] [data-col="actions"]'),hours:box('#tableRows tr[data-id="B"] [data-col="hours"]'),pane:box('.table-pane'),overflow:document.querySelector('.table-pane').scrollWidth-document.querySelector('.table-pane').clientWidth};
     });
-    let g=await geometry();expect(g.overflow).toBeGreaterThan(0);expect(Math.abs(g.head.left-g.actions.left)).toBeLessThan(1);expect(g.head.right).toBeLessThanOrEqual(g.pane.right+1);
+    let g=await geometry();expect(g.overflow).toBeGreaterThan(0);expect(Math.abs(g.head.left-g.actions.left)).toBeLessThan(1);expect(g.head.left).toBeCloseTo(g.pane.left,0);
     await pane.evaluate(el=>{el.scrollLeft=el.scrollWidth-el.clientWidth;});
-    g=await geometry();expect(Math.abs(g.head.left-g.actions.left)).toBeLessThan(1);expect(g.hours.right).toBeLessThanOrEqual(g.actions.left+1);expect(g.hours.left).toBeGreaterThanOrEqual(g.pane.left-1);
+    g=await geometry();expect(Math.abs(g.head.left-g.actions.left)).toBeLessThan(1);expect(g.actions.left).toBeCloseTo(g.pane.left,0);expect(g.hours.left).toBeGreaterThanOrEqual(g.actions.right-1);expect(g.hours.right).toBeLessThanOrEqual(g.pane.right+1);
     await expect(action(frame,'B','indent')).toBeVisible();await action(frame,'B','indent').click();
     expect(phaseFor(await model(frame))?.type).toBe('summary');expect(originalWork(await model(frame))).toEqual(originalWork(before));
     await page.screenshot({path:testInfo.outputPath('hierarchy-narrow-pane.png')});

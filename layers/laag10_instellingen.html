@@ -50,6 +50,15 @@
   .tpl-dept-select{width:100%;height:34px;border:1px solid #d7dee8;border-radius:10px;background:#fff;padding:0 8px;}
   .tpl-resource-input{width:100%;height:34px;border:1px solid #d7dee8;border-radius:10px;background:#fff;padding:0 8px;font-size:11px;}
 </style>
+<style id="cws-settings-popup-layout">
+  body.settings-popup{padding:0!important;margin:0!important;overflow:hidden!important}
+  body.settings-popup>.panel{display:none!important}
+  .cws-settings-popup-primary{position:fixed!important;inset:0!important;background:transparent!important;padding:0!important;align-items:stretch!important;backdrop-filter:none!important}
+  .cws-settings-popup-primary>.modal,.cws-settings-popup-primary>.cws-modal{width:100%!important;max-width:100%!important;height:100dvh!important;max-height:100dvh!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
+  .cws-settings-popup-primary>:is(.modal,.cws-modal)>:is(.modal-head,.cws-modal-hdr,.cws-modal-ftr){display:none!important}
+  .cws-settings-popup-primary>:is(.modal,.cws-modal)>:is(.modal-body,.cws-modal-body){max-height:100dvh!important;min-height:0;flex:1;padding:12px 0!important;overflow:auto!important}
+  @media(max-width:767px){body.settings-popup #tplBackdrop .modal-body.tpl-modal-body{grid-template-columns:1fr!important}body.settings-popup #tplBackdrop .template-table-wrap{max-height:50dvh!important}}
+</style>
 <link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
 <script src="../js/core/company_frame.js?v=20261202-r11a"></script>
 </head>
@@ -1601,7 +1610,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       if(moduleId==="werknemers") extraButtons.push({ label:"Werkweek & kalender", act:"openWorkweek", primary:true });
       if(moduleId==="bedrijf") extraButtons.push({ label:"Logo uploaden", act:"openLogo", primary:true });
       if(moduleId==="statussen") extraButtons.push({label:"Standaard projectstatussen",act:"projectStatuses",primary:true});
-      UI.openTableManager({
+      return UI.openTableManager({
         title: t.title,
         subtitle: moduleId==="afdelingen" ? "Beheer actieve afdelingen. Verwijderen behoudt bestaande planning en uren." : moduleId==="rollen" ? "Beschrijvende rollenafspraken. Beheer echte accounttoegang bij Gebruikers en toegangsrechten." : moduleId==="beveiliging" ? "Registratie van beveiligingsafspraken; aanmelden en tweestapsverificatie worden beheerd door de aanmeldprovider." : moduleId==="integraties" ? "Koppelingsgegevens registreren. Een endpoint invullen activeert nog geen externe verbinding." : moduleId==="kalender" ? "Vaste datumregels. Expliciete uitzonderingen in de bedrijfskalender gaan voor deze tabel." : "Instellingen – Standaard tabellen",
         tableKey: t.tableKey,
@@ -1661,13 +1670,39 @@ let editCtx = { mode:"new", sec:"", id:"" };
     // Auto-open a module when requested (used by dedicated screens)
     try{
       const st = CWS.getState();
-      const k = st.ui && st.ui.settingsAutoOpen;
+      const k = !window.frameElement?.cwsSettingsPopupKey && st.ui && st.ui.settingsAutoOpen;
       if(k){
         CWS.setUi(s=>{delete s.settingsAutoOpen;});
         openModule(k);
       }
     }catch(e){}
   }
+
+  // The Gantt shortcut hosts this exact editor in a dialog. No cloned table,
+  // navigation state, data import or write is needed to open it.
+  window.CWS_Settings = window.CWS_Settings || {};
+  window.CWS_Settings.openPopup = function(moduleId){
+    if(!["afdelingen","taken"].includes(moduleId) || window.frameElement?.cwsSettingsPopupKey!==moduleId || !CWS.hasPermission("admin_settings")) return false;
+    document.body.classList.add("settings-popup");
+    const dialog=openModule(moduleId);
+    const primary=moduleId==="taken"?document.getElementById("tplBackdrop"):dialog?.overlay;
+    if(!primary)return false;
+    primary.classList.add("cws-settings-popup-primary");
+    const closeHost=()=>window.frameElement?.cwsCloseDialog?.();
+    const observer=new MutationObserver(()=>{if(!primary.isConnected || (moduleId==="taken"&&!primary.classList.contains("show"))){observer.disconnect();closeHost();}});
+    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
+    window.addEventListener("pagehide",()=>observer.disconnect(),{once:true});
+    document.addEventListener("keydown",event=>{
+      if(event.key!=="Escape")return;
+      // Each existing editor registers its own window handler. Handle the
+      // topmost child first so Escape never closes its underlying table too.
+      const nested=[...document.querySelectorAll(".cws-modal-overlay:not(.cws-settings-popup-primary),.modal-backdrop.show:not(.cws-settings-popup-primary)")].at(-1);
+      event.preventDefault();event.stopImmediatePropagation();
+      if(nested)nested.querySelector(".cws-modal-hdr button[aria-label='Sluiten'],.modal-head .close")?.click();
+      else closeHost();
+    });
+    return true;
+  };
 
   function showSettingsView(view){
     const tables=view==="tables";

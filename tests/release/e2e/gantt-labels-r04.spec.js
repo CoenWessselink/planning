@@ -44,7 +44,7 @@ function assertReadable(result){
   for(const label of outside){expect(label.background).toBe('rgba(0, 0, 0, 0)');expect(label.shadow).toBe('none');expect(label.textShadow).toBe('none');expect(label.opacity).toBe(1);expect(label.fontSize).toBeGreaterThanOrEqual(11);expect(label.fontWeight).toBeGreaterThanOrEqual(600);expect(contrast(label.color,result.darkBand)).toBeGreaterThanOrEqual(4.5);expect(label.left).toBeGreaterThanOrEqual(-.1);expect(label.right).toBeLessThanOrEqual(result.chartWidth+.1);}
   expect(result.collisions).toEqual([]);expect(result.routes).toHaveLength(5);expect(result.routes.every(route=>route.path&&!route.unroutable)).toBe(true);
   expect(new Set(result.routes.map(route=>route.type))).toEqual(new Set(['FS','SS','FF','SF']));
-  result.rowHeights.forEach(height=>expect(height).toBeCloseTo(34,0));result.barHeights.forEach(height=>expect(height).toBeCloseTo(18,0));
+  result.rowHeights.forEach(height=>expect(height).toBeCloseTo(34,0));result.barHeights.forEach(height=>expect(height).toBeCloseTo(24,0));
 }
 test.use({viewport:{width:1440,height:1000}});
 

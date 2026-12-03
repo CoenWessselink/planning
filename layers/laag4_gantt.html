@@ -1467,16 +1467,17 @@
     }
   </style>
   <link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
-  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261202-r11a">
+  <link rel="stylesheet" href="../css/gantt-r02.css?v=20261203-gantt-controls">
   <script src="../js/core/gantt-r02-engine.js?v=20261202-hierarchy1"></script>
   <script src="../js/core/gantt-hierarchy.js?v=20261202-hierarchy1"></script>
 <script src="../js/core/company_frame.js?v=20261202-r11a"></script>
+<script src="../js/core/planning-settings-dialog.js?v=20261203-gantt-controls"></script>
   <style id="cws-hierarchy-controls">
-    body.r02-gantt .row-actions{display:flex;flex-wrap:nowrap;gap:3px;align-items:center;justify-content:center;min-width:183px}
-    body.r02-gantt .row-actions .iconbtn{flex:0 0 28px;width:28px;height:28px;padding:0;font-size:16px;border-radius:6px;touch-action:manipulation}
+    body.r02-gantt .row-actions{display:flex;flex-wrap:nowrap;gap:2px;align-items:center;justify-content:flex-start;min-width:142px}
+    body.r02-gantt .row-actions .iconbtn{flex:0 0 22px;width:22px;height:24px;padding:0;font-size:13px;border-radius:4px;touch-action:manipulation}
     body.r02-gantt .row-actions .iconbtn:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
-    html body.r02-gantt:not(.printing) #ganttTable tbody td[data-col="actions"]{position:sticky!important;right:0!important;left:auto!important;z-index:5;background:#fff;box-shadow:-1px 0 0 #e2e8f0}
-    html body.r02-gantt:not(.printing) #ganttTable thead th[data-col="actions"]{position:sticky!important;right:0!important;left:auto!important;z-index:95!important;box-shadow:-1px 0 0 #d6e4ef}
+    html body.r02-gantt:not(.printing) #ganttTable tbody td[data-col="actions"]{position:sticky!important;left:0!important;right:auto!important;z-index:5;background:#fff;box-shadow:1px 0 0 #e2e8f0}
+    html body.r02-gantt:not(.printing) #ganttTable thead th[data-col="actions"]{position:sticky!important;left:0!important;right:auto!important;z-index:95!important;box-shadow:1px 0 0 #d6e4ef}
     body.r02-gantt .gantt-table tr.summary td{background:#f1f5f9}
     body.r02-gantt .gantt-table tr.selected td[data-col="actions"],body.r02-gantt .gantt-table tr.multi-selected td[data-col="actions"]{background:#eaf3ff}
     body.r02-gantt .mobile-gantt-card .row-actions{justify-content:flex-start;padding:8px 0 2px 0;gap:6px}
@@ -1517,11 +1518,18 @@
         <div class="r02-segments"><button class="btn" data-zoom="day">Dag</button><button class="btn active" data-zoom="week">Week</button><button class="btn" data-zoom="month">Maand</button></div>
         <span class="r02-spacer"></span><div class="r07-primary-actions"><button class="btn primary" id="generateBtn">Genereer fasen</button><button class="btn primary" id="printBtn">Print</button><button class="btn primary" id="saveRevisionBtn">Revisie opslaan</button></div><button class="btn primary" id="addPhaseBtn">+ Fase</button><button class="btn primary" id="addTaskBtn">+ Taak</button>
       </div>
+      <div class="r02-toolbar-row r12-shortcut-row" role="group" aria-label="Planning beheren">
+        <button class="btn" id="departmentsBtn" data-settings-popup="afdelingen" aria-haspopup="dialog">Afdelingen</button>
+        <button class="btn" id="standardTasksBtn" data-settings-popup="taken" aria-haspopup="dialog">Standaard taken</button>
+        <button class="btn" id="revisionsBtn" aria-haspopup="dialog">Revisies</button>
+        <button class="btn" id="nonWorkingDaysBtn" data-settings-popup="kalender" aria-haspopup="dialog">Niet werkbare dagen</button>
+        <span class="r12-shortcut-hint">Beheer direct vanuit de planning</span>
+      </div>
       <div class="r02-toolbar-row">
         <details class="r02-menu"><summary class="btn">Taken &amp; fasen</summary><div class="r02-menu-panel"><label>Template<select class="select" id="templateSel"><option value="">Standaard</option></select></label><button class="btn" data-trigger="generateBtn">Genereer fasen / taken</button><button class="btn" data-trigger="addPhaseBtn">Nieuwe fase</button><button class="btn" data-trigger="addTaskBtn">Nieuwe taak</button><button class="btn" id="r02Milestone">Nieuwe mijlpaal</button><button class="btn" id="outdentBtn" data-hierarchy-selection="outdent">← Uitspringen</button><button class="btn" id="indentBtn" data-hierarchy-selection="indent">→ Inspringen</button><button class="btn" id="moveUpBtn" data-hierarchy-selection="up">↑ Omhoog</button><button class="btn" id="moveDownBtn" data-hierarchy-selection="down">↓ Omlaag</button><button class="btn" id="copySelectionBtn" data-hierarchy-selection="duplicate">Selectie kopiëren</button></div></details>
         <details class="r02-menu"><summary class="btn">Planning</summary><div class="r02-menu-panel"><button class="btn" id="recalcBtn">Herbereken planning</button><button class="btn" data-trigger="depsBtn">Afhankelijkheden aan / uit</button><button class="btn" data-trigger="criticalBtn">Kritiek pad aan / uit</button><button class="btn" data-trigger="baselineBtn">Baseline aan / uit</button><button class="btn" id="setBaselineBtn">Baseline = actueel</button><button class="btn" data-trigger="undoBtn">Ongedaan maken</button><button class="btn" data-trigger="redoBtn">Opnieuw</button></div></details>
         <details class="r02-menu"><summary class="btn">Weergave</summary><div class="r02-menu-panel"><button class="btn" data-trigger="columnsBtn">Tabelkolommen (16 velden)</button><button class="btn" data-trigger="labelsBtn">Tekst vóór / in / achter balk</button><button class="btn" data-trigger="todayBtn">Vandaag tonen</button><button class="btn" id="r02ExpandAll">Alle fasen uitklappen</button><button class="btn" id="r02CollapseAll">Alle fasen inklappen</button></div></details>
-        <details class="r02-menu"><summary class="btn">Revisies</summary><div class="r02-menu-panel"><button class="btn" data-trigger="saveRevisionBtn">Opslaan als revisie</button><button class="btn" id="revisionsBtn">Revisies openen / bekijken</button><button class="btn" data-trigger="printBtn">Geselecteerde versie printen</button><button class="btn" data-trigger="liveBtn">Terug naar live planning</button></div></details>
+        <details class="r02-menu"><summary class="btn">Revisies</summary><div class="r02-menu-panel"><button class="btn" data-trigger="saveRevisionBtn">Opslaan als revisie</button><button class="btn" data-trigger="revisionsBtn">Revisies openen / bekijken</button><button class="btn" data-trigger="printBtn">Geselecteerde versie printen</button><button class="btn" data-trigger="liveBtn">Terug naar live planning</button></div></details>
         <details class="r02-menu"><summary class="btn">Uitvoer</summary><div class="r02-menu-panel"><button class="btn" id="exportBtn">CSV: alle live modelrijen</button><button class="btn" id="r02ExportVisible">CSV: zichtbare filterset</button><button class="btn" id="r02ExportSelection">CSV: geselecteerde regels</button><button class="btn" id="r02ExportRevision">CSV: geselecteerde revisie</button><button class="btn" data-trigger="printBtn">Gantt print / PDF</button></div></details>
         <button class="btn" id="undoBtn">↶ Ongedaan</button><button class="btn" id="redoBtn">Opnieuw ↷</button><span id="r02RevisionState">Live planning</span><button class="btn hidden" id="liveBtn">Terug naar live</button>
       </div>
@@ -1646,6 +1654,7 @@ var CWS = window.CWS;</script>
     const COL_KEY = "cws.gantt.visibleColumns.v20";
     const COL_ORDER_KEY = "cws.gantt.columnOrder.v28";
     const ALL_COLUMNS = [
+      {id:"actions",label:"Acties",min:158,control:"actions"},
       {id:"rowno",label:"Nr.",min:42,control:"text"},
       {id:"id",label:"ID",min:72,control:"text"},
       {id:"name",label:"Taak / fase",min:118,control:"task"},
@@ -1660,11 +1669,10 @@ var CWS = window.CWS;</script>
       {id:"department",label:"Afdeling",min:78,control:"select"},
       {id:"resource",label:"Resource",min:70,control:"select"},
       {id:"color",label:"Kleur",min:126,control:"select"},
-      {id:"locked",label:"Lock",min:46,control:"checkbox"},
-      {id:"actions",label:"Acties",min:201,control:"actions"}
+      {id:"locked",label:"Lock",min:46,control:"checkbox"}
     ];
-    const DEFAULT_COLS = ["rowno","name","start","end","hours","actions"];
-    const BASIC_COLS = ["rowno","id","name","start","end","duration","hours","predecessor","actions"];
+    const DEFAULT_COLS = ["actions","rowno","name","start","end","hours"];
+    const BASIC_COLS = ["actions","rowno","id","name","start","end","duration","hours","predecessor"];
     const LABEL_KEY = "cws.gantt.barLabels.v25";
     const LABEL_POSITIONS = [
       {id:"before", label:"Voor taakbalk", note:"Zwarte tekst links van de balk"},
@@ -1724,12 +1732,12 @@ var CWS = window.CWS;</script>
           const allowed=new Set(ALL_COLUMNS.map(c=>c.id));
           const clean=raw.filter(id=>allowed.has(id));
           ALL_COLUMNS.forEach(c=>{ if(!clean.includes(c.id)) clean.push(c.id); });
-          return clean.filter(id=>id!=="actions").concat("actions");
+          return ["actions",...clean.filter(id=>id!=="actions")];
         }
       }catch(e){}
       return ALL_COLUMNS.map(c=>c.id);
     }
-    function saveColumnOrder(ids){ const order=ids.filter(id=>id!=="actions").concat("actions");try{ localStorage.setItem(COL_ORDER_KEY, JSON.stringify(order)); }catch(e){} }
+    function saveColumnOrder(ids){ const order=["actions",...ids.filter(id=>id!=="actions")];try{ localStorage.setItem(COL_ORDER_KEY, JSON.stringify(order)); }catch(e){} }
     function visibleColumns(){ const set=loadVisibleCols(); const order=loadColumnOrder(); const byId=new Map(ALL_COLUMNS.map(c=>[c.id,c])); return order.map(id=>byId.get(id)).filter(c=>c&&set.has(c.id)); }
     function textForCol(col,row,sc){
       const d=taskDurationForInteraction(row,sc);
@@ -1844,7 +1852,7 @@ var CWS = window.CWS;</script>
     function columnWidths(cols, rows){
       if(cols.length===DEFAULT_COLS.length&&DEFAULT_COLS.every(id=>cols.some(c=>c.id===id))){
         const panel=ganttPanelWidth();
-        const sizes={rowno:58,name:Math.max(135,panel-499),start:90,end:90,hours:60,actions:201};
+        const sizes={rowno:52,name:Math.max(135,panel-450),start:90,end:90,hours:60,actions:158};
         return cols.map(col=>sizes[col.id]);
       }
       return cols.map(col=>{
@@ -2788,9 +2796,10 @@ var CWS = window.CWS;</script>
       if(total<=0) total=rowCount*fallback;
       return { fallback, heights, centers, totalHeight:total };
     }
+    function screenTaskBarHeight(){ return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--r02-bar-height")) || 24; }
     function syncGanttRowHeights(rowCount){
       if(UI.printMode) return measureGanttRowMetrics(rowCount);
-      const fallback=baseGanttRowHeight();
+      const fallback=baseGanttRowHeight(),taskBarHeight=screenTaskBarHeight();
       const tableRows=$$("#tableRows tr");
       const lanes=$$("#lanes .lane");
       let total=0;
@@ -2808,7 +2817,7 @@ var CWS = window.CWS;</script>
         lane.style.setProperty("max-height", `${height}px`, "important");
         const taskBar=lane.querySelector(".bar.bar-continuous-task");
         if(taskBar){
-          const barH=18;
+          const barH=taskBarHeight;
           const barTop=Math.max(2, Math.round((height-barH)/2));
           taskBar.style.setProperty("top", `${barTop}px`, "important");
           taskBar.style.setProperty("height", `${barH}px`, "important");
@@ -2817,7 +2826,7 @@ var CWS = window.CWS;</script>
           taskBar.style.setProperty("line-height", `${barH}px`, "important");
           taskBar.querySelector(".bar-label")?.style.setProperty("line-height", `${barH}px`, "important");
           const feedbackDot=taskBar.querySelector(".bar-feedback-dot");
-          if(feedbackDot) feedbackDot.style.setProperty("top", `${Math.max(3, Math.round((height-14)/2))}px`, "important");
+          if(feedbackDot) feedbackDot.style.setProperty("top", `${Math.max(3, Math.round((barH-14)/2))}px`, "important");
         }
         const summaryBar=lane.querySelector(".bar.summary");
         if(summaryBar){
@@ -3307,7 +3316,7 @@ var CWS = window.CWS;</script>
       render();
       setTimeout(()=>openEdit(id),80);
     }
-    function updateButtons(){ $$('[data-zoom]').forEach(b=>b.classList.toggle('active',b.dataset.zoom===UI.zoom)); $$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===UI.view)); $('#depsBtn').classList.toggle('active',UI.showDeps);$('#depsBtn').setAttribute('aria-pressed',String(UI.showDeps)); $('#criticalBtn').classList.toggle('active',UI.showCritical);$('#criticalBtn').setAttribute('aria-pressed',String(UI.showCritical)); $('#baselineBtn').classList.toggle('active',UI.showBaseline);$('#baselineBtn').setAttribute('aria-pressed',String(UI.showBaseline)); $('#undoBtn').disabled=!!UI.revisionId||!canEditPlanning()||!(CWS?.canUndo?.({projectId:currentProjectId()})); $('#redoBtn').disabled=!!UI.revisionId||!canEditPlanning()||!(CWS?.canRedo?.({projectId:currentProjectId()})); ['generateBtn','templateSel','addPhaseBtn','addTaskBtn','mobileAddTask','r02Milestone','recalcBtn','setBaselineBtn','indentBtn','outdentBtn','saveRevisionBtn'].forEach(id=>{ const el=$('#'+id); if(el) el.disabled=!currentProjectId()||!!UI.revisionId||!canEditPlanning(); }); document.querySelectorAll("[data-trigger]").forEach(button=>button.disabled=!!document.getElementById(button.dataset.trigger)?.disabled); const live=$('#liveBtn'); if(live) live.classList.toggle('hidden',!UI.revisionId); updateBulkUi(); }
+    function updateButtons(){ $$('[data-zoom]').forEach(b=>b.classList.toggle('active',b.dataset.zoom===UI.zoom)); $$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===UI.view)); $('#depsBtn').classList.toggle('active',UI.showDeps);$('#depsBtn').setAttribute('aria-pressed',String(UI.showDeps)); $('#criticalBtn').classList.toggle('active',UI.showCritical);$('#criticalBtn').setAttribute('aria-pressed',String(UI.showCritical)); $('#baselineBtn').classList.toggle('active',UI.showBaseline);$('#baselineBtn').setAttribute('aria-pressed',String(UI.showBaseline)); $('#undoBtn').disabled=!!UI.revisionId||!canEditPlanning()||!(CWS?.canUndo?.({projectId:currentProjectId()})); $('#redoBtn').disabled=!!UI.revisionId||!canEditPlanning()||!(CWS?.canRedo?.({projectId:currentProjectId()})); ['generateBtn','templateSel','addPhaseBtn','addTaskBtn','mobileAddTask','r02Milestone','recalcBtn','setBaselineBtn','indentBtn','outdentBtn','saveRevisionBtn'].forEach(id=>{ const el=$('#'+id); if(el) el.disabled=!currentProjectId()||!!UI.revisionId||!canEditPlanning(); }); document.querySelectorAll("[data-trigger]").forEach(button=>button.disabled=!!document.getElementById(button.dataset.trigger)?.disabled); document.querySelectorAll("[data-settings-popup]").forEach(button=>{button.disabled=!CWS?.hasPermission?.("admin_settings");button.title=button.disabled?"Alleen een beheerder kan deze instellingen wijzigen.":"";}); const live=$('#liveBtn'); if(live) live.classList.toggle('hidden',!UI.revisionId); updateBulkUi(); }
     function updateRow(model,rowId,patch){ if(!assertLiveMode()) return; const row=model.rows.find(r=>r.id===rowId); if(!row) return; Object.assign(row,patch); saveModel(currentProjectId(),model); render(); }
     function saveModelNoRender(pid, model, msg="Opgeslagen"){ saveModel(pid,model,msg); }
     function scheduleRenderAfterInput(delay=220){ clearTimeout(UI.inputRenderTimer); UI.inputRenderTimer=setTimeout(()=>render(),delay); }
@@ -3743,7 +3752,7 @@ var CWS = window.CWS;</script>
     function drawDeps(model,rows,range,rowMetrics=null){
       const svg=$("#depSvg");svg.innerHTML="";UI._dependencyRoutes=[];UI._drawDependencyPreview=null;
       if(!UI.showDeps||!window.CWS_GanttDependencyRouting?.route)return;
-      const metrics=rowMetrics||measureGanttRowMetrics(rows.length+1),width=range.days*pxPerDay();
+      const metrics=rowMetrics||measureGanttRowMetrics(rows.length+1),width=range.days*pxPerDay(),taskBarHeight=screenTaskBarHeight();
       svg.setAttribute("width",width);svg.setAttribute("height",metrics.totalHeight);
       svg.setAttribute("viewBox",`0 0 ${width} ${metrics.totalHeight}`);
       svg.style.setProperty("width",`${width}px`,"important");svg.style.setProperty("height",`${metrics.totalHeight}px`,"important");
@@ -3753,7 +3762,7 @@ var CWS = window.CWS;</script>
         const rowCenter=metrics.centers[index]??index*metrics.fallback+metrics.fallback/2;
         const centerY=row.type==='summary'?rowCenter-(metrics.heights[index]||metrics.fallback)/2+12.5:rowCenter;
         const left=row.milestone?xFor(schedule.start,range)+pxPerDay()/2-6:geom.left;
-        const height=row.milestone?12:row.type==='summary'?7:18;
+        const height=row.milestone?12:row.type==='summary'?7:taskBarHeight;
         return {id:String(row.id),left,right:left+(row.milestone?12:geom.width),top:centerY-height/2,bottom:centerY+height/2,centerY};
       };
       const nodes=rows.map(({row,sc},index)=>nodeFor(row,UI.drag?.rowId===row.id&&UI.drag.previewSchedule?UI.drag.previewSchedule:sc,index)).filter(Boolean);
@@ -4316,6 +4325,10 @@ var CWS = window.CWS;</script>
     }
     function bindR02(){
       window.addEventListener("pagehide",saveR02Preferences);
+      document.querySelectorAll("[data-settings-popup]").forEach(button=>button.addEventListener("click",()=>{
+        saveR02Preferences();
+        window.CWSPlanningSettingsDialog.open(button.dataset.settingsPopup,{onClose:()=>{render();button.focus();}});
+      }));
       window.addEventListener("keydown",event=>{const action={ArrowLeft:"outdent",ArrowRight:"indent",ArrowUp:"up",ArrowDown:"down"}[event.key];if(action&&event.altKey&&event.shiftKey&&!event.target.closest("input,textarea,select,[contenteditable=true]")){event.preventDefault();runHierarchy(action);}});
       $("#mobileGanttList").addEventListener("click",event=>{
         const actionButton=event.target.closest("[data-hierarchy-row] [data-action]");
