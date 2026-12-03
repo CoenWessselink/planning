@@ -74,6 +74,23 @@ export function reviewBillingCatalog(data, { mode, checkoutAvailable, appOrigin 
   return { mode: data.mode, checkoutAvailable: data.checkoutAvailable, testMode: data.testMode, planCount: data.plans.length };
 }
 
+export function reviewAuthMethods(data, { production, appOrigin, expectedPath }) {
+  assert.equal(typeof production, 'boolean', 'De vrijgaveomgeving moet expliciet zijn.');
+  assert.equal(data.ok, true); assert.equal(data.available, true);
+  assert.equal(data.provider, 'cloudflare-access'); assert.equal(data.selection, 'cloudflare-access');
+  assert.equal(data.loginUrl, appOrigin + expectedPath, 'Loginbestemming wijkt af van de vertrouwde app.');
+  assert.ok(Array.isArray(data.methods));
+  assert.deepEqual(data.methods.map(method => method.type), production ? ['onetimepin', 'passkeys', 'google'] : [], 'Productie verwacht de vrijgegeven OTP-, Passkey- en Google-methoden; preview blijft leeg.');
+  assert.equal(data.methodsConfigured, production);
+  assert.deepEqual(Object.keys(data).sort(), ['ok', 'provider', 'selection', 'loginUrl', 'methods', 'methodsConfigured', 'available'].sort(), 'Onverwachte velden in het openbare auth-contract.');
+  for (const method of data.methods) {
+    assert.deepEqual(Object.keys(method).sort(), ['type', 'label', 'icon'].sort(), 'Niet-openbare providermetadata aangetroffen.');
+    assert.equal(method.icon, { onetimepin: 'mail', passkeys: 'key', google: 'google' }[method.type], 'Inlogicoon past niet bij de methode.');
+    assert.ok(typeof method.label === 'string' && method.label.length > 0 && method.label.length <= 64 && !/[<>\u0000-\u001f]/.test(method.label));
+  }
+  return { safeDestination: true, methods: data.methods.map(method => method.type) };
+}
+
 function decodeEntities(value) {
   return String(value).replace(/&(?:amp|quot|apos|lt|gt|#39|#\d+|#x[0-9a-f]+);/gi, entity => {
     const named = { '&amp;': '&', '&quot;': '"', '&apos;': "'", '&lt;': '<', '&gt;': '>', '&#39;': "'" };
@@ -151,7 +168,7 @@ Vertrouwde eigen domeinen: website/public-origin cws-planning.nl of
 www.cws-planning.nl; app-origin uitsluitend app.cws-planning.nl (altijd HTTPS).
 Defaults komen uit scripts/build-release.mjs. --website verandert alleen het
 HTTP-doel; canonicals en appbestemming volgen de gekozen releaseomgeving tenzij
-expliciet overschreven. Productie verwacht OTP + Passkeys; preview verwacht geen
+expliciet overschreven. Productie verwacht OTP + Passkeys + Google; preview verwacht geen
 gepubliceerde loginmethoden. De betaalcontrole blijft standaard disabled; een
 test- of livecontrole vereist expliciete verwachtingen en schakelt niets in.
 Geen login, cookies, bypass,
@@ -268,19 +285,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   ]) check('auth-methods:' + next, '/api/auth-methods?next=' + encodeURIComponent(next), async () => {
     const url = new URL('/api/auth-methods', website); url.searchParams.set('next', next);
     const data = parseJson(await request(url, { headers: { Accept: 'application/json' }, maxBytes: 32_000 }));
-    assert.equal(data.ok, true); assert.equal(data.available, true);
-    assert.equal(data.provider, 'cloudflare-access'); assert.equal(data.selection, 'cloudflare-access');
-    assert.equal(data.loginUrl, appOrigin + expectedPath, 'Loginbestemming wijkt af van de vertrouwde app.');
-    assert.ok(Array.isArray(data.methods));
-    assert.deepEqual(data.methods.map(method => method.type), production ? ['onetimepin', 'passkeys'] : [], 'Productie verwacht de vrijgegeven OTP- en Passkey-methoden; preview blijft leeg.');
-    assert.equal(data.methodsConfigured, production);
-    assert.deepEqual(Object.keys(data).sort(), ['ok', 'provider', 'selection', 'loginUrl', 'methods', 'methodsConfigured', 'available'].sort(), 'Onverwachte velden in het openbare auth-contract.');
-    for (const method of data.methods) {
-      assert.deepEqual(Object.keys(method).sort(), ['type', 'label', 'icon'].sort(), 'Niet-openbare providermetadata aangetroffen.');
-      assert.equal(method.icon, { onetimepin: 'mail', passkeys: 'key' }[method.type], 'Inlogicoon past niet bij de methode.');
-      assert.ok(typeof method.label === 'string' && method.label.length > 0 && method.label.length <= 64 && !/[<>\u0000-\u001f]/.test(method.label));
-    }
-    return { safeDestination: true, methods: data.methods.map(method => method.type) };
+    return reviewAuthMethods(data, { production, appOrigin, expectedPath });
   });
   check('catalog-checkout-' + (expectedBilling.checkoutAvailable ? 'enabled' : 'disabled'), '/api/billing/catalog', async () => {
     const data = parseJson(await request(new URL('/api/billing/catalog', website), { headers: { Accept: 'application/json' }, maxBytes: 128_000 }));

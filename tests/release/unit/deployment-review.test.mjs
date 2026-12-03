@@ -1,13 +1,50 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseArgs, reviewBillingCatalog, trustedOrigin } from '../../../scripts/review-deployment.mjs';
+import { parseArgs, reviewAuthMethods, reviewBillingCatalog, trustedOrigin } from '../../../scripts/review-deployment.mjs';
 import { ENVIRONMENTS } from '../../../scripts/build-release.mjs';
+import { onRequestGet as getAuthMethods } from '../../../functions/api/auth-methods.js';
 import { catalog } from '../../../functions/api/_billing.js';
 import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
 
 const baseArgs = ['--environment=production', '--output=fixture-review.json'];
 const appOrigin = 'https://app.cws-planning.nl';
 const expected = args => ({ mode: args['expected-billing-mode'], checkoutAvailable: args['expected-checkout'] === 'enabled', appOrigin });
+const productionMethods = [{type:'onetimepin',enabled:true},{type:'passkeys',enabled:true},{type:'google',enabled:true}];
+async function authMethods(methods) {
+  const response = await getAuthMethods({
+    request:new Request('https://www.cws-planning.nl/api/auth-methods?next=%2Fapp%2F%3Fapp%3Dgantt'),
+    env:{CWS_APP_URL:appOrigin,CWS_ACCESS_LOGIN_METHODS:JSON.stringify(methods)},
+  });
+  return response.json();
+}
+
+test('auth review verifies the Google production contract and an empty preview contract', async () => {
+  for (const production of [true,false]) {
+    const methods = production ? productionMethods : [];
+    assert.deepEqual(reviewAuthMethods(await authMethods(methods),{production,appOrigin,expectedPath:'/app/?app=gantt'}),{
+      safeDestination:true,methods:methods.map(method=>method.type),
+    });
+  }
+});
+
+test('auth review rejects missing or extra providers, provider secrets and unsafe public metadata', async () => {
+  const data = await authMethods(productionMethods), options = {production:true,appOrigin,expectedPath:'/app/?app=gantt'};
+  for (const change of [
+    payload=>payload.methods.pop(),
+    payload=>payload.methods.push({type:'google-apps',label:'Google Workspace',icon:'google'}),
+    payload=>{payload.methods[2].client_secret='must-not-be-published';},
+    payload=>{payload.methods[2].icon='mail';},
+    payload=>{payload.methods[2].label='<script>';},
+    payload=>{payload.methodsConfigured=false;},
+    payload=>{payload.loginUrl='https://untrusted.example/app/?app=gantt';},
+    payload=>{payload.extraProviderConfiguration={};},
+  ]) {
+    const candidate=structuredClone(data);change(candidate);
+    assert.throws(()=>reviewAuthMethods(candidate,options));
+  }
+  assert.throws(()=>reviewAuthMethods(data,{...options,production:false}));
+  assert.throws(()=>reviewAuthMethods(data,{...options,production:undefined}));
+});
 
 test('deployment review defaults remain closed for preview and production', () => {
   for (const environment of ['preview', 'production']) {

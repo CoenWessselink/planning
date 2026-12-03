@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { configuredLoginMethods, loginDestination, onRequestGet, onRequest } from '../../../functions/api/auth-methods.js';
+import { parseReleaseToml, validateConfig } from '../../../scripts/build-release.mjs';
 
 const origin = 'https://planning-cop.pages.dev';
 const env = { CWS_APP_URL:origin };
@@ -48,6 +50,28 @@ test('Google en Google Workspace verschijnen uitsluitend bij afzonderlijke expli
   assert.deepEqual(body.methods,[{type:'google',label:'Google',icon:'google'},{type:'google-apps',label:'Google Workspace',icon:'google'},{type:'onetimepin',label:'E-mailcode',icon:'mail'}]);
   assert.equal(body.loginUrl,origin+'/uitnodiging/?token=uitnodiging');
   assert.deepEqual(configuredLoginMethods([{type:'google-apps',enabled:false}]),[]);
+});
+
+test('de voorbereide productieconfiguraties publiceren OTP, Passkey en Google; preview houdt geen provider gereed', async () => {
+  const expected = [
+    {type:'onetimepin',label:'E-mailcode',icon:'mail'},
+    {type:'passkeys',label:'Passkey',icon:'key'},
+    {type:'google',label:'Google',icon:'google'},
+  ];
+  for (const [file,target] of [['wrangler.toml','app'],['wrangler.website.toml','website']]) {
+    const source = await readFile(new URL('../../../'+file,import.meta.url),'utf8');
+    validateConfig(source,target);
+    const {sections} = parseReleaseToml(source);
+    for (const section of ['vars','env.production.vars']) {
+      const body = await (await onRequestGet({request:request('/app/?app=gantt'),env:{...env,CWS_ACCESS_LOGIN_METHODS:sections[section].CWS_ACCESS_LOGIN_METHODS}})).json();
+      assert.deepEqual(body.methods,expected,file+' '+section);
+      assert.equal(body.loginUrl,origin+'/app/?app=gantt');
+      assert.equal(body.methodsConfigured,true);
+    }
+    const preview = await (await onRequestGet({request:request('/app/'),env:{...env,CWS_ACCESS_LOGIN_METHODS:sections['env.preview.vars'].CWS_ACCESS_LOGIN_METHODS}})).json();
+    assert.deepEqual(preview.methods,[],file+' preview');
+    assert.equal(preview.methodsConfigured,false);
+  }
 });
 
 test('alleen interne app beheer en uitnodigingsroutes zijn inlogbestemmingen', () => {
