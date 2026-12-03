@@ -7,7 +7,8 @@ import vm from 'node:vm';
 import test from 'node:test';
 import {ROOT, ENVIRONMENTS, parseReleaseToml, validateConfig} from '../../../scripts/build-release.mjs';
 import {loginDestination} from '../../../functions/api/auth-methods.js';
-import {runtimeBilling} from '../../../functions/api/_billing.js';
+import {catalog, runtimeBilling, saveSettings} from '../../../functions/api/_billing.js';
+import {createMigratedDb} from '../helpers/d1-sqlite.mjs';
 import {authenticateRequest} from '../../../functions/api/_auth.js';
 import {reviewPageAssets} from '../../../scripts/review-deployment.mjs';
 import {signDemoGrant, verifyDemoGrant} from '../../../demo/functions/_demo_core.js';
@@ -42,20 +43,58 @@ test('production app, billing and demo issuer agree on custom domains while prev
         const billing = runtimeBilling({...env, MOLLIE_API_KEY: 'live_fixtureOnlyNotARealCredential', CWS_BILLING_WEBHOOK_SECRET: 'test-only-webhook-secret-at-least-thirty-two-characters'});
         assert.equal(billing.publicOrigin, PUBLIC);
         assert.equal(billing.appOrigin, APP);
+        assert.equal(Object.hasOwn(env, 'CWS_BILLING_LIVE_ENABLED'), false);
         assert.equal(billing.ready, false);
         assert.deepEqual(billing.reasons, ['LIVE_BILLING_NOT_ENABLED']);
+        assert.equal(runtimeBilling({...env, MOLLIE_API_KEY: 'live_fixtureOnlyNotARealCredential',
+          CWS_BILLING_WEBHOOK_SECRET: 'test-only-webhook-secret-at-least-thirty-two-characters',
+          CWS_BILLING_LIVE_ENABLED: 'true'}).ready, true, 'production needs the separately managed live permission');
+        assert.equal(runtimeBilling(env).ready, false, 'production release variables alone do not supply payment credentials');
+      } else {
+        assert.equal(Object.hasOwn(env, 'CWS_BILLING_LIVE_ENABLED'), false);
       }
     }
     const preview = all[target].sections['env.preview.vars'];
     assert.equal(preview.CWS_PUBLIC_URL, 'https://r05-staging.cws-planning.pages.dev');
     assert.equal(preview.CWS_DEMO_URL, 'https://r05-staging.cws-planning-demo.pages.dev');
+    assert.equal(Object.hasOwn(preview, 'CWS_BILLING_LIVE_ENABLED'), false);
     if (target !== 'demo') {
       assert.equal(preview.CWS_APP_URL, 'https://r05-staging.planning-cop.pages.dev');
       assert.equal(preview.ACCESS_AUD, ENVIRONMENTS.preview.accessAudience);
       assert.notEqual(preview.ACCESS_AUD, all[target].sections['env.production.vars'].ACCESS_AUD);
+      const fixture = {CWS_BILLING_WEBHOOK_SECRET: 'test-only-webhook-secret-at-least-thirty-two-characters'};
+      const live = runtimeBilling({...preview, ...fixture, MOLLIE_API_KEY: 'live_fixtureOnlyNotARealCredential'});
+      assert.equal(live.ready, false, 'an accidentally bound live key cannot enable preview checkout');
+      assert.deepEqual(live.reasons, ['LIVE_BILLING_NOT_ENABLED']);
+      assert.equal(runtimeBilling({...preview, ...fixture, MOLLIE_API_KEY: 'test_fixtureOnlyNotARealCredential'}).ready, true);
     }
     assert.notEqual(all[target].arrays.d1_databases[0].database_id, all[target].arrays['env.preview.d1_databases'][0].database_id);
   }
+});
+
+test('production live permission cannot bypass database approval, accepted terms or enabled offers', async t => {
+  const all = await configs(), db = createMigratedDb();
+  t.after(() => db.close());
+  const env = {...all.app.sections['env.production.vars'], MOLLIE_API_KEY: 'live_fixtureOnlyNotARealCredential',
+    CWS_BILLING_WEBHOOK_SECRET: 'test-only-webhook-secret-at-least-thirty-two-characters', CWS_BILLING_LIVE_ENABLED: 'true'};
+  assert.equal(runtimeBilling(env).ready, true);
+  assert.equal((await catalog(db, env)).checkoutAvailable, false);
+  await saveSettings(db, {email: 'owner@fixture.invalid'}, {
+    enabled: true, approved: true, currency: 'EUR', taxRateBps: 2100, termsVersion: 'fixture-approved-terms',
+    seller: {legalName: 'Fixture BV', addressLine: 'Fixturestraat 1', postalCode: '1000 AA', city: 'Fixturestad',
+      country: 'NL', email: 'billing@fixture.invalid', vatId: 'NL123456789B01', registrationId: '12345678'},
+    plans: [{id: 'fixture-year', name: 'Fixture jaar', interval: 'year', paymentType: 'recurring',
+      amountCents: 59900, seatLimit: 5, moduleIds: ['*'], enabled: true}],
+  });
+  assert.equal((await catalog(db, env)).checkoutAvailable, true);
+  for (const [column, value, restored] of [['enabled', 0, 1], ['approved', 0, 1], ['terms_version', '', 'fixture-approved-terms']]) {
+    await db.prepare(`UPDATE cws_billing_config SET ${column}=? WHERE id=1`).bind(value).run();
+    assert.equal((await catalog(db, env)).checkoutAvailable, false, column + ' remains an independent gate');
+    await db.prepare(`UPDATE cws_billing_config SET ${column}=? WHERE id=1`).bind(restored).run();
+    assert.equal((await catalog(db, env)).checkoutAvailable, true);
+  }
+  await db.prepare('UPDATE cws_billing_plans SET enabled=0').run();
+  assert.equal((await catalog(db, env)).checkoutAvailable, false, 'no offer is enabled merely by the production runtime flag');
 });
 
 test('production and preview accept their own signed Access identity and reject the other audience', async t => {

@@ -10,6 +10,11 @@
   const appOrigin = safeOrigin(config.appOrigin) || location.origin;
   const publicOrigin = safeOrigin(config.publicOrigin);
   const appLink = route => appOrigin + route;
+  const validPlanId = value => typeof value === "string" && /^[a-z0-9][a-z0-9-]{1,63}$/.test(value);
+  const paymentRoute = (pathname, orderId, companyId) => pathname + "?" + new URLSearchParams({orderId, ...(companyId ? {company:companyId} : {})});
+  const hasPlanningAccess = company => company?.status === "active"
+    && (!company.accessUntil || Date.parse(company.accessUntil) > Date.now())
+    && (!company.trial?.enabled || Boolean(company.accessUntil) || company.trial.status === "active");
   // Checkout is also served by the protected app host. Its informational
   // navigation must still point to the public website.
   if (publicOrigin && publicOrigin !== location.origin && appOrigin === location.origin) {
@@ -99,6 +104,30 @@
     paymentContext = Object.freeze({companyId,email});
     if (latestCompanyNotice && noticeDiffers(latestCompanyNotice)) blockPaymentContext();
     return !paymentBlocked;
+  }
+  function offerPaymentCompany(companies, expectedCompany, copy, primary, destination) {
+    const target = (companies.companies || []).find(item => item.id === expectedCompany);
+    primary.href = appLink("/beheer/?tab=bedrijven");
+    primary.textContent = "Bedrijfsomgevingen bekijken";
+    if (!target || target.role !== "admin" || companies.supportSession) {
+      copy.textContent = "Deze betaalverwijzing hoort niet bij een bedrijfsomgeving die u als beheerder mag gebruiken. Kies uw eigen bedrijfsomgeving om verder te gaan.";
+      return;
+    }
+    copy.textContent = "Selecteer " + target.name + " om deze betaalverwijzing te controleren. Er wordt pas na uw keuze van bedrijfsomgeving gewisseld.";
+    primary.textContent = "Verder met " + target.name;
+    primary.href = appLink(destination);
+    let selecting = false;
+    primary.addEventListener("click", async event => {
+      event.preventDefault(); if (selecting) return;
+      selecting = true; primary.setAttribute("aria-disabled", "true");
+      try {
+        const selected = await api("/api/companies", {method:"POST",headers:{"X-CWS-Identity":companies.user.email},body:JSON.stringify({action:"select",companyId:target.id})});
+        if (selected.selectedCompanyId !== target.id) throw new Error("De bedrijfskeuze kon niet worden bevestigd. Open uw bedrijfsomgeving opnieuw.");
+        try { localStorage.setItem("cws.company.changed.r05",JSON.stringify({companyId:target.id,email:companies.user.email,at:Date.now()})); } catch {}
+        location.replace(appLink(destination));
+      } catch (error) { copy.textContent = errorMessage(error); }
+      finally { selecting = false; primary.removeAttribute("aria-disabled"); }
+    });
   }
   function assertPaymentContext() {
     if (paymentBlocked || !paymentContext) throw Object.assign(new Error("Open de betaalpagina opnieuw om uw gebruiker en bedrijfsomgeving te controleren."), {code:"PAYMENT_CONTEXT_CHANGED"});
@@ -610,7 +639,7 @@
   async function setupCheckout() {
     if (!checkout) return;
     const message = $("[data-checkout-message]"), messageText = $("span", message), content = $("[data-checkout-content]");
-    const search = new URLSearchParams(location.search), resumeOrderId = search.get("orderId");
+    const search = new URLSearchParams(location.search), resumeOrderId = search.get("orderId"), expectedCompany = search.get("company");
     if (appOrigin !== location.origin) {
       message.hidden = true;
       const handoff = $("[data-checkout-handoff]"); handoff.hidden = false;
@@ -622,16 +651,27 @@
     try { [catalog, companies] = await Promise.all([getCatalog(), api("/api/companies")]); }
     catch (error) {
       messageText.textContent = errorMessage(error);
-      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/beheer/?start=1"); link.textContent = "Open uw bedrijfsomgeving";
+      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/betalen/" + location.search); link.textContent = error.status === 401 ? "Opnieuw inloggen en verdergaan" : "Opnieuw proberen";
       messageText.append(document.createTextNode(" "), link); return;
+    }
+    if (expectedCompany && expectedCompany !== companies.selectedCompanyId) {
+      const copy = document.createElement("span"), link = document.createElement("a"); link.className = "text-link";
+      messageText.replaceChildren(copy, document.createTextNode(" "), link);
+      offerPaymentCompany(companies, expectedCompany, copy, link, "/betalen/" + location.search);
+      return;
     }
     const companyId = companies.selectedCompanyId, company = (companies.companies || []).find(item => item.id === companyId);
     if (!companyId || !company) {
       messageText.textContent = "Kies of maak eerst de bedrijfsomgeving waarvoor u wilt betalen. ";
-      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/beheer/?start=1"); link.textContent = "Naar bedrijfskeuze"; messageText.append(link); return;
+      const requestedPlan = search.get("plan");
+      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/beheer/?" + new URLSearchParams({start:"1",...(validPlanId(requestedPlan)?{plan:requestedPlan}:{})})); link.textContent = "Naar bedrijfskeuze"; messageText.append(link); return;
     }
     if (!pinPaymentContext(companies)) {if (!paymentBlocked) messageText.textContent = "Uw ingelogde account kon niet worden gecontroleerd. Open uw bedrijfsomgeving opnieuw."; return;}
-    if (company.role !== "admin" && !companies.isPlatformAdmin) { messageText.textContent = "Alleen een bedrijfsbeheerder kan voor deze omgeving een abonnement afsluiten."; return; }
+    if (company.role !== "admin" || companies.supportSession) { messageText.textContent = "Alleen een bedrijfsbeheerder kan voor deze omgeving een abonnement afsluiten."; return; }
+    if (!["pending", "active"].includes(company.status)) {
+      messageText.textContent = "Deze bedrijfsomgeving kan momenteel geen abonnement afsluiten. Open uw abonnementsoverzicht om de toegang te controleren. ";
+      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/beheer/?tab=abonnement"); link.textContent = "Abonnement bekijken"; messageText.append(link); return;
+    }
     let plans = (catalog.plans || []).filter(plan => plan.enabled && Number.isSafeInteger(plan.amountCents) && plan.amountCents > 0);
     if (!catalog.checkoutAvailable || !plans.length || !catalog.termsVersion) {messageText.textContent = "Online betalen is voor deze omgeving nog niet beschikbaar. U kunt informatie aanvragen via de contactpagina.";return;}
     let resumeOrder=null, profile=null;
@@ -640,8 +680,8 @@
         const result=await paymentApi("/api/billing/status?orderId="+encodeURIComponent(resumeOrderId));
         resumeOrder=result.order;
         if(!resumeOrder||resumeOrder.id!==resumeOrderId)throw new Error("De bewaarde bestelling kon niet worden gecontroleerd.");
-        if(result.refreshError){messageText.textContent="De laatste betaalstatus kon niet worden gecontroleerd. Open de betaalstatus voordat u opnieuw probeert.";const link=document.createElement("a");link.href="/betalen/status/?orderId="+encodeURIComponent(resumeOrderId);link.className="text-link";link.textContent="Betaalstatus bekijken";messageText.append(" ",link);return;}
-        if(!resumeOrder.resumable&&!result.canRetry){location.replace("/betalen/status/?orderId="+encodeURIComponent(resumeOrderId));return;}
+        if(result.refreshError){messageText.textContent="De laatste betaalstatus kon niet worden gecontroleerd. Open de betaalstatus voordat u opnieuw probeert.";const link=document.createElement("a");link.href=paymentRoute("/betalen/status/",resumeOrderId,company.id);link.className="text-link";link.textContent="Betaalstatus bekijken";messageText.append(" ",link);return;}
+        if(!resumeOrder.resumable&&!result.canRetry){location.replace(paymentRoute("/betalen/status/",resumeOrderId,company.id));return;}
         if(!resumeOrder.plan||!resumeOrder.billing)throw new Error("De opgeslagen pakket- of factuurgegevens ontbreken. Open uw abonnementsoverzicht.");
         const snapshot={...resumeOrder.plan,id:resumeOrder.planId||resumeOrder.plan.id,amountCents:resumeOrder.amountCents??resumeOrder.plan.amountCents,totalCents:resumeOrder.totalCents??resumeOrder.plan.totalCents,currency:resumeOrder.currency||resumeOrder.plan.currency,enabled:true};
         plans=[snapshot];
@@ -665,10 +705,15 @@
     plans.forEach(plan => { const option = document.createElement("option"); option.value = plan.id; option.textContent = plan.name + " · " + (plan.paymentType === "recurring" ? "per " : "één ") + (plan.interval === "year" ? "jaar" : "maand") + (plan.paymentType === "oneoff" ? " vooruit" : ""); planSelect.append(option); });
     const selected = resumeOrder ? plans[0].id : search.get("plan");
     if (plans.some(plan => plan.id === selected)) planSelect.value = selected;
+    else if (selected) {
+      const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Kies uw pakket"; placeholder.disabled = true;
+      planSelect.prepend(placeholder); planSelect.value = "";
+      if (selected) { const notice = $("[data-resume-notice]"); notice.hidden = false; notice.textContent = "Het eerder gekozen pakket is niet beschikbaar. Kies hieronder zelf een ander pakket voordat u verdergaat."; }
+    }
     if(resumeOrder){planSelect.disabled=true;const notice=$("[data-resume-notice]");notice.hidden=false;notice.textContent="Bewaarde bestelling "+resumeOrder.id+". Pakket en factuurgegevens zijn hersteld. Een nieuwe betaalpoging blijft aan deze bestelling gekoppeld.";}
     const settings=company.settings||{};
-    const billing={name:company.name||"",email:settings.billingEmail||company.contactEmail||companies.user?.email||"",addressLine:settings.address||"",postalCode:settings.postalCode||"",city:settings.city||"",country:settings.country||"NL",vatId:settings.vatId||"",...(profile?.billing||{}),...(resumeOrder?.billing||{})};
-    ["name","email","addressLine","postalCode","city","country","vatId"].forEach(key=>{
+    const billing={name:company.name||"",email:settings.invoiceEmail||settings.billingEmail||company.contactEmail||companies.user?.email||"",addressLine:settings.address||"",postalCode:settings.postalCode||"",city:settings.city||"",country:settings.country||"NL",vatId:settings.vatNumber||settings.vatId||"",registrationId:settings.registrationNumber||settings.registrationId||"",...(profile?.billing||{}),...(resumeOrder?.billing||{})};
+    ["name","email","addressLine","postalCode","city","country","vatId","registrationId"].forEach(key=>{
       const control=checkout.elements["billing-"+key];if(!control)return;
       if(key==="country"&&billing[key]&&!Array.from(control.options).some(option=>option.value===billing[key])){const option=document.createElement("option");option.value=billing[key];option.textContent=billing[key]+" · offerte aanvragen";option.disabled=true;control.append(option);}
       control.value=String(billing[key]||"");
@@ -690,13 +735,13 @@
         if(!field.checkValidity()){changeStage(step,false);field.reportValidity();return false;}
       }return true;
     }
-    function billingValue(){return Object.fromEntries(["name","email","addressLine","postalCode","city","country","vatId"].map(key=>[key,String(checkout.elements["billing-"+key]?.value||"").trim()]));}
+    function billingValue(){return Object.fromEntries(["name","email","addressLine","postalCode","city","country","vatId","registrationId"].map(key=>[key,String(checkout.elements["billing-"+key]?.value||"").trim()]));}
     function review(){
       const plan=planNow(), b=billingValue();if(!plan)return;
       const root=$("[data-checkout-review]");root.replaceChildren();
       const modules=Array.isArray(plan.moduleIds)?(plan.moduleIds.includes("*")?19:plan.moduleIds.length):null;
       const entries=[
-        ["Bedrijf en factuurgegevens",b.name,[b.addressLine,[b.postalCode,b.city].filter(Boolean).join(" "),b.country,b.email,b.vatId?"Btw-nummer: "+b.vatId:""].filter(Boolean).join("\n")],
+        ["Bedrijf en factuurgegevens",b.name,[b.addressLine,[b.postalCode,b.city].filter(Boolean).join(" "),b.country,b.email,b.vatId?"Btw-nummer: "+b.vatId:"",b.registrationId?"KvK- of ondernemingsnummer: "+b.registrationId:""].filter(Boolean).join("\n")],
         ["Uw pakket",plan.name,[(modules?modules+" modules":""),(Number.isInteger(plan.seatLimit)?"Maximaal "+plan.seatLimit+" accounts per bedrijfsomgeving":"")].filter(Boolean).join(" · ")],
         ["Periode en betaling",plan.interval==="year"?"Twaalf maanden toegang":"Eén maand toegang",plan.paymentType==="recurring"?"Automatische vervolgbetaling van "+money(planTotal(plan),plan.currency)+" inclusief btw ("+money(plan.amountCents,plan.currency)+" exclusief btw) per "+(plan.interval==="year"?"jaar":"maand")+". Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode.":"Eenmalig vooruitbetalen. Er volgt geen automatische verlenging."],
       ];
@@ -713,7 +758,7 @@
       methodsReady = false; submit.disabled = true;
       const methodsContainer = $("[data-payment-methods]");methodsContainer.replaceChildren();
       text("[data-payment-help]", "Beschikbare betaalmethoden worden opgehaald…");
-      if (!plan) return;
+      if (!plan) { text("[data-payment-help]", "Kies eerst uw pakket bij de factuurgegevens."); return; }
       const total = planTotal(plan);
       const period = plan.interval === "year" ? "jaar" : "maand";
       text("[data-summary-plan]", plan.name);text("[data-summary-period]", (plan.paymentType === "recurring" ? "Per " : "Eén ") + period);
@@ -764,7 +809,7 @@
       try{
         const result=await paymentApi("/api/billing/checkout",{method:"POST",body:JSON.stringify(payload)});
         if(result.checkoutUrl){const next=new URL(result.checkoutUrl);if(next.protocol!=="https:"||next.username||next.password)throw new Error("De betaalroute is niet beschikbaar.");location.assign(next.href);}
-        else if(result.orderId){location.assign("/betalen/status/?orderId="+encodeURIComponent(result.orderId));}
+        else if(result.orderId){location.assign(paymentRoute("/betalen/status/",result.orderId,company.id));}
         else throw new Error("Er is geen betaalroute ontvangen. Probeer het opnieuw.");
       }catch(error){
         if(!paymentBlocked)showFormStatus(checkout,error.code==="ORDER_PRICE_CHANGED"?"De pakketafspraken zijn gewijzigd sinds deze bestelling. Er is geen nieuwe betaling gestart. Laat de bestelling door de beheerder beoordelen.":errorMessage(error),"error");
@@ -778,7 +823,7 @@
   async function setupPaymentStatus() {
     const panel = $("[data-payment-status]");
     if (!panel) return;
-    const orderId = new URLSearchParams(location.search).get("orderId");
+    const search = new URLSearchParams(location.search), orderId = search.get("orderId"), expectedCompany = search.get("company");
     const primary = $("[data-status-primary]");
     const refreshButton = $("[data-status-refresh]");
     if (appOrigin !== location.origin) {
@@ -795,6 +840,13 @@
     refreshButton.disabled = true;
     try {
       const companies = await api("/api/companies");
+      if (expectedCompany && expectedCompany !== companies.selectedCompanyId) {
+        text("[data-status-title]", "Controleer de bedrijfsomgeving bij deze betaling");
+        text("[data-status-note]", "De betaalstatus wordt pas opgehaald na uw bedrijfskeuze.");
+        refreshButton.hidden = true;
+        offerPaymentCompany(companies, expectedCompany, $("[data-status-copy]"), primary, paymentRoute("/betalen/status/",orderId,expectedCompany));
+        return;
+      }
       const company = (companies.companies || []).find(item => item.id === companies.selectedCompanyId);
       if (!company || !pinPaymentContext(companies)) {
         if (!paymentBlocked) blockPaymentContext("Kies eerst de bedrijfsomgeving en het account waarvoor u de betaling wilt bekijken.");
@@ -804,7 +856,8 @@
       text("[data-status-title]", "De betaalstatus is nog niet beschikbaar");
       text("[data-status-copy]", errorMessage(error));
       text("[data-status-note]", "Open uw bedrijfsomgeving om de gebruiker en het bedrijf te controleren.");
-      primary.href = appLink("/beheer/?tab=bedrijven");
+      primary.href = appLink(paymentRoute("/betalen/status/",orderId,expectedCompany));
+      primary.textContent = error.status === 401 ? "Opnieuw inloggen en status bekijken" : "Opnieuw proberen";
       refreshButton.hidden = true;
       return;
     }
@@ -831,7 +884,23 @@
         const test = order.mode === "test";
         const successful = ["fulfilled","active","completed"].includes(fulfillment);
         const renewalPending = fulfillment === "subscription_pending";
-        setCheckoutProgress(status === "paid" && (successful || renewalPending) && !test ? 3 : 2);
+        let currentAccess = false, accessChecked = false;
+        if (status === "paid" && !test && (successful || renewalPending)) {
+          // Reconciliation can activate the company. An older paid order can
+          // also outlive its entitlement, so read the current company afterward.
+          try {
+            const current = await paymentApi("/api/companies");
+            if (String(current.selectedCompanyId || "") !== paymentContext.companyId
+              || String(current.user?.email || "").trim().toLowerCase() !== paymentContext.email
+              || current.supportSession) {
+              blockPaymentContext(); return;
+            }
+            const ownCompany = (current.companies || []).find(item => item.id === paymentContext.companyId);
+            if (!ownCompany) { blockPaymentContext(); return; }
+            currentAccess = hasPlanningAccess(ownCompany); accessChecked = true;
+          } catch (error) { if (paymentBlocked) return; }
+        }
+        setCheckoutProgress(currentAccess ? 3 : 2);
         panel.classList.remove("success","error");
         primary.href = appLink("/beheer/?tab=abonnement&orderId=" + encodeURIComponent(orderId));
         primary.textContent = "Naar bedrijfsbeheer";
@@ -857,26 +926,33 @@
           text("[data-status-note]", "Neem contact op als u vragen heeft over deze wijziging.");
         } else if (status === "paid") {
           panel.classList.add("success");
-          text("[data-status-title]", test ? "Testbetaling ontvangen" : renewalPending ? "Betaling ontvangen, verlenging in behandeling" : successful ? "Betaling ontvangen" : "Betaling ontvangen, activering loopt");
+          text("[data-status-title]", test ? "Testbetaling ontvangen" : renewalPending && currentAccess ? "Betaling ontvangen, verlenging in behandeling" : successful || renewalPending ? "Betaling ontvangen" : "Betaling ontvangen, activering loopt");
           text("[data-status-copy]", test
             ? "De betaalroute is in testmodus doorlopen. Hiermee is geen live abonnement geactiveerd."
-            : renewalPending
-              ? "Uw betaalde periode is actief. De automatische verlenging wordt nog ingesteld."
-              : successful
-                ? "De betaling is gecontroleerd en verwerkt. U kunt verder in uw bedrijfsomgeving."
-                : "De betaling is gecontroleerd. De bijbehorende bedrijfsomgeving of abonnementswijziging wordt verwerkt.");
+            : successful || renewalPending
+              ? !accessChecked
+                ? "De betaling is verwerkt. De actuele toegang tot uw planning kon nog niet worden gecontroleerd. Controleer de status opnieuw."
+                : !currentAccess
+                  ? "De betaling is verwerkt. Uw bedrijfsomgeving heeft op dit moment geen actieve toegang tot de planning. Bekijk uw abonnement voor de actuele status en toegangsperiode."
+                  : renewalPending
+                    ? "Uw betaalde periode is actief. De automatische verlenging wordt nog ingesteld."
+                    : "De betaling is gecontroleerd en verwerkt. U kunt verder in uw bedrijfsomgeving."
+              : "De betaling is gecontroleerd. De bijbehorende bedrijfsomgeving of abonnementswijziging wordt verwerkt.");
           text("[data-status-note]", test
             ? "Uw bestaande live toegang is door deze testbetaling niet gewijzigd."
-            : renewalPending
+            : renewalPending && currentAccess
               ? "U hoeft voor de betaalde periode niet opnieuw te betalen. Controleer later of de automatische verlenging is ingesteld."
               : "U hoeft voor deze bestelling niet opnieuw te betalen.");
-          keepPolling = !test && !successful;
+          if (currentAccess && (fulfillment === "fulfilled" || renewalPending)) {
+            primary.href = appLink("/app/"); primary.textContent = "Open mijn planning";
+          }
+          keepPolling = !test && (!successful && (!renewalPending || currentAccess));
         } else if (["failed","canceled","cancelled","expired"].includes(status)) {
           panel.classList.add("error");
           text("[data-status-title]", status === "expired" ? "De betaaltermijn is verlopen" : status === "failed" ? "De betaling is niet gelukt" : "De betaling is geannuleerd");
           text("[data-status-copy]", "Er is voor deze bestelling geen geslaagde betaling bevestigd. Controleer uw abonnement voordat u opnieuw begint.");
           text("[data-status-note]", "Heeft uw bank wel een afschrijving getoond? Controleer de status opnieuw of neem contact op.");
-          if (result.canRetry) { primary.href = "/betalen/?orderId=" + encodeURIComponent(orderId); primary.textContent = "Bestelling hervatten"; }
+          if (result.canRetry) { primary.href = paymentRoute("/betalen/",orderId,paymentContext.companyId); primary.textContent = "Bestelling hervatten"; }
         } else {
           text("[data-status-title]", "De betaling is nog in behandeling");
           text("[data-status-copy]", "Er is nog geen definitieve betaalbevestiging. Deze pagina controleert de status opnieuw.");
@@ -898,7 +974,7 @@
           keepPolling = false;
         }
         if (keepPolling && ++polls < 36) timer = setTimeout(refresh, 5000);
-        if (keepPolling && polls >= 36) text("[data-status-note]", renewalPending
+        if (keepPolling && polls >= 36) text("[data-status-note]", renewalPending && currentAccess
           ? "De automatische verlenging is nog in behandeling. Uw betaalde periode blijft actief. Controleer later opnieuw."
           : "De verwerking duurt langer. U kunt later terugkomen of zelf opnieuw controleren.");
       } catch (error) {

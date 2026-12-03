@@ -35,6 +35,10 @@ async function openPortal(page, tab = 'bedrijven') {
 
 async function signup(page, name, displayName) {
   await page.goto('/beheer/?start=1', { waitUntil: 'domcontentloaded' });
+  // A returning owner must deliberately choose to create another company.
+  const createAnother = page.getByRole('button', { name: 'Nieuw bedrijf aanmaken', exact: true });
+  await expect.poll(async () => await page.locator('#portalDialog').isVisible() || await createAnother.isVisible()).toBe(true);
+  if (!await page.locator('#portalDialog').isVisible()) await createAnother.click();
   await expect(page.locator('#dialogTitle')).toHaveText('Je bedrijfsomgeving aanmaken');
   await page.locator('#field-name').fill(name);
   await page.locator('#field-displayName').fill(displayName);

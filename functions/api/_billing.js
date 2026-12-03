@@ -260,7 +260,8 @@ export async function startCheckout(scope,env,body) {
     if(!payment&&(Date.now()-Date.parse(order.provider_attempted_at)>45*60*1000||order.provider_key_hash!==keyHash))throw httpError('Een eerdere betaalpoging moet eerst worden gecontroleerd. Er wordt geen tweede betaling aangemaakt.',409,'PAYMENT_REVIEW_REQUIRED');
   }
   if(!payment){
-    const redirect=new URL('/beheer/',runtime.appOrigin);redirect.searchParams.set('tab','abonnement');redirect.searchParams.set('orderId',order.id);
+    const redirect=new URL('/betalen/status/',runtime.appOrigin);
+    redirect.searchParams.set('orderId',order.id);redirect.searchParams.set('company',tenantId);
     const webhook=new URL('/api/billing/webhook',runtime.publicOrigin);webhook.searchParams.set('token',await webhookToken(env));
     const plan=parseJson(order.plan_snapshot_json);
     const claimed=await db.prepare("UPDATE cws_billing_orders SET provider_attempted_at=COALESCE(provider_attempted_at,?),provider_key_hash=COALESCE(provider_key_hash,?) WHERE id=? AND company_id=? AND attempt_no=? AND payment_id IS NULL AND (last_error_code IS NULL OR last_error_code<>'PREVIOUS_PAYMENT_REVIEW_REQUIRED')").bind(now(),keyHash,order.id,tenantId,Number(order.attempt_no)||1).run();

@@ -133,7 +133,13 @@ test('only platform owner can approve commercial prices',async t=>{
 test('checkout snapshots server prices, customer address and mode and uses app return/public webhook',async t=>{
   const f=await fixture(t);const {response,data}=await f.begin({amountCents:1,totalCents:1});assert.equal(response.status,200,JSON.stringify(data));
   const p=f.provider.payments.values().next().value;assert.equal(p.amount.value,'1197.90');assert.equal(p.sequenceType,'oneoff');
-  assert.equal(new URL(p.redirectUrl).origin,'https://app.example.test');assert.equal(new URL(p.webhookUrl).origin,'https://public.example.test');
+  const returnUrl=new URL(p.redirectUrl);
+  assert.equal(returnUrl.origin,'https://app.example.test');
+  assert.equal(returnUrl.pathname,'/betalen/status/');
+  assert.equal(returnUrl.searchParams.get('orderId'),data.orderId);
+  assert.equal(returnUrl.searchParams.get('company'),'company_a');
+  assert.deepEqual([...returnUrl.searchParams.keys()].sort(),['company','orderId']);
+  assert.equal(new URL(p.webhookUrl).origin,'https://public.example.test');
   assert.ok(new URL(p.webhookUrl).searchParams.get('token'));assert.equal(data.mode,'live');
   const replay=await f.begin();assert.equal(replay.data.orderId,data.orderId);assert.equal(f.provider.payments.size,1);
   const conflict=await f.begin({billing:{...f.body().billing,city:'Andere plaats'}});assert.equal(conflict.response.status,409);assert.equal(conflict.data.code,'IDEMPOTENCY_CONFLICT');
@@ -366,6 +372,22 @@ test('R06 delayed archived callback cannot corrupt the current order or fulfill 
   assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_billing_invoices').first()).n,0);
 });
 
+test('new customer billing defaults use company settings names and preserve explicitly accepted billing details',async t=>{
+  const f=await fixture(t);
+  const settings={invoiceEmail:'invoices@example.test',vatNumber:'NL123456789B01',registrationNumber:'12345678',address:'Factuurstraat 8',postalCode:'1234 AB',city:'Factuurstad',country:'NL',billingEmail:'legacy@example.test',vatId:'legacy-vat',registrationId:'legacy-registration'};
+  await f.db.prepare('UPDATE cws_companies SET settings_json=? WHERE id=?').bind(JSON.stringify(settings),'company_a').run();
+  const current=(await jsonBody(await profileGet(f.ctx('/api/billing/profile')))).billing;
+  assert.equal(current.email,settings.invoiceEmail);assert.equal(current.vatId,settings.vatNumber);assert.equal(current.registrationId,settings.registrationNumber);
+  assert.equal(current.addressLine,settings.address);assert.equal(current.postalCode,settings.postalCode);assert.equal(current.city,settings.city);
+  const legacy={billingEmail:'legacy@example.test',vatId:'legacy-vat',registrationId:'legacy-registration'};
+  await f.db.prepare('UPDATE cws_companies SET settings_json=? WHERE id=?').bind(JSON.stringify(legacy),'company_a').run();
+  const old=(await jsonBody(await profileGet(f.ctx('/api/billing/profile')))).billing;
+  assert.equal(old.email,legacy.billingEmail);assert.equal(old.vatId,legacy.vatId);assert.equal(old.registrationId,legacy.registrationId);
+  const {response}=await f.begin();assert.equal(response.status,200);
+  await f.db.prepare('UPDATE cws_companies SET settings_json=? WHERE id=?').bind(JSON.stringify(settings),'company_a').run();
+  const accepted=(await jsonBody(await profileGet(f.ctx('/api/billing/profile')))).billing;
+  assert.equal(accepted.email,f.body().billing.email);assert.equal(accepted.addressLine,f.body().billing.addressLine);
+});
 test('R06 billing profile changes future invoices only and remains company/admin scoped',async t=>{
   const f=await fixture(t);const first=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});const p=await f.markPaid(first.data.orderId);await f.notify(p.id);
   const original=await f.db.prepare('SELECT snapshot_json FROM cws_billing_invoices').first();

@@ -20,3 +20,7 @@
 #platformTable tbody tr.is-selected{background:#edf4ff}#platformTable tbody tr:hover{background:#f5f8fc}#platformTable tbody tr.is-selected:hover{background:#e5efff}.filter-actions .button{width:100%}.filter-hint{margin:0;color:var(--muted);font-size:12px}.membership-list{list-style:none;padding:0;margin:20px 0;display:grid;gap:8px}.membership-list li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 14px;border:1px solid var(--line);border-radius:7px}.membership-list li.current{background:#eff5ff;border-color:#a6c8f4}.membership-list small{display:block;color:var(--muted);font-size:12px;margin-top:3px}.filter-empty td{text-align:center;padding:32px;color:var(--muted)}
 
 .grid>.panel+.panel{margin-top:0}.field input[type=color]{height:44px;padding:5px;cursor:pointer}.field input[type=color]::-webkit-color-swatch{border:0;border-radius:3px}
+
+/* Company choice and the final onboarding action remain readable on phones. */
+.company-card h2{overflow-wrap:anywhere}.company-card .button,[data-purchase-intent] .button{white-space:normal;text-align:center}
+@media(max-width:480px){.dialog-actions{flex-wrap:wrap}.dialog-actions .button{flex:1 1 100%;white-space:normal}.dialog-actions #dialogSubmit{order:-1}}

@@ -8,7 +8,7 @@ export async function onRequestGet(context){
     const profile=await scope.db.prepare('SELECT billing_json,updated_at FROM cws_billing_profiles WHERE company_id=?').bind(scope.tenantId).first();
     const recent=profile?null:await scope.db.prepare('SELECT billing_json FROM cws_billing_orders WHERE company_id=? ORDER BY created_at DESC LIMIT 1').bind(scope.tenantId).first();
     const settings=parseJson(scope.company.settings_json);
-    const billing=profile||recent?parseJson((profile||recent).billing_json):{name:scope.company.name,email:settings.billingEmail||scope.company.contact_email||'',addressLine:settings.address||'',postalCode:settings.postalCode||'',city:settings.city||'',country:settings.country||'NL',vatId:settings.vatId||'',registrationId:settings.registrationId||''};
+    const billing=profile||recent?parseJson((profile||recent).billing_json):{name:scope.company.name,email:settings.invoiceEmail||settings.billingEmail||scope.company.contact_email||'',addressLine:settings.address||'',postalCode:settings.postalCode||'',city:settings.city||'',country:settings.country||'NL',vatId:settings.vatNumber||settings.vatId||'',registrationId:settings.registrationNumber||settings.registrationId||''};
     return json({ok:true,billing,updatedAt:profile?.updated_at||null});
   }catch(error){return errorResponse(error);}
 }

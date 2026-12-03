@@ -155,7 +155,7 @@ test('R05 payment contract: annual and monthly one-off choices show their actual
   await expect(page.locator('[data-summary-note]')).toHaveText('U betaalt eenmalig voor één maand. Er volgt geen automatische verlenging.');
   await expect(recurring(page)).toBeHidden();
   await fillBilling(page);await toReview(page);await terms(page).check();await toPayment(page);await submit(page).click();
-  await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=order_month-oneoff$/);
+  await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=order_month-oneoff&company=co_ui_contract$/);
   expect(calls.checkout[0].body).toMatchObject({planId:'month-oneoff',method:'creditcard',acceptTerms:true,acceptRecurring:false,termsVersion:TERMS});
 });
 

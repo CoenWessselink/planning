@@ -150,13 +150,14 @@ export function memberError(error) {
   if (/CWS_SEAT_LIMIT/i.test(text)) return httpError('Het maximum aantal actieve gebruikers is bereikt.',409,'SEAT_LIMIT_REACHED');
   return error;
 }
-export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactEmail,status='pending'}={}) {
+export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactEmail,status='pending',maxAdminCompanies=null}={}) {
   const companyId=id ? cleanString(id,{max:80,field:'Bedrijfs-ID',allowEmpty:false,pattern:/^[a-zA-Z0-9_-]+$/}) : `co_${crypto.randomUUID().replace(/-/g,'')}`;
   const companyName=cleanString(name,{max:140,field:'Bedrijfsnaam',allowEmpty:false});
   const email=normalizeEmail(ownerEmail);
   const displayName=cleanString(ownerName||email.split('@')[0],{max:100,field:'Naam',allowEmpty:false});
   const contact=contactEmail ? normalizeEmail(contactEmail) : email;
   if (!COMPANY_STATUSES.includes(status)) throw httpError('Ongeldige bedrijfsstatus.',400,'COMPANY_STATUS_INVALID');
+  if(maxAdminCompanies!==null&&(!Number.isSafeInteger(maxAdminCompanies)||maxAdminCompanies<1))throw new TypeError('maxAdminCompanies moet een positief geheel getal zijn.');
   const existing=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first();
   if (existing) {
     const owner=await db.prepare("SELECT email FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?) AND role='admin' AND active=1").bind(companyId,email).first();
@@ -165,11 +166,21 @@ export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactE
     return existing;
   }
   const slug=companyName.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,45)+'-'+companyId.slice(-8);
-  try { await db.batch([
-    db.prepare('INSERT INTO cws_companies(id,slug,name,status,contact_email) VALUES(?,?,?,?,?)').bind(companyId,slug,companyName,status,contact),
-    db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES(?,?,?,'admin',1)").bind(companyId,email,displayName),
-    db.prepare('INSERT INTO app_state(tenant_id,state_key,state_json,version,updated_by) VALUES(?,?,?,?,?)').bind(companyId,'main',DEFAULT_STATE_JSON,1,email)
-  ]); } catch(error) {
+  try {
+    // D1 executes this batch in one transaction. Recheck the signup limit at
+    // the insert, so concurrent requests cannot each claim the last place.
+    // changes() ties each child insert to the preceding successful insert;
+    // a skipped parent must never attach a membership to an existing company.
+    const results=await db.batch([
+      db.prepare(`INSERT INTO cws_companies(id,slug,name,status,contact_email)
+        SELECT ?,?,?,?,? WHERE ? IS NULL OR
+        (SELECT COUNT(*) FROM cws_memberships WHERE lower(email)=lower(?) AND role='admin')<?`)
+        .bind(companyId,slug,companyName,status,contact,maxAdminCompanies,email,maxAdminCompanies),
+      db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) SELECT ?,?,?,'admin',1 WHERE changes()=1").bind(companyId,email,displayName),
+      db.prepare('INSERT INTO app_state(tenant_id,state_key,state_json,version,updated_by) SELECT ?,?,?,?,? WHERE changes()=1').bind(companyId,'main',DEFAULT_STATE_JSON,1,email)
+    ]);
+    if(!Number(results[0]?.meta?.changes??results[0]?.changes))throw httpError('Neem contact op om meer bedrijfsomgevingen toe te voegen.',429,'COMPANY_LIMIT_REACHED');
+  } catch(error) {
     const retry=await db.prepare("SELECT c.* FROM cws_companies c JOIN cws_memberships m ON m.company_id=c.id WHERE c.id=? AND lower(m.email)=lower(?) AND m.role='admin' AND m.active=1").bind(companyId,email).first();
     if(retry&&retry.name===companyName&&retry.contact_email===contact)return retry;
     throw error;

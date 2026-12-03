@@ -235,14 +235,14 @@ test('R06 resume restores the same order, full address, method and review before
   await page.locator('[name=acceptTerms]').check();await page.getByRole('button',{name:'Verder naar betalen',exact:true}).click();
   await expect(page.getByRole('radio',{name:'Betaalkaart',exact:true})).toBeChecked();
   await page.getByRole('button',{name:'Betaling bevestigen',exact:true}).click();
-  await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=order_resume$/);await expect(page.getByRole('heading',{level:1})).toHaveText('Testbetaling ontvangen');
+  await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=order_resume&company=co_resume$/);await expect(page.getByRole('heading',{level:1})).toHaveText('Testbetaling ontvangen');
   expect(calls.checkout).toHaveLength(1);expect(calls.checkout[0].body).toMatchObject({resumeOrderId:'order_resume',planId:'annual',billing,method:'creditcard',termsVersion:'r06-reviewed',acceptTerms:true});
   expect(calls.checkout[0].headers['x-cws-company']).toBe('co_resume');expect(calls.checkout[0].headers['x-cws-identity']).toBe('owner@example.test');
 });
 
 test('R06 a pending resumed order returns to status without making another payment',async({page})=>{
   const calls=await billingFixture(page,{status:'pending'});await page.goto('/betalen/?orderId=order_resume');
-  await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=order_resume$/);
+  await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=order_resume&company=co_resume$/);
   await expect(page.getByRole('heading',{level:1})).toHaveText('De betaling is nog in behandeling');expect(calls.checkout).toHaveLength(0);
 });
 

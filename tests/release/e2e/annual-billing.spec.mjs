@@ -89,7 +89,7 @@ for (const [planId, period, net, total] of [['maand', 'maand', '59,00', '71,39']
     await page.locator('[name=acceptRecurring]').check();
     await page.getByRole('button', { name: 'Verder naar betalen', exact: true }).click();
     await page.getByRole('button', { name: 'Betaling bevestigen', exact: true }).click();
-    await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=annual-order$/);
+    await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=annual-order&company=annual-company$/);
     expect(calls.checkout).toHaveLength(1);
     expect(calls.checkout[0]).toMatchObject({ planId, acceptTerms: true, acceptRecurring: true, termsVersion: 'reviewed-2026', billing });
     expect(calls.methods).toEqual(['NL']);

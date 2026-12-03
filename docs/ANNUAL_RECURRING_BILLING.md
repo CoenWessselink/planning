@@ -25,6 +25,14 @@ Historische jaarlijkse `oneoff`-orders blijven eenmalig. Betaalafspraken en de a
 
 ## Verificatie en uitrolgrens
 
+### Bewuste productie-vrijgave
+
+Productie vereist naast de Mollie- en webhooksleutels een afzonderlijk beheerde Pages-binding `CWS_BILLING_LIVE_ENABLED` met waarde `true`. De bestaande productie-installatie beheert die vlag als `secret_text` bij app en website; de bron-TOMLs nemen haar niet over als gewone variabele. Een release bewaart de binding en verandert het type niet. De aanwezigheid van de binding bewijst niet dat de waarde al in een bestaande deployment geldt: controleer na publicatie ook de runtime en de openbare catalogus. De database moet daarnaast `enabled=1`, `approved=1`, een niet-lege goedgekeurde `terms_version` en ten minste één ingeschakeld plan met een positief bedrag bevatten. Goedkeuring via de instellingen valideert ook de vereiste verkopersgegevens. De voorwaarden `cws-b2b-2026-12-03`, €59 per maand of €599 per jaar exclusief btw en vijf accounts zijn afzonderlijk goedgekeurde commerciële afspraken; een bronrelease wijzigt die opgeslagen bedragen of goedkeuringsvelden niet.
+
+Het exacte releasebeleid weigert een inline livevlag in elke TOML-sectie, zodat een bronpublicatie de beheerde binding niet stilzwijgend vervangt. Preview gebruikt een eigen database, Access-audience en origins en krijgt geen livevlag: ook een per ongeluk gebonden live-sleutel blijft zonder die vlag geblokkeerd. De demo heeft uitsluitend zijn eigen toegangsdatabase en krijgt nooit betaalrechten. De publicatiecontrole moet de productie-secretbindingen en de afwezigheid van een livevlag in preview/demo apart bevestigen; geheimen horen nooit in bron of rapporten. Nieuwe vrijgave of wijziging van deze runtime-instellingen is een afzonderlijke, expliciete beheerhandeling, gevolgd door controle van de werkelijke runtime. Bewaar bij een gewone bronrelease alle bindingen, goedkeuringsvelden en prijsafspraken.
+
+Een echte provider-TEST bewijst checkout, callback, mandaat, automatische reeks en factuur in de afzonderlijke testomgeving. Zij verleent bewust geen live bedrijfstoegang. De live-entitlementregels worden daarnaast met geïsoleerde fixtures gecontroleerd, inclusief afwijzing vóór betaling en toegang uitsluitend tot het betaalde bedrijf. Geen van beide bewijst een werkelijk afgehandelde live betaling: daarvoor is een afzonderlijk geautoriseerde, daadwerkelijk door Mollie bevestigde live betaling nodig. Een productiebestelling mag nooit handmatig op betaald worden gezet als testvervanging.
+
 De gerichte backendtestset is:
 
 ```sh

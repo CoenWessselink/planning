@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { ROOT, ENVIRONMENTS, WRANGLER_VERSION, PUBLIC_ROUTES, PRIVATE_SHARED_MODULES, copyPrivateSharedModules, assertSnapshot, loadVerification,
-  packageSnapshot, parseArguments, resolveCommit, validateConfig, validatePublicRoutes, validateDemoRoutes } from '../../../scripts/build-release.mjs';
+  packageSnapshot, parseArguments, parseReleaseToml, resolveCommit, validateConfig, validatePublicRoutes, validateDemoRoutes } from '../../../scripts/build-release.mjs';
 import {buildDemo} from '../../../scripts/build-demo.mjs';
 import { validateRelease } from '../../../scripts/deploy-release.mjs';
 
@@ -46,6 +46,25 @@ test('both actual Wrangler configurations pin distinct projects, Access and both
     app.replace('pages_build_output_dir = "dist"', 'pages_build_output_dir = "."'),
     app.replace('[vars]', '[vars]\nCWS_BILLING_LIVE_ENABLED = "true"'),
   ]) assert.throws(() => validateConfig(changed, 'app'));
+});
+
+test('release vars cannot introduce or replace the separately managed live billing permission', async () => {
+  for (const [target, filename] of [['app', 'wrangler.toml'], ['website', 'wrangler.website.toml']]) {
+    const text = await readFile(path.join(ROOT, filename), 'utf8');
+    validateConfig(text, target);
+    const parsed = parseReleaseToml(text);
+    for (const section of ['vars', 'env.production.vars', 'env.preview.vars']) {
+      assert.equal(Object.hasOwn(parsed.sections[section], 'CWS_BILLING_LIVE_ENABLED'), false);
+      for (const value of ['true', 'false']) {
+        assert.throws(() => validateConfig(text.replace(`[${section}]`, `[${section}]\nCWS_BILLING_LIVE_ENABLED = "${value}"`), target), target + ' ' + section);
+      }
+    }
+  }
+  const demo = await readFile(path.join(ROOT, 'wrangler.demo.toml'), 'utf8');
+  for (const section of ['vars', 'env.production.vars', 'env.preview.vars']) {
+    assert.equal(Object.hasOwn(parseReleaseToml(demo).sections[section], 'CWS_BILLING_LIVE_ENABLED'), false);
+    assert.throws(() => validateConfig(demo.replace(`[${section}]`, `[${section}]\nCWS_BILLING_LIVE_ENABLED = "true"`), 'demo'));
+  }
 });
 
 test('source archives require an explicit full commit and missing verification never permits release', async t => {
