@@ -73,6 +73,11 @@ test('static website language routes take precedence over a stale cookie and ret
  assert.equal(env.writes.at(-1),'https://www.cws-planning.com/en/functies/');
  const dutch=context({url:'https://www.cws-planning.com/',cookie:'cws_language=en',websiteConfig:{...websiteConfig,pageLanguage:'nl',pagePath:'/'}});
  assert.equal(dutch.locale.get(),'nl');
+ assert.equal(dutch.values.get('cws_language'),'nl','An existing preference follows the explicitly opened Dutch route');
+ const firstDutch=context({url:'https://www.cws-planning.com/',websiteConfig:{...websiteConfig,pageLanguage:'nl',pagePath:'/'}});
+ assert.equal(firstDutch.locale.get(),'nl');
+ assert.equal(firstDutch.locale.hasPreference(),false,'A default first visit is not an explicit new preference');
+ assert.equal(firstDutch.values.has('cws_language'),false);
 });
 
 test('a protected checkout does not acquire public language prefixes on its own host',()=>{

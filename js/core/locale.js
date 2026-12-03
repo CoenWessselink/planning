@@ -26,10 +26,13 @@
   try {websiteConfig=JSON.parse(document.querySelector?.("#cws-public-config")?.textContent || "{}");} catch (_) {}
   const websiteRoutes = new Set((websiteConfig.localizedRoutes || []).filter(route => typeof route === "string" && /^\/(?:[a-z0-9-]+\/)*$/.test(route)));
   const staticLanguage = normalize(websiteConfig.pageLanguage);
+  const storedLanguage = readStored();
   // An authored language URL is stable for visitors and crawlers, regardless
   // of a previous preference on another page or in the application.
-  let current = explicit || staticLanguage || readStored() || "nl";
-  let preferenceChosen = Boolean(explicit || staticLanguage || readStored());
+  let current = explicit || staticLanguage || storedLanguage || "nl";
+  // Merely visiting the default Dutch site is not a new explicit preference.
+  // Preserve the established query-free Dutch signup and checkout handoff.
+  let preferenceChosen = Boolean(explicit || storedLanguage || (staticLanguage && staticLanguage !== "nl"));
   const get = () => current;
   const locale = () => regions[current];
   function remember(language) {
@@ -210,7 +213,7 @@
     formatDate:(value,options)=>new Intl.DateTimeFormat(locale(),options).format(value instanceof Date?value:new Date(value)),
     missing:()=>current==="nl"?[]:Array.from(missing).filter(source=>catalog.get(templateKey(source).key)?.[current]===undefined).sort()});
   register({"Taal":{en:"Language",de:"Sprache"},"Taal wijzigen":{en:"Change language",de:"Sprache ändern"}});
-  if(explicit||staticLanguage)remember(explicit||staticLanguage);
+  if(explicit||(staticLanguage&&preferenceChosen))remember(explicit||staticLanguage);
   window.addEventListener("storage",event=>{
     const language=event.key===key&&normalize(event.newValue);
     if(!language||(language===current&&!changingLanguage))return;
