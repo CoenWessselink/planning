@@ -156,9 +156,9 @@ test('generated production SEO uses www throughout; preview and private routes r
       const html = await readFile(path.join(output, page.file), 'utf8');
       reviewPageAssets(html);
       if (production && page.path === '/') {
-        assert.throws(() => reviewPageAssets(html.replace('site.css?v=20261203-commercial', 'site.css?v=20261203-login')), /CSS/);
+        assert.throws(() => reviewPageAssets(html.replace('site.css?v=20261203-legal-seo', 'site.css?v=20261203-login')), /CSS/);
       }
-      assert.ok(html.includes('<meta name="robots" content="' + (production && !page.private ? 'index,follow' : 'noindex,follow') + '">'));
+      assert.ok(html.includes('<meta name="robots" content="' + (production && !page.private ? 'index,follow,max-image-preview:large' : 'noindex,follow') + '">'));
       const canonical = [...html.matchAll(/<link rel="canonical" href="([^"]+)">/g)].map(match => match[1]);
       assert.deepEqual(canonical, page.private ? [] : [origins.publicOrigin + page.path]);
       const config = JSON.parse(html.match(/<script type="application\/json" id="cws-public-config">([^<]+)<\/script>/)[1]);
@@ -168,7 +168,7 @@ test('generated production SEO uses www throughout; preview and private routes r
       assert.equal(config.indexing, production);
     }
     const sitemap = await readFile(path.join(output, 'sitemap.xml'), 'utf8');
-    assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]), pages.filter(page => !page.private).map(page => origins.publicOrigin + page.path));
+    assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]), (production ? pages.filter(page => !page.private).map(page => origins.publicOrigin + page.path) : []));
     const robots = await readFile(path.join(output, 'robots.txt'), 'utf8');
     assert.equal(robots, 'User-agent: *\nAllow: /\nDisallow: /api/\n' + (production ? `Sitemap: ${PUBLIC}/sitemap.xml\n` : ''));
   }

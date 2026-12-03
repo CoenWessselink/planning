@@ -20,7 +20,7 @@
   if (publicOrigin && publicOrigin !== location.origin && appOrigin === location.origin) {
     $$('a[href^="/"]').forEach(link => {
       const target = new URL(link.getAttribute("href"), location.origin);
-      if (target.pathname === "/" || /^\/(?:functies|voor-wie|demo|tarieven|contact|veelgestelde-vragen|aanmelden|privacy|voorwaarden)(?:\/|$)/.test(target.pathname)) {
+      if (target.pathname === "/" || /^\/(?:functies|voor-wie|demo|tarieven|contact|veelgestelde-vragen|aanmelden|privacy|voorwaarden|verwerkersovereenkomst|gegevens-en-overstappen)(?:\/|$)/.test(target.pathname)) {
         link.href = publicOrigin + target.pathname + target.search + target.hash;
       }
     });
@@ -696,6 +696,27 @@
       profile=null;
     }
     if(paymentBlocked)return;
+    const legal=catalog.legal;
+    if(catalog.termsVersion==='cws-b2b-2026-12-03-v2'&&(!legal||legal.version!==catalog.termsVersion||!/^[a-f0-9]{64}$/.test(legal.sha256||'')||!Array.isArray(legal.documents)||['terms','processing','exit'].some(id=>!legal.documents.some(doc=>doc.id===id)))){
+      message.hidden=false;messageText.textContent='De contractdocumenten zijn niet volledig geladen. Open de betaalpagina opnieuw; er is geen betaling gestart.';return;
+    }
+    if(legal){
+      const downloads=$('[data-legal-downloads]',checkout),links=$('[data-legal-documents]',checkout),business=$('[data-business-declaration]',checkout);
+      downloads.replaceChildren();links.replaceChildren();links.hidden=false;business.hidden=false;
+      checkout.elements.acceptBusiness.disabled=false;checkout.elements.acceptBusiness.required=true;
+      text('[data-business-text]',legal.businessDeclaration,checkout);text('[data-legal-consent]',legal.consentText,checkout);
+      legal.documents.filter(doc=>['terms','processing','exit'].includes(doc.id)).forEach(doc=>{
+        const row=document.createElement('p'),read=document.createElement('a'),pdf=document.createElement('a');
+        read.href=new URL(doc.url,publicOrigin||location.origin).href;read.textContent=doc.title+' · '+doc.version;read.className='text-link';read.target='_blank';read.rel='noopener';
+        pdf.href=new URL(doc.pdfUrl,publicOrigin||location.origin).href;pdf.textContent=doc.title+' (PDF)';pdf.download='';pdf.target='_blank';pdf.rel='noopener';
+        row.append(read);links.append(row);downloads.append(pdf,document.createElement('br'));
+      });
+      const version=document.createElement('span');version.textContent='Documentpakket '+legal.version;downloads.append(version);
+      const registration=checkout.elements['billing-registrationId'];registration.required=true;registration.pattern='[0-9]{8}';registration.maxLength=8;registration.inputMode='numeric';
+      registration.setAttribute('aria-describedby','business-registration-help');
+      const registrationLabel=checkout.querySelector('label[for="billing-registrationId"]');if(registrationLabel)registrationLabel.textContent='KvK-nummer *';
+      const help=document.createElement('p');help.id='business-registration-help';help.className='field-hint';help.textContent='Alleen zakelijke afnemers. Vul uw KvK-nummer van acht cijfers in. Voor een organisatie zonder KvK-nummer kunt u contact opnemen.';registration.after(help);
+    }
     content.hidden = false;
     if (catalog.mode === "test") messageText.textContent = "Testbetaling: deze route controleert de betaalafhandeling en activeert geen live abonnement.";
     else message.hidden = true;
@@ -766,6 +787,7 @@
       recurringConsent.hidden = plan.paymentType !== "recurring";
       checkout.elements.acceptRecurring.required = plan.paymentType === "recurring";
       checkout.elements.acceptRecurring.checked = false;checkout.elements.acceptTerms.checked=false;
+      if(checkout.elements.acceptBusiness)checkout.elements.acceptBusiness.checked=false;
       text("[data-recurring-text]", "Ik geef toestemming om " + money(total, plan.currency) + " inclusief btw (" + money(plan.amountCents, plan.currency) + " exclusief btw) per " + period + " automatisch te betalen voor dit abonnement.");
       text("[data-summary-note]", plan.paymentType === "recurring" ? "Uw abonnement wordt automatisch per " + period + " verlengd. Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode." : "U betaalt eenmalig voor één " + period + ". Er volgt geen automatische verlenging.");
       const country = checkout.elements["billing-country"];
@@ -800,6 +822,7 @@
       if(!methodsReady||![0,1,2].every(stageValid))return;
       const plan=planNow();
       const payload={planId:plan.id,method:checkout.elements.method?.value,billing:billingValue(),acceptTerms:checkout.elements.acceptTerms.checked,acceptRecurring:checkout.elements.acceptRecurring.checked,termsVersion:catalog.termsVersion,...(resumeOrderId?{resumeOrderId}:{} )};
+      if(legal){payload.legalDigest=legal.sha256;payload.acceptBusiness=checkout.elements.acceptBusiness.checked;}
       const fingerprint=JSON.stringify(payload);
       if(fingerprint!==requestFingerprint){idempotencyKey=crypto.randomUUID();requestFingerprint=fingerprint;}
       payload.idempotencyKey=idempotencyKey;

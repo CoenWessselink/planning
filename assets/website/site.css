@@ -1,6 +1,12 @@
-@font-face{font-family:Open Sans;src:url('/assets/fonts/open-sans-regular.woff2') format('woff2'),url('/assets/fonts/open-sans-regular.woff') format('woff');font-weight:400;font-display:swap}
-@font-face{font-family:Open Sans;src:url('/assets/fonts/open-sans-semibold.woff2') format('woff2'),url('/assets/fonts/open-sans-semibold.woff') format('woff');font-weight:600;font-display:swap}
-@font-face{font-family:Open Sans;src:url('/assets/fonts/open-sans-bold.woff2') format('woff2'),url('/assets/fonts/open-sans-bold.woff') format('woff');font-weight:700;font-display:swap}
+@font-face{font-family:Open Sans;src:url('/assets/fonts/open-sans-regular.woff2') format('woff2'),url('/assets/fonts/open-sans-regular.woff') format('woff');font-weight:400;font-display:swap;unicode-range:U+02BC,U+02C6-02C7,U+02C9,U+02D8-02DD,U+02F3,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03CE,U+03D1-03D2,U+03D6,U+0400-0486,U+0488-0513,U+1F4D,U+2070,U+2074-2079,U+207F,U+215B-215E,U+25CA,U+FB00-FB04,U+FFFC}
+@font-face{font-family:Open Sans;src:url('/assets/fonts/open-sans-semibold.woff2') format('woff2'),url('/assets/fonts/open-sans-semibold.woff') format('woff');font-weight:600;font-display:swap;unicode-range:U+02BC,U+02C6-02C7,U+02C9,U+02D8-02DD,U+02F3,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03CE,U+03D1-03D2,U+03D6,U+0400-0486,U+0488-0513,U+1F4D,U+2070,U+2074-2079,U+207F,U+215B-215E,U+25CA,U+FB00-FB04,U+FFFC}
+@font-face{font-family:Open Sans;src:url('/assets/fonts/open-sans-bold.woff2') format('woff2'),url('/assets/fonts/open-sans-bold.woff') format('woff');font-weight:700;font-display:swap;unicode-range:U+02BC,U+02C6-02C7,U+02C9,U+02D8-02DD,U+02F3,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03CE,U+03D1-03D2,U+03D6,U+0400-0486,U+0488-0513,U+1F4D,U+2070,U+2074-2079,U+207F,U+215B-215E,U+25CA,U+FB00-FB04,U+FFFC}
+
+/* Latin subsets plus the full-font complement above. Exact fallback coverage avoids
+   fetching a full font for decorative symbols it cannot render. */
+@font-face{font-family:Open Sans;src:url('/assets/fonts/open-sans-regular-latin.woff2?v=20261203-legal-seo') format('woff2');font-weight:400;font-display:swap;unicode-range:U+0000-024F,U+0300-036F,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+2100-214F,U+2190-22FF,U+FEFF,U+FFFD}
+@font-face{font-family:Open Sans;src:url('/assets/fonts/open-sans-semibold-latin.woff2?v=20261203-legal-seo') format('woff2');font-weight:600;font-display:swap;unicode-range:U+0000-024F,U+0300-036F,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+2100-214F,U+2190-22FF,U+FEFF,U+FFFD}
+@font-face{font-family:Open Sans;src:url('/assets/fonts/open-sans-bold-latin.woff2?v=20261203-legal-seo') format('woff2');font-weight:700;font-display:swap;unicode-range:U+0000-024F,U+0300-036F,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+2100-214F,U+2190-22FF,U+FEFF,U+FFFD}
 
 /* Verified provider details and the published subscription terms. */
 .provider-details{margin-top:30px;padding-top:25px;border-top:1px solid var(--line)}
@@ -281,3 +287,43 @@
   .comparison th,.comparison td{padding:16px 12px;font-size:.86rem;overflow-wrap:anywhere}
   .comparison th:first-child,.comparison td:first-child{width:44%}
 }
+
+/* Contextual search content and accessible, real page hierarchy. */
+.breadcrumb ol{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.breadcrumb li{display:flex;align-items:center;gap:10px;max-width:100%}
+.breadcrumb li+li:before{content:"/";color:#8d9eb0;flex:none}
+.breadcrumb a{text-underline-offset:3px}
+.breadcrumb [aria-current="page"]{color:#4b6178;overflow-wrap:anywhere}
+.seo-content-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 64px;align-items:start}
+.seo-article{min-width:0}
+.seo-article:only-child{grid-column:1/-1;max-width:850px}
+.seo-article h2{font-size:clamp(1.45rem,2.1vw,1.9rem);line-height:1.28;margin-bottom:20px;letter-spacing:-.03em}
+.seo-article p{font-size:.98rem;line-height:1.85;margin:0 0 17px;color:#516982}
+.seo-checklist{padding-left:22px;margin:20px 0;color:#516982;line-height:1.8}
+.seo-checklist li{padding-left:3px;margin-bottom:9px}
+.seo-related-links{list-style:none;padding:0;margin:22px 0 0;display:flex;flex-wrap:wrap;gap:12px 22px}
+.seo-related-links a{font-size:.92rem;font-weight:600;color:#1b5baf;text-decoration:underline;text-underline-offset:4px;line-height:1.6}
+.seo-related-links a:hover{color:#153b69}
+.legal-document section{margin:0 0 32px;scroll-margin-top:24px}
+.legal-document h2,.legal-document h3{overflow-wrap:anywhere}
+.legal-document ul,.legal-document ol{padding-left:24px;line-height:1.85;color:#516982}
+.legal-document li{margin-bottom:10px}
+.legal-document a{overflow-wrap:anywhere;text-underline-offset:3px}
+.legal-contents{padding:18px 22px;border:1px solid #d5e3f2;border-radius:12px;background:#f7faff;margin-bottom:32px}
+.legal-contents summary{cursor:pointer;font-weight:600;color:#1b3653;min-height:28px;line-height:1.7}
+.legal-contents ul,.legal-contents ol{margin:16px 0 0;padding-left:22px}
+.legal-contents li{margin-bottom:9px;font-size:.92rem}
+.legal-table-scroll{max-width:100%;overflow:auto;margin:22px 0;border:1px solid #d5e3f2;border-radius:10px;overscroll-behavior-x:contain}
+.legal-table-scroll table{border-collapse:collapse;min-width:400px;width:100%;font-size:.88rem;line-height:1.65}
+.legal-table-scroll th,.legal-table-scroll td{padding:13px 15px;text-align:left;vertical-align:top;border-bottom:1px solid #d5e3f2;overflow-wrap:anywhere}
+.legal-table-scroll thead{background:#edf4fc;color:#163957}
+.legal-table-scroll tr:last-child td{border-bottom:0}
+.footer-legal{flex-wrap:wrap;justify-content:flex-end;row-gap:12px}
+@media(max-width:760px){.seo-content-grid{grid-template-columns:1fr;gap:32px}.seo-article h2{font-size:1.55rem}.seo-article p{font-size:.95rem}.seo-related-links{display:block}.seo-related-links li{margin-bottom:14px}.legal-contents{padding:16px}.legal-table-scroll th,.legal-table-scroll td{padding:10px 12px}.footer-legal{justify-content:flex-start}.footer-bottom>span{flex-shrink:0}}
+@media print{.seo-content-grid{display:block}.seo-article{break-inside:avoid;margin-bottom:22px}.legal-contents{display:none}.legal-document section{break-inside:auto}.legal-table-scroll{overflow:visible}.legal-table-scroll table{min-width:0}.legal-table-scroll thead{display:table-header-group}}
+/* Dutch compound headings must remain inside a 320 px viewport. */
+.page-hero h1{overflow-wrap:anywhere;hyphens:auto}
+@media(max-width:760px){.home-page .hero h1{font-size:clamp(2.2rem,7.8vw,3.7rem)}}
+.article-grid>*{min-width:0}
+.legal-document{min-width:0;max-width:100%}
+.seo-article h2,.module-detail-icon h2,.module-detail-copy li{overflow-wrap:anywhere;hyphens:auto}

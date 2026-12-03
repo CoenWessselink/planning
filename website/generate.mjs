@@ -23,45 +23,98 @@ if (configuredVideoDate && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z
 const config = { publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "design", videoDuration: 40 };
 const html = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const safeJSON = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+const byPath = new Map(pages.map(page => [page.path, page]));
+if (byPath.size !== pages.length) throw new Error("Duplicate website routes are not allowed.");
+if (new Set(pages.map(page => page.file)).size !== pages.length) throw new Error("Duplicate website output files are not allowed.");
+const labels = page => page.label || page.title.split(" | ")[0];
+function breadcrumbs(page) {
+  if (page.path === "/") return [];
+  const parts = page.path.split("/").filter(Boolean);
+  const parents = parts.slice(0, -1).map((_, index) => "/" + parts.slice(0, index + 1).join("/") + "/").filter(route => byPath.has(route));
+  return [{path:"/",label:"Home"}, ...parents.map(route => ({path:route,label:labels(byPath.get(route))})), {path:page.path,label:labels(page)}];
+}
+function organization() {
+  return {
+    "@type":"Organization", "@id":publicOrigin + "/#organization", name:"CWS Planning",
+    legalName:"CWS Projectmanagement & Engineering", url:publicOrigin + "/",
+    logo:publicOrigin + "/assets/website/cws-logo.svg", email:"info@cws-planning.nl", telephone:"+31639443938",
+    address:{"@type":"PostalAddress",streetAddress:"Veldovenweg 17",postalCode:"7621 GR",addressLocality:"Borne",addressCountry:"NL"},
+    vatID:"NL004439803B26", identifier:{"@type":"PropertyValue",propertyID:"KvK",value:"98090097"},
+    contactPoint:{"@type":"ContactPoint",contactType:"klantenservice",email:"info@cws-planning.nl",telephone:"+31639443938",availableLanguage:"Dutch"}
+  };
+}
 await rm(out, { recursive:true, force:true });
 await mkdir(out, { recursive:true });
 for (const page of pages) {
+  if (!/^\/(?:[a-z0-9-]+\/)*$/.test(page.path) || !page.file.endsWith("index.html") || page.file.includes("..")) throw new Error("Invalid website route: " + page.path);
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
+  // The manifest owns page metadata: template copy cannot silently drift from
+  // the title, social preview and sitemap used by a release.
+  for (const [pattern, replacement, name] of [
+    [/<title>[^<]*<\/title>/g, "<title>" + html(page.title) + "</title>", "title"],
+    [/<meta name="description" content="[^"]*">/g, '<meta name="description" content="' + html(page.description) + '">', "description"]
+  ]) {
+    if ([...content.matchAll(pattern)].length !== 1) throw new Error("Exactly one " + name + " is required: " + page.file);
+    content = content.replace(pattern, () => replacement);
+  }
+  if ((content.match(/<h1(?:\s|>)/g) || []).length !== 1) throw new Error("Exactly one H1 is required: " + page.file);
   const canonical = publicOrigin ? publicOrigin + page.path : "";
+  const crumbs = breadcrumbs(page);
+  if (crumbs.length) {
+    const trail = '<nav class="breadcrumb" aria-label="Kruimelpad"><ol>' + crumbs.map((crumb, index) => '<li>' + (index === crumbs.length - 1 ? '<span aria-current="page">' + html(crumb.label) + '</span>' : '<a href="' + html(crumb.path) + '">' + html(crumb.label) + '</a>') + '</li>').join("") + '</ol></nav>';
+    content = content.replace(/<div class="breadcrumb">.*?<\/div>/s, () => trail);
+  }
   const meta = [
-    '<meta name="robots" content="' + (indexable && !page.private ? "index,follow" : "noindex,follow") + '">',
+    '<meta name="robots" content="' + (indexable && !page.private ? "index,follow,max-image-preview:large" : "noindex,follow") + '">',
     '<meta property="og:type" content="website">',
     '<meta property="og:locale" content="nl_NL">',
     '<meta property="og:site_name" content="CWS Planning">',
     '<meta property="og:title" content="' + html(page.title) + '">',
     '<meta property="og:description" content="' + html(page.description) + '">',
-    '<meta name="twitter:card" content="summary_large_image">'
+    '<meta name="twitter:card" content="summary_large_image">',
+    '<meta name="twitter:title" content="' + html(page.title) + '">',
+    '<meta name="twitter:description" content="' + html(page.description) + '">'
   ];
   if (canonical && !page.private) {
+    const imageURL = publicOrigin + "/assets/website/hero_3d-1200.webp";
+    const imageAlt = "CWS Planning: illustratie van een werkplaats met verbonden digitale planningen";
     meta.push('<link rel="canonical" href="' + html(canonical) + '">');
     meta.push('<meta property="og:url" content="' + html(canonical) + '">');
-    meta.push('<meta property="og:image" content="' + html(publicOrigin + "/assets/website/hero_3d.webp") + '">');
-    meta.push('<meta property="og:image:alt" content="CWS Planning: een werkplaats met verbonden digitale planningen">');
-    const graph = [{ "@type":"WebSite", "@id":publicOrigin + "/#website", name:"CWS Planning", url:publicOrigin + "/", inLanguage:"nl-NL" }];
-    if (page.path !== "/") graph.push({ "@type":"BreadcrumbList", itemListElement:[{ "@type":"ListItem", position:1, name:"Home", item:publicOrigin + "/" },{ "@type":"ListItem", position:2, name:page.title.split(" | ")[0], item:canonical }] });
-    if (page.path === "/demo/" && configuredVideoDate) graph.push({ "@type":"VideoObject", name:"CWS Planning ontwerpdemonstratie", description:"Ontwerpdemonstratie met fictieve voorbeeldgegevens. Bedrijfskeuze, projectplanning, taken verschuiven en de gevolgen voor de capaciteit.", thumbnailUrl:publicOrigin + "/assets/website/video-poster.jpg", contentUrl:publicOrigin + "/assets/website/product-demo.mp4", uploadDate:configuredVideoDate, duration:"PT40S", inLanguage:"nl-NL", isFamilyFriendly:true });
-    meta.push('<script type="application/ld+json">' + safeJSON({ "@context":"https://schema.org", "@graph":graph }) + "</script>");
+    meta.push('<meta property="og:image" content="' + html(imageURL) + '">');
+    meta.push('<meta property="og:image:type" content="image/webp">');
+    meta.push('<meta property="og:image:width" content="1200">');
+    meta.push('<meta property="og:image:height" content="675">');
+    meta.push('<meta property="og:image:alt" content="' + imageAlt + '">');
+    meta.push('<meta name="twitter:image" content="' + html(imageURL) + '">');
+    meta.push('<meta name="twitter:image:alt" content="' + imageAlt + '">');
+    const graph = [
+      organization(),
+      {"@type":"WebSite","@id":publicOrigin + "/#website",name:"CWS Planning",alternateName:"CWS Planning software",url:publicOrigin + "/",inLanguage:"nl-NL",publisher:{"@id":publicOrigin + "/#organization"}},
+      {"@type":page.path === "/contact/" ? "ContactPage" : "WebPage","@id":canonical + "#webpage",url:canonical,name:page.title,description:page.description,inLanguage:"nl-NL",isPartOf:{"@id":publicOrigin + "/#website"},publisher:{"@id":publicOrigin + "/#organization"},...(crumbs.length ? {breadcrumb:{"@id":canonical + "#breadcrumb"}} : {})}
+    ];
+    if (crumbs.length) graph.push({"@type":"BreadcrumbList","@id":canonical + "#breadcrumb",itemListElement:crumbs.map((crumb, index) => ({"@type":"ListItem",position:index + 1,name:crumb.label,item:publicOrigin + crumb.path}))});
+    // Do not fabricate a publication date or ratings to obtain video/app rich
+    // results. Video markup is emitted only with a real supplied upload date.
+    if (page.path === "/demo/" && configuredVideoDate) graph.push({"@type":"VideoObject",name:"CWS Planning ontwerpdemonstratie",description:"Ontwerpdemonstratie met fictieve voorbeeldgegevens. Bedrijfskeuze, projectplanning, taken verschuiven en de gevolgen voor de capaciteit.",thumbnailUrl:publicOrigin + "/assets/website/video-poster.jpg",contentUrl:publicOrigin + "/assets/website/product-demo.mp4",uploadDate:configuredVideoDate,duration:"PT40S",inLanguage:"nl-NL",isFamilyFriendly:true});
+    meta.push('<script type="application/ld+json">' + safeJSON({"@context":"https://schema.org","@graph":graph}) + "</script>");
   }
+  if ((content.match(/<!--CWS_META-->/g) || []).length !== 1 || (content.match(/<!--CWS_CONFIG-->/g) || []).length !== 1) throw new Error("Metadata/config anchor missing or duplicated: " + page.file);
   content = content.replace("<!--CWS_META-->", meta.join("\n"));
   content = content.replace("<!--CWS_CONFIG-->", '<script type="application/json" id="cws-public-config">' + safeJSON(config) + "</script>");
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-commercial");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-legal-seo");
+  content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   const target = path.join(out, page.file);
   await mkdir(path.dirname(target), { recursive:true });
   await writeFile(target, content, "utf8");
 }
 await writeFile(path.join(out, "404.html"), await readFile(path.join(out, "niet-gevonden", "index.html"), "utf8"), "utf8");
-// Let crawlers see noindex on public form pages. Private application data is
-// protected by authentication, never by robots.txt.
+// Crawlers must be allowed to read noindex. Authentication, rather than robots,
+// protects application data. Preview builds do not advertise indexable URLs.
 const robots = "User-agent: *\nAllow: /\nDisallow: /api/\n" + (indexable ? "Sitemap: " + publicOrigin + "/sitemap.xml\n" : "");
 await writeFile(path.join(out, "robots.txt"), robots, "utf8");
-const urls = publicOrigin ? pages.filter(page => !page.private).map(page => "  <url><loc>" + html(publicOrigin + page.path) + "</loc></url>").join("\n") : "";
+const urls = indexable ? pages.filter(page => !page.private).map(page => "  <url><loc>" + html(publicOrigin + page.path) + "</loc></url>").join("\n") : "";
 await writeFile(path.join(out, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "\n</urlset>\n", "utf8");
 console.log("CWS marketing build: " + pages.length + " pages; indexing " + (indexable ? "enabled" : "disabled") + "; output " + out);

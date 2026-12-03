@@ -27,3 +27,13 @@ License: Apache-2.0
  .
  On Debian systems, the complete text of the Apache License Version 2.0
  can be found in `/usr/share/common-licenses/Apache-2.0'.
+
+Website subsets (modified files):
+ open-sans-regular-latin.woff2
+ open-sans-semibold-latin.woff2
+ open-sans-bold-latin.woff2
+These website subsets retain the original outlines, metrics and license.
+They were generated on 2026-12-03 with scripts/build-website-fonts.py.
+The full original fonts are retained for other Unicode characters.
+
+The full Apache License 2.0 is included in LICENSE-Apache-2.0.txt.

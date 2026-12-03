@@ -1,0 +1,113 @@
+Verwerkersovereenkomst CWS Planning
+
+Versie: cws-dpa-2026-12-03-v1
+
+Datum: 3 december 2026
+
+Deze verwerkersovereenkomst hoort bij contractpakket cws-b2b-2026-12-03-v2. Zij geldt voor persoonsgegevens die CWS Planning in opdracht van de zakelijke klant verwerkt. De klant wordt geïdentificeerd door de bij het contract behorende bestelling en bedrijfsomgeving.
+
+1. Partijen, rollen en looptijd
+
+De klant is voor de hier beschreven gegevens verwerkingsverantwoordelijke, of een verwerker die bevoegd is CWS als subverwerker in te schakelen. CWS Projectmanagement & Engineering, Veldovenweg 17, 7621 GR Borne, KvK 98090097, is verwerker. CWS is bereikbaar via info@cws-planning.nl.
+
+Deze overeenkomst geldt zolang CWS persoonsgegevens van de klant verwerkt, met inbegrip van ondersteuning, export, afwikkeling en noodzakelijke resterende verwijdering. De klant geeft door aanvaarding van het contractpakket een schriftelijke opdracht voor de hieronder omschreven verwerking en voor de vermelde subverwerkers.
+
+De feitelijke rol is leidend. CWS is zelfstandig verwerkingsverantwoordelijke voor de eigen verkoop-, contract-, factuur- en contactadministratie en noodzakelijke eigen beveiligingsdoeleinden. Deze eigen verwerkingen staan in de privacyverklaring. Deze overeenkomst geeft CWS geen bevoegdheid om klantinhoud voor andere eigen doeleinden te gebruiken.
+
+2. Omschrijving van de verwerking
+
+Het onderwerp is het beschikbaar stellen en beheren van een bedrijfsomgeving voor project- en capaciteitsplanning. Het doel is het opslaan, tonen, bewerken, delen binnen de door de klant gekozen rechten, exporteren, beveiligen, herstellen en beëindigen van die omgeving. De klant bepaalt welke projectinhoud en persoonsgegevens nodig zijn.
+
+De verwerking vindt op doorlopende basis plaats tijdens het gebruik en op verzoek bij ondersteuning en exit. De betrokkenen zijn gebruikers, medewerkers, ingehuurde krachten en zakelijke contactpersonen van de klant en, uitsluitend voor zover de klant dat invoert, contactpersonen van diens opdrachtgevers, leveranciers en andere projectpartners.
+
+Categorie | Mogelijke persoonsgegevens en handelingen
+
+Gebruikers en toegang | Naam, zakelijk e-mailadres, bedrijfsrelatie, rol, uitnodigings- en toegangsstatus; identificeren, autoriseren en beheren.
+
+Planning en capaciteit | Namen of identificatoren van medewerkers/contactpersonen, afdelingen, inzet, taken, uren, datums en niet-medische afwezigheid; plannen, berekenen, tonen en exporteren.
+
+Projecten en documenten | Door de klant ingevoerde projectnamen, zakelijke contactgegevens, toelichtingen en bestanden; opslaan, bewerken, delen, downloaden en herstellen.
+
+Beheer en ondersteuning | Handelingslog, actor/e-mail, tijdstippen, eigen ondersteuningsberichten en beperkte technische informatie; controleren, beveiligen, foutzoeken en afwikkelen.
+
+3. Instructies en verplichtingen van de klant
+
+CWS verwerkt gegevens alleen op gedocumenteerde instructie van de klant, waaronder deze overeenkomst en handelingen van bevoegde gebruikers, tenzij een toepasselijke wettelijke verplichting anders voorschrijft. CWS meldt zo'n wettelijke verplichting vooraf, tenzij de wet dit verbiedt. Instructies over export, herstel en verwijdering moeten afkomstig zijn van een verifieerbare bevoegde vertegenwoordiger.
+
+CWS meldt het onmiddellijk wanneer een instructie naar zijn oordeel in strijd is met de AVG of andere toepasselijke gegevensbeschermingsregels. Partijen zoeken een rechtmatige oplossing; CWS hoeft een onrechtmatige instructie niet uit te voeren.
+
+De klant zorgt voor een geldige grondslag, passende informatie aan betrokkenen, juiste gegevens, dataminimalisatie en een passende inrichting van gebruikersrechten. Als de klant zelf verwerker is, staat hij ervoor in dat de verantwoordelijke deze uitbesteding en instructies heeft toegestaan. Dit verplaatst de eigen wettelijke verplichtingen van CWS niet naar de klant.
+
+De standaarddienst is niet ingericht voor bijzondere of strafrechtelijke persoonsgegevens, BSN, identiteitsbewijzen of geheimen zoals wachtwoorden en API-sleutels. De klant voert die gegevens niet in zonder voorafgaande schriftelijke afstemming over noodzaak en aanvullende maatregelen. Een functienaam of vrij tekstveld is geen toestemming om medische details te verwerken.
+
+4. Geheimhouding en beveiligingsmaatregelen
+
+CWS waarborgt dat personen die voor CWS toegang hebben tot persoonsgegevens tot geheimhouding zijn verplicht en alleen toegang krijgen voor hun taak. CWS neemt, rekening houdend met risico, stand van de techniek, aard en omvang van de verwerking, passende technische en organisatorische maatregelen volgens artikel 32 AVG en houdt die maatregelen in stand.
+
+De maatregelen omvatten de onderstaande inrichting en beheerafspraken. Zij zijn een beschrijving van het beveiligingsniveau, geen toezegging van foutloosheid, een certificering van CWS of exclusieve opslag in Nederland of de EU.
+
+- HTTPS/TLS voor de dienst en beveiligde toegang tot de beheeromgeving; geen openbare toegang tot planningsgegevens of documentdownloads zonder toepasselijke autorisatie.
+
+- Identiteitscontrole via Cloudflare Access; servercontrole van ondertekende identiteit, doelgroep en geldigheidsduur; gebruikersrechten en gegevensvragen zijn aan de juiste bedrijfsomgeving gekoppeld.
+
+- Afzonderlijke gebruikersrollen, controle op bedrijfsbeheerderrechten en registratie van belangrijke beheerhandelingen. Ondersteuningstoegang is beperkt naar doel en bevoegdheid.
+
+- Gescheiden productie- en testomgevingen. Wijzigingen worden versiegewijs beheerd en op relevante functionaliteit, beveiliging en gegevensscheiding gecontroleerd.
+
+- Gecontroleerde versiehistorie, providerherstelvoorzieningen en herstelprocedures. De aanwezigheid van historiek is geen onbeperkte bewaarplicht of vaste RPO/RTO-garantie. Herstel wordt met passende controles uitgevoerd.
+
+- Beperkte toegang tot sleutels en beheeraccounts, passende bescherming van beheerapparaten en vermijding van persoonsgegevens in onnodige diagnostiek. Productiegegevens worden niet zonder passende instructie en waarborgen naar ontwikkel- of AI-diensten gekopieerd.
+
+- Een procedure voor incidentbehandeling, rechtenverzoeken, geverifieerde export en gecontroleerde verwijdering, inclusief resterende herstelkopieën. Bij herstel worden eerder uitgevoerde verwijderingen opnieuw toegepast.
+
+5. Subverwerkers en overige ontvangers
+
+De klant geeft algemene schriftelijke toestemming voor de hieronder genoemde subverwerkers, uitsluitend voor de vermelde taken. CWS legt hun gegevensbeschermingsverplichtingen op die ten minste gelijkwaardige bescherming bieden voor de betrokken verwerking. CWS blijft tegenover de klant verantwoordelijk voor de nakoming van de subverwerker zoals de AVG bepaalt.
+
+CWS informeert de klant vooraf over een voorgenomen nieuwe of vervangende subverwerker, met diens taak en relevante verwerkingslocaties. CWS doet dit waar redelijkerwijs mogelijk ten minste dertig dagen vooraf. De klant kan vóór de wijziging gemotiveerd bezwaar maken wegens concrete gegevensbeschermingsrisico's. Partijen onderzoeken een redelijke oplossing. Als bescherming niet kan worden gewaarborgd en geen oplossing beschikbaar is, mag de klant het betrokken dienstonderdeel vóór inzet van die partij beëindigen; vooruitbetaalde bedragen voor de daarna niet geleverde periode worden evenredig terugbetaald.
+
+De actuele verdere subverwerkers van Cloudflare zijn opgenomen op https://www.cloudflare.com/gdpr/subprocessors/. De Cloudflare-verwerkersvoorwaarden staan op https://www.cloudflare.com/cloudflare-customer-dpa/. Deze verwijzingen maken geen ongemelde uitbreiding van het doel van CWS mogelijk.
+
+Mollie verwerkt betaalgegevens voor eigen betaal- en wettelijke taken als zelfstandige verwerkingsverantwoordelijke. Google is uitsluitend bij keuze van Google-inloggen de externe identiteitsaanbieder onder zijn eigen voorwaarden. Deze partijen zijn voor die zelfstandige taken geen subverwerker van CWS voor de planningsinhoud.
+
+Partij | Taak | Rechtsgebied en locatie-informatie
+
+Cloudflare, Inc. | Pages/Functions, D1-opslag, netwerkbeveiliging en Access-identiteitscontrole; verwerking van dienstgegevens en relevante toegangsmetadata. | Amerikaanse onderneming; wereldwijd netwerk, waaronder EER en Verenigde Staten. De primaire CWS-database draaide op de peildatum in West-Europa en is niet contractueel op een EU-jurisdictie vastgezet. Zie de internationale paragraaf en het locatieoverzicht.
+
+TransIP B.V. | Zakelijke e-mail en afhandeling van ondersteuning, uitsluitend voor persoonsgegevens die in de correspondentie terechtkomen. | Nederlandse dienstverlener. De eigen verwerkers- en subverwerkersinformatie staat op https://www.transip.nl/legal-and-security/algemene-voorwaarden/. Geen opslag van de planningsdatabase bij TransIP.
+
+6. Internationale verwerking en overheidsverzoeken
+
+CWS en zijn geautoriseerde beheeractiviteiten vallen onder Nederlands en toepasselijk Europees recht. Cloudflare, Inc. is een Amerikaanse onderneming. De dienst gebruikt een wereldwijd netwerk; verkeer, beveiligingsmetadata en ondersteuning kunnen buiten de EER worden verwerkt. Exclusieve verwerking of opslag in Nederland of de EER is niet overeengekomen. De actuele infrastructuurinformatie is beschreven op https://www.cws-planning.nl/gegevens-en-overstappen/.
+
+Een doorgifte van persoonsgegevens buiten de EER vindt alleen plaats met een geldige grondslag onder hoofdstuk V AVG. Waar van toepassing worden een geldig adequaatheidsbesluit of de toepasselijke Europese standaardcontractbepalingen met noodzakelijke aanvullende maatregelen gebruikt. De Cloudflare-DPA bevat de toepasselijke internationale waarborgen. CWS verstrekt op verzoek informatie over de gebruikte waarborgen of een relevante kopie, met bescherming van vertrouwelijke gegevens.
+
+CWS beoordeelt een verzoek van een autoriteit op bevoegdheid, rechtsgrond, reikwijdte en verenigbaarheid met toepasselijk recht. CWS vraagt waar nodig om beperking of maakt bezwaar, deelt niet meer dan rechtmatig vereist en informeert de klant waar dat wettelijk is toegestaan. Een buitenlandse opdracht is geen zelfstandige reden om strijdig met EU-recht klantgegevens te verstrekken. Voor niet-persoonsgebonden gegevens gelden tevens de waarborgen in de afspraken over gegevens en overstappen.
+
+7. Datalekken en verzoeken van betrokkenen
+
+CWS meldt een inbreuk in verband met persoonsgegevens onverwijld aan de klant nadat CWS daarvan kennis heeft genomen. CWS wacht niet op afronding van het volledige onderzoek als daarmee de melding wordt vertraagd. De melding gaat naar de bij CWS bekende bevoegde beheerder of het door de klant opgegeven privacycontact.
+
+De eerste melding bevat voor zover bekend de aard en het tijdstip van het incident, de getroffen gegevens en betrokkenen, vermoedelijke gevolgen, getroffen of voorgestelde maatregelen en een contactpunt. Ontbrekende informatie volgt zonder onnodige vertraging. CWS legt incidenten vast en werkt mee aan onderzoek, beperking en herstel.
+
+De klant beslist als verantwoordelijke over meldingen aan betrokkenen en toezichthouders, tenzij CWS zelf daartoe wettelijk verplicht is. De eigen wettelijke meldtermijnen blijven gelden; deze overeenkomst verlengt ze niet.
+
+CWS helpt de klant, rekening houdend met de aard van de verwerking en beschikbare informatie, bij inzage, correctie, verwijdering, beperking, bezwaar, overdraagbaarheid, beveiligingsverplichtingen, DPIA's en voorafgaande raadpleging. Een rechtstreeks ontvangen verzoek over klantgegevens wordt zonder onnodige vertraging doorgestuurd; CWS handelt niet zelfstandig inhoudelijk af zonder instructie of wettelijke grondslag.
+
+8. Informatie en controle
+
+CWS stelt de informatie beschikbaar die nodig is om naleving van artikel 28 AVG aan te tonen en werkt mee aan redelijke controles en audits van de klant of een onafhankelijke auditor. Waar dat voldoende is, begint de controle met documentatie en bestaande onafhankelijke rapportages.
+
+Partijen stemmen scope, beveiliging en planning af. Een normale controle wordt ten minste tien werkdagen vooraf aangekondigd en vindt in beginsel eenmaal per jaar plaats. Extra of snellere controle blijft mogelijk bij een incident, een concrete aanwijzing van niet-naleving, een relevante wijziging of een verzoek van een bevoegde toezichthouder. Andere klanten, bedrijfsgeheimen en de beschikbaarheid van de dienst worden beschermd zonder controle onmogelijk te maken.
+
+Standaardinformatie en medewerking aan noodzakelijke incident- of tekortkomingsafhandeling zijn inbegrepen. Voor een door de klant verlangde uitzonderlijke extra audit kan vooraf een redelijke kostenafspraak worden gemaakt, voor zover dit wettelijke controle niet belemmert. Herstel van een toerekenbare tekortkoming van CWS wordt niet als extra auditdienst aan de klant doorbelast.
+
+9. Teruggave, verwijdering en bewijs
+
+Bij beëindiging geeft CWS de persoonsgegevens naar keuze van de klant terug of verwijdert deze, en verwijdert bestaande kopieën, behoudens een concrete wettelijke bewaarplicht. De procedure, exportcategorieën en termijn voor het nog opvragen van gegevens staan op https://www.cws-planning.nl/gegevens-en-overstappen/. Een verzoek moet worden geverifieerd; een download alleen is geen vernietigingsinstructie.
+
+CWS voert verwijdering gecontroleerd uit en bevestigt de uitvoering. Tijdens de afwikkeling is toegang beperkt tot export, beveiliging, noodzakelijke ondersteuning en verwijdering. Persoonsgegevens die wettelijk moeten blijven worden bewaard, worden beperkt tot dat doel; CWS vermeldt de categorie, grondslag en bewaartermijn voor zover de wet dit toestaat.
+
+Resterende providerherstelkopieën en afzonderlijke beheerkopieën worden meegenomen in de verwijderingsprocedure. Zij worden niet opnieuw voor normaal gebruik beschikbaar gemaakt. De concrete afwikkeling is een gecontroleerde beheerhandeling; de klant mag niet aannemen dat het klikken op opzeggen onmiddellijk alle kopieën vernietigt.
+
+De aansprakelijkheidsregeling in de algemene voorwaarden geldt voor zover wettelijk toegestaan. Zij neemt geen verplichting uit deze verwerkersovereenkomst of de AVG weg en beperkt geen rechten van betrokkenen, bevoegdheden van toezichthouders of niet-beperkbare wettelijke aansprakelijkheid.

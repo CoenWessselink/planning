@@ -1,0 +1,643 @@
+{
+  "packageVersion": "cws-b2b-2026-12-03-v2",
+  "issuedAt": "2026-12-03",
+  "documents": [
+    {
+      "id": "terms",
+      "slug": "voorwaarden",
+      "version": "cws-av-2026-12-03-v1",
+      "title": "Algemene voorwaarden CWS Planning",
+      "description": "Zakelijke voorwaarden voor CWS Planning: abonnement, betaling, gebruik, verantwoordelijkheid, aansprakelijkheid en beëindiging.",
+      "intro": "Deze voorwaarden gelden voor zakelijke abonnementen op CWS Planning. Samen met de gekozen bestelling, de verwerkersovereenkomst en de afspraken over gegevens en overstappen vormen zij het contractpakket cws-b2b-2026-12-03-v2, gedateerd 3 december 2026.",
+      "sections": [
+        {
+          "id": "aanbieder",
+          "title": "1. Aanbieder, klant en toepasselijkheid",
+          "paragraphs": [
+            "CWS Planning wordt aangeboden door CWS Projectmanagement & Engineering, een eenmanszaak, Veldovenweg 17, 7621 GR Borne, Nederland. KvK: 98090097. Btw-id: NL004439803B26. E-mail: info@cws-planning.nl. Telefoon: +31 6 39443938. In deze voorwaarden is dit de aanbieder, aangeduid als CWS.",
+            "De klant is de organisatie of zelfstandig ondernemer die in de bestelling is vermeld en handelt voor zijn bedrijf of beroep. Degene die namens de klant bestelt of instructies geeft, moet daarvoor bevoegd zijn. De dienst wordt niet aangeboden voor particulier gebruik. Een verklaring van zakelijk gebruik sluit dwingendrechtelijke bescherming die op grond van de werkelijke feiten geldt niet uit.",
+            "Deze voorwaarden gelden voor de overeengekomen online planningsdienst en de bijbehorende standaardondersteuning. Afzonderlijke engineering-, advies-, teken-, reken-, montage- of maatwerkopdrachten vallen hier niet onder, tenzij partijen dat uitdrukkelijk schriftelijk overeenkomen. Inkoopvoorwaarden van de klant worden uitdrukkelijk van de hand gewezen, tenzij CWS deze schriftelijk aanvaardt.",
+            "Dwingend recht gaat altijd voor. Bij strijdigheid gaan uitdrukkelijk overeengekomen individuele afspraken voor op algemene bepalingen, gevolgd door de verwerkersovereenkomst voor persoonsgegevens en de afspraken over gegevens en overstappen voor een exit. Geen individuele afspraak beperkt dwingende rechten. De privacyverklaring geeft informatie over eigen verwerkingen van CWS en is geen toestemming om persoonsgegevens voor andere doelen te gebruiken."
+          ]
+        },
+        {
+          "id": "contract",
+          "title": "2. Bestellen en bewijs van afspraken",
+          "paragraphs": [
+            "Vóór het bestellen krijgt de klant het pakket, de prijs, de betaalperiode en de toepasselijke contractversies te zien. De voorwaarden en bijlagen zijn als bestand te downloaden en op te slaan. De klant bevestigt de toepasselijkheid actief tijdens het bestellen. CWS legt de aanvaarde versie, de bestelling, de bedrijfsomgeving en het moment van aanvaarding vast.",
+            "Een abonnement komt tot stand wanneer de bestelling door CWS is bevestigd en de eerste betaling is geslaagd. Een mislukte of afgebroken betaling geeft geen betaalde toegang. Bij een kennelijke prijs- of invoerfout neemt CWS contact op vóór uitvoering; een fout geeft CWS geen recht om zonder instemming een hogere prijs af te schrijven.",
+            "Een demo, informatieaanvraag of het aanmaken van een bedrijfsomgeving sluit op zichzelf geen betaald abonnement af. Afzonderlijke toezeggingen over maatwerk, opleiding, migratie of extra dienstverlening gelden alleen als CWS ze schriftelijk heeft bevestigd.",
+            "De versie die bij de bestelling is aanvaard blijft aantoonbaar beschikbaar. Een nieuwe websiteversie wijzigt een lopend contract niet automatisch. Voor geldige contractwijzigingen geldt artikel 13."
+          ]
+        },
+        {
+          "id": "pakket",
+          "title": "3. Pakket, duur en prijzen",
+          "paragraphs": [
+            "Het standaardabonnement omvat één bedrijfsomgeving met maximaal vijf persoonlijke gebruikersaccounts en alle modules die op de bestelpagina voor het standaardpakket worden aangeboden. De klant beheert de accounts en rollen binnen de bedrijfsomgeving. Accounts zijn persoonlijk en worden niet gedeeld.",
+            "De prijzen hieronder gelden per gekozen periode. CWS toont vóór het bestellen het totaal inclusief toepasselijke btw. De normale prijzen voor een maand- of jaarabonnement zijn:",
+            "Het maandabonnement duurt telkens één maand en het jaarabonnement telkens één jaar. Na een geslaagde eerste betaling begint de betaalde toegangsperiode. Het abonnement wordt automatisch met dezelfde periode verlengd, tenzij de automatische verlenging tijdig is gestopt.",
+            "Losse extra diensten en uitbreiding buiten het bestelde pakket zijn alleen verschuldigd na een afzonderlijke schriftelijke afspraak over omvang en prijs. Er is geen stilzwijgende toestemming voor extra kosten."
+          ],
+          "table": {
+            "headers": [
+              "Abonnement",
+              "Exclusief btw",
+              "21% btw",
+              "Inclusief btw"
+            ],
+            "rows": [
+              [
+                "Per maand",
+                "€ 59,00",
+                "€ 12,39",
+                "€ 71,39"
+              ],
+              [
+                "Per jaar",
+                "€ 599,00",
+                "€ 125,79",
+                "€ 724,79"
+              ]
+            ]
+          }
+        },
+        {
+          "id": "betaling",
+          "title": "4. Betaling, facturen en betalingsproblemen",
+          "paragraphs": [
+            "Betaling en terugkerende incasso verlopen via Mollie en de aangeboden betaalmethoden. De klant verstrekt juiste bedrijfs- en factuurgegevens en verleent bij het bestellen de vereiste toestemming voor de gekozen terugkerende betaling. De incassotoestemming staat naast de aanvaarding van deze voorwaarden.",
+            "Na verwerking van een geslaagde betaling is een factuur beschikbaar in het bedrijfsbeheer. De klant meldt een onjuiste afschrijving of factuur zo spoedig mogelijk, met de bedrijfsnaam en het betalings- of factuurnummer. Wettelijke betaal- en terugboekingsrechten blijven bestaan; het terugboeken van een terecht verschuldigde betaling beëindigt de onderliggende betalingsverplichting niet.",
+            "Een mislukte verlengingsbetaling verlengt de betaalde toegang niet. Toegang die al door een eerdere betaling is verkregen blijft bestaan tot de bijbehorende einddatum, behalve bij een afzonderlijke gerechtvaardigde veiligheidsmaatregel of ernstige tekortkoming. CWS geeft de klant gelegenheid een betalingsprobleem te herstellen.",
+            "Voor invordering van een achterstand geeft CWS eerst schriftelijk ten minste veertien dagen om alsnog te betalen. Daarna kan de wettelijk toepasselijke handelsrente en vergoeding van redelijke buitengerechtelijke kosten verschuldigd zijn, voor zover de wet dit toestaat. CWS blokkeert een wettelijk recht op gegevensexport of overstap niet uitsluitend omdat er een betalingsgeschil is."
+          ]
+        },
+        {
+          "id": "gebruik",
+          "title": "5. Gebruik en verantwoordelijkheid van de klant",
+          "paragraphs": [
+            "CWS verleent tijdens de overeengekomen toegang een beperkt, niet-exclusief gebruiksrecht voor de eigen bedrijfsvoering van de klant. De klant krijgt geen eigendom van de software of recht op de broncode. Doorverkoop, verhuur of beschikbaarstelling als zelfstandige dienst aan derden vereist een afzonderlijke schriftelijke afspraak.",
+            "De klant is verantwoordelijk voor de rechtmatigheid, juistheid en volledigheid van ingevoerde gegevens, de inrichting van rollen en toegangsrechten, beveiliging van eigen apparaten en inlogmiddelen, en het intrekken van toegang van medewerkers die niet langer bevoegd zijn. De klant meldt vermoed misbruik of een beveiligingsincident onmiddellijk aan CWS.",
+            "De klant controleert invoer, planning, capaciteit, berekeningen, exports en rapporten voordat daarop wordt gehandeld. De dienst ondersteunt de organisatie van het werk; zij neemt geen beslissing over constructieve veiligheid, hijswerk, bouwkundige kwaliteit, wettelijke naleving, contractuele oplevering of de feitelijke beschikbaarheid van mensen en materieel over. Professionele controle en eigen uitvoeringsoverwegingen blijven nodig.",
+            "De klant gebruikt de dienst niet voor illegale inhoud, inbreuk op rechten, malware, ongeoorloofde toegang, omzeiling van beveiliging of opzettelijke overbelasting. Onderzoek van beveiliging vindt alleen met vooraf overeengekomen scope plaats. Wettelijk toegestane interoperabiliteit, gegevensexport en onderzoek worden hiermee niet verboden.",
+            "Voer geen bijzondere persoonsgegevens, strafrechtelijke gegevens, BSN, identiteitsbewijzen, medische informatie, wachtwoorden of geheime sleutels in vrije velden of documenten in. Voor een afwijkende noodzakelijke verwerking zijn vooraf schriftelijke afspraken en passende maatregelen nodig. Afwezigheid kan zonder medische reden worden gepland."
+          ]
+        },
+        {
+          "id": "dienstverlening",
+          "title": "6. Dienstverlening, wijzigingen en ondersteuning",
+          "paragraphs": [
+            "CWS levert de dienst met de zorg die van een redelijk bekwaam aanbieder van zakelijke planningssoftware mag worden verwacht. CWS spant zich in voor een bruikbare, veilige en beschikbare dienst en voor herstel van aantoonbare fouten binnen een redelijke termijn. Een ononderbroken of volledig foutloze werking is niet gegarandeerd.",
+            "Standaardondersteuning is bereikbaar via info@cws-planning.nl en de aangeboden ondersteuningsfunctie. Geef een duidelijke beschrijving, relevante stappen en niet-gevoelige voorbeelden. Een vaste responstijd, 24-uurs bereikbaarheid, beschikbaarheidspercentage of gegarandeerde hersteltermijn geldt alleen wanneer dit in een afzonderlijke schriftelijke serviceafspraak staat.",
+            "CWS kan updates en onderhoud uitvoeren voor veiligheid, wetgeving en verbetering van de dienst. CWS beperkt hinder redelijkerwijs en kondigt gepland onderhoud met voorzienbare materiële gevolgen zo mogelijk vooraf aan. Bij spoedeisend veiligheidsherstel kan direct ingrijpen nodig zijn.",
+            "Updates mogen de wezenlijke overeengekomen functionaliteit gedurende de betaalde periode niet zonder redelijke oplossing aantasten. Bij een noodzakelijke blijvende wezenlijke vermindering biedt CWS een gelijkwaardige oplossing of de mogelijkheid het getroffen abonnement te beëindigen met een evenredige terugbetaling voor de niet geleverde resterende periode.",
+            "De dienst gebruikt externe infrastructuur en betaaldiensten. CWS blijft verantwoordelijk voor zijn eigen contractuele en wettelijke verplichtingen en de zorgvuldige keuze en inzet van leveranciers. De klant blijft verantwoordelijk voor eigen internetverbinding, browser, apparaten en zelfstandig gekozen systemen. Een storing bij een leverancier is niet automatisch overmacht."
+          ]
+        },
+        {
+          "id": "gegevens",
+          "title": "7. Klantgegevens, vertrouwelijkheid en herstel",
+          "paragraphs": [
+            "Rechten op de door de klant aangeleverde gegevens en documenten blijven bij de klant of de oorspronkelijke rechthebbende. CWS mag die gegevens uitsluitend verwerken voor de uitvoering, beveiliging, ondersteuning en beëindiging van de dienst, op gedocumenteerde instructie en voor zover de wet dit verlangt. CWS verkrijgt geen recht om klantinhoud te verkopen of voor algemene AI-modeltraining te gebruiken.",
+            "Partijen behandelen informatie waarvan zij het vertrouwelijke karakter kennen of redelijkerwijs moeten begrijpen als vertrouwelijk. Zij delen deze alleen met personen en ingeschakelde partijen die deze voor de overeenkomst nodig hebben en aan passende geheimhouding gebonden zijn. Uitzonderingen gelden voor rechtmatig openbare informatie, onafhankelijk verkregen informatie en een rechtsgeldig openbaarmakingsbevel. Waar toegestaan meldt de ontvangende partij een verplicht openbaarmakingsverzoek vooraf.",
+            "De verwerkersovereenkomst op https://www.cws-planning.nl/verwerkersovereenkomst/ regelt persoonsgegevens die CWS in opdracht van de klant verwerkt. Eigen verwerkingen van CWS voor contract, facturering, contact en beveiliging worden toegelicht op https://www.cws-planning.nl/privacy/.",
+            "Versiehistorie en herstelvoorzieningen ondersteunen het herstel van gegevens, maar zijn geen onbeperkt archief. De klant maakt naar behoefte eigen exports en bewaart de voor zijn onderneming vereiste administratie. Deze verplichting ontslaat CWS niet van zijn eigen verplichtingen tot passende beveiliging en herstel. Er is geen afzonderlijke garantie overeengekomen over een maximaal gegevensverlies of een vaste hersteltijd.",
+            "De omvang en procedure van een volledige bedrijfsexport, inclusief bestanden en de afwikkeling bij beëindiging, staan op https://www.cws-planning.nl/gegevens-en-overstappen/. Die afspraken maken deel uit van de overeenkomst."
+          ]
+        },
+        {
+          "id": "opzegging",
+          "title": "8. Gewone opzegging en terugbetaling",
+          "paragraphs": [
+            "De bedrijfsbeheerder kan vóór de volgende verlenging de automatische verlenging stoppen via Bedrijfsbeheer > Abonnement. Na een geslaagde opzegging toont het beheer de beëindiging en de einddatum van de betaalde toegang. Lukt dit niet, dan kan de klant vóór de verlenging opzeggen via info@cws-planning.nl; CWS controleert de bevoegdheid en bevestigt de verwerking.",
+            "Bij gewone opzegging blijft het abonnement beschikbaar tot het einde van de al betaalde maand of het al betaalde jaar. CWS betaalt het ongebruikte deel van die lopende periode niet terug. Er wordt na die einddatum geen nieuwe periode gestart.",
+            "Deze regel sluit rechten bij een toerekenbare tekortkoming, onjuiste afschrijving, niet geleverde diensten of andere wettelijke terugbetalingsgrond niet uit. Ook geldt voor een daadwerkelijke tussentijdse overstap of beëindiging onder de Dataverordening de afzonderlijke afrekening in de afspraken over gegevens en overstappen. Een losse exportdownload is geen opzegging, overstapverzoek of opdracht tot vernietiging."
+          ]
+        },
+        {
+          "id": "opschorting",
+          "title": "9. Opschorting en bijzondere beëindiging",
+          "paragraphs": [
+            "Bij een voldoende ernstige tekortkoming kan de andere partij de overeenkomst geheel of voor het getroffen deel ontbinden nadat de tekortschietende partij schriftelijk is gewaarschuwd en een redelijke hersteltermijn heeft gekregen. Die termijn is in beginsel veertien dagen; een kortere termijn is alleen passend bij aantoonbare spoed. Een ingebrekestelling is niet nodig wanneer nakoming blijvend onmogelijk is of de wet dat bepaalt.",
+            "CWS kan toegang onmiddellijk en zo beperkt mogelijk opschorten bij een concreet beveiligingsgevaar, ernstig misbruik of een wettelijke verplichting. CWS informeert de klant zo spoedig mogelijk over reden en vervolgstap, tenzij dit wettelijk verboden is of de beveiliging ernstig zou schaden. De maatregel duurt niet langer dan noodzakelijk en wordt heroverwogen zodra het gevaar is weggenomen.",
+            "Een opschorting is geen automatische opdracht tot gegevensvernietiging. CWS houdt rekening met de toegang tot eigen gegevens, export en wettelijke overstaprechten en biedt waar nodig een beveiligd alternatief voor de betrokken bedrijfsbeheerder.",
+            "Als CWS de dienst definitief wil beëindigen zonder tekortkoming van de klant, meldt CWS dit ten minste twee maanden vooraf, ondersteunt de overdracht en betaalt vooruitbetaalde bedragen over de periode na de effectieve einddatum evenredig terug. Langere dwingende of individueel overeengekomen termijnen blijven gelden."
+          ]
+        },
+        {
+          "id": "aansprakelijkheid",
+          "title": "10. Aansprakelijkheid en schadebeperking",
+          "paragraphs": [
+            "CWS is uitsluitend aansprakelijk voor aantoonbare schade die het gevolg is van een aan CWS toerekenbare tekortkoming of onrechtmatige daad, met inachtneming van dit artikel en dwingend recht. De klant stelt CWS waar redelijkerwijs mogelijk eerst in staat de oorzaak en de schade te beperken of te herstellen.",
+            "Voor zover wettelijk toegestaan is de totale aansprakelijkheid van CWS voor alle samenhangende gebeurtenissen gezamenlijk beperkt tot de abonnementsvergoedingen exclusief btw die voor de betrokken bedrijfsomgeving verschuldigd waren over de twaalf maanden voorafgaand aan de eerste schadeveroorzakende gebeurtenis. Loopt het contract dan korter dan twaalf maanden, dan geldt de vergoeding voor de eerste twaalf maanden op basis van het op dat moment overeengekomen pakket. Samenhangende gebeurtenissen gelden als één gebeurtenis. Voor alle niet-samenhangende gebeurtenissen samen geldt per contractjaar hetzelfde jaarmaximum.",
+            "Binnen dat maximum komen alleen redelijke, aantoonbare directe kosten voor vergoeding in aanmerking, waaronder de vaststelling en beperking van schade en het herstel of opnieuw verkrijgen van getroffen gegevens. Voor zover wettelijk toegestaan is CWS niet aansprakelijk voor gederfde winst, gemiste besparingen, reputatieschade, gemiste opdrachten, bedrijfsstagnatie, vertraging van bouw- of productieprocessen en contractuele boetes die de klant met derden heeft afgesproken.",
+            "De beperkingen en uitsluitingen gelden niet bij opzet, bewuste roekeloosheid of grove nalatigheid van CWS of zijn leiding, bij overlijden of lichamelijk letsel waarvoor CWS aansprakelijk is, of voor zover dwingend recht beperking verbiedt. Voor gegevensgerelateerde verplichtingen gelden zij evenmin voor opzettelijke handelingen of grove nalatigheid waarvoor CWS volgens de Dataverordening geen beperkte aansprakelijkheid mag bedingen. Zij beperken niet de rechten van betrokkenen, de bevoegdheden van toezichthouders of een niet-beperkbaar wettelijk regresrecht onder de AVG. Ook mogen zij geen dwingende aanspraken inzake gegevenstoegang of overstappen uitsluiten.",
+            "Iedere partij beperkt schade redelijkerwijs en meldt een probleem zonder onnodige vertraging. Niet of laat melden leidt alleen tot vermindering van een aanspraak voor zover de andere partij daardoor aantoonbaar in haar belangen is geschaad. Wettelijke regels over verjaring, eigen schuld en redelijkheid en billijkheid blijven gelden. Dit artikel schept geen verzekeringsgarantie."
+          ]
+        },
+        {
+          "id": "derdenclaims",
+          "title": "11. Rechten van derden",
+          "paragraphs": [
+            "De klant staat ervoor in dat hij de aangeleverde gegevens en bestanden rechtmatig voor deze dienst mag gebruiken. Hij vergoedt aan CWS redelijke, aantoonbare kosten en schade door een gegronde aanspraak van een derde die rechtstreeks voortvloeit uit door de klant onrechtmatig aangeleverde inhoud of diens opzettelijk ongeoorloofd gebruik, voor zover deze aanspraak aan de klant toerekenbaar is.",
+            "Deze verplichting geldt niet voor zover de aanspraak is veroorzaakt door CWS of een door CWS ingeschakelde partij. CWS meldt de aanspraak tijdig, laat de klant redelijk meewerken aan het verweer en treft geen schikking ten laste van de klant zonder diens instemming, die niet onredelijk mag worden onthouden. CWS krijgt geen onbeperkte vrijwaring voor zijn eigen tekortkomingen of wettelijke verplichtingen.",
+            "Bij een onderbouwde aanspraak dat de standaardsoftware inbreuk maakt op rechten van een derde mag CWS, voor zover redelijk, het gebruiksrecht verkrijgen of een gelijkwaardige oplossing bieden. Als dat niet redelijk mogelijk is, mag het getroffen deel worden beëindigd met evenredige terugbetaling van vooruitbetaalde bedragen voor de niet geleverde resterende periode. Overige niet-uitsluitbare aanspraken blijven bestaan."
+          ]
+        },
+        {
+          "id": "overmacht",
+          "title": "12. Overmacht",
+          "paragraphs": [
+            "Overmacht is een omstandigheid die niet aan de betrokken partij kan worden toegerekend en de nakoming daadwerkelijk verhindert. Daaronder kunnen bijvoorbeeld een ernstige algemene telecomstoring, natuurramp of bindende overheidsmaatregel vallen. Een normale personeels-, capaciteits- of betalingsmoeilijkheid is niet op zichzelf overmacht. Een cyberincident of leveranciersstoring is alleen overmacht voor zover de partij die ondanks passende voorzorg en redelijke alternatieven niet had kunnen voorkomen of opvangen.",
+            "De getroffen partij meldt oorzaak, gevolgen en verwachte duur zo spoedig mogelijk en beperkt de gevolgen. Als de belemmering langer dan dertig dagen duurt of duidelijk zal duren, mag iedere partij het niet-uitvoerbare deel beëindigen zonder schadevergoeding wegens die overmacht. Vooruitbetaalde bedragen voor niet geleverde perioden worden naar verhouding terugbetaald. Geheimhouding, gegevensbescherming en haalbare export- en afwikkelingsverplichtingen blijven gelden."
+          ]
+        },
+        {
+          "id": "wijzigingen",
+          "title": "13. Nieuwe prijzen en voorwaarden",
+          "paragraphs": [
+            "CWS kan prijzen wijzigen vanaf een volgende abonnementsperiode en kondigt een verhoging ten minste dertig kalenderdagen vooraf schriftelijk aan. Gedurende een al betaalde periode verandert de overeengekomen prijs niet, behalve wanneer een wettelijke belastingwijziging moet worden toegepast. De klant kan vóór de ingangsdatum de verlenging stoppen.",
+            "Een wezenlijke wijziging van deze voorwaarden wordt ten minste dertig kalenderdagen vooraf toegelicht en geldt alleen na geldige aanvaarding of vanaf een volgende verlenging met een reële mogelijkheid die verlenging te stoppen. Een voor de klant nadelige wijziging wordt niet stilzwijgend op een reeds betaalde periode toegepast.",
+            "Wijzigingen die noodzakelijk zijn om aan dwingend recht of een acute beveiligingsverplichting te voldoen kunnen eerder gelden voor zover noodzakelijk. CWS licht dit toe. Wijzigingen van subverwerkers volgen de verwerkersovereenkomst. Het enkel vervangen van een document op de website verandert eerder aanvaarde afspraken niet."
+          ]
+        },
+        {
+          "id": "geschillen",
+          "title": "14. Contact, klachten en toepasselijk recht",
+          "paragraphs": [
+            "Een klacht kan schriftelijk naar info@cws-planning.nl, met de bedrijfsnaam, het betrokken onderdeel en een beschrijving van de gewenste oplossing. Partijen proberen eerst een werkbare oplossing te vinden. Deze klachtprocedure beperkt geen wettelijke termijn of toegang tot de rechter of toezichthouder.",
+            "Op de overeenkomst is Nederlands recht van toepassing. Geschillen tussen zakelijke partijen worden voorgelegd aan de bevoegde rechter in het arrondissement Overijssel, voor zover een geldige forumkeuze mogelijk is. Dwingende bevoegdheidsregels gaan voor.",
+            "Als een bepaling ongeldig of niet-afdwingbaar blijkt, blijven de overige bepalingen gelden voor zover dat rechtens mogelijk is. Partijen vervangen de bepaling zo nodig door een geldige afspraak die het doel zo dicht mogelijk benadert zonder wettelijke bescherming te beperken. Elektronische communicatie en administratie kunnen als bewijs dienen; de klant behoudt het recht tegenbewijs te leveren.",
+            "De verwerkersovereenkomst en de afspraken op https://www.cws-planning.nl/gegevens-en-overstappen/ kunnen tegelijk met deze voorwaarden worden opgeslagen. Eerdere contractversies blijven in het voorwaardenarchief beschikbaar."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "processing",
+      "slug": "verwerkersovereenkomst",
+      "version": "cws-dpa-2026-12-03-v1",
+      "title": "Verwerkersovereenkomst CWS Planning",
+      "description": "Afspraken over persoonsgegevens in CWS Planning: instructies, beveiliging, subverwerkers, datalekken, rechten en verwijdering.",
+      "intro": "Deze verwerkersovereenkomst hoort bij contractpakket cws-b2b-2026-12-03-v2. Zij geldt voor persoonsgegevens die CWS Planning in opdracht van de zakelijke klant verwerkt. De klant wordt geïdentificeerd door de bij het contract behorende bestelling en bedrijfsomgeving.",
+      "sections": [
+        {
+          "id": "rollen",
+          "title": "1. Partijen, rollen en looptijd",
+          "paragraphs": [
+            "De klant is voor de hier beschreven gegevens verwerkingsverantwoordelijke, of een verwerker die bevoegd is CWS als subverwerker in te schakelen. CWS Projectmanagement & Engineering, Veldovenweg 17, 7621 GR Borne, KvK 98090097, is verwerker. CWS is bereikbaar via info@cws-planning.nl.",
+            "Deze overeenkomst geldt zolang CWS persoonsgegevens van de klant verwerkt, met inbegrip van ondersteuning, export, afwikkeling en noodzakelijke resterende verwijdering. De klant geeft door aanvaarding van het contractpakket een schriftelijke opdracht voor de hieronder omschreven verwerking en voor de vermelde subverwerkers.",
+            "De feitelijke rol is leidend. CWS is zelfstandig verwerkingsverantwoordelijke voor de eigen verkoop-, contract-, factuur- en contactadministratie en noodzakelijke eigen beveiligingsdoeleinden. Deze eigen verwerkingen staan in de privacyverklaring. Deze overeenkomst geeft CWS geen bevoegdheid om klantinhoud voor andere eigen doeleinden te gebruiken."
+          ]
+        },
+        {
+          "id": "verwerking",
+          "title": "2. Omschrijving van de verwerking",
+          "paragraphs": [
+            "Het onderwerp is het beschikbaar stellen en beheren van een bedrijfsomgeving voor project- en capaciteitsplanning. Het doel is het opslaan, tonen, bewerken, delen binnen de door de klant gekozen rechten, exporteren, beveiligen, herstellen en beëindigen van die omgeving. De klant bepaalt welke projectinhoud en persoonsgegevens nodig zijn.",
+            "De verwerking vindt op doorlopende basis plaats tijdens het gebruik en op verzoek bij ondersteuning en exit. De betrokkenen zijn gebruikers, medewerkers, ingehuurde krachten en zakelijke contactpersonen van de klant en, uitsluitend voor zover de klant dat invoert, contactpersonen van diens opdrachtgevers, leveranciers en andere projectpartners."
+          ],
+          "table": {
+            "headers": [
+              "Categorie",
+              "Mogelijke persoonsgegevens en handelingen"
+            ],
+            "rows": [
+              [
+                "Gebruikers en toegang",
+                "Naam, zakelijk e-mailadres, bedrijfsrelatie, rol, uitnodigings- en toegangsstatus; identificeren, autoriseren en beheren."
+              ],
+              [
+                "Planning en capaciteit",
+                "Namen of identificatoren van medewerkers/contactpersonen, afdelingen, inzet, taken, uren, datums en niet-medische afwezigheid; plannen, berekenen, tonen en exporteren."
+              ],
+              [
+                "Projecten en documenten",
+                "Door de klant ingevoerde projectnamen, zakelijke contactgegevens, toelichtingen en bestanden; opslaan, bewerken, delen, downloaden en herstellen."
+              ],
+              [
+                "Beheer en ondersteuning",
+                "Handelingslog, actor/e-mail, tijdstippen, eigen ondersteuningsberichten en beperkte technische informatie; controleren, beveiligen, foutzoeken en afwikkelen."
+              ]
+            ]
+          }
+        },
+        {
+          "id": "instructies",
+          "title": "3. Instructies en verplichtingen van de klant",
+          "paragraphs": [
+            "CWS verwerkt gegevens alleen op gedocumenteerde instructie van de klant, waaronder deze overeenkomst en handelingen van bevoegde gebruikers, tenzij een toepasselijke wettelijke verplichting anders voorschrijft. CWS meldt zo'n wettelijke verplichting vooraf, tenzij de wet dit verbiedt. Instructies over export, herstel en verwijdering moeten afkomstig zijn van een verifieerbare bevoegde vertegenwoordiger.",
+            "CWS meldt het onmiddellijk wanneer een instructie naar zijn oordeel in strijd is met de AVG of andere toepasselijke gegevensbeschermingsregels. Partijen zoeken een rechtmatige oplossing; CWS hoeft een onrechtmatige instructie niet uit te voeren.",
+            "De klant zorgt voor een geldige grondslag, passende informatie aan betrokkenen, juiste gegevens, dataminimalisatie en een passende inrichting van gebruikersrechten. Als de klant zelf verwerker is, staat hij ervoor in dat de verantwoordelijke deze uitbesteding en instructies heeft toegestaan. Dit verplaatst de eigen wettelijke verplichtingen van CWS niet naar de klant.",
+            "De standaarddienst is niet ingericht voor bijzondere of strafrechtelijke persoonsgegevens, BSN, identiteitsbewijzen of geheimen zoals wachtwoorden en API-sleutels. De klant voert die gegevens niet in zonder voorafgaande schriftelijke afstemming over noodzaak en aanvullende maatregelen. Een functienaam of vrij tekstveld is geen toestemming om medische details te verwerken."
+          ]
+        },
+        {
+          "id": "beveiliging",
+          "title": "4. Geheimhouding en beveiligingsmaatregelen",
+          "paragraphs": [
+            "CWS waarborgt dat personen die voor CWS toegang hebben tot persoonsgegevens tot geheimhouding zijn verplicht en alleen toegang krijgen voor hun taak. CWS neemt, rekening houdend met risico, stand van de techniek, aard en omvang van de verwerking, passende technische en organisatorische maatregelen volgens artikel 32 AVG en houdt die maatregelen in stand.",
+            "De maatregelen omvatten de onderstaande inrichting en beheerafspraken. Zij zijn een beschrijving van het beveiligingsniveau, geen toezegging van foutloosheid, een certificering van CWS of exclusieve opslag in Nederland of de EU."
+          ],
+          "items": [
+            "HTTPS/TLS voor de dienst en beveiligde toegang tot de beheeromgeving; geen openbare toegang tot planningsgegevens of documentdownloads zonder toepasselijke autorisatie.",
+            "Identiteitscontrole via Cloudflare Access; servercontrole van ondertekende identiteit, doelgroep en geldigheidsduur; gebruikersrechten en gegevensvragen zijn aan de juiste bedrijfsomgeving gekoppeld.",
+            "Afzonderlijke gebruikersrollen, controle op bedrijfsbeheerderrechten en registratie van belangrijke beheerhandelingen. Ondersteuningstoegang is beperkt naar doel en bevoegdheid.",
+            "Gescheiden productie- en testomgevingen. Wijzigingen worden versiegewijs beheerd en op relevante functionaliteit, beveiliging en gegevensscheiding gecontroleerd.",
+            "Gecontroleerde versiehistorie, providerherstelvoorzieningen en herstelprocedures. De aanwezigheid van historiek is geen onbeperkte bewaarplicht of vaste RPO/RTO-garantie. Herstel wordt met passende controles uitgevoerd.",
+            "Beperkte toegang tot sleutels en beheeraccounts, passende bescherming van beheerapparaten en vermijding van persoonsgegevens in onnodige diagnostiek. Productiegegevens worden niet zonder passende instructie en waarborgen naar ontwikkel- of AI-diensten gekopieerd.",
+            "Een procedure voor incidentbehandeling, rechtenverzoeken, geverifieerde export en gecontroleerde verwijdering, inclusief resterende herstelkopieën. Bij herstel worden eerder uitgevoerde verwijderingen opnieuw toegepast."
+          ]
+        },
+        {
+          "id": "subverwerkers",
+          "title": "5. Subverwerkers en overige ontvangers",
+          "paragraphs": [
+            "De klant geeft algemene schriftelijke toestemming voor de hieronder genoemde subverwerkers, uitsluitend voor de vermelde taken. CWS legt hun gegevensbeschermingsverplichtingen op die ten minste gelijkwaardige bescherming bieden voor de betrokken verwerking. CWS blijft tegenover de klant verantwoordelijk voor de nakoming van de subverwerker zoals de AVG bepaalt.",
+            "CWS informeert de klant vooraf over een voorgenomen nieuwe of vervangende subverwerker, met diens taak en relevante verwerkingslocaties. CWS doet dit waar redelijkerwijs mogelijk ten minste dertig dagen vooraf. De klant kan vóór de wijziging gemotiveerd bezwaar maken wegens concrete gegevensbeschermingsrisico's. Partijen onderzoeken een redelijke oplossing. Als bescherming niet kan worden gewaarborgd en geen oplossing beschikbaar is, mag de klant het betrokken dienstonderdeel vóór inzet van die partij beëindigen; vooruitbetaalde bedragen voor de daarna niet geleverde periode worden evenredig terugbetaald.",
+            "De actuele verdere subverwerkers van Cloudflare zijn opgenomen op https://www.cloudflare.com/gdpr/subprocessors/. De Cloudflare-verwerkersvoorwaarden staan op https://www.cloudflare.com/cloudflare-customer-dpa/. Deze verwijzingen maken geen ongemelde uitbreiding van het doel van CWS mogelijk.",
+            "Mollie verwerkt betaalgegevens voor eigen betaal- en wettelijke taken als zelfstandige verwerkingsverantwoordelijke. Google is uitsluitend bij keuze van Google-inloggen de externe identiteitsaanbieder onder zijn eigen voorwaarden. Deze partijen zijn voor die zelfstandige taken geen subverwerker van CWS voor de planningsinhoud."
+          ],
+          "table": {
+            "headers": [
+              "Partij",
+              "Taak",
+              "Rechtsgebied en locatie-informatie"
+            ],
+            "rows": [
+              [
+                "Cloudflare, Inc.",
+                "Pages/Functions, D1-opslag, netwerkbeveiliging en Access-identiteitscontrole; verwerking van dienstgegevens en relevante toegangsmetadata.",
+                "Amerikaanse onderneming; wereldwijd netwerk, waaronder EER en Verenigde Staten. De primaire CWS-database draaide op de peildatum in West-Europa en is niet contractueel op een EU-jurisdictie vastgezet. Zie de internationale paragraaf en het locatieoverzicht."
+              ],
+              [
+                "TransIP B.V.",
+                "Zakelijke e-mail en afhandeling van ondersteuning, uitsluitend voor persoonsgegevens die in de correspondentie terechtkomen.",
+                "Nederlandse dienstverlener. De eigen verwerkers- en subverwerkersinformatie staat op https://www.transip.nl/legal-and-security/algemene-voorwaarden/. Geen opslag van de planningsdatabase bij TransIP."
+              ]
+            ]
+          }
+        },
+        {
+          "id": "internationaal",
+          "title": "6. Internationale verwerking en overheidsverzoeken",
+          "paragraphs": [
+            "CWS en zijn geautoriseerde beheeractiviteiten vallen onder Nederlands en toepasselijk Europees recht. Cloudflare, Inc. is een Amerikaanse onderneming. De dienst gebruikt een wereldwijd netwerk; verkeer, beveiligingsmetadata en ondersteuning kunnen buiten de EER worden verwerkt. Exclusieve verwerking of opslag in Nederland of de EER is niet overeengekomen. De actuele infrastructuurinformatie is beschreven op https://www.cws-planning.nl/gegevens-en-overstappen/.",
+            "Een doorgifte van persoonsgegevens buiten de EER vindt alleen plaats met een geldige grondslag onder hoofdstuk V AVG. Waar van toepassing worden een geldig adequaatheidsbesluit of de toepasselijke Europese standaardcontractbepalingen met noodzakelijke aanvullende maatregelen gebruikt. De Cloudflare-DPA bevat de toepasselijke internationale waarborgen. CWS verstrekt op verzoek informatie over de gebruikte waarborgen of een relevante kopie, met bescherming van vertrouwelijke gegevens.",
+            "CWS beoordeelt een verzoek van een autoriteit op bevoegdheid, rechtsgrond, reikwijdte en verenigbaarheid met toepasselijk recht. CWS vraagt waar nodig om beperking of maakt bezwaar, deelt niet meer dan rechtmatig vereist en informeert de klant waar dat wettelijk is toegestaan. Een buitenlandse opdracht is geen zelfstandige reden om strijdig met EU-recht klantgegevens te verstrekken. Voor niet-persoonsgebonden gegevens gelden tevens de waarborgen in de afspraken over gegevens en overstappen."
+          ]
+        },
+        {
+          "id": "incidenten",
+          "title": "7. Datalekken en verzoeken van betrokkenen",
+          "paragraphs": [
+            "CWS meldt een inbreuk in verband met persoonsgegevens onverwijld aan de klant nadat CWS daarvan kennis heeft genomen. CWS wacht niet op afronding van het volledige onderzoek als daarmee de melding wordt vertraagd. De melding gaat naar de bij CWS bekende bevoegde beheerder of het door de klant opgegeven privacycontact.",
+            "De eerste melding bevat voor zover bekend de aard en het tijdstip van het incident, de getroffen gegevens en betrokkenen, vermoedelijke gevolgen, getroffen of voorgestelde maatregelen en een contactpunt. Ontbrekende informatie volgt zonder onnodige vertraging. CWS legt incidenten vast en werkt mee aan onderzoek, beperking en herstel.",
+            "De klant beslist als verantwoordelijke over meldingen aan betrokkenen en toezichthouders, tenzij CWS zelf daartoe wettelijk verplicht is. De eigen wettelijke meldtermijnen blijven gelden; deze overeenkomst verlengt ze niet.",
+            "CWS helpt de klant, rekening houdend met de aard van de verwerking en beschikbare informatie, bij inzage, correctie, verwijdering, beperking, bezwaar, overdraagbaarheid, beveiligingsverplichtingen, DPIA's en voorafgaande raadpleging. Een rechtstreeks ontvangen verzoek over klantgegevens wordt zonder onnodige vertraging doorgestuurd; CWS handelt niet zelfstandig inhoudelijk af zonder instructie of wettelijke grondslag."
+          ]
+        },
+        {
+          "id": "controle",
+          "title": "8. Informatie en controle",
+          "paragraphs": [
+            "CWS stelt de informatie beschikbaar die nodig is om naleving van artikel 28 AVG aan te tonen en werkt mee aan redelijke controles en audits van de klant of een onafhankelijke auditor. Waar dat voldoende is, begint de controle met documentatie en bestaande onafhankelijke rapportages.",
+            "Partijen stemmen scope, beveiliging en planning af. Een normale controle wordt ten minste tien werkdagen vooraf aangekondigd en vindt in beginsel eenmaal per jaar plaats. Extra of snellere controle blijft mogelijk bij een incident, een concrete aanwijzing van niet-naleving, een relevante wijziging of een verzoek van een bevoegde toezichthouder. Andere klanten, bedrijfsgeheimen en de beschikbaarheid van de dienst worden beschermd zonder controle onmogelijk te maken.",
+            "Standaardinformatie en medewerking aan noodzakelijke incident- of tekortkomingsafhandeling zijn inbegrepen. Voor een door de klant verlangde uitzonderlijke extra audit kan vooraf een redelijke kostenafspraak worden gemaakt, voor zover dit wettelijke controle niet belemmert. Herstel van een toerekenbare tekortkoming van CWS wordt niet als extra auditdienst aan de klant doorbelast."
+          ]
+        },
+        {
+          "id": "einde",
+          "title": "9. Teruggave, verwijdering en bewijs",
+          "paragraphs": [
+            "Bij beëindiging geeft CWS de persoonsgegevens naar keuze van de klant terug of verwijdert deze, en verwijdert bestaande kopieën, behoudens een concrete wettelijke bewaarplicht. De procedure, exportcategorieën en termijn voor het nog opvragen van gegevens staan op https://www.cws-planning.nl/gegevens-en-overstappen/. Een verzoek moet worden geverifieerd; een download alleen is geen vernietigingsinstructie.",
+            "CWS voert verwijdering gecontroleerd uit en bevestigt de uitvoering. Tijdens de afwikkeling is toegang beperkt tot export, beveiliging, noodzakelijke ondersteuning en verwijdering. Persoonsgegevens die wettelijk moeten blijven worden bewaard, worden beperkt tot dat doel; CWS vermeldt de categorie, grondslag en bewaartermijn voor zover de wet dit toestaat.",
+            "Resterende providerherstelkopieën en afzonderlijke beheerkopieën worden meegenomen in de verwijderingsprocedure. Zij worden niet opnieuw voor normaal gebruik beschikbaar gemaakt. De concrete afwikkeling is een gecontroleerde beheerhandeling; de klant mag niet aannemen dat het klikken op opzeggen onmiddellijk alle kopieën vernietigt.",
+            "De aansprakelijkheidsregeling in de algemene voorwaarden geldt voor zover wettelijk toegestaan. Zij neemt geen verplichting uit deze verwerkersovereenkomst of de AVG weg en beperkt geen rechten van betrokkenen, bevoegdheden van toezichthouders of niet-beperkbare wettelijke aansprakelijkheid."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "privacy",
+      "slug": "privacy",
+      "version": "cws-privacy-2026-12-03-v1",
+      "title": "Privacy en cookies bij CWS Planning",
+      "description": "Welke gegevens CWS Planning gebruikt, waarom, met wie ze worden gedeeld, hoe lang ze worden bewaard en welke privacyrechten u heeft.",
+      "intro": "Deze verklaring geldt voor de website, aanvragen, accounts en eigen administratie van CWS Planning. Voor persoonsgegevens die een klant in zijn bedrijfsomgeving laat verwerken geldt daarnaast de verwerkersovereenkomst. Peildatum: 3 december 2026.",
+      "sections": [
+        {
+          "id": "contact",
+          "title": "1. Wie is verantwoordelijk?",
+          "paragraphs": [
+            "CWS Projectmanagement & Engineering, een eenmanszaak, Veldovenweg 17, 7621 GR Borne, Nederland, KvK 98090097, is verantwoordelijk voor de eigen verwerkingen die hieronder staan. Neem contact op via info@cws-planning.nl of +31 6 39443938 voor een privacyvraag of verzoek.",
+            "Voor de inhoud van een klantbedrijfsomgeving bepaalt doorgaans de klant het doel en de gegevens. CWS verwerkt die inhoud in opdracht. Vraag voor persoonsgegevens in een bedrijfsplanning eerst de bedrijfsbeheerder; CWS helpt de verantwoordelijke bij de afhandeling. Uw wettelijke rechten blijven bestaan."
+          ]
+        },
+        {
+          "id": "doelen",
+          "title": "2. Gegevens, doelen en grondslagen",
+          "paragraphs": [
+            "We gebruiken niet meer gegevens dan voor het doel nodig. Vul in een aanvraag geen wachtwoorden, geheime sleutels, medische gegevens of vertrouwelijke projectdossiers in. Een aanvraag schrijft u niet in voor een nieuwsbrief."
+          ],
+          "table": {
+            "headers": [
+              "Verwerking",
+              "Gegevens en doel",
+              "Grondslag"
+            ],
+            "rows": [
+              [
+                "Contact of demo",
+                "Naam, bedrijfsnaam, zakelijk e-mailadres, onderwerp en uw bericht om de aanvraag te behandelen en te beantwoorden.",
+                "Uw verzoek vóór een overeenkomst of ons gerechtvaardigd belang bij noodzakelijke zakelijke communicatie."
+              ],
+              [
+                "Account en bedrijfsbeheer",
+                "E-mailadres, basisidentiteit, bedrijfsrelatie, rol en relevante beheerhandelingen voor inloggen, bevoegdheden en dienstverlening.",
+                "Uitvoering van de overeenkomst waar u zelf partij bent; anders gerechtvaardigd belang bij veilige zakelijke dienstverlening. Klantinhoud wordt volgens de verwerkersovereenkomst verwerkt."
+              ],
+              [
+                "Abonnement en factuur",
+                "Bedrijfsnaam, adres, contact- en factuurgegevens, btw-/registratiegegevens, bestel- en betaalstatus, factuur en contractbewijs.",
+                "Uitvoering van de overeenkomst, wettelijke fiscale verplichtingen en gerechtvaardigd belang bij aantoonbare zakelijke afspraken."
+              ],
+              [
+                "Beveiliging en foutafhandeling",
+                "Beperkte technische gegevens zoals IP-adres, verzoek- en gebeurtenisinformatie en beheerlog voor beveiliging, misbruikpreventie en herstel.",
+                "Gerechtvaardigd belang bij veilige en betrouwbare dienstverlening; wettelijke verplichting waar van toepassing."
+              ],
+              [
+                "Ondersteuning en exit",
+                "Uw bericht, identiteit en bedrijfsbevoegdheid, relevante diagnostiek, export- of verwijderingsverzoek en afhandeling.",
+                "Uitvoering van de overeenkomst, opdracht van de klant en toepasselijke wettelijke verplichtingen."
+              ]
+            ]
+          }
+        },
+        {
+          "id": "login-betaling",
+          "title": "3. Inloggen, demo en betalen",
+          "paragraphs": [
+            "Cloudflare Access verzorgt de identiteitscontrole met de aangeboden methoden. Bij Google-inloggen wordt de basisidentiteit gebruikt, waaronder het e-mailadres. CWS vraagt daarbij geen toegang tot Gmail, Google Drive of Google Calendar. Uw Google-wachtwoord wordt niet aan CWS verstrekt. Voor de eigen dienstverlening van Google geldt de privacyinformatie van Google.",
+            "De demo gebruikt fictieve bedrijfsgegevens. Vul daarin geen echte persoonsgegevens of vertrouwelijke projectinformatie in. De demotoegang is tijdelijk; lokale demo-instellingen kunnen in uw browser blijven totdat u ze wist.",
+            "Mollie verzorgt betalingen en terugkerende betaalopdrachten. CWS ontvangt de voor abonnement, controle en facturatie benodigde betaalreferenties en status. Bank- of kaartgegevens die u bij Mollie invult zijn geen invoerveld van de CWS-website. Voor Mollies eigen wettelijke en betaaldiensttaken geldt https://www.mollie.com/legal/privacy."
+          ]
+        },
+        {
+          "id": "delen",
+          "title": "4. Ontvangers en verwerking buiten de EER",
+          "paragraphs": [
+            "We delen gegevens alleen wanneer dit voor de genoemde doelen of een wettelijke verplichting nodig is. Cloudflare levert hosting, database-, netwerk- en toegangsvoorzieningen. TransIP levert de zakelijke mailbox. Mollie verwerkt betalingen. Bevoegde adviseurs of autoriteiten kunnen alleen de voor hun taak noodzakelijke administratie ontvangen.",
+            "Cloudflare is een Amerikaanse onderneming met een wereldwijd netwerk. De primaire database draaide op de peildatum in West-Europa, maar is niet op een EU-jurisdictie vastgezet. Verkeer, metadata of ondersteuning kunnen ook buiten de EER worden verwerkt. Er geldt geen belofte van uitsluitend Nederlandse of Europese opslag.",
+            "Voor doorgiften buiten de EER zijn waar van toepassing een geldig adequaatheidsbesluit, Europese standaardcontractbepalingen en noodzakelijke aanvullende waarborgen van toepassing. Informatie over Cloudflare staat op https://www.cloudflare.com/cloudflare-customer-dpa/ en https://www.cloudflare.com/gdpr/subprocessors/. U kunt CWS om informatie of een relevante kopie van de gebruikte waarborgen vragen.",
+            "We verkopen geen persoonsgegevens en gebruiken klantinhoud niet voor advertenties of het trainen van algemene AI-modellen."
+          ]
+        },
+        {
+          "id": "bewaren",
+          "title": "5. Bewaren en verwijderen",
+          "paragraphs": [
+            "We bewaren persoonsgegevens niet langer dan nodig voor het doel. De onderstaande termijnen zijn het beheerbeleid van CWS. Verwijdering vindt via gecontroleerd beheer plaats; het intrekken van toegang of opzeggen is niet hetzelfde als het meteen vernietigen van alle herstelkopieën.",
+            "Een concrete wettelijke bewaarplicht of een bestaand geschil kan beperkte langere bewaring noodzakelijk maken. We bewaren dan alleen de benodigde gegevens, beperken het gebruik en beoordelen opnieuw wanneer het doel vervalt. Een fiscale bewaarplicht is geen reden om alle projectinhoud zeven jaar te bewaren."
+          ],
+          "table": {
+            "headers": [
+              "Gegevens",
+              "Bewaarbeleid"
+            ],
+            "rows": [
+              [
+                "Afgesloten contact- en demoaanvragen",
+                "Maximaal twaalf maanden na de laatste inhoudelijke afhandeling, tenzij een aanvraag onderdeel wordt van een lopende klantrelatie of noodzakelijk contractdossier."
+              ],
+              [
+                "Eigen contract-, bestel- en factuuradministratie",
+                "Zolang de overeenkomst loopt en daarna zolang nodig voor wettelijke administratie en aantoonbare aanspraken. Fiscaal verplichte basisadministratie wordt in beginsel zeven jaar bewaard; een toepasselijke langere wettelijke termijn gaat voor."
+              ],
+              [
+                "Klantplanning, documenten en gebruikersgegevens",
+                "Gedurende de dienstverlening en de overeengekomen export-/afwikkelingsperiode; daarna volgens de verwerkersovereenkomst en de afspraken over gegevens en overstappen."
+              ],
+              [
+                "Ondersteuningsinformatie",
+                "Zolang nodig om de vraag af te handelen en de uitgevoerde oplossing te onderbouwen. Niet-noodzakelijke bijlagen of gekopieerde projectgegevens worden eerder verwijderd; afgesloten gewone supportcorrespondentie wordt uiterlijk na twee jaar beoordeeld en verwijderd als geen concrete reden voor bewaring bestaat."
+              ],
+              [
+                "Technische beveiligingsgegevens",
+                "Alleen zolang nodig voor beveiliging en incidentonderzoek, volgens de ingestelde providertermijnen en een beoordeling van concrete noodzaak. De aanvraagbeveiliging verwijdert verlopen eigen tellers bij verwerking van volgende aanvragen."
+              ],
+              [
+                "Lokale browsergegevens",
+                "Sessiedata verdwijnen bij het sluiten van de betreffende browsersessie; permanente voorkeuren en lokale herstelkopieën blijven totdat de toepassing of gebruiker ze verwijdert. Beveilig en wis gedeelde apparaten passend."
+              ]
+            ]
+          }
+        },
+        {
+          "id": "cookies",
+          "title": "6. Cookies en lokale opslag",
+          "paragraphs": [
+            "De openbare website gebruikt eigen afbeeldingen, lettertypen en demonstratiemateriaal. Deze versie plaatst vanuit CWS geen advertentie- of marketingtrackers. Toegang, beveiliging, bedrijfskeuze, demo en gebruiksvoorkeuren gebruiken noodzakelijke cookies en functionele lokale opslag. Daarvoor wordt geen marketingtoestemming gevraagd.",
+            "Functionele opslag kan naast voorkeuren ook lokale planning- of herstelgegevens bevatten, zodat werk kan worden bewaard of hersteld. Die gegevens kunnen op uw apparaat blijven nadat een webpagina is gesloten. Uitloggen beëindigt de aanmelding; ga er niet van uit dat daarmee iedere lokale kopie is gewist. Gebruik een eigen beveiligd apparaat en wis sitegegevens wanneer u een apparaat overdraagt.",
+            "U kunt cookies en sitegegevens via uw browser bekijken of verwijderen. Blokkeren of verwijderen kan betekenen dat u opnieuw moet inloggen, uw bedrijfskeuze kwijtraakt of niet-opgeslagen wijzigingen verliest. Een bezwaar tegen verwerking op grond van gerechtvaardigd belang kunt u naar info@cws-planning.nl sturen; we beoordelen het en leggen uit wat noodzakelijk blijft voor de gevraagde dienst.",
+            "Als later niet-noodzakelijke tracking wordt toegevoegd, wordt daarvoor eerst een geldige keuze aangeboden en wordt deze verklaring bijgewerkt. Google- en Molliepagina's die u zelf opent hebben hun eigen cookie- en privacyinformatie."
+          ],
+          "table": {
+            "headers": [
+              "Opslag",
+              "Doel",
+              "Duur"
+            ],
+            "rows": [
+              [
+                "Cloudflare Access-sessie",
+                "Veilige aanmelding en toegangscontrole.",
+                "Volgens de geldende toegangs- en sessie-instelling; de sessie kan bij uitloggen worden beëindigd."
+              ],
+              [
+                "cws_company",
+                "De geselecteerde bedrijfsomgeving onthouden.",
+                "Maximaal dertig dagen per plaatsing."
+              ],
+              [
+                "cws_support",
+                "Tijdelijke geautoriseerde ondersteuningstoegang.",
+                "Maximaal dertig minuten per plaatsing."
+              ],
+              [
+                "__Host-cws-demo",
+                "Toegang tot de aangevraagde demo.",
+                "Maximaal zeven dagen per plaatsing."
+              ],
+              [
+                "Local storage, session storage en IndexedDB",
+                "Voorkeuren, tabbladcontext, demostaat en lokale werk-/herstelkopieën.",
+                "Sessiedata tijdens de browsersessie; permanente opslag totdat deze wordt vervangen of verwijderd."
+              ]
+            ]
+          }
+        },
+        {
+          "id": "rechten",
+          "title": "7. Uw rechten en een klacht",
+          "paragraphs": [
+            "U kunt, voor zover de AVG dat geeft, inzage, correctie, verwijdering, beperking en overdraagbaarheid vragen en bezwaar maken tegen verwerking op basis van gerechtvaardigd belang. Waar verwerking op toestemming berust, kunt u die toestemming intrekken zonder dat eerdere rechtmatige verwerking onrechtmatig wordt. We gebruiken noodzakelijke aanvraag- of contractverwerking niet als verplichte marketingtoestemming.",
+            "Stuur uw verzoek naar info@cws-planning.nl. We kunnen proportioneel controleren of u de juiste persoon of bevoegde vertegenwoordiger bent; stuur niet ongevraagd een volledige identiteitskopie. U krijgt in beginsel binnen één maand antwoord. Bij een complexe of omvangrijke aanvraag kan de wettelijke verlenging nodig zijn; dan leggen we dit binnen die eerste maand uit.",
+            "U kunt een klacht indienen bij de Autoriteit Persoonsgegevens via https://www.autoriteitpersoonsgegevens.nl/. Er vindt binnen de beschreven dienst geen volledig geautomatiseerde besluitvorming met rechtsgevolgen over personen plaats. Abonnements- en toegangscontrole op betaalstatus kan worden besproken en gecontroleerd via CWS.",
+            "We kunnen deze verklaring aanpassen als de verwerking verandert. De actuele datum en versie staan bovenaan. Een wezenlijke wijziging wordt waar nodig rechtstreeks aangekondigd; een nieuwe verklaring is geen stilzwijgende toestemming voor een ander doel."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exit",
+      "slug": "gegevens-en-overstappen",
+      "version": "cws-exit-2026-12-03-v1",
+      "title": "Gegevens, export en overstappen",
+      "description": "Gegevensexport, beëindiging, overstappen, bewaartermijnen en infrastructuurinformatie voor zakelijke klanten van CWS Planning.",
+      "intro": "Deze afspraken maken deel uit van contractpakket cws-b2b-2026-12-03-v2. Ze regelen uw eigen gegevensexport en de afwikkeling bij een overstap of beëindiging, mede op grond van hoofdstuk VI van de Europese Dataverordening.",
+      "sections": [
+        {
+          "id": "keuze",
+          "title": "1. Export, gewone opzegging en overstap zijn verschillende keuzes",
+          "paragraphs": [
+            "U kunt als bevoegde bedrijfsbeheerder een export van uw bedrijfsomgeving maken. Een exportdownload beëindigt het abonnement niet en verwijdert geen gegevens. Een verlopen betaald abonnement verhindert niet op zichzelf de export van uw eigen gegevens; identiteit en beheerrechten blijven wel verplicht.",
+            "Wilt u alleen de volgende verlenging stoppen, gebruik dan Bedrijfsbeheer > Abonnement. U houdt toegang tot de einddatum van de betaalde periode en de gewone opzegregels uit de algemene voorwaarden gelden.",
+            "Wilt u de dienst tussentijds beëindigen door over te stappen naar een andere aanbieder of eigen ICT-omgeving, of zonder overstap uw gegevens laten wissen, dien dan een afzonderlijk verzoek in via de export-/exitfunctie in het bedrijfsbeheer of via info@cws-planning.nl. Vermeld de bedrijfsomgeving, uw bevoegdheid, uw keuze, gewenste timing en zo nodig de ontvangende partij. Geef geen inloggeheimen mee. CWS bevestigt de ontvangst en de relevante afwikkelingsdata."
+          ]
+        },
+        {
+          "id": "export-inhoud",
+          "title": "2. Welke gegevens ontvangt u?",
+          "paragraphs": [
+            "De export bevat de onderstaande categorieën voor uw eigen bedrijfsomgeving, voor zover die in de dienst aanwezig zijn. De gegevens worden aangeboden in een gangbaar, gestructureerd en machinaal leesbaar JSON-formaat. Originele geüploade documenten worden als hun oorspronkelijke bestand aangeboden via beveiligde downloads. Facturen zijn daarnaast beschikbaar als PDF. Het exportoverzicht vermeldt de inhoud, tijdstippen en eventuele vastgestelde beperkingen.",
+            "De export leest de verschillende onderdelen achtereenvolgens uit en is geen gegarandeerd gelijktijdige momentopname van alle gegevens. Als gebruikers tijdens het exporteren wijzigingen maken, kunnen verschillen tussen onderdelen ontstaan. Spreek voor een volledige overdracht daarom een periode zonder wijzigingen af, maak daarna de laatste export en controleer ook de bijbehorende originele bestanden. Een documentenlijst alleen bevat hun inhoud niet."
+          ],
+          "table": {
+            "headers": [
+              "Categorie",
+              "Omvang"
+            ],
+            "rows": [
+              [
+                "Planning en inrichting",
+                "Actuele projecten, taken, fasen, afhankelijkheden, capaciteit, resources, afdelingen, kalenders en overige aanwezige instellingen van uw bedrijfsomgeving."
+              ],
+              [
+                "Geschiedenis",
+                "Aanwezige handmatig opgeslagen revisies en de nog beschikbare automatische herstelversies. Er wordt geen onbeperkte historie of reconstructie van al rechtmatig verwijderde gegevens beloofd."
+              ],
+              [
+                "Gebruikers en beheer",
+                "Eigen bedrijfsgegevens, gebruikers, lidmaatschappen, rollen en relevante uitnodigingsmetadata, zonder geheime uitnodigings- of toegangstokens."
+              ],
+              [
+                "Documenten",
+                "Aanwezige bestandsnamen, metadata, koppelingen aan uw projecten en de bijbehorende originele bestanden."
+              ],
+              [
+                "Eigen audit en ondersteuning",
+                "Voor de klant relevante eigen beheerhandelingen en ondersteuningsinformatie die binnen zijn bedrijfsomgeving beschikbaar is."
+              ],
+              [
+                "Commerciële administratie",
+                "Eigen bestel-, abonnements- en factuurgegevens en beschikbaar bewijs van de aanvaarde contractversie, zonder betaalgeheimen van de dienstverlener."
+              ]
+            ]
+          }
+        },
+        {
+          "id": "uitzonderingen",
+          "title": "3. Wat maakt geen deel uit van de export?",
+          "paragraphs": [
+            "De volgende categorieën worden niet als klantgegevens overgedragen: de broncode en algemene algoritmen van de dienst; sleutels, wachtwoorden, sessie- en uitnodigingsgeheimen en hun beveiligingsmateriaal; providercredentials en interne infrastructuurconfiguratie; gegevens van andere bedrijfsomgevingen; en uitsluitend interne beveiligings- of bedrijfsnotities waarvan overdracht beveiliging of bedrijfsgeheimen zou schaden en die geen exporteerbare gegevens van de klant vormen.",
+            "Een uitsluiting mag wettelijk exporteerbare klantgegevens niet onbereikbaar maken of een overstap belemmeren. Waar een document gemengde gegevens bevat, levert CWS het relevante deel of een passende afgescheiden weergave. Bij twijfel wordt de concrete beperking toegelicht en wordt een veilige oplossing gezocht.",
+            "CWS kan niet garanderen dat een willekeurig ander softwarepakket het volledige CWS-formaat rechtstreeks importeert of identieke functies heeft. CWS geeft informatie over de beschikbare exportstructuur en bekende beperkingen en werkt mee aan de wettelijk vereiste overdraagbaarheid. De ontvangende partij verzorgt zijn eigen import, inrichting, rechten en licenties."
+          ]
+        },
+        {
+          "id": "overstapproces",
+          "title": "4. Procedure en termijnen voor een overstap",
+          "paragraphs": [
+            "CWS start na een voldoende duidelijk en bevoegd verzoek zonder onnodige vertraging met het overstapproces. Voor de standaarddienst hanteert CWS geen extra contractuele opzegwachttijd vóór de overgangsperiode. Benodigde identiteits- of scopevragen worden onverwijld gesteld en mogen niet als onnodige belemmering worden gebruikt.",
+            "De overgangsperiode duurt normaal maximaal dertig kalenderdagen vanaf de start. CWS verleent redelijke bijstand, geeft relevante informatie over de exit, behoudt de gecontracteerde dienstverlening met de nodige zorgvuldigheid en informeert over bekende continuïteitsrisico's aan CWS-zijde. De beveiliging van gegevens en overdracht blijft passend en op een hoog niveau.",
+            "Alleen als de standaardtermijn aantoonbaar technisch onhaalbaar is, meldt CWS dit binnen veertien werkdagen na het verzoek, met onderbouwing en een alternatieve overgangsperiode van maximaal zeven maanden. De dienstcontinuïteit blijft gedurende die periode volgens de overeenkomst verzorgd. U heeft het recht de overgangsperiode eenmaal te verlengen met een periode die voor uw eigen doeleinden geschikter is; meld die keuze vóór afloop van de lopende overgangsperiode.",
+            "Partijen en een door u gemachtigde ontvangende aanbieder werken te goeder trouw samen aan een effectieve overstap. CWS bevestigt wanneer de overstap is voltooid en welke einddatum geldt. Een aantoonbaar mislukte of onvolledige overdracht wordt niet zonder onderzoek als voltooid aangemerkt. Partijen spreken dan een passende vervolgstap af zonder wettelijk recht op export of overstap weg te nemen."
+          ]
+        },
+        {
+          "id": "kosten",
+          "title": "5. Kosten en afrekening",
+          "paragraphs": [
+            "CWS rekent geen afzonderlijke kosten voor de standaardexport, de wettelijk noodzakelijke overstaphandelingen en de daarbij vereiste redelijke bijstand. Dit geldt ook vóór 12 januari 2027. Een afzonderlijke, optionele maatwerkdienst die buiten deze wettelijke en overeengekomen verplichtingen valt wordt alleen na uw schriftelijke akkoord op scope en prijs uitgevoerd en is geen voorwaarde om te mogen overstappen.",
+            "Tijdens de overgang blijven de normale overeengekomen abonnementskosten van toepassing voor de daadwerkelijk voortgezette dienstverlening. De overeenkomst eindigt bij succesvolle voltooiing van de overstap. Bij een geverifieerd verzoek om zonder overstap te beëindigen en te wissen bevestigt CWS de effectieve einddatum zonder aanvullende opzegwachttijd.",
+            "Bij deze afzonderlijke beëindiging onder de Dataverordening wordt een vooruitbetaald bedrag over de periode na de effectieve einddatum evenredig afgerekend. CWS brengt geen extra beëindigingsboete of opnieuw een volledig jaarbedrag in rekening. Dit wijzigt niet de regel dat een gewone opzegging uitsluitend de volgende verlenging stopt en op zichzelf geen terugbetaling van de lopende periode geeft.",
+            "De opvraagperiode na het einde is alleen bedoeld voor het veilig ophalen en afronden van gegevens, niet voor een nieuwe betaalde volledige gebruiksperiode. CWS brengt daarvoor binnen de hieronder afgesproken termijn geen nieuw abonnement in rekening. Een bestaande betalingsvordering wordt afzonderlijk behandeld en blokkeert de wettelijke export niet."
+          ]
+        },
+        {
+          "id": "opvragen-wissen",
+          "title": "6. Opvragen, wissen en bewaren na het einde",
+          "paragraphs": [
+            "Na het einde van de overeengekomen overgangsperiode blijven uw exporteerbare gegevens en digitale activa ten minste dertig kalenderdagen beschikbaar om op te vragen. Bij een gewone beëindiging geldt eveneens minimaal dertig kalenderdagen na de einddatum van de betaalde dienst. CWS bevestigt de datum waarop deze opvraagperiode eindigt. Op uw verzoek kan schriftelijk een langere periode worden overeengekomen.",
+            "Na afloop van de opvraagperiode en een succesvol afgeronde overstap verwijdert CWS alle exporteerbare gegevens en digitale activa die door u zijn gegenereerd of rechtstreeks op u betrekking hebben, tenzij u een latere periode heeft afgesproken of een concrete wettelijke bewaarplicht geldt. Bij beëindiging zonder overstap gebeurt dit volgens uw geverifieerde keuze voor teruggave of verwijdering. U kunt uitdrukkelijk om eerdere vernietiging vragen; CWS controleert de bevoegdheid en de gevolgen voordat onomkeerbaar wordt verwijderd.",
+            "Verwijdering is een gecontroleerde beheerhandeling. CWS verwijdert actieve gegevens en afzonderlijke werk-, export- en herstelkopieën die onder zijn beheer vallen. Waar een providerherstelkopie technisch slechts volgens een rotatiecyclus verdwijnt, wordt zij afgeschermd voor normaal gebruik en uiterlijk binnen dertig kalenderdagen na actieve verwijdering overschreven of vernietigd. Bij tussentijds herstel worden de betreffende gegevens opnieuw verwijderd. Een langere bewaring vereist een concrete wettelijke grondslag of een met u afgesproken latere termijn.",
+            "CWS bevestigt de uitvoering en vermeldt eventuele wettelijk te bewaren uitzonderingen, de reden en termijn. De eigen fiscale administratie kan bijvoorbeeld langer nodig blijven; dit rechtvaardigt geen bewaring van alle planning of documenten. Gedurende resterende bewaring blijven vertrouwelijkheid, doelbeperking en beveiliging gelden.",
+            "Het beëindigen van een lidmaatschap is niet automatisch een opdracht om de volledige bedrijfsomgeving te wissen. CWS verifieert bij tegenstrijdige instructies welke persoon bevoegd is namens de contracterende organisatie en beschermt gegevens totdat een rechtmatige instructie vaststaat."
+          ]
+        },
+        {
+          "id": "infrastructuur",
+          "title": "7. Infrastructuur, rechtsgebieden en internationale toegang",
+          "paragraphs": [
+            "CWS Projectmanagement & Engineering is in Nederland gevestigd. De dienst gebruikt Cloudflare, Inc., een Amerikaanse onderneming, voor website, serverfuncties, database en toegangscontrole. De primaire CWS-database draaide op 3 december 2026 in West-Europa; een bindende beperking van die database tot een EU-jurisdictie is niet ingesteld. Het netwerk, verkeersverwerking, metadata en ondersteuning kunnen internationaal zijn. De dienst is geen uitsluitend Nederlandse of Europese opslagdienst.",
+            "Cloudflare-infrastructuur valt onder de rechtsgebieden waar de betreffende infrastructuur wordt ingezet; de leverancier valt tevens onder Amerikaans recht. Cloudflare publiceert zijn actuele netwerklocaties op https://www.cloudflare.com/network/ en zijn afspraken over internationale toegang en overstappen op https://www.cloudflare.com/legal/data-act-addendum/. CWS houdt de voor de dienst relevante informatie op deze pagina actueel.",
+            "Om ongeoorloofde internationale toegang tot gegevens tegen te gaan gebruikt CWS toegangsbeperking, versleuteling tijdens overdracht, gescheiden bedrijfsrechten, geheimhouding en contractuele gegevensbescherming. CWS beoordeelt overheidsverzoeken op rechtmatigheid en proportionaliteit, beperkt verstrekking, informeert de klant waar toegestaan en maakt waar nodig bezwaar tegen een verzoek dat strijdig is met toepasselijk EU- of Nederlands recht.",
+            "Cloudflares aanvullende afspraken over overheidsverzoeken staan in zijn verwerkersovereenkomst en transparantiebeleid: https://www.cloudflare.com/cloudflare-customer-dpa/ en https://www.cloudflare.com/transparency/. Voor niet-persoonsgebonden gegevens die in de Unie worden gehouden past CWS mede artikel 32 van de Dataverordening toe; voor persoonsgegevens blijven de AVG en de verwerkersovereenkomst leidend. Deze maatregelen zijn geen garantie dat een rechtmatig overheidsbevel nooit kan worden gegeven.",
+            "Contact voor export, overstappen, bewaartermijnen en de toepasselijke waarborgen: info@cws-planning.nl. De verwerkersovereenkomst staat op https://www.cws-planning.nl/verwerkersovereenkomst/ en de algemene voorwaarden op https://www.cws-planning.nl/voorwaarden/."
+          ]
+        },
+        {
+          "id": "technische-export",
+          "title": "8. Technische exportbeschrijving",
+          "paragraphs": [
+            "De onderstaande interfacebeschrijving hoort bij exportformaat cws-company-export-v2. Zij helpt de bedrijfsbeheerder en een gemachtigde ontvangende partij bij de overdracht. Toegang loopt via de aangemelde Cloudflare Access-sessie en de gecontroleerde bedrijfsbeheerderrechten. De gekozen bedrijfsomgeving moet overeenkomen met het verzoek. Er is geen openbare export-API-sleutel of toegang tot een andere bedrijfsomgeving.",
+            "De export is een UTF-8 JSON-bestand met format gelijk aan cws-company-export-v2. De bestandsnaam heeft de vorm cws-<bedrijf>-export.json. Het veld exportedAt geeft de exporttijd; stateVersion verwijst naar de gelezen planningversie. Het bestand is streaming samengesteld. exportComplete: true markeert dat de uitlezing is afgerond; het is geen bewijs dat alle onderdelen op exact hetzelfde tijdstip zijn gelezen.",
+            "De hoofdvelden voor de overdraagbare inhoud zijn company, state, users, revisions, savedPlanningVersions, audit, files, invitations, billingProfile, orders, subscriptions, invoices, contracts, supportTickets, supportReplies en dataRequests. De export bevat daarnaast format, exportedAt, stateVersion, exportScope, filesEmbedded, fileInstructions en exportComplete als toelichting. Afwezige inhoud wordt als zodanig weergegeven; de export maakt geen niet-bestaande historie of contractaanvaarding aan.",
+            "filesEmbedded is false: originele bestanden zijn niet in het JSON-bestand ingebed. Elk aanwezig document heeft metadata, waaronder id, name, content_type, size_bytes, sha256 en downloadUrl. Sla de originele bytes afzonderlijk op en controleer waar beschikbaar bestandsgrootte en SHA-256. Factuur-PDF's en het eigen contractbewijs kunnen apart worden geopend. Contractbewijs bevat alleen gegevens en versies die daadwerkelijk bij de bestelling zijn vastgelegd.",
+            "Gebruik voor een laatste overdracht een afgesproken periode zonder wijzigingen. Download het JSON-bestand volledig, controleer exportComplete, haal alle bijbehorende bestanden op en controleer de overdracht bij de ontvangende partij voordat u een vernietigingsinstructie geeft. Als de eigen software het formaat niet rechtstreeks ondersteunt, stemt de ontvangende partij de omzetting af. CWS licht concrete exportbeperkingen toe en verleent de wettelijk vereiste redelijke bijstand."
+          ],
+          "table": {
+            "headers": [
+              "Functie",
+              "Beveiligde route binnen app.cws-planning.nl"
+            ],
+            "rows": [
+              [
+                "Bedrijfsgegevens en verzoeken",
+                "/beheer/?tab=gegevens"
+              ],
+              [
+                "Volledige JSON-export",
+                "GET /api/company?action=export&companyId=<bedrijfs-id>"
+              ],
+              [
+                "Origineel document",
+                "GET /api/files?id=<bestands-id>&exit=1&companyId=<bedrijfs-id>"
+              ],
+              [
+                "Eigen factuur-PDF",
+                "GET /api/billing/invoice?id=<factuur-id>"
+              ],
+              [
+                "Eigen contractbewijs",
+                "GET /api/billing/contract?orderId=<bestel-id>; voeg &format=json toe voor de beschikbare gestructureerde gegevens."
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

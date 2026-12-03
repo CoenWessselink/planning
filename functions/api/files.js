@@ -77,7 +77,9 @@ function encode(bytes){let text='';for(const b of bytes)text+=String.fromCharCod
 function decode(value){const str=atob(value),out=new Uint8Array(str.length);for(let i=0;i<str.length;i++)out[i]=str.charCodeAt(i);return out;}
 export async function onRequestGet(context){
   try{
-    const {db,user,tenantId,company}=await requireCompanyContext(context),url=new URL(context.request.url),id=url.searchParams.get('id');
+    const url=new URL(context.request.url),exit=url.searchParams.get('exit')==='1';
+    const {db,user,tenantId,company}=await requireCompanyContext(context,{admin:exit,allowInactive:exit}),id=url.searchParams.get('id');
+    if(exit&&url.searchParams.get('companyId')!==tenantId)throw httpError('Open de export vanuit de juiste bedrijfsomgeving.',409,'COMPANY_CONTEXT_CHANGED');
     if(url.searchParams.get('action')==='options'){
       const list=await projects(db);
       const members=canWriteState(user)?await db.prepare('SELECT email,display_name,role FROM cws_memberships WHERE company_id=? AND active=1 ORDER BY display_name,email').bind(tenantId).all():{results:[]};

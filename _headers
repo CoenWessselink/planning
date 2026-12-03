@@ -17,3 +17,9 @@
 
 /js/*
   Cache-Control: public, max-age=86400
+
+/assets/legal/*
+  X-Robots-Tag: noindex, nofollow
+
+/assets/website/CWS_Planning_zakelijke_abonnementsafspraken_cws-b2b-2026-12-03.pdf
+  X-Robots-Tag: noindex, nofollow

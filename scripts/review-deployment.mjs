@@ -13,8 +13,8 @@ const TRUSTED_HOSTS = Object.freeze({
   website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.nl', 'www.cws-planning.nl'] },
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.nl'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=20261203-onboarding';
-const SITE_CSS_URL = '/assets/website/site.css?v=20261203-commercial';
+const SITE_JS_URL = '/assets/website/site.js?v=20261203-legal-seo';
+const SITE_CSS_URL = '/assets/website/site.css?v=20261203-legal-seo';
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
   'workflow_3d-640.webp', 'workflow_3d-960.webp',
@@ -25,6 +25,7 @@ const PRIVATE_PATHS = [
   '/api/state', '/api/files', '/api/recovery', '/api/audit', '/api/identity',
   '/api/companies', '/api/company', '/api/users', '/api/platform', '/api/support-sessions',
   '/api/billing/status', '/api/billing/checkout', '/api/billing/settings', '/api/billing/profile',
+  '/api/data-requests', '/api/billing/contract',
   '/functions/api/_auth.js', '/migrations/0011_recovery_r06.sql',
   '/scripts/review-deployment.mjs', '/tests/release/unit/auth.test.mjs',
   '/wrangler.toml', '/wrangler.website.toml', '/.env', '/.git/config',
@@ -199,7 +200,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     website, publicOrigin, appOrigin, trustedAccessOrigin: ACCESS_ORIGIN,
     expectedBilling,
     readOnly: true, followsRedirects: false, usesCredentials: false,
-    manifestPages: pages.length, sitemapExpected: pages.filter(page => !page.private).length,
+    manifestPages: pages.length, sitemapExpected: production ? pages.filter(page => !page.private).length : 0,
     checks: [],
     limitations: ['HTTP-controle zonder login; geen bewijs van een voltooide OTP-login, passkeyregistratie, betaling of ingelogde applicatiewerking.'],
   };
@@ -207,8 +208,8 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   function check(id, endpoint, run) { jobs.push({ id, endpoint, run }); }
 
   check('manifest', 'website/pages.json', async () => {
-    assert.equal(pages.length, 46, 'De sectordemo-release verwacht 46 pagina’s in het manifest.');
-    for (const required of ['/demo/aanvragen/', '/voor-wie/', '/voor-wie/staalbouwer/', '/voor-wie/aannemer/', '/voor-wie/projectontwikkelaar/']) assert.ok(pages.some(page => page.path === required), 'Verplichte demopagina ontbreekt.');
+    assert.equal(pages.length, 48, 'De juridische en SEO-release verwacht 48 pagina’s in het manifest.');
+    for (const required of ['/demo/aanvragen/', '/voor-wie/', '/voor-wie/staalbouwer/', '/voor-wie/aannemer/', '/voor-wie/projectontwikkelaar/', '/voorwaarden/', '/privacy/', '/verwerkersovereenkomst/', '/gegevens-en-overstappen/']) assert.ok(pages.some(page => page.path === required), 'Verplichte openbare pagina ontbreekt.');
     assert.equal(new Set(pages.map(page => page.path)).size, pages.length, 'Dubbele manifestpaden.');
     for (const page of pages) assert.ok(/^\/(?!\/)[^?#\\]*$/.test(page.path) && typeof page.private === 'boolean', 'Ongeldige manifestpagina.');
     return { pages: pages.length, sitemapEntries: report.sitemapExpected };
@@ -222,7 +223,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     const metas = [...response.text.matchAll(/<meta\b[^>]*>/gi)].map(match => attributes(match[0]));
     const robots = metas.filter(meta => meta.name?.toLowerCase() === 'robots');
     assert.equal(robots.length, 1, 'Verwacht één robots-meta.');
-    assert.equal(robots[0].content, production && !page.private ? 'index,follow' : 'noindex,follow');
+    assert.equal(robots[0].content, production && !page.private ? 'index,follow,max-image-preview:large' : 'noindex,follow');
     const links = [...response.text.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]));
     const canonicals = links.filter(link => link.rel?.toLowerCase().split(/\s+/).includes('canonical'));
     assert.deepEqual(canonicals.map(link => link.href), page.private ? [] : [publicOrigin + page.path], 'Canonical wijkt af van de generatorregels.');
@@ -245,7 +246,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     requireType(response, /^(?:application|text)\/xml(?:;|$)/i);
     assert.match(response.text, /<urlset\b[^>]*xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
     const locations = [...response.text.matchAll(/<loc>(.*?)<\/loc>/gs)].map(match => decodeEntities(match[1]));
-    const expected = pages.filter(page => !page.private).map(page => publicOrigin + page.path);
+    const expected = production ? pages.filter(page => !page.private).map(page => publicOrigin + page.path) : [];
     assert.deepEqual(locations.slice().sort(), expected.slice().sort(), 'Sitemap bevat ontbrekende, dubbele of private pagina’s.');
     return { status: response.status, entries: locations.length };
   });
@@ -264,7 +265,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     assert.ok(response.bytes.length > 12 && response.bytes.toString('ascii', 0, 4) === 'RIFF' && response.bytes.toString('ascii', 8, 12) === 'WEBP', 'Geen geldig WebP-containerformaat.');
     return { status: response.status, bytes: response.bytes.length };
   });
-  for (const weight of ['regular', 'semibold', 'bold']) {
+  for (const weight of ['regular', 'semibold', 'bold', 'regular-latin', 'semibold-latin', 'bold-latin']) {
     const file = 'open-sans-' + weight + '.woff2';
     check('font:' + file, '/assets/fonts/' + file, async () => {
       const response = await request(new URL('/assets/fonts/' + file, website));

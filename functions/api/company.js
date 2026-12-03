@@ -2,7 +2,7 @@ import { assertSameOrigin,errorResponse,httpError,json,optionsResponse,responseH
 import { cleanString,normalizeEmail,readJsonBody } from './_validation.js';
 import { requireCompanyContext,companyView,parseJson } from './_tenancy.js';
 import { listCompanyUsers } from './users.js';
-import { readActiveState } from './_state_storage.js';
+import { readActiveState,readCommittedState } from './_state_storage.js';
 
 export async function cleanCompanySettings(db,tenantId,input,previous={}) {
   if(!input||typeof input!=='object'||Array.isArray(input))throw httpError('Ongeldige bedrijfsinstellingen.',400,'COMPANY_SETTINGS_INVALID');
@@ -28,17 +28,19 @@ export async function cleanCompanySettings(db,tenantId,input,previous={}) {
 // Stream bounded database pages. Revision snapshots can be large; collecting
 // every revision and audit row in memory would exceed a Worker isolate budget.
 function companyExportResponse(db,tenantId,company,state) {
-  async function* rows(sql,bindings,pageSize=100) {
+  async function* rows(sql,bindings,pageSize=100,map=value=>value) {
     let offset=0,first=true;
     while(true){
       const result=await db.prepare(sql+' LIMIT ? OFFSET ?').bind(...bindings,pageSize,offset).all();
       const items=result.results||[];
-      for(const row of items){yield (first?'':',')+JSON.stringify(row);first=false;}
+      for(const row of items){yield (first?'':',')+JSON.stringify(map(row));first=false;}
       if(items.length<pageSize)break;offset+=items.length;
     }
   }
   async function* body() {
-    const head={format:'cws-company-export-v1',exportedAt:new Date().toISOString(),company:companyView(company),state:state.state,stateVersion:state.activeVersion,filesEmbedded:false};
+    const head={format:'cws-company-export-v2',exportedAt:new Date().toISOString(),company:companyView(company),state:state.state,stateVersion:state.version,filesEmbedded:false,
+      fileInstructions:'Download de oorspronkelijke bestanden afzonderlijk via downloadUrl in de bestandenlijst; de JSON bevat de metadata, geen bestandsbytes. Beheerders behouden hiervoor toegang als het abonnement is verlopen.',
+      exportScope:'Deze export bevat alleen gegevens van dit bedrijf. Authenticatiegeheimen en interne platformnotities zijn uitgesloten. Wijzigingen tijdens het downloaden kunnen in verschillende onderdelen op verschillende momenten zijn verwerkt.'};
     yield JSON.stringify(head).slice(0,-1)+',"users":[';
     if(tenantId==='internal'){
       yield* rows("SELECT u.email,u.display_name,u.role,u.active,u.created_at,COALESCE((SELECT json_group_array(department_id) FROM app_user_departments d WHERE lower(d.user_email)=lower(u.email)),'[]') AS department_ids_json FROM app_users u ORDER BY email",[]);
@@ -47,10 +49,34 @@ function companyExportResponse(db,tenantId,company,state) {
     }
     yield '],"revisions":[';
     yield* rows('SELECT * FROM app_revisions WHERE tenant_id=? ORDER BY project_id,revision_id',[tenantId],5);
+    yield '],"savedPlanningVersions":[';
+    const saved=(await db.prepare("SELECT version,created_at,created_by FROM app_state_commits WHERE tenant_id=? AND state_key='main' ORDER BY version").bind(tenantId).all()).results||[];
+    for(let i=0;i<saved.length;i++) {
+      const version=await readCommittedState(db,Number(saved[i].version));
+      yield (i?',':'')+JSON.stringify({...saved[i],state:version.state});
+    }
     yield '],"audit":[';
     yield* rows('SELECT * FROM audit_log WHERE tenant_id=? ORDER BY id',[tenantId]);
     yield '],"files":[';
-    yield* rows('SELECT id,name,content_type,size_bytes,sha256,project_id,project_label,revision,category,audience,reader_emails_json,metadata_version,created_by,created_at,updated_by,updated_at FROM cws_files WHERE company_id=? ORDER BY id',[tenantId]);
+    yield* rows('SELECT id,name,content_type,size_bytes,sha256,project_id,project_label,revision,category,audience,reader_emails_json,metadata_version,created_by,created_at,updated_by,updated_at FROM cws_files WHERE company_id=? ORDER BY id',[tenantId],100,row=>({...row,downloadUrl:`/api/files?id=${encodeURIComponent(row.id)}&exit=1&companyId=${encodeURIComponent(tenantId)}`}));
+    yield '],"invitations":[';
+    yield* rows('SELECT id,email,display_name,role,department_ids_json,status,delivery_status,expires_at,created_by,created_at,accepted_at,personal_message FROM cws_invitations WHERE company_id=? ORDER BY created_at,id',[tenantId]);
+    yield '],"billingProfile":[';
+    yield* rows('SELECT billing_json,updated_at FROM cws_billing_profiles WHERE company_id=?',[tenantId]);
+    yield '],"orders":[';
+    yield* rows('SELECT id,created_by,plan_snapshot_json,seller_snapshot_json,billing_json,currency,amount_cents,tax_cents,total_cents,mode,sequence_type,terms_version,consent_at,status,paid_at,access_from,access_until,fulfillment_status,refunded_cents,chargeback_cents,created_at,updated_at FROM cws_billing_orders WHERE company_id=? ORDER BY created_at,id',[tenantId]);
+    yield '],"subscriptions":[';
+    yield* rows('SELECT id,mode,plan_id,plan_snapshot_json,seller_snapshot_json,billing_json,status,access_until,next_payment_date,canceled_at,updated_at FROM cws_billing_subscriptions WHERE company_id=? ORDER BY id',[tenantId]);
+    yield '],"invoices":[';
+    yield* rows('SELECT id,order_id,kind,mode,amount_cents,tax_cents,total_cents,snapshot_json,issued_at FROM cws_billing_invoices WHERE company_id=? ORDER BY id',[tenantId],100,row=>({...row,downloadUrl:`/api/billing/invoice?id=${row.id}`}));
+    yield '],"contracts":[';
+    yield* rows('SELECT id,order_id,attempt_no,package_version,package_sha256,snapshot_json,accepted_by,accepted_at FROM cws_legal_acceptances WHERE company_id=? ORDER BY accepted_at,id',[tenantId],5);
+    yield '],"supportTickets":[';
+    yield* rows('SELECT id,subject,description,status,priority,created_by,created_at,updated_at FROM cws_support_tickets WHERE company_id=? ORDER BY created_at,id',[tenantId]);
+    yield '],"supportReplies":[';
+    yield* rows('SELECT n.id,n.ticket_id,n.body,n.created_by,n.created_at FROM cws_support_notes n JOIN cws_support_tickets t ON t.id=n.ticket_id WHERE t.company_id=? AND n.internal=0 ORDER BY n.created_at,n.id',[tenantId]);
+    yield '],"dataRequests":[';
+    yield* rows('SELECT id,request_type,description,status,created_by,created_at,target_at,completed_at,retrieval_until,outcome,billing_reviewed,provider_followup,updated_at FROM cws_data_requests WHERE company_id=? ORDER BY created_at,id',[tenantId]);
     yield '],"exportComplete":true}';
   }
   const iterator=body(),encoder=new TextEncoder();
@@ -68,7 +94,7 @@ export async function onRequestGet(context) {
       const expectedCompany=url.searchParams.get('companyId');
       if(expectedCompany!==null&&expectedCompany!==tenantId)throw httpError('De bedrijfsomgeving is gewijzigd. Open de export opnieuw vanuit het juiste bedrijf.',409,'COMPANY_CONTEXT_CHANGED');
       if(user.role!=='admin')throw httpError('Alleen een beheerder kan bedrijfsgegevens exporteren.',403,'ADMIN_REQUIRED');
-      const state=await readActiveState(db,{recover:true});
+      const state=await readActiveState(db,{recover:false});
       return companyExportResponse(db,tenantId,company,state);
     }
     return json({ok:true,company:companyView(company),user:{email:user.email,role:user.role,displayName:user.display_name,departmentIds:user.departmentIds},isPlatformAdmin,...(user.role==='admin'?{users:await listCompanyUsers(db,tenantId)}:{})});

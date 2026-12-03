@@ -17,6 +17,8 @@ import { onRequestGet as overview } from '../../../functions/api/billing/overvie
 import { onRequestPost as reconcile } from '../../../functions/api/billing/reconcile.js';
 import { onRequestGet as adminGet, onRequestPost as adminPost } from '../../../functions/api/billing/admin.js';
 import { onRequestGet as profileGet, onRequestPut as profilePut } from '../../../functions/api/billing/profile.js';
+import { LEGAL_PACKAGE_VERSION,legalPackage } from '../../../functions/api/_legal.js';
+import { onRequestGet as contractGet } from '../../../functions/api/billing/contract.js';
 
 const runtime=(mode='live')=>({MOLLIE_API_KEY:mode+'_123456789012345678901234567890',CWS_BILLING_WEBHOOK_SECRET:'fixture-secret-at-least-thirty-two-characters',CWS_PUBLIC_URL:'https://public.example.test',CWS_APP_URL:'https://app.example.test',CWS_BILLING_LIVE_ENABLED:'true',CWS_PLATFORM_ADMIN_EMAILS:'admin@example.test'});
 const approvedConfig={enabled:true,approved:true,currency:'EUR',taxRateBps:2100,termsVersion:'2026-12-test',seller:{legalName:'Testverkoper BV',addressLine:'Teststraat 1',postalCode:'1000 AA',city:'Teststad',country:'NL',email:'billing@example.test',vatId:'NL123456789B01',registrationId:'12345678'},plans:[
@@ -758,4 +760,72 @@ test('legacy annual oneoff and early prepaid extension keep oneoff consent and t
   const inv=await f.db.prepare('SELECT snapshot_json FROM cws_billing_invoices WHERE order_id=?').bind(order.id).first();assert.equal(JSON.parse(inv.snapshot_json).accessFrom,order.access_from);assert.equal(JSON.parse(inv.snapshot_json).paidAt,paid.paidAt);
   assert.equal((await f.db.prepare('SELECT snapshot_json FROM cws_billing_invoices WHERE order_id=?').bind(b.data.orderId).first()).snapshot_json,original.snapshot_json);
   assert.equal(f.provider.subscriptions.size,0);assert.equal((await jsonBody(await overview(f.ctx('/api/billing/overview')))).paymentAgreement.consent,null);
+});
+
+async function enableLegalPackage(f) {
+  await saveSettings(f.db,{email:'admin@example.test'},{...approvedConfig,termsVersion:LEGAL_PACKAGE_VERSION});
+  const legal=(await catalog(f.db,f.env)).legal;
+  return {termsVersion:LEGAL_PACKAGE_VERSION,legalDigest:legal.sha256,acceptBusiness:true,billing:{...f.body().billing,registrationId:'12345678'}};
+}
+test('current legal package requires business authority, KvK and exact documents before any provider request; proof is immutable and tenant scoped',async t=>{
+  const f=await fixture(t),accepted=await enableLegalPackage(f);
+  for(const [changes,code] of [[{acceptBusiness:false},'BUSINESS_DECLARATION_REQUIRED'],[{legalDigest:'0'.repeat(64)},'LEGAL_PACKAGE_CHANGED'],[{billing:{...accepted.billing,registrationId:''}},'BUSINESS_REGISTRATION_REQUIRED'],[{acceptTerms:false},'TERMS_ACCEPTANCE_REQUIRED']]) {
+    const result=await f.begin({...accepted,...changes});assert.equal(result.data.code,code);assert.equal(f.provider.calls.length,0);
+  }
+  const result=await f.begin(accepted);assert.equal(result.response.status,200,JSON.stringify(result.data));
+  const order=await f.db.prepare('SELECT * FROM cws_billing_orders WHERE id=?').bind(result.data.orderId).first();
+  const evidence=await f.db.prepare('SELECT * FROM cws_legal_acceptances WHERE id=?').bind(order.legal_acceptance_id).first();
+  assert.equal(evidence.accepted_by,'a@example.test');assert.equal(evidence.company_id,'company_a');assert.equal(evidence.package_version,LEGAL_PACKAGE_VERSION);
+  const snapshot=JSON.parse(evidence.snapshot_json),bundle=await legalPackage(LEGAL_PACKAGE_VERSION);
+  assert.equal(snapshot.packageSha256,bundle.sha256);assert.deepEqual(snapshot.documents.map(d=>d.content),bundle.content.map(d=>d.content));
+  assert.ok(['terms','processing','exit'].every(id=>snapshot.documents.some(d=>d.id===id)));
+  assert.equal(snapshot.plan.amountCents,99000);assert.equal(snapshot.billing.registrationId,'12345678');assert.equal(snapshot.businessDeclaration.accepted,true);
+  assert.throws(()=>f.db.sqlite.prepare("UPDATE cws_legal_acceptances SET accepted_by='forged@example.test' WHERE id=?").run(evidence.id),/CWS_LEGAL_EVIDENCE_IMMUTABLE/);
+  let response=await contractGet(f.ctx('/api/billing/contract?orderId='+order.id+'&format=json'));assert.equal(response.status,200);assert.deepEqual(await response.json(),snapshot);
+  response=await contractGet(f.ctx('/api/billing/contract?orderId='+order.id));assert.equal(response.status,200);assert.match(response.headers.get('Content-Disposition'),/\.html/);assert.match(await response.text(),/geen bewijs dat een betaling is geslaagd/);
+  response=await contractGet(f.ctx('/api/billing/contract?orderId='+order.id,{company:'company_b'}));assert.equal(response.status,404);
+  const platformUrl='/api/billing/admin?companyId=company_a&contractOrderId='+order.id;
+  response=await adminGet(f.ctx(platformUrl));assert.equal(response.status,403,'a company administrator cannot use platform contract access');
+  response=await adminGet(f.ctx(platformUrl+'&format=json',{email:'admin@example.test'}));assert.equal(response.status,200);assert.equal(response.headers.get('X-CWS-Company'),'company_a');assert.deepEqual(await response.json(),snapshot);
+  response=await adminGet(f.ctx('/api/billing/admin?companyId=company_b&contractOrderId='+order.id,{email:'admin@example.test'}));assert.equal(response.status,404,'even platform downloads must name the actual company');
+  for(const path of ['/api/billing/admin?companyId=company_a','/api/billing/admin']){
+    const listing=await jsonBody(await adminGet(f.ctx(path,{email:'admin@example.test'})));
+    assert.equal(listing.orders.find(item=>item.id===order.id).contractDownloadUrl,platformUrl);
+  }
+  await f.db.prepare("UPDATE cws_companies SET status='paused' WHERE id='company_a'").run();
+  response=await contractGet(f.ctx('/api/billing/contract?orderId='+order.id));assert.equal(response.status,200,'contract stays downloadable after service access ends');
+});
+test('legal acceptance and new order commit atomically before a payment can be created',async t=>{
+  const f=await fixture(t),accepted=await enableLegalPackage(f);
+  f.db.failBatchAt=1;
+  const result=await f.begin(accepted);assert.equal(result.response.status,500);
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_billing_orders').first()).n,0);
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_legal_acceptances').first()).n,0);
+  assert.equal(f.provider.payments.size,0);
+});
+test('resuming a legacy failed order records newly accepted documents without rewriting its original version or fabricating past evidence',async t=>{
+  const f=await fixture(t),first=await f.begin(),before=await f.db.prepare('SELECT * FROM cws_billing_orders WHERE id=?').bind(first.data.orderId).first();
+  f.provider.payments.get(before.payment_id).status='failed';
+  const accepted=await enableLegalPackage(f),input={...accepted,resumeOrderId:before.id,idempotencyKey:'resume-new-legal-1234567'};
+  const result=await f.begin(input);assert.equal(result.response.status,200,JSON.stringify(result.data));
+  const current=await f.db.prepare('SELECT * FROM cws_billing_orders WHERE id=?').bind(before.id).first();
+  assert.equal(current.terms_version,before.terms_version);assert.equal(current.consent_at,before.consent_at);assert.equal(current.attempt_no,2);
+  const evidence=await f.db.prepare('SELECT * FROM cws_legal_acceptances WHERE id=?').bind(current.legal_acceptance_id).first();
+  assert.equal(evidence.attempt_no,2);assert.equal(evidence.package_version,LEGAL_PACKAGE_VERSION);
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_legal_acceptances WHERE order_id=?').bind(before.id).first()).n,1);
+  assert.equal((await f.begin(input)).response.status,200);assert.equal(f.provider.payments.size,2);
+  const status=await jsonBody(await getStatus(f.ctx('/api/billing/status?orderId='+before.id)));assert.equal(status.order.termsVersion,LEGAL_PACKAGE_VERSION);
+});
+test('recurring renewal inherits the accepted package and does not invent a fresh contract acceptance',async t=>{
+  const f=await fixture(t),accepted=await enableLegalPackage(f);
+  const first=await f.begin({...accepted,planId:'test-month',method:'ideal',acceptRecurring:true});assert.equal(first.response.status,200,JSON.stringify(first.data));
+  const payment=await f.markPaid(first.data.orderId);assert.equal((await f.notify(payment.id)).status,200);
+  const sub=f.provider.subscriptions.values().next().value;
+  const next={id:'tr_legalrenew001',mode:'live',customerId:payment.customerId,subscriptionId:sub.id,metadata:sub.metadata,status:'paid',createdAt:'2027-01-01T10:00:00.000Z',paidAt:'2027-01-01T10:00:00.000Z',amount:sub.amount,method:'directdebit'};f.provider.payments.set(next.id,next);
+  assert.equal((await f.notify(next.id)).status,200);
+  const orders=(await f.db.prepare('SELECT legal_acceptance_id FROM cws_billing_orders WHERE company_id=?').bind('company_a').all()).results;
+  assert.equal(orders.length,2);assert.equal(orders[0].legal_acceptance_id,orders[1].legal_acceptance_id);
+  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM cws_legal_acceptances').first()).n,1);
+  const agreement=(await jsonBody(await overview(f.ctx('/api/billing/overview')))).paymentAgreement;
+  assert.equal(agreement.contract.version,LEGAL_PACKAGE_VERSION);assert.equal(agreement.contract.acceptedBy,'a@example.test');assert.equal(agreement.consent.termsVersion,LEGAL_PACKAGE_VERSION);
 });

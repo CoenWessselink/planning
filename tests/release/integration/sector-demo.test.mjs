@@ -65,7 +65,7 @@ test('demo request records an enquiry before issuing a five-minute grant without
   assert.equal(saved.interest, 'demo');
   assert.equal(saved.status, 'new');
   const metadata = await leads.prepare('SELECT * FROM cws_demo_requests WHERE enquiry_id=?').bind(result.id).first();
-  assert.equal(metadata.privacy_version, 'demo-2026-12-02');
+  assert.equal(metadata.privacy_version, 'cws-privacy-2026-12-03-v1');
   assert.ok(!JSON.stringify(metadata).includes(INPUT.email));
   assert.ok(!JSON.stringify(metadata).includes(INPUT.company));
   const list = await enquiries.onRequestGet(makeContext(leads, makeRequest('http://127.0.0.1/api/enquiries'), {CWS_PLATFORM_ADMIN_EMAILS: 'admin@example.test'}));

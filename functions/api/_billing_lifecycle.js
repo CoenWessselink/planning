@@ -1,3 +1,4 @@
+import { acceptedLegalEvidence } from './_legal.js';
 import { httpError } from './_validation.js';
 import { addPeriod, cents, eventStatement, findProviderRecord, getCompanyOrder, hash, mollie, mollieSubscriptionInterval, money, orderView, parseJson, PAYMENT_PATTERN, runtimeBilling, webhookToken } from './_billing.js';
 
@@ -150,8 +151,8 @@ async function findOrderForPayment(db,payment,mode){
     const initial=await getCompanyOrder(db,sub.company_id,sub.first_order_id),plan=parseJson(sub.plan_snapshot_json);
     if(payment.amount?.currency!==plan.currency||cents(payment.amount?.value)!==plan.totalCents)throw httpError('Abonnementsbedrag komt niet overeen.',409,'PAYMENT_MISMATCH');
     const id='rec_'+payment.id;
-    await db.prepare(`INSERT OR IGNORE INTO cws_billing_orders(id,company_id,created_by,plan_id,plan_snapshot_json,seller_snapshot_json,billing_json,currency,amount_cents,tax_cents,total_cents,tax_rate_bps,mode,request_key,request_fingerprint,method,sequence_type,terms_version,consent_at,provider_customer_id,payment_id,provider_subscription_id,status)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,sub.company_id,initial.created_by,sub.plan_id,sub.plan_snapshot_json,sub.seller_snapshot_json,sub.billing_json,plan.currency,plan.amountCents,plan.taxCents,plan.totalCents,plan.taxRateBps,mode,'rec_'+payment.id,'provider_'+payment.id,payment.method||'directdebit','recurring',initial.terms_version,initial.consent_at,sub.provider_customer_id,payment.id,sub.provider_subscription_id,payment.status||'pending').run();
+    await db.prepare(`INSERT OR IGNORE INTO cws_billing_orders(id,company_id,created_by,plan_id,plan_snapshot_json,seller_snapshot_json,billing_json,currency,amount_cents,tax_cents,total_cents,tax_rate_bps,mode,request_key,request_fingerprint,method,sequence_type,terms_version,consent_at,provider_customer_id,payment_id,provider_subscription_id,status,legal_acceptance_id)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,sub.company_id,initial.created_by,sub.plan_id,sub.plan_snapshot_json,sub.seller_snapshot_json,sub.billing_json,plan.currency,plan.amountCents,plan.taxCents,plan.totalCents,plan.taxRateBps,mode,'rec_'+payment.id,'provider_'+payment.id,payment.method||'directdebit','recurring',initial.terms_version,initial.consent_at,sub.provider_customer_id,payment.id,sub.provider_subscription_id,payment.status||'pending',initial.legal_acceptance_id||null).run();
     return getCompanyOrder(db,sub.company_id,id);
   }
   // A webhook may beat the response to the original payment creation call.
@@ -257,7 +258,8 @@ export async function orderStatus(scope,env,orderId,{refresh=true}={}){
     catch(error){refreshError={code:error.code||'PAYMENT_PROVIDER_UNAVAILABLE',message:error.message};order=await getCompanyOrder(scope.db,scope.tenantId,orderId);}
   }
   const invoice=await scope.db.prepare("SELECT id FROM cws_billing_invoices WHERE order_id=? AND company_id=? AND kind='invoice'").bind(order.id,scope.tenantId).first();
-  return{ok:true,order:{...orderView(order),billing:parseJson(order.billing_json),plan:parseJson(order.plan_snapshot_json),method:order.method,termsVersion:order.terms_version,invoiceId:invoice?.id||null},canRetry:orderView(order).resumable,refreshError};
+  const legal=await acceptedLegalEvidence(scope.db,order);
+  return{ok:true,order:{...orderView(order),billing:parseJson(order.billing_json),plan:parseJson(order.plan_snapshot_json),method:order.method,termsVersion:legal?.package_version||order.terms_version,invoiceId:invoice?.id||null},canRetry:orderView(order).resumable,refreshError};
 }
 export async function cancelSubscription(scope,env,body){
   if(body.action!=='cancel'||body.confirm!=='CANCEL_SUBSCRIPTION')throw httpError('Bevestig het stoppen van de automatische verlenging.',400,'CANCEL_CONFIRM_REQUIRED');
@@ -300,6 +302,7 @@ export async function billingOverview(scope,env){
   const currentSub=Boolean(sub&&first&&(!sub.canceled_at&&!['canceled','completed'].includes(sub.status)||latest?.id===first.id));
   const agreementOrder=currentSub?first:latest;
   const agreementPlan=agreementOrder?parseJson(agreementOrder.plan_snapshot_json):null;
+  const agreementEvidence=await acceptedLegalEvidence(scope.db,agreementOrder);
   const recurring=agreementOrder?.sequence_type==='first'&&agreementPlan?.paymentType==='recurring';
   const agreementSub=recurring&&sub?.first_order_id===agreementOrder.id?sub:null;
   const stopped=Boolean(agreementSub?.canceled_at||['canceled','completed'].includes(agreementSub?.status));
@@ -307,7 +310,8 @@ export async function billingOverview(scope,env){
     interval:agreementPlan.interval,amountCents:agreementOrder.amount_cents,taxCents:agreementOrder.tax_cents,totalCents:agreementOrder.total_cents,currency:agreementOrder.currency,
     method:recurring&&agreementOrder.method==='ideal'?'directdebit':agreementOrder.method,status:recurring?(stopped?'canceled':agreementSub?.status||'pending'):agreementOrder.status,
     nextPaymentDate:recurring&&!stopped?agreementSub?.next_payment_date||null:null,accessUntil:agreementSub?.access_until||agreementOrder.access_until,
-    consent:recurring&&agreementOrder.consent_at&&agreementOrder.terms_version?{acceptedAt:agreementOrder.consent_at,termsVersion:agreementOrder.terms_version,acceptedBy:agreementOrder.created_by}:null,
+    consent:recurring&&agreementOrder.consent_at&&agreementOrder.terms_version?{acceptedAt:agreementEvidence?.accepted_at||agreementOrder.consent_at,termsVersion:agreementEvidence?.package_version||agreementOrder.terms_version,acceptedBy:agreementEvidence?.accepted_by||agreementOrder.created_by}:null,
+    ...(agreementEvidence?{contract:{version:agreementEvidence.package_version,sha256:agreementEvidence.package_sha256,acceptedAt:agreementEvidence.accepted_at,acceptedBy:agreementEvidence.accepted_by,downloadUrl:`/api/billing/contract?orderId=${encodeURIComponent(agreementOrder.id)}`}}:{}),
     mandateId:recurring?agreementSub?.mandate_id||null:null}:null;
   return{ok:true,companyId:scope.tenantId,mode,paymentAgreement,subscription:sub?{id:sub.id,status:sub.status,planId:sub.plan_id,plan:parseJson(sub.plan_snapshot_json),accessUntil:sub.access_until,nextPaymentDate:sub.next_payment_date,canceledAt:sub.canceled_at}:null,
     orders:orders.map(orderView),invoices:invoices.map(i=>({id:i.id,orderId:i.order_id,kind:i.kind,mode:i.mode,amountCents:i.amount_cents,taxCents:i.tax_cents,totalCents:i.total_cents,issuedAt:i.issued_at,downloadUrl:`/api/billing/invoice?id=${i.id}`})),

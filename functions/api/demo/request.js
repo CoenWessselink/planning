@@ -2,7 +2,7 @@ import {assertSameOrigin, errorResponse, httpError, json, optionsResponse} from 
 import {cleanString, normalizeEmail, readJsonBody} from '../_validation.js';
 import {assertDemoConfigured, demoDigest, demoRequestDigest, DEMO_GRANT_SECONDS, DEMO_SESSION_SECONDS, isDemoRequestId, signDemoGrant} from '../../../demo/functions/_demo_core.js';
 
-const PRIVACY_VERSION = 'demo-2026-12-02';
+const PRIVACY_VERSION = 'cws-privacy-2026-12-03-v1';
 function unavailable() {
   return httpError('De demoaanvraag kan tijdelijk niet worden verwerkt. Probeer het opnieuw.', 503, 'DEMO_UNAVAILABLE');
 }
@@ -34,7 +34,7 @@ export async function onRequestPost(context) {
     const db = context.env?.DB;
     if (!db) throw unavailable();
     if (!isDemoRequestId(body.requestId)) throw httpError('De aanvraagreferentie is ongeldig. Vernieuw het formulier.', 400, 'DEMO_REQUEST_ID_INVALID');
-    if (body.acceptPrivacy !== true) throw httpError('Bevestig dat je gegevens gebruikt mogen worden voor deze demoaanvraag.', 400, 'DEMO_PRIVACY_REQUIRED');
+    if (body.acceptPrivacy !== true) throw httpError('Bevestig dat je de privacyinformatie bij deze demoaanvraag hebt gelezen.', 400, 'DEMO_PRIVACY_REQUIRED');
     if (typeof body.name !== 'string' || typeof body.company !== 'string' || typeof body.email !== 'string' ||
         (body.message !== undefined && typeof body.message !== 'string')) throw httpError('Vul de aanvraagvelden in als tekst.', 400, 'DEMO_REQUEST_INVALID');
     const name = cleanString(body.name, {max: 120, field: 'Naam', allowEmpty: false});

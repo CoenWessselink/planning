@@ -1,6 +1,7 @@
 import { supportsInvoiceText } from './_billing_pdf.js';
 import { COMPANY_MODULES } from './_module_scope.js';
 import { cleanString, httpError, normalizeEmail, readJsonBody } from './_validation.js';
+import { legalPackage, publicLegalPackage, assertLegalConsent, legalEvidence, insertLegalEvidence } from './_legal.js';
 
 const MOLLIE_ORIGIN = 'https://api.mollie.com';
 const KEY_PATTERN = /^(test|live)_[A-Za-z0-9]{10,}$/;
@@ -61,11 +62,12 @@ export function planView(plan, config, { hideUnapproved = true } = {}) {
 export async function catalog(db, env) {
   const config = await getBillingConfig(db);
   const runtime = runtimeBilling(env);
+  const legal = await legalPackage(config.terms_version);
   const configReady = Number(config.enabled) && Number(config.approved) && config.terms_version;
   const plans = config.plans.map(plan => planView(plan, config));
   const checkoutAvailable = Boolean(configReady && runtime.ready && plans.some(plan => plan.enabled && plan.amountCents > 0));
   return { ok:true, checkoutAvailable, mode:runtime.mode, reason:checkoutAvailable ? null : 'Betalen is nog niet beschikbaar. Neem contact op voor de mogelijkheden.',
-    plans, termsVersion:config.terms_version, appUrl:runtime.appOrigin, testMode:runtime.mode === 'test' };
+    plans, termsVersion:config.terms_version, legal:publicLegalPackage(legal), appUrl:runtime.appOrigin, testMode:runtime.mode === 'test' };
 }
 export async function settingsView(db, env) {
   const config = await getBillingConfig(db);
@@ -93,6 +95,7 @@ export async function saveSettings(db, identity, body) {
   const seller = normalizeBillingAddress(body.seller || {}, {seller:true,required:Boolean(approved)});
   if (approved && (!seller.vatId || !seller.registrationId)) throw httpError('Btw- en registratienummer van de verkoper ontbreken.',400,'SELLER_INCOMPLETE');
   const termsVersion=cleanString(body.termsVersion || '',{max:100,allowEmpty:!approved,field:'Versie verkoopvoorwaarden'});
+  if(approved)await legalPackage(termsVersion);
   if (!Array.isArray(body.plans) || !body.plans.length || body.plans.length > 20) throw httpError('Geef 1 tot 20 pakketten op.',400,'PLANS_INVALID');
   const seen=new Set();
   const plans=body.plans.map(p=>{
@@ -149,7 +152,7 @@ export async function billingPlan(db, env, planId) {
   if(!runtime.ready)throw httpError('Betalen is nog niet beschikbaar.',503,runtime.reasons[0]);
   const plan=config.plans.find(p=>p.id===planId&&Number(p.enabled)&&Number(p.amount_cents)>0);
   if(!plan)throw httpError('Dit pakket is niet beschikbaar.',400,'PLAN_UNAVAILABLE');
-  return{config,runtime,plan,view:planView(plan,config)};
+  return{config,runtime,plan,view:planView(plan,config),legal:await legalPackage(config.terms_version)};
 }
 export async function paymentMethods(db, env, planId, country='NL') {
   const {runtime,view}=await billingPlan(db,env,planId);
@@ -170,6 +173,7 @@ export function orderView(row) {
   return {id:row.id,status:row.status,fulfillmentStatus:row.fulfillment_status,mode:row.mode,amountCents:row.amount_cents,taxCents:row.tax_cents,totalCents:row.total_cents,currency:row.currency,
     planId:row.plan_id,planName:plan.name,interval:plan.interval,paymentType:plan.paymentType,createdAt:row.created_at,paidAt:row.paid_at,accessFrom:row.access_from||null,accessUntil:row.access_until,
     checkoutUrl:!previousPaymentReview&&!row.paid_at&&['open','pending','creating'].includes(row.status)?row.checkout_url:null,refundedCents:row.refunded_cents,chargebackCents:row.chargeback_cents,lastErrorCode:row.last_error_code||null,
+    ...(row.legal_acceptance_id?{contractDownloadUrl:`/api/billing/contract?orderId=${encodeURIComponent(row.id)}`}:{ }),
     attemptNo:Number(row.attempt_no)||1,resumable:!previousPaymentReview&&Boolean(row.payment_id)&&['failed','canceled','expired'].includes(row.status)&&row.sequence_type!=='recurring'&&!row.paid_at};
 }
 export function validateOrderId(value) {
@@ -218,17 +222,18 @@ export async function findProviderRecord(env,path,collection,predicate) {
 export async function startCheckout(scope,env,body) {
   const {db,identity,company,tenantId}=scope;
   if(!['pending','active'].includes(company.status))throw httpError('Dit bedrijf kan momenteel geen abonnement afsluiten.',409,'COMPANY_NOT_BILLABLE');
-  const {config,runtime,view}=await billingPlan(db,env,body.planId);
+  const {config,runtime,view,legal}=await billingPlan(db,env,body.planId);
   const usedSeats=await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(tenantId).first();
   if(Number(usedSeats.n)>view.seatLimit)throw httpError('Dit pakket heeft minder gebruikersplaatsen dan er momenteel actief zijn. Pas eerst de gebruikers aan.',409,'PLAN_SEAT_LIMIT_BELOW_USAGE');
   const billing=normalizeBillingAddress(body.billing,{required:true});
   // Cross-border VAT/reverse-charge is deliberately not inferred from a VAT ID.
   if(billing.country!==config.seller.country)throw httpError('Voor een buitenlands factuuradres is een offerte op maat nodig.',400,'BILLING_COUNTRY_REVIEW_REQUIRED');
   if(body.acceptTerms!==true||body.termsVersion!==config.terms_version)throw httpError('Accepteer de actuele verkoopvoorwaarden.',400,'TERMS_ACCEPTANCE_REQUIRED');
+  assertLegalConsent(legal,body,billing);
   if(view.paymentType==='recurring'&&body.acceptRecurring!==true)throw httpError('Toestemming voor de terugkerende betaling ontbreekt.',400,'RECURRING_CONSENT_REQUIRED');
   const requestKey=cleanString(body.idempotencyKey,{max:100,min:16,pattern:/^[A-Za-z0-9_-]+$/,allowEmpty:false,field:'Bestelkenmerk'});
   const method=cleanString(body.method,{max:40,pattern:/^[a-z][a-z0-9_]+$/,allowEmpty:false,field:'Betaalmethode'});
-  const fingerprint=await hash(JSON.stringify({planId:view.id,billing,method,termsVersion:body.termsVersion,by:identity.email}));
+  const fingerprint=await hash(JSON.stringify({planId:view.id,billing,method,termsVersion:body.termsVersion,by:identity.email,...(legal?{legalDigest:legal.sha256,acceptBusiness:true}:{})}));
   let order=await db.prepare('SELECT * FROM cws_billing_orders WHERE company_id=? AND mode=? AND request_key=?').bind(tenantId,runtime.mode,requestKey).first();
   const currentResult=async()=>{const current=await getCompanyOrder(db,tenantId,order.id);return{ok:true,orderId:current.id,checkoutUrl:orderView(current).checkoutUrl,mode:current.mode,status:current.status};};
   if(order&&order.request_fingerprint!==fingerprint)throw httpError('Dit bestelkenmerk hoort bij andere gegevens.',409,'IDEMPOTENCY_CONFLICT');
@@ -241,7 +246,11 @@ export async function startCheckout(scope,env,body) {
     const methods=await paymentMethods(db,env,view.id,billing.country);
     if(!methods.methods.some(m=>m.id===method))throw httpError('Deze betaalmethode is niet beschikbaar voor dit pakket.',400,'PAYMENT_METHOD_UNAVAILABLE');
     const id=crypto.randomUUID();
-    try{await db.prepare(`INSERT INTO cws_billing_orders(id,company_id,created_by,plan_id,plan_snapshot_json,seller_snapshot_json,billing_json,currency,amount_cents,tax_cents,total_cents,tax_rate_bps,mode,request_key,request_fingerprint,method,sequence_type,terms_version,consent_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,tenantId,identity.email,view.id,JSON.stringify(view),JSON.stringify(config.seller),JSON.stringify(billing),view.currency,view.amountCents,view.taxCents,view.totalCents,view.taxRateBps,runtime.mode,requestKey,fingerprint,method,view.paymentType==='recurring'?'first':'oneoff',config.terms_version,now()).run();}
+    const acceptedAt=now(),evidence=await legalEvidence({bundle:legal,orderId:id,attemptNo:1,companyId:tenantId,companyName:company.name,identity,billing,plan:view,seller:config.seller,recurring:view.paymentType==='recurring',acceptedAt});
+    try{await db.batch([
+      db.prepare(`INSERT INTO cws_billing_orders(id,company_id,created_by,plan_id,plan_snapshot_json,seller_snapshot_json,billing_json,currency,amount_cents,tax_cents,total_cents,tax_rate_bps,mode,request_key,request_fingerprint,method,sequence_type,terms_version,consent_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,tenantId,identity.email,view.id,JSON.stringify(view),JSON.stringify(config.seller),JSON.stringify(billing),view.currency,view.amountCents,view.taxCents,view.totalCents,view.taxRateBps,runtime.mode,requestKey,fingerprint,method,view.paymentType==='recurring'?'first':'oneoff',config.terms_version,acceptedAt),
+      ...(evidence?[insertLegalEvidence(db,evidence),db.prepare('UPDATE cws_billing_orders SET legal_acceptance_id=? WHERE id=? AND company_id=?').bind(evidence.id,id,tenantId)]:[])
+    ]);}
     catch(error){
       const same=await db.prepare('SELECT * FROM cws_billing_orders WHERE company_id=? AND mode=? AND request_key=?').bind(tenantId,runtime.mode,requestKey).first();
       if(same&&same.request_fingerprint===fingerprint)order=same;
@@ -250,6 +259,7 @@ export async function startCheckout(scope,env,body) {
     }
     if(!order)order=await getCompanyOrder(db,tenantId,id);
   }
+  if(legal&&!order.legal_acceptance_id)throw httpError('De contractregistratie ontbreekt. Er wordt geen betaling gestart; laat deze bestelling controleren.',409,'LEGAL_EVIDENCE_MISSING');
   const customerId=order.provider_customer_id||await customerFor(db,env,company,identity,billing,runtime.mode);
   const customerLinked=await db.prepare('UPDATE cws_billing_orders SET provider_customer_id=? WHERE id=? AND company_id=? AND attempt_no=? AND payment_id IS NULL').bind(customerId,order.id,tenantId,Number(order.attempt_no)||1).run();
   if(!Number(customerLinked.meta?.changes??customerLinked.changes))return currentResult();

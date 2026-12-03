@@ -1,0 +1,111 @@
+Gegevens, export en overstappen
+
+Versie: cws-exit-2026-12-03-v1
+
+Datum: 3 december 2026
+
+Deze afspraken maken deel uit van contractpakket cws-b2b-2026-12-03-v2. Ze regelen uw eigen gegevensexport en de afwikkeling bij een overstap of beëindiging, mede op grond van hoofdstuk VI van de Europese Dataverordening.
+
+1. Export, gewone opzegging en overstap zijn verschillende keuzes
+
+U kunt als bevoegde bedrijfsbeheerder een export van uw bedrijfsomgeving maken. Een exportdownload beëindigt het abonnement niet en verwijdert geen gegevens. Een verlopen betaald abonnement verhindert niet op zichzelf de export van uw eigen gegevens; identiteit en beheerrechten blijven wel verplicht.
+
+Wilt u alleen de volgende verlenging stoppen, gebruik dan Bedrijfsbeheer > Abonnement. U houdt toegang tot de einddatum van de betaalde periode en de gewone opzegregels uit de algemene voorwaarden gelden.
+
+Wilt u de dienst tussentijds beëindigen door over te stappen naar een andere aanbieder of eigen ICT-omgeving, of zonder overstap uw gegevens laten wissen, dien dan een afzonderlijk verzoek in via de export-/exitfunctie in het bedrijfsbeheer of via info@cws-planning.nl. Vermeld de bedrijfsomgeving, uw bevoegdheid, uw keuze, gewenste timing en zo nodig de ontvangende partij. Geef geen inloggeheimen mee. CWS bevestigt de ontvangst en de relevante afwikkelingsdata.
+
+2. Welke gegevens ontvangt u?
+
+De export bevat de onderstaande categorieën voor uw eigen bedrijfsomgeving, voor zover die in de dienst aanwezig zijn. De gegevens worden aangeboden in een gangbaar, gestructureerd en machinaal leesbaar JSON-formaat. Originele geüploade documenten worden als hun oorspronkelijke bestand aangeboden via beveiligde downloads. Facturen zijn daarnaast beschikbaar als PDF. Het exportoverzicht vermeldt de inhoud, tijdstippen en eventuele vastgestelde beperkingen.
+
+De export leest de verschillende onderdelen achtereenvolgens uit en is geen gegarandeerd gelijktijdige momentopname van alle gegevens. Als gebruikers tijdens het exporteren wijzigingen maken, kunnen verschillen tussen onderdelen ontstaan. Spreek voor een volledige overdracht daarom een periode zonder wijzigingen af, maak daarna de laatste export en controleer ook de bijbehorende originele bestanden. Een documentenlijst alleen bevat hun inhoud niet.
+
+Categorie | Omvang
+
+Planning en inrichting | Actuele projecten, taken, fasen, afhankelijkheden, capaciteit, resources, afdelingen, kalenders en overige aanwezige instellingen van uw bedrijfsomgeving.
+
+Geschiedenis | Aanwezige handmatig opgeslagen revisies en de nog beschikbare automatische herstelversies. Er wordt geen onbeperkte historie of reconstructie van al rechtmatig verwijderde gegevens beloofd.
+
+Gebruikers en beheer | Eigen bedrijfsgegevens, gebruikers, lidmaatschappen, rollen en relevante uitnodigingsmetadata, zonder geheime uitnodigings- of toegangstokens.
+
+Documenten | Aanwezige bestandsnamen, metadata, koppelingen aan uw projecten en de bijbehorende originele bestanden.
+
+Eigen audit en ondersteuning | Voor de klant relevante eigen beheerhandelingen en ondersteuningsinformatie die binnen zijn bedrijfsomgeving beschikbaar is.
+
+Commerciële administratie | Eigen bestel-, abonnements- en factuurgegevens en beschikbaar bewijs van de aanvaarde contractversie, zonder betaalgeheimen van de dienstverlener.
+
+3. Wat maakt geen deel uit van de export?
+
+De volgende categorieën worden niet als klantgegevens overgedragen: de broncode en algemene algoritmen van de dienst; sleutels, wachtwoorden, sessie- en uitnodigingsgeheimen en hun beveiligingsmateriaal; providercredentials en interne infrastructuurconfiguratie; gegevens van andere bedrijfsomgevingen; en uitsluitend interne beveiligings- of bedrijfsnotities waarvan overdracht beveiliging of bedrijfsgeheimen zou schaden en die geen exporteerbare gegevens van de klant vormen.
+
+Een uitsluiting mag wettelijk exporteerbare klantgegevens niet onbereikbaar maken of een overstap belemmeren. Waar een document gemengde gegevens bevat, levert CWS het relevante deel of een passende afgescheiden weergave. Bij twijfel wordt de concrete beperking toegelicht en wordt een veilige oplossing gezocht.
+
+CWS kan niet garanderen dat een willekeurig ander softwarepakket het volledige CWS-formaat rechtstreeks importeert of identieke functies heeft. CWS geeft informatie over de beschikbare exportstructuur en bekende beperkingen en werkt mee aan de wettelijk vereiste overdraagbaarheid. De ontvangende partij verzorgt zijn eigen import, inrichting, rechten en licenties.
+
+4. Procedure en termijnen voor een overstap
+
+CWS start na een voldoende duidelijk en bevoegd verzoek zonder onnodige vertraging met het overstapproces. Voor de standaarddienst hanteert CWS geen extra contractuele opzegwachttijd vóór de overgangsperiode. Benodigde identiteits- of scopevragen worden onverwijld gesteld en mogen niet als onnodige belemmering worden gebruikt.
+
+De overgangsperiode duurt normaal maximaal dertig kalenderdagen vanaf de start. CWS verleent redelijke bijstand, geeft relevante informatie over de exit, behoudt de gecontracteerde dienstverlening met de nodige zorgvuldigheid en informeert over bekende continuïteitsrisico's aan CWS-zijde. De beveiliging van gegevens en overdracht blijft passend en op een hoog niveau.
+
+Alleen als de standaardtermijn aantoonbaar technisch onhaalbaar is, meldt CWS dit binnen veertien werkdagen na het verzoek, met onderbouwing en een alternatieve overgangsperiode van maximaal zeven maanden. De dienstcontinuïteit blijft gedurende die periode volgens de overeenkomst verzorgd. U heeft het recht de overgangsperiode eenmaal te verlengen met een periode die voor uw eigen doeleinden geschikter is; meld die keuze vóór afloop van de lopende overgangsperiode.
+
+Partijen en een door u gemachtigde ontvangende aanbieder werken te goeder trouw samen aan een effectieve overstap. CWS bevestigt wanneer de overstap is voltooid en welke einddatum geldt. Een aantoonbaar mislukte of onvolledige overdracht wordt niet zonder onderzoek als voltooid aangemerkt. Partijen spreken dan een passende vervolgstap af zonder wettelijk recht op export of overstap weg te nemen.
+
+5. Kosten en afrekening
+
+CWS rekent geen afzonderlijke kosten voor de standaardexport, de wettelijk noodzakelijke overstaphandelingen en de daarbij vereiste redelijke bijstand. Dit geldt ook vóór 12 januari 2027. Een afzonderlijke, optionele maatwerkdienst die buiten deze wettelijke en overeengekomen verplichtingen valt wordt alleen na uw schriftelijke akkoord op scope en prijs uitgevoerd en is geen voorwaarde om te mogen overstappen.
+
+Tijdens de overgang blijven de normale overeengekomen abonnementskosten van toepassing voor de daadwerkelijk voortgezette dienstverlening. De overeenkomst eindigt bij succesvolle voltooiing van de overstap. Bij een geverifieerd verzoek om zonder overstap te beëindigen en te wissen bevestigt CWS de effectieve einddatum zonder aanvullende opzegwachttijd.
+
+Bij deze afzonderlijke beëindiging onder de Dataverordening wordt een vooruitbetaald bedrag over de periode na de effectieve einddatum evenredig afgerekend. CWS brengt geen extra beëindigingsboete of opnieuw een volledig jaarbedrag in rekening. Dit wijzigt niet de regel dat een gewone opzegging uitsluitend de volgende verlenging stopt en op zichzelf geen terugbetaling van de lopende periode geeft.
+
+De opvraagperiode na het einde is alleen bedoeld voor het veilig ophalen en afronden van gegevens, niet voor een nieuwe betaalde volledige gebruiksperiode. CWS brengt daarvoor binnen de hieronder afgesproken termijn geen nieuw abonnement in rekening. Een bestaande betalingsvordering wordt afzonderlijk behandeld en blokkeert de wettelijke export niet.
+
+6. Opvragen, wissen en bewaren na het einde
+
+Na het einde van de overeengekomen overgangsperiode blijven uw exporteerbare gegevens en digitale activa ten minste dertig kalenderdagen beschikbaar om op te vragen. Bij een gewone beëindiging geldt eveneens minimaal dertig kalenderdagen na de einddatum van de betaalde dienst. CWS bevestigt de datum waarop deze opvraagperiode eindigt. Op uw verzoek kan schriftelijk een langere periode worden overeengekomen.
+
+Na afloop van de opvraagperiode en een succesvol afgeronde overstap verwijdert CWS alle exporteerbare gegevens en digitale activa die door u zijn gegenereerd of rechtstreeks op u betrekking hebben, tenzij u een latere periode heeft afgesproken of een concrete wettelijke bewaarplicht geldt. Bij beëindiging zonder overstap gebeurt dit volgens uw geverifieerde keuze voor teruggave of verwijdering. U kunt uitdrukkelijk om eerdere vernietiging vragen; CWS controleert de bevoegdheid en de gevolgen voordat onomkeerbaar wordt verwijderd.
+
+Verwijdering is een gecontroleerde beheerhandeling. CWS verwijdert actieve gegevens en afzonderlijke werk-, export- en herstelkopieën die onder zijn beheer vallen. Waar een providerherstelkopie technisch slechts volgens een rotatiecyclus verdwijnt, wordt zij afgeschermd voor normaal gebruik en uiterlijk binnen dertig kalenderdagen na actieve verwijdering overschreven of vernietigd. Bij tussentijds herstel worden de betreffende gegevens opnieuw verwijderd. Een langere bewaring vereist een concrete wettelijke grondslag of een met u afgesproken latere termijn.
+
+CWS bevestigt de uitvoering en vermeldt eventuele wettelijk te bewaren uitzonderingen, de reden en termijn. De eigen fiscale administratie kan bijvoorbeeld langer nodig blijven; dit rechtvaardigt geen bewaring van alle planning of documenten. Gedurende resterende bewaring blijven vertrouwelijkheid, doelbeperking en beveiliging gelden.
+
+Het beëindigen van een lidmaatschap is niet automatisch een opdracht om de volledige bedrijfsomgeving te wissen. CWS verifieert bij tegenstrijdige instructies welke persoon bevoegd is namens de contracterende organisatie en beschermt gegevens totdat een rechtmatige instructie vaststaat.
+
+7. Infrastructuur, rechtsgebieden en internationale toegang
+
+CWS Projectmanagement & Engineering is in Nederland gevestigd. De dienst gebruikt Cloudflare, Inc., een Amerikaanse onderneming, voor website, serverfuncties, database en toegangscontrole. De primaire CWS-database draaide op 3 december 2026 in West-Europa; een bindende beperking van die database tot een EU-jurisdictie is niet ingesteld. Het netwerk, verkeersverwerking, metadata en ondersteuning kunnen internationaal zijn. De dienst is geen uitsluitend Nederlandse of Europese opslagdienst.
+
+Cloudflare-infrastructuur valt onder de rechtsgebieden waar de betreffende infrastructuur wordt ingezet; de leverancier valt tevens onder Amerikaans recht. Cloudflare publiceert zijn actuele netwerklocaties op https://www.cloudflare.com/network/ en zijn afspraken over internationale toegang en overstappen op https://www.cloudflare.com/legal/data-act-addendum/. CWS houdt de voor de dienst relevante informatie op deze pagina actueel.
+
+Om ongeoorloofde internationale toegang tot gegevens tegen te gaan gebruikt CWS toegangsbeperking, versleuteling tijdens overdracht, gescheiden bedrijfsrechten, geheimhouding en contractuele gegevensbescherming. CWS beoordeelt overheidsverzoeken op rechtmatigheid en proportionaliteit, beperkt verstrekking, informeert de klant waar toegestaan en maakt waar nodig bezwaar tegen een verzoek dat strijdig is met toepasselijk EU- of Nederlands recht.
+
+Cloudflares aanvullende afspraken over overheidsverzoeken staan in zijn verwerkersovereenkomst en transparantiebeleid: https://www.cloudflare.com/cloudflare-customer-dpa/ en https://www.cloudflare.com/transparency/. Voor niet-persoonsgebonden gegevens die in de Unie worden gehouden past CWS mede artikel 32 van de Dataverordening toe; voor persoonsgegevens blijven de AVG en de verwerkersovereenkomst leidend. Deze maatregelen zijn geen garantie dat een rechtmatig overheidsbevel nooit kan worden gegeven.
+
+Contact voor export, overstappen, bewaartermijnen en de toepasselijke waarborgen: info@cws-planning.nl. De verwerkersovereenkomst staat op https://www.cws-planning.nl/verwerkersovereenkomst/ en de algemene voorwaarden op https://www.cws-planning.nl/voorwaarden/.
+
+8. Technische exportbeschrijving
+
+De onderstaande interfacebeschrijving hoort bij exportformaat cws-company-export-v2. Zij helpt de bedrijfsbeheerder en een gemachtigde ontvangende partij bij de overdracht. Toegang loopt via de aangemelde Cloudflare Access-sessie en de gecontroleerde bedrijfsbeheerderrechten. De gekozen bedrijfsomgeving moet overeenkomen met het verzoek. Er is geen openbare export-API-sleutel of toegang tot een andere bedrijfsomgeving.
+
+De export is een UTF-8 JSON-bestand met format gelijk aan cws-company-export-v2. De bestandsnaam heeft de vorm cws-<bedrijf>-export.json. Het veld exportedAt geeft de exporttijd; stateVersion verwijst naar de gelezen planningversie. Het bestand is streaming samengesteld. exportComplete: true markeert dat de uitlezing is afgerond; het is geen bewijs dat alle onderdelen op exact hetzelfde tijdstip zijn gelezen.
+
+De hoofdvelden voor de overdraagbare inhoud zijn company, state, users, revisions, savedPlanningVersions, audit, files, invitations, billingProfile, orders, subscriptions, invoices, contracts, supportTickets, supportReplies en dataRequests. De export bevat daarnaast format, exportedAt, stateVersion, exportScope, filesEmbedded, fileInstructions en exportComplete als toelichting. Afwezige inhoud wordt als zodanig weergegeven; de export maakt geen niet-bestaande historie of contractaanvaarding aan.
+
+filesEmbedded is false: originele bestanden zijn niet in het JSON-bestand ingebed. Elk aanwezig document heeft metadata, waaronder id, name, content_type, size_bytes, sha256 en downloadUrl. Sla de originele bytes afzonderlijk op en controleer waar beschikbaar bestandsgrootte en SHA-256. Factuur-PDF's en het eigen contractbewijs kunnen apart worden geopend. Contractbewijs bevat alleen gegevens en versies die daadwerkelijk bij de bestelling zijn vastgelegd.
+
+Gebruik voor een laatste overdracht een afgesproken periode zonder wijzigingen. Download het JSON-bestand volledig, controleer exportComplete, haal alle bijbehorende bestanden op en controleer de overdracht bij de ontvangende partij voordat u een vernietigingsinstructie geeft. Als de eigen software het formaat niet rechtstreeks ondersteunt, stemt de ontvangende partij de omzetting af. CWS licht concrete exportbeperkingen toe en verleent de wettelijk vereiste redelijke bijstand.
+
+Functie | Beveiligde route binnen app.cws-planning.nl
+
+Bedrijfsgegevens en verzoeken | /beheer/?tab=gegevens
+
+Volledige JSON-export | GET /api/company?action=export&companyId=<bedrijfs-id>
+
+Origineel document | GET /api/files?id=<bestands-id>&exit=1&companyId=<bedrijfs-id>
+
+Eigen factuur-PDF | GET /api/billing/invoice?id=<factuur-id>
+
+Eigen contractbewijs | GET /api/billing/contract?orderId=<bestel-id>; voeg &format=json toe voor de beschikbare gestructureerde gegevens.

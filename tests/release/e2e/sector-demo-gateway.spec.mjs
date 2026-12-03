@@ -65,7 +65,7 @@ test('real demo request, signed grant, secure session, app edit and replay stay 
     const result=await requestAccess(first.page,'desktop');
     const saved=harness.mainDb.sqlite.prepare('SELECT * FROM cws_enquiries WHERE id=?').get(result.id);
     expect(saved).toMatchObject({name:'Gateway bezoeker desktop',company:'Fictieve gateway werkplaats desktop',email:'gateway-desktop@example.test',interest:'demo',status:'new'});
-    expect(harness.mainDb.sqlite.prepare('SELECT privacy_version FROM cws_demo_requests WHERE enquiry_id=?').get(result.id)).toMatchObject({privacy_version:'demo-2026-12-02'});
+    expect(harness.mainDb.sqlite.prepare('SELECT privacy_version FROM cws_demo_requests WHERE enquiry_id=?').get(result.id)).toMatchObject({privacy_version:'cws-privacy-2026-12-03-v1'});
     const sessionRow=harness.demoDb.sqlite.prepare('SELECT id,enquiry_id,selected_sector FROM demo_sessions WHERE enquiry_id=?').get(result.id);
     expect(sessionRow.selected_sector).toBeNull();
     const cookies=await first.context.cookies(),cookie=cookies.find(value=>value.name===DEMO_COOKIE);
