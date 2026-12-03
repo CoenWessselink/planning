@@ -33,8 +33,8 @@ async function openPortal(page, tab = 'bedrijven') {
   await expect(page.locator('#portalMain .loading-panel')).toHaveCount(0);
 }
 
-async function signup(page, name, displayName) {
-  await page.goto('/beheer/?start=1', { waitUntil: 'domcontentloaded' });
+async function signup(page, name, displayName, { another = false } = {}) {
+  await page.goto(another ? '/beheer/?start=1&tab=bedrijven' : '/beheer/?start=1', { waitUntil: 'domcontentloaded' });
   // A returning owner must deliberately choose to create another company.
   const createAnother = page.getByRole('button', { name: 'Nieuw bedrijf aanmaken', exact: true });
   await expect.poll(async () => await page.locator('#portalDialog').isVisible() || await createAnother.isVisible()).toBe(true);
@@ -51,10 +51,10 @@ async function signup(page, name, displayName) {
   const response = await created;
   expect(response.status(), await response.text()).toBe(201);
   const company = (await response.json()).company;
-  await expect(page.locator('#dialogSubmit')).toHaveText('Afronden');
+  await expect(page.locator('#dialogSubmit')).toHaveText('Verder naar factuurgegevens');
   await page.locator('#dialogSubmit').click();
-  await expect(page.locator('#portalDialog')).not.toBeVisible();
-  await expect(page.locator('#companyLabel')).toHaveText(name);
+  await expect(page).toHaveURL(/\/betalen\/\?/);
+  expect(new URL(page.url()).searchParams.get('company')).toBe(company.id);
   expect(company.status).toBe('pending');
   return company;
 }
@@ -138,7 +138,7 @@ test('R05 self-service company, platform activation and saved project remain iso
     const original = await readState(owner, a.id);
 
     const otherTab = await owner.newPage();
-    const b = await signup(otherTab, `${tag} Montage`, 'Test eigenaar');
+    const b = await signup(otherTab, `${tag} Montage`, 'Test eigenaar', { another: true });
     await expect(planning.locator('body')).toHaveAttribute('data-company-blocked', 'true');
     await expect(planning.getByRole('alertdialog')).toContainText('Controleer je bedrijfsomgeving');
     await expect(planning.locator('#appFrame')).toBeHidden();
