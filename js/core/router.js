@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
 const Router = (() => {
   const V78_BOOT_ROUTER_MARKER = "v78-router-waits-for-state-ready";
@@ -73,30 +74,30 @@ const Router = (() => {
   };
 
   const appToTitle = {
-    projecten: "Projecten",
-    gantt: "Gantt",
-    projectoverzicht: "Projectoverzicht",
-    projectplanning: "Projectplanning",
-    planbord: "Planbord",
-    transport: "Transportplanning",
-    capaciteit: "Capaciteit",
-    afdelingsplanning: "Afdelingsplanning",
-    "afdelingsplanning-maand": "Afdelingsplanning maand",
-    "afdelingsplanning-week": "Afdelingsplanning week",
-    "afdelingsplanning-dag": "Afdelingsplanning dag",
-    werkvoorraad: "Werkvoorraad",
-    resources: "Resources",
-    conflicten: "Conflicten",
-    mijnwerk: "Mijn werk",
-    rollenrechten: "Rollen & rechten",
-    rapporten: "Rapporten",
-    dashboard: "Dashboard",
-    instellingen: "Instellingen",
-    nietwerkbaredagen: "Niet-werkbare dagen",
-    werknemerswerkweek: "Werknemers",
-    importexport: "Import / Export",
-    audit: "Audit",
-    preflight: "Self-test / Preflight",
+    projecten: CWSL.t("Projecten"),
+    gantt: CWSL.t("Gantt"),
+    projectoverzicht: CWSL.t("Projectoverzicht"),
+    projectplanning: CWSL.t("Projectplanning"),
+    planbord: CWSL.t("Planbord"),
+    transport: CWSL.t("Transportplanning"),
+    capaciteit: CWSL.t("Capaciteit"),
+    afdelingsplanning: CWSL.t("Afdelingsplanning"),
+    "afdelingsplanning-maand": CWSL.t("Afdelingsplanning maand"),
+    "afdelingsplanning-week": CWSL.t("Afdelingsplanning week"),
+    "afdelingsplanning-dag": CWSL.t("Afdelingsplanning dag"),
+    werkvoorraad: CWSL.t("Werkvoorraad"),
+    resources: CWSL.t("Resources"),
+    conflicten: CWSL.t("Conflicten"),
+    mijnwerk: CWSL.t("Mijn werk"),
+    rollenrechten: CWSL.t("Rollen & rechten"),
+    rapporten: CWSL.t("Rapporten"),
+    dashboard: CWSL.t("Dashboard"),
+    instellingen: CWSL.t("Instellingen"),
+    nietwerkbaredagen: CWSL.t("Niet-werkbare dagen"),
+    werknemerswerkweek: CWSL.t("Werknemers"),
+    importexport: CWSL.t("Import / Export"),
+    audit: CWSL.t("Audit"),
+    preflight: CWSL.t("Self-test / Preflight"),
   };
 
 
@@ -124,15 +125,15 @@ const Router = (() => {
     const frame = document.getElementById("appFrame");
     if(!frame) return;
     frame.removeAttribute("src");
-    const safeText=String(message).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    frame.srcdoc = `<!doctype html><html lang="nl"><head><meta charset="utf-8"><style>
+    const safeText=CWSL.t(message).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    frame.srcdoc = CWSL.html`<!doctype html><html lang="${CWSL.get()}"><head><meta charset="utf-8"><style>
       body{font-family:Arial,sans-serif;margin:0;color:#62758b;background:#f2f5f9;font-size:14px}
       .loading{display:flex;align-items:center;gap:12px;padding:14px 0}.spinner{width:18px;height:18px;border:2px solid #d6e4ef;border-top-color:#176be8;border-radius:50%;animation:spin 1s linear infinite}
       .skeleton{height:42px;border:1px solid #d6e4ef;border-bottom:0;background:#fff}.skeleton:first-of-type{background:#eaf0f6}.skeleton:last-of-type{border-bottom:1px solid #d6e4ef}
       @keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
     </style></head><body><div class="loading" role="status"><span class="spinner"></span>${safeText}</div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></body></html>`;
 
-    setTitle(appToTitle[app] || "App");
+    setTitle(appToTitle[app] || CWSL.t("App"));
   };
 
   const commitRouteState = (app) => { CWS.setUi(ui=>{ui.lastApp=app;}); };
@@ -140,7 +141,7 @@ const Router = (() => {
   const renderApp = (app) => {
     if(!app || !appFrames[app] || (window.CWSCompany && !window.CWSCompany.moduleAllowed(app))) {
       const fallback = safeBootApp();
-      if(!fallback) { window.location.replace("/beheer/?tab=overzicht"); return; }
+      if(!fallback) { window.location.replace(CWSL.url("/beheer/?tab=overzicht")); return; }
       app = fallback;
       requestedApp = fallback;
     }
@@ -158,27 +159,30 @@ const Router = (() => {
       frame.dataset.loadedApp=app;
       restoreContext(frame,app,sequence);
     },{once:true});
-    frame.src = `${url}?app=${encodeURIComponent(app)}&v=20261203-gantt-controls`;
-    setTitle(appToTitle[app] || "App");
+    const frameUrl=`${url}?app=${encodeURIComponent(app)}&v=20261203-gantt-controls`;
+    // Respect the app base URL before adding presentation language. On /app/ a
+    // relative layer path must still point at /layers/, not /app/layers/.
+    frame.src = window.CWSLocale?.hasPreference()||CWSL.get()!=="nl"?CWSL.url(new URL(frameUrl,document.baseURI).href):frameUrl;
+    setTitle(appToTitle[app] || CWSL.t("App"));
     commitRouteState(app);
     CWS.recordRender?.();
     try{
       document.body.dataset.activeApp = app;
-      document.dispatchEvent(new CustomEvent("cws:appchange", { detail:{ app, title: appToTitle[app] || "App", url } }));
+      document.dispatchEvent(new CustomEvent("cws:appchange", { detail:{ app, title: appToTitle[app] || CWSL.t("App"), url } }));
     }catch(_){ }
   };
 
   const loadApp = (app) => {
-    if(window.CWSCompany && !window.CWSCompany.moduleAllowed(app))return UI.toast("Deze module is niet beschikbaar in je pakket.");
+    if(window.CWSCompany && !window.CWSCompany.moduleAllowed(app))return UI.toast(CWSL.t("Deze module is niet beschikbaar in je pakket."));
     const st = CWS.getState();
-    if (!Permissions.can(st.ui.role, "switch_app", { appId: app })) return UI.toast("Geen rechten");
+    if (!Permissions.can(st.ui.role, "switch_app", { appId: app })) return UI.toast(CWSL.t("Geen rechten"));
     // A module may finish a direct field edit before its frame is replaced.
     // Returning false keeps the existing module and its validation message visible.
     const frame=document.getElementById("appFrame");
     try{
       const beforeLeave=frame?.contentWindow?.CWS_ModuleBeforeLeave;
       if(typeof beforeLeave==="function"&&beforeLeave({app})===false)return;
-    }catch(error){UI.toast("De huidige invoer kon niet worden opgeslagen. Controleer het geopende veld.");return;}
+    }catch(error){UI.toast(CWSL.t("De huidige invoer kon niet worden opgeslagen. Controleer het geopende veld."));return;}
     requestedApp = appFrames[app] ? app : safeBootApp();
     if(!routerReady || !CWS.isStateReady?.()){
       showLoading(requestedApp);

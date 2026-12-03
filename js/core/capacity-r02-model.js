@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* Pure capacity calculations: one date/source/filter contract for matrix, WHY and output. */
 (function(root){
   "use strict";
@@ -30,7 +31,7 @@
     if(options.start!==undefined||options.end!==undefined){
       start=String(options.start||"");end=String(options.end||"");
     }else{
-      if(!validDate(options.anchor))throw new Error("Kies een geldige begindatum voor de capaciteit.");
+      if(!validDate(options.anchor))throw new Error(CWSL.t("Kies een geldige begindatum voor de capaciteit."));
       const anchor=date(options.anchor),count=(value,fallback,max)=>Math.max(1,Math.min(max,Math.floor(Number(value)||fallback)));
       if(mode==="day"){
         start=iso(anchor);end=iso(addDays(anchor,count(options.dayWeeks,2,26)*7-1));
@@ -41,18 +42,18 @@
         start=iso(monday(anchor));end=iso(addDays(start,count(options.weeks,8,52)*7-1));
       }
     }
-    if(!validDate(start)||!validDate(end)||end<start)throw new Error("Kies een geldige begin- en einddatum voor de capaciteit.");
-    if((date(end)-date(start))/86400000>=1100)throw new Error("Kies een capaciteitsperiode van maximaal 1.100 dagen.");
+    if(!validDate(start)||!validDate(end)||end<start)throw new Error(CWSL.t("Kies een geldige begin- en einddatum voor de capaciteit."));
+    if((date(end)-date(start))/86400000>=1100)throw new Error(CWSL.t("Kies een capaciteitsperiode van maximaal 1.100 dagen."));
     // A scale change only groups the selected dates: partial first/last periods
     // retain their exact bounds so demand and supply cannot silently expand.
     for(let cursor=date(start);iso(cursor)<=end;){
       const first=iso(cursor);let last,label,detail,key;
       if(mode==="day"){
-        last=first;key=first;label=cursor.toLocaleDateString("nl-NL",{day:"2-digit",month:"2-digit",timeZone:"UTC"});detail=cursor.toLocaleDateString("nl-NL",{weekday:"short",timeZone:"UTC"});
+        last=first;key=first;label=cursor.toLocaleDateString(CWSL.locale(),{day:"2-digit",month:"2-digit",timeZone:"UTC"});detail=cursor.toLocaleDateString(CWSL.locale(),{weekday:"short",timeZone:"UTC"});
       }else if(mode==="month"||mode==="year"){
-        last=iso(new Date(Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth()+1,0)));key=first.slice(0,7);label=cursor.toLocaleDateString("nl-NL",{month:"long",timeZone:"UTC"});detail=String(cursor.getUTCFullYear());
+        last=iso(new Date(Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth()+1,0)));key=first.slice(0,7);label=cursor.toLocaleDateString(CWSL.locale(),{month:"long",timeZone:"UTC"});detail=String(cursor.getUTCFullYear());
       }else{
-        const mondayDate=monday(cursor),week=isoWeek(mondayDate);last=iso(addDays(mondayDate,6));key=`${week.year}-W${String(week.week).padStart(2,"0")}`;label=`W${String(week.week).padStart(2,"0")} ${week.year}`;detail=cursor.toLocaleDateString("nl-NL",{day:"2-digit",month:"2-digit",timeZone:"UTC"});
+        const mondayDate=monday(cursor),week=isoWeek(mondayDate);last=iso(addDays(mondayDate,6));key=`${week.year}-W${String(week.week).padStart(2,"0")}`;label=`W${String(week.week).padStart(2,"0")} ${week.year}`;detail=cursor.toLocaleDateString(CWSL.locale(),{day:"2-digit",month:"2-digit",timeZone:"UTC"});
       }
       if(last>end)last=end;
       out.push({key,start:first,end:last,label,detail});cursor=addDays(last,1);
@@ -197,8 +198,8 @@
   }
   function applyBudgetEdits(st,changes){
     for(const {source,hours}of changes){
-      if(parseHours(hours)===null)throw new Error("Vul geldige projecturen in: nul of een positief getal.");
-      if(budgetSourceSignature(st,source)!==source.signature)throw new Error("De projecturen zijn ondertussen gewijzigd. Open de actuele uren opnieuw.");
+      if(parseHours(hours)===null)throw new Error(CWSL.t("Vul geldige projecturen in: nul of een positief getal."));
+      if(budgetSourceSignature(st,source)!==source.signature)throw new Error(CWSL.t("De projecturen zijn ondertussen gewijzigd. Open de actuele uren opnieuw."));
     }
     const original=projectBudgetRows(st),materialized=new Set();st.projects.deptHours=st.projects.deptHours||[];
     for(const {source,hours}of changes){
@@ -222,15 +223,15 @@
     dates.sort();return {start:dates[0]||null,end:dates.at(-1)||null};
   }
   function demandEditSources(st,options={}){
-    if(!root.CWS?.gantt?.dailyEditSources)throw new Error("De gedeelde dagurenmodule is nog niet geladen.");
+    if(!root.CWS?.gantt?.dailyEditSources)throw new Error(CWSL.t("De gedeelde dagurenmodule is nog niet geladen."));
     return root.CWS.gantt.dailyEditSources(st,options);
   }
   function demandSourceSignature(st,source){
-    if(!root.CWS?.gantt?.dailySourceSignature)throw new Error("De gedeelde dagurenmodule is nog niet geladen.");
+    if(!root.CWS?.gantt?.dailySourceSignature)throw new Error(CWSL.t("De gedeelde dagurenmodule is nog niet geladen."));
     return root.CWS.gantt.dailySourceSignature(st,source);
   }
   function applyDemandEdits(st,changes){
-    if(!root.CWS?.gantt?.applyDailyEdits)throw new Error("De gedeelde dagurenmodule is nog niet geladen.");
+    if(!root.CWS?.gantt?.applyDailyEdits)throw new Error(CWSL.t("De gedeelde dagurenmodule is nog niet geladen."));
     return root.CWS.gantt.applyDailyEdits(st,changes);
   }
   function build(st,options={}){

@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* Shared, read-only print preview. Rendering and printing use the same document. */
 (() => {
   "use strict";
@@ -62,7 +63,7 @@
   }
   async function printDocument(html, title, id = "cwsPrintOutput", validate = () => {}) {
     document.getElementById(id)?.remove();
-    const frame = element("iframe"); frame.id = id; frame.title = title || "Afdruk";
+    const frame = element("iframe"); frame.id = id; frame.title = title || CWSL.t("Afdruk");
     frame.setAttribute("aria-hidden", "true");
     frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1200px;height:850px;border:0;pointer-events:none";
     document.body.appendChild(frame);
@@ -77,10 +78,10 @@
     return true;
   }
   function open(config) {
-    if (typeof config?.render !== "function") throw new Error("Afdrukvoorbeeld ontbreekt.");
+    if (typeof config?.render !== "function") throw new Error(CWSL.t("Afdrukvoorbeeld ontbreekt."));
     active?.close(); installStyle();
     const owner = config.companyId ?? companyId(), storageKey = `cws.print.r07.${owner}.${config.key || "overview"}`;
-    if (companyId() !== owner) throw new Error("De bedrijfskeuze is gewijzigd. Open de afdruk opnieuw.");
+    if (companyId() !== owner) throw new Error(CWSL.t("De bedrijfskeuze is gewijzigd. Open de afdruk opnieuw."));
     const fields = config.fields || [], values = {...config.defaults}, priorFocus = document.activeElement;
     let remembered = {};
     try { remembered = JSON.parse(localStorage.getItem(storageKey) || "{}"); } catch (_) {}
@@ -90,7 +91,7 @@
       if (field.type === "checkbox") return preferred === true || preferred === "true";
       if (field.type === "date") return String(preferred ?? "");
       const available = (field.options || []).map(option => String(option.value));
-      if (!available.length) throw new Error(`Afdrukkeuzes ontbreken voor ${field.label || field.key}.`);
+      if (!available.length) throw new Error(CWSL.text`Afdrukkeuzes ontbreken voor ${field.label || field.key}.`);
       const fallback = String(config.defaults?.[field.key]);
       return available.includes(String(preferred)) ? String(preferred) : available.includes(fallback) ? fallback : available[0];
     };
@@ -100,22 +101,22 @@
     }
     const dialog = element("dialog"); dialog.id = "cwsPrintDialog"; dialog.setAttribute("aria-labelledby", "cwsPrintTitle");
     const shell = element("div", undefined, "print-workflow"), header = element("header"), heading = element("div");
-    const title = element("h2", config.title || "Afdrukken"); title.id = "cwsPrintTitle";
-    const description = element("p", resolve(config.description) || "Kies de instellingen en controleer het voorbeeld."); description.id = "cwsPrintDescription";
+    const title = element("h2", config.title || CWSL.t("Afdrukken")); title.id = "cwsPrintTitle";
+    const description = element("p", resolve(config.description) || CWSL.t("Kies de instellingen en controleer het voorbeeld.")); description.id = "cwsPrintDescription";
     heading.append(title, description);
-    const closeButton = element("button", "Sluiten ×"); closeButton.type = "button"; closeButton.setAttribute("aria-label", "Afdrukvoorbeeld sluiten");
+    const closeButton = element("button", CWSL.t("Sluiten ×")); closeButton.type = "button"; closeButton.setAttribute("aria-label", CWSL.t("Afdrukvoorbeeld sluiten"));
     header.append(heading, closeButton);
     const content = element("div", undefined, "print-content"), controls = element("div", undefined, "print-options");
     const previewWrap = element("div", undefined, "print-preview-wrap"), previewLabel = element("div", undefined, "print-preview-label");
-    const stateLabel = element("span", "Voorbeeld voorbereiden…"); stateLabel.id = "cwsPrintStatus"; stateLabel.setAttribute("role", "status");
-    previewLabel.append(element("strong", "Afdrukvoorbeeld"), stateLabel);
-    const preview = element("iframe"); preview.id = "cwsPrintPreview"; preview.title = "Afdrukvoorbeeld"; preview.setAttribute("sandbox", "allow-same-origin");
+    const stateLabel = element("span", CWSL.t("Voorbeeld voorbereiden…")); stateLabel.id = "cwsPrintStatus"; stateLabel.setAttribute("role", "status");
+    previewLabel.append(element("strong", CWSL.t("Afdrukvoorbeeld")), stateLabel);
+    const preview = element("iframe"); preview.id = "cwsPrintPreview"; preview.title = CWSL.t("Afdrukvoorbeeld"); preview.setAttribute("sandbox", "allow-same-origin");
     const previewViewport = element("div", undefined, "print-preview-viewport");
     previewViewport.append(preview); previewWrap.append(previewLabel, previewViewport); content.append(controls, previewWrap);
     const footer = element("footer"), actions = element("div", undefined, "print-footer-actions");
-    const cancel = element("button", "Annuleren"), print = element("button", "Afdrukken / PDF", "print-primary"); print.id = "cwsPrintConfirm"; print.disabled = true;
+    const cancel = element("button", CWSL.t("Annuleren")), print = element("button", CWSL.t("Afdrukken / PDF"), "print-primary"); print.id = "cwsPrintConfirm"; print.disabled = true;
     actions.append(cancel, print);
-    footer.append(element("p", "Kies hierna je printer of ‘Opslaan als PDF’ in het afdrukvenster."), actions);
+    footer.append(element("p", CWSL.t("Kies hierna je printer of ‘Opslaan als PDF’ in het afdrukvenster.")), actions);
     shell.append(header, content, footer); dialog.append(shell); document.body.append(dialog);
     let sequence = 0, currentHtml = "", closed = false, printing = false, rendering = Promise.resolve(), resizeObserver;
     const fieldControls = new Map();
@@ -157,24 +158,24 @@
       if (priorFocus?.isConnected) priorFocus.focus();
     };
     const update = () => {
-      const version = ++sequence; currentHtml = ""; print.disabled = true; stateLabel.className = ""; stateLabel.textContent = "Voorbeeld voorbereiden…";
+      const version = ++sequence; currentHtml = ""; print.disabled = true; stateLabel.className = ""; stateLabel.textContent = CWSL.t("Voorbeeld voorbereiden…");
       syncControls();
-      description.textContent = resolve(config.description) || "Kies de instellingen en controleer het voorbeeld.";
+      description.textContent = resolve(config.description) || CWSL.t("Kies de instellingen en controleer het voorbeeld.");
       rendering = Promise.resolve().then(() => {
-        if (companyId() !== owner) throw new Error("De bedrijfskeuze is gewijzigd. Open de afdruk opnieuw.");
+        if (companyId() !== owner) throw new Error(CWSL.t("De bedrijfskeuze is gewijzigd. Open de afdruk opnieuw."));
         return config.render({...values});
       }).then(result => {
         if (closed || version !== sequence) return;
-        if (companyId() !== owner) throw new Error("De bedrijfskeuze is gewijzigd. Open de afdruk opnieuw.");
+        if (companyId() !== owner) throw new Error(CWSL.t("De bedrijfskeuze is gewijzigd. Open de afdruk opnieuw."));
         const html = typeof result === "string" ? result : result?.html;
-        if (typeof html !== "string" || !html.trim()) throw new Error("Het afdrukvoorbeeld is leeg.");
+        if (typeof html !== "string" || !html.trim()) throw new Error(CWSL.t("Het afdrukvoorbeeld is leeg."));
         currentHtml = html; preview.srcdoc = html; fitPreview();
         if (result?.description !== undefined) description.textContent = String(result.description);
-        stateLabel.textContent = result?.summary || "Voorbeeld gereed"; print.disabled = printing;
+        stateLabel.textContent = result?.summary || CWSL.t("Voorbeeld gereed"); print.disabled = printing;
       }).catch(error => {
         if (closed || version !== sequence) return;
         currentHtml = ""; preview.srcdoc = ""; print.disabled = true;
-        stateLabel.textContent = error.message || "Afdrukvoorbeeld kon niet worden gemaakt."; stateLabel.className = "print-error";
+        stateLabel.textContent = error.message || CWSL.t("Afdrukvoorbeeld kon niet worden gemaakt."); stateLabel.className = "print-error";
       });
       return rendering;
     };
@@ -199,8 +200,8 @@
       controls.append(label); fieldControls.set(field.key, {label, control, help});
     }
     const rememberLabel = element("label", undefined, "print-remember"), remember = element("input"); remember.type = "checkbox"; remember.checked = true; remember.id = "cwsPrintRemember";
-    rememberLabel.append(remember, element("span", "Opmaakinstellingen onthouden voor dit overzicht")); controls.append(rememberLabel);
-    const reset = element("button", "Standaardinstellingen"); reset.type = "button";
+    rememberLabel.append(remember, element("span", CWSL.t("Opmaakinstellingen onthouden voor dit overzicht"))); controls.append(rememberLabel);
+    const reset = element("button", CWSL.t("Standaardinstellingen")); reset.type = "button";
     reset.onclick = () => {
       try { localStorage.removeItem(storageKey); } catch (_) {}
       for (const field of fields) {
@@ -218,19 +219,19 @@
       const printedSequence = sequence, printedHtml = currentHtml, printedValues = {...values};
       printing = true; print.disabled = true;
       try {
-        if (companyId() !== owner) throw new Error("De bedrijfskeuze is gewijzigd. Open de afdruk opnieuw.");
+        if (companyId() !== owner) throw new Error(CWSL.t("De bedrijfskeuze is gewijzigd. Open de afdruk opnieuw."));
         try {
           if (remember.checked) { const saved = {}; for (const field of fields) if (field.persist !== false) saved[field.key] = printedValues[field.key]; localStorage.setItem(storageKey, JSON.stringify(saved)); }
           else localStorage.removeItem(storageKey);
         } catch (_) { /* Private browsing may disable preference storage; printing still works. */ }
         if (config.beforePrint) await config.beforePrint(printedHtml, printedValues);
         const validate = () => {
-          if (closed || companyId() !== owner) throw new Error("De bedrijfskeuze is gewijzigd. Open de afdruk opnieuw.");
-          if (sequence !== printedSequence) throw new Error("De afdrukinstellingen zijn gewijzigd. Controleer het nieuwe voorbeeld en druk opnieuw af.");
+          if (closed || companyId() !== owner) throw new Error(CWSL.t("De bedrijfskeuze is gewijzigd. Open de afdruk opnieuw."));
+          if (sequence !== printedSequence) throw new Error(CWSL.t("De afdrukinstellingen zijn gewijzigd. Controleer het nieuwe voorbeeld en druk opnieuw af."));
         };
         validate();
         await printDocument(printedHtml, config.title, config.outputId, validate);
-        stateLabel.textContent = "Afdrukvenster geopend";
+        stateLabel.textContent = CWSL.t("Afdrukvenster geopend");
       } catch (error) {if (!closed && sequence === printedSequence) {stateLabel.textContent = error.message; stateLabel.className = "print-error";}}
       finally {printing = false; if (!closed) print.disabled = !currentHtml;}
     };

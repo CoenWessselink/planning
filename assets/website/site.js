@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  const L=window.CWSLocale, _t=(source,vars)=>L.t(source,vars);
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   let config = {};
@@ -9,9 +10,9 @@
   };
   const appOrigin = safeOrigin(config.appOrigin) || location.origin;
   const publicOrigin = safeOrigin(config.publicOrigin);
-  const appLink = route => appOrigin + route;
+  const appLink = route => CWSUI.url(appOrigin + route);
   const validPlanId = value => typeof value === "string" && /^[a-z0-9][a-z0-9-]{1,63}$/.test(value);
-  const paymentRoute = (pathname, orderId, companyId) => pathname + "?" + new URLSearchParams({orderId, ...(companyId ? {company:companyId} : {})});
+  const paymentRoute = (pathname, orderId, companyId) => CWSUI.url(pathname + "?" + new URLSearchParams({orderId, ...(companyId ? {company:companyId} : {})}));
   const hasPlanningAccess = company => company?.status === "active"
     && (!company.accessUntil || Date.parse(company.accessUntil) > Date.now())
     && (!company.trial?.enabled || Boolean(company.accessUntil) || company.trial.status === "active");
@@ -25,16 +26,38 @@
       }
     });
   }
-  const money = (cents, currency = "EUR") => Number.isSafeInteger(cents) ? new Intl.NumberFormat("nl-NL", { style:"currency", currency }).format(cents / 100) : "—";
-  const text = (selector, value, root = document) => { const element = $(selector, root); if (element) element.textContent = String(value); };
+  const money = (cents, currency = "EUR") => Number.isSafeInteger(cents) ? new Intl.NumberFormat(L.locale(), { style:"currency", currency }).format(cents / 100) : "—";
+  const text = (selector, value, root = document) => { const element = $(selector, root); if (element) CWSUI.setText(element, value); };
+  const planName = plan => ["CWS Planning maandelijks","CWS Planning jaarlijks"].includes(plan?.name) ? _t(plan.name) : plan?.name || "";
+  const languageHost = document.createElement("div");languageHost.className="language-switcher";
+  ($(".nav-actions")||$(".checkout-header .nav-shell")||$(".site-header .nav-shell"))?.append(languageHost);
+  L.mountSelector(languageHost,{beforeChange:()=>{
+    if($("#checkout-form"))return true;
+    const form=$$("form").find(form=>$$("input,textarea,select",form).some(control=>{
+      if(control.disabled||control.type==="hidden")return false;
+      if(["radio","checkbox"].includes(control.type))return control.checked!==control.defaultChecked;
+      if(control.tagName==="SELECT"){
+        let defaults=[...control.options].filter(option=>option.defaultSelected);
+        if(!defaults.length&&!control.multiple&&control.options.length)defaults=[control.options[0]];
+        return JSON.stringify([...control.selectedOptions].map(option=>option.value))!==JSON.stringify(defaults.map(option=>option.value));
+      }
+      return control.value!==control.defaultValue;
+    }));
+    if(form){showFormStatus(form,_t("Sla uw wijzigingen op of sluit het formulier voordat u de taal wijzigt."));return false;}
+    return true;
+  }});
+  window.addEventListener("cws:languagechange",()=>{
+    // Checkout updates its explicit bindings below without replacing inputs.
+    if(!$("#checkout-form"))location.reload();
+  });
   const errorMessage = error => {
-    if (error?.name === "AbortError") return "Het antwoord duurt langer dan verwacht. Probeer het nog een keer.";
-    if (error?.name === "TypeError") return "Er kon geen verbinding worden gemaakt. Controleer uw verbinding en probeer opnieuw.";
-    if (error?.status === 401 || error?.code?.startsWith("ACCESS_")) return "Log eerst in via uw bedrijfsomgeving en probeer het daarna opnieuw.";
-    if (error?.status === 429) return "Er zijn kort na elkaar meerdere verzoeken gedaan. Wacht even en probeer het opnieuw.";
-    if (error?.status === 403) return "Uw account heeft geen toegang tot deze handeling. Controleer uw bedrijfskeuze en rol.";
-    if (error?.status >= 500) return "Dit onderdeel is tijdelijk niet beschikbaar. Probeer het later opnieuw.";
-    return error?.message || "Het verzoek kon niet worden verwerkt. Probeer het nog een keer.";
+    if (error?.name === "AbortError") return _t("Het antwoord duurt langer dan verwacht. Probeer het nog een keer.");
+    if (error?.name === "TypeError") return _t("Er kon geen verbinding worden gemaakt. Controleer uw verbinding en probeer opnieuw.");
+    if (error?.status === 401 || error?.code?.startsWith("ACCESS_")) return _t("Log eerst in via uw bedrijfsomgeving en probeer het daarna opnieuw.");
+    if (error?.status === 429) return _t("Er zijn kort na elkaar meerdere verzoeken gedaan. Wacht even en probeer het opnieuw.");
+    if (error?.status === 403) return _t("Uw account heeft geen toegang tot deze handeling. Controleer uw bedrijfskeuze en rol.");
+    if (error?.status >= 500) return _t("Dit onderdeel is tijdelijk niet beschikbaar. Probeer het later opnieuw.");
+    return CWSUI.error(error);
   };
   async function api(route, options = {}) {
     const controller = new AbortController();
@@ -42,8 +65,8 @@
     try {
       const response = await fetch(route, { credentials:"same-origin", ...options, signal:controller.signal, headers:{ Accept:"application/json", ...(options.body ? { "Content-Type":"application/json" } : {}), ...options.headers } });
       let payload;
-      try { payload = await response.json(); } catch (_) { throw Object.assign(new Error("Open uw bedrijfsomgeving om verder te gaan."), { status:response.status === 200 ? 401 : response.status }); }
-      if (!response.ok || payload?.ok === false) throw Object.assign(new Error(payload?.error || "Het verzoek kon niet worden verwerkt."), { status:response.status, code:payload?.code });
+      try { payload = await response.json(); } catch (_) { throw Object.assign(new Error(_t("Open uw bedrijfsomgeving om verder te gaan.")), { status:response.status === 200 ? 401 : response.status }); }
+      if (!response.ok || payload?.ok === false) throw Object.assign(new Error(payload?.error || _t("Het verzoek kon niet worden verwerkt.")), { status:response.status, code:payload?.code });
       return payload;
     } finally { clearTimeout(timeout); }
   }
@@ -52,7 +75,7 @@
     if (!status) return;
     status.hidden = false;
     status.className = "form-status " + kind;
-    status.textContent = message;
+    CWSUI.setText(status, () => message);
   }
 
   const paymentContextCodes = new Set(["IDENTITY_CONTEXT_CHANGED","COMPANY_CONTEXT_CHANGED","COMPANY_CONTEXT_REQUIRED","COMPANY_FORBIDDEN","COMPANY_ACCESS_FORBIDDEN","USER_INACTIVE","USER_NOT_PROVISIONED","MEMBERSHIP_INACTIVE"]);
@@ -65,7 +88,7 @@
     if (paymentBlocked) return;
     paymentBlocked = true;
     paymentStops.forEach(stop => stop());
-    const explanation = message || "In een ander tabblad is een andere bedrijfsomgeving of gebruiker geopend.";
+    const explanation = message || _t("In een ander tabblad is een andere bedrijfsomgeving of gebruiker geopend.");
     const form = $("#checkout-form");
     if (form) {
       $$("input,select,textarea,button", form).forEach(control => { control.disabled = true; });
@@ -75,26 +98,26 @@
       notice.hidden = false;
       notice.setAttribute("role", "alert");
       const copy = $("span", notice);
-      copy.textContent = explanation + " Open de betaalpagina opnieuw vanuit de juiste bedrijfsomgeving. ";
+      CWSUI.setText(copy, () => explanation + _t(" Open de betaalpagina opnieuw vanuit de juiste bedrijfsomgeving. "));
       const link = document.createElement("a");
       link.className = "text-link";
       link.href = appLink("/beheer/?tab=bedrijven");
-      link.textContent = "Controleer uw bedrijfsomgeving";
+      CWSUI.setText(link, () => _t("Controleer uw bedrijfsomgeving"));
       copy.append(link);
     }
     const panel = $("[data-payment-status]");
     if (panel) {
       panel.classList.remove("success","error");
-      text("[data-status-title]", "Controleer uw bedrijfsomgeving");
-      text("[data-status-copy]", explanation);
-      text("[data-status-note]", "Open de betaalstatus opnieuw vanuit de juiste gebruiker en bedrijfsomgeving.");
+      text("[data-status-title]", () => _t("Controleer uw bedrijfsomgeving"));
+      text("[data-status-copy]", () => explanation);
+      text("[data-status-note]", () => _t("Open de betaalstatus opnieuw vanuit de juiste gebruiker en bedrijfsomgeving."));
       $("[data-status-details]").hidden = true;
       $("[data-status-refresh]").hidden = true;
       const warning = $("[data-status-refresh-error]");
       if (warning) warning.hidden = true;
       const link = $("[data-status-primary]");
       link.href = appLink("/beheer/?tab=bedrijven");
-      link.textContent = "Bedrijfsomgeving controleren";
+      CWSUI.setText(link, () => _t("Bedrijfsomgeving controleren"));
     }
   }
   function pinPaymentContext(companies) {
@@ -108,13 +131,13 @@
   function offerPaymentCompany(companies, expectedCompany, copy, primary, destination) {
     const target = (companies.companies || []).find(item => item.id === expectedCompany);
     primary.href = appLink("/beheer/?tab=bedrijven");
-    primary.textContent = "Bedrijfsomgevingen bekijken";
+    CWSUI.setText(primary, () => _t("Bedrijfsomgevingen bekijken"));
     if (!target || target.role !== "admin" || companies.supportSession) {
-      copy.textContent = "Deze betaalverwijzing hoort niet bij een bedrijfsomgeving die u als beheerder mag gebruiken. Kies uw eigen bedrijfsomgeving om verder te gaan.";
+      CWSUI.setText(copy, () => _t("Deze betaalverwijzing hoort niet bij een bedrijfsomgeving die u als beheerder mag gebruiken. Kies uw eigen bedrijfsomgeving om verder te gaan."));
       return;
     }
-    copy.textContent = "Selecteer " + target.name + " om deze betaalverwijzing te controleren. Er wordt pas na uw keuze van bedrijfsomgeving gewisseld.";
-    primary.textContent = "Verder met " + target.name;
+    CWSUI.setText(copy, () => L.text`Selecteer ${target.name} om deze betaalverwijzing te controleren. Er wordt pas na uw keuze van bedrijfsomgeving gewisseld.`);
+    CWSUI.setText(primary, () => _t("Verder met ") + target.name);
     primary.href = appLink(destination);
     let selecting = false;
     primary.addEventListener("click", async event => {
@@ -122,15 +145,15 @@
       selecting = true; primary.setAttribute("aria-disabled", "true");
       try {
         const selected = await api("/api/companies", {method:"POST",headers:{"X-CWS-Identity":companies.user.email},body:JSON.stringify({action:"select",companyId:target.id})});
-        if (selected.selectedCompanyId !== target.id) throw new Error("De bedrijfskeuze kon niet worden bevestigd. Open uw bedrijfsomgeving opnieuw.");
+        if (selected.selectedCompanyId !== target.id) throw new Error(_t("De bedrijfskeuze kon niet worden bevestigd. Open uw bedrijfsomgeving opnieuw."));
         try { localStorage.setItem("cws.company.changed.r05",JSON.stringify({companyId:target.id,email:companies.user.email,at:Date.now()})); } catch {}
         location.replace(appLink(destination));
-      } catch (error) { copy.textContent = errorMessage(error); }
+      } catch (error) { CWSUI.setText(copy, () => errorMessage(error)); }
       finally { selecting = false; primary.removeAttribute("aria-disabled"); }
     });
   }
   function assertPaymentContext() {
-    if (paymentBlocked || !paymentContext) throw Object.assign(new Error("Open de betaalpagina opnieuw om uw gebruiker en bedrijfsomgeving te controleren."), {code:"PAYMENT_CONTEXT_CHANGED"});
+    if (paymentBlocked || !paymentContext) throw Object.assign(new Error(_t("Open de betaalpagina opnieuw om uw gebruiker en bedrijfsomgeving te controleren.")), {code:"PAYMENT_CONTEXT_CHANGED"});
   }
   window.addEventListener("storage", event => {
     if (event.key !== "cws.company.changed.r05" || !event.newValue) return;
@@ -157,12 +180,12 @@
   function closeMenu() {
     nav?.classList.remove("is-open");
     toggle?.setAttribute("aria-expanded", "false");
-    toggle?.setAttribute("aria-label", "Menu openen");
+    toggle?.setAttribute("aria-label", _t("Menu openen"));
   }
   toggle?.addEventListener("click", () => {
     const open = toggle.getAttribute("aria-expanded") !== "true";
     toggle.setAttribute("aria-expanded", String(open));
-    toggle.setAttribute("aria-label", open ? "Menu sluiten" : "Menu openen");
+    toggle.setAttribute("aria-label", open ? _t("Menu sluiten") : _t("Menu openen"));
     nav?.classList.toggle("is-open", open);
   });
   document.addEventListener("keydown", event => { if (event.key === "Escape" && nav?.classList.contains("is-open")) { closeMenu(); toggle?.focus(); } });
@@ -192,9 +215,9 @@
       const shifted = !demo.classList.contains("demo-shifted");
       demo.classList.toggle("demo-shifted", shifted);
       event.currentTarget.setAttribute("aria-pressed", String(shifted));
-      const label = shifted ? "Zet de voorbeeldplanning terug" : "Verschuif 40 productie-uren";
+      const label = shifted ? _t("Zet de voorbeeldplanning terug") : _t("Verschuif 40 productie-uren");
       event.currentTarget.lastChild.nodeType === Node.TEXT_NODE
-        ? event.currentTarget.lastChild.textContent = label
+        ? CWSUI.setText(event.currentTarget.lastChild, () => label)
         : event.currentTarget.append(document.createTextNode(label));
       $$("[data-shift-start]",demo).forEach(row=>{
         const track=$(".gantt-track",row),dates=$$("time",row),task=$("[data-gantt-note]",row);
@@ -207,10 +230,10 @@
         }
         const begin=shifted?row.dataset.shiftBegin:row.dataset.originalBegin;
         const end=shifted?row.dataset.shiftEnd:row.dataset.originalEnd;
-        dates[0].textContent=begin;dates[1].textContent=end;
+        CWSUI.setText(dates[0], () => begin);CWSUI.setText(dates[1], () => end);
         track.style.setProperty("--start",shifted?row.dataset.shiftStart:row.dataset.originalStart);
         track.style.setProperty("--length",shifted?row.dataset.shiftLength:row.dataset.originalLength);
-        task.dataset.ganttNote=row.dataset.originalNote.replace(row.dataset.originalBegin+" tot en met "+row.dataset.originalEnd,begin+" tot en met "+end);
+        task.dataset.ganttNote=row.dataset.originalNote.replace(row.dataset.originalBegin+_t(" tot en met ")+row.dataset.originalEnd,begin+_t(" tot en met ")+end);
       });
       const dependencies=$("[data-gantt-dependencies]",demo);
       if(dependencies){
@@ -218,13 +241,13 @@
         dependencies.lastElementChild.setAttribute("d",shifted?"M414 158L420 162L414 166M586 266L580 270L586 274M606 302L600 306L606 310":"M414 158L420 162L414 166M554 266L560 270L554 274M586 302L580 306L586 310");
       }
       const selectedTask=$("[data-gantt-note][aria-pressed=true]",demo);
-      text("[data-gantt-feedback]",selectedTask?selectedTask.dataset.ganttNote:shifted?"Afwerking: 14 december. Transport en montage volgen één werkdag later.":"Selecteer een taak voor datums en uren.",demo);
-      text("[data-capacity-percent]", shifted ? "92" : "112", demo);
-      text("[data-capacity-hours]", shifted ? "184" : "224", demo);
-      text("[data-capacity-delta]", shifted ? "16 uur ruimte" : "24 uur te veel", demo);
-      text("[data-next-week]", shifted ? "224 uur · 112%" : "184 uur · 92%", demo);
-      text("[data-capacity-note]", shifted ? "Week 50 krijgt ruimte. Week 51 heeft nu 24 uur meer werk dan beschikbare capaciteit." : "Een overschrijding in week 50. Bekijk welke taken verschoven kunnen worden.", demo);
-      text("[data-demo-live]", shifted ? "Voorbeeld gewijzigd: 40 uur verplaatst. Week 50: 184 van 200 uur. Week 51: 224 van 200 uur. Het knelpunt is verplaatst naar week 51." : "Voorbeeldgegevens. Capaciteit per week: 200 uur. Een verplaatsing verandert de verdeling, niet de totale hoeveelheid werk.", demo);
+      text("[data-gantt-feedback]",() => selectedTask?selectedTask.dataset.ganttNote:shifted?"Afwerking: 14 december. Transport en montage volgen één werkdag later.":_t("Selecteer een taak voor datums en uren."),demo);
+      text("[data-capacity-percent]", () => shifted ? "92" : "112", demo);
+      text("[data-capacity-hours]", () => shifted ? "184" : "224", demo);
+      text("[data-capacity-delta]", () => shifted ? _t("16 uur ruimte") : _t("24 uur te veel"), demo);
+      text("[data-next-week]", () => shifted ? _t("224 uur · 112%") : _t("184 uur · 92%"), demo);
+      text("[data-capacity-note]", () => shifted ? _t("Week 50 krijgt ruimte. Week 51 heeft nu 24 uur meer werk dan beschikbare capaciteit.") : _t("Een overschrijding in week 50. Bekijk welke taken verschoven kunnen worden."), demo);
+      text("[data-demo-live]", () => shifted ? _t("Voorbeeld gewijzigd: 40 uur verplaatst. Week 50: 184 van 200 uur. Week 51: 224 van 200 uur. Het knelpunt is verplaatst naar week 51.") : _t("Voorbeeldgegevens. Capaciteit per week: 200 uur. Een verplaatsing verandert de verdeling, niet de totale hoeveelheid werk."), demo);
     });
   });
 
@@ -258,10 +281,10 @@
       const label=parseFloat(getComputedStyle(canvas).getPropertyValue("--label-width"))||310;
       const day=parseFloat(getComputedStyle(canvas).getPropertyValue("--day-width"))||18;
       scroll.scrollTo({left:Math.max(0,14*day-(scroll.clientWidth-label)/3),behavior:reducedMotion.matches?"instant":"smooth"});
-      text("[data-gantt-feedback]",({day:"Dagdetail",week:"Weekoverzicht",month:"Maandoverzicht"})[button.dataset.ganttScale]+" · dezelfde zes voorbeeldtaken.",preview);
+      text("[data-gantt-feedback]",() => ({day:_t("Dagdetail"),week:_t("Weekoverzicht"),month:_t("Maandoverzicht")})[button.dataset.ganttScale]+_t(" · dezelfde zes voorbeeldtaken."),preview);
     }));
     $$("[data-gantt-note]",preview).forEach(button=>button.addEventListener("click",()=>{
-      text("[data-gantt-feedback]",button.dataset.ganttNote,preview);
+      text("[data-gantt-feedback]",() => button.dataset.ganttNote,preview);
       $$("[data-gantt-note]",preview).forEach(control=>control.setAttribute("aria-pressed",String(control===button)));
     }));
     $("[data-enlarge-preview]",preview)?.addEventListener("click",()=>openPreview(preview));
@@ -274,7 +297,7 @@
       previewDialog=document.createElement("dialog");
       previewDialog.className="preview-dialog";
       previewDialog.setAttribute("aria-labelledby","preview-dialog-title");
-      previewDialog.innerHTML='<header class="preview-dialog-header"><h2 id="preview-dialog-title">De planning van dichtbij</h2><label class="preview-dialog-zoom">Zoom <input type="range" min="12" max="36" value="20" step="2" aria-label="Zoom van de voorbeeldplanning"></label><button type="button" class="preview-dialog-close">Sluiten</button></header><div class="preview-dialog-content"></div>';
+      previewDialog.innerHTML=L.html('<header class="preview-dialog-header"><h2 id="preview-dialog-title">De planning van dichtbij</h2><label class="preview-dialog-zoom">Zoom <input type="range" min="12" max="36" value="20" step="2" aria-label="Zoom van de voorbeeldplanning"></label><button type="button" class="preview-dialog-close">Sluiten</button></header><div class="preview-dialog-content"></div>');
       document.body.append(previewDialog);
       $(".preview-dialog-close",previewDialog).addEventListener("click",()=>previewDialog.close());
       previewDialog.addEventListener("click",event=>{if(event.target===previewDialog){const b=previewDialog.getBoundingClientRect();if(event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom)previewDialog.close();}});
@@ -291,7 +314,7 @@
     clone.dataset.scale="week";
     $$("[data-gantt-scale]",clone).forEach(control=>control.setAttribute("aria-pressed",String(control.dataset.ganttScale==="week")));
     const selectedTask=$("[data-gantt-note][aria-pressed=true]",clone);
-    text("[data-gantt-feedback]",selectedTask?selectedTask.dataset.ganttNote:"Veeg of scroll om alle weken te bekijken. Selecteer een taak voor datums en uren.",clone);
+    text("[data-gantt-feedback]",() => selectedTask?selectedTask.dataset.ganttNote:_t("Veeg of scroll om alle weken te bekijken. Selecteer een taak voor datums en uren."),clone);
     $(".preview-dialog-content",previewDialog).replaceChildren(clone);
     $("input",previewDialog).value="20";
     bindGantt(clone);
@@ -305,14 +328,14 @@
   $$("[data-gantt-preview]").forEach(bindGantt);
 
   const matrixDepartments=[
-    {name:"Voorbereiding",tone:"blue",load:[88,104,96,72],capacity:[120,120,120,96]},
-    {name:"Productie",tone:"purple",load:[224,184,160,80],capacity:[200,200,200,160]},
-    {name:"Montage",tone:"teal",load:[152,168,144,72],capacity:[160,160,160,128]},
-    {name:"Transport",tone:"amber",load:[36,24,32,16],capacity:[40,40,40,32]}
+    {name:_t("Voorbereiding"),tone:"blue",load:[88,104,96,72],capacity:[120,120,120,96]},
+    {name:_t("Productie"),tone:"purple",load:[224,184,160,80],capacity:[200,200,200,160]},
+    {name:_t("Montage"),tone:"teal",load:[152,168,144,72],capacity:[160,160,160,128]},
+    {name:_t("Transport"),tone:"amber",load:[36,24,32,16],capacity:[40,40,40,32]}
   ];
-  const hours=value=>new Intl.NumberFormat("nl-NL",{maximumFractionDigits:1}).format(value);
-  const matrixPeriods=scale=>scale==="day"?["Ma 7 dec.","Di 8 dec.","Wo 9 dec.","Do 10 dec.","Vr 11 dec."]:
-    scale==="month"?["December 2026 · vanaf 7 dec.","Januari 2027 · t/m 3 jan."]:["W50 · 7–13 dec.","W51 · 14–20 dec.","W52 · 21–27 dec.","W53 · 28 dec.–3 jan."];
+  const hours=value=>new Intl.NumberFormat(L.locale(),{maximumFractionDigits:1}).format(value);
+  const matrixPeriods=scale=>scale==="day"?[_t("Ma 7 dec."),_t("Di 8 dec."),_t("Wo 9 dec."),_t("Do 10 dec."),_t("Vr 11 dec.")]:
+    scale==="month"?[_t("December 2026 · vanaf 7 dec."),_t("Januari 2027 · t/m 3 jan.")]:[_t("W50 · 7–13 dec."),_t("W51 · 14–20 dec."),_t("W52 · 21–27 dec."),_t("W53 · 28 dec.–3 jan.")];
   const matrixValues=(values,scale)=>scale==="day"?Array(5).fill(values[0]/5):scale==="month"?[values.reduce((a,b)=>a+b,0),0]:values;
   function renderMatrixCards(matrix,scale,index=0){
     const cards=$("[data-matrix-cards]",matrix);if(!cards)return;
@@ -322,17 +345,17 @@
       const percent=capacity?Math.round(load/capacity*100):null;
       const card=document.createElement("article");card.className="matrix-mobile-card"+(load>capacity?" capacity-over":"");card.dataset.department=dept.name;
       const head=document.createElement("div"),title=document.createElement("h4"),dot=document.createElement("i"),percentage=document.createElement("strong");
-      dot.className="legend-dot "+dept.tone;title.append(dot,document.createTextNode(dept.name));percentage.textContent=percent===null?"—":percent+"%";head.append(title,percentage);
-      const detail=document.createElement("p");detail.className="matrix-card-hours";detail.textContent=hours(load)+" / "+hours(capacity)+" uur";
-      const label=document.createElement("p");label.className="matrix-card-label";label.textContent="gepland / beschikbaar";
-      const signal=document.createElement("span");signal.className="matrix-card-signal";signal.textContent=percent===null?"Geen werk of capaciteit in deze periode":load>capacity?hours(load-capacity)+" uur te veel":hours(capacity-load)+" uur ruimte";
+      dot.className="legend-dot "+dept.tone;title.append(dot,document.createTextNode(dept.name));CWSUI.setText(percentage, () => percent===null?"—":percent+"%");head.append(title,percentage);
+      const detail=document.createElement("p");detail.className="matrix-card-hours";CWSUI.setText(detail, () => hours(load)+" / "+hours(capacity)+_t(" uur"));
+      const label=document.createElement("p");label.className="matrix-card-label";CWSUI.setText(label, () => _t("gepland / beschikbaar"));
+      const signal=document.createElement("span");signal.className="matrix-card-signal";CWSUI.setText(signal, () => percent===null?_t("Geen werk of capaciteit in deze periode"):load>capacity?hours(load-capacity)+_t(" uur te veel"):hours(capacity-load)+_t(" uur ruimte"));
       card.append(head,detail,label,signal);cards.append(card);
     });
   }
   function renderMatrix(matrix,scale) {
     const names=matrixPeriods(scale);matrix.dataset.capacityScale=scale;
     const head=$("thead tr",matrix); head.replaceChildren();
-    ["Afdeling",...names].forEach(label=>{const cell=document.createElement("th");cell.scope="col";cell.textContent=label;head.append(cell);});
+    [_t("Afdeling"),...names].forEach(label=>{const cell=document.createElement("th");cell.scope="col";CWSUI.setText(cell, () => label);head.append(cell);});
     const body=$("tbody",matrix);body.replaceChildren();
     matrixDepartments.forEach(dept=>{
       const loads=matrixValues(dept.load,scale),capacities=matrixValues(dept.capacity,scale);
@@ -341,15 +364,15 @@
       loads.forEach((load,index)=>{
         const capacity=capacities[index], percent=capacity?Math.round(load/capacity*100):null;
         const cell=document.createElement("td");if(load>capacity)cell.className="capacity-over";
-        const percentage=document.createElement("span");percentage.className="matrix-percent";percentage.textContent=percent===null?"—":percent+"%";
+        const percentage=document.createElement("span");percentage.className="matrix-percent";CWSUI.setText(percentage, () => percent===null?"—":percent+"%");
         const meter=document.createElement("span");meter.className="matrix-meter";const fill=document.createElement("i");fill.style.setProperty("--fill",Math.min(percent||0,125)/1.25+"%");meter.append(fill);
-        const detail=document.createElement("span");detail.className="matrix-hours";detail.textContent=hours(load)+" / "+hours(capacity)+" uur";
+        const detail=document.createElement("span");detail.className="matrix-hours";CWSUI.setText(detail, () => hours(load)+" / "+hours(capacity)+_t(" uur"));
         cell.append(percentage,meter,detail);row.append(cell);
       });body.append(row);
     });
-    text("[data-matrix-note]",scale==="day"?"Alle projecten van het voorbeeldbedrijf · dagdetail van week 50. Dezelfde 224 productie-uren verdeeld over vijf werkdagen.":scale==="month"?"Alle projecten van het voorbeeldbedrijf · 7 december t/m 3 januari. Op 1 januari en in de weekenden staat geen capaciteit gepland.":"Alle projecten van het voorbeeldbedrijf · weekoverzicht. Rood markeert meer geplande dan beschikbare uren. De tabel toont beide aantallen.",matrix);
+    text("[data-matrix-note]",() => scale==="day"?_t("Alle projecten van het voorbeeldbedrijf · dagdetail van week 50. Dezelfde 224 productie-uren verdeeld over vijf werkdagen."):scale==="month"?_t("Alle projecten van het voorbeeldbedrijf · 7 december t/m 3 januari. Op 1 januari en in de weekenden staat geen capaciteit gepland."):_t("Alle projecten van het voorbeeldbedrijf · weekoverzicht. Rood markeert meer geplande dan beschikbare uren. De tabel toont beide aantallen."),matrix);
     const periods=$("[data-matrix-period]",matrix);periods.replaceChildren();
-    names.forEach((name,index)=>{const option=document.createElement("option");option.value=String(index);option.textContent=name;periods.append(option);});
+    names.forEach((name,index)=>{const option=document.createElement("option");option.value=String(index);CWSUI.setText(option, () => name);periods.append(option);});
     renderMatrixCards(matrix,scale);
   }
   $$("[data-capacity-matrix]").forEach(matrix=>{
@@ -368,8 +391,8 @@
       $$("[data-gantt-preview]",panels[step]).forEach(initializeGanttViewport);
       steps.forEach((button,index)=>{button.classList.toggle("active",index===step);button.setAttribute("aria-current",index===step?"step":"false");});
       $("[data-tour-prev]",tour).disabled=step===0;
-      $("[data-tour-next]",tour).textContent=step===panels.length-1?"Opnieuw bekijken":"Volgende stap";
-      text("[data-tour-progress]","Stap "+(step+1)+" van "+panels.length,tour);
+      CWSUI.setText($("[data-tour-next]",tour), () => step===panels.length-1?_t("Opnieuw bekijken"):_t("Volgende stap"));
+      text("[data-tour-progress]",() => _t("Stap ")+(step+1)+_t(" van ")+panels.length,tour);
       if (focus) {$("h2",panels[step]).focus({preventScroll:true});panels[step].scrollIntoView(smoothOptions());}
     }
     steps.forEach(button=>button.addEventListener("click",()=>selectStep(Number(button.dataset.tourStep),true)));
@@ -393,12 +416,12 @@
   const productVideo=$("#product-video");
   const videoSound=$("[data-video-sound]");
   if(productVideo&&videoSound){
-    const syncVideoButton=()=>{videoSound.textContent=productVideo.paused?"Afspelen met geluid":"Pauzeren";videoSound.setAttribute("aria-label",productVideo.paused?"CWS Planning-video afspelen met geluid":"CWS Planning-video pauzeren");};
+    const syncVideoButton=()=>{CWSUI.setText(videoSound, () => productVideo.paused?_t("Afspelen met geluid"):_t("Pauzeren"));videoSound.setAttribute("aria-label",productVideo.paused?_t("CWS Planning-video afspelen met geluid"):_t("CWS Planning-video pauzeren"));};
     videoSound.addEventListener("click",async()=>{
       const feedback=$("[data-video-feedback]");if(feedback)feedback.hidden=true;
       if(!productVideo.paused){productVideo.pause();return;}
       productVideo.muted=false;productVideo.volume=0.7;
-      try{await productVideo.play();}catch(_){if(feedback){feedback.hidden=false;feedback.textContent="Gebruik de afspeelknop in de video. Controleer het volume van uw apparaat als u geen geluid hoort.";}productVideo.focus();}
+      try{await productVideo.play();}catch(_){if(feedback){feedback.hidden=false;CWSUI.setText(feedback, () => _t("Gebruik de afspeelknop in de video. Controleer het volume van uw apparaat als u geen geluid hoort."));}productVideo.focus();}
     });
     ["play","pause","ended"].forEach(event=>productVideo.addEventListener(event,syncVideoButton));
     syncVideoButton();
@@ -424,32 +447,33 @@
     const safeNext=requestedUrl?requestedUrl.pathname+requestedUrl.search+requestedUrl.hash:"/app/";
     primary.href=appLink(safeNext);
     try{
-      const result=await api("/api/auth-methods?next="+encodeURIComponent(safeNext));
+      const result=await api("/api/auth-methods?next="+encodeURIComponent(safeNext)+(L.hasPreference()||L.get()!=="nl"?"&lang="+L.get():""));
       const url=validDestination(result.loginUrl);
-      if(result.available===false||!url)throw new Error("De inlogroute is niet beschikbaar.");
-      primary.href=url.href;
+      if(result.available===false||!url)throw new Error(_t("De inlogroute is niet beschikbaar."));
+      primary.href=CWSUI.url(url.href);
       const configured=Array.isArray(result.methods)?result.methods:[];
-      const descriptions={onetimepin:"Ontvang een eenmalige code in uw mailbox.",google:"Gebruik uw Google-account.","google-apps":"Gebruik uw Google Workspace-werkaccount.",azureAD:"Gebruik uw Microsoft-werkaccount.",oidc:"Gebruik uw bedrijfsaccount.",saml:"Gebruik uw bedrijfsaccount.",passkeys:"Gebruik uw opgeslagen passkey, bijvoorbeeld met vingerafdruk of pincode."};
+      const descriptions={onetimepin:_t("Ontvang een eenmalige code in uw mailbox."),google:_t("Gebruik uw Google-account."),"google-apps":_t("Gebruik uw Google Workspace-werkaccount."),azureAD:_t("Gebruik uw Microsoft-werkaccount."),oidc:_t("Gebruik uw bedrijfsaccount."),saml:_t("Gebruik uw bedrijfsaccount."),passkeys:_t("Gebruik uw opgeslagen passkey, bijvoorbeeld met vingerafdruk of pincode.")};
       const seen=new Set();
       configured.forEach(method=>{
         if(!method||!Object.hasOwn(descriptions,method.type)||typeof method.label!=="string"||!method.label.trim()||/[<>\u0000-\u001f]/.test(method.label))return;
-        const name=method.label.trim().slice(0,64),key=method.type+":"+name;
+        const methodLabels={onetimepin:_t("E-mailcode"),google:_t("Google"), "google-apps":_t("Google Workspace"),azureAD:_t("Microsoft"),oidc:_t("Bedrijfsaccount"),saml:_t("Bedrijfsaccount"),passkeys:_t("Passkey")};
+        const name=_t(methodLabels[method.type]||method.label.trim().slice(0,64)),key=method.type+":"+name;
         if(seen.has(key))return;seen.add(key);
         const link=document.createElement("a");link.className="login-method";link.href=url.href;link.setAttribute("aria-label",name);link.dataset.loginMethod=method.type;
         const symbol=document.createElement("span");symbol.className="login-method-icon";symbol.setAttribute("aria-hidden","true");
-        if(method.type==="azureAD")symbol.innerHTML='<svg viewBox="0 0 24 24"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M13 1h10v10H13z"/><path fill="#00a4ef" d="M1 13h10v10H1z"/><path fill="#ffb900" d="M13 13h10v10H13z"/></svg>';
-        else if(method.type==="google"||method.type==="google-apps")symbol.textContent="G";
-        else if(method.type==="passkeys")symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 9-9m-4 4 3 3m-6 0 3 3"/></svg>';
-        else symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="m3 8 9 6 9-6"/></svg>';
+        if(method.type==="azureAD")symbol.innerHTML=L.html('<svg viewBox="0 0 24 24"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M13 1h10v10H13z"/><path fill="#00a4ef" d="M1 13h10v10H1z"/><path fill="#ffb900" d="M13 13h10v10H13z"/></svg>');
+        else if(method.type==="google"||method.type==="google-apps")CWSUI.setText(symbol, () => "G");
+        else if(method.type==="passkeys")symbol.innerHTML=L.html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 9-9m-4 4 3 3m-6 0 3 3"/></svg>');
+        else symbol.innerHTML=L.html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="m3 8 9 6 9-6"/></svg>');
         const copy=document.createElement("span");copy.className="login-method-copy";
-        const label=document.createElement("span");label.className="login-method-label";label.textContent=name;
-        const description=document.createElement("small");description.id="login-method-help-"+seen.size;description.textContent=descriptions[method.type];link.setAttribute("aria-describedby",description.id);
+        const label=document.createElement("span");label.className="login-method-label";CWSUI.setText(label, () => name);
+        const description=document.createElement("small");description.id="login-method-help-"+seen.size;CWSUI.setText(description, () => descriptions[method.type]);link.setAttribute("aria-describedby",description.id);
         copy.append(label,description);link.append(symbol,copy);methods.append(link);
       });
-      if(methods.children.length)text("[data-login-copy]","Kies uw methode op de beveiligde inlogpagina. Gebruik het e-mailadres waarmee u toegang heeft tot CWS.",panel);
+      if(methods.children.length)text("[data-login-copy]",() => _t("Kies uw methode op de beveiligde inlogpagina. Gebruik het e-mailadres waarmee u toegang heeft tot CWS."),panel);
       const emailHelp=$("[data-login-email-help]",panel);
       if(emailHelp)emailHelp.hidden=!methods.querySelector('[data-login-method="onetimepin"]');
-    }catch(_){text("[data-login-copy]","Open de beveiligde inlogpagina en kies daar de beschikbare methode. Uw bedrijfstoegang wordt na het aanmelden gecontroleerd.",panel);}
+    }catch(_){text("[data-login-copy]",() => _t("Open de beveiligde inlogpagina en kies daar de beschikbare methode. Uw bedrijfstoegang wordt na het aanmelden gecontroleerd."),panel);}
   }
   setupLogin();
 
@@ -458,7 +482,7 @@
     const query = filter.value.trim().toLocaleLowerCase("nl");
     let count = 0;
     $$("[data-module-search]").forEach(module => { const matches = module.dataset.moduleSearch.includes(query); module.hidden = !matches; if (matches) count++; });
-    text("[data-module-count]", count + (count === 1 ? " module" : " modules"));
+    text("[data-module-count]", () => count + (count === 1 ? _t(" module") : _t(" modules")));
     $("[data-no-modules]").hidden = count !== 0;
   });
   let videoSeekRequest = 0;
@@ -494,14 +518,14 @@
       if (!contact.reportValidity()) return;
       const submit = $("button[type=submit]", contact);
       submit.disabled = true;
-      showFormStatus(contact, "Uw aanvraag wordt verstuurd…");
+      showFormStatus(contact, _t("Uw aanvraag wordt verstuurd…"));
       const data = Object.fromEntries(new FormData(contact).entries());
       try {
         const result = await api("/api/enquiries", { method:"POST", body:JSON.stringify(data) });
-        showFormStatus(contact, "Uw aanvraag is ontvangen. Bewaar eventueel deze referentie: " + String(result.id || "ontvangen") + ".", "success");
+        showFormStatus(contact, _t("Uw aanvraag is ontvangen. Bewaar eventueel deze referentie: ") + String(result.id || "ontvangen") + ".", "success");
         contact.reset();
       } catch (error) {
-        showFormStatus(contact, errorMessage(error) + " Uw ingevulde gegevens zijn behouden.", "error");
+        showFormStatus(contact, errorMessage(error) + _t(" Uw ingevulde gegevens zijn behouden."), "error");
       } finally { submit.disabled = false; }
     });
   }
@@ -541,7 +565,7 @@
     };
     const ready = Boolean(configuredDemoOrigin() && typeof crypto.randomUUID === "function");
     submit.disabled = !ready;
-    if (!ready) showFormStatus(demoRequest, "De demo kan momenteel niet worden geopend. Probeer het later opnieuw of neem contact op via de contactpagina.", "error");
+    if (!ready) showFormStatus(demoRequest, _t("De demo kan momenteel niet worden geopend. Probeer het later opnieuw of neem contact op via de contactpagina."), "error");
     demoRequest.addEventListener("input", event => {
       if (event.target.matches("input,textarea")) {
         event.target.setCustomValidity("");
@@ -553,7 +577,7 @@
       if (!ready || pending || complete) return;
       for (const name of ["name", "company"]) {
         const field = demoRequest.elements[name];
-        field.setCustomValidity(field.value.trim() ? "" : "Vul dit veld in.");
+        field.setCustomValidity(field.value.trim() ? "" : _t("Vul dit veld in."));
       }
       if (!demoRequest.reportValidity()) {
         const invalid = $(":invalid", demoRequest);
@@ -574,24 +598,24 @@
       continuation.hidden = true;
       controls.forEach(control => { control.disabled = true; });
       demoRequest.setAttribute("aria-busy", "true");
-      showFormStatus(demoRequest, "Uw demoaanvraag wordt verwerkt…");
+      showFormStatus(demoRequest, _t("Uw demoaanvraag wordt verwerkt…"));
       try {
         const result = await api("/api/demo/request", {method:"POST",body:JSON.stringify({...payload,requestId})});
         if (result.id === "received" && !result.handoffUrl) {
-          report("Uw aanvraag is ontvangen.", "success");
+          report(_t("Uw aanvraag is ontvangen."), "success");
           complete = true;
           return;
         }
         const handoff = demoHandoff(result.handoffUrl);
-        if (!handoff) throw new Error("Uw aanvraag is ontvangen, maar de demo kon niet veilig worden geopend. Probeer het opnieuw of neem contact op.");
+        if (!handoff) throw new Error(_t("Uw aanvraag is ontvangen, maar de demo kon niet veilig worden geopend. Probeer het opnieuw of neem contact op."));
         complete = true;
         continuation.href = handoff;
         continuation.hidden = false;
-        report("Uw aanvraag is ontvangen. De keuze uit drie voorbeeldbedrijven wordt geopend. Gebruik ‘Open de demo’ als u op deze pagina blijft.", "success");
-        location.assign(handoff);
+        report(_t("Uw aanvraag is ontvangen. De keuze uit drie voorbeeldbedrijven wordt geopend. Gebruik ‘Open de demo’ als u op deze pagina blijft."), "success");
+        location.assign(CWSUI.url(handoff));
       } catch (error) {
         if (error.code === "DEMO_REQUEST_CONFLICT") requestId = "";
-        report(errorMessage(error) + " Uw ingevulde gegevens zijn behouden.");
+        report(errorMessage(error) + _t(" Uw ingevulde gegevens zijn behouden."));
       } finally {
         pending = false;
         demoRequest.removeAttribute("aria-busy");
@@ -616,28 +640,28 @@
         const plan = catalog.mode === "live" ? plans.find(item => item.interval === card.dataset.planInterval && item.enabled) : null;
         const priced = Number.isSafeInteger(plan?.amountCents) && plan.amountCents > 0;
         if (!priced) return;
-        text("[data-plan-price]", money(plan.amountCents, plan.currency), card);
-        const period = plan.interval === "year" ? "jaar" : "maand";
-        text("[data-plan-tax]", "Exclusief btw · " + (plan.paymentType === "recurring" ? "per " : "voor één ") + period, card);
+        text("[data-plan-price]", () => money(plan.amountCents, plan.currency), card);
+        const period = plan.interval === "year" ? _t("jaar") : _t("maand");
+        text("[data-plan-tax]", () => _t("Exclusief btw · ") + (plan.paymentType === "recurring" ? _t("per ") : _t("voor één ")) + period, card);
         const description = $(".plan-description", card);
-        if (description) description.textContent = plan.paymentType === "recurring"
-          ? "Een abonnement met automatische vervolgbetalingen per " + period + " via een ondersteunde betaalroute."
-          : "Eén " + period + " met één voorafgaande betaling. Er volgt geen automatische verlenging.";
+        if (description) CWSUI.setText(description, () => plan.paymentType === "recurring"
+          ? _t("Een abonnement met automatische vervolgbetalingen per ") + period + _t(" via een ondersteunde betaalroute.")
+          : _t("Eén ") + period + _t(" met één voorafgaande betaling. Er volgt geen automatische verlenging."));
         const limits = [];
-        if (Number.isInteger(plan.seatLimit)) limits.push("Tot " + plan.seatLimit + " accounts per bedrijfsomgeving");
-        if (Array.isArray(plan.moduleIds) && plan.moduleIds.length) limits.push((plan.moduleIds.includes("*") ? 19 : plan.moduleIds.length) + " modules");
-        text("[data-plan-limits]", limits.join(" · "), card);
+        if (Number.isInteger(plan.seatLimit)) limits.push(_t("Tot ") + plan.seatLimit + _t(" accounts per bedrijfsomgeving"));
+        if (Array.isArray(plan.moduleIds) && plan.moduleIds.length) limits.push((plan.moduleIds.includes("*") ? 19 : plan.moduleIds.length) + _t(" modules"));
+        text("[data-plan-limits]", () => limits.join(" · "), card);
         const action = $("[data-plan-action]", card);
         if (live) {
           action.href = appLink("/beheer/?start=1&plan=" + encodeURIComponent(plan.id));
-          action.textContent = "Kies " + (plan.interval === "month" ? "maandbetaling" : "jaarbetaling");
+          CWSUI.setText(action, () => _t("Kies ") + (plan.interval === "month" ? "maandbetaling" : "jaarbetaling"));
         }
       });
-      if (notice) notice.textContent = live
-        ? "De beschikbare betaalmethoden en het totaal inclusief btw worden op de betaalpagina getoond."
-        : "De tarieven staan hierboven. Online bestellen is nog niet beschikbaar; u kunt de demo aanvragen of informatie vragen over uw pakket.";
+      if (notice) CWSUI.setText(notice, () => live
+        ? _t("De beschikbare betaalmethoden en het totaal inclusief btw worden op de betaalpagina getoond.")
+        : _t("De tarieven staan hierboven. Online bestellen is nog niet beschikbaar; u kunt de demo aanvragen of informatie vragen over uw pakket."));
     } catch (_) {
-      if (notice) notice.textContent = "De gepubliceerde tarieven staan hierboven. De actuele online bestelbaarheid kan nu niet worden gecontroleerd. Vraag informatie aan vóór u bestelt.";
+      if (notice) CWSUI.setText(notice, () => _t("De gepubliceerde tarieven staan hierboven. De actuele online bestelbaarheid kan nu niet worden gecontroleerd. Vraag informatie aan vóór u bestelt."));
     }
   }
   populatePlans();
@@ -647,7 +671,7 @@
     $$("[data-checkout-step]").forEach((item,index)=>{
       if(index===current)item.setAttribute("aria-current","step");else item.removeAttribute("aria-current");
       item.classList.toggle("complete",index<current);
-      $(".step-index",item).textContent=index<current?"✓":String(index+1);
+      CWSUI.setText($(".step-index",item), () => index<current?"✓":String(index+1));
     });
   }
   async function setupCheckout() {
@@ -660,12 +684,12 @@
       $("a.button", handoff).href = appLink("/betalen/" + location.search);
       return;
     }
-    if(resumeOrderId&&!/^[a-zA-Z0-9_-]{1,160}$/.test(resumeOrderId)) {messageText.textContent="De bestellingsverwijzing is niet geldig. Open de bestelling vanuit uw abonnementsoverzicht.";return;}
+    if(resumeOrderId&&!/^[a-zA-Z0-9_-]{1,160}$/.test(resumeOrderId)) {CWSUI.setText(messageText, () => _t("De bestellingsverwijzing is niet geldig. Open de bestelling vanuit uw abonnementsoverzicht."));return;}
     let catalog, companies;
     try { [catalog, companies] = await Promise.all([getCatalog(), api("/api/companies")]); }
     catch (error) {
-      messageText.textContent = errorMessage(error);
-      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/betalen/" + location.search); link.textContent = error.status === 401 ? "Opnieuw inloggen en verdergaan" : "Opnieuw proberen";
+      CWSUI.setText(messageText, () => errorMessage(error));
+      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/betalen/" + location.search); CWSUI.setText(link, () => error.status === 401 ? _t("Opnieuw inloggen en verdergaan") : _t("Opnieuw proberen"));
       messageText.append(document.createTextNode(" "), link); return;
     }
     if (expectedCompany && expectedCompany !== companies.selectedCompanyId) {
@@ -676,27 +700,27 @@
     }
     const companyId = companies.selectedCompanyId, company = (companies.companies || []).find(item => item.id === companyId);
     if (!companyId || !company) {
-      messageText.textContent = "Kies of maak eerst de bedrijfsomgeving waarvoor u wilt betalen. ";
+      CWSUI.setText(messageText, () => _t("Kies of maak eerst de bedrijfsomgeving waarvoor u wilt betalen. "));
       const requestedPlan = search.get("plan");
-      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/beheer/?" + new URLSearchParams({start:"1",...(validPlanId(requestedPlan)?{plan:requestedPlan}:{})})); link.textContent = "Naar bedrijfskeuze"; messageText.append(link); return;
+      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/beheer/?" + new URLSearchParams({start:"1",...(validPlanId(requestedPlan)?{plan:requestedPlan}:{})})); CWSUI.setText(link, () => _t("Naar bedrijfskeuze")); messageText.append(link); return;
     }
-    if (!pinPaymentContext(companies)) {if (!paymentBlocked) messageText.textContent = "Uw ingelogde account kon niet worden gecontroleerd. Open uw bedrijfsomgeving opnieuw."; return;}
-    if (company.role !== "admin" || companies.supportSession) { messageText.textContent = "Alleen een bedrijfsbeheerder kan voor deze omgeving een abonnement afsluiten."; return; }
+    if (!pinPaymentContext(companies)) {if (!paymentBlocked) CWSUI.setText(messageText, () => _t("Uw ingelogde account kon niet worden gecontroleerd. Open uw bedrijfsomgeving opnieuw.")); return;}
+    if (company.role !== "admin" || companies.supportSession) { CWSUI.setText(messageText, () => _t("Alleen een bedrijfsbeheerder kan voor deze omgeving een abonnement afsluiten.")); return; }
     if (!["pending", "active"].includes(company.status)) {
-      messageText.textContent = "Deze bedrijfsomgeving kan momenteel geen abonnement afsluiten. Open uw abonnementsoverzicht om de toegang te controleren. ";
-      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/beheer/?tab=abonnement"); link.textContent = "Abonnement bekijken"; messageText.append(link); return;
+      CWSUI.setText(messageText, () => _t("Deze bedrijfsomgeving kan momenteel geen abonnement afsluiten. Open uw abonnementsoverzicht om de toegang te controleren. "));
+      const link = document.createElement("a"); link.className = "text-link"; link.href = appLink("/beheer/?tab=abonnement"); CWSUI.setText(link, () => _t("Abonnement bekijken")); messageText.append(link); return;
     }
     let plans = (catalog.plans || []).filter(plan => plan.enabled && Number.isSafeInteger(plan.amountCents) && plan.amountCents > 0);
-    if (!catalog.checkoutAvailable || !plans.length || !catalog.termsVersion) {messageText.textContent = "Online betalen is voor deze omgeving nog niet beschikbaar. U kunt informatie aanvragen via de contactpagina.";return;}
+    if (!catalog.checkoutAvailable || !plans.length || !catalog.termsVersion) {CWSUI.setText(messageText, () => _t("Online betalen is voor deze omgeving nog niet beschikbaar. U kunt informatie aanvragen via de contactpagina."));return;}
     let resumeOrder=null, profile=null;
     try {
       if(resumeOrderId){
         const result=await paymentApi("/api/billing/status?orderId="+encodeURIComponent(resumeOrderId));
         resumeOrder=result.order;
-        if(!resumeOrder||resumeOrder.id!==resumeOrderId)throw new Error("De bewaarde bestelling kon niet worden gecontroleerd.");
-        if(result.refreshError){messageText.textContent="De laatste betaalstatus kon niet worden gecontroleerd. Open de betaalstatus voordat u opnieuw probeert.";const link=document.createElement("a");link.href=paymentRoute("/betalen/status/",resumeOrderId,company.id);link.className="text-link";link.textContent="Betaalstatus bekijken";messageText.append(" ",link);return;}
+        if(!resumeOrder||resumeOrder.id!==resumeOrderId)throw new Error(_t("De bewaarde bestelling kon niet worden gecontroleerd."));
+        if(result.refreshError){CWSUI.setText(messageText, () => _t("De laatste betaalstatus kon niet worden gecontroleerd. Open de betaalstatus voordat u opnieuw probeert."));const link=document.createElement("a");link.href=paymentRoute("/betalen/status/",resumeOrderId,company.id);link.className="text-link";CWSUI.setText(link, () => _t("Betaalstatus bekijken"));messageText.append(" ",link);return;}
         if(!resumeOrder.resumable&&!result.canRetry){location.replace(paymentRoute("/betalen/status/",resumeOrderId,company.id));return;}
-        if(!resumeOrder.plan||!resumeOrder.billing)throw new Error("De opgeslagen pakket- of factuurgegevens ontbreken. Open uw abonnementsoverzicht.");
+        if(!resumeOrder.plan||!resumeOrder.billing)throw new Error(_t("De opgeslagen pakket- of factuurgegevens ontbreken. Open uw abonnementsoverzicht."));
         const snapshot={...resumeOrder.plan,id:resumeOrder.planId||resumeOrder.plan.id,amountCents:resumeOrder.amountCents??resumeOrder.plan.amountCents,totalCents:resumeOrder.totalCents??resumeOrder.plan.totalCents,currency:resumeOrder.currency||resumeOrder.plan.currency,enabled:true};
         plans=[snapshot];
       }else{
@@ -704,7 +728,7 @@
       }
     } catch(error) {
       if(paymentBlocked)return;
-      if(resumeOrderId){messageText.textContent=errorMessage(error);return;}
+      if(resumeOrderId){CWSUI.setText(messageText, () => errorMessage(error));return;}
       // A temporary profile read failure may fall back to already-authorized company data.
       // The order still receives an explicit, reviewed address; no write is made here.
       profile=null;
@@ -712,51 +736,54 @@
     if(paymentBlocked)return;
     const legal=catalog.legal;
     if(catalog.termsVersion==='cws-b2b-2026-12-03-v2'&&(!legal||legal.version!==catalog.termsVersion||!/^[a-f0-9]{64}$/.test(legal.sha256||'')||!Array.isArray(legal.documents)||['terms','processing','exit'].some(id=>!legal.documents.some(doc=>doc.id===id)))){
-      message.hidden=false;messageText.textContent='De contractdocumenten zijn niet volledig geladen. Open de betaalpagina opnieuw; er is geen betaling gestart.';return;
+      message.hidden=false;CWSUI.setText(messageText, () => _t('De contractdocumenten zijn niet volledig geladen. Open de betaalpagina opnieuw; er is geen betaling gestart.'));return;
     }
     if(legal){
       const downloads=$('[data-legal-downloads]',checkout),links=$('[data-legal-documents]',checkout),business=$('[data-business-declaration]',checkout);
       downloads.replaceChildren();links.replaceChildren();links.hidden=false;business.hidden=false;
       checkout.elements.acceptBusiness.disabled=false;checkout.elements.acceptBusiness.required=true;
-      text('[data-business-text]',legal.businessDeclaration,checkout);text('[data-legal-consent]',legal.consentText,checkout);
+      // These translations explain the same fixed package. The accepted version,
+      // document bytes and server-side evidence remain the Dutch legal package.
+      text('[data-business-text]',() => _t(legal.businessDeclaration),checkout);text('[data-legal-consent]',() => _t(legal.consentText),checkout);
+      const legalLanguage=document.createElement('p');legalLanguage.className='field-hint legal-language-notice';L.bindText(legalLanguage,'De juridische documenten zijn in het Nederlands opgesteld. De Nederlandse tekst en de vermelde documentversie blijven van toepassing.');downloads.before(legalLanguage);
       legal.documents.filter(doc=>['terms','processing','exit'].includes(doc.id)).forEach(doc=>{
         const row=document.createElement('p'),read=document.createElement('a'),pdf=document.createElement('a');
-        read.href=new URL(doc.url,publicOrigin||location.origin).href;read.textContent=doc.title+' · '+doc.version;read.className='text-link';read.target='_blank';read.rel='noopener';
-        pdf.href=new URL(doc.pdfUrl,publicOrigin||location.origin).href;pdf.textContent=doc.title+' (PDF)';pdf.download='';pdf.target='_blank';pdf.rel='noopener';
+        read.href=new URL(doc.url,publicOrigin||location.origin).href;CWSUI.setText(read, () => _t(doc.title)+' · '+doc.version);read.className='text-link';read.target='_blank';read.rel='noopener';
+        pdf.href=new URL(doc.pdfUrl,publicOrigin||location.origin).href;CWSUI.setText(pdf, () => _t(doc.title)+_t(' (PDF)'));pdf.download='';pdf.target='_blank';pdf.rel='noopener';
         row.append(read);links.append(row);downloads.append(pdf,document.createElement('br'));
       });
-      const version=document.createElement('span');version.textContent='Documentpakket '+legal.version;downloads.append(version);
+      const version=document.createElement('span');CWSUI.setText(version, () => _t('Documentpakket ')+legal.version);downloads.append(version);
       const registration=checkout.elements['billing-registrationId'];registration.required=true;registration.pattern='[0-9]{8}';registration.maxLength=8;registration.inputMode='numeric';
       registration.setAttribute('aria-describedby','business-registration-help');
-      const registrationLabel=checkout.querySelector('label[for="billing-registrationId"]');if(registrationLabel)registrationLabel.textContent='KvK-nummer *';
-      const help=document.createElement('p');help.id='business-registration-help';help.className='field-hint';help.textContent='Alleen zakelijke afnemers. Vul uw KvK-nummer van acht cijfers in. Voor een organisatie zonder KvK-nummer kunt u contact opnemen.';registration.after(help);
+      const registrationLabel=checkout.querySelector('label[for="billing-registrationId"]');if(registrationLabel)CWSUI.setText(registrationLabel, () => _t('KvK-nummer *'));
+      const help=document.createElement('p');help.id='business-registration-help';help.className='field-hint';CWSUI.setText(help, () => _t('Alleen zakelijke afnemers. Vul uw KvK-nummer van acht cijfers in. Voor een organisatie zonder KvK-nummer kunt u contact opnemen.'));registration.after(help);
     }
     content.hidden = false;
-    if (catalog.mode === "test") messageText.textContent = "Testbetaling: deze route controleert de betaalafhandeling en activeert geen live abonnement.";
+    if (catalog.mode === "test") CWSUI.setText(messageText, () => _t("Testbetaling: deze route controleert de betaalafhandeling en activeert geen live abonnement."));
     else message.hidden = true;
-    text("[data-checkout-company]",company.name||"Uw bedrijfsomgeving");
-    text("[data-checkout-identity]","Aangemeld als "+paymentContext.email);
+    text("[data-checkout-company]",() => company.name||_t("Uw bedrijfsomgeving"));
+    text("[data-checkout-identity]",() => _t("Aangemeld als ")+paymentContext.email);
     const planSelect = checkout.elements.planId;
-    plans.forEach(plan => { const option = document.createElement("option"); option.value = plan.id; option.textContent = plan.name + " · " + (plan.paymentType === "recurring" ? "per " : "één ") + (plan.interval === "year" ? "jaar" : "maand") + (plan.paymentType === "oneoff" ? " vooruit" : ""); planSelect.append(option); });
+    plans.forEach(plan => { const option = document.createElement("option"); option.value = plan.id; CWSUI.setText(option, () => planName(plan) + " · " + (plan.paymentType === "recurring" ? _t("per ") : _t("één ")) + (plan.interval === "year" ? _t("jaar") : _t("maand")) + (plan.paymentType === "oneoff" ? _t(" vooruit") : "")); planSelect.append(option); });
     const selected = resumeOrder ? plans[0].id : search.get("plan");
     if (plans.some(plan => plan.id === selected)) planSelect.value = selected;
     else if (selected) {
-      const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Kies uw pakket"; placeholder.disabled = true;
+      const placeholder = document.createElement("option"); placeholder.value = ""; CWSUI.setText(placeholder, () => _t("Kies uw pakket")); placeholder.disabled = true;
       planSelect.prepend(placeholder); planSelect.value = "";
-      if (selected) { const notice = $("[data-resume-notice]"); notice.hidden = false; notice.textContent = "Het eerder gekozen pakket is niet beschikbaar. Kies hieronder zelf een ander pakket voordat u verdergaat."; }
+      if (selected) { const notice = $("[data-resume-notice]"); notice.hidden = false; CWSUI.setText(notice, () => _t("Het eerder gekozen pakket is niet beschikbaar. Kies hieronder zelf een ander pakket voordat u verdergaat.")); }
     }
-    if(resumeOrder){planSelect.disabled=true;const notice=$("[data-resume-notice]");notice.hidden=false;notice.textContent="Bewaarde bestelling "+resumeOrder.id+". Pakket en factuurgegevens zijn hersteld. Een nieuwe betaalpoging blijft aan deze bestelling gekoppeld.";}
+    if(resumeOrder){planSelect.disabled=true;const notice=$("[data-resume-notice]");notice.hidden=false;CWSUI.setText(notice, () => _t("Bewaarde bestelling ")+resumeOrder.id+". Pakket en factuurgegevens zijn hersteld. Een nieuwe betaalpoging blijft aan deze bestelling gekoppeld.");}
     const planOptions=$("[data-plan-options]",checkout);
     plans.forEach(plan=>{
       const label=document.createElement("label");label.className="plan-option";
       const radio=document.createElement("input");radio.type="radio";radio.name="planChoice";radio.value=plan.id;radio.checked=plan.id===planSelect.value;radio.required=true;radio.disabled=Boolean(resumeOrder);
       const copy=document.createElement("span");copy.className="plan-option-copy";
-      const title=document.createElement("strong");title.textContent=plan.interval==="year"?"Per jaar":"Per maand";
-      const price=document.createElement("span");price.className="plan-option-price";price.textContent=money(plan.amountCents,plan.currency);
-      const description=document.createElement("small");description.textContent="Excl. btw · "+(plan.paymentType==="recurring"?"automatische verlenging":"eenmalig vooruit");
+      const title=document.createElement("strong");CWSUI.setText(title, () => plan.interval==="year"?_t("Per jaar"):_t("Per maand"));
+      const price=document.createElement("span");price.className="plan-option-price";CWSUI.setText(price, () => money(plan.amountCents,plan.currency));
+      const description=document.createElement("small");CWSUI.setText(description, () => _t("Excl. btw · ")+(plan.paymentType==="recurring"?_t("automatische verlenging"):_t("eenmalig vooruit")));
       copy.append(title,price,description);label.append(radio,copy);
       const monthly=plans.find(item=>item.interval==="month"&&item.paymentType===plan.paymentType&&item.currency===plan.currency&&item.seatLimit===plan.seatLimit&&JSON.stringify(item.moduleIds)===JSON.stringify(plan.moduleIds));
-      if(plan.interval==="year"&&monthly&&monthly.amountCents*12>plan.amountCents){const saving=document.createElement("span");saving.className="plan-saving";saving.textContent="Bespaar "+money(monthly.amountCents*12-plan.amountCents,plan.currency)+" per jaar";copy.append(saving);}
+      if(plan.interval==="year"&&monthly&&monthly.amountCents*12>plan.amountCents){const saving=document.createElement("span");saving.className="plan-saving";CWSUI.setText(saving, () => _t("Bespaar ")+money(monthly.amountCents*12-plan.amountCents,plan.currency)+_t(" per jaar"));copy.append(saving);}
       radio.addEventListener("change",()=>{if(radio.checked&&!paymentBlocked&&!checkoutBusy){planSelect.value=radio.value;void updatePlan();}});
       planOptions.append(label);
     });
@@ -765,7 +792,7 @@
     const billing={name:company.name||"",email:settings.invoiceEmail||settings.billingEmail||company.contactEmail||companies.user?.email||"",addressLine:settings.address||"",postalCode:settings.postalCode||"",city:settings.city||"",country:settings.country||"NL",vatId:settings.vatNumber||settings.vatId||"",registrationId:settings.registrationNumber||settings.registrationId||"",...(profile?.billing||{}),...(resumeOrder?.billing||{})};
     ["name","email","addressLine","postalCode","city","country","vatId","registrationId"].forEach(key=>{
       const control=checkout.elements["billing-"+key];if(!control)return;
-      if(key==="country"&&billing[key]&&!Array.from(control.options).some(option=>option.value===billing[key])){const option=document.createElement("option");option.value=billing[key];option.textContent=billing[key]+" · offerte aanvragen";option.disabled=true;control.append(option);}
+      if(key==="country"&&billing[key]&&!Array.from(control.options).some(option=>option.value===billing[key])){const option=document.createElement("option");option.value=billing[key];CWSUI.setText(option, () => billing[key]+_t(" · offerte aanvragen"));option.disabled=true;control.append(option);}
       control.value=String(billing[key]||"");
     });
     const submit = $("button[type=submit]", checkout), recurringConsent = $("[data-recurring-consent]");
@@ -791,50 +818,53 @@
       const root=$("[data-checkout-review]");root.replaceChildren();
       const modules=Array.isArray(plan.moduleIds)?(plan.moduleIds.includes("*")?19:plan.moduleIds.length):null;
       const entries=[
-        ["Bedrijf en factuurgegevens",b.name,[b.addressLine,[b.postalCode,b.city].filter(Boolean).join(" "),b.country,b.email,b.vatId?"Btw-nummer: "+b.vatId:"",b.registrationId?"KvK- of ondernemingsnummer: "+b.registrationId:""].filter(Boolean).join("\n")],
-        ["Uw pakket",plan.name,[(modules?modules+" modules":""),(Number.isInteger(plan.seatLimit)?"Maximaal "+plan.seatLimit+" accounts per bedrijfsomgeving":"")].filter(Boolean).join(" · ")],
-        ["Periode en betaling",plan.interval==="year"?"Twaalf maanden toegang":"Eén maand toegang",plan.paymentType==="recurring"?"Automatische vervolgbetaling van "+money(planTotal(plan),plan.currency)+" inclusief btw ("+money(plan.amountCents,plan.currency)+" exclusief btw) per "+(plan.interval==="year"?"jaar":"maand")+". Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode.":"Eenmalig vooruitbetalen. Er volgt geen automatische verlenging."],
+        [_t("Bedrijf en factuurgegevens"),b.name,[b.addressLine,[b.postalCode,b.city].filter(Boolean).join(" "),b.country,b.email,b.vatId?_t("Btw-nummer: ")+b.vatId:"",b.registrationId?_t("KvK- of ondernemingsnummer: ")+b.registrationId:""].filter(Boolean).join("\n")],
+        [_t("Uw pakket"),planName(plan),[(modules?modules+_t(" modules"):""),(Number.isInteger(plan.seatLimit)?_t("Maximaal ")+plan.seatLimit+_t(" accounts per bedrijfsomgeving"):"")].filter(Boolean).join(" · ")],
+        [_t("Periode en betaling"),plan.interval==="year"?_t("Twaalf maanden toegang"):_t("Eén maand toegang"),plan.paymentType==="recurring"?_t("Automatische vervolgbetaling van ")+money(planTotal(plan),plan.currency)+_t(" inclusief btw (")+money(plan.amountCents,plan.currency)+_t(" exclusief btw) per ")+(plan.interval==="year"?_t("jaar"):_t("maand"))+_t(". Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode."):_t("Eenmalig vooruitbetalen. Er volgt geen automatische verlenging.")],
       ];
-      entries.forEach(([label,title,copy])=>{const block=document.createElement("div");block.className="review-block";const key=document.createElement("span");key.className="review-label";key.textContent=label;const h=document.createElement("h3");h.textContent=title;const p=document.createElement("p");p.textContent=copy;block.append(key,h,p);root.append(block);});
+      entries.forEach(([label,title,copy])=>{const block=document.createElement("div");block.className="review-block";const key=document.createElement("span");key.className="review-label";CWSUI.setText(key, () => label);const h=document.createElement("h3");CWSUI.setText(h, () => title);const p=document.createElement("p");CWSUI.setText(p, () => copy);block.append(key,h,p);root.append(block);});
     }
     $$("[data-checkout-next]",checkout).forEach(button=>button.addEventListener("click",()=>{
       const step=Number(button.dataset.checkoutNext);if(paymentBlocked||checkoutBusy||!stageValid(step))return;
       review();changeStage(step+1);
     }));
     $$("[data-checkout-back]",checkout).forEach(button=>button.addEventListener("click",()=>changeStage(Number(button.dataset.checkoutBack))));
-    async function updatePlan() {
+    async function updatePlan(options = {}) {
       if (paymentBlocked || checkoutBusy) return;
+      const previousMethod = checkout.elements.method?.value;
       const sequence = ++methodRequest, plan = planNow();
       methodsReady = false; submit.disabled = true;
       const methodsContainer = $("[data-payment-methods]");methodsContainer.replaceChildren();
-      text("[data-payment-help]", "Beschikbare betaalmethoden worden opgehaald…");
+      text("[data-payment-help]", () => _t("Beschikbare betaalmethoden worden opgehaald…"));
       const summaryMethods=$("[data-summary-methods]");summaryMethods?.replaceChildren();
       const explainer=$("[data-payment-explainer]");if(explainer)explainer.hidden=true;
       $$("input[name=planChoice]",checkout).forEach(radio=>radio.checked=radio.value===planSelect.value);
-      if (!plan) { text("[data-payment-help]", "Kies eerst uw pakket bij de factuurgegevens."); return; }
+      if (!plan) { text("[data-payment-help]", () => _t("Kies eerst uw pakket bij de factuurgegevens.")); return; }
       const total = planTotal(plan);
-      const period = plan.interval === "year" ? "jaar" : "maand";
-      text("[data-summary-includes]",[(Number.isInteger(plan.seatLimit)?"Tot "+plan.seatLimit+" accounts per bedrijfsomgeving":""),(plan.moduleIds?.includes("*")?"Alle 19 modules":"Projectplanning en capaciteit")].filter(Boolean).join(" · "));
-      text("[data-summary-plan]", plan.name);text("[data-summary-period]", (plan.paymentType === "recurring" ? "Per " : "Eén ") + period);
-      text("[data-summary-net]", money(plan.amountCents, plan.currency));text("[data-summary-tax]", money(total - plan.amountCents, plan.currency));text("[data-summary-total]", money(total, plan.currency));text("[data-payment-total]", money(total, plan.currency));
+      const period = plan.interval === "year" ? _t("jaar") : _t("maand");
+      text("[data-summary-includes]",() => [(Number.isInteger(plan.seatLimit)?_t("Tot ")+plan.seatLimit+_t(" accounts per bedrijfsomgeving"):""),(plan.moduleIds?.includes("*")?_t("Alle 19 modules"):_t("Projectplanning en capaciteit"))].filter(Boolean).join(" · "));
+      text("[data-summary-plan]", () => planName(plan));text("[data-summary-period]", () => (plan.paymentType === "recurring" ? _t("Per ") : _t("Eén ")) + period);
+      text("[data-summary-net]", () => money(plan.amountCents, plan.currency));text("[data-summary-tax]", () => money(total - plan.amountCents, plan.currency));text("[data-summary-total]", () => money(total, plan.currency));text("[data-payment-total]", () => money(total, plan.currency));
       recurringConsent.hidden = plan.paymentType !== "recurring";
       checkout.elements.acceptRecurring.required = plan.paymentType === "recurring";
-      checkout.elements.acceptRecurring.checked = false;checkout.elements.acceptTerms.checked=false;
-      if(checkout.elements.acceptBusiness)checkout.elements.acceptBusiness.checked=false;
-      text("[data-recurring-text]", "Ik geef toestemming om " + money(total, plan.currency) + " inclusief btw (" + money(plan.amountCents, plan.currency) + " exclusief btw) per " + period + " automatisch te betalen voor dit abonnement.");
-      text("[data-summary-note]", plan.paymentType === "recurring" ? "Uw abonnement wordt automatisch per " + period + " verlengd. Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode." : "U betaalt eenmalig voor één " + period + ". Er volgt geen automatische verlenging.");
+      if(!options.languageOnly){
+        checkout.elements.acceptRecurring.checked = false;checkout.elements.acceptTerms.checked=false;
+        if(checkout.elements.acceptBusiness)checkout.elements.acceptBusiness.checked=false;
+      }
+      text("[data-recurring-text]", () => L.text`Ik geef toestemming om ${money(total, plan.currency)} inclusief btw (${money(plan.amountCents, plan.currency)} exclusief btw) per ${period} automatisch te betalen voor dit abonnement.`);
+      text("[data-summary-note]", () => plan.paymentType === "recurring" ? L.text`Uw abonnement wordt automatisch per ${period} verlengd. Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode.` : L.text`U betaalt eenmalig voor één ${period}. Er volgt geen automatische verlenging.`);
       const country = checkout.elements["billing-country"];
-      country.setCustomValidity(country.value === "NL" ? "" : "Online afsluiten is beschikbaar voor Nederlandse factuuradressen. Vraag voor uw buitenlandse factuuradres een offerte aan via de contactpagina.");
+      country.setCustomValidity(country.value === "NL" ? "" : _t("Online afsluiten is beschikbaar voor Nederlandse factuuradressen. Vraag voor uw buitenlandse factuuradres een offerte aan via de contactpagina."));
       if (country.value !== "NL") {
-        text("[data-payment-help]", "Vraag een offerte aan voor uw buitenlandse factuuradres via de contactpagina.");
+        text("[data-payment-help]", () => _t("Vraag een offerte aan voor uw buitenlandse factuuradres via de contactpagina."));
         return;
       }
       try {
         const result = await paymentApi("/api/billing/methods?planId=" + encodeURIComponent(plan.id) + "&country=" + encodeURIComponent(checkout.elements["billing-country"].value));
         if (sequence !== methodRequest) return;
         const methods = Array.isArray(result.methods) ? result.methods.filter(item => /^[a-z][a-z0-9_]{0,40}$/.test(item.id)) : [];
-        if (!result.available || !methods.length) {text("[data-payment-help]", "Er is voor deze keuze momenteel geen betaalmethode beschikbaar.");return;}
-        const methodNames={ideal:"iDEAL | Wero",directdebit:"SEPA-incasso",creditcard:"Betaalkaart",paypal:"PayPal",wero:"Wero"};
+        if (!result.available || !methods.length) {text("[data-payment-help]", () => _t("Er is voor deze keuze momenteel geen betaalmethode beschikbaar."));return;}
+        const methodNames={ideal:_t("iDEAL | Wero"),directdebit:_t("SEPA-incasso"),creditcard:_t("Betaalkaart"),paypal:_t("PayPal"),wero:_t("Wero")};
         const localLogos=new Set(["ideal","directdebit","creditcard","paypal","wero"]);
         const methodLogo=(id,name)=>{const image=document.createElement("img");image.className="payment-logo";image.src="/assets/website/payments/"+id+".svg";image.alt=name;image.width=64;image.height=40;image.addEventListener("error",()=>image.hidden=true,{once:true});return image;};
         function explainSelectedMethod(){
@@ -843,25 +873,32 @@
           // SEPA direct debit is activated for this amount and merchant.
           const sepa=plan.paymentType==="recurring"&&chosen&&(chosen.recurringMethod==="directdebit"||chosen.id==="ideal");
           if(explainer)explainer.hidden=!sepa;
-          if(sepa)text("[data-renewal-explanation]","U betaalt nu "+money(total,plan.currency)+" via iDEAL | Wero. Na uw toestemming wordt hetzelfde bedrag per "+period+" automatisch geïncasseerd. Opzeggen kan via Bedrijfsbeheer vóór de volgende verlenging.");
+          if(sepa)text("[data-renewal-explanation]",() => _t("U betaalt nu ")+money(total,plan.currency)+_t(" via iDEAL | Wero. Na uw toestemming wordt hetzelfde bedrag per ")+period+_t(" automatisch geïncasseerd. Opzeggen kan via Bedrijfsbeheer vóór de volgende verlenging."));
         }
         methods.forEach((method,index)=>{
           const label=document.createElement("label");label.className="payment-option";
           const radio=document.createElement("input");radio.type="radio";radio.name="method";radio.value=method.id;radio.required=true;
-          radio.checked=resumeOrder?.method&&methods.some(m=>m.id===resumeOrder.method)?method.id===resumeOrder.method:index===0;
+          const preferred=options.languageOnly?previousMethod:resumeOrder?.method;
+          radio.checked=preferred&&methods.some(m=>m.id===preferred)?method.id===preferred:index===0;
           const copy=document.createElement("span");copy.className="payment-option-copy";
-          const name=document.createElement("strong");name.id="payment-method-name-"+method.id;name.textContent=methodNames[method.id]||method.name||method.id;copy.append(name);radio.setAttribute("aria-labelledby",name.id);
-          const detail=document.createElement("small");detail.id="payment-method-help-"+method.id;detail.textContent=method.id==="ideal"?"Eerste betaling via uw eigen bank":method.id==="creditcard"?"Betalen met uw betaalkaart":"Veilig bevestigen bij Mollie";copy.append(detail);radio.setAttribute("aria-describedby",detail.id);
+          const name=document.createElement("strong");name.id="payment-method-name-"+method.id;CWSUI.setText(name, () => methodNames[method.id]||method.name||method.id);copy.append(name);radio.setAttribute("aria-labelledby",name.id);
+          const detail=document.createElement("small");detail.id="payment-method-help-"+method.id;CWSUI.setText(detail, () => method.id==="ideal"?_t("Eerste betaling via uw eigen bank"):method.id==="creditcard"?_t("Betalen met uw betaalkaart"):_t("Veilig bevestigen bij Mollie"));copy.append(detail);radio.setAttribute("aria-describedby",detail.id);
           label.append(radio,copy);if(localLogos.has(method.id)){const logo=methodLogo(method.id,name.textContent);logo.alt="";label.append(logo);}methodsContainer.append(label);
           radio.addEventListener("change",explainSelectedMethod);
-          if(summaryMethods){const badge=document.createElement("span");badge.className="summary-method-badge";if(localLogos.has(method.id))badge.append(methodLogo(method.id,name.textContent));else badge.textContent=name.textContent;summaryMethods.append(badge);}
+          if(summaryMethods){const badge=document.createElement("span");badge.className="summary-method-badge";if(localLogos.has(method.id))badge.append(methodLogo(method.id,name.textContent));else CWSUI.setText(badge, () => name.textContent);summaryMethods.append(badge);}
         });
         explainSelectedMethod();
         methodsReady=true;submit.disabled=false;
-        text("[data-payment-help]",catalog.mode==="test"?"U doorloopt de testomgeving van de betaalprovider.":"U gaat voor de betaling verder via Mollie.");
-      }catch(error){if(sequence===methodRequest)text("[data-payment-help]",errorMessage(error));}
+        text("[data-payment-help]",() => catalog.mode==="test"?_t("U doorloopt de testomgeving van de betaalprovider."):_t("U gaat voor de betaling verder via Mollie."));
+      }catch(error){if(sequence===methodRequest)text("[data-payment-help]",() => errorMessage(error));}
     }
     planSelect.addEventListener("change",updatePlan);checkout.elements["billing-country"].addEventListener("change",updatePlan);
+    window.addEventListener("cws:languagechange",async()=>{
+      // Re-render only pricing and payment labels. Billing values, selected plan,
+      // consent checkboxes and the current step stay in the same form controls.
+      await updatePlan({languageOnly:true});
+      if(!paymentBlocked){review();CWSUI.apply();}
+    });
     await updatePlan();
     changeStage(0,false);
     checkout.addEventListener("submit",async event=>{
@@ -872,20 +909,21 @@
       if(!methodsReady||![0,1,2].every(stageValid))return;
       const plan=planNow();
       const payload={planId:plan.id,method:checkout.elements.method?.value,billing:billingValue(),acceptTerms:checkout.elements.acceptTerms.checked,acceptRecurring:checkout.elements.acceptRecurring.checked,termsVersion:catalog.termsVersion,...(resumeOrderId?{resumeOrderId}:{} )};
+      if(L.hasPreference()||L.get()!=="nl")payload.language=L.get();
       if(legal){payload.legalDigest=legal.sha256;payload.acceptBusiness=checkout.elements.acceptBusiness.checked;}
       const fingerprint=JSON.stringify(payload);
       if(fingerprint!==requestFingerprint){idempotencyKey=crypto.randomUUID();requestFingerprint=fingerprint;}
       payload.idempotencyKey=idempotencyKey;
       checkoutBusy=true;
       const controls=$$("input,select,textarea,button",checkout).map(control=>[control,control.disabled]);controls.forEach(([control])=>control.disabled=true);
-      showFormStatus(checkout,"Uw betaling wordt voorbereid. Een ogenblik…");
+      showFormStatus(checkout,_t("Uw betaling wordt voorbereid. Een ogenblik…"));
       try{
         const result=await paymentApi("/api/billing/checkout",{method:"POST",body:JSON.stringify(payload)});
-        if(result.checkoutUrl){const next=new URL(result.checkoutUrl);if(next.protocol!=="https:"||next.username||next.password)throw new Error("De betaalroute is niet beschikbaar.");location.assign(next.href);}
+        if(result.checkoutUrl){const next=new URL(result.checkoutUrl);if(next.protocol!=="https:"||next.username||next.password)throw new Error(_t("De betaalroute is niet beschikbaar."));location.assign(next.href);}
         else if(result.orderId){location.assign(paymentRoute("/betalen/status/",result.orderId,company.id));}
-        else throw new Error("Er is geen betaalroute ontvangen. Probeer het opnieuw.");
+        else throw new Error(_t("Er is geen betaalroute ontvangen. Probeer het opnieuw."));
       }catch(error){
-        if(!paymentBlocked)showFormStatus(checkout,error.code==="ORDER_PRICE_CHANGED"?"De pakketafspraken zijn gewijzigd sinds deze bestelling. Er is geen nieuwe betaling gestart. Laat de bestelling door de beheerder beoordelen.":errorMessage(error),"error");
+        if(!paymentBlocked)showFormStatus(checkout,error.code==="ORDER_PRICE_CHANGED"?_t("De pakketafspraken zijn gewijzigd sinds deze bestelling. Er is geen nieuwe betaling gestart. Laat de bestelling door de beheerder beoordelen."):errorMessage(error),"error");
       }finally{
         checkoutBusy=false;if(!paymentBlocked)controls.forEach(([control,disabled])=>control.disabled=disabled);
       }
@@ -900,37 +938,37 @@
     const primary = $("[data-status-primary]");
     const refreshButton = $("[data-status-refresh]");
     if (appOrigin !== location.origin) {
-      text("[data-status-title]", "Bekijk de status in uw bedrijfsomgeving");
-      text("[data-status-copy]", "Open de beveiligde omgeving om de betaling bij uw bedrijf te bekijken.");
-      primary.href = appLink("/betalen/status/" + location.search); primary.textContent = "Open de betaalstatus";
-      refreshButton.hidden = true; text("[data-status-note]", "Uw inlogsessie bepaalt welke bedrijfsgegevens u mag bekijken."); return;
+      text("[data-status-title]", () => _t("Bekijk de status in uw bedrijfsomgeving"));
+      text("[data-status-copy]", () => _t("Open de beveiligde omgeving om de betaling bij uw bedrijf te bekijken."));
+      primary.href = appLink("/betalen/status/" + location.search); CWSUI.setText(primary, () => _t("Open de betaalstatus"));
+      refreshButton.hidden = true; text("[data-status-note]", () => _t("Uw inlogsessie bepaalt welke bedrijfsgegevens u mag bekijken.")); return;
     }
     if (!orderId || !/^[a-zA-Z0-9_-]{1,160}$/.test(orderId)) {
-      text("[data-status-title]", "Geen bestelling geselecteerd");
-      text("[data-status-copy]", "Open uw abonnementsoverzicht om de bijbehorende betaling te bekijken.");
-      refreshButton.hidden = true; text("[data-status-note]", "Een betaling wordt pas getoond nadat de bestelling is gecontroleerd."); return;
+      text("[data-status-title]", () => _t("Geen bestelling geselecteerd"));
+      text("[data-status-copy]", () => _t("Open uw abonnementsoverzicht om de bijbehorende betaling te bekijken."));
+      refreshButton.hidden = true; text("[data-status-note]", () => _t("Een betaling wordt pas getoond nadat de bestelling is gecontroleerd.")); return;
     }
     refreshButton.disabled = true;
     try {
       const companies = await api("/api/companies");
       if (expectedCompany && expectedCompany !== companies.selectedCompanyId) {
-        text("[data-status-title]", "Controleer de bedrijfsomgeving bij deze betaling");
-        text("[data-status-note]", "De betaalstatus wordt pas opgehaald na uw bedrijfskeuze.");
+        text("[data-status-title]", () => _t("Controleer de bedrijfsomgeving bij deze betaling"));
+        text("[data-status-note]", () => _t("De betaalstatus wordt pas opgehaald na uw bedrijfskeuze."));
         refreshButton.hidden = true;
         offerPaymentCompany(companies, expectedCompany, $("[data-status-copy]"), primary, paymentRoute("/betalen/status/",orderId,expectedCompany));
         return;
       }
       const company = (companies.companies || []).find(item => item.id === companies.selectedCompanyId);
       if (!company || !pinPaymentContext(companies)) {
-        if (!paymentBlocked) blockPaymentContext("Kies eerst de bedrijfsomgeving en het account waarvoor u de betaling wilt bekijken.");
+        if (!paymentBlocked) blockPaymentContext(_t("Kies eerst de bedrijfsomgeving en het account waarvoor u de betaling wilt bekijken."));
         return;
       }
     } catch (error) {
-      text("[data-status-title]", "De betaalstatus is nog niet beschikbaar");
-      text("[data-status-copy]", errorMessage(error));
-      text("[data-status-note]", "Open uw bedrijfsomgeving om de gebruiker en het bedrijf te controleren.");
+      text("[data-status-title]", () => _t("De betaalstatus is nog niet beschikbaar"));
+      text("[data-status-copy]", () => errorMessage(error));
+      text("[data-status-note]", () => _t("Open uw bedrijfsomgeving om de gebruiker en het bedrijf te controleren."));
       primary.href = appLink(paymentRoute("/betalen/status/",orderId,expectedCompany));
-      primary.textContent = error.status === 401 ? "Opnieuw inloggen en status bekijken" : "Opnieuw proberen";
+      CWSUI.setText(primary, () => error.status === 401 ? _t("Opnieuw inloggen en status bekijken") : _t("Opnieuw proberen"));
       refreshButton.hidden = true;
       return;
     }
@@ -951,7 +989,7 @@
       try {
         const result = await paymentApi("/api/billing/status?orderId=" + encodeURIComponent(orderId));
         const order = result.order;
-        if (!order) throw new Error("Deze bestelling is niet beschikbaar.");
+        if (!order) throw new Error(_t("Deze bestelling is niet beschikbaar."));
         const status = order.status;
         const fulfillment = order.fulfillmentStatus;
         const test = order.mode === "test";
@@ -976,86 +1014,86 @@
         setCheckoutProgress(currentAccess ? 3 : 2);
         panel.classList.remove("success","error");
         primary.href = appLink("/beheer/?tab=abonnement&orderId=" + encodeURIComponent(orderId));
-        primary.textContent = "Naar bedrijfsbeheer";
+        CWSUI.setText(primary, () => _t("Naar bedrijfsbeheer"));
         let keepPolling = false;
         // A provider payment remains paid after reversal. Entitlement state is
         // therefore authoritative before the general paid branch.
         if (fulfillment === "revoked") {
           panel.classList.add("error");
-          text("[data-status-title]", test ? "Testbetaling teruggedraaid" : "Toegang ingetrokken");
-          text("[data-status-copy]", test
-            ? "Deze testbetaling is terugbetaald of teruggeboekt. Dit heeft uw live abonnement en toegang niet gewijzigd."
-            : "De toegang die bij deze betaling hoort is ingetrokken na een terugbetaling of terugboeking. Controleer uw abonnementsoverzicht.");
-          text("[data-status-note]", test ? "Uw bestaande live toegang is door deze testbetaling niet gewijzigd." : "Neem contact op als u vragen heeft over deze wijziging.");
+          text("[data-status-title]", () => test ? _t("Testbetaling teruggedraaid") : _t("Toegang ingetrokken"));
+          text("[data-status-copy]", () => test
+            ? _t("Deze testbetaling is terugbetaald of teruggeboekt. Dit heeft uw live abonnement en toegang niet gewijzigd.")
+            : _t("De toegang die bij deze betaling hoort is ingetrokken na een terugbetaling of terugboeking. Controleer uw abonnementsoverzicht."));
+          text("[data-status-note]", () => test ? _t("Uw bestaande live toegang is door deze testbetaling niet gewijzigd.") : _t("Neem contact op als u vragen heeft over deze wijziging."));
         } else if (fulfillment === "review_required") {
           panel.classList.add("error");
-          text("[data-status-title]", status === "paid" ? "Betaling ontvangen, controle nodig" : "Controle van de betaling nodig");
-          text("[data-status-copy]", "De inrichting van dit pakket vraagt om controle door de platformbeheerder. Het pakket is nog niet volledig verwerkt.");
-          text("[data-status-note]", "Start geen nieuwe betaling voor deze bestelling. Open het abonnementsoverzicht of neem contact op.");
+          text("[data-status-title]", () => status === "paid" ? _t("Betaling ontvangen, controle nodig") : _t("Controle van de betaling nodig"));
+          text("[data-status-copy]", () => _t("De inrichting van dit pakket vraagt om controle door de platformbeheerder. Het pakket is nog niet volledig verwerkt."));
+          text("[data-status-note]", () => _t("Start geen nieuwe betaling voor deze bestelling. Open het abonnementsoverzicht of neem contact op."));
         } else if (["refunded","charged_back","chargeback"].includes(status)) {
           panel.classList.add("error");
-          text("[data-status-title]", "De betaalstatus is gewijzigd");
-          text("[data-status-copy]", "Deze betaling is terugbetaald of teruggeboekt. Bekijk uw abonnementsoverzicht voor de bijbehorende toegang.");
-          text("[data-status-note]", "Neem contact op als u vragen heeft over deze wijziging.");
+          text("[data-status-title]", () => _t("De betaalstatus is gewijzigd"));
+          text("[data-status-copy]", () => _t("Deze betaling is terugbetaald of teruggeboekt. Bekijk uw abonnementsoverzicht voor de bijbehorende toegang."));
+          text("[data-status-note]", () => _t("Neem contact op als u vragen heeft over deze wijziging."));
         } else if (status === "paid") {
           panel.classList.add("success");
-          text("[data-status-title]", test ? "Testbetaling ontvangen" : renewalPending && currentAccess ? "Betaling ontvangen, verlenging in behandeling" : successful || renewalPending ? "Betaling ontvangen" : "Betaling ontvangen, activering loopt");
-          text("[data-status-copy]", test
-            ? "De betaalroute is in testmodus doorlopen. Hiermee is geen live abonnement geactiveerd."
+          text("[data-status-title]", () => test ? _t("Testbetaling ontvangen") : renewalPending && currentAccess ? _t("Betaling ontvangen, verlenging in behandeling") : successful || renewalPending ? _t("Betaling ontvangen") : _t("Betaling ontvangen, activering loopt"));
+          text("[data-status-copy]", () => test
+            ? _t("De betaalroute is in testmodus doorlopen. Hiermee is geen live abonnement geactiveerd.")
             : successful || renewalPending
               ? !accessChecked
-                ? "De betaling is verwerkt. De actuele toegang tot uw planning kon nog niet worden gecontroleerd. Controleer de status opnieuw."
+                ? _t("De betaling is verwerkt. De actuele toegang tot uw planning kon nog niet worden gecontroleerd. Controleer de status opnieuw.")
                 : !currentAccess
-                  ? "De betaling is verwerkt. Uw bedrijfsomgeving heeft op dit moment geen actieve toegang tot de planning. Bekijk uw abonnement voor de actuele status en toegangsperiode."
+                  ? _t("De betaling is verwerkt. Uw bedrijfsomgeving heeft op dit moment geen actieve toegang tot de planning. Bekijk uw abonnement voor de actuele status en toegangsperiode.")
                   : renewalPending
-                    ? "Uw betaalde periode is actief. De automatische verlenging wordt nog ingesteld."
-                    : "De betaling is gecontroleerd en verwerkt. U kunt verder in uw bedrijfsomgeving."
-              : "De betaling is gecontroleerd. De bijbehorende bedrijfsomgeving of abonnementswijziging wordt verwerkt.");
-          text("[data-status-note]", test
-            ? "Uw bestaande live toegang is door deze testbetaling niet gewijzigd."
+                    ? _t("Uw betaalde periode is actief. De automatische verlenging wordt nog ingesteld.")
+                    : _t("De betaling is gecontroleerd en verwerkt. U kunt verder in uw bedrijfsomgeving.")
+              : _t("De betaling is gecontroleerd. De bijbehorende bedrijfsomgeving of abonnementswijziging wordt verwerkt."));
+          text("[data-status-note]", () => test
+            ? _t("Uw bestaande live toegang is door deze testbetaling niet gewijzigd.")
             : renewalPending && currentAccess
-              ? "U hoeft voor de betaalde periode niet opnieuw te betalen. Controleer later of de automatische verlenging is ingesteld."
-              : "U hoeft voor deze bestelling niet opnieuw te betalen.");
+              ? _t("U hoeft voor de betaalde periode niet opnieuw te betalen. Controleer later of de automatische verlenging is ingesteld.")
+              : _t("U hoeft voor deze bestelling niet opnieuw te betalen."));
           if (currentAccess && (fulfillment === "fulfilled" || renewalPending)) {
-            primary.href = appLink("/app/"); primary.textContent = "Open mijn planning";
+            primary.href = appLink("/app/"); CWSUI.setText(primary, () => _t("Open mijn planning"));
           }
           keepPolling = !test && (!successful && (!renewalPending || currentAccess));
         } else if (["failed","canceled","cancelled","expired"].includes(status)) {
           panel.classList.add("error");
-          text("[data-status-title]", status === "expired" ? "De betaaltermijn is verlopen" : status === "failed" ? "De betaling is niet gelukt" : "De betaling is geannuleerd");
-          text("[data-status-copy]", "Er is voor deze bestelling geen geslaagde betaling bevestigd. Controleer uw abonnement voordat u opnieuw begint.");
-          text("[data-status-note]", "Heeft uw bank wel een afschrijving getoond? Controleer de status opnieuw of neem contact op.");
-          if (result.canRetry) { primary.href = paymentRoute("/betalen/",orderId,paymentContext.companyId); primary.textContent = "Bestelling hervatten"; }
+          text("[data-status-title]", () => status === "expired" ? _t("De betaaltermijn is verlopen") : status === "failed" ? _t("De betaling is niet gelukt") : _t("De betaling is geannuleerd"));
+          text("[data-status-copy]", () => _t("Er is voor deze bestelling geen geslaagde betaling bevestigd. Controleer uw abonnement voordat u opnieuw begint."));
+          text("[data-status-note]", () => _t("Heeft uw bank wel een afschrijving getoond? Controleer de status opnieuw of neem contact op."));
+          if (result.canRetry) { primary.href = paymentRoute("/betalen/",orderId,paymentContext.companyId); CWSUI.setText(primary, () => _t("Bestelling hervatten")); }
         } else {
-          text("[data-status-title]", "De betaling is nog in behandeling");
-          text("[data-status-copy]", "Er is nog geen definitieve betaalbevestiging. Deze pagina controleert de status opnieuw.");
-          text("[data-status-note]", "U hoeft niet opnieuw te betalen terwijl de status nog wordt gecontroleerd.");
+          text("[data-status-title]", () => _t("De betaling is nog in behandeling"));
+          text("[data-status-copy]", () => _t("Er is nog geen definitieve betaalbevestiging. Deze pagina controleert de status opnieuw."));
+          text("[data-status-note]", () => _t("U hoeft niet opnieuw te betalen terwijl de status nog wordt gecontroleerd."));
           keepPolling = true;
         }
         const details = $("[data-status-details]"); details.replaceChildren(); details.hidden = false;
-        [["Pakket",order.planName || "CWS Planning"],["Totaal",money(order.totalCents,order.currency)],["Bestelling",order.id]].forEach(([label,value]) => {
+        [[_t("Pakket"),planName({name:order.planName}) || _t("CWS Planning")],[_t("Totaal"),money(order.totalCents,order.currency)],[_t("Bestelling"),order.id]].forEach(([label,value]) => {
           const row = document.createElement("div"); row.className = "summary-row";
-          const key = document.createElement("span"); key.textContent = label;
-          const val = document.createElement("strong"); val.textContent = String(value); row.append(key,val); details.append(row);
+          const key = document.createElement("span"); CWSUI.setText(key, () => label);
+          const val = document.createElement("strong"); CWSUI.setText(val, () => String(value)); row.append(key,val); details.append(row);
         });
         if (result.refreshError) {
           const detail = typeof result.refreshError === "string" ? result.refreshError : result.refreshError.message;
-          warning.textContent = "De actuele controle bij de betaalprovider is niet afgerond. Hieronder staat de laatst opgeslagen status."
+          CWSUI.setText(warning, () => _t("De actuele controle bij de betaalprovider is niet afgerond. Hieronder staat de laatst opgeslagen status.")
             + (typeof detail === "string" && detail.trim() ? " " + detail.trim() : "")
-            + " Controleer de status later opnieuw.";
+            + _t(" Controleer de status later opnieuw."));
           warning.hidden = false;
           keepPolling = false;
         }
         if (keepPolling && ++polls < 36) timer = setTimeout(refresh, 5000);
-        if (keepPolling && polls >= 36) text("[data-status-note]", renewalPending && currentAccess
-          ? "De automatische verlenging is nog in behandeling. Uw betaalde periode blijft actief. Controleer later opnieuw."
-          : "De verwerking duurt langer. U kunt later terugkomen of zelf opnieuw controleren.");
+        if (keepPolling && polls >= 36) text("[data-status-note]", () => renewalPending && currentAccess
+          ? _t("De automatische verlenging is nog in behandeling. Uw betaalde periode blijft actief. Controleer later opnieuw.")
+          : _t("De verwerking duurt langer. U kunt later terugkomen of zelf opnieuw controleren."));
       } catch (error) {
         if (!paymentBlocked) {
           panel.classList.remove("success","error");
-          text("[data-status-title]", "De betaalstatus is nog niet beschikbaar");
-          text("[data-status-copy]", errorMessage(error));
-          text("[data-status-note]", "Een fout bij het ophalen van de status is geen bewijs dat een betaling is mislukt.");
+          text("[data-status-title]", () => _t("De betaalstatus is nog niet beschikbaar"));
+          text("[data-status-copy]", () => errorMessage(error));
+          text("[data-status-note]", () => _t("Een fout bij het ophalen van de status is geen bewijs dat een betaling is mislukt."));
         }
       } finally { busy = false; refreshButton.disabled = paymentBlocked; }
     }

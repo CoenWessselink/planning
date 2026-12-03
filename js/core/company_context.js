@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* Company context is pinned to this tab, independently of the shared session cookie. */
 (() => {
   "use strict";
@@ -26,8 +27,8 @@
       body: JSON.stringify({action: 'end'}),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Beëindigen is niet gelukt.');
-    location.href = '/beheer/?tab=platform';
+    if (!response.ok) throw new Error(data.error || CWSL.t('Beëindigen is niet gelukt.'));
+    location.href = CWSL.url('/beheer/?tab=platform');
   }
 
   function block(message, code = '') {
@@ -41,7 +42,7 @@
     overlay.setAttribute("role", "alertdialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-labelledby", "company-blocked-title");
-    overlay.innerHTML = `<section><img class="cws-brand-mark" src="/assets/website/cws-logo.svg" width="40" height="40" alt="CWS"><h2 id="company-blocked-title">Controleer je bedrijfsomgeving</h2><p>${escape(message)}</p><p>Eventuele wijzigingen in dit tabblad blijven bewaard bij het oorspronkelijke bedrijf.</p><div class="company-blocked-actions"><button type="button" data-action="download">Wijzigingen downloaden</button><button type="button" data-action="reload">Opnieuw openen</button><a href="/beheer/?tab=bedrijven">Bedrijf kiezen</a></div></section>`;
+    overlay.innerHTML = CWSL.html`<section><img class="cws-brand-mark" src="/assets/website/cws-logo.svg" width="40" height="40" alt="CWS"><h2 id="company-blocked-title">Controleer je bedrijfsomgeving</h2><p>${escape(message)}</p><p>Eventuele wijzigingen in dit tabblad blijven bewaard bij het oorspronkelijke bedrijf.</p><div class="company-blocked-actions"><button type="button" data-action="download">Wijzigingen downloaden</button><button type="button" data-action="reload">Opnieuw openen</button><a href="${CWSL.url("/beheer/?tab=bedrijven")}">Bedrijf kiezen</a></div></section>`;
     overlay
       .querySelector('[data-action="download"]')
       .addEventListener("click", () => window.CWS?.downloadConflictBackup?.());
@@ -50,7 +51,7 @@
       .addEventListener("click", () => location.reload());
     if (context?.supportSession || ['SUPPORT_SESSION_EXPIRED', 'SUPPORT_SESSION_INVALID'].includes(code)) {
       const end = document.createElement('button');
-      end.type = 'button'; end.textContent = 'Supportsessie beëindigen';
+      end.type = 'button'; end.textContent = CWSL.t('Supportsessie beëindigen');
       end.addEventListener('click', async () => {
         end.disabled = true;
         try { await endSupportSession(); }
@@ -165,18 +166,18 @@
       if (!response.ok) {
         if (['SUPPORT_SESSION_EXPIRED', 'SUPPORT_SESSION_INVALID'].includes(payload.code)) block(payload.error, payload.code);
         throw new Error(
-          payload.error || "De bedrijfsomgeving kon niet worden gecontroleerd.",
+          payload.error || CWSL.t("De bedrijfsomgeving kon niet worden gecontroleerd."),
         );
       }
       const company = (payload.companies || []).find(
         (item) => item.id === payload.selectedCompanyId,
       );
       if (!company || (company.status !== "active" && !payload.supportSession)) {
-        location.replace("/beheer/?tab=bedrijven");
+        location.replace(CWSL.url("/beheer/?tab=bedrijven"));
         throw new Error(
           company
-            ? "Je bedrijf is nog niet actief. Open bedrijfsbeheer."
-            : "Kies eerst je bedrijfsomgeving.",
+            ? CWSL.t("Je bedrijf is nog niet actief. Open bedrijfsbeheer.")
+            : CWSL.t("Kies eerst je bedrijfsomgeving."),
         );
       }
       context = Object.freeze({
@@ -237,8 +238,8 @@
       const session=context.supportSession,banner=document.createElement('aside'),label=document.createElement('span'),end=document.createElement('button');
       banner.id='cwsSupportBanner';banner.setAttribute('role','status');
       banner.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:#fff2c9;color:#553b00;border-bottom:1px solid #d6b560;font:600 14px/1.5 Open Sans,Arial,sans-serif;position:relative;z-index:1100;flex-wrap:wrap';
-      label.textContent='Ondersteuning · Alleen lezen · '+companyName()+' · '+session.reason+' · Tot '+new Date(session.expiresAt).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
-      end.type='button';end.className='btn';end.textContent='Supportsessie beëindigen';
+      label.textContent=CWSL.t('Ondersteuning · Alleen lezen · ')+companyName()+' · '+session.reason+CWSL.t(' · Tot ')+new Date(session.expiresAt).toLocaleTimeString(CWSL.locale(),{hour:'2-digit',minute:'2-digit'});
+      end.type='button';end.className='btn';end.textContent=CWSL.t('Supportsessie beëindigen');
       end.addEventListener('click',async()=>{
         end.disabled=true;
         try{await endSupportSession();}
@@ -255,10 +256,10 @@
       button.className = "company-switch";
       button.type = "button";
       button.textContent = companyName();
-      button.title = "Bedrijfsbeheer en bedrijfskeuze";
+      button.title = CWSL.t("Bedrijfsbeheer en bedrijfskeuze");
       button.setAttribute(
         "aria-label",
-        `Bedrijf ${context.company.name}. Bedrijfsbeheer openen`,
+        CWSL.text`Bedrijf ${context.company.name}. Bedrijfsbeheer openen`,
       );
       button.addEventListener("click", async () => {
         button.disabled = true;
@@ -267,11 +268,11 @@
           if (
             window.CWS?.storageStatus?.unsynced &&
             !confirm(
-              "Er zijn nog niet opgeslagen wijzigingen. Deze blijven lokaal bewaard bij dit bedrijf. Bedrijfsbeheer openen?",
+              CWSL.t("Er zijn nog niet opgeslagen wijzigingen. Deze blijven lokaal bewaard bij dit bedrijf. Bedrijfsbeheer openen?"),
             )
           )
             return;
-          location.href = "/beheer/?tab=bedrijven";
+          location.href = CWSL.url("/beheer/?tab=bedrijven");
         } finally {
           button.disabled = false;
         }
@@ -281,8 +282,8 @@
     const footer = document.getElementById("appsFooter");
     if (footer) {
       const link = document.createElement("a");
-      link.href = "/beheer/";
-      link.textContent = "Bedrijfsbeheer";
+      link.href = CWSL.url("/beheer/");
+      link.textContent = CWSL.t("Bedrijfsbeheer");
       link.className = "company-management-link";
       footer.append(" · ", link);
     }

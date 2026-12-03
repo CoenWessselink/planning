@@ -1,9 +1,15 @@
 // Server-only invitation delivery. Provider acceptance is not proof of inbox delivery.
 // Cloudflare REST uses address/name objects, unlike the Workers email binding.
+import { language } from './_navigation.js';
 const EMAIL_PATTERN = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
 const ACCOUNT_PATTERN = /^[a-f0-9]{32}$/i;
 const failed = () => ({ status: 'failed', id: null });
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
+const invitationCopy = Object.freeze({
+  nl: {subject:name=>`Uitnodiging voor ${name} in CWS Planning`,intro:name=>`U bent uitgenodigd voor ${name}.`,open:'Uitnodiging openen',instructions:email=>`Log in met ${email}. De uitnodiging is zeven dagen geldig.`,link:url=>`Open ${url}.`},
+  de: {subject:name=>`Einladung zu ${name} in CWS Planning`,intro:name=>`Sie wurden zu ${name} eingeladen.`,open:'Einladung öffnen',instructions:email=>`Melden Sie sich mit ${email} an. Die Einladung ist sieben Tage gültig.`,link:url=>`Öffnen Sie ${url}.`},
+  en: {subject:name=>`Invitation to ${name} in CWS Planning`,intro:name=>`You have been invited to ${name}.`,open:'Open invitation',instructions:email=>`Sign in with ${email}. The invitation is valid for seven days.`,link:url=>`Open ${url}.`},
+});
 
 function sender(value) {
   const raw = String(value || '').trim();
@@ -39,14 +45,16 @@ export async function sendInvitationEmail(env, invite, company, url) {
   if (!EMAIL_PATTERN.test(recipient) || recipient.length > 254 || !/^[a-zA-Z0-9_-]{1,100}$/.test(String(invite.id || ''))) return failed();
   const name = String(company.name || '');
   const personalMessage = String(invite.personalMessage || '');
+  let linkLanguage;try{linkLanguage=new URL(url).searchParams.get('lang');}catch{}
+  const selectedLanguage=language(invite.language,language(linkLanguage)),copy=invitationCopy[selectedLanguage];
   const message = {
     from: config.provider === 'cloudflare'
       ? (config.from.name ? { address: config.from.address, name: config.from.name } : config.from.address)
       : config.from.raw,
     to: [recipient],
-    subject: `Uitnodiging voor ${name.replace(/[\r\n]/g, ' ')} in CWS Planning`,
-    text: `${personalMessage ? personalMessage + '\n\n' : ''}U bent uitgenodigd voor ${name}. Open ${url} en log in met ${recipient}. De uitnodiging is zeven dagen geldig.`,
-    html: `${personalMessage ? '<p>' + escapeHtml(personalMessage).replace(/\n/g, '<br>') + '</p>' : ''}<p>U bent uitgenodigd voor <strong>${escapeHtml(name)}</strong>.</p><p><a href="${escapeHtml(url)}">Uitnodiging openen</a></p><p>Log in met ${escapeHtml(recipient)}. De uitnodiging is zeven dagen geldig.</p>`,
+    subject: copy.subject(name.replace(/[\r\n]/g, ' ')),
+    text: `${personalMessage ? personalMessage + '\n\n' : ''}${copy.intro(name)} ${copy.link(url)} ${copy.instructions(recipient)}`,
+    html: `<div lang="${selectedLanguage}">${personalMessage ? '<p>' + escapeHtml(personalMessage).replace(/\n/g, '<br>') + '</p>' : ''}<p>${copy.intro('<strong>'+escapeHtml(name)+'</strong>')}</p><p><a href="${escapeHtml(url)}">${copy.open}</a></p><p>${copy.instructions(escapeHtml(recipient))}</p></div>`,
   };
   try {
     const response = await fetch(config.endpoint, {

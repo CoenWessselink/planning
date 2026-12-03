@@ -12,6 +12,10 @@ await mkdir(path.join(out,'assets'),{recursive:true});
 await cp(path.join(root,'assets/website'),path.join(out,'assets/website'),{recursive:true});
 await cp(path.join(root,'assets/fonts'),path.join(out,'assets/fonts'),{recursive:true});
 await cp(path.join(root,'assets/legal'),path.join(out,'assets/legal'),{recursive:true});
+// The public site needs only the shared presentation-language helper; keep all
+// application state, routing and company modules out of this deployment.
+await mkdir(path.join(out,'js/core'),{recursive:true});
+await cp(path.join(root,'js/core/locale.js'),path.join(out,'js/core/locale.js'));
 await cp(path.join(root,'_headers'),path.join(out,'_headers'));
 await writeFile(path.join(out,'_routes.json'),JSON.stringify({version:1,include:['/api/auth-methods','/api/billing/catalog','/api/billing/methods','/api/billing/webhook','/api/enquiries','/api/demo/request','/assets/website/product-demo.mp4'],exclude:[]},null,2)+'\n');
 const origin=process.env.CWS_APP_ORIGIN||process.env.CWS_APP_URL;

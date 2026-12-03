@@ -2,9 +2,11 @@
 <!doctype html>
 <html lang="nl">
 <head>
+<script src="/js/core/locale.js?v=20261203-languages"></script>
+<script src="/js/core/locale-catalog.js?v=20261203-languages"></script>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>CWS – Audit log</title>
+  <title data-cws-i18n-node="{&quot;0&quot;:&quot;CWS – Audit log&quot;}">CWS – Audit log</title>
   <link rel="stylesheet" href="../css/theme.css?v=20261202-r11a"/>
 <link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
 <link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r11a">
@@ -29,29 +31,29 @@
 <body class="r02-workflow">
 <div class="page audit-page">
   <div class="header">
-    <h1>Audit log</h1>
-    <button class="btn" id="refresh">Vernieuwen</button>
+    <h1 data-cws-i18n-node="{&quot;0&quot;:&quot;Audit log&quot;}">Audit log</h1>
+    <button class="btn" id="refresh" data-cws-i18n-node="{&quot;0&quot;:&quot;Vernieuwen&quot;}">Vernieuwen</button>
   </div>
-  <div class="audit-filters" aria-label="Auditfilters"><label>Zoek gebruiker, project of handeling<input class="input" id="auditQuery" type="search"></label><label>Vanaf<input class="input" id="auditFrom" type="date"></label><label>Tot en met<input class="input" id="auditTo" type="date"></label><label>Handeling<select class="input" id="auditAction"><option value="">Alle handelingen</option></select></label><button class="btn" id="auditFilter">Toepassen</button><button class="btn" id="auditExport">Export overzicht</button></div>
-  <p class="audit-source" id="auditSource" role="status">Auditlog laden…</p>
+  <div class="audit-filters" aria-label="Auditfilters" data-cws-i18n-aria-label="Auditfilters"><label data-cws-i18n-node="{&quot;0&quot;:&quot;Zoek gebruiker, project of handeling&quot;}">Zoek gebruiker, project of handeling<input class="input" id="auditQuery" type="search"></label><label data-cws-i18n-node="{&quot;0&quot;:&quot;Vanaf&quot;}">Vanaf<input class="input" id="auditFrom" type="date"></label><label data-cws-i18n-node="{&quot;0&quot;:&quot;Tot en met&quot;}">Tot en met<input class="input" id="auditTo" type="date"></label><label data-cws-i18n-node="{&quot;0&quot;:&quot;Handeling&quot;}">Handeling<select class="input" id="auditAction"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle handelingen&quot;}">Alle handelingen</option></select></label><button class="btn" id="auditFilter" data-cws-i18n-node="{&quot;0&quot;:&quot;Toepassen&quot;}">Toepassen</button><button class="btn" id="auditExport" data-cws-i18n-node="{&quot;0&quot;:&quot;Export overzicht&quot;}">Export overzicht</button></div>
+  <p class="audit-source" id="auditSource" role="status" data-cws-i18n-node="{&quot;0&quot;:&quot;Auditlog laden…&quot;}">Auditlog laden…</p>
   <div class="audit-table-wrap">
     <table class="audit-table">
       <colgroup><col style="width:16%"><col style="width:21%"><col style="width:10%"><col style="width:18%"><col style="width:35%"></colgroup>
       <thead>
         <tr>
-          <th>Tijd</th><th>Gebruiker</th><th>Rol</th><th>Actie</th><th>Details</th>
+          <th data-cws-i18n-node="{&quot;0&quot;:&quot;Tijd&quot;}">Tijd</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Gebruiker&quot;}">Gebruiker</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Rol&quot;}">Rol</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Actie&quot;}">Actie</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Details&quot;}">Details</th>
         </tr>
       </thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
-  <button class="btn" id="auditMore" hidden>Meer gebeurtenissen laden</button>
+  <button class="btn" id="auditMore" hidden data-cws-i18n-node="{&quot;0&quot;:&quot;Meer gebeurtenissen laden&quot;}">Meer gebeurtenissen laden</button>
   <section class="audit-details" id="auditDetail" aria-labelledby="auditDetailTitle" hidden>
-    <h2 id="auditDetailTitle">Details van de geselecteerde logregel</h2>
+    <h2 id="auditDetailTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Details van de geselecteerde logregel&quot;}">Details van de geselecteerde logregel</h2>
     <dl id="auditDetailFields"></dl>
     <div id="auditChanges" class="audit-diff-wrap"></div>
-    <button class="btn" id="auditOpenTarget" hidden>Open taak</button>
-    <pre class="audit-metadata" id="auditMetadata" tabindex="0" aria-label="Volledige oorspronkelijke metadata"></pre>
+    <button class="btn" id="auditOpenTarget" hidden data-cws-i18n-node="{&quot;0&quot;:&quot;Open taak&quot;}">Open taak</button>
+    <pre class="audit-metadata" id="auditMetadata" tabindex="0" aria-label="Volledige oorspronkelijke metadata" data-cws-i18n-aria-label="Volledige oorspronkelijke metadata"></pre>
   </section>
 </div>
 

@@ -1,41 +1,42 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 const CWS_Responsive = (() => {
   const icon = {
-    dashboard:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5v7.8c0 .9-.7 1.7-1.7 1.7H15v-6H9v6H4.7c-.9 0-1.7-.7-1.7-1.7v-7.8Z"/></svg>',
-    projecten:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v3H4V4Zm0 5h16v3H4V9Zm0 5h16v3H4v-3Zm0 5h16v1.5H4V19Z"/></svg>',
-    gantt:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12a2 2 0 1 1 0 4H4V7Zm5 6h11a2 2 0 1 1 0 4H9v-4Z"/></svg>',
-    capaciteit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4V4Zm2 2v3h3V6H6Zm5 0v3h3V6h-3Zm5 0v3h2V6h-2ZM6 11v3h3v-3H6Zm5 0v3h3v-3h-3Zm5 0v3h2v-3h-2ZM6 16v2h3v-2H6Zm5 0v2h3v-2h-3Zm5 0v2h2v-2h-2Z"/></svg>',
-    more:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14v2.5H5V7Zm0 4.75h14v2.5H5v-2.5ZM5 16.5h14V19H5v-2.5Z"/></svg>',
-    overview:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5V4Zm2 3v2h10V7H7Zm0 4v2h10v-2H7Zm0 4v2h6v-2H7Z"/></svg>',
-    board:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4V5Zm9 0h7v10h-7V5ZM4 13h7v6H4v-6Zm9 4h7v2h-7v-2Z"/></svg>',
-    reports:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V4h3v16H5Zm5 0V9h3v11h-3Zm5 0V6h3v14h-3Z"/></svg>',
-    importexport:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5h3l-8 8-8-8h3V4Zm-2 15h14v2H5v-2Z"/></svg>',
-    settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13.5c.1-.5.1-1 .1-1.5s0-1-.1-1.5l2-1.5-2-3.5-2.4 1a8 8 0 0 0-2.6-1.5L14 2h-4l-.4 2.5A8 8 0 0 0 7 6L4.6 5l-2 3.5 2 1.5A8 8 0 0 0 4.5 12c0 .5 0 1 .1 1.5l-2 1.5 2 3.5 2.4-1a8 8 0 0 0 2.6 1.5L10 22h4l.4-2.5A8 8 0 0 0 17 18l2.4 1 2-3.5-2-1.5ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z"/></svg>',
-    audit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6V3Zm2 4v2h8V7H8Zm0 4v2h8v-2H8Zm0 4v2h5v-2H8Z"/></svg>'
+    dashboard:CWSL.html('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5v7.8c0 .9-.7 1.7-1.7 1.7H15v-6H9v6H4.7c-.9 0-1.7-.7-1.7-1.7v-7.8Z"/></svg>'),
+    projecten:CWSL.html('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v3H4V4Zm0 5h16v3H4V9Zm0 5h16v3H4v-3Zm0 5h16v1.5H4V19Z"/></svg>'),
+    gantt:CWSL.html('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12a2 2 0 1 1 0 4H4V7Zm5 6h11a2 2 0 1 1 0 4H9v-4Z"/></svg>'),
+    capaciteit:CWSL.html('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4V4Zm2 2v3h3V6H6Zm5 0v3h3V6h-3Zm5 0v3h2V6h-2ZM6 11v3h3v-3H6Zm5 0v3h3v-3h-3Zm5 0v3h2v-3h-2ZM6 16v2h3v-2H6Zm5 0v2h3v-2h-3Zm5 0v2h2v-2h-2Z"/></svg>'),
+    more:CWSL.html('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14v2.5H5V7Zm0 4.75h14v2.5H5v-2.5ZM5 16.5h14V19H5v-2.5Z"/></svg>'),
+    overview:CWSL.html('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5V4Zm2 3v2h10V7H7Zm0 4v2h10v-2H7Zm0 4v2h6v-2H7Z"/></svg>'),
+    board:CWSL.html('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4V5Zm9 0h7v10h-7V5ZM4 13h7v6H4v-6Zm9 4h7v2h-7v-2Z"/></svg>'),
+    reports:CWSL.html('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V4h3v16H5Zm5 0V9h3v11h-3Zm5 0V6h3v14h-3Z"/></svg>'),
+    importexport:CWSL.html('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5h3l-8 8-8-8h3V4Zm-2 15h14v2H5v-2Z"/></svg>'),
+    settings:CWSL.html('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13.5c.1-.5.1-1 .1-1.5s0-1-.1-1.5l2-1.5-2-3.5-2.4 1a8 8 0 0 0-2.6-1.5L14 2h-4l-.4 2.5A8 8 0 0 0 7 6L4.6 5l-2 3.5 2 1.5A8 8 0 0 0 4.5 12c0 .5 0 1 .1 1.5l-2 1.5 2 3.5 2.4-1a8 8 0 0 0 2.6 1.5L10 22h4l.4-2.5A8 8 0 0 0 17 18l2.4 1 2-3.5-2-1.5ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z"/></svg>'),
+    audit:CWSL.html('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6V3Zm2 4v2h8V7H8Zm0 4v2h8v-2H8Zm0 4v2h5v-2H8Z"/></svg>')
   };
 
   const navItems = [
-    {id:"dashboard", label:"Dashboard", icon:icon.dashboard},
-    {id:"projecten", label:"Projecten", icon:icon.projecten},
-    {id:"gantt", label:"Gantt", icon:icon.gantt, primary:true},
-    {id:"capaciteit", label:"Capaciteit", icon:icon.capaciteit},
-    {id:"more", label:"Meer", icon:icon.more}
+    {id:"dashboard", label:CWSL.t("Dashboard"), icon:icon.dashboard},
+    {id:"projecten", label:CWSL.t("Projecten"), icon:icon.projecten},
+    {id:"gantt", label:CWSL.t("Gantt"), icon:icon.gantt, primary:true},
+    {id:"capaciteit", label:CWSL.t("Capaciteit"), icon:icon.capaciteit},
+    {id:"more", label:CWSL.t("Meer"), icon:icon.more}
   ];
   const moreItems = [
-    {id:"afdelingsplanning", label:"Afdelingsplanning", icon:icon.board},
-    {id:"werkvoorraad", label:"Werkvoorraad", icon:icon.reports},
-    {id:"resources", label:"Resources", icon:icon.settings},
-    {id:"conflicten", label:"Conflicten", icon:icon.audit},
-    {id:"mijnwerk", label:"Mijn werk", icon:icon.overview},
-    {id:"rollenrechten", label:"Rollen & rechten", icon:icon.settings},
-    {id:"projectoverzicht", label:"Projectoverzicht", icon:icon.overview},
-    {id:"projectplanning", label:"Projectplanning", icon:icon.board},
-    {id:"planbord", label:"Planbord", icon:icon.board},
-    {id:"transport", label:"Transportplanning", icon:icon.board},
-    {id:"rapporten", label:"Rapporten", icon:icon.reports},
-    {id:"importexport", label:"Import / Export", icon:icon.importexport},
-    {id:"instellingen", label:"Instellingen", icon:icon.settings},
-    {id:"audit", label:"Auditlog", icon:icon.audit},
-    {id:"preflight", label:"Self-test / Preflight", icon:icon.audit}
+    {id:"afdelingsplanning", label:CWSL.t("Afdelingsplanning"), icon:icon.board},
+    {id:"werkvoorraad", label:CWSL.t("Werkvoorraad"), icon:icon.reports},
+    {id:"resources", label:CWSL.t("Resources"), icon:icon.settings},
+    {id:"conflicten", label:CWSL.t("Conflicten"), icon:icon.audit},
+    {id:"mijnwerk", label:CWSL.t("Mijn werk"), icon:icon.overview},
+    {id:"rollenrechten", label:CWSL.t("Rollen & rechten"), icon:icon.settings},
+    {id:"projectoverzicht", label:CWSL.t("Projectoverzicht"), icon:icon.overview},
+    {id:"projectplanning", label:CWSL.t("Projectplanning"), icon:icon.board},
+    {id:"planbord", label:CWSL.t("Planbord"), icon:icon.board},
+    {id:"transport", label:CWSL.t("Transportplanning"), icon:icon.board},
+    {id:"rapporten", label:CWSL.t("Rapporten"), icon:icon.reports},
+    {id:"importexport", label:CWSL.t("Import / Export"), icon:icon.importexport},
+    {id:"instellingen", label:CWSL.t("Instellingen"), icon:icon.settings},
+    {id:"audit", label:CWSL.t("Auditlog"), icon:icon.audit},
+    {id:"preflight", label:CWSL.t("Self-test / Preflight"), icon:icon.audit}
   ];
   let moreBound = false;
 
@@ -60,10 +61,10 @@ const CWS_Responsive = (() => {
       nav=document.createElement("nav");
       nav.id="mobileBottomNav";
       nav.className="mobile-bottom-nav";
-      nav.setAttribute("aria-label","Mobiele snelnavigatie");
+      nav.setAttribute("aria-label",CWSL.t("Mobiele snelnavigatie"));
       document.body.appendChild(nav);
     }
-    nav.innerHTML = navItems.map(item => `<button type="button" class="${item.primary ? "mobile-nav-primary" : ""}" data-mobile-app="${item.id}" aria-label="${item.label}"><span class="nav-icon">${item.icon}</span><span class="nav-label">${item.label}</span></button>`).join("");
+    nav.innerHTML = navItems.map(item => CWSL.html`<button type="button" class="${item.primary ? "mobile-nav-primary" : ""}" data-mobile-app="${item.id}" aria-label="${item.label}"><span class="nav-icon">${item.icon}</span><span class="nav-label">${item.label}</span></button>`).join("");
     if(nav.dataset.cwsPremiumNavBound !== "true"){
       nav.dataset.cwsPremiumNavBound = "true";
       nav.addEventListener("click", event => {
@@ -98,7 +99,7 @@ const CWS_Responsive = (() => {
       sheet.id = "mobileMoreSheet";
       sheet.className = "mobile-more-sheet";
       sheet.setAttribute("aria-hidden", "true");
-      sheet.innerHTML = `
+      sheet.innerHTML = CWSL.html`
         <div class="mobile-more-panel" role="dialog" aria-modal="true" aria-labelledby="mobileMoreTitle">
           <div class="mobile-more-head">
             <div><b id="mobileMoreTitle">Meer modules</b><span>Alle bestaande CWS Planning onderdelen</span></div>
@@ -112,7 +113,7 @@ const CWS_Responsive = (() => {
     }
     const grid = sheet.querySelector(".mobile-more-grid");
     if(grid){
-      grid.innerHTML = moreItems.map(item => `<button type="button" data-more-app="${item.id}"><span class="more-icon">${item.icon}</span><b>${item.label}</b></button>`).join("");
+      grid.innerHTML = moreItems.map(item => CWSL.html`<button type="button" data-more-app="${item.id}"><span class="more-icon">${item.icon}</span><b>${item.label}</b></button>`).join("");
       grid.querySelectorAll("[data-more-app]").forEach(button => {
         button.addEventListener("click", () => {
           hideMobileMore();

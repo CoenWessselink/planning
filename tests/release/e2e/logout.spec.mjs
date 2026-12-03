@@ -48,6 +48,11 @@ test('Uitloggen stays by the account on desktop and mobile and navigates to the 
     expect(layout.bodyWidth).toBeLessThanOrEqual(width+1);expect(layout.hit).toBe(true);
     expect(layout.helpRight).toBeLessThanOrEqual(layout.x);
     if(layout.userVisible)expect(layout.userRight).toBeLessThanOrEqual(layout.x);
+    const language=page.locator('#appLanguage select');await expect(language).toBeVisible();
+    const languageBox=await language.boundingBox();
+    expect(languageBox.x).toBeGreaterThanOrEqual(0);expect(languageBox.x+languageBox.width).toBeLessThanOrEqual(layout.x);
+    expect(languageBox.y).toBeGreaterThanOrEqual(0);expect(languageBox.y+languageBox.height).toBeLessThanOrEqual(52);
+    expect(await language.evaluate(el=>{const box=el.getBoundingClientRect();return document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===el;})).toBe(true);
     if(width<=767)expect(layout.height).toBeGreaterThanOrEqual(40);
     if([1440,390].includes(width))await testInfo.attach('uitloggen-'+width,{body:await page.screenshot(),contentType:'image/png'});
   }

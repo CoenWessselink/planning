@@ -1,4 +1,6 @@
 <!doctype html><html lang="nl"><head>
+<script src="/js/core/locale.js?v=20261203-languages"></script>
+<script src="/js/core/locale-catalog.js?v=20261203-languages"></script>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261202-r11a"/><link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
 <link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r11a">
@@ -8,46 +10,46 @@
 <div class="panel">
   <div class="panel-head">
     <div class="panel-tools">
-      <button class="btn" onclick="UI.openAppsMenuSafe()">Apps Menu</button>
-      <span class="smallmuted">Rapporten</span>
+      <button class="btn" onclick="UI.openAppsMenuSafe()" data-cws-i18n-node="{&quot;0&quot;:&quot;Apps Menu&quot;}">Apps Menu</button>
+      <span class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Rapporten&quot;}">Rapporten</span>
     </div>
     <div class="panel-tools" data-testid="std-toolbar">
-      <button class="btn" id="filtersBtn">Filters</button>
-      <button class="btn" id="colsBtn">Kolommen</button>
-      <button class="btn" id="runBtn">Vernieuwen</button>
-      <button class="btn" id="exportBtn">Export CSV</button>
-      <button class="btn" id="printBtn">Print A3</button>
+      <button class="btn" id="filtersBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Filters&quot;}">Filters</button>
+      <button class="btn" id="colsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Kolommen&quot;}">Kolommen</button>
+      <button class="btn" id="runBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Vernieuwen&quot;}">Vernieuwen</button>
+      <button class="btn" id="exportBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Export CSV&quot;}">Export CSV</button>
+      <button class="btn" id="printBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Print A3&quot;}">Print A3</button>
     </div>
   </div>
 
   <div class="report-wrap">
     <!-- Left: templates -->
     <div class="rep-left">
-      <div class="listhead">Rapport templates</div>
+      <div class="listhead" data-cws-i18n-node="{&quot;0&quot;:&quot;Rapport templates&quot;}">Rapport templates</div>
       <div style="padding:10px 12px; border-bottom:1px solid var(--border);">
-        <input class="input" id="tSearch" placeholder="Zoeken template…" style="width:100%;" aria-label="Rapporttemplate zoeken">
+        <input class="input" id="tSearch" placeholder="Zoeken template…" style="width:100%;" aria-label="Rapporttemplate zoeken" data-cws-i18n-placeholder="Zoeken template…" data-cws-i18n-aria-label="Rapporttemplate zoeken">
       </div>
       <div id="templates"></div>
     </div>
 
     <!-- Right: filters + preview -->
     <div class="rep-right">
-      <div class="listhead" id="title">Rapport</div>
+      <div class="listhead" id="title" data-cws-i18n-node="{&quot;0&quot;:&quot;Rapport&quot;}">Rapport</div>
 
       <div id="filtersRow" style="padding:12px; border-bottom:1px solid var(--border); display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-        <select class="input" id="scenarioSel" style="min-width:180px;" aria-label="Rapportscenario selecteren"><option value="">Scenario: Live</option><option value="A">Scenario A</option><option value="B">Scenario B</option></select>
-        <select class="input" id="scope" style="min-width:220px;" aria-label="Rapportbereik selecteren">
-          <option value="week">Week (huidige)</option>
-          <option value="all">Alle weken van gekozen scenario</option>
+        <select class="input" id="scenarioSel" style="min-width:180px;" aria-label="Rapportscenario selecteren" data-cws-i18n-aria-label="Rapportscenario selecteren"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Scenario: Live&quot;}">Scenario: Live</option><option value="A" data-cws-i18n-node="{&quot;0&quot;:&quot;Scenario A&quot;}">Scenario A</option><option value="B" data-cws-i18n-node="{&quot;0&quot;:&quot;Scenario B&quot;}">Scenario B</option></select>
+        <select class="input" id="scope" style="min-width:220px;" aria-label="Rapportbereik selecteren" data-cws-i18n-aria-label="Rapportbereik selecteren">
+          <option value="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Week (huidige)&quot;}">Week (huidige)</option>
+          <option value="all" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle weken van gekozen scenario&quot;}">Alle weken van gekozen scenario</option>
         </select>
-        <select class="input" id="status" style="min-width:220px;" aria-label="Projectstatus filteren">
-          <option value="Alle">Alle statussen</option>
-          <option value="In te plannen">In te plannen</option>
-          <option value="Ingepland">Ingepland</option>
+        <select class="input" id="status" style="min-width:220px;" aria-label="Projectstatus filteren" data-cws-i18n-aria-label="Projectstatus filteren">
+          <option value="Alle" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle statussen&quot;}">Alle statussen</option>
+          <option value="In te plannen" data-cws-i18n-node="{&quot;0&quot;:&quot;In te plannen&quot;}">In te plannen</option>
+          <option value="Ingepland" data-cws-i18n-node="{&quot;0&quot;:&quot;Ingepland&quot;}">Ingepland</option>
 
-          <option value="Gereed">Gereed</option>
+          <option value="Gereed" data-cws-i18n-node="{&quot;0&quot;:&quot;Gereed&quot;}">Gereed</option>
         </select>
-        <input class="input" id="q" placeholder="Filter (project/opdrachtgever)..." style="min-width:260px;" aria-label="Rapportprojecten filteren">
+        <input class="input" id="q" placeholder="Filter (project/opdrachtgever)..." style="min-width:260px;" aria-label="Rapportprojecten filteren" data-cws-i18n-placeholder="Filter (project/opdrachtgever)..." data-cws-i18n-aria-label="Rapportprojecten filteren">
         <span class="smallmuted" id="meta"></span>
       </div>
 
@@ -57,18 +59,18 @@
       <div class="panel" style="margin:12px;">
         <div class="panel-head" style="border-bottom:0;">
           <div class="panel-tools">
-            <div style="font-size:16px; font-weight:900;">Preview</div>
-            <span class="smallmuted">Samenvatting gebaseerd op huidige state</span>
+            <div style="font-size:16px; font-weight:900;" data-cws-i18n-node="{&quot;0&quot;:&quot;Preview&quot;}">Preview</div>
+            <span class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Samenvatting gebaseerd op huidige state&quot;}">Samenvatting gebaseerd op huidige state</span>
           </div>
         </div>
-        <div class="table-toolbar"><input class="input search" id="fuzzyQ" placeholder="Zoek..." aria-label="Rapporten fuzzy zoeken"><button class="smallbtn" id="clearQ">Leeg</button></div>
+        <div class="table-toolbar"><input class="input search" id="fuzzyQ" placeholder="Zoek..." aria-label="Rapporten fuzzy zoeken" data-cws-i18n-placeholder="Zoek..." data-cws-i18n-aria-label="Rapporten fuzzy zoeken"><button class="smallbtn" id="clearQ" data-cws-i18n-node="{&quot;0&quot;:&quot;Leeg&quot;}">Leeg</button></div>
 <div class="table-wrap" style="max-height: 340px;">
           <table>
             <thead><tr>
-              <th id="h1">Project</th>
-              <th id="h2">Opdrachtgever</th>
-              <th id="h3">Status</th>
-              <th id="h4">Uren ingepland</th>
+              <th id="h1" data-cws-i18n-node="{&quot;0&quot;:&quot;Project&quot;}">Project</th>
+              <th id="h2" data-cws-i18n-node="{&quot;0&quot;:&quot;Opdrachtgever&quot;}">Opdrachtgever</th>
+              <th id="h3" data-cws-i18n-node="{&quot;0&quot;:&quot;Status&quot;}">Status</th>
+              <th id="h4" data-cws-i18n-node="{&quot;0&quot;:&quot;Uren ingepland&quot;}">Uren ingepland</th>
             </tr></thead>
             <tbody id="previewRows"></tbody>
           </table>
@@ -76,8 +78,8 @@
       </div>
 
       <div class="footerbar">
-        <div class="smallmuted">Rapporten gebruiken de gekozen periode, projecten en het geselecteerde scenario.</div>
-        <div class="smallmuted">CWS Planning</div>
+        <div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Rapporten gebruiken de gekozen periode, projecten en het geselecteerde scenario.&quot;}">Rapporten gebruiken de gekozen periode, projecten en het geselecteerde scenario.</div>
+        <div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;CWS Planning&quot;}">CWS Planning</div>
       </div>
     </div>
   </div>
@@ -112,7 +114,8 @@ var CWS = window.CWS;</script>
 <script src="../js/core/attention.js?v=20261202-r11a"></script>
 <script src="../js/core/interactive_planning.js?v=20261202-r11a"></script>
 <script src="../js/core/capacity-r02-model.js?v=20261202-r11a"></script>
-<script>
+<script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
+
 
   function reportProjectIds(){
     const st=CWS.getState(), status=document.getElementById("status").value, q=norm(document.getElementById("q").value);
@@ -163,20 +166,26 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
     const seed = {
       active: "cap_week",
       templates: [
-        { id:"cap_week", title:"Capaciteit per project (week)", tag:"Capaciteit", desc:"Uren ingepland per project in geselecteerde week." },
-        { id:"cap_all",  title:"Capaciteit per project (alle data)", tag:"Capaciteit", desc:"Uren ingepland per project over alle weken." },
-        { id:"gantt_plan", title:"Geplande taakuren (Gantt)", tag:"Taakplanning", desc:"Taakuren uit Gantt en Afdelingsplanning per project, gelijk aan Capaciteit." },
-        { id:"proj_status", title:"Projecten per status", tag:"Projecten", desc:"Aantallen projecten per status." },
-        { id:"res_load", title:"Resource belasting (week)", tag:"Planbord", desc:"Uren per resource in geselecteerde week." },
-        { id:"proj_kpis", title:"Project KPI overzicht", tag:"Projecten", desc:"Status, benodigde en ingeplande uren per project." },
-        { id:"dept_load", title:"Afdeling belasting (week)", tag:"Capaciteit", desc:"Benutting per afdeling in geselecteerde week." },
-        { id:"attention", title:"Aandachtspuntenrapport", tag:"Overzicht", desc:"Alle rode/oranje aandachtspunten met oorzaak, ernst, afdeling en doorklikrichting." },
+        { id:"cap_week", title:CWSL.t("Capaciteit per project (week)"), tag:"Capaciteit", desc:CWSL.t("Uren ingepland per project in geselecteerde week.") },
+        { id:"cap_all",  title:CWSL.t("Capaciteit per project (alle data)"), tag:"Capaciteit", desc:CWSL.t("Uren ingepland per project over alle weken.") },
+        { id:"gantt_plan", title:CWSL.t("Geplande taakuren (Gantt)"), tag:"Taakplanning", desc:CWSL.t("Taakuren uit Gantt en Afdelingsplanning per project, gelijk aan Capaciteit.") },
+        { id:"proj_status", title:CWSL.t("Projecten per status"), tag:"Projecten", desc:CWSL.t("Aantallen projecten per status.") },
+        { id:"res_load", title:CWSL.t("Resource belasting (week)"), tag:"Planbord", desc:CWSL.t("Uren per resource in geselecteerde week.") },
+        { id:"proj_kpis", title:CWSL.t("Project KPI overzicht"), tag:"Projecten", desc:CWSL.t("Status, benodigde en ingeplande uren per project.") },
+        { id:"dept_load", title:CWSL.t("Afdeling belasting (week)"), tag:"Capaciteit", desc:CWSL.t("Benutting per afdeling in geselecteerde week.") },
+        { id:"attention", title:CWSL.t("Aandachtspuntenrapport"), tag:"Overzicht", desc:CWSL.t("Alle rode/oranje aandachtspunten met oorzaak, ernst, afdeling en doorklikrichting.") },
       ]
     };
     const stored=CWS.getState().reports;
     const list=Array.isArray(stored?.templates)&&stored.templates.length ? stored.templates : seed.templates;
     const additions=seed.templates.filter(t=>["attention","gantt_plan"].includes(t.id)&&!list.some(existing=>existing.id===t.id));
-    return {active:stored?.active||seed.active,templates:[...list,...additions]};
+    // Only unchanged built-in captions are localized; customer template text stays exact.
+    const sourceCaptions={"cap_week": {"title": "Capaciteit per project (week)", "tag": "Capaciteit", "desc": "Uren ingepland per project in geselecteerde week."}, "cap_all": {"title": "Capaciteit per project (alle data)", "tag": "Capaciteit", "desc": "Uren ingepland per project over alle weken."}, "gantt_plan": {"title": "Geplande taakuren (Gantt)", "tag": "Taakplanning", "desc": "Taakuren uit Gantt en Afdelingsplanning per project, gelijk aan Capaciteit."}, "proj_status": {"title": "Projecten per status", "tag": "Projecten", "desc": "Aantallen projecten per status."}, "res_load": {"title": "Resource belasting (week)", "tag": "Planbord", "desc": "Uren per resource in geselecteerde week."}, "proj_kpis": {"title": "Project KPI overzicht", "tag": "Projecten", "desc": "Status, benodigde en ingeplande uren per project."}, "dept_load": {"title": "Afdeling belasting (week)", "tag": "Capaciteit", "desc": "Benutting per afdeling in geselecteerde week."}, "attention": {"title": "Aandachtspuntenrapport", "tag": "Overzicht", "desc": "Alle rode/oranje aandachtspunten met oorzaak, ernst, afdeling en doorklikrichting."}};
+    const displayTemplates=[...list,...additions].map(template=>{
+      const original=sourceCaptions[template.id];if(!original)return template;
+      const displayed={...template};for(const field of ['title','tag','desc'])if(displayed[field]===original[field])displayed[field]=CWSL.t(original[field]);return displayed;
+    });
+    return {active:stored?.active||seed.active,templates:displayTemplates};
   }
   function templates(){return ensureReports().templates;}
   const templatePeriods = new Map([
@@ -188,8 +197,8 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
   }
   function reportTitle(template,scope){
     if(!templatePeriods.has(template.id))return template.title;
-    const title=template.title.replace(/\s*\((?:week|alle data)\)\s*$/i,'');
-    return `${title} (${scope==='week'?'week':'alle data'})`;
+    const title=template.title.replace(/\s*\((?:week|alle data|woche|alle daten|all data)\)\s*$/i,'');
+    return `${title} (${CWSL.t(scope==='week'?'week':'alle data')})`;
   }
   function setActive(id){
     // A template supplies its initial period. Later filter changes keep the
@@ -215,7 +224,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
 
   function taskAgg(scope,ids){
     const model=window.CWS_CapacityModel||window.parent?.CWS_CapacityModel;
-    if(!model)throw new Error("Het gedeelde capaciteitsmodel is nog niet beschikbaar.");
+    if(!model)throw new Error(CWSL.t("Het gedeelde capaciteitsmodel is nog niet beschikbaar."));
     const st=CWS.getState(),ds=model.departments(st),allowed=new Set(ids.map(String)),week=st.ui.week;
     const byProject=Object.create(null);
     let total=0;
@@ -243,7 +252,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       selector.value=resourceScenario;resourceScenario=null;
     }
     selector.disabled=taskReport;
-    selector.title=taskReport?"Gantt en Afdelingsplanning gebruiken de liveplanning.":"";
+    selector.title=taskReport?CWSL.t("Gantt en Afdelingsplanning gebruiken de liveplanning."):"";
   }
 
   function buildTemplates(){
@@ -256,7 +265,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
     }).forEach(t=>{
       const card=document.createElement("div");
       card.className="rep-card" + (active().id===t.id ? " active":"");
-      card.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+      card.innerHTML = CWSL.html`<div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
         <div style="font-weight:900;">${t.title}</div>
         <span class="tag">${t.tag}</span>
       </div>
@@ -269,7 +278,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
   function kpiBox(label, value){
     const d=document.createElement("div");
     d.className="k";
-    d.innerHTML = `<div class="v">${value}</div><div class="l">${label}</div>`;
+    d.innerHTML = CWSL.html`<div class="v">${value}</div><div class="l">${CWSL.t(label)}</div>`;
     return d;
   }
 
@@ -286,9 +295,9 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
 
     document.getElementById("title").textContent=reportTitle(t,scope);
     document.getElementById("reportSource").textContent=taskReport
-      ? "Taakuren uit Gantt en Afdelingsplanning, gelijk aan Capaciteit"
-      : t.id==="attention" ? "Aandachtspunten in de gekozen periode, projecten en het geselecteerde scenario."
-      : "Resource-uren uit Planbord; taakuren staan in Geplande taakuren (Gantt)";
+      ? CWSL.t("Taakuren uit Gantt en Afdelingsplanning, gelijk aan Capaciteit")
+      : t.id==="attention" ? CWSL.t("Aandachtspunten in de gekozen periode, projecten en het geselecteerde scenario.")
+      : CWSL.t("Resource-uren uit Planbord; taakuren staan in Geplande taakuren (Gantt)");
     document.getElementById("exportBtn").disabled=false;
     document.getElementById("printBtn").disabled=false;
     let taskHours=null;
@@ -296,7 +305,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       try{taskHours=taskAgg(scope,ids);}catch(_error){
         const message="De bron voor taakuren is niet beschikbaar. Vernieuw het rapport of open het opnieuw vanuit de app.";
         document.getElementById("reportSource").textContent=message;
-        document.getElementById("meta").textContent="Rapport niet beschikbaar";
+        document.getElementById("meta").textContent=CWSL.t("Rapport niet beschikbaar");
         document.getElementById("kpis").replaceChildren();
         const row=document.createElement("tr"),cell=document.createElement("td");
         cell.colSpan=4;cell.textContent=message;row.appendChild(cell);
@@ -342,7 +351,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       kpis.append(
         kpiBox("Projecten", totalProjects),
         kpiBox(taskReport?"Taakuren geselecteerde projecten":"Uren ingepland", totalHours),
-        kpiBox("Scope", scope==="week" ? "Week" : "Alle"),
+        kpiBox("Scope", CWSL.t(scope==="week" ? "Week" : "Alle")),
         kpiBox("Template", t.tag),
       );
     }
@@ -351,14 +360,14 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
     const tbody=document.getElementById("previewRows");
     tbody.innerHTML="";
     const setHeads = (a,b,c,d)=>{
-      document.getElementById("h1").textContent=a;
-      document.getElementById("h2").textContent=b;
-      document.getElementById("h3").textContent=c;
-      document.getElementById("h4").textContent=d;
+      document.getElementById("h1").textContent=CWSL.t(a);
+      document.getElementById("h2").textContent=CWSL.t(b);
+      document.getElementById("h3").textContent=CWSL.t(c);
+      document.getElementById("h4").textContent=CWSL.t(d);
     };
     const emptyRow = (cols=4, msg="Geen resultaten voor huidige filters.")=>{
       const tr=document.createElement('tr');
-      tr.innerHTML = `<td colspan="${cols}" class="smallmuted">${msg}</td>`;
+      tr.innerHTML = CWSL.html`<td colspan="${cols}" class="smallmuted">${CWSL.t(msg)}</td>`;
       tbody.appendChild(tr);
     };
 
@@ -381,7 +390,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
         tr.dataset.printSeverity=i.severity||'';
         const sev=CWS.attention.severityLabel(i.severity);
         const esc=CWS.attention.esc;
-        tr.innerHTML=`<td><strong>${esc(sev)}</strong></td><td>${p?`<strong>${esc(p.nr||i.projectId)}</strong><br><span class="smallmuted">${esc(p.name||"")}</span>`:esc(CWS.departments?.label?.(i.dept,st)||'Zonder afdeling')}</td><td><strong>${esc(i.title)}</strong><br><span class="smallmuted">${esc(i.message)}</span></td><td><button class="btn" type="button">${esc(i.action||"Open")}</button></td>`;
+        tr.innerHTML=CWSL.html`<td><strong>${esc(sev)}</strong></td><td>${p?CWSL.html`<strong>${esc(p.nr||i.projectId)}</strong><br><span class="smallmuted">${esc(p.name||"")}</span>`:esc(CWS.departments?.label?.(i.dept,st)||CWSL.t('Zonder afdeling'))}</td><td><strong>${esc(i.title)}</strong><br><span class="smallmuted">${esc(i.message)}</span></td><td><button class="btn" type="button">${esc(i.action||CWSL.t("Open"))}</button></td>`;
         tr.querySelector('button').addEventListener('click',()=>{
           if(i.projectId){
             const target={module:i.module||'gantt',projectId:i.projectId,taskId:i.taskId||'',source:'report',openedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+120000).toISOString()};
@@ -397,7 +406,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       setHeads("Afdeling","Personeelscapaciteit (h)","Ingepland (h)","Benutting");
       const byDept = (function(){
         const out={},model=window.CWS_CapacityModel||window.parent?.CWS_CapacityModel;
-        if(!model) throw new Error("Het gedeelde capaciteitsmodel is nog niet beschikbaar.");
+        if(!model) throw new Error(CWSL.t("Het gedeelde capaciteitsmodel is nog niet beschikbaar."));
         const ds=model.departments(st),selectedRows=reportAllocations(scope);
         ds.list.forEach(d=>{out[d.id]={planned:0,cap:0};});
         selectedRows.forEach(a=>{
@@ -467,7 +476,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
     }
 
     const scenarioName=document.getElementById('scenarioSel').value||'Live';
-    document.getElementById("meta").textContent = `• ${totalProjects} geselecteerde projecten • ${totalHours} uur • ${scope==='week'?weekKey():'Alle weken'} • ${status} • Scenario ${scenarioName}`;
+    document.getElementById("meta").textContent = CWSL.text`• ${totalProjects} geselecteerde projecten • ${totalHours} uur • ${scope==='week'?weekKey():CWSL.t('Alle weken')} • ${CWSL.t(status)} • Scenario ${scenarioName}`;
     document.getElementById("fuzzyQ").dispatchEvent(new Event("input"));
   }
 
@@ -477,14 +486,14 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
     const meta = [document.getElementById('scope').value==='week'?weekKey():'Alle weken',document.getElementById('status').value,`Scenario ${document.getElementById('scenarioSel').value||'Live'}`,document.getElementById('q').value?`Projectfilter: ${document.getElementById('q').value}`:'',document.getElementById('fuzzyQ').value?`Tekstfilter: ${document.getElementById('fuzzyQ').value}`:'',document.getElementById('reportSource').textContent].filter(Boolean).join(' · ');
     const table=document.querySelector('#previewRows').closest('table'),template=active().id,st=CWS.getState(),columns=[...table.querySelectorAll('thead th')].map((th,index)=>({key:String(index),label:th.textContent,visible:th.style.display!=='none'})).filter(column=>column.visible);
     const rows=[...table.tBodies[0].rows].filter(row=>!row.hidden&&row.style.display!=='none'&&row.cells[0]?.colSpan===1).map((row,index)=>({id:String(index),departmentIds:JSON.parse(row.dataset.printDepartments||'[]'),severity:row.dataset.printSeverity||'',taskHours:Number(row.dataset.taskHours)||0,values:Object.fromEntries([...row.cells].map((cell,index)=>[String(index),cell.innerText||cell.textContent||'']))}));
-    const format=value=>Number(value||0).toLocaleString('nl-NL',{maximumFractionDigits:2});
+    const format=value=>Number(value||0).toLocaleString(CWSL.locale(),{maximumFractionDigits:2});
     UI.printTable({key:'reports-'+template,title,subtitle:meta,columns,rows,departments:CWS.departments?.list?.(st)||[],departmentLabel:['attention','dept_load','res_load'].includes(template)?'Afdeling':'Projectafdeling',departmentHelp:['attention','dept_load','res_load'].includes(template)?'De huidige rapportfilters, periode en het scenario blijven behouden.':'Toont projecten met taken of uren in de afdeling. Rapporturen blijven de uren van het hele project.',summary:visible=>{
       const total=key=>visible.reduce((sum,row)=>sum+(Number(row.values[key])||0),0);
-      if(template==='dept_load')return `${visible.length} afdelingen · ${format(total('1'))} uur personeelscapaciteit · ${format(total('2'))} uur ingepland · ${format(total('1')-total('2'))} uur verschil`;
-      if(template==='attention')return `${visible.length} aandachtspunten · ${visible.filter(row=>row.severity==='red').length} rood · ${visible.filter(row=>row.severity==='orange').length} oranje`;
-      if(template==='res_load')return `${visible.length} resources · ${format(total('2'))} uur ingepland`;
-      if(template==='gantt_plan')return `${visible.length} projecten · ${format(CWS_CapacityModel.round(visible.reduce((sum,row)=>sum+row.taskHours,0)))} taakuren in de geselecteerde projecten`;
-      return `${visible.length} projecten · ${format(total('3'))} uur ingepland in de geselecteerde projecten`;
+      if(template==='dept_load')return CWSL.text`${visible.length} afdelingen · ${format(total('1'))} uur personeelscapaciteit · ${format(total('2'))} uur ingepland · ${format(total('1')-total('2'))} uur verschil`;
+      if(template==='attention')return CWSL.text`${visible.length} aandachtspunten · ${visible.filter(row=>row.severity==='red').length} rood · ${visible.filter(row=>row.severity==='orange').length} oranje`;
+      if(template==='res_load')return CWSL.text`${visible.length} resources · ${format(total('2'))} uur ingepland`;
+      if(template==='gantt_plan')return CWSL.text`${visible.length} projecten · ${format(CWS_CapacityModel.round(visible.reduce((sum,row)=>sum+row.taskHours,0)))} taakuren in de geselecteerde projecten`;
+      return CWSL.text`${visible.length} projecten · ${format(total('3'))} uur ingepland in de geselecteerde projecten`;
     }});
   });
 
@@ -498,7 +507,7 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       rows.push(visibleCols.map(({i})=>(tr.children[i]?.innerText || tr.children[i]?.textContent || "").trim()));
     });
     UI.downloadCSV(`rapport_${t.id}_${scope}_${document.getElementById("scenarioSel").value || "Live"}.csv`, rows);
-    UI.toast(`${rows.length-1} zichtbare rapportregels geëxporteerd`);
+    UI.toast(CWSL.text`${rows.length-1} zichtbare rapportregels geëxporteerd`);
   });
   document.getElementById("tSearch").addEventListener("input", buildTemplates);
   ["scenarioSel","scope","status","q"].forEach(id=> document.getElementById(id).addEventListener("change", run));
@@ -521,10 +530,10 @@ function norm(s){ return (s||"").toString().toLowerCase().trim(); }
       UI.openColumnWizard({
         tableKey: "reports.preview",
         columns: [
-          { key:"h1", label: document.getElementById("h1")?.textContent || "Kolom 1", visible:true, locked:true },
-          { key:"h2", label: document.getElementById("h2")?.textContent || "Kolom 2", visible:true },
-          { key:"h3", label: document.getElementById("h3")?.textContent || "Kolom 3", visible:true },
-          { key:"h4", label: document.getElementById("h4")?.textContent || "Kolom 4", visible:true }
+          { key:"h1", label: document.getElementById("h1")?.textContent || CWSL.t("Kolom 1"), visible:true, locked:true },
+          { key:"h2", label: document.getElementById("h2")?.textContent || CWSL.t("Kolom 2"), visible:true },
+          { key:"h3", label: document.getElementById("h3")?.textContent || CWSL.t("Kolom 3"), visible:true },
+          { key:"h4", label: document.getElementById("h4")?.textContent || CWSL.t("Kolom 4"), visible:true }
         ],
         onApply: (cols)=>{
           // apply visibility + labels

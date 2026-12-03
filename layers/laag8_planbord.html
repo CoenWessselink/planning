@@ -1,4 +1,6 @@
 <!doctype html><html lang="nl"><head>
+<script src="/js/core/locale.js?v=20261203-languages"></script>
+<script src="/js/core/locale-catalog.js?v=20261203-languages"></script>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261202-r11a"/><link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
 <link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r11a">
@@ -8,43 +10,43 @@
 <div class="panel">
   <div class="panel-head">
     <div class="panel-tools">
-      <button class="btn" onclick="UI.openAppsMenuSafe()">Apps Menu</button>
-      <span class="smallmuted">Week</span>
-      <span class="pill" id="wkPill">Week 15 - 2026</span>
-      <span class="smallmuted" id="rangePill">April 6 - 10</span>
-      <select class="input" id="viewSel" style="min-width:180px;" aria-label="Planbordweergave selecteren">
-        <option value="week">Planbord week</option>
-        <option value="overview">Planbord overzicht</option>
+      <button class="btn" onclick="UI.openAppsMenuSafe()" data-cws-i18n-node="{&quot;0&quot;:&quot;Apps Menu&quot;}">Apps Menu</button>
+      <span class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Week&quot;}">Week</span>
+      <span class="pill" id="wkPill" data-cws-i18n-node="{&quot;0&quot;:&quot;Week 15 - 2026&quot;}">Week 15 - 2026</span>
+      <span class="smallmuted" id="rangePill" data-cws-i18n-node="{&quot;0&quot;:&quot;April 6 - 10&quot;}">April 6 - 10</span>
+      <select class="input" id="viewSel" style="min-width:180px;" aria-label="Planbordweergave selecteren" data-cws-i18n-aria-label="Planbordweergave selecteren">
+        <option value="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Planbord week&quot;}">Planbord week</option>
+        <option value="overview" data-cws-i18n-node="{&quot;0&quot;:&quot;Planbord overzicht&quot;}">Planbord overzicht</option>
       </select>
-      <button class="btn" id="addRowBtn" style="display:none;">+ Rij</button>
-      <button class="btn" id="addColBtn" style="display:none;">+ Kolom</button>
+      <button class="btn" id="addRowBtn" style="display:none;" data-cws-i18n-node="{&quot;0&quot;:&quot;+ Rij&quot;}">+ Rij</button>
+      <button class="btn" id="addColBtn" style="display:none;" data-cws-i18n-node="{&quot;0&quot;:&quot;+ Kolom&quot;}">+ Kolom</button>
     </div>
     <div class="panel-tools">
-      <button class="btn" id="undoBtn">Undo</button>
-      <button class="btn" id="redoBtn">Redo</button>
+      <button class="btn" id="undoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Undo&quot;}">Undo</button>
+      <button class="btn" id="redoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Redo&quot;}">Redo</button>
     </div>
   </div>
 
   <div class="pb-filters" id="weekFilters">
-    <select class="input" id="deptFilter" style="min-width:220px;" aria-label="Planbord op afdeling filteren"></select>
-    <select class="input" id="statusFilter" style="min-width:220px;" aria-label="Planbord op status filteren">
-      <option value="Alle">Alle statussen</option>
-      <option value="In te plannen">In te plannen</option>
-      <option value="Ingepland">Ingepland</option>
+    <select class="input" id="deptFilter" style="min-width:220px;" aria-label="Planbord op afdeling filteren" data-cws-i18n-aria-label="Planbord op afdeling filteren"></select>
+    <select class="input" id="statusFilter" style="min-width:220px;" aria-label="Planbord op status filteren" data-cws-i18n-aria-label="Planbord op status filteren">
+      <option value="Alle" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle statussen&quot;}">Alle statussen</option>
+      <option value="In te plannen" data-cws-i18n-node="{&quot;0&quot;:&quot;In te plannen&quot;}">In te plannen</option>
+      <option value="Ingepland" data-cws-i18n-node="{&quot;0&quot;:&quot;Ingepland&quot;}">Ingepland</option>
 
-      <option value="Gereed">Gereed</option>
+      <option value="Gereed" data-cws-i18n-node="{&quot;0&quot;:&quot;Gereed&quot;}">Gereed</option>
     </select>
-    <input class="input" id="search" placeholder="Zoeken (resource, project)…" style="min-width:260px;" aria-label="Planbord doorzoeken">
-    <span class="smallmuted">Tip: dubbelklik op een cel om een blok toe te voegen.</span>
+    <input class="input" id="search" placeholder="Zoeken (resource, project)…" style="min-width:260px;" aria-label="Planbord doorzoeken" data-cws-i18n-placeholder="Zoeken (resource, project)…" data-cws-i18n-aria-label="Planbord doorzoeken">
+    <span class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Tip: dubbelklik op een cel om een blok toe te voegen.&quot;}">Tip: dubbelklik op een cel om een blok toe te voegen.</span>
   </div>
 
   <div class="card" id="overviewWrap" style="display:none; margin:12px;">
     <div class="cardhead" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
       <div>
-        <strong>Planbord overzicht</strong>
-        <div class="sub">Vrije rijen, kolommen en weeknotities per afdeling. Gekoppelde taakblokken staan in de weekweergave.</div>
+        <strong data-cws-i18n-node="{&quot;0&quot;:&quot;Planbord overzicht&quot;}">Planbord overzicht</strong>
+        <div class="sub" data-cws-i18n-node="{&quot;0&quot;:&quot;Vrije rijen, kolommen en weeknotities per afdeling. Gekoppelde taakblokken staan in de weekweergave.&quot;}">Vrije rijen, kolommen en weeknotities per afdeling. Gekoppelde taakblokken staan in de weekweergave.</div>
       </div>
-      <div class="smallmuted">Tip: dubbelklik om te editten • Sleep kolomheaders om te ordenen</div>
+      <div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Tip: dubbelklik om te editten • Sleep kolomheaders om te ordenen&quot;}">Tip: dubbelklik om te editten • Sleep kolomheaders om te ordenen</div>
     </div>
     <div class="table-wrap" style="max-height:70vh;">
       <table id="ovTable">
@@ -59,8 +61,8 @@
       <div class="gantt-head">
         <div class="row" style="grid-template-columns: 40px 1fr 54px;">
           <strong> </strong>
-          <strong>Resource</strong>
-          <strong style="text-align:right;">h/d</strong>
+          <strong data-cws-i18n-node="{&quot;0&quot;:&quot;Resource&quot;}">Resource</strong>
+          <strong style="text-align:right;" data-cws-i18n-node="{&quot;0&quot;:&quot;h/d&quot;}">h/d</strong>
         </div>
       </div>
       <div id="resources"></div>
@@ -77,8 +79,8 @@
   </div>
 
   <div class="footerbar">
-    <div class="smallmuted">Taakblokken delen hun planning met Afdelingsplanning en Capaciteit. Vrije weeknotities blijven apart.</div>
-    <div class="smallmuted">CWS Planning</div>
+    <div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Taakblokken delen hun planning met Afdelingsplanning en Capaciteit. Vrije weeknotities blijven apart.&quot;}">Taakblokken delen hun planning met Afdelingsplanning en Capaciteit. Vrije weeknotities blijven apart.</div>
+    <div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;CWS Planning&quot;}">CWS Planning</div>
   </div>
 </div>
 
@@ -109,12 +111,13 @@ var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261202-r11a"></script>
 <script src="../js/core/ui.js?v=20261202-r11a"></script>
 <script src="../js/core/interactive_planning.js?v=20261202-r11a"></script>
-<script>
+<script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
+
   const CP=CWS_InteractivePlanning;
   let __scrollBoundPB = false;
   const isoWeekStart=(year,week)=>CP.isoWeekStart(year,week);
   function fmtRange(d0, d4){
-    const months = ["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
+    const months = [CWSL.t("Januari"),CWSL.t("Februari"),CWSL.t("Maart"),CWSL.t("April"),CWSL.t("Mei"),CWSL.t("Juni"),CWSL.t("Juli"),CWSL.t("Augustus"),CWSL.t("September"),CWSL.t("Oktober"),CWSL.t("November"),CWSL.t("December")];
     return `${months[d0.getUTCMonth()]} ${d0.getUTCDate()} - ${d4.getUTCDate()}`;
   }
   function norm(s){ return (s||"").toString().toLowerCase().trim(); }
@@ -150,12 +153,12 @@ var CWS = window.CWS;</script>
   function buildHeader(){
     const st = CWS.getState();
     const wk = st.ui.week;
-    document.getElementById("wkPill").textContent = `Week ${wk.week} - ${wk.year}`;
+    document.getElementById("wkPill").textContent = CWSL.text`Week ${wk.week} - ${wk.year}`;
     const start = isoWeekStart(wk.year, wk.week);
     const days = [0,1,2,3,4].map(i=> new Date(start.getTime()+i*86400000));
     document.getElementById("rangePill").textContent = fmtRange(days[0], days[4]);
 
-    const names = ["Ma","Di","Wo","Do","Vr"];
+    const names = ["Ma","Di","Wo","Do","Vr"].map(name=>CWSL.t(name));
     const daysEl = document.getElementById("days");
     daysEl.innerHTML="";
     days.forEach((d,i)=>{
@@ -173,7 +176,7 @@ var CWS = window.CWS;</script>
     const cur = sel.value || "Alle afdelingen";
     sel.innerHTML="";
     const opt0=document.createElement("option");
-    opt0.value="Alle afdelingen"; opt0.textContent="Alle afdelingen";
+    opt0.value="Alle afdelingen"; opt0.textContent=CWSL.t("Alle afdelingen");
     sel.appendChild(opt0);
     depts.forEach(d=>{
       const o=document.createElement("option");
@@ -260,7 +263,7 @@ var CWS = window.CWS;</script>
 
       const hrs=document.createElement("div");
       hrs.className="res-hours";
-      hrs.textContent = (Number(CWS.getState().resources?.byId?.[r.resId||r.id]?.daily ?? r.daily ?? 0)||0) + "u";
+      hrs.textContent = (Number(CWS.getState().resources?.byId?.[r.resId||r.id]?.daily ?? r.daily ?? 0)||0) + CWSL.t("u");
 
       row.append(av, mid, hrs);
       root.appendChild(row);
@@ -270,20 +273,20 @@ var CWS = window.CWS;</script>
   function openBoardAssignment(row,date){
     if(!CP.canEditDepartment(row.dept))return;
     const st=CWS.getState(), wrap=document.createElement('div');
-    wrap.innerHTML=`<div class="grid"><label>Project<select class="input" data-field="project">${CP.projects(st).map(p=>`<option value="${CP.esc(p.id)}">${CP.esc(p.nr || p.id)} · ${CP.esc(p.name)}</option>`).join('')}</select></label><label>Taak<input class="input" data-field="title" placeholder="Taakomschrijving"></label><label>Datum<input class="input" type="date" data-field="date" value="${CP.esc(date)}"></label><label>Afdeling<select class="input" data-field="department"><option value="">Kies afdeling</option>${CP.departments(st).filter(d=>CP.canEditDepartment(d,st)).map(d=>`<option value="${CP.esc(d)}" ${norm(d)===norm(row.dept)?'selected':''}>${CP.esc(CP.departmentLabel(d))}</option>`).join('')}</select></label><label>Start<input class="input" type="time" data-field="start" value="08:00"></label><label>Uren<input class="input" type="number" min="0.25" step="0.25" data-field="hours" value="4"></label></div>`;
-    UI.openModal({title:`Taak plannen · ${row.name}`,contentEl:wrap,actions:[{label:'Annuleren',onClick:({close})=>close()},{label:'Opslaan',className:'btn primary',onClick:({close})=>{
+    wrap.innerHTML=CWSL.html`<div class="grid"><label>Project<select class="input" data-field="project">${CP.projects(st).map(p=>CWSL.html`<option value="${CP.esc(p.id)}">${CP.esc(p.nr || p.id)} · ${CP.esc(p.name)}</option>`).join('')}</select></label><label>Taak<input class="input" data-field="title" placeholder="Taakomschrijving"></label><label>Datum<input class="input" type="date" data-field="date" value="${CP.esc(date)}"></label><label>Afdeling<select class="input" data-field="department"><option value="">Kies afdeling</option>${CP.departments(st).filter(d=>CP.canEditDepartment(d,st)).map(d=>CWSL.html`<option value="${CP.esc(d)}" ${norm(d)===norm(row.dept)?'selected':''}>${CP.esc(CP.departmentLabel(d))}</option>`).join('')}</select></label><label>Start<input class="input" type="time" data-field="start" value="08:00"></label><label>Uren<input class="input" type="number" min="0.25" step="0.25" data-field="hours" value="4"></label></div>`;
+    UI.openModal({title:CWSL.text`Taak plannen · ${row.name}`,contentEl:wrap,actions:[{label:CWSL.t('Annuleren'),onClick:({close})=>close()},{label:CWSL.t('Opslaan'),className:'btn primary',onClick:({close})=>{
       const read=name=>wrap.querySelector(`[data-field="${name}"]`).value, hours=Number(read('hours')), start=CP.timeMinutes(read('start'));
-      if(!CP.validDate(read('date')) || start===null || !Number.isFinite(hours) || hours<0.25 || start+Math.round(hours*60)>=1440)return UI.toast('Controleer datum, start en uren.');
-      if(CP.isNonWorkingDate(CWS.getState(),read('date')))return UI.toast('Deze datum is niet planbaar volgens de bedrijfskalender.');
+      if(!CP.validDate(read('date')) || start===null || !Number.isFinite(hours) || hours<0.25 || start+Math.round(hours*60)>=1440)return UI.toast(CWSL.t('Controleer datum, start en uren.'));
+      if(CP.isNonWorkingDate(CWS.getState(),read('date')))return UI.toast(CWSL.t('Deze datum is niet planbaar volgens de bedrijfskalender.'));
       const department=CWS.departments?.resolve?.(read('department'),CWS.getState());
-      if(!department)return UI.toast('Kies een bestaande afdeling.');
-      if(!CP.canEditDepartment(department) || (!row.isDept && CWS.departments?.resolve?.(row.dept,st)!==department))return UI.toast('Kies de afdeling van deze medewerker.');
-      if(!CWS.getState().projects.byId[read('project')] || !read('title').trim())return UI.toast('Kies een project en vul de taakomschrijving in.');
+      if(!department)return UI.toast(CWSL.t('Kies een bestaande afdeling.'));
+      if(!CP.canEditDepartment(department) || (!row.isDept && CWS.departments?.resolve?.(row.dept,st)!==department))return UI.toast(CWSL.t('Kies de afdeling van deze medewerker.'));
+      if(!CWS.getState().projects.byId[read('project')] || !read('title').trim())return UI.toast(CWSL.t('Kies een project en vul de taakomschrijving in.'));
       const end=start+Math.round(hours*60), id='pa_'+Date.now()+'_'+Math.random().toString(16).slice(2,8);
       const assignment={id,projectId:read('project'),title:read('title').trim(),departmentId:department,date:read('date'),startTime:read('start'),endTime:`${String(Math.floor(end/60)).padStart(2,'0')}:${String(end%60).padStart(2,'0')}`,hours,employeeIds:row.isDept?[]:[row.resId || row.id],status:'gepland',source:'manual',hoursSource:'manual-assignment'};
       const candidate=JSON.parse(JSON.stringify(CWS.getState())); (candidate.planningAssignments ||= []).push(assignment);
       const warnings=CP.conflicts(candidate).filter(c=>c.date===assignment.date && c.severity==='Hoog' && (!c.departmentId || norm(c.departmentId)===norm(department)));
-      if(warnings.length && !confirm(warnings.map(c=>c.cause).join('\n')+'\nToch plannen?'))return;
+      if(warnings.length && !confirm(warnings.map(c=>c.cause).join('\n')+CWSL.t('\nToch plannen?')))return;
       CWS.mutate('planbord_assignment_create',{assignmentId:id},s=>{(s.planningAssignments ||= []).push(assignment);});close();render();
     }}]});
   }
@@ -295,7 +298,7 @@ var CWS = window.CWS;</script>
       dcols.forEach((c,di)=>{
         const cell=document.createElement('div');cell.className='pb-cell';cell.dataset.rowId=r.id;cell.dataset.colId=c.id;
         const dayIndex=['d1','d2','d3','d4','d5'].indexOf(c.id), date=dates[dayIndex<0?di:dayIndex]?.date;
-        const note=document.createElement('div');note.className='pb-note';note.textContent=(model.rows.find(x=>x.id===r.id)?.cells || {})[c.id] || '';note.contentEditable=notesEditable&&!r.virtual?'true':'false';note.setAttribute('aria-label',`Weeknotitie ${r.name} ${date}`);
+        const note=document.createElement('div');note.className='pb-note';note.textContent=(model.rows.find(x=>x.id===r.id)?.cells || {})[c.id] || '';note.contentEditable=notesEditable&&!r.virtual?'true':'false';note.setAttribute('aria-label',CWSL.text`Weeknotitie ${r.name} ${date}`);
         note.addEventListener('focus',()=>{__pbLastCell={key,rowId:r.id,colId:c.id};});
         note.addEventListener('blur',()=>{if(!notesEditable||r.virtual)return;const value=note.textContent;if(value===String(model.rows.find(x=>x.id===r.id)?.cells?.[c.id]||''))return;writeBoard(s=>{const rr=s.planbord.byDeptWeek[key].rows.find(x=>x.id===r.id);if(rr){rr.cells ||= {};rr.cells[c.id]=value;}return s;});});
         note.draggable=notesEditable&&!r.virtual;
@@ -303,10 +306,10 @@ var CWS = window.CWS;</script>
         cell.appendChild(note);
         assignedForRow(r,assignments).filter(a=>a.date===date && statusMatches(a)).forEach(a=>{
           const block=document.createElement('button');block.type='button';block.className='btn pb-assignment';block.dataset.assignmentId=a.id;block.style.cssText='display:block;width:100%;margin:4px 0;text-align:left;white-space:normal;background:#e8f0fa;border-color:#acc5e4';block.style.setProperty('--task-color',CWS.departments?.color?.(a.departmentId,CWS.getState())||'#176be8');
-          block.textContent=`${a.title} · ${a.hours || 0}u · ${CP.projectName(a.projectId)}`;block.draggable=CP.canEditDepartment(a.departmentId);
+          block.textContent=CWSL.text`${a.title} · ${a.hours || 0}u · ${CP.projectName(a.projectId)}`;block.draggable=CP.canEditDepartment(a.departmentId);
           block.addEventListener('dragstart',e=>{if(!CP.canEditDepartment(a.departmentId)){e.preventDefault();return;}e.stopPropagation();e.dataTransfer.setData('text/cws-assignment',a.id);e.dataTransfer.effectAllowed='move';});
-          block.onclick=e=>{e.stopPropagation();CP.openModal('Taakdetail',`<p><strong>${CP.esc(a.title)}</strong></p><p>${CP.esc(CP.projectName(a.projectId))} · ${CP.esc(date)} · ${a.hours || 0} uur</p><p>${CP.esc(a.startTime || 'Tijd te bepalen')} ${CP.esc(a.endTime || '')}</p><p>${CP.esc(a.notes || '')}</p>`);};
-          block.oncontextmenu=e=>CP.showContextMenu(e,[{label:'Taakdetail',action:()=>block.click()},{label:'Open afdelingsplanning',action:()=>CP.route('afdelingsplanning-week')},{label:'Open capaciteit',action:()=>CP.route('capaciteit')}]);
+          block.onclick=e=>{e.stopPropagation();CP.openModal(CWSL.t('Taakdetail'),CWSL.html`<p><strong>${CP.esc(a.title)}</strong></p><p>${CP.esc(CP.projectName(a.projectId))} · ${CP.esc(date)} · ${a.hours || 0} uur</p><p>${CP.esc(a.startTime || CWSL.t('Tijd te bepalen'))} ${CP.esc(a.endTime || '')}</p><p>${CP.esc(a.notes || '')}</p>`);};
+          block.oncontextmenu=e=>CP.showContextMenu(e,[{label:CWSL.t('Taakdetail'),action:()=>block.click()},{label:CWSL.t('Open afdelingsplanning'),action:()=>CP.route('afdelingsplanning-week')},{label:CWSL.t('Open capaciteit'),action:()=>CP.route('capaciteit')}]);
           cell.appendChild(block);
         });
         cell.ondblclick=e=>{if(!e.target.closest('.pb-assignment'))openBoardAssignment(r,date);};
@@ -316,25 +319,25 @@ var CWS = window.CWS;</script>
           const assignmentId=e.dataTransfer.getData('text/cws-assignment');
           if(assignmentId){
             const source=assignments.find(a=>a.id===assignmentId);
-            if(!source || !CP.canEditDepartment(source.departmentId) || !CP.canEditDepartment(r.dept))return UI.toast('Verplaatsen kan alleen binnen uw toegewezen afdeling.');
+            if(!source || !CP.canEditDepartment(source.departmentId) || !CP.canEditDepartment(r.dept))return UI.toast(CWSL.t('Verplaatsen kan alleen binnen uw toegewezen afdeling.'));
             const target={date,departmentId:r.dept,resourceId:r.isDept?'':r.resId || r.id};
             const candidate=JSON.parse(JSON.stringify(CWS.getState())), result=CP.movePlanningAssignment(candidate,assignmentId,target);
             if(!result.ok)return UI.toast(result.error);
             const warnings=CP.conflicts(candidate).filter(c=>c.date===date && c.severity==='Hoog' && (!c.departmentId || norm(c.departmentId)===norm(r.dept)));
-            if(warnings.length&&!confirm(warnings.map(c=>c.cause).join('\n')+'\nToch verplaatsen?'))return;
+            if(warnings.length&&!confirm(warnings.map(c=>c.cause).join('\n')+CWSL.t('\nToch verplaatsen?')))return;
             CWS.mutate('planbord_assignment_move',{assignmentId},s=>{const moved=CP.movePlanningAssignment(s,assignmentId,target);if(!moved.ok)throw new Error(moved.error);});render();return;
           }
           if(r.virtual || !notesEditable)return;
           let data;try{data=JSON.parse(e.dataTransfer.getData('text/pbCell'));}catch(_){return;}
           if(!data || (data.rowId===r.id && data.colId===c.id))return;
           const existing=model.rows.find(x=>x.id===r.id)?.cells?.[c.id];
-          if(existing&&!confirm('Dit vak bevat al een weeknotitie. De notitie vervangen?'))return;
-          writeBoard(s=>{const m=s.planbord.byDeptWeek[key],from=m.rows.find(x=>x.id===data.rowId),to=m.rows.find(x=>x.id===r.id);if(from&&to){from.cells ||= {};to.cells ||= {};to.cells[c.id]=from.cells[data.colId] || '';from.cells[data.colId]='';}return s;});UI.toast('Weeknotitie verplaatst');render();
+          if(existing&&!confirm(CWSL.t('Dit vak bevat al een weeknotitie. De notitie vervangen?')))return;
+          writeBoard(s=>{const m=s.planbord.byDeptWeek[key],from=m.rows.find(x=>x.id===data.rowId),to=m.rows.find(x=>x.id===r.id);if(from&&to){from.cells ||= {};to.cells ||= {};to.cells[c.id]=from.cells[data.colId] || '';from.cells[data.colId]='';}return s;});UI.toast(CWSL.t('Weeknotitie verplaatst'));render();
         });
         row.appendChild(cell);
       });grid.appendChild(row);
     });
-    if(!rows.length)grid.innerHTML='<div class="smallmuted" style="padding:16px">Geen resources of taken voor deze filters. Beheer resources bij Instellingen.</div>';
+    if(!rows.length)grid.innerHTML=CWSL.html('<div class="smallmuted" style="padding:16px">Geen resources of taken voor deze filters. Beheer resources bij Instellingen.</div>');
   }
 
   function syncBoardRows(){
@@ -390,7 +393,7 @@ var CWS = window.CWS;</script>
         .map(r=>({
           id: r.id || r.id===0 ? String(r.id) : String(r.id||r.id),
           resId: r.id ? String(r.id) : undefined,
-          label: r.name || r.name===0 ? String(r.name) : (r.name || r.id || 'Resource'),
+          label: r.name || r.name===0 ? String(r.name) : (r.name || r.id || CWSL.t('Resource')),
           dept: r.dept || '',
           cells: { res: r.name || r.name===0 ? String(r.name) : (r.name||'') }
         }));
@@ -445,8 +448,8 @@ var CWS = window.CWS;</script>
       th.dataset.colId = c.id;
       th.style.minWidth = (c.w||160) + 'px';
       th.innerHTML = c.fixed
-        ? `<span class="smallmuted" style="display:inline-block; width:100%; text-align:center;">⋯</span>`
-        : `<div style="display:flex; align-items:center; gap:8px;">
+        ? CWSL.html`<span class="smallmuted" style="display:inline-block; width:100%; text-align:center;">⋯</span>`
+        : CWSL.html`<div style="display:flex; align-items:center; gap:8px;">
              <span contenteditable="true" data-colname="${c.id}" style="outline:none; flex:1;">${c.name}</span>
              <button class="btn" data-col-del="${c.id}" title="Kolom verwijderen" style="padding:2px 6px;">✕</button>
            </div>`;
@@ -464,7 +467,7 @@ var CWS = window.CWS;</script>
           m.cols.splice(to,0,col);
           return s;
         });
-        UI.toast('Kolom verplaatst');
+        UI.toast(CWSL.t('Kolom verplaatst'));
         renderOverview();
       });
       head.appendChild(th);
@@ -495,7 +498,7 @@ var CWS = window.CWS;</script>
           m.rows.splice(to,0,rr);
           return s;
         });
-        UI.toast('Rij verplaatst');
+        UI.toast(CWSL.t('Rij verplaatst'));
         renderOverview();
       });
 
@@ -509,7 +512,7 @@ var CWS = window.CWS;</script>
         if(c.id==='act'){
           td.contentEditable = 'false';
           td.style.whiteSpace='nowrap';
-          td.innerHTML = `
+          td.innerHTML = CWSL.html`
             <button class="btn" data-act="copy" title="Kopieer cel (📋)" style="padding:2px 6px;">📋</button>
             <button class="btn" data-act="dup" title="Dupliceer rij (⧉)" style="padding:2px 6px;">⧉</button>
             <button class="btn" data-act="del" title="Verwijder rij (🗑)" style="padding:2px 6px;">🗑</button>
@@ -521,7 +524,7 @@ var CWS = window.CWS;</script>
                 const cur = __pbLastCell;
                 const v = cur && cur.key===key ? (model.rows.find(x=>x.id===cur.rowId)?.cells?.[cur.colId] || '') : '';
                 navigator.clipboard?.writeText(String(v||''));
-                UI.toast('Gekopieerd');
+                UI.toast(CWSL.t('Gekopieerd'));
               }
               if(a==='dup'){
                 pushHistory(snap());
@@ -533,7 +536,7 @@ var CWS = window.CWS;</script>
                   m.rows.splice(idx+1,0,copy);
                   return s;
                 });
-                UI.toast('Rij gedupliceerd');
+                UI.toast(CWSL.t('Rij gedupliceerd'));
                 renderOverview();
               }
               if(a==='del'){
@@ -541,10 +544,10 @@ var CWS = window.CWS;</script>
                 writeBoard(s=>{
                   const m=s.planbord.byDeptWeek[key];
                   m.rows = (m.rows||[]).filter(x=>x.id!==r.id);
-                  if(!m.rows.length) m.rows.push({ id:'r'+Date.now(), label:'Resource', cells:{ res:'Resource' } });
+                  if(!m.rows.length) m.rows.push({ id:'r'+Date.now(), label:CWSL.t('Resource'), cells:{ res:'Resource' } });
                   return s;
                 });
-                UI.toast('Rij verwijderd');
+                UI.toast(CWSL.t('Rij verwijderd'));
                 renderOverview();
               }
             });
@@ -595,7 +598,7 @@ var CWS = window.CWS;</script>
           (m.rows||[]).forEach(r=>{ if(r.cells) delete r.cells[id]; });
           return s;
         });
-        UI.toast('Kolom verwijderd');
+        UI.toast(CWSL.t('Kolom verwijderd'));
         renderOverview();
       });
     });
@@ -617,10 +620,10 @@ var CWS = window.CWS;</script>
     writeBoard(s=>{
       const m=s.planbord.byDeptWeek[key];
       const n = (m.rows?.length||0) + 1;
-      m.rows.push({ id:`r${Date.now()}`, label:`Rij ${n}`, cells:{ res:`Rij ${n}` } });
+      m.rows.push({ id:`r${Date.now()}`, label:CWSL.text`Rij ${n}`, cells:{ res:`Rij ${n}` } });
       return s;
     });
-    UI.toast('Rij toegevoegd');
+    UI.toast(CWSL.t('Rij toegevoegd'));
     renderOverview();
   }
   function addOverviewCol(){
@@ -633,7 +636,7 @@ var CWS = window.CWS;</script>
       m.cols.push({ id:`c${Date.now()}`, name:`Kolom ${n}`, w:180 });
       return s;
     });
-    UI.toast('Kolom toegevoegd');
+    UI.toast(CWSL.t('Kolom toegevoegd'));
     renderOverview();
   }
 
@@ -673,15 +676,15 @@ var CWS = window.CWS;</script>
   document.getElementById('addColBtn').addEventListener('click', addOverviewCol);
 
   document.getElementById("undoBtn").addEventListener("click", ()=>{
-    if(!CWS.canUndo?.()) return UI.toast("Niets om undo te doen");
+    if(!CWS.canUndo?.()) return UI.toast(CWSL.t("Niets om undo te doen"));
     CWS.undo?.();
-    UI.toast("Undo");
+    UI.toast(CWSL.t("Undo"));
     render();
   });
   document.getElementById("redoBtn").addEventListener("click", ()=>{
-    if(!CWS.canRedo?.()) return UI.toast("Niets om redo te doen");
+    if(!CWS.canRedo?.()) return UI.toast(CWSL.t("Niets om redo te doen"));
     CWS.redo?.();
-    UI.toast("Redo");
+    UI.toast(CWSL.t("Redo"));
     render();
   });
 

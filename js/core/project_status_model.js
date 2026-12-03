@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* Project lifecycle status; task progress and historical snapshots stay separate. */
 (function(root){
   "use strict";
@@ -71,9 +72,9 @@
   }
   function setManualStatus(state,id,status){
     const project=projectOf(state,id);
-    if(!project)throw new Error("Project is niet meer aanwezig.");
+    if(!project)throw new Error(CWSL.t("Project is niet meer aanwezig."));
     if(!values.includes(status)||!manualOptions(state,id).includes(status)){
-      throw new Error("De actieve projectstatus volgt de opgeslagen fasen in de Gantt. Kies Gereed om het project af te ronden.");
+      throw new Error(CWSL.t("De actieve projectstatus volgt de opgeslagen fasen in de Gantt. Kies Gereed om het project af te ronden."));
     }
     project.status=status;
     return status;

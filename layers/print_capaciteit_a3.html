@@ -1,16 +1,18 @@
 <!doctype html><html lang="nl"><head>
+<script src="/js/core/locale.js?v=20261203-languages"></script>
+<script src="/js/core/locale-catalog.js?v=20261203-languages"></script>
 <meta charset="utf-8"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261202-r11a"/>
-<title>Capaciteit – A3</title>
+<title data-cws-i18n-node="{&quot;0&quot;:&quot;Capaciteit – A3&quot;}">Capaciteit – A3</title>
 <link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
 <script src="../js/core/company_frame.js?v=20261202-r11a"></script>
 </head>
 <body class="print-a3">
 <div class="print-header">
   <div style="display:flex;align-items:center;gap:10px;">
-    <img id="logo" alt="logo" style="width:36px;height:36px;border-radius:8px;object-fit:contain;display:none;"/>
+    <img id="logo" alt="logo" style="width:36px;height:36px;border-radius:8px;object-fit:contain;display:none;" data-cws-i18n-alt="logo"/>
     <div>
-      <div class="print-title">CAPACITY PLANNING</div>
+      <div class="print-title" data-cws-i18n-node="{&quot;0&quot;:&quot;CAPACITY PLANNING&quot;}">CAPACITY PLANNING</div>
       <div class="print-sub" id="meta"></div>
     </div>
   </div>
@@ -20,16 +22,16 @@
 <table>
   <thead>
     <tr>
-      <th>Projectnummer</th>
-      <th>Projectnaam</th>
-      <th>Opdrachtgever</th>
-      <th>Uren benodigd</th>
-      <th>Uren ingepland</th>
-      <th id="d1">Ma</th>
-      <th id="d2">Di</th>
-      <th id="d3">Wo</th>
-      <th id="d4">Do</th>
-      <th id="d5">Vr</th>
+      <th data-cws-i18n-node="{&quot;0&quot;:&quot;Projectnummer&quot;}">Projectnummer</th>
+      <th data-cws-i18n-node="{&quot;0&quot;:&quot;Projectnaam&quot;}">Projectnaam</th>
+      <th data-cws-i18n-node="{&quot;0&quot;:&quot;Opdrachtgever&quot;}">Opdrachtgever</th>
+      <th data-cws-i18n-node="{&quot;0&quot;:&quot;Uren benodigd&quot;}">Uren benodigd</th>
+      <th data-cws-i18n-node="{&quot;0&quot;:&quot;Uren ingepland&quot;}">Uren ingepland</th>
+      <th id="d1" data-cws-i18n-node="{&quot;0&quot;:&quot;Ma&quot;}">Ma</th>
+      <th id="d2" data-cws-i18n-node="{&quot;0&quot;:&quot;Di&quot;}">Di</th>
+      <th id="d3" data-cws-i18n-node="{&quot;0&quot;:&quot;Wo&quot;}">Wo</th>
+      <th id="d4" data-cws-i18n-node="{&quot;0&quot;:&quot;Do&quot;}">Do</th>
+      <th id="d5" data-cws-i18n-node="{&quot;0&quot;:&quot;Vr&quot;}">Vr</th>
     </tr>
   </thead>
   <tbody id="rows"></tbody>
@@ -39,7 +41,8 @@
  var p=null; try{ p=(window.opener&&window.opener.CWS)||(window.parent&&window.parent!==window&&window.parent.CWS)||null; }catch(_e){ p=null; }
  if(p){ window.CWS=p; } else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261203-notepad1"><\/script>'); }
 })(); var CWS=window.CWS;</script>
-<script>
+<script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
+
   const st = CWS.getState();
   const proj = st.projects.byId;
   const order = st.projects.order;
@@ -54,7 +57,7 @@
     return ISOweekStart;
   }
   function fmtRange(d0, d4){
-    const months = ["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
+    const months = [CWSL.t("Januari"),CWSL.t("Februari"),CWSL.t("Maart"),CWSL.t("April"),CWSL.t("Mei"),CWSL.t("Juni"),CWSL.t("Juli"),CWSL.t("Augustus"),CWSL.t("September"),CWSL.t("Oktober"),CWSL.t("November"),CWSL.t("December")];
     return `${months[d0.getUTCMonth()]} ${d0.getUTCDate()} - ${d4.getUTCDate()}`;
   }
   function dayLabel(i, d){
@@ -70,8 +73,8 @@
   document.getElementById('d4').textContent = dayLabel(3, days[3]);
   document.getElementById('d5').textContent = dayLabel(4, days[4]);
 
-  document.getElementById("meta").textContent = `Week ${wk.week} - ${wk.year} • ${fmtRange(days[0], days[4])}`;
-  document.getElementById('stamp').textContent = new Date().toLocaleString('nl-NL');
+  document.getElementById("meta").textContent = CWSL.text`Week ${wk.week} - ${wk.year} • ${fmtRange(days[0], days[4])}`;
+  document.getElementById('stamp').textContent = new Date().toLocaleString(CWSL.locale());
 
   // branding
   const logoData = st.company?.logo || st.branding?.logo || st.ui?.logo || null;
@@ -109,15 +112,15 @@
     const need = Number(p.needHours ?? needByP[id] ?? 0);
     totNeed += need; totPlan += Number(a.total||0); for(let i=0;i<5;i++) totDays[i]+=Number(a.days[i]||0);
     const tr=document.createElement("tr");
-    tr.innerHTML = `<td>${p.nr||id}</td><td>${p.name||''}</td><td>${p.client||''}</td><td style="text-align:right">${need}</td><td style="text-align:center">${a.total||0}</td>`+
-      a.days.map(v=>`<td style="text-align:center">${v||''}</td>`).join('');
+    tr.innerHTML = CWSL.html`<td>${p.nr||id}</td><td>${p.name||''}</td><td>${p.client||''}</td><td style="text-align:right">${need}</td><td style="text-align:center">${a.total||0}</td>`+
+      a.days.map(v=>CWSL.html`<td style="text-align:center">${v||''}</td>`).join('');
     tb.appendChild(tr);
   });
 
   const trT=document.createElement('tr');
   trT.style.fontWeight='900';
-  trT.innerHTML = `<td>Totaal</td><td></td><td></td><td style="text-align:right">${totNeed}</td><td style="text-align:center">${totPlan}</td>`+
-    totDays.map(v=>`<td style="text-align:center">${v||''}</td>`).join('');
+  trT.innerHTML = CWSL.html`<td>Totaal</td><td></td><td></td><td style="text-align:right">${totNeed}</td><td style="text-align:center">${totPlan}</td>`+
+    totDays.map(v=>CWSL.html`<td style="text-align:center">${v||''}</td>`).join('');
   tb.appendChild(trT);
 </script>
 </body></html>

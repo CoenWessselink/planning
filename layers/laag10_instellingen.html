@@ -1,4 +1,6 @@
 <!doctype html><html lang="nl"><head>
+<script src="/js/core/locale.js?v=20261203-languages"></script>
+<script src="/js/core/locale-catalog.js?v=20261203-languages"></script>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261202-r11a"/>
 <style>
@@ -102,44 +104,44 @@
 </head>
 <body class="r02-settings" style="background:transparent">
 <div class="panel">
-  <nav class="r02-settings-main-tabs" aria-label="Instellingen onderdelen">
-    <button class="active" data-settings-view="general" aria-current="page">Algemeen</button>
-    <button data-settings-view="afdelingen">Afdelingen</button>
-    <button data-settings-view="werknemers">Medewerkers</button>
-    <button data-settings-view="kalender">Kalender</button>
-    <button data-settings-view="tables">Tabellen</button>
+  <nav class="r02-settings-main-tabs" aria-label="Instellingen onderdelen" data-cws-i18n-aria-label="Instellingen onderdelen">
+    <button class="active" data-settings-view="general" aria-current="page" data-cws-i18n-node="{&quot;0&quot;:&quot;Algemeen&quot;}">Algemeen</button>
+    <button data-settings-view="afdelingen" data-cws-i18n-node="{&quot;0&quot;:&quot;Afdelingen&quot;}">Afdelingen</button>
+    <button data-settings-view="werknemers" data-cws-i18n-node="{&quot;0&quot;:&quot;Medewerkers&quot;}">Medewerkers</button>
+    <button data-settings-view="kalender" data-cws-i18n-node="{&quot;0&quot;:&quot;Kalender&quot;}">Kalender</button>
+    <button data-settings-view="tables" data-cws-i18n-node="{&quot;0&quot;:&quot;Tabellen&quot;}">Tabellen</button>
   </nav>
   <div class="r02-settings-home" id="settingsHome">
     <section class="r02-settings-card">
-      <h2>Bedrijf en voorkeuren</h2><p>Eén plek voor instellingen die overal doorwerken</p>
-      <label>Bedrijfsnaam<input class="input" id="r02CompanyName" autocomplete="organization"></label>
-      <label>Standaard werkweek<select id="r02Workweek"><option value="weekdays">Maandag t/m vrijdag</option><option value="six">Maandag t/m zaterdag</option><option value="all">Alle dagen</option><option value="custom">Aangepast weekpatroon behouden</option></select></label>
-      <label class="r02-settings-check"><input type="checkbox" id="r02HighlightWeekends"> Weekenden markeren</label>
-      <label class="r02-settings-check"><input type="checkbox" id="r02BlockWeekends"> Weekenden niet planbaar</label>
-      <p class="smallmuted" id="r02WeekendHint">Datumuitzonderingen in de bedrijfskalender blijven gelden.</p>
-      <div class="r02-settings-row"><label>Standaardweergave planning<select id="r02PlanningView"><option value="day">Dag</option><option value="week">Week</option><option value="month">Maand</option></select></label><label>Dichtheid tabellen<select id="r02Density"><option value="compact">Compact</option><option value="comfortable">Ruim</option></select></label></div>
-      <button class="btn primary" id="r02SettingsSave">Instellingen opslaan</button>
-      <button class="btn" id="quickCompany">Alle bedrijfsgegevens</button>
-      <button class="btn" id="quickLogo">Logo uploaden</button>
+      <h2 data-cws-i18n-node="{&quot;0&quot;:&quot;Bedrijf en voorkeuren&quot;}">Bedrijf en voorkeuren</h2><p data-cws-i18n-node="{&quot;0&quot;:&quot;Eén plek voor instellingen die overal doorwerken&quot;}">Eén plek voor instellingen die overal doorwerken</p>
+      <label data-cws-i18n-node="{&quot;0&quot;:&quot;Bedrijfsnaam&quot;}">Bedrijfsnaam<input class="input" id="r02CompanyName" autocomplete="organization"></label>
+      <label data-cws-i18n-node="{&quot;0&quot;:&quot;Standaard werkweek&quot;}">Standaard werkweek<select id="r02Workweek"><option value="weekdays" data-cws-i18n-node="{&quot;0&quot;:&quot;Maandag t/m vrijdag&quot;}">Maandag t/m vrijdag</option><option value="six" data-cws-i18n-node="{&quot;0&quot;:&quot;Maandag t/m zaterdag&quot;}">Maandag t/m zaterdag</option><option value="all" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle dagen&quot;}">Alle dagen</option><option value="custom" data-cws-i18n-node="{&quot;0&quot;:&quot;Aangepast weekpatroon behouden&quot;}">Aangepast weekpatroon behouden</option></select></label>
+      <label class="r02-settings-check" data-cws-i18n-node="{&quot;1&quot;:&quot; Weekenden markeren&quot;}"><input type="checkbox" id="r02HighlightWeekends"> Weekenden markeren</label>
+      <label class="r02-settings-check" data-cws-i18n-node="{&quot;1&quot;:&quot; Weekenden niet planbaar&quot;}"><input type="checkbox" id="r02BlockWeekends"> Weekenden niet planbaar</label>
+      <p class="smallmuted" id="r02WeekendHint" data-cws-i18n-node="{&quot;0&quot;:&quot;Datumuitzonderingen in de bedrijfskalender blijven gelden.&quot;}">Datumuitzonderingen in de bedrijfskalender blijven gelden.</p>
+      <div class="r02-settings-row"><label data-cws-i18n-node="{&quot;0&quot;:&quot;Standaardweergave planning&quot;}">Standaardweergave planning<select id="r02PlanningView"><option value="day" data-cws-i18n-node="{&quot;0&quot;:&quot;Dag&quot;}">Dag</option><option value="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Week&quot;}">Week</option><option value="month" data-cws-i18n-node="{&quot;0&quot;:&quot;Maand&quot;}">Maand</option></select></label><label data-cws-i18n-node="{&quot;0&quot;:&quot;Dichtheid tabellen&quot;}">Dichtheid tabellen<select id="r02Density"><option value="compact" data-cws-i18n-node="{&quot;0&quot;:&quot;Compact&quot;}">Compact</option><option value="comfortable" data-cws-i18n-node="{&quot;0&quot;:&quot;Ruim&quot;}">Ruim</option></select></label></div>
+      <button class="btn primary" id="r02SettingsSave" data-cws-i18n-node="{&quot;0&quot;:&quot;Instellingen opslaan&quot;}">Instellingen opslaan</button>
+      <button class="btn" id="quickCompany" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle bedrijfsgegevens&quot;}">Alle bedrijfsgegevens</button>
+      <button class="btn" id="quickLogo" data-cws-i18n-node="{&quot;0&quot;:&quot;Logo uploaden&quot;}">Logo uploaden</button>
     </section>
     <div class="r02-settings-secondary">
-      <section class="r02-settings-card"><h2>Afdelingen beheren</h2><p>Actieve afdelingen bepalen de keuzelijsten in het programma</p><p>Alleen hier worden afdelingen toegevoegd of verwijderd. Bestaande planning en uren blijven behouden als een afdeling vervalt.</p><button class="btn primary" data-open-setting="afdelingen">Open Afdelingen</button></section>
-      <section class="r02-settings-card"><h2>Kalender en medewerkers</h2><p>Beschikbaarheid als gezamenlijke basis</p><div><button class="btn" id="r02WorkweekOpen">Werkweek beheren</button></div><div><button class="btn" id="r02CalendarOpen">Niet-werkbare dagen</button></div></section>
+      <section class="r02-settings-card"><h2 data-cws-i18n-node="{&quot;0&quot;:&quot;Afdelingen beheren&quot;}">Afdelingen beheren</h2><p data-cws-i18n-node="{&quot;0&quot;:&quot;Actieve afdelingen bepalen de keuzelijsten in het programma&quot;}">Actieve afdelingen bepalen de keuzelijsten in het programma</p><p data-cws-i18n-node="{&quot;0&quot;:&quot;Alleen hier worden afdelingen toegevoegd of verwijderd. Bestaande planning en uren blijven behouden als een afdeling vervalt.&quot;}">Alleen hier worden afdelingen toegevoegd of verwijderd. Bestaande planning en uren blijven behouden als een afdeling vervalt.</p><button class="btn primary" data-open-setting="afdelingen" data-cws-i18n-node="{&quot;0&quot;:&quot;Open Afdelingen&quot;}">Open Afdelingen</button></section>
+      <section class="r02-settings-card"><h2 data-cws-i18n-node="{&quot;0&quot;:&quot;Kalender en medewerkers&quot;}">Kalender en medewerkers</h2><p data-cws-i18n-node="{&quot;0&quot;:&quot;Beschikbaarheid als gezamenlijke basis&quot;}">Beschikbaarheid als gezamenlijke basis</p><div><button class="btn" id="r02WorkweekOpen" data-cws-i18n-node="{&quot;0&quot;:&quot;Werkweek beheren&quot;}">Werkweek beheren</button></div><div><button class="btn" id="r02CalendarOpen" data-cws-i18n-node="{&quot;0&quot;:&quot;Niet-werkbare dagen&quot;}">Niet-werkbare dagen</button></div></section>
     </div>
   </div>
   <div class="settings-wrap" id="settingsTables" hidden>
-    <section class="r02-settings-catalog"><input class="input" id="settingsCatalogSearch" placeholder="Zoeken in instellingen…" aria-label="Zoeken in instellingen"><div id="settingsCatalog"></div></section>
+    <section class="r02-settings-catalog"><input class="input" id="settingsCatalogSearch" placeholder="Zoeken in instellingen…" aria-label="Zoeken in instellingen" data-cws-i18n-placeholder="Zoeken in instellingen…" data-cws-i18n-aria-label="Zoeken in instellingen"><div id="settingsCatalog"></div></section>
     <div class="side" id="side"></div>
 
     <div class="tiles">
       <div class="panel" style="margin-bottom:12px;">
         <div class="panel-head" style="border-bottom:0;">
           <div class="panel-tools">
-            <div style="font-size:18px; font-weight:900;" id="sectionTitle">Accountinformatie</div>
-            <span class="smallmuted" id="sectionHint">Beheer profiel en beveiliging.</span>
+            <div style="font-size:18px; font-weight:900;" id="sectionTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Accountinformatie&quot;}">Accountinformatie</div>
+            <span class="smallmuted" id="sectionHint" data-cws-i18n-node="{&quot;0&quot;:&quot;Beheer profiel en beveiliging.&quot;}">Beheer profiel en beveiliging.</span>
           </div>
           <div class="panel-tools">
-            <button class="btn" id="addBtn">Nieuw item</button>
+            <button class="btn" id="addBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuw item&quot;}">Nieuw item</button>
           </div>
         </div>
       </div>
@@ -149,7 +151,7 @@
   </div>
 
   <div class="footerbar">
-    <div class="smallmuted">Wijzigingen worden gedeeld met de planning.</div>
+    <div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Wijzigingen worden gedeeld met de planning.&quot;}">Wijzigingen worden gedeeld met de planning.</div>
 
   </div>
 </div>
@@ -158,18 +160,18 @@
 <div class="modal-backdrop" id="crudBackdrop" aria-hidden="true">
   <div class="modal modal-sm" role="dialog" aria-modal="true">
     <div class="modal-head">
-      <span id="crudTitle">Item</span>
-      <button class="close" id="crudClose" aria-label="Sluiten">✕</button>
+      <span id="crudTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Item&quot;}">Item</span>
+      <button class="close" id="crudClose" aria-label="Sluiten" data-cws-i18n-aria-label="Sluiten">✕</button>
     </div>
     <div class="modal-body">
-      <div class="formrow"><div class="label">Titel</div><input class="input" id="fTitle" placeholder="Titel" aria-label="Functietitel"></div>
-      <div class="formrow"><div class="label">Beschrijving</div><input class="input" id="fDesc" placeholder="Korte uitleg" aria-label="Functiebeschrijving"></div>
-      <div class="formrow"><div class="label">Icon</div><input class="input" id="fIcon" placeholder="👤 / 🔒 / ⚙️" aria-label="Functie-icoon"></div>
+      <div class="formrow"><div class="label" data-cws-i18n-node="{&quot;0&quot;:&quot;Titel&quot;}">Titel</div><input class="input" id="fTitle" placeholder="Titel" aria-label="Functietitel" data-cws-i18n-placeholder="Titel" data-cws-i18n-aria-label="Functietitel"></div>
+      <div class="formrow"><div class="label" data-cws-i18n-node="{&quot;0&quot;:&quot;Beschrijving&quot;}">Beschrijving</div><input class="input" id="fDesc" placeholder="Korte uitleg" aria-label="Functiebeschrijving" data-cws-i18n-placeholder="Korte uitleg" data-cws-i18n-aria-label="Functiebeschrijving"></div>
+      <div class="formrow"><div class="label" data-cws-i18n-node="{&quot;0&quot;:&quot;Icon&quot;}">Icon</div><input class="input" id="fIcon" placeholder="👤 / 🔒 / ⚙️" aria-label="Functie-icoon" data-cws-i18n-aria-label="Functie-icoon"></div>
       <div style="display:flex; justify-content:space-between; gap:10px; margin-top:14px;">
-        <button class="btn" id="deleteBtn">Verwijderen</button>
+        <button class="btn" id="deleteBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Verwijderen&quot;}">Verwijderen</button>
         <div style="display:flex; gap:10px;">
-          <button class="btn" id="cancelBtn">Annuleren</button>
-          <button class="btn" id="saveBtn">Opslaan</button>
+          <button class="btn" id="cancelBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Annuleren&quot;}">Annuleren</button>
+          <button class="btn" id="saveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslaan&quot;}">Opslaan</button>
         </div>
       </div>
     </div>
@@ -180,52 +182,52 @@
 <!-- Template manager modal (Phase 14) -->
 <div class="modal-backdrop" id="tplBackdrop" aria-hidden="true">
   <div class="modal" role="dialog" aria-modal="true">
-    <div class="modal-head">
+    <div class="modal-head" data-cws-i18n-node="{&quot;0&quot;:&quot;\n      Templates – Taken &amp; Fasen\n      &quot;}">
       Templates – Taken & Fasen
-      <button class="close" id="tplClose" aria-label="Sluiten">✕</button>
+      <button class="close" id="tplClose" aria-label="Sluiten" data-cws-i18n-aria-label="Sluiten">✕</button>
     </div>
     <div class="modal-body tpl-modal-body">
       <div style="border:1px solid var(--border); border-radius:14px; overflow:hidden; background:#fff;">
-        <div class="listhead">Templates</div>
+        <div class="listhead" data-cws-i18n-node="{&quot;0&quot;:&quot;Templates&quot;}">Templates</div>
         <div style="padding:10px 12px; border-bottom:1px solid var(--border); display:flex; gap:10px;">
-          <button class="btn" id="tplNew">Nieuw template</button>
+          <button class="btn" id="tplNew" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuw template&quot;}">Nieuw template</button>
         </div>
         <div id="tplList"></div>
       </div>
 
       <div style="border:1px solid var(--border); border-radius:14px; overflow:hidden; background:#fff;">
-        <div class="listhead" id="tplTitle">Template</div>
+        <div class="listhead" id="tplTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Template&quot;}">Template</div>
         <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-          <input class="input" id="tplName" placeholder="Template naam" style="min-width:260px;" aria-label="Templatenaam">
-          <button class="btn" id="tplSaveName">Opslaan naam</button>
-          <button class="btn" id="tplApply">Toepassen op projecten</button>
-          <button class="btn" id="tplDelete">Verwijder template</button>
+          <input class="input" id="tplName" placeholder="Template naam" style="min-width:260px;" aria-label="Templatenaam" data-cws-i18n-placeholder="Template naam" data-cws-i18n-aria-label="Templatenaam">
+          <button class="btn" id="tplSaveName" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslaan naam&quot;}">Opslaan naam</button>
+          <button class="btn" id="tplApply" data-cws-i18n-node="{&quot;0&quot;:&quot;Toepassen op projecten&quot;}">Toepassen op projecten</button>
+          <button class="btn" id="tplDelete" data-cws-i18n-node="{&quot;0&quot;:&quot;Verwijder template&quot;}">Verwijder template</button>
         </div>
 
         <div style="padding:12px; display:flex; justify-content:space-between; align-items:center;">
-          <strong>Fasen & taken</strong>
+          <strong data-cws-i18n-node="{&quot;0&quot;:&quot;Fasen &amp; taken&quot;}">Fasen & taken</strong>
           <div style="display:flex; gap:10px;">
-            <button class="btn" id="phAdd">Fase toevoegen</button>
-            <button class="btn" id="taskAdd">Taak toevoegen</button>
+            <button class="btn" id="phAdd" data-cws-i18n-node="{&quot;0&quot;:&quot;Fase toevoegen&quot;}">Fase toevoegen</button>
+            <button class="btn" id="taskAdd" data-cws-i18n-node="{&quot;0&quot;:&quot;Taak toevoegen&quot;}">Taak toevoegen</button>
           </div>
         </div>
-        <p class="tpl-order-help">Versleep aan ⋮⋮ of gebruik ↑ en ↓. Taken blijven in hun fase; fasen bewegen met hun taken.</p>
+        <p class="tpl-order-help" data-cws-i18n-node="{&quot;0&quot;:&quot;Versleep aan ⋮⋮ of gebruik ↑ en ↓. Taken blijven in hun fase; fasen bewegen met hun taken.&quot;}">Versleep aan ⋮⋮ of gebruik ↑ en ↓. Taken blijven in hun fase; fasen bewegen met hun taken.</p>
 
         <div class="table-wrap template-table-wrap">
           <table>
             <thead>
               <tr>
-                <th style="width:118px;">Volgorde</th>
-                <th style="width:160px;">Fase</th>
-                <th>Taak</th>
-                <th style="width:170px;">Voorgangers</th>
-                <th style="width:140px;">Afdeling</th>
-                <th style="width:140px;">Resource</th>
-                <th style="width:120px;">Start</th>
-                <th style="width:120px;">Einde</th>
-                <th style="width:90px;">Dagen</th>
-                <th style="width:110px;">Uren</th>
-                <th style="width:90px;">Kleur en vorm</th>
+                <th style="width:118px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Volgorde&quot;}">Volgorde</th>
+                <th style="width:160px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Fase&quot;}">Fase</th>
+                <th data-cws-i18n-node="{&quot;0&quot;:&quot;Taak&quot;}">Taak</th>
+                <th style="width:170px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Voorgangers&quot;}">Voorgangers</th>
+                <th style="width:140px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Afdeling&quot;}">Afdeling</th>
+                <th style="width:140px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Resource&quot;}">Resource</th>
+                <th style="width:120px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Start&quot;}">Start</th>
+                <th style="width:120px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Einde&quot;}">Einde</th>
+                <th style="width:90px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Dagen&quot;}">Dagen</th>
+                <th style="width:110px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Uren&quot;}">Uren</th>
+                <th style="width:90px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Kleur en vorm&quot;}">Kleur en vorm</th>
 </tr>
             </thead>
             <tbody id="tplRows"></tbody>
@@ -233,7 +235,7 @@
         </div>
 
         <div class="footerbar">
-          <div class="smallmuted">Wijzigingen worden automatisch opgeslagen.</div>
+          <div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Wijzigingen worden automatisch opgeslagen.&quot;}">Wijzigingen worden automatisch opgeslagen.</div>
           <div id="tplOrderStatus" role="status" aria-live="polite"></div>
         </div>
       </div>
@@ -245,21 +247,21 @@
 <!-- Company logo modal (V27) -->
 <div class="modal-backdrop" id="logoBackdrop" aria-hidden="true">
   <div class="modal modal-sm" role="dialog" aria-modal="true">
-    <div class="modal-head">
+    <div class="modal-head" data-cws-i18n-node="{&quot;0&quot;:&quot;\n      Bedrijfslogo\n      &quot;}">
       Bedrijfslogo
-      <button class="close" id="logoClose" aria-label="Sluiten">✕</button>
+      <button class="close" id="logoClose" aria-label="Sluiten" data-cws-i18n-aria-label="Sluiten">✕</button>
     </div>
     <div class="modal-body">
       <div class="formrow">
-        <div class="label">Logo uploaden</div>
-        <input class="input" id="logoInput" type="file" accept="image/png,image/jpeg,image/jpg" aria-label="Bedrijfslogo selecteren">
-        <div class="smallmuted">PNG/JPG/JPEG. SVG wordt bewust niet opgeslagen vanwege veiligheid; gebruik PNG voor vectorlogo’s. Maximaal 1,5 MB na optimalisatie. JPG/PNG worden automatisch passend verkleind.</div>
+        <div class="label" data-cws-i18n-node="{&quot;0&quot;:&quot;Logo uploaden&quot;}">Logo uploaden</div>
+        <input class="input" id="logoInput" type="file" accept="image/png,image/jpeg,image/jpg" aria-label="Bedrijfslogo selecteren" data-cws-i18n-aria-label="Bedrijfslogo selecteren">
+        <div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;PNG/JPG/JPEG. SVG wordt bewust niet opgeslagen vanwege veiligheid; gebruik PNG voor vectorlogo’s. Maximaal 1,5 MB na optimalisatie. JPG/PNG worden automatisch passend verkleind.&quot;}">PNG/JPG/JPEG. SVG wordt bewust niet opgeslagen vanwege veiligheid; gebruik PNG voor vectorlogo’s. Maximaal 1,5 MB na optimalisatie. JPG/PNG worden automatisch passend verkleind.</div>
       </div>
-      <div class="logo-preview-box" id="logoPreview"><span class="smallmuted">Nog geen logo ingesteld.</span></div>
+      <div class="logo-preview-box" id="logoPreview"><span class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Nog geen logo ingesteld.&quot;}">Nog geen logo ingesteld.</span></div>
       <div class="logo-meta" id="logoMeta"></div>
       <div style="display:flex;justify-content:space-between;gap:10px;margin-top:14px;">
-        <button class="btn" id="logoDelete">Logo verwijderen</button>
-        <div style="display:flex;gap:10px;"><button class="btn" id="logoCancel">Sluiten</button></div>
+        <button class="btn" id="logoDelete" data-cws-i18n-node="{&quot;0&quot;:&quot;Logo verwijderen&quot;}">Logo verwijderen</button>
+        <div style="display:flex;gap:10px;"><button class="btn" id="logoCancel" data-cws-i18n-node="{&quot;0&quot;:&quot;Sluiten&quot;}">Sluiten</button></div>
       </div>
     </div>
   </div>
@@ -275,7 +277,7 @@ var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261202-r11a"></script>
 <script src="../js/core/ui.js?v=20261202-r11a"></script>
 <script src="../js/core/template-order.js?v=20261203-notepad1"></script>
-<script>
+<script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
   function openAppsMenuSafe(){
     try{ UI.openAppsMenuSafe(); }
     catch(e){ try{ parent.postMessage({type:'cws_apps_menu'}, location.origin); }catch(_){} }
@@ -290,52 +292,52 @@ var CWS = window.CWS;</script>
     const seed = {
       activeSection: "Accountinformatie",
       sections: [
-        { name:"Accountinformatie", hint:"Beheer profiel en beveiliging.", items:[
-          { id:"profiel", title:"Profiel", desc:"Naam, contactgegevens, handtekening.", icon:"👤" },
-          { id:"beveiliging", title:"Beveiliging", desc:"Wachtwoord, 2FA, sessies.", icon:"🔒" },
+        { name:"Accountinformatie", hint:CWSL.t("Beheer profiel en beveiliging."), items:[
+          { id:"profiel", title:CWSL.t("Profiel"), desc:CWSL.t("Naam, contactgegevens, handtekening."), icon:"👤" },
+          { id:"beveiliging", title:CWSL.t("Beveiliging"), desc:CWSL.t("Wachtwoord, 2FA, sessies."), icon:"🔒" },
         ]},
-        { name:"Voorkeuren", hint:"Taal, tijdzone, thema.", items:[
-          { id:"algemeen", title:"Algemeen", desc:"Taal, tijdzone, datumformat.", icon:"⚙️" },
-          { id:"weergave", title:"Weergave", desc:"Thema, dichtheid, raster.", icon:"🎛️" },
+        { name:"Voorkeuren", hint:CWSL.t("Taal, tijdzone, thema."), items:[
+          { id:"algemeen", title:CWSL.t("Algemeen"), desc:CWSL.t("Taal, tijdzone, datumformat."), icon:"⚙️" },
+          { id:"weergave", title:CWSL.t("Weergave"), desc:CWSL.t("Thema, dichtheid, raster."), icon:"🎛️" },
         ]},
-        { name:"Organisatie", hint:"Bedrijfsdata en teams.", items:[
-          { id:"bedrijf", title:"Bedrijf", desc:"Naam, adres, KVK, BTW.", icon:"🏢" },
-          { id:"afdelingen", title:"Afdelingen", desc:"Afdelingen, kleuren, capaciteit.", icon:"🏷️" },
-          { id:"rollen", title:"Rollen & rechten", desc:"Admin/Planner/Viewer rechten.", icon:"🧩" },
+        { name:"Organisatie", hint:CWSL.t("Bedrijfsdata en teams."), items:[
+          { id:"bedrijf", title:CWSL.t("Bedrijf"), desc:CWSL.t("Naam, adres, KVK, BTW."), icon:"🏢" },
+          { id:"afdelingen", title:CWSL.t("Afdelingen"), desc:CWSL.t("Afdelingen, kleuren, capaciteit."), icon:"🏷️" },
+          { id:"rollen", title:CWSL.t("Rollen & rechten"), desc:CWSL.t("Admin/Planner/Viewer rechten."), icon:"🧩" },
         ]},
-        { name:"Resources & Capaciteit", hint:"Werknemers, werkweken en kalenders.", items:[
-          { id:"werknemers", title:"Werknemers", desc:"Medewerkers, skills, werkweek.", icon:"👷" },
-          { id:"kalender", title:"Niet-werkbare dagen", desc:"Werkdag/Niet-werkdag per weekdag.", icon:"🗓️" },
-          { id:"capaciteit", title:"Capaciteit", desc:"Uurtypen, targets, overuren.", icon:"⏱️" },
+        { name:"Resources & Capaciteit", hint:CWSL.t("Werknemers, werkweken en kalenders."), items:[
+          { id:"werknemers", title:CWSL.t("Werknemers"), desc:CWSL.t("Medewerkers, skills, werkweek."), icon:"👷" },
+          { id:"kalender", title:CWSL.t("Niet-werkbare dagen"), desc:CWSL.t("Werkdag/Niet-werkdag per weekdag."), icon:"🗓️" },
+          { id:"capaciteit", title:CWSL.t("Capaciteit"), desc:CWSL.t("Uurtypen, targets, overuren."), icon:"⏱️" },
         ]},
-        { name:"Planning & Projectdefinities", hint:"Projectfasen, statussen, kolommen.", items:[
-          { id:"fasen", title:"Fasen & taken", desc:"Standaard fasen/taken, templates.", icon:"🧱" },
-          { id:"statussen", title:"Status & voortgang", desc:"Labels, kleuren, workflow.", icon:"🚦" },
-          { id:"kolommen", title:"Kolommenbeheer", desc:"Zichtbaarheid per module.", icon:"📐" },
+        { name:"Planning & Projectdefinities", hint:CWSL.t("Projectfasen, statussen, kolommen."), items:[
+          { id:"fasen", title:CWSL.t("Fasen & taken"), desc:CWSL.t("Standaard fasen/taken, templates."), icon:"🧱" },
+          { id:"statussen", title:CWSL.t("Status & voortgang"), desc:CWSL.t("Labels, kleuren, workflow."), icon:"🚦" },
+          { id:"kolommen", title:CWSL.t("Kolommenbeheer"), desc:CWSL.t("Zichtbaarheid per module."), icon:"📐" },
         ]},
-        { name:"Systeem & Data", hint:"Import/Export, audit en integraties.", items:[
-          { id:"io", title:"Import/Export", desc:"Excel/CSV, mapping, validatie.", icon:"📥" },
-          { id:"audit", title:"Auditlog", desc:"Wijzigingen, gebruikers, tijd.", icon:"🧾" },
-          { id:"integraties", title:"Integraties", desc:"API, webhooks, koppelingen.", icon:"🔌" },
-          { id:"portaal", title:"Klantportaal", desc:"Toegang voor klanten per module.", icon:"🌐" },
+        { name:"Systeem & Data", hint:CWSL.t("Import/Export, audit en integraties."), items:[
+          { id:"io", title:CWSL.t("Import/Export"), desc:CWSL.t("Excel/CSV, mapping, validatie."), icon:"📥" },
+          { id:"audit", title:CWSL.t("Auditlog"), desc:CWSL.t("Wijzigingen, gebruikers, tijd."), icon:"🧾" },
+          { id:"integraties", title:CWSL.t("Integraties"), desc:CWSL.t("API, webhooks, koppelingen."), icon:"🔌" },
+          { id:"portaal", title:CWSL.t("Klantportaal"), desc:CWSL.t("Toegang voor klanten per module."), icon:"🌐" },
         ]},
       ]
     };
     const prev=st.settings||{};
     const merged={...seed,...prev,sections:JSON.parse(JSON.stringify(prev.sections?.length?prev.sections:seed.sections))};
     const sys=merged.sections.find(section=>section.name==="Systeem & Data");
-    if(sys&&!sys.items.some(item=>item.id==="databeheer"))sys.items.unshift({id:"databeheer",title:"Data beheer",desc:"Importeren, herstelkopieën en testgegevens beheren.",icon:"!"});
+    if(sys&&!sys.items.some(item=>item.id==="databeheer"))sys.items.unshift({id:"databeheer",title:CWSL.t("Data beheer"),desc:CWSL.t("Importeren, herstelkopieën en testgegevens beheren."),icon:"!"});
     return merged;
   }
   function sideModel(){
     const sections=JSON.parse(JSON.stringify(ensureSettings().sections));
     const seen=new Set(sections.flatMap(section=>(section.items||[]).map(item=>item.id)));
     const extras=[];
-    for(const [id,item] of [...Object.entries(TABLES),...Object.entries(DS),["databeheer",{title:"Data beheer",hint:"Importeren en herstelkopieën beheren."}]]){
+    for(const [id,item] of [...Object.entries(TABLES),...Object.entries(DS),["databeheer",{title:CWSL.t("Data beheer"),hint:CWSL.t("Importeren en herstelkopieën beheren.")}]]){
       if(seen.has(id)||seen.has(id==="locale"?"algemeen":id))continue;
-      seen.add(id);extras.push({id,title:item.title||id,desc:item.hint||"Stamgegevens beheren.",icon:"▦"});
+      seen.add(id);extras.push({id,title:item.title||id,desc:item.hint||CWSL.t("Stamgegevens beheren."),icon:"▦"});
     }
-    if(extras.length)sections.push({name:"Overige tabellen",hint:"Alle bestaande stamgegevens en voorkeuren.",items:extras});
+    if(extras.length)sections.push({name:"Overige tabellen",hint:CWSL.t("Alle bestaande stamgegevens en voorkeuren."),items:extras});
     return sections;
   }
   function setActive(name){CWS.setUi(ui=>{ui.settingsSection=name;});render();}
@@ -371,9 +373,9 @@ var CWS = window.CWS;</script>
   function tplColorHex(value){return CWS_COLOR_MAP[value]||(/^#[0-9a-f]{3,8}$/i.test(String(value))?value:"#64748b");}
   function colorSelectHtml(k, pi, ti, value){
     const key=normalizeTplColor(value);
-    const custom=!CWS_COLOR_MAP[key]?`<option value="${tplEsc(key)}" selected>Eigen kleur (${tplEsc(key)})</option>`:"";
-    const opts=custom+UI.colorPalette.map(c=>`<option value="${tplEsc(c.value)}" ${key===c.value?"selected":""}>${tplEsc(c.label)}</option>`).join("");
-    return `<div class="color-pick"><span class="color-swatch" style="background:${tplColorHex(key)}"></span><select class="input" data-k="${k}" data-pi="${pi}" data-ti="${ti}" aria-label="Taakkleur kiezen">${opts}</select></div>`;
+    const custom=!CWS_COLOR_MAP[key]?CWSL.html`<option value="${tplEsc(key)}" selected>Eigen kleur (${tplEsc(key)})</option>`:"";
+    const opts=custom+UI.colorPalette.map(c=>CWSL.html`<option value="${tplEsc(c.value)}" ${key===c.value?"selected":""}>${tplEsc(c.label)}</option>`).join("");
+    return CWSL.html`<div class="color-pick"><span class="color-swatch" style="background:${tplColorHex(key)}"></span><select class="input" data-k="${k}" data-pi="${pi}" data-ti="${ti}" aria-label="Taakkleur kiezen">${opts}</select></div>`;
   }
   function bindColorPreviews(root){
     (root||document).querySelectorAll(".color-pick select[data-k]").forEach(sel=>{
@@ -424,7 +426,7 @@ var CWS = window.CWS;</script>
     Object.entries(st.roles||{}).forEach(([id, role])=>{
       const d=document.createElement("div");
       d.className="pitem" + (id===rightsCtx.activeId ? " active":"");
-      d.innerHTML = `<div style="font-weight:900;">${role.name || id}</div><div class="pmeta">${(role.permissions||[]).includes('*')?'*':(role.permissions||[]).length + ' permissies'}</div>`;
+      d.innerHTML = CWSL.html`<div style="font-weight:900;">${role.name || id}</div><div class="pmeta">${(role.permissions||[]).includes('*')?'*':(role.permissions||[]).length + ' permissies'}</div>`;
       d.addEventListener("click", ()=>{ rightsCtx.activeId=id; renderRoleList(); renderRoleEditor(); });
       root.appendChild(d);
     });
@@ -434,7 +436,7 @@ var CWS = window.CWS;</script>
     const st=CWS.getState();
     const role = (st.roles||{})[rightsCtx.activeId];
     if(!role) return;
-    document.getElementById("roleTitle").textContent = "Rol: " + (role.name||rightsCtx.activeId);
+    document.getElementById("roleTitle").textContent = CWSL.t("Rol: ") + (role.name||rightsCtx.activeId);
     document.getElementById("roleName").value = role.name||"";
 
     const tbody=document.getElementById("permRows");
@@ -443,7 +445,7 @@ var CWS = window.CWS;</script>
     ALL_PERMS.forEach(p=>{
       const tr=document.createElement("tr");
       const on = perms.includes("*") || perms.includes(p);
-      tr.innerHTML = `<td><strong>${p}</strong></td><td style="text-align:right;"><button class="smallbtn" data-p="${p}">${on?'✅ aan':'⬜ uit'}</button></td>`;
+      tr.innerHTML = CWSL.html`<td><strong>${p}</strong></td><td style="text-align:right;"><button class="smallbtn" data-p="${p}">${on?'✅ aan':'⬜ uit'}</button></td>`;
       tbody.appendChild(tr);
     });
 
@@ -532,12 +534,12 @@ var CWS = window.CWS;</script>
     });
     rows.slice(0, 800).forEach(e=>{
       const tr=document.createElement("tr");
-      tr.innerHTML = `<td>${e.ts||""}</td><td>${e.user||""}</td><td>${e.role||""}</td><td><strong>${e.action||""}</strong></td><td class="smallmuted">${escapeHtml(JSON.stringify(e.meta||{}))}</td>`;
+      tr.innerHTML = CWSL.html`<td>${e.ts||""}</td><td>${e.user||""}</td><td>${e.role||""}</td><td><strong>${e.action||""}</strong></td><td class="smallmuted">${escapeHtml(JSON.stringify(e.meta||{}))}</td>`;
       tbody.appendChild(tr);
     });
     if(!rows.length){
       const tr=document.createElement("tr");
-      tr.innerHTML = `<td colspan="5" class="smallmuted">Geen audit events</td>`;
+      tr.innerHTML = CWSL.html`<td colspan="5" class="smallmuted">Geen audit events</td>`;
       tbody.appendChild(tr);
     }
   }
@@ -575,7 +577,7 @@ function openTplModal(open){
       const d=document.createElement("div");
       d.className="pitem tpl-list-item" + (t.id===tplCtx.activeId ? " active":"");
       d.dataset.tplIndex=String(index);d.dataset.templateId=t.id;
-      d.innerHTML = `<button type="button" class="tpl-card-open" aria-label="Template ${tplEsc(t.name)} openen" aria-pressed="${t.id===tplCtx.activeId}"><strong>${tplEsc(t.name)}</strong><span class="pmeta">${t.phases?.length||0} fasen</span></button>${tplOrderControls("template",index,index,sets.length,t.name)}`;
+      d.innerHTML = CWSL.html`<button type="button" class="tpl-card-open" aria-label="Template ${tplEsc(t.name)} openen" aria-pressed="${t.id===tplCtx.activeId}"><strong>${tplEsc(t.name)}</strong><span class="pmeta">${t.phases?.length||0} fasen</span></button>${tplOrderControls("template",index,index,sets.length,t.name)}`;
       d.addEventListener("click", e=>{
         const move=e.target.closest("[data-order-move]");
         if(move){tplMoveTemplate(index,index+Number(move.dataset.orderMove));return;}
@@ -588,48 +590,48 @@ function openTplModal(open){
   }
 
   function tplOrderControls(kind,pi,index,count,name){
-    const label=kind==="template"?"Template":kind==="phase"?"Fase":"Taak";
-    const remove=kind==="template"?"":`<button type="button" class="tpl-delete-control" data-act="${kind==="phase"?"delph":"delt"}" data-pi="${pi}" data-ti="${index}" title="${label} verwijderen" aria-label="${label} ${tplEsc(name)} verwijderen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button>`;
-    return `<span class="tpl-order-controls${kind!=="template"?" tpl-row-controls":""}"><button type="button" draggable="true" data-order-drag="${kind}" data-pi="${pi}" data-order-index="${index}" title="${label} verslepen" aria-label="${label} ${tplEsc(name)} verslepen">⋮⋮</button><button type="button" data-order-move="-1" data-order-kind="${kind}" data-pi="${pi}" data-order-index="${index}" ${index===0?"disabled":""} title="Omhoog" aria-label="${label} ${tplEsc(name)} omhoog">↑</button><button type="button" data-order-move="1" data-order-kind="${kind}" data-pi="${pi}" data-order-index="${index}" ${index===count-1?"disabled":""} title="Omlaag" aria-label="${label} ${tplEsc(name)} omlaag">↓</button>${remove}</span>`;
+    const label=CWSL.t(kind==="template"?"Template":kind==="phase"?"Fase":"Taak");
+    const remove=kind==="template"?"":CWSL.html`<button type="button" class="tpl-delete-control" data-act="${kind==="phase"?"delph":"delt"}" data-pi="${pi}" data-ti="${index}" title="${label} verwijderen" aria-label="${label} ${tplEsc(name)} verwijderen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button>`;
+    return CWSL.html`<span class="tpl-order-controls${kind!=="template"?" tpl-row-controls":""}"><button type="button" draggable="true" data-order-drag="${kind}" data-pi="${pi}" data-order-index="${index}" title="${label} verslepen" aria-label="${label} ${tplEsc(name)} verslepen">⋮⋮</button><button type="button" data-order-move="-1" data-order-kind="${kind}" data-pi="${pi}" data-order-index="${index}" ${index===0?"disabled":""} title="Omhoog" aria-label="${label} ${tplEsc(name)} omhoog">↑</button><button type="button" data-order-move="1" data-order-kind="${kind}" data-pi="${pi}" data-order-index="${index}" ${index===count-1?"disabled":""} title="Omlaag" aria-label="${label} ${tplEsc(name)} omlaag">↓</button>${remove}</span>`;
   }
   function tplAnnounce(message){const status=document.getElementById("tplOrderStatus");if(status)status.textContent=message;}
   function tplNewId(prefix){return prefix+"-"+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10));}
   function tplAddTask(pi=0){
-    if(!CWS.hasPermission("admin_settings")){UI.toast("Alleen een beheerder kan standaardtaken wijzigen.");return;}
+    if(!CWS.hasPermission("admin_settings")){UI.toast(CWSL.t("Alleen een beheerder kan standaardtaken wijzigen."));return;}
     const result=CWS.mutate("template_changed",{templateId:tplCtx.activeId,action:"addTask"},s=>{
-      const ts=s.templates.taskSets.find(x=>x.id===tplCtx.activeId);if(!ts)throw new Error("Het template is niet meer beschikbaar.");
+      const ts=s.templates.taskSets.find(x=>x.id===tplCtx.activeId);if(!ts)throw new Error(CWSL.t("Het template is niet meer beschikbaar."));
       if(!ts.phases.length)ts.phases.push({id:tplNewId("PH"),name:"Fase 1",colorKey:"c1",color:"c1",tasks:[]});
-      const phase=ts.phases[pi];if(!phase)throw new Error("De fase is niet meer beschikbaar.");
+      const phase=ts.phases[pi];if(!phase)throw new Error(CWSL.t("De fase is niet meer beschikbaar."));
       phase.tasks.push({id:tplNewId("T"),name:"Nieuwe taak",hours:8,dept:"",days:5,colorKey:"c1",color:"c1"});
     });
-    if(!result.ok){UI.toast(result.errors?.[0]||"De taak is niet toegevoegd.");return;}
-    renderTplList();renderTplEditor();tplAnnounce("Taak toegevoegd.");
+    if(!result.ok){UI.toast(result.errors?.[0]||CWSL.t("De taak is niet toegevoegd."));return;}
+    renderTplList();renderTplEditor();tplAnnounce(CWSL.t("Taak toegevoegd."));
   }
   function tplChange(action,options,message){
-    if(!CWS.hasPermission("admin_settings")){UI.toast("Alleen een beheerder kan standaardtaken wijzigen.");return false;}
+    if(!CWS.hasPermission("admin_settings")){UI.toast(CWSL.t("Alleen een beheerder kan standaardtaken wijzigen."));return false;}
     let detail;
     const result=CWS.mutate("template_changed",{templateId:tplCtx.activeId,action},s=>{
       const index=(s.templates?.taskSets||[]).findIndex(t=>t.id===tplCtx.activeId);
-      if(index<0)throw new Error("Het template is niet meer beschikbaar.");
+      if(index<0)throw new Error(CWSL.t("Het template is niet meer beschikbaar."));
       detail=CWS_TemplateOrder.apply(s.templates.taskSets[index],action,options);
       if(!detail.ok)throw new Error(detail.errors[0]);
       s.templates.taskSets[index]=detail.template;
     });
-    if(!result.ok){UI.toast(result.errors?.[0]||"De wijziging is niet opgeslagen.");return false;}
+    if(!result.ok){UI.toast(result.errors?.[0]||CWSL.t("De wijziging is niet opgeslagen."));return false;}
     renderTplEditor();renderTplList();
-    tplAnnounce(message+(detail.removedDependencyCount?` ${detail.removedDependencyCount} verwijzing(en) naar verwijderde taken zijn verwijderd.`:""));
+    tplAnnounce(CWSL.t(message)+(detail.removedDependencyCount?CWSL.text` ${detail.removedDependencyCount} verwijzing(en) naar verwijderde taken zijn verwijderd.`:""));
     return true;
   }
   function tplMoveTemplate(from,to){
     if(from===to)return;
-    if(!CWS.hasPermission("admin_settings")){UI.toast("Alleen een beheerder kan templates wijzigen.");return;}
+    if(!CWS.hasPermission("admin_settings")){UI.toast(CWSL.t("Alleen een beheerder kan templates wijzigen."));return;}
     const result=CWS.mutate("template_order_changed",{from,to},s=>{
       const ordered=CWS_TemplateOrder.reorder(s.templates.taskSets,from,to);
       if(!ordered.ok)throw new Error(ordered.errors[0]);
       s.templates.taskSets=ordered.list;
     });
-    if(!result.ok){UI.toast(result.errors?.[0]||"De volgorde is niet opgeslagen.");return;}
-    renderTplList();tplAnnounce("Templatevolgorde opgeslagen.");
+    if(!result.ok){UI.toast(result.errors?.[0]||CWSL.t("De volgorde is niet opgeslagen."));return;}
+    renderTplList();tplAnnounce(CWSL.t("Templatevolgorde opgeslagen."));
     document.querySelector(`#tplList [data-tpl-index="${to}"] [data-order-drag]`)?.focus();
   }
   function tplMoveRow(kind,pi,from,to){
@@ -770,14 +772,14 @@ function openTplModal(open){
 
   function removeDepartmentFromSettings(row){
     const name = String(row?.name || row?.id || row?.code || "").trim();
-    if(!confirm(`Afdeling "${name || "zonder naam"}" uit de actieve afdelingen verwijderen?\n\nBestaande planning, projecturen en koppelingen blijven behouden.`)) return false;
+    if(!confirm(CWSL.text`Afdeling "${name || CWSL.t("zonder naam")}" uit de actieve afdelingen verwijderen?\n\nBestaande planning, projecturen en koppelingen blijven behouden.`)) return false;
     const result = CWS.departments?.remove?.(row) || { ok:false, errors:["Afdelingenbeheer is niet beschikbaar."] };
     if(!result?.ok){
-      UI.toast("Afdeling verwijderen mislukt.");
-      alert(`Afdeling verwijderen mislukt: ${(result?.errors || ["onbekende fout"]).join(", ")}`);
+      UI.toast(CWSL.t("Afdeling verwijderen mislukt."));
+      alert(CWSL.text`Afdeling verwijderen mislukt: ${(result?.errors || ["onbekende fout"]).join(", ")}`);
       return false;
     }
-    UI.toast("Afdeling verwijderd. Bestaande planning en uren zijn behouden.");
+    UI.toast(CWSL.t("Afdeling verwijderd. Bestaande planning en uren zijn behouden."));
     return true;
   }
   function settingsDepartmentOptions(value){
@@ -785,12 +787,12 @@ function openTplModal(open){
     const rows = tplDepartments();
     const current = String(value ?? "");
     const resolved = current ? CWS.departments?.resolve?.(current, st) : null;
-    const placeholder = `<option value="" ${!current?"selected":""}>${rows.length ? "Afdeling kiezen" : "Maak een afdeling aan in Instellingen"}</option>`;
-    const opts = rows.map(d=>`<option value="${tplEsc(d.id)}" ${String(resolved)===String(d.id)?"selected":""}>${tplEsc(d.name||d.id)}</option>`).join("");
-    const retained = current && !resolved ? `<option value="${tplEsc(current)}" selected disabled data-department-reference="retained">${tplEsc(CWS.departments?.label?.(current, st) || `${current} (niet ingesteld)`)}</option>` : "";
+    const placeholder = CWSL.html`<option value="" ${!current?"selected":""}>${rows.length ? "Afdeling kiezen" : "Maak een afdeling aan in Instellingen"}</option>`;
+    const opts = rows.map(d=>CWSL.html`<option value="${tplEsc(d.id)}" ${String(resolved)===String(d.id)?"selected":""}>${tplEsc(d.name||d.id)}</option>`).join("");
+    const retained = current && !resolved ? CWSL.html`<option value="${tplEsc(current)}" selected disabled data-department-reference="retained">${tplEsc(CWS.departments?.label?.(current, st) || `${current} (niet ingesteld)`)}</option>` : "";
     return placeholder + opts + retained;
   }
-  function tplDeptSelect(pi,ti,selected){ return `<select class="tpl-dept-select" data-k="dept" data-pi="${pi}" data-ti="${ti}" aria-label="Afdeling voor taak kiezen">${settingsDepartmentOptions(selected)}</select>`; }
+  function tplDeptSelect(pi,ti,selected){ return CWSL.html`<select class="tpl-dept-select" data-k="dept" data-pi="${pi}" data-ti="${ti}" aria-label="Afdeling voor taak kiezen">${settingsDepartmentOptions(selected)}</select>`; }
   function tplFlatRows(tpl){
     const out=[]; let nr=1;
     (tpl?.phases||[]).forEach((ph,pi)=>{
@@ -813,9 +815,9 @@ function openTplModal(open){
     if(!prepared.ok){UI.toast(prepared.errors[0]);return;}
     const tpl=prepared.template,rows=CWS_TemplateOrder.flat(tpl),cur=rows.find(r=>r.pi===pi&&r.ti===ti);if(!cur)return;
     const selected=new Set(CWS_TemplateOrder.relations(cur.task.pred).map(rel=>rel.id));
-    const opts=rows.filter(r=>r.task.id!==cur.task.id).map(r=>`<option value="${r.nr}" ${selected.has(r.task.id)?"selected":""}>${r.nr} - ${tplEsc(r.task.name||"Taak")} (${tplEsc(r.phase.name||"Fase")})</option>`).join("");
+    const opts=rows.filter(r=>r.task.id!==cur.task.id).map(r=>`<option value="${r.nr}" ${selected.has(r.task.id)?"selected":""}>${r.nr} - ${tplEsc(r.task.name||CWSL.t("Taak"))} (${tplEsc(r.phase.name||CWSL.t("Fase"))})</option>`).join("");
     const bd=document.createElement("div");bd.className="modal-backdrop show";bd.setAttribute("aria-hidden","false");
-    bd.innerHTML=`<div class="modal modal-sm" role="dialog" aria-modal="true"><div class="modal-head">Voorgangers kiezen - regel ${cur.nr}<button class="close" type="button" aria-label="Sluiten">✕</button></div><div class="modal-body"><select class="tpl-pred-select" multiple aria-label="Voorgangers kiezen">${opts||'<option disabled>Geen andere taken beschikbaar</option>'}</select><div class="tpl-pred-help">Kies de voorgangers, ook als deze lager in de lijst staan. Bestaande relatietypen en verschuivingen blijven behouden. Een nieuwe koppeling gebruikt einde-begin (FS).</div>${prepared.repairRequired?'<p role="alert">De huidige voorgangers van deze taak zijn niet eenduidig. Kies de juiste taken opnieuw om de koppeling te herstellen.</p>':""}<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn cancel" type="button">Annuleren</button><button class="btn primary save" type="button">Opslaan</button></div></div></div>`;
+    bd.innerHTML=CWSL.html`<div class="modal modal-sm" role="dialog" aria-modal="true"><div class="modal-head">Voorgangers kiezen - regel ${cur.nr}<button class="close" type="button" aria-label="Sluiten">✕</button></div><div class="modal-body"><select class="tpl-pred-select" multiple aria-label="Voorgangers kiezen">${opts||CWSL.html('<option disabled>Geen andere taken beschikbaar</option>')}</select><div class="tpl-pred-help">Kies de voorgangers, ook als deze lager in de lijst staan. Bestaande relatietypen en verschuivingen blijven behouden. Een nieuwe koppeling gebruikt einde-begin (FS).</div>${prepared.repairRequired?CWSL.html('<p role="alert">De huidige voorgangers van deze taak zijn niet eenduidig. Kies de juiste taken opnieuw om de koppeling te herstellen.</p>'):""}<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn cancel" type="button">Annuleren</button><button class="btn primary save" type="button">Opslaan</button></div></div></div>`;
     document.body.appendChild(bd);
     const close=()=>bd.remove();bd.querySelector(".close").onclick=close;bd.querySelector(".cancel").onclick=close;bd.addEventListener("click",e=>{if(e.target===bd)close();});
     bd.querySelector(".save").onclick=()=>{
@@ -829,7 +831,7 @@ function openTplModal(open){
     if(!tpl) return;
     const title=document.getElementById("tplTitle");
     const name=document.getElementById("tplName");
-    if(title) title.textContent = "Template: " + (tpl.name||tpl.id);
+    if(title) title.textContent = CWSL.t("Template: ") + (tpl.name||tpl.id);
     if(name) name.value = tpl.name||"";
 
     const tbody=document.getElementById("tplRows");
@@ -839,13 +841,13 @@ function openTplModal(open){
     const flatRows=tplFlatRows(tpl);
     (tpl.phases||[]).forEach((ph,pi)=>{
       const phaseRow=document.createElement("tr");phaseRow.className="tpl-phase-row";phaseRow.dataset.pi=String(pi);phaseRow.dataset.phaseId=ph.id||"";
-      phaseRow.innerHTML=`<td>${tplOrderControls("phase",pi,pi,tpl.phases.length,ph.name)}</td><td><strong>${tplEsc(ph.name)}</strong></td><td colspan="9"><strong class="tpl-mobile-phase-name">${tplEsc(ph.name)}</strong>${(ph.tasks||[]).length} taken <button type="button" class="smallbtn" data-act="addt" data-pi="${pi}" aria-label="Taak toevoegen aan fase ${tplEsc(ph.name)}">Taak toevoegen</button></td>`;
+      phaseRow.innerHTML=CWSL.html`<td>${tplOrderControls("phase",pi,pi,tpl.phases.length,ph.name)}</td><td><strong>${tplEsc(ph.name)}</strong></td><td colspan="9"><strong class="tpl-mobile-phase-name">${tplEsc(ph.name)}</strong>${(ph.tasks||[]).length} taken <button type="button" class="smallbtn" data-act="addt" data-pi="${pi}" aria-label="Taak toevoegen aan fase ${tplEsc(ph.name)}">Taak toevoegen</button></td>`;
       tbody.appendChild(phaseRow);
       (ph.tasks||[]).forEach((t,ti)=>{
         const tr=document.createElement("tr");tr.className="tpl-task-row";tr.dataset.pi=String(pi);tr.dataset.ti=String(ti);tr.dataset.taskId=t.id||"";
         const flat=flatRows.find(x=>x.pi===pi&&x.ti===ti)||{nr:""};
         const predText=tplPredNumbers(tpl,t.pred||t.predecessors||t.predecessor||"")||"—";
-        tr.innerHTML=`<td class="tpl-rowno"><span class="tpl-rowno-value">${flat.nr}</span>${tplOrderControls("task",pi,ti,ph.tasks.length,t.name)}</td><td>${tplEsc(ph.name)}</td>
+        tr.innerHTML=CWSL.html`<td class="tpl-rowno"><span class="tpl-rowno-value">${flat.nr}</span>${tplOrderControls("task",pi,ti,ph.tasks.length,t.name)}</td><td>${tplEsc(ph.name)}</td>
           <td><input class="input" data-k="tname" data-pi="${pi}" data-ti="${ti}" value="${tplEsc(t.name)}" aria-label="Taaknaam regel ${flat.nr}"/></td>
           <td><div class="tpl-pred-cell"><span class="tpl-pred-nos" title="${tplEsc(t.pred||t.predecessors||"")}">${tplEsc(predText)}</span><button class="tpl-pred-pick" type="button" data-act="predpick" data-pi="${pi}" data-ti="${ti}">Kies</button></div></td>
           <td>${tplDeptSelect(pi,ti,t.dept||t.department||t.afdeling||"")}</td>
@@ -854,7 +856,7 @@ function openTplModal(open){
           <td><input class="input" data-k="end" data-pi="${pi}" data-ti="${ti}" type="date" value="${tplEsc(t.end||t.endDate||"")}" aria-label="Einddatum regel ${flat.nr}"/></td>
           <td><input class="input" data-k="days" data-pi="${pi}" data-ti="${ti}" type="number" min="1" step="1" style="width:86px" value="${Number(t.days||1)}" aria-label="Duur in dagen regel ${flat.nr}"/></td>
           <td><input class="input" data-k="hours" data-pi="${pi}" data-ti="${ti}" type="number" min="0" step="0.25" style="width:100px" value="${Number(t.hours||0)}" aria-label="Uren regel ${flat.nr}"/></td>
-          <td>${colorSelectHtml("color",pi,ti,t.colorKey||t.color||"c1")}<label class="tpl-shape-pick">Vorm <select data-k="barShape" data-pi="${pi}" data-ti="${ti}" aria-label="Balkvorm regel ${flat.nr}">${[["rounded","Afgerond"],["rectangle","Rechthoek"],["capsule","Capsule"]].map(([value,label])=>`<option value="${value}" ${(t.barShape||"rounded")===value?"selected":""}>${label}</option>`).join("")}</select></label></td>`;
+          <td>${colorSelectHtml("color",pi,ti,t.colorKey||t.color||"c1")}<label class="tpl-shape-pick">Vorm <select data-k="barShape" data-pi="${pi}" data-ti="${ti}" aria-label="Balkvorm regel ${flat.nr}">${[["rounded","Afgerond"],["rectangle","Rechthoek"],["capsule","Capsule"]].map(([value,label])=>`<option value="${value}" ${(t.barShape||"rounded")===value?"selected":""}>${CWSL.t(label)}</option>`).join("")}</select></label></td>`;
         tbody.appendChild(tr);
       });
     });
@@ -904,11 +906,11 @@ function openTplModal(open){
           tplAddTask(pi);
         } else if(act==="delph"){
           const phase=activeTpl()?.phases?.[pi];if(!phase)return;
-          if(!confirm(`Fase “${phase.name}” met ${(phase.tasks||[]).length} taken verwijderen uit dit template?\n\nVerwijzingen naar deze taken worden ook verwijderd. Bestaande projectplanningen blijven behouden.`))return;
+          if(!confirm(CWSL.text`Fase “${phase.name}” met ${(phase.tasks||[]).length} taken verwijderen uit dit template?\n\nVerwijzingen naar deze taken worden ook verwijderd. Bestaande projectplanningen blijven behouden.`))return;
           tplChange("deletePhase",{pi},"Fase en bijbehorende taken verwijderd.");
         } else if(act==="delt"){
           const task=activeTpl()?.phases?.[pi]?.tasks?.[ti];if(!task)return;
-          if(!confirm(`Taak “${task.name}” verwijderen uit dit template?\n\nVerwijzingen naar deze taak worden ook verwijderd. Bestaande projectplanningen blijven behouden.`))return;
+          if(!confirm(CWSL.text`Taak “${task.name}” verwijderen uit dit template?\n\nVerwijzingen naar deze taak worden ook verwijderd. Bestaande projectplanningen blijven behouden.`))return;
           tplChange("deleteTask",{pi,ti},"Taak verwijderd.");
         }
       });
@@ -932,7 +934,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
   function startNew(){
     const sec = activeSection();
     editCtx = { mode:"new", sec: sec.name, id: "" };
-    document.getElementById("crudTitle").textContent = "Nieuw item";
+    document.getElementById("crudTitle").textContent = CWSL.t("Nieuw item");
     document.getElementById("fTitle").value = "";
     document.getElementById("fDesc").value = "";
     document.getElementById("fIcon").value = "⚙️";
@@ -961,7 +963,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     });
 
     CWS.audit("settings_item_changed");
-      UI.toast("Opgeslagen");
+      UI.toast(CWSL.t("Opgeslagen"));
     openCrud(false);
     render();
   }
@@ -975,7 +977,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       return s;
     });
     CWS.audit("settings_item_changed");
-      UI.toast("Verwijderd");
+      UI.toast(CWSL.t("Verwijderd"));
     openCrud(false);
     render();
   }
@@ -993,7 +995,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       const it = document.createElement("button");
       it.type="button";
       it.className = "navitem" + ((st.ui?.settingsSection || st.settings.activeSection)===sec.name ? " active":"");
-      it.innerHTML = `<div>${sec.name}</div><span>${sec.items.length}</span>`;
+      it.innerHTML = CWSL.html`<div>${sec.name}</div><span>${sec.items.length}</span>`;
       it.addEventListener("click", ()=> setActive(sec.name));
       side.appendChild(it);
     });
@@ -1040,131 +1042,131 @@ let editCtx = { mode:"new", sec:"", id:"" };
 
   // --- Dataset CRUD (Instellingen modules) ---
   const DS = {
-    profiel: { key:"profile", title:"Profiel", hint:"Naam, contactgegevens, handtekening.", cols:[
-      ["name","Naam"],["email","E-mail"],["phone","Telefoon"],["signature","Handtekening"]
+    profiel: { key:"profile", title:CWSL.t("Profiel"), hint:CWSL.t("Naam, contactgegevens, handtekening."), cols:[
+      ["name",CWSL.t("Naam")],["email",CWSL.t("E-mail")],["phone",CWSL.t("Telefoon")],["signature",CWSL.t("Handtekening")]
     ]},
-    beveiliging: { key:"security", title:"Beveiliging", hint:"Wachtwoord, 2FA, sessies.", cols:[
-      ["twoFactor","2FA"],["lastPwdChange","Laatste wijziging"],["sessions","Sessies"],["notes","Opmerkingen"]
+    beveiliging: { key:"security", title:CWSL.t("Beveiliging"), hint:CWSL.t("Wachtwoord, 2FA, sessies."), cols:[
+      ["twoFactor","2FA"],["lastPwdChange",CWSL.t("Laatste wijziging")],["sessions",CWSL.t("Sessies")],["notes",CWSL.t("Opmerkingen")]
     ]},
-    locale: { key:"locale", title:"Algemeen", hint:"Taal, tijdzone, datumformat.", cols:[
-      ["language","Taal"],["timezone","Tijdzone"],["dateFormat","Datumformat"],["weekStart","Week start"]
+    locale: { key:"locale", title:CWSL.t("Algemeen"), hint:CWSL.t("Taal, tijdzone, datumformat."), cols:[
+      ["language",CWSL.t("Taal")],["timezone",CWSL.t("Tijdzone")],["dateFormat",CWSL.t("Datumformat")],["weekStart",CWSL.t("Week start")]
     ]},
-    weergave: { key:"display", title:"Weergave", hint:"Thema, dichtheid, raster.", cols:[
-      ["theme","Thema"],["density","Dichtheid"],["grid","Raster"],["notes","Opmerkingen"]
+    weergave: { key:"display", title:CWSL.t("Weergave"), hint:CWSL.t("Thema, dichtheid, raster."), cols:[
+      ["theme",CWSL.t("Thema")],["density",CWSL.t("Dichtheid")],["grid",CWSL.t("Raster")],["notes",CWSL.t("Opmerkingen")]
     ]},
-    io: { key:"importExport", title:"Import/Export", hint:"Excel/CSV, mapping, validatie.", cols:[
-      ["type","Type"],["enabled","Actief"],["mapping","Mapping"],["notes","Opmerkingen"]
+    io: { key:"importExport", title:CWSL.t("Import/Export"), hint:CWSL.t("Excel/CSV, mapping, validatie."), cols:[
+      ["type",CWSL.t("Type")],["enabled",CWSL.t("Actief")],["mapping",CWSL.t("Mapping")],["notes",CWSL.t("Opmerkingen")]
     ]},
-    capaciteit: { key:"capacitySettings", title:"Capaciteit", hint:"Uurtypen, targets, overuren.", cols:[
-      ["key","Sleutel"],["value","Waarde"],["unit","Eenheid"],["notes","Opmerkingen"]
+    capaciteit: { key:"capacitySettings", title:CWSL.t("Capaciteit"), hint:CWSL.t("Uurtypen, targets, overuren."), cols:[
+      ["key",CWSL.t("Sleutel")],["value",CWSL.t("Waarde")],["unit",CWSL.t("Eenheid")],["notes",CWSL.t("Opmerkingen")]
     ]},
-    kolommen: { key:"columnPresets", title:"Kolommenbeheer", hint:"Zichtbaarheid per module.", cols:[
-      ["module","Module"],["columns","Kolommen"],["locked","Vast"],["notes","Opmerkingen"]
+    kolommen: { key:"columnPresets", title:CWSL.t("Kolommenbeheer"), hint:CWSL.t("Zichtbaarheid per module."), cols:[
+      ["module",CWSL.t("Module")],["columns",CWSL.t("Kolommen")],["locked",CWSL.t("Vast")],["notes",CWSL.t("Opmerkingen")]
     ]},
-    gebruikers: { key:"users", title:"Gebruikers", hint:"Accounts beheren en uitnodigen.", cols:[
-      ["name","Naam"],["email","E-mail"],["role","Rol"],["dept","Afdeling"]
+    gebruikers: { key:"users", title:CWSL.t("Gebruikers"), hint:CWSL.t("Accounts beheren en uitnodigen."), cols:[
+      ["name",CWSL.t("Naam")],["email",CWSL.t("E-mail")],["role",CWSL.t("Rol")],["dept",CWSL.t("Afdeling")]
     ]},
-    teams: { key:"teams", title:"Teams", hint:"Teams en afdelingen.", cols:[
-      ["name","Team"],["lead","Teamleider (UserId)"]
+    teams: { key:"teams", title:CWSL.t("Teams"), hint:CWSL.t("Teams en afdelingen."), cols:[
+      ["name",CWSL.t("Team")],["lead",CWSL.t("Teamleider (UserId)")]
     ]},
-    categorieen: { key:"categories", title:"Projectcategorieën", hint:"Categorieën en tags.", cols:[
-      ["code","Code"],["name","Naam"]
+    categorieen: { key:"categories", title:CWSL.t("Projectcategorieën"), hint:CWSL.t("Categorieën en tags."), cols:[
+      ["code",CWSL.t("Code")],["name",CWSL.t("Naam")]
     ]},
-    statussen: { key:"statuses", title:"Statussen", hint:"Workflow statuses en kleuren.", cols:[
-      ["name","Status"],["color","Kleur"]
+    statussen: { key:"statuses", title:CWSL.t("Statussen"), hint:CWSL.t("Workflow statuses en kleuren."), cols:[
+      ["name",CWSL.t("Status")],["color",CWSL.t("Kleur")]
     ]},
-    labels: { key:"labels", title:"Labels", hint:"Labels en kleuren.", cols:[
-      ["name","Label"],["color","Kleur"]
+    labels: { key:"labels", title:CWSL.t("Labels"), hint:CWSL.t("Labels en kleuren."), cols:[
+      ["name",CWSL.t("Label")],["color",CWSL.t("Kleur")]
     ]},
-    integraties: { key:"integrations", title:"Integraties", hint:"Koppelingen met externe systemen.", cols:[
-      ["name","Integratie"],["status","Status"],["endpoint","Endpoint"]
+    integraties: { key:"integrations", title:CWSL.t("Integraties"), hint:CWSL.t("Koppelingen met externe systemen."), cols:[
+      ["name",CWSL.t("Integratie")],["status",CWSL.t("Status")],["endpoint",CWSL.t("Endpoint")]
     ]},
-    portaal: { key:"portalInvites", title:"Klantportaal", hint:"Uitnodigingen / toegang klanten.", cols:[
-      ["name","Contact"],["email","E-mail"],["module","Module"],["status","Status"]
+    portaal: { key:"portalInvites", title:CWSL.t("Klantportaal"), hint:CWSL.t("Uitnodigingen / toegang klanten."), cols:[
+      ["name",CWSL.t("Contact")],["email",CWSL.t("E-mail")],["module",CWSL.t("Module")],["status",CWSL.t("Status")]
     ]},
   };
 
   // Phase 21: unified table manager datasets (array-based)
   const TABLES = {
     opdrachtgevers: {
-      title: "Opdrachtgevers",
+      title: CWSL.t("Opdrachtgevers"),
       tableKey: "settings.clients",
       statePath: "settings.tables.clients",
       columns: [
-        { key:"name", label:"Naam" },
-        { key:"code", label:"Code" },
-        { key:"kvk", label:"KVK" },
-        { key:"email", label:"E-mail" },
-        { key:"phone", label:"Telefoon" }
+        { key:"name", label:CWSL.t("Naam") },
+        { key:"code", label:CWSL.t("Code") },
+        { key:"kvk", label:CWSL.t("KVK") },
+        { key:"email", label:CWSL.t("E-mail") },
+        { key:"phone", label:CWSL.t("Telefoon") }
       ],
       defaultRow: () => ({ name:"", code:"", kvk:"", email:"", phone:"" })
     },
     contactpersonen: {
-      title: "Contactpersonen",
+      title: CWSL.t("Contactpersonen"),
       tableKey: "settings.contacts",
       statePath: "settings.tables.contacts",
       columns: [
-        { key:"name", label:"Naam" },
-        { key:"company", label:"Bedrijf (stamgegevens)" },
-        { key:"client", label:"Opdrachtgever (projectbron)" },
-        { key:"role", label:"Functie" },
-        { key:"email", label:"E-mail" },
-        { key:"phone", label:"Telefoon" }
+        { key:"name", label:CWSL.t("Naam") },
+        { key:"company", label:CWSL.t("Bedrijf (stamgegevens)") },
+        { key:"client", label:CWSL.t("Opdrachtgever (projectbron)") },
+        { key:"role", label:CWSL.t("Functie") },
+        { key:"email", label:CWSL.t("E-mail") },
+        { key:"phone", label:CWSL.t("Telefoon") }
       ],
       defaultRow: () => ({ name:"", company:"", role:"", email:"", phone:"" })
     },
     adressen: {
-      title: "Adressen",
+      title: CWSL.t("Adressen"),
       tableKey: "settings.addresses",
       statePath: "settings.tables.addresses",
       columns: [
-        { key:"label", label:"Label" },
-        { key:"street", label:"Straat" },
-        { key:"zip", label:"Postcode" },
-        { key:"city", label:"Plaats" },
-        { key:"country", label:"Land" }
+        { key:"label", label:CWSL.t("Label") },
+        { key:"street", label:CWSL.t("Straat") },
+        { key:"zip", label:CWSL.t("Postcode") },
+        { key:"city", label:CWSL.t("Plaats") },
+        { key:"country", label:CWSL.t("Land") }
       ],
       defaultRow: () => ({ label:"", street:"", zip:"", city:"", country:"NL" })
     },
     projecteig: {
-      title: "Projecteigenschappen",
+      title: CWSL.t("Projecteigenschappen"),
       tableKey: "settings.projectProps",
       statePath: "settings.tables.projectProps",
       columns: [
-        { key:"key", label:"Sleutel" },
-        { key:"label", label:"Label" },
-        { key:"type", label:"Type" },
-        { key:"default", label:"Standaard" }
+        { key:"key", label:CWSL.t("Sleutel") },
+        { key:"label", label:CWSL.t("Label") },
+        { key:"type", label:CWSL.t("Type") },
+        { key:"default", label:CWSL.t("Standaard") }
       ],
       defaultRow: () => ({ key:"", label:"", type:"text", default:"" })
     }
     ,
     bedrijf: {
-      title: "Bedrijf",
+      title: CWSL.t("Bedrijf"),
       tableKey: "settings.company",
       statePath: "settings.tables.company",
       columns: [
-        { key:"name", label:"Bedrijfsnaam" },
-        { key:"kvk", label:"KVK" },
-        { key:"btw", label:"BTW" },
-        { key:"street", label:"Straat" },
-        { key:"zip", label:"Postcode" },
-        { key:"city", label:"Plaats" },
-        { key:"country", label:"Land" },
-        { key:"email", label:"E-mail" },
-        { key:"phone", label:"Telefoon" },
-        { key:"website", label:"Website" }
+        { key:"name", label:CWSL.t("Bedrijfsnaam") },
+        { key:"kvk", label:CWSL.t("KVK") },
+        { key:"btw", label:CWSL.t("BTW") },
+        { key:"street", label:CWSL.t("Straat") },
+        { key:"zip", label:CWSL.t("Postcode") },
+        { key:"city", label:CWSL.t("Plaats") },
+        { key:"country", label:CWSL.t("Land") },
+        { key:"email", label:CWSL.t("E-mail") },
+        { key:"phone", label:CWSL.t("Telefoon") },
+        { key:"website", label:CWSL.t("Website") }
       ],
       defaultRow: () => ({ name:"", kvk:"", btw:"", street:"", zip:"", city:"", country:"NL", email:"", phone:"", website:"" })
     },
     afdelingen: {
-      title: "Afdelingen",
+      title: CWSL.t("Afdelingen"),
       tableKey: "settings.departments",
       statePath: "settings.tables.departments",
       columns: [
-        { key:"name", label:"Afdeling" },
-        { key:"code", label:"Code" },
-        { key:"color", label:"Kleur", type:"color" },
+        { key:"name", label:CWSL.t("Afdeling") },
+        { key:"code", label:CWSL.t("Code") },
+        { key:"color", label:CWSL.t("Kleur"), type:"color" },
         { key:"emp_count", label:"# Werkn.", readonly:true, valueGetter:(row,ctx)=>{
             const emps = ctx.state?.settings?.tables?.employees || [];
             const name = (row?.name||'').trim();
@@ -1172,158 +1174,158 @@ let editCtx = { mode:"new", sec:"", id:"" };
             const list = Array.isArray(emps)?emps:[];
             return list.filter(e=> (e?.active!==false) && ((e?.dept||'').trim()===name || (e?.dept||'').trim()===code)).length;
         }},
-        { key:"cap_ma", label:"Ma (u)", readonly:true, type:'number', valueGetter:(row,ctx)=>{
+        { key:"cap_ma", label:CWSL.t("Ma (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{
             const emps = ctx.state?.settings?.tables?.employees || [];
             const name = (row?.name||'').trim();
             const code = (row?.code||'').trim();
             let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.ma||0); });
             return sum;
         }},
-        { key:"cap_di", label:"Di (u)", readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.di||0); }); return sum; }},
-        { key:"cap_wo", label:"Wo (u)", readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.wo||0); }); return sum; }},
-        { key:"cap_do", label:"Do (u)", readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.do||0); }); return sum; }},
-        { key:"cap_vr", label:"Vr (u)", readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.vr||0); }); return sum; }},
-        { key:"cap_za", label:"Za (u)", readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.za||0); }); return sum; }},
-        { key:"cap_zo", label:"Zo (u)", readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.zo||0); }); return sum; }},
-        { key:"cap_week", label:"Totaal/week (u)", readonly:true, type:'number', valueGetter:(row,ctx)=>{
+        { key:"cap_di", label:CWSL.t("Di (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.di||0); }); return sum; }},
+        { key:"cap_wo", label:CWSL.t("Wo (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.wo||0); }); return sum; }},
+        { key:"cap_do", label:CWSL.t("Do (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.do||0); }); return sum; }},
+        { key:"cap_vr", label:CWSL.t("Vr (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.vr||0); }); return sum; }},
+        { key:"cap_za", label:CWSL.t("Za (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.za||0); }); return sum; }},
+        { key:"cap_zo", label:CWSL.t("Zo (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.zo||0); }); return sum; }},
+        { key:"cap_week", label:CWSL.t("Totaal/week (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{
             const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim();
             let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.ma||0)+Number(e?.di||0)+Number(e?.wo||0)+Number(e?.do||0)+Number(e?.vr||0)+Number(e?.za||0)+Number(e?.zo||0); });
             return sum;
         }},
-        { key:"active", label:"Actief", type:'boolean' }
+        { key:"active", label:CWSL.t("Actief"), type:'boolean' }
       ],
       defaultRow: () => ({ name:"", code:"", color:"#4B5563", active:true })
     },
     rollen: {
-      title: "Rollen & rechten",
+      title: CWSL.t("Rollen & rechten"),
       tableKey: "settings.roles",
       statePath: "settings.tables.roles",
       columns: [
-        { key:"role", label:"Rol" },
-        { key:"canEdit", label:"Bewerken", type:"boolean" },
-        { key:"canPlan", label:"Plannen", type:"boolean" },
-        { key:"canManageSettings", label:"Instellingen", type:"boolean" },
-        { key:"notes", label:"Opmerkingen" }
+        { key:"role", label:CWSL.t("Rol") },
+        { key:"canEdit", label:CWSL.t("Bewerken"), type:"boolean" },
+        { key:"canPlan", label:CWSL.t("Plannen"), type:"boolean" },
+        { key:"canManageSettings", label:CWSL.t("Instellingen"), type:"boolean" },
+        { key:"notes", label:CWSL.t("Opmerkingen") }
       ],
       defaultRow: () => ({ role:"", canEdit:false, canPlan:false, canManageSettings:false, notes:"" })
     },
     werknemers: {
-      title: "Werknemers",
+      title: CWSL.t("Werknemers"),
       tableKey: "settings.employees",
       statePath: "settings.tables.employees",
       columns: [
-        { key:"name", label:"Naam" },
-        { key:"dept", label:"Afdeling", type:"department" },
-        { key:"email", label:"E-mail" },
-        { key:"ma", label:"Ma", type:'number' },
-        { key:"di", label:"Di", type:'number' },
-        { key:"wo", label:"Wo", type:'number' },
-        { key:"do", label:"Do", type:'number' },
-        { key:"vr", label:"Vr", type:'number' },
-        { key:"za", label:"Za", type:'number' },
-        { key:"zo", label:"Zo", type:'number' },
-        { key:"totalWeek", label:"Totaal/week", readonly:true, type:'number', valueGetter:(row)=>{
+        { key:"name", label:CWSL.t("Naam") },
+        { key:"dept", label:CWSL.t("Afdeling"), type:"department" },
+        { key:"email", label:CWSL.t("E-mail") },
+        { key:"ma", label:CWSL.t("Ma"), type:'number' },
+        { key:"di", label:CWSL.t("Di"), type:'number' },
+        { key:"wo", label:CWSL.t("Wo"), type:'number' },
+        { key:"do", label:CWSL.t("Do"), type:'number' },
+        { key:"vr", label:CWSL.t("Vr"), type:'number' },
+        { key:"za", label:CWSL.t("Za"), type:'number' },
+        { key:"zo", label:CWSL.t("Zo"), type:'number' },
+        { key:"totalWeek", label:CWSL.t("Totaal/week"), readonly:true, type:'number', valueGetter:(row)=>{
             return Number(row?.ma||0)+Number(row?.di||0)+Number(row?.wo||0)+Number(row?.do||0)+Number(row?.vr||0)+Number(row?.za||0)+Number(row?.zo||0);
         }},
-        { key:"active", label:"Actief", type:'boolean' }
+        { key:"active", label:CWSL.t("Actief"), type:'boolean' }
       ],
       defaultRow: () => ({ name:"", dept:"", email:"", ma:8, di:8, wo:8, do:8, vr:8, za:0, zo:0, totalWeek:40, active:true })
     },
     kalender: {
-      title: "Niet-werkbare dagen",
+      title: CWSL.t("Niet-werkbare dagen"),
       tableKey: "settings.calendar",
       statePath: "settings.tables.calendar",
       columns: [
-        { key:"date", label:"Datum" },
-        { key:"type", label:"Type" },
-        { key:"label", label:"Omschrijving" },
-        { key:"isWorking", label:"Werkdag?", type:"boolean" }
+        { key:"date", label:CWSL.t("Datum") },
+        { key:"type", label:CWSL.t("Type") },
+        { key:"label", label:CWSL.t("Omschrijving") },
+        { key:"isWorking", label:CWSL.t("Werkdag?"), type:"boolean" }
       ],
       defaultRow: () => ({ date:"", type:"holiday", label:"", isWorking:false })
     },
     capaciteit: {
-      title: "Capaciteit – uurtypen",
+      title: CWSL.t("Capaciteit – uurtypen"),
       tableKey: "settings.hourTypes",
       statePath: "settings.tables.hourTypes",
       columns: [
-        { key:"name", label:"Uurtype" },
-        { key:"code", label:"Code" },
-        { key:"factor", label:"Factor", type:"number" },
-        { key:"default", label:"Standaard", type:"boolean" }
+        { key:"name", label:CWSL.t("Uurtype") },
+        { key:"code", label:CWSL.t("Code") },
+        { key:"factor", label:CWSL.t("Factor"), type:"number" },
+        { key:"default", label:CWSL.t("Standaard"), type:"boolean" }
       ],
       defaultRow: () => ({ name:"", code:"", factor:1, default:false })
     },
     statussen: {
-      title: "Status & voortgang",
+      title: CWSL.t("Status & voortgang"),
       tableKey: "settings.statuses",
       statePath: "settings.tables.statuses",
       columns: [
-        { key:"name", label:"Status" },
-        { key:"scope", label:"Scope" },
-        { key:"color", label:"Kleur", type:"color" },
-        { key:"progressDefault", label:"Standaard (%)", type:"number" },
-        { key:"order", label:"Volgorde", type:"number" }
+        { key:"name", label:CWSL.t("Status") },
+        { key:"scope", label:CWSL.t("Scope") },
+        { key:"color", label:CWSL.t("Kleur"), type:"color" },
+        { key:"progressDefault", label:CWSL.t("Standaard (%)"), type:"number" },
+        { key:"order", label:CWSL.t("Volgorde"), type:"number" }
       ],
       defaultRow: () => ({ name:"In te plannen", scope:"project", color:"#d99a16", progressDefault:0, order:1 })
     },
     kolommen: {
-      title: "Kolommenbeheer",
+      title: CWSL.t("Kolommenbeheer"),
       tableKey: "settings.columns",
       statePath: "settings.tables.columns",
       columns: [
-        { key:"module", label:"Module" },
-        { key:"columnKey", label:"Kolom sleutel" },
-        { key:"label", label:"Label" },
-        { key:"visible", label:"Zichtbaar", type:"boolean" },
-        { key:"width", label:"Breedte", type:"number" }
+        { key:"module", label:CWSL.t("Module") },
+        { key:"columnKey", label:CWSL.t("Kolom sleutel") },
+        { key:"label", label:CWSL.t("Label") },
+        { key:"visible", label:CWSL.t("Zichtbaar"), type:"boolean" },
+        { key:"width", label:CWSL.t("Breedte"), type:"number" }
       ],
       defaultRow: () => ({ module:"", columnKey:"", label:"", visible:true, width:140 })
     },
     io: {
-      title: "Import/Export profielen",
+      title: CWSL.t("Import/Export profielen"),
       tableKey: "settings.ioProfiles",
       statePath: "settings.tables.ioProfiles",
       columns: [
-        { key:"name", label:"Profiel" },
-        { key:"module", label:"Module" },
-        { key:"format", label:"Formaat" },
-        { key:"notes", label:"Opmerkingen" }
+        { key:"name", label:CWSL.t("Profiel") },
+        { key:"module", label:CWSL.t("Module") },
+        { key:"format", label:CWSL.t("Formaat") },
+        { key:"notes", label:CWSL.t("Opmerkingen") }
       ],
       defaultRow: () => ({ name:"", module:"projecten", format:"xlsx", notes:"" })
     },
     integraties: {
-      title: "Integraties",
+      title: CWSL.t("Integraties"),
       tableKey: "settings.integrations",
       statePath: "settings.tables.integrations",
       columns: [
-        { key:"name", label:"Integratie" },
-        { key:"type", label:"Type" },
-        { key:"endpoint", label:"Endpoint" },
-        { key:"status", label:"Status" }
+        { key:"name", label:CWSL.t("Integratie") },
+        { key:"type", label:CWSL.t("Type") },
+        { key:"endpoint", label:CWSL.t("Endpoint") },
+        { key:"status", label:CWSL.t("Status") }
       ],
       defaultRow: () => ({ name:"", type:"api", endpoint:"", status:"actief" })
     },
     profiel: {
-      title: "Profiel",
+      title: CWSL.t("Profiel"),
       tableKey: "settings.profile",
       statePath: "settings.tables.profile",
       columns: [
-        { key:"name", label:"Naam" },
-        { key:"email", label:"E-mail" },
-        { key:"phone", label:"Telefoon" },
-        { key:"signature", label:"Handtekening" }
+        { key:"name", label:CWSL.t("Naam") },
+        { key:"email", label:CWSL.t("E-mail") },
+        { key:"phone", label:CWSL.t("Telefoon") },
+        { key:"signature", label:CWSL.t("Handtekening") }
       ],
       defaultRow: () => ({ name:"", email:"", phone:"", signature:"" })
     },
     beveiliging: {
-      title: "Beveiliging",
+      title: CWSL.t("Beveiliging"),
       tableKey: "settings.security",
       statePath: "settings.tables.security",
       columns: [
-        { key:"twoFA", label:"2FA", type:"boolean" },
-        { key:"sessions", label:"Sessies actief", type:"number" },
-        { key:"lastPasswordChange", label:"Laatste wijziging" },
-        { key:"notes", label:"Opmerkingen" }
+        { key:"twoFA", label:CWSL.t("2FA"), type:"boolean" },
+        { key:"sessions", label:CWSL.t("Sessies actief"), type:"number" },
+        { key:"lastPasswordChange", label:CWSL.t("Laatste wijziging") },
+        { key:"notes", label:CWSL.t("Opmerkingen") }
       ],
       defaultRow: () => ({ twoFA:false, sessions:1, lastPasswordChange:"", notes:"" })
     }
@@ -1366,7 +1368,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
 
   function dsSet(mut){
     CWS.setState(s=>{
-      if(!CWS.hasPermission("admin_settings"))throw new Error("Alleen een beheerder kan instellingen wijzigen.");
+      if(!CWS.hasPermission("admin_settings"))throw new Error(CWSL.t("Alleen een beheerder kan instellingen wijzigen."));
       s.settings=s.settings||{};s.settings.datasets=s.settings.datasets||{};
       const d=s.settings.datasets[dsCtx.dsKey]=JSON.parse(JSON.stringify(dsGet()));
       mut(d, s);
@@ -1379,8 +1381,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
   }
   function dsColorOptions(value){
     const key=normalizeTplColor(value);
-    const custom=!CWS_COLOR_MAP[key]?`<option value="${tplEsc(key)}" selected>Eigen kleur (${tplEsc(key)})</option>`:"";
-    return custom+UI.colorPalette.map(c=>`<option value="${tplEsc(c.value)}" ${key===c.value?"selected":""}>${tplEsc(c.label)}</option>`).join("");
+    const custom=!CWS_COLOR_MAP[key]?CWSL.html`<option value="${tplEsc(key)}" selected>Eigen kleur (${tplEsc(key)})</option>`:"";
+    return custom+UI.colorPalette.map(c=>CWSL.html`<option value="${tplEsc(c.value)}" ${key===c.value?"selected":""}>${tplEsc(c.label)}</option>`).join("");
   }
   function dsDeptOptions(value){
     return settingsDepartmentOptions(value);
@@ -1391,7 +1393,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const q = (document.getElementById("dsQ").value||"").toLowerCase().trim();
     const head=document.getElementById("dsHead");
     const body=document.getElementById("dsRows");
-    head.innerHTML = m.cols.map(c=>`<th>${c[1]}</th>`).join("") + `<th style="text-align:right; width:110px;">Acties</th>`;
+    head.innerHTML = m.cols.map(c=>CWSL.html`<th>${c[1]}</th>`).join("") + CWSL.html`<th style="text-align:right; width:110px;">Acties</th>`;
     body.innerHTML = "";
 
     const ds = dsGet();
@@ -1408,7 +1410,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
         if(String(k).toLowerCase()==="color"){
           const key=normalizeTplColor(r[k]||"c1");
           td.contentEditable = "false";
-          td.innerHTML=`<span class="color-pick"><span class="color-swatch" style="background:${tplColorHex(key)}"></span><select class="input" aria-label="Kleur kiezen">${dsColorOptions(r[k]||"c1")}</select></span>`;
+          td.innerHTML=CWSL.html`<span class="color-pick"><span class="color-swatch" style="background:${tplColorHex(key)}"></span><select class="input" aria-label="Kleur kiezen">${dsColorOptions(r[k]||"c1")}</select></span>`;
           const sel=td.querySelector("select");
           sel.addEventListener("change",()=>{ dsSet((d)=>{ d.byId[r.id] = d.byId[r.id] || { id:r.id }; d.byId[r.id][k]=CWS_COLOR_MAP[sel.value]||sel.value; }); renderDs(); });
           UI.enhanceColorSelect(sel);tr.appendChild(td);
@@ -1416,7 +1418,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
         }
         if(["dept","department","afdeling"].includes(String(k).toLowerCase())){
           td.contentEditable = "false";
-          td.innerHTML=`<select class="input" aria-label="Afdeling kiezen">${dsDeptOptions(r[k]||"")}</select>`;
+          td.innerHTML=CWSL.html`<select class="input" aria-label="Afdeling kiezen">${dsDeptOptions(r[k]||"")}</select>`;
           const sel=td.querySelector("select");
           sel.addEventListener("change",()=>{ dsSet((d)=>{ d.byId[r.id] = d.byId[r.id] || { id:r.id }; d.byId[r.id][k]=sel.value; }); renderDs(); });
           tr.appendChild(td);
@@ -1434,7 +1436,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       });
       const act=document.createElement("td");
       act.style.textAlign="right";
-      act.innerHTML = `<button class="smallbtn" data-del="${r.id}">Verwijder</button>`;
+      act.innerHTML = CWSL.html`<button class="smallbtn" data-del="${r.id}">Verwijder</button>`;
       tr.appendChild(act);
       body.appendChild(tr);
     });
@@ -1447,12 +1449,12 @@ let editCtx = { mode:"new", sec:"", id:"" };
           delete d.byId[id];
         });
         CWS.audit("settings_dataset_delete", { module: dsCtx.moduleId, id });
-        UI.toast("Verwijderd");
+        UI.toast(CWSL.t("Verwijderd"));
         renderDs();
       });
     });
 
-    document.getElementById("dsMeta").textContent = `${rows.length} items`;
+    document.getElementById("dsMeta").textContent = CWSL.text`${rows.length} items`;
   }
 
   function dsExportCSV(){
@@ -1499,17 +1501,17 @@ let editCtx = { mode:"new", sec:"", id:"" };
       img.src=safeSrc;
       img.alt="Bedrijfslogo";
       box.appendChild(img);
-      meta.textContent=`${logo.name || "logo"} — ${logo.type || "image"} — ${Math.round((logo.size || safeSrc.length)*10/1024)/10} kB`;
+      meta.textContent=CWSL.text`${logo.name || CWSL.t("logo")} — ${logo.type || CWSL.t("image")} — ${Math.round((logo.size || safeSrc.length)*10/1024)/10} kB`;
     }else{
       const empty=document.createElement("span");
       empty.className="smallmuted";
-      empty.textContent="Nog geen logo ingesteld.";
+      empty.textContent=CWSL.t("Nog geen logo ingesteld.");
       box.appendChild(empty);
-      meta.textContent="Het bedrijfslogo wordt gedeeld met de planning en verschijnt rechtsboven op afdrukken.";
+      meta.textContent=CWSL.t("Het bedrijfslogo wordt gedeeld met de planning en verschijnt rechtsboven op afdrukken.");
     }
   }
   function readFileAsDataURL(file){
-    return new Promise((resolve,reject)=>{ const r=new FileReader(); r.onload=()=>resolve(String(r.result||"")); r.onerror=()=>reject(r.error||new Error("Bestand lezen mislukt")); r.readAsDataURL(file); });
+    return new Promise((resolve,reject)=>{ const r=new FileReader(); r.onload=()=>resolve(String(r.result||"")); r.onerror=()=>reject(r.error||new Error(CWSL.t("Bestand lezen mislukt"))); r.readAsDataURL(file); });
   }
   function canvasResizeDataUrl(dataUrl, mime){
     return new Promise((resolve)=>{
@@ -1533,13 +1535,13 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const name=String(file.name||"").toLowerCase();
     const ext=name.split(".").pop();
     const SVG_MIME="image/"+"svg+xml";
-    if(file.type === SVG_MIME || ext === "svg"){ UI.toast("SVG is uitgeschakeld voor veilige opslag. Gebruik PNG of JPG."); return; }
-    if(!allowed.includes(file.type) && !["png","jpg","jpeg"].includes(ext)){ UI.toast("Alleen PNG, JPG of JPEG toegestaan. SVG is uitgeschakeld voor veilige opslag."); return; }
-    if(file.size > 3*1024*1024){ UI.toast("Logo is te groot. Gebruik maximaal 3 MB bronbestand."); return; }
+    if(file.type === SVG_MIME || ext === "svg"){ UI.toast(CWSL.t("SVG is uitgeschakeld voor veilige opslag. Gebruik PNG of JPG.")); return; }
+    if(!allowed.includes(file.type) && !["png","jpg","jpeg"].includes(ext)){ UI.toast(CWSL.t("Alleen PNG, JPG of JPEG toegestaan. SVG is uitgeschakeld voor veilige opslag.")); return; }
+    if(file.size > 3*1024*1024){ UI.toast(CWSL.t("Logo is te groot. Gebruik maximaal 3 MB bronbestand.")); return; }
     let dataUrl=await readFileAsDataURL(file);
-    if(!dataUrl.startsWith("data:image/png") && !dataUrl.startsWith("data:image/jpeg") && !dataUrl.startsWith("data:image/jpg")){ UI.toast("Ongeldig logoformaat. Alleen PNG/JPG/JPEG wordt opgeslagen."); return; }
+    if(!dataUrl.startsWith("data:image/png") && !dataUrl.startsWith("data:image/jpeg") && !dataUrl.startsWith("data:image/jpg")){ UI.toast(CWSL.t("Ongeldig logoformaat. Alleen PNG/JPG/JPEG wordt opgeslagen.")); return; }
     dataUrl=await canvasResizeDataUrl(dataUrl, file.type || (ext==="png" ? "image/png" : "image/jpeg"));
-    if(dataUrl.length > 1.5*1024*1024){ UI.toast("Logo blijft te groot na verkleinen. Kies een kleiner bestand."); return; }
+    if(dataUrl.length > 1.5*1024*1024){ UI.toast(CWSL.t("Logo blijft te groot na verkleinen. Kies een kleiner bestand.")); return; }
     CWS.setState(s=>{
       s.company=s.company||{};
       s.company.name=companyNameFromTables(s) || s.company.name || "";
@@ -1547,7 +1549,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       return s;
     });
     CWS.audit("company_logo_upload", { file:file.name, type:file.type });
-    UI.toast("Logo opgeslagen");
+    UI.toast(CWSL.t("Logo opgeslagen"));
     renderLogoPreview();
   }
   function openLogoModal(){
@@ -1566,7 +1568,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     document.getElementById("logoDelete").onclick=()=>{
       CWS.setState(s=>{ s.company=s.company||{}; s.company.logo=null; return s; });
       CWS.audit("company_logo_delete",{});
-      UI.toast("Logo verwijderd");
+      UI.toast(CWSL.t("Logo verwijderd"));
       renderLogoPreview();
     };
   }
@@ -1575,12 +1577,12 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const companyBtn=document.getElementById("quickCompany");
     if(companyBtn && !companyBtn.dataset.v36Bound){
       companyBtn.dataset.v36Bound="1";
-      companyBtn.addEventListener("click",()=>{ try{ ensureDatasets(); openModule("bedrijf"); }catch(e){ console.error(e); UI.toast("Bedrijfsgegevens konden niet openen"); } });
+      companyBtn.addEventListener("click",()=>{ try{ ensureDatasets(); openModule("bedrijf"); }catch(e){ console.error(e); UI.toast(CWSL.t("Bedrijfsgegevens konden niet openen")); } });
     }
     const logoBtn=document.getElementById("quickLogo");
     if(logoBtn && !logoBtn.dataset.v36Bound){
       logoBtn.dataset.v36Bound="1";
-      logoBtn.addEventListener("click",()=>{ try{ openLogoModal(); }catch(e){ console.error(e); UI.toast("Logo-upload kon niet openen"); } });
+      logoBtn.addEventListener("click",()=>{ try{ openLogoModal(); }catch(e){ console.error(e); UI.toast(CWSL.t("Logo-upload kon niet openen")); } });
     }
   }
 
@@ -1599,7 +1601,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const metrics = CWS.getStateMetrics?.() || {};
     const root = document.createElement("div");
     root.className = "admin-data-grid";
-    root.innerHTML = `
+    root.innerHTML = CWSL.html`
       <div class="admin-data-note">
         Data beheer is bewust verplaatst naar Instellingen. Importeren, demo data laden en data leegmaken zijn beheeracties. Demo data en data leegmaken vragen altijd om een exacte tekstbevestiging voordat er iets wordt toegepast.
       </div>
@@ -1623,10 +1625,10 @@ let editCtx = { mode:"new", sec:"", id:"" };
       btn.addEventListener("click", ()=>triggerAdminDataAction(btn.dataset.adminData));
     });
     UI.openModal({
-      title: "Data beheer",
-      subtitle: "Import, demo data en veilig leegmaken",
+      title: CWSL.t("Data beheer"),
+      subtitle: CWSL.t("Import, demo data en veilig leegmaken"),
       contentEl: root,
-      actions: [ { label:"Sluiten", primary:true } ]
+      actions: [ { label:CWSL.t("Sluiten"), primary:true } ]
     });
   }
 
@@ -1639,34 +1641,37 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const isDisplay=moduleId==="weergave",key=isDisplay?"display":"locale",current=preferenceRecord(key),prefs=CWS.getState().settings?.preferences||{};
     const root=document.createElement("div");root.className="r02-settings-card";root.style.minWidth="min(550px,80vw)";
     const fields=isDisplay?[
-      ["theme","Thema",prefs.theme||current.theme||"light",[["light","Licht"],["dark","Donker"]]],
-      ["density","Dichtheid",prefs.tableDensity||current.density||"compact",[["compact","Compact"],["comfortable","Ruim"]]],
-      ["grid","Raster",String(prefs.showGrid??(current.grid!==false&&current.grid!=="false")),[["true","Zichtbaar"],["false","Verborgen"]]],
-      ["notes","Opmerkingen",current.notes||"",null]
+      ["theme",CWSL.t("Thema"),prefs.theme||current.theme||"light",[["light",CWSL.t("Licht")],["dark",CWSL.t("Donker")]]],
+      ["density",CWSL.t("Dichtheid"),prefs.tableDensity||current.density||"compact",[["compact",CWSL.t("Compact")],["comfortable",CWSL.t("Ruim")]]],
+      ["grid",CWSL.t("Raster"),String(prefs.showGrid??(current.grid!==false&&current.grid!=="false")),[["true",CWSL.t("Zichtbaar")],["false",CWSL.t("Verborgen")]]],
+      ["notes",CWSL.t("Opmerkingen"),current.notes||"",null]
     ]:[
-      ["language","Taal",prefs.language||current.language||"Nederlands",null],
-      ["timezone","Tijdzone",prefs.timezone||current.timezone||"Europe/Amsterdam",null],
-      ["dateFormat","Datumformat",prefs.dateFormat||current.dateFormat||"DD-MM-YYYY",[["DD-MM-YYYY","dd-mm-jjjj"],["YYYY-MM-DD","jjjj-mm-dd"],["DD/MM/YYYY","dd/mm/jjjj"]]],
-      ["weekStart","Week start",String(prefs.weekStart??current.weekStart??1),[["1","Maandag"],["0","Zondag"]]]
+      ["language",CWSL.t("Taal"),CWSL.get(),[["nl",CWSL.t("Nederlands")],["de",CWSL.t("Deutsch")],["en",CWSL.t("English")]]],
+      ["timezone",CWSL.t("Tijdzone"),prefs.timezone||current.timezone||"Europe/Amsterdam",null],
+      ["dateFormat",CWSL.t("Datumformat"),prefs.dateFormat||current.dateFormat||"DD-MM-YYYY",[["DD-MM-YYYY",CWSL.t("dd-mm-jjjj")],["YYYY-MM-DD",CWSL.t("jjjj-mm-dd")],["DD/MM/YYYY",CWSL.t("dd/mm/jjjj")]]],
+      ["weekStart",CWSL.t("Week start"),String(prefs.weekStart??current.weekStart??1),[["1",CWSL.t("Maandag")],["0",CWSL.t("Zondag")]]]
     ];
     const controls={};for(const [field,label,value,options]of fields){const wrapper=document.createElement("label"),input=document.createElement(options?"select":"input");wrapper.textContent=label;input.className="input";input.dataset.preference=field;input.setAttribute("aria-label",label);
       if(options){const entries=[...options];if(!entries.some(([v])=>v===String(value)))entries.push([String(value),String(value)]);entries.forEach(([v,text])=>input.add(new Option(text,v)));}input.value=String(value);input.disabled=!CWS.hasPermission("admin_settings");wrapper.append(input);root.append(wrapper);controls[field]=input;
     }
-    if(isDisplay){const preview=document.createElement("div");preview.className="r02-preference-preview";preview.setAttribute("aria-label","Voorbeeldweergave");preview.innerHTML='<table style="width:100%;border-collapse:collapse"><thead><tr><th>Project</th><th>Taak</th><th>Uren</th></tr></thead><tbody><tr><td>19432</td><td>Fabricage</td><td>80</td></tr><tr><td>19341</td><td>Montage</td><td>40</td></tr></tbody></table>';
+    if(isDisplay){const preview=document.createElement("div");preview.className="r02-preference-preview";preview.setAttribute("aria-label",CWSL.t("Voorbeeldweergave"));preview.innerHTML=CWSL.html('<table style="width:100%;border-collapse:collapse"><thead><tr><th>Project</th><th>Taak</th><th>Uren</th></tr></thead><tbody><tr><td>19432</td><td>Fabricage</td><td>80</td></tr><tr><td>19341</td><td>Montage</td><td>40</td></tr></tbody></table>');
       const update=()=>{const dark=controls.theme.value==="dark",grid=controls.grid.value==="true";preview.style.background=dark?"#142e34":"#fff";preview.style.color=dark?"#eff7f5":"#173c3d";preview.querySelectorAll("th,td").forEach(cell=>{cell.style.padding=controls.density.value==="comfortable"?"12px":"6px";cell.style.borderBottom=grid?"1px solid #9aafac":"0";});};Object.values(controls).forEach(input=>input.addEventListener("input",update));update();root.append(preview);
     }
-    UI.openModal({title:isDisplay?"Weergave":"Algemeen",subtitle:isDisplay?"Thema, dichtheid en raster voor het programma":"Taal- en datumvoorkeuren; de planning houdt haar bestaande datums",contentEl:root,actions:[
-      {label:"Alle records",onClick:({close})=>{close();openDsModal(isDisplay?"weergave":"locale");}},
-      {label:"Sluiten"},{label:"Opslaan",primary:true,onClick:({close})=>{
+    UI.openModal({title:isDisplay?CWSL.t("Weergave"):CWSL.t("Algemeen"),subtitle:isDisplay?CWSL.t("Thema, dichtheid en raster voor het programma"):CWSL.t("Taal- en datumvoorkeuren; de planning houdt haar bestaande datums"),contentEl:root,actions:[
+      {label:CWSL.t("Alle records"),onClick:({close})=>{close();openDsModal(isDisplay?"weergave":"locale");}},
+      {label:CWSL.t("Sluiten")},{label:CWSL.t("Opslaan"),primary:true,onClick:async({close})=>{
         if(!CWS.hasPermission("admin_settings"))return;
         const values=Object.fromEntries(Object.entries(controls).map(([field,input])=>[field,input.value]));
-        if(!isDisplay){try{new Intl.DateTimeFormat('nl-NL',{timeZone:values.timezone});}catch{UI.toast("Kies een geldige tijdzone, bijvoorbeeld Europe/Amsterdam.");return;}}
+        if(!isDisplay){try{new Intl.DateTimeFormat(CWSL.locale(),{timeZone:values.timezone});}catch{UI.toast(CWSL.t("Kies een geldige tijdzone, bijvoorbeeld Europe/Amsterdam."));return;}}
         const result=CWS.mutate("settings_preferences_changed",{module:moduleId},state=>{
           state.settings=state.settings||{};state.settings.datasets=state.settings.datasets||{};const stored=state.settings.datasets[key];
           if(stored&&Array.isArray(stored.order)&&stored.byId){const id=stored.order[0]||'default';if(!stored.order.length)stored.order.push(id);stored.byId[id]={...(stored.byId[id]||{}),...values};}else state.settings.datasets[key]={...(stored||{}),...values};
           state.settings.preferences={...(state.settings.preferences||{}),...(isDisplay?{theme:values.theme,tableDensity:values.density,showGrid:values.grid==="true"}:{language:values.language,timezone:values.timezone,dateFormat:values.dateFormat,weekStart:Number(values.weekStart)})};
         });
-        if(result.ok){bindSettingsHome();close();UI.toast("Voorkeuren opgeslagen");}else UI.toast(result.errors?.[0]||"Opslaan is niet gelukt.");
+        if(result.ok){bindSettingsHome();close();UI.toast(CWSL.t("Voorkeuren opgeslagen"));if(!isDisplay&&values.language!==CWSL.get()){
+          const shell=window.parent!==window?window.parent.CWS_Shell:window.CWS_Shell;
+          if(shell)await shell.changeLanguage(values.language);else if(!CWS.hasPendingChanges?.()||await CWS.persistNow?.("language-change"))CWSL.set(values.language,{reload:true});
+        }}else UI.toast(result.errors?.[0]||CWSL.t("Opslaan is niet gelukt."));
       }}
     ]});
   }
@@ -1676,14 +1681,14 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const query=(document.getElementById("settingsCatalogSearch").value||"").toLocaleLowerCase("nl-NL");
     const standard=["bedrijf","afdelingen","werknemers","kalender","capaciteit","rollen","statussen","kolommen","io","integraties","profiel","beveiliging","opdrachtgevers","contactpersonen","adressen","projecteig"];
     const extra=[
-      ["algemeen","Algemeen"],["weergave","Weergave"],["portaal","Klantportaal"],["gebruikers","Gebruikers en toegangsrechten"],["teams","Teams"],["categorieen","Projectcategorieën"],["labels","Labels"],
-      ["fasen","Templates – Taken & Fasen"],["logo","Bedrijfslogo"],["bedrijfskalender","Bedrijfskalender"],["werkweek","Werkweek & kalender per medewerker"],["rechten","Rollenmatrix"],["audit","Audit log"],["databeheer","Data beheer"]
+      ["algemeen",CWSL.t("Algemeen")],["weergave",CWSL.t("Weergave")],["portaal",CWSL.t("Klantportaal")],["gebruikers",CWSL.t("Gebruikers en toegangsrechten")],["teams",CWSL.t("Teams")],["categorieen",CWSL.t("Projectcategorieën")],["labels",CWSL.t("Labels")],
+      ["fasen",CWSL.t("Templates – Taken & Fasen")],["logo",CWSL.t("Bedrijfslogo")],["bedrijfskalender",CWSL.t("Bedrijfskalender")],["werkweek",CWSL.t("Werkweek & kalender per medewerker")],["rechten",CWSL.t("Rollenmatrix")],["audit",CWSL.t("Audit log")],["databeheer",CWSL.t("Data beheer")]
     ];
     root.replaceChildren();
     for(const [title,items] of [["Standaardtabellen",standard.map(id=>[id,TABLES[id].title])],["Voorkeuren en aanvullende instellingen",extra]]){
       const matching=items.filter(([,name])=>name.toLocaleLowerCase("nl-NL").includes(query));if(!matching.length)continue;
       const heading=document.createElement("h2");heading.textContent=title;const grid=document.createElement("div");grid.className="r02-settings-catalog-grid";
-      for(const [id,name]of matching){const button=document.createElement("button");button.type="button";button.dataset.settingId=id;const strong=document.createElement("strong"),hint=document.createElement("span");strong.textContent=name;hint.textContent=title==="Standaardtabellen"?"Open tabel →":"Open instellingen →";button.append(strong,hint);button.onclick=()=>openModule(id);grid.append(button);}
+      for(const [id,name]of matching){const button=document.createElement("button");button.type="button";button.dataset.settingId=id;const strong=document.createElement("strong"),hint=document.createElement("span");strong.textContent=name;hint.textContent=title==="Standaardtabellen"?CWSL.t("Open tabel →"):CWSL.t("Open instellingen →");button.append(strong,hint);button.onclick=()=>openModule(id);grid.append(button);}
       root.append(heading,grid);
     }
   }
@@ -1696,13 +1701,13 @@ let editCtx = { mode:"new", sec:"", id:"" };
       state.settings=state.settings||{};state.settings.tables=state.settings.tables||{};
       const key=table.statePath.split(".").at(-1),previous=JSON.parse(JSON.stringify(state.settings.tables[key]||[])),rows=fn((state.settings.tables[key]||[]).slice());
       if(moduleId==="statussen")for(const [index,row]of rows.entries()){
-        if((row.scope||"project")==="project"&&row.name&&!CWS.projectStatus.values.includes(row.name)&&(!previous[index]||previous[index].name!==row.name||previous[index].scope!==row.scope))throw new Error("Projectstatussen zijn In te plannen, Ingepland en Gereed. Gebruik voor taakstatussen de scope taak.");
+        if((row.scope||"project")==="project"&&row.name&&!CWS.projectStatus.values.includes(row.name)&&(!previous[index]||previous[index].name!==row.name||previous[index].scope!==row.scope))throw new Error(CWSL.t("Projectstatussen zijn In te plannen, Ingepland en Gereed. Gebruik voor taakstatussen de scope taak."));
       }
       if(moduleId==="kalender"){
         const seen=new Set();for(const row of rows){
           const date=String(row.date||"").trim();if(!date)continue;
-          const parsed=new Date(date+"T00:00:00Z");if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)throw new Error("Gebruik een geldige datum: jjjj-mm-dd.");
-          if(seen.has(date))throw new Error("Deze datum staat al in de tabel.");seen.add(date);
+          const parsed=new Date(date+"T00:00:00Z");if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)throw new Error(CWSL.t("Gebruik een geldige datum: jjjj-mm-dd."));
+          if(seen.has(date))throw new Error(CWSL.t("Deze datum staat al in de tabel."));seen.add(date);
         }
       }
       state.settings.tables[key]=rows;
@@ -1725,13 +1730,13 @@ let editCtx = { mode:"new", sec:"", id:"" };
       ensureDatasets();
       const t = TABLES[moduleId];
       const extraButtons = [];
-      if(moduleId==="kalender") extraButtons.push({ label:"Open kalender", act:"openNonWork", primary:true });
-      if(moduleId==="werknemers") extraButtons.push({ label:"Werkweek & kalender", act:"openWorkweek", primary:true });
-      if(moduleId==="bedrijf") extraButtons.push({ label:"Logo uploaden", act:"openLogo", primary:true });
-      if(moduleId==="statussen") extraButtons.push({label:"Standaard projectstatussen",act:"projectStatuses",primary:true});
+      if(moduleId==="kalender") extraButtons.push({ label:CWSL.t("Open kalender"), act:"openNonWork", primary:true });
+      if(moduleId==="werknemers") extraButtons.push({ label:CWSL.t("Werkweek & kalender"), act:"openWorkweek", primary:true });
+      if(moduleId==="bedrijf") extraButtons.push({ label:CWSL.t("Logo uploaden"), act:"openLogo", primary:true });
+      if(moduleId==="statussen") extraButtons.push({label:CWSL.t("Standaard projectstatussen"),act:"projectStatuses",primary:true});
       return UI.openTableManager({
         title: t.title,
-        subtitle: moduleId==="afdelingen" ? "Beheer actieve afdelingen. Verwijderen behoudt bestaande planning en uren." : moduleId==="rollen" ? "Beschrijvende rollenafspraken. Beheer echte accounttoegang bij Gebruikers en toegangsrechten." : moduleId==="beveiliging" ? "Registratie van beveiligingsafspraken; aanmelden en tweestapsverificatie worden beheerd door de aanmeldprovider." : moduleId==="integraties" ? "Koppelingsgegevens registreren. Een endpoint invullen activeert nog geen externe verbinding." : moduleId==="kalender" ? "Vaste datumregels. Expliciete uitzonderingen in de bedrijfskalender gaan voor deze tabel." : "Instellingen – Standaard tabellen",
+        subtitle: moduleId==="afdelingen" ? CWSL.t("Beheer actieve afdelingen. Verwijderen behoudt bestaande planning en uren.") : moduleId==="rollen" ? CWSL.t("Beschrijvende rollenafspraken. Beheer echte accounttoegang bij Gebruikers en toegangsrechten.") : moduleId==="beveiliging" ? CWSL.t("Registratie van beveiligingsafspraken; aanmelden en tweestapsverificatie worden beheerd door de aanmeldprovider.") : moduleId==="integraties" ? CWSL.t("Koppelingsgegevens registreren. Een endpoint invullen activeert nog geen externe verbinding.") : moduleId==="kalender" ? CWSL.t("Vaste datumregels. Expliciete uitzonderingen in de bedrijfskalender gaan voor deze tabel.") : CWSL.t("Instellingen – Standaard tabellen"),
         tableKey: t.tableKey,
         statePath: t.statePath,
         columns: t.columns,
@@ -1749,7 +1754,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
               state.settings.projectStatusMetadataHistory=[...(state.settings.projectStatusMetadataHistory||[]),{updatedAt:new Date().toISOString(),rows:JSON.parse(JSON.stringify(projectRows))}];
               state.settings.tables.statuses=[...CWS.projectStatus.values.map((name,index)=>({...projectRows.find(row=>row.name===name),name,scope:"project",color:CWS.projectStatus.colors[name].dot,progressDefault:index===2?100:index===1?10:0,order:index+1})),...rows.filter(row=>(row.scope||"project")!=="project")];
             });
-            if(result.ok){UI.toast("De drie projectstatussen zijn ingesteld. Bestaande beschrijvingen zijn bewaard.");dialog.close();openModule("statussen");}
+            if(result.ok){UI.toast(CWSL.t("De drie projectstatussen zijn ingesteld. Bestaande beschrijvingen zijn bewaard."));dialog.close();openModule("statussen");}
           }
         },
         onWriteRows: fn => writeSettingsRows(moduleId,fn),
@@ -1839,7 +1844,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       const pattern=[1,2,3,4,5,6,7].map(day=>!!selectedWorkweek[day]);
       workweekSelect.value=pattern.every(Boolean)?"all":pattern.slice(0,6).every(Boolean)&&!pattern[6]?"six":pattern.slice(0,5).every(Boolean)&&!pattern[5]&&!pattern[6]?"weekdays":"custom";
       blockWeekends.checked=!selectedWorkweek[6]&&!selectedWorkweek[7];blockWeekends.indeterminate=selectedWorkweek[6]!==selectedWorkweek[7];
-      document.getElementById("r02WeekendHint").textContent=blockWeekends.indeterminate?"Zaterdag en zondag hebben een verschillend weekpatroon. Datumuitzonderingen blijven gelden.":"Datumuitzonderingen in de bedrijfskalender blijven gelden.";
+      document.getElementById("r02WeekendHint").textContent=blockWeekends.indeterminate?CWSL.t("Zaterdag en zondag hebben een verschillend weekpatroon. Datumuitzonderingen blijven gelden."):CWSL.t("Datumuitzonderingen in de bedrijfskalender blijven gelden.");
     };
     highlightWeekends.checked=st.settings?.preferences?.ganttHighlightWeekends!==false;
     highlightWeekends.disabled=blockWeekends.disabled=workweekSelect.disabled=!CWS.hasPermission?.("admin_settings");
@@ -1855,7 +1860,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const save=document.getElementById("r02SettingsSave");
     save.disabled=!CWS.hasPermission?.("admin_settings");
     save.onclick=async()=>{
-      const name=document.getElementById("r02CompanyName").value.trim();if(!name){UI.toast("Vul een bedrijfsnaam in.");return;}
+      const name=document.getElementById("r02CompanyName").value.trim();if(!name){UI.toast(CWSL.t("Vul een bedrijfsnaam in."));return;}
       const pattern=document.getElementById("r02Workweek").value,zoom=document.getElementById("r02PlanningView").value,density=document.getElementById("r02Density").value;
       const result=CWS.mutate("settings_changed",s=>{
         s.company=s.company||{};s.company.name=name;s.settings=s.settings||{};s.settings.tables=s.settings.tables||{};
@@ -1863,8 +1868,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
         s.settings.preferences={...(s.settings.preferences||{}),defaultPlanningView:zoom,tableDensity:density,ganttHighlightWeekends:highlightWeekends.checked};
         s.settings.calendar=s.settings.calendar||{};s.settings.calendar.workweek={...selectedWorkweek};
       });
-      if(!result.ok){UI.toast(result.errors?.[0]||"Opslaan is niet gelukt.");return;}
-      const stored=await CWS.persistNow?.("settings_changed");UI.toast(stored?"Instellingen opgeslagen":"Instellingen lokaal bewaard; nog niet gedeeld");
+      if(!result.ok){UI.toast(result.errors?.[0]||CWSL.t("Opslaan is niet gelukt."));return;}
+      const stored=await CWS.persistNow?.("settings_changed");UI.toast(stored?CWSL.t("Instellingen opgeslagen"):CWSL.t("Instellingen lokaal bewaard; nog niet gedeeld"));
     };
   }
 
@@ -1898,13 +1903,13 @@ let editCtx = { mode:"new", sec:"", id:"" };
       return s;
     });
     CWS.audit("template_changed");
-      UI.toast("Naam opgeslagen");
+      UI.toast(CWSL.t("Naam opgeslagen"));
     renderTplList(); renderTplEditor();
   };
 
   const __tplDelete = document.getElementById("tplDelete");
   if(__tplDelete) __tplDelete.onclick = ()=>{
-    if(!confirm("Template verwijderen?")) return;
+    if(!confirm(CWSL.t("Template verwijderen?"))) return;
     CWS.setState(s=>{
       const i = s.templates.taskSets.findIndex(x=>x.id===tplCtx.activeId);
       if(i>=0) s.templates.taskSets.splice(i,1);
@@ -1915,7 +1920,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     tplCtx.activeId = CWS.getState().templates.taskSets[0].id;
     renderTplList(); renderTplEditor();
     CWS.audit("template_changed");
-      UI.toast("Verwijderd");
+      UI.toast(CWSL.t("Verwijderd"));
   };
 
   const __tplApply = document.getElementById("tplApply");
@@ -1923,7 +1928,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const st=CWS.getState(), template=st.templates?.taskSets?.find(t=>t.id===tplCtx.activeId);
     if(!template)return;
     const root=document.createElement("div"),intro=document.createElement("p");
-    intro.textContent=`Koppel “${template.name}” aan de geselecteerde projecten. Bestaande taken blijven behouden; de gekozen template wordt gebruikt bij het genereren van fasen.`;root.append(intro);
+    intro.textContent=CWSL.text`Koppel “${template.name}” aan de geselecteerde projecten. Bestaande taken blijven behouden; de gekozen template wordt gebruikt bij het genereren van fasen.`;root.append(intro);
     const count=document.createElement("p");root.append(count);
     const list=document.createElement("div");list.className="r02-template-project-list";root.append(list);
     for(const id of st.projects.order||[]){const project=st.projects.byId[id];if(!project)continue;
@@ -1931,12 +1936,12 @@ let editCtx = { mode:"new", sec:"", id:"" };
       label.append(input,document.createTextNode(`${project.nr||id} — ${project.name||"Naamloos project"}`));list.append(label);}
     const defaultLabel=document.createElement("label"),defaultInput=document.createElement("input");defaultInput.type="checkbox";defaultLabel.append(defaultInput,document.createTextNode(" Ook als standaard voor nieuwe projecten gebruiken"));root.append(defaultLabel);
     const selected=()=>Array.from(list.querySelectorAll("input:checked")).map(input=>input.value);
-    const update=()=>{count.textContent=`${selected().length} van ${list.childElementCount} projecten geselecteerd`;};list.addEventListener("change",update);update();
-    UI.openModal({title:"Template toepassen",subtitle:"Selecteer de projecten en controleer de wijziging",contentEl:root,actions:[{label:"Annuleren"},{label:"Toepassen",primary:true,onClick:({close})=>{
-      const ids=selected();if(!ids.length&&!defaultInput.checked){UI.toast("Selecteer eerst projecten of kies de standaardtemplate.");return;}
+    const update=()=>{count.textContent=CWSL.text`${selected().length} van ${list.childElementCount} projecten geselecteerd`;};list.addEventListener("change",update);update();
+    UI.openModal({title:CWSL.t("Template toepassen"),subtitle:CWSL.t("Selecteer de projecten en controleer de wijziging"),contentEl:root,actions:[{label:CWSL.t("Annuleren")},{label:CWSL.t("Toepassen"),primary:true,onClick:({close})=>{
+      const ids=selected();if(!ids.length&&!defaultInput.checked){UI.toast(CWSL.t("Selecteer eerst projecten of kies de standaardtemplate."));return;}
       const result=CWS.mutate("template_changed",{templateId:template.id,projectIds:ids},s=>{if(defaultInput.checked)s.templates.activeTaskSetId=template.id;ids.forEach(id=>{if(s.projects.byId[id])s.projects.byId[id].templateId=template.id;});});
-      if(!result.ok){UI.toast(result.errors?.[0]||"De wijziging kon niet worden toegepast.");return;}
-      close();UI.toast(`Template gekoppeld aan ${ids.length} projecten`);
+      if(!result.ok){UI.toast(result.errors?.[0]||CWSL.t("De wijziging kon niet worden toegepast."));return;}
+      close();UI.toast(CWSL.text`Template gekoppeld aan ${ids.length} projecten`);
     }}]});
   };
 
@@ -1964,7 +1969,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
   if(__roleSaveName) __roleSaveName.addEventListener('click', ()=>{
     const v=(document.getElementById('roleName').value||'').trim()||'Rol';
     CWS.setState(s=>{ if(s.roles[rightsCtx.activeId]) s.roles[rightsCtx.activeId].name=v; CWS.audit?.('role_rename',{id:rightsCtx.activeId,name:v}); return s; });
-    UI.toast('Rolnaam opgeslagen');
+    UI.toast(CWSL.t('Rolnaam opgeslagen'));
     renderRoleList(); renderRoleEditor();
   });
   const __roleNew=document.getElementById('roleNew');
@@ -1975,14 +1980,14 @@ let editCtx = { mode:"new", sec:"", id:"" };
   });
   const __roleDelete=document.getElementById('roleDelete');
   if(__roleDelete) __roleDelete.addEventListener('click', ()=>{
-    if(rightsCtx.activeId==='admin' || rightsCtx.activeId==='planner' || rightsCtx.activeId==='viewer'){ UI.toast('Default rol kan niet weg'); return; }
-    if(!confirm('Rol verwijderen?')) return;
+    if(rightsCtx.activeId==='admin' || rightsCtx.activeId==='planner' || rightsCtx.activeId==='viewer'){ UI.toast(CWSL.t('Default rol kan niet weg')); return; }
+    if(!confirm(CWSL.t('Rol verwijderen?'))) return;
     CWS.setState(s=>{ delete s.roles[rightsCtx.activeId]; CWS.audit?.('role_delete',{id:rightsCtx.activeId}); return s; });
     rightsCtx.activeId='planner'; renderRoleList(); renderRoleEditor();
   });
   const __roleReset=document.getElementById('roleReset');
   if(__roleReset) __roleReset.addEventListener('click', ()=>{
-    if(!confirm('Reset roles naar default?')) return;
+    if(!confirm(CWSL.t('Reset roles naar default?'))) return;
     CWS.setState(s=>{ s.roles=JSON.parse(JSON.stringify(CWS.DEFAULT_ROLES||{})); CWS.audit?.('roles_reset'); return s; });
     rightsCtx.activeId='planner'; renderRoleList(); renderRoleEditor();
   });
@@ -1996,7 +2001,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
   });
   const __auditClear=document.getElementById('auditClear');
   if(__auditClear) __auditClear.addEventListener('click', ()=>{
-    if(!confirm('Audit log leegmaken?')) return;
+    if(!confirm(CWSL.t('Audit log leegmaken?'))) return;
     CWS.setState(s=>{ s.auditLog=[]; CWS.audit?.('audit_clear'); return s; });
     renderAudit();
   });
@@ -2023,36 +2028,36 @@ let editCtx = { mode:"new", sec:"", id:"" };
 <!-- Rights modal (Phase 18) -->
 <div class="modal-backdrop" id="rightsBackdrop" aria-hidden="true">
   <div class="modal" role="dialog" aria-modal="true" style="width:min(1100px, 96vw);">
-    <div class="modal-head">
+    <div class="modal-head" data-cws-i18n-node="{&quot;0&quot;:&quot;\n      Rollen &amp; Rechten\n      &quot;}">
       Rollen & Rechten
-      <button class="close" id="rightsClose" aria-label="Sluiten">✕</button>
+      <button class="close" id="rightsClose" aria-label="Sluiten" data-cws-i18n-aria-label="Sluiten">✕</button>
     </div>
     <div class="modal-body" style="display:grid; grid-template-columns: 320px 1fr; gap:12px;">
       <div style="border:1px solid var(--border); border-radius:14px; overflow:hidden; background:#fff;">
-        <div class="listhead">Rollen</div>
+        <div class="listhead" data-cws-i18n-node="{&quot;0&quot;:&quot;Rollen&quot;}">Rollen</div>
         <div style="padding:10px 12px; border-bottom:1px solid var(--border); display:flex; gap:10px;">
-          <button class="btn" id="roleNew">Nieuwe rol</button>
-          <button class="btn" id="roleReset">Reset default</button>
+          <button class="btn" id="roleNew" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuwe rol&quot;}">Nieuwe rol</button>
+          <button class="btn" id="roleReset" data-cws-i18n-node="{&quot;0&quot;:&quot;Reset default&quot;}">Reset default</button>
         </div>
         <div id="roleList"></div>
       </div>
 
       <div style="border:1px solid var(--border); border-radius:14px; overflow:hidden; background:#fff;">
-        <div class="listhead" id="roleTitle">Rol</div>
+        <div class="listhead" id="roleTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Rol&quot;}">Rol</div>
         <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-          <input class="input" id="roleName" placeholder="Rolnaam" style="min-width:220px;" aria-label="Rolnaam">
-          <button class="btn" id="roleSaveName">Opslaan naam</button>
-          <button class="btn" id="roleDelete">Verwijder rol</button>
+          <input class="input" id="roleName" placeholder="Rolnaam" style="min-width:220px;" aria-label="Rolnaam" data-cws-i18n-placeholder="Rolnaam" data-cws-i18n-aria-label="Rolnaam">
+          <button class="btn" id="roleSaveName" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslaan naam&quot;}">Opslaan naam</button>
+          <button class="btn" id="roleDelete" data-cws-i18n-node="{&quot;0&quot;:&quot;Verwijder rol&quot;}">Verwijder rol</button>
         </div>
 
-        <div style="padding:12px;"><strong>Permissies</strong> <span class="smallmuted">(klik om aan/uit te zetten)</span></div>
+        <div style="padding:12px;"><strong data-cws-i18n-node="{&quot;0&quot;:&quot;Permissies&quot;}">Permissies</strong> <span class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;(klik om aan/uit te zetten)&quot;}">(klik om aan/uit te zetten)</span></div>
         <div class="table-wrap" style="max-height:420px;">
           <table>
-            <thead><tr><th>Permission</th><th>Toegang</th></tr></thead>
+            <thead><tr><th data-cws-i18n-node="{&quot;0&quot;:&quot;Permission&quot;}">Permission</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Toegang&quot;}">Toegang</th></tr></thead>
             <tbody id="permRows"></tbody>
           </table>
         </div>
-        <div class="footerbar"><div class="smallmuted">Admin heeft altijd *</div></div>
+        <div class="footerbar"><div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Admin heeft altijd *&quot;}">Admin heeft altijd *</div></div>
       </div>
     </div>
   </div>
@@ -2061,19 +2066,19 @@ let editCtx = { mode:"new", sec:"", id:"" };
 <!-- Audit modal (Phase 18) -->
 <div class="modal-backdrop" id="auditBackdrop" aria-hidden="true">
   <div class="modal" role="dialog" aria-modal="true" style="width:min(1100px, 96vw);">
-    <div class="modal-head">
+    <div class="modal-head" data-cws-i18n-node="{&quot;0&quot;:&quot;\n      Audit log\n      &quot;}">
       Audit log
-      <button class="close" id="auditClose" aria-label="Sluiten">✕</button>
+      <button class="close" id="auditClose" aria-label="Sluiten" data-cws-i18n-aria-label="Sluiten">✕</button>
     </div>
     <div class="modal-body">
       <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
-        <input class="input" id="auditQ" placeholder="Zoek (actie / user / role)" style="min-width:320px;" aria-label="Auditlog doorzoeken">
-        <button class="btn" id="auditExport">Export CSV</button>
-        <button class="btn" id="auditClear">Leegmaken</button>
+        <input class="input" id="auditQ" placeholder="Zoek (actie / user / role)" style="min-width:320px;" aria-label="Auditlog doorzoeken" data-cws-i18n-placeholder="Zoek (actie / user / role)" data-cws-i18n-aria-label="Auditlog doorzoeken">
+        <button class="btn" id="auditExport" data-cws-i18n-node="{&quot;0&quot;:&quot;Export CSV&quot;}">Export CSV</button>
+        <button class="btn" id="auditClear" data-cws-i18n-node="{&quot;0&quot;:&quot;Leegmaken&quot;}">Leegmaken</button>
       </div>
       <div class="table-wrap" style="max-height:520px;">
         <table>
-          <thead><tr><th style="width:190px;">Tijd</th><th style="width:140px;">User</th><th style="width:120px;">Role</th><th style="width:170px;">Actie</th><th>Meta</th></tr></thead>
+          <thead><tr><th style="width:190px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Tijd&quot;}">Tijd</th><th style="width:140px;" data-cws-i18n-node="{&quot;0&quot;:&quot;User&quot;}">User</th><th style="width:120px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Role&quot;}">Role</th><th style="width:170px;" data-cws-i18n-node="{&quot;0&quot;:&quot;Actie&quot;}">Actie</th><th data-cws-i18n-node="{&quot;0&quot;:&quot;Meta&quot;}">Meta</th></tr></thead>
           <tbody id="auditRows"></tbody>
         </table>
       </div>
@@ -2086,14 +2091,14 @@ let editCtx = { mode:"new", sec:"", id:"" };
 <div class="modal-backdrop" id="dsBackdrop" aria-hidden="true">
   <div class="modal" role="dialog" aria-modal="true" style="width:min(1150px, 96vw);">
     <div class="modal-head">
-      <span id="dsTitle">Beheer</span>
-      <button class="close" id="dsClose" aria-label="Sluiten">✕</button>
+      <span id="dsTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Beheer&quot;}">Beheer</span>
+      <button class="close" id="dsClose" aria-label="Sluiten" data-cws-i18n-aria-label="Sluiten">✕</button>
     </div>
     <div class="modal-body">
       <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
-        <input class="input" id="dsQ" placeholder="Zoek…" style="min-width:260px;" aria-label="Dataset doorzoeken">
-        <button class="btn" id="dsAdd">Nieuw</button>
-        <button class="btn" id="dsExport">Export CSV</button>
+        <input class="input" id="dsQ" placeholder="Zoek…" style="min-width:260px;" aria-label="Dataset doorzoeken" data-cws-i18n-placeholder="Zoek…" data-cws-i18n-aria-label="Dataset doorzoeken">
+        <button class="btn" id="dsAdd" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuw&quot;}">Nieuw</button>
+        <button class="btn" id="dsExport" data-cws-i18n-node="{&quot;0&quot;:&quot;Export CSV&quot;}">Export CSV</button>
         <span class="smallmuted" id="dsHint"></span>
       </div>
       <div class="table-wrap" style="max-height:560px;">
@@ -2103,7 +2108,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
         </table>
       </div>
       <div class="footerbar">
-        <div class="smallmuted">Alles inline bewerkbaar. Wijzigingen worden direct opgeslagen.</div>
+        <div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Alles inline bewerkbaar. Wijzigingen worden direct opgeslagen.&quot;}">Alles inline bewerkbaar. Wijzigingen worden direct opgeslagen.</div>
         <div class="smallmuted" id="dsMeta"></div>
       </div>
     </div>

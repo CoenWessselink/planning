@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
 const UI = (() => {
   const uiScriptUrl = typeof document !== 'undefined' ? document.currentScript?.src : '';
@@ -32,7 +33,7 @@ const UI = (() => {
     const palette=projectStatusModel()?.colors?.[status];
     span.style.background = palette?.background || statusToColor(status);
     if(palette)span.style.color=palette.text;
-    span.textContent = status;
+    span.textContent = ['In te plannen','Te plannen','Ingepland','In uitvoering','Gereed'].includes(status)?CWSL.t(status):status;
     return span;
   };
 
@@ -82,7 +83,7 @@ const UI = (() => {
         const script = document.createElement("script");
         script.src = new URL("print-workflow.js?v=20261202-r11a", uiScriptUrl || new URL("/js/core/ui.js", location.origin)).href;
         script.onload = resolve;
-        script.onerror = () => {printWorkflowLoading = null; reject(new Error("Afdrukmodule kon niet laden. Probeer opnieuw."));};
+        script.onerror = () => {printWorkflowLoading = null; reject(new Error(CWSL.t("Afdrukmodule kon niet laden. Probeer opnieuw.")));};
         document.head.appendChild(script);
       });
       await printWorkflowLoading;
@@ -92,9 +93,9 @@ const UI = (() => {
 
   const printA3 = (title, subtitle, html, options = {}) => {
     const { companyName, logo } = companyPrintInfo();
-    const logoHtml = logo ? `<img class="print-logo" src="${escapeHtml(logo)}" alt="Bedrijfslogo">` : `<div class="print-logo-placeholder">${escapeHtml(companyName).slice(0,2).toUpperCase()}</div>`;
+    const logoHtml = logo ? `<img class="print-logo" src="${escapeHtml(logo)}" alt="Bedrijfslogo">` : CWSL.html`<div class="print-logo-placeholder">${escapeHtml(companyName).slice(0,2).toUpperCase()}</div>`;
     const extraCss = options.extraCss || "";
-    const printDate = new Date().toLocaleString("nl-NL");
+    const printDate = new Date().toLocaleString(CWSL.locale());
     const defaultPaper = String(options.paper || "A3 landscape").split(" ");
     const contentFor = chosen => {
       const value = options.renderContent?.({...chosen});
@@ -104,7 +105,7 @@ const UI = (() => {
       const contentTitle=String(content.title ?? title),contentSubtitle=String(content.subtitle ?? subtitle ?? "");
       const paper = `${chosen.paper} ${chosen.orientation}`;
       const pageSize=({"A0 landscape":"1189mm 841mm","A0 portrait":"841mm 1189mm","A1 landscape":"841mm 594mm","A1 portrait":"594mm 841mm","A2 landscape":"594mm 420mm","A2 portrait":"420mm 594mm"})[paper]||paper;
-      return `<!doctype html><html lang="nl"><head><meta charset="utf-8"/>
+      return CWSL.html`<!doctype html><html lang="${CWSL.get()}"><head><meta charset="utf-8"/>
       <title>${escapeHtml(contentTitle)}</title>
       <style>
         @page { size: ${pageSize}; margin: 12mm; }
@@ -138,17 +139,17 @@ const UI = (() => {
         ${extraCss}
       </style></head><body>
       <div class="hdr"><div><h1>${escapeHtml(contentTitle)}</h1><div class="sub"><b>${escapeHtml(companyName)}</b>${contentSubtitle ? ` · ${escapeHtml(contentSubtitle)}` : ""}</div><div class="print-meta">Afdruk: ${escapeHtml(printDate)}</div></div><div class="logo-wrap">${logoHtml}</div></div>
-      ${content.summary ? `<p class="print-summary">${escapeHtml(content.summary)}</p>` : ""}${content.html}
+      ${content.summary ? CWSL.html`<p class="print-summary">${escapeHtml(content.summary)}</p>` : ""}${content.html}
     </body></html>`;
     };
     const defaults = {paper:defaultPaper[0], orientation:defaultPaper[1] || "landscape", ...(options.defaults || {})};
     if (options.returnHtml) return buildDocument(defaults);
     return openPrintPreview({
       key:options.key || document.body.dataset.module || location.pathname,
-      title:`${title} · afdrukken`, description:subtitle || "Volledige lijst met de huidige filters.", defaults,
+      title:CWSL.text`${title} · afdrukken`, description:subtitle || CWSL.t("Volledige lijst met de huidige filters."), defaults,
       fields:[
-        {key:"paper",label:"Papierformaat",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
-        {key:"orientation",label:"Richting",options:[{value:"landscape",label:"Liggend"},{value:"portrait",label:"Staand"}]},
+        {key:"paper",label:CWSL.t("Papierformaat"),options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
+        {key:"orientation",label:CWSL.t("Richting"),options:[{value:"landscape",label:CWSL.t("Liggend")},{value:"portrait",label:CWSL.t("Staand")}]},
         ...(options.fields || [])
       ],
       render:chosen=>{const content=contentFor(chosen),html=buildDocument(chosen,content);return options.renderContent?{html,summary:content.summary,description:content.description}:html;}
@@ -166,19 +167,19 @@ const UI = (() => {
     for(const row of frozenRows){row.departmentIds=[...new Set((row.departmentIds||[row.departmentId]).filter(Boolean).map(activeId).filter(Boolean))];if(Object.hasOwn(row.values||{},'department'))row.values.department=row.departmentIds.length?row.departmentIds.map(id=>labels.get(id)||'Zonder afdeling').join(', '):'Zonder afdeling';}
     const deptIds=new Set(frozenRows.flatMap(row=>row.departmentIds));
     const deptOptions=[...deptIds].filter(Boolean).map(id=>({value:id,label:labels.get(id)||id})).sort((a,b)=>a.label.localeCompare(b.label,'nl'));
-    if(deptOptions.length&&frozenRows.some(row=>!row.departmentIds.length)){deptOptions.push({value:'__unassigned__',label:'Zonder afdeling'});labels.set('__unassigned__','Zonder afdeling');}
+    if(deptOptions.length&&frozenRows.some(row=>!row.departmentIds.length)){deptOptions.push({value:'__unassigned__',label:CWSL.t('Zonder afdeling')});labels.set('__unassigned__','Zonder afdeling');}
     const contextFields=[
-      ...(selectedCount?[{key:"selection",label:"Rijen",persist:false,options:[{value:"current",label:"Alle rijen binnen huidige filters"},{value:"selected",label:`Geselecteerde rijen binnen filters (${selectedCount})`}]}]:[]),
-      ...(deptOptions.length?[{key:"department",label:departmentLabel,help:departmentHelp,persist:false,options:[{value:"",label:"Alle afdelingen binnen selectie"},...deptOptions]}]:[]),
+      ...(selectedCount?[{key:"selection",label:CWSL.t("Rijen"),persist:false,options:[{value:"current",label:CWSL.t("Alle rijen binnen huidige filters")},{value:"selected",label:CWSL.text`Geselecteerde rijen binnen filters (${selectedCount})`}]}]:[]),
+      ...(deptOptions.length?[{key:"department",label:departmentLabel,help:departmentHelp,persist:false,options:[{value:"",label:CWSL.t("Alle afdelingen binnen selectie")},...deptOptions]}]:[]),
       ...fields.map(field=>({...field,persist:false}))
     ];
     return printA3(title,subtitle,"",{key,paper,extraCss,defaults:{selection:selectedCount?"selected":"current",department:"",...defaults},fields:contextFields,renderContent:chosen=>{
       validate?.(chosen);
       const visible=frozenRows.filter(row=>(chosen.selection!=="selected"||selected.has(String(row.id)))&&(!chosen.department||(chosen.department==='__unassigned__'?!row.departmentIds.length:row.departmentIds.includes(chosen.department)))&&(!filterRow||filterRow(row,chosen)));
       const shown=frozenColumns.filter(column=>!column.departmentId||!chosen.department||String(column.departmentId)===chosen.department);
-      const html=renderRows?.(visible,chosen,shown)||'<table><thead><tr>'+shown.map(column=>'<th>'+escapeHtml(column.label)+'</th>').join('')+'</tr></thead><tbody>'+visible.map(row=>'<tr data-print-row="'+escapeHtml(row.id)+'">'+shown.map(column=>'<td>'+escapeHtml(row.values?.[column.key]??'')+'</td>').join('')+'</tr>').join('')+(visible.length?'':'<tr><td colspan="'+Math.max(1,shown.length)+'">Geen gegevens binnen deze selectie.</td></tr>')+'</tbody></table>';
+      const html=renderRows?.(visible,chosen,shown)||CWSL.html('<table><thead><tr>')+shown.map(column=>CWSL.html('<th>')+escapeHtml(column.label)+'</th>').join('')+CWSL.html('</tr></thead><tbody>')+visible.map(row=>CWSL.html('<tr data-print-row="')+escapeHtml(row.id)+'">'+shown.map(column=>CWSL.html('<td>')+escapeHtml(row.values?.[column.key]??'')+'</td>').join('')+'</tr>').join('')+(visible.length?'':CWSL.html('<tr><td colspan="')+Math.max(1,shown.length)+'">Geen gegevens binnen deze selectie.</td></tr>')+'</tbody></table>';
       const departmentLabel=chosen.department?labels.get(chosen.department)||chosen.department:"Alle afdelingen binnen selectie";
-      return {html,subtitle:[subtitle,deptOptions.length?departmentLabel:""].filter(Boolean).join(' · '),summary:summary?summary(visible,chosen):`${visible.length} regels`,description:typeof description==='function'?description(chosen,visible):description||subtitle||"De huidige filters en kolommen blijven behouden."};
+      return {html,subtitle:[subtitle,deptOptions.length?departmentLabel:""].filter(Boolean).join(' · '),summary:summary?summary(visible,chosen):`${visible.length} regels`,description:typeof description==='function'?description(chosen,visible):description||subtitle||CWSL.t("De huidige filters en kolommen blijven behouden.")};
     }});
   };
 
@@ -208,7 +209,7 @@ const UI = (() => {
         return true;
       }
     } catch (e) {}
-    toast("Apps Menu niet bereikbaar (embedded).");
+    toast(CWSL.t("Apps Menu niet bereikbaar (embedded)."));
     return false;
   };
 
@@ -229,12 +230,12 @@ const UI = (() => {
     const hdr = document.createElement('div');
     hdr.className = 'cws-modal-hdr';
     const h = document.createElement('div');
-    h.innerHTML = `<div class="cws-modal-title">${escapeHtml(title)}</div>${subtitle ? `<div class="cws-modal-sub">${escapeHtml(subtitle)}</div>` : ''}`;
+    h.innerHTML = CWSL.html`<div class="cws-modal-title">${escapeHtml(title)}</div>${subtitle ? CWSL.html`<div class="cws-modal-sub">${escapeHtml(subtitle)}</div>` : ''}`;
     const close = document.createElement('button');
     close.className = 'btn';
     close.textContent = '✕';
-    close.title = 'Sluiten';
-    close.setAttribute('aria-label', 'Sluiten');
+    close.title = CWSL.t('Sluiten');
+    close.setAttribute('aria-label', CWSL.t('Sluiten'));
     hdr.appendChild(h);
     hdr.appendChild(close);
 
@@ -247,9 +248,9 @@ const UI = (() => {
     actions.forEach(a => {
       const b = document.createElement('button');
       b.className = a.className || (a.primary ? 'btn primary' : 'btn');
-      b.textContent = a.label || 'OK';
+      b.textContent = a.label || CWSL.t('OK');
       b.addEventListener('click', async () => {
-        try { if(a.onClick) await a.onClick({ close: api.close }); else api.close(); } catch (e) { console.error(e); toast(e.message || 'Deze actie kon niet worden uitgevoerd.'); }
+        try { if(a.onClick) await a.onClick({ close: api.close }); else api.close(); } catch (e) { console.error(e); toast(e.message || CWSL.t('Deze actie kon niet worden uitgevoerd.')); }
       });
       ftr.appendChild(b);
     });
@@ -307,7 +308,7 @@ const UI = (() => {
   // refresh after a filter/render, using stable record keys in data-cws-row-key.
   const tableSelections = new WeakMap();
   const attachTableSelection = ({ table, toolbarHost=null, getAllKeys=null, getRowLabel=null,
-    getExportRows=null, filename='selectie.csv', onEdit=null, editLabel='Rij bewerken', onDelete=null, deleteLabel='Alleen deze rij verwijderen…', onDeleteMany=null, outsideSelectionLabel='buiten filter' } = {}) => {
+    getExportRows=null, filename='selectie.csv', onEdit=null, editLabel='Rij bewerken', onDelete=null, deleteLabel='Alleen deze rij verwijderen…', onDeleteMany=null, outsideSelectionLabel=CWSL.t('buiten filter') } = {}) => {
     if (!table) return null;
     if (tableSelections.has(table)) return tableSelections.get(table);
     if (!document.querySelector('link[data-cws-table-interactions]')) {
@@ -327,12 +328,12 @@ const UI = (() => {
     let menuOrigin = null;
     const bar = document.createElement('div');
     bar.className = 'cws-table-selectionbar';
-    bar.setAttribute('aria-label', 'Rijselectie');
-    bar.innerHTML = `<span class="cws-selection-count" role="status" aria-live="polite" aria-atomic="true">0 geselecteerd</span>
+    bar.setAttribute('aria-label', CWSL.t('Rijselectie'));
+    bar.innerHTML = CWSL.html`<span class="cws-selection-count" role="status" aria-live="polite" aria-atomic="true">0 geselecteerd</span>
       <button type="button" class="btn" data-selection-action="visible">Zichtbare selecteren</button>
       <button type="button" class="btn" data-selection-action="clear">Selectie wissen</button>
-      ${getExportRows ? '<button type="button" class="btn" data-selection-action="copy">Selectie kopiëren</button><button type="button" class="btn" data-selection-action="export">Selectie exporteren</button>' : ''}
-      ${onDeleteMany ? '<button type="button" class="btn r02-select-delete" data-selection-action="delete">Selectie verwijderen</button>' : ''}
+      ${getExportRows ? CWSL.html('<button type="button" class="btn" data-selection-action="copy">Selectie kopiëren</button><button type="button" class="btn" data-selection-action="export">Selectie exporteren</button>') : ''}
+      ${onDeleteMany ? CWSL.html('<button type="button" class="btn r02-select-delete" data-selection-action="delete">Selectie verwijderen</button>') : ''}
       <span class="cws-selection-help">Vink rijen aan · Shift: bereik · Ctrl/Cmd: meerdere · ⋯: rijacties</span>`;
     if (toolbarHost) toolbarHost.appendChild(bar);
     else (table.closest('.table-wrap') || table).before(bar);
@@ -359,10 +360,10 @@ const UI = (() => {
         all.checked = shown.length > 0 && visibleSelected === shown.length;
         all.indeterminate = visibleSelected > 0 && visibleSelected < shown.length;
         all.disabled = shown.length === 0;
-        all.setAttribute('aria-label', all.checked ? 'Zichtbare rijen deselecteren' : 'Zichtbare rijen selecteren');
+        all.setAttribute('aria-label', all.checked ? CWSL.t('Zichtbare rijen deselecteren') : CWSL.t('Zichtbare rijen selecteren'));
       }
       const hidden = keys().filter(key => !visibleKeys.has(key)).length;
-      bar.querySelector('.cws-selection-count').textContent = `${selected.size} geselecteerd${hidden ? ` · ${hidden} ${outsideSelectionLabel}` : ''}`;
+      bar.querySelector('.cws-selection-count').textContent = CWSL.text`${selected.size} geselecteerd${hidden ? ` · ${hidden} ${outsideSelectionLabel}` : ''}`;
       bar.classList.toggle('has-selection', selected.size > 0);
       bar.querySelectorAll('[data-selection-action]').forEach(button => {
         button.disabled = button.dataset.selectionAction === 'visible' ? !shown.length : !selected.size;
@@ -402,13 +403,13 @@ const UI = (() => {
     const copySelection = async () => {
       if (!selected.size || !getExportRows) return;
       const text = getExportRows(keys()).map(row => row.map(value => neutralizeSpreadsheetFormula(value).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
-      try { await navigator.clipboard.writeText(text); toast('Selectie gekopieerd'); }
+      try { await navigator.clipboard.writeText(text); toast(CWSL.t('Selectie gekopieerd')); }
       catch (_) {
         const field = document.createElement('textarea');
         field.className = 'input cws-selection-copy'; field.readOnly = true; field.value = text;
-        field.setAttribute('aria-label', 'Geselecteerde rijen om te kopiëren');
-        openModal({ title:'Selectie kopiëren', subtitle:'Druk op Ctrl+C of Cmd+C om de geselecteerde rijen te kopiëren.', contentEl:field,
-          actions:[{ label:'Sluiten', onClick:({close}) => close() }] });
+        field.setAttribute('aria-label', CWSL.t('Geselecteerde rijen om te kopiëren'));
+        openModal({ title:CWSL.t('Selectie kopiëren'), subtitle:CWSL.t('Druk op Ctrl+C of Cmd+C om de geselecteerde rijen te kopiëren.'), contentEl:field,
+          actions:[{ label:CWSL.t('Sluiten'), onClick:({close}) => close() }] });
         requestAnimationFrame(() => { field.focus(); field.select(); });
       }
     };
@@ -419,7 +420,7 @@ const UI = (() => {
       menuOrigin = origin || row.querySelector('.cws-row-menu');
       menu = document.createElement('div');
       menu.className = 'cws-table-contextmenu'; menu.setAttribute('role', 'menu');
-      menu.setAttribute('aria-label', `Rijacties: ${labelOf(row)}`);
+      menu.setAttribute('aria-label', CWSL.text`Rijacties: ${labelOf(row)}`);
       const title = document.createElement('div'); title.className = 'cws-context-title';
       title.textContent = labelOf(row); menu.appendChild(title);
       const add = (label, action, danger=false) => {
@@ -510,20 +511,20 @@ const UI = (() => {
       const header = table.tHead?.rows[0];
       if (header && !header.querySelector('.cws-selection-cell')) {
         const cell = document.createElement('th'); cell.className = 'cws-selection-cell'; cell.scope = 'col';
-        cell.innerHTML = '<input type="checkbox" class="cws-select-visible" aria-label="Zichtbare rijen selecteren" title="Alleen zichtbare rijen selecteren/deselecteren">';
+        cell.innerHTML = CWSL.html('<input type="checkbox" class="cws-select-visible" aria-label="Zichtbare rijen selecteren" title="Alleen zichtbare rijen selecteren/deselecteren">');
         header.prepend(cell);
       }
       rows().forEach(row => {
         if (!row.querySelector('.cws-selection-cell')) {
           const cell = document.createElement('td'); cell.className = 'cws-selection-cell';
-          cell.innerHTML = '<span class="cws-selection-controls"><input type="checkbox" class="cws-row-selector"><button type="button" class="cws-row-menu" aria-haspopup="menu">⋯</button></span>';
+          cell.innerHTML = CWSL.html('<span class="cws-selection-controls"><input type="checkbox" class="cws-row-selector"><button type="button" class="cws-row-menu" aria-haspopup="menu">⋯</button></span>');
           row.prepend(cell);
         }
         const label = labelOf(row);
-        row.querySelector('.cws-row-selector').setAttribute('aria-label', `Selecteer ${label}`);
+        row.querySelector('.cws-row-selector').setAttribute('aria-label', CWSL.text`Selecteer ${label}`);
         row.querySelector('.cws-row-selector').setAttribute('aria-keyshortcuts', 'Shift+F10');
         const button = row.querySelector('.cws-row-menu');
-        button.setAttribute('aria-label', `Rijacties ${label}`); button.title = `Rijacties ${label} (Shift+F10)`;
+        button.setAttribute('aria-label', CWSL.text`Rijacties ${label}`); button.title = CWSL.text`Rijacties ${label} (Shift+F10)`;
       });
       update();
     };
@@ -568,7 +569,7 @@ const UI = (() => {
       const storageKey = tableColumnStorageKey();
       const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
       localStorage.setItem(storageKey, JSON.stringify({...saved, [tableKey]: columns}));
-    } catch(_) { toast('Kolomkeuze geldt voor dit scherm; de browser kon de voorkeur niet bewaren.'); }
+    } catch(_) { toast(CWSL.t('Kolomkeuze geldt voor dit scherm; de browser kon de voorkeur niet bewaren.')); }
   };
   const openColumnWizard = ({ tableKey, columns, onApply }) => {
     const st = (typeof CWS !== 'undefined' && CWS.getState) ? CWS.getState() : {};
@@ -588,7 +589,7 @@ const UI = (() => {
     defaultCols.forEach(c => { if(!seen.has(String(c.key))) cols.push({ ...c }); });
 
     const wrap = document.createElement('div');
-    wrap.innerHTML = `
+    wrap.innerHTML = CWSL.html`
       <div class="smallmuted" style="margin-bottom:10px;">Kolommen verslepen, hernoemen en (de)selecteren. Wijzigingen worden opgeslagen.</div>
       <div class="cws-colwiz" id="colwiz"></div>
       <div class="smallmuted" style="margin-top:10px;">Tip: sleep via ☰ om volgorde te wijzigen.</div>
@@ -602,14 +603,14 @@ const UI = (() => {
         row.className = 'cws-colwiz-row';
         row.draggable = !c.locked;
         row.dataset.idx = String(idx);
-        row.innerHTML = `
+        row.innerHTML = CWSL.html`
           <span class="cws-drag">☰</span>
           <label style="display:flex;align-items:center;gap:10px;flex:1;">
             <input type="checkbox" ${c.visible===false ? '' : 'checked'} />
             <span class="cws-colwiz-key">${escapeHtml(c.key||'')}</span>
             <input class="input" value="${escapeHtml(c.label||'')}" style="flex:1;" />
           </label>
-          ${c.locked ? `<span class="pill">vast</span>` : `<button class="btn" data-act="del">Verwijder</button>`}
+          ${c.locked ? CWSL.html`<span class="pill">vast</span>` : CWSL.html`<button class="btn" data-act="del">Verwijder</button>`}
         `;
         const cb = row.querySelector('input[type=checkbox]');
         const inp = row.querySelector('input.input');
@@ -643,12 +644,12 @@ const UI = (() => {
     render();
 
     const api = openModal({
-      title: 'Kolommen beheren',
+      title: CWSL.t('Kolommen beheren'),
       subtitle: tableKey,
       contentEl: wrap,
       actions: [
-        { label: 'Annuleren', className: 'btn', onClick: ({close}) => close() },
-        { label: 'Toepassen', className: 'btn primary', onClick: ({close}) => {
+        { label: CWSL.t('Annuleren'), className: 'btn', onClick: ({close}) => close() },
+        { label: CWSL.t('Toepassen'), className: 'btn primary', onClick: ({close}) => {
             try{
               persistTableColumns(tableKey, cols);
             }catch(e){}
@@ -662,7 +663,7 @@ const UI = (() => {
 
   const colorPalette = Object.freeze(Object.entries((typeof CWS!=="undefined"&&CWS.colors?.map)||{
     c1:"#2f6fbd",c2:"#16a34a",c3:"#f59e0b",c4:"#dc2626",c5:"#8b5cf6",c6:"#14b8a6",c7:"#f97316",c8:"#22c55e",c9:"#1e3a8a",c10:"#38bdf8",c11:"#06b6d4",c12:"#ec4899",c13:"#db2777",c14:"#4f46e5",c15:"#92400e",c16:"#84cc16",c17:"#166534",c18:"#991b1b",c19:"#6b7280",c20:"#111827"
-  }).map(([value,color],index)=>Object.freeze({value,color,label:(typeof CWS!=="undefined"&&CWS.colors?.names?.[value])||["Blauw","Groen","Geel","Rood","Paars","Turquoise","Oranje","Lime","Donkerblauw","Hemelsblauw","Cyaan","Roze","Magenta","Indigo","Bruin","Olijf","Donkergroen","Donkerrood","Grijs","Zwart"][index]||value})));
+  }).map(([value,color],index)=>Object.freeze({value,color,label:CWSL.t((typeof CWS!=="undefined"&&CWS.colors?.names?.[value])||["Blauw","Groen","Geel","Rood","Paars","Turquoise","Oranje","Lime","Donkerblauw","Hemelsblauw","Cyaan","Roze","Magenta","Indigo","Bruin","Olijf","Donkergroen","Donkerrood","Grijs","Zwart"][index]||value)})));
   function enhanceColorSelect(select,{palette=colorPalette}={}){
     if(!select||select.dataset.colorEnhanced==="true")return select?.__colorPicker;
     select.dataset.colorEnhanced="true";
@@ -671,12 +672,12 @@ const UI = (() => {
     select.parentNode.insertBefore(wrapper,select);wrapper.append(select,trigger);
     Object.assign(select.style,{position:"absolute",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});select.tabIndex=-1;select.setAttribute("aria-hidden","true");
     trigger.type="button";trigger.className="btn cws-color-trigger";trigger.setAttribute("aria-haspopup","listbox");trigger.setAttribute("aria-expanded","false");
-    const label=select.getAttribute("aria-label")||"Kleur kiezen";trigger.setAttribute("aria-label",label);
+    const label=select.getAttribute("aria-label")||CWSL.t("Kleur kiezen");trigger.setAttribute("aria-label",label);
     Object.assign(trigger.style,{width:"100%",display:"flex",alignItems:"center",gap:"8px",minHeight:"32px",padding:"5px 8px",textAlign:"left",background:"#fff"});
     let menu=null;
     const entryFor=(value,text)=>{
       const known=palette.find(item=>String(item.value)===value)||palette.find(item=>String(item.color).toLowerCase()===value.toLowerCase());
-      return known?{...known,value}:{value,label:text||`Eigen kleur (${value})`,color:/^#[0-9a-f]{3,8}$/i.test(value)?value:"#64748b"};
+      return known?{...known,value}:{value,label:text||CWSL.text`Eigen kleur (${value})`,color:/^#[0-9a-f]{3,8}$/i.test(value)?value:"#64748b"};
     };
     function content(button,entry){
       button.replaceChildren();const swatch=document.createElement("span"),name=document.createElement("span");swatch.className="cws-color-swatch";swatch.setAttribute("aria-hidden","true");Object.assign(swatch.style,{display:"inline-block",width:"22px",height:"18px",flex:"0 0 22px",border:"1px solid rgba(15,23,42,.25)",borderRadius:"4px",backgroundColor:entry.color});name.textContent=entry.label;button.append(swatch,name);
@@ -704,7 +705,7 @@ const UI = (() => {
   // Data is stored at statePath, e.g. "settings.datasets.clients" (array of objects).
   // Column layout uses the same personal cache as the column wizard.
   const openTableManager = ({
-    title = 'Tabel',
+    title = CWSL.t('Tabel'),
     subtitle = '',
     tableKey = 'table',
     statePath = '',
@@ -771,10 +772,10 @@ const UI = (() => {
       const cls = (b && b.primary) ? 'btn primary' : 'btn';
       const act = (b && b.act) ? String(b.act) : '';
       const label = (b && b.label) ? String(b.label) : '';
-      return `<button class="${cls}" data-act="${escapeHtml(act)}">${escapeHtml(label)}</button>`;
+      return CWSL.html`<button class="${cls}" data-act="${escapeHtml(act)}">${escapeHtml(label)}</button>`;
     }).join('');
 
-    top.innerHTML = `
+    top.innerHTML = CWSL.html`
       <input class="input" data-el="q" placeholder="Zoeken…" style="min-width:240px;"/>
       <button class="btn" data-act="clear">Leeg</button>
       <button class="btn" data-act="cols">Kolommen</button>
@@ -788,12 +789,12 @@ const UI = (() => {
     tableWrap.style.maxHeight = '440px';
 
     const table = document.createElement('table');
-    table.innerHTML = `<thead><tr></tr></thead><tbody></tbody>`;
+    table.innerHTML = CWSL.html`<thead><tr></tr></thead><tbody></tbody>`;
     tableWrap.appendChild(table);
 
     const footer = document.createElement('div');
     footer.className = 'footerbar';
-    footer.innerHTML = `<div class="smallmuted" data-el="count">0 items</div><div class="smallmuted">${escapeHtml(subtitle||'')}</div>`;
+    footer.innerHTML = CWSL.html`<div class="smallmuted" data-el="count">0 items</div><div class="smallmuted">${escapeHtml(subtitle||'')}</div>`;
 
     wrap.appendChild(top);
     wrap.appendChild(tableWrap);
@@ -881,7 +882,7 @@ const UI = (() => {
         if (changedKeys?.length === applied.length) rememberRows(applied, changedKeys);
         else reconcileKeys(applied);
         return true;
-      }catch(e){ console.error(e); toast(e?.message || 'Wijziging kon niet worden toegepast.'); return false; }
+      }catch(e){ console.error(e); toast(e?.message || CWSL.t('Wijziging kon niet worden toegepast.')); return false; }
     };
 
     const visibleCols = () => cols.filter(c => c.visible !== false);
@@ -909,7 +910,7 @@ const UI = (() => {
         if (handled !== false) render();
         return;
       }
-      if (!confirm('Rij verwijderen?')) return;
+      if (!confirm(CWSL.t('Rij verwijderen?'))) return;
       writeRows(arr => { arr.splice(index, 1); return arr; });
       render();
     };
@@ -921,8 +922,8 @@ const UI = (() => {
       const map = colorMap();
       const names = colorNames();
       const raw=String(value??""),key=Object.keys(map).find(k=>k===raw||map[k].toLowerCase()===raw.toLowerCase()||String(names[k]).toLowerCase()===raw.toLowerCase())||raw;
-      const custom=raw&&!Object.hasOwn(map,key)?`<option value="${escapeHtml(raw)}" selected>Eigen kleur (${escapeHtml(raw)})</option>`:"";
-      return custom+Object.keys(map).map(k => `<option value="${escapeHtml(k)}" ${k===key?'selected':''}>${escapeHtml(names[k] || k)}</option>`).join('');
+      const custom=raw&&!Object.hasOwn(map,key)?CWSL.html`<option value="${escapeHtml(raw)}" selected>Eigen kleur (${escapeHtml(raw)})</option>`:"";
+      return custom+Object.keys(map).map(k => CWSL.html`<option value="${escapeHtml(k)}" ${k===key?'selected':''}>${escapeHtml(CWSL.t(names[k] || k))}</option>`).join('');
     };
     const departmentOptionsHtml = (value) => {
       const st = (typeof CWS !== 'undefined' && CWS.getState) ? CWS.getState() : {};
@@ -930,12 +931,12 @@ const UI = (() => {
       const rows = departments?.list?.(st) || [];
       const current = String(value ?? '');
       const resolved = current ? departments?.resolve?.(current, st) : null;
-      const placeholder = `<option value="" ${!current?'selected':''}>${rows.length ? 'Afdeling kiezen' : 'Maak een afdeling aan in Instellingen'}</option>`;
-      const options = rows.map(row => `<option value="${escapeHtml(row.id)}" ${String(row.id)===String(resolved)?'selected':''}>${escapeHtml(row.name || row.id)}</option>`).join('');
+      const placeholder = CWSL.html`<option value="" ${!current?'selected':''}>${rows.length ? 'Afdeling kiezen' : 'Maak een afdeling aan in Instellingen'}</option>`;
+      const options = rows.map(row => CWSL.html`<option value="${escapeHtml(row.id)}" ${String(row.id)===String(resolved)?'selected':''}>${escapeHtml(row.name || row.id)}</option>`).join('');
       // Keep an existing historical reference visible, but do not offer it as a
       // department for a new assignment or infer departments from employees.
       const retained = current && !resolved
-        ? `<option value="${escapeHtml(current)}" selected disabled data-department-reference="retained">${escapeHtml(departments?.label?.(current, st) || `${current} (niet ingesteld)`)}</option>`
+        ? CWSL.html`<option value="${escapeHtml(current)}" selected disabled data-department-reference="retained">${escapeHtml(departments?.label?.(current, st) || `${current} (niet ingesteld)`)}</option>`
         : '';
       return placeholder + options + retained;
     };
@@ -953,7 +954,7 @@ const UI = (() => {
         els.headRow.appendChild(th);
       });
       const thAct = document.createElement('th');
-      thAct.textContent = 'Acties';
+      thAct.textContent = CWSL.t('Acties');
       thAct.style.textAlign = 'right';
       thAct.style.width = '120px';
       if(statePath === 'settings.tables.departments'){
@@ -990,7 +991,7 @@ const UI = (() => {
           if(isColor){
             const raw=String(cellVal??''),known=colorPalette.find(entry=>entry.value===raw||entry.color.toLowerCase()===raw.toLowerCase());
             const hex = known?.color || (/^#[0-9a-f]{3,8}$/i.test(raw)?raw:'#64748b');
-            td.innerHTML = `<span class="color-pick"><span class="color-swatch" style="background:${escapeHtml(hex)}"></span><select class="input" data-kind="color">${colorOptionsHtml(cellVal)}</select></span>`;
+            td.innerHTML = CWSL.html`<span class="color-pick"><span class="color-swatch" style="background:${escapeHtml(hex)}"></span><select class="input" data-kind="color">${colorOptionsHtml(cellVal)}</select></span>`;
             const sel = td.querySelector('select');
             sel.addEventListener('change', () => {
               writeRows(arr => { const rr = arr[idx] || {}; rr[c.key] = colorMap()[sel.value] || sel.value; arr[idx] = rr; return arr; });
@@ -1001,7 +1002,7 @@ const UI = (() => {
             return;
           }
           if(isDepartment){
-            td.innerHTML = `<select class="input" data-kind="department">${departmentOptionsHtml(cellVal)}</select>`;
+            td.innerHTML = CWSL.html`<select class="input" data-kind="department">${departmentOptionsHtml(cellVal)}</select>`;
             const sel = td.querySelector('select');
             sel.addEventListener('change', () => {
               writeRows(arr => { const rr = arr[idx] || {}; rr[c.key] = sel.value; arr[idx] = rr; return arr; });
@@ -1041,12 +1042,12 @@ const UI = (() => {
         if(statePath === 'settings.tables.departments'){
           Object.assign(tdA.style, { position:'sticky', right:'0', background:'var(--panel, #fff)', zIndex:'1', whiteSpace:'nowrap' });
         }
-        tdA.innerHTML = `<button class="btn" data-act="del">Verwijder</button>`;
+        tdA.innerHTML = CWSL.html`<button class="btn" data-act="del">Verwijder</button>`;
         tdA.querySelector('[data-act=del]').addEventListener('click', () => deleteRow(tr.dataset.cwsRowKey));
         tr.appendChild(tdA);
         els.body.appendChild(tr);
       });
-      els.count.textContent = `${shown} items`;
+      els.count.textContent = CWSL.text`${shown} items`;
       selection?.refresh();
     };
 
@@ -1085,7 +1086,7 @@ const UI = (() => {
       title,
       subtitle,
       contentEl: wrap,
-      actions: [ { label: 'Sluiten', className: 'btn', onClick: ({close}) => close() } ],
+      actions: [ { label: CWSL.t('Sluiten'), className: 'btn', onClick: ({close}) => close() } ],
       onClose:() => selection.destroy()
     });
     // Opening an empty table is read-only. Its first explicit edit creates it.

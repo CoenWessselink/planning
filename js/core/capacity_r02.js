@@ -1,10 +1,11 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* Capacity R02 controller. Modal actions are owned by one dialog and cleared on every transition. */
 (function(){
   "use strict";
   const CWS=window.CWS, M=window.CWS_CapacityModel;
   const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
   const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const fmt=v=>Number(v||0).toLocaleString("nl-NL",{maximumFractionDigits:2});
+  const fmt=v=>Number(v||0).toLocaleString(CWSL.locale(),{maximumFractionDigits:2});
   const inputHours=v=>String(M.round(v)).replace(".",",");
   const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
   const st=()=>CWS.getState();
@@ -70,25 +71,25 @@
   }
   function heatClass(needed,available){if(needed>available)return"bad";if(available>0&&needed>available*.85)return"warn";if(needed>0)return"ok";return"neutral";}
   function percent(needed,available){return available>0?`${fmt(100*needed/available)}%`:needed>0?`Tekort ${fmt(needed)} u`:"—";}
-  function datesLabel(start,end){const opts={day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"};return `${M.date(start).toLocaleDateString("nl-NL",opts)} – ${M.date(end).toLocaleDateString("nl-NL",opts)}`;}
+  function datesLabel(start,end){const opts={day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"};return `${M.date(start).toLocaleDateString(CWSL.locale(),opts)} – ${M.date(end).toLocaleDateString(CWSL.locale(),opts)}`;}
   function periodKey(){return pref.mode==="day"?"dayWeeks":pref.mode==="month"?"months":"weeks";}
   function renderPeriodControls(){
-    const custom=!!periodDraft||pref.range==="custom",unit=["day","week"].includes(pref.mode)?"weken":"maanden";
-    const options=PERIOD_CHOICES[pref.mode].map(value=>`<option value="${value}">${value} ${unit}</option>`).join("")+'<option value="custom">Vrije periode</option>';
+    const custom=!!periodDraft||pref.range==="custom",unit=CWSL.t(["day","week"].includes(pref.mode)?"weken":"maanden");
+    const options=PERIOD_CHOICES[pref.mode].map(value=>CWSL.html`<option value="${value}">${value} ${unit}</option>`).join("")+CWSL.html('<option value="custom">Vrije periode</option>');
     for(const id of ["periodPreset","capMobilePeriodPreset"]){const select=$("#"+id);if(select.innerHTML!==options)select.innerHTML=options;select.value=custom?"custom":String(pref.mode==="year"?12:pref[periodKey()]);}
     const draft=periodDraft||(pref.range==="custom"?{start:pref.start,end:pref.end,error:""}:null);
     $("#customPeriod").hidden=!draft;
     if(draft){
       for(const [id,key]of [["periodStart","start"],["periodEnd","end"]]){const field=$("#"+id);if(field.value!==draft[key])field.value=draft[key];field.setAttribute("aria-invalid",String(!!draft.error));}
       $("#periodError").textContent=draft.error||"";$("#periodError").hidden=!draft.error;
-      $("#cancelPeriodBtn").textContent=pref.range==="custom"?"Herstellen":"Annuleren";
+      $("#cancelPeriodBtn").textContent=pref.range==="custom"?CWSL.t("Herstellen"):CWSL.t("Annuleren");
     }
     const presetWeek=pref.mode==="week"&&pref.range!=="custom";
     for(const id of ["back26Btn","forward26Btn","afterTodayBtn"])$("#"+id).hidden=!presetWeek;
     const navigationUnit=pref.range==="custom"?"Periode":{day:"Dag",week:"Week",month:"Maand",year:"Jaar"}[pref.mode];
     $("#prevBtn").textContent="‹ "+navigationUnit;$("#nextBtn").textContent=navigationUnit+" ›";
-    for(const id of ["prevBtn","capMobilePrev"])$("#"+id).title=pref.range==="custom"?`${model.days.length} dagen terug`:`Vorige ${navigationUnit.toLowerCase()}`;
-    for(const id of ["nextBtn","capMobileNext"])$("#"+id).title=pref.range==="custom"?`${model.days.length} dagen vooruit`:`Volgende ${navigationUnit.toLowerCase()}`;
+    for(const id of ["prevBtn","capMobilePrev"])$("#"+id).title=pref.range==="custom"?CWSL.text`${model.days.length} dagen terug`:CWSL.text`Vorige ${navigationUnit.toLowerCase()}`;
+    for(const id of ["nextBtn","capMobileNext"])$("#"+id).title=pref.range==="custom"?CWSL.text`${model.days.length} dagen vooruit`:CWSL.text`Volgende ${navigationUnit.toLowerCase()}`;
   }
   function choosePeriod(value){
     if(value==="custom"){
@@ -113,13 +114,13 @@
   });}
   function resetMenus(){ $("#contextMenu").hidden=true;$("#viewMenu").hidden=true;$("#viewMenuBtn").setAttribute("aria-expanded","false");if($("#capMobileMore"))$("#capMobileMore").open=false; }
   function rowDescriptor(id,label,values,extra={}){return{id,label,values,total:sum(values),...extra};}
-  function selectedPeriod(col=null){return col===null?{start:model.start,end:model.end,label:"hele periode"}:model.columns[col];}
+  function selectedPeriod(col=null){return col===null?{start:model.start,end:model.end,label:CWSL.t("hele periode")}:model.columns[col];}
   function hourCellLabel(action,row,col=null){
     const label=action==="budget"?"Projectbudget wijzigen":action==="available"?"Personeelscapaciteit wijzigen":action==="planned"?"Daguren wijzigen":"Bronregels bekijken";
     return `${label} voor ${action==="available"?(row?.dept?deptLabel(row.dept):"Alle afdelingen"):row?.label||"Alle afdelingen"}${col===null?"":" · "+model.columns[col].label}`;
   }
   function hourButton(text,label,attributes="",className="cap-cell-value"){
-    return `<button type="button" class="${className}" aria-label="${esc(label)}" ${attributes}>${esc(text)}</button>`;
+    return CWSL.html`<button type="button" class="${className}" aria-label="${esc(label)}" ${attributes}>${esc(text)}</button>`;
   }
   function activateHours(action,row=null,col=null,event=null){
     // A native double-click must not reopen an editor or clear its draft.
@@ -148,21 +149,21 @@
   function periodMetricRows(dept=null){
     const available=dept?model.supply.get(dept)||model.columns.map(()=>0):model.totalSupply,planned=dept?model.demand(null,dept):model.totalDemand,totals=periodTotals(dept);
     return [
-      {key:"capacity",label:"Capaciteit",values:available,total:totals.available},
-      {key:"needed",label:"Benodigd",values:planned,total:totals.planned},
-      {key:"difference",label:"Verschil",values:available.map((hours,index)=>M.round(hours-planned[index])),total:totals.remaining}
+      {key:"capacity",label:CWSL.t("Capaciteit"),values:available,total:totals.available},
+      {key:"needed",label:CWSL.t("Benodigd"),values:planned,total:totals.planned},
+      {key:"difference",label:CWSL.t("Verschil"),values:available.map((hours,index)=>M.round(hours-planned[index])),total:totals.remaining}
     ];
   }
-  function periodRow(dept=pref.dept){return {id:`period:${dept||"all"}`,label:dept?deptLabel(dept):"Alle afdelingen",dept:dept||null,periodScope:true};}
+  function periodRow(dept=pref.dept){return {id:`period:${dept||"all"}`,label:dept?deptLabel(dept):CWSL.t("Alle afdelingen"),dept:dept||null,periodScope:true};}
   function renderPeriodSummary(showStatus){
-    $("#capacitySummaryRows").innerHTML=periodMetricRows().map(metric=>`<tr data-capacity-metric="${metric.key}"><td class="capacity-summary-label" colspan="${showStatus?5:4}"><strong>${metric.label}</strong><span>${metric.key==="capacity"?"Beschikbare afdelingsuren":metric.key==="needed"?"Ingevulde uren in dezelfde periode":"Capaciteit − benodigd"}</span></td>${metric.values.map((value,index)=>{
+    $("#capacitySummaryRows").innerHTML=periodMetricRows().map(metric=>CWSL.html`<tr data-capacity-metric="${metric.key}"><td class="capacity-summary-label" colspan="${showStatus?5:4}"><strong>${metric.label}</strong><span>${CWSL.t(metric.key==="capacity"?"Beschikbare afdelingsuren":metric.key==="needed"?"Ingevulde uren in dezelfde periode":"Capaciteit − benodigd")}</span></td>${metric.values.map((value,index)=>{
       const column=model.columns[index],sign=metric.key==="difference"?(value<0?" capacity-negative":value>0?" capacity-positive":" capacity-zero"):"";
-      return `<td class="period-column capacity-summary-value${sign}${column.nonWorking?" nonworking":""}" data-period-start="${column.start}" data-value="${value}" data-nonworking="${column.nonWorking}" title="${esc(metric.label+" · "+datesLabel(column.start,column.end))}">${fmt(value)}</td>`;
+      return CWSL.html`<td class="period-column capacity-summary-value${sign}${column.nonWorking?" nonworking":""}" data-period-start="${column.start}" data-value="${value}" data-nonworking="${column.nonWorking}" title="${esc(metric.label+" · "+datesLabel(column.start,column.end))}">${fmt(value)}</td>`;
     }).join("")}</tr>`).join("");
   }
   function buildRows(){
     const out=[];
-    out.push(rowDescriptor("total","Totaal projecten",model.totalDemand,{kind:"total",total:model.requiredTotal()}));
+    out.push(rowDescriptor("total",CWSL.t("Totaal projecten"),model.totalDemand,{kind:"total",total:model.requiredTotal()}));
     if(pref.showSummaries)model.departments.filter(d=>!d.unassigned||model.budgetTotal(null,d.id)>0||model.requiredTotal(null,d.id)>0).forEach(d=>out.push(rowDescriptor(`department:${d.id}`,deptLabel(d.id),model.demand(null,d.id),{kind:"department",dept:d.id,total:model.requiredTotal(null,d.id)})));
     if(pref.showProjects){
       model.projects.forEach(p=>{
@@ -171,7 +172,7 @@
         if(open)model.departments.filter(d=>!d.unassigned||model.budgetTotal(String(p.id),d.id)>0||model.requiredTotal(String(p.id),d.id)>0).forEach(d=>out.push(rowDescriptor(`projectDept:${p.id}|${d.id}`,deptLabel(d.id),model.demand(String(p.id),d.id),{kind:"projectDept",projectId:String(p.id),dept:d.id,total:model.requiredTotal(String(p.id),d.id)})));
       });
       const knownProjects=new Set(model.projects.map(p=>String(p.id))),unlinked=model.wholeFacts.filter(f=>!knownProjects.has(f.projectId));
-      if(unlinked.length){const vals=model.columns.map(c=>sum(unlinked.filter(f=>f.date>=c.start&&f.date<=c.end).map(f=>f.hours)));out.push(rowDescriptor("unlinked","Ongekoppelde bronregels",vals,{kind:"unlinked",total:sum(unlinked.map(f=>f.hours))}));}
+      if(unlinked.length){const vals=model.columns.map(c=>sum(unlinked.filter(f=>f.date>=c.start&&f.date<=c.end).map(f=>f.hours)));out.push(rowDescriptor("unlinked",CWSL.t("Ongekoppelde bronregels"),vals,{kind:"unlinked",total:sum(unlinked.map(f=>f.hours))}));}
     }
     return out.map(row=>({...row,summary:rowTotals(row)}));
   }
@@ -183,26 +184,26 @@
     // Declare the real columns so a colspan cannot redistribute sticky widths.
     $("#matrixColumns").innerHTML=`<col class="matrix-label-col">${showStatus?'<col class="matrix-status-col">':""}<col class="matrix-total-col" span="3">${model.columns.map(()=>'<col class="matrix-period-col">').join("")}`;
     const dayView=pref.mode==="day",group=$("#weekGroupRow");group.hidden=!dayView;table.classList.toggle("has-day-weeks",dayView);
-    group.innerHTML=dayView?`<th colspan="${showStatus?5:4}" class="calendar-group-lead">Projecttotalen · daguren in de gekozen periode</th>${M.weekGroups(model.columns).map(g=>`<th scope="colgroup" colspan="${g.span}" class="week-group${g.nonWorking?" nonworking":""}" data-iso-week="${g.key}">${esc(g.label)}</th>`).join("")}`:"";
+    group.innerHTML=dayView?CWSL.html`<th colspan="${showStatus?5:4}" class="calendar-group-lead">Projecttotalen · daguren in de gekozen periode</th>${M.weekGroups(model.columns).map(g=>CWSL.html`<th scope="colgroup" colspan="${g.span}" class="week-group${g.nonWorking?" nonworking":""}" data-iso-week="${g.key}">${esc(g.label)}</th>`).join("")}`:"";
     table.style.setProperty("--period-width",`${pref.columnWidth}px`);
     table.style.width=`max(100%, calc(var(--label-width) + var(--status-width) + var(--total-width) + var(--total-width) + var(--total-width) + ${model.columns.length*pref.columnWidth}px))`;
-    $("#headRow").innerHTML=`<th class="sticky" scope="col">Project / afdeling<span>Vaste kolommen · uren</span></th>${showStatus?'<th class="status-column" scope="col">Status</th>':""}<th class="available-column" scope="col">Beschikbaar<span>projectbudget</span></th><th class="total-column" scope="col">Benodigd<span>hele planning</span></th><th class="remaining-column" scope="col">Verschil<span>beschikbaar − benodigd</span></th>${model.columns.map(c=>`<th scope="col" class="period-column${c.nonWorking?" nonworking":""}" data-period-start="${c.start}" data-nonworking="${c.nonWorking}" title="${esc(datesLabel(c.start,c.end))}${c.nonWorking?" · Geen werkdagen volgens de bedrijfskalender":""}">${esc(c.label)}<span>${esc(c.detail)}</span></th>`).join("")}`;
+    $("#headRow").innerHTML=CWSL.html`<th class="sticky" scope="col">Project / afdeling<span>Vaste kolommen · uren</span></th>${showStatus?CWSL.html('<th class="status-column" scope="col">Status</th>'):""}<th class="available-column" scope="col">Beschikbaar<span>projectbudget</span></th><th class="total-column" scope="col">Benodigd<span>hele planning</span></th><th class="remaining-column" scope="col">Verschil<span>beschikbaar − benodigd</span></th>${model.columns.map(c=>CWSL.html`<th scope="col" class="period-column${c.nonWorking?" nonworking":""}" data-period-start="${c.start}" data-nonworking="${c.nonWorking}" title="${esc(datesLabel(c.start,c.end))}${c.nonWorking?" · Geen werkdagen volgens de bedrijfskalender":""}">${esc(c.label)}<span>${esc(c.detail)}</span></th>`).join("")}`;
     renderPeriodSummary(showStatus);
     const palette=reportCellPalette(),html=rows.map((r,ri)=>{
       const expandable=r.kind==="project",sub=r.kind==="projectDept";
       const cls=[r.kind==="heatmap"?"heatmap-row":"",r.kind==="project"?"project-row":"",r.kind==="department"?"department-title":"",r.kind==="total"||r.kind==="remaining"?"total-row":"",sub?"subrow":"",selected.has(r.id)?"is-selected":""].filter(Boolean).join(" ");
-      const label=`<div class="row-label">${r.kind==="project"?`<input type="checkbox" class="row-check" aria-label="Selecteer ${esc(r.label)}" data-select-row="${ri}" ${selected.has(r.id)?"checked":""}>`:""}${expandable?`<button class="toggle" data-toggle-row="${ri}" aria-expanded="${r.open}" aria-label="${r.open?"Inklappen":"Uitklappen"} ${esc(r.label)}">${r.open?"▾":"▸"}</button>`:""}<span>${esc(r.label)}</span><button class="row-menu" data-menu-row="${ri}" aria-label="Acties ${esc(r.label)}">⋯</button></div>`;
+      const label=CWSL.html`<div class="row-label">${r.kind==="project"?CWSL.html`<input type="checkbox" class="row-check" aria-label="Selecteer ${esc(r.label)}" data-select-row="${ri}" ${selected.has(r.id)?"checked":""}>`:""}${expandable?CWSL.html`<button class="toggle" data-toggle-row="${ri}" aria-expanded="${r.open}" aria-label="${r.open?"Inklappen":"Uitklappen"} ${esc(r.label)}">${r.open?"▾":"▸"}</button>`:""}<span>${esc(r.label)}</span><button class="row-menu" data-menu-row="${ri}" aria-label="Acties ${esc(r.label)}">⋯</button></div>`;
       const cells=r.values.map((v,i)=>{
         const c=model.columns[i],action=r.kind==="unlinked"?"sources":"planned";
         let cn="period-column hour-cell",title=`${fmt(v)} uur benodigd in ${c.label}. Klik om de uren direct in dit veld te wijzigen.`;
         if(v>0)cn+=" has-hours "+(r.summary.remaining<0?"over-budget":"within-budget");
         const colors=palette(r,i),color=colors.background;if(colors.labels)title+=` Afdeling: ${colors.labels}.`;
         if(c.nonWorking){cn+=" nonworking";title="Geen werkdagen volgens de bedrijfskalender. "+title;}
-        return `<td class="${cn}" data-cell-row="${ri}" data-col="${i}" data-value="${v??""}" data-nonworking="${c.nonWorking}" ${v>0&&color&&pref.showHeatmap?`style="--department-color:${color}"`:""} data-hour-action="${action}" title="${esc(title)}">${hourButton(v?fmt(v):"",hourCellLabel(action,r,i))}</td>`;
+        return CWSL.html`<td class="${cn}" data-cell-row="${ri}" data-col="${i}" data-value="${v??""}" data-nonworking="${c.nonWorking}" ${v>0&&color&&pref.showHeatmap?`style="--department-color:${color}"`:""} data-hour-action="${action}" title="${esc(title)}">${hourButton(v?fmt(v):"",hourCellLabel(action,r,i))}</td>`;
       }).join("");
       const summary=r.summary,availableButton=r.kind!=="unlinked",plannedButton=summary.planned!==null,plannedAction=r.kind==="unlinked"?"sources":"planned",remainingClass=summary.remaining===null?"":summary.remaining<0?"bad":"positive";
       const availableText=summary.available===null?"—":fmt(summary.available),plannedText=summary.planned===null?"—":fmt(summary.planned);
-      return `<tr data-row-index="${ri}" data-row-id="${esc(r.id)}" class="${cls}" aria-selected="${selected.has(r.id)}"><td class="sticky">${label}</td>${showStatus?`<td class="status-column">${esc(r.status||"")}</td>`:""}<td class="available-column ${availableButton?"hour-cell":""}" data-summary-available="${summary.available??""}" ${availableButton?'data-hour-action="budget" title="Klik op de uren om het projectbudget te bekijken of te wijzigen."':""}>${availableButton?hourButton(availableText,hourCellLabel("budget",r),`data-edit-available="${ri}"`,"cap-cell-edit"):esc(availableText)}</td><td class="total-column ${plannedButton?"hour-cell":""}" data-row-total="${ri}" data-value="${r.total??""}" data-summary-planned="${summary.planned??""}" ${plannedButton?`data-hour-action="${plannedAction}" title="${plannedAction==="sources"?"Ongekoppelde bronregels bekijken":"Klik om het totaal direct in dit veld te wijzigen."}"`:""}>${plannedButton?hourButton(plannedText,hourCellLabel(plannedAction,r),`data-edit-planned="${ri}"`,"cap-cell-edit"):esc(plannedText)}</td><td class="remaining-column ${remainingClass}" data-summary-remaining="${summary.remaining??""}" ${summary.remaining!==null?'title="Berekend: projectbudget − totale geplande uren. Wijzig projecturen of daguren."':""}>${summary.remaining===null?"—":esc(fmt(summary.remaining))}</td>${cells}</tr>`;
+      return CWSL.html`<tr data-row-index="${ri}" data-row-id="${esc(r.id)}" class="${cls}" aria-selected="${selected.has(r.id)}"><td class="sticky">${label}</td>${showStatus?CWSL.html`<td class="status-column">${esc(CWSL.t(r.status||""))}</td>`:""}<td class="available-column ${availableButton?"hour-cell":""}" data-summary-available="${summary.available??""}" ${availableButton?'data-hour-action="budget" title="Klik op de uren om het projectbudget te bekijken of te wijzigen."':""}>${availableButton?hourButton(availableText,hourCellLabel("budget",r),`data-edit-available="${ri}"`,"cap-cell-edit"):esc(availableText)}</td><td class="total-column ${plannedButton?"hour-cell":""}" data-row-total="${ri}" data-value="${r.total??""}" data-summary-planned="${summary.planned??""}" ${plannedButton?`data-hour-action="${plannedAction}" title="${plannedAction==="sources"?"Ongekoppelde bronregels bekijken":"Klik om het totaal direct in dit veld te wijzigen."}"`:""}>${plannedButton?hourButton(plannedText,hourCellLabel(plannedAction,r),`data-edit-planned="${ri}"`,"cap-cell-edit"):esc(plannedText)}</td><td class="remaining-column ${remainingClass}" data-summary-remaining="${summary.remaining??""}" ${summary.remaining!==null?'title="Berekend: projectbudget − totale geplande uren. Wijzig projecturen of daguren."':""}>${summary.remaining===null?"—":esc(fmt(summary.remaining))}</td>${cells}</tr>`;
     }).join("");
     $("#bodyRows").innerHTML=html;
     sizeProjectColumn();
@@ -248,33 +249,33 @@
     filter.innerHTML=$("#deptSel").innerHTML;filter.value=pref.dept;
     $("#capMobileStatus").value=pref.status;$("#capMobileColumnWidth").value=String(pref.columnWidth);$("#capMobileEditHours").disabled=!(CWS.hasPermission?.("edit_planning")||CWS.hasPermission?.("admin_settings"));
     $("#capMobilePeriod").textContent=datesLabel(model.start,model.end);
-    $("#capMobileScope").textContent=`${model.columns.length} ${pref.mode==="day"?"dagen":pref.mode==="week"?"weken":"maanden"} · ${pref.status==="Alle"?"Alle projectstatussen":pref.status} · ${model.projects.length} projecten`;
+    $("#capMobileScope").textContent=CWSL.text`${model.columns.length} ${pref.mode==="day"?CWSL.t("dagen"):pref.mode==="week"?CWSL.t("weken"):CWSL.t("maanden")} · ${pref.status==="Alle"?CWSL.t("Alle projectstatussen"):pref.status} · ${model.projects.length} projecten`;
     $(".cap-shell").classList.toggle("cap-mobile-matrix",pref.mobileView==="matrix");
-    $("#capMobileMatrix").textContent=pref.mobileView==="matrix"?"Afdelingskaarten tonen":"Projectmatrix tonen";
+    $("#capMobileMatrix").textContent=pref.mobileView==="matrix"?CWSL.t("Afdelingskaarten tonen"):CWSL.t("Projectmatrix tonen");
     $$("[data-cap-mobile-view]").forEach(button=>{const active=button.dataset.capMobileView===pref.mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));});
     $("#capMobileCards").innerHTML=model.departments.length?model.departments.filter(d=>!d.unassigned||model.budgetTotal(null,d.id)>0||model.requiredTotal(null,d.id)>0||(model.supply.get(d.id)||[]).some(hours=>hours>0)).map(d=>{
       const {available,planned:needed,remaining}=periodTotals(d.id);
-      return `<article class="cap-mobile-card ${remaining<0?"bad":remaining>0?"ok":"neutral"}" data-mobile-department="${esc(d.id)}" data-needed="${needed}" data-available="${available}" data-remaining="${remaining}"><header><h2>${esc(deptLabel(d.id))}</h2><button data-mobile-dept-menu="${esc(d.id)}" aria-label="Acties ${esc(deptLabel(d.id))}">⋯</button></header><p class="cap-mobile-card-scope">Gekozen periode</p><p>Capaciteit <button class="cap-mobile-why" data-mobile-edit-available="${esc(d.id)}" aria-haspopup="dialog" aria-label="Personeelscapaciteit wijzigen voor ${esc(deptLabel(d.id))}">${fmt(available)} u</button> · Benodigd <button class="cap-mobile-why" data-mobile-edit-planned="${esc(d.id)}" aria-haspopup="dialog" aria-label="Daguren wijzigen voor ${esc(deptLabel(d.id))}">${fmt(needed)} u</button></p><div class="cap-mobile-card-footer"><strong class="cap-mobile-remaining">Verschil ${fmt(remaining)} u</strong><button class="cap-mobile-why" data-mobile-why="${esc(d.id)}" aria-label="Bronregels voor ${esc(deptLabel(d.id))} in de gekozen periode: ${fmt(needed)} uur ingepland">Bronregels</button></div></article>`;
-    }).join(""):'<p class="cap-mobile-empty">Geen afdelingen binnen deze selectie.</p>';
+      return CWSL.html`<article class="cap-mobile-card ${remaining<0?"bad":remaining>0?"ok":"neutral"}" data-mobile-department="${esc(d.id)}" data-needed="${needed}" data-available="${available}" data-remaining="${remaining}"><header><h2>${esc(deptLabel(d.id))}</h2><button data-mobile-dept-menu="${esc(d.id)}" aria-label="Acties ${esc(deptLabel(d.id))}">⋯</button></header><p class="cap-mobile-card-scope">Gekozen periode</p><p>Capaciteit <button class="cap-mobile-why" data-mobile-edit-available="${esc(d.id)}" aria-haspopup="dialog" aria-label="Personeelscapaciteit wijzigen voor ${esc(deptLabel(d.id))}">${fmt(available)} u</button> · Benodigd <button class="cap-mobile-why" data-mobile-edit-planned="${esc(d.id)}" aria-haspopup="dialog" aria-label="Daguren wijzigen voor ${esc(deptLabel(d.id))}">${fmt(needed)} u</button></p><div class="cap-mobile-card-footer"><strong class="cap-mobile-remaining">Verschil ${fmt(remaining)} u</strong><button class="cap-mobile-why" data-mobile-why="${esc(d.id)}" aria-label="Bronregels voor ${esc(deptLabel(d.id))} in de gekozen periode: ${fmt(needed)} uur ingepland">Bronregels</button></div></article>`;
+    }).join(""):CWSL.html('<p class="cap-mobile-empty">Geen afdelingen binnen deze selectie.</p>');
   }
   function render(){
     try{
       const wrap=$("#matrixWrap"),position={top:wrap.scrollTop,left:wrap.scrollLeft};if(!inlineEdit){applySearchTarget();applyGlobalDepartment();}model=M.build(st(),pref);
-      const filter=$("#deptSel"),options='<option value="">Alle afdelingen</option>'+model.allDepartments.map(d=>`<option value="${esc(d.id)}">${esc(deptLabel(d.id))}</option>`).join("");if(filter.innerHTML!==options)filter.innerHTML=options;filter.value=model.dept;pref.dept=model.dept;
+      const filter=$("#deptSel"),options=CWSL.html('<option value="">Alle afdelingen</option>')+model.allDepartments.map(d=>CWSL.html`<option value="${esc(d.id)}">${esc(deptLabel(d.id))}</option>`).join("");if(filter.innerHTML!==options)filter.innerHTML=options;filter.value=model.dept;pref.dept=model.dept;
       if(pref.dept&&!model.allDepartments.some(d=>d.id===pref.dept)){pref.dept="";model=M.build(st(),pref);filter.value="";}
       $("#statusSel").value=pref.status;
       rows=buildRows();renderTable();renderMobile();sizeProjectColumn();wrap.scrollTop=position.top;wrap.scrollLeft=position.left;
-      const totals=periodTotals();$("#availablePill").textContent=fmt(totals.available)+" u";$("#plannedPill").textContent=fmt(totals.planned)+" u";$("#remainingPill").textContent=fmt(totals.remaining)+" u";$("#remainingPill").classList.toggle("negative",totals.remaining<0);$("#remainingPill").classList.toggle("zero",totals.remaining===0);$("#pctPill").textContent=percent(totals.planned,totals.available);$("#totalPill").textContent=`Capaciteit ${fmt(totals.available)} u · Benodigd ${fmt(totals.planned)} u in de gekozen periode`;
+      const totals=periodTotals();$("#availablePill").textContent=fmt(totals.available)+CWSL.t(" u");$("#plannedPill").textContent=fmt(totals.planned)+CWSL.t(" u");$("#remainingPill").textContent=fmt(totals.remaining)+CWSL.t(" u");$("#remainingPill").classList.toggle("negative",totals.remaining<0);$("#remainingPill").classList.toggle("zero",totals.remaining===0);$("#pctPill").textContent=percent(totals.planned,totals.available);$("#totalPill").textContent=CWSL.text`Capaciteit ${fmt(totals.available)} u · Benodigd ${fmt(totals.planned)} u in de gekozen periode`;
       $("#capacityKpiPeriod").textContent=datesLabel(model.start,model.end);
-      $("#availablePill").title="Beschikbare afdelingsuren in de gekozen periode. Klik om de personeelscapaciteit te wijzigen.";$("#plannedPill").title="Opgetelde ingeplande uren in de gekozen periode. Klik om deze daguren te wijzigen.";
+      $("#availablePill").title=CWSL.t("Beschikbare afdelingsuren in de gekozen periode. Klik om de personeelscapaciteit te wijzigen.");$("#plannedPill").title=CWSL.t("Opgetelde ingeplande uren in de gekozen periode. Klik om deze daguren te wijzigen.");
       $("#availablePill").setAttribute("aria-label",hourCellLabel("available",periodRow())+" · "+datesLabel(model.start,model.end));$("#plannedPill").setAttribute("aria-label",hourCellLabel("planned",periodRow())+" · "+datesLabel(model.start,model.end));
-      $("#scopeExplanation").textContent="Samenvatting per datumkolom: beschikbare afdelingsuren, benodigde uren en verschil. Vaste projectkolommen: projectbudget en totaal geplande uren over de hele planning.";
+      $("#scopeExplanation").textContent=CWSL.t("Samenvatting per datumkolom: beschikbare afdelingsuren, benodigde uren en verschil. Vaste projectkolommen: projectbudget en totaal geplande uren over de hele planning.");
       const pct=totals.available>0?100*totals.planned/totals.available:totals.planned?100:0;$("#progressFill").style.width=Math.min(100,pct)+"%";$("#progressFill").style.background=pct>100?"#c33434":"#008675";
-      $("#weekLabel").textContent=datesLabel(model.start,model.end);$("#scopeLabel").textContent=`${model.projects.length} projecten · status ${pref.status} · ${pref.dept?deptLabel(pref.dept):"alle afdelingen"}`;
+      $("#weekLabel").textContent=datesLabel(model.start,model.end);$("#scopeLabel").textContent=CWSL.text`${model.projects.length} projecten · status ${pref.status} · ${pref.dept?deptLabel(pref.dept):CWSL.t("alle afdelingen")}`;
       $$("[data-cap-view]").forEach(b=>{const on=b.dataset.capView===pref.mode;b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));});renderPeriodControls();
       try{if(window.parent!==window&&window.parent.document.body.dataset.activeApp==="capaciteit"){const label=window.parent.document.getElementById("moduleSubtitle");if(label)label.textContent=$("#scopeLabel").textContent;}}catch(_){}
-      const allOpen=model.projects.length>0&&model.projects.every(p=>pref.open[p.id]);$("#expandBtn").textContent=allOpen?"Projecten inklappen":"Projecten uitklappen";
-      $("#rowCount").textContent=`${rows.length} regels · ${model.columns.length} ${pref.mode==="day"?"dagen":pref.mode==="week"?"weken":"maanden"}`;
+      const allOpen=model.projects.length>0&&model.projects.every(p=>pref.open[p.id]);$("#expandBtn").textContent=allOpen?CWSL.t("Projecten inklappen"):CWSL.t("Projecten uitklappen");
+      $("#rowCount").textContent=CWSL.text`${rows.length} regels · ${model.columns.length} ${pref.mode==="day"?CWSL.t("dagen"):pref.mode==="week"?CWSL.t("weken"):CWSL.t("maanden")}`;
       $(".cap-shell").classList.toggle("compact",pref.compact);
       for(const [id,key]of [["showHeatmap","showHeatmap"],["showProjects","showProjects"],["showSummaries","showSummaries"],["compactRows","compact"]])$("#"+id).checked=pref[key];
       const notices=[];
@@ -283,7 +284,7 @@
       $("#notice").hidden=!notices.length;$("#notice").textContent=notices.join(" ");
       $("#columnWidth").value=String(pref.columnWidth);$("#editHoursBtn").disabled=!(CWS.hasPermission?.("edit_planning")||CWS.hasPermission?.("admin_settings"));
       renderSelection();document.body.dataset.capacityReady="true";
-    }catch(error){$("#notice").hidden=false;$("#notice").textContent="Capaciteit kon niet laden. Probeer het scherm opnieuw te openen. "+String(error.message||error);console.error("Capaciteit",error);}
+    }catch(error){$("#notice").hidden=false;$("#notice").textContent=CWSL.t("Capaciteit kon niet laden. Probeer het scherm opnieuw te openen. ")+String(error.message||error);console.error("Capaciteit",error);}
   }
   function scheduleRender(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;render();});}
   function choose(action){if(inlineEdit&&!commitInlineEditor())return false;action();storePrefs();render();return true;}
@@ -316,16 +317,16 @@
       const p=st().projects?.byId?.[f.projectId]||{},res=st().resources?.byId?.[f.resourceId],emp=(st().settings?.tables?.employees||[]).find(e=>String(e.id)===String(f.resourceId));
       const working=!M.globalNonWorking(st(),f.date)&&!(emp&&M.employeeNonWorking(st(),emp,f.date));
       const source=String(f.hoursSource||f.allocationMode||"").includes("manual")?"Handmatig":f.hoursSource==="gantt-override"?"Verplaatste Gantt-taak":f.unlinked?"Ongekoppelde bron":"Auto / projecturen";
-      return `<tr><td>${esc(f.date.split("-").reverse().join("-"))}</td><td>${esc(deptLabel(f.dept))}</td><td>${esc(p.nr||p.code||f.projectId||"—")}</td><td>${esc(p.name||"—")}</td><td>${esc(f.taskName||f.taskId||"—")}</td><td>${esc(res?.name||emp?.name||f.resourceId||"—")}</td><td data-why-hours="${f.hours}">${fmt(f.hours)}</td><td>${esc(source)}</td><td>${working?"Ja":"Nee"}</td></tr>`;
+      return CWSL.html`<tr><td>${esc(f.date.split("-").reverse().join("-"))}</td><td>${esc(deptLabel(f.dept))}</td><td>${esc(p.nr||p.code||f.projectId||"—")}</td><td>${esc(p.name||"—")}</td><td>${esc(f.taskName||f.taskId||"—")}</td><td>${esc(res?.name||emp?.name||f.resourceId||"—")}</td><td data-why-hours="${f.hours}">${fmt(f.hours)}</td><td>${esc(source)}</td><td>${working?"Ja":"Nee"}</td></tr>`;
     }).join("");
-    openModal({title:`WHY · ${row?.dept?deptLabel(row.dept):row?.projectId?(st().projects.byId[row.projectId]?.name||row.projectId):"Alle afdelingen"} · ${period.label}`,kind:"why",html:`<p>${esc(datesLabel(period.start,period.end))} · status ${esc(pref.status)} · ${esc(row?.projectId?"projectscope":"afdelingsscope")}</p><div class="cap-kpi-detail"><span>${row?.periodScope?"Capaciteit in selectie":"Projectbudget"} <strong>${fmt(available)} u</strong></span><span>Benodigd in selectie <strong id="whyTotal">${fmt(planned)} u</strong></span><span>${row?.periodScope?"Verschil in selectie":"Verschil hele planning"} <strong>${fmt(available-wholePlanned)} u</strong></span></div>${sources?`<table class="detail-table"><thead><tr>${["Datum","Afdeling","Project","Projectnaam","Taak","Resource","Uren","Bron","Werkbare dag"].map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${sources}</tbody></table>`:"<p>Geen Gantt-bronregels binnen deze selectie.</p>"}`,extra:[{label:"Daguren wijzigen",fn:()=>openDemandEditor(row,col),disabled:row?.kind==="unlinked"},...(row?.dept&&row.dept!==M.UNASSIGNED?[{label:"Personeelscapaciteit",fn:()=>openCapacity(row.dept,period.start,period)}]:[])]});
+    openModal({title:CWSL.text`WHY · ${row?.dept?deptLabel(row.dept):row?.projectId?(st().projects.byId[row.projectId]?.name||row.projectId):CWSL.t("Alle afdelingen")} · ${period.label}`,kind:"why",html:CWSL.html`<p>${esc(datesLabel(period.start,period.end))} · status ${esc(CWSL.t(pref.status))} · ${esc(CWSL.t(row?.projectId?"projectscope":"afdelingsscope"))}</p><div class="cap-kpi-detail"><span>${CWSL.t(row?.periodScope?"Capaciteit in selectie":"Projectbudget")} <strong>${fmt(available)} u</strong></span><span>Benodigd in selectie <strong id="whyTotal">${fmt(planned)} u</strong></span><span>${CWSL.t(row?.periodScope?"Verschil in selectie":"Verschil hele planning")} <strong>${fmt(available-wholePlanned)} u</strong></span></div>${sources?CWSL.html`<table class="detail-table"><thead><tr>${["Datum","Afdeling","Project","Projectnaam","Taak","Resource","Uren","Bron","Werkbare dag"].map(h=>CWSL.html`<th>${CWSL.t(h)}</th>`).join("")}</tr></thead><tbody>${sources}</tbody></table>`:CWSL.html("<p>Geen Gantt-bronregels binnen deze selectie.</p>")}`,extra:[{label:CWSL.t("Daguren wijzigen"),fn:()=>openDemandEditor(row,col),disabled:row?.kind==="unlinked"},...(row?.dept&&row.dept!==M.UNASSIGNED?[{label:CWSL.t("Personeelscapaciteit"),fn:()=>openCapacity(row.dept,period.start,period)}]:[])]});
   }
   function plannedScope(row,col){
     const scope={projectId:row?.projectId||"",dept:row?.dept||pref.dept,status:pref.status};
     if(col!==null)return {...scope,...selectedPeriod(col)};
-    if(row?.periodScope)return {...scope,start:model.start,end:model.end,label:"gekozen periode"};
+    if(row?.periodScope)return {...scope,start:model.start,end:model.end,label:CWSL.t("gekozen periode")};
     const bounds=M.planningBounds(st(),scope),dates=[bounds.start,bounds.end].concat(model.wholeFacts.filter(f=>(!scope.projectId||f.projectId===scope.projectId)&&(!scope.dept||f.dept===scope.dept)).map(f=>f.date)).filter(Boolean).sort();
-    return {...scope,start:dates[0]||model.start,end:dates.at(-1)||model.end,label:"hele planning"};
+    return {...scope,start:dates[0]||model.start,end:dates.at(-1)||model.end,label:CWSL.t("hele planning")};
   }
   function inlineDemandSources(scope,extra={}){
     return CWS.gantt.dailyEditSources(st(),{...scope,dept:scope.dept===M.UNASSIGNED?"":scope.dept,...extra}).filter(source=>scope.dept!==M.UNASSIGNED||model.displayDepartment(source.dept)===M.UNASSIGNED);
@@ -353,14 +354,14 @@
     if(inlineEdit?.rowId===row.id&&inlineEdit.col===col&&inlineEdit.action===action){$("[data-cap-inline-hours]",inlineEdit.editor)?.focus({preventScroll:true});return;}
     if(inlineEdit&&!commitInlineEditor())return;
     row=rows.find(item=>item.id===row.id)||row;
-    if(!CWS.gantt?.dailyEditSources)return toast("De dagurenmodule wordt nog geladen. Probeer opnieuw.");
+    if(!CWS.gantt?.dailyEditSources)return toast(CWSL.t("De dagurenmodule wordt nog geladen. Probeer opnieuw."));
     const scope=action==="budget"?{projectId:row.projectId||"",dept:row.dept||pref.dept,status:pref.status}:plannedScope(row,col);
     const value=action==="budget"?row.summary.available:col===null?row.summary.planned:row.values[col];
     const session={rowId:row.id,rowLabel:row.label,action,col,scope,value:inputHours(value),originalValue:inputHours(value),sources:action==="budget"?M.budgetEditSources(st(),scope):inlineDemandSources(scope),choices:[],choice:"",needsChoice:false,extension:false,allowExtend:false,date:scope.start,error:"",readOnly:false,reason:"",focus:true,select:true};
     inlineEdit=session;
     if(action==="budget"){
       session.readOnly=!canEditBudget()||!session.sources.length;session.reason=!canEditBudget()?"Projecturen zijn voor uw rol alleen leesbaar.":!session.sources.length?"Kies een project en afdeling om beschikbare uren in te vullen.":"";
-      if(session.sources.length>1){session.needsChoice=true;session.choices=session.sources.map((source,index)=>({key:source.key,sources:[source],label:`${st().projects?.byId?.[source.projectId]?.nr||source.projectId} · ${deptLabel(source.dept)}${session.sources.filter(other=>other.projectId===source.projectId&&other.dept===source.dept).length>1?` · regel ${index+1}`:""}`}));}
+      if(session.sources.length>1){session.needsChoice=true;session.choices=session.sources.map((source,index)=>({key:source.key,sources:[source],label:`${st().projects?.byId?.[source.projectId]?.nr||source.projectId} · ${deptLabel(source.dept)}${session.sources.filter(other=>other.projectId===source.projectId&&other.dept===source.dept).length>1?CWSL.text` · regel ${index+1}`:""}`}));}
     }else{
       session.date=M.rangeDays(scope.start,scope.end).find(day=>!M.globalNonWorking(st(),day))||scope.start;configureInlineDemand(session);
     }
@@ -380,12 +381,12 @@
   function mountInlineEditor(){
     const session=inlineEdit;if(!session)return;
     session.details?.remove();const cell=inlineTargetCell(session),editor=document.createElement("span");editor.className="cap-inline-editor";editor.dataset.capInlineEditor="";
-    editor.innerHTML=`<input type="text" inputmode="decimal" autocomplete="off" data-cap-inline-hours aria-label="${esc(session.action==="budget"?"Beschikbare uren":"Benodigde uren")} ${esc(session.rowLabel)}${session.col===null?"":" · "+esc(session.scope.label)}" aria-describedby="capInlineHelp capInlineError" value="${esc(session.value)}" ${session.readOnly?"disabled":""}>`;
+    editor.innerHTML=CWSL.html`<input type="text" inputmode="decimal" autocomplete="off" data-cap-inline-hours aria-label="${esc(session.action==="budget"?CWSL.t("Beschikbare uren"):CWSL.t("Benodigde uren"))} ${esc(session.rowLabel)}${session.col===null?"":" · "+esc(session.scope.label)}" aria-describedby="capInlineHelp capInlineError" value="${esc(session.value)}" ${session.readOnly?"disabled":""}>`;
     if(cell){cell.replaceChildren(editor);cell.classList.add("is-inline-editing");}
     session.editor=editor;session.cell=cell;
     const details=document.createElement("tr");details.dataset.capInlineDetails="";details.className="cap-inline-details";
     const span=(window.matchMedia("(min-width:761px)").matches?5:4)+model.columns.length;
-    details.innerHTML=`<td colspan="${span}"><div class="cap-inline-controls"><span class="cap-inline-context">${esc(session.rowLabel)}${session.action==="budget"?" · Beschikbaar":` · ${esc(datesLabel(session.scope.start,session.scope.end))}`}</span><span id="capInlineHelp" data-cap-inline-help></span>${session.needsChoice?`<label>${session.action==="budget"?"Project / afdeling":"Taak"}<select data-cap-inline-source aria-label="${session.action==="budget"?"Kies projecturen":"Kies taak voor deze uren"}" ${session.readOnly?"disabled":""}><option value="">${session.action==="budget"?"Kies project en afdeling":"Kies een bestaande taak"}</option>${session.choices.map((choice,index)=>`<option value="${index}" ${session.choice===choice.key?"selected":""}>${esc(choice.label)}</option>`).join("")}</select></label>`:""}${session.extension&&session.scope.start!==session.scope.end?`<label>Dag<input type="date" data-cap-inline-date min="${session.scope.start}" max="${session.scope.end}" value="${session.date}"></label>`:""}<span data-cap-inline-extension></span><button type="button" data-cap-inline-save ${session.readOnly?"disabled":""}>Opslaan</button><button type="button" data-cap-inline-cancel>Annuleren</button><span id="capInlineError" data-cap-inline-error role="alert" ${session.error?"":"hidden"}>${esc(session.error)}</span></div></td>`;
+    details.innerHTML=CWSL.html`<td colspan="${span}"><div class="cap-inline-controls"><span class="cap-inline-context">${esc(session.rowLabel)}${session.action==="budget"?" · Beschikbaar":` · ${esc(datesLabel(session.scope.start,session.scope.end))}`}</span><span id="capInlineHelp" data-cap-inline-help></span>${session.needsChoice?CWSL.html`<label>${session.action==="budget"?"Project / afdeling":"Taak"}<select data-cap-inline-source aria-label="${session.action==="budget"?"Kies projecturen":"Kies taak voor deze uren"}" ${session.readOnly?"disabled":""}><option value="">${session.action==="budget"?"Kies project en afdeling":"Kies een bestaande taak"}</option>${session.choices.map((choice,index)=>CWSL.html`<option value="${index}" ${session.choice===choice.key?"selected":""}>${esc(choice.label)}</option>`).join("")}</select></label>`:""}${session.extension&&session.scope.start!==session.scope.end?CWSL.html`<label>Dag<input type="date" data-cap-inline-date min="${session.scope.start}" max="${session.scope.end}" value="${session.date}"></label>`:""}<span data-cap-inline-extension></span><button type="button" data-cap-inline-save ${session.readOnly?"disabled":""}>Opslaan</button><button type="button" data-cap-inline-cancel>Annuleren</button><span id="capInlineError" data-cap-inline-error role="alert" ${session.error?"":"hidden"}>${esc(session.error)}</span></div></td>`;
     if(cell)cell.closest("tr").after(details);else{$("#bodyRows").prepend(details);$(".cap-inline-controls",details).prepend(editor);}
     session.details=details;updateInlineHelp();
     const input=$("[data-cap-inline-hours]",editor);
@@ -415,24 +416,24 @@
   function updateInlineHelp(){
     const session=inlineEdit;if(!session?.details)return;
     const choice=session.choices.find(item=>item.key===session.choice),sources=choice?.sources||session.sources,extension=sources.find(source=>source.outsideSchedule),help=$("[data-cap-inline-help]",session.details),container=$("[data-cap-inline-extension]",session.details);
-    help.textContent=session.readOnly?session.reason:session.action==="budget"?(session.needsChoice&&!choice?"Kies welke projecturen u wilt wijzigen.":"Beschikbare projecturen wijzigen. Enter of Tab slaat op; Escape annuleert."):session.needsChoice&&!choice?"Kies de taak waarvoor u de uren wilt invullen.":sources.filter(canEditDemand).length>1?"Het nieuwe totaal wordt naar verhouding over de ingevulde dagen verdeeld. Andere perioden blijven gelijk. Enter of Tab slaat op; Escape annuleert.":"Wijzig de uren in het veld. Enter of Tab slaat op; Escape annuleert.";
-    container.innerHTML=extension?`<label><input type="checkbox" data-cap-inline-extend ${session.allowExtend?"checked":""}> Taakbereik uitbreiden naar ${esc(datesLabel(extension.requiredExtension.start,extension.requiredExtension.end))}</label>`:"";
+    help.textContent=session.readOnly?session.reason:session.action==="budget"?(session.needsChoice&&!choice?CWSL.t("Kies welke projecturen u wilt wijzigen."):CWSL.t("Beschikbare projecturen wijzigen. Enter of Tab slaat op; Escape annuleert.")):session.needsChoice&&!choice?CWSL.t("Kies de taak waarvoor u de uren wilt invullen."):sources.filter(canEditDemand).length>1?CWSL.t("Het nieuwe totaal wordt naar verhouding over de ingevulde dagen verdeeld. Andere perioden blijven gelijk. Enter of Tab slaat op; Escape annuleert."):CWSL.t("Wijzig de uren in het veld. Enter of Tab slaat op; Escape annuleert.");
+    container.innerHTML=extension?CWSL.html`<label><input type="checkbox" data-cap-inline-extend ${session.allowExtend?"checked":""}> Taakbereik uitbreiden naar ${esc(datesLabel(extension.requiredExtension.start,extension.requiredExtension.end))}</label>`:"";
     const check=$("[data-cap-inline-extend]",container);if(check)check.onchange=()=>{session.allowExtend=check.checked;};
   }
   function inlineError(message){
     const session=inlineEdit;if(!session)return false;session.error=message;const input=$("[data-cap-inline-hours]",session.editor),error=$("[data-cap-inline-error]",session.details);error.hidden=false;error.textContent=message;input.setAttribute("aria-invalid","true");return false;
   }
   function inlineHourChanges(session,value){
-    const choice=session.choices.find(item=>item.key===session.choice);if(session.needsChoice&&!choice)throw new Error(session.action==="budget"?"Kies eerst het project en de afdeling.":"Kies eerst een taak voor deze uren.");
+    const choice=session.choices.find(item=>item.key===session.choice);if(session.needsChoice&&!choice)throw new Error(session.action==="budget"?CWSL.t("Kies eerst het project en de afdeling."):CWSL.t("Kies eerst een taak voor deze uren."));
     if(session.action==="budget"){
-      if(!canEditBudget())throw new Error("Projecturen zijn voor uw rol alleen leesbaar.");
+      if(!canEditBudget())throw new Error(CWSL.t("Projecturen zijn voor uw rol alleen leesbaar."));
       const source=choice?.sources[0]||session.sources[0];return value===source.hours?[]:[{source,hours:value}];
     }
     const targets=choice?.sources||session.sources,editable=targets.filter(canEditDemand),editableKeys=new Set(editable.map(source=>source.key)),fixed=session.sources.filter(source=>!editableKeys.has(source.key));
-    if(!editable.length)throw new Error("Deze bronuren zijn alleen leesbaar.");
+    if(!editable.length)throw new Error(CWSL.t("Deze bronuren zijn alleen leesbaar."));
     const scale=1000000,fixedUnits=Math.round(fixed.reduce((n,source)=>n+Number(source.hours||0),0)*scale),remaining=Math.round(value*scale)-fixedUnits;
-    if(remaining<0)throw new Error(`Het totaal kan niet lager zijn dan ${fmt(fixedUnits/scale)} uur: dat deel is vergrendeld of alleen leesbaar.`);
-    if(editable.some(source=>source.outsideSchedule)&&!session.allowExtend)throw new Error("Bevestig het uitbreiden van het taakbereik om uren op deze dag toe te voegen.");
+    if(remaining<0)throw new Error(CWSL.text`Het totaal kan niet lager zijn dan ${fmt(fixedUnits/scale)} uur: dat deel is vergrendeld of alleen leesbaar.`);
+    if(editable.some(source=>source.outsideSchedule)&&!session.allowExtend)throw new Error(CWSL.t("Bevestig het uitbreiden van het taakbereik om uren op deze dag toe te voegen."));
     const filled=editable.filter(source=>source.hours>0),workdays=editable.filter(source=>!M.globalNonWorking(st(),source.date));
     const weighted=filled.length?filled:workdays.length?workdays:editable,weight=weighted.reduce((n,source)=>n+(filled.length?source.hours:1),0);
     const allocations=weighted.map((source,index)=>{const exact=remaining/10000*(filled.length?source.hours:1)/weight,units=Math.floor(exact)*10000;return {source,index,units,remainder:exact-Math.floor(exact)};});
@@ -456,16 +457,16 @@
       if(session.action==="budget"){
         const expected=structuredClone(st());M.applyBudgetEdits(expected,changes);CWS.setState(s=>M.applyBudgetEdits(s,changes),{reason:"capacity-project-budget-inline-edit"});
         const expectedRows=M.projectBudgetRows(expected),actualRows=M.projectBudgetRows(st()),total=(list,source)=>M.round(list.filter(item=>item.projectId===source.projectId&&model.canonical(item.dept)===model.canonical(source.dept)).reduce((n,item)=>n+item.hours,0));
-        if(changes.some(({source})=>total(expectedRows,source)!==total(actualRows,source)))throw new Error("De wijziging is niet geaccepteerd. Uw invoer blijft hier staan.");
+        if(changes.some(({source})=>total(expectedRows,source)!==total(actualRows,source)))throw new Error(CWSL.t("De wijziging is niet geaccepteerd. Uw invoer blijft hier staan."));
       }else{
         const current=inlineDemandSources(session.scope),roster=list=>JSON.stringify(list.map(source=>[source.key,source.signature,source.hours]).sort((a,b)=>a[0].localeCompare(b[0])));
-        if(roster(current)!==roster(session.sources))throw new Error("De uren in dit veld zijn ondertussen gewijzigd. Uw invoer is behouden. Annuleer en open het veld opnieuw om de actuele uren te gebruiken.");
+        if(roster(current)!==roster(session.sources))throw new Error(CWSL.t("De uren in dit veld zijn ondertussen gewijzigd. Uw invoer is behouden. Annuleer en open het veld opnieuw om de actuele uren te gebruiken."));
         CWS.setState(s=>CWS.gantt.applyDailyEdits(s,changes),{reason:"capacity-planned-hours-inline-edit"});
         const fresh=inlineDemandSources(session.scope),byKey=new Map(fresh.map(source=>[source.key,source])),accepted=changes.every(({source,hours})=>byKey.has(source.key)&&Math.round(byKey.get(source.key).hours*1000000)===Math.round(hours*1000000))&&Math.round(fresh.reduce((n,source)=>n+source.hours,0)*1000000)===Math.round(value*1000000);
-        if(!accepted)throw new Error("De wijziging is niet geaccepteerd. Uw invoer blijft hier staan.");
+        if(!accepted)throw new Error(CWSL.t("De wijziging is niet geaccepteerd. Uw invoer blijft hier staan."));
         CWS.audit?.("capacity_planned_hours_inline_edit",{start:session.scope.start,end:session.scope.end,sources:changes.map(({source,hours})=>({type:source.type,projectId:source.projectId,date:source.date,...(source.taskId?{taskId:source.taskId}:{}),...(source.assignmentId?{assignmentId:source.assignmentId}:{}),hours}))});
       }
-      finishInlineEditor(session,options);toast("Uren bijgewerkt. Opslag wordt automatisch bevestigd.");return true;
+      finishInlineEditor(session,options);toast(CWSL.t("Uren bijgewerkt. Opslag wordt automatisch bevestigd."));return true;
     }catch(error){session.saving=false;return inlineError(String(error.message||error));}
   }
   function finishInlineEditor(session,options={}){
@@ -479,19 +480,19 @@
   function blurInlineEditor(){const session=inlineEdit;if(!session||session.saving)return;setTimeout(()=>{if(inlineEdit!==session)return;const focus=document.activeElement;if(!session.editor?.contains(focus)&&!session.details?.contains(focus))commitInlineEditor();},0);}
   function openDemandEditor(row=null,col=null){
     if(inlineEdit&&!commitInlineEditor())return;
-    if(!CWS.gantt?.dailyEditSources)return toast("De dagurenmodule wordt nog geladen. Probeer opnieuw.");
+    if(!CWS.gantt?.dailyEditSources)return toast(CWSL.t("De dagurenmodule wordt nog geladen. Probeer opnieuw."));
     const scope=plannedScope(row,col),project=scope.projectId?st().projects?.byId?.[scope.projectId]:null;
     const sources=CWS.gantt.dailyEditSources(st(),{...scope,dept:scope.dept===M.UNASSIGNED?"":scope.dept}).filter(source=>scope.dept!==M.UNASSIGNED||model.displayDepartment(source.dept)===M.UNASSIGNED);
     const editable=sources.some(canEditDemand),departmentPlanner=String(CWS.getCurrentUser?.()?.role||"").trim().toLowerCase()==="afdelingsplanner";
-    openModal({title:"Daguren wijzigen",kind:"demand-edit",ok:"Uren opslaan",cancel:true,action:saveDemandHours,html:`<p data-demand-scope data-start="${esc(scope.start)}" data-end="${esc(scope.end)}" data-project-id="${esc(scope.projectId)}" data-department="${esc(scope.dept)}">${scope.projectId?`<strong>${esc(project?.nr||scope.projectId)} · ${esc(project?.name||"Project")}</strong><br>`:""}${esc(datesLabel(scope.start,scope.end))} · ${esc(scope.dept?deptLabel(scope.dept):"Alle afdelingen")} · status ${esc(pref.status)}.</p><p>Elke invoer wijzigt de geplande uren op de genoemde dag. Het projectbudget en de uren op andere dagen blijven gelijk. Meerdere taken op één dag hebben elk een eigen invoer. Nul is toegestaan.</p>${departmentPlanner?'<p data-demand-role-policy>Als afdelingsplanner kunt u alleen uren van eigen handmatige planningregels wijzigen. Gantt-taken en gekoppelde bronuren zijn alleen leesbaar.</p>':""}<div id="demandEditError" class="cap-dialog-error" hidden></div>${sources.length?`<label class="cap-edit-search">Zoeken<input id="demandEditSearch" class="cap-note" placeholder="Datum, project, taak of afdeling" type="search"></label><table class="detail-table cap-demand-table"><thead><tr>${["Project / taak","Afdeling","Datum","Huidige daguren","Nieuwe daguren","Bron"].map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody id="demandRows"></tbody></table><div class="cap-edit-nav" id="demandPages"><button id="demandPrev">‹ Vorige</button><span id="demandPageLabel"></span><button id="demandNext">Volgende ›</button></div>`:'<p data-demand-empty>Er is nog geen taak of planningregel voor deze selectie. Kies een projectregel en voeg de taak toe in Gantt of een handmatige planningregel in Afdelingsplanning.</p>'}`,extra:[{label:"Bronregels / WHY",fn:()=>showWhy(row,col)}]});
+    openModal({title:CWSL.t("Daguren wijzigen"),kind:"demand-edit",ok:"Uren opslaan",cancel:true,action:saveDemandHours,html:CWSL.html`<p data-demand-scope data-start="${esc(scope.start)}" data-end="${esc(scope.end)}" data-project-id="${esc(scope.projectId)}" data-department="${esc(scope.dept)}">${scope.projectId?CWSL.html`<strong>${esc(project?.nr||scope.projectId)} · ${esc(project?.name||CWSL.t("Project"))}</strong><br>`:""}${esc(datesLabel(scope.start,scope.end))} · ${esc(scope.dept?deptLabel(scope.dept):CWSL.t("Alle afdelingen"))} · status ${esc(CWSL.t(pref.status))}.</p><p>Elke invoer wijzigt de geplande uren op de genoemde dag. Het projectbudget en de uren op andere dagen blijven gelijk. Meerdere taken op één dag hebben elk een eigen invoer. Nul is toegestaan.</p>${departmentPlanner?CWSL.html('<p data-demand-role-policy>Als afdelingsplanner kunt u alleen uren van eigen handmatige planningregels wijzigen. Gantt-taken en gekoppelde bronuren zijn alleen leesbaar.</p>'):""}<div id="demandEditError" class="cap-dialog-error" hidden></div>${sources.length?CWSL.html`<label class="cap-edit-search">Zoeken<input id="demandEditSearch" class="cap-note" placeholder="Datum, project, taak of afdeling" type="search"></label><table class="detail-table cap-demand-table"><thead><tr>${["Project / taak","Afdeling","Datum","Huidige daguren","Nieuwe daguren","Bron"].map(h=>CWSL.html`<th>${CWSL.t(h)}</th>`).join("")}</tr></thead><tbody id="demandRows"></tbody></table><div class="cap-edit-nav" id="demandPages"><button id="demandPrev">‹ Vorige</button><span id="demandPageLabel"></span><button id="demandNext">Volgende ›</button></div>`:CWSL.html('<p data-demand-empty>Er is nog geen taak of planningregel voor deze selectie. Kies een projectregel en voeg de taak toe in Gantt of een handmatige planningregel in Afdelingsplanning.</p>')}`,extra:[{label:CWSL.t("Bronregels / WHY"),fn:()=>showWhy(row,col)}]});
     demandEditSession={sources,scope,drafts:new Map(),page:0,query:"",baseCount:sources.length};$("#modalOk").disabled=!editable;renderDemandRows();
     if(scope.start===scope.end&&scope.projectId&&String(CWS.getCurrentUser?.()?.role||"").trim().toLowerCase()!=="afdelingsplanner"){
       const optional=CWS.gantt.dailyEditSources(st(),{...scope,dept:scope.dept===M.UNASSIGNED?"":scope.dept,includeUnscheduled:true}).filter(source=>source.outsideSchedule&&canEditDemand(source)&&(scope.dept!==M.UNASSIGNED||model.displayDepartment(source.dept)===M.UNASSIGNED));
       if(optional.length){
-        const panel=document.createElement("section");panel.className="cap-add-day";panel.innerHTML=`<h3>Dag aan bestaande taak toevoegen</h3><p>Kies de taak waarvan u het bereik naar deze dag wilt uitbreiden. Bestaande daguren blijven behouden; eventuele tussenliggende dagen krijgen nul uur.</p><label>Taak<select id="demandAddTask"><option value="">Kies een bestaande taak</option>${optional.map((source,index)=>`<option value="${index}">${esc(source.name)} · ${esc(deptLabel(source.dept))}</option>`).join("")}</select></label><div id="demandAddFields"></div>`;$("#modalBody").appendChild(panel);
+        const panel=document.createElement("section");panel.className="cap-add-day";panel.innerHTML=CWSL.html`<h3>Dag aan bestaande taak toevoegen</h3><p>Kies de taak waarvan u het bereik naar deze dag wilt uitbreiden. Bestaande daguren blijven behouden; eventuele tussenliggende dagen krijgen nul uur.</p><label>Taak<select id="demandAddTask"><option value="">Kies een bestaande taak</option>${optional.map((source,index)=>CWSL.html`<option value="${index}">${esc(source.name)} · ${esc(deptLabel(source.dept))}</option>`).join("")}</select></label><div id="demandAddFields"></div>`;$("#modalBody").appendChild(panel);
         $("#demandAddTask").onchange=e=>{
           captureDemandEdits();for(const source of demandEditSession.sources.slice(sources.length))demandEditSession.drafts.delete(source.key);demandEditSession.sources=sources.slice();const chosen=e.target.value===""?null:optional[Number(e.target.value)];
-          $("#demandAddFields").innerHTML=chosen?`<label>Daguren<input class="cap-input" type="text" inputmode="decimal" data-demand-hours="${sources.length}" value="0" aria-label="Uren ${esc(chosen.name)} op ${esc(chosen.date)}"></label><label><input id="demandAllowExtend" type="checkbox"> Taakbereik uitbreiden naar ${esc(datesLabel(chosen.requiredExtension.start,chosen.requiredExtension.end))}</label>`:"";
+          $("#demandAddFields").innerHTML=chosen?CWSL.html`<label>Daguren<input class="cap-input" type="text" inputmode="decimal" data-demand-hours="${sources.length}" value="0" aria-label="Uren ${esc(chosen.name)} op ${esc(chosen.date)}"></label><label><input id="demandAllowExtend" type="checkbox"> Taakbereik uitbreiden naar ${esc(datesLabel(chosen.requiredExtension.start,chosen.requiredExtension.end))}</label>`:"";
           if(chosen)demandEditSession.sources.push(chosen);$("#modalOk").disabled=!editable&&!chosen;
         };
       }
@@ -506,8 +507,8 @@
     const session=demandEditSession,body=$("#demandRows");if(!session||!body)return;
     const entries=session.sources.slice(0,session.baseCount).map((source,index)=>({source,index})).filter(({source})=>{if(!session.query)return true;const project=st().projects?.byId?.[source.projectId]||{};return [source.date,source.date.split("-").reverse().join("-"),source.name,deptLabel(source.dept),project.nr,project.name].join(" ").toLocaleLowerCase("nl-NL").includes(session.query);});
     const pages=Math.max(1,Math.ceil(entries.length/100));session.page=Math.min(session.page,pages-1);const from=session.page*100;
-    body.innerHTML=entries.slice(from,from+100).map(({source,index})=>{const project=st().projects?.byId?.[source.projectId]||{},allowed=canEditDemand(source),reason=source.reason||demandReadOnlyReason(source),value=session.drafts.get(source.key)?.hours??inputHours(source.hours);return `<tr data-demand-source="${index}" data-source-date="${esc(source.date)}" class="${M.globalNonWorking(st(),source.date)?"nonworking":""}"><td><strong>${esc(project.nr||source.projectId||"—")} · ${esc(project.name||"Planningregel")}</strong><br>${esc(source.name)}</td><td>${esc(deptLabel(source.dept))}</td><td>${esc(source.date.split("-").reverse().join("-"))}</td><td data-demand-scope-hours="${source.hours}">${fmt(source.hours)}</td><td><input class="cap-input" type="text" inputmode="decimal" data-demand-hours="${index}" value="${esc(value)}" aria-label="Uren ${esc(source.name)} op ${esc(source.date)}" ${allowed?"":"disabled"}></td><td>${esc(reason||(source.type==="task"?"Gantt-taak":"Planningregel"))}</td></tr>`;}).join("")||'<tr><td colspan="6">Geen daguren gevonden voor deze zoekterm.</td></tr>';
-    $("#demandPageLabel").textContent=entries.length?`${from+1}–${Math.min(from+100,entries.length)} van ${entries.length} dagregels${session.drafts.size?` · ${session.drafts.size} wijzigingen`:""}`:"Geen dagregels";
+    body.innerHTML=entries.slice(from,from+100).map(({source,index})=>{const project=st().projects?.byId?.[source.projectId]||{},allowed=canEditDemand(source),reason=source.reason||demandReadOnlyReason(source),value=session.drafts.get(source.key)?.hours??inputHours(source.hours);return CWSL.html`<tr data-demand-source="${index}" data-source-date="${esc(source.date)}" class="${M.globalNonWorking(st(),source.date)?"nonworking":""}"><td><strong>${esc(project.nr||source.projectId||"—")} · ${esc(project.name||CWSL.t("Planningregel"))}</strong><br>${esc(source.name)}</td><td>${esc(deptLabel(source.dept))}</td><td>${esc(source.date.split("-").reverse().join("-"))}</td><td data-demand-scope-hours="${source.hours}">${fmt(source.hours)}</td><td><input class="cap-input" type="text" inputmode="decimal" data-demand-hours="${index}" value="${esc(value)}" aria-label="Uren ${esc(source.name)} op ${esc(source.date)}" ${allowed?"":"disabled"}></td><td>${esc(reason||(source.type==="task"?CWSL.t("Gantt-taak"):CWSL.t("Planningregel")))}</td></tr>`;}).join("")||CWSL.html('<tr><td colspan="6">Geen daguren gevonden voor deze zoekterm.</td></tr>');
+    $("#demandPageLabel").textContent=entries.length?CWSL.text`${from+1}–${Math.min(from+100,entries.length)} van ${entries.length} dagregels${session.drafts.size?CWSL.text` · ${session.drafts.size} wijzigingen`:""}`:CWSL.t("Geen dagregels");
     $("#demandPrev").disabled=session.page===0;$("#demandNext").disabled=session.page>=pages-1;$("#demandPrev").onclick=()=>{captureDemandEdits();session.page--;renderDemandRows();};$("#demandNext").onclick=()=>{captureDemandEdits();session.page++;renderDemandRows();};
   }
   function saveDemandHours(){
@@ -530,14 +531,14 @@
       const accepted=changes.every(({source,hours})=>fresh.some(item=>item.key===source.key&&M.round(item.hours)===hours));
       if(!accepted)return error("De wijziging is niet geaccepteerd. Uw invoer blijft hier staan.");
       CWS.audit?.("capacity_planned_day_hours_edit",{sources:changes.map(({source,hours})=>({type:source.type,projectId:source.projectId,date:source.date,...(source.taskId?{taskId:source.taskId}:{}),...(source.assignmentId?{assignmentId:source.assignmentId}:{}),hours}))});
-      closeModal();render();toast("Daguren bijgewerkt in Gantt en capaciteit. Opslag wordt automatisch bevestigd.");
+      closeModal();render();toast(CWSL.t("Daguren bijgewerkt in Gantt en capaciteit. Opslag wordt automatisch bevestigd."));
     }catch(e){error(String(e.message||e));}
   }
   function canEditBudget(){return !!(CWS.hasPermission?.("edit_projects")||CWS.hasPermission?.("admin_settings"));}
   function openBudgetEditor(row=null){
     if(inlineEdit&&!commitInlineEditor())return;
     const scope={projectId:row?.projectId||"",dept:row?.dept||pref.dept,status:pref.status},sources=M.budgetEditSources(st(),scope),editable=canEditBudget();
-    openModal({title:"Projectbudget wijzigen",kind:"budget-edit",ok:"Projecturen opslaan",cancel:true,action:saveBudgetHours,html:`<p>Beschikbaar zijn de ingevulde projecturen. Elke invoer hoort bij één project en afdeling, over het hele project. Deze bedragen zijn dezelfde als in Projecten. Automatisch verdeelde Gantt-taken volgen het aangepaste projectbudget.</p><div id="budgetEditError" class="cap-dialog-error" hidden></div>${sources.length?`<table class="detail-table cap-budget-table"><thead><tr><th>Project</th><th>Afdeling</th><th>Beschikbaar (u)</th></tr></thead><tbody>${sources.map((source,index)=>{const project=st().projects.byId[source.projectId]||{};return `<tr data-budget-source="${index}"><td>${esc(project.nr||source.projectId)} · ${esc(project.name||"Project")}</td><td>${esc(deptLabel(source.dept))}</td><td><input class="cap-input" type="text" inputmode="decimal" data-budget-hours="${index}" value="${esc(inputHours(source.hours))}" aria-label="Projectbudget ${esc(project.nr||source.projectId)} ${esc(deptLabel(source.dept))} regel ${index+1}" ${editable?"":"disabled"}></td></tr>`;}).join("")}</tbody></table>`:'<p>Geen projecturen in deze selectie. Open een afzonderlijke project- en afdelingsregel om het budget in te vullen.</p>'}${editable?"":"<p>Projecturen zijn voor uw rol alleen leesbaar.</p>"}`});
+    openModal({title:CWSL.t("Projectbudget wijzigen"),kind:"budget-edit",ok:"Projecturen opslaan",cancel:true,action:saveBudgetHours,html:CWSL.html`<p>Beschikbaar zijn de ingevulde projecturen. Elke invoer hoort bij één project en afdeling, over het hele project. Deze bedragen zijn dezelfde als in Projecten. Automatisch verdeelde Gantt-taken volgen het aangepaste projectbudget.</p><div id="budgetEditError" class="cap-dialog-error" hidden></div>${sources.length?CWSL.html`<table class="detail-table cap-budget-table"><thead><tr><th>Project</th><th>Afdeling</th><th>Beschikbaar (u)</th></tr></thead><tbody>${sources.map((source,index)=>{const project=st().projects.byId[source.projectId]||{};return CWSL.html`<tr data-budget-source="${index}"><td>${esc(project.nr||source.projectId)} · ${esc(project.name||CWSL.t("Project"))}</td><td>${esc(deptLabel(source.dept))}</td><td><input class="cap-input" type="text" inputmode="decimal" data-budget-hours="${index}" value="${esc(inputHours(source.hours))}" aria-label="Projectbudget ${esc(project.nr||source.projectId)} ${esc(deptLabel(source.dept))} regel ${index+1}" ${editable?"":"disabled"}></td></tr>`;}).join("")}</tbody></table>`:CWSL.html('<p>Geen projecturen in deze selectie. Open een afzonderlijke project- en afdelingsregel om het budget in te vullen.</p>')}${editable?"":CWSL.html("<p>Projecturen zijn voor uw rol alleen leesbaar.</p>")}`});
     budgetEditSession={sources,scope};$("#modalOk").disabled=!editable||!sources.length;
   }
   function saveBudgetHours(){
@@ -550,16 +551,16 @@
       CWS.setState(s=>M.applyBudgetEdits(s,changes),{reason:"capacity-project-budget-edit"});
       const expectedRows=M.projectBudgetRows(expected),actualRows=M.projectBudgetRows(st());
       if(changes.some(({source})=>{const total=rows=>M.round(rows.filter(r=>r.projectId===source.projectId&&model.canonical(r.dept)===model.canonical(source.dept)).reduce((n,r)=>n+r.hours,0));return total(expectedRows)!==total(actualRows);}))return error("De wijziging is niet geaccepteerd. Uw invoer blijft hier staan.");
-      closeModal();render();toast("Projecturen bijgewerkt. Opslag wordt automatisch bevestigd.");
+      closeModal();render();toast(CWSL.t("Projecturen bijgewerkt. Opslag wordt automatisch bevestigd."));
     }catch(e){error(String(e.message||e));}
   }
   function renderCapacityEditor(){
     const session=editSession;if(!session)return;
     const current=st(),from=session.page*7,days=session.days.slice(from,from+7),editable=canEdit(session.dept);
-    $("#modalBody").innerHTML=`<p data-capacity-scope data-start="${session.days[0]}" data-end="${session.days.at(-1)}" data-department="${esc(session.dept)}">Gekozen periode: ${esc(datesLabel(session.days[0],session.days.at(-1)))} · ${session.days.length} dagen. Wijzig de beschikbare uren per dag; het periodetotaal wordt berekend. Leeg = standaard; nul = bewust nul. Een handmatige afdelingswaarde is de eindcapaciteit.</p><div class="cap-edit-nav"><button id="capPrev" ${session.page===0?"disabled":""}>‹ Vorige week</button><span>${esc(datesLabel(days[0],days.at(-1)))}</span><button id="capNext" ${from+7>=session.days.length?"disabled":""}>Volgende week ›</button></div><div id="capEditError" class="cap-dialog-error" hidden></div><table class="detail-table"><thead><tr>${["Datum","Dag","Standaard u","Personeelsuren","Gepland in periode","Personeel − gepland","Opmerking","Bron"].map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${days.map(day=>{
+    $("#modalBody").innerHTML=CWSL.html`<p data-capacity-scope data-start="${session.days[0]}" data-end="${session.days.at(-1)}" data-department="${esc(session.dept)}">Gekozen periode: ${esc(datesLabel(session.days[0],session.days.at(-1)))} · ${session.days.length} dagen. Wijzig de beschikbare uren per dag; het periodetotaal wordt berekend. Leeg = standaard; nul = bewust nul. Een handmatige afdelingswaarde is de eindcapaciteit.</p><div class="cap-edit-nav"><button id="capPrev" ${session.page===0?"disabled":""}>‹ Vorige week</button><span>${esc(datesLabel(days[0],days.at(-1)))}</span><button id="capNext" ${from+7>=session.days.length?"disabled":""}>Volgende week ›</button></div><div id="capEditError" class="cap-dialog-error" hidden></div><table class="detail-table"><thead><tr>${["Datum","Dag","Standaard u","Personeelsuren","Gepland in periode","Personeel − gepland","Opmerking","Bron"].map(h=>CWSL.html`<th>${CWSL.t(h)}</th>`).join("")}</tr></thead><tbody>${days.map(day=>{
       const draft=session.drafts.get(day),ov=M.departmentOverride(current,session.dept,day,model.canonical),base=M.baseAvailable(current,session.dept,day,model.canonical),value=draft?draft.hours:ov?String(ov.hours):"",note=draft?draft.note:ov?.note||"",available=value===""?base:(M.parseHours(value)??base),needed=sum(model.facts.filter(f=>f.date===day&&f.dept===session.dept).map(f=>f.hours));
-      return `<tr data-day="${day}"><td>${day.split("-").reverse().join("-")}</td><td>${M.date(day).toLocaleDateString("nl-NL",{weekday:"short",timeZone:"UTC"})}</td><td>${fmt(base)}</td><td><input class="cap-input" type="text" inputmode="decimal" data-cap-hours="${day}" value="${esc(value)}" placeholder="${base}" aria-label="Personeelsuren ${esc(session.dept)} op ${day}" ${editable?"":"disabled"}></td><td>${fmt(needed)}</td><td class="${available-needed<0?"negative":available-needed>0?"positive":"zero"}" data-cap-remaining="${day}" data-needed="${needed}" data-base="${base}">${fmt(available-needed)}</td><td><input class="cap-note" data-cap-note="${day}" value="${esc(note)}" placeholder="Opmerking / reden afwijking" aria-label="Capaciteitsopmerking ${esc(session.dept)} op ${day}" ${editable?"":"disabled"}></td><td>${value===""?"Standaard":"Handmatig"}</td></tr>`;
-    }).join("")}</tbody></table>${editable?"":"<p>Deze capaciteit is voor uw rol alleen leesbaar.</p>"}`;
+      return CWSL.html`<tr data-day="${day}"><td>${day.split("-").reverse().join("-")}</td><td>${M.date(day).toLocaleDateString(CWSL.locale(),{weekday:"short",timeZone:"UTC"})}</td><td>${fmt(base)}</td><td><input class="cap-input" type="text" inputmode="decimal" data-cap-hours="${day}" value="${esc(value)}" placeholder="${base}" aria-label="Personeelsuren ${esc(session.dept)} op ${day}" ${editable?"":"disabled"}></td><td>${fmt(needed)}</td><td class="${available-needed<0?"negative":available-needed>0?"positive":"zero"}" data-cap-remaining="${day}" data-needed="${needed}" data-base="${base}">${fmt(available-needed)}</td><td><input class="cap-note" data-cap-note="${day}" value="${esc(note)}" placeholder="Opmerking / reden afwijking" aria-label="Capaciteitsopmerking ${esc(session.dept)} op ${day}" ${editable?"":"disabled"}></td><td>${value===""?"Standaard":"Handmatig"}</td></tr>`;
+    }).join("")}</tbody></table>${editable?"":CWSL.html("<p>Deze capaciteit is voor uw rol alleen leesbaar.</p>")}`;
     $("#capPrev").onclick=()=>{captureEdits();session.page--;renderCapacityEditor();};$("#capNext").onclick=()=>{captureEdits();session.page++;renderCapacityEditor();};
     $$('[data-cap-hours],[data-cap-note]').forEach(input=>input.addEventListener("input",()=>{
       captureEdits();const day=input.dataset.capHours||input.dataset.capNote,cell=$(`[data-cap-remaining="${day}"]`),hours=session.drafts.get(day)?.hours||"",value=hours===""?Number(cell.dataset.base):(M.parseHours(hours)??Number(cell.dataset.base)),remaining=M.round(value-Number(cell.dataset.needed));cell.textContent=fmt(remaining);cell.classList.toggle("negative",remaining<0);cell.classList.toggle("positive",remaining>0);cell.classList.toggle("zero",remaining===0);
@@ -580,13 +581,13 @@
     if(dept)return openCapacity(dept,period.start,period);
     const activeDepartments=model.departments.filter(d=>!d.unassigned);
     if(activeDepartments.length===1)return openCapacity(activeDepartments[0].id,period.start,period);
-    openModal({title:"Personeelscapaciteit",kind:"capacity-departments",ok:"Sluiten",html:`<p>${esc(datesLabel(period.start,period.end))}. Kies de afdeling waarvan u de personeelsuren per dag wilt wijzigen. Deze medewerkerscapaciteit staat los van de projectbudgetten.</p><table class="detail-table"><thead><tr><th>Afdeling</th><th>Personeelscapaciteit (u)</th><th>Toegang</th></tr></thead><tbody>${activeDepartments.map(d=>`<tr><td>${esc(deptLabel(d.id))}</td><td><button type="button" data-capacity-department="${esc(d.id)}" aria-label="Personeelscapaciteit wijzigen voor ${esc(deptLabel(d.id))}">${fmt(scopeSupply({dept:d.id},col))} u</button></td><td>${canEdit(d.id)?"Wijzigen":"Alleen lezen"}</td></tr>`).join("")}</tbody></table>`});
+    openModal({title:CWSL.t("Personeelscapaciteit"),kind:"capacity-departments",ok:"Sluiten",html:CWSL.html`<p>${esc(datesLabel(period.start,period.end))}. Kies de afdeling waarvan u de personeelsuren per dag wilt wijzigen. Deze medewerkerscapaciteit staat los van de projectbudgetten.</p><table class="detail-table"><thead><tr><th>Afdeling</th><th>Personeelscapaciteit (u)</th><th>Toegang</th></tr></thead><tbody>${activeDepartments.map(d=>CWSL.html`<tr><td>${esc(deptLabel(d.id))}</td><td><button type="button" data-capacity-department="${esc(d.id)}" aria-label="Personeelscapaciteit wijzigen voor ${esc(deptLabel(d.id))}">${fmt(scopeSupply({dept:d.id},col))} u</button></td><td>${canEdit(d.id)?"Wijzigen":"Alleen lezen"}</td></tr>`).join("")}</tbody></table>`});
     $$("[data-capacity-department]").forEach(button=>button.onclick=()=>openCapacity(button.dataset.capacityDepartment,period.start,period));
   }
   function openCapacity(dept,dateHint=model.start,period=null){
-    if(!model.isActiveDepartment(dept))return toast("Kies een actieve afdeling om beschikbare uren te wijzigen.");
+    if(!model.isActiveDepartment(dept))return toast(CWSL.t("Kies een actieve afdeling om beschikbare uren te wijzigen."));
     const days=period?M.rangeDays(period.start,period.end):model.days.slice(),first=Math.max(0,days.indexOf(dateHint)),original=new Map(days.map(day=>[day,structuredClone(M.departmentOverride(st(),dept,day,model.canonical))]));
-    openModal({title:`Personeelscapaciteit · ${deptLabel(dept)}`,kind:"capacity",html:"",ok:"Opslaan",cancel:true,action:saveCapacity,extra:[{label:"Standaard herstellen",disabled:!canEdit(dept),fn:()=>{if(!editSession)return;editSession.days.slice(editSession.page*7,editSession.page*7+7).forEach(day=>editSession.drafts.set(day,{hours:"",note:""}));renderCapacityEditor();}}]});
+    openModal({title:CWSL.text`Personeelscapaciteit · ${deptLabel(dept)}`,kind:"capacity",html:"",ok:"Opslaan",cancel:true,action:saveCapacity,extra:[{label:CWSL.t("Standaard herstellen"),disabled:!canEdit(dept),fn:()=>{if(!editSession)return;editSession.days.slice(editSession.page*7,editSession.page*7+7).forEach(day=>editSession.drafts.set(day,{hours:"",note:""}));renderCapacityEditor();}}]});
     editSession={dept,days,original,drafts:new Map(),page:Math.floor(first/7)};renderCapacityEditor();
   }
   async function saveCapacity(){
@@ -598,10 +599,10 @@
     CWS.setState(s=>{s.capacity=s.capacity||{};s.capacity.availabilityOverrides=s.capacity.availabilityOverrides||{};const actualKey=Object.keys(s.capacity.availabilityOverrides).find(d=>model.canonical(d)===session.dept)||session.dept;const target=s.capacity.availabilityOverrides[actualKey]||(s.capacity.availabilityOverrides[actualKey]={});wanted.forEach((value,day)=>{if(value===null)delete target[day];else target[day]=value;});if(!Object.keys(target).length)delete s.capacity.availabilityOverrides[actualKey];s.capacity.updatedAt=new Date().toISOString();return s;},{reason:"capacity-availability-edit"});
     const accepted=[...wanted].every(([day,val])=>{const now=M.departmentOverride(st(),session.dept,day,model.canonical);return val===null?!now:Number(now?.hours)===val.hours&&String(now?.note||"")===val.note;});
     if(!accepted)return error("De wijziging is niet geaccepteerd. Uw invoer blijft hier staan.");
-    CWS.audit?.("capacity_availability_edit",{department:session.dept,dates:changes.map(([day])=>day)});closeModal();render();toast("Capaciteit bijgewerkt. Opslag wordt automatisch bevestigd.");
+    CWS.audit?.("capacity_availability_edit",{department:session.dept,dates:changes.map(([day])=>day)});closeModal();render();toast(CWSL.t("Capaciteit bijgewerkt. Opslag wordt automatisch bevestigd."));
   }
   function renderSelection(){
-    const visible=new Set(rows.map(r=>r.id));const hidden=[...selected].filter(id=>!visible.has(id)).length;$("#selectionBar").hidden=!selected.size;$("#selectionCount").textContent=`${selected.size} rijen geselecteerd${hidden?` (${hidden} buiten beeld)`:""}`;
+    const visible=new Set(rows.map(r=>r.id));const hidden=[...selected].filter(id=>!visible.has(id)).length;$("#selectionBar").hidden=!selected.size;$("#selectionCount").textContent=CWSL.text`${selected.size} rijen geselecteerd${hidden?CWSL.text` (${hidden} buiten beeld)`:""}`;
   }
   function selectRow(index,event={}){
     const row=rows[index];if(!row)return;
@@ -613,10 +614,10 @@
   function openContext(row,col,x,y){
     if(inlineEdit&&!commitInlineEditor())return;
     row=row.periodScope?mobileDepartmentRow(row.dept):rows.find(item=>item.id===row.id)||row;
-    resetMenus();const popup=$("#contextMenu"),actions=[{label:"Bronregels / WHY",fn:()=>showWhy(row,col)},{label:"Daguren wijzigen",fn:()=>openDemandEditor(row,col),disabled:row.kind==="unlinked"},{label:"Projectbudget wijzigen",fn:()=>openBudgetEditor(row),disabled:row.kind==="unlinked"}];if(row.dept&&model.isActiveDepartment(row.dept))actions.push({label:"Personeelscapaciteit wijzigen",fn:()=>openAvailability(row,col)});
-    if(row.projectId)actions.push({label:"Open Gantt",fn:()=>{const target={module:"gantt",projectId:row.projectId,openedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+120000).toISOString()};CWS.setUi(ui=>{ui.selectedProjectId=row.projectId;ui.globalSearchTarget=target;});try{sessionStorage.setItem("cws.globalSearchTarget",JSON.stringify(target));}catch(_){}window.parent.Router.loadApp("gantt");}});
-    if(row.kind==="project")actions.push({label:row.open?"Inklappen":"Uitklappen",fn:()=>toggleRow(row)});
-    actions.push({label:"Rij kopiëren",fn:()=>copyRows([row])},{label:"Rij exporteren",fn:()=>exportRows([row])},{label:"Selectie exporteren",fn:()=>exportRows(rows.filter(r=>selected.has(r.id))),disabled:!selected.size});
+    resetMenus();const popup=$("#contextMenu"),actions=[{label:CWSL.t("Bronregels / WHY"),fn:()=>showWhy(row,col)},{label:CWSL.t("Daguren wijzigen"),fn:()=>openDemandEditor(row,col),disabled:row.kind==="unlinked"},{label:CWSL.t("Projectbudget wijzigen"),fn:()=>openBudgetEditor(row),disabled:row.kind==="unlinked"}];if(row.dept&&model.isActiveDepartment(row.dept))actions.push({label:CWSL.t("Personeelscapaciteit wijzigen"),fn:()=>openAvailability(row,col)});
+    if(row.projectId)actions.push({label:CWSL.t("Open Gantt"),fn:()=>{const target={module:"gantt",projectId:row.projectId,openedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+120000).toISOString()};CWS.setUi(ui=>{ui.selectedProjectId=row.projectId;ui.globalSearchTarget=target;});try{sessionStorage.setItem("cws.globalSearchTarget",JSON.stringify(target));}catch(_){}window.parent.Router.loadApp("gantt");}});
+    if(row.kind==="project")actions.push({label:row.open?CWSL.t("Inklappen"):CWSL.t("Uitklappen"),fn:()=>toggleRow(row)});
+    actions.push({label:CWSL.t("Rij kopiëren"),fn:()=>copyRows([row])},{label:CWSL.t("Rij exporteren"),fn:()=>exportRows([row])},{label:CWSL.t("Selectie exporteren"),fn:()=>exportRows(rows.filter(r=>selected.has(r.id))),disabled:!selected.size});
     popup.replaceChildren();actions.forEach(a=>{const b=document.createElement("button");b.type="button";b.role="menuitem";b.textContent=a.label;b.disabled=!!a.disabled;b.onclick=()=>{resetMenus();a.fn();};popup.appendChild(b);});popupAt(popup,x,y);popup.querySelector("button")?.focus();
   }
   function toggleRow(row){choose(()=>{if(row.kind==="project")pref.open[row.projectId]=!row.open;else pref.departmentsOpen[row.dept]=!row.open;});}
@@ -630,35 +631,35 @@
     return includePeriodSummary?[...periodOutputRows(),[],...projectRows]:projectRows;
   }
   function refreshOutputRows(chosen){return chosen.map(row=>row.periodScope?mobileDepartmentRow(row.dept):rows.find(item=>item.id===row.id)).filter(Boolean);}
-  async function copyRows(chosen){if(inlineEdit&&!commitInlineEditor())return;chosen=refreshOutputRows(chosen);if(!chosen.length)return toast("Selecteer eerst één of meer zichtbare rijen.");const text=outputRows(chosen).map(r=>r.join("\t")).join("\n");try{await navigator.clipboard.writeText(text);toast("Rijen gekopieerd.");}catch(_){openModal({title:"Rijen kopiëren",kind:"copy",html:`<p>Kopieer de geselecteerde tekst.</p><textarea id="copyText" style="width:100%;height:220px">${esc(text)}</textarea>`});$("#copyText").select();}}
-  function exportRows(chosen){const includePeriodSummary=chosen===undefined;chosen=chosen||rows;if(inlineEdit&&!commitInlineEditor())return;chosen=refreshOutputRows(chosen);if(!chosen.length)return toast("Geen zichtbare rijen geselecteerd.");const exporter=window.UI||window.parent?.UI,filename=`Capaciteit_${model.start}_${model.end}_${pref.status.replace(/\s+/g,"_")}${pref.dept?"_"+pref.dept.replace(/[^\w-]/g,"_"):""}.csv`;if(exporter?.downloadCSV){exporter.downloadCSV(filename,outputRows(chosen,includePeriodSummary));return;}const safe=v=>{const s=String(v??"");return /^[\t\r\n ]*[=+\-@]/.test(s)?"'"+s:s;},csv=outputRows(chosen,includePeriodSummary).map(r=>r.map(v=>'"'+safe(v).replaceAll('"','""')+'"').join(",")).join("\r\n"),url=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+  async function copyRows(chosen){if(inlineEdit&&!commitInlineEditor())return;chosen=refreshOutputRows(chosen);if(!chosen.length)return toast(CWSL.t("Selecteer eerst één of meer zichtbare rijen."));const text=outputRows(chosen).map(r=>r.join("\t")).join("\n");try{await navigator.clipboard.writeText(text);toast(CWSL.t("Rijen gekopieerd."));}catch(_){openModal({title:CWSL.t("Rijen kopiëren"),kind:"copy",html:CWSL.html`<p>Kopieer de geselecteerde tekst.</p><textarea id="copyText" style="width:100%;height:220px">${esc(text)}</textarea>`});$("#copyText").select();}}
+  function exportRows(chosen){const includePeriodSummary=chosen===undefined;chosen=chosen||rows;if(inlineEdit&&!commitInlineEditor())return;chosen=refreshOutputRows(chosen);if(!chosen.length)return toast(CWSL.t("Geen zichtbare rijen geselecteerd."));const exporter=window.UI||window.parent?.UI,filename=`Capaciteit_${model.start}_${model.end}_${pref.status.replace(/\s+/g,"_")}${pref.dept?"_"+pref.dept.replace(/[^\w-]/g,"_"):""}.csv`;if(exporter?.downloadCSV){exporter.downloadCSV(filename,outputRows(chosen,includePeriodSummary));return;}const safe=v=>{const s=String(v??"");return /^[\t\r\n ]*[=+\-@]/.test(s)?"'"+s:s;},csv=outputRows(chosen,includePeriodSummary).map(r=>r.map(v=>'"'+safe(v).replaceAll('"','""')+'"').join(",")).join("\r\n"),url=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
   function printOptions(chosen={}){
     return {...pref,range:"current",selectedDept:pref.dept,status:pref.status,start:model.start,end:model.end,paper:"A3",detail:"projects",...chosen};
   }
   function currentPrintHtml(options={}){
     const printer=window.CWS_CapacityPrintTascheA3;
-    if(!printer?.buildPrintModel)throw new Error("De afdrukmodule wordt nog geladen. Probeer opnieuw.");
+    if(!printer?.buildPrintModel)throw new Error(CWSL.t("De afdrukmodule wordt nog geladen. Probeer opnieuw."));
     return printer.renderHtml(printer.buildPrintModel(printOptions(options)));
   }
   function showPrint(){
     if(inlineEdit&&!commitInlineEditor())return;
     const printer=window.CWS_CapacityPrintTascheA3,helper=window.CWS_UI||window.UI;
-    if(!printer?.buildPrintModel||!helper?.openPrintPreview)return toast("De afdrukmodule wordt nog geladen. Probeer opnieuw.");
+    if(!printer?.buildPrintModel||!helper?.openPrintPreview)return toast(CWSL.t("De afdrukmodule wordt nog geladen. Probeer opnieuw."));
     const current={...structuredClone(pref),state:structuredClone(st()),selectedDept:model.dept,status:pref.status,start:model.start,end:model.end,today:today(),includeEmptyDepartments:true};
     const departments=model.allDepartments.map(d=>({value:d.id,label:deptLabel(d.id)})),labels=new Map(departments.map(d=>[d.value,d.label]));
     const describe=report=>`${datesLabel(report.period.startDate,report.period.endDate)} · ${report.filters.department?(labels.get(report.filters.department)||report.filters.department):"Alle afdelingen"} · status ${report.filters.status} · ${report.period.mode==="day"?"Dag":report.period.mode==="week"?"Week":"Maand"}${report.period.range==="standard29"?" · 29 weken":""}. Capaciteit en benodigd volgen de gekozen periode. Vaste projectkolommen vergelijken projectbudget en hele planning.`;
     return helper.openPrintPreview({
-      key:"capacity",title:"Capaciteit · afdrukken",description:`${datesLabel(current.start,current.end)} · ${current.selectedDept?(labels.get(current.selectedDept)||current.selectedDept):"Alle afdelingen"} · status ${current.status}. Capaciteit en benodigd volgen de gekozen periode. Vaste projectkolommen vergelijken projectbudget en hele planning.`,
+      key:"capacity",title:CWSL.t("Capaciteit · afdrukken"),description:CWSL.text`${datesLabel(current.start,current.end)} · ${current.selectedDept?(labels.get(current.selectedDept)||current.selectedDept):CWSL.t("Alle afdelingen")} · status ${current.status}. Capaciteit en benodigd volgen de gekozen periode. Vaste projectkolommen vergelijken projectbudget en hele planning.`,
       outputId:"cwsCapacityPrintFrame",defaults:{range:"current",selectedDept:current.selectedDept,status:current.status,start:current.start,end:current.end,paper:"A3",orientation:"landscape",mode:pref.mode==="year"?"month":pref.mode,detail:"projects"},
       fields:[
-        {key:"selectedDept",label:"Afdeling",persist:false,options:[{value:"",label:"Alle afdelingen"},...departments]},
-        {key:"status",label:"Projectstatus",persist:false,help:"Projectstatus filtert benodigde uren en projectregels. De beschikbare capaciteit volgt de gekozen afdeling en kalender.",options:[{value:"Alle",label:"Alle statussen"},...["In te plannen","Ingepland","Gereed"].map(value=>({value,label:value}))]},
-        {key:"range",label:"Periode",persist:false,help:values=>values.range==="standard29"?"Vaste indeling in 29 weekkolommen, vanaf de maandag drie weken vóór de huidige week.":values.range==="custom"?"De begin- en einddatum tellen beide mee.":"Dezelfde datums als op het capaciteitsscherm bij het openen van deze afdruk.",options:[{value:"current",label:"Huidige periode"},{value:"custom",label:"Zelf kiezen"},{value:"standard29",label:"Standaardoverzicht · 29 weken"}]},
-        {key:"start",type:"date",label:"Van",persist:false,visibleWhen:values=>values.range==="custom"},
-        {key:"end",type:"date",label:"Tot en met",persist:false,visibleWhen:values=>values.range==="custom",min:values=>values.start||""},
-        {key:"mode",label:"Tijdschaal",persist:false,visibleWhen:values=>values.range!=="standard29",disabledWhen:values=>values.range==="standard29",help:"Groepeert dezelfde datums per dag, week of maand. Totalen blijven gelijk.",options:[{value:"day",label:"Dag"},{value:"week",label:"Week"},{value:"month",label:"Maand"}]},
-        {key:"paper",label:"Papier · liggend",help:"Lange perioden worden over meerdere bladen verdeeld.",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
-        {key:"detail",label:"Inhoud",options:[{value:"projects",label:"Samenvatting en projectregels"},{value:"summary",label:"Alleen samenvatting per afdeling"}]}
+        {key:"selectedDept",label:CWSL.t("Afdeling"),persist:false,options:[{value:"",label:CWSL.t("Alle afdelingen")},...departments]},
+        {key:"status",label:CWSL.t("Projectstatus"),persist:false,help:CWSL.t("Projectstatus filtert benodigde uren en projectregels. De beschikbare capaciteit volgt de gekozen afdeling en kalender."),options:[{value:"Alle",label:CWSL.t("Alle statussen")},...["In te plannen","Ingepland","Gereed"].map(value=>({value,label:CWSL.t(value)}))]},
+        {key:"range",label:CWSL.t("Periode"),persist:false,help:values=>values.range==="standard29"?CWSL.t("Vaste indeling in 29 weekkolommen, vanaf de maandag drie weken vóór de huidige week."):values.range==="custom"?CWSL.t("De begin- en einddatum tellen beide mee."):CWSL.t("Dezelfde datums als op het capaciteitsscherm bij het openen van deze afdruk."),options:[{value:"current",label:CWSL.t("Huidige periode")},{value:"custom",label:CWSL.t("Zelf kiezen")},{value:"standard29",label:CWSL.t("Standaardoverzicht · 29 weken")}]},
+        {key:"start",type:"date",label:CWSL.t("Van"),persist:false,visibleWhen:values=>values.range==="custom"},
+        {key:"end",type:"date",label:CWSL.t("Tot en met"),persist:false,visibleWhen:values=>values.range==="custom",min:values=>values.start||""},
+        {key:"mode",label:CWSL.t("Tijdschaal"),persist:false,visibleWhen:values=>values.range!=="standard29",disabledWhen:values=>values.range==="standard29",help:CWSL.t("Groepeert dezelfde datums per dag, week of maand. Totalen blijven gelijk."),options:[{value:"day",label:CWSL.t("Dag")},{value:"week",label:CWSL.t("Week")},{value:"month",label:CWSL.t("Maand")}]},
+        {key:"paper",label:CWSL.t("Papier · liggend"),help:CWSL.t("Lange perioden worden over meerdere bladen verdeeld."),options:["A4","A3","A2","A1","A0"].map(value=>({value,label:CWSL.t(value)}))},
+        {key:"detail",label:CWSL.t("Inhoud"),options:[{value:"projects",label:CWSL.t("Samenvatting en projectregels")},{value:"summary",label:CWSL.t("Alleen samenvatting per afdeling")}]}
       ],
       render:async chosen=>{
         const options={...current,...chosen,mode:chosen.range==="standard29"?"week":chosen.mode};
@@ -693,7 +694,7 @@
     for(const [id,key]of [["showHeatmap","showHeatmap"],["showProjects","showProjects"],["showSummaries","showSummaries"],["compactRows","compact"]])$("#"+id).onchange=e=>choose(()=>{pref[key]=e.target.checked;});
     $("#editHoursBtn").onclick=()=>openDemandEditor();$("#staffingBtn").onclick=()=>openAvailability();$("#capMobileStaffing").onclick=()=>openAvailability();$("#columnWidth").onchange=e=>choose(()=>{pref.columnWidth=Number(e.target.value);});
     for(const [id,action]of [["availablePill","available"],["plannedPill","planned"]]){
-      const field=$("#"+id);field.setAttribute("role","button");field.setAttribute("tabindex","0");field.setAttribute("aria-haspopup","dialog");field.setAttribute("aria-label",hourCellLabel(action,null));field.title="Klik op de uren om te wijzigen";field.classList.add("cap-kpi-hour");field.onclick=e=>activateHours(action,periodRow(),null,e);field.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activateHours(action,periodRow(),null,e);}};
+      const field=$("#"+id);field.setAttribute("role","button");field.setAttribute("tabindex","0");field.setAttribute("aria-haspopup","dialog");field.setAttribute("aria-label",hourCellLabel(action,null));field.title=CWSL.t("Klik op de uren om te wijzigen");field.classList.add("cap-kpi-hour");field.onclick=e=>activateHours(action,periodRow(),null,e);field.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activateHours(action,periodRow(),null,e);}};
     }
     $("#exportBtn").onclick=()=>exportRows();$("#printBtn").onclick=showPrint;$("#copySelection").onclick=()=>copyRows(rows.filter(r=>selected.has(r.id)));$("#exportSelection").onclick=()=>exportRows(rows.filter(r=>selected.has(r.id)));$("#clearSelection").onclick=()=>{selected.clear();render();};
     $("#bodyRows").addEventListener("click",e=>{
@@ -725,5 +726,5 @@
   window.CWS_ModuleBeforeLeave=()=>{const accepted=commitInlineEditor();if(!accepted)$("[data-cap-inline-hours]",inlineEdit?.editor)?.focus({preventScroll:true});return accepted;};
   window.CWS_CapacityR02={render,getPreferences:()=>structuredClone(pref),getModel:()=>model,getRows:()=>structuredClone(rows),getOutputRows:(options={})=>outputRows(rows,!!options.includePeriodSummary),currentPrintHtml};
   function start(){try{if(window.parent!==window&&window.parent.document.querySelector(".r02-modulebar"))$(".capacity-titlebar").hidden=true;}catch(_){}loadPrefs();bind();render();}
-  if(CWS?.isStateReady?.()||window.parent!==window)start();else Promise.resolve(CWS.init?.()).then(start).catch(e=>{console.error(e);$("#notice").hidden=false;$("#notice").textContent="Capaciteit is nog niet beschikbaar.";});
+  if(CWS?.isStateReady?.()||window.parent!==window)start();else Promise.resolve(CWS.init?.()).then(start).catch(e=>{console.error(e);$("#notice").hidden=false;$("#notice").textContent=CWSL.t("Capaciteit is nog niet beschikbaar.");});
 })();

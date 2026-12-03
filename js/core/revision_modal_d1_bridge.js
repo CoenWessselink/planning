@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* CWS Planning V110 — bridge Gantt revision modal to durable D1 revisions.
    The legacy modal reads model.revisions from the iframe state. Direct V108 revision saves write
    app_revisions without doing a heavy /api/state save, so the modal must hydrate the project model
@@ -23,7 +24,7 @@
     if(!projectId) return [];
     const res = await fetch(`/api/revisions?projectId=${encodeURIComponent(projectId)}`, { headers:{ "Accept":"application/json" } });
     const data = await res.json().catch(()=>({}));
-    if(!res.ok || !data.ok) throw new Error(data.error || `Revisies laden mislukt (${res.status}).`);
+    if(!res.ok || !data.ok) throw new Error(data.error || CWSL.text`Revisies laden mislukt (${res.status}).`);
     return Array.isArray(data.revisions) ? data.revisions.map(rev => ({ ...rev, snapshot:cleanSnapshot(rev.snapshot || {}), _durableRevision:true })) : [];
   }
 
@@ -50,16 +51,16 @@
     const rows = doc.getElementById("revRows");
     if(!rows) return false;
     if(!revisions.length){
-      rows.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:24px">Nog geen revisies opgeslagen.</td></tr>';
+      rows.innerHTML = CWSL.html('<tr><td colspan="5" style="text-align:center;color:#64748b;padding:24px">Nog geen revisies opgeslagen.</td></tr>');
       return true;
     }
-    rows.innerHTML = revisions.map(rev => `
+    rows.innerHTML = revisions.map(rev => CWSL.html`
       <tr data-rev="${String(rev.id).replaceAll('"','&quot;')}">
         <td><b>${String(rev.revNo || '').replaceAll('<','&lt;')}</b></td>
         <td>${String(rev.revisionDate || '').replaceAll('<','&lt;')}</td>
         <td>${String(rev.status || '').replaceAll('<','&lt;')}</td>
         <td>${String(rev.description || '').replaceAll('<','&lt;')}</td>
-        <td>${new Date(rev.createdAt || Date.now()).toLocaleString('nl-NL')}</td>
+        <td>${new Date(rev.createdAt || Date.now()).toLocaleString(CWSL.locale())}</td>
       </tr>`).join("");
     return true;
   }
@@ -86,7 +87,7 @@
     }catch(error){
       console.warn("CWS revision modal D1 hydration failed", error);
       if(rows && rows.children.length === 1 && rows.textContent.includes("Nog geen revisies")){
-        rows.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#92400e;padding:24px">Revisies konden niet worden geladen: ${String(error.message || error).replaceAll('<','&lt;')}</td></tr>`;
+        rows.innerHTML = CWSL.html`<tr><td colspan="5" style="text-align:center;color:#92400e;padding:24px">Revisies konden niet worden geladen: ${String(error.message || error).replaceAll('<','&lt;')}</td></tr>`;
       }
     }finally{
       if(rows) delete rows.dataset.v110Loading;

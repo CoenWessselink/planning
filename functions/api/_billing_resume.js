@@ -2,6 +2,7 @@ import { billingPlan, getCompanyOrder, hash, normalizeBillingAddress, orderView,
 import { reconcilePayment } from './_billing_lifecycle.js';
 import { cleanString, httpError } from './_validation.js';
 import { assertLegalConsent, legalEvidence, insertLegalEvidence } from './_legal.js';
+import { language } from './_navigation.js';
 
 const retryable=new Set(['failed','canceled','expired']);
 export async function resumeCheckout(scope,env,body){
@@ -44,8 +45,8 @@ export async function resumeCheckout(scope,env,body){
         SELECT id,attempt_no,company_id,mode,payment_id,status,method,billing_json FROM cws_billing_orders
         WHERE id=? AND company_id=? AND payment_id=? AND attempt_no=? AND status IN('failed','canceled','expired') AND paid_at IS NULL AND (last_error_code IS NULL OR last_error_code<>'PREVIOUS_PAYMENT_REVIEW_REQUIRED')`).bind(order.id,tenantId,order.payment_id,order.attempt_no),
       ...(evidence?[insertLegalEvidence(db,evidence,order)]:[]),
-      db.prepare(`UPDATE cws_billing_orders SET attempt_no=attempt_no+1,resume_key=?,payment_id=NULL,checkout_url=NULL,status='creating',provider_attempted_at=NULL,provider_key_hash=NULL,provider_created_at=NULL,last_error_code=NULL,billing_json=?,method=?,request_fingerprint=?,terms_version=CASE WHEN ? IS NULL THEN ? ELSE terms_version END,consent_at=CASE WHEN ? IS NULL THEN ? ELSE consent_at END,legal_acceptance_id=COALESCE(?,legal_acceptance_id),updated_at=?
-        WHERE id=? AND company_id=? AND payment_id=? AND attempt_no=? AND status IN('failed','canceled','expired') AND paid_at IS NULL AND (last_error_code IS NULL OR last_error_code<>'PREVIOUS_PAYMENT_REVIEW_REQUIRED')`).bind(key,JSON.stringify(billing),method,fingerprint,evidence?.id||null,body.termsVersion,evidence?.id||null,timestamp,evidence?.id||null,timestamp,order.id,tenantId,order.payment_id,order.attempt_no)
+      db.prepare(`UPDATE cws_billing_orders SET attempt_no=attempt_no+1,resume_key=?,payment_id=NULL,checkout_url=NULL,status='creating',provider_attempted_at=NULL,provider_key_hash=NULL,provider_created_at=NULL,last_error_code=NULL,billing_json=?,method=?,request_fingerprint=?,plan_snapshot_json=?,terms_version=CASE WHEN ? IS NULL THEN ? ELSE terms_version END,consent_at=CASE WHEN ? IS NULL THEN ? ELSE consent_at END,legal_acceptance_id=COALESCE(?,legal_acceptance_id),updated_at=?
+        WHERE id=? AND company_id=? AND payment_id=? AND attempt_no=? AND status IN('failed','canceled','expired') AND paid_at IS NULL AND (last_error_code IS NULL OR last_error_code<>'PREVIOUS_PAYMENT_REVIEW_REQUIRED')`).bind(key,JSON.stringify(billing),method,fingerprint,JSON.stringify({...storedPlan,language:language(body.language,language(storedPlan.language))}),evidence?.id||null,body.termsVersion,evidence?.id||null,timestamp,evidence?.id||null,timestamp,order.id,tenantId,order.payment_id,order.attempt_no)
     ]);
   }catch(error){
     if(/UNIQUE constraint/i.test(String(error?.message)))throw httpError('Er staat al een andere betaling open. Bekijk eerst de bestelstatus.',409,'CHECKOUT_ALREADY_OPEN');

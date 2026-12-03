@@ -1,20 +1,23 @@
 <!doctype html>
 <html lang="nl">
 <head>
+<script src="/js/core/locale.js?v=20261203-languages"></script>
+<script src="/js/core/locale-catalog.js?v=20261203-languages"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CAPACITEITSOVERZICHT</title>
+  <title data-cws-i18n-node="{&quot;0&quot;:&quot;CAPACITEITSOVERZICHT&quot;}">CAPACITEITSOVERZICHT</title>
 <link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
 <script src="../js/core/company_frame.js?v=20261202-r11a"></script>
 </head>
 <body>
-  <script>
+  <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
+
     (function(){
       "use strict";
       const MARKER = "CWS_CAPACITY_TASCHE_A3_PRINT_V161";
       function renderPrintHtml(html){
         if(!html || !html.includes(MARKER) || !html.includes("CAPACITEITSOVERZICHT")){
-          document.body.innerHTML = "<p style=\"font:16px Arial,sans-serif;padding:24px\">Capaciteitsoverzicht kon niet worden geladen. Sluit dit venster en probeer opnieuw.</p>";
+          document.body.innerHTML = CWSL.html("<p style=\"font:16px Arial,sans-serif;padding:24px\">Capaciteitsoverzicht kon niet worden geladen. Sluit dit venster en probeer opnieuw.</p>");
           return false;
         }
         document.open();
@@ -37,7 +40,7 @@
         renderPrintHtml(html);
         return;
       }
-      document.body.innerHTML = "<p style=\"font:16px Arial,sans-serif;padding:24px\">Capaciteitsoverzicht wordt voorbereid...</p>";
+      document.body.innerHTML = CWSL.html("<p style=\"font:16px Arial,sans-serif;padding:24px\">Capaciteitsoverzicht wordt voorbereid...</p>");
       try { window.opener?.postMessage({ type:"CWS_CAPACITY_PRINT_VIEW_READY" }, location.origin); } catch (_error) {}
     })();
   </script>

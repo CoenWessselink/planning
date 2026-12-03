@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* Pure, shared project removal model. No browser storage or network side effects. */
 (function(root){
   "use strict";
@@ -22,9 +23,9 @@
     return {project:clone(project),position:Math.max(0,state.projects.order.indexOf(id)),members};
   }
   function remove(state,id,actor=""){
-    const snapshot=capture(state,id);if(!snapshot)throw new Error("Project is niet meer aanwezig.");
+    const snapshot=capture(state,id);if(!snapshot)throw new Error(CWSL.t("Project is niet meer aanwezig."));
     state.projectTrash=state.projectTrash||{};
-    if(state.projectTrash[id])throw new Error("Er bestaat al een herstelkopie met dezelfde projectidentiteit.");
+    if(state.projectTrash[id])throw new Error(CWSL.t("Er bestaat al een herstelkopie met dezelfde projectidentiteit."));
     state.projectTrash[id]={id,deletedAt:new Date().toISOString(),deletedBy:actor,...snapshot};
     delete state.projects.byId[id];state.projects.order=state.projects.order.filter(key=>String(key)!==id);
     for(const member of snapshot.members){if(member.kind==="rows")put(state,member.path,at(state,member.path).filter(row=>projectOf(row)!==id));else{const parent=at(state,member.path.slice(0,-1));if(parent)delete parent[member.path.at(-1)];}}
@@ -52,22 +53,22 @@
     return Object.entries(state?.projectTrash||{}).filter(([id,record])=>!Object.hasOwn(state?.projects?.byId||{},id)&&validRecord(record,id)).length;
   }
   function restore(state,id){
-    const record=state.projectTrash?.[id];if(!record?.project)throw new Error("Herstelkopie is niet meer aanwezig.");
-    if(!validRecord(record,id))throw new Error("De herstelkopie bevat ongeldige of onbekende projectgegevens.");
-    if(Object.hasOwn(state.projects.byId,id))throw new Error("Er bestaat al een actief project met dezelfde identiteit.");
+    const record=state.projectTrash?.[id];if(!record?.project)throw new Error(CWSL.t("Herstelkopie is niet meer aanwezig."));
+    if(!validRecord(record,id))throw new Error(CWSL.t("De herstelkopie bevat ongeldige of onbekende projectgegevens."));
+    if(Object.hasOwn(state.projects.byId,id))throw new Error(CWSL.t("Er bestaat al een actief project met dezelfde identiteit."));
     const number=String(record.project.nr||"").trim();
-    if(number&&Object.values(state.projects.byId).some(p=>String(p.nr||"").trim()===number))throw new Error("Het projectnummer is inmiddels in gebruik. Kies eerst een ander nummer voor dat project.");
+    if(number&&Object.values(state.projects.byId).some(p=>String(p.nr||"").trim()===number))throw new Error(CWSL.t("Het projectnummer is inmiddels in gebruik. Kies eerst een ander nummer voor dat project."));
     // Validate every member first: an imported recovery record cannot redirect a write,
     // overwrite another project or leave a partial restore after a later collision.
     for(const member of record.members){
       const existing=at(state,member.path);
-      if(member.kind==="object"&&existing!==undefined&&!same(existing,member.value))throw new Error("Herstellen zou bestaande projectgegevens overschrijven.");
+      if(member.kind==="object"&&existing!==undefined&&!same(existing,member.value))throw new Error(CWSL.t("Herstellen zou bestaande projectgegevens overschrijven."));
       if(member.kind==="rows"){
-        if(existing!==undefined&&!Array.isArray(existing))throw new Error("De bestemming voor gekoppelde rijen is ongeldig.");
+        if(existing!==undefined&&!Array.isArray(existing))throw new Error(CWSL.t("De bestemming voor gekoppelde rijen is ongeldig."));
         const identities=new Map();
         for(const row of [...(existing||[]),...member.value]){
           const rowId=String(row?.id||row?.rowId||"");if(!rowId)continue;
-          if(identities.has(rowId)&&!same(identities.get(rowId),row))throw new Error("Een gekoppelde rij gebruikt inmiddels een bestaande identiteit. Herstellen is afgebroken.");
+          if(identities.has(rowId)&&!same(identities.get(rowId),row))throw new Error(CWSL.t("Een gekoppelde rij gebruikt inmiddels een bestaande identiteit. Herstellen is afgebroken."));
           identities.set(rowId,row);
         }
       }

@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import { selectApp } from '../helpers/app-navigation.mjs';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
 const PROJECT = 'hierarchy-e2e';
@@ -334,7 +335,7 @@ test.describe('Gantt task hierarchy — desktop and persisted data', () => {
     await frame.getByRole('button', {name: 'Afdrukvoorbeeld sluiten'}).click();
     await persist(page);
     await page.evaluate(pid => sessionStorage.setItem('cws.capacity.r02', JSON.stringify({mode: 'week', anchor: '2026-11-30', weeks: 6, status: 'Ingepland', dept: 'PR', open: {[pid]: true}, showHeatmap: true, showProjects: true, showSummaries: true, compact: true, columnWidth: 88})), PROJECT);
-    await page.locator('[data-top-app="capaciteit"]').click();
+    await selectApp(page, 'capaciteit');
     await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app', 'capaciteit');
     const capacity = page.frameLocator('#appFrame');
     await expect(capacity.locator('body')).toHaveAttribute('data-capacity-ready', 'true');

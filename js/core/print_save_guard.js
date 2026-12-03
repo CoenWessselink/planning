@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* CWS Planning V134 — block actual print saves, but never leave print mode stuck. */
 (function(){
   const PRINT_MARKER = "v134-print-save-guard-auto-release";
@@ -110,7 +111,7 @@
           }
         }
         if (isPrinting()) {
-          const error = new Error("Remote save geblokkeerd: printmodus is actief.");
+          const error = new Error(CWSL.t("Remote save geblokkeerd: printmodus is actief."));
           error.cwsGuard = PRINT_MARKER;
           error.status = 423;
           try {

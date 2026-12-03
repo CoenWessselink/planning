@@ -1,3 +1,4 @@
+import { requestLanguage } from './_navigation.js';
 import { assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit } from './_shared.js';
 import { normalizeEmail,readJsonBody,cleanString } from './_validation.js';
 import { sha256Hex } from './_state_storage.js';
@@ -77,7 +78,7 @@ export async function onRequestPost(context){
       db.prepare('INSERT INTO cws_invitations(id,company_id,email,display_name,role,department_ids_json,token_hash,expires_at,created_by,personal_message) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,tenantId,u.email,u.displayName,u.role,JSON.stringify(u.departmentIds),hash,expires,identity.email,personalMessage)
     ]);
     const configuredOrigin=String(context.env?.CWS_APP_ORIGIN||context.env?.CWS_APP_URL||new URL(context.request.url).origin).replace(/\/$/,'');
-    const url=new URL('/uitnodiging/',configuredOrigin);url.searchParams.set('token',token);
+    const url=new URL('/uitnodiging/',configuredOrigin);url.searchParams.set('token',token);url.searchParams.set('lang',requestLanguage(context.request));
     const delivery=await sendInvitationEmail(context.env,{id,email:u.email,personalMessage},company,url.href);
     await db.prepare('UPDATE cws_invitations SET delivery_status=?,provider_message_id=? WHERE id=? AND company_id=?').bind(delivery.status,delivery.id,id,tenantId).run();
     await writeAudit(db,identity.email,'invitation_created',{targetEmail:u.email,role:u.role,deliveryStatus:delivery.status},'invitation',id);

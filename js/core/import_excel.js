@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* CWS Planning - Excel project import (Build V15)
    - Browser-native .xlsx reader (no external CDN dependency)
    - Imports project lists from Engineering planning workbooks
@@ -62,15 +63,15 @@ window.CWS_ExcelImport = (() => {
   async function inflateRaw(uint8){
     if(!uint8 || uint8.length === 0) return new Uint8Array();
     if(typeof DecompressionStream === "undefined"){
-      throw new Error("Deze browser ondersteunt geen native ZIP/Deflate uitlezing. Gebruik Chrome/Edge actueel of upload een CSV-export.");
+      throw new Error(CWSL.t("Deze browser ondersteunt geen native ZIP/Deflate uitlezing. Gebruik Chrome/Edge actueel of upload een CSV-export."));
     }
     const stream = new Blob([uint8]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }
 
   async function readZip(arrayBuffer){
-    if(!(arrayBuffer instanceof ArrayBuffer) || arrayBuffer.byteLength < 22) throw new Error("Ongeldig .xlsx-bestand.");
-    if(arrayBuffer.byteLength > XLSX_LIMITS.maxFileBytes) throw new Error("Excelbestand is te groot (maximaal 10 MB).");
+    if(!(arrayBuffer instanceof ArrayBuffer) || arrayBuffer.byteLength < 22) throw new Error(CWSL.t("Ongeldig .xlsx-bestand."));
+    if(arrayBuffer.byteLength > XLSX_LIMITS.maxFileBytes) throw new Error(CWSL.t("Excelbestand is te groot (maximaal 10 MB)."));
     const bytes = new Uint8Array(arrayBuffer);
     const dv = new DataView(arrayBuffer);
     let eocd = -1;
@@ -78,17 +79,17 @@ window.CWS_ExcelImport = (() => {
     for(let i = bytes.length - 22; i >= min; i--){
       if(readUInt32(dv, i) === 0x06054b50){ eocd = i; break; }
     }
-    if(eocd < 0) throw new Error("Ongeldig .xlsx-bestand: ZIP-eindblok ontbreekt.");
+    if(eocd < 0) throw new Error(CWSL.t("Ongeldig .xlsx-bestand: ZIP-eindblok ontbreekt."));
 
     const entriesCount = readUInt16(dv, eocd + 10);
     let cdOffset = readUInt32(dv, eocd + 16);
-    if(entriesCount === 0xffff || cdOffset === 0xffffffff) throw new Error("ZIP64-bestanden worden niet ondersteund.");
-    if(entriesCount < 1 || entriesCount > XLSX_LIMITS.maxEntries) throw new Error(`Excelbestand bevat te veel ZIP-onderdelen (maximaal ${XLSX_LIMITS.maxEntries}).`);
+    if(entriesCount === 0xffff || cdOffset === 0xffffffff) throw new Error(CWSL.t("ZIP64-bestanden worden niet ondersteund."));
+    if(entriesCount < 1 || entriesCount > XLSX_LIMITS.maxEntries) throw new Error(CWSL.text`Excelbestand bevat te veel ZIP-onderdelen (maximaal ${XLSX_LIMITS.maxEntries}).`);
     const entries = Object.create(null);
     let totalUncompressed = 0;
 
     for(let i=0; i<entriesCount; i++){
-      if(cdOffset < 0 || cdOffset + 46 > bytes.length || readUInt32(dv, cdOffset) !== 0x02014b50) throw new Error("Ongeldig .xlsx-bestand: central directory corrupt.");
+      if(cdOffset < 0 || cdOffset + 46 > bytes.length || readUInt32(dv, cdOffset) !== 0x02014b50) throw new Error(CWSL.t("Ongeldig .xlsx-bestand: central directory corrupt."));
       const flags = readUInt16(dv, cdOffset + 8);
       const method = readUInt16(dv, cdOffset + 10);
       const compressedSize = readUInt32(dv, cdOffset + 20);
@@ -98,18 +99,18 @@ window.CWS_ExcelImport = (() => {
       const commentLen = readUInt16(dv, cdOffset + 32);
       const localOffset = readUInt32(dv, cdOffset + 42);
       const nextOffset = cdOffset + 46 + nameLen + extraLen + commentLen;
-      if(nextOffset > bytes.length) throw new Error("Ongeldig .xlsx-bestand: ZIP-index valt buiten het bestand.");
-      if(flags & 0x1) throw new Error("Versleutelde Excelbestanden worden niet ondersteund.");
-      if(![0,8].includes(method)) throw new Error(`Niet-ondersteunde ZIP-compressie (${method}).`);
-      if(uncompressedSize > XLSX_LIMITS.maxEntryBytes) throw new Error("Excelbestand bevat een te groot intern onderdeel.");
-      if(compressedSize === 0 && uncompressedSize > 0) throw new Error("Excelbestand bevat een ongeldige compressieverhouding.");
-      if(compressedSize > 0 && uncompressedSize / compressedSize > XLSX_LIMITS.maxCompressionRatio) throw new Error("Excelbestand heeft een verdachte compressieverhouding.");
+      if(nextOffset > bytes.length) throw new Error(CWSL.t("Ongeldig .xlsx-bestand: ZIP-index valt buiten het bestand."));
+      if(flags & 0x1) throw new Error(CWSL.t("Versleutelde Excelbestanden worden niet ondersteund."));
+      if(![0,8].includes(method)) throw new Error(CWSL.text`Niet-ondersteunde ZIP-compressie (${method}).`);
+      if(uncompressedSize > XLSX_LIMITS.maxEntryBytes) throw new Error(CWSL.t("Excelbestand bevat een te groot intern onderdeel."));
+      if(compressedSize === 0 && uncompressedSize > 0) throw new Error(CWSL.t("Excelbestand bevat een ongeldige compressieverhouding."));
+      if(compressedSize > 0 && uncompressedSize / compressedSize > XLSX_LIMITS.maxCompressionRatio) throw new Error(CWSL.t("Excelbestand heeft een verdachte compressieverhouding."));
       totalUncompressed += uncompressedSize;
-      if(totalUncompressed > XLSX_LIMITS.maxTotalUncompressedBytes) throw new Error("Excelbestand pakt uit tot te veel data.");
+      if(totalUncompressed > XLSX_LIMITS.maxTotalUncompressedBytes) throw new Error(CWSL.t("Excelbestand pakt uit tot te veel data."));
       const rawName = textDecoder.decode(bytes.slice(cdOffset + 46, cdOffset + 46 + nameLen));
       const name = rawName.replace(/^\/+/, "");
-      if(!name || name.includes("\0") || name.split("/").some(part => part === "..") || /^[A-Za-z]:/.test(name)) throw new Error("Excelbestand bevat een onveilig ZIP-pad.");
-      if(entries[name]) throw new Error("Excelbestand bevat dubbele ZIP-paden.");
+      if(!name || name.includes("\0") || name.split("/").some(part => part === "..") || /^[A-Za-z]:/.test(name)) throw new Error(CWSL.t("Excelbestand bevat een onveilig ZIP-pad."));
+      if(entries[name]) throw new Error(CWSL.t("Excelbestand bevat dubbele ZIP-paden."));
       entries[name] = { name, method, compressedSize, uncompressedSize, localOffset };
       cdOffset = nextOffset;
     }
@@ -117,17 +118,17 @@ window.CWS_ExcelImport = (() => {
     async function getBytes(name){
       const key = String(name || "").replace(/^\/+/, "");
       const entry = entries[key];
-      if(!entry) throw new Error(`Bestand ontbreekt in XLSX: ${key}`);
+      if(!entry) throw new Error(CWSL.text`Bestand ontbreekt in XLSX: ${key}`);
       const off = entry.localOffset;
-      if(off < 0 || off + 30 > bytes.length || readUInt32(dv, off) !== 0x04034b50) throw new Error(`Ongeldig ZIP-lokaalblok: ${key}`);
+      if(off < 0 || off + 30 > bytes.length || readUInt32(dv, off) !== 0x04034b50) throw new Error(CWSL.text`Ongeldig ZIP-lokaalblok: ${key}`);
       const nameLen = readUInt16(dv, off + 26);
       const extraLen = readUInt16(dv, off + 28);
       const dataStart = off + 30 + nameLen + extraLen;
       const dataEnd = dataStart + entry.compressedSize;
-      if(dataStart < 0 || dataEnd > bytes.length) throw new Error(`ZIP-data valt buiten het bestand: ${key}`);
+      if(dataStart < 0 || dataEnd > bytes.length) throw new Error(CWSL.text`ZIP-data valt buiten het bestand: ${key}`);
       const compressed = bytes.slice(dataStart, dataEnd);
       const output = entry.method === 0 ? compressed : await inflateRaw(compressed);
-      if(output.byteLength > XLSX_LIMITS.maxEntryBytes || output.byteLength !== entry.uncompressedSize) throw new Error(`Uitgepakte grootte klopt niet voor ${key}.`);
+      if(output.byteLength > XLSX_LIMITS.maxEntryBytes || output.byteLength !== entry.uncompressedSize) throw new Error(CWSL.text`Uitgepakte grootte klopt niet voor ${key}.`);
       return output;
     }
 
@@ -137,11 +138,11 @@ window.CWS_ExcelImport = (() => {
 
   function parseXml(xmlText){
     const text=String(xmlText || "");
-    if(text.length > XLSX_LIMITS.maxEntryBytes) throw new Error("XLSX XML-onderdeel is te groot.");
-    if(/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error("XLSX XML bevat verboden entiteiten.");
+    if(text.length > XLSX_LIMITS.maxEntryBytes) throw new Error(CWSL.t("XLSX XML-onderdeel is te groot."));
+    if(/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error(CWSL.t("XLSX XML bevat verboden entiteiten."));
     const doc = new DOMParser().parseFromString(text, "application/xml");
     const err = doc.querySelector("parsererror");
-    if(err) throw new Error("XLSX XML kon niet worden gelezen.");
+    if(err) throw new Error(CWSL.t("XLSX XML kon niet worden gelezen."));
     return doc;
   }
 
@@ -227,9 +228,9 @@ window.CWS_ExcelImport = (() => {
   }
 
   async function parseWorkbook(file){
-    if(!file || Number(file.size || 0) < 1) throw new Error("Selecteer een geldig .xlsx-bestand.");
-    if(Number(file.size || 0) > XLSX_LIMITS.maxFileBytes) throw new Error("Excelbestand is te groot (maximaal 10 MB).");
-    if(!/\.xlsx$/i.test(String(file.name || ""))) throw new Error("Alleen .xlsx-bestanden zijn toegestaan.");
+    if(!file || Number(file.size || 0) < 1) throw new Error(CWSL.t("Selecteer een geldig .xlsx-bestand."));
+    if(Number(file.size || 0) > XLSX_LIMITS.maxFileBytes) throw new Error(CWSL.t("Excelbestand is te groot (maximaal 10 MB)."));
+    if(!/\.xlsx$/i.test(String(file.name || ""))) throw new Error(CWSL.t("Alleen .xlsx-bestanden zijn toegestaan."));
     const zip = await readZip(await file.arrayBuffer());
     const workbookXml = parseXml(await zip.getText("xl/workbook.xml"));
     const relsXml = parseXml(await zip.getText("xl/_rels/workbook.xml.rels"));
@@ -240,12 +241,12 @@ window.CWS_ExcelImport = (() => {
     if(zip.entries["xl/sharedStrings.xml"]){
       const sharedXml = parseXml(await zip.getText("xl/sharedStrings.xml"));
       const stringNodes=byTag(sharedXml, NS_MAIN, "si");
-      if(stringNodes.length > XLSX_LIMITS.maxSharedStrings) throw new Error("Excelbestand bevat te veel gedeelde teksten.");
+      if(stringNodes.length > XLSX_LIMITS.maxSharedStrings) throw new Error(CWSL.t("Excelbestand bevat te veel gedeelde teksten."));
       sharedStrings = stringNodes.map(si => byTag(si, NS_MAIN, "t").map(t => t.textContent || "").join(""));
     }
 
     const sheetNodes=byTag(workbookXml, NS_MAIN, "sheet");
-    if(sheetNodes.length > XLSX_LIMITS.maxSheets) throw new Error("Excelbestand bevat te veel werkbladen.");
+    if(sheetNodes.length > XLSX_LIMITS.maxSheets) throw new Error(CWSL.t("Excelbestand bevat te veel werkbladen."));
     const sheets = sheetNodes.map((sheet) => {
       const rid = sheet.getAttribute("r:id") || sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
       const target = resolveTarget("xl", rels[rid] || "");
@@ -260,12 +261,12 @@ window.CWS_ExcelImport = (() => {
       let maxCol = 0;
       const cells=byTag(xml, NS_MAIN, "c");
       totalCells += cells.length;
-      if(totalCells > XLSX_LIMITS.maxCells) throw new Error("Excelbestand bevat te veel cellen.");
+      if(totalCells > XLSX_LIMITS.maxCells) throw new Error(CWSL.t("Excelbestand bevat te veel cellen."));
       cells.forEach(c => {
         const ref = c.getAttribute("r") || "A1";
         const rowNo = Number(ref.match(/\d+/)?.[0] || 1);
         const col = colToIndex(ref);
-        if(rowNo > XLSX_LIMITS.maxRowsPerSheet || col >= XLSX_LIMITS.maxColumns) throw new Error("Excelwerkblad overschrijdt de toegestane rij- of kolomlimiet.");
+        if(rowNo > XLSX_LIMITS.maxRowsPerSheet || col >= XLSX_LIMITS.maxColumns) throw new Error(CWSL.t("Excelwerkblad overschrijdt de toegestane rij- of kolomlimiet."));
         maxCol = Math.max(maxCol, col);
         const type = c.getAttribute("t") || "";
         let value = "";
@@ -425,7 +426,7 @@ window.CWS_ExcelImport = (() => {
   function ensureDepartment(st, name){
     const deptName = clean(name) || "Engineering";
     const id = window.CWS?.departments?.resolve?.(deptName, st);
-    if(!id) throw new Error(`Afdeling "${deptName}" is niet ingesteld of is verwijderd. Maak deze eerst aan bij Instellingen → Afdelingen en start de import opnieuw.`);
+    if(!id) throw new Error(CWSL.text`Afdeling "${deptName}" is niet ingesteld of is verwijderd. Maak deze eerst aan bij Instellingen → Afdelingen en start de import opnieuw.`);
     return id;
   }
 
@@ -450,12 +451,12 @@ window.CWS_ExcelImport = (() => {
     const exact=projects.find(project=>project.importKey&&project.importKey===row.importKey);
     if(exact)return exact;
     const sameNumber=row.nr?projects.filter(project=>clean(project.nr)===clean(row.nr)):[];
-    if(sameNumber.length>1)throw new Error(`Projectnummer "${row.nr}" komt meerdere keren voor. Controleer dit nummer vóór importeren.`);
+    if(sameNumber.length>1)throw new Error(CWSL.text`Projectnummer "${row.nr}" komt meerdere keren voor. Controleer dit nummer vóór importeren.`);
     return sameNumber[0]||null;
   }
 
   function importRows(importRows, options={}){
-    if(!window.CWS?.setState) throw new Error("CWS store is nog niet geladen.");
+    if(!window.CWS?.setState) throw new Error(CWSL.t("CWS store is nog niet geladen."));
     const summary = { added:0, updated:0, skipped:0, ganttModels:0, deptHours:0 };
     const fileName = state.fileName || options.fileName || "Excel";
     const sheetName = state.selectedSheet || options.sheetName || "";
@@ -544,7 +545,7 @@ window.CWS_ExcelImport = (() => {
     backdrop = document.createElement("div");
     backdrop.className = "modal-backdrop";
     backdrop.id = "excelImportBackdrop";
-    backdrop.innerHTML = `
+    backdrop.innerHTML = CWSL.html`
       <div class="modal excel-import-modal" role="dialog" aria-modal="true" aria-label="Excel importeren">
         <div class="modal-head">Excel projecten importeren<button class="close" id="excelImportClose" aria-label="Sluiten">X</button></div>
         <div class="modal-body">
@@ -605,9 +606,9 @@ window.CWS_ExcelImport = (() => {
     const resultEl = document.getElementById("excelImportResult");
     const importBtn = document.getElementById("excelImportProjects");
     try{
-      if(Number(file.size || 0) > XLSX_LIMITS.maxFileBytes) throw new Error("Excelbestand is te groot (maximaal 10 MB).");
-      if(!/\.xlsx$/i.test(String(file.name || ""))) throw new Error("Alleen .xlsx-bestanden zijn toegestaan.");
-      resultEl.innerHTML = `<div class="storage-warning">Excelbestand wordt gelezen...</div>`;
+      if(Number(file.size || 0) > XLSX_LIMITS.maxFileBytes) throw new Error(CWSL.t("Excelbestand is te groot (maximaal 10 MB)."));
+      if(!/\.xlsx$/i.test(String(file.name || ""))) throw new Error(CWSL.t("Alleen .xlsx-bestanden zijn toegestaan."));
+      resultEl.innerHTML = CWSL.html`<div class="storage-warning">Excelbestand wordt gelezen...</div>`;
       importBtn.disabled = true;
       state.fileName = file.name;
       state.workbook = await parseWorkbook(file);
@@ -618,7 +619,7 @@ window.CWS_ExcelImport = (() => {
       UI.toast?.("Excelbestand gelezen.");
     }catch(error){
       console.error(error);
-      resultEl.innerHTML = `<div class="storage-warning" style="border-color:#dc2626;color:#991b1b;background:#fef2f2">${esc(error.message || error)}</div>`;
+      resultEl.innerHTML = CWSL.html`<div class="storage-warning" style="border-color:#dc2626;color:#991b1b;background:#fef2f2">${esc(error.message || error)}</div>`;
       importBtn.disabled = true;
     }
   }
@@ -629,7 +630,7 @@ window.CWS_ExcelImport = (() => {
     select.disabled = false;
     select.innerHTML = state.workbook.sheets.map(sheet => {
       const label = `${sheet.name}${sheet.importable ? " ✓" : ""} (${sheet.rows.length} regels)`;
-      return `<option value="${esc(sheet.name)}" ${sheet.name===state.selectedSheet ? "selected" : ""}>${esc(label)}</option>`;
+      return CWSL.html`<option value="${esc(sheet.name)}" ${sheet.name===state.selectedSheet ? "selected" : ""}>${esc(label)}</option>`;
     }).join("");
   }
 
@@ -641,25 +642,25 @@ window.CWS_ExcelImport = (() => {
     const body = document.getElementById("excelPreviewBody");
     const sheet = state.workbook?.sheets?.find(s => s.name === state.selectedSheet);
     if(!sheet){
-      hint.textContent = "Geen blad geselecteerd.";
+      hint.textContent = CWSL.t("Geen blad geselecteerd.");
       importBtn.disabled = true;
       return;
     }
     const rows = rowsForImport(sheet);
     state.previewRows = rows;
     hint.textContent = sheet.importable
-      ? `Header op rij ${sheet.header.rowNo}. ${rows.length} importeerbare projectregels gevonden.`
-      : `Geen projectlijst herkend. Kies een blad met Projectomschr./Nummer.`;
+      ? CWSL.text`Header op rij ${sheet.header.rowNo}. ${rows.length} importeerbare projectregels gevonden.`
+      : CWSL.text`Geen projectlijst herkend. Kies een blad met Projectomschr./Nummer.`;
     importBtn.disabled = !sheet.importable || rows.length === 0;
     resultEl.innerHTML = sheet.importable
-      ? `<div class="excel-import-ok"><b>${rows.length}</b> projecten gevonden in <b>${esc(sheet.name)}</b>. Bestaande eerder geïmporteerde regels worden bijgewerkt.</div>`
-      : `<div class="storage-warning" style="border-color:#f59e0b">Dit blad lijkt geen projectlijst. Verwachte kolommen: Nummer, Projectomschr., Opdrachtgever, Status.</div>`;
-    head.innerHTML = `<tr><th>Rij</th><th>Nr.</th><th>Project</th><th>Opdrachtgever</th><th>Status</th><th>Start</th><th>Actie</th></tr>`;
+      ? CWSL.html`<div class="excel-import-ok"><b>${rows.length}</b> projecten gevonden in <b>${esc(sheet.name)}</b>. Bestaande eerder geïmporteerde regels worden bijgewerkt.</div>`
+      : CWSL.html`<div class="storage-warning" style="border-color:#f59e0b">Dit blad lijkt geen projectlijst. Verwachte kolommen: Nummer, Projectomschr., Opdrachtgever, Status.</div>`;
+    head.innerHTML = CWSL.html`<tr><th>Rij</th><th>Nr.</th><th>Project</th><th>Opdrachtgever</th><th>Status</th><th>Start</th><th>Actie</th></tr>`;
     const current=window.CWS?.getState?.()||{};
     body.innerHTML = rows.slice(0, 25).map(r => {
       let existing=null,error="";try{existing=existingProjectForImport(current,r);}catch(cause){error=cause.message;importBtn.disabled=true;}
       const status=existing&&CWS.projectStatus?.isComplete(existing.status)?"Gereed":existing&&CWS.projectStatus?.hasPlannedPhases(current,existing.id)?"Ingepland":r.status;
-      return `
+      return CWSL.html`
       <tr>
         <td>${esc(r.sourceRow)}</td>
         <td>${esc(r.nr)}</td>
@@ -667,19 +668,19 @@ window.CWS_ExcelImport = (() => {
         <td>${esc(r.client)}</td>
         <td>${esc(status)}</td>
         <td>${esc(r.start)}</td>
-        <td>${esc(error|| (existing?"Bijwerken":"Toevoegen"))}</td>
+        <td>${esc(error|| (existing?CWSL.t("Bijwerken"):CWSL.t("Toevoegen")))}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="7" class="smallmuted">Geen projectregels gevonden.</td></tr>`;
+    }).join("") || CWSL.html`<tr><td colspan="7" class="smallmuted">Geen projectregels gevonden.</td></tr>`;
   }
 
   function handleImport(){
     try{
-      if(!state.previewRows.length) throw new Error("Geen importeerbare projectregels geselecteerd.");
+      if(!state.previewRows.length) throw new Error(CWSL.t("Geen importeerbare projectregels geselecteerd."));
       if(!window.CWS?.hasPermission?.("edit_projects") && !window.CWS?.hasPermission?.("edit_planning") && window.CWS?.getState?.().user?.role !== "admin"){
-        throw new Error("Geen rechten om projecten te importeren.");
+        throw new Error(CWSL.t("Geen rechten om projecten te importeren."));
       }
       const summary = importRows(state.previewRows);
-      document.getElementById("excelImportResult").innerHTML = `
+      document.getElementById("excelImportResult").innerHTML = CWSL.html`
         <div class="excel-import-ok">
           Import gereed: <b>${summary.added}</b> nieuw, <b>${summary.updated}</b> bijgewerkt, <b>${summary.skipped}</b> overgeslagen.
         </div>`;
@@ -687,7 +688,7 @@ window.CWS_ExcelImport = (() => {
       try{ Router?.loadApp?.("projecten"); }catch(_){ }
     }catch(error){
       console.error(error);
-      document.getElementById("excelImportResult").innerHTML = `<div class="storage-warning" style="border-color:#dc2626;color:#991b1b;background:#fef2f2">${esc(error.message || error)}</div>`;
+      document.getElementById("excelImportResult").innerHTML = CWSL.html`<div class="storage-warning" style="border-color:#dc2626;color:#991b1b;background:#fef2f2">${esc(error.message || error)}</div>`;
       UI.toast?.("Excel import mislukt.");
     }
   }

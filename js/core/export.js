@@ -1,6 +1,7 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 window.CWSExport = {
   toCSV(filename, rows){
-    if(!rows || !rows.length){ UI.toast("Geen data om te exporteren"); return; }
+    if(!rows || !rows.length){ UI.toast(CWSL.t("Geen data om te exporteren")); return; }
     const keys = Object.keys(rows[0]);
     const neutralize = value => {
       const text = value == null ? "" : String(value);

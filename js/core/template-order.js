@@ -1,6 +1,7 @@
 /* Template ordering keeps identity and dependency meaning independent of row position. */
 (function (root) {
   "use strict";
+  const L = (strings, ...values) => root.CWSLocale?.text(strings, ...values) ?? (typeof strings === "string" ? strings : strings.reduce((all, part, index) => all + (index ? String(values[index - 1] ?? "") : "") + part, ""));
   const clone = value => JSON.parse(JSON.stringify(value));
   const predFields = ["pred", "predecessor", "predecessors"];
   const text = value => String(value ?? "").trim();
@@ -40,7 +41,7 @@
       if (!candidates.length && /^\d+$/.test(value)) candidates = original.filter(row => String(row.nr) === value);
       if (!candidates.length) candidates = original.filter(row => row.code && row.code === value);
       if (!candidates.length) candidates = original.filter(row => row.name && row.name === value);
-      if (candidates.length !== 1) throw new Error(candidates.length ? `Voorganger “${value}” is niet eenduidig. Kies eerst de juiste taak.` : `Voorganger “${value}” ontbreekt. Herstel deze koppeling eerst.`);
+      if (candidates.length !== 1) throw new Error(candidates.length ? L`Voorganger “${value}” is niet eenduidig. Kies eerst de juiste taak.` : L`Voorganger “${value}” ontbreekt. Herstel deze koppeling eerst.`);
       return candidates[0].task.id;
     }
     for (const row of original) {
@@ -52,10 +53,10 @@
         // silently as part of a visual reorder.
         for (const other of values.slice(1)) {
           const normalized = encode(relations(other).map(rel => ({ ...rel, id:resolve(rel.id) })));
-          if (normalized !== encode(list)) throw new Error(`Taak “${row.task.name || row.task.id}” heeft tegenstrijdige voorgangers. Herstel deze koppeling eerst.`);
+          if (normalized !== encode(list)) throw new Error(L`Taak “${row.task.name || row.task.id}” heeft tegenstrijdige voorgangers. Herstel deze koppeling eerst.`);
         }
         setRelations(row.task, list);
-      } catch (error) { errors.push(`Taak “${row.task.name || row.task.id}”: ${error.message}`); }
+      } catch (error) { errors.push(L`Taak “${row.task.name || row.task.id}”: ${error.message}`); }
     }
     return { ok:!errors.length, template:errors.length ? source : template, errors };
   }
@@ -66,17 +67,17 @@
       if (done.has(id)) return false;
       visiting.add(id);
       for (const rel of relations(byId.get(id)?.pred)) {
-        if (!byId.has(rel.id)) { errors.push(`Voorganger “${rel.id}” ontbreekt.`); continue; }
+        if (!byId.has(rel.id)) { errors.push(L`Voorganger “${rel.id}” ontbreekt.`); continue; }
         if (visit(rel.id)) return true;
       }
       visiting.delete(id); done.add(id); return false;
     }
-    for (const id of byId.keys()) if (visit(id)) { errors.push("Deze koppeling maakt een cirkel in de voorgangers. De wijziging is niet opgeslagen."); break; }
+    for (const id of byId.keys()) if (visit(id)) { errors.push(L("Deze koppeling maakt een cirkel in de voorgangers. De wijziging is niet opgeslagen.")); break; }
     return errors;
   }
   function reorder(list, from, to) {
     const next = list.slice();
-    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= next.length || to < 0 || to >= next.length) return { ok:false, list, errors:["Deze verplaatsing is niet meer beschikbaar."] };
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= next.length || to < 0 || to >= next.length) return { ok:false, list, errors:[L("Deze verplaatsing is niet meer beschikbaar.")] };
     next.splice(to, 0, next.splice(from, 1)[0]);
     return { ok:true, list:next, errors:[] };
   }
@@ -100,26 +101,26 @@
       if (!result.ok) return failed(result.errors[0]);
       template.phases = result.list;
     } else if (action === "moveTask") {
-      if (!phase) return failed("De fase is niet meer beschikbaar.");
+      if (!phase) return failed(L("De fase is niet meer beschikbaar."));
       const result = reorder(phase.tasks, options.from, options.to);
       if (!result.ok) return failed(result.errors[0]);
       phase.tasks = result.list;
     } else if (action === "deletePhase") {
-      if (!phase) return failed("De fase is niet meer beschikbaar.");
+      if (!phase) return failed(L("De fase is niet meer beschikbaar."));
       phase.tasks.forEach(task => removed.add(text(task.id)));
       template.phases.splice(options.pi, 1);
     } else if (action === "deleteTask") {
-      if (!phase?.tasks?.[options.ti]) return failed("De taak is niet meer beschikbaar.");
+      if (!phase?.tasks?.[options.ti]) return failed(L("De taak is niet meer beschikbaar."));
       removed.add(text(phase.tasks[options.ti].id));
       phase.tasks.splice(options.ti, 1);
     } else if (action === "setPredecessors") {
       const task = phase?.tasks?.[options.ti];
-      if (!task) return failed("De taak is niet meer beschikbaar.");
+      if (!task) return failed(L("De taak is niet meer beschikbaar."));
       const previous = relations(task.pred), ids = [...new Set((options.ids || []).map(text))];
       setRelations(task, ids.flatMap(id => previous.filter(rel => rel.id === id).length ? previous.filter(rel => rel.id === id) : [{ id, type:"FS", lag:"" }]));
       const errors = dependencyErrors(template);
       if (errors.length) return failed(errors[0]);
-    } else return failed("Onbekende templatebewerking.");
+    } else return failed(L("Onbekende templatebewerking."));
     if (removed.size) flat(template).forEach(({ task }) => {
       const before = relations(task.pred), after = before.filter(rel => !removed.has(rel.id));
       removedDependencyCount += before.length - after.length;

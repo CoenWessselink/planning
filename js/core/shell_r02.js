@@ -1,17 +1,18 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* User-facing shell; storage implementation is deliberately not UI vocabulary. */
 const CWS_Shell = (() => {
   const subtitles = {
-    projecten:"Projectgegevens en uren per afdeling", gantt:"Taken, fasen, afhankelijkheden en voortgang",
-    capaciteit:"Projectbudget, benodigde uren en verschil", afdelingsplanning:"Maand, week en dag per afdeling en resource",
-    dashboard:"Planning, voortgang en aandachtspunten", werkvoorraad:"Werk dat nog moet worden gepland",
-    resources:"Medewerkers, materieel en beschikbaarheid", conflicten:"Aandachtspunten in de actuele planning",
-    mijnwerk:"Uw eigen dag- en weekplanning", rollenrechten:"Gebruikers en toegangsrechten",
-    projectoverzicht:"Portfolio en Project 360", projectplanning:"Projecten en overdracht per week",
-    planbord:"Werk indelen per resource en werkdag", transport:"Ritten, voertuigen en chauffeurs",
-    rapporten:"Rapportages vanuit dezelfde planning", importexport:"Gegevens importeren, exporteren en herstellen",
-    instellingen:"De centrale plek voor stamgegevens en voorkeuren", audit:"Wijzigingen, gebruikers en tijdstippen",
-    preflight:"Controle van planning, opslag en instellingen", nietwerkbaredagen:"Bedrijfskalender en uitzonderingen",
-    werknemerswerkweek:"Medewerkers, werkweken en persoonlijke kalender"
+    projecten:CWSL.t("Projectgegevens en uren per afdeling"), gantt:CWSL.t("Taken, fasen, afhankelijkheden en voortgang"),
+    capaciteit:CWSL.t("Projectbudget, benodigde uren en verschil"), afdelingsplanning:CWSL.t("Maand, week en dag per afdeling en resource"),
+    dashboard:CWSL.t("Planning, voortgang en aandachtspunten"), werkvoorraad:CWSL.t("Werk dat nog moet worden gepland"),
+    resources:CWSL.t("Medewerkers, materieel en beschikbaarheid"), conflicten:CWSL.t("Aandachtspunten in de actuele planning"),
+    mijnwerk:CWSL.t("Uw eigen dag- en weekplanning"), rollenrechten:CWSL.t("Gebruikers en toegangsrechten"),
+    projectoverzicht:CWSL.t("Portfolio en Project 360"), projectplanning:CWSL.t("Projecten en overdracht per week"),
+    planbord:CWSL.t("Werk indelen per resource en werkdag"), transport:CWSL.t("Ritten, voertuigen en chauffeurs"),
+    rapporten:CWSL.t("Rapportages vanuit dezelfde planning"), importexport:CWSL.t("Gegevens importeren, exporteren en herstellen"),
+    instellingen:CWSL.t("De centrale plek voor stamgegevens en voorkeuren"), audit:CWSL.t("Wijzigingen, gebruikers en tijdstippen"),
+    preflight:CWSL.t("Controle van planning, opslag en instellingen"), nietwerkbaredagen:CWSL.t("Bedrijfskalender en uitzonderingen"),
+    werknemerswerkweek:CWSL.t("Medewerkers, werkweken en persoonlijke kalender")
   };
   const $ = id => document.getElementById(id);
   const readableError = value => String(value || "")
@@ -21,13 +22,13 @@ const CWS_Shell = (() => {
     .replace(/\bAccess-identiteit\b/gi,"aanmelding");
   function statusText() {
     const s = CWS.storageStatus;
-    if(s.localTestMode||CWS.recovery?.isLocalTestMode?.())return { text:"Lokale testmodus", state:"attention" };
-    if(!CWS.isStateReady?.()) return { text:"Planning laden", state:"saving" };
-    if(s.conflictActionRequired) return { text:"Verschil beoordelen", state:"attention" };
-    if(s.mode !== "api") return { text:"Verbinding controleren", state:"attention" };
-    if(s.remoteSaveInFlight || s.remoteSaveQueued || (s.mode==="api"&&s.unsynced&&!s.lastError&&!s.accessMissing)) return { text:"Opslaan…", state:"saving" };
-    if(s.unsynced) return { text:"Nog niet opgeslagen", state:"attention" };
-    return { text:"Alles opgeslagen", state:"saved" };
+    if(s.localTestMode||CWS.recovery?.isLocalTestMode?.())return { text:CWSL.t("Lokale testmodus"), state:"attention" };
+    if(!CWS.isStateReady?.()) return { text:CWSL.t("Planning laden"), state:"saving" };
+    if(s.conflictActionRequired) return { text:CWSL.t("Verschil beoordelen"), state:"attention" };
+    if(s.mode !== "api") return { text:CWSL.t("Verbinding controleren"), state:"attention" };
+    if(s.remoteSaveInFlight || s.remoteSaveQueued || (s.mode==="api"&&s.unsynced&&!s.lastError&&!s.accessMissing)) return { text:CWSL.t("Opslaan…"), state:"saving" };
+    if(s.unsynced) return { text:CWSL.t("Nog niet opgeslagen"), state:"attention" };
+    return { text:CWSL.t("Alles opgeslagen"), state:"saved" };
   }
   function action(label, callback, primary=false) {
     const button=document.createElement("button");button.type="button";
@@ -51,10 +52,10 @@ const CWS_Shell = (() => {
     const localTestMode=!!(s.localTestMode||CWS.recovery?.isLocalTestMode?.());
     applyPreferences(st);
     $("rolePill").textContent=st.ui?.role || st.user?.role || "—";
-    $("deptPill").textContent=CWS.departments?.isActive?.(st.ui?.globalDepartment,st) ? CWS.departments.label(st.ui.globalDepartment,st) : "Alle";
+    $("deptPill").textContent=CWS.departments?.isActive?.(st.ui?.globalDepartment,st) ? CWS.departments.label(st.ui.globalDepartment,st) : CWSL.t("Alle");
     $("storagePill").textContent=status.text;$("storagePill").dataset.state=status.state;
     const user=CWS.getCurrentUser();
-    $("userPill").textContent=user.name && user.name!=="Gebruiker" ? user.name : user.email || "Gebruiker";
+    $("userPill").textContent=user.name && user.name!=="Gebruiker" ? user.name : user.email || CWSL.t("Gebruiker");
     $("userPill").title=user.email || "";
     $("userAvatar").textContent=(user.name || user.email || "CW").split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(p=>p[0]).join("").toUpperCase();
     $("roleToggle").hidden=true;
@@ -68,57 +69,57 @@ const CWS_Shell = (() => {
     const label=document.createElement("span");
     if(localTestMode) {
       warning.classList.add("storage-test-notice");
-      label.textContent="Lokale testmodus. U werkt met testgegevens in dit browservenster; deze wijzigingen worden niet gedeeld. ";
-      warning.append(label,action("Terug naar gedeelde planning",async()=>{
+      label.textContent=CWSL.t("Lokale testmodus. U werkt met testgegevens in dit browservenster; deze wijzigingen worden niet gedeeld. ");
+      warning.append(label,action(CWSL.t("Terug naar gedeelde planning"),async()=>{
         try{await CWS.recovery?.leaveLocalTestMode?.();refreshStatus();}
-        catch(error){UI.toast("Terugkeren is niet gelukt. "+readableError(error.message));}
+        catch(error){UI.toast(CWSL.t("Terugkeren is niet gelukt. ")+readableError(error.message));}
       },true));
     } else if(s.conflictActionRequired) {
-      label.textContent=s.conflictResolving ? "Uw wijzigingen worden vergeleken met de actuele planning. " : "Dezelfde gegevens zijn op meerdere plaatsen gewijzigd. Uw wijzigingen zijn bewaard; vergelijk de verschillen. ";
-      warning.append(label,action("Opnieuw vergelijken",()=>CWS.retryRemoteSave("conflict-action-retry"),true),action("Serverversie laden",()=>CWS.loadServerVersion()),action("Lokale wijzigingen downloaden",()=>CWS.downloadConflictBackup()));
+      label.textContent=s.conflictResolving ? CWSL.t("Uw wijzigingen worden vergeleken met de actuele planning. ") : CWSL.t("Dezelfde gegevens zijn op meerdere plaatsen gewijzigd. Uw wijzigingen zijn bewaard; vergelijk de verschillen. ");
+      warning.append(label,action(CWSL.t("Opnieuw vergelijken"),()=>CWS.retryRemoteSave("conflict-action-retry"),true),action(CWSL.t("Serverversie laden"),()=>CWS.loadServerVersion()),action(CWSL.t("Lokale wijzigingen downloaden"),()=>CWS.downloadConflictBackup()));
       for(const b of warning.querySelectorAll("button")) b.disabled=!!s.conflictResolving;
       const differences=s.conflictFields || [];
       if(differences.length) {
         const detail=document.createElement("details"),summary=document.createElement("summary"),table=document.createElement("table");
-        summary.textContent=`Verschillen bekijken (${differences.length})`;
-        const head=table.createTHead().insertRow();["Gegeven","Oorspronkelijk","Uw wijziging","Op de server"].forEach(t=>{const cell=document.createElement("th");cell.textContent=t;head.append(cell);});
+        summary.textContent=CWSL.text`Verschillen bekijken (${differences.length})`;
+        const head=table.createTHead().insertRow();["Gegeven","Oorspronkelijk","Uw wijziging","Op de server"].forEach(t=>{const cell=document.createElement("th");cell.textContent=CWSL.t(t);head.append(cell);});
         const body=table.createTBody();
-        differences.forEach(c=>{const row=body.insertRow();const parts=String(c.path||"").split("/");const p=st.projects?.byId?.[parts[3]];const fields={name:"Naam",client:"Opdrachtgever",status:"Status",hours:"Uren",needHours:"Totaaluren"};
-          [(p?`${p.nr||p.id} — `:"")+(fields[parts.at(-1)]||parts.at(-1)||"Planning"),c.base,c.local,c.remote].forEach(v=>{const cell=row.insertCell();cell.textContent=v===undefined?"Verwijderd":typeof v==="string"?v:JSON.stringify(v);});});
+        differences.forEach(c=>{const row=body.insertRow();const parts=String(c.path||"").split("/");const p=st.projects?.byId?.[parts[3]];const fields={name:"Naam",client:CWSL.t("Opdrachtgever"),status:CWSL.t("Status"),hours:CWSL.t("Uren"),needHours:CWSL.t("Totaaluren")};
+          [(p?`${p.nr||p.id} — `:"")+(fields[parts.at(-1)]||parts.at(-1)||"Planning"),c.base,c.local,c.remote].forEach(v=>{const cell=row.insertCell();cell.textContent=v===undefined?CWSL.t("Verwijderd"):typeof v==="string"?v:JSON.stringify(v);});});
         detail.append(summary,table);warning.append(detail);
       }
     } else if(s.remoteSaveInFlight || s.remoteSaveQueued || s.remoteSaveRetryScheduled) {
       warning.classList.add("storage-sync-notice");
-      label.textContent="Uw wijziging wordt opgeslagen. Bij een tijdelijke onderbreking probeert de planning dit automatisch opnieuw.";
+      label.textContent=CWSL.t("Uw wijziging wordt opgeslagen. Bij een tijdelijke onderbreking probeert de planning dit automatisch opnieuw.");
       warning.append(label);
     } else {
-      label.textContent=s.accessMissing ? "Uw aanmelding is verlopen. Uw lokale wijzigingen blijven behouden. Meld opnieuw aan om te synchroniseren. "
-        : "De gedeelde planning is tijdelijk niet bereikbaar. Controleer de verbinding; lokaal bewaarde wijzigingen zijn nog niet gedeeld. ";
-      warning.append(label,action("Opnieuw verbinden",async()=>{const result=await CWS.reconnect?.();if(result?.ok) Router.markReady();},true),action("Herstelkopie downloaden",()=>CWS.recovery && UI.downloadText("CWS_Planning_herstelkopie.json",CWS.recovery.exportStateJson(),"application/json")));
+      label.textContent=s.accessMissing ? CWSL.t("Uw aanmelding is verlopen. Uw lokale wijzigingen blijven behouden. Meld opnieuw aan om te synchroniseren. ")
+        : CWSL.t("De gedeelde planning is tijdelijk niet bereikbaar. Controleer de verbinding; lokaal bewaarde wijzigingen zijn nog niet gedeeld. ");
+      warning.append(label,action(CWSL.t("Opnieuw verbinden"),async()=>{const result=await CWS.reconnect?.();if(result?.ok) Router.markReady();},true),action(CWSL.t("Herstelkopie downloaden"),()=>CWS.recovery && UI.downloadText("CWS_Planning_herstelkopie.json",CWS.recovery.exportStateJson(),"application/json")));
     }
   }
   function showStatus() {
     const body=document.createElement("div");body.className="r02-status-details";
     const status=statusText(),summary=document.createElement("p");summary.textContent=status.text;body.append(summary);
-    const detail=document.createElement("p");detail.textContent=CWS.storageStatus.localTestMode||CWS.recovery?.isLocalTestMode?.() ? "U werkt met lokale testgegevens in dit browservenster. Wijzigingen worden niet naar de gedeelde planning verstuurd." : status.state==="saved" ? "De huidige wijzigingen zijn bevestigd in de gedeelde planning." : readableError(CWS.storageStatus.lastError) || "De planning probeert de verbinding automatisch te herstellen.";body.append(detail);
+    const detail=document.createElement("p");detail.textContent=CWS.storageStatus.localTestMode||CWS.recovery?.isLocalTestMode?.() ? CWSL.t("U werkt met lokale testgegevens in dit browservenster. Wijzigingen worden niet naar de gedeelde planning verstuurd.") : status.state==="saved" ? CWSL.t("De huidige wijzigingen zijn bevestigd in de gedeelde planning.") : readableError(CWS.storageStatus.lastError) || CWSL.t("De planning probeert de verbinding automatisch te herstellen.");body.append(detail);
     const list=document.createElement("ul");
     (CWS.storageStatus.warnings || []).slice(-8).reverse().forEach(text=>{const li=document.createElement("li");li.textContent=readableError(text);list.append(li);});
     if(list.childElementCount)body.append(list);
-    UI.openModal({title:"Meldingen",subtitle:"Opslag en actuele aandachtspunten",contentEl:body,actions:[{label:"Sluiten",onClick:({close})=>close()}]});
+    UI.openModal({title:CWSL.t("Meldingen"),subtitle:CWSL.t("Opslag en actuele aandachtspunten"),contentEl:body,actions:[{label:CWSL.t("Sluiten"),onClick:({close})=>close()}]});
   }
   function help() {
     const body=document.createElement("div");
-    const intro=document.createElement("p");intro.textContent="Gebruik de knoppen bovenin om te wisselen. Via Apps zijn alle onderdelen bereikbaar. Uw project, filters en periode blijven bij terugkeer beschikbaar.";body.append(intro);
+    const intro=document.createElement("p");intro.textContent=CWSL.t("Gebruik de knoppen bovenin om te wisselen. Via Apps zijn alle onderdelen bereikbaar. Uw project, filters en periode blijven bij terugkeer beschikbaar.");body.append(intro);
     const table=document.createElement("table");table.className="r02-help-table";
-    for(const [key,text] of [["Ctrl / Cmd + K","Zoeken in projecten, taken en resources"],["Checkbox / Ctrl-klik","Eén of meerdere rijen selecteren"],["Shift-klik","Een aansluitend bereik selecteren"],["Rechtermuisknop / ⋯ / Shift+F10","Acties bij de gekozen rij openen"],["Scrollen / Shift + scrollen","Verticaal / horizontaal door de planning"],["Escape","Menu of venster sluiten"],["↶ Ongedaan / Opnieuw ↷","De vorige wijziging terugnemen of opnieuw uitvoeren"]]) {const row=table.insertRow();row.insertCell().textContent=key;row.insertCell().textContent=text;}
+    for(const [key,text] of [["Ctrl / Cmd + K","Zoeken in projecten, taken en resources"],["Checkbox / Ctrl-klik","Eén of meerdere rijen selecteren"],["Shift-klik","Een aansluitend bereik selecteren"],["Rechtermuisknop / ⋯ / Shift+F10","Acties bij de gekozen rij openen"],["Scrollen / Shift + scrollen","Verticaal / horizontaal door de planning"],["Escape","Menu of venster sluiten"],["↶ Ongedaan / Opnieuw ↷","De vorige wijziging terugnemen of opnieuw uitvoeren"]]) {const row=table.insertRow();row.insertCell().textContent=CWSL.t(key);row.insertCell().textContent=CWSL.t(text);}
     body.append(table);
-    const note=document.createElement("p");note.textContent="Een project verwijderen kan via de rijacties of de projecteditor. Verwijderde projecten staan in Verwijderde projecten en kunnen daar worden hersteld. Afdelingen worden uitsluitend bij Instellingen beheerd.";body.append(note);
-    UI.openModal({title:"Hulp bij CWS Planning",subtitle:"Bediening en sneltoetsen",contentEl:body,actions:[{label:"Sluiten",onClick:({close})=>close()}]});
+    const note=document.createElement("p");note.textContent=CWSL.t("Een project verwijderen kan via de rijacties of de projecteditor. Verwijderde projecten staan in Verwijderde projecten en kunnen daar worden hersteld. Afdelingen worden uitsluitend bij Instellingen beheerd.");body.append(note);
+    UI.openModal({title:CWSL.t("Hulp bij CWS Planning"),subtitle:CWSL.t("Bediening en sneltoetsen"),contentEl:body,actions:[{label:CWSL.t("Sluiten"),onClick:({close})=>close()}]});
   }
   function setActive(app) {
     const module=String(app||"").startsWith("afdelingsplanning-")?"afdelingsplanning":app;
     document.querySelectorAll("[data-top-app]").forEach(button=>{const active=button.dataset.topApp===module;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");});
-    $("moduleSubtitle").textContent=subtitles[module]||"Alle functies van CWS Planning";
+    $("moduleSubtitle").textContent=subtitles[module]||CWSL.t("Alle functies van CWS Planning");
   }
   function bindLogout() {
     const button=$("logoutButton");
@@ -136,21 +137,51 @@ const CWS_Shell = (() => {
       button.setAttribute("aria-busy","true");
       try{
         if(window.CWS?.hasPendingChanges?.()){
-          label.textContent="Opslaan…";
+          label.textContent=CWSL.t("Opslaan…");
           let saved=false;
           try{saved=await window.CWS.persistNow("sign-out");}catch(_){}
           if(!saved || window.CWS.hasPendingChanges()){
-            if(!window.confirm("Niet alle wijzigingen zijn gedeeld opgeslagen. Als u nu uitlogt, kunnen uw laatste wijzigingen verloren gaan. Toch uitloggen?")) return;
+            if(!window.confirm(CWSL.t("Niet alle wijzigingen zijn gedeeld opgeslagen. Als u nu uitlogt, kunnen uw laatste wijzigingen verloren gaan. Toch uitloggen?"))) return;
           }
         }
         leaving=true;
         window.location.assign(logoutPath);
       }finally{
-        if(!leaving){button.disabled=false;button.removeAttribute("aria-busy");label.textContent="Uitloggen";}
+        if(!leaving){button.disabled=false;button.removeAttribute("aria-busy");label.textContent=CWSL.t("Uitloggen");}
       }
     });
   }
+  async function prepareLanguageChange() {
+    const frame=$("appFrame");
+    try {
+      const documents=[document,frame?.contentDocument].filter(Boolean);
+      // An unfinished dialog must stay intact. Language is changed after its
+      // explicit save/cancel, while direct autosave fields are committed below.
+      const editing=documents.some(doc=>Array.from(doc.querySelectorAll('.cws-modal-overlay,.modal-backdrop,[role="dialog"],#modalBack,#taskBackdrop')).some(modal=>modal.getClientRects().length&&getComputedStyle(modal).visibility!=="hidden"&&modal.querySelector('input:not([type="hidden"]):not([disabled]),textarea:not([disabled]),select:not([disabled])')));
+      if(editing){UI.toast(CWSL.t("Sla het geopende formulier op of sluit het voordat u de taal wijzigt."));return false;}
+      const active=frame?.contentDocument?.activeElement;
+      if(active&&active!==frame.contentDocument.body)active.blur();
+      const beforeLeave=frame?.contentWindow?.CWS_ModuleBeforeLeave;
+      if(typeof beforeLeave==="function"&&await beforeLeave({languageChange:true})===false)return false;
+      if(CWS.hasPendingChanges?.()&&!CWS.recovery?.isLocalTestMode?.()){
+        const saved=await CWS.persistNow("language-change");
+        if(!saved||CWS.hasPendingChanges()){UI.toast(CWSL.t("De wijzigingen zijn nog niet opgeslagen. Probeer de taal opnieuw te wijzigen zodra alles is opgeslagen."));return false;}
+      }
+      const currentUrl=new URL(location.href),app=Router.getActiveApp?.();
+      if(app)currentUrl.searchParams.set("app",app);
+      history.replaceState(history.state,"",currentUrl);
+      return true;
+    }catch(error){UI.toast(CWSL.t("De huidige invoer kon niet worden opgeslagen. Controleer het geopende veld."));return false;}
+  }
+  async function changeLanguage(language) {
+    const locale=window.CWSLocale;
+    if(!locale?.normalize(language))return false;
+    if(locale.get()===language)return true;
+    if(!await prepareLanguageChange())return false;
+    locale.set(language,{reload:true});return true;
+  }
   function bind() {
+    window.CWSLocale?.mountSelector($("appLanguage"),{beforeChange:prepareLanguageChange,reload:true});
     document.querySelectorAll("[data-top-app]").forEach(button=>button.addEventListener("click",()=>Router.loadApp(button.dataset.topApp)));
     document.addEventListener("cws:appchange",e=>setActive(e.detail.app));
     $("helpButton").addEventListener("click",help);$("notificationsButton").addEventListener("click",showStatus);$("storagePill").addEventListener("click",showStatus);
@@ -163,5 +194,6 @@ const CWS_Shell = (() => {
   // Bind before asynchronous company/identity initialization.
   // The separate demo has no Cloudflare Access account session to end.
   bindLogout();
-  return {bind,refreshStatus,statusText,readableError,applyPreferences};
+  return {bind,refreshStatus,statusText,readableError,applyPreferences,changeLanguage};
 })();
+window.CWS_Shell = CWS_Shell;

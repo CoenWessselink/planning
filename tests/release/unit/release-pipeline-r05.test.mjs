@@ -152,7 +152,7 @@ test('demo build protects every app page, excludes public legal documents and le
   for (const file of ['app/index.html', 'index.html', 'layers/laag3_projecten.html']) {
     const html = await readFile(path.join(output, file), 'utf8');
     const scripts = [...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]);
-    assert.deepEqual(scripts.slice(0, 3), ['<script src="/js/demo/config.js">', '<script src="/js/demo/fixtures.js">', '<script src="/js/demo/runtime.js">']);
+    assert.deepEqual(scripts.slice(0, 5), ['<script src="/js/core/locale.js">', '<script src="/js/demo/locale.js">', '<script src="/js/demo/config.js">', '<script src="/js/demo/fixtures.js">', '<script src="/js/demo/runtime.js">']);
   }
   const config = await readFile(path.join(output, 'js/demo/config.js'), 'utf8');
   assert.ok(config.includes('https://public.example.test/aanmelden/'));

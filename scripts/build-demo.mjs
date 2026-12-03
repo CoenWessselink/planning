@@ -41,7 +41,7 @@ export async function buildDemo({root = ROOT, output = path.join(root, 'dist-dem
   for (const route of ['start', 'keuze']) await cp(path.join(root, 'demo', route), path.join(output, route), {recursive: true});
   const config = {build: 'cws-public-demo-v1', websiteUrl: website + '/', signupUrl: website + '/aanmelden/'};
   await writeFile(path.join(output, 'js/demo/config.js'), 'window.CWS_DEMO_CONFIG=Object.freeze(' + JSON.stringify(config).replaceAll('<', '\\u003c') + ');\n');
-  const inject = '\n<script src="/js/demo/config.js"></script><script src="/js/demo/fixtures.js"></script><script src="/js/demo/runtime.js"></script>\n<link rel="stylesheet" href="/css/demo.css">';
+  const inject = '\n<script src="/js/core/locale.js"></script><script src="/js/demo/locale.js"></script><script src="/js/demo/config.js"></script><script src="/js/demo/fixtures.js"></script><script src="/js/demo/runtime.js"></script>\n<link rel="stylesheet" href="/css/demo.css">';
   let htmlCount = 0;
   for (const relative of await walk(output)) {
     if (!relative.endsWith('.html') || ['start/index.html', 'keuze/index.html'].includes(relative.split(path.sep).join('/'))) continue;

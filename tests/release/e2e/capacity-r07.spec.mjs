@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { selectApp } from '../helpers/app-navigation.mjs';
 import { DEFAULT_STATE_JSON } from '../../../functions/api/_shared.js';
 const ANCHOR='2026-11-30';
 test.use({viewport:{width:1440,height:900}});
@@ -64,7 +65,7 @@ test('daily source hours accept Dutch decimals and zero, preserve other days and
   expect(await page.evaluate(()=>{const state=CWS.getState();CWS_StateConflict.project(state);return state.auditLog.findLast(row=>row.action==='capacity_planned_day_hours_edit').meta.sources;})).toEqual([{type:'task',projectId:'p1',date:'2026-11-30',taskId:'t1',hours:12.5}]);
   expect(await page.evaluate(()=>JSON.stringify(CWS.getState().projects.deptHours))).toBe(budgetBefore);await persist(page);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');const next=page.frameLocator('#appFrame');await expect(next.locator('#plannedPill')).toHaveText('147,5 u');expect((await inspect()).days).toEqual([{date:'2026-11-30',hours:12.5},{date:'2026-12-01',hours:125}]);
   await bulk(next,'[data-row-id="projectDept:p1|Productie"] [data-summary-planned]');await next.getByLabel('Uren Productie staal op 2026-11-30',{exact:true}).fill('0');await next.locator('#modalOk').click();await expect(next.locator('#plannedPill')).toHaveText('135 u');
-  await page.locator('[data-top-app="gantt"]').click();await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');const gantt=page.frameLocator('#appFrame');await expect(gantt.locator('#tableRows tr[data-id="t1"] [data-k="hours"]')).toHaveValue('125');
+  await selectApp(page, 'gantt');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');const gantt=page.frameLocator('#appFrame');await expect(gantt.locator('#tableRows tr[data-id="t1"] [data-k="hours"]')).toHaveValue('125');
   expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.p1.rows.find(r=>r.id==='t1').manualHours)).toBe(250);expect(await page.evaluate(()=>JSON.stringify(CWS.getState().projects.deptHours))).toBe(budgetBefore);
 });
 test('project budget edits cancel or save canonically; concurrent task changes reject the entire daily batch',async({page})=>{
