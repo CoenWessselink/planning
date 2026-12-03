@@ -1828,6 +1828,18 @@ window.CWSLocale?.register({
     "en": "Your plan and payment | CWS Planning",
     "de": "Ihr Paket und Ihre Zahlung | CWS Planning"
   },
+  "Uw pakket en betaling": {
+    "en": "Your plan and payment",
+    "de": "Ihr Paket und Ihre Zahlung"
+  },
+  "Status van uw betaling": {
+    "en": "Your payment status",
+    "de": "Status Ihrer Zahlung"
+  },
+  "Pagina niet gevonden": {
+    "en": "Page not found",
+    "de": "Seite nicht gefunden"
+  },
   "Veilig afrekenen": {
     "en": "Secure checkout",
     "de": "Sicher bezahlen"

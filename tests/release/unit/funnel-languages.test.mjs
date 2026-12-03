@@ -16,4 +16,11 @@ test('public and portal catalogs have both translations and preserve every autho
     assert.ok(translations[language].trim(),language+' empty: '+source);
     assert.deepEqual(slots(translations[language]),slots(source),language+' altered data slots: '+source);
   }
+  // Breadcrumbs are generated from the page manifest, including private routes,
+  // so their labels must be covered independently of authored template nodes.
+  const pages=JSON.parse(await readFile(new URL('../../../website/pages.json',import.meta.url),'utf8'));
+  for(const page of pages)for(const language of ['de','en']){
+    const label=page.label||page.title.split(' | ')[0];
+    assert.ok(entries[label]?.[language]?.trim(),language+' missing generated page label: '+label);
+  }
 });

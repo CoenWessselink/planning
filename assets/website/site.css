@@ -348,3 +348,6 @@ html[lang=en] .hero-photo~.container .hero-note:after{content:' · Illustrative 
 html[lang=de] .hero-photo~.container .hero-note:after{content:' · Symbolfoto aus der Baubranche'}
 @media print{.language-switcher{display:none}}
 @media(max-width:600px){.checkout-header .nav-shell{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px}.checkout-header .brand{grid-column:1;grid-row:1}.checkout-header .language-switcher{grid-column:2;grid-row:1}.checkout-header .checkout-secure{grid-column:1;grid-row:2;justify-self:start}.checkout-header .checkout-support{grid-column:2;grid-row:2;margin:0;text-align:right}.checkout-header .cws-language-control select{max-width:118px}}
+
+/* Long translated status headings must stay readable on narrow screens. */
+.status-panel h1,.status-panel h2{overflow-wrap:anywhere;hyphens:auto}

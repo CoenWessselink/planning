@@ -101,7 +101,7 @@ for (const page of pages) {
   if ((content.match(/<!--CWS_META-->/g) || []).length !== 1 || (content.match(/<!--CWS_CONFIG-->/g) || []).length !== 1) throw new Error("Metadata/config anchor missing or duplicated: " + page.file);
   content = content.replace("<!--CWS_META-->", meta.join("\n"));
   content = content.replace("<!--CWS_CONFIG-->", '<script type="application/json" id="cws-public-config">' + safeJSON(config) + "</script>");
-  content = content.replace(/<script src="\/assets\/website\/site\.js[^>]*>/, '<script src="/js/core/locale.js?v=20261203-language-complete2" defer></script><script src="/assets/website/locale-catalog.js?v=20261203-language-complete2" defer></script><script src="/assets/website/locale-dynamic.js?v=20261203-language-complete2" defer></script><script src="/assets/website/locale-ui.js?v=20261203-language-complete2" defer></script>$&');
+  content = content.replace(/<script src="\/assets\/website\/site\.js[^>]*>/, '<script src="/js/core/locale.js?v=20261203-language-complete2" defer></script><script src="/assets/website/locale-catalog.js?v=20261203-language-complete3" defer></script><script src="/assets/website/locale-dynamic.js?v=20261203-language-complete2" defer></script><script src="/assets/website/locale-ui.js?v=20261203-language-complete2" defer></script>$&');
   if (["/voorwaarden/", "/privacy/", "/verwerkersovereenkomst/", "/gegevens-en-overstappen/"].includes(page.path)) {
     const notice = 'De juridische documenten zijn in het Nederlands opgesteld. De Nederlandse tekst en de vermelde documentversie blijven van toepassing.';
     content = content.replace(/(<main\b[^>]*>)/, '$1<div class="container legal-language-notice" role="note" data-cws-i18n="' + html(notice) + '">' + html(notice) + '</div>');
@@ -110,7 +110,7 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-language-complete2");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-language-complete3");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   const target = path.join(out, page.file);
   await mkdir(path.dirname(target), { recursive:true });
