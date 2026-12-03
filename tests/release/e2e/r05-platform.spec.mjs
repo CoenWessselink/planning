@@ -246,7 +246,7 @@ test('R05 mobile company with only Projecten saves normally, denies Gantt and re
     const loadedBeforeRemoval = moduleRequests.length;
     await setModules([]);
     await page.reload();
-    await expect(page).toHaveURL(/\/beheer\/\?tab=overzicht$/);
+    await expect(page).toHaveURL(new URL('/beheer/?tab=overzicht&lang=nl', baseURL).href);
     await expect(page.locator('#companyLabel')).toHaveText(company.name);
     await expect(page.getByRole('heading', { name: `Welkom bij ${company.name}`, exact: true })).toBeVisible();
     await expect(page.locator('#appFrame')).toHaveCount(0);

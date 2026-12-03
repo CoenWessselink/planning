@@ -40,7 +40,10 @@ test('Demo request validates identity and privacy before giving access to sector
   await submit.click();await expect(page.locator('[name=acceptPrivacy]')).toBeFocused();expect(posts).toHaveLength(0);
   await page.locator('[name=email]').fill('geen-email');await submit.click();await expect(page.locator('[name=email]')).toBeFocused();
   await page.locator('[name=email]').fill('demo@example.test');await page.locator('[name=acceptPrivacy]').check();
-  await expect(page.locator('select')).toHaveCount(0);
+  // Language is available before access; sector selection is not part of this form.
+  await expect(page.locator('[data-cws-language]')).toHaveValue('nl');
+  await expect(page.locator('select:not([data-cws-language])')).toHaveCount(0);
+  await expect(page.locator('#demo-request-form select')).toHaveCount(0);
   await expect(page.locator('[data-demo-sector]')).toHaveCount(0);
   await submit.click();
   await expect(page).toHaveURL(baseURL+'/start/#'+grant);
