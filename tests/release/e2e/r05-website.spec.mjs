@@ -47,6 +47,8 @@ test('R05 desktop visitor can move 40 hours, see both capacity consequences and 
   await page.setViewportSize({width:1440,height:1000});
   await page.goto('/website/');
   await expect(page.getByRole('heading',{level:1})).toHaveText('Projectplanning. Grip op capaciteit.',{useInnerText:true});
+  await expect(page.locator('main > section').nth(1)).toHaveClass(/home-video-section/);
+  await expect(page.locator('.hero-copy .purchase-actions a')).toHaveText(['Direct bestellen','Bekijk video · 30 sec','Demo aanvragen']);
   const hero = page.getByRole('img',{name:'Bouwkraan boven een gebouw in aanbouw',exact:true});
   await expect.poll(() => hero.evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
   await noHorizontalOverflow(page);
@@ -106,7 +108,7 @@ for (const width of [360,390]) {
     await page.getByRole('searchbox',{name:'Zoek een module',exact:true}).fill('onvindbaar-voorbeeld');
     await expect(page.getByText('Geen module gevonden.',{exact:false})).toBeVisible();
     await page.goto('/website/');
-    await page.getByRole('link',{name:'Bekijk video · 40 sec',exact:true}).first().click();
+    await page.getByRole('link',{name:'Bekijk video · 30 sec',exact:true}).first().click();
     await expect(page).toHaveURL(/\/demo\/#video$/);
     await expect(page.getByRole('heading',{level:1})).toHaveText('Van eerste klik naar overzicht.',{useInnerText:true});
     await noHorizontalOverflow(page);
@@ -145,23 +147,29 @@ for (const width of [360,390]) {
   });
 }
 
-test('R05 video is a real 40-second local asset with controls, Dutch captions and working chapter navigation', async ({page,request}) => {
+test('R05 video is a real 30-second local asset with controls, Dutch captions and working chapter navigation', async ({page,request}) => {
   await page.goto('/demo/');
+  await expect(page.locator('main > section').nth(1)).toHaveAttribute('id','video');
   const video = page.locator('video');
   await expect(video).toHaveAttribute('controls','');
   await expect(video).toHaveAttribute('aria-label','CWS Planning productintroductie met geluid');
   await expect(video).not.toHaveAttribute('autoplay','');
-  await expect(video).toHaveAttribute('poster',/product-demo-poster\.webp\?v=20261203-media$/);
-  await expect(page.getByText('De video combineert sfeerbeelden uit de bouw met de CWS-demo en fictieve voorbeeldgegevens.',{exact:false})).toBeVisible();
+  await expect(video).toHaveAttribute('poster',/product-demo-poster\.webp\?v=20261203-video-pace$/);
+  await expect(page.getByText('Bekijk de planning in actie met fictieve voorbeeldgegevens. Probeer daarna zelf de demo voor uw branche.',{exact:true})).toBeVisible();
   await expect.poll(() => video.evaluate(element=>element.readyState>=1&&Number.isFinite(element.duration))).toBe(true);
-  expect(await video.evaluate(element=>element.duration)).toBeCloseTo(40,0);
+  expect(await video.evaluate(element=>element.duration)).toBeCloseTo(30,0);
+  expect(await video.evaluate(element=>element.playbackRate)).toBe(1);
   const bounds = await video.boundingBox();
   expect(bounds.width / bounds.height).toBeCloseTo(16 / 9, 1);
   const track = video.locator('track[kind="captions"][srclang="nl"]');
   await expect(track).toHaveCount(1);
   const vtt = await request.get(await track.getAttribute('src'));
   expect(vtt.ok()).toBe(true);
-  expect(await vtt.text()).toMatch(/^WEBVTT[\s\S]+-->/);
+  const captions = await vtt.text();
+  expect(captions).toMatch(/^WEBVTT[\s\S]+-->/);
+  expect(captions).toContain('00:00:25.000 --> 00:00:30.000');
+  await expect(page.locator('[data-seek]')).toHaveCount(6);
+  expect(await page.locator('[data-seek]').evaluateAll(chapters=>chapters.map(chapter=>Number(chapter.dataset.seek)))).toEqual([0,3,7,13,18,25]);
   const videoSource = await video.locator('source').getAttribute('src');
   const range = await request.get(videoSource,{headers:{Range:'bytes=0-63'}});
   expect(range.status()).toBe(206);
@@ -171,14 +179,14 @@ test('R05 video is a real 40-second local asset with controls, Dutch captions an
   expect(await video.evaluate(element=>element.paused)).toBe(true);
   await page.getByRole('button',{name:'CWS Planning-video afspelen met geluid',exact:true}).click();
   await expect.poll(() => video.evaluate(element=>!element.paused&&element.currentTime>0)).toBe(true);
-  expect(await video.evaluate(element=>({muted:element.muted,volume:element.volume}))).toEqual({muted:false,volume:0.7});
+  expect(await video.evaluate(element=>({muted:element.muted,volume:element.volume}))).toEqual({muted:false,volume:0.9});
   await page.getByRole('button',{name:'CWS Planning-video pauzeren',exact:true}).click();
   expect(await video.evaluate(element=>element.paused)).toBe(true);
-  await page.getByRole('button',{name:'0:27 Capaciteit',exact:true}).click();
-  await expect.poll(() => video.evaluate(element=>element.currentTime>=27&&element.currentTime<34)).toBe(true);
+  await page.getByRole('button',{name:'0:18 Stuur op capaciteit.',exact:true}).click();
+  await expect.poll(() => video.evaluate(element=>element.currentTime>=18&&element.currentTime<25)).toBe(true);
   expect(await video.evaluate(element=>element.error?.code||null)).toBeNull();
   await page.getByText('Lees de uitleg uit de video',{exact:true}).click();
-  await expect(page.getByText('De branchefoto’s zijn stockfotografie. De programmaschermen tonen fictieve demogegevens, geen klantomgeving.',{exact:true})).toBeVisible();
+  await expect(page.getByText('De programmaschermen tonen fictieve demogegevens, geen klantomgeving.',{exact:true})).toBeVisible();
 });
 
 test('R05 contact validation prevents empty/invalid submissions and confirms only an enquiry saved in D1', async ({page,request}) => {

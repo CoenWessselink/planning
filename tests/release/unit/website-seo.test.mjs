@@ -10,12 +10,12 @@ const ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 const ORIGIN = 'https://www.cws-planning.com';
 const decode = value => String(value).replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
 const visibleText = source => decode(source.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,'').replace(/<!--.*?-->/gs,'').replace(/<[^>]+>/g,' ')).replace(/\s+/g,' ').trim();
-async function generated(t) {
+async function generated(t, {videoUploadDate = ''} = {}) {
   const temporary = await mkdtemp(path.join(os.tmpdir(),'cws-search-audit-'));
   t.after(() => rm(temporary,{recursive:true,force:true}));
   await cp(path.join(ROOT,'website'),path.join(temporary,'website'),{recursive:true,filter:source => !path.relative(path.join(ROOT,'website'),source).split(path.sep).includes('public')});
   await cp(path.join(ROOT,'assets/website'),path.join(temporary,'assets/website'),{recursive:true,filter:source => !source.includes('photos') && (!path.extname(source) || /^locale-(?:catalog|dynamic)\.js$/.test(path.basename(source)))});
-  const run = spawnSync(process.execPath,[path.join(temporary,'website/generate.mjs')],{cwd:temporary,encoding:'utf8',env:{...process.env,CWS_PUBLIC_ORIGIN:ORIGIN,CWS_APP_ORIGIN:'https://app.cws-planning.com',CWS_PUBLIC_INDEXING:'true',CWS_VIDEO_UPLOAD_DATE:''}});
+  const run = spawnSync(process.execPath,[path.join(temporary,'website/generate.mjs')],{cwd:temporary,encoding:'utf8',env:{...process.env,CWS_PUBLIC_ORIGIN:ORIGIN,CWS_APP_ORIGIN:'https://app.cws-planning.com',CWS_PUBLIC_INDEXING:'true',CWS_VIDEO_UPLOAD_DATE:videoUploadDate}});
   assert.equal(run.status,0,run.stderr||run.stdout);
   const pages = JSON.parse(await readFile(path.join(temporary,'website/pages.json'),'utf8'));
   return {pages, directory:path.join(temporary,'website/public')};
@@ -46,6 +46,25 @@ test('all public search pages have distinct titles, consistent metadata and fact
     assert.equal(webpage.publisher['@id'],organization['@id']);
     assert.ok(!graph.some(entity=>entity.aggregateRating||entity.review),'No invented ratings');
     assert.ok(!graph.some(entity=>entity['@type']==='VideoObject'),'No fabricated video publication date');
+  }
+});
+
+test('published video metadata matches the 30-second edit and its versioned media', async t => {
+  const videoUploadDate = '2026-12-03T20:00:00Z';
+  const {directory} = await generated(t, {videoUploadDate});
+  for (const prefix of ['', 'de/', 'en/']) {
+    const source = await readFile(path.join(directory,prefix,'demo/index.html'),'utf8');
+    const graph = JSON.parse(source.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
+    const video = graph.find(entity=>entity['@type']==='VideoObject');
+    assert.equal(video.duration,'PT30S');
+    assert.equal(video.name,'CWS Planning in 30 seconden');
+    assert.equal(video.uploadDate,videoUploadDate);
+    assert.equal(video.inLanguage,'nl-NL','The film itself has Dutch on-screen text and captions');
+    assert.equal(video.contentUrl,ORIGIN+'/assets/website/product-demo.mp4?v=20261203-video-pace');
+    assert.equal(video.thumbnailUrl,ORIGIN+'/assets/website/product-demo-poster.webp?v=20261203-video-pace');
+    const config = JSON.parse(source.match(/<script type="application\/json" id="cws-public-config">([^<]+)<\/script>/)[1]);
+    assert.equal(config.videoDuration,30);
+    assert.deepEqual([...source.matchAll(/data-seek="([^"]+)"/g)].map(match=>Number(match[1])),[0,3,7,13,18,25]);
   }
 });
 
@@ -127,7 +146,7 @@ test('all eleven branch pages are discoverable and their previews describe the a
 test('locale-ready branch pages keep fixture names intact and load one interface asset version', async t => {
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
-  const version = '20261203-com-seo';
+  const version = '20261203-video-pace';
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {

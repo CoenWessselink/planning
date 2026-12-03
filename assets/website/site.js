@@ -448,7 +448,7 @@
     videoSound.addEventListener("click",async()=>{
       const feedback=$("[data-video-feedback]");if(feedback)feedback.hidden=true;
       if(!productVideo.paused){productVideo.pause();return;}
-      productVideo.muted=false;productVideo.volume=0.7;
+      productVideo.muted=false;productVideo.volume=0.9;
       try{await productVideo.play();}catch(_){if(feedback){feedback.hidden=false;CWSUI.setText(feedback, () => _t("Gebruik de afspeelknop in de video. Controleer het volume van uw apparaat als u geen geluid hoort."));}productVideo.focus();}
     });
     ["play","pause","ended"].forEach(event=>productVideo.addEventListener(event,syncVideoButton));

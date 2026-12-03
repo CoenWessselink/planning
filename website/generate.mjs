@@ -7,6 +7,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(root, "public");
 const pages = JSON.parse(await readFile(path.join(root, "pages.json"), "utf8"));
 const branches = JSON.parse(await readFile(path.join(root, "branches.json"), "utf8"));
+const video = JSON.parse(await readFile(path.join(root, "product-video.json"), "utf8"));
 const providerFooter = await readFile(path.join(root, "partials", "provider-footer.html"), "utf8");
 function origin(value) {
   if (!value) return "";
@@ -24,7 +25,7 @@ const configuredVideoDate = String(process.env.CWS_VIDEO_UPLOAD_DATE || "").trim
 if (configuredVideoDate && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(configuredVideoDate) || !Number.isFinite(Date.parse(configuredVideoDate)))) throw new Error("CWS_VIDEO_UPLOAD_DATE must be the actual publication timestamp in ISO 8601 format.");
 const publicPaths = new Set(pages.filter(page => !page.private).map(page => page.path));
 const translate = await loadWebsiteTranslations();
-const config = { localizedRoutes:[...publicPaths], publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: 40, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
+const config = { localizedRoutes:[...publicPaths], publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: video.duration, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
 const html = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const safeJSON = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 const cartIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h2l2.4 12h11.2l2-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>';
@@ -132,7 +133,7 @@ for (const page of pages) {
     if (crumbs.length) graph.push({"@type":"BreadcrumbList","@id":canonical + "#breadcrumb",itemListElement:crumbs.map((crumb, index) => ({"@type":"ListItem",position:index + 1,name:translate(crumb.label,language),item:publicOrigin + localizedPath(crumb.path,language)}))});
     // Do not fabricate a publication date or ratings to obtain video/app rich
     // results. Video markup is emitted only with a real supplied upload date.
-    if (page.path === "/demo/" && configuredVideoDate) graph.push({"@type":"VideoObject",name:"CWS Planning in 40 seconden",description:"Korte productintroductie met geluid, branchefotografie en de CWS-demo met fictieve voorbeeldgegevens. Projecten, taken, afhankelijkheden en capaciteit.",thumbnailUrl:publicOrigin + "/assets/website/product-demo-poster.webp?v=20261203-media",contentUrl:publicOrigin + "/assets/website/product-demo.mp4?v=20261203-media",uploadDate:configuredVideoDate,duration:"PT40S",inLanguage:"nl-NL",isFamilyFriendly:true});
+    if (page.path === "/demo/" && configuredVideoDate) graph.push({"@type":"VideoObject",name:"CWS Planning in " + video.duration + " seconden",description:"Korte productintroductie met geluid en fictieve demogegevens. Projecten, taken, afhankelijkheden en capaciteit.",thumbnailUrl:publicOrigin + "/assets/website/product-demo-poster.webp?v=" + video.cacheVersion,contentUrl:publicOrigin + "/assets/website/product-demo.mp4?v=" + video.cacheVersion,uploadDate:configuredVideoDate,duration:"PT" + video.duration + "S",inLanguage:video.language,isFamilyFriendly:true});
     meta.push('<script type="application/ld+json">' + safeJSON({"@context":"https://schema.org","@graph":graph}) + "</script>");
   }
   if ((content.match(/<!--CWS_META-->/g) || []).length !== 1 || (content.match(/<!--CWS_CONFIG-->/g) || []).length !== 1) throw new Error("Metadata/config anchor missing or duplicated: " + page.file);
@@ -147,8 +148,8 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-com-seo");
-  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261203-com-seo");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-video-pace");
+  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261203-video-pace");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   if (!page.private) {
     content = translateAuthoredHTML(content,language,translate);

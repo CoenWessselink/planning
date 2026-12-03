@@ -1,0 +1,43 @@
+{
+  "duration": 30,
+  "cacheVersion": "20261203-video-pace",
+  "language": "nl-NL",
+  "scenes": [
+    {
+      "start": 0,
+      "end": 3,
+      "title": "Uw planning. Direct in beeld.",
+      "subtitle": "Projecten, taken en capaciteit op één plek."
+    },
+    {
+      "start": 3,
+      "end": 7,
+      "title": "Open uw project.",
+      "subtitle": "Van projectenoverzicht naar de juiste planning."
+    },
+    {
+      "start": 7,
+      "end": 13,
+      "title": "Plan taken en fasen.",
+      "subtitle": "Zet het werk helder op één tijdlijn."
+    },
+    {
+      "start": 13,
+      "end": 18,
+      "title": "Verschuif met samenhang.",
+      "subtitle": "Verschuif een taak en herbereken de planning."
+    },
+    {
+      "start": 18,
+      "end": 25,
+      "title": "Stuur op capaciteit.",
+      "subtitle": "Capaciteit, benodigd en verschil direct in beeld."
+    },
+    {
+      "start": 25,
+      "end": 30,
+      "title": "Kies uw demo.",
+      "subtitle": "Ontdek de planning voor uw branche."
+    }
+  ]
+}
