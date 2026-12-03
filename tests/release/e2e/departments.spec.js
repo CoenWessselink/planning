@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { DEFAULT_STATE_JSON } from "../../../functions/api/_shared.js";
 
-const HEADERS = { "X-CWS-Local-User-Email": "local-admin@cws.test", Origin: "http://127.0.0.1:8788" };
+const HEADERS = { "X-CWS-Local-User-Email": "local-admin@cws.test" };
 const PROJECT = "department-project";
 const NOTE = "Niet verliezen: montageuren bron";
 
@@ -13,7 +13,7 @@ async function serverState(request) {
   return { version: Number(response.headers()["x-cws-version"]), state: await response.json() };
 }
 
-async function seedPlanning(request) {
+async function seedPlanning(request, baseURL) {
   const before = await serverState(request);
   const state = JSON.parse(DEFAULT_STATE_JSON);
   state.settings.tables.departments = [
@@ -50,7 +50,7 @@ async function seedPlanning(request) {
   state.resources.byId["department-resource"] = { id: "department-resource", name: "Monteur test", dept: "Montage", daily: 8 };
   state.settings.tables.employees = [{ id: "department-employee", name: "Monteur test", dept: "Montage", active: true, ma: 8, di: 8 }];
   const response = await request.put("/api/state", {
-    headers: { ...HEADERS, "X-CWS-Destructive-Intent": "import", "X-CWS-Destructive-Confirm": String(before.version) },
+    headers: { ...HEADERS, Origin: new URL(baseURL).origin, "X-CWS-Destructive-Intent": "import", "X-CWS-Destructive-Confirm": String(before.version) },
     data: { baseVersion: before.version, state }
   });
   expect(response.ok()).toBe(true);
@@ -123,7 +123,7 @@ function retainedPlanning(state) {
   };
 }
 
-test.beforeEach(async ({ request }) => { await seedPlanning(request); });
+test.beforeEach(async ({ request, baseURL }) => { await seedPlanning(request, baseURL); });
 
 test("nieuwe afdeling via Instellingen wordt actief en blijft na opslaan en reload beschikbaar", async ({ page, request }) => {
   await openPlanning(page);
