@@ -8,7 +8,7 @@
     return;
   }
   const nativeFetch=window.fetch.bind(window),fixtureSource=window.CWSDemoFixtures;
-  const website=new URL(config.websiteUrl||"https://cws-planning.pages.dev/");
+  const website=new URL(config.websiteUrl||"https://www.cws-planning.nl/");
   const signup=new URL(config.signupUrl||"/aanmelden/",website);
   const requestUrl=new URL("/demo/aanvragen/",website);
   const allowedApi=new Map([["/api/demo/session","GET"],["/api/demo/sector","POST"]]);

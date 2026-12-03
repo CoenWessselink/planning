@@ -29,6 +29,7 @@ test('release CLI requires one explicit environment and refuses bypass/config/un
   assert.equal(WRANGLER_VERSION, '4.120.0');
   assert.equal(ENVIRONMENTS.preview.branch, 'r05-staging');
   assert.notEqual(ENVIRONMENTS.preview.databaseId, ENVIRONMENTS.production.databaseId);
+  assert.notEqual(ENVIRONMENTS.preview.accessAudience, ENVIRONMENTS.production.accessAudience);
 });
 
 test('both actual Wrangler configurations pin distinct projects, Access and both D1 environments', async () => {
@@ -38,6 +39,8 @@ test('both actual Wrangler configurations pin distinct projects, Access and both
   assert.throws(() => validateConfig(app, 'website'));
   for (const changed of [
     app.replaceAll(ENVIRONMENTS.preview.databaseId, ENVIRONMENTS.production.databaseId),
+    app.replaceAll(ENVIRONMENTS.preview.accessAudience, ENVIRONMENTS.production.accessAudience),
+    app.replaceAll(ENVIRONMENTS.production.accessAudience, ENVIRONMENTS.preview.accessAudience),
     app.replace('CWS_ACCESS_AUTO_DISCOVERY = "false"', 'CWS_ACCESS_AUTO_DISCOVERY = "true"'),
     app.replace('name = "planning"', 'name = "other-project"'),
     app.replace('pages_build_output_dir = "dist"', 'pages_build_output_dir = "."'),

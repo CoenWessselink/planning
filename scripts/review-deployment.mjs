@@ -14,6 +14,7 @@ const TRUSTED_HOSTS = Object.freeze({
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.nl'] },
 });
 const SITE_JS_URL = '/assets/website/site.js?v=20261203-login';
+const SITE_CSS_URL = '/assets/website/site.css?v=20261203-commercial';
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
   'workflow_3d-640.webp', 'workflow_3d-960.webp',
@@ -89,6 +90,14 @@ export function reviewAuthMethods(data, { production, appOrigin, expectedPath })
     assert.ok(typeof method.label === 'string' && method.label.length > 0 && method.label.length <= 64 && !/[<>\u0000-\u001f]/.test(method.label));
   }
   return { safeDestination: true, methods: data.methods.map(method => method.type) };
+}
+
+export function reviewPageAssets(content) {
+  const links = [...content.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]));
+  assert.ok(links.some(link => link.href === SITE_CSS_URL), 'Actuele CSS-verwijzing ontbreekt.');
+  const scripts = [...content.matchAll(/<script\b[^>]*>/gi)].map(match => attributes(match[0]));
+  assert.ok(scripts.some(script => script.src === SITE_JS_URL), 'Actuele JS-verwijzing ontbreekt.');
+  return { css: SITE_CSS_URL, script: SITE_JS_URL };
 }
 
 function decodeEntities(value) {
@@ -217,9 +226,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     const links = [...response.text.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]));
     const canonicals = links.filter(link => link.rel?.toLowerCase().split(/\s+/).includes('canonical'));
     assert.deepEqual(canonicals.map(link => link.href), page.private ? [] : [publicOrigin + page.path], 'Canonical wijkt af van de generatorregels.');
-    assert.ok(links.some(link => link.href === '/assets/website/site.css?v=20261203-login'), 'R06 CSS-verwijzing ontbreekt.');
-    const scripts = [...response.text.matchAll(/<script\b[^>]*>/gi)].map(match => attributes(match[0]));
-    assert.ok(scripts.some(script => script.src === SITE_JS_URL), 'R06 JS-verwijzing ontbreekt.');
+    reviewPageAssets(response.text);
     const config = pageConfig(response.text);
     assert.equal(config.publicOrigin, publicOrigin); assert.equal(config.appOrigin, appOrigin);
     assert.equal(config.demoOrigin, defaults.demoOrigin);
@@ -243,7 +250,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     return { status: response.status, entries: locations.length };
   });
   for (const [file, assetUrl, type, tokens] of [
-    ['site.css', '/assets/website/site.css?v=20261203-login', /^text\/css(?:;|$)/i, ['.login-methods', '.tour-stage', '.module-card']],
+    ['site.css', SITE_CSS_URL, /^text\/css(?:;|$)/i, ['.login-methods', '.tour-stage', '.module-card', '.footer-provider', '.terms-table']],
     ['site.js', SITE_JS_URL, /^(?:application|text)\/(?:java|ecma)script(?:;|$)/i, ['/api/auth-methods', 'resumeOrderId', 'data-module-filter']],
   ]) check('asset:' + file, assetUrl, async () => {
     const response = await request(new URL(assetUrl, website));

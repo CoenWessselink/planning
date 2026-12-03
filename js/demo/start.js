@@ -1,6 +1,6 @@
 (() => {
   const config=window.CWS_DEMO_CONFIG||{};
-  const website=new URL(config.websiteUrl||"https://cws-planning.pages.dev/");
+  const website=new URL(config.websiteUrl||"https://www.cws-planning.nl/");
   const requestUrl=new URL("/demo/aanvragen/",website);
   document.querySelectorAll("[data-demo-website]").forEach(link=>link.href=website.href);
   document.querySelectorAll("[data-demo-request]").forEach(link=>link.href=requestUrl.href);

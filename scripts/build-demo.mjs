@@ -20,7 +20,7 @@ async function walk(directory, relative = '') {
   return result;
 }
 
-export async function buildDemo({root = ROOT, output = path.join(root, 'dist-demo'), publicOrigin = process.env.CWS_PUBLIC_ORIGIN || process.env.CWS_PUBLIC_URL || 'https://cws-planning.pages.dev'} = {}) {
+export async function buildDemo({root = ROOT, output = path.join(root, 'dist-demo'), publicOrigin = process.env.CWS_PUBLIC_ORIGIN || process.env.CWS_PUBLIC_URL || 'https://www.cws-planning.nl'} = {}) {
   const website = origin(publicOrigin);
   await rm(output, {recursive: true, force: true});
   await mkdir(output, {recursive: true});

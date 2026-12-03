@@ -8,7 +8,7 @@ pages_build_output_dir = "dist"
 mode = "off"
 
 [vars]
-CWS_PUBLIC_URL = "https://cws-planning.pages.dev"
+CWS_PUBLIC_URL = "https://www.cws-planning.nl"
 CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
 
 [[d1_databases]]
@@ -18,7 +18,7 @@ database_id = "d469cbc7-4643-4933-9d7a-0a2dfde577e4"
 migrations_dir = "demo/migrations"
 
 [env.production.vars]
-CWS_PUBLIC_URL = "https://cws-planning.pages.dev"
+CWS_PUBLIC_URL = "https://www.cws-planning.nl"
 CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
 
 [[env.production.d1_databases]]

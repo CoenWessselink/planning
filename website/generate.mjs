@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(root, "public");
 const pages = JSON.parse(await readFile(path.join(root, "pages.json"), "utf8"));
+const providerFooter = await readFile(path.join(root, "partials", "provider-footer.html"), "utf8");
 function origin(value) {
   if (!value) return "";
   const parsed = new URL(value);
@@ -49,6 +50,9 @@ for (const page of pages) {
   content = content.replace("<!--CWS_META-->", meta.join("\n"));
   content = content.replace("<!--CWS_CONFIG-->", '<script type="application/json" id="cws-public-config">' + safeJSON(config) + "</script>");
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
+  if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
+  content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-commercial");
   const target = path.join(out, page.file);
   await mkdir(path.dirname(target), { recursive:true });
   await writeFile(target, content, "utf8");

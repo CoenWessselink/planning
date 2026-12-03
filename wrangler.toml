@@ -15,8 +15,8 @@ CWS_ACCESS_LOGIN_METHODS = "[{\"type\":\"onetimepin\",\"enabled\":true},{\"type\
 CWS_PLATFORM_ADMIN_EMAILS = "coen.wesselink@taschestaalbouw.nl"
 CWS_BOOTSTRAP_ADMIN_EMAIL = "coen.wesselink@taschestaalbouw.nl"
 CWS_SIGNUP_ENABLED = "true"
-CWS_APP_URL = "https://planning-cop.pages.dev"
-CWS_PUBLIC_URL = "https://cws-planning.pages.dev"
+CWS_APP_URL = "https://app.cws-planning.nl"
+CWS_PUBLIC_URL = "https://www.cws-planning.nl"
 CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
 
 [[d1_databases]]
@@ -33,8 +33,8 @@ CWS_ACCESS_LOGIN_METHODS = "[{\"type\":\"onetimepin\",\"enabled\":true},{\"type\
 CWS_PLATFORM_ADMIN_EMAILS = "coen.wesselink@taschestaalbouw.nl"
 CWS_BOOTSTRAP_ADMIN_EMAIL = "coen.wesselink@taschestaalbouw.nl"
 CWS_SIGNUP_ENABLED = "true"
-CWS_APP_URL = "https://planning-cop.pages.dev"
-CWS_PUBLIC_URL = "https://cws-planning.pages.dev"
+CWS_APP_URL = "https://app.cws-planning.nl"
+CWS_PUBLIC_URL = "https://www.cws-planning.nl"
 CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
 
 [[env.production.d1_databases]]
@@ -45,7 +45,7 @@ migrations_dir = "migrations"
 
 [env.preview.vars]
 ACCESS_TEAM_DOMAIN = "https://dry-queen-2690.cloudflareaccess.com"
-ACCESS_AUD = "c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7"
+ACCESS_AUD = "ccbd49b3c205d513542db9f56dded714640ba7252dd120ff60fe42614e645f39"
 CWS_ACCESS_AUTO_DISCOVERY = "false"
 CWS_ACCESS_LOGIN_METHODS = "[]"
 CWS_PLATFORM_ADMIN_EMAILS = "coen.wesselink@taschestaalbouw.nl"

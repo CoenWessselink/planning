@@ -17,9 +17,11 @@ export const TARGETS = Object.freeze({
 });
 export const ENVIRONMENTS = Object.freeze({
   production: { branch: 'main', databaseName: 'cws-planning-intern', databaseId: '731abdc6-5a69-44e8-a35e-12b543367a98',
-    appOrigin: 'https://planning-cop.pages.dev', publicOrigin: 'https://cws-planning.pages.dev',
+    accessAudience: 'c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7',
+    appOrigin: 'https://app.cws-planning.nl', publicOrigin: 'https://www.cws-planning.nl',
     demoOrigin: 'https://cws-planning-demo.pages.dev', demoDatabaseName: 'cws-planning-demo-access', demoDatabaseId: 'd469cbc7-4643-4933-9d7a-0a2dfde577e4' },
   preview: { branch: 'r05-staging', databaseName: 'cws-planning-staging', databaseId: '9767a572-3d06-4d1e-aea1-c0291166f025',
+    accessAudience: 'ccbd49b3c205d513542db9f56dded714640ba7252dd120ff60fe42614e645f39',
     appOrigin: 'https://r05-staging.planning-cop.pages.dev', publicOrigin: 'https://r05-staging.cws-planning.pages.dev',
     demoOrigin: 'https://r05-staging.cws-planning-demo.pages.dev', demoDatabaseName: 'cws-planning-demo-access-staging', demoDatabaseId: 'a602165e-3dda-4230-9158-9d13897df0fc' },
 });
@@ -149,7 +151,7 @@ export function parseReleaseToml(text) {
 
 const varsFor = environment => ({
   ACCESS_TEAM_DOMAIN: 'https://dry-queen-2690.cloudflareaccess.com',
-  ACCESS_AUD: 'c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7',
+  ACCESS_AUD: ENVIRONMENTS[environment].accessAudience,
   CWS_ACCESS_AUTO_DISCOVERY: 'false', CWS_PLATFORM_ADMIN_EMAILS: 'coen.wesselink@taschestaalbouw.nl',
   CWS_ACCESS_LOGIN_METHODS: environment==='production' ? '[{"type":"onetimepin","enabled":true},{"type":"passkeys","enabled":true},{"type":"google","enabled":true}]' : '[]',
   CWS_BOOTSTRAP_ADMIN_EMAIL: 'coen.wesselink@taschestaalbouw.nl', CWS_SIGNUP_ENABLED: 'true',
