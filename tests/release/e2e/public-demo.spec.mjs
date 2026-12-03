@@ -138,8 +138,8 @@ test('each added branch opens its own projects, phases and relevant tour',async(
     ['interieurbouwer','IB','Balie en maatwerkkasten','Inmeten en tekenwerk uitwerken'],
     ['prefab','PF','Prefab dakdelen uitbreiding','Elementen per bouwdeel produceren'],
     ['dak-gevel','DG','Dakrenovatie werkplaats','Dakvlakken monteren en afwerken'],
-    ['infra','GW','Riolering bedrijventerrein','Riolering per werkvak aanbrengen'],
-    ['engineering','EN','Tekenwerk installatieframe','Tekenwerk uitwerken'],
+    ['infra','GW','Riolering bedrijventerrein','Grondwerk per werkvak uitvoeren'],
+    ['engineering','EN','Tekenwerk installatieframe','Uitgangspunten verzamelen en afstemmen'],
     ['onderhoud','OH','Onderhoud bedrijfspand West','Werkzaamheden per ruimte uitvoeren']
   ];
   try{
