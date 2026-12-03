@@ -94,10 +94,14 @@ test('verification evidence is tied to exact source, commit and immutable log by
   await assert.rejects(loadVerification(filename, commit, source), /niet geslaagd/);
 });
 
-test('public routing requires six exact APIs including demo request and exact video path without any wildcard', async t => {
+test('public routing requires six exact APIs, the exact video path and bounded marketing document groups', async t => {
   const root = await temporary(t); await mkdir(path.join(root, 'dist'));
   const filename = path.join(root, 'dist/_routes.json');
-  assert.deepEqual(PUBLIC_ROUTES.filter(route => !route.startsWith('/api/')), ['/assets/website/product-demo.mp4']);
+  assert.deepEqual(PUBLIC_ROUTES.filter(route => route.startsWith('/assets/')), ['/assets/website/product-demo.mp4']);
+  assert.ok(PUBLIC_ROUTES.includes('/de/*') && PUBLIC_ROUTES.includes('/en/*'));
+  assert.ok(PUBLIC_ROUTES.includes('/functies/*') && PUBLIC_ROUTES.includes('/voor-wie/*'));
+  assert.ok(!PUBLIC_ROUTES.includes('/*') && !PUBLIC_ROUTES.includes('/api/*'));
+  assert.ok(PUBLIC_ROUTES.length <= 100, 'Cloudflare Pages routes stay within the documented 100-rule limit');
   assert.equal(PUBLIC_ROUTES.filter(route => route.startsWith('/api/')).length, 6);
   assert.ok(PUBLIC_ROUTES.includes('/api/demo/request'));
   assert.ok(PUBLIC_ROUTES.includes('/api/auth-methods'));
@@ -106,6 +110,8 @@ test('public routing requires six exact APIs including demo request and exact vi
   for (const routes of [
     { version: 1, include: ['/*'], exclude: [] },
     { version: 1, include: [...PUBLIC_ROUTES, '/api/platform'], exclude: [] },
+    { version: 1, include: [...PUBLIC_ROUTES, '/api/*'], exclude: [] },
+    { version: 1, include: [...PUBLIC_ROUTES, '/beheer/*'], exclude: [] },
     { version: 1, include: PUBLIC_ROUTES.filter(route => route !== '/assets/website/product-demo.mp4'), exclude: [] },
     { version: 1, include: PUBLIC_ROUTES.map(route => route === '/assets/website/product-demo.mp4' ? '/assets/website/*' : route), exclude: [] },
     { version: 1, include: PUBLIC_ROUTES, exclude: ['/api/billing/webhook'] },

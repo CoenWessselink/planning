@@ -583,7 +583,7 @@
   // signed grant still comes exclusively from the validated server response.
   const demoChoices = Array.isArray(config.demoSectors) ? config.demoSectors : [];
   const demoQuery = new URLSearchParams(location.search);
-  const branchPath = /^\/voor-wie\/([a-z0-9-]+)\/$/.exec(location.pathname)?.[1];
+  const branchPath = /^\/voor-wie\/([a-z0-9-]+)\/$/.exec(location.pathname.replace(/^\/(?:de|en)(?=\/)/,""))?.[1];
   const requestedDemo = demoChoices.find(choice => typeof choice?.id === "string" && choice.id === (demoQuery.get("sector") || branchPath));
   const requestedDemoLanguage = ["nl", "en", "de"].includes(demoQuery.get("lang")) ? demoQuery.get("lang") : "";
   function withDemoSelection(value) {

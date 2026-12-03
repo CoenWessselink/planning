@@ -9,7 +9,7 @@
   }
   const nativeFetch=window.fetch.bind(window),fixtureSource=window.CWSDemoFixtures;
   const L=window.CWSLocale,D=window.CWSDemoLocale,_t=(source,values)=>L.t(source,values);
-  const website=new URL(config.websiteUrl||"https://www.cws-planning.nl/");
+  const website=new URL(config.websiteUrl||"https://www.cws-planning.com/");
   const signup=new URL(config.signupUrl||"/aanmelden/",website);
   const requestUrl=new URL("/demo/aanvragen/",website);
   const allowedApi=new Map([["/api/demo/session","GET"],["/api/demo/sector","POST"]]);

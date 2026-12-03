@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {cp,mkdtemp,readFile,rm} from 'node:fs/promises';
+import {cp,mkdtemp,readFile,rm,stat} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,13 +7,15 @@ import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
-const ORIGIN = 'https://www.cws-planning.nl';
+const ORIGIN = 'https://www.cws-planning.com';
 const decode = value => String(value).replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+const visibleText = source => decode(source.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,'').replace(/<!--.*?-->/gs,'').replace(/<[^>]+>/g,' ')).replace(/\s+/g,' ').trim();
 async function generated(t) {
   const temporary = await mkdtemp(path.join(os.tmpdir(),'cws-search-audit-'));
   t.after(() => rm(temporary,{recursive:true,force:true}));
   await cp(path.join(ROOT,'website'),path.join(temporary,'website'),{recursive:true,filter:source => !path.relative(path.join(ROOT,'website'),source).split(path.sep).includes('public')});
-  const run = spawnSync(process.execPath,[path.join(temporary,'website/generate.mjs')],{cwd:temporary,encoding:'utf8',env:{...process.env,CWS_PUBLIC_ORIGIN:ORIGIN,CWS_APP_ORIGIN:'https://app.cws-planning.nl',CWS_PUBLIC_INDEXING:'true',CWS_VIDEO_UPLOAD_DATE:''}});
+  await cp(path.join(ROOT,'assets/website'),path.join(temporary,'assets/website'),{recursive:true,filter:source => !source.includes('photos') && (!path.extname(source) || /^locale-(?:catalog|dynamic)\.js$/.test(path.basename(source)))});
+  const run = spawnSync(process.execPath,[path.join(temporary,'website/generate.mjs')],{cwd:temporary,encoding:'utf8',env:{...process.env,CWS_PUBLIC_ORIGIN:ORIGIN,CWS_APP_ORIGIN:'https://app.cws-planning.com',CWS_PUBLIC_INDEXING:'true',CWS_VIDEO_UPLOAD_DATE:''}});
   assert.equal(run.status,0,run.stderr||run.stdout);
   const pages = JSON.parse(await readFile(path.join(temporary,'website/pages.json'),'utf8'));
   return {pages, directory:path.join(temporary,'website/public')};
@@ -125,7 +127,7 @@ test('all eleven branch pages are discoverable and their previews describe the a
 test('locale-ready branch pages keep fixture names intact and load one interface asset version', async t => {
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
-  const version = '20261203-visible-order';
+  const version = '20261203-com-seo';
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
@@ -146,5 +148,96 @@ test('locale-ready branch pages keep fixture names intact and load one interface
     const exercise = source.match(/<div class="branch-practice">([\s\S]*?)<\/div>/)?.[1];
     assert.ok(exercise?.includes('<strong translate="no">'+branch.projects[1]+'</strong>'));
     assert.match(exercise,/data-cws-i18n-node="[^>]*Open het voorbeeldproject/);
+  }
+});
+
+test('all public languages are complete static documents with self canonicals and reciprocal alternates', async t => {
+  const {pages,directory} = await generated(t);
+  const languages = ['nl','de','en'], publicPages = pages.filter(page=>!page.private);
+  const paths = new Set(publicPages.map(page=>page.path));
+  const titles = new Map(languages.map(language=>[language,new Set()]));
+  const descriptions = new Map(languages.map(language=>[language,new Set()]));
+  const expectedURLs = [];
+  for (const page of publicPages) {
+    const sourceNL = await readFile(path.join(directory,page.file),'utf8');
+    const dutchDescription = decode(sourceNL.match(/<meta name="description" content="([^"]+)">/)[1]);
+    for (const language of languages) {
+      const route = language==='nl'?page.path:'/'+language+page.path;
+      expectedURLs.push(ORIGIN+route);
+      const file = language==='nl'?page.file:language+'/'+page.file;
+      const source = await readFile(path.join(directory,file),'utf8');
+      assert.match(source,new RegExp('<html lang="'+language+'" data-cws-static-locale="'+language+'">'));
+      const title = decode(source.match(/<title\b[^>]*>([^<]+)<\/title>/)[1]);
+      const description = decode(source.match(/<meta name="description" content="([^"]+)">/)[1]);
+      assert.equal(titles.get(language).has(title),false,route+' has its own title');titles.get(language).add(title);
+      assert.equal(descriptions.get(language).has(description),false,route+' has its own description');descriptions.get(language).add(description);
+      if(language!=='nl')assert.notEqual(description,dutchDescription,route+' has a translated search description');
+      assert.equal(decode(source.match(/<link rel="canonical" href="([^"]+)">/)[1]),ORIGIN+route);
+      assert.equal(decode(source.match(/<meta property="og:url" content="([^"]+)">/)[1]),ORIGIN+route);
+      assert.equal(decode(source.match(/<meta property="og:title" content="([^"]+)">/)[1]),title);
+      const alternates=Object.fromEntries([...source.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(match=>[match[1],decode(match[2])]));
+      assert.deepEqual(alternates,{nl:ORIGIN+page.path,de:ORIGIN+'/de'+page.path,en:ORIGIN+'/en'+page.path,'x-default':ORIGIN+page.path});
+      const graph=JSON.parse(source.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
+      const webpage=graph.find(item=>['WebPage','ContactPage'].includes(item['@type']));
+      assert.equal(webpage.url,ORIGIN+route);assert.equal(webpage.name,title);assert.equal(webpage.description,description);
+      assert.equal(webpage.inLanguage,{nl:'nl-NL',de:'de-DE',en:'en-GB'}[language]);
+      const breadcrumb=graph.find(item=>item['@type']==='BreadcrumbList');
+      if(breadcrumb)assert.ok(breadcrumb.itemListElement.every(item=>new URL(item.item).pathname.startsWith(language==='nl'?'/':'/'+language+'/')));
+      const languageNavigation=source.match(/<nav class="footer-legal language-links"[^>]*>(.*?)<\/nav>/s)?.[1];
+      assert.ok(languageNavigation,'Crawlable language links are visible without JavaScript');
+      assert.equal([...languageNavigation.matchAll(/hreflang="/g)].length,3);
+      assert.equal([...source.matchAll(/<h1(?:\s|>)/g)].length,1);
+      // Check the actual static link targets, not a client-rendered DOM.
+      for (const match of source.matchAll(/<a\b([^>]*?)href="([^"]+)"([^>]*)>/g)) {
+        const href=decode(match[2]),target=new URL(href,ORIGIN+route);
+        if(target.origin!==ORIGIN)continue;
+        const basePath=target.pathname.replace(/^\/(?:de|en)(?=\/)/,'');
+        if(paths.has(basePath)&&!((match[1]+match[3]).includes('hreflang=')))assert.equal(target.pathname,language==='nl'?basePath:'/'+language+basePath,route+' keeps its language in '+href);
+        if(!paths.has(basePath))continue;
+        const targetFile=path.join(directory,target.pathname.slice(1),'index.html');
+        assert.ok((await stat(targetFile)).isFile(),route+' points to an emitted HTML document');
+      }
+    }
+  }
+  const sitemap=await readFile(path.join(directory,'sitemap.xml'),'utf8');
+  assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]),expectedURLs);
+  assert.equal(expectedURLs.length,138);
+  assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,138*4);
+  assert.match(sitemap,/xmlns:xhtml="http:\/\/www.w3.org\/1999\/xhtml"/);
+  for(const page of pages.filter(page=>page.private)){
+    for(const language of ['de','en'])await assert.rejects(stat(path.join(directory,language,page.file)),error=>error.code==='ENOENT');
+  }
+});
+
+test('German and English landing content is rendered before JavaScript, with preserved fictional project identities',async t=>{
+  const {directory}=await generated(t);
+  const en=visibleText(await readFile(path.join(directory,'en/index.html'),'utf8'));
+  const de=visibleText(await readFile(path.join(directory,'de/index.html'),'utf8'));
+  assert.ok(en.includes('One clear schedule for your projects, people and departments.'));
+  assert.ok(de.includes('Ein übersichtlicher Plan für Ihre Projekte, Mitarbeiter und Abteilungen.'));
+  for(const content of [en,de])assert.ok(!content.includes('Eén heldere planning voor uw projecten, mensen en afdelingen.'));
+  const englishFeatures=visibleText(await readFile(path.join(directory,'en/functies/projectplanning/index.html'),'utf8'));
+  const germanFeatures=visibleText(await readFile(path.join(directory,'de/functies/projectplanning/index.html'),'utf8'));
+  assert.ok(englishFeatures.includes('Project planning'));
+  assert.ok(germanFeatures.includes('Projektplanung'));
+  for(const [language,expectedText,expectedLink] of [
+    ['en','Prices are shown above. Enable JavaScript to check current online ordering availability, or','request information'],
+    ['de','Die Preise stehen oben. Aktivieren Sie JavaScript, um die aktuelle Verfügbarkeit der Online-Bestellung zu prüfen, oder','fordern Sie Informationen an']
+  ]){
+    const pricing=await readFile(path.join(directory,language,'tarieven/index.html'),'utf8');
+    const fallback=pricing.match(/<noscript>(.*?)<\/noscript>/s)?.[1];
+    assert.ok(fallback,'The no-JavaScript pricing fallback is retained');
+    assert.ok(visibleText(fallback).includes(expectedText));
+    assert.ok(visibleText(fallback).includes(expectedLink));
+    assert.ok(!visibleText(fallback).includes('De tarieven staan hierboven'));
+    assert.ok(fallback.includes('href="/'+language+'/contact/?interest=tarieven"'));
+  }
+  const branches=JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
+  for(const language of ['en','de'])for(const branch of branches){
+    const source=await readFile(path.join(directory,language,'voor-wie',branch.slug,'index.html'),'utf8');
+    const visible=visibleText(source);
+    for(const project of branch.projects)assert.ok(visible.includes(project),'Fixture identity is retained: '+project);
+    assert.ok(source.includes('/demo/aanvragen/?sector='+branch.slug+'&amp;lang='+language));
+    assert.ok(source.includes('https://app.cws-planning.com/beheer/?'));
   }
 });

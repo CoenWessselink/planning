@@ -1299,7 +1299,7 @@ window.CWS = window.CWS || {};
     const host = String(location?.hostname || "");
     const isPagesDev = host.endsWith(".pages.dev");
     const isPreviewDeployment = /^([0-9a-f]{8,}|[a-z0-9-]+\.[0-9a-f]{8,})\./i.test(host) && isPagesDev && host !== "planning-cop.pages.dev";
-    const isProductionPages = ["planning-cop.pages.dev", "app.cws-planning.nl"].includes(host);
+    const isProductionPages = ["planning-cop.pages.dev", "app.cws-planning.nl", "app.cws-planning.com"].includes(host);
     const isLocal = ["localhost", "127.0.0.1", "0.0.0.0"].includes(host);
     return {
       host,

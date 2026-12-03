@@ -6,15 +6,16 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ENVIRONMENTS } from './build-release.mjs';
+import { WEBSITE_LANGUAGES, LANGUAGE_REGIONS, localizedPath, loadWebsiteTranslations } from '../website/i18n.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const ACCESS_ORIGIN = 'https://dry-queen-2690.cloudflareaccess.com';
 const TRUSTED_HOSTS = Object.freeze({
-  website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.nl', 'www.cws-planning.nl'] },
-  app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.nl'] },
+  website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.com', 'www.cws-planning.com'] },
+  app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.com'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=20261203-visible-order';
-const SITE_CSS_URL = '/assets/website/site.css?v=20261203-visible-order';
+const SITE_JS_URL = '/assets/website/site.js?v=20261203-com-seo';
+const SITE_CSS_URL = '/assets/website/site.css?v=20261203-com-seo';
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
   'workflow_3d-640.webp', 'workflow_3d-960.webp',
@@ -174,8 +175,8 @@ Optioneel: --website https://<deployment>.cws-planning.pages.dev
            --app-origin https://<deployment>.planning-cop.pages.dev
            --expected-billing-mode disabled|test|live (standaard disabled)
            --expected-checkout disabled|enabled (standaard disabled)
-Vertrouwde eigen domeinen: website/public-origin cws-planning.nl of
-www.cws-planning.nl; app-origin uitsluitend app.cws-planning.nl (altijd HTTPS).
+Vertrouwde eigen domeinen: website/public-origin cws-planning.com of
+www.cws-planning.com; app-origin uitsluitend app.cws-planning.com (altijd HTTPS).
 Defaults komen uit scripts/build-release.mjs. --website verandert alleen het
 HTTP-doel; canonicals en appbestemming volgen de gekozen releaseomgeving tenzij
 expliciet overschreven. Productie verwacht OTP + Passkeys + Google; preview verwacht geen
@@ -194,13 +195,18 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   const expectedBilling = { mode: args['expected-billing-mode'], checkoutAvailable: args['expected-checkout'] === 'enabled' };
   const output = path.resolve(args.output);
   const pages = JSON.parse(await readFile(path.join(ROOT, 'website/pages.json'), 'utf8'));
+  const translate = await loadWebsiteTranslations();
+  const renderedPages = pages.flatMap(page => (page.private ? ['nl'] : WEBSITE_LANGUAGES).map(language => ({
+    ...page, basePath:page.path, path:localizedPath(page.path,language), language, title:translate(page.title,language),
+  })));
   const production = args.environment === 'production';
   const report = {
     schemaVersion: 1, environment: args.environment, startedAt: new Date().toISOString(),
     website, publicOrigin, appOrigin, trustedAccessOrigin: ACCESS_ORIGIN,
     expectedBilling,
     readOnly: true, followsRedirects: false, usesCredentials: false,
-    manifestPages: pages.length, sitemapExpected: production ? pages.filter(page => !page.private).length : 0,
+    manifestPages: pages.length, renderedPages: renderedPages.length,
+    sitemapExpected: production ? renderedPages.filter(page => !page.private).length : 0,
     checks: [],
     limitations: ['HTTP-controle zonder login; geen bewijs van een voltooide OTP-login, passkeyregistratie, betaling of ingelogde applicatiewerking.'],
   };
@@ -215,11 +221,12 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     return { pages: pages.length, sitemapEntries: report.sitemapExpected };
   });
 
-  for (const page of pages) check('page:' + page.path, page.path, async () => {
+  for (const page of renderedPages) check('page:' + page.path, page.path, async () => {
     const response = await request(new URL(page.path, website), { headers: { Accept: 'text/html' } });
     requireStatus(response, 200); requireType(response, /^text\/html(?:;|$)/i);
     const title = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(response.text)?.[1];
     assert.equal(decodeEntities(title || '').trim(), page.title, 'Paginatitel wijkt af van het manifest.');
+    assert.equal(attributes(response.text.match(/<html\b[^>]*>/i)?.[0] || '').lang,page.language,'HTML-taal wijkt af van het openbare taalpad.');
     const metas = [...response.text.matchAll(/<meta\b[^>]*>/gi)].map(match => attributes(match[0]));
     const robots = metas.filter(meta => meta.name?.toLowerCase() === 'robots');
     assert.equal(robots.length, 1, 'Verwacht één robots-meta.');
@@ -227,11 +234,24 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     const links = [...response.text.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]));
     const canonicals = links.filter(link => link.rel?.toLowerCase().split(/\s+/).includes('canonical'));
     assert.deepEqual(canonicals.map(link => link.href), page.private ? [] : [publicOrigin + page.path], 'Canonical wijkt af van de generatorregels.');
+    const alternates = links.filter(link => link.rel === 'alternate' && link.hreflang).map(link => [link.hreflang,link.href]);
+    assert.deepEqual(alternates,page.private ? [] : [
+      ...WEBSITE_LANGUAGES.map(language => [language,publicOrigin + localizedPath(page.basePath,language)]),
+      ['x-default',publicOrigin + page.basePath],
+    ],'Hreflang verwijst niet naar dezelfde publicatie en equivalenten.');
     reviewPageAssets(response.text);
     const config = pageConfig(response.text);
     assert.equal(config.publicOrigin, publicOrigin); assert.equal(config.appOrigin, appOrigin);
     assert.equal(config.demoOrigin, defaults.demoOrigin);
     assert.equal(config.indexing, production, 'Build heeft de verkeerde indexeringsmodus.');
+    assert.equal(config.pagePath,page.basePath);
+    assert.equal(config.pageLanguage,page.private ? null : page.language);
+    if (!page.private) {
+      const graph = JSON.parse(response.text.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1] || '{}')['@graph'];
+      const pageEntity = graph?.find(entity => ['WebPage','ContactPage'].includes(entity['@type']));
+      assert.equal(pageEntity?.inLanguage,LANGUAGE_REGIONS[page.language]);
+      assert.equal(pageEntity?.url,publicOrigin + page.path);
+    }
     return { status: response.status, robots: robots[0].content, canonical: canonicals[0]?.href || null };
   });
 
@@ -246,10 +266,26 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     requireType(response, /^(?:application|text)\/xml(?:;|$)/i);
     assert.match(response.text, /<urlset\b[^>]*xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
     const locations = [...response.text.matchAll(/<loc>(.*?)<\/loc>/gs)].map(match => decodeEntities(match[1]));
-    const expected = production ? pages.filter(page => !page.private).map(page => publicOrigin + page.path) : [];
+    const expected = production ? renderedPages.filter(page => !page.private).map(page => publicOrigin + page.path) : [];
     assert.deepEqual(locations.slice().sort(), expected.slice().sort(), 'Sitemap bevat ontbrekende, dubbele of private pagina’s.');
     return { status: response.status, entries: locations.length };
   });
+  if (production && publicOrigin === 'https://www.cws-planning.com') {
+    for (const host of ['cws-planning.pages.dev','cws-planning.com','www.cws-planning.nl']) {
+      const suffix = '/de/functies/projectplanning/?utm_source=cws-release&lang=de';
+      check('canonical-host:' + host,'https://' + host + suffix,async () => {
+        const response = await request('https://' + host + suffix,{method:'HEAD',body:false});
+        requireStatus(response,308);
+        assert.equal(response.headers.get('location'),publicOrigin + suffix,'Hostredirect moet pad en query behouden.');
+        return {method:'HEAD',status:response.status,followed:false,destination:publicOrigin+suffix};
+      });
+      check('legacy-auth-api:' + host,'https://' + host + '/api/auth-methods',async () => {
+        const response = await request('https://' + host + '/api/auth-methods?next=%2Fbeheer%2F',{headers:{Accept:'application/json'},maxBytes:32_000});
+        const data = parseJson(response);
+        return reviewAuthMethods(data,{production,appOrigin,expectedPath:'/beheer/'});
+      });
+    }
+  }
   for (const [file, assetUrl, type, tokens] of [
     ['site.css', SITE_CSS_URL, /^text\/css(?:;|$)/i, ['.login-methods', '.tour-stage', '.module-card', '.footer-provider', '.terms-table']],
     ['site.js', SITE_JS_URL, /^(?:application|text)\/(?:java|ecma)script(?:;|$)/i, ['/api/auth-methods', 'resumeOrderId', 'data-module-filter']],

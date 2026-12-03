@@ -22,14 +22,24 @@
   };
   let explicit = null;
   try {explicit=normalize(new URL(location.href).searchParams.get("lang"));} catch (_) {}
-  let current = explicit || readStored() || "nl";
-  let preferenceChosen = Boolean(explicit || readStored());
+  let websiteConfig = {};
+  try {websiteConfig=JSON.parse(document.querySelector?.("#cws-public-config")?.textContent || "{}");} catch (_) {}
+  const websiteRoutes = new Set((websiteConfig.localizedRoutes || []).filter(route => typeof route === "string" && /^\/(?:[a-z0-9-]+\/)*$/.test(route)));
+  const staticLanguage = normalize(websiteConfig.pageLanguage);
+  const storedLanguage = readStored();
+  // An authored language URL is stable for visitors and crawlers, regardless
+  // of a previous preference on another page or in the application.
+  let current = explicit || staticLanguage || storedLanguage || "nl";
+  // Merely visiting the default Dutch site is not a new explicit preference.
+  // Preserve the established query-free Dutch signup and checkout handoff.
+  let preferenceChosen = Boolean(explicit || storedLanguage || (staticLanguage && staticLanguage !== "nl"));
   const get = () => current;
   const locale = () => regions[current];
   function remember(language) {
     try {localStorage.setItem(key,language);} catch (_) {}
     try {
-      const domain=location.hostname==="cws-planning.nl"||location.hostname.endsWith(".cws-planning.nl")?"; Domain=cws-planning.nl":"";
+      const baseDomain=["cws-planning.com","cws-planning.nl"].find(domain=>location.hostname===domain||location.hostname.endsWith("."+domain));
+      const domain=baseDomain?"; Domain="+baseDomain:"";
       document.cookie=key+"="+language+"; Path=/; Max-Age=31536000; SameSite=Lax"+domain+(location.protocol==="https:"?"; Secure":"");
     } catch (_) {}
   }
@@ -86,9 +96,14 @@
     const lang=normalize(language);if(!lang)return String(value);
     try {
       const input=String(value),target=new URL(input,location.href);
-      const own=target.origin===location.origin||target.hostname==="cws-planning.nl"||target.hostname.endsWith(".cws-planning.nl")||/^(?:[a-z0-9-]+\.)?(?:cws-planning|planning-cop|cws-planning-demo)\.pages\.dev$/i.test(target.hostname);
+      const own=target.origin===location.origin||["cws-planning.com","cws-planning.nl"].some(domain=>target.hostname===domain||target.hostname.endsWith("."+domain))||/^(?:[a-z0-9-]+\.)?(?:cws-planning|planning-cop|cws-planning-demo)\.pages\.dev$/i.test(target.hostname);
       if (!own || !["http:","https:"].includes(target.protocol)) return input;
-      target.searchParams.set("lang",lang);
+      const basePath=target.pathname.replace(/^\/(?:de|en)(?=\/)/,"");
+      const publicTarget=target.origin===websiteConfig.publicOrigin||(target.origin===location.origin&&location.origin!==websiteConfig.appOrigin);
+      if(publicTarget&&websiteRoutes.has(basePath)){
+        target.pathname=lang==="nl"?basePath:"/"+lang+basePath;
+        target.searchParams.delete("lang");
+      }else target.searchParams.set("lang",lang);
       return /^[a-z][a-z0-9+.-]*:|^\/\//i.test(input)?target.href:target.pathname+target.search+target.hash;
     } catch (_) {return String(value);}
   }
@@ -198,7 +213,7 @@
     formatDate:(value,options)=>new Intl.DateTimeFormat(locale(),options).format(value instanceof Date?value:new Date(value)),
     missing:()=>current==="nl"?[]:Array.from(missing).filter(source=>catalog.get(templateKey(source).key)?.[current]===undefined).sort()});
   register({"Taal":{en:"Language",de:"Sprache"},"Taal wijzigen":{en:"Change language",de:"Sprache ändern"}});
-  if(explicit)remember(explicit);
+  if(explicit||(staticLanguage&&preferenceChosen))remember(explicit||staticLanguage);
   window.addEventListener("storage",event=>{
     const language=event.key===key&&normalize(event.newValue);
     if(!language||(language===current&&!changingLanguage))return;

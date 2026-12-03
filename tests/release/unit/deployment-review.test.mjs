@@ -7,12 +7,12 @@ import { catalog } from '../../../functions/api/_billing.js';
 import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
 
 const baseArgs = ['--environment=production', '--output=fixture-review.json'];
-const appOrigin = 'https://app.cws-planning.nl';
+const appOrigin = 'https://app.cws-planning.com';
 const expected = args => ({ mode: args['expected-billing-mode'], checkoutAvailable: args['expected-checkout'] === 'enabled', appOrigin });
 const productionMethods = [{type:'onetimepin',enabled:true},{type:'passkeys',enabled:true},{type:'google',enabled:true}];
 async function authMethods(methods) {
   const response = await getAuthMethods({
-    request:new Request('https://www.cws-planning.nl/api/auth-methods?next=%2Fapp%2F%3Fapp%3Dgantt'),
+    request:new Request('https://www.cws-planning.com/api/auth-methods?next=%2Fapp%2F%3Fapp%3Dgantt'),
     env:{CWS_APP_URL:appOrigin,CWS_ACCESS_LOGIN_METHODS:JSON.stringify(methods)},
   });
   return response.json();
@@ -75,7 +75,7 @@ test('test/live billing and checkout expectations require valid explicit options
 });
 
 test('custom origins are exact and isolated by website and app roles', () => {
-  for (const origin of ['https://cws-planning.nl', 'https://www.cws-planning.nl']) {
+  for (const origin of ['https://cws-planning.com', 'https://www.cws-planning.com']) {
     assert.equal(trustedOrigin(origin, 'website'), origin);
     assert.throws(() => trustedOrigin(origin, 'app'));
   }
@@ -91,15 +91,15 @@ test('custom origins are exact and isolated by website and app roles', () => {
 
 test('custom-domain support cannot widen review targets to unrelated origins or credential URLs', () => {
   for (const value of [
-    'https://cws-planning.nl.evil.example', 'https://www.cws-planning.nl.evil.example',
-    'https://preview.cws-planning.nl', 'https://other.cws-planning.nl',
+    'https://cws-planning.com.evil.example', 'https://www.cws-planning.com.evil.example',
+    'https://preview.cws-planning.com', 'https://other.cws-planning.com',
     'https://evil-cws-planning.pages.dev', 'https://cws-planning.pages.dev.evil.example',
-    'https://cws-planning.nl@evil.example', 'https://user:pass@www.cws-planning.nl',
-    'http://www.cws-planning.nl', 'https://www.cws-planning.nl:8443',
-    'https://www.cws-planning.nl/path', 'https://www.cws-planning.nl/?next=other',
-    'https://www.cws-planning.nl/#fragment', 'https://cws-planning.nl.',
+    'https://cws-planning.com@evil.example', 'https://user:pass@www.cws-planning.com',
+    'http://www.cws-planning.com', 'https://www.cws-planning.com:8443',
+    'https://www.cws-planning.com/path', 'https://www.cws-planning.com/?next=other',
+    'https://www.cws-planning.com/#fragment', 'https://cws-planning.com.',
   ]) assert.throws(() => trustedOrigin(value, 'website'), value);
-  for (const value of ['https://preview.app.cws-planning.nl', 'https://app.cws-planning.nl.evil.example']) {
+  for (const value of ['https://preview.app.cws-planning.com', 'https://app.cws-planning.com.evil.example']) {
     assert.throws(() => trustedOrigin(value, 'app'), value);
   }
 });
@@ -107,7 +107,7 @@ test('custom-domain support cannot widen review targets to unrelated origins or 
 test('review accepts actual catalog output only for the requested billing and release state', async t => {
   const db = createMigratedDb();
   t.after(() => db.close());
-  const env = { CWS_PUBLIC_URL: 'https://www.cws-planning.nl', CWS_APP_URL: appOrigin,
+  const env = { CWS_PUBLIC_URL: 'https://www.cws-planning.com', CWS_APP_URL: appOrigin,
     CWS_BILLING_WEBHOOK_SECRET: 'deployment-review-fixture-secret-at-least-32-characters' };
   const defaults = expected(parseArgs(baseArgs));
   const disabled = await catalog(db, env);
@@ -139,7 +139,7 @@ test('catalog review rejects incorrect test markers, application destinations an
   const options = { mode: 'test', checkoutAvailable: true, appOrigin };
   for (const change of [
     { ok: false }, { testMode: false }, { testMode: undefined },
-    { appUrl: 'https://app.cws-planning.nl.evil.example' }, { appUrl: 'https://www.cws-planning.nl' },
+    { appUrl: 'https://app.cws-planning.com.evil.example' }, { appUrl: 'https://www.cws-planning.com' },
     { appUrl: undefined }, { checkoutAvailable: 'true' }, { plans: null },
   ]) assert.throws(() => reviewBillingCatalog({ ...data, ...change }, options));
 });
