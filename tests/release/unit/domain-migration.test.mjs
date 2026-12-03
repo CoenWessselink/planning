@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {cp, mkdtemp, readFile, rm} from 'node:fs/promises';
+import {cp, mkdir, mkdtemp, readFile, rm} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,9 +12,10 @@ import {createMigratedDb} from '../helpers/d1-sqlite.mjs';
 import {authenticateRequest} from '../../../functions/api/_auth.js';
 import {reviewPageAssets} from '../../../scripts/review-deployment.mjs';
 import {signDemoGrant, verifyDemoGrant} from '../../../demo/functions/_demo_core.js';
+import {WEBSITE_LANGUAGES, localizedPath} from '../../../website/i18n.mjs';
 
-const PUBLIC = 'https://www.cws-planning.nl';
-const APP = 'https://app.cws-planning.nl';
+const PUBLIC = 'https://www.cws-planning.com';
+const APP = 'https://app.cws-planning.com';
 const DEMO = 'https://cws-planning-demo.pages.dev';
 async function configs() {
   const result = {};
@@ -137,11 +138,33 @@ test('demo grants from the custom website validate on the unchanged demo host; s
   await assert.rejects(verifyDemoGrant(token, {...demo, CWS_PUBLIC_URL: 'https://cws-planning.pages.dev'}, now), error => error.code === 'DEMO_GRANT_INVALID');
 });
 
+test('only signed unexpired legacy .nl demo grants remain valid across the production .com handoff', async () => {
+  const current = {CWS_PUBLIC_URL:PUBLIC,CWS_DEMO_URL:DEMO,CWS_DEMO_SIGNING_SECRET:'domain-migration-fixture-signing-key-not-a-live-secret'};
+  const previous = {...current,CWS_PUBLIC_URL:'https://www.cws-planning.nl'};
+  const now = Math.floor(Date.now()/1000), claims = {id:crypto.randomUUID(),jti:crypto.randomUUID(),issuedAt:now-30,expiresAt:now+270};
+  const token = await signDemoGrant(claims,previous);
+  assert.equal((await verifyDemoGrant(token,current,now)).iss,previous.CWS_PUBLIC_URL);
+  assert.equal((await verifyDemoGrant(token,current,now+269)).exp,now+270);
+  const invalid = error => error.code === 'DEMO_GRANT_INVALID';
+  await assert.rejects(verifyDemoGrant(token,current,now+270),invalid,'the original five-minute expiry is not extended');
+  await assert.rejects(verifyDemoGrant(token,{...current,CWS_DEMO_SIGNING_SECRET:'different-domain-fixture-signing-key-not-a-live-secret'},now),invalid);
+  await assert.rejects(verifyDemoGrant(token,{...current,CWS_PUBLIC_URL:ENVIRONMENTS.preview.publicOrigin,CWS_DEMO_URL:ENVIRONMENTS.preview.demoOrigin},now),invalid);
+  await assert.rejects(verifyDemoGrant(token,{...current,CWS_DEMO_URL:'https://different-demo.example'},now),invalid);
+  for (const changes of [{CWS_PUBLIC_URL:'https://unrelated.example'}, {CWS_DEMO_URL:'https://different-demo.example'}]) {
+    const wronglyScoped = await signDemoGrant(claims,{...previous,...changes});
+    await assert.rejects(verifyDemoGrant(wronglyScoped,current,now),invalid);
+  }
+  const tooLate = await signDemoGrant({...claims,issuedAt:now-300,expiresAt:now},previous);
+  await assert.rejects(verifyDemoGrant(tooLate,current,now),invalid);
+});
+
 test('generated production SEO uses www throughout; preview and private routes remain noindex', async t => {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'cws-domain-seo-'));
   t.after(() => rm(temporary, {recursive: true, force: true}));
   const website = path.join(temporary, 'website');
   await cp(path.join(ROOT, 'website'), website, {recursive: true, filter: source => path.relative(path.join(ROOT, 'website'), source).split(path.sep)[0] !== 'public'});
+  await mkdir(path.join(temporary,'assets/website'),{recursive:true});
+  for (const file of ['locale-catalog.js','locale-dynamic.js']) await cp(path.join(ROOT,'assets/website',file),path.join(temporary,'assets/website',file));
   const pages = JSON.parse(await readFile(path.join(website, 'pages.json'), 'utf8'));
   for (const environment of ['production','preview']) {
     const origins = ENVIRONMENTS[environment], production = environment === 'production';
@@ -152,23 +175,29 @@ test('generated production SEO uses www throughout; preview and private routes r
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const output = path.join(website, 'public');
-    for (const page of pages) {
-      const html = await readFile(path.join(output, page.file), 'utf8');
+    for (const page of pages) for (const language of page.private ? ['nl'] : WEBSITE_LANGUAGES) {
+      const route = localizedPath(page.path,language);
+      const html = await readFile(path.join(output, language === 'nl' ? page.file : language + '/' + page.file), 'utf8');
       reviewPageAssets(html);
       if (production && page.path === '/') {
-        assert.throws(() => reviewPageAssets(html.replace('site.css?v=20261203-branches-languages', 'site.css?v=20261203-language-complete3')), /CSS/);
+        assert.throws(() => reviewPageAssets(html.replace('site.css?v=20261203-com-seo', 'site.css?v=20261203-language-complete3')), /CSS/);
       }
       assert.ok(html.includes('<meta name="robots" content="' + (production && !page.private ? 'index,follow,max-image-preview:large' : 'noindex,follow') + '">'));
       const canonical = [...html.matchAll(/<link rel="canonical" href="([^"]+)">/g)].map(match => match[1]);
-      assert.deepEqual(canonical, page.private ? [] : [origins.publicOrigin + page.path]);
+      assert.deepEqual(canonical, page.private ? [] : [origins.publicOrigin + route]);
+      assert.ok(html.includes('<html lang="'+language+'"'),route+' has its response language before scripts run');
+      const hreflang = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(match=>[match[1],match[2]]);
+      assert.deepEqual(hreflang,page.private ? [] : [...WEBSITE_LANGUAGES.map(code=>[code,origins.publicOrigin+localizedPath(page.path,code)]),['x-default',origins.publicOrigin+page.path]]);
       const config = JSON.parse(html.match(/<script type="application\/json" id="cws-public-config">([^<]+)<\/script>/)[1]);
       assert.equal(config.publicOrigin, origins.publicOrigin);
       assert.equal(config.appOrigin, origins.appOrigin);
       assert.equal(config.demoOrigin, origins.demoOrigin);
       assert.equal(config.indexing, production);
+      assert.equal(config.pagePath,page.path);
+      assert.equal(config.pageLanguage,page.private ? null : language);
     }
     const sitemap = await readFile(path.join(output, 'sitemap.xml'), 'utf8');
-    assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]), (production ? pages.filter(page => !page.private).map(page => origins.publicOrigin + page.path) : []));
+    assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]), (production ? pages.filter(page => !page.private).flatMap(page => WEBSITE_LANGUAGES.map(language=>origins.publicOrigin + localizedPath(page.path,language))) : []));
     const robots = await readFile(path.join(output, 'robots.txt'), 'utf8');
     assert.equal(robots, 'User-agent: *\nAllow: /\nDisallow: /api/\n' + (production ? `Sitemap: ${PUBLIC}/sitemap.xml\n` : ''));
   }
@@ -176,7 +205,7 @@ test('generated production SEO uses www throughout; preview and private routes r
 
 test('runtime diagnostics recognize the custom app without treating unknown hosts as production', async () => {
   const source = await readFile(path.join(ROOT, 'js/core/store.js'), 'utf8');
-  for (const [host, expected] of [['app.cws-planning.nl','production'],['planning-cop.pages.dev','production'],['abcdef01.planning-cop.pages.dev','preview'],['127.0.0.1','local'],['unrelated.example','other']]) {
+  for (const [host, expected] of [['app.cws-planning.com','production'],['app.cws-planning.nl','production'],['planning-cop.pages.dev','production'],['abcdef01.planning-cop.pages.dev','preview'],['127.0.0.1','local'],['unrelated.example','other']]) {
     const location = {hostname: host, origin: 'https://' + host, href: 'https://' + host + '/app/', protocol: 'https:', search: ''};
     const storage = {getItem: () => null, setItem() {}, removeItem() {}, key() {}, length: 0};
     const window = {location, CWS: {}, frames: [], addEventListener() {}};
@@ -184,7 +213,7 @@ test('runtime diagnostics recognize the custom app without treating unknown host
     const context = vm.createContext({window, location, document, localStorage: storage, sessionStorage: storage, console, URL, URLSearchParams, Date, Map, Set, Math, structuredClone, TextEncoder, TextDecoder, performance, setTimeout: () => 1, clearTimeout() {}});
     vm.runInContext(source, context);
     assert.equal(window.CWS.getRuntimeInfo().environment, expected, host);
-    if (host === 'app.cws-planning.nl') {
+    if (host === 'app.cws-planning.com') {
       assert.equal(window.CWS.getRuntimeInfo().isPagesDev, false);
       assert.equal(window.CWS.boot.getDiagnostics().deploymentType, 'production-pages');
     }

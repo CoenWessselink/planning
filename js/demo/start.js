@@ -1,7 +1,7 @@
 (() => {
   const config=window.CWS_DEMO_CONFIG||{};
   const L=window.CWSLocale,D=window.CWSDemoLocale;
-  const website=new URL(config.websiteUrl||"https://www.cws-planning.nl/");
+  const website=new URL(config.websiteUrl||"https://www.cws-planning.com/");
   const requestUrl=new URL("/demo/aanvragen/",website);
   const query=new URLSearchParams(location.search),hints=new URLSearchParams();
   const selected=Array.isArray(config.sectors)&&config.sectors.some(item=>item.id===query.get("sector"))?query.get("sector"):"";

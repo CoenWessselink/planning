@@ -4,9 +4,9 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 const helper=await readFile(new URL('../../../js/core/locale.js',import.meta.url),'utf8');
 const catalog=await readFile(new URL('../../../js/core/locale-catalog.js',import.meta.url),'utf8');
-function context({url='https://app.cws-planning.nl/?app=projecten',cookie='',stored=null,blockedStorage=false}={}){
+function context({url='https://app.cws-planning.nl/?app=projecten',cookie='',stored=null,blockedStorage=false,websiteConfig=null}={}){
  const location=new URL(url),values=new Map(stored?[['cws_language',stored]]:[]),events=[],writes=[];
- const document={documentElement:{lang:'nl'},cookie,readyState:'loading',querySelectorAll:()=>[],addEventListener:()=>{}};
+ const document={documentElement:{lang:'nl'},cookie,readyState:'loading',querySelectorAll:()=>[],querySelector:selector=>selector==='#cws-public-config'&&websiteConfig?{textContent:JSON.stringify(websiteConfig)}:null,addEventListener:()=>{}};
  const storage={getItem:k=>{if(blockedStorage)throw Error('disabled');return values.get(k)||null;},setItem:(k,v)=>{if(blockedStorage)throw Error('disabled');values.set(k,v);}};
  const sandbox={document,location,localStorage:storage,history:{state:null,replaceState:(state,title,url)=>{writes.push(String(url));location.href=String(url);}},URL,Intl,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}},addEventListener:()=>{},dispatchEvent:event=>events.push(event)};
  sandbox.window=sandbox;vm.createContext(sandbox);vm.runInContext(helper,sandbox);vm.runInContext(catalog,sandbox);return {locale:sandbox.CWSLocale,document,values,events,writes,sandbox};
@@ -57,4 +57,28 @@ test('template validation is localized without translating task names, dependenc
   assert.equal(result.errors[0],language==='de'?'Aufgabe „Opslaan“: Vorgänger „Projecten“ fehlt. Reparieren Sie zuerst diese Verknüpfung.':'Task “Opslaan”: Predecessor “Projecten” is missing. Repair this dependency first.');
   assert.deepEqual(Array.from(env.locale.missing()),[]);
  }
+});
+
+
+test('static website language routes take precedence over a stale cookie and retain query and fragment handoffs',()=>{
+ const websiteConfig={publicOrigin:'https://www.cws-planning.com',appOrigin:'https://app.cws-planning.com',pageLanguage:'de',pagePath:'/functies/',localizedRoutes:['/','/functies/','/contact/']};
+ const env=context({url:'https://www.cws-planning.com/de/functies/',cookie:'cws_language=nl',websiteConfig});
+ assert.equal(env.locale.get(),'de');
+ assert.match(env.document.cookie,/Domain=cws-planning.com/);
+ assert.equal(env.locale.url('/functies/?campaign=bouw#details'),'/de/functies/?campaign=bouw#details');
+ assert.equal(env.locale.url('/en/contact/?lang=en#bedrijfsgegevens'),'/de/contact/#bedrijfsgegevens');
+ assert.equal(env.locale.url('/inloggen/?next=%2Fbeheer%2F'),'/inloggen/?next=%2Fbeheer%2F&lang=de');
+ assert.equal(env.locale.url('https://app.cws-planning.com/beheer/?start=1'),'https://app.cws-planning.com/beheer/?start=1&lang=de');
+ env.locale.set('en');
+ assert.equal(env.writes.at(-1),'https://www.cws-planning.com/en/functies/');
+ const dutch=context({url:'https://www.cws-planning.com/',cookie:'cws_language=en',websiteConfig:{...websiteConfig,pageLanguage:'nl',pagePath:'/'}});
+ assert.equal(dutch.locale.get(),'nl');
+});
+
+test('a protected checkout does not acquire public language prefixes on its own host',()=>{
+ const websiteConfig={publicOrigin:'https://www.cws-planning.com',appOrigin:'https://app.cws-planning.com',pageLanguage:null,pagePath:'/betalen/',localizedRoutes:['/','/demo/']};
+ const env=context({url:'https://app.cws-planning.com/betalen/?lang=en',websiteConfig});
+ assert.equal(env.locale.url('/betalen/status/?orderId=fixture'),'\/betalen/status/?orderId=fixture&lang=en');
+ assert.equal(env.locale.url('/demo/'),'/demo/?lang=en');
+ assert.equal(env.locale.url('https://www.cws-planning.com/demo/'),'https://www.cws-planning.com/en/demo/');
 });

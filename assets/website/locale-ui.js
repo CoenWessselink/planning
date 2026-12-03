@@ -25,13 +25,15 @@
     try {
       const input=String(value),target=new URL(input,location.href);
       if(!origins.has(target.origin)||!['http:','https:'].includes(target.protocol))return input;
+      const basePath=target.pathname.replace(/^\/(?:de|en)(?=\/)/,"");
+      if((target.origin===config.publicOrigin||(target.origin===location.origin&&location.origin!==config.appOrigin))&&config.localizedRoutes?.includes(basePath))return localized;
       target.searchParams.set("lang",L.get());
       return /^[a-z][a-z0-9+.-]*:|^\/\//i.test(input)?target.href:target.pathname+target.search+target.hash;
     } catch (_) {return String(value);}
   }
   function localizeLink(link) {
     const href=link.getAttribute("href");
-    if(!href||href.startsWith("#")||link.hasAttribute("download"))return;
+    if(!href||href.startsWith("#")||link.hasAttribute("download")||link.hasAttribute("hreflang"))return;
     try {const target=new URL(href,location.href);if(/^\/(?:api|assets|cdn-cgi|js|css)\//.test(target.pathname))return;} catch (_) {return;}
     link.setAttribute("href",url(href));
   }
@@ -83,6 +85,14 @@
     if(L.get()==="nl"||translated!==source)return translated;
     return L.t(error?.status===403?"Uw account heeft geen toegang tot deze handeling. Controleer uw bedrijfskeuze en rol.":"Het verzoek kon niet worden verwerkt. Controleer uw invoer en probeer het opnieuw.");
   }});
-  const ready=()=>{apply();new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1)applyLinks(n);}).observe(document.body,{childList:true,subtree:true});};
+  const ready=()=>{
+    // A legacy explicit ?lang link moves to its equivalent static URL. Never
+    // redirect a visitor merely because of their browser language or cookie.
+    if(config.pageLanguage&&config.pageLanguage!==L.get()){
+      const target=L.url(location.href);
+      if(new URL(target,location.href).pathname!==location.pathname){location.replace(target);return;}
+    }
+    apply();new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1)applyLinks(n);}).observe(document.body,{childList:true,subtree:true});
+  };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready,{once:true});else ready();
 })();

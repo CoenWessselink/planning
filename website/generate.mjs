@@ -1,6 +1,7 @@
 import { readFile, mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {WEBSITE_LANGUAGES, LANGUAGE_REGIONS, SOCIAL_LOCALES, LANGUAGE_NAMES, localizedPath, loadWebsiteTranslations, translateAuthoredHTML, localizeWebsiteLinks} from "./i18n.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(root, "public");
@@ -21,7 +22,9 @@ const demoOrigin = origin(process.env.CWS_DEMO_URL || "");
 const indexable = process.env.CWS_PUBLIC_INDEXING === "true" && Boolean(publicOrigin);
 const configuredVideoDate = String(process.env.CWS_VIDEO_UPLOAD_DATE || "").trim();
 if (configuredVideoDate && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(configuredVideoDate) || !Number.isFinite(Date.parse(configuredVideoDate)))) throw new Error("CWS_VIDEO_UPLOAD_DATE must be the actual publication timestamp in ISO 8601 format.");
-const config = { publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: 40, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
+const publicPaths = new Set(pages.filter(page => !page.private).map(page => page.path));
+const translate = await loadWebsiteTranslations();
+const config = { localizedRoutes:[...publicPaths], publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: 40, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
 const html = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const safeJSON = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 const byPath = new Map(pages.map(page => [page.path, page]));
@@ -46,20 +49,26 @@ function organization() {
 }
 await rm(out, { recursive:true, force:true });
 await mkdir(out, { recursive:true });
+let generatedCount = 0;
 for (const page of pages) {
   if (!/^\/(?:[a-z0-9-]+\/)*$/.test(page.path) || !page.file.endsWith("index.html") || page.file.includes("..")) throw new Error("Invalid website route: " + page.path);
+  for (const language of page.private ? ["nl"] : WEBSITE_LANGUAGES) {
+  const title = translate(page.title, language);
+  const description = translate(page.description, language);
+  const route = localizedPath(page.path, language);
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
+  if (!page.private) content = content.replace('<html lang="nl">', '<html lang="' + language + '" data-cws-static-locale="' + language + '">');
   // The manifest owns page metadata: template copy cannot silently drift from
   // the title, social preview and sitemap used by a release.
   for (const [pattern, replacement, name] of [
-    [/<title\b[^>]*>[^<]*<\/title>/g, '<title data-cws-i18n="' + html(page.title) + '">' + html(page.title) + "</title>", "title"],
-    [/<meta name="description" content="[^"]*">/g, '<meta name="description" content="' + html(page.description) + '">', "description"]
+    [/<title\b[^>]*>[^<]*<\/title>/g, '<title data-cws-i18n="' + html(page.title) + '">' + html(title) + "</title>", "title"],
+    [/<meta name="description" content="[^"]*">/g, '<meta name="description" content="' + html(description) + '">', "description"]
   ]) {
     if ([...content.matchAll(pattern)].length !== 1) throw new Error("Exactly one " + name + " is required: " + page.file);
     content = content.replace(pattern, () => replacement);
   }
   if ((content.match(/<h1(?:\s|>)/g) || []).length !== 1) throw new Error("Exactly one H1 is required: " + page.file);
-  const canonical = publicOrigin ? publicOrigin + page.path : "";
+  const canonical = publicOrigin ? publicOrigin + route : "";
   const crumbs = breadcrumbs(page);
   if (crumbs.length) {
     const trail = '<nav class="breadcrumb" aria-label="Kruimelpad" data-cws-i18n-aria-label="Kruimelpad"><ol>' + crumbs.map((crumb, index) => '<li>' + (index === crumbs.length - 1 ? '<span aria-current="page" data-cws-i18n="' + html(crumb.label) + '">' + html(crumb.label) + '</span>' : '<a href="' + html(crumb.path) + '" data-cws-i18n="' + html(crumb.label) + '">' + html(crumb.label) + '</a>') + '</li>').join("") + '</ol></nav>';
@@ -68,20 +77,25 @@ for (const page of pages) {
   const meta = [
     '<meta name="robots" content="' + (indexable && !page.private ? "index,follow,max-image-preview:large" : "noindex,follow") + '">',
     '<meta property="og:type" content="website">',
-    '<meta property="og:locale" content="nl_NL">',
+    '<meta property="og:locale" content="' + SOCIAL_LOCALES[language] + '">',
     '<meta property="og:site_name" content="CWS Planning">',
-    '<meta property="og:title" content="' + html(page.title) + '">',
-    '<meta property="og:description" content="' + html(page.description) + '">',
+    '<meta property="og:title" content="' + html(title) + '">',
+    '<meta property="og:description" content="' + html(description) + '">',
     '<meta name="twitter:card" content="summary_large_image">',
-    '<meta name="twitter:title" content="' + html(page.title) + '">',
-    '<meta name="twitter:description" content="' + html(page.description) + '">'
+    '<meta name="twitter:title" content="' + html(title) + '">',
+    '<meta name="twitter:description" content="' + html(description) + '">'
   ];
   if (canonical && !page.private) {
     const preview = page.image || {path:"/assets/website/photos/planning-site.webp", alt:"CWS Planning: sfeerbeeld van een bouwproject in uitvoering", width:1600, height:1200};
     if (!/^\/assets\/website\/photos\/[a-z0-9-]+\.webp$/.test(preview.path) || !Number.isSafeInteger(preview.width) || !Number.isSafeInteger(preview.height)) throw new Error("Invalid social preview: " + page.path);
     const imageURL = publicOrigin + preview.path;
-    const imageAlt = preview.alt;
+    const imageAlt = translate(preview.alt, language);
     meta.push('<link rel="canonical" href="' + html(canonical) + '">');
+    for (const alternate of WEBSITE_LANGUAGES) {
+      meta.push('<link rel="alternate" hreflang="' + alternate + '" href="' + html(publicOrigin + localizedPath(page.path,alternate)) + '">');
+      if (alternate !== language) meta.push('<meta property="og:locale:alternate" content="' + SOCIAL_LOCALES[alternate] + '">');
+    }
+    meta.push('<link rel="alternate" hreflang="x-default" href="' + html(publicOrigin + page.path) + '">');
     meta.push('<meta property="og:url" content="' + html(canonical) + '">');
     meta.push('<meta property="og:image" content="' + html(imageURL) + '">');
     meta.push('<meta property="og:image:type" content="image/webp">');
@@ -92,10 +106,10 @@ for (const page of pages) {
     meta.push('<meta name="twitter:image:alt" content="' + html(imageAlt) + '">');
     const graph = [
       organization(),
-      {"@type":"WebSite","@id":publicOrigin + "/#website",name:"CWS Planning",alternateName:"CWS Planning software",url:publicOrigin + "/",inLanguage:"nl-NL",publisher:{"@id":publicOrigin + "/#organization"}},
-      {"@type":page.path === "/contact/" ? "ContactPage" : "WebPage","@id":canonical + "#webpage",url:canonical,name:page.title,description:page.description,inLanguage:"nl-NL",isPartOf:{"@id":publicOrigin + "/#website"},publisher:{"@id":publicOrigin + "/#organization"},...(crumbs.length ? {breadcrumb:{"@id":canonical + "#breadcrumb"}} : {})}
+      {"@type":"WebSite","@id":publicOrigin + "/#website",name:"CWS Planning",alternateName:"CWS Planning software",url:publicOrigin + "/",inLanguage:WEBSITE_LANGUAGES.map(code => LANGUAGE_REGIONS[code]),publisher:{"@id":publicOrigin + "/#organization"}},
+      {"@type":page.path === "/contact/" ? "ContactPage" : "WebPage","@id":canonical + "#webpage",url:canonical,name:title,description,inLanguage:LANGUAGE_REGIONS[language],isPartOf:{"@id":publicOrigin + "/#website"},publisher:{"@id":publicOrigin + "/#organization"},...(crumbs.length ? {breadcrumb:{"@id":canonical + "#breadcrumb"}} : {})}
     ];
-    if (crumbs.length) graph.push({"@type":"BreadcrumbList","@id":canonical + "#breadcrumb",itemListElement:crumbs.map((crumb, index) => ({"@type":"ListItem",position:index + 1,name:crumb.label,item:publicOrigin + crumb.path}))});
+    if (crumbs.length) graph.push({"@type":"BreadcrumbList","@id":canonical + "#breadcrumb",itemListElement:crumbs.map((crumb, index) => ({"@type":"ListItem",position:index + 1,name:translate(crumb.label,language),item:publicOrigin + localizedPath(crumb.path,language)}))});
     // Do not fabricate a publication date or ratings to obtain video/app rich
     // results. Video markup is emitted only with a real supplied upload date.
     if (page.path === "/demo/" && configuredVideoDate) graph.push({"@type":"VideoObject",name:"CWS Planning in 40 seconden",description:"Korte productintroductie met geluid, branchefotografie en de CWS-demo met fictieve voorbeeldgegevens. Projecten, taken, afhankelijkheden en capaciteit.",thumbnailUrl:publicOrigin + "/assets/website/product-demo-poster.webp?v=20261203-media",contentUrl:publicOrigin + "/assets/website/product-demo.mp4?v=20261203-media",uploadDate:configuredVideoDate,duration:"PT40S",inLanguage:"nl-NL",isFamilyFriendly:true});
@@ -103,7 +117,7 @@ for (const page of pages) {
   }
   if ((content.match(/<!--CWS_META-->/g) || []).length !== 1 || (content.match(/<!--CWS_CONFIG-->/g) || []).length !== 1) throw new Error("Metadata/config anchor missing or duplicated: " + page.file);
   content = content.replace("<!--CWS_META-->", meta.join("\n"));
-  content = content.replace("<!--CWS_CONFIG-->", '<script type="application/json" id="cws-public-config">' + safeJSON(config) + "</script>");
+  content = content.replace("<!--CWS_CONFIG-->", '<script type="application/json" id="cws-public-config">' + safeJSON({...config,pagePath:page.path,pageLanguage:page.private ? null : language}) + "</script>");
   content = content.replace(/<script src="\/assets\/website\/site\.js[^>]*>/, '<script src="/js/core/locale.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-catalog.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-dynamic.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-ui.js?v=20261203-branches-languages" defer></script>$&');
   if (["/voorwaarden/", "/privacy/", "/verwerkersovereenkomst/", "/gegevens-en-overstappen/"].includes(page.path)) {
     const notice = 'De juridische documenten zijn in het Nederlands opgesteld. De Nederlandse tekst en de vermelde documentversie blijven van toepassing.';
@@ -113,17 +127,29 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-branches-languages");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261203-com-seo");
+  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261203-com-seo");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
-  const target = path.join(out, page.file);
+  if (!page.private) {
+    content = translateAuthoredHTML(content,language,translate);
+    content = localizeWebsiteLinks(content,language,{publicOrigin,appOrigin,demoOrigin,publicPaths});
+    const languageLinks = '<nav class="footer-legal language-links" aria-label="' + html(translate('Taal kiezen',language)) + '">' + WEBSITE_LANGUAGES.map(code => '<a href="' + localizedPath(page.path,code) + '" hreflang="' + code + '" lang="' + code + '"' + (code === language ? ' aria-current="page"' : '') + '>' + LANGUAGE_NAMES[code] + '</a>').join('') + '</nav>';
+    content = content.replace('<div class="footer-bottom">', languageLinks + '<div class="footer-bottom">');
+  }
+  const target = path.join(out, language === 'nl' ? page.file : language + '/' + page.file);
   await mkdir(path.dirname(target), { recursive:true });
   await writeFile(target, content, "utf8");
+  generatedCount += 1;
+  }
 }
 await writeFile(path.join(out, "404.html"), await readFile(path.join(out, "niet-gevonden", "index.html"), "utf8"), "utf8");
 // Crawlers must be allowed to read noindex. Authentication, rather than robots,
 // protects application data. Preview builds do not advertise indexable URLs.
 const robots = "User-agent: *\nAllow: /\nDisallow: /api/\n" + (indexable ? "Sitemap: " + publicOrigin + "/sitemap.xml\n" : "");
 await writeFile(path.join(out, "robots.txt"), robots, "utf8");
-const urls = indexable ? pages.filter(page => !page.private).map(page => "  <url><loc>" + html(publicOrigin + page.path) + "</loc></url>").join("\n") : "";
-await writeFile(path.join(out, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "\n</urlset>\n", "utf8");
-console.log("CWS marketing build: " + pages.length + " pages; indexing " + (indexable ? "enabled" : "disabled") + "; output " + out);
+const urls = indexable ? pages.filter(page => !page.private).flatMap(page => WEBSITE_LANGUAGES.map(language => {
+  const alternates = WEBSITE_LANGUAGES.map(code => '<xhtml:link rel="alternate" hreflang="' + code + '" href="' + html(publicOrigin + localizedPath(page.path,code)) + '"/>').join('');
+  return '  <url><loc>' + html(publicOrigin + localizedPath(page.path,language)) + '</loc>' + alternates + '<xhtml:link rel="alternate" hreflang="x-default" href="' + html(publicOrigin + page.path) + '"/></url>';
+})).join("\n") : "";
+await writeFile(path.join(out, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + urls + "\n</urlset>\n", "utf8");
+console.log("CWS marketing build: " + generatedCount + " pages; indexing " + (indexable ? "enabled" : "disabled") + "; output " + out);

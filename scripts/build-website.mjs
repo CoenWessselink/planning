@@ -1,6 +1,7 @@
 import {cp,mkdir,readFile,readdir,rm,stat,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {PUBLIC_WEBSITE_ROUTES} from '../functions/_website-routing.js';
 
 const root=process.cwd(),out=path.join(root,'dist-website');
 const result=spawnSync(process.execPath,['website/generate.mjs'],{cwd:root,env:process.env,stdio:'inherit'});
@@ -17,7 +18,7 @@ await cp(path.join(root,'assets/legal'),path.join(out,'assets/legal'),{recursive
 await mkdir(path.join(out,'js/core'),{recursive:true});
 await cp(path.join(root,'js/core/locale.js'),path.join(out,'js/core/locale.js'));
 await cp(path.join(root,'_headers'),path.join(out,'_headers'));
-await writeFile(path.join(out,'_routes.json'),JSON.stringify({version:1,include:['/api/auth-methods','/api/billing/catalog','/api/billing/methods','/api/billing/webhook','/api/enquiries','/api/demo/request','/assets/website/product-demo.mp4'],exclude:[]},null,2)+'\n');
+await writeFile(path.join(out,'_routes.json'),JSON.stringify({version:1,include:PUBLIC_WEBSITE_ROUTES,exclude:[]},null,2)+'\n');
 const origin=process.env.CWS_APP_ORIGIN||process.env.CWS_APP_URL;
 if(origin){
   const parsed=new URL(origin);

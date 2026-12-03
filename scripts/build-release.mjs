@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { finished } from 'node:stream/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PUBLIC_API_ROUTES, PUBLIC_WEBSITE_ROUTES } from '../functions/_website-routing.js';
 
 export const ROOT = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 export const WRANGLER_VERSION = '4.120.0';
@@ -18,14 +19,15 @@ export const TARGETS = Object.freeze({
 export const ENVIRONMENTS = Object.freeze({
   production: { branch: 'main', databaseName: 'cws-planning-intern', databaseId: '731abdc6-5a69-44e8-a35e-12b543367a98',
     accessAudience: 'c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7',
-    appOrigin: 'https://app.cws-planning.nl', publicOrigin: 'https://www.cws-planning.nl',
+    appOrigin: 'https://app.cws-planning.com', publicOrigin: 'https://www.cws-planning.com',
     demoOrigin: 'https://cws-planning-demo.pages.dev', demoDatabaseName: 'cws-planning-demo-access', demoDatabaseId: 'd469cbc7-4643-4933-9d7a-0a2dfde577e4' },
   preview: { branch: 'r05-staging', databaseName: 'cws-planning-staging', databaseId: '9767a572-3d06-4d1e-aea1-c0291166f025',
     accessAudience: 'ccbd49b3c205d513542db9f56dded714640ba7252dd120ff60fe42614e645f39',
     appOrigin: 'https://r05-staging.planning-cop.pages.dev', publicOrigin: 'https://r05-staging.cws-planning.pages.dev',
     demoOrigin: 'https://r05-staging.cws-planning-demo.pages.dev', demoDatabaseName: 'cws-planning-demo-access-staging', demoDatabaseId: 'a602165e-3dda-4230-9158-9d13897df0fc' },
 });
-export const PUBLIC_ROUTES = Object.freeze(['/api/auth-methods', '/api/billing/catalog', '/api/billing/methods', '/api/billing/webhook', '/api/enquiries', '/api/demo/request', '/assets/website/product-demo.mp4']);
+export { PUBLIC_API_ROUTES };
+export const PUBLIC_ROUTES = PUBLIC_WEBSITE_ROUTES;
 // Functions import these browser/server models by their original relative path.
 // They must exist beside functions, outside the publicly served dist directory.
 export const PRIVATE_SHARED_MODULES = Object.freeze([
@@ -189,7 +191,7 @@ export async function validateDemoRoutes(packageRoot) {
 export async function validatePublicRoutes(packageRoot) {
   const routes = JSON.parse(await readFile(path.join(packageRoot, 'dist', '_routes.json'), 'utf8'));
   if (routes.version !== 1 || !Array.isArray(routes.include) || !Array.isArray(routes.exclude) || routes.exclude.length ||
-      JSON.stringify([...routes.include].sort()) !== JSON.stringify([...PUBLIC_ROUTES].sort())) fail('De openbare _routes.json moet exact de goedgekeurde openbare API-routes en het specifieke productvideopad bevatten.');
+      JSON.stringify([...routes.include].sort()) !== JSON.stringify([...PUBLIC_ROUTES].sort())) fail('De openbare _routes.json moet exact de goedgekeurde openbare API-routes, het productvideopad en de marketingdocumentgroepen bevatten.');
 }
 
 export async function acquireReleaseLock(root, operation) {

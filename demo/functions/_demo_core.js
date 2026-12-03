@@ -89,8 +89,14 @@ export async function verifyDemoGrant(token, env, now = Math.floor(Date.now() / 
     const signature = decode(parts[1]);
     if (signature.length !== 32 || !await crypto.subtle.verify('HMAC', await key(env), signature, encoder.encode(parts[0]))) throw new Error('signature');
     const data = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(decode(parts[0])));
+    // A grant can be issued just before the .com release and redeemed just
+    // after it. Accept that already signed .nl handoff only on the same
+    // production demo. Signature, audience, one-use redemption and the exact
+    // five-minute expiry remain mandatory. Preview has no issuer aliases.
+    const compatibleIssuer = issuer === 'https://www.cws-planning.com' &&
+      audience === 'https://cws-planning-demo.pages.dev' && data?.iss === 'https://www.cws-planning.nl';
     if (!data || Array.isArray(data) || Object.keys(data).sort().join(',') !== 'aud,exp,iat,id,iss,jti,v' ||
-        data.v !== 1 || data.iss !== issuer || data.aud !== audience || !UUID.test(data.id) || !UUID.test(data.jti) ||
+        data.v !== 1 || (data.iss !== issuer && !compatibleIssuer) || data.aud !== audience || !UUID.test(data.id) || !UUID.test(data.jti) ||
         !Number.isSafeInteger(data.iat) || data.iat < 0 || !Number.isSafeInteger(data.exp) ||
         data.exp !== data.iat + DEMO_GRANT_SECONDS || data.iat > now + 30 || data.exp <= now) throw new Error('claims');
     return data;

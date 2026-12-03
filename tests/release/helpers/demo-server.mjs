@@ -131,14 +131,18 @@ export async function startDemoGatewayHarness(){
     const buildRoot=path.join(directory,'website-build');
     await Promise.all([
       mkdir(path.join(buildRoot,'scripts'),{recursive:true}),
+      mkdir(path.join(buildRoot,'functions'),{recursive:true}),
       mkdir(path.join(buildRoot,'js/core'),{recursive:true}),
       mkdir(path.join(buildRoot,'website'),{recursive:true}),
       mkdir(path.join(buildRoot,'assets'),{recursive:true})
     ]);
     await Promise.all([
       cp(path.join(ROOT,'scripts/build-website.mjs'),path.join(buildRoot,'scripts/build-website.mjs')),
+      cp(path.join(ROOT,'functions/_website-routing.js'),path.join(buildRoot,'functions/_website-routing.js')),
       cp(path.join(ROOT,'js/core/locale.js'),path.join(buildRoot,'js/core/locale.js')),
       cp(path.join(ROOT,'website/generate.mjs'),path.join(buildRoot,'website/generate.mjs')),
+      cp(path.join(ROOT,'website/i18n.mjs'),path.join(buildRoot,'website/i18n.mjs')),
+      cp(path.join(ROOT,'website/locale-metadata.json'),path.join(buildRoot,'website/locale-metadata.json')),
       cp(path.join(ROOT,'website/pages.json'),path.join(buildRoot,'website/pages.json')),
       cp(path.join(ROOT,'website/branches.json'),path.join(buildRoot,'website/branches.json')),
       cp(path.join(ROOT,'website/templates'),path.join(buildRoot,'website/templates'),{recursive:true}),
