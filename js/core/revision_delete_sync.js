@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* CWS Planning V105 — direct D1 delete for Gantt revisions. */
 (function(){
   const MARKER = "v105-direct-revision-delete";
@@ -13,7 +14,7 @@
         headers:{ "Accept":"application/json" }
       });
       const data = await res.json().catch(()=>({}));
-      if(!res.ok || !data.ok) throw new Error(data.error || `Revisie direct verwijderen mislukt (${res.status}).`);
+      if(!res.ok || !data.ok) throw new Error(data.error || CWSL.text`Revisie direct verwijderen mislukt (${res.status}).`);
       try{
         window.CWS = window.CWS || {};
         if(window.CWS.storageStatus){

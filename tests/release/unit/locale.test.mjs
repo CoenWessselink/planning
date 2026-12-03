@@ -1,0 +1,48 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFile} from 'node:fs/promises';
+const helper=await readFile(new URL('../../../js/core/locale.js',import.meta.url),'utf8');
+const catalog=await readFile(new URL('../../../js/core/locale-catalog.js',import.meta.url),'utf8');
+function context({url='https://app.cws-planning.nl/?app=projecten',cookie='',stored=null,blockedStorage=false}={}){
+ const location=new URL(url),values=new Map(stored?[['cws_language',stored]]:[]),events=[],writes=[];
+ const document={documentElement:{lang:'nl'},cookie,readyState:'loading',querySelectorAll:()=>[],addEventListener:()=>{}};
+ const storage={getItem:k=>{if(blockedStorage)throw Error('disabled');return values.get(k)||null;},setItem:(k,v)=>{if(blockedStorage)throw Error('disabled');values.set(k,v);}};
+ const sandbox={document,location,localStorage:storage,history:{state:null,replaceState:(state,title,url)=>{writes.push(String(url));location.href=String(url);}},URL,Intl,CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}},addEventListener:()=>{},dispatchEvent:event=>events.push(event)};
+ sandbox.window=sandbox;vm.createContext(sandbox);vm.runInContext(helper,sandbox);vm.runInContext(catalog,sandbox);return {locale:sandbox.CWSLocale,document,values,events,writes,sandbox};
+}
+test('locale precedence is URL, shared cookie, local preference, legacy setting and Dutch',()=>{
+ let env=context({url:'https://app.cws-planning.nl/?lang=de',cookie:'cws_language=en',stored:'nl'});assert.equal(env.locale.get(),'de');assert.equal(env.locale.usePreference('English'),'de');assert.equal(env.values.get('cws_language'),'de');assert.match(env.document.cookie,/Domain=cws-planning.nl/);
+ env=context({cookie:'cws_language=nl',stored:'de'});assert.equal(env.locale.get(),'nl');assert.equal(env.locale.hasPreference(),true);
+ env=context({stored:'en'});assert.equal(env.locale.get(),'en');
+ env=context();assert.equal(env.locale.get(),'nl');assert.equal(env.locale.hasPreference(),false);assert.equal(env.locale.usePreference('Deutsch'),'de');assert.equal(env.locale.hasPreference(),true);
+ env=context({url:'https://app.cws-planning.nl/?lang=unsupported'});assert.equal(env.locale.get(),'nl');assert.equal(env.locale.set('fr'),false);
+});
+test('a chosen locale is persisted safely on subdomains and host-only previews',()=>{
+ const env=context();env.locale.set('en');assert.equal(env.values.get('cws_language'),'en');assert.match(env.document.cookie,/SameSite=Lax; Domain=cws-planning.nl; Secure/);assert.match(env.writes[0],/lang=en/);assert.equal(env.events[0].detail.language,'en');assert.equal(env.document.documentElement.lang,'en');
+ const preview=context({url:'https://branch.cws-planning.pages.dev/?lang=de',blockedStorage:true});assert.equal(preview.locale.get(),'de');assert.doesNotMatch(preview.document.cookie,/Domain=/);
+});
+test('only owned navigation receives language, preserving query and hash',()=>{
+ const {locale}=context({stored:'de'});assert.equal(locale.url('/beheer/?tab=abonnement#plan'),'/beheer/?tab=abonnement&lang=de#plan');assert.equal(locale.url('https://www.cws-planning.nl/betalen/?plan=monthly'),'https://www.cws-planning.nl/betalen/?plan=monthly&lang=de');assert.equal(locale.url('https://checkout.mollie.com/pay/abc'),'https://checkout.mollie.com/pay/abc');assert.equal(locale.url('mailto:info@cws-planning.nl'),'mailto:info@cws-planning.nl');
+});
+test('authored HTML is translated while customer values, escaped markup and identifiers stay exact',()=>{
+ const {locale}=context({stored:'de'});const name='Opslaan',other='Projecten &lt;img src=x&gt; {0}';
+ assert.equal(locale.html`<h2>Projecten</h2><p>${name}</p><p>${other}</p><button data-action="save" title="Opslaan">Opslaan</button>`,'<h2>Projekte</h2><p>Opslaan</p><p>Projecten &lt;img src=x&gt; {0}</p><button data-action="save" title="Speichern">Speichern</button>');
+ assert.equal(locale.html`<option value="Gereed">Gereed</option><input value="${name}" placeholder="Projectnaam">`,'<option value="Gereed">Abgeschlossen</option><input value="Opslaan" placeholder="Projektname">');
+ assert.equal(locale.text`Projectbudget ${name} ${other} regel ${2}`,`Projektbudget ${name} ${other} Zeile 2`);
+});
+test('template slot numbering remains correct with surrounding authored markup',()=>{
+ const {locale}=context({stored:'en'});
+ assert.equal(locale.html`<p>${'client'}</p><span>${3} geselecteerd</span><small>${'Opslaan'}</small>`,'<p>client</p><span>3 selected</span><small>Opslaan</small>');
+ assert.equal(locale.t('  {11} geselecteerd  ',{11:7}),'  7 selected  ');
+  locale.register({'{8} bron {2}':{en:'{2} source {8}',de:'{2} Quelle {8}'}});
+  assert.equal(locale.t('{12} bron {9}',{12:'client',9:'project'}),'project source client');
+});
+test('date and number presentation follows locale; monetary currency stays explicitly EUR',()=>{
+ const {locale}=context({stored:'de'});assert.equal(locale.formatNumber(1234.5,{minimumFractionDigits:2}),'1.234,50');assert.match(locale.formatNumber(59,{style:'currency',currency:'EUR'}),/€/);locale.set('en');assert.equal(locale.formatNumber(1234.5,{minimumFractionDigits:2}),'1,234.50');assert.match(locale.formatDate('2026-12-03',{month:'long',timeZone:'UTC'}),/December/);
+});
+test('catalogue reports missing source strings instead of silently claiming coverage',()=>{
+ const {locale}=context({stored:'de'});assert.equal(locale.t('Untranslated authored fixture'),'Untranslated authored fixture');assert.equal(locale.missing().includes('Untranslated authored fixture'),true);assert.equal(locale.t('DATA LEEGMAKEN'),'DATA LEEGMAKEN');
+  locale.register({'Untranslated authored fixture':{de:'Übersetzte feste Testquelle',en:'Translated authored fixture'}});
+  assert.equal(locale.missing().includes('Untranslated authored fixture'),false);
+});

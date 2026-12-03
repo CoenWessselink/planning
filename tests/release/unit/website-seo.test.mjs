@@ -23,7 +23,9 @@ test('all public search pages have distinct titles, consistent metadata and fact
   const {pages,directory} = await generated(t), titles = new Set(), descriptions = new Set();
   for (const page of pages.filter(page => !page.private)) {
     const source = await readFile(path.join(directory,page.file),'utf8');
-    const title = decode(source.match(/<title>([^<]+)<\/title>/)?.[1]);
+    const titleMatch = source.match(/<title\b[^>]*>([^<]+)<\/title>/);
+    assert.ok(titleMatch,page.path+' has a title element');
+    const title = decode(titleMatch[1]);
     const description = decode(source.match(/<meta name="description" content="([^"]+)">/)?.[1]);
     assert.ok(title && description,page.path+' has a useful search preview');
     assert.equal(titles.has(title),false,'duplicate title '+page.path);titles.add(title);
@@ -56,9 +58,9 @@ test('nested breadcrumb markup follows the same navigable hierarchy that visitor
     const graph = JSON.parse(source.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
     const crumbs = graph.find(entity=>entity['@type']==='BreadcrumbList').itemListElement;
     assert.deepEqual(crumbs.map(item=>new URL(item.item).pathname),expected);
-    const nav = source.match(/<nav class="breadcrumb" aria-label="Kruimelpad">([\s\S]*?)<\/nav>/)?.[1];
+    const nav = source.match(/<nav class="breadcrumb" aria-label="Kruimelpad"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
     assert.ok(nav,'A visible breadcrumb navigation is present');
-    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)">/g)].map(match=>match[1]),expected.slice(0,-1));
+    assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"[^>]*>/g)].map(match=>match[1]),expected.slice(0,-1));
     assert.ok(nav.includes('aria-current="page"'));
     for (const crumb of crumbs)assert.ok(decode(nav).includes(crumb.name));
   }

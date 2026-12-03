@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
     (async()=>{
       try{
         await window.CWSCompany?.initialize();
@@ -15,6 +16,16 @@
 
         await CWS.init();
 
+        const languageBefore=window.CWSLocale?.get();
+        const settings=CWS.getState().settings||{},storedLocale=settings.datasets?.locale;
+        const legacyLocale=storedLocale?.byId?.[storedLocale?.order?.[0]]||storedLocale||{};
+        window.CWSLocale?.usePreference(settings.preferences?.language||legacyLocale.language);
+        if(languageBefore!==window.CWSLocale?.get()){
+          // Source constants are evaluated at boot. Reload once after resolving
+          // a legacy company preference so shell and iframe agree from the start.
+          location.replace(window.CWSLocale.url(location.href));return;
+        }
+
         const refreshStatus = CWS_Shell.refreshStatus;
 
         refreshStatus();
@@ -27,31 +38,31 @@
         const runDemoData = () => {
           if(!CWS.hasPermission("admin_settings")){
             CWS.audit("demo_data_attempt_blocked", { reason:"permission", role:CWS.getState().user?.role || "unknown" });
-            return UI.toast("Alleen een beheerder kan demo data laden.");
+            return UI.toast(CWSL.t("Alleen een beheerder kan demo data laden."));
           }
           const metrics = CWS.getStateMetrics?.() || {};
           CWS.audit("demo_data_attempt", { projectCount:Number(metrics.projectCount || 0) });
-          const typed = prompt(`Demo data vervangt de huidige planning (${metrics.projectCount || 0} projecten). Typ exact DEMO OVERSCHRIJVEN om door te gaan.`);
-          if(typed !== "DEMO OVERSCHRIJVEN") return UI.toast("Demo data geblokkeerd; bestaande planning blijft veilig.");
+          const typed = prompt(CWSL.text`Demo data vervangt de huidige planning (${metrics.projectCount || 0} projecten). Typ exact DEMO OVERSCHRIJVEN om door te gaan.`);
+          if(typed !== "DEMO OVERSCHRIJVEN") return UI.toast(CWSL.t("Demo data geblokkeerd; bestaande planning blijft veilig."));
           CWS.recovery?.createRecoverySnapshot?.("before_demo_reset");
           CWS.resetDemo();
-          UI.toast("Demo data geladen.");
+          UI.toast(CWSL.t("Demo data geladen."));
           setTimeout(()=>Router.loadApp("projecten"), 80);
         };
 
         const runClearData = () => {
           if(!CWS.hasPermission("admin_settings")){
             CWS.audit("clear_data_attempt_blocked", { reason:"permission", role:CWS.getState().user?.role || "unknown" });
-            return UI.toast("Alleen een beheerder kan alle data wissen.");
+            return UI.toast(CWSL.t("Alleen een beheerder kan alle data wissen."));
           }
           const metrics = CWS.getStateMetrics?.() || {};
           CWS.audit("clear_data_attempt", { projectCount:Number(metrics.projectCount || 0) });
-          const typed = prompt(`Data leegmaken verwijdert de huidige planning (${metrics.projectCount || 0} projecten). Typ exact DATA LEEGMAKEN om door te gaan.`);
-          if(typed !== "DATA LEEGMAKEN") return UI.toast("Data leegmaken geblokkeerd; bestaande planning blijft veilig.");
-          if(!confirm("Alle CWS Planning-data verwijderen? Deze actie kan niet ongedaan worden gemaakt.")) return;
+          const typed = prompt(CWSL.text`Data leegmaken verwijdert de huidige planning (${metrics.projectCount || 0} projecten). Typ exact DATA LEEGMAKEN om door te gaan.`);
+          if(typed !== "DATA LEEGMAKEN") return UI.toast(CWSL.t("Data leegmaken geblokkeerd; bestaande planning blijft veilig."));
+          if(!confirm(CWSL.t("Alle CWS Planning-data verwijderen? Deze actie kan niet ongedaan worden gemaakt."))) return;
           CWS.recovery?.createRecoverySnapshot?.("before_clear_all");
           CWS.clearAll();
-          UI.toast("Data geleegd.");
+          UI.toast(CWSL.t("Data geleegd."));
           Router.loadApp("projecten");
         };
 
@@ -75,7 +86,7 @@
         Router.showBootError?.(String(error.message || error));
         const warning = document.getElementById("storageWarning");
         warning.hidden = false;
-        warning.textContent = "De planning kon niet worden geladen. Probeer opnieuw of open Meldingen voor herstel.";
+        warning.textContent = CWSL.t("De planning kon niet worden geladen. Probeer opnieuw of open Meldingen voor herstel.");
         document.body.dataset.cwsBootError = "true";
       }
     })();

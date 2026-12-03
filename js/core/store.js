@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* CWS Planning - Persistent Store (Build 26) */
 window.CWS = window.CWS || {};
 
@@ -147,7 +148,7 @@ window.CWS = window.CWS || {};
 
   const loadChunkedRemoteStateBody = async (manifest, version) => {
     const count = Number(manifest?.chunkCount || 0);
-    if(!count || count < 1) throw new Error("D1 chunked state manifest bevat geen chunks.");
+    if(!count || count < 1) throw new Error(CWSL.t("D1 chunked state manifest bevat geen chunks."));
     const chunks = new Array(count);
     const maxParallel = 4;
     let next = 0;
@@ -403,12 +404,12 @@ window.CWS = window.CWS || {};
     return mutate("settings_departments_updated", {}, draft => {
       const current = draft.settings.tables.departments || [];
       const rows = fn(deepClone(current));
-      if(!Array.isArray(rows)) throw new Error("De afdelingentabel is ongeldig.");
+      if(!Array.isArray(rows)) throw new Error(CWSL.t("De afdelingentabel is ongeldig."));
       const names = new Set();
       rows.forEach(row => {
         const name = deptRowName(row);
         if(!name) return;
-        if(names.has(deptNorm(name))) throw new Error(`Afdeling ${name} bestaat al.`);
+        if(names.has(deptNorm(name))) throw new Error(CWSL.text`Afdeling ${name} bestaat al.`);
         names.add(deptNorm(name));
       });
       // Only this explicit Settings edit may deliberately re-create a removed master.
@@ -1199,7 +1200,7 @@ window.CWS = window.CWS || {};
   });
   const createDepartmentRemoteSnapshot = (candidate, base=remoteBaseSnapshot) => {
     if(!base){
-      const error=new Error("De oorspronkelijke gedeelde planning ontbreekt. Laad deze opnieuw voordat u opslaat.");
+      const error=new Error(CWSL.t("De oorspronkelijke gedeelde planning ontbreekt. Laad deze opnieuw voordat u opslaat."));
       error.cwsGuard="department-scope-base-required";
       throw error;
     }
@@ -1298,7 +1299,7 @@ window.CWS = window.CWS || {};
       return new Response([204,205,304].includes(response.status)?null:body,{status:response.status,statusText:response.statusText,headers:response.headers});
     }catch(error){
       if(controller.signal.aborted || error?.name === "AbortError" || String(error?.message || "").includes("timeout")){
-        const timeout = new Error(`${label} duurt te lang (${timeoutMs} ms).`);
+        const timeout = new Error(CWSL.text`${label} duurt te lang (${timeoutMs} ms).`);
         timeout.name = "CWSFetchTimeout";
         timeout.cwsTimeout = true;
         throw timeout;
@@ -1362,7 +1363,7 @@ window.CWS = window.CWS || {};
           storageStatus.isPreviewDeployment = runtimeInfo().isPreviewDeployment;
           return { ok:true, data };
         }
-        throw new Error(data?.error || `D1 health-check mislukt (${response.status}).`);
+        throw new Error(data?.error || CWSL.text`D1 health-check mislukt (${response.status}).`);
       }catch(error){
         if(storageStatus.stateSource !== "remote-d1") storageStatus.d1Reachable = false;
         storageStatus.lastError = error?.message || String(error || "D1 health-check mislukt.");
@@ -1375,7 +1376,7 @@ window.CWS = window.CWS || {};
         const response = await fetchWithTimeout(API_IDENTITY, { headers:{ "Accept":"application/json" } }, IDENTITY_FETCH_TIMEOUT_MS, "Access identity");
         const data = await response.json().catch(()=>({}));
         if(!response.ok || !data?.ok){
-          const error = new Error(data?.error || `Identiteit laden mislukt (${response.status}).`);
+          const error = new Error(data?.error || CWSL.text`Identiteit laden mislukt (${response.status}).`);
           error.status = response.status;
           throw error;
         }
@@ -1436,7 +1437,7 @@ window.CWS = window.CWS || {};
         try{
           manifest = JSON.parse(raw);
         }catch(error){
-          throw new Error(`D1 chunk-manifest is ongeldige JSON (${error.message}).`);
+          throw new Error(CWSL.text`D1 chunk-manifest is ongeldige JSON (${error.message}).`);
         }
         raw = await loadChunkedRemoteStateBody(manifest, version);
       }
@@ -1446,7 +1447,7 @@ window.CWS = window.CWS || {};
         try{
           remoteState = JSON.parse(raw);
         }catch(error){
-          throw new Error(`D1-state is ongeldige JSON (${error.message}).`);
+          throw new Error(CWSL.text`D1-state is ongeldige JSON (${error.message}).`);
         }
       }
 
@@ -1475,7 +1476,7 @@ window.CWS = window.CWS || {};
     async save(snapshot, options={}){
       if(storageStatus.mode !== "api") return { ok:true, local:true };
       if(storageStatus.stateSource !== "remote-d1") {
-        const error = new Error("Opslaan geblokkeerd: lokale fallback mag productie-D1 niet automatisch overschrijven.");
+        const error = new Error(CWSL.t("Opslaan geblokkeerd: lokale fallback mag productie-D1 niet automatisch overschrijven."));
         error.cwsGuard = "v78-fallback-to-d1-guard";
         throw error;
       }
@@ -1516,7 +1517,7 @@ window.CWS = window.CWS || {};
       }, SAVE_FETCH_TIMEOUT_MS, "D1 state-save");
       const data = await response.json().catch(()=>({}));
       if(response.status === 409){
-        const err = new Error(data.error || "State is gewijzigd door een andere gebruiker.");
+        const err = new Error(data.error || CWSL.t("State is gewijzigd door een andere gebruiker."));
         err.status = 409;
         err.currentVersion = data.currentVersion;
         err.code = data.code || null;
@@ -1524,7 +1525,7 @@ window.CWS = window.CWS || {};
         throw err;
       }
       if(!response.ok || !data.ok){
-        const err = new Error(data.error || `State opslaan mislukt (${response.status}).`);
+        const err = new Error(data.error || CWSL.text`State opslaan mislukt (${response.status}).`);
         err.status = response.status;
         err.responseData = data;
         throw err;
@@ -1540,7 +1541,7 @@ window.CWS = window.CWS || {};
     },
     async reset(){
       if(storageStatus.mode !== "api") return { ok:true, local:true };
-      if(storageStatus.stateSource !== "remote-d1") throw new Error("Reset geblokkeerd: de gedeelde planning is niet bereikbaar.");
+      if(storageStatus.stateSource !== "remote-d1") throw new Error(CWSL.t("Reset geblokkeerd: de gedeelde planning is niet bereikbaar."));
       const response = await fetchWithTimeout(API_STATE_RESET, {
         method:"POST",
         headers:{
@@ -1552,7 +1553,7 @@ window.CWS = window.CWS || {};
       }, SAVE_FETCH_TIMEOUT_MS, "D1 state-reset");
       const data = await response.json().catch(()=>({}));
       if(response.status === 409){
-        const error = new Error(data.error || "State is gewijzigd door een andere gebruiker.");
+        const error = new Error(data.error || CWSL.t("State is gewijzigd door een andere gebruiker."));
         error.status = 409;
         error.currentVersion = data.currentVersion;
         error.code = data.code || null;
@@ -1560,7 +1561,7 @@ window.CWS = window.CWS || {};
         throw error;
       }
       if(!response.ok || !data.ok){
-        const error = new Error(data.error || `Planning wissen mislukt (${response.status}).`);
+        const error = new Error(data.error || CWSL.text`Planning wissen mislukt (${response.status}).`);
         error.status = response.status;
         throw error;
       }
@@ -1651,7 +1652,7 @@ window.CWS = window.CWS || {};
     const intentionalDestructive = reason === "clear-all" || reason === "reset-demo" || reason.startsWith("import:") || /restore|recovery|repair/i.test(reason);
     const validation = validateState(snapshot, { allowDestructive:intentionalDestructive });
     if(!validation.valid){
-      const error = new Error(`Opslaan geblokkeerd: ${validation.errors[0] || "state-validatie mislukt."}`);
+      const error = new Error(CWSL.text`Opslaan geblokkeerd: ${validation.errors[0] || CWSL.t("state-validatie mislukt.")}`);
       error.cwsGuard = "v72-validation-guard";
       throw error;
     }
@@ -1661,7 +1662,7 @@ window.CWS = window.CWS || {};
       remoteBaseSnapshot = deepClone(snapshot);
     }else{
       const result = await storageAdapter.save(snapshot, { reason });
-      if(result?.local || !result?.ok) throw new Error("De gedeelde opslag heeft deze wijziging niet bevestigd.");
+      if(result?.local || !result?.ok) throw new Error(CWSL.t("De gedeelde opslag heeft deze wijziging niet bevestigd."));
     }
     clearRemoteSaveRetry();
     // The response confirms the sent snapshot, never edits made while awaiting it.
@@ -1780,25 +1781,25 @@ window.CWS = window.CWS || {};
       try{ database?.close(); }catch(_){}
       if(error) reject(error); else resolve(true);
     };
-    const timer = setTimeout(() => finish(new Error("Herstelopslag reageert niet op tijd.")), 5000);
+    const timer = setTimeout(() => finish(new Error(CWSL.t("Herstelopslag reageert niet op tijd."))), 5000);
     try{
       const request = indexedDB.open("cws-conflict-recovery-v1:"+companyCachePrefix, 1);
       request.onupgradeneeded = () => request.result.createObjectStore("snapshots", { keyPath:"key" });
-      request.onerror = () => finish(request.error || new Error("Herstelopslag kon niet worden geopend."));
-      request.onblocked = () => finish(new Error("Herstelopslag wordt door een ander tabblad geblokkeerd."));
+      request.onerror = () => finish(request.error || new Error(CWSL.t("Herstelopslag kon niet worden geopend.")));
+      request.onblocked = () => finish(new Error(CWSL.t("Herstelopslag wordt door een ander tabblad geblokkeerd.")));
       request.onsuccess = () => {
         database = request.result;
         if(settled){ database.close(); return; }
         try{
           const transaction = database.transaction("snapshots", "readwrite");
           transaction.objectStore("snapshots").put({ key, raw });
-          transaction.onerror = transaction.onabort = () => finish(transaction.error || new Error("Herstelkopie schrijven is mislukt."));
+          transaction.onerror = transaction.onabort = () => finish(transaction.error || new Error(CWSL.t("Herstelkopie schrijven is mislukt.")));
           transaction.oncomplete = () => {
             try{
               const verify = database.transaction("snapshots", "readonly");
               const read = verify.objectStore("snapshots").get(key);
-              verify.onerror = verify.onabort = () => finish(verify.error || new Error("Herstelkopie lezen is mislukt."));
-              verify.oncomplete = () => finish(read.result?.raw === raw ? null : new Error("Herstelkopie wijkt af na teruglezen."));
+              verify.onerror = verify.onabort = () => finish(verify.error || new Error(CWSL.t("Herstelkopie lezen is mislukt.")));
+              verify.oncomplete = () => finish(read.result?.raw === raw ? null : new Error(CWSL.t("Herstelkopie wijkt af na teruglezen.")));
             }catch(error){ finish(error); }
           };
         }catch(error){ finish(error); }
@@ -1827,7 +1828,7 @@ window.CWS = window.CWS || {};
         confirmedConflictBackup = snapshot;
         return true;
       }
-      throw new Error("Tijdens bewaren zijn nieuwe wijzigingen ingevoerd. Probeer opnieuw wanneer u klaar bent met invoeren.");
+      throw new Error(CWSL.t("Tijdens bewaren zijn nieuwe wijzigingen ingevoerd. Probeer opnieuw wanneer u klaar bent met invoeren."));
     }catch(error){
       storageStatus.conflictBackupError = error?.message || String(error);
       storageStatus.lastError = "Lokale herstelkopie kon niet worden bewaard. Houd dit scherm open en download eerst uw wijzigingen.";
@@ -1876,11 +1877,11 @@ window.CWS = window.CWS || {};
         if(!await preserveConflictSnapshot("before-conflict-retry")) return false;
         const remote = await storageAdapter.load({ adoptVersion:false, background:true });
         if(!remote.exists || !remote.state || remote.version < remoteVersion){
-          throw new Error("Actuele serverstate ontbreekt of is ouder dan de geladen versie; samenvoegen geblokkeerd.");
+          throw new Error(CWSL.t("Actuele serverstate ontbreekt of is ouder dan de geladen versie; samenvoegen geblokkeerd."));
         }
         const incomingRaw = deepClone(remote.state);
         const incoming = normalizeState(deepClone(remote.state));
-        if(!stateIsValidRemoteDocument(incoming)) throw new Error("Actuele serverstate is ongeldig; samenvoegen geblokkeerd.");
+        if(!stateIsValidRemoteDocument(incoming)) throw new Error(CWSL.t("Actuele serverstate is ongeldig; samenvoegen geblokkeerd."));
         if(!await preserveConflictSnapshot("before-conflict-merge")) return false;
         // Read live state AFTER both GET and backup: preserve edits made during
         // either asynchronous operation, including an IndexedDB quota fallback.
@@ -1901,7 +1902,7 @@ window.CWS = window.CWS || {};
         }
         rebuildGanttHoursByDay(candidate);
         const validation = validateState(candidate);
-        if(!validation.valid) throw new Error(`Samengevoegde planning ongeldig: ${validation.errors[0]}`);
+        if(!validation.valid) throw new Error(CWSL.text`Samengevoegde planning ongeldig: ${validation.errors[0]}`);
         // Advance the CAS base only together with the verified merged document.
         state = candidate;
         remoteBaseSnapshot = isScopedDepartmentUser() ? incomingRaw : createRemoteSaveSnapshot(incoming);
@@ -2300,7 +2301,7 @@ window.CWS = window.CWS || {};
       return { ok:false, errors:["App-state wordt nog geladen."], state };
     }
     const fn = typeof payload === "function" ? payload : mutator;
-    if(typeof fn !== "function") throw new Error("CWS.mutate vereist een mutatiefunctie.");
+    if(typeof fn !== "function") throw new Error(CWSL.t("CWS.mutate vereist een mutatiefunctie."));
     const before = deepClone(state);
     const draft = deepClone(state);
     let resultValue;
@@ -2768,7 +2769,7 @@ window.CWS = window.CWS || {};
   const clearAll = () => {
     if(!hasPermission("admin_settings")){
       audit("clear_data_attempt_blocked", { reason:"permission", role:state.user?.role || "unknown" });
-      toast("Alleen een beheerder kan alle data wissen.", "error");
+      toast(CWSL.t("Alleen een beheerder kan alle data wissen."), "error");
       return false;
     }
     createRecoverySnapshot("before_clear_all");
@@ -2787,7 +2788,7 @@ window.CWS = window.CWS || {};
     if(isPublicDemo())return resetPublicDemo();
     if(!hasPermission("admin_settings")){
       audit("demo_data_attempt_blocked", { reason:"permission", role:state.user?.role || "unknown" });
-      toast("Alleen een beheerder kan demo data laden.", "error");
+      toast(CWSL.t("Alleen een beheerder kan demo data laden."), "error");
       return false;
     }
     createRecoverySnapshot("before_demo_reset");
@@ -3231,7 +3232,7 @@ window.CWS = window.CWS || {};
   const ganttCalendarDays = (start,end) => {
     if(!ganttIsoDate(start)||!ganttIsoDate(end)||end<start)return [];
     const count=Math.round((new Date(end+"T00:00:00Z")-new Date(start+"T00:00:00Z"))/86400000)+1;
-    if(count>MAX_GANTT_DATE_SCAN_DAYS)throw new Error("De periode voor daguren is te lang.");
+    if(count>MAX_GANTT_DATE_SCAN_DAYS)throw new Error(CWSL.t("De periode voor daguren is te lang."));
     return Array.from({length:count},(_,i)=>isoDateUTC(addDaysUTC(new Date(start+"T00:00:00Z"),i)));
   };
   const ganttDailyOverrides = row => row?.dailyHoursOverrides && typeof row.dailyHoursOverrides==="object" && !Array.isArray(row.dailyHoursOverrides) ? row.dailyHoursOverrides : {};
@@ -3435,7 +3436,7 @@ window.CWS = window.CWS || {};
 
   const ganttDailyEditSources = (target,options={}) => {
     const start=String(options.start||""),end=String(options.end||options.start||"");
-    if(!ganttIsoDate(start)||!ganttIsoDate(end)||end<start)throw new Error("Kies geldige datums voor de daguren.");
+    if(!ganttIsoDate(start)||!ganttIsoDate(end)||end<start)throw new Error(CWSL.t("Kies geldige datums voor de daguren."));
     const days=ganttCalendarDays(start,end),projectId=String(options.projectId||""),dept=String(options.dept||"");
     const allowed=(pid,value)=>{
       const project=target.projects?.byId?.[pid];
@@ -3476,14 +3477,14 @@ window.CWS = window.CWS || {};
   };
 
   const ganttApplyDailyEdits = (target,changes) => {
-    if(!Array.isArray(changes))throw new Error("Dagurenwijzigingen ontbreken.");
+    if(!Array.isArray(changes))throw new Error(CWSL.t("Dagurenwijzigingen ontbreken."));
     const allocation=calculateGanttDailyAllocation(target),validated=[],seen=new Set(),signature=ganttDailySignatureFactory(target);
     const tasks=new Map(allocation.tasks.map(task=>[JSON.stringify([task.projectId,String(task.row.id)]),task])),assignments=new Map((target.planningAssignments||[]).map(a=>[String(a.id),a]));
     for(const change of changes){
       const source=change?.source,text=String(change?.hours??"").trim(),hours=Number(text.replace(",","."));
-      if(!/^\d+(?:[.,]\d{1,6})?$/.test(text)||!Number.isFinite(hours)||hours<0)throw new Error("Vul geldige daguren in: nul of een positief getal met maximaal zes decimalen.");
-      if(!source||!["task","assignment"].includes(source.type)||!ganttIsoDate(source.date))throw new Error("Kies een bestaande taak of planningregel voor deze dag.");
-      if(signature(source)!==source.signature)throw new Error("Een bronregel is ondertussen gewijzigd. Open de actuele daguren opnieuw.");
+      if(!/^\d+(?:[.,]\d{1,6})?$/.test(text)||!Number.isFinite(hours)||hours<0)throw new Error(CWSL.t("Vul geldige daguren in: nul of een positief getal met maximaal zes decimalen."));
+      if(!source||!["task","assignment"].includes(source.type)||!ganttIsoDate(source.date))throw new Error(CWSL.t("Kies een bestaande taak of planningregel voor deze dag."));
+      if(signature(source)!==source.signature)throw new Error(CWSL.t("Een bronregel is ondertussen gewijzigd. Open de actuele daguren opnieuw."));
       let current;
       if(source.type==="task"){
         const task=tasks.get(JSON.stringify([String(source.projectId),String(source.taskId)]));
@@ -3495,11 +3496,11 @@ window.CWS = window.CWS || {};
         const a=assignments.get(String(source.assignmentId));
         if(a&&a.status!=="geannuleerd"&&String(a.projectId||"")===source.projectId&&String(a.ganttTaskId||"")===source.taskId&&String(a.date||"").slice(0,10)===source.date&&source.key===`assignment:${a.id}:${source.date}`)current={...source,locked:!!a.locked,outsideSchedule:false};
       }
-      if(!current)throw new Error("De bronregel bestaat niet meer op deze datum.");
-      if(current.locked)throw new Error(current.reason||"Een vergrendelde taak kan niet worden gewijzigd.");
-      if(current.outsideSchedule&&change.allowExtend!==true)throw new Error("Bevestig dat het taakbereik tot de gekozen datum wordt uitgebreid.");
+      if(!current)throw new Error(CWSL.t("De bronregel bestaat niet meer op deze datum."));
+      if(current.locked)throw new Error(current.reason||CWSL.t("Een vergrendelde taak kan niet worden gewijzigd."));
+      if(current.outsideSchedule&&change.allowExtend!==true)throw new Error(CWSL.t("Bevestig dat het taakbereik tot de gekozen datum wordt uitgebreid."));
       if(current.outsideSchedule)ganttCalendarDays(current.requiredExtension.start,current.requiredExtension.end);
-      if(seen.has(current.key))throw new Error("Dezelfde dagbron staat meer dan één keer in deze wijziging.");
+      if(seen.has(current.key))throw new Error(CWSL.t("Dezelfde dagbron staat meer dan één keer in deze wijziging."));
       seen.add(current.key);validated.push({source:current,hours:ganttRoundHours(hours),allowExtend:change.allowExtend===true});
     }
     // Validate the complete batch first. The caller persists this draft through
@@ -3583,7 +3584,7 @@ window.CWS = window.CWS || {};
       const next={};
       for(const [date,hours] of Object.entries(overrides)){
         const moved=moving?isoDateUTC(addDaysUTC(new Date(date+"T00:00:00Z"),delta)):date;
-        if(moved<schedule.start||moved>schedule.end){if(hours>0)throw new Error(`De taak bevat daguren op ${moved} buiten het nieuwe bereik. Verplaats die daguren eerst of wijzig bewust de totale taakuren om ze opnieuw te verdelen.`);continue;}
+        if(moved<schedule.start||moved>schedule.end){if(hours>0)throw new Error(CWSL.text`De taak bevat daguren op ${moved} buiten het nieuwe bereik. Verplaats die daguren eerst of wijzig bewust de totale taakuren om ze opnieuw te verdelen.`);continue;}
         next[moved]=hours;
       }
       row.dailyHoursOverrides=next;
@@ -3617,7 +3618,7 @@ window.CWS = window.CWS || {};
           const removedIds=new Set((draft.ganttV2.byProject[projectId]?.rows||[]).map(row=>String(row.id)).filter(id=>!nextIds.has(id)));
           for(const assignment of draft.planningAssignments||[]){
             if(!assignment.sourceAssignmentId||String(assignment.sourceProjectId||assignment.projectId||"")!==String(projectId)||!removedIds.has(String(assignment.sourceTaskId||assignment.ganttTaskId||""))||assignment.status==="geannuleerd")continue;
-            if(assignment.locked)throw new Error("Deze taak heeft vergrendelde verplaatste daguren. Ontgrendel deze eerst.");
+            if(assignment.locked)throw new Error(CWSL.t("Deze taak heeft vergrendelde verplaatste daguren. Ontgrendel deze eerst."));
             assignment.status="geannuleerd";
           }
         }
@@ -3653,7 +3654,7 @@ window.CWS = window.CWS || {};
         draft.ganttV2 = draft.ganttV2 || { byProject:{}, ui:{} };
         draft.ganttV2.byProject = draft.ganttV2.byProject || {};
         const project = draft.projects?.byId?.[projectId];
-        if(!project) throw new Error("Project niet gevonden.");
+        if(!project) throw new Error(CWSL.t("Project niet gevonden."));
         const base = parseNLDateToUTC(project.start) || new Date();
         let cursorIso = nextGanttWorkIso(draft, isoDateUTC(base));
         const pack = draft.tasks?.byProject?.[projectId];
@@ -3774,14 +3775,14 @@ window.CWS = window.CWS || {};
     while(stack.length){
       const item = stack.pop();
       nodes += 1;
-      if(nodes > MAX_STATE_IMPORT_NODES) throw new Error("Import bevat te veel onderdelen.");
-      if(item.depth > 40) throw new Error("Import is te diep genest.");
+      if(nodes > MAX_STATE_IMPORT_NODES) throw new Error(CWSL.t("Import bevat te veel onderdelen."));
+      if(item.depth > 40) throw new Error(CWSL.t("Import is te diep genest."));
       const current = item.value;
-      if(typeof current === "string" && current.length > 1600000) throw new Error("Import bevat een te lange tekstwaarde.");
+      if(typeof current === "string" && current.length > 1600000) throw new Error(CWSL.t("Import bevat een te lange tekstwaarde."));
       if(!current || typeof current !== "object") continue;
-      if(seen.has(current)) throw new Error("Import bevat een circulaire structuur.");
+      if(seen.has(current)) throw new Error(CWSL.t("Import bevat een circulaire structuur."));
       seen.add(current);
-      if(Array.isArray(current) && current.length > 100000) throw new Error("Import bevat een te grote lijst.");
+      if(Array.isArray(current) && current.length > 100000) throw new Error(CWSL.t("Import bevat een te grote lijst."));
       const children = Array.isArray(current) ? current : Object.values(current);
       for(let index=children.length-1; index>=0; index-=1) stack.push({ value:children[index], depth:item.depth+1 });
     }
@@ -3790,16 +3791,16 @@ window.CWS = window.CWS || {};
   const validateImportedObject = (value) => {
     assertImportComplexity(value);
     const serialized = JSON.stringify(value);
-    if(importByteLength(serialized) > MAX_STATE_IMPORT_BYTES) throw new Error("Import is te groot (maximaal 8 MB).");
+    if(importByteLength(serialized) > MAX_STATE_IMPORT_BYTES) throw new Error(CWSL.t("Import is te groot (maximaal 8 MB)."));
     return value;
   };
 
   const extractStateJsonFromAnyText = (input) => {
     if(input && typeof input === "object") return validateImportedObject(input);
     const source = String(input || "");
-    if(importByteLength(source) > MAX_STATE_IMPORT_BYTES) throw new Error("Import is te groot (maximaal 8 MB).");
+    if(importByteLength(source) > MAX_STATE_IMPORT_BYTES) throw new Error(CWSL.t("Import is te groot (maximaal 8 MB)."));
     const raw = source.trim();
-    if(!raw) throw new Error("Geen state JSON aangeleverd.");
+    if(!raw) throw new Error(CWSL.t("Geen state JSON aangeleverd."));
     try{ return validateImportedObject(JSON.parse(raw)); }catch(error){ if(error?.message && !/JSON/i.test(String(error.message))) throw error; }
 
     // D1 export usually contains an INSERT row with the JSON state in a SQL string.
@@ -3832,7 +3833,7 @@ window.CWS = window.CWS || {};
     if(a >= 0 && b > a){
       try{ return validateImportedObject(JSON.parse(unescapeSql(jsonish.slice(a,b+1)))); }catch(_e){}
     }
-    throw new Error("Geen bruikbare state_json gevonden. Upload/plak een JSON- of SQL-export met app_state.state_json.");
+    throw new Error(CWSL.t("Geen bruikbare state_json gevonden. Upload/plak een JSON- of SQL-export met app_state.state_json."));
   };
 
   const previewImport = (raw) => {
@@ -4298,10 +4299,10 @@ window.CWS = window.CWS || {};
   // Namespace browser recovery data only after identity and membership are verified.
   let companyCachePrefix = "tenant:default:";
   const configureCompanyContext = context => {
-    if(initStarted) throw new Error("Bedrijfscontext kan niet tijdens een actieve planning worden gewijzigd.");
+    if(initStarted) throw new Error(CWSL.t("Bedrijfscontext kan niet tijdens een actieve planning worden gewijzigd."));
     const id=String(context.companyId||"");
     const email=String(context.email||"").trim().toLowerCase();
-    if(!id || !email) throw new Error("Gecontroleerde bedrijfscontext ontbreekt.");
+    if(!id || !email) throw new Error(CWSL.t("Gecontroleerde bedrijfscontext ontbreekt."));
     companyCachePrefix=`cws.r05:${encodeURIComponent(email)}:${encodeURIComponent(id)}:`;
     const previous={tenant:KEY_TENANT,global:KEY_GLOBAL,backup:KEY_BACKUP,pending:KEY_PENDING_BASE,last:V67_LAST_GOOD_KEY,recovery:V67_RECOVERY_SNAPSHOT_KEY,lock:V68_LOCK_KEY};
     KEY_TENANT=companyCachePrefix+"state";
@@ -4332,7 +4333,7 @@ window.CWS = window.CWS || {};
   };
 
   const configurePublicDemo = context => {
-    if(!isPublicDemo() || context.demoSession!==window.CWSDemo.getSession().id || context.demoSector!==window.CWSDemo.getSector())throw new Error("Een geldige, afzonderlijke democontext is vereist.");
+    if(!isPublicDemo() || context.demoSession!==window.CWSDemo.getSession().id || context.demoSector!==window.CWSDemo.getSector())throw new Error(CWSL.t("Een geldige, afzonderlijke democontext is vereist."));
     configureCompanyContext(context);
     LOCAL_TEST_PREFIX=window.CWSDemo.storagePrefix();
     LOCAL_TEST_SESSION_KEY=LOCAL_TEST_PREFIX+"session";
@@ -4345,7 +4346,7 @@ window.CWS = window.CWS || {};
     remoteBaseSnapshot=null;remoteSaveQueued=false;remoteSaveQueuedReason="";
     Object.assign(storageStatus,{mode:"local",stateSource:"demo",localTestMode:true,label:localTestLabel(),unsynced:false,lastError:null});
     guardLocalTestFrames();
-    if(!writeLocalSnapshot(state))throw new Error("Je browser kan de demo niet bewaren. Sta lokale browseropslag toe en probeer opnieuw.");
+    if(!writeLocalSnapshot(state))throw new Error(CWSL.t("Je browser kan de demo niet bewaren. Sta lokale browseropslag toe en probeer opnieuw."));
     return {companyId:context.companyId,sector:context.demoSector};
   };
   const resetPublicDemo = () => {

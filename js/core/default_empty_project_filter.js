@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* Visual input hints only. Each module owns its filters and remembered context. */
 const CWS_DefaultEmptyProjectFilter = (() => {
   let bound = false;
@@ -12,7 +13,7 @@ const CWS_DefaultEmptyProjectFilter = (() => {
       });
       const ganttSearch = doc.getElementById("projectSearch");
       if(ganttSearch && !ganttSearch.placeholder) {
-        ganttSearch.placeholder = "Zoek projectnummer, naam of opdrachtgever...";
+        ganttSearch.placeholder = CWSL.t("Zoek projectnummer, naam of opdrachtgever...");
       }
     } catch (_) {}
   }

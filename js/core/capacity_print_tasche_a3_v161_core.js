@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 (function(){
   "use strict";
 
@@ -29,7 +30,7 @@
   const num = v => {
     const n = Number(v || 0);
     if(!n) return "";
-    return new Intl.NumberFormat("nl-NL", { maximumFractionDigits:Number.isInteger(n) ? 0 : 2 }).format(round(n));
+    return new Intl.NumberFormat(CWSL.locale(), { maximumFractionDigits:Number.isInteger(n) ? 0 : 2 }).format(round(n));
   };
 
   const clean=value=>String(value??"").replace(/\s+/g," ").trim();
@@ -65,7 +66,7 @@
   }
   function printBranding(data){
     const branding=companyBranding();
-    if(data&&Object.hasOwn(data,"printCompanyId")&&data.printCompanyId!==branding.id)throw new Error("De bedrijfskeuze is gewijzigd. Open de planning opnieuw voordat u afdrukt.");
+    if(data&&Object.hasOwn(data,"printCompanyId")&&data.printCompanyId!==branding.id)throw new Error(CWSL.t("De bedrijfskeuze is gewijzigd. Open de planning opnieuw voordat u afdrukt."));
     return branding;
   }
   function cachedLogoFor(data){
@@ -77,7 +78,7 @@
     return new Promise((resolve,reject)=>{
       const reader=new FileReader();
       reader.onload=()=>resolve(String(reader.result||""));
-      reader.onerror=()=>reject(reader.error||new Error("Logo kon niet als data-URL worden gelezen."));
+      reader.onerror=()=>reject(reader.error||new Error(CWSL.t("Logo kon niet als data-URL worden gelezen.")));
       reader.readAsDataURL(blob);
     });
   }
@@ -92,9 +93,9 @@
       const owner=companyOwner();
       const request=owner?.fetch?owner.fetch.bind(owner):fetch;
       const response=await request(branding.logo,{cache:"no-store",credentials:"same-origin",headers:{"X-CWS-Company":branding.id}});
-      if(!response.ok)throw new Error("Logo HTTP "+response.status);
+      if(!response.ok)throw new Error(CWSL.t("Logo HTTP ")+response.status);
       const actual=response.headers?.get?.("X-CWS-Company");
-      if(actual&&actual!==branding.id)throw new Error("Logo hoort bij een andere bedrijfsomgeving.");
+      if(actual&&actual!==branding.id)throw new Error(CWSL.t("Logo hoort bij een andere bedrijfsomgeving."));
       const blob=await response.blob();
       if(!/^image\/(?:png|jpeg|webp)$/.test(blob.type)||blob.size>1200000)return "";
       const dataUrl=safeRasterData(await blobToDataUrl(blob));
@@ -291,7 +292,7 @@
     if(current&&(options.start!==undefined||options.range==="custom"))modelOptions.start=options.start??"";
     if(current&&(options.end!==undefined||options.range==="custom"))modelOptions.end=options.end??"";
     const capacityModel=window.CWS_CapacityModel?.build(st,modelOptions);
-    if(current&&!capacityModel)throw new Error("Het gedeelde capaciteitsmodel is nog niet geladen. Probeer opnieuw.");
+    if(current&&!capacityModel)throw new Error(CWSL.t("Het gedeelde capaciteitsmodel is nog niet geladen. Probeer opnieuw."));
     const weeks=capacityModel?capacityModel.columns.map(column=>{
       const day=new Date(`${column.start}T00:00:00Z`),week=isoWeekFromDate(day);
       return {...column,mode,calendarYear:day.getUTCFullYear(),isoYear:week.isoYear,isoWeek:week.isoWeek,monthLabel:NL_MONTHS[day.getUTCMonth()],mondayDate:column.start,startDate:column.start,endDate:column.end};
@@ -386,26 +387,26 @@
     return names.length === 1 ? names[0] : "Alle geselecteerde afdelingen";
   }
   function cell(value, cls = ""){
-    return `<td class="${cls.trim()}">${esc(value===0?"0":num(value))}</td>`;
+    return CWSL.html`<td class="${cls.trim()}">${esc(value===0?"0":num(value))}</td>`;
   }
   function weekCells(weeks, values, color, remaining=0){
     return weeks.map(w => {
       const v = Number(values?.[w.key] || 0);
       const style = v > 0&&color ? ` style="background:${color};"` : "";
-      return `<td class="week-cell${w.nonWorking?" nonworking":""}${v>0?(remaining<0?" over-budget":" within-budget"):""}" data-period-start="${w.startDate}" data-nonworking="${!!w.nonWorking}" data-hours="${v}"${style}>${esc(num(v))}</td>`;
+      return CWSL.html`<td class="week-cell${w.nonWorking?" nonworking":""}${v>0?(remaining<0?" over-budget":" within-budget"):""}" data-period-start="${w.startDate}" data-nonworking="${!!w.nonWorking}" data-hours="${v}"${style}>${esc(num(v))}</td>`;
     }).join("");
   }
   function balanceWeekCells(weeks, values){
     return weeks.map(w => {
       const v = Number(values?.[w.key] || 0);
       const cls = v < 0 ? "week-cell neg balance-cell" : (v > 0 ? "week-cell pos balance-cell" : "week-cell");
-      return `<td class="${cls}">${esc(v===0?"0":num(v))}</td>`;
+      return CWSL.html`<td class="${cls}">${esc(v===0?"0":num(v))}</td>`;
     }).join("");
   }
   function periodLabels(weeks){
     const mode=weeks[0]?.mode||"week";
     return {
-      main:weeks.map(w=>mode==="day"?new Date(`${w.startDate}T00:00:00Z`).toLocaleDateString("nl-NL",{weekday:"short",timeZone:"UTC"}):mode==="month"||mode==="year"?(w.label||w.monthLabel):`W${pad(w.isoWeek)}`),
+      main:weeks.map(w=>mode==="day"?new Date(`${w.startDate}T00:00:00Z`).toLocaleDateString(CWSL.locale(),{weekday:"short",timeZone:"UTC"}):mode==="month"||mode==="year"?(w.label||w.monthLabel):`W${pad(w.isoWeek)}`),
       detail:weeks.map(w=>mode==="month"||mode==="year"?String(w.calendarYear||w.isoYear):w.mondayDate.slice(8,10)+"/"+w.mondayDate.slice(5,7))
     };
   }
@@ -414,11 +415,11 @@
     const groups=weeks[0]?.mode==="day"&&window.CWS_CapacityModel?window.CWS_CapacityModel.weekGroups(weeks):monthGroups(weeks);
     // Let the compound wrap at its word boundary in the fixed 16.5 mm column.
     // Its accessible text remains "projectbudget" and period widths stay intact.
-    const lead=summary?`<th rowspan="3" colspan="3">AFDELING / SAMENVATTING</th><th rowspan="3">Totaal<br>gekozen periode (u)</th>`:`<th rowspan="3">AFDELING</th><th rowspan="3">PROJECTEN</th><th rowspan="3">Beschikbaar<br>project<wbr>budget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`;
-    return `<thead>
-      <tr class="month-row">${lead}${groups.map(g=>`<th scope="colgroup" colspan="${g.span}" class="${g.nonWorking?"nonworking":""}"${g.key?` data-iso-week="${g.key}"`:""}>${esc(g.label)}</th>`).join("")}</tr>
-      <tr class="week-row">${labels.main.map((label,i)=>`<th class="${weeks[i].nonWorking?"nonworking":""}" data-period-start="${weeks[i].startDate}" data-nonworking="${!!weeks[i].nonWorking}">${esc(label)}</th>`).join("")}</tr>
-      <tr class="date-row">${labels.detail.map((label,i)=>`<th class="${weeks[i].nonWorking?"nonworking":""}" data-period-start="${weeks[i].startDate}" data-nonworking="${!!weeks[i].nonWorking}">${esc(label)}</th>`).join("")}</tr>
+    const lead=summary?CWSL.html`<th rowspan="3" colspan="3">AFDELING / SAMENVATTING</th><th rowspan="3">Totaal<br>gekozen periode (u)</th>`:CWSL.html`<th rowspan="3">AFDELING</th><th rowspan="3">PROJECTEN</th><th rowspan="3">Beschikbaar<br>project<wbr>budget (u)</th><th rowspan="3">Benodigd<br>hele planning (u)</th><th rowspan="3">Verschil<br>(u)</th>`;
+    return CWSL.html`<thead>
+      <tr class="month-row">${lead}${groups.map(g=>CWSL.html`<th scope="colgroup" colspan="${g.span}" class="${g.nonWorking?"nonworking":""}"${g.key?` data-iso-week="${g.key}"`:""}>${esc(g.label)}</th>`).join("")}</tr>
+      <tr class="week-row">${labels.main.map((label,i)=>CWSL.html`<th class="${weeks[i].nonWorking?"nonworking":""}" data-period-start="${weeks[i].startDate}" data-nonworking="${!!weeks[i].nonWorking}">${esc(label)}</th>`).join("")}</tr>
+      <tr class="date-row">${labels.detail.map((label,i)=>CWSL.html`<th class="${weeks[i].nonWorking?"nonworking":""}" data-period-start="${weeks[i].startDate}" data-nonworking="${!!weeks[i].nonWorking}">${esc(label)}</th>`).join("")}</tr>
     </thead>`;
   }
   function mainColgroup(weeks){
@@ -430,15 +431,15 @@
   function renderMainTable(model){
     const weeks=model.period.weeks,body=[];
     model.selectedDepartments.forEach(dept=>{
-      dept.projects.forEach(project=>body.push(`<tr data-project-id="${esc(project.id)}">
+      dept.projects.forEach(project=>body.push(CWSL.html`<tr data-project-id="${esc(project.id)}">
         <td class="dept-cell">${esc(dept.label||dept.name)}</td>
         <td class="project-cell"><strong>${esc(project.name)}</strong>${project.projectnummer||project.opdrachtgever?`<small>${esc([project.projectnummer,project.opdrachtgever].filter(Boolean).join(" | "))}</small>`:""}</td>
         ${cell(project.availableTotal,"metric")}${cell(project.plannedTotal,"metric")}${cell(project.overTekortTotal,`metric ${metricClass(project.overTekortTotal)}`)}
         ${weekCells(weeks,project.weeks,dept.color,project.overTekortTotal)}
       </tr>`));
     });
-    if(!body.length)body.push(`<tr><td colspan="${5+weeks.length}" class="empty">Geen projecturen gevonden voor de geselecteerde afdelingen in deze periode.</td></tr>`);
-    return `<section class="details"><h2>PROJECTUREN</h2><p class="scope-note">Vaste kolommen vergelijken het projectbudget met alle geplande uren. Datumkolommen tonen de benodigde uren in de gekozen periode.</p><table class="capacity-table main-table">${mainColgroup(weeks)}${calendarHead(weeks)}<tbody>${body.join("")}</tbody></table></section>`;
+    if(!body.length)body.push(CWSL.html`<tr><td colspan="${5+weeks.length}" class="empty">Geen projecturen gevonden voor de geselecteerde afdelingen in deze periode.</td></tr>`);
+    return CWSL.html`<section class="details"><h2>PROJECTUREN</h2><p class="scope-note">Vaste kolommen vergelijken het projectbudget met alle geplande uren. Datumkolommen tonen de benodigde uren in de gekozen periode.</p><table class="capacity-table main-table">${mainColgroup(weeks)}${calendarHead(weeks)}<tbody>${body.join("")}</tbody></table></section>`;
   }
   function renderSummaryTable(model){
     const weeks=model.period.weeks,rows=[];
@@ -447,23 +448,23 @@
         const difference=metric==="difference";
         const cells=weeks.map(week=>{
           const value=Number(values[week.key]||0),classes=["period-summary-cell",week.nonWorking?"nonworking":"",difference?metricClass(value):""].filter(Boolean).join(" ");
-          return `<td class="${classes}" data-period-start="${week.startDate}" data-nonworking="${!!week.nonWorking}" data-value="${value}">${esc(value===0?"0":num(value))}</td>`;
+          return CWSL.html`<td class="${classes}" data-period-start="${week.startDate}" data-nonworking="${!!week.nonWorking}" data-value="${value}">${esc(value===0?"0":num(value))}</td>`;
         }).join("");
-        rows.push(`<tr class="${grand?"grand-row":"department-summary-row"}" data-summary-department="${esc(label)}" data-capacity-metric="${metric}"><td class="summary-label" colspan="3">${esc(label)} · ${name}</td>${cell(total,`metric ${difference?metricClass(total):""}`)}${cells}</tr>`);
+        rows.push(CWSL.html`<tr class="${grand?"grand-row":"department-summary-row"}" data-summary-department="${esc(label)}" data-capacity-metric="${metric}"><td class="summary-label" colspan="3">${esc(label)} · ${name}</td>${cell(total,`metric ${difference?metricClass(total):""}`)}${cells}</tr>`);
       }
     }
     if(model.selectedDepartments.length>1)add("TOTAAL",model.periodTotals,true);
     model.selectedDepartments.forEach(dept=>add((dept.label||dept.name).toUpperCase(),dept.periodTotals));
-    if(!rows.length)rows.push(`<tr><td class="empty" colspan="${4+weeks.length}">Geen afdelingen in deze selectie.</td></tr>`);
-    return `<section class="summary"><h2>CAPACITEIT PER AFDELING</h2><p class="scope-note">Capaciteit = beschikbare afdelingsuren volgens medewerkers, kalender en eventuele dagcorrecties. Benodigd = ingevulde planninguren binnen dezelfde datumkolom. Verschil = capaciteit − benodigd. Het totaal links omvat de volledige gekozen periode. Rood = tekort; groen = over; nul is neutraal. Grijs = geen werkdag.</p><table class="capacity-table summary-table">${summaryColgroup(weeks)}${calendarHead(weeks,true)}<tbody>${rows.join("")}</tbody></table></section>`;
+    if(!rows.length)rows.push(CWSL.html`<tr><td class="empty" colspan="${4+weeks.length}">Geen afdelingen in deze selectie.</td></tr>`);
+    return CWSL.html`<section class="summary"><h2>CAPACITEIT PER AFDELING</h2><p class="scope-note">Capaciteit = beschikbare afdelingsuren volgens medewerkers, kalender en eventuele dagcorrecties. Benodigd = ingevulde planninguren binnen dezelfde datumkolom. Verschil = capaciteit − benodigd. Het totaal links omvat de volledige gekozen periode. Rood = tekort; groen = over; nul is neutraal. Grijs = geen werkdag.</p><table class="capacity-table summary-table">${summaryColgroup(weeks)}${calendarHead(weeks,true)}<tbody>${rows.join("")}</tbody></table></section>`;
   }
   function formatDate(date = new Date()){
-    return new Intl.DateTimeFormat("nl-NL", { day:"2-digit", month:"2-digit", year:"numeric" }).format(date);
+    return new Intl.DateTimeFormat(CWSL.locale(), { day:"2-digit", month:"2-digit", year:"numeric" }).format(date);
   }
   function renderHtml(model,embeddedLogo){
     const branding=printBranding(model);
     const logo=embeddedLogo===undefined?(cachedLogoFor(model)||branding.logo):safeRasterData(embeddedLogo);
-    const logoHtml=logo?'<img src="'+esc(logo)+'" alt="'+esc(branding.name)+'">':'<div class="logo-placeholder">'+esc(branding.name)+'</div>';
+    const logoHtml=logo?'<img src="'+esc(logo)+'" alt="'+esc(branding.name)+'">':CWSL.html('<div class="logo-placeholder">')+esc(branding.name)+'</div>';
     const paper=["A4","A3","A2","A1","A0"].includes(model.print?.paper)?model.print.paper:"A3",mode=model.period.mode||"week",modeName={day:"Dag",week:"Week",month:"Maand",year:"Jaar"}[mode]||"Week";
     const formatted=value=>value?`${value.slice(8,10)}-${value.slice(5,7)}-${value.slice(0,4)}`:"—";
     const period=`${formatted(model.period.startDate)} t/m ${formatted(model.period.endDate)}`;
@@ -473,14 +474,14 @@
     if(!parts.length)parts.push([]);
     const pages=parts.map((weeks,index)=>{
       const pageModel={...model,period:{...model.period,weeks}};
-      const sectionRange=parts.length>1?`<p class="part-note">Periodekolommen ${index*columnsPerPart+1}–${Math.min((index+1)*columnsPerPart,model.period.weeks.length)} van ${model.period.weeks.length}: ${formatted(weeks[0]?.startDate)} t/m ${formatted(weeks.at(-1)?.endDate)}. De samenvatting telt de volledige gekozen periode; vaste projectkolommen gelden voor de hele projectplanning.</p>`:"";
-      return `<div class="page" data-print-part="${index+1}"><header class="top">
+      const sectionRange=parts.length>1?CWSL.html`<p class="part-note">Periodekolommen ${index*columnsPerPart+1}–${Math.min((index+1)*columnsPerPart,model.period.weeks.length)} van ${model.period.weeks.length}: ${formatted(weeks[0]?.startDate)} t/m ${formatted(weeks.at(-1)?.endDate)}. De samenvatting telt de volledige gekozen periode; vaste projectkolommen gelden voor de hele projectplanning.</p>`:"";
+      return CWSL.html`<div class="page" data-print-part="${index+1}"><header class="top">
         <div class="logo-box">${logoHtml}</div>
         <div class="title"><h1>CAPACITEITSOVERZICHT</h1><div>${esc(branding.name)}</div></div>
-        <table class="meta"><tr><td>Afdeling</td><td>${esc(departmentLabel(model))}</td></tr><tr><td>Periode</td><td>${esc(period)}</td></tr><tr><td>Projectstatus</td><td>${esc(model.filters?.status||"Alle")}</td></tr><tr><td>Weergave</td><td>${esc(modeName)} · ${paper} liggend</td></tr><tr><td>Auteur</td><td>${esc(getCws()?.getCurrentUser?.()?.name||branding.name)}</td></tr><tr><td>Afdrukdatum</td><td>${esc(formatDate())}</td></tr></table>
+        <table class="meta"><tr><td>Afdeling</td><td>${esc(departmentLabel(model))}</td></tr><tr><td>Periode</td><td>${esc(period)}</td></tr><tr><td>Projectstatus</td><td>${esc(model.filters?.status||CWSL.t("Alle"))}</td></tr><tr><td>Weergave</td><td>${esc(modeName)} · ${paper} liggend</td></tr><tr><td>Auteur</td><td>${esc(getCws()?.getCurrentUser?.()?.name||branding.name)}</td></tr><tr><td>Afdrukdatum</td><td>${esc(formatDate())}</td></tr></table>
       </header>${sectionRange}${renderSummaryTable(pageModel)}${model.print?.detail==="summary"?"":renderMainTable(pageModel)}</div>`;
     }).join("");
-    return `<!doctype html><html lang="nl" data-cws-print-kind="capacity-overview" data-cws-print-marker="${MARKER}"><head><meta charset="utf-8"><title>CAPACITEITSOVERZICHT</title>
+    return CWSL.html`<!doctype html><html lang="${CWSL.get()}" data-cws-print-kind="capacity-overview" data-cws-print-marker="${MARKER}"><head><meta charset="utf-8"><title>CAPACITEITSOVERZICHT</title>
     <style>
       @page{size:${({A2:"594mm 420mm",A1:"841mm 594mm",A0:"1189mm 841mm"})[paper]||paper+" landscape"};margin:5mm}
       *{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
@@ -513,7 +514,7 @@
   function parsePrintHtml(printHtml){
     const parsed = new DOMParser().parseFromString(printHtml, "text/html");
     return {
-      title: parsed.querySelector("title")?.textContent || "CAPACITEITSOVERZICHT",
+      title: parsed.querySelector("title")?.textContent || CWSL.t("CAPACITEITSOVERZICHT"),
       style: parsed.querySelector("style")?.textContent || "",
       body: parsed.body?.innerHTML || ""
     };
@@ -550,7 +551,7 @@
     const oldTitle = document.title;
     let oldParentTitle = null;
     try { oldParentTitle = window.parent && window.parent !== window ? window.parent.document.title : null; } catch (_error) {}
-    document.title = parsed.title || "CAPACITEITSOVERZICHT";
+    document.title = parsed.title || CWSL.t("CAPACITEITSOVERZICHT");
     try { if(window.parent && window.parent.document) window.parent.document.title = document.title; } catch (_error) {}
     window.__CWS_CAPACITY_PRINT_LAST_HTML__ = printHtml;
     window.__CWS_CAPACITY_PRINT_LAST_MODEL__ = model;

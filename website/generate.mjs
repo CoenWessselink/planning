@@ -51,7 +51,7 @@ for (const page of pages) {
   // The manifest owns page metadata: template copy cannot silently drift from
   // the title, social preview and sitemap used by a release.
   for (const [pattern, replacement, name] of [
-    [/<title>[^<]*<\/title>/g, "<title>" + html(page.title) + "</title>", "title"],
+    [/<title\b[^>]*>[^<]*<\/title>/g, '<title data-cws-i18n="' + html(page.title) + '">' + html(page.title) + "</title>", "title"],
     [/<meta name="description" content="[^"]*">/g, '<meta name="description" content="' + html(page.description) + '">', "description"]
   ]) {
     if ([...content.matchAll(pattern)].length !== 1) throw new Error("Exactly one " + name + " is required: " + page.file);
@@ -61,7 +61,7 @@ for (const page of pages) {
   const canonical = publicOrigin ? publicOrigin + page.path : "";
   const crumbs = breadcrumbs(page);
   if (crumbs.length) {
-    const trail = '<nav class="breadcrumb" aria-label="Kruimelpad"><ol>' + crumbs.map((crumb, index) => '<li>' + (index === crumbs.length - 1 ? '<span aria-current="page">' + html(crumb.label) + '</span>' : '<a href="' + html(crumb.path) + '">' + html(crumb.label) + '</a>') + '</li>').join("") + '</ol></nav>';
+    const trail = '<nav class="breadcrumb" aria-label="Kruimelpad" data-cws-i18n-aria-label="Kruimelpad"><ol>' + crumbs.map((crumb, index) => '<li>' + (index === crumbs.length - 1 ? '<span aria-current="page" data-cws-i18n="' + html(crumb.label) + '">' + html(crumb.label) + '</span>' : '<a href="' + html(crumb.path) + '" data-cws-i18n="' + html(crumb.label) + '">' + html(crumb.label) + '</a>') + '</li>').join("") + '</ol></nav>';
     content = content.replace(/<div class="breadcrumb">.*?<\/div>/s, () => trail);
   }
   const meta = [
@@ -101,6 +101,12 @@ for (const page of pages) {
   if ((content.match(/<!--CWS_META-->/g) || []).length !== 1 || (content.match(/<!--CWS_CONFIG-->/g) || []).length !== 1) throw new Error("Metadata/config anchor missing or duplicated: " + page.file);
   content = content.replace("<!--CWS_META-->", meta.join("\n"));
   content = content.replace("<!--CWS_CONFIG-->", '<script type="application/json" id="cws-public-config">' + safeJSON(config) + "</script>");
+  content = content.replace(/<script src="\/assets\/website\/site\.js[^>]*>/, '<script src="/js/core/locale.js?v=20261203-languages" defer></script><script src="/assets/website/locale-catalog.js?v=20261203-languages" defer></script><script src="/assets/website/locale-dynamic.js?v=20261203-languages" defer></script><script src="/assets/website/locale-ui.js?v=20261203-languages" defer></script>$&');
+  if (["/voorwaarden/", "/privacy/", "/verwerkersovereenkomst/", "/gegevens-en-overstappen/"].includes(page.path)) {
+    const notice = 'De juridische documenten zijn in het Nederlands opgesteld. De Nederlandse tekst en de vermelde documentversie blijven van toepassing.';
+    content = content.replace(/(<main\b[^>]*>)/, '$1<div class="container legal-language-notice" role="note" data-cws-i18n="' + html(notice) + '">' + html(notice) + '</div>');
+    content = content.replace('class="prose legal-document"','class="prose legal-document" lang="nl"');
+  }
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');

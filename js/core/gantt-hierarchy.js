@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* Task hierarchy operations. Pure model transformations; persistence and undo belong to CWS. */
 (function (root) {
   "use strict";
@@ -220,7 +221,7 @@
       let id;
       if (options.idFactory) {
         id = idOf(options.idFactory(`${base}-${suffix}`, new Set(used)));
-        if (!id || used.has(id)) throw new Error("Het nieuwe taaknummer is niet uniek.");
+        if (!id || used.has(id)) throw new Error(CWSL.t("Het nieuwe taaknummer is niet uniek."));
       } else { let n = 1; do { id = `${base}-${suffix}${n++}`; } while (used.has(id)); }
       used.add(id); createdIds.push(id); return id;
     }

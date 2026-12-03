@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 const CWS_GlobalSearch = (() => {
   const MAX_RESULTS = 40;
   let activeIndex = 0;
@@ -162,10 +163,10 @@ const CWS_GlobalSearch = (() => {
     try{
       const request=window.CWSCompany?.fetch || window.fetch.bind(window);
       const response=await request('/api/files?q='+encodeURIComponent(q)+'&limit=30',{headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store',signal:controller.signal});
-      if(!response.ok)throw new Error('Bestanden niet bereikbaar');
+      if(!response.ok)throw new Error(CWSL.t('Bestanden niet bereikbaar'));
       const payload=await response.json();
       if(searchId!==documentSearchId||company!==companyKey())return [];
-      if(payload.companyId!==company)throw new Error('Bedrijfscontext gewijzigd');
+      if(payload.companyId!==company)throw new Error(CWSL.t('Bedrijfscontext gewijzigd'));
       documentResults=(payload.files||[]).filter(file=>file&&typeof file.id==='string'&&typeof file.name==='string');
       documentStatus=payload.hasMore?'Meer documenten gevonden. Verfijn je zoekterm of open Bestanden.':`${documentResults.length} documenten gevonden in ${companyLabel()}.`;
       render();return documentResults;
@@ -187,7 +188,7 @@ const CWS_GlobalSearch = (() => {
     el.id = "globalSearchBackdrop";
     el.className = "global-search-backdrop";
     el.setAttribute("aria-hidden", "true");
-    el.innerHTML = `
+    el.innerHTML = CWSL.html`
       <div class="global-search-modal" role="dialog" aria-modal="true" aria-labelledby="globalSearchTitle">
         <div class="global-search-head">
           <div>
@@ -226,28 +227,28 @@ const CWS_GlobalSearch = (() => {
     const out = document.getElementById("globalSearchResults");
     if(!input || !out) return;
     const companyNode=document.getElementById('globalSearchCompany'),documentsNode=document.getElementById('globalSearchDocuments');
-    if(companyNode)companyNode.textContent='Je doorzoekt: '+companyLabel();
+    if(companyNode)companyNode.textContent=CWSL.t('Je doorzoekt: ')+companyLabel();
     if(documentsNode)documentsNode.textContent=documentStatus;
     lastResults = buildResults(input.value);
     activeIndex = Math.max(0, Math.min(activeIndex, Math.max(0, lastResults.length - 1)));
     if(!lastResults.length){
       input.removeAttribute("aria-activedescendant");
-      out.innerHTML = `<div class="global-search-empty">Geen resultaten. Zoek op projectnummer, projectnaam, opdrachtgever, taaknaam, werknemer, afdeling, weeknummer of documentnaam.</div>`;
+      out.innerHTML = CWSL.html`<div class="global-search-empty">Geen resultaten. Zoek op projectnummer, projectnaam, opdrachtgever, taaknaam, werknemer, afdeling, weeknummer of documentnaam.</div>`;
       return;
     }
-    out.innerHTML = lastResults.map((result, index) => `
+    out.innerHTML = lastResults.map((result, index) => CWSL.html`
       <div id="globalSearchResult-${index}" class="global-search-result ${index === activeIndex ? "active" : ""}" role="option" aria-selected="${index === activeIndex ? "true" : "false"}">
         <button type="button" class="global-search-main" data-global-search-action="${esc(result.defaultModule)}" data-index="${index}">
-          <span class="global-search-type">${esc(result.type==='document'?'Document':result.type)}</span>
+          <span class="global-search-type">${esc(result.type==='document'?CWSL.t('Document'):result.type)}</span>
           <span class="global-search-label">${esc(result.label)}</span>
           <span class="global-search-meta">${esc(result.meta)}</span>
         </button>
         <div class="global-search-actions">
-          ${result.projectId ? `<button type="button" data-global-search-action="projecten" data-index="${index}">Project</button>` : ""}
-          ${result.projectId ? `<button type="button" data-global-search-action="gantt" data-index="${index}">Gantt</button>` : ""}
-          ${result.resourceId ? `<button type="button" data-global-search-action="resources" data-index="${index}">Resource</button>` : ""}
-          ${result.documentId ? `<button type="button" data-global-search-action="documenten" data-index="${index}">Bestand openen</button>` : `<button type="button" data-global-search-action="capaciteit" data-index="${index}">Capaciteit</button>`}
-          ${result.projectId ? `<button type="button" data-global-search-action="project360" data-index="${index}">Project 360</button>` : ""}
+          ${result.projectId ? CWSL.html`<button type="button" data-global-search-action="projecten" data-index="${index}">Project</button>` : ""}
+          ${result.projectId ? CWSL.html`<button type="button" data-global-search-action="gantt" data-index="${index}">Gantt</button>` : ""}
+          ${result.resourceId ? CWSL.html`<button type="button" data-global-search-action="resources" data-index="${index}">Resource</button>` : ""}
+          ${result.documentId ? CWSL.html`<button type="button" data-global-search-action="documenten" data-index="${index}">Bestand openen</button>` : CWSL.html`<button type="button" data-global-search-action="capaciteit" data-index="${index}">Capaciteit</button>`}
+          ${result.projectId ? CWSL.html`<button type="button" data-global-search-action="project360" data-index="${index}">Project 360</button>` : ""}
         </div>
       </div>`).join("");
     input.setAttribute("aria-activedescendant",`globalSearchResult-${activeIndex}`);
@@ -283,7 +284,7 @@ const CWS_GlobalSearch = (() => {
     if((module||result.defaultModule)==='documenten'&&result.documentId){
       if(result.companyId!==companyKey()||document.body?.dataset?.companyBlocked==='true')return;
       close(false);
-      window.location.assign('/beheer/?tab=bestanden&fileId='+encodeURIComponent(result.documentId)+'&q='+encodeURIComponent(result.label));
+      window.location.assign(CWSL.url('/beheer/?tab=bestanden&fileId='+encodeURIComponent(result.documentId)+'&q='+encodeURIComponent(result.label)));
       return;
     }
     const targetModule = module === "project360" ? "projectoverzicht" : (module || result.defaultModule || "projecten");

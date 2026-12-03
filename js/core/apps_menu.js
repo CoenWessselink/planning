@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
 const AppsMenu = (() => {
   const backdrop = () => document.getElementById("appsBackdrop");
@@ -12,33 +13,33 @@ const AppsMenu = (() => {
   let lastFocus = null;
 
   const items = [
-    { id:"dashboard", label:"Dashboard", icon:"DA", desc:"Direct overzicht van planning, aandachtspunten en status." },
-    { id:"projecten", label:"Projecten", icon:"PR", desc:"Projectgegevens, afdelingsuren en projectstatus beheren." },
-    { id:"gantt", label:"Gantt", icon:"GA", desc:"Planning, fasen, taken, afhankelijkheden en voortgang." },
-    { id:"capaciteit", label:"Capaciteit", icon:"CA", desc:"Bezetting en heatmap vanuit Gantt-uren per dag." },
-    { id:"afdelingsplanning", label:"Afdelingsplanning", icon:"AP", desc:"Maand, week en dagplanning voor afdelingen en resources." },
-    { id:"werkvoorraad", label:"Werkvoorraad", icon:"WV", desc:"Nog te plannen taken, blokkades en ontbrekende resources." },
-    { id:"resources", label:"Resources", icon:"RE", desc:"Medewerkers, materieel, gereedschap en beschikbaarheid." },
-    { id:"conflicten", label:"Conflicten", icon:"CO", desc:"Centraal conflictcenter met oorzaken en oplossuggesties." },
-    { id:"mijnwerk", label:"Mijn werk", icon:"MW", desc:"Read-only medewerkerportaal met dag- en weekoverzicht." },
-    { id:"rollenrechten", label:"Rollen & rechten", icon:"RR", desc:"Rechtenmatrix, uitnodigingen en viewerrollen." },
-    { id:"projectoverzicht", label:"Projectoverzicht", icon:"PO", desc:"Portfolio-overzicht, risico's en Project 360." },
-    { id:"planbord", label:"Planbord", icon:"PL", desc:"Operationele planning en resource-indeling." },
-    { id:"rapporten", label:"Rapporten", icon:"RA", desc:"Rapportages, signaleringen en exports." },
-    { id:"importexport", label:"Import / Export", icon:"IO", desc:"Excel, CSV en state-uitwisseling." },
-    { id:"instellingen", label:"Instellingen", icon:"IN", desc:"Bedrijf, afdelingen, medewerkers en kalender." },
-    { id:"audit", label:"Auditlog", icon:"AU", desc:"Controleer wijzigingen, saves en systeemacties." },
+    { id:"dashboard", label:CWSL.t("Dashboard"), icon:"DA", desc:CWSL.t("Direct overzicht van planning, aandachtspunten en status.") },
+    { id:"projecten", label:CWSL.t("Projecten"), icon:"PR", desc:CWSL.t("Projectgegevens, afdelingsuren en projectstatus beheren.") },
+    { id:"gantt", label:CWSL.t("Gantt"), icon:"GA", desc:CWSL.t("Planning, fasen, taken, afhankelijkheden en voortgang.") },
+    { id:"capaciteit", label:CWSL.t("Capaciteit"), icon:"CA", desc:CWSL.t("Bezetting en heatmap vanuit Gantt-uren per dag.") },
+    { id:"afdelingsplanning", label:CWSL.t("Afdelingsplanning"), icon:"AP", desc:CWSL.t("Maand, week en dagplanning voor afdelingen en resources.") },
+    { id:"werkvoorraad", label:CWSL.t("Werkvoorraad"), icon:"WV", desc:CWSL.t("Nog te plannen taken, blokkades en ontbrekende resources.") },
+    { id:"resources", label:CWSL.t("Resources"), icon:"RE", desc:CWSL.t("Medewerkers, materieel, gereedschap en beschikbaarheid.") },
+    { id:"conflicten", label:CWSL.t("Conflicten"), icon:"CO", desc:CWSL.t("Centraal conflictcenter met oorzaken en oplossuggesties.") },
+    { id:"mijnwerk", label:CWSL.t("Mijn werk"), icon:"MW", desc:CWSL.t("Read-only medewerkerportaal met dag- en weekoverzicht.") },
+    { id:"rollenrechten", label:CWSL.t("Rollen & rechten"), icon:"RR", desc:CWSL.t("Rechtenmatrix, uitnodigingen en viewerrollen.") },
+    { id:"projectoverzicht", label:CWSL.t("Projectoverzicht"), icon:"PO", desc:CWSL.t("Portfolio-overzicht, risico's en Project 360.") },
+    { id:"planbord", label:CWSL.t("Planbord"), icon:"PL", desc:CWSL.t("Operationele planning en resource-indeling.") },
+    { id:"rapporten", label:CWSL.t("Rapporten"), icon:"RA", desc:CWSL.t("Rapportages, signaleringen en exports.") },
+    { id:"importexport", label:CWSL.t("Import / Export"), icon:"IO", desc:CWSL.t("Excel, CSV en state-uitwisseling.") },
+    { id:"instellingen", label:CWSL.t("Instellingen"), icon:"IN", desc:CWSL.t("Bedrijf, afdelingen, medewerkers en kalender.") },
+    { id:"audit", label:CWSL.t("Auditlog"), icon:"AU", desc:CWSL.t("Controleer wijzigingen, saves en systeemacties.") },
   ];
 
   const utilityItems = [
-    { id:"preflight", label:"Self-test / Preflight", icon:"PF", desc:"Technische controles voor release en beheer." },
-    { id:"projectplanning", label:"Projectplanning", icon:"PP", desc:"Projectplanning en detailafstemming." },
-    { id:"transport", label:"Transportplanning", icon:"TR", desc:"Transportplanning en logistieke voorbereiding." },
+    { id:"preflight", label:CWSL.t("Self-test / Preflight"), icon:"PF", desc:CWSL.t("Technische controles voor release en beheer.") },
+    { id:"projectplanning", label:CWSL.t("Projectplanning"), icon:"PP", desc:CWSL.t("Projectplanning en detailafstemming.") },
+    { id:"transport", label:CWSL.t("Transportplanning"), icon:"TR", desc:CWSL.t("Transportplanning en logistieke voorbereiding.") },
   ];
 
   const show = () => {
     const st = CWS.getState();
-    if (!Permissions.can(st.ui.role, "open_apps_menu")) return UI.toast("Geen rechten");
+    if (!Permissions.can(st.ui.role, "open_apps_menu")) return UI.toast(CWSL.t("Geen rechten"));
     lastFocus = document.activeElement;
     render();
     const bd = backdrop();
@@ -69,8 +70,8 @@ const AppsMenu = (() => {
   const renderFooter = () => {
     const st = CWS.getState();
     const n = st.projects.order.length;
-    footer().textContent = `${n} projecten · CWS Planning · `;
-    const manage=document.createElement("a");manage.href="/beheer/";manage.className="company-management-link";manage.textContent="Bedrijfsbeheer";footer().append(manage);
+    footer().textContent = CWSL.text`${n} projecten · CWS Planning · `;
+    const manage=document.createElement("a");manage.href="/beheer/";manage.className="company-management-link";manage.textContent=CWSL.t("Bedrijfsbeheer");footer().append(manage);
   };
 
   const renderCards = (host, list, className) => {
@@ -81,7 +82,7 @@ const AppsMenu = (() => {
       const card = document.createElement("button");
       card.className = className;
       card.type = "button";
-      card.setAttribute("aria-label", `${it.label} openen`);
+      card.setAttribute("aria-label", CWSL.text`${it.label} openen`);
       card.dataset.appId = it.id;
       const current = Router.getActiveApp();
       const active = current === it.id || (it.id === "afdelingsplanning" && current.startsWith("afdelingsplanning-"));
@@ -91,7 +92,7 @@ const AppsMenu = (() => {
       const icon = document.createElement("div");
       icon.className = "app-icon";
       icon.setAttribute("aria-hidden", "true");
-      icon.innerHTML = '<svg viewBox="0 0 16 16" focusable="false"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="9" y="1" width="5" height="5" rx="1"/><rect x="1" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>';
+      icon.innerHTML = CWSL.html('<svg viewBox="0 0 16 16" focusable="false"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="9" y="1" width="5" height="5" rx="1"/><rect x="1" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>');
 
       const label = document.createElement("div");
       label.className = "app-label";
@@ -99,7 +100,7 @@ const AppsMenu = (() => {
 
       const sub = document.createElement("div");
       sub.className = "smallmuted";
-      sub.textContent = it.desc || "Open module";
+      sub.textContent = it.desc || CWSL.t("Open module");
 
       const arrow = document.createElement("span");
       arrow.className = "app-arrow";
@@ -138,7 +139,7 @@ const AppsMenu = (() => {
     host.dataset.mainAppCount=String(total);
     if(!total){
       const empty=document.createElement("p");empty.className="apps-empty";
-      empty.setAttribute("role","status");empty.textContent="Geen apps gevonden. Probeer een andere zoekterm.";
+      empty.setAttribute("role","status");empty.textContent=CWSL.t("Geen apps gevonden. Probeer een andere zoekterm.");
       host.append(empty);
     }
     document.getElementById('appsUtility').hidden=true;
@@ -168,7 +169,7 @@ const AppsMenu = (() => {
         CWS.setUi(ui=>{ui.globalDepartment=dept.id;ui.departmentPlanningDept=dept.id;ui.globalDepartmentChangedAt=Date.now();});
         dialog?.close?.();Router.loadApp(Router.getActiveApp());
       };content.append(b);});
-      dialog=UI.openModal({title:'Afdeling kiezen',contentEl:content,actions:[{label:'Sluiten',onClick:({close})=>close()}]});
+      dialog=UI.openModal({title:CWSL.t('Afdeling kiezen'),contentEl:content,actions:[{label:CWSL.t('Sluiten'),onClick:({close})=>close()}]});
     });
 
     roleBtn().addEventListener("click", () => {
@@ -178,14 +179,14 @@ const AppsMenu = (() => {
       const next = roles[(Math.max(0, roles.indexOf(cur)) + 1) % roles.length];
       CWS.setUserRole(next);
       CWS.audit("change_role", { to: next });
-      UI.toast("Gebruiker: " + CWS.getState().ui.role);
+      UI.toast(CWSL.t("Gebruiker: ") + CWS.getState().ui.role);
       // IMPORTANT: role switch does not change menu availability
       renderFooter();
       const pill = document.getElementById("rolePill");
       pill.textContent = CWS.getState().ui.role;
       const dp0 = document.getElementById('deptPill');
-      if(dp0) dp0.textContent = CWS.getState().user?.dept || 'Alle';
-      const dp=document.getElementById("deptPill"); if(dp) dp.textContent = CWS.getState().user?.dept || "Alle";
+      if(dp0) dp0.textContent = CWS.getState().user?.dept || CWSL.t('Alle');
+      const dp=document.getElementById("deptPill"); if(dp) dp.textContent = CWS.getState().user?.dept || CWSL.t("Alle");
     });
   };
 

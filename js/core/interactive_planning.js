@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 (function(){
   "use strict";
 
@@ -21,7 +22,7 @@
   ];
 
   const RESOURCE_TYPES = ["employee", "team", "equipment", "tool", "vehicle", "workspace", "machine", "external"];
-  const DAYS = ["Ma", "Di", "Wo", "Do", "Vr"];
+  const DAYS = [CWSL.t("Ma"), CWSL.t("Di"), CWSL.t("Wo"), CWSL.t("Do"), CWSL.t("Vr")];
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" }[c]));
   const pad = n => String(n).padStart(2, "0");
   const norm = value => String(value || "").trim().toLowerCase();
@@ -166,7 +167,7 @@
             id:`gantt_${date}_${dept}_${src.projectId || "project"}_${src.taskId || index}`,
             projectId:src.projectId || "",
             ganttTaskId:src.taskId || src.rowId || "",
-            title:src.taskName || "Gantt taak",
+            title:src.taskName || CWSL.t("Gantt taak"),
             departmentId:dept,
             date,
             startTime:src.startTime || "",
@@ -217,7 +218,7 @@
               id:`ganttv2_${projectId}_${row.id || rowIndex}_${date}`,
               projectId,
               ganttTaskId:row.id || "",
-              title:row.name || row.title || row.id || "Gantt taak",
+              title:row.name || row.title || row.id || CWSL.t("Gantt taak"),
               departmentId:dept,
               date,
               startTime:row.startTime || "",
@@ -259,7 +260,7 @@
         const waiting=/blok|wacht|materiaal|tekening/i.test(String(row.status||"")+" "+String(row.why||"")),blocked=!!row.locked||/blok/i.test(String(row.status||""));
         if(date&&employees.length&&!waiting&&!blocked)return;
         const reasons=[];if(!date)reasons.push("Geen startdatum");if(!employees.length)reasons.push("Geen resource");if(blocked)reasons.push("Geblokkeerd");if(row.why)reasons.push(String(row.why));else if(waiting)reasons.push(String(row.status));
-        rows.push({id:`queue_${projectId}_${row.id||row.name}`,projectId,ganttTaskId:row.id||"",title:row.name||row.id||"Taak",departmentId:row.department||row.dept||"",hours:round(linked.length?linked.reduce((sum,a)=>sum+Number(a.hours||0),0):row.manualHours??row.hours??0),status:blocked?"Geblokkeerd":"In te plannen",priority:String(row.priority||"").trim()||"Normaal",date,resourceId:employees[0]||"",deadline:sc.end||"",reason:[...new Set(reasons)].join(" · ")});
+        rows.push({id:`queue_${projectId}_${row.id||row.name}`,projectId,ganttTaskId:row.id||"",title:row.name||row.id||CWSL.t("Taak"),departmentId:row.department||row.dept||"",hours:round(linked.length?linked.reduce((sum,a)=>sum+Number(a.hours||0),0):row.manualHours??row.hours??0),status:blocked?"Geblokkeerd":"In te plannen",priority:String(row.priority||"").trim()||"Normaal",date,resourceId:employees[0]||"",deadline:sc.end||"",reason:[...new Set(reasons)].join(" · ")});
       });
     });
     const withModels=new Set(Object.entries(st.ganttV2?.byProject||{}).filter(([,m])=>(m.rows||[]).length).map(([id])=>id));
@@ -434,7 +435,7 @@
       const split=key.indexOf("|"),date=key.slice(0,split),dept=key.slice(split+1);
       // Reuse this calculation's aliases; deriving them per day scans all source days again.
       const available=supplyFor(dept,date);
-      if(planned>available+.005)push("OVER_CAPACITY",{title:"Capaciteit",departmentId:dept,date},`${round(planned)}u gepland / ${round(available)}u beschikbaar`,"Open capaciteit en bekijk welke taken kunnen verschuiven.","Hoog",{plannedHours:round(planned),availableHours:round(available)});
+      if(planned>available+.005)push("OVER_CAPACITY",{title:CWSL.t("Capaciteit"),departmentId:dept,date},`${round(planned)}u gepland / ${round(available)}u beschikbaar`,"Open capaciteit en bekijk welke taken kunnen verschuiven.","Hoog",{plannedHours:round(planned),availableHours:round(available)});
     });
     const byResourceDate=new Map();
     assignments.forEach(a=>{
@@ -501,26 +502,26 @@
     budgets.forEach((needed,key)=>{
       const planned=plannedByDept.get(key)||0;if(needed<=planned+.005)return;
       const split=key.indexOf("|"),projectId=key.slice(0,split),departmentId=key.slice(split+1);if(conflictTaskDone(st.projects?.byId?.[projectId]))return;deficitGroups.add(key);
-      push("UNSCHEDULED_HOURS",{projectId,departmentId,title:"Projecturen"},`${round(needed-planned)} uur van het afdelingsbudget is nog niet op een datum gepland (${round(planned)} / ${round(needed)} uur)`,"Open de werkvoorraad en plan de ontbrekende uren.","Midden",{unplannedHours:round(needed-planned)});
+      push("UNSCHEDULED_HOURS",{projectId,departmentId,title:CWSL.t("Projecturen")},`${round(needed-planned)} uur van het afdelingsbudget is nog niet op een datum gepland (${round(planned)} / ${round(needed)} uur)`,"Open de werkvoorraad en plan de ontbrekende uren.","Midden",{unplannedHours:round(needed-planned)});
     });
     projects(st).forEach(p=>{
       if(conflictTaskDone(p))return;
-      if(![...budgets.keys()].some(key=>key.startsWith(`${p.id}|`))){const needed=Math.max(0,Number(p.needHours)||0),planned=plannedByProject.get(String(p.id))||0;if(needed>planned+.005){deficitGroups.add(`${p.id}|`);push("UNSCHEDULED_HOURS",{projectId:p.id,title:"Projecturen"},`${round(needed-planned)} benodigde projecturen zijn nog niet op een datum gepland`,"Open het project en verdeel de ontbrekende uren.","Midden",{unplannedHours:round(needed-planned)});}}
+      if(![...budgets.keys()].some(key=>key.startsWith(`${p.id}|`))){const needed=Math.max(0,Number(p.needHours)||0),planned=plannedByProject.get(String(p.id))||0;if(needed>planned+.005){deficitGroups.add(`${p.id}|`);push("UNSCHEDULED_HOURS",{projectId:p.id,title:CWSL.t("Projecturen")},`${round(needed-planned)} benodigde projecturen zijn nog niet op een datum gepland`,"Open het project en verdeel de ontbrekende uren.","Midden",{unplannedHours:round(needed-planned)});}}
       (taskModels[p.id]?.rows||[]).filter(row=>row.type!=="summary"&&!row.milestone&&!conflictTaskDone(row)).forEach(row=>{
         const manual=row.hoursMode==="manual"||row.hoursSource==="manual"||(row.hoursMode!=="auto"&&Number(row.manualHours)>0),hours=manual?Math.max(0,Number(row.manualHours??row.hours)||0):0,planned=plannedByTask.get(`${p.id}|${row.id}`)||0,dept=displayDepartment(row.department||row.dept||"");
         if(hours>planned+.005&&!deficitGroups.has(`${p.id}|${dept}`)&&!deficitGroups.has(`${p.id}|`))push("UNSCHEDULED_HOURS",{projectId:p.id,ganttTaskId:row.id,title:row.name,departmentId:dept},`${round(hours-planned)} handmatige taakuren hebben nog geen geplande datum`,"Open de taak in Gantt of plan deze vanuit de werkvoorraad.","Midden",{unplannedHours:round(hours-planned)});
       });
     });
-    if(cws()?.storageStatus?.unsynced||cws()?.storageStatus?.mode!=="api")push("D1_SYNC_RISK",{title:"Opslaan",date:today},"Wijzigingen zijn nog niet centraal bevestigd","Controleer de verbinding en probeer opnieuw op te slaan.","Laag");
+    if(cws()?.storageStatus?.unsynced||cws()?.storageStatus?.mode!=="api")push("D1_SYNC_RISK",{title:CWSL.t("Opslaan"),date:today},"Wijzigingen zijn nog niet centraal bevestigd","Controleer de verbinding en probeer opnieuw op te slaan.","Laag");
     return out;
   }
   function openModal(title, html, actions = []){
     const content = document.createElement("div");
     content.innerHTML = html;
-    if(window.UI?.openModal) return window.UI.openModal({ title, contentEl:content, actions:actions.length ? actions : [{ label:"Sluiten", className:"btn", onClick:({ close }) => close() }] });
+    if(window.UI?.openModal) return window.UI.openModal({ title, contentEl:content, actions:actions.length ? actions : [{ label:CWSL.t("Sluiten"), className:"btn", onClick:({ close }) => close() }] });
     const overlay = document.createElement("div");
     overlay.className = "cws-modal-overlay";
-    overlay.innerHTML = `<div class="cws-modal" role="dialog" aria-modal="true"><div class="cws-modal-hdr"><div class="cws-modal-title">${esc(title)}</div><button class="btn" data-close>Sluiten</button></div><div class="cws-modal-body">${html}</div></div>`;
+    overlay.innerHTML = CWSL.html`<div class="cws-modal" role="dialog" aria-modal="true"><div class="cws-modal-hdr"><div class="cws-modal-title">${esc(title)}</div><button class="btn" data-close>Sluiten</button></div><div class="cws-modal-body">${html}</div></div>`;
     document.body.appendChild(overlay);
     overlay.querySelector("[data-close]").onclick = () => overlay.remove();
     overlay.addEventListener("click", event => { if(event.target === overlay) overlay.remove(); });
@@ -534,7 +535,7 @@
     contextNode = document.createElement("div");
     contextNode.className = "cws-context-menu";
     contextNode.setAttribute("role", "menu");
-    contextNode.innerHTML = items.map((item, index) => item.sep ? `<div class="sep"></div>` : `<button type="button" data-index="${index}" ${item.disabled ? "disabled" : ""}>${esc(item.label)}</button>`).join("");
+    contextNode.innerHTML = items.map((item, index) => item.sep ? CWSL.html`<div class="sep"></div>` : CWSL.html`<button type="button" data-index="${index}" ${item.disabled ? "disabled" : ""}>${esc(item.label)}</button>`).join("");
     document.body.appendChild(contextNode);
     const x = Math.min(event.clientX || 12, window.innerWidth - 260);
     const y = Math.min(event.clientY || 12, window.innerHeight - 360);
@@ -570,7 +571,7 @@
       title:String(title ?? ""), body:String(body ?? ""),
       subtitle:String(options.subtitle || "CWS Planning"), extraCss:String(options.extraCss || ""),
       author:String(cws()?.getCurrentUser?.()?.email || "CWS Planning"),
-      printedAt:new Date().toLocaleString("nl-NL")
+      printedAt:new Date().toLocaleString(CWSL.locale())
     };
     const requestedPaper = String(options.paper || "A4 portrait").trim().split(/\s+/);
     const defaults = {
@@ -593,7 +594,7 @@
     const buildDocument = (chosen,content=contentFor(chosen)) => {
       const paper = `${chosen.paper} ${chosen.orientation}`;
       const pageSize = ({"A0 landscape":"1189mm 841mm","A0 portrait":"841mm 1189mm","A1 landscape":"841mm 594mm","A1 portrait":"594mm 841mm","A2 landscape":"594mm 420mm","A2 portrait":"420mm 594mm"})[paper] || paper;
-      return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(content.title??snapshot.title)}</title><style>
+      return CWSL.html`<!doctype html><html lang="${CWSL.get()}"><head><meta charset="utf-8"><title>${esc(content.title??snapshot.title)}</title><style>
       @page{size:${pageSize};margin:10mm}
       *{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
       body{font:11px Arial,Helvetica,sans-serif;color:#0f172a;background:#fff;margin:0}
@@ -608,17 +609,17 @@
       .cp-week{display:grid;grid-template-columns:32mm repeat(5,minmax(0,1fr));border-left:1px solid #bccbd9;border-top:1px solid #bccbd9}.cp-headcell,.cp-cell{border-right:1px solid #bccbd9;border-bottom:1px solid #bccbd9;padding:5px;min-height:12mm;break-inside:avoid}.cp-headcell{background:#edf2f8;font-weight:bold}.cp-task{display:block;background:#eaf2ff;border-left:3px solid var(--task-color,#176be8);padding:4px;margin:3px 0;font-size:8px}.cp-task strong,.cp-task span{display:block}.cp-week-print{table-layout:fixed;min-width:0!important}.cp-week-print th:first-child,.cp-week-print td:first-child{width:32mm}.cp-week-print thead{display:table-header-group}.cp-week-print tr{break-inside:avoid}.cp-week-print .cp-task{break-inside:avoid}.cp-empty-slot,.cp-scroll-hint{display:none}.cp-pill{padding:2px 6px;border-radius:8px;background:#eaf2ff}.cp-pill.red{background:#ffebeb;color:#ab3434}.cp-pill.orange{background:#fff3d9;color:#9b6500}
       .cp-card{margin:0 0 7mm;padding:0;break-inside:avoid}.cp-card-heading{display:flex;justify-content:space-between}.cp-card h2{font-size:14px;margin:3mm 0}.cp-department-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px}.cp-detail-list{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.cp-details dt{font-weight:bold}.cp-details dd{margin:0}
 
-    </style>${snapshot.extraCss}</head><body><div class="print-page"><header class="print-head"><div>${logo ? `<img class="print-logo" src="${esc(logo)}" alt="">` : ""}</div><div class="print-title"><h1>${esc(content.title??snapshot.title)}</h1><div>${esc(content.subtitle??snapshot.subtitle)}</div></div><table class="print-meta"><tr><td>Datum</td><td>${esc(snapshot.printedAt)}</td></tr><tr><td>Auteur</td><td>${esc(snapshot.author)}</td></tr></table></header>${content.summary?`<p class="print-summary">${esc(content.summary)}</p>`:""}${content.body}</div></body></html>`;
+    </style>${snapshot.extraCss}</head><body><div class="print-page"><header class="print-head"><div>${logo ? `<img class="print-logo" src="${esc(logo)}" alt="">` : ""}</div><div class="print-title"><h1>${esc(content.title??snapshot.title)}</h1><div>${esc(content.subtitle??snapshot.subtitle)}</div></div><table class="print-meta"><tr><td>Datum</td><td>${esc(snapshot.printedAt)}</td></tr><tr><td>Auteur</td><td>${esc(snapshot.author)}</td></tr></table></header>${content.summary?CWSL.html`<p class="print-summary">${esc(content.summary)}</p>`:""}${content.body}</div></body></html>`;
     };
     if (options.returnHtml) return buildDocument(defaults);
     return window.UI.openPrintPreview({
       key:options.key || document.body.dataset.module || location.pathname,
-      title:`${snapshot.title} · afdrukken`,
-      description:options.subtitle ? snapshot.subtitle : "Huidige selectie met de gekozen filters en periode.",
+      title:CWSL.text`${snapshot.title} · afdrukken`,
+      description:options.subtitle ? snapshot.subtitle : CWSL.t("Huidige selectie met de gekozen filters en periode."),
       defaults,
       fields:[
-        {key:"paper",label:"Papierformaat",options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
-        {key:"orientation",label:"Richting",options:[{value:"landscape",label:"Liggend"},{value:"portrait",label:"Staand"}]},
+        {key:"paper",label:CWSL.t("Papierformaat"),options:["A4","A3","A2","A1","A0"].map(value=>({value,label:value}))},
+        {key:"orientation",label:CWSL.t("Richting"),options:[{value:"landscape",label:CWSL.t("Liggend")},{value:"portrait",label:CWSL.t("Staand")}]},
         ...(options.fields || [])
       ],
       render:chosen=>{const content=contentFor(chosen),html=buildDocument(chosen,content);return options.renderContent?{html,summary:content.summary,description:content.description}:html;}
@@ -630,10 +631,10 @@
     return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
   }
   async function createInvite(employee, role = "medewerker_viewer"){
-    if(!canInvite()) throw new Error("Geen rechten om medewerkers uit te nodigen.");
+    if(!canInvite()) throw new Error(CWSL.t("Geen rechten om medewerkers uit te nodigen."));
     const api = cws();
     const email = String(employee?.email || "").trim();
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Vul een geldig e-mailadres in.");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error(CWSL.t("Vul een geldig e-mailadres in."));
     const name=String(employee?.name || "").trim();
     const departmentId=employee?.departmentId || employee?.dept || "";
     const random = new Uint8Array(32);

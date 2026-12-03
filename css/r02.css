@@ -240,3 +240,6 @@ body.cws-r02-shell #appsBackdrop .apps-modal {
   #appsBackdrop .app-card { height:auto; min-height:40px; padding:7px 8px; gap:7px; }
   #appsBackdrop #appsSearch { font-size:16px; }
 }
+
+/* One language choice remains usable in desktop and mobile headers. */
+#appLanguage{flex:0 0 auto;min-width:0}.cws-r02-shell .cws-language-control{display:flex;align-items:center;gap:6px;color:#d4dfeb;font-size:11px;white-space:nowrap}.cws-r02-shell .cws-language-control select{font:600 12px "Open Sans",Arial,sans-serif;background:#203b54;color:#fff;border:1px solid #536a81;border-radius:5px;height:34px;min-height:34px;padding:4px 6px;max-width:108px;cursor:pointer}.cws-r02-shell .cws-language-control select:focus-visible{outline:2px solid #b8d7ff;outline-offset:2px}@media(max-width:1450px){.cws-r02-shell .cws-language-control>span{display:none}}@media(max-width:767px){.cws-r02-shell .cws-language-control select{min-height:40px;height:40px;max-width:94px;font-size:12px;padding:4px}.cws-r02-shell .headerbar .right{gap:2px}.cws-r02-shell .cws-brand .company-switch{max-width:clamp(28px,calc(100vw - 338px),86px)}}@media(max-width:400px){.cws-r02-shell .headerbar{padding-inline:6px}.cws-r02-shell .cws-brand-text{display:none}.cws-r02-shell .headerbar .left{gap:2px}.cws-r02-shell .cws-language-control select{max-width:88px}.cws-r02-shell .r02-logout{padding-inline:6px}}

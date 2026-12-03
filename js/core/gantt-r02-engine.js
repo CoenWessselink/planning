@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* R02 calendar and dependency engine. Pure functions; no storage or UI writes. */
 (function (root) {
   "use strict";
@@ -11,10 +12,10 @@
   }
   function add(iso, days) { return new Date(Date.parse(iso + "T00:00:00Z") + days * DAY).toISOString().slice(0, 10); }
   function nearest(iso, isWorking, direction = 1) {
-    if (!isoDate(iso)) throw new Error("Ongeldige planningsdatum.");
+    if (!isoDate(iso)) throw new Error(CWSL.t("Ongeldige planningsdatum."));
     let cursor = iso;
     for (let count = 0; count < LIMIT; count++, cursor = add(cursor, direction)) if (isWorking(cursor)) return cursor;
-    throw new Error("Geen werkbare dag gevonden in de ingestelde kalender.");
+    throw new Error(CWSL.t("Geen werkbare dag gevonden in de ingestelde kalender."));
   }
   function shift(iso, amount, isWorking) {
     const delta = Math.trunc(Number(amount) || 0);

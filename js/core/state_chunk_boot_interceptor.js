@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* CWS Planning V129 — D1 chunk boot interceptor, GET-only.
    This file may only repair GET /api/state boot/load requests.
    It must never modify PUT saves, because adding chunk/cacheBust to a save URL
@@ -89,7 +90,7 @@
     const { manifest, response:manifestResponse } = await fetchManifest(existingText, existingResponse);
     const version = Number(manifest?.version || manifestResponse.headers.get("X-CWS-Version") || 0);
     const chunkCount = Number(manifest?.chunkCount || manifestResponse.headers.get("X-CWS-Chunk-Count") || 0);
-    if(!version || !chunkCount) throw new Error("D1 chunk manifest mist version/chunkCount.");
+    if(!version || !chunkCount) throw new Error(CWSL.t("D1 chunk manifest mist version/chunkCount."));
 
     const chunks = new Array(chunkCount);
     for(let i = 0; i < chunkCount; i += 1){
@@ -102,7 +103,7 @@
 
     const full = chunks.join("");
     try{ JSON.parse(full); }
-    catch(error){ throw new Error(`D1 chunks vormen samen geen geldige JSON (${error.message}).`); }
+    catch(error){ throw new Error(CWSL.text`D1 chunks vormen samen geen geldige JSON (${error.message}).`); }
 
     const headers = new Headers();
     headers.set("Content-Type", "application/json; charset=utf-8");

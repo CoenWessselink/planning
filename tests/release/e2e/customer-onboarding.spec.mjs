@@ -270,3 +270,77 @@ test('TEST fulfillment never claims or opens live access', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Open mijn planning', exact: true })).toHaveCount(0);
   expect(state.companyReads).toHaveLength(1); expect(state.checkout).toHaveLength(0);
 });
+
+for (const language of ['de','en']) test(`checkout ${language}: language change preserves input, consent and complete cancelled/paid return routes`,async({page})=>{
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.setViewportSize({width:language==='de'?390:1440,height:900});
+  const state=await fixture(page,{companies:[company(COMPANY,{name:'Opslaan'})],profile:{...profile,name:'Overzicht'},resume:true,afterPaid:s=>{s.companies[0].status='active';}});
+  await page.goto(`/betalen/?plan=jaar&company=${COMPANY}&lang=${language}`);
+  await expect(page.locator('html')).toHaveAttribute('lang',language);
+  await expect(page.locator('[data-checkout-company]')).toHaveText('Opslaan');
+  await expect(page.locator('#billing-name')).toHaveValue('Overzicht');
+  await expect(page.locator('[data-summary-plan]')).toContainText(language==='de'?'jährlich':'annually');
+  await noOverflow(page);
+  await page.locator('#billing-city').fill('Amsterdam & Köln');
+  await page.locator('[data-checkout-next="0"]').click();
+  await page.locator('[name=acceptTerms]').check();await page.locator('[name=acceptRecurring]').check();
+  await page.locator('[data-checkout-next="1"]').click();
+  const changed=language==='de'?'en':'de';
+  await page.locator('[data-cws-language]').selectOption(changed);
+  await expect(page.locator('html')).toHaveAttribute('lang',changed);
+  await expect(page.locator('[data-summary-plan]')).toContainText(changed==='de'?'jährlich':'annually');
+  await expect(page.locator('#billing-name')).toHaveValue('Overzicht');
+  await expect(page.locator('#billing-city')).toHaveValue('Amsterdam & Köln');
+  await expect(page.locator('[name=acceptTerms]')).toBeChecked();await expect(page.locator('[name=acceptRecurring]')).toBeChecked();
+  await expect(page.locator('[data-checkout-stage="2"]')).toBeVisible();
+  await page.locator('#checkout-form button[type=submit]').click();
+  await expect(page).toHaveURL(new RegExp(`/betalen/status/\\?orderId=${ORDER}&company=${COMPANY}&lang=${changed}`));
+  expect(state.checkout).toHaveLength(1);expect(state.checkout[0].body.language).toBe(changed);
+  expect(state.checkout[0].body.billing.name).toBe('Overzicht');expect(state.checkout[0].body.billing.city).toBe('Amsterdam & Köln');
+  state.phase='canceled';await page.reload();
+  await expect(page.locator('[data-status-title]')).toContainText(changed==='de'?'abgebrochen':'cancelled');
+  await expect(page.locator('[data-status-primary]')).toHaveAttribute('href',new RegExp(`orderId=${ORDER}&company=${COMPANY}&lang=${changed}`));
+  await page.locator('[data-status-primary]').click();
+  await expect(page.locator('#checkout-form')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang',changed);
+  await expect(page.locator('#planId')).toHaveValue('jaar');
+  state.phase='paid';await page.goto(`/betalen/status/?orderId=${ORDER}&company=${COMPANY}&lang=${changed}`);
+  await expect(page.locator('[data-status-title]')).toContainText(changed==='de'?'eingegangen':'received');
+  await expect(page.locator('[data-status-primary]')).toHaveAttribute('href',new RegExp(`/app/\\?lang=${changed}$`));
+  expect(errors).toEqual([]);
+});
+
+for(const language of ['de','en'])test(`portal ${language} keeps customer names unchanged and translates dynamic billing and navigation`,async({page})=>{
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await fixture(page,{companies:[company(COMPANY,{name:'Opslaan',status:'active'})]});
+  await page.goto(`/beheer/?tab=abonnement&lang=${language}`);
+  await expect(page.locator('#companyLabel')).toHaveText('Opslaan');
+  await expect(page.locator('#portalMain h1')).toHaveText(language==='de'?'Abonnement und Rechnungen':'Subscription and invoices');
+  await expect(page.locator('#portalNav')).toContainText(language==='de'?'Benutzer':'Users');
+  await expect(page.locator('#portalMain')).toContainText(language==='de'?'Rechnungsdaten':'Billing details');
+  await expect(page.locator('#portalMain')).not.toContainText('Factuurgegevens opslaan');
+  await expect(page.locator('a[href*="/betalen/"]').first()).toHaveAttribute('href',new RegExp(`lang=${language}`));
+  expect(await page.evaluate(()=>window.CWSLocale.get())).toBe(language);
+  expect(errors).toEqual([]);
+});
+
+test('checkout follows another tab in place with entered billing and accepted consents intact',async({page,context})=>{
+  const state=await fixture(page,{companies:[company(COMPANY,{name:'Opslaan'})],profile:{...profile,name:'Overzicht'}});
+  await page.goto(`/betalen/?plan=jaar&company=${COMPANY}&lang=nl`);
+  await expect(page.locator('#billing-name')).toHaveValue('Overzicht');
+  await page.locator('#billing-city').fill('Amsterdam & Köln');
+  await page.locator('[data-checkout-next="0"]').click();
+  await page.locator('[name=acceptTerms]').check();await page.locator('[name=acceptRecurring]').check();
+  await page.locator('[data-checkout-next="1"]').click();
+  const marker=await page.evaluate(()=>(window.__languageDocumentMarker=crypto.randomUUID()));
+  const source=await context.newPage();await source.goto('/website/?lang=nl');
+  await source.locator('[data-cws-language]').selectOption('de');
+  await expect(page.locator('html')).toHaveAttribute('lang','de');
+  await expect(page.locator('[data-summary-plan]')).toContainText('jährlich');
+  await expect(page.locator('#billing-name')).toHaveValue('Overzicht');
+  await expect(page.locator('#billing-city')).toHaveValue('Amsterdam & Köln');
+  await expect(page.locator('[name=acceptTerms]')).toBeChecked();await expect(page.locator('[name=acceptRecurring]')).toBeChecked();
+  await expect(page.locator('[data-checkout-stage="2"]')).toBeVisible();
+  expect(await page.evaluate(()=>window.__languageDocumentMarker)).toBe(marker);
+  expect(state.checkout).toHaveLength(0);
+});

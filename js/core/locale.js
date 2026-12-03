@@ -1,0 +1,217 @@
+/* Shared presentation language. Customer values are never scanned or translated. */
+(() => {
+  "use strict";
+  if (window.CWSLocale) return;
+  const supported = Object.freeze(["nl", "de", "en"]);
+  const names = Object.freeze({nl:"Nederlands", de:"Deutsch", en:"English"});
+  const regions = Object.freeze({nl:"nl-NL", de:"de-DE", en:"en-GB"});
+  const key = "cws_language", catalog = new Map(), missing = new Set();
+  const originals = new WeakMap(), bindings = new Map();
+  const normalize = value => {
+    const text = String(value || "").trim().toLowerCase();
+    const aliases = {nederlands:"nl",dutch:"nl",duits:"de",deutsch:"de",german:"de",engels:"en",english:"en"};
+    const code = aliases[text] || text.split(/[-_]/)[0];
+    return supported.includes(code) ? code : null;
+  };
+  const normalizeText = value => String(value).replace(/\s+/g," ").trim();
+  function templateKey(value){const slots=[];return {key:normalizeText(value).replace(/\{(\d+)\}/g,(all,index)=>{let position=slots.indexOf(index);if(position<0){position=slots.length;slots.push(index);}return "{"+position+"}";}),slots};}
+  const readStored = () => {
+    // The domain cookie is shared by website and app; origin storage is a fallback.
+    try {const value=normalize(document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith(key+"="))?.slice(key.length+1));if(value)return value;} catch (_) {}
+    try {return normalize(localStorage.getItem(key));} catch (_) {return null;}
+  };
+  let explicit = null;
+  try {explicit=normalize(new URL(location.href).searchParams.get("lang"));} catch (_) {}
+  let current = explicit || readStored() || "nl";
+  let preferenceChosen = Boolean(explicit || readStored());
+  const get = () => current;
+  const locale = () => regions[current];
+  function remember(language) {
+    try {localStorage.setItem(key,language);} catch (_) {}
+    try {
+      const domain=location.hostname==="cws-planning.nl"||location.hostname.endsWith(".cws-planning.nl")?"; Domain=cws-planning.nl":"";
+      document.cookie=key+"="+language+"; Path=/; Max-Age=31536000; SameSite=Lax"+domain+(location.protocol==="https:"?"; Secure":"");
+    } catch (_) {}
+  }
+  function register(entries) {
+    for (const [source, translations] of Object.entries(entries || {})) {
+      if (!translations || typeof translations!=="object") continue;
+      const safe = {},template=templateKey(source);
+      for (const language of supported) if (typeof translations[language]==="string") {
+        safe[language]=translations[language].replace(/\{(\d+)\}/g,(all,index)=>{
+          const position=template.slots.indexOf(index);return position<0?all:"{"+position+"}";
+        });
+      }
+      catalog.set(template.key,{...(catalog.get(template.key)||{}),...safe});
+    }
+    apply(document);
+  }
+  function t(source, variables) {
+    const original=String(source ?? ""), normalized=normalizeText(original),template=templateKey(original);
+    let translated=current==="nl"?original:catalog.get(template.key)?.[current];
+    if (translated===undefined) {
+      translated=original;
+      if (current!=="nl" && /[A-Za-zÀ-ž]/.test(normalized)) missing.add(normalized);
+    } else if (current!=="nl") {
+      translated=translated.replace(/\{(\d+)\}/g,(all,index)=>template.slots[index]===undefined?all:"{"+template.slots[index]+"}");
+      const leading=original.match(/^\s*/)[0],trailing=original.match(/\s*$/)[0];
+      translated=leading+translated+trailing;
+    }
+    if (variables) translated=translated.replace(/\{([\w]+)\}/g,(all,name)=>Object.hasOwn(variables,name)?String(variables[name]??""):all);
+    return translated;
+  }
+  function text(strings,...values) {
+    if (typeof strings==="string") return t(strings,values[0]);
+    return t(strings.reduce((all,part,index)=>all+(index?"{"+(index-1)+"}":"")+part,""),values);
+  }
+  function translateMarkup(source) {
+    // Only the authored template is passed here. Slots are substituted afterwards.
+    return source.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>|<[^>]+>|[^<]+/gi,part=>{
+      if (!part.startsWith("<")) return t(part);
+      if (/^<(?:script|style)\b|^<!--/i.test(part)) return part;
+      return part.replace(/\b(title|placeholder|aria-label|alt)=("([^"]*)"|'([^']*)')/gi,(all,attribute,quoted,double,single)=>{
+        const quote=quoted[0],value=double??single;
+        return attribute+"="+quote+t(value).replace(quote==="\""?/"/g:/'/g,quote==="\""?"&quot;":"&#39;")+quote;
+      });
+    });
+  }
+  function html(strings,...values) {
+    if (typeof strings==="string") return translateMarkup(strings);
+    // Braced slots are kept out of the translation input values. Even a customer
+    // named "Opslaan" or containing markup remains exactly the supplied value.
+    const source=strings.reduce((all,part,index)=>all+(index?"{"+(index-1)+"}":"")+part,"");
+    return translateMarkup(source).replace(/\{(\d+)\}/g,(all,index)=>index<values.length?String(values[index]??""):all);
+  }
+  function url(value, language=current) {
+    const lang=normalize(language);if(!lang)return String(value);
+    try {
+      const input=String(value),target=new URL(input,location.href);
+      const own=target.origin===location.origin||target.hostname==="cws-planning.nl"||target.hostname.endsWith(".cws-planning.nl")||/^(?:[a-z0-9-]+\.)?(?:cws-planning|planning-cop|cws-planning-demo)\.pages\.dev$/i.test(target.hostname);
+      if (!own || !["http:","https:"].includes(target.protocol)) return input;
+      target.searchParams.set("lang",lang);
+      return /^[a-z][a-z0-9+.-]*:|^\/\//i.test(input)?target.href:target.pathname+target.search+target.hash;
+    } catch (_) {return String(value);}
+  }
+  const markerSelector="[data-cws-i18n],[data-cws-i18n-node],[data-cws-i18n-title],[data-cws-i18n-placeholder],[data-cws-i18n-aria-label],[data-cws-i18n-alt]";
+  function bindText(node, source, variables) {
+    if(!node)return node;
+    const binding={source:String(source),variables,last:t(source,typeof variables==="function"?variables():variables)};
+    bindings.set(node,binding);node.textContent=binding.last;return node;
+  }
+  function apply(root=document) {
+    if (!root?.querySelectorAll) return;
+    const nodes=[...(root.matches?.(markerSelector)?[root]:[]),...root.querySelectorAll(markerSelector)];
+    for (const node of nodes) {
+      let original=originals.get(node);if(!original){original={};originals.set(node,original);}
+      if (node.hasAttribute("data-cws-i18n")) {
+        original.text??=node.getAttribute("data-cws-i18n")||node.textContent;
+        const translated=t(original.text);if(node.textContent!==translated)node.textContent=translated;
+      }
+      if(node.hasAttribute("data-cws-i18n-node")){
+        if(!original.nodes){try{original.nodes=JSON.parse(node.getAttribute("data-cws-i18n-node"));}catch(_){original.nodes={};}original.lastNodes={};}
+        for(const [index,source]of Object.entries(original.nodes)){
+          const child=node.childNodes[Number(index)];if(!child||child.nodeType!==3||typeof source!=="string")continue;
+          if(child.nodeValue!==source&&child.nodeValue!==original.lastNodes[index])continue;
+          const translated=t(source);if(child.nodeValue!==translated)child.nodeValue=translated;original.lastNodes[index]=translated;
+        }
+      }
+      for(const attribute of ["title","placeholder","aria-label","alt"]){
+        const marker="data-cws-i18n-"+attribute;if(!node.hasAttribute(marker))continue;
+        original[attribute]??=node.getAttribute(marker)||node.getAttribute(attribute)||"";
+        const translated=t(original[attribute]);if(node.getAttribute(attribute)!==translated)node.setAttribute(attribute,translated);
+      }
+    }
+    for(const [node,binding]of bindings){
+      if(!node.isConnected){bindings.delete(node);continue;}
+      if(node.textContent!==binding.last)continue;
+      binding.last=t(binding.source,typeof binding.variables==="function"?binding.variables():binding.variables);node.textContent=binding.last;
+    }
+    document.documentElement.lang=current;
+    document.querySelectorAll("[data-cws-language]").forEach(select=>{select.value=current;select.setAttribute("aria-label",t("Taal"));});
+  }
+  function set(value, options={}) {
+    const language=normalize(value);if(!language)return false;
+    const previous=current;current=language;preferenceChosen=true;remember(language);
+    if(options.updateUrl!==false){try{history.replaceState(history.state,"",url(location.href,language));}catch(_){}}
+    apply(document);
+    if(previous!==current)window.dispatchEvent(new CustomEvent("cws:languagechange",{detail:{language,previous}}));
+    if(options.reload)location.reload();
+    return true;
+  }
+  function usePreference(value) {
+    const language=normalize(value);if(preferenceChosen||!language)return current;
+    current=language;preferenceChosen=true;remember(language);apply(document);return current;
+  }
+  const changeControllers=new Set();
+  let pendingChange=null,changingLanguage=false;
+  function requestChange(value,controller) {
+    const language=normalize(value);
+    if(!language||!controller?.select.isConnected)return Promise.resolve(false);
+    if(language===current&&!changingLanguage){controller.select.value=current;return Promise.resolve(true);}
+    return new Promise(resolve=>{
+      // Serialise saves/guards and coalesce a newer request before applying a
+      // locale. Neither a blocked tab nor an old request may partly translate.
+      if(pendingChange)pendingChange.resolve(false);
+      pendingChange={language,controller,resolve};
+      void applyRequestedChanges();
+    });
+  }
+  async function applyRequestedChanges() {
+    if(changingLanguage)return;
+    changingLanguage=true;
+    const disabled=new Map();
+    try {
+      while(pendingChange){
+        const request=pendingChange;pendingChange=null;
+        if(request.language===current){request.resolve(true);continue;}
+        for(const entry of changeControllers){
+          if(!entry.select.isConnected){changeControllers.delete(entry);continue;}
+          if(!disabled.has(entry.select))disabled.set(entry.select,entry.select.disabled);
+          entry.select.disabled=true;
+        }
+        let accepted=false;
+        try {
+          const options=request.controller.options;
+          const allowed=!options.beforeChange||await options.beforeChange(request.language)!==false;
+          if(allowed&&!pendingChange&&request.controller.select.isConnected)
+            accepted=set(request.language,{reload:options.reload===true});
+        } catch (_) { /* A failed save/guard keeps the existing UI and input. */ }
+        request.resolve(accepted);
+      }
+    } finally {
+      changingLanguage=false;
+      for(const [select,wasDisabled]of disabled){select.value=current;select.disabled=wasDisabled;}
+    }
+  }
+  function mountSelector(container, options={}) {
+    if(!container)return null;
+    const label=document.createElement("label");label.className="cws-language-control";
+    const caption=document.createElement("span");caption.setAttribute("data-cws-i18n", "Taal");caption.textContent=t("Taal");
+    const select=document.createElement("select");select.setAttribute("data-cws-language","");select.setAttribute("aria-label",t("Taal"));
+    supported.forEach(language=>select.add(new Option(names[language],language)));select.value=current;
+    const controller={select,options};
+    select.addEventListener("change",()=>{void requestChange(select.value,controller);});
+    label.append(caption,select);container.append(label);changeControllers.add(controller);return select;
+  }
+  window.CWSLocale=Object.freeze({get,set,t,text,html,url,locale,normalize,register,apply,usePreference,mountSelector,bindText,supported,names,hasPreference:()=>preferenceChosen,
+    formatNumber:(value,options)=>new Intl.NumberFormat(locale(),options).format(value),
+    formatDate:(value,options)=>new Intl.DateTimeFormat(locale(),options).format(value instanceof Date?value:new Date(value)),
+    missing:()=>current==="nl"?[]:Array.from(missing).filter(source=>catalog.get(templateKey(source).key)?.[current]===undefined).sort()});
+  register({"Taal":{en:"Language",de:"Sprache"},"Taal wijzigen":{en:"Change language",de:"Sprache ändern"}});
+  if(explicit)remember(explicit);
+  window.addEventListener("storage",event=>{
+    const language=event.key===key&&normalize(event.newValue);
+    if(!language||(language===current&&!changingLanguage))return;
+    // The top-level app guards open forms and reloads its module as one unit.
+    // A module iframe must never translate independently while that is blocked.
+    if(window.top&&window.top!==window)return;
+    const controller=[...changeControllers].reverse().find(entry=>entry.select.isConnected);
+    if(controller)void requestChange(language,controller);
+  });
+  const ready=()=>{
+    apply(document);
+    // Observe only explicitly authored markers, never arbitrary rendered text.
+    if(typeof MutationObserver!=="undefined")new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)apply(node);}).observe(document.body,{childList:true,subtree:true});
+  };
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready,{once:true});else ready();
+})();

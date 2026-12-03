@@ -65,6 +65,23 @@ test('checkout cannot progress when current legal package failed to load',async(
   await expect(page.locator('[data-checkout-content]')).toBeHidden();expect(calls.checkout).toEqual([]);
 });
 
+for(const language of ['de','en'])test(`legal checkout ${language} translates consent explanations and keeps the accepted Dutch package unchanged`,async({page,baseURL})=>{
+  const {calls,legal}=await fixture(page,baseURL);
+  await page.goto(`/betalen/?plan=standard-month&company=${COMPANY}&lang=${language}`);
+  await page.locator('[data-checkout-next="0"]').click();
+  await expect(page.locator('[data-business-text]')).toContainText(language==='de'?'Ich handle':'I act');
+  await expect(page.locator('[data-legal-consent]')).toContainText(language==='de'?'Ich stimme':'I agree');
+  await expect(page.locator('.legal-language-notice')).toContainText(language==='de'?'Niederländisch':'Dutch');
+  for(const name of ['acceptBusiness','acceptTerms','acceptRecurring'])await page.locator(`[name="${name}"]`).check();
+  const changed=language==='de'?'en':'de';await page.locator('[data-cws-language]').selectOption(changed);
+  await expect(page.locator('[data-business-text]')).toContainText(changed==='de'?'Ich handle':'I act');
+  for(const name of ['acceptBusiness','acceptTerms','acceptRecurring'])await expect(page.locator(`[name="${name}"]`)).toBeChecked();
+  for(const doc of legal.documents.filter(doc=>['terms','processing','exit'].includes(doc.id)))await expect(page.locator(`[data-legal-downloads] a[href$="${doc.pdfUrl}"]`)).toHaveCount(1);
+  await page.locator('[data-checkout-next="1"]').click();await page.locator('#checkout-form button[type=submit]').click();
+  await expect.poll(()=>calls.checkout.length).toBe(1);
+  expect(calls.checkout[0].body).toMatchObject({language:changed,acceptBusiness:true,acceptTerms:true,acceptRecurring:true,termsVersion:LEGAL_PACKAGE_VERSION,legalDigest:legal.sha256,billing});
+});
+
 test('expired company data page offers complete record and original downloads and records a separate departure request',async({page,baseURL},info)=>{
   await page.setViewportSize({width:390,height:900});const {calls}=await fixture(page,baseURL,{expired:true});
   await page.goto('/beheer/?tab=gegevens');await expect(page.getByRole('heading',{name:'Gegevens en vertrek',exact:true})).toBeVisible();

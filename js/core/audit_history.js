@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 const actionLabels={state_saved:"Planning opgeslagen",project_updated:"Project gewijzigd",project_deleted:"Project verwijderd",project_restored:"Project hersteld",gantt_task_moved:"Taak verschoven",print_a3:"Afdruk gemaakt",projectoverview_progress:"Voortgang bijgewerkt",projectoverview_note:"Projectnotitie gewijzigd"};
 let loadedLog=[],serverLog=false,nextCursor=null,requestGeneration=0;
 const currentCompany=()=>window.parent?.CWSCompany?.companyName?.()||window.parent?.CWSCompany?.get?.()?.company?.name||CWS.getState()?.company?.name||'huidig bedrijf';
@@ -21,7 +22,7 @@ function metadataText(value){if(typeof value==="string")return value;try{return 
 function actionLabel(row){const event=row.action==="client_event"&&row.meta&&typeof row.meta==="object"?row.meta.event:row.action;return actionLabels[event]||text(event);}
 function timestamp(value){
   const raw=String(value||""),iso=/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw)?raw.replace(" ","T")+"Z":raw,d=new Date(iso);
-  return Number.isFinite(d.getTime())?d.toLocaleString("nl-NL"):text(value);
+  return Number.isFinite(d.getTime())?d.toLocaleString(CWSL.locale()):text(value);
 }
 function selectRow(row,tr,reveal=false){
   document.querySelectorAll("#rows tr").forEach(el=>el.classList.toggle("selected",el===tr));
@@ -35,10 +36,10 @@ function selectRow(row,tr,reveal=false){
     const table=document.createElement('table');table.className='audit-diff';
     const head=table.createTHead().insertRow();['Veld','Oude waarde','Nieuwe waarde'].forEach(label=>{const th=document.createElement('th');th.textContent=label;head.appendChild(th);});
     const body=table.createTBody();changes.forEach(change=>{const tr=body.insertRow();[change.path||change.field,change.oldMissing?'Niet aanwezig':change.oldValue,change.newMissing?'Verwijderd':change.newValue].forEach(value=>{const td=tr.insertCell();td.textContent=typeof value==='object'?metadataText(value):text(value);});});box.appendChild(table);
-    if(row.meta?.changesTruncated){const note=document.createElement('p');note.textContent='Deze gebeurtenis bevat '+row.meta.totalChanges+' wijzigingen; de opgeslagen details zijn begrensd.';box.appendChild(note);}
-  }else{const note=document.createElement('p');note.textContent='Voor deze gebeurtenis zijn geen afzonderlijke oude en nieuwe veldwaarden vastgelegd.';box.appendChild(note);}
+    if(row.meta?.changesTruncated){const note=document.createElement('p');note.textContent=CWSL.t('Deze gebeurtenis bevat ')+row.meta.totalChanges+CWSL.t(' wijzigingen; de opgeslagen details zijn begrensd.');box.appendChild(note);}
+  }else{const note=document.createElement('p');note.textContent=CWSL.t('Voor deze gebeurtenis zijn geen afzonderlijke oude en nieuwe veldwaarden vastgelegd.');box.appendChild(note);}
   const target=changes.find(c=>c.projectId)||row.meta?.metadata||row.meta||{},open=document.getElementById('auditOpenTarget');
-  open.hidden=!target.projectId;open.textContent=target.taskId?'Open taak':'Open projectplanning';open.onclick=()=>openTarget(target);
+  open.hidden=!target.projectId;open.textContent=target.taskId?CWSL.t('Open taak'):CWSL.t('Open projectplanning');open.onclick=()=>openTarget(target);
   const detail=document.getElementById("auditDetail");detail.hidden=false;
   if(reveal)detail.scrollIntoView({block:"nearest"});
 }
@@ -46,7 +47,7 @@ async function render(append=false){
   const rows=document.getElementById("rows"),source=document.getElementById("auditSource"),refresh=document.getElementById("refresh");
   const generation=++requestGeneration;refresh.disabled=true;rows.replaceChildren();document.getElementById("auditDetail").hidden=true;
   let log=Array.isArray(CWS.getState().auditLog)?CWS.getState().auditLog.slice().reverse():[];
-  source.textContent="Bron: lokale auditlog.";
+  source.textContent=CWSL.t("Bron: lokale auditlog.");
   if(CWS.storageStatus?.mode === "api"){
     try{
       const params=filters();if(append&&nextCursor)params.set('cursor',nextCursor);
@@ -55,9 +56,9 @@ async function render(append=false){
       if(generation!==requestGeneration)return;
       if(response.ok && data.ok && Array.isArray(data.items)){
         log = [...(append?loadedLog:[]),...data.items.map(convert)];serverLog=true;nextCursor=data.nextCursor||null;
-        source.textContent="Bron: serveraudit · "+currentCompany()+" · "+log.length+" geladen gebeurtenissen. Een ontbrekende rol wordt als — weergegeven.";
-      }else source.textContent="Bron: lokale auditlog. De serveraudit kon niet worden geladen.";
-    }catch(_){if(generation!==requestGeneration)return;source.textContent="Bron: lokale auditlog. De serveraudit kon niet worden geladen.";}
+        source.textContent=CWSL.t("Bron: serveraudit · ")+currentCompany()+" · "+log.length+CWSL.t(" geladen gebeurtenissen. Een ontbrekende rol wordt als — weergegeven.");
+      }else source.textContent=CWSL.t("Bron: lokale auditlog. De serveraudit kon niet worden geladen.");
+    }catch(_){if(generation!==requestGeneration)return;source.textContent=CWSL.t("Bron: lokale auditlog. De serveraudit kon niet worden geladen.");}
   }
   if(generation!==requestGeneration)return;
   if(!source.textContent.startsWith('Bron: serveraudit')){serverLog=false;nextCursor=null;log=localFilter(log);}
@@ -69,13 +70,13 @@ async function render(append=false){
     for(const value of [timestamp(r.ts),r.user,r.role,actionLabel(r)]){const td=document.createElement("td");td.textContent=text(value);tr.appendChild(td);}
     const details=document.createElement("td"),preview=document.createElement("div"),button=document.createElement("button");
     preview.className="audit-preview";preview.textContent=metadataText(r.meta);
-    button.className="btn";button.textContent="Details bekijken";button.type="button";
-    button.setAttribute("aria-label","Details van "+actionLabel(r));button.addEventListener("click",event=>{event.stopPropagation();selectRow(r,tr,true);});
+    button.className="btn";button.textContent=CWSL.t("Details bekijken");button.type="button";
+    button.setAttribute("aria-label",CWSL.t("Details van ")+actionLabel(r));button.addEventListener("click",event=>{event.stopPropagation();selectRow(r,tr,true);});
     details.append(preview,button);tr.appendChild(details);tr.addEventListener("click",()=>selectRow(r,tr,true));
     rows.appendChild(tr);
     if(rows.children.length===1)selectRow(r,tr);
   });
-  if(!log.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent="Er zijn nog geen auditregels beschikbaar.";tr.appendChild(td);rows.appendChild(tr);}
+  if(!log.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent=CWSL.t("Er zijn nog geen auditregels beschikbaar.");tr.appendChild(td);rows.appendChild(tr);}
   refresh.disabled=false;
 }
 document.getElementById("refresh").addEventListener("click",()=>render());
@@ -84,7 +85,7 @@ document.getElementById('auditQuery').addEventListener('keydown',e=>{if(e.key===
 document.getElementById('auditMore').onclick=()=>render(true);
 document.getElementById('auditExport').onclick=async()=>{
   const button=document.getElementById('auditExport');button.disabled=true;
-  try{let log=loadedLog.slice();if(serverLog){log=[];const params=filters();params.set('limit','500');for(let pages=0;pages<100;pages++){const r=await fetch('/api/audit?'+params),data=await r.json();if(!r.ok||!data.ok)throw new Error(data.error||'Export is niet gelukt.');log.push(...data.items.map(convert));if(!data.nextCursor)break;params.set('cursor',data.nextCursor);if(pages===99)throw new Error('Meer dan 50.000 regels: verklein het datumfilter.');}}
+  try{let log=loadedLog.slice();if(serverLog){log=[];const params=filters();params.set('limit','500');for(let pages=0;pages<100;pages++){const r=await fetch('/api/audit?'+params),data=await r.json();if(!r.ok||!data.ok)throw new Error(data.error||CWSL.t('Export is niet gelukt.'));log.push(...data.items.map(convert));if(!data.nextCursor)break;params.set('cursor',data.nextCursor);if(pages===99)throw new Error(CWSL.t('Meer dan 50.000 regels: verklein het datumfilter.'));}}
     const exportRows=[['Bedrijf','Tijd','Gebruiker','Rol','Handeling','Veld','Oud','Nieuw']];for(const row of log){const changes=changesFor(row);for(const change of changes.length?changes:[{}])exportRows.push([currentCompany(),timestamp(row.ts),row.user,row.role,actionLabel(row),change.path||'',change.oldMissing?'Niet aanwezig':typeof change.oldValue==='object'?metadataText(change.oldValue):change.oldValue??'',change.newMissing?'Verwijderd':typeof change.newValue==='object'?metadataText(change.newValue):change.newValue??'']);}UI.downloadCSV('cws-wijzigingshistorie.csv',exportRows);
   }catch(error){document.getElementById('auditSource').textContent=error.message;}finally{button.disabled=false;}
 };

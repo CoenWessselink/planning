@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preflight</title><link rel="stylesheet" href="../css/theme.css?v=20261202-r11a"><style>body{padding:14px}.content{padding:14px}.ok{color:#166534}.fail{color:#991b1b}.warn{color:#92400e}li{padding:7px}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre-wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.card{border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.card b{display:block;margin-bottom:4px}</style><link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
+<html lang="nl"><head>
+<script src="/js/core/locale.js?v=20261203-languages"></script>
+<script src="/js/core/locale-catalog.js?v=20261203-languages"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title data-cws-i18n-node="{&quot;0&quot;:&quot;Preflight&quot;}">Preflight</title><link rel="stylesheet" href="../css/theme.css?v=20261202-r11a"><style>body{padding:14px}.content{padding:14px}.ok{color:#166534}.fail{color:#991b1b}.warn{color:#92400e}li{padding:7px}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre-wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.card{border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.card b{display:block;margin-bottom:4px}</style><link rel="stylesheet" href="../css/r02.css?v=20261202-r11a">
 <link rel="stylesheet" href="../css/workflows-r02.css?v=20261202-r11a">
 <script src="../js/core/company_frame.js?v=20261202-r11a"></script>
 </head>
-<body class="r02-workflow"><div class="panel"><div class="panel-head"><div><strong>Preflight / planningcontrole</strong><div class="smallmuted">Controle van verbinding, aanmelding, planning, logo en afdrukinstellingen</div><span style="display:none">Preflight V29 compatibel</span></div><button class="btn" id="run">Opnieuw uitvoeren</button></div><div class="content"><h3 id="summary"></h3><div class="grid" id="cards"></div><ul id="results"></ul><details><summary>Diagnose bekijken</summary><pre class="mono" id="details"></pre></details></div></div>
+<body class="r02-workflow"><div class="panel"><div class="panel-head"><div><strong data-cws-i18n-node="{&quot;0&quot;:&quot;Preflight / planningcontrole&quot;}">Preflight / planningcontrole</strong><div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Controle van verbinding, aanmelding, planning, logo en afdrukinstellingen&quot;}">Controle van verbinding, aanmelding, planning, logo en afdrukinstellingen</div><span style="display:none" data-cws-i18n-node="{&quot;0&quot;:&quot;Preflight V29 compatibel&quot;}">Preflight V29 compatibel</span></div><button class="btn" id="run" data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw uitvoeren&quot;}">Opnieuw uitvoeren</button></div><div class="content"><h3 id="summary"></h3><div class="grid" id="cards"></div><ul id="results"></ul><details><summary data-cws-i18n-node="{&quot;0&quot;:&quot;Diagnose bekijken&quot;}">Diagnose bekijken</summary><pre class="mono" id="details"></pre></details></div></div>
 <script>(function(){
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
@@ -11,10 +13,11 @@
   else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261202-quality"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261202-r11a"></script><script src="../js/core/attention.js?v=20261202-r11a"></script><script>
+<script src="../js/core/ui.js?v=20261202-r11a"></script><script src="../js/core/attention.js?v=20261202-r11a"></script><script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
+
 async function fetchJson(url, options){try{const r=await fetch(url,{headers:{Accept:'application/json'},...(options||{})});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,data:d};}catch(error){return {ok:false,status:0,data:{error:error.message}};}}
 function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function li(name,ok,detail,warn=false){return `<li class="${ok?'ok':warn?'warn':'fail'}"><strong>${ok?'OK':warn?'WAARSCHUWING':'FOUT'}</strong> - ${esc(name)}${detail?`: ${esc(detail)}`:''}</li>`;}
+function li(name,ok,detail,warn=false){return CWSL.html`<li class="${ok?'ok':warn?'warn':'fail'}"><strong>${CWSL.t(ok?'OK':warn?'WAARSCHUWING':'FOUT')}</strong> - ${esc(name)}${detail?`: ${esc(detail)}`:''}</li>`;}
 function countTasks(st){return Object.values(st.ganttV2?.byProject||{}).reduce((sum,m)=>sum+(Array.isArray(m.rows)?m.rows.length:0),0);}
 function countColoredTasks(st){return Object.values(st.ganttV2?.byProject||{}).reduce((sum,m)=>sum+(Array.isArray(m.rows)?m.rows.filter(r=>!!r.colorKey||!!r.color).length:0),0);}
 function countRevisions(st){return Object.values(st.ganttV2?.byProject||{}).reduce((sum,m)=>sum+(Array.isArray(m.revisions)?m.revisions.length:0),0);}
@@ -30,11 +33,11 @@ function capacityOptions(st){
 function probeCapacity(st,model){
   const options=capacityOptions(st);
   try{
-    if(typeof model?.build!=='function')throw new Error('Het gedeelde capaciteitsmodel is niet beschikbaar.');
+    if(typeof model?.build!=='function')throw new Error(CWSL.t('Het gedeelde capaciteitsmodel is niet beschikbaar.'));
     const result=model.build(st,options),valid=result&&Array.isArray(result.columns)&&result.columns.length>0&&Number.isFinite(result.plannedTotal)&&result.plannedTotal>=0&&Number.isFinite(result.availableTotal)&&result.availableTotal>=0;
-    if(!valid)throw new Error('De berekening leverde geen geldige capaciteitsuitkomst op.');
-    const period=result.start+' t/m '+result.end,fmt=value=>value.toLocaleString('nl-NL',{maximumFractionDigits:2});
-    return {ok:true,period,detail:`${period} · ${fmt(result.plannedTotal)} u gepland / ${fmt(result.availableTotal)} u beschikbaar`,metrics:{options,start:result.start,end:result.end,periods:result.columns.length,plannedHours:result.plannedTotal,availableHours:result.availableTotal}};
+    if(!valid)throw new Error(CWSL.t('De berekening leverde geen geldige capaciteitsuitkomst op.'));
+    const period=result.start+CWSL.t(' t/m ')+result.end,fmt=value=>value.toLocaleString(CWSL.locale(),{maximumFractionDigits:2});
+    return {ok:true,period,detail:CWSL.text`${period} · ${fmt(result.plannedTotal)} u gepland / ${fmt(result.availableTotal)} u beschikbaar`,metrics:{options,start:result.start,end:result.end,periods:result.columns.length,plannedHours:result.plannedTotal,availableHours:result.availableTotal}};
   }catch(error){return {ok:false,period:options.anchor+' · '+options.mode,detail:error?.message||String(error),metrics:{options,error:error?.message||String(error)}};}
 }
 async function run(){
@@ -51,7 +54,7 @@ async function run(){
   const revisions=countRevisions(st);
   const logo=!!(CWS.safeLogoDataUrl?.(st.company?.logo) || CWS.getCompanyLogo?.());
   const capacityProbe=probeCapacity(st,capacityModel),capPeriod=capacityProbe.period;
-  const ganttPrint={...(st.print?.gantt||{}),paper:'A3 landscape',rangeRule:'2 weken vóór de eerste taak en 2 weken na de laatste taak'};
+  const ganttPrint={...(st.print?.gantt||{}),paper:'A3 landscape',rangeRule:CWSL.t('2 weken vóór de eerste taak en 2 weken na de laatste taak')};
   const capPrint={...(st.print?.capacity||{}),paper:'A3 landscape',mode:'matrix'};
   const attention=CWS.attention?.dashboard?.(st) || {items:[],health:[],counters:{}};
   const redProjects=attention.health.filter(h=>h.severity==='red').length;
@@ -67,67 +70,67 @@ async function run(){
   const hasTaskHours=ganttModels.some(m=>(m.rows||[]).some(r=>Number(r.hours||0)>0));
   const hasNoRawColorKeys=!JSON.stringify(st.ganttV2?.byProject||{}).match(/\bc[1-8]\b[^#]/);
   cards.push(
-    ['Projecten', projects],
-    ['Gantt-taken', ganttTasks],
-    ['Planningstructuur', metrics.hasLegacyObjectSchema ? 'projects.order/byId' : (metrics.hasArraySchema ? 'array' : 'standaard')],
-    ['Taken met kleur', colored],
-    ['Dagen met geplande uren', hourDays],
-    ['Bronregels', sourceCount],
-    ['Revisies', revisions],
-    ['Logo aanwezig', logo ? 'Ja' : 'Nee'],
-    ['Capaciteitsperiode', capPeriod],
-    ['Printconfig Gantt', `${ganttPrint.paper || 'A3 landscape'} / ${ganttPrint.rangeRule || '1 week marge'}`],
-    ['Printconfig Capaciteit', `${capPrint.paper || 'A3 landscape'} / ${capPrint.mode || 'matrix'}`],
-    ['Voortgangshistorie', (st.projectOverview?.taskProgressHistory||[]).length],
-    ['Projectvoortgang', Object.keys(st.projectOverview?.progressByProject||{}).length + ' projecten'],
-    ['Taakpopupvelden model', popupComplete ? 'Compleet' : 'Controle nodig'],
-    ['Taakuren ingesteld', hasTaskHours ? 'Ja' : 'Auto/projecturen'],
-    ['Kleurweergave veilig', hasNoRawColorKeys ? 'Geen ruwe c-codes in modeltekst' : 'Let op'],
-    ['Projecten rood/oranje', `${redProjects} rood / ${orangeProjects} oranje`],
-    ['Aandachtspunten totaal', attention.items.length],
-    ['Capaciteitstekorten', capacityShortages],
-    ['Projecten zonder planning', noPlanning],
-    ['Taken zonder afdeling/resource', `${noDeptTasks} / ${noResourceTasks}`]
+    [CWSL.t('Projecten'), projects],
+    [CWSL.t('Gantt-taken'), ganttTasks],
+    [CWSL.t('Planningstructuur'), metrics.hasLegacyObjectSchema ? CWSL.t('projects.order/byId') : (metrics.hasArraySchema ? 'array' : 'standaard')],
+    [CWSL.t('Taken met kleur'), colored],
+    [CWSL.t('Dagen met geplande uren'), hourDays],
+    [CWSL.t('Bronregels'), sourceCount],
+    [CWSL.t('Revisies'), revisions],
+    [CWSL.t('Logo aanwezig'), logo ? CWSL.t('Ja') : CWSL.t('Nee')],
+    [CWSL.t('Capaciteitsperiode'), capPeriod],
+    [CWSL.t('Printconfig Gantt'), `${ganttPrint.paper || CWSL.t('A3 landscape')} / ${ganttPrint.rangeRule || CWSL.t('1 week marge')}`],
+    [CWSL.t('Printconfig Capaciteit'), `${capPrint.paper || CWSL.t('A3 landscape')} / ${capPrint.mode || 'matrix'}`],
+    [CWSL.t('Voortgangshistorie'), (st.projectOverview?.taskProgressHistory||[]).length],
+    [CWSL.t('Projectvoortgang'), Object.keys(st.projectOverview?.progressByProject||{}).length + CWSL.t(' projecten')],
+    [CWSL.t('Taakpopupvelden model'), popupComplete ? CWSL.t('Compleet') : CWSL.t('Controle nodig')],
+    [CWSL.t('Taakuren ingesteld'), hasTaskHours ? CWSL.t('Ja') : CWSL.t('Auto/projecturen')],
+    [CWSL.t('Kleurweergave veilig'), hasNoRawColorKeys ? CWSL.t('Geen ruwe c-codes in modeltekst') : CWSL.t('Let op')],
+    [CWSL.t('Projecten rood/oranje'), CWSL.text`${redProjects} rood / ${orangeProjects} oranje`],
+    [CWSL.t('Aandachtspunten totaal'), attention.items.length],
+    [CWSL.t('Capaciteitstekorten'), capacityShortages],
+    [CWSL.t('Projecten zonder planning'), noPlanning],
+    [CWSL.t('Taken zonder afdeling/resource'), `${noDeptTasks} / ${noResourceTasks}`]
   );
-  out.push(['Verbinding bereikbaar',health.ok,health.data?.error||health.data?.schemaErrors?.join(' | ')||'',false]);
-  out.push(['Opslagstructuur actief',!!health.data?.schemaOk || CWS.storageStatus.mode!=='api',health.data?.schemaErrors?.join(' | ')||'',CWS.storageStatus.mode!=='api']);
-  out.push(['Opslagstatus bekend',!!CWS.storageStatus?.mode,(CWS.storageStatus.mode==='api'?'Gedeelde planning':'Lokale kopie'),CWS.storageStatus.mode!=='api']);
-  out.push(['Gedeelde versie bekend',CWS.storageStatus.mode!=='api'||Number(CWS.getRemoteVersion?.()||0)>=0,String(CWS.getRemoteVersion?.()||0),false]);
-  out.push(['Planning geldig',v.valid,v.errors.join(' | '),false]);
-  out.push(['Gebruiker bekend',!!CWS.getCurrentUser?.().email,CWS.getCurrentUser?.().email||'',false]);
-  out.push(['Projecten aanwezig',projects>0,`${projects} projecten`,projects===0]);
-  out.push(['Gantt-taken aanwezig',ganttTasks>0,`${ganttTasks} taken/fasen`,ganttTasks===0]);
-  out.push(['Herstelcontrole actief',Boolean(CWS.getStateMetrics),`projectOrder ${metrics.projectOrder||0} / projectById ${metrics.projectById||0} / ganttRows ${metrics.ganttRowCount||0}`]);
+  out.push([CWSL.t('Verbinding bereikbaar'),health.ok,health.data?.error||health.data?.schemaErrors?.join(' | ')||'',false]);
+  out.push([CWSL.t('Opslagstructuur actief'),!!health.data?.schemaOk || CWS.storageStatus.mode!=='api',health.data?.schemaErrors?.join(' | ')||'',CWS.storageStatus.mode!=='api']);
+  out.push([CWSL.t('Opslagstatus bekend'),!!CWS.storageStatus?.mode,(CWS.storageStatus.mode==='api'?CWSL.t('Gedeelde planning'):CWSL.t('Lokale kopie')),CWS.storageStatus.mode!=='api']);
+  out.push([CWSL.t('Gedeelde versie bekend'),CWS.storageStatus.mode!=='api'||Number(CWS.getRemoteVersion?.()||0)>=0,String(CWS.getRemoteVersion?.()||0),false]);
+  out.push([CWSL.t('Planning geldig'),v.valid,v.errors.join(' | '),false]);
+  out.push([CWSL.t('Gebruiker bekend'),!!CWS.getCurrentUser?.().email,CWS.getCurrentUser?.().email||'',false]);
+  out.push([CWSL.t('Projecten aanwezig'),projects>0,CWSL.text`${projects} projecten`,projects===0]);
+  out.push([CWSL.t('Gantt-taken aanwezig'),ganttTasks>0,CWSL.text`${ganttTasks} taken/fasen`,ganttTasks===0]);
+  out.push([CWSL.t('Herstelcontrole actief'),Boolean(CWS.getStateMetrics),CWSL.text`projectOrder ${metrics.projectOrder||0} / projectById ${metrics.projectById||0} / ganttRows ${metrics.ganttRowCount||0}`]);
   const remoteGuard = CWS.getRemoteSafetyMetrics?.() || {};
-  out.push(['Bescherming tegen onbedoeld gegevensverlies',Boolean(CWS.getRemoteSafetyMetrics),`remote ${remoteGuard.projectCount||0} projecten / ${remoteGuard.ganttRowCount||0} Gantt-rijen`]);
-  out.push(['Kleuren ingesteld',colored>0,`${colored} taken/fasen met kleur`,colored===0]);
-  out.push(['Geplande uren aanwezig',hourDays>0,`${hourDays} dagen`,hourDays===0]);
-  out.push(['Taakbronnen aanwezig',sourceCount>0,`${sourceCount} bronregels`,sourceCount===0]);
-  out.push(['Revisies state aanwezig',revisions>=0,`${revisions} revisies`,false]);
-  out.push(['Bedrijfslogo state aanwezig',!!st.company,logo?'logo ingesteld':'geen logo ingesteld',!logo]);
-  out.push(['Capaciteitsperiode bekend',!!capPeriod,capPeriod,false]);
-  out.push(['Printconfig Gantt bekend',!!ganttPrint,JSON.stringify(ganttPrint),false]);
-  out.push(['Printconfig Capaciteit bekend',!!capPrint,JSON.stringify(capPrint),false]);
-  out.push(['Gantt popupmodel compleet',popupComplete,'naam/afdeling/resource/start/einde/dagen/uren/kleur/voorganger/voortgang/lock/WHY beschikbaar',!popupComplete]);
-  out.push(['Logo beschikbaar voor centrale printhelper',typeof UI.printA3==='function',logo?'logo ingesteld':'centrale printhelper actief, logo optioneel',false]);
-  out.push(['Capaciteit A3 afdruk voorbereid',capPrint.paper==='A3 landscape','A3 landscape + dagmatrix-printmodus',capPrint.paper!=='A3 landscape']);
-  out.push(['Projectoverzicht voortgangspopup voorbereid', !!st.projectOverview?.progressByProject || !!st.ganttV2?.byProject, 'Gantt-taken zijn voortgangsbron', false]);
-  out.push(['Gantt taak-terugkoppeling mogelijk', ganttModels.every(m=>(m.rows||[]).every(r=>r.type==='summary' || ('progress' in r))), 'voortgang/status/feedback per taak', false]);
-  out.push(['Capaciteit kan berekenen',capacityProbe.ok,capacityProbe.detail,false]);
-  out.push(['Attention-engine actief',!!CWS.attention?.dashboard,`${attention.items.length} aandachtspunten`,false]);
-  out.push(['Projectgezondheid berekend',attention.health.length>=0,`${redProjects} rood / ${orangeProjects} oranje`,false]);
-  out.push(['Projecten zonder planning gecontroleerd',noPlanning===0,`${noPlanning} projecten`,noPlanning>0]);
-  out.push(['Taken zonder afdeling gecontroleerd',noDeptTasks===0,`${noDeptTasks} taken`,noDeptTasks>0]);
-  out.push(['Taken zonder resource gecontroleerd',noResourceTasks===0,`${noResourceTasks} taken`,noResourceTasks>0]);
-  out.push(['Verlopen taken gecontroleerd',overdueTasks===0,`${overdueTasks} taken`,overdueTasks>0]);
-  out.push(['Capaciteitstekorten gecontroleerd',capacityShortages===0,`${capacityShortages} tekorten`,capacityShortages>0]);
-  out.push(['Recente terugkoppeling gecontroleerd',staleFeedback===0,`${staleFeedback} projecten ouder dan 7 dagen`,staleFeedback>0]);
-  if(CWS.hasPermission?.('audit_view')){const audit=await fetchJson('/api/audit');out.push(['Audit endpoint bereikbaar',audit.ok,audit.data?.error||'',!audit.ok&&CWS.storageStatus.mode!=='api']);}
+  out.push([CWSL.t('Bescherming tegen onbedoeld gegevensverlies'),Boolean(CWS.getRemoteSafetyMetrics),CWSL.text`remote ${remoteGuard.projectCount||0} projecten / ${remoteGuard.ganttRowCount||0} Gantt-rijen`]);
+  out.push([CWSL.t('Kleuren ingesteld'),colored>0,CWSL.text`${colored} taken/fasen met kleur`,colored===0]);
+  out.push([CWSL.t('Geplande uren aanwezig'),hourDays>0,CWSL.text`${hourDays} dagen`,hourDays===0]);
+  out.push([CWSL.t('Taakbronnen aanwezig'),sourceCount>0,CWSL.text`${sourceCount} bronregels`,sourceCount===0]);
+  out.push([CWSL.t('Revisies state aanwezig'),revisions>=0,CWSL.text`${revisions} revisies`,false]);
+  out.push([CWSL.t('Bedrijfslogo state aanwezig'),!!st.company,logo?CWSL.t('logo ingesteld'):CWSL.t('geen logo ingesteld'),!logo]);
+  out.push([CWSL.t('Capaciteitsperiode bekend'),!!capPeriod,capPeriod,false]);
+  out.push([CWSL.t('Printconfig Gantt bekend'),!!ganttPrint,JSON.stringify(ganttPrint),false]);
+  out.push([CWSL.t('Printconfig Capaciteit bekend'),!!capPrint,JSON.stringify(capPrint),false]);
+  out.push([CWSL.t('Gantt popupmodel compleet'),popupComplete,CWSL.t('naam/afdeling/resource/start/einde/dagen/uren/kleur/voorganger/voortgang/lock/WHY beschikbaar'),!popupComplete]);
+  out.push([CWSL.t('Logo beschikbaar voor centrale printhelper'),typeof UI.printA3==='function',logo?CWSL.t('logo ingesteld'):CWSL.t('centrale printhelper actief, logo optioneel'),false]);
+  out.push([CWSL.t('Capaciteit A3 afdruk voorbereid'),capPrint.paper==='A3 landscape',CWSL.t('A3 landscape + dagmatrix-printmodus'),capPrint.paper!=='A3 landscape']);
+  out.push([CWSL.t('Projectoverzicht voortgangspopup voorbereid'), !!st.projectOverview?.progressByProject || !!st.ganttV2?.byProject, CWSL.t('Gantt-taken zijn voortgangsbron'), false]);
+  out.push([CWSL.t('Gantt taak-terugkoppeling mogelijk'), ganttModels.every(m=>(m.rows||[]).every(r=>r.type==='summary' || ('progress' in r))), CWSL.t('voortgang/status/feedback per taak'), false]);
+  out.push([CWSL.t('Capaciteit kan berekenen'),capacityProbe.ok,capacityProbe.detail,false]);
+  out.push([CWSL.t('Attention-engine actief'),!!CWS.attention?.dashboard,CWSL.text`${attention.items.length} aandachtspunten`,false]);
+  out.push([CWSL.t('Projectgezondheid berekend'),attention.health.length>=0,CWSL.text`${redProjects} rood / ${orangeProjects} oranje`,false]);
+  out.push([CWSL.t('Projecten zonder planning gecontroleerd'),noPlanning===0,CWSL.text`${noPlanning} projecten`,noPlanning>0]);
+  out.push([CWSL.t('Taken zonder afdeling gecontroleerd'),noDeptTasks===0,CWSL.text`${noDeptTasks} taken`,noDeptTasks>0]);
+  out.push([CWSL.t('Taken zonder resource gecontroleerd'),noResourceTasks===0,CWSL.text`${noResourceTasks} taken`,noResourceTasks>0]);
+  out.push([CWSL.t('Verlopen taken gecontroleerd'),overdueTasks===0,CWSL.text`${overdueTasks} taken`,overdueTasks>0]);
+  out.push([CWSL.t('Capaciteitstekorten gecontroleerd'),capacityShortages===0,CWSL.text`${capacityShortages} tekorten`,capacityShortages>0]);
+  out.push([CWSL.t('Recente terugkoppeling gecontroleerd'),staleFeedback===0,CWSL.text`${staleFeedback} projecten ouder dan 7 dagen`,staleFeedback>0]);
+  if(CWS.hasPermission?.('audit_view')){const audit=await fetchJson('/api/audit');out.push([CWSL.t('Audit endpoint bereikbaar'),audit.ok,audit.data?.error||'',!audit.ok&&CWS.storageStatus.mode!=='api']);}
   const failed=out.filter(x=>!x[1]&&!x[3]).length;
   const warned=out.filter(x=>!x[1]&&x[3]).length;
-  document.querySelector('#cards').innerHTML=cards.map(([k,v])=>`<div class="card"><b>${esc(k)}</b>${esc(v)}</div>`).join('');
+  document.querySelector('#cards').innerHTML=cards.map(([k,v])=>CWSL.html`<div class="card"><b>${esc(k)}</b>${esc(v)}</div>`).join('');
   document.querySelector('#results').innerHTML=out.map(x=>li(x[0],x[1],x[2],x[3])).join('');
-  document.querySelector('#summary').textContent=failed?`${failed} fouten, ${warned} waarschuwingen`:`Alle kritieke controles geslaagd (${warned} waarschuwingen)`;
+  document.querySelector('#summary').textContent=failed?CWSL.text`${failed} fouten, ${warned} waarschuwingen`:CWSL.text`Alle kritieke controles geslaagd (${warned} waarschuwingen)`;
   document.querySelector('#summary').className=failed?'fail':warned?'warn':'ok';
   details.push('Health: '+JSON.stringify(health.data,null,2));
   details.push('Storage: '+JSON.stringify(CWS.storageStatus,null,2));
@@ -137,6 +140,6 @@ async function run(){
   details.push('V28 metrics: compatibiliteit actief');
   document.querySelector('#details').textContent=details.join('\n\n').replace(/Cloudflare|D1/g,'Opslag');
 }
-async function execute(){const button=document.querySelector('#run');button.disabled=true;try{await run();}catch(error){document.querySelector('#summary').textContent='Controle kon niet worden afgerond';document.querySelector('#summary').className='fail';document.querySelector('#results').innerHTML=li('Planningcontrole',false,error?.message||String(error));}finally{button.disabled=false;}}
+async function execute(){const button=document.querySelector('#run');button.disabled=true;try{await run();}catch(error){document.querySelector('#summary').textContent=CWSL.t('Controle kon niet worden afgerond');document.querySelector('#summary').className='fail';document.querySelector('#results').innerHTML=li('Planningcontrole',false,error?.message||String(error));}finally{button.disabled=false;}}
 document.querySelector('#run').addEventListener('click',execute);execute();
 </script></body></html>

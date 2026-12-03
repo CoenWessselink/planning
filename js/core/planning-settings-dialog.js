@@ -1,10 +1,11 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* Reuse the canonical settings editors without navigating away from Gantt. */
 (() => {
   "use strict";
   const targets = {
-    afdelingen: { title: "Afdelingen", subtitle: "Beheer actieve afdelingen. Bestaande planning en uren blijven behouden.", file: "laag10_instellingen.html" },
-    taken: { title: "Standaard taken", subtitle: "Beheer templates met fasen, taken, afdelingen en afhankelijkheden.", file: "laag10_instellingen.html" },
-    kalender: { title: "Niet werkbare dagen", subtitle: "Werkweek, feestdagen en datumuitzonderingen voor het bedrijf.", file: "laag10_nietwerkbaredagen.html" }
+    afdelingen: { title: CWSL.t("Afdelingen"), subtitle: CWSL.t("Beheer actieve afdelingen. Bestaande planning en uren blijven behouden."), file: "laag10_instellingen.html" },
+    taken: { title: CWSL.t("Standaard taken"), subtitle: CWSL.t("Beheer templates met fasen, taken, afdelingen en afhankelijkheden."), file: "laag10_instellingen.html" },
+    kalender: { title: CWSL.t("Niet werkbare dagen"), subtitle: CWSL.t("Werkweek, feestdagen en datumuitzonderingen voor het bedrijf."), file: "laag10_nietwerkbaredagen.html" }
   };
   let active = null;
   function open(key, { onClose } = {}) {
@@ -33,7 +34,7 @@
       title: target.title,
       subtitle: target.subtitle,
       contentEl: content,
-      actions: [{ label: "Sluiten" }],
+      actions: [{ label: CWSL.t("Sluiten") }],
       onClose: () => {
         if (active === dialog) active = null;
         frame.remove();
@@ -54,12 +55,12 @@
     frame.addEventListener("load", () => {
       try {
         const editor = frame.contentWindow;
-        if (key !== "kalender" && !editor.CWS_Settings?.openPopup?.(key)) throw new Error("De instellingen konden niet worden geopend.");
+        if (key !== "kalender" && !editor.CWS_Settings?.openPopup?.(key)) throw new Error(CWSL.t("De instellingen konden niet worden geopend."));
         frame.focus();
       } catch (error) {
         const notice = host.document.createElement("p");
         notice.setAttribute("role", "alert");
-        notice.textContent = error.message || "De instellingen konden niet worden geopend. Sluit dit venster en probeer opnieuw.";
+        notice.textContent = error.message || CWSL.t("De instellingen konden niet worden geopend. Sluit dit venster en probeer opnieuw.");
         content.replaceChildren(notice);
       }
     }, { once: true });

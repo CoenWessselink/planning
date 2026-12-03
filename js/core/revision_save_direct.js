@@ -1,3 +1,4 @@
+var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 /* R02 revision bridge. Remote revision hydration is a detached read view.
    Business edits use the central save queue; local test sessions never contact
    revision endpoints and never merge server snapshots into their fixture. */
@@ -48,7 +49,7 @@
     const response=await fetch(`/api/revisions?projectId=${encodeURIComponent(id)}`,{headers:{Accept:"application/json","Cache-Control":"no-cache"}});
     const data=await response.json().catch(()=>({}));
     if(localMode())return storedRevisions(id); // A late shared response must not enter a test session.
-    if(!response.ok||!data.ok)throw new Error(data.error||`Revisies laden mislukt (${response.status}).`);
+    if(!response.ok||!data.ok)throw new Error(data.error||CWSL.text`Revisies laden mislukt (${response.status}).`);
     return (Array.isArray(data.revisions)?data.revisions:[]).filter(r=>r?.id).map(rev=>({...rev,snapshot:cleanSnapshot(rev.snapshot),_durableRevision:true,_directSaved:true}));
   }
   async function postRevision(id,revision){
@@ -63,7 +64,7 @@
       if(localMode()||!canWrite())return {ok:false,error:"De actieve werkomgeving of rechten zijn gewijzigd."};
       const response=await fetch("/api/revision-save",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({projectId:String(id),revision:safe})});
       const data=await response.json().catch(()=>({}));
-      if(!response.ok||!data.ok)throw new Error(data.error||`Revisie opslaan mislukt (${response.status}).`);
+      if(!response.ok||!data.ok)throw new Error(data.error||CWSL.text`Revisie opslaan mislukt (${response.status}).`);
       if(!localMode()){
         postedRevisions.add(key);
         const existing=remoteRevisions.get(String(id))||[];
@@ -77,17 +78,17 @@
     if(localMode())return {ok:true,local:true,skipped:true};
     if(!canWrite())return {ok:false,error:"Geen schrijfrechten voor Gantt."};
     if(!id||!model)return {ok:false,error:"Project ontbreekt."};
-    if(typeof window.CWS?.persistNow!=="function")throw new Error("Centrale opslag is niet beschikbaar.");
+    if(typeof window.CWS?.persistNow!=="function")throw new Error(CWSL.t("Centrale opslag is niet beschikbaar."));
     const saved=await window.CWS.persistNow(`revision-bridge:${reason}`);
     if(localMode())return {ok:true,local:true};
-    if(saved!==true||window.CWS.storageStatus?.unsynced)throw new Error(window.CWS.storageStatus?.lastError||"De wijziging is nog niet opgeslagen.");
+    if(saved!==true||window.CWS.storageStatus?.unsynced)throw new Error(window.CWS.storageStatus?.lastError||CWSL.t("De wijziging is nog niet opgeslagen."));
     return {ok:true,projectId:id,version:Number(window.CWS.getRemoteVersion?.()||0),centralized:true,marker:MARKER};
   }
   function renderRows(doc,revisions){
     const body=doc?.getElementById("modalBody");if(!body||!/Planningrevisies/i.test(doc.getElementById("modalTitle")?.textContent||""))return;
     const tbody=body.querySelector("table.revision-table tbody");if(!tbody)return;
     const edit=canWrite(),remove=edit&&!isRevisionView(doc);
-    tbody.innerHTML=revisions.length?revisions.map(rev=>`<tr data-rev="${esc(rev.id)}"><td><b>${esc(rev.revNo||"—")}</b></td><td>${esc(rev.revisionDate||"—")}</td><td>${esc(rev.status||"—")}</td><td>${esc(rev.description||rev.note||"")}</td><td>${esc(String(rev.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-r02-rev-action="view">Bekijken</button> <button class="btn" data-r02-rev-action="print">Print</button> <button class="btn primary" data-r02-rev-action="restore" ${edit?"":"disabled"}>Zet live</button> <button class="btn danger" data-r02-rev-action="delete" ${remove?"":"disabled"}>Verwijder</button></td></tr>`).join(""):'<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>';
+    tbody.innerHTML=revisions.length?revisions.map(rev=>CWSL.html`<tr data-rev="${esc(rev.id)}"><td><b>${esc(rev.revNo||"—")}</b></td><td>${esc(rev.revisionDate||"—")}</td><td>${esc(rev.status||"—")}</td><td>${esc(rev.description||rev.note||"")}</td><td>${esc(String(rev.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-r02-rev-action="view">Bekijken</button> <button class="btn" data-r02-rev-action="print">Print</button> <button class="btn primary" data-r02-rev-action="restore" ${edit?"":"disabled"}>Zet live</button> <button class="btn danger" data-r02-rev-action="delete" ${remove?"":"disabled"}>Verwijder</button></td></tr>`).join(""):CWSL.html('<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>');
   }
   async function hydrateRevisionModal(reason="manual"){
     const doc=getFrameDoc(),id=projectId(doc);
@@ -125,7 +126,7 @@
     if(action==="delete"&&!beganLocal){
       const response=await fetch(`/api/revision-delete?projectId=${encodeURIComponent(id)}&revisionId=${encodeURIComponent(revId)}`,{method:"DELETE",headers:{Accept:"application/json"}});
       const data=await response.json().catch(()=>({}));
-      if(!response.ok||data.ok===false)throw new Error(data.error||`Revisie verwijderen mislukt (${response.status}).`);
+      if(!response.ok||data.ok===false)throw new Error(data.error||CWSL.text`Revisie verwijderen mislukt (${response.status}).`);
     }
     if(localMode()!==beganLocal||!canWrite())return {ok:false,error:"De actieve werkomgeving of rechten zijn gewijzigd."};
     const current=window.CWS.gantt.getProjectGantt(id),next=clone(current);

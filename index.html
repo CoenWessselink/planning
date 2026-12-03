@@ -1,11 +1,13 @@
 <!doctype html>
 <html lang="nl">
 <head>
+<script src="/js/core/locale.js?v=20261203-languages"></script>
+<script src="/js/core/locale-catalog.js?v=20261203-languages"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <base href="/">
-  <title>CWS Planning</title>
+  <title data-cws-i18n-node="{&quot;0&quot;:&quot;CWS Planning&quot;}">CWS Planning</title>
   <link rel="icon" type="image/svg+xml" href="assets/website/favicon.svg?v=20261202-brand">
   <link rel="preload" href="assets/fonts/open-sans-regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="css/theme.css?v=20261202-r11a">
@@ -15,45 +17,46 @@
 <body class="cws-r02-shell" data-cws-build="CWS_PLANNING_3_3_4_20261203">
   <header class="headerbar">
     <div class="left">
-      <div class="cws-brand" aria-label="CWS Planning"><img class="cws-brand-mark" src="assets/website/cws-logo.svg" width="29" height="29" alt="CWS"><span class="cws-brand-text">Planning</span></div>
-      <button class="apps-menu-btn" id="openApps" aria-label="Apps menu openen"><span class="r02-grid-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Apps</button>
-      <nav class="r02-topnav" aria-label="Hoofdnavigatie">
-        <button type="button" data-top-app="projecten">Projecten</button>
-        <button type="button" data-top-app="gantt">Gantt</button>
-        <button type="button" data-top-app="capaciteit">Capaciteit</button>
-        <button type="button" data-top-app="afdelingsplanning">Afdelingsplanning</button>
+      <div class="cws-brand" aria-label="CWS Planning" data-cws-i18n-aria-label="CWS Planning"><img class="cws-brand-mark" src="assets/website/cws-logo.svg" width="29" height="29" alt="CWS" data-cws-i18n-alt="CWS"><span class="cws-brand-text" data-cws-i18n-node="{&quot;0&quot;:&quot;Planning&quot;}">Planning</span></div>
+      <button class="apps-menu-btn" id="openApps" aria-label="Apps menu openen" data-cws-i18n-node="{&quot;1&quot;:&quot; Apps&quot;}" data-cws-i18n-aria-label="Apps menu openen"><span class="r02-grid-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Apps</button>
+      <nav class="r02-topnav" aria-label="Hoofdnavigatie" data-cws-i18n-aria-label="Hoofdnavigatie">
+        <button type="button" data-top-app="projecten" data-cws-i18n-node="{&quot;0&quot;:&quot;Projecten&quot;}">Projecten</button>
+        <button type="button" data-top-app="gantt" data-cws-i18n-node="{&quot;0&quot;:&quot;Gantt&quot;}">Gantt</button>
+        <button type="button" data-top-app="capaciteit" data-cws-i18n-node="{&quot;0&quot;:&quot;Capaciteit&quot;}">Capaciteit</button>
+        <button type="button" data-top-app="afdelingsplanning" data-cws-i18n-node="{&quot;0&quot;:&quot;Afdelingsplanning&quot;}">Afdelingsplanning</button>
       </nav>
     </div>
     <div class="right">
-      <button class="r02-search" type="button" aria-label="Zoeken"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><span>Zoeken…</span><kbd>Ctrl K</kbd></button>
-      <span class="r02-role">Rol: <span id="rolePill">—</span></span>
-      <button class="r02-department" id="deptToggle" title="Afdeling kiezen">Afd: <span id="deptPill">Alle</span></button>
-      <button class="btn" id="roleToggle" hidden>Wissel rol</button>
-      <button class="r02-save-status" id="storagePill" data-state="saving" type="button" title="Opslagstatus bekijken">Planning laden</button>
-      <button class="shell-icon-btn" id="notificationsButton" type="button" aria-label="Meldingen" title="Meldingen">!</button>
-      <button class="shell-icon-btn" id="helpButton" type="button" aria-label="Help" title="Help">?</button>
-      <div class="r02-account" role="group" aria-label="Account">
-        <span class="r02-user"><span class="r02-user-avatar" id="userAvatar">—</span><span id="userPill">Laden…</span></span>
-        <button class="r02-logout" id="logoutButton" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M14 8l4 4-4 4M8 12h10"/></svg><span>Uitloggen</span></button>
+      <div id="appLanguage"></div>
+      <button class="r02-search" type="button" aria-label="Zoeken" data-cws-i18n-aria-label="Zoeken"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><span data-cws-i18n-node="{&quot;0&quot;:&quot;Zoeken…&quot;}">Zoeken…</span><kbd data-cws-i18n-node="{&quot;0&quot;:&quot;Ctrl K&quot;}">Ctrl K</kbd></button>
+      <span class="r02-role" data-cws-i18n-node="{&quot;0&quot;:&quot;Rol: &quot;}">Rol: <span id="rolePill">—</span></span>
+      <button class="r02-department" id="deptToggle" title="Afdeling kiezen" data-cws-i18n-node="{&quot;0&quot;:&quot;Afd: &quot;}" data-cws-i18n-title="Afdeling kiezen">Afd: <span id="deptPill" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle&quot;}">Alle</span></button>
+      <button class="btn" id="roleToggle" hidden data-cws-i18n-node="{&quot;0&quot;:&quot;Wissel rol&quot;}">Wissel rol</button>
+      <button class="r02-save-status" id="storagePill" data-state="saving" type="button" title="Opslagstatus bekijken" data-cws-i18n-node="{&quot;0&quot;:&quot;Planning laden&quot;}" data-cws-i18n-title="Opslagstatus bekijken">Planning laden</button>
+      <button class="shell-icon-btn" id="notificationsButton" type="button" aria-label="Meldingen" title="Meldingen" data-cws-i18n-aria-label="Meldingen" data-cws-i18n-title="Meldingen">!</button>
+      <button class="shell-icon-btn" id="helpButton" type="button" aria-label="Help" title="Help" data-cws-i18n-aria-label="Help" data-cws-i18n-title="Help">?</button>
+      <div class="r02-account" role="group" aria-label="Account" data-cws-i18n-aria-label="Account">
+        <span class="r02-user"><span class="r02-user-avatar" id="userAvatar">—</span><span id="userPill" data-cws-i18n-node="{&quot;0&quot;:&quot;Laden…&quot;}">Laden…</span></span>
+        <button class="r02-logout" id="logoutButton" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M14 8l4 4-4 4M8 12h10"/></svg><span data-cws-i18n-node="{&quot;0&quot;:&quot;Uitloggen&quot;}">Uitloggen</span></button>
       </div>
     </div>
   </header>
-  <div class="r02-modulebar"><h1 id="moduleTitle">Projecten</h1><span id="moduleSubtitle">Projectgegevens en uren per afdeling</span><div class="r02-module-actions"><button class="btn" id="globalUndo" title="Ongedaan maken" disabled>↶ Ongedaan</button><button class="btn" id="globalRedo" title="Opnieuw uitvoeren" disabled>Opnieuw ↷</button></div></div>
+  <div class="r02-modulebar"><h1 id="moduleTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Projecten&quot;}">Projecten</h1><span id="moduleSubtitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Projectgegevens en uren per afdeling&quot;}">Projectgegevens en uren per afdeling</span><div class="r02-module-actions"><button class="btn" id="globalUndo" title="Ongedaan maken" disabled data-cws-i18n-node="{&quot;0&quot;:&quot;↶ Ongedaan&quot;}" data-cws-i18n-title="Ongedaan maken">↶ Ongedaan</button><button class="btn" id="globalRedo" title="Opnieuw uitvoeren" disabled data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw ↷&quot;}" data-cws-i18n-title="Opnieuw uitvoeren">Opnieuw ↷</button></div></div>
 
   <div class="app-shell">
-    <div class="storage-warning" id="storageWarning" hidden>
+    <div class="storage-warning" id="storageWarning" hidden data-cws-i18n-node="{&quot;0&quot;:&quot;\n      Let op: je werkt nu met lokale browserdata. Collega's zien deze wijzigingen niet.\n    &quot;}">
       Let op: je werkt nu met lokale browserdata. Collega's zien deze wijzigingen niet.
     </div>
     <div class="panel">
-      <iframe id="appFrame" title="CWS Planning module" style="width:100%;height:calc(100vh - 140px);border:0;display:block"></iframe>
+      <iframe id="appFrame" title="CWS Planning module" style="width:100%;height:calc(100vh - 140px);border:0;display:block" data-cws-i18n-title="CWS Planning module"></iframe>
     </div>
   </div>
 
   <div class="modal-backdrop" id="appsBackdrop" aria-hidden="true">
     <div class="modal apps-modal" role="dialog" aria-modal="true" aria-labelledby="appsMenuTitle">
-      <div class="modal-head"><span class="apps-modal-titlebar" id="appsMenuTitle">Alle apps</span><button class="close" id="closeApps" aria-label="Sluiten">Sluiten ×</button></div>
-      <div class="modal-body apps-modal-body"><input class="input apps-search" id="appsSearch" type="search" placeholder="Zoek een app of beheerfunctie" aria-label="Apps zoeken"><div id="appsGrid" class="apps-grid"></div><div id="appsUtility" class="apps-utility" hidden></div></div>
-      <div class="footerbar apps-footer" id="appsFooter">Alle onderdelen van CWS Planning</div>
+      <div class="modal-head"><span class="apps-modal-titlebar" id="appsMenuTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle apps&quot;}">Alle apps</span><button class="close" id="closeApps" aria-label="Sluiten" data-cws-i18n-node="{&quot;0&quot;:&quot;Sluiten ×&quot;}" data-cws-i18n-aria-label="Sluiten">Sluiten ×</button></div>
+      <div class="modal-body apps-modal-body"><input class="input apps-search" id="appsSearch" type="search" placeholder="Zoek een app of beheerfunctie" aria-label="Apps zoeken" data-cws-i18n-placeholder="Zoek een app of beheerfunctie" data-cws-i18n-aria-label="Apps zoeken"><div id="appsGrid" class="apps-grid"></div><div id="appsUtility" class="apps-utility" hidden></div></div>
+      <div class="footerbar apps-footer" id="appsFooter" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle onderdelen van CWS Planning&quot;}">Alle onderdelen van CWS Planning</div>
     </div>
   </div>
 

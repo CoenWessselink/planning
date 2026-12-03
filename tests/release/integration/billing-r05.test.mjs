@@ -151,6 +151,33 @@ test('wrong-company tab header and unauthorized role cannot create checkout',asy
   await f.db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES('company_a','viewer@example.test','Viewer','viewer',1)").run();
   r=await f.begin({}, {email:'viewer@example.test'});assert.equal(r.response.status,403);assert.equal(f.provider.payments.size,0);
 });
+test('checkout preserves NL/DE/EN through provider locale, return and cancelled-order retry without changing company or price',async t=>{
+  const f=await fixture(t);
+  for(const [language,locale] of [['nl','nl_NL'],['de','de_DE'],['en','en_US']]){
+    const first=await f.begin({language,idempotencyKey:'language-checkout-'+language});
+    assert.equal(first.response.status,200,JSON.stringify(first.data));
+    const order=await f.db.prepare('SELECT * FROM cws_billing_orders WHERE id=?').bind(first.data.orderId).first();
+    const payment=f.provider.payments.get(order.payment_id),target=new URL(payment.redirectUrl);
+    assert.equal(payment.locale,locale);assert.equal(target.searchParams.get('lang'),language);
+    assert.equal(target.searchParams.get('company'),'company_a');assert.equal(target.searchParams.get('orderId'),first.data.orderId);
+    assert.equal(payment.amount.value,'1197.90');assert.equal(target.origin,'https://app.example.test');
+    payment.status='canceled';
+    await getStatus(f.ctx('/api/billing/status?orderId='+first.data.orderId));
+    const retry=await f.begin({language,resumeOrderId:first.data.orderId,idempotencyKey:'language-retry-'+language});
+    assert.equal(retry.response.status,200,JSON.stringify(retry.data));assert.equal(retry.data.orderId,first.data.orderId);
+    const latest=await f.db.prepare('SELECT * FROM cws_billing_orders WHERE id=?').bind(first.data.orderId).first();
+    const nextPayment=f.provider.payments.get(latest.payment_id);
+    assert.equal(nextPayment.locale,locale);assert.equal(new URL(nextPayment.redirectUrl).searchParams.get('lang'),language);
+    assert.equal(latest.company_id,'company_a');assert.equal(latest.amount_cents,99000);
+    nextPayment.status='canceled';await getStatus(f.ctx('/api/billing/status?orderId='+first.data.orderId));
+  }
+});
+test('unsupported checkout language cannot inject an external return destination',async t=>{
+  const f=await fixture(t),result=await f.begin({language:'https://attacker.invalid/'});
+  assert.equal(result.response.status,200);const payment=f.provider.payments.values().next().value;
+  assert.equal(payment.locale,'nl_NL');const target=new URL(payment.redirectUrl);
+  assert.equal(target.origin,'https://app.example.test');assert.equal(target.searchParams.get('lang'),'nl');
+});
 test('monthly Wero is rejected and explicit recurring consent is required',async t=>{
   const f=await fixture(t);let r=await f.begin({planId:'test-month'});assert.equal(r.data.code,'RECURRING_CONSENT_REQUIRED');
   r=await f.begin({planId:'test-month',acceptRecurring:true});assert.equal(r.data.code,'PAYMENT_METHOD_UNAVAILABLE');assert.equal(f.provider.payments.size,0);

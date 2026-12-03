@@ -1,4 +1,6 @@
 <!doctype html><html lang="nl"><head>
+<script src="/js/core/locale.js?v=20261203-languages"></script>
+<script src="/js/core/locale-catalog.js?v=20261203-languages"></script>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261202-r11a"/>
 <script src="../js/core/project_status_model.js?v=20261202-r11a"></script>
@@ -85,57 +87,57 @@
 <div class="panel projects-infinite-panel" data-projects-mode="infinite-scroll">
   <div class="panel-head">
     <div class="r02-project-actions">
-      <input class="input" id="search" placeholder="Project, opdrachtgever of status" aria-label="Projecten zoeken">
-      <button class="btn" id="filtersBtn" aria-expanded="false">Filters</button>
-      <button class="btn" id="colsBtn">Kolommen</button>
-      <button class="btn" id="openBron">Brondata</button>
-      <button class="btn" id="openDeptHours">Uren per afdeling</button>
-      <button class="btn" id="importExcelBtn">Import Excel</button>
+      <input class="input" id="search" placeholder="Project, opdrachtgever of status" aria-label="Projecten zoeken" data-cws-i18n-placeholder="Project, opdrachtgever of status" data-cws-i18n-aria-label="Projecten zoeken">
+      <button class="btn" id="filtersBtn" aria-expanded="false" data-cws-i18n-node="{&quot;0&quot;:&quot;Filters&quot;}">Filters</button>
+      <button class="btn" id="colsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Kolommen&quot;}">Kolommen</button>
+      <button class="btn" id="openBron" data-cws-i18n-node="{&quot;0&quot;:&quot;Brondata&quot;}">Brondata</button>
+      <button class="btn" id="openDeptHours" data-cws-i18n-node="{&quot;0&quot;:&quot;Uren per afdeling&quot;}">Uren per afdeling</button>
+      <button class="btn" id="importExcelBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Import Excel&quot;}">Import Excel</button>
       <span style="flex:1"></span>
-      <button class="btn" id="deletedProjects">Verwijderde projecten</button>
-      <button class="btn" id="exportBtn">Export CSV</button>
-      <button class="btn" id="printBtn">Print A3</button>
-      <button class="btn primary" id="newProject">+ Project</button>
+      <button class="btn" id="deletedProjects" data-cws-i18n-node="{&quot;0&quot;:&quot;Verwijderde projecten&quot;}">Verwijderde projecten</button>
+      <button class="btn" id="exportBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Export CSV&quot;}">Export CSV</button>
+      <button class="btn" id="printBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Print A3&quot;}">Print A3</button>
+      <button class="btn primary" id="newProject" data-cws-i18n-node="{&quot;0&quot;:&quot;+ Project&quot;}">+ Project</button>
     </div>
   </div>
 
   <section class="mobile-projects-view cws-mobile-page" data-testid="mobile-projects">
     <div class="mobile-projects-hero">
-      <div><h1 class="mobile-projects-title">Projecten</h1><div class="mobile-projects-sub" id="mobileProjectSummary">Planning laden...</div></div>
-      <div class="mobile-projects-actions"><button class="mobile-iconbtn" id="mobileProjectMore" aria-label="Meer acties">...</button><button class="mobile-primary" id="mobileNewProject">Nieuw</button></div>
+      <div><h1 class="mobile-projects-title" data-cws-i18n-node="{&quot;0&quot;:&quot;Projecten&quot;}">Projecten</h1><div class="mobile-projects-sub" id="mobileProjectSummary" data-cws-i18n-node="{&quot;0&quot;:&quot;Planning laden...&quot;}">Planning laden...</div></div>
+      <div class="mobile-projects-actions"><button class="mobile-iconbtn" id="mobileProjectMore" aria-label="Meer acties" data-cws-i18n-aria-label="Meer acties">...</button><button class="mobile-primary" id="mobileNewProject" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuw&quot;}">Nieuw</button></div>
     </div>
-    <div class="mobile-search-card"><input id="mobileProjectSearch" type="search" placeholder="Zoek project, opdrachtgever of status..." aria-label="Projecten zoeken op mobiel"><button class="mobile-filter-btn" id="mobileFilterBtn">Filter</button></div>
+    <div class="mobile-search-card"><input id="mobileProjectSearch" type="search" placeholder="Zoek project, opdrachtgever of status..." aria-label="Projecten zoeken op mobiel" data-cws-i18n-placeholder="Zoek project, opdrachtgever of status..." data-cws-i18n-aria-label="Projecten zoeken op mobiel"><button class="mobile-filter-btn" id="mobileFilterBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Filter&quot;}">Filter</button></div>
     <div class="mobile-status-chips" id="mobileStatusChips"></div>
     <div class="mobile-project-list" id="mobileProjectCards"></div>
   </section>
 
   <div class="mobile-project-more" id="mobileProjectMoreSheet" aria-hidden="true">
     <div class="mobile-project-sheet">
-      <h2>Projectacties</h2>
-      <button type="button" data-mobile-project-act="bron">Brondata</button>
-      <button type="button" data-mobile-project-act="uren">Uren per afdeling</button>
-      <button type="button" data-mobile-project-act="import">Import Excel</button>
-      <button type="button" data-mobile-project-act="kolommen">Kolommen</button>
-      <button type="button" data-mobile-project-act="export">Export CSV</button>
-      <button type="button" data-mobile-project-act="print">Print A3</button>
-      <button type="button" data-mobile-project-close>Sluiten</button>
+      <h2 data-cws-i18n-node="{&quot;0&quot;:&quot;Projectacties&quot;}">Projectacties</h2>
+      <button type="button" data-mobile-project-act="bron" data-cws-i18n-node="{&quot;0&quot;:&quot;Brondata&quot;}">Brondata</button>
+      <button type="button" data-mobile-project-act="uren" data-cws-i18n-node="{&quot;0&quot;:&quot;Uren per afdeling&quot;}">Uren per afdeling</button>
+      <button type="button" data-mobile-project-act="import" data-cws-i18n-node="{&quot;0&quot;:&quot;Import Excel&quot;}">Import Excel</button>
+      <button type="button" data-mobile-project-act="kolommen" data-cws-i18n-node="{&quot;0&quot;:&quot;Kolommen&quot;}">Kolommen</button>
+      <button type="button" data-mobile-project-act="export" data-cws-i18n-node="{&quot;0&quot;:&quot;Export CSV&quot;}">Export CSV</button>
+      <button type="button" data-mobile-project-act="print" data-cws-i18n-node="{&quot;0&quot;:&quot;Print A3&quot;}">Print A3</button>
+      <button type="button" data-mobile-project-close data-cws-i18n-node="{&quot;0&quot;:&quot;Sluiten&quot;}">Sluiten</button>
     </div>
   </div>
 
   <div class="tabs" id="tabs"></div>
 
-  <div class="table-toolbar" hidden><span class="smallmuted">Aanvullend tekstfilter</span><input class="input search" id="fuzzyQ" placeholder="Zoek..." aria-label="Project fuzzy zoeken"><button class="smallbtn" id="clearQ">Leeg</button></div>
+  <div class="table-toolbar" hidden><span class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Aanvullend tekstfilter&quot;}">Aanvullend tekstfilter</span><input class="input search" id="fuzzyQ" placeholder="Zoek..." aria-label="Project fuzzy zoeken" data-cws-i18n-placeholder="Zoek..." data-cws-i18n-aria-label="Project fuzzy zoeken"><button class="smallbtn" id="clearQ" data-cws-i18n-node="{&quot;0&quot;:&quot;Leeg&quot;}">Leeg</button></div>
 <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th data-key="nr">Projectnummer</th>
-          <th data-key="name">Projectnaam</th>
-          <th data-key="client">Opdrachtgever</th>
-          <th data-key="status">Status ▾</th>
-          <th data-key="needHours">Uren benodigd</th>
+          <th data-key="nr" data-cws-i18n-node="{&quot;0&quot;:&quot;Projectnummer&quot;}">Projectnummer</th>
+          <th data-key="name" data-cws-i18n-node="{&quot;0&quot;:&quot;Projectnaam&quot;}">Projectnaam</th>
+          <th data-key="client" data-cws-i18n-node="{&quot;0&quot;:&quot;Opdrachtgever&quot;}">Opdrachtgever</th>
+          <th data-key="status" data-cws-i18n-node="{&quot;0&quot;:&quot;Status ▾&quot;}">Status ▾</th>
+          <th data-key="needHours" data-cws-i18n-node="{&quot;0&quot;:&quot;Uren benodigd&quot;}">Uren benodigd</th>
           <!-- dept-cols -->
-          <th data-key="start">Startdatum</th>
+          <th data-key="start" data-cws-i18n-node="{&quot;0&quot;:&quot;Startdatum&quot;}">Startdatum</th>
         </tr>
       </thead>
       <tbody id="rows"></tbody>
@@ -143,11 +145,11 @@
   </div>
 
   <div class="footerbar">
-    <div id="count">0 projecten • Alles op 1 pagina • Infinite scroll</div>
+    <div id="count" data-cws-i18n-node="{&quot;0&quot;:&quot;0 projecten • Alles op 1 pagina • Infinite scroll&quot;}">0 projecten • Alles op 1 pagina • Infinite scroll</div>
     <div class="pagination">
       <button class="pagebtn" id="prev">‹</button>
       <button class="pagebtn" id="next">›</button>
-      <span class="smallmuted" id="ver">v55 infinite-scroll</span>
+      <span class="smallmuted" id="ver" data-cws-i18n-node="{&quot;0&quot;:&quot;v55 infinite-scroll&quot;}">v55 infinite-scroll</span>
     </div>
   </div>
 </div>
@@ -155,34 +157,34 @@
 <!-- Nieuw project modal -->
 <div class="modal-backdrop" id="npBackdrop" aria-hidden="true">
   <div class="modal modal-sm" role="dialog" aria-modal="true">
-    <div class="modal-head">
+    <div class="modal-head" data-cws-i18n-node="{&quot;0&quot;:&quot;\n      Nieuw project\n      &quot;}">
       Nieuw project
-      <button class="close" id="npClose" aria-label="Sluiten">✕</button>
+      <button class="close" id="npClose" aria-label="Sluiten" data-cws-i18n-aria-label="Sluiten">✕</button>
     </div>
     <div class="modal-body">
       <div class="np-fields">
-      <div class="formrow"><div class="label">Projectnummer</div><input class="input" id="npNr" placeholder="P-1005" aria-label="Nieuw projectnummer"></div>
-      <div class="formrow"><div class="label">Projectnaam</div><input class="input" id="npName" placeholder="Nieuwe opdracht" aria-label="Nieuwe projectnaam"></div>
-      <div class="formrow"><div class="label">Opdrachtgever</div><input class="input" id="npClient" placeholder="Klant BV" aria-label="Nieuwe opdrachtgever"></div>
-      <div class="formrow"><div class="label">Status</div>
-        <select class="input" id="npStatus" aria-label="Nieuwe projectstatus">
-          <option>In te plannen</option>
-          <option>Ingepland</option>
-          <option>Gereed</option>
+      <div class="formrow"><div class="label" data-cws-i18n-node="{&quot;0&quot;:&quot;Projectnummer&quot;}">Projectnummer</div><input class="input" id="npNr" placeholder="P-1005" aria-label="Nieuw projectnummer" data-cws-i18n-placeholder="P-1005" data-cws-i18n-aria-label="Nieuw projectnummer"></div>
+      <div class="formrow"><div class="label" data-cws-i18n-node="{&quot;0&quot;:&quot;Projectnaam&quot;}">Projectnaam</div><input class="input" id="npName" placeholder="Nieuwe opdracht" aria-label="Nieuwe projectnaam" data-cws-i18n-placeholder="Nieuwe opdracht" data-cws-i18n-aria-label="Nieuwe projectnaam"></div>
+      <div class="formrow"><div class="label" data-cws-i18n-node="{&quot;0&quot;:&quot;Opdrachtgever&quot;}">Opdrachtgever</div><input class="input" id="npClient" placeholder="Klant BV" aria-label="Nieuwe opdrachtgever" data-cws-i18n-placeholder="Klant BV" data-cws-i18n-aria-label="Nieuwe opdrachtgever"></div>
+      <div class="formrow"><div class="label" data-cws-i18n-node="{&quot;0&quot;:&quot;Status&quot;}">Status</div>
+        <select class="input" id="npStatus" aria-label="Nieuwe projectstatus" data-cws-i18n-aria-label="Nieuwe projectstatus">
+          <option data-cws-i18n-node="{&quot;0&quot;:&quot;In te plannen&quot;}" value="In te plannen">In te plannen</option>
+          <option data-cws-i18n-node="{&quot;0&quot;:&quot;Ingepland&quot;}" value="Ingepland">Ingepland</option>
+          <option data-cws-i18n-node="{&quot;0&quot;:&quot;Gereed&quot;}" value="Gereed">Gereed</option>
         </select>
       </div>
-      <div class="formrow"><div class="label">Startdatum</div><input class="input" id="npStart" placeholder="dd-mm-jjjj" aria-label="Nieuwe projectstartdatum"></div>
+      <div class="formrow"><div class="label" data-cws-i18n-node="{&quot;0&quot;:&quot;Startdatum&quot;}">Startdatum</div><input class="input" id="npStart" placeholder="dd-mm-jjjj" aria-label="Nieuwe projectstartdatum" data-cws-i18n-placeholder="dd-mm-jjjj" data-cws-i18n-aria-label="Nieuwe projectstartdatum"></div>
       </div>
-      <p class="smallmuted" id="npStatusHelp">Nieuwe projecten starten als In te plannen. Een opgeslagen Gantt-fase zet het project op Ingepland.</p>
-      <h3 class="np-hours-title">Benodigde uren per actieve afdeling</h3>
+      <p class="smallmuted" id="npStatusHelp" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuwe projecten starten als In te plannen. Een opgeslagen Gantt-fase zet het project op Ingepland.&quot;}">Nieuwe projecten starten als In te plannen. Een opgeslagen Gantt-fase zet het project op Ingepland.</p>
+      <h3 class="np-hours-title" data-cws-i18n-node="{&quot;0&quot;:&quot;Benodigde uren per actieve afdeling&quot;}">Benodigde uren per actieve afdeling</h3>
       <div id="npDeptHours"></div>
-      <div class="np-summary"><strong id="npTotal">Totaal benodigd: 0 uur</strong><p class="smallmuted">Historische uren en oorspronkelijke notities blijven behouden, ook wanneer een afdeling is verwijderd.</p></div>
+      <div class="np-summary"><strong id="npTotal" data-cws-i18n-node="{&quot;0&quot;:&quot;Totaal benodigd: 0 uur&quot;}">Totaal benodigd: 0 uur</strong><p class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Historische uren en oorspronkelijke notities blijven behouden, ook wanneer een afdeling is verwijderd.&quot;}">Historische uren en oorspronkelijke notities blijven behouden, ook wanneer een afdeling is verwijderd.</p></div>
     </div>
       <div class="np-footer">
-        <span class="smallmuted">Nieuwe afdelingen maakt u bij Instellingen → Afdelingen.</span>
-        <button class="btn danger r02-project-delete" id="npDelete" hidden>Project verwijderen</button>
-        <button class="btn" id="npCancel">Annuleren</button>
-        <button class="btn primary" id="npSave">Opslaan</button>
+        <span class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuwe afdelingen maakt u bij Instellingen → Afdelingen.&quot;}">Nieuwe afdelingen maakt u bij Instellingen → Afdelingen.</span>
+        <button class="btn danger r02-project-delete" id="npDelete" hidden data-cws-i18n-node="{&quot;0&quot;:&quot;Project verwijderen&quot;}">Project verwijderen</button>
+        <button class="btn" id="npCancel" data-cws-i18n-node="{&quot;0&quot;:&quot;Annuleren&quot;}">Annuleren</button>
+        <button class="btn primary" id="npSave" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslaan&quot;}">Opslaan</button>
       </div>
   </div>
 </div>
@@ -196,7 +198,8 @@
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261202-r11a"></script>
 <script src="../js/core/ui.js?v=20261202-r11a"></script>
-<script>
+<script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
+
   // Projecturen per afdeling (prompt: enige bron voor benodigde uren richting Gantt/Capaciteit)
   function recalcNeedHoursFromDeptRows(previousProjectIds = new Set()){
     try{
@@ -251,21 +254,21 @@ var CWS = window.CWS;</script>
   if(__bronBtn){
     __bronBtn.addEventListener('click', ()=>{
       UI.openModal({
-        title: 'Brondata',
-        subtitle: 'Opdrachtgevers en contactpersonen',
+        title: CWSL.t('Brondata'),
+        subtitle: CWSL.t('Opdrachtgevers en contactpersonen'),
         contentEl: (()=>{
           const w=document.createElement('div');
           w.style.display='flex';
           w.style.gap='10px';
           w.style.flexWrap='wrap';
-          const b1=document.createElement('button'); b1.className='btn'; b1.textContent='Opdrachtgevers';
-          const b2=document.createElement('button'); b2.className='btn'; b2.textContent='Contactpersonen';
-          b1.onclick=()=>UI.openTableManager({ title:'Opdrachtgevers', subtitle:'Brondata', tableKey:'settings.clients', statePath:'settings.tables.clients', columns:[{key:'name',label:'Opdrachtgever'},{key:'code',label:'Code'},{key:'phone',label:'Telefoon'},{key:'email',label:'E-mail'}], defaultRow:()=>({name:'',code:'',phone:'',email:''}) });
-          b2.onclick=()=>UI.openTableManager({ title:'Contactpersonen', subtitle:'Brondata', tableKey:'settings.contacts', statePath:'settings.tables.contacts', columns:[{key:'name',label:'Naam'},{key:'client',label:'Opdrachtgever'},{key:'company',label:'Bedrijf (stamgegevens)'},{key:'role',label:'Functie'},{key:'phone',label:'Telefoon'},{key:'email',label:'E-mail'}], defaultRow:()=>({name:'',client:'',role:'',phone:'',email:''}) });
+          const b1=document.createElement('button'); b1.className='btn'; b1.textContent=CWSL.t('Opdrachtgevers');
+          const b2=document.createElement('button'); b2.className='btn'; b2.textContent=CWSL.t('Contactpersonen');
+          b1.onclick=()=>UI.openTableManager({ title:CWSL.t('Opdrachtgevers'), subtitle:CWSL.t('Brondata'), tableKey:'settings.clients', statePath:'settings.tables.clients', columns:[{key:'name',label:CWSL.t('Opdrachtgever')},{key:'code',label:CWSL.t('Code')},{key:'phone',label:CWSL.t('Telefoon')},{key:'email',label:CWSL.t('E-mail')}], defaultRow:()=>({name:'',code:'',phone:'',email:''}) });
+          b2.onclick=()=>UI.openTableManager({ title:CWSL.t('Contactpersonen'), subtitle:CWSL.t('Brondata'), tableKey:'settings.contacts', statePath:'settings.tables.contacts', columns:[{key:'name',label:CWSL.t('Naam')},{key:'client',label:CWSL.t('Opdrachtgever')},{key:'company',label:CWSL.t('Bedrijf (stamgegevens)')},{key:'role',label:CWSL.t('Functie')},{key:'phone',label:CWSL.t('Telefoon')},{key:'email',label:CWSL.t('E-mail')}], defaultRow:()=>({name:'',client:'',role:'',phone:'',email:''}) });
           w.append(b1,b2);
           return w;
         })(),
-        actions:[{label:'Sluiten',className:'btn',onClick:({close})=>close()}]
+        actions:[{label:CWSL.t('Sluiten'),className:'btn',onClick:({close})=>close()}]
       });
     });
   }
@@ -279,15 +282,15 @@ var CWS = window.CWS;</script>
       const projOpts=(st.projects?.order||[]).map(id=>({id, label:(st.projects.byId[id]?.nr||id)+" — "+(st.projects.byId[id]?.name||'')}));
       const deptOpts=getDeptList(st).map(d=>({id:d.id, label:d.name||d.id}));
       UI.openTableManager({
-        title:'Projecturen per afdeling',
-        subtitle:'Benodigde uren (bron voor Gantt/Capaciteit)',
+        title:CWSL.t('Projecturen per afdeling'),
+        subtitle:CWSL.t('Benodigde uren (bron voor Gantt/Capaciteit)'),
         tableKey:'projects.deptHours',
         statePath:'projects.deptHours',
         columns:[
-          { key:'projectId', label:'Project (ID)', visible:true },
-          { key:'deptId', label:'Afdeling (ID)', visible:true },
-          { key:'hours', label:'Benodigde uren', visible:true },
-          { key:'note', label:'Notitie', visible:true },
+          { key:'projectId', label:CWSL.t('Project (ID)'), visible:true },
+          { key:'deptId', label:CWSL.t('Afdeling (ID)'), visible:true },
+          { key:'hours', label:CWSL.t('Benodigde uren'), visible:true },
+          { key:'note', label:CWSL.t('Notitie'), visible:true },
         ],
         defaultRow:()=>({ projectId:(st.projects?.order||[])[0]||'', deptId:(getDeptList(CWS.getState())[0]?.id)||'', hours:0, note:'' }),
         onChange:()=>{
@@ -328,13 +331,13 @@ var CWS = window.CWS;</script>
 
   function projectTableColumns(st, depts){
     return [
-      { key:'nr', label:'Projectnummer', visible:true, locked:true },
-      { key:'name', label:'Projectnaam', visible:true },
-      { key:'client', label:'Opdrachtgever', visible:true },
-      { key:'status', label:'Status', visible:true },
-      { key:'needHours', label:'Uren benodigd', visible:true },
-      ...(depts||[]).map(d=>({ key:`dept:${d.id}`, label:`${d.name} (u)`, visible:true })),
-      { key:'start', label:'Startdatum', visible:true }
+      { key:'nr', label:CWSL.t('Projectnummer'), visible:true, locked:true },
+      { key:'name', label:CWSL.t('Projectnaam'), visible:true },
+      { key:'client', label:CWSL.t('Opdrachtgever'), visible:true },
+      { key:'status', label:CWSL.t('Status'), visible:true },
+      { key:'needHours', label:CWSL.t('Uren benodigd'), visible:true },
+      ...(depts||[]).map(d=>({ key:`dept:${d.id}`, label:CWSL.text`${d.name} (u)`, visible:true })),
+      { key:'start', label:CWSL.t('Startdatum'), visible:true }
     ];
   }
 
@@ -411,7 +414,7 @@ var CWS = window.CWS;</script>
           const matches = s.projects.deptHours.filter(r=>String(r.projectId||r.project||'').trim()===String(projectId) && CWS.departments.resolve(r.deptId||r.dept||r.department||'', s)===deptId);
           const total = matches.reduce((sum,row)=>sum + Math.max(0,Number(row.hours)||0),0);
           if(matches.length && Math.abs(total-Math.max(0,h))<0.000001) return;
-          if(matches.length > 1) throw new Error(`Afdeling ${dept.name || deptId} heeft meerdere urenregels. Wijzig deze afzonderlijk via Uren per afdeling.`);
+          if(matches.length > 1) throw new Error(CWSL.text`Afdeling ${dept.name || deptId} heeft meerdere urenregels. Wijzig deze afzonderlijk via Uren per afdeling.`);
           if(matches.length) matches[0].hours = Math.max(0,h);
           else s.projects.deptHours.push({ projectId:String(projectId), deptId, hours:Math.max(0,h), note:'' });
         });
@@ -419,7 +422,7 @@ var CWS = window.CWS;</script>
       });
       recalcNeedHoursFromDeptRows();
       return true;
-    }catch(error){ recalcNeedHoursFromDeptRows(); UI.toast(error.message || 'Uren konden niet worden bijgewerkt.'); return false; }
+    }catch(error){ recalcNeedHoursFromDeptRows(); UI.toast(error.message || CWSL.t('Uren konden niet worden bijgewerkt.')); return false; }
   }
 
   let __editProjectId = null;
@@ -444,13 +447,13 @@ var CWS = window.CWS;</script>
       inp.min='0';
       inp.value = (project?.deptHours?.[d.id] ?? 0);
       inp.dataset.deptId = d.id;
-      inp.setAttribute('aria-label',`${d.name} uren`);
+      inp.setAttribute('aria-label',CWSL.text`${d.name} uren`);
       // keep inputs compact like other numeric fields
       inp.style.maxWidth = '140px';
       row.append(lab, inp);
       wrap.appendChild(row);
     });
-    const updateTotal=()=>{const hours={...(project?.deptHours||{})};wrap.querySelectorAll('input[data-dept-id]').forEach(input=>{hours[input.dataset.deptId]=Math.max(0,Number(input.value)||0);});document.getElementById('npTotal').textContent='Totaal benodigd: '+new Intl.NumberFormat('nl-NL').format(Object.values(hours).reduce((sum,value)=>sum+(Number(value)||0),0))+' uur';};
+    const updateTotal=()=>{const hours={...(project?.deptHours||{})};wrap.querySelectorAll('input[data-dept-id]').forEach(input=>{hours[input.dataset.deptId]=Math.max(0,Number(input.value)||0);});document.getElementById('npTotal').textContent=CWSL.t('Totaal benodigd: ')+new Intl.NumberFormat(CWSL.locale()).format(Object.values(hours).reduce((sum,value)=>sum+(Number(value)||0),0))+CWSL.t(' uur');};
     wrap.querySelectorAll('input').forEach(input=>input.addEventListener('input',updateTotal));updateTotal();
   }
 
@@ -458,7 +461,7 @@ var CWS = window.CWS;</script>
     const st = CWS.getState();
     __editProjectId = projectId || null;
     const p = projectId ? (st.projects?.byId?.[projectId] || null) : null;
-    document.querySelector('#npBackdrop .modal-head').childNodes[0].textContent = (p? 'Project wijzigen' : 'Nieuw project');
+    document.querySelector('#npBackdrop .modal-head').childNodes[0].textContent = (p? CWSL.t('Project wijzigen') : CWSL.t('Nieuw project'));
     document.getElementById('npDelete').hidden=!p || !CWS.projects?.canEdit();
     document.getElementById('npNr').value = p?.nr || '';
     document.getElementById('npName').value = p?.name || '';
@@ -469,7 +472,7 @@ var CWS = window.CWS;</script>
     statusInput.value=current;statusInput.disabled=!p;
     Array.from(statusInput.options).forEach(option=>{option.disabled=!allowed.includes(option.value);});
     statusInput.style.background=ProjectStatus.colors[current].background;statusInput.style.color=ProjectStatus.colors[current].text;
-    document.getElementById('npStatusHelp').textContent=p?(current===ProjectStatus.DONE?'Kies de actieve status om dit project opnieuw te openen.':'Inplannen volgt de opgeslagen Gantt-fasen. Kies Gereed om dit project af te ronden.'):'Nieuwe projecten starten als In te plannen. Een opgeslagen Gantt-fase zet het project op Ingepland.';
+    document.getElementById('npStatusHelp').textContent=p?(current===ProjectStatus.DONE?CWSL.t('Kies de actieve status om dit project opnieuw te openen.'):CWSL.t('Inplannen volgt de opgeslagen Gantt-fasen. Kies Gereed om dit project af te ronden.')):CWSL.t('Nieuwe projecten starten als In te plannen. Een opgeslagen Gantt-fase zet het project op Ingepland.');
     document.getElementById('npStart').value = p?.start || '';
     buildDeptHoursInputs(p || { deptHours:{} });
     openNP(true);
@@ -484,12 +487,12 @@ function bindNP(){
     document.getElementById("npSave").onclick = () => {
       const st = CWS.getState();
       const canCreate = Permissions.can(st.ui.role, __editProjectId ? "edit_project" : "create_project");
-      if(!canCreate){ UI.toast("Geen rechten"); return; }
+      if(!canCreate){ UI.toast(CWSL.t("Geen rechten")); return; }
 
       const nr = document.getElementById("npNr").value.trim() || ("P-" + Math.floor(1000 + Math.random()*9000));
       const id = (__editProjectId || nr);
-      if(!__editProjectId && (st.projects.byId[id] || st.projectTrash?.[id] || Object.values(st.projects.byId).some(p=>String(p.nr)===nr))){UI.toast("Dit projectnummer bestaat al. Gebruik de projecteditor of herstel het verwijderde project.");return;}
-      if(__editProjectId && Object.values(st.projects.byId).some(p=>p.id!==id && String(p.nr)===nr)){UI.toast("Dit projectnummer is al in gebruik.");return;}
+      if(!__editProjectId && (st.projects.byId[id] || st.projectTrash?.[id] || Object.values(st.projects.byId).some(p=>String(p.nr)===nr))){UI.toast(CWSL.t("Dit projectnummer bestaat al. Gebruik de projecteditor of herstel het verwijderde project."));return;}
+      if(__editProjectId && Object.values(st.projects.byId).some(p=>p.id!==id && String(p.nr)===nr)){UI.toast(CWSL.t("Dit projectnummer is al in gebruik."));return;}
       // Editing the visible active fields must not erase hours associated with
       // a removed department. Those remain part of the project's total.
       const deptHours = { ...(st.projects?.byId?.[id]?.deptHours || {}) };
@@ -522,7 +525,7 @@ function bindNP(){
       openNP(false);
       __editProjectId = null;
       CWS.audit(__wasEdit ? "project_updated" : "project_created");
-      UI.toast(hoursSynced ? (__wasEdit ? "Project bijgewerkt" : "Project toegevoegd") : "Project bijgewerkt; dubbele urenregels zijn ongewijzigd. Controleer Uren per afdeling.");
+      UI.toast(hoursSynced ? (__wasEdit ? CWSL.t("Project bijgewerkt") : CWSL.t("Project toegevoegd")) : CWSL.t("Project bijgewerkt; dubbele urenregels zijn ongewijzigd. Controleer Uren per afdeling."));
       render();
     };
   }
@@ -539,7 +542,7 @@ function bindNP(){
         d.style.background=tabDots[t];
         el.appendChild(d);
       }
-      el.appendChild(document.createTextNode(t));
+      el.appendChild(document.createTextNode(CWSL.t(t)));
       el.addEventListener("click", ()=>{
         CWS.setUi(s=>{ s.lastTab=t; });
         page = 1;
@@ -620,8 +623,8 @@ function bindNP(){
     const cards=document.getElementById("mobileProjectCards");
     const mobileSearch=document.getElementById("mobileProjectSearch");
     if(!summary || !chips || !cards) return;
-    summary.textContent = `${idsAll.length} projecten in ${active.toLowerCase()}`;
-    chips.innerHTML = TABS.map(t=>`<button type="button" data-mobile-tab="${t}" class="${t===active?"active":""}">${t}</button>`).join("");
+    summary.textContent = CWSL.text`${idsAll.length} projecten in ${active.toLowerCase()}`;
+    chips.innerHTML = TABS.map(t=>CWSL.html`<button type="button" data-mobile-tab="${t}" class="${t===active?"active":""}">${CWSL.t(t)}</button>`).join("");
     chips.querySelectorAll("[data-mobile-tab]").forEach(btn=>btn.onclick=()=>{
       CWS.setUi(s=>{ s.lastTab=btn.dataset.mobileTab; });
       page=1;
@@ -631,14 +634,14 @@ function bindNP(){
       const p=st.projects.byId[id] || {};
       const pct=projectProgress(p);
       const deptBudgets=new Map();Object.entries(p.deptHours||{}).forEach(([dept,hours])=>{if(Number(hours)>0){const id=CWS.departments?.displayId?.(dept,st)||CWS.departments?.resolve?.(dept,st)||'';deptBudgets.set(id,(deptBudgets.get(id)||0)+Number(hours));}});
-      const deptEntries=[...deptBudgets].slice(0,2).map(([d,h])=>`${esc(CWS.departments?.label?.(d,st)||'Zonder afdeling')} ${esc(h)}u`).join(" | ");
-      return `<article class="mobile-project-card" data-project-id="${esc(id)}">
-        <div class="mobile-project-top"><div><div class="mobile-project-nr">${esc(p.nr||id)}</div><div class="mobile-project-name">${esc(p.name||"Project")}</div><div class="mobile-project-client">${esc(p.client||"Geen opdrachtgever")}</div></div><span class="mobile-status-badge" style="background:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].background};color:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].text}">${esc(ProjectStatus.statusFor(st,id))}</span></div>
+      const deptEntries=[...deptBudgets].slice(0,2).map(([d,h])=>`${esc(CWS.departments?.label?.(d,st)||CWSL.t('Zonder afdeling'))} ${esc(h)}u`).join(" | ");
+      return CWSL.html`<article class="mobile-project-card" data-project-id="${esc(id)}">
+        <div class="mobile-project-top"><div><div class="mobile-project-nr">${esc(p.nr||id)}</div><div class="mobile-project-name">${esc(p.name||CWSL.t("Project"))}</div><div class="mobile-project-client">${esc(p.client||CWSL.t("Geen opdrachtgever"))}</div></div><span class="mobile-status-badge" style="background:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].background};color:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].text}">${esc(CWSL.t(ProjectStatus.statusFor(st,id)))}</span></div>
         <div class="mobile-project-meta"><div><span>Start</span><b>${esc(p.start||"-")}</b></div><div><span>Uren</span><b>${esc(p.needHours??0)} u</b></div><div><span>Afdeling</span><b>${deptEntries||"-"}</b></div></div>
         <div class="mobile-progress" aria-label="Voortgang ${pct}%"><i style="width:${pct}%"></i></div>
         <div class="mobile-card-actions"><button type="button" data-open-project="${esc(id)}">Bewerk</button><button type="button" data-open-gantt="${esc(id)}">Gantt</button><button type="button" data-open-capacity="${esc(id)}">Capaciteit</button></div>
       </article>`;
-    }).join("") : `<div class="mobile-project-card"><div class="mobile-project-name">Geen projecten gevonden</div><div class="mobile-project-client">Pas je zoekterm of filter aan.</div></div>`;
+    }).join("") : CWSL.html`<div class="mobile-project-card"><div class="mobile-project-name">Geen projecten gevonden</div><div class="mobile-project-client">Pas je zoekterm of filter aan.</div></div>`;
     cards.querySelectorAll("[data-open-project]").forEach(btn=>btn.onclick=()=>openProjectModal(btn.dataset.openProject));
     cards.querySelectorAll("[data-open-gantt]").forEach(btn=>btn.onclick=()=>{ CWS.setState(s=>{ s.ui.activeProjectId=btn.dataset.openGantt; s.ui.lastProjectId=btn.dataset.openGantt; return s; }); window.parent?.Router?.loadApp?.("gantt"); });
     cards.querySelectorAll("[data-open-capacity]").forEach(btn=>btn.onclick=()=>{ CWS.setState(s=>{ s.ui.activeProjectId=btn.dataset.openCapacity; s.ui.lastProjectId=btn.dataset.openCapacity; return s; }); window.parent?.Router?.loadApp?.("capaciteit"); });
@@ -648,13 +651,13 @@ function bindNP(){
   function statusSelect(projectId, cur){
     const sel=document.createElement("select");
     sel.className="select-badge";
-    sel.setAttribute('aria-label',`Projectstatus voor ${CWS.getState().projects.byId[projectId]?.nr||projectId}`);
+    sel.setAttribute('aria-label',CWSL.text`Projectstatus voor ${CWS.getState().projects.byId[projectId]?.nr||projectId}`);
     sel.disabled=!CWS.projects?.canEdit();
     const opts=ProjectStatus.values;
     const allowed=ProjectStatus.manualOptions(CWS.getState(),projectId);
     opts.forEach(s=>{
       const o=document.createElement("option");
-      o.value=s; o.textContent=s;
+      o.value=s; o.textContent=CWSL.t(s);
       o.disabled=!allowed.includes(s);
       if (s===cur) o.selected=true;
       sel.appendChild(o);
@@ -666,7 +669,7 @@ function bindNP(){
       const val=e.target.value;
       const result=CWS.projects.setStatus(projectId,val);
       if(!result.ok){UI.toast(result.errors.join(' '));sel.value=cur;return;}
-      UI.toast(val===ProjectStatus.DONE?"Project gereed gemeld; zichtbaar onder Gereed.":"Project opnieuw geopend.");
+      UI.toast(val===ProjectStatus.DONE?CWSL.t("Project gereed gemeld; zichtbaar onder Gereed."):CWSL.t("Project opnieuw geopend."));
       render();
     });
     return sel;
@@ -717,7 +720,7 @@ function bindNP(){
       th.dataset.deptId=String(d.id);
       th.dataset.key=`dept:${d.id}`;
       th.style.cursor='default';
-      th.textContent = `${d.name} (u)`;
+      th.textContent = CWSL.text`${d.name} (u)`;
       tr.insertBefore(th, ref);
     });
     return depts;
@@ -781,18 +784,18 @@ function bindNP(){
       tdNr.textContent = p.nr || id;
 
       const tdName = editableCell(p.name, (val)=>{
-        if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast("Geen rechten"); return; }
+        if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast(CWSL.t("Geen rechten")); return; }
         CWS.setState(s=>{ s.projects.byId[id].name = val; return s; });
         CWS.audit("project_updated");
-        UI.toast("Projectnaam bijgewerkt");
+        UI.toast(CWSL.t("Projectnaam bijgewerkt"));
       });
       tdName.dataset.key = 'name';
 
       const tdClient = editableCell(p.client, (val)=>{
-        if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast("Geen rechten"); return; }
+        if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast(CWSL.t("Geen rechten")); return; }
         CWS.setState(s=>{ s.projects.byId[id].client = val; return s; });
         CWS.audit("project_updated");
-        UI.toast("Opdrachtgever bijgewerkt");
+        UI.toast(CWSL.t("Opdrachtgever bijgewerkt"));
       });
       tdClient.dataset.key = 'client';
 
@@ -806,8 +809,8 @@ function bindNP(){
       const need = Number(p.needHours||0);
       const btnNeed=document.createElement('button');
       btnNeed.className='smallbtn';
-      btnNeed.textContent = (Number.isFinite(need) ? need : 0) + ' u';
-      btnNeed.title = 'Bewerk benodigde uren per afdeling';
+      btnNeed.textContent = (Number.isFinite(need) ? need : 0) + CWSL.t(' u');
+      btnNeed.title = CWSL.t('Bewerk benodigde uren per afdeling');
       btnNeed.addEventListener('click', ()=>{
         // open table and prefill projectId in a new row if empty
         try{
@@ -829,10 +832,10 @@ function bindNP(){
       tdNeed.appendChild(btnNeed);
 
       const tdStart = editableCell(p.start, (val)=>{
-        if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast("Geen rechten"); return; }
+        if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast(CWSL.t("Geen rechten")); return; }
         CWS.setState(s=>{ s.projects.byId[id].start = val; return s; });
         CWS.audit("project_updated");
-        UI.toast("Startdatum bijgewerkt");
+        UI.toast(CWSL.t("Startdatum bijgewerkt"));
       });
       tdStart.dataset.key = 'start';
 
@@ -840,7 +843,7 @@ function bindNP(){
       const deptTds = depts.map(d=>{
         const cur = Number(p.deptHours?.[d.id] ?? 0);
         const td = hourInputCell(cur, (newVal)=>{
-          if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast("Geen rechten"); return; }
+          if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast(CWSL.t("Geen rechten")); return; }
           const hours = { ...(CWS.getState().projects.byId[id].deptHours || {}), [d.id]:newVal };
           syncDeptHoursRowsForProject(id, hours);
           render();
@@ -857,7 +860,7 @@ function bindNP(){
     applyProjectColumnSettings(st, depts);
 
     const countEl = document.getElementById("count");
-    if(countEl) countEl.textContent = `${idsAll.length} projecten • Alles op 1 pagina • Infinite scroll`;
+    if(countEl) countEl.textContent = CWSL.text`${idsAll.length} projecten • Alles op 1 pagina • Infinite scroll`;
     const prevBtn = document.getElementById("prev");
     const nextBtn = document.getElementById("next");
     if(prevBtn){ prevBtn.disabled = true; prevBtn.setAttribute("aria-hidden","true"); prevBtn.tabIndex = -1; }
@@ -923,7 +926,7 @@ function bindNP(){
     const q = document.getElementById("search").value;
     const idsAll = filteredIds(st, active, q);
     const depts = getDeptList(st);
-    const headers = ["Projectnummer","Projectnaam","Opdrachtgever","Status","Uren benodigd", ...depts.map(d=>`${d.name} (u)`), "Startdatum"];
+    const headers = [CWSL.t("Projectnummer"),CWSL.t("Projectnaam"),CWSL.t("Opdrachtgever"),CWSL.t("Status"),CWSL.t("Uren benodigd"), ...depts.map(d=>`${d.name} (u)`), CWSL.t("Startdatum")];
     const rows = [["Tab", active], ["Filter", q], [], headers];
     idsAll.forEach(id=>{
       const p = st.projects.byId[id] || {};
@@ -931,7 +934,7 @@ function bindNP(){
     });
     UI.downloadCSV(`projecten_${active.replace(/\s+/g,'_').toLowerCase()}.csv`, rows);
     CWS.audit("projects_exported",{count:idsAll.length});
-      UI.toast("CSV geëxporteerd");
+      UI.toast(CWSL.t("CSV geëxporteerd"));
   });
 
   const __prt = document.getElementById("printBtn");
@@ -942,7 +945,7 @@ function bindNP(){
     const depts=getDeptList(st),columns=mergedProjectColumns(st,depts).filter(col=>col.visible!==false).map(col=>({key:col.key,label:col.label||col.key,...(col.key.startsWith('dept:')?{departmentId:col.key.slice(5)}:{})}));
     const ids=[...document.querySelectorAll('#rows tr[data-cws-row-key]')].filter(row=>row.style.display!=='none'&&!row.hidden).map(row=>row.dataset.cwsRowKey);
     const rows=ids.map(id=>{const p=st.projects.byId[id]||{},status=ProjectStatus.statusFor(st,id);return{id,status,departmentIds:UI.projectDepartmentIds(st,id),values:{needHours:Number(p.needHours)||0,...Object.fromEntries(depts.map(dept=>['dept:'+dept.id,Number(p.deptHours?.[dept.id])||0])),...Object.fromEntries(columns.map(col=>[col.key,col.key.startsWith('dept:')?(p.deptHours?.[col.key.slice(5)]??0):col.key==='status'?status:p[col.key]??'']))}};});
-    UI.printTable({key:'projects',title:'Projecten — '+active,subtitle:[q?'Filter: '+q:'',document.getElementById('fuzzyQ').value?'Tekstfilter: '+document.getElementById('fuzzyQ').value:''].filter(Boolean).join(' · '),columns,rows,departments:depts,selectedIds:projectSelection?.getSelectedKeys?.()||[],summary:(visible,chosen)=>`${visible.length} projecten · ${visible.reduce((sum,row)=>sum+Number(row.values[chosen.department&&chosen.department!=='__unassigned__'?'dept:'+chosen.department:'needHours']||0),0).toLocaleString('nl-NL')} uur ${chosen.department&&chosen.department!=='__unassigned__'?'in de gekozen afdeling':'benodigd'}`});
+    UI.printTable({key:'projects',title:CWSL.t('Projecten — ')+active,subtitle:[q?'Filter: '+q:'',document.getElementById('fuzzyQ').value?'Tekstfilter: '+document.getElementById('fuzzyQ').value:''].filter(Boolean).join(' · '),columns,rows,departments:depts,selectedIds:projectSelection?.getSelectedKeys?.()||[],summary:(visible,chosen)=>CWSL.text`${visible.length} projecten · ${visible.reduce((sum,row)=>sum+Number(row.values[chosen.department&&chosen.department!=='__unassigned__'?'dept:'+chosen.department:'needHours']||0),0).toLocaleString(CWSL.locale())} uur ${chosen.department&&chosen.department!=='__unassigned__'?CWSL.t('in de gekozen afdeling'):'benodigd'}`});
   });
 bindNP();
 
@@ -956,7 +959,7 @@ bindNP();
       ];
       UI.downloadCSV("projecten_template.csv", rows);
       CWS.audit("project_created");
-      UI.toast("Template gedownload");
+      UI.toast(CWSL.t("Template gedownload"));
     });
   }
 
@@ -975,7 +978,7 @@ bindNP();
         const miss = need.filter(h=>!headers.includes(h));
         if(miss.length){
           CWS.audit("project_created");
-      UI.toast("Import mislukt: ontbrekende kolommen: " + miss.join(", "));
+      UI.toast(CWSL.t("Import mislukt: ontbrekende kolommen: ") + miss.join(", "));
         }
       };
       r.readAsText(f);
@@ -1024,27 +1027,27 @@ bindNP();
   }
 
   function confirmProjectRemoval(ids){
-    if(!CWS.projects?.canEdit())return UI.toast("Geen rechten om projecten te verwijderen.");
+    if(!CWS.projects?.canEdit())return UI.toast(CWSL.t("Geen rechten om projecten te verwijderen."));
     const impacts=ids.map(id=>({id,impact:CWS.projects.impact(id)})).filter(x=>x.impact);
     if(!impacts.length)return;
     const content=document.createElement('div');content.className='r02-impact';
-    const text=document.createElement('p');text.textContent=impacts.length===1 ? `Project ${impacts[0].impact.project.nr||impacts[0].id} — ${impacts[0].impact.project.name} verwijderen?` : `${impacts.length} geselecteerde projecten verwijderen?`;content.append(text);
-    const detail=document.createElement('p');detail.textContent=`Hierbij verdwijnen ${impacts.reduce((n,x)=>n+x.impact.tasks,0)} taak-/faseregels en ${impacts.reduce((n,x)=>n+x.impact.linkedRows,0)} gekoppelde regels uit de actieve planning. Projectgegevens, planning, uren en gekoppelde ritten blijven samen beschikbaar onder Verwijderde projecten.`;content.append(detail);
+    const text=document.createElement('p');text.textContent=impacts.length===1 ? CWSL.text`Project ${impacts[0].impact.project.nr||impacts[0].id} — ${impacts[0].impact.project.name} verwijderen?` : CWSL.text`${impacts.length} geselecteerde projecten verwijderen?`;content.append(text);
+    const detail=document.createElement('p');detail.textContent=CWSL.text`Hierbij verdwijnen ${impacts.reduce((n,x)=>n+x.impact.tasks,0)} taak-/faseregels en ${impacts.reduce((n,x)=>n+x.impact.linkedRows,0)} gekoppelde regels uit de actieve planning. Projectgegevens, planning, uren en gekoppelde ritten blijven samen beschikbaar onder Verwijderde projecten.`;content.append(detail);
     const list=document.createElement('ul');for(const item of impacts){const li=document.createElement('li');li.textContent=`${item.impact.project.nr||item.id} — ${item.impact.project.name}`;list.append(li);}if(impacts.length>1)content.append(list);
-    UI.openModal({title:'Project verwijderen',subtitle:'U kunt deze actie later herstellen.',contentEl:content,actions:[{label:'Annuleren',onClick:({close})=>close()},{label:impacts.length===1?'Project verwijderen':`${impacts.length} projecten verwijderen`,className:'btn danger',onClick:async({close})=>{
+    UI.openModal({title:CWSL.t('Project verwijderen'),subtitle:CWSL.t('U kunt deze actie later herstellen.'),contentEl:content,actions:[{label:CWSL.t('Annuleren'),onClick:({close})=>close()},{label:impacts.length===1?CWSL.t('Project verwijderen'):CWSL.text`${impacts.length} projecten verwijderen`,className:'btn danger',onClick:async({close})=>{
       const failures=[];for(const {id} of impacts){const result=CWS.projects.remove(id);if(!result.ok)failures.push(...(result.errors||[]));}
       close();openNP(false);render();
       if(failures.length)return UI.toast(failures.join(' '));
-      UI.toast('Project verwijderd; opslag wordt bevestigd…');
-      const saved=await CWS.persistNow('project_removed');UI.toast(saved?'Project verwijderd en opgeslagen.':'De wijziging is nog niet gedeeld. Zie Meldingen.');
+      UI.toast(CWSL.t('Project verwijderd; opslag wordt bevestigd…'));
+      const saved=await CWS.persistNow('project_removed');UI.toast(saved?CWSL.t('Project verwijderd en opgeslagen.'):CWSL.t('De wijziging is nog niet gedeeld. Zie Meldingen.'));
     }}]});
   }
   function showDeletedProjects(){
     const content=document.createElement('div');content.className='r02-trash-list';let dialog;
     const rebuild=()=>{content.replaceChildren();const records=CWS.projects.deleted();
-      if(!records.length){const p=document.createElement('p');p.textContent='Er zijn geen verwijderde projecten.';content.append(p);}
-      records.forEach(record=>{const row=document.createElement('div');row.className='r02-trash-item';const label=document.createElement('span');label.textContent=`${record.project.nr||record.id} — ${record.project.name} · ${new Date(record.deletedAt).toLocaleDateString('nl-NL')}`;const button=document.createElement('button');button.className='btn';button.textContent='Herstellen';button.disabled=!CWS.projects.canEdit();button.onclick=async()=>{const result=CWS.projects.restore(record.id);if(!result.ok)return UI.toast(result.errors.join(' '));rebuild();render();const saved=await CWS.persistNow('project_restored');UI.toast(saved?'Project hersteld en opgeslagen.':'Hersteld; opslag nog niet bevestigd.');};row.append(label,button);content.append(row);});};
-    rebuild();dialog=UI.openModal({title:'Verwijderde projecten',subtitle:'Herstel zet de bijbehorende planning, uren en ritten terug.',contentEl:content,actions:[{label:'Sluiten',onClick:({close})=>close()}]});
+      if(!records.length){const p=document.createElement('p');p.textContent=CWSL.t('Er zijn geen verwijderde projecten.');content.append(p);}
+      records.forEach(record=>{const row=document.createElement('div');row.className='r02-trash-item';const label=document.createElement('span');label.textContent=`${record.project.nr||record.id} — ${record.project.name} · ${new Date(record.deletedAt).toLocaleDateString(CWSL.locale())}`;const button=document.createElement('button');button.className='btn';button.textContent=CWSL.t('Herstellen');button.disabled=!CWS.projects.canEdit();button.onclick=async()=>{const result=CWS.projects.restore(record.id);if(!result.ok)return UI.toast(result.errors.join(' '));rebuild();render();const saved=await CWS.persistNow('project_restored');UI.toast(saved?CWSL.t('Project hersteld en opgeslagen.'):CWSL.t('Hersteld; opslag nog niet bevestigd.'));};row.append(label,button);content.append(row);});};
+    rebuild();dialog=UI.openModal({title:CWSL.t('Verwijderde projecten'),subtitle:CWSL.t('Herstel zet de bijbehorende planning, uren en ritten terug.'),contentEl:content,actions:[{label:CWSL.t('Sluiten'),onClick:({close})=>close()}]});
   }
   document.getElementById('deletedProjects').onclick=showDeletedProjects;
   document.getElementById('npDelete').onclick=()=>{if(__editProjectId)confirmProjectRemoval([__editProjectId]);};
