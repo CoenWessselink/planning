@@ -17,7 +17,7 @@
   // Ordering is navigation only. The existing portal verifies the customer and
   // company before checkout; no payment is created by a header or cart link.
   $$('[data-order-link],[data-order-summary-link]').forEach(link => { link.href = appLink(signupPath); });
-  if (/^\/betalen\/?$/.test(location.pathname)) {
+  if (/^\/betalen(?:\/status)?\/?$/.test(location.pathname)) {
     const login = $('.checkout-nav-actions .login-link');
     if (login) login.href = CWSUI.url((publicOrigin || location.origin) + '/inloggen/?' + new URLSearchParams({next:location.pathname + location.search}));
   }

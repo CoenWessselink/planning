@@ -54,9 +54,13 @@ for (const page of pages) {
   // Share the customer entry points across every generated public page.
   // Both links remain usable before scripts load.
   content = content.replace(/<div class="nav-actions">.*?<\/div>/s, () => '<div class="nav-actions">' + loginLink + orderLink() + '</div>');
-  if (page.path === '/betalen/') {
-    content = content.replace(/(<a class="checkout-support"[^>]*>.*?<\/a>)/s, '$1<div class="nav-actions checkout-nav-actions">' + loginLink + '<a class="button small-button order-link" href="' + html(appOrigin + '/beheer/?start=1') + '" data-order-summary-link>' + cartIcon + '<span data-cws-i18n="Uw bestelling">Uw bestelling</span></a></div>');
-    content = content.replace('<aside class="checkout-summary"', '<aside id="bestelling" class="checkout-summary" tabindex="-1"');
+  if (page.path === '/betalen/' || page.path === '/betalen/status/') {
+    const statusPage = page.path === '/betalen/status/';
+    const destination = statusPage ? '#betaalstatus' : appOrigin + '/beheer/?start=1';
+    content = content.replace(/(<a class="checkout-support"[^>]*>.*?<\/a>)/s, '$1<div class="nav-actions checkout-nav-actions">' + loginLink + '<a class="button small-button order-link" href="' + html(destination) + '" ' + (statusPage ? 'data-order-status-link' : 'data-order-summary-link') + '>' + cartIcon + '<span data-cws-i18n="Uw bestelling">Uw bestelling</span></a></div>');
+    content = statusPage
+      ? content.replace('<div class="status-panel"', '<div id="betaalstatus" class="status-panel" tabindex="-1"')
+      : content.replace('<aside class="checkout-summary"', '<aside id="bestelling" class="checkout-summary" tabindex="-1"');
   }
   // Main purchase calls to action use the established account/checkout handoff;
   // informational signup links remain in the footer.
