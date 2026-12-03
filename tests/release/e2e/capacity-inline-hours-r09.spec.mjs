@@ -118,7 +118,15 @@ test('department planner inline edits change only their manual hours; Gantt, lin
   await seed(request,baseURL,{roleSources:true});const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:new URL(baseURL).origin};
   const account=await request.put('/api/users',{headers,data:{email:'inline-department@cws.test',displayName:'Inline afdelingsplanner',role:'afdelingsplanner',departmentIds:['PR'],active:true}});expect(account.ok(),await account.text()).toBe(true);
   await page.setExtraHTTPHeaders({'X-CWS-Local-User-Email':'inline-department@cws.test'});const f=await open(page,{mode:'day'});expect(await page.evaluate(()=>CWS.getCurrentUser().role)).toBe('afdelingsplanner');
-  const protectedCell=cell(f,1);await protectedCell.click();await expect(input(protectedCell)).toBeDisabled();await input(protectedCell).evaluate(el=>{el.disabled=false;el.value='999';});await input(protectedCell).press('Enter');expect((await taskDays(page,'T')).find(d=>d.date==='2026-12-01').hours).toBe(3.56);await f.locator('body').press('Escape');
+  const protectedCell=cell(f,1);await protectedCell.click();await expect(input(protectedCell)).toBeDisabled();
+  await test.step('a confirmed save redraws the read-only editor without closing it or losing Cancel focus',async()=>{
+    const previousInput=await input(protectedCell).elementHandle(),cancel=f.locator('[data-cap-inline-cancel]');
+    await expect(cancel).toBeFocused();await persist(page);
+    await expect.poll(()=>previousInput.evaluate(el=>el.isConnected)).toBe(false);
+    await expect(input(protectedCell)).toBeDisabled();await expect(cancel).toBeFocused();
+    await previousInput.dispose();
+  });
+  await input(protectedCell).evaluate(el=>{el.disabled=false;el.value='999';});await input(protectedCell).press('Enter');expect((await taskDays(page,'T')).find(d=>d.date==='2026-12-01').hours).toBe(3.56);await f.locator('body').press('Escape');
   const mixed=cell(f,3);await expect(mixed).toHaveText('7,56');await edit(f,mixed,'9,56');await expect(mixed).toHaveText('9,56');expect(await page.evaluate(()=>CWS.getState().planningAssignments.find(a=>a.id==='OWN').hours)).toBe(6);expect(await page.evaluate(()=>CWS.getState().planningAssignments.find(a=>a.id==='LINKED').hours)).toBe(3.56);
   await f.locator('#deptSel').selectOption('MO');const other=cell(f,3);await other.click();await expect(input(other)).toBeDisabled();await f.locator('body').press('Escape');await persist(page);
   const remote=await(await request.get('/api/state?payload=raw-state',{headers})).json();expect(remote.planningAssignments.find(a=>a.id==='OWN').hours).toBe(6);expect(remote.planningAssignments.find(a=>a.id==='OTHER').hours).toBe(6);expect(remote.planningAssignments.find(a=>a.id==='LINKED').hours).toBe(3.56);expect(remote.ganttV2.byProject[PID].rows.find(r=>r.id==='T').manualHours).toBe(10.68);expect(remote.ganttV2.byProject[PID].rows.find(r=>r.id==='T').dailyHoursOverrides||{}).toEqual({});
