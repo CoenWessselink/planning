@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/website/favicon.svg?v=20261202-brand">
   <link rel="preload" href="assets/fonts/open-sans-regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="css/theme.css?v=20261202-r11a">
-  <link rel="stylesheet" href="css/r02.css?v=20261202-brand">
+  <link rel="stylesheet" href="css/r02.css?v=20261203-logout">
   <link rel="stylesheet" href="css/company-context.css?v=20261202-brand">
 </head>
 <body class="cws-r02-shell" data-cws-build="CWS_PLANNING_3_3_4_20261203">
@@ -32,7 +32,10 @@
       <button class="r02-save-status" id="storagePill" data-state="saving" type="button" title="Opslagstatus bekijken">Planning laden</button>
       <button class="shell-icon-btn" id="notificationsButton" type="button" aria-label="Meldingen" title="Meldingen">!</button>
       <button class="shell-icon-btn" id="helpButton" type="button" aria-label="Help" title="Help">?</button>
-      <span class="r02-user"><span class="r02-user-avatar" id="userAvatar">—</span><span id="userPill">Laden…</span></span>
+      <div class="r02-account" role="group" aria-label="Account">
+        <span class="r02-user"><span class="r02-user-avatar" id="userAvatar">—</span><span id="userPill">Laden…</span></span>
+        <button class="r02-logout" id="logoutButton" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M14 8l4 4-4 4M8 12h10"/></svg><span>Uitloggen</span></button>
+      </div>
     </div>
   </header>
   <div class="r02-modulebar"><h1 id="moduleTitle">Projecten</h1><span id="moduleSubtitle">Projectgegevens en uren per afdeling</span><div class="r02-module-actions"><button class="btn" id="globalUndo" title="Ongedaan maken" disabled>↶ Ongedaan</button><button class="btn" id="globalRedo" title="Opnieuw uitvoeren" disabled>Opnieuw ↷</button></div></div>
@@ -81,7 +84,7 @@
   <script src="js/core/global_search.js?v=20261202-r11a" defer></script>
   <script src="js/core/export.js?v=20261202-r11a" defer></script>
   <script src="js/core/import_excel.js?v=20261202-r11a" defer></script>
-  <script src="js/core/shell_r02.js?v=20261202-r11a" defer></script>
+  <script src="js/core/shell_r02.js?v=20261203-logout" defer></script>
   <script src="js/core/project_lifecycle.js?v=20261202-r11a" defer></script>
   <script src="js/core/app_boot.js?v=20261202-quality-final1" defer></script>
 </body>

@@ -120,6 +120,36 @@ const CWS_Shell = (() => {
     document.querySelectorAll("[data-top-app]").forEach(button=>{const active=button.dataset.topApp===module;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");});
     $("moduleSubtitle").textContent=subtitles[module]||"Alle functies van CWS Planning";
   }
+  function bindLogout() {
+    const button=$("logoutButton");
+    if(!button || window.CWSDemo) return;
+    // The application-domain endpoint clears its Access cookie and revokes
+    // the Access session. No caller-supplied next/returnTo is forwarded.
+    // https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/#log-out-as-a-user
+    const logoutPath="/cdn-cgi/access/logout";
+    const label=button.querySelector("span");
+    let leaving=false;
+    button.hidden=false;
+    button.addEventListener("click",async()=>{
+      if(button.disabled || leaving) return;
+      button.disabled=true;
+      button.setAttribute("aria-busy","true");
+      try{
+        if(window.CWS?.hasPendingChanges?.()){
+          label.textContent="Opslaan…";
+          let saved=false;
+          try{saved=await window.CWS.persistNow("sign-out");}catch(_){}
+          if(!saved || window.CWS.hasPendingChanges()){
+            if(!window.confirm("Niet alle wijzigingen zijn gedeeld opgeslagen. Als u nu uitlogt, kunnen uw laatste wijzigingen verloren gaan. Toch uitloggen?")) return;
+          }
+        }
+        leaving=true;
+        window.location.assign(logoutPath);
+      }finally{
+        if(!leaving){button.disabled=false;button.removeAttribute("aria-busy");label.textContent="Uitloggen";}
+      }
+    });
+  }
   function bind() {
     document.querySelectorAll("[data-top-app]").forEach(button=>button.addEventListener("click",()=>Router.loadApp(button.dataset.topApp)));
     document.addEventListener("cws:appchange",e=>setActive(e.detail.app));
@@ -130,5 +160,8 @@ const CWS_Shell = (() => {
     window.addEventListener("cws:gantt-viewchange",refreshStatus);
     setActive("projecten");
   }
+  // Bind before asynchronous company/identity initialization.
+  // The separate demo has no Cloudflare Access account session to end.
+  bindLogout();
   return {bind,refreshStatus,statusText,readableError,applyPreferences};
 })();

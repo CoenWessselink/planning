@@ -211,6 +211,27 @@ body.cws-r02-shell #appsBackdrop .apps-modal {
   font:400 11px/16px "Open Sans",Arial,sans-serif;
 }
 #appsBackdrop .apps-empty { padding:18px 0; color:#62758B; font-size:13px; }
+/* Account actions remain at the right edge, including narrow viewports. */
+.cws-r02-shell .headerbar{flex-wrap:nowrap}
+.cws-r02-shell .headerbar .left{flex:0 0 auto}
+.cws-r02-shell .headerbar .right{justify-content:flex-end;flex:1 1 auto}
+.r02-account{display:flex;align-items:center;gap:10px;min-width:0;flex:0 0 auto}
+.r02-logout{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:5px 9px;border:1px solid #536A81;border-radius:5px;background:transparent;color:#fff;font-size:12px;white-space:nowrap;line-height:1.4}
+.r02-logout:hover{background:#294761;border-color:#8199B1}
+.r02-logout:focus-visible{outline:2px solid #B8D7FF;outline-offset:2px}
+.r02-logout svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:1350px){.r02-role{display:none}.r02-search{width:140px}.r02-user{max-width:100px}}
+@media(max-width:1199px){.cws-r02-shell .r02-topnav{display:none}}
+@media(max-width:1000px){.r02-search{width:32px;min-width:32px;background:transparent;padding:7px}.r02-search span,.r02-search kbd,#userPill{display:none}}
+@media(max-width:767px){
+  .cws-r02-shell .headerbar .left{flex:1 1 auto;gap:6px;overflow:hidden}
+  .cws-r02-shell .headerbar .right{flex:0 0 auto;gap:4px}
+  .cws-r02-shell .cws-brand{min-width:0;flex:0 1 auto}
+  .cws-r02-shell .cws-brand .company-switch{min-width:0;max-width:clamp(35px,calc(100vw - 280px),120px)}
+  .r02-account{gap:0}
+  .r02-logout{min-height:40px;padding:6px 8px}
+  .r02-logout svg{display:none}
+}
 @media(max-width:767px) {
   body.cws-r02-shell #appsBackdrop { padding:58px 8px 8px!important; }
   body.cws-r02-shell #appsBackdrop .apps-modal { width:100%!important; max-height:calc(100dvh - 66px)!important; }

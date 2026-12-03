@@ -64,6 +64,18 @@ test('separate visitors never share edits; production API reads and writes are b
   await a.context.close();await b.context.close();
 });
 
+test('the separate demo never offers Cloudflare account logout',async({browser},testInfo)=>{
+  const {context,page}=await visitor(browser,'demo-no-account-logout-'+testInfo.workerIndex),accessRequests=[];
+  page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/cdn-cgi/access/'))accessRequests.push(request.url());});
+  await choose(page,'staalbouwer');
+  await expect(page.locator('#logoutButton')).toBeHidden();
+  await page.setViewportSize({width:390,height:844});await expect(page.locator('#logoutButton')).toBeHidden();
+  await expect(page.getByRole('button',{name:'Andere demo kiezen',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Andere demo kiezen',exact:true}).click();
+  await expect(page.locator('[data-demo-sector]')).toHaveCount(3);expect(accessRequests).toEqual([]);
+  await context.close();
+});
+
 test('mobile chooser and tour fit the viewport; unavailable session never boots a local company',async({browser},testInfo)=>{
   const {context,page}=await visitor(browser,'demo-mobile-'+testInfo.workerIndex,{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   await page.goto(origin+'/keuze/');await expect(page.locator('[data-demo-sector]')).toHaveCount(3);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:testInfo.outputPath('demo-keuze-mobile.png'),fullPage:true});
