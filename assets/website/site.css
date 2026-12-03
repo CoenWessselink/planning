@@ -402,6 +402,7 @@ html{scroll-padding-top:calc(var(--site-header-offset,88px) + 20px)}
 }
 @media(max-width:760px){
   .home-page .hero{min-height:0}
+  .home-page .hero-art{top:auto;bottom:0}
   .home-page .hero-board{position:relative;right:auto;bottom:auto;width:min(calc(100% - 32px),530px);margin:34px auto 28px;transform:none}
   .home-page .hero-strip{position:relative}
 }
