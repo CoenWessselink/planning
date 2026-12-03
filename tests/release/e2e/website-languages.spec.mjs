@@ -77,6 +77,35 @@ async function expectLoginDestinations(page,origin,{language,pathname='/beheer/'
   expect(await page.evaluate(()=>CWSLocale.missing())).toEqual([]);
 }
 
+for(const language of ['nl','de','en'])test(`public checkout handoff ${language}: complete labels and a readable mobile heading`,async({page,baseURL},info)=>{
+  await publicFixtures(page,baseURL);
+  // The combined local app normally hosts checkout itself. Render the same
+  // shipped document with production's separate protected app origin to cover
+  // the public handoff branch without contacting an identity provider.
+  const appOrigin='https://app.cws-planning.nl';
+  await page.route('**/betalen/?*',async route=>{
+    const response=await route.fetch(),body=await response.text();
+    await route.fulfill({response,body:body.replace(/(<script type="application\/json" id="cws-public-config">)([^<]+)(<\/script>)/,(_,open,json,close)=>open+JSON.stringify({...JSON.parse(json),appOrigin})+close)});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`/betalen/?plan=standard-year&lang=${language}`);
+  await expect(page.locator('[data-checkout-handoff]')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang',language);
+  await expect(page.locator('.breadcrumb [aria-current="page"]')).toHaveText({nl:'Uw pakket en betaling',de:'Ihr Paket und Ihre Zahlung',en:'Your plan and payment'}[language]);
+  const target=new URL(await page.locator('[data-checkout-handoff] a.button').getAttribute('href'));
+  expect(target.origin).toBe(appOrigin);expect(target.pathname).toBe('/betalen/');
+  expect(Object.fromEntries(target.searchParams)).toEqual({plan:'standard-year',lang:language});
+  await page.evaluate(()=>document.fonts.ready);
+  const audit=await page.evaluate(()=>{
+    const heading=document.querySelector('[data-checkout-handoff] h2'),range=document.createRange();range.selectNodeContents(heading);
+    return{missing:CWSLocale.missing(),width:innerWidth,scrollWidth:document.documentElement.scrollWidth,textRight:range.getBoundingClientRect().right};
+  });
+  expect(audit.missing).toEqual([]);expect(audit.scrollWidth).toBeLessThanOrEqual(audit.width+1);expect(audit.textRight).toBeLessThanOrEqual(audit.width+1);
+  const screenshot=info.outputPath('public-checkout-mobile.png');
+  await page.screenshot({path:screenshot,fullPage:true});
+  await info.attach('public-checkout-mobile',{path:screenshot,contentType:'image/png'});
+});
+
 for(const language of ['nl','de','en'])for(const plan of ['maand','jaar'])test(`direct signup ${language}/${plan} keeps its package through primary and all sign-in methods`,async({page,baseURL})=>{
   const origin=await publicFixtures(page,baseURL);
   await page.goto(`/aanmelden/?plan=${plan}&lang=${language}&unexpected=discard`);
