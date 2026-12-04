@@ -78,7 +78,8 @@
     let original=resolveAssignment(value),sourceRef=clone(original);
     const st=state(),sources=M().sourceTasks(st),projects=Object.entries(st.projects?.byId||{}).map(([id,p])=>({id,...p}));
     const resourceRows=M().resources(st),employeeSet=new Set(original.employeeIds||[]),bookingMap=new Map((M().normalize(original).resourceBookings||[]).map(b=>[b.resourceId,Number(b.quantity)||1]));
-    const readonly=!!original.locked||!canEdit(original.departmentId)&&!!original.departmentId;
+    const editable=original.departmentId?canEdit(original.departmentId):!!window.CWS_InteractivePlanning?.canEdit?.();
+    const readonly=!!original.locked||!editable;
     const projectRows=[['',t('Kies een project')],...projects.map(p=>[p.id,[p.nr,p.name||p.id].filter(Boolean).join(' · ')])];
     const deptRows=[['',t('Kies een afdeling')],...departments().map(d=>[d.id,d.name||d.id])];
     const body=`<form class="dp-assignment-form" novalidate><div class="dp-dialog-intro">${esc(t('Plan het werk en koppel mensen, middelen en benodigdheden aan hetzelfde tijdvak.'))}</div><div class="dp-form-grid">

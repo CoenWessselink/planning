@@ -89,7 +89,7 @@ const CWS_Responsive = (() => {
 
   function markActive(){
     const current=activeApp();
-    const app=current.startsWith("afdelingsplanning-")?"afdelingsplanning":current;
+    const app=current==="capaciteit-dagplanning"?"capaciteit":current.startsWith("afdelingsplanning-")?"afdelingsplanning":current;
     const moreActive = moreItems.some(item => item.id === app);
     document.querySelectorAll("[data-mobile-app]").forEach(btn=>{
       const id = btn.dataset.mobileApp;

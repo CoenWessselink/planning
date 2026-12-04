@@ -28,7 +28,7 @@ const Permissions = (() => {
     const trustedUser=CWS?.getCurrentUser?.() || {};
     if(trustedUser.accessScope === "projects"){
       if(action === "open_apps_menu") return true;
-      if(action === "switch_app") return ["projecten","gantt","capaciteit"].includes(ctx.appId);
+      if(action === "switch_app") return ["projecten","gantt","capaciteit","capaciteit-dagplanning"].includes(ctx.appId);
       const permission=window.CWS_ProjectAccess?.allowed?.(action,ctx);
       return permission === true;
     }
