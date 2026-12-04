@@ -15,13 +15,13 @@ async function module(page,app){await page.evaluate(app=>Router.loadApp(app),app
 async function save(page){expect(await page.evaluate(()=>CWS.persistNow('r02-test'))).toBe(true);await expect(page.locator('#storagePill')).toHaveText('Alles opgeslagen');}
 test.beforeEach(async({request})=>seed(request));
 
-test('R02 shell provides all 19 modules, useful help and truthful ordinary-language storage',async({page,request})=>{
+test('R02 shell provides 19 modules and the daily planning shortcut, useful help and truthful ordinary-language storage',async({page,request})=>{
   await open(page);const before=await snapshot(request);
   await expect(page.locator('#storagePill')).toHaveText('Alles opgeslagen');await expect(page.locator('body')).not.toContainText(/\bD1\b/);
   await page.locator('#helpButton').click();await expect(page.locator('.cws-modal')).toContainText('Bediening en sneltoetsen');
   await page.keyboard.press('Escape');await expect(page.locator('.cws-modal')).toHaveCount(0);
   await page.locator('#notificationsButton').click();await expect(page.locator('.cws-modal')).toContainText('bevestigd');await page.keyboard.press('Escape');
-  await page.locator('#openApps').click();await expect(page.locator('#appsGrid .app-card')).toHaveCount(19);await page.locator('#appsSearch').fill('transport');await expect(page.locator('#appsGrid .app-card')).toHaveCount(1);await page.keyboard.press('Escape');
+  await page.locator('#openApps').click();await expect(page.locator('#appsGrid .app-card')).toHaveCount(20);await expect(page.locator('#appsGrid [data-app-id="capaciteit-dagplanning"]')).toBeVisible();await page.locator('#appsSearch').fill('transport');await expect(page.locator('#appsGrid .app-card')).toHaveCount(1);await page.keyboard.press('Escape');
   expect((await snapshot(request)).version).toBe(before.version);
 });
 test('R02 settings home saves actual company/calendar preferences without creating demonstration employees',async({page,request})=>{
