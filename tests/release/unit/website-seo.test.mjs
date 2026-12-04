@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 const ORIGIN = 'https://www.cws-planning.com';
+const APP = 'https://planning-cop.pages.dev';
 const decode = value => String(value).replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
 const visibleText = source => decode(source.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,'').replace(/<!--.*?-->/gs,'').replace(/<[^>]+>/g,' ')).replace(/\s+/g,' ').trim();
 async function generated(t, {videoUploadDate = ''} = {}) {
@@ -15,7 +16,7 @@ async function generated(t, {videoUploadDate = ''} = {}) {
   t.after(() => rm(temporary,{recursive:true,force:true}));
   await cp(path.join(ROOT,'website'),path.join(temporary,'website'),{recursive:true,filter:source => !path.relative(path.join(ROOT,'website'),source).split(path.sep).includes('public')});
   await cp(path.join(ROOT,'assets/website'),path.join(temporary,'assets/website'),{recursive:true,filter:source => !source.includes('photos') && (!path.extname(source) || /^locale-(?:catalog|dynamic)\.js$/.test(path.basename(source)))});
-  const run = spawnSync(process.execPath,[path.join(temporary,'website/generate.mjs')],{cwd:temporary,encoding:'utf8',env:{...process.env,CWS_PUBLIC_ORIGIN:ORIGIN,CWS_APP_ORIGIN:'https://app.cws-planning.com',CWS_PUBLIC_INDEXING:'true',CWS_VIDEO_UPLOAD_DATE:videoUploadDate}});
+  const run = spawnSync(process.execPath,[path.join(temporary,'website/generate.mjs')],{cwd:temporary,encoding:'utf8',env:{...process.env,CWS_PUBLIC_ORIGIN:ORIGIN,CWS_APP_ORIGIN:APP,CWS_PUBLIC_INDEXING:'true',CWS_VIDEO_UPLOAD_DATE:videoUploadDate}});
   assert.equal(run.status,0,run.stderr||run.stdout);
   const pages = JSON.parse(await readFile(path.join(temporary,'website/pages.json'),'utf8'));
   return {pages, directory:path.join(temporary,'website/public')};
@@ -257,6 +258,6 @@ test('German and English landing content is rendered before JavaScript, with pre
     const visible=visibleText(source);
     for(const project of branch.projects)assert.ok(visible.includes(project),'Fixture identity is retained: '+project);
     assert.ok(source.includes('/demo/aanvragen/?sector='+branch.slug+'&amp;lang='+language));
-    assert.ok(source.includes('https://app.cws-planning.com/beheer/?'));
+    assert.ok(source.includes(APP+'/beheer/?'));
   }
 });

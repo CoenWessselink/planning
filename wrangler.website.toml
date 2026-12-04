@@ -16,7 +16,7 @@ CWS_ACCESS_LOGIN_METHODS = "[{\"type\":\"onetimepin\",\"enabled\":true},{\"type\
 CWS_PLATFORM_ADMIN_EMAILS = "coen.wesselink@taschestaalbouw.nl"
 CWS_BOOTSTRAP_ADMIN_EMAIL = "coen.wesselink@taschestaalbouw.nl"
 CWS_SIGNUP_ENABLED = "true"
-CWS_APP_URL = "https://app.cws-planning.com"
+CWS_APP_URL = "https://planning-cop.pages.dev"
 CWS_PUBLIC_URL = "https://www.cws-planning.com"
 CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
 
@@ -34,7 +34,7 @@ CWS_ACCESS_LOGIN_METHODS = "[{\"type\":\"onetimepin\",\"enabled\":true},{\"type\
 CWS_PLATFORM_ADMIN_EMAILS = "coen.wesselink@taschestaalbouw.nl"
 CWS_BOOTSTRAP_ADMIN_EMAIL = "coen.wesselink@taschestaalbouw.nl"
 CWS_SIGNUP_ENABLED = "true"
-CWS_APP_URL = "https://app.cws-planning.com"
+CWS_APP_URL = "https://planning-cop.pages.dev"
 CWS_PUBLIC_URL = "https://www.cws-planning.com"
 CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
 

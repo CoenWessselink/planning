@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { ROOT, ENVIRONMENTS, WRANGLER_VERSION, PUBLIC_ROUTES, PRIVATE_SHARED_MODULES, copyPrivateSharedModules, assertSnapshot, loadVerification,
-  packageSnapshot, parseArguments, parseReleaseToml, resolveCommit, validateConfig, validatePublicRoutes, validateDemoRoutes } from '../../../scripts/build-release.mjs';
+  packageSnapshot, parseArguments, parseReleaseToml, resolveCommit, sourceSnapshot, validateConfig, validatePublicRoutes, validateDemoRoutes } from '../../../scripts/build-release.mjs';
 import {buildDemo} from '../../../scripts/build-demo.mjs';
 import { validateRelease } from '../../../scripts/deploy-release.mjs';
 
@@ -92,6 +92,14 @@ test('verification evidence is tied to exact source, commit and immutable log by
   await writeFile(path.join(root, 'fixture.log'), log);
   await writeFile(filename, JSON.stringify({ ...fixture, exitCode: 1 }));
   await assert.rejects(loadVerification(filename, commit, source), /niet geslaagd/);
+});
+
+test('release source inventory includes the recovery Worker and its exact deployment configurations', async () => {
+  const snapshot = await sourceSnapshot();
+  for (const filename of ['worker.mjs', 'wrangler.toml', 'wrangler.route.toml', 'README.md']) {
+    const relative = 'recovery/access-origin-20261204/' + filename;
+    assert.equal(snapshot.files[relative], digest(await readFile(path.join(ROOT, relative))), relative + ' must reach the isolated verification copy');
+  }
 });
 
 test('public routing requires six exact APIs, the exact video path and bounded marketing document groups', async t => {

@@ -15,7 +15,7 @@ import {signDemoGrant, verifyDemoGrant} from '../../../demo/functions/_demo_core
 import {WEBSITE_LANGUAGES, localizedPath} from '../../../website/i18n.mjs';
 
 const PUBLIC = 'https://www.cws-planning.com';
-const APP = 'https://app.cws-planning.com';
+const APP = 'https://planning-cop.pages.dev';
 const DEMO = 'https://cws-planning-demo.pages.dev';
 async function configs() {
   const result = {};
@@ -27,7 +27,7 @@ async function configs() {
   return result;
 }
 
-test('production app, billing and demo issuer agree on custom domains while preview stays isolated', async () => {
+test('production uses the original protected Pages app while the public .com website and preview stay isolated', async () => {
   const all = await configs();
   assert.equal(ENVIRONMENTS.production.publicOrigin, PUBLIC);
   assert.equal(ENVIRONMENTS.production.appOrigin, APP);

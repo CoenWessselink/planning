@@ -19,7 +19,7 @@ export const TARGETS = Object.freeze({
 export const ENVIRONMENTS = Object.freeze({
   production: { branch: 'main', databaseName: 'cws-planning-intern', databaseId: '731abdc6-5a69-44e8-a35e-12b543367a98',
     accessAudience: 'c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7',
-    appOrigin: 'https://app.cws-planning.com', publicOrigin: 'https://www.cws-planning.com',
+    appOrigin: 'https://planning-cop.pages.dev', publicOrigin: 'https://www.cws-planning.com',
     demoOrigin: 'https://cws-planning-demo.pages.dev', demoDatabaseName: 'cws-planning-demo-access', demoDatabaseId: 'd469cbc7-4643-4933-9d7a-0a2dfde577e4' },
   preview: { branch: 'r05-staging', databaseName: 'cws-planning-staging', databaseId: '9767a572-3d06-4d1e-aea1-c0291166f025',
     accessAudience: 'ccbd49b3c205d513542db9f56dded714640ba7252dd120ff60fe42614e645f39',
@@ -37,7 +37,7 @@ export const PRIVATE_SHARED_MODULES = Object.freeze([
   'js/core/gantt-hierarchy.js',
 ]);
 export const PRIVATE_DEMO_MODULES = Object.freeze(['demo/functions/_demo_core.js']);
-const INPUTS = ['index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'migrations', 'portal', 'website', 'demo',
+const INPUTS = ['index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'migrations', 'portal', 'website', 'demo', 'recovery',
   'scripts', 'tests', 'package.json', 'package-lock.json', 'playwright.config.js', 'wrangler.toml', 'wrangler.website.toml', 'wrangler.demo.toml', '.env.example'];
 const sha = value => createHash('sha256').update(value).digest('hex');
 const json = value => JSON.stringify(value, null, 2) + '\n';

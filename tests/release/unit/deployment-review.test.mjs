@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseArgs, reviewAuthMethods, reviewBillingCatalog, trustedOrigin } from '../../../scripts/review-deployment.mjs';
+import { parseArgs, reviewAccessCallback, reviewAuthMethods, reviewBillingCatalog, trustedOrigin } from '../../../scripts/review-deployment.mjs';
 import { ENVIRONMENTS } from '../../../scripts/build-release.mjs';
 import { onRequestGet as getAuthMethods } from '../../../functions/api/auth-methods.js';
 import { catalog } from '../../../functions/api/_billing.js';
 import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
 
 const baseArgs = ['--environment=production', '--output=fixture-review.json'];
-const appOrigin = 'https://app.cws-planning.com';
+const appOrigin = 'https://planning-cop.pages.dev';
 const expected = args => ({ mode: args['expected-billing-mode'], checkoutAvailable: args['expected-checkout'] === 'enabled', appOrigin });
 const productionMethods = [{type:'onetimepin',enabled:true},{type:'passkeys',enabled:true},{type:'google',enabled:true}];
 async function authMethods(methods) {
@@ -46,6 +46,34 @@ test('auth review rejects missing or extra providers, provider secrets and unsaf
   assert.throws(()=>reviewAuthMethods(data,{...options,production:undefined}));
 });
 
+test('anonymous callback review records only routing evidence, never a completed login', () => {
+  const response = { status: 400, headers: new Headers({ 'Content-Type': 'text/html; charset=UTF-8' }),
+    text: '<!doctype html><title>Error &#12539; Cloudflare Access</title><p>Token required.</p>' };
+  assert.deepEqual(reviewAccessCallback(response), {
+    method: 'GET', status: 400, accessErrorPage: true, tokenProvided: false, authenticatedFlowVerified: false,
+  });
+});
+
+test('anonymous callback review rejects the observed custom-domain 404 and unexpected success or redirects', () => {
+  const headers = new Headers({ 'Content-Type': 'text/html' });
+  assert.throws(() => reviewAccessCallback({ status: 404, headers,
+    text: '<title>404 Not Found</title><h1>404 Not Found</h1><center>cloudflare</center>' }), /HTTP 404; verwacht 400/);
+  for (const status of [200, 204, 301, 302, 303, 307, 308, 401, 403, 404, 500, 503]) {
+    assert.throws(() => reviewAccessCallback({ status, headers,
+      text: '<title>Error ・ Cloudflare Access</title>' }), /HTTP .*; verwacht 400/);
+  }
+});
+
+test('anonymous callback review cannot pass on a generic 400, JSON error or wrong HTML page', () => {
+  for (const [type, text] of [
+    ['text/html', '<title>400 Bad Request</title><center>cloudflare</center>'],
+    ['text/html', '<title>CWS Planning</title><p>Cloudflare Access</p>'],
+    ['text/html', ''],
+    ['application/json', '{"error":"Cloudflare Access"}'],
+    ['text/plain', '<title>Error ・ Cloudflare Access</title>'],
+  ]) assert.throws(() => reviewAccessCallback({ status: 400, headers: new Headers({ 'Content-Type': type }), text }));
+});
+
 test('deployment review defaults remain closed for preview and production', () => {
   for (const environment of ['preview', 'production']) {
     const args = parseArgs(['--environment', environment, '--output', 'fixture-review.json']);
@@ -80,6 +108,7 @@ test('custom origins are exact and isolated by website and app roles', () => {
     assert.throws(() => trustedOrigin(origin, 'app'));
   }
   assert.equal(trustedOrigin(appOrigin, 'app'), appOrigin);
+  assert.equal(trustedOrigin('https://app.cws-planning.com', 'app'), 'https://app.cws-planning.com');
   assert.throws(() => trustedOrigin(appOrigin, 'website'));
   for (const [role, host] of [['website', 'cws-planning.pages.dev'], ['app', 'planning-cop.pages.dev']]) {
     assert.equal(trustedOrigin('https://' + host, role), 'https://' + host);

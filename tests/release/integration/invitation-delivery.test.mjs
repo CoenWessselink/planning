@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFile} from 'node:fs/promises';
 import {createMigratedDb} from '../helpers/d1-sqlite.mjs';
 import {makeContext,makeRequest,jsonBody} from '../helpers/context.mjs';
 import {provisionCompany} from '../../../functions/api/_tenancy.js';
 import * as invitations from '../../../functions/api/invitations.js';
 import * as platform from '../../../functions/api/platform.js';
+import {parseReleaseToml} from '../../../scripts/build-release.mjs';
 
 const ADMIN='platform@example.test',OWNER='owner@example.test',RECIPIENT='invited@example.test';
 const cloudflare={CWS_MAIL_PROVIDER:'cloudflare',CWS_MAIL_FROM:'CWS <info@example.test>',CWS_CLOUDFLARE_EMAIL_ACCOUNT_ID:'0123456789abcdef0123456789abcdef',CWS_CLOUDFLARE_EMAIL_API_TOKEN:'fixture-cloudflare-token'};
@@ -87,4 +89,28 @@ test('mail is never sent before platform or company authorization succeeds',asyn
   const deniedEmployee=await call(invitations.onRequestPost,db,'/api/invitations',{email:OWNER,companyId:'other-company',method:'POST',env:cloudflare,body:{email:RECIPIENT,role:'viewer'}});
   assert.equal(deniedEmployee.httpStatus,403);assert.equal(calls.length,0);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_invitations').first()).n,0);
+});
+
+test('production recovery sends employee, first-owner and reissued invitations to the original protected app',async t=>{
+  const db=await fixture(t),calls=provider(t,{env:{},status:'not_configured'});
+  const source=await readFile(new URL('../../../wrangler.toml',import.meta.url),'utf8');
+  const configured=parseReleaseToml(source).sections['env.production.vars'];
+  const expected='https://planning-cop.pages.dev';
+  assert.equal(configured.CWS_APP_URL,expected);
+  assert.equal(Object.hasOwn(configured,'CWS_APP_ORIGIN'),false,'an unmanaged runtime override must be checked before deployment');
+  const env={...configured,CWS_PLATFORM_ADMIN_EMAILS:ADMIN,CWS_BOOTSTRAP_ADMIN_EMAIL:ADMIN};
+  const employee=await call(invitations.onRequestPost,db,'/api/invitations',{email:OWNER,companyId:'mail-company',method:'POST',env,
+    body:{email:RECIPIENT,displayName:'Medewerker',role:'viewer'}});
+  const owner=await call(platform.onRequestPost,db,'/api/platform',{method:'POST',env,
+    body:{name:'Herstelroute fixture',ownerEmail:RECIPIENT,inviteOwner:true,status:'pending',requestId:crypto.randomUUID()}});
+  assert.equal(owner.httpStatus,201);
+  const reissued=await call(platform.onRequestPost,db,'/api/platform',{method:'POST',env:{...env,CWS_APP_ORIGIN:expected},
+    body:{action:'reissue-owner',companyId:owner.company.id}});
+  for(const result of [employee,owner,reissued]){
+    assert.equal(result.httpStatus,201);
+    const url=new URL(result.inviteUrl);
+    assert.equal(url.origin,expected);assert.equal(url.pathname,'/uitnodiging/');
+    assert.ok(url.searchParams.get('token'));assert.equal(result.emailSent,false);
+  }
+  assert.equal(calls.length,0);
 });

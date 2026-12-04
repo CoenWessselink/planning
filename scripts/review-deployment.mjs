@@ -94,6 +94,20 @@ export function reviewAuthMethods(data, { production, appOrigin, expectedPath })
   return { safeDestination: true, methods: data.methods.map(method => method.type) };
 }
 
+export function reviewAccessCallback(response) {
+  // An Access login redirect alone did not catch the custom-domain failure on
+  // 2026-12-04: /authorized returned Cloudflare's generic 404 after OTP. The
+  // working Pages hostname rejected the same tokenless request with an Access
+  // error page and HTTP 400. Treat changes to that observed response as review
+  // failures, not as proof that a real authenticated callback has succeeded.
+  requireStatus(response, 400);
+  requireType(response, /^text\/html(?:;|$)/i);
+  const title = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(response.text)?.[1] || '';
+  assert.ok(/\bCloudflare Access\b/i.test(decodeEntities(title)),
+    'De callback geeft geen herkenbare Cloudflare Access-foutpagina; controleer de Access-koppeling van het appdomein.');
+  return { method: 'GET', status: response.status, accessErrorPage: true, tokenProvided: false, authenticatedFlowVerified: false };
+}
+
 export function reviewPageAssets(content) {
   const links = [...content.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]));
   assert.ok(links.some(link => link.href === SITE_CSS_URL), 'Actuele CSS-verwijzing ontbreekt.');
@@ -185,6 +199,8 @@ test- of livecontrole vereist expliciete verwachtingen en schakelt niets in.
 Geen login, cookies, bypass,
 mutaties of klantgegevens; privé-URL's gebruiken HEAD, behalve de preview-API:
 daar wordt de ondersteunde GET gebruikt en de responsebody direct geannuleerd.
+De productiecontrole leest daarnaast de openbare Access-foutpagina van een
+callback zonder token. Dit bewijst geen voltooide OTP-login of betaalroute.
 Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle mislukt.`);
     return;
   }
@@ -208,7 +224,10 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     manifestPages: pages.length, renderedPages: renderedPages.length,
     sitemapExpected: production ? renderedPages.filter(page => !page.private).length : 0,
     checks: [],
-    limitations: ['HTTP-controle zonder login; geen bewijs van een voltooide OTP-login, passkeyregistratie, betaling of ingelogde applicatiewerking.'],
+    limitations: [
+      'HTTP-controle zonder login; geen bewijs van een voltooide OTP-login, passkeyregistratie, betaling of ingelogde applicatiewerking.',
+      'De anonieme Access-callbackcontrole verifieert alleen de waargenomen routering naar een Access-foutpagina; de echte aanmelding en terugkeer naar betalen moeten afzonderlijk slagen.',
+    ],
   };
   const jobs = [];
   function check(id, endpoint, run) { jobs.push({ id, endpoint, run }); }
@@ -355,6 +374,14 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     assert.ok(!target.username && !target.password && target.pathname.startsWith('/cdn-cgi/access/'), 'Onverwacht Access-redirectpad.');
     // Never store the redirect query: it may contain an Access state token.
     return { method, status: response.status, accessOrigin: target.origin, followed: false, bodyRead: false };
+  });
+  if (production) check('app-access-callback', appOrigin + '/cdn-cgi/access/authorized', async () => {
+    // No query, token, cookie, login or redirect following. Only the public
+    // error page is read; neither it nor its headers are retained in the report.
+    const response = await request(new URL('/cdn-cgi/access/authorized', appOrigin), {
+      headers: { Accept: 'text/html' }, maxBytes: 128_000,
+    });
+    return reviewAccessCallback(response);
   });
 
   let cursor = 0;
