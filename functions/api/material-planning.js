@@ -23,8 +23,9 @@ export async function materialRemote(context,ctx,link,action,input={}){
   const payload=`cws-planning-link-v1\nPOST\n${REMOTE_PATH}\n${timestamp}\n${nonce}\n${await sha256Hex(raw)}`;
   const encoder=new TextEncoder(),key=await crypto.subtle.importKey('raw',encoder.encode(context.env.CWS_PLANNING_LINK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const signature=[...new Uint8Array(await crypto.subtle.sign('HMAC',key,encoder.encode(payload)))].map(x=>x.toString(16).padStart(2,'0')).join('');
-  const request=new Request(origin(context.env)+REMOTE_PATH,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-CWS-Link-Timestamp':timestamp,'X-CWS-Link-Nonce':nonce,'X-CWS-Link-Signature':signature},body:raw,signal:AbortSignal.timeout(15000)});
+  const request=new Request(origin(context.env)+REMOTE_PATH,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json','X-CWS-Link-Timestamp':timestamp,'X-CWS-Link-Nonce':nonce,'X-CWS-Link-Signature':signature},body:raw,signal:AbortSignal.timeout(15000)});
   let response;try{response=await(context.env.CWS_MATERIAL_SERVICE?context.env.CWS_MATERIAL_SERVICE.fetch(request):fetch(request));}catch{throw httpError('CWS Materiaal is niet bereikbaar. Er is geen lokale reservering aangemaakt. Vernieuw om de actuele uitkomst te bekijken.',503,'MATERIAL_LINK_UNREACHABLE');}
+  if(response.status>=300&&response.status<400)throw httpError('CWS Materiaal gaf een omleiding. De beveiligde aanvraag is niet doorgestuurd; controleer de ingestelde verbinding.',502,'MATERIAL_LINK_REDIRECT');
   let result;try{result=await response.json();}catch{throw httpError('CWS Materiaal gaf geen geldig antwoord. Vernieuw voordat u opnieuw probeert.',502,'MATERIAL_LINK_RESPONSE_INVALID');}
   if(!response.ok||!result.ok)throw httpError(result.error||'CWS Materiaal kon de handeling niet verwerken.',response.status>=400?response.status:502,result.code||'MATERIAL_LINK_REQUEST_FAILED',result.details);
   return result;
