@@ -3,7 +3,7 @@ import test from 'node:test';
 import {createMigratedDb} from '../helpers/d1-sqlite.mjs';
 import {makeContext,makeRequest,jsonBody} from '../helpers/context.mjs';
 import {provisionCompany} from '../../../functions/api/_tenancy.js';
-import {effectiveCompanyModules} from '../../../functions/api/_module_scope.js';
+import {effectiveCompanyModules,authorizeModuleState} from '../../../functions/api/_module_scope.js';
 import * as companies from '../../../functions/api/companies.js';
 import * as identity from '../../../functions/api/identity.js';
 import * as audit from '../../../functions/api/audit.js';
@@ -19,6 +19,14 @@ test('customers have exactly the four released modules; internal development rem
   assert.deepEqual(effectiveCompanyModules({id:'customer',module_ids_json:'["projecten","transport","gantt"]'}),['projecten','gantt']);
   assert.deepEqual(effectiveCompanyModules({id:'customer',module_ids_json:'invalid'}),[]);
   assert.deepEqual(effectiveCompanyModules({id:'customer',module_ids_json:'{}'}),[]);
+});
+
+test('daily work packages belong to released Capacity without enabling development modules',()=>{
+  const current={planningAssignments:[],transport:{trips:[]}},incoming={...current,planningAssignments:[{id:'day-1',projectId:'P1',hours:4}]};
+  const customer={moduleIds:READY};
+  assert.deepEqual(authorizeModuleState(current,incoming,customer).planningAssignments,incoming.planningAssignments);
+  assert.throws(()=>authorizeModuleState(current,{...incoming,transport:{trips:[{id:'hidden'}]}},customer),error=>error.code==='MODULE_WRITE_FORBIDDEN');
+  assert.throws(()=>authorizeModuleState(current,incoming,{moduleIds:['projecten','gantt']}),error=>error.code==='MODULE_WRITE_FORBIDDEN');
 });
 
 test('company selection and identity expose only released customer modules without rewriting commercial packages',async t=>{

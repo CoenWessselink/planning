@@ -1,3 +1,6 @@
+import '../../js/core/dayplanning_model.js';
+import { calculateProjectSources, ganttWorkdays } from './_gantt_sources.js';
+
 export const MAX_JSON_BODY_BYTES = 64_000;
 export const MAX_REVISION_BODY_BYTES = 1_250_000;
 export const MAX_AUDIT_METADATA_BYTES = 16_000;
@@ -125,7 +128,120 @@ export function sanitizeStateObject(state) {
   for (const pack of packs) for (const phase of (Array.isArray(pack?.phases) ? pack.phases : [])) {
     (Array.isArray(phase?.tasks) ? phase.tasks : []).forEach(normalizeAppearance);
   }
+  for (const row of (Array.isArray(clean.planningAssignments) ? clean.planningAssignments : [])) {
+    assertDayPlanningShape(row);
+    if (isDayPlanningRecord(row) && Array.isArray(row.resourceBookings)) {
+      const canonical = globalThis.CWS_DayPlanningModel.materialize(clean, row);
+      for (const field of ['equipmentIds', 'toolIds', 'vehicleIds', 'workspaceIds']) row[field] = canonical[field];
+    }
+  }
+  for (const row of Object.values(clean.resources?.byId || {})) assertDayResourceShape(row);
   return clean;
+}
+
+const dayObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const dayFields = ['dayPlanningVersion', 'requiredPeople', 'resourceBookings', 'requirements', 'actualHours', 'remainingHours', 'releaseStatus'];
+export const isDayPlanningRecord = row => dayFields.some(field => Object.hasOwn(row || {}, field));
+const dayInvalid = message => { throw httpError(message, 400, 'DAY_PLANNING_INVALID'); };
+const dayText = (value, maximum = 10000) => typeof value === 'string' && value.length <= maximum;
+const dayNumber = (value, maximum = 1e9) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= maximum;
+const daySafeId = value => dayText(value, 500) && value.length > 0 && !['__proto__', 'prototype', 'constructor'].includes(value);
+export function assertDayPlanningShape(row) {
+  if (!isDayPlanningRecord(row)) return;
+  if (!dayObject(row) || !daySafeId(row.id)) dayInvalid('Werkpakket heeft een ongeldige identiteit.');
+  if (row.dayPlanningVersion !== undefined && row.dayPlanningVersion !== 1) dayInvalid('Onbekende dagplanningversie.');
+  if (row.requiredPeople !== undefined && (!Number.isInteger(row.requiredPeople) || row.requiredPeople < 0 || row.requiredPeople > 10000)) dayInvalid('Benodigd aantal mensen is ongeldig.');
+  if (row.releaseStatus !== undefined && !['concept', 'released'].includes(row.releaseStatus)) dayInvalid('Ongeldige vrijgavestatus.');
+  if (row.locked !== undefined && typeof row.locked !== 'boolean') dayInvalid('Ongeldige vergrendeling.');
+  for (const field of ['hours', 'actualHours', 'remainingHours']) if (row[field] !== undefined && !(field !== 'hours' && row[field] === null) && !dayNumber(row[field], 1e7)) dayInvalid('Werkpakket bevat ongeldige uren.');
+  for (const field of ['employeeIds', 'equipmentIds', 'toolIds', 'vehicleIds', 'workspaceIds', 'teamIds', 'requiredSkills']) if (row[field] !== undefined && (!Array.isArray(row[field]) || row[field].length > 500 || row[field].some(value => !daySafeId(value)) || new Set(row[field]).size !== row[field].length)) dayInvalid('Ongeldige of dubbele resourcekoppeling.');
+  if (row.resourceBookings !== undefined) {
+    if (!Array.isArray(row.resourceBookings) || row.resourceBookings.length > 500) dayInvalid('Ongeldige middelreserveringen.');
+    const seen = new Set();
+    for (const booking of row.resourceBookings) {
+      if (!dayObject(booking) || !daySafeId(booking.resourceId) || !dayNumber(booking.quantity) || booking.quantity === 0 || seen.has(booking.resourceId) || Object.keys(booking).some(key => !['resourceId', 'quantity'].includes(key))) dayInvalid('Een middel heeft een ongeldige of dubbele reservering.');
+      seen.add(booking.resourceId);
+    }
+  }
+  if (row.requirements !== undefined) {
+    if (!Array.isArray(row.requirements) || row.requirements.length > 500) dayInvalid('Ongeldige benodigdheden.');
+    const seen = new Set();
+    for (const requirement of row.requirements) {
+      if (!dayObject(requirement) || !daySafeId(requirement.id) || seen.has(requirement.id) || !dayText(requirement.label, 1000) || !dayText(requirement.type, 100) || !['pending', 'ready', 'blocked'].includes(requirement.status)) dayInvalid('Een benodigdheid heeft ongeldige gegevens.');
+      if (requirement.quantity !== undefined && requirement.quantity !== null && !dayNumber(requirement.quantity)) dayInvalid('Hoeveelheid van een benodigdheid is ongeldig.');
+      for (const key of ['unit', 'expectedAt', 'notes', 'url', 'reference']) if (requirement[key] !== undefined && !dayText(requirement[key], key === 'notes' ? 10000 : 1000)) dayInvalid('Benodigdheid bevat ongeldige tekst.');
+      if (requirement.url && !/^https?:\/\//i.test(requirement.url)) dayInvalid('Gebruik een https- of http-link voor een document.');
+      if (Object.keys(requirement).some(key => !['id', 'type', 'label', 'status', 'quantity', 'unit', 'expectedAt', 'notes', 'url', 'reference'].includes(key))) dayInvalid('Benodigdheid bevat niet-ondersteunde velden.');
+      seen.add(requirement.id);
+    }
+  }
+}
+export function assertDayResourceShape(row) {
+  if (!dayObject(row) || row.planningMode === undefined) return;
+  const model = globalThis.CWS_DayPlanningModel;
+  if (!['unique', 'pool', 'consumable', 'requirement'].includes(row.planningMode)) dayInvalid('Ongeldige planningswijze voor het middel.');
+  if (row.quantity !== undefined && row.quantity !== null && !dayNumber(row.quantity)) dayInvalid('Beschikbare hoeveelheid van het middel is ongeldig.');
+  if (row.unit !== undefined && !dayText(row.unit, 100)) dayInvalid('Eenheid van het middel is ongeldig.');
+  const checkIntervals = rows => { if (!Array.isArray(rows) || rows.length > 100) dayInvalid('Ongeldige roostertijden.'); for (const span of rows) { const start = model.timeMinutes(span?.start ?? span?.startTime), end = model.timeMinutes(span?.end ?? span?.endTime); if (start === null || end === null || start >= end) dayInvalid('Ongeldige begin- of eindtijd in het rooster.'); } };
+  if (row.workIntervals !== undefined) { if (Array.isArray(row.workIntervals)) checkIntervals(row.workIntervals); else if (dayObject(row.workIntervals)) Object.values(row.workIntervals).forEach(checkIntervals); else dayInvalid('Ongeldig rooster.'); }
+  if (row.breaks !== undefined) checkIntervals(row.breaks);
+  for (const field of ['maintenance', 'absences']) if (row[field] !== undefined) {
+    if (!Array.isArray(row[field]) || row[field].length > 5000) dayInvalid('Ongeldige blokkades in beschikbaarheid.');
+    for (const block of row[field]) {
+      if (!dayObject(block)) dayInvalid('Ongeldige beschikbaarheidsblokkade.');
+      const start = block.date || block.startDate, end = block.endDate || start;
+      if (!model.validDate(start) || !model.validDate(end) || end < start) dayInvalid('Ongeldige datums in beschikbaarheid.');
+      if (block.startTime || block.endTime) checkIntervals([block]);
+    }
+  }
+}
+// Revalidate only changed day work, or all day work when its availability
+// sources changed. Historical legacy records are never silently migrated.
+function reconciledDaySource(current, incoming, assignment, sourcesByProject) {
+  if (!assignment.sourceAssignmentId) return null;
+  const projectId = String(assignment.sourceProjectId || assignment.projectId || ''), taskId = String(assignment.sourceTaskId || assignment.ganttTaskId || '');
+  const before = current.ganttV2?.byProject?.[projectId], after = incoming.ganttV2?.byProject?.[projectId];
+  const oldTask = before?.rows?.find(row => String(row.id) === taskId), task = after?.rows?.find(row => String(row.id) === taskId);
+  if (!oldTask || !task || ['summary', 'phase'].includes(task.type) || task.milestone) return null;
+  const oldSchedule = before.sched?.[taskId] || {}, schedule = after.sched?.[taskId] || {}, model = globalThis.CWS_DayPlanningModel;
+  const department = row => String(row.department || row.dept || row.afdeling || '(Geen)').trim() || '(Geen)';
+  const sourceFields = ['hoursMode', 'hoursSource', 'allocationMode', 'manualHours', 'hours', 'dailyHoursOverrides', 'dailyHoursBaseWeight', 'allocationWeight', 'weight'];
+  const startChanged = schedule.start !== oldSchedule.start, endChanged = schedule.end !== oldSchedule.end;
+  if (!startChanged && !endChanged && department(oldTask) === department(task) && !sourceFields.some(key => JSON.stringify(oldTask[key]) !== JSON.stringify(task[key]))) return null;
+  if (![oldSchedule.start, oldSchedule.end, schedule.start, schedule.end, assignment.sourceDate].every(model.validDate)) return null;
+  // The actual ranges decide whether this is a move. An audit/action label from
+  // the browser cannot authorize source rewrites. Execution bookings stay put.
+  const moving = startChanged && endChanged && ganttWorkdays(incoming, oldSchedule.start, oldSchedule.end).length === ganttWorkdays(incoming, schedule.start, schedule.end).length;
+  const delta = Math.round((Date.parse(schedule.start) - Date.parse(oldSchedule.start)) / 86400000);
+  const sourceDate = moving ? model.addDays(assignment.sourceDate, delta) : assignment.sourceDate, sourceDepartmentId = department(task);
+  if (!sourcesByProject.has(projectId)) sourcesByProject.set(projectId, calculateProjectSources(incoming, projectId).sources);
+  const source = (sourcesByProject.get(projectId)[sourceDate]?.[sourceDepartmentId] || []).find(row => String(row.taskId || row.rowId) === taskId);
+  return { ...assignment, sourceDate, sourceDepartmentId, sourceAssignmentId: `gantt_${sourceDate}_${sourceDepartmentId}_${projectId}_${taskId}`, sourceHours: Number(source?.hours || 0) };
+}
+export function assertDayPlanningChanges(current, incoming) {
+  const before = new Map((current.planningAssignments || []).map(row => [String(row.id), row]));
+  const after = new Map((incoming.planningAssignments || []).map(row => [String(row.id), row]));
+  const model = globalThis.CWS_DayPlanningModel;
+  const sourcesByProject = new Map();
+  const changedAvailability = JSON.stringify([current.resources, current.resourceAvailability, current.settings?.tables?.employees, current.settings?.calendar, current.settings?.employeeWork, current.settings?.dayPlanning]) !== JSON.stringify([incoming.resources, incoming.resourceAvailability, incoming.settings?.tables?.employees, incoming.settings?.calendar, incoming.settings?.employeeWork, incoming.settings?.dayPlanning]);
+  for (const [id, old] of before) {
+    if (!isDayPlanningRecord(old)) continue;
+    const next = after.get(id);
+    if (old.locked && (!next || next.status === 'geannuleerd' && old.status !== 'geannuleerd' || model.PLAN_FIELDS.some(field => JSON.stringify(model.normalize(old)[field]) !== JSON.stringify(model.normalize(next)[field])))) throw httpError('Ontgrendel het werkpakket voordat je de planning wijzigt.', 409, 'DAY_PLANNING_LOCKED');
+    if (next && String(old.projectId || '') !== String(next.projectId || '')) throw httpError('Het project van een bestaand werkpakket mag niet ongemerkt wijzigen.', 409, 'DAY_PLANNING_SOURCE_CHANGED');
+    if (next && String(old.ganttTaskId || '') !== String(next.ganttTaskId || '')) throw httpError('De bronactiviteit van een bestaand werkpakket mag niet ongemerkt wijzigen.', 409, 'DAY_PLANNING_SOURCE_CHANGED');
+    if (next && old.sourceAssignmentId) {
+      const expected = reconciledDaySource(current, incoming, old, sourcesByProject) || old;
+      if (model.ORIGIN_FIELDS.some(field => JSON.stringify(expected[field]) !== JSON.stringify(next[field])) || old.hoursSource !== next.hoursSource) throw httpError('De oorspronkelijke bronkoppeling moet behouden blijven.', 409, 'DAY_PLANNING_SOURCE_CHANGED');
+    }
+  }
+  const changed = [...after.values()].filter(row => isDayPlanningRecord(row) && (changedAvailability || JSON.stringify(before.get(String(row.id))) !== JSON.stringify(row)));
+  changed.forEach(assertDayPlanningShape);
+  Object.values(incoming.resources?.byId || {}).forEach(assertDayResourceShape);
+  if (!changed.length) return incoming;
+  const validation = model.validate(incoming, changed, { replacingIds: changed.map(row => row.id) });
+  if (!validation.ok) throw httpError(validation.errors[0].message, 409, 'DAY_PLANNING_CONFLICT', { errors: validation.errors.map(({ code, message, itemId, resourceId }) => ({ code, message, itemId, resourceId })) });
+  return incoming;
 }
 
 export function parsePositiveInt(value, { min = 0, max = Number.MAX_SAFE_INTEGER, field = "getal" } = {}) {

@@ -85,7 +85,7 @@ const AppsMenu = (() => {
       card.setAttribute("aria-label", CWSL.text`${it.label} openen`);
       card.dataset.appId = it.id;
       const current = Router.getActiveApp();
-      const active = current === it.id || (it.id === "afdelingsplanning" && current.startsWith("afdelingsplanning-"));
+      const active = current === it.id || (it.id === "capaciteit" && current === "capaciteit-dagplanning") || (it.id === "afdelingsplanning" && current.startsWith("afdelingsplanning-"));
       card.classList.toggle("active", active);
       if(active) card.setAttribute("aria-current", "page");
 

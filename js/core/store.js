@@ -1024,6 +1024,7 @@ window.CWS = window.CWS || {};
     st.resources = st.resources || { order:[], byId:{} };
     st.resources.order = Array.isArray(st.resources.order) ? [...new Set(st.resources.order)] : [];
     st.resources.byId = st.resources.byId && typeof st.resources.byId === "object" ? st.resources.byId : {};
+    st.resources.order = [...new Set([...st.resources.order.filter(id => st.resources.byId[id]), ...Object.keys(st.resources.byId)])];
     st.planningAssignments = Array.isArray(st.planningAssignments) ? st.planningAssignments : [];
     st.resourceAvailability = Array.isArray(st.resourceAvailability) ? st.resourceAvailability : [];
     st.portalInvites = Array.isArray(st.portalInvites) ? st.portalInvites : [];
@@ -2492,7 +2493,7 @@ window.CWS = window.CWS || {};
     const rows = st?.settings?.tables?.employees;
     if(Array.isArray(rows) && rows.length) return rows;
     // fallback: derive from demo resources
-    const res = st?.resources?.order?.map(id => st.resources.byId[id]).filter(Boolean) || [];
+    const res = st?.resources?.order?.map(id => st.resources.byId[id]).filter(r => r && (!r.type || r.type === "employee")) || [];
     return res.map(r => ({
       name: r.name,
       dept: r.dept || "",
@@ -3609,10 +3610,14 @@ window.CWS = window.CWS || {};
       const startChanged=schedule.start!==oldSchedule.start,endChanged=schedule.end!==oldSchedule.end;
       const delta=ganttIsoDate(schedule.start)&&ganttIsoDate(oldSchedule.start)?Math.round((new Date(schedule.start+"T00:00:00Z")-new Date(oldSchedule.start+"T00:00:00Z"))/86400000):0;
       const oldLength=getTaskWorkdays(target,oldSchedule.start,oldSchedule.end).length,newLength=getTaskWorkdays(target,schedule.start,schedule.end).length;
-      const moving=startChanged&&mutationMeta.action!=="gantt_task_resized"&&(mutationMeta.action==="gantt_task_moved"||endChanged&&oldLength===newLength);
+      // Infer the source move from the actual ranges, exactly as the server
+      // does. An action label alone must never change source provenance.
+      const moving=startChanged&&endChanged&&oldLength===newLength;
       const reset=ganttTaskHoursMode(old)!==ganttTaskHoursMode(row)||ganttTaskHoursMode(row)==="manual"&&ganttTaskManualHours(old)!==ganttTaskManualHours(row)||mutationMeta.resetDailyHoursFor?.map(String).includes(String(row.id));
+      const sourceFields=["hoursMode","hoursSource","allocationMode","manualHours","hours","dailyHoursOverrides","dailyHoursBaseWeight","allocationWeight","weight"];
+      const sourceChanged=startChanged||endChanged||String(row.department||row.dept||row.afdeling||"(Geen)").trim()!==String(old.department||old.dept||old.afdeling||"(Geen)").trim()||sourceFields.some(key=>JSON.stringify(row[key])!==JSON.stringify(old[key]));
       for(const assignment of target.planningAssignments||[]){
-        if(!startChanged&&!endChanged&&!reset&&row.department===old.department)continue;
+        if(!sourceChanged&&!reset)continue;
         if(!assignment.sourceAssignmentId||String(assignment.sourceProjectId||assignment.projectId)!==String(projectId)||String(assignment.sourceTaskId||assignment.ganttTaskId)!==String(row.id))continue;
         // A department-planning move remains at its explicit destination. Only
         // its original task-day identity follows a later Gantt task move.

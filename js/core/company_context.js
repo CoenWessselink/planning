@@ -201,6 +201,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
 
   function moduleAllowed(id) {
     const aliases = {
+      "capaciteit-dagplanning": "capaciteit",
       nietwerkbaredagen: "instellingen",
       werknemerswerkweek: "instellingen",
     };

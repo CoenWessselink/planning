@@ -60,10 +60,12 @@ test('work queue includes missing resources, excludes completed projects and exp
   await f.locator('[data-queue-table] tbody input[type="checkbox"]').check();const selected=await downloaded(page,f.getByRole('button',{name:'Selectie exporteren',exact:true}));expect(selected).toContain('Zonder datum');expect(selected).not.toContain('Zonder resource');
 });
 
-test('month, day and own-week prints keep their real scope and calendar cells',async({page})=>{
-  let f=await open(page,'afdelingsplanning-maand');await expect(f.locator('.cp-month-weekday')).toHaveText(['Ma','Di','Wo','Do','Vr','Za','Zo']);await expect(f.locator('.cp-day')).toHaveCount(35);await expect(f.locator('.cp-day[data-day-date="2026-12-25"]')).toHaveClass(/nonwork/);
-  const month=await printContent(f,f.locator('[data-print-current]'),{paper:'A4',orientation:'portrait'});expect(month.calendar).toBe(35);expect(month.text).toContain('December 2026');expect(month.buttons).toBe(0);expect(month.html).toMatch(/size:\s*A4 portrait/);
-  f=await module(page,'afdelingsplanning-dag');await f.locator('[data-planning-resource]').selectOption('E1');const day=await printContent(f,f.locator('[data-print-current]'));expect(day.text).toContain('Ada Planner');expect(day.text).toContain('Handtaak 1');expect(day.text).not.toContain('Handtaak 8');expect(day.text).not.toContain('02-12-2026');expect(day.buttons).toBe(0);
+test('month, day and own-week prints keep their real scope and non-working calendar dates',async({page})=>{
+  let f=await open(page,'afdelingsplanning-maand');await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-scale','month');await expect(f.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(12);
+  const month=await printContent(f,f.locator('[data-action="print"]'),{paper:'A4',orientation:'portrait'});expect(month.text).toContain('Handtaak 1');expect(month.text).toContain('Handtaak 8');expect(month.text).toContain('2026-12-01');expect(month.text).toContain('2026-12-02');expect(month.buttons).toBe(0);expect(month.html).toMatch(/size:\s*A4 portrait/);
+  f=await module(page,'afdelingsplanning-dag');await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-scale','detail');await f.locator('[data-action="filters"]').click();await f.locator('[data-dp="resourceId"]').selectOption('E1');
+  const day=await printContent(f,f.locator('[data-action="print"]'));expect(day.text).toContain('Ada Planner');expect(day.text).toContain('Handtaak 1');expect(day.text).not.toContain('Handtaak 8');expect(day.text).not.toContain('2026-12-02');expect(day.buttons).toBe(0);
+  await f.locator('[data-scale="day"]').click();await expect(f.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(28);await expect(f.locator('.dp-nonworking[data-date="2026-12-25"]').first()).toBeVisible();
   f=await module(page,'mijnwerk');const own=await printContent(f,f.locator('[data-print-own="week"]'));expect(own.text).toContain('Handtaak 1');expect(own.text).not.toContain('Handtaak 8');expect(own.buttons).toBe(0);
 });
 
@@ -133,10 +135,11 @@ test('all Project 360 columns and progress feedback are visible and notes surviv
   expect(await f.locator('[data-field="feedback"]').first().evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('.cws-modal-body').getBoundingClientRect();return a.right<=b.right&&a.width>120;})).toBe(true);
 });
 
-test('task details link to the same date and project with readable department names',async({page})=>{
-  let f=await open(page,'afdelingsplanning-week');await f.locator('[data-assignment-id="A0"]').first().click();await expect(f.getByRole('dialog')).toContainText('Engineering');await expect(f.getByRole('dialog')).toContainText('Handmatige planning');
-  await f.getByRole('button',{name:'Open dagplanning',exact:true}).click();await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','afdelingsplanning-dag');
-  expect(await page.evaluate(()=>CWS.getState().ui.departmentPlanningDate)).toBe('2026-12-01');f=page.frameLocator('#appFrame');await expect(f.locator('[data-planning-date]')).toHaveValue('2026-12-01');
+test('task details retain the same date and project across week and day scales',async({page})=>{
+  let f=await open(page,'afdelingsplanning-week');await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-scale','week');
+  await f.locator('.dp-block[data-assignment-id="A0"]').last().locator('[data-action="block-menu"]').click();await f.locator('[data-context-action="edit"]').click();let dialog=f.getByTestId('dp-assignment-dialog');await expect(dialog).toBeVisible();await expect(dialog.locator('[name="projectId"]')).toHaveValue('P1');await expect(dialog.locator('[name="departmentId"]')).toHaveValue('EN');await expect(dialog.locator('[name="departmentId"] option:checked')).toHaveText('Engineering');await expect(dialog.locator('[name="date"]')).toHaveValue('2026-12-01');await expect(dialog.locator('[name="title"]')).toHaveValue('Handtaak 1');await dialog.getByRole('button',{name:'Sluiten',exact:true}).click();
+  f=await module(page,'afdelingsplanning-dag');await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-scale','detail');expect(await page.evaluate(()=>CWS.getState().ui.departmentPlanningDate)).toBe('2026-12-01');await expect(f.locator('[data-dp="date"]')).toHaveValue('2026-12-01');
+  await f.locator('.dp-block[data-assignment-id="A0"]').last().dblclick({position:{x:35,y:18}});dialog=f.getByTestId('dp-assignment-dialog');await expect(dialog.locator('[name="projectId"]')).toHaveValue('P1');await expect(dialog.locator('[name="date"]')).toHaveValue('2026-12-01');
 });
 
 test('project editor keeps save actions visible on desktop and mobile while department totals update',async({page})=>{

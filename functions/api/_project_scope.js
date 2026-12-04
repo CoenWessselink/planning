@@ -1,9 +1,10 @@
 /* Project guests receive an explicit, server-owned projection. A browser never
    supplies its own grants and a partial document never replaces the full state. */
-import { httpError } from './_validation.js';
+import { httpError, assertDayPlanningShape, assertDayPlanningChanges } from './_validation.js';
 import { departmentIndex, authorizeDepartmentState } from './_department_scope.js';
 import '../../js/core/capacity-r02-model.js';
 import '../../js/core/gantt-hierarchy.js';
+import { calculateProjectSources } from './_gantt_sources.js';
 
 const clone = value => value === undefined ? undefined : structuredClone(value);
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -28,13 +29,15 @@ const rank = { viewer: 0, member: 1, planner: 2, manager: 3 };
 const PROJECT_FIELDS = ['id', 'nr', 'number', 'code', 'name', 'status', 'start', 'startDate', 'end', 'endDate', 'color', 'colorKey'];
 const ROW_FIELDS = ['id', 'name', 'title', 'type', 'level', 'parent', 'parentId', 'department', 'departmentId', 'dept', 'afdeling', 'resourceId', 'resource', 'progress', 'status', 'predecessor', 'predecessors', 'locked', 'colorKey', 'color', 'barShape', 'hoursMode', 'hoursSource', 'manualHours', 'hours', 'why', 'feedback', 'notes', 'note', 'milestone', 'duration', 'days', 'start', 'end', 'startTime', 'endTime', 'allocationWeight', 'weight', 'dailyHoursBaseWeight', 'priority', 'location', 'progressUpdatedAt', 'feedbackUpdatedAt'];
 const SCHEDULE_FIELDS = ['start', 'end', 'workdays', 'explicitRange'];
-const ASSIGNMENT_FIELDS = ['id', 'projectId', 'ganttTaskId', 'title', 'departmentId', 'dept', 'date', 'startTime', 'endTime', 'hours', 'status', 'progress', 'location', 'notes', 'note', 'feedback', 'why', 'source', 'sourceAssignmentId', 'sourceDate', 'sourceDepartmentId', 'sourceTaskId', 'sourceProjectId', 'sourceHours', 'hoursSource', 'locked'];
+const ASSIGNMENT_FIELDS = ['id', 'projectId', 'ganttTaskId', 'title', 'departmentId', 'dept', 'date', 'startTime', 'endTime', 'hours', 'status', 'progress', 'location', 'notes', 'note', 'feedback', 'why', 'source', 'sourceAssignmentId', 'sourceDate', 'sourceDepartmentId', 'sourceTaskId', 'sourceProjectId', 'sourceHours', 'hoursSource', 'locked', 'dayPlanningVersion', 'requiredPeople', 'actualHours', 'remainingHours', 'releaseStatus', 'carriedFromId'];
+const ASSIGNMENT_NESTED = ['resourceBookings', 'requirements', 'requiredSkills'];
 const RESOURCE_LINKS = ['employeeIds', 'equipmentIds', 'toolIds', 'vehicleIds', 'workspaceIds', 'teamIds'];
 const MEMBER_FIELDS = new Set(['progress', 'status', 'notes', 'note', 'feedback', 'why', 'progressUpdatedAt', 'feedbackUpdatedAt']);
 const ROW_DEFAULTS = { locked: false, level: 0, parent: '', parentId: '', predecessor: '', predecessors: '', resourceId: '', resource: '', milestone: false, feedback: '', why: '', notes: '', note: '', progressUpdatedAt: '', feedbackUpdatedAt: '' };
 const SUMMARY_FIELDS = ['id', 'name', 'title', 'type', 'level', 'parent', 'parentId', 'color', 'colorKey', 'barShape'];
 const DEPARTMENT_FIELDS = ['id', 'name', 'code', 'active', 'color', 'colour', 'colorKey'];
-const RESOURCE_FIELDS = ['id', 'name', 'type', 'dept', 'department', 'departmentId', 'active', 'color', 'colorKey'];
+const RESOURCE_FIELDS = ['id', 'name', 'type', 'dept', 'department', 'departmentId', 'active', 'color', 'colorKey', 'planningMode', 'quantity', 'unit', 'daily', 'ma', 'di', 'wo', 'do', 'vr', 'za', 'zo', 'workdays'];
+const RESOURCE_SCHEDULE_FIELDS = ['workIntervals', 'breaks', 'workweek', 'overrides'];
 const SOURCE_FIELDS = ['projectId', 'taskId', 'rowId', 'taskName', 'phaseId', 'resourceId', 'start', 'end', 'dept', 'hours', 'taskHours', 'baseTaskHours', 'dailyOverride', 'manualOverrideHours', 'workdays', 'allocationMode', 'hoursSource'];
 const TRANSIENT = new Set(['ui', 'uiState', 'sessionState', 'user', 'meta', 'auditLog', 'tenantState', 'globalState', 'roles', 'schemaVersion']);
 
@@ -81,7 +84,8 @@ function resourcesFor(state) {
   const rows = new Map(Object.entries(state.resources?.byId || {}).map(([id, row]) => [String(id), { ...row, id: String(id) }]));
   for (const table of ['employees', 'equipment', 'tools']) for (const row of list(state.settings?.tables?.[table])) {
     const id = String(row?.id || row?.email || row?.name || '');
-    if (id && !rows.has(id)) rows.set(id, { ...row, id, type: row.type || (table === 'employees' ? 'employee' : table === 'tools' ? 'tool' : 'equipment') });
+    if (id && table === 'employees') rows.set(id, { ...rows.get(id), ...row, id, type: 'employee', departmentId: row.dept ?? row.departmentId ?? row.department });
+    else if (id && !rows.has(id)) rows.set(id, { ...row, id, type: row.type || (table === 'tools' ? 'tool' : 'equipment') });
   }
   return rows;
 }
@@ -113,9 +117,9 @@ function policy(state, user) {
   for (const row of list(state.projects?.deptHours)) addDepartment(row.projectId || row.project, row.deptId || row.dept || row.department);
   const resourceAllowed = (projectId, row, resourceId) => {
     const resource = resources.get(String(resourceId)); if (!resource) return false;
-    const dept = departments.canonical(resource.departmentId || resource.dept || resource.department);
+    const dept = departments.canonical(resource.type === 'employee' && own(resource, 'dept') ? resource.dept : resource.departmentId || resource.dept || resource.department);
     const source = modelRows.get(String(projectId))?.get(String(row?.id || row?.ganttTaskId)) || assignments.find(item => String(item.id) === String(row?.id));
-    const existing = new Set([source?.resourceId, source?.resource, ...RESOURCE_LINKS.flatMap(field => list(source?.[field]))].filter(Boolean).map(String));
+    const existing = new Set([source?.resourceId, source?.resource, ...RESOURCE_LINKS.flatMap(field => list(source?.[field])), ...list(source?.resourceBookings).map(booking => booking.resourceId)].filter(Boolean).map(String));
     return eligible(projectId, row, 2).some(grant => (grant.scopeKind === 'project' && (projectDepartments.get(String(projectId))?.has(dept) || existing.has(String(resourceId)))) || (grant.scopeKind === 'departments' && list(grant.departmentIds).includes(dept)) || (grant.scopeKind === 'own' && (ownResources.has(String(resourceId)) || existing.has(String(resourceId)))));
   };
   return { departments, resources, ownResources, modelRows, grants, projects, projectDepartments, isOwned, rowDepartment, eligible, resourceAllowed,
@@ -137,6 +141,7 @@ function safeRow(row) {
 function safeAssignment(row) {
   const result = pick(row, ASSIGNMENT_FIELDS);
   for (const field of RESOURCE_LINKS) if (Array.isArray(row?.[field])) result[field] = row[field].filter(value => typeof value === 'string');
+  for (const field of ASSIGNMENT_NESTED) if (Array.isArray(row?.[field])) result[field] = clone(row[field]);
   return result;
 }
 function relations(value) {
@@ -252,15 +257,27 @@ export function projectStateView(state, user) {
   view.planningAssignments = list(state.planningAssignments).filter(row => p.projects.has(String(row.projectId)) && p.eligible(row.projectId, row).length).map(safeAssignment);
   for (const row of view.planningAssignments) {
     const dept = p.rowDepartment(row.projectId, row); if (dept) usedDepartments.add(dept);
-    for (const resource of RESOURCE_LINKS.flatMap(field => list(row[field]))) usedResources.add(String(resource));
+    for (const resource of RESOURCE_LINKS.flatMap(field => list(row[field])).concat(list(row.resourceBookings).map(booking => booking.resourceId))) usedResources.add(String(resource));
   }
   for (const [id, resource] of p.resources) if (p.grants.some(grant => rank[grant.role] >= 2 && p.projects.has(grant.projectId) && grant.scopeKind !== 'own' &&
     (grant.scopeKind === 'project' ? p.projectDepartments.get(grant.projectId)?.has(p.departments.canonical(resource.departmentId || resource.dept || resource.department)) : list(grant.departmentIds).includes(p.departments.canonical(resource.departmentId || resource.dept || resource.department))))) usedResources.add(id);
   view.resources = dataset([...usedResources].filter(id => p.resources.has(id)).map(id => {
     const source = p.resources.get(id), row = { ...pick(source, RESOURCE_FIELDS), id };
+    for (const field of RESOURCE_SCHEDULE_FIELDS) if (source[field] !== undefined) row[field] = clone(source[field]);
+    if (Array.isArray(source.skills)) row.skills = source.skills.filter(value => typeof value === 'string');
+    else if (typeof source.skills === 'string') row.skills = source.skills;
+    for (const field of ['maintenance', 'absences']) if (Array.isArray(source[field])) row[field] = source[field].map(block => ({ ...pick(block, ['date', 'startDate', 'endDate', 'startTime', 'endTime']), label: 'Niet beschikbaar' }));
     if (norm(source.email) === norm(user.email)) row.email = user.email;
     return row;
   }));
+  // Availability of a shared resource includes reservations outside the guest's
+  // project view, without disclosing the other project, notes or colleagues.
+  const visibleAssignments = new Set(view.planningAssignments.map(row => String(row.id)));
+  for (const assignment of list(state.planningAssignments)) {
+    if (visibleAssignments.has(String(assignment.id)) || assignment.status === 'geannuleerd' || !validDate(assignment.date) || !assignment.startTime || !assignment.endTime) continue;
+    const ids = new Set(RESOURCE_LINKS.flatMap(field => list(assignment[field])).concat(list(assignment.resourceBookings).map(booking => booking.resourceId)));
+    for (const id of ids) if (usedResources.has(String(id)) && ['employee', 'machine', 'equipment', 'workspace', 'vehicle'].includes(p.resources.get(String(id))?.type || 'employee') && (!p.resources.get(String(id))?.planningMode || p.resources.get(String(id)).planningMode === 'unique')) view.resourceAvailability.push({ resourceId: String(id), date: assignment.date, startTime: assignment.startTime, endTime: assignment.endTime, available: false, label: 'Bezet' });
+  }
   const master = list(state.settings?.tables?.departments).length ? state.settings.tables.departments : Object.entries(state.departments?.byId || {}).map(([id, row]) => ({ ...row, id }));
   const departments = master.filter(row => usedDepartments.has(p.departments.canonical(row.id || row.name))).map(row => ({ ...pick(row, DEPARTMENT_FIELDS), id: p.departments.canonical(row.id || row.name) }));
   view.departments = dataset(departments); view.settings.tables.departments = clone(departments); view.settings.tables.afdelingen = clone(departments);
@@ -290,6 +307,7 @@ function validateRecord(row, fields, extras = []) {
   if (!object(row) || Object.keys(row).some(key => !fields.includes(key) && !extras.includes(key))) deny('De planning bevat niet-toegestane velden.');
   for (const [field, value] of Object.entries(row)) {
     if (RESOURCE_LINKS.includes(field)) { if (!Array.isArray(value) || value.length > 500 || value.some(id => typeof id !== 'string' || id.length > 200)) deny('Ongeldige resourcekoppeling.'); continue; }
+    if (ASSIGNMENT_NESTED.includes(field) && extras.includes(field)) { if (!Array.isArray(value) || value.length > 500) deny('Ongeldige dagplanninggegevens.'); continue; }
     if (field === 'dailyHoursOverrides') { if (!object(value) || Object.entries(value).some(([date, hours]) => !validDate(date) || !Number.isFinite(hours) || hours < 0)) deny('Ongeldige daguren.'); continue; }
     if (!scalar(value) || (typeof value === 'string' && value.length > 10_000) || (typeof value === 'number' && !Number.isFinite(value))) deny('Ongeldige taakgegevens.');
     if (field === 'progress' && (typeof value !== 'number' || value < 0 || value > 100)) deny('Voortgang moet tussen 0 en 100 liggen.');
@@ -386,15 +404,16 @@ function mergeAssignments(source, before, incoming, p, resources) {
     if (equal(a, b)) continue;
     if (!a && original) deny();
     if (b) {
-      validateRecord(b, ASSIGNMENT_FIELDS, RESOURCE_LINKS);
+      validateRecord(b, ASSIGNMENT_FIELDS, [...RESOURCE_LINKS, ...ASSIGNMENT_NESTED]);
+      assertDayPlanningShape(b);
       if (!p.projects.has(String(b.projectId))) deny();
       if (a && a.projectId !== b.projectId) deny('Een taak kan niet naar een ander project worden verplaatst.');
       if (b.date && !validDate(b.date)) deny('Kies een geldige planningsdatum.');
-      if (RESOURCE_LINKS.flatMap(field => list(b[field])).some(id => !resources.has(String(id)))) deny('Resource valt buiten uw projectrechten.');
+      if (RESOURCE_LINKS.flatMap(field => list(b[field])).concat(list(b.resourceBookings).map(booking => booking.resourceId)).some(id => !resources.has(String(id)))) deny('Resource valt buiten uw projectrechten.');
     }
     const projectId = String(original?.projectId || b?.projectId || '');
     editable(p, projectId, original, b, changedKeys(a, b), !a || !b);
-    if (b && p.eligible(projectId, original || b, 2).length && RESOURCE_LINKS.flatMap(field => list(b[field])).some(resource => !p.resourceAllowed(projectId, original || b, resource))) deny('Deze resource valt buiten de afdelingen waarvoor u mag plannen.');
+    if (b && p.eligible(projectId, original || b, 2).length && RESOURCE_LINKS.flatMap(field => list(b[field])).concat(list(b.resourceBookings).map(booking => booking.resourceId)).some(resource => !p.resourceAllowed(projectId, original || b, resource))) deny('Deze resource valt buiten de afdelingen waarvoor u mag plannen.');
     for (const key of ['sourceAssignmentId', 'sourceDate', 'sourceDepartmentId', 'sourceTaskId', 'sourceProjectId', 'sourceHours']) if (!equal(a?.[key], b?.[key])) deny('Wijzigen van bronkoppelingen vereist de volledige bedrijfsplanning.');
     if (b) updates.set(id, patched(original, a, b)); else removed.add(id);
   }
@@ -431,51 +450,6 @@ function mergeLegacyTasks(source, before, incoming, projectId, p, resources) {
   return output;
 }
 
-// Reproduce the established store allocator for affected projects only. Other
-// project sources and historical unlinked totals must survive a scoped save.
-function calculateProjectSources(state, projectId) {
-  const groups = new Map(), model = state.ganttV2?.byProject?.[projectId] || {};
-  for (const row of list(model.rows)) {
-    if (summary(row) || row.milestone) continue;
-    const schedule = model.sched?.[row.id] || {}, start = String(schedule.start || '').slice(0, 10), end = String(schedule.end || '').slice(0, 10);
-    if (!validDate(start) || !validDate(end) || end < start) continue;
-    const count = Math.floor((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
-    if (count > 3660) deny('De planningsperiode is te lang.');
-    const days = [];
-    for (let offset = 0; offset < count; offset++) { const day = new Date(Date.parse(start) + offset * 86400000).toISOString().slice(0, 10); if (!globalThis.CWS_CapacityModel.globalNonWorking(state, day)) days.push(day); }
-    const dept = String(row.department || row.dept || row.afdeling || '(Geen)').trim() || '(Geen)';
-    const mode = ['manual', 'handmatig', 'manual-override', 'task-hours'].includes(norm(row.hoursMode || row.hoursSource || row.allocationMode)) ? 'manual' : 'auto';
-    if (!groups.has(dept)) groups.set(dept, []);
-    groups.get(dept).push({ row, start, end, days, mode, explicit: mode === 'manual' ? Math.max(0, number(row.manualHours ?? row.hours)) : 0,
-      weight: days.length ? (Number.isFinite(row.dailyHoursBaseWeight) && row.dailyHoursBaseWeight >= 0 ? row.dailyHoursBaseWeight : Math.max(1, Number(row.allocationWeight || row.weight || days.length) || days.length || 1)) : 0 });
-  }
-  const sources = {}, validation = [], project = state.projects?.byId?.[projectId] || {};
-  for (const [dept, tasks] of groups) {
-    const seen = new Set();
-    let total = list(state.projects?.deptHours).filter(row => String(row.projectId || row.project) === projectId && String(row.deptId || row.dept || row.department || '(Geen)').trim() === dept).reduce((sum, row) => { const key = String(row.id || row.rowId || `${projectId}|${dept}|${Math.max(0, number(row.hours))}`); if (seen.has(key)) return sum; seen.add(key); return sum + Math.max(0, number(row.hours)); }, 0);
-    if (total <= 0) total = Math.max(0, number(project.deptHours?.[dept]));
-    if (total <= 0) total = Math.max(0, number(project.requiredDeptHours?.[dept])); total = round(total);
-    const explicit = tasks.reduce((sum, task) => sum + (task.days.length && task.mode === 'manual' ? task.explicit : 0), 0);
-    const automatic = tasks.filter(task => task.days.length && task.mode !== 'manual');
-    const allWeight = tasks.reduce((sum, task) => sum + task.weight, 0) || tasks.length || 1, emptyWeight = automatic.reduce((sum, task) => sum + task.weight, 0) || automatic.length || 1;
-    for (const task of tasks) {
-      let hours = 0, allocationMode = 'none';
-      if (task.mode === 'manual') { hours = task.explicit; allocationMode = 'manual-override'; }
-      else if (total > 0 && automatic.length) { hours = Math.max(0, total - explicit) * task.weight / emptyWeight; allocationMode = 'project-dept-hours-auto'; }
-      else if (total > 0 && explicit <= 0) { hours = total * task.weight / allWeight; allocationMode = 'project-dept-hours-auto'; }
-      const baseTaskHours = task.days.length ? round(hours) : 0, perDay = task.days.length ? round(baseTaskHours / task.days.length) : 0;
-      const dayHours = Object.fromEntries(task.days.map(day => [day, perDay])), overrides = object(task.row.dailyHoursOverrides) ? task.row.dailyHoursOverrides : {};
-      for (const [day, value] of Object.entries(overrides)) if (validDate(day) && day >= task.start && day <= task.end && Number.isFinite(value) && value >= 0) dayHours[day] = value;
-      const taskHours = round(Object.values(dayHours).reduce((sum, value) => sum + value, 0));
-      for (const [day, amount] of Object.entries(dayHours)) if (amount || own(overrides, day)) {
-        ((sources[day] ||= {})[dept] ||= []).push({ projectId, taskId: task.row.id, rowId: task.row.id, taskName: task.row.name || task.row.id, phaseId: task.row.parent || '', resourceId: task.row.resourceId || '', start: task.start, end: task.end, dept, hours: amount, taskHours, baseTaskHours, dailyOverride: own(overrides, day), projectDeptHoursTotal: total, manualOverrideHours: task.mode === 'manual' ? task.explicit : 0, workdays: task.days.length, allocationMode, hoursSource: own(overrides, day) ? 'task-day-override' : task.mode === 'manual' ? 'manual-override' : 'project-dept-hours' });
-      }
-    }
-    const manual = tasks.reduce((sum, task) => sum + (task.mode === 'manual' ? task.explicit : 0), 0);
-    validation.push({ projectId, dept, projectDeptHours: total, manualOverrideHours: manual, hasManualOverride: manual > 0 });
-  }
-  return { sources, validation };
-}
 function refreshChangedProjects(state, changed) {
   if (!changed.size) return;
   state.gantt ||= { hoursByDay: {}, sourcesByDay: {} };
@@ -489,7 +463,7 @@ function refreshChangedProjects(state, changed) {
     if (retained.length) sources[day][dept] = retained; else delete sources[day][dept];
   }
   for (const id of changed) {
-    const computed = calculateProjectSources(state, id); validation.push(...computed.validation);
+    const computed = calculateProjectSources(state, id, { onInvalid: deny }); validation.push(...computed.validation);
     for (const [day, byDept] of Object.entries(computed.sources)) for (const [dept, rows] of Object.entries(byDept)) {
       ((sources[day] ||= {})[dept] ||= []).push(...rows);
       (hours[day] ||= {})[dept] = round(number(hours[day]?.[dept]) + rows.reduce((sum, row) => sum + number(row.hours), 0));
@@ -576,7 +550,10 @@ function authorizeDepartmentAndProjectGrant(current, incoming, user) {
 
 export function authorizeProjectState(current, incoming, user) {
   if (!isProjectScoped(user)) {
-    if (!canWriteProjectState(user) || ['admin', 'planner'].includes(norm(user?.role))) return incoming;
+    if (!canWriteProjectState(user) || ['admin', 'planner'].includes(norm(user?.role))) {
+      if (['admin', 'planner'].includes(norm(user?.role))) assertDayPlanningChanges(current, incoming);
+      return incoming;
+    }
     if (norm(user?.role) === 'afdelingsplanner') {
       try { return authorizeDepartmentState(current, incoming, user); }
       catch (error) { if (error?.code !== 'DEPARTMENT_SCOPE_FORBIDDEN') throw error; }
@@ -624,5 +601,6 @@ export function authorizeProjectState(current, incoming, user) {
   }
   if (incoming.planningAssignments !== undefined) result.planningAssignments = mergeAssignments(current.planningAssignments, before.planningAssignments, incoming.planningAssignments, p, resources);
   refreshChangedProjects(result, changed);
+  assertDayPlanningChanges(current, result);
   return result;
 }

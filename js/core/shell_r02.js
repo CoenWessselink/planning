@@ -3,7 +3,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
 const CWS_Shell = (() => {
   const subtitles = {
     projecten:CWSL.t("Projectgegevens en uren per afdeling"), gantt:CWSL.t("Taken, fasen, afhankelijkheden en voortgang"),
-    capaciteit:CWSL.t("Projectbudget, benodigde uren en verschil"), afdelingsplanning:CWSL.t("Maand, week en dag per afdeling en resource"),
+    capaciteit:CWSL.t("Projectbudget, benodigde uren en verschil"), "capaciteit-dagplanning":CWSL.t("Werk, mensen en middelen"), afdelingsplanning:CWSL.t("Maand, week en dag per afdeling en resource"),
     dashboard:CWSL.t("Planning, voortgang en aandachtspunten"), werkvoorraad:CWSL.t("Werk dat nog moet worden gepland"),
     resources:CWSL.t("Medewerkers, materieel en beschikbaarheid"), conflicten:CWSL.t("Aandachtspunten in de actuele planning"),
     mijnwerk:CWSL.t("Uw eigen dag- en weekplanning"), rollenrechten:CWSL.t("Gebruikers en toegangsrechten"),
@@ -117,9 +117,9 @@ const CWS_Shell = (() => {
     UI.openModal({title:CWSL.t("Hulp bij CWS Planning"),subtitle:CWSL.t("Bediening en sneltoetsen"),contentEl:body,actions:[{label:CWSL.t("Sluiten"),onClick:({close})=>close()}]});
   }
   function setActive(app) {
-    const module=String(app||"").startsWith("afdelingsplanning-")?"afdelingsplanning":app;
+    const module=app==="capaciteit-dagplanning"?"capaciteit":String(app||"").startsWith("afdelingsplanning-")?"afdelingsplanning":app;
     document.querySelectorAll("[data-top-app]").forEach(button=>{const active=button.dataset.topApp===module;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");});
-    $("moduleSubtitle").textContent=subtitles[module]||CWSL.t("Alle functies van CWS Planning");
+    $("moduleSubtitle").textContent=subtitles[app]||subtitles[module]||CWSL.t("Alle functies van CWS Planning");
   }
   function bindLogout() {
     const button=$("logoutButton");

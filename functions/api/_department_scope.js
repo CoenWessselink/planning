@@ -1,6 +1,6 @@
 /* Server-only policy for the narrowly scoped department planner role.
    Grants come from app_user_departments, never from incoming user/settings state. */
-import { httpError } from './_validation.js';
+import { httpError, assertDayPlanningShape, assertDayPlanningChanges } from './_validation.js';
 
 const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
 const equal=(a,b)=>{
@@ -10,7 +10,7 @@ const equal=(a,b)=>{
 };
 const norm=value=>String(value || '').trim().toLowerCase();
 const deny=(message='Deze wijziging valt buiten uw toegewezen afdeling.')=>{throw httpError(message,403,'DEPARTMENT_SCOPE_FORBIDDEN');};
-const time=value=>{if(!/^\d{2}:\d{2}$/.test(String(value||'')))return null;const [h,m]=value.split(':').map(Number);return h<24&&m<60?h*60+m:null;};
+const time=value=>{if(!/^\d{2}:\d{2}$/.test(String(value||'')))return null;const [h,m]=value.split(':').map(Number);return h<24&&m<60?h*60+m:h===24&&m===0?1440:null;};
 const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||''))&&Number.isFinite(Date.parse(`${value}T00:00:00Z`))&&new Date(`${value}T00:00:00Z`).toISOString().slice(0,10)===value;
 export function departmentIndex(state){
   const rows=Array.isArray(state.settings?.tables?.departments)?state.settings.tables.departments:Object.entries(state.departments?.byId||{}).map(([id,row])=>({id,...row}));
@@ -41,13 +41,15 @@ export function authorizeDepartmentState(current,incoming,user){
   const permitted=dept=>scope.has(index.canonical(dept));
   const resources=new Map();
   for(const [id,row] of Object.entries(current.resources?.byId||{}))resources.set(String(id),{id,...row});
-  for(const table of ['employees','equipment','tools'])for(const row of current.settings?.tables?.[table]||[]){const id=String(row?.id||row?.email||row?.name||'');if(id&&!resources.has(id))resources.set(id,row);}
-  const resourceAllowed=id=>{const row=resources.get(String(id));return row&&row.active!==false&&permitted(row.dept || row.department);};
+  for(const table of ['employees','equipment','tools'])for(const row of current.settings?.tables?.[table]||[]){const id=String(row?.id||row?.email||row?.name||'');if(id&&table==='employees')resources.set(id,{...resources.get(id),...row,id,type:'employee',departmentId:row.dept??row.departmentId??row.department});else if(id&&!resources.has(id))resources.set(id,row);}
+  const resourceAllowed=id=>{const row=resources.get(String(id));return row&&row.active!==false&&permitted(row.type==='employee'&&Object.hasOwn(row,'dept')?row.dept:row.departmentId || row.dept || row.department);};
   const checkResources=row=>{
     for(const field of ['employeeIds','teamIds','equipmentIds','toolIds','vehicleIds','workspaceIds']){
       if(row[field]!==undefined&&!Array.isArray(row[field]))deny('Ongeldige resourcekoppeling.');
       for(const id of row[field]||[])if(!resourceAllowed(id))deny('Een gekoppelde resource behoort niet tot uw afdeling.');
     }
+    if(row.resourceBookings!==undefined&&!Array.isArray(row.resourceBookings))deny('Ongeldige middelreservering.');
+    for(const booking of row.resourceBookings||[])if(!resourceAllowed(booking?.resourceId))deny('Een gekoppeld middel behoort niet tot uw afdeling.');
   };
   const checkAssignment=row=>{
     if(!row)return;
@@ -56,6 +58,7 @@ export function authorizeDepartmentState(current,incoming,user){
     if(!validDate(row.date)||!Number.isFinite(Number(row.hours))||Number(row.hours)<0)deny('Ongeldige planningsdatum of uren.');
     if(row.startTime && time(row.startTime)===null)deny('Ongeldige begintijd.');
     if(row.endTime && (time(row.endTime)===null || !row.startTime || time(row.endTime)<=time(row.startTime)))deny('Ongeldige eindtijd.');
+    assertDayPlanningShape(row);
     checkResources(row);
   };
   const checkOrigin=(row,old)=>{
@@ -124,5 +127,6 @@ export function authorizeDepartmentState(current,incoming,user){
   const safe=clone(incoming);
   for(const key of ['ui','user','meta','auditLog','tenantState']){if(Object.hasOwn(current,key))safe[key]=clone(current[key]);else delete safe[key];}
   if(safe.globalState){if(current.globalState?.auditLog)safe.globalState.auditLog=clone(current.globalState.auditLog);else delete safe.globalState.auditLog;}
+  assertDayPlanningChanges(current,safe);
   return safe;
 }

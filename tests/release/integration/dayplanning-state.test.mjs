@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_STATE_JSON } from '../../../functions/api/_shared.js';
+import { onRequestGet as identity } from '../../../functions/api/identity.js';
+import { onRequestGet as getState, onRequestPut as putState } from '../../../functions/api/state.js';
+import { onRequestPut as putUser } from '../../../functions/api/users.js';
+import { authorizeProjectState, projectStateView } from '../../../functions/api/_project_scope.js';
+import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
+import { makeContext, makeRequest, jsonBody } from '../helpers/context.mjs';
+import { browserStoreHarness } from '../helpers/browser-store-vm.mjs';
+const M = globalThis.CWS_DayPlanningModel, copy = value => structuredClone(value);
+const EMPLOYEE = 'day-department@example.test';
+const workIntervals = [{ start: '07:00', end: '12:00' }, { start: '12:30', end: '15:30' }];
+function fixture() {
+  const st = JSON.parse(DEFAULT_STATE_JSON);
+  st.settings.tables.departments = [{ id: 'D1', name: 'Production', active: true }, { id: 'D2', name: 'Assembly', active: true }];
+  st.settings.tables.employees = [];
+  st.departments = { order: ['D1', 'D2'], byId: Object.fromEntries(st.settings.tables.departments.map(row => [row.id, copy(row)])) };
+  st.projects = { order: ['P1', 'P2'], byId: { P1: { id: 'P1', name: 'Shared project' }, P2: { id: 'P2', name: 'PRIVATE PROJECT' } }, deptHours: [] };
+  const res = [{ id: 'Jan', type: 'employee', dept: 'D1', daily: 8 }, { id: 'Piet', type: 'employee', dept: 'D1', daily: 8 }, { id: 'Foreign', type: 'machine', dept: 'D2' }, { id: 'LB1', type: 'machine', dept: 'D1' }, { id: 'LB2', type: 'machine', dept: 'D1', maintenance: [{ date: '2026-12-07', startTime: '10:00', endTime: '12:00', label: 'PRIVATE REPAIR COMMENT' }] }, { id: 'Pool', type: 'tool', dept: 'D1', planningMode: 'pool', quantity: 6 }].map(row => ({ name: row.id, planningMode: 'unique', quantity: 1, workIntervals: copy(workIntervals), ...row }));
+  st.resources = { order: res.map(row => row.id), byId: Object.fromEntries(res.map(row => [row.id, row])) };
+  st.ganttV2.byProject = { P1: { rows: [{ id: 'T1', name: 'Weld', type: 'task', department: 'D1', hours: 6, manualHours: 6, hoursMode: 'manual' }], sched: { T1: { start: '2026-12-07', end: '2026-12-08' } } } };
+  st.gantt.sourcesByDay = { '2026-12-07': { D1: [{ projectId: 'P1', taskId: 'T1', taskName: 'Weld', hours: 6 }] } };
+  st.planningAssignments = [M.normalize({ id: 'A1', dayPlanningVersion: 1, projectId: 'P1', ganttTaskId: 'T1', title: 'Weld', departmentId: 'D1', date: '2026-12-07', startTime: '09:00', endTime: '12:00', hours: 6, requiredPeople: 2, employeeIds: ['Jan'], resourceBookings: [{ resourceId: 'LB1', quantity: 1 }], requirements: [{ id: 'Drawing', type: 'drawing', label: 'Drawing revision A', status: 'ready' }], source: 'manual', sourceAssignmentId: 'gantt_2026-12-07_D1_P1_T1', sourceDate: '2026-12-07', sourceDepartmentId: 'D1', sourceProjectId: 'P1', sourceTaskId: 'T1', sourceHours: 6, hoursSource: 'gantt-override' }), M.normalize({ id: 'A2', dayPlanningVersion: 1, projectId: 'P2', departmentId: 'D1', date: '2026-12-07', startTime: '13:00', endTime: '14:00', title: 'PRIVATE ASSIGNMENT', hours: 1, requiredPeople: 1, employeeIds: ['Jan'], resourceBookings: [{ resourceId: 'LB1', quantity: 1 }], hoursSource: 'manual-assignment' })];
+  return st;
+}
+const request = (db, path, options = {}) => makeContext(db, makeRequest('http://127.0.0.1' + path, options));
+const save = (db, state, version, email) => putState(request(db, '/api/state', { method: 'PUT', ...(email ? { email } : {}), body: { state, baseVersion: version } }));
+const read = db => getState(request(db, '/api/state?payload=raw-state')).then(jsonBody);
+async function setup(t) { const db = createMigratedDb(); t.after(() => db.close()); await identity(request(db, '/api/identity')); const response = await save(db, fixture(), 1); assert.equal(response.status, 200, await response.clone().text()); return { db, state: await read(db), version: 2 }; }
+
+test('real state API persists day packages and quantity resources; reload preserves release and actuals', async t => {
+  const { db, state, version } = await setup(t), next = copy(state);
+  Object.assign(next.planningAssignments[0], { employeeIds: ['Jan', 'Piet'], releaseStatus: 'released', actualHours: 2, remainingHours: 4 });
+  const response = await save(db, next, version); assert.equal(response.status, 200, await response.clone().text());
+  const stored = await read(db), row = stored.planningAssignments[0]; assert.equal(row.requiredPeople, 2); assert.equal(row.releaseStatus, 'released'); assert.equal(row.actualHours, 2); assert.equal(row.remainingHours, 4); assert.deepEqual(row.resourceBookings, [{ resourceId: 'LB1', quantity: 1 }]); assert.equal(stored.resources.byId.Pool.quantity, 6);
+  assert.equal(M.list(stored).reduce((sum, item) => sum + item.hours, 0), 7);
+});
+test('server rejects hidden overlapping reservations, maintenance and incomplete release atomically', async t => {
+  const { db, state, version } = await setup(t);
+  const changes = [next => { next.planningAssignments[0].startTime = '11:00'; next.planningAssignments[0].endTime = '14:00'; }, next => { next.planningAssignments[0].resourceBookings = [{ resourceId: 'LB2', quantity: 1 }]; }, next => { next.planningAssignments[0].releaseStatus = 'released'; }];
+  for (const change of changes) { const next = copy(state); change(next); const response = await save(db, next, version); assert.equal(response.status, 409, await response.clone().text()); assert.equal((await jsonBody(response)).code, 'DAY_PLANNING_CONFLICT'); }
+  assert.deepEqual(await read(db), state);
+});
+test('invalid resource quantities and embedded requirements fail before persistence', async t => {
+  const { db, state, version } = await setup(t);
+  for (const mutate of [s => s.planningAssignments[0].resourceBookings[0].quantity = -1, s => s.planningAssignments[0].resourceBookings.push(copy(s.planningAssignments[0].resourceBookings[0])), s => s.planningAssignments[0].requirements[0].url = 'javascript:alert(1)', s => s.resources.byId.Pool.quantity = -3]) {
+    const next = copy(state); mutate(next); const response = await save(db, next, version); assert.equal(response.status, 400, await response.clone().text());
+  }
+  assert.deepEqual(await read(db), state);
+});
+test('department scope checks new resourceBookings as strictly as legacy resource links', async t => {
+  const { db, state, version } = await setup(t);
+  const provision = await putUser(request(db, '/api/users', { method: 'PUT', body: { email: EMPLOYEE, displayName: 'Department planner', role: 'afdelingsplanner', departmentIds: ['D1'] } })); assert.equal(provision.status, 200);
+  const next = copy(state); next.planningAssignments[0].resourceBookings = [{ resourceId: 'Foreign', quantity: 1 }];
+  const denied = await save(db, next, version, EMPLOYEE); assert.equal(denied.status, 403, await denied.clone().text());
+  const allowed = copy(state); allowed.planningAssignments[0].employeeIds.push('Piet');
+  const response = await save(db, allowed, version, EMPLOYEE); assert.equal(response.status, 200, await response.clone().text());
+  assert.deepEqual((await read(db)).planningAssignments[0].employeeIds, ['Jan', 'Piet']);
+});
+test('locked canonical package cannot be moved, deleted, or have its source rewritten through API', async t => {
+  const { db, state, version } = await setup(t), locked = copy(state); locked.planningAssignments[0].locked = true;
+  assert.equal((await save(db, locked, version)).status, 200);
+  for (const change of [s => s.planningAssignments[0].date = '2026-12-08', s => s.planningAssignments.splice(0, 1), s => s.planningAssignments[0].sourceHours = 2]) { const next = copy(locked); change(next); const response = await save(db, next, 3); assert.equal(response.status, 409, await response.clone().text()); }
+});
+test('server preserves project and source activity identity of unlocked existing work', async t => {
+  const { db, state, version } = await setup(t);
+  for (const change of [s => s.planningAssignments[0].projectId = 'P2', s => s.planningAssignments[0].ganttTaskId = 'OtherActivity']) {
+    const next = copy(state); change(next); const response = await save(db, next, version);
+    assert.equal(response.status, 409, await response.clone().text());
+    assert.equal((await jsonBody(response)).code, 'DAY_PLANNING_SOURCE_CHANGED');
+  }
+  assert.deepEqual(await read(db), state);
+});
+test('real Gantt store reconciliation persists a coherent source move and rejects forged or stale provenance', async t => {
+  const initial = fixture(); initial.ganttV2.byProject.P1.sched.T1.end = '2026-12-07';
+  Object.assign(initial.planningAssignments[0], { actualHours: 2, remainingHours: 4 });
+  initial.planningAssignments = initial.planningAssignments.map(row => M.materialize(initial, row));
+  const { CWS } = await browserStoreHarness(initial), plain = value => JSON.parse(JSON.stringify(value));
+  const db = createMigratedDb(); t.after(() => db.close()); await identity(request(db, '/api/identity'));
+  const before = plain(CWS.getState()); let response = await save(db, before, 1);
+  assert.equal(response.status, 200, await response.clone().text());
+  const model = CWS.gantt.getProjectGantt('P1'); model.sched.T1 = { start: '2026-12-08', end: '2026-12-08', workdays: 1, explicitRange: true };
+  const result = CWS.gantt.saveProjectGantt('P1', model, { action: 'gantt_task_moved', rowId: 'T1' });
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  const moved = plain(CWS.getState()), original = before.planningAssignments[0], item = moved.planningAssignments[0];
+  assert.equal(item.sourceDate, '2026-12-08'); assert.equal(item.sourceHours, 6);
+  assert.equal(item.sourceAssignmentId, 'gantt_2026-12-08_D1_P1_T1');
+  for (const field of [...M.PLAN_FIELDS, 'actualHours', 'remainingHours', 'requirements', 'releaseStatus']) assert.deepEqual(item[field], original[field], `source move preserves execution ${field}`);
+  for (const tamper of [
+    state => { state.planningAssignments[0].sourceDate = '2026-12-09'; state.planningAssignments[0].sourceAssignmentId = 'gantt_2026-12-09_D1_P1_T1'; },
+    state => { state.planningAssignments[0].sourceHours = 999; state.gantt.sourcesByDay['2026-12-08'].D1[0].hours = 999; },
+    state => { for (const field of M.ORIGIN_FIELDS) state.planningAssignments[0][field] = original[field]; }
+  ]) {
+    const invalid = copy(moved); tamper(invalid); response = await save(db, invalid, 2);
+    assert.equal(response.status, 409, await response.clone().text()); assert.equal((await jsonBody(response)).code, 'DAY_PLANNING_SOURCE_CHANGED');
+  }
+  assert.equal((await read(db)).planningAssignments[0].sourceDate, '2026-12-07');
+  response = await save(db, moved, 2); assert.equal(response.status, 200, await response.clone().text());
+  let stored = await read(db); assert.deepEqual(stored.planningAssignments[0], item);
+  assert.equal(M.list(stored).reduce((sum, row) => sum + row.hours, 0), 7);
+  assert.equal(CWS.gantt.dailyFacts(stored).reduce((sum, row) => sum + row.hours, 0), 7);
+  const changedDepartment = CWS.gantt.getProjectGantt('P1'); changedDepartment.rows.find(row => row.id === 'T1').department = 'D2';
+  assert.equal(CWS.gantt.saveProjectGantt('P1', changedDepartment).ok, true);
+  response = await save(db, plain(CWS.getState()), 3); assert.equal(response.status, 200, await response.clone().text());
+  stored = await read(db); assert.equal(stored.planningAssignments[0].sourceDepartmentId, 'D2'); assert.equal(stored.planningAssignments[0].departmentId, 'D1');
+  const resized = CWS.gantt.getProjectGantt('P1'); resized.sched.T1.end = '2026-12-09'; resized.sched.T1.workdays = 2;
+  assert.equal(CWS.gantt.saveProjectGantt('P1', resized, { action: 'gantt_task_resized' }).ok, true);
+  response = await save(db, plain(CWS.getState()), 4); assert.equal(response.status, 200, await response.clone().text());
+  stored = await read(db); assert.equal(stored.planningAssignments[0].sourceHours, 3); assert.equal(stored.planningAssignments[0].hours, 6);
+  assert.equal(M.list(stored).reduce((sum, row) => sum + row.hours, 0), 10);
+  assert.equal(CWS.gantt.dailyFacts(stored).reduce((sum, row) => sum + row.hours, 0), 10);
+});
+test('server scopes honor a native employee department edit over a stale department alias', async t => {
+  const { db, state, version } = await setup(t), updated = copy(state);
+  updated.settings.tables.employees = [{ id: 'Piet', name: 'Piet', dept: 'D2', departmentId: 'D1', active: true }];
+  assert.equal((await save(db, updated, version)).status, 200);
+  const provision = await putUser(request(db, '/api/users', { method: 'PUT', body: { email: EMPLOYEE, displayName: 'Department planner', role: 'afdelingsplanner', departmentIds: ['D1'] } })); assert.equal(provision.status, 200);
+  const next = copy(updated); next.planningAssignments[0].employeeIds.push('Piet');
+  assert.equal((await save(db, next, 3, EMPLOYEE)).status, 403);
+  const user = { email: 'guest@example.test', role: 'viewer', accessScope: 'projects', projectGrants: [{ projectId: 'P1', role: 'planner', scopeKind: 'project', departmentIds: [], active: true }] };
+  assert.equal(projectStateView(updated, user).resources.byId.Piet, undefined);
+});
+test('project guest gets day details and safe availability but cannot reserve foreign resources', () => {
+  const state = fixture(), user = { email: 'guest@example.test', role: 'viewer', accessScope: 'projects', projectGrants: [{ projectId: 'P1', role: 'planner', scopeKind: 'project', departmentIds: [], active: true }] }, view = projectStateView(state, user);
+  assert.equal(view.planningAssignments.length, 1); assert.equal(view.planningAssignments[0].requiredPeople, 2); assert.equal(view.planningAssignments[0].resourceBookings[0].resourceId, 'LB1'); assert.equal(view.resources.byId.Pool.quantity, 6);
+  assert.ok(view.resourceAvailability.some(row => row.resourceId === 'Jan' && row.startTime === '13:00' && row.endTime === '14:00'));
+  assert.ok(!JSON.stringify(view).includes('PRIVATE')); assert.ok(!view.resources.byId.Foreign);
+  const next = copy(view); next.planningAssignments[0].employeeIds.push('Piet'); const merged = authorizeProjectState(state, next, user); assert.deepEqual(merged.planningAssignments[0].employeeIds, ['Jan', 'Piet']); assert.equal(merged.planningAssignments[1].title, 'PRIVATE ASSIGNMENT');
+  const attack = copy(view); attack.planningAssignments[0].resourceBookings = [{ resourceId: 'Foreign', quantity: 1 }]; assert.throws(() => authorizeProjectState(state, attack, user), error => error.code === 'PROJECT_SCOPE_FORBIDDEN');
+});

@@ -1,0 +1,286 @@
+/* Day planning editors. All writes use the shared store and its tenant/CAS/undo path. */
+(() => {
+  'use strict';
+  const L=window.CWSLocale||{t:s=>s,locale:()=> 'nl-NL'},t=(s,v)=>L.t(s,v);
+  const C=()=>window.CWS||window.parent?.CWS, M=()=>window.CWS_DayPlanningModel, B=()=>window.CWS_DayPlanningBoard;
+  const state=()=>C().getState(), clone=v=>JSON.parse(JSON.stringify(v)), $=(q,r=document)=>r.querySelector(q), $$=(q,r=document)=>[...r.querySelectorAll(q)];
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmt=n=>Number(n||0).toLocaleString(L.locale(),{maximumFractionDigits:2});
+  const uid=prefix=>`${prefix}_${crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)}`;
+  const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+  const departments=()=>C().departments?.list?.(state())||[];
+  const deptLabel=id=>C().departments?.label?.(id,state())||id||t('Zonder afdeling');
+  const projectLabel=id=>{const p=state().projects?.byId?.[id]||{};return [p.nr,p.name||id].filter(Boolean).join(' · ');};
+  const types={machine:'Machine',equipment:'Materieel',tool:'Gereedschap',vehicle:'Voertuig',workspace:'Werkplek',space:'Ruimte',material:'Materiaal',consumable:'Verbruiksmiddel',document:'Document',service:'Dienst',external:'Extern',employee:'Medewerker',team:'Ploeg'};
+  const typeLabel=r=>r.customType||types[r.type]&&t(types[r.type])||r.type||t('Middel');
+  const modeLabel=mode=>t(({unique:'Uniek middel',pool:'Aantal per tijdvak',consumable:'Voorraad / verbruik',requirement:'Voorwaarde / document'})[mode]||'Uniek middel');
+  const deliveryLabel=status=>t(({not_requested:'Alleen deel-link',not_configured:'Maildienst niet beschikbaar',sent:'Uitnodiging verstuurd.',failed:'E-mailverzending niet bevestigd',sending:'E-mailverzending nog onzeker'})[status]||'E-mailverzending niet bevestigd');
+  const field=(label,content,wide=false)=>`<label class="dp-field${wide?' dp-field-wide':''}"><span>${esc(t(label))}</span>${content}</label>`;
+  const input=(name,value='',type='text',extra='')=>`<input name="${esc(name)}" type="${type}" value="${esc(value)}" ${extra}>`;
+  const options=(rows,value)=>rows.map(r=>{const v=Array.isArray(r)?r[0]:r,txt=Array.isArray(r)?r[1]:r;return `<option value="${esc(v)}"${String(v)===String(value)?' selected':''}>${esc(txt)}</option>`;}).join('');
+  const select=(name,rows,value='',extra='')=>`<select name="${esc(name)}" ${extra}>${options(rows,value)}</select>`;
+  const canEdit=dept=>window.CWS_InteractivePlanning?.canEditDepartment?.(dept,state())||false;
+  const canManage=()=>['admin','planner'].includes(C().getCurrentUser?.()?.role)&&!!(C().hasPermission?.('edit_planning')||C().hasPermission?.('admin_settings'));
+  const toast=message=>window.UI?.toast?.(message);
+  function dialog(title,body,{testid='dp-dialog',wide=true}={}){
+    const previous=document.activeElement,el=document.createElement('dialog');
+    el.className='dp-dialog'+(wide?' dp-dialog-wide':'');el.dataset.testid=testid;
+    const heading=uid('dp-dialog-title');el.setAttribute('aria-labelledby',heading);
+    el.innerHTML=`<header class="dp-dialog-head"><h2 id="${heading}">${esc(t(title))}</h2><button type="button" class="dp-dialog-close" aria-label="${esc(t('Venster sluiten'))}">×</button></header><div class="dp-dialog-content">${body}</div><div class="dp-dialog-errors" data-testid="dp-dialog-errors" role="alert" hidden></div><footer class="dp-dialog-foot"></footer>`;
+    document.body.append(el);el.showModal();
+    const close=()=>{el.close();el.remove();previous?.isConnected&&previous.focus({preventScroll:true});};
+    $('.dp-dialog-close',el).onclick=close;el.addEventListener('cancel',e=>{e.preventDefault();close();});
+    const error=value=>{const box=$('.dp-dialog-errors',el);box.textContent=Array.isArray(value)?value.map(x=>typeof x==='string'?x:x.message).join('\n'):String(value||'');box.hidden=!value||Array.isArray(value)&&!value.length;};
+    const action=(label,run,{primary=false,testid='',disabled=false}={})=>{const b=document.createElement('button');b.type='button';b.textContent=t(label);b.className=primary?'dp-button dp-primary':'dp-button';b.disabled=disabled;if(testid)b.dataset.testid=testid;$('.dp-dialog-foot',el).append(b);b.onclick=async()=>{error('');b.disabled=true;try{await run({close,el,error});}catch(e){error(e.message||e);}finally{if(b.isConnected)b.disabled=disabled;}};return b;};
+    let drag=null;const header=$('.dp-dialog-head',el);
+    header.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button'))return;const r=el.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};header.setPointerCapture(e.pointerId);e.preventDefault();});
+    header.addEventListener('pointermove',e=>{if(!drag)return;const x=Math.max(0,Math.min(innerWidth-el.offsetWidth,drag.left+e.clientX-drag.x)),y=Math.max(0,Math.min(innerHeight-48,drag.top+e.clientY-drag.y));Object.assign(el.style,{margin:'0',left:`${x}px`,top:`${y}px`});});
+    const finish=()=>{drag=null;};header.addEventListener('pointerup',finish);header.addEventListener('pointercancel',finish);
+    return{el,close,error,action};
+  }
+  async function persist(reason){
+    const saved=await C().persistNow?.(reason);
+    if(saved===false||saved?.ok===false||C().hasPendingChanges?.())throw new Error(C().storageStatus?.lastError||t('De wijziging is lokaal bewaard, maar nog niet centraal bevestigd. Probeer opnieuw op te slaan.'));
+  }
+  function validateMasterChange(update){
+    const candidate=clone(state());update(candidate);
+    const fields=['dayPlanningVersion','requiredPeople','resourceBookings','requirements','actualHours','remainingHours','releaseStatus'];
+    const items=(candidate.planningAssignments||[]).filter(row=>fields.some(key=>Object.hasOwn(row,key)));
+    if(!items.length)return;
+    const check=M().validate(candidate,items,{replacingIds:items.map(row=>row.id)});
+    if(!check.ok)throw new Error([...new Set(check.errors.map(e=>t(e.message)))].join('\n'));
+  }
+  async function saveItems(items,{reason='dayplanning_assignment_updated',removeIds=[]}={}){
+    for(const a of items)if(!canEdit(a.departmentId))throw new Error(t('Je hebt geen bewerkrechten voor deze afdeling.'));
+    const existing=M().list(state());for(const id of removeIds){const a=existing.find(x=>x.id===id);if(!a||!canEdit(a.departmentId))throw new Error(t('Je hebt geen bewerkrechten voor deze afdeling.'));}
+    const result=C().mutate(reason,{assignmentIds:items.map(x=>x.id),removeIds},draft=>{const applied=M().applyToDraft(draft,items,{replacingIds:items.map(x=>x.id),removeIds});if(!applied.ok)throw new Error(applied.errors.map(e=>e.message).join('\n'));return draft;});
+    if(result?.ok===false)throw new Error(result.errors?.join('\n')||t('Opslaan is niet gelukt.'));
+    await persist(reason);B()?.refresh?.();return result;
+  }
+  const getAssignment=id=>M().list(state()).find(a=>String(a.id)===String(id));
+  function resolveAssignment(value={}){
+    if(typeof value==='string')value={assignmentId:value};
+    const st=state(),ctx=B()?.getState?.()||{},existing=value.assignmentId?getAssignment(value.assignmentId):value.id?getAssignment(value.id):null;
+    let item=existing?clone(existing):clone(value);
+    const source=value.sourceAssignmentId||value.sourceId;
+    if(!existing&&source){const row=getAssignment(source);if(row)item=clone(row);}
+    if(!existing&&!source&&value.projectId&&(value.ganttTaskId||value.taskId)){
+      const sourceItem=M().list(st).find(a=>a.projectId===value.projectId&&String(a.ganttTaskId)===String(value.ganttTaskId||value.taskId)&&a.date===(value.date||ctx.date));
+      if(sourceItem)item=clone(sourceItem);
+    }
+    if(value.date)item.date=value.date;if(value.startTime||value.start)item.startTime=value.startTime||value.start;if(value.endTime||value.end)item.endTime=value.endTime||value.end;
+    const start=item.startTime||value.startTime||value.start||'08:00';
+    item={...item,id:item.id||uid('work'),dayPlanningVersion:1,projectId:item.projectId||ctx.projectId||'',ganttTaskId:item.ganttTaskId||value.taskId||'',departmentId:item.departmentId||ctx.departmentId||'',date:item.date||ctx.date||today(),startTime:start,endTime:item.endTime||value.endTime||value.end||M().timeString(Math.min(1440,(M().timeMinutes(start)||480)+60)),requiredPeople:item.requiredPeople??Math.max(1,item.employeeIds?.length||0),employeeIds:item.employeeIds||[],resourceBookings:item.resourceBookings||[],requirements:item.requirements||[],releaseStatus:item.releaseStatus||'concept'};
+    if(value.resourceId){const resource=M().resources(st).find(r=>r.id===value.resourceId);if(resource?.type==='employee')item.employeeIds=[...new Set([...item.employeeIds,value.resourceId])];else if(resource&&!item.resourceBookings.some(r=>r.resourceId===resource.id))item.resourceBookings.push({resourceId:resource.id,quantity:1});}
+    return item;
+  }
+  function openAssignment(value={}){
+    let original=resolveAssignment(value),sourceRef=clone(original);
+    const st=state(),sources=M().sourceTasks(st),projects=Object.entries(st.projects?.byId||{}).map(([id,p])=>({id,...p}));
+    const resourceRows=M().resources(st),employeeSet=new Set(original.employeeIds||[]),bookingMap=new Map((M().normalize(original).resourceBookings||[]).map(b=>[b.resourceId,Number(b.quantity)||1]));
+    const readonly=!!original.locked||!canEdit(original.departmentId)&&!!original.departmentId;
+    const projectRows=[['',t('Kies een project')],...projects.map(p=>[p.id,[p.nr,p.name||p.id].filter(Boolean).join(' · ')])];
+    const deptRows=[['',t('Kies een afdeling')],...departments().map(d=>[d.id,d.name||d.id])];
+    const body=`<form class="dp-assignment-form" novalidate><div class="dp-dialog-intro">${esc(t('Plan het werk en koppel mensen, middelen en benodigdheden aan hetzelfde tijdvak.'))}</div><div class="dp-form-grid">
+      ${field('Project',select('projectId',projectRows,original.projectId,readonly?'disabled':''))}
+      ${field('Activiteit',select('ganttTaskId',[],original.ganttTaskId,readonly?'disabled':''))}
+      ${field('Werk',input('title',original.title||'', 'text',`maxlength="240" required ${readonly?'readonly':''}`))}
+      ${field('Afdeling',select('departmentId',deptRows,original.departmentId,readonly?'disabled':''))}
+      ${field('Datum',input('date',original.date,'date',`required ${readonly?'readonly':''}`))}
+      <div class="dp-form-inline">${field('Van',input('startTime',original.startTime,'time',`step="900" required ${readonly?'readonly':''}`))}${field('Tot',input('endTime',original.endTime,'time',`step="900" required ${readonly?'readonly':''}`))}</div>
+      ${field('Benodigde mensen',input('requiredPeople',original.requiredPeople,'number',`min="0" max="1000" step="1" ${readonly?'readonly':''}`))}
+      ${field('Benodigde mensuren',input('hours',original.hours??Math.max(0,(M().timeMinutes(original.endTime)-M().timeMinutes(original.startTime))/60*original.requiredPeople),'number',`min="0" step="0.25" ${readonly?'readonly':''}`))}
+    </div><div class="dp-hours-actions"><button type="button" class="dp-link" data-action="calculate-hours" ${readonly?'disabled':''}>${esc(t('Bereken uit tijd × benodigde mensen'))}</button><span>${esc(t('Projectbudget en roosteruren blijven afzonderlijke bronnen.'))}</span></div>
+    <div class="dp-assignment-preview" data-testid="dp-assignment-preview" aria-live="polite"></div>
+    <section class="dp-form-section"><h3>${esc(t('Mensen'))}</h3><input class="dp-picker-search" type="search" placeholder="${esc(t('Medewerkers zoeken'))}" aria-label="${esc(t('Medewerkers zoeken'))}" data-search="people"><div class="dp-resource-picker" data-picker="people"></div></section>
+    <section class="dp-form-section"><div class="dp-section-head"><h3>${esc(t('Middelen'))}</h3><button type="button" class="dp-button" data-action="new-resource" ${!canManage()?'disabled':''}>${esc(t('+ Middel'))}</button></div><div class="dp-picker-tools"><input type="search" placeholder="${esc(t('Middelen zoeken'))}" aria-label="${esc(t('Middelen zoeken'))}" data-search="resources"><select aria-label="${esc(t('Soort middel'))}" data-resource-filter><option value="">${esc(t('Alle soorten'))}</option>${options([...new Set(resourceRows.filter(r=>r.type!=='employee').map(r=>r.customType||r.type))].map(x=>[x,types[x]?t(types[x]):x]),'')}</select></div><div class="dp-resource-picker" data-picker="resources"></div></section>
+    <section class="dp-form-section"><div class="dp-section-head"><h3>${esc(t('Benodigdheden en voorwaarden'))}</h3><button type="button" class="dp-button" data-action="add-requirement" ${readonly?'disabled':''}>${esc(t('+ Benodigdheid'))}</button></div><p class="dp-muted">${esc(t('Leg materiaal, tekeningen, voorbereiding en overige voorwaarden vast. Deze status wordt door de planner ingevuld.'))}</p><div data-requirements></div></section>
+    <section class="dp-form-section"><h3>${esc(t('Uitvoering en vrijgave'))}</h3><div class="dp-form-grid">${field('Gewerkte mensuren',input('actualHours',original.actualHours??'','number',`min="0" step="0.25" ${readonly?'readonly':''}`))}${field('Resterende mensuren',input('remainingHours',original.remainingHours??'','number',`min="0" step="0.25" ${readonly?'readonly':''}`))}${field('Status',select('status',[['gepland',t('Gepland')],['bezig',t('In uitvoering')],['gereed',t('Gereed')],['geannuleerd',t('Geannuleerd')]],original.status||'gepland',readonly?'disabled':''))}${field('Vrijgave',select('releaseStatus',[['concept',t('Concept')],['released',t('Vrijgegeven')]],original.releaseStatus,readonly?'disabled':''))}${field('Locatie',input('location',original.location||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Opmerking',`<textarea name="notes" maxlength="10000" rows="2" ${readonly?'readonly':''}>${esc(original.notes||'')}</textarea>`)}</div></section>
+    </form>`;
+    const d=dialog(original.source==='manual'||st.planningAssignments?.some(a=>a.id===original.id)?'Werkpakket wijzigen':'Werkpakket plannen',body,{testid:'dp-assignment-dialog'}),form=$('form',d.el);
+    function taskOptions(){const p=form.elements.projectId.value;form.elements.ganttTaskId.innerHTML=options([['',t('Los werkpakket')],...sources.filter(s=>s.projectId===p).map(s=>[s.ganttTaskId,s.title||s.name||s.id])],original.ganttTaskId);}
+    function collect(){
+      const val=name=>form.elements.namedItem(name)?.value??'',number=name=>val(name)===''?null:Number(val(name));
+      const requirements=$$('[data-requirement-index]',form).map(row=>{const v=n=>$(`[name="${n}"]`,row).value;return{...(original.requirements||[]).find(r=>r.id===row.dataset.id),id:row.dataset.id||uid('requirement'),label:v('r-label').trim(),type:v('r-type'),quantity:v('r-quantity')===''?null:Number(v('r-quantity')),unit:v('r-unit').trim(),status:v('r-status'),expectedAt:v('r-expectedAt')};}).filter(r=>r.label);
+      return M().normalize({...original,dayPlanningVersion:1,projectId:val('projectId'),ganttTaskId:val('ganttTaskId'),title:val('title').trim(),departmentId:val('departmentId'),date:val('date'),startTime:val('startTime'),endTime:val('endTime'),hours:number('hours'),requiredPeople:number('requiredPeople'),employeeIds:[...employeeSet],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[],resourceBookings:[...bookingMap].map(([resourceId,quantity])=>({resourceId,quantity})),requirements,actualHours:number('actualHours'),remainingHours:number('remainingHours'),status:val('status'),releaseStatus:val('releaseStatus'),location:val('location').trim(),notes:val('notes').trim()});
+    }
+    function preview(){try{const item=collect(),m=M().metrics(state(),[item],item.date),check=M().validate(state(),[item],{replacingIds:[original.id]});$('[data-testid="dp-assignment-preview"]',form).innerHTML=`<div class="dp-preview-totals"><span><strong>${fmt(m.requiredHours)}</strong> ${esc(t('benodigde mensuren'))}</span><span><strong>${fmt(m.assignedHours)}</strong> ${esc(t('ingeplande mensuren'))}</span><span><strong>${fmt(m.unassignedHours)}</strong> ${esc(t('mensuren toe te wijzen'))}</span></div>${[...check.errors,...check.warnings].slice(0,5).map(x=>`<p class="${check.errors.includes(x)?'dp-error-text':'dp-warning-text'}">${esc(t(x.message))}</p>`).join('')}`;}catch(e){$('[data-testid="dp-assignment-preview"]',form).textContent=t('Vul de werkgegevens in om de inzet te controleren.');}}
+    function renderPickers(){
+      const peopleSearch=$('[data-search="people"]',form).value.toLowerCase(),resourceSearch=$('[data-search="resources"]',form).value.toLowerCase(),type=$('[data-resource-filter]',form).value;
+      const all=M().resources(state()).filter(r=>r.active!==false||employeeSet.has(r.id)||bookingMap.has(r.id));
+      const people=all.filter(r=>r.type==='employee'&&(!peopleSearch||[r.name,r.dept,(r.skills||[]).join?.(' ')||r.skills].join(' ').toLowerCase().includes(peopleSearch)));
+      const means=all.filter(r=>r.type!=='employee'&&(!type||(r.customType||r.type)===type)&&(!resourceSearch||[r.name,r.customType,r.type,r.unit].join(' ').toLowerCase().includes(resourceSearch)));
+      $('[data-picker="people"]',form).innerHTML=people.map(r=>`<label class="dp-picker-row${employeeSet.has(r.id)?' selected':''}"><input type="checkbox" data-employee-id="${esc(r.id)}" value="${esc(r.id)}" ${employeeSet.has(r.id)?'checked':''} ${readonly?'disabled':''}><span><strong>${esc(r.name||r.id)}</strong><small>${esc(deptLabel(r.dept||r.department))}${r.skills?.length?' · '+esc(Array.isArray(r.skills)?r.skills.join(', '):r.skills):''}</small></span><span class="dp-resource-note">${esc(r.active===false?t('Inactief'):t('Beschikbaarheid wordt gecontroleerd'))}</span></label>`).join('')||`<p class="dp-empty">${esc(t('Geen medewerkers gevonden. Voeg medewerkers toe via Instellingen.'))}</p>`;
+      $('[data-picker="resources"]',form).innerHTML=means.map(r=>`<div class="dp-picker-row${bookingMap.has(r.id)?' selected':''}"><label><input type="checkbox" data-resource-id="${esc(r.id)}" value="${esc(r.id)}" ${bookingMap.has(r.id)?'checked':''} ${readonly?'disabled':''}><span><strong>${esc(r.name||r.id)}</strong><small>${esc(typeLabel(r))} · ${esc(modeLabel(r.planningMode))}</small></span></label><div class="dp-picker-quantity">${['pool','consumable'].includes(r.planningMode)?`<label>${esc(t('Aantal'))}<input type="number" min="0.01" step="any" name="resourceQty:${esc(r.id)}" value="${esc(bookingMap.get(r.id)||1)}" aria-label="${esc(t('Aantal')+' '+(r.name||r.id))}" ${readonly?'readonly':''}></label><span>${esc(r.unit||t('stuks'))} / ${fmt(r.quantity)}</span>`:''}</div></div>`).join('')||`<p class="dp-empty">${esc(t('Geen middelen gevonden. Voeg een eigen middel toe.'))}</p>`;
+      $$('[data-employee-id]',form).forEach(n=>n.onchange=()=>{n.checked?employeeSet.add(n.value):employeeSet.delete(n.value);n.closest('.dp-picker-row').classList.toggle('selected',n.checked);preview();});
+      $$('[data-resource-id]',form).forEach(n=>n.onchange=()=>{const q=form.elements.namedItem('resourceQty:'+n.value)?.value||1;n.checked?bookingMap.set(n.value,Number(q)):bookingMap.delete(n.value);n.closest('.dp-picker-row').classList.toggle('selected',n.checked);preview();});
+      $$('[name^="resourceQty:"]',form).forEach(n=>n.onchange=()=>{const id=n.name.slice(12);if(bookingMap.has(id))bookingMap.set(id,Number(n.value));preview();});
+    }
+    function addRequirement(r={}){const row=document.createElement('div');row.className='dp-requirement-row';row.dataset.requirementIndex=String($$('[data-requirement-index]',form).length);row.dataset.id=r.id||uid('requirement');row.innerHTML=`${field('Benodigdheid',input('r-label',r.label||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Soort',select('r-type',[['material',t('Materiaal')],['drawing',t('Tekening')],['preparation',t('Voorbereiding')],['other',t('Overig')]],r.type||'material',readonly?'disabled':''))}${field('Aantal',input('r-quantity',r.quantity??'','number',`min="0" step="any" ${readonly?'readonly':''}`))}${field('Eenheid',input('r-unit',r.unit||'','text',`maxlength="40" ${readonly?'readonly':''}`))}${field('Status',select('r-status',[['pending',t('Nog niet bevestigd')],['ready',t('Gereed / aanwezig')],['blocked',t('Geblokkeerd')]],r.status||'pending',readonly?'disabled':''))}${field('Verwacht op',input('r-expectedAt',(r.expectedAt||'').slice(0,16),'datetime-local',readonly?'readonly':''))}<button type="button" class="dp-icon-button" data-remove-requirement aria-label="${esc(t('Benodigdheid verwijderen'))}" ${readonly?'disabled':''}>×</button>`;$('[data-requirements]',form).append(row);$('[data-remove-requirement]',row).onclick=()=>{row.remove();preview();};}
+    function chooseSource(){
+      const task=sources.find(s=>s.projectId===form.elements.projectId.value&&s.ganttTaskId===form.elements.ganttTaskId.value);if(!task){original={...original,projectId:form.elements.projectId.value,ganttTaskId:''};return preview();}
+      const day=M().list(state()).find(a=>a.projectId===task.projectId&&a.ganttTaskId===task.ganttTaskId&&a.date===form.elements.date.value);
+      if(day){sourceRef=clone(day);original={...clone(day),dayPlanningVersion:1};form.elements.hours.value=day.hours??0;employeeSet.clear();(day.employeeIds||[]).forEach(id=>employeeSet.add(id));bookingMap.clear();(M().normalize(day).resourceBookings||[]).forEach(r=>bookingMap.set(r.resourceId,r.quantity));if(day.startTime)form.elements.startTime.value=day.startTime;if(day.endTime)form.elements.endTime.value=day.endTime;}
+      else if(original.sourceAssignmentId||original.source==='gantt'||original.source==='ganttV2'){original={id:uid('work'),dayPlanningVersion:1,source:'manual',hoursSource:'manual-assignment',employeeIds:[],resourceBookings:[]};sourceRef=clone(original);}
+      form.elements.title.value=task.title||task.name||'';form.elements.departmentId.value=task.departmentId||form.elements.departmentId.value;renderPickers();preview();
+    }
+    taskOptions();(original.requirements||[]).forEach(addRequirement);renderPickers();preview();
+    form.elements.projectId.onchange=()=>{original.ganttTaskId='';taskOptions();preview();};form.elements.ganttTaskId.onchange=chooseSource;
+    form.addEventListener('input',e=>{if(e.target.matches('[data-search]'))renderPickers();else preview();});form.addEventListener('change',()=>preview());
+    $('[data-resource-filter]',form).onchange=renderPickers;
+    $('[data-action="add-requirement"]',form).onclick=()=>{addRequirement();$('[data-requirement-index]:last-child input',form)?.focus();};
+    $('[data-action="new-resource"]',form).onclick=()=>openResource({onSaved:renderPickers});
+    $('[data-action="calculate-hours"]',form).onclick=()=>{const start=M().timeMinutes(form.elements.startTime.value),end=M().timeMinutes(form.elements.endTime.value);if(start!==null&&end>start)form.elements.hours.value=Math.round((end-start)/60*Number(form.elements.requiredPeople.value)*100)/100;preview();};
+    form.onsubmit=e=>e.preventDefault();d.action('Sluiten',()=>d.close());
+    if(original.id&&canEdit(original.departmentId)&&st.planningAssignments?.some(a=>a.id===original.id))d.action('Delen / uitnodigen',()=>openShare([original.id]));
+    if(canManage()&&!original.locked&&Number(original.remainingHours)>0)d.action('Restwerk opnieuw plannen',()=>{d.close();openRemaining(original.id);});
+    if(original.locked&&canEdit(original.departmentId))d.action('Ontgrendelen',async()=>{await saveItems([{...original,locked:false}]);d.close();openAssignment({assignmentId:original.id});});
+    if(!readonly)d.action('Opslaan',async()=>{
+      if(!form.reportValidity())return;
+      let item=collect();if(!item.projectId||!item.departmentId||!item.title)throw new Error(t('Kies een project en afdeling en vul het werk in.'));
+      if(sourceRef.source==='gantt'||sourceRef.source==='ganttV2'||sourceRef.sourceAssignmentId)item=M().materialize(state(),sourceRef,item);
+      else item={...item,source:'manual',hoursSource:item.hoursSource||'manual-assignment'};
+      const check=M().validate(state(),[item],{replacingIds:[original.id]});if(!check.ok){d.error(check.errors);return;}
+      await saveItems([item]);d.close();toast(t('Werkpakket opgeslagen.'));
+    },{primary:true,testid:'dp-save'});
+    return d;
+  }
+
+  function openDetails(id){return openAssignment({assignmentId:id});}
+  function openEmployee(value={}){
+    if(typeof value==='string')value={id:value};const current=value.id?M().resources(state()).find(r=>r.id===value.id):null,employee=clone(current||value),readonly=!C().hasPermission?.('admin_settings');
+    const days=['ma','di','wo','do','vr','za','zo'],labels=['Maandag','Dinsdag','Woensdag','Donderdag','Vrijdag','Zaterdag','Zondag'],week=C().calendar?.workweek?.(state())||{1:true,2:true,3:true,4:true,5:true};
+    const d=dialog(current?'Medewerker openen':'Werknemer toevoegen',`<form class="dp-employee-form"><div class="dp-form-grid">${field('Naam',input('name',employee.name||'','text','required maxlength="160"'))}${field('E-mail',input('email',employee.email||'','email','maxlength="254"'))}${field('Afdeling',select('dept',[['',t('Zonder afdeling')],...departments().map(r=>[r.id,r.name||r.id])],employee.dept||employee.departmentId||''))}${field('Vaardigheden',input('skills',Array.isArray(employee.skills)?employee.skills.join(', '):employee.skills||'','text','maxlength="500"'))}${field('Telefoon',input('phone',employee.phone||'','tel','maxlength="40"'))}${field('Actief',select('active',[['true',t('Ja')],['false',t('Nee')]],String(employee.active!==false)))}</div><section class="dp-form-section"><h3>${esc(t('Uren per werkdag'))}</h3><div class="dp-employee-week">${days.map((key,i)=>field(labels[i],input(key,employee[key]??(current?(employee.daily??0):week[i+1]?8:0),'number','min="0" max="24" step="0.25" required'))).join('')}</div><p data-week-total></p><p class="dp-muted">${esc(t('Exacte werktijden, pauzes en afwezigheid stel je in bij Beschikbaarheid / onderhoud.'))}</p></section>${field('Opmerking',`<textarea name="notes" rows="3" maxlength="10000">${esc(employee.notes||'')}</textarea>`)}</form>`,{testid:'dp-employee-dialog'}),form=$('form',d.el);
+    const update=()=>{$('[data-week-total]',form).textContent=t('Totaal per week')+': '+fmt(days.reduce((n,key)=>n+Number(form.elements[key].value||0),0))+' '+t('uur');};form.oninput=update;update();form.onsubmit=e=>e.preventDefault();if(readonly)$$('input,select,textarea',form).forEach(n=>n.disabled=true);d.action('Sluiten',()=>d.close());if(current)d.action('Beschikbaarheid / onderhoud',()=>openAvailability(current.id));
+    if(!readonly)d.action('Opslaan',async()=>{if(!form.reportValidity())return;const v=n=>form.elements[n].value,values=Object.fromEntries(days.map(key=>[key,Number(v(key))]));if(Object.values(values).some(n=>!Number.isFinite(n)||n<0||n>24))throw new Error(t('Vul per dag een aantal uren tussen 0 en 24 in.'));const row={...(M().resources(state()).find(r=>r.id===employee.id)||employee),id:employee.id||uid('EMP'),type:'employee',name:v('name').trim(),email:v('email').trim(),dept:v('dept'),departmentId:v('dept'),department:v('dept'),phone:v('phone').trim(),skills:v('skills').split(',').map(s=>s.trim()).filter(Boolean),active:v('active')==='true',notes:v('notes').trim(),...values,totalWeek:Object.values(values).reduce((a,b)=>a+b,0),workweek:Object.fromEntries(days.map((key,i)=>[i+1,values[key]>0])),workdays:days.filter(key=>values[key]>0).map(key=>key[0].toUpperCase()+key.slice(1)).join(',')};delete row.onSaved;const update=s=>{s.settings||={};s.settings.tables||={};const rows=s.settings.tables.employees||=[];const at=rows.findIndex(e=>String(e.id||e.email||e.name)===row.id);if(at>=0)rows[at]={...rows[at],...row};else rows.push(row);s.resources||={order:[],byId:{}};s.resources.byId[row.id]={...s.resources.byId[row.id],...row};if(!s.resources.order.includes(row.id))s.resources.order.push(row.id);};validateMasterChange(update);const result=C().mutate('dayplanning_employee_saved',{employeeId:row.id},update);if(result?.ok===false)throw new Error(result.errors.join('\n'));await persist('dayplanning_employee_saved');d.close();B()?.refresh?.();value.onSaved?.(row);toast(t('Werknemer opgeslagen'));},{primary:true,testid:'dp-save'});return d;
+  }
+  function openResource(value={}){
+    if(typeof value==='string')value={id:value};const existing=value.id?M().resources(state()).find(r=>r.id===value.id):null,resource=clone(existing||value),onSaved=value.onSaved;
+    const readonly=!canManage();if(resource.type==='employee')return openEmployee(resource.id);
+    const known=Object.keys(types).filter(k=>!['employee','team'].includes(k)),isCustom=resource.customType||resource.type&&!known.includes(resource.type);
+    const attrs=resource.customProperties&&typeof resource.customProperties==='object'?Object.entries(resource.customProperties).map(([k,v])=>`${k}: ${v}`).join('\n'):'';
+    const d=dialog(existing?'Middel wijzigen':'Middel toevoegen',`<form class="dp-resource-form"><div class="dp-dialog-intro">${esc(t('Een middel kan alles zijn wat je voor het werk nodig hebt. Kies hoe de beschikbaarheid moet worden bijgehouden.'))}</div><div class="dp-form-grid">${field('Naam',input('name',resource.name||'','text','required maxlength="240"'))}${field('Soort middel',select('type',[...known.map(k=>[k,t(types[k])]),['custom',t('Eigen soort')]],isCustom?'custom':resource.type||'equipment'))}${field('Eigen soort',input('customType',resource.customType||isCustom&&resource.type||'','text','maxlength="100"'))}${field('Afdeling',select('dept',[['',t('Alle afdelingen')],...departments().map(d=>[d.id,d.name||d.id])],resource.dept||resource.departmentId||resource.department||''))}${field('Plannen als',select('planningMode',[['unique',t('Uniek middel')],['pool',t('Aantal per tijdvak')],['consumable',t('Voorraad / verbruik')],['requirement',t('Voorwaarde / document')]],resource.planningMode||'unique'))}${field('Beschikbaar aantal / voorraad',input('quantity',resource.quantity??1,'number','min="0" step="any" required'))}${field('Eenheid',input('unit',resource.unit||'stuks','text','maxlength="40"'))}${field('Locatie',input('location',resource.location||'','text','maxlength="240"'))}${field('Vaardigheden / eisen',input('skills',Array.isArray(resource.skills)?resource.skills.join(', '):resource.skills||'','text','maxlength="500"'))}${field('Actief',select('active',[['true',t('Ja')],['false',t('Nee')]],String(resource.active!==false)))}${field('Eigen eigenschappen',`<textarea name="customProperties" rows="4" placeholder="${esc(t('Eén eigenschap per regel, bijvoorbeeld Kenteken: AB-123-C'))}">${esc(attrs)}</textarea>`,true)}${field('Opmerking',`<textarea name="notes" rows="2" maxlength="10000">${esc(resource.notes||'')}</textarea>`,true)}</div><p class="dp-muted" data-mode-explanation></p></form>`,{testid:'dp-resource-dialog'});
+    const form=$('form',d.el);if(readonly)$$('input,select,textarea',form).forEach(n=>n.disabled=true);
+    function explain(){const mode=form.elements.planningMode.value;form.elements.quantity.disabled=readonly||mode==='unique'||mode==='requirement';if(mode==='unique')form.elements.quantity.value=1;if(mode==='requirement')form.elements.quantity.value=1;form.elements.customType.closest('label').hidden=form.elements.type.value!=='custom';$('[data-mode-explanation]',form).textContent=t(({unique:'Dit specifieke middel kan maar één reservering tegelijk hebben.',pool:'De som van gelijktijdige reserveringen mag het beschikbare aantal niet overschrijden.',consumable:'Reserveringen tellen op over de planning en verminderen de beschikbare voorraad.',requirement:'Leg vast of de voorwaarde of het document beschikbaar is; er wordt geen tijdcapaciteit verbruikt.'})[mode]);}
+    form.elements.planningMode.onchange=explain;form.elements.type.onchange=explain;explain();form.onsubmit=e=>e.preventDefault();d.action('Sluiten',()=>d.close());
+    if(existing)d.action('Beschikbaarheid / onderhoud',()=>openAvailability(existing.id));
+    if(!readonly)d.action('Opslaan',async()=>{
+      if(!form.reportValidity())return;const v=n=>form.elements[n].value,customProperties={};for(const line of v('customProperties').split('\n')){if(!line.trim())continue;const at=line.indexOf(':');if(at<=0)throw new Error(t('Gebruik voor iedere eigenschap de vorm Naam: waarde.'));const key=line.slice(0,at).trim();if(['__proto__','constructor','prototype'].includes(key))throw new Error(t('Deze eigenschapsnaam is niet toegestaan.'));customProperties[key]=line.slice(at+1).trim();}
+      if(v('type')==='custom'&&!v('customType').trim())throw new Error(t('Vul de eigen soort middel in.'));
+      const item={...(M().resources(state()).find(r=>r.id===resource.id)||resource),id:resource.id||uid('resource'),name:v('name').trim(),type:v('type')==='custom'?'equipment':v('type'),customType:v('type')==='custom'?v('customType').trim():'',dept:v('dept'),departmentId:v('dept'),department:v('dept'),planningMode:v('planningMode'),quantity:Number(v('quantity')),unit:v('unit').trim(),location:v('location').trim(),skills:v('skills').split(',').map(s=>s.trim()).filter(Boolean),active:v('active')==='true',notes:v('notes').trim(),customProperties};delete item.onSaved;
+      if(!item.name||!Number.isFinite(item.quantity)||item.quantity<0)throw new Error(t('Vul een geldige naam en hoeveelheid in.'));
+      const update=s=>{s.resources||={order:[],byId:{}};s.resources.byId[item.id]=item;if(!s.resources.order.includes(item.id))s.resources.order.push(item.id);for(const key of ['equipment','tools']){const rows=s.settings?.tables?.[key],at=rows?.findIndex(row=>String(row.id||row.name)===item.id)??-1;if(at>=0)rows[at]={...rows[at],...item};}};
+      validateMasterChange(update);
+      const result=C().mutate('dayplanning_resource_saved',{resourceId:item.id},update);if(result?.ok===false)throw new Error(result.errors.join('\n'));
+      await persist('dayplanning_resource_saved');d.close();B()?.refresh?.();onSaved?.(item);toast(t('Middel opgeslagen.'));
+    },{primary:true,testid:'dp-save'});return d;
+  }
+
+  function openAvailability(resourceId){
+    const r=M().resources(state()).find(x=>x.id===resourceId);if(!r)return;
+    const readonly=r.type==='employee'?!C().hasPermission?.('admin_settings'):!canManage();
+    const dayKeys=['ma','di','wo','do','vr','za','zo'],dayLabels=['Maandag','Dinsdag','Woensdag','Donderdag','Vrijdag','Zaterdag','Zondag'];
+    const dayOptions=[['',t('Alle werkdagen')],...dayKeys.map((key,i)=>[key,t(dayLabels[i])])];
+    const d=dialog('Beschikbaarheid / onderhoud',`<form class="dp-availability-form"><h3>${esc(r.name||r.id)}</h3><p class="dp-muted">${esc(t('Vul alleen bekende werktijden in. Uren uit een werkweek zijn geen automatisch bewijs van exacte begintijden.'))}</p><h4>${esc(t('Vaste tijdvakken'))}</h4><div data-intervals></div><button type="button" class="dp-button" data-add-interval ${readonly?'disabled':''}>${esc(t('+ Tijdvak'))}</button><h4>${esc(t('Pauzes'))}</h4><div data-breaks></div><button type="button" class="dp-button" data-add-break ${readonly?'disabled':''}>${esc(t('+ Pauze'))}</button><h4>${esc(t('Onderhoud / niet beschikbaar'))}</h4><div data-blocks></div><button type="button" class="dp-button" data-add-block ${readonly?'disabled':''}>${esc(t('+ Blokkade'))}</button></form>`,{testid:'dp-availability-dialog'});
+    const form=$('form',d.el);
+    function interval(parent,v={},day=''){
+      const row=document.createElement('div');row.className='dp-availability-row';
+      row.innerHTML=`${parent==='[data-intervals]'?field('Dag',select('intervalDay',dayOptions,day)):''}${field('Van',input('intervalStart',v.start||'','time','required'))}${field('Tot',input('intervalEnd',v.end||'','time','required'))}<button type="button" class="dp-icon-button" aria-label="${esc(t('Tijdvak verwijderen'))}">×</button>`;
+      $(parent,form).append(row);$('button',row).onclick=()=>row.remove();
+    }
+    function block(v={}){
+      const row=document.createElement('div');row.className='dp-availability-row dp-block-row';
+      row.innerHTML=`${field('Van datum',input('blockStartDate',v.date||v.startDate||B()?.getState?.().date||today(),'date','required'))}${field('Tot datum',input('blockEndDate',v.date||v.endDate||v.startDate||B()?.getState?.().date||today(),'date','required'))}${field('Van',input('blockStart',v.startTime||'','time'))}${field('Tot',input('blockEnd',v.endTime||'','time'))}${field('Omschrijving',input('blockLabel',v.label||'','text','maxlength="240"'))}<button type="button" class="dp-icon-button" aria-label="${esc(t('Blokkade verwijderen'))}">×</button>`;
+      $('[data-blocks]',form).append(row);$('button',row).onclick=()=>row.remove();
+    }
+    if(Array.isArray(r.workIntervals))r.workIntervals.forEach(v=>interval('[data-intervals]',v));
+    else if(r.workIntervals&&typeof r.workIntervals==='object')dayKeys.forEach((key,i)=>(r.workIntervals[key]||r.workIntervals[i+1]||[]).forEach(v=>interval('[data-intervals]',v,key)));
+    (r.breaks||[]).forEach(v=>interval('[data-breaks]',v));
+    (r.type==='employee'?r.absences||[]:r.maintenance||[]).forEach(block);
+    $('[data-add-interval]',form).onclick=()=>interval('[data-intervals]');
+    $('[data-add-break]',form).onclick=()=>interval('[data-breaks]');
+    $('[data-add-block]',form).onclick=()=>block();form.onsubmit=e=>e.preventDefault();
+    if(readonly)$$('input,select,button',form).forEach(n=>n.disabled=true);d.action('Sluiten',()=>d.close());
+    if(!readonly)d.action('Opslaan',async()=>{
+      if(!form.reportValidity())return;
+      const readIntervals=selector=>$$(`${selector} .dp-availability-row`,form).map(row=>{
+        const start=$('[name="intervalStart"]',row).value,end=$('[name="intervalEnd"]',row).value;
+        if(M().timeMinutes(start)===null||M().timeMinutes(end)<=M().timeMinutes(start))throw new Error(t('De eindtijd moet na de begintijd liggen.'));
+        return{start,end,day:$('[name="intervalDay"]',row)?.value||''};
+      });
+      const rows=readIntervals('[data-intervals]'),plain=row=>({start:row.start,end:row.end}),common=rows.filter(row=>!row.day);
+      let workIntervals;
+      if(rows.length){
+        if(rows.some(row=>row.day)){
+          const originalMap=!Array.isArray(r.workIntervals)&&r.workIntervals||{};
+          workIntervals=Object.fromEntries(dayKeys.filter((key,i)=>common.length||rows.some(row=>row.day===key)||Array.isArray(originalMap[key]??originalMap[i+1])&&!(originalMap[key]??originalMap[i+1]).length).map(key=>[key,[...common,...rows.filter(row=>row.day===key)].map(plain)]));
+        }else workIntervals=rows.map(plain);
+      }
+      const blocks=$$('[data-blocks] .dp-availability-row',form).map(row=>{
+        const val=n=>$(`[name="${n}"]`,row).value,startDate=val('blockStartDate'),endDate=val('blockEndDate'),startTime=val('blockStart'),endTime=val('blockEnd');
+        if(endDate<startDate)throw new Error(t('De einddatum moet op of na de begindatum liggen.'));
+        if(!!startTime!==!!endTime||startTime&&M().timeMinutes(endTime)<=M().timeMinutes(startTime))throw new Error(t('Vul beide tijden in of laat beide leeg voor de hele dag.'));
+        return{startDate,endDate,...(startDate===endDate?{date:startDate}:{}),startTime,endTime,label:val('blockLabel')};
+      });
+      const patch={...r,breaks:readIntervals('[data-breaks]').map(plain),[r.type==='employee'?'absences':'maintenance']:blocks};
+      if(workIntervals)patch.workIntervals=workIntervals;else delete patch.workIntervals;
+      const update=s=>{
+        s.resources||={byId:{},order:[]};s.resources.byId[r.id]=patch;if(!s.resources.order.includes(r.id))s.resources.order.push(r.id);
+        if(r.type==='employee'){
+          const employees=s.settings?.tables?.employees||[],at=employees.findIndex(e=>String(e.id||e.email||e.name)===r.id);
+          if(at>=0){employees[at]={...employees[at],breaks:patch.breaks,absences:patch.absences};if(workIntervals)employees[at].workIntervals=workIntervals;else delete employees[at].workIntervals;}
+        }
+      };
+      validateMasterChange(update);
+      const result=C().mutate('dayplanning_availability_saved',{resourceId:r.id},update);
+      if(result?.ok===false)throw new Error(result.errors.join('\n'));
+      await persist('dayplanning_availability_saved');d.close();B()?.refresh?.();toast(t('Beschikbaarheid opgeslagen.'));
+    },{primary:true,testid:'dp-save'});return d;
+  }
+
+  function openResourceManager({type=''}={}){
+    const d=dialog(type==='machine'?'Machines beheren':'Middelen beheren',`<div class="dp-picker-tools"><input type="search" data-manager-search aria-label="${esc(t('Middelen zoeken'))}" placeholder="${esc(t('Middelen zoeken'))}"></div><div data-manager-list></div>`,{testid:'dp-resource-manager'});
+    const render=()=>{const q=$('[data-manager-search]',d.el).value.toLowerCase();$('[data-manager-list]',d.el).innerHTML=M().resources(state()).filter(r=>r.type!=='employee'&&(!type||r.type===type)&&[r.name,r.type,r.customType].join(' ').toLowerCase().includes(q)).map(r=>`<button type="button" class="dp-manager-row" data-open-resource="${esc(r.id)}"><span><strong>${esc(r.name||r.id)}</strong><small>${esc(typeLabel(r))} · ${esc(deptLabel(r.dept||r.department))}</small></span><span>${esc(modeLabel(r.planningMode))}${['pool','consumable'].includes(r.planningMode)?' · '+fmt(r.quantity)+' '+esc(r.unit||''):''}</span><span>${esc(r.active===false?t('Inactief'):t('Wijzigen'))} ›</span></button>`).join('')||`<p class="dp-empty">${esc(t('Nog geen middelen. Voeg een eigen middel toe.'))}</p>`;$$('[data-open-resource]',d.el).forEach(n=>n.onclick=()=>openResource({id:n.dataset.openResource,onSaved:render}));};$('[data-manager-search]',d.el).oninput=render;render();d.action('Sluiten',()=>d.close());if(canManage())d.action(type==='machine'?'+ Machine':'+ Middel',()=>openResource({type:type||'equipment',onSaved:render}),{primary:true});return d;
+  }
+
+  function openColumns(){
+    const ctx=B().getState(),columns=B().getColumns(),selected=new Set(ctx.columns||[]),ordered=columns.slice().sort((a,b)=>{const ia=ctx.columns.indexOf(a.key),ib=ctx.columns.indexOf(b.key);return(ia<0?100:ia)-(ib<0?100:ib);});
+    const d=dialog('Kolommen kiezen',`<p class="dp-muted">${esc(t('Kies de zichtbare kolommen. Sleep de kolommen in de tabel of gebruik de pijlen voor de volgorde.'))}</p><div data-column-list></div>`,{testid:'dp-columns-dialog',wide:false});
+    const render=()=>{$('[data-column-list]',d.el).innerHTML=ordered.map((c,i)=>`<div class="dp-column-choice" draggable="true" data-column-key="${esc(c.key)}"><label><input type="checkbox" value="${esc(c.key)}" ${selected.has(c.key)?'checked':''}>${esc(c.label)}</label><div><button type="button" data-column-up="${i}" aria-label="${esc(t('Omhoog'))}" ${i===0?'disabled':''}>↑</button><button type="button" data-column-down="${i}" aria-label="${esc(t('Omlaag'))}" ${i===ordered.length-1?'disabled':''}>↓</button></div></div>`).join('');$$('input',d.el).forEach(n=>n.onchange=()=>n.checked?selected.add(n.value):selected.delete(n.value));$$('[data-column-up],[data-column-down]',d.el).forEach(n=>n.onclick=()=>{const i=Number(n.dataset.columnUp??n.dataset.columnDown),j=i+(n.dataset.columnUp!==undefined?-1:1);[ordered[i],ordered[j]]=[ordered[j],ordered[i]];render();});$$('[data-column-key]',d.el).forEach(n=>{n.ondragstart=e=>e.dataTransfer.setData('text/x-cws-column',n.dataset.columnKey);n.ondragover=e=>e.preventDefault();n.ondrop=e=>{e.preventDefault();const key=e.dataTransfer.getData('text/x-cws-column'),from=ordered.findIndex(c=>c.key===key),to=ordered.findIndex(c=>c.key===n.dataset.columnKey);if(from<0||to<0)return;ordered.splice(to,0,ordered.splice(from,1)[0]);render();};});};render();d.action('Annuleren',()=>d.close());d.action('Toepassen',()=>{if(!selected.size)throw new Error(t('Kies minimaal één kolom.'));B().setState({columns:ordered.filter(c=>selected.has(c.key)).map(c=>c.key)});d.close();},{primary:true});return d;
+  }
+
+  function openBatch(ids=[]){
+    const items=[...new Set(ids)].map(getAssignment).filter(Boolean);if(!items.length)return toast(t('Selecteer eerst één of meer werkpakketten.'));
+    const d=dialog('Selectie verplaatsen',`<form><p>${esc(t('Alle gekoppelde medewerkers, middelen en werkplekken schuiven mee.'))}</p><div class="dp-form-grid">${field('Dagen verschuiven',input('days',0,'number','step="1" min="-3650" max="3650"'))}${field('Minuten verschuiven',input('minutes',30,'number','step="15" min="-1440" max="1440"'))}</div><div data-batch-preview aria-live="polite"></div></form>`,{testid:'dp-batch-dialog'});const form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
+    const proposed=()=>items.map(a=>M().shift(a,{days:Number(form.elements.days.value),minutes:Number(form.elements.minutes.value)}));
+    const update=()=>{try{const next=proposed(),check=M().validate(state(),next,{replacingIds:items.map(a=>a.id)}),people=items.reduce((s,a)=>s+(a.employeeIds||[]).length,0),bookings=items.reduce((s,a)=>s+(a.resourceBookings||[]).length,0);$('[data-batch-preview]',form).innerHTML=`<p><strong>${items.length}</strong> ${esc(t('werkpakketten'))} · <strong>${people}</strong> ${esc(t('personeelstoewijzingen'))} · <strong>${bookings}</strong> ${esc(t('middelreserveringen inclusief werkplekken'))}</p><table class="dp-detail-table"><thead><tr><th>${esc(t('Werk'))}</th><th>${esc(t('Van'))}</th><th>${esc(t('Naar'))}</th></tr></thead><tbody>${next.map((a,i)=>`<tr><td>${esc(a.title)}</td><td>${esc(items[i].date+' '+items[i].startTime+'–'+items[i].endTime)}</td><td>${esc(a.date+' '+a.startTime+'–'+a.endTime)}</td></tr>`).join('')}</tbody></table>${[...check.errors,...check.warnings].map(e=>`<p class="${check.errors.includes(e)?'dp-error-text':'dp-warning-text'}">${esc(t(e.message))}</p>`).join('')}`;}catch(e){$('[data-batch-preview]',form).textContent=e.message;}};form.oninput=update;update();d.action('Annuleren',()=>d.close());d.action('Verplaatsen',async()=>{if(!form.reportValidity())return;await saveItems(proposed(),{reason:'dayplanning_batch_moved'});d.close();},{primary:true,testid:'dp-save'});return d;
+  }
+
+  function openRemaining(id){
+    const item=getAssignment(id);if(!item||!canManage())return;
+    let nextDate=M().addDays(item.date,1);for(let n=0;n<14&&M().globalNonWorking(state(),nextDate);n++)nextDate=M().addDays(nextDate,1);
+    const d=dialog('Restwerk opnieuw plannen',`<form><p><strong>${esc(item.title)}</strong></p><p>${esc(t('De resterende mensuren worden naar een nieuw werkpakket overgezet. Het totaal van de oorspronkelijke werkbehoefte blijft behouden.'))}</p><div class="dp-form-grid">${field('Resterende mensuren',input('remainingHours',item.remainingHours,'number','readonly'))}${field('Datum',input('date',nextDate,'date','required'))}${field('Van',input('startTime',item.startTime||'08:00','time','required step="900"'))}${field('Tot',input('endTime',item.endTime||'09:00','time','required step="900"'))}</div><p class="dp-muted">${esc(t('Mensen en tijdgebonden middelen gaan mee. Verbruiksmiddelen controleer je opnieuw in het nieuwe werkpakket.'))}</p><div data-remaining-preview aria-live="polite"></div></form>`,{testid:'dp-remaining-dialog'}),form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
+    const proposal=()=>M().splitRemaining(state(),item,{date:form.elements.date.value,startTime:form.elements.startTime.value,endTime:form.elements.endTime.value});
+    const preview=()=>{try{const result=proposal(),check=M().validate(state(),[result.completed,result.newItem],{replacingIds:[item.id]});$('[data-remaining-preview]',form).innerHTML=`<p><strong>${fmt(result.completed.hours)} + ${fmt(result.newItem.hours)} = ${fmt(result.originalHours)}</strong> ${esc(t('benodigde mensuren'))}</p>${[...check.errors,...check.warnings].map(e=>`<p class="${check.errors.includes(e)?'dp-error-text':'dp-warning-text'}">${esc(t(e.message))}</p>`).join('')}`;}catch(e){$('[data-remaining-preview]',form).textContent=t(e.message);}};form.oninput=preview;preview();d.action('Annuleren',()=>d.close());d.action('Restwerk overzetten',async()=>{if(!form.reportValidity())return;const result=proposal();await saveItems([result.completed,result.newItem],{reason:'dayplanning_remaining_replanned'});d.close();openAssignment({assignmentId:result.newItem.id});},{primary:true,testid:'dp-save'});return d;
+  }
+
+  function print(ids=null){
+    const ctx=B()?.getState?.()||{},visible=B()?.getFilteredAssignments?.()||[],selected=new Set(ids||[]),items=selected.size?visible.filter(a=>selected.has(a.id)):visible,resources=new Map(M().resources(state()).map(r=>[r.id,r])),range=B()?.getRange?.()||{},m=M().metrics(state(),items,ctx.scale==='detail'?ctx.date:null,{departmentId:ctx.departmentId,start:range.start,end:range.end}),week=M().isoWeekMeta(ctx.date||today());
+    const period=ctx.scale==='detail'?ctx.date||today():[range.start,range.end].filter(Boolean).join(' – '),validation=M().validate(state(),items,{replacingIds:items.map(a=>a.id)}),issues=[...validation.errors,...validation.warnings];
+    const body=`<p class="print-summary">${esc(ctx.departmentId?deptLabel(ctx.departmentId):t('Alle afdelingen'))} · ${esc(period)} · ${esc(t('Week'))} ${week.week} / ${week.year} · ${fmt(m.requiredHours)} ${esc(t('benodigde mensuren'))} · ${fmt(m.assignedHours)} ${esc(t('ingeplande mensuren'))}</p><table><thead><tr>${['Project / werk','Datum / tijd','Mensen','Middelen','Benodigdheden','Mensuren','Vrijgave'].map(s=>`<th>${esc(t(s))}</th>`).join('')}</tr></thead><tbody>${items.map(a=>`<tr><td><strong>${esc(projectLabel(a.projectId))}</strong><br>${esc(a.title)}</td><td>${esc(a.date)}<br>${esc(a.startTime||'—')}–${esc(a.endTime||'—')}</td><td>${(a.employeeIds||[]).map(id=>esc(resources.get(id)?.name||id)).join('<br>')||'—'}</td><td>${(a.resourceBookings||[]).map(b=>esc(resources.get(b.resourceId)?.name||b.resourceId)+(Number(b.quantity)!==1?' × '+fmt(b.quantity):'')).join('<br>')||'—'}</td><td>${(a.requirements||[]).map(r=>esc(r.label)+' · '+esc(t(r.status==='ready'?'Gereed / aanwezig':r.status==='blocked'?'Geblokkeerd':'Nog niet bevestigd'))).join('<br>')||'—'}</td><td>${fmt(a.hours)}</td><td>${esc(t(a.releaseStatus==='released'?'Vrijgegeven':'Concept'))}${issues.filter(e=>e.itemId===a.id||e.itemId==='dp_'+a.id).map(e=>'<br><small>'+esc(t(e.message))+'</small>').join('')}</td></tr>`).join('')}</tbody></table>`;
+    return window.CWS_InteractivePlanning.printHtml(t('Dagplanning'),body,{paper:'A3 landscape',subtitle:t('Werk, mensen en middelen'),key:'dayplanning'});
+  }
+
+  async function request(url,body){const response=await fetch(url,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{Accept:'application/json'},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||t('De aanvraag is niet gelukt.'));return data;}
+  function openShare(ids=[]){
+    const items=[...new Set(typeof ids==='string'?[ids]:ids)].map(getAssignment).filter(Boolean);if(!items.length)return toast(t('Selecteer eerst één of meer opgeslagen werkpakketten.'));
+    if(items.some(a=>!canEdit(a.departmentId)))return toast(t('Je hebt geen rechten om deze werkpakketten te delen.'));
+    const employees=new Map(M().resources(state()).map(r=>[r.id,r])),recipients=[...new Map(items.flatMap(a=>a.employeeIds||[]).map(id=>employees.get(id)).filter(r=>r?.email).map(r=>[r.email.toLowerCase(),r])).values()];
+    const d=dialog('Delen / uitnodigen',`<form class="dp-share-form"><p>${esc(t('De ontvanger ziet alleen het gedeelde werkpakket en meldt zich aan met het opgegeven e-mailadres.'))}</p><div class="dp-share-work">${items.map(a=>`<div><strong>${esc(a.title)}</strong><span>${esc(projectLabel(a.projectId)+' · '+a.date+' '+a.startTime+'–'+a.endTime)}</span></div>`).join('')}</div><div class="dp-form-grid">${field('E-mailadres ontvanger',input('email','','email','required maxlength="254" list="dp-recipient-emails"'))}${field('Naam ontvanger',input('displayName','','text','maxlength="120"'))}${field('Geldig tot',input('expiresAt',M().addDays(today(),7),'date','required'))}${field('Bevestiging vragen',select('requireConfirmation',[['true',t('Ja, reactie vereist')],['false',t('Alleen delen')]],'true'))}</div><datalist id="dp-recipient-emails">${recipients.map(r=>`<option value="${esc(r.email)}">${esc(r.name||r.email)}</option>`).join('')}</datalist>${recipients.length?`<div class="dp-share-recipients">${recipients.map(r=>`<button type="button" class="dp-button" data-recipient="${esc(r.email)}" data-name="${esc(r.name||'')}">${esc(r.name||r.email)}</button>`).join('')}</div>`:''}<div class="dp-share-output" data-share-output aria-live="polite"></div><h3>${esc(t('Uitnodigingen en reacties'))}</h3><div data-share-status>${esc(t('Laden…'))}</div></form>`,{testid:'dp-share-dialog'});const form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
+    $$('[data-recipient]',form).forEach(n=>n.onclick=()=>{form.elements.email.value=n.dataset.recipient;form.elements.displayName.value=n.dataset.name;});
+    async function refresh(){try{const rows=await Promise.all(items.map(a=>request('/api/planning-share?assignmentId='+encodeURIComponent(a.id))));const shares=rows.flatMap(r=>r.shares||r.items||[]);$('[data-share-status]',form).innerHTML=shares.length?`<table class="dp-detail-table"><thead><tr>${['Ontvanger','Status','Bevestiging','Geldig tot','Actie'].map(s=>`<th>${esc(t(s))}</th>`).join('')}</tr></thead><tbody>${shares.map(s=>`<tr><td>${esc(s.displayName||s.email)}<small>${esc(s.email)}</small></td><td>${esc(t(s.stale?(s.requireConfirmation?'Opnieuw bevestigen':'Gewijzigd'):({accepted:'Bevestigd',declined:'Afgewezen',pending:'Wacht op reactie',revoked:'Ingetrokken',expired:'Verlopen',shared:'Gedeeld'})[s.status]||s.status))}<small>${esc(deliveryLabel(s.deliveryStatus))}</small>${s.comment?'<small>'+esc(s.comment)+'</small>':''}</td><td>${esc(t(s.requireConfirmation?'Ja':'Nee'))}</td><td>${esc(String(s.expiresAt||'').slice(0,10))}</td><td>${!['revoked','expired'].includes(s.status)?`<button type="button" class="dp-link" data-revoke-share="${esc(s.id)}">${esc(t('Intrekken'))}</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="dp-muted">${esc(t('Nog geen uitnodigingen voor deze werkpakketten.'))}</p>`;$$('[data-revoke-share]',form).forEach(n=>n.onclick=async()=>{n.disabled=true;try{await request('/api/planning-share',{action:'revoke',id:n.dataset.revokeShare});await refresh();}catch(e){d.error(e.message);n.disabled=false;}});}catch(e){$('[data-share-status]',form).textContent=e.message;}}
+    async function create(sendEmail){if(!form.reportValidity())return;await persist('before-planning-share');const results=[];for(const a of items){if(!state().planningAssignments?.some(x=>x.id===a.id))throw new Error(t('Sla het werkpakket eerst op voordat je het deelt.'));const data=await request('/api/planning-share',{action:'create',assignmentId:a.id,email:form.elements.email.value.trim(),displayName:form.elements.displayName.value.trim(),expiresAt:new Date(form.elements.expiresAt.value+'T23:59:59').toISOString(),requireConfirmation:form.elements.requireConfirmation.value==='true',sendEmail});results.push({title:a.title,...data});$('[data-share-output]',form).innerHTML=results.map(r=>`<div class="dp-share-result"><strong>${esc(r.title)}</strong><p>${esc(t(r.emailSent?'Uitnodiging verstuurd.':r.deliveryStatus==='sending'?'Deel-link aangemaakt. De uitkomst van de e-mailverzending is nog onzeker. Er wordt niet automatisch opnieuw verstuurd.':sendEmail?'Deel-link aangemaakt. De e-mailverzending is niet bevestigd; gebruik de link hieronder.':'Deel-link aangemaakt.'))}</p><input readonly value="${esc(r.shareUrl||r.url||'')}" aria-label="${esc(t('Deel-link'))}"><button type="button" class="dp-button" data-copy-share="${esc(r.shareUrl||r.url||'')}">${esc(t('Link kopiëren'))}</button></div>`).join('');}$$('[data-copy-share]',form).forEach(n=>n.onclick=async()=>{try{await navigator.clipboard.writeText(n.dataset.copyShare);n.textContent=t('Gekopieerd');}catch(_){n.previousElementSibling.select();}});await refresh();}
+    d.action('Sluiten',()=>d.close());d.action('Deel-link maken',()=>create(false),{testid:'dp-create-share'});d.action('Uitnodiging versturen',()=>create(true),{primary:true,testid:'dp-send-share'});refresh();return d;
+  }
+  window.CWS_DayPlanningDialogs={openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,openBatch,openRemaining,openShare,print,saveItems};
+})();

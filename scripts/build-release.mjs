@@ -35,6 +35,7 @@ export const PRIVATE_SHARED_MODULES = Object.freeze([
   'js/core/project_lifecycle_model.js',
   'js/core/capacity-r02-model.js',
   'js/core/gantt-hierarchy.js',
+  'js/core/dayplanning_model.js',
 ]);
 export const PRIVATE_DEMO_MODULES = Object.freeze(['demo/functions/_demo_core.js']);
 const INPUTS = ['index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'workers', 'migrations', 'portal', 'website', 'demo', 'recovery',

@@ -115,7 +115,7 @@
   @media(max-width:767px){body.settings-popup #tplBackdrop .modal-body.tpl-modal-body{grid-template-columns:1fr!important}body.settings-popup #tplBackdrop .template-table-wrap{max-height:50dvh!important}}
 </style>
 <link rel="stylesheet" href="../css/r02.css?v=20261203-language-complete2">
-<script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
+<script src="../js/core/company_frame.js?v=20261204-dayplanning-r01"></script>
 </head>
 <body class="r02-settings" style="background:transparent">
 <div class="panel">
@@ -123,6 +123,8 @@
     <button class="active" data-settings-view="general" aria-current="page" data-cws-i18n-node="{&quot;0&quot;:&quot;Algemeen&quot;}">Algemeen</button>
     <button data-settings-view="afdelingen" data-cws-i18n-node="{&quot;0&quot;:&quot;Afdelingen&quot;}">Afdelingen</button>
     <button data-settings-view="werknemers" data-cws-i18n-node="{&quot;0&quot;:&quot;Medewerkers&quot;}">Medewerkers</button>
+    <button data-settings-view="middelen" data-cws-i18n="Middelen">Middelen</button>
+    <button data-settings-view="machines" data-cws-i18n="Machines">Machines</button>
     <button data-settings-view="kalender" data-cws-i18n-node="{&quot;0&quot;:&quot;Kalender&quot;}">Kalender</button>
     <button data-settings-view="tables" data-cws-i18n-node="{&quot;0&quot;:&quot;Tabellen&quot;}">Tabellen</button>
   </nav>
@@ -291,6 +293,11 @@
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
 <script src="../js/core/ui.js?v=20261204-employees-logo"></script>
+<link rel="stylesheet" href="../css/dayplanning-dialogs.css?v=20261204-dayplanning-r01">
+<script src="../js/core/interactive_planning.js?v=20261204-dayplanning-r01"></script>
+<script src="../js/core/dayplanning_locale.js?v=20261204-dayplanning-r01"></script>
+<script src="../js/core/dayplanning_model.js?v=20261204-dayplanning-r01"></script>
+<script src="../js/core/dayplanning_dialogs.js?v=20261204-dayplanning-r01"></script>
 <script src="../js/core/template-order.js?v=20261203-language-complete2"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
   function openAppsMenuSafe(){
@@ -321,6 +328,8 @@ var CWS = window.CWS;</script>
           { id:"rollen", title:CWSL.t("Rollen & rechten"), desc:CWSL.t("Admin/Planner/Viewer rechten."), icon:"🧩" },
         ]},
         { name:"Resources & Capaciteit", hint:CWSL.t("Werknemers, werkweken en kalenders."), items:[
+          { id:"middelen", title:CWSL.t("Middelen"), desc:CWSL.t("Eigen soorten, aantallen en beschikbaarheid."), icon:"MI" },
+          { id:"machines", title:CWSL.t("Machines"), desc:CWSL.t("Machines, onderhoud en reserveringen."), icon:"MA" },
           { id:"werknemers", title:CWSL.t("Werknemers"), desc:CWSL.t("Medewerkers, skills, werkweek."), icon:"👷" },
           { id:"kalender", title:CWSL.t("Niet-werkbare dagen"), desc:CWSL.t("Werkdag/Niet-werkdag per weekdag."), icon:"🗓️" },
           { id:"capaciteit", title:CWSL.t("Capaciteit"), desc:CWSL.t("Uurtypen, targets, overuren."), icon:"⏱️" },
@@ -1827,6 +1836,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
   }
 
   function openModule(moduleId){
+    if(moduleId==="middelen"||moduleId==="machines")return window.CWS_DayPlanningDialogs.openResourceManager({type:moduleId==="machines"?"machine":""});
     // Instellingen must always keep the underlying tables visible.
     // Dedicated SSOT screens are opened via an explicit button in the table manager.
 

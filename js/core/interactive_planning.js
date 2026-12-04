@@ -73,8 +73,12 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const extra = []
       .concat(equipmentRows.map((r, i) => ({ ...r,id:r.id || r.name || `equipment_${i + 1}`, name:r.name || `Materieel ${i + 1}`, dept:r.dept || "", type:"equipment", active:r.active !== false })))
       .concat(toolsRows.map((r, i) => ({ ...r,id:r.id || r.name || `tool_${i + 1}`, name:r.name || `Gereedschap ${i + 1}`, dept:r.dept || "", type:"tool", active:r.active !== false })));
+    // The employee master remains authoritative for names and weekly hours.
+    // Resource-only planning details (time intervals, pauses, absence) are retained.
+    const employeeById = new Map(employees.map(row => [String(row.id), row]));
+    const mergedResources = fromResources.map(row => row.type === "employee" && employeeById.has(String(row.id)) ? {...row, ...employeeById.get(String(row.id))} : row);
     const seen = new Set();
-    return fromResources.concat(employees, extra).filter(r => {
+    return mergedResources.concat(employees, extra).filter(r => {
       const key = String(r.id || r.name);
       if(seen.has(key)) return false;
       seen.add(key);

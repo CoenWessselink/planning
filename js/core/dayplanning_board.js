@@ -1,0 +1,799 @@
+/* CWS day planning: one canonical assignment, multiple views. */
+(function () {
+  "use strict";
+  const W = window;
+  const L = W.CWSLocale || { t: value => value, locale: () => "nl-NL" };
+  const t = value => L.t(value);
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const CP = () => W.CWS_InteractivePlanning;
+  const M = () => W.CWS_DayPlanningModel;
+  const api = () => W.CWS || W.parent?.CWS;
+  const appState = () => api()?.getState?.() || {};
+  const root = () => document.getElementById("cpRoot");
+  const dialogs = () => W.CWS_DayPlanningDialogs;
+  const pad = n => String(n).padStart(2, "0");
+  const iso = date => date.toISOString().slice(0, 10);
+  const asDate = value => new Date(`${value}T12:00:00Z`);
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const addDays = (date, n) => { const d = asDate(date); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+  const dayDiff = (a, b) => Math.round((asDate(a) - asDate(b)) / 86400000);
+  const monday = date => addDays(date, -((asDate(date).getUTCDay() + 6) % 7));
+  const minutes = value => /^\d{2}:\d{2}$/.test(String(value || "")) ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : null;
+  const time = value => `${pad(Math.floor(Math.max(0, value) / 60))}:${pad(Math.max(0, value) % 60)}`;
+  const week = date => M()?.isoWeekMeta?.(date) || CP()?.isoWeekMeta?.(date) || {};
+  const formatDate = (date, options) => asDate(date).toLocaleDateString(L.locale(), { timeZone: "UTC", day: "numeric", month: "long", ...options });
+  const number = value => Number(value || 0).toLocaleString(L.locale(), { maximumFractionDigits: 2 });
+  const uid = () => `dp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const button = (label, action, extra = "", cls = "") => `<button type="button" class="dp-btn ${cls}" data-action="${esc(action)}" ${extra}>${esc(t(label))}</button>`;
+  const columns = [
+    ["project", "Project"], ["phase", "Fase"], ["activity", "Activiteit"], ["department", "Afdeling"],
+    ["people", "Mensen"], ["resources", "Middelen"], ["date", "Datum"], ["time", "Tijd"],
+    ["hours", "Benodigde mensuren"], ["status", "Status"]
+  ];
+  const groupable = new Set(["project", "phase", "activity", "department", "people", "resources"]);
+  let view, selected = new Set(), lastSelected = "", lastItems = [], lastRows = [], lastRange, allItems = [], allResources = [];
+  let initialized = false, unsubscribe, raf = 0, renderSerial = 0, dragging = null, suppressClick = false;
+  let paletteQuery = "", contextNode = null, pendingCommit = false;
+  let resourceById = new Map(), phasesByTask = new Map(), sourceOrder = new Map(), issueCache = new Map();
+
+  function initialState() {
+    const st = appState(), saved = st.ui?.dayPlanningBoard || {};
+    const legacy = { dag: "detail", week: "week", maand: "month" }[st.ui?.departmentPlanningTab];
+    let activeRoute = new URLSearchParams(location.search).get("app") || "";
+    try { activeRoute ||= W.frameElement?.dataset?.activeApp || W.parent?.Router?.getActiveApp?.() || ""; } catch (_) {}
+    const routeScale = { "afdelingsplanning-dag": "detail", "afdelingsplanning-week": "week", "afdelingsplanning-maand": "month" }[activeRoute];
+    const handoffDate = /^\d{4}-\d{2}-\d{2}$/.test(st.ui?.departmentPlanningDate || "") ? st.ui.departmentPlanningDate : "";
+    return cleanState({ date: st.ui?.departmentPlanningDate || today(), scale: legacy || "detail", lens: "work",
+      departmentId: st.ui?.departmentPlanningDept || st.ui?.globalDepartment || "", projectId: "", resourceType: "", resourceId: "", query: "", status: "all",
+      layout: "board", groups: ["project", "phase", "activity"], columns: ["project", "activity", "date", "time", "people", "resources", "hours", "status"],
+      columnWidths: {}, rowOrder: [], collapsed: [], panel: "", leftWidth: 280, savedViews: [], ...saved,
+      ...(handoffDate ? { date: handoffDate } : {}), ...(routeScale ? { scale: routeScale } : {}) });
+  }
+  function cleanState(value) {
+    const v = { ...value };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date || "")) v.date = today();
+    if (!["detail", "day", "week", "month"].includes(v.scale)) v.scale = "detail";
+    if (!["work", "people", "resources"].includes(v.lens)) v.lens = "work";
+    if (!["board", "table"].includes(v.layout)) v.layout = "board";
+    v.groups = [...new Set((v.groups || []).filter(key => groupable.has(key)))];
+    if (!v.groups.length) v.groups = [v.lens === "people" ? "people" : v.lens === "resources" ? "resources" : "activity"];
+    v.columns = [...new Set((v.columns || []).filter(key => columns.some(c => c[0] === key)))];
+    if (!v.columns.length) v.columns = ["activity", "date", "time"];
+    v.collapsed = Array.isArray(v.collapsed) ? v.collapsed : [];
+    v.rowOrder = Array.isArray(v.rowOrder) ? v.rowOrder : [];
+    v.savedViews = Array.isArray(v.savedViews) ? v.savedViews : [];
+    v.leftWidth = Math.max(180, Math.min(600, Number(v.leftWidth) || 280));
+    return v;
+  }
+  function saveView() {
+    if (!api()?.setUi || !view) return;
+    api().setUi(ui => { ui.dayPlanningBoard = clone(view); ui.departmentPlanningDate = view.date; ui.departmentPlanningDept = view.departmentId; });
+  }
+  function setState(patch = {}) {
+    view = cleanState({ ...(view || initialState()), ...patch });
+    closeContext(); saveView(); render();
+  }
+  function notify(message, error = false) {
+    const node = root()?.querySelector(".dp-notice");
+    if (node) { node.textContent = message; node.hidden = false; node.classList.toggle("is-error", error); }
+    W.UI?.toast?.(message);
+  }
+  function invoke(name, ...args) {
+    closeContext();
+    if (typeof dialogs()?.[name] === "function") return dialogs()[name](...args);
+    notify(t("Dit venster kon niet worden geladen. Vernieuw de pagina."), true);
+  }
+  function deptId(value, st = appState()) { return String(api()?.departments?.resolve?.(value, st) || value || ""); }
+  function deptName(value, st = appState()) { return api()?.departments?.label?.(value, st) || value || t("Zonder afdeling"); }
+  function deptMatch(value, filter = view.departmentId) { return !filter || deptId(value) === deptId(filter); }
+  function canEdit(item) { return !!CP()?.canEditDepartment?.(item?.departmentId || view.departmentId || ""); }
+  function projectName(id) { const p = appState().projects?.byId?.[id]; return p ? [p.nr, p.name].filter(Boolean).join(" · ") || id : id || t("Zonder project"); }
+  function resourceName(id) { return resourceById.get(String(id))?.name || id || t("Niet toegewezen"); }
+  function resourceIds(item) {
+    return [...new Set([...(item.resourceBookings || []).map(r => r.resourceId), ...(item.equipmentIds || []), ...(item.toolIds || []), ...(item.vehicleIds || []), ...(item.workspaceIds || [])].map(String).filter(Boolean))];
+  }
+  function employeeIds(item) { return [...new Set((item.employeeIds || []).map(String))]; }
+  function phaseName(item) {
+    return item.phase || item.phaseName || phasesByTask.get(`${item.projectId}/${item.ganttTaskId}`) || deptName(item.departmentId);
+  }
+  function issues(item) {
+    if (issueCache.has(item)) return issueCache.get(item);
+    const out = [];
+    const required = Number(item.requiredPeople || 0);
+    if (required > employeeIds(item).length) out.push(`${required - employeeIds(item).length} ${t("persoon nodig")}`);
+    if (!item.startTime || !item.endTime) out.push(t("Tijd instellen"));
+    for (const r of item.requirements || []) if (!["ready", "available", "confirmed", "done", "gereed", "beschikbaar", "bevestigd", "not_required"].includes(String(r.status || "").toLowerCase())) out.push(r.label || t("Voorwaarde controleren"));
+    if (item.locked) out.push(t("Vergrendeld"));
+    issueCache.set(item, out); return out;
+  }
+  function matches(item, includeRange = true) {
+    if (!deptMatch(item.departmentId)) return false;
+    if (view.projectId && String(item.projectId) !== view.projectId) return false;
+    const ids = resourceIds(item), people = employeeIds(item);
+    if (view.resourceId && !ids.includes(view.resourceId) && !people.includes(view.resourceId)) return false;
+    if (view.resourceType && !ids.some(id => resourceCategory(allResources.find(r => String(r.id) === id)) === view.resourceType)) return false;
+    if (view.status === "unassigned" && people.length && !issues(item).some(s => s.includes(t("persoon nodig")) || s === t("Tijd instellen"))) return false;
+    if (view.status === "attention" && !issues(item).length) return false;
+    if (view.status === "released" && item.releaseStatus !== "released") return false;
+    if (view.query) {
+      const hay = [item.title, item.notes, projectName(item.projectId), phaseName(item), deptName(item.departmentId), ...people.map(resourceName), ...ids.map(resourceName)].join(" ").toLocaleLowerCase();
+      if (!hay.includes(view.query.toLocaleLowerCase())) return false;
+    }
+    if (includeRange && (!item.date || item.date < lastRange.start || item.date > lastRange.end)) return false;
+    return true;
+  }
+  function resourceType(resource) { return String(resource?.type || "resource"); }
+  function resourceCategory(resource) { return resource?.customType ? `custom:${resource.customType}` : resourceType(resource); }
+  function resourceDept(resource) { return resource?.departmentId || resource?.dept || resource?.department || ""; }
+  function isPerson(resource) { return ["employee", "person", "medewerker"].includes(resourceType(resource)); }
+  function isMachine(resource) { return resourceType(resource) === "machine"; }
+  function typeLabel(type) { return String(type).startsWith("custom:") ? String(type).slice(7) : t(({ employee: "Medewerker", person: "Medewerker", equipment: "Materieel", machine: "Machine", tool: "Gereedschap", vehicle: "Voertuig", workspace: "Werkplek", room: "Ruimte", space: "Ruimte", consumable: "Verbruiksmiddel", material: "Materiaal", document: "Document", service: "Dienst", external: "Externe inzet", team: "Ploeg", resource: "Middel" })[type] || type); }
+  function range() {
+    let start = view.date, end = view.date, count = 1, minWidth = 900;
+    if (view.scale === "day") { start = monday(view.date); end = addDays(start, 27); count = 28; minWidth = 840; }
+    if (view.scale === "week") { start = monday(view.date); end = addDays(start, 111); count = 16; minWidth = 960; }
+    if (view.scale === "month") { const d = asDate(view.date); d.setUTCDate(1); start = iso(d); d.setUTCMonth(d.getUTCMonth() + 12); end = addDays(iso(d), -1); count = 12; minWidth = 960; }
+    return { start, end, count, minWidth, startMinute: 360, endMinute: 1080 };
+  }
+  function axisX(date, minute = 0) {
+    const r = lastRange;
+    if (view.scale === "detail") return (minute - r.startMinute) / (r.endMinute - r.startMinute);
+    if (view.scale === "month") {
+      const a = asDate(r.start), d = asDate(date), month = (d.getUTCFullYear() - a.getUTCFullYear()) * 12 + d.getUTCMonth() - a.getUTCMonth();
+      const length = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+      return (month + (d.getUTCDate() - 1 + minute / 1440) / length) / 12;
+    }
+    return (dayDiff(date, r.start) + minute / 1440) / (view.scale === "week" ? 112 : 28);
+  }
+  function axisDate(fraction) {
+    if (view.scale === "detail") return { date: view.date, minute: Math.max(0, Math.min(1425, Math.round((lastRange.startMinute + fraction * (lastRange.endMinute - lastRange.startMinute)) / 15) * 15)) };
+    if (view.scale === "month") {
+      const at = Math.max(0, Math.min(11.9999, fraction * 12)), month = Math.floor(at), d = asDate(lastRange.start); d.setUTCMonth(d.getUTCMonth() + month);
+      const days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+      return { date: addDays(iso(d), Math.floor((at - month) * days)), minute: 480 };
+    }
+    return { date: addDays(lastRange.start, Math.floor(fraction * (view.scale === "week" ? 112 : 28))), minute: 480 };
+  }
+  function periodTitle() { const meta = week(view.date); return view.scale === "detail" ? `${formatDate(view.date, { weekday: "short", year: "numeric" })} · ${t("Week")} ${meta.week}` : `${formatDate(lastRange.start, { month: "short", year: "numeric" })} – ${formatDate(lastRange.end, { month: "short", year: "numeric" })}`; }
+
+  function toolbar() {
+    const st = appState(), departments = api()?.departments?.list?.(st) || [], edit = CP()?.canEdit?.();
+    const departmentTabs = `<button type="button" class="dp-btn dp-department ${!view.departmentId ? "active" : ""}" data-department="">${esc(t("Alle afdelingen"))}</button>` + departments.map(d => `<button type="button" class="dp-btn dp-department ${deptId(d.id) === deptId(view.departmentId) ? "active" : ""}" data-department="${esc(d.id)}">${esc(d.name || d.label || d.id)}</button>`).join("");
+    const scales = [["detail", "Uurdetail"], ["day", "Dag · 4 weken"], ["week", "Week · 16 weken"], ["month", "Maand · 1 jaar"]].map(([key, label]) => `<button type="button" class="dp-btn dp-scale ${view.scale === key ? "active" : ""}" data-scale="${key}" aria-pressed="${view.scale === key}">${esc(t(label))}</button>`).join("");
+    const lenses = [["work", "Werk"], ["people", "Mensen"], ["resources", "Middelen"]].map(([key, label]) => `<button type="button" class="dp-btn ${view.lens === key ? "active" : ""}" data-lens="${key}" aria-pressed="${view.lens === key}">${esc(t(label))}</button>`).join("");
+    const projects = (st.projects?.order || Object.keys(st.projects?.byId || {})).map(id => `<option value="${esc(id)}" ${view.projectId === String(id) ? "selected" : ""}>${esc(projectName(id))}</option>`).join("");
+    const types = [...new Set(allResources.filter(r => !isPerson(r)).map(resourceCategory))].sort().map(type => `<option value="${esc(type)}" ${view.resourceType === type ? "selected" : ""}>${esc(typeLabel(type))}</option>`).join("");
+    const resourceOptions = allResources.filter(r => r.active !== false && deptMatch(resourceDept(r)) && (!view.resourceType || resourceCategory(r) === view.resourceType)).map(r => `<option value="${esc(r.id)}" ${view.resourceId === String(r.id) ? "selected" : ""}>${esc(r.name || r.id)}</option>`).join("");
+    return `<header class="dp-header"><div class="dp-subnav">${button("Capaciteit", "capacity")}<span aria-current="page">${esc(t("Dagplanning"))}</span><div class="dp-grow"></div>${button("Ongedaan", "undo", api()?.canUndo?.() ? "" : "disabled")}${button("Opnieuw", "redo", api()?.canRedo?.() ? "" : "disabled")}</div>
+      <div class="dp-toolbar"><div class="dp-departments" role="group" aria-label="${esc(t("Afdeling"))}">${departmentTabs}</div><div class="dp-grow"></div>${button("+ Werknemer", "add-person", edit ? "" : "disabled")}${button("+ Middel", "add-resource", edit ? "" : "disabled")}</div>
+      <div class="dp-toolbar"><h2>${esc(periodTitle())}</h2><div class="dp-scales" role="group" aria-label="${esc(t("Schaal"))}">${scales}</div><div class="dp-grow"></div>${button("Vandaag", "today")}${button("‹", "prev", `aria-label="${esc(t("Vorige periode"))}"`)}<input type="date" class="dp-input" data-dp="date" aria-label="${esc(t("Datum"))}" value="${esc(view.date)}">${button("›", "next", `aria-label="${esc(t("Volgende periode"))}"`)}${button("+ Inplannen", "add-assignment", edit ? "" : "disabled", "primary")}</div>
+      <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${button("Kolommen", "columns")}${button("Weergave opslaan", "save-view")}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><div class="dp-grow"></div>${button(view.layout === "board" ? "Lijst" : "Planbord", "toggle-layout")}${button("Afdrukken", "print")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
+      <div class="dp-filters" ${view.filtersOpen ? "" : "hidden"}><label>${esc(t("Project"))}<select class="dp-select" data-dp="projectId"><option value="">${esc(t("Alle projecten"))}</option>${projects}</select></label><label>${esc(t("Type middel"))}<select class="dp-select" data-dp="resourceType"><option value="">${esc(t("Alle typen"))}</option>${types}</select></label><label>${esc(t("Mens of middel"))}<select class="dp-select" data-dp="resourceId"><option value="">${esc(t("Iedereen / alle middelen"))}</option>${resourceOptions}</select></label><label>${esc(t("Status"))}<select class="dp-select" data-dp="status">${[["all", "Alle statussen"], ["unassigned", "Nog in te plannen"], ["attention", "Aandacht nodig"], ["released", "Vrijgegeven"]].map(([value, label]) => `<option value="${value}" ${view.status === value ? "selected" : ""}>${esc(t(label))}</option>`).join("")}</select></label>${button("Filters wissen", "clear-filters")}</div>
+      <div class="dp-notice" role="status" aria-live="polite" hidden></div></header>`;
+  }
+  function metricBar() {
+    const st = appState(); let result = {};
+    try { result = M().metrics(st, lastItems, view.scale === "detail" ? view.date : null, { departmentId: view.departmentId, start: lastRange.start, end: lastRange.end }) || {}; } catch (_) { /* A missing calendar is shown as unknown. */ }
+    const metric = (key, label, value, cls = "") => `<span class="${cls}">${esc(t(label))} <strong data-testid="dp-metric-${key}">${value == null ? esc(t("Onbekend")) : number(value)}</strong>${value == null ? "" : ` ${esc(t("mensuren"))}`}</span>`;
+    return `<div class="dp-metrics" aria-label="${esc(t("Uren in de selectie"))}">${metric("required", "Benodigd", result.requiredHours)}${metric("planned", "Ingepland", result.assignedHours)}${metric("unassigned", "Nog toe te wijzen", result.unassignedHours, Number(result.unassignedHours) > 0 ? "dp-warning" : "")}${metric("roster", "Rooster beschikbaar", result.rosterHours)}<span class="dp-small">${lastItems.length} ${esc(t("dagboekingen"))}</span></div>`;
+  }
+  function groupingBar() {
+    return `<div class="dp-groupbar" data-group-drop="end"><span>${esc(t("Groepeer op"))}:</span>${view.groups.map(key => `<span class="dp-group-chip" draggable="true" data-group="${key}" tabindex="0" title="${esc(t("Sleep om de volgorde te veranderen. Alt+pijlen werkt ook."))}"><span class="dp-grip" aria-hidden="true">⠿</span>${esc(t(columns.find(c => c[0] === key)?.[1] || key))}<button type="button" data-action="remove-group" data-value="${key}" aria-label="${esc(t("Groep verwijderen"))}" ${view.groups.length < 2 ? "disabled" : ""}>×</button></span>`).join(`<span class="dp-chevron" aria-hidden="true">›</span>`)}<select class="dp-select dp-add-group" data-dp="addGroup" aria-label="${esc(t("Groep toevoegen"))}"><option value="">+ ${esc(t("Groeperen"))}</option>${columns.filter(([key]) => groupable.has(key) && !view.groups.includes(key)).map(([key, label]) => `<option value="${key}">${esc(t(label))}</option>`).join("")}</select><div class="dp-grow"></div>${button("Werkvoorraad", "backlog", `aria-pressed="${view.panel === "backlog"}"`)}${button("Mensen kiezen", "people-picker", `aria-pressed="${view.panel === "people"}"`)}${button("Middelen kiezen", "resources-picker", `aria-pressed="${view.panel === "resources"}"`)}</div>`;
+  }
+  function selectionBar() {
+    const ids = [...selected].filter(id => allItems.some(a => String(a.id) === id));
+    if (!ids.length) return `<div class="dp-selection-hint">${esc(t("Selecteer werk om te verplaatsen, te delen of af te drukken. Ctrl / Shift voor meerdere boekingen."))}</div>`;
+    return `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}"><strong>${ids.length} ${esc(t("dagboekingen geselecteerd"))}</strong>${button("Bewerken / verplaatsen", "batch")}${button("Delen / uitnodigen", "share")}${button("Afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<div class="dp-grow"></div><span class="dp-small">${esc(t("Ctrl / Cmd-klik of Shift-klik voor meerdere boekingen"))}</span></div>`;
+  }
+  function groupValues(item, key) {
+    if (key === "project") return [{ id: String(item.projectId || "none"), name: projectName(item.projectId) }];
+    if (key === "department") return [{ id: deptId(item.departmentId) || "none", name: deptName(item.departmentId) }];
+    if (key === "phase") return [{ id: phaseName(item), name: phaseName(item) }];
+    if (key === "activity") return [{ id: `${item.projectId || ""}/${item.ganttTaskId || item.title || item.id}`, name: item.title || t("Activiteit") }];
+    const allIds = key === "people" ? employeeIds(item) : resourceIds(item);
+    const filterSameKind = view.resourceId && (key === "people" ? isPerson(resourceById.get(view.resourceId)) : !isPerson(resourceById.get(view.resourceId)));
+    const ids = allIds.filter(id => (!filterSameKind || id === view.resourceId) && (key !== "resources" || !view.resourceType || resourceCategory(resourceById.get(id)) === view.resourceType));
+    return ids.length ? ids.map(id => ({ id, name: resourceName(id), resourceId: id, resourceKind: key })) : allIds.length ? [] : [{ id: "none", name: key === "people" ? t("Nog geen medewerker") : t("Zonder middel") }];
+  }
+  function buildRows() {
+    const tree = { children: new Map(), items: [] };
+    const put = (item, path, depth = 0, node = tree) => {
+      if (depth >= view.groups.length) { if (!node.items.some(a => a.id === item.id)) node.items.push(item); return; }
+      for (const part of groupValues(item, view.groups[depth])) {
+        const key = `${path}/${view.groups[depth]}:${part.id}`;
+        if (!node.children.has(key)) {
+          const field = view.groups[depth];
+          const rank = field === "activity" || field === "phase" ? sourceOrder.get(`${item.projectId}/${item.ganttTaskId}`) ?? node.children.size : field === "project" ? (appState().projects?.order || []).indexOf(item.projectId) : field === "people" || field === "resources" ? allResources.findIndex(r => String(r.id) === part.id) : node.children.size;
+          node.children.set(key, { key, name: part.name, rank: rank < 0 ? node.children.size : rank, resourceId: part.resourceId || node.resourceId || "", resourceKind: part.resourceKind || node.resourceKind || "", depth, children: new Map(), items: [] });
+        }
+        put(item, key, depth + 1, node.children.get(key));
+      }
+    };
+    for (const item of lastItems) put(item, "");
+    const kind = view.groups.length === 1 ? view.groups[0] : "";
+    if (["people", "resources"].includes(kind)) {
+      for (const r of allResources) {
+        if (r.active === false || !deptMatch(resourceDept(r)) || (kind === "people" ? !isPerson(r) : isPerson(r))) continue;
+        if (view.resourceId && String(r.id) !== view.resourceId) continue;
+        if (view.resourceType && resourceCategory(r) !== view.resourceType) continue;
+        if (view.query && !String(r.name || "").toLocaleLowerCase().includes(view.query.toLocaleLowerCase()) && !lastItems.some(a => (kind === "people" ? employeeIds(a) : resourceIds(a)).includes(String(r.id)))) continue;
+        const key = `/${kind}:${r.id}`;
+        if (!tree.children.has(key)) tree.children.set(key, { key, name: r.name || r.id, rank: allResources.indexOf(r), resourceId: String(r.id), resourceKind: kind, depth: 0, children: new Map(), items: [] });
+      }
+    }
+    const rows = [];
+    const walk = node => {
+      const children = [...node.children.values()].sort((a, b) => {
+        const ai = view.rowOrder.indexOf(a.key), bi = view.rowOrder.indexOf(b.key);
+        return (ai < 0 ? 1e6 : ai) - (bi < 0 ? 1e6 : bi) || (a.rank ?? 0) - (b.rank ?? 0) || a.name.localeCompare(b.name, L.locale());
+      });
+      for (const child of children) { rows.push(child); if (!view.collapsed.includes(child.key)) walk(child); }
+    };
+    walk(tree); return rows;
+  }
+  function axisHeader() {
+    let upper = "", lower = "", grid = "";
+    const cell = (label, sub, start, end, attrs = "") => `<button type="button" class="dp-axis-cell" style="left:${start * 100}%;width:${(end - start) * 100}%" data-action="open-date" data-date="${esc(attrs)}" data-slot-date="${esc(attrs)}"><span>${esc(label)}</span><small>${esc(sub)}</small></button>`;
+    if (view.scale === "detail") {
+      const meta = week(view.date); upper = `<span class="dp-axis-band" style="left:0;width:100%">${meta.year} · ${esc(t("Week"))} ${meta.week} · ${esc(formatDate(view.date))}</span>`;
+      const hours = (lastRange.endMinute - lastRange.startMinute) / 60;
+      for (let i = 0; i < hours; i++) lower += `<div class="dp-axis-cell" data-slot-date="${esc(view.date)}" data-slot-start="${time(lastRange.startMinute + i * 60)}" style="left:${i / hours * 100}%;width:${100 / hours}%"><span>${time(lastRange.startMinute + i * 60)}</span></div>`;
+    } else if (view.scale === "day") {
+      for (let w = 0; w < 4; w++) { const d = addDays(lastRange.start, w * 7), meta = week(d); upper += `<span class="dp-axis-band" style="left:${w * 25}%;width:25%">${meta.year} · ${esc(t("Week"))} ${meta.week}</span>`; }
+      for (let i = 0; i < 28; i++) { const d = addDays(lastRange.start, i); lower += cell(String(asDate(d).getUTCDate()), formatDate(d, { weekday: "short", day: undefined, month: undefined }), i / 28, (i + 1) / 28, d); }
+    } else if (view.scale === "week") {
+      const years = new Map();
+      for (let i = 0; i < 16; i++) { const d = addDays(lastRange.start, i * 7), meta = week(d); lower += cell(`W${pad(meta.week)}`, `${pad(asDate(d).getUTCDate())}/${pad(asDate(d).getUTCMonth() + 1)}`, i / 16, (i + 1) / 16, d); const item = years.get(meta.year) || { start: i, count: 0 }; item.count++; years.set(meta.year, item); }
+      for (const [year, value] of years) upper += `<span class="dp-axis-band" style="left:${value.start / 16 * 100}%;width:${value.count / 16 * 100}%">${year} · ${esc(t("ISO-weeknummers"))}</span>`;
+    } else {
+      const years = new Map();
+      for (let i = 0; i < 12; i++) { const d = asDate(lastRange.start); d.setUTCMonth(d.getUTCMonth() + i); const start = iso(d); d.setUTCMonth(d.getUTCMonth() + 1); const end = addDays(iso(d), -1), a = week(start), b = week(end); lower += cell(formatDate(start, { month: "short", day: undefined }), `W${pad(a.week)}–${pad(b.week)}`, i / 12, (i + 1) / 12, start); const item = years.get(asDate(start).getUTCFullYear()) || { start: i, count: 0 }; item.count++; years.set(asDate(start).getUTCFullYear(), item); }
+      for (const [year, value] of years) upper += `<span class="dp-axis-band" style="left:${value.start / 12 * 100}%;width:${value.count / 12 * 100}%">${year}</span>`;
+    }
+    return `<div class="dp-axis-row"><div class="dp-axis-title" style="width:var(--dp-left)">${esc(t(view.lens === "work" ? "Project / werk" : view.lens === "people" ? "Medewerker" : "Middel"))}<span class="dp-left-resizer" data-left-resize role="separator" aria-label="${esc(t("Breedte naamkolom"))}" aria-orientation="vertical" tabindex="0"></span></div><div class="dp-axis"><div class="dp-axis-upper">${upper}</div><div class="dp-axis-lower">${lower}</div></div></div>`;
+  }
+  function gridBackground() {
+    if (view.scale === "detail") return `<div class="dp-grid-lines" style="--dp-cells:${(lastRange.endMinute - lastRange.startMinute) / 60}"></div>`;
+    let html = "";
+    if (view.scale === "day") for (let i = 0; i < 28; i++) { const date = addDays(lastRange.start, i); if (CP()?.isNonWorkingDate?.(appState(), date)) html += `<span class="dp-nonworking" data-date="${esc(date)}" style="left:${i / 28 * 100}%;width:${100 / 28}%" title="${esc(t("Niet-werkbare dag"))}"></span>`; }
+    return `${html}<div class="dp-grid-lines" style="--dp-cells:${lastRange.count}"></div>`;
+  }
+  function resourceBackground(row) {
+    if (view.scale !== "detail" || !row.resourceId || !M()?.availability) return "";
+    const r = allResources.find(x => String(x.id) === row.resourceId); if (!r) return "";
+    let av; try { av = M().availability(appState(), r, view.date); } catch (_) { return ""; }
+    let html = "";
+    if (av?.nonWorking || av?.hours === 0) return `<div class="dp-unavailable"><span>${esc(t("Niet beschikbaar"))}</span></div>`;
+    for (const b of [...(av?.breaks || []), ...(av?.blocked || [])]) {
+      const start = typeof b.start === "number" ? b.start : minutes(b.start || b.startTime), end = typeof b.end === "number" ? b.end : minutes(b.end || b.endTime);
+      if (start == null || end == null || end <= start) continue;
+      const x = Math.max(0, axisX(view.date, start)), right = Math.min(1, axisX(view.date, end));
+      if (right > x) html += `<span class="dp-blocked-time" style="left:${x * 100}%;width:${(right - x) * 100}%" title="${esc(b.label || b.reason || t("Niet beschikbaar"))}"></span>`;
+    }
+    return html;
+  }
+  function clusterItems(items) {
+    if (view.scale === "detail") return items.map(item => ({ items: [item], start: item.date, end: item.date, minuteStart: minutes(item.startTime), minuteEnd: minutes(item.endTime) }));
+    const groups = new Map();
+    for (const item of items) { const key = `${item.projectId}/${item.ganttTaskId || item.title || item.id}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(item); }
+    const clusters = [];
+    for (const group of groups.values()) { group.sort((a, b) => a.date.localeCompare(b.date)); let current = null; for (const item of group) { if (!current || dayDiff(item.date, current.end) > 3) { current = { items: [], start: item.date, end: item.date }; clusters.push(current); } current.items.push(item); current.end = item.date; } }
+    return clusters;
+  }
+  function renderLeaf(row, rowIndex) {
+    const clusters = clusterItems(row.items), lanes = [], bars = []; let unknownCount = 0;
+    for (const cluster of clusters) {
+      let start = axisX(cluster.start, cluster.minuteStart), end = axisX(view.scale === "detail" ? cluster.end : addDays(cluster.end, 1), cluster.minuteEnd);
+      const unscheduled = view.scale === "detail" && (cluster.minuteStart == null || cluster.minuteEnd == null || cluster.minuteEnd <= cluster.minuteStart);
+      if (unscheduled) { start = 0; end = 0.6; unknownCount++; }
+      const x = Math.max(0, start), right = Math.min(1, end);
+      if (right <= 0 || x >= 1) continue;
+      let lane = lanes.findIndex(stop => stop <= x); if (lane < 0) { lane = lanes.length; lanes.push(0); } lanes[lane] = right + 0.003;
+      const item = cluster.items[0], ids = cluster.items.map(a => String(a.id)), isSelected = ids.every(id => selected.has(id)), attention = cluster.items.flatMap(issues), locked = cluster.items.some(a => a.locked), editable = cluster.items.every(canEdit) && !locked;
+      const title = view.lens === "work" ? item.title || t("Activiteit") : `${projectName(item.projectId)} / ${item.title || t("Activiteit")}`;
+      const hint = unscheduled ? `${t("Tijd instellen")} · ${number(item.hours)} ${t("mensuren")}` : view.scale === "detail" ? `${item.startTime}–${item.endTime} · ${employeeIds(item).map(resourceName).join(", ") || t("Geen medewerker")}${resourceIds(item).length ? ` · ${resourceIds(item).map(resourceName).join(", ")}` : ""}` : `${formatDate(cluster.start, { month: "short" })} – ${formatDate(cluster.end, { month: "short" })} · ${cluster.items.length} ${t("dagboekingen")}`;
+      bars.push(`<div class="dp-block ${attention.length ? "has-attention" : ""} ${isSelected ? "is-selected" : ""} ${unscheduled ? "is-unscheduled" : ""} ${locked ? "is-locked" : ""}" role="button" tabindex="0" data-assignment-id="${esc(item.id)}" data-assignment-ids="${esc(JSON.stringify(ids))}" data-row-key="${esc(row.key)}" data-source-resource="${esc(row.resourceId || "")}" data-source-kind="${esc(row.resourceKind || "")}" data-start-date="${esc(cluster.start)}" data-end-date="${esc(cluster.end)}" aria-label="${esc(`${title}. ${hint}${attention.length ? `. ${attention.join(", ")}` : ""}`)}" aria-pressed="${isSelected}" style="left:${x * 100}%;width:max(30px,${Math.max(0.002, right - x) * 100}%);top:${8 + lane * 49}px" title="${esc(`${title}\n${hint}${attention.length ? `\n${attention.join(" · ")}` : ""}`)}">
+        ${editable && !unscheduled ? `<span class="dp-resize start" data-resize="start" role="button" tabindex="0" aria-label="${esc(t("Begintijd wijzigen"))}"></span>` : ""}<span class="dp-block-label">${esc(title)}</span><span class="dp-block-sub">${esc(hint)}</span><span class="dp-block-actions"><input type="checkbox" data-select-id="${esc(item.id)}" aria-label="${esc(t("Werkpakket selecteren"))}" ${isSelected ? "checked" : ""}><button type="button" data-action="block-menu" aria-label="${esc(t("Acties"))}">⋯</button></span>${editable && !unscheduled ? `<span class="dp-resize end" data-resize="end" role="button" tabindex="0" aria-label="${esc(t("Eindtijd wijzigen"))}"></span>` : ""}</div>`);
+    }
+    const r = row.resourceId && allResources.find(x => String(x.id) === row.resourceId), extra = r ? `${typeLabel(resourceCategory(r))}${r.quantity != null && !isPerson(r) ? ` · ${number(r.quantity)} ${r.unit || t("stuks")}` : ""}` : `${row.items.length} ${t("dagboekingen")}`;
+    const height = Math.max(58, lanes.length * 49 + 12);
+    return `<div class="dp-timeline-row dp-resource-row" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" style="min-height:${height}px"><div class="dp-row-label" style="padding-left:${10 + row.depth * 15}px"><span class="dp-row-grip" draggable="true" data-row-drag="${esc(row.key)}" tabindex="0" role="button" aria-label="${esc(t("Rijvolgorde veranderen"))}">⠿</span><div><strong>${esc(row.name)}</strong><small>${esc(extra)}</small></div>${r ? `<button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(r.id)}" aria-label="${esc(t("Middel of medewerker bewerken"))}">⋯</button>` : ""}</div><div class="dp-track" data-row-index="${rowIndex}" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" data-slot-date="${esc(view.date)}" style="height:${height}px">${gridBackground()}${resourceBackground(row)}${bars.join("")}${!row.items.length ? `<span class="dp-empty-track">${esc(t("Sleep werk hierheen of dubbelklik om in te plannen"))}</span>` : ""}</div></div>`;
+  }
+  function timeline() {
+    lastRows = buildRows();
+    if (!lastRows.length) return `<div class="dp-empty"><h3>${esc(t("Hier begint de dagplanning"))}</h3><p>${esc(allItems.length ? t("Geen werk binnen de gekozen periode en filters. Kies een andere datum of open de werkvoorraad.") : t("Plan bestaand projectwerk in en wijs mensen en middelen toe."))}</p>${button("Werkvoorraad openen", "backlog")}${button("+ Inplannen", "add-assignment", CP()?.canEdit?.() ? "" : "disabled", "primary")}</div>`;
+    return `<div class="dp-scroll" data-dp-scroll><div class="dp-timeline" style="--dp-left:${view.leftWidth}px;--dp-min:${lastRange.minWidth}px">${axisHeader()}${lastRows.map((row, i) => row.children.size ? `<div class="dp-group-row" data-row-key="${esc(row.key)}"><button type="button" data-action="collapse" data-value="${esc(row.key)}" style="padding-left:${12 + row.depth * 15}px" aria-expanded="${!view.collapsed.includes(row.key)}"><span>${view.collapsed.includes(row.key) ? "▸" : "▾"}</span>${esc(row.name)}</button></div>` : renderLeaf(row, i)).join("")}</div></div>`;
+  }
+  function columnValue(item, key) {
+    if (key === "project") return projectName(item.projectId);
+    if (key === "activity") return item.title || t("Activiteit");
+    if (key === "phase") return phaseName(item);
+    if (key === "department") return deptName(item.departmentId);
+    if (key === "people") return employeeIds(item).map(resourceName).join(", ") || "—";
+    if (key === "resources") return resourceIds(item).map(resourceName).join(", ") || "—";
+    if (key === "date") return `${formatDate(item.date, { month: "short", year: "numeric" })} · W${pad(week(item.date).week)}`;
+    if (key === "time") return item.startTime && item.endTime ? `${item.startTime}–${item.endTime}` : t("Tijd instellen");
+    if (key === "hours") return number(item.hours);
+    if (key === "status") return issues(item).join(" · ") || t(item.releaseStatus === "released" ? "Vrijgegeven" : "Gepland");
+    return "";
+  }
+  function tableView() {
+    return `<div class="dp-scroll dp-table-scroll" data-dp-scroll><table class="dp-table"><thead><tr><th class="dp-check-col"><input type="checkbox" data-action="select-all" aria-label="${esc(t("Alle zichtbare dagboekingen selecteren"))}" ${lastItems.length && lastItems.every(a => selected.has(String(a.id))) ? "checked" : ""}></th>${view.columns.map(key => `<th draggable="true" data-column="${key}" tabindex="0" style="${view.columnWidths?.[key] ? `width:${Math.max(80, Number(view.columnWidths[key]))}px;` : ""}" title="${esc(t("Sleep om te ordenen of sleep naar Groepeer op"))}"><span class="dp-grip">⠿</span>${esc(t(columns.find(c => c[0] === key)?.[1] || key))}<span class="dp-column-resize" data-column-resize="${key}"></span></th>`).join("")}<th>${esc(t("Acties"))}</th></tr></thead><tbody>${lastItems.map(item => `<tr data-assignment-id="${esc(item.id)}" data-assignment-ids="${esc(JSON.stringify([String(item.id)]))}" class="${selected.has(String(item.id)) ? "is-selected" : ""}" tabindex="0"><td><input type="checkbox" data-select-id="${esc(item.id)}" aria-label="${esc(t("Werkpakket selecteren"))}" ${selected.has(String(item.id)) ? "checked" : ""}></td>${view.columns.map(key => `<td>${esc(columnValue(item, key))}</td>`).join("")}<td><button type="button" class="dp-icon-btn" data-action="edit-assignment" aria-label="${esc(t("Bewerken"))}" ${canEdit(item) ? "" : "disabled"}>✎</button><button type="button" class="dp-icon-btn" data-action="block-menu" aria-label="${esc(t("Acties"))}">⋯</button></td></tr>`).join("") || `<tr><td colspan="${view.columns.length + 2}">${esc(t("Geen dagboekingen binnen deze selectie."))}</td></tr>`}</tbody></table></div>`;
+  }
+  function mobileCard(item) {
+    return `<article class="dp-mobile-card ${issues(item).length ? "has-attention" : ""} ${selected.has(String(item.id)) ? "is-selected" : ""}" data-assignment-id="${esc(item.id)}" data-assignment-ids="${esc(JSON.stringify([String(item.id)]))}"><div class="dp-mobile-card-head"><input type="checkbox" data-select-id="${esc(item.id)}" aria-label="${esc(t("Selecteren"))}" ${selected.has(String(item.id)) ? "checked" : ""}><strong>${esc(columnValue(item, "date"))}</strong><button type="button" class="dp-icon-btn" data-action="block-menu" aria-label="${esc(t("Acties"))}">⋯</button></div><button type="button" class="dp-mobile-card-main" data-action="details"><span>${esc(columnValue(item, "time"))}</span><strong>${esc(projectName(item.projectId))} / ${esc(item.title)}</strong><span>${esc(columnValue(item, "people"))}</span><span>${esc(columnValue(item, "resources"))}</span><small>${esc(columnValue(item, "status"))}</small></button></article>`;
+  }
+  function mobileList() {
+    const empty = `<p class="dp-empty">${esc(t("Geen werk in deze periode. Open de werkvoorraad of kies een andere datum."))}</p>`;
+    if (view.lens === "work") return `<div class="dp-mobile-list">${lastItems.map(mobileCard).join("") || empty}</div>`;
+    const people = view.lens === "people", groups = new Map(), unassigned = [];
+    for (const resource of allResources) if (resource.active !== false && deptMatch(resourceDept(resource)) && (people ? isPerson(resource) : !isPerson(resource)) && (!view.resourceId || String(resource.id) === view.resourceId) && (!view.resourceType || resourceCategory(resource) === view.resourceType)) groups.set(String(resource.id), { resource, items: [] });
+    for (const item of lastItems) {
+      const ids = people ? employeeIds(item) : resourceIds(item);
+      if (!ids.length) unassigned.push(item);
+      for (const id of ids) { if (!groups.has(id)) { const resource = resourceById.get(id); if (resource && (!view.resourceId || id === view.resourceId) && (!view.resourceType || people || resourceCategory(resource) === view.resourceType)) groups.set(id, { resource, items: [] }); } groups.get(id)?.items.push(item); }
+    }
+    const html = [...groups].filter(([, group]) => !view.query || group.items.length || String(group.resource.name).toLocaleLowerCase().includes(view.query.toLocaleLowerCase())).map(([id, { resource, items }]) => {
+      const unit = ["consumable", "requirement"].includes(resource.planningMode) ? resource.unit || t("stuks") : t("uur ingepland");
+      const amount = people ? items.reduce((sum, item) => sum + (M().productiveHours?.(appState(), item, resource) || 0), 0) : ["consumable", "requirement"].includes(resource.planningMode) ? items.reduce((sum, item) => sum + (item.resourceBookings || []).filter(b => b.resourceId === id).reduce((n, b) => n + Number(b.quantity || 0), 0), 0) : items.reduce((sum, item) => sum + Math.max(0, ((minutes(item.endTime) || 0) - (minutes(item.startTime) || 0)) / 60), 0);
+      return `<section class="dp-mobile-resource" data-mobile-resource-id="${esc(id)}"><header class="dp-mobile-resource-head"><button type="button" data-action="resource-details" data-value="${esc(id)}"><strong>${esc(resource.name || id)}</strong><small>${esc(typeLabel(resourceCategory(resource)))} · ${number(amount)} ${esc(unit)}</small></button><button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(id)}" aria-label="${esc(t("Eigenschappen"))}">⋯</button></header>${items.map(mobileCard).join("") || `<div class="dp-mobile-free"><span>${esc(t("Geen werk ingepland"))}</span>${button("+ Inplannen", "add-assignment", `data-default-resource="${esc(id)}" ${CP()?.canEdit?.() ? "" : "disabled"}`)}</div>`}</section>`;
+    }).join("");
+    return `<div class="dp-mobile-list">${html}${unassigned.length ? `<section class="dp-mobile-resource"><h3>${esc(t(people ? "Nog geen medewerker" : "Zonder middel"))}</h3>${unassigned.map(mobileCard).join("")}</section>` : ""}${!html && !unassigned.length ? empty : ""}</div>`;
+  }
+  function palette() {
+    if (!view.panel) return "";
+    let cards = "", heading = t(view.panel === "people" ? "Mensen kiezen" : view.panel === "resources" ? "Middelen kiezen" : "Werkvoorraad");
+    if (view.panel === "backlog") {
+      let sources = []; try { sources = M().sourceTasks(appState()) || []; } catch (_) { /* The list remains empty for a project without source tasks. */ }
+      const candidates = allItems.filter(item => matches(item, false) && (!item.startTime || !employeeIds(item).length || issues(item).length));
+      const represented = new Set(candidates.map(a => `${a.projectId}/${a.ganttTaskId}`));
+      const rows = [...candidates.map(item => ({ item, source: false })), ...sources.filter(src => !represented.has(`${src.projectId}/${src.ganttTaskId || src.id}`) && !allItems.some(a => `${a.projectId}/${a.ganttTaskId}` === `${src.projectId}/${src.ganttTaskId || src.id}`) && deptMatch(src.departmentId) && (!view.projectId || src.projectId === view.projectId)).map(item => ({ item, source: true }))];
+      cards = rows.filter(({ item }) => `${item.title || item.name} ${projectName(item.projectId)}`.toLocaleLowerCase().includes(paletteQuery.toLocaleLowerCase())).map(({ item, source }) => {
+        const payload = { kind: source ? "source" : "assignment", id: String(item.id), projectId: item.projectId, ganttTaskId: item.ganttTaskId || item.id };
+        return `<div class="dp-pickcard" draggable="true" data-payload="${esc(JSON.stringify(payload))}"><span class="dp-pick-grip" data-pick-grip tabindex="0" aria-label="${esc(t("Sleep naar planning"))}">⠿</span><div><strong>${esc(item.title || item.name)}</strong><small>${esc(projectName(item.projectId))}</small><small>${item.date ? esc(formatDate(item.date, { month: "short" })) + " · " : ""}${number(item.hours)} ${esc(t("mensuren"))}</small></div><button type="button" class="dp-icon-btn" data-action="pick-assign" aria-label="${esc(t("Inplannen"))}">+</button></div>`;
+      }).join("");
+    } else {
+      cards = allResources.filter(r => r.active !== false && deptMatch(resourceDept(r)) && (view.panel === "people" ? isPerson(r) : !isPerson(r)) && (!view.resourceType || view.panel === "people" || resourceCategory(r) === view.resourceType) && `${r.name} ${typeLabel(resourceCategory(r))}`.toLocaleLowerCase().includes(paletteQuery.toLocaleLowerCase())).map(r => {
+        let availability = ""; try { const av = M().availability?.(appState(), r, view.date); availability = av?.hours == null ? t("Rooster onbekend") : `${number(av.hours)} ${t("uur volgens rooster")}`; } catch (_) { availability = t("Beschikbaarheid controleren"); }
+        const payload = { kind: "resource", id: String(r.id), type: resourceType(r) };
+        return `<div class="dp-pickcard" draggable="true" data-payload="${esc(JSON.stringify(payload))}"><span class="dp-pick-grip" data-pick-grip tabindex="0" aria-label="${esc(t("Sleep naar werkpakket"))}">⠿</span><div><strong>${esc(r.name || r.id)}</strong><small>${esc(typeLabel(resourceCategory(r)))} · ${esc(deptName(resourceDept(r)))}</small><small>${esc(r.planningMode === "pool" ? `${r.quantity ?? 0} ${r.unit || t("stuks")}` : availability)}</small></div><button type="button" class="dp-icon-btn" data-action="pick-assign" aria-label="${esc(t("Toewijzen aan geselecteerd werk"))}">+</button><button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(r.id)}" aria-label="${esc(t("Eigenschappen"))}">⋯</button></div>`;
+      }).join("");
+    }
+    return `<aside class="dp-palette" aria-label="${esc(heading)}"><header><h3>${esc(heading)}</h3>${button("×", "close-panel", `aria-label="${esc(t("Sluiten"))}"`)}</header><input type="search" class="dp-input" data-dp="paletteQuery" value="${esc(paletteQuery)}" placeholder="${esc(t("Zoeken…"))}" aria-label="${esc(t("Zoeken in keuzelijst"))}"><p class="dp-small">${esc(t("Sleep op een werkpakket, of selecteer het werk en klik op +."))}</p><div class="dp-palette-list">${cards || `<p class="dp-small">${esc(t("Geen resultaten binnen deze selectie."))}</p>`}</div>${view.panel === "resources" ? button("Middelen beheren", "resource-manager") : ""}</aside>`;
+  }
+  function render() {
+    if (!root() || !M() || !CP()) return;
+    if (!view) view = initialState();
+    if (dragging || pendingCommit) return;
+    const currentScroll = root().querySelector("[data-dp-scroll]"), left = currentScroll?.scrollLeft || 0, top = currentScroll?.scrollTop || 0;
+    const focus = document.activeElement?.dataset?.dp, caret = document.activeElement?.selectionStart;
+    allResources = M().resources(appState()) || []; allItems = M().list(appState()) || [];
+    resourceById = new Map(allResources.map(resource => [String(resource.id), resource])); phasesByTask = new Map(); sourceOrder = new Map(); issueCache = new Map();
+    for (const [projectId, model] of Object.entries(appState().ganttV2?.byProject || {})) { const rows = model?.rows || [], byId = new Map(rows.map(row => [String(row.id), row])); for (const [index, row] of rows.entries()) { sourceOrder.set(`${projectId}/${row.id}`, index); const parent = byId.get(String(row.parentId || row.parent || "")); if (parent) phasesByTask.set(`${projectId}/${row.id}`, parent.name || parent.title); } }
+    lastRange = range(); lastItems = allItems.filter(item => matches(item)).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.startTime).localeCompare(String(b.startTime)) || String(a.id).localeCompare(String(b.id)));
+    const existing = new Set(allItems.map(a => String(a.id))); selected = new Set([...selected].filter(id => existing.has(id)));
+    const content = view.layout === "table" ? tableView() : timeline();
+    root().innerHTML = `<section class="dp-board" data-testid="dayplanning-board" data-ready="true" data-view="${esc(view.lens)}" data-scale="${esc(view.scale)}" data-render="${++renderSerial}">${toolbar()}${metricBar()}${groupingBar()}<div class="dp-selection-slot">${selectionBar()}</div><div class="dp-workspace ${view.panel ? "has-palette" : ""}"><main class="dp-main"><div class="dp-desktop-content">${content}</div>${mobileList()}</main>${palette()}</div><footer class="dp-footer"><span>${esc(t("Sleep werk, mensen of middelen. Dubbelklik voor invoer; rechtermuisknop of ⋯ voor acties."))}</span><span>${esc(t("Wijzigingen blijven gekoppeld aan dezelfde projectactiviteit."))}</span></footer><div class="dp-drag-preview" role="status" aria-live="polite" hidden></div></section>`;
+    const scroll = root().querySelector("[data-dp-scroll]"); if (scroll) { scroll.scrollLeft = left; scroll.scrollTop = top; }
+    if (focus) { const element = root().querySelector(`[data-dp="${focus}"]`); if (element) { element.focus({ preventScroll: true }); if (typeof caret === "number") try { element.setSelectionRange(caret, caret); } catch (_) {} } }
+    bind();
+  }
+
+  function getIds(element) {
+    if (!element) return [];
+    try { return JSON.parse(element.dataset.assignmentIds || "[]").map(String); } catch (_) { return element.dataset.assignmentId ? [String(element.dataset.assignmentId)] : []; }
+  }
+  function getItems(ids) { const set = new Set(ids.map(String)); return M().list(appState()).filter(item => set.has(String(item.id))); }
+  function selectedOr(ids) { return ids.some(id => selected.has(id)) ? [...selected] : ids; }
+  function updateSelectionDOM() {
+    // Keep the actual block nodes and their position stable between the two
+    // clicks of a native double-click. Selection never rebuilds the timeline.
+    const slot = root()?.querySelector(".dp-selection-slot"); if (slot) slot.innerHTML = selectionBar();
+    root()?.querySelectorAll("[data-assignment-ids]").forEach(element => {
+      const ids = getIds(element), active = !!ids.length && ids.every(id => selected.has(id));
+      element.classList.toggle("is-selected", active); if (element.matches(".dp-block")) element.setAttribute("aria-pressed", String(active));
+      element.querySelectorAll("[data-select-id]").forEach(input => { input.checked = active; });
+    });
+    const all = root()?.querySelector('[data-action="select-all"]'); if (all) all.checked = !!lastItems.length && lastItems.every(item => selected.has(String(item.id)));
+  }
+  function select(ids, event = {}, checked) {
+    if (!ids.length) return;
+    const first = ids[0];
+    if (event.shiftKey && lastSelected) {
+      const order = lastItems.map(a => String(a.id)), a = order.indexOf(lastSelected), b = order.indexOf(first);
+      if (a >= 0 && b >= 0) for (const id of order.slice(Math.min(a, b), Math.max(a, b) + 1)) selected.add(id);
+    } else if (checked != null || event.ctrlKey || event.metaKey) {
+      const remove = checked === false || checked == null && ids.every(id => selected.has(id));
+      for (const id of ids) remove ? selected.delete(id) : selected.add(id);
+    } else selected = new Set(ids);
+    lastSelected = first; updateSelectionDOM();
+  }
+  function closeContext() { contextNode?.remove(); contextNode = null; }
+  function showContext(element, x, y) {
+    closeContext();
+    const ids = selectedOr(getIds(element)), items = getItems(ids), editable = items.length && items.every(canEdit);
+    contextNode = document.createElement("div"); contextNode.className = "dp-context-menu"; contextNode.setAttribute("role", "menu");
+    const actions = [["details", "Details / benodigdheden"], ...(ids.length === 1 ? [["edit", "Bewerken"]] : []), ["move", "Selectie verplaatsen"], ["people", "Mensen toevoegen"], ["resources", "Middelen toevoegen"], ["share", "Delen / uitnodigen"], ["release", "Vrijgeven"], ["remove", "Uit dagplanning halen"]];
+    contextNode.innerHTML = `<strong>${ids.length} ${esc(t("dagboekingen"))}</strong>` + actions.map(([key, label]) => `<button type="button" role="menuitem" data-context-action="${key}" ${!["details", "share"].includes(key) && !editable ? "disabled" : ""}>${esc(t(label))}</button>`).join("");
+    document.body.append(contextNode);
+    contextNode.style.left = `${Math.max(4, Math.min(x, W.innerWidth - contextNode.offsetWidth - 8))}px`;
+    contextNode.style.top = `${Math.max(4, Math.min(y, W.innerHeight - contextNode.offsetHeight - 8))}px`;
+    contextNode.onclick = async event => {
+      const action = event.target.closest("[data-context-action]")?.dataset.contextAction; if (!action) return;
+      selected = new Set(ids); closeContext();
+      if (action === "details") return invoke("openDetails", ids[0]);
+      if (action === "edit") return invoke("openAssignment", { assignmentId: ids[0] });
+      if (action === "move") return invoke("openBatch", ids);
+      if (action === "people" || action === "resources") return setState({ panel: action });
+      if (action === "share") return invoke("openShare", ids);
+      if (action === "release") return commit(items.map(item => ({ ...item, releaseStatus: "released" })), "dayplanning_release", t("Werkpakketten vrijgegeven"));
+      if (action === "remove") return removeAssignments(ids);
+    };
+    contextNode.querySelector("button:not(:disabled)")?.focus();
+  }
+  async function commit(items, reason = "dayplanning_board_updated", message = t("Planning gewijzigd"), removeIds = []) {
+    if (pendingCommit || !items.length && !removeIds.length) return false;
+    const existing = M().list(appState());
+    if (items.some(item => !canEdit(item)) || removeIds.some(id => !canEdit(existing.find(a => a.id === id)))) { notify(t("Je hebt geen bewerkrechten voor deze afdeling."), true); return false; }
+    const check = M().validate(appState(), items, { replacingIds: items.map(a => a.id), removeIds });
+    if (!check.ok) { notify(check.errors.map(e => t(e.message)).join(" · "), true); return false; }
+    pendingCommit = true;
+    try {
+      if (typeof dialogs()?.saveItems === "function") await dialogs().saveItems(items, { reason, removeIds });
+      else {
+        const result = api().mutate(reason, { assignmentIds: items.map(a => a.id), removeIds }, draft => {
+          const applied = M().applyToDraft(draft, items, { replacingIds: items.map(a => a.id), removeIds });
+          if (!applied.ok) throw new Error(applied.errors.map(e => e.message).join(" · "));
+          return draft;
+        });
+        if (result?.ok === false) throw new Error(result.error || t("Opslaan is niet gelukt."));
+        const saved = await api().persistNow?.(reason);
+        if (saved === false || api().hasPendingChanges?.()) throw new Error(t("De wijziging is lokaal bewaard, maar nog niet gedeeld opgeslagen."));
+      }
+      selected = new Set(check.items.map(item => String(item.id))); pendingCommit = false; render();
+      notify(`${message}${check.warnings.length ? ` · ${check.warnings.map(e => t(e.message)).join(" · ")}` : ""}`);
+      return true;
+    } catch (error) { pendingCommit = false; render(); notify(error.message || t("Opslaan is niet gelukt."), true); return false; }
+  }
+  function removeAssignments(ids) {
+    const items = getItems(ids), fromSources = items.some(a => a.sourceAssignmentId || ["gantt", "ganttV2"].includes(a.source));
+    if (fromSources) { notify(t("Gekoppeld projectwerk blijft behouden. Wis de inzet of wijzig het werkpakket via Bewerken."), true); return invoke("openAssignment", { assignmentId: items[0]?.id }); }
+    const content = document.createElement("p"); content.textContent = t("Deze dagboekingen en hun inzet worden verwijderd. De projectactiviteiten blijven behouden.");
+    W.UI.openModal({title:t("Uit dagplanning halen"),contentEl:content,actions:[{ label: t("Annuleren"), onClick: ({ close }) => close() }, { label: t("Verwijderen"), className: "btn danger", onClick: async ({ close }) => { if (await commit([], "dayplanning_removed", t("Dagboekingen verwijderd"), ids)) close(); } }]});
+  }
+  function navigateDate(direction) {
+    if (view.scale === "month") { const d = asDate(view.date); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + direction * 12); return setState({ date: iso(d) }); }
+    setState({ date: addDays(view.date, direction * ({ detail: 1, day: 28, week: 112 }[view.scale] || 1)) });
+  }
+  function exportCSV() {
+    const separator = ";", safe = value => { let text = String(value ?? ""); if (/^[=+@\-\t\r]/.test(text)) text = "'" + text; return `"${text.replace(/"/g, '""')}"`; };
+    const data = [[...view.columns.map(key => t(columns.find(c => c[0] === key)?.[1] || key))], ...lastItems.map(item => view.columns.map(key => columnValue(item, key)))].map(row => row.map(safe).join(separator)).join("\r\n");
+    const blob = new Blob(["\ufeff", data], { type: "text/csv;charset=utf-8" }), url = URL.createObjectURL(blob), link = document.createElement("a"); link.href = url; link.download = `CWS_Dagplanning_${lastRange.start}_${lastRange.end}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }
+  function savePreset() {
+    const input = document.createElement("input"); input.className = "dp-input"; input.placeholder = t("Naam van deze weergave"); input.maxLength = 100; input.setAttribute("aria-label", t("Naam van deze weergave"));
+    W.UI.openModal({title:t("Weergave opslaan"),contentEl:input,actions:[{ label: t("Annuleren"), onClick: ({ close }) => close() }, { label: t("Opslaan"), className: "btn primary", onClick: ({ close }) => {
+      const name = input.value.trim(); if (!name) { input.focus(); return; }
+      const snapshot = clone(view); delete snapshot.savedViews; snapshot.panel = "";
+      const saved = view.savedViews.filter(p => p.name !== name); saved.push({ name, state: snapshot }); setState({ savedViews: saved }); close();
+    } }]});
+    input.focus();
+  }
+  function bind() {
+    const el = root();
+    el.onclick = event => {
+      if (suppressClick) { suppressClick = false; event.preventDefault(); return; }
+      const target = event.target, lens = target.closest("button[data-lens]"), scale = target.closest("button[data-scale]"), department = target.closest("button[data-department]");
+      if (lens) return setState({ lens: lens.dataset.lens, groups: lens.dataset.lens === "people" ? ["people"] : lens.dataset.lens === "resources" ? ["resources"] : ["project", "phase", "activity"], resourceType: "", resourceId: "", collapsed: [] });
+      if (scale) return setState({ scale: scale.dataset.scale });
+      if (department) return setState({ departmentId: department.dataset.department, resourceId: "", collapsed: [] });
+      const actionNode = target.closest("[data-action]"), action = actionNode?.dataset.action, block = target.closest("[data-assignment-id]");
+      if (actionNode?.disabled) return;
+      if (action === "capacity") return CP().route("capaciteit");
+      if (action === "today") return setState({ date: today() });
+      if (action === "prev" || action === "next") return navigateDate(action === "prev" ? -1 : 1);
+      if (action === "undo" || action === "redo") { api()?.[action]?.(); return render(); }
+      if (action === "add-assignment") return invoke("openAssignment", { date: view.date, departmentId: view.departmentId, projectId: view.projectId, resourceId: actionNode.dataset.defaultResource || view.resourceId });
+      if (action === "add-person") return invoke("openEmployee", { departmentId: view.departmentId });
+      if (action === "add-resource") return invoke("openResource", { departmentId: view.departmentId });
+      if (action === "resource-manager") return invoke("openResourceManager");
+      if (action === "resource-details") { const resource = allResources.find(r => String(r.id) === actionNode.dataset.value); return invoke(isPerson(resource) ? "openEmployee" : "openResource", actionNode.dataset.value); }
+      if (action === "columns") return invoke("openColumns");
+      if (action === "filters") return setState({ filtersOpen: !view.filtersOpen });
+      if (action === "clear-filters") return setState({ projectId: "", resourceType: "", resourceId: "", query: "", status: "all" });
+      if (action === "toggle-layout") return setState({ layout: view.layout === "board" ? "table" : "board" });
+      if (action === "save-view") return savePreset();
+      if (action === "print" || action === "print-selection") return invoke("print", action === "print-selection" ? [...selected] : null);
+      if (action === "export-csv") return exportCSV();
+      if (action === "backlog" || action === "people-picker" || action === "resources-picker") { const panel = { backlog: "backlog", "people-picker": "people", "resources-picker": "resources" }[action]; return setState({ panel: view.panel === panel ? "" : panel }); }
+      if (action === "close-panel") return setState({ panel: "" });
+      if (action === "clear-selection") { selected.clear(); return updateSelectionDOM(); }
+      if (action === "batch") return invoke("openBatch", [...selected]);
+      if (action === "share") return invoke("openShare", [...selected]);
+      if (action === "collapse") { const key = actionNode.dataset.value; return setState({ collapsed: view.collapsed.includes(key) ? view.collapsed.filter(x => x !== key) : view.collapsed.concat(key) }); }
+      if (action === "remove-group") return setState({ groups: view.groups.filter(key => key !== actionNode.dataset.value) });
+      if (action === "open-date") return setState({ date: actionNode.dataset.date, scale: "detail" });
+      if (action === "pick-assign") { const payload = JSON.parse(target.closest("[data-payload]").dataset.payload); return applyPayload(payload); }
+      if (action === "details" || action === "edit-assignment") return invoke(action === "details" ? "openDetails" : "openAssignment", action === "details" ? getIds(block)[0] : { assignmentId: getIds(block)[0] });
+      if (action === "block-menu") return showContext(block, event.clientX || actionNode.getBoundingClientRect().left, event.clientY || actionNode.getBoundingClientRect().bottom);
+      if (target.closest("[data-select-id]") || action === "select-all" || target.closest("[data-resize]")) return;
+      if (block) return select(getIds(block), event);
+    };
+    el.onchange = event => {
+      const target = event.target;
+      if (target.dataset.selectId) { const block = target.closest("[data-assignment-ids]"); return select(block ? getIds(block) : [target.dataset.selectId], event, target.checked); }
+      if (target.dataset.action === "select-all") { selected = target.checked ? new Set(lastItems.map(a => String(a.id))) : new Set(); return updateSelectionDOM(); }
+      const field = target.dataset.dp; if (!field || ["query", "paletteQuery"].includes(field)) return;
+      if (field === "date" && M().validDate(target.value)) return setState({ date: target.value });
+      if (field === "addGroup" && target.value) return setState({ groups: view.groups.concat(target.value) });
+      if (field === "preset") { const preset = view.savedViews[Number(target.value)]; if (target.value !== "" && preset) return setState({ ...preset.state, savedViews: view.savedViews }); return; }
+      if (["projectId", "resourceType", "resourceId", "status"].includes(field)) return setState({ [field]: target.value, ...(field === "resourceType" ? { resourceId: "" } : {}) });
+    };
+    el.oninput = event => {
+      const field = event.target.dataset.dp;
+      if (field === "query") { view.query = event.target.value; saveView(); render(); }
+      if (field === "paletteQuery") { paletteQuery = event.target.value; render(); }
+    };
+    el.ondblclick = event => {
+      if (event.target.closest("button,input,select,[data-resize]")) return;
+      const block = event.target.closest("[data-assignment-id]");
+      if (block) return invoke("openAssignment", { assignmentId: getIds(block)[0] });
+      const resourceRow = event.target.closest(".dp-row-label")?.closest("[data-resource-id]");
+      if (resourceRow?.dataset.resourceId) { const resource = allResources.find(r => String(r.id) === resourceRow.dataset.resourceId); return invoke(isPerson(resource) ? "openEmployee" : "openResource", resourceRow.dataset.resourceId); }
+      const track = event.target.closest(".dp-track"); if (!track) return;
+      const at = pointOnTrack(track, event.clientX);
+      if (view.scale !== "detail") return setState({ date: at.date, scale: "detail" });
+      invoke("openAssignment", { date: at.date, startTime: time(at.minute), endTime: time(Math.min(1440, at.minute + 60)), departmentId: view.departmentId, projectId: view.projectId, resourceId: track.dataset.resourceId });
+    };
+    el.oncontextmenu = event => { const block = event.target.closest("[data-assignment-id]"); if (block) { event.preventDefault(); showContext(block, event.clientX, event.clientY); } };
+    el.onkeydown = keyboard;
+    el.onpointerdown = pointerDown;
+    el.ondragstart = nativeDragStart;
+    el.ondragover = nativeDragOver;
+    el.ondrop = nativeDrop;
+    el.ondragend = () => { document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target")); };
+  }
+  function keyboard(event) {
+    const target = event.target;
+    if (event.key === "Escape") { if (dragging) cancelDrag(); closeContext(); return; }
+    if (target.matches("input,textarea,select")) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") { event.preventDefault(); selected = new Set(lastItems.map(a => String(a.id))); return render(); }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); api()?.[event.shiftKey ? "redo" : "undo"]?.(); return render(); }
+    const block = target.closest("[data-assignment-id]"), chip = target.closest("[data-group]"), column = target.closest("[data-column]"), left = target.closest("[data-left-resize]");
+    if (left && ["ArrowLeft", "ArrowRight"].includes(event.key)) { event.preventDefault(); return setState({ leftWidth: view.leftWidth + (event.key === "ArrowLeft" ? -20 : 20) }); }
+    if ((chip || column) && event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+      event.preventDefault(); const key = chip ? "groups" : "columns", value = chip?.dataset.group || column.dataset.column, list = [...view[key]], index = list.indexOf(value), to = index + (event.key === "ArrowLeft" ? -1 : 1);
+      if (to >= 0 && to < list.length) { [list[index], list[to]] = [list[to], list[index]]; setState({ [key]: list }); } return;
+    }
+    if (!block) return;
+    if (event.key === "Enter") { event.preventDefault(); return invoke("openAssignment", { assignmentId: getIds(block)[0] }); }
+    if (event.key === " ") { event.preventDefault(); return select(getIds(block), { ctrlKey: true }); }
+    if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) { event.preventDefault(); const box = block.getBoundingClientRect(); return showContext(block, box.left, box.bottom); }
+    if (event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+      event.preventDefault(); const delta = event.key === "ArrowLeft" ? -1 : 1, items = getItems(selectedOr(getIds(block)));
+      if (target.dataset.resize && view.scale === "detail") { const key = target.dataset.resize === "start" ? "startTime" : "endTime"; return commit(items.map(item => ({ ...item, [key]: time(minutes(item[key]) + delta * 15) })), "dayplanning_resize", t("Tijd aangepast")); }
+      return commit(items.map(item => M().shift(item, view.scale === "detail" ? { minutes: delta * 15 } : { days: delta })), "dayplanning_move", t("Werk verplaatst"));
+    }
+  }
+
+  function pointOnTrack(track, clientX) {
+    const box = track.getBoundingClientRect(); return axisDate(Math.max(0, Math.min(0.99999, (clientX - box.left) / Math.max(1, box.width))));
+  }
+  function addResourceTo(item, resourceId, quantity = 1) {
+    const resource = allResources.find(r => String(r.id) === String(resourceId)); if (!resource) return clone(item);
+    const next = M().normalize(item);
+    if (isPerson(resource)) next.employeeIds = [...new Set([...next.employeeIds, String(resourceId)])];
+    else if (!next.resourceBookings.some(b => b.resourceId === String(resourceId))) next.resourceBookings.push({ resourceId: String(resourceId), quantity });
+    return next;
+  }
+  function replaceResource(item, fromId, toId, kind) {
+    if (!fromId || !toId || fromId === toId) return item;
+    const next = M().normalize(item);
+    if (kind === "people") next.employeeIds = [...new Set(next.employeeIds.map(id => id === fromId ? toId : id))];
+    else {
+      const current = next.resourceBookings.find(b => b.resourceId === fromId), already = next.resourceBookings.find(b => b.resourceId === toId);
+      next.resourceBookings = next.resourceBookings.filter(b => b.resourceId !== fromId);
+      if (current && !already) next.resourceBookings.push({ ...current, resourceId: toId });
+      for (const field of ["equipmentIds", "toolIds", "vehicleIds", "workspaceIds"]) next[field] = (next[field] || []).filter(id => id !== fromId);
+    }
+    return next;
+  }
+  function rowDefaults(element, at = {}) {
+    const rowElement = element?.closest?.("[data-row-key]"), row = lastRows.find(r => r.key === rowElement?.dataset.rowKey), items = row?.items || [];
+    const projectIds = [...new Set(items.map(item => item.projectId))], context = { date: at.date || view.date, departmentId: view.departmentId, projectId: projectIds.length === 1 ? projectIds[0] : view.projectId, resourceId: row?.resourceId || "" };
+    if (at.minute != null && view.scale === "detail") { context.startTime = time(at.minute); context.endTime = time(Math.min(1440, at.minute + 60)); }
+    // A project heading may contain several activities. Never pick its first task.
+    if (!context.projectId && row?.key) { const match = row.key.match(/\/project:([^/]+)/); if (match && Object.hasOwn(appState().projects?.byId || {}, match[1])) context.projectId = match[1]; }
+    return context;
+  }
+  async function applyPayload(payload, target = null, at = {}) {
+    if (!payload || !["assignment", "source", "resource"].includes(payload.kind)) return;
+    const block = target?.closest?.("[data-assignment-id]");
+    if (payload.kind === "resource") {
+      const resource = allResources.find(r => String(r.id) === String(payload.id)); if (!resource) return;
+      const ids = block ? getIds(block) : target ? [] : [...selected], items = getItems(ids);
+      if (!items.length) {
+        const defaults = rowDefaults(target, at); defaults.resourceId = payload.id;
+        return invoke("openAssignment", defaults);
+      }
+      if (items.some(item => !item.startTime || !item.endTime)) return invoke("openAssignment", { assignmentId: items[0].id, resourceId: payload.id, ...at.date ? { date: at.date } : {} });
+      return commit(items.map(item => addResourceTo(item, payload.id)), "dayplanning_resource_assigned", t("Inzet toegevoegd aan werkpakket"));
+    }
+    if (payload.kind === "source") return invoke("openAssignment", { ...rowDefaults(target, at), projectId: payload.projectId, ganttTaskId: payload.ganttTaskId, taskId: payload.ganttTaskId });
+    const item = getItems([payload.id])[0]; if (!item) return;
+    if (!target || !at.date || !item.startTime || !item.endTime) return invoke("openAssignment", { assignmentId: item.id, ...rowDefaults(target, at) });
+    let next = M().shift(item, { days: dayDiff(at.date, item.date), minutes: view.scale === "detail" ? at.minute - minutes(item.startTime) : 0 });
+    const targetRow = target.closest(".dp-track"), resourceId = targetRow?.dataset.resourceId;
+    if (resourceId) next = addResourceTo(next, resourceId);
+    return commit([next], "dayplanning_work_scheduled", t("Werk ingepland"));
+  }
+  function nativeDragStart(event) {
+    const column = event.target.closest("[data-column]"), chip = event.target.closest("[data-group]"), row = event.target.closest("[data-row-drag]"), picker = event.target.closest("[data-payload]");
+    const payload = column ? { kind: "column", key: column.dataset.column } : chip ? { kind: "group", key: chip.dataset.group } : row ? { kind: "row", key: row.dataset.rowDrag } : picker ? JSON.parse(picker.dataset.payload) : null;
+    if (!payload) { event.preventDefault(); return; }
+    event.dataTransfer.effectAllowed = payload.kind === "resource" ? "copy" : "move";
+    event.dataTransfer.setData("application/x-cws-dayplanning", JSON.stringify(payload));
+    event.dataTransfer.setData("text/plain", payload.key || payload.id || "");
+  }
+  function nativeDragOver(event) {
+    const target = event.target.closest(".dp-track,[data-assignment-id],.dp-groupbar,[data-column],[data-row-key]"); if (!target) return;
+    if (![...event.dataTransfer.types].includes("application/x-cws-dayplanning")) return;
+    event.preventDefault(); event.dataTransfer.dropEffect = "move";
+    document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target")); target.classList.add("dp-drop-target");
+  }
+  function nativeDrop(event) {
+    const raw = event.dataTransfer.getData("application/x-cws-dayplanning"); if (!raw) return;
+    event.preventDefault(); document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target"));
+    let payload; try { payload = JSON.parse(raw); } catch (_) { return; }
+    if (["column", "group"].includes(payload.kind)) {
+      const group = event.target.closest(".dp-groupbar"), col = event.target.closest("[data-column]");
+      if (group && groupable.has(payload.key)) {
+        const list = view.groups.filter(key => key !== payload.key), before = event.target.closest("[data-group]")?.dataset.group, index = before ? list.indexOf(before) : -1;
+        list.splice(index < 0 ? list.length : index, 0, payload.key); return setState({ groups: list });
+      }
+      if (col && payload.kind === "column") { const list = view.columns.filter(key => key !== payload.key), index = list.indexOf(col.dataset.column); list.splice(index < 0 ? list.length : index, 0, payload.key); return setState({ columns: list }); }
+      return;
+    }
+    if (payload.kind === "row") {
+      const target = event.target.closest("[data-row-key]")?.dataset.rowKey;
+      if (!target || target === payload.key) return;
+      const order = lastRows.map(row => row.key).filter(key => key !== payload.key), index = order.indexOf(target); order.splice(Math.max(0, index), 0, payload.key); return setState({ rowOrder: order });
+    }
+    const target = event.target.closest("[data-assignment-id],.dp-track,[data-row-key]"), track = target?.closest?.(".dp-track") || target?.querySelector?.(".dp-track");
+    return applyPayload(payload, target, track ? pointOnTrack(track, event.clientX) : { date: view.date });
+  }
+  function pointerDown(event) {
+    if (event.button !== 0 || pendingCommit || event.target.closest("button,input,select,textarea")) return;
+    const left = event.target.closest("[data-left-resize]"), column = event.target.closest("[data-column-resize]"), pick = event.target.closest("[data-pick-grip]"), block = event.target.closest(".dp-block");
+    if (left || column) {
+      event.preventDefault(); dragging = { kind: left ? "left-width" : "column-width", pointerId: event.pointerId, node: left || column, startX: event.clientX, startY: event.clientY, width: left ? view.leftWidth : column.parentElement.getBoundingClientRect().width, column: column?.dataset.columnResize, moved: false };
+    } else if (pick) {
+      event.preventDefault(); dragging = { kind: "picker", pointerId: event.pointerId, node: pick, startX: event.clientX, startY: event.clientY, payload: JSON.parse(pick.closest("[data-payload]").dataset.payload), moved: false };
+    } else if (block) {
+      const ids = selectedOr(getIds(block)), items = getItems(ids); if (!items.length || items.some(item => !canEdit(item) || item.locked)) return;
+      const track = block.closest(".dp-track");
+      dragging = { kind: "block", pointerId: event.pointerId, node: block, startX: event.clientX, startY: event.clientY, sourceTrack: track, origin: pointOnTrack(track, event.clientX), items: clone(items), ids, resize: event.target.closest("[data-resize]")?.dataset.resize || "", resourceId: block.dataset.sourceResource, resourceKind: block.dataset.sourceKind, moved: false };
+    } else return;
+    try { dragging.node.setPointerCapture(event.pointerId); } catch (_) {}
+  }
+  function preview(message, valid = true, warnings = false) {
+    const node = root()?.querySelector(".dp-drag-preview"); if (!node) return;
+    node.hidden = false; node.textContent = message; node.className = `dp-drag-preview ${valid ? warnings ? "has-warning" : "is-valid" : "is-invalid"}`;
+  }
+  function proposalForDrag(drag, point, targetTrack) {
+    const items = drag.items, changes = [];
+    if (view.scale === "detail") {
+      const delta = Math.round(((point.clientX - drag.startX) / drag.sourceTrack.getBoundingClientRect().width) * (lastRange.endMinute - lastRange.startMinute) / 15) * 15;
+      for (const item of items) {
+        let next;
+        if (drag.resize) { const key = drag.resize === "start" ? "startTime" : "endTime", current = minutes(item[key]); next = { ...item, [key]: current == null || current + delta < 0 || current + delta > 1440 ? "" : time(current + delta) }; }
+        else next = M().shift(item, { minutes: delta });
+        changes.push(next);
+      }
+      drag.delta = delta;
+    } else {
+      const at = pointOnTrack(drag.sourceTrack, point.clientX), delta = dayDiff(at.date, drag.origin.date); drag.delta = delta;
+      if (drag.resize) {
+        const dates = items.map(a => a.date).sort(), first = dates[0], last = dates.at(-1), span = dayDiff(last, first);
+        if (!span) { drag.needsEditor = true; return items; }
+        const newFirst = drag.resize === "start" ? addDays(first, delta) : first, newLast = drag.resize === "end" ? addDays(last, delta) : last, newSpan = dayDiff(newLast, newFirst);
+        if (newSpan < 0) { drag.invalidRange = true; return items; }
+        drag.invalidRange = false;
+        for (const item of items) changes.push({ ...item, date: addDays(newFirst, Math.round(dayDiff(item.date, first) / span * newSpan)) });
+      } else for (const item of items) changes.push(M().shift(item, { days: delta }));
+    }
+    const toId = targetTrack?.dataset.resourceId, toKind = targetTrack?.dataset.resourceKind;
+    const canReplace = !drag.resize && drag.resourceId && toId && toKind === drag.resourceKind && items.every(item => (toKind === "people" ? employeeIds(item) : resourceIds(item)).includes(drag.resourceId));
+    drag.targetResourceId = canReplace ? toId : "";
+    return canReplace ? changes.map(item => replaceResource(item, drag.resourceId, toId, toKind)) : changes;
+  }
+  function pointerMove(event) {
+    const drag = dragging; if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) return;
+    drag.moved = true; event.preventDefault();
+    if (drag.kind === "left-width") { const width = Math.max(180, Math.min(600, drag.width + event.clientX - drag.startX)); root().querySelector(".dp-timeline")?.style.setProperty("--dp-left", `${width}px`); drag.newWidth = width; return; }
+    if (drag.kind === "column-width") { const width = Math.max(80, drag.width + event.clientX - drag.startX); drag.node.parentElement.style.width = `${width}px`; drag.newWidth = width; return; }
+    if (!drag.ghost) {
+      drag.ghost = document.createElement("div"); drag.ghost.className = "dp-drag-ghost"; document.body.append(drag.ghost);
+      drag.ghost.textContent = drag.kind === "picker" ? drag.payload.kind === "resource" ? resourceName(drag.payload.id) : getItems([drag.payload.id])[0]?.title || t("Werk inplannen") : `${drag.items.length} ${t("dagboekingen")}`;
+      if (drag.kind === "block") drag.node.classList.add("is-dragging");
+    }
+    drag.ghost.style.transform = `translate(${event.clientX + 16}px,${event.clientY + 16}px)`;
+    const target = document.elementFromPoint(event.clientX, event.clientY), targetTrack = target?.closest?.(".dp-track");
+    drag.target = target; drag.targetTrack = targetTrack; drag.lastPoint = { clientX: event.clientX, clientY: event.clientY };
+    document.querySelectorAll(".dp-drop-target").forEach(node => node.classList.remove("dp-drop-target"));
+    if (drag.kind === "picker") {
+      const destination = target?.closest?.("[data-assignment-id],.dp-track,[data-row-key]"); destination?.classList.add("dp-drop-target");
+      if (!destination) return preview(t("Sleep naar een werkpakket of een tijdvak"), false);
+      const items = getItems(getIds(target.closest("[data-assignment-id]")));
+      if (drag.payload.kind === "resource" && items.length) {
+        const next = items.map(item => addResourceTo(item, drag.payload.id)), check = M().validate(appState(), next, { replacingIds: items.map(a => a.id) });
+        return preview(`${resourceName(drag.payload.id)} → ${items[0].title}${check.errors.length ? ` · ${check.errors[0].message}` : ` · ${t("Toevoegen aan werkpakket")}`}`, check.ok, !!check.warnings.length);
+      }
+      return preview(t("Activiteit en tijd kiezen; de bestaande projectkoppeling blijft behouden"));
+    }
+    const scroller = targetTrack?.closest(".dp-scroll") || drag.sourceTrack.closest(".dp-scroll");
+    if (scroller) { const rect = scroller.getBoundingClientRect(); if (event.clientX > rect.right - 35) scroller.scrollLeft += 20; if (event.clientX < rect.left + view.leftWidth + 25) scroller.scrollLeft -= 20; if (event.clientY > rect.bottom - 25) scroller.scrollTop += 12; if (event.clientY < rect.top + 55) scroller.scrollTop -= 12; }
+    if (!targetTrack) return preview(t("Laat los op een tijdvak in het planbord"), false);
+    targetTrack.classList.add("dp-drop-target");
+    const next = proposalForDrag(drag, event, targetTrack); drag.proposed = next;
+    if (drag.needsEditor || next.some(item => !item.startTime || !item.endTime) && drag.items.some(item => !item.startTime || !item.endTime)) { drag.needsEditor = true; return preview(t("Begin- en eindtijd instellen in het planningsvenster")); }
+    if (drag.invalidRange) return preview(t("De einddatum moet op of na de begindatum liggen."), false);
+    // Validate the final state again on pointer-up; this preview never mutates data.
+    const check = M().validate(appState(), next, { replacingIds: drag.ids }); drag.check = check;
+    const sample = next[0], destination = view.scale === "detail" ? `${sample.startTime}–${sample.endTime}` : `${formatDate(sample.date, { month: "short" })}${next.length > 1 ? ` · ${next.length} ${t("bestaande dagboekingen")}` : ""}`;
+    const scope = drag.targetResourceId && drag.targetResourceId !== drag.resourceId ? `${resourceName(drag.resourceId)} → ${resourceName(drag.targetResourceId)}` : t("Complete inzet schuift mee");
+    preview(`${destination} · ${scope}${check.errors.length ? ` · ${check.errors[0].message}` : check.warnings.length ? ` · ${check.warnings[0].message}` : ""}`, check.ok, !!check.warnings.length);
+  }
+  function cleanupDrag(drag) {
+    drag?.ghost?.remove(); drag?.node?.classList?.remove("is-dragging");
+    try { drag?.node?.releasePointerCapture(drag.pointerId); } catch (_) {}
+    document.querySelectorAll(".dp-drop-target").forEach(node => node.classList.remove("dp-drop-target"));
+    const previewNode = root()?.querySelector(".dp-drag-preview"); if (previewNode) previewNode.hidden = true;
+  }
+  async function pointerUp(event) {
+    const drag = dragging; if (!drag || drag.pointerId !== event.pointerId) return;
+    cleanupDrag(drag); dragging = null;
+    if (!drag.moved) return;
+    suppressClick = true; setTimeout(() => { suppressClick = false; }, 250);
+    if (drag.kind === "left-width") return setState({ leftWidth: drag.newWidth || view.leftWidth });
+    if (drag.kind === "column-width") return setState({ columnWidths: { ...view.columnWidths, [drag.column]: drag.newWidth || drag.width } });
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    if (drag.kind === "picker") {
+      const dest = target?.closest?.("[data-assignment-id],.dp-track,[data-row-key]"); if (!dest) return render();
+      const track = dest.closest(".dp-track") || dest.querySelector(".dp-track"); return applyPayload(drag.payload, dest, track ? pointOnTrack(track, event.clientX) : { date: view.date });
+    }
+    const track = target?.closest?.(".dp-track"); if (!track) return render();
+    const proposed = proposalForDrag(drag, event, track);
+    if (drag.needsEditor || drag.items.some(item => !item.startTime || !item.endTime)) {
+      const at = pointOnTrack(track, event.clientX), item = drag.items[0]; render();
+      return invoke("openAssignment", { assignmentId: item.id, date: at.date, ...(view.scale === "detail" ? { startTime: time(at.minute), endTime: time(Math.min(1440, at.minute + 60)) } : {}) });
+    }
+    if (drag.invalidRange) { render(); return notify(t("De einddatum moet op of na de begindatum liggen."), true); }
+    if (!drag.delta && (!drag.targetResourceId || drag.targetResourceId === drag.resourceId)) return render();
+    return commit(proposed, drag.resize ? "dayplanning_resized" : "dayplanning_moved", t(drag.resize ? "Planningduur gewijzigd; benodigde uren behouden" : "Werk en gekoppelde inzet verplaatst"));
+  }
+  function cancelDrag() { const drag = dragging; if (!drag) return; cleanupDrag(drag); dragging = null; render(); }
+  function scheduleRender() { if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { raf = 0; render(); }); }
+  function initialize() {
+    if (initialized) return render();
+    initialized = true;
+    document.addEventListener("pointermove", pointerMove, { passive: false });
+    document.addEventListener("pointerup", pointerUp);
+    document.addEventListener("pointercancel", cancelDrag);
+    document.addEventListener("keydown", event => { if (event.key === "Escape") { closeContext(); cancelDrag(); } });
+    document.addEventListener("pointerdown", event => { if (contextNode && !contextNode.contains(event.target)) closeContext(); });
+    unsubscribe = api()?.subscribe?.(scheduleRender);
+    render();
+  }
+  function destroy() { cancelDrag(); closeContext(); unsubscribe?.(); initialized = false; document.removeEventListener("pointermove", pointerMove); document.removeEventListener("pointerup", pointerUp); document.removeEventListener("pointercancel", cancelDrag); }
+  W.CWS_DayPlanningBoard = {
+    version: 1, render: initialize, refresh: render, destroy, getState: () => clone(view || initialState()), setState,
+    getColumns: () => columns.map(([key, label]) => ({ key, label: t(label), groupable: groupable.has(key) })),
+    getSelectedIds: () => [...selected], setSelectedIds: ids => { selected = new Set((ids || []).map(String)); render(); },
+    getFilteredAssignments: () => clone(lastItems), getAppState: appState,
+    getRange: () => ({ ...(lastRange || range()) }), selectAssignment: id => select([String(id)]), commit
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true }); else initialize();
+})();

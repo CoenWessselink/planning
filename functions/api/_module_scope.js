@@ -23,7 +23,7 @@ const stateSections={
   tasks:['gantt','afdelingsplanning','werkvoorraad'],allocations:['capaciteit','afdelingsplanning','planbord'],
   planbord:['planbord'],settings:['instellingen'],gantt:['gantt','afdelingsplanning','capaciteit'],ganttV2:['gantt'],
   projectOverview:['projectoverzicht'],projectPlanning:['projectplanning'],transport:['transport'],reports:['rapporten'],
-  capacity:['capaciteit','afdelingsplanning'],planningAssignments:['afdelingsplanning','werkvoorraad','planbord'],
+  capacity:['capaciteit','afdelingsplanning'],planningAssignments:['capaciteit','afdelingsplanning','werkvoorraad','planbord'],
   roles:['rollenrechten','instellingen'],globalState:['instellingen','rollenrechten']
 };
 // Metadata is non-authoritative; membership and entitlements always come from D1.
