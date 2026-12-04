@@ -265,10 +265,55 @@
   }
 
   function print(ids=null){
-    const ctx=B()?.getState?.()||{},visible=B()?.getFilteredAssignments?.()||[],selected=new Set(ids||[]),items=selected.size?visible.filter(a=>selected.has(a.id)):visible,resources=new Map(M().resources(state()).map(r=>[r.id,r])),range=B()?.getRange?.()||{},m=M().metrics(state(),items,ctx.scale==='detail'?ctx.date:null,{departmentId:ctx.departmentId,start:range.start,end:range.end}),week=M().isoWeekMeta(ctx.date||today());
-    const period=ctx.scale==='detail'?ctx.date||today():[range.start,range.end].filter(Boolean).join(' – '),validation=M().validate(state(),items,{replacingIds:items.map(a=>a.id)}),issues=[...validation.errors,...validation.warnings];
-    const body=`<p class="print-summary">${esc(ctx.departmentId?deptLabel(ctx.departmentId):t('Alle afdelingen'))} · ${esc(period)} · ${esc(t('Week'))} ${week.week} / ${week.year} · ${fmt(m.requiredHours)} ${esc(t('benodigde mensuren'))} · ${fmt(m.assignedHours)} ${esc(t('ingeplande mensuren'))}</p><table><thead><tr>${['Project / werk','Datum / tijd','Mensen','Middelen','Benodigdheden','Mensuren','Vrijgave'].map(s=>`<th>${esc(t(s))}</th>`).join('')}</tr></thead><tbody>${items.map(a=>`<tr><td><strong>${esc(projectLabel(a.projectId))}</strong><br>${esc(a.title)}</td><td>${esc(a.date)}<br>${esc(a.startTime||'—')}–${esc(a.endTime||'—')}</td><td>${(a.employeeIds||[]).map(id=>esc(resources.get(id)?.name||id)).join('<br>')||'—'}</td><td>${(a.resourceBookings||[]).map(b=>esc(resources.get(b.resourceId)?.name||b.resourceId)+(Number(b.quantity)!==1?' × '+fmt(b.quantity):'')).join('<br>')||'—'}</td><td>${(a.requirements||[]).map(r=>esc(r.label)+' · '+esc(t(r.status==='ready'?'Gereed / aanwezig':r.status==='blocked'?'Geblokkeerd':'Nog niet bevestigd'))).join('<br>')||'—'}</td><td>${fmt(a.hours)}</td><td>${esc(t(a.releaseStatus==='released'?'Vrijgegeven':'Concept'))}${issues.filter(e=>e.itemId===a.id||e.itemId==='dp_'+a.id).map(e=>'<br><small>'+esc(t(e.message))+'</small>').join('')}</td></tr>`).join('')}</tbody></table>`;
-    return window.CWS_InteractivePlanning.printHtml(t('Dagplanning'),body,{paper:'A3 landscape',subtitle:t('Werk, mensen en middelen'),key:'dayplanning'});
+    // The print options only narrow this immutable board snapshot. Neither a
+    // wider period nor a later live update can introduce unseen work.
+    const snapshot=clone(state()),ctx=clone(B()?.getState?.()||{}),range=clone(B()?.getRange?.()||{});
+    const visible=B()?.getFilteredAssignments?.()||[],selected=new Set(ids||B()?.getSelectedIds?.()||[]);
+    const items=clone(selected.size?visible.filter(a=>selected.has(a.id)):visible),resources=new Map(M().resources(snapshot).map(r=>[r.id,r]));
+    const validation=M().validate(snapshot,items,{replacingIds:items.map(a=>a.id)}),issues=[...validation.errors,...validation.warnings];
+    const anchor=M().validDate(ctx.date)?ctx.date:today(),currentRange={start:range.start||anchor,end:range.end||anchor};
+    const monday=date=>{const week=M().isoWeekMeta(date);return M().isoWeekStart(week.year,week.week);};
+    const dateLabel=date=>new Date(date+'T00:00:00Z').toLocaleDateString(L.locale(),{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
+    function printRange(chosen){
+      if(chosen.period==='current')return currentRange;
+      const date=String(chosen.anchor||'');if(!M().validDate(date))throw new Error(t('Kies een geldige planningsdatum.'));
+      if(chosen.period==='day')return{start:date,end:date};
+      if(chosen.period==='week'){const start=monday(date);return{start,end:M().addDays(start,6)};}
+      return{start:date.slice(0,7)+'-01',end:new Date(Date.UTC(+date.slice(0,4),+date.slice(5,7),0)).toISOString().slice(0,10)};
+    }
+    const dateRange=chosen=>{const value=printRange(chosen);return dateLabel(value.start)+' '+t('t/m')+' '+dateLabel(value.end);};
+    const requirementText=r=>[r.label,r.quantity!=null?'× '+fmt(r.quantity)+(r.unit?' '+r.unit:''):'',t(r.status==='ready'?'Gereed / aanwezig':r.status==='blocked'?'Geblokkeerd':'Nog niet bevestigd'),r.expectedAt?t('Verwacht op')+': '+r.expectedAt:'',r.notes||'',r.url||''].filter(Boolean).join(' · ');
+    const rows=items.map(a=>{
+      const project=snapshot.projects?.byId?.[a.projectId]||{},warnings=issues.filter(e=>e.itemId===a.id||e.itemId==='dp_'+a.id).map(e=>t(e.message));
+      return{id:a.id,date:a.date,hours:Number(a.hours)||0,departmentId:a.departmentId||'',item:a,values:{
+        project:[project.nr,project.name||a.projectId,a.title].filter(Boolean).join('\n'),
+        dateTime:a.date+'\n'+(a.startTime||'—')+'–'+(a.endTime||'—'),department:window.CWS_InteractivePlanning.departmentLabel(a.departmentId,snapshot),
+        people:(a.employeeIds||[]).map(id=>resources.get(id)?.name||id).join('\n')||'—',
+        resources:(a.resourceBookings||[]).map(b=>{const r=resources.get(b.resourceId);return(r?.name||b.resourceId)+' × '+fmt(b.quantity)+(r?.unit?' '+r.unit:'');}).join('\n')||'—',
+        requirements:(a.requirements||[]).map(requirementText).join('\n')||'—',
+        hours:fmt(a.hours)+(a.actualHours!=null?'\n'+t('Gewerkte mensuren')+': '+fmt(a.actualHours):'')+(a.remainingHours!=null?'\n'+t('Resterende mensuren')+': '+fmt(a.remainingHours):''),
+        release:t(a.releaseStatus==='released'?'Vrijgegeven':'Concept'),warnings:warnings.join('\n')||'—',notes:[a.location,a.notes].filter(Boolean).join('\n')||'—'
+      }};
+    });
+    const columns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)}));
+    const renderCalendar=(filtered,chosen)=>{
+      if(chosen.layout!=='calendar')return '';
+      const selectedRange=printRange(chosen),width=selectedRange.start===selectedRange.end?1:7,days=[];
+      for(let date=width===1?selectedRange.start:monday(selectedRange.start);date<=selectedRange.end;date=M().addDays(date,1))days.push(date);
+      while(days.length%width)days.push(M().addDays(days.at(-1),1));
+      const headings=width===1?['Dag']:['Maandag','Dinsdag','Woensdag','Donderdag','Vrijdag','Zaterdag','Zondag'];
+      const cells=days.map(date=>`<td class="cp-day${M().globalNonWorking(snapshot,date)?' nonwork':''}"><strong>${esc(dateLabel(date))}</strong>${filtered.filter(row=>row.date===date).map(row=>`<div class="cp-calendar-task" data-print-row="${esc(row.id)}"><strong>${esc(row.values.project)}</strong><span>${esc(row.values.dateTime)}</span><span>${esc(row.values.department)}</span>${columns.filter(c=>!['project','dateTime','department'].includes(c.key)&&row.values[c.key]!=='—').map(c=>`<span><b>${esc(c.label)}:</b> ${esc(row.values[c.key])}</span>`).join('')}</div>`).join('')}</td>`);
+      return `<table class="cp-calendar-print"><caption>${esc(dateRange(chosen))}</caption><thead><tr>${headings.map(label=>`<th>${esc(t(label))}</th>`).join('')}</tr></thead><tbody>${Array.from({length:cells.length/width},(_,index)=>'<tr>'+cells.slice(index*width,(index+1)*width).join('')+'</tr>').join('')}</tbody></table>`;
+    };
+    return window.UI.printTable({
+      key:'dayplanning',title:t('Dagplanning'),subtitle:t('Werk, mensen en middelen'),paper:'A3 landscape',columns,rows,selectedIds:[...selected],
+      departments:C().departments?.list?.(snapshot)||[],defaults:{period:'current',anchor,layout:'list'},
+      fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')}]},{key:'anchor',type:'date',label:t('Planningsdatum')},{key:'layout',label:t('Weergave'),help:t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')}]}],
+      filterRow:(row,chosen)=>{const value=printRange(chosen);return row.date>=value.start&&row.date<=value.end;},
+      summary:(filtered,chosen)=>{const value=printRange(chosen),metrics=M().metrics(snapshot,filtered.map(row=>row.item),'',{departmentId:ctx.departmentId,start:value.start,end:value.end});return dateRange(chosen)+' · '+filtered.length+' '+t('planningregels')+' · '+fmt(metrics.requiredHours)+' '+t('uur')+' ('+t('benodigde mensuren')+') · '+fmt(metrics.assignedHours)+' '+t('ingeplande mensuren')+' · '+fmt(metrics.machineHours)+' '+t('machineuren');},
+      description:chosen=>dateRange(chosen)+' · '+t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'),renderRows:renderCalendar,
+      extraCss:'td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:5px;margin:4px 0;background:#eff6ff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}'
+    });
   }
 
   async function request(url,body){const response=await fetch(url,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{Accept:'application/json'},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||t('De aanvraag is niet gelukt.'));return data;}

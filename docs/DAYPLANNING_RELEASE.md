@@ -78,13 +78,14 @@ Dit bewijs betreft lokale API-handlers met de D1-compatibele SQLite-testadapter.
 
 ## Uitgevoerd browserbewijs
 
-De drie nieuwe browserbestanden bevatten samen **12 betekenisvolle scenario's**. Alle 12 zijn in gerichte lokale runs geslaagd met `/tmp/chromium`, de echte appbestanden, de echte API-handlers en een geïsoleerde lokale D1-database. Dit vervangt de volledige releasecontrole voor de uiteindelijke commit niet.
+De vier nieuwe browserbestanden bevatten samen **14 betekenisvolle scenario's**. Alle 14 zijn in gerichte lokale runs geslaagd met `/tmp/chromium`, de echte appbestanden, de echte API-handlers en een geïsoleerde lokale D1-database. Dit vervangt de volledige releasecontrole voor de uiteindelijke commit niet.
 
 | Browserbestand | Gedrag dat lokaal is aangetoond |
 |---|---|
 | `tests/release/e2e/dayplanning.spec.mjs` — 6 scenario's | Dezelfde B0-uren in Werk/Mensen/Middelen; selectie behouden; Piet toevoegen via invoervenster en D1-reload; pool 6 accepteert totaal 6 en weigert 7; onbevestigde partij blokkeert vrijgave; werkelijk/resturen blijven bewaard; ISO W53/W01 en de vier schalen; zoeken/CSV/kolomvolgorde; afdruk van selectie met daadwerkelijk geüpload bedrijfslogo; mobiel 390/320; echte muisdrag van Piet en bedrijfsbus, verplaatsing en resize; exact geauthenticeerde externe ontvanger zonder bedrijfscontext, wijziging tijdens bevestigen en expliciete herbevestiging. |
-| `tests/release/e2e/dayplanning-drag.spec.mjs` — 5 scenario's | Gezamenlijke muisverplaatsing van meerdere bestaande werkpakketten; vervanging van één persoon of machine via rijwisseling; conflictweigering en Escape; kolom naar groepering en herschikken; rechtstreeks openen van medewerker/middel; echte touch-events voor verplaatsen op tablet. |
+| `tests/release/e2e/dayplanning-drag.spec.mjs` — 6 scenario's | Gezamenlijke muisverplaatsing van meerdere bestaande werkpakketten; vervanging van één persoon of machine via rijwisseling; conflictweigering en Escape; kolom naar groepering en herschikken; rechtstreeks openen van medewerker/middel; echte touch-events voor verplaatsen op tablet; eigen mensen- en middelenkopjes op telefoon en machines afzonderlijk filteren. |
 | `tests/release/e2e/dayplanning-settings.spec.mjs` — 1 scenario | Instellingen → Machines maakt een machine; Instellingen → Middelen maakt eigen soort Spanmal met pool 6; het planbord opent en wijzigt exact dezelfde bron-ID naar pool 7; een tussentijds opgeslagen beschikbaarheidsvenster blijft behouden bij daarna opslaan van het oudere hoofdvenster; een direct gewijzigde medewerker komt met dezelfde ID en zonder duplicaat terug in de instellingentabel, ook na opnieuw laden. |
+| `tests/release/e2e/dayplanning-print.spec.mjs` — 1 scenario | De afdruk behoudt alle inzetdetails, aantallen, voorwaarden, waarschuwingen en gescheiden uren; aanvullende afdrukfilters kunnen alleen de bij openen zichtbare selectie verkleinen; de maandweergave drukt standaard de volledige bordperiode van twaalf maanden af. |
 
 De testbedrijven, medewerkers, adressen en werkpakketten zijn fictief. De browser gebruikt uitsluitend de lokale authenticatievoorziening. Het deelvenster maakt in deze E2E-tests expliciet een link; er is geen echte mail verstuurd. De providerintegratietests vangen uitgaand verkeer af.
 
@@ -96,7 +97,8 @@ Gericht opnieuw uitvoeren:
 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/tmp/chromium npx playwright test \
   tests/release/e2e/dayplanning.spec.mjs \
   tests/release/e2e/dayplanning-drag.spec.mjs \
-  tests/release/e2e/dayplanning-settings.spec.mjs
+  tests/release/e2e/dayplanning-settings.spec.mjs \
+  tests/release/e2e/dayplanning-print.spec.mjs
 ```
 
 ## Bestaande publicatieroute
@@ -123,7 +125,9 @@ Cloudflare-accounttoegang/Wrangler-authenticatie is nodig voor migratie en deplo
 
 ## Bestaande regressies bewust afstemmen
 
-`workflows-r03.spec.js` verwacht nog de vroegere maandkalender/dagkolommen op interne afdelingroutes. Migreer die verwachtingen alleen waar het goedgekeurde nieuwe planbord ze vervangt; geen checks overslaan om een groen resultaat te krijgen. `customer-modules.spec.mjs` blijft de vier hoofdmodules bewaken. De nieuwe `capaciteit-dagplanning` is een verdieping van Capaciteit. Serverimports van nieuwe gedeelde modellen moeten ook opgenomen zijn in de private packaging-allowlist; anders faalt de bestaande releasecontrole terecht.
+De vroegere maandkalender/dagkolommen op interne afdelingroutes zijn in `workflows-r03.spec.js`, `other-r02.spec.js` en `router-canonical-navigation.spec.mjs` afgestemd op het goedgekeurde nieuwe planbord. Datumoverdracht, alle medewerkers, exacte halve-uurpositie, verschillende horizons, historische uren, route-identiteit en het ontbreken van ongewenste schrijfacties blijven gecontroleerd. `customer-modules.spec.mjs` blijft de vier hoofdmodules bewaken. De nieuwe `capaciteit-dagplanning` is een verdieping van Capaciteit. Serverimports van nieuwe gedeelde modellen zijn opgenomen in de private packaging-allowlist.
+
+De bestaande kalenderafdruk in `other-module-print-r08.spec.mjs` blijft beschikbaar via de expliciete keuze maand/kalender. De standaard is de huidige bordperiode/selectie. Afdeling, datum en lijst/kalender werken via het bestaande afdrukvenster en kunnen geen bij openen onzichtbaar werk toevoegen. Het afdrukvoorbeeld behoudt het bedrijfslogo, alle middelenaantallen, benodigdheden, vrijgave en waarschuwingen.
 
 ## Laatste integratiebesluiten
 

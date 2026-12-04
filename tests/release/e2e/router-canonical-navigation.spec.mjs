@@ -93,6 +93,7 @@ for (const status of [301,308]) test(`Pages ${status} clean module URLs mark Gan
 });
 
 test('clean module URL matching rejects lookalike paths and wrong shared view queries while the latest route wins',async({page,baseURL})=>{
+  const writes=[];page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/api/')&&!['GET','HEAD','OPTIONS'].includes(request.method()))writes.push(request.method());});
   const simulation = await canonicalPages(page,baseURL);
   await open(page,'gantt');
   simulation.change(url=>{url.pathname += '-unexpected';});
@@ -111,13 +112,28 @@ test('clean module URL matching rejects lookalike paths and wrong shared view qu
 
   simulation.change(null);
   let frame = await navigate(page,'afdelingsplanning-week');
-  await expect(frame.locator('.cp-week')).toBeVisible();
+  await expect(frame.locator('[data-testid="dayplanning-board"][data-scale="week"]')).toBeVisible();
+  await expect(frame.locator('.dp-axis-lower [data-slot-date]')).toHaveCount(16);
+  await expect(frame.locator('.dp-axis-lower [data-slot-date]').first()).toHaveAttribute('data-slot-date','2026-11-30');
+  await expect(frame.locator('.dp-axis-lower [data-slot-date]').last()).toHaveAttribute('data-slot-date','2027-03-15');
   frame = await navigate(page,'afdelingsplanning-dag');
-  await expect(frame.locator('.cp-dayplan')).toBeVisible();
+  await expect(frame.locator('[data-testid="dayplanning-board"][data-scale="detail"]')).toBeVisible();
+  await expect(frame.locator('[data-dp="date"]')).toHaveValue('2026-12-01');
+  await frame.locator('button[data-scale="day"]').click();
+  await expect(frame.locator('[data-testid="dayplanning-board"][data-scale="day"]')).toBeVisible();
+  await expect(frame.locator('.dp-axis-lower [data-slot-date]')).toHaveCount(28);
+  await expect(frame.locator('.dp-axis-lower [data-slot-date]').first()).toHaveAttribute('data-slot-date','2026-11-30');
+  await expect(frame.locator('.dp-axis-lower [data-slot-date]').last()).toHaveAttribute('data-slot-date','2026-12-27');
   await page.evaluate(()=>{Router.loadApp('afdelingsplanning-week');Router.loadApp('afdelingsplanning-maand');});
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','afdelingsplanning-maand');
   const finalUrl = new URL(await frameUrl(page));
   expect(finalUrl.pathname).toBe('/layers/laag14_afdelingsplanning');
   expect(finalUrl.searchParams.get('app')).toBe('afdelingsplanning-maand');
-  await expect(page.frameLocator('#appFrame').locator('.cp-month')).toBeVisible();
+  const month=page.frameLocator('#appFrame');
+  await expect(month.locator('[data-testid="dayplanning-board"][data-scale="month"]')).toBeVisible();
+  await expect(month.locator('[data-dp="date"]')).toHaveValue('2026-12-01');
+  await expect(month.locator('.dp-axis-lower [data-slot-date]')).toHaveCount(12);
+  await expect(month.locator('.dp-axis-lower [data-slot-date]').first()).toHaveAttribute('data-slot-date','2026-12-01');
+  await expect(month.locator('.dp-axis-lower [data-slot-date]').last()).toHaveAttribute('data-slot-date','2027-11-01');
+  expect(writes).toEqual([]);
 });

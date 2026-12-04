@@ -3,7 +3,7 @@ import { DEFAULT_STATE_JSON } from '../../../functions/api/_shared.js';
 import fs from 'node:fs/promises';
 
 const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:'http://127.0.0.1:8788'};
-async function seed(request,{own=false,portalInvites=[]}={}){
+async function seed(request,{own=false,portalInvites=[],halfHour=false}={}){
   const response=await request.get('/api/state?payload=raw-state',{headers:{...headers,'X-CWS-State-Response':'raw-state'}});
   expect(response.ok()).toBe(true);
   const version=Number(response.headers()['x-cws-version']), st=JSON.parse(DEFAULT_STATE_JSON);
@@ -14,7 +14,7 @@ async function seed(request,{own=false,portalInvites=[]}={}){
   st.projects.byId={'OTHER-A':{id:'OTHER-A',nr:'R02-A',name:'Actieve taak',client:'Klant A',status:'Ingepland',start:'01-12-2026',needHours:0,deptHours:{}},'OTHER-B':{id:'OTHER-B',nr:'R02-B',name:'Gereed project',client:'Klant B',status:'Gereed',start:'01-12-2026',needHours:0,deptHours:{}}};
   st.resources.order=Array.from({length:20},(_,i)=>'QA-'+(i+1));
   st.resources.byId=Object.fromEntries(st.resources.order.map((id,i)=>[id,{id,name:'Medewerker '+(i+1),email:own&&i===0?'local-admin@cws.test':`person${i+1}@example.test`,dept:'QA',daily:8}]));
-  st.planningAssignments=st.resources.order.map((id,i)=>({id:'OTHER-TASK-'+i,projectId:i===19?'OTHER-B':'OTHER-A',title:'Taak '+(i+1),date:'2026-12-01',startTime:'08:30',endTime:'10:30',hours:2,departmentId:'QA',employeeIds:[id],source:'manual',hoursSource:'manual-assignment',status:i===19?'gereed':'gepland'}));
+  st.planningAssignments=st.resources.order.map((id,i)=>({id:'OTHER-TASK-'+i,projectId:i===19?'OTHER-B':'OTHER-A',title:'Taak '+(i+1),date:'2026-12-01',startTime:'08:30',endTime:halfHour&&i===19?'09:00':'10:30',hours:halfHour&&i===19?0.5:2,departmentId:'QA',employeeIds:[id],source:'manual',hoursSource:'manual-assignment',status:i===19?'gereed':'gepland'}));
   st.allocations.byWeek={'2026-W49':[{id:'AL1',projectId:'OTHER-A',resId:'QA-1',hours:2}],'2026-W50':[{id:'AL2',projectId:'OTHER-B',resId:'QA-2',hours:3}],'2026-W49@A':[{id:'ALA',projectId:'OTHER-A',resId:'QA-1',hours:7}],'2026-W49@B':[{id:'ALB',projectId:'OTHER-A',resId:'QA-1',hours:11}]};
   st.transport={vehicles:[{id:'V1',name:'Wagen 1'}],drivers:[{id:'D1',name:'Chauffeur 1'}],locations:[],trips:[{id:'TR1',date:'2026-12-01',start:'08:00',end:'10:00',projectId:'OTHER-A',vehicleId:'V1',driverId:'D1',minutes:60,status:'Gepland'},{id:'TR2',date:'2026-12-01',start:'09:30',end:'10:30',projectId:'OTHER-B',vehicleId:'V1',driverId:'D1',minutes:60,status:'Gepland'},{id:'TR3',date:'2026-12-02',start:'09:30',end:'10:30',projectId:'OTHER-B',vehicleId:'V1',driverId:'D1',minutes:60,status:'Gepland'}]};
   const saved=await request.put('/api/state',{headers:{...headers,Origin:new URL(response.url()).origin,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(version)},data:{baseVersion:version,state:st}});
@@ -29,22 +29,57 @@ async function open(page,app){
 async function module(page,app){await page.evaluate(id=>Router.loadApp(id),app);await expect(page.locator('#appFrame')).toHaveAttribute('data-active-app',app);return page.frameLocator('#appFrame');}
 async function downloadText(page,button){const wait=page.waitForEvent('download');await button.click();const file=await wait;return fs.readFile(await file.path(),'utf8');}
 
-test.beforeEach(async({request})=>seed(request));
-test('R02 day view preserves chosen date, all resources and half-hour tasks',async({page})=>{
+test.beforeEach(async({request,baseURL})=>{headers.Origin=new URL(baseURL).origin;await seed(request);});
+test('R02 day view preserves chosen date, all resources and half-hour tasks',async({page,request})=>{
+  await seed(request,{halfHour:true});
+  await page.setViewportSize({width:1800,height:1100});
   const frame=await open(page,'afdelingsplanning-dag');
-  await expect(frame.locator('[data-planning-date]')).toHaveValue('2026-12-01');
-  await expect(frame.locator('.cp-dayplan .cp-headcell').filter({hasText:'Medewerker 20'})).toHaveCount(1);
-  await expect(frame.locator('[data-assignment-id="OTHER-TASK-19"]')).toBeVisible();
-  await frame.locator('[data-planning-date]').fill('2026-12-03');
-  await expect(frame.locator('.cp-day-summary')).toContainText('03-12-2026');
-  await frame.locator('[data-plan-shift="1"]').click();
-  await expect(frame.locator('[data-planning-date]')).toHaveValue('2026-12-04');
-  await frame.locator('[data-plan-shift="-1"]').click();
-  await expect(frame.locator('[data-planning-date]')).toHaveValue('2026-12-03');
+  const board=frame.locator('[data-testid="dayplanning-board"]'),date=frame.locator('[data-dp="date"]');
+  await expect(board).toHaveAttribute('data-ready','true');
+  await expect(board).toHaveAttribute('data-scale','detail');
+  await expect(date).toHaveValue('2026-12-01');
+  const snapshot=()=>{const state=CWS.getState();return JSON.stringify({resources:state.resources,assignments:state.planningAssignments,projects:state.projects,gantt:state.ganttV2});};
+  const before=await page.evaluate(snapshot);
+  await frame.locator('button[data-lens="people"]').click();
+  const rows=frame.locator('.dp-resource-row[data-resource-kind="people"]');
+  await expect(rows).toHaveCount(20);
+  expect(await rows.evaluateAll(nodes=>nodes.map(node=>({id:node.dataset.resourceId,name:node.querySelector('.dp-row-label strong').textContent})))).toEqual(Array.from({length:20},(_,index)=>({id:'QA-'+(index+1),name:'Medewerker '+(index+1)})));
+  const halfHour=frame.locator('.dp-block[data-assignment-id="OTHER-TASK-19"]');
+  await halfHour.scrollIntoViewIfNeeded();
+  await expect(halfHour).toBeVisible();
+  await expect(halfHour).toHaveAttribute('title',/08:30–09:00/);
+  const position=await halfHour.evaluate(block=>{
+    const start=document.querySelector('[data-slot-start="08:00"]').getBoundingClientRect(),end=document.querySelector('[data-slot-start="09:00"]').getBoundingClientRect(),rect=block.getBoundingClientRect();
+    return {start:rect.left,expectedStart:start.left+start.width/2,end:rect.right,expectedEnd:end.left};
+  });
+  expect(Math.abs(position.start-position.expectedStart)).toBeLessThan(1.5);
+  expect(Math.abs(position.end-position.expectedEnd)).toBeLessThan(1.5);
+  expect(await page.evaluate(()=>CWS.getState().planningAssignments.find(item=>item.id==='OTHER-TASK-19'))).toMatchObject({date:'2026-12-01',startTime:'08:30',endTime:'09:00',hours:0.5,employeeIds:['QA-20']});
+  await date.fill('2026-12-03');
+  await expect(frame.locator('.dp-axis-lower [data-slot-date]')).toHaveCount(12);
+  expect(await frame.locator('.dp-axis-lower [data-slot-date]').evaluateAll(nodes=>[...new Set(nodes.map(node=>node.dataset.slotDate))])).toEqual(['2026-12-03']);
+  await frame.locator('[data-action="next"]').click();
+  await expect(date).toHaveValue('2026-12-04');
+  await frame.locator('[data-action="prev"]').click();
+  await expect(date).toHaveValue('2026-12-03');
   const month=await module(page,'afdelingsplanning-maand');
-  await month.locator('[data-planning-date]').fill('2027-01-31');
-  await month.locator('[data-plan-shift="1"]').click();
-  await expect(month.locator('[data-planning-date]')).toHaveValue('2027-02-28');
+  await expect(month.locator('[data-testid="dayplanning-board"]')).toHaveAttribute('data-scale','month');
+  await expect(month.locator('[data-dp="date"]')).toHaveValue('2026-12-03');
+  await month.locator('[data-dp="date"]').fill('2027-01-31');
+  await expect(month.locator('[data-dp="date"]')).toHaveValue('2027-01-31');
+  const months=month.locator('.dp-axis-lower [data-slot-date]');
+  await expect(months).toHaveCount(12);
+  expect(await months.evaluateAll(nodes=>nodes.map(node=>node.dataset.slotDate))).toEqual(Array.from({length:12},(_,index)=>`2027-${String(index+1).padStart(2,'0')}-01`));
+  expect(await month.locator('body').evaluate(()=>CWS_DayPlanningBoard.getRange())).toMatchObject({start:'2027-01-01',end:'2027-12-31',count:12});
+  await month.locator('[data-action="next"]').click();
+  await expect(month.locator('[data-dp="date"]')).toHaveValue('2028-01-01');
+  await expect(months).toHaveCount(12);
+  await expect(months.first()).toHaveAttribute('data-slot-date','2028-01-01');
+  await expect(months.last()).toHaveAttribute('data-slot-date','2028-12-01');
+  expect(await month.locator('body').evaluate(()=>CWS_DayPlanningBoard.getRange())).toMatchObject({start:'2028-01-01',end:'2028-12-31',count:12});
+  await month.locator('[data-action="prev"]').click();
+  await expect(month.locator('[data-dp="date"]')).toHaveValue('2027-01-01');
+  expect(await page.evaluate(snapshot)).toBe(before);
 });
 test('R02 unknown employee identity reveals no other employee tasks',async({page})=>{
   const frame=await open(page,'mijnwerk');
