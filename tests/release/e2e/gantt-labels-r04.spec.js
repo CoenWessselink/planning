@@ -84,21 +84,30 @@ test('dependency preview moves labels and their obstacles without saving, then r
   await page.keyboard.press('Escape');await expect(frame.locator('body')).not.toHaveClass(/gantt-dragging/);await page.mouse.up();const restored=await geometry(frame);expect(restored.labels.find(label=>label.id==='C:after').left).toBeCloseTo(oldLabel.left,1);expect(restored.collisions).toEqual([]);expect(await frame.evaluate(()=>JSON.stringify(CWS.getState().ganttV2.byProject['LABELS-R04']))).toBe(stored);
 });
 
-test('moving an unrelated label into a dependency reroutes it even while the moved bar stays clear',async({page,request,baseURL})=>{
+test('moving an unrelated label into a dependency reroutes it even while the moved bar stays clear',async({page,request,baseURL},testInfo)=>{
   const st=fixture(),model=st.ganttV2.byProject[PROJECT];model.rows=[model.rows[0],model.rows[1],{...model.rows[3],id:'U',predecessor:'',name:'Los tekenpakket zonder relatie'},model.rows[2]];
   model.sched={A:model.sched.A,U:{start:iso(30),end:iso(31),workdays:2,explicitRange:true},B:{start:iso(10),end:iso(12),workdays:3,explicitRange:true}};
-  await seed(request,baseURL,st);const frame=await open(page,4),before=await geometry(frame),label=before.labels.find(item=>item.id==='U:before');
-  const route=before.routes[0],segment=route.points.slice(1).map((point,index)=>[route.points[index],point]).find(([a,b])=>Math.abs(a.x-b.x)<.01&&Math.min(a.y,b.y)<label.bottom-2&&Math.max(a.y,b.y)>label.top+2);
-  expect(segment,'The fixture has a vertical dependency through the unrelated row').toBeTruthy();
+  await seed(request,baseURL,st);const frame=await open(page,4);
+  // Keep the 16-week scale, with enough chart room for an internal route.
+  // A route outside x=0 cannot be crossed by a label clipped to the chart.
+  await frame.locator('[data-view="diagram"]').click();
+  const before=await geometry(frame),label=before.labels.find(item=>item.id==='U:before');
+  const route=before.routes[0],segment=route.points.slice(1).map((point,index)=>[route.points[index],point]).find(([a,b])=>Math.abs(a.x-b.x)<.01&&a.x>0&&a.x<before.chartWidth&&Math.min(a.y,b.y)<label.bottom-2&&Math.max(a.y,b.y)>label.top+2);
+  expect(segment,'The fixture has a reachable vertical dependency inside the chart through the unrelated row').toBeTruthy();
   await frame.locator('.bar[data-id="U"]').scrollIntoViewIfNeeded();
   const bar=await frame.locator('.bar[data-id="U"]').boundingBox(),root=await frame.locator('#lanes').boundingBox(),targetLeft=segment[0].x+label.width/2+12,delta=targetLeft-(bar.x-root.x),path=frame.locator('#depSvg .dep-line');
+  const viewport=await frame.locator('#boardWrap').boundingBox();expect(root.x+segment[0].x).toBeGreaterThan(viewport.x+1);expect(root.x+segment[0].x).toBeLessThan(viewport.x+viewport.width-1);
+  const crossesOldRoute=box=>route.points.slice(1).some((b,i)=>{const a=route.points[i];return a.y===b.y?a.y>box.top&&a.y<box.bottom&&Math.min(a.x,b.x)<box.right&&Math.max(a.x,b.x)>box.left:a.x>box.left&&a.x<box.right&&Math.min(a.y,b.y)<box.bottom&&Math.max(a.y,b.y)>box.top;});
   const saved=await frame.evaluate(()=>JSON.stringify(CWS.getState().ganttV2.byProject['LABELS-R04']));await frame.evaluate(()=>window.__unrelatedLabelPath=document.querySelector('#depSvg .dep-line'));
   await page.mouse.move(bar.x+bar.width/2,bar.y+bar.height/2);await page.mouse.down();await page.mouse.move(bar.x+bar.width/2+delta,bar.y+bar.height/2,{steps:10});
-  await expect.poll(()=>path.getAttribute('d')).not.toBe(route.path);const moved=await geometry(frame);expect(moved.collisions).toEqual([]);expect(moved.routes[0].path).toBeTruthy();
+  await expect.poll(async()=>{const movedLabel=(await geometry(frame)).labels.find(item=>item.id==='U:before');return !!movedLabel&&crossesOldRoute(movedLabel);},{message:'The moved label must really cross the old dependency route'}).toBe(true);
   const movedBar=await frame.locator('.bar[data-id="U"]').boundingBox();expect(movedBar.x-root.x).toBeGreaterThan(segment[0].x+20);
   const box={left:movedBar.x-root.x,right:movedBar.x+movedBar.width-root.x,top:movedBar.y-root.y,bottom:movedBar.y+movedBar.height-root.y};
-  expect(route.points.slice(1).some((b,i)=>{const a=route.points[i];return a.y===b.y?a.y>box.top&&a.y<box.bottom&&Math.min(a.x,b.x)<box.right&&Math.max(a.x,b.x)>box.left:a.x>box.left&&a.x<box.right&&Math.min(a.y,b.y)<box.bottom&&Math.max(a.y,b.y)>box.top;}),'Only the moved label intersects the old route, not the bar').toBe(false);
+  expect(crossesOldRoute(box),'Only the moved label intersects the old route, not the bar').toBe(false);
+  await expect.poll(()=>path.getAttribute('d')).not.toBe(route.path);const moved=await geometry(frame);expect(moved.collisions).toEqual([]);expect(moved.routes[0].path).toBeTruthy();
   expect(await frame.evaluate(()=>window.__unrelatedLabelPath===document.querySelector('#depSvg .dep-line'))).toBe(true);expect(await frame.evaluate(()=>JSON.stringify(CWS.getState().ganttV2.byProject['LABELS-R04']))).toBe(saved);
+  await testInfo.attach('gantt-unrelated-label-reroute.json',{body:JSON.stringify({zoom:await frame.locator('#timeline').evaluate(()=>CWS_GanttFrameAPI.getUi().zoom),segment,oldRoute:route.path,newRoute:moved.routes[0].path,movedLabel:moved.labels.find(item=>item.id==='U:before'),movedBar:box,collisions:moved.collisions},null,2),contentType:'application/json'});
+  await testInfo.attach('gantt-unrelated-label-reroute',{body:await page.screenshot(),contentType:'image/png'});
   await page.keyboard.press('Escape');await page.mouse.up();
 });
 
