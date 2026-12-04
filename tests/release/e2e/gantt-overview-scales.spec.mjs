@@ -2,11 +2,11 @@ import {test,expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
 const DAY=86400000;
-// The long fixture starts its two-week margin on a month end. The calendar
-// targets therefore exercise November/February clamping, not a fixed 90/180d.
+// The long fixture starts its two-week margin on a month end and its year
+// includes leap day. Calendar-year zoom must cover 365 or 366 days as needed.
 const PLANS={
-  short:{start:'2026-12-01',end:'2026-12-07',rangeStart:'2026-11-17',rangeEnd:'2026-12-21',targets:{day:28,week:92,month:181}},
-  long:{start:'2026-09-14',end:'2027-12-10',rangeStart:'2026-08-31',rangeEnd:'2027-12-24',targets:{day:28,week:91,month:181}}
+  short:{start:'2026-12-01',end:'2026-12-07',rangeStart:'2026-11-17',rangeEnd:'2026-12-21',targets:{day:28,week:112,month:365}},
+  long:{start:'2027-09-14',end:'2029-12-10',rangeStart:'2027-08-31',rangeEnd:'2029-12-24',targets:{day:28,week:112,month:366}}
 };
 const headers=baseURL=>({'X-CWS-Local-User-Email':'local-admin@cws.test','X-CWS-Company':'internal',Origin:new URL(baseURL).origin});
 
@@ -20,8 +20,8 @@ async function seed(request,baseURL){
     state.projects.byId[id]={id,nr:'OVERZICHT-'+id,name:id==='short'?'Korte planning':'Planning over meerdere jaren',status:'Ingepland',start:plan.start};
     const row=(id,name,predecessor='')=>({id,name,predecessor,type:'task',parent:'PH',level:1,department:'PR',hoursMode:'manual',manualHours:16,hours:16});
     const rows=[{id:'PH',name:'Productiefase',type:'summary',level:0,department:'PR'},row('A','Voorbereiding'),row('B','Uitwerking','AFS')];
-    const sched=id==='short'?{A:{start:'2026-12-01',end:'2026-12-02',workdays:2},B:{start:'2026-12-03',end:'2026-12-07',workdays:3}}:{A:{start:'2026-09-14',end:'2026-09-15',workdays:2},B:{start:'2026-09-16',end:'2026-09-18',workdays:3}};
-    if(id==='long'){rows.push(row('L','Latere oplevering'));sched.L={start:'2027-12-01',end:plan.end,workdays:8};}
+    const sched=id==='short'?{A:{start:'2026-12-01',end:'2026-12-02',workdays:2},B:{start:'2026-12-03',end:'2026-12-07',workdays:3}}:{A:{start:'2027-09-14',end:'2027-09-15',workdays:2},B:{start:'2027-09-16',end:'2027-09-20',workdays:3}};
+    if(id==='long'){rows.push(row('L','Latere oplevering'));sched.L={start:'2029-11-29',end:plan.end,workdays:8};}
     Object.values(sched).forEach(item=>{item.explicitRange=true;});
     state.ganttV2.byProject[id]={rows,sched,revisions:[]};
   }
@@ -80,7 +80,7 @@ test.describe('Gantt overview scales',()=>{
   test.use({viewport:{width:1440,height:960}});
   test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
 
-  test('short and long plans show 28 days, three or six calendar months through chart/table, resize and splitter changes without modifying planning',async({page},testInfo)=>{
+  test('short and long plans show 28 days, 16 weeks and one calendar year through chart/table, resize and splitter changes without modifying planning',async({page},testInfo)=>{
     const frame=await open(page),before=await businessState(page),observed=observe(page),measurements=[];
     for(const [id,plan] of Object.entries(PLANS)){
       await frame.locator('#projectSel').selectOption(id);await expect(frame.locator('#tableRows tr[data-id]')).toHaveCount(id==='short'?3:4);
@@ -101,12 +101,13 @@ test.describe('Gantt overview scales',()=>{
         if(id==='short'||zoom==='month')await testInfo.attach(`gantt-overview-${id}-${zoom}`,{body:await page.screenshot(),contentType:'image/png'});
       }
     }
-    // Preserve a date in the middle of a genuinely long plan, not only scroll=0.
+    // Keep a full year available after this middle date, so preserving the
+    // anchor is possible without clamping against the final planning date.
     await frame.locator('#boardWrap').evaluate(wrap=>{
-      const line=document.querySelector('.day-grid-line[data-iso="2027-03-01"]'),pane=document.querySelector('#ganttSplitter');
+      const line=document.querySelector('.day-grid-line[data-iso="2028-03-01"]'),pane=document.querySelector('#ganttSplitter');
       wrap.scrollLeft+=line.getBoundingClientRect().left-pane.getBoundingClientRect().right;
     });
-    const anchor=(await geometry(frame)).leftDate;expect(Math.abs(anchor-Date.parse('2027-03-01T00:00:00Z'))/DAY).toBeLessThan(1);
+    const anchor=(await geometry(frame)).leftDate;expect(Math.abs(anchor-Date.parse('2028-03-01T00:00:00Z'))/DAY).toBeLessThan(1);
     for(const zoom of ['day','week','month']){
       await frame.locator(`[data-zoom="${zoom}"]`).click();await expectOverview(frame,PLANS.long,zoom,anchor);
       await frame.locator('[data-view="diagram"]').click();await expectOverview(frame,PLANS.long,zoom,anchor);
@@ -128,7 +129,13 @@ test.describe('Gantt mobile overview',()=>{
     for(const zoom of ['day','week','month']){
       await frame.locator(`[data-mobile-zoom="${zoom}"]`).tap();
       const actual=await expectOverview(frame,PLANS.short,zoom),monthLabels=actual.labels.filter(label=>label.row===0&&label.visible&&label.text);
-      expect(monthLabels.length).toBeGreaterThanOrEqual(zoom==='month'?5:zoom==='week'?2:1);
+      expect(monthLabels.length).toBeGreaterThanOrEqual(zoom==='month'?11:zoom==='week'?3:1);
+      for(const label of monthLabels){
+        // A narrow yearly overview may use month numbers, but its tooltip
+        // still identifies the complete month and year.
+        expect(label.title).toMatch(/^\p{L}{3,}\s+\d{4}$/u);
+        if(/^\d+$/.test(label.text)){expect(Number(label.text)).toBeGreaterThanOrEqual(1);expect(Number(label.text)).toBeLessThanOrEqual(12);}
+      }
       const readable=actual.labels.filter(label=>label.whole&&label.text);expect(readable.length).toBeGreaterThan(0);
       for(const label of readable){
         expect(label.title).toBeTruthy();expect(label.textLeft).toBeGreaterThanOrEqual(label.left-.5);expect(label.textRight).toBeLessThanOrEqual(label.right+.5);

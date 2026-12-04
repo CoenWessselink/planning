@@ -2681,8 +2681,9 @@ var CWS = window.CWS;</script>
     }
     function overviewDayCount(range=UI._timelineRange){
       if(UI.zoom==="day")return 28;
+      if(UI.zoom==="week")return 16*7;
       const start=range?.start||toIso(new Date());
-      return dayDiff(start,addCalendarMonths(start,UI.zoom==="month"?6:3));
+      return dayDiff(start,addCalendarMonths(start,12));
     }
     function timelineViewportWidth(){
       const wrap=$("#boardWrap"),chart=$("#chartPane");
