@@ -1,4 +1,5 @@
 import { authorizeModuleState } from "./_module_scope.js";
+import { materialStateAuthority } from "./_material_authority.js";
 import { requireCompanyContext } from "./_tenancy.js";
 import { stateDifferences } from './_state_diff.js';
 import "../../js/core/project_lifecycle_model.js";
@@ -189,6 +190,7 @@ export async function onRequestPut(context) {
     incoming.state = authorizeProjectState(current.state || {}, incoming.state, user);
     if (!isProjectScoped(user) && !canWriteProjectState(user)) incoming.state = authorizeDepartmentState(current.state || {}, incoming.state, user);
     incoming.state = authorizeModuleState(current.state || {}, incoming.state, user);
+    const materialAuthority=await materialStateAuthority(db,current.state||{},incoming.state);
     const assessment = isDestructiveReplacement(current.state || {}, incoming.state);
     const recoverableRemoval=globalThis.CWS_ProjectLifecycleModel.isRecoverableRemoval(current.state || {},incoming.state);
     if(!recoverableRemoval) destructiveIntentAllowed(context.request, user, incoming.baseVersion, assessment);
@@ -197,8 +199,7 @@ export async function onRequestPut(context) {
       state: incoming.state,
       baseVersion: incoming.baseVersion,
       email: identity.email,
-      ...((isProjectScoped(user) || (user.projectGrants?.length && !['admin', 'planner'].includes(user.role)))
-        ? { atomicStatements: () => projectWriteAuthorizationStatements(db, user) } : {})
+      atomicStatements:()=>[...materialAuthority(),...((isProjectScoped(user)||(user.projectGrants?.length&&!['admin','planner'].includes(user.role)))?projectWriteAuthorizationStatements(db,user):[])]
     });
     if (result.conflict) {
       return json({
@@ -244,6 +245,7 @@ export async function onRequestPut(context) {
       "X-CWS-Checksum": safeHeader(responseChecksum)
     });
   } catch (error) {
+    if (/CHECK constraint failed: allowed=1/.test(String(error?.message||error))) return errorResponse(httpError('De Materiaal-koppeling is intussen gewijzigd. Vernieuw de planning voordat u verdergaat.',409,'MATERIAL_LINK_AUTHORITY_CHANGED'));
     if (/CWS_PROJECT_AUTHORITY_CHANGED/.test(String(error?.message || error))) return errorResponse(httpError('Uw project- of bedrijfsrechten zijn gewijzigd. Herlaad de planning voordat u verdergaat.', 403, 'PROJECT_AUTHORITY_CHANGED'), 403, { marker: MARKER });
     return errorResponse(error, 500, { marker: MARKER });
   }

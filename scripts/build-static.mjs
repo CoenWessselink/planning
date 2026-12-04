@@ -31,6 +31,8 @@ for (const route of ["beheer", "uitnodiging", "inloggen"]) {
 }
 await mkdir(path.join(dist,"planning-delen"),{recursive:true});
 await cp(path.join(root,"portal","planning-share.html"),path.join(dist,"planning-delen","index.html"));
+await mkdir(path.join(dist,"materiaalplanning"),{recursive:true});
+await cp(path.join(root,"portal","material-planning.html"),path.join(dist,"materiaalplanning","index.html"));
 await mkdir(path.join(dist,"app"),{recursive:true});
 await cp(path.join(root,"index.html"),path.join(dist,"app","index.html"));
 const generator=path.join(root,"website","generate.mjs");

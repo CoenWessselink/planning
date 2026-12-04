@@ -27,3 +27,4 @@ website/public/
 .release/
 
 tmp/
+.local/
