@@ -33,6 +33,7 @@ export const DEFAULT_STATE_JSON = JSON.stringify({
 });
 
 const REQUIRED_SCHEMA = {
+  cws_inbox_notifications: ["id", "source_kind", "source_id", "recipient", "status", "claim_id", "message_id", "created_at", "attempted_at", "completed_at"],
   cws_companies: ["id", "name", "status", "seat_limit", "module_ids_json", "trial_enabled", "trial_starts_at", "trial_ends_at"],
   cws_memberships: ["company_id", "email", "role", "active", "department_ids_json", "last_seen_at", "access_scope"],
   cws_invitations: ["id", "company_id", "token_hash", "status", "expires_at", "personal_message", "initial_owner", "project_id", "project_role", "scope_kind", "access_expires_at", "external_company"],

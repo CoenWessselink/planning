@@ -106,6 +106,22 @@ export async function sendWelcomeEmail(env, { recipient, company, selectedLangua
   });
 }
 
+// Internal notifications reuse the product sender/transport. The caller reads
+// their recipient from a server-created delivery record, never from form input.
+export async function sendInboxEmail(env, { recipient, notificationId, subject, text }) {
+  const config = configuration(env);
+  if (!config) return { status: 'not_configured', id: null };
+  if (!EMAIL_PATTERN.test(recipient) || recipient.length > 254 || !/^[a-z_]+:[a-zA-Z0-9_-]{1,80}$/.test(notificationId)
+    || typeof text !== 'string' || !text.trim() || text.length > 30000) return failed();
+  return sendProviderMessage(config, recipient, `cws-inbox-${notificationId}`, {
+    from: config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare'
+      ? (config.from.name ? { address: config.from.address, name: config.from.name } : config.from.address)
+      : config.from.raw,
+    to: [recipient], subject: subjectLine(String(subject).replace(/[\x00-\x1f\x7f]/g, ' ')), text,
+    html: `<div lang="nl"><pre>${escapeHtml(text)}</pre></div>`,
+  });
+}
+
 async function sendProviderMessage(config, recipient, idempotencyKey, message) {
   if (config.provider === 'cloudflare-worker') {
     try {

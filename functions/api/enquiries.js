@@ -1,6 +1,7 @@
 import { assertSameOrigin, errorResponse, httpError, json, optionsResponse } from './_shared.js';
 import { requirePlatformContext } from './_tenancy.js';
 import { cleanString, normalizeEmail, readJsonBody } from './_validation.js';
+import { inboxNotificationStatement, scheduleInboxNotification } from './_inbox.js';
 
 export async function onRequestPost(context) {
   try {
@@ -24,8 +25,10 @@ export async function onRequestPost(context) {
     const id=crypto.randomUUID();
     await db.batch([
       db.prepare('INSERT INTO cws_enquiries(id,name,company,email,interest,message) VALUES(?,?,?,?,?,?)').bind(id,name,company,email,interest,message),
+      inboxNotificationStatement(db,context.env||{},'contact',id),
       db.prepare('DELETE FROM cws_enquiry_rate WHERE expires_at<?').bind(now)
     ]);
+    await scheduleInboxNotification(context,db,`contact:${id}`);
     return json({ok:true,id},201);
   } catch(error) { return errorResponse(error); }
 }

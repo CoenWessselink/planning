@@ -9,6 +9,7 @@ mode = "off"
 
 [vars]
 CWS_MAIL_PROVIDER = "cloudflare-worker"
+CWS_INBOX_EMAIL = "info@cws-planning.nl"
 ACCESS_TEAM_DOMAIN = "https://dry-queen-2690.cloudflareaccess.com"
 ACCESS_AUD = "c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7"
 CWS_ACCESS_AUTO_DISCOVERY = "false"
@@ -32,6 +33,7 @@ migrations_dir = "migrations"
 
 [env.production.vars]
 CWS_MAIL_PROVIDER = "cloudflare-worker"
+CWS_INBOX_EMAIL = "info@cws-planning.nl"
 ACCESS_TEAM_DOMAIN = "https://dry-queen-2690.cloudflareaccess.com"
 ACCESS_AUD = "c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7"
 CWS_ACCESS_AUTO_DISCOVERY = "false"
@@ -58,6 +60,7 @@ services = []
 
 [env.preview.vars]
 CWS_MAIL_PROVIDER = "none"
+CWS_INBOX_EMAIL = "info@cws-planning.nl"
 ACCESS_TEAM_DOMAIN = "https://dry-queen-2690.cloudflareaccess.com"
 ACCESS_AUD = "ccbd49b3c205d513542db9f56dded714640ba7252dd120ff60fe42614e645f39"
 CWS_ACCESS_AUTO_DISCOVERY = "false"

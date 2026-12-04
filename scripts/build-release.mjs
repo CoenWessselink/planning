@@ -171,7 +171,7 @@ const demoDatabaseFor = environment => ({binding: 'DEMO_DB', database_name: ENVI
 export function validateConfig(text, target) {
   if (!Object.hasOwn(TARGETS, target)) fail('Onbekend releasedoel.');
   const variables = target === 'demo' ? demoVarsFor : environment => ({...varsFor(environment),
-    ...(target === 'app' ? {CWS_MAIL_PROVIDER: environment === 'production' ? 'cloudflare-worker' : 'none'} : {})});
+    CWS_MAIL_PROVIDER: environment === 'production' ? 'cloudflare-worker' : 'none', CWS_INBOX_EMAIL: 'info@cws-planning.nl'});
   const database = target === 'demo' ? demoDatabaseFor : databaseFor;
   const expected = { sections: {
     '': { name: TARGETS[target].project, compatibility_date: COMPATIBILITY_DATE, pages_build_output_dir: 'dist' },
@@ -181,7 +181,7 @@ export function validateConfig(text, target) {
     d1_databases: [database('production')], 'env.production.d1_databases': [database('production')],
     'env.preview.d1_databases': [database('preview')],
   } };
-  if (target === 'app') {
+  if (target === 'app' || target === 'website') {
     const mailer = {binding: 'CWS_MAILER', service: 'cws-planning-mail'};
     expected.arrays.services = [mailer];
     expected.arrays['env.production.services'] = [mailer];

@@ -25,12 +25,12 @@ Bij een netwerkfout kan de uitkomst bij de provider onzeker zijn. De adapter her
 
 ## Runtimeconfiguratie
 
-De productie-release kiest `cloudflare-worker` en bindt uitsluitend de beschermde Pages-app aan `cws-planning-mail`. De private Worker bindt native `EMAIL` met alleen `noreply@cws-planning.com` als toegestane afzender. Preview kiest `none` met een expliciet lege servicelijst; website en demo hebben geen mailbinding. Deze route heeft geen accountbrede API-token of SMTP-wachtwoord nodig. De eerdere Resend- en Cloudflare REST-adapters blijven beschikbaar voor bestaande afzonderlijk geconfigureerde omgevingen.
+De productie-release kiest `cloudflare-worker` en bindt de beschermde Pages-app en de openbare productie-website aan `cws-planning-mail`. De private Worker bindt native `EMAIL` met alleen `noreply@cws-planning.com` als toegestane afzender. Preview kiest `none` met een expliciet lege servicelijst; de demo heeft geen mailbinding. Deze route heeft geen accountbrede API-token of SMTP-wachtwoord nodig. De eerdere Resend- en Cloudflare REST-adapters blijven beschikbaar voor bestaande afzonderlijk geconfigureerde omgevingen.
 
 | Variabele | Gebruik |
 |---|---|
 | `CWS_MAIL_PROVIDER` | `cloudflare-worker` kiest de private native servicebinding; `none` schakelt verzending uit. Leeg of `resend` behoudt Resend; `cloudflare` kiest de bestaande REST-adapter. Een onbekende waarde schakelt niets in. |
-| `CWS_MAILER` | Private servicebinding naar `cws-planning-mail`, uitsluitend op de productie-app. Geen publieke URL of secret. |
+| `CWS_MAILER` | Private servicebinding naar `cws-planning-mail`, uitsluitend op de productie-app en de productie-website. Geen publieke URL of secret. |
 | `CWS_MAIL_FROM` | Alleen voor de bestaande REST-adapters: een daadwerkelijk geverifieerde afzender. De native Worker gebruikt zijn vaste afzender en negeert deze variabele. |
 | `RESEND_API_KEY` | Resend-secret wanneer Resend is gekozen. |
 | `CWS_CLOUDFLARE_EMAIL_ACCOUNT_ID` | Cloudflare-account-ID van 32 hexadecimale tekens wanneer Cloudflare is gekozen. |
@@ -61,7 +61,7 @@ Cloudflare Email Sending vereist een ingerichte verzenddomain/afzender. Op Worke
 
 ## Afbakening en praktijkcontrole
 
-Deze adapter richt geen mailbox in. Ontvangst op `info@cws-planning.nl`, Email Routing en antwoorden vanuit een mailprogramma blijven afzonderlijke onderdelen. Cloudflare Access-e-mailcodes worden door Access verstuurd; de adapter vervangt die route niet. Het bestaande contactformulier bewaart aanvragen in D1 en verstuurt met deze wijziging geen aanvullende notificaties.
+Deze adapter richt geen mailbox in. Ontvangst op `info@cws-planning.nl`, Email Routing en antwoorden vanuit een mailprogramma blijven afzonderlijke onderdelen. Cloudflare Access-e-mailcodes worden door Access verstuurd; de adapter vervangt die route niet. Contact-, demo- en supportaanvragen blijven in D1 bewaard en krijgen de hieronder beschreven interne notificatie.
 
 De geautomatiseerde tests gebruiken lokale SQLite/D1-fixtures en gecontroleerde providerantwoorden. Daarmee worden providercontracten, statusregistratie, toegangsgrenzen, idempotente aanmaak, heruitnodiging, tokenhash/acceptatie en de portaaltekst gecontroleerd. Voor een operationele vrijgave is daarnaast een echte geautoriseerde uitnodiging vereist: provideracceptatie, ontvangst in de inbox, juiste HTTPS-apphost, inloggen met het bedoelde adres en éénmalige acceptatie. Leg die bewijslaag afzonderlijk vast.
 
@@ -77,3 +77,13 @@ Geraadpleegd op 2 en 4 december 2026:
 - [Cloudflare: named recipients and sender shapes](https://developers.cloudflare.com/email-service/examples/email-sending/recipients/)
 - [Cloudflare Email Service pricing and recipient restrictions](https://developers.cloudflare.com/email-service/platform/pricing/)
 - [Resend: Send Email](https://resend.com/docs/api-reference/emails/send-email)
+
+## Interne contact-, demo- en supportmeldingen
+
+Nieuwe contactaanvragen, demoaanvragen, supporttickets en klantreacties op supporttickets gaan naar `CWS_INBOX_EMAIL` (productie: `info@cws-planning.nl`). De ontvanger komt uitsluitend uit serverconfiguratie en wordt in de notificatie opgeslagen; invoervelden zoals `to` en `from` hebben hier geen invloed op. Bestaande welkom-/uitnodigingsmails blijven naar hun eigen bedoelde klant of medewerker gaan. De interne melding is in het Nederlands; de ingediende tekst blijft behouden. Interne notities en antwoorden van de platformbeheerder sturen geen extra interne mail.
+
+Migratie `0017_inbox_notifications.sql` voegt uitsluitend de ontvangstdienstregistratie toe. Pas deze additieve migratie vóór de nieuwe code toe op productie en de afzonderlijke stagingdatabase en controleer kolommen en primaire sleutel. Geen runtime-DDL. De aanvraag/ticket/reactie en de nieuwe notificatie worden in één D1-batch opgeslagen. De nieuwe tabel bevat referenties en verzendmetadata; de inhoud blijft in de bestaande brontabellen.
+
+Na commit wordt de melding via `waitUntil` aangeboden, zodat de providerwachttijd de ontvangstpagina niet ophoudt. Een atomische `pending` → `sending`-claim laat per opgeslagen gebeurtenis maximaal één providerpoging toe. Bij onderbroken verzending of statusopslag blijft de claim bestaan. Een ontbrekende provider vóór de claim laat de melding `pending`; een latere hervatting van dezelfde demoaanvraag kan die eenmaal versturen. Er is geen automatische achtergrondherhaling of ongevraagde verzending van oude aanvragen. Providerproblemen veranderen de bestaande succesvolle ontvangstresponse niet. API-acceptatie bewijst geen inboxbezorging.
+
+De bestaande demoaanvraag hergebruikt bij herhalen hetzelfde aanvraag-ID en kan daardoor geen tweede melding veroorzaken. Contact- en supportaanmaak bewaren bij een afzonderlijk herhaald POST-verzoek nog steeds een nieuwe aanvraag/ticket, zoals voorheen; de garantie geldt per opgeslagen gebeurtenis. Preview gebruikt `none` plus een lege servicelijst en verstuurt geen interne berichten. De openbare route-allowlist blijft exact behouden; er komt geen publiek mailendpoint bij.
