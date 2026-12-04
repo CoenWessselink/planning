@@ -1,7 +1,9 @@
 import {test,expect} from '@playwright/test';
+import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
 const OWNER='local-admin@cws.test';
 const READY=['projecten','gantt','capaciteit','instellingen'];
+const APP_CHOICES=['projecten','gantt','capaciteit','capaciteit-dagplanning','instellingen'];
 async function customer(context,baseURL){
   const headers={Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':OWNER};
   const created=await context.request.post('/api/platform',{headers,data:{name:'Klantmodules '+crypto.randomUUID(),ownerEmail:OWNER,status:'active'}});
@@ -12,15 +14,28 @@ async function customer(context,baseURL){
   return company;
 }
 async function ready(page){await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');}
+async function capture(page,info,name){const path=info.outputPath(name+'.png');await page.screenshot({path});await info.attach(name,{path,contentType:'image/png'});}
 
-test('customer desktop menus show four modules and bookmarked unfinished modules return to Projects',async({page,context,baseURL})=>{
+test('customer desktop keeps four main modules and exposes daily planning directly through Apps and search',async({page,context,baseURL},info)=>{
   await page.setViewportSize({width:1680,height:1000});
   await customer(context,baseURL);
   await page.goto('/index.html?app=transport');await ready(page);
   expect(await page.locator('[data-top-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.topApp))).toEqual(READY);
   await page.locator('#openApps').click();
-  expect(await page.locator('#appsBackdrop [data-app-id]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.appId))).toEqual(READY);
+  expect(await page.locator('#appsBackdrop [data-app-id]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.appId))).toEqual(APP_CHOICES);
   await expect(page.locator('#appsUtility')).not.toBeVisible();
+  await capture(page,info,'customer-daily-planning-menu');
+  await page.locator('#appsSearch').fill('Dagplanning');
+  const shortcut=page.locator('#appsBackdrop [data-app-id="capaciteit-dagplanning"]');
+  await expect(shortcut).toBeVisible();
+  await shortcut.click();
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
+  await expect(page.frameLocator('#appFrame').getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  await expect(page.locator('[data-top-app="capaciteit"]')).toHaveAttribute('aria-current','page');
+  expect(await page.locator('[data-top-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.topApp))).toEqual(READY);
+  await page.locator('#openApps').click();
+  await page.locator('#appsSearch').fill('');
+  expect(await page.locator('#appsBackdrop [data-app-id][aria-current="page"]').evaluateAll(nodes=>nodes.map(node=>node.dataset.appId))).toEqual(['capaciteit-dagplanning']);
   await page.locator('#closeApps').click();
   await page.goto('/layers/laag9_transport.html');await ready(page);
   await expect(page).toHaveURL(/\/index\.html\?app=transport/);
@@ -28,14 +43,50 @@ test('customer desktop menus show four modules and bookmarked unfinished modules
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');
 });
 
-test('customer mobile navigation contains only released modules and no More menu',async({page,context,baseURL})=>{
+test('customer mobile navigation opens daily planning under Capacity and keeps four released main modules',async({page,context,baseURL},info)=>{
   await page.setViewportSize({width:390,height:844});
   await customer(context,baseURL);await page.goto('/index.html');await ready(page);
   expect(await page.locator('#mobileBottomNav [data-mobile-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.mobileApp))).toEqual(READY);
   await expect(page.locator('[data-mobile-app="dashboard"]')).toHaveCount(0);
   await expect(page.locator('[data-mobile-app="more"]')).toHaveCount(0);
+  await page.locator('[data-mobile-app="capaciteit"]').click();
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit');
+  const frame=page.frameLocator('#appFrame');
+  await expect(frame.getByTestId('open-dayplanning')).toBeVisible();
+  await frame.getByTestId('open-dayplanning').click();
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  await expect(page.locator('[data-mobile-app="capaciteit"]')).toHaveAttribute('aria-current','page');
+  expect(await page.locator('#mobileBottomNav [data-mobile-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.mobileApp))).toEqual(READY);
+  await capture(page,info,'customer-daily-planning-mobile');
   await page.locator('[data-mobile-app="instellingen"]').click();
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','instellingen');
+});
+
+test('an ordinary company planner can discover daily planning and retains existing editing rights',async({browser,context,baseURL},info)=>{
+  const company=await customer(context,baseURL),email='daily-planner-'+crypto.randomUUID()+'@example.test';
+  const adminHeaders={Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':OWNER,'X-CWS-Company':company.id};
+  const before=await context.request.get('/api/state?payload=raw-state',{headers:adminHeaders});expect(before.ok(),await before.text()).toBe(true);
+  const seeded=await context.request.put('/api/state',{headers:adminHeaders,data:{baseVersion:Number(before.headers()['x-cws-version']),state:dayPlanningB0()}});expect(seeded.ok(),await seeded.text()).toBe(true);
+  const member=await context.request.put('/api/users',{headers:adminHeaders,data:{email,displayName:'Bedrijfsplanner dagplanning',role:'planner',active:true}});expect(member.ok(),await member.text()).toBe(true);
+  const planner=await browser.newContext({baseURL,viewport:{width:1600,height:1000},extraHTTPHeaders:{'X-CWS-Local-User-Email':email}});
+  try{
+    const selected=await planner.request.post('/api/companies',{headers:{Origin:new URL(baseURL).origin},data:{action:'select',companyId:company.id}});expect(selected.ok(),await selected.text()).toBe(true);
+    const page=await planner.newPage();await page.goto('/index.html?app=projecten&lang=nl');await ready(page);
+    expect(await page.evaluate(()=>({role:CWS.getCurrentUser().role,accessScope:CWS.getCurrentUser().accessScope,isPlatformAdmin:CWSCompany.get().isPlatformAdmin}))).toEqual({role:'planner',accessScope:'company',isPlatformAdmin:false});
+    await page.locator('#openApps').click();await expect(page.locator('#appsBackdrop [data-app-id="capaciteit-dagplanning"]')).toBeVisible();
+    await capture(page,info,'company-planner-daily-planning-menu');
+    await page.locator('#appsBackdrop [data-app-id="capaciteit-dagplanning"]').click();
+    await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
+    const frame=page.frameLocator('#appFrame');await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+    await expect(frame.locator('[data-action="add-assignment"]')).toBeEnabled();
+    await capture(page,info,'company-planner-daily-planning-board');
+    await frame.locator('.dp-block[data-assignment-id="N03"]').dblclick({position:{x:35,y:18}});
+    const dialog=frame.getByTestId('dp-assignment-dialog');await expect(dialog).toBeVisible();
+    await dialog.locator('[name="notes"]').fill('Gepland door een gewone bedrijfsplanner.');
+    await expect(dialog.getByTestId('dp-save')).toBeEnabled();await dialog.getByTestId('dp-save').click();await expect(dialog).not.toBeVisible();
+    await expect.poll(async()=>{const result=await context.request.get('/api/state?payload=raw-state',{headers:adminHeaders});expect(result.ok()).toBe(true);return(await result.json()).planningAssignments.find(item=>item.id==='N03').notes;}).toBe('Gepland door een gewone bedrijfsplanner.');
+  }finally{await planner.close();}
 });
 
 test('internal workspace keeps its development modules',async({page,context,baseURL})=>{

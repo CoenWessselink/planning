@@ -39,10 +39,42 @@ test('project invitation review and honest mail result work on desktop and phone
   const state=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});expect(Object.keys((await state.json()).projects.byId)).toEqual(['P-A','P-B']);
 });
 
-test('acceptance preserves language and opens the invited project without checkout or other projects',async({browser,request,baseURL})=>{
+test('acceptance preserves language and opens the invited project and read-only daily planning without checkout or other projects',async({browser,request,baseURL},info)=>{
   const email=unique('guest')+'@example.test',company=await fixture(request,baseURL,email),inv=await invite(request,baseURL,company,email,'P-B');const context=await guestContext(browser,baseURL,email);try{
     const page=await context.newPage();const token=new URL(inv.inviteUrl).searchParams.get('token');await page.goto('/uitnodiging/?token='+token+'&lang=en');await expect(page.getByRole('button',{name:'Accept invitation',exact:true})).toBeVisible();await expect(page.locator('#portalMain')).toContainText('Project Beta');await expect(page.locator('#portalMain')).toContainText('View only');await page.getByRole('button',{name:'Accept invitation',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');expect(new URL(page.url()).searchParams.get('lang')).toBe('en');
     const actual=await page.evaluate(()=>({user:CWS.getCurrentUser(),ids:Object.keys(CWS.getState().projects.byId),pid:document.getElementById('appFrame').contentWindow.CWS_GanttFrameAPI.getProjectId()}));expect(actual.ids).toEqual(['P-B']);expect(actual.pid).toBe('P-B');expect(actual.user.accessScope).toBe('projects');expect(actual.user.projectGrants[0].role).toBe('viewer');await expect(page.frameLocator('#appFrame').locator('#addTaskBtn')).toBeDisabled();expect(page.url()).not.toContain('betalen');
+    expect(await page.evaluate(()=>CWSCompany.get().isPlatformAdmin)).toBe(false);
+    await page.locator('#openApps').click();
+    await page.locator('#appsSearch').fill('Daily planning');
+    const shortcut=page.locator('#appsBackdrop [data-app-id="capaciteit-dagplanning"]');
+    await expect(shortcut).toBeVisible();await expect(shortcut).toContainText('Daily planning');
+    const menuPath=info.outputPath('project-viewer-daily-planning-menu-en.png');await page.screenshot({path:menuPath});await info.attach('project-viewer-daily-planning-menu-en',{path:menuPath,contentType:'image/png'});
+    await shortcut.click();await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
+    const frame=page.frameLocator('#appFrame');await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');await expect(frame.locator('html')).toHaveAttribute('lang','en');
+    await frame.locator('[data-dp="date"]').fill('2026-12-07');
+    await expect(frame.locator('.dp-desktop-content')).toContainText('Project Beta');await expect(frame.locator('.dp-desktop-content')).not.toContainText('Project Alfa');
+    expect(await page.evaluate(()=>Object.keys(CWS.getState().projects.byId))).toEqual(['P-B']);
+    await frame.locator('[data-action="filters"]').click();
+    expect(await frame.locator('[data-dp="projectId"] option').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['','P-B']);
+    await expect(frame.locator('[data-action="add-assignment"]')).toBeDisabled();
+    const boardPath=info.outputPath('project-viewer-daily-planning-board-en.png');await page.screenshot({path:boardPath});await info.attach('project-viewer-daily-planning-board-en',{path:boardPath,contentType:'image/png'});
+    await frame.locator('.dp-block').first().dblclick({position:{x:35,y:18}});
+    const detail=frame.getByTestId('dp-assignment-dialog');await expect(detail).toBeVisible();await expect(detail.locator('[name="title"]')).toHaveAttribute('readonly','');await expect(detail.getByTestId('dp-save')).toHaveCount(0);await detail.locator('.dp-dialog-close').click();
+    await frame.locator('button[data-scale="detail"]').click();
+    await frame.locator('[data-dp="date"]').fill('2026-12-11');
+    await frame.locator('button[data-lens="people"]').click();
+    const emptyTrack=frame.locator('.dp-track').filter({hasNot:frame.locator('.dp-block')}).first();
+    await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-scale','detail');
+    await expect(frame.locator('[data-dp="date"]')).toHaveValue('2026-12-11');
+    await expect(emptyTrack).toBeVisible();
+    await emptyTrack.dblclick({position:{x:120,y:20}});
+    await expect(frame.getByTestId('dp-assignment-dialog')).toHaveCount(0);
+    const projection=await context.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,email,company.id)});expect(projection.ok()).toBe(true);const projected=await projection.json();expect(Object.keys(projected.projects.byId)).toEqual(['P-B']);
+    const fullBefore=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});expect(fullBefore.ok()).toBe(true);const baseline=await fullBefore.json();
+    projected.planningAssignments.push({id:'DENIED-DAYPLANNING',projectId:'P-B',departmentId:'MONT',title:'Forbidden viewer booking',date:'2026-12-07',startTime:'13:00',endTime:'13:30',hours:0.5,employeeIds:[],resourceBookings:[],source:'manual',hoursSource:'manual-assignment'});
+    const denied=await context.request.put('/api/state',{headers:headers(baseURL,email,company.id),data:{baseVersion:Number(projection.headers()['x-cws-version']),state:projected}});expect(denied.status(),await denied.text()).toBe(403);
+    const fullAfter=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});expect(fullAfter.ok()).toBe(true);const unchanged=await fullAfter.json();
+    expect({projects:unchanged.projects,gantt:unchanged.ganttV2,assignments:unchanged.planningAssignments}).toEqual({projects:baseline.projects,gantt:baseline.ganttV2,assignments:baseline.planningAssignments});
   }finally{await context.close();}
 });
 

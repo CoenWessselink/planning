@@ -141,6 +141,12 @@ De bestaande kalenderafdruk in `other-module-print-r08.spec.mjs` blijft beschikb
 
 De definitieve release wordt geverifieerd met `npm run verify` op de schone kandidaatcommit. Alleen het door `build-release.mjs` geproduceerde bewijs en manifest gelden voor publicatie; de hierboven genoemde gerichte proeven zijn implementatiebewijs.
 
+### Dagplanning zichtbaar voor gebruikers
+
+Dagplanning heeft een eigen, doorzoekbare ingang in het Apps-menu onder Planning, naast Capaciteit. De vier hoofdmodules blijven Projecten, Gantt, Capaciteit en Instellingen; de nieuwe ingang gebruikt de bestaande Capaciteit-rechten en opent hetzelfde planbord als de tab binnen Capaciteit. Op mobiel blijft Capaciteit actief wanneer dit bord geopend is.
+
+Gebruikers met projecttoegang kunnen deze Capaciteit-verdieping eveneens openen. De bestaande serverfiltering bepaalt welke projecten, afdelingen, werkpakketten en middelen zij zien; de navigatie-ingang verandert hun bewerkrechten niet. De klant- en uitnodigingsbrowserproeven controleren de zichtbare ingang, gewone bedrijfsgebruikers, alleen-lezen projecttoegang en mobiele navigatie. De demoproef controleert dezelfde ingang binnen de afgeschermde demo.
+
 ### Gantt en centrale afdeling als laatste regressie
 
 De server controleert bronverplaatsingen tegen de echte oude en nieuwe Gantt-taak met dezelfde bestaande bronallocator als projectscope. Een native Gantt-verplaatsing, afdelingswijziging of resize mag de afleidbare brondag, bronafdeling en bronuren aanpassen. Het uitgewerkte werkpakket behoudt zijn eigen identiteit, expliciete uitvoeringsdatum/tijden, benodigde uren, toegewezen mensen/middelen en actual/rest. Willekeurige bronwijzigingen of een vervalste uren-cache worden geweigerd. Echte store → API → D1-proeven controleren beide kanten.

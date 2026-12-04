@@ -544,6 +544,7 @@
       const track = event.target.closest(".dp-track"); if (!track) return;
       const at = pointOnTrack(track, event.clientX);
       if (view.scale !== "detail") return setState({ date: at.date, scale: "detail" });
+      if (!CP()?.canEdit?.()) return;
       invoke("openAssignment", { date: at.date, startTime: time(at.minute), endTime: time(Math.min(1440, at.minute + 60)), departmentId: view.departmentId, projectId: view.projectId, resourceId: track.dataset.resourceId });
     };
     el.oncontextmenu = event => { const block = event.target.closest("[data-assignment-id]"); if (block) { event.preventDefault(); showContext(block, event.clientX, event.clientY); } };
