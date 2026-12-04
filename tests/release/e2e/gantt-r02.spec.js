@@ -100,7 +100,7 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     await f.locator("#baselineBtn").click();await expect(f.locator(".baseline")).toHaveCount(1);
     await f.locator("#baselineBtn").click();await expect(f.locator(".baseline")).toHaveCount(0);
     await f.locator('[data-zoom="month"]').click();await expect(f.locator("#timeline .tl-row")).toHaveCount(2);await expect(f.locator("#timeline .day")).toHaveCount(0);
-    await f.locator('[data-zoom="day"]').click();await expect(f.locator("#timeline .day").first()).toContainText(/ma|di|wo|do|vr|za|zo/);
+    await f.locator('[data-zoom="day"]').click();await expect(f.locator("#timeline .day").first()).toHaveAttribute('data-iso','2026-11-17');await expect(f.locator("#timeline .day").first()).toHaveAttribute('title',/17 november 2026/);
     await f.locator('[data-zoom="week"]').click();
     await f.locator('[data-collapse="PH"]').click();await expect(f.locator("#tableRows tr[data-id]")).toHaveCount(3);await expect(f.locator("#lanes .lane[data-id]")).toHaveCount(3);
     expect((await model(f)).rows).toHaveLength(7);
@@ -172,7 +172,7 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     await expect(current.locator("#addTaskBtn")).toBeDisabled();await menu(current,"Taken & fasen");await expect(current.locator("#generateBtn")).toBeDisabled();
   });
 
-  test("exacte kalenderuitlijning, twee weken marge, identieke onderschaal en één lege slotrij",async({page},testInfo)=>{
+  test("exacte kalenderuitlijning, minimale planmarges, identieke onderschaal en één lege slotrij",async({page},testInfo)=>{
     const f=await open(page);
     for(const mode of ["day","week","month"]){
       await f.locator(`[data-zoom="${mode}"]`).click();
@@ -183,7 +183,7 @@ test.describe("R02 Gantt scherm en opslag",()=>{
           alignment:Array.from(document.querySelectorAll('.bar.bar-continuous-task')).map(bar=>({left:bar.getBoundingClientRect().left-grid.getBoundingClientRect().left,expectedLeft:day(bar.dataset.start)*w,right:bar.getBoundingClientRect().right-grid.getBoundingClientRect().left,expectedRight:(day(bar.dataset.end)+1)*w})),
           lines:Array.from(grid.querySelectorAll('.day-grid-line')).map(line=>({actual:line.getBoundingClientRect().left-grid.getBoundingClientRect().left,expected:day(line.dataset.iso)*w})),weekWidth:parseFloat(getComputedStyle(grid.querySelector('.week-grid-line')).width),dayWidth:parseFloat(getComputedStyle(grid.querySelector('.day-grid-line:not(.week-grid-line)')).width)};
       });
-      expect(geometry.start).toBe('2026-11-17');expect(geometry.end).toBe('2026-12-21');expect(geometry.identical).toBe(true);expect(geometry.gridCount).toBe(1);expect(geometry.emptyRows).toBe(1);expect(geometry.emptyLanes).toBe(1);expect(Math.abs(geometry.bottomY-geometry.lanesBottom)).toBeLessThan(1);
+      expect(geometry.start).toBe('2026-11-17');expect(geometry.end).toBe({day:'2026-12-21',week:'2027-02-16',month:'2027-05-16'}[mode]);expect(geometry.identical).toBe(true);expect(geometry.gridCount).toBe(1);expect(geometry.emptyRows).toBe(1);expect(geometry.emptyLanes).toBe(1);expect(Math.abs(geometry.bottomY-geometry.lanesBottom)).toBeLessThan(1);
       for(const row of geometry.alignment){expect(Math.abs(row.left-row.expectedLeft)).toBeLessThan(1);expect(Math.abs(row.right-row.expectedRight)).toBeLessThan(1);}
       for(const line of geometry.lines)expect(Math.abs(line.actual-line.expected)).toBeLessThan(1);
       expect(geometry.weekWidth).toBeGreaterThan(geometry.dayWidth);
@@ -192,7 +192,7 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     await f.locator('#depsBtn').click();const before=await f.locator('#depSvg .dep-line[data-to="B"]').getAttribute('d'),bar=await f.locator('.bar[data-id="B"]').boundingBox(),w=await f.locator('#timeline').getAttribute('data-day-width');
     await page.mouse.move(bar.x+bar.width/2,bar.y+bar.height/2);await page.mouse.down();await page.mouse.move(bar.x+bar.width/2+Number(w)*4,bar.y+bar.height/2,{steps:8});
     await expect.poll(()=>f.locator('#depSvg .dep-line[data-to="B"]').getAttribute('d')).not.toBe(before);expect((await model(f)).sched.B.start).toBe('2026-12-03');await page.mouse.up();
-    await expect.poll(async()=>(await model(f)).sched.B.start).toBe('2026-12-07');await expect(f.locator('#timeline')).toHaveAttribute('data-range-end','2026-12-22');
+    await expect.poll(async()=>(await model(f)).sched.B.start).toBe('2026-12-07');await expect(f.locator('#timeline')).toHaveAttribute('data-range-end','2027-02-16');
     await testInfo.attach('Gantt-raster-onderzijde-afhankelijkheden',{body:await page.screenshot(),contentType:'image/png'});
   });
 
