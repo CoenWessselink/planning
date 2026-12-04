@@ -4,6 +4,7 @@ import { language } from './_navigation.js';
 const EMAIL_PATTERN = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
 const ACCOUNT_PATTERN = /^[a-f0-9]{32}$/i;
 const failed = () => ({ status: 'failed', id: null });
+const subjectLine = value => String(value).replace(/[\r\n]/g, ' ').slice(0, 200).replace(/[\uD800-\uDBFF]$/, '');
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
 const invitationCopy = Object.freeze({
   nl: {subject:name=>`Uitnodiging voor ${name} in CWS Planning`,intro:name=>`U bent uitgenodigd voor ${name}.`,open:'Uitnodiging openen',instructions:email=>`Log in met ${email}. De uitnodiging is zeven dagen geldig.`,link:url=>`Open ${url}.`},
@@ -29,6 +30,8 @@ function configuration(env = {}) {
   // Keep the existing Resend configuration working. Cloudflare is opt-in;
   // an incomplete/unknown provider must never fall back to another account.
   const provider = String(env.CWS_MAIL_PROVIDER || 'resend').trim().toLowerCase();
+  if (provider === 'cloudflare-worker') return typeof env.CWS_MAILER?.fetch === 'function'
+    ? { provider, binding: env.CWS_MAILER } : null;
   const from = sender(env.CWS_MAIL_FROM);
   const key = String(provider === 'cloudflare' ? env.CWS_CLOUDFLARE_EMAIL_API_TOKEN || '' : env.RESEND_API_KEY || '').trim();
   if (!from || !key || /\s/.test(key)) return null;
@@ -55,21 +58,83 @@ export async function sendInvitationEmail(env, invite, company, url) {
   const projectLabels=projectCopy[selectedLanguage];
   const details=invite.projectName?projectLabels.details(projectLabels.roles[invite.projectRole]||projectLabels.roles.viewer,projectLabels.scopes[invite.scopeKind]||projectLabels.scopes.project):'';
   const message = {
-    from: config.provider === 'cloudflare'
+    from: config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare'
       ? (config.from.name ? { address: config.from.address, name: config.from.name } : config.from.address)
       : config.from.raw,
     to: [recipient],
-    subject: copy.subject(name.replace(/[\r\n]/g, ' ')),
+    subject: subjectLine(copy.subject(name)),
     text: `${personalMessage ? personalMessage + '\n\n' : ''}${copy.intro(name)} ${details?details+' ':''}${copy.link(url)} ${copy.instructions(recipient)}`,
     html: `<div lang="${selectedLanguage}">${personalMessage ? '<p>' + escapeHtml(personalMessage).replace(/\n/g, '<br>') + '</p>' : ''}<p>${copy.intro('<strong>'+escapeHtml(name)+'</strong>')}</p>${details?'<p>'+escapeHtml(details)+'</p>':''}<p><a href="${escapeHtml(url)}">${copy.open}</a></p><p>${copy.instructions(escapeHtml(recipient))}</p></div>`,
   };
+  return sendProviderMessage(config, recipient, `cws-invitation-${invite.id}`, message);
+}
+
+const welcomeCopy = Object.freeze({
+  nl: {
+    subject: name => `Welkom bij CWS Planning — ${name}`,
+    intro: (name, email) => `De bedrijfsomgeving ${name} is aangemaakt. ${email} is als beheerder gekoppeld.`,
+    next: 'Dit bericht bevestigt de aanmaak van de bedrijfsomgeving en is geen betalingsbevestiging. Kies in CWS Planning een abonnement en controleer de factuurgegevens. De planning wordt beschikbaar nadat een toegestane activering is verwerkt.',
+    open: 'Open uw bedrijfsomgeving', signIn: email => `Log in met ${email}.`,
+  },
+  en: {
+    subject: name => `Welcome to CWS Planning — ${name}`,
+    intro: (name, email) => `The company workspace ${name} has been created. ${email} has been linked as its administrator.`,
+    next: 'This message confirms creation of the company workspace and is not a payment confirmation. Choose a subscription in CWS Planning and review the billing details. Planning becomes available once an authorised activation has been processed.',
+    open: 'Open your company workspace', signIn: email => `Sign in with ${email}.`,
+  },
+  de: {
+    subject: name => `Willkommen bei CWS Planning — ${name}`,
+    intro: (name, email) => `Der Unternehmensbereich ${name} wurde angelegt. ${email} wurde als Administrator zugeordnet.`,
+    next: 'Diese Nachricht bestätigt die Anlage des Unternehmensbereichs und ist keine Zahlungsbestätigung. Wählen Sie in CWS Planning ein Abonnement und prüfen Sie die Rechnungsdaten. Die Planung ist verfügbar, sobald eine zulässige Aktivierung verarbeitet wurde.',
+    open: 'Unternehmensbereich öffnen', signIn: email => `Melden Sie sich mit ${email} an.`,
+  },
+});
+
+export async function sendWelcomeEmail(env, { recipient, company, selectedLanguage, url }) {
+  const config = configuration(env);
+  if (!config) return { status: 'not_configured', id: null };
+  if (!EMAIL_PATTERN.test(recipient) || recipient.length > 254 || !/^[a-zA-Z0-9_-]{1,80}$/.test(company.id)) return failed();
+  const lang = language(selectedLanguage), copy = welcomeCopy[lang], name = String(company.name || '');
+  const intro = copy.intro(name, recipient);
+  return sendProviderMessage(config, recipient, `cws-welcome-${company.id}`, {
+    from: config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare'
+      ? (config.from.name ? { address: config.from.address, name: config.from.name } : config.from.address)
+      : config.from.raw,
+    to: [recipient], subject: subjectLine(copy.subject(name)),
+    text: `${intro}\n\n${copy.next}\n\n${copy.open}: ${url}\n\n${copy.signIn(recipient)}`,
+    html: `<div lang="${lang}"><p>${escapeHtml(intro)}</p><p>${escapeHtml(copy.next)}</p><p><a href="${escapeHtml(url)}">${copy.open}</a></p><p>${escapeHtml(copy.signIn(recipient))}</p></div>`,
+  });
+}
+
+async function sendProviderMessage(config, recipient, idempotencyKey, message) {
+  if (config.provider === 'cloudflare-worker') {
+    try {
+      // Private service binding: no public endpoint or account-wide credential.
+      // Persistent delivery claims belong to the calling business operation.
+      const response = await config.binding.fetch(new Request('https://cws-planning-mail.internal/send', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient, subject: message.subject, text: message.text }),
+        redirect: 'manual', signal: AbortSignal.timeout(15000),
+      }));
+      const result = await response.json();
+      const id = result?.messageId;
+      if (response.status === 202 && result?.accepted === true && result.deliveryConfirmed === false
+        && typeof id === 'string' && id.trim() && id.length <= 200 && !/[\x00-\x1f\x7f]/.test(id)) {
+        return { status: 'sent', id };
+      }
+      if (result?.accepted === false && result.deliveryConfirmed === false
+        && [400, 409, 413, 415, 422, 429].includes(response.status)
+        && ['failed', 'not_configured'].includes(result.status)) return { status: result.status, id: null };
+    } catch { /* Acceptance may have happened before a timeout or interrupted reply. */ }
+    return { status: 'sending', id: null };
+  }
   try {
     const response = await fetch(config.endpoint, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${config.key}`,
         'Content-Type': 'application/json',
-        ...(config.provider === 'resend' ? { 'Idempotency-Key': `cws-invitation-${invite.id}` } : {}),
+        ...(config.provider === 'resend' ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
       body: JSON.stringify(message),
       // Never forward the credential or personal invitation to a redirect target.

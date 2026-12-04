@@ -8,6 +8,7 @@ pages_build_output_dir = "dist"
 mode = "off"
 
 [vars]
+CWS_MAIL_PROVIDER = "cloudflare-worker"
 ACCESS_TEAM_DOMAIN = "https://dry-queen-2690.cloudflareaccess.com"
 ACCESS_AUD = "c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7"
 CWS_ACCESS_AUTO_DISCOVERY = "false"
@@ -18,6 +19,10 @@ CWS_SIGNUP_ENABLED = "true"
 CWS_APP_URL = "https://planning-cop.pages.dev"
 CWS_PUBLIC_URL = "https://www.cws-planning.com"
 CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
+
+[[services]]
+binding = "CWS_MAILER"
+service = "cws-planning-mail"
 
 [[d1_databases]]
 binding = "DB"
@@ -26,6 +31,7 @@ database_id = "731abdc6-5a69-44e8-a35e-12b543367a98"
 migrations_dir = "migrations"
 
 [env.production.vars]
+CWS_MAIL_PROVIDER = "cloudflare-worker"
 ACCESS_TEAM_DOMAIN = "https://dry-queen-2690.cloudflareaccess.com"
 ACCESS_AUD = "c6b45e3bed2ca483b0b56e179b577022a60714466528545d2de8f7c2d49fcba7"
 CWS_ACCESS_AUTO_DISCOVERY = "false"
@@ -37,13 +43,21 @@ CWS_APP_URL = "https://planning-cop.pages.dev"
 CWS_PUBLIC_URL = "https://www.cws-planning.com"
 CWS_DEMO_URL = "https://cws-planning-demo.pages.dev"
 
+[[env.production.services]]
+binding = "CWS_MAILER"
+service = "cws-planning-mail"
+
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "cws-planning-intern"
 database_id = "731abdc6-5a69-44e8-a35e-12b543367a98"
 migrations_dir = "migrations"
 
+[env.preview]
+services = []
+
 [env.preview.vars]
+CWS_MAIL_PROVIDER = "none"
 ACCESS_TEAM_DOMAIN = "https://dry-queen-2690.cloudflareaccess.com"
 ACCESS_AUD = "ccbd49b3c205d513542db9f56dded714640ba7252dd120ff60fe42614e645f39"
 CWS_ACCESS_AUTO_DISCOVERY = "false"

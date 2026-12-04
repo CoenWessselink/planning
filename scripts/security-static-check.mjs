@@ -14,7 +14,7 @@ function list(directory) {
     .map(entry => path.join(entry.parentPath || entry.path, entry.name));
 }
 
-const runtimeFiles = [path.join(root, "index.html"), ...list("functions"), ...list("demo/functions"), ...list("js"), ...list("layers")]
+const runtimeFiles = [path.join(root, "index.html"), ...list("functions"), ...list("workers"), ...list("demo/functions"), ...list("js"), ...list("layers")]
   .filter(file => /\.(?:html|js|mjs)$/i.test(file));
 const runtimeText = runtimeFiles.map(file => `\n/* ${path.relative(root, file)} */\n${fs.readFileSync(file, "utf8")}`).join("\n");
 

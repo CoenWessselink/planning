@@ -123,6 +123,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "build-website-fonts.py",
     "build-website.mjs",
     "clean.mjs",
+    "deploy-mail-relay.mjs",
     "deploy-release.mjs",
     "export_to_xlsx.mjs",
     "local-pages-server.mjs",

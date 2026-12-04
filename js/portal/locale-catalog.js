@@ -1,5 +1,10 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Verzendstatus niet bevestigd": {"en": "Sending status unconfirmed", "de": "Versandstatus nicht bestätigt"},
+  "De verzendstatus van de uitnodigingsmail is niet bevestigd. Deel zo nodig de link met de bedoelde persoon.": {"en": "The invitation email sending status is unconfirmed. Share the link with the intended person if needed.", "de": "Der Versandstatus der Einladungs-E-Mail ist nicht bestätigt. Teilen Sie den Link bei Bedarf mit der vorgesehenen Person."},
+  "De welkomstmail is aangeboden aan de maildienst. Controleer je inbox.": {"en": "The welcome email has been accepted by the email service. Check your inbox.", "de": "Die Willkommens-E-Mail wurde vom E-Mail-Dienst angenommen. Prüfen Sie Ihren Posteingang."},
+  "De verzendstatus van de welkomstmail is niet bevestigd. Je kunt hier verdergaan.": {"en": "The welcome email sending status is unconfirmed. You can continue here.", "de": "Der Versandstatus der Willkommens-E-Mail ist nicht bestätigt. Sie können hier fortfahren."},
+  "De welkomstmail is niet verstuurd. Je kunt hier verdergaan.": {"en": "The welcome email was not sent. You can continue here.", "de": "Die Willkommens-E-Mail wurde nicht versendet. Sie können hier fortfahren."},
   "Geen supporttickets gevonden.": {"en":"No support tickets found.","de":"Keine Supportanfragen gefunden."},
   "Nog niet ingesteld": {
     "en": "Not yet configured",

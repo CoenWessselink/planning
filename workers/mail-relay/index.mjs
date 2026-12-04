@@ -1,0 +1,107 @@
+// Private service-binding target. Keep workers.dev, preview URLs and routes off.
+// Cloudflare Email Service Workers API returns { messageId }, not delivery lists.
+const SENDER = Object.freeze({ email: 'noreply@cws-planning.com', name: 'CWS Planning' });
+const MAX_REQUEST_BYTES = 128 * 1024;
+const CONFIGURATION_ERRORS = new Set([
+  'E_SENDER_NOT_VERIFIED', 'E_SENDER_DOMAIN_NOT_AVAILABLE',
+  'E_SENDER_DOMAIN_NOT_CONFIGURED', 'E_EMAIL_SENDING_NOT_READY',
+  'E_RECIPIENT_PLAN_RESTRICTED', 'E_ACCOUNT_SUSPENDED'
+]);
+const REJECTION_ERRORS = new Set([
+  'E_VALIDATION_ERROR', 'E_FIELD_MISSING', 'E_TOO_MANY_RECIPIENTS',
+  'E_TOO_MANY_ATTACHMENTS', 'E_RECIPIENT_NOT_ALLOWED', 'E_RECIPIENT_SUPPRESSED',
+  'E_CONTENT_TOO_LARGE', 'E_DELIVERY_FAILED', 'E_HEADER_NOT_ALLOWED',
+  'E_HEADER_USE_API_FIELD', 'E_HEADER_VALUE_INVALID', 'E_HEADER_VALUE_TOO_LONG',
+  'E_HEADER_NAME_INVALID', 'E_HEADERS_TOO_LARGE', 'E_HEADERS_TOO_MANY'
+]);
+
+function reply(value, status, headers = {}) {
+  return new Response(JSON.stringify(value), { status, headers: {
+    'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff', ...headers
+  } });
+}
+function rejected(code, status = 400, mailStatus = 'failed', headers) {
+  return reply({ accepted: false, status: mailStatus, code, deliveryConfirmed: false }, status, headers);
+}
+class InputError extends Error {
+  constructor(code, status = 400) { super(code); this.code = code; this.status = status; }
+}
+async function boundedJson(request) {
+  if ((request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase() !== 'application/json') {
+    throw new InputError('MAIL_CONTENT_TYPE_INVALID', 415);
+  }
+  const declared = request.headers.get('Content-Length');
+  if (declared && (!/^\d+$/.test(declared) || Number(declared) > MAX_REQUEST_BYTES)) {
+    throw new InputError('MAIL_REQUEST_TOO_LARGE', 413);
+  }
+  if (!request.body) throw new InputError('MAIL_BODY_REQUIRED');
+  const reader = request.body.getReader(), decoder = new TextDecoder('utf-8', { fatal: true });
+  let bytes = 0, raw = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        throw new InputError('MAIL_REQUEST_TOO_LARGE', 413);
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    raw += decoder.decode();
+    return JSON.parse(raw);
+  } catch (error) {
+    if (error instanceof InputError) throw error;
+    throw new InputError('MAIL_BODY_INVALID');
+  } finally { reader.releaseLock(); }
+}
+function messageFrom(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)
+    || Object.keys(input).some(key => !['recipient', 'subject', 'text'].includes(key))) {
+    throw new InputError('MAIL_FIELDS_INVALID');
+  }
+  if (typeof input.recipient !== 'string' || typeof input.subject !== 'string' || typeof input.text !== 'string') {
+    throw new InputError('MAIL_FIELDS_INVALID');
+  }
+  const recipient = input.recipient.trim(), subject = input.subject.trim();
+  // One plain address, without display names, recipient lists or header controls.
+  const address = /^([A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+)@([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+)$/.exec(recipient);
+  if (!address || recipient.length > 254 || address[1].length > 64
+    || address[1].startsWith('.') || address[1].endsWith('.') || address[1].includes('..')
+    || address[2].split('.').some(label => label.length > 63)) throw new InputError('MAIL_RECIPIENT_INVALID');
+  if (!subject || subject.length > 200 || /[\x00-\x1f\x7f]/.test(input.subject)) throw new InputError('MAIL_SUBJECT_INVALID');
+  if (!input.text.trim() || input.text.length > 30000 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(input.text)) {
+    throw new InputError('MAIL_TEXT_INVALID');
+  }
+  return { from: SENDER, to: recipient, subject, text: input.text };
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname !== '/send' || url.search) return rejected('MAIL_ROUTE_NOT_FOUND', 404);
+    if (request.method !== 'POST') return rejected('MAIL_METHOD_NOT_ALLOWED', 405, 'failed', { Allow: 'POST' });
+    let message;
+    try { message = messageFrom(await boundedJson(request)); }
+    catch (error) { return rejected(error.code || 'MAIL_BODY_INVALID', error.status || 400); }
+    if (typeof env?.EMAIL?.send !== 'function') return rejected('MAIL_BINDING_NOT_CONFIGURED', 409, 'not_configured');
+    try {
+      const result = await env.EMAIL.send(message);
+      if (typeof result?.messageId !== 'string' || !result.messageId.trim()
+        || result.messageId.length > 200 || /[\x00-\x1f\x7f]/.test(result.messageId)) {
+        return rejected('MAIL_RESPONSE_UNCERTAIN', 502, 'sending');
+      }
+      // Provider acceptance is not evidence that the recipient's inbox received it.
+      return reply({ accepted: true, messageId: result.messageId, deliveryConfirmed: false }, 202);
+    } catch (error) {
+      const code = error?.code;
+      if (CONFIGURATION_ERRORS.has(code)) return rejected(code, 409, 'not_configured');
+      if (REJECTION_ERRORS.has(code)) return rejected(code, 422);
+      if (code === 'E_RATE_LIMIT_EXCEEDED' || code === 'E_DAILY_LIMIT_EXCEEDED') return rejected(code, 429);
+      // A timeout, internal error or undocumented outcome may follow acceptance.
+      // Do not turn it into a retryable failure and risk sending the message twice.
+      return rejected(code === 'E_INTERNAL_SERVER_ERROR' ? code : 'MAIL_DELIVERY_UNCERTAIN', 502, 'sending');
+    }
+  }
+};
