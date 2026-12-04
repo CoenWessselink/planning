@@ -175,7 +175,7 @@ test('generated production SEO uses www throughout; preview and private routes r
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const output = path.join(website, 'public');
-    for (const page of pages) for (const language of page.private ? ['nl'] : WEBSITE_LANGUAGES) {
+    for (const page of pages) for (const language of WEBSITE_LANGUAGES) {
       const route = localizedPath(page.path,language);
       const html = await readFile(path.join(output, language === 'nl' ? page.file : language + '/' + page.file), 'utf8');
       const assets = reviewPageAssets(html);
@@ -196,7 +196,7 @@ test('generated production SEO uses www throughout; preview and private routes r
       assert.equal(config.demoOrigin, origins.demoOrigin);
       assert.equal(config.indexing, production);
       assert.equal(config.pagePath,page.path);
-      assert.equal(config.pageLanguage,page.private ? null : language);
+      assert.equal(config.pageLanguage,language);
     }
     const sitemap = await readFile(path.join(output, 'sitemap.xml'), 'utf8');
     assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]), (production ? pages.filter(page => !page.private).flatMap(page => WEBSITE_LANGUAGES.map(language=>origins.publicOrigin + localizedPath(page.path,language))) : []));

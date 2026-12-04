@@ -23,9 +23,11 @@ const demoOrigin = origin(process.env.CWS_DEMO_URL || "");
 const indexable = process.env.CWS_PUBLIC_INDEXING === "true" && Boolean(publicOrigin);
 const configuredVideoDate = String(process.env.CWS_VIDEO_UPLOAD_DATE || "").trim();
 if (configuredVideoDate && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(configuredVideoDate) || !Number.isFinite(Date.parse(configuredVideoDate)))) throw new Error("CWS_VIDEO_UPLOAD_DATE must be the actual publication timestamp in ISO 8601 format.");
-const publicPaths = new Set(pages.filter(page => !page.private).map(page => page.path));
+// Account and legal pages remain noindex, but their public presentation is
+// translated in the response just like searchable pages.
+const publicPaths = new Set(pages.map(page => page.path));
 const translate = await loadWebsiteTranslations();
-const config = { localizedRoutes:[...publicPaths], publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: video.duration, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
+const config = { localizedRoutes:[...publicPaths], releasedModuleIds:['projecten','gantt','capaciteit','instellingen'], publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: video.duration, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
 const html = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const safeJSON = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 const cartIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h2l2.4 12h11.2l2-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>';
@@ -53,15 +55,18 @@ function organization() {
 }
 await rm(out, { recursive:true, force:true });
 await mkdir(out, { recursive:true });
+const legalTranslations = JSON.parse(await readFile(path.join(root, 'legal-translations.json'), 'utf8'));
+await mkdir(path.join(out, 'assets/website'), {recursive:true});
+await writeFile(path.join(out, 'assets/website/locale-legal.js'), 'window.CWSLocale?.register(' + safeJSON(legalTranslations) + ');\n');
 let generatedCount = 0;
 for (const page of pages) {
   if (!/^\/(?:[a-z0-9-]+\/)*$/.test(page.path) || !page.file.endsWith("index.html") || page.file.includes("..")) throw new Error("Invalid website route: " + page.path);
-  for (const language of page.private ? ["nl"] : WEBSITE_LANGUAGES) {
+  for (const language of WEBSITE_LANGUAGES) {
   const title = translate(page.title, language);
   const description = translate(page.description, language);
   const route = localizedPath(page.path, language);
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
-  if (!page.private) content = content.replace('<html lang="nl">', '<html lang="' + language + '" data-cws-static-locale="' + language + '">');
+  content = content.replace('<html lang="nl">', '<html lang="' + language + '" data-cws-static-locale="' + language + '">');
   // Share the customer entry points across every generated public page.
   // Both links remain usable before scripts load.
   content = content.replace(/<div class="nav-actions">.*?<\/div>/s, () => '<div class="nav-actions">' + loginLink + orderLink() + '</div>');
@@ -133,31 +138,31 @@ for (const page of pages) {
     if (crumbs.length) graph.push({"@type":"BreadcrumbList","@id":canonical + "#breadcrumb",itemListElement:crumbs.map((crumb, index) => ({"@type":"ListItem",position:index + 1,name:translate(crumb.label,language),item:publicOrigin + localizedPath(crumb.path,language)}))});
     // Do not fabricate a publication date or ratings to obtain video/app rich
     // results. Video markup is emitted only with a real supplied upload date.
-    if (page.path === "/demo/" && configuredVideoDate) graph.push({"@type":"VideoObject",name:"CWS Planning in " + video.duration + " seconden",description:"Korte productintroductie met geluid en fictieve demogegevens. Projecten, taken, afhankelijkheden en capaciteit.",thumbnailUrl:publicOrigin + "/assets/website/product-demo-poster.webp?v=" + video.cacheVersion,contentUrl:publicOrigin + "/assets/website/product-demo.mp4?v=" + video.cacheVersion,uploadDate:configuredVideoDate,duration:"PT" + video.duration + "S",inLanguage:video.language,isFamilyFriendly:true});
+    if (page.path === "/demo/" && configuredVideoDate) graph.push({"@type":"VideoObject",name:translate("CWS Planning in " + video.duration + " seconden",language),description:translate("Korte productintroductie met geluid en fictieve demogegevens. Projecten, taken, afhankelijkheden en capaciteit.",language),thumbnailUrl:publicOrigin + "/assets/website/product-demo-poster.webp?v=" + video.cacheVersion,contentUrl:publicOrigin + "/assets/website/product-demo.mp4?v=" + video.cacheVersion,uploadDate:configuredVideoDate,duration:"PT" + video.duration + "S",inLanguage:video.language,isFamilyFriendly:true});
     meta.push('<script type="application/ld+json">' + safeJSON({"@context":"https://schema.org","@graph":graph}) + "</script>");
   }
   if ((content.match(/<!--CWS_META-->/g) || []).length !== 1 || (content.match(/<!--CWS_CONFIG-->/g) || []).length !== 1) throw new Error("Metadata/config anchor missing or duplicated: " + page.file);
   content = content.replace("<!--CWS_META-->", meta.join("\n"));
-  content = content.replace("<!--CWS_CONFIG-->", '<script type="application/json" id="cws-public-config">' + safeJSON({...config,pagePath:page.path,pageLanguage:page.private ? null : language}) + "</script>");
+  content = content.replace("<!--CWS_CONFIG-->", '<script type="application/json" id="cws-public-config">' + safeJSON({...config,pagePath:page.path,pageLanguage:language}) + "</script>");
   content = content.replace(/<script src="\/assets\/website\/site\.js[^>]*>/, '<script src="/js/core/locale.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-catalog.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-dynamic.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-ui.js?v=20261203-branches-languages" defer></script>$&');
   if (["/voorwaarden/", "/privacy/", "/verwerkersovereenkomst/", "/gegevens-en-overstappen/"].includes(page.path)) {
-    const notice = 'De juridische documenten zijn in het Nederlands opgesteld. De Nederlandse tekst en de vermelde documentversie blijven van toepassing.';
-    content = content.replace(/(<main\b[^>]*>)/, '$1<div class="container legal-language-notice" role="note" data-cws-i18n="' + html(notice) + '">' + html(notice) + '</div>');
-    content = content.replace('class="prose legal-document"','class="prose legal-document" lang="nl"');
+    const notice = 'Deze vertaling is ter informatie. De oorspronkelijke Nederlandse tekst en de vermelde documentversie blijven leidend. De downloads bevatten het Nederlandse origineel.';
+    if (language !== 'nl') content = content.replace(/(<main\b[^>]*>)/, '$1<div class="container legal-language-notice" role="note" data-cws-i18n="' + html(notice) + '">' + html(notice) + '</div>');
+    content = content.replace('class="prose legal-document"','class="prose legal-document" lang="' + language + '"');
+    content = content.replace('<script src="/assets/website/locale-ui.js', '<script src="/assets/website/locale-legal.js?v=20261204-complete-languages" defer></script><script src="/assets/website/locale-ui.js');
   }
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261204-customer-handoff");
-  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261204-customer-handoff");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261204-complete-languages");
+  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261204-complete-languages");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
-  if (!page.private) {
+  {
+    content = content.replace(/<track\b[^>]*srclang="(nl|de|en)"[^>]*>/g, (tag, code) => tag.replace(/\sdefault\b/g, '').replace(/>$/, code === language ? ' default>' : '>'));
     content = translateAuthoredHTML(content,language,translate);
     content = localizeWebsiteLinks(content,language,{publicOrigin,appOrigin,demoOrigin,publicPaths});
     const languageLinks = '<nav class="footer-legal language-links" aria-label="' + html(translate('Taal kiezen',language)) + '">' + WEBSITE_LANGUAGES.map(code => '<a href="' + localizedPath(page.path,code) + '" hreflang="' + code + '" lang="' + code + '"' + (code === language ? ' aria-current="page"' : '') + '>' + LANGUAGE_NAMES[code] + '</a>').join('') + '</nav>';
     content = content.replace('<div class="footer-bottom">', languageLinks + '<div class="footer-bottom">');
-  } else if (['/aanmelden/','/inloggen/'].includes(page.path)) {
-    content = localizeWebsiteLinks(content,language,{publicOrigin,appOrigin,demoOrigin,publicPaths});
   }
   const target = path.join(out, language === 'nl' ? page.file : language + '/' + page.file);
   await mkdir(path.dirname(target), { recursive:true });

@@ -7,7 +7,7 @@
   },
   "/functies/": {
     "title": "Functies voor projectplanning en capaciteit | CWS Planning",
-    "description": "Projecten, Gantt, Capaciteit en Instellingen zijn beschikbaar. Bekijk de vier klantmodules en de overige functies in ontwikkeling.",
+    "description": "Bekijk de vier klantmodules Projecten, Gantt, Capaciteit en Instellingen. Plan taken, vergelijk afdelingsuren en richt uw bedrijfsomgeving in.",
     "label": "Functies",
     "h1": "Alle functies voor<br><span class=\"blue\">uw projectplanning.</span>"
   },
@@ -91,7 +91,7 @@
   },
   "/tarieven/": {
     "title": "Tarieven: €59 per maand of €599 per jaar | CWS Planning",
-    "description": "CWS Planning kost €59 per maand of €599 per jaar excl. btw: vijf accounts, één bedrijfsomgeving en vier beschikbare modules. Bekijk de pakketten en voorwaarden.",
+    "description": "CWS Planning kost €59 per maand of €599 per jaar excl. btw: vijf accounts, één bedrijfsomgeving en vier klantmodules. Bekijk de pakketten en voorwaarden.",
     "label": "Tarieven",
     "h1": "Tarieven voor<br><span class=\"blue\">uw bedrijfs&shy;planning.</span>"
   },
@@ -136,35 +136,6 @@
     "description": "Bekijk het fictieve voorbeeld met meerdere bedrijven. Kies bewust uw bedrijfsomgeving en werk met de bijbehorende projecten, instellingen en rechten.",
     "label": "Meerdere bedrijven"
   },
-  "/functies/modules/dashboard/": {
-    "title": "Dashboard voor projectplanning | CWS Planning",
-    "description": "Bekijk signalen uit de planning en open de relevante projecten en modules. Gebruik het dashboard als vertrekpunt voor dagelijks planningsoverleg.",
-    "label": "Dashboard",
-    "sections": [
-      {
-        "heading": "Begin bij de signalen die aandacht vragen",
-        "paragraphs": [
-          "Het dashboard geeft een ingang naar het werk in uw bedrijfsomgeving. Bekijk een signaal in de context van het bijbehorende project of de betreffende afdeling. Een samenvatting is nuttig voor de eerste selectie; controleer voor een besluit altijd de onderliggende datums, uren en taken."
-        ]
-      },
-      {
-        "heading": "Werk vanuit één gekozen bedrijfsomgeving",
-        "paragraphs": [
-          "Controleer eerst welk bedrijf actief is en welke rol u daar heeft. Open vervolgens de module die u nodig heeft om een signaal te onderzoeken of een wijziging door te voeren. Zo blijft de stap van overzicht naar detail verbonden met dezelfde projectgegevens."
-        ],
-        "links": [
-          [
-            "/functies/modules/projectoverzicht/",
-            "Projectoverzicht"
-          ],
-          [
-            "/functies/modules/conflicten/",
-            "Conflicten onderzoeken"
-          ]
-        ]
-      }
-    ]
-  },
   "/functies/modules/projecten/": {
     "title": "Projecten en projecturen beheren | CWS Planning",
     "description": "Leg projectgegevens, status en uren per afdeling vast. Gebruik dezelfde projectbasis in de Gantt-planning, werkvoorraad en capaciteit van CWS Planning.",
@@ -174,7 +145,8 @@
         "heading": "Een herkenbare projectbasis voorkomt zoekwerk",
         "paragraphs": [
           "Gebruik een duidelijk projectnummer, een herkenbare naam en de juiste projectgegevens. Leg uren vast bij de betreffende afdelingen en controleer de status van het project. De overgang van In te plannen naar Ingepland en Gereed helpt om de werkvoorraad en lopende planning te onderscheiden."
-        ]
+        ],
+        "links": []
       },
       {
         "heading": "Projecturen en geplande taken samen beoordelen",
@@ -183,8 +155,8 @@
         ],
         "links": [
           [
-            "/functies/modules/werkvoorraad/",
-            "Werkvoorraad"
+            "/functies/modules/projecten/",
+            "Projecten en afdelingsuren"
           ],
           [
             "/functies/modules/capaciteit/",
@@ -203,7 +175,8 @@
         "heading": "Van projectfase naar uitvoerbare taak",
         "paragraphs": [
           "De Gantt-tijdlijn toont fasen en taken naast hun datums. Gebruik de hiërarchie om bij elkaar horend werk te ordenen en wissel tussen dag-, week- en maandweergave voor de gewenste detaillering. Met in- en uitspringen verandert u de plek van een taak in die structuur."
-        ]
+        ],
+        "links": []
       },
       {
         "heading": "Controleer het vervolg van een verschuiving",
@@ -212,8 +185,8 @@
         ],
         "links": [
           [
-            "/functies/modules/projectplanning/",
-            "Projectplanning"
+            "/functies/modules/projecten/",
+            "Projecten en afdelingsuren"
           ],
           [
             "/functies/modules/capaciteit/",
@@ -232,7 +205,8 @@
         "heading": "Lees periodecijfers en projecttotalen afzonderlijk",
         "paragraphs": [
           "De samenvatting toont capaciteit, benodigd en verschil voor de gekozen periode. De vaste projectkolommen vergelijken het projectbudget met de benodigde uren over de hele planning. Kies de juiste afdeling en filters en controleer welke vergelijking u bekijkt voordat u uren wijzigt."
-        ]
+        ],
+        "links": []
       },
       {
         "heading": "Van een rood verschil naar een concrete taak",
@@ -241,360 +215,12 @@
         ],
         "links": [
           [
-            "/functies/modules/afdelingsplanning/",
-            "Afdelingsplanning"
+            "/functies/modules/projecten/",
+            "Projecten en afdelingsuren"
           ],
           [
             "/functies/modules/projecten/",
             "Projecturen"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/afdelingsplanning/": {
-    "title": "Afdelingsplanning voor teams en werkplaatsen | CWS Planning",
-    "description": "Bekijk geplande werkzaamheden en uren vanuit één afdeling. Houd de relatie met het project zichtbaar en stem de inzet af op de actuele planning.",
-    "label": "Afdelingsplanning",
-    "sections": [
-      {
-        "heading": "Kijk vanuit de afdeling, behoud de projectcontext",
-        "paragraphs": [
-          "Een afdeling heeft behoefte aan een werkbaar overzicht van het eigen werk. Filter de planning op de juiste afdeling en bespreek welke taken eerst komen, bij welk project zij horen en welke datums van belang zijn. De centrale projectplanning blijft de basis voor de samenhang."
-        ]
-      },
-      {
-        "heading": "Maak afspraken over wie mag wijzigen",
-        "paragraphs": [
-          "De bedrijfsbeheerder kent rollen toe en kan een afdelingsplanner aan de betreffende afdelingen koppelen. Controleer of een wijziging binnen die verantwoordelijkheid valt en bekijk daarna het effect op aansluitende taken en de capaciteit. De rechten worden ook op de server gecontroleerd."
-        ],
-        "links": [
-          [
-            "/functies/modules/rollen-rechten/",
-            "Rollen en afdelingsrechten"
-          ],
-          [
-            "/functies/modules/gantt/",
-            "De centrale Gantt-planning"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/werkvoorraad/": {
-    "title": "Werkvoorraad en nog te plannen projecten | CWS Planning",
-    "description": "Breng nog te plannen werk in beeld. Controleer projectgegevens, status en afdelingsuren voordat u werkzaamheden opneemt in de projectplanning.",
-    "label": "Werkvoorraad",
-    "sections": [
-      {
-        "heading": "Maak onderscheid tussen bekend werk en ingepland werk",
-        "paragraphs": [
-          "Werk kan al bekend zijn voordat een uitvoerbare planning is gemaakt. Gebruik de projectstatus om die werkvoorraad zichtbaar te houden en controleer of projectgegevens, uren en benodigde uitgangspunten aanwezig zijn. Een geregistreerd project is op zichzelf nog geen uitvoeringsafspraak."
-        ]
-      },
-      {
-        "heading": "Plan vanuit betrouwbare uitgangspunten",
-        "paragraphs": [
-          "Bespreek eerst de gewenste volgorde en de informatie die nog ontbreekt. Werk daarna fasen, taken en afhankelijkheden uit en controleer de gevolgen voor de relevante afdelingen. Houd de projectstatus actueel wanneer het werk wordt ingepland of gereedgemeld."
-        ],
-        "links": [
-          [
-            "/functies/modules/projecten/",
-            "Projectgegevens en status"
-          ],
-          [
-            "/functies/modules/projectplanning/",
-            "Werk opnemen in de planning"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/resources/": {
-    "title": "Resources en inzet bij uw planning | CWS Planning",
-    "description": "Bekijk de resources die bij uw bedrijfsplanning horen. Beoordeel hun inzet samen met projecten, taken, afdelingen en de beschikbare capaciteit.",
-    "label": "Resources",
-    "sections": [
-      {
-        "heading": "Verbind middelen met de werkzaamheden",
-        "paragraphs": [
-          "Bekijk resources in de context van het project en de taak waarvoor zij nodig zijn. Gebruik herkenbare namen en controleer de vastgelegde gegevens voordat u besluiten over inzet neemt. Een beschikbare registratie is niet hetzelfde als een bevestigde externe reservering."
-        ]
-      },
-      {
-        "heading": "Controleer samenhang met tijd en capaciteit",
-        "paragraphs": [
-          "Een taak heeft een plek op de tijdlijn en vraagt om inzet. Bespreek daarom de geplande datums, betrokken afdeling en benodigde middelen gezamenlijk. Controleer na een wijziging of de registratie nog aansluit op de uitvoering en de afspraken met betrokkenen."
-        ],
-        "links": [
-          [
-            "/functies/modules/gantt/",
-            "Taken op de tijdlijn"
-          ],
-          [
-            "/functies/modules/capaciteit/",
-            "Capaciteit beoordelen"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/conflicten/": {
-    "title": "Planningsconflicten en knelpunten onderzoeken | CWS Planning",
-    "description": "Onderzoek signalen in de planning. Bekijk de betrokken projecten, datums en afdelingen voordat u een conflict oplost of een taak wijzigt.",
-    "label": "Conflicten",
-    "sections": [
-      {
-        "heading": "Een melding is het begin van de beoordeling",
-        "paragraphs": [
-          "Een conflict of aandachtspunt verwijst naar gegevens in de planning. Lees de melding en onderzoek welke taken, datums of uren erbij horen. Controleer of de invoer en ingestelde relaties kloppen voordat u een oplossing kiest."
-        ]
-      },
-      {
-        "heading": "Controleer na uw wijziging opnieuw",
-        "paragraphs": [
-          "Verplaats een taak niet alleen om één melding te laten verdwijnen. Bekijk ook de opvolgende werkzaamheden, de verdeling over afdelingen en het effect op andere perioden. De controles ondersteunen het overleg, maar vervangen geen beoordeling van uitvoerbaarheid of veiligheid."
-        ],
-        "links": [
-          [
-            "/functies/modules/gantt/",
-            "Afhankelijkheden beoordelen"
-          ],
-          [
-            "/functies/modules/self-test/",
-            "Technische controles en preflight"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/mijn-werk/": {
-    "title": "Mijn werk: persoonlijke taken in de planning | CWS Planning",
-    "description": "Bekijk het werk dat binnen uw rol en bedrijfsomgeving relevant is. Open taken en projecten vanuit dezelfde CWS Planning-gegevens.",
-    "label": "Mijn werk",
-    "sections": [
-      {
-        "heading": "Begin in de juiste bedrijfsomgeving",
-        "paragraphs": [
-          "Controleer bij het inloggen welk bedrijf u heeft geselecteerd. Uw rol en lidmaatschap bepalen welke gegevens en handelingen voor u beschikbaar zijn. Een gebruiker die bij meerdere bedrijven hoort, kiest bewust de omgeving waarin hij werkt."
-        ]
-      },
-      {
-        "heading": "Gebruik het overzicht voor de dagelijkse afstemming",
-        "paragraphs": [
-          "Bekijk de relevante werkzaamheden en open de bijbehorende projectcontext wanneer meer detail nodig is. Stem vragen over volgorde, datums of verantwoordelijkheid af met de planner of beheerder. De planning blijft een gezamenlijk werkdocument dat bij actuele afspraken moet aansluiten."
-        ],
-        "links": [
-          [
-            "/functies/modules/rollen-rechten/",
-            "Toegang en rollen"
-          ],
-          [
-            "/functies/modules/projectoverzicht/",
-            "Projectcontext bekijken"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/rollen-rechten/": {
-    "title": "Gebruikersrollen en rechten in de planning | CWS Planning",
-    "description": "Verdeel toegang over beheerders, planners, afdelingsplanners en lezers. CWS Planning controleert het bedrijfslidmaatschap en de rol ook op de server.",
-    "label": "Rollen en rechten",
-    "sections": [
-      {
-        "heading": "Geef iedere gebruiker passende toegang",
-        "paragraphs": [
-          "Een bedrijfsbeheerder beheert de eigen bedrijfsomgeving en gebruikers. Een planner werkt aan de planning, een afdelingsplanner binnen toegewezen afdelingen en een lezer bekijkt de toegestane gegevens. Kies de rol die nodig is voor het werk en beoordeel deze opnieuw wanneer verantwoordelijkheden veranderen."
-        ]
-      },
-      {
-        "heading": "Inloggen is niet hetzelfde als toegang tot een bedrijf",
-        "paragraphs": [
-          "De aanmelding stelt de identiteit van een gebruiker vast. De bedrijfsomgeving en het lidmaatschap bepalen vervolgens welke projectgegevens zichtbaar zijn. Nodig collega’s uit op hun juiste e-mailadres, verwijder niet meer benodigde toegang en deel geen accounts of verificatiecodes."
-        ],
-        "links": [
-          [
-            "/functies/modules/instellingen/",
-            "Bedrijfsomgeving inrichten"
-          ],
-          [
-            "/functies/modules/auditlog/",
-            "Beheerhandelingen terugzoeken"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/projectoverzicht/": {
-    "title": "Projectoverzicht voor lopende werkzaamheden | CWS Planning",
-    "description": "Bekijk projecten in hun gezamenlijke context. Gebruik status en filters om aandachtspunten te vinden en open daarna de bijbehorende planning.",
-    "label": "Projectoverzicht",
-    "sections": [
-      {
-        "heading": "Van totaaloverzicht naar de juiste details",
-        "paragraphs": [
-          "Bij meerdere lopende projecten helpt een gezamenlijk overzicht om het gesprek te ordenen. Controleer de zichtbare status en filters en open het project dat aandacht vraagt. Gebruik de projectnaam en het projectnummer om verwarring tussen vergelijkbare werkzaamheden te voorkomen."
-        ]
-      },
-      {
-        "heading": "Houd verschillen tussen projecten zichtbaar",
-        "paragraphs": [
-          "Projecten kunnen verschillende datums, afdelingen en uitgangspunten hebben. Neem afspraken van het ene project daarom niet automatisch over in het andere. Controleer wijzigingen aan de hand van de actuele informatie en beoordeel vervolgens de gevolgen voor de gezamenlijke planning."
-        ],
-        "links": [
-          [
-            "/functies/modules/projecten/",
-            "Projectgegevens"
-          ],
-          [
-            "/functies/modules/projectplanning/",
-            "Projectplanning in detail"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/projectplanning/": {
-    "title": "Projectplanning per project en afdeling | CWS Planning",
-    "description": "Werk een project uit in fasen, taken en uren. Beoordeel de volgorde en de aansluiting op afdelingen, capaciteit en de gezamenlijke Gantt-planning.",
-    "label": "Projectplanning",
-    "sections": [
-      {
-        "heading": "Werk van overzicht naar detail",
-        "paragraphs": [
-          "Begin met het project en de hoofdstructuur. Voeg vervolgens de taken toe die nodig zijn om het werk te plannen, met de passende afdeling, datums en uren. Gebruik voldoende detail om afspraken te kunnen volgen zonder ieder overzicht onnodig ingewikkeld te maken."
-        ]
-      },
-      {
-        "heading": "Beoordeel wijzigingen in de hele keten",
-        "paragraphs": [
-          "Een aanpassing in één fase kan invloed hebben op productie, transport of montage. Controleer afhankelijkheden en opvolgende taken en bekijk de verdeling van uren. De actuele planning helpt bij het overleg; afwijkingen ten opzichte van contractafspraken moeten afzonderlijk worden beoordeeld."
-        ],
-        "links": [
-          [
-            "/functies/modules/gantt/",
-            "Gantt en taakhiërarchie"
-          ],
-          [
-            "/functies/modules/capaciteit/",
-            "Uren en capaciteit"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/planbord/": {
-    "title": "Planbord voor werkzaamheden en projecten | CWS Planning",
-    "description": "Bekijk werkzaamheden in de planbordweergave van CWS Planning. Gebruik dezelfde bedrijfs- en projectcontext naast de tijdlijn en andere planningsoverzichten.",
-    "label": "Planbord",
-    "sections": [
-      {
-        "heading": "Kies de weergave die bij het overleg past",
-        "paragraphs": [
-          "Een planbord biedt een andere ingang naar de werkzaamheden dan een brede tijdlijn. Gebruik de weergave die aansluit bij het onderwerp van het overleg en houd de gekozen bedrijfsomgeving en filters zichtbaar. Open de projectdetails als een afspraak meer context nodig heeft."
-        ]
-      },
-      {
-        "heading": "Laat de overzichten op elkaar aansluiten",
-        "paragraphs": [
-          "Wanneer u werkzaamheden wijzigt, controleert u ook de projectplanning en de relevante afdelingen. Een andere weergave verandert niet de verantwoordelijkheid om datums, uren en volgorde inhoudelijk te beoordelen. Deel het actuele overzicht wanneer collega’s op basis daarvan verder werken."
-        ],
-        "links": [
-          [
-            "/functies/modules/projectplanning/",
-            "Projectplanning"
-          ],
-          [
-            "/functies/modules/projectoverzicht/",
-            "Gezamenlijk projectoverzicht"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/transportplanning/": {
-    "title": "Transportplanning bij productie en montage | CWS Planning",
-    "description": "Bekijk transportwerk in de context van uw projecten. Stem geplande bewegingen af op productie, montage en de volgorde van de werkzaamheden.",
-    "label": "Transportplanning",
-    "sections": [
-      {
-        "heading": "Transport hoort bij de planning van het project",
-        "paragraphs": [
-          "Een transportmoment moet aansluiten op het werk dat vooraf klaar moet zijn en op de werkzaamheden die erna volgen. Leg relevante transporttaken vast en bespreek deze naast productie en montage. Controleer gewijzigde datums ook met de betrokken uitvoerende partijen."
-        ]
-      },
-      {
-        "heading": "Planning is geen vrijgave van een transport",
-        "paragraphs": [
-          "Het vastleggen van een taak of datum bevestigt geen voertuigreservering, belading of toestemming. De operationele beoordeling blijft nodig. Gebruik het overzicht om afspraken en wijzigingen terug te vinden en om de aansluiting met de rest van het project te bespreken."
-        ],
-        "links": [
-          [
-            "/functies/modules/gantt/",
-            "Volgorde en afhankelijkheden"
-          ],
-          [
-            "/functies/modules/afdelingsplanning/",
-            "Afdelingsplanning"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/rapporten/": {
-    "title": "Planningsoverzichten en rapportages | CWS Planning",
-    "description": "Maak overzichten van de planning en capaciteit om te bespreken of te delen. Controleer de gekozen periode, filters en bedrijfscontext vóór de uitvoer.",
-    "label": "Rapporten",
-    "sections": [
-      {
-        "heading": "Geef een overzicht de juiste context",
-        "paragraphs": [
-          "Kies eerst het bedrijf, de periode en de filters die bij het overleg horen. Controleer of het rapport projecttotalen of periodecijfers toont en vermeld de relevante uitgangspunten bij het delen. Een duidelijke afbakening voorkomt dat verschillende selecties onbedoeld worden vergeleken."
-        ]
-      },
-      {
-        "heading": "Controleer de uitvoer voordat u die gebruikt",
-        "paragraphs": [
-          "Bekijk de gegenereerde weergave op leesbaarheid, datums en volledigheid. Controleer brede tabellen en tijdlijnen op het gekozen papierformaat. Een export is een momentopname; wanneer de planning daarna wijzigt, moet ook het gedeelde overzicht worden bijgewerkt."
-        ],
-        "links": [
-          [
-            "/functies/modules/capaciteit/",
-            "Capaciteitsoverzicht"
-          ],
-          [
-            "/functies/modules/import-export/",
-            "Gegevens importeren en exporteren"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/import-export/": {
-    "title": "Planning importeren en exporteren | CWS Planning",
-    "description": "Neem ondersteunde projectgegevens gecontroleerd over en exporteer overzichten. Controleer brongegevens, bedrijfscontext en het resultaat vóór gebruik.",
-    "label": "Import en export",
-    "sections": [
-      {
-        "heading": "Controleer de bron voordat u gegevens overneemt",
-        "paragraphs": [
-          "Begin met het juiste bestand en de juiste bedrijfsomgeving. Controleer projectnummers, afdelingen, datums en uren voordat wijzigingen worden verwerkt. Beoordeel meldingen over niet herkende of ontbrekende gegevens; vul onbekende informatie niet op basis van een aanname in."
-        ]
-      },
-      {
-        "heading": "Een overzicht en een overdracht hebben een ander doel",
-        "paragraphs": [
-          "Een rapport of tabel helpt bij overleg. Een volledige overdracht vraagt ook om de bijbehorende gegevens en context. Bewaar een passende kopie voordat u herstelhandelingen uitvoert en controleer de uitvoer na afloop. De pagina Gegevens en overstappen beschrijft de beschikbare route bij beëindiging of migratie."
-        ],
-        "links": [
-          [
-            "/functies/modules/rapporten/",
-            "Rapporten en overzichten"
-          ],
-          [
-            "/functies/modules/auditlog/",
-            "Wijzigingen terugzoeken"
           ]
         ]
       }
@@ -609,7 +235,8 @@
         "heading": "Leg gezamenlijke uitgangspunten één keer vast",
         "paragraphs": [
           "Afdelingen en hun kleuren worden centraal beheerd. Gebruik herkenbare namen en bespreek wijzigingen voordat collega’s ermee verder werken. Dezelfde afdeling hoort in de projecten, planning en capaciteit dezelfde betekenis te houden."
-        ]
+        ],
+        "links": []
       },
       {
         "heading": "Controleer kalender en toegang bij de start",
@@ -618,70 +245,12 @@
         ],
         "links": [
           [
-            "/functies/modules/rollen-rechten/",
-            "Gebruikersrollen"
+            "/functies/modules/projecten/",
+            "Projecten en afdelingsuren"
           ],
           [
             "/functies/modules/projecten/",
             "Projecturen per afdeling"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/auditlog/": {
-    "title": "Wijzigingshistorie en auditlog van de planning | CWS Planning",
-    "description": "Zoek vastgelegde planning- en beheerhandelingen terug met datum, gebruiker en details. Gebruik het auditlog voor onderzoek en onderlinge afstemming.",
-    "label": "Auditlog",
-    "sections": [
-      {
-        "heading": "Zoek een handeling terug in haar context",
-        "paragraphs": [
-          "Gebruik de vastgelegde datum, gebruiker en handeling om een wijziging te onderzoeken. Bekijk de beschikbare details en vergelijk die met de actuele projectgegevens. Neem bij vragen over een wijziging ook de werkafspraken en de betrokken bedrijfsomgeving mee."
-        ]
-      },
-      {
-        "heading": "Historie ondersteunt onderzoek",
-        "paragraphs": [
-          "Een auditlog helpt om geregistreerde gebeurtenissen terug te vinden. Het is geen garantie dat elke gebeurtenis buiten de software is vastgelegd en geen vervanging van uw contractadministratie of eigen controle. Geef toegang tot beheerinformatie alleen aan gebruikers die deze voor hun werk nodig hebben."
-        ],
-        "links": [
-          [
-            "/functies/modules/rollen-rechten/",
-            "Rollen en rechten"
-          ],
-          [
-            "/functies/modules/self-test/",
-            "Controle en preflight"
-          ]
-        ]
-      }
-    ]
-  },
-  "/functies/modules/self-test/": {
-    "title": "Planningscontrole en technische preflight | CWS Planning",
-    "description": "Gebruik de beschikbare self-tests en preflightcontroles om aandachtspunten te herkennen. Lees concrete meldingen en beoordeel de betrokken gegevens.",
-    "label": "Self-test en preflight",
-    "sections": [
-      {
-        "heading": "Voer de controle uit op de juiste gegevens",
-        "paragraphs": [
-          "Controleer eerst de actieve bedrijfsomgeving en de relevante projectcontext. Voer de beschikbare controle uit en lees de meldingen afzonderlijk. Los een gevonden probleem op aan de hand van de actuele invoer en controleer daarna het betrokken onderdeel opnieuw."
-        ]
-      },
-      {
-        "heading": "Een geslaagde deelcontrole heeft een afgebakende betekenis",
-        "paragraphs": [
-          "Technische en inhoudelijke controles beoordelen specifieke onderdelen. Een groen resultaat bewijst niet dat iedere datum, contractafspraak of uitvoeringskeuze juist is. Gebruik de uitkomst als ondersteuning en laat de verantwoordelijkheid voor de projectplanning, veiligheid en uitvoering bij de bevoegde betrokkenen."
-        ],
-        "links": [
-          [
-            "/functies/modules/conflicten/",
-            "Planningsconflicten onderzoeken"
-          ],
-          [
-            "/functies/modules/auditlog/",
-            "Handelingen en historie"
           ]
         ]
       }

@@ -34,11 +34,22 @@ export function canonicalWebsiteRedirect(request, env = {}) {
   if (!['GET', 'HEAD'].includes(request.method) || env.CWS_PUBLIC_URL !== canonicalOrigin) return null;
   const source = new URL(request.url);
   const insecureCanonical = source.hostname === 'www.cws-planning.com' && source.protocol === 'http:';
+  // A visitor's explicit legacy language link resolves to the same static
+  // document that is linked in the language picker. Never use cookies or the
+  // browser's language to redirect, and never rewrite the protected app host.
+  const requestedLanguages = source.searchParams.getAll('lang');
+  const language = requestedLanguages.length === 1 && ['nl','de','en'].includes(requestedLanguages[0]) ? requestedLanguages[0] : null;
+  const languageRedirect = source.origin === canonicalOrigin && Boolean(language) && !['/robots.txt','/sitemap.xml'].includes(source.pathname);
   if (!['http:', 'https:'].includes(source.protocol) || source.port || source.username || source.password ||
-      !(legacyHosts.has(source.hostname) || insecureCanonical) || !isWebsiteDocumentPath(source.pathname)) return null;
+      !(legacyHosts.has(source.hostname) || insecureCanonical || languageRedirect) || !isWebsiteDocumentPath(source.pathname)) return null;
   const target = new URL(canonicalOrigin);
   target.pathname = source.pathname;
   target.search = source.search;
+  if (languageRedirect) {
+    const basePath = source.pathname.replace(/^\/(?:de|en)(?=\/|$)/, '') || '/';
+    target.pathname = language === 'nl' ? basePath : '/' + language + basePath;
+    target.searchParams.delete('lang');
+  }
   return new Response(null, {
     status: 308,
     headers: {

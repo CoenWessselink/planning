@@ -64,10 +64,10 @@
         "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
       },
       {
-        "href": "/functies/modules/afdelingsplanning/",
-        "icon": "team",
-        "name": "Afdelingsplanning",
-        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+        "name": "Projecten en afdelingsuren",
+        "description": "Leg projectgegevens en uren per afdeling vast en volg welke projecten nog ingepland moeten worden.",
+        "href": "/functies/modules/projecten/",
+        "icon": "folder"
       }
     ],
     "faq": [
@@ -163,10 +163,10 @@
         "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
       },
       {
-        "href": "/functies/modules/afdelingsplanning/",
-        "icon": "team",
-        "name": "Afdelingsplanning",
-        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+        "name": "Projecten en afdelingsuren",
+        "description": "Leg projectgegevens en uren per afdeling vast en volg welke projecten nog ingepland moeten worden.",
+        "href": "/functies/modules/projecten/",
+        "icon": "folder"
       }
     ],
     "faq": [
@@ -262,10 +262,10 @@
         "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
       },
       {
-        "href": "/functies/modules/projectoverzicht/",
-        "icon": "folder",
-        "name": "Projectoverzicht",
-        "description": "Open de juiste projectcontext vanuit het gezamenlijke overzicht."
+        "name": "Projecten en afdelingsuren",
+        "description": "Leg projectgegevens en uren per afdeling vast en volg welke projecten nog ingepland moeten worden.",
+        "href": "/functies/modules/projecten/",
+        "icon": "folder"
       }
     ],
     "faq": [
@@ -361,10 +361,10 @@
         "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
       },
       {
-        "href": "/functies/modules/afdelingsplanning/",
-        "icon": "team",
-        "name": "Afdelingsplanning",
-        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+        "name": "Projecten en afdelingsuren",
+        "description": "Leg projectgegevens en uren per afdeling vast en volg welke projecten nog ingepland moeten worden.",
+        "href": "/functies/modules/projecten/",
+        "icon": "folder"
       }
     ],
     "faq": [
@@ -460,10 +460,10 @@
         "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
       },
       {
-        "href": "/functies/modules/afdelingsplanning/",
-        "icon": "team",
-        "name": "Afdelingsplanning",
-        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+        "name": "Projecten en afdelingsuren",
+        "description": "Leg projectgegevens en uren per afdeling vast en volg welke projecten nog ingepland moeten worden.",
+        "href": "/functies/modules/projecten/",
+        "icon": "folder"
       }
     ],
     "faq": [
@@ -559,10 +559,10 @@
         "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
       },
       {
-        "href": "/functies/modules/afdelingsplanning/",
-        "icon": "team",
-        "name": "Afdelingsplanning",
-        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+        "name": "Projecten en afdelingsuren",
+        "description": "Leg projectgegevens en uren per afdeling vast en volg welke projecten nog ingepland moeten worden.",
+        "href": "/functies/modules/projecten/",
+        "icon": "folder"
       }
     ],
     "faq": [
@@ -661,10 +661,10 @@
         "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
       },
       {
-        "href": "/functies/modules/afdelingsplanning/",
-        "icon": "team",
-        "name": "Afdelingsplanning",
-        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+        "name": "Projecten en afdelingsuren",
+        "description": "Leg projectgegevens en uren per afdeling vast en volg welke projecten nog ingepland moeten worden.",
+        "href": "/functies/modules/projecten/",
+        "icon": "folder"
       }
     ],
     "faq": [
@@ -859,10 +859,10 @@
         "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
       },
       {
-        "href": "/functies/modules/afdelingsplanning/",
-        "icon": "team",
-        "name": "Afdelingsplanning",
-        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+        "name": "Projecten en afdelingsuren",
+        "description": "Leg projectgegevens en uren per afdeling vast en volg welke projecten nog ingepland moeten worden.",
+        "href": "/functies/modules/projecten/",
+        "icon": "folder"
       }
     ],
     "faq": [
@@ -958,10 +958,10 @@
         "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
       },
       {
-        "href": "/functies/modules/rapporten/",
-        "icon": "file",
-        "name": "Overzichten delen",
-        "description": "Maak een actueel overzicht van de planning voor overleg met uw team."
+        "name": "Projecten en afdelingsuren",
+        "description": "Leg projectgegevens en uren per afdeling vast en volg welke projecten nog ingepland moeten worden.",
+        "href": "/functies/modules/projecten/",
+        "icon": "folder"
       }
     ],
     "faq": [
@@ -1057,10 +1057,10 @@
         "description": "Beoordeel capaciteit, benodigde uren en het verschil binnen dezelfde periode."
       },
       {
-        "href": "/functies/modules/afdelingsplanning/",
-        "icon": "team",
-        "name": "Afdelingsplanning",
-        "description": "Ga vanuit het project naar het werk dat voor één team relevant is."
+        "name": "Projecten en afdelingsuren",
+        "description": "Leg projectgegevens en uren per afdeling vast en volg welke projecten nog ingepland moeten worden.",
+        "href": "/functies/modules/projecten/",
+        "icon": "folder"
       }
     ],
     "faq": [

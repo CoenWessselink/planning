@@ -132,10 +132,10 @@ for(const [slug,title] of [['project-plannen','Een project plannen'],['capacitei
   expect(writes).toEqual([]);
 });
 
-test('R06 all 19 modules open their own explanation and company demos remain explicitly fictitious',async({page,request})=>{
+test('R06 all four released modules open their own explanation and company demos remain explicitly fictitious',async({page,request})=>{
   await page.goto('/functies/');
-  const links=page.locator('.module-detail-link');await expect(links).toHaveCount(19);
-  const hrefs=await links.evaluateAll(elements=>elements.map(element=>element.getAttribute('href')));expect(new Set(hrefs).size).toBe(19);
+  const links=page.locator('.module-detail-link');await expect(links).toHaveCount(4);
+  const hrefs=await links.evaluateAll(elements=>elements.map(element=>element.getAttribute('href')));expect(new Set(hrefs).size).toBe(4);
   for(const href of hrefs){const response=await request.get(href);expect(response.status(),href).toBe(200);const html=await response.text();expect(html).toContain('Bekijk een passende rondleiding');expect(html).toContain('Uw bedrijfslidmaatschap');expect((html.match(/<h1/g)||[]).length).toBe(1);}
   for(const slug of ['voorbeeld-metaal','noord-montage','meerdere-bedrijven']){await page.goto('/demo/'+slug+'/');await expect(page.getByText('Dit is een illustratief bedrijfsvoorbeeld.',{exact:false})).toBeVisible();await expect(page.locator('[data-guided-tour]')).toHaveCount(1);}
 });

@@ -11,7 +11,7 @@
     "path": "/functies/",
     "file": "functies/index.html",
     "title": "Functies voor projectplanning en capaciteit | CWS Planning",
-    "description": "Projecten, Gantt, Capaciteit en Instellingen zijn beschikbaar. Bekijk de vier klantmodules en de overige functies in ontwikkeling.",
+    "description": "Bekijk de vier klantmodules Projecten, Gantt, Capaciteit en Instellingen. Plan taken, vergelijk afdelingsuren en richt uw bedrijfsomgeving in.",
     "private": false,
     "label": "Functies"
   },
@@ -221,7 +221,7 @@
     "path": "/tarieven/",
     "file": "tarieven/index.html",
     "title": "Tarieven: €59 per maand of €599 per jaar | CWS Planning",
-    "description": "CWS Planning kost €59 per maand of €599 per jaar excl. btw: vijf accounts, één bedrijfsomgeving en vier beschikbare modules. Bekijk de pakketten en voorwaarden.",
+    "description": "CWS Planning kost €59 per maand of €599 per jaar excl. btw: vijf accounts, één bedrijfsomgeving en vier klantmodules. Bekijk de pakketten en voorwaarden.",
     "private": false,
     "label": "Tarieven"
   },
@@ -316,9 +316,9 @@
   {
     "path": "/functies/modules/dashboard/",
     "file": "functies/modules/dashboard/index.html",
-    "title": "Dashboard voor projectplanning | CWS Planning",
-    "description": "Bekijk signalen uit de planning en open de relevante projecten en modules. Gebruik het dashboard als vertrekpunt voor dagelijks planningsoverleg.",
-    "private": false,
+    "title": "Module Dashboard: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Dashboard is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Dashboard"
   },
   {
@@ -348,97 +348,97 @@
   {
     "path": "/functies/modules/afdelingsplanning/",
     "file": "functies/modules/afdelingsplanning/index.html",
-    "title": "Afdelingsplanning voor teams en werkplaatsen | CWS Planning",
-    "description": "Bekijk geplande werkzaamheden en uren vanuit één afdeling. Houd de relatie met het project zichtbaar en stem de inzet af op de actuele planning.",
-    "private": false,
+    "title": "Module Afdelingsplanning: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Afdelingsplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Afdelingsplanning"
   },
   {
     "path": "/functies/modules/werkvoorraad/",
     "file": "functies/modules/werkvoorraad/index.html",
-    "title": "Werkvoorraad en nog te plannen projecten | CWS Planning",
-    "description": "Breng nog te plannen werk in beeld. Controleer projectgegevens, status en afdelingsuren voordat u werkzaamheden opneemt in de projectplanning.",
-    "private": false,
+    "title": "Module Werkvoorraad: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Werkvoorraad is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Werkvoorraad"
   },
   {
     "path": "/functies/modules/resources/",
     "file": "functies/modules/resources/index.html",
-    "title": "Resources en inzet bij uw planning | CWS Planning",
-    "description": "Bekijk de resources die bij uw bedrijfsplanning horen. Beoordeel hun inzet samen met projecten, taken, afdelingen en de beschikbare capaciteit.",
-    "private": false,
+    "title": "Module Resources: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Resources is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Resources"
   },
   {
     "path": "/functies/modules/conflicten/",
     "file": "functies/modules/conflicten/index.html",
-    "title": "Planningsconflicten en knelpunten onderzoeken | CWS Planning",
-    "description": "Onderzoek signalen in de planning. Bekijk de betrokken projecten, datums en afdelingen voordat u een conflict oplost of een taak wijzigt.",
-    "private": false,
+    "title": "Module Conflicten: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Conflicten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Conflicten"
   },
   {
     "path": "/functies/modules/mijn-werk/",
     "file": "functies/modules/mijn-werk/index.html",
-    "title": "Mijn werk: persoonlijke taken in de planning | CWS Planning",
-    "description": "Bekijk het werk dat binnen uw rol en bedrijfsomgeving relevant is. Open taken en projecten vanuit dezelfde CWS Planning-gegevens.",
-    "private": false,
+    "title": "Module Mijn werk: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Mijn werk is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Mijn werk"
   },
   {
     "path": "/functies/modules/rollen-rechten/",
     "file": "functies/modules/rollen-rechten/index.html",
-    "title": "Gebruikersrollen en rechten in de planning | CWS Planning",
-    "description": "Verdeel toegang over beheerders, planners, afdelingsplanners en lezers. CWS Planning controleert het bedrijfslidmaatschap en de rol ook op de server.",
-    "private": false,
+    "title": "Module Rollen en rechten: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Rollen en rechten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Rollen en rechten"
   },
   {
     "path": "/functies/modules/projectoverzicht/",
     "file": "functies/modules/projectoverzicht/index.html",
-    "title": "Projectoverzicht voor lopende werkzaamheden | CWS Planning",
-    "description": "Bekijk projecten in hun gezamenlijke context. Gebruik status en filters om aandachtspunten te vinden en open daarna de bijbehorende planning.",
-    "private": false,
+    "title": "Module Projectoverzicht: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Projectoverzicht is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Projectoverzicht"
   },
   {
     "path": "/functies/modules/projectplanning/",
     "file": "functies/modules/projectplanning/index.html",
-    "title": "Projectplanning per project en afdeling | CWS Planning",
-    "description": "Werk een project uit in fasen, taken en uren. Beoordeel de volgorde en de aansluiting op afdelingen, capaciteit en de gezamenlijke Gantt-planning.",
-    "private": false,
+    "title": "Module Projectplanning: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Projectplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Projectplanning"
   },
   {
     "path": "/functies/modules/planbord/",
     "file": "functies/modules/planbord/index.html",
-    "title": "Planbord voor werkzaamheden en projecten | CWS Planning",
-    "description": "Bekijk werkzaamheden in de planbordweergave van CWS Planning. Gebruik dezelfde bedrijfs- en projectcontext naast de tijdlijn en andere planningsoverzichten.",
-    "private": false,
+    "title": "Module Planbord: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Planbord is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Planbord"
   },
   {
     "path": "/functies/modules/transportplanning/",
     "file": "functies/modules/transportplanning/index.html",
-    "title": "Transportplanning bij productie en montage | CWS Planning",
-    "description": "Bekijk transportwerk in de context van uw projecten. Stem geplande bewegingen af op productie, montage en de volgorde van de werkzaamheden.",
-    "private": false,
+    "title": "Module Transportplanning: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Transportplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Transportplanning"
   },
   {
     "path": "/functies/modules/rapporten/",
     "file": "functies/modules/rapporten/index.html",
-    "title": "Planningsoverzichten en rapportages | CWS Planning",
-    "description": "Maak overzichten van de planning en capaciteit om te bespreken of te delen. Controleer de gekozen periode, filters en bedrijfscontext vóór de uitvoer.",
-    "private": false,
+    "title": "Module Rapporten: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Rapporten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Rapporten"
   },
   {
     "path": "/functies/modules/import-export/",
     "file": "functies/modules/import-export/index.html",
-    "title": "Planning importeren en exporteren | CWS Planning",
-    "description": "Neem ondersteunde projectgegevens gecontroleerd over en exporteer overzichten. Controleer brongegevens, bedrijfscontext en het resultaat vóór gebruik.",
-    "private": false,
+    "title": "Module Import en export: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Import en export is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Import en export"
   },
   {
@@ -452,17 +452,17 @@
   {
     "path": "/functies/modules/auditlog/",
     "file": "functies/modules/auditlog/index.html",
-    "title": "Wijzigingshistorie en auditlog van de planning | CWS Planning",
-    "description": "Zoek vastgelegde planning- en beheerhandelingen terug met datum, gebruiker en details. Gebruik het auditlog voor onderzoek en onderlinge afstemming.",
-    "private": false,
+    "title": "Module Auditlog: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Auditlog is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Auditlog"
   },
   {
     "path": "/functies/modules/self-test/",
     "file": "functies/modules/self-test/index.html",
-    "title": "Planningscontrole en technische preflight | CWS Planning",
-    "description": "Gebruik de beschikbare self-tests en preflightcontroles om aandachtspunten te herkennen. Lees concrete meldingen en beoordeel de betrokken gegevens.",
-    "private": false,
+    "title": "Module Self-test en preflight: in ontwikkeling | CWS Planning",
+    "description": "De aanvullende module Self-test en preflight is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
+    "private": true,
     "label": "Self-test en preflight"
   },
   {

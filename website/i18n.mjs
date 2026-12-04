@@ -28,8 +28,10 @@ export async function loadWebsiteTranslations() {
     const source = await readFile(new URL('../assets/website/' + file, import.meta.url), 'utf8');
     vm.runInContext(source, context, {filename:file, timeout:1000});
   }
-  const metadata = JSON.parse(await readFile(new URL('./locale-metadata.json', import.meta.url), 'utf8'));
-  for (const [source, translations] of Object.entries(metadata)) catalog.set(normalize(source), {...catalog.get(normalize(source)), ...translations});
+  for (const file of ['locale-metadata.json', 'legal-translations.json']) {
+    const metadata = JSON.parse(await readFile(new URL('./' + file, import.meta.url), 'utf8'));
+    for (const [source, translations] of Object.entries(metadata)) catalog.set(normalize(source), {...catalog.get(normalize(source)), ...translations});
+  }
   return function translate(source, language, {required = true} = {}) {
     const original = String(source ?? '');
     if (language === 'nl') return original;

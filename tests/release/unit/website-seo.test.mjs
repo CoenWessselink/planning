@@ -73,7 +73,7 @@ test('published video metadata matches the 30-second edit and its versioned medi
     const graph = JSON.parse(source.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
     const video = graph.find(entity=>entity['@type']==='VideoObject');
     assert.equal(video.duration,'PT30S');
-    assert.equal(video.name,'CWS Planning in 30 seconden');
+    assert.equal(video.name, {'':'CWS Planning in 30 seconden','de/':'CWS Planning in 30 Sekunden','en/':'CWS Planning in 30 seconds'}[prefix]);
     assert.equal(video.uploadDate,videoUploadDate);
     assert.equal(video.inLanguage,'nl-NL','The film itself has Dutch on-screen text and captions');
     assert.equal(video.contentUrl,ORIGIN+'/assets/website/product-demo.mp4?v=20261203-video-pace');
@@ -162,7 +162,7 @@ test('all eleven branch pages are discoverable and their previews describe the a
 test('locale-ready branch pages keep fixture names intact and load one interface asset version', async t => {
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
-  const version = '20261204-customer-handoff';
+  const version = '20261204-complete-languages';
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
@@ -236,11 +236,16 @@ test('all public languages are complete static documents with self canonicals an
   }
   const sitemap=await readFile(path.join(directory,'sitemap.xml'),'utf8');
   assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]),expectedURLs);
-  assert.equal(expectedURLs.length,138);
-  assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,138*4);
+  assert.equal(expectedURLs.length,93,'Only released customer features and public information enter the sitemap');
+  assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,expectedURLs.length*4);
   assert.match(sitemap,/xmlns:xhtml="http:\/\/www.w3.org\/1999\/xhtml"/);
   for(const page of pages.filter(page=>page.private)){
-    for(const language of ['de','en'])await assert.rejects(stat(path.join(directory,language,page.file)),error=>error.code==='ENOENT');
+    for(const language of ['de','en']){
+      const source=await readFile(path.join(directory,language,page.file),'utf8');
+      assert.match(source,new RegExp('<html lang="'+language+'" data-cws-static-locale="'+language+'">'));
+      assert.ok(source.includes('<meta name="robots" content="noindex,follow">'));
+      assert.ok(!sitemap.includes('<loc>'+ORIGIN+'/'+language+page.path+'</loc>'));
+    }
   }
 });
 
@@ -272,7 +277,34 @@ test('German and English landing content is rendered before JavaScript, with pre
     const source=await readFile(path.join(directory,language,'voor-wie',branch.slug,'index.html'),'utf8');
     const visible=visibleText(source);
     for(const project of branch.projects)assert.ok(visible.includes(project),'Fixture identity is retained: '+project);
-    assert.ok(source.includes('/demo/aanvragen/?sector='+branch.slug+'&amp;lang='+language));
+    assert.ok(source.includes('/'+language+'/demo/aanvragen/?sector='+branch.slug));
     assert.ok(source.includes(APP+'/beheer/?'));
+  }
+});
+
+test('translated customer steps and legal information are complete static documents and remain noindex', async t => {
+  const {directory} = await generated(t);
+  const headings = {
+    en:{'/demo/aanvragen/':'demo','/inloggen/':'workspace','/aanmelden/':'company','/betalen/':'payment','/privacy/':'Privacy','/voorwaarden/':'Terms'},
+    de:{'/demo/aanvragen/':'Demo','/inloggen/':'Unternehmensumgebung','/aanmelden/':'Unternehmen','/betalen/':'Zahlung','/privacy/':'Datenschutz','/voorwaarden/':'Bedingungen'},
+  };
+  for (const [language,routes] of Object.entries(headings)) for (const [route,word] of Object.entries(routes)) {
+    const source=await readFile(path.join(directory,language,route.slice(1),'index.html'),'utf8');
+    assert.ok(visibleText(source).toLowerCase().includes(word.toLowerCase()),language+route+' renders translated content without JavaScript');
+    assert.ok(source.includes('<meta name="robots" content="noindex,follow">'));
+    assert.ok(source.includes('"pageLanguage":"'+language+'"'));
+  }
+  for (const language of ['nl','en','de']) {
+    const prefix=language==='nl'?'':language+'/';
+    const features=await readFile(path.join(directory,prefix,'functies/index.html'),'utf8');
+    assert.equal([...features.matchAll(/class="module-card"/g)].length,4);
+    const video=await readFile(path.join(directory,prefix,'demo/index.html'),'utf8');
+    assert.equal([...video.matchAll(/<track\b/g)].length,3);
+    assert.ok(video.match(new RegExp('<track[^>]+srclang="'+language+'"[^>]+default>')));
+    for (const route of ['dashboard','transportplanning','rapporten']) {
+      const source=await readFile(path.join(directory,prefix,'functies/modules',route,'index.html'),'utf8');
+      assert.ok(source.includes('<meta name="robots" content="noindex,follow">'));
+      assert.ok(visibleText(source).includes({nl:'In ontwikkeling',en:'In development',de:'In Entwicklung'}[language]));
+    }
   }
 });

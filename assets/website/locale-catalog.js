@@ -6613,3 +6613,223 @@ window.CWSLocale?.register({
     "de": "elf Branchenbeispiele"
   }
 });
+
+/* Public package and complete static language routes, 4 December 2026. */
+window.CWSLocale?.register({
+  "Bekijk de vier klantmodules": {
+    "en": "Explore the four customer modules",
+    "de": "Die vier Kundenmodule entdecken"
+  },
+  "Alle klantmodules": {
+    "en": "All customer modules",
+    "de": "Alle Kundenmodule"
+  },
+  "4 modules": {
+    "en": "4 modules",
+    "de": "4 Module"
+  },
+  "Projecten, Gantt, Capaciteit en Instellingen": {
+    "en": "Projects, Gantt, Capacity and Settings",
+    "de": "Projekte, Gantt, Kapazität und Einstellungen"
+  },
+  "Beschikbaar in uw bedrijfsomgeving": {
+    "en": "Available in your company workspace",
+    "de": "In Ihrem Unternehmensbereich verfügbar"
+  },
+  "In ontwikkeling": {
+    "en": "In development",
+    "de": "In Entwicklung"
+  },
+  "De klantomgeving bestaat uit Projecten, Gantt, Capaciteit en Instellingen. Er is nog geen releasedatum voor deze aanvullende module vastgesteld.": {
+    "en": "Your company workspace includes Projects, Gantt, Capacity and Settings. A release date for this additional module has not yet been set.",
+    "de": "Ihr Unternehmensbereich umfasst Projekte, Gantt, Kapazität und Einstellungen. Für dieses zusätzliche Modul steht noch kein Veröffentlichungstermin fest."
+  },
+  "CWS verbindt de dagelijkse planning met projecten, capaciteit, mensen en beheer. Werk met Projecten, Gantt, Capaciteit en Instellingen in uw eigen bedrijfsomgeving.": {
+    "en": "CWS connects daily scheduling with projects, capacity, people and administration. Use Projects, Gantt, Capacity and Settings in your own company workspace.",
+    "de": "CWS verbindet die tägliche Planung mit Projekten, Kapazität, Mitarbeitern und Verwaltung. Nutzen Sie Projekte, Gantt, Kapazität und Einstellungen in Ihrem eigenen Unternehmensbereich."
+  },
+  "Bekijk de vier klantmodules Projecten, Gantt, Capaciteit en Instellingen. Plan taken, vergelijk afdelingsuren en richt uw bedrijfsomgeving in.": {
+    "en": "Explore Projects, Gantt, Capacity and Settings. Schedule tasks, compare department hours and configure your company workspace in CWS Planning.",
+    "de": "Entdecken Sie Projekte, Gantt, Kapazität und Einstellungen. Planen Sie Aufgaben, vergleichen Sie Abteilungsstunden und richten Sie Ihren Unternehmensbereich ein."
+  },
+  "CWS Planning kost €59 per maand of €599 per jaar excl. btw: vijf accounts, één bedrijfsomgeving en vier klantmodules. Bekijk de pakketten en voorwaarden.": {
+    "en": "CWS Planning costs €59 per month or €599 per year excluding VAT: five accounts, one company workspace and four customer modules. View plans and terms.",
+    "de": "CWS Planning kostet 59 € pro Monat oder 599 € pro Jahr zzgl. MwSt.: fünf Konten, ein Unternehmensbereich und vier Kundenmodule. Pakete und Bedingungen ansehen."
+  },
+  "Tot 5 accounts per bedrijfsomgeving · 4 modules": {
+    "en": "Up to 5 accounts per company workspace · 4 modules",
+    "de": "Bis zu 5 Konten pro Unternehmensbereich · 4 Module"
+  },
+  "Geen module gevonden. Probeer bijvoorbeeld projecten, Gantt, capaciteit of instellingen.": {
+    "en": "No module found. Try projects, Gantt, capacity or settings.",
+    "de": "Kein Modul gefunden. Versuchen Sie Projekte, Gantt, Kapazität oder Einstellungen."
+  },
+  "Projectgegevens, medewerkers, afdelingen en instellingen sluiten aan op de planning.": {
+    "en": "Project data, employees, departments and settings stay connected to your schedule.",
+    "de": "Projektdaten, Mitarbeiter, Abteilungen und Einstellungen bleiben mit Ihrer Planung verbunden."
+  },
+  "Projecten en afdelingsuren": {
+    "en": "Projects and department hours",
+    "de": "Projekte und Abteilungsstunden"
+  },
+  "Leg projectgegevens en uren per afdeling vast en volg welke projecten nog ingepland moeten worden.": {
+    "en": "Record project data and hours per department, and track which projects still need to be scheduled.",
+    "de": "Erfassen Sie Projektdaten und Stunden je Abteilung und verfolgen Sie, welche Projekte noch eingeplant werden müssen."
+  },
+  "30 seconden · met geluid · ondertiteling in Nederlands, Engels en Duits": {
+    "en": "30 seconds · with sound · Dutch, English and German captions",
+    "de": "30 Sekunden · mit Ton · niederländische, englische und deutsche Untertitel"
+  },
+  "CWS Planning in 30 seconden": {
+    "en": "CWS Planning in 30 seconds",
+    "de": "CWS Planning in 30 Sekunden"
+  },
+  "Korte productintroductie met geluid en fictieve demogegevens. Projecten, taken, afhankelijkheden en capaciteit.": {
+    "en": "A short product introduction with sound and fictional demo data. Projects, tasks, dependencies and capacity.",
+    "de": "Kurze Produkteinführung mit Ton und fiktiven Demodaten. Projekte, Aufgaben, Abhängigkeiten und Kapazität."
+  },
+  "Begin met een eigen CWS Planning-bedrijfsomgeving. Log in, leg bedrijfsgegevens vast en richt afdelingen, gebruikers en de planning in.": {
+    "en": "Get started with your own CWS Planning company workspace. Log in, enter your company details, and set up departments, users and schedules.",
+    "de": "Starten Sie mit Ihrem eigenen CWS Planning-Unternehmensbereich. Melden Sie sich an, erfassen Sie Firmendaten und richten Sie Abteilungen, Benutzer und die Planung ein."
+  },
+  "Bekijk de actuele status van uw CWS Planning-betaling en de activering van uw bedrijfsomgeving.": {
+    "en": "Check the current status of your CWS Planning payment and the activation of your company workspace.",
+    "de": "Prüfen Sie den aktuellen Status Ihrer CWS Planning-Zahlung und die Aktivierung Ihres Unternehmensbereichs."
+  },
+  "Controleer uw CWS Planning-pakket, factuurgegevens en de beschikbare betaalmethoden voordat u de betaling start.": {
+    "en": "Review your CWS Planning plan, billing details and available payment methods before starting your payment.",
+    "de": "Prüfen Sie Ihr CWS Planning-Paket, Ihre Rechnungsdaten und die verfügbaren Zahlungsmethoden, bevor Sie die Zahlung starten."
+  },
+  "De gevraagde pagina is niet beschikbaar. Ga naar de homepage van CWS Planning.": {
+    "en": "The requested page is unavailable. Go to the CWS Planning homepage.",
+    "de": "Die angeforderte Seite ist nicht verfügbar. Öffnen Sie die Startseite von CWS Planning."
+  },
+  "Log via Cloudflare Access in op uw CWS Planning-bedrijfsomgeving. Kies een beschikbare inlogmethode en werk met uw eigen projecten, gebruikers en instellingen.": {
+    "en": "Sign in to your CWS Planning workspace through Cloudflare Access. Choose an available sign-in method and work with your own projects, users and settings.",
+    "de": "Melden Sie sich über Cloudflare Access in Ihrem CWS Planning-Unternehmensbereich an. Wählen Sie eine verfügbare Anmeldemethode und arbeiten Sie mit Ihren Projekten, Benutzern und Einstellungen."
+  },
+  "Deze vertaling is ter informatie. De oorspronkelijke Nederlandse tekst en de vermelde documentversie blijven leidend. De downloads bevatten het Nederlandse origineel.": {
+    "en": "This translation is for information. The original Dutch text and the stated document version remain authoritative. Downloads contain the Dutch original.",
+    "de": "Diese Übersetzung dient der Information. Maßgeblich bleiben der niederländische Originaltext und die angegebene Dokumentversion. Die Downloads enthalten das niederländische Original."
+  },
+  "Module Dashboard: in ontwikkeling | CWS Planning": {
+    "en": "Dashboard module: in development | CWS Planning",
+    "de": "Modul Dashboard: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Dashboard is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Dashboard module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Dashboard befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Afdelingsplanning: in ontwikkeling | CWS Planning": {
+    "en": "Department planning module: in development | CWS Planning",
+    "de": "Modul Abteilungsplanung: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Afdelingsplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Department planning module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Abteilungsplanung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Werkvoorraad: in ontwikkeling | CWS Planning": {
+    "en": "Backlog module: in development | CWS Planning",
+    "de": "Modul Arbeitsvorrat: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Werkvoorraad is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Backlog module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Arbeitsvorrat befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Resources: in ontwikkeling | CWS Planning": {
+    "en": "Resources module: in development | CWS Planning",
+    "de": "Modul Ressourcen: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Resources is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Resources module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Ressourcen befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Conflicten: in ontwikkeling | CWS Planning": {
+    "en": "Conflicts module: in development | CWS Planning",
+    "de": "Modul Konflikte: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Conflicten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Conflicts module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Konflikte befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Mijn werk: in ontwikkeling | CWS Planning": {
+    "en": "My work module: in development | CWS Planning",
+    "de": "Modul Meine Arbeit: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Mijn werk is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional My work module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Meine Arbeit befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Rollen en rechten: in ontwikkeling | CWS Planning": {
+    "en": "Roles and permissions module: in development | CWS Planning",
+    "de": "Modul Rollen und Berechtigungen: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Rollen en rechten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Roles and permissions module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Rollen und Berechtigungen befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Projectoverzicht: in ontwikkeling | CWS Planning": {
+    "en": "Project overview module: in development | CWS Planning",
+    "de": "Modul Projektübersicht: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Projectoverzicht is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Project overview module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Projektübersicht befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Projectplanning: in ontwikkeling | CWS Planning": {
+    "en": "Project planning module: in development | CWS Planning",
+    "de": "Modul Projektplanung: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Projectplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Project planning module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Projektplanung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Planbord: in ontwikkeling | CWS Planning": {
+    "en": "Planning board module: in development | CWS Planning",
+    "de": "Modul Plantafel: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Planbord is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Planning board module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Plantafel befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Transportplanning: in ontwikkeling | CWS Planning": {
+    "en": "Transport planning module: in development | CWS Planning",
+    "de": "Modul Transportplanung: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Transportplanning is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Transport planning module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Transportplanung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Rapporten: in ontwikkeling | CWS Planning": {
+    "en": "Reports module: in development | CWS Planning",
+    "de": "Modul Berichte: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Rapporten is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Reports module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Berichte befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Import en export: in ontwikkeling | CWS Planning": {
+    "en": "Import and export module: in development | CWS Planning",
+    "de": "Modul Import und Export: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Import en export is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Import and export module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Import und Export befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Auditlog: in ontwikkeling | CWS Planning": {
+    "en": "Audit log module: in development | CWS Planning",
+    "de": "Modul Änderungsprotokoll: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Auditlog is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Audit log module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Änderungsprotokoll befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  },
+  "Module Self-test en preflight: in ontwikkeling | CWS Planning": {
+    "en": "Self-test and preflight module: in development | CWS Planning",
+    "de": "Modul Selbsttest und Vorabprüfung: in Entwicklung | CWS Planning"
+  },
+  "De aanvullende module Self-test en preflight is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.": {
+    "en": "The additional Self-test and preflight module is still in development and is not available to customers. Use the released Projects, Gantt, Capacity and Settings modules.",
+    "de": "Das zusätzliche Modul Selbsttest und Vorabprüfung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
+  }
+});

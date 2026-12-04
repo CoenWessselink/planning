@@ -12,23 +12,24 @@
   const publicOrigin = safeOrigin(config.publicOrigin);
   const appLink = route => CWSUI.url(appOrigin + route);
   const validPlanId = value => typeof value === "string" && /^[a-z0-9][a-z0-9-]{1,63}$/.test(value);
+  const documentPath = config.pagePath || location.pathname.replace(/^\/(?:de|en)(?=\/)/, "");
   const requestedPlan = new URLSearchParams(location.search).get("plan");
   const signupPath = "/beheer/?" + new URLSearchParams({start:"1",...(validPlanId(requestedPlan)?{plan:requestedPlan}:{})});
   // Ordering is navigation only. The existing portal verifies the customer and
   // company before checkout; no payment is created by a header or cart link.
   $$('[data-order-link],[data-order-summary-link]').forEach(link => { link.href = appLink(signupPath); });
-  if (/^\/betalen(?:\/status)?\/?$/.test(location.pathname)) {
+  if (/^\/betalen(?:\/status)?\/?$/.test(documentPath)) {
     const login = $('.checkout-nav-actions .login-link');
-    if (login) login.href = CWSUI.url((publicOrigin || location.origin) + '/inloggen/?' + new URLSearchParams({next:location.pathname + location.search}));
+    if (login) login.href = CWSUI.url((publicOrigin || location.origin) + '/inloggen/?' + new URLSearchParams({next:documentPath + location.search}));
   }
-  if (/^\/aanmelden\/?$/.test(location.pathname)) {
+  if (/^\/aanmelden\/?$/.test(documentPath)) {
     // Carry only the validated package selection into the owned app route.
     // Other incoming query parameters never become part of the destination.
     $$("a[href]").forEach(link => {
       try {
         const target = new URL(link.getAttribute("href"), location.href);
         if (target.origin === appOrigin && target.pathname === "/beheer/" && target.searchParams.get("start") === "1") link.href = appLink(signupPath);
-        else if (target.origin === location.origin && target.pathname === "/inloggen/" && !target.searchParams.has("next")) {
+        else if (target.origin === location.origin && target.pathname.replace(/^\/(?:de|en)(?=\/)/, "") === "/inloggen/" && !target.searchParams.has("next")) {
           target.searchParams.set("next", signupPath); link.href = CWSUI.url(target.href);
         }
       } catch (_) { /* Leave non-navigation links unchanged. */ }
@@ -512,9 +513,9 @@
 
   const filter = $("[data-module-filter]");
   filter?.addEventListener("input", () => {
-    const query = filter.value.trim().toLocaleLowerCase("nl");
+    const query = filter.value.trim().toLocaleLowerCase(L.locale());
     let count = 0;
-    $$("[data-module-search]").forEach(module => { const matches = module.dataset.moduleSearch.includes(query); module.hidden = !matches; if (matches) count++; });
+    $$("[data-module-search]").forEach(module => { const matches = (module.textContent + " " + module.dataset.moduleSearch).toLocaleLowerCase(L.locale()).includes(query); module.hidden = !matches; if (matches) count++; });
     text("[data-module-count]", () => count + (count === 1 ? _t(" module") : _t(" modules")));
     $("[data-no-modules]").hidden = count !== 0;
   });

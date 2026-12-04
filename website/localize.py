@@ -2,8 +2,8 @@
 
 This runs only while generating static website templates. Runtime customer data
 is never scanned. Bind direct text nodes by their DOM child index, preserving
-nested links, icons and emphasis exactly as authored. Legal document bodies
-remain Dutch; the output generator adds the translated language notice.
+nested links, icons and emphasis exactly as authored. Legal document translations use the same explicit bindings. The original
+Dutch source and downloads remain authoritative.
 """
 from dataclasses import dataclass, field
 from html import escape, unescape

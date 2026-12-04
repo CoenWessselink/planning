@@ -13,7 +13,7 @@ function invoked(path) {
 
 test('every public document locale is routed without adding private app APIs or broad asset access', () => {
   for (const page of pages) {
-    const variants = page.private ? [page.path] : [page.path, '/de' + page.path, '/en' + page.path];
+    const variants = [page.path, '/de' + page.path, '/en' + page.path];
     for (const path of variants) {
       assert.equal(invoked(path),true,path);
       assert.equal(isWebsiteDocumentPath(path),true,path);
@@ -65,6 +65,25 @@ test('canonical, preview, app, unknown and unverified hosts never redirect throu
   for (const CWS_PUBLIC_URL of [undefined,'https://r05-staging.cws-planning.pages.dev','https://www.cws-planning.nl','https://other.example']) {
     assert.equal(canonicalWebsiteRedirect(new Request('https://cws-planning.pages.dev/'),{CWS_PUBLIC_URL}),null);
   }
+});
+
+test('explicit legacy language queries resolve to static documents without changing account choices', () => {
+  for (const language of ['nl','en','de']) for (const route of ['/','/demo/aanvragen/','/aanmelden/','/inloggen/','/betalen/status/','/voorwaarden/']) {
+    const request=new Request(canonical+route+'?plan=jaar&lang='+language+'&sector=installateur&next=%2Fbeheer%2F%3Fstart%3D1');
+    const response=canonicalWebsiteRedirect(request,env);
+    assert.equal(response.status,308);
+    const target=new URL(response.headers.get('Location'));
+    assert.equal(target.pathname,language==='nl'?route:'/'+language+route);
+    assert.deepEqual(Object.fromEntries(target.searchParams),{plan:'jaar',sector:'installateur',next:'/beheer/?start=1'});
+    assert.equal(canonicalWebsiteRedirect(new Request(target),env),null,'Language routing is stable');
+  }
+  for (const url of [
+    canonical+'/en/inloggen/?lang=xx', canonical+'/inloggen/?lang=en&lang=de',
+    canonical+'/api/auth-methods?lang=en',canonical+'/robots.txt?lang=en',canonical+'/sitemap.xml?lang=de',
+    'https://planning-cop.pages.dev/betalen/?plan=jaar&lang=en',
+    'https://cws-planning-demo.pages.dev/?lang=de',
+  ]) assert.equal(canonicalWebsiteRedirect(new Request(url),env),null,url);
+  assert.equal(canonicalWebsiteRedirect(new Request(canonical+'/contact/?lang=en',{method:'POST'}),env),null);
 });
 
 test('callbacks, APIs, range assets and non-reading methods keep their original handler and origin', async () => {

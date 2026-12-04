@@ -14,8 +14,8 @@ const TRUSTED_HOSTS = Object.freeze({
   website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.com', 'www.cws-planning.com'] },
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.com'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=20261204-customer-handoff';
-const SITE_CSS_URL = '/assets/website/site.css?v=20261204-customer-handoff';
+const SITE_JS_URL = '/assets/website/site.js?v=20261204-complete-languages';
+const SITE_CSS_URL = '/assets/website/site.css?v=20261204-complete-languages';
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
   'workflow_3d-640.webp', 'workflow_3d-960.webp',
@@ -212,7 +212,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   const output = path.resolve(args.output);
   const pages = JSON.parse(await readFile(path.join(ROOT, 'website/pages.json'), 'utf8'));
   const translate = await loadWebsiteTranslations();
-  const renderedPages = pages.flatMap(page => (page.private ? ['nl'] : WEBSITE_LANGUAGES).map(language => ({
+  const renderedPages = pages.flatMap(page => WEBSITE_LANGUAGES.map(language => ({
     ...page, basePath:page.path, path:localizedPath(page.path,language), language, title:translate(page.title,language),
   })));
   const production = args.environment === 'production';
@@ -264,7 +264,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     assert.equal(config.demoOrigin, defaults.demoOrigin);
     assert.equal(config.indexing, production, 'Build heeft de verkeerde indexeringsmodus.');
     assert.equal(config.pagePath,page.basePath);
-    assert.equal(config.pageLanguage,page.private ? null : page.language);
+    assert.equal(config.pageLanguage,page.language);
     if (!page.private) {
       const graph = JSON.parse(response.text.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1] || '{}')['@graph'];
       const pageEntity = graph?.find(entity => ['WebPage','ContactPage'].includes(entity['@type']));

@@ -167,3 +167,20 @@ test('an explicit trusted login destination takes precedence over a separate pac
   await page.goto('/inloggen/?'+new URLSearchParams({next:'https://foreign.example/',plan:'jaar',lang:'en'}));
   await expectLoginDestinations(page,origin,{language:'en',pathname:'/app/',plan:null,start:null});
 });
+
+for (const language of ['en','de']) test(`static ${language} entry routes retain language, filter translated modules and preserve signup choices`,async({page,baseURL})=>{
+  const origin=await publicFixtures(page,baseURL);
+  await page.goto('/'+language+'/functies/');
+  await expect(page.locator('html')).toHaveAttribute('lang',language);
+  await expect(page.locator('.module-card')).toHaveCount(4);
+  await page.locator('[data-module-filter]').fill(language==='en'?'settings':'einstellungen');
+  await expect(page.locator('.module-card:visible')).toHaveCount(1);
+  await expect(page.locator('.module-card:visible')).toHaveAttribute('id','instellingen');
+  await page.locator('.module-card:visible .module-detail-link').click();
+  await expect(page).toHaveURL(new RegExp('/'+language+'/functies/modules/instellingen/$'));
+  await page.goto('/'+language+'/aanmelden/?plan=jaar');
+  const target=new URL(await page.locator('main a.button[href*="/beheer/"]').getAttribute('href'),origin);
+  expect(Object.fromEntries(target.searchParams)).toEqual({start:'1',plan:'jaar',lang:language});
+  await page.locator('.nav-actions .login-link').click();
+  await expectLoginDestinations(page,origin,{language,plan:'jaar'});
+});
