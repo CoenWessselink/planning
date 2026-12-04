@@ -82,11 +82,24 @@ test('static website language routes take precedence over a stale cookie and ret
 });
 
 test('a protected checkout does not acquire public language prefixes on its own host',()=>{
- const websiteConfig={publicOrigin:'https://www.cws-planning.com',appOrigin:'https://app.cws-planning.com',pageLanguage:null,pagePath:'/betalen/',localizedRoutes:['/','/demo/']};
+ const websiteConfig={publicOrigin:'https://www.cws-planning.com',appOrigin:'https://app.cws-planning.com',pageLanguage:null,pagePath:'/betalen/',localizedRoutes:['/','/demo/','/betalen/','/betalen/status/']};
  const env=context({url:'https://app.cws-planning.com/betalen/?lang=en',websiteConfig});
  assert.equal(env.locale.url('/betalen/status/?orderId=fixture'),'\/betalen/status/?orderId=fixture&lang=en');
  assert.equal(env.locale.url('/demo/'),'/demo/?lang=en');
  assert.equal(env.locale.url('https://www.cws-planning.com/demo/'),'https://www.cws-planning.com/en/demo/');
+});
+
+test('a combined app build retains checkout return queries while public pages use static language paths',()=>{
+ const websiteConfig={publicOrigin:'',appOrigin:'',pageLanguage:'nl',pagePath:'/betalen/',localizedRoutes:['/','/demo/','/betalen/','/betalen/status/']};
+ const env=context({url:'http://127.0.0.1:8788/betalen/?plan=jaar&company=fixture&lang=de',websiteConfig});
+ assert.equal(env.locale.url('/betalen/status/?orderId=order-fixture&company=fixture'),'/betalen/status/?orderId=order-fixture&company=fixture&lang=de');
+ assert.equal(env.locale.url('/en/betalen/?orderId=order-fixture&company=fixture'),'/betalen/?orderId=order-fixture&company=fixture&lang=de');
+ assert.equal(env.locale.url('/demo/'),'/de/demo/');
+ env.locale.set('en');
+ assert.equal(env.writes.at(-1),'http://127.0.0.1:8788/betalen/?plan=jaar&company=fixture&lang=en');
+ const website=context({url:'https://www.cws-planning.com/en/betalen/',websiteConfig:{...websiteConfig,publicOrigin:'https://www.cws-planning.com',appOrigin:'https://planning-cop.pages.dev',pageLanguage:'en'}});
+ assert.equal(website.locale.url('/betalen/status/?orderId=order-fixture'),'/en/betalen/status/?orderId=order-fixture');
+ assert.equal(website.locale.url('https://planning-cop.pages.dev/betalen/status/?orderId=order-fixture'),'https://planning-cop.pages.dev/betalen/status/?orderId=order-fixture&lang=en');
 });
 
 test('a default Dutch website handoff overrides a stale English preference on the separate app origin',()=>{

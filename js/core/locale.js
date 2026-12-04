@@ -100,10 +100,17 @@
       if (!own || !["http:","https:"].includes(target.protocol)) return input;
       const basePath=target.pathname.replace(/^\/(?:de|en)(?=\/)/,"");
       const publicTarget=target.origin===websiteConfig.publicOrigin||(target.origin===location.origin&&location.origin!==websiteConfig.appOrigin);
-      if(publicTarget&&websiteRoutes.has(basePath)){
+      // The combined app build also contains translated public documents.
+      // Its same-origin checkout still owns the stable provider return route,
+      // including when no separate app origin is configured for local use.
+      const appCheckout=target.origin===location.origin&&(!websiteConfig.appOrigin||websiteConfig.appOrigin===location.origin)&&/^\/betalen(?:\/status)?\/$/.test(basePath);
+      if(publicTarget&&!appCheckout&&websiteRoutes.has(basePath)){
         target.pathname=lang==="nl"?basePath:"/"+lang+basePath;
         target.searchParams.delete("lang");
-      }else target.searchParams.set("lang",lang);
+      }else{
+        if(appCheckout)target.pathname=basePath;
+        target.searchParams.set("lang",lang);
+      }
       return /^[a-z][a-z0-9+.-]*:|^\/\//i.test(input)?target.href:target.pathname+target.search+target.hash;
     } catch (_) {return String(value);}
   }
