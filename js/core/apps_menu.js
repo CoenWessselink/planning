@@ -17,6 +17,7 @@ const AppsMenu = (() => {
     { id:"projecten", label:CWSL.t("Projecten"), icon:"PR", desc:CWSL.t("Projectgegevens, afdelingsuren en projectstatus beheren.") },
     { id:"gantt", label:CWSL.t("Gantt"), icon:"GA", desc:CWSL.t("Planning, fasen, taken, afhankelijkheden en voortgang.") },
     { id:"capaciteit", label:CWSL.t("Capaciteit"), icon:"CA", desc:CWSL.t("Bezetting en heatmap vanuit Gantt-uren per dag.") },
+    { id:"capaciteit-dagplanning", label:CWSL.t("Dagplanning"), icon:"DP", desc:CWSL.t("Werk, mensen en middelen") },
     { id:"afdelingsplanning", label:CWSL.t("Afdelingsplanning"), icon:"AP", desc:CWSL.t("Maand, week en dagplanning voor afdelingen en resources.") },
     { id:"werkvoorraad", label:CWSL.t("Werkvoorraad"), icon:"WV", desc:CWSL.t("Nog te plannen taken, blokkades en ontbrekende resources.") },
     { id:"resources", label:CWSL.t("Resources"), icon:"RE", desc:CWSL.t("Medewerkers, materieel, gereedschap en beschikbaarheid.") },
@@ -85,7 +86,7 @@ const AppsMenu = (() => {
       card.setAttribute("aria-label", CWSL.text`${it.label} openen`);
       card.dataset.appId = it.id;
       const current = Router.getActiveApp();
-      const active = current === it.id || (it.id === "capaciteit" && current === "capaciteit-dagplanning") || (it.id === "afdelingsplanning" && current.startsWith("afdelingsplanning-"));
+      const active = current === it.id || (it.id === "afdelingsplanning" && current.startsWith("afdelingsplanning-"));
       card.classList.toggle("active", active);
       if(active) card.setAttribute("aria-current", "page");
 
@@ -123,7 +124,7 @@ const AppsMenu = (() => {
     const query=(document.getElementById("appsSearch")?.value || "").toLowerCase();
     const groups=[
       ["Dagelijks werk",["dashboard","projecten","projectoverzicht","mijnwerk"]],
-      ["Planning",["gantt","capaciteit","afdelingsplanning","werkvoorraad","planbord","projectplanning","transport"]],
+      ["Planning",["gantt","capaciteit","capaciteit-dagplanning","afdelingsplanning","werkvoorraad","planbord","projectplanning","transport"]],
       ["Organisatie & beheer",["resources","conflicten","rollenrechten","rapporten","importexport","instellingen","audit","preflight"]]
     ];
     const all=[...items,...utilityItems];
