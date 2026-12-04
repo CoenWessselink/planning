@@ -1,5 +1,6 @@
 import {assertSameOrigin, errorResponse, httpError, json, optionsResponse} from '../_shared.js';
 import {cleanString, normalizeEmail, readJsonBody} from '../_validation.js';
+import {inboxNotificationStatement, scheduleInboxNotification} from '../_inbox.js';
 import {assertDemoConfigured, demoDigest, demoRequestDigest, DEMO_GRANT_SECONDS, DEMO_SESSION_SECONDS, isDemoRequestId, signDemoGrant} from '../../../demo/functions/_demo_core.js';
 
 const PRIVACY_VERSION = 'cws-privacy-2026-12-03-v1';
@@ -9,7 +10,7 @@ function unavailable() {
 async function findRequest(db, requestKey) {
   return db.prepare('SELECT r.* FROM cws_demo_requests r JOIN cws_enquiries e ON e.id=r.enquiry_id WHERE r.request_key=?').bind(requestKey).first();
 }
-async function responseFor(row, payloadHash, db, env, now, status = 200) {
+async function responseFor(row, payloadHash, db, env, now, status = 200, context = null) {
   if (row.payload_hash !== payloadHash) throw httpError('Deze aanvraag is al voor andere gegevens gebruikt. Verstuur een nieuwe demoaanvraag.', 409, 'DEMO_REQUEST_CONFLICT');
   if (row.created_at + DEMO_SESSION_SECONDS <= now) throw httpError('Deze demoaanvraag is verlopen. Verstuur een nieuwe aanvraag.', 409, 'DEMO_REQUEST_EXPIRED');
   if (row.grant_expires_at <= now) {
@@ -22,6 +23,7 @@ async function responseFor(row, payloadHash, db, env, now, status = 200) {
   }
   const grant = await signDemoGrant({id: row.enquiry_id, jti: row.grant_jti, issuedAt: row.grant_issued_at, expiresAt: row.grant_expires_at}, env);
   const {audience} = assertDemoConfigured(env);
+  if (context) await scheduleInboxNotification(context,db,`demo:${row.enquiry_id}`);
   return json({ok: true, id: row.enquiry_id, handoffUrl: audience + '/start/#' + grant}, status, {'Referrer-Policy': 'no-referrer'});
 }
 export async function onRequestPost(context) {
@@ -45,7 +47,7 @@ export async function onRequestPost(context) {
     const payloadHash = await demoRequestDigest(JSON.stringify({name, company, email, message, acceptPrivacy: true, privacyVersion: PRIVACY_VERSION}), context.env);
     const now = Math.floor(Date.now() / 1000);
     const existing = await findRequest(db, requestKey);
-    if (existing) return await responseFor(existing, payloadHash, db, context.env, now);
+    if (existing) return await responseFor(existing, payloadHash, db, context.env, now, 200, context);
     const ip = context.request.headers.get('CF-Connecting-IP') || 'local';
     const bucket = await demoDigest('demo:' + Math.floor(now / 3600) + ':' + ip);
     const rate = await db.prepare(`INSERT INTO cws_enquiry_rate(bucket,count,expires_at) VALUES(?,1,?)
@@ -57,6 +59,7 @@ export async function onRequestPost(context) {
       await db.batch([
         db.prepare('INSERT INTO cws_enquiries(id,name,company,email,interest,message) VALUES(?,?,?,?,?,?)')
           .bind(id, name, company, email, 'demo', message || 'Demo aangevraagd. De bezoeker kiest hierna een voorbeeldomgeving.'),
+        inboxNotificationStatement(db,context.env||{},'demo',id),
         db.prepare('INSERT INTO cws_demo_requests(request_key,enquiry_id,payload_hash,grant_jti,grant_issued_at,grant_expires_at,privacy_version,created_at) VALUES(?,?,?,?,?,?,?,?)')
           .bind(requestKey, id, payloadHash, jti, now, now + DEMO_GRANT_SECONDS, PRIVACY_VERSION, now),
         db.prepare('DELETE FROM cws_enquiry_rate WHERE expires_at<?').bind(now),
@@ -64,12 +67,12 @@ export async function onRequestPost(context) {
     } catch {
       // The transaction rolls back its enquiry on an idempotency race or failure.
       const raced = await findRequest(db, requestKey);
-      if (raced) return await responseFor(raced, payloadHash, db, context.env, now);
+      if (raced) return await responseFor(raced, payloadHash, db, context.env, now, 200, context);
       throw unavailable();
     }
     const saved = await findRequest(db, requestKey);
     if (!saved) throw unavailable();
-    return await responseFor(saved, payloadHash, db, context.env, now, 201);
+    return await responseFor(saved, payloadHash, db, context.env, now, 201, context);
   } catch (error) {
     // Database internals and submitted personal details never become API errors.
     return errorResponse(error?.status ? error : unavailable());

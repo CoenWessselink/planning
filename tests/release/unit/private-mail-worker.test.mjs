@@ -78,15 +78,20 @@ test('Pages native invitation adapter uses only its private binding and preserve
   assert.deepEqual(await sendInvitationEmail(env,invite,company,url),{status:'sending',id:null});assert.equal(calls,2);
 });
 
-test('mail release contract excludes public access, other senders and preview/marketing bindings',async()=>{
+test('mail release contract permits only private production app/website bindings and the fixed internal inbox',async()=>{
   const filename=path.join(ROOT,'workers/mail-relay/wrangler.toml'),config=await readFile(filename,'utf8');validateMailConfig(config);
   for(const changed of [config.replace('workers_dev = false','workers_dev = true'),config.replace('preview_urls = false','preview_urls = true'),
     config.replace('noreply@cws-planning.com','other@example.test'),config+'\nroutes = ["*/*"]\n',config+'\n[vars]\nAPI_TOKEN = "fixture"\n']) assert.throws(()=>validateMailConfig(changed));
-  const appText=await readFile(path.join(ROOT,'wrangler.toml'),'utf8'),app=parseReleaseToml(appText);validateConfig(appText,'app');
-  assert.deepEqual(app.arrays.services,[{binding:'CWS_MAILER',service:'cws-planning-mail'}]);
-  assert.deepEqual(app.sections['env.preview'],{services:[]});assert.equal(app.sections['env.preview.vars'].CWS_MAIL_PROVIDER,'none');
-  for(const altered of [appText.replace('services = []','services = ["cws-planning-mail"]'),appText.replace('CWS_MAIL_PROVIDER = "none"','CWS_MAIL_PROVIDER = "cloudflare-worker"')]) assert.throws(()=>validateConfig(altered,'app'));
-  for(const filename of ['wrangler.website.toml','wrangler.demo.toml']) assert.doesNotMatch(await readFile(path.join(ROOT,filename),'utf8'),/CWS_MAILER|cloudflare-worker/);
+  for(const [target,filename] of [['app','wrangler.toml'],['website','wrangler.website.toml']]){
+    const text=await readFile(path.join(ROOT,filename),'utf8'),parsed=parseReleaseToml(text);validateConfig(text,target);
+    assert.deepEqual(parsed.arrays.services,[{binding:'CWS_MAILER',service:'cws-planning-mail'}]);
+    assert.deepEqual(parsed.sections['env.preview'],{services:[]});assert.equal(parsed.sections['env.preview.vars'].CWS_MAIL_PROVIDER,'none');
+    assert.equal(parsed.sections.vars.CWS_INBOX_EMAIL,'info@cws-planning.nl');
+    for(const altered of [text.replace('services = []','services = ["cws-planning-mail"]'),
+      text.replace('CWS_MAIL_PROVIDER = "none"','CWS_MAIL_PROVIDER = "cloudflare-worker"'),
+      text.replace('info@cws-planning.nl','other@example.test'),text.replace('service = "cws-planning-mail"','service = "other-mail"')]) assert.throws(()=>validateConfig(altered,target));
+  }
+  assert.doesNotMatch(await readFile(path.join(ROOT,'wrangler.demo.toml'),'utf8'),/CWS_MAILER|cloudflare-worker|CWS_INBOX_EMAIL/);
   const snapshot=await sourceSnapshot();
   for(const name of ['index.mjs','wrangler.toml','README.md']) assert.equal(snapshot.files['workers/mail-relay/'+name],createHash('sha256').update(await readFile(path.join(ROOT,'workers/mail-relay',name))).digest('hex'));
   await assert.rejects(deployMailRelay({environment:'preview'}),/uitsluitend voor productie/);

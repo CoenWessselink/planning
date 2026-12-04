@@ -90,7 +90,17 @@ export async function startDemoGatewayHarness(){
     const snapshotMain=()=>{
       const mutable=new Set(['cws_enquiries','cws_demo_requests','cws_enquiry_rate']);
       const tables=mainDb.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row=>row.name).filter(name=>!mutable.has(name));
-      const rows=Object.fromEntries(tables.map(name=>[name,mainDb.sqlite.prepare('SELECT * FROM "'+name.replaceAll('"','""')+'" ORDER BY rowid').all()]));
+      const rows=Object.fromEntries(tables.map(name=>{
+        let records=mainDb.sqlite.prepare('SELECT * FROM "'+name.replaceAll('"','""')+'" ORDER BY rowid').all();
+        if(name==='cws_inbox_notifications'){
+          // A real website demo request also stores its unsent internal receipt.
+          // Keep unrelated notifications and every claim/send visible to this guard.
+          const request=mainDb.sqlite.prepare("SELECT 1 FROM cws_demo_requests d JOIN cws_enquiries e ON e.id=d.enquiry_id WHERE d.enquiry_id=? AND e.interest='demo'");
+          records=records.filter(row=>!(row.source_kind==='demo'&&row.id==='demo:'+row.source_id&&row.recipient==='info@cws-planning.nl'&&row.status==='pending'&&
+            row.claim_id===null&&row.message_id===null&&row.attempted_at===null&&row.completed_at===null&&request.get(row.source_id)));
+        }
+        return [name,records];
+      }));
       return createHash('sha256').update(JSON.stringify(rows)).digest('hex');
     };
     const mainBefore=snapshotMain();
@@ -127,7 +137,7 @@ export async function startDemoGatewayHarness(){
     const [websitePort,demoPort]=await Promise.all([listen(websiteServer),listen(demoServer)]);
     // Separate hosts model a real host-only demo cookie, even on loopback.
     publicOrigin='http://localhost:'+websitePort;demoOrigin='http://127.0.0.1:'+demoPort;
-    environment={CWS_PUBLIC_URL:publicOrigin,CWS_DEMO_URL:demoOrigin,CWS_DEMO_SIGNING_SECRET:'local-only-'+crypto.randomUUID()+crypto.randomUUID()};
+    environment={CWS_MAIL_PROVIDER:'none',CWS_PUBLIC_URL:publicOrigin,CWS_DEMO_URL:demoOrigin,CWS_DEMO_SIGNING_SECRET:'local-only-'+crypto.randomUUID()+crypto.randomUUID()};
     const buildRoot=path.join(directory,'website-build');
     await Promise.all([
       mkdir(path.join(buildRoot,'scripts'),{recursive:true}),

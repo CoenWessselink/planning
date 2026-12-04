@@ -1,6 +1,7 @@
 import {assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit} from './_shared.js';
 import {readJsonBody,cleanString,normalizeEmail} from './_validation.js';
 import {identityContext,requireCompanyContext,scopedDatabase} from './_tenancy.js';
+import {inboxNotificationStatement,scheduleInboxNotification} from './_inbox.js';
 
 export const SUPPORT_STATUSES=['open','in_progress','waiting','resolved'];
 const view=r=>({id:r.id,companyId:r.company_id,companyName:r.company_name,subject:r.subject,description:r.description,status:r.status,priority:r.priority,assigneeEmail:r.assignee_email,createdBy:r.created_by,createdAt:r.created_at,updatedAt:r.updated_at});
@@ -34,8 +35,12 @@ export async function onRequestPost(context){
     if(body.priority!==undefined&&!['low','normal','high'].includes(body.priority))throw httpError('Ongeldige prioriteit.',400,'SUPPORT_PRIORITY_INVALID');
     const priority=body.priority||'normal';
     const id=crypto.randomUUID();
-    await a.db.prepare('INSERT INTO cws_support_tickets(id,company_id,subject,description,priority,created_by) VALUES(?,?,?,?,?,?)').bind(id,companyId,subject,description,priority,a.identity.email).run();
+    await a.db.batch([
+      a.db.prepare('INSERT INTO cws_support_tickets(id,company_id,subject,description,priority,created_by) VALUES(?,?,?,?,?,?)').bind(id,companyId,subject,description,priority,a.identity.email),
+      inboxNotificationStatement(a.db,context.env||{},'support',id)
+    ]);
     await writeAudit(scopedDatabase(a.db,companyId),a.identity.email,'support_ticket_created',{subject,priority},'support_ticket',id);
+    await scheduleInboxNotification(context,a.db,`support:${id}`);
     return json({ok:true,ticket:view(await a.db.prepare('SELECT * FROM cws_support_tickets WHERE id=?').bind(id).first())},201);
   }catch(e){return errorResponse(e);}
 }
@@ -56,9 +61,12 @@ export async function onRequestPatch(context){
     // A customer's reply must not restore a status or owner read before a
     // support operator concurrently changed it.
     statements.push(a.db.prepare('UPDATE cws_support_tickets SET '+setters.join(',')+' WHERE id=?').bind(...values,row.id));
-    if(note)statements.push(a.db.prepare('INSERT INTO cws_support_notes(id,ticket_id,body,internal,created_by) VALUES(?,?,?,?,?)').bind(crypto.randomUUID(),row.id,note,a.isPlatformAdmin&&body.internal!==false?1:0,a.identity.email));
+    const noteId=note?crypto.randomUUID():null;
+    if(note)statements.push(a.db.prepare('INSERT INTO cws_support_notes(id,ticket_id,body,internal,created_by) VALUES(?,?,?,?,?)').bind(noteId,row.id,note,a.isPlatformAdmin&&body.internal!==false?1:0,a.identity.email));
+    if(note&&!a.isPlatformAdmin)statements.push(inboxNotificationStatement(a.db,context.env||{},'support_reply',noteId));
     await a.db.batch(statements);
     await writeAudit(scopedDatabase(a.db,row.company_id),a.identity.email,'support_ticket_updated',{oldStatus:row.status,newStatus:status,assigneeEmail:assignee,noteAdded:Boolean(note),internal:a.isPlatformAdmin&&body.internal!==false},'support_ticket',row.id);
+    if(note&&!a.isPlatformAdmin)await scheduleInboxNotification(context,a.db,`support_reply:${noteId}`);
     return json({ok:true});
   }catch(e){return errorResponse(e);}
 }
