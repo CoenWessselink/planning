@@ -9310,6 +9310,103 @@
   "Omlaag": {
     "en": "Move down",
     "de": "Nach unten"
+  },
+  "+ Werknemer": {
+    "en": "+ Employee",
+    "de": "+ Mitarbeiter"
+  },
+  "Werknemers per afdeling": {
+    "en": "Employees by department",
+    "de": "Mitarbeiter nach Abteilung"
+  },
+  "Niet-actieve afdelingen": {
+    "en": "Inactive departments",
+    "de": "Inaktive Abteilungen"
+  },
+  "E-mail (optioneel)": {
+    "en": "Email (optional)",
+    "de": "E-Mail (optional)"
+  },
+  "Uren per werkdag": {
+    "en": "Hours per working day",
+    "de": "Stunden pro Arbeitstag"
+  },
+  "{0} (uren)": {
+    "en": "{0} (hours)",
+    "de": "{0} (Stunden)"
+  },
+  "Totaal per week": {
+    "en": "Total per week",
+    "de": "Summe pro Woche"
+  },
+  "{0} uur": {
+    "en": "{0} hours",
+    "de": "{0} Stunden"
+  },
+  "Deze afdeling is niet meer actief. Kies een andere afdeling.": {
+    "en": "This department is no longer active. Choose another department.",
+    "de": "Diese Abteilung ist nicht mehr aktiv. Wählen Sie eine andere Abteilung."
+  },
+  "Vul per dag een aantal uren tussen 0 en 24 in.": {
+    "en": "Enter between 0 and 24 hours for each day.",
+    "de": "Geben Sie für jeden Tag zwischen 0 und 24 Stunden ein."
+  },
+  "De werknemer staat in het overzicht, maar is nog niet gedeeld opgeslagen. Probeer opnieuw op te slaan.": {
+    "en": "The employee is in the overview, but the shared save is still pending. Try saving again.",
+    "de": "Der Mitarbeiter steht in der Übersicht, wurde aber noch nicht gemeinsam gespeichert. Versuchen Sie das Speichern erneut."
+  },
+  "Werknemer opgeslagen": {
+    "en": "Employee saved",
+    "de": "Mitarbeiter gespeichert"
+  },
+  "Werknemer toevoegen": {
+    "en": "Add employee",
+    "de": "Mitarbeiter hinzufügen"
+  },
+  "Vul de gegevens in en sla de werknemer op.": {
+    "en": "Enter the details and save the employee.",
+    "de": "Geben Sie die Daten ein und speichern Sie den Mitarbeiter."
+  },
+  "Het bedrijfslogo kon niet worden geladen. Probeer opnieuw.": {
+    "en": "The company logo could not be loaded. Please try again.",
+    "de": "Das Firmenlogo konnte nicht geladen werden. Versuchen Sie es erneut."
+  },
+  "Kies een PNG, JPG of WebP van maximaal 2 MB.": {
+    "en": "Choose a PNG, JPG or WebP file up to 2 MB.",
+    "de": "Wählen Sie eine PNG-, JPG- oder WebP-Datei bis 2 MB."
+  },
+  "Het bedrijfslogo is gewijzigd. Open de afdruk opnieuw.": {
+    "en": "The company logo has changed. Open the print preview again.",
+    "de": "Das Firmenlogo wurde geändert. Öffnen Sie die Druckvorschau erneut."
+  },
+  "Bedrijfslogo opslaan is niet gelukt. Probeer opnieuw.": {
+    "en": "The company logo could not be saved. Please try again.",
+    "de": "Das Firmenlogo konnte nicht gespeichert werden. Versuchen Sie es erneut."
+  },
+  "Logo laden…": {
+    "en": "Loading logo…",
+    "de": "Logo wird geladen…"
+  },
+  "Dit bedrijfslogo verschijnt op de planning en de rapporten.": {
+    "en": "This company logo appears on the schedule and reports.",
+    "de": "Dieses Firmenlogo erscheint auf der Planung und den Berichten."
+  },
+  "De afbeelding kon niet worden geopend. Kies een geldig PNG-, JPG- of WebP-bestand.": {
+    "en": "The image could not be opened. Choose a valid PNG, JPG or WebP file.",
+    "de": "Das Bild konnte nicht geöffnet werden. Wählen Sie eine gültige PNG-, JPG- oder WebP-Datei."
+  },
+  "Kies een PNG, JPG of WebP van maximaal 3 MB.": {
+    "en": "Choose a PNG, JPG or WebP file up to 3 MB.",
+    "de": "Wählen Sie eine PNG-, JPG- oder WebP-Datei bis 3 MB."
+  },
+  "Het logo is nog niet volledig gesynchroniseerd. Controleer de opslagmelding.": {
+    "en": "The logo is not fully synchronized yet. Check the save status.",
+    "de": "Das Logo ist noch nicht vollständig synchronisiert. Prüfen Sie den Speicherstatus."
+  },
+  "PNG, JPG of WebP. Maximaal 3 MB bronbestand; het logo wordt automatisch passend verkleind en op de rapporten opgenomen.": {
+    "en": "PNG, JPG or WebP. Source file up to 3 MB; the logo is automatically resized to fit and included in reports.",
+    "de": "PNG, JPG oder WebP. Quelldatei bis 3 MB; das Logo wird automatisch passend verkleinert und in Berichte aufgenommen."
   }
+
 });
 })();

@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
+import {withLocalCompanyLogo} from '../helpers/company-logo-fixture.mjs';
 
 const origin=process.env.CWS_TEST_BASE_URL||'http://127.0.0.1:8788';
 const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:origin};
@@ -55,7 +56,13 @@ test('all thirty settings destinations and the item dialog open without changing
 for(const [id,key,field,pdfPage]of tables)test(`settings ${id}: create, edit, CSV, reload and delete preserve other records`,async({page,request})=>{
   page.on('dialog',dialog=>dialog.accept());let {dialog}=await table(page,id);
   const before=await state(request),existing=before.state.settings.tables[key]||[];
-  await dialog.getByRole('button',{name:'Nieuw',exact:true}).click();
+  if(id==='werknemers'){
+    await dialog.getByRole('button',{name:'+ Werknemer',exact:true}).click();
+    const form=page.frameLocator('#appFrame').locator('.employee-create-dialog');
+    await form.getByLabel('Naam',{exact:true}).fill('QA werknemers');
+    await form.getByRole('button',{name:'Opslaan',exact:true}).click();
+    await expect(form).toHaveCount(0);
+  }else await dialog.getByRole('button',{name:'Nieuw',exact:true}).click();
   let row=dialog.locator('tbody tr').last();
   if(id==='statussen'){await row.locator('td[data-key="scope"]').fill('taak');await row.locator('td[data-key="scope"]').press('Tab');row=dialog.locator('tbody tr').last();}
   const value=id==='kalender'?'2026-12-24':`QA ${id}`;
@@ -160,9 +167,11 @@ test('template name, phases, tasks and predecessor picker persist while another 
   frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();await frame.locator('#tplList .pitem').filter({hasText:'QA template'}).click();await frame.locator('#tplDelete').click();await persist(page);expect((await state(request)).state.templates.taskSets.some(item=>item.id===created.id)).toBe(false);
 });
 
-test('company logo upload, reload and removal preserve the company record',async({page,request})=>{
-  let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="logo"]').click();const before=(await state(request)).state.company.name;
-  await frame.locator('#logoInput').setInputFiles({name:'qa-logo.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6zQAAAABJRU5ErkJggg==','base64')});
-  await expect.poll(()=>page.evaluate(()=>CWS.getState().company.logo?.name)).toBe('qa-logo.png');await persist(page);
-  frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="logo"]').click();await expect(frame.locator('#logoPreview img')).toBeVisible();await screenshot(page,'p61-logo-uploaded');await frame.locator('#logoDelete').click();await persist(page);const saved=(await state(request)).state;expect(saved.company.logo).toBeNull();expect(saved.company.name).toBe(before);
+test('company logo upload, reload and removal preserve the company record',async({page,request,baseURL})=>{
+  await withLocalCompanyLogo(baseURL,'internal',async()=>{
+    let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="logo"]').click();const before=(await state(request)).state.company.name;
+    await frame.locator('#logoInput').setInputFiles({name:'qa-logo.png',mimeType:'image/png',buffer:await fs.readFile(new URL('../../../assets/tasche-logo.png',import.meta.url))});
+    await expect.poll(()=>page.evaluate(()=>CWS.getState().company.logo?.name)).toBe('qa-logo.png');await persist(page);
+    frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="logo"]').click();await expect(frame.locator('#logoPreview img')).toBeVisible();await screenshot(page,'p61-logo-uploaded');await frame.locator('#logoDelete').click();await expect.poll(()=>page.evaluate(()=>CWS.getState().company.logo)).toBeNull();await expect(frame.locator('#logoDelete')).toBeEnabled();await persist(page);const saved=(await state(request)).state;expect(saved.company.logo).toBeNull();expect(saved.company.name).toBe(before);
+  });
 });

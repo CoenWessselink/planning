@@ -68,10 +68,14 @@ const UI = (() => {
 
   const companyPrintInfo = () => {
     const root = window.parent?.CWS || window.CWS || {};
+    const owner = window.CWSCompany || window.parent?.CWSCompany;
     const st = root.getState?.() || {};
-    const companyName = root.getCompanyName?.() || (Array.isArray(st.settings?.tables?.company) && st.settings.tables.company[0]?.name) || st.company?.name || "CWS Planning";
-    const logo = root.getCompanyLogo?.() || "";
-    return { companyName, logo };
+    const companyName = owner?.companyName?.() || root.getCompanyName?.() || (Array.isArray(st.settings?.tables?.company) && st.settings.tables.company[0]?.name) || st.company?.name || "CWS Planning";
+    const candidate = typeof owner?.logoUrl === "function" ? owner.logoUrl() : root.getCompanyLogo?.();
+    const logo = typeof candidate === "string" && candidate.length <= 4 * Math.ceil(2 * 1024 * 1024 / 3) + 64 && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(candidate) ? candidate : "";
+    const companyId = owner?.get?.()?.companyId;
+    const resolveLogo = companyId && typeof owner?.resolveLogoDataUrl === "function" ? () => owner.resolveLogoDataUrl(companyId) : null;
+    return { companyName, logo, resolveLogo };
   };
 
   let printWorkflowLoading;
@@ -92,8 +96,8 @@ const UI = (() => {
   };
 
   const printA3 = (title, subtitle, html, options = {}) => {
-    const { companyName, logo } = companyPrintInfo();
-    const logoHtml = logo ? `<img class="print-logo" src="${escapeHtml(logo)}" alt="Bedrijfslogo">` : CWSL.html`<div class="print-logo-placeholder">${escapeHtml(companyName).slice(0,2).toUpperCase()}</div>`;
+    const branding = companyPrintInfo(), companyName = branding.companyName;
+    let logo = branding.logo, logoLoading;
     const extraCss = options.extraCss || "";
     const printDate = new Date().toLocaleString(CWSL.locale());
     const defaultPaper = String(options.paper || "A3 landscape").split(" ");
@@ -102,6 +106,7 @@ const UI = (() => {
       return typeof value === "string" ? {html:value} : {html, ...(value || {})};
     };
     const buildDocument = (chosen, content=contentFor(chosen)) => {
+      const logoHtml = logo ? `<img class="print-logo" src="${escapeHtml(logo)}" alt="Bedrijfslogo">` : CWSL.html`<div class="print-logo-placeholder">${escapeHtml(companyName).slice(0,2).toUpperCase()}</div>`;
       const contentTitle=String(content.title ?? title),contentSubtitle=String(content.subtitle ?? subtitle ?? "");
       const paper = `${chosen.paper} ${chosen.orientation}`;
       const pageSize=({"A0 landscape":"1189mm 841mm","A0 portrait":"841mm 1189mm","A1 landscape":"841mm 594mm","A1 portrait":"594mm 841mm","A2 landscape":"594mm 420mm","A2 portrait":"420mm 594mm"})[paper]||paper;
@@ -152,7 +157,12 @@ const UI = (() => {
         {key:"orientation",label:CWSL.t("Richting"),options:[{value:"landscape",label:CWSL.t("Liggend")},{value:"portrait",label:CWSL.t("Staand")}]},
         ...(options.fields || [])
       ],
-      render:chosen=>{const content=contentFor(chosen),html=buildDocument(chosen,content);return options.renderContent?{html,summary:content.summary,description:content.description}:html;}
+      render:chosen=>{
+        const render=()=>{const content=contentFor(chosen),html=buildDocument(chosen,content);return options.renderContent?{html,summary:content.summary,description:content.description}:html;};
+        if(!branding.resolveLogo)return render();
+        logoLoading ||= branding.resolveLogo().catch(error=>{logoLoading=null;throw error;});
+        return logoLoading.then(value=>{logo=value;return render();});
+      }
     }).catch(error=>toast(error.message));
   };
 
@@ -263,6 +273,9 @@ const UI = (() => {
 
     let closed = false;
     const onKey = (e) => {
+      // Only the top dialog owns keyboard focus/Escape. Creating a record
+      // inside a table must not close or trap focus in the underlying table.
+      if (e.defaultPrevented || [...document.querySelectorAll('.cws-modal-overlay')].at(-1) !== overlay) return;
       if (e.key === 'Escape') api.close();
       if (e.key !== 'Tab') return;
       const focusable = Array.from(modal.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])'))
@@ -668,19 +681,22 @@ const UI = (() => {
     if(!select||select.dataset.colorEnhanced==="true")return select?.__colorPicker;
     select.dataset.colorEnhanced="true";
     const wrapper=document.createElement("span"),trigger=document.createElement("button");
-    wrapper.className="cws-color-picker";Object.assign(wrapper.style,{display:"inline-flex",position:"relative",minWidth:"150px",width:"100%"});
+    wrapper.className="cws-color-picker";Object.assign(wrapper.style,{display:"inline-flex",position:"relative",minWidth:"0",maxWidth:"100%",width:"100%",boxSizing:"border-box"});
     select.parentNode.insertBefore(wrapper,select);wrapper.append(select,trigger);
     Object.assign(select.style,{position:"absolute",width:"1px",height:"1px",opacity:"0",pointerEvents:"none"});select.tabIndex=-1;select.setAttribute("aria-hidden","true");
     trigger.type="button";trigger.className="btn cws-color-trigger";trigger.setAttribute("aria-haspopup","listbox");trigger.setAttribute("aria-expanded","false");
     const label=select.getAttribute("aria-label")||CWSL.t("Kleur kiezen");trigger.setAttribute("aria-label",label);
-    Object.assign(trigger.style,{width:"100%",display:"flex",alignItems:"center",gap:"8px",minHeight:"32px",padding:"5px 8px",textAlign:"left",background:"#fff"});
+    Object.assign(trigger.style,{width:"100%",minWidth:"0",maxWidth:"100%",boxSizing:"border-box",overflow:"hidden",display:"flex",alignItems:"center",gap:"8px",minHeight:"32px",padding:"5px 8px",textAlign:"left",background:"#fff"});
     let menu=null;
     const entryFor=(value,text)=>{
       const known=palette.find(item=>String(item.value)===value)||palette.find(item=>String(item.color).toLowerCase()===value.toLowerCase());
       return known?{...known,value}:{value,label:text||CWSL.text`Eigen kleur (${value})`,color:/^#[0-9a-f]{3,8}$/i.test(value)?value:"#64748b"};
     };
     function content(button,entry){
-      button.replaceChildren();const swatch=document.createElement("span"),name=document.createElement("span");swatch.className="cws-color-swatch";swatch.setAttribute("aria-hidden","true");Object.assign(swatch.style,{display:"inline-block",width:"22px",height:"18px",flex:"0 0 22px",border:"1px solid rgba(15,23,42,.25)",borderRadius:"4px",backgroundColor:entry.color});name.textContent=entry.label;button.append(swatch,name);
+      button.replaceChildren();const swatch=document.createElement("span"),name=document.createElement("span");swatch.className="cws-color-swatch";swatch.setAttribute("aria-hidden","true");Object.assign(swatch.style,{display:"inline-block",width:"22px",height:"18px",flex:"0 0 22px",border:"1px solid rgba(15,23,42,.25)",borderRadius:"4px",backgroundColor:entry.color});
+      name.className="cws-color-label";name.textContent=entry.label;
+      Object.assign(name.style,{minWidth:"0",flex:"1 1 auto",...(button===trigger?{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}:{whiteSpace:"normal",overflowWrap:"anywhere"})});
+      button.title=entry.label;button.append(swatch,name);
     }
     function refresh(){const option=select.options[select.selectedIndex];content(trigger,entryFor(select.value,option?.textContent));trigger.disabled=select.disabled;}
     const outside=event=>{if(!wrapper.contains(event.target)&&!menu?.contains(event.target))close(false);};
@@ -723,6 +739,12 @@ const UI = (() => {
     // Optional authoritative writer, used by Settings for department management.
     // Receives the row mutator and returns { ok, errors? } synchronously.
     onWriteRows = null,
+    // Optional form-based creation and department tabs; table editing stays
+    // on the same authoritative row writer as the existing inline controls.
+    onCreate = null,
+    createLabel = CWSL.t('Nieuw'),
+    filters = null,
+    canEdit = () => true,
   } = {}) => {
     const getAtPath = (obj, path) => {
       const parts = (path||'').split('.').filter(Boolean);
@@ -759,7 +781,7 @@ const UI = (() => {
 
     const wrap = document.createElement('div');
     wrap.style.display = 'grid';
-    wrap.style.gridTemplateRows = 'auto auto 1fr auto';
+    wrap.style.gridTemplateRows = filters ? 'auto auto auto 1fr auto' : 'auto auto 1fr auto';
     wrap.style.gap = '10px';
     wrap.style.minHeight = '520px';
 
@@ -779,10 +801,19 @@ const UI = (() => {
       <input class="input" data-el="q" placeholder="Zoeken…" style="min-width:240px;"/>
       <button class="btn" data-act="clear">Leeg</button>
       <button class="btn" data-act="cols">Kolommen</button>
-      <button class="btn" data-act="add">Nieuw</button>
+      <button class="${onCreate ? 'btn primary' : 'btn'}" data-act="add">${escapeHtml(createLabel)}</button>
       <button class="btn" data-act="export">Export CSV</button>
       ${extraBtnHtml}
     `;
+
+    const editable = () => typeof canEdit === 'function' ? canEdit() !== false : canEdit !== false;
+    let activeFilter = String(filters?.initialId ?? 'all');
+    const tabs = filters ? document.createElement('div') : null;
+    if (tabs) {
+      tabs.className = 'cws-table-filter-tabs';
+      tabs.setAttribute('role', 'tablist');
+      tabs.setAttribute('aria-label', filters.label || CWSL.t('Afdelingen'));
+    }
 
     const tableWrap = document.createElement('div');
     tableWrap.className = 'table-wrap';
@@ -796,6 +827,7 @@ const UI = (() => {
     footer.className = 'footerbar';
     footer.innerHTML = CWSL.html`<div class="smallmuted" data-el="count">0 items</div><div class="smallmuted">${escapeHtml(subtitle||'')}</div>`;
 
+    if (tabs) wrap.appendChild(tabs);
     wrap.appendChild(top);
     wrap.appendChild(tableWrap);
     wrap.appendChild(footer);
@@ -838,6 +870,7 @@ const UI = (() => {
     };
     const writeRows = (fn) => {
       try{
+        if (!editable()) return false;
         reconcileKeys(readRows());
         let changedKeys = null;
         const mutateRows = arr => {
@@ -886,6 +919,11 @@ const UI = (() => {
     };
 
     const visibleCols = () => cols.filter(c => c.visible !== false);
+    const matchesView = (row, state) => {
+      if (filters?.match && !filters.match(row, activeFilter, state)) return false;
+      const query = (els.q.value || '').toLocaleLowerCase(CWSL.locale()).trim();
+      return !query || JSON.stringify(row || {}).toLocaleLowerCase(CWSL.locale()).includes(query);
+    };
     const exportRows = selectedKeys => {
       const all = readRows();
       // Another view may have changed/reordered the backing array while this
@@ -897,10 +935,12 @@ const UI = (() => {
       const state = CWS.getState();
       return [vcols.map(c => c.label || c.key), ...all.flatMap((row, index) => {
         if (chosen && !chosen.has(rowKeys[index])) return [];
+        if (filters && !chosen && !matchesView(row, state)) return [];
         return [vcols.map(c => typeof c.valueGetter === 'function' ? c.valueGetter(row, { rowIndex:index, rows:all, state }) : (row?.[c.key] ?? ''))];
       })];
     };
     const deleteRow = key => {
+      if (!editable()) return;
       const rows = readRows();
       reconcileKeys(rows);
       const index = rowKeys.indexOf(key);
@@ -942,9 +982,36 @@ const UI = (() => {
     };
 
     const render = () => {
-      const q = (els.q.value||'').toLowerCase().trim();
       const rows = readRows();
+      const state = CWS.getState();
       reconcileKeys(rows);
+      if (tabs) {
+        const items = filters.getItems?.(rows, state) || [];
+        if (!items.some(item => String(item.id) === activeFilter)) activeFilter = String(items[0]?.id || 'all');
+        tabs.replaceChildren();
+        for (const item of items) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.setAttribute('role', 'tab');
+          button.dataset.tableFilter = String(item.id);
+          button.setAttribute('aria-selected', String(String(item.id) === activeFilter));
+          button.tabIndex = String(item.id) === activeFilter ? 0 : -1;
+          const name = document.createElement('span'), count = document.createElement('span');
+          name.textContent = item.label;
+          count.className = 'cws-table-filter-count';
+          count.textContent = String(item.count ?? rows.filter(row => filters.match(row, String(item.id), state)).length);
+          button.append(name, count);
+          button.onclick = () => {
+            activeFilter = String(item.id);
+            selection?.clear();
+            filters.onChange?.(activeFilter);
+            render();
+            [...tabs.children].find(tab => tab.dataset.tableFilter === activeFilter)?.focus({preventScroll:true});
+          };
+          tabs.append(button);
+        }
+      }
+      top.querySelector('[data-act="add"]').disabled = !editable();
       const vcols = visibleCols();
       els.headRow.innerHTML = '';
       vcols.forEach(c => {
@@ -965,8 +1032,7 @@ const UI = (() => {
       els.body.innerHTML = '';
       let shown = 0;
       rows.forEach((r, idx) => {
-        const txt = JSON.stringify(r||{}).toLowerCase();
-        if(q && !txt.includes(q)) return;
+        if (!matchesView(r, state)) return;
         shown++;
         const tr = document.createElement('tr');
         tr.dataset.idx = String(idx);
@@ -974,7 +1040,7 @@ const UI = (() => {
         tr.dataset.cwsRowLabel = String(r?.name || r?.projectId || r?.code || r?.id || `rij ${idx + 1}`);
         vcols.forEach(c => {
           const td = document.createElement('td');
-          const ro = !!(c.readonly || c.readOnly);
+          const ro = !!(c.readonly || c.readOnly) || !editable();
           const isColor = !ro && (c.type === 'color' || String(c.key).toLowerCase() === 'color');
           const isDepartment = !ro && (c.type === 'department' || ['dept','department','afdeling'].includes(String(c.key).toLowerCase()));
           td.contentEditable = (ro || isColor || isDepartment) ? 'false' : 'true';
@@ -1043,6 +1109,7 @@ const UI = (() => {
           Object.assign(tdA.style, { position:'sticky', right:'0', background:'var(--panel, #fff)', zIndex:'1', whiteSpace:'nowrap' });
         }
         tdA.innerHTML = CWSL.html`<button class="btn" data-act="del">Verwijder</button>`;
+        tdA.querySelector('[data-act=del]').disabled = !editable();
         tdA.querySelector('[data-act=del]').addEventListener('click', () => deleteRow(tr.dataset.cwsRowKey));
         tr.appendChild(tdA);
         els.body.appendChild(tr);
@@ -1057,8 +1124,25 @@ const UI = (() => {
       const act = b.dataset.act;
       if(act === 'clear'){ els.q.value=''; render(); }
       if(act === 'add'){
-        writeRows(arr => { arr.push(defaultRow()); return arr; });
-        render();
+        if (!editable()) return;
+        if (typeof onCreate === 'function') {
+          onCreate({
+            filterValue:activeFilter,
+            addRow:row => {
+              if (!writeRows(arr => { arr.push(row); return arr; })) return false;
+              els.q.value = '';
+              if (filters?.match && !filters.match(row, activeFilter, CWS.getState())) {
+                activeFilter = 'all';
+                filters.onChange?.(activeFilter);
+              }
+              render();
+              return true;
+            }
+          });
+        } else {
+          writeRows(arr => { arr.push(defaultRow()); return arr; });
+          render();
+        }
       }
       if(act === 'export'){
         downloadCSV(`${tableKey}.csv`, exportRows());
@@ -1072,9 +1156,16 @@ const UI = (() => {
       }
     });
     els.q.addEventListener('input', render);
+    tabs?.addEventListener('keydown', event => {
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+      event.preventDefault();
+      const buttons = [...tabs.querySelectorAll('[role="tab"]')], index = buttons.indexOf(event.target);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+      buttons[next]?.click();
+    });
 
     selection = attachTableSelection({ table, getAllKeys:() => rowKeys,
-      getExportRows:exportRows, filename:`${tableKey}-selectie.csv`, onDelete:deleteRow,
+      getExportRows:exportRows, filename:`${tableKey}-selectie.csv`, onDelete:editable() ? deleteRow : null,
       onEdit:key => {
         render();
         const row = Array.from(els.body.rows).find(row => row.dataset.cwsRowKey === key);
@@ -1094,7 +1185,7 @@ const UI = (() => {
     return api;
   };
 
-  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, printA3, printTable, projectDepartmentIds, openPrintPreview, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
+  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, companyPrintInfo, printA3, printTable, projectDepartmentIds, openPrintPreview, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
 })();
 
 // Expose UI helpers globally for layer scripts

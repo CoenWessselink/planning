@@ -6,6 +6,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   let context = null;
   let initialization = null;
   let blocked = false;
+  const maxLogoBytes = 2 * 1024 * 1024;
+  const maxLogoDataUrlLength = 4 * Math.ceil(maxLogoBytes / 3) + 64;
+  let logoCache = {key:"", dataUrl:""};
   const noticeKey = "cws.company.changed.r05";
   const escape = (value) =>
     String(value ?? "").replace(
@@ -221,17 +224,84 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     );
   }
   function logoUrl() {
-    const id = context?.company?.settings?.logoFileId;
+    const settings = context?.company?.settings || {};
+    const id = settings.logoFileId;
     if (id) return `/api/files?id=${encodeURIComponent(id)}&preview=1`;
     const safe = window.CWS?.getCompanyLogo?.();
     if (
+      !Object.hasOwn(settings, "logoFileId") &&
       safe &&
       /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(safe)
     )
       return safe;
-    return context?.companyId === "internal"
+    return context?.companyId === "internal" && !Object.hasOwn(settings, "logoFileId")
       ? "/assets/tasche-logo.png"
       : "/assets/cws-mark.svg";
+  }
+  function safeLogoDataUrl(value) {
+    return typeof value === "string" && value.length <= maxLogoDataUrlLength && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value) ? value : "";
+  }
+  function assertLogoContext(expectedCompanyId) {
+    if (blocked || !context?.companyId || context.companyId !== expectedCompanyId)
+      throw new Error(CWSL.t("De bedrijfskeuze is gewijzigd. Open de afdruk opnieuw."));
+  }
+  // Resolve protected files before constructing a print document: an <img>
+  // request cannot carry the company header that pins this tab to its tenant.
+  async function resolveLogoDataUrl(expectedCompanyId = context?.companyId) {
+    assertLogoContext(expectedCompanyId);
+    const source = logoUrl(), key = expectedCompanyId + "|" + source;
+    const inline = safeLogoDataUrl(source);
+    if (inline) return inline;
+    const url = new URL(source, location.origin);
+    const privateLogo = url.origin === location.origin && url.pathname === "/api/files" && url.searchParams.get("id") && url.searchParams.get("preview") === "1";
+    const internalLogo = expectedCompanyId === "internal" && url.origin === location.origin && url.pathname === "/assets/tasche-logo.png" && !url.search;
+    if (!privateLogo && !internalLogo) return "";
+    if (logoCache.key === key) return logoCache.dataUrl;
+    const response = await scopedFetch(url.href, {cache:"no-store", credentials:"same-origin", headers:{"X-CWS-Company":expectedCompanyId}});
+    if (!response.ok) throw new Error(CWSL.t("Het bedrijfslogo kon niet worden geladen. Probeer opnieuw."));
+    const actual = response.headers.get("X-CWS-Company");
+    if (actual && actual !== expectedCompanyId) throw new Error(CWSL.t("Logo hoort bij een andere bedrijfsomgeving."));
+    const blob = await response.blob();
+    if (!/^image\/(?:png|jpeg|webp)$/.test(blob.type) || blob.size > maxLogoBytes || !blob.size)
+      throw new Error(CWSL.t("Kies een PNG, JPG of WebP van maximaal 2 MB."));
+    const dataUrl = safeLogoDataUrl(await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error(CWSL.t("Het bedrijfslogo kon niet worden geladen. Probeer opnieuw.")));
+      reader.readAsDataURL(blob);
+    }));
+    assertLogoContext(expectedCompanyId);
+    if (!dataUrl || source !== logoUrl()) throw new Error(CWSL.t("Het bedrijfslogo is gewijzigd. Open de afdruk opnieuw."));
+    logoCache = {key, dataUrl};
+    return dataUrl;
+  }
+  async function logoRequest(url, options, expectedCompanyId) {
+    assertLogoContext(expectedCompanyId);
+    const response = await scopedFetch(url, {...options, credentials:"same-origin"});
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || CWSL.t("Bedrijfslogo opslaan is niet gelukt. Probeer opnieuw."));
+    assertLogoContext(expectedCompanyId);
+    return payload;
+  }
+  async function selectLogoFile(fileId, expectedCompanyId) {
+    const payload = await logoRequest("/api/company", {method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify({settings:{logoFileId:fileId}})}, expectedCompanyId);
+    if (payload.company?.id !== expectedCompanyId) throw new Error(CWSL.t("Logo hoort bij een andere bedrijfsomgeving."));
+    context = Object.freeze({...context, company:payload.company});
+    logoCache = {key:"", dataUrl:""};
+    return payload.company;
+  }
+  async function saveLogo(file) {
+    const expectedCompanyId = context?.companyId;
+    assertLogoContext(expectedCompanyId);
+    if (!file || !/^image\/(?:png|jpeg|webp)$/.test(file.type) || !file.size || file.size > maxLogoBytes)
+      throw new Error(CWSL.t("Kies een PNG, JPG of WebP van maximaal 2 MB."));
+    const payload = await logoRequest(`/api/files?name=${encodeURIComponent(file.name || "bedrijfslogo.png")}`, {method:"POST", headers:{"Content-Type":file.type}, body:file}, expectedCompanyId);
+    if (!payload.file?.id) throw new Error(CWSL.t("Bedrijfslogo opslaan is niet gelukt. Probeer opnieuw."));
+    const company = await selectLogoFile(payload.file.id, expectedCompanyId);
+    return {file:payload.file, company};
+  }
+  async function removeLogo() {
+    return selectLogoFile("", context?.companyId);
   }
   function refreshNavigation(){
     document.querySelectorAll('[data-top-app]').forEach(node=>{
@@ -322,5 +392,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     refreshNavigation,
     companyName,
     logoUrl,
+    resolveLogoDataUrl,
+    saveLogo,
+    removeLogo,
   };
 })();

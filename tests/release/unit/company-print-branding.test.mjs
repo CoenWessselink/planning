@@ -173,3 +173,24 @@ test('capacity print aborts a pending protected-logo request after a company swi
   assert.equal(frames,0);
   assert.match(notice,/Controleer de bedrijfsomgeving/);
 });
+
+for(const file of ['gantt-r02-print.js','gantt_print_bws_a3_final.js','capacity_print_tasche_a3_v161_core.js'])test('R10 '+file+': permitted 2 MB raster is preserved and canonical clearing cannot revive an old inline logo',async()=>{
+  const h=harness(file),p=h.window.CWS_BWS_A3_PRINT||h.window.CWS_CapacityPrintTascheA3;
+  const large='data:image/png;base64,'+Buffer.alloc(2*1024*1024,65).toString('base64');
+  h.setCompany(company('co_a','A','/api/files?id=large&preview=1'));
+  h.setReply(async()=>({ok:true,status:200,headers:{get:()=> 'co_a'},blob:async()=>({type:'image/png',size:2*1024*1024,dataUrl:large})}));
+  const model=p.buildPrintModel();assert.equal(await p.resolveLogoDataUrl(model),large);
+  h.window.CWS.getCompanyLogo=()=>PNG;
+  h.setCompany({...company('co_a','A','/assets/cws-mark.svg'),company:{id:'co_a',name:'A',settings:{logoFileId:''}}});
+  const cleared=p.buildPrintModel();assert.equal(await p.resolveLogoDataUrl(cleared),'');
+  const html=p.buildPrintHtml?p.buildPrintHtml(cleared):p.renderHtml(cleared);
+  assert.ok(!html.includes(PNG));assert.ok(!html.includes(large));
+});
+
+for(const file of ['gantt-r02-print.js','gantt_print_bws_a3_final.js','capacity_print_tasche_a3_v161_core.js'])test('R10 '+file+': an explicitly removed internal logo stays removed in the print header',async()=>{
+  const h=harness(file),p=h.window.CWS_BWS_A3_PRINT||h.window.CWS_CapacityPrintTascheA3;
+  h.setCompany({...company('internal','Interne omgeving','/assets/cws-mark.svg'),company:{id:'internal',name:'Interne omgeving',settings:{logoFileId:''}}});
+  h.window.CWS.getCompanyLogo=()=>PNG;
+  const model=p.buildPrintModel();assert.equal(await p.resolveLogoDataUrl(model),'');
+  const html=p.buildPrintHtml?p.buildPrintHtml(model):p.renderHtml(model);assert.doesNotMatch(html,/<image|<img|tasche-logo\.png/);assert.equal(h.requests.length,0);
+});

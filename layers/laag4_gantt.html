@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
-<script src="/js/core/locale-catalog.js?v=20261203-language-complete2"></script>
+<script src="/js/core/locale-catalog.js?v=20261204-employees-logo"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title data-cws-i18n-node="{&quot;0&quot;:&quot;Laag 4 - Gantt Planning&quot;}">Laag 4 - Gantt Planning</title>
@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="../css/patches.css?v=20261203-language-complete2">
   <script src="../js/core/project_status_model.js?v=20261203-language-complete2"></script>
   <script src="../js/core/gantt-dependency-routing.js?v=20261203-language-complete2"></script>
-  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261203-language-complete2"></script>
+  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261204-employees-logo"></script>
   <style>
     :root{--rowH:48px;--headH:102px;--dayW:34px;--leftW:1120px;--blue:#2f6fbd;--dark:#172033;--line:#e5e7eb;--soft:#f8fafc;--text:#0f172a;--muted:#64748b;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626}
     html,body{height:100%;margin:0;background:#f5f7fb;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
@@ -1569,7 +1569,7 @@
   else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261203-language-complete2"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261203-language-complete2"></script>
+<script src="../js/core/ui.js?v=20261204-employees-logo"></script>
   <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
   (function(){
@@ -1853,14 +1853,14 @@ var CWS = window.CWS;</script>
       textMeasure.ctx=ctx;
       return ctx;
     }
-    function measurePx(value, weight){
+    function measurePx(value, weight, fontSize=11){
       const ctx=textMeasure();
-      ctx.font=`${weight||400} 11px "Open Sans", Arial, sans-serif`;
+      ctx.font=`${weight||400} ${fontSize}px "Open Sans", Arial, sans-serif`;
       return Math.ceil(ctx.measureText(String(value ?? "")).width);
     }
     function columnPadding(col){
       if(col.control==="task") return 64;       // celpadding + twisty + inspringruimte
-      if(col.id==="color") return 74;       // swatch + kleurdropdown
+      if(col.id==="color" || col.id==="department") return 74; // celpadding + knoprand/padding + kleurvlak + tussenruimte
       if(col.control==="select") return 52;     // celpadding + dropdownpijl
       if(col.control==="checkbox") return 24;
       if(col.control==="actions") return 26;
@@ -1881,7 +1881,10 @@ var CWS = window.CWS;</script>
           const content = textForCol(col,row,sc);
           const indent = col.id==="name" ? Math.max(0,UI._hierarchyIndex?.byId.get(String(row.id))?.depth??Number(row.level||0))*18 : 0;
           const weight = (col.id==="name" && row.type==="summary") ? 900 : 600;
-          width = Math.max(width, measurePx(content, weight) + columnPadding(col) + indent);
+          // Colored department controls use the 12 px button font, unlike the
+          // plain 11 px table inputs. Measure the actual visible control text.
+          const fontSize=col.id==="department"||col.id==="color"?12:11;
+          width = Math.max(width, measurePx(content, weight, fontSize) + columnPadding(col) + indent);
         });
         // Exact passend op inhoud: geen kunstmatige max-width. Alleen afronden op hele pixels.
         return Math.ceil(Math.max(col.min, width));

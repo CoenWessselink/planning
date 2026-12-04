@@ -6,7 +6,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261203-language-complete2";
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261204-employees-logo";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"].map(name=>CWSL.t(name));
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#ce2525","#00b050","#b57a28"];
@@ -71,7 +71,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   }
   function safeRasterData(candidate){
     const value=typeof candidate==="string"?candidate:candidate?.dataUrl;
-    return typeof value==="string"&&value.length<=1600000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)?value:"";
+    return typeof value==="string"&&value.length<=4*Math.ceil(2*1024*1024/3)+64&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)?value:"";
   }
   function safePrintLogo(candidate,companyId){
     const inline=safeRasterData(candidate);if(inline)return inline;
@@ -89,8 +89,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     // Never infer an internal tenant from a legacy logo, report model or missing context.
     if(!id)return {id:"",name:"Bedrijf",internal:false,logo:"",key:""};
     const api=getCws(),internal=id==="internal";
-    const name=clean(internal?(api?.getCompanyName?.()||api?.getState?.()?.company?.name||"Tasche Staalbouw"):(context?.company?.name||owner?.companyName?.()||"Bedrijf"));
-    const logo=safePrintLogo(owner?.logoUrl?.(),id)||safePrintLogo(api?.getCompanyLogo?.(),id)||(internal?new URL(LOGO_URL,window.location.origin).href:"");
+    const name=clean(context?.company?.settings?.displayName||(internal?(api?.getCompanyName?.()||api?.getState?.()?.company?.name||"Tasche Staalbouw"):(context?.company?.name||owner?.companyName?.()||"Bedrijf")));
+    const source=typeof owner?.logoUrl==="function"?owner.logoUrl():api?.getCompanyLogo?.();
+    const logo=safePrintLogo(source,id)||(internal&&!Object.hasOwn(context?.company?.settings||{},"logoFileId")?new URL(LOGO_URL,window.location.origin).href:"");
     return {id,name,internal,logo,key:id+"|"+logo};
   }
   function printBranding(data){
@@ -127,6 +128,12 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(cachedLogoKey===branding.key)return cachedLogoDataUrl;
     const inline=safeRasterData(branding.logo);
     if(inline){cachedLogoKey=branding.key;cachedLogoDataUrl=inline;return inline;}
+    const sharedOwner=companyOwner();
+    if(typeof sharedOwner?.resolveLogoDataUrl==="function"){
+      const dataUrl=safeRasterData(await sharedOwner.resolveLogoDataUrl(branding.id));
+      if(companyBranding().key!==branding.key)throw new Error(CWSL.t("Het bedrijfslogo is gewijzigd. Open de afdruk opnieuw."));
+      cachedLogoKey=branding.key;cachedLogoDataUrl=dataUrl;return dataUrl;
+    }
     try{
       const owner=companyOwner();
       const request=owner?.fetch?owner.fetch.bind(owner):fetch;
@@ -135,7 +142,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       const actual=response.headers?.get?.("X-CWS-Company");
       if(actual&&actual!==branding.id)throw new Error(CWSL.t("Logo hoort bij een andere bedrijfsomgeving."));
       const blob=await response.blob();
-      if(!/^image\/(?:png|jpeg|webp)$/.test(blob.type)||blob.size>1200000)return "";
+      if(!/^image\/(?:png|jpeg|webp)$/.test(blob.type)||blob.size>2*1024*1024)return "";
       const dataUrl=safeRasterData(await blobToDataUrl(blob));
       if(dataUrl&&companyBranding().key===branding.key){cachedLogoKey=branding.key;cachedLogoDataUrl=dataUrl;return dataUrl;}
     }catch(error){console.warn("Gantt printlogo kon niet worden ingebed",error);}

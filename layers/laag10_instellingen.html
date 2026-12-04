@@ -1,6 +1,6 @@
 <!doctype html><html lang="nl"><head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
-<script src="/js/core/locale-catalog.js?v=20261203-language-complete2"></script>
+<script src="/js/core/locale-catalog.js?v=20261204-employees-logo"></script>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2"/>
 <style>
@@ -23,6 +23,21 @@
 .r02-settings-card .r02-settings-check{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}#r02WeekendHint{text-align:left}.r02-settings-check input{width:18px!important;height:18px!important;min-height:0!important}
 .r02-settings #settingsTables{height:auto;min-height:0}.r02-settings #settingsTables>section,.r02-settings #settingsTables>.side,.r02-settings #settingsTables>.tiles{flex:none;overflow:visible}
 .r02-settings-catalog{grid-column:1/-1;min-width:0}.r02-settings-catalog h2{margin:12px 0 8px;font-size:16px}.r02-settings-catalog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:18px}.r02-settings-catalog-grid button{padding:14px;text-align:left;background:#fff;border:1px solid #dce5ec;border-radius:10px;color:#18323a;cursor:pointer}.r02-settings-catalog-grid strong{display:block;font-size:13px;margin-bottom:6px}.r02-settings-catalog-grid span{font-size:11px;color:#637680}
+.employee-form{display:grid;gap:18px;min-width:0;font-size:14px}
+.employee-form label{display:grid;gap:6px;color:var(--text,#20364b);font-weight:600;min-width:0}
+.employee-form :is(input,select){width:100%;min-height:42px;font-size:16px!important;box-sizing:border-box}
+.employee-form-details{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.employee-form-details>label:first-child{grid-column:1/-1}
+.employee-form fieldset{margin:0;padding:14px;border:1px solid var(--border,#dbe3ef);border-radius:8px;min-width:0}
+.employee-form legend{padding:0 6px;font-size:14px;font-weight:700}
+.employee-week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.employee-week-grid input{text-align:center;padding:8px 4px;min-width:0}
+.employee-week-grid label{font-size:14px;text-align:center}
+.employee-week-total{display:flex;justify-content:space-between;gap:12px;margin:12px 0 0;padding-top:12px;border-top:1px solid var(--border,#dbe3ef);font-size:14px}
+.employee-form-error{margin:0;padding:10px 12px;border:1px solid #fca5a5;border-radius:6px;background:#fff1f2;color:#991b1b;font-size:14px;line-height:1.45}
+.employee-create-dialog{width:min(640px,96vw)}
+.employee-create-dialog .cws-modal-ftr .btn{min-height:42px;min-width:100px;font-size:14px}
+@media(max-width:520px){.employee-form-details{grid-template-columns:1fr}.employee-week-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.employee-form fieldset{padding:10px}.employee-create-dialog .cws-modal-sub{font-size:14px}}
 </style>
 <style id="v40-template-css">
 .tpl-pred-cell{display:flex;align-items:center;gap:6px;min-width:150px}.tpl-pred-nos{font-weight:900;color:#0f172a;min-width:24px}.tpl-pred-pick{height:30px;border:1px solid #d7dee8;border-radius:8px;background:#fff;color:#1d4ed8;font-weight:800;padding:0 8px;cursor:pointer}.tpl-pred-pick:hover{background:#eff6ff;border-color:#93c5fd}.tpl-rowno{font-weight:950;text-align:center;color:#0f172a}.tpl-pred-select{min-height:260px;width:100%;border:1px solid #d7dee8;border-radius:10px;padding:8px}.tpl-pred-help{font-size:12px;color:#64748b;margin-top:7px;line-height:1.4}
@@ -254,8 +269,8 @@
     <div class="modal-body">
       <div class="formrow">
         <div class="label" data-cws-i18n-node="{&quot;0&quot;:&quot;Logo uploaden&quot;}">Logo uploaden</div>
-        <input class="input" id="logoInput" type="file" accept="image/png,image/jpeg,image/jpg" aria-label="Bedrijfslogo selecteren" data-cws-i18n-aria-label="Bedrijfslogo selecteren">
-        <div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;PNG/JPG/JPEG. SVG wordt bewust niet opgeslagen vanwege veiligheid; gebruik PNG voor vectorlogo’s. Maximaal 1,5 MB na optimalisatie. JPG/PNG worden automatisch passend verkleind.&quot;}">PNG/JPG/JPEG. SVG wordt bewust niet opgeslagen vanwege veiligheid; gebruik PNG voor vectorlogo’s. Maximaal 1,5 MB na optimalisatie. JPG/PNG worden automatisch passend verkleind.</div>
+        <input class="input" id="logoInput" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Bedrijfslogo selecteren" data-cws-i18n-aria-label="Bedrijfslogo selecteren">
+        <div class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;PNG, JPG of WebP. Maximaal 3 MB bronbestand; het logo wordt automatisch passend verkleind en op de rapporten opgenomen.&quot;}">PNG, JPG of WebP. Maximaal 3 MB bronbestand; het logo wordt automatisch passend verkleind en op de rapporten opgenomen.</div>
       </div>
       <div class="logo-preview-box" id="logoPreview"><span class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Nog geen logo ingesteld.&quot;}">Nog geen logo ingesteld.</span></div>
       <div class="logo-meta" id="logoMeta"></div>
@@ -275,7 +290,7 @@
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
-<script src="../js/core/ui.js?v=20261203-language-complete2"></script>
+<script src="../js/core/ui.js?v=20261204-employees-logo"></script>
 <script src="../js/core/template-order.js?v=20261203-language-complete2"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
   function openAppsMenuSafe(){
@@ -1086,6 +1101,18 @@ let editCtx = { mode:"new", sec:"", id:"" };
     ]},
   };
 
+  function departmentEmployees(row,ctx){
+    const state=ctx.state,aliases=[row?.id,row?.name,row?.code].map(value=>String(value||'').trim()).filter(Boolean);
+    const id=aliases.map(value=>CWS.departments.resolve(value,state)).find(Boolean);
+    return (state.settings?.tables?.employees||[]).filter(employee=>employee?.active!==false&&(id
+      ?CWS.departments.resolve(employee?.dept,state)===id
+      :aliases.includes(String(employee?.dept||'').trim())));
+  }
+  function departmentHours(row,ctx,days){
+    const total=departmentEmployees(row,ctx).reduce((sum,employee)=>sum+days.reduce((hours,day)=>hours+(Number(employee[day])||0),0),0);
+    return Math.round(total*100)/100;
+  }
+
   // Phase 21: unified table manager datasets (array-based)
   const TABLES = {
     opdrachtgevers: {
@@ -1167,31 +1194,15 @@ let editCtx = { mode:"new", sec:"", id:"" };
         { key:"name", label:CWSL.t("Afdeling") },
         { key:"code", label:CWSL.t("Code") },
         { key:"color", label:CWSL.t("Kleur"), type:"color" },
-        { key:"emp_count", label:"# Werkn.", readonly:true, valueGetter:(row,ctx)=>{
-            const emps = ctx.state?.settings?.tables?.employees || [];
-            const name = (row?.name||'').trim();
-            const code = (row?.code||'').trim();
-            const list = Array.isArray(emps)?emps:[];
-            return list.filter(e=> (e?.active!==false) && ((e?.dept||'').trim()===name || (e?.dept||'').trim()===code)).length;
-        }},
-        { key:"cap_ma", label:CWSL.t("Ma (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{
-            const emps = ctx.state?.settings?.tables?.employees || [];
-            const name = (row?.name||'').trim();
-            const code = (row?.code||'').trim();
-            let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.ma||0); });
-            return sum;
-        }},
-        { key:"cap_di", label:CWSL.t("Di (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.di||0); }); return sum; }},
-        { key:"cap_wo", label:CWSL.t("Wo (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.wo||0); }); return sum; }},
-        { key:"cap_do", label:CWSL.t("Do (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.do||0); }); return sum; }},
-        { key:"cap_vr", label:CWSL.t("Vr (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.vr||0); }); return sum; }},
-        { key:"cap_za", label:CWSL.t("Za (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.za||0); }); return sum; }},
-        { key:"cap_zo", label:CWSL.t("Zo (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{ const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim(); let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.zo||0); }); return sum; }},
-        { key:"cap_week", label:CWSL.t("Totaal/week (u)"), readonly:true, type:'number', valueGetter:(row,ctx)=>{
-            const emps=ctx.state?.settings?.tables?.employees||[]; const name=(row?.name||'').trim(); const code=(row?.code||'').trim();
-            let sum=0; (Array.isArray(emps)?emps:[]).forEach(e=>{ if(e?.active===false) return; const d=(e?.dept||'').trim(); if(d!==name && d!==code) return; sum += Number(e?.ma||0)+Number(e?.di||0)+Number(e?.wo||0)+Number(e?.do||0)+Number(e?.vr||0)+Number(e?.za||0)+Number(e?.zo||0); });
-            return sum;
-        }},
+        { key:"emp_count", label:"# Werkn.", readonly:true, valueGetter:(row,ctx)=>departmentEmployees(row,ctx).length },
+        { key:"cap_ma", label:CWSL.t("Ma (u)"), readonly:true, type:"number", valueGetter:(row,ctx)=>departmentHours(row,ctx,["ma"]) },
+        { key:"cap_di", label:CWSL.t("Di (u)"), readonly:true, type:"number", valueGetter:(row,ctx)=>departmentHours(row,ctx,["di"]) },
+        { key:"cap_wo", label:CWSL.t("Wo (u)"), readonly:true, type:"number", valueGetter:(row,ctx)=>departmentHours(row,ctx,["wo"]) },
+        { key:"cap_do", label:CWSL.t("Do (u)"), readonly:true, type:"number", valueGetter:(row,ctx)=>departmentHours(row,ctx,["do"]) },
+        { key:"cap_vr", label:CWSL.t("Vr (u)"), readonly:true, type:"number", valueGetter:(row,ctx)=>departmentHours(row,ctx,["vr"]) },
+        { key:"cap_za", label:CWSL.t("Za (u)"), readonly:true, type:"number", valueGetter:(row,ctx)=>departmentHours(row,ctx,["za"]) },
+        { key:"cap_zo", label:CWSL.t("Zo (u)"), readonly:true, type:"number", valueGetter:(row,ctx)=>departmentHours(row,ctx,["zo"]) },
+        { key:"cap_week", label:CWSL.t("Totaal/week (u)"), readonly:true, type:"number", valueGetter:(row,ctx)=>departmentHours(row,ctx,["ma","di","wo","do","vr","za","zo"]) },
         { key:"active", label:CWSL.t("Actief"), type:'boolean' }
       ],
       defaultRow: () => ({ name:"", code:"", color:"#4B5563", active:true })
@@ -1488,88 +1499,93 @@ let editCtx = { mode:"new", sec:"", id:"" };
   function companyNameFromTables(st){
     return (Array.isArray(st.settings?.tables?.company) && st.settings.tables.company[0]?.name) || st.company?.name || "";
   }
-  function renderLogoPreview(){
-    const st=CWS.getState();
-    const logo=st.company?.logo;
-    const box=document.getElementById("logoPreview");
-    const meta=document.getElementById("logoMeta");
-    if(!box || !meta) return;
-    const safeSrc=CWS.safeLogoDataUrl?.(logo) || "";
+  let logoPreviewVersion=0,logoBusy=false;
+  const logoOwner=()=>window.CWSCompany||window.parent?.CWSCompany;
+  function setLogoBusy(value){
+    logoBusy=value;
+    for(const id of ['logoInput','logoDelete'])document.getElementById(id).disabled=value;
+    document.getElementById('logoPreview').setAttribute('aria-busy',String(value));
+  }
+  async function renderLogoPreview(){
+    const version=++logoPreviewVersion,st=CWS.getState(),logo=st.company?.logo;
+    const box=document.getElementById('logoPreview'),meta=document.getElementById('logoMeta');
+    if(!box||!meta)return;
+    const owner=logoOwner(),settings=owner?.get?.()?.company?.settings||{};
+    let safeSrc=Object.hasOwn(settings,'logoFileId')?'':(CWS.safeLogoDataUrl?.(logo)||'');
+    box.replaceChildren();
+    if(settings.logoFileId&&owner?.resolveLogoDataUrl){
+      box.textContent=CWSL.t('Logo laden…');
+      try{safeSrc=await owner.resolveLogoDataUrl();}
+      catch(error){if(version===logoPreviewVersion){box.textContent=error.message;meta.textContent='';}return;}
+    }
+    if(version!==logoPreviewVersion)return;
     box.replaceChildren();
     if(safeSrc){
-      const img=document.createElement("img");
-      img.src=safeSrc;
-      img.alt="Bedrijfslogo";
-      box.appendChild(img);
-      meta.textContent=CWSL.text`${logo.name || CWSL.t("logo")} — ${logo.type || CWSL.t("image")} — ${Math.round((logo.size || safeSrc.length)*10/1024)/10} kB`;
+      const img=document.createElement('img');img.src=safeSrc;img.alt=CWSL.t('Bedrijfslogo');box.appendChild(img);
+      meta.textContent=settings.logoFileId?CWSL.t('Dit bedrijfslogo verschijnt op de planning en de rapporten.'):CWSL.text`${logo.name||CWSL.t('logo')} — ${Math.round((logo.size||safeSrc.length)*10/1024)/10} kB`;
     }else{
-      const empty=document.createElement("span");
-      empty.className="smallmuted";
-      empty.textContent=CWSL.t("Nog geen logo ingesteld.");
-      box.appendChild(empty);
-      meta.textContent=CWSL.t("Het bedrijfslogo wordt gedeeld met de planning en verschijnt rechtsboven op afdrukken.");
+      const empty=document.createElement('span');empty.className='smallmuted';empty.textContent=CWSL.t('Nog geen logo ingesteld.');box.appendChild(empty);
+      meta.textContent=CWSL.t('Het bedrijfslogo wordt gedeeld met de planning en verschijnt rechtsboven op afdrukken.');
     }
   }
   function readFileAsDataURL(file){
-    return new Promise((resolve,reject)=>{ const r=new FileReader(); r.onload=()=>resolve(String(r.result||"")); r.onerror=()=>reject(r.error||new Error(CWSL.t("Bestand lezen mislukt"))); r.readAsDataURL(file); });
+    return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(reader.error||new Error(CWSL.t('Bestand lezen mislukt')));reader.readAsDataURL(file);});
   }
-  function canvasResizeDataUrl(dataUrl, mime){
-    return new Promise((resolve)=>{
+  function canvasResizeDataUrl(dataUrl,mime){
+    return new Promise((resolve,reject)=>{
       const img=new Image();
       img.onload=()=>{
-        const maxW=900, maxH=300;
-        const scale=Math.min(1, maxW/img.width, maxH/img.height);
-        const w=Math.max(1,Math.round(img.width*scale));
-        const h=Math.max(1,Math.round(img.height*scale));
-        const c=document.createElement("canvas"); c.width=w; c.height=h;
-        const ctx=c.getContext("2d"); ctx.clearRect(0,0,w,h); ctx.drawImage(img,0,0,w,h);
-        resolve(c.toDataURL(mime === "image/png" ? "image/png" : "image/jpeg", 0.86));
+        const scale=Math.min(1,900/img.width,300/img.height),canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+        const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        resolve(canvas.toDataURL(mime==='image/jpeg'?'image/jpeg':'image/png',0.86));
       };
-      img.onerror=()=>resolve(dataUrl);
+      img.onerror=()=>reject(new Error(CWSL.t('De afbeelding kon niet worden geopend. Kies een geldig PNG-, JPG- of WebP-bestand.')));
       img.src=dataUrl;
     });
   }
   async function handleLogoFile(file){
-    if(!file) return;
-    const allowed=["image/png","image/jpeg","image/jpg"];
-    const name=String(file.name||"").toLowerCase();
-    const ext=name.split(".").pop();
-    const SVG_MIME="image/"+"svg+xml";
-    if(file.type === SVG_MIME || ext === "svg"){ UI.toast(CWSL.t("SVG is uitgeschakeld voor veilige opslag. Gebruik PNG of JPG.")); return; }
-    if(!allowed.includes(file.type) && !["png","jpg","jpeg"].includes(ext)){ UI.toast(CWSL.t("Alleen PNG, JPG of JPEG toegestaan. SVG is uitgeschakeld voor veilige opslag.")); return; }
-    if(file.size > 3*1024*1024){ UI.toast(CWSL.t("Logo is te groot. Gebruik maximaal 3 MB bronbestand.")); return; }
-    let dataUrl=await readFileAsDataURL(file);
-    if(!dataUrl.startsWith("data:image/png") && !dataUrl.startsWith("data:image/jpeg") && !dataUrl.startsWith("data:image/jpg")){ UI.toast(CWSL.t("Ongeldig logoformaat. Alleen PNG/JPG/JPEG wordt opgeslagen.")); return; }
-    dataUrl=await canvasResizeDataUrl(dataUrl, file.type || (ext==="png" ? "image/png" : "image/jpeg"));
-    if(dataUrl.length > 1.5*1024*1024){ UI.toast(CWSL.t("Logo blijft te groot na verkleinen. Kies een kleiner bestand.")); return; }
-    CWS.setState(s=>{
-      s.company=s.company||{};
-      s.company.name=companyNameFromTables(s) || s.company.name || "";
-      s.company.logo={ name:file.name, type:file.type, size:Math.round(dataUrl.length*0.75), dataUrl, updatedAt:new Date().toISOString() };
-      return s;
-    });
-    CWS.audit("company_logo_upload", { file:file.name, type:file.type });
-    UI.toast(CWSL.t("Logo opgeslagen"));
-    renderLogoPreview();
+    if(!file||logoBusy)return;
+    setLogoBusy(true);
+    try{
+      const name=String(file.name||'').toLowerCase(),ext=name.split('.').pop();
+      if(file.type==='image/'+'svg+xml'||ext==='svg')throw new Error(CWSL.t('SVG is uitgeschakeld voor veilige opslag. Gebruik PNG of JPG.'));
+      if(!['image/png','image/jpeg','image/jpg','image/webp'].includes(file.type)&&!['png','jpg','jpeg','webp'].includes(ext))throw new Error(CWSL.t('Kies een PNG, JPG of WebP van maximaal 3 MB.'));
+      if(file.size>3*1024*1024)throw new Error(CWSL.t('Logo is te groot. Gebruik maximaal 3 MB bronbestand.'));
+      const raw=await readFileAsDataURL(file);
+      if(!/^data:image\/(?:png|jpeg|jpg|webp);base64,/.test(raw))throw new Error(CWSL.t('De afbeelding kon niet worden geopend. Kies een geldig PNG-, JPG- of WebP-bestand.'));
+      const dataUrl=await canvasResizeDataUrl(raw,['image/jpeg','image/jpg'].includes(file.type)||['jpg','jpeg'].includes(ext)?'image/jpeg':'image/png');
+      if(dataUrl.length>1.5*1024*1024)throw new Error(CWSL.t('Logo blijft te groot na verkleinen. Kies een kleiner bestand.'));
+      const type=dataUrl.slice(5,dataUrl.indexOf(';')),bytes=Uint8Array.from(atob(dataUrl.split(',')[1]),char=>char.charCodeAt(0));
+      const outputName=String(file.name||'bedrijfslogo').replace(/\.[^.]+$/,'')+(type==='image/jpeg'?'.jpg':'.png');
+      const owner=logoOwner(),cloud=owner?.get?.()?.companyId&&!owner.get().demoSession;
+      if(cloud)await owner.saveLogo(new File([bytes],outputName,{type}));
+      CWS.setState(s=>{s.company=s.company||{};s.company.name=companyNameFromTables(s)||s.company.name||'';s.company.logo={name:outputName,type,size:bytes.length,dataUrl,updatedAt:new Date().toISOString()};return s;});
+      CWS.audit('company_logo_upload',{file:outputName,type});
+      const saved=await CWS.persistNow?.('company-logo-upload');
+      UI.toast(saved===false?CWSL.t('Het logo is nog niet volledig gesynchroniseerd. Controleer de opslagmelding.'):CWSL.t('Logo opgeslagen'));
+      await renderLogoPreview();
+    }catch(error){UI.toast(error.message);}
+    finally{setLogoBusy(false);document.getElementById('logoInput').value='';}
   }
-  function openLogoModal(){
-    const bd=document.getElementById("logoBackdrop");
-    bd.classList.add("show"); bd.setAttribute("aria-hidden","false");
-    renderLogoPreview();
-  }
-  function closeLogoModal(){ const bd=document.getElementById("logoBackdrop"); bd.classList.remove("show"); bd.setAttribute("aria-hidden","true"); }
+  function openLogoModal(){const bd=document.getElementById('logoBackdrop');bd.classList.add('show');bd.setAttribute('aria-hidden','false');void renderLogoPreview();}
+  function closeLogoModal(){const bd=document.getElementById('logoBackdrop');bd.classList.remove('show');bd.setAttribute('aria-hidden','true');}
   function bindLogoModal(){
-    const bd=document.getElementById("logoBackdrop");
-    if(!bd) return;
-    document.getElementById("logoClose").onclick=closeLogoModal;
-    document.getElementById("logoCancel").onclick=closeLogoModal;
-    bd.addEventListener("click",e=>{ if(e.target===bd) closeLogoModal(); });
-    document.getElementById("logoInput").addEventListener("change",e=>handleLogoFile(e.target.files?.[0]));
-    document.getElementById("logoDelete").onclick=()=>{
-      CWS.setState(s=>{ s.company=s.company||{}; s.company.logo=null; return s; });
-      CWS.audit("company_logo_delete",{});
-      UI.toast(CWSL.t("Logo verwijderd"));
-      renderLogoPreview();
+    const bd=document.getElementById('logoBackdrop');if(!bd)return;
+    document.getElementById('logoClose').onclick=closeLogoModal;
+    document.getElementById('logoCancel').onclick=closeLogoModal;
+    bd.addEventListener('click',event=>{if(event.target===bd)closeLogoModal();});
+    document.getElementById('logoInput').addEventListener('change',event=>void handleLogoFile(event.target.files?.[0]));
+    document.getElementById('logoDelete').onclick=async()=>{
+      if(logoBusy)return;setLogoBusy(true);
+      try{
+        const owner=logoOwner();if(owner?.get?.()?.companyId&&!owner.get().demoSession)await owner.removeLogo();
+        CWS.setState(s=>{s.company=s.company||{};s.company.logo=null;return s;});CWS.audit('company_logo_delete',{});
+        const saved=await CWS.persistNow?.('company-logo-delete');
+        UI.toast(saved===false?CWSL.t('Het logo is nog niet volledig gesynchroniseerd. Controleer de opslagmelding.'):CWSL.t('Logo verwijderd'));
+        await renderLogoPreview();
+      }catch(error){UI.toast(error.message);}
+      finally{setLogoBusy(false);}
     };
   }
 
@@ -1715,6 +1731,101 @@ let editCtx = { mode:"new", sec:"", id:"" };
     });
   }
 
+  let employeeDepartmentFilter = 'all';
+  function employeeFilters(){
+    const match=(row,id,state)=>{
+      const value=String(row?.dept||'').trim(),department=CWS.departments?.resolve?.(value,state);
+      if(id==='all')return true;
+      if(id==='unassigned')return !value;
+      if(id==='inactive')return !!value&&!department;
+      return id===`department:${department}`;
+    };
+    return {
+      label:CWSL.t('Werknemers per afdeling'),initialId:employeeDepartmentFilter,match,
+      onChange:id=>{employeeDepartmentFilter=id;},
+      getItems:(rows,state)=>[
+        {id:'all',label:CWSL.t('Alle'),count:rows.length},
+        ...(CWS.departments?.list?.(state)||[]).map(department=>({id:`department:${department.id}`,label:department.name})),
+        ...(rows.some(row=>match(row,'unassigned',state))?[{id:'unassigned',label:CWSL.t('Zonder afdeling')}]:[]),
+        ...(rows.some(row=>match(row,'inactive',state))?[{id:'inactive',label:CWSL.t('Niet-actieve afdelingen')}]:[])
+      ]
+    };
+  }
+
+  function openEmployeeCreate({filterValue,addRow}){
+    if(!CWS.hasPermission('admin_settings'))return;
+    const state=CWS.getState(),departments=CWS.departments?.list?.(state)||[],week=CWS.calendar.workweek(state);
+    const form=document.createElement('form');form.className='employee-form';form.id='employeeCreateForm';
+    const details=document.createElement('div');details.className='employee-form-details';
+    const input=(key,label,type='text')=>{
+      const wrapper=document.createElement('label'),control=document.createElement('input');
+      wrapper.textContent=label;control.type=type;control.className='input';control.id=`employee-${key}`;control.name=key;
+      wrapper.append(control);details.append(wrapper);return control;
+    };
+    const name=input('name',CWSL.t('Naam'));name.required=true;name.maxLength=160;name.autocomplete='off';
+    const departmentLabel=document.createElement('label'),department=document.createElement('select');
+    departmentLabel.textContent=CWSL.t('Afdeling');department.id='employee-department';department.name='department';department.className='input';department.setAttribute('aria-label',CWSL.t('Afdeling'));
+    department.add(new Option(CWSL.t('Zonder afdeling'),''));
+    departments.forEach(row=>department.add(new Option(row.name,String(row.id))));
+    const selected=String(filterValue||'').startsWith('department:')?String(filterValue).slice('department:'.length):'';
+    department.value=departments.some(row=>String(row.id)===selected)?selected:'';
+    departmentLabel.append(department);details.append(departmentLabel);
+    const email=input('email',CWSL.t('E-mail (optioneel)'),'email');email.maxLength=254;email.autocomplete='off';
+    form.append(details);
+    const fieldset=document.createElement('fieldset'),legend=document.createElement('legend'),days=document.createElement('div');
+    legend.textContent=CWSL.t('Uren per werkdag');days.className='employee-week-grid';fieldset.append(legend,days);
+    const dayKeys=['ma','di','wo','do','vr','za','zo'],dayLabels=['Ma','Di','Wo','Do','Vr','Za','Zo'],dayNames=['Maandag','Dinsdag','Woensdag','Donderdag','Vrijdag','Zaterdag','Zondag'],hours={};
+    dayKeys.forEach((key,index)=>{
+      const label=document.createElement('label'),control=document.createElement('input');label.textContent=CWSL.t(dayLabels[index]);
+      control.type='number';control.className='input';control.id=`employee-${key}`;control.name=key;control.min='0';control.max='24';control.step='0.01';control.required=true;
+      control.setAttribute('aria-label',CWSL.text`${CWSL.t(dayNames[index])} (uren)`);control.value=week[index+1]?'8':'0';
+      hours[key]=control;label.append(control);days.append(label);
+    });
+    const total=document.createElement('p'),totalLabel=document.createElement('span'),totalValue=document.createElement('strong');
+    total.className='employee-week-total';totalLabel.textContent=CWSL.t('Totaal per week');totalValue.id='employeeWeekTotal';totalValue.setAttribute('aria-live','polite');
+    total.append(totalLabel,totalValue);fieldset.append(total);form.append(fieldset);
+    const updateTotal=()=>{const sum=dayKeys.reduce((value,key)=>value+(Number(hours[key].value)||0),0);totalValue.textContent=CWSL.text`${new Intl.NumberFormat(CWSL.locale(),{maximumFractionDigits:2}).format(sum)} uur`;};
+    Object.values(hours).forEach(control=>control.addEventListener('input',updateTotal));updateTotal();
+    const error=document.createElement('p');error.className='employee-form-error';error.id='employeeCreateError';error.hidden=true;error.setAttribute('role','alert');form.append(error);
+    let saving=false,created=false;
+    const showError=message=>{error.textContent=message;error.hidden=false;error.scrollIntoView({block:'nearest'});};
+    const save=async()=>{
+      if(saving||!CWS.hasPermission('admin_settings'))return;
+      error.hidden=true;
+      if(!created){
+        name.value=name.value.trim();email.value=email.value.trim();
+        if(!form.reportValidity())return;
+        if(department.value&&!CWS.departments.resolve(department.value,CWS.getState())){showError(CWSL.t('Deze afdeling is niet meer actief. Kies een andere afdeling.'));return;}
+        const values=Object.fromEntries(dayKeys.map(key=>[key,Number(hours[key].value)]));
+        if(Object.values(values).some(value=>!Number.isFinite(value)||value<0||value>24)){showError(CWSL.t('Vul per dag een aantal uren tussen 0 en 24 in.'));return;}
+        const employee={id:`EMP-${crypto.randomUUID()}`,name:name.value,dept:department.value,email:email.value,...values,active:true,
+          totalWeek:Math.round(Object.values(values).reduce((a,b)=>a+b,0)*100)/100,
+          workweek:Object.fromEntries(dayKeys.map((key,index)=>[index+1,values[key]>0])),
+          workdays:dayLabels.filter((_,index)=>values[dayKeys[index]]>0).join(',')};
+        if(!addRow(employee)){showError(CWSL.t('Opslaan is niet gelukt.'));return;}
+        created=true;
+        dialog.modal.querySelector('.cws-modal-ftr .btn:not(.primary)').textContent=CWSL.t('Sluiten');
+      }
+      saving=true;
+      const saveButton=dialog.modal.querySelector('.cws-modal-ftr .primary');
+      dialog.modal.querySelectorAll('button').forEach(button=>{button.disabled=true;});saveButton.textContent=CWSL.t('Opslaan…');
+      form.querySelectorAll('input,select').forEach(control=>{control.disabled=true;});
+      try{
+        const saved=await CWS.persistNow('employee-created');
+        if(saved!==true){showError(CWSL.t('De werknemer staat in het overzicht, maar is nog niet gedeeld opgeslagen. Probeer opnieuw op te slaan.'));return;}
+        dialog.close();UI.toast(CWSL.t('Werknemer opgeslagen'));
+      }catch(e){showError(e.message||CWSL.t('Opslaan is niet gelukt.'));}
+      finally{saving=false;dialog.modal.querySelectorAll('button').forEach(button=>{button.disabled=false;});saveButton.textContent=CWSL.t('Opslaan');}
+    };
+    const dialog=UI.openModal({title:CWSL.t('Werknemer toevoegen'),subtitle:CWSL.t('Vul de gegevens in en sla de werknemer op.'),contentEl:form,
+      actions:[{label:CWSL.t('Annuleren')},{label:CWSL.t('Opslaan'),primary:true,onClick:save}]});
+    dialog.modal.classList.add('employee-create-dialog');dialog.modal.setAttribute('aria-label',CWSL.t('Werknemer toevoegen'));
+    dialog.overlay.addEventListener('keydown',event=>{if(saving&&event.key==='Escape'){event.preventDefault();event.stopPropagation();}},true);
+    dialog.overlay.addEventListener('mousedown',event=>{if(saving&&event.target===dialog.overlay)event.stopImmediatePropagation();},true);
+    form.addEventListener('submit',event=>{event.preventDefault();save();});
+    requestAnimationFrame(()=>name.focus());
+  }
+
   function openModule(moduleId){
     // Instellingen must always keep the underlying tables visible.
     // Dedicated SSOT screens are opened via an explicit button in the table manager.
@@ -1731,7 +1842,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       const t = TABLES[moduleId];
       const extraButtons = [];
       if(moduleId==="kalender") extraButtons.push({ label:CWSL.t("Open kalender"), act:"openNonWork", primary:true });
-      if(moduleId==="werknemers") extraButtons.push({ label:CWSL.t("Werkweek & kalender"), act:"openWorkweek", primary:true });
+      if(moduleId==="werknemers") extraButtons.push({ label:CWSL.t("Werkweek & kalender"), act:"openWorkweek" });
       if(moduleId==="bedrijf") extraButtons.push({ label:CWSL.t("Logo uploaden"), act:"openLogo", primary:true });
       if(moduleId==="statussen") extraButtons.push({label:CWSL.t("Standaard projectstatussen"),act:"projectStatuses",primary:true});
       return UI.openTableManager({
@@ -1741,6 +1852,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
         statePath: t.statePath,
         columns: t.columns,
         defaultRow: t.defaultRow,
+        ...(moduleId==='werknemers'?{createLabel:CWSL.t('+ Werknemer'),onCreate:openEmployeeCreate,filters:employeeFilters(),canEdit:()=>CWS.hasPermission('admin_settings')}:{}),
         extraButtons,
         onAction: (act,dialog) => {
           if(act==="openNonWork"){ try{ openNonWorkCalendarModal(); }catch(e){ console.error(e); } }

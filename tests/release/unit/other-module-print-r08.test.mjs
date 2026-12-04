@@ -147,3 +147,17 @@ test('planning date choices handle leap days and ISO week/year boundaries and re
   assert.deepEqual(range({period:'week',anchor:'2027-01-01'}),{start:'2026-12-28',end:'2027-01-03'});
   for(const anchor of ['2026-02-29','2026-13-01','2026-2-01',''])assert.throws(()=>range({period:'month',anchor}),/geldige planningsdatum/);
 });
+
+test('R10 project lists and interactive reports embed the same protected company logo and do not silently print a failed image', async () => {
+  const png='data:image/png;base64,'+fs.readFileSync(new URL('../../../assets/tasche-logo.png',import.meta.url)).toString('base64');
+  for(const kind of ['table','interactive']){
+    const h=harness(),calls=[];Object.assign(h.window.CWSCompany,{companyName:()=> 'Eigen rapportnaam',logoUrl:()=>'/api/files?id=own-logo&preview=1',resolveLogoDataUrl:async id=>{calls.push(id);return png;}});
+    if(kind==='table')await h.api.printTable({title:'Projecten',columns:[{key:'name',label:'Project'}],rows:[{id:'P',values:{name:'Hal Alpha'}}]});
+    else await h.cp.printHtml('Planning','<p>Hal Alpha</p>');
+    const rendered=await h.render(),html=typeof rendered==='string'?rendered:rendered.html;
+    assert.ok(html.includes(png));assert.doesNotMatch(html,/\/api\/files/);assert.deepEqual(calls,['company-a']);
+    const denied=harness();Object.assign(denied.window.CWSCompany,{logoUrl:()=>'/api/files?id=blocked&preview=1',resolveLogoDataUrl:async()=>{throw new Error('Logo tijdelijk onbereikbaar');}});
+    if(kind==='table')await denied.api.printA3('Lijst','','Inhoud');else await denied.cp.printHtml('Planning','Inhoud');
+    await assert.rejects(denied.render(),/Logo tijdelijk onbereikbaar/);
+  }
+});

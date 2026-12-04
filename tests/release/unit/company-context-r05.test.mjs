@@ -77,8 +77,14 @@ function browser({ selected = company(), email = 'alice@example.test', bootstrap
       return handler(input, options);
     },
   };
+  class FileReader {
+    async readAsDataURL(blob) {
+      this.result = `data:${blob.type};base64,${Buffer.from(await blob.arrayBuffer()).toString('base64')}`;
+      this.onload?.();
+    }
+  }
   vm.runInNewContext(source, { window, document, location, localStorage, URL, Headers, Request, Response,
-    console, confirm: () => true }, { filename: 'js/core/company_context.js' });
+    FileReader, console, confirm: () => true }, { filename: 'js/core/company_context.js' });
   return {
     api: window.CWSCompany, window, document, location, body, frame, state, calls, writes, configured, replacements,
     overlays: () => body.children.filter(child => child.className === 'company-blocked'),
@@ -413,4 +419,55 @@ test('R06 a support read-only mutation refusal preserves the readable session', 
   const reading = await b.window.fetch('/api/state');
   assert.equal(reading.status, 200);
   assert.equal((await reading.json()).version, 5);
+});
+
+test('R10 a cloud logo upload replaces the selected logo with pinned company requests and clear suppresses an old inline fallback', async () => {
+  const legacy='data:image/png;base64,QUJD',b=browser({selected:company({settings:{logoFileId:'old-logo'}}),cws:{getCompanyLogo:()=>legacy}});
+  await b.api.initialize();
+  b.setHandler(async(input,options)=>{
+    const url=new URL(input,origin);
+    if(url.pathname==='/api/files')return response({ok:true,file:{id:'new-logo'}},200,{'X-CWS-Company':'company-a'});
+    const settings=JSON.parse(options.body).settings;
+    return response({ok:true,company:company({settings})},200,{'X-CWS-Company':'company-a'});
+  });
+  const file=new File([new Uint8Array([137,80,78,71])],'eigen-logo.png',{type:'image/png'});
+  await b.api.saveLogo(file);
+  assert.equal(b.api.logoUrl(),'/api/files?id=new-logo&preview=1');
+  const writes=b.calls.filter(call=>call.options.method);
+  assert.deepEqual(writes.map(call=>[call.url.pathname,call.options.method,call.headers.get('X-CWS-Company')]),[['/api/files','POST','company-a'],['/api/company','PATCH','company-a']]);
+  assert.equal(writes[0].options.body,file);
+  assert.deepEqual(JSON.parse(writes[1].options.body),{settings:{logoFileId:'new-logo'}});
+  await b.api.removeLogo();
+  assert.equal(b.api.logoUrl(),'/assets/cws-mark.svg');
+  assert.equal(await b.api.resolveLogoDataUrl(),'','a cleared server selection must not resurrect stale legacy bytes');
+});
+
+test('R10 a valid 2 MB protected logo embeds completely; failed or foreign fetches never become a printable blank logo', async () => {
+  const b=browser({selected:company({settings:{logoFileId:'large'}})});await b.api.initialize();
+  const bytes=new Uint8Array(2*1024*1024);bytes.set([137,80,78,71]);
+  b.setHandler(async()=>new Response(bytes,{headers:{'Content-Type':'image/png','X-CWS-Company':'company-a'}}));
+  const embedded=await b.api.resolveLogoDataUrl();
+  assert.equal(embedded,'data:image/png;base64,'+Buffer.from(bytes).toString('base64'));
+  assert.equal(b.calls.at(-1).headers.get('X-CWS-Company'),'company-a');
+  assert.equal(b.calls.at(-1).options.credentials,'same-origin');
+  await assert.rejects(b.api.resolveLogoDataUrl('company-b'),/bedrijfskeuze is gewijzigd/);
+  const denied=browser({selected:company({settings:{logoFileId:'unavailable'}})});await denied.api.initialize();
+  denied.setHandler(async()=>response({error:'Onbereikbaar'},503,{'X-CWS-Company':'company-a'}));
+  await assert.rejects(denied.api.resolveLogoDataUrl(),/bedrijfslogo kon niet worden geladen/);
+  denied.setHandler(async()=>new Response(bytes,{headers:{'Content-Type':'image/png','X-CWS-Company':'company-b'}}));
+  await assert.rejects(denied.api.resolveLogoDataUrl());assert.equal(denied.overlays().length,1);
+});
+
+test('R10 failed logo selection preserves the prior canonical logo and invalid uploads do not write', async () => {
+  const b=browser({selected:company({settings:{logoFileId:'old-logo'}})});await b.api.initialize();
+  await assert.rejects(b.api.saveLogo(new File(['<svg/>'],'unsafe.svg',{type:'image/svg+xml'})),/PNG, JPG of WebP/);
+  assert.equal(b.calls.length,1);
+  b.setHandler(async input=>new URL(input,origin).pathname==='/api/files'?response({file:{id:'new-logo'}}):response({error:'Bedrijfsgegevens intussen gewijzigd.',code:'COMPANY_SETTINGS_CHANGED'},409));
+  await assert.rejects(b.api.saveLogo(new File(['PNG'],'logo.png',{type:'image/png'})),/intussen gewijzigd/);
+  assert.equal(b.api.logoUrl(),'/api/files?id=old-logo&preview=1');
+});
+
+test('R10 explicitly clearing an internal logo removes it from reports while untouched legacy branding stays available', async () => {
+  const b=browser({selected:company({id:'internal',settings:{logoFileId:''}}),cws:{getCompanyLogo:()=> 'data:image/png;base64,QUJD'}});await b.api.initialize();
+  assert.equal(b.api.logoUrl(),'/assets/cws-mark.svg');assert.equal(await b.api.resolveLogoDataUrl(),'');assert.equal(b.calls.length,1);
 });

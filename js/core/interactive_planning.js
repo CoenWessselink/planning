@@ -579,8 +579,10 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       orientation:requestedPaper[1] === "landscape" ? "landscape" : "portrait",
       ...(options.defaults || {})
     };
-    const rawLogo = String(options.logo || "");
-    const logo = (() => {
+    const branding = window.UI?.companyPrintInfo?.() || {};
+    const rawLogo = String(options.logo || branding.logo || "");
+    let logoLoading;
+    let logo = (() => {
       if (!rawLogo) return "";
       const api = cws();
       const safeData = api?.safeLogoDataUrl?.({ dataUrl:rawLogo, name:"print-logo" }) || "";
@@ -622,7 +624,12 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         {key:"orientation",label:CWSL.t("Richting"),options:[{value:"landscape",label:CWSL.t("Liggend")},{value:"portrait",label:CWSL.t("Staand")}]},
         ...(options.fields || [])
       ],
-      render:chosen=>{const content=contentFor(chosen),html=buildDocument(chosen,content);return options.renderContent?{html,summary:content.summary,description:content.description}:html;}
+      render:chosen=>{
+        const render=()=>{const content=contentFor(chosen),html=buildDocument(chosen,content);return options.renderContent?{html,summary:content.summary,description:content.description}:html;};
+        if(options.logo||!branding.resolveLogo)return render();
+        logoLoading ||= branding.resolveLogo().catch(error=>{logoLoading=null;throw error;});
+        return logoLoading.then(value=>{logo=value;return render();});
+      }
     }).catch(error=>window.UI.toast?.(error.message));
   }
   async function sha256(value){
