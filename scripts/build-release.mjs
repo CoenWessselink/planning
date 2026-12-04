@@ -37,7 +37,7 @@ export const PRIVATE_SHARED_MODULES = Object.freeze([
   'js/core/gantt-hierarchy.js',
 ]);
 export const PRIVATE_DEMO_MODULES = Object.freeze(['demo/functions/_demo_core.js']);
-const INPUTS = ['index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'migrations', 'portal', 'website', 'demo', 'recovery',
+const INPUTS = ['index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'workers', 'migrations', 'portal', 'website', 'demo', 'recovery',
   'scripts', 'tests', 'package.json', 'package-lock.json', 'playwright.config.js', 'wrangler.toml', 'wrangler.website.toml', 'wrangler.demo.toml', '.env.example'];
 const sha = value => createHash('sha256').update(value).digest('hex');
 const json = value => JSON.stringify(value, null, 2) + '\n';
@@ -170,7 +170,8 @@ const demoDatabaseFor = environment => ({binding: 'DEMO_DB', database_name: ENVI
 
 export function validateConfig(text, target) {
   if (!Object.hasOwn(TARGETS, target)) fail('Onbekend releasedoel.');
-  const variables = target === 'demo' ? demoVarsFor : varsFor;
+  const variables = target === 'demo' ? demoVarsFor : environment => ({...varsFor(environment),
+    ...(target === 'app' ? {CWS_MAIL_PROVIDER: environment === 'production' ? 'cloudflare-worker' : 'none'} : {})});
   const database = target === 'demo' ? demoDatabaseFor : databaseFor;
   const expected = { sections: {
     '': { name: TARGETS[target].project, compatibility_date: COMPATIBILITY_DATE, pages_build_output_dir: 'dist' },
@@ -180,8 +181,22 @@ export function validateConfig(text, target) {
     d1_databases: [database('production')], 'env.production.d1_databases': [database('production')],
     'env.preview.d1_databases': [database('preview')],
   } };
+  if (target === 'app') {
+    const mailer = {binding: 'CWS_MAILER', service: 'cws-planning-mail'};
+    expected.arrays.services = [mailer];
+    expected.arrays['env.production.services'] = [mailer];
+    expected.sections['env.preview'] = {services: []};
+  }
   try { assert.deepEqual(parseReleaseToml(text), expected); }
   catch { fail(`Wranglerconfig ${target} wijkt af van de gecontroleerde projecten, origins, Access-config of databases. Geen deployment uitgevoerd.`); }
+}
+
+export function validateMailConfig(text) {
+  const expected = {sections: {'': {name: 'cws-planning-mail', main: 'index.mjs',
+    compatibility_date: '2026-11-30', workers_dev: false, preview_urls: false}},
+  arrays: {send_email: [{name: 'EMAIL', allowed_sender_addresses: ['noreply@cws-planning.com']}]}};
+  try { assert.deepEqual(parseReleaseToml(text), expected); }
+  catch { fail('Mail-Worker moet privaat blijven, zonder routes, secrets of andere afzenders. Geen deployment uitgevoerd.'); }
 }
 
 export async function validateDemoRoutes(packageRoot) {
@@ -321,6 +336,7 @@ export async function buildRelease(options, root = ROOT) {
   if (!Object.hasOwn(ENVIRONMENTS, options.environment || '')) fail('Geldige releaseomgeving ontbreekt.');
   const commit = resolveCommit(root, options.commit), source = await sourceSnapshot(root);
   for (const [target, settings] of Object.entries(TARGETS)) validateConfig(await readFile(path.join(root, settings.config), 'utf8'), target);
+  validateMailConfig(await readFile(path.join(root, 'workers/mail-relay/wrangler.toml'), 'utf8'));
   // Load reusable evidence before replacing an artifact or its log.
   const evidence = options.verification ? await loadVerification(options.verification, commit.sha, source) : null;
   const unlock = await acquireReleaseLock(root, 'build'), releaseRoot = path.join(root, '.release'), work = path.join(releaseRoot, '.work');

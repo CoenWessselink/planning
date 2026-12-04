@@ -1,5 +1,6 @@
 import { DEFAULT_STATE_JSON, getAuthorizedUser, getUser, httpError, requireIdentity, requireRuntimeSchema, writeAudit } from './_shared.js';
 import { cleanString, normalizeEmail } from './_validation.js';
+import { language } from './_navigation.js';
 import { readUserProjectGrants } from './_project_members.js';
 import { effectiveCompanyModules } from './_module_scope.js';
 
@@ -34,8 +35,10 @@ export function parseJson(value, fallback = {}) { try { return JSON.parse(value 
 export function companyView(row) {
   if (!row) return null;
   if(row.access_scope==='projects')return {id:row.id,slug:row.slug,name:row.name,status:row.status,accessScope:'projects',moduleIds:effectiveCompanyModules(row)};
+  const settings=parseJson(row.settings_json);
+  if(settings&&typeof settings==='object')delete settings._welcomeEmail;
   return { id:row.id, slug:row.slug, name:row.name, status:row.status, contactEmail:row.contact_email,
-    settings:parseJson(row.settings_json), planKey:row.plan_key, seatLimit:row.seat_limit == null ? null : Number(row.seat_limit),
+    settings, planKey:row.plan_key, seatLimit:row.seat_limit == null ? null : Number(row.seat_limit),
     accessScope:row.access_scope||'company',moduleIds:effectiveCompanyModules(row), fileQuotaBytes:Number(row.file_quota_bytes), billingStatus:row.billing_status, accessUntil:row.billing_access_until, trial:trialView(row), createdAt:row.created_at, updatedAt:row.updated_at };
 }
 export function memberView(row) {
@@ -163,12 +166,13 @@ export function memberError(error) {
   if (/CWS_SEAT_LIMIT/i.test(text)) return httpError('Het maximum aantal actieve gebruikers is bereikt.',409,'SEAT_LIMIT_REACHED');
   return error;
 }
-export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactEmail,status='pending',maxAdminCompanies=null}={}) {
+export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactEmail,status='pending',maxAdminCompanies=null,welcomeLanguage=null}={}) {
   const companyId=id ? cleanString(id,{max:80,field:'Bedrijfs-ID',allowEmpty:false,pattern:/^[a-zA-Z0-9_-]+$/}) : `co_${crypto.randomUUID().replace(/-/g,'')}`;
   const companyName=cleanString(name,{max:140,field:'Bedrijfsnaam',allowEmpty:false});
   const email=normalizeEmail(ownerEmail);
   const displayName=cleanString(ownerName||email.split('@')[0],{max:100,field:'Naam',allowEmpty:false});
   const contact=contactEmail ? normalizeEmail(contactEmail) : email;
+  const settings=welcomeLanguage===null?{}:{_welcomeEmail:{version:1,status:'pending',language:language(welcomeLanguage),recipient:email}};
   if (!COMPANY_STATUSES.includes(status)) throw httpError('Ongeldige bedrijfsstatus.',400,'COMPANY_STATUS_INVALID');
   if(maxAdminCompanies!==null&&(!Number.isSafeInteger(maxAdminCompanies)||maxAdminCompanies<1))throw new TypeError('maxAdminCompanies moet een positief geheel getal zijn.');
   const existing=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first();
@@ -185,10 +189,10 @@ export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactE
     // changes() ties each child insert to the preceding successful insert;
     // a skipped parent must never attach a membership to an existing company.
     const results=await db.batch([
-      db.prepare(`INSERT INTO cws_companies(id,slug,name,status,contact_email)
-        SELECT ?,?,?,?,? WHERE ? IS NULL OR
+      db.prepare(`INSERT INTO cws_companies(id,slug,name,status,contact_email,settings_json)
+        SELECT ?,?,?,?,?,? WHERE ? IS NULL OR
         (SELECT COUNT(*) FROM cws_memberships WHERE lower(email)=lower(?) AND role='admin')<?`)
-        .bind(companyId,slug,companyName,status,contact,maxAdminCompanies,email,maxAdminCompanies),
+        .bind(companyId,slug,companyName,status,contact,JSON.stringify(settings),maxAdminCompanies,email,maxAdminCompanies),
       db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) SELECT ?,?,?,'admin',1 WHERE changes()=1").bind(companyId,email,displayName),
       db.prepare('INSERT INTO app_state(tenant_id,state_key,state_json,version,updated_by) SELECT ?,?,?,?,? WHERE changes()=1').bind(companyId,'main',DEFAULT_STATE_JSON,1,email)
     ]);

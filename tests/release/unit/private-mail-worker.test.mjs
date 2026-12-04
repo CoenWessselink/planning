@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFile, mkdtemp, writeFile, rm} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
+import worker from '../../../workers/mail-relay/index.mjs';
+import {invitationMailConfigured, sendInvitationEmail} from '../../../functions/api/_mail.js';
+import {ROOT, parseReleaseToml, sourceSnapshot, validateConfig, validateMailConfig} from '../../../scripts/build-release.mjs';
+import {assertMailPackage, deployMailRelay} from '../../../scripts/deploy-mail-relay.mjs';
+
+const message = {recipient:'owner@example.test', subject:'Welkom bij CWS Planning', text:'Een geïsoleerde contracttest.'};
+const request = (body=message, options={}) => new Request('https://private.invalid/send', {
+  method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), ...options,
+});
+
+test('private native worker pins its sender and recognises only the Workers API messageId contract', async()=>{
+  let calls=0;
+  const response=await worker.fetch(request(), {EMAIL:{async send(body){
+    calls++;assert.deepEqual(body,{from:{email:'noreply@cws-planning.com',name:'CWS Planning'},to:message.recipient,subject:message.subject,text:message.text});
+    return {messageId:'native-fixture-id'};
+  }}});
+  assert.equal(response.status,202);assert.deepEqual(await response.json(),{accepted:true,messageId:'native-fixture-id',deliveryConfirmed:false});assert.equal(calls,1);
+  for(const nativeResult of [{},{id:'resend-id'},{success:true,result:{message_id:'rest-id'}},{messageId:'bad\nheader'}]){
+    const r=await worker.fetch(request(),{EMAIL:{async send(){return nativeResult;}}});
+    assert.equal(r.status,502);assert.equal((await r.json()).status,'sending');
+  }
+});
+
+test('private mail rejects header/recipient injection, extra fields and oversized streamed bodies before sending',async()=>{
+  let calls=0;const env={EMAIL:{async send(){calls++;return {messageId:'never'};}}};
+  for(const body of [
+    {...message,from:'attacker@example.test'}, {...message,bcc:'other@example.test'}, {...message,html:'<b>bad</b>'},
+    {...message,recipient:'one@example.test,two@example.test'}, {...message,recipient:'Name <owner@example.test>'},
+    {...message,recipient:'owner@example.test\r\nBcc: other@example.test'}, {...message,recipient:'a..b@example.test'},
+    {...message,subject:'Test\nBcc: other@example.test'}, {...message,subject:'x'.repeat(201)},
+    {...message,text:'x'.repeat(30001)}, {...message,text:'bad\0text'}, [], null,
+  ]) assert.equal((await worker.fetch(request(body),env)).status,400);
+  assert.equal((await worker.fetch(new Request('https://private.invalid/send'),env)).status,405);
+  assert.equal((await worker.fetch(new Request('https://private.invalid/other'),env)).status,404);
+  assert.equal((await worker.fetch(request(message,{headers:{'Content-Type':'text/plain'}}),env)).status,415);
+  const stream=new ReadableStream({start(controller){controller.enqueue(new Uint8Array(128*1024+1));controller.close();}});
+  assert.equal((await worker.fetch(request(message,{body:stream,duplex:'half'}),env)).status,413);
+  assert.equal(calls,0);
+});
+
+test('native rejection and uncertain acceptance are distinct and never automatically retried',async()=>{
+  const missing=await worker.fetch(request(),{});assert.equal(missing.status,409);assert.equal((await missing.json()).status,'not_configured');
+  for(const [code,status,mailStatus] of [
+    ['E_EMAIL_SENDING_NOT_READY',409,'not_configured'], ['E_SENDER_NOT_VERIFIED',409,'not_configured'],
+    ['E_RECIPIENT_SUPPRESSED',422,'failed'], ['E_RATE_LIMIT_EXCEEDED',429,'failed'],
+    ['E_INTERNAL_SERVER_ERROR',502,'sending'], ['unknown-private-error',502,'sending'],
+  ]){
+    let calls=0;
+    const r=await worker.fetch(request(),{EMAIL:{async send(){calls++;throw Object.assign(new Error('private provider response'),{code});}}});
+    const data=await r.json();assert.equal(r.status,status);assert.equal(data.status,mailStatus);assert.equal(data.accepted,false);assert.equal(data.deliveryConfirmed,false);assert.equal(calls,1);
+    assert.doesNotMatch(JSON.stringify(data),/private provider response|unknown-private-error/);
+  }
+});
+
+test('Pages native invitation adapter uses only its private binding and preserves uncertainty without credential fallback',async t=>{
+  const previous=globalThis.fetch;globalThis.fetch=async()=>{throw new Error('Public provider must not be used.');};t.after(()=>{globalThis.fetch=previous;});
+  const legacy={RESEND_API_KEY:'fixture-only',CWS_MAIL_FROM:'Wrong <wrong@example.test>'};
+  assert.equal(invitationMailConfigured({...legacy,CWS_MAIL_PROVIDER:'cloudflare-worker'}),false);
+  assert.equal(invitationMailConfigured({CWS_MAIL_PROVIDER:'none',CWS_MAILER:{fetch(){}}}),false);
+  let calls=0;
+  const env={...legacy,CWS_MAIL_PROVIDER:'cloudflare-worker',CWS_MAILER:{async fetch(req){
+    calls++;assert.equal(new URL(req.url).hostname,'cws-planning-mail.internal');assert.equal(req.headers.has('Authorization'),false);assert.equal(req.redirect,'manual');
+    const body=await req.clone().json();assert.deepEqual(Object.keys(body).sort(),['recipient','subject','text']);
+    assert.equal(body.recipient,message.recipient);assert.match(body.text,/uitnodiging.*token=fixture-only/);
+    return worker.fetch(req,{EMAIL:{async send(){return {messageId:'private-invite-fixture'};}}});
+  }}};
+  const invite={id:'fixture-invitation',email:message.recipient};
+  const company={name:'Werkplaats'};const url='https://planning-cop.pages.dev/uitnodiging/?token=fixture-only&lang=nl';
+  assert.equal(invitationMailConfigured(env),true);
+  assert.deepEqual(await sendInvitationEmail(env,invite,company,url),{status:'sent',id:'private-invite-fixture'});assert.equal(calls,1);
+  env.CWS_MAILER.fetch=async()=>{calls++;throw new Error('timeout after possible acceptance');};
+  assert.deepEqual(await sendInvitationEmail(env,invite,company,url),{status:'sending',id:null});assert.equal(calls,2);
+});
+
+test('mail release contract excludes public access, other senders and preview/marketing bindings',async()=>{
+  const filename=path.join(ROOT,'workers/mail-relay/wrangler.toml'),config=await readFile(filename,'utf8');validateMailConfig(config);
+  for(const changed of [config.replace('workers_dev = false','workers_dev = true'),config.replace('preview_urls = false','preview_urls = true'),
+    config.replace('noreply@cws-planning.com','other@example.test'),config+'\nroutes = ["*/*"]\n',config+'\n[vars]\nAPI_TOKEN = "fixture"\n']) assert.throws(()=>validateMailConfig(changed));
+  const appText=await readFile(path.join(ROOT,'wrangler.toml'),'utf8'),app=parseReleaseToml(appText);validateConfig(appText,'app');
+  assert.deepEqual(app.arrays.services,[{binding:'CWS_MAILER',service:'cws-planning-mail'}]);
+  assert.deepEqual(app.sections['env.preview'],{services:[]});assert.equal(app.sections['env.preview.vars'].CWS_MAIL_PROVIDER,'none');
+  for(const altered of [appText.replace('services = []','services = ["cws-planning-mail"]'),appText.replace('CWS_MAIL_PROVIDER = "none"','CWS_MAIL_PROVIDER = "cloudflare-worker"')]) assert.throws(()=>validateConfig(altered,'app'));
+  for(const filename of ['wrangler.website.toml','wrangler.demo.toml']) assert.doesNotMatch(await readFile(path.join(ROOT,filename),'utf8'),/CWS_MAILER|cloudflare-worker/);
+  const snapshot=await sourceSnapshot();
+  for(const name of ['index.mjs','wrangler.toml','README.md']) assert.equal(snapshot.files['workers/mail-relay/'+name],createHash('sha256').update(await readFile(path.join(ROOT,'workers/mail-relay',name))).digest('hex'));
+  await assert.rejects(deployMailRelay({environment:'preview'}),/uitsluitend voor productie/);
+});
+
+test('valid long project and company names fit the native subject limit while remaining complete in the message',async()=>{
+  for(const projectName of ['P'.repeat(100), '😀'.repeat(50)]){
+    const company={name:'B'.repeat(140)};let sent;
+    const env={CWS_MAIL_PROVIDER:'cloudflare-worker',CWS_MAILER:{fetch:req=>worker.fetch(req,{EMAIL:{async send(message){sent=message;return {messageId:'long-name-fixture'};}}})}};
+    const delivered=await sendInvitationEmail(env,{id:'long-project-fixture',email:message.recipient,projectName,projectRole:'viewer',scopeKind:'project'},company,'https://planning-cop.pages.dev/uitnodiging/?token=fixture-only&lang=nl');
+    assert.equal(delivered.status,'sent');assert.ok(sent.subject.length<=200);assert.doesNotMatch(sent.subject,/[\uD800-\uDBFF]$/);
+    assert.ok(sent.text.includes(projectName));assert.ok(sent.text.includes(company.name));
+  }
+});
+
+test('mail deployment refuses altered or unverified mail bytes',async t=>{
+  const dir=await mkdtemp(path.join(os.tmpdir(),'cws-mail-contract-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const source={files:{}};
+  for(const name of ['index.mjs','wrangler.toml','README.md']){
+    const bytes=await readFile(path.join(ROOT,'workers/mail-relay',name));await writeFile(path.join(dir,name),bytes);
+    source.files['workers/mail-relay/'+name]=createHash('sha256').update(bytes).digest('hex');
+  }
+  await assertMailPackage(dir,source);
+  await writeFile(path.join(dir,'index.mjs'),'changed unverified bytes');await assert.rejects(assertMailPackage(dir,source),/geverifieerde bron/);
+});
