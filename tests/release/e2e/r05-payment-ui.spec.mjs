@@ -23,9 +23,9 @@ const COMPANY='co_ui_contract';
 const IDENTITY='owner@cws.test';
 const TERMS='ui-contract-v1';
 const plans=[
-  {id:'month-recurring',name:'Maandabonnement',interval:'month',paymentType:'recurring',amountCents:10000,taxRateBps:2100,totalCents:12100,currency:'EUR',seatLimit:10,moduleIds:['*'],enabled:true},
-  {id:'year-oneoff',name:'Jaarperiode',interval:'year',paymentType:'oneoff',amountCents:120000,taxRateBps:2100,totalCents:145200,currency:'EUR',seatLimit:10,moduleIds:['*'],enabled:true},
-  {id:'month-oneoff',name:'Losse maand',interval:'month',paymentType:'oneoff',amountCents:17500,taxRateBps:2100,totalCents:21175,currency:'EUR',seatLimit:5,moduleIds:['gantt','capaciteit'],enabled:true}
+  {id:'month-recurring',name:'Maandabonnement',interval:'month',paymentType:'recurring',amountCents:10000,taxRateBps:2100,totalCents:12100,currency:'EUR',seatLimit:10,moduleIds:['*'],availableModuleIds:['projecten','gantt','capaciteit','instellingen'],enabled:true},
+  {id:'year-oneoff',name:'Jaarperiode',interval:'year',paymentType:'oneoff',amountCents:120000,taxRateBps:2100,totalCents:145200,currency:'EUR',seatLimit:10,moduleIds:['*'],availableModuleIds:['projecten','gantt','capaciteit','instellingen'],enabled:true},
+  {id:'month-oneoff',name:'Losse maand',interval:'month',paymentType:'oneoff',amountCents:17500,taxRateBps:2100,totalCents:21175,currency:'EUR',seatLimit:5,moduleIds:['gantt','capaciteit'],availableModuleIds:['gantt','capaciteit'],enabled:true}
 ];
 const methodByPlan={
   'month-recurring':[{id:'ideal',name:'iDEAL'}],
@@ -191,10 +191,18 @@ test('R05 payment contract: stale or unavailable payment methods cannot enable t
   expect(calls.checkout).toHaveLength(0);
 });
 
-test('R05 payment contract: wildcard module entitlement is presented as all 19 modules',async({page,baseURL})=>{
-  await fixture(page,baseURL);
+test('R05 payment contract: wildcard entitlement presents only released customer modules',async({page,baseURL})=>{
+  const calls=await fixture(page,baseURL);
   await page.goto('/tarieven/');
-  await expect(page.locator('[data-plan-limits]')).toHaveText(['Tot 10 accounts per bedrijfsomgeving · 19 modules','Tot 10 accounts per bedrijfsomgeving · 19 modules']);
+  await expect(page.locator('[data-plan-limits]')).toHaveText(['Tot 10 accounts per bedrijfsomgeving · 4 modules','Tot 10 accounts per bedrijfsomgeving · 4 modules']);
+  await page.goto('/betalen/?plan=month-recurring');
+  await expect(page.locator('[data-summary-includes]')).toHaveText('Tot 10 accounts per bedrijfsomgeving · 4 modules');
+  await fillBilling(page);await toReview(page);
+  await expect(page.locator('[data-checkout-review]')).toContainText('4 modules');
+  await expect(page.locator('[data-checkout-review]')).not.toContainText('19 modules');
+  expect(calls.checkout).toHaveLength(0);
+  await page.goto('/betalen/?plan=month-oneoff');
+  await expect(page.locator('[data-summary-includes]')).toHaveText('Tot 5 accounts per bedrijfsomgeving · 2 modules');
 });
 
 for(const entry of [

@@ -77,6 +77,35 @@ async function expectLoginDestinations(page,origin,{language,pathname='/beheer/'
   expect(await page.evaluate(()=>CWSLocale.missing())).toEqual([]);
 }
 
+test('default Dutch signup and every login method explicitly hand off to the separate protected Pages origin',async({page,baseURL})=>{
+  const origin=await publicFixtures(page,baseURL),appOrigin='https://planning-cop.pages.dev';
+  await page.route(/\/(?:aanmelden|inloggen)\//,async route=>{
+    if(route.request().resourceType()!=='document')return route.fallback();
+    const response=await route.fetch(),body=await response.text();
+    await route.fulfill({response,body:body.replace(/(<script type="application\/json" id="cws-public-config">)([^<]+)(<\/script>)/,(_,open,json,close)=>open+JSON.stringify({...JSON.parse(json),appOrigin})+close).replaceAll(origin+'/beheer/',appOrigin+'/beheer/')});
+  });
+  const languages=[];
+  await page.route('**/api/auth-methods?**',route=>{
+    const query=new URL(route.request().url()).searchParams,next=new URL(query.get('next')||'/app/',appOrigin);
+    languages.push(query.get('lang'));
+    // The UI must carry language even if an old metadata response omits it.
+    return route.fulfill({json:{ok:true,available:true,loginUrl:next.href,methods:[{type:'onetimepin',label:'E-mailcode'},{type:'google',label:'Google'}]}});
+  });
+  await page.goto('/aanmelden/?plan=jaar');
+  expect(await page.evaluate(()=>CWSLocale.hasPreference())).toBe(false);
+  const order=new URL(await page.locator('.nav-actions [data-order-link]').getAttribute('href'));
+  expect(order.origin).toBe(appOrigin);
+  expect(Object.fromEntries(order.searchParams)).toEqual({start:'1',plan:'jaar',lang:'nl'});
+  await page.goto('/inloggen/?plan=jaar');
+  await expect(page.locator('[data-login-method]')).toHaveCount(2);
+  for(const link of await page.locator('[data-login-primary],[data-login-method]').all()){
+    const target=new URL(await link.getAttribute('href'));
+    expect(target.origin).toBe(appOrigin);
+    expect(Object.fromEntries(target.searchParams)).toEqual({start:'1',plan:'jaar',lang:'nl'});
+  }
+  expect(languages).toEqual(['nl']);
+});
+
 for(const language of ['nl','de','en'])test(`public checkout handoff ${language}: complete labels and a readable mobile heading`,async({page,baseURL},info)=>{
   await publicFixtures(page,baseURL);
   // The combined local app normally hosts checkout itself. Render the same

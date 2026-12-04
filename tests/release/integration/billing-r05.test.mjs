@@ -128,6 +128,18 @@ test('new installation has no invented prices or enabled checkout and performs n
   assert.ok(c.plans.every(p=>p.seatLimit===5&&p.paymentType==='recurring'&&!p.enabled));
   const bad=await f.begin();assert.equal(bad.response.status,503);assert.equal(bad.data.code,'BILLING_NOT_ENABLED');assert.equal(f.provider.calls.length,0);
 });
+test('public plans describe the released customer modules without rewriting commercial entitlements',async t=>{
+  const f=await fixture(t);
+  await f.db.prepare("UPDATE cws_billing_plans SET module_ids_json=? WHERE id='test-month'").bind(JSON.stringify(['gantt','capaciteit','transport'])).run();
+  const result=await catalog(f.db,f.env);
+  const yearly=result.plans.find(plan=>plan.id==='test-year'),monthly=result.plans.find(plan=>plan.id==='test-month');
+  assert.deepEqual(yearly.moduleIds,['*']);
+  assert.deepEqual(yearly.availableModuleIds,['projecten','gantt','capaciteit','instellingen']);
+  assert.deepEqual(monthly.moduleIds,['gantt','capaciteit','transport']);
+  assert.deepEqual(monthly.availableModuleIds,['gantt','capaciteit']);
+  assert.equal((await f.db.prepare("SELECT module_ids_json FROM cws_billing_plans WHERE id='test-year'").first()).module_ids_json,'["*"]');
+  assert.equal(f.provider.calls.length,0);
+});
 test('only platform owner can approve commercial prices',async t=>{
   const f=await fixture(t,{configure:false});const r=await settings(f.ctx('/api/billing/settings',{method:'PUT',body:approvedConfig}));assert.equal(r.status,403);
   assert.equal((await catalog(f.db,f.env)).checkoutAvailable,false);

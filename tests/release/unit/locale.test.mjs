@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 const helper=await readFile(new URL('../../../js/core/locale.js',import.meta.url),'utf8');
 const catalog=await readFile(new URL('../../../js/core/locale-catalog.js',import.meta.url),'utf8');
+const websiteUI=await readFile(new URL('../../../assets/website/locale-ui.js',import.meta.url),'utf8');
 function context({url='https://app.cws-planning.nl/?app=projecten',cookie='',stored=null,blockedStorage=false,websiteConfig=null}={}){
  const location=new URL(url),values=new Map(stored?[['cws_language',stored]]:[]),events=[],writes=[];
  const document={documentElement:{lang:'nl'},cookie,readyState:'loading',querySelectorAll:()=>[],querySelector:selector=>selector==='#cws-public-config'&&websiteConfig?{textContent:JSON.stringify(websiteConfig)}:null,addEventListener:()=>{}};
@@ -86,4 +87,20 @@ test('a protected checkout does not acquire public language prefixes on its own 
  assert.equal(env.locale.url('/betalen/status/?orderId=fixture'),'\/betalen/status/?orderId=fixture&lang=en');
  assert.equal(env.locale.url('/demo/'),'/demo/?lang=en');
  assert.equal(env.locale.url('https://www.cws-planning.com/demo/'),'https://www.cws-planning.com/en/demo/');
+});
+
+test('a default Dutch website handoff overrides a stale English preference on the separate app origin',()=>{
+ const appOrigin='https://planning-cop.pages.dev';
+ const websiteConfig={publicOrigin:'https://www.cws-planning.com',appOrigin,pageLanguage:'nl',localizedRoutes:['/','/tarieven/']};
+ const website=context({url:'https://www.cws-planning.com/',websiteConfig});
+ vm.runInContext(websiteUI,website.sandbox);
+ assert.equal(website.locale.hasPreference(),false);
+ assert.equal(website.sandbox.CWSUI.url('/tarieven/'),'/tarieven/');
+ const handoff=website.sandbox.CWSUI.url(appOrigin+'/beheer/?start=1&plan=jaar');
+ assert.equal(handoff,appOrigin+'/beheer/?start=1&plan=jaar&lang=nl');
+ const app=context({url:handoff,stored:'en'});
+ assert.equal(app.locale.get(),'nl');
+ assert.equal(app.locale.usePreference('English'),'nl');
+ assert.equal(app.locale.url('/betalen/?company=fixture'),'/betalen/?company=fixture&lang=nl');
+ assert.equal(website.sandbox.CWSUI.url('https://checkout.mollie.com/pay/fixture'),'https://checkout.mollie.com/pay/fixture');
 });

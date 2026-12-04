@@ -50,6 +50,21 @@ test('all public search pages have distinct titles, consistent metadata and fact
   }
 });
 
+test('public Dutch app links carry their language before scripts load and tariffs describe four released modules',async t=>{
+  const {directory}=await generated(t);
+  for(const file of ['index.html','aanmelden/index.html','tarieven/index.html']){
+    const source=await readFile(path.join(directory,file),'utf8');
+    const links=[...source.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(match=>new URL(decode(match[1]),ORIGIN)).filter(url=>url.origin===APP);
+    assert.ok(links.length>0,file+' provides a protected app handoff');
+    for(const url of links)assert.equal(url.searchParams.get('lang'),'nl',url.pathname);
+  }
+  for(const [prefix,expected]of [['','4 modules'],['en/','4 modules'],['de/','4 Module']]){
+    const source=await readFile(path.join(directory,prefix,'tarieven/index.html'),'utf8');
+    assert.ok(visibleText(source).includes(expected));
+    assert.doesNotMatch(visibleText(source),/19 (?:modules|Module)/);
+  }
+});
+
 test('published video metadata matches the 30-second edit and its versioned media', async t => {
   const videoUploadDate = '2026-12-03T20:00:00Z';
   const {directory} = await generated(t, {videoUploadDate});
@@ -147,7 +162,7 @@ test('all eleven branch pages are discoverable and their previews describe the a
 test('locale-ready branch pages keep fixture names intact and load one interface asset version', async t => {
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
-  const version = '20261203-video-pace';
+  const version = '20261204-customer-handoff';
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {

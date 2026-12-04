@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 const plans = [
   { id: 'maand', name: 'CWS Planning maandelijks', interval: 'month', paymentType: 'recurring', amountCents: 5900, totalCents: 7139 },
   { id: 'jaar', name: 'CWS Planning jaarlijks', interval: 'year', paymentType: 'recurring', amountCents: 59900, totalCents: 72479 },
-].map(plan => ({ ...plan, currency: 'EUR', taxRateBps: 2100, seatLimit: 5, moduleIds: ['*'], enabled: true }));
+].map(plan => ({ ...plan, currency: 'EUR', taxRateBps: 2100, seatLimit: 5, moduleIds: ['*'], availableModuleIds: ['projecten','gantt','capaciteit','instellingen'], enabled: true }));
 const billing = { name: 'Werkplaats', email: 'facturen@example.test', addressLine: 'Werkstraat 42', postalCode: '7600 AA', city: 'Borne', country: 'NL', vatId: '' };
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -60,7 +60,7 @@ test('published tariffs remain visible when the closed backend catalog has no pr
   await expect(page.locator('[data-catalog-notice]')).toContainText('Online bestellen is nog niet beschikbaar');
   await expect(page.locator('[data-plan-price]')).toHaveText(['€ 59,00', '€ 599,00']);
   await expect(page.locator('[data-plan-tax]')).toHaveText(['Exclusief btw · per maand', 'Exclusief btw · per jaar']);
-  await expect(page.locator('[data-plan-limits]')).toHaveText(['Tot 5 accounts per bedrijfsomgeving · 19 modules', 'Tot 5 accounts per bedrijfsomgeving · 19 modules']);
+  await expect(page.locator('[data-plan-limits]')).toHaveText(['Tot 5 accounts per bedrijfsomgeving · 4 modules', 'Tot 5 accounts per bedrijfsomgeving · 4 modules']);
   await expect(page.locator('[data-plan-action]')).toHaveText(['Vraag informatie aan', 'Vraag informatie aan']);
   for (const interval of ['month', 'year']) {
     await expect(page.locator(`[data-plan-interval="${interval}"] [data-plan-action]`)).toHaveAttribute('href', '/contact/?interest=tarieven');

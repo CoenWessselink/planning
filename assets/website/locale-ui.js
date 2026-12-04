@@ -19,7 +19,11 @@
     try {const u=new URL(value);if(!u.username&&!u.password&&["https:","http:"].includes(u.protocol))origins.add(u.origin);} catch (_) {}
   }
   function url(value) {
-    if (!L.hasPreference() && L.get() === "nl") return String(value);
+    // The protected Pages origin has separate storage. Carry even the default
+    // Dutch page language so an old app preference cannot change this handoff.
+    let appHandoff=false;
+    try {const target=new URL(value,location.href);appHandoff=target.origin===config.appOrigin&&target.origin!==location.origin;} catch (_) {}
+    if (!L.hasPreference() && L.get() === "nl" && !appHandoff) return String(value);
     const localized=L.url(value);
     if(localized!==String(value))return localized;
     try {

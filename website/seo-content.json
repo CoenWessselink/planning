@@ -7,7 +7,7 @@
   },
   "/functies/": {
     "title": "Functies voor projectplanning en capaciteit | CWS Planning",
-    "description": "Bekijk 19 modules voor projecten, Gantt, capaciteitsplanning, afdelingen, transport, rapportages en bedrijfsbeheer. Vind het overzicht dat bij uw werk past.",
+    "description": "Projecten, Gantt, Capaciteit en Instellingen zijn beschikbaar. Bekijk de vier klantmodules en de overige functies in ontwikkeling.",
     "label": "Functies",
     "h1": "Alle functies voor<br><span class=\"blue\">uw projectplanning.</span>"
   },
@@ -91,7 +91,7 @@
   },
   "/tarieven/": {
     "title": "Tarieven: €59 per maand of €599 per jaar | CWS Planning",
-    "description": "CWS Planning kost €59 per maand of €599 per jaar excl. btw: vijf accounts, één bedrijfsomgeving en alle 19 modules. Bekijk de pakketten en voorwaarden.",
+    "description": "CWS Planning kost €59 per maand of €599 per jaar excl. btw: vijf accounts, één bedrijfsomgeving en vier beschikbare modules. Bekijk de pakketten en voorwaarden.",
     "label": "Tarieven",
     "h1": "Tarieven voor<br><span class=\"blue\">uw bedrijfs&shy;planning.</span>"
   },

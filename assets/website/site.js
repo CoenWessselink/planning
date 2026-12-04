@@ -51,6 +51,11 @@
   const money = (cents, currency = "EUR") => Number.isSafeInteger(cents) ? new Intl.NumberFormat(L.locale(), { style:"currency", currency }).format(cents / 100) : "—";
   const text = (selector, value, root = document) => { const element = $(selector, root); if (element) CWSUI.setText(element, value); };
   const planName = plan => ["CWS Planning maandelijks","CWS Planning jaarlijks"].includes(plan?.name) ? _t(plan.name) : plan?.name || "";
+  const availableModules = plan => Array.isArray(plan?.availableModuleIds) ? plan.availableModuleIds : null;
+  const planModuleLabel = plan => {
+    const modules=availableModules(plan);
+    return modules ? modules.length + _t(" modules") : _t("Projectplanning en capaciteit");
+  };
   const languageHost = document.createElement("div");languageHost.className="language-switcher";
   ($(".site-header .nav-shell")||$(".nav-actions"))?.append(languageHost);
   const siteHeader = $('.site-header');
@@ -475,7 +480,7 @@
     const safeNext=requestedUrl?requestedUrl.pathname+requestedUrl.search+requestedUrl.hash:"/app/";
     primary.href=appLink(safeNext);
     try{
-      const result=await api("/api/auth-methods?next="+encodeURIComponent(safeNext)+(L.hasPreference()||L.get()!=="nl"?"&lang="+L.get():""));
+      const result=await api("/api/auth-methods?next="+encodeURIComponent(safeNext)+(appOrigin!==location.origin||L.hasPreference()||L.get()!=="nl"?"&lang="+L.get():""));
       const url=validDestination(result.loginUrl);
       if(result.available===false||!url)throw new Error(_t("De inlogroute is niet beschikbaar."));
       primary.href=CWSUI.url(url.href);
@@ -707,7 +712,7 @@
           : _t("Eén ") + period + _t(" met één voorafgaande betaling. Er volgt geen automatische verlenging."));
         const limits = [];
         if (Number.isInteger(plan.seatLimit)) limits.push(_t("Tot ") + plan.seatLimit + _t(" accounts per bedrijfsomgeving"));
-        if (Array.isArray(plan.moduleIds) && plan.moduleIds.length) limits.push((plan.moduleIds.includes("*") ? 19 : plan.moduleIds.length) + _t(" modules"));
+        limits.push(planModuleLabel(plan));
         text("[data-plan-limits]", () => limits.join(" · "), card);
         const action = $("[data-plan-action]", card);
         if (live) {
@@ -878,10 +883,9 @@
     function review(){
       const plan=planNow(), b=billingValue();if(!plan)return;
       const root=$("[data-checkout-review]");root.replaceChildren();
-      const modules=Array.isArray(plan.moduleIds)?(plan.moduleIds.includes("*")?19:plan.moduleIds.length):null;
       const entries=[
         [_t("Bedrijf en factuurgegevens"),b.name,[b.addressLine,[b.postalCode,b.city].filter(Boolean).join(" "),b.country,b.email,b.vatId?_t("Btw-nummer: ")+b.vatId:"",b.registrationId?_t("KvK- of ondernemingsnummer: ")+b.registrationId:""].filter(Boolean).join("\n")],
-        [_t("Uw pakket"),planName(plan),[(modules?modules+_t(" modules"):""),(Number.isInteger(plan.seatLimit)?_t("Maximaal ")+plan.seatLimit+_t(" accounts per bedrijfsomgeving"):"")].filter(Boolean).join(" · ")],
+        [_t("Uw pakket"),planName(plan),[planModuleLabel(plan),(Number.isInteger(plan.seatLimit)?_t("Maximaal ")+plan.seatLimit+_t(" accounts per bedrijfsomgeving"):"")].filter(Boolean).join(" · ")],
         [_t("Periode en betaling"),plan.interval==="year"?_t("Twaalf maanden toegang"):_t("Eén maand toegang"),plan.paymentType==="recurring"?_t("Automatische vervolgbetaling van ")+money(planTotal(plan),plan.currency)+_t(" inclusief btw (")+money(plan.amountCents,plan.currency)+_t(" exclusief btw) per ")+(plan.interval==="year"?_t("jaar"):_t("maand"))+_t(". Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode."):_t("Eenmalig vooruitbetalen. Er volgt geen automatische verlenging.")],
       ];
       entries.forEach(([label,title,copy])=>{const block=document.createElement("div");block.className="review-block";const key=document.createElement("span");key.className="review-label";CWSUI.setText(key, () => label);const h=document.createElement("h3");CWSUI.setText(h, () => title);const p=document.createElement("p");CWSUI.setText(p, () => copy);block.append(key,h,p);root.append(block);});
@@ -904,7 +908,7 @@
       if (!plan) { text("[data-payment-help]", () => _t("Kies eerst uw pakket bij de factuurgegevens.")); return; }
       const total = planTotal(plan);
       const period = plan.interval === "year" ? _t("jaar") : _t("maand");
-      text("[data-summary-includes]",() => [(Number.isInteger(plan.seatLimit)?_t("Tot ")+plan.seatLimit+_t(" accounts per bedrijfsomgeving"):""),(plan.moduleIds?.includes("*")?_t("Alle 19 modules"):_t("Projectplanning en capaciteit"))].filter(Boolean).join(" · "));
+      text("[data-summary-includes]",() => [(Number.isInteger(plan.seatLimit)?_t("Tot ")+plan.seatLimit+_t(" accounts per bedrijfsomgeving"):""),planModuleLabel(plan)].filter(Boolean).join(" · "));
       text("[data-summary-plan]", () => planName(plan));text("[data-summary-period]", () => (plan.paymentType === "recurring" ? _t("Per ") : _t("Eén ")) + period);
       text("[data-summary-net]", () => money(plan.amountCents, plan.currency));text("[data-summary-tax]", () => money(total - plan.amountCents, plan.currency));text("[data-summary-total]", () => money(total, plan.currency));text("[data-payment-total]", () => money(total, plan.currency));
       recurringConsent.hidden = plan.paymentType !== "recurring";

@@ -104,16 +104,16 @@ test('No handoff is offered for an unavailable origin or a honeypot acknowledgem
 });
 
 test('Published prices remain visible with checkout closed and are never replaced by test amounts',async({page})=>{
-  await page.route('**/api/billing/catalog',route=>json(route,{ok:true,mode:'test',checkoutAvailable:false,plans:[{id:'test-year',interval:'year',enabled:true,amountCents:100,currency:'EUR',seatLimit:1,moduleIds:['*'],paymentType:'recurring'}]}));
+  await page.route('**/api/billing/catalog',route=>json(route,{ok:true,mode:'test',checkoutAvailable:false,plans:[{id:'test-year',interval:'year',enabled:true,amountCents:100,currency:'EUR',seatLimit:1,moduleIds:['*'],availableModuleIds:['projecten','gantt','capaciteit','instellingen'],paymentType:'recurring'}]}));
   await page.goto('/tarieven/');
   await expect(page.locator('[data-plan-price]')).toHaveText(['€ 59,00','€ 599,00']);
-  await expect(page.locator('[data-plan-limits]')).toHaveText(['Tot 5 accounts per bedrijfsomgeving · 19 modules','Tot 5 accounts per bedrijfsomgeving · 19 modules']);
+  await expect(page.locator('[data-plan-limits]')).toHaveText(['Tot 5 accounts per bedrijfsomgeving · 4 modules','Tot 5 accounts per bedrijfsomgeving · 4 modules']);
   await expect(page.locator('[data-catalog-notice]')).toContainText('Online bestellen is nog niet beschikbaar');
   await expect(page.locator('[data-plan-action]')).toHaveText(['Vraag informatie aan','Vraag informatie aan']);
 });
 
 test('Approved live catalogue prices override published information and show checkout availability separately',async({page})=>{
-  await page.route('**/api/billing/catalog',route=>json(route,{ok:true,mode:'live',checkoutAvailable:true,plans:[{id:'updated-year',interval:'year',enabled:true,amountCents:65000,currency:'EUR',seatLimit:6,moduleIds:['*'],paymentType:'recurring'}]}));
+  await page.route('**/api/billing/catalog',route=>json(route,{ok:true,mode:'live',checkoutAvailable:true,plans:[{id:'updated-year',interval:'year',enabled:true,amountCents:65000,currency:'EUR',seatLimit:6,moduleIds:['*'],availableModuleIds:['projecten','gantt','capaciteit','instellingen'],paymentType:'recurring'}]}));
   await page.goto('/tarieven/');
   const year=page.locator('[data-plan-interval=year]');
   await expect(year.locator('[data-plan-price]')).toHaveText(/650,00/);

@@ -90,7 +90,6 @@ export function translateAuthoredHTML(source, language, translate) {
 }
 
 export function localizeWebsiteLinks(source, language, {publicOrigin, appOrigin, demoOrigin, publicPaths}) {
-  if (language === 'nl') return source;
   const publicHosts = new Set([publicOrigin].filter(Boolean));
   const appHosts = new Set([appOrigin,demoOrigin].filter(Boolean));
   const base = publicOrigin || 'https://website.example';
@@ -102,6 +101,9 @@ export function localizeWebsiteLinks(source, language, {publicOrigin, appOrigin,
     if (!['http:','https:'].includes(target.protocol)) return whole;
     const relative = !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(original), website = relative || publicHosts.has(target.origin);
     if (!website && !appHosts.has(target.origin)) return whole;
+    // Public Dutch URLs remain canonical. An app/demo handoff must be explicit
+    // because its independent origin may remember a different language.
+    if (language === 'nl' && !appHosts.has(target.origin)) return whole;
     if (website && publicPaths.has(target.pathname)) {
       target.pathname = localizedPath(target.pathname,language); target.searchParams.delete('lang');
     } else if (appHosts.has(target.origin) || (website && !/^\/(?:api|assets|cdn-cgi|js|css)\//.test(target.pathname))) {

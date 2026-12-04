@@ -1,6 +1,6 @@
 import { supportsInvoiceText } from './_billing_pdf.js';
 import { language } from './_navigation.js';
-import { COMPANY_MODULES } from './_module_scope.js';
+import { COMPANY_MODULES, effectiveCompanyModules } from './_module_scope.js';
 import { cleanString, httpError, normalizeEmail, readJsonBody } from './_validation.js';
 import { legalPackage, publicLegalPackage, assertLegalConsent, legalEvidence, insertLegalEvidence } from './_legal.js';
 
@@ -56,9 +56,13 @@ export async function getBillingConfig(db) {
 export function planView(plan, config, { hideUnapproved = true } = {}) {
   const amount = hideUnapproved && !Number(config.approved) ? null : plan.amount_cents;
   const tax = amount == null ? null : Math.round(Number(amount) * Number(config.tax_rate_bps) / 10000);
+  const moduleIds = parseJson(plan.module_ids_json, ['*']);
   return { id:plan.id, name:plan.name, interval:plan.interval, paymentType:plan.payment_type, amountCents:amount,
     taxRateBps:Number(config.tax_rate_bps), taxCents:tax, totalCents:amount == null ? null : Number(amount) + tax,
-    currency:config.currency, seatLimit:Number(plan.seat_limit), moduleIds:parseJson(plan.module_ids_json, ['*']), enabled:Boolean(Number(plan.enabled)) };
+    currency:config.currency, seatLimit:Number(plan.seat_limit), moduleIds,
+    // Keep the commercial entitlement intact while describing only modules a
+    // customer can actually open in this release, using the authorization scope.
+    availableModuleIds:effectiveCompanyModules({moduleIds}), enabled:Boolean(Number(plan.enabled)) };
 }
 export async function catalog(db, env) {
   const config = await getBillingConfig(db);

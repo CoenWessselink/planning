@@ -460,9 +460,9 @@ window.CWSLocale?.register({
     "en": "One clear picture.",
     "de": "Ein klares Gesamtbild."
   },
-  "Bekijk alle 19 modules": {
-    "en": "View all 19 modules",
-    "de": "Alle 19 Module ansehen"
+  "Bekijk de functies": {
+    "en": "View the features",
+    "de": "Funktionen ansehen"
   },
   "Projectplanning": {
     "en": "Project planning",
@@ -892,9 +892,9 @@ window.CWSLocale?.register({
     "en": "your project planning.",
     "de": "Ihre Projektplanung."
   },
-  "CWS verbindt de dagelijkse planning met projecten, capaciteit, mensen en beheer. Verken de 19 modules en kijk welke overzichten bij uw werk passen.": {
-    "en": "CWS connects daily scheduling with projects, capacity, people and management. Explore the 19 modules and see which views suit your work.",
-    "de": "CWS verbindet die tägliche Planung mit Projekten, Kapazität, Mitarbeitern und Verwaltung. Entdecken Sie die 19 Module und die zu Ihrer Arbeit passenden Übersichten."
+  "De klantomgeving biedt Projecten, Gantt, Capaciteit en Instellingen. De overige modules in dit overzicht zijn nog niet beschikbaar voor klanten.": {
+    "en": "The customer workspace includes Projects, Gantt, Capacity and Settings. The other modules in this overview are not yet available to customers.",
+    "de": "Der Kundenbereich umfasst Projekte, Gantt, Kapazität und Einstellungen. Die übrigen Module in dieser Übersicht sind für Kunden noch nicht verfügbar."
   },
   "19 modules": {
     "en": "19 modules",
@@ -2192,9 +2192,9 @@ window.CWSLocale?.register({
     "en": "Users and company management",
     "de": "Benutzer und Unternehmensverwaltung"
   },
-  "Tot 5 accounts per bedrijfsomgeving · 19 modules": {
-    "en": "Up to 5 accounts per company workspace · 19 modules",
-    "de": "Bis zu 5 Konten pro Unternehmensumgebung · 19 Module"
+  "Tot 5 accounts per bedrijfsomgeving · 4 modules": {
+    "en": "Up to 5 accounts per company workspace · 4 modules",
+    "de": "Bis zu 5 Konten pro Unternehmensumgebung · 4 Module"
   },
   "Vraag informatie aan": {
     "en": "Request information",
@@ -2824,9 +2824,9 @@ window.CWSLocale?.register({
     "en": "View a suitable tour",
     "de": "Passenden Rundgang ansehen"
   },
-  "Alle 19 modules": {
-    "en": "All 19 modules",
-    "de": "Alle 19 Module"
+  "Alle functies": {
+    "en": "All features",
+    "de": "Alle Funktionen"
   },
   "Samenhang in de werkomgeving": {
     "en": "Connections across the workspace",
@@ -4296,9 +4296,9 @@ window.CWSLocale?.register({
     "en": "After requesting a demo, choose the steel construction example. Its data is fictional. Explore the schedule, assess a change and start again without taking out a subscription.",
     "de": "Wählen Sie nach der Demoanfrage das Stahlbaubeispiel. Die Daten sind fiktiv. Erkunden Sie die Planung, beurteilen Sie eine Änderung und beginnen Sie neu, ohne ein Abonnement abzuschließen."
   },
-  "Voor een eigen bedrijfsomgeving kiest u een zakelijk maand- of jaarabonnement. Beide standaardpakketten omvatten vijf accounts en alle 19 modules. Uw beheerder nodigt collega’s uit en verdeelt de rollen. CWS Planning is planningssoftware; constructieve berekeningen, productiegegevens en de beoordeling van een veilig montageplan blijven afzonderlijke werkzaamheden.": {
-    "en": "For your own company workspace, choose a business monthly or annual subscription. Both standard plans include five accounts and all 19 modules. Your administrator invites colleagues and assigns roles. CWS Planning is scheduling software; structural calculations, production data and the assessment of a safe installation plan remain separate activities.",
-    "de": "Für Ihren eigenen Unternehmensbereich wählen Sie ein geschäftliches Monats- oder Jahresabonnement. Beide Standardpakete umfassen fünf Konten und alle 19 Module. Ihr Administrator lädt Kollegen ein und verteilt Rollen. CWS Planning ist Planungssoftware; statische Berechnungen, Produktionsdaten und die Beurteilung eines sicheren Montageplans bleiben eigenständige Aufgaben."
+  "Voor een eigen bedrijfsomgeving kiest u een zakelijk maand- of jaarabonnement. Beide standaardpakketten omvatten vijf accounts en vier beschikbare modules. Uw beheerder nodigt collega’s uit en verdeelt de rollen. CWS Planning is planningssoftware; constructieve berekeningen, productiegegevens en de beoordeling van een veilig montageplan blijven afzonderlijke werkzaamheden.": {
+    "en": "For your own company workspace, choose a business monthly or annual subscription. Both standard plans include five accounts and four available modules. Your administrator invites colleagues and assigns roles. CWS Planning is scheduling software; structural calculations, production data and the assessment of a safe installation plan remain separate activities.",
+    "de": "Für Ihren eigenen Unternehmensbereich wählen Sie ein geschäftliches Monats- oder Jahresabonnement. Beide Standardpakete umfassen fünf Konten und vier verfügbare Module. Ihr Administrator lädt Kollegen ein und verteilt Rollen. CWS Planning ist Planungssoftware; statische Berechnungen, Produktionsdaten und die Beurteilung eines sicheren Montageplans bleiben eigenständige Aufgaben."
   },
   "Vraag de staalbouwdemo aan": {
     "en": "Request the steel construction demo",
@@ -4552,9 +4552,9 @@ window.CWSLocale?.register({
     "en": "After requesting the demo, choose the fictional property developer example. Explore the connections between phases, tasks and capacity. The demonstration contains no real project or customer data and does not create a subscription.",
     "de": "Wählen Sie nach der Demoanfrage das fiktive Beispiel für Projektentwickler. Erkunden Sie die Zusammenhänge zwischen Phasen, Aufgaben und Kapazität. Die Demonstration enthält keine echten Projekt- oder Kundendaten und schließt kein Abonnement ab."
   },
-  "De standaardabonnementen bieden vijf accounts per bedrijfsomgeving en alle 19 modules. Een gebruiker met lidmaatschappen bij meerdere bedrijven kiest bewust de juiste omgeving. Elke bedrijfsomgeving heeft eigen projecten, instellingen en rollen; het abonnement hoort bij de gekozen bedrijfsomgeving.": {
-    "en": "Standard subscriptions offer five accounts per company workspace and all 19 modules. Users belonging to multiple companies deliberately choose the correct workspace. Each workspace has its own projects, settings and roles; the subscription belongs to the selected company workspace.",
-    "de": "Die Standardabonnements bieten fünf Konten je Unternehmensbereich und alle 19 Module. Benutzer mit Mitgliedschaften bei mehreren Unternehmen wählen bewusst den richtigen Bereich. Jeder Unternehmensbereich hat eigene Projekte, Einstellungen und Rollen; das Abonnement gehört zum ausgewählten Unternehmensbereich."
+  "De standaardabonnementen bieden vijf accounts per bedrijfsomgeving en vier beschikbare modules. Een gebruiker met lidmaatschappen bij meerdere bedrijven kiest bewust de juiste omgeving. Elke bedrijfsomgeving heeft eigen projecten, instellingen en rollen; het abonnement hoort bij de gekozen bedrijfsomgeving.": {
+    "en": "Standard subscriptions offer five accounts per company workspace and four available modules. Users belonging to multiple companies deliberately choose the correct workspace. Each workspace has its own projects, settings and roles; the subscription belongs to the selected company workspace.",
+    "de": "Die Standardabonnements bieten fünf Konten je Unternehmensbereich und vier verfügbare Module. Benutzer mit Mitgliedschaften bei mehreren Unternehmen wählen bewusst den richtigen Bereich. Jeder Unternehmensbereich hat eigene Projekte, Einstellungen und Rollen; das Abonnement gehört zum ausgewählten Unternehmensbereich."
   },
   "Vraag de projectontwikkelaarsdemo aan": {
     "en": "Request the property developer demo",
