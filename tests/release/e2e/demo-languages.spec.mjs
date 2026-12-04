@@ -89,7 +89,7 @@ test('invalid grants and missing sessions keep the selected language without tru
     await expect(page).toHaveURL(harness.demoOrigin+'/start/?lang=de');
     await expect(page.locator('#demoRequestAgain')).toHaveAttribute('href',harness.publicOrigin+'/demo/aanvragen/?lang=de');
     await page.goto(harness.demoOrigin+'/app/?lang=de&next=https%3A%2F%2Fforeign.example%2F');
-    await expect(page).toHaveURL(harness.publicOrigin+'/demo/aanvragen/?reason=session&lang=de');
+    await expect(page).toHaveURL(harness.publicOrigin+'/de/demo/aanvragen/?reason=session');
     await expect(page.locator('html')).toHaveAttribute('lang','de');
     const response=await context.request.get(harness.demoOrigin+'/app/?lang=unsupported',{maxRedirects:0,headers:{Cookie:''}});
     expect(response.status()).toBe(303);

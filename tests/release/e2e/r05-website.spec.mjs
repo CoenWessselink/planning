@@ -100,11 +100,15 @@ for (const width of [360,390]) {
     await nav.getByRole('link',{name:'Functies',exact:true}).click();
     await expect(page).toHaveURL(/\/functies\/$/);
     await expect(page.getByRole('navigation',{name:'Hoofdnavigatie',exact:true})).toBeHidden();
-    await page.getByRole('searchbox',{name:'Zoek een module',exact:true}).fill('transport');
-    const transport = page.getByRole('article').filter({has:page.getByRole('heading',{name:'Transportplanning',exact:true})});
-    await expect(transport).toBeVisible();
+    await expect(page.locator('.module-card')).toHaveCount(4);
+    await page.getByRole('searchbox',{name:'Zoek een module',exact:true}).fill('instellingen');
+    const settings = page.getByRole('article').filter({has:page.getByRole('heading',{name:'Instellingen',exact:true})});
+    await expect(settings).toBeVisible();
     await expect(page.locator('[data-module-count]')).toHaveText('1 module');
     await noHorizontalOverflow(page);
+    await page.getByRole('searchbox',{name:'Zoek een module',exact:true}).fill('transport');
+    await expect(page.locator('.module-card:visible')).toHaveCount(0);
+    await expect(page.locator('[data-module-count]')).toHaveText('0 modules');
     await page.getByRole('searchbox',{name:'Zoek een module',exact:true}).fill('onvindbaar-voorbeeld');
     await expect(page.getByText('Geen module gevonden.',{exact:false})).toBeVisible();
     await page.goto('/website/');

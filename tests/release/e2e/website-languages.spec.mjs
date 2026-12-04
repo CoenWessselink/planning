@@ -37,11 +37,21 @@ for(const language of ['de','en'])test(`public website ${language}: authored pag
   // labels are audited as well as the authored static HTML. No provider is used.
   await page.setViewportSize({width:390,height:844});
   for(const entry of pages.filter(p=>!['/betalen/','/betalen/status/'].includes(p.path))){
-    // The local combined app build exposes the public homepage at /website/;
-    // production's public build serves the exact same generated HTML at /.
-    await page.goto((entry.path==='/'?'/website/':entry.path)+'?lang='+language,{waitUntil:'domcontentloaded'});
+    // The combined build keeps the Dutch homepage at /website/. Its generated
+    // EN/DE homepages use the production paths; other entries also exercise
+    // the supported legacy language-query redirect to their static document.
+    await page.goto(entry.path==='/'?'/'+language+'/':entry.path+'?lang='+language,{waitUntil:'domcontentloaded'});
     await expect(page.locator('html')).toHaveAttribute('lang',language);
     await expect(page.locator('[data-cws-language]')).toBeVisible();
+    if(entry.path==='/demo/aanvragen/')await expect(page.locator('textarea#message')).toHaveAttribute('placeholder',language==='de'?'Zum Beispiel: die Auslastung unserer Montageteams.':'For example: the utilisation of our installation teams.');
+    if(entry.path==='/contact/')await expect(page.locator('textarea#message')).toHaveAttribute('placeholder',language==='de'?'Beschreiben Sie kurz, was Sie besprechen möchten.':'Briefly describe what you would like to discuss.');
+    const poster='/assets/website/product-demo-poster.'+language+'.png?v=20261204-complete-languages';
+    if(entry.path==='/'){
+      await expect(page.locator('.video-teaser img')).toHaveAttribute('src',poster);
+      await page.locator('.video-teaser img').scrollIntoViewIfNeeded();
+      await expect.poll(()=>page.locator('.video-teaser img').evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
+    }
+    if(entry.path==='/demo/')await expect(page.locator('#product-video')).toHaveAttribute('poster',poster);
     if(await page.locator('[data-plan-grid]').count())for(const plan of plans){
       const action=page.locator(`[data-plan-interval="${plan.interval}"] [data-plan-action]`);
       await expect(action).toHaveText(translated[language][plan.interval]);

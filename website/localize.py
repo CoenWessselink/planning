@@ -34,6 +34,7 @@ class Element:
     end: str = ""
     children: list = field(default_factory=list)
     skipped: bool = False
+    attributes_skipped: bool = False
     brand: bool = False
 
 
@@ -54,8 +55,10 @@ class AuthoredHTML(HTMLParser):
         parent = self.stack[-1]
         attrs = dict(attributes)
         classes = (attrs.get("class") or "").split()
+        protected = parent.skipped or attrs.get("translate") == "no" or (self.legal and tag == "main")
         element = Element(tag, self.get_starttag_text(), attrs,
-                          skipped=parent.skipped or tag in SKIP or attrs.get("translate") == "no" or (self.legal and tag == "main"),
+                          skipped=protected or tag in SKIP,
+                          attributes_skipped=protected or (tag in SKIP and tag != "textarea"),
                           brand=parent.brand or "brand" in classes)
         parent.children.append(element)
         if tag not in VOID and not closed:
@@ -112,7 +115,9 @@ def _render(node):
     extras = []
     if bindings:
         extras.append('data-cws-i18n-node="' + escape(json.dumps(bindings, ensure_ascii=False, separators=(",", ":")), quote=True) + '"')
-    if not node.skipped:
+    # Textarea values belong to the visitor; their authored hints and labels
+    # are interface copy and still need explicit translation bindings.
+    if not node.attributes_skipped:
         for attribute in ["title", "placeholder", "aria-label", "alt"]:
             value = node.attrs.get(attribute)
             if value and LETTERS.search(value) and "data-cws-i18n-" + attribute not in node.attrs:

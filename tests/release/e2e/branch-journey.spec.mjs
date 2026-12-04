@@ -25,8 +25,9 @@ for (const width of [390, 1440]) test('chosen branch survives the real request a
   try {
     await page.goto(harness.publicOrigin + '/voor-wie/installateur/?lang=de');
     const entry = page.locator('main a[href*="/demo/aanvragen/"][href*="sector=installateur"]').first();
-    await expect(entry).toHaveAttribute('href', /[?&]lang=de(?:&|$)/);
+    await expect(entry).toHaveAttribute('href', '/de/demo/aanvragen/?sector=installateur');
     await entry.click();
+    await expect(page).toHaveURL(harness.publicOrigin + '/de/demo/aanvragen/?sector=installateur');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await expect(page.locator('[data-demo-selection=installateur]')).toBeVisible();
     expect(await page.evaluate(() => CWSLocale.missing())).toEqual([]);
@@ -70,7 +71,7 @@ test('expired demo preserves only a known branch and language, never a return UR
   const {context, page, external} = await visitor(browser, {width:390, height:844});
   try {
     await page.goto(harness.demoOrigin + '/keuze/?sector=machinebouwer&lang=en&next=https%3A%2F%2Fexample.invalid%2F&email=private%40example.test');
-    await expect(page).toHaveURL(harness.publicOrigin + '/demo/aanvragen/?reason=session&sector=machinebouwer&lang=en');
+    await expect(page).toHaveURL(harness.publicOrigin + '/en/demo/aanvragen/?reason=session&sector=machinebouwer');
     await expect(page.locator('[data-demo-selection=machinebouwer]')).toBeVisible();
     for (const sector of ['constructor', '__proto__', 'internal', '../../app', '<script>']) {
       const response = await context.request.get(harness.demoOrigin + '/keuze/?' + new URLSearchParams({sector, lang:'unknown', next:'https://example.invalid/'}), {maxRedirects:0});

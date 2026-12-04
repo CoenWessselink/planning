@@ -63,9 +63,10 @@ export function translateAuthoredHTML(source, language, translate) {
     if (/^<(?:script|style)\b|^<!/i.test(token)) { parent.index += 1; rendered.push(token); continue; }
     if (token.startsWith('<')) {
       const tag = token.match(/^<([\w:-]+)/)[1].toLowerCase(), attrs = attributes(token);
-      const skip = parent.skip || attrs.translate === 'no' || ['script','style','svg','math','code','pre','textarea'].includes(tag);
+      const skipAttributes = parent.skip || attrs.translate === 'no' || ['script','style','svg','math','code','pre'].includes(tag);
+      const skip = skipAttributes || tag === 'textarea';
       const inNoscript = parent.inNoscript || tag === 'noscript';
-      if (!skip) for (const attribute of ['title','placeholder','aria-label','alt']) {
+      if (!skipAttributes) for (const attribute of ['title','placeholder','aria-label','alt']) {
         const marker = 'data-cws-i18n-' + attribute;
         if (!Object.hasOwn(attrs,marker)) continue;
         const translated = escapeHTML(translate(attrs[marker] || attrs[attribute] || '',language));

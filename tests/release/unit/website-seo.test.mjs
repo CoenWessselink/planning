@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
+import {loadWebsiteTranslations,translateAuthoredHTML} from '../../../website/i18n.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 const ORIGIN = 'https://www.cws-planning.com';
@@ -77,7 +78,11 @@ test('published video metadata matches the 30-second edit and its versioned medi
     assert.equal(video.uploadDate,videoUploadDate);
     assert.equal(video.inLanguage,'nl-NL','The film itself has Dutch on-screen text and captions');
     assert.equal(video.contentUrl,ORIGIN+'/assets/website/product-demo.mp4?v=20261203-video-pace');
-    assert.equal(video.thumbnailUrl,ORIGIN+'/assets/website/product-demo-poster.webp?v=20261203-video-pace');
+    const poster=prefix?'/assets/website/product-demo-poster.'+prefix.slice(0,-1)+'.png?v=20261204-complete-languages':'/assets/website/product-demo-poster.webp?v=20261203-video-pace';
+    assert.equal(video.thumbnailUrl,ORIGIN+poster);
+    assert.ok(source.includes('poster="'+poster+'"'),'The video preview uses the page language');
+    const home=await readFile(path.join(directory,prefix,'index.html'),'utf8');
+    assert.ok(home.includes('src="'+poster+'"'),'The homepage teaser uses the same localized preview');
     const config = JSON.parse(source.match(/<script type="application\/json" id="cws-public-config">([^<]+)<\/script>/)[1]);
     assert.equal(config.videoDuration,30);
     assert.deepEqual([...source.matchAll(/data-seek="([^"]+)"/g)].map(match=>Number(match[1])),[0,3,7,13,18,25]);
@@ -307,4 +312,23 @@ test('translated customer steps and legal information are complete static docume
       assert.ok(visibleText(source).includes({nl:'In ontwikkeling',en:'In development',de:'In Entwicklung'}[language]));
     }
   }
+});
+
+test('textarea hints are translated in static HTML while entered text is preserved',async t=>{
+  const {directory}=await generated(t);
+  const expected={
+    en:{'demo/aanvragen':'For example: the utilisation of our installation teams.',contact:'Briefly describe what you would like to discuss.'},
+    de:{'demo/aanvragen':'Zum Beispiel: die Auslastung unserer Montageteams.',contact:'Beschreiben Sie kurz, was Sie besprechen möchten.'},
+  };
+  for(const [language,routes] of Object.entries(expected))for(const [route,placeholder] of Object.entries(routes)){
+    const source=await readFile(path.join(directory,language,route,'index.html'),'utf8');
+    const textarea=source.match(/<textarea\b[^>]*\bid="message"[^>]*>/)?.[0];
+    assert.ok(textarea?.includes('data-cws-i18n-placeholder='),language+'/'+route+' binds its authored hint');
+    assert.ok(textarea.includes('placeholder="'+placeholder+'"'),language+'/'+route+' serves the translated hint before scripts load');
+  }
+  const translate=await loadWebsiteTranslations();
+  const source='<textarea placeholder="Vertel kort wat u wilt bespreken." data-cws-i18n-placeholder="Vertel kort wat u wilt bespreken.">Opslaan</textarea>';
+  const rendered=translateAuthoredHTML(source,'de',translate);
+  assert.ok(rendered.includes('placeholder="Beschreiben Sie kurz, was Sie besprechen möchten."'));
+  assert.ok(rendered.endsWith('>Opslaan</textarea>'),'A customer value remains exact even when it matches an interface translation key');
 });

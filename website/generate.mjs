@@ -27,6 +27,9 @@ if (configuredVideoDate && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z
 // translated in the response just like searchable pages.
 const publicPaths = new Set(pages.map(page => page.path));
 const translate = await loadWebsiteTranslations();
+const videoPosterPath = language => language === 'nl'
+  ? '/assets/website/product-demo-poster.webp?v=' + video.cacheVersion
+  : '/assets/website/product-demo-poster.' + language + '.png?v=20261204-complete-languages';
 const config = { localizedRoutes:[...publicPaths], releasedModuleIds:['projecten','gantt','capaciteit','instellingen'], publicOrigin, appOrigin, demoOrigin, indexing: indexable, videoType: "product-introduction", videoDuration: video.duration, demoSectors: branches.map(branch => ({id: branch.slug, name: branch.name})) };
 const html = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const safeJSON = value => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
@@ -66,6 +69,7 @@ for (const page of pages) {
   const description = translate(page.description, language);
   const route = localizedPath(page.path, language);
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
+  content = content.replaceAll(videoPosterPath('nl'), videoPosterPath(language));
   content = content.replace('<html lang="nl">', '<html lang="' + language + '" data-cws-static-locale="' + language + '">');
   // Share the customer entry points across every generated public page.
   // Both links remain usable before scripts load.
@@ -138,7 +142,7 @@ for (const page of pages) {
     if (crumbs.length) graph.push({"@type":"BreadcrumbList","@id":canonical + "#breadcrumb",itemListElement:crumbs.map((crumb, index) => ({"@type":"ListItem",position:index + 1,name:translate(crumb.label,language),item:publicOrigin + localizedPath(crumb.path,language)}))});
     // Do not fabricate a publication date or ratings to obtain video/app rich
     // results. Video markup is emitted only with a real supplied upload date.
-    if (page.path === "/demo/" && configuredVideoDate) graph.push({"@type":"VideoObject",name:translate("CWS Planning in " + video.duration + " seconden",language),description:translate("Korte productintroductie met geluid en fictieve demogegevens. Projecten, taken, afhankelijkheden en capaciteit.",language),thumbnailUrl:publicOrigin + "/assets/website/product-demo-poster.webp?v=" + video.cacheVersion,contentUrl:publicOrigin + "/assets/website/product-demo.mp4?v=" + video.cacheVersion,uploadDate:configuredVideoDate,duration:"PT" + video.duration + "S",inLanguage:video.language,isFamilyFriendly:true});
+    if (page.path === "/demo/" && configuredVideoDate) graph.push({"@type":"VideoObject",name:translate("CWS Planning in " + video.duration + " seconden",language),description:translate("Korte productintroductie met geluid en fictieve demogegevens. Projecten, taken, afhankelijkheden en capaciteit.",language),thumbnailUrl:publicOrigin + videoPosterPath(language),contentUrl:publicOrigin + "/assets/website/product-demo.mp4?v=" + video.cacheVersion,uploadDate:configuredVideoDate,duration:"PT" + video.duration + "S",inLanguage:video.language,isFamilyFriendly:true});
     meta.push('<script type="application/ld+json">' + safeJSON({"@context":"https://schema.org","@graph":graph}) + "</script>");
   }
   if ((content.match(/<!--CWS_META-->/g) || []).length !== 1 || (content.match(/<!--CWS_CONFIG-->/g) || []).length !== 1) throw new Error("Metadata/config anchor missing or duplicated: " + page.file);
