@@ -812,7 +812,10 @@
   function pointerDown(event) {
     if (event.button !== 0 || dragging) return;
     suppressClick = false;
-    if (pendingCommit || event.target.closest("button,input,select,textarea")) return;
+    // A touch contact can hit the menu even when its centre is on a narrow bar.
+    // Keep a tap native and let movement past the drag threshold move the work.
+    const touchMenu = event.pointerType === "touch" && event.target.closest('.dp-block [data-action="block-menu"]');
+    if (pendingCommit || (!touchMenu && event.target.closest("button,input,select,textarea"))) return;
     const left = event.target.closest("[data-left-resize]"), column = event.target.closest("[data-column-resize]"), pick = event.target.closest("[data-pick-grip]"), block = event.target.closest(".dp-block");
     if (left || column) {
       event.preventDefault(); dragging = { kind: left ? "left-width" : "column-width", pointerId: event.pointerId, node: left || column, startX: event.clientX, startY: event.clientY, width: left ? view.leftWidth : column.parentElement.getBoundingClientRect().width, column: column?.dataset.columnResize, moved: false };
@@ -821,11 +824,13 @@
     } else if (block) {
       const ids = selectedOr(getIds(block)), items = getItems(ids); if (!items.length || items.some(item => !canEdit(item) || item.locked)) return;
       const track = block.closest(".dp-track");
-      event.preventDefault();
-      (event.target.closest("[data-resize]") || block).focus({ preventScroll: true });
+      if (!touchMenu) {
+        event.preventDefault();
+        (event.target.closest("[data-resize]") || block).focus({ preventScroll: true });
+      }
       dragging = { kind: "block", pointerId: event.pointerId, node: block, startX: event.clientX, startY: event.clientY, sourceTrack: track, origin: pointOnTrack(track, event.clientX), items: clone(items), ids, resize: event.target.closest("[data-resize]")?.dataset.resize || "", resourceId: block.dataset.sourceResource, resourceKind: block.dataset.sourceKind, moved: false };
     } else return;
-    dragging.captureNode = event.target.closest("[data-resize]") || dragging.node;
+    dragging.captureNode = touchMenu || event.target.closest("[data-resize]") || dragging.node;
     try { dragging.captureNode.setPointerCapture(event.pointerId); } catch (_) {}
   }
   function preview(message, valid = true, warnings = false) {

@@ -121,6 +121,16 @@ test('tablet touch drag uses the same canonical commit and day timeline', async 
     for(let i=1;i<=12;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+hour.width/2*i/12,y,id:1}]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await expect.poll(async()=>{const {value}=await state(request,baseURL,company.id);return value.planningAssignments.find(a=>a.id==='N03').startTime;}).toBe('13:30');
+    const actions = source.locator('[data-action="block-menu"]');
+    await actions.tap();
+    await expect(frame.locator('[data-context-action="edit"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    const menuBox = await actions.boundingBox(), menuX = menuBox.x + menuBox.width/2, menuY = menuBox.y + menuBox.height/2;
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:menuX,y:menuY,id:2}]});
+    for(let i=1;i<=12;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:menuX+hour.width/2*i/12,y:menuY,id:2}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await expect.poll(async()=>{const {value}=await state(request,baseURL,company.id);return value.planningAssignments.find(a=>a.id==='N03').startTime;}).toBe('14:00');
+    await expect(frame.locator('[data-context-action="edit"]')).toHaveCount(0);
     await info.attach('tablet-touch-move',{body:await page.screenshot(),contentType:'image/png'});
   }finally{await context.close();}
 });
