@@ -87,7 +87,10 @@ function messageFrom(input) {
     let decoded;
     try { decoded = atob(invoice.content); } catch { throw new InputError('MAIL_INVOICE_INVALID'); }
     if (!decoded.startsWith('%PDF-1.') || !decoded.trimEnd().endsWith('%%EOF')) throw new InputError('MAIL_INVOICE_INVALID');
-    message.attachments = [{filename:invoice.filename,content:invoice.content,type:'application/pdf',disposition:'attachment'}];
+    // The service request is JSON/base64; native EMAIL.send needs the PDF bytes.
+    // Passing the base64 string can attach that text instead of the document.
+    const content = Uint8Array.from(decoded, character => character.charCodeAt(0)).buffer;
+    message.attachments = [{filename:invoice.filename,content,type:'application/pdf',disposition:'attachment'}];
   }
   return message;
 }
