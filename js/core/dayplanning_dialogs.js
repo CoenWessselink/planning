@@ -41,8 +41,8 @@
     const finish=()=>{drag=null;};header.addEventListener('pointerup',finish);header.addEventListener('pointercancel',finish);
     return{el,close,error,action};
   }
-  async function persist(reason){
-    const saved=await C().persistNow?.(reason);
+  async function persist(reason,validateMerged){
+    const saved=validateMerged ? await C().retryRemoteSave(reason,validateMerged) : await C().persistNow?.(reason);
     if(saved===false||saved?.ok===false||C().hasPendingChanges?.())throw new Error(C().storageStatus?.lastError||t('De wijziging is lokaal bewaard, maar nog niet centraal bevestigd. Probeer opnieuw op te slaan.'));
   }
   function validateMasterChange(update){
@@ -54,12 +54,16 @@
     const check=M().validate(candidate,items,{replacingIds:items.map(row=>row.id)});
     if(!check.ok)throw new Error([...new Set(check.errors.map(e=>t(e.message)))].join('\n'));
   }
-  async function saveItems(items,{reason='dayplanning_assignment_updated',removeIds=[]}={}){
+  async function saveItems(items,{reason='dayplanning_assignment_updated',removeIds=[],compare=false}={}){
     for(const a of items)if(!canEdit(a.departmentId))throw new Error(t('Je hebt geen bewerkrechten voor deze afdeling.'));
     const existing=M().list(state());for(const id of removeIds){const a=existing.find(x=>x.id===id);if(!a||!canEdit(a.departmentId))throw new Error(t('Je hebt geen bewerkrechten voor deze afdeling.'));}
     const result=C().mutate(reason,{assignmentIds:items.map(x=>x.id),removeIds},draft=>{const applied=M().applyToDraft(draft,items,{replacingIds:items.map(x=>x.id),removeIds});if(!applied.ok)throw new Error(applied.errors.map(e=>e.message).join('\n'));return draft;});
     if(result?.ok===false)throw new Error(result.errors?.join('\n')||t('Opslaan is niet gelukt.'));
-    await persist(reason);B()?.refresh?.();return result;
+    const verifyMerge=merged=>{
+      const check=M().validate(merged,items,{replacingIds:items.map(item=>item.id),removeIds});
+      if(!check.ok) throw new Error(check.errors.map(error=>error.message).join('\n'));
+    };
+    await persist(reason,compare ? verifyMerge : null);B()?.refresh?.();return result;
   }
   const getAssignment=id=>M().list(state()).find(a=>String(a.id)===String(id));
   function resolveAssignment(value={}){
@@ -161,9 +165,13 @@
     if(canManage()&&!original.locked&&Number(original.remainingHours)>0)d.action('Restwerk opnieuw plannen',()=>{d.close();openRemaining(original.id);});
     if(original.locked&&canEdit(original.departmentId))d.action('Ontgrendelen',async()=>{await saveItems([{...original,locked:false}]);d.close();openAssignment({assignmentId:original.id});});
     if(!readonly){
-      const isNew=()=>!state().planningAssignments?.some(a=>a.id===original.id);
-      let unassignedButton;
-      async function saveAssignment(unassigned){
+      const localCreations=new Set();
+      const isNew=()=>localCreations.has(original.id)||!state().planningAssignments?.some(a=>a.id===original.id);
+      let unassignedButton, lastUnassigned=false, saving=false;
+      const compareButton=d.action('Opnieuw vergelijken',()=>saveAssignment(lastUnassigned,true),{testid:'dp-compare'});
+      compareButton.hidden=true;
+      async function saveAssignment(unassigned,compare=false){
+        if(saving)return;
         if(!form.reportValidity()||unassigned&&!isNew())return;
         let item=collect();
         if(!item.projectId||!item.departmentId||!item.title)throw new Error(t('Kies een project en afdeling en vul het werk in.'));
@@ -177,7 +185,14 @@
           if(unassignedButton)unassignedButton.hidden=!isNew()||!(item.employeeIds.length||item.resourceBookings.length)||!M().validate(state(),[draft],options).ok;
           return;
         }
-        await saveItems([candidate]);d.close();toast(t('Werkpakket opgeslagen.'));
+        if(isNew())localCreations.add(original.id);
+        saving=true;lastUnassigned=unassigned;form.inert=true;
+        try{
+          await saveItems([candidate],{compare});d.close();toast(t('Werkpakket opgeslagen.'));
+        }catch(error){
+          compareButton.hidden=!C().storageStatus?.conflictActionRequired;
+          d.error(!compareButton.hidden&&!compare ? t('De planning is intussen gewijzigd. Je invoer staat nog in dit venster. Kies Opnieuw vergelijken om verder te gaan.') : t(error.message));
+        }finally{saving=false;form.inert=false;}
       }
       if(isNew()){
         unassignedButton=d.action('Als concept zonder inzet opslaan',()=>saveAssignment(true),{testid:'dp-save-unassigned'});

@@ -4343,6 +4343,14 @@
     "en": "Reconnect",
     "de": "Erneut verbinden"
   },
+  "De planning is intussen gewijzigd. Je invoer staat nog in dit venster. Kies Opnieuw vergelijken om verder te gaan.": {
+    "en": "The shared plan has changed. Your entries are still in this window. Choose Compare again to continue.",
+    "de": "Die gemeinsame Planung hat sich geändert. Ihre Eingaben stehen weiterhin in diesem Fenster. Wählen Sie Erneut vergleichen, um fortzufahren."
+  },
+  "Dezelfde gegevens zijn verschillend gewijzigd. Uw wijzigingen blijven in dit scherm; er is niets overschreven.": {
+    "en": "The same data was edited differently. Your changes remain in this window. No data has been overwritten.",
+    "de": "Dieselben Daten wurden unterschiedlich geändert. Ihre Änderungen bleiben in diesem Fenster. Es wurden keine Daten überschrieben."
+  },
   "Opnieuw vergelijken": {
     "en": "Compare again",
     "de": "Erneut vergleichen"

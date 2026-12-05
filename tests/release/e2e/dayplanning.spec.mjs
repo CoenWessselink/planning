@@ -12,9 +12,9 @@ async function fixture(request,baseURL,state=dayPlanningB0()){
   const company=(await response.json()).company,before=await serverState(request,baseURL,company);
   await saveState(request,baseURL,company,state,before.version);return company;
 }
-async function openBoard(page,context,baseURL,company){
+async function openBoard(page,context,baseURL,company,language){
   const selected=await context.request.post('/api/companies',{headers:headers(baseURL),data:{action:'select',companyId:company.id}});expect(selected.ok(),await selected.text()).toBe(true);
-  await page.goto('/index.html?app=capaciteit-dagplanning',{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
+  await page.goto('/index.html?app=capaciteit-dagplanning'+(language?'&lang='+language:''),{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
   const frame=page.frameLocator('#appFrame');await expect(frame.locator('[data-testid="dayplanning-board"]')).toHaveAttribute('data-ready','true');return frame;
 }
 async function expectTotals(frame,{required=B0.required,planned=B0.planned,unassigned=B0.unassigned,roster=B0.roster}={}){for(const [key,value]of Object.entries({required,planned,unassigned,roster}))await expect(frame.getByTestId('dp-metric-'+key)).toHaveText(String(value));}
@@ -348,4 +348,67 @@ test('each picker retains its own search and the table can split work from its r
   const {state}=await serverState(request,baseURL,company);
   expect(state.planningAssignments.filter(r=>r.ganttTaskId==='T-N02').map(r=>r.hours).sort((a,b)=>a-b)).toEqual([1.25,4.75]);
   await expect(search).toHaveValue('Lassen');
+});
+
+test('a stale project form and subsequent loose work package confirm the shared save before closing', async ({page,context,request,baseURL}) => {
+  const company = await fixture(request, baseURL), frame = await openBoard(page,context,baseURL,company);
+  const number = 'P-LOS';
+  // This is the ordinary module switch, without a document reload.
+  await page.evaluate(() => Router.loadApp('projecten'));
+  await frame.locator('#newProject').click();
+  await frame.locator('#npNr').fill(number);
+  await frame.locator('#npName').fill('Project voor los werk');
+  const current = await serverState(request, baseURL, company);
+  current.state.projects.byId['P-26041'].client = 'Gewijzigd in ander tabblad';
+  await saveState(request,baseURL,company,current.state,current.version);
+  await frame.locator('#npSave').click();
+  await expect(frame.locator('#npCompare')).toBeVisible();
+  await expect(frame.locator('#npName')).toHaveValue('Project voor los werk');
+  expect((await serverState(request,baseURL,company)).state.projects.byId[number]).toBeUndefined();
+  await frame.locator('#npCompare').click();
+  await expect(frame.locator('#npBackdrop')).toBeHidden();
+  const after = await serverState(request,baseURL,company);
+  expect(after.state.projects.byId[number].name).toBe('Project voor los werk');
+  expect(after.state.projects.byId['P-26041'].client).toBe('Gewijzigd in ander tabblad');
+  await page.evaluate(() => Router.loadApp('capaciteit-dagplanning'));
+  await frame.locator('.dp-toolbar [data-action="add-assignment"]').click();
+  const dialog = frame.getByTestId('dp-assignment-dialog');
+  await dialog.locator('[name="projectId"]').selectOption(number);
+  await dialog.locator('[name="title"]').fill('Los werk na projectaanmaak');
+  await dialog.locator('[name="departmentId"]').selectOption('PR');
+  await dialog.locator('[name="hours"]').fill('0,8');
+  const next = await serverState(request,baseURL,company);
+  next.state.projects.byId['P-26042'].client = 'Andere opdrachtgever';
+  await saveState(request,baseURL,company,next.state,next.version);
+  await dialog.getByTestId('dp-save').click();
+  await expect(dialog.getByTestId('dp-compare')).toBeVisible();
+  await expect(dialog.locator('[name="hours"]')).toHaveValue('0,8');
+  await dialog.getByTestId('dp-compare').click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload({waitUntil:'domcontentloaded'});
+  const final = (await serverState(request,baseURL,company)).state;
+  expect(final.projects.byId['P-26042'].client).toBe('Andere opdrachtgever');
+  expect(final.planningAssignments.filter(row => row.projectId === number)).toMatchObject([{title:'Los werk na projectaanmaak',hours:0.8,employeeIds:[],resourceBookings:[]}]);
+});
+
+for (const [language, compareLabel, staleMessage, overlapMessage] of [
+  ['nl','Opnieuw vergelijken','Je invoer staat nog in dit venster','verschillend gewijzigd'],
+  ['en','Compare again','Your entries are still in this window','edited differently'],
+  ['de','Erneut vergleichen','Ihre Eingaben stehen weiterhin in diesem Fenster','unterschiedlich geändert']
+]) test(`comparing simultaneous edits to the same work package in ${language} preserves the saved value and local draft`, async ({page,context,request,baseURL}) => {
+  const company = await fixture(request,baseURL), frame = await openBoard(page,context,baseURL,company,language);
+  const dialog = await editWork(frame,'N03');
+  await dialog.locator('[name="hours"]').fill('0,8');
+  const current = await serverState(request,baseURL,company);
+  current.state.planningAssignments.find(row=> row.id==='N03').hours=2;
+  await saveState(request,baseURL,company,current.state,current.version);
+  await dialog.getByTestId('dp-save').click();
+  await expect(dialog.getByTestId('dp-compare')).toHaveText(compareLabel);
+  await expect(dialog.getByTestId('dp-dialog-errors')).toContainText(staleMessage);
+  await dialog.getByTestId('dp-compare').click();
+  await expect(dialog.getByTestId('dp-dialog-errors')).toContainText(overlapMessage);
+  await expect(dialog.locator('[name="hours"]')).toHaveValue('0,8');
+  const latest = await serverState(request,baseURL,company);
+  expect(latest.state.planningAssignments.find(row => row.id==='N03').hours).toBe(2);
+  expect(latest.version).toBe(current.version + 1);
 });

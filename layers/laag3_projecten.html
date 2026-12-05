@@ -1,6 +1,6 @@
 <!doctype html><html lang="nl"><head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
-<script src="/js/core/locale-catalog.js?v=20261204-employees-logo"></script>
+<script src="/js/core/locale-catalog.js?v=20261205-bevestigd"></script>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2"/>
 <script src="../js/core/project_status_model.js?v=20261203-language-complete2"></script>
@@ -180,7 +180,9 @@
       <div id="npDeptHours"></div>
       <div class="np-summary"><strong id="npTotal" data-cws-i18n-node="{&quot;0&quot;:&quot;Totaal benodigd: 0 uur&quot;}">Totaal benodigd: 0 uur</strong><p class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Historische uren en oorspronkelijke notities blijven behouden, ook wanneer een afdeling is verwijderd.&quot;}">Historische uren en oorspronkelijke notities blijven behouden, ook wanneer een afdeling is verwijderd.</p></div>
     </div>
+      <p class="smallmuted" id="npSaveError" role="alert" hidden></p>
       <div class="np-footer">
+        <button class="btn" id="npCompare" hidden data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw vergelijken&quot;}">Opnieuw vergelijken</button>
         <span class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuwe afdelingen maakt u bij Instellingen → Afdelingen.&quot;}">Nieuwe afdelingen maakt u bij Instellingen → Afdelingen.</span>
         <button class="btn danger r02-project-delete" id="npDelete" hidden data-cws-i18n-node="{&quot;0&quot;:&quot;Project verwijderen&quot;}">Project verwijderen</button>
         <button class="btn" id="npCancel" data-cws-i18n-node="{&quot;0&quot;:&quot;Annuleren&quot;}">Annuleren</button>
@@ -193,7 +195,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261203-language-complete2"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261205-bevestigd"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
@@ -425,7 +427,8 @@ var CWS = window.CWS;</script>
     }catch(error){ recalcNeedHoursFromDeptRows(); UI.toast(error.message || CWSL.t('Uren konden niet worden bijgewerkt.')); return false; }
   }
 
-  let __editProjectId = null;
+  let __editProjectId = null, pendingProjectId = null, projectSaving = false;
+  window.CWS_ModuleBeforeLeave = () => !projectSaving;
 
   function buildDeptHoursInputs(project){
     const st = CWS.getState();
@@ -460,6 +463,10 @@ var CWS = window.CWS;</script>
   function openProjectModal(projectId){
     const st = CWS.getState();
     __editProjectId = projectId || null;
+    pendingProjectId = null;
+    document.getElementById("npSaveError").hidden = true;
+    document.getElementById("npCompare").hidden = true;
+    document.getElementById("npNr").readOnly = false;
     const p = projectId ? (st.projects?.byId?.[projectId] || null) : null;
     document.querySelector('#npBackdrop .modal-head').childNodes[0].textContent = (p? CWSL.t('Project wijzigen') : CWSL.t('Nieuw project'));
     document.getElementById('npDelete').hidden=!p || !CWS.projects?.canEdit();
@@ -480,18 +487,21 @@ var CWS = window.CWS;</script>
 
 function bindNP(){
     const bd = document.getElementById("npBackdrop");
-    document.getElementById("npClose").onclick = () => openNP(false);
+    document.getElementById("npClose").onclick = () => { if (!projectSaving) openNP(false); };
     const __npCancel = document.getElementById("npCancel");
-    if(__npCancel) __npCancel.onclick = () => openNP(false);
-    bd.addEventListener("click", (e)=>{ if(e.target===bd) openNP(false); });
-    document.getElementById("npSave").onclick = () => {
+    if(__npCancel) __npCancel.onclick = () => { if (!projectSaving) openNP(false); };
+    bd.addEventListener("click", (e)=>{ if(e.target===bd && !projectSaving) openNP(false); });
+    const save = document.getElementById("npSave"), compare = document.getElementById("npCompare"), error = document.getElementById("npSaveError");
+    compare.textContent = CWSL.t("Opnieuw vergelijken");
+    async function saveProject(compareFirst) {
+      if (projectSaving) return;
       const st = CWS.getState();
       const canCreate = Permissions.can(st.ui.role, __editProjectId ? "edit_project" : "create_project");
       if(!canCreate){ UI.toast(CWSL.t("Geen rechten")); return; }
 
       const nr = document.getElementById("npNr").value.trim() || ("P-" + Math.floor(1000 + Math.random()*9000));
       const id = (__editProjectId || nr);
-      if(!__editProjectId && (st.projects.byId[id] || st.projectTrash?.[id] || Object.values(st.projects.byId).some(p=>String(p.nr)===nr))){UI.toast(CWSL.t("Dit projectnummer bestaat al. Gebruik de projecteditor of herstel het verwijderde project."));return;}
+      if(!__editProjectId && pendingProjectId !== id && (st.projects.byId[id] || st.projectTrash?.[id] || Object.values(st.projects.byId).some(p=>String(p.nr)===nr))){UI.toast(CWSL.t("Dit projectnummer bestaat al. Gebruik de projecteditor of herstel het verwijderde project."));return;}
       if(__editProjectId && Object.values(st.projects.byId).some(p=>p.id!==id && String(p.nr)===nr)){UI.toast(CWSL.t("Dit projectnummer is al in gebruik."));return;}
       // Editing the visible active fields must not erase hours associated with
       // a removed department. Those remain part of the project's total.
@@ -513,21 +523,47 @@ function bindNP(){
       };
       recalcProjectNeedHours(p);
 
-      CWS.setState(s=>{
-        s.projects = s.projects || { byId:{}, order:[] };
-        if(__editProjectId)ProjectStatus.setManualStatus(s,id,p.status);
-        if(!s.projects.byId[id]) s.projects.order.unshift(id);
-        s.projects.byId[id] = { ...(s.projects.byId[id]||{}), ...p };
-        return s;
-      });
-      const __wasEdit = !!__editProjectId;
-      const hoursSynced = syncDeptHoursRowsForProject(id, deptHours);
-      openNP(false);
-      __editProjectId = null;
-      CWS.audit(__wasEdit ? "project_updated" : "project_created");
-      UI.toast(hoursSynced ? (__wasEdit ? CWSL.t("Project bijgewerkt") : CWSL.t("Project toegevoegd")) : CWSL.t("Project bijgewerkt; dubbele urenregels zijn ongewijzigd. Controleer Uren per afdeling."));
-      render();
-    };
+      const wasEdit = !!__editProjectId;
+      projectSaving = true; save.disabled = true; compare.disabled = true;
+      bd.querySelector(".modal-body").inert = true;
+      error.hidden = true;
+      try {
+        const changed = CWS.setState(s=>{
+          s.projects = s.projects || { byId:{}, order:[] };
+          if(__editProjectId)ProjectStatus.setManualStatus(s,id,p.status);
+          if(!s.projects.byId[id]) s.projects.order.unshift(id);
+          s.projects.byId[id] = { ...(s.projects.byId[id]||{}), ...p };
+          return s;
+        });
+        if (changed.projects?.byId?.[id]?.name !== p.name || changed.projects.byId[id].nr !== p.nr) throw new Error(CWSL.t("Opslaan is niet gelukt."));
+        const hoursSynced = syncDeptHoursRowsForProject(id, deptHours);
+        if (!pendingProjectId) CWS.audit(wasEdit ? "project_updated" : "project_created");
+        pendingProjectId = id;
+        if (!wasEdit) {
+          document.getElementById("npNr").value = nr;
+          document.getElementById("npNr").readOnly = true;
+        }
+        const reason = wasEdit ? "project_updated" : "project_created";
+        const confirmed = await (compareFirst ? CWS.retryRemoteSave(reason) : CWS.persistNow(reason));
+        if (confirmed === false || confirmed?.ok === false || CWS.hasPendingChanges()) {
+          throw new Error(CWS.storageStatus?.lastError || CWSL.t("Opslaan is niet gelukt."));
+        }
+        openNP(false);
+        __editProjectId = null;
+        UI.toast(hoursSynced ? CWSL.t(wasEdit ? "Project bijgewerkt" : "Project toegevoegd") : CWSL.t("Project bijgewerkt; dubbele urenregels zijn ongewijzigd. Controleer Uren per afdeling."));
+        render();
+      } catch (failure) {
+        const conflict = CWS.storageStatus?.conflictActionRequired;
+        error.textContent = conflict && !compareFirst ? CWSL.t("De planning is intussen gewijzigd. Je invoer staat nog in dit venster. Kies Opnieuw vergelijken om verder te gaan.") : CWSL.t(failure.message);
+        error.hidden = false;
+        compare.hidden = !conflict;
+      } finally {
+        projectSaving = false; save.disabled = false; compare.disabled = false;
+        bd.querySelector(".modal-body").inert = false;
+      }
+    }
+    save.onclick = () => saveProject(false);
+    compare.onclick = () => saveProject(true);
   }
 
   function renderTabs(active){
@@ -1050,7 +1086,7 @@ bindNP();
     rebuild();dialog=UI.openModal({title:CWSL.t('Verwijderde projecten'),subtitle:CWSL.t('Herstel zet de bijbehorende planning, uren en ritten terug.'),contentEl:content,actions:[{label:CWSL.t('Sluiten'),onClick:({close})=>close()}]});
   }
   document.getElementById('deletedProjects').onclick=showDeletedProjects;
-  document.getElementById('npDelete').onclick=()=>{if(__editProjectId)confirmProjectRemoval([__editProjectId]);};
+  document.getElementById('npDelete').onclick=()=>{if(__editProjectId && !projectSaving)confirmProjectRemoval([__editProjectId]);};
   const contextKey='cws.r02.projects.view';
   try{const saved=JSON.parse(sessionStorage.getItem(contextKey)||'null');if(saved){document.getElementById('search').value=saved.search||'';document.getElementById('fuzzyQ').value=saved.fuzzy||'';sortKey=saved.sortKey||sortKey;sortDir=saved.sortDir||sortDir;}}catch(_){}
   window.addEventListener('pagehide',()=>{try{sessionStorage.setItem(contextKey,JSON.stringify({search:document.getElementById('search').value,fuzzy:document.getElementById('fuzzyQ').value,sortKey,sortDir}));}catch(_){}},{once:true});

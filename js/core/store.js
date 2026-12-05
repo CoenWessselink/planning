@@ -1652,7 +1652,7 @@ window.CWS = window.CWS || {};
       storageStatus.conflictCurrentVersion = error.currentVersion || null;
       storageStatus.conflictAt = new Date().toISOString();
       storageAdapter.audit("d1_conflict", { message:error.message, currentVersion:error.currentVersion || null });
-      try{ window.UI?.toast?.("Data is gewijzigd door een andere gebruiker. Herlaad om overschrijven te voorkomen."); }catch(_){}
+      try{ window.UI?.toast?.(CWSL.t("De planning is intussen gewijzigd. Je invoer staat nog in dit venster. Kies Opnieuw vergelijken om verder te gaan.")); }catch(_){}
     }else if(isTransientRemoteSaveError(error) && storageStatus.mode === "api" && storageStatus.stateSource === "remote-d1"){
       scheduleRemoteSaveRetry(error);
     }else{
@@ -1891,7 +1891,7 @@ window.CWS = window.CWS || {};
     return true;
   };
 
-  const retryRemoteSave = (reason="manual-conflict-retry") => {
+  const retryRemoteSave = (reason="manual-conflict-retry", validateMerged) => {
     if(storageStatus.stateSource !== "remote-d1"){
       try{ window.UI?.toast?.("Maak eerst verbinding met de gedeelde planning om opnieuw op te slaan."); }catch(_){}
       return false;
@@ -1933,7 +1933,7 @@ window.CWS = window.CWS || {};
         if(!merged.ok){
           storageStatus.conflictFields = merged.conflicts;
           storageStatus.conflictCurrentVersion = remote.version;
-          storageStatus.lastError = "Dezelfde gegevens zijn verschillend gewijzigd. Uw wijzigingen blijven in dit scherm; er is niets overschreven.";
+          storageStatus.lastError = CWSL.t("Dezelfde gegevens zijn verschillend gewijzigd. Uw wijzigingen blijven in dit scherm; er is niets overschreven.");
           storageStatus.label = "Niet opgeslagen - wijzigingen overlappen";
           return false;
         }
@@ -1945,6 +1945,7 @@ window.CWS = window.CWS || {};
         rebuildGanttHoursByDay(candidate);
         const validation = validateState(candidate);
         if(!validation.valid) throw new Error(CWSL.text`Samengevoegde planning ongeldig: ${validation.errors[0]}`);
+        if (validateMerged) validateMerged(candidate);
         // Advance the CAS base only together with the verified merged document.
         state = candidate;
         remoteBaseSnapshot = (isScopedDepartmentUser() || isScopedProjectUser() || hasScopedProjectWrite()) ? incomingRaw : createRemoteSaveSnapshot(incoming);
