@@ -1,7 +1,9 @@
+import { dispatchBillingMail } from '../../functions/api/_billing_email.js';
 // Private service-binding target. Keep workers.dev, preview URLs and routes off.
 // Cloudflare Email Service Workers API returns { messageId }, not delivery lists.
 const SENDER = Object.freeze({ email: 'noreply@cws-planning.com', name: 'CWS Planning' });
-const MAX_REQUEST_BYTES = 128 * 1024;
+const MAX_REQUEST_BYTES = 2 * 1024 * 1024;
+const REPLY_TO = 'info@cws-planning.nl';
 const CONFIGURATION_ERRORS = new Set([
   'E_SENDER_NOT_VERIFIED', 'E_SENDER_DOMAIN_NOT_AVAILABLE',
   'E_SENDER_DOMAIN_NOT_CONFIGURED', 'E_EMAIL_SENDING_NOT_READY',
@@ -58,7 +60,7 @@ async function boundedJson(request) {
 }
 function messageFrom(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)
-    || Object.keys(input).some(key => !['recipient', 'subject', 'text'].includes(key))) {
+    || Object.keys(input).some(key => !['recipient', 'subject', 'text', 'invoice'].includes(key))) {
     throw new InputError('MAIL_FIELDS_INVALID');
   }
   if (typeof input.recipient !== 'string' || typeof input.subject !== 'string' || typeof input.text !== 'string') {
@@ -74,11 +76,23 @@ function messageFrom(input) {
   if (!input.text.trim() || input.text.length > 30000 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(input.text)) {
     throw new InputError('MAIL_TEXT_INVALID');
   }
-  return { from: SENDER, to: recipient, subject, text: input.text };
+  const message = {from:SENDER,to:recipient,replyTo:REPLY_TO,subject,text:input.text};
+  if (input.invoice !== undefined) {
+    const invoice = input.invoice;
+    if (!invoice || typeof invoice !== 'object' || Array.isArray(invoice)
+      || Object.keys(invoice).sort().join(',') !== 'content,filename'
+      || !/^(?:TEST-)?(?:CWS|CN)-[0-9]{4}-[0-9]{6,12}\.pdf$/.test(invoice.filename)
+      || typeof invoice.content !== 'string' || invoice.content.length > 1500000
+      || invoice.content.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(invoice.content)) throw new InputError('MAIL_INVOICE_INVALID');
+    let decoded;
+    try { decoded = atob(invoice.content); } catch { throw new InputError('MAIL_INVOICE_INVALID'); }
+    if (!decoded.startsWith('%PDF-1.') || !decoded.trimEnd().endsWith('%%EOF')) throw new InputError('MAIL_INVOICE_INVALID');
+    message.attachments = [{filename:invoice.filename,content:invoice.content,type:'application/pdf',disposition:'attachment'}];
+  }
+  return message;
 }
 
-export default {
-  async fetch(request, env) {
+async function relayFetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname !== '/send' || url.search) return rejected('MAIL_ROUTE_NOT_FOUND', 404);
     if (request.method !== 'POST') return rejected('MAIL_METHOD_NOT_ALLOWED', 405, 'failed', { Allow: 'POST' });
@@ -103,5 +117,17 @@ export default {
       // Do not turn it into a retryable failure and risk sending the message twice.
       return rejected(code === 'E_INTERNAL_SERVER_ERROR' ? code : 'MAIL_DELIVERY_UNCERTAIN', 502, 'sending');
     }
+}
+
+export default {
+  fetch:relayFetch,
+  async scheduled(_controller, env) {
+    if (!env.DB) throw new Error('BILLING_MAIL_DB_NOT_CONFIGURED');
+    // Cron is production-only, needs no Mollie/API credentials and cannot mail
+    // TEST invoices. The same private adapter preserves native error semantics.
+    return dispatchBillingMail(env.DB, {
+      CWS_APP_URL:env.CWS_APP_URL,CWS_MAIL_PROVIDER:'cloudflare-worker',
+      CWS_MAILER:{fetch:request => relayFetch(request,env)},
+    }, {mode:'live',limit:10});
   }
 };

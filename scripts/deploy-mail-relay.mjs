@@ -5,17 +5,19 @@ import { fileURLToPath } from 'node:url';
 import { ROOT, acquireReleaseLock, parseArguments, runWrangler, validateMailConfig } from './build-release.mjs';
 import { validateRelease } from './deploy-release.mjs';
 
-const files = ['index.mjs', 'wrangler.toml', 'README.md'];
+export const MAIL_PACKAGE_FILES = ['workers/mail-relay/index.mjs','workers/mail-relay/wrangler.toml','workers/mail-relay/README.md',
+  'functions/api/_billing_email.js','functions/api/_billing_pdf.js','functions/api/_billing_font.js',
+  'functions/api/_navigation.js','functions/api/_mail.js'];
 const digest = value => createHash('sha256').update(value).digest('hex');
 
 export async function assertMailPackage(directory, source) {
-  for (const name of files) {
-    const expected = source.files['workers/mail-relay/' + name];
+  for (const name of MAIL_PACKAGE_FILES) {
+    const expected = source.files[name];
     if (!expected || digest(await readFile(path.join(directory, name))) !== expected) {
       throw new Error('Mail-Worker wijkt af van de geverifieerde bron. Geen deployment uitgevoerd.');
     }
   }
-  validateMailConfig(await readFile(path.join(directory, 'wrangler.toml'), 'utf8'));
+  validateMailConfig(await readFile(path.join(directory, 'workers/mail-relay/wrangler.toml'), 'utf8'));
 }
 
 export async function deployMailRelay(options, root = ROOT) {
@@ -25,25 +27,28 @@ export async function deployMailRelay(options, root = ROOT) {
     const manifest = await validateRelease(options, root);
     const directory = path.join(root, '.release', 'mail-relay');
     await mkdir(directory, {recursive: true});
-    for (const name of files) await writeFile(path.join(directory, name), await readFile(path.join(root, 'workers/mail-relay', name)));
+    for (const name of MAIL_PACKAGE_FILES) {
+      await mkdir(path.dirname(path.join(directory,name)),{recursive:true});
+      await writeFile(path.join(directory,name),await readFile(path.join(root,name)));
+    }
     await assertMailPackage(directory, manifest.source);
-    await runWrangler(['deploy', '--dry-run', '--config=wrangler.toml', '--outdir=../.checks/mail-relay'], {
+    await runWrangler(['deploy', '--dry-run', '--config=workers/mail-relay/wrangler.toml', '--outdir='+path.join(root,'.release','.checks','mail-relay')], {
       cwd: directory, logPath: path.join(root, '.release', 'compile-mail-relay.log'),
     });
     await validateRelease(options, root);
     await assertMailPackage(directory, manifest.source);
     const receipt = {schemaVersion: 1, worker: 'cws-planning-mail', commit: manifest.commit,
       sourceFingerprint: manifest.source.fingerprint, startedAt: new Date().toISOString(),
-      publicRoutes: false, sender: 'noreply@cws-planning.com', emailsSentByDeployment: false};
+      publicRoutes: false, sender: 'noreply@cws-planning.com', emailsSentByDeployment: false, scheduledLiveMailRetries: true, requiredMigration:'0019_billing_email_outbox.sql'};
     // CreateNew records the attempt before any cloud mutation. An interrupted
     // deployment must be inspected at the provider, never blindly retried.
     await writeFile(path.join(root, '.release', 'mail-deployment-attempt.json'), JSON.stringify(receipt, null, 2) + '\n', {flag: 'wx'});
-    await runWrangler(['deploy', '--config=wrangler.toml'], {
+    await runWrangler(['deploy', '--config=workers/mail-relay/wrangler.toml'], {
       cwd: directory, logPath: path.join(root, '.release', 'deploy-mail-relay.log'),
     });
     const result = {...receipt, completedAt: new Date().toISOString(), status: 'deployed'};
     await writeFile(path.join(root, '.release', 'mail-deployment-result.json'), JSON.stringify(result, null, 2) + '\n', {flag: 'wx'});
-    console.log('Private mail-Worker gedeployed. Controleer providerbinding en uitgeschakelde openbare routes voordat de Pages-binding wordt gepubliceerd. Er is geen e-mail verstuurd.');
+    console.log('Private mail-Worker gedeployed. Controleer providerbinding en uitgeschakelde openbare routes voordat de Pages-binding wordt gepubliceerd. De cron pakt uitsluitend nieuwe LIVE-facturen en bewezen afwijzingen op; controleer de outbox vóór publicatie.');
     return result;
   } finally { await unlock(); }
 }

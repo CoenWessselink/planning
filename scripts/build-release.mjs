@@ -195,8 +195,10 @@ export function validateConfig(text, target) {
 
 export function validateMailConfig(text) {
   const expected = {sections: {'': {name: 'cws-planning-mail', main: 'index.mjs',
-    compatibility_date: '2026-11-30', workers_dev: false, preview_urls: false}},
-  arrays: {send_email: [{name: 'EMAIL', allowed_sender_addresses: ['noreply@cws-planning.com']}]}};
+    compatibility_date: '2026-11-30', workers_dev: false, preview_urls: false},
+    vars:{CWS_APP_URL:'https://planning-cop.pages.dev'},triggers:{crons:['*/5 * * * *']}},
+  arrays: {send_email: [{name: 'EMAIL', allowed_sender_addresses: ['noreply@cws-planning.com']}],
+    d1_databases:[{binding:'DB',database_name:'cws-planning-intern',database_id:'731abdc6-5a69-44e8-a35e-12b543367a98'}]}};
   try { assert.deepEqual(parseReleaseToml(text), expected); }
   catch { fail('Mail-Worker moet privaat blijven, zonder routes, secrets of andere afzenders. Geen deployment uitgevoerd.'); }
 }
