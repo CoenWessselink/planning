@@ -36,6 +36,7 @@
   let initialized = false, unsubscribe, raf = 0, renderSerial = 0, dragging = null, suppressClick = false, clicksSinceDrag = 2;
   const paletteQueries = { backlog: "", people: "", resources: "" };
   let contextNode = null, pendingCommit = false;
+  let dateDraft = null, dateBlurPending = false;
   let resourceById = new Map(), phasesByTask = new Map(), sourceOrder = new Map(), issueCache = new Map();
 
   function presetStorageKey() {
@@ -436,9 +437,13 @@
   function render() {
     if (!root() || !M() || !CP()) return;
     if (!view) view = initialState();
-    if (dragging || pendingCommit) return;
+    if (dragging || pendingCommit || (dateDraft && dateDraft === document.activeElement)) return;
+    // Let a mouse click following a date edit reach its original control before replacing the board.
+    if (dateBlurPending && root().matches(":active")) { scheduleRender(); return; }
+    dateBlurPending = false;
     const currentScroll = root().querySelector("[data-dp-scroll]"), left = currentScroll?.scrollLeft || 0, top = currentScroll?.scrollTop || 0;
     const focus = document.activeElement?.dataset?.dp, caret = document.activeElement?.selectionStart;
+    const periodAction = document.activeElement?.closest(".dp-toolbar") && document.activeElement.dataset.action;
     allResources = M().resources(appState()) || []; allItems = M().list(appState()) || [];
     hoursContext = M().calculationContext(appState(), allResources);
     resourceById = new Map(allResources.map(resource => [String(resource.id), resource])); phasesByTask = new Map(); sourceOrder = new Map(); issueCache = new Map();
@@ -449,6 +454,7 @@
     root().innerHTML = `<section class="dp-board" data-testid="dayplanning-board" data-ready="true" data-view="${esc(view.lens)}" data-scale="${esc(view.scale)}" data-render="${++renderSerial}">${toolbar()}${metricBar()}${groupingBar()}<div class="dp-selection-slot">${selectionBar()}</div><div class="dp-workspace ${view.panel ? "has-palette" : ""}" data-layout="${esc(view.layout)}"><main class="dp-main"><div class="dp-desktop-content">${content}</div>${mobileList()}</main>${palette()}</div><footer class="dp-footer"><span>${esc(t("Sleep werk, mensen of middelen. Dubbelklik voor invoer; rechtermuisknop of ⋯ voor acties."))}</span><span>${esc(t("Wijzigingen blijven gekoppeld aan dezelfde projectactiviteit."))}</span></footer><div class="dp-drag-preview" role="status" aria-live="polite" hidden></div></section>`;
     const scroll = root().querySelector("[data-dp-scroll]"); if (scroll) { scroll.scrollLeft = left; scroll.scrollTop = top; }
     if (focus) { const element = root().querySelector(`[data-dp="${focus}"]`); if (element) { element.focus({ preventScroll: true }); if (typeof caret === "number") try { element.setSelectionRange(caret, caret); } catch (_) {} } }
+    else if (periodAction) root().querySelector(`.dp-toolbar [data-action="${CSS.escape(periodAction)}"]`)?.focus({ preventScroll: true });
     bind();
   }
 
@@ -587,6 +593,33 @@
   }
   function bind() {
     const el = root();
+    const dateInput = el.querySelector('[data-dp="date"]');
+    let editingSegment = false;
+    function finishDateEdit() {
+      dateDraft = null;
+      editingSegment = false;
+      if (!M().validDate(dateInput.value)) dateInput.value = view.date;
+      if (dateInput.value !== view.date) {
+        view.date = dateInput.value;
+        saveView();
+      }
+      scheduleRender();
+    }
+    dateInput.onkeydown = event => {
+      if (dateDraft && ["Enter", "Escape"].includes(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === "Escape") dateInput.value = view.date;
+        finishDateEdit();
+        return;
+      }
+      editingSegment = !event.altKey && /^(?:\d|Backspace|Delete|ArrowUp|ArrowDown)$/.test(event.key);
+      if (editingSegment) dateDraft = dateInput;
+    };
+    dateInput.onkeyup = () => { editingSegment = false; };
+    dateInput.onblur = () => {
+      if (dateDraft === dateInput) { dateBlurPending = true; finishDateEdit(); }
+    };
     el.onclick = event => {
       if (suppressClick && event.detail) { event.preventDefault(); return; }
       if (event.detail && clicksSinceDrag < 2) clicksSinceDrag++;
@@ -637,7 +670,15 @@
       const target = event.target;
       if (target.dataset.action === "select-all") { selected = target.checked ? new Set(lastItems.map(a => String(a.id))) : new Set(); return updateSelectionDOM(); }
       const field = target.dataset.dp; if (!field || ["query", "paletteQuery"].includes(field)) return;
-      if (field === "date" && M().validDate(target.value)) return setState({ date: target.value });
+      if (field === "date") {
+        // Native segmented date controls emit change after each digit, even for "0002".
+        if (!editingSegment) {
+          dateDraft = null;
+          if (M().validDate(target.value)) return setState({ date: target.value });
+          target.value = view.date;
+        }
+        return;
+      }
       if (field === "addGroup" && target.value) return setState({ groups: view.groups.concat(target.value) });
       if (field === "preset") { const preset = view.savedViews[Number(target.value)]; if (target.value !== "" && preset) return setState({ ...preset.state, savedViews: view.savedViews }); return; }
       if (["projectId", "resourceType", "resourceId", "status", "backlogDepartmentId"].includes(field)) return setState({ [field]: target.value, ...(field === "resourceType" ? { resourceId: "" } : {}) });
@@ -755,16 +796,19 @@
     const resourceId = row?.dataset.resourceId || row?.dataset.mobileResourceId;
     const person = resourceId && isPerson(resourceById.get(resourceId));
     const timed = item.startTime && item.endTime;
-    const crewScheduled = timed && employeeIds(item).some(id => isPerson(resourceById.get(id)));
     const date = at.date || (timed ? item.date : view.date);
-    if (person && crewScheduled) {
-      const differentTime = view.scale === "detail" && at.minute != null && (at.minute < minutes(item.startTime) || at.minute >= minutes(item.endTime));
-      if ((date !== item.date || differentTime) && item.hours > 0) {
+    const sameSlot = timed && date === item.date && (view.scale !== "detail" || at.minute == null ||
+      (at.minute >= minutes(item.startTime) && at.minute < minutes(item.endTime)));
+    const staffed = person && timed && employeeIds(item).some(id => isPerson(resourceById.get(id)));
+    if (resourceId && (sameSlot || staffed)) {
+      if (!sameSlot && item.hours > 0) {
         const startTime = view.scale === "detail" && at.minute != null ? time(at.minute) : item.startTime;
         return invoke("openSplit", item, { date, employeeId: resourceId, startTime });
       }
-      if (employeeIds(item).includes(resourceId)) return;
-      return commit([addResourceTo(item, resourceId)], "dayplanning_resource_assigned", t("Inzet toegevoegd aan werkpakket"));
+      if ((person ? employeeIds(item) : resourceIds(item)).includes(resourceId)) return;
+      const next = addResourceTo(item, resourceId);
+      if (person && !next.requiredPeople) next.requiredPeople = 1;
+      return commit([next], "dayplanning_resource_assigned", t("Inzet toegevoegd aan werkpakket"));
     }
     const start = view.scale === "detail" && at.minute != null ? Math.min(at.minute, 1425) : minutes(item.startTime) ?? 480;
     const estimatedMinutes = (item.hours || 1) * 60 / Math.max(1, item.requiredPeople);

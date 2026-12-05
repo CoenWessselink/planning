@@ -239,6 +239,64 @@ test('repeated stock drops add employees to one work package and keep its time, 
   await expect(frame.getByTestId('dp-metric-required')).toHaveText('15');
 });
 
+test('adding means from stock keeps a staffed booking at its original time across hour, day and week views', async ({page, context, request, baseURL}) => {
+  await page.setViewportSize({width:1680, height:1500});
+  const company = await fixture(request, baseURL);
+  const frame = await openBoard(page, context, baseURL, company);
+  await frame.locator('[data-lens="resources"]').click();
+  await frame.locator('.dp-groupbar [data-action="backlog"]').click();
+  const card = stockCard(frame, 'N02');
+  const track = id => frame.locator(`.dp-resource-row[data-resource-id="${id}"] .dp-track`);
+  const saved = async () => (await serverState(request, baseURL, company)).state.planningAssignments.find(a => a.id === 'N02');
+  const expected = {date:DAYPLANNING_DATE, startTime:'09:00', endTime:'12:00', hours:6, employeeIds:['JAN']};
+  await dropStockAt(page, card, track('BUS'), 9.25);
+  await expect.poll(saved).toMatchObject({...expected, resourceBookings:[{resourceId:'LB1',quantity:1},{resourceId:'BUS',quantity:1}]});
+  await dropStockAt(page, card, track('BUS'), 9.5);
+  const booked = ['LB1','BUS'];
+  for (const [scale, days, id] of [['day',28,'AFWERK'],['week',112,'GAS']]) {
+    await frame.locator(`[data-scale="${scale}"]`).click();
+    const target = track(id);
+    const box = await target.boundingBox();
+    // The sample Monday is the first day in both overviews.
+    await pointerDrag(page, card.locator('[data-pick-grip]'), target, box.width * (0.5 / days - 0.5));
+    booked.push(id);
+    await expect.poll(saved).toMatchObject({...expected, resourceBookings:booked.map(resourceId => ({resourceId,quantity:1}))});
+  }
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  expect(await saved()).toMatchObject({...expected, resourceBookings:booked.map(resourceId => ({resourceId,quantity:1}))});
+});
+
+test('an explicitly timed package keeps its time for first crew and equipment, and an outside equipment drop can reschedule it', async ({page, context, request, baseURL}) => {
+  await page.setViewportSize({width:1680, height:1100});
+  const seed = dayPlanningB0();
+  const original = seed.planningAssignments.find(a => a.id === 'N02');
+  original.employeeIds = [];
+  original.requiredPeople = 0;
+  const company = await fixture(request, baseURL, seed);
+  const frame = await openBoard(page, context, baseURL, company);
+  await frame.locator('.dp-groupbar [data-action="backlog"]').click();
+  const card = stockCard(frame, 'N02');
+  const track = id => frame.locator(`.dp-resource-row[data-resource-id="${id}"] .dp-track`);
+  const saved = async () => (await serverState(request, baseURL, company)).state.planningAssignments.find(a => a.id === 'N02');
+  const sameTime = {date:DAYPLANNING_DATE, startTime:'09:00', endTime:'12:00', hours:6};
+  await frame.locator('[data-lens="resources"]').click();
+  await dropStockAt(page, card, track('BUS'), 9.25);
+  const bookings = [{resourceId:'LB1',quantity:1},{resourceId:'BUS',quantity:1}];
+  await expect.poll(saved).toMatchObject({...sameTime, employeeIds:[], resourceBookings:bookings});
+  await frame.locator('[data-lens="people"]').click();
+  await dropStockAt(page, card, track('PIET'), 9.5);
+  await expect.poll(saved).toMatchObject({...sameTime, employeeIds:['PIET'], requiredPeople:1, resourceBookings:bookings});
+  await dropStockAt(page, card, track('JAN'), 12);
+  const split = frame.getByTestId('dp-split-dialog');
+  await expect(split.locator('[name="startTime"]')).toHaveValue('12:00');
+  await split.getByRole('button',{name:'Annuleren'}).click();
+  await frame.locator('[data-lens="resources"]').click();
+  await dropStockAt(page, card, track('KLEMMEN'), 12);
+  await expect.poll(saved).toMatchObject({...sameTime, startTime:'12:00', endTime:'15:00', employeeIds:['PIET'],
+    resourceBookings:[...bookings,{resourceId:'KLEMMEN',quantity:1}]});
+});
+
 test('a planner can keep a fractional draft after an actual booking conflict without changing the existing booking', async ({page, context, request, baseURL}) => {
   await page.setViewportSize({width: 1680, height: 1100});
   const company = await fixture(request, baseURL);
@@ -411,4 +469,49 @@ for (const [language, compareLabel, staleMessage, overlapMessage] of [
   const latest = await serverState(request,baseURL,company);
   expect(latest.state.planningAssignments.find(row => row.id==='N03').hours).toBe(2);
   expect(latest.version).toBe(current.version + 1);
+});
+
+test('keyboard editing of the planning date keeps its year segment until the date is committed', async ({page,context,request,baseURL}) => {
+  const company = await fixture(request, baseURL), frame = await openBoard(page, context, baseURL, company);
+  const date = frame.locator('[data-dp="date"]');
+  const next = frame.locator('[data-action=next]');
+  const currentDate = () => date.evaluate(input => input.ownerDocument.defaultView.CWS_DayPlanningBoard.getState().date);
+  async function focusYear() {
+    await date.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+  }
+  await focusYear();
+  await page.keyboard.press('2');
+  expect(await currentDate()).toBe(DAYPLANNING_DATE);
+  await page.keyboard.type('029');
+  await expect(date).toHaveValue('2029-12-07');
+  await page.keyboard.press('Enter');
+  await expect.poll(currentDate).toBe('2029-12-07');
+
+  await expect(date).toBeFocused();
+  await focusYear();
+  await page.keyboard.type('2030');
+  await page.keyboard.press('Tab');
+  // Chromium may make the date picker button its own internal tab stop.
+  if (await date.evaluate(input => input === input.ownerDocument.activeElement)) await page.keyboard.press('Tab');
+  await expect.poll(currentDate).toBe('2030-12-07');
+  await expect(next).toBeFocused();
+
+  await focusYear();
+  await page.keyboard.press('2');
+  await page.keyboard.press('Escape');
+  await expect(date).toHaveValue('2030-12-07');
+  await focusYear();
+  await page.keyboard.press('Backspace');
+  await expect(date).toHaveValue('');
+  await date.blur();
+  await expect(date).toHaveValue('2030-12-07');
+  expect(await currentDate()).toBe('2030-12-07');
+
+  await focusYear();
+  await page.keyboard.type('2031');
+  await next.click({delay:100});
+  await expect.poll(currentDate).toBe('2031-12-08');
+  await expect(next).toBeFocused();
 });
