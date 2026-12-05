@@ -812,10 +812,8 @@
   function pointerDown(event) {
     if (event.button !== 0 || dragging) return;
     suppressClick = false;
-    // A touch contact can hit the menu even when its centre is on a narrow bar.
-    // Use the contact position for a tap and the drag threshold for movement.
-    const touchMenu = event.pointerType === "touch" && event.target.closest('.dp-block [data-action="block-menu"]');
-    if (pendingCommit || (!touchMenu && event.target.closest("button,input,select,textarea"))) return;
+    const blockControl = event.target.closest('.dp-block [data-action="block-menu"], .dp-block [data-select-id]');
+    if (pendingCommit || (!blockControl && event.target.closest("button,input,select,textarea"))) return;
     const left = event.target.closest("[data-left-resize]"), column = event.target.closest("[data-column-resize]"), pick = event.target.closest("[data-pick-grip]"), block = event.target.closest(".dp-block");
     if (left || column) {
       event.preventDefault(); dragging = { kind: left ? "left-width" : "column-width", pointerId: event.pointerId, node: left || column, startX: event.clientX, startY: event.clientY, width: left ? view.leftWidth : column.parentElement.getBoundingClientRect().width, column: column?.dataset.columnResize, moved: false };
@@ -824,14 +822,23 @@
     } else if (block) {
       const ids = selectedOr(getIds(block)), items = getItems(ids); if (!items.length || items.some(item => !canEdit(item) || item.locked)) return;
       const track = block.closest(".dp-track");
-      if (!touchMenu) {
-        event.preventDefault();
-        (event.target.closest("[data-resize]") || block).focus({ preventScroll: true });
+      let edge = event.target.closest("[data-resize]");
+      // The visible border belongs to the bar itself, outside its inset handle.
+      if (!edge && event.target === block) {
+        const bounds = block.getBoundingClientRect();
+        const side = event.clientX <= bounds.left + 5 ? "start" : event.clientX >= bounds.right - 5 ? "end" : "";
+        if (side) edge = block.querySelector(`[data-resize="${side}"]`);
       }
-      dragging = { kind: "block", pointerId: event.pointerId, node: block, startX: event.clientX, startY: event.clientY, sourceTrack: track, origin: pointOnTrack(track, event.clientX), items: clone(items), ids, resize: event.target.closest("[data-resize]")?.dataset.resize || "", resourceId: block.dataset.sourceResource, resourceKind: block.dataset.sourceKind, moved: false };
+      if (!blockControl) {
+        event.preventDefault();
+        (edge || block).focus({ preventScroll: true });
+      }
+      dragging = { kind: "block", pointerId: event.pointerId, node: block, startX: event.clientX, startY: event.clientY, sourceTrack: track, origin: pointOnTrack(track, event.clientX), items: clone(items), ids, resize: edge?.dataset.resize || "", resourceId: block.dataset.sourceResource, resourceKind: block.dataset.sourceKind, moved: false };
+      dragging.barIds = new Set(getIds(block));
+      dragging.captureNode = blockControl || edge || block;
+      dragging.touchMenu = event.pointerType === "touch" && blockControl?.dataset.action === "block-menu" ? blockControl : null;
     } else return;
-    dragging.touchMenu = touchMenu;
-    dragging.captureNode = touchMenu || event.target.closest("[data-resize]") || dragging.node;
+    dragging.captureNode ||= dragging.node;
     try { dragging.captureNode.setPointerCapture(event.pointerId); } catch (_) {}
   }
   function preview(message, valid = true, warnings = false) {
@@ -935,6 +942,32 @@
       return linked.includes(drag.resourceId) ? replaceResource(item, drag.resourceId, toId, toKind) : addResourceTo(item, toId);
     });
   }
+  function previewBar(drag, track, proposed) {
+    const ids = new Set(drag.barIds);
+    for (const row of proposed) if (ids.has(row.sourceAssignmentId)) ids.add(row.id);
+    const rows = proposed.filter(row => ids.has(row.id) || ids.has(row.rangeRootId));
+    if (!rows.length) return;
+    let left, right;
+    if (view.scale === "detail") {
+      const interval = displayInterval(rows[0]);
+      left = axisX(rows[0].date, interval.start); right = axisX(rows[0].date, interval.end);
+    } else {
+      const dates = rows.map(row => row.date).sort();
+      left = axisX(dates[0]); right = axisX(addDays(dates.at(-1), 1));
+    }
+    const outline = drag.outline || document.createElement("div");
+    if (!drag.outline) {
+      outline.className = "dp-bar-preview";
+      outline.setAttribute("aria-hidden", "true");
+      outline.textContent = drag.node.querySelector(".dp-block-label").textContent;
+      drag.outline = outline;
+    }
+    if (outline.parentNode !== track) track.append(outline);
+    outline.hidden = false;
+    outline.style.left = `${Math.max(0, left) * 100}%`;
+    outline.style.width = `max(2px,${Math.max(0, Math.min(1, right) - Math.max(0, left)) * 100}%)`;
+    outline.style.top = `${Math.min(drag.node.offsetTop, Math.max(0, track.clientHeight - drag.node.offsetHeight))}px`;
+  }
   function pointerMove(event) {
     const drag = dragging; if (!drag || drag.pointerId !== event.pointerId) return;
     // In the year overview, a whole calendar day can be only three pixels wide.
@@ -943,14 +976,17 @@
     drag.moved = true; event.preventDefault();
     if (drag.kind === "left-width") { const width = Math.max(180, Math.min(600, drag.width + event.clientX - drag.startX)); root().querySelector(".dp-timeline")?.style.setProperty("--dp-left", `${width}px`); drag.newWidth = width; return; }
     if (drag.kind === "column-width") { const width = Math.max(80, drag.width + event.clientX - drag.startX); drag.node.parentElement.style.width = `${width}px`; drag.newWidth = width; return; }
-    if (!drag.ghost) {
-      drag.ghost = document.createElement("div"); drag.ghost.className = "dp-drag-ghost"; document.body.append(drag.ghost);
-      drag.ghost.textContent = drag.kind === "picker" ? drag.payload.kind === "resource" ? resourceName(drag.payload.id) : getItems([drag.payload.id])[0]?.title || t("Werk inplannen") : `${drag.items.length} ${t("dagboekingen")}`;
-      if (drag.kind === "block") drag.node.classList.add("is-dragging");
+    if (drag.kind === "block") drag.node.classList.add("is-dragging");
+    if (drag.kind === "picker") {
+      if (!drag.ghost) {
+        drag.ghost = document.createElement("div"); drag.ghost.className = "dp-drag-ghost"; document.body.append(drag.ghost);
+        drag.ghost.textContent = drag.payload.kind === "resource" ? resourceName(drag.payload.id) : getItems([drag.payload.id])[0]?.title || t("Werk inplannen");
+      }
+      drag.ghost.style.transform = `translate(${event.clientX + 16}px,${event.clientY + 16}px)`;
     }
-    drag.ghost.style.transform = `translate(${event.clientX + 16}px,${event.clientY + 16}px)`;
-    const target = document.elementFromPoint(event.clientX, event.clientY), targetTrack = target?.closest?.(".dp-track");
-    drag.target = target; drag.targetTrack = targetTrack; drag.lastPoint = { clientX: event.clientX, clientY: event.clientY };
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    // A resize stays on its original row when the pointer strays above or below it.
+    const targetTrack = drag.resize ? drag.sourceTrack : target?.closest?.(".dp-track");
     document.querySelectorAll(".dp-drop-target").forEach(node => node.classList.remove("dp-drop-target"));
     if (drag.kind === "picker") {
       const destination = target?.closest?.("[data-assignment-id],.dp-track,[data-row-key],[data-mobile-resource-id]"); destination?.classList.add("dp-drop-target");
@@ -963,19 +999,31 @@
       return preview(t("Activiteit en tijd kiezen; de bestaande projectkoppeling blijft behouden"));
     }
     const scroller = targetTrack?.closest(".dp-scroll") || drag.sourceTrack.closest(".dp-scroll");
-    if (scroller) { const rect = scroller.getBoundingClientRect(); if (event.clientX > rect.right - 35) scroller.scrollLeft += 20; if (event.clientX < rect.left + view.leftWidth + 25) scroller.scrollLeft -= 20; if (event.clientY > rect.bottom - 25) scroller.scrollTop += 12; if (event.clientY < rect.top + 55) scroller.scrollTop -= 12; }
-    if (!targetTrack) return preview(t("Laat los op een tijdvak in het planbord"), false);
+    if (scroller) { const rect = scroller.getBoundingClientRect(); if (event.clientX > rect.right - 35) scroller.scrollLeft += 20; if (event.clientX < rect.left + view.leftWidth + 25) scroller.scrollLeft -= 20; if (!drag.resize && event.clientY > rect.bottom - 25) scroller.scrollTop += 12; if (!drag.resize && event.clientY < rect.top + 55) scroller.scrollTop -= 12; }
+    if (!targetTrack) {
+      if (drag.outline) drag.outline.hidden = true;
+      drag.previewTrack = null;
+      return preview(t("Laat los op een tijdvak in het planbord"), false);
+    }
     targetTrack.classList.add("dp-drop-target");
-    const next = proposalForDrag(drag, event, targetTrack); drag.proposed = next;
-    if (drag.invalidRange) return preview(t("De einddatum moet op of na de begindatum liggen."), false);
-    // Validate the final state again on pointer-up; this preview never mutates data.
-    const check = M().validate(appState(), next, { replacingIds: drag.ids, removeIds: drag.removeIds }); drag.check = check;
+    const slot = pointOnTrack(drag.sourceTrack, event.clientX);
+    if (drag.previewTrack === targetTrack && drag.previewSlot === slot.date + "/" + slot.minute) return;
+    drag.previewTrack = targetTrack; drag.previewSlot = slot.date + "/" + slot.minute;
+    const next = proposalForDrag(drag, event, targetTrack);
+    if (drag.invalidRange) {
+      if (drag.outline) drag.outline.hidden = true;
+      return preview(t("De einddatum moet op of na de begindatum liggen."), false);
+    }
+    previewBar(drag, targetTrack, next);
+    // Validate each snapped destination once for feedback, then again before saving.
+    const check = M().validate(appState(), next, { replacingIds: drag.ids, removeIds: drag.removeIds });
+    if (drag.outline) drag.outline.classList.toggle("is-invalid", !check.ok);
     const sample = next[0], destination = view.scale === "detail" ? `${sample.startTime}–${sample.endTime}` : `${formatDate(sample.date, { month: "short" })}${next.length > 1 ? ` · ${next.length} ${t("bestaande dagboekingen")}` : ""}`;
     const scope = drag.targetResourceId && drag.targetResourceId !== drag.resourceId ? `${resourceName(drag.resourceId)} → ${resourceName(drag.targetResourceId)}` : t("Complete inzet schuift mee");
     preview(`${destination} · ${scope}${check.errors.length ? ` · ${check.errors[0].message}` : check.warnings.length ? ` · ${check.warnings[0].message}` : ""}`, check.ok, !!check.warnings.length);
   }
   function cleanupDrag(drag) {
-    drag?.ghost?.remove(); drag?.node?.classList?.remove("is-dragging");
+    drag?.outline?.remove(); drag?.ghost?.remove(); drag?.node?.classList?.remove("is-dragging");
     try { drag?.captureNode?.releasePointerCapture(drag.pointerId); } catch (_) {}
     document.querySelectorAll(".dp-drop-target").forEach(node => node.classList.remove("dp-drop-target"));
     const previewNode = root()?.querySelector(".dp-drag-preview"); if (previewNode) previewNode.hidden = true;
@@ -1005,7 +1053,7 @@
       const dest = target?.closest?.("[data-assignment-id],.dp-track,[data-row-key],[data-mobile-resource-id]"); if (!dest) return render();
       const track = dest.closest(".dp-track"); return applyPayload(drag.payload, dest, track ? pointOnTrack(track, event.clientX) : {});
     }
-    const track = target?.closest?.(".dp-track"); if (!track) return render();
+    const track = drag.resize ? drag.sourceTrack : target?.closest?.(".dp-track"); if (!track) return render();
     const current = new Map(getItems(drag.ids).map(item => [item.id, item]));
     if (drag.items.some(before => JSON.stringify(before) !== JSON.stringify(current.get(before.id)))) {
       render(); return notify(t("Het werkpakket is intussen gewijzigd. Probeer opnieuw."), true);

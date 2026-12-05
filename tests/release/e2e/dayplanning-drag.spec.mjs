@@ -342,3 +342,49 @@ test('named day planning view survives reload and stays within the selected comp
   const other = await open({page,context,request,baseURL});
   await expect(other.frame.locator('[data-dp="preset"] option')).toHaveCount(1);
 });
+
+test('mouse drags from a narrow bar action and from its painted outer borders on the customer board', async ({page,context,request,baseURL}) => {
+  await page.setViewportSize({width:1366,height:900});
+  const {frame,company} = await open({page,context,request,baseURL}, value => {
+    // A package still coming directly from the project schedule, as in a fresh board.
+    value.planningAssignments = value.planningAssignments.filter(item => item.id !== 'N03');
+    return value;
+  });
+  await frame.locator('button[data-scale="day"]').click();
+  await frame.locator('[data-action="backlog"]').click();
+  const bar = () => frame.locator('.dp-block').filter({has:frame.locator('.dp-block-label',{hasText:'Maatcontrole'})}).first();
+  const dates = async () => (await state(request,baseURL,company.id)).value.planningAssignments.filter(row => row.ganttTaskId === 'T-N03').map(row => row.date).sort();
+  const dayWidth = (await frame.locator('.dp-axis-lower .dp-axis-cell').first().boundingBox()).width;
+  async function pointerDrag(zone, distance, dy = 0) {
+    await bar().scrollIntoViewIfNeeded();
+    const box = await bar().boundingBox();
+    const menu = await bar().locator('[data-action="block-menu"]').boundingBox();
+    const x = zone === 'menu' ? menu.x + menu.width / 2 : zone === 'left' ? box.x + 1 : box.x + box.width - 1;
+    const y = zone === 'menu' ? menu.y + menu.height / 2 : box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + distance, y + dy, {steps:7});
+    const outline = frame.locator('.dp-bar-preview');
+    await expect(outline).toBeVisible();
+    const projection = await outline.boundingBox();
+    if (zone === 'menu') expect(projection.x - box.x).toBeCloseTo(distance, 0);
+    if (zone === 'left') expect(projection.x - box.x).toBeCloseTo(distance, 0);
+    if (zone === 'right') expect(projection.width - box.width).toBeCloseTo(distance, 0);
+    await page.mouse.up();
+    await expect(frame.locator('dialog[open],[role="menu"]')).toHaveCount(0);
+  }
+  await pointerDrag('menu', dayWidth);
+  await expect.poll(dates).toEqual(['2026-12-08']);
+  await pointerDrag('left', -dayWidth, -40);
+  await expect.poll(dates).toEqual(['2026-12-07','2026-12-08']);
+  await pointerDrag('right', dayWidth);
+  await expect.poll(dates).toEqual(['2026-12-07','2026-12-08','2026-12-09']);
+  await pointerDrag('left', dayWidth);
+  await expect.poll(dates).toEqual(['2026-12-08','2026-12-09']);
+  await pointerDrag('right', -dayWidth);
+  await expect.poll(dates).toEqual(['2026-12-08']);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(bar()).toHaveAttribute('data-start-date','2026-12-08');
+  await bar().locator('[data-action="block-menu"]').click();
+  await expect(frame.getByRole('menu')).toBeVisible();
+});

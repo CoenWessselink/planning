@@ -172,3 +172,25 @@ test('splitting a backlog booking conserves demand and leaves reservations and a
   assert.throws(() => M.splitWork(st, first, { id: second.id, hours: 1 }));
   for (const hours of [0, -1, first.hours, 99]) assert.throws(() => M.splitWork(st, first, { id: 'invalid', hours }));
 });
+
+test('moving an uncached Gantt day onto its next day keeps both source bookings and all project hours', t => {
+  const st = fixture();
+  st.planningAssignments = [];
+  const first = '2026-12-07', second = '2026-12-08';
+  const fallback = [first, second].map(date => ({
+    id: 'gantt_' + date, projectId: 'Noord', ganttTaskId: 'N01', title: 'Samenstellen',
+    departmentId: 'Productie', date, hours: 2, source: 'ganttV2'
+  }));
+  const previous = globalThis.CWS_InteractivePlanning;
+  globalThis.CWS_InteractivePlanning = { assignmentsFromGantt: () => fallback };
+  t.after(() => {
+    if (previous === undefined) delete globalThis.CWS_InteractivePlanning;
+    else globalThis.CWS_InteractivePlanning = previous;
+  });
+  const shifted = M.shift(M.list(st)[0], { days: 1 });
+  assert.equal(M.applyToDraft(st, [shifted]).ok, true);
+  assert.equal(st.planningAssignments[0].sourceDate, first);
+  const items = M.list(st);
+  assert.deepEqual(items.map(row => row.date), [second, second]);
+  assert.equal(items.reduce((sum, item) => sum + item.hours, 0), 4);
+});

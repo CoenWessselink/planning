@@ -78,7 +78,12 @@
     });
     // The existing browser allocator is the authoritative fallback when its
     // derived day cache has not been built yet. It clones before rebuilding.
-    if (!out.length && root.CWS_InteractivePlanning?.assignmentsFromGantt) return root.CWS_InteractivePlanning.assignmentsFromGantt(st, sourceLinks).filter(row => row.source === "gantt" || row.source === "ganttV2").map(normalize);
+    if (!out.length && root.CWS_InteractivePlanning?.assignmentsFromGantt) {
+      return root.CWS_InteractivePlanning.assignmentsFromGantt(st, sourceLinks)
+        .filter(row => row.source === "gantt" || row.source === "ganttV2")
+        .map(row => normalize({ ...row, sourceDate: row.date, sourceDepartmentId: row.departmentId,
+          sourceProjectId: row.projectId, sourceTaskId: row.ganttTaskId, sourceHours: row.hours }));
+    }
     return out;
   }
   function normalizeStored(st, value, resolveResource) {
