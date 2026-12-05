@@ -160,7 +160,7 @@
     renderSequence = 0,
     dialogSubmit = null,
     contextBlocked = false;
-  let purchasePlanId = null, purchasePlanName = "", purchaseWarning = "";
+  let purchasePlanId = null, purchasePlanName = "", purchaseWarning = "", purchaseDraft = null;
   const savedFormValues=new WeakMap();
   function controlValue(control,defaults=false) {
     if(control.type==="file")return Boolean(control.files?.length);
@@ -192,17 +192,53 @@
     && (!item.accessUntil || Date.parse(item.accessUntil) > Date.now())
     && (!item.trial?.enabled || Boolean(item.accessUntil) || item.trial.status === "active");
   const canOpenPlanning = item => hasPlanningAccess(item) || Boolean(session?.supportSession && item?.id === company?.id);
-  const checkoutHref = (id, plan = purchasePlanId) => CWSUI.url("/betalen/?" + new URLSearchParams({...(plan ? {plan} : {}), company:id}));
+  const checkoutHref = (id, plan, draft) => CWSUI.url("/betalen/?" + new URLSearchParams({...(plan ? {plan} : {}), company:id, ...(draft ? {draft} : {})}));
   const paymentStatusHref = (id, companyId = company?.id) => CWSUI.url("/betalen/status/?" + new URLSearchParams({orderId:id, ...(companyId ? {company:companyId} : {})}));
   function clearPurchaseIntent() {
     try { sessionStorage.removeItem(purchaseStorageKey()); } catch {}
-    purchasePlanId = null; purchasePlanName = ""; purchaseWarning = ""; onboardingEntry = false;
-    const url = new URL(location.href); url.searchParams.delete("purchasePlan");
+    if (purchaseDraft) {
+      try { sessionStorage.removeItem(companyDraftKey(false)); } catch {}
+    }
+    purchasePlanId = null; purchasePlanName = ""; purchaseWarning = ""; onboardingEntry = false; purchaseDraft = null;
+    const url = new URL(location.href);
+    for (const key of ["start", "plan", "purchasePlan", "draft"]) url.searchParams.delete(key);
     history.replaceState({}, "", url);
+  }
+  async function restorePurchaseDraft() {
+    const url = new URL(location.href);
+    const draftId = url.searchParams.get("draft");
+    if (draftId === null) return true;
+    let message = _t("Deze bestelgegevens zijn verlopen of horen bij een ander inlogadres. Gebruik het adres waarmee je de bestelling begon, of vul de gegevens opnieuw in.");
+    if (/^[a-f0-9]{64}$/.test(draftId) && !session.supportSession) {
+      try {
+        const draft = await api("/api/billing/draft-details", {method:"POST", body:{draftId}});
+        if (typeof draft.orderId === "string" && draft.orderId && typeof draft.companyId === "string" && draft.companyId) {
+          clearPurchaseIntent();
+          location.replace(paymentStatusHref(draft.orderId, draft.companyId));
+          return false;
+        }
+        if (validPlanId(draft.planId) && typeof draft.billing?.name === "string" && typeof draft.billing.email === "string") {
+          purchaseDraft = {id:draftId, planId:draft.planId, name:draft.billing.name, contactEmail:draft.billing.email};
+          return true;
+        }
+      } catch (error) {
+        if (contextBlocked) return false;
+        if (error.code !== "CHECKOUT_DRAFT_UNAVAILABLE") message = _t("Je bestelgegevens konden niet worden opgehaald. Probeer het opnieuw of vul de gegevens opnieuw in.");
+      }
+    }
+    $("#portalMain").innerHTML = heading(_t("Bestelgegevens ophalen"), message) +
+      button(_t("Opnieuw proberen"), "retry-draft", true) + " " + button(_t("Gegevens opnieuw invullen"), "restart-draft");
+    bindAction("retry-draft", () => location.reload());
+    bindAction("restart-draft", () => {
+      url.searchParams.delete("draft");
+      url.searchParams.set("start", "1");
+      location.replace(url.href);
+    });
+    return false;
   }
   async function restorePurchaseIntent() {
     const url = new URL(location.href);
-    let requested = url.searchParams.get("purchasePlan") ?? (onboardingEntry ? url.searchParams.get("plan") : null);
+    let requested = purchaseDraft?.planId ?? url.searchParams.get("purchasePlan") ?? (onboardingEntry ? url.searchParams.get("plan") : null);
     if (requested === null) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(purchaseStorageKey()) || "null");
@@ -465,7 +501,7 @@
     const selected = (session.companies || []).find(item => item.id === id);
     if (purchase && (!selected || selected.role !== "admin" || session.supportSession || !["pending", "active"].includes(selected.status)))
       throw new Error(_t("Kies een bedrijfsomgeving waarvoor je als beheerder een abonnement mag afsluiten."));
-    const nextCheckout = purchase ? checkoutHref(id) : null;
+    const nextCheckout = purchase ? checkoutHref(id, purchasePlanId, purchaseDraft?.id) : null;
     await api("/api/companies", {
       method: "POST",
       body: { action: "select", companyId: id },
@@ -495,10 +531,15 @@
       url.searchParams.delete(key);
     history.replaceState({}, "", url);
   }
+  function companyDraftKey(platform) {
+    const key = `cws.company-draft.r06:${session.user.email}:${platform?'platform':'self'}`;
+    return !platform && purchaseDraft ? key + ":" + purchaseDraft.id : key;
+  }
   function newCompany(platform = false) {
-    const key=`cws.company-draft.r06:${session.user.email}:${platform?'platform':'self'}`;
+    const key=companyDraftKey(platform);
     let saved={};try{saved=JSON.parse(sessionStorage.getItem(key)||'{}');}catch{}
-    let step=Math.min(saved.created?.company?.id?3:2,Math.max(0,Number(saved.step)||0)),values={requestId:crypto.randomUUID(),name:'',contactEmail:session.user.email,ownerEmail:'',ownerName:'',displayName:'',status:'pending',personalMessage:'',...(saved.values||{})},created=saved.created?.company?.id?saved.created:null;
+    const defaults = !platform && purchaseDraft ? {name:purchaseDraft.name, contactEmail:purchaseDraft.contactEmail} : {};
+    let step=Math.min(saved.created?.company?.id?3:2,Math.max(0,Number(saved.step)||0)),values={requestId:crypto.randomUUID(),name:'',contactEmail:session.user.email,ownerEmail:'',ownerName:'',displayName:'',status:'pending',personalMessage:'',...defaults,...(saved.values||{})},created=saved.created?.company?.id?saved.created:null;
     const persist=()=>{const draftValues={...values};delete draftValues.inviteUrl;try{sessionStorage.setItem(key,JSON.stringify({step,values:draftValues,created:created?{company:created.company,emailSent:created.emailSent===true,deliveryStatus:['sent','failed','not_configured','not_sent','sending'].includes(created.deliveryStatus)?created.deliveryStatus:null,welcomeEmail:created.welcomeEmail?{status:['sent','failed','not_configured','not_sent','sending'].includes(created.welcomeEmail.status)?created.welcomeEmail.status:'sending'}:null}:null,updatedAt:new Date().toISOString()}));}catch{}};
     const collect=()=>{Object.assign(values,Object.fromEntries(new FormData($('#dialogForm'))));persist();};
     const draw=()=>{
@@ -1324,6 +1365,7 @@
         await invitationView();
         return;
       }
+      if (!await restorePurchaseDraft()) return;
       await restorePurchaseIntent();
       const entry = new URL(location.href);
       if (purchasePlanId && !entry.searchParams.has("tab")) tab = "bedrijven";
@@ -1349,8 +1391,9 @@
       // ambiguous account still gets the explicit company chooser below.
       if ((onboardingEntry || purchasePlanId) && !entry.searchParams.has("tab") && !session.supportSession
         && company?.role === "admin" && ["pending", "active"].includes(company.status)
+        && (!purchaseDraft || company.name.trim().toLowerCase() === purchaseDraft.name.trim().toLowerCase())
         && session.companies.length === 1 && (!expectedCompany || expectedCompany === company.id)) {
-        const destination = checkoutHref(company.id);
+        const destination = checkoutHref(company.id, purchasePlanId, purchaseDraft?.id);
         clearPurchaseIntent();
         location.replace(destination);
         return;

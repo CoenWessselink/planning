@@ -70,8 +70,9 @@ export async function catalog(db, env) {
   const legal = await legalPackage(config.terms_version);
   const configReady = Number(config.enabled) && Number(config.approved) && config.terms_version;
   const plans = config.plans.map(plan => planView(plan, config));
-  const checkoutAvailable = Boolean(configReady && runtime.ready && plans.some(plan => plan.enabled && plan.amountCents > 0));
-  return { ok:true, checkoutAvailable, mode:runtime.mode, reason:checkoutAvailable ? null : 'Betalen is nog niet beschikbaar. Neem contact op voor de mogelijkheden.',
+  const orderIntakeAvailable = Boolean(configReady && plans.some(plan => plan.enabled && plan.amountCents > 0));
+  const checkoutAvailable = orderIntakeAvailable && runtime.ready;
+  return { ok:true, orderIntakeAvailable, checkoutAvailable, mode:runtime.mode, reason:checkoutAvailable ? null : 'Betalen is nog niet beschikbaar. Neem contact op voor de mogelijkheden.',
     plans, termsVersion:config.terms_version, legal:publicLegalPackage(legal), appUrl:runtime.appOrigin, testMode:runtime.mode === 'test' };
 }
 export async function settingsView(db, env) {

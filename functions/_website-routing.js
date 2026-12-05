@@ -12,7 +12,7 @@ export const WEBSITE_DOCUMENT_ROUTES = Object.freeze([
 ]);
 export const PUBLIC_API_ROUTES = Object.freeze([
   '/api/auth-methods', '/api/billing/catalog', '/api/billing/methods',
-  '/api/billing/webhook', '/api/enquiries', '/api/demo/request',
+  '/api/billing/webhook', '/api/billing/draft', '/api/enquiries', '/api/demo/request',
 ]);
 export const PUBLIC_WEBSITE_ROUTES = Object.freeze([
   ...PUBLIC_API_ROUTES, '/assets/website/product-demo.mp4', ...WEBSITE_DOCUMENT_ROUTES,

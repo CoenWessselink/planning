@@ -1,5 +1,45 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Uw bestelgegevens zijn verlopen of horen bij een ander e-mailadres.": {
+    "en": "Your order details have expired or belong to a different email address.",
+    "de": "Ihre Bestelldaten sind abgelaufen oder gehören zu einer anderen E-Mail-Adresse."
+  },
+  "Bestelling opnieuw beginnen": {
+    "en": "Start a new order",
+    "de": "Bestellung neu beginnen"
+  },
+  "Uw e-mailadres voor toegang *": {
+    "en": "Your sign-in email address *",
+    "de": "Ihre E-Mail-Adresse für die Anmeldung *"
+  },
+  "Bevestig dit adres na het controleren van uw bestelling. Voor facturen mag u een ander e-mailadres gebruiken.": {
+    "en": "You will verify this email after reviewing your order. You can use a different email for invoices.",
+    "de": "Sie bestätigen diese Adresse nach der Bestellübersicht. Für Rechnungen können Sie eine andere E-Mail-Adresse verwenden."
+  },
+  "Vul uw contact- en factuurgegevens in.": {
+    "en": "Enter your contact and billing details.",
+    "de": "Geben Sie Ihre Kontakt- und Rechnungsdaten ein."
+  },
+  "E-mailadres bevestigen en verder": {
+    "en": "Verify email and continue",
+    "de": "E-Mail-Adresse bestätigen und weiter"
+  },
+  "Verifiëren en betalen": {
+    "en": "Verify and pay",
+    "de": "Bestätigen und bezahlen"
+  },
+  "E-mailadres voor toegang": {
+    "en": "Sign-in email address",
+    "de": "E-Mail-Adresse für die Anmeldung"
+  },
+  "Met dit adres bevestigt u uw identiteit voordat u afrekent.": {
+    "en": "Use this address to verify your identity before paying.",
+    "de": "Mit dieser Adresse bestätigen Sie vor der Zahlung Ihre Identität."
+  },
+  "De bestelgegevens konden niet worden bewaard. Probeer het opnieuw.": {
+    "en": "Your order details could not be saved. Please try again.",
+    "de": "Ihre Bestelldaten konnten nicht gespeichert werden. Bitte versuchen Sie es erneut."
+  },
   "Het antwoord duurt langer dan verwacht. Probeer het nog een keer.": {
     "en": "The response is taking longer than expected. Please try again.",
     "de": "Die Antwort dauert länger als erwartet. Bitte versuchen Sie es erneut."

@@ -25,7 +25,7 @@ const WEBP_FILES = [
 const PRIVATE_PATHS = [
   '/api/state', '/api/files', '/api/recovery', '/api/audit', '/api/identity',
   '/api/companies', '/api/company', '/api/users', '/api/platform', '/api/support-sessions',
-  '/api/billing/status', '/api/billing/checkout', '/api/billing/settings', '/api/billing/profile',
+  '/api/billing/status', '/api/billing/checkout', '/api/billing/draft-details', '/api/billing/settings', '/api/billing/profile',
   '/api/data-requests', '/api/billing/contract',
   '/functions/api/_auth.js', '/migrations/0011_recovery_r06.sql',
   '/scripts/review-deployment.mjs', '/tests/release/unit/auth.test.mjs',

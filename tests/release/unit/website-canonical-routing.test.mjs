@@ -20,9 +20,9 @@ test('every public document locale is routed without adding private app APIs or 
       if (path !== '/') assert.equal(invoked(path.replace(/\/$/,'')),true,path+' without trailing slash');
     }
   }
-  assert.equal(PUBLIC_API_ROUTES.length,6);
+  assert.equal(PUBLIC_API_ROUTES.length,7);
   for (const route of ['/api/state','/api/identity','/api/platform','/api/companies','/api/billing/checkout',
-    '/api/billing/status','/api/billing/settings','/api/users','/api/demo/request/not-a-route',
+    '/api/billing/draft-details','/api/billing/status','/api/billing/settings','/api/users','/api/demo/request/not-a-route',
     '/app/','/beheer/','/uitnodiging/','/functions/api/_auth.js','/assets/website/secret',
     '/js/core/store.js','/wrangler.toml','/unknown-route/']) assert.equal(invoked(route),false,route);
   assert.ok(PUBLIC_WEBSITE_ROUTES.length <= 100);

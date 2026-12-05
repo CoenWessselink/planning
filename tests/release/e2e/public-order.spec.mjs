@@ -1,0 +1,100 @@
+import { test, expect } from '@playwright/test';
+
+const plans = [
+  {id:'standard-month', name:'CWS Planning maandelijks', interval:'month', amountCents:5900, totalCents:7139},
+  {id:'standard-year', name:'CWS Planning jaarlijks', interval:'year', amountCents:59900, totalCents:72479},
+].map(plan => ({...plan, enabled:true, paymentType:'recurring', currency:'EUR', seatLimit:5}));
+const billing = {name:'Testwerk B.V.', email:'invoice@example.test', addressLine:'Teststraat 4', postalCode:'7600 AA', city:'Borne', country:'NL', vatId:'', registrationId:'12345678'};
+const accountEmail = 'beheer@example.test';
+const draftId = 'c'.repeat(64);
+
+async function checkoutFixture(page,baseURL) {
+  const origin = new URL(baseURL).origin;
+  const app = 'https://test-checkout.invalid';
+  const calls = [];
+  await page.context().route('**/*',route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await page.route(app + '/beheer/**',route => route.fulfill({contentType:'text/html',body:'<p>Identiteit bevestigen</p>'}));
+  await page.route('**/betalen/**',async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has('company') || url.pathname.endsWith('/status/')) return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({response,body:(await response.text()).replace(/(<script type="application\/json" id="cws-public-config">)([^<]+)/, (_,start,value)=>start+JSON.stringify({...JSON.parse(value),appOrigin:app,publicOrigin:origin}))});
+  });
+  await page.route('**/api/**',route => {
+    const req = route.request(), path = new URL(req.url()).pathname;
+    calls.push({path,body:req.postDataJSON()});
+    const send = data => route.fulfill({json:{ok:true,...data}});
+    if (path === '/api/billing/catalog') return send({plans,mode:'live',termsVersion:'test-terms',orderIntakeAvailable:true,checkoutAvailable:true});
+    if (path === '/api/billing/draft') return send({draftId});
+    if (path === '/api/companies') return send({user:{email:accountEmail},selectedCompanyId:'company-1',companies:[{id:'company-1',name:billing.name,role:'admin',status:'pending'}]});
+    if (path === '/api/billing/draft-details') return send({planId:'standard-year',billing});
+    if (path === '/api/billing/methods') return send({available:true,methods:[{id:'ideal'}]});
+    if (path === '/api/billing/checkout') return send({orderId:'test-order'});
+    return route.fallback();
+  });
+  return {calls,app};
+}
+
+test('new public order reviews the plan and invoice before verifying the buyer and paying',async({page,baseURL})=>{
+  const {calls,app} = await checkoutFixture(page,baseURL);
+  await page.goto('/betalen/?plan=standard-month');
+  await expect(page.getByRole('radio',{name:/Per maand/})).toBeChecked();
+  await page.getByRole('radio',{name:/Per jaar/}).check();
+  await page.locator('[data-checkout-next="0"]').click();
+  await expect(page.locator('[data-checkout-stage="0"]')).toBeVisible();
+  await page.locator('[name=accountEmail]').fill(accountEmail);
+  for(const [key,value] of Object.entries(billing)) if(key!=='country' && value) await page.locator('[name=billing-'+key+']').fill(value);
+  await page.locator('[data-checkout-next="0"]').click();
+  await expect(page.locator('[data-checkout-review]')).toContainText('724,79');
+  await expect(page.locator('[data-checkout-review]')).toContainText(billing.email);
+  await expect(page.locator('[data-checkout-review]')).toContainText(accountEmail);
+  await expect(page.locator('[name=acceptTerms]')).toBeHidden();
+  expect(calls.map(call=>call.path)).toEqual(['/api/billing/catalog']);
+  await page.getByRole('button',{name:'E-mailadres bevestigen en verder'}).click();
+  await expect(page).toHaveURL(new RegExp('^'+app+'/beheer/'));
+  const handoff=new URL(page.url());
+  expect([...handoff.searchParams.keys()].sort()).toEqual(['draft','lang','plan','start']);
+  expect(handoff.searchParams.get('draft')).toBe(draftId);
+  expect(calls.filter(call=>call.path==='/api/billing/draft').map(call=>call.body)).toEqual([{planId:'standard-year',accountEmail,billing}]);
+
+  // Continue in the authorized app with the result of identity and company selection.
+  await page.goto('/betalen/?'+new URLSearchParams({plan:'standard-year',company:'company-1',draft:draftId}));
+  await expect(page.locator('[data-checkout-stage="1"]')).toBeVisible();
+  await expect(page.locator('[data-checkout-review]')).toContainText(billing.addressLine);
+  await page.locator('[data-checkout-next="1"]').click();
+  await expect(page.locator('[data-checkout-stage="1"]')).toBeVisible();
+  expect(calls.filter(call=>call.path==='/api/billing/checkout')).toHaveLength(0);
+  await page.locator('[name=acceptTerms]').check();
+  await page.locator('[name=acceptRecurring]').check();
+  await page.locator('[data-checkout-next="1"]').click();
+  await page.getByRole('button',{name:'Betaling bevestigen'}).click();
+  await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=test-order/);
+  expect(calls.filter(call=>call.path==='/api/billing/checkout').map(call=>call.body)).toEqual([expect.objectContaining({planId:'standard-year',billing,draftId,acceptRecurring:true,acceptTerms:true})]);
+});
+
+test('generic checkout asks for an explicit period and handles a closed catalog on the public site',async({page,baseURL})=>{
+  const {calls} = await checkoutFixture(page,baseURL);
+  await page.goto('/betalen/');
+  await expect(page.getByRole('radio',{name:/Per maand/})).not.toBeChecked();
+  await expect(page.getByRole('radio',{name:/Per jaar/})).not.toBeChecked();
+  await page.route('**/api/billing/catalog',route=>route.fulfill({json:{ok:true,plans,termsVersion:'test',checkoutAvailable:false,orderIntakeAvailable:false}}));
+  await page.reload();
+  await expect(page.locator('[data-checkout-message] a')).toHaveText('Vraag informatie aan');
+  await expect(page.locator('[data-checkout-content]')).toBeHidden();
+  expect(calls.some(call=>call.path==='/api/companies')).toBe(false);
+});
+
+test('lost company selection preserves the draft and completed orders reopen their status',async({page,baseURL})=>{
+  const {calls} = await checkoutFixture(page,baseURL);
+  await page.route('**/api/companies',route=>route.fulfill({json:{ok:true,user:{email:accountEmail},selectedCompanyId:null,companies:[]}}));
+  await page.goto('/betalen/?'+new URLSearchParams({plan:'standard-year',company:'company-1',draft:draftId}));
+  const choice = new URL(await page.locator('[data-checkout-message] a').getAttribute('href'),baseURL);
+  expect(choice.pathname).toBe('/beheer/');
+  expect(choice.searchParams.get('draft')).toBe(draftId);
+  expect(choice.searchParams.get('plan')).toBe('standard-year');
+  await page.unroute('**/api/companies');
+  await page.route('**/api/billing/draft-details',route=>route.fulfill({json:{ok:true,companyId:'company-1',orderId:'existing-order'}}));
+  await page.reload();
+  await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=existing-order&company=company-1/);
+  expect(calls.some(call=>call.path==='/api/billing/checkout')).toBe(false);
+});

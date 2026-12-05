@@ -112,13 +112,13 @@ test('Published prices remain visible with checkout closed and are never replace
   await expect(page.locator('[data-plan-action]')).toHaveText(['Vraag informatie aan','Vraag informatie aan']);
 });
 
-test('Approved live catalogue prices override published information and show checkout availability separately',async({page})=>{
-  await page.route('**/api/billing/catalog',route=>json(route,{ok:true,mode:'live',checkoutAvailable:true,plans:[{id:'updated-year',interval:'year',enabled:true,amountCents:65000,currency:'EUR',seatLimit:6,moduleIds:['*'],availableModuleIds:['projecten','gantt','capaciteit','instellingen'],paymentType:'recurring'}]}));
+test('Approved order intake shows the selected tariff when the public host has no payment credentials',async({page})=>{
+  await page.route('**/api/billing/catalog',route=>json(route,{ok:true,mode:'disabled',checkoutAvailable:false,orderIntakeAvailable:true,plans:[{id:'updated-year',interval:'year',enabled:true,amountCents:65000,currency:'EUR',seatLimit:6,moduleIds:['*'],availableModuleIds:['projecten','gantt','capaciteit','instellingen'],paymentType:'recurring'}]}));
   await page.goto('/tarieven/');
   const year=page.locator('[data-plan-interval=year]');
   await expect(year.locator('[data-plan-price]')).toHaveText(/650,00/);
   await expect(year.locator('[data-plan-limits]')).toContainText('Tot 6 accounts');
-  await expect(year.locator('[data-plan-action]')).toHaveAttribute('href',/\/beheer\/\?start=1&plan=updated-year$/);
+  await expect(year.locator('[data-plan-action]')).toHaveAttribute('href',/\/betalen\/\?plan=updated-year$/);
   await expect(page.locator('[data-plan-interval=month] [data-plan-action]')).toHaveAttribute('href','/contact/?interest=tarieven');
 });
 

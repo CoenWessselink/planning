@@ -51,15 +51,19 @@ test('all public search pages have distinct titles, consistent metadata and fact
   }
 });
 
-test('public Dutch app links carry their language before scripts load and tariffs describe four released modules',async t=>{
-  const {directory}=await generated(t);
-  for(const file of ['index.html','aanmelden/index.html','tarieven/index.html']){
-    const source=await readFile(path.join(directory,file),'utf8');
-    const links=[...source.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(match=>new URL(decode(match[1]),ORIGIN)).filter(url=>url.origin===APP);
-    assert.ok(links.length>0,file+' provides a protected app handoff');
-    for(const url of links)assert.equal(url.searchParams.get('lang'),'nl',url.pathname);
-  }
+test('ordering stays on the public localized checkout before scripts load and tariffs describe four released modules',async t=>{
+  const {directory,pages}=await generated(t);
   for(const [prefix,expected]of [['','4 modules'],['en/','4 modules'],['de/','4 Module']]){
+    for (const page of pages.filter(page => !page.path.startsWith('/betalen/'))) {
+      const source=await readFile(path.join(directory,prefix,page.file),'utf8');
+      const links=[...source.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*\bdata-order-link\b/g)];
+      assert.ok(links.length,page.path+' has an order link');
+      for (const [,href] of links) assert.equal(new URL(decode(href),ORIGIN).href,ORIGIN+'/'+prefix+'betalen/');
+    }
+    const signup=await readFile(path.join(directory,prefix,'aanmelden/index.html'),'utf8');
+    const protectedLinks=[...signup.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(match=>new URL(decode(match[1]),ORIGIN)).filter(url=>url.origin===APP);
+    assert.ok(protectedLinks.length,'Account signup remains available');
+    for(const url of protectedLinks)assert.equal(url.searchParams.get('lang'),prefix.slice(0,-1)||'nl');
     const source=await readFile(path.join(directory,prefix,'tarieven/index.html'),'utf8');
     assert.ok(visibleText(source).includes(expected));
     assert.doesNotMatch(visibleText(source),/19 (?:modules|Module)/);
@@ -167,7 +171,7 @@ test('all eleven branch pages are discoverable and their previews describe the a
 test('locale-ready branch pages keep fixture names intact and load one interface asset version', async t => {
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
-  const version = '20261204-complete-languages';
+  const version = '20261205-public-checkout';
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {

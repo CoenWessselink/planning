@@ -102,7 +102,7 @@ test('release source inventory includes the recovery Worker and its exact deploy
   }
 });
 
-test('public routing requires six exact APIs, the exact video path and bounded marketing document groups', async t => {
+test('public routing requires seven exact APIs, the exact video path and bounded marketing document groups', async t => {
   const root = await temporary(t); await mkdir(path.join(root, 'dist'));
   const filename = path.join(root, 'dist/_routes.json');
   assert.deepEqual(PUBLIC_ROUTES.filter(route => route.startsWith('/assets/')), ['/assets/website/product-demo.mp4']);
@@ -110,9 +110,10 @@ test('public routing requires six exact APIs, the exact video path and bounded m
   assert.ok(PUBLIC_ROUTES.includes('/functies/*') && PUBLIC_ROUTES.includes('/voor-wie/*'));
   assert.ok(!PUBLIC_ROUTES.includes('/*') && !PUBLIC_ROUTES.includes('/api/*'));
   assert.ok(PUBLIC_ROUTES.length <= 100, 'Cloudflare Pages routes stay within the documented 100-rule limit');
-  assert.equal(PUBLIC_ROUTES.filter(route => route.startsWith('/api/')).length, 6);
+  assert.equal(PUBLIC_ROUTES.filter(route => route.startsWith('/api/')).length, 7);
   assert.ok(PUBLIC_ROUTES.includes('/api/demo/request'));
   assert.ok(PUBLIC_ROUTES.includes('/api/auth-methods'));
+  assert.ok(PUBLIC_ROUTES.includes('/api/billing/draft') && !PUBLIC_ROUTES.includes('/api/billing/draft-details'));
   await writeFile(filename, JSON.stringify({ version: 1, include: PUBLIC_ROUTES, exclude: [] }));
   await validatePublicRoutes(root);
   for (const routes of [

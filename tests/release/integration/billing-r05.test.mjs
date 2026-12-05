@@ -12,6 +12,8 @@ import { provisionCompany, requireCompanyContext } from '../../../functions/api/
 import { saveSettings, webhookToken, catalog, mollie } from '../../../functions/api/_billing.js';
 import { reconcilePayment } from '../../../functions/api/_billing_lifecycle.js';
 import { onRequestGet as getCatalog } from '../../../functions/api/billing/catalog.js';
+import { onRequestPost as createDraft } from '../../../functions/api/billing/draft.js';
+import { onRequestPost as readDraft } from '../../../functions/api/billing/draft-details.js';
 import { onRequestPost as checkout } from '../../../functions/api/billing/checkout.js';
 import { onRequestGet as getStatus } from '../../../functions/api/billing/status.js';
 import { onRequestPost as webhook } from '../../../functions/api/billing/webhook.js';
@@ -132,6 +134,72 @@ test('new installation has no invented prices or enabled checkout and performs n
   assert.equal(r.status,200);assert.equal(c.checkoutAvailable,false);assert.ok(c.plans.every(p=>p.amountCents===null));assert.equal(f.provider.calls.length,0);
   assert.ok(c.plans.every(p=>p.seatLimit===5&&p.paymentType==='recurring'&&!p.enabled));
   const bad=await f.begin();assert.equal(bad.response.status,503);assert.equal(bad.data.code,'BILLING_NOT_ENABLED');assert.equal(f.provider.calls.length,0);
+});
+test('public order intake survives Access only for its intended login and consumes one order across retries', async t => {
+  const f = await fixture(t);
+  const billing = {...f.body().billing, email:'accounts@example.test', vatId:'', registrationId:'12345678'};
+  const input = {planId:'test-year', accountEmail:'A@EXAMPLE.TEST', billing};
+  const publicContext = body => makeContext(f.db,makeRequest('https://public.example.test/api/billing/draft',{method:'POST',body}),{CWS_LOCAL_AUTH_BYPASS:'false'});
+  const intake = await catalog(f.db,{});
+  assert.equal(intake.orderIntakeAvailable,true);
+  assert.equal(intake.checkoutAvailable,false);
+  const created = await createDraft(publicContext(input));
+  assert.equal(created.status,201);
+  const {draftId} = await created.json();
+  assert.match(draftId,/^[a-f0-9]{64}$/);
+  const stored = JSON.stringify(await f.db.prepare('SELECT * FROM cws_checkout_drafts').first());
+  for (const plain of [draftId, billing.name, billing.email, input.accountEmail.toLowerCase(), billing.addressLine]) assert.equal(stored.includes(plain),false);
+  assert.equal(f.provider.calls.length,0);
+  assert.equal(await f.db.prepare('SELECT count(*) FROM cws_billing_orders').first('count(*)'),0);
+  const details = email => readDraft(f.ctx('/api/billing/draft-details',{method:'POST',email,body:{draftId}}));
+  assert.equal((await details(billing.email)).status,404);
+  assert.equal((await details('b@example.test')).status,404);
+  for (let i=0;i<2;i++) {
+    const restored = await details('a@example.test');
+    assert.equal(restored.headers.get('Cache-Control'),'no-store');
+    assert.deepEqual(await restored.json(),{ok:true,planId:'test-year',billing});
+  }
+  assert.equal((await readDraft(publicContext({draftId}))).status,401);
+  assert.equal((await f.begin({draftId,billing,acceptTerms:false})).response.status,400);
+  await provisionCompany(f.db,{id:'company_other',name:'Andere omgeving',ownerEmail:'a@example.test'});
+  const wrongCompany = await f.begin({draftId,billing},{company:'company_other',email:'a@example.test'});
+  assert.equal(wrongCompany.data.code,'CHECKOUT_DRAFT_UNAVAILABLE');
+  const wrongAccount = await f.begin({draftId,billing},{company:'company_b'});
+  assert.equal(wrongAccount.data.code,'CHECKOUT_DRAFT_UNAVAILABLE');
+  const first = await f.begin({draftId,billing});
+  assert.equal(first.response.status,200,JSON.stringify(first.data));
+  const later = await f.begin({draftId,billing,idempotencyKey:'another-browser-tab-checkout-id'});
+  assert.equal(later.data.orderId,first.data.orderId);
+  assert.equal(f.provider.payments.size,1);
+  assert.deepEqual(await (await details('a@example.test')).json(),{ok:true,companyId:'company_a',orderId:first.data.orderId});
+  assert.equal(await f.db.prepare('SELECT sealed_billing FROM cws_checkout_drafts').first('sealed_billing'),null);
+  await f.db.exec('DELETE FROM cws_checkout_drafts');
+  assert.equal((await details('a@example.test')).status,404);
+  assert.equal((await f.begin({draftId,billing})).data.orderId,first.data.orderId);
+  assert.equal(f.provider.payments.size,1);
+});
+
+test('public draft intake rejects closed or invalid offers and expires and limits anonymous submissions',async t=>{
+  const f = await fixture(t);
+  const input = {planId:'test-month',accountEmail:'first-admin@example.test',billing:f.body().billing};
+  const context = body => f.ctx('/api/billing/draft',{method:'POST',body});
+  assert.equal((await createDraft(context({...input,planId:'retired-plan'}))).status,409);
+  assert.equal((await createDraft(context({...input,accountEmail:'invalid'}))).status,400);
+  await f.db.exec('UPDATE cws_billing_config SET approved=0');
+  assert.equal((await createDraft(context(input))).status,409);
+  assert.equal((await catalog(f.db,{})).orderIntakeAvailable,false);
+  await f.db.exec('UPDATE cws_billing_config SET approved=1');
+  const created = await (await createDraft(context(input))).json();
+  const readWithoutCompany=()=>readDraft(makeContext(f.db,makeRequest('http://127.0.0.1/api/billing/draft-details',
+    {method:'POST',email:input.accountEmail,body:{draftId:created.draftId}})));
+  assert.equal((await readWithoutCompany()).status,200);
+  await f.db.exec('UPDATE cws_checkout_drafts SET expires_at=1');
+  assert.equal((await readWithoutCompany()).status,404);
+  const submissions = await Promise.all(Array.from({length:13},()=>createDraft(context(input))));
+  assert.equal(submissions.filter(response=>response.status===201).length,12);
+  assert.equal(submissions.filter(response=>response.status===429).length,1);
+  assert.equal(await f.db.prepare('SELECT count(*) AS n FROM cws_checkout_drafts').first('n'),12);
+  assert.equal(f.provider.calls.length,0);
 });
 test('public plans describe the released customer modules without rewriting commercial entitlements',async t=>{
   const f=await fixture(t);

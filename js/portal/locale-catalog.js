@@ -399,6 +399,22 @@ window.CWSLocale?.register({
     "en": "The plan selection is invalid. Choose an available plan in Subscription.",
     "de": "Die Paketauswahl ist ungültig. Wählen Sie unter Abonnement ein verfügbares Paket."
   },
+  "Bestelgegevens ophalen": {
+    "en": "Retrieve your order details",
+    "de": "Bestelldaten abrufen"
+  },
+  "Deze bestelgegevens zijn verlopen of horen bij een ander inlogadres. Gebruik het adres waarmee je de bestelling begon, of vul de gegevens opnieuw in.": {
+    "en": "These order details have expired or belong to another sign-in address. Use the address you started the order with, or enter your details again.",
+    "de": "Diese Bestelldaten sind abgelaufen oder gehören zu einer anderen Anmeldeadresse. Verwenden Sie die Adresse, mit der Sie die Bestellung begonnen haben, oder geben Sie Ihre Daten erneut ein."
+  },
+  "Je bestelgegevens konden niet worden opgehaald. Probeer het opnieuw of vul de gegevens opnieuw in.": {
+    "en": "Your order details could not be retrieved. Try again or enter your details again.",
+    "de": "Ihre Bestelldaten konnten nicht abgerufen werden. Versuchen Sie es erneut oder geben Sie Ihre Daten erneut ein."
+  },
+  "Gegevens opnieuw invullen": {
+    "en": "Enter details again",
+    "de": "Daten erneut eingeben"
+  },
   "Uw eerdere pakketkeuze is momenteel niet beschikbaar. Kies op de betaalpagina zelf een beschikbaar pakket.": {
     "en": "Your previous plan is currently unavailable. Choose an available plan at checkout.",
     "de": "Ihr vorheriges Paket ist derzeit nicht verfügbar. Wählen Sie auf der Bezahlseite ein verfügbares Paket."

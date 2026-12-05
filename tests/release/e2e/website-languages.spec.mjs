@@ -56,7 +56,7 @@ for(const language of ['de','en'])test(`public website ${language}: authored pag
       const action=page.locator(`[data-plan-interval="${plan.interval}"] [data-plan-action]`);
       await expect(action).toHaveText(translated[language][plan.interval]);
       const target=new URL(await action.getAttribute('href'),origin);
-      expect(target.pathname).toBe('/beheer/');expect(target.searchParams.get('start')).toBe('1');
+      expect(target.origin).toBe(origin);expect(target.pathname).toBe('/betalen/');
       expect(target.searchParams.get('plan')).toBe(plan.id);expect(target.searchParams.get('lang')).toBe(language);
     }
     if(entry.path==='/inloggen/'){
@@ -87,7 +87,7 @@ async function expectLoginDestinations(page,origin,{language,pathname='/beheer/'
   expect(await page.evaluate(()=>CWSLocale.missing())).toEqual([]);
 }
 
-test('default Dutch signup and every login method explicitly hand off to the separate protected Pages origin',async({page,baseURL})=>{
+test('ordering stays on the localized public site and each login method opens the protected app',async({page,baseURL})=>{
   const origin=await publicFixtures(page,baseURL),appOrigin='https://planning-cop.pages.dev';
   await page.route(/\/(?:aanmelden|inloggen)\//,async route=>{
     if(route.request().resourceType()!=='document')return route.fallback();
@@ -104,8 +104,9 @@ test('default Dutch signup and every login method explicitly hand off to the sep
   await page.goto('/aanmelden/?plan=jaar');
   expect(await page.evaluate(()=>CWSLocale.hasPreference())).toBe(false);
   const order=new URL(await page.locator('.nav-actions [data-order-link]').getAttribute('href'));
-  expect(order.origin).toBe(appOrigin);
-  expect(Object.fromEntries(order.searchParams)).toEqual({start:'1',plan:'jaar',lang:'nl'});
+  expect(order.origin).toBe(origin);
+  expect(order.pathname).toBe('/betalen/');
+  expect(Object.fromEntries(order.searchParams)).toEqual({plan:'jaar'});
   await page.goto('/inloggen/?plan=jaar');
   await expect(page.locator('[data-login-method]')).toHaveCount(2);
   for(const link of await page.locator('[data-login-primary],[data-login-method]').all()){
@@ -114,9 +115,14 @@ test('default Dutch signup and every login method explicitly hand off to the sep
     expect(Object.fromEntries(target.searchParams)).toEqual({start:'1',plan:'jaar',lang:'nl'});
   }
   expect(languages).toEqual(['nl']);
+  for (const language of ['en','de']) {
+    await page.goto('/'+language+'/aanmelden/?plan=jaar&unexpected=discard');
+    const href=await page.locator('.nav-actions [data-order-link]').getAttribute('href');
+    expect(new URL(href,origin).href).toBe(origin+'/'+language+'/betalen/?plan=jaar');
+  }
 });
 
-for(const language of ['nl','de','en'])test(`public checkout handoff ${language}: complete labels and a readable mobile heading`,async({page,baseURL},info)=>{
+for(const language of ['nl','de','en'])test(`public saved order handoff ${language}: complete labels and a readable mobile heading`,async({page,baseURL},info)=>{
   await publicFixtures(page,baseURL);
   // The combined local app normally hosts checkout itself. Render the same
   // shipped document with production's separate protected app origin to cover
@@ -127,13 +133,13 @@ for(const language of ['nl','de','en'])test(`public checkout handoff ${language}
     await route.fulfill({response,body:body.replace(/(<script type="application\/json" id="cws-public-config">)([^<]+)(<\/script>)/,(_,open,json,close)=>open+JSON.stringify({...JSON.parse(json),appOrigin})+close)});
   });
   await page.setViewportSize({width:390,height:844});
-  await page.goto(`/betalen/?plan=standard-year&lang=${language}`);
+  await page.goto(`/betalen/?orderId=order_existing&lang=${language}`);
   await expect(page.locator('[data-checkout-handoff]')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang',language);
   await expect(page.locator('.breadcrumb [aria-current="page"]')).toHaveText({nl:'Uw pakket en betaling',de:'Ihr Paket und Ihre Zahlung',en:'Your plan and payment'}[language]);
   const target=new URL(await page.locator('[data-checkout-handoff] a.button').getAttribute('href'));
   expect(target.origin).toBe(appOrigin);expect(target.pathname).toBe('/betalen/');
-  expect(Object.fromEntries(target.searchParams)).toEqual({plan:'standard-year',lang:language});
+  expect(Object.fromEntries(target.searchParams)).toEqual({orderId:'order_existing',lang:language});
   await page.evaluate(()=>document.fonts.ready);
   const audit=await page.evaluate(()=>{
     const heading=document.querySelector('[data-checkout-handoff] h2'),range=document.createRange();range.selectNodeContents(heading);

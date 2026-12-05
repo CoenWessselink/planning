@@ -95,6 +95,8 @@ for (const [planId, width] of [['jaar', 1440], ['maand', 390]]) {
     const state = await fixture(page, { afterPaid: current => { Object.assign(current.companies[0], { status: 'active', accessUntil: new Date(Date.now() + 86400000).toISOString() }); } });
     await page.goto('/tarieven/');
     await page.locator(`[data-plan-interval="${planId === 'jaar' ? 'year' : 'month'}"] [data-plan-action]`).click();
+    await expect(page.locator('#checkout-form')).toBeAttached();
+    await page.getByRole('link', {name:'Naar bedrijfskeuze'}).click();
     await expect(page.locator('#dialogTitle')).toHaveText('Je bedrijfsomgeving aanmaken');
     await page.locator('#field-name').fill('Klantreis Werkplaats');
     await page.locator('#field-displayName').fill('Testbeheerder');
@@ -345,5 +347,70 @@ test('checkout follows another tab in place with entered billing and accepted co
   await expect(page.locator('[name=acceptTerms]')).toBeChecked();await expect(page.locator('[name=acceptRecurring]')).toBeChecked();
   await expect(page.locator('[data-checkout-stage="2"]')).toBeVisible();
   expect(await page.evaluate(()=>window.__languageDocumentMarker)).toBe(marker);
+  expect(state.checkout).toHaveLength(0);
+});
+
+const draftId = 'ab'.repeat(32);
+const draftEntry = `/beheer/?start=1&plan=maand&draft=${draftId}`;
+
+async function mockDraft(page, billing = profile) {
+  await page.route('**/api/billing/draft-details', route => {
+    const request = route.request();
+    expect(request.method()).toBe('POST');
+    expect(request.postDataJSON()).toEqual({draftId});
+    expect(request.headers()['x-cws-identity']).toBe(EMAIL);
+    return billing ? send(route, {ok:true, planId:'jaar', billing}) : send(route, {ok:false, code:'CHECKOUT_DRAFT_UNAVAILABLE'}, 404);
+  });
+}
+
+test('verified order draft prefills the new company and preserves edits when reloaded', async ({page}) => {
+  const state = await fixture(page);
+  await mockDraft(page);
+  await page.goto(draftEntry);
+  await expect(page.locator('#field-name')).toHaveValue(profile.name);
+  await expect(page.locator('#field-contactEmail')).toHaveValue(profile.email);
+  await page.locator('#field-name').fill('Mijn bedrijfsomgeving');
+  await page.locator('#field-displayName').fill('Testbeheerder');
+  await page.reload();
+  await expect(page.locator('#field-name')).toHaveValue('Mijn bedrijfsomgeving');
+  expect(state.create).toHaveLength(0);
+  for (let step=0; step<4; step++) await page.locator('#dialogSubmit').click();
+  await expect(page).toHaveURL(new RegExp(`/betalen/\\?plan=jaar&company=${COMPANY}&draft=${draftId}$`));
+  expect(page.url()).not.toContain(profile.email);
+  expect(state.create.map(entry => entry.body.name)).toEqual(['Mijn bedrijfsomgeving']);
+  expect(state.checkout).toHaveLength(0);
+});
+
+test('verified order draft for a different business requires a company choice and can be canceled', async ({page}) => {
+  const state = await fixture(page, {companies:[company(COMPANY, {name:'Ander bedrijf'})]});
+  await mockDraft(page);
+  await page.goto(draftEntry);
+  await expect(page.getByRole('heading', {name:'Jouw bedrijven'})).toBeVisible();
+  await expect(page.locator('[data-action="continue-company"]')).toBeVisible();
+  await page.locator('[data-action="cancel-purchase"]').click();
+  expect(new URL(page.url()).searchParams.has('draft')).toBe(false);
+  await page.reload();
+  await expect(page.locator('[data-action="continue-company"]')).toHaveCount(0);
+  expect(state.select).toHaveLength(0);
+});
+
+test('unavailable order draft explains how to recover and does not create a company', async ({page}) => {
+  const state = await fixture(page);
+  await mockDraft(page, null);
+  await page.goto(draftEntry);
+  await expect(page.getByRole('heading', {name:'Bestelgegevens ophalen'})).toBeVisible();
+  await expect(page.locator('#portalDialog')).not.toBeVisible();
+  await page.getByRole('button', {name:'Gegevens opnieuw invullen'}).click();
+  await expect(page.locator('#field-name')).toHaveValue('');
+  expect(new URL(page.url()).searchParams.has('draft')).toBe(false);
+  expect(state.create).toHaveLength(0);
+});
+
+test('completed order draft reopens the existing payment status in its company', async ({page}) => {
+  const state = await fixture(page, {companies:[company()]});
+  await page.route('**/api/billing/draft-details', route => send(route, {ok:true, companyId:COMPANY, orderId:ORDER}));
+  await page.goto(draftEntry);
+  await expect(page).toHaveURL(new RegExp(`/betalen/status/\\?orderId=${ORDER}&company=${COMPANY}$`));
+  expect(state.create).toHaveLength(0);
   expect(state.checkout).toHaveLength(0);
 });
