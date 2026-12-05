@@ -220,6 +220,7 @@
     "Vul de eigen soort middel in.": { en: "Enter your custom resource category.", de: "Geben Sie Ihre eigene Betriebsmittelkategorie ein." },
     "Vul de werkgegevens in om de inzet te controleren.": { en: "Enter the work details to check the assignments.", de: "Geben Sie die Arbeitsdaten ein, um die Einsätze zu prüfen." },
     "Vul een geldige naam en hoeveelheid in.": { en: "Enter a valid name and quantity.", de: "Geben Sie einen gültigen Namen und eine gültige Menge ein." },
+    "De weergave kan niet in deze browser worden opgeslagen.": { en: "This view could not be saved in this browser.", de: "Diese Ansicht konnte in diesem Browser nicht gespeichert werden." },
     "Weergave opslaan": { en: "Save view", de: "Ansicht speichern" },
     "Werk": { en: "Work", de: "Arbeit" },
     "Werk ingepland": { en: "Work scheduled", de: "Arbeit eingeplant" },

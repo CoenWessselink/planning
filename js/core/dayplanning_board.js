@@ -38,6 +38,19 @@
   let contextNode = null, pendingCommit = false;
   let resourceById = new Map(), phasesByTask = new Map(), sourceOrder = new Map(), issueCache = new Map();
 
+  function presetStorageKey() {
+    const company = W.CWSCompany?.get?.() || W.parent?.CWSCompany?.get?.();
+    if (!company?.companyId || !company.email) return "";
+    return `cws.r05:${encodeURIComponent(company.email.toLowerCase())}:${encodeURIComponent(company.companyId)}:dayplanning-views`;
+  }
+  function storedPresets(fallback) {
+    try {
+      const key = presetStorageKey();
+      const saved = key && JSON.parse(W.localStorage.getItem(key) || "null");
+      if (Array.isArray(saved)) return saved.filter(p => p && typeof p.name === "string" && p.state && typeof p.state === "object");
+    } catch { /* Older views in the current session remain available. */ }
+    return Array.isArray(fallback) ? fallback : [];
+  }
   function initialState() {
     const st = appState(), saved = st.ui?.dayPlanningBoard || {};
     const legacy = { dag: "detail", week: "week", maand: "month" }[st.ui?.departmentPlanningTab];
@@ -48,7 +61,7 @@
     return cleanState({ date: st.ui?.departmentPlanningDate || today(), scale: legacy || "detail", lens: "work",
       departmentId: st.ui?.departmentPlanningDept || st.ui?.globalDepartment || "", projectId: "", resourceType: "", resourceId: "", query: "", status: "all",
       layout: "board", groups: ["project", "phase", "activity"], columns: ["project", "activity", "date", "time", "people", "resources", "hours", "status"],
-      columnWidths: {}, rowOrder: [], collapsed: [], panel: "", leftWidth: 280, savedViews: [], ...saved,
+      columnWidths: {}, rowOrder: [], collapsed: [], panel: "", leftWidth: 280, ...saved, savedViews: storedPresets(saved.savedViews),
       ...(handoffDate ? { date: handoffDate } : {}), ...(routeScale ? { scale: routeScale } : {}) });
   }
   function cleanState(value) {
@@ -69,7 +82,10 @@
   }
   function saveView() {
     if (!api()?.setUi || !view) return;
-    api().setUi(ui => { ui.dayPlanningBoard = clone(view); ui.departmentPlanningDate = view.date; ui.departmentPlanningDept = view.departmentId; });
+    const board = clone(view);
+    // Named views are personal browser preferences and do not belong in the company state.
+    delete board.savedViews;
+    api().setUi(ui => { ui.dayPlanningBoard = board; ui.departmentPlanningDate = view.date; ui.departmentPlanningDept = view.departmentId; });
   }
   function setState(patch = {}) {
     view = cleanState({ ...(view || initialState()), ...patch });
@@ -555,7 +571,17 @@
     W.UI.openModal({title:t("Weergave opslaan"),contentEl:input,actions:[{ label: t("Annuleren"), onClick: ({ close }) => close() }, { label: t("Opslaan"), className: "btn primary", onClick: ({ close }) => {
       const name = input.value.trim(); if (!name) { input.focus(); return; }
       const snapshot = clone(view); delete snapshot.savedViews; snapshot.panel = "";
-      const saved = view.savedViews.filter(p => p.name !== name); saved.push({ name, state: snapshot }); setState({ savedViews: saved }); close();
+      const saved = storedPresets(view.savedViews).filter(p => p.name !== name);
+      saved.push({ name, state: snapshot });
+      const key = presetStorageKey();
+      try {
+        if (!key) throw new Error();
+        W.localStorage.setItem(key, JSON.stringify(saved));
+      } catch {
+        notify(t("De weergave kan niet in deze browser worden opgeslagen."), true);
+        return;
+      }
+      setState({ savedViews: saved }); close();
     } }]});
     input.focus();
   }

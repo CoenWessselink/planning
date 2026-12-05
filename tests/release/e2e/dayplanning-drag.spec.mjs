@@ -314,3 +314,21 @@ test('unassigned filter includes a staffed task with outstanding hours', async (
   await expect(rows.filter({hasText:'Maatcontrole'})).toHaveCount(1);
   await expect(frame.getByTestId('dp-metric-unassigned')).toHaveText('3,8');
 });
+
+test('named day planning view survives reload and stays within the selected company', async ({page,context,request,baseURL}) => {
+  const {frame} = await open({page,context,request,baseURL});
+  await frame.locator('[data-scale="week"]').click();
+  await frame.locator('[data-lens="people"]').click();
+  await frame.locator('[data-action="save-view"]').click();
+  await frame.getByRole('textbox',{name:'Naam van deze weergave'}).fill('Productie per persoon');
+  await frame.getByRole('button',{name:'Opslaan',exact:true}).click();
+  const presets = frame.locator('[data-dp="preset"]');
+  await expect(presets.locator('option')).toHaveCount(2);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await presets.selectOption({label:'Productie per persoon'});
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-scale','week');
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-view','people');
+
+  const other = await open({page,context,request,baseURL});
+  await expect(other.frame.locator('[data-dp="preset"] option')).toHaveCount(1);
+});
