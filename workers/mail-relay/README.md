@@ -8,6 +8,8 @@ De binding heeft geen ontvangerrestrictie. Cloudflare Email Sending moet op het 
 
 `POST /send` accepteert `{recipient, subject, text}`: één gewoon e-mailadres, een onderwerp van maximaal 200 tekens, platte tekst van maximaal 30.000 tekens en een begrensde requestbody van 2 MiB. Voor betaalbevestigingen is één optioneel `invoice: {filename, content}` toegestaan. De naam moet een CWS-factuur- of creditnotanummer zijn; content is begrensde base64 van een PDF. Het product genereert dezelfde PDF als de beveiligde factuurdownload. Willekeurige bijlagen, URLs, afzenders, antwoordadressen, HTML en headers blijven geweigerd.
 
+De relay decodeert de gevalideerde base64 naar een `ArrayBuffer` voordat hij `EMAIL.send` aanroept. Dit bewaart alle PDF-bytes, inclusief nulbytes en waarden boven 127. Een base64string als native bijlagecontent kan als tekst worden verstuurd. Controleer bij een echte proef daarom ook de normaal MIME-gedecodeerde bijlage: deze moet met `%PDF-` beginnen en dezelfde SHA-256 hebben als de beveiligde download, zonder een extra base64decodering.
+
 Een geslaagde native `{messageId}` geeft HTTP 202 met `accepted: true` en `deliveryConfirmed: false`. Dit is provideracceptatie, geen bewijs van inboxontvangst. Onderdrukte ontvangers moeten bij de provider een fout geven; schakel stil negeren daarvan niet in.
 
 Een timeout of ongedocumenteerde provideruitkomst geeft status `sending`. De transportfunctie doet geen automatische retries. De aanroepende bedrijfsactie bewaakt idempotentie. Selfservice-welkomstmails gebruiken een atomische claim in de bestaande bedrijfsinstellingen; die claim wordt bij een onzekere uitkomst niet vrijgegeven. Uitnodigingen blijven aan hun eigen opgeslagen uitnodigings-ID en persoonlijke link gekoppeld. Expliciet opnieuw uitnodigen is een afzonderlijke gebruikersactie.
@@ -45,6 +47,7 @@ Bij een rollback blijven de additieve migratie en bestaande claims behouden. Sto
 Geraadpleegd op 5 december 2026:
 
 - [Email Service Workers API: replyTo, attachments en messageId](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/)
+- [Binaire PDF-bijlagen via ArrayBuffer](https://developers.cloudflare.com/email-service/examples/email-sending/email-attachments/)
 - [Email send bindings en afzender-/ontvangerrestricties](https://developers.cloudflare.com/email-service/configuration/send-bindings/)
 - [Email Service REST API](https://developers.cloudflare.com/api/resources/email_sending/methods/send/)
 - [Resend API voor bestaande optionele transportconfiguraties](https://resend.com/docs/api-reference/emails/send-email)

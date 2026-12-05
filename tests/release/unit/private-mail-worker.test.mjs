@@ -119,12 +119,17 @@ test('mail deployment refuses altered or unverified mail bytes',async t=>{
 });
 
 
-test('private relay accepts one bounded invoice PDF and rejects arbitrary attachment/header overrides',async()=>{
-  const content=btoa('%PDF-1.7\nfixture\n%%EOF');let sent;
+test('private relay passes exact PDF bytes to native EMAIL.send and rejects arbitrary attachment/header overrides',async()=>{
+  const pdf=Uint8Array.from([...new TextEncoder().encode('%PDF-1.7\n'),0x00,0x80,0xff,...new TextEncoder().encode('\n%%EOF')]);
+  const content=Buffer.from(pdf).toString('base64');let sent;
   const env={EMAIL:{async send(body){sent=body;return {messageId:'invoice-contract-fixture'};}}};
   const invoice={filename:'CWS-2026-000001.pdf',content};
   const response=await worker.fetch(request({...message,invoice}),env);
-  assert.equal(response.status,202);assert.deepEqual(sent.attachments,[{...invoice,type:'application/pdf',disposition:'attachment'}]);
+  assert.equal(response.status,202);assert.equal(sent.attachments.length,1);
+  const attachment=sent.attachments[0];
+  assert.ok(attachment.content instanceof ArrayBuffer,'native attachment content must be binary, not base64 or UTF-8 text');
+  assert.deepEqual(new Uint8Array(attachment.content),pdf,'binary PDF bytes, including NUL and non-ASCII values, must survive unchanged');
+  assert.deepEqual(attachment,{filename:invoice.filename,content:pdf.buffer,type:'application/pdf',disposition:'attachment'});
   assert.equal(sent.replyTo,'info@cws-planning.nl');
   for(const body of [
     {...message,attachments:[invoice]}, {...message,replyTo:'attacker@example.test'},

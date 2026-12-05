@@ -931,7 +931,8 @@ for(const [lang,subject,intro] of [['nl','Betaling ontvangen','Wij hebben uw bet
     assert.ok(sent.subject.includes(subject));assert.ok(sent.text.includes(intro));
     const link=sent.text.match(/https:\/\/app\.example\.test\/betalen\/status\/\?\S+/)?.[0];assert.ok(link);
     assert.equal(new URL(link).searchParams.get('company'),'company_a');assert.equal(new URL(link).searchParams.get('lang'),lang);
-    assert.deepEqual(Buffer.from(sent.attachments[0].content,'base64'),Buffer.from(invoicePdf(stored)));
+    assert.ok(sent.attachments[0].content instanceof ArrayBuffer,'native PDF attachment must contain binary bytes');
+    assert.deepEqual(Buffer.from(sent.attachments[0].content),Buffer.from(invoicePdf(stored)));
     const own=await jsonBody(await overview(f.ctx('/api/billing/overview')));assert.equal(own.invoices[0].email.providerAccepted,true);assert.equal(own.invoices[0].email.deliveryConfirmed,false);assert.equal(own.invoices[0].email.canRetry,false);
     const other=await jsonBody(await overview(f.ctx('/api/billing/overview',{company:'company_b'})));assert.equal(other.invoices.length,0);
     assert.equal((await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',company:'company_b',body:{invoiceId:stored.id}}))).status,404);
@@ -997,7 +998,7 @@ test('recurring invoices and incremental refund credits each get their own singl
   p.amountRefunded={currency:'EUR',value:'119.79'};assert.equal((await f.notify(p.id)).status,200);
   const mails=await queuedMail(f);assert.equal(mails.length,4);assert.ok(mails.every(m=>m.status==='sent'&&m.attempts===1));assert.equal(mail.messages.length,4);
   const credits=(await f.db.prepare("SELECT * FROM cws_billing_invoices WHERE kind='credit' ORDER BY id").all()).results;
-  for(let n=0;n<credits.length;n++){const message=mail.messages[n+2];assert.match(message.subject,/Gutschrift/);assert.match(message.attachments[0].filename,/^CN-/);assert.deepEqual(Buffer.from(message.attachments[0].content,'base64'),Buffer.from(invoicePdf(credits[n])));}
+  for(let n=0;n<credits.length;n++){const message=mail.messages[n+2];assert.match(message.subject,/Gutschrift/);assert.match(message.attachments[0].filename,/^CN-/);assert.ok(message.attachments[0].content instanceof ArrayBuffer);assert.deepEqual(Buffer.from(message.attachments[0].content),Buffer.from(invoicePdf(credits[n])));}
   assert.match(mail.messages[2].text,/-60,00/);assert.match(mail.messages[3].text,/-59,79/);
 });
 
