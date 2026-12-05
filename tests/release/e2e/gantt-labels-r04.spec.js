@@ -60,7 +60,11 @@ test('late font arrival remeasures the actual label bounds and reroutes without 
   page.on('request',req=>{if(!['GET','HEAD','OPTIONS'].includes(req.method())&&new URL(req.url()).pathname.startsWith('/api/'))writes.push(req.method()+' '+new URL(req.url()).pathname);});
   try{
     const frame=await open(page,7,false);await expect(frame.locator('#depSvg .dep-line')).toHaveCount(5);
-    await expect.poll(()=>heldFonts.length).toBeGreaterThanOrEqual(6);expect(await frame.evaluate(()=>document.fonts.status)).toBe('loading');
+    // The main document and iframe may share in-flight requests. Hold every real
+    // font file without requiring the browser to request each file twice.
+    await expect.poll(()=>[...new Set(heldFonts.map(value=>new URL(value).pathname))]).toEqual(expect.arrayContaining([
+      '/assets/fonts/open-sans-regular.woff','/assets/fonts/open-sans-semibold.woff','/assets/fonts/open-sans-bold.woff',
+    ]));expect(await frame.evaluate(()=>document.fonts.status)).toBe('loading');
     const before=await geometry(frame),stored=await frame.evaluate(()=>JSON.stringify(CWS.getState().ganttV2.byProject['LABELS-R04']));
     releaseFonts();await frame.evaluate(()=>document.fonts.ready);
     const cacheError=result=>Math.max(0,...result.labels.map(label=>{const box=result.obstacles.find(item=>item.id===label.id);return box?Math.max(...['left','right','top','bottom'].map(key=>Math.abs(label[key]-box[key]))):Infinity;}));
