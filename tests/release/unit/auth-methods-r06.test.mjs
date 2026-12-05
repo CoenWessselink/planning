@@ -44,6 +44,21 @@ test('expliciet ingeschakelde OTP en Passkey krijgen hun eigen label en icoon', 
   assert.deepEqual(configuredLoginMethods([{type:'passkeys',enabled:false}]),[]);
 });
 
+test('alleen een expliciet ingeschakelde CWS-wachtwoordprovider wordt als zodanig gepresenteerd', async () => {
+  const target = '/beheer/?start=1&company=co_known&draft=opaque&plan=standard-month';
+  const methods = [
+    {type:'oidc',enabled:true},
+    {type:'cws-password',enabled:true},
+    {type:'oidc',purpose:'cws-password',enabled:false},
+    {type:'oidc',purpose:'cws-password',enabled:true,client_secret:'private',url:'https://unused.example/'},
+    {type:'oidc',purpose:'cws-password',enabled:true}
+  ];
+  const body = await (await onRequestGet({request:request(target),env:{...env,CWS_ACCESS_LOGIN_METHODS:JSON.stringify(methods)}})).json();
+  assert.deepEqual(body.methods,[{type:'oidc',label:'Bedrijfsaccount',icon:'building'},{type:'cws-password',label:'CWS-wachtwoord',icon:'lock'}]);
+  assert.equal(body.selection,'cloudflare-access');
+  assert.equal(body.loginUrl,origin+target);
+});
+
 test('Google en Google Workspace verschijnen uitsluitend bij afzonderlijke expliciete configuratie', async () => {
   const methods=[{type:'google',enabled:true},{type:'google-apps',enabled:true},{type:'onetimepin',enabled:true}];
   const body=await (await onRequestGet({request:request('/uitnodiging/?token=uitnodiging'),env:{...env,CWS_ACCESS_LOGIN_METHODS:JSON.stringify(methods)}})).json();
@@ -52,11 +67,12 @@ test('Google en Google Workspace verschijnen uitsluitend bij afzonderlijke expli
   assert.deepEqual(configuredLoginMethods([{type:'google-apps',enabled:false}]),[]);
 });
 
-test('de voorbereide productieconfiguraties publiceren OTP, Passkey en Google; preview houdt geen provider gereed', async () => {
+test('de voorbereide productieconfiguraties publiceren OTP, Passkey, Google en CWS-wachtwoord; preview houdt geen provider gereed', async () => {
   const expected = [
     {type:'onetimepin',label:'E-mailcode',icon:'mail'},
     {type:'passkeys',label:'Passkey',icon:'key'},
     {type:'google',label:'Google',icon:'google'},
+    {type:'cws-password',label:'CWS-wachtwoord',icon:'lock'},
   ];
   for (const [file,target] of [['wrangler.toml','app'],['wrangler.website.toml','website']]) {
     const source = await readFile(new URL('../../../'+file,import.meta.url),'utf8');

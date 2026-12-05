@@ -24,8 +24,9 @@ export function configuredLoginMethods(value) {
   const seen = new Set();
   for (const entry of entries.slice(0, 12)) {
     if (!entry || entry.enabled !== true || !Object.hasOwn(METHODS, entry.type)) continue;
-    const type = entry.type;
-    const defaults = METHODS[type];
+    const password = entry.type === 'oidc' && entry.purpose === 'cws-password';
+    const type = password ? 'cws-password' : entry.type;
+    const defaults = password ? { label: 'CWS-wachtwoord', icon: 'lock' } : METHODS[type];
     const label = typeof entry.label === 'string' ? entry.label.trim().slice(0, 64) : defaults.label;
     if (!label || /[<>\u0000-\u001f]/.test(label) || seen.has(type + ':' + label)) continue;
     seen.add(type + ':' + label);

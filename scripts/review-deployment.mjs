@@ -14,8 +14,8 @@ const TRUSTED_HOSTS = Object.freeze({
   website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.com', 'www.cws-planning.com'] },
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.com'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=20261205-public-checkout';
-const SITE_CSS_URL = '/assets/website/site.css?v=20261205-public-checkout';
+const SITE_JS_URL = '/assets/website/site.js?v=20261205-cws-login';
+const SITE_CSS_URL = '/assets/website/site.css?v=20261205-cws-login';
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
   'workflow_3d-640.webp', 'workflow_3d-960.webp',
@@ -83,12 +83,12 @@ export function reviewAuthMethods(data, { production, appOrigin, expectedPath })
   assert.equal(data.provider, 'cloudflare-access'); assert.equal(data.selection, 'cloudflare-access');
   assert.equal(data.loginUrl, appOrigin + expectedPath, 'Loginbestemming wijkt af van de vertrouwde app.');
   assert.ok(Array.isArray(data.methods));
-  assert.deepEqual(data.methods.map(method => method.type), production ? ['onetimepin', 'passkeys', 'google'] : [], 'Productie verwacht de vrijgegeven OTP-, Passkey- en Google-methoden; preview blijft leeg.');
+  assert.deepEqual(data.methods.map(method => method.type), production ? ['onetimepin', 'passkeys', 'google', 'cws-password'] : [], 'Productie verwacht de vrijgegeven OTP-, Passkey-, Google- en CWS-wachtwoordmethoden; preview blijft leeg.');
   assert.equal(data.methodsConfigured, production);
   assert.deepEqual(Object.keys(data).sort(), ['ok', 'provider', 'selection', 'loginUrl', 'methods', 'methodsConfigured', 'available'].sort(), 'Onverwachte velden in het openbare auth-contract.');
   for (const method of data.methods) {
     assert.deepEqual(Object.keys(method).sort(), ['type', 'label', 'icon'].sort(), 'Niet-openbare providermetadata aangetroffen.');
-    assert.equal(method.icon, { onetimepin: 'mail', passkeys: 'key', google: 'google' }[method.type], 'Inlogicoon past niet bij de methode.');
+    assert.equal(method.icon, { onetimepin: 'mail', passkeys: 'key', google: 'google', 'cws-password': 'lock' }[method.type], 'Inlogicoon past niet bij de methode.');
     assert.ok(typeof method.label === 'string' && method.label.length > 0 && method.label.length <= 64 && !/[<>\u0000-\u001f]/.test(method.label));
   }
   return { safeDestination: true, methods: data.methods.map(method => method.type) };

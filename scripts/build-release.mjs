@@ -158,7 +158,7 @@ const varsFor = environment => ({
   ACCESS_TEAM_DOMAIN: 'https://dry-queen-2690.cloudflareaccess.com',
   ACCESS_AUD: ENVIRONMENTS[environment].accessAudience,
   CWS_ACCESS_AUTO_DISCOVERY: 'false', CWS_PLATFORM_ADMIN_EMAILS: 'coen.wesselink@taschestaalbouw.nl',
-  CWS_ACCESS_LOGIN_METHODS: environment==='production' ? '[{"type":"onetimepin","enabled":true},{"type":"passkeys","enabled":true},{"type":"google","enabled":true}]' : '[]',
+  CWS_ACCESS_LOGIN_METHODS: environment==='production' ? '[{"type":"onetimepin","enabled":true},{"type":"passkeys","enabled":true},{"type":"google","enabled":true},{"type":"oidc","purpose":"cws-password","enabled":true}]' : '[]',
   CWS_BOOTSTRAP_ADMIN_EMAIL: 'coen.wesselink@taschestaalbouw.nl', CWS_SIGNUP_ENABLED: 'true',
   CWS_APP_URL: ENVIRONMENTS[environment].appOrigin, CWS_PUBLIC_URL: ENVIRONMENTS[environment].publicOrigin,
   CWS_DEMO_URL: ENVIRONMENTS[environment].demoOrigin,

@@ -492,8 +492,22 @@
       const configured=Array.isArray(result.methods)?result.methods:[];
       const descriptions={onetimepin:_t("Ontvang een eenmalige code in uw mailbox."),google:_t("Gebruik uw Google-account."),"google-apps":_t("Gebruik uw Google Workspace-werkaccount."),azureAD:_t("Gebruik uw Microsoft-werkaccount."),oidc:_t("Gebruik uw bedrijfsaccount."),saml:_t("Gebruik uw bedrijfsaccount."),passkeys:_t("Gebruik uw opgeslagen passkey, bijvoorbeeld met vingerafdruk of pincode.")};
       const seen=new Set();
+      let passwordPrimary=false;
       configured.forEach(method=>{
-        if(!method||!Object.hasOwn(descriptions,method.type)||typeof method.label!=="string"||!method.label.trim()||/[<>\u0000-\u001f]/.test(method.label))return;
+        if(!method||typeof method.label!=="string"||!method.label.trim()||/[<>\u0000-\u001f]/.test(method.label))return;
+        if(method.type==="cws-password"){
+          if(passwordPrimary)return;
+          passwordPrimary=true;
+          primary.dataset.loginMethod="cws-password";
+          primary.removeAttribute("data-cws-i18n-node");
+          CWSUI.setText(primary,()=>_t("Inloggen met CWS-wachtwoord"));
+          const help=$("[data-login-copy]",panel);
+          help.id="cws-password-help";
+          primary.setAttribute("aria-describedby",help.id);
+          methods.before(primary);
+          return;
+        }
+        if(!Object.hasOwn(descriptions,method.type))return;
         const methodLabels={onetimepin:_t("E-mailcode"),google:_t("Google"), "google-apps":_t("Google Workspace"),azureAD:_t("Microsoft"),oidc:_t("Bedrijfsaccount"),saml:_t("Bedrijfsaccount"),passkeys:_t("Passkey")};
         const name=methodLabels[method.type]||_t(method.label.trim().slice(0,64)),key=method.type+":"+name;
         if(seen.has(key))return;seen.add(key);
@@ -508,7 +522,8 @@
         const description=document.createElement("small");description.id="login-method-help-"+seen.size;CWSUI.setText(description, () => descriptions[method.type]);link.setAttribute("aria-describedby",description.id);
         copy.append(label,description);link.append(symbol,copy);methods.append(link);
       });
-      if(methods.children.length)text("[data-login-copy]",() => _t("Kies uw methode op de beveiligde inlogpagina. Gebruik het e-mailadres waarmee u toegang heeft tot CWS."),panel);
+      if(passwordPrimary)text("[data-login-copy]",()=>_t("Kies CWS-wachtwoord op de beveiligde inlogpagina. Voor een nieuw account bevestigt u eerst uw e-mailadres en kiest u een wachtwoord. U kunt daar ook uw wachtwoord herstellen."),panel);
+      else if(methods.children.length)text("[data-login-copy]",() => _t("Kies uw methode op de beveiligde inlogpagina. Gebruik het e-mailadres waarmee u toegang heeft tot CWS."),panel);
       const emailHelp=$("[data-login-email-help]",panel);
       if(emailHelp)emailHelp.hidden=!methods.querySelector('[data-login-method="onetimepin"]');
     }catch(_){text("[data-login-copy]",() => _t("Open de beveiligde inlogpagina en kies daar de beschikbare methode. Uw bedrijfstoegang wordt na het aanmelden gecontroleerd."),panel);}

@@ -181,6 +181,27 @@ test('login preserves invitation destination for configured Google and email wit
   await expect(page.locator('[data-login-copy]')).toContainText('het e-mailadres waarmee u toegang heeft');
 });
 
+test('configured CWS password uses the protected order continuation and explains email verification and reset',async({page,baseURL})=>{
+  const origin=new URL(baseURL).origin;
+  const target='/beheer/?start=1&plan=standard-month&draft=opaque';
+  await page.route('**/api/auth-methods?**',route=>{
+    const query=new URL(route.request().url()).searchParams;
+    expect(query.get('next')).toBe(target);
+    expect(query.get('lang')).toBe('en');
+    return json(route,{ok:true,available:true,loginUrl:origin+target+'&lang=en',methods:[{type:'oidc',label:'Bedrijfsaccount'},{type:'cws-password',label:'CWS-wachtwoord'}]});
+  });
+  await page.goto('/en/inloggen/?lang=en&next='+encodeURIComponent(target));
+  const method=page.getByRole('link',{name:'Sign in with CWS password',exact:true});
+  await expect(method).toHaveAttribute('href',origin+target+'&lang=en');
+  await expect(method).toHaveAccessibleDescription(/Choose CWS password.*verify your email first.*reset your password/);
+  await expect(page.locator('[data-login-primary]')).toHaveAttribute('data-login-method','cws-password');
+  await expect(page.locator('[data-login-method="oidc"]')).toBeVisible();
+  await expect(page.locator('[data-login-email-help]')).toBeHidden();
+  await page.route('**/beheer/?**',route=>route.fulfill({contentType:'text/html',body:'<main>Protected handoff</main>'}));
+  await method.click();
+  await expect(page).toHaveURL(origin+target+'&lang=en');
+});
+
 test('login unavailable metadata keeps a safe app destination and never creates a null login link',async({page,baseURL})=>{
   const origin=new URL(baseURL).origin;
   await page.route('**/api/auth-methods?**',route=>json(route,{ok:true,available:false,loginUrl:null,methods:[{type:'google',label:'Google'}]}));

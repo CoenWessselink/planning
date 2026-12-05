@@ -1,5 +1,13 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Inloggen met CWS-wachtwoord": {
+    "en": "Sign in with CWS password",
+    "de": "Mit CWS-Passwort anmelden"
+  },
+  "Kies CWS-wachtwoord op de beveiligde inlogpagina. Voor een nieuw account bevestigt u eerst uw e-mailadres en kiest u een wachtwoord. U kunt daar ook uw wachtwoord herstellen.": {
+    "en": "Choose CWS password on the secure sign-in page. To create an account, verify your email first and then choose a password. You can also reset your password there.",
+    "de": "Wählen Sie CWS-Passwort auf der sicheren Anmeldeseite. Für ein neues Konto bestätigen Sie zuerst Ihre E-Mail-Adresse und wählen dann ein Passwort. Dort können Sie auch Ihr Passwort zurücksetzen."
+  },
   "Uw bestelgegevens zijn verlopen of horen bij een ander e-mailadres.": {
     "en": "Your order details have expired or belong to a different email address.",
     "de": "Ihre Bestelldaten sind abgelaufen oder gehören zu einer anderen E-Mail-Adresse."

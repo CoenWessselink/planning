@@ -9,7 +9,7 @@ import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
 const baseArgs = ['--environment=production', '--output=fixture-review.json'];
 const appOrigin = 'https://planning-cop.pages.dev';
 const expected = args => ({ mode: args['expected-billing-mode'], checkoutAvailable: args['expected-checkout'] === 'enabled', appOrigin });
-const productionMethods = [{type:'onetimepin',enabled:true},{type:'passkeys',enabled:true},{type:'google',enabled:true}];
+const productionMethods = [{type:'onetimepin',enabled:true},{type:'passkeys',enabled:true},{type:'google',enabled:true},{type:'oidc',purpose:'cws-password',enabled:true}];
 async function authMethods(methods) {
   const response = await getAuthMethods({
     request:new Request('https://www.cws-planning.com/api/auth-methods?next=%2Fapp%2F%3Fapp%3Dgantt'),
@@ -18,11 +18,11 @@ async function authMethods(methods) {
   return response.json();
 }
 
-test('auth review verifies the Google production contract and an empty preview contract', async () => {
+test('auth review verifies the CWS password and other published production methods and an empty preview contract', async () => {
   for (const production of [true,false]) {
     const methods = production ? productionMethods : [];
     assert.deepEqual(reviewAuthMethods(await authMethods(methods),{production,appOrigin,expectedPath:'/app/?app=gantt'}),{
-      safeDestination:true,methods:methods.map(method=>method.type),
+      safeDestination:true,methods:production?['onetimepin','passkeys','google','cws-password']:[],
     });
   }
 });
