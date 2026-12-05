@@ -148,8 +148,8 @@ test('billing legacy transports retain the PDF and reply address and never retry
       return new Response(JSON.stringify(provider==='resend'?{id:'fixture-legacy-id'}:{success:true,result:{message_id:'fixture-legacy-id',queued:[input.recipient]}}),{status:200});
     };
     assert.deepEqual(await sendBillingInvoiceEmail(env,input),{status:'sent',id:'fixture-legacy-id'});
-    for(const result of ['timeout','server-error','malformed-success']){
-      globalThis.fetch=async()=>{if(result==='timeout')throw new Error('fixture timeout');return new Response('{}',{status:result==='server-error'?503:200});};
+    for(const result of ['timeout','request-timeout','server-error','malformed-success']){
+      globalThis.fetch=async()=>{if(result==='timeout')throw new Error('fixture timeout');return new Response('{}',{status:result==='server-error'?503:result==='request-timeout'?408:200});};
       assert.deepEqual(await sendBillingInvoiceEmail(env,input),{status:'sending',id:null});
     }
     globalThis.fetch=async()=>new Response('{}',{status:422});assert.deepEqual(await sendBillingInvoiceEmail(env,input),{status:'failed',id:null});

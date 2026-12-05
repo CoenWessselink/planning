@@ -177,7 +177,7 @@ async function deliverMessage(config, recipient, idempotencyKey, message, {prese
       redirect: 'manual',
       signal: AbortSignal.timeout(15000),
     });
-    if (!response.ok) return preserveUncertainty && (response.status < 400 || response.status >= 500) ? uncertain() : failed();
+    if (!response.ok) return preserveUncertainty && (response.status < 400 || response.status === 408 || response.status >= 500) ? uncertain() : failed();
     const result = await response.json();
     if (config.provider === 'resend') {
       return typeof result?.id === 'string' && result.id.trim() ? { status: 'sent', id: result.id.slice(0, 200) } : uncertain();
