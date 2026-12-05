@@ -122,14 +122,33 @@ export async function sendInboxEmail(env, { recipient, notificationId, subject, 
   });
 }
 
-async function deliverMessage(config, recipient, idempotencyKey, message) {
+// Billing callers persist their claim before entering this adapter. Strict
+// uncertainty handling prevents an automatic retry after possible acceptance.
+export async function sendBillingInvoiceEmail(env, {recipient, invoiceId, deliveryKey, subject, text, invoice}) {
+  const config = configuration(env);
+  if (!config) return {status:'not_configured',id:null};
+  if (!EMAIL_PATTERN.test(recipient) || recipient.length > 254 || !Number.isSafeInteger(invoiceId) || invoiceId < 1
+    || !/^[A-Za-z0-9_-]{1,200}$/.test(String(deliveryKey || ''))
+    || !invoice || typeof invoice.content !== 'string' || typeof invoice.filename !== 'string') return failed();
+  const message = {
+    from:config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare'
+      ? (config.from.name ? {address:config.from.address,name:config.from.name} : config.from.address) : config.from.raw,
+    to:[recipient],subject:subjectLine(subject),text,reply_to:'info@cws-planning.nl',
+    ...(config.provider === 'cloudflare-worker' ? {invoice} : {attachments:[config.provider === 'cloudflare'
+      ? {...invoice,type:'application/pdf',disposition:'attachment'} : {...invoice,content_type:'application/pdf'}]}),
+  };
+  return deliverMessage(config,recipient,deliveryKey,message,{preserveUncertainty:true});
+}
+
+async function deliverMessage(config, recipient, idempotencyKey, message, {preserveUncertainty = false} = {}) {
+  const uncertain = () => preserveUncertainty ? {status:'sending',id:null} : failed();
   if (config.provider === 'cloudflare-worker') {
     try {
       // Private service binding: no public endpoint or account-wide credential.
       // Persistent delivery claims belong to the calling business operation.
       const response = await config.binding.fetch(new Request('https://cws-planning-mail.internal/send', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipient, subject: message.subject, text: message.text }),
+        body: JSON.stringify({ recipient, subject: message.subject, text: message.text, ...(message.invoice ? {invoice:message.invoice} : {}) }),
         redirect: 'manual', signal: AbortSignal.timeout(15000),
       }));
       const result = await response.json();
@@ -140,7 +159,8 @@ async function deliverMessage(config, recipient, idempotencyKey, message) {
       }
       if (result?.accepted === false && result.deliveryConfirmed === false
         && [400, 409, 413, 415, 422, 429].includes(response.status)
-        && ['failed', 'not_configured'].includes(result.status)) return { status: result.status, id: null };
+        && ['failed', 'not_configured'].includes(result.status)) return { status: result.status, id: null,
+          ...(preserveUncertainty && /^[A-Z][A-Z0-9_]{1,79}$/.test(result.code || '') ? {code:result.code} : {}) };
     } catch { /* Acceptance may have happened before a timeout or interrupted reply. */ }
     return { status: 'sending', id: null };
   }
@@ -157,10 +177,10 @@ async function deliverMessage(config, recipient, idempotencyKey, message) {
       redirect: 'manual',
       signal: AbortSignal.timeout(15000),
     });
-    if (!response.ok) return failed();
+    if (!response.ok) return preserveUncertainty && (response.status < 400 || response.status === 408 || response.status >= 500) ? uncertain() : failed();
     const result = await response.json();
     if (config.provider === 'resend') {
-      return typeof result?.id === 'string' && result.id.trim() ? { status: 'sent', id: result.id.slice(0, 200) } : failed();
+      return typeof result?.id === 'string' && result.id.trim() ? { status: 'sent', id: result.id.slice(0, 200) } : uncertain();
     }
     const outcome = result?.result;
     const includesRecipient = values => Array.isArray(values) && values.some(value => typeof value === 'string' && value.toLowerCase() === recipient);
@@ -169,10 +189,12 @@ async function deliverMessage(config, recipient, idempotencyKey, message) {
     const accepted = result?.success === true && typeof outcome?.message_id === 'string' && outcome.message_id.trim()
       && !includesRecipient(outcome.permanent_bounces) && !includesRecipient(outcome.suppressed_recipients)
       && (includesRecipient(outcome.delivered) || includesRecipient(outcome.queued));
-    return accepted ? { status: 'sent', id: outcome.message_id.slice(0, 200) } : failed();
+    if (accepted) return { status: 'sent', id: outcome.message_id.slice(0, 200) };
+    if (includesRecipient(outcome?.permanent_bounces) || includesRecipient(outcome?.suppressed_recipients)) return failed();
+    return uncertain();
   } catch {
-    // No automatic retry: Cloudflare's REST contract does not promise deduplication.
-    return failed();
+    // A retry after a transport timeout could duplicate a previously accepted mail.
+    return uncertain();
   }
 }
 

@@ -1,5 +1,18 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Deze eerdere factuur is niet ingepland voor e-mail. Download de PDF.": {"en": "This earlier invoice was not scheduled for email. Download the PDF.", "de": "Diese frühere Rechnung wurde nicht für den E-Mail-Versand vorgemerkt. Laden Sie die PDF herunter."},
+  "De betaalmodus van deze factuur is niet actief.": {"en": "The payment mode of this invoice is not active.", "de": "Der Zahlungsmodus dieser Rechnung ist nicht aktiv."},
+  "Deze mail is al aangeboden of de verzendstatus moet eerst worden gecontroleerd.": {"en": "This email was already submitted or its sending status must be reviewed first.", "de": "Diese E-Mail wurde bereits übergeben oder ihr Versandstatus muss zuerst geprüft werden."},
+  "Factuurmail": {"en": "Invoice email", "de": "Rechnungs-E-Mail"},
+  "Factuurmail staat klaar": {"en": "Invoice email queued", "de": "Rechnungs-E-Mail vorgemerkt"},
+  "Mailstatus onzeker · controle nodig": {"en": "Email status uncertain · review required", "de": "E-Mail-Status ungewiss · Prüfung erforderlich"},
+  "Aangeboden aan maildienst": {"en": "Accepted by email service", "de": "Vom E-Mail-Dienst angenommen"},
+  "Niet verstuurd · automatische herkansing": {"en": "Not sent · automatic retry scheduled", "de": "Nicht versendet · automatischer Neuversuch geplant"},
+  "Mailinstelling vereist · automatische herkansing": {"en": "Email setup required · automatic retry scheduled", "de": "E-Mail-Einrichtung erforderlich · automatischer Neuversuch geplant"},
+  "Testmail geblokkeerd": {"en": "Test email blocked", "de": "Test-E-Mail gesperrt"},
+  "Eerdere factuur · alleen PDF": {"en": "Earlier invoice · PDF only", "de": "Frühere Rechnung · nur PDF"},
+  "Mail opnieuw proberen": {"en": "Retry email", "de": "E-Mail erneut versuchen"},
+  "Download de facturen van dit bedrijf. Aangeboden aan de maildienst bevestigt nog geen inboxontvangst.": {"en": "Download this company’s invoices. Acceptance by the email service does not confirm inbox receipt.", "de": "Laden Sie die Rechnungen dieses Unternehmens herunter. Die Annahme durch den E-Mail-Dienst bestätigt noch keinen Eingang im Postfach."},
   "Verzendstatus niet bevestigd": {"en": "Sending status unconfirmed", "de": "Versandstatus nicht bestätigt"},
   "De verzendstatus van de uitnodigingsmail is niet bevestigd. Deel zo nodig de link met de bedoelde persoon.": {"en": "The invitation email sending status is unconfirmed. Share the link with the intended person if needed.", "de": "Der Versandstatus der Einladungs-E-Mail ist nicht bestätigt. Teilen Sie den Link bei Bedarf mit der vorgesehenen Person."},
   "De welkomstmail is aangeboden aan de maildienst. Controleer je inbox.": {"en": "The welcome email has been accepted by the email service. Check your inbox.", "de": "Die Willkommens-E-Mail wurde vom E-Mail-Dienst angenommen. Prüfen Sie Ihren Posteingang."},

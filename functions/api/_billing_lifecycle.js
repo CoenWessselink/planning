@@ -1,3 +1,4 @@
+import { dispatchBillingMail, invoiceMailView } from './_billing_email.js';
 import { language } from './_navigation.js';
 import { acceptedLegalEvidence } from './_legal.js';
 import { httpError } from './_validation.js';
@@ -41,7 +42,7 @@ async function refreshSubscription(db,env,sub){
     .bind(remote.status,remote.status,remote.status,remote.status,now(),remote.status,remote.nextPaymentDate||null,now(),sub.id).run();
   return remote;
 }
-async function recordInvoice(db,order,kind='invoice',refundedTotal=0){
+async function recordInvoice(db,env,order,kind='invoice',refundedTotal=0){
   const plan=parseJson(order.plan_snapshot_json),seller=parseJson(order.seller_snapshot_json),billing=parseJson(order.billing_json);
   const snapshot={seller,billing,language:language(plan.language),planName:plan.name,interval:plan.interval,currency:order.currency,taxRateBps:order.tax_rate_bps,paymentId:order.payment_id,orderId:order.id,
     paidAt:order.paid_at,accessFrom:order.access_from||null,accessUntil:order.access_until,amountCents:order.amount_cents,taxCents:order.tax_cents,totalCents:order.total_cents,mode:order.mode,kind};
@@ -55,12 +56,18 @@ async function recordInvoice(db,order,kind='invoice',refundedTotal=0){
       INSERT OR IGNORE INTO cws_billing_invoices(company_id,order_id,kind,mode,source_key,amount_cents,tax_cents,total_cents,snapshot_json)
       SELECT ?,?,'credit',?,?, -(?-net),-(?-gross)+(?-net),-(?-gross),? FROM prior WHERE ?>gross`)
       .bind(order.id,order.company_id,order.id,order.mode,'refund:'+order.payment_id+':'+refundedTotal,cumulativeNet,refundedTotal,cumulativeNet,refundedTotal,JSON.stringify(snapshot),refundedTotal).run();
+    await dispatchOrderMail(db,env,order);
     return;
   }
   await db.prepare('INSERT OR IGNORE INTO cws_billing_invoices(company_id,order_id,kind,mode,source_key,amount_cents,tax_cents,total_cents,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?)')
     .bind(order.company_id,order.id,kind,order.mode,'payment:'+order.payment_id,order.amount_cents,order.tax_cents,order.total_cents,JSON.stringify(snapshot)).run();
+  await dispatchOrderMail(db,env,order);
 }
-async function settleEntitlements(db,order,payment){
+async function dispatchOrderMail(db,env,order){
+  try{await dispatchBillingMail(db,env,{mode:order.mode,companyId:order.company_id,orderId:order.id});}
+  catch{/* Durable outbox retries independently; email cannot undo paid access. */}
+}
+async function settleEntitlements(db,env,order,payment){
   const plan=parseJson(order.plan_snapshot_json);
   const paidAt=verifiedTime(payment.paidAt);
   // Exclude this payment so duplicate delivery cannot extend its paid term again.
@@ -89,7 +96,7 @@ async function settleEntitlements(db,order,payment){
     AND ? >= (SELECT COUNT(*) FROM cws_memberships WHERE company_id=? AND active=1)`).bind(plan.seatLimit,JSON.stringify(plan.moduleIds),plan.id,order.id,order.provider_subscription_id,order.id,now(),order.company_id,order.id,order.id,plan.seatLimit,order.company_id));
   await db.batch(statements);
   const fresh=await getCompanyOrder(db,order.company_id,order.id);
-  await recordInvoice(db,fresh);
+  await recordInvoice(db,env,fresh);
   if(!reversed&&order.mode==='live'){
     const effective=await db.prepare('SELECT billing_access_until,(SELECT COUNT(*) FROM cws_memberships WHERE company_id=? AND active=1) AS seats FROM cws_companies WHERE id=?').bind(order.company_id,order.company_id).first();
     if(Number(effective.seats)>plan.seatLimit&&(!effective.billing_access_until||effective.billing_access_until<fresh.access_until)){
@@ -177,8 +184,8 @@ async function reconcileArchivedPayment(db,order,payment){
   }
   return getCompanyOrder(db,order.company_id,order.id);
 }
-async function reconcileReversal(db,order){
-  if(order.refunded_cents>0)await recordInvoice(db,order,'credit',order.refunded_cents);
+async function reconcileReversal(db,env,order){
+  if(order.refunded_cents>0)await recordInvoice(db,env,order,'credit',order.refunded_cents);
   if(order.mode!=='live')return;
   // A partial refund keeps the purchased term. It only creates its credit;
   // it must not overwrite cancellation, a later unpaid renewal, or a newer
@@ -222,7 +229,7 @@ export async function reconcilePayment(db,env,paymentId,{expectedCompanyId=null}
   if(!Number(verified[0]?.meta?.changes??verified[0]?.changes))return reconcileArchivedPayment(db,await getCompanyOrder(db,order.company_id,order.id),payment);
   let fresh=await getCompanyOrder(db,order.company_id,order.id);
   if(paidStates.has(payment.status)){
-    fresh=await settleEntitlements(db,fresh,payment);
+    fresh=await settleEntitlements(db,env,fresh,payment);
     if(fresh.refunded_cents<fresh.total_cents&&!fresh.chargeback_cents&&order.sequence_type==='recurring')await db.prepare(`UPDATE cws_billing_subscriptions SET status=CASE
       WHEN canceled_at IS NOT NULL OR status IN('completed','suspended') THEN status
       WHEN EXISTS(SELECT 1 FROM cws_billing_orders WHERE provider_subscription_id=? AND sequence_type='recurring'
@@ -248,7 +255,7 @@ export async function reconcilePayment(db,env,paymentId,{expectedCompanyId=null}
     WHERE id=? AND (billing_access_until IS NULL OR billing_access_until<=?)
     AND EXISTS(SELECT 1 FROM cws_billing_subscriptions WHERE provider_subscription_id=? AND status='past_due')`)
     .bind(fresh.company_id,now(),fresh.provider_subscription_id).run();
-  if(fresh.refunded_cents||fresh.chargeback_cents)await reconcileReversal(db,fresh);
+  if(fresh.refunded_cents||fresh.chargeback_cents)await reconcileReversal(db,env,fresh);
   return getCompanyOrder(db,order.company_id,order.id);
 }
 export async function orderStatus(scope,env,orderId,{refresh=true}={}){
@@ -294,7 +301,7 @@ export async function billingOverview(scope,env){
   const runtime=runtimeBilling(env);
   const mode=runtime.mode;
   const orders=(await scope.db.prepare('SELECT * FROM cws_billing_orders WHERE company_id=? ORDER BY created_at DESC LIMIT 100').bind(scope.tenantId).all()).results||[];
-  const invoices=(await scope.db.prepare('SELECT id,order_id,kind,mode,amount_cents,tax_cents,total_cents,issued_at FROM cws_billing_invoices WHERE company_id=? ORDER BY id DESC LIMIT 100').bind(scope.tenantId).all()).results||[];
+  const invoices=(await scope.db.prepare(`SELECT i.id,i.order_id,i.kind,i.mode,i.amount_cents,i.tax_cents,i.total_cents,i.issued_at,m.status AS mail_status,m.attempts AS mail_attempts,m.next_attempt_at AS mail_next_attempt_at FROM cws_billing_invoices i LEFT JOIN cws_billing_invoice_mail m ON m.invoice_id=i.id AND m.company_id=i.company_id WHERE i.company_id=? ORDER BY i.id DESC LIMIT 100`).bind(scope.tenantId).all()).results||[];
   const sub=await scope.db.prepare("SELECT * FROM cws_billing_subscriptions WHERE company_id=? AND mode=? ORDER BY CASE WHEN canceled_at IS NULL THEN 0 ELSE 1 END,updated_at DESC,id DESC LIMIT 1").bind(scope.tenantId,mode).first();
   // Use immutable paid-order snapshots, never today's catalogue prices. Read the
   // first order separately: it can be older than the 100 visible payment rows.
@@ -315,7 +322,7 @@ export async function billingOverview(scope,env){
     ...(agreementEvidence?{contract:{version:agreementEvidence.package_version,sha256:agreementEvidence.package_sha256,acceptedAt:agreementEvidence.accepted_at,acceptedBy:agreementEvidence.accepted_by,downloadUrl:`/api/billing/contract?orderId=${encodeURIComponent(agreementOrder.id)}`}}:{}),
     mandateId:recurring?agreementSub?.mandate_id||null:null}:null;
   return{ok:true,companyId:scope.tenantId,mode,paymentAgreement,subscription:sub?{id:sub.id,status:sub.status,planId:sub.plan_id,plan:parseJson(sub.plan_snapshot_json),accessUntil:sub.access_until,nextPaymentDate:sub.next_payment_date,canceledAt:sub.canceled_at}:null,
-    orders:orders.map(orderView),invoices:invoices.map(i=>({id:i.id,orderId:i.order_id,kind:i.kind,mode:i.mode,amountCents:i.amount_cents,taxCents:i.tax_cents,totalCents:i.total_cents,issuedAt:i.issued_at,downloadUrl:`/api/billing/invoice?id=${i.id}`})),
+    orders:orders.map(orderView),invoices:invoices.map(i=>({id:i.id,orderId:i.order_id,kind:i.kind,mode:i.mode,amountCents:i.amount_cents,taxCents:i.tax_cents,totalCents:i.total_cents,issuedAt:i.issued_at,email:invoiceMailView(i),downloadUrl:`/api/billing/invoice?id=${i.id}`})),
     billingStatus:scope.company.billing_status||'manual',accessUntil:scope.company.billing_access_until||null,planKey:scope.company.plan_key||null};
 }
 

@@ -1,3 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import mailWorker from '../../../workers/mail-relay/index.mjs';
+import { dispatchBillingMail, dispatchInvoiceMail } from '../../../functions/api/_billing_email.js';
+import { invoicePdf } from '../../../functions/api/_billing_pdf.js';
+import { onRequestPost as retryInvoiceEmail } from '../../../functions/api/billing/email.js';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import test from 'node:test';
@@ -902,4 +907,106 @@ test('a deliberate language switch before retry affects the new attempt without 
   assert.equal(repeated.response.status,200);assert.equal(f.provider.payments.size,2);
   const stored=await f.db.prepare('SELECT plan_snapshot_json FROM cws_billing_orders WHERE id=?').bind(first.data.orderId).first();
   assert.equal(JSON.parse(stored.plan_snapshot_json).language,'en');
+});
+
+function billingMailFixture(f, send) {
+  const messages=[];
+  const native={async send(message){messages.push(message);return send ? send(message,messages.length) : {messageId:'fixture-invoice-'+messages.length};}};
+  f.env.CWS_MAIL_PROVIDER='cloudflare-worker';
+  f.env.CWS_MAILER={fetch:request=>mailWorker.fetch(request,{EMAIL:native})};
+  return {messages,native};
+}
+const queuedMail = f => f.db.prepare('SELECT * FROM cws_billing_invoice_mail ORDER BY invoice_id').all().then(r=>r.results);
+const makeMailDue = f => f.db.prepare("UPDATE cws_billing_invoice_mail SET next_attempt_at='2000-01-01T00:00:00.000Z'").run();
+
+for(const [lang,subject,intro] of [['nl','Betaling ontvangen','Wij hebben uw betaling'],['en','Payment received','We have received your payment'],['de','Zahlung erhalten','Wir haben Ihre Zahlung']]){
+  test(`paid ${lang} invoice sends once to its immutable billing recipient with the exact protected PDF`,async t=>{
+    const f=await fixture(t),mail=billingMailFixture(f);
+    const started=await f.begin({language:lang});assert.equal(started.response.status,200);
+    const p=await f.markPaid(started.data.orderId);
+    const responses=await Promise.all([f.notify(p.id),f.notify(p.id)]);for(const r of responses)assert.equal(r.status,200,await r.text());
+    const rows=await queuedMail(f);assert.equal(rows.length,1);assert.equal(rows[0].status,'sent');assert.equal(rows[0].attempts,1);assert.equal(mail.messages.length,1);
+    const sent=mail.messages[0],stored=await f.db.prepare('SELECT * FROM cws_billing_invoices WHERE id=?').bind(rows[0].invoice_id).first();
+    assert.equal(sent.to,'a@example.test');assert.deepEqual(sent.from,{email:'noreply@cws-planning.com',name:'CWS Planning'});assert.equal(sent.replyTo,'info@cws-planning.nl');
+    assert.ok(sent.subject.includes(subject));assert.ok(sent.text.includes(intro));
+    const link=sent.text.match(/https:\/\/app\.example\.test\/betalen\/status\/\?\S+/)?.[0];assert.ok(link);
+    assert.equal(new URL(link).searchParams.get('company'),'company_a');assert.equal(new URL(link).searchParams.get('lang'),lang);
+    assert.deepEqual(Buffer.from(sent.attachments[0].content,'base64'),Buffer.from(invoicePdf(stored)));
+    const own=await jsonBody(await overview(f.ctx('/api/billing/overview')));assert.equal(own.invoices[0].email.providerAccepted,true);assert.equal(own.invoices[0].email.deliveryConfirmed,false);assert.equal(own.invoices[0].email.canRetry,false);
+    const other=await jsonBody(await overview(f.ctx('/api/billing/overview',{company:'company_b'})));assert.equal(other.invoices.length,0);
+    assert.equal((await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',company:'company_b',body:{invoiceId:stored.id}}))).status,404);
+    assert.equal((await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',body:{invoiceId:stored.id}}))).status,409);
+    assert.equal(mail.messages.length,1);
+    assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_a'").first()).status,'active');
+  });
+}
+
+test('known mail rejection preserves payment/access and cron retries without a returning customer',async t=>{
+  const f=await fixture(t),mail=billingMailFixture(f,(_message,n)=>{if(n===1)throw Object.assign(new Error('fixture rejection'),{code:'E_RATE_LIMIT_EXCEEDED'});return {messageId:'fixture-retry-accepted'};});
+  const started=await f.begin(),p=await f.markPaid(started.data.orderId);
+  assert.equal((await f.notify(p.id)).status,200);assert.equal((await queuedMail(f))[0].status,'failed');
+  const order=await f.db.prepare('SELECT * FROM cws_billing_orders WHERE id=?').bind(started.data.orderId).first();assert.equal(order.status,'paid');assert.equal(order.fulfillment_status,'fulfilled');
+  assert.equal((await f.db.prepare("SELECT billing_status FROM cws_companies WHERE id='company_a'").first()).billing_status,'active');
+  await mailWorker.scheduled({}, {DB:f.db,CWS_APP_URL:f.env.CWS_APP_URL,EMAIL:mail.native});assert.equal(mail.messages.length,1,'backoff blocks early cron retry');
+  await makeMailDue(f);
+  await Promise.all([mailWorker.scheduled({}, {DB:f.db,CWS_APP_URL:f.env.CWS_APP_URL,EMAIL:mail.native}),mailWorker.scheduled({}, {DB:f.db,CWS_APP_URL:f.env.CWS_APP_URL,EMAIL:mail.native})]);
+  assert.equal(mail.messages.length,2);assert.equal((await queuedMail(f))[0].status,'sent');assert.equal((await queuedMail(f))[0].attempts,2);
+  assert.equal((await f.db.prepare('SELECT access_until FROM cws_billing_orders WHERE id=?').bind(order.id).first()).access_until,order.access_until);
+});
+
+test('timeout or failure to store provider acceptance keeps the permanent claim and cannot resend',async t=>{
+  for(const failSave of [false,true]) await t.test(failSave?'accepted before database failure':'unknown provider outcome',async st=>{
+    const f=await fixture(st),mail=billingMailFixture(f,()=>{if(!failSave)throw new Error('timeout after possible acceptance');return {messageId:'fixture-accepted-before-crash'};});
+    if(failSave){const original=f.db._runBound.bind(f.db);f.db._runBound=bound=>{if(bound.sql.includes('SET status=?,provider_message_id='))throw new Error('fixture D1 outage');return original(bound);};}
+    const started=await f.begin(),p=await f.markPaid(started.data.orderId);assert.equal((await f.notify(p.id)).status,200);
+    assert.equal((await queuedMail(f))[0].status,'sending');assert.equal(mail.messages.length,1);
+    await makeMailDue(f);assert.equal((await f.notify(p.id)).status,200);
+    await mailWorker.scheduled({}, {DB:f.db,CWS_APP_URL:f.env.CWS_APP_URL,EMAIL:mail.native});
+    const retry=await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',body:{invoiceId:(await queuedMail(f))[0].invoice_id}}));assert.equal(retry.status,409);
+    assert.equal(mail.messages.length,1);assert.equal((await f.db.prepare('SELECT status FROM cws_billing_orders WHERE id=?').bind(started.data.orderId).first()).status,'paid');
+  });
+});
+
+test('missing transport is retryable by the owning admin and cannot redirect the stored invoice',async t=>{
+  const f=await fixture(t),started=await f.begin(),p=await f.markPaid(started.data.orderId);assert.equal((await f.notify(p.id)).status,200);
+  const row=(await queuedMail(f))[0];assert.equal(row.status,'not_configured');const mail=billingMailFixture(f);
+  const forbidden=await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',body:{invoiceId:row.invoice_id},origin:false,headers:{Origin:'https://attacker.invalid'}}));assert.equal(forbidden.status,403);
+  const wrongTenant=await adminPost(f.ctx('/api/billing/admin',{method:'POST',email:'admin@example.test',body:{companyId:'company_b',action:'retry-invoice-email',invoiceId:row.invoice_id}}));assert.equal(wrongTenant.status,404);
+  const result=await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',body:{invoiceId:row.invoice_id,recipient:'attacker@example.test'}}));assert.equal(result.status,200);assert.equal((await jsonBody(result)).email.providerAccepted,true);
+  assert.equal(mail.messages.length,1);assert.equal(mail.messages[0].to,'a@example.test');
+});
+
+test('TEST invoices are blocked by default and production cron cannot send them or grant live access',async t=>{
+  const f=await fixture(t,{mode:'test'}),mail=billingMailFixture(f),started=await f.begin(),p=await f.markPaid(started.data.orderId);
+  assert.equal((await f.notify(p.id)).status,200);let row=(await queuedMail(f))[0];assert.equal(row.status,'test_blocked');assert.equal(mail.messages.length,0);
+  await makeMailDue(f);await mailWorker.scheduled({}, {DB:f.db,CWS_APP_URL:f.env.CWS_APP_URL,EMAIL:mail.native});assert.equal(mail.messages.length,0);
+  f.env.CWS_BILLING_TEST_MAIL_RECIPIENT='other@example.test';await dispatchInvoiceMail(f.db,f.env,{invoiceId:row.invoice_id,companyId:'company_a',mode:'test',force:true});assert.equal(mail.messages.length,0);
+  f.env.CWS_BILLING_TEST_MAIL_RECIPIENT='a@example.test';
+  assert.equal((await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',body:{invoiceId:row.invoice_id}}))).status,200);
+  assert.equal(mail.messages.length,1);assert.match(mail.messages[0].subject,/^TEST — CWS Planning/);assert.match(mail.messages[0].text,/TESTBERICHT/);assert.match(mail.messages[0].attachments[0].filename,/^TEST-CWS-/);
+  assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_a'").first()).status,'pending');
+});
+
+test('recurring invoices and incremental refund credits each get their own single confirmation',async t=>{
+  const f=await fixture(t),mail=billingMailFixture(f),started=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true,language:'de'});
+  const p=await f.markPaid(started.data.orderId);assert.equal((await f.notify(p.id)).status,200);
+  const sub=[...f.provider.subscriptions.values()][0];
+  const renewal={id:'tr_mailrenewal0001',mode:'live',customerId:p.customerId,subscriptionId:sub.id,metadata:sub.metadata,status:'paid',paidAt:'2027-01-01T10:00:00.000Z',amount:sub.amount,method:'directdebit'};f.provider.payments.set(renewal.id,renewal);
+  for(const id of [renewal.id,renewal.id])assert.equal((await f.notify(id)).status,200);
+  p.amountRefunded={currency:'EUR',value:'60.00'};assert.equal((await f.notify(p.id)).status,200);assert.equal((await f.notify(p.id)).status,200);
+  p.amountRefunded={currency:'EUR',value:'119.79'};assert.equal((await f.notify(p.id)).status,200);
+  const mails=await queuedMail(f);assert.equal(mails.length,4);assert.ok(mails.every(m=>m.status==='sent'&&m.attempts===1));assert.equal(mail.messages.length,4);
+  const credits=(await f.db.prepare("SELECT * FROM cws_billing_invoices WHERE kind='credit' ORDER BY id").all()).results;
+  for(let n=0;n<credits.length;n++){const message=mail.messages[n+2];assert.match(message.subject,/Gutschrift/);assert.match(message.attachments[0].filename,/^CN-/);assert.deepEqual(Buffer.from(message.attachments[0].content,'base64'),Buffer.from(invoicePdf(credits[n])));}
+  assert.match(mail.messages[2].text,/-60,00/);assert.match(mail.messages[3].text,/-59,79/);
+});
+
+test('migration queues only newly issued invoices, never historical invoices on replay or cron',async t=>{
+  const f=await fixture(t);await f.db.exec('DROP TRIGGER cws_billing_invoice_mail_issue; DROP TABLE cws_billing_invoice_mail;');
+  const mail=billingMailFixture(f),started=await f.begin(),p=await f.markPaid(started.data.orderId);assert.equal((await f.notify(p.id)).status,200);
+  await f.db.exec(await readFile('migrations/0019_billing_email_outbox.sql','utf8'));
+  assert.equal((await f.notify(p.id)).status,200);await dispatchBillingMail(f.db,f.env,{mode:'live'});
+  assert.equal((await queuedMail(f)).length,0);assert.equal(mail.messages.length,0);
+  const data=await jsonBody(await overview(f.ctx('/api/billing/overview')));assert.equal(data.invoices[0].email.status,'not_scheduled');
+  const retry=await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',body:{invoiceId:data.invoices[0].id}}));assert.equal(retry.status,409);
 });

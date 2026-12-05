@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readFile, mkdtemp, writeFile, rm} from 'node:fs/promises';
+import {readFile, mkdtemp, writeFile, rm, mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import worker from '../../../workers/mail-relay/index.mjs';
-import {invitationMailConfigured, sendInvitationEmail} from '../../../functions/api/_mail.js';
+import {invitationMailConfigured, sendInvitationEmail, sendBillingInvoiceEmail} from '../../../functions/api/_mail.js';
 import {ROOT, parseReleaseToml, sourceSnapshot, validateConfig, validateMailConfig} from '../../../scripts/build-release.mjs';
-import {assertMailPackage, deployMailRelay} from '../../../scripts/deploy-mail-relay.mjs';
+import {assertMailPackage, deployMailRelay, MAIL_PACKAGE_FILES} from '../../../scripts/deploy-mail-relay.mjs';
 
 const message = {recipient:'owner@example.test', subject:'Welkom bij CWS Planning', text:'Een geïsoleerde contracttest.'};
 const request = (body=message, options={}) => new Request('https://private.invalid/send', {
@@ -17,7 +17,7 @@ const request = (body=message, options={}) => new Request('https://private.inval
 test('private native worker pins its sender and recognises only the Workers API messageId contract', async()=>{
   let calls=0;
   const response=await worker.fetch(request(), {EMAIL:{async send(body){
-    calls++;assert.deepEqual(body,{from:{email:'noreply@cws-planning.com',name:'CWS Planning'},to:message.recipient,subject:message.subject,text:message.text});
+    calls++;assert.deepEqual(body,{from:{email:'noreply@cws-planning.com',name:'CWS Planning'},to:message.recipient,replyTo:'info@cws-planning.nl',subject:message.subject,text:message.text});
     return {messageId:'native-fixture-id'};
   }}});
   assert.equal(response.status,202);assert.deepEqual(await response.json(),{accepted:true,messageId:'native-fixture-id',deliveryConfirmed:false});assert.equal(calls,1);
@@ -39,7 +39,7 @@ test('private mail rejects header/recipient injection, extra fields and oversize
   assert.equal((await worker.fetch(new Request('https://private.invalid/send'),env)).status,405);
   assert.equal((await worker.fetch(new Request('https://private.invalid/other'),env)).status,404);
   assert.equal((await worker.fetch(request(message,{headers:{'Content-Type':'text/plain'}}),env)).status,415);
-  const stream=new ReadableStream({start(controller){controller.enqueue(new Uint8Array(128*1024+1));controller.close();}});
+  const stream=new ReadableStream({start(controller){controller.enqueue(new Uint8Array(2*1024*1024+1));controller.close();}});
   assert.equal((await worker.fetch(request(message,{body:stream,duplex:'half'}),env)).status,413);
   assert.equal(calls,0);
 });
@@ -110,10 +110,48 @@ test('valid long project and company names fit the native subject limit while re
 test('mail deployment refuses altered or unverified mail bytes',async t=>{
   const dir=await mkdtemp(path.join(os.tmpdir(),'cws-mail-contract-'));t.after(()=>rm(dir,{recursive:true,force:true}));
   const source={files:{}};
-  for(const name of ['index.mjs','wrangler.toml','README.md']){
-    const bytes=await readFile(path.join(ROOT,'workers/mail-relay',name));await writeFile(path.join(dir,name),bytes);
-    source.files['workers/mail-relay/'+name]=createHash('sha256').update(bytes).digest('hex');
+  for(const name of MAIL_PACKAGE_FILES){
+    const bytes=await readFile(path.join(ROOT,name));await mkdir(path.dirname(path.join(dir,name)),{recursive:true});await writeFile(path.join(dir,name),bytes);
+    source.files[name]=createHash('sha256').update(bytes).digest('hex');
   }
   await assertMailPackage(dir,source);
-  await writeFile(path.join(dir,'index.mjs'),'changed unverified bytes');await assert.rejects(assertMailPackage(dir,source),/geverifieerde bron/);
+  await writeFile(path.join(dir,'functions/api/_billing_email.js'),'changed unverified bytes');await assert.rejects(assertMailPackage(dir,source),/geverifieerde bron/);
+});
+
+
+test('private relay accepts one bounded invoice PDF and rejects arbitrary attachment/header overrides',async()=>{
+  const content=btoa('%PDF-1.7\nfixture\n%%EOF');let sent;
+  const env={EMAIL:{async send(body){sent=body;return {messageId:'invoice-contract-fixture'};}}};
+  const invoice={filename:'CWS-2026-000001.pdf',content};
+  const response=await worker.fetch(request({...message,invoice}),env);
+  assert.equal(response.status,202);assert.deepEqual(sent.attachments,[{...invoice,type:'application/pdf',disposition:'attachment'}]);
+  assert.equal(sent.replyTo,'info@cws-planning.nl');
+  for(const body of [
+    {...message,attachments:[invoice]}, {...message,replyTo:'attacker@example.test'},
+    {...message,invoice:{...invoice,filename:'../customer.pdf'}},
+    {...message,invoice:{...invoice,content:btoa('<html>not a PDF</html>')}},
+    {...message,invoice:{...invoice,content:'x'.repeat(1500004)}},
+    {...message,invoice:{...invoice,url:'https://attacker.invalid/invoice'}},
+  ]) assert.equal((await worker.fetch(request(body),env)).status,400);
+});
+
+
+test('billing legacy transports retain the PDF and reply address and never retry ambiguous responses',async t=>{
+  const previous=globalThis.fetch;t.after(()=>{globalThis.fetch=previous;});
+  const invoice={filename:'CWS-2026-000001.pdf',content:btoa('%PDF-1.7\nfixture\n%%EOF')};
+  const input={recipient:'billing@example.test',invoiceId:1,deliveryKey:'cws-invoice-live-order-fixture-1',subject:'Invoice',text:'Invoice fixture',invoice};
+  for(const provider of ['cloudflare','resend']){
+    const env={CWS_MAIL_PROVIDER:provider,CWS_MAIL_FROM:'CWS Planning <noreply@cws-planning.com>',RESEND_API_KEY:'fixture-resend',CWS_CLOUDFLARE_EMAIL_API_TOKEN:'fixture-token',CWS_CLOUDFLARE_EMAIL_ACCOUNT_ID:'a'.repeat(32)};
+    globalThis.fetch=async(_url,options)=>{
+      const message=JSON.parse(options.body);assert.equal(message.reply_to,'info@cws-planning.nl');assert.equal(message.attachments[0].content,invoice.content);assert.equal(message.attachments[0].filename,invoice.filename);
+      assert.equal(options.redirect,'manual');if(provider==='resend')assert.equal(options.headers['Idempotency-Key'],input.deliveryKey);
+      return new Response(JSON.stringify(provider==='resend'?{id:'fixture-legacy-id'}:{success:true,result:{message_id:'fixture-legacy-id',queued:[input.recipient]}}),{status:200});
+    };
+    assert.deepEqual(await sendBillingInvoiceEmail(env,input),{status:'sent',id:'fixture-legacy-id'});
+    for(const result of ['timeout','request-timeout','server-error','malformed-success']){
+      globalThis.fetch=async()=>{if(result==='timeout')throw new Error('fixture timeout');return new Response('{}',{status:result==='server-error'?503:result==='request-timeout'?408:200});};
+      assert.deepEqual(await sendBillingInvoiceEmail(env,input),{status:'sending',id:null});
+    }
+    globalThis.fetch=async()=>new Response('{}',{status:422});assert.deepEqual(await sendBillingInvoiceEmail(env,input),{status:'failed',id:null});
+  }
 });

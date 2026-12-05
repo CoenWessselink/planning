@@ -1,3 +1,4 @@
+import { retryInvoiceMail } from './email.js';
 import { orderView, parseJson, readBillingBody, runtimeBilling } from '../_billing.js';
 import { billingOverview, cancelSubscription, reconcileCompany } from '../_billing_lifecycle.js';
 import { requirePlatformContext } from '../_tenancy.js';
@@ -28,4 +29,4 @@ export async function onRequestGet(context){try{
   const subs=(await db.prepare('SELECT s.*,c.name AS company_name FROM cws_billing_subscriptions s JOIN cws_companies c ON c.id=s.company_id ORDER BY s.updated_at DESC LIMIT 200').all()).results||[];
   return json({ok:true,mode:runtimeBilling(context.env).mode,orders:rows.map(r=>({...adminOrderView(orderView(r),r.company_id),companyId:r.company_id,companyName:r.company_name})),subscriptions:subs.map(s=>({id:s.id,companyId:s.company_id,companyName:s.company_name,status:s.status,mode:s.mode,plan:parseJson(s.plan_snapshot_json),accessUntil:s.access_until,nextPaymentDate:s.next_payment_date,canceledAt:s.canceled_at})),limit:200});
 }catch(error){return errorResponse(error);}}
-export async function onRequestPost(context){try{assertSameOrigin(context.request,context.env);const body=await readBillingBody(context.request),scope=await companyScope(context,body.companyId);if(body.action==='reconcile')return json(await reconcileCompany(scope,context.env,body));if(body.action==='cancel')return json(await cancelSubscription(scope,context.env,body));throw httpError('Onbekende betaalbeheeractie.',400,'BILLING_ACTION_INVALID');}catch(error){return errorResponse(error);}}
+export async function onRequestPost(context){try{assertSameOrigin(context.request,context.env);const body=await readBillingBody(context.request),scope=await companyScope(context,body.companyId);if(body.action==='retry-invoice-email')return json(await retryInvoiceMail(scope,context.env,body));if(body.action==='reconcile')return json(await reconcileCompany(scope,context.env,body));if(body.action==='cancel')return json(await cancelSubscription(scope,context.env,body));throw httpError('Onbekende betaalbeheeractie.',400,'BILLING_ACTION_INVALID');}catch(error){return errorResponse(error);}}

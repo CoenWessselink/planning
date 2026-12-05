@@ -6,7 +6,6 @@ const INVOICE_COPY = Object.freeze({
 });
 
 import { invoiceFonts } from './_billing_font.js';
-import { httpError } from './_validation.js';
 const parse=(s)=>{try{return JSON.parse(s||'{}');}catch{return{};}};
 const encode=s=>new TextEncoder().encode(s);
 const join=arrays=>{const out=new Uint8Array(arrays.reduce((n,a)=>n+a.length,0));let at=0;for(const a of arrays){out.set(a,at);at+=a.length;}return out;};
@@ -16,7 +15,7 @@ const fontBytes={};
 for(const [kind,font]of Object.entries(invoiceFonts))fontBytes[kind]=Uint8Array.from(atob(font.data),c=>c.charCodeAt(0));
 function clean(value){return String(value??'').replace(/[\r\n\t]/g,' ');}
 export function supportsInvoiceText(value){return[...clean(value)].every(c=>invoiceFonts.regular.map[c.codePointAt(0)]!==undefined&&invoiceFonts.bold.map[c.codePointAt(0)]!==undefined);}
-function glyphHex(value,font){return[...clean(value)].map(c=>{const gid=font.map[c.codePointAt(0)];if(gid===undefined)throw httpError('Een teken in de factuurgegevens wordt nog niet ondersteund door het factuurlettertype.',422,'INVOICE_CHARACTER_UNSUPPORTED');return hex(gid);}).join('');}
+function glyphHex(value,font){return[...clean(value)].map(c=>{const gid=font.map[c.codePointAt(0)];if(gid===undefined)throw Object.assign(new Error('Een teken in de factuurgegevens wordt nog niet ondersteund door het factuurlettertype.'),{status:422,code:'INVOICE_CHARACTER_UNSUPPORTED'});return hex(gid);}).join('');}
 function measure(value,size=10,bold=false){const font=invoiceFonts[bold?'bold':'regular'];return[...clean(value)].reduce((w,c)=>w+(font.widths[font.map[c.codePointAt(0)]]||0)*size/1000,0);}
 function wrap(value,width=225,size=10){
   const lines=[];let line='';
