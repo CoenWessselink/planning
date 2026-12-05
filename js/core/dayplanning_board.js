@@ -813,7 +813,7 @@
     if (event.button !== 0 || dragging) return;
     suppressClick = false;
     // A touch contact can hit the menu even when its centre is on a narrow bar.
-    // Keep a tap native and let movement past the drag threshold move the work.
+    // Use the contact position for a tap and the drag threshold for movement.
     const touchMenu = event.pointerType === "touch" && event.target.closest('.dp-block [data-action="block-menu"]');
     if (pendingCommit || (!touchMenu && event.target.closest("button,input,select,textarea"))) return;
     const left = event.target.closest("[data-left-resize]"), column = event.target.closest("[data-column-resize]"), pick = event.target.closest("[data-pick-grip]"), block = event.target.closest(".dp-block");
@@ -830,6 +830,7 @@
       }
       dragging = { kind: "block", pointerId: event.pointerId, node: block, startX: event.clientX, startY: event.clientY, sourceTrack: track, origin: pointOnTrack(track, event.clientX), items: clone(items), ids, resize: event.target.closest("[data-resize]")?.dataset.resize || "", resourceId: block.dataset.sourceResource, resourceKind: block.dataset.sourceKind, moved: false };
     } else return;
+    dragging.touchMenu = touchMenu;
     dragging.captureNode = touchMenu || event.target.closest("[data-resize]") || dragging.node;
     try { dragging.captureNode.setPointerCapture(event.pointerId); } catch (_) {}
   }
@@ -982,7 +983,20 @@
   async function pointerUp(event) {
     const drag = dragging; if (!drag || drag.pointerId !== event.pointerId) return;
     cleanupDrag(drag); dragging = null;
-    if (!drag.moved) return;
+    if (!drag.moved) {
+      // Some touch browsers omit click after releasing pointer capture.
+      if (drag.touchMenu) {
+        suppressClick = true;
+        const bounds = drag.touchMenu.getBoundingClientRect();
+        if (event.clientX >= bounds.left && event.clientX <= bounds.right &&
+            event.clientY >= bounds.top && event.clientY <= bounds.bottom) {
+          showContext(drag.node, event.clientX, event.clientY, drag.touchMenu);
+        } else {
+          select(getIds(drag.node), event);
+        }
+      }
+      return;
+    }
     suppressClick = true; clicksSinceDrag = 0;
     if (drag.kind === "left-width") return setState({ leftWidth: drag.newWidth || view.leftWidth });
     if (drag.kind === "column-width") return setState({ columnWidths: { ...view.columnWidths, [drag.column]: drag.newWidth || drag.width } });
