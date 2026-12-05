@@ -61,3 +61,19 @@ test('a stale scoped request returns CAS conflict before interpreting newer prot
   const stale=await save(db,next,2);assert.equal(stale.status,409);assert.equal((await jsonBody(stale)).code,'STATE_VERSION_CONFLICT');
   assert.deepEqual((await read(db)).projects,newer.projects);
 });
+
+test('department planner can book a fractional part of an authorized Gantt day and retain the other part', async t => {
+  const { db, state } = await setup(t);
+  const M = globalThis.CWS_DayPlanningModel;
+  const source = M.list(state).find(row => row.source === 'gantt' && row.sourceDepartmentId === 'D1');
+  const next = copy(state);
+  const parts = M.splitWork(next, source, { id: 'subtask', hours: 0.8 });
+  assert.ok(M.applyToDraft(next, parts).ok);
+  const response = await save(db, next);
+  assert.equal(response.status, 200, await response.text());
+  const persisted = await read(db);
+  const parent = persisted.planningAssignments.find(row => row.sourceAssignmentId === source.id);
+  assert.equal(parent.sourceHours, 4);
+  assert.equal(parent.hours, 3.2);
+  assert.equal(persisted.planningAssignments.find(row => row.id === 'subtask').carriedFromId, parent.id);
+});

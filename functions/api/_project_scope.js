@@ -29,7 +29,7 @@ const rank = { viewer: 0, member: 1, planner: 2, manager: 3 };
 const PROJECT_FIELDS = ['id', 'nr', 'number', 'code', 'name', 'status', 'start', 'startDate', 'end', 'endDate', 'color', 'colorKey'];
 const ROW_FIELDS = ['id', 'name', 'title', 'type', 'level', 'parent', 'parentId', 'department', 'departmentId', 'dept', 'afdeling', 'resourceId', 'resource', 'progress', 'status', 'predecessor', 'predecessors', 'locked', 'colorKey', 'color', 'barShape', 'hoursMode', 'hoursSource', 'manualHours', 'hours', 'why', 'feedback', 'notes', 'note', 'milestone', 'duration', 'days', 'start', 'end', 'startTime', 'endTime', 'allocationWeight', 'weight', 'dailyHoursBaseWeight', 'priority', 'location', 'progressUpdatedAt', 'feedbackUpdatedAt'];
 const SCHEDULE_FIELDS = ['start', 'end', 'workdays', 'explicitRange'];
-const ASSIGNMENT_FIELDS = ['id', 'projectId', 'ganttTaskId', 'title', 'departmentId', 'dept', 'date', 'startTime', 'endTime', 'hours', 'status', 'progress', 'location', 'notes', 'note', 'feedback', 'why', 'source', 'sourceAssignmentId', 'sourceDate', 'sourceDepartmentId', 'sourceTaskId', 'sourceProjectId', 'sourceHours', 'hoursSource', 'locked', 'dayPlanningVersion', 'requiredPeople', 'actualHours', 'remainingHours', 'releaseStatus', 'carriedFromId'];
+const ASSIGNMENT_FIELDS = ['id', 'projectId', 'ganttTaskId', 'title', 'departmentId', 'dept', 'date', 'startTime', 'endTime', 'hours', 'status', 'progress', 'location', 'notes', 'note', 'feedback', 'why', 'source', 'sourceAssignmentId', 'sourceDate', 'sourceDepartmentId', 'sourceTaskId', 'sourceProjectId', 'sourceHours', 'hoursSource', 'locked', 'dayPlanningVersion', 'requiredPeople', 'actualHours', 'remainingHours', 'releaseStatus', 'carriedFromId', 'rangeRootId'];
 const ASSIGNMENT_NESTED = ['resourceBookings', 'requirements', 'requiredSkills'];
 const RESOURCE_LINKS = ['employeeIds', 'equipmentIds', 'toolIds', 'vehicleIds', 'workspaceIds', 'teamIds'];
 const MEMBER_FIELDS = new Set(['progress', 'status', 'notes', 'note', 'feedback', 'why', 'progressUpdatedAt', 'feedbackUpdatedAt']);
@@ -397,8 +397,10 @@ function mergeModel(current, before, incoming, projectId, p, publicResources) {
   return result;
 }
 
-function mergeAssignments(source, before, incoming, p, resources) {
-  const old = rowMap(before), next = rowMap(incoming), full = rowMap(list(source)), updates = new Map(), removed = new Set();
+function mergeAssignments(source, view, incoming, p, resources) {
+  const model = globalThis.CWS_DayPlanningModel;
+  let visibleSources;
+  const old = rowMap(view.planningAssignments), next = rowMap(incoming), full = rowMap(list(source)), updates = new Map(), removed = new Set();
   for (const id of new Set([...old.keys(), ...next.keys()])) {
     const a = old.get(id), b = next.get(id), original = full.get(id);
     if (equal(a, b)) continue;
@@ -414,7 +416,16 @@ function mergeAssignments(source, before, incoming, p, resources) {
     const projectId = String(original?.projectId || b?.projectId || '');
     editable(p, projectId, original, b, changedKeys(a, b), !a || !b);
     if (b && p.eligible(projectId, original || b, 2).length && RESOURCE_LINKS.flatMap(field => list(b[field])).concat(list(b.resourceBookings).map(booking => booking.resourceId)).some(resource => !p.resourceAllowed(projectId, original || b, resource))) deny('Deze resource valt buiten de afdelingen waarvoor u mag plannen.');
-    for (const key of ['sourceAssignmentId', 'sourceDate', 'sourceDepartmentId', 'sourceTaskId', 'sourceProjectId', 'sourceHours']) if (!equal(a?.[key], b?.[key])) deny('Wijzigen van bronkoppelingen vereist de volledige bedrijfsplanning.');
+    if (!a && b?.sourceAssignmentId) {
+      // Only a server-projected, visible Gantt source may become a new work package.
+      visibleSources ||= new Map(model.list(view).filter(row => row.source === 'gantt').map(row => [row.id, row]));
+      const origin = visibleSources.get(b.sourceAssignmentId);
+      if (!origin || origin.locked || !p.eligible(origin.projectId, origin, 2).length) deny();
+      const expected = model.materialize(view, origin);
+      for (const key of [...model.ORIGIN_FIELDS, 'id', 'projectId', 'ganttTaskId', 'hoursSource']) if (!equal(expected[key], b[key])) deny();
+    } else {
+      for (const key of model.ORIGIN_FIELDS) if (!equal(a?.[key], b?.[key])) deny('Wijzigen van bronkoppelingen vereist de volledige bedrijfsplanning.');
+    }
     if (b) updates.set(id, patched(original, a, b)); else removed.add(id);
   }
   return list(source).filter(row => !removed.has(String(row.id))).map(row => updates.get(String(row.id)) || clone(row)).concat([...next].filter(([id]) => !full.has(id)).map(([id, row]) => updates.get(id) || clone(row)));
@@ -599,7 +610,7 @@ export function authorizeProjectState(current, incoming, user) {
       result.tasks.byProject[id] = mergeLegacyTasks(current.tasks?.byProject?.[id], before.tasks.byProject[id], pack, id, p, resources);
     }
   }
-  if (incoming.planningAssignments !== undefined) result.planningAssignments = mergeAssignments(current.planningAssignments, before.planningAssignments, incoming.planningAssignments, p, resources);
+  if (incoming.planningAssignments !== undefined) result.planningAssignments = mergeAssignments(current.planningAssignments, before, incoming.planningAssignments, p, resources);
   refreshChangedProjects(result, changed);
   assertDayPlanningChanges(current, result);
   return result;

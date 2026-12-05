@@ -15,6 +15,31 @@ function fixture() {
   st.planningAssignments = [task('N01', 'Noord', '07:00', '09:00', 2, ['Jan', 'Piet'], 4, [{ resourceId: 'LB1', quantity: 1 }, { resourceId: 'Klemmen', quantity: 4 }]), task('N02', 'Noord', '09:00', '12:00', 2, ['Jan'], 6, [{ resourceId: 'LB1', quantity: 1 }]), task('N03', 'Noord', '13:00', '14:00', 1, ['Jan'], 1), task('Z01', 'Zuid', '07:30', '09:30', 1, ['Ahmed'], 2, [{ resourceId: 'Boorlijn', quantity: 1 }]), task('Z02', 'Zuid', '13:00', '15:00', 1, ['Lisa'], 2, [{ resourceId: 'Afwerkplek', quantity: 1 }], [{ id: 'B2', type: 'material', label: 'Partij B2', status: 'pending', expectedAt: '2026-12-07T12:30' }])];
   return st;
 }
+test('Gantt free text is a hint, while real people and machines become typed bookings', () => {
+  const st = fixture(), date = '2026-12-07';
+  st.planningAssignments = [];
+  st.resources.byId.Jan.name = 'Jan Willem';
+  st.gantt.sourcesByDay[date] = { Productie: ['Werkplaats ploeg', 'Jan Willem', 'LB1'].map((resourceId, i) => ({ projectId: 'Noord', taskId: 'T' + i, resourceId, hours: 0.8 })) };
+  const [unassigned, assigned, machine] = M.list(st);
+  assert.deepEqual(unassigned.employeeIds, []); assert.deepEqual(unassigned.resourceBookings, []);
+  assert.deepEqual(assigned.employeeIds, ['Jan']); assert.deepEqual(machine.employeeIds, []);
+  assert.deepEqual(machine.resourceBookings, [{ resourceId: 'LB1', quantity: 1 }]);
+  const assignment = M.materialize(st, unassigned, { hours: 0.83, employeeIds: ['Jan'], requiredPeople: 1, startTime: '08:00', endTime: '09:00' });
+  assert.equal(M.applyToDraft(st, [assignment]).ok, true);
+  st.planningAssignments[0].employeeIds.push('Werkplaats ploeg');
+  const repaired = M.list(st)[0];
+  assert.deepEqual(repaired.employeeIds, ['Jan']); assert.equal(repaired.hours, 0.83);
+  assert.equal(M.metrics(st, [repaired]).assignedHours, 1);
+  assert.equal(M.validate(st, [repaired]).errors.length, 0);
+});
+
+test('a stale employee counts no effort and causes precisely one error, independently of actual equipment', () => {
+  const st = fixture(), item = { ...st.planningAssignments[0], employeeIds: ['Unknown'] };
+  const errors = M.validate(st, [item]).errors.filter(e => e.resourceId === 'Unknown');
+  assert.deepEqual(errors.map(e => e.code), ['EMPLOYEE_UNKNOWN']);
+  assert.equal(M.metrics(st, [item]).assignedHours, 0);
+});
+
 test('approved B0 arithmetic keeps project budget, person effort, roster and machines separate', () => {
   const st = fixture(), before = JSON.stringify(st), result = M.metrics(st, M.list(st), '2026-12-07');
   assert.equal(result.requiredHours, 15); assert.equal(result.assignedHours, 12); assert.equal(result.unassignedHours, 3); assert.equal(result.rosterHours, 32); assert.equal(result.freeRosterHours, 20); assert.equal(result.machineHours, 7); assert.equal(result.byResource.Afwerkplek.hours, 2); assert.equal(result.byResource.Klemmen.quantityHours, 8);
@@ -120,4 +145,30 @@ test('custom equipment and quantity pools are not reclassified as machines', () 
   const st = fixture(); st.resources.byId.Custom = { id: 'Custom', type: 'equipment', customType: 'Magazijnkar', departmentId: 'Productie', planningMode: 'pool', quantity: 3 };
   const item = { ...st.planningAssignments[0], resourceBookings: [{ resourceId: 'Custom', quantity: 2 }, { resourceId: 'Klemmen', quantity: 4 }] };
   const result = M.metrics(st, [item], item.date); assert.equal(result.machineHours, 0); assert.equal(result.resourceHours, 4); assert.equal(result.byResource.Custom.quantityHours, 4);
+});
+
+test('splitting a backlog booking conserves demand and leaves reservations and actual work on its first part', () => {
+  const st = fixture(), old = st.planningAssignments[0];
+  Object.assign(old, { hours: 10.29, actualHours: 2, remainingHours: 8.29, requiredSkills: ['Lassen'], requirements: [{ id: 'draw', type: 'drawing', label: 'Tekening', status: 'pending' }] });
+  const [first, second] = M.splitWork(st, old, { id: 'part-2', hours: 0.8 });
+  assert.equal(first.hours, 9.49);
+  assert.equal(second.hours, 0.8);
+  assert.equal(second.ganttTaskId, old.ganttTaskId);
+  assert.equal(second.carriedFromId, first.id);
+  assert.equal(second.startTime, '');
+  assert.deepEqual(first.employeeIds, old.employeeIds);
+  assert.deepEqual(first.resourceBookings, old.resourceBookings);
+  assert.deepEqual(second.employeeIds, []);
+  assert.deepEqual(second.resourceBookings, []);
+  assert.deepEqual(second.requiredSkills, old.requiredSkills);
+  assert.deepEqual(second.requirements, old.requirements);
+  assert.equal(first.actualHours, 2);
+  assert.equal(second.actualHours, null);
+  assert.equal(first.remainingHours, 7.49);
+  assert.equal(second.remainingHours, 0.8);
+  assert.ok(M.applyToDraft(st, [first, second]).ok);
+  const items = M.list(copy(st)).filter(item => item.ganttTaskId === old.ganttTaskId);
+  assert.equal(M.metrics(st, items).requiredHours, 10.29);
+  assert.throws(() => M.splitWork(st, first, { id: second.id, hours: 1 }));
+  for (const hours of [0, -1, first.hours, 99]) assert.throws(() => M.splitWork(st, first, { id: 'invalid', hours }));
 });

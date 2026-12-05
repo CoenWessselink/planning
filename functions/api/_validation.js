@@ -227,7 +227,11 @@ export function assertDayPlanningChanges(current, incoming) {
   for (const [id, old] of before) {
     if (!isDayPlanningRecord(old)) continue;
     const next = after.get(id);
-    if (old.locked && (!next || next.status === 'geannuleerd' && old.status !== 'geannuleerd' || model.PLAN_FIELDS.some(field => JSON.stringify(model.normalize(old)[field]) !== JSON.stringify(model.normalize(next)[field])))) throw httpError('Ontgrendel het werkpakket voordat je de planning wijzigt.', 409, 'DAY_PLANNING_LOCKED');
+    if (old.locked) {
+      const previous = model.normalize(old), updated = next && model.normalize(next);
+      const samePlan = row => updated && model.PLAN_FIELDS.every(key => JSON.stringify(row[key]) === JSON.stringify(updated[key]));
+      if (!next || next.status === 'geannuleerd' && old.status !== 'geannuleerd' || !samePlan(previous) && !samePlan(model.normalizeStored(current, old))) throw httpError('Ontgrendel het werkpakket voordat je de planning wijzigt.', 409, 'DAY_PLANNING_LOCKED');
+    }
     if (next && String(old.projectId || '') !== String(next.projectId || '')) throw httpError('Het project van een bestaand werkpakket mag niet ongemerkt wijzigen.', 409, 'DAY_PLANNING_SOURCE_CHANGED');
     if (next && String(old.ganttTaskId || '') !== String(next.ganttTaskId || '')) throw httpError('De bronactiviteit van een bestaand werkpakket mag niet ongemerkt wijzigen.', 409, 'DAY_PLANNING_SOURCE_CHANGED');
     if (next && old.sourceAssignmentId) {
@@ -239,7 +243,11 @@ export function assertDayPlanningChanges(current, incoming) {
   changed.forEach(assertDayPlanningShape);
   Object.values(incoming.resources?.byId || {}).forEach(assertDayResourceShape);
   if (!changed.length) return incoming;
-  const validation = model.validate(incoming, changed, { replacingIds: changed.map(row => row.id) });
+  // Rechecking availability must validate an unchanged historic reservation as
+  // displayed. New and edited assignments still need to submit valid links.
+  const reservations = changed.map(row => changedAvailability && row.sourceAssignmentId && JSON.stringify(before.get(String(row.id))) === JSON.stringify(row)
+    ? model.normalizeStored(incoming, row) : row);
+  const validation = model.validate(incoming, reservations, { replacingIds: changed.map(row => row.id) });
   if (!validation.ok) throw httpError(validation.errors[0].message, 409, 'DAY_PLANNING_CONFLICT', { errors: validation.errors.map(({ code, message, itemId, resourceId }) => ({ code, message, itemId, resourceId })) });
   return incoming;
 }

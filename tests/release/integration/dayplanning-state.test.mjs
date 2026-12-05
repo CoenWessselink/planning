@@ -4,6 +4,7 @@ import { DEFAULT_STATE_JSON } from '../../../functions/api/_shared.js';
 import { onRequestGet as identity } from '../../../functions/api/identity.js';
 import { onRequestGet as getState, onRequestPut as putState } from '../../../functions/api/state.js';
 import { onRequestPut as putUser } from '../../../functions/api/users.js';
+import { assertDayPlanningChanges } from '../../../functions/api/_validation.js';
 import { authorizeProjectState, projectStateView } from '../../../functions/api/_project_scope.js';
 import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
 import { makeContext, makeRequest, jsonBody } from '../helpers/context.mjs';
@@ -28,6 +29,31 @@ const request = (db, path, options = {}) => makeContext(db, makeRequest('http://
 const save = (db, state, version, email) => putState(request(db, '/api/state', { method: 'PUT', ...(email ? { email } : {}), body: { state, baseVersion: version } }));
 const read = db => getState(request(db, '/api/state?payload=raw-state')).then(jsonBody);
 async function setup(t) { const db = createMigratedDb(); t.after(() => db.close()); await identity(request(db, '/api/identity')); const response = await save(db, fixture(), 1); assert.equal(response.status, 200, await response.clone().text()); return { db, state: await read(db), version: 2 }; }
+
+test('historic Gantt text survives availability edits and unlocking without accepting new unknown links', () => {
+  const state = fixture(), old = state.planningAssignments[0];
+  state.ganttV2.byProject.P1.rows[0].resourceId = 'Werkplaats ploeg';
+  old.employeeIds.push('Werkplaats ploeg'); old.locked = true;
+  const availability = copy(state); availability.resources.byId.Piet.daily = 7;
+  assert.doesNotThrow(() => assertDayPlanningChanges(state, availability));
+  const unlock = copy(state);
+  unlock.planningAssignments[0] = { ...M.normalizeStored(state, old), locked: false };
+  assert.doesNotThrow(() => assertDayPlanningChanges(state, unlock));
+  const altered = copy(unlock); altered.planningAssignments[0].hours = 0.8;
+  assert.throws(() => assertDayPlanningChanges(state, altered), e => e.code === 'DAY_PLANNING_LOCKED');
+  const unknown = copy(unlock); unknown.planningAssignments[0].employeeIds.push('Andere ploeg');
+  assert.throws(() => assertDayPlanningChanges(unlock, unknown), e => e.code === 'DAY_PLANNING_CONFLICT');
+});
+
+test('a decimal-hour draft without times or resources saves and reloads on a non-working day', async t => {
+  const { db, state, version } = await setup(t), next = copy(state);
+  next.planningAssignments.push(M.normalize({ id: 'DRAFT', dayPlanningVersion: 1, projectId: 'P1', departmentId: 'D1', title: 'Resterende vraag', date: '2026-12-12', hours: 0.8, requiredPeople: 1, actualHours: 0.13, remainingHours: 0.67 }));
+  const result = await save(db, next, version);
+  assert.equal(result.status, 200, await result.clone().text());
+  const stored = (await read(db)).planningAssignments.find(row => row.id === 'DRAFT');
+  assert.equal(stored.hours, 0.8); assert.equal(stored.actualHours, 0.13); assert.equal(stored.remainingHours, 0.67);
+  assert.equal(stored.releaseStatus, 'concept'); assert.deepEqual(stored.employeeIds, []); assert.equal(stored.startTime, '');
+});
 
 test('real state API persists day packages and quantity resources; reload preserves release and actuals', async t => {
   const { db, state, version } = await setup(t), next = copy(state);

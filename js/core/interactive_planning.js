@@ -153,7 +153,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return round(employees.reduce((sum, r) => sum + Number(r[key] ?? r.daily ?? 0), 0));
   }
   const derivedGanttStates = new WeakMap();
-  function assignmentsFromGantt(st = state()){
+  function assignmentsFromGantt(st = state(), sourceLinks){
     if(!Object.keys(st.gantt?.sourcesByDay || {}).length && typeof cws()?.buildSourcesByDayFromGantt === "function" && Object.values(st.ganttV2?.byProject || {}).some(model=>model?.rows?.length)){
       if(!derivedGanttStates.has(st)){
         const copy=JSON.parse(JSON.stringify(st));
@@ -167,6 +167,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       Object.entries(byDept || {}).forEach(([dept, list]) => {
         (Array.isArray(list) ? list : []).forEach((src, index) => {
           const res = src.resourceId || "";
+          const task = sourceLinks && st.ganttV2?.byProject?.[src.projectId]?.rows?.find(row => String(row.id) === String(src.taskId || src.rowId));
           out.push({
             id:`gantt_${date}_${dept}_${src.projectId || "project"}_${src.taskId || index}`,
             projectId:src.projectId || "",
@@ -185,6 +186,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
             status:"gepland",
             location:src.location || "",
             notes:src.why || "",
+            ...(sourceLinks ? sourceLinks(src, task || {}) : {}),
             source:"gantt"
           });
         });
@@ -236,6 +238,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
               status:row.status || "gepland",
               location:row.location || "",
               notes:"Afgeleid uit Gantt V2 planning",
+              ...(sourceLinks ? sourceLinks(row) : {}),
               source:"ganttV2"
             });
           });

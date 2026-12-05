@@ -145,3 +145,172 @@ test('phone lenses show people and means first without changing canonical totals
   await expect(frame.locator('[data-mobile-resource-id="LB1"] .dp-mobile-card[data-assignment-id="N02"]')).toHaveClass(/is-selected/);
   await info.attach('phone-resources-filter',{body:await page.screenshot(),contentType:'image/png'});
 });
+
+test('untimed work moves by date and both calendar edges resize without opening properties or multiplying demand', async ({page,context,request,baseURL}) => {
+  await page.setViewportSize({width:1680,height:1100});
+  const {frame,company} = await open({page,context,request,baseURL}, value => {
+    Object.assign(value.planningAssignments.find(a => a.id === 'N03'), {startTime:'', endTime:'', hours:16.666667});
+    return value;
+  });
+  const task = () => frame.locator(`.dp-block[data-assignment-ids*='"N03"']`).last();
+  const day = '2026-12-08';
+  const bookings = async () => (await state(request,baseURL,company.id)).value.planningAssignments.filter(a => a.ganttTaskId === 'T-N03');
+  await frame.locator('button[data-scale="day"]').click();
+  const dayWidth = (await frame.locator('.dp-axis-lower .dp-axis-cell').first().boundingBox()).width;
+  await drag(page,task(),{dx:dayWidth});
+  await expect.poll(async () => (await bookings())[0].date).toBe(day);
+  await expect(frame.locator('dialog[open]')).toHaveCount(0);
+  await drag(page,task().locator('[data-resize="end"]'),{dx:dayWidth*2});
+  await expect.poll(async () => (await bookings()).map(a => a.date).sort()).toEqual([day,'2026-12-09','2026-12-10']);
+  expect((await bookings()).reduce((sum,a) => sum + a.hours,0)).toBeCloseTo(16.666667,8);
+  expect((await bookings()).filter(a => a.sourceAssignmentId)).toHaveLength(1);
+  await drag(page,task().locator('[data-resize="start"]'),{dx:dayWidth});
+  await expect.poll(async () => (await bookings()).map(a => a.date).sort()).toEqual(['2026-12-09','2026-12-10']);
+  await drag(page,task().locator('[data-resize="end"]'),{dx:-dayWidth});
+  await expect.poll(async () => (await bookings()).map(a => [a.id,a.date,a.hours,a.startTime,a.endTime])).toEqual([['N03','2026-12-09',16.666667,'','']]);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(task()).toBeVisible();
+  await expect(frame.locator('dialog[open]')).toHaveCount(0);
+  await task().dblclick();
+  await expect(frame.getByTestId('dp-assignment-dialog')).toBeVisible();
+});
+
+test('hour-detail drag sets times for an unscheduled package in place and retains decimal workload', async ({page,context,request,baseURL}) => {
+  await page.setViewportSize({width:1680,height:1100});
+  const {frame,company} = await open({page,context,request,baseURL}, value => {
+    Object.assign(value.planningAssignments.find(a => a.id === 'N03'), {startTime:'', endTime:'', employeeIds:[], hours:0.8});
+    return value;
+  });
+  const hour = (await frame.locator('.dp-axis-cell[data-slot-start]').first().boundingBox()).width;
+  const block = packageAt(frame,'N03');
+  await drag(page,block,{dx:hour});
+  const times = async () => { const item = (await state(request,baseURL,company.id)).value.planningAssignments.find(row => row.id==='N03'); return [item.startTime,item.endTime,item.hours]; };
+  await expect.poll(times).toEqual(['09:00','09:45',0.8]);
+  await drag(page,block.locator('[data-resize="start"]'),{dx:-hour/2});
+  await expect.poll(times).toEqual(['08:30','09:45',0.8]);
+  await drag(page,block.locator('[data-resize="end"]'),{dx:hour/2});
+  await expect.poll(times).toEqual(['08:30','10:15',0.8]);
+  await expect(frame.locator('dialog[open]')).toHaveCount(0);
+});
+
+for (const [scale, daysPerCell] of [['week',7], ['month',31]]) {
+  test(`one-day moves and both edges remain reachable on a compact ${scale} bar`, async ({page,context,request,baseURL}) => {
+    await page.setViewportSize({width:1680,height:1100});
+    const {frame,company} = await open({page,context,request,baseURL});
+    const task = () => frame.locator(`.dp-block[data-assignment-ids*='"N03"']`).last();
+    const dates = async () => (await state(request,baseURL,company.id)).value.planningAssignments.filter(a => a.ganttTaskId==='T-N03').map(a=>a.date).sort();
+    await frame.locator(`button[data-scale="${scale}"]`).click();
+    const day = (await frame.locator('.dp-axis-lower .dp-axis-cell').first().boundingBox()).width / daysPerCell;
+    await drag(page,task(),{dx:day});
+    await expect.poll(dates).toEqual(['2026-12-08']);
+    await drag(page,task().locator('[data-resize="start"]'),{dx:-day});
+    await expect.poll(dates).toEqual(['2026-12-07','2026-12-08']);
+    await drag(page,task().locator('[data-resize="end"]'),{dx:-day});
+    await expect.poll(dates).toEqual(['2026-12-07']);
+    await expect(frame.locator('dialog[open]')).toHaveCount(0);
+  });
+}
+
+test('hour detail shows complete early and late shifts and restores its usual hours on the next day', async ({page,context,request,baseURL}) => {
+  const {frame} = await open({page,context,request,baseURL}, value => {
+    for (const [id, startTime, endTime] of [['N01','04:30','06:15'], ['N03','19:00','20:15']]) {
+      Object.assign(value.planningAssignments.find(row => row.id === id), {startTime, endTime, employeeIds:[], resourceBookings:[]});
+    }
+    return value;
+  });
+  const hourCells = frame.locator('.dp-axis-cell[data-slot-start]');
+  await expect(hourCells.first()).toHaveAttribute('data-slot-start','04:00');
+  await expect(hourCells.last()).toHaveAttribute('data-slot-start','20:00');
+  for (const [id, start] of [['N01','04:30'], ['N03','19:00']]) {
+    const bar = packageAt(frame,id);
+    await bar.scrollIntoViewIfNeeded();
+    await expect(bar).toBeVisible();
+    await bar.dblclick();
+    const editor = frame.getByTestId('dp-assignment-dialog');
+    await expect(editor.locator('[name="startTime"]')).toHaveValue(start);
+    await editor.getByRole('button',{name:'Sluiten',exact:true}).click();
+  }
+  await frame.locator('[data-lens="people"]').click();
+  await frame.locator('[data-action="next"]').click();
+  await expect(hourCells.first()).toHaveAttribute('data-slot-start','06:00');
+  await expect(hourCells.last()).toHaveAttribute('data-slot-start','17:00');
+});
+
+test('shift range follows grouped rows and list action menus keep native keyboard behavior', async ({page,context,request,baseURL}) => {
+  await page.setViewportSize({width:1680,height:1100});
+  const {frame}=await open({page,context,request,baseURL});
+  await packageAt(frame,'N01').click({position:{x:18,y:15}});
+  await packageAt(frame,'N03').click({position:{x:18,y:15},modifiers:['Shift']});
+  const selected = () => frame.locator('.dp-block.is-selected').evaluateAll(nodes=>nodes.map(el=>el.dataset.assignmentId));
+  expect(await selected()).toEqual(['N01','N02','N03']);
+  await packageAt(frame,'N02').click({position:{x:18,y:15},modifiers:['Shift']});
+  expect(await selected()).toEqual(['N01','N02']);
+  await packageAt(frame,'N01').click({button:'right'});
+  await expect(frame.getByRole('menu')).toContainText('2 dagboekingen');
+  await page.keyboard.press('Escape');
+  await expect(packageAt(frame,'N01')).toBeFocused();
+  await frame.locator('[data-action="clear-selection"]').click();
+  await frame.locator('[data-action="toggle-layout"]').click();
+  const rows = frame.locator('tr[data-assignment-id]');
+  await rows.first().locator('[data-select-id]').click();
+  await rows.nth(2).locator('[data-select-id]').click({modifiers:['Shift']});
+  await expect(frame.locator('tr.is-selected')).toHaveCount(3);
+  await frame.locator('[data-action="clear-selection"]').click();
+  const button = frame.locator('tr[data-assignment-id="N01"] [data-action="block-menu"]');
+  await button.focus(); await page.keyboard.press('Enter');
+  await expect(frame.locator('[data-context-action="details"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown'); await expect(frame.locator('[data-context-action="edit"]')).toBeFocused();
+  await page.keyboard.press('End'); await expect(frame.locator('[data-context-action="remove"]')).toBeFocused();
+  await page.keyboard.press('Escape'); await expect(button).toBeFocused(); await expect(frame.locator('dialog[open]')).toHaveCount(0);
+});
+
+for (const [lens,toId] of [['people','JAN'],['resources','BOOR']]) {
+  test(`drop multiple unassigned packages onto a named ${lens} row`, async ({page,context,request,baseURL}) => {
+    await page.setViewportSize({width:1680,height:1500});
+    const {frame,company}=await open({page,context,request,baseURL}, value=>{
+      for (const [id,startTime,endTime] of [['Z01','10:00','11:00'],['Z02','11:00','12:00']]) {
+        Object.assign(value.planningAssignments.find(a=>a.id===id),{startTime,endTime,employeeIds:[],resourceBookings:[]});
+      }
+      // The drop target is free in the two chosen intervals.
+      value.planningAssignments.find(a=>a.id==='N02').employeeIds=[];
+      return value;
+    });
+    await frame.locator(`button[data-lens="${lens}"]`).click();
+    const from = id => frame.locator(`.dp-resource-row[data-resource-id=""] .dp-block[data-assignment-id="${id}"]`);
+    await from('Z01').click({position:{x:18,y:15}});
+    await from('Z02').click({position:{x:18,y:15},modifiers:['Control']});
+    const to = frame.locator(`.dp-resource-row[data-resource-id="${toId}"] .dp-track`);
+    await from('Z01').scrollIntoViewIfNeeded();
+    const a=await from('Z01').boundingBox(),b=await to.boundingBox();
+    await page.mouse.move(a.x+18,a.y+18);await page.mouse.down();await page.mouse.move(a.x+18,b.y+24,{steps:10});await page.mouse.up();
+    await expect.poll(async()=> (await state(request,baseURL,company.id)).value.planningAssignments.filter(r=>['Z01','Z02'].includes(r.id)).map(r=>lens==='people'?r.employeeIds:r.resourceBookings.map(q=>q.resourceId))).toEqual([[toId],[toId]]);
+    await expect(frame.locator('dialog[open]')).toHaveCount(0);
+  });
+}
+
+test('a calendar drag over the year boundary moves the single package exactly four days', async ({page,context,request,baseURL}) => {
+  await page.setViewportSize({width:1680,height:1100});
+  const {frame,company}=await open({page,context,request,baseURL}, value=>{
+    value.planningAssignments.push({id:'year-end',projectId:'P-26041',departmentId:'PR',title:'Jaarwisseling',date:'2026-12-31',hours:0.8,startTime:'',endTime:'',employeeIds:[],resourceBookings:[],requiredPeople:1,source:'manual',hoursSource:'manual-assignment',releaseStatus:'concept'});
+    return value;
+  });
+  await frame.locator('button[data-scale="month"]').click();
+  const cell=await frame.locator('.dp-axis-lower .dp-axis-cell').first().boundingBox();
+  await drag(page,packageAt(frame,'year-end'),{dx:cell.width * 4 / 31});
+  await expect.poll(async()=> (await state(request,baseURL,company.id)).value.planningAssignments.find(r=>r.id==='year-end').date).toBe('2027-01-04');
+  await expect(frame.locator('dialog[open]')).toHaveCount(0);
+});
+
+test('unassigned filter includes a staffed task with outstanding hours', async ({page,context,request,baseURL}) => {
+  const {frame} = await open({page,context,request,baseURL}, value => {
+    value.planningAssignments.find(row => row.id === 'N03').hours = 1.8;
+    return value;
+  });
+  await frame.locator('[data-action="toggle-layout"]').click();
+  await frame.locator('[data-action="filters"]').click();
+  await frame.locator('[data-dp="status"]').selectOption('unassigned');
+  const rows = frame.locator('tbody tr[data-assignment-id]');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({hasText:'Maatcontrole'})).toHaveCount(1);
+  await expect(frame.getByTestId('dp-metric-unassigned')).toHaveText('3,8');
+});

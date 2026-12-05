@@ -65,7 +65,7 @@ export function authorizeDepartmentState(current,incoming,user){
     if(!row)return;
     if(row.sourceAssignmentId){
       if(!permitted(row.sourceDepartmentId))deny('De oorspronkelijke taak hoort bij een andere afdeling.');
-      if(row.sourceProjectId!==row.projectId || !validDate(row.sourceDate) || !Number.isFinite(Number(row.sourceHours)) || Number(row.sourceHours)!==Number(row.hours))deny('De bronkoppeling of bronuren van de taak zijn gewijzigd.');
+      if(row.sourceProjectId!==row.projectId || !validDate(row.sourceDate) || !Number.isFinite(Number(row.sourceHours)))deny('De bronkoppeling of bronuren van de taak zijn gewijzigd.');
       if(old?.sourceAssignmentId){
         for(const key of ['sourceAssignmentId','sourceDate','sourceDepartmentId','sourceTaskId','sourceProjectId','sourceHours','hoursSource'])if(!equal(row[key],old[key]))deny('De oorspronkelijke bronkoppeling mag niet worden gewijzigd.');
       }else{

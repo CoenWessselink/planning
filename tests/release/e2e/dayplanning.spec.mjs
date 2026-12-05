@@ -7,10 +7,10 @@ const unique=prefix=>`${prefix}-${crypto.randomUUID()}`;
 const headers=(baseURL,companyId='',email=ADMIN)=>({Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':email,...(companyId?{'X-CWS-Company':companyId,Cookie:'cws_company='+companyId}:{})});
 async function serverState(request,baseURL,company){const response=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,company.id)});expect(response.ok(),await response.text()).toBe(true);return{state:await response.json(),version:Number(response.headers()['x-cws-version'])};}
 async function saveState(request,baseURL,company,state,version){const response=await request.put('/api/state',{headers:headers(baseURL,company.id),data:{state,baseVersion:version}});expect(response.ok(),await response.text()).toBe(true);return response;}
-async function fixture(request,baseURL){
+async function fixture(request,baseURL,state=dayPlanningB0()){
   const response=await request.post('/api/platform',{headers:headers(baseURL),data:{name:unique('Dagplanning B0'),ownerEmail:ADMIN,status:'active'}});expect(response.status(),await response.text()).toBe(201);
   const company=(await response.json()).company,before=await serverState(request,baseURL,company);
-  await saveState(request,baseURL,company,dayPlanningB0(),before.version);return company;
+  await saveState(request,baseURL,company,state,before.version);return company;
 }
 async function openBoard(page,context,baseURL,company){
   const selected=await context.request.post('/api/companies',{headers:headers(baseURL),data:{action:'select',companyId:company.id}});expect(selected.ok(),await selected.text()).toBe(true);
@@ -97,4 +97,255 @@ test('real pointer dragging adds people and arbitrary means; move and resize ret
   await pointerDrag(page,frame.locator('.dp-block[data-assignment-id="N03"]').last().locator('[data-resize="end"]'),null,hour.width/2);
   await expect.poll(async()=>{const {state}=await serverState(request,baseURL,company),a=state.planningAssignments.find(a=>a.id==='N03');return[a.startTime,a.endTime,a.hours,a.employeeIds,a.resourceBookings,a.sourceTaskId];}).toEqual(['13:30','15:00',1,['JAN'],[{resourceId:'BUS',quantity:1}],'T-N03']);
   await page.reload({waitUntil:'domcontentloaded'});await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');await expect(frame.locator('.dp-block[data-assignment-id="N03"]').last()).toContainText('13:30');
+});
+
+function stockCard(frame, id) {
+  return frame.locator(`.dp-pickcard[data-payload*='"id":"${id}"']`);
+}
+
+async function dropStockAt(page, card, track, hour) {
+  // The detail board covers 06:00 through 18:00.
+  const box = await track.boundingBox();
+  const deltaFromMiddle = box.width * ((hour - 6) / 12 - 0.5);
+  await pointerDrag(page, card.locator('[data-pick-grip]'), track, deltaFromMiddle);
+}
+
+test('fractional draft hours persist and a Gantt resource label does not create phantom employee or equipment warnings', async ({page, context, request, baseURL}) => {
+  await page.setViewportSize({width: 1680, height: 1100});
+  const seed = dayPlanningB0();
+  seed.planningAssignments = seed.planningAssignments.filter(item => item.id !== 'N03');
+  seed.ganttV2.byProject['P-26041'].rows.find(row => row.id === 'T-N03').resourceId = 'Werkplaats ploeg';
+  seed.gantt.sourcesByDay[DAYPLANNING_DATE].PR.find(row => row.taskId === 'T-N03').resourceId = 'Werkplaats ploeg';
+  const company = await fixture(request, baseURL, seed);
+  const frame = await openBoard(page, context, baseURL, company);
+  const sourceId = 'gantt_' + DAYPLANNING_DATE + '_PR_P-26041_T-N03';
+
+  await frame.locator('[data-print-current]').click();
+  const printed = frame.frameLocator('#cwsPrintPreview').locator('[data-print-row="' + sourceId + '"]');
+  await expect(printed).toContainText('Maatcontrole');
+  await expect(printed).not.toContainText(/bestaat niet of is niet actief|Werkplaats ploeg/);
+  await frame.getByRole('button', {name: 'Annuleren', exact: true}).click();
+  await frame.locator('[data-action="backlog"]').first().click();
+  const card = stockCard(frame, sourceId);
+  await card.locator('[data-action="pick-assign"]').click();
+  const dialog = frame.getByTestId('dp-assignment-dialog');
+  await dialog.locator('[name="hours"]').fill('0,8');
+  await dialog.locator('[name="requiredPeople"]').fill('1');
+  await dialog.locator('[name="startTime"]').fill('13:00');
+  await dialog.locator('[name="endTime"]').fill('14:00');
+  await dialog.locator('[data-employee-id="JAN"]').check();
+  await expect(dialog.getByTestId('dp-assignment-preview')).toContainText('0,8');
+  await expect(dialog.getByTestId('dp-assignment-preview').locator('.dp-error-text')).toHaveCount(0);
+  await saveDialog(dialog);
+
+  const getSaved = async () => (await serverState(request, baseURL, company)).state.planningAssignments.find(a => a.sourceAssignmentId === sourceId);
+  await expect.poll(getSaved).toMatchObject({hours: 0.8, releaseStatus: 'concept', employeeIds: ['JAN'], resourceBookings: []});
+  const saved = await getSaved();
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready', 'true');
+  await frame.locator('[data-print-current]').click();
+  const row = frame.frameLocator('#cwsPrintPreview').locator('[data-print-row="' + saved.id + '"]');
+  await expect(row).toContainText('Jan');
+  await expect(row).toContainText('0,8');
+  await expect(row).not.toContainText(/bestaat niet of is niet actief|Werkplaats ploeg/);
+});
+
+test('work stock department and search narrow the picker independently of the visible board', async ({page, context, request, baseURL}) => {
+  await page.setViewportSize({width: 1680, height: 1100});
+  const seed = dayPlanningB0();
+  seed.planningAssignments.push({
+    id: 'ENG-PREP', projectId: 'P-26042', departmentId: 'ENG', title: 'Tekeningen voorbereiden',
+    date: DAYPLANNING_DATE, hours: 2, requiredPeople: 1, startTime: '', endTime: '',
+    source: 'manual', hoursSource: 'manual-assignment', dayPlanningVersion: 1, employeeIds: [], resourceBookings: [], releaseStatus: 'concept',
+  });
+  const company = await fixture(request, baseURL, seed);
+  const frame = await openBoard(page, context, baseURL, company);
+  await frame.locator('[data-action="backlog"]').first().click();
+  const palette = frame.locator('.dp-palette');
+  const filter = palette.getByRole('combobox', {name: 'Afdeling', exact: true});
+  const search = palette.locator('[data-dp="paletteQuery"]');
+  const preparation = palette.locator('.dp-pickcard').filter({hasText: 'Tekeningen voorbereiden'});
+  const welding = palette.locator('.dp-pickcard').filter({hasText: 'Lassen liggers'}).first();
+  await expect(filter).toHaveValue('PR');
+  await expect(welding).toBeVisible();
+  await expect(preparation).toHaveCount(0);
+  await filter.selectOption('ENG');
+  await expect(preparation).toBeVisible();
+  await expect(welding).toHaveCount(0);
+  await search.fill('Lassen');
+  await expect(palette.locator('.dp-pickcard')).toHaveCount(0);
+  await filter.selectOption('');
+  await expect(welding).toBeVisible();
+  await expect(preparation).toHaveCount(0);
+  await search.fill('');
+  await expect(preparation).toBeVisible();
+  await expect(frame.getByTestId('dp-metric-required')).toHaveText('15');
+});
+
+test('splitting a stock package conserves demand and preserves its first crew and Gantt activity after reload', async ({page, context, request, baseURL}) => {
+  await page.setViewportSize({width: 1680, height: 1100});
+  const company = await fixture(request, baseURL);
+  const frame = await openBoard(page, context, baseURL, company);
+  await frame.locator('[data-action="backlog"]').first().click();
+  const card = stockCard(frame, 'N02');
+  await card.locator('[data-action="split-work"]').click();
+  const split = frame.getByTestId('dp-split-dialog');
+  await split.locator('[name="partHours"]').fill('0,8');
+  await saveDialog(split);
+
+  const getParts = async () => (await serverState(request, baseURL, company)).state.planningAssignments.filter(a => a.ganttTaskId === 'T-N02');
+  await expect.poll(async () => (await getParts()).map(a => a.hours).sort((a,b) => a-b)).toEqual([0.8, 5.2]);
+  const parts = await getParts();
+  expect(parts.find(a => a.id === 'N02')).toMatchObject({hours: 5.2, employeeIds: ['JAN'], resourceBookings: [{resourceId: 'LB1', quantity: 1}]});
+  const part = parts.find(a => a.id !== 'N02');
+  expect(part).toMatchObject({hours: 0.8, projectId: 'P-26041', departmentId: 'PR', employeeIds: []});
+  await frame.locator('button[data-lens="people"]').click();
+  const partCard = stockCard(frame, part.id);
+  for (const [employeeId, expected] of [['JAN', ['JAN']], ['PIET', ['JAN','PIET']]]) {
+    const target = frame.locator('.dp-resource-row[data-resource-id="' + employeeId + '"] .dp-track');
+    await dropStockAt(page, partCard, target, 14.25);
+    await expect.poll(async () => (await getParts()).find(a => a.id === part.id)?.employeeIds).toEqual(expected);
+  }
+  expect((await getParts()).find(a => a.id === part.id)).toMatchObject({hours: 0.8, startTime: '14:15'});
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready', 'true');
+  await expect(frame.getByTestId('dp-metric-required')).toHaveText('15');
+});
+
+test('repeated stock drops add employees to one work package and keep its time, equipment and hours', async ({page, context, request, baseURL}) => {
+  await page.setViewportSize({width: 1680, height: 1100});
+  const company = await fixture(request, baseURL);
+  const frame = await openBoard(page, context, baseURL, company);
+  await frame.locator('button[data-lens="people"]').click();
+  await frame.locator('[data-action="backlog"]').first().click();
+  const card = stockCard(frame, 'N02');
+  const getSaved = async () => (await serverState(request, baseURL, company)).state.planningAssignments.filter(a => a.ganttTaskId === 'T-N02');
+  for (const [employeeId, expected] of [['PIET', ['JAN','PIET']], ['LISA', ['JAN','LISA','PIET']], ['LISA', ['JAN','LISA','PIET']]]) {
+    const target = frame.locator('.dp-resource-row[data-resource-id="' + employeeId + '"] .dp-track');
+    await expect(card).toBeVisible();
+    await dropStockAt(page, card, target, 10.5);
+    await expect.poll(async () => (await getSaved()).map(a => a.employeeIds.slice().sort())).toEqual([expected]);
+    await expect(frame.getByTestId('dp-assignment-dialog')).toHaveCount(0);
+  }
+  await dropStockAt(page, card, frame.locator('.dp-resource-row[data-resource-id="AHMED"] .dp-track'), 14);
+  const split = frame.getByTestId('dp-split-dialog');
+  await expect(split.locator('[name="startTime"]')).toHaveValue('14:00');
+  await split.getByRole('button', {name: 'Annuleren'}).click();
+  expect((await getSaved())[0]).toMatchObject({id: 'N02', hours: 6, startTime: '09:00', endTime: '12:00', resourceBookings: [{resourceId: 'LB1', quantity: 1}]});
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready', 'true');
+  await frame.locator('button[data-lens="people"]').click();
+  for (const id of ['JAN','LISA','PIET']) await expect(frame.locator('.dp-resource-row[data-resource-id="' + id + '"] .dp-block[data-assignment-id="N02"]')).toHaveCount(1);
+  await expect(frame.getByTestId('dp-metric-required')).toHaveText('15');
+});
+
+test('a planner can keep a fractional draft after an actual booking conflict without changing the existing booking', async ({page, context, request, baseURL}) => {
+  await page.setViewportSize({width: 1680, height: 1100});
+  const company = await fixture(request, baseURL);
+  const frame = await openBoard(page, context, baseURL, company);
+  await frame.locator('.dp-toolbar [data-action="add-assignment"]').click();
+  const dialog = frame.getByTestId('dp-assignment-dialog');
+  await dialog.locator('[name="projectId"]').selectOption('P-26041');
+  await dialog.locator('[name="title"]').fill('Extra maatcontrole');
+  await dialog.locator('[name="hours"]').fill('2.35');
+  await dialog.locator('[name="startTime"]').fill('08:00');
+  await dialog.locator('[name="endTime"]').fill('09:00');
+  await dialog.locator('[data-employee-id="JAN"]').check();
+  await dialog.getByTestId('dp-save').click();
+  await expect(dialog.getByTestId('dp-dialog-errors')).toContainText('Jan');
+  await dialog.getByTestId('dp-save-unassigned').click();
+  await expect(dialog).toHaveCount(0);
+  const rows = async () => (await serverState(request, baseURL, company)).state.planningAssignments;
+  await expect.poll(async () => (await rows()).find(row => row.title === 'Extra maatcontrole')).toMatchObject({
+    hours: 2.35, requiredPeople: 1, startTime: '08:00', endTime: '09:00', employeeIds: [], releaseStatus: 'concept',
+  });
+  expect((await rows()).find(row => row.id === 'N01')).toMatchObject({employeeIds: ['JAN','PIET'], startTime:'07:00', endTime:'09:00'});
+});
+
+test('CSV follows the intersection of checked work packages and the current board filters', async ({page, context, request, baseURL}) => {
+  await page.setViewportSize({width: 1680, height: 1100});
+  const company = await fixture(request, baseURL);
+  const frame = await openBoard(page, context, baseURL, company);
+  async function exportedRows() {
+    const download = page.waitForEvent('download');
+    await frame.locator('[data-action="export-csv"]').click();
+    const file = await download;
+    const csv = await readFile(await file.path(), 'utf8');
+    return csv.trimEnd().split('\r\n').slice(1);
+  }
+  await frame.locator('.dp-block[data-assignment-id="N02"]').last().locator('[data-select-id]').check();
+  await frame.locator('.dp-block[data-assignment-id="N03"]').last().locator('[data-select-id]').check();
+  const selected = await exportedRows();
+  expect(selected).toHaveLength(2);
+  expect(selected.join(' ')).toContain('Lassen liggers');
+  expect(selected.join(' ')).toContain('Maatcontrole');
+  await frame.getByTestId('dp-search').fill('Maatcontrole');
+  const overlap = await exportedRows();
+  expect(overlap).toHaveLength(1);
+  expect(overlap[0]).toContain('Maatcontrole');
+  await frame.getByTestId('dp-search').fill('Nabewerken');
+  expect(await exportedRows()).toEqual([]);
+  await frame.locator('[data-action="clear-selection"]').click();
+  const visible = await exportedRows();
+  expect(visible).toHaveLength(1);
+  expect(visible[0]).toContain('Nabewerken B2');
+});
+
+test('choosing loose work after a Gantt activity creates a distinct booking and leaves existing work intact', async ({page,context,request,baseURL}) => {
+  const seed = dayPlanningB0();
+  seed.planningAssignments = seed.planningAssignments.filter(row => row.id !== 'N03');
+  seed.planningAssignments.push({id:'loose-seed', projectId:'P-26041', departmentId:'PR', title:'Losse werkbon koker', ganttTaskId:'', date:DAYPLANNING_DATE, hours:0.8, employeeIds:[]});
+  const company = await fixture(request, baseURL, seed);
+  const frame = await openBoard(page, context, baseURL, company);
+  await frame.locator('.dp-toolbar [data-action="add-assignment"]').click();
+  const dialog = frame.getByTestId('dp-assignment-dialog'), activity = dialog.locator('[name="ganttTaskId"]');
+  await dialog.locator('[name="projectId"]').selectOption('P-26041');
+  await expect(activity.locator('option[value=""]')).toHaveText(['Los werkpakket']);
+  await activity.selectOption('T-N02'); // This existing package must keep its own identity.
+  await activity.selectOption('T-N03'); // This day is still a generated Gantt source.
+  await activity.selectOption('');
+  await expect(dialog.locator('[name="title"]')).toHaveValue('');
+  await dialog.locator('[name="title"]').fill('Nieuwe onafhankelijke werkbon');
+  await dialog.locator('[name="departmentId"]').selectOption('PR');
+  await dialog.locator('[name="hours"]').fill('0,35');
+  await saveDialog(dialog);
+  const {state} = await serverState(request,baseURL,company);
+  const fresh = state.planningAssignments.find(row => row.title === 'Nieuwe onafhankelijke werkbon');
+  expect(fresh).toMatchObject({ganttTaskId:'',projectId:'P-26041',hours:0.35});
+  expect(fresh.id).not.toBe('loose-seed');
+  expect(fresh.sourceAssignmentId).toBeFalsy();
+  expect(state.planningAssignments.find(row => row.id==='loose-seed')).toMatchObject({title:'Losse werkbon koker',hours:0.8});
+  expect(state.planningAssignments.find(row => row.id==='N02')).toMatchObject({title:'Lassen liggers',hours:6});
+  expect(state.planningAssignments.some(row=>row.ganttTaskId==='T-N03')).toBe(false);
+});
+
+test('each picker retains its own search and the table can split work from its row menu', async ({page,context,request,baseURL}) => {
+  await page.setViewportSize({width:1550,height:1000});
+  const company=await fixture(request,baseURL), frame=await openBoard(page,context,baseURL,company);
+  const tools=frame.locator('.dp-groupbar'), search=frame.locator('[data-dp="paletteQuery"]');
+  await tools.locator('[data-action="backlog"]').click();
+  await search.fill('Lassen');
+  await tools.locator('[data-action="people-picker"]').click();
+  await expect(search).toHaveValue('');
+  await search.fill('Jan');
+  await expect(frame.locator('.dp-palette-list')).toContainText('Jan');
+  await tools.locator('[data-action="resources-picker"]').click();
+  await expect(search).toHaveValue('');
+  await tools.locator('[data-action="backlog"]').click();
+  await expect(search).toHaveValue('Lassen');
+  await frame.locator('.dp-toolbar [data-action="toggle-layout"]').click();
+  const row=frame.locator('tr[data-assignment-id="N02"]');
+  await row.locator('[data-action="edit-assignment"]').click();
+  const editor=frame.getByTestId('dp-assignment-dialog');
+  await expect(editor.locator('[name="projectId"]')).toBeDisabled();
+  await expect(editor.locator('[name="ganttTaskId"]')).toBeDisabled();
+  await editor.getByRole('button',{name:'Sluiten',exact:true}).click();
+  await row.locator('[data-action="block-menu"]').click();
+  await frame.getByRole('menuitem',{name:'Splitsen'}).click();
+  const split=frame.getByTestId('dp-split-dialog');
+  await split.locator('[name="partHours"]').fill('1,25');
+  await saveDialog(split);
+  const {state}=await serverState(request,baseURL,company);
+  expect(state.planningAssignments.filter(r=>r.ganttTaskId==='T-N02').map(r=>r.hours).sort((a,b)=>a-b)).toEqual([1.25,4.75]);
+  await expect(search).toHaveValue('Lassen');
 });

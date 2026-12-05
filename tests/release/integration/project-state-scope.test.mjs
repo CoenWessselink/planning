@@ -393,3 +393,22 @@ test('real browser normalization does not turn a task edit into protected compan
     assert.deepEqual(result.settings, source.settings);
   }
 });
+
+test('a project planner can divide an authorized Gantt source while its authoritative identity remains fixed', () => {
+  const current = fixture(), identity = user('planner', 'departments'), view = projectStateView(current, identity);
+  const M = globalThis.CWS_DayPlanningModel;
+  const source = M.list(view).find(row => row.source === 'gantt' && row.ganttTaskId === 'T1');
+  const changes = M.splitWork(view, source, { id: 'part', hours: 0.8 });
+  const next = copy(view);
+  assert.ok(M.applyToDraft(next, changes).ok);
+  const saved = authorizeProjectState(current, next, identity);
+  const first = saved.planningAssignments.find(row => row.sourceAssignmentId === source.id);
+  assert.equal(first.hours, 19.2);
+  assert.equal(first.sourceHours, 20);
+  assert.equal(saved.planningAssignments.find(row => row.id === 'part').hours, 0.8);
+  for (const changed of [{ sourceHours: 10 }, { sourceAssignmentId: 'made-up' }, { sourceTaskId: 'T2' }, { ganttTaskId: 'T3' }]) {
+    const bad = copy(next);
+    Object.assign(bad.planningAssignments.find(row => row.sourceAssignmentId), changed);
+    assert.throws(() => authorizeProjectState(current, bad, identity));
+  }
+});
