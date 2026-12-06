@@ -42,3 +42,11 @@ Screenshots:
 - `docs/evidence/starter-demo-de-mobile.png`
 
 De browserproeven gebruiken uitsluitend lokale testaccounts met `example.test`-adressen en de bestaande lokale authenticatiefixture. Er zijn geen externe e-mails of productiebedrijven aangemaakt. Deze controles bewijzen de gewijzigde lokale workflow; ze bewijzen geen productiepublicatie, echte mailbezorging of de live CWS-accountprovider. De releaseverantwoordelijke moet de definitieve commit en productieversie afzonderlijk vastleggen.
+
+## Aanvullende volledige releasecontrole
+
+De bestaande `build:release`-procedure is vervolgens volledig uitgevoerd op de eerste reviewcommit. De 846 unit-, integratie-, static- en runtimeproeven slaagden. Van de 522 browserproeven slaagden er 520. De twee resterende controles legden een verouderde lege testfixture en een echte fout bij een Projecten-only pakket bloot.
+
+De basisdemo is daarom gecanonicaliseerd: afdelingen bevatten expliciet `code: ''` en de Gantt-taken/mijlpaal bevatten `hoursSource: 'manual'`. Deze velden werden anders tijdens gewoon openen door de bestaande clientnormalisatie toegevoegd, waardoor een gewone project-save als verboden wijziging van beschermde gegevens werd gezien. De moduleguard blijft ongewijzigd. De bestaande isolatieproef kiest nu expliciet een lege omgeving; de beperkte-moduleproef behoudt de standaarddemo.
+
+De gerichte hercontrole slaagt: 33 integratietests en 8 browserproeven, inclusief beide eerder mislukte proeven. Een extra regressie doorloopt de echte clientnormalisatie en project-save in NL/EN/DE en bevestigt dat echte wijzigingen van beschermde gegevens geweigerd blijven. De volledige releasegate moet op de definitieve correctiecommit opnieuw slagen voordat Planning gepubliceerd wordt.

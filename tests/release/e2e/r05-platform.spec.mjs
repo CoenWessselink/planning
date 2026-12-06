@@ -33,7 +33,7 @@ async function openPortal(page, tab = 'bedrijven') {
   await expect(page.locator('#portalMain .loading-panel')).toHaveCount(0);
 }
 
-async function signup(page, name, displayName, { another = false } = {}) {
+async function signup(page, name, displayName, { another = false, starterDemo = true } = {}) {
   await page.goto(another ? '/beheer/?start=1&tab=bedrijven' : '/beheer/?start=1', { waitUntil: 'domcontentloaded' });
   // A returning owner must deliberately choose to create another company.
   const createAnother = page.getByRole('button', { name: 'Nieuw bedrijf aanmaken', exact: true });
@@ -42,6 +42,7 @@ async function signup(page, name, displayName, { another = false } = {}) {
   await expect(page.locator('#dialogTitle')).toHaveText('Je bedrijfsomgeving aanmaken');
   await page.locator('#field-name').fill(name);
   await page.locator('#field-displayName').fill(displayName);
+  await page.locator('#field-starterDemo').selectOption(starterDemo ? '1' : '0');
   await page.locator('#dialogSubmit').click();
   await expect(page.locator('#dialogBody')).toContainText('Je geverifieerde account wordt beheerder');
   await page.locator('#dialogSubmit').click();
@@ -124,7 +125,7 @@ test('R05 self-service company, platform activation and saved project remain iso
   const owner = await browser.newContext({ baseURL, extraHTTPHeaders: { 'X-CWS-Local-User-Email': email } });
   try {
     const planning = await owner.newPage();
-    const a = await signup(planning, `${tag} Werkplaats`, 'Test eigenaar');
+    const a = await signup(planning, `${tag} Werkplaats`, 'Test eigenaar', { starterDemo: false });
     const unavailable = await owner.request.get('/api/state', { headers: { 'X-CWS-Company': a.id } });
     expect(unavailable.status()).toBe(403);
     expect((await unavailable.json()).code).toBe('COMPANY_NOT_ACTIVE');
@@ -138,7 +139,7 @@ test('R05 self-service company, platform activation and saved project remain iso
     const original = await readState(owner, a.id);
 
     const otherTab = await owner.newPage();
-    const b = await signup(otherTab, `${tag} Montage`, 'Test eigenaar', { another: true });
+    const b = await signup(otherTab, `${tag} Montage`, 'Test eigenaar', { another: true, starterDemo: false });
     await expect(planning.locator('body')).toHaveAttribute('data-company-blocked', 'true');
     await expect(planning.getByRole('alertdialog')).toContainText('Controleer je bedrijfsomgeving');
     await expect(planning.locator('#appFrame')).toBeHidden();

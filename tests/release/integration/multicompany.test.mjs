@@ -326,6 +326,38 @@ test('a project-only package saves real browser normalization while preserving p
   assert.equal((await readActiveState(scopedDatabase(db,A))).activeVersion,3);
 });
 
+test('starter demos survive real project-only browser normalization without granting protected writes',async t=>{
+  for(const locale of ['nl','en','de']){
+    const db=createMigratedDb();t.after(()=>db.close());
+    await provisionCompany(db,{id:A,name:'Bedrijf A',ownerEmail:OWNER_A,status:'active',starterDemo:true,starterLanguage:locale});
+    await db.prepare('UPDATE cws_companies SET module_ids_json=? WHERE id=?').bind(JSON.stringify(['projecten']),A).run();
+    const initial=(await readActiveState(scopedDatabase(db,A))).state;
+    const raw=structuredClone(initial);raw.projects.order.push('P-STARTER-SAVE');raw.projects.byId['P-STARTER-SAVE']={id:'P-STARTER-SAVE',nr:'P-STARTER-SAVE',name:'Eigen project naast de basisdemo',status:'In te plannen',deptHours:{},needHours:0};
+    const normalized=normalizedBrowserState(raw);
+    assert.deepEqual(normalized.departments,initial.departments,locale+': starter departments are already canonical');
+    assert.deepEqual(normalized.resources,initial.resources,locale+': resource normalization does not change the seed');
+    const saved=await stateApi.onRequestPut(ctx(db,'/api/state',{method:'PUT',body:{state:normalized,baseVersion:1}}));
+    assert.equal(saved.status,200,locale+': '+await saved.clone().text());
+    const persisted=(await readActiveState(scopedDatabase(db,A))).state;
+    assert.equal(persisted.projects.byId['P-STARTER-SAVE'].name,'Eigen project naast de basisdemo');
+    assert.equal(persisted.projects.byId['CWS-DEMO-P1'].name,initial.projects.byId['CWS-DEMO-P1'].name);
+    for(const key of ['departments','resources','settings','ganttV2','roles','gantt','transport'])assert.deepEqual(persisted[key],initial[key],locale+': protected '+key+' is retained from D1');
+    const edits=[
+      ['departments',value=>{value.departments.byId['CWS-DEMO-D1'].code='FORBIDDEN';}],
+      ['settings',value=>{value.settings.tables.employees[0].name='Verboden medewerkerwijziging';}],
+      ['resources',value=>{value.resources.byId['CWS-DEMO-M1'].quantity=99;}],
+      ['ganttV2',value=>{value.ganttV2.byProject['CWS-DEMO-P1'].rows[0].name='Verboden fasewijziging';}]
+    ];
+    for(const [section,change]of edits){
+      const attempt=normalizedBrowserState(persisted);change(attempt);
+      const response=await stateApi.onRequestPut(ctx(db,'/api/state',{method:'PUT',body:{state:attempt,baseVersion:2}}));
+      assert.equal(response.status,403,locale+': '+section);const rejected=await jsonBody(response);
+      assert.equal(rejected.code,'MODULE_WRITE_FORBIDDEN');assert.equal(rejected.details.section,section);
+    }
+    assert.equal((await readActiveState(scopedDatabase(db,A))).activeVersion,2);
+  }
+});
+
 test('a stale restricted-package project edit receives a recoverable conflict before module authorization',async t=>{
   const db=await fixture(t),scoped=scopedDatabase(db,A);
   await db.prepare('UPDATE cws_companies SET module_ids_json=? WHERE id=?').bind(JSON.stringify(['projecten']),A).run();

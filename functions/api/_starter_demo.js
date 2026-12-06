@@ -31,7 +31,10 @@ export function createStarterDemo({locale='nl',now=new Date()}={}) {
   const lang=language(locale),text=labels[lang],anchor=currentMonday(now),state=JSON.parse(DEFAULT_STATE_JSON);
   const metadata={version:1,language:lang,createdAt:now.toISOString(),anchor:iso(anchor),fictitious:true};
   const mark={isDemo:true,demoVersion:1},projectId='CWS-DEMO-P1',durations=[2,3,2],hours=[16,24,16];
-  const departments=text.departments.map((name,i)=>({id:`CWS-DEMO-D${i+1}`,name,active:true,color:['#2563eb','#0f947e','#e58a18'][i],...mark}));
+  // Match syncDepartments' canonical master shape. A missing code would become
+  // code:'' in the browser and look like a protected Settings edit when a
+  // company with only Projecten saves an unrelated project.
+  const departments=text.departments.map((name,i)=>({id:`CWS-DEMO-D${i+1}`,name,code:'',active:true,color:['#2563eb','#0f947e','#e58a18'][i],...mark}));
   const calendar={daily:8,ma:8,di:8,wo:8,do:8,vr:8,za:0,zo:0};
   const employees=departments.map((d,i)=>({id:`CWS-DEMO-E${i+1}`,name:`${text.employee} ${i+1}`,email:'',departmentId:d.id,dept:d.id,type:'employee',active:true,planningMode:'unique',...calendar,...mark}));
   const equipment=[{id:'CWS-DEMO-M1',name:text.machine,type:'machine',dept:departments[1].id},{id:'CWS-DEMO-V1',name:text.vehicle,type:'vehicle',dept:departments[2].id}].map(r=>({...r,active:true,planningMode:'unique',quantity:1,unit:'stuks',...calendar,...mark}));
@@ -48,10 +51,10 @@ export function createStarterDemo({locale='nl',now=new Date()}={}) {
   departments.forEach((department,i)=>{
     const phase=`CWS-DEMO-F${i+1}`,task=`CWS-DEMO-T${i+1}`;
     rows.push({id:phase,type:'summary',name:department.name,level:0,department:department.id,...mark});
-    rows.push({id:task,type:'task',name:text.tasks[i],parent:phase,parentId:phase,level:1,indent:1,department:department.id,resourceId:employees[i].id,hoursMode:'manual',manualHours:hours[i],hours:hours[i],duration:durations[i],predecessor:previous?previous+'FS':'',progress:0,...mark});
+    rows.push({id:task,type:'task',name:text.tasks[i],parent:phase,parentId:phase,level:1,indent:1,department:department.id,resourceId:employees[i].id,hoursMode:'manual',hoursSource:'manual',manualHours:hours[i],hours:hours[i],duration:durations[i],predecessor:previous?previous+'FS':'',progress:0,...mark});
     sched[task]={start:workday(anchor,offset),end:workday(anchor,offset+durations[i]-1),workdays:durations[i],explicitRange:true};offset+=durations[i];previous=task;
   });
-  rows.push({id:'CWS-DEMO-MILESTONE',type:'task',milestone:true,name:text.milestone,level:0,department:departments[2].id,hoursMode:'manual',manualHours:0,hours:0,duration:0,predecessor:previous+'FS',...mark});
+  rows.push({id:'CWS-DEMO-MILESTONE',type:'task',milestone:true,name:text.milestone,level:0,department:departments[2].id,hoursMode:'manual',hoursSource:'manual',manualHours:0,hours:0,duration:0,predecessor:previous+'FS',...mark});
   sched['CWS-DEMO-MILESTONE']={start:workday(anchor,offset),end:workday(anchor,offset),workdays:0,explicitRange:true};
   state.ganttV2.byProject[projectId]={rows,sched,revisions:[]};state.ganttV2.ui.projectId=projectId;
   // No email addresses, invitations, reminders, billing records or external
