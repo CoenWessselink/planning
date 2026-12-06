@@ -1,5 +1,16 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Startgegevens": {"en": "Starting data", "de": "Startdaten"},
+  "Basisdemo met voorbeeldproject": {"en": "Starter demo with an example project", "de": "Basisdemo mit Beispielprojekt"},
+  "Lege bedrijfsomgeving": {"en": "Empty company workspace", "de": "Leere Unternehmensumgebung"},
+  "Taal basisdemo": {"en": "Starter demo language", "de": "Sprache der Basisdemo"},
+  "De basisdemo bevat één voorbeeldproject met fasen, taken, afdelingen, medewerkers en middelen. Voorbeelden zijn herkenbaar en kunnen worden aangepast of verwijderd.": {"en": "The starter demo includes one example project with phases, tasks, departments, employees and resources. Examples are labelled and can be edited or deleted.", "de": "Die Basisdemo enthält ein Beispielprojekt mit Phasen, Aufgaben, Abteilungen, Mitarbeitern und Ressourcen. Beispiele sind gekennzeichnet und können bearbeitet oder gelöscht werden."},
+  "Actief · handmatig verleende toegang": {"en": "Active · manually granted access", "de": "Aktiv · manuell gewährter Zugang"},
+  "Actief geeft na acceptatie direct toegang. Dit registreert geen betaling. Een proefperiode met einddatum stel je in via Toegang en pakket beheren.": {"en": "Active grants access as soon as the invitation is accepted. No payment is recorded. Set a trial period with an end date under Manage access and plan.", "de": "Aktiv gewährt nach Annahme der Einladung sofort Zugang. Es wird keine Zahlung erfasst. Eine Testphase mit Enddatum legen Sie unter Zugang und Paket verwalten fest."},
+  "Er wordt één nieuwe bedrijfsomgeving gemaakt.": {"en": "One new company workspace will be created.", "de": "Eine neue Unternehmensumgebung wird angelegt."},
+  "De gekozen toegang wordt toegepast zodra de eerste beheerder de uitnodiging accepteert.": {"en": "The selected access applies when the first administrator accepts the invitation.", "de": "Der gewählte Zugang gilt, sobald der erste Administrator die Einladung annimmt."},
+  "Basisdemo staat klaar": {"en": "Starter demo is ready", "de": "Basisdemo ist bereit"},
+  "Je kunt direct het voorbeeldproject bekijken en oefenen zodra je toegang actief is.": {"en": "You can view the example project and practise as soon as your access is active.", "de": "Sobald Ihr Zugang aktiv ist, können Sie das Beispielprojekt ansehen und ausprobieren."},
   "Deze eerdere factuur is niet ingepland voor e-mail. Download de PDF.": {"en": "This earlier invoice was not scheduled for email. Download the PDF.", "de": "Diese frühere Rechnung wurde nicht für den E-Mail-Versand vorgemerkt. Laden Sie die PDF herunter."},
   "De betaalmodus van deze factuur is niet actief.": {"en": "The payment mode of this invoice is not active.", "de": "Der Zahlungsmodus dieser Rechnung ist nicht aktiv."},
   "Deze mail is al aangeboden of de verzendstatus moet eerst worden gecontroleerd.": {"en": "This email was already submitted or its sending status must be reviewed first.", "de": "Diese E-Mail wurde bereits übergeben oder ihr Versandstatus muss zuerst geprüft werden."},

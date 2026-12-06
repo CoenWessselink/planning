@@ -3,6 +3,7 @@ import { cleanString, normalizeEmail } from './_validation.js';
 import { language } from './_navigation.js';
 import { readUserProjectGrants } from './_project_members.js';
 import { effectiveCompanyModules } from './_module_scope.js';
+import { createStarterDemo } from './_starter_demo.js';
 
 export const COMPANY_COOKIE = 'cws_company';
 export const COMPANY_ROLES = ['admin','planner','viewer','afdelingsplanner'];
@@ -36,9 +37,11 @@ export function companyView(row) {
   if (!row) return null;
   if(row.access_scope==='projects')return {id:row.id,slug:row.slug,name:row.name,status:row.status,accessScope:'projects',moduleIds:effectiveCompanyModules(row)};
   const settings=parseJson(row.settings_json);
+  const starterDemo=settings?._starterDemo||null;
   if(settings&&typeof settings==='object')delete settings._welcomeEmail;
+  if(settings&&typeof settings==='object')delete settings._starterDemo;
   return { id:row.id, slug:row.slug, name:row.name, status:row.status, contactEmail:row.contact_email,
-    settings, planKey:row.plan_key, seatLimit:row.seat_limit == null ? null : Number(row.seat_limit),
+    settings, starterDemo, planKey:row.plan_key, seatLimit:row.seat_limit == null ? null : Number(row.seat_limit),
     accessScope:row.access_scope||'company',moduleIds:effectiveCompanyModules(row), fileQuotaBytes:Number(row.file_quota_bytes), billingStatus:row.billing_status, accessUntil:row.billing_access_until, trial:trialView(row), createdAt:row.created_at, updatedAt:row.updated_at };
 }
 export function memberView(row) {
@@ -166,13 +169,15 @@ export function memberError(error) {
   if (/CWS_SEAT_LIMIT/i.test(text)) return httpError('Het maximum aantal actieve gebruikers is bereikt.',409,'SEAT_LIMIT_REACHED');
   return error;
 }
-export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactEmail,status='pending',maxAdminCompanies=null,welcomeLanguage=null}={}) {
+export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactEmail,status='pending',maxAdminCompanies=null,welcomeLanguage=null,starterDemo=false,starterLanguage='nl'}={}) {
   const companyId=id ? cleanString(id,{max:80,field:'Bedrijfs-ID',allowEmpty:false,pattern:/^[a-zA-Z0-9_-]+$/}) : `co_${crypto.randomUUID().replace(/-/g,'')}`;
   const companyName=cleanString(name,{max:140,field:'Bedrijfsnaam',allowEmpty:false});
   const email=normalizeEmail(ownerEmail);
   const displayName=cleanString(ownerName||email.split('@')[0],{max:100,field:'Naam',allowEmpty:false});
   const contact=contactEmail ? normalizeEmail(contactEmail) : email;
-  const settings=welcomeLanguage===null?{}:{_welcomeEmail:{version:1,status:'pending',language:language(welcomeLanguage),recipient:email}};
+  if(typeof starterDemo!=='boolean')throw httpError('Kies geldige startgegevens.',400,'STARTER_DEMO_INVALID');
+  const demo=starterDemo?createStarterDemo({locale:starterLanguage}):null;
+  const settings={...(welcomeLanguage===null?{}:{_welcomeEmail:{version:1,status:'pending',language:language(welcomeLanguage),recipient:email}}),...(demo?{_starterDemo:demo.metadata}:{})};
   if (!COMPANY_STATUSES.includes(status)) throw httpError('Ongeldige bedrijfsstatus.',400,'COMPANY_STATUS_INVALID');
   if(maxAdminCompanies!==null&&(!Number.isSafeInteger(maxAdminCompanies)||maxAdminCompanies<1))throw new TypeError('maxAdminCompanies moet een positief geheel getal zijn.');
   const existing=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first();
@@ -194,7 +199,7 @@ export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactE
         (SELECT COUNT(*) FROM cws_memberships WHERE lower(email)=lower(?) AND role='admin')<?`)
         .bind(companyId,slug,companyName,status,contact,JSON.stringify(settings),maxAdminCompanies,email,maxAdminCompanies),
       db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) SELECT ?,?,?,'admin',1 WHERE changes()=1").bind(companyId,email,displayName),
-      db.prepare('INSERT INTO app_state(tenant_id,state_key,state_json,version,updated_by) SELECT ?,?,?,?,? WHERE changes()=1').bind(companyId,'main',DEFAULT_STATE_JSON,1,email)
+      db.prepare('INSERT INTO app_state(tenant_id,state_key,state_json,version,updated_by) SELECT ?,?,?,?,? WHERE changes()=1').bind(companyId,'main',demo?JSON.stringify(demo.state):DEFAULT_STATE_JSON,1,email)
     ]);
     if(!Number(results[0]?.meta?.changes??results[0]?.changes))throw httpError('Neem contact op om meer bedrijfsomgevingen toe te voegen.',429,'COMPANY_LIMIT_REACHED');
   } catch(error) {

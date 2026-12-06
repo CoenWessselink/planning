@@ -29,7 +29,7 @@ export async function onRequestPost(context) {
       if(retry&&retry.name!==String(body.name||'').trim())throw httpError('Deze aanvraag is al voor een andere bedrijfsnaam gebruikt.',409,'COMPANY_REQUEST_CONFLICT');
       const count=await db.prepare("SELECT COUNT(*) AS n FROM cws_memberships WHERE lower(email)=lower(?) AND role='admin'").bind(identity.email).first();
       if(!isPlatformAdmin&&!retry&&Number(count?.n||0)>=5)throw httpError('Neem contact op om meer bedrijfsomgevingen toe te voegen.',429,'COMPANY_LIMIT_REACHED');
-      const company=await provisionCompany(db,{...(requestId?{id:'co_'+requestId.replace(/-/g,'')}:{}),name:body.name,ownerEmail:identity.email,ownerName:body.displayName,contactEmail:body.contactEmail,status:'pending',maxAdminCompanies:isPlatformAdmin?null:5,welcomeLanguage:language(body.language,requestLanguage(context.request))});
+      const company=await provisionCompany(db,{...(requestId?{id:'co_'+requestId.replace(/-/g,'')}:{}),name:body.name,ownerEmail:identity.email,ownerName:body.displayName,contactEmail:body.contactEmail,status:'pending',maxAdminCompanies:isPlatformAdmin?null:5,welcomeLanguage:language(body.language,requestLanguage(context.request)),starterDemo:body.starterDemo===undefined?true:body.starterDemo,starterLanguage:language(body.language,requestLanguage(context.request))});
       const welcomeEmail=await deliverCompanyWelcome(db,context.env||{},company.id,identity.email,context.request);
       return json({ok:true,company:companyView(company),selectedCompanyId:company.id,welcomeEmail},201,{'Set-Cookie':companyCookie(company.id,context.request),'X-CWS-Company':company.id});
     }

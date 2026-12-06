@@ -157,7 +157,10 @@ test('signed signup uses the verified owner and starts with a private pending co
   assert.match(created.response.headers.get('Set-Cookie'),/HttpOnly; SameSite=Lax; Max-Age=\d+; Secure/);
   const members=f.db.sqlite.prepare('SELECT email,role,active FROM cws_memberships WHERE company_id=?').all(id);
   assert.deepEqual(members.map(row=>({...row})),[{email:customer,role:'admin',active:1}]);
-  assert.equal(f.db.sqlite.prepare('SELECT state_json FROM app_state WHERE tenant_id=?').get(id).state_json,DEFAULT_STATE_JSON);
+  const startingState=JSON.parse(f.db.sqlite.prepare('SELECT state_json FROM app_state WHERE tenant_id=?').get(id).state_json);
+  assert.equal(startingState.meta.starterDemo.version,1);
+  assert.equal(startingState.projects.order.length,1);
+  assert.equal(startingState.projects.byId[startingState.projects.order[0]].isDemo,true);
   assert.equal(f.db.sqlite.prepare('SELECT COUNT(*) AS n FROM app_users WHERE email=?').get(customer).n,0);
   const listed=await (await companiesApi.onRequestGet(await f.ctx('/api/companies',{company:id}))).json();
   assert.deepEqual(listed.companies.map(x=>x.id),[id]);
