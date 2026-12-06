@@ -157,7 +157,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     Object.entries(st.gantt?.hoursByDay||{}).forEach(([day,byDept])=>Object.entries(byDept||{}).forEach(([rawDept,h])=>{const dept=canonical(rawDept);if(Number(h)>0&&!covered.has(`${day}|${dept}`))out.push({date:day,dept,projectId:"",taskId:"",hours:Number(h),taskName:"Bronregels ontbreken",hoursSource:"Ongekoppelde bron",unlinked:true});}));
     const replaced=new Set();
     for(const a of st.planningAssignments||[]){
-      if(!a?.date||(!Number(a.hours)&&!a.sourceAssignmentId)||a.status==="geannuleerd")continue;
+      if(!a?.date||(!Number(a.hours)&&!a.sourceAssignmentId))continue;
       if(a.sourceAssignmentId){
         const sourceKey=[a.sourceDate,canonical(a.sourceDepartmentId),a.sourceProjectId,a.sourceTaskId].join("|");
         if(replaced.has(sourceKey))continue;replaced.add(sourceKey);
@@ -165,7 +165,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         let remaining=Math.max(0,Number(a.sourceHours??a.hours)||0);
         for(const row of candidates){const reduce=Math.min(row.hours,remaining);row.hours-=reduce;remaining-=reduce;if(remaining<=0)break;}
       }
-      out.push({date:String(a.date).slice(0,10),dept:canonical(a.departmentId||a.dept),projectId:String(a.projectId||""),taskId:String(a.ganttTaskId||a.id||""),taskName:a.title||"Planningregel",resourceId:(a.employeeIds||[]).join(", "),hours:Number(a.hours)||0,hoursSource:a.hoursSource||(a.sourceAssignmentId?"gantt-override":"manual-assignment"),assignmentId:a.id});
+      if(a.status!=="geannuleerd")out.push({date:String(a.date).slice(0,10),dept:canonical(a.departmentId||a.dept),projectId:String(a.projectId||""),taskId:String(a.ganttTaskId||a.id||""),taskName:a.title||"Planningregel",resourceId:(a.employeeIds||[]).join(", "),hours:Number(a.hours)||0,hoursSource:a.hoursSource||(a.sourceAssignmentId?"gantt-override":"manual-assignment"),assignmentId:a.id});
     }
     return out.filter(r=>r.hours>0);
   }

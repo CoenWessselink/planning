@@ -223,7 +223,8 @@ export function assertDayPlanningChanges(current, incoming) {
   const after = new Map((incoming.planningAssignments || []).map(row => [String(row.id), row]));
   const model = globalThis.CWS_DayPlanningModel;
   const sourcesByProject = new Map();
-  const changedAvailability = JSON.stringify([current.resources, current.resourceAvailability, current.settings?.tables?.employees, current.settings?.calendar, current.settings?.employeeWork, current.settings?.dayPlanning]) !== JSON.stringify([incoming.resources, incoming.resourceAvailability, incoming.settings?.tables?.employees, incoming.settings?.calendar, incoming.settings?.employeeWork, incoming.settings?.dayPlanning]);
+  const availabilitySources = state => [state.resources, state.resourceAvailability, state.settings?.tables?.employees, state.settings?.tables?.equipment, state.settings?.tables?.tools, state.settings?.tables?.calendar, state.settings?.calendar, state.settings?.nonWorking, state.settings?.employeeWork, state.settings?.dayPlanning];
+  const changedAvailability = JSON.stringify(availabilitySources(current)) !== JSON.stringify(availabilitySources(incoming));
   for (const [id, old] of before) {
     if (!isDayPlanningRecord(old)) continue;
     const next = after.get(id);

@@ -65,7 +65,7 @@
     };
     await persist(reason,compare ? verifyMerge : null);B()?.refresh?.();return result;
   }
-  const getAssignment=id=>M().list(state()).find(a=>String(a.id)===String(id));
+  const getAssignment=id=>M().list(state(),{includeCancelled:true}).find(a=>String(a.id)===String(id));
   function resolveAssignment(value={}){
     if(typeof value==='string')value={assignmentId:value};
     const st=state(),ctx=B()?.getState?.()||{},existing=value.assignmentId?getAssignment(value.assignmentId):value.id?getAssignment(value.id):null;
@@ -91,6 +91,8 @@
     const readonly=!!original.locked||!editable;
     const fixedSource=Boolean(getAssignment(original.id) || original.ganttTaskId);
     let unlinkedDraft;
+    const editedContext=new Set();
+    function rememberContext(name,value){editedContext.add(name);if(unlinkedDraft)unlinkedDraft[name]=clone(value);}
     const projectRows=[['',t('Kies een project')],...projects.map(p=>[p.id,[p.nr,p.name||p.id].filter(Boolean).join(' · ')])];
     const deptRows=[['',t('Kies een afdeling')],...departments().map(d=>[d.id,d.name||d.id])];
     const body=`<form class="dp-assignment-form" novalidate><div class="dp-dialog-intro">${esc(t('Plan het werk en koppel mensen, middelen en benodigdheden aan hetzelfde tijdvak.'))}</div><div class="dp-form-grid">
@@ -110,7 +112,7 @@
     <section class="dp-form-section"><h3>${esc(t('Uitvoering en vrijgave'))}</h3><div class="dp-form-grid">${field('Gewerkte mensuren',hourInput('actualHours',original.actualHours??'',readonly?'readonly':''))}${field('Resterende mensuren',hourInput('remainingHours',original.remainingHours??'',readonly?'readonly':''))}${field('Status',select('status',[['gepland',t('Gepland')],['bezig',t('In uitvoering')],['gereed',t('Gereed')],['geannuleerd',t('Geannuleerd')]],original.status||'gepland',readonly?'disabled':''))}${field('Vrijgave',select('releaseStatus',[['concept',t('Concept')],['released',t('Vrijgegeven')]],original.releaseStatus,readonly?'disabled':''))}${field('Locatie',input('location',original.location||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Opmerking',`<textarea name="notes" maxlength="10000" rows="2" ${readonly?'readonly':''}>${esc(original.notes||'')}</textarea>`)}</div></section>
     </form>`;
     const d=dialog(original.source==='manual'||st.planningAssignments?.some(a=>a.id===original.id)?'Werkpakket wijzigen':'Werkpakket plannen',body,{testid:'dp-assignment-dialog'}),form=$('form',d.el);
-    function taskOptions(){const p=form.elements.projectId.value;form.elements.ganttTaskId.innerHTML=options([['',t('Los werkpakket')],...sources.filter(s=>s.projectId===p&&s.ganttTaskId&&(!s.row?.locked||s.ganttTaskId===original.ganttTaskId)).map(s=>[s.ganttTaskId,s.title||s.name||s.id])],original.ganttTaskId);}
+    function taskOptions(){const p=form.elements.projectId.value,tasks=sources.filter(s=>s.projectId===p&&s.ganttTaskId&&(!s.row?.locked||s.ganttTaskId===original.ganttTaskId)).map(s=>[s.ganttTaskId,s.title||s.name||s.id]);if(original.projectId===p&&original.ganttTaskId&&!tasks.some(row=>row[0]===original.ganttTaskId))tasks.push([original.ganttTaskId,original.title||original.ganttTaskId]);form.elements.ganttTaskId.innerHTML=options([['',t('Los werkpakket')],...tasks],original.ganttTaskId);}
     function collect(){
       const val=name=>form.elements.namedItem(name)?.value??'',number=name=>decimal(val(name));
       const requirements=$$('[data-requirement-index]',form).map(row=>{const v=n=>$(`[name="${n}"]`,row).value;return{...(original.requirements||[]).find(r=>r.id===row.dataset.id),id:row.dataset.id||uid('requirement'),label:v('r-label').trim(),type:v('r-type'),quantity:v('r-quantity')===''?null:Number(v('r-quantity')),unit:v('r-unit').trim(),status:v('r-status'),expectedAt:v('r-expectedAt')};}).filter(r=>r.label);
@@ -126,9 +128,10 @@
       const means=all.filter(r=>r.type!=='employee'&&(!type||(r.customType||r.type)===type)&&(!resourceSearch||[r.name,r.customType,r.type,r.unit].join(' ').toLowerCase().includes(resourceSearch)));
       $('[data-picker="people"]',form).innerHTML=people.map(r=>`<label class="dp-picker-row${employeeSet.has(r.id)?' selected':''}"><input type="checkbox" data-employee-id="${esc(r.id)}" value="${esc(r.id)}" ${employeeSet.has(r.id)?'checked':''} ${readonly?'disabled':''}><span><strong>${esc(r.name||r.id)}</strong><small>${esc(deptLabel(r.dept||r.department))}${r.skills?.length?' · '+esc(Array.isArray(r.skills)?r.skills.join(', '):r.skills):''}</small></span><span class="dp-resource-note">${esc(r.active===false?t('Inactief'):t('Beschikbaarheid wordt gecontroleerd'))}</span></label>`).join('')||`<p class="dp-empty">${esc(t('Geen medewerkers gevonden. Voeg medewerkers toe via Instellingen.'))}</p>`;
       $('[data-picker="resources"]',form).innerHTML=means.map(r=>`<div class="dp-picker-row${bookingMap.has(r.id)?' selected':''}"><label><input type="checkbox" data-resource-id="${esc(r.id)}" value="${esc(r.id)}" ${bookingMap.has(r.id)?'checked':''} ${readonly?'disabled':''}><span><strong>${esc(r.name||r.id)}</strong><small>${esc(typeLabel(r))} · ${esc(r.active===false?t('Inactief'):modeLabel(r.planningMode))}</small></span></label><div class="dp-picker-quantity">${['pool','consumable'].includes(r.planningMode)?`<label>${esc(t('Aantal'))}<input type="number" min="0.01" step="any" name="resourceQty:${esc(r.id)}" value="${esc(bookingMap.get(r.id)||1)}" aria-label="${esc(t('Aantal')+' '+(r.name||r.id))}" ${readonly?'readonly':''}></label><span>${esc(r.unit||t('stuks'))} / ${fmt(r.quantity)}</span>`:''}</div></div>`).join('')||`<p class="dp-empty">${esc(t('Geen middelen gevonden. Voeg een eigen middel toe.'))}</p>`;
-      $$('[data-employee-id]',form).forEach(n=>n.onchange=()=>{n.checked?employeeSet.add(n.value):employeeSet.delete(n.value);n.closest('.dp-picker-row').classList.toggle('selected',n.checked);preview();});
-      $$('[data-resource-id]',form).forEach(n=>n.onchange=()=>{const q=form.elements.namedItem('resourceQty:'+n.value)?.value||1;n.checked?bookingMap.set(n.value,Number(q)):bookingMap.delete(n.value);n.closest('.dp-picker-row').classList.toggle('selected',n.checked);preview();});
-      $$('[name^="resourceQty:"]',form).forEach(n=>n.onchange=()=>{const id=n.name.slice(12);if(bookingMap.has(id))bookingMap.set(id,Number(n.value));preview();});
+      const rememberBookings=()=>rememberContext('resourceBookings',[...bookingMap].map(([resourceId,quantity])=>({resourceId,quantity})));
+      $$('[data-employee-id]',form).forEach(n=>n.onchange=()=>{n.checked?employeeSet.add(n.value):employeeSet.delete(n.value);rememberContext('employeeIds',[...employeeSet]);n.closest('.dp-picker-row').classList.toggle('selected',n.checked);preview();});
+      $$('[data-resource-id]',form).forEach(n=>n.onchange=()=>{const q=form.elements.namedItem('resourceQty:'+n.value)?.value||1;n.checked?bookingMap.set(n.value,Number(q)):bookingMap.delete(n.value);rememberBookings();n.closest('.dp-picker-row').classList.toggle('selected',n.checked);preview();});
+      $$('[name^="resourceQty:"]',form).forEach(n=>n.onchange=()=>{const id=n.name.slice(12);if(bookingMap.has(id))bookingMap.set(id,Number(n.value));rememberBookings();preview();});
     }
     function addRequirement(r={}){const row=document.createElement('div');row.className='dp-requirement-row';row.dataset.requirementIndex=String($$('[data-requirement-index]',form).length);row.dataset.id=r.id||uid('requirement');row.innerHTML=`${field('Benodigdheid',input('r-label',r.label||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Soort',select('r-type',[['material',t('Materiaal')],['drawing',t('Tekening')],['preparation',t('Voorbereiding')],['other',t('Overig')]],r.type||'material',readonly?'disabled':''))}${field('Aantal',input('r-quantity',r.quantity??'','number',`min="0" step="any" ${readonly?'readonly':''}`))}${field('Eenheid',input('r-unit',r.unit||'','text',`maxlength="40" ${readonly?'readonly':''}`))}${field('Status',select('r-status',[['pending',t('Nog niet bevestigd')],['ready',t('Gereed / aanwezig')],['blocked',t('Geblokkeerd')]],r.status||'pending',readonly?'disabled':''))}${field('Verwacht op',input('r-expectedAt',(r.expectedAt||'').slice(0,16),'datetime-local',readonly?'readonly':''))}<button type="button" class="dp-icon-button" data-remove-requirement aria-label="${esc(t('Benodigdheid verwijderen'))}" ${readonly?'disabled':''}>×</button>`;$('[data-requirements]',form).append(row);$('[data-remove-requirement]',row).onclick=()=>{row.remove();preview();};}
     function chooseSource(){
@@ -141,13 +144,21 @@
       const day=task && M().list(state()).find(a=>a.projectId===projectId && a.ganttTaskId===taskId && a.date===form.elements.date.value && ['gantt','ganttV2'].includes(a.source));
       if(day?.locked){d.close();return openAssignment({assignmentId:day.id});}
       original = day ? {...clone(day),dayPlanningVersion:1} : {...clone(unlinkedDraft),projectId,ganttTaskId:taskId};
+      // Choosing the work after a person or resource must retain the planner's
+      // explicit draft selection. Source allocations are retained, never doubled.
+      if(day){
+        original.employeeIds=editedContext.has('employeeIds')?clone(unlinkedDraft.employeeIds):[...new Set([...(original.employeeIds||[]),...(unlinkedDraft.employeeIds||[])])];
+        const bookings=new Map((editedContext.has('resourceBookings')?[]:M().normalize(original).resourceBookings).map(row=>[row.resourceId,row]));
+        for(const row of unlinkedDraft.resourceBookings||[])bookings.set(row.resourceId,clone(row));
+        original.resourceBookings=[...bookings.values()];
+      }
       sourceRef=clone(original);
       form.elements.title.value=task?.title||original.title||'';
       form.elements.departmentId.value=task?.departmentId||original.departmentId||'';
       form.elements.hours.value=day?.hours??(task && !task.sourceAssignmentIds?.length ? task.hours : original.hours)??'';
-      form.elements.requiredPeople.value=original.requiredPeople??unlinkedDraft.requiredPeople;
-      form.elements.startTime.value=day?.startTime||unlinkedDraft.startTime;
-      form.elements.endTime.value=day?.endTime||unlinkedDraft.endTime;
+      form.elements.requiredPeople.value=editedContext.has('requiredPeople')?unlinkedDraft.requiredPeople:original.requiredPeople??unlinkedDraft.requiredPeople;
+      form.elements.startTime.value=editedContext.has('startTime')?unlinkedDraft.startTime:day?.startTime||unlinkedDraft.startTime;
+      form.elements.endTime.value=editedContext.has('endTime')?unlinkedDraft.endTime:day?.endTime||unlinkedDraft.endTime;
       employeeSet.clear();(original.employeeIds||[]).forEach(id=>employeeSet.add(id));
       bookingMap.clear();M().normalize(original).resourceBookings.forEach(b=>bookingMap.set(b.resourceId,b.quantity));
       renderPickers();preview();
@@ -155,14 +166,14 @@
     }
     taskOptions();(original.requirements||[]).forEach(addRequirement);renderPickers();preview();
     form.elements.projectId.onchange=()=>{original.ganttTaskId='';taskOptions();chooseSource();};form.elements.ganttTaskId.onchange=chooseSource;
-    form.addEventListener('input',e=>{if(e.target.matches('[data-search]'))renderPickers();else preview();});form.addEventListener('change',()=>preview());
+    form.addEventListener('input',e=>{if(['startTime','endTime','requiredPeople'].includes(e.target.name))rememberContext(e.target.name,e.target.name==='requiredPeople'?Number(e.target.value):e.target.value);if(e.target.matches('[data-search]'))renderPickers();else preview();});form.addEventListener('change',()=>preview());
     $('[data-resource-filter]',form).onchange=renderPickers;
     $('[data-action="add-requirement"]',form).onclick=()=>{addRequirement();$('[data-requirement-index]:last-child input',form)?.focus();};
     $('[data-action="new-resource"]',form).onclick=()=>openResource({onSaved:renderPickers});
     $('[data-action="calculate-hours"]',form).onclick=()=>{const start=M().timeMinutes(form.elements.startTime.value),end=M().timeMinutes(form.elements.endTime.value);if(start!==null&&end>start)form.elements.hours.value=Math.round((end-start)/60*Number(form.elements.requiredPeople.value)*100)/100;preview();};
     form.onsubmit=e=>e.preventDefault();d.action('Sluiten',()=>d.close());
-    if(original.id&&canEdit(original.departmentId)&&st.planningAssignments?.some(a=>a.id===original.id))d.action('Delen / uitnodigen',()=>openShare([original.id]));
-    if(canManage()&&!original.locked&&Number(original.remainingHours)>0)d.action('Restwerk opnieuw plannen',()=>{d.close();openRemaining(original.id);});
+    if(original.id&&original.status!=='geannuleerd'&&canEdit(original.departmentId)&&st.planningAssignments?.some(a=>a.id===original.id))d.action('Delen / uitnodigen',()=>openShare([original.id]));
+    if(canManage()&&!original.locked&&original.status!=='geannuleerd'&&Number(original.remainingHours)>0)d.action('Restwerk opnieuw plannen',()=>{d.close();openRemaining(original.id);});
     if(original.locked&&canEdit(original.departmentId))d.action('Ontgrendelen',async()=>{await saveItems([{...original,locked:false}]);d.close();openAssignment({assignmentId:original.id});});
     if(!readonly){
       const localCreations=new Set();
@@ -350,7 +361,7 @@
   }
 
   function openSplit(source, destination = {}) {
-    if (!source || source.locked || !canEdit(source.departmentId)) return;
+    if (!source || source.locked || source.status==='geannuleerd' || !canEdit(source.departmentId)) return;
     const id = uid('work'), existed = !!getAssignment(source.id);
     const half = Math.round(source.hours * 50) / 100;
     const initialHours = half > 0 && half < source.hours ? half : source.hours / 2;
@@ -403,7 +414,7 @@
     return d;
   }
   function openRemaining(id){
-    const item=getAssignment(id);if(!item||!canManage())return;
+    const item=getAssignment(id);if(!item||item.status==='geannuleerd'||!canManage())return;
     let nextDate=M().addDays(item.date,1);for(let n=0;n<14&&M().globalNonWorking(state(),nextDate);n++)nextDate=M().addDays(nextDate,1);
     const d=dialog('Restwerk opnieuw plannen',`<form><p><strong>${esc(item.title)}</strong></p><p>${esc(t('De resterende mensuren worden naar een nieuw werkpakket overgezet. Het totaal van de oorspronkelijke werkbehoefte blijft behouden.'))}</p><div class="dp-form-grid">${field('Resterende mensuren',input('remainingHours',item.remainingHours,'number','readonly'))}${field('Datum',input('date',nextDate,'date','required'))}${field('Van',input('startTime',item.startTime||'08:00','time','required step="900"'))}${field('Tot',input('endTime',item.endTime||'09:00','time','required step="900"'))}</div><p class="dp-muted">${esc(t('Mensen en tijdgebonden middelen gaan mee. Verbruiksmiddelen controleer je opnieuw in het nieuwe werkpakket.'))}</p><div data-remaining-preview aria-live="polite"></div></form>`,{testid:'dp-remaining-dialog'}),form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
     const proposal=()=>M().splitRemaining(state(),item,{date:form.elements.date.value,startTime:form.elements.startTime.value,endTime:form.elements.endTime.value});
@@ -440,7 +451,7 @@
         resources:(a.resourceBookings||[]).map(b=>{const r=resources.get(b.resourceId);return(r?.name||b.resourceId)+' × '+fmt(b.quantity)+(r?.unit?' '+r.unit:'');}).join('\n')||'—',
         requirements:(a.requirements||[]).map(requirementText).join('\n')||'—',
         hours:fmt(a.hours)+(a.actualHours!=null?'\n'+t('Gewerkte mensuren')+': '+fmt(a.actualHours):'')+(a.remainingHours!=null?'\n'+t('Resterende mensuren')+': '+fmt(a.remainingHours):''),
-        release:t(unplanned?'In te plannen':a.releaseStatus==='released'?'Vrijgegeven':'Concept'),warnings:warnings.join('\n')||'—',notes:[a.location,a.notes].filter(Boolean).join('\n')||'—'
+        release:t(a.status==='geannuleerd'?'Geannuleerd':unplanned?'In te plannen':a.releaseStatus==='released'?'Vrijgegeven':'Concept'),warnings:warnings.join('\n')||'—',notes:[a.location,a.notes].filter(Boolean).join('\n')||'—'
       }};
     });
     const columns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)}));

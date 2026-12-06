@@ -89,6 +89,7 @@
     api().setUi(ui => { ui.dayPlanningBoard = board; ui.departmentPlanningDate = view.date; ui.departmentPlanningDept = view.departmentId; });
   }
   function setState(patch = {}) {
+    if (view && Object.hasOwn(patch, "status") && patch.status !== view.status) { selected.clear(); lastSelected = ""; selectionAnchor = null; }
     view = cleanState({ ...(view || initialState()), ...patch });
     closeContext(); saveView(); render();
   }
@@ -120,6 +121,7 @@
     return Math.max(0, Number(item.hours || 0) - M().assignedHours(appState(), item, hoursContext));
   }
   function issues(item) {
+    if (item.status === "geannuleerd") return [];
     if (issueCache.has(item)) return issueCache.get(item);
     const out = [];
     const required = Number(item.requiredPeople || 0);
@@ -131,6 +133,7 @@
     issueCache.set(item, out); return out;
   }
   function matches(item, includeRange = true, departmentFilter = view.departmentId) {
+    if ((item.status === "geannuleerd") !== (view.status === "cancelled")) return false;
     if (!deptMatch(item.departmentId, departmentFilter)) return false;
     if (view.projectId && String(item.projectId) !== view.projectId) return false;
     const ids = resourceIds(item), people = employeeIds(item);
@@ -201,12 +204,14 @@
     const lenses = [["work", "Werk"], ["people", "Mensen"], ["resources", "Middelen"]].map(([key, label]) => `<button type="button" class="dp-btn ${view.lens === key ? "active" : ""}" data-lens="${key}" aria-pressed="${view.lens === key}">${esc(t(label))}</button>`).join("");
     const projects = (st.projects?.order || Object.keys(st.projects?.byId || {})).map(id => `<option value="${esc(id)}" ${view.projectId === String(id) ? "selected" : ""}>${esc(projectName(id))}</option>`).join("");
     const types = [...new Set(allResources.filter(r => !isPerson(r)).map(resourceCategory))].sort().map(type => `<option value="${esc(type)}" ${view.resourceType === type ? "selected" : ""}>${esc(typeLabel(type))}</option>`).join("");
+    const activeFilters = [view.projectId && projectName(view.projectId), view.resourceType && typeLabel(view.resourceType), view.resourceId && resourceName(view.resourceId), view.status !== "all" && t(({unassigned:"Nog in te plannen",attention:"Aandacht nodig",released:"Vrijgegeven",cancelled:"Geannuleerd"})[view.status] || view.status)].filter(Boolean);
     const resourceOptions = allResources.filter(r => r.active !== false && deptMatch(resourceDept(r)) && (!view.resourceType || resourceCategory(r) === view.resourceType)).map(r => `<option value="${esc(r.id)}" ${view.resourceId === String(r.id) ? "selected" : ""}>${esc(r.name || r.id)}</option>`).join("");
     return `<header class="dp-header"><div class="dp-subnav">${button("Capaciteit", "capacity")}<span aria-current="page">${esc(t("Dagplanning"))}</span><div class="dp-grow"></div>${button("Ongedaan", "undo", api()?.canUndo?.() ? "" : "disabled")}${button("Opnieuw", "redo", api()?.canRedo?.() ? "" : "disabled")}</div>
       <div class="dp-toolbar"><div class="dp-departments" role="group" aria-label="${esc(t("Afdeling"))}">${departmentTabs}</div><div class="dp-grow"></div>${materialPlanning?`<a class="dp-btn" href="/materiaalplanning/?lang=${esc(L.get?.()||'nl')}" target="_blank" rel="noopener">CWS Materiaal ↗</a>`:''}${button("Werknemers", "employee-manager", 'aria-haspopup="dialog"')}${button("+ Werknemer", "add-person", dialogs()?.canManageEmployees?.() ? "" : "disabled")}${button("Middelen", "resource-manager", 'aria-haspopup="dialog"')}${button("+ Middel", "add-resource", dialogs()?.canManageResources?.() ? "" : "disabled")}</div>
       <div class="dp-toolbar"><h2>${esc(periodTitle())}</h2><div class="dp-scales" role="group" aria-label="${esc(t("Schaal"))}">${scales}</div><div class="dp-grow"></div>${button("Vandaag", "today")}${button("‹", "prev", `aria-label="${esc(t("Vorige periode"))}"`)}<input type="date" class="dp-input" data-dp="date" aria-label="${esc(t("Datum"))}" value="${esc(view.date)}">${button("›", "next", `aria-label="${esc(t("Volgende periode"))}"`)}${button("+ Inplannen", "add-assignment", edit ? "" : "disabled", "primary")}</div>
       <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${button("Kolommen", "columns")}${button("Weergave opslaan", "save-view")}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><div class="dp-grow"></div>${button(view.layout === "board" ? "Lijst" : "Planbord", "toggle-layout")}${button("Afdrukken", "print", "data-print-current")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
-      <div class="dp-filters" ${view.filtersOpen ? "" : "hidden"}><label>${esc(t("Project"))}<select class="dp-select" data-dp="projectId"><option value="">${esc(t("Alle projecten"))}</option>${projects}</select></label><label>${esc(t("Type middel"))}<select class="dp-select" data-dp="resourceType"><option value="">${esc(t("Alle typen"))}</option>${types}</select></label><label>${esc(t("Mens of middel"))}<select class="dp-select" data-dp="resourceId"><option value="">${esc(t("Iedereen / alle middelen"))}</option>${resourceOptions}</select></label><label>${esc(t("Status"))}<select class="dp-select" data-dp="status">${[["all", "Alle statussen"], ["unassigned", "Nog in te plannen"], ["attention", "Aandacht nodig"], ["released", "Vrijgegeven"]].map(([value, label]) => `<option value="${value}" ${view.status === value ? "selected" : ""}>${esc(t(label))}</option>`).join("")}</select></label>${button("Filters wissen", "clear-filters")}</div>
+      <div class="dp-filters" ${view.filtersOpen ? "" : "hidden"}><label>${esc(t("Project"))}<select class="dp-select" data-dp="projectId"><option value="">${esc(t("Alle projecten"))}</option>${projects}</select></label><label>${esc(t("Type middel"))}<select class="dp-select" data-dp="resourceType"><option value="">${esc(t("Alle typen"))}</option>${types}</select></label><label>${esc(t("Mens of middel"))}<select class="dp-select" data-dp="resourceId"><option value="">${esc(t("Iedereen / alle middelen"))}</option>${resourceOptions}</select></label><label>${esc(t("Status"))}<select class="dp-select" data-dp="status">${[["all", "Alle statussen"], ["unassigned", "Nog in te plannen"], ["attention", "Aandacht nodig"], ["released", "Vrijgegeven"], ["cancelled", "Geannuleerd"]].map(([value, label]) => `<option value="${value}" ${view.status === value ? "selected" : ""}>${esc(t(label))}</option>`).join("")}</select></label>${button("Filters wissen", "clear-filters")}</div>
+      ${!view.filtersOpen && activeFilters.length ? `<div class="dp-filter-summary"><span>${esc(t("Filters"))}: ${activeFilters.map(esc).join(" · ")}</span>${button("Filters wissen", "clear-filters")}</div>` : ""}
       <div class="dp-notice" role="status" aria-live="polite" hidden></div></header>`;
   }
   function metricBar() {
@@ -221,6 +226,7 @@
   function selectionBar() {
     const ids = [...selected].filter(id => allItems.some(a => String(a.id) === id));
     if (!ids.length) return `<div class="dp-selection-hint">${esc(t("Selecteer werk om te verplaatsen, te delen of af te drukken. Ctrl / Shift voor meerdere boekingen."))}</div>`;
+    if (allItems.some(item => ids.includes(String(item.id)) && item.status === "geannuleerd")) return `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}"><strong>${ids.length} ${esc(t("dagboekingen geselecteerd"))}</strong>${button("Bewerken", "edit-selected", ids.length === 1 ? "" : "disabled")}${button("Afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<span class="dp-small">${esc(t("Geannuleerd werk telt niet mee. Zet de status op Gepland om het opnieuw in te plannen."))}</span></div>`;
     return `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}"><strong>${ids.length} ${esc(t("dagboekingen geselecteerd"))}</strong>${button("Bewerken / verplaatsen", "batch")}${button("Delen / uitnodigen", "share")}${button("Afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<div class="dp-grow"></div><span class="dp-small">${esc(t("Ctrl / Cmd-klik of Shift-klik voor meerdere boekingen"))}</span></div>`;
   }
   function groupValues(item, key) {
@@ -345,11 +351,11 @@
       const x = Math.max(0, start), right = Math.min(1, end);
       if (right <= 0 || x >= 1) continue;
       let lane = lanes.findIndex(stop => stop <= x); if (lane < 0) { lane = lanes.length; lanes.push(0); } lanes[lane] = right + 0.003;
-      const item = cluster.items[0], ids = cluster.items.map(a => String(a.id)), isSelected = ids.every(id => selected.has(id)), attention = cluster.items.flatMap(issues), locked = cluster.items.some(a => a.locked), editable = cluster.items.every(canEdit) && !locked;
+      const item = cluster.items[0], ids = cluster.items.map(a => String(a.id)), isSelected = ids.every(id => selected.has(id)), attention = cluster.items.flatMap(issues), locked = cluster.items.some(a => a.locked), cancelled = item.status === "geannuleerd", editable = cluster.items.every(canEdit) && !locked && !cancelled;
       const title = view.lens === "work" ? item.title || t("Activiteit") : `${projectName(item.projectId)} / ${item.title || t("Activiteit")}`;
       const hint = unscheduled ? `${t("Tijd instellen")} · ${number(item.hours)} ${t("mensuren")}` : view.scale === "detail" ? `${item.startTime}–${item.endTime} · ${employeeIds(item).map(resourceName).join(", ") || t("Geen medewerker")}${resourceIds(item).length ? ` · ${resourceIds(item).map(resourceName).join(", ")}` : ""}` : `${formatDate(cluster.start, { month: "short" })} – ${formatDate(cluster.end, { month: "short" })} · ${cluster.items.length} ${t("dagboekingen")}`;
-      bars.push(`<div class="dp-block ${attention.length ? "has-attention" : ""} ${isSelected ? "is-selected" : ""} ${unscheduled ? "is-unscheduled" : ""} ${locked ? "is-locked" : ""}" role="button" tabindex="0" data-assignment-id="${esc(item.id)}" data-assignment-ids="${esc(JSON.stringify(ids))}" data-row-key="${esc(row.key)}" data-source-resource="${esc(row.resourceId || "")}" data-source-kind="${esc(row.resourceKind || "")}" data-start-date="${esc(cluster.start)}" data-end-date="${esc(cluster.end)}" aria-label="${esc(`${title}. ${hint}${attention.length ? `. ${attention.join(", ")}` : ""}`)}" aria-pressed="${isSelected}" style="left:${x * 100}%;width:max(30px,${Math.max(0.002, right - x) * 100}%);top:${8 + lane * 49}px" title="${esc(`${title}\n${hint}${attention.length ? `\n${attention.join(" · ")}` : ""}`)}">
-        ${editable ? `<span class="dp-resize start" data-resize="start" role="button" tabindex="0" aria-label="${esc(t("Begintijd wijzigen"))}"></span>` : ""}<span class="dp-block-label">${esc(title)}</span><span class="dp-block-sub">${esc(hint)}</span><span class="dp-block-actions"><input type="checkbox" data-select-id="${esc(item.id)}" aria-label="${esc(t("Werkpakket selecteren"))}" ${isSelected ? "checked" : ""}><button type="button" data-action="block-menu" aria-label="${esc(t("Acties"))}">⋯</button></span>${editable ? `<span class="dp-resize end" data-resize="end" role="button" tabindex="0" aria-label="${esc(t("Eindtijd wijzigen"))}"></span>` : ""}</div>`);
+      bars.push(`<div class="dp-block ${attention.length ? "has-attention" : ""} ${isSelected ? "is-selected" : ""} ${unscheduled ? "is-unscheduled" : ""} ${locked ? "is-locked" : ""} ${cancelled ? "is-cancelled" : ""}" role="button" tabindex="0" data-assignment-id="${esc(item.id)}" data-assignment-ids="${esc(JSON.stringify(ids))}" data-row-key="${esc(row.key)}" data-source-resource="${esc(row.resourceId || "")}" data-source-kind="${esc(row.resourceKind || "")}" data-start-date="${esc(cluster.start)}" data-end-date="${esc(cluster.end)}" aria-label="${esc(`${title}. ${hint}${attention.length ? `. ${attention.join(", ")}` : ""}`)}" aria-pressed="${isSelected}" style="left:${x * 100}%;width:max(30px,${Math.max(0.002, right - x) * 100}%);top:${8 + lane * 49}px" title="${esc(`${title}\n${hint}${attention.length ? `\n${attention.join(" · ")}` : ""}`)}">
+        ${editable ? `<span class="dp-resize start" data-resize="start" role="button" tabindex="0" aria-label="${esc(t("Begintijd wijzigen"))}"></span>` : ""}<span class="dp-block-label">${cancelled ? esc(t("Geannuleerd")) + " · " : ""}${esc(title)}</span><span class="dp-block-sub">${esc(hint)}</span><span class="dp-block-actions"><input type="checkbox" data-select-id="${esc(item.id)}" aria-label="${esc(t("Werkpakket selecteren"))}" ${isSelected ? "checked" : ""}><button type="button" data-action="block-menu" aria-label="${esc(t("Acties"))}">⋯</button></span>${editable ? `<span class="dp-resize end" data-resize="end" role="button" tabindex="0" aria-label="${esc(t("Eindtijd wijzigen"))}"></span>` : ""}</div>`);
     }
     const r = row.resourceId && allResources.find(x => String(x.id) === row.resourceId), extra = r ? `${typeLabel(resourceCategory(r))}${r.quantity != null && !isPerson(r) ? ` · ${number(r.quantity)} ${r.unit || t("stuks")}` : ""}` : `${row.items.length} ${t("dagboekingen")}`;
     const height = Math.max(58, lanes.length * 49 + 12);
@@ -370,7 +376,7 @@
     if (key === "date") return `${formatDate(item.date, { month: "short", year: "numeric" })} · W${pad(week(item.date).week)}`;
     if (key === "time") return item.startTime && item.endTime ? `${item.startTime}–${item.endTime}` : t("Tijd instellen");
     if (key === "hours") return number(item.hours);
-    if (key === "status") return issues(item).join(" · ") || t(item.releaseStatus === "released" ? "Vrijgegeven" : "Gepland");
+    if (key === "status") return item.status === "geannuleerd" ? t("Geannuleerd") : issues(item).join(" · ") || t(item.releaseStatus === "released" ? "Vrijgegeven" : "Gepland");
     return "";
   }
   function tableView() {
@@ -394,7 +400,8 @@
     }
     const html = [...groups].filter(([, group]) => !view.query || group.items.length || String(group.resource.name).toLocaleLowerCase().includes(view.query.toLocaleLowerCase())).map(([id, { resource, items }]) => {
       const unit = ["consumable", "requirement"].includes(resource.planningMode) ? resource.unit || t("stuks") : t(filtered ? "uur ingepland binnen deze selectie" : "uur ingepland");
-      const amount = people ? items.reduce((sum, item) => sum + (M().productiveHours?.(appState(), item, resource) || 0), 0) : ["consumable", "requirement"].includes(resource.planningMode) ? items.reduce((sum, item) => sum + (item.resourceBookings || []).filter(b => b.resourceId === id).reduce((n, b) => n + Number(b.quantity || 0), 0), 0) : items.reduce((sum, item) => sum + Math.max(0, ((minutes(item.endTime) || 0) - (minutes(item.startTime) || 0)) / 60), 0);
+      const activeItems = items.filter(item => item.status !== "geannuleerd");
+      const amount = people ? activeItems.reduce((sum, item) => sum + (M().productiveHours?.(appState(), item, resource) || 0), 0) : ["consumable", "requirement"].includes(resource.planningMode) ? activeItems.reduce((sum, item) => sum + (item.resourceBookings || []).filter(b => b.resourceId === id).reduce((n, b) => n + Number(b.quantity || 0), 0), 0) : activeItems.reduce((sum, item) => sum + Math.max(0, ((minutes(item.endTime) || 0) - (minutes(item.startTime) || 0)) / 60), 0);
       return `<section class="dp-mobile-resource" data-mobile-resource-id="${esc(id)}"><header class="dp-mobile-resource-head"><button type="button" data-action="resource-details" data-value="${esc(id)}"><strong>${esc(resource.name || id)}</strong><small>${esc(typeLabel(resourceCategory(resource)))} · ${number(amount)} ${esc(unit)}</small></button><button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(id)}" aria-label="${esc(t("Eigenschappen"))}">⋯</button></header>${items.map(mobileCard).join("") || `<div class="dp-mobile-free"><span>${esc(noWork)}</span>${button("+ Inplannen", "add-assignment", `data-default-resource="${esc(id)}" ${CP()?.canEdit?.() ? "" : "disabled"}`)}</div>`}</section>`;
     }).join("");
     return `<div class="dp-mobile-list">${html}${unassigned.length ? `<section class="dp-mobile-resource"><h3>${esc(t(people ? "Nog geen medewerker" : "Zonder middel"))}</h3>${unassigned.map(mobileCard).join("")}</section>` : ""}${!html && !unassigned.length ? empty : ""}</div>`;
@@ -411,7 +418,7 @@
       const options = departments.map(d => `<option value="${esc(d.id)}" ${String(d.id) === backlogDepartment ? "selected" : ""}>${esc(d.name || d.label || d.id)}</option>`).join("");
       departmentPicker = `<label class="dp-palette-filter"><span>${esc(t("Afdeling"))}</span><select class="dp-select" data-dp="backlogDepartmentId" aria-label="${esc(t("Afdeling"))}"><option value="">${esc(t("Alle afdelingen"))}</option>${options}</select></label>`;
       let sources = []; try { sources = M().sourceTasks(appState()) || []; } catch (_) { /* The list remains empty for a project without source tasks. */ }
-      const candidates = allItems.filter(item => matches(item, false, backlogDepartment) && item.status !== "gereed" && item.releaseStatus !== "released");
+      const candidates = allItems.filter(item => matches(item, false, backlogDepartment) && item.status !== "geannuleerd" && item.status !== "gereed" && item.releaseStatus !== "released");
       const represented = new Set(allItems.map(a => JSON.stringify([a.projectId, a.ganttTaskId || a.id])));
       const unscheduled = sources.filter(src => !represented.has(JSON.stringify([src.projectId, src.ganttTaskId || src.id]))
         && deptMatch(src.departmentId, backlogDepartment) && (!view.projectId || src.projectId === view.projectId));
@@ -444,7 +451,7 @@
     const currentScroll = root().querySelector("[data-dp-scroll]"), left = currentScroll?.scrollLeft || 0, top = currentScroll?.scrollTop || 0;
     const focus = document.activeElement?.dataset?.dp, caret = document.activeElement?.selectionStart;
     const periodAction = document.activeElement?.closest(".dp-toolbar") && document.activeElement.dataset.action;
-    allResources = M().resources(appState()) || []; allItems = M().list(appState()) || [];
+    allResources = M().resources(appState()) || []; allItems = M().list(appState(), { includeCancelled: view.status === "cancelled" }) || [];
     hoursContext = M().calculationContext(appState(), allResources);
     resourceById = new Map(allResources.map(resource => [String(resource.id), resource])); phasesByTask = new Map(); sourceOrder = new Map(); issueCache = new Map();
     for (const [projectId, model] of Object.entries(appState().ganttV2?.byProject || {})) { const rows = model?.rows || [], byId = new Map(rows.map(row => [String(row.id), row])); for (const [index, row] of rows.entries()) { sourceOrder.set(`${projectId}/${row.id}`, index); const parent = byId.get(String(row.parentId || row.parent || "")); if (parent) phasesByTask.set(`${projectId}/${row.id}`, parent.name || parent.title); } }
@@ -462,7 +469,7 @@
     if (!element) return [];
     try { return JSON.parse(element.dataset.assignmentIds || "[]").map(String); } catch (_) { return element.dataset.assignmentId ? [String(element.dataset.assignmentId)] : []; }
   }
-  function getItems(ids) { const set = new Set(ids.map(String)); return M().list(appState()).filter(item => set.has(String(item.id))); }
+  function getItems(ids) { const set = new Set(ids.map(String)); return M().list(appState(), { includeCancelled: true }).filter(item => set.has(String(item.id))); }
   function selectedOr(ids) { return ids.some(id => selected.has(id)) ? [...selected] : ids; }
   function updateSelectionDOM() {
     // Keep the actual block nodes and their position stable between the two
@@ -503,8 +510,9 @@
     const ids = selectedOr(getIds(element)), items = getItems(ids), editable = items.length && items.every(canEdit);
     selected = new Set(ids); updateSelectionDOM();
     contextNode = document.createElement("div"); contextNode.className = "dp-context-menu"; contextNode.setAttribute("role", "menu");
+    const cancelled = items.some(item => item.status === "geannuleerd");
     const canSplit = items.length === 1 && editable && !items[0].locked && items[0].hours > 0 && items[0].releaseStatus !== "released" && items[0].status !== "gereed";
-    const actions = [["details", "Details / benodigdheden"], ...(ids.length === 1 ? [["edit", "Bewerken"]] : []), ...(canSplit ? [["split", "Splitsen"]] : []), ["move", "Selectie verplaatsen"], ["people", "Mensen toevoegen"], ["resources", "Middelen toevoegen"], ["share", "Delen / uitnodigen"], ["release", "Vrijgeven"], ["remove", "Uit dagplanning halen"]];
+    const actions = [["details", "Details / benodigdheden"], ...(ids.length === 1 ? [["edit", "Bewerken"]] : []), ...(cancelled ? [] : [...(canSplit ? [["split", "Splitsen"]] : []), ["move", "Selectie verplaatsen"], ["people", "Mensen toevoegen"], ["resources", "Middelen toevoegen"], ["share", "Delen / uitnodigen"], ["release", "Vrijgeven"], ["remove", "Uit dagplanning halen"]])];
     contextNode.innerHTML = `<strong>${ids.length} ${esc(t("dagboekingen"))}</strong>` + actions.map(([key, label]) => `<button type="button" role="menuitem" data-context-action="${key}" ${!["details", "share"].includes(key) && !editable ? "disabled" : ""}>${esc(t(label))}</button>`).join("");
     document.body.append(contextNode);
     contextNode.style.left = `${Math.max(4, Math.min(x, W.innerWidth - contextNode.offsetWidth - 8))}px`;
@@ -534,6 +542,7 @@
   }
   async function commit(items, reason = "dayplanning_board_updated", message = t("Planning gewijzigd"), removeIds = []) {
     if (pendingCommit || !items.length && !removeIds.length) return false;
+    if (items.some(item => item.status === "geannuleerd")) { notify(t("Geannuleerd werk telt niet mee. Zet de status op Gepland om het opnieuw in te plannen."), true); return false; }
     const existing = M().list(appState());
     if (items.some(item => !canEdit(item)) || removeIds.some(id => !canEdit(existing.find(a => a.id === id)))) { notify(t("Je hebt geen bewerkrechten voor deze afdeling."), true); return false; }
     const check = M().validate(appState(), items, { replacingIds: items.map(a => a.id), removeIds });
@@ -648,6 +657,7 @@
       if (action === "backlog" || action === "people-picker" || action === "resources-picker") { const panel = { backlog: "backlog", "people-picker": "people", "resources-picker": "resources" }[action]; return setState({ panel: view.panel === panel ? "" : panel }); }
       if (action === "close-panel") return setState({ panel: "" });
       if (action === "clear-selection") { selected.clear(); lastSelected = ""; selectionAnchor = null; return updateSelectionDOM(); }
+      if (action === "edit-selected" && selected.size === 1) return invoke("openAssignment", { assignmentId: [...selected][0] });
       if (action === "batch") return invoke("openBatch", [...selected]);
       if (action === "share") return invoke("openShare", [...selected]);
       if (action === "collapse") { const key = actionNode.dataset.value; return setState({ collapsed: view.collapsed.includes(key) ? view.collapsed.filter(x => x !== key) : view.collapsed.concat(key) }); }
@@ -698,7 +708,7 @@
       const at = pointOnTrack(track, event.clientX);
       if (view.scale !== "detail") return setState({ date: at.date, scale: "detail" });
       if (!CP()?.canEdit?.()) return;
-      invoke("openAssignment", { date: at.date, startTime: time(at.minute), endTime: time(Math.min(1440, at.minute + 60)), departmentId: view.departmentId, projectId: view.projectId, resourceId: track.dataset.resourceId });
+      invoke("openAssignment", rowDefaults(track, at));
     };
     el.oncontextmenu = event => { const block = event.target.closest("[data-assignment-id]"); if (block) { event.preventDefault(); showContext(block, event.clientX, event.clientY); } };
     el.onkeydown = keyboard;
@@ -762,7 +772,9 @@
   }
   function rowDefaults(element, at = {}) {
     const rowElement = element?.closest?.("[data-row-key]"), row = lastRows.find(r => r.key === rowElement?.dataset.rowKey), items = row?.items || [];
-    const projectIds = [...new Set(items.map(item => item.projectId))], context = { date: at.date || view.date, departmentId: view.departmentId, projectId: projectIds.length === 1 ? projectIds[0] : view.projectId, resourceId: row?.resourceId || "" };
+    const projectIds = [...new Set(items.map(item => item.projectId))], departmentIds = [...new Set(items.map(item => deptId(item.departmentId)).filter(Boolean))];
+    const resource = row?.resourceId && resourceById.get(row.resourceId);
+    const context = { date: at.date || view.date, departmentId: departmentIds.length === 1 ? departmentIds[0] : view.departmentId || deptId(resourceDept(resource)), projectId: projectIds.length === 1 ? projectIds[0] : view.projectId, resourceId: row?.resourceId || "" };
     if (at.minute != null && view.scale === "detail") { context.startTime = time(at.minute); context.endTime = time(Math.min(1440, at.minute + 60)); }
     // A project heading may contain several activities. Never pick its first task.
     if (!context.projectId && row?.key) { const match = row.key.match(/\/project:([^/]+)/); if (match && Object.hasOwn(appState().projects?.byId || {}, match[1])) context.projectId = match[1]; }
@@ -864,7 +876,7 @@
     } else if (pick) {
       event.preventDefault(); dragging = { kind: "picker", pointerId: event.pointerId, node: pick, startX: event.clientX, startY: event.clientY, payload: JSON.parse(pick.closest("[data-payload]").dataset.payload), moved: false };
     } else if (block) {
-      const ids = selectedOr(getIds(block)), items = getItems(ids); if (!items.length || items.some(item => !canEdit(item) || item.locked)) return;
+      const ids = selectedOr(getIds(block)), items = getItems(ids); if (!items.length || items.some(item => !canEdit(item) || item.locked || item.status === "geannuleerd")) return;
       const track = block.closest(".dp-track");
       let edge = event.target.closest("[data-resize]");
       // The visible border belongs to the bar itself, outside its inset handle.

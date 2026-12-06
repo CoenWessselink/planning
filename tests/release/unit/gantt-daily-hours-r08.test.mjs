@@ -115,6 +115,28 @@ test('moved assignments replace exactly once, keep true zero and expose attribut
   assert.deepEqual(plain(CWS.gantt.dailyFacts(state)),plain(M.sourceRows(state,v=>CWS.departments.resolve(v,state)||v)));
 });
 
+test('cancelled source work stays cancelled across capacity, task totals, day edits and JSON reload',async()=>{
+  const value=fixture();
+  value.planningAssignments=[{id:'A1',projectId:'P1',ganttTaskId:'T1',departmentId:'D1',date:'2026-12-04',hours:3.56,status:'geannuleerd',sourceAssignmentId:'gantt_2026-11-30_D1_P1_T1',sourceDate:'2026-11-30',sourceDepartmentId:'D1',sourceProjectId:'P1',sourceTaskId:'T1',sourceHours:3.56,hoursSource:'gantt-override'}];
+  const {CWS,state,M}=await harness(value);
+  for(const current of [state,CWS.normalizeState(plain(state))]){
+    CWS.recalculateCapacityFromGantt(current);
+    assert.equal(CWS.gantt.dailyFacts(current).some(row=>row.date==='2026-11-30'||row.assignmentId==='A1'),false);
+    assert.equal(CWS.gantt.taskHoursTotals(current,{projectId:'P1'}).T1,7.12);
+    assert.equal(current.ganttV2.byProject.P1.rows[1].hours,10.68,'cancelling execution does not overwrite the project task');
+    assert.equal(current.projects.deptHours[0].hours,100,'the contract budget is preserved');
+    const original=source(CWS,current,'T1','2026-11-30');
+    assert.equal(original.locked,true);
+    assert.equal(original.hours,0);
+    assert.equal(original.replacementAssignmentId,'A1');
+    assert.throws(()=>CWS.gantt.applyDailyEdits(current,[{source:original,hours:10}]));
+    assert.deepEqual(plain(CWS.gantt.dailyFacts(current)),plain(M.sourceRows(current,v=>CWS.departments.resolve(v,current)||v)));
+  }
+  state.planningAssignments[0].status='gepland';
+  assert.equal(CWS.gantt.taskHoursTotals(state,{projectId:'P1'}).T1,10.68);
+  assert.equal(CWS.gantt.dailyFacts(state).find(row=>row.assignmentId==='A1').hours,3.56);
+});
+
 test('task moves shift corrections and source identities, while resizing cannot silently drop hours and total edits deliberately reset corrections',async()=>{
   const value=fixture();value.ganttV2.byProject.P1.rows[1].dailyHoursOverrides={'2026-12-01':10};
   value.planningAssignments=[{id:'A1',projectId:'P1',ganttTaskId:'T1',departmentId:'D1',date:'2026-12-04',hours:3.56,sourceAssignmentId:'gantt_2026-11-30_D1_P1_T1',sourceDate:'2026-11-30',sourceDepartmentId:'D1',sourceProjectId:'P1',sourceTaskId:'T1',sourceHours:3.56,hoursSource:'gantt-override'}];

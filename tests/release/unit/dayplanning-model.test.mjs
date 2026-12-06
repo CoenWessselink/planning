@@ -194,3 +194,83 @@ test('moving an uncached Gantt day onto its next day keeps both source bookings 
   assert.deepEqual(items.map(row => row.date), [second, second]);
   assert.equal(items.reduce((sum, item) => sum + item.hours, 0), 4);
 });
+
+test('cancelling linked work suppresses its original Gantt occurrence and releases all reservations until reopened', () => {
+  const st = fixture();
+  st.planningAssignments = [];
+  st.ganttV2.byProject.Noord = { rows: [{ id: 'Task', name: 'Lassen', type: 'task', hours: 2 }], sched: {} };
+  st.gantt.sourcesByDay = { '2026-12-07': { Productie: [{ projectId: 'Noord', taskId: 'Task', hours: 2, startTime: '09:00', endTime: '11:00', employeeIds: ['Jan'], resourceBookings: [{ resourceId: 'LB1', quantity: 1 }] }] } };
+  const item = M.materialize(st, M.list(st)[0]);
+  assert.equal(M.applyToDraft(st, [item]).ok, true);
+  const cancelled = { ...item, status: 'geannuleerd' };
+  assert.equal(M.applyToDraft(st, [cancelled]).ok, true);
+  assert.deepEqual(M.list(copy(st)), []);
+  assert.equal(M.list(st, { includeCancelled: true })[0].status, 'geannuleerd');
+  assert.equal(M.metrics(st).assignedHours, 0);
+  assert.equal(M.metrics(st).requiredHours, 0);
+  assert.equal(M.metrics(st, M.list(st, { includeCancelled: true })).requiredHours, 0);
+  assert.deepEqual(globalThis.CWS_CapacityModel.sourceRows(st), []);
+  assert.equal(M.sourceTasks(st).find(row => row.id === 'Task').requiredHours, 0);
+  assert.deepEqual(st.planningAssignments[0].employeeIds, ['Jan']);
+  assert.deepEqual(st.planningAssignments[0].resourceBookings, [{ resourceId: 'LB1', quantity: 1 }]);
+  assert.equal(M.materialize(st, cancelled.id).status, 'geannuleerd');
+  assert.ok(M.validate(st, [{ ...item, id: 'OtherSourceOwner' }]).errors.some(row => row.code === 'DUPLICATE_SOURCE'));
+  const other = M.normalize({ id: 'Replacement', projectId: 'Zuid', departmentId: 'Productie', date: item.date, startTime: item.startTime, endTime: item.endTime, hours: 2, employeeIds: ['Jan'], resourceBookings: [{ resourceId: 'LB1', quantity: 1 }] });
+  assert.equal(M.applyToDraft(st, [other]).ok, true);
+  assert.ok(M.validate(st, [{ ...cancelled, status: 'gepland' }]).errors.some(row => row.code === 'EMPLOYEE_CONFLICT'));
+  assert.equal(M.applyToDraft(st, [{ ...cancelled, status: 'gepland' }], { removeIds: [other.id] }).ok, true);
+  assert.equal(M.list(st).length, 1);
+  assert.equal(M.metrics(st).requiredHours, 2);
+  assert.equal(M.list(st)[0].sourceAssignmentId, item.sourceAssignmentId);
+});
+
+test('cancelled work cannot create active split or remaining work, including from a stale open form', () => {
+  const st = fixture(), old = st.planningAssignments[1];
+  old.remainingHours = 4;
+  const stale = copy(old);
+  old.status = 'geannuleerd';
+  const before = JSON.stringify(st), options = { id: 'NEXT', hours: 2, date: '2026-12-08', startTime: '09:00', endTime: '11:00' };
+  for (const source of [old, stale, old.id]) {
+    assert.throws(() => M.splitWork(st, source, options), /Geannuleerd werk/);
+    assert.throws(() => M.splitRemaining(st, source, options), /Geannuleerd werk/);
+    assert.equal(JSON.stringify(st), before);
+  }
+  old.status = 'gepland';
+  assert.equal(M.splitWork(st, old, options)[1].hours, 2);
+  assert.equal(M.splitRemaining(st, old, options).newItem.hours, 4);
+});
+
+test('an explicit working-day override wins over the employee weekly pattern, in browser and server models', t => {
+  const previous = globalThis.CWS_CapacityModel;
+  t.after(() => { globalThis.CWS_CapacityModel = previous; });
+  for (const capacityModel of [previous, undefined]) {
+    globalThis.CWS_CapacityModel = capacityModel;
+    const st = fixture(), person = st.resources.byId.Piet, day = '2026-12-07';
+    person.workweek = { 1: false };
+    person.overrides = { [day]: false };
+    st.settings.employeeWork = { Piet: { overrides: { [day]: false } } };
+    assert.equal(M.availability(st, 'Piet', day).hours, 8, 'canonical day override takes precedence over personal and weekly settings');
+    delete person.overrides;
+    st.settings.employeeWork.Piet.overrides[day] = true;
+    assert.equal(M.availability(st, 'Piet', day).hours, 8, 'legacy explicit working day overrides the weekly pattern');
+    delete st.settings.employeeWork.Piet.overrides;
+    assert.equal(M.availability(st, 'Piet', day).hours, 0, 'without a day override the weekly pattern applies');
+    delete person.workweek;
+    st.settings.employeeWork.Piet.weekPattern = { mon: false };
+    assert.equal(M.availability(st, 'Piet', day).hours, 0, 'legacy personal pattern is respected by the server');
+    delete st.settings.employeeWork.Piet.weekPattern;
+    person.workdays = 'Di,Wo,Do,Vr';
+    assert.equal(M.availability(st, 'Piet', day).hours, 0, 'legacy workday names are respected by the server');
+  }
+});
+
+test('server fallback respects the legacy company workweek and explicit extra working day', t => {
+  const previous = globalThis.CWS_CapacityModel;
+  delete globalThis.CWS_CapacityModel;
+  t.after(() => { globalThis.CWS_CapacityModel = previous; });
+  const st = fixture(), day = '2026-12-07';
+  st.settings.nonWorking = { weekPattern: { mon: false }, overrides: {} };
+  assert.equal(M.globalNonWorking(st, day), true);
+  st.settings.nonWorking.overrides[day] = true;
+  assert.equal(M.globalNonWorking(st, day), false);
+});

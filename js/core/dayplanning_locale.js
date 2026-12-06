@@ -89,6 +89,7 @@
     "Eén eigenschap per regel, bijvoorbeeld Kenteken: AB-123-C": { en: "One property per line, for example Registration: AB-123-C", de: "Eine Eigenschaft pro Zeile, zum Beispiel Kennzeichen: AB-123-C" },
     "Filters wissen": { en: "Clear filters", de: "Filter zurücksetzen" },
     "Geannuleerd": { en: "Cancelled", de: "Storniert" },
+    "Geannuleerd werk telt niet mee. Zet de status op Gepland om het opnieuw in te plannen.": { en: "Cancelled work does not count towards the plan. Change its status to Planned to schedule it again.", de: "Stornierte Arbeit zählt nicht zur Planung. Setzen Sie den Status auf Geplant, um sie erneut einzuplanen." },
     "Gebruik voor iedere eigenschap de vorm Naam: waarde.": { en: "Use Name: value for each property.", de: "Verwenden Sie für jede Eigenschaft das Format Name: Wert." },
     "Geen dagboekingen binnen deze selectie.": { en: "No daily assignments in this selection.", de: "Keine Tageseinsätze in dieser Auswahl." },
     "Geen medewerker": { en: "No employee", de: "Kein Mitarbeiter" },

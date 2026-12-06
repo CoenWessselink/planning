@@ -3400,7 +3400,7 @@ window.CWS = window.CWS || {};
 
   const ganttCanonicalDepartment = (target,value) => resolveDepartment(value,target) || String(value || "").trim();
   const ganttDisplayDepartment = (target,value) => departmentDisplayId(value,target) || "__cws_capacity_unassigned__";
-  const ganttSourceReplacement = (target,source) => (target.planningAssignments || []).find(a=>a?.sourceAssignmentId && a.status!=="geannuleerd" && (
+  const ganttSourceReplacement = (target,source) => (target.planningAssignments || []).find(a=>a?.sourceAssignmentId && (
     a.sourceAssignmentId===source.sourceAssignmentId ||
     String(a.sourceDate || "").slice(0,10)===source.date &&
     String(a.sourceProjectId || a.projectId || "")===source.projectId &&
@@ -3434,7 +3434,7 @@ window.CWS = window.CWS || {};
     for(const fact of out){const key=originKey(fact.date,fact.dept,fact.projectId,fact.taskId);if(!indexed.has(key))indexed.set(key,[]);indexed.get(key).push(fact);if(fact.sourceAssignmentId)indexed.set(fact.sourceAssignmentId,[fact]);}
     const replaced=new Set();
     for(const a of target.planningAssignments || []){
-      if(!a?.date||(!Number(a.hours)&&!a.sourceAssignmentId&&!options.includeZero)||a.status==="geannuleerd")continue;
+      if(!a?.date||(!Number(a.hours)&&!a.sourceAssignmentId&&!options.includeZero))continue;
       if(a.sourceAssignmentId){
         const key=[a.sourceDate,canonical(a.sourceDepartmentId),a.sourceProjectId,a.sourceTaskId].join("|");
         if(replaced.has(key))continue;replaced.add(key);
@@ -3442,7 +3442,7 @@ window.CWS = window.CWS || {};
         let remaining=Math.max(0,Number(a.sourceHours??a.hours)||0);
         for(const row of candidates){const reduce=Math.min(row.hours,remaining);row.hours=ganttRoundHours(row.hours-reduce);remaining-=reduce;if(remaining<=0)break;}
       }
-      out.push({date:String(a.date).slice(0,10),dept:canonical(a.departmentId||a.dept),projectId:String(a.projectId||""),taskId:String(a.ganttTaskId||a.id||""),taskName:a.title||"Planningregel",resourceId:(a.employeeIds||[]).join(", "),hours:Number(a.hours)||0,hoursSource:a.hoursSource||(a.sourceAssignmentId?"gantt-override":"manual-assignment"),assignmentId:a.id});
+      if(a.status!=="geannuleerd")out.push({date:String(a.date).slice(0,10),dept:canonical(a.departmentId||a.dept),projectId:String(a.projectId||""),taskId:String(a.ganttTaskId||a.id||""),taskName:a.title||"Planningregel",resourceId:(a.employeeIds||[]).join(", "),hours:Number(a.hours)||0,hoursSource:a.hoursSource||(a.sourceAssignmentId?"gantt-override":"manual-assignment"),assignmentId:a.id});
     }
     return options.includeZero?out:out.filter(r=>r.hours>0);
   };
@@ -3492,7 +3492,7 @@ window.CWS = window.CWS || {};
     const totals=new Map(),remaining=new Map(),replacementByOrigin=new Map(),replacementById=new Map(),signature=ganttDailySignatureFactory(target);
     const taskKey=(pid,id)=>JSON.stringify([String(pid),String(id)]),originKey=(pid,id,date,department)=>JSON.stringify([String(pid),String(id),date,ganttCanonicalDepartment(target,department)]);
     for(const fact of facts){const key=taskKey(fact.projectId,fact.taskId);totals.set(key,(totals.get(key)||0)+fact.hours);if(!fact.assignmentId){const dayKey=JSON.stringify([key,fact.date]);remaining.set(dayKey,(remaining.get(dayKey)||0)+fact.hours);}}
-    for(const a of target.planningAssignments||[])if(a.sourceAssignmentId&&a.status!=="geannuleerd"){
+    for(const a of target.planningAssignments||[])if(a.sourceAssignmentId){
       const key=originKey(a.sourceProjectId||a.projectId,a.sourceTaskId||a.ganttTaskId,a.sourceDate,a.sourceDepartmentId);
       if(!replacementByOrigin.has(key))replacementByOrigin.set(key,a);if(!replacementById.has(a.sourceAssignmentId))replacementById.set(a.sourceAssignmentId,a);
     }

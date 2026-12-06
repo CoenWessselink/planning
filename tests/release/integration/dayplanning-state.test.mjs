@@ -62,6 +62,54 @@ test('real state API persists day packages and quantity resources; reload preser
   const stored = await read(db), row = stored.planningAssignments[0]; assert.equal(row.requiredPeople, 2); assert.equal(row.releaseStatus, 'released'); assert.equal(row.actualHours, 2); assert.equal(row.remainingHours, 4); assert.deepEqual(row.resourceBookings, [{ resourceId: 'LB1', quantity: 1 }]); assert.equal(stored.resources.byId.Pool.quantity, 6);
   assert.equal(M.list(stored).reduce((sum, item) => sum + item.hours, 0), 7);
 });
+test('cancellation persists without resurrecting Gantt work and reopening rechecks newly booked resources', async t => {
+  const { db, state, version } = await setup(t), cancelled = copy(state);
+  cancelled.planningAssignments[0].status = 'geannuleerd';
+  let response = await save(db, cancelled, version);
+  assert.equal(response.status, 200, await response.clone().text());
+  let stored = await read(db);
+  assert.deepEqual(M.list(stored).map(row => row.id), ['A2']);
+  assert.equal(M.list(stored, { includeCancelled: true }).find(row => row.id === 'A1').status, 'geannuleerd');
+  assert.deepEqual(stored.planningAssignments[0].resourceBookings, state.planningAssignments[0].resourceBookings);
+  const other = M.materialize(stored, { ...stored.planningAssignments[1], id: 'A3', date: '2026-12-07', startTime: '09:00', endTime: '12:00', hours: 3 });
+  const booked = copy(stored); booked.planningAssignments.push(other);
+  response = await save(db, booked, 3);
+  assert.equal(response.status, 200, await response.clone().text());
+  const reopen = copy(booked); reopen.planningAssignments[0].status = 'gepland';
+  response = await save(db, reopen, 4);
+  assert.equal(response.status, 409, await response.clone().text());
+  assert.equal((await jsonBody(response)).code, 'DAY_PLANNING_CONFLICT');
+  assert.equal((await read(db)).planningAssignments[0].status, 'geannuleerd');
+  reopen.planningAssignments.find(row => row.id === 'A3').status = 'geannuleerd';
+  response = await save(db, reopen, 4);
+  assert.equal(response.status, 200, await response.clone().text());
+  stored = await read(db);
+  assert.equal(M.list(stored).filter(row => row.ganttTaskId === 'T1').length, 1);
+  assert.equal(M.metrics(stored).requiredHours, 7);
+  assert.equal(stored.planningAssignments[0].sourceAssignmentId, state.planningAssignments[0].sourceAssignmentId);
+});
+
+test('the state API honors explicit extra workdays and rejects closed legacy company days atomically', async t => {
+  const { db, state, version } = await setup(t), extraDay = copy(state), day = '2026-12-07';
+  extraDay.resources.byId.Jan.workweek = { 1: false };
+  extraDay.resources.byId.Jan.overrides = { [day]: false };
+  let response = await save(db, extraDay, version);
+  assert.equal(response.status, 200, await response.clone().text());
+  let stored = await read(db);
+  assert.equal(M.availability(stored, 'Jan', day).hours, 8);
+  const closed = copy(stored);
+  if (closed.settings.calendar) delete closed.settings.calendar.workweek;
+  closed.settings.nonWorking = { weekPattern: { mon: false }, overrides: {} };
+  response = await save(db, closed, 3);
+  assert.equal(response.status, 409, await response.clone().text());
+  assert.equal((await jsonBody(response)).code, 'DAY_PLANNING_CONFLICT');
+  assert.deepEqual(await read(db), stored);
+  closed.settings.nonWorking.overrides[day] = true;
+  response = await save(db, closed, 3);
+  assert.equal(response.status, 200, await response.clone().text());
+  stored = await read(db);
+  assert.equal(M.availability(stored, 'Jan', day).hours, 8);
+});
 test('server rejects hidden overlapping reservations, maintenance and incomplete release atomically', async t => {
   const { db, state, version } = await setup(t);
   const changes = [next => { next.planningAssignments[0].startTime = '11:00'; next.planningAssignments[0].endTime = '14:00'; }, next => { next.planningAssignments[0].resourceBookings = [{ resourceId: 'LB2', quantity: 1 }]; }, next => { next.planningAssignments[0].releaseStatus = 'released'; }];
