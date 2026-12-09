@@ -18,6 +18,19 @@
   const PLAN_FIELDS = ["projectId", "ganttTaskId", "departmentId", "date", "startTime", "endTime", "hours", "requiredPeople", "employeeIds", "resourceBookings"];
   const ORIGIN_FIELDS = ["sourceAssignmentId", "sourceDate", "sourceDepartmentId", "sourceProjectId", "sourceTaskId", "sourceHours"];
   const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(str(value)) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  // The native Weld route identifies both the project and the weld. Only the
+  // canonical path belongs in Planning, never list filters or session parameters.
+  function weldInspectionUrl(value) {
+    if (typeof value !== "string" || !value.trim()) return "";
+    let url;
+    try { url = new URL(value); } catch { return ""; }
+    if (url.origin !== "https://app.weldinspectpro.com" || url.username || url.password) return "";
+    const parts = url.pathname.replace(/\/$/, "").split("/");
+    const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+    if (parts.length !== 6 || parts[1] !== "projecten" || parts[3] !== "lassen" ||
+        parts[5] !== "inspectie" || !uuid.test(parts[2]) || !uuid.test(parts[4])) return "";
+    return url.origin + parts.join("/");
+  }
   const iso = date => Number.isFinite(date?.getTime?.()) ? date.toISOString().slice(0, 10) : "";
   function addDays(value, days) { const date = value instanceof Date ? new Date(value) : validDate(value) ? new Date(`${value}T00:00:00Z`) : null; if (!date) return ""; date.setUTCDate(date.getUTCDate() + Number(days || 0)); return value instanceof Date ? date : iso(date); }
   function isoWeekStart(year, week) { const date = new Date(Date.UTC(Number(year), 0, 4)); date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7) + (Number(week) - 1) * 7); return iso(date); }
@@ -41,6 +54,11 @@
       map.set(str(id), employee ? { ...clone(row), ...master, id: str(id), type: "employee", departmentId: master.dept ?? master.departmentId ?? master.department ?? row.departmentId ?? row.dept ?? row.department } : { ...(master || {}), ...clone(row), id: str(id), type: row.type || master?.type || "employee" });
     }
     return [...map.values()].map(row => ({ ...row, name: row.name || row.id, departmentId: department(st, row.type === "employee" && Object.hasOwn(row, "dept") ? row.dept : row.departmentId || row.dept || row.department), planningMode: row.planningMode || (row.type === "employee" ? "unique" : "unique"), quantity: row.planningMode === "unique" || !row.planningMode ? 1 : number(row.quantity ?? row.availableQuantity ?? row.stock), active: row.active !== false }));
+  }
+  function crews(st) {
+    const teams = st.settings?.datasets?.teams;
+    return arr(teams?.order).map(id => ({ ...teams.byId?.[id], id, employeeIds: unique(teams.byId?.[id]?.employeeIds) }))
+      .filter(team => team.name && team.employeeIds.length);
   }
   function normalize(value = {}) {
     const row = clone(value) || {}, employees = unique(row.employeeIds), bookings = [], booked = new Set();
@@ -178,6 +196,32 @@
     return result;
   }
   function shift(item, amount = {}, daysArg) { const options = typeof amount === "number" ? { minutes: amount, days: daysArg || 0 } : amount || {}, next = clone(item), days = Number(options.days || 0), minutes = Number(options.minutes || 0); if (days) next.date = addDays(item.date, days); if (minutes) { const span = interval(item); if (!span || span.start + minutes < 0 || span.end + minutes > 1440) return { ...next, startTime: "", endTime: "", shiftError: "Verplaatsing valt buiten de gekozen dag." }; next.startTime = timeString(span.start + minutes); next.endTime = timeString(span.end + minutes); } return next; }
+  function splitNightShift(st, item) {
+    const start = timeMinutes(item.startTime), end = timeMinutes(item.endTime);
+    if (!validDate(item.date) || start === null || end === null || start >= 1440 || end >= start)
+      throw new Error(tr("Kies een begintijd in de avond en een eerdere eindtijd op de volgende dag."));
+    if (item.actualHours > 0) throw new Error(tr("Verdeel een dienst vóór het registreren van gewerkte uren."));
+    if (arr(st.planningAssignments).some(existing=>existing.id === item.id + "_nacht"))
+      throw new Error(tr("Voor dit werk bestaat al een boeking na middernacht. Open die dagboeking om deze aan te passen."));
+    const before = normalize({ ...item, endTime: "24:00" });
+    if (end === 0) return [before];
+    const resourcesById = new Map(resources(st).map(row => [row.id, row]));
+    const after = normalize({ ...item, id: item.id + "_nacht", date: addDays(item.date, 1), startTime: "00:00",
+      carriedFromId: item.id, source: "manual", hoursSource: "manual-assignment",
+      resourceBookings: item.resourceBookings.filter(b => resourcesById.get(b.resourceId)?.planningMode !== "consumable"),
+      equipmentIds: [], toolIds: [], vehicleIds: [], workspaceIds: []
+    });
+    for (const key of ORIGIN_FIELDS) delete after[key];
+    // Allocate demand exactly once. Weight by crew working time so roster breaks count on the right day.
+    const ctx = calculationContext(st), first = assignedHours(st, before, ctx), second = assignedHours(st, after, ctx);
+    const share = first + second > 0 ? first / (first + second) : (1440 - start) / (1440 - start + end);
+    for (const field of ["hours", "remainingHours"]) {
+      if (before[field] === null) continue;
+      before[field] = round(item[field] * share);
+      after[field] = round(item[field] - before[field]);
+    }
+    return [before, after];
+  }
   function splitWork(st, source, options) {
     const parent = materialize(st, source), hours = number(options.hours);
     if (parent.locked) throw new Error(tr("Ontgrendel het werkpakket voordat je het restwerk verdeelt."));
@@ -258,6 +302,10 @@
       if (item.hours > assignedHours(st, item, ctx) + 1e-6) warn("UNASSIGNED_HOURS", "Een deel van de benodigde mensuren is nog niet toegewezen.", item);
       if (item.hours > 0 && item.requiredPeople === 0) warn("CREW_REQUIRED", "Leg het benodigde aantal mensen vast.", item);
       for (const requirement of item.requirements) {
+        if (requirement.type === "weld-inspection" &&
+            (requirement.url && requirement.url !== weldInspectionUrl(requirement.url) || requirement.status === "ready" && !requirement.url)) {
+          issue("error", "WELD_INSPECTION_LINK", "Vul de link naar de lasinspectie in WeldInspectPro in.", item);
+        }
         const severity = item.releaseStatus === "released" && requirement.critical !== false ? "error" : "warning";
         const title = requirement.label || tr("Benodigdheid");
         if (requirement.type === "certificate") {
@@ -317,6 +365,6 @@
     const stored = new Set(draft.planningAssignments.map(row => row.id)); for (const row of result.items) if (!stored.has(row.id)) { draft.planningAssignments.push(clone(row)); stored.add(row.id); }
     return result;
   }
-  const api = { version: 1, resources, missingCertificate, normalize, normalizeStored, list, sourceTasks, metrics, validate, applyToDraft, materialize, shift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
+  const api = { version: 1, weldInspectionUrl, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, metrics, validate, applyToDraft, materialize, shift, splitNightShift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
   root.CWS_DayPlanningModel = api;
 })(typeof window !== "undefined" ? window : globalThis);

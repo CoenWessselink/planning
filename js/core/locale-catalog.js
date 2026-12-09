@@ -4,11 +4,24 @@
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
   "Wissen":{"en":"Clear","de":"Leeren"},
+  "Berekende kolom":{"en":"Calculated column","de":"Berechnete Spalte"},
+  "Formule per rij, bijvoorbeeld =A*B. Maak leeg om de formule te verwijderen.":{"en":"Formula per row, for example =A*B. Clear to remove the formula.","de":"Formel je Zeile, zum Beispiel =A*B. Zum Entfernen der Formel leeren."},
+  "Ongeldige formule":{"en":"Invalid formula","de":"Ungültige Formel"},
+  "Webadres (http of https). Maak leeg om de link te verwijderen.":{"en":"Web address (http or https). Clear to remove the link.","de":"Webadresse (http oder https). Zum Entfernen des Links leeren."},
+  "Vul een geldig webadres in.":{"en":"Enter a valid web address.","de":"Geben Sie eine gültige Webadresse ein."},
   "Bibliotheek":{"en":"Library","de":"Bibliothek"},
   "Kies een geldige einddatum.": {"en": "Choose a valid end date.", "de": "Wählen Sie ein gültiges Enddatum."},
   "Verticale weekplanning": {"en": "Vertical weekly schedule", "de": "Vertikale Wochenplanung"},
   "Horizontale tijdlijn": {"en": "Horizontal timeline", "de": "Horizontale Zeitachse"},
   "Selecteer minstens één kolom.": {"en": "Select at least one column.", "de": "Wählen Sie mindestens eine Spalte aus."},
+  "Inspecties": {"en":"Inspections","de":"Prüfungen"},
+  "Nog te bevestigen": {"en":"Awaiting confirmation","de":"Bestätigung ausstehend"},
+  "Handmatig bevestigd": {"en":"Manually confirmed","de":"Manuell bestätigt"},
+  "Lasinspectie (WeldInspectPro)": {"en":"Weld inspection (WeldInspectPro)","de":"Schweißnahtprüfung (WeldInspectPro)"},
+  "Link naar lasinspectie": {"en":"Weld inspection link","de":"Link zur Schweißnahtprüfung"},
+  "Open in WeldInspectPro": {"en":"Open in WeldInspectPro","de":"In WeldInspectPro öffnen"},
+  "Vul de link naar de lasinspectie in WeldInspectPro in.": {"en":"Enter the link to the weld inspection in WeldInspectPro.","de":"Geben Sie den Link zur Schweißnahtprüfung in WeldInspectPro ein."},
+  "Voeg een keuring of lasinspectie toe aan een werkpakket in de dagplanning.": {"en":"Add an inspection or weld inspection to a work package in daily planning.","de":"Fügen Sie einem Arbeitspaket in der Tagesplanung eine Prüfung oder Schweißnahtprüfung hinzu."},
   "(klik om aan/uit te zetten)": {
     "en": "(click to turn on/off)",
     "de": "(zum Ein-/Ausschalten klicken)"

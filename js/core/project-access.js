@@ -215,6 +215,13 @@
     const id=app==='gantt'?String(fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.()||''):selectedProject;
     const key=[app,id,canManage(id),projects.map(([id,p])=>id+':'+p.name).join('|'),lang()].join('~');
     if(bar.dataset.key!==key){bar.dataset.key=key;bar.innerHTML=`${app==='projecten'?`<label><span>${esc(t('project'))}</span><select id="pa-project-select" aria-label="${esc(t('chooseProject'))}">${opt('',t('chooseProject'),id)}${projects.map(([pid,p])=>opt(pid,[p.nr,p.name||pid].filter(Boolean).join(' · '),id)).join('')}</select></label>`:`<span class="pa-toolbar-title">${esc(t('people'))}</span>`}<div class="pa-actions"><button class="pa-button" data-pa-open="people"${!id?' disabled':''}>${esc(t('people'))}</button>${canManage(id)?`<button class="pa-button pa-primary" data-pa-open="invite"${!id?' disabled':''}>${esc(t('invite'))}</button>`:''}${ownTaskRows(id).length?`<button class="pa-button" data-pa-open="tasks">${esc(t('ownTasks'))}</button>`:''}</div>`;bar.querySelector('select')?.addEventListener('change',e=>{selectedProject=e.target.value;attachFrame();});bar.querySelectorAll('[data-pa-open]').forEach(btn=>btn.onclick=async()=>{await open(app==='gantt'?fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.():selectedProject,btn.dataset.paOpen);if(btn.dataset.paOpen==='tasks'&&currentDialog)currentDialog.querySelector('[data-pa-action="own-tasks"]')?.click();});}
+    if(app==='projecten' && user().accessScope==='projects' && !bar.querySelector('[data-shared-boards]')){
+      const button=doc.createElement('button');
+      button.type='button';button.className='pa-button';button.dataset.sharedBoards='';
+      button.textContent=fr.contentWindow.CWSLocale?.t('Gedeelde planborden')||'Gedeelde planborden';
+      button.onclick=()=>fr.contentWindow.CWSBoardGrid.open();
+      bar.querySelector('.pa-actions').append(button);
+    }
     if(app==='projecten'){
       doc.querySelectorAll('.mobile-project-card[data-project-id]').forEach(card=>{if(card.querySelector('[data-pa-row]'))return;const btn=doc.createElement('button');btn.type='button';btn.className='pa-row-button';btn.dataset.paRow=card.dataset.projectId;btn.textContent=t('people');btn.onclick=()=>open(btn.dataset.paRow);(card.querySelector('.mobile-card-actions')||card).append(btn);});
     }

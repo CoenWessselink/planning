@@ -20,17 +20,26 @@
   const tr = value => window.CWSLocale?.t?.(value) || value;
   const txt = value => escaped(tr(value));
   const clone = value => structuredClone(value);
+  const fields = window.CWSBoardFields;
+  function cellHtml(row,col,read) {
+    const label=escaped(read(row,col.id));
+    const href=!col.formula && fields.safeLink(row.cells[col.id]?.href);
+    return href ? '<a href="'+escaped(href)+'" target="_blank" rel="noopener noreferrer">'+label+'</a>' : label;
+  }
   function open() {
     const existing = document.querySelector('dialog.cws-board-editor');
     if (existing) return existing.focus();
     const company = parent.CWSCompany, identity = company?.get?.();
     const user = parent.CWS?.getCurrentUser?.() || {};
-    const editable = ['admin','planner'].includes(user.role) && !identity?.supportSession;
+    const guest = user.accessScope === 'projects';
+    const editable = !guest && ['admin','planner'].includes(user.role) && !identity?.supportSession;
+    const canShare = editable && user.role === 'admin';
+    const heading = guest ? 'Gedeelde planborden' : 'Bedrijfsplanborden';
     const contextValid = () => company?.get?.()?.companyId === identity?.companyId && company?.get?.()?.email === identity?.email;
     const dialog = document.createElement('dialog');
     dialog.className = 'cws-board-editor';
-    dialog.setAttribute('aria-label', tr('Bedrijfsplanborden'));
-    dialog.innerHTML = '<header><h2>'+txt('Bedrijfsplanborden')+'</h2><button data-act="close" aria-label="'+txt('Sluiten')+'">×</button></header><div class="pb-actions"></div><p role="status" aria-live="polite"></p><div class="pb-grid-scroll"></div>';
+    dialog.setAttribute('aria-label', tr(heading));
+    dialog.innerHTML = '<header><h2>'+txt(heading)+'</h2><button data-act="close" aria-label="'+txt('Sluiten')+'">×</button></header><div class="pb-actions"></div><p role="status" aria-live="polite"></p><div class="pb-grid-scroll"></div>';
     document.body.append(dialog);
     dialog.showModal();
     const toolbar = dialog.querySelector('.pb-actions'), pane = dialog.querySelector('.pb-grid-scroll');
@@ -38,13 +47,18 @@
     let boards = [], board = null, dirty = false, busy = false, conflicted = false, retry = null, selection = [0,0,0,0];
     let past = [], future = [], drag = null, filter = '', second = null, timer = null;
     const assignments = () => (parent.CWS?.getState?.()?.planningAssignments || []).filter(item=>!item.deleted&&!item.deletedAt);
-    const matches = (row,columns,query) => !query || columns.some(col=>display(val(row,col)).toLocaleLowerCase().includes(query.toLocaleLowerCase())) ||
+    let readCell, printPreview;
+    function closePreview(){
+      if(printPreview?.open)printPreview.close();
+      printPreview=null;
+    }
+    const matches = (row,columns,query,read=readCell) => !query || columns.some(col=>read(row,col.id).toLocaleLowerCase().includes(query.toLocaleLowerCase())) ||
       (row.assignmentId && (assignments().find(item=>item.id===row.assignmentId)?.title || '').toLocaleLowerCase().includes(query.toLocaleLowerCase()));
 
     const doc = () => board.document;
     const write = () => editable && board && !board.locked && !busy && !conflicted;
     function leave() { return !dirty || window.confirm(tr('Niet-opgeslagen wijzigingen verlaten?')); }
-    function close() { if (!busy && leave()) { clearInterval(timer); dialog.close(); dialog.remove(); } }
+    function close() { if (!busy && leave()) { closePreview(); clearInterval(timer); document.removeEventListener('visibilitychange',refreshBoard); dialog.close(); dialog.remove(); } }
     dialog.oncancel = e => { e.preventDefault(); close(); };
     async function request(query = '', body) {
       if (!identity?.companyId || !identity.email || !contextValid()) throw Error(tr('Open de bedrijfsomgeving opnieuw.'));
@@ -53,16 +67,28 @@
       if (!contextValid() || !dialog.isConnected) throw Error(tr('Bedrijfscontext gewijzigd.'));
       const result = await response.json().catch(()=>({}));
       if (!response.ok || !result.ok) {
+        if (guest && [403,404].includes(response.status)) {
+          const deniedId = new URLSearchParams(query).get('id');
+          boards = boards.filter(item => item.boardId !== deniedId);
+          if (board && board.boardId === deniedId) {
+            closePreview();
+            board = null;
+            render();
+          }
+          throw Error(tr('Dit planbord is niet meer met je gedeeld.'));
+        }
         if (response.status===409 && body) conflicted=true;
         throw Error(result.error || tr('Bedrijfsplanborden zijn niet beschikbaar.'));
       }
       return result;
     }
     function adopt(value) {
+      if(guest && (board?.boardId!==value.boardId || board?.version!==value.version))closePreview();
       board=value;dirty=false;conflicted=false;retry=null;past=[];future=[];selection=[0,0,0,0];
       if (!boards.some(x=>x.boardId===value.boardId)) boards.push(value);
       boards=boards.map(x=>x.boardId===value.boardId?value:x);
       render();
+      status(tr('Opgeslagen')+' · v'+board.version);
     }
     async function saveAction(action) {
       const body={action,boardId:board.boardId,version:board.version};
@@ -70,7 +96,6 @@
       const signature=JSON.stringify(body);
       if (retry?.signature!==signature) retry={signature,requestId:uid()};
       adopt((await request('',{...body,requestId:retry.requestId})).board);
-      status(tr('Opgeslagen')+' · v'+board.version);
     }
     function seed(name,template) {
       const columns=formats[template].map(label=>({id:uid(),name:label}));
@@ -102,14 +127,20 @@
       }
     }
     const val=(row,column)=>row.cells[column.id]??'';
-    const display = value => typeof value==='string'||typeof value==='number'?String(value):String(value?.text??'');
-    function setValue(row,column,text) {
+    const display = fields.text;
+    function setValue(row,column,text,removeLink=false) {
+      if(column.formula)return;
       const previous=val(row,column);
-      row.cells[column.id]=previous&&typeof previous==='object'?{...previous,text}:text;
+      if(previous && typeof previous==='object'){
+        const next={...previous,text};
+        if(removeLink)delete next.href;
+        row.cells[column.id]=next;
+      }else row.cells[column.id]=text;
     }
     function beginEdit(td,initial){
       if(!write()||!td||td.querySelector('textarea'))return;
       const row=doc().rows[+td.dataset.r],col=doc().columns[+td.dataset.c],input=document.createElement('textarea');
+      if(col.formula){if(initial==null)editFormula(col);return;}
       input.value=initial??display(val(row,col));td.replaceChildren(input);input.focus();if(initial==null)input.select();
       let done=false;
       const finish=(commit=true)=>{if(done)return;done=true;const value=input.value;if(commit)edit(()=>setValue(row,col,value));if(input.isConnected)render();};
@@ -125,20 +156,21 @@
         (editable?actionButton('new','Nieuw planbord'):'')+(board?actionButton('reload','Herladen'):'')+
         (board&&editable?(!board.locked?actionButton('save','Opslaan',!dirty||conflicted)+actionButton('row','Rij toevoegen')+actionButton('column','Kolom toevoegen'):'')+
           actionButton('undo','Ongedaan',board.locked||!past.length&&!board.canUndo)+actionButton('redo','Opnieuw',board.locked||!future.length&&!board.canRedo)+
-          actionButton('lock',board.locked?'Ontgrendelen':'Vastzetten',dirty):'')+(board?actionButton('history','Historie')+actionButton('print','Afdrukken')+actionButton('theme',dialog.classList.contains('pb-dark')?'Licht':'Donker')+actionButton('split','Tweede planbord')+actionButton('fullscreen','Volledig scherm'):'');
+          actionButton('lock',board.locked?'Ontgrendelen':'Vastzetten',dirty):'')+(board?(canShare?actionButton('share','Delen met projectgasten'):'')+actionButton('print','Afdrukken')+(!guest?actionButton('history','Historie')+actionButton('split','Tweede planbord'):'')+actionButton('theme',dialog.classList.contains('pb-dark')?'Licht':'Donker')+actionButton('fullscreen','Volledig scherm'):'');
       toolbar.querySelectorAll('button,select').forEach(el=>{if(busy)el.disabled=true;});
     }
     function render(){
       tools();if(!board){pane.replaceChildren();return;}
       const d=doc(),[a,b,c,k]=bounds(),covered=new Set(),merged=new Map();
+      readCell=fields.reader(d);
       for(const merge of d.merges||[]){
         const first=cellKey(merge.rows[0],merge.columns[0]);merged.set(first,merge);
         for(const row of merge.rows)for(const col of merge.columns){const key=cellKey(row,col);if(key!==first)covered.add(key);}
       }
-      pane.innerHTML='<table role="grid" aria-label="'+escaped(board.name)+'"><thead><tr><th></th>'+d.columns.map((col,i)=>'<th data-col="'+i+'" draggable="'+Boolean(write())+'" style="min-width:'+Math.min(800,Math.max(64,Number(col.width)||140))+'px">'+escaped(col.name)+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map((row,r)=>'<tr><th data-row="'+r+'" draggable="'+Boolean(write())+'">'+(r+1)+'</th>'+d.columns.map((col,i)=>{
+      pane.innerHTML='<table role="grid" aria-label="'+escaped(board.name)+'"><thead><tr><th></th>'+d.columns.map((col,i)=>'<th data-col="'+i+'" title="'+escaped(col.formula?fields.formulaText(col.formula,d.columns):'')+'" draggable="'+Boolean(write())+'" style="min-width:'+Math.min(800,Math.max(64,Number(col.width)||140))+'px">'+escaped(col.name)+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map((row,r)=>'<tr><th data-row="'+r+'" draggable="'+Boolean(write())+'">'+(r+1)+'</th>'+d.columns.map((col,i)=>{
         const id=cellKey(row.id,col.id),m=merged.get(id);if(covered.has(id))return '';
         const value=val(row,col),style=value?.style||{};
-        return '<td role="gridcell" tabindex="'+(r===selection[2]&&i===selection[3]?0:-1)+'" data-r="'+r+'" data-c="'+i+'" aria-selected="'+(r>=a&&r<=c&&i>=b&&i<=k)+'" title="'+escaped(value?.comment||'')+'" style="'+(style.bold?'font-weight:bold;':'')+(style.italic?'font-style:italic;':'')+(style.underline?'text-decoration:underline;':'')+(/^#[0-9a-f]{6}$/i.test(style.color)?'background-color:'+style.color+';':'')+'" '+(m?'rowspan="'+m.rows.length+'" colspan="'+m.columns.length+'"':'')+'>'+escaped(display(value))+'</td>';
+        return '<td role="gridcell" tabindex="'+(r===selection[2]&&i===selection[3]?0:-1)+'" data-r="'+r+'" data-c="'+i+'" aria-selected="'+(r>=a&&r<=c&&i>=b&&i<=k)+'" title="'+escaped(value?.comment||'')+'" style="'+(style.bold?'font-weight:bold;':'')+(style.italic?'font-style:italic;':'')+(style.underline?'text-decoration:underline;':'')+(/^#[0-9a-f]{6}$/i.test(style.color)?'background-color:'+style.color+';':'')+'" '+(m?'rowspan="'+m.rows.length+'" colspan="'+m.columns.length+'"':'')+'>'+cellHtml(row,col,readCell)+'</td>';
       }).join('')+'</tr>').join('')+'</tbody></table>';
       for(const row of pane.querySelectorAll('tbody tr')){
         const record=d.rows[Number(row.querySelector('[data-row]').dataset.row)];
@@ -179,7 +211,7 @@
         if(pinned)top+=row.getBoundingClientRect().height;
       }
     }
-    function clipText(){const [a,b,c,d]=bounds(),out=[];for(let r=a;r<=c;r++){if(!doc().rows[r])continue;const line=[];for(let i=b;i<=d;i++){const col=doc().columns[i];if(col)line.push(display(val(doc().rows[r],col)).replace(/"/g,'""').replace(/^([\s\S]*)$/,(_,text)=>/[\t\r\n"]/.test(text)?'"'+text+'"':text));}out.push(line.join('\t'));}return out.join('\r\n');}
+    function clipText(){const [a,b,c,d]=bounds(),out=[];for(let r=a;r<=c;r++){if(!doc().rows[r])continue;const line=[];for(let i=b;i<=d;i++){const col=doc().columns[i];if(col)line.push(readCell(doc().rows[r],col.id).replace(/"/g,'""').replace(/^([\s\S]*)$/,(_,text)=>/[\t\r\n"]/.test(text)?'"'+text+'"':text));}out.push(line.join('\t'));}return out.join('\r\n');}
     function paste(text) {
       if(!text||!write())return;
       const lines=[[]];let quoted=false,word='';
@@ -187,15 +219,16 @@
       lines.at(-1).push(word);if(lines.length>1&&lines.at(-1).join('')==='')lines.pop();
       const [r,c]=bounds(),width=Math.max(...lines.map(line=>line.length));
       if(r+lines.length>5000||c+width>256){status(tr('Deze selectie is te groot.'));return;}
-      edit(d=>{while(d.columns.length<c+width)d.columns.push({id:uid(),name:''});while(d.rows.length<r+lines.length)d.rows.push({id:uid(),cells:{}});lines.forEach((line,j)=>line.forEach((v,i)=>setValue(d.rows[r+j],d.columns[c+i],v)));});
+      edit(d=>{while(d.columns.length<c+width)d.columns.push({id:uid(),name:''});while(d.rows.length<r+lines.length)d.rows.push({id:uid(),cells:{}});lines.forEach((line,j)=>line.forEach((v,i)=>setValue(d.rows[r+j],d.columns[c+i],v,true)));});
     }
     function pruneMerges(d,rowIds,colIds){d.merges=(d.merges||[]).filter(m=>!m.rows.some(x=>rowIds.has(x))&&!m.columns.some(x=>colIds.has(x)));}
     function command(action){
       const [a,b,c,k]=bounds();
       if(action==='fill-down'||action==='fill-right')return edit(d=>{
         rangeCells((row,col,r,i)=>{
+          if(col.formula)return;
           if(action==='fill-down' && r>a)row.cells[col.id]=clone(val(d.rows[a],col));
-          if(action==='fill-right' && i>b)row.cells[col.id]=clone(val(row,d.columns[b]));
+          if(action==='fill-right' && i>b)row.cells[col.id]=d.columns[b].formula?readCell(row,d.columns[b].id):clone(val(row,d.columns[b]));
         });
       });
       if(action==='freeze-row'||action==='freeze-column'||action==='unfreeze')return edit(d=>{
@@ -203,7 +236,7 @@
         if(action==='freeze-row' && d.rows[a])d.frozenRow=d.rows[a].id;
         if(action==='freeze-column' && d.columns[b])d.frozenColumn=d.columns[b].id;
       });
-      if(action==='clear')return edit(()=>rangeCells((row,col)=>setValue(row,col,'')));
+      if(action==='clear')return edit(()=>rangeCells((row,col)=>setValue(row,col,'',true)));
       if(action==='row'||action==='above'||action==='below')return edit(d=>d.rows.splice(action==='row'?d.rows.length:action==='above'?a:c+1,0,{id:uid(),cells:{}}));
       if(action==='column'||action==='left'||action==='right')return edit(d=>d.columns.splice(action==='column'?d.columns.length:action==='left'?b:k+1,0,{id:uid(),name:''}));
       if(action==='duplicate')return edit(d=>d.rows.splice(c+1,0,...d.rows.slice(a,c+1).map(row=>({...clone(row),id:uid()}))));
@@ -223,9 +256,9 @@
       if(!second||!target)return;
       const snapshot=second.board?.boardId===board?.boardId?board:second.board;
       if(!snapshot){target.replaceChildren();return;}
-      const d=snapshot.document;
+      const d=snapshot.document,read=snapshot===board?readCell:fields.reader(d);
       target.innerHTML='<table><thead><tr>'+d.columns.map(col=>'<th>'+escaped(col.name)+'</th>').join('')+'</tr></thead><tbody>'+
-        d.rows.filter(row=>matches(row,d.columns,second.query)).map(row=>'<tr>'+d.columns.map(col=>'<td>'+escaped(display(val(row,col)))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+        d.rows.filter(row=>matches(row,d.columns,second.query,read)).map(row=>'<tr>'+d.columns.map(col=>'<td>'+cellHtml(row,col,read)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
     }
     function split(){
       if(second){dialog.querySelector('.pb-split').replaceWith(pane);second=null;return;}
@@ -247,8 +280,34 @@
       form.onsubmit=e=>{e.preventDefault();const id=form.elements.assignment.value;
         edit(()=>{if(id)row.assignmentId=id;else delete row.assignmentId;});form.remove();};
     }
+    function editFormula(col){
+      if(!write() || !col)return;
+      const help=tr('Formule per rij, bijvoorbeeld =A*B. Maak leeg om de formule te verwijderen.');
+      const labels=doc().columns.map((item,i)=>fields.columnLetter(i)+' · '+item.name).join('   ');
+      const source=prompt(help+'\n'+labels,fields.formulaText(col.formula,doc().columns));
+      if(source===null)return;
+      if(!source.trim())return edit(()=>{delete col.formula;});
+      try{
+        const definition=fields.formula(source.trim(),doc().columns);
+        edit(()=>{col.formula=definition;});
+      }catch(error){status(tr('Ongeldige formule')+' '+error.message);}
+    }
+    function editHyperlink(){
+      if(!write())return;
+      const row=doc().rows[selection[2]],col=doc().columns[selection[3]];
+      if(!row||!col||col.formula)return;
+      const value=val(row,col),raw=prompt(tr('Webadres (http of https). Maak leeg om de link te verwijderen.'),fields.safeLink(value?.href));
+      if(raw===null)return;
+      const href=fields.safeLink(raw.trim());
+      if(raw.trim()&&!href){status(tr('Vul een geldig webadres in.'));return;}
+      if(!href&&!value?.href)return;
+      edit(()=>{const cell=typeof value==='object'&&value?{...value}:{text:display(value)};
+        if(href)cell.href=href;else delete cell.href;
+        row.cells[col.id]=cell;
+      });
+    }
     function closeMenu(){dialog.querySelector('.pb-grid-menu')?.remove();}
-    const choices=[['above','Rij erboven'],['below','Rij eronder'],['duplicate','Rij dupliceren'],['remove-row','Rij verwijderen'],['left','Kolom links'],['right','Kolom rechts'],['rename','Kolomnaam'],['width','Kolombreedte'],['remove-column','Kolom verwijderen'],['copy','Kopiëren'],['cut','Knippen'],['paste','Plakken'],['fill-down','Omlaag vullen'],['fill-right','Naar rechts vullen'],['freeze-row','Rijen t/m hier vastzetten'],['freeze-column','Kolommen t/m hier vastzetten'],['unfreeze','Rijen en kolommen vrijgeven'],['clear','Wissen'],['merge','Samenvoegen'],['unmerge','Samenvoegen opheffen'],['bold','Vet'],['italic','Cursief'],['underline','Onderstrepen'],['comment','Opmerking'],['color','Kleur'],['link','Inzet koppelen']];
+    const choices=[['above','Rij erboven'],['below','Rij eronder'],['duplicate','Rij dupliceren'],['remove-row','Rij verwijderen'],['left','Kolom links'],['right','Kolom rechts'],['rename','Kolomnaam'],['formula','Berekende kolom'],['hyperlink','Hyperlink'],['width','Kolombreedte'],['remove-column','Kolom verwijderen'],['copy','Kopiëren'],['cut','Knippen'],['paste','Plakken'],['fill-down','Omlaag vullen'],['fill-right','Naar rechts vullen'],['freeze-row','Rijen t/m hier vastzetten'],['freeze-column','Kolommen t/m hier vastzetten'],['unfreeze','Rijen en kolommen vrijgeven'],['clear','Wissen'],['merge','Samenvoegen'],['unmerge','Samenvoegen opheffen'],['bold','Vet'],['italic','Cursief'],['underline','Onderstrepen'],['comment','Opmerking'],['color','Kleur'],['link','Inzet koppelen']];
     function menu(x,y) {
       closeMenu();if(!write())return;
       const node=document.createElement('div');node.className='pb-grid-menu';node.setAttribute('role','menu');
@@ -285,12 +344,26 @@
         return;
       }
       if(id==='paste'&&write()){paste(await navigator.clipboard.readText());return;}
-      if(id==='split'){split();return;}
+      if(id==='share' && canShare){window.CWSBoardSharing.open(board,request);return;}
+      if(id==='split' && !guest){split();return;}
       if(id==='link'){linkRow();return;}
+      if(id==='formula')return editFormula(doc().columns[selection[3]]);
+      if(id==='hyperlink')return editHyperlink();
       if(id==='theme'){dialog.classList.toggle('pb-dark');tools();return;}
       if(id==='print'){
+        const opened=board;
+        async function checkAccess(){
+          try{
+            const reply=await request('?id='+encodeURIComponent(opened.boardId));
+            if(board!==opened)return false;
+            if(reply.board.version===opened.version)return true;
+            adopt(reply.board);
+          }catch(error){closePreview();status(error.message);}
+          return false;
+        }
+        if(guest && !await checkAccess())return;
         const filtered=new Set(doc().rows.filter(row=>matches(row,doc().columns,filter)).map(row=>row.id));
-        window.CWSFreeBoardPrint({board,filtered,selection:bounds(),display,company:identity.companyName||''});return;
+        printPreview=window.CWSFreeBoardPrint({board,filtered,selection:bounds(),display:readCell,company:identity.companyName||'',checkAccess:guest?checkAccess:null});return;
       }
       if(id==='fullscreen'){if(document.fullscreenElement)await document.exitFullscreen();else await dialog.requestFullscreen();return;}
       if(['save','undo','redo','lock'].includes(id)&&!editable)return;
@@ -353,7 +426,7 @@
       if(e.target.matches('input,textarea,select')||!board)return;
       const mod=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),td=e.target.closest('td[data-r]');
       if(mod&&['s','z','y'].includes(key)){e.preventDefault();return void run(key==='s'?'save':key==='y'||e.shiftKey?'redo':'undo');}
-      if(!td)return;
+      if(!td||e.target.closest('a'))return;
       const r=+td.dataset.r,c=+td.dataset.c;
       if(e.shiftKey&&e.key==='F10'){e.preventDefault();const box=td.getBoundingClientRect();return menu(box.x,box.bottom);}
       if(mod&&key==='a'){e.preventDefault();selection=[0,0,0,0];return focusCell(doc().rows.length-1,doc().columns.length-1,true);}
@@ -367,21 +440,29 @@
     const search=document.createElement('input');search.type='search';search.placeholder=tr('Planbord doorzoeken');search.setAttribute('aria-label',search.placeholder);
     search.oninput=()=>{filter=search.value;render();};toolbar.after(search);
     let refreshing=false;
-    timer=setInterval(async()=>{
-      if(refreshing||!dialog.isConnected||!board||busy||dirty||document.hidden||dialog.querySelector('textarea,.pb-new,.pb-grid-menu'))return;
+    const canRefresh = () => dialog.isConnected && !busy && !dirty && !document.hidden &&
+      !dialog.querySelector('textarea,.pb-new,.pb-grid-menu');
+    async function refreshBoard(){
+      if(refreshing||!board||!canRefresh())return;
       refreshing=true;
       const current=board,side=second;
       try{
         const data=await request('?id='+encodeURIComponent(current.boardId));
-        if(board===current&&!dirty&&!busy&&data.board.version>board.version)adopt(data.board);
+        if(board===current&&canRefresh()&&data.board.version>board.version)adopt(data.board);
         if(side&&side===second&&side.board?.boardId!==board.boardId){
           const id=side.board.boardId,next=await request('?id='+encodeURIComponent(id));
           if(side===second&&second.board.boardId===id){second.board=next.board;showSecond();}
         }
-      }catch(error){if(!contextValid())close();}finally{refreshing=false;}
-    },15000);
+      }catch(error){if(!contextValid())close();else if(guest&&!board)status(error.message);}finally{refreshing=false;}
+    }
+    timer=setInterval(refreshBoard,15000);
+    if(guest)document.addEventListener('visibilitychange',refreshBoard);
     busy=true;tools();status(tr('Laden…'));
-    request().then(async data=>{boards=data.boards;if(boards.length)adopt((await request('?id='+encodeURIComponent(boards[0].boardId))).board);status('');})
+    request().then(async data=>{
+      boards=data.boards;
+      if(boards.length)adopt((await request('?id='+encodeURIComponent(boards[0].boardId))).board);
+      else status(guest ? tr('Er zijn geen planborden met je gedeeld.') : '');
+    })
       .catch(err=>status(err.message)).finally(()=>{busy=false;render();});
   }
   window.CWSBoardGrid={open};

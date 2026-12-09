@@ -1093,7 +1093,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       ["name",CWSL.t("Naam")],["email",CWSL.t("E-mail")],["role",CWSL.t("Rol")],["dept",CWSL.t("Afdeling")]
     ]},
     teams: { key:"teams", title:CWSL.t("Teams"), hint:CWSL.t("Teams en afdelingen."), cols:[
-      ["name",CWSL.t("Team")],["lead",CWSL.t("Teamleider (UserId)")]
+      ["name",CWSL.t("Team")],["lead",CWSL.t("Teamleider (UserId)")],["employeeIds",CWSL.t("Medewerkers")]
     ]},
     categorieen: { key:"categories", title:CWSL.t("Projectcategorieën"), hint:CWSL.t("Categorieën en tags."), cols:[
       ["code",CWSL.t("Code")],["name",CWSL.t("Naam")]
@@ -1429,6 +1429,20 @@ let editCtx = { mode:"new", sec:"", id:"" };
       const tr=document.createElement("tr");
       m.cols.forEach(([k,_label])=>{
         const td=document.createElement("td");
+        if (dsCtx.dsKey === "teams" && k === "employeeIds") {
+          const members = new Set(Array.isArray(r[k]) ? r[k] : []);
+          const state = CWS.getState();
+          const people = new Map(Object.entries(state.resources?.byId || {}).filter(([,p])=>p.type==="employee"));
+          for (const person of state.settings?.tables?.employees || []) people.set(String(person.id || person.email || person.name), person);
+          const select = document.createElement("select");
+          select.className = "input"; select.multiple = true; select.setAttribute("aria-label", CWSL.t("Medewerkers"));
+          for (const id of members) if (!people.has(id)) people.set(id,{name:id,active:false});
+          for (const [id, person] of people) {
+            if (person.active !== false || members.has(id)) select.add(new Option(person.name || id,id,false,members.has(id)));
+          }
+          select.onchange = () => dsSet(d => { d.byId[r.id].employeeIds = Array.from(select.selectedOptions, o=>o.value); });
+          td.append(select); tr.append(td); return;
+        }
         if(String(k).toLowerCase()==="color"){
           const key=normalizeTplColor(r[k]||"c1");
           td.contentEditable = "false";

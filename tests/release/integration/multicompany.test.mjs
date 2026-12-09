@@ -470,3 +470,61 @@ test('only platform operators can link native product tenants; every change pres
   assert.equal((await (await read('?q=missing')).json()).customers.length,0);
   assert.throws(()=>db.sqlite.exec("DELETE FROM cws_platform_customer_history"),/IMMUTABLE/);
 });
+
+test('a project guest sees only explicitly shared boards in the selected company until access expires or is revoked',async t=>{
+  const db=await fixture(t),boards=await import('../../../functions/api/planboards.js');
+  const guest='guest@example.test',other='other@example.test';
+  const get=(query='',options={})=>boards.onRequestGet(ctx(db,'/api/planboards'+query,options));
+  const post=(body,options={})=>boards.onRequestPost(ctx(db,'/api/planboards',{...options,method:'POST',body}));
+  const asGuest={email:guest},inB={email:OWNER_B,companyId:B};
+  async function addGuest(company,email) {
+    await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,access_scope) VALUES(?,?,'Test','viewer','projects')").bind(company,email).run();
+    await db.prepare("INSERT INTO cws_project_members(company_id,email,project_id,role,created_by,updated_by) VALUES(?,?,'project-one','viewer',?,?)").bind(company,email,OWNER_A,OWNER_A).run();
+  }
+  async function create(boardId,name,options) {
+    const body={action:'create',boardId,version:0,name,requestId:crypto.randomUUID(),document:{view:'list',columns:[],rows:[]}};
+    assert.equal((await post(body,options)).status,200);
+  }
+  await addGuest(A,guest);await addGuest(A,other);await addGuest(B,guest);
+  await create('open','Company A');await create('hidden','Private');await create('open','Company B',inB);
+  const grant={action:'grant-view',boardId:'open',email:guest},revoke={...grant,action:'revoke-view'};
+  assert.deepEqual((await jsonBody(await get('',asGuest))).boards,[]);
+  assert.equal((await post({...grant,email:OWNER_A})).status,409);
+  assert.equal((await post({...grant,boardId:'missing'})).status,409);
+  assert.equal((await post(grant,asGuest)).status,403);
+  assert.equal((await post(grant)).status,200);
+  assert.equal((await post(grant)).status,200);
+  const members=await jsonBody(await get('?id=open&members=1'));
+  assert.deepEqual(members.members,[{email:guest}]);assert.deepEqual(members.eligible,[{email:guest},{email:other}]);
+  assert.deepEqual((await jsonBody(await get('',asGuest))).boards.map(b=>b.boardId),['open']);
+  assert.deepEqual((await jsonBody(await get('',{email:other}))).boards,[]);
+  assert.deepEqual((await jsonBody(await get('',{...asGuest,companyId:B}))).boards,[]);
+  const board=(await jsonBody(await get('?id=open',asGuest))).board;
+  assert.equal(board.name,'Company A');assert.deepEqual(board.document.rows,[]);assert.equal(board.updatedBy,undefined);
+  assert.equal((await get('?id=hidden',asGuest)).status,404);
+  assert.equal((await get('?id=open&history=1',asGuest)).status,403);
+  assert.equal((await get('?id=open&version=1',asGuest)).status,403);
+  assert.equal((await get('?id=open&members=1',asGuest)).status,403);
+  assert.equal((await post({action:'lock',boardId:'open',version:1,requestId:crypto.randomUUID()},asGuest)).status,403);
+  assert.equal((await post(revoke)).status,200);
+  assert.equal((await get('?id=open',asGuest)).status,404);
+  assert.equal((await post(grant)).status,200);
+  await db.prepare("UPDATE cws_project_members SET expires_at='2001-01-01' WHERE company_id=? AND email=?").bind(A,guest).run();
+  assert.equal((await get('?id=open',asGuest)).status,403);
+  assert.equal((await post(grant)).status,409);
+  await db.prepare("INSERT INTO cws_project_members(company_id,email,project_id,role,created_by,updated_by) VALUES(?,?,'later-project','viewer',?,?)").bind(A,guest,OWNER_A,OWNER_A).run();
+  assert.equal((await get('?id=open',asGuest)).status,404,'a later invitation cannot restore the board');
+  assert.equal((await post(grant)).status,200);
+  await db.prepare("UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?").bind(A,guest).run();
+  await db.prepare("UPDATE cws_project_members SET active=1 WHERE company_id=? AND email=? AND project_id='later-project'").bind(A,guest).run();
+  assert.equal((await get('?id=open',asGuest)).status,404,'restoring a revoked project requires fresh board authorization');
+  assert.equal((await post(grant)).status,200);
+  await db.prepare("UPDATE cws_memberships SET active=0 WHERE company_id=? AND email=?").bind(A,guest).run();
+  await db.prepare("UPDATE cws_memberships SET active=1 WHERE company_id=? AND email=?").bind(A,guest).run();
+  assert.equal((await get('?id=open',asGuest)).status,404);
+  assert.equal((await post(revoke)).status,200); // retry with no current grant
+  assert.deepEqual((await jsonBody(await get('?id=open&members=1'))).members,[]);
+  const events=db.sqlite.prepare("SELECT actor_email,action,metadata_json FROM audit_log WHERE tenant_id=? AND entity_type='planboard' AND entity_id='open' ORDER BY id").all(A);
+  assert.deepEqual(events.map(item=>item.action),['planboard_guest_granted','planboard_guest_revoked','planboard_guest_granted','planboard_guest_granted','planboard_guest_granted']);
+  assert.ok(events.every(item=>item.actor_email===OWNER_A&&JSON.parse(item.metadata_json).targetEmail===guest));
+});

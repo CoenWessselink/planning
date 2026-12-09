@@ -3,6 +3,11 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Ploeg kiezen": {en:"Choose a crew",de:"Team auswählen"},
+    "Nachtdienst tot de volgende dag": {en:"Night shift ending the next day",de:"Nachtschicht bis zum Folgetag"},
+    "Kies een begintijd in de avond en een eerdere eindtijd op de volgende dag.": {en:"Choose a start time and an earlier finish time on the next day.",de:"Eine Startzeit und eine frühere Endzeit am Folgetag wählen."},
+    "Verdeel een dienst vóór het registreren van gewerkte uren.": {en:"Split the shift before recording actual hours.",de:"Die Schicht vor dem Erfassen der Iststunden aufteilen."},
+    "Voor dit werk bestaat al een boeking na middernacht. Open die dagboeking om deze aan te passen.": {en:"A booking after midnight already exists for this work. Open it to make changes.",de:"Für diese Arbeit besteht bereits eine Buchung nach Mitternacht. Zur Änderung diese Tagesbuchung öffnen."},
     "Bedrijfsplanborden": { en: "Company boards", de: "Betriebliche Plantafeln" },
     "Een ander scherm heeft je weergave gewijzigd.": {en:"Another screen changed your view.",de:"Eine andere Ansicht hat Ihre Einstellungen geändert."},
     "De persoonlijke weergave kon niet worden gesynchroniseerd.": {en:"Your personal view could not be synchronized.",de:"Ihre persönliche Ansicht konnte nicht synchronisiert werden."},

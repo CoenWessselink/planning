@@ -4,6 +4,11 @@
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2"/>
 <script src="../js/core/project_status_model.js?v=20261203-language-complete2"></script>
+<link rel="stylesheet" href="../css/planboard-grid.css"/>
+<script defer src="../js/core/free-board-print.js"></script>
+<script defer src="../js/core/planboard-sharing.js"></script>
+<script defer src="../js/core/planboard-fields.js"></script>
+<script defer src="../js/core/planboard-grid.js"></script>
 <style>
   /* V55 — Projecten: alles op één pagina met infinite scroll, zonder paginering */
   .projects-infinite-panel{
@@ -486,10 +491,35 @@ var CWS = window.CWS;</script>
     }
     more.onclick=read;await read();
   }
+  function projectInspections(projectId){
+    const state=CWS.getState(), project=state.projects?.byId?.[projectId];
+    if(!project)return;
+    const container=document.createElement("section"),list=document.createElement("ul");
+    const statuses={ready:"Handmatig bevestigd",blocked:"Geblokkeerd",pending:"Nog te bevestigen"};
+    for(const job of state.planningAssignments||[]){
+      if(job.projectId!==projectId || job.status==="geannuleerd")continue;
+      for(const check of job.requirements||[]){
+        if(check.type!=="inspection" && check.type!=="weld-inspection")continue;
+        const row=document.createElement("li");
+        row.textContent=[job.title,check.label,CWSL.t(statuses[check.status]||statuses.pending)].filter(Boolean).join(" · ");
+        const url=check.type==="weld-inspection" && window.parent.CWS_DayPlanningModel?.weldInspectionUrl(check.url);
+        if(url){
+          const link=document.createElement("a");
+          link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=CWSL.t("Open in WeldInspectPro");
+          row.append(" · ",link);
+        }
+        list.append(row);
+      }
+    }
+    if(list.childElementCount)container.append(list);
+    else container.textContent=CWSL.t("Voeg een keuring of lasinspectie toe aan een werkpakket in de dagplanning.");
+    UI.openModal({title:CWSL.t("Inspecties")+" · "+(project.name||projectId),contentEl:container,actions:[{label:CWSL.t("Sluiten"),onClick:({close})=>close()}]});
+  }
   function projectDestinations(id){
     const shell=window.parent,allowed=key=>!shell.CWSCompany?.moduleAllowed || shell.CWSCompany.moduleAllowed(key);
     const links=[["gantt","Gantt"],["capaciteit","Capaciteit"],["capaciteit-dagplanning","Dagplanning"],["projectoverzicht","Project 360"]]
       .filter(([key])=>allowed(key));
+    if(allowed("capaciteit-dagplanning"))links.push(["inspections","Inspecties"]);
     if(allowed("gantt"))links.push(["revisions","Revisies"]);
     if(allowed("afdelingsplanning"))links.push(["afdelingsplanning","Afdelingsplanning"]);
     if(allowed("capaciteit-dagplanning"))links.push(["boards","Planbord"]);
@@ -499,6 +529,7 @@ var CWS = window.CWS;</script>
     if(shell.CWS_ProjectAccess?.open)links.push(["members","Leden en rechten"]);
     return links.map(([key,label])=>({label:CWSL.t(label),action:()=>{
       if(!CWS.getState().projects?.byId?.[id])return;
+      if(key==="inspections")return projectInspections(id);
       if(key==="files")return projectDocuments(id);
       if(key==="materials"){
         const source=new URL("/materiaalplanning/",location.origin);source.searchParams.set("planningProjectId",id);

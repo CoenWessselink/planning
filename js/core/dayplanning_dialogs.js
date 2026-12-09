@@ -17,6 +17,8 @@
   const deliveryLabel=status=>t(({not_requested:'Alleen deel-link',not_configured:'Maildienst niet beschikbaar',sent:'Uitnodiging verstuurd.',failed:'E-mailverzending niet bevestigd',sending:'E-mailverzending nog onzeker'})[status]||'E-mailverzending niet bevestigd');
   const field=(label,content,wide=false)=>`<label class="dp-field${wide?' dp-field-wide':''}"><span>${esc(t(label))}</span>${content}</label>`;
   const input=(name,value='',type='text',extra='')=>`<input name="${esc(name)}" type="${type}" value="${esc(value)}" ${extra}>`;
+  const displayEnd = value => value === '24:00' ? '00:00' : value;
+  const dayEnd = (start,end) => start && start !== '00:00' && end === '00:00' ? '24:00' : end;
   const hourInput=(name,value,extra='')=>input(name,typeof value==='number'?value.toLocaleString(L.locale(),{useGrouping:false,maximumFractionDigits:20}):value,'text',`inputmode="decimal" pattern="([0-9]+([.,][0-9]+)?|[.,][0-9]+)" ${extra}`);
   const decimal=value=>value===''?null:Number(value.replace(',','.'));
   const options=(rows,value)=>rows.map(r=>{const v=Array.isArray(r)?r[0]:r,txt=Array.isArray(r)?r[1]:r;return `<option value="${esc(v)}"${String(v)===String(value)?' selected':''}>${esc(txt)}</option>`;}).join('');
@@ -54,16 +56,22 @@
     const check=M().validate(candidate,items,{replacingIds:items.map(row=>row.id)});
     if(!check.ok)throw new Error([...new Set(check.errors.map(e=>t(e.message)))].join('\n'));
   }
-  async function saveItems(items,{reason='dayplanning_assignment_updated',removeIds=[],compare=false}={}){
-    for(const a of items)if(!canEdit(a.departmentId))throw new Error(t('Je hebt geen bewerkrechten voor deze afdeling.'));
-    const existing=M().list(state());for(const id of removeIds){const a=existing.find(x=>x.id===id);if(!a||!canEdit(a.departmentId))throw new Error(t('Je hebt geen bewerkrechten voor deze afdeling.'));}
-    const result=C().mutate(reason,{assignmentIds:items.map(x=>x.id),removeIds},draft=>{const applied=M().applyToDraft(draft,items,{replacingIds:items.map(x=>x.id),removeIds});if(!applied.ok)throw new Error(applied.errors.map(e=>e.message).join('\n'));return draft;});
-    if(result?.ok===false)throw new Error(result.errors?.join('\n')||t('Opslaan is niet gelukt.'));
+  async function persistItems(items, reason, removeIds, compare) {
     const verifyMerge=merged=>{
       const check=M().validate(merged,items,{replacingIds:items.map(item=>item.id),removeIds});
       if(!check.ok) throw new Error(check.errors.map(error=>error.message).join('\n'));
     };
-    await persist(reason,compare ? verifyMerge : null);B()?.refresh?.();return result;
+    await persist(reason,compare ? verifyMerge : null);
+    B()?.refresh?.();
+  }
+  async function saveItems(items,{reason='dayplanning_assignment_updated',removeIds=[],compare=false,onStaged}={}){
+    for(const a of items)if(!canEdit(a.departmentId))throw new Error(t('Je hebt geen bewerkrechten voor deze afdeling.'));
+    const existing=M().list(state());for(const id of removeIds){const a=existing.find(x=>x.id===id);if(!a||!canEdit(a.departmentId))throw new Error(t('Je hebt geen bewerkrechten voor deze afdeling.'));}
+    const result=C().mutate(reason,{assignmentIds:items.map(x=>x.id),removeIds},draft=>{const applied=M().applyToDraft(draft,items,{replacingIds:items.map(x=>x.id),removeIds});if(!applied.ok)throw new Error(applied.errors.map(e=>e.message).join('\n'));return draft;});
+    if(result?.ok===false)throw new Error(result.errors?.join('\n')||t('Opslaan is niet gelukt.'));
+    onStaged?.();
+    await persistItems(items,reason,removeIds,compare);
+    return result;
   }
   const getAssignment=id=>M().list(state()).find(a=>String(a.id)===String(id));
   function resolveAssignment(value={}){
@@ -99,12 +107,13 @@
       ${field('Werk',input('title',original.title||'', 'text',`maxlength="240" required ${readonly?'readonly':''}`))}
       ${field('Afdeling',select('departmentId',deptRows,original.departmentId,readonly?'disabled':''))}
       ${field('Datum',input('date',original.date,'date',`required ${readonly?'readonly':''}`))}
-      <div class="dp-form-inline">${field('Van',input('startTime',original.startTime,'time',`step="60" ${readonly?'readonly':''}`))}${field('Tot',input('endTime',original.endTime,'time',`step="60" ${readonly?'readonly':''}`))}</div>
+      <div class="dp-form-inline">${field('Van',input('startTime',original.startTime,'time',`step="60" ${readonly?'readonly':''}`))}${field('Tot',input('endTime',displayEnd(original.endTime),'time',`step="60" ${readonly?'readonly':''}`))}</div>
+      ${!readonly ? field('Nachtdienst tot de volgende dag', '<input type="checkbox" name="overnight">') : ''}
       ${field('Benodigde mensen',input('requiredPeople',original.requiredPeople,'number',`min="0" max="1000" step="1" ${readonly?'readonly':''}`))}
       ${field('Benodigde mensuren',hourInput('hours',original.hours??Math.max(0,(M().timeMinutes(original.endTime)-M().timeMinutes(original.startTime))/60*original.requiredPeople),readonly?'readonly':''))}
     </div><div class="dp-hours-actions"><button type="button" class="dp-link" data-action="calculate-hours" ${readonly?'disabled':''}>${esc(t('Bereken uit tijd × benodigde mensen'))}</button><span>${esc(t('Projectbudget en roosteruren blijven afzonderlijke bronnen.'))}</span></div>
     <div class="dp-assignment-preview" data-testid="dp-assignment-preview" aria-live="polite"></div>
-    <section class="dp-form-section"><h3>${esc(t('Mensen'))}</h3><input class="dp-picker-search" type="search" placeholder="${esc(t('Medewerkers zoeken'))}" aria-label="${esc(t('Medewerkers zoeken'))}" data-search="people"><div class="dp-resource-picker" data-picker="people"></div></section>
+    <section class="dp-form-section"><h3>${esc(t('Mensen'))}</h3>${!readonly && M().crews(st).length ? field('Ploeg',select('crew',[['',t('Ploeg kiezen')],...M().crews(st).map(team=>[team.id,team.name])],'')) : ''}<input class="dp-picker-search" type="search" placeholder="${esc(t('Medewerkers zoeken'))}" aria-label="${esc(t('Medewerkers zoeken'))}" data-search="people"><div class="dp-resource-picker" data-picker="people"></div></section>
     <section class="dp-form-section"><div class="dp-section-head"><h3>${esc(t('Middelen'))}</h3><button type="button" class="dp-button" data-action="new-resource" ${!canManage()?'disabled':''}>${esc(t('+ Middel'))}</button></div><div class="dp-picker-tools"><input type="search" placeholder="${esc(t('Middelen zoeken'))}" aria-label="${esc(t('Middelen zoeken'))}" data-search="resources"><select aria-label="${esc(t('Soort middel'))}" data-resource-filter><option value="">${esc(t('Alle soorten'))}</option>${options([...new Set(resourceRows.filter(r=>r.type!=='employee').map(r=>r.customType||r.type))].map(x=>[x,types[x]?t(types[x]):x]),'')}</select></div><div class="dp-resource-picker" data-picker="resources"></div></section>
     <section class="dp-form-section"><div class="dp-section-head"><h3>${esc(t('Benodigdheden en voorwaarden'))}</h3><button type="button" class="dp-button" data-action="add-requirement" ${readonly?'disabled':''}>${esc(t('+ Benodigdheid'))}</button></div><p class="dp-muted">${esc(t('Leg materiaal, tekeningen, voorbereiding en overige voorwaarden vast. Deze status wordt door de planner ingevuld.'))}</p><div data-requirements></div></section>
     <section class="dp-form-section"><h3>${esc(t('Uitvoering en vrijgave'))}</h3><div class="dp-form-grid">${field('Gewerkte mensuren',hourInput('actualHours',original.actualHours??'',readonly?'readonly':''))}${field('Resterende mensuren',hourInput('remainingHours',original.remainingHours??'',readonly?'readonly':''))}${field('Status',select('status',[['gepland',t('Gepland')],['bezig',t('In uitvoering')],['gereed',t('Gereed')],['geannuleerd',t('Geannuleerd')]],original.status||'gepland',readonly?'disabled':''))}${field('Vrijgave',select('releaseStatus',[['concept',t('Concept')],['released',t('Vrijgegeven')]],original.releaseStatus,readonly?'disabled':''))}${field('Locatie',input('location',original.location||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Opmerking',`<textarea name="notes" maxlength="10000" rows="2" ${readonly?'readonly':''}>${esc(original.notes||'')}</textarea>`)}</div></section>
@@ -113,10 +122,35 @@
     function taskOptions(){const p=form.elements.projectId.value;form.elements.ganttTaskId.innerHTML=options([['',t('Los werkpakket')],...sources.filter(s=>s.projectId===p&&s.ganttTaskId&&(!s.row?.locked||s.ganttTaskId===original.ganttTaskId)).map(s=>[s.ganttTaskId,s.title||s.name||s.id])],original.ganttTaskId);}
     function collect(){
       const val=name=>form.elements.namedItem(name)?.value??'',number=name=>decimal(val(name));
-      const requirements=$$('[data-requirement-index]',form).map(row=>{const v=n=>$(`[name="${n}"]`,row).value;return{...(original.requirements||[]).find(r=>r.id===row.dataset.id),id:row.dataset.id||uid('requirement'),label:v('r-label').trim(),type:v('r-type'),quantity:v('r-quantity')===''?null:Number(v('r-quantity')),unit:v('r-unit').trim(),status:v('r-status'),critical:$('[name="r-critical"]',row).checked,expectedAt:v('r-expectedAt')};}).filter(r=>r.label);
-      return M().normalize({...original,dayPlanningVersion:1,projectId:val('projectId'),ganttTaskId:val('ganttTaskId'),title:val('title').trim(),departmentId:val('departmentId'),date:val('date'),startTime:val('startTime'),endTime:val('endTime'),hours:number('hours'),requiredPeople:number('requiredPeople'),employeeIds:[...employeeSet],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[],resourceBookings:[...bookingMap].map(([resourceId,quantity])=>({resourceId,quantity})),requirements,actualHours:number('actualHours'),remainingHours:number('remainingHours'),status:val('status'),releaseStatus:val('releaseStatus'),location:val('location').trim(),notes:val('notes').trim()});
+      const requirements=$$('[data-requirement-index]',form).map(row=>{
+        const v=n=>row.querySelector('[name="'+n+'"]').value;
+        const previous=(original.requirements||[]).find(r=>r.id===row.dataset.id);
+        const requirement={...previous,id:row.dataset.id,label:v('r-label').trim(),type:v('r-type'),quantity:v('r-quantity')===''?null:Number(v('r-quantity')),unit:v('r-unit').trim(),status:v('r-status'),critical:$('[name="r-critical"]',row).checked,expectedAt:v('r-expectedAt')};
+        if(requirement.type==='weld-inspection'){
+          const entered=v('r-weld-url').trim();
+          requirement.url=M().weldInspectionUrl(entered)||entered;
+        }else if(previous?.type==='weld-inspection')delete requirement.url;
+        return requirement;
+      }).filter(r=>r.label);
+      return M().normalize({...original,dayPlanningVersion:1,projectId:val('projectId'),ganttTaskId:val('ganttTaskId'),title:val('title').trim(),departmentId:val('departmentId'),date:val('date'),startTime:val('startTime'),endTime:form.elements.overnight?.checked?val('endTime'):dayEnd(val('startTime'),val('endTime')),hours:number('hours'),requiredPeople:number('requiredPeople'),employeeIds:[...employeeSet],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[],resourceBookings:[...bookingMap].map(([resourceId,quantity])=>({resourceId,quantity})),requirements,actualHours:number('actualHours'),remainingHours:number('remainingHours'),status:val('status'),releaseStatus:val('releaseStatus'),location:val('location').trim(),notes:val('notes').trim()});
     }
-    function preview(){try{const item=collect(),m=M().metrics(state(),[item],item.date),check=M().validate(state(),[item],{replacingIds:[original.id]});$('[data-testid="dp-assignment-preview"]',form).innerHTML=`<div class="dp-preview-totals"><span><strong>${fmt(m.requiredHours)}</strong> ${esc(t('benodigde mensuren'))}</span><span><strong>${fmt(m.assignedHours)}</strong> ${esc(t('ingeplande mensuren'))}</span><span><strong>${fmt(m.unassignedHours)}</strong> ${esc(t('mensuren toe te wijzen'))}</span></div>${[...check.errors,...check.warnings].slice(0,5).map(x=>`<p class="${check.errors.includes(x)?'dp-error-text':'dp-warning-text'}">${esc(t(x.message))}</p>`).join('')}`;}catch(e){$('[data-testid="dp-assignment-preview"]',form).textContent=t('Vul de werkgegevens in om de inzet te controleren.');}}
+    function shiftRows(item) {
+      return form.elements.overnight?.checked ? M().splitNightShift(state(),item) : [item];
+    }
+    function preview(){
+      const box=$('[data-testid="dp-assignment-preview"]',form);
+      try {
+        const rows=shiftRows(collect()), metrics=M().metrics(state(),rows);
+        const check=M().validate(state(),rows,{replacingIds:[original.id]});
+        const split=rows.length===2 ? rows.map(row=>
+          `<p>${esc(row.date)} · ${esc(row.startTime)}–${esc(row.endTime)} · ${fmt(row.hours)} ${esc(t('benodigde mensuren'))}</p>`).join('') : '';
+        const issues=[...check.errors,...check.warnings].slice(0,5).map(issue=>
+          `<p class="${check.errors.includes(issue)?'dp-error-text':'dp-warning-text'}">${esc(t(issue.message))}</p>`).join('');
+        box.innerHTML=`<div class="dp-preview-totals"><span><strong>${fmt(metrics.requiredHours)}</strong> ${esc(t('benodigde mensuren'))}</span><span><strong>${fmt(metrics.assignedHours)}</strong> ${esc(t('ingeplande mensuren'))}</span><span><strong>${fmt(metrics.unassignedHours)}</strong> ${esc(t('mensuren toe te wijzen'))}</span></div>${split}${issues}`;
+      } catch(error) {
+        box.textContent=error.message||t('Vul de werkgegevens in om de inzet te controleren.');
+      }
+    }
     function renderPickers(){
       const peopleSearch=$('[data-search="people"]',form).value.toLowerCase(),resourceSearch=$('[data-search="resources"]',form).value.toLowerCase(),type=$('[data-resource-filter]',form).value;
       const all=M().resources(state()).filter(r=>r.active!==false||employeeSet.has(r.id)||bookingMap.has(r.id));
@@ -130,10 +164,32 @@
       $$('[data-resource-id]',form).forEach(n=>n.onchange=()=>{const q=form.elements.namedItem('resourceQty:'+n.value)?.value||1;n.checked?bookingMap.set(n.value,Number(q)):bookingMap.delete(n.value);n.closest('.dp-picker-row').classList.toggle('selected',n.checked);preview();});
       $$('[name^="resourceQty:"]',form).forEach(n=>n.onchange=()=>{const id=n.name.slice(12);if(bookingMap.has(id))bookingMap.set(id,Number(n.value));preview();});
     }
-    function addRequirement(r={}){const row=document.createElement('div');row.className='dp-requirement-row';row.dataset.requirementIndex=String($$('[data-requirement-index]',form).length);row.dataset.id=r.id||uid('requirement');row.innerHTML=`${field('Benodigdheid',input('r-label',r.label||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Soort',select('r-type',[['material',t('Materiaal')],['drawing',t('Tekening')],['preparation',t('Voorbereiding')],['certificate',t('Medewerkerscertificaat')],['machine',t('Machine')],['tool',t('Gereedschap')],['transport',t('Transport')],['inspection',t('Keuring')],['workspace',t('Werkplek')],['other',t('Overig')]],r.type||'material',readonly?'disabled':''))}${field('Aantal',input('r-quantity',r.quantity??'','number',`min="0" step="any" ${readonly?'readonly':''}`))}${field('Eenheid',input('r-unit',r.unit||'','text',`maxlength="40" ${readonly?'readonly':''}`))}${field('Status',select('r-status',[['pending',t('Nog niet bevestigd')],['ready',t('Gereed / aanwezig')],['blocked',t('Geblokkeerd')]],r.status||'pending',readonly?'disabled':''))}${field('Kritiek voor vrijgave',`<input type="checkbox" name="r-critical" ${r.critical!==false?'checked':''} ${readonly?'disabled':''}>`)}${field('Verwacht op',input('r-expectedAt',(r.expectedAt||'').slice(0,16),'datetime-local',readonly?'readonly':''))}<button type="button" class="dp-icon-button" data-remove-requirement aria-label="${esc(t('Benodigdheid verwijderen'))}" ${readonly?'disabled':''}>×</button>`;$('[data-requirements]',form).append(row);
+    function addRequirement(r={}){const row=document.createElement('div');row.className='dp-requirement-row';row.dataset.requirementIndex=String($$('[data-requirement-index]',form).length);row.dataset.id=r.id||uid('requirement');row.innerHTML=`${field('Benodigdheid',input('r-label',r.label||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Soort',select('r-type',[['material',t('Materiaal')],['drawing',t('Tekening')],['preparation',t('Voorbereiding')],['certificate',t('Medewerkerscertificaat')],['machine',t('Machine')],['tool',t('Gereedschap')],['transport',t('Transport')],['inspection',t('Keuring')],['weld-inspection',t('Lasinspectie (WeldInspectPro)')],['workspace',t('Werkplek')],['other',t('Overig')]],r.type||'material',readonly?'disabled':''))}${field('Aantal',input('r-quantity',r.quantity??'','number',`min="0" step="any" ${readonly?'readonly':''}`))}${field('Eenheid',input('r-unit',r.unit||'','text',`maxlength="40" ${readonly?'readonly':''}`))}${field('Status',select('r-status',[['pending',t('Nog niet bevestigd')],['ready',t('Gereed / aanwezig')],['blocked',t('Geblokkeerd')]],r.status||'pending',readonly?'disabled':''))}${field('Kritiek voor vrijgave',`<input type="checkbox" name="r-critical" ${r.critical!==false?'checked':''} ${readonly?'disabled':''}>`)}${field('Verwacht op',input('r-expectedAt',(r.expectedAt||'').slice(0,16),'datetime-local',readonly?'readonly':''))}<button type="button" class="dp-icon-button" data-remove-requirement aria-label="${esc(t('Benodigdheid verwijderen'))}" ${readonly?'disabled':''}>×</button>`;$('[data-requirements]',form).append(row);
       const type=$('[name="r-type"]',row),statusField=$('[name="r-status"]',row).closest('label');
       const updateStatusField=()=>{statusField.hidden=type.value==='certificate';statusField.style.display=statusField.hidden?'none':'';};
-      type.addEventListener('change',updateStatusField);updateStatusField();
+      const source=document.createElement('div');
+      source.innerHTML=field('Link naar lasinspectie',input('r-weld-url',r.type==='weld-inspection'?r.url:'','url',readonly?'readonly':'maxlength="1000"'));
+      const open=document.createElement('a');
+      open.textContent=t('Open in WeldInspectPro');open.target='_blank';open.rel='noopener noreferrer';
+      source.append(open);row.append(source);
+      const sourceInput=$('input',source);
+      const refreshSource=()=>{
+        source.hidden=type.value!=='weld-inspection';
+        sourceInput.disabled=source.hidden;
+        $('[name="r-label"]',row).required=!source.hidden;
+        const url=M().weldInspectionUrl(sourceInput.value);
+        if(url)open.href=url;else open.removeAttribute('href');
+        open.hidden=!url;
+      };
+      sourceInput.addEventListener('input',()=>{
+        $('[name="r-status"]',row).value='pending';
+        refreshSource();
+      });
+      type.addEventListener('change',()=>{
+        if(type.value==='weld-inspection')$('[name="r-status"]',row).value='pending';
+        updateStatusField();refreshSource();
+      });
+      updateStatusField();refreshSource();
       $('[data-remove-requirement]',row).onclick=()=>{row.remove();preview();};}
     function chooseSource(){
       const projectId=form.elements.projectId.value, taskId=form.elements.ganttTaskId.value;
@@ -151,19 +207,34 @@
       form.elements.hours.value=day?.hours??(task && !task.sourceAssignmentIds?.length ? task.hours : original.hours)??'';
       form.elements.requiredPeople.value=original.requiredPeople??unlinkedDraft.requiredPeople;
       form.elements.startTime.value=day?.startTime||unlinkedDraft.startTime;
-      form.elements.endTime.value=day?.endTime||unlinkedDraft.endTime;
+      form.elements.endTime.value=displayEnd(day?.endTime||unlinkedDraft.endTime);
       employeeSet.clear();(original.employeeIds||[]).forEach(id=>employeeSet.add(id));
       bookingMap.clear();M().normalize(original).resourceBookings.forEach(b=>bookingMap.set(b.resourceId,b.quantity));
+      $('[data-requirements]',form).replaceChildren();
+      (original.requirements||[]).forEach(addRequirement);
       renderPickers();preview();
       if (!task) unlinkedDraft=null;
     }
     taskOptions();(original.requirements||[]).forEach(addRequirement);renderPickers();preview();
+    if (form.elements.crew) form.elements.crew.onchange = () => {
+      const team = M().crews(state()).find(team => team.id === form.elements.crew.value);
+      if (team) team.employeeIds.forEach(id => employeeSet.add(id));
+      form.elements.crew.value = ''; renderPickers(); preview();
+    };
     form.elements.projectId.onchange=()=>{original.ganttTaskId='';taskOptions();chooseSource();};form.elements.ganttTaskId.onchange=chooseSource;
     form.addEventListener('input',e=>{if(e.target.matches('[data-search]'))renderPickers();else preview();});form.addEventListener('change',()=>preview());
     $('[data-resource-filter]',form).onchange=renderPickers;
     $('[data-action="add-requirement"]',form).onclick=()=>{addRequirement();$('[data-requirement-index]:last-child input',form)?.focus();};
     $('[data-action="new-resource"]',form).onclick=()=>openResource({onSaved:renderPickers});
-    $('[data-action="calculate-hours"]',form).onclick=()=>{const start=M().timeMinutes(form.elements.startTime.value),end=M().timeMinutes(form.elements.endTime.value);if(start!==null&&end>start)form.elements.hours.value=Math.round((end-start)/60*Number(form.elements.requiredPeople.value)*100)/100;preview();};
+    $('[data-action="calculate-hours"]',form).onclick=()=>{
+      const start=M().timeMinutes(form.elements.startTime.value);
+      let end=M().timeMinutes(form.elements.endTime.value);
+      if(start!==null && end!==null) {
+        if(end<start && (end===0 || form.elements.overnight?.checked)) end+=1440;
+        if(end>start) form.elements.hours.value=Math.round((end-start)/60*Number(form.elements.requiredPeople.value)*100)/100;
+      }
+      preview();
+    };
     form.onsubmit=e=>e.preventDefault();d.action('Sluiten',()=>d.close());
     if(original.id&&canEdit(original.departmentId)&&st.planningAssignments?.some(a=>a.id===original.id))d.action('Delen / uitnodigen',()=>openShare([original.id]));
     if(canManage()&&!original.locked&&Number(original.remainingHours)>0)d.action('Restwerk opnieuw plannen',()=>{d.close();openRemaining(original.id);});
@@ -171,11 +242,23 @@
     if(!readonly){
       const localCreations=new Set();
       const isNew=()=>localCreations.has(original.id)||!state().planningAssignments?.some(a=>a.id===original.id);
-      let unassignedButton, lastUnassigned=false, saving=false;
+      let unassignedButton, lastUnassigned=false, saving=false, stagedNightRows=null;
       const compareButton=d.action('Opnieuw vergelijken',()=>saveAssignment(lastUnassigned,true),{testid:'dp-compare'});
       compareButton.hidden=true;
       async function saveAssignment(unassigned,compare=false){
         if(saving)return;
+        if (stagedNightRows) {
+          saving=true;
+          try {
+            // The complete shift is already staged. Retry persistence without replacing either day's current booking.
+            await persistItems(stagedNightRows,'dayplanning_assignment_updated',[],compare);
+            d.close(); toast(t('Werkpakket opgeslagen.'));
+          } catch(error) {
+            compareButton.hidden=!C().storageStatus?.conflictActionRequired;
+            d.error(t(error.message));
+          } finally { saving=false; }
+          return;
+        }
         if(!form.reportValidity()||unassigned&&!isNew())return;
         let item=collect();
         if(!item.projectId||!item.departmentId||!item.title)throw new Error(t('Kies een project en afdeling en vul het werk in.'));
@@ -183,20 +266,21 @@
         else item={...item,source:'manual',hoursSource:item.hoursSource||'manual-assignment'};
         const options={replacingIds:[original.id]};
         const draft={...item,releaseStatus:'concept',employeeIds:[],resourceBookings:[],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[]};
-        const candidate=unassigned?draft:item,check=M().validate(state(),[candidate],options);
+        const rows=shiftRows(unassigned?draft:item);
+        const check=M().validate(state(),rows,options);
         if(!check.ok){
           d.error(check.errors);
-          if(unassignedButton)unassignedButton.hidden=!isNew()||!(item.employeeIds.length||item.resourceBookings.length)||!M().validate(state(),[draft],options).ok;
+          if(unassignedButton)unassignedButton.hidden=!isNew()||!(item.employeeIds.length||item.resourceBookings.length)||!M().validate(state(),shiftRows(draft),options).ok;
           return;
         }
         if(isNew())localCreations.add(original.id);
         saving=true;lastUnassigned=unassigned;form.inert=true;
         try{
-          await saveItems([candidate],{compare});d.close();toast(t('Werkpakket opgeslagen.'));
+          await saveItems(rows,{compare,onStaged:()=>{if(rows.length>1)stagedNightRows=rows;}});d.close();toast(t('Werkpakket opgeslagen.'));
         }catch(error){
           compareButton.hidden=!C().storageStatus?.conflictActionRequired;
           d.error(!compareButton.hidden&&!compare ? t('De planning is intussen gewijzigd. Je invoer staat nog in dit venster. Kies Opnieuw vergelijken om verder te gaan.') : t(error.message));
-        }finally{saving=false;form.inert=false;}
+        }finally{saving=false;form.inert=!!stagedNightRows;}
       }
       if(isNew()){
         unassignedButton=d.action('Als concept zonder inzet opslaan',()=>saveAssignment(true),{testid:'dp-save-unassigned'});
@@ -261,7 +345,7 @@
     const form=$('form',d.el);
     function interval(parent,v={},day=''){
       const row=document.createElement('div');row.className='dp-availability-row';
-      row.innerHTML=`${parent==='[data-intervals]'?field('Dag',select('intervalDay',dayOptions,day)):''}${field('Van',input('intervalStart',v.start||'','time','required'))}${field('Tot',input('intervalEnd',v.end||'','time','required'))}<button type="button" class="dp-icon-button" aria-label="${esc(t('Tijdvak verwijderen'))}">×</button>`;
+      row.innerHTML=`${parent==='[data-intervals]'?field('Dag',select('intervalDay',dayOptions,day)):''}${field('Van',input('intervalStart',v.start||'','time','required'))}${field('Tot',input('intervalEnd',displayEnd(v.end)||'','time','required'))}<button type="button" class="dp-icon-button" aria-label="${esc(t('Tijdvak verwijderen'))}">×</button>`;
       $(parent,form).append(row);$('button',row).onclick=()=>row.remove();
     }
     function block(v={}){
@@ -280,7 +364,7 @@
     if(!readonly)d.action('Opslaan',async()=>{
       if(!form.reportValidity())return;
       const readIntervals=selector=>$$(`${selector} .dp-availability-row`,form).map(row=>{
-        const start=$('[name="intervalStart"]',row).value,end=$('[name="intervalEnd"]',row).value;
+        const start=$('[name="intervalStart"]',row).value,end=dayEnd(start,$('[name="intervalEnd"]',row).value);
         if(M().timeMinutes(start)===null||M().timeMinutes(end)<=M().timeMinutes(start))throw new Error(t('De eindtijd moet na de begintijd liggen.'));
         return{start,end,day:$('[name="intervalDay"]',row)?.value||''};
       });

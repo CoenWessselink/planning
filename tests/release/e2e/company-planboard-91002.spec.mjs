@@ -1,4 +1,6 @@
 import {test,expect} from '@playwright/test';
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
+test.use({ storageState: internalCompanyStorage });
 
 test('company board holds free text outside capacity and restores exact versions',async({page,request},testInfo)=>{
   const available=await request.get('/api/planboards');
@@ -53,10 +55,10 @@ test('company board holds free text outside capacity and restores exact versions
   await page.screenshot({path:testInfo.outputPath('91002-company-board.png')});
 });
 
-test('day board preferences persist across browsers and resolve a stale update explicitly',async({browser,page,request,baseURL})=>{
+test('day board preferences persist across browsers and resolve a stale update explicitly',async({browser,page,request,baseURL,storageState})=>{
   const endpoint='/api/preferences?screen=dayplanning',response=await request.get(endpoint);
   test.skip(response.status()===404,'Requires the 91001 preferences endpoint and migration 0021.');
-  const other=await browser.newContext({baseURL,extraHTTPHeaders:{'X-CWS-Local-User-Email':'local-admin@cws.test'}});
+  const other=await browser.newContext({baseURL,storageState,extraHTTPHeaders:{'X-CWS-Local-User-Email':'local-admin@cws.test'}});
   try{
     async function open(pg){
       const read=pg.waitForResponse(r=>r.url().includes(endpoint)&&r.request().method()==='GET');

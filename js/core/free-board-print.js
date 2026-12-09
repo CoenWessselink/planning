@@ -5,7 +5,7 @@
     de:['Druckvorschau','Papier','Querformat','Hochformat','Sichtbare Zeilen','Ausgewählte Zellen','Kommentare','Drucken','Schließen','Spalten','Mindestens eine Spalte auswählen.','Keine sichtbaren Zeilen','Maßstab']
   };
   const escape=value=>String(value??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]));
-  window.CWSFreeBoardPrint=function({board,filtered,selection,display,company}){
+  window.CWSFreeBoardPrint=function({board,filtered,selection,display,company,checkAccess}){
     const lang=window.CWSLocale?.get?.()||'nl', l=languages[lang]||languages.nl;
     const {columns,rows,merges=[]}=structuredClone(board.document),dialog=document.createElement('dialog');
     const printedAt=new Date().toLocaleDateString(lang),selectedNames=new Set(columns.map(c=>c.id));
@@ -24,16 +24,17 @@
       for(const m of merges){
         const rr=rs.filter(r=>m.rows.includes(r.id)),cc=cs.filter(c=>m.columns.includes(c.id));if(!rr.length||!cc.length)continue;
         const first=key(rr[0].id,cc[0].id),anchor=rows.find(r=>r.id===m.rows[0]);
-        mergeMap.set(first,{value:anchor?.cells?.[m.columns[0]],height:rr.length,width:cc.length});
+        mergeMap.set(first,{row:anchor,columnId:m.columns[0],height:rr.length,width:cc.length});
         for(const row of rr)for(const col of cc){const id=key(row.id,col.id);if(id!==first)skip.add(id);}
       }
       const filename=board.name+' – '+printedAt;
       function cell(row,col){
         const id=key(row.id,col.id);if(skip.has(id))return '';
-        const merged=mergeMap.get(id),v=merged?merged.value:row.cells?.[col.id],style=v?.style||{};
+        const merged=mergeMap.get(id),sourceRow=merged?.row||row,columnId=merged?.columnId||col.id;
+        const v=sourceRow.cells?.[columnId],style=v?.style||{};
         const color=/^#[0-9a-f]{6}$/i.test(style.color)?style.color:'transparent';
         const visual='background:'+color+';font-weight:'+(style.bold?'bold':'normal')+';font-style:'+(style.italic?'italic':'normal')+';text-decoration:'+(style.underline?'underline':'none');
-        return '<td style="'+visual+'" rowspan="'+(merged?.height||1)+'" colspan="'+(merged?.width||1)+'">'+escape(display(v))+(form.elements.notes.checked&&v?.comment?'<small>'+escape(v.comment)+'</small>':'')+'</td>';
+        return '<td style="'+visual+'" rowspan="'+(merged?.height||1)+'" colspan="'+(merged?.width||1)+'">'+escape(display(sourceRow,columnId))+(form.elements.notes.checked&&v?.comment?'<small>'+escape(v.comment)+'</small>':'')+'</td>';
       }
       const widths=cs.map(col=>Math.min(800,Math.max(50,Number(col.width)||140)));
       const total=widths.reduce((sum,width)=>sum+width,0);
@@ -43,6 +44,12 @@
       frame.onload=()=>{print.disabled=!ok;};
       frame.srcdoc='<!doctype html><html lang="'+escape(lang)+'"><head><meta charset="utf-8"><title>'+escape(filename)+'</title><style>@page{size:'+form.elements.paper.value+' '+form.elements.direction.value+';margin:12mm;@bottom-right{content:counter(page) " / " counter(pages)}}*{box-sizing:border-box}body{font:'+Number(form.elements.scale.value)/10+'pt Arial,sans-serif;color:#142b44}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #aebdcc;padding:5px;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap;vertical-align:top}thead{display:table-header-group}thead td{border:0;border-bottom:2px solid #23568a;font-size:12pt}th{background:#e8eff5}small{display:block;color:#444;margin-top:.3em}tr{break-inside:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}</style></head><body><table>'+colgroup+'<thead><tr><td colspan="'+(cs.length||1)+'"><b>'+escape(board.name)+'</b> · '+escape(company)+' · '+escape(printedAt)+'</td></tr><tr>'+cs.map(c=>'<th scope="col">'+escape(c.name)+'</th>').join('')+'</tr></thead><tbody>'+rs.map(r=>'<tr>'+cs.map(c=>cell(r,c)).join('')+'</tr>').join('')+'</tbody></table></body></html>';
     }
-    form.onchange=render;print.onclick=()=>frame.contentWindow.print();render();
+    form.onchange=render;
+    print.onclick=async()=>{
+      if(checkAccess && !await checkAccess())return;
+      if(dialog.open)frame.contentWindow.print();
+    };
+    render();
+    return dialog;
   };
 })();

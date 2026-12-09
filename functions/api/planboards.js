@@ -4,6 +4,8 @@ import {requireCompanyContext} from './_tenancy.js';
 import {readActiveState, sha256Hex} from './_state_storage.js';
 import {assertJsonComplexity, readJsonBody} from './_validation.js';
 
+import {changeBoardGuest, listBoardGuests, readGuestBoards} from './_planboard_guests.js';
+
 const views = new Set(['timeline','vertical-week','list','calendar']);
 const operations = new Set(['create','save','undo','redo','lock','unlock']);
 const keyFormat = /^[a-zA-Z0-9._:-]{1,120}$/;
@@ -55,9 +57,9 @@ function validateDocument(doc) {
 async function scopeFor(context,write=false) {
   const scope=await requireCompanyContext(context,{requireExpectedCompany:write});
   const modules=configuredCompanyModules(scope.company);
-  if(scope.user.accessScope==='projects'||(!modules.includes('*')&&!modules.includes('planbord')))
+  if(!modules.includes('*')&&!modules.includes('planbord'))
     throw httpError('Geen toegang tot dit bedrijfsplanbord.',403,'BOARD_ACCESS_REQUIRED');
-  if(write&&!canWriteState(scope.user)) throw httpError('Geen schrijfrechten voor dit planbord.',403,'WRITE_FORBIDDEN');
+  if(write&&(scope.user.accessScope==='projects'||!canWriteState(scope.user))) throw httpError('Geen schrijfrechten voor dit planbord.',403,'WRITE_FORBIDDEN');
   return scope;
 }
 async function revision(db,company,id,version) {
@@ -68,7 +70,10 @@ async function revision(db,company,id,version) {
 }
 export async function onRequestGet(context) {
   try {
-    const {db,tenantId}=await scopeFor(context),query=new URL(context.request.url).searchParams;
+    const scope=await scopeFor(context),{db,tenantId}=scope;
+    const query=new URL(context.request.url).searchParams;
+    if(scope.user.accessScope==='projects')return await readGuestBoards(scope,query,query.has('id')?key(query.get('id')):null);
+    if(query.has('members'))return await listBoardGuests(scope,key(query.get('id')));
     if(!query.has('id')){
       const result=await db.prepare(`SELECT board_id,name,version,locked,created_at,created_by,operation
         FROM cws_planboard_versions v WHERE company_id=? AND version=(
@@ -96,8 +101,10 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   try {
     assertSameOrigin(context.request,context.env);
-    const {db,tenantId,identity}=await scopeFor(context,true);
+    const scope=await scopeFor(context,true),{db,tenantId,identity}=scope;
     const body=await readJsonBody(context.request,512000);
+    if(plain(body)&&['grant-view','revoke-view'].includes(body.action))
+      return await changeBoardGuest(scope,key(body.boardId),body.action,body.email);
     if(!plain(body)||!operations.has(body.action)||!Number.isSafeInteger(body.version)||body.version<0) invalid();
     const id=key(body.boardId),requestId=key(body.requestId),actor=identity.email;
     const hash=await sha256Hex(JSON.stringify(body));
