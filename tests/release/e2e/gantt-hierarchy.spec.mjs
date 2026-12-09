@@ -1,6 +1,9 @@
 import {test, expect} from '@playwright/test';
 import { selectApp } from '../helpers/app-navigation.mjs';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
+
+test.use({storageState: internalCompanyStorage});
 
 const PROJECT = 'hierarchy-e2e';
 const REVISION = 'hierarchy-revision';

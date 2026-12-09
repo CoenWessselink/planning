@@ -14,3 +14,10 @@
 .cws-board-editor .pb-split>.pb-grid-scroll{resize:horizontal;width:50%;min-width:16%;max-width:84%;height:100%;max-height:100%}
 .cws-board-editor .pb-split>section{min-width:12%;flex:1;overflow:auto}
 .cws-board-editor .pb-second-content{overflow:auto}.cws-board-editor input[type=search]{margin:.55rem .25rem .25rem 0}
+
+.cws-board-editor tbody th{top:auto}
+.cws-board-editor thead th{z-index:3}
+.cws-board-editor thead th:first-child{left:0;z-index:5}
+.cws-board-editor .pb-pinned-row,.cws-board-editor .pb-pinned-column{position:sticky;z-index:1;background-color:#f7faff}
+.cws-board-editor .pb-pinned-row.pb-pinned-column,.cws-board-editor tbody th.pb-pinned-row{z-index:2}
+.cws-board-editor thead .pb-pinned-column{z-index:4}

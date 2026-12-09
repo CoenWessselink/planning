@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { DEFAULT_STATE_JSON } from "../../../functions/api/_shared.js";
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
+
+test.use({storageState: internalCompanyStorage});
 
 const PROJECT="mobile-r03", ANCHOR="2026-11-30";
 test.use({viewport:{width:390,height:844}});
