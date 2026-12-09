@@ -32,10 +32,10 @@ test('sender can inspect status, retry a rejected email and revoke its personal 
   await expect(first).toContainText('Next send attempt');
   await first.getByRole('button',{name:'Copy link'}).click();
   const fallback=first.getByRole('textbox',{name:'Personal revision link'});
+  const copied=page.getByRole('status').filter({hasText:'Link copied'});
+  await expect(fallback.or(copied)).toBeVisible();
   if(await fallback.isVisible()){
     await expect(fallback).toHaveValue('https://app.example.test/revisie/?id=a');
-  }else{
-    await expect(page.getByRole('status')).toContainText('Link copied');
   }
   await expect(page.getByRole('button',{name:'Retry email'})).toHaveCount(1);
   await expect(page.getByText('Send status not yet confirmed',{exact:true})).toBeVisible();

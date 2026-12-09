@@ -95,7 +95,13 @@ for (const status of [301,308]) test(`Pages ${status} clean module URLs mark Gan
   expect(writes).toEqual([]);
 });
 
-test('clean module URL matching rejects lookalike paths and wrong shared view queries while the latest route wins',async({page,baseURL})=>{
+test('clean module URL matching rejects lookalike paths and wrong shared view queries while the latest route wins',async({page,request,baseURL})=>{
+  const preferences='/api/preferences?screen=dayplanning';
+  const current=await request.get(preferences);
+  expect(current.ok(),await current.text()).toBe(true);
+  const {version}=await current.json();
+  const reset=await request.put(preferences,{headers:{Origin:baseURL},data:{version,settings:{}}});
+  expect(reset.ok(),await reset.text()).toBe(true);
   const writes=[];
   page.on('request',request=>{
     const url=new URL(request.url());
