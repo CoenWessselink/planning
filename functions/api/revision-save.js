@@ -48,6 +48,7 @@ export async function onRequestPost(context) {
     assertJsonComplexity(presentation, {maxDepth:16,maxNodes:12000,maxStringLength:4096,maxArrayLength:4000});
     const presentationJson = JSON.stringify(presentation);
     if (byteLength(presentationJson) > 65536) throw httpError('De revisieweergave is te groot.',413,'REVISION_PRESENTATION_INVALID');
+    const pdfId = revision.pdfFileId == null ? null : cleanString(revision.pdfFileId,{max:120,field:"PDF",allowEmpty:false,pattern:/^[a-zA-Z0-9_-]+$/});
     const recipients = revision.originalRecipients ?? [];
     if (!Array.isArray(recipients) || recipients.length > 200)
       throw httpError('Ongeldige ontvangerslijst.',400,'REVISION_RECIPIENTS_INVALID');
@@ -57,22 +58,24 @@ export async function onRequestPost(context) {
     // returns the original record only when it represents the same revision.
     const result = await db.prepare(`INSERT INTO app_revisions
       (tenant_id,project_id,revision_id,sequence_no,rev_no,revision_date,status,description,note,
-       snapshot_json,presentation_json,original_recipients_json,created_by)
-      SELECT ?,?,?,next_no,printf('R%02d',next_no),?,?,?,?,?,?,?,?
+       snapshot_json,presentation_json,original_recipients_json,created_by,pdf_file_id)
+      SELECT ?,?,?,next_no,printf('R%02d',next_no),?,?,?,?,?,?,?,?,?
       FROM (SELECT COALESCE(MAX(sequence_no),0)+1 AS next_no FROM app_revisions
             WHERE tenant_id=? AND project_id=?)
       WHERE true ON CONFLICT(tenant_id, project_id, revision_id) DO NOTHING`)
-      .bind(...key,revisionDate,status,description,note,snapshotJson,presentationJson,recipientsJson,identity.email,tenantId,projectId).run();
+      .bind(...key,revisionDate,status,description,note,snapshotJson,presentationJson,recipientsJson,identity.email,pdfId,tenantId,projectId).run();
     const row = await db.prepare(`SELECT * FROM app_revisions
       WHERE tenant_id=? AND project_id=? AND revision_id=?`).bind(...key).first();
     if (row.created_by !== identity.email || row.revision_date !== revisionDate ||
         row.status !== status || row.description !== description || row.note !== note ||
         row.snapshot_json !== snapshotJson || row.presentation_json !== presentationJson ||
-        row.original_recipients_json !== recipientsJson)
+        row.pdf_file_id !== pdfId || row.original_recipients_json !== recipientsJson)
       throw httpError('Deze revisie is al vastgelegd met andere gegevens.',409,'REVISION_IMMUTABLE');
     return json({ok:true,projectId,revisionId,sequence:row.sequence_no,revNo:row.rev_no,
       replayed:result.meta.changes===0,createdAt:row.created_at,createdBy:row.created_by,marker:MARKER});
   } catch (error) {
+    if(String(error?.message).includes('REVISION_PDF_INVALID'))
+      return errorResponse(httpError('Kies een eigen planning-PDF van dit project.',409,'REVISION_PDF_INVALID'));
     return errorResponse(error, 500, { marker:MARKER });
   }
 }

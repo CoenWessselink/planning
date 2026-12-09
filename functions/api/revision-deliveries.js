@@ -2,6 +2,7 @@ import {assertSameOrigin,canWriteState,errorResponse,httpError,json,optionsRespo
 import {cleanString,normalizeEmail,readJsonBody} from './_validation.js';
 import {identityContext,requireCompanyContext} from './_tenancy.js';
 import {requireModule} from './_module_scope.js';
+import {storedFileResponse} from './files.js';
 import {sendRevisionEmail} from './_mail.js';
 
 const key=(value,field)=>cleanString(value,{field,max:120,allowEmpty:false,pattern:/^[a-zA-Z0-9._:-]+$/});
@@ -44,13 +45,20 @@ export async function onRequestGet(context){
     const q=new URL(context.request.url).searchParams;
     if(q.has('id')){
       const {db,identity}=await reader(context);
-      const row=await db.prepare(`SELECT d.*,r.sequence_no,r.rev_no,r.snapshot_json,r.presentation_json
+      const row=await db.prepare(`SELECT d.*,r.pdf_file_id,r.sequence_no,r.rev_no,r.snapshot_json,r.presentation_json
         FROM cws_revision_dispatch d JOIN app_revisions r ON r.tenant_id=d.company_id
           AND r.project_id=d.project_id AND r.revision_id=d.revision_id
         WHERE d.id=? AND d.recipient=? AND ${available}`).bind(key(q.get('id'),'Deellink'),identity.email).first();
       if(!row)throw missing();
+      if(q.get('format')==='pdf'){
+        if(!row.pdf_file_id)throw missing();
+        const file=await db.prepare('SELECT * FROM cws_files WHERE id=? AND company_id=? AND project_id=?')
+          .bind(row.pdf_file_id,row.company_id,row.project_id).first();
+        if(!file)throw missing();
+        return await storedFileResponse(context,db,file,{verifyObject:true});
+      }
       return json({ok:true,delivery:view(row),revision:{id:row.revision_id,sequence:row.sequence_no,revNo:row.rev_no,
-        snapshot:JSON.parse(row.snapshot_json),presentation:JSON.parse(row.presentation_json)}});
+        hasPdf:Boolean(row.pdf_file_id),snapshot:JSON.parse(row.snapshot_json),presentation:JSON.parse(row.presentation_json)}});
     }
     const {db,tenantId}=await manager(context,false);
     const list=await db.prepare(`SELECT * FROM cws_revision_dispatch WHERE company_id=? AND project_id=? AND revision_id=?

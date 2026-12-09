@@ -351,3 +351,30 @@ test('resharing one frozen revision preserves original recipients, records each 
   assert.equal((await db.prepare('SELECT count(*) n FROM app_revisions').first()).n,1);
   assert.deepEqual(JSON.parse((await db.prepare('SELECT original_recipients_json FROM app_revisions').first()).original_recipients_json),[OWNER]);
 });
+
+test('revision PDF keeps original bytes and requires current recipient access',async t=>{
+  const db=await fixture(t);
+  const files=await import('../../../functions/api/files.js');
+  const dispatch=await import('../../../functions/api/revision-deliveries.js');
+  const pdf='%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF';
+  const file=await call(files.onRequestPost,db,'/api/files?name=plan.pdf&category=planning&projectId=P1',{method:'POST',headers:{'Content-Type':'application/pdf'},body:pdf});
+  assert.equal(file.httpStatus,201,JSON.stringify(file));
+  const pdfFileId=file.file.id;
+  const save=(projectId,id)=>call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',body:{projectId,revision:{id,pdfFileId,snapshot:{rows:[]}}}});
+  assert.equal((await save('P2','wrong-project')).httpStatus,409);
+  assert.equal((await save('P1','original')).httpStatus,200);
+  assert.equal((await save('P1','original')).replayed,true);
+  const removed=await call(files.onRequestDelete,db,'/api/files?id='+pdfFileId,{method:'DELETE'});
+  assert.equal(removed.httpStatus,409);
+  await assert.rejects(db.prepare('DELETE FROM cws_file_chunks WHERE file_id=?').bind(pdfFileId).run(),/REVISION_PDF_IMMUTABLE/);
+  await grant(db,{scopeKind:'project',projectRole:'viewer'});
+  const send=await call(dispatch.onRequestPost,db,'/api/revision-deliveries',{method:'POST',body:{action:'share',projectId:'P1',revisionId:'original',recipient:GUEST,sendEmail:false,requestId:crypto.randomUUID()}});
+  assert.equal(send.httpStatus,201,JSON.stringify(send));
+  const url='/api/revision-deliveries?id='+send.delivery.id+'&format=pdf';
+  const response=await dispatch.onRequestGet(ctx(db,url,{email:GUEST}));
+  assert.equal(response.status,200);assert.equal(response.headers.get('Content-Type'),'application/pdf');
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()),new TextEncoder().encode(pdf));
+  assert.equal((await dispatch.onRequestGet(ctx(db,url,{email:OTHER}))).status,404);
+  await db.prepare('UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?').bind(COMPANY,GUEST).run();
+  assert.equal((await dispatch.onRequestGet(ctx(db,url,{email:GUEST}))).status,404);
+});

@@ -32,7 +32,7 @@ export async function onRequestGet(context) {
       grant => grant.projectId === projectId && grant.scopeKind === 'project'
     )) throw httpError('Geen toegang tot deze volledige projectrevisie.',403,'PROJECT_SCOPE_FORBIDDEN');
     const result = await db.prepare(
-      `SELECT revision_id, sequence_no, presentation_json, original_recipients_json, rev_no, revision_date, status, description, note, snapshot_json, created_at, created_by
+      `SELECT revision_id, pdf_file_id, sequence_no, presentation_json, original_recipients_json, rev_no, revision_date, status, description, note, snapshot_json, created_at, created_by
          FROM app_revisions
         WHERE tenant_id = ? AND project_id = ?
         ORDER BY sequence_no DESC
@@ -44,6 +44,7 @@ export async function onRequestGet(context) {
       return {
         id:row.revision_id,
         sequence:row.sequence_no,
+        hasPdf:Boolean(row.pdf_file_id),
         presentation:JSON.parse(row.presentation_json),
         ...(canWriteState(user) ? {originalRecipients:JSON.parse(row.original_recipients_json)} : {}),
         revNo:row.rev_no || "",
