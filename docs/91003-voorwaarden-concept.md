@@ -24,3 +24,5 @@ Dit voorstel is bedoeld voor zakelijke afnemers van CWS Planning, CWS Material e
 | Invoering | Geef de getoetste teksten en vertalingen eigen versienummers. Bewaar bestaande aanvaardingen en downloadbare versies. Controleer bestelbevestiging, checkout, verwerkersovereenkomst en exitbijlage samen. |
 
 Bronnen voor toetsing: Burgerlijk Wetboek Boek 6, met name art. 6:233, 6:234 en 6:248, [AVG](https://eur-lex.europa.eu/eli/reg/2016/679/oj) en [Data Act](https://eur-lex.europa.eu/eli/reg/2023/2854/oj). Vergelijk de productteksten uit Planning `website/legal-content.json`, Material `docs/contracts/cws-materiaal-b2b-2026-12-05-v1.json` en WeldInspectPro `nl/algemene-voorwaarden.html`.
+
+De [Engelse en Duitse teksten en productspecifieke bijlagen](91003-voorwaarden-en-de.md) horen bij dit concept.

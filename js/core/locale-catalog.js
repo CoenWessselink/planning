@@ -3,6 +3,8 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Wissen":{"en":"Clear","de":"Leeren"},
+  "Bibliotheek":{"en":"Library","de":"Bibliothek"},
   "Kies een geldige einddatum.": {"en": "Choose a valid end date.", "de": "Wählen Sie ein gültiges Enddatum."},
   "Verticale weekplanning": {"en": "Vertical weekly schedule", "de": "Vertikale Wochenplanung"},
   "Horizontale tijdlijn": {"en": "Horizontal timeline", "de": "Horizontale Zeitachse"},

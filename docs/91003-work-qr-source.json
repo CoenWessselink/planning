@@ -1,0 +1,8 @@
+{
+  "package": "jsqr",
+  "version": "1.4.0",
+  "source": "https://registry.npmjs.org/jsqr/-/jsqr-1.4.0.tgz",
+  "repository": "https://github.com/cozmo/jsQR",
+  "license": "Apache-2.0",
+  "archiveSha256": "b5299b37917a1fe7a8cab9dd5cc6b8accf82663add80abe5bf7761a921cc6602"
+}

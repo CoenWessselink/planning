@@ -86,14 +86,14 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return {ok:true,projectId:id,version:Number(window.CWS.getRemoteVersion?.()||0),centralized:true,marker:MARKER};
   }
   function renderRows(doc,revisions){
-    const body=doc?.getElementById("modalBody");if(!body||!doc.getElementById("modalBody")?.querySelector("table.revision-table"))return;
+    const body=doc?.getElementById("modalBody");if(!body||!doc.getElementById("modalBody")?.querySelector("table.revision-table tbody"))return;
     const tbody=body.querySelector("table.revision-table tbody");if(!tbody)return;
     const edit=canWrite();
     tbody.innerHTML=revisions.length?revisions.map(rev=>CWSL.html`<tr data-rev="${esc(rev.id)}"><td><b>${esc(rev.revNo||"—")}</b></td><td>${esc(rev.revisionDate||"—")}</td><td>${esc(rev.status||"—")}</td><td>${esc(rev.description||rev.note||"")}</td><td>${esc(String(rev.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-r02-rev-action="view">Bekijken</button> <button class="btn" data-r02-rev-action="print">Print</button> ${rev.sequence&&!localMode()?'<button class="btn" data-r02-rev-action="compare">'+esc(({en:"Compare",de:"Vergleichen"})[CWSL.get?.()]||"Vergelijken")+'</button>':""} ${edit&&!localMode()&&window.CWSRevisionSharing?CWSL.html`<button class="btn" data-r02-rev-action="share">Delen</button>`:""} ${edit?CWSL.html`<button class="btn primary" data-r02-rev-action="restore">Zet live</button>`:""}</td></tr>`).join(""):CWSL.html('<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>');
   }
   async function hydrateRevisionModal(reason="manual"){
     const doc=getFrameDoc(),id=projectId(doc);
-    if(!doc||!id||!doc.getElementById("modalBack")?.classList.contains("show")||!doc.getElementById("modalBody")?.querySelector("table.revision-table"))return;
+    if(!doc||!id||!doc.getElementById("modalBack")?.classList.contains("show")||!doc.getElementById("modalBody")?.querySelector("table.revision-table tbody"))return;
     const pending=modalRequests.get(doc);if(pending?.id===id)return pending.promise;
     const beganLocal=localMode();
     const promise=(async()=>{
@@ -159,7 +159,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       void runAction(action,id,revisionId,doc).then(result=>{if(result?.error)showError(doc,result.error);}).catch(error=>showError(doc,error));
     },true);
     const inspect=()=>{
-      const opened=!!doc.getElementById("modalBack")?.classList.contains("show")&&!!doc.getElementById("modalBody")?.querySelector("table.revision-table");
+      const opened=!!doc.getElementById("modalBack")?.classList.contains("show")&&!!doc.getElementById("modalBody")?.querySelector("table.revision-table tbody");
       const id=projectId(doc),fresh=opened&&(!state.open||state.projectId!==id);state.open=opened;state.projectId=id;
       if(fresh)void hydrateRevisionModal("open");
     };

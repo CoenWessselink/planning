@@ -393,7 +393,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   function myWorkTable(assignments,options={}){
     const resources=new Map(CP().resources(state()).map(r=>[String(r.id),r.name||r.id]));
     const names=ids=>(ids||[]).map(id=>resources.get(String(id))||id).join(", ");
-    const rows = assignments.map(a => CWSL.html`<tr data-assignment-id="${esc(a.id)}"><td>${esc(fmtDate(a.date))}</td><td>${esc(a.startTime || CWSL.t("Tijd te bepalen"))}${a.endTime ? `–${esc(a.endTime)}` : ""}</td><td>${esc(projectLabel(a.projectId))}</td><td>${esc(a.title)}</td><td>${esc(CP().departmentLabel(a.departmentId))}</td>${options.includeEmployees?CWSL.html`<td>${esc(names(a.employeeIds))}</td>`:""}<td>${esc(a.location || "")}</td><td>${esc(names(a.equipmentIds))}</td><td>${esc(names(a.toolIds))}</td><td>${esc(a.notes || "")}</td></tr>`);
+    const storedIds=window.CWSPersonalWork?new Set((state().planningAssignments||[]).filter(r=>!r.deleted&&!r.deletedAt).map(r=>r.id)):new Set();
+    const rows = assignments.map(a => CWSL.html`<tr data-assignment-id="${esc(a.id)}"><td>${esc(fmtDate(a.date))}</td><td>${esc(a.startTime || CWSL.t("Tijd te bepalen"))}${a.endTime ? `–${esc(a.endTime)}` : ""}</td><td>${esc(projectLabel(a.projectId))}</td><td>${esc(a.title)} ${storedIds.has(a.id)?btn(window.CWSPersonalWork.label(),`data-work-ticket="${esc(a.id)}"`):""}</td><td>${esc(CP().departmentLabel(a.departmentId))}</td>${options.includeEmployees?CWSL.html`<td>${esc(names(a.employeeIds))}</td>`:""}<td>${esc(a.location || "")}</td><td>${esc(names(a.equipmentIds))}</td><td>${esc(names(a.toolIds))}</td><td>${esc(a.notes || "")}</td></tr>`);
     return table([CWSL.t("Datum"),CWSL.t("Tijd"),CWSL.t("Project"),CWSL.t("Taak"),CWSL.t("Afdeling"),...(options.includeEmployees?[CWSL.t("Resource")]:[]),CWSL.t("Locatie"),CWSL.t("Materieel"),CWSL.t("Gereedschap"),CWSL.t("Opmerkingen")], rows);
   }
   function renderMyWork(){
@@ -409,6 +410,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const body = intro + CWSL.html`<article class="cp-card"><div class="cp-card-heading"><h2>Vandaag · ${esc(fmtDate(today))}</h2>${btn(CWSL.t("Gezien"),"data-seen-work")}</div>${myWorkTable(dayItems)}</article><article class="cp-card"><h2>Weekoverzicht</h2>${myWorkTable(weekItems)}</article><details class="cp-card"><summary>Volgende week · ${nextItems.length} taken</summary>${myWorkTable(nextItems)}</details><details class="cp-card"><summary>Alle eigen werkzaamheden (${own.length})</summary>${myWorkTable(own)}</details>`;
     shell(CWSL.t("Mijn werk"), CWSL.t("Uw dag- en weekplanning"), body, { actions:btn(CWSL.t("Print dag"), "data-print-own='day'") + btn(CWSL.t("Print week"), "data-print-own='week'") });
     bindCommon();
+    $$("[data-work-ticket]").forEach(b=>b.onclick=()=>window.CWSPersonalWork.open(b.dataset.workTicket));
     $$("[data-print-own]").forEach(button => button.onclick = () => {
       printAssignments({own:true,period:button.dataset.printOwn,anchor:today});
     });

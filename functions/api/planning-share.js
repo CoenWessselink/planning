@@ -33,8 +33,7 @@ function findAssignment(state,id){
   if(!project||project.deleted||project.deletedAt||project.isDeleted)throw httpError('Het project van dit werkpakket is niet beschikbaar.',410,'PLANNING_ASSIGNMENT_UNAVAILABLE');
   return item;
 }
-function safeWork(state,item){
-  const resources=Object.fromEntries(globalThis.CWS_DayPlanningModel.resources(state).map(row=>[row.id,row]));
+export function safeWork(state,item,resources=Object.fromEntries(globalThis.CWS_DayPlanningModel.resources(state).map(row=>[row.id,row]))){
   const project=state.projects?.byId?.[item.projectId]||{},index=departmentIndex(state),departmentId=index.canonical(item.departmentId)||String(item.departmentId||'');
   const department=rows(state.settings?.tables?.departments).find(row=>String(row.id||row.name)===departmentId);
   return {
