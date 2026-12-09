@@ -14,3 +14,20 @@
 .dps-board{overflow:auto;max-height:68vh}.dps-board table{border-collapse:separate;border-spacing:0;font-size:.9rem}
 .dps-board th,.dps-board td{padding:.5rem .65rem;border-right:1px solid #d6e4ef;border-bottom:1px solid #d6e4ef;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}
 .dps-board th{position:sticky;top:0;background:#e8eff5}.dps-board small{display:block;color:#546774;margin-top:.25rem}
+
+/* Keep each frozen Gantt bar on the same row as its activity and dates. */
+.revision-axis,.dps-list.revision-activities li {
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:clamp(12px,3vw,32px);align-items:center;
+}
+.revision-axis {padding:8px 0;border-block:1px solid #c5d5e4;color:#415971;font-size:12px;font-weight:600}
+.revision-axis>span:last-child {display:flex;justify-content:space-between;gap:6px}
+.revision-activities strong,.revision-activities small {overflow-wrap:anywhere}
+.revision-track {
+  position:relative;height:22px;overflow:hidden;border-inline:1px solid #d6e4ef;
+  background:repeating-linear-gradient(90deg,#f3f6f9 0, #f3f6f9 calc(25% - 1px),#d6e4ef calc(25% - 1px),#d6e4ef 25%);
+  print-color-adjust:exact;-webkit-print-color-adjust:exact;
+}
+.revision-track span {position:absolute;top:50%;transform:translateY(-50%);background:#27658c}
+.revision-task {height:10px;min-width:1px;border-radius:2px}
+.revision-track .revision-phase {height:5px;min-width:1px;background:#1a354e}
+.revision-track .revision-milestone {width:8px;height:8px;transform:translate(-50%,-50%) rotate(45deg);background:#173853}
