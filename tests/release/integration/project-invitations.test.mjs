@@ -395,3 +395,124 @@ test('revision comparison follows the preceding project sequence and reports edi
   await grant(db,{scopeKind:'own',projectRole:'viewer'});
   assert.equal((await call(onRequestGet,db,path,{email:GUEST})).httpStatus,403);
 });
+
+async function revisionMailFixture(t) {
+  const db=await fixture(t);
+  await grant(db,{scopeKind:'project',projectRole:'viewer'});
+  const saved=await call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+    body:{projectId:'P1',revision:{id:'outbox-test',snapshot:{rows:[{id:'one'}]}}}});
+  assert.equal(saved.httpStatus,200);
+  const api=await import('../../../functions/api/revision-deliveries.js');
+  const {default:worker}=await import('../../../workers/mail-relay/index.mjs');
+  const sent=[];
+  let response='reject';
+  const native={async send(message){
+    sent.push(message);
+    if(response==='uncertain')throw new Error('test transport interruption');
+    if(response==='reject')throw Object.assign(new Error('temporary rejection'),{code:'E_RATE_LIMIT_EXCEEDED'});
+    return {messageId:'mail-'+sent.length};
+  }};
+  const env={CWS_MAIL_PROVIDER:'cloudflare-worker',CWS_MAILER:{fetch:req=>worker.fetch(req,{EMAIL:native})}};
+  const post=(body,options={})=>call(api.onRequestPost,db,'/api/revision-deliveries',{method:'POST',env,...options,body});
+  const data={action:'share',projectId:'P1',revisionId:'outbox-test',recipient:GUEST,sendEmail:true,requestId:crypto.randomUUID()};
+  const cron=()=>worker.scheduled({},{DB:db,CWS_APP_URL:'https://app.example.test',EMAIL:native});
+  const advance=id=>db.prepare("UPDATE cws_revision_dispatch SET mail_next_attempt_at='2020-01-01T00:00:00.000Z' WHERE id=? AND mail_next_attempt_at IS NOT NULL").bind(id).run();
+  const status=id=>db.prepare('SELECT * FROM cws_revision_dispatch WHERE id=?').bind(id).first();
+  return {db,sent,post,data,cron,advance,status,respond(value){response=value;}};
+}
+
+test('rejected revision mail respects backoff and concurrent cron, sender retry and share replays send once',async t=>{
+  const f=await revisionMailFixture(t), first=await f.post(f.data);
+  assert.equal(first.httpStatus,201,JSON.stringify(first));
+  assert.equal(first.delivery.mailStatus,'failed');
+  assert.equal(first.delivery.mailAttempts,1);
+  assert.ok(first.delivery.nextMailAttemptAt);
+  assert.equal(f.sent.length,1);
+  assert.equal((await f.post(f.data)).delivery.id,first.delivery.id);
+  await f.cron();
+  assert.equal(f.sent.length,1);
+  const id=first.delivery.id, retry={action:'retryEmail',id,mailAttempts:1,recipient:OTHER};
+  assert.equal((await f.post(retry,{email:OTHER,companyId:'other-company'})).httpStatus,404);
+  assert.equal((await f.post(retry,{email:GUEST})).httpStatus,403);
+  f.respond('accept');
+  await f.advance(id);
+  await Promise.all([f.cron(),f.post(retry),f.cron(),f.post(f.data)]);
+  assert.equal(f.sent.length,2);
+  assert.ok(f.sent.every(message=>message.to===GUEST&&message.text.includes(first.url)));
+  const row=await f.status(id);
+  assert.equal(row.mail_status,'sent');
+  assert.equal(row.mail_attempts,2);
+  assert.equal(row.mail_next_attempt_at,null);
+  assert.equal(row.provider_id,'mail-2');
+  assert.equal(row.acknowledged_at,null);
+  assert.equal((await f.post(retry)).httpStatus,409);
+  await f.cron();
+  assert.equal(f.sent.length,2);
+});
+
+test('retry claims cannot deliver to a revoked reader, expired link or disabled sender',async t=>{
+  const f=await revisionMailFixture(t);
+  await f.db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES(?,?,?,'admin',1)")
+    .bind(COMPANY,'second-admin@example.test','Second admin').run();
+  for(const reason of ['reader','expired','sender','revoked']){
+    const first=await f.post({...f.data,requestId:crypto.randomUUID()});
+    const id=first.delivery.id;
+    await f.advance(id);
+    const count=f.sent.length;
+    if(reason==='reader')await f.db.prepare('UPDATE cws_project_members SET active=0 WHERE email=?').bind(GUEST).run();
+    if(reason==='expired')await f.db.prepare("UPDATE cws_revision_dispatch SET expires_at='2020-01-01' WHERE id=?").bind(id).run();
+    if(reason==='sender')await f.db.prepare('UPDATE cws_memberships SET active=0 WHERE company_id=? AND email=?').bind(COMPANY,OWNER).run();
+    if(reason==='revoked')assert.equal((await f.post({action:'revoke',id})).httpStatus,200);
+    await f.cron();
+    assert.equal(f.sent.length,count);
+    assert.ok([403,404].includes((await f.post({action:'retryEmail',id,mailAttempts:1})).httpStatus));
+    if(reason==='reader')await f.db.prepare('UPDATE cws_project_members SET active=1 WHERE email=?').bind(GUEST).run();
+    if(reason==='sender')await f.db.prepare('UPDATE cws_memberships SET active=1 WHERE company_id=? AND email=?').bind(COMPANY,OWNER).run();
+    await f.post({action:'revoke',id});
+  }
+});
+
+test('cron recovers unclaimed revision mail, preserves uncertainty and leaves pre-migration sends untouched',async t=>{
+  const f=await revisionMailFixture(t);
+  f.respond('uncertain');
+  const first=await f.post(f.data),id=first.delivery.id;
+  assert.equal(first.delivery.mailStatus,'sending');
+  assert.equal(first.delivery.nextMailAttemptAt,null);
+  assert.equal((await f.status(id)).mail_error_code,'ACCEPTANCE_UNCERTAIN');
+  await f.post(f.data);
+  assert.equal((await f.post({action:'retryEmail',id,mailAttempts:1})).httpStatus,409);
+  f.respond('accept');
+  // Simulate process loss immediately after a dispatch row committed and a
+  // legacy sending row restored from before the outbox migration.
+  for(const [newId,due] of [['pending-record','2020-01-01'],['legacy-record',null],['copy-link-only',null]]){
+    const notify=newId==='copy-link-only'?0:1;
+    await f.db.prepare(`INSERT INTO cws_revision_dispatch
+      (id,company_id,project_id,revision_id,request_id,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at)
+      SELECT ?,company_id,project_id,revision_id,?,actor,recipient,created_at,expires_at,?,?,?
+      FROM cws_revision_dispatch WHERE id=?`).bind(newId,newId,notify,notify?'sending':'not_requested',due,id).run();
+  }
+  await Promise.all([f.cron(),f.cron()]);
+  assert.equal(f.sent.length,2);
+  assert.equal((await f.status('pending-record')).mail_status,'sent');
+  assert.equal((await f.status('legacy-record')).mail_attempts,0);
+  assert.equal((await f.status('copy-link-only')).mail_attempts,0);
+  assert.equal((await f.status(id)).mail_attempts,1);
+});
+
+test('revision retry uses the last visible attempt and stops scheduling after five automatic retries',async t=>{
+  const f=await revisionMailFixture(t);
+  const first=await f.post(f.data),id=first.delivery.id;
+  const manual={action:'retryEmail',id,mailAttempts:1};
+  assert.equal((await f.post(manual)).delivery.mailAttempts,2);
+  assert.equal((await f.post(manual)).httpStatus,409);
+  for(let attempts=2;attempts<6;attempts++){
+    await f.advance(id);
+    await f.cron();
+  }
+  assert.equal(f.sent.length,6);
+  assert.equal((await f.status(id)).mail_next_attempt_at,null);
+  await f.cron();
+  assert.equal(f.sent.length,6);
+  f.respond('accept');
+  assert.equal((await f.post({...manual,mailAttempts:6})).delivery.mailStatus,'sent');
+});

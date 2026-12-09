@@ -52,7 +52,7 @@ function validateDocument(doc) {
   return links;
 }
 
-async function scopeFor(context,write=false) {
+export async function planboardScope(context,write=false) {
   const scope=await requireCompanyContext(context,{requireExpectedCompany:write});
   const modules=configuredCompanyModules(scope.company);
   if(scope.user.accessScope==='projects'||(!modules.includes('*')&&!modules.includes('planbord')))
@@ -68,7 +68,7 @@ async function revision(db,company,id,version) {
 }
 export async function onRequestGet(context) {
   try {
-    const {db,tenantId}=await scopeFor(context),query=new URL(context.request.url).searchParams;
+    const {db,tenantId}=await planboardScope(context),query=new URL(context.request.url).searchParams;
     if(!query.has('id')){
       const result=await db.prepare(`SELECT board_id,name,version,locked,created_at,created_by,operation
         FROM cws_planboard_versions v WHERE company_id=? AND version=(
@@ -96,7 +96,7 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   try {
     assertSameOrigin(context.request,context.env);
-    const {db,tenantId,identity}=await scopeFor(context,true);
+    const {db,tenantId,identity}=await planboardScope(context,true);
     const body=await readJsonBody(context.request,512000);
     if(!plain(body)||!operations.has(body.action)||!Number.isSafeInteger(body.version)||body.version<0) invalid();
     const id=key(body.boardId),requestId=key(body.requestId),actor=identity.email;

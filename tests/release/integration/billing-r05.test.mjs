@@ -516,6 +516,27 @@ test('R06 billing profile changes future invoices only and remains company/admin
   assert.equal((await profilePut(f.ctx('/api/billing/profile',{email:'reader@example.test',method:'PUT',body:{billing}}))).status,403);
 });
 
+test('a change of billing country requires review for future renewals and preserves the existing profile',async t=>{
+  const f=await fixture(t,{mode:'test'});
+  const order=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});
+  const payment=await f.markPaid(order.data.orderId);
+  await f.notify(payment.id);
+  const domestic=f.body().billing;
+  const save=billing=>profilePut(f.ctx('/api/billing/profile',{method:'PUT',body:{billing}}));
+  assert.equal((await save(domestic)).status,200);
+  const countEvents=()=>f.db.prepare("SELECT COUNT(*) AS n FROM cws_billing_events WHERE event_type='billing_profile_updated'").first('n');
+  const before=await countEvents();
+  const response=await save({...domestic,country:'DE',city:'Berlin'});
+  assert.equal(response.status,400);
+  assert.equal((await response.json()).code,'BILLING_COUNTRY_REVIEW_REQUIRED');
+  assert.equal(await countEvents(),before);
+  for(const table of ['cws_billing_profiles','cws_billing_subscriptions']){
+    const stored=await f.db.prepare('SELECT billing_json FROM '+table+' WHERE company_id=?').bind('company_a').first('billing_json');
+    assert.equal(JSON.parse(stored).country,'NL');
+    assert.equal(JSON.parse(stored).city,domestic.city);
+  }
+});
+
 test('R06 callback read before resume cannot overwrite the next attempt after its guarded write',async t=>{
   const f=await fixture(t),first=await f.begin(),old=f.provider.payments.values().next().value;
   old.status='failed';await f.notify(old.id);

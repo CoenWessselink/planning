@@ -19,10 +19,81 @@
   }
   function filterQuery(keys){const current=new URLSearchParams(location.search),query=new URLSearchParams();keys.forEach(key=>{if(current.get(key))query.set(key,current.get(key));});return query;}
   function bindServerFilter(ctx,selector,fields){$(selector).addEventListener('submit',async e=>{e.preventDefault();const url=new URL(location.href);fields.forEach(([selector,key])=>{const value=$(selector).value.trim();if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);});history.replaceState({},'',url);await ctx.render();});}
+  const products={planning:'CWS Planning',material:'CWS Materiaal',weld:'WeldInspectPro'};
+  const registryTitle=()=>_t('Centrale klantdossiers');
+  function registryUrl(params={}) {
+    const url=new URL(location.href);
+    const lang=url.searchParams.get('lang');
+    url.search='';
+    if(lang)url.searchParams.set('lang',lang);
+    url.searchParams.set('tab','platform');
+    url.searchParams.set('section','producten');
+    for(const [key,value] of Object.entries(params))if(value)url.searchParams.set(key,value);
+    return url.pathname+url.search;
+  }
+  function registryLink(ctx,params,label) {
+    return L.html`<a class="button secondary" href="${ctx.esc(registryUrl(params))}">${ctx.esc(label)}</a>`;
+  }
+  function editRegistry(ctx,customer) {
+    const id=customer?.id||crypto.randomUUID();
+    const content=ctx.field('name',_t('Bedrijfsnaam'),customer?.name||'','text','required maxlength="160"')+
+      Object.entries(products).map(([key,title])=>ctx.field(key,title+' · ID',customer?.products[key]||'','text','maxlength="120" pattern="[a-zA-Z0-9_\\-]+"')).join('')+
+      textArea(ctx.esc,'reason',_t('Reden van de wijziging'),'',500);
+    ctx.dialog(customer?_t('Productkoppelingen bewerken'):_t('Klantdossier toevoegen'),content,async values=>{
+      const links=Object.fromEntries(Object.keys(products).map(key=>[key,values[key].trim()||null]));
+      await ctx.api('/api/platform-customers',{method:'POST',body:{id,version:customer?.version||0,
+        name:values.name,reason:values.reason,products:links}});
+      history.replaceState({},'',registryUrl({customer:id}));
+      await ctx.render();
+    });
+    $('#admin-reason').required=true;
+  }
+  async function registry(ctx) {
+    const params=new URLSearchParams(location.search);
+    const id=params.get('customer'),q=params.get('q')||'',after=params.get('after')||'';
+    const {api,esc,heading,panel,field,button,bindAction}=ctx;
+    if(id) {
+      const query=new URLSearchParams({id,include:'productStatus'});
+      const before=params.get('beforeVersion');
+      if(before)query.set('beforeVersion',before);
+      const data=await api('/api/platform-customers?'+query);
+      const states={unlinked:_t('Geen productkoppeling'),unconfigured:_t('Koppeling nog niet geverifieerd'),
+        unavailable:_t('Productgegevens tijdelijk niet beschikbaar'),missing:_t('Productomgeving niet gevonden')};
+      const items=Object.entries(products).map(([key,title])=>{
+        const {state,summary}=data.productStatus[key];
+        return L.html`<tr><td>${esc(title)}<small>${esc(data.customer.products[key]||'')}</small></td><td>${summary?esc(summary.name):esc(states[state])}</td><td>${summary?ctx.status(summary.status):'—'}</td><td>${esc(summary?.planKey??'—')}</td><td>${esc(summary?.activeUsers??'—')} / ${esc(summary?.seatLimit??'—')}</td><td>${summary?.trialEndsAt?esc(ctx.date(summary.trialEndsAt)):'—'}</td></tr>`;
+      });
+      const entries=data.history.map(h=>L.html`<tr><td>${esc(h.version)}</td><td>${esc(clock(h.updatedAt))}</td><td>${esc(h.updatedBy)}</td><td>${esc(h.reason)}</td></tr>`);
+      const oldest=data.history.at(-1)?.version;
+      const older=oldest>1?registryLink(ctx,{customer:id,beforeVersion:oldest},_t('Eerdere wijzigingen')):'';
+      return {html:heading(data.customer.name,registryTitle(),registryLink(ctx,{},_t('Alle klantdossiers'))+
+        button(_t('Productkoppelingen bewerken'),'registry-edit'))+
+        panel(_t('Productomgevingen'),'',L.html`<div class="table-wrap"><table><thead><tr><th>Product</th><th>Bedrijf</th><th>Status</th><th>Pakket</th><th>Gebruikers / limiet</th><th>Einde proefperiode</th></tr></thead><tbody>${items.join('')}</tbody></table></div>`)+
+        panel(_t('Wijzigingshistorie'),'',L.html`<div class="table-wrap"><table><thead><tr><th>Versie</th><th>Datum</th><th>Gebruiker</th><th>Reden</th></tr></thead><tbody>${entries.join('')}</tbody></table></div>${older}`),
+        bind(){bindAction('registry-edit',()=>editRegistry(ctx,data.customer));}};
+    }
+    const query=new URLSearchParams({q});
+    if(after)query.set('after',after);
+    const data=await api('/api/platform-customers?'+query);
+    const rows=data.customers.map(c=>L.html`<tr><td>${esc(c.name)}</td><td>${esc(Object.keys(products).filter(k=>c.products[k]).map(k=>products[k]).join(', ')||'—')}</td><td>${registryLink(ctx,{customer:c.id},_t('Dossier'))}</td></tr>`);
+    const search=L.html`<form id="registry-search" class="filter-bar">${field('registrySearch',_t('Bedrijfsnaam of product-ID'),q,'search')}<button class="button" type="submit">Zoeken</button></form>`;
+    return {html:heading(registryTitle(),'',button(_t('Klantdossier toevoegen'),'registry-create'))+
+      panel(_t('Alle klantdossiers'),'',search+L.html`<div class="table-wrap"><table><thead><tr><th>Bedrijf</th><th>Producten</th><th></th></tr></thead><tbody>${rows.join('')||L.html('<tr><td colspan="3">Geen klantdossiers gevonden.</td></tr>')}</tbody></table></div>`+
+        (data.next?registryLink(ctx,{q,after:data.next},_t('Volgende pagina')):'')),
+      bind(){
+        bindAction('registry-create',()=>editRegistry(ctx));
+        $('#registry-search').addEventListener('submit',async e=>{
+          e.preventDefault();
+          history.pushState({},'',registryUrl({q:new FormData(e.currentTarget).get('registrySearch').trim()}));
+          await ctx.render();
+        });
+      }};
+  }
   async function platform(ctx){
+    if(new URLSearchParams(location.search).get('section')==='producten')return registry(ctx);
     const query=filterQuery(['q','status','plan']);
     const {api,esc,heading,button,panel,status,select,field,bindAction}=ctx,result=await api('/api/platform?'+query);
-    return {html:heading(_t('Platformbeheer'),_t('Bedrijven, ondersteuning en gebruik in één overzicht.'),button(_t('Bedrijf toevoegen'),'platform-create'))+
+    return {html:heading(_t('Platformbeheer'),_t('Bedrijven, ondersteuning en gebruik in één overzicht.'),registryLink(ctx,{},registryTitle())+button(_t('Bedrijf toevoegen'),'platform-create'))+
       L.html`<div class="stats">${[[_t('Bedrijven'),result.summary.total],[_t('Actief'),result.summary.active],[_t('Open supporttickets'),result.summary.openTickets],[_t('Documentopslag'),bytes(result.summary.usedBytes)]].map(([label,n])=>L.html`<div class="stat"><span>${label}</span><strong>${esc(n)}</strong></div>`).join('')}</div>`+
       panel(_t('Alle bedrijven'),`${result.companies.length} ${result.companies.length===1?'bedrijf':'bedrijven'}${result.hasMore?_t(' · eerste 1.000 resultaten, zoek verder met de filters'):''}`,L.html`<form id="companyFilters" class="filter-bar">${field('companySearch',_t('Zoek bedrijf, contact of ID'),query.get('q')||'','search')}${select('companyStatus',_t('Status'),query.get('status')||'',[['',_t('Alle statussen')],['active',_t('Actief')],['pending',_t('In afwachting')],['paused',_t('Gepauzeerd')],['archived',_t('Gearchiveerd')]])}${select('companyPlan',_t('Pakket'),query.get('plan')||'',[['',_t('Alle pakketten')],...result.plans.map(p=>[p,p])])}<div class="filter-actions"><button class="button" type="submit">Zoeken</button>${button(_t('Selectie exporteren'),'export-companies',true)}<span id="companySelection" role="status"></span></div></form><div class="table-wrap"><table id="platformTable"><thead><tr><th><input type="checkbox" id="selectCompanies" aria-label="Alle zichtbare bedrijven selecteren"></th><th>Bedrijf</th><th>Status</th><th>Gebruikers / pakket</th><th>Opslag</th><th>Activiteit</th><th></th></tr></thead><tbody>${result.companies.map((c,i)=>L.html`<tr data-search="${esc([c.name,c.contactEmail,c.id].join(' ').toLowerCase())}" data-status="${esc(c.status)}" data-plan="${esc(c.planKey)}"><td><input type="checkbox" data-company-select="${i}" aria-label="${esc(c.name)} selecteren"></td><td><strong>${esc(c.name)}</strong><small>${esc(c.contactEmail)}</small>${c.openTickets?L.html`<small>${c.openTickets} open supporttickets</small>`:''}</td><td>${status(c.status)}${c.trial?.enabled?L.html`<small>Proefperiode · ${esc({active:'actief',scheduled:'gepland',expired:'afgelopen'}[c.trial.status]||c.trial.status)}</small>`:''}</td><td>${c.activeUsers}${c.seatLimit?' / '+c.seatLimit:''}<small>${esc(c.planKey)} · ${c.pendingInvites} uitnodigingen</small></td><td>${bytes(c.usedBytes)}<small>${c.fileQuotaBytes?Math.round(c.usedBytes/c.fileQuotaBytes*100)+_t('% gebruikt'):_t('Geen opslagruimte')}</small></td><td>${esc(clock(c.lastActivityAt))}</td><td><div class="row-actions">${button(_t('Dossier'),'open-dossier',true,`data-id="${esc(c.id)}"`)}${button(_t('Beheren'),'platform-edit',true,`data-index="${i}"`)}</div></td></tr>`).join('')}<tr class="filter-empty" data-filter-empty hidden><td colspan="7">Geen bedrijven gevonden. Pas je zoekopdracht aan en kies Zoeken.</td></tr></tbody></table></div>`),bind(){
       const table=$('#platformTable'),selected=()=>[...table.querySelectorAll('[data-company-select]:checked')].map(e=>result.companies[Number(e.dataset.companySelect)]);

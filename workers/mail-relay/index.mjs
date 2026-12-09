@@ -1,4 +1,5 @@
 import { dispatchBillingMail } from '../../functions/api/_billing_email.js';
+import { dispatchRevisionMail } from '../../functions/api/_revision_mail.js';
 // Private service-binding target. Keep workers.dev, preview URLs and routes off.
 // Cloudflare Email Service Workers API returns { messageId }, not delivery lists.
 const SENDER = Object.freeze({ email: 'noreply@cws-planning.com', name: 'CWS Planning' });
@@ -128,9 +129,14 @@ export default {
     if (!env.DB) throw new Error('BILLING_MAIL_DB_NOT_CONFIGURED');
     // Cron is production-only, needs no Mollie/API credentials and cannot mail
     // TEST invoices. The same private adapter preserves native error semantics.
-    return dispatchBillingMail(env.DB, {
+    const transport = {
       CWS_APP_URL:env.CWS_APP_URL,CWS_MAIL_PROVIDER:'cloudflare-worker',
       CWS_MAILER:{fetch:request => relayFetch(request,env)},
-    }, {mode:'live',limit:10});
+    };
+    const [billing, revisions] = await Promise.all([
+      dispatchBillingMail(env.DB, transport, {mode:'live',limit:10}),
+      dispatchRevisionMail(env.DB, transport),
+    ]);
+    return { ...billing, revisions };
   }
 };

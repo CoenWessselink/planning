@@ -2747,3 +2747,23 @@ window.CWSLocale?.register({
     "de": "{0} Dateien gespeichert."
   }
 });
+
+window.CWSLocale?.register({
+  "Centrale klantdossiers":{"en":"Central customer records","de":"Zentrale Kundenakten"},
+  "Alle klantdossiers":{"en":"All customer records","de":"Alle Kundenakten"},
+  "Klantdossier toevoegen":{"en":"Add customer record","de":"Kundenakte anlegen"},
+  "Productkoppelingen bewerken":{"en":"Edit product links","de":"Produktverknüpfungen bearbeiten"},
+  "Productomgevingen":{"en":"Product workspaces","de":"Produktumgebungen"},
+  "Producten":{"en":"Products","de":"Produkte"},
+  "Geen productkoppeling":{"en":"No product linked","de":"Kein Produkt verknüpft"},
+  "Koppeling nog niet geverifieerd":{"en":"Link awaiting verification","de":"Verknüpfung noch nicht bestätigt"},
+  "Productgegevens tijdelijk niet beschikbaar":{"en":"Product data temporarily unavailable","de":"Produktdaten vorübergehend nicht verfügbar"},
+  "Productomgeving niet gevonden":{"en":"Product workspace not found","de":"Produktumgebung nicht gefunden"},
+  "Gebruikers / limiet":{"en":"Users / limit","de":"Benutzer / Limit"},
+  "Bedrijfsnaam of product-ID":{"en":"Company name or product ID","de":"Firmenname oder Produkt-ID"},
+  "Wijzigingshistorie":{"en":"Change history","de":"Änderungshistorie"},
+  "Reden van de wijziging":{"en":"Reason for change","de":"Änderungsgrund"},
+  "Eerdere wijzigingen":{"en":"Earlier changes","de":"Frühere Änderungen"},
+  "Geen klantdossiers gevonden.":{"en":"No customer records found.","de":"Keine Kundenakten gefunden."},
+  "Volgende pagina":{"en":"Next page","de":"Nächste Seite"}
+});

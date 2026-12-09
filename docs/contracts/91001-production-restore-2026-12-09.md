@@ -18,3 +18,14 @@ Planning's public login metadata listed email code, passkey, Google and CWS pass
 ## Scope of the checkpoint
 
 The restored data is the two application D1 databases. A new Azure PostgreSQL backup and restore, independent object storage and the separate identity database are outside this checkpoint. The WeldInspectPro readiness endpoint proves connectivity and deployed revision only.
+
+## Follow-up drill through Planning migration 0031
+
+A fresh 281,423,872-byte duplicate of the original restored Planning database was checked and migrated through 0021–0031 on the workstation. Foreign keys were enabled during migration. All 49 original table counts were preserved. The migrated database contained 57 tables. Before and after migration, integrity_check returned ok and foreign_key_check returned zero rows. No invalid revision sequence or legacy mail scheduled for delivery was found. The original restore's checksum was unchanged. Workstation evidence is in the private planning-r01-0031-c4ce0201a2c2 subdirectory.
+
+| Migration | SHA-256 of executed SQL |
+| --- | --- |
+| 0028 | ffe28d9d01f2aae0b1a7bf5d9bea4c7b44aac7ed452545686d8bf6b6a25373dc |
+| 0029 | db087803abd78874b709646fcac721112219c6ebe9824725338cff29741c796b |
+| 0030 | 812e600871a132f51a427f87c2fd1913eba6fc4e487df691bff1d0a824360f1b |
+| 0031 | 7ce43699a6fb7e9105e43c1de21a0626469b5c2d6f5053fdc3cc2676e0b9a0e0 |

@@ -24,6 +24,10 @@ jobs:
           tests/release/integration/billing-r05.test.mjs
           tests/release/integration/legal-exit.test.mjs
           tests/release/integration/multicompany.test.mjs
+          tests/release/integration/planboard-revisions.test.mjs
+          tests/release/integration/planning-move-scenarios.test.mjs
+          tests/release/integration/platform-product-status.test.mjs
+          tests/release/integration/platform-r06.test.mjs
           tests/release/integration/planning-share.test.mjs
           tests/release/integration/project-invitations.test.mjs
           tests/release/integration/state-storage.test.mjs
