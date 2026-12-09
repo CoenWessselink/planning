@@ -378,3 +378,20 @@ test('revision PDF keeps original bytes and requires current recipient access',a
   await db.prepare('UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?').bind(COMPANY,GUEST).run();
   assert.equal((await dispatch.onRequestGet(ctx(db,url,{email:GUEST}))).status,404);
 });
+
+test('revision comparison follows the preceding project sequence and reports edits, moves and filters',async t=>{
+  const db=await fixture(t),{onRequestGet}=await import('../../../functions/api/revisions.js');
+  const save=(id,rows,presentation,projectId='P1')=>call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+    body:{projectId,revision:{id,snapshot:{rows},presentation}}});
+  await save('a',[{id:'one',hours:2},{id:'two'},{id:'old'}],{filter:'old'});
+  await save('other',[{id:'private'}],{},'P2');
+  await save('b',[{id:'two'},{hours:3,id:'one'},{id:'new'}],{filter:'new'});
+  const path='/api/revisions?projectId=P1&changesFor=b';
+  const read=await call(onRequestGet,db,path);
+  assert.equal(read.httpStatus,200);
+  assert.equal(read.changes.previousId,'a');
+  assert.deepEqual(read.changes.rows,{added:['new'],removed:['old'],edited:[{id:'one',fields:['hours']}],reordered:true});
+  assert.deepEqual(read.changes.presentationFields,['filter']);
+  await grant(db,{scopeKind:'own',projectRole:'viewer'});
+  assert.equal((await call(onRequestGet,db,path,{email:GUEST})).httpStatus,403);
+});

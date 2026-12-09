@@ -1,3 +1,4 @@
+import {revisionChanges} from './_revision_changes.js';
 import { requireModule } from "./_module_scope.js";
 import { requireCompanyContext } from "./_tenancy.js";
 import {
@@ -31,6 +32,15 @@ export async function onRequestGet(context) {
     if (user.accessScope === 'projects' && !user.projectGrants.some(
       grant => grant.projectId === projectId && grant.scopeKind === 'project'
     )) throw httpError('Geen toegang tot deze volledige projectrevisie.',403,'PROJECT_SCOPE_FORBIDDEN');
+    if(url.searchParams.has('changesFor')){
+      const id=cleanString(url.searchParams.get('changesFor'),{field:'Revisie',max:120,allowEmpty:false,pattern:/^[a-zA-Z0-9_.:-]+$/});
+      const current=await db.prepare(`SELECT revision_id,sequence_no,snapshot_json,presentation_json FROM app_revisions
+        WHERE tenant_id=? AND project_id=? AND revision_id=?`).bind(tenantId,projectId,id).first();
+      if(!current)throw httpError('Revisie niet gevonden.',404,'REVISION_NOT_FOUND');
+      const previous=await db.prepare(`SELECT revision_id,sequence_no,snapshot_json,presentation_json FROM app_revisions
+        WHERE tenant_id=? AND project_id=? AND sequence_no<? ORDER BY sequence_no DESC LIMIT 1`).bind(tenantId,projectId,current.sequence_no).first();
+      return json({ok:true,projectId,changes:revisionChanges(previous,current)});
+    }
     const result = await db.prepare(
       `SELECT revision_id, pdf_file_id, sequence_no, presentation_json, original_recipients_json, rev_no, revision_date, status, description, note, snapshot_json, created_at, created_by
          FROM app_revisions
