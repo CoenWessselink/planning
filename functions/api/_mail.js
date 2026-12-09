@@ -140,7 +140,7 @@ export async function sendBillingInvoiceEmail(env, {recipient, invoiceId, delive
   return deliverMessage(config,recipient,deliveryKey,message,{preserveUncertainty:true});
 }
 
-async function deliverMessage(config, recipient, idempotencyKey, message, {preserveUncertainty = false} = {}) {
+async function deliverMessage(config, recipient, idempotencyKey, message, {preserveUncertainty = false, reportDelivered = false} = {}) {
   const uncertain = () => preserveUncertainty ? {status:'sending',id:null} : failed();
   if (config.provider === 'cloudflare-worker') {
     try {
@@ -189,7 +189,7 @@ async function deliverMessage(config, recipient, idempotencyKey, message, {prese
     const accepted = result?.success === true && typeof outcome?.message_id === 'string' && outcome.message_id.trim()
       && !includesRecipient(outcome.permanent_bounces) && !includesRecipient(outcome.suppressed_recipients)
       && (includesRecipient(outcome.delivered) || includesRecipient(outcome.queued));
-    if (accepted) return { status: 'sent', id: outcome.message_id.slice(0, 200) };
+    if (accepted) return { status: reportDelivered && includesRecipient(outcome.delivered) ? 'delivered' : 'sent', id: outcome.message_id.slice(0, 200) };
     if (includesRecipient(outcome?.permanent_bounces) || includesRecipient(outcome?.suppressed_recipients)) return failed();
     return uncertain();
   } catch {
@@ -221,4 +221,19 @@ export async function sendPlanningShareEmail(env, share, company, url) {
     html:`<div lang="${lang}"><p>${escapeHtml(copy.intro)}</p><p><strong>${escapeHtml(title)}</strong><br>${escapeHtml(timing)}</p><p>${escapeHtml(copy.confirm)}</p><p><a href="${escapeHtml(url)}">${escapeHtml(copy.open)}</a></p><p>${escapeHtml(copy.identity)} ${escapeHtml(copy.expires)}</p><p>${escapeHtml(copy.scope)}</p></div>`,
   };
   return deliverMessage(config, recipient, `cws-planning-share-${share.id}`, message);
+}
+
+export async function sendRevisionEmail(env, dispatch, url) {
+  const config=configuration(env);
+  if(!config)return {status:'not_configured',id:null};
+  const recipient=dispatch.recipient;
+  if(!EMAIL_PATTERN.test(recipient)||recipient.length>254)return failed();
+  const subject='A planning revision has been shared with you';
+  const text=`Sign in with ${recipient} to view the saved planning revision and acknowledge receipt.\n\n${url}\n\nThis link expires on ${dispatch.expires_at}.`;
+  return deliverMessage(config,recipient,'cws-revision-'+dispatch.id,{
+    from:config.provider==='cloudflare-worker'?undefined:config.provider==='cloudflare'?
+      (config.from.name?{address:config.from.address,name:config.from.name}:config.from.address):config.from.raw,
+    to:[recipient],subject,text,
+    html:`<div lang="en"><p>A planning revision has been shared with you.</p><p><a href="${escapeHtml(url)}">View saved revision</a></p><p>Sign in with ${escapeHtml(recipient)}. This link expires on ${escapeHtml(dispatch.expires_at)}.</p></div>`,
+  },{preserveUncertainty:true,reportDelivered:true});
 }

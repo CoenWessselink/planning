@@ -324,3 +324,30 @@ test('shared projects portal follows the authenticated recipient and current rev
   await db.prepare('UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?').bind(COMPANY,GUEST).run();
   assert.deepEqual((await list(GUEST)).projects,[]);
 });
+
+test('resharing one frozen revision preserves original recipients, records each dispatch and verifies receipts',async t=>{
+  const db=await fixture(t),dispatch=await import('../../../functions/api/revision-deliveries.js');
+  const save=await call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+    body:{projectId:'P1',revision:{id:'r-1',originalRecipients:[OWNER],snapshot:{rows:[{id:'one'}]}}}});
+  assert.equal(save.httpStatus,200);
+  const post=(body,email=OWNER)=>call(dispatch.onRequestPost,db,'/api/revision-deliveries',{method:'POST',body,email});
+  const data={action:'share',projectId:'P1',revisionId:'r-1',recipient:GUEST,sendEmail:false,requestId:crypto.randomUUID()};
+  assert.equal((await post(data)).httpStatus,409);
+  await grant(db,{scopeKind:'project',projectRole:'viewer'});
+  const first=await post(data);
+  assert.equal(first.httpStatus,201,JSON.stringify(first));
+  assert.equal((await post(data)).delivery.id,first.delivery.id);
+  const another=await post({...data,requestId:crypto.randomUUID()});
+  assert.notEqual(another.delivery.id,first.delivery.id);
+  const read=email=>call(dispatch.onRequestGet,db,'/api/revision-deliveries?id='+first.delivery.id,{email});
+  assert.equal((await read(OTHER)).httpStatus,404);
+  assert.equal((await read(GUEST)).delivery.acknowledgedAt,null);
+  assert.deepEqual((await read(GUEST)).revision.snapshot.rows,[{id:'one'}]);
+  const receipt=await post({action:'acknowledge',id:first.delivery.id},GUEST);
+  assert.equal(receipt.httpStatus,200,JSON.stringify(receipt));assert.ok(receipt.acknowledgedAt);
+  assert.equal((await post({action:'acknowledge',id:first.delivery.id},GUEST)).acknowledgedAt,receipt.acknowledgedAt);
+  assert.equal((await post({action:'revoke',id:first.delivery.id})).httpStatus,200);
+  assert.equal((await read(GUEST)).httpStatus,404);
+  assert.equal((await db.prepare('SELECT count(*) n FROM app_revisions').first()).n,1);
+  assert.deepEqual(JSON.parse((await db.prepare('SELECT original_recipients_json FROM app_revisions').first()).original_recipients_json),[OWNER]);
+});

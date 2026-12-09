@@ -132,6 +132,7 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
   }
   const memberships=await listMemberships(base.db,base.identity.email,context.env||{});
   const selected=selectedCompanyId(context.request);
+  if (!selected && memberships.length>1) throw httpError('Kies een bedrijfsomgeving.',409,'COMPANY_SELECTION_REQUIRED');
   const requested=selected || memberships[0]?.id || '';
   const company=memberships.find(row=>row.id===requested);
   if (!company) {

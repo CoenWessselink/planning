@@ -7,7 +7,7 @@ import {makeContext,makeRequest} from '../helpers/context.mjs';
 
 async function fixture(t) {
   const db=createMigratedDb(); t.after(()=>db.close());
-  async function request(path,method,body,company,email='admin@example.test') {
+  async function request(path,method,body,company,email='trial-owner@example.test') {
     const req=makeRequest('http://127.0.0.1'+path,{method,body,email,headers:company?{'X-CWS-Company':company,Cookie:'cws_company='+company}:{}});
     const context=makeContext(db,req,{CWS_SIGNUP_ENABLED:'true'});
     const response=await (path==='/api/companies'?onRequestPost:onRequest)(context);
@@ -41,7 +41,9 @@ test('14-day trial, replay, expiry, personal settings and concurrent edits', asy
   assert.equal(saved.version,1);
   assert.equal((await put(1,{role:'admin'})).status,400);
   assert.equal((await request(endpoint,'GET',undefined,company,'stranger@example.test')).status,403);
+  assert.equal((await request(endpoint,'GET')).status,200);
   const second = await request('/api/companies','POST',{...input,requestId:crypto.randomUUID(),name:'Second Company'});
+  assert.equal((await request(endpoint,'GET')).status,409);
   assert.equal((await request(endpoint,'GET',undefined,second.data.selectedCompanyId)).data.version,0);
   assert.equal((await put(1,{})).status,200);
   assert.equal((await put(1,{zoom:1})).status,409);
