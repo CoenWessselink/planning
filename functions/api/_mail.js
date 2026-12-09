@@ -56,6 +56,9 @@ export async function sendInvitationEmail(env, invite, company, url) {
   url=customerMailUrl(url);
   const copy=invitationCopy.en, projectLabels=projectCopy.en;
   const inviter=invite.inviter ? 'Invited by: '+String(invite.inviter) : '';
+  const expires=new Date(invite.expiresAt);
+  const validity=invite.expiresAt && Number.isFinite(expires.getTime())
+    ? 'Link expires: '+expires.toISOString().slice(0,16).replace('T',' ')+' UTC.' : '';
   const details=invite.projectName?projectLabels.details(projectLabels.roles[invite.projectRole]||projectLabels.roles.viewer,projectLabels.scopes[invite.scopeKind]||projectLabels.scopes.project):'';
   const message = {
     from: config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare'
@@ -63,8 +66,8 @@ export async function sendInvitationEmail(env, invite, company, url) {
       : config.from.raw,
     to: [recipient],
     subject: subjectLine(copy.subject(name)),
-    text: `${personalMessage ? personalMessage + '\n\n' : ''}${copy.intro(name)} ${details?details+' ':''}${inviter?inviter+' ':''}${copy.link(url)} ${copy.instructions(recipient)}`,
-    html: planningMail(copy.subject(name), `<div>${personalMessage ? '<p>' + escapeHtml(personalMessage).replace(/\n/g, '<br>') + '</p>' : ''}<p>${copy.intro('<strong>'+escapeHtml(name)+'</strong>')}</p>${details?'<p>'+escapeHtml(details)+'</p>':''}<p>${escapeHtml(inviter)}</p><p><a style="display:inline-block;background:#1859b8;color:white;padding:10px 18px;text-decoration:none" href="${escapeHtml(url)}">${copy.open}</a></p><p>${copy.instructions(escapeHtml(recipient))}</p></div>`),
+    text: `${personalMessage ? personalMessage + '\n\n' : ''}${copy.intro(name)} ${details?details+' ':''}${inviter?inviter+' ':''}${copy.link(url)} ${validity} ${copy.instructions(recipient)}`,
+    html: planningMail(copy.subject(name), `<div>${personalMessage ? '<p>' + escapeHtml(personalMessage).replace(/\n/g, '<br>') + '</p>' : ''}<p>${copy.intro('<strong>'+escapeHtml(name)+'</strong>')}</p>${details?'<p>'+escapeHtml(details)+'</p>':''}${inviter?'<p>'+escapeHtml(inviter)+'</p>':''}${validity?'<p>'+escapeHtml(validity)+'</p>':''}<p><a style="display:inline-block;background:#1859b8;color:white;padding:10px 18px;text-decoration:none" href="${escapeHtml(url)}">${copy.open}</a></p><p>${copy.instructions(escapeHtml(recipient))}</p></div>`),
   };
   return deliverMessage(config, recipient, `cws-invitation-${invite.id}`, message);
 }

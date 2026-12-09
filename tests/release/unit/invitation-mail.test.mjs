@@ -3,7 +3,7 @@ import test from 'node:test';
 import {invitationMailConfigured,sendInvitationEmail} from '../../../functions/api/_mail.js';
 
 const recipient='owner@example.test';
-const invite={id:'invitation-fixture-001',email:recipient,personalMessage:'Welkom <script>\nEerst controleren & accepteren.'};
+const invite={id:'invitation-fixture-001',email:recipient,expiresAt:'2026-12-16T12:15:00Z',personalMessage:'Welkom <script>\nEerst controleren & accepteren.'};
 const company={name:'Werkplaats <Noord> & Zuid'};
 const url='https://app.example.test/uitnodiging/?token=fixture-only-token';
 const resend={RESEND_API_KEY:'resend-fixture-secret',CWS_MAIL_FROM:'CWS Planning <info@example.test>'};
@@ -38,7 +38,7 @@ test('Resend invitation keeps the existing idempotency key and escapes untrusted
     assert.equal(options.redirect,'manual');assert.ok(options.signal instanceof AbortSignal);
     const body=JSON.parse(options.body);assert.deepEqual(body.to,[recipient]);assert.equal(body.from,resend.CWS_MAIL_FROM);
     assert.match(body.html,/Welkom &lt;script&gt;<br>/);assert.match(body.html,/Werkplaats &lt;Noord&gt; &amp; Zuid/);
-    assert.ok(body.text.includes(url));assert.ok(!body.html.includes('<script>'));
+    assert.ok(body.text.includes(url));assert.match(body.html,/Link expires: 2026-12-16 12:15 UTC/);assert.ok(!body.html.includes('<script>'));
     return Response.json({id:'resend-message-fixture'});
   });
   assert.deepEqual(await sendInvitationEmail(resend,invite,company,url),{status:'sent',id:'resend-message-fixture'});
