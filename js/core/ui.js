@@ -168,7 +168,7 @@ const UI = (() => {
 
   // Rows are captured before opening. Department/selection controls only narrow
   // the caller's current accessible dataset; they never read a newer app state.
-  const printTable = ({title,subtitle="",columns,rows,selectedIds=[],departments=[],departmentLabel="Afdeling binnen huidige selectie",departmentHelp="",paper="A3 landscape",key,defaults={},fields=[],validate,filterRow,renderRows,summary,description,extraCss=""}) => {
+  const printTable = ({title,subtitle="",columns,rows,selectedIds=[],departments=[],departmentLabel="Afdeling binnen huidige selectie",departmentHelp="",paper="A3 landscape",key,defaults={},fields=[],validate,filterRow,selectColumns,renderRows,summary,description,extraCss=""}) => {
     const frozenRows=structuredClone(rows || []),frozenColumns=structuredClone(columns || []),selected=new Set(selectedIds.map(String));
     const selectedCount=frozenRows.filter(row=>selected.has(String(row.id))).length;
     const api=window.CWS||window.parent?.CWS,printState=api?.getState?.(),catalog=api?.departments?.list?.(printState)||departments;
@@ -186,7 +186,7 @@ const UI = (() => {
     return printA3(title,subtitle,"",{key,paper,extraCss,defaults:{selection:selectedCount?"selected":"current",department:"",...defaults},fields:contextFields,renderContent:chosen=>{
       validate?.(chosen);
       const visible=frozenRows.filter(row=>(chosen.selection!=="selected"||selected.has(String(row.id)))&&(!chosen.department||(chosen.department==='__unassigned__'?!row.departmentIds.length:row.departmentIds.includes(chosen.department)))&&(!filterRow||filterRow(row,chosen)));
-      const shown=frozenColumns.filter(column=>!column.departmentId||!chosen.department||String(column.departmentId)===chosen.department);
+      const shown=frozenColumns.filter(column=>(!column.departmentId||!chosen.department||String(column.departmentId)===chosen.department)&&(!selectColumns||selectColumns(column,chosen)));
       const html=renderRows?.(visible,chosen,shown)||CWSL.html('<table><thead><tr>')+shown.map(column=>CWSL.html('<th>')+escapeHtml(column.label)+'</th>').join('')+CWSL.html('</tr></thead><tbody>')+visible.map(row=>CWSL.html('<tr data-print-row="')+escapeHtml(row.id)+'">'+shown.map(column=>CWSL.html('<td>')+escapeHtml(row.values?.[column.key]??'')+'</td>').join('')+'</tr>').join('')+(visible.length?'':CWSL.html('<tr><td colspan="')+Math.max(1,shown.length)+'">Geen gegevens binnen deze selectie.</td></tr>')+'</tbody></table>';
       const departmentLabel=chosen.department?labels.get(chosen.department)||chosen.department:"Alle afdelingen binnen selectie";
       return {html,subtitle:[subtitle,deptOptions.length?departmentLabel:""].filter(Boolean).join(' · '),summary:summary?summary(visible,chosen):`${visible.length} regels`,description:typeof description==='function'?description(chosen,visible):description||subtitle||CWSL.t("De huidige filters en kolommen blijven behouden.")};

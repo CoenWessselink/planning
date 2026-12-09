@@ -156,7 +156,7 @@ for (const page of pages) {
   }
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
-  content = content.replace('<div class="footer-bottom">', providerFooter + '<div class="footer-bottom">');
+  content = content.replace('<div class="footer-bottom">', (page.path === '/inloggen/' ? '' : providerFooter) + '<div class="footer-bottom">');
   content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261205-cws-login");
   content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261205-cws-login");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');

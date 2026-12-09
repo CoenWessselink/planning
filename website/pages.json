@@ -493,7 +493,7 @@
     "path": "/inloggen/",
     "file": "inloggen/index.html",
     "title": "Veilig inloggen | CWS Planning",
-    "description": "Log via Cloudflare Access in op uw CWS Planning-bedrijfsomgeving. Kies een beschikbare inlogmethode en werk met uw eigen projecten, gebruikers en instellingen.",
+    "description": "Meld u veilig aan en open de planning van het juiste bedrijf. Uw bestaande rollen en bedrijfsrechten blijven leidend.",
     "private": true,
     "label": "Veilig inloggen"
   },

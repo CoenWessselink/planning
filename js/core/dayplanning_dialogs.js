@@ -423,6 +423,10 @@
     function printRange(chosen){
       if(chosen.period==='current')return currentRange;
       const date=String(chosen.anchor||'');if(!M().validDate(date))throw new Error(t('Kies een geldige planningsdatum.'));
+      if(chosen.period==='custom'){
+        if(!M().validDate(chosen.end)||chosen.end<date)throw new Error(t('Kies een geldige einddatum.'));
+        return {start:date,end:chosen.end};
+      }
       if(chosen.period==='day')return{start:date,end:date};
       if(chosen.period==='week'){const start=monday(date);return{start,end:M().addDays(start,6)};}
       return{start:date.slice(0,7)+'-01',end:new Date(Date.UTC(+date.slice(0,4),+date.slice(5,7),0)).toISOString().slice(0,10)};
@@ -444,23 +448,61 @@
       }};
     });
     const columns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)}));
-    const renderCalendar=(filtered,chosen)=>{
-      if(chosen.layout!=='calendar')return '';
-      const selectedRange=printRange(chosen),width=selectedRange.start===selectedRange.end?1:7,days=[];
-      for(let date=width===1?selectedRange.start:monday(selectedRange.start);date<=selectedRange.end;date=M().addDays(date,1))days.push(date);
-      while(days.length%width)days.push(M().addDays(days.at(-1),1));
+    function renderBoard(filtered,chosen){
+      if(chosen.layout==='list')return '';
+      const range=printRange(chosen);
+      const fields=columns.filter(column=>chosen['show_'+column.key]!==false);
+      const card=row=>`<div class="cp-calendar-task" data-print-row="${esc(row.id)}">${fields.filter(column=>row.values[column.key] && row.values[column.key]!=='—').map(column=>`<span><b>${esc(column.label)}:</b> ${esc(row.values[column.key])}</span>`).join('')}</div>`;
+      const byDay=new Map();
+      for(const row of filtered){
+        if(!byDay.has(row.date))byDay.set(row.date,[]);
+        byDay.get(row.date).push(row);
+      }
+      const dates=[...byDay.keys()].sort();
+      const dayTasks=date=>(byDay.get(date)||[]).map(card).join('');
+      const weekday=date=>new Date(date+'T00:00:00Z').toLocaleDateString(L.locale(),{weekday:'short',timeZone:'UTC'});
+      const caption=`<caption>${esc(dateRange(chosen))}</caption>`;
+      if(chosen.layout==='week'){
+        return `<table class="cp-week-print">${caption}<thead><tr><th>${esc(t('Dag'))}</th><th>${esc(t('Project / werk'))}</th></tr></thead><tbody>${dates.map(date=>`<tr><th scope="row">${esc(weekday(date))}<br>${esc(dateLabel(date))}</th><td>${dayTasks(date)}</td></tr>`).join('')}</tbody></table>`;
+      }
+      if(chosen.layout==='timeline'){
+        const weeks=new Map();
+        for(const date of dates){const start=monday(date);if(!weeks.has(start))weeks.set(start,new Map());
+          for(const row of byDay.get(date)){const key=row.item.projectId||'';const projects=weeks.get(start);
+            if(!projects.has(key))projects.set(key,[]);projects.get(key).push(row);}
+        }
+        return [...weeks].map(([start,projects])=>{
+          const days=Array.from({length:7},(_,i)=>M().addDays(start,i));
+          return `<table class="cp-calendar-print">${caption}<thead><tr><th>${esc(t('Project'))}</th>${days.map(date=>`<th>${esc(weekday(date))}<br>${esc(dateLabel(date))}</th>`).join('')}</tr></thead><tbody>${[...projects.values()].map(rows=>`<tr><th scope="row">${esc(projectLabelFromRow(rows[0]))}</th>${days.map(date=>`<td class="cp-day">${rows.filter(row=>row.date===date).map(card).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+        }).join('') || `<table>${caption}</table>`;
+      }
+      // A custom interval narrows the captured board. Do not allocate empty
+      // calendar pages for years outside its visible period.
+      const first=chosen.period==='custom' && range.start<currentRange.start?currentRange.start:range.start;
+      const last=chosen.period==='custom' && range.end>currentRange.end?currentRange.end:range.end;
+      const width=first===last?1:7,days=[];
+      if(first<=last){
+        for(let date=width===1?first:monday(first);date<=last;date=M().addDays(date,1))days.push(date);
+        while(days.length%width)days.push(M().addDays(days.at(-1),1));
+      }
       const headings=width===1?['Dag']:['Maandag','Dinsdag','Woensdag','Donderdag','Vrijdag','Zaterdag','Zondag'];
-      const cells=days.map(date=>`<td class="cp-day${M().globalNonWorking(snapshot,date)?' nonwork':''}"><strong>${esc(dateLabel(date))}</strong>${filtered.filter(row=>row.date===date).map(row=>`<div class="cp-calendar-task" data-print-row="${esc(row.id)}"><strong>${esc(row.values.project)}</strong><span>${esc(row.values.dateTime)}</span><span>${esc(row.values.department)}</span>${columns.filter(c=>!['project','dateTime','department'].includes(c.key)&&row.values[c.key]!=='—').map(c=>`<span><b>${esc(c.label)}:</b> ${esc(row.values[c.key])}</span>`).join('')}</div>`).join('')}</td>`);
-      return `<table class="cp-calendar-print"><caption>${esc(dateRange(chosen))}</caption><thead><tr>${headings.map(label=>`<th>${esc(t(label))}</th>`).join('')}</tr></thead><tbody>${Array.from({length:cells.length/width},(_,index)=>'<tr>'+cells.slice(index*width,(index+1)*width).join('')+'</tr>').join('')}</tbody></table>`;
-    };
+      const cells=days.map(date=>`<td class="cp-day${M().globalNonWorking(snapshot,date)?' nonwork':''}"><strong>${esc(dateLabel(date))}</strong>${dayTasks(date)}</td>`);
+      return `<table class="cp-calendar-print">${caption}<thead><tr>${headings.map(label=>`<th>${esc(t(label))}</th>`).join('')}</tr></thead><tbody>${Array.from({length:cells.length/width},(_,index)=>'<tr>'+cells.slice(index*width,(index+1)*width).join('')+'</tr>').join('')}</tbody></table>`;
+    }
+    function projectLabelFromRow(row){
+      const project=snapshot.projects?.byId?.[row.item.projectId];
+      return [project?.nr,project?.name||row.item.projectId].filter(Boolean).join(' · ');
+    }
     return window.UI.printTable({
       key:'dayplanning',title:t('Dagplanning'),subtitle:t('Werk, mensen en middelen'),paper:'A3 landscape',columns,rows,selectedIds:[...selected],
-      departments:C().departments?.list?.(snapshot)||[],defaults:{period:'current',anchor,layout:'list'},
-      fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')}]},{key:'anchor',type:'date',label:t('Planningsdatum')},{key:'layout',label:t('Weergave'),help:t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')}]}],
+      departments:C().departments?.list?.(snapshot)||[],defaults:{period:'current',anchor,end:currentRange.end,layout:'list',...Object.fromEntries(columns.map(c=>['show_'+c.key,true]))},
+      fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')},{value:'custom',label:t('Vrije periode')}]},{key:'anchor',type:'date',label:t('Planningsdatum')},{key:'end',type:'date',label:t('Einddatum'),visibleWhen:v=>v.period==='custom'},{key:'layout',label:t('Weergave'),help:t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')},{value:'week',label:t('Verticale weekplanning')},{value:'timeline',label:t('Horizontale tijdlijn')}]},...columns.map(c=>({key:'show_'+c.key,type:'checkbox',label:c.label}))],
+      selectColumns:(column,chosen)=>chosen['show_'+column.key]!==false,
+      validate:chosen=>{printRange(chosen);if(!columns.some(c=>chosen['show_'+c.key]!==false))throw new Error(t('Selecteer minstens één kolom.'));},
       filterRow:(row,chosen)=>{const value=printRange(chosen);return row.date>=value.start&&row.date<=value.end;},
       summary:(filtered,chosen)=>{const value=printRange(chosen),metrics=M().metrics(snapshot,filtered.map(row=>row.item),'',{departmentId:ctx.departmentId,start:value.start,end:value.end});return dateRange(chosen)+' · '+filtered.length+' '+t('planningregels')+' · '+fmt(metrics.requiredHours)+' '+t('uur')+' ('+t('benodigde mensuren')+') · '+fmt(metrics.assignedHours)+' '+t('ingeplande mensuren')+' · '+fmt(metrics.machineHours)+' '+t('machineuren');},
-      description:chosen=>dateRange(chosen)+' · '+t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'),renderRows:renderCalendar,
-      extraCss:'td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:5px;margin:4px 0;background:#eff6ff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}'
+      description:chosen=>dateRange(chosen)+' · '+t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'),renderRows:renderBoard,
+      extraCss:'.cp-week-print th[scope=row]{width:20%;vertical-align:top}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:5px;margin:4px 0;background:#eff6ff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}'
     });
   }
 

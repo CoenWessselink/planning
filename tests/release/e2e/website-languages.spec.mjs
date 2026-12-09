@@ -7,9 +7,9 @@ const plans=[
   {id:'jaar',name:'CWS Planning jaarlijks',interval:'year',amountCents:59900,totalCents:72479},
 ].map(plan=>({...plan,paymentType:'recurring',currency:'EUR',taxRateBps:2100,seatLimit:5,moduleIds:['*'],enabled:true}));
 const translated={
-  nl:{month:'Kies maandbetaling',year:'Kies jaarbetaling',methods:['E-mailcode','Passkey','Google']},
-  de:{month:'Monatliche Zahlung wählen',year:'Jährliche Zahlung wählen',methods:['E-Mail-Code','Passkey','Google']},
-  en:{month:'Choose monthly payment',year:'Choose annual payment',methods:['Email code','Passkey','Google']},
+  nl:{month:'Kies maandbetaling',year:'Kies jaarbetaling',methods:['Sign in with passkey','Sign in with Google','Sign in with code']},
+  de:{month:'Monatliche Zahlung wählen',year:'Jährliche Zahlung wählen',methods:['Sign in with passkey','Sign in with Google','Sign in with code']},
+  en:{month:'Choose monthly payment',year:'Choose annual payment',methods:['Sign in with passkey','Sign in with Google','Sign in with code']},
 };
 async function publicFixtures(page,baseURL){
   const origin=new URL(baseURL).origin;

@@ -19,6 +19,19 @@ test('day print retains every booking detail and warnings, optional periods cann
   await expect(p.locator('body')).not.toContainText('Niet zichtbaar bij openen');
   await f.locator('#cwsPrint-period').selectOption('month');await f.locator('#cwsPrint-layout').selectOption('calendar');await expect(p.locator('.cp-day')).toHaveCount(35);await expect(p.locator('[data-print-row]')).toHaveCount(5);await expect(p.locator('.nonwork')).not.toHaveCount(0);
   await expect(p.locator('body')).toContainText('Hijsklemmen × 4');await expect(p.locator('body')).toContainText('Partij B2');await expect(p.locator('body')).not.toContainText('Niet zichtbaar bij openen');
+  for(const layout of ['week','timeline']){
+    await f.locator('#cwsPrint-layout').selectOption(layout);
+    await expect(p.locator('[data-print-row]')).toHaveCount(5);
+    await expect(p.locator('body')).toContainText('Hijsklemmen × 4');
+    await f.locator('#cwsPrint-show_resources').uncheck();
+    await expect(p.locator('body')).not.toContainText('Hijsklemmen × 4');
+    await f.locator('#cwsPrint-show_resources').check();
+    await expect(p.locator('body')).not.toContainText('Niet zichtbaar bij openen');
+  }
+  await f.locator('#cwsPrint-layout').selectOption('calendar');
+  await f.locator('#cwsPrint-period').selectOption('custom');
+  await f.locator('#cwsPrint-end').fill(DAYPLANNING_DATE);
+  await expect(p.locator('[data-print-row]')).toHaveCount(5);
   await f.locator('#cwsPrint-period').selectOption('day');await f.locator('#cwsPrint-anchor').fill('2026-12-08');await expect(p.locator('[data-print-row]')).toHaveCount(0);await expect(p.locator('body')).not.toContainText('Niet zichtbaar bij openen');
   await f.getByRole('button',{name:'Annuleren',exact:true}).click();expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(before);
   await f.locator('[data-scale="month"]').click();const monthBefore=await page.evaluate(()=>JSON.stringify(CWS.getState()));await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();

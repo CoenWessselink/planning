@@ -1225,3 +1225,8 @@ window.CWSLocale?.register({
     "de": "Ihre Anfrage ist eingegangen. Die Branchenbeispiele werden geöffnet. Verwenden Sie „Demo öffnen“, falls Sie auf dieser Seite bleiben."
   }
 });
+
+window.CWSLocale?.register({
+  "Installateur aan het werk":{"en":"Installer at work","de":"Monteur bei der Arbeit"},
+  "Installatiewerk":{"en":"Installation work","de":"Montagearbeiten"}
+});

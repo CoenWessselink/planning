@@ -450,3 +450,8 @@ html{scroll-padding-top:calc(var(--site-header-offset,88px) + 20px)}
   .section.demo-video-section{padding-block:24px 36px}
   .demo-video-section>.container>.section-head p{margin-top:10px}
 }
+
+.login-entry .login-panel { width: min(100%, 32rem); margin-inline: auto; }
+.login-entry .login-panel h1 { margin: 1rem 0; font-size: clamp(1.55rem, 4vw, 2rem); }
+.login-entry .login-methods { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; }
+.login-entry [data-login-primary][hidden] { display: none; }

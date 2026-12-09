@@ -3,6 +3,10 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Kies een geldige einddatum.": {"en": "Choose a valid end date.", "de": "Wählen Sie ein gültiges Enddatum."},
+  "Verticale weekplanning": {"en": "Vertical weekly schedule", "de": "Vertikale Wochenplanung"},
+  "Horizontale tijdlijn": {"en": "Horizontal timeline", "de": "Horizontale Zeitachse"},
+  "Selecteer minstens één kolom.": {"en": "Select at least one column.", "de": "Wählen Sie mindestens eine Spalte aus."},
   "(klik om aan/uit te zetten)": {
     "en": "(click to turn on/off)",
     "de": "(zum Ein-/Ausschalten klicken)"
