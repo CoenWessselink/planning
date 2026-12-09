@@ -57,7 +57,7 @@ test('acceptance preserves language and opens the invited project and read-only 
     await frame.locator('[data-action="filters"]').click();
     expect(await frame.locator('[data-dp="projectId"] option').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['','P-B']);
     await expect(frame.getByRole('link',{name:'CWS Materiaal ↗',exact:true})).toHaveCount(0);
-    await expect(frame.locator('[data-action="add-assignment"]')).toBeDisabled();
+    await expect(frame.locator('[data-action="add-assignment"]')).toBeHidden();
     const boardPath=info.outputPath('project-viewer-daily-planning-board-en.png');await page.screenshot({path:boardPath});await info.attach('project-viewer-daily-planning-board-en',{path:boardPath,contentType:'image/png'});
     await frame.locator('.dp-block').first().dblclick({position:{x:35,y:18}});
     const detail=frame.getByTestId('dp-assignment-dialog');await expect(detail).toBeVisible();await expect(detail.locator('[name="title"]')).toHaveAttribute('readonly','');await expect(detail.getByTestId('dp-save')).toHaveCount(0);await detail.locator('.dp-dialog-close').click();

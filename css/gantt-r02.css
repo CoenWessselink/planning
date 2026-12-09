@@ -383,3 +383,7 @@ html body.r02-gantt:not(.printing) .r07-primary-actions .btn.primary:hover{backg
     .r13-pred-task-label { gap:5px; }
   }
 }
+
+.cws-revision-comparison { width:min(38rem,94vw); max-height:84vh; border:1px solid #b7c8d8; border-radius:8px; padding:1.25rem; }
+.cws-revision-comparison dt { font-weight:700; margin-top:.8rem; }
+.cws-revision-comparison dd { margin:.25rem 0; white-space:pre-line; overflow-wrap:anywhere; }
