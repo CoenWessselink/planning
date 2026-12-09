@@ -4148,7 +4148,14 @@ var CWS = window.CWS;</script>
       $("#modalSave").textContent=CWSL.t("Sluiten");
       $("#modalTitle").textContent=CWSL.t("Planningrevisies");
       $("#modalBody").classList.remove("revision-readonly");
-      const rows=list.length?list.map(r=>CWSL.html`<tr data-rev="${esc(r.id)}"><td><b>${esc(r.revNo||"—")}</b></td><td>${esc(toNL(r.revisionDate)||r.revisionDate||"—")}</td><td>${esc(r.status||"—")}</td><td>${esc(r.description||"")}</td><td>${esc(toNL(String(r.createdAt||"").slice(0,10))||String(r.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-rev-action="view">Bekijken</button> <button class="btn" data-rev-action="print">Print</button> <button class="btn primary" data-rev-action="restore">Zet live</button> <button class="btn danger" data-rev-action="delete">Verwijder</button></td></tr>`).join(""):CWSL.html`<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>`;
+      const editable=canEditPlanning();
+      const editActions=revision=>{
+        if(!editable)return '';
+        const restore=CWSL.html`<button class="btn primary" data-rev-action="restore">Zet live</button>`;
+        if(revision.sequence!=null)return restore;
+        return restore+' '+CWSL.html`<button class="btn danger" data-rev-action="delete">Verwijder</button>`;
+      };
+      const rows=list.length?list.map(r=>CWSL.html`<tr data-rev="${esc(r.id)}"><td><b>${esc(r.revNo||"—")}</b></td><td>${esc(toNL(r.revisionDate)||r.revisionDate||"—")}</td><td>${esc(r.status||"—")}</td><td>${esc(r.description||"")}</td><td>${esc(toNL(String(r.createdAt||"").slice(0,10))||String(r.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-rev-action="view">Bekijken</button> <button class="btn" data-rev-action="print">Print</button> ${editActions(r)}</td></tr>`).join(""):CWSL.html`<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>`;
       $("#modalBody").innerHTML=CWSL.html`<p style="margin-top:0;color:#64748b;line-height:1.45">Revisies zijn vaste snapshots. Bekijken en printen is alleen-lezen. Met <b>Zet live</b> maak je een kopie van die revisie de actuele werkplanning.</p><table class="revision-table"><thead><tr><th>Revisie</th><th>Revisiedatum</th><th>Status</th><th>Omschrijving</th><th>Opgeslagen</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
       $("#modalBack").classList.add("show");
       $("#modalBody").onclick=(e)=>{

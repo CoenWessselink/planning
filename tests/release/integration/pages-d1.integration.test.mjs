@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
@@ -50,6 +51,7 @@ function parseBody(text) {
 }
 
 test("Pages Functions en D1 doorstaan de volledige beveiligde opslagflow", { timeout: 120_000 }, async () => {
+  const immutable = existsSync(path.join(root,"migrations","0022_immutable_gantt_revisions.sql"));
   const port = await freePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   const profile = `integration-${process.pid}-${Date.now()}`;
@@ -261,8 +263,13 @@ test("Pages Functions en D1 doorstaan de volledige beveiligde opslagflow", { tim
       method: "DELETE",
       email: plannerEmail
     });
-    assert.equal(revisionDelete.response.status, 200);
-    assert.equal(revisionDelete.body.deleted, true);
+    if (immutable) {
+      assert.equal(revisionDelete.response.status, 409);
+      assert.equal(revisionDelete.body.code, "REVISION_IMMUTABLE");
+    } else {
+      assert.equal(revisionDelete.response.status, 200);
+      assert.equal(revisionDelete.body.deleted, true);
+    }
 
     const cleanupGet = await api("/api/d1-cleanup");
     assert.equal(cleanupGet.response.status, 405);
@@ -317,7 +324,7 @@ test("Pages Functions en D1 doorstaan de volledige beveiligde opslagflow", { tim
        )
     `).get().count, 0);
     assert.equal(db.prepare("SELECT COUNT(*) AS count FROM app_state_commits WHERE parent_version=2").get().count, 1);
-    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM app_revisions").get().count, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM app_revisions").get().count, immutable ? 1 : 0);
     assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_log WHERE actor_email=? AND action='client_event'").get(plannerEmail).count, 1);
   } finally {
     db.close();

@@ -1,5 +1,27 @@
 /* CWS R02: the board is a detail view of Capacity, not a second application. */
 :root{--dp-blue:#176be8;--dp-ink:#142b44;--dp-muted:#62758b;--dp-border:#d6e4ef;--dp-bg:#f2f5f9;--dp-warning:#a66808}
+
+/* Keep the resource panels in reach while the planning area scrolls. */
+@media screen and (min-width: 900px) and (min-height: 580px) {
+  .dp-board:has(.dp-lists-slot cws-resource-lists) {
+    display:flex; flex-direction:column; height:100dvh; min-height:0;
+  }
+  .dp-board:has(.dp-lists-slot cws-resource-lists) > .dp-workspace {
+    flex:1 1 0; min-height:8rem; overflow:auto;
+  }
+  .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-main .dp-scroll {
+    max-height:100%; overflow:auto;
+  }
+  .dp-board:has(.dp-lists-slot cws-resource-lists) > .dp-lists-slot {
+    flex:none; background:var(--dp-bg); padding-top:4px;
+    border-top:2px solid var(--dp-border);
+  }
+  .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-selection-slot:has(.dp-selection-hint) {
+    min-height:0; margin-bottom:4px;
+  }
+  .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-selection-hint { min-height:24px; }
+}
+@media print { .dp-lists-slot { display:none !important; } }
 body.r02-workflow{overflow-x:hidden}
 .dp-board,.dp-board *{box-sizing:border-box}
 .dp-board{padding:10px 14px 18px;font-family:"Open Sans",Arial,sans-serif;color:var(--dp-ink);font-size:12px;background:var(--dp-bg);min-height:100dvh}
