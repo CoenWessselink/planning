@@ -96,7 +96,7 @@ test('conflicting pointer resize is rejected without a partial save; Escape canc
 test('column and group drag changes presentation only; direct employee and means editors are reachable', async ({page,context,request,baseURL}) => {
   await page.setViewportSize({width:1680,height:1100});
   const {frame,company}=await open({page,context,request,baseURL}),before=(await state(request,baseURL,company.id)).value;
-  await frame.locator('[data-action="toggle-layout"]').click();
+  await frame.locator('[data-dp="layout"]').selectOption('table');
   await frame.locator('th[data-column="people"]').dragTo(frame.locator('.dp-groupbar'));
   await expect(frame.locator('.dp-group-chip[data-group="people"]')).toBeVisible();
   await frame.locator('.dp-group-chip[data-group="people"]').dragTo(frame.locator('.dp-group-chip[data-group="project"]'));
@@ -104,7 +104,7 @@ test('column and group drag changes presentation only; direct employee and means
   await frame.locator('th[data-column="date"]').dragTo(frame.locator('th[data-column="project"]'));
   expect((await frame.locator('th[data-column]').evaluateAll(nodes=>nodes.map(n=>n.dataset.column)))[0]).toBe('date');
   await frame.locator('button[data-lens="people"]').click();
-  await frame.locator('[data-action="toggle-layout"]').click();
+  await frame.locator('[data-dp="layout"]').selectOption('board');
   await frame.locator('.dp-resource-row[data-resource-id="JAN"] .dp-row-label [data-action="resource-details"]').click();
   const person=frame.getByTestId('dp-employee-dialog');await expect(person).toBeVisible();await expect(person.locator('[name="name"]')).toHaveValue('Jan');await person.getByRole('button',{name:'Sluiten',exact:true}).click();
   await frame.locator('button[data-lens="resources"]').click();await frame.locator('.dp-resource-row[data-resource-id="BUS"] .dp-row-label [data-action="resource-details"]').click();
@@ -260,7 +260,7 @@ test('shift range follows grouped rows and list action menus keep native keyboar
   await page.keyboard.press('Escape');
   await expect(packageAt(frame,'N01')).toBeFocused();
   await frame.locator('[data-action="clear-selection"]').click();
-  await frame.locator('[data-action="toggle-layout"]').click();
+  await frame.locator('[data-dp="layout"]').selectOption('table');
   const rows = frame.locator('tr[data-assignment-id]');
   await rows.first().locator('[data-select-id]').click();
   await rows.nth(2).locator('[data-select-id]').click({modifiers:['Shift']});
@@ -316,7 +316,7 @@ test('unassigned filter includes a staffed task with outstanding hours', async (
     value.planningAssignments.find(row => row.id === 'N03').hours = 1.8;
     return value;
   });
-  await frame.locator('[data-action="toggle-layout"]').click();
+  await frame.locator('[data-dp="layout"]').selectOption('table');
   await frame.locator('[data-action="filters"]').click();
   await frame.locator('[data-dp="status"]').selectOption('unassigned');
   const rows = frame.locator('tbody tr[data-assignment-id]');

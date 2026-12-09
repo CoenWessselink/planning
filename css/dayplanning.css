@@ -189,3 +189,6 @@ body.r02-workflow{overflow-x:hidden}
 .dp-calendar article{padding:.3rem;background:#edf4ff;border-left:3px solid var(--dp-blue);margin:.2rem 0}
 .dp-calendar small{display:block}
 .dp-dated .is-selected{outline:2px solid var(--dp-blue);outline-offset:-2px}
+
+/* Transient status text must never intercept a drag on the board below it. */
+#toast.toast{pointer-events:none}

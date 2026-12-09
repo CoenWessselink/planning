@@ -681,7 +681,30 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       }
     }).catch(error=>toast(error.message));
   }
+  function capacityScenario(){
+    const snapshot=st(),official=M.build(snapshot,{...pref,status:"Ingepland"}),forecast=M.build(snapshot,{...pref,status:"In te plannen"});
+    const options=forecast.projects.map(project=>`<label><input type="checkbox" data-scenario-project="${esc(project.id)}"> ${esc([project.nr,project.name].filter(Boolean).join(" · "))}</label>`).join("");
+    openModal({title:CWSL.t("Wat-als-scenario"),kind:"capacity-scenario",ok:CWSL.t("Sluiten"),html:CWSL.html`
+      <p>${esc(datesLabel(official.start,official.end))} · ${esc(pref.dept?deptLabel(pref.dept):CWSL.t("Alle afdelingen"))}</p>
+      <label>Beschikbare capaciteit (%) <input id="scenarioSupply" type="number" step="1" min="0" max="500" value="100"></label>
+      <fieldset><legend>Verwachte projecten meenemen</legend>${options||CWSL.t("Geen verwachte projecten in deze selectie.")}</fieldset>
+      <div id="scenarioResults" aria-live="polite"></div>`});
+    const area=$("#modalBody");
+    function compare(){
+      const percent=$("#scenarioSupply").valueAsNumber,output=$("#scenarioResults");
+      if(!Number.isFinite(percent)||percent<0||percent>500){output.textContent=CWSL.t("Kies een percentage van 0 tot 500.");return;}
+      const projects=$$("[data-scenario-project]:checked",area).map(box=>forecast.demand(box.dataset.scenarioProject));
+      const rows=official.columns.map((column,i)=>{
+        const available=M.round(official.totalSupply[i]*percent/100),expected=M.round(projects.reduce((total,row)=>total+(row[i]||0),0));
+        return {label:column.label,available,official:official.totalDemand[i]||0,expected,remaining:M.round(available-(official.totalDemand[i]||0)-expected)};
+      });
+      const totals={label:CWSL.t("Totaal")};for(const k of ["available","official","expected","remaining"])totals[k]=sum(rows.map(r=>r[k]));
+      output.innerHTML=CWSL.html`<table><thead><tr><th>Periode</th><th>Beschikbaar (u)</th><th>Ingepland (u)</th><th>Verwacht (u)</th><th>Resterend (u)</th></tr></thead><tbody>${[...rows,totals].map((r,i)=>`<tr ${i===rows.length?'data-scenario-total':''}><th>${esc(r.label)}</th>${["available","official","expected","remaining"].map(k=>`<td data-value="${r[k]}">${fmt(r[k])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    }
+    area.querySelector('#scenarioSupply').oninput=compare;area.querySelectorAll('[data-scenario-project]').forEach(box=>box.onchange=compare);compare();
+  }
   function bind(){
+    $("#capacityScenario").onclick=capacityScenario;
     const picker = $("#capacityProjectSearch");
     picker.setAttribute("placeholder",CWSL.t("Zoek project"));
     picker.setAttribute("clear-label",CWSL.t("Wissen"));

@@ -212,6 +212,10 @@
     for (const field of ORIGIN_FIELDS) delete newItem[field];
     return { completed, newItem: materialize(st, newItem), originalHours: item.hours, remainingHours: remaining };
   }
+  function missingCertificate(item, title, employees) {
+    return item.employeeIds.filter(id=>!arr(employees.get(id)?.planningCertificates).some(certificate=>
+      certificate && norm(certificate.name)===norm(title) && validDate(certificate.validUntil) && certificate.validUntil>=item.date));
+  }
   function validate(st, proposed, options = {}) {
     const input = arr(proposed), all = list(st), existing = new Map(all.map(row => [row.id, row])), ctx = { ...calculationContext(st), all, stored: new Map(arr(st.planningAssignments).map(row => [row.id, row])) }, items = input.map(row => materialize(st, row, {}, ctx));
     const replacing = new Set(unique(options.replacingIds).concat(input.map(row => str(row.id)), items.map(row => row.id), items.map(row => row.sourceAssignmentId).filter(Boolean))), removed = new Set(unique(options.removeIds)), others = all.filter(row => !replacing.has(row.id) && !removed.has(row.id)), next = others.concat(items), res = ctx.byId, errors = [], warnings = [], fingerprints = new Set(), bookingIndex = new Map(), stockTotals = new Map();
@@ -253,7 +257,19 @@
       if (item.requiredPeople > item.employeeIds.length) warn("MISSING_PEOPLE", messageTemplate("Nog {0} medewerker(s) nodig.", [item.requiredPeople - item.employeeIds.length]), item);
       if (item.hours > assignedHours(st, item, ctx) + 1e-6) warn("UNASSIGNED_HOURS", "Een deel van de benodigde mensuren is nog niet toegewezen.", item);
       if (item.hours > 0 && item.requiredPeople === 0) warn("CREW_REQUIRED", "Leg het benodigde aantal mensen vast.", item);
-      for (const requirement of item.requirements) if (requirement.status !== "ready") warn("REQUIREMENT_PENDING", messageTemplate(requirement.status === "blocked" ? "{0}: geblokkeerd." : "{0}: nog niet bevestigd.", [requirement.label || tr("Benodigdheid")]), item);
+      for (const requirement of item.requirements) {
+        const severity = item.releaseStatus === "released" && requirement.critical !== false ? "error" : "warning";
+        const title = requirement.label || tr("Benodigdheid");
+        if (requirement.type === "certificate") {
+          if (!item.employeeIds.length) issue(severity, "CERTIFICATE_UNASSIGNED", messageTemplate("Wijs een medewerker met {0} toe.", [title]), item);
+          for (const id of missingCertificate(item,title,res)) {
+            const employee=res.get(id);
+            issue(severity,"CERTIFICATE_EXPIRED",messageTemplate("{0}: geen geldig {1} op de geplande datum.",[employee?.name||id,title]),item,id);
+          }
+        } else if (requirement.status !== "ready") {
+          issue(severity,"REQUIREMENT_PENDING",messageTemplate(requirement.status==="blocked"?"{0}: geblokkeerd.":"{0}: nog niet bevestigd.",[title]),item);
+        }
+      }
       const model = st.ganttV2?.byProject?.[item.projectId], task = arr(model?.rows).find(row => str(row.id) === item.ganttTaskId), sched = model?.sched?.[item.ganttTaskId] || {};
       if (validDate(sched.start) && item.date < sched.start || validDate(sched.end) && item.date > sched.end) warn("OUTSIDE_GANTT_RANGE", "Het werkpakket valt buiten de periode van de bronactiviteit. De projectplanning is niet gewijzigd.", item);
       const neededSkills = unique(raw.requiredSkills || task?.requiredSkills).map(norm);
@@ -301,6 +317,6 @@
     const stored = new Set(draft.planningAssignments.map(row => row.id)); for (const row of result.items) if (!stored.has(row.id)) { draft.planningAssignments.push(clone(row)); stored.add(row.id); }
     return result;
   }
-  const api = { version: 1, resources, normalize, normalizeStored, list, sourceTasks, metrics, validate, applyToDraft, materialize, shift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
+  const api = { version: 1, resources, missingCertificate, normalize, normalizeStored, list, sourceTasks, metrics, validate, applyToDraft, materialize, shift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
   root.CWS_DayPlanningModel = api;
 })(typeof window !== "undefined" ? window : globalThis);

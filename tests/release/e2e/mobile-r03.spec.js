@@ -120,3 +120,62 @@ test("lokale revisieacties lezen of schrijven nooit het serverarchief",async({pa
   await f.locator(".r02-menu>summary").filter({hasText:"Revisies"}).click();await f.locator("#revisionsBtn").click();await expect(f.locator('[data-r02-rev-action="view"]')).toBeVisible();await expect(f.locator('[data-r02-rev-action="delete"]')).toHaveCount(0);
   expect((await f.evaluate(()=>CWS_GanttFrameAPI.getModel())).revisions).toHaveLength(1);expect(calls).toEqual([]);
 });
+
+test('één revisie bewaren en tweemaal delen met behoud van ontvangers en revisienummer',async({page,request})=>{
+  const available=await request.get('/api/revision-deliveries?projectId='+PROJECT+'&revisionId=MOBILE-REV');
+  test.skip(available.status()===404,'Requires revision dispatch migration 0025.');
+  const pdf=Buffer.from('%PDF-1.4\n91002 revision bytes\n%%EOF');
+  const uploaded=await request.post('/api/files?'+new URLSearchParams({projectId:PROJECT,name:'91002.pdf',category:'planning'}),{
+    headers:{'Content-Type':'application/pdf','X-CWS-Company':'internal',Origin:new URL(available.url()).origin},data:pdf});
+  expect(uploaded.status(),await uploaded.text()).toBe(201);
+  const file=(await uploaded.json()).file;
+  await page.setViewportSize({width:1400,height:950});
+  const f=await open(page,'gantt');
+  await f.locator('#saveRevisionBtn').click();
+  await f.locator('#revDesc').fill('Revisieproef 91002');
+  await f.locator('#revPdf').selectOption(file.id);
+  const self=f.locator('#revRecipients label').filter({hasText:'local-admin@cws.test'}).getByRole('checkbox');
+  await self.check();
+  const posted=page.waitForResponse(r=>r.url().includes('/api/revision-deliveries')&&r.request().method()==='POST');
+  await f.locator('#modalSave').click();expect((await posted).status()).toBe(201);
+  await expect(f.locator('#modalBack')).not.toHaveClass(/show/);
+  const archives=async()=>(await (await request.get('/api/revisions?projectId='+PROJECT)).json()).revisions;
+  const before=await archives(),revision=before.find(r=>r.description==='Revisieproef 91002');
+  expect(revision.hasPdf).toBe(true);
+  const delivery=(await (await request.get('/api/revision-deliveries?projectId='+PROJECT+'&revisionId='+revision.id)).json()).deliveries[0];
+  const archivedPdf=await request.get('/api/revision-deliveries?id='+delivery.id+'&format=pdf');
+  expect(archivedPdf.status()).toBe(200);expect(await archivedPdf.body()).toEqual(pdf);
+  expect(revision.originalRecipients).toEqual(['local-admin@cws.test']);expect(revision.presentation.layout.zoom).toBeTruthy();
+  await f.locator('.r02-menu>summary').filter({hasText:'Revisies'}).click();await f.locator('#revisionsBtn').click();
+  await f.locator('tr[data-rev="'+revision.id+'"] [data-r02-rev-action="share"]').click();
+  const dialog=f.getByRole('dialog',{name:''}).filter({hasText:'Verzendhistorie'});
+  await dialog.locator('label').filter({hasText:'local-admin@cws.test'}).getByRole('checkbox').check();
+  await dialog.getByRole('button',{name:'Delen',exact:true}).click();
+  await expect.poll(async()=>{const r=await request.get('/api/revision-deliveries?projectId='+PROJECT+'&revisionId='+revision.id);return (await r.json()).deliveries?.length;}).toBe(2);
+  expect((await archives()).map(r=>[r.id,r.revNo])).toEqual(before.map(r=>[r.id,r.revNo]));
+});
+
+test('projectcockpit opent documenten en revisies van hetzelfde project', async({page,request,baseURL})=>{
+  await page.setViewportSize({width:1400,height:950});
+  const documentName='Werktekening-MOB-001.pdf';
+  const uploaded=await request.post('/api/files?'+new URLSearchParams({projectId:PROJECT,name:documentName,category:'planning'}),{
+    headers:{'Content-Type':'application/pdf','X-CWS-Company':'internal',Origin:new URL(baseURL).origin},
+    data:Buffer.from('%PDF-1.4\nprojectdocument\n%%EOF')
+  });
+  expect(uploaded.status(),await uploaded.text()).toBe(201);
+  await page.goto('/index.html?app=projecten');
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');
+  const project=page.frameLocator('#appFrame');
+  const openCockpit=()=>project.locator('[data-cws-row-key="'+PROJECT+'"] [data-key="nr"] button').click();
+  await openCockpit();
+  await project.locator('#npDestinations').getByRole('button',{name:'Documenten',exact:true}).click();
+  const modal=project.locator('.cws-modal');
+  await expect(modal.locator('.cws-modal-title')).toContainText('Mobiele referentie');
+  await expect(modal.getByRole('link',{name:documentName})).toHaveAttribute('href',/\/api\/files\?id=/);
+  await modal.locator('.cws-modal-ftr button').click();
+  await openCockpit();
+  await project.locator('#npDestinations').getByRole('button',{name:'Revisies',exact:true}).click();
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');
+  await expect(project.locator('#modalBack')).toHaveClass(/show/);
+  expect(await project.locator('body').evaluate(()=>CWS_GanttFrameAPI.getUi().projectId)).toBe(PROJECT);
+});

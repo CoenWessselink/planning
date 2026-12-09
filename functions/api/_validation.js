@@ -168,17 +168,26 @@ export function assertDayPlanningShape(row) {
     const seen = new Set();
     for (const requirement of row.requirements) {
       if (!dayObject(requirement) || !daySafeId(requirement.id) || seen.has(requirement.id) || !dayText(requirement.label, 1000) || !dayText(requirement.type, 100) || !['pending', 'ready', 'blocked'].includes(requirement.status)) dayInvalid('Een benodigdheid heeft ongeldige gegevens.');
+      if (requirement.critical !== undefined && typeof requirement.critical !== 'boolean') dayInvalid('Ongeldige vrijgavevoorwaarde.');
       if (requirement.quantity !== undefined && requirement.quantity !== null && !dayNumber(requirement.quantity)) dayInvalid('Hoeveelheid van een benodigdheid is ongeldig.');
       for (const key of ['unit', 'expectedAt', 'notes', 'url', 'reference']) if (requirement[key] !== undefined && !dayText(requirement[key], key === 'notes' ? 10000 : 1000)) dayInvalid('Benodigdheid bevat ongeldige tekst.');
       if (requirement.url && !/^https?:\/\//i.test(requirement.url)) dayInvalid('Gebruik een https- of http-link voor een document.');
-      if (Object.keys(requirement).some(key => !['id', 'type', 'label', 'status', 'quantity', 'unit', 'expectedAt', 'notes', 'url', 'reference'].includes(key))) dayInvalid('Benodigdheid bevat niet-ondersteunde velden.');
+      if (Object.keys(requirement).some(key => !['id', 'type', 'label', 'status', 'quantity', 'unit', 'expectedAt', 'notes', 'url', 'reference', 'critical'].includes(key))) dayInvalid('Benodigdheid bevat niet-ondersteunde velden.');
       seen.add(requirement.id);
     }
   }
 }
 export function assertDayResourceShape(row) {
-  if (!dayObject(row) || row.planningMode === undefined) return;
+  if (!dayObject(row)) return;
   const model = globalThis.CWS_DayPlanningModel;
+  if (row.planningCertificates !== undefined) {
+    const certificates = row.planningCertificates;
+    if (!Array.isArray(certificates) || certificates.length > 500 || certificates.some(cert =>
+      !dayObject(cert) || !dayText(cert.name, 160) || !cert.name.trim() || !model.validDate(cert.validUntil))) {
+      dayInvalid('Een medewerkerscertificaat vereist een naam en een geldige einddatum.');
+    }
+  }
+  if (row.planningMode === undefined) return;
   if (!['unique', 'pool', 'consumable', 'requirement'].includes(row.planningMode)) dayInvalid('Ongeldige planningswijze voor het middel.');
   if (row.quantity !== undefined && row.quantity !== null && !dayNumber(row.quantity)) dayInvalid('Beschikbare hoeveelheid van het middel is ongeldig.');
   if (row.unit !== undefined && !dayText(row.unit, 100)) dayInvalid('Eenheid van het middel is ongeldig.');

@@ -194,3 +194,18 @@ test('moving an uncached Gantt day onto its next day keeps both source bookings 
   assert.deepEqual(items.map(row => row.date), [second, second]);
   assert.equal(items.reduce((sum, item) => sum + item.hours, 0), 4);
 });
+
+test('certificate release checks every assigned employee against the job date and respects optional conditions',()=>{
+  const st=fixture(),job=copy(st.planningAssignments.find(row=>row.id==='N01'));
+  job.releaseStatus='released';
+  job.requirements=[{id:'safe-access',type:'certificate',label:'Toegang',status:'ready'}];
+  st.resources.byId.Jan.planningCertificates=[{name:'Toegang',validUntil:'2026-12-07'}];
+  st.resources.byId.Piet.planningCertificates=[{name:'Toegang',validUntil:'2026-12-06'}];
+  const errors=()=>M.validate(st,[job]).errors.filter(e=>e.code==='CERTIFICATE_EXPIRED');
+  assert.deepEqual(errors().map(e=>e.resourceId),['Piet']);
+  job.requirements[0].critical=false;
+  assert.equal(errors().length,0);
+  assert.ok(M.validate(st,[job]).warnings.some(e=>e.resourceId==='Piet'&&e.code==='CERTIFICATE_EXPIRED'));
+  job.requirements[0].critical=true;st.resources.byId.Piet.planningCertificates[0].validUntil='2027-01-01';
+  assert.equal(errors().length,0);
+});

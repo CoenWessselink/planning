@@ -89,7 +89,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const body=doc?.getElementById("modalBody");if(!body||!/Planningrevisies/i.test(doc.getElementById("modalTitle")?.textContent||""))return;
     const tbody=body.querySelector("table.revision-table tbody");if(!tbody)return;
     const edit=canWrite();
-    tbody.innerHTML=revisions.length?revisions.map(rev=>CWSL.html`<tr data-rev="${esc(rev.id)}"><td><b>${esc(rev.revNo||"—")}</b></td><td>${esc(rev.revisionDate||"—")}</td><td>${esc(rev.status||"—")}</td><td>${esc(rev.description||rev.note||"")}</td><td>${esc(String(rev.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-r02-rev-action="view">Bekijken</button> <button class="btn" data-r02-rev-action="print">Print</button> ${edit?CWSL.html`<button class="btn primary" data-r02-rev-action="restore">Zet live</button>`:""}</td></tr>`).join(""):CWSL.html('<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>');
+    tbody.innerHTML=revisions.length?revisions.map(rev=>CWSL.html`<tr data-rev="${esc(rev.id)}"><td><b>${esc(rev.revNo||"—")}</b></td><td>${esc(rev.revisionDate||"—")}</td><td>${esc(rev.status||"—")}</td><td>${esc(rev.description||rev.note||"")}</td><td>${esc(String(rev.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-r02-rev-action="view">Bekijken</button> <button class="btn" data-r02-rev-action="print">Print</button> ${edit&&!localMode()&&window.CWSRevisionSharing?CWSL.html`<button class="btn" data-r02-rev-action="share">Delen</button>`:""} ${edit?CWSL.html`<button class="btn primary" data-r02-rev-action="restore">Zet live</button>`:""}</td></tr>`).join(""):CWSL.html('<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>');
   }
   async function hydrateRevisionModal(reason="manual"){
     const doc=getFrameDoc(),id=projectId(doc);
@@ -111,9 +111,10 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     modalRequests.set(doc,{id,promise});try{return await promise;}finally{if(modalRequests.get(doc)?.promise===promise)modalRequests.delete(doc);}
   }
   async function runAction(action,id,revId,doc=getFrameDoc()){
-    if(!["view","print","restore"].includes(action))return {ok:false};
+    if(!["view","print","restore","share"].includes(action))return {ok:false};
     if(action==="restore"&&!canWrite())return {ok:false,error:"Deze planning is alleen-lezen."};
     const revision=visibleRevisions(id).find(r=>String(r.id)===String(revId));if(!revision)return {ok:false,error:"Revisie niet gevonden."};
+    if(action==="share"){if(!canWrite()||localMode())return {ok:false};window.CWSRevisionSharing?.open(doc,id,revision);return {ok:true};}
     const api=frameApi(doc);
     if(action==="view"||action==="print"){
       api?.closeModal?.();api?.setRevisionId?.(revision.id);

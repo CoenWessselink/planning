@@ -462,19 +462,54 @@ var CWS = window.CWS;</script>
     wrap.querySelectorAll('input').forEach(input=>input.addEventListener('input',updateTotal));updateTotal();
   }
 
+  async function projectDocuments(id){
+    const project=CWS.getState().projects?.byId?.[id];if(!project)return;
+    const container=document.createElement("section"),list=document.createElement("ul"),status=document.createElement("p"),more=document.createElement("button");
+    more.type="button";more.textContent=CWSL.t("Meer laden");more.hidden=true;
+    container.append(status,list,more);
+    UI.openModal({title:CWSL.t("Documenten")+" · "+(project.name||id),contentEl:container,actions:[{label:CWSL.t("Sluiten"),onClick:({close})=>close()}]});
+    let offset=0;
+    async function read(){
+      more.disabled=true;
+      try{
+        const query=new URLSearchParams({projectId:id,limit:"50",offset:String(offset)});
+        const res=await window.parent.CWSCompany.fetch("/api/files?"+query,{cache:"no-store"});
+        const data=await res.json();if(!res.ok)throw Error(data.error||CWSL.t("Documenten laden mislukt."));
+        if(!container.isConnected||!CWS.getState().projects?.byId?.[id])return;
+        for(const file of data.files.filter(f=>f.projectId===id)){
+          const row=document.createElement("li"),link=document.createElement("a");
+          const download=new URL("/api/files",location.origin);download.searchParams.set("id",file.id);link.href=download.href;link.textContent=file.name;link.download=file.name;
+          row.append(link,document.createTextNode(file.revision?" · "+file.revision:""));list.append(row);
+        }
+        offset+=data.files.length;more.hidden=!data.hasMore;status.textContent=data.total?String(data.total)+" "+CWSL.t("documenten"):CWSL.t("Geen projectdocumenten.");
+      }catch(error){status.textContent=error.message;}finally{more.disabled=false;}
+    }
+    more.onclick=read;await read();
+  }
   function projectDestinations(id){
     const shell=window.parent,allowed=key=>!shell.CWSCompany?.moduleAllowed || shell.CWSCompany.moduleAllowed(key);
     const links=[["gantt","Gantt"],["capaciteit","Capaciteit"],["capaciteit-dagplanning","Dagplanning"],["projectoverzicht","Project 360"]]
       .filter(([key])=>allowed(key));
+    if(allowed("gantt"))links.push(["revisions","Revisies"]);
+    if(allowed("afdelingsplanning"))links.push(["afdelingsplanning","Afdelingsplanning"]);
+    if(allowed("capaciteit-dagplanning"))links.push(["boards","Planbord"]);
+    if(allowed("instellingen"))links.push(["files","Documenten"]);
+    const user=CWS.getCurrentUser?.()||{};
+    if(user.accessScope==="company"&&!user.supportReadOnly&&allowed("capaciteit"))links.push(["materials","Materiaal en materieel"]);
     if(shell.CWS_ProjectAccess?.open)links.push(["members","Leden en rechten"]);
     return links.map(([key,label])=>({label:CWSL.t(label),action:()=>{
       if(!CWS.getState().projects?.byId?.[id])return;
+      if(key==="files")return projectDocuments(id);
+      if(key==="materials"){
+        const source=new URL("/materiaalplanning/",location.origin);source.searchParams.set("planningProjectId",id);
+        source.searchParams.set("lang",window.CWSLocale?.get?.()||"nl");shell.open(source.href,"_blank","noopener");return;
+      }
       if(key==="members")return shell.CWS_ProjectAccess.open(id);
       CWS.setUi(ui=>{
         ui.activeProjectId=id;ui.lastProjectId=id;ui.selectedProjectId=id;
-        if(key==="capaciteit-dagplanning")ui.dayPlanningBoard={...ui.dayPlanningBoard,projectId:id,query:"",resourceId:"",departmentId:"",resourceType:"",status:"all"};
+        if(["capaciteit-dagplanning","afdelingsplanning","boards"].includes(key))ui.dayPlanningBoard={...ui.dayPlanningBoard,...(key==="boards"?{layout:"classic",datedPeriod:"week"}:{}),projectId:id,query:"",resourceId:"",departmentId:"",resourceType:"",status:"all"};
       });
-      shell.CWS_GlobalSearch?.navigate({projectId:id},key==="projectoverzicht"?"project360":key);
+      shell.CWS_GlobalSearch?.navigate({projectId:id,...(key==="revisions"?{openRevisions:true}:{})},key==="revisions"?"gantt":key==="boards"?"capaciteit-dagplanning":key==="projectoverzicht"?"project360":key);
     }}));
   }
 
