@@ -1,3 +1,4 @@
+import { available, currentActor, enabledRecipient } from './_planboard_revision_mail.js';
 import { assertSameOrigin, canWriteState, errorResponse, httpError, json, optionsResponse } from './_shared.js';
 import { identityContext } from './_tenancy.js';
 import { assertJsonComplexity, byteLength, normalizeEmail, readJsonBody } from './_validation.js';
@@ -29,28 +30,9 @@ function revisionView(row) {
 function deliveryView(row) {
   return {id: row.id, recipient: row.recipient, createdBy: row.actor, createdAt: row.created_at,
     expiresAt: row.expires_at, revokedAt: row.revoked_at, acknowledgedAt: row.acknowledged_at,
+    mailStatus: row.mail_status, mailAttempts: row.mail_attempts, nextMailAttemptAt: row.mail_next_attempt_at,
     url: '/api/planboard-revisions?id=' + encodeURIComponent(row.id)};
 }
-
-// SQLite checks entitlement and identity against the same snapshot used to read
-// the document or create a grant. API preflight alone leaves a revocation race.
-const authorizedSender = `s.active=1 AND s.role IN ('planner','admin') AND s.access_scope='company'
-  AND c.status='active' AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
-  AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR
-    (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now')))
-  AND EXISTS (SELECT 1 FROM json_each(c.module_ids_json) WHERE value IN ('*','planbord'))
-  AND (c.id<>'internal' OR NOT EXISTS (SELECT 1 FROM app_users u WHERE u.email=s.email AND u.active=0))`;
-const currentActor = `WITH actor AS (SELECT c.id FROM cws_companies c JOIN cws_memberships s ON s.company_id=c.id
-  WHERE c.id=? AND s.email=? AND ${authorizedSender})`;
-
-function enabledRecipient(company, email) {
-  return `NOT EXISTS (SELECT 1 FROM cws_memberships m WHERE m.company_id=${company} AND m.email=${email} AND m.active=0)
-    AND (${company}<>'internal' OR NOT EXISTS (SELECT 1 FROM app_users u WHERE u.email=${email} COLLATE NOCASE AND u.active=0))`;
-}
-const available = `d.revoked_at IS NULL AND julianday(d.expires_at)>julianday('now')
-  AND EXISTS (SELECT 1 FROM cws_companies c JOIN cws_memberships s ON s.company_id=c.id
-    WHERE c.id=d.company_id AND s.email=d.actor AND ${authorizedSender})
-  AND ${enabledRecipient('d.company_id','d.recipient')}`;
 
 async function manager(context, write) {
   const scope = await planboardScope(context, write);
@@ -77,7 +59,8 @@ async function publish(scope, body) {
   const recipients = JSON.stringify(emails);
   const initialLinks = JSON.stringify(emails.map(email => ({id:crypto.randomUUID(),email})));
   const pdfId = body.pdfFileId == null ? null : key(body.pdfFileId);
-  const hash = await sha256Hex(JSON.stringify([boardId,version,settings,recipients,pdfId]));
+  // Keep replay compatibility for saved publications created before optional email.
+  const hash = await sha256Hex(JSON.stringify([boardId,version,settings,recipients,pdfId,...(body.sendEmail ? [true] : [])]));
   const now = Date.now(), createdAt = new Date(now).toISOString(), expiresAt = new Date(now+linkLifetime).toISOString();
 
   const results = await db.batch([
@@ -90,11 +73,11 @@ async function publish(scope, body) {
       ON CONFLICT(company_id,created_by,request_id) DO NOTHING`)
       .bind(tenantId,identity.email,requestId,hash,settings,recipients,pdfId,identity.email,createdAt,boardId,version,recipients),
     db.prepare(`INSERT INTO cws_planboard_deliveries
-      (id,company_id,board_id,sequence,actor,recipient,created_at,expires_at)
-      SELECT json_extract(j.value,'$.id'),r.company_id,r.board_id,r.sequence,r.created_by,json_extract(j.value,'$.email'),r.created_at,?
+      (id,company_id,board_id,sequence,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at)
+      SELECT json_extract(j.value,'$.id'),r.company_id,r.board_id,r.sequence,r.created_by,json_extract(j.value,'$.email'),r.created_at,?,?,?,?
       FROM cws_planboard_revisions r,json_each(?) j
       WHERE changes()=1 AND r.company_id=? AND r.created_by=? AND r.request_id=?`)
-      .bind(expiresAt,initialLinks,tenantId,identity.email,requestId)
+      .bind(expiresAt,body.sendEmail?1:0,body.sendEmail?'queued':'not_requested',body.sendEmail?createdAt:null,initialLinks,tenantId,identity.email,requestId)
   ]);
   const row = await db.prepare('SELECT * FROM cws_planboard_revisions WHERE company_id=? AND created_by=? AND request_id=?')
     .bind(tenantId,identity.email,requestId).first();
@@ -111,17 +94,17 @@ async function share(scope, body) {
   const boardId = key(body.boardId), sequence = positive(body.sequence), requestId = key(body.requestId);
   const email = recipient(body.recipient), now = Date.now();
   const result = await db.prepare(`${currentActor}, target(email) AS (VALUES(?))
-    INSERT INTO cws_planboard_deliveries (id,company_id,board_id,sequence,request_id,actor,recipient,created_at,expires_at)
-    SELECT ?,r.company_id,r.board_id,r.sequence,?,?,target.email,?,? FROM cws_planboard_revisions r
+    INSERT INTO cws_planboard_deliveries (id,company_id,board_id,sequence,request_id,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at)
+    SELECT ?,r.company_id,r.board_id,r.sequence,?,?,target.email,?,?,?,?,? FROM cws_planboard_revisions r
     JOIN actor ON actor.id=r.company_id CROSS JOIN target WHERE r.board_id=? AND r.sequence=?
       AND ${enabledRecipient('r.company_id','target.email')}
     ON CONFLICT(company_id,actor,request_id) DO NOTHING`)
     .bind(tenantId,identity.email,email,crypto.randomUUID(),requestId,identity.email,new Date(now).toISOString(),
-      new Date(now+linkLifetime).toISOString(),boardId,sequence).run();
+      new Date(now+linkLifetime).toISOString(),body.sendEmail?1:0,body.sendEmail?'queued':'not_requested',body.sendEmail?new Date(now).toISOString():null,boardId,sequence).run();
   const row = await db.prepare('SELECT * FROM cws_planboard_deliveries WHERE company_id=? AND actor=? AND request_id=?')
     .bind(tenantId,identity.email,requestId).first();
   if (!row) throw missing();
-  if (row.board_id!==boardId || row.sequence!==sequence || row.recipient!==email) throw conflict();
+  if (row.board_id!==boardId || row.sequence!==sequence || row.recipient!==email || Boolean(row.notify)!==Boolean(body.sendEmail)) throw conflict();
   return json({ok:true,delivery:deliveryView(row),replayed:!result.meta.changes},result.meta.changes?201:200);
 }
 
@@ -190,11 +173,23 @@ export async function onRequestPost(context) {
       return json({ok:true,acknowledgedAt:row.acknowledged_at});
     }
     const scope = await manager(context,true);
+    if (body.sendEmail !== undefined && typeof body.sendEmail !== 'boolean') throw invalid();
+    if (body.action==='retry-mail') {
+      if (!Number.isSafeInteger(body.mailAttempts) || body.mailAttempts<1) throw invalid();
+      const row = await scope.db.prepare(`UPDATE cws_planboard_deliveries AS d
+        SET mail_status='queued',mail_next_attempt_at=?,mail_error_code=NULL
+        WHERE id=? AND company_id=? AND actor=? AND notify=1 AND mail_attempts=?
+          AND mail_status IN ('failed','not_configured') AND ${available} RETURNING *`)
+        .bind(new Date().toISOString(),key(body.id),scope.tenantId,scope.identity.email,body.mailAttempts).first();
+      if (!row) throw httpError('Deze verzendpoging is niet meer beschikbaar.',409,'MAIL_RETRY_UNAVAILABLE');
+      return json({ok:true,delivery:deliveryView(row)});
+    }
     if (body.action==='publish') return await publish(scope,body);
     if (body.action==='share') return await share(scope,body);
     if (body.action==='revoke') {
       const row = await scope.db.prepare(`${currentActor}
-        UPDATE cws_planboard_deliveries SET revoked_at=COALESCE(revoked_at,?)
+        UPDATE cws_planboard_deliveries SET revoked_at=COALESCE(revoked_at,?),
+          mail_status=CASE WHEN mail_next_attempt_at IS NOT NULL THEN 'cancelled' ELSE mail_status END,mail_next_attempt_at=NULL
         WHERE company_id IN (SELECT id FROM actor) AND id=? RETURNING *`)
         .bind(scope.tenantId,scope.identity.email,new Date().toISOString(),key(body.id)).first();
       if (!row) throw missing();

@@ -1,4 +1,5 @@
 import { dispatchBillingMail } from '../../functions/api/_billing_email.js';
+import { dispatchPlanboardMail } from '../../functions/api/_planboard_revision_mail.js';
 import { dispatchRevisionMail } from '../../functions/api/_revision_mail.js';
 // Private service-binding target. Keep workers.dev, preview URLs and routes off.
 // Cloudflare Email Service Workers API returns { messageId }, not delivery lists.
@@ -133,10 +134,11 @@ export default {
       CWS_APP_URL:env.CWS_APP_URL,CWS_MAIL_PROVIDER:'cloudflare-worker',
       CWS_MAILER:{fetch:request => relayFetch(request,env)},
     };
-    const [billing, revisions] = await Promise.all([
+    const [billing, revisions, planboards] = await Promise.all([
       dispatchBillingMail(env.DB, transport, {mode:'live',limit:10}),
       dispatchRevisionMail(env.DB, transport),
+      dispatchPlanboardMail(env.DB, transport),
     ]);
-    return { ...billing, revisions };
+    return { ...billing, revisions, planboards };
   }
 };

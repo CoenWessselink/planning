@@ -6,7 +6,7 @@ import { ROOT, acquireReleaseLock, parseArguments, runWrangler, validateMailConf
 import { validateRelease } from './deploy-release.mjs';
 
 export const MAIL_PACKAGE_FILES = ['workers/mail-relay/index.mjs','workers/mail-relay/wrangler.toml','workers/mail-relay/README.md',
-  'functions/api/_revision_mail.js',
+  'functions/api/_revision_mail.js','functions/api/_revision_mail_queue.js','functions/api/_planboard_revision_mail.js',
   'functions/api/_billing_email.js','functions/api/_billing_pdf.js','functions/api/_billing_font.js',
   'functions/api/_navigation.js','functions/api/_mail.js'];
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -40,7 +40,7 @@ export async function deployMailRelay(options, root = ROOT) {
     await assertMailPackage(directory, manifest.source);
     const receipt = {schemaVersion: 1, worker: 'cws-planning-mail', commit: manifest.commit,
       sourceFingerprint: manifest.source.fingerprint, startedAt: new Date().toISOString(),
-      publicRoutes: false, sender: 'noreply@cws-planning.com', emailsSentByDeployment: false, scheduledLiveMailRetries: true, requiredMigration:'0029_revision_mail_outbox.sql'};
+      publicRoutes: false, sender: 'noreply@cws-planning.com', emailsSentByDeployment: false, scheduledLiveMailRetries: true, requiredMigration:'0032_planboard_revision_mail.sql'};
     // CreateNew records the attempt before any cloud mutation. An interrupted
     // deployment must be inspected at the provider, never blindly retried.
     await writeFile(path.join(root, '.release', 'mail-deployment-attempt.json'), JSON.stringify(receipt, null, 2) + '\n', {flag: 'wx'});

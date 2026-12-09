@@ -29,3 +29,16 @@ A fresh 281,423,872-byte duplicate of the original restored Planning database wa
 | 0029 | db087803abd78874b709646fcac721112219c6ebe9824725338cff29741c796b |
 | 0030 | 812e600871a132f51a427f87c2fd1913eba6fc4e487df691bff1d0a824360f1b |
 | 0031 | 7ce43699a6fb7e9105e43c1de21a0626469b5c2d6f5053fdc3cc2676e0b9a0e0 |
+
+## Combined migration rehearsal through 0032 and 9103
+
+Two fresh workstation copies of the original restored Planning database were used for the combined backend and integration changes. Fourteen SQL files were applied on each copy. Both existing 0028 migrations were kept under their original full filenames. One copy applied guest views first and the other applied frozen revisions first. Both ended with 59 tables, matching row counts for all 49 original tables, integrity_check = ok and zero foreign_key_check rows. Neither migration order scheduled a Gantt or Planboard email. The original restore's checksum was unchanged.
+
+| Input or result | SHA-256 |
+| --- | --- |
+| 0028_planboard_guest_views.sql | c71ae0fa3f405e4e0f5cbb5313f0df384bd493b857b3b3f02984cbec1990d105 |
+| 0032_planboard_revision_mail.sql | 765183c8c789e9d53bfdc8ae8719c8755ef0b370a6c83afcd2891898faba92b2 |
+| 9103_personal_work_records.sql | e7fded3f64d1a1eb96e9ba10af2af7eda27cf53a008d949ddb638c711f6b61b1 |
+| Final normalized schema, both copies | f09cf2c74a77c8c9c6be1fa8200f0c25d6454015b19f406b3a653e1b37b0966e |
+
+Full input hashes and outputs are in the private workstation backup subdirectory planning-r01-combined-6cd9967780f0. The SQL files for live guest board access and for personal work are owned by the shared integration branch. This rehearsal used both of them.

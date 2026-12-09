@@ -143,3 +143,127 @@ test('pinned board PDF retains original bytes and uses the same recipient grant 
   await ok(await write({action:'revoke',id}));
   assert.equal((await read(query,guest,null)).status,404);
 });
+
+async function mailHarness(t) {
+  const {db,write,read} = await fixture(t);
+  const {default: relay} = await import('../../../workers/mail-relay/index.mjs');
+  const sent = [];
+  let outcome = 'accept';
+  const env = {DB:db,CWS_APP_URL:'https://planning-cop.pages.dev',EMAIL:{async send(message) {
+    sent.push(message);
+    if (outcome === 'reject') throw Object.assign(new Error(),{code:'E_RATE_LIMIT_EXCEEDED'});
+    if (outcome === 'ambiguous') throw new Error('test interrupted transport');
+    return {messageId:'synthetic-'+sent.length};
+  }}};
+  const history = () => read('boardId='+boardId+'&sequence=1').then(ok);
+  return {db,write,read,sent,env,history,cron:()=>relay.scheduled({},env),setOutcome:next=>{outcome=next;}};
+}
+
+test('planboard notification opt-in, replay, deduplication and private link from the scheduled relay',async t=>{
+  const {write,sent,cron,history,read} = await mailHarness(t);
+  const input = {...original,sendEmail:true};
+  const [a,b] = await Promise.all([write(input),write(input)]);
+  assert.deepEqual([a.status,b.status].sort(),[200,201]);
+  const published = await a.json();
+  assert.ok(published.deliveries.every(d=>d.mailStatus==='queued' && d.mailAttempts===0));
+  assert.equal(sent.length,0);
+  assert.equal((await write(original)).status,409);
+  assert.equal((await write({...original,requestId:'malformed',sendEmail:'false'})).status,400);
+  const create = {action:'share',boardId,sequence:1,requestId:'manual',recipient:'manual@example.test'};
+  const manual = (await ok(await write(create),201)).delivery;
+  assert.equal(manual.mailStatus,'not_requested');
+  assert.equal((await write({...create,sendEmail:true})).status,409);
+  await Promise.all([cron(),cron()]);
+  await cron();
+  assert.equal(sent.length,2);
+  assert.deepEqual(sent.map(row=>row.to).sort(),[guest,partner]);
+  for (const delivery of published.deliveries) {
+    const message = sent.find(x=>(x.to)===delivery.recipient);
+    const link = new URL(message.text.match(/https:\/\/[^\s]+/)[0]);
+    assert.equal(link.origin,'https://app.cws-planning.com');
+    assert.equal(link.pathname,'/revisie/');
+    assert.equal(link.searchParams.get('kind'),'planboard');
+    assert.equal(link.searchParams.get('id'),delivery.id);
+    assert.ok(!message.text.includes(delivery.recipient===guest?partner:guest));
+    assert.ok(!message.text.includes('Hal B'));
+    assert.equal((await read('id='+delivery.id,delivery.recipient,null)).status,200);
+    assert.equal((await read('id='+delivery.id,'someone-else@example.test',null)).status,404);
+  }
+  const delivered = (await history()).deliveries.filter(d=>d.id!==manual.id);
+  assert.ok(delivered.every(d=>d.mailStatus==='sent' && d.mailAttempts===1 && d.nextMailAttemptAt===null));
+  assert.equal((await write({...create,requestId:'mail-share',sendEmail:true})).status,201);
+  await cron();
+  assert.equal(sent.length,3);
+});
+
+test('planboard retry requires a known failure, matching attempt and original sender; ambiguous mail stays held',async t=>{
+  const {db,write,sent,cron,history,setOutcome} = await mailHarness(t);
+  const selected = {...original,sendEmail:true,originalRecipients:[guest]};
+  const delivery = (await ok(await write(selected),201)).deliveries[0];
+  setOutcome('reject');
+  await cron();
+  let current = (await history()).deliveries[0];
+  assert.equal(current.mailStatus,'failed');
+  assert.equal(current.mailAttempts,1);
+  assert.ok(current.nextMailAttemptAt);
+  await cron();
+  assert.equal(sent.length,1);
+  const retry = {action:'retry-mail',id:delivery.id,mailAttempts:1};
+  db.sqlite.prepare("INSERT INTO cws_memberships(company_id,email,role) VALUES(?,?,'planner')").run(company,partner);
+  assert.equal((await write(retry,partner)).status,409);
+  assert.equal((await write({...retry,mailAttempts:0})).status,400);
+  assert.equal((await ok(await write(retry))).delivery.mailStatus,'queued');
+  assert.equal((await write(retry)).status,409);
+  setOutcome('ambiguous');
+  await Promise.all([cron(),cron()]);
+  current = (await history()).deliveries[0];
+  assert.equal(current.mailStatus,'uncertain');
+  assert.equal(current.mailAttempts,2);
+  assert.equal(current.nextMailAttemptAt,null);
+  assert.equal((await write({...retry,mailAttempts:2})).status,409);
+  await cron();
+  assert.equal(sent.length,2);
+});
+
+test('scheduled planboard mail skips permission changes, revoked links and expired recipients',async t=>{
+  const {db,write,sent,cron,history} = await mailHarness(t);
+  await ok(await write({...original,originalRecipients:[]}),201);
+  const create = async recipient => (await ok(await write({action:'share',boardId,sequence:1,requestId:crypto.randomUUID(),
+    recipient,sendEmail:true}),201)).delivery;
+  const revoked = await create(guest);
+  assert.equal((await ok(await write({action:'revoke',id:revoked.id}))).delivery.mailStatus,'cancelled');
+  db.sqlite.prepare("INSERT INTO cws_memberships(company_id,email,role) VALUES(?,?,'viewer')").run(company,partner);
+  await create(partner);
+  db.sqlite.prepare('UPDATE cws_memberships SET active=0 WHERE company_id=? AND email=?').run(company,partner);
+  await create('licence@example.test');
+  db.sqlite.prepare("UPDATE cws_companies SET module_ids_json='[\"gantt\"]' WHERE id=?").run(company);
+  await cron();
+  db.sqlite.prepare("UPDATE cws_companies SET module_ids_json='[\"*\"]' WHERE id=?").run(company);
+  db.sqlite.prepare(`INSERT INTO cws_planboard_deliveries(id,company_id,board_id,sequence,actor,recipient,created_at,
+    expires_at,notify,mail_status,mail_next_attempt_at) VALUES('expired-mail',?,?,1,?,'old@example.test',
+    '2000-01-01','2000-01-07',1,'queued','2000-01-01')`).run(company,boardId,admin);
+  await cron();
+  assert.equal(sent.length,0);
+  assert.ok((await history()).deliveries.every(d=>d.mailStatus==='cancelled' && !d.nextMailAttemptAt));
+});
+
+test('a due known rejection retries automatically once and keeps the same personal link', async t=>{
+  const {db,write,sent,cron,history,setOutcome} = await mailHarness(t);
+  const input = {...original,originalRecipients:[guest],sendEmail:true};
+  const link = (await ok(await write(input),201)).deliveries[0];
+  setOutcome('reject');
+  await cron();
+  const rejected = (await history()).deliveries[0];
+  assert.equal(rejected.mailStatus,'failed');
+  assert.ok(rejected.nextMailAttemptAt);
+  db.sqlite.prepare("UPDATE cws_planboard_deliveries SET mail_next_attempt_at='2000-01-01' WHERE id=?").run(link.id);
+  setOutcome('accept');
+  await Promise.all([cron(),cron()]);
+  const replay = (await ok(await write(input))).deliveries[0];
+  assert.equal(replay.id,link.id);
+  assert.equal(replay.mailStatus,'sent');
+  assert.equal(replay.mailAttempts,2);
+  assert.equal(replay.nextMailAttemptAt,null);
+  assert.equal(sent.length,2);
+  assert.equal(sent[0].text,sent[1].text);
+});
