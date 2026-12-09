@@ -45,9 +45,10 @@
     const company = W.parent?.CWSCompany, identity = company?.get?.();
     if (!identity?.companyId || !identity.email || identity.supportSession || api()?.recovery?.isLocalTestMode?.() || appState().meta?.fictitious) return;
     personal = W.CWSScreenPreferences?.connect({
+      storageKey:presetStorageKey()+":pending",
       active: () => initialized && company.get()?.companyId===identity.companyId && company.get()?.email===identity.email,
       async request(body) {
-        const res = await company.fetch("/api/preferences?screen=dayplanning", {method:body?"PUT":"GET",cache:"no-store",credentials:"same-origin",headers:{"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
+        const res = await company.fetch("/api/preferences?screen=dayplanning", {method:body?"PUT":"GET",keepalive:!!body,cache:"no-store",credentials:"same-origin",headers:{"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
         if (!res.ok) throw Object.assign(new Error(),{status:res.status});
         return res.json();
       },
@@ -64,6 +65,7 @@
       conflict: () => { personalWarning=t("Een ander scherm heeft je weergave gewijzigd."); render(); notify(personalWarning,true); },
       failed: () => { personalWarning=t("De persoonlijke weergave kon niet worden gesynchroniseerd."); render(); notify(personalWarning,true); }
     });
+    W.addEventListener("pagehide", event=>{ if (!event.persisted) personal?.close(); },{once:true});
     void personal?.load();
   }
   function presetStorageKey() {
@@ -108,9 +110,9 @@
     v.leftWidth = Math.max(180, Math.min(600, Number(v.leftWidth) || 280));
     return v;
   }
-  function saveView() {
+  function saveView(patch = {}) {
     if (!api()?.setUi || !view) return;
-    personal?.schedule();
+    if (personalKeys.some(key=>Object.hasOwn(patch,key))) personal?.schedule();
     const board = clone(view);
     // Named views are personal browser preferences and do not belong in the company state.
     delete board.savedViews;
@@ -118,7 +120,7 @@
   }
   function setState(patch = {}) {
     view = cleanState({ ...(view || initialState()), ...patch });
-    closeContext(); saveView(); render();
+    closeContext(); saveView(patch); render();
   }
   function notify(message, error = false) {
     const node = root()?.querySelector(".dp-notice");
@@ -538,6 +540,8 @@
     // Let a mouse click following a date edit reach its original control before replacing the board.
     if (dateBlurPending && root().matches(":active")) { scheduleRender(); return; }
     dateBlurPending = false;
+    // setUi notifies subscribers synchronously. An immediate render already includes that state.
+    if (raf) { cancelAnimationFrame(raf); raf=0; }
     const currentScroll = root().querySelector("[data-dp-scroll]"), left = currentScroll?.scrollLeft || 0, top = currentScroll?.scrollTop || 0;
     const focus = document.activeElement?.dataset?.dp, caret = document.activeElement?.selectionStart;
     const periodAction = document.activeElement?.closest(".dp-toolbar") && document.activeElement.dataset.action;

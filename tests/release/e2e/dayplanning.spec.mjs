@@ -709,3 +709,37 @@ test('zes sectorprojecten doorlopen sjabloonkeuze, genereren en herladen met dez
     expect(saved.planningAssignments.filter(a=>a.projectId===id)).toHaveLength(0);
   }
 });
+
+test('changing the day-board lens retains its drag target on the next animation frame', async ({page,context,request,baseURL}) => {
+  const company=await fixture(request,baseURL);
+  const frame=await openBoard(page,context,baseURL,company);
+  const stable=await frame.locator('button[data-lens="people"]').evaluate(async button=>{
+    button.click();
+    const row=document.querySelector('.dp-resource-row[data-resource-id="JAN"]');
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    return row?.isConnected;
+  });
+  expect(stable).toBe(true);
+});
+
+test('a change from resources to people immediately before reloading preserves the personal lens', async ({page,context,request,baseURL})=>{
+  const company=await fixture(request,baseURL);
+  const pref='/api/preferences?screen=dayplanning';
+  const load=()=>page.waitForResponse(r=>r.url().includes(pref)&&r.request().method()==='GET');
+  const firstRead=load();
+  const frame=await openBoard(page,context,baseURL,company);
+  expect((await firstRead).ok()).toBe(true);
+  const saved=page.waitForResponse(r=>r.url().includes(pref)&&r.request().method()==='PUT');
+  await frame.locator('button[data-lens="resources"]').click();
+  expect((await saved).ok()).toBe(true);
+  const nextRead=load();
+  await frame.locator('button[data-lens="people"]').evaluate(button=>{
+    button.click(); window.top.location.reload();
+  });
+  expect((await nextRead).ok()).toBe(true);
+  await expect(frame.locator('.dp-resource-row[data-resource-id="JAN"]')).toBeVisible();
+  await expect.poll(async()=>{
+    const result=await request.get(pref,{headers:headers(baseURL,company.id)});
+    return (await result.json()).settings.boardLayout?.lens;
+  }).toBe('people');
+});
