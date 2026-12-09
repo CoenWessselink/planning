@@ -14,7 +14,21 @@ test('company board holds free text outside capacity and restores exact versions
   await action('new').click();
   await dialog.locator('[name=name]').fill('Montage proef');
   await dialog.locator('[name=template]').selectOption('Montage');
-  await dialog.getByRole('button',{name:'Aanmaken',exact:true}).click();
+  let releaseCreate;
+  const holdCreate=new Promise(resolve=>{releaseCreate=resolve;});
+  const createStarted=page.waitForRequest(req=>req.method()==='POST'&&new URL(req.url()).pathname==='/api/planboards'&&req.postDataJSON().action==='create');
+  await page.route('**/api/planboards',async route=>{
+    const req=route.request();
+    if(req.method()==='POST'&&req.postDataJSON().action==='create')await holdCreate;
+    await route.continue();
+  });
+  try {
+    await dialog.getByRole('button',{name:'Aanmaken',exact:true}).click();
+    await createStarted;
+    await expect(action('new')).toBeDisabled();
+    await expect(dialog.locator('.pb-actions button:enabled')).toHaveCount(0);
+  } finally { releaseCreate(); }
+  await expect(dialog.getByRole('grid',{name:'Montage proef',exact:true})).toBeVisible();
   await expect(dialog.locator('thead th')).toHaveCount(7);
   const business=()=>page.evaluate(()=>JSON.stringify(CWS.getState().planningAssignments||[]));
   const before=await business();

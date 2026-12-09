@@ -96,7 +96,13 @@ for (const status of [301,308]) test(`Pages ${status} clean module URLs mark Gan
 });
 
 test('clean module URL matching rejects lookalike paths and wrong shared view queries while the latest route wins',async({page,baseURL})=>{
-  const writes=[];page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/api/')&&!['GET','HEAD','OPTIONS'].includes(request.method()))writes.push(request.method());});
+  const writes=[];
+  page.on('request',request=>{
+    const url=new URL(request.url());
+    if(url.pathname.startsWith('/api/')&&!['GET','HEAD','OPTIONS'].includes(request.method())){
+      writes.push(request.method()+' '+url.pathname+url.search);
+    }
+  });
   const simulation = await canonicalPages(page,baseURL);
   await open(page,'gantt');
   simulation.change(url=>{url.pathname += '-unexpected';});
@@ -122,7 +128,13 @@ test('clean module URL matching rejects lookalike paths and wrong shared view qu
   frame = await navigate(page,'afdelingsplanning-dag');
   await expect(frame.locator('[data-testid="dayplanning-board"][data-scale="detail"]')).toBeVisible();
   await expect(frame.locator('[data-dp="date"]')).toHaveValue('2026-12-01');
+  expect(writes).toEqual([]);
+  const savedPreference=page.waitForResponse(response=>{
+    const url=new URL(response.url());
+    return response.request().method()==='PUT'&&url.pathname==='/api/preferences'&&url.searchParams.get('screen')==='dayplanning';
+  });
   await frame.locator('button[data-scale="day"]').click();
+  expect((await savedPreference).ok()).toBe(true);
   await expect(frame.locator('[data-testid="dayplanning-board"][data-scale="day"]')).toBeVisible();
   await expect(frame.locator('.dp-axis-lower [data-slot-date]')).toHaveCount(28);
   await expect(frame.locator('.dp-axis-lower [data-slot-date]').first()).toHaveAttribute('data-slot-date','2026-11-30');
@@ -138,5 +150,5 @@ test('clean module URL matching rejects lookalike paths and wrong shared view qu
   await expect(month.locator('.dp-axis-lower [data-slot-date]')).toHaveCount(12);
   await expect(month.locator('.dp-axis-lower [data-slot-date]').first()).toHaveAttribute('data-slot-date','2026-12-01');
   await expect(month.locator('.dp-axis-lower [data-slot-date]').last()).toHaveAttribute('data-slot-date','2027-11-01');
-  expect(writes).toEqual([]);
+  expect(writes).toEqual(['PUT /api/preferences?screen=dayplanning']);
 });

@@ -326,7 +326,7 @@
         const previous=board;const template=form.elements.template.value;
         if(!form.candidate||form.candidate.name!==name||form.candidateTemplate!==template){form.candidate=seed(name,template);form.candidateTemplate=template;}
         board=form.candidate;
-        busy=true;form.querySelector('button').disabled=true;
+        busy=true;tools();form.querySelector('button').disabled=true;
         try{await saveAction('create');form.remove();}catch(err){board=previous;status(err.message);}finally{busy=false;render();if(form.isConnected)form.querySelector('button').disabled=false;}
       };
     }
