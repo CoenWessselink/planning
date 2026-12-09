@@ -47,6 +47,71 @@
     }
     return rows.filter(row=>included.has(row.id));
   }
+  // The axis uses whole UTC days so a change of time zone or a DST transition
+  // cannot move a saved activity to another date.
+  function utcDay(value){
+    if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+    const time=Date.parse(value+'T00:00:00Z');
+    return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===value?time/86400000:null;
+  }
+  function showSchedule(snapshot,period){
+    const labels={
+      nl:['Opgeslagen werkzaamheden','Geen werkzaamheden in deze periode.','Werkzaamheid','Tijdlijn','Geen datum','Mijlpaal','Fase'],
+      en:['Saved activities','No activities in this period.','Activity','Timeline','No date','Milestone','Phase'],
+      de:['Gespeicherte Tätigkeiten','Keine Tätigkeiten in diesem Zeitraum.','Tätigkeit','Zeitachse','Ohne Datum','Meilenstein','Phase']
+    }[lang];
+    const section=get('schedule'),list=section.querySelector('ul');
+    section.querySelector('h2').textContent=labels[0];
+    const rows=rowsInPeriod(snapshot,period);
+    section.hidden=false;
+    if(!rows.length){
+      const empty=document.createElement('p');empty.textContent=labels[1];section.append(empty);
+      return;
+    }
+    const shortDate=new Intl.DateTimeFormat(lang,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+    const format=day=>shortDate.format(new Date(day*86400000));
+    let first=null,last=null;
+    const activities=rows.map(row=>{
+      const dates=row.printedDates||snapshot.sched?.[row.id]||row;
+      const start=utcDay(dates.start),end=utcDay(dates.end);
+      if(start!==null||end!==null){
+        const from=start??end,to=end??start;
+        if(from<=to){
+          first=first===null?from:Math.min(first,from);
+          last=last===null?to:Math.max(last,to);
+        }
+      }
+      return {row,start,end};
+    });
+    const from=utcDay(period?.start),to=utcDay(period?.end);
+    if(from!==null&&to!==null&&from<=to){first=from;last=to;}
+    const axis=document.createElement('div'),heading=document.createElement('span'),extent=document.createElement('span');
+    axis.className='revision-axis';axis.setAttribute('aria-hidden','true');heading.textContent=labels[2];axis.append(heading,extent);
+    if(first!==null){
+      extent.append(document.createElement('span'),document.createElement('span'));
+      extent.firstChild.textContent=format(first);
+      if(last!==first)extent.lastChild.textContent=format(last);
+    }
+    list.before(axis);list.classList.add('revision-activities');list.setAttribute('aria-label',labels[3]);
+    for(const {row,start,end} of activities){
+      const item=document.createElement('li'),info=document.createElement('div'),label=document.createElement('strong'),dates=document.createElement('small'),track=document.createElement('div');
+      label.textContent=row.name||row.title||row.id;
+      const description=[...new Set([start,end].filter(value=>value!==null))].map(format).join(' – ')||labels[4];
+      const kind=row.milestone?labels[5]:row.type==='summary'?labels[6]:'';
+      dates.textContent=[kind,description].filter(Boolean).join(' · ');
+      info.append(label,dates);track.className='revision-track';track.setAttribute('aria-hidden','true');
+      const begin=start??end,finish=end??start;
+      if(first!==null&&begin!==null&&begin<=finish&&begin<=last&&finish>=first){
+        const bar=document.createElement('span'),days=last-first+1;
+        const x=(Math.max(begin,first)-first)/days,w=(Math.min(finish,last)-Math.max(begin,first)+1)/days;
+        bar.className=row.milestone?'revision-milestone':row.type==='summary'?'revision-phase':'revision-task';
+        bar.style.left=(100*(row.milestone?x+w/2:x))+'%';
+        if(!row.milestone)bar.style.width=(100*w)+'%';
+        track.append(bar);
+      }
+      item.append(info,track);list.append(item);
+    }
+  }
   function showBoard(record){
     const section=get('schedule'), board=record.document;
     if(!Array.isArray(board?.rows)||!Array.isArray(board?.columns))throw new Error();
@@ -118,23 +183,7 @@
       showField({nl:'Periode',en:'Period',de:'Zeitraum'}[lang],[selectedPeriod.start,selectedPeriod.end].join(' – '));
     }
     if(Array.isArray(record.snapshot?.rows)){
-      const section=get('schedule');
-      section.querySelector('h2').textContent={nl:'Opgeslagen werkzaamheden',en:'Saved activities',de:'Gespeicherte Tätigkeiten'}[lang];
-      const list=section.querySelector('ul');
-      const rows=rowsInPeriod(record.snapshot,record.presentation?.periodSelected?selectedPeriod:null);
-      if(!rows.length){
-        const empty=document.createElement('p');
-        empty.textContent={nl:'Geen werkzaamheden in deze periode.',en:'No activities in this period.',de:'Keine Tätigkeiten in diesem Zeitraum.'}[lang];
-        section.append(empty);
-      }
-      for(const row of rows){
-        const item=document.createElement('li'),label=document.createElement('strong'),dates=document.createElement('span');
-        label.textContent=row.name||row.title||row.id;
-        const period=row.printedDates||record.snapshot.sched?.[row.id]||row;
-        dates.textContent=[period.start,period.end].filter(Boolean).join(' – ');
-        item.append(label,dates);list.append(item);
-      }
-      section.hidden=false;
+      showSchedule(record.snapshot,record.presentation?.periodSelected?selectedPeriod:null);
     }
     if(record.hasPdf){
       const link=document.createElement('a'),pdf=new URL(endpoint);
