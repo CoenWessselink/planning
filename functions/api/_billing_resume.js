@@ -27,7 +27,7 @@ export async function resumeCheckout(scope,env,body){
   if(body.planId!==order.plan_id)throw httpError('Hervatten behoudt het gekozen pakket. Gebruik de oorspronkelijke bestelling.',409,'RESUME_PLAN_MISMATCH');
   const storedPlan=parseJson(order.plan_snapshot_json);
   if(view.totalCents!==order.total_cents||view.amountCents!==order.amount_cents||view.taxRateBps!==order.tax_rate_bps||view.currency!==order.currency||view.paymentType!==storedPlan.paymentType||view.interval!==storedPlan.interval||view.seatLimit!==storedPlan.seatLimit||JSON.stringify(view.moduleIds)!==JSON.stringify(storedPlan.moduleIds))throw httpError('Het pakket is gewijzigd sinds deze bestelling. Laat de bestelling eerst beoordelen.',409,'ORDER_PRICE_CHANGED');
-  const billing=normalizeBillingAddress(body.billing,{required:true});
+  const billing=normalizeBillingAddress(body.billing,{accountEmail:identity.email});
   if(billing.country!==config.seller.country)throw httpError('Voor een buitenlands factuuradres is een offerte op maat nodig.',400,'BILLING_COUNTRY_REVIEW_REQUIRED');
   if(body.acceptTerms!==true||body.termsVersion!==config.terms_version)throw httpError('Accepteer de actuele verkoopvoorwaarden.',400,'TERMS_ACCEPTANCE_REQUIRED');
   assertLegalConsent(legal,body,billing);

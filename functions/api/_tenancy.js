@@ -151,7 +151,7 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
   const user={email:base.identity.email,display_name:company.display_name||base.identity.email,role:company.role,active:1,departmentIds:parseJson(company.department_ids_json,[]),accessScope,projectGrants,moduleIds:effectiveCompanyModules(company),tenantId:requested,companyName:company.name};
   if(accessScope==='projects') {
     const path=new URL(context.request.url).pathname;
-    const permitted=new Set(['/api/state','/api/identity','/api/project-members','/api/invitations','/api/project-task-update']);
+    const permitted=new Set(['/api/state','/api/identity','/api/project-members','/api/invitations','/api/project-task-update','/api/preferences']);
     if(!permitted.has(path))throw httpError('Deze functie valt buiten uw projecttoegang.',403,'PROJECT_SCOPE_FORBIDDEN');
     if(!projectGrants.length&&path!=='/api/identity')throw httpError('Uw projecttoegang is verlopen of ingetrokken.',403,'PROJECT_ACCESS_REVOKED');
   }
@@ -169,7 +169,7 @@ export function memberError(error) {
   if (/CWS_SEAT_LIMIT/i.test(text)) return httpError('Het maximum aantal actieve gebruikers is bereikt.',409,'SEAT_LIMIT_REACHED');
   return error;
 }
-export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactEmail,status='pending',maxAdminCompanies=null,welcomeLanguage=null,starterDemo=false,starterLanguage='nl'}={}) {
+export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactEmail,status='pending',startTrial=false,maxAdminCompanies=null,welcomeLanguage=null,starterDemo=false,starterLanguage='nl'}={}) {
   const companyId=id ? cleanString(id,{max:80,field:'Bedrijfs-ID',allowEmpty:false,pattern:/^[a-zA-Z0-9_-]+$/}) : `co_${crypto.randomUUID().replace(/-/g,'')}`;
   const companyName=cleanString(name,{max:140,field:'Bedrijfsnaam',allowEmpty:false});
   const email=normalizeEmail(ownerEmail);
@@ -177,14 +177,14 @@ export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactE
   const contact=contactEmail ? normalizeEmail(contactEmail) : email;
   if(typeof starterDemo!=='boolean')throw httpError('Kies geldige startgegevens.',400,'STARTER_DEMO_INVALID');
   const demo=starterDemo?createStarterDemo({locale:starterLanguage}):null;
-  const settings={...(welcomeLanguage===null?{}:{_welcomeEmail:{version:1,status:'pending',language:language(welcomeLanguage),recipient:email}}),...(demo?{_starterDemo:demo.metadata}:{})};
+  const settings={...(startTrial?{_signupTrial:true}:{}),...(welcomeLanguage===null?{}:{_welcomeEmail:{version:1,status:'pending',language:language(welcomeLanguage),recipient:email}}),...(demo?{_starterDemo:demo.metadata}:{})};
   if (!COMPANY_STATUSES.includes(status)) throw httpError('Ongeldige bedrijfsstatus.',400,'COMPANY_STATUS_INVALID');
   if(maxAdminCompanies!==null&&(!Number.isSafeInteger(maxAdminCompanies)||maxAdminCompanies<1))throw new TypeError('maxAdminCompanies moet een positief geheel getal zijn.');
   const existing=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first();
   if (existing) {
     const owner=await db.prepare("SELECT email FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?) AND role='admin' AND active=1").bind(companyId,email).first();
     if (!owner) throw httpError('Deze bedrijfs-ID is al in gebruik.',409,'COMPANY_EXISTS');
-    if(existing.name!==companyName||existing.contact_email!==contact)throw httpError('Deze aanvraag is al voor andere bedrijfsgegevens gebruikt.',409,'COMPANY_REQUEST_CONFLICT');
+    if(existing.name!==companyName||existing.contact_email!==contact||Boolean(parseJson(existing.settings_json,{})._signupTrial)!==startTrial)throw httpError('Deze aanvraag is al voor andere bedrijfsgegevens gebruikt.',409,'COMPANY_REQUEST_CONFLICT');
     return existing;
   }
   const slug=companyName.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,45)+'-'+companyId.slice(-8);
@@ -193,18 +193,22 @@ export async function provisionCompany(db,{id,name,ownerEmail,ownerName,contactE
     // the insert, so concurrent requests cannot each claim the last place.
     // changes() ties each child insert to the preceding successful insert;
     // a skipped parent must never attach a membership to an existing company.
+    const started=Date.now();
     const results=await db.batch([
-      db.prepare(`INSERT INTO cws_companies(id,slug,name,status,contact_email,settings_json)
-        SELECT ?,?,?,?,?,? WHERE ? IS NULL OR
+      db.prepare(`INSERT INTO cws_companies(id,slug,name,status,contact_email,settings_json,trial_enabled,trial_starts_at,trial_ends_at)
+        SELECT ?,?,?,?,?,?,?,?,? WHERE ? IS NULL OR
         (SELECT COUNT(*) FROM cws_memberships WHERE lower(email)=lower(?) AND role='admin')<?`)
-        .bind(companyId,slug,companyName,status,contact,JSON.stringify(settings),maxAdminCompanies,email,maxAdminCompanies),
+        .bind(companyId,slug,companyName,status,contact,JSON.stringify(settings),startTrial?1:0,startTrial?new Date(started).toISOString():null,startTrial?new Date(started+14*86400000).toISOString():null,maxAdminCompanies,email,maxAdminCompanies),
       db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) SELECT ?,?,?,'admin',1 WHERE changes()=1").bind(companyId,email,displayName),
       db.prepare('INSERT INTO app_state(tenant_id,state_key,state_json,version,updated_by) SELECT ?,?,?,?,? WHERE changes()=1').bind(companyId,'main',demo?JSON.stringify(demo.state):DEFAULT_STATE_JSON,1,email)
     ]);
     if(!Number(results[0]?.meta?.changes??results[0]?.changes))throw httpError('Neem contact op om meer bedrijfsomgevingen toe te voegen.',429,'COMPANY_LIMIT_REACHED');
   } catch(error) {
     const retry=await db.prepare("SELECT c.* FROM cws_companies c JOIN cws_memberships m ON m.company_id=c.id WHERE c.id=? AND lower(m.email)=lower(?) AND m.role='admin' AND m.active=1").bind(companyId,email).first();
-    if(retry&&retry.name===companyName&&retry.contact_email===contact)return retry;
+    if(retry) {
+      if(retry.name===companyName && retry.contact_email===contact && Boolean(parseJson(retry.settings_json,{})._signupTrial)===startTrial)return retry;
+      throw httpError('Deze aanvraag is al voor andere bedrijfsgegevens gebruikt.',409,'COMPANY_REQUEST_CONFLICT');
+    }
     throw error;
   }
   await writeAudit(scopedDatabase(db,companyId),email,'company_created',{name:companyName,status},'company',companyId);

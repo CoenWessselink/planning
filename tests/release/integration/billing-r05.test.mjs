@@ -880,9 +880,9 @@ async function enableLegalPackage(f) {
   const legal=(await catalog(f.db,f.env)).legal;
   return {termsVersion:LEGAL_PACKAGE_VERSION,legalDigest:legal.sha256,acceptBusiness:true,billing:{...f.body().billing,registrationId:'12345678'}};
 }
-test('current legal package requires business authority, KvK and exact documents before any provider request; proof is immutable and tenant scoped',async t=>{
+test('current legal package requires business authority, valid optional KvK and exact documents before any provider request; proof is immutable and tenant scoped',async t=>{
   const f=await fixture(t),accepted=await enableLegalPackage(f);
-  for(const [changes,code] of [[{acceptBusiness:false},'BUSINESS_DECLARATION_REQUIRED'],[{legalDigest:'0'.repeat(64)},'LEGAL_PACKAGE_CHANGED'],[{billing:{...accepted.billing,registrationId:''}},'BUSINESS_REGISTRATION_REQUIRED'],[{acceptTerms:false},'TERMS_ACCEPTANCE_REQUIRED']]) {
+  for(const [changes,code] of [[{acceptBusiness:false},'BUSINESS_DECLARATION_REQUIRED'],[{legalDigest:'0'.repeat(64)},'LEGAL_PACKAGE_CHANGED'],[{billing:{...accepted.billing,registrationId:'12x'}},'BUSINESS_REGISTRATION_REQUIRED'],[{acceptTerms:false},'TERMS_ACCEPTANCE_REQUIRED']]) {
     const result=await f.begin({...accepted,...changes});assert.equal(result.data.code,code);assert.equal(f.provider.calls.length,0);
   }
   const result=await f.begin(accepted);assert.equal(result.response.status,200,JSON.stringify(result.data));
@@ -907,6 +907,13 @@ test('current legal package requires business authority, KvK and exact documents
   }
   await f.db.prepare("UPDATE cws_companies SET status='paused' WHERE id='company_a'").run();
   response=await contractGet(f.ctx('/api/billing/contract?orderId='+order.id));assert.equal(response.status,200,'contract stays downloadable after service access ends');
+});
+test('domestic checkout retains verified account email when optional invoicing fields are empty',async t=>{
+  const f=await fixture(t),accepted=await enableLegalPackage(f);
+  const result=await f.begin({...accepted,billing:{...accepted.billing,email:'',registrationId:'',vatId:''}});
+  assert.equal(result.response.status,200,JSON.stringify(result.data));
+  const order=await f.db.prepare('SELECT billing_json FROM cws_billing_orders WHERE id=?').bind(result.data.orderId).first();
+  assert.equal(JSON.parse(order.billing_json).email,'a@example.test');
 });
 test('legal acceptance and new order commit atomically before a payment can be created',async t=>{
   const f=await fixture(t),accepted=await enableLegalPackage(f);
