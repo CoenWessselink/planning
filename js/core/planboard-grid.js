@@ -63,6 +63,7 @@
       if (!boards.some(x=>x.boardId===value.boardId)) boards.push(value);
       boards=boards.map(x=>x.boardId===value.boardId?value:x);
       render();
+      status(tr('Opgeslagen')+' · v'+board.version);
     }
     async function saveAction(action) {
       const body={action,boardId:board.boardId,version:board.version};
@@ -70,7 +71,6 @@
       const signature=JSON.stringify(body);
       if (retry?.signature!==signature) retry={signature,requestId:uid()};
       adopt((await request('',{...body,requestId:retry.requestId})).board);
-      status(tr('Opgeslagen')+' · v'+board.version);
     }
     function seed(name,template) {
       const columns=formats[template].map(label=>({id:uid(),name:label}));
@@ -362,13 +362,15 @@
     const search=document.createElement('input');search.type='search';search.placeholder=tr('Planbord doorzoeken');search.setAttribute('aria-label',search.placeholder);
     search.oninput=()=>{filter=search.value;render();};toolbar.after(search);
     let refreshing=false;
+    const canRefresh = () => dialog.isConnected && !busy && !dirty && !document.hidden &&
+      !dialog.querySelector('textarea,.pb-new,.pb-grid-menu');
     timer=setInterval(async()=>{
-      if(refreshing||!dialog.isConnected||!board||busy||dirty||document.hidden||dialog.querySelector('textarea,.pb-new,.pb-grid-menu'))return;
+      if(refreshing||!board||!canRefresh())return;
       refreshing=true;
       const current=board,side=second;
       try{
         const data=await request('?id='+encodeURIComponent(current.boardId));
-        if(board===current&&!dirty&&!busy&&data.board.version>board.version)adopt(data.board);
+        if(board===current&&canRefresh()&&data.board.version>board.version)adopt(data.board);
         if(side&&side===second&&side.board?.boardId!==board.boardId){
           const id=side.board.boardId,next=await request('?id='+encodeURIComponent(id));
           if(side===second&&second.board.boardId===id){second.board=next.board;showSecond();}
@@ -376,7 +378,7 @@
       }catch(error){if(!contextValid())close();}finally{refreshing=false;}
     },15000);
     busy=true;tools();status(tr('Laden…'));
-    request().then(async data=>{boards=data.boards;if(boards.length)adopt((await request('?id='+encodeURIComponent(boards[0].boardId))).board);status('');})
+    request().then(async data=>{boards=data.boards;if(boards.length)adopt((await request('?id='+encodeURIComponent(boards[0].boardId))).board);else status('');})
       .catch(err=>status(err.message)).finally(()=>{busy=false;render();});
   }
   window.CWSBoardGrid={open};
