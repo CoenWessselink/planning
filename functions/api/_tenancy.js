@@ -151,7 +151,7 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
   const user={email:base.identity.email,display_name:company.display_name||base.identity.email,role:company.role,active:1,departmentIds:parseJson(company.department_ids_json,[]),accessScope,projectGrants,moduleIds:effectiveCompanyModules(company),tenantId:requested,companyName:company.name};
   if(accessScope==='projects') {
     const path=new URL(context.request.url).pathname;
-    const permitted=new Set(['/api/state','/api/identity','/api/project-members','/api/invitations','/api/project-task-update','/api/preferences']);
+    const permitted=new Set(['/api/state','/api/identity','/api/project-members','/api/invitations','/api/project-task-update','/api/preferences','/api/revisions']);
     if(!permitted.has(path))throw httpError('Deze functie valt buiten uw projecttoegang.',403,'PROJECT_SCOPE_FORBIDDEN');
     if(!projectGrants.length&&path!=='/api/identity')throw httpError('Uw projecttoegang is verlopen of ingetrokken.',403,'PROJECT_ACCESS_REVOKED');
   }

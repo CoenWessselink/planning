@@ -148,8 +148,8 @@ export async function onRequestPost(context){
     }else {requireCompanyAdmin(user);u=await validateMember(db,input);}
     const personalMessage=cleanString(input.personalMessage||'',{max:2000,field:'Persoonlijk bericht'});
     const existing=await db.prepare('SELECT active,access_scope FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(tenantId,u.email).first();
-    if(company.seat_limit!==null&&!Number(existing?.active)) {
-      const reserved=await db.prepare("SELECT 1 AS ok FROM cws_invitations WHERE company_id=? AND lower(email)=lower(?) AND status='pending' AND expires_at>? AND (access_expires_at IS NULL OR access_expires_at>?) LIMIT 1").bind(tenantId,u.email,new Date().toISOString(),new Date().toISOString()).first();
+    if(!projectId && company.seat_limit!==null && !(Number(existing?.active) && existing.access_scope==='company')) {
+      const reserved=await db.prepare("SELECT 1 AS ok FROM cws_invitations WHERE company_id=? AND lower(email)=lower(?) AND project_id='' AND status='pending' AND expires_at>? AND (access_expires_at IS NULL OR access_expires_at>?) LIMIT 1").bind(tenantId,u.email,new Date().toISOString(),new Date().toISOString()).first();
       const seats=await seatAvailability(db,tenantId,company.seat_limit);
       if(!reserved&&seats.available===0)throw httpError('Het maximum aantal gebruikers is bereikt, inclusief openstaande uitnodigingen.',409,'SEAT_LIMIT_REACHED');
     }

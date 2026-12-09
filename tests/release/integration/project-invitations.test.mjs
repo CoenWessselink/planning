@@ -116,15 +116,18 @@ test('project manager can invite only within their project and validity, without
   assert.equal((await invite(db,{email:'else@example.test'},{email:GUEST,companyId:'other-company'})).httpStatus,403);
 });
 
-test('seat reservations count distinct recipients across projects and block overbooking before mail',async t=>{
+test('project-only invitations and memberships are free; upgrading to company access requires a place',async t=>{
   const db=await fixture(t);await db.prepare('UPDATE cws_companies SET seat_limit=2 WHERE id=?').bind(COMPANY).run();
-  const one=await invite(db);assert.equal(one.httpStatus,201);
+  const first=await invite(db);assert.equal(first.httpStatus,201);
   assert.equal((await invite(db,{projectId:'P2'})).httpStatus,201);
-  assert.equal((await invite(db,{email:'third@example.test'})).code,'SEAT_LIMIT_REACHED');
-  const listing=await call(members.onRequestGet,db,'/api/project-members?projectId=P1');assert.deepEqual(listing.seats,{limit:2,active:1,pending:1,available:0});
-  const bypass=await call(users.onRequestPut,db,'/api/users',{method:'PUT',body:{email:'third@example.test',displayName:'Derde',role:'viewer'}});assert.equal(bypass.code,'SEAT_LIMIT_REACHED');
-  assert.equal((await accept(db,one)).httpStatus,200);
-  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(COMPANY).first()).n,2);
+  assert.equal((await accept(db,first)).httpStatus,200);
+  const companyInvite=await invite(db,{projectId:'',email:'full@example.test'});
+  assert.equal(companyInvite.httpStatus,201,JSON.stringify(companyInvite));
+  assert.equal((await invite(db,{email:'third@example.test'})).httpStatus,201);
+  const listing=await call(members.onRequestGet,db,'/api/project-members?projectId=P1');
+  assert.deepEqual(listing.seats,{limit:2,active:1,pending:1,available:0});
+  assert.equal((await invite(db,{projectId:'',email:GUEST})).code,'SEAT_LIMIT_REACHED');
+  assert.throws(()=>db.sqlite.prepare("UPDATE cws_memberships SET access_scope='company' WHERE company_id=? AND email=?").run(COMPANY,GUEST),/CWS_SEAT_LIMIT/);
 });
 
 test('changing or revoking project rights invalidates earlier pending upgrades and applies on next request',async t=>{
@@ -308,4 +311,16 @@ for(const lang of ['nl','en','de'])test('project invitation mail communicates ro
   assert.equal(result.httpStatus,201);assert.equal(result.deliveryStatus,'sent');assert.match(message.subject,/Gedeelde planning/);
   assert.ok(message.text.includes({nl:'Eigen taken bijwerken',en:'Update own tasks',de:'Eigene Aufgaben aktualisieren'}[lang]),message.text);
   assert.ok(message.html.includes('lang="'+lang+'"'));
+});
+
+test('shared projects portal follows the authenticated recipient and current revocation',async t=>{
+  const {onRequestGet}=await import('../../../functions/api/shared-projects.js');
+  const db=await fixture(t); await grant(db,{projectRole:'viewer'});
+  const list=email=>call(onRequestGet,db,'/api/shared-projects',{email,companyId:''});
+  const result=await list(GUEST);
+  assert.equal(result.httpStatus,200);
+  assert.deepEqual(result.projects.map(p=>[p.companyId,p.projectId]),[[COMPANY,'P1']]);
+  assert.deepEqual((await list(OTHER)).projects,[]);
+  await db.prepare('UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?').bind(COMPANY,GUEST).run();
+  assert.deepEqual((await list(GUEST)).projects,[]);
 });

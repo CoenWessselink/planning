@@ -6,10 +6,9 @@ import {
   errorResponse,
   httpError,
   json,
-  optionsResponse,
-  writeAudit
+  optionsResponse
 } from "./_shared.js";
-import { MAX_REVISION_BODY_BYTES, assertJsonComplexity, byteLength, cleanString, readJsonBody } from "./_validation.js";
+import { MAX_REVISION_BODY_BYTES, assertJsonComplexity, byteLength, cleanString, normalizeEmail, readJsonBody } from "./_validation.js";
 
 const MARKER = "cws-revision-save-v1";
 
@@ -37,41 +36,42 @@ export async function onRequestPost(context) {
     const revision = body.revision && typeof body.revision === "object" ? body.revision : {};
     const projectId = cleanString(body.projectId, { max:120, field:"projectId", allowEmpty:false, pattern:/^[a-zA-Z0-9_.:-]+$/ });
     const revisionId = cleanString(revision.id, { max:120, field:"revisionId", allowEmpty:false, pattern:/^[a-zA-Z0-9_.:-]+$/ });
-    const revNo = cleanString(revision.revNo, { max:40, field:"Revisienummer" });
     const revisionDate = cleanString(revision.revisionDate, { max:40, field:"Revisiedatum" });
     const status = cleanString(revision.status, { max:60, field:"Status" });
     const description = cleanString(revision.description, { max:2_000, field:"Omschrijving" });
     const note = cleanString(revision.note, { max:8_000, field:"Notitie" });
     const snapshotJson = cleanSnapshot(revision.snapshot || {});
 
-    await db.batch([
-      db.prepare(
-        `INSERT INTO app_revisions
-          (tenant_id, project_id, revision_id, rev_no, revision_date, status, description, note, snapshot_json, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(tenant_id, project_id, revision_id) DO UPDATE SET
-           rev_no=excluded.rev_no,
-           revision_date=excluded.revision_date,
-           status=excluded.status,
-           description=excluded.description,
-           note=excluded.note,
-           snapshot_json=excluded.snapshot_json,
-           created_at=CURRENT_TIMESTAMP,
-           created_by=excluded.created_by`
-      ).bind(tenantId, projectId, revisionId, revNo, revisionDate, status, description, note, snapshotJson, identity.email),
-      db.prepare(
-        `DELETE FROM app_revisions
-          WHERE tenant_id = ? AND project_id = ?
-            AND revision_id NOT IN (
-              SELECT revision_id FROM app_revisions
-               WHERE tenant_id = ? AND project_id = ?
-               ORDER BY created_at DESC, revision_date DESC, revision_id DESC
-               LIMIT 100
-            )`
-      ).bind(tenantId, projectId, tenantId, projectId)
-    ]);
-    await writeAudit(db, identity.email, "revision_saved", { projectId, revisionId, snapshotBytes:byteLength(snapshotJson), retention:100, marker:MARKER }, "app_revision", `${projectId}/${revisionId}`);
-    return json({ ok:true, projectId, revisionId, createdAt:new Date().toISOString(), createdBy:identity.email, marker:MARKER });
+    const presentation = revision.presentation ?? {};
+    if (!presentation || typeof presentation !== 'object' || Array.isArray(presentation))
+      throw httpError('Ongeldige revisieweergave.', 400, 'REVISION_PRESENTATION_INVALID');
+    assertJsonComplexity(presentation, {maxDepth:16,maxNodes:12000,maxStringLength:4096,maxArrayLength:4000});
+    const presentationJson = JSON.stringify(presentation);
+    if (byteLength(presentationJson) > 65536) throw httpError('De revisieweergave is te groot.',413,'REVISION_PRESENTATION_INVALID');
+    const recipients = revision.originalRecipients ?? [];
+    if (!Array.isArray(recipients) || recipients.length > 200)
+      throw httpError('Ongeldige ontvangerslijst.',400,'REVISION_RECIPIENTS_INVALID');
+    const recipientsJson = JSON.stringify([...new Set(recipients.map(email => normalizeEmail(email)))].sort());
+    const key = [tenantId, projectId, revisionId];
+    // Number allocation and insertion are one SQLite write. Reusing the request ID
+    // returns the original record only when it represents the same revision.
+    const result = await db.prepare(`INSERT INTO app_revisions
+      (tenant_id,project_id,revision_id,sequence_no,rev_no,revision_date,status,description,note,
+       snapshot_json,presentation_json,original_recipients_json,created_by)
+      SELECT ?,?,?,next_no,printf('R%02d',next_no),?,?,?,?,?,?,?,?
+      FROM (SELECT COALESCE(MAX(sequence_no),0)+1 AS next_no FROM app_revisions
+            WHERE tenant_id=? AND project_id=?)
+      WHERE true ON CONFLICT(tenant_id, project_id, revision_id) DO NOTHING`)
+      .bind(...key,revisionDate,status,description,note,snapshotJson,presentationJson,recipientsJson,identity.email,tenantId,projectId).run();
+    const row = await db.prepare(`SELECT * FROM app_revisions
+      WHERE tenant_id=? AND project_id=? AND revision_id=?`).bind(...key).first();
+    if (row.created_by !== identity.email || row.revision_date !== revisionDate ||
+        row.status !== status || row.description !== description || row.note !== note ||
+        row.snapshot_json !== snapshotJson || row.presentation_json !== presentationJson ||
+        row.original_recipients_json !== recipientsJson)
+      throw httpError('Deze revisie is al vastgelegd met andere gegevens.',409,'REVISION_IMMUTABLE');
+    return json({ok:true,projectId,revisionId,sequence:row.sequence_no,revNo:row.rev_no,
+      replayed:result.meta.changes===0,createdAt:row.created_at,createdBy:row.created_by,marker:MARKER});
   } catch (error) {
     return errorResponse(error, 500, { marker:MARKER });
   }

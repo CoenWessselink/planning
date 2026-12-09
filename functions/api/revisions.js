@@ -1,6 +1,7 @@
 import { requireModule } from "./_module_scope.js";
 import { requireCompanyContext } from "./_tenancy.js";
 import {
+  canWriteState,
   errorResponse,
   httpError,
   json,
@@ -27,11 +28,14 @@ export async function onRequestGet(context) {
     requireModule(user,'gantt');
     const url = new URL(context.request.url);
     const projectId = cleanString(url.searchParams.get("projectId"), { max:120, field:"projectId", allowEmpty:false, pattern:/^[a-zA-Z0-9_.:-]+$/ });
+    if (user.accessScope === 'projects' && !user.projectGrants.some(
+      grant => grant.projectId === projectId && grant.scopeKind === 'project'
+    )) throw httpError('Geen toegang tot deze volledige projectrevisie.',403,'PROJECT_SCOPE_FORBIDDEN');
     const result = await db.prepare(
-      `SELECT revision_id, rev_no, revision_date, status, description, note, snapshot_json, created_at, created_by
+      `SELECT revision_id, sequence_no, presentation_json, original_recipients_json, rev_no, revision_date, status, description, note, snapshot_json, created_at, created_by
          FROM app_revisions
         WHERE tenant_id = ? AND project_id = ?
-        ORDER BY revision_date DESC, created_at DESC
+        ORDER BY sequence_no DESC
         LIMIT 250`
     ).bind(tenantId, projectId).all();
     const revisions = (result.results || []).map(row => {
@@ -39,6 +43,9 @@ export async function onRequestGet(context) {
       try { snapshot = cleanSnapshot(JSON.parse(row.snapshot_json || "{}")); } catch (_) { snapshot = cleanSnapshot({}); }
       return {
         id:row.revision_id,
+        sequence:row.sequence_no,
+        presentation:JSON.parse(row.presentation_json),
+        ...(canWriteState(user) ? {originalRecipients:JSON.parse(row.original_recipients_json)} : {}),
         revNo:row.rev_no || "",
         revisionDate:row.revision_date || "",
         status:row.status || "",

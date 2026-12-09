@@ -131,7 +131,7 @@ export async function onRequestPatch(context) {
     const contact=body.contactEmail===undefined?company.contact_email:normalizeEmail(body.contactEmail);
     const seats=body.seatLimit===undefined?company.seat_limit:body.seatLimit===null?null:Number(body.seatLimit);
     if(seats!==null&&(!Number.isInteger(seats)||seats<1||seats>100000))throw httpError('Ongeldige gebruikerslimiet.',400,'SEAT_LIMIT_INVALID');
-    const active=await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(id).first();
+    const active=await db.prepare('SELECT COUNT(*) AS n FROM cws_reserved_company_seats WHERE company_id=?').bind(id).first();
     if(seats!==null&&seats<Number(active.n))throw httpError('De limiet is lager dan het aantal actieve gebruikers.',409,'SEAT_LIMIT_BELOW_USAGE');
     if(body.moduleIds!==undefined&&(!Array.isArray(body.moduleIds)||body.moduleIds.length>30||body.moduleIds.some(x=>typeof x!=='string'||(x!=='*'&&!COMPANY_MODULES.includes(x)))))throw httpError('Ongeldige modulekeuze.',400,'MODULES_INVALID');
     const modules=body.moduleIds===undefined?company.module_ids_json:JSON.stringify([...new Set(body.moduleIds)]);

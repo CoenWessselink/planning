@@ -406,3 +406,22 @@ test('additive company migration preserves existing chunked planning and legacy 
   const payload=await jsonBody(response);assert.equal(payload.tenantId,'internal');assert.equal(payload.version,2);assert.equal(JSON.parse(payload.stateJson).settings.datasets.historical.length,960000);
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id='internal'").first()).n,2);
 });
+
+test('revision numbers, original recipients and snapshots survive concurrent writes and retries', async t=>{
+  const db=await fixture(t);
+  const revision={id:'round-one',snapshot:{rows:[{id:'one'}]},originalRecipients:['Person@example.test'],presentation:{zoom:'week'}};
+  const save=r=>revisionSave.onRequestPost(ctx(db,'/api/revision-save',{method:'POST',body:{projectId:'same',revision:r}}));
+  const results=await Promise.all([save(revision),save(revision),save({...revision,id:'round-two'})]);
+  const records=await Promise.all(results.map(jsonBody));
+  assert.deepEqual(records.map(x=>x.sequence).sort(),[1,1,2]);
+  assert.equal(records.filter(x=>x.replayed).length,1);
+  assert.equal((await save({...revision,snapshot:{rows:[]}})).status,409);
+  assert.equal((await save({...revision,originalRecipients:[]})).status,409);
+  assert.equal((await revisionDelete.onRequestDelete(ctx(db,'/api/revision-delete?projectId=same&revisionId=round-one',{method:'DELETE'}))).status,409);
+  const saved=await jsonBody(await revisionsApi.onRequestGet(ctx(db,'/api/revisions?projectId=same')));
+  assert.deepEqual(saved.revisions[1].originalRecipients,['person@example.test']);
+  assert.deepEqual(saved.revisions[1].presentation,{zoom:'week'});
+  assert.deepEqual(saved.revisions[1].snapshot.rows,[{id:'one'}]);
+  assert.throws(()=>db.sqlite.exec("UPDATE app_revisions SET note='changed'"),/REVISION_IMMUTABLE/);
+  assert.equal(db.sqlite.prepare("SELECT count(*) n FROM audit_log WHERE action='revision_saved'").get().n,2);
+});

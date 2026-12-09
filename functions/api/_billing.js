@@ -230,7 +230,7 @@ export async function startCheckout(scope,env,body) {
   const requestedLanguage=language(body.language);
   if(!['pending','active'].includes(company.status))throw httpError('Dit bedrijf kan momenteel geen abonnement afsluiten.',409,'COMPANY_NOT_BILLABLE');
   const {config,runtime,view,legal}=await billingPlan(db,env,body.planId);
-  const usedSeats=await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(tenantId).first();
+  const usedSeats=await db.prepare('SELECT COUNT(*) AS n FROM cws_reserved_company_seats WHERE company_id=?').bind(tenantId).first();
   if(Number(usedSeats.n)>view.seatLimit)throw httpError('Dit pakket heeft minder gebruikersplaatsen dan er momenteel actief zijn. Pas eerst de gebruikers aan.',409,'PLAN_SEAT_LIMIT_BELOW_USAGE');
   const billing=normalizeBillingAddress(body.billing,{accountEmail:identity.email});
   // Cross-border VAT/reverse-charge is deliberately not inferred from a VAT ID.
