@@ -486,6 +486,15 @@
         return `<div class="dp-pickcard" draggable="true" data-payload="${esc(JSON.stringify(payload))}"><span class="dp-pick-grip" data-pick-grip tabindex="0" aria-label="${esc(t("Sleep naar werkpakket"))}">⠿</span><div><strong>${esc(r.name || r.id)}</strong><small>${esc(typeLabel(resourceCategory(r)))} · ${esc(deptName(resourceDept(r)))}</small><small>${esc(r.planningMode === "pool" ? `${r.quantity ?? 0} ${r.unit || t("stuks")}` : availability)}</small></div><button type="button" class="dp-icon-btn" data-action="pick-assign" aria-label="${esc(t("Toewijzen aan geselecteerd werk"))}">+</button><button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(r.id)}" aria-label="${esc(t("Eigenschappen"))}">⋯</button></div>`;
       }).join("");
     }
+    if (view.panel === "people") {
+      const teams = M().crews(appState()).filter(team =>
+        team.name.toLocaleLowerCase().includes(paletteQuery.toLocaleLowerCase()) &&
+        team.employeeIds.some(id => resourceById.get(id) && deptMatch(resourceDept(resourceById.get(id)))));
+      cards = teams.map(team => {
+        const payload = {kind:"crew",id:team.id};
+        return `<div class="dp-pickcard" draggable="true" data-payload="${esc(JSON.stringify(payload))}"><span class="dp-pick-grip" data-pick-grip tabindex="0" aria-label="${esc(t("Sleep naar werkpakket"))}">⠿</span><div><strong>${esc(team.name)}</strong><small>${esc(team.employeeIds.map(resourceName).join(", "))}</small></div><button type="button" class="dp-icon-btn" data-action="pick-assign" aria-label="${esc(t("Toewijzen aan geselecteerd werk"))}">+</button></div>`;
+      }).join("") + cards;
+    }
     const instructions = view.panel === "backlog"
       ? view.layout === "table" ? "Klik op + om werk in te plannen of op Splitsen om de uren te verdelen." : "Klik op + om werk in te plannen. In de weergave Mensen kun je het naar een medewerker slepen."
       : "Sleep op een werkpakket, of selecteer het werk en klik op +.";
@@ -873,6 +882,16 @@
       hours: task.hours, requiredPeople: task.row?.requiredPeople ?? 1, locked: task.row?.locked === true });
   }
   async function applyPayload(payload, target = null, at = {}) {
+    if (payload?.kind === "crew") {
+      const team = M().crews(appState()).find(team => team.id === payload.id);
+      if (!team || !CP()?.canEdit?.()) return;
+      const block = target?.closest("[data-assignment-id]");
+      const items = getItems(block ? getIds(block) : [...selected]);
+      if (!items.length || items.some(item => item.locked || !canEdit(item)))
+        return notify(t("Selecteer een bewerkbaar werkpakket met een tijdvak."),true);
+      return commit(items.map(item => ({ ...item, employeeIds:[...new Set([...item.employeeIds,...team.employeeIds])] })),
+        "dayplanning_resource_assigned", t("Inzet toegevoegd aan werkpakket"));
+    }
     if(payload && ["projects","resources"].includes(payload.kind)){
       if(!CP()?.canEdit?.() || !Array.isArray(payload.ids))return;
       const ids=[...new Set(payload.ids.map(String))];
@@ -1135,7 +1154,7 @@
     if (drag.kind === "picker") {
       if (!drag.ghost) {
         drag.ghost = document.createElement("div"); drag.ghost.className = "dp-drag-ghost"; document.body.append(drag.ghost);
-        drag.ghost.textContent = drag.payload.kind === "resource" ? resourceName(drag.payload.id) : getItems([drag.payload.id])[0]?.title || t("Werk inplannen");
+        drag.ghost.textContent = drag.payload.kind === "crew" ? M().crews(appState()).find(team=>team.id===drag.payload.id)?.name || t("Ploeg") : drag.payload.kind === "resource" ? resourceName(drag.payload.id) : getItems([drag.payload.id])[0]?.title || t("Werk inplannen");
       }
       drag.ghost.style.transform = `translate(${event.clientX + 16}px,${event.clientY + 16}px)`;
     }

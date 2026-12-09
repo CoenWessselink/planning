@@ -171,6 +171,7 @@ export function assertDayPlanningShape(row) {
       if (requirement.critical !== undefined && typeof requirement.critical !== 'boolean') dayInvalid('Ongeldige vrijgavevoorwaarde.');
       if (requirement.quantity !== undefined && requirement.quantity !== null && !dayNumber(requirement.quantity)) dayInvalid('Hoeveelheid van een benodigdheid is ongeldig.');
       for (const key of ['unit', 'expectedAt', 'notes', 'url', 'reference']) if (requirement[key] !== undefined && !dayText(requirement[key], key === 'notes' ? 10000 : 1000)) dayInvalid('Benodigdheid bevat ongeldige tekst.');
+      if (requirement.type === 'weld-inspection' && requirement.url && requirement.url !== globalThis.CWS_DayPlanningModel.weldInspectionUrl(requirement.url)) dayInvalid('Vul de link naar de lasinspectie in WeldInspectPro in.');
       if (requirement.url && !/^https?:\/\//i.test(requirement.url)) dayInvalid('Gebruik een https- of http-link voor een document.');
       if (Object.keys(requirement).some(key => !['id', 'type', 'label', 'status', 'quantity', 'unit', 'expectedAt', 'notes', 'url', 'reference', 'critical'].includes(key))) dayInvalid('Benodigdheid bevat niet-ondersteunde velden.');
       seen.add(requirement.id);

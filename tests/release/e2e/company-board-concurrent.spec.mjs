@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
+test.use({ storageState: internalCompanyStorage });
 
 const action = (dialog, name) => dialog.locator(`[data-act="${name}"]`);
 const firstCell = dialog => dialog.locator('.pb-grid-scroll [data-r="0"][data-c="0"]');
@@ -19,7 +21,7 @@ async function editFirstCell(dialog, value) {
   await cell.locator('textarea').press('Enter');
 }
 
-test('een tweede browser leest het vrije bord en behoudt een lopende celbewerking bij een gelijktijdige wijziging', async ({ browser, page, baseURL, request }, testInfo) => {
+test('een tweede browser leest het vrije bord en behoudt een lopende celbewerking bij een gelijktijdige wijziging', async ({ browser, page, baseURL, request, storageState }, testInfo) => {
   const api = await request.get('/api/planboards');
   test.skip(api.status() === 404, 'Requires the integrated 91001 planboards endpoint.');
   expect(api.ok()).toBe(true);
@@ -36,7 +38,7 @@ test('een tweede browser leest het vrije bord en behoudt een lopende celbewerkin
   const id = await planner.locator('[data-board]').inputValue();
 
   const context = await browser.newContext({
-    baseURL, extraHTTPHeaders: { 'X-CWS-Local-User-Email': 'local-admin@cws.test' }
+    baseURL, storageState, extraHTTPHeaders: { 'X-CWS-Local-User-Email': 'local-admin@cws.test' }
   });
   let releaseRefresh;
   try {

@@ -209,3 +209,49 @@ test('certificate release checks every assigned employee against the job date an
   job.requirements[0].critical=true;st.resources.byId.Piet.planningCertificates[0].validUntil='2027-01-01';
   assert.equal(errors().length,0);
 });
+
+test('WeldInspectPro references require the native project and weld inspection route',()=>{
+  const base='https://app.weldinspectpro.com';
+  const route='/projecten/10101010-0000-4000-8000-000000000001/lassen/12121212-0000-4000-8000-000000000001/inspectie';
+  assert.equal(M.weldInspectionUrl(base+route+'/?lang=en#details'),base+route);
+  for(const candidate of [base,base+route.replace('lassen','werk'),base+route.replace('12121212','123'),base+route+'/bewerken','https://other.example'+route,'https://u@app.weldinspectpro.com'+route]){
+    assert.equal(M.weldInspectionUrl(candidate),'');
+  }
+  const state=fixture(),job=state.planningAssignments[2];
+  const validate=(url,status)=>M.validate(state,[{...job,releaseStatus:'released',requirements:[{id:'W12',type:'weld-inspection',label:'Las 12',critical:true,url,status}]}]);
+  assert.ok(validate('','ready').errors.some(e=>e.code==='WELD_INSPECTION_LINK'));
+  assert.ok(validate(base+route,'pending').errors.some(e=>e.code==='REQUIREMENT_PENDING'));
+  assert.equal(validate(base+route,'ready').ok,true);
+});
+
+test('night shift preserves source demand, charges consumables once and rejects the whole shift on second-day absence', () => {
+  const st=fixture();
+  const item=M.materialize(st,st.planningAssignments[0]);
+  Object.assign(item,{startTime:'22:00',endTime:'06:00',hours:15,remainingHours:7.5,employeeIds:['Jan'],
+    requiredPeople:1,sourceAssignmentId:'source-night',resourceBookings:[{resourceId:'Paint',quantity:1}]});
+  Object.assign(st.resources.byId.Jan,{ma:2,di:6,workIntervals:{ma:[{start:'22:00',end:'24:00'}],di:[{start:'00:00',end:'06:00'}]},
+    breaks:[{start:'03:00',end:'03:30'}],absences:[{date:'2026-12-08',startTime:'05:00',endTime:'06:00'}]});
+  st.resources.byId.Paint={id:'Paint',name:'Verf',type:'consumable',planningMode:'consumable',quantity:10};
+  const rows=M.splitNightShift(st,item);
+  assert.deepEqual(rows.map(row=>[row.date,row.hours,row.remainingHours]),[['2026-12-07',4,2],['2026-12-08',11,5.5]]);
+  assert.equal(rows[1].sourceAssignmentId,undefined);
+  assert.equal(rows[0].sourceAssignmentId,'source-night');
+  assert.deepEqual(rows[1].resourceBookings,[]);
+  const before=JSON.stringify(st.planningAssignments);
+  const result=M.applyToDraft(st,rows);
+  assert.ok(result.errors.some(error=>error.code==='RESOURCE_BLOCKED'&&error.itemId===rows[1].id));
+  assert.equal(JSON.stringify(st.planningAssignments),before);
+  assert.throws(()=>M.splitNightShift(st,{...item,actualHours:2}));
+});
+
+test('splitting a night shift again leaves independently booked hours and resources intact', () => {
+  const st=fixture();
+  const original=M.normalize({...st.planningAssignments[0],startTime:'22:00',endTime:'06:00',actualHours:null});
+  const [first,second]=M.splitNightShift(st,original);
+  second.actualHours=4.5;
+  second.resourceBookings=[{resourceId:'LB2',quantity:1}];
+  st.planningAssignments=[first,second];
+  const snapshot=structuredClone(st.planningAssignments);
+  assert.throws(()=>M.splitNightShift(st,{...first,endTime:'07:00'}),/boeking na middernacht/);
+  assert.deepEqual(st.planningAssignments,snapshot);
+});

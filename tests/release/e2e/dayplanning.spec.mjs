@@ -540,3 +540,172 @@ test('91002 classic and calendar use the same assignments, project IDs and hours
   await expect(f.locator('.dp-table [data-assignment-id]')).toHaveCount(5);
   await expectTotals(f,{});
 });
+
+test('lasinspectie uit een werkpakket blijft na opslaan uitsluitend bij het gekozen project',async({page,context,request,baseURL},info)=>{
+  await page.setViewportSize({width:1600,height:1000});
+  const company=await fixture(request,baseURL),board=await openBoard(page,context,baseURL,company);
+  const editor=await editWork(board,'N03');
+  await editor.getByRole('button',{name:'+ Benodigdheid',exact:true}).click();
+  const row=editor.locator('[data-requirement-index]').last();
+  await row.locator('[name="r-label"]').fill('Las 12 – vrijgave');
+  await row.locator('[name="r-type"]').selectOption('weld-inspection');
+  const url='https://app.weldinspectpro.com/projecten/10000000-0000-4000-8000-000000000001/lassen/20000000-0000-4000-8000-000000000012/inspectie';
+  await row.getByLabel('Link naar lasinspectie').fill(url+'?list=archief');
+  await expect(row.getByRole('link')).toHaveAttribute('href',url);
+  await editor.locator('[name="releaseStatus"]').selectOption('released');
+  await editor.getByTestId('dp-save').click();
+  await expect(editor.getByTestId('dp-dialog-errors')).toContainText('nog niet bevestigd');
+  await row.locator('[name="r-status"]').selectOption('ready');
+  await saveDialog(editor);
+  const saved=await serverState(request,baseURL,company);
+  expect(saved.state.planningAssignments.find(a=>a.id==='N03').requirements[0]).toMatchObject({url,status:'ready'});
+  await page.goto('/index.html?app=projecten');
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');
+  const project=page.frameLocator('#appFrame');
+  const inspections=async(id)=>{
+    await project.locator('[data-cws-row-key="'+id+'"] [data-key="nr"] button').click();
+    await project.locator('#npDestinations').getByRole('button',{name:'Inspecties',exact:true}).click();
+    return project.locator('.cws-modal');
+  };
+  let modal=await inspections('P-26041');
+  await expect(modal).toContainText('Maatcontrole · Las 12 – vrijgave · Handmatig bevestigd');
+  await expect(modal.getByRole('link',{name:'Open in WeldInspectPro'})).toHaveAttribute('href',url);
+  await capture(page,info,'project-lasinspectie');
+  await modal.getByRole('button',{name:'Sluiten',exact:true}).last().click();
+  modal=await inspections('P-26042');
+  await expect(modal.getByRole('link')).toHaveCount(0);
+  await expect(modal).not.toContainText('Las 12');
+});
+
+test('vaste montageploeg boekt een nachtdienst op twee kalenderdagen en bewaart de werkelijke uren', async ({page,context,request,baseURL}, info) => {
+  await page.setViewportSize({width:1680,height:1100});
+  const seed = dayPlanningB0();
+  const members = ['MONTEUR-A','MONTEUR-B'];
+  for (const id of members) {
+    const person = {id, name:id, dept:'PR', type:'employee', active:true, ma:2,di:6,
+      workIntervals:{ma:[{start:'22:00',end:'24:00'}],di:[{start:'00:00',end:'06:00'}]}};
+    seed.settings.tables.employees.push(person);
+    seed.resources.byId[id] = person;
+    seed.resources.order.push(id);
+  }
+  const company = await fixture(request,baseURL,seed);
+  let frame = await openBoard(page,context,baseURL,company);
+  await page.goto('/index.html?app=instellingen');
+  frame = page.frameLocator('#appFrame');
+  await frame.locator('[data-settings-view="tables"]').click();
+  await frame.locator('[data-setting-id="teams"]').click();
+  await frame.locator('#dsAdd').click();
+  const teamRow = frame.locator('#dsRows tr').first();
+  const name = teamRow.locator('td').first();
+  await name.fill('Montage nacht'); await name.press('Tab');
+  await teamRow.getByRole('listbox').selectOption(members);
+  const storedState = async () => (await serverState(request,baseURL,company)).state;
+  await expect.poll(async()=>Object.values((await storedState()).settings.datasets?.teams?.byId || {}).find(t=>t.name==='Montage nacht')?.employeeIds).toEqual(members);
+
+  frame = await openBoard(page,context,baseURL,company);
+  await frame.locator('.dp-toolbar [data-action="add-assignment"]').click();
+  const dialog = frame.getByTestId('dp-assignment-dialog');
+  await dialog.locator('[name=projectId]').selectOption('P-26041');
+  await dialog.locator('[name=title]').fill('Spanten plaatsen');
+  await dialog.locator('[name=startTime]').fill('22:00');
+  await dialog.locator('[name=endTime]').fill('06:00');
+  await dialog.locator('[name=overnight]').check();
+  await dialog.locator('[name=requiredPeople]').fill('2');
+  await dialog.locator('[data-action=calculate-hours]').click();
+  await expect(dialog.locator('[name=hours]')).toHaveValue('16');
+  await dialog.locator('[name=crew]').selectOption({label:'Montage nacht'});
+  await dialog.locator('[name=releaseStatus]').selectOption('released');
+  await saveDialog(dialog);
+  const rows = async () => (await storedState()).planningAssignments.filter(r=>r.title==='Spanten plaatsen').sort((a,b)=>a.date.localeCompare(b.date));
+  await expect.poll(rows).toHaveLength(2);
+  const [first,second] = await rows();
+  expect(first).toMatchObject({date:'2026-12-07',startTime:'22:00',endTime:'24:00',hours:4,employeeIds:members,releaseStatus:'released'});
+  expect(second).toMatchObject({carriedFromId:first.id,date:'2026-12-08',startTime:'00:00',endTime:'06:00',hours:12,employeeIds:members,releaseStatus:'released'});
+  await page.reload();
+  await expect(frame.getByTestId('dp-metric-required')).toHaveText('19');
+  await expect(frame.getByTestId('dp-metric-planned')).toHaveText('16');
+  const firstDialog = await editWork(frame,first.id);
+  await expect(firstDialog.locator('[name=endTime]')).toHaveValue('00:00');
+  await firstDialog.locator('[name=actualHours]').fill('3,5');
+  await firstDialog.locator('[name=releaseStatus]').selectOption('concept');
+  for (const id of members) await firstDialog.locator('[data-employee-id="'+id+'"]').uncheck();
+  await saveDialog(firstDialog);
+  await expect.poll(async()=>(await rows())[0].employeeIds).toEqual([]);
+  await frame.locator('[data-action="people-picker"]').click();
+  const crew = frame.locator('.dp-pickcard').filter({hasText:'Montage nacht'});
+  const target = frame.locator('.dp-block[data-assignment-id="'+first.id+'"]').last();
+  await crew.dragTo(target);
+  await expect.poll(async()=>(await rows())[0].employeeIds).toEqual(members);
+  await frame.locator('[data-action="close-panel"]').click();
+  const date = frame.locator('[data-dp=date]');
+  await date.fill(second.date); await date.press('Enter');
+  await expect(frame.getByTestId('dp-metric-planned')).toHaveText('12');
+  await expect(frame.getByTestId('dp-metric-required')).toHaveText('12');
+  await capture(page,info,'nachtploeg-na-middernacht');
+  const persisted=await storedState();
+  expect((await rows())[0]).toMatchObject({actualHours:3.5,endTime:'24:00'});
+  expect(persisted.projects.deptHours.map(r=>r.hours)).toEqual([12,4]);
+  expect(persisted.gantt.hoursByDay[first.date].PR).toBe(15);
+  expect(Object.values(persisted.gantt.hoursByDay).reduce((sum,day)=>sum+day.PR,0)).toBe(15);
+});
+
+test('zes sectorprojecten doorlopen sjabloonkeuze, genereren en herladen met dezelfde afhankelijkheden', async ({page,context,request,baseURL}) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({width:1680,height:1100});
+  page.on('dialog', d=>d.accept());
+  const company=await fixture(request,baseURL);
+  await openBoard(page,context,baseURL,company);
+  const routes = async app => {
+    await page.goto('/index.html?app='+app);
+    await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',app);
+    return page.frameLocator('#appFrame');
+  };
+  const scenarios = [
+    ['Bouw','Aanbouw'],['Staalbouw','Bedrijfshal'],['Staalbouw','Bordes'],
+    ['Installatietechniek','Ventilatie-installatie'],['Productie','Assemblage'],['Onderhoud','Preventief onderhoud']
+  ];
+  let frame=await routes('instellingen');
+  await frame.locator('[data-settings-view="tables"]').click();
+  await frame.locator('[data-setting-id="fasen"]').click();
+  await frame.locator('#tplCatalog').click();
+  for (const [sector,name] of scenarios) {
+    await frame.getByRole('combobox',{name:'Bedrijfstak'}).selectOption(sector);
+    const heading=frame.getByText(name+' · '+sector,{exact:true});
+    await heading.click();
+    const detail=heading.locator('..');
+    await expect(detail.locator('p')).toHaveCount(3);
+    await detail.getByRole('button',{name:'Activeren',exact:true}).click();
+    await expect(frame.locator('summary').filter({hasText:name+' · '+sector})).toBeVisible();
+  }
+  expect(await page.evaluate(()=>CWS.persistNow('sector-templates'))).toBe(true);
+  frame=await routes('projecten');
+  for(const [index,[,name]] of scenarios.entries()){
+    await frame.locator('#newProject').click();
+    await frame.locator('#npNr').fill('PROEF-'+index);
+    await frame.locator('#npName').fill(name+' praktijkproef');
+    await frame.locator('#npStart').fill('07-12-2026');
+    await frame.locator('#npTemplate').selectOption({label:name});
+    await frame.locator('#npSave').click();
+    await expect(frame.locator('#npBackdrop')).not.toBeVisible();
+  }
+  frame=await routes('gantt');
+  for(const [index] of scenarios.entries()){
+    await frame.locator('#projectSel').selectOption('PROEF-'+index);
+    const generate=frame.locator('#generateBtn');
+    if(!await generate.isVisible())await frame.locator('.r02-menu>summary').filter({hasText:'Taken & fasen'}).click();
+    await generate.click();
+    await expect(frame.locator('#tableRows tr[data-id]')).toHaveCount(8);
+    expect(await page.evaluate(()=>CWS.persistNow('sector-project'))).toBe(true);
+  }
+  await page.reload();
+  const saved=(await serverState(request,baseURL,company)).state;
+  for(const [index,[,name]] of scenarios.entries()){
+    const id='PROEF-'+index, project=saved.projects.byId[id], model=saved.ganttV2.byProject[id];
+    const template=saved.templates.taskSets.find(t=>t.id===project.templateId);
+    expect(template.name).toBe(name);
+    const tasks=model.rows.filter(row=>row.type!=='summary');
+    expect(tasks.map(t=>t.name)).toEqual(template.phases.flatMap(p=>p.tasks.map(t=>t.name)));
+    for(let i=1;i<tasks.length;i++)expect(tasks[i].predecessor).toBe(tasks[i-1].id+'FS');
+    expect(saved.planningAssignments.filter(a=>a.projectId===id)).toHaveLength(0);
+  }
+});
