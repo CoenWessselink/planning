@@ -271,6 +271,7 @@ const CWS_GlobalSearch = (() => {
       openedAt:new Date().toISOString(),
       expiresAt:new Date(Date.now() + 120000).toISOString(),
       source:"global-search",
+      ...(result.openRevisions?{openRevisions:true}:{}),
     };
     try{ sessionStorage.setItem("cws.globalSearchTarget", JSON.stringify(payload)); }catch(_){}
     try{
@@ -354,6 +355,6 @@ const CWS_GlobalSearch = (() => {
     frame?.addEventListener("load",bindFrame);bindFrame();
   }
 
-  return { bind, open, close, buildResults, searchDocuments };
+  return { bind, open, close, navigate, buildResults, searchDocuments };
 })();
 window.CWS_GlobalSearch=CWS_GlobalSearch;

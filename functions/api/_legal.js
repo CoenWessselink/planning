@@ -35,7 +35,7 @@ export function assertLegalConsent(bundle,body,billing) {
   if(!bundle)return;
   if(body.legalDigest!==bundle.sha256)throw httpError('De voorwaarden zijn gewijzigd of niet geladen. Open de betaalpagina opnieuw en controleer de documenten.',409,'LEGAL_PACKAGE_CHANGED');
   if(body.acceptBusiness!==true)throw httpError('Bevestig dat u zakelijk handelt en bevoegd bent dit bedrijf te vertegenwoordigen.',400,'BUSINESS_DECLARATION_REQUIRED');
-  if(billing.country==='NL'&&!/^\d{8}$/.test(billing.registrationId||''))throw httpError('Vul het KvK-nummer van acht cijfers in. Neem voor een zakelijke organisatie zonder KvK-nummer contact met ons op.',400,'BUSINESS_REGISTRATION_REQUIRED');
+  if(billing.country==='NL'&&billing.registrationId&&!/^\d{8}$/.test(billing.registrationId||''))throw httpError('Een opgegeven KvK-nummer moet acht cijfers hebben.',400,'BUSINESS_REGISTRATION_REQUIRED');
   if(body.acceptTerms!==true)throw httpError('Accepteer de algemene voorwaarden, verwerkersovereenkomst en exitbijlage.',400,'TERMS_ACCEPTANCE_REQUIRED');
 }
 export async function legalEvidence({bundle,orderId,attemptNo,companyId,companyName,identity,billing,plan,seller,recurring,acceptedAt}) {

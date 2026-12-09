@@ -1,0 +1,30 @@
+name: CWS backend foundation
+on:
+  pull_request:
+    paths:
+      - 'functions/api/**'
+      - 'migrations/**'
+      - 'tests/release/**'
+      - '.github/workflows/backend-foundation.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run tenant, billing, sharing and storage contracts on SQLite
+        run: >
+          node --test
+          tests/release/integration/api.test.mjs
+          tests/release/integration/billing-r05.test.mjs
+          tests/release/integration/legal-exit.test.mjs
+          tests/release/integration/multicompany.test.mjs
+          tests/release/integration/planning-share.test.mjs
+          tests/release/integration/project-invitations.test.mjs
+          tests/release/integration/state-storage.test.mjs
+          tests/release/integration/trial-preferences.test.mjs

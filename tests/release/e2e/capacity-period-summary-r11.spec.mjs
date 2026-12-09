@@ -47,7 +47,7 @@ test('weekly top rows show 640 capacity,777.57 needed and −137.57 while whole-
   await f.locator('#printBtn').click();const preview=f.frameLocator('#cwsPrintPreview');
   for(const [metric,value]of [['capacity',640],['needed',777.57],['difference',-137.57]])await expect(preview.locator(`.summary tr[data-capacity-metric="${metric}"][data-summary-department="PRODUCTIE"] [data-period-start="${START}"]`)).toHaveAttribute('data-value',String(value));
   await expect(f.locator('#cwsPrintStatus')).toContainText('Capaciteit 5.120 u · Benodigd 1.000 u · Verschil 4.120 u');await expect(preview.locator('.details')).toContainText('2.000');await closePrint(f);
-  await f.locator('#deptSel').selectOption('MO');await metrics(f,'320','12','308');await f.locator('#deptSel').selectOption('');await metrics(f,'5.440','1.012','4.428');await f.locator('#statusSel').selectOption('Alle');await metrics(f,'5.440','1.112','4.328');
+  await f.locator('#deptSel').selectOption('MO');await metrics(f,'320','12','308');await f.locator('#deptSel').selectOption('');await metrics(f,'5.440','1.012','4.428');await f.locator('#statusSel').selectOption('In te plannen');await metrics(f,'5.440','0','5.440');
   expect(await business(page)).toBe(before);await page.screenshot({path:testInfo.outputPath('capacity-period-summary-week.png')});
 });
 
@@ -83,4 +83,15 @@ test('direct daily edits recalculate period summary and sign colours while budge
   await f.locator('#plannedPill').click();await expect(f.locator('#modalTitle')).toHaveText('Daguren wijzigen');await expect(f.getByLabel('Uren Productiewerk op 2027-01-11',{exact:true})).toHaveCount(0);await f.locator('#modalCancel').click();
   await f.locator('#printBtn').click();await expect(f.locator('#cwsPrintStatus')).toContainText('Capaciteit 640 u · Benodigd 787,57 u · Verschil -147,57 u');await closePrint(f);
   expect(await page.evaluate(()=>CWS.persistNow('r11-period-summary'))).toBe(true);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await metrics(f,'640','787,57','-147,57');expect(await budget(page)).toBe(beforeBudget);await page.screenshot({path:testInfo.outputPath('capacity-period-summary-inline-saved.png')});
+});
+
+test('wat-als vergelijkt een halve bezetting met de officiële uren zonder te boeken',async({page,request,baseURL})=>{
+  await seed(request,baseURL);const f=await open(page),before=await business(page);
+  await f.locator('#capacityScenario').click();
+  const totals=f.locator('[data-scenario-total] td');
+  await expect(totals.nth(1)).toHaveAttribute('data-value','1000');
+  await f.locator('#scenarioSupply').fill('50');
+  await expect(totals.first()).toHaveAttribute('data-value','2560');
+  await expect(totals.last()).toHaveAttribute('data-value','1560');
+  await f.locator('#modalOk').click();await metrics(f,'5.120','1.000','4.120');expect(await business(page)).toBe(before);
 });

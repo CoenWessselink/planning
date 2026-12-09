@@ -95,12 +95,10 @@ export function validateProjectGrant(state,body,user,projectId) {
     externalCompany:cleanString(body.externalCompany||'',{max:140,field:'Bedrijf'})};
 }
 export async function seatAvailability(db,companyId,limit) {
-  const active=await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(companyId).first();
-  const now=new Date().toISOString();
-  const pending=await db.prepare(`SELECT COUNT(DISTINCT lower(i.email)) AS n FROM cws_invitations i WHERE i.company_id=? AND i.status='pending' AND i.expires_at>?
-    AND (i.access_expires_at IS NULL OR i.access_expires_at>?)
-    AND NOT EXISTS(SELECT 1 FROM cws_memberships m WHERE m.company_id=i.company_id AND lower(m.email)=lower(i.email) AND m.active=1)`).bind(companyId,now,now).first();
-  const maximum=limit===null||limit===undefined?null:Number(limit),used=Number(active?.n||0),reserved=Number(pending?.n||0);
+  const counts=await db.prepare(`SELECT
+    (SELECT COUNT(*) FROM cws_memberships WHERE company_id=? AND active=1 AND access_scope='company') AS active,
+    (SELECT COUNT(*) FROM cws_reserved_company_seats WHERE company_id=?) AS total`).bind(companyId,companyId).first();
+  const maximum=limit===null||limit===undefined?null:Number(limit),used=Number(counts.active),reserved=Number(counts.total)-used;
   return {limit:maximum,active:used,pending:reserved,available:maximum===null?null:Math.max(0,maximum-used-reserved)};
 }
 export function invitationView(row) {

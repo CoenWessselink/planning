@@ -99,14 +99,14 @@ test('phone list shows chosen columns and keeps filtered work separate from empl
   const frame = await openBoard(page,baseURL,company);
   const cards = frame.locator('.dp-mobile-list'), table = frame.locator('.dp-main .dp-table');
   await expect(cards).toBeVisible();
-  await frame.getByRole('button',{name:'Lijst',exact:true}).click();
+  await frame.locator('[data-dp=layout]').selectOption('table');
   await expect(table).toBeVisible();
   await expect(cards).toBeHidden();
   await expect(table.locator('tbody tr')).toHaveCount(5);
   const scroll = frame.locator('.dp-table-scroll');
   expect(await scroll.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
   expect(await frame.locator('body').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await frame.getByRole('button',{name:'Planbord',exact:true}).click();
+  await frame.locator('[data-dp=layout]').selectOption('board');
   await expect(cards).toBeVisible();
   await frame.getByRole('button',{name:'Kolommen',exact:true}).click();
   const columns = frame.getByTestId('dp-columns-dialog');
@@ -114,7 +114,7 @@ test('phone list shows chosen columns and keeps filtered work separate from empl
   await columns.getByRole('button',{name:'Toepassen',exact:true}).click();
   await expect(table).toBeVisible();
   await expect(table.locator('th[data-column="time"]')).toHaveCount(0);
-  await frame.getByRole('button',{name:'Planbord',exact:true}).click();
+  await frame.locator('[data-dp=layout]').selectOption('board');
   await frame.locator('[data-lens="people"]').click();
   await frame.locator('[data-action="filters"]').click();
   await frame.locator('[data-dp="projectId"]').selectOption('P-26042');

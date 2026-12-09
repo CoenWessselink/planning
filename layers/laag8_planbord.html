@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2"/><link rel="stylesheet" href="../css/r02.css?v=20261203-language-complete2">
 <link rel="stylesheet" href="../css/workflows-r02.css?v=20261203-language-complete2">
 <script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
+<link rel="stylesheet" href="../css/planboard-grid.css"><script defer src="../js/core/planboard-grid.js"></script>
 </head>
 <body style="background:transparent" class="r02-workflow">
 <div class="panel">
@@ -18,6 +19,7 @@
         <option value="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Planbord week&quot;}">Planbord week</option>
         <option value="overview" data-cws-i18n-node="{&quot;0&quot;:&quot;Planbord overzicht&quot;}">Planbord overzicht</option>
       </select>
+      <button class="btn" onclick="CWSBoardGrid.open()">Bedrijfsplanborden</button>
       <button class="btn" id="addRowBtn" style="display:none;" data-cws-i18n-node="{&quot;0&quot;:&quot;+ Rij&quot;}">+ Rij</button>
       <button class="btn" id="addColBtn" style="display:none;" data-cws-i18n-node="{&quot;0&quot;:&quot;+ Kolom&quot;}">+ Kolom</button>
     </div>

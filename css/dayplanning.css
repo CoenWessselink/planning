@@ -201,3 +201,16 @@ body.r02-workflow{overflow-x:hidden}
   .dp-footer{font-size:10px;gap:5px}.dp-context-menu{max-width:calc(100vw - 16px)}.dp-context-menu button{padding:13px;font-size:13px}.dp-drag-preview{font-size:11px;bottom:8px}
 }
 @media print{.dp-header,.dp-groupbar,.dp-selectionbar,.dp-palette,.dp-block-actions,.dp-resize,.dp-footer,.dp-drag-preview{display:none!important}.dp-board{padding:0;background:#fff}.dp-desktop-content{display:block!important}.dp-mobile-list{display:none!important}.dp-scroll{max-height:none;overflow:visible;border:0}.dp-workspace.has-palette{display:block}.dp-table th{position:static}.dp-table td,.dp-table th{font-size:9px;padding:5px}}
+
+.dp-dated-content{min-width:0}
+.dp-dated{max-height:58vh;overflow:auto;background:white}
+.dp-dated-day{min-width:0;border:1px solid var(--dp-border);padding:.5rem}
+.dp-dated-day header{margin-bottom:.4rem;color:var(--dp-muted)}
+.dp-calendar{display:grid;grid-template-columns:repeat(var(--day-count),minmax(7rem,1fr));align-content:start}
+.dp-calendar .dp-dated-day{grid-column:var(--weekday);min-height:6rem}
+.dp-calendar article{padding:.3rem;background:#edf4ff;border-left:3px solid var(--dp-blue);margin:.2rem 0}
+.dp-calendar small{display:block}
+.dp-dated .is-selected{outline:2px solid var(--dp-blue);outline-offset:-2px}
+
+/* Transient status text must never intercept a drag on the board below it. */
+#toast.toast{pointer-events:none}

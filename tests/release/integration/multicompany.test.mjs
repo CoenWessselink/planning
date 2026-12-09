@@ -406,3 +406,67 @@ test('additive company migration preserves existing chunked planning and legacy 
   const payload=await jsonBody(response);assert.equal(payload.tenantId,'internal');assert.equal(payload.version,2);assert.equal(JSON.parse(payload.stateJson).settings.datasets.historical.length,960000);
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id='internal'").first()).n,2);
 });
+
+test('revision numbers, original recipients and snapshots survive concurrent writes and retries', async t=>{
+  const db=await fixture(t);
+  const revision={id:'round-one',snapshot:{rows:[{id:'one'}]},originalRecipients:['Person@example.test'],presentation:{zoom:'week'}};
+  const save=r=>revisionSave.onRequestPost(ctx(db,'/api/revision-save',{method:'POST',body:{projectId:'same',revision:r}}));
+  const results=await Promise.all([save(revision),save(revision),save({...revision,id:'round-two'})]);
+  const records=await Promise.all(results.map(jsonBody));
+  assert.deepEqual(records.map(x=>x.sequence).sort(),[1,1,2]);
+  assert.equal(records.filter(x=>x.replayed).length,1);
+  assert.equal((await save({...revision,snapshot:{rows:[]}})).status,409);
+  assert.equal((await save({...revision,originalRecipients:[]})).status,409);
+  assert.equal((await revisionDelete.onRequestDelete(ctx(db,'/api/revision-delete?projectId=same&revisionId=round-one',{method:'DELETE'}))).status,409);
+  const saved=await jsonBody(await revisionsApi.onRequestGet(ctx(db,'/api/revisions?projectId=same')));
+  assert.deepEqual(saved.revisions[1].originalRecipients,['person@example.test']);
+  assert.deepEqual(saved.revisions[1].presentation,{zoom:'week'});
+  assert.deepEqual(saved.revisions[1].snapshot.rows,[{id:'one'}]);
+  assert.throws(()=>db.sqlite.exec("UPDATE app_revisions SET note='changed'"),/REVISION_IMMUTABLE/);
+  assert.equal(db.sqlite.prepare("SELECT count(*) n FROM audit_log WHERE action='revision_saved'").get().n,2);
+});
+
+test('planboard versions, undo, redo, locks and free text preserve canonical planning',async t=>{
+  const db=await fixture(t),boards=await import('../../../functions/api/planboards.js');
+  const doc={view:'vertical-week',columns:[{id:'slot',name:''}],rows:[{id:'row',cells:{slot:'Bus 7, acht uur'}}]};
+  const write=(action,version,fields={})=>boards.onRequestPost(ctx(db,'/api/planboards',{method:'POST',
+    body:{action,version,boardId:'assembly',requestId:crypto.randomUUID(),...fields}}));
+  const read=(query='',options={})=>boards.onRequestGet(ctx(db,'/api/planboards?id=assembly'+query,options));
+  const first=await write('create',0,{name:'Montage',document:doc});assert.equal(first.status,200,JSON.stringify(await first.clone().json()));
+  assert.equal((await read('',{companyId:B,email:OWNER_B})).status,404);
+  const updated={...doc,view:'calendar'};
+  const race=await Promise.all([write('save',1,{name:'Montage',document:updated}),write('save',1,{name:'Montage',document:updated})]);
+  assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await jsonBody(await write('undo',2))).board.document.view,'vertical-week');
+  assert.equal((await jsonBody(await write('redo',3))).board.document.view,'calendar');
+  assert.equal((await jsonBody(await write('lock',4))).board.locked,true);
+  assert.equal((await write('save',5,{name:'Montage',document:doc})).status,423);
+  assert.equal((await jsonBody(await write('unlock',5))).board.locked,false);
+  const invalid=await write('save',6,{name:'Montage',document:{...doc,rows:[{...doc.rows[0],assignmentId:'missing'}]}});
+  assert.equal(invalid.status,409);
+  assert.equal((await jsonBody(await read('&history=1'))).history.length,6);
+  assert.deepEqual((await jsonBody(await read('&version=1'))).board.document,doc);
+  assert.deepEqual(JSON.parse(db.sqlite.prepare("SELECT state_json FROM app_state WHERE tenant_id=?").get(A).state_json).planningAssignments||[],[]);
+});
+
+test('only platform operators can link native product tenants; every change preserves the previous mapping',async t=>{
+  const {onRequestGet,onRequestPost}=await import('../../../functions/api/platform-customers.js');
+  const db=await fixture(t),env={CWS_PLATFORM_ADMIN_EMAILS:OWNER_A};
+  const base={id:'steel',version:0,name:'Steel',products:{planning:A,material:'m1',weld:null},reason:'Accountcontrole'};
+  const write=(body,email=OWNER_A)=>onRequestPost(ctx(db,'/api/platform-customers',{env,email,method:'POST',body}));
+  const read=(query='',email=OWNER_A)=>onRequestGet(ctx(db,'/api/platform-customers'+query,{env,email}));
+  assert.equal((await write(base,OWNER_B)).status,403);
+  assert.equal((await write({...base,products:{...base.products,planning:'unknown'}})).status,409);
+  assert.equal((await write(base)).status,201);
+  const updated={...base,version:1,products:{...base.products,weld:'w1'}};
+  assert.equal((await write(updated)).status,200);
+  assert.equal((await write(updated)).status,409);
+  assert.equal((await write({...base,id:'second',products:{...base.products,planning:B}})).status,409);
+  assert.equal((await read('?id=steel',OWNER_B)).status,403);
+  const detail=await (await read('?id=steel')).json();
+  assert.deepEqual(detail.history.map(h=>h.products.weld),['w1',null]);
+  assert.equal(detail.history[0].updatedBy,OWNER_A);
+  assert.equal((await (await read('?q=Steel')).json()).customers.length,1);
+  assert.equal((await (await read('?q=missing')).json()).customers.length,0);
+  assert.throws(()=>db.sqlite.exec("DELETE FROM cws_platform_customer_history"),/IMMUTABLE/);
+});

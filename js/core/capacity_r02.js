@@ -10,7 +10,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
   const st=()=>CWS.getState();
   const PERIOD_CHOICES={day:[2,4,8,16,26],week:[6,8,12,26],month:[2,4,6,12],year:[12]};
-  const pref={mode:"week",anchor:M.iso(M.monday(today())),range:"preset",dayWeeks:2,weeks:8,months:6,status:"Alle",dept:"",open:{},departmentsOpen:{},showHeatmap:true,showProjects:true,showSummaries:true,compact:true,columnWidth:88,globalDepartmentAppliedAt:"",appliedSearchTarget:""};
+  const pref={mode:"week",anchor:M.iso(M.monday(today())),range:"preset",dayWeeks:2,weeks:8,months:6,status:"Ingepland",dept:"",open:{},departmentsOpen:{},showHeatmap:true,showProjects:true,showSummaries:true,compact:true,columnWidth:88,globalDepartmentAppliedAt:"",appliedSearchTarget:""};
   const selected=new Set();let lastSelected=null,model=null,rows=[],queued=false,modalAction=null,modalKind=null,restoreFocus=null,editSession=null,demandEditSession=null,budgetEditSession=null,searchTargetKey="",modalGeneration=0,hourPointer=null,inlineEdit=null,periodDraft=null;
   const sum=arr=>M.round(arr.reduce((s,n)=>s+n,0));
   function deptLabel(d){return d===M.UNASSIGNED?"Zonder afdeling":CWS.departments?.label?.(d,st())||model?.allDepartments.find(item=>item.id===model.canonical(d))?.label||"Zonder afdeling";}
@@ -21,8 +21,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     for(const [key,mode,fallback]of [["dayWeeks","day",2],["weeks","week",8],["months","month",6]])pref[key]=PERIOD_CHOICES[mode].includes(Number(pref[key]))?Number(pref[key]):fallback;
     if(pref.range==="custom")try{M.periods({mode:pref.mode,start:pref.start,end:pref.end});}catch(_){pref.range="preset";}
     if(pref.range!=="custom"){pref.range="preset";delete pref.start;delete pref.end;}
-    if(pref.status==="Te plannen")pref.status="In te plannen";
-    if(!["Alle","In te plannen","Ingepland","Gereed"].includes(pref.status))pref.status="Alle";
+    pref.status = pref.capacityView === "forecast" ? "In te plannen" : "Ingepland";
     if(!pref.open||typeof pref.open!=="object")pref.open={};
     if(!pref.departmentsOpen||typeof pref.departmentsOpen!=="object")pref.departmentsOpen={};
     pref.columnWidth=[64,88,112,144,176].includes(Number(pref.columnWidth))?Number(pref.columnWidth):88;
@@ -39,6 +38,13 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(target?.module!=="capaciteit")return;
     const expires=Date.parse(target.expiresAt||target.openedAt||"");if(!Number.isFinite(expires)||Date.now()>expires+(target.expiresAt?0:120000))return;
     const key=JSON.stringify(target);if(key===searchTargetKey)return;searchTargetKey=key;pref.appliedSearchTarget=key;
+    if(target.projectId && st().projects?.byId?.[target.projectId]){
+      const project=st().projects.byId[target.projectId];
+      pref.status=project.status==="In te plannen"?"In te plannen":"Ingepland";
+      pref.capacityView=pref.status==="Ingepland"?"official":"forecast";
+      pref.showProjects=true;pref.mobileView="matrix";pref.open[target.projectId]=true;
+      selected.clear();selected.add("project:"+target.projectId);
+    }
     const dept=target.dept||st().resources?.byId?.[target.resourceId]?.dept;if(dept)pref.dept=String(dept);
     const targetDate=String(target.date||"").slice(0,10);
     if(M.validDate(targetDate)){
@@ -264,6 +270,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       const filter=$("#deptSel"),options=CWSL.html('<option value="">Alle afdelingen</option>')+model.allDepartments.map(d=>CWSL.html`<option value="${esc(d.id)}">${esc(deptLabel(d.id))}</option>`).join("");if(filter.innerHTML!==options)filter.innerHTML=options;filter.value=model.dept;pref.dept=model.dept;
       if(pref.dept&&!model.allDepartments.some(d=>d.id===pref.dept)){pref.dept="";model=M.build(st(),pref);filter.value="";}
       $("#statusSel").value=pref.status;
+      const picker = $("#capacityProjectSearch");
+      picker.setItems(model.projects.map(p=>({id:String(p.id),label:[p.nr||p.code,p.name||p.id].filter(Boolean).join(" · ")})),selected.size===1?[...selected][0].replace(/^project:/,""):"");
+      $(".capacity-titlebar h1").textContent=CWSL.t(pref.status==="Ingepland"?"Capaciteit":"Prognose");
       rows=buildRows();renderTable();renderMobile();sizeProjectColumn();wrap.scrollTop=position.top;wrap.scrollLeft=position.left;
       const totals=periodTotals();$("#availablePill").textContent=fmt(totals.available)+CWSL.t(" u");$("#plannedPill").textContent=fmt(totals.planned)+CWSL.t(" u");$("#remainingPill").textContent=fmt(totals.remaining)+CWSL.t(" u");$("#remainingPill").classList.toggle("negative",totals.remaining<0);$("#remainingPill").classList.toggle("zero",totals.remaining===0);$("#pctPill").textContent=percent(totals.planned,totals.available);$("#totalPill").textContent=CWSL.text`Capaciteit ${fmt(totals.available)} u · Benodigd ${fmt(totals.planned)} u in de gekozen periode`;
       $("#capacityKpiPeriod").textContent=datesLabel(model.start,model.end);
@@ -655,7 +664,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       outputId:"cwsCapacityPrintFrame",defaults:{range:"current",selectedDept:current.selectedDept,status:current.status,start:current.start,end:current.end,paper:"A3",orientation:"landscape",mode:pref.mode==="year"?"month":pref.mode,detail:"projects"},
       fields:[
         {key:"selectedDept",label:CWSL.t("Afdeling"),persist:false,options:[{value:"",label:CWSL.t("Alle afdelingen")},...departments]},
-        {key:"status",label:CWSL.t("Projectstatus"),persist:false,help:CWSL.t("Projectstatus filtert benodigde uren en projectregels. De beschikbare capaciteit volgt de gekozen afdeling en kalender."),options:[{value:"Alle",label:CWSL.t("Alle statussen")},...["In te plannen","Ingepland","Gereed"].map(value=>({value,label:CWSL.t(value)}))]},
+        {key:"status",label:CWSL.t("Projectstatus"),persist:false,help:CWSL.t("Projectstatus filtert benodigde uren en projectregels. De beschikbare capaciteit volgt de gekozen afdeling en kalender."),options:[{value:current.status,label:CWSL.t(current.status==="Ingepland"?"Ingepland":"Prognose")}]},
         {key:"range",label:CWSL.t("Periode"),persist:false,help:values=>values.range==="standard29"?CWSL.t("Vaste indeling in 29 weekkolommen, vanaf de maandag drie weken vóór de huidige week."):values.range==="custom"?CWSL.t("De begin- en einddatum tellen beide mee."):CWSL.t("Dezelfde datums als op het capaciteitsscherm bij het openen van deze afdruk."),options:[{value:"current",label:CWSL.t("Huidige periode")},{value:"custom",label:CWSL.t("Zelf kiezen")},{value:"standard29",label:CWSL.t("Standaardoverzicht · 29 weken")}]},
         {key:"start",type:"date",label:CWSL.t("Van"),persist:false,visibleWhen:values=>values.range==="custom"},
         {key:"end",type:"date",label:CWSL.t("Tot en met"),persist:false,visibleWhen:values=>values.range==="custom",min:values=>values.start||""},
@@ -664,7 +673,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         {key:"detail",label:CWSL.t("Inhoud"),options:[{value:"projects",label:CWSL.t("Samenvatting en projectregels")},{value:"summary",label:CWSL.t("Alleen samenvatting per afdeling")}]}
       ],
       render:async chosen=>{
-        const options={...current,...chosen,mode:chosen.range==="standard29"?"week":chosen.mode};
+        const options={...current,...chosen,status:current.status,mode:chosen.range==="standard29"?"week":chosen.mode};
         if(chosen.range==="current"){options.start=current.start;options.end=current.end;}
         const report=printer.buildPrintModel(options),logo=await printer.resolveLogoDataUrl(report),html=printer.renderHtml(report,logo);
         window.__CWS_CAPACITY_PRINT_LAST_HTML__=html;
@@ -672,9 +681,43 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       }
     }).catch(error=>toast(error.message));
   }
+  function capacityScenario(){
+    const snapshot=st(),official=M.build(snapshot,{...pref,status:"Ingepland"}),forecast=M.build(snapshot,{...pref,status:"In te plannen"});
+    const options=forecast.projects.map(project=>`<label><input type="checkbox" data-scenario-project="${esc(project.id)}"> ${esc([project.nr,project.name].filter(Boolean).join(" · "))}</label>`).join("");
+    openModal({title:CWSL.t("Wat-als-scenario"),kind:"capacity-scenario",ok:CWSL.t("Sluiten"),html:CWSL.html`
+      <p>${esc(datesLabel(official.start,official.end))} · ${esc(pref.dept?deptLabel(pref.dept):CWSL.t("Alle afdelingen"))}</p>
+      <label>Beschikbare capaciteit (%) <input id="scenarioSupply" type="number" step="1" min="0" max="500" value="100"></label>
+      <fieldset><legend>Verwachte projecten meenemen</legend>${options||CWSL.t("Geen verwachte projecten in deze selectie.")}</fieldset>
+      <div id="scenarioResults" aria-live="polite"></div>`});
+    const area=$("#modalBody");
+    function compare(){
+      const percent=$("#scenarioSupply").valueAsNumber,output=$("#scenarioResults");
+      if(!Number.isFinite(percent)||percent<0||percent>500){output.textContent=CWSL.t("Kies een percentage van 0 tot 500.");return;}
+      const projects=$$("[data-scenario-project]:checked",area).map(box=>forecast.demand(box.dataset.scenarioProject));
+      const rows=official.columns.map((column,i)=>{
+        const available=M.round(official.totalSupply[i]*percent/100),expected=M.round(projects.reduce((total,row)=>total+(row[i]||0),0));
+        return {label:column.label,available,official:official.totalDemand[i]||0,expected,remaining:M.round(available-(official.totalDemand[i]||0)-expected)};
+      });
+      const totals={label:CWSL.t("Totaal")};for(const k of ["available","official","expected","remaining"])totals[k]=sum(rows.map(r=>r[k]));
+      output.innerHTML=CWSL.html`<table><thead><tr><th>Periode</th><th>Beschikbaar (u)</th><th>Ingepland (u)</th><th>Verwacht (u)</th><th>Resterend (u)</th></tr></thead><tbody>${[...rows,totals].map((r,i)=>`<tr ${i===rows.length?'data-scenario-total':''}><th>${esc(r.label)}</th>${["available","official","expected","remaining"].map(k=>`<td data-value="${r[k]}">${fmt(r[k])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    }
+    area.querySelector('#scenarioSupply').oninput=compare;area.querySelectorAll('[data-scenario-project]').forEach(box=>box.onchange=compare);compare();
+  }
   function bind(){
+    $("#capacityScenario").onclick=capacityScenario;
+    const picker = $("#capacityProjectSearch");
+    picker.setAttribute("placeholder",CWSL.t("Zoek project"));
+    picker.setAttribute("clear-label",CWSL.t("Wissen"));
+    picker.connectedCallback();
+    picker.addEventListener("cws-project",event=>{
+      const id=event.detail;
+      if(!model.projects.some(p=>String(p.id)===id))return;
+      choose(()=>{pref.showProjects=true;pref.mobileView="matrix";selected.clear();selected.add("project:"+id);});
+      const tr=$('#bodyRows tr[data-row-id="'+CSS.escape("project:"+id)+'"]');
+      tr?.scrollIntoView({block:"nearest"});
+    });
     $$("[data-cap-mobile-view]").forEach(button=>button.onclick=()=>{$("#capMobileMore").open=false;choose(()=>{pref.mode=button.dataset.capMobileView;});});
-    $("#capMobileDept").onchange=e=>choose(()=>{pref.dept=e.target.value;});$("#capMobileStatus").onchange=e=>choose(()=>{pref.status=e.target.value;});
+    $("#capMobileDept").onchange=e=>choose(()=>{pref.dept=e.target.value;});$("#capMobileStatus").onchange=e=>choose(()=>{pref.status=e.target.value==="In te plannen"?"In te plannen":"Ingepland";pref.capacityView=pref.status==="Ingepland"?"official":"forecast";selected.clear();lastSelected=null;});
     for(const id of ["periodPreset","capMobilePeriodPreset"])$("#"+id).onchange=e=>choosePeriod(e.target.value);
     for(const id of ["periodStart","periodEnd"])$("#"+id).oninput=()=>{
       periodDraft={start:$("#periodStart").value,end:$("#periodEnd").value,error:""};$("#periodError").hidden=true;
@@ -688,7 +731,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     $("#capMobileColumnWidth").onchange=e=>choose(()=>{pref.columnWidth=Number(e.target.value);});$("#capMobileEditHours").onclick=()=>{$("#capMobileMore").open=false;openDemandEditor();};
     $("#capMobileCsv").onclick=()=>exportRows();$("#capMobilePrint").onclick=()=>{$("#capMobileMore").open=false;showPrint();};
     $("#capMobileCards").onclick=e=>{const action=e.target.closest("[data-mobile-dept-menu],[data-mobile-why],[data-mobile-edit-available],[data-mobile-edit-planned]");if(!action)return;const dept=action.dataset.mobileDeptMenu||action.dataset.mobileWhy||action.dataset.mobileEditAvailable||action.dataset.mobileEditPlanned,row=mobileDepartmentRow(dept);if(action.dataset.mobileEditAvailable)return activateHours("available",row,null,e);if(action.dataset.mobileEditPlanned)return activateHours("planned",row,null,e);if(action.dataset.mobileWhy)return showWhy(row);const box=action.getBoundingClientRect();openContext(row,null,box.right-220,box.bottom+4);};
-    $("#deptSel").onchange=e=>choose(()=>{pref.dept=e.target.value;});$("#statusSel").onchange=e=>choose(()=>{pref.status=e.target.value;});
+    $("#deptSel").onchange=e=>choose(()=>{pref.dept=e.target.value;});$("#statusSel").onchange=e=>choose(()=>{pref.status=e.target.value==="In te plannen"?"In te plannen":"Ingepland";pref.capacityView=pref.status==="Ingepland"?"official":"forecast";selected.clear();lastSelected=null;});
     $$("[data-cap-view]").forEach(b=>b.onclick=()=>choose(()=>{pref.mode=b.dataset.capView;}));
     $("#prevBtn").onclick=()=>move(-1);$("#nextBtn").onclick=()=>move(1);$("#back26Btn").onclick=()=>move(-26);$("#forward26Btn").onclick=()=>move(26);$("#todayBtn").onclick=moveToToday;$("#afterTodayBtn").onclick=()=>choose(()=>{pref.anchor=today();pref.weeks=26;pref.mode="week";pref.range="preset";delete pref.start;delete pref.end;periodDraft=null;});
     $("#expandBtn").onclick=()=>choose(()=>{const open=!model.projects.every(p=>pref.open[p.id]);model.projects.forEach(p=>pref.open[p.id]=open);});

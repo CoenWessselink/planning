@@ -51,7 +51,7 @@ test("actuele rol en permissie begrenzen restore, delete en de savebridge",async
     const before=JSON.stringify(h.state),readRequests=h.requests.length;
     for(const action of ["restore","delete"])assert.equal((await h.window.CWS_RevisionBridge.runAction(action,"P","LOCAL",h.doc)).ok,false);
     assert.equal(h.window.CWS.gantt.saveProjectGantt("P",{rows:[],sched:{}}).ok,false);
-    assert.equal(JSON.stringify(h.state),before);assert.equal(h.counts.confirmCalls,0);assert.equal(h.requests.length,readRequests);assert.match(h.tbody.innerHTML,/data-r02-rev-action="restore" disabled/);
+    assert.equal(JSON.stringify(h.state),before);assert.equal(h.counts.confirmCalls,0);assert.equal(h.requests.length,readRequests);assert.doesNotMatch(h.tbody.innerHTML,/data-r02-rev-action="(?:restore|delete)"/);
   }
   const h=harness({role:"planner",permission:false});assert.equal(h.window.CWS_RevisionBridge.canWrite(),false);
 });
@@ -64,12 +64,12 @@ test("readonly revisie verhindert delete en normale saves maar expliciet herstel
   assert.equal(result.ok,true);assert.equal(h.activeRevision,null);assert.equal(h.state.ganttV2.byProject.P.rows[0].name,"REMOTE");assert.equal(h.state.ganttV2.byProject.P.revisions.length,2);
 });
 
-test("bewust verwijderen werkt in serverarchief en centrale planning zonder terugkeer uit cache",async()=>{
+test("bestaande revisies blijven bewaard bij een verwijderverzoek in de client",async()=>{
   const h=harness();await h.window.CWS_RevisionBridge.hydrate();
-  assert.equal((await h.window.CWS_RevisionBridge.runAction("delete","P","LOCAL",h.doc)).ok,true);
-  assert.equal(h.state.ganttV2.byProject.P.revisions.some(r=>r.id==="LOCAL"),false);
-  assert.equal(h.window.CWS.gantt.getProjectGantt("P").revisions.some(r=>r.id==="LOCAL"),false);
-  assert.equal(h.requests.filter(r=>r.method==="DELETE").length,1);assert.equal(h.requests.filter(r=>r.method==="POST").length,0);
+  assert.equal((await h.window.CWS_RevisionBridge.runAction("delete","P","LOCAL",h.doc)).ok,false);
+  assert.equal(h.state.ganttV2.byProject.P.revisions.some(r=>r.id==="LOCAL"),true);
+  assert.equal(h.window.CWS.gantt.getProjectGantt("P").revisions.some(r=>r.id==="LOCAL"),true);
+  assert.equal(h.requests.filter(r=>r.method==="DELETE").length,0);assert.equal(h.requests.filter(r=>r.method==="POST").length,0);
 });
 
 test("lokale testmodus doet geen GET, POST of DELETE en mengt geen serverrevisies",async()=>{
@@ -78,8 +78,8 @@ test("lokale testmodus doet geen GET, POST of DELETE en mengt geen serverrevisie
   const model=h.window.CWS.gantt.getProjectGantt("P");model.revisions.push(revision("TEST"));assert.equal(h.window.CWS.gantt.saveProjectGantt("P",model).ok,true);
   await h.window.CWS_SaveRevisionDirect("P",revision("DIRECT"));await h.window.CWS_DirectProjectGanttSave("P",model);
   assert.equal((await h.window.CWS_RevisionBridge.runAction("restore","P","TEST",h.doc)).ok,true);
-  assert.equal((await h.window.CWS_RevisionBridge.runAction("delete","P","TEST",h.doc)).ok,true);
-  assert.deepEqual(h.requests,[]);assert.equal(h.counts.persistCalls,0);assert.equal(h.state.ganttV2.byProject.P.revisions.some(r=>r.id==="TEST"),false);
+  assert.equal((await h.window.CWS_RevisionBridge.runAction("delete","P","TEST",h.doc)).ok,false);
+  assert.deepEqual(h.requests,[]);assert.equal(h.counts.persistCalls,0);assert.equal(h.state.ganttV2.byProject.P.revisions.some(r=>r.id==="TEST"),true);
 });
 
 test("late serverrespons wordt verworpen als ondertussen lokale testmodus actief werd",async()=>{

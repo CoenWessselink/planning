@@ -207,6 +207,7 @@
       <div style="border:1px solid var(--border); border-radius:14px; overflow:hidden; background:#fff;">
         <div class="listhead" data-cws-i18n-node="{&quot;0&quot;:&quot;Templates&quot;}">Templates</div>
         <div style="padding:10px 12px; border-bottom:1px solid var(--border); display:flex; gap:10px;">
+          <button class="btn" id="tplCatalog" type="button" data-cws-i18n="Bibliotheek">Bibliotheek</button>
           <button class="btn" id="tplNew" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuw template&quot;}">Nieuw template</button>
         </div>
         <div id="tplList"></div>
@@ -298,6 +299,7 @@ var CWS = window.CWS;</script>
 <script src="../js/core/dayplanning_locale.js?v=20261205-werkvoorraad"></script>
 <script src="../js/core/dayplanning_model.js?v=20261205-balkbediening"></script>
 <script src="../js/core/dayplanning_dialogs.js?v=20261205-werkvoorraad"></script>
+<script src="../js/core/sector-templates.js"></script>
 <script src="../js/core/template-order.js?v=20261203-language-complete2"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
   function openAppsMenuSafe(){
@@ -2004,6 +2006,45 @@ let editCtx = { mode:"new", sec:"", id:"" };
   const __tplBd = document.getElementById("tplBackdrop");
   if(__tplBd) __tplBd.addEventListener("click",(e)=>{ if(e.target===__tplBd) openTplModal(false); });
 
+  document.getElementById("tplCatalog").onclick=()=>{
+    const source=window.CWSSectorTemplates,content=document.createElement("div");
+    const search=document.createElement("input"),sector=document.createElement("select"),list=document.createElement("div");
+    search.type="search";search.className=sector.className="input";search.placeholder=CWSL.t("Zoeken");search.setAttribute("aria-label",search.placeholder);
+    sector.setAttribute("aria-label",CWSL.t("Bedrijfstak"));sector.add(new Option(CWSL.t("Alle bedrijfstakken"),""));
+    for(const name of new Set(source.entries.map(item=>item.sector)))sector.add(new Option(name,name));
+    content.append(search,sector,list);
+    function refresh(){
+      list.replaceChildren();const state=CWS.getState(),sets=state.templates?.taskSets||[],query=search.value.trim().toLocaleLowerCase();
+      for(const entry of source.entries){
+        if(sector.value&&entry.sector!==sector.value || ![entry.name,entry.sector,...entry.phases.flat()].join(" ").toLocaleLowerCase().includes(query))continue;
+        const installed=sets.find(x=>x.id===entry.id);
+        const detail=document.createElement("details"),heading=document.createElement("summary");
+        heading.textContent=entry.name+" · "+entry.sector;detail.append(heading);
+        for(const [name,...tasks] of entry.phases){const line=document.createElement("p");line.textContent=name+" · "+tasks.join(" → ");detail.append(line);}
+        if(CWS.hasPermission("admin_settings")){
+          for(const [mode,label] of [["toggle",installed&&!installed.inactive?"Deactiveren":"Activeren"],["copy","Kopiëren"]]){
+            const btn=document.createElement("button");btn.type="button";btn.className="btn";btn.textContent=CWSL.t(label);
+            btn.onclick=()=>{
+              const id=mode==="copy"?tplNewId("tpl"):entry.id;
+              const result=CWS.mutate("template_changed",{templateId:id},state=>{
+                state.templates ||= {};const current=state.templates.taskSets||=[];
+                const existing=current.find(t=>t.id===id);
+                if(existing){
+                  existing.inactive=!existing.inactive;
+                  if(existing.inactive && state.templates.activeTaskSetId===id)state.templates.activeTaskSetId=current.find(t=>!t.inactive)?.id||"";
+                }else{const next=source.instantiate(entry,id);if(mode==="copy")next.name+=" ("+CWSL.t("Kopie")+")";current.push(next);}
+              });
+              if(!result.ok){UI.toast(result.errors?.[0]||CWSL.t("Opslaan mislukt"));return;}
+              tplCtx.activeId=id;renderTplList();renderTplEditor();refresh();
+            };detail.append(btn);
+          }
+        }
+        list.append(detail);
+      }
+    }
+    search.oninput=sector.onchange=refresh;refresh();
+    UI.openModal({title:CWSL.t("Bibliotheek"),subtitle:CWSL.t("Standaardtemplates"),contentEl:content,actions:[{label:CWSL.t("Sluiten")}]});
+  };
   const __tplNew = document.getElementById("tplNew");
   if(__tplNew) __tplNew.onclick = ()=>{
     ensureTemplatesInState();

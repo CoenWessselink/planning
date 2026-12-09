@@ -74,8 +74,8 @@ test('ISO scales, search, columns and printed selection use the canonical work p
   await frame.locator('[data-scale="week"]').click();await expect(frame.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(16);await expect(frame.locator('.dp-axis-cell[data-slot-date="2026-12-28"]')).toContainText('W53');await expect(frame.locator('.dp-axis-cell[data-slot-date="2027-01-04"]')).toContainText('W01');
   await frame.locator('[data-scale="month"]').click();await expect(frame.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(12);await frame.locator('[data-scale="detail"]').click();await expect(frame.locator('[data-dp="date"]')).toHaveValue(DAYPLANNING_DATE);
   await frame.getByTestId('dp-search').fill('Nabewerken');await expect(frame.getByTestId('dp-metric-required')).toHaveText('2');const downloadWait=page.waitForEvent('download');await frame.locator('[data-action="export-csv"]').click();const download=await downloadWait,csv=await readFile(await download.path(),'utf8');expect(csv).toContain('Nabewerken B2');expect(csv).not.toContain('Lassen liggers');
-  await frame.getByTestId('dp-search').fill('');await frame.locator('[data-action="toggle-layout"]').click();await frame.locator('[data-column="activity"]').focus();await page.keyboard.press('Alt+ArrowLeft');expect(await frame.locator('th[data-column]').evaluateAll(nodes=>nodes.slice(0,2).map(n=>n.dataset.column))).toEqual(['activity','project']);
-  await frame.locator('[data-action="toggle-layout"]').click();await frame.locator('.dp-block[data-assignment-id="N03"]').last().click({position:{x:35,y:18}});await frame.locator('[data-action="print-selection"]').click();await expect(frame.locator('#cwsPrintConfirm')).toBeEnabled();const printed=frame.frameLocator('#cwsPrintPreview');await expect(printed.locator('body')).toContainText('Maatcontrole');await expect(printed.locator('body')).not.toContainText('Lassen liggers');await expect(printed.locator('img.print-logo')).toHaveAttribute('src','data:image/png;base64,'+logo.toString('base64'));expect(await printed.locator('img.print-logo').evaluate(img=>img.complete&&img.naturalWidth>100)).toBe(true);
+  await frame.getByTestId('dp-search').fill('');await frame.locator('[data-dp="layout"]').selectOption('table');await frame.locator('[data-column="activity"]').focus();await page.keyboard.press('Alt+ArrowLeft');expect(await frame.locator('th[data-column]').evaluateAll(nodes=>nodes.slice(0,2).map(n=>n.dataset.column))).toEqual(['activity','project']);
+  await frame.locator('[data-dp="layout"]').selectOption('board');await frame.locator('.dp-block[data-assignment-id="N03"]').last().click({position:{x:35,y:18}});await frame.locator('[data-action="print-selection"]').click();await expect(frame.locator('#cwsPrintConfirm')).toBeEnabled();const printed=frame.frameLocator('#cwsPrintPreview');await expect(printed.locator('body')).toContainText('Maatcontrole');await expect(printed.locator('body')).not.toContainText('Lassen liggers');await expect(printed.locator('img.print-logo')).toHaveAttribute('src','data:image/png;base64,'+logo.toString('base64'));expect(await printed.locator('img.print-logo').evaluate(img=>img.complete&&img.naturalWidth>100)).toBe(true);
 });
 
 test('mobile tap selection opens the same editable work and sharing explicitly creates a link without email',async({page,context,request,baseURL},info)=>{
@@ -391,7 +391,7 @@ test('each picker retains its own search and the table can split work from its r
   await expect(search).toHaveValue('');
   await tools.locator('[data-action="backlog"]').click();
   await expect(search).toHaveValue('Lassen');
-  await frame.locator('.dp-toolbar [data-action="toggle-layout"]').click();
+  await frame.locator('[data-dp="layout"]').selectOption('table');
   const row=frame.locator('tr[data-assignment-id="N02"]');
   await row.locator('[data-action="edit-assignment"]').click();
   const editor=frame.getByTestId('dp-assignment-dialog');
@@ -514,4 +514,29 @@ test('keyboard editing of the planning date keeps its year segment until the dat
   await next.click({delay:100});
   await expect.poll(currentDate).toBe('2031-12-08');
   await expect(next).toBeFocused();
+});
+
+test('91002 classic and calendar use the same assignments, project IDs and hours',async({page,context,baseURL,request},info)=>{
+  const company=await fixture(request,baseURL), f=await openBoard(page,context,baseURL,company);
+  const lists=f.locator('cws-resource-lists');
+  await expect(lists.getByRole('listbox')).toHaveCount(4);
+  expect(await lists.getByRole('listbox').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))).toEqual(['Mensen','Middelen','Machines','Projecten']);
+  await lists.getByRole('searchbox',{name:'Mensen · Zoeken'}).fill('Piet');
+  await expect(lists.getByRole('listbox',{name:'Mensen',exact:true}).getByRole('option')).toHaveCount(1);
+  await expect(lists.getByRole('listbox',{name:'Machines',exact:true}).getByRole('option').first()).toBeVisible();
+  const layout=f.locator('[data-dp="layout"]');
+  for(const name of ['classic','calendar']){
+    await layout.selectOption(name);
+    const day=f.locator('[data-board-day="2026-12-07"]');
+    await expect(day.locator('[data-assignment-id]')).toHaveCount(5);
+    await expect(day).toContainText('Maatcontrole');
+    await expect(f.locator('[data-board-day="2026-12-12"]')).toHaveCount(0);
+    await f.locator('[data-action="weekend"]').click();
+    await expect(f.locator('[data-board-day="2026-12-12"]')).toBeVisible();
+    await f.locator('[data-action="weekend"]').click();
+    await capture(page,info,'91002-'+name);
+  }
+  await layout.selectOption('table');
+  await expect(f.locator('.dp-table [data-assignment-id]')).toHaveCount(5);
+  await expectTotals(f,{});
 });

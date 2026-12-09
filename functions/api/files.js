@@ -75,6 +75,27 @@ function validatedType(name,bytes,requested){
 }
 function encode(bytes){let text='';for(const b of bytes)text+=String.fromCharCode(b);return btoa(text);}
 function decode(value){const str=atob(value),out=new Uint8Array(str.length);for(let i=0;i<str.length;i++)out[i]=str.charCodeAt(i);return out;}
+export async function storedFileResponse(context,db,file,{preview=false,verifyObject=false}={}){
+  const tenantId=file.company_id,id=file.id;
+    let body;
+    if(file.storage_provider==='r2'){
+      const storage=bucket(context.env);if(!storage)throw httpError('Bestandsopslag is tijdelijk niet beschikbaar.',503,'FILE_STORAGE_UNAVAILABLE');
+      const object=await storage.get(file.object_key);if(!object)throw httpError('Bestand niet beschikbaar.',404,'FILE_NOT_FOUND');if(verifyObject){
+        if(object.size!==Number(file.size_bytes))throw httpError('Bestandscontrole mislukt.',500,'FILE_INTEGRITY_ERROR');
+        const bytes=new Uint8Array(await object.arrayBuffer());
+        if(await digest(bytes)!==file.sha256)throw httpError('Bestandscontrole mislukt.',500,'FILE_INTEGRITY_ERROR');
+        body=bytes;
+      }else body=object.body;
+    }else{
+      const rows=await db.prepare('SELECT chunk_index,chunk_base64 FROM cws_file_chunks WHERE company_id=? AND file_id=? ORDER BY chunk_index').bind(tenantId,id).all();
+      const chunks=rows.results||[],bytes=new Uint8Array(Number(file.size_bytes));let offset=0;
+      try{for(let i=0;i<chunks.length;i++){if(Number(chunks[i].chunk_index)!==i)throw new Error('gap');const part=decode(chunks[i].chunk_base64);bytes.set(part,offset);offset+=part.length;}}
+      catch{throw httpError('Bestandscontrole mislukt.',500,'FILE_INTEGRITY_ERROR');}
+      if(offset!==bytes.length||await digest(bytes)!==file.sha256)throw httpError('Bestandscontrole mislukt.',500,'FILE_INTEGRITY_ERROR');body=bytes;
+    }
+    const disposition=preview&&/^image\/(png|jpeg|webp)$/.test(file.content_type)?'inline':'attachment';
+    return new Response(body,{status:200,headers:responseHeaders({'Content-Type':file.content_type,'Content-Length':String(file.size_bytes),'Content-Disposition':`${disposition}; filename*=UTF-8''${encodeURIComponent(file.name).replace(/'/g,'%27')}`,'Content-Security-Policy':"default-src 'none'; sandbox",'X-CWS-Company':tenantId})});
+}
 export async function onRequestGet(context){
   try{
     const url=new URL(context.request.url),exit=url.searchParams.get('exit')==='1';
@@ -95,19 +116,7 @@ export async function onRequestGet(context){
       return json({ok:true,companyId:tenantId,companyName:company.name,files:(rows.results||[]).map(row=>fileView(row,user)),total:Number(count.total),limit:filter.limit,offset:filter.offset,hasMore:filter.offset+(rows.results||[]).length<Number(count.total),canUpload:canWriteState(user),maxFileBytes:bucket(context.env)?R2_MAX:D1_MAX,quotaBytes:Number(company.file_quota_bytes),usedBytes:Number(usage.bytes)},200,{'X-CWS-Company':tenantId});
     }
     const file=await db.prepare('SELECT * FROM cws_files WHERE company_id=? AND id=?').bind(tenantId,id).first();if(!file||!visible(file,user))throw httpError('Bestand niet gevonden.',404,'FILE_NOT_FOUND');
-    let body;
-    if(file.storage_provider==='r2'){
-      const storage=bucket(context.env);if(!storage)throw httpError('Bestandsopslag is tijdelijk niet beschikbaar.',503,'FILE_STORAGE_UNAVAILABLE');
-      const object=await storage.get(file.object_key);if(!object)throw httpError('Bestand niet beschikbaar.',404,'FILE_NOT_FOUND');body=object.body;
-    }else{
-      const rows=await db.prepare('SELECT chunk_index,chunk_base64 FROM cws_file_chunks WHERE company_id=? AND file_id=? ORDER BY chunk_index').bind(tenantId,id).all();
-      const chunks=rows.results||[],bytes=new Uint8Array(Number(file.size_bytes));let offset=0;
-      try{for(let i=0;i<chunks.length;i++){if(Number(chunks[i].chunk_index)!==i)throw new Error('gap');const part=decode(chunks[i].chunk_base64);bytes.set(part,offset);offset+=part.length;}}
-      catch{throw httpError('Bestandscontrole mislukt.',500,'FILE_INTEGRITY_ERROR');}
-      if(offset!==bytes.length||await digest(bytes)!==file.sha256)throw httpError('Bestandscontrole mislukt.',500,'FILE_INTEGRITY_ERROR');body=bytes;
-    }
-    const disposition=url.searchParams.get('preview')==='1'&&/^image\/(png|jpeg|webp)$/.test(file.content_type)?'inline':'attachment';
-    return new Response(body,{status:200,headers:responseHeaders({'Content-Type':file.content_type,'Content-Length':String(file.size_bytes),'Content-Disposition':`${disposition}; filename*=UTF-8''${encodeURIComponent(file.name).replace(/'/g,'%27')}`,'Content-Security-Policy':"default-src 'none'; sandbox",'X-CWS-Company':tenantId})});
+    return await storedFileResponse(context,db,file,{preview:url.searchParams.get('preview')==='1'});
   }catch(e){return errorResponse(e);}
 }
 export async function onRequestPost(context){
@@ -145,7 +154,10 @@ export async function onRequestDelete(context){
     if(!Number(removed.meta?.changes??removed.changes))throw httpError('Dit document is intussen gewijzigd. Herlaad voordat je opnieuw verwijdert.',409,'FILE_VERSION_CONFLICT');
     if(file.storage_provider==='r2')try{await bucket(context.env).delete(file.object_key);}catch{console.error('CWS private object cleanup deferred',{fileId:id});}
     await writeAudit(db,identity.email,'file_deleted',{fileId:id,name:file.name},'file',id);return json({ok:true,deleted:true});
-  }catch(e){return errorResponse(e);}
+  }catch(e){
+    if(String(e?.message).includes('REVISION_PDF_IMMUTABLE'))return errorResponse(httpError('Deze PDF hoort bij een vastgelegde revisie.',409,'REVISION_PDF_IMMUTABLE'));
+    return errorResponse(e);
+  }
 }
 export async function onRequestPatch(context){
   try{
@@ -167,7 +179,10 @@ export async function onRequestPatch(context){
     if(!Number(result.meta?.changes??result.changes))throw httpError('Dit document is intussen gewijzigd. Herlaad voordat je opnieuw opslaat.',409,'FILE_VERSION_CONFLICT');
     await writeAudit(db,identity.email,'file_metadata_updated',{fileId:id,name:file.name,before:{projectId:file.project_id,revision:file.revision,category:file.category,audience:file.audience,readerEmails:parseJson(file.reader_emails_json,[])},after:meta},'file',id);
     return json({ok:true,file:fileView(await db.prepare('SELECT * FROM cws_files WHERE company_id=? AND id=?').bind(tenantId,id).first(),user)});
-  }catch(e){return errorResponse(e);}
+  }catch(e){
+    if(String(e?.message).includes('REVISION_PDF_IMMUTABLE'))return errorResponse(httpError('Deze PDF hoort bij een vastgelegde revisie.',409,'REVISION_PDF_IMMUTABLE'));
+    return errorResponse(e);
+  }
 }
 export function onRequestOptions(){return optionsResponse('GET,POST,PATCH,DELETE,OPTIONS');}
 export function onRequest(){return json({ok:false,error:'Method not allowed.'},405,{Allow:'GET,POST,PATCH,DELETE,OPTIONS'});}

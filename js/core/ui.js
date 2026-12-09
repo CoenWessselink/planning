@@ -321,7 +321,7 @@ const UI = (() => {
   // refresh after a filter/render, using stable record keys in data-cws-row-key.
   const tableSelections = new WeakMap();
   const attachTableSelection = ({ table, toolbarHost=null, getAllKeys=null, getRowLabel=null,
-    getExportRows=null, filename='selectie.csv', onEdit=null, editLabel='Rij bewerken', onDelete=null, deleteLabel='Alleen deze rij verwijderen…', onDeleteMany=null, outsideSelectionLabel=CWSL.t('buiten filter') } = {}) => {
+    getExportRows=null, filename='selectie.csv', onEdit=null, rowActions=null, editLabel='Rij bewerken', onDelete=null, deleteLabel='Alleen deze rij verwijderen…', onDeleteMany=null, outsideSelectionLabel=CWSL.t('buiten filter') } = {}) => {
     if (!table) return null;
     if (tableSelections.has(table)) return tableSelections.get(table);
     if (!document.querySelector('link[data-cws-table-interactions]')) {
@@ -443,6 +443,7 @@ const UI = (() => {
         button.addEventListener('click', () => { closeMenu(true); action(); }); menu.appendChild(button);
       };
       if (onEdit) add(editLabel, () => onEdit(key));
+      for(const entry of rowActions?.(key)||[]) add(entry.label,entry.action);
       add('Alleen deze rij selecteren', () => { selected.clear(); selected.add(key); anchor = key; update(); });
       add('Deze rij deselecteren', () => { selected.delete(key); update(); });
       add('Zichtbare rijen selecteren', selectVisible);

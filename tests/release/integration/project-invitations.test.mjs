@@ -116,15 +116,18 @@ test('project manager can invite only within their project and validity, without
   assert.equal((await invite(db,{email:'else@example.test'},{email:GUEST,companyId:'other-company'})).httpStatus,403);
 });
 
-test('seat reservations count distinct recipients across projects and block overbooking before mail',async t=>{
+test('project-only invitations and memberships are free; upgrading to company access requires a place',async t=>{
   const db=await fixture(t);await db.prepare('UPDATE cws_companies SET seat_limit=2 WHERE id=?').bind(COMPANY).run();
-  const one=await invite(db);assert.equal(one.httpStatus,201);
+  const first=await invite(db);assert.equal(first.httpStatus,201);
   assert.equal((await invite(db,{projectId:'P2'})).httpStatus,201);
-  assert.equal((await invite(db,{email:'third@example.test'})).code,'SEAT_LIMIT_REACHED');
-  const listing=await call(members.onRequestGet,db,'/api/project-members?projectId=P1');assert.deepEqual(listing.seats,{limit:2,active:1,pending:1,available:0});
-  const bypass=await call(users.onRequestPut,db,'/api/users',{method:'PUT',body:{email:'third@example.test',displayName:'Derde',role:'viewer'}});assert.equal(bypass.code,'SEAT_LIMIT_REACHED');
-  assert.equal((await accept(db,one)).httpStatus,200);
-  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(COMPANY).first()).n,2);
+  assert.equal((await accept(db,first)).httpStatus,200);
+  const companyInvite=await invite(db,{projectId:'',email:'full@example.test'});
+  assert.equal(companyInvite.httpStatus,201,JSON.stringify(companyInvite));
+  assert.equal((await invite(db,{email:'third@example.test'})).httpStatus,201);
+  const listing=await call(members.onRequestGet,db,'/api/project-members?projectId=P1');
+  assert.deepEqual(listing.seats,{limit:2,active:1,pending:1,available:0});
+  assert.equal((await invite(db,{projectId:'',email:GUEST})).code,'SEAT_LIMIT_REACHED');
+  assert.throws(()=>db.sqlite.prepare("UPDATE cws_memberships SET access_scope='company' WHERE company_id=? AND email=?").run(COMPANY,GUEST),/CWS_SEAT_LIMIT/);
 });
 
 test('changing or revoking project rights invalidates earlier pending upgrades and applies on next request',async t=>{
@@ -308,4 +311,87 @@ for(const lang of ['nl','en','de'])test('project invitation mail communicates ro
   assert.equal(result.httpStatus,201);assert.equal(result.deliveryStatus,'sent');assert.match(message.subject,/Gedeelde planning/);
   assert.ok(message.text.includes('Update own tasks'),message.text);
   assert.ok(message.html.includes('lang="en"'));
+});
+
+test('shared projects portal follows the authenticated recipient and current revocation',async t=>{
+  const {onRequestGet}=await import('../../../functions/api/shared-projects.js');
+  const db=await fixture(t); await grant(db,{projectRole:'viewer'});
+  const list=email=>call(onRequestGet,db,'/api/shared-projects',{email,companyId:''});
+  const result=await list(GUEST);
+  assert.equal(result.httpStatus,200);
+  assert.deepEqual(result.projects.map(p=>[p.companyId,p.projectId]),[[COMPANY,'P1']]);
+  assert.deepEqual((await list(OTHER)).projects,[]);
+  await db.prepare('UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?').bind(COMPANY,GUEST).run();
+  assert.deepEqual((await list(GUEST)).projects,[]);
+});
+
+test('resharing one frozen revision preserves original recipients, records each dispatch and verifies receipts',async t=>{
+  const db=await fixture(t),dispatch=await import('../../../functions/api/revision-deliveries.js');
+  const save=await call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+    body:{projectId:'P1',revision:{id:'r-1',originalRecipients:[OWNER],snapshot:{rows:[{id:'one'}]}}}});
+  assert.equal(save.httpStatus,200);
+  const post=(body,email=OWNER)=>call(dispatch.onRequestPost,db,'/api/revision-deliveries',{method:'POST',body,email});
+  const data={action:'share',projectId:'P1',revisionId:'r-1',recipient:GUEST,sendEmail:false,requestId:crypto.randomUUID()};
+  assert.equal((await post(data)).httpStatus,409);
+  await grant(db,{scopeKind:'project',projectRole:'viewer'});
+  const first=await post(data);
+  assert.equal(first.httpStatus,201,JSON.stringify(first));
+  assert.equal((await post(data)).delivery.id,first.delivery.id);
+  const another=await post({...data,requestId:crypto.randomUUID()});
+  assert.notEqual(another.delivery.id,first.delivery.id);
+  const read=email=>call(dispatch.onRequestGet,db,'/api/revision-deliveries?id='+first.delivery.id,{email});
+  assert.equal((await read(OTHER)).httpStatus,404);
+  assert.equal((await read(GUEST)).delivery.acknowledgedAt,null);
+  assert.deepEqual((await read(GUEST)).revision.snapshot.rows,[{id:'one'}]);
+  const receipt=await post({action:'acknowledge',id:first.delivery.id},GUEST);
+  assert.equal(receipt.httpStatus,200,JSON.stringify(receipt));assert.ok(receipt.acknowledgedAt);
+  assert.equal((await post({action:'acknowledge',id:first.delivery.id},GUEST)).acknowledgedAt,receipt.acknowledgedAt);
+  assert.equal((await post({action:'revoke',id:first.delivery.id})).httpStatus,200);
+  assert.equal((await read(GUEST)).httpStatus,404);
+  assert.equal((await db.prepare('SELECT count(*) n FROM app_revisions').first()).n,1);
+  assert.deepEqual(JSON.parse((await db.prepare('SELECT original_recipients_json FROM app_revisions').first()).original_recipients_json),[OWNER]);
+});
+
+test('revision PDF keeps original bytes and requires current recipient access',async t=>{
+  const db=await fixture(t);
+  const files=await import('../../../functions/api/files.js');
+  const dispatch=await import('../../../functions/api/revision-deliveries.js');
+  const pdf='%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF';
+  const file=await call(files.onRequestPost,db,'/api/files?name=plan.pdf&category=planning&projectId=P1',{method:'POST',headers:{'Content-Type':'application/pdf'},body:pdf});
+  assert.equal(file.httpStatus,201,JSON.stringify(file));
+  const pdfFileId=file.file.id;
+  const save=(projectId,id)=>call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',body:{projectId,revision:{id,pdfFileId,snapshot:{rows:[]}}}});
+  assert.equal((await save('P2','wrong-project')).httpStatus,409);
+  assert.equal((await save('P1','original')).httpStatus,200);
+  assert.equal((await save('P1','original')).replayed,true);
+  const removed=await call(files.onRequestDelete,db,'/api/files?id='+pdfFileId,{method:'DELETE'});
+  assert.equal(removed.httpStatus,409);
+  await assert.rejects(db.prepare('DELETE FROM cws_file_chunks WHERE file_id=?').bind(pdfFileId).run(),/REVISION_PDF_IMMUTABLE/);
+  await grant(db,{scopeKind:'project',projectRole:'viewer'});
+  const send=await call(dispatch.onRequestPost,db,'/api/revision-deliveries',{method:'POST',body:{action:'share',projectId:'P1',revisionId:'original',recipient:GUEST,sendEmail:false,requestId:crypto.randomUUID()}});
+  assert.equal(send.httpStatus,201,JSON.stringify(send));
+  const url='/api/revision-deliveries?id='+send.delivery.id+'&format=pdf';
+  const response=await dispatch.onRequestGet(ctx(db,url,{email:GUEST}));
+  assert.equal(response.status,200);assert.equal(response.headers.get('Content-Type'),'application/pdf');
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()),new TextEncoder().encode(pdf));
+  assert.equal((await dispatch.onRequestGet(ctx(db,url,{email:OTHER}))).status,404);
+  await db.prepare('UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?').bind(COMPANY,GUEST).run();
+  assert.equal((await dispatch.onRequestGet(ctx(db,url,{email:GUEST}))).status,404);
+});
+
+test('revision comparison follows the preceding project sequence and reports edits, moves and filters',async t=>{
+  const db=await fixture(t),{onRequestGet}=await import('../../../functions/api/revisions.js');
+  const save=(id,rows,presentation,projectId='P1')=>call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+    body:{projectId,revision:{id,snapshot:{rows},presentation}}});
+  await save('a',[{id:'one',hours:2},{id:'two'},{id:'old'}],{filter:'old'});
+  await save('other',[{id:'private'}],{},'P2');
+  await save('b',[{id:'two'},{hours:3,id:'one'},{id:'new'}],{filter:'new'});
+  const path='/api/revisions?projectId=P1&changesFor=b';
+  const read=await call(onRequestGet,db,path);
+  assert.equal(read.httpStatus,200);
+  assert.equal(read.changes.previousId,'a');
+  assert.deepEqual(read.changes.rows,{added:['new'],removed:['old'],edited:[{id:'one',fields:['hours']}],reordered:true});
+  assert.deepEqual(read.changes.presentationFields,['filter']);
+  await grant(db,{scopeKind:'own',projectRole:'viewer'});
+  assert.equal((await call(onRequestGet,db,path,{email:GUEST})).httpStatus,403);
 });
