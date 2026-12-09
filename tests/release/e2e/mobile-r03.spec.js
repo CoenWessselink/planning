@@ -92,7 +92,7 @@ test("mobiele capaciteitskaarten delen filters, WHY, matrix en CSV met desktop",
   await f.locator("#capMobileMore>summary").click();const pending=page.waitForEvent("download");await f.locator("#capMobileCsv").click();const download=await pending,csv=await readFile(await download.path(),"utf8");expect(csv).toContain("Totaal projecten");expect(csv).toContain('Beschikbaar (projectbudget),Benodigd (hele planning),Verschil');expect(csv).toContain("20");expect(download.suggestedFilename()).toContain("Ingepland_Productie");
 });
 
-test("revisiedialoog leest zonder statemutatie en herstellen/verwijderen blijft na herladen behouden",async({page})=>{
+test("revisiedialoog leest zonder statemutatie en het archief blijft na herstel en herladen behouden",async({page})=>{
   await page.setViewportSize({width:1440,height:1000});const f=await open(page,"gantt");
   const openRevisions=async frame=>{await frame.locator(".r02-menu>summary").filter({hasText:"Revisies"}).click();await frame.locator("#revisionsBtn").click();await expect(frame.locator('[data-r02-rev-action="view"]')).toBeVisible();};
   const calls=[];page.on("request",r=>{if(new URL(r.url()).pathname==="/api/revisions")calls.push(r.url());});
@@ -104,9 +104,9 @@ test("revisiedialoog leest zonder statemutatie en herstellen/verwijderen blijft 
   await page.evaluate(()=>CWS.persistNow("revision-live-change"));await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.unsynced)).toBe(false);
   await openRevisions(f);page.once("dialog",d=>d.accept());await f.locator('[data-r02-rev-action="restore"]').click();await expect(f.locator("#modalBack")).not.toHaveClass(/show/);
   await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.unsynced)).toBe(false);expect(await f.evaluate(()=>CWS_GanttFrameAPI.getModel().rows.find(r=>r.id==="A").name)).toBe("Werkvoorbereiding");
-  await openRevisions(f);page.once("dialog",d=>d.accept());await f.locator('[data-r02-rev-action="delete"]').click();await expect(f.locator("#modalBack")).not.toHaveClass(/show/);
+  await openRevisions(f);await expect(f.locator('[data-r02-rev-action="delete"]')).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.unsynced)).toBe(false);await page.reload({waitUntil:"domcontentloaded"});await expect(page.locator("body")).toHaveAttribute("data-cws-ready","true");
-  expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject["mobile-r03"].revisions.length)).toBe(0);
+  expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject["mobile-r03"].revisions.length)).toBe(1);
 });
 
 test("lokale revisieacties lezen of schrijven nooit het serverarchief",async({page})=>{
@@ -117,6 +117,6 @@ test("lokale revisieacties lezen of schrijven nooit het serverarchief",async({pa
   const calls=[];page.on("request",r=>{if(new URL(r.url()).pathname.includes("revision"))calls.push({url:r.url(),method:r.method()});});
   await f.locator(".r02-menu>summary").filter({hasText:"Revisies"}).click();await f.locator("#revisionsBtn").click();await expect(f.locator('[data-r02-rev-action="view"]')).toBeVisible();await expect(f.locator("#modalBody tr[data-rev]")).toHaveCount(1);
   await f.locator('[data-r02-rev-action="view"]').click();expect(await f.evaluate(()=>CWS_GanttFrameAPI.getUi().revisionId)).toBe("LOCAL-ONLY-REV");await f.locator("#liveBtn").click();
-  await f.locator(".r02-menu>summary").filter({hasText:"Revisies"}).click();await f.locator("#revisionsBtn").click();await expect(f.locator('[data-r02-rev-action="delete"]')).toBeVisible();page.once("dialog",d=>d.accept());await f.locator('[data-r02-rev-action="delete"]').click();await expect(f.locator("#modalBack")).not.toHaveClass(/show/);
-  expect((await f.evaluate(()=>CWS_GanttFrameAPI.getModel())).revisions).toHaveLength(0);expect(calls).toEqual([]);
+  await f.locator(".r02-menu>summary").filter({hasText:"Revisies"}).click();await f.locator("#revisionsBtn").click();await expect(f.locator('[data-r02-rev-action="view"]')).toBeVisible();await expect(f.locator('[data-r02-rev-action="delete"]')).toHaveCount(0);
+  expect((await f.evaluate(()=>CWS_GanttFrameAPI.getModel())).revisions).toHaveLength(1);expect(calls).toEqual([]);
 });

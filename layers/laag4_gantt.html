@@ -4193,7 +4193,7 @@ var CWS = window.CWS;</script>
       $("#modalBody").classList.remove("revision-readonly");
       $("#modalBody").innerHTML=CWSL.html`<p style="margin-top:0;color:#64748b;line-height:1.45">Sla de huidige live planning op als vaste snapshot. Deze revisie verandert daarna niet meer mee met de live planning.</p>
         <div class="form-grid">
-          <label class="field">Revisie<input id="revNo" value="${esc(revNo)}" placeholder="R01"></label>
+          <label class="field">Revisie<input id="revNo" readonly value="${esc(revNo)}" placeholder="R01"></label>
           <label class="field">Revisiedatum<input id="revDate" value="${esc(toNL(today))}" placeholder="dd-mm-jjjj"></label>
           <label class="field">Status<select id="revStatus"><option>Concept</option><option selected>Ter controle</option><option>Definitief</option><option>Vervallen</option></select></label>
           <label class="field">Omschrijving<input id="revDesc" value="" placeholder="Bijv. Eerste planning ter controle"></label>
@@ -4204,7 +4204,7 @@ var CWS = window.CWS;</script>
         if(!assertLiveMode()) return;
         const date=toIso($("#revDate").value)||today;
         const item={
-          id:`REV-${Date.now()}`,
+          id:`REV-${crypto.randomUUID()}`,
           revNo:$("#revNo").value.trim()||revNo,
           revisionDate:date,
           status:$("#revStatus").value.trim()||"Ter controle",
@@ -4212,6 +4212,11 @@ var CWS = window.CWS;</script>
           note:$("#revNote").value.trim(),
           createdAt:new Date().toISOString(),
           createdBy:"Interne gebruiker",
+          presentation:{
+            period:{start:document.querySelector('[data-range-start]')?.dataset.rangeStart||null,end:document.querySelector('[data-range-end]')?.dataset.rangeEnd||null},
+            filters:{department:UI.dept||"",resource:UI.resource||""},selection:selectedRowIds(),
+            layout:{zoom:UI.zoom,view:UI.view,collapsed:[...UI.collapsed],showDependencies:!!UI.showDeps}
+          },
           snapshot:revisionSnapshot(pid, model)
         };
         revisionList(model).push(item);
@@ -4226,7 +4231,7 @@ var CWS = window.CWS;</script>
       $("#modalSave").textContent=CWSL.t("Sluiten");
       $("#modalTitle").textContent=CWSL.t("Planningrevisies");
       $("#modalBody").classList.remove("revision-readonly");
-      const rows=list.length?list.map(r=>CWSL.html`<tr data-rev="${esc(r.id)}"><td><b>${esc(r.revNo||"—")}</b></td><td>${esc(toNL(r.revisionDate)||r.revisionDate||"—")}</td><td>${esc(r.status||"—")}</td><td>${esc(r.description||"")}</td><td>${esc(toNL(String(r.createdAt||"").slice(0,10))||String(r.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-rev-action="view">Bekijken</button> <button class="btn" data-rev-action="print">Print</button> <button class="btn primary" data-rev-action="restore">Zet live</button> <button class="btn danger" data-rev-action="delete">Verwijder</button></td></tr>`).join(""):CWSL.html`<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>`;
+      const rows=list.length?list.map(r=>CWSL.html`<tr data-rev="${esc(r.id)}"><td><b>${esc(r.revNo||"—")}</b></td><td>${esc(toNL(r.revisionDate)||r.revisionDate||"—")}</td><td>${esc(r.status||"—")}</td><td>${esc(r.description||"")}</td><td>${esc(toNL(String(r.createdAt||"").slice(0,10))||String(r.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-rev-action="view">Bekijken</button> <button class="btn" data-rev-action="print">Print</button> ${canEditPlanning()?CWSL.html`<button class="btn primary" data-rev-action="restore">Zet live</button>`:""}</td></tr>`).join(""):CWSL.html`<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>`;
       $("#modalBody").innerHTML=CWSL.html`<p style="margin-top:0;color:#64748b;line-height:1.45">Revisies zijn vaste snapshots. Bekijken en printen is alleen-lezen. Met <b>Zet live</b> maak je een kopie van die revisie de actuele werkplanning.</p><table class="revision-table"><thead><tr><th>Revisie</th><th>Revisiedatum</th><th>Status</th><th>Omschrijving</th><th>Opgeslagen</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
       $("#modalBack").classList.add("show");
       $("#modalBody").onclick=(e)=>{
@@ -4261,16 +4266,7 @@ var CWS = window.CWS;</script>
           toast(CWSL.t("Revisie als live planning hersteld"));
           render();
         }
-        if(action==="delete"){
-          if(!assertLiveMode()) return;
-          if(!window.confirm(CWSL.text`Revisie ${rev.revNo||""} definitief verwijderen?`)) return;
-          model.revisions=revisionList(model).filter(x=>x.id!==rev.id);
-          if(UI.revisionId===rev.id) UI.revisionId=null;
-          saveModel(pid,model,"Revisie verwijderd");
-          $("#modalBack").classList.remove("show");
-          toast(CWSL.t("Revisie verwijderd"));
-          render();
-        }
+
       };
       $("#modalSave").onclick=()=>{$("#modalBack").classList.remove("show");};
     }

@@ -69,7 +69,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       if(!localMode()){
         postedRevisions.add(key);
         const existing=remoteRevisions.get(String(id))||[];
-        remoteRevisions.set(String(id),[...existing.filter(r=>String(r.id)!==String(safe.id)),{...safe,_directSaved:true,_durableRevision:true}]);
+        remoteRevisions.set(String(id),[...existing.filter(r=>String(r.id)!==String(safe.id)),{...safe,revNo:data.revNo||safe.revNo,sequence:data.sequence??safe.sequence,_directSaved:true,_durableRevision:true}]);
       }
       return {ok:true,data};
     })();
@@ -88,8 +88,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   function renderRows(doc,revisions){
     const body=doc?.getElementById("modalBody");if(!body||!/Planningrevisies/i.test(doc.getElementById("modalTitle")?.textContent||""))return;
     const tbody=body.querySelector("table.revision-table tbody");if(!tbody)return;
-    const edit=canWrite(),remove=edit&&!isRevisionView(doc);
-    tbody.innerHTML=revisions.length?revisions.map(rev=>CWSL.html`<tr data-rev="${esc(rev.id)}"><td><b>${esc(rev.revNo||"—")}</b></td><td>${esc(rev.revisionDate||"—")}</td><td>${esc(rev.status||"—")}</td><td>${esc(rev.description||rev.note||"")}</td><td>${esc(String(rev.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-r02-rev-action="view">Bekijken</button> <button class="btn" data-r02-rev-action="print">Print</button> <button class="btn primary" data-r02-rev-action="restore" ${edit?"":"disabled"}>Zet live</button> <button class="btn danger" data-r02-rev-action="delete" ${remove?"":"disabled"}>Verwijder</button></td></tr>`).join(""):CWSL.html('<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>');
+    const edit=canWrite();
+    tbody.innerHTML=revisions.length?revisions.map(rev=>CWSL.html`<tr data-rev="${esc(rev.id)}"><td><b>${esc(rev.revNo||"—")}</b></td><td>${esc(rev.revisionDate||"—")}</td><td>${esc(rev.status||"—")}</td><td>${esc(rev.description||rev.note||"")}</td><td>${esc(String(rev.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-r02-rev-action="view">Bekijken</button> <button class="btn" data-r02-rev-action="print">Print</button> ${edit?CWSL.html`<button class="btn primary" data-r02-rev-action="restore">Zet live</button>`:""}</td></tr>`).join(""):CWSL.html('<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>');
   }
   async function hydrateRevisionModal(reason="manual"){
     const doc=getFrameDoc(),id=projectId(doc);
@@ -111,8 +111,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     modalRequests.set(doc,{id,promise});try{return await promise;}finally{if(modalRequests.get(doc)?.promise===promise)modalRequests.delete(doc);}
   }
   async function runAction(action,id,revId,doc=getFrameDoc()){
-    if(!["view","print","restore","delete"].includes(action))return {ok:false};
-    if(["restore","delete"].includes(action)&&(!canWrite()||(action==="delete"&&isRevisionView(doc))))return {ok:false,error:"Deze planning is alleen-lezen."};
+    if(!["view","print","restore"].includes(action))return {ok:false};
+    if(action==="restore"&&!canWrite())return {ok:false,error:"Deze planning is alleen-lezen."};
     const revision=visibleRevisions(id).find(r=>String(r.id)===String(revId));if(!revision)return {ok:false,error:"Revisie niet gevonden."};
     const api=frameApi(doc);
     if(action==="view"||action==="print"){
@@ -120,26 +120,15 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       if(action==="print")api?.printA3?.();
       return {ok:true,readOnly:true};
     }
-    const message=action==="restore"?`Revisie ${revision.revNo||""} als live planning herstellen? De bestaande live planning wordt vervangen; revisies blijven bewaard.`:`Revisie ${revision.revNo||""} definitief verwijderen?`;
-    if(!window.confirm(message))return {ok:false,cancelled:true};
-    if(!canWrite())return {ok:false,error:"Uw schrijfrechten zijn gewijzigd."};
+    if(!window.confirm(CWSL.text`Revisie ${revision.revNo||""} als live planning herstellen? De bestaande live planning wordt vervangen. Revisies blijven bewaard.`))return {ok:false,cancelled:true};
     const beganLocal=localMode();
-    if(action==="delete"&&!beganLocal){
-      const response=await fetch(`/api/revision-delete?projectId=${encodeURIComponent(id)}&revisionId=${encodeURIComponent(revId)}`,{method:"DELETE",headers:{Accept:"application/json"}});
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok||data.ok===false)throw new Error(data.error||CWSL.text`Revisie verwijderen mislukt (${response.status}).`);
-    }
-    if(localMode()!==beganLocal||!canWrite())return {ok:false,error:"De actieve werkomgeving of rechten zijn gewijzigd."};
-    const current=window.CWS.gantt.getProjectGantt(id),next=clone(current);
-    if(action==="restore"){
-      next.rows=clone(revision.snapshot?.rows||[]);next.sched=clone(revision.snapshot?.sched||{});api?.setRevisionId?.(null);
-    }else next.revisions=(next.revisions||[]).filter(r=>String(r.id)!==String(revId));
-    const result=window.CWS.gantt.saveProjectGantt(id,next,{action:action==="restore"?"gantt_revision_restore":"gantt_revision_delete",projectId:id,revisionId:revId});
+    if(!canWrite())return {ok:false,error:"Uw schrijfrechten zijn gewijzigd."};
+    const next=clone(window.CWS.gantt.getProjectGantt(id));
+    next.rows=clone(revision.snapshot?.rows||[]);
+    next.sched=clone(revision.snapshot?.sched||{});
+    api?.setRevisionId?.(null);
+    const result=window.CWS.gantt.saveProjectGantt(id,next,{action:"gantt_revision_restore",projectId:id,revisionId:revId});
     if(result?.ok===false)return result;
-    if(action==="delete"){
-      remoteRevisions.set(String(id),(remoteRevisions.get(String(id))||[]).filter(r=>String(r.id)!==String(revId)));
-      postedRevisions.delete(`${id}/${revId}`);
-    }
     const saved=await postProjectGantt(id,next,`revision-${action}`);if(saved?.ok===false)return saved;
     api?.closeModal?.();api?.render?.();return {ok:true,local:beganLocal};
   }

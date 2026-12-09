@@ -1,0 +1,16 @@
+.cws-board-editor{box-sizing:border-box;width:min(96vw,1600px);max-width:96vw;height:min(85vh,1000px);max-height:92vh;padding:1rem;border:1px solid #9aacc0;border-radius:8px;color:#213349;background:#fff}
+.cws-board-editor::backdrop{background:rgb(24 42 65 / 40%)}
+.cws-board-editor header,.cws-board-editor .pb-actions,.cws-board-editor .pb-new{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.cws-board-editor header{justify-content:space-between}.cws-board-editor h2{margin:.25rem 0 .75rem;font-size:1.15rem}
+.cws-board-editor button,.cws-board-editor select,.cws-board-editor input{font:inherit;border:1px solid #aebfce;background:#fff;color:inherit;padding:.35rem .65rem;border-radius:4px}
+.cws-board-editor button:disabled{opacity:.5}.cws-board-editor [role=status]{white-space:pre-line;max-height:20vh;overflow:auto}
+.cws-board-editor .pb-grid-scroll{max-height:calc(100% - 135px);overflow:auto}
+.cws-board-editor table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;min-width:0}
+.cws-board-editor th,.cws-board-editor td{border:1px solid #dae2ea;padding:.4rem;max-width:800px;min-height:1.7rem;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}
+.cws-board-editor th{background:#edf3fa;text-align:left;position:sticky;top:0;z-index:1}.cws-board-editor tbody th{left:0;z-index:0}
+.cws-board-editor td[aria-selected=true]{outline:2px solid #2974a8;outline-offset:-2px}.cws-board-editor textarea{box-sizing:border-box;width:100%;font:inherit}
+.cws-board-editor .pb-grid-menu{position:absolute;background:#fff;border:1px solid #aebfce;box-shadow:0 6px 20px #0002;display:grid;grid-template-columns:repeat(2,minmax(7rem,1fr));max-height:65vh;overflow:auto;z-index:3}
+.cws-board-editor .pb-split{display:flex;align-items:stretch;gap:12px;width:100%;height:calc(100% - 165px)}
+.cws-board-editor .pb-split>.pb-grid-scroll{resize:horizontal;width:50%;min-width:16%;max-width:84%;height:100%;max-height:100%}
+.cws-board-editor .pb-split>section{min-width:12%;flex:1;overflow:auto}
+.cws-board-editor .pb-second-content{overflow:auto}.cws-board-editor input[type=search]{margin:.55rem .25rem .25rem 0}

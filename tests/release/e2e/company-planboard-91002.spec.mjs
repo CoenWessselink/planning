@@ -1,0 +1,59 @@
+import {test,expect} from '@playwright/test';
+
+test('company board holds free text outside capacity and restores exact versions',async({page,request},testInfo)=>{
+  const available=await request.get('/api/planboards');
+  test.skip(available.status()===404,'Requires the 91001 planboards endpoint and migration 0024.');
+  expect(available.ok(),await available.text()).toBe(true);
+  await page.goto('/index.html?app=planbord');
+  const f=page.frameLocator('#appFrame');
+  await f.getByRole('button',{name:'Bedrijfsplanborden'}).click();
+  const dialog=f.getByRole('dialog',{name:'Bedrijfsplanborden'});
+  const action=id=>dialog.locator('[data-act="'+id+'"]');
+  await action('new').click();
+  await dialog.locator('[name=name]').fill('Montage proef');
+  await dialog.locator('[name=template]').selectOption('Montage');
+  await dialog.getByRole('button',{name:'Aanmaken',exact:true}).click();
+  await expect(dialog.locator('thead th')).toHaveCount(7);
+  const business=()=>page.evaluate(()=>JSON.stringify(CWS.getState().planningAssignments||[]));
+  const before=await business();
+  await action('row').click();
+  const cell=dialog.getByRole('gridcell').first();
+  await cell.click();
+  await cell.evaluate(el=>{const data=new DataTransfer();data.setData('text/plain','Hal A\tPloeg 1\r\nHal B\tPloeg 2');el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,clipboardData:data}));});
+  await expect(dialog.locator('tbody tr')).toHaveCount(2);
+  await expect(dialog.locator('[data-r="1"][data-c="1"]')).toHaveText('Ploeg 2');
+  await action('save').click();
+  await expect(dialog.getByRole('status')).toContainText('v2');
+  await action('undo').click();await expect(dialog.locator('tbody tr')).toHaveCount(0);
+  await action('redo').click();await expect(dialog.locator('tbody tr')).toHaveCount(2);
+  await action('split').click();
+  await dialog.getByRole('searchbox',{name:'Filter tweede planbord'}).fill('Hal B');
+  await expect(dialog.locator('.pb-second-content tbody tr')).toHaveCount(1);
+  await expect(dialog.locator('.pb-grid-scroll tbody tr')).toHaveCount(2);
+  await action('split').click();
+  await action('lock').click();await expect(action('save')).toHaveCount(0);
+  await expect(cell).toHaveText('Hal A');expect(await business()).toBe(before);
+  await action('reload').click();await expect(cell).toHaveText('Hal A');
+  await page.screenshot({path:testInfo.outputPath('91002-company-board.png')});
+});
+
+test('day board preferences persist across browsers and resolve a stale update explicitly',async({browser,page,request,baseURL})=>{
+  const endpoint='/api/preferences?screen=dayplanning',response=await request.get(endpoint);
+  test.skip(response.status()===404,'Requires the 91001 preferences endpoint and migration 0021.');
+  const other=await browser.newContext({baseURL,extraHTTPHeaders:{'X-CWS-Local-User-Email':'local-admin@cws.test'}});
+  try{
+    async function open(pg){
+      const read=pg.waitForResponse(r=>r.url().includes(endpoint)&&r.request().method()==='GET');
+      await pg.goto('/index.html?app=capaciteit-dagplanning');
+      expect((await read).ok()).toBe(true);
+      return pg.frameLocator('#appFrame');
+    }
+    const a=await open(page),bPage=await other.newPage(),b=await open(bPage);
+    const saved=page.waitForResponse(r=>r.url().includes(endpoint)&&r.request().method()==='PUT');
+    await a.locator('[data-dp=layout]').selectOption('classic');expect((await saved).status()).toBe(200);
+    const conflict=bPage.waitForResponse(r=>r.url().includes(endpoint)&&r.request().method()==='PUT');
+    await b.locator('[data-dp=layout]').selectOption('calendar');expect((await conflict).status()).toBe(409);
+    await b.locator('[data-action=reload-personal]').click();
+    await expect(b.locator('[data-dp=layout]')).toHaveValue('classic');
+  }finally{await other.close();}
+});

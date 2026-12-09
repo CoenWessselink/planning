@@ -47,7 +47,7 @@ test('weekly top rows show 640 capacity,777.57 needed and −137.57 while whole-
   await f.locator('#printBtn').click();const preview=f.frameLocator('#cwsPrintPreview');
   for(const [metric,value]of [['capacity',640],['needed',777.57],['difference',-137.57]])await expect(preview.locator(`.summary tr[data-capacity-metric="${metric}"][data-summary-department="PRODUCTIE"] [data-period-start="${START}"]`)).toHaveAttribute('data-value',String(value));
   await expect(f.locator('#cwsPrintStatus')).toContainText('Capaciteit 5.120 u · Benodigd 1.000 u · Verschil 4.120 u');await expect(preview.locator('.details')).toContainText('2.000');await closePrint(f);
-  await f.locator('#deptSel').selectOption('MO');await metrics(f,'320','12','308');await f.locator('#deptSel').selectOption('');await metrics(f,'5.440','1.012','4.428');await f.locator('#statusSel').selectOption('Alle');await metrics(f,'5.440','1.112','4.328');
+  await f.locator('#deptSel').selectOption('MO');await metrics(f,'320','12','308');await f.locator('#deptSel').selectOption('');await metrics(f,'5.440','1.012','4.428');await f.locator('#statusSel').selectOption('In te plannen');await metrics(f,'5.440','0','5.440');
   expect(await business(page)).toBe(before);await page.screenshot({path:testInfo.outputPath('capacity-period-summary-week.png')});
 });
 

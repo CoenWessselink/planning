@@ -21,7 +21,9 @@ async function setup(t,{futureBooking=false}={}){
   }}};
   const ctx=(path,options={})=>makeContext(db,makeRequest('http://127.0.0.1'+path,options),env);
   assert.equal((await identity(ctx('/api/identity'))).status,200);
-  const state=JSON.parse(DEFAULT_STATE_JSON),date=new Date(Date.now()+10*86400000).toISOString().slice(0,10);
+  const state=JSON.parse(DEFAULT_STATE_JSON),bookingDay=new Date(Date.now()+10*86400000);
+  while([0,6].includes(bookingDay.getUTCDay()))bookingDay.setUTCDate(bookingDay.getUTCDate()+1);
+  const date=bookingDay.toISOString().slice(0,10);
   state.projects={order:['P1'],byId:{P1:{id:'P1',name:'Own project'}},deptHours:[]};state.settings.tables.departments=[{id:'D1',name:'Production'}];
   state.resources={order:['R1','R2'],byId:{R1:{id:'R1',name:'Lift',type:'machine',planningMode:'unique',quantity:1,dept:'D1'},R2:{id:'R2',name:'Local tool',type:'tool',planningMode:'unique',quantity:1,dept:'D1'}}};
   state.planningAssignments=futureBooking?[{id:'A1',projectId:'P1',date,startTime:'08:00',endTime:'12:00',departmentId:'D1',title:'Work',hours:4,employeeIds:[],resourceBookings:[{resourceId:'R1',quantity:1}],hoursSource:'manual-assignment',releaseStatus:'concept'}]:[];

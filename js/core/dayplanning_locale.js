@@ -3,6 +3,10 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Bedrijfsplanborden": { en: "Company boards", de: "Betriebliche Plantafeln" },
+    "Een ander scherm heeft je weergave gewijzigd.": {en:"Another screen changed your view.",de:"Eine andere Ansicht hat Ihre Einstellungen geändert."},
+    "De persoonlijke weergave kon niet worden gesynchroniseerd.": {en:"Your personal view could not be synchronized.",de:"Ihre persönliche Ansicht konnte nicht synchronisiert werden."},
+    "Persoonlijke weergave herladen": {en:"Reload personal view",de:"Persönliche Ansicht neu laden"},
     "Weekend": { en: "Weekend", de: "Wochenende" },
     "Klassieke weekplanning": {en:"Classic weekly schedule",de:"Klassischer Wochenplan"},
     "Planbordweergave": {en:"Board view",de:"Plantafelansicht"},
