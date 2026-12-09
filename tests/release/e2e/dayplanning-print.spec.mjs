@@ -14,7 +14,8 @@ test('day print retains every booking detail and warnings, optional periods cann
   const f=page.frameLocator('#appFrame');await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');await expect(f.locator('[data-dp="date"]')).toHaveValue(DAYPLANNING_DATE);
   const before=await page.evaluate(()=>JSON.stringify(CWS.getState())),writes=[];page.on('request',req=>{if(req.method()==='PUT'&&new URL(req.url()).pathname==='/api/state')writes.push(req.url());});
   await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();const p=f.frameLocator('#cwsPrintPreview');
-  await expect(f.locator('#cwsPrint-period')).toHaveValue('current');await expect(f.locator('#cwsPrint-layout')).toHaveValue('list');await expect(p.locator('[data-print-row]')).toHaveCount(5);
+  await expect(f.locator('#cwsPrint-period')).toHaveValue('current');await expect(f.locator('#cwsPrint-layout')).toHaveValue('timeline');await expect(p.locator('[data-print-row]')).toHaveCount(5);
+  await f.locator('#cwsPrint-layout').selectOption('list');
   for(const text of ['Mensuren','Lasbank 1 × 1','Hijsklemmen × 4','Partij B2','Nog niet bevestigd','Waarschuwingen','7 machineuren','15 uur (benodigde mensuren)','12 ingeplande mensuren','× 20 stuks','Nog 1 medewerker(s) nodig.','Partij B2: nog niet bevestigd.'])await expect(p.locator('body')).toContainText(text);
   await expect(p.locator('body')).not.toContainText('Niet zichtbaar bij openen');
   await f.locator('#cwsPrint-period').selectOption('month');await f.locator('#cwsPrint-layout').selectOption('calendar');await expect(p.locator('.cp-day')).toHaveCount(35);await expect(p.locator('[data-print-row]')).toHaveCount(5);await expect(p.locator('.nonwork')).not.toHaveCount(0);
@@ -35,6 +36,6 @@ test('day print retains every booking detail and warnings, optional periods cann
   await f.locator('#cwsPrint-period').selectOption('day');await f.locator('#cwsPrint-anchor').fill('2026-12-08');await expect(p.locator('[data-print-row]')).toHaveCount(0);await expect(p.locator('body')).not.toContainText('Niet zichtbaar bij openen');
   await f.getByRole('button',{name:'Annuleren',exact:true}).click();expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(before);
   await f.locator('[data-scale="month"]').click();const monthBefore=await page.evaluate(()=>JSON.stringify(CWS.getState()));await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();
-  await expect(f.locator('#cwsPrint-period')).toHaveValue('current');await expect(f.locator('#cwsPrint-layout')).toHaveValue('list');await expect(p.locator('body')).toContainText('01-12-2026 t/m 30-11-2027');await expect(p.locator('body')).toContainText('Niet zichtbaar bij openen');
+  await expect(f.locator('#cwsPrint-period')).toHaveValue('current');await expect(f.locator('#cwsPrint-layout')).toHaveValue('timeline');await expect(p.locator('body')).toContainText('01-12-2026 t/m 30-11-2027');await expect(p.locator('body')).toContainText('Niet zichtbaar bij openen');
   await f.getByRole('button',{name:'Annuleren',exact:true}).click();expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(monthBefore);expect(writes).toEqual([]);
 });

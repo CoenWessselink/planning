@@ -473,7 +473,7 @@
         }
         return [...weeks].map(([start,projects])=>{
           const days=Array.from({length:7},(_,i)=>M().addDays(start,i));
-          return `<table class="cp-calendar-print">${caption}<thead><tr><th>${esc(t('Project'))}</th>${days.map(date=>`<th>${esc(weekday(date))}<br>${esc(dateLabel(date))}</th>`).join('')}</tr></thead><tbody>${[...projects.values()].map(rows=>`<tr><th scope="row">${esc(projectLabelFromRow(rows[0]))}</th>${days.map(date=>`<td class="cp-day">${rows.filter(row=>row.date===date).map(card).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+          return `<table class="cp-calendar-print">${caption}<thead><tr>${chosen.show_project!==false?'<th>'+esc(t('Project'))+'</th>':''}${days.map(date=>`<th>${esc(weekday(date))}<br>${esc(dateLabel(date))}</th>`).join('')}</tr></thead><tbody>${[...projects.values()].map(rows=>`<tr>${chosen.show_project!==false?'<th scope="row">'+esc(projectLabelFromRow(rows[0]))+'</th>':''}${days.map(date=>`<td class="cp-day">${rows.filter(row=>row.date===date).map(card).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
         }).join('') || `<table>${caption}</table>`;
       }
       // A custom interval narrows the captured board. Do not allocate empty
@@ -493,9 +493,10 @@
       const project=snapshot.projects?.byId?.[row.item.projectId];
       return [project?.nr,project?.name||row.item.projectId].filter(Boolean).join(' · ');
     }
+    const boardLayout={board:'timeline',classic:'week',table:'list',calendar:'calendar'}[ctx.layout]||'list';
     return window.UI.printTable({
       key:'dayplanning',title:t('Dagplanning'),subtitle:t('Werk, mensen en middelen'),paper:'A3 landscape',columns,rows,selectedIds:[...selected],
-      departments:C().departments?.list?.(snapshot)||[],defaults:{period:'current',anchor,end:currentRange.end,layout:'list',...Object.fromEntries(columns.map(c=>['show_'+c.key,true]))},
+      departments:C().departments?.list?.(snapshot)||[],defaults:{period:'current',anchor,end:currentRange.end,layout:boardLayout,...Object.fromEntries(columns.map(c=>['show_'+c.key,true]))},
       fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')},{value:'custom',label:t('Vrije periode')}]},{key:'anchor',type:'date',label:t('Planningsdatum')},{key:'end',type:'date',label:t('Einddatum'),visibleWhen:v=>v.period==='custom'},{key:'layout',label:t('Weergave'),help:t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')},{value:'week',label:t('Verticale weekplanning')},{value:'timeline',label:t('Horizontale tijdlijn')}]},...columns.map(c=>({key:'show_'+c.key,type:'checkbox',label:c.label}))],
       selectColumns:(column,chosen)=>chosen['show_'+column.key]!==false,
       validate:chosen=>{printRange(chosen);if(!columns.some(c=>chosen['show_'+c.key]!==false))throw new Error(t('Selecteer minstens één kolom.'));},
