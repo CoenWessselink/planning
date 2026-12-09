@@ -16,10 +16,12 @@
     flex:none; background:var(--dp-bg); padding-top:4px;
     border-top:2px solid var(--dp-border);
   }
-  .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-selection-slot:has(.dp-selection-hint) {
-    min-height:0; margin-bottom:4px;
+  .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-selection-slot {
+    flex:0 0 48px; min-height:48px; overflow-x:auto; overflow-y:hidden;
   }
-  .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-selection-hint { min-height:24px; }
+  .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-selectionbar {
+    flex-wrap:nowrap; min-width:max-content; height:48px;
+  }
 }
 @media print { .dp-lists-slot { display:none !important; } }
 body.r02-workflow{overflow-x:hidden}

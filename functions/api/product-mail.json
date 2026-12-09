@@ -1,0 +1,141 @@
+{
+  "version": "91003-R01",
+  "brands": {
+    "planning": {
+      "brand": "CWS Planning",
+      "logo": "https://www.cws-planning.com/assets/website/cws-logo-mail.png",
+      "width": 40,
+      "wordmark": "CWS Planning",
+      "accent": "#3777d4",
+      "contact": "info@cws-planning.nl",
+      "hosts": [
+        "www.cws-planning.nl",
+        "www.cws-planning.com",
+        "cws-planning.nl",
+        "cws-planning.com",
+        "app.cws-planning.com",
+        "account.cws-planning.com"
+      ]
+    },
+    "material": {
+      "brand": "CWS Material",
+      "logo": "https://www.cws-material.nl/logo-mail.png",
+      "width": 40,
+      "wordmark": "CWS Material",
+      "accent": "#279583",
+      "contact": "info@cws-material.nl",
+      "hosts": [
+        "www.cws-material.nl",
+        "cws-material.nl",
+        "account.cws-planning.com"
+      ]
+    },
+    "weld": {
+      "brand": "WeldInspectPro",
+      "logo": "https://app.weldinspectpro.com/weldinspect-logo-mail.png",
+      "width": 207,
+      "wordmark": "",
+      "accent": "#ef7727",
+      "contact": "info@weldinspectpro.com",
+      "hosts": [
+        "weldinspectpro.com",
+        "www.weldinspectpro.com",
+        "app.weldinspectpro.com",
+        "api.weldinspectpro.com"
+      ]
+    }
+  },
+  "events": {
+    "invitation": [
+      "You have been invited",
+      "Review the project, your access and the invitation expiry below.",
+      "Open invitation"
+    ],
+    "registration": [
+      "Registration received",
+      "We received your registration. Review the details below.",
+      "View registration"
+    ],
+    "welcome": [
+      "Welcome to your workspace",
+      "Your workspace is ready. Sign in with the account listed below.",
+      "Open workspace"
+    ],
+    "verification": [
+      "Verify your email address",
+      "Enter the code below to verify this email address.",
+      ""
+    ],
+    "sign_in_code": [
+      "Your sign-in code",
+      "Enter this one-time code on the sign-in screen.",
+      ""
+    ],
+    "password_reset": [
+      "Reset your password",
+      "Use the recovery instructions below to choose a new password.",
+      "Reset password"
+    ],
+    "password_changed": [
+      "Your password has changed",
+      "If you did not make this change, contact the product team immediately.",
+      "Open account"
+    ],
+    "trial": [
+      "Your trial details",
+      "Your trial period and workspace details are listed below.",
+      "Open workspace"
+    ],
+    "reminder": [
+      "A reminder from your workspace",
+      "An outstanding item needs your attention. Review its details below.",
+      "View details"
+    ],
+    "subscription": [
+      "Your subscription has changed",
+      "Review the updated subscription details below.",
+      "Manage subscription"
+    ],
+    "payment": [
+      "Payment received",
+      "We received your payment. Your payment details are listed below.",
+      "View billing"
+    ],
+    "invoice": [
+      "Your invoice is available",
+      "Review the invoice details below.",
+      "View invoice"
+    ],
+    "payment_failed": [
+      "Your payment was unsuccessful",
+      "Review the payment status and available options in your account.",
+      "Review payment"
+    ],
+    "cancellation": [
+      "Your cancellation is recorded",
+      "Review the effective end date and remaining access below.",
+      "View subscription"
+    ],
+    "permissions": [
+      "Your access has changed",
+      "Review the updated scope and permissions below.",
+      "View access"
+    ],
+    "task": [
+      "Work has been assigned to you",
+      "Open the work package to review the project, date and assignment.",
+      "Open work package"
+    ],
+    "planning_change": [
+      "Your planning has changed",
+      "Review the updated schedule and the affected work below.",
+      "View planning"
+    ],
+    "revision": [
+      "A revision has been shared",
+      "Review the saved revision. If requested, confirm receipt in the workspace.",
+      "View revision"
+    ]
+  },
+  "shell": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"></head><body style=\"margin:0;background:#edf1f5;color:#172d40;font:16px/1.5 Arial,Helvetica,sans-serif\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td align=\"center\" style=\"padding:18px 8px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width:560px;background:#fff\"><tr><td bgcolor=\"#10283f\" style=\"padding:16px 22px;background:#10283f;border-bottom:4px solid {{accent}};color:white\"><img src=\"{{logo}}\" alt=\"{{brand}}\" width=\"{{width}}\" style=\"vertical-align:middle;border:0\"> {{wordmark}}</td></tr><tr><td style=\"padding:24px\"><h1 style=\"font:700 23px/1.25 Arial,sans-serif;text-align:center;color:#10283f;margin:0 0 18px\">{{title}}</h1>{{body}}</td></tr><tr><td bgcolor=\"#eef3f6\" style=\"padding:12px 24px;font:13px Arial,sans-serif;color:#445668\">{{brand}} &nbsp;·&nbsp; <a href=\"mailto:{{contact}}\" style=\"color:#174a83\">{{contact}}</a></td></tr></table></td></tr></table></body></html>"
+}

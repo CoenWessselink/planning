@@ -238,6 +238,6 @@ export async function sendRevisionEmail(env, dispatch, url) {
     from:config.provider==='cloudflare-worker'?undefined:config.provider==='cloudflare'?
       (config.from.name?{address:config.from.address,name:config.from.name}:config.from.address):config.from.raw,
     to:[recipient],subject,text,
-    html:`<div lang="en"><p>A planning revision has been shared with you.</p><p><a href="${escapeHtml(url)}">View saved revision</a></p><p>Sign in with ${escapeHtml(recipient)}. This link expires on ${escapeHtml(dispatch.expires_at)}.</p></div>`,
+    html:planningMail(subject,`<div><p>A planning revision has been shared with you.</p><p><a href="${escapeHtml(url)}">View saved revision</a></p><p>Sign in with ${escapeHtml(recipient)}. This link expires on ${escapeHtml(dispatch.expires_at)}.</p></div>`),
   },{preserveUncertainty:true,reportDelivered:true});
 }
