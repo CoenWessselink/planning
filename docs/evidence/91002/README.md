@@ -1,5 +1,18 @@
 # 91002 · Planning & Functionality
 
+## Eindcontrole van de gezamenlijke testversie
+
+Op 9 december 2026 is de Planning-versie [2373dbb6](https://github.com/CoenWessselink/planning/commit/2373dbb6cb1300edbce8fe4e570edbd9b08d1d56) met fictieve bedrijfsgegevens gecontroleerd. De versie omvat ook de wijzigingen van 91001 en 91003. In Materiaal is de [gezamenlijke versie 3ad64049](https://github.com/CoenWessselink/cws-materiaal/commit/3ad64049886309131f6290bd073796a8a64265bf) gecontroleerd.
+
+| Controle | Uitkomst |
+| --- | --- |
+| Planning, gezamenlijke bron | 529 unittests, 394 integratietests en 13 statische tests geslaagd. Alle acht Workers-runtimetests slaagden. De build verifieerde 398 bestanden. |
+| Planning, Windows-browser | 98 van 98 gerichte browserproeven geslaagd in één run van 165,9 seconden, zonder overgeslagen tests of herhalingen. Het GitHub-bronarchief draaide met Node 24.14.0, Chrome 158.0.8127.108 en een nieuwe lokale SQLite-database. |
+| Materiaal, gezamenlijke bron | 282 tests geslaagd. Een afzonderlijke browserproef bevestigde versieopslag, formules, tekeninglinks, afdrukvoorbeeld en leesrechten. |
+| Productie | De oplevering staat op de werk- en testbranches. Deze controles zijn uitgevoerd op testgegevens. |
+
+Tijdens de eerste Windows-reeks bleken een sleepdoel en de gekozen personenweergave gevoelig voor hertekenen en direct herladen. Na de correctie bleven de oorspronkelijk gekozen rij en de medewerkersweergave behouden. De eindcontrole doorliep ook de 4 eerder mislukte gevallen, gelijktijdige bewerking, intrekken van gastrechten, delen van een bevroren bord, de originele Gantt-PDF en de nachtploeg.
+
 ## Vrije bedrijfsplanborden op 9 december
 
 De controles gebruikten fictieve bedrijven. Twee afzonderlijke browsers openden hetzelfde opgeslagen Planning-bord. Een vertraagd antwoord van de server viel samen met het typen in een cel. Het concept bleef zichtbaar. Bij opslaan kreeg de tweede browser een versieconflict. Annuleren behield het concept en na bewust herladen was de opgeslagen wijziging van de andere planner weer zichtbaar. De historie bevatte de drie verwachte versies.
