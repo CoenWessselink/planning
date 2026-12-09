@@ -425,3 +425,26 @@ test('revision numbers, original recipients and snapshots survive concurrent wri
   assert.throws(()=>db.sqlite.exec("UPDATE app_revisions SET note='changed'"),/REVISION_IMMUTABLE/);
   assert.equal(db.sqlite.prepare("SELECT count(*) n FROM audit_log WHERE action='revision_saved'").get().n,2);
 });
+
+test('planboard versions, undo, redo, locks and free text preserve canonical planning',async t=>{
+  const db=await fixture(t),boards=await import('../../../functions/api/planboards.js');
+  const doc={view:'vertical-week',columns:[{id:'slot',name:''}],rows:[{id:'row',cells:{slot:'Bus 7, acht uur'}}]};
+  const write=(action,version,fields={})=>boards.onRequestPost(ctx(db,'/api/planboards',{method:'POST',
+    body:{action,version,boardId:'assembly',requestId:crypto.randomUUID(),...fields}}));
+  const read=(query='',options={})=>boards.onRequestGet(ctx(db,'/api/planboards?id=assembly'+query,options));
+  const first=await write('create',0,{name:'Montage',document:doc});assert.equal(first.status,200,JSON.stringify(await first.clone().json()));
+  assert.equal((await read('',{companyId:B,email:OWNER_B})).status,404);
+  const updated={...doc,view:'calendar'};
+  const race=await Promise.all([write('save',1,{name:'Montage',document:updated}),write('save',1,{name:'Montage',document:updated})]);
+  assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await jsonBody(await write('undo',2))).board.document.view,'vertical-week');
+  assert.equal((await jsonBody(await write('redo',3))).board.document.view,'calendar');
+  assert.equal((await jsonBody(await write('lock',4))).board.locked,true);
+  assert.equal((await write('save',5,{name:'Montage',document:doc})).status,423);
+  assert.equal((await jsonBody(await write('unlock',5))).board.locked,false);
+  const invalid=await write('save',6,{name:'Montage',document:{...doc,rows:[{...doc.rows[0],assignmentId:'missing'}]}});
+  assert.equal(invalid.status,409);
+  assert.equal((await jsonBody(await read('&history=1'))).history.length,6);
+  assert.deepEqual((await jsonBody(await read('&version=1'))).board.document,doc);
+  assert.deepEqual(JSON.parse(db.sqlite.prepare("SELECT state_json FROM app_state WHERE tenant_id=?").get(A).state_json).planningAssignments||[],[]);
+});
