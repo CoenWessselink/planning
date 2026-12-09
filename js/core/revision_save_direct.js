@@ -53,7 +53,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(!response.ok||!data.ok)throw new Error(data.error||CWSL.text`Revisies laden mislukt (${response.status}).`);
     return (Array.isArray(data.revisions)?data.revisions:[]).filter(r=>r?.id).map(rev=>({...rev,snapshot:cleanSnapshot(rev.snapshot),_durableRevision:true,_directSaved:true}));
   }
-  async function postRevision(id,revision){
+  async function postRevision(id,revision,archivePdf=null){
     if(localMode())return {ok:true,local:true,skipped:true};
     if(!canWrite()||isRevisionView())return {ok:false,error:"Deze planning is alleen-lezen."};
     if(!id||!revision?.id)return {ok:false,error:"Project of revisie ontbreekt."};
@@ -63,9 +63,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const promise=(async()=>{
       const safe={...clone(revision),snapshot:cleanSnapshot(revision.snapshot)};
       if(localMode()||!canWrite())return {ok:false,error:"De actieve werkomgeving of rechten zijn gewijzigd."};
-      const response=await fetch("/api/revision-save",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({projectId:String(id),revision:safe})});
+      const response=await fetch("/api/revision-save",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...(archivePdf?{"X-CWS-Revision-Pdf":"1"}:{})},body:JSON.stringify({projectId:String(id),revision:safe,...(archivePdf?{archivePdf}:{})})});
       const data=await response.json().catch(()=>({}));
-      if(!response.ok||!data.ok)throw new Error(data.error||CWSL.text`Revisie opslaan mislukt (${response.status}).`);
+      if(!response.ok||!data.ok)throw Object.assign(new Error(data.error||CWSL.text`Revisie opslaan mislukt (${response.status}).`),{code:data.code,details:data.details});
       if(!localMode()){
         postedRevisions.add(key);
         const existing=remoteRevisions.get(String(id))||[];

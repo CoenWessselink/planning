@@ -528,3 +528,24 @@ test('a project guest sees only explicitly shared boards in the selected company
   assert.deepEqual(events.map(item=>item.action),['planboard_guest_granted','planboard_guest_revoked','planboard_guest_granted','planboard_guest_granted','planboard_guest_granted']);
   assert.ok(events.every(item=>item.actor_email===OWNER_A&&JSON.parse(item.metadata_json).targetEmail===guest));
 });
+
+test('generated revision PDFs and their chunks commit atomically, replay once and respect the company quota',async t=>{
+  const db=await fixture(t),state=blank('Werkplaats');
+  state.projects.byId={voorbeeld:{id:'voorbeeld',name:'Werkplaats'}};state.projects.order=['voorbeeld'];
+  await writeStateCAS(scopedDatabase(db,A),{state,baseVersion:1,email:OWNER_A});
+  const data=Buffer.from('%PDF-1.4\n'+'a'.repeat(80000)+'\n%%EOF').toString('base64');
+  const save=(id,sequence,base64=data)=>revisionSave.onRequestPost(ctx(db,'/api/revision-save',{method:'POST',
+    headers:{'X-CWS-Revision-Pdf':'1'},body:{projectId:'voorbeeld',revision:{id,snapshot:{rows:[]}},archivePdf:{sequence,name:'Overzicht.pdf',base64}}}));
+  const count=table=>db.sqlite.prepare('SELECT count(*) AS n FROM '+table).get().n;
+  const conflict=await save('one',2);assert.equal(conflict.status,409);
+  assert.equal((await jsonBody(conflict)).details.sequence,1);
+  assert.equal(count('cws_files'),0);assert.equal(count('cws_file_chunks'),0);
+  const responses=await Promise.all([save('one',1),save('one',1)]);
+  assert.deepEqual(responses.map(r=>r.status),[200,200]);
+  assert.equal((await Promise.all(responses.map(jsonBody))).filter(r=>r.replayed).length,1);
+  assert.equal(count('cws_files'),1);assert.equal(count('cws_file_chunks'),2);
+  assert.equal((await save('one',1,Buffer.from('%PDF-1.4\nother\n%%EOF').toString('base64'))).status,409);
+  db.sqlite.prepare('UPDATE cws_companies SET file_quota_bytes=? WHERE id=?').run(110000,A);
+  const full=await save('two',2);assert.equal((await jsonBody(full)).code,'FILE_QUOTA_REACHED');
+  assert.equal(count('cws_files'),1);assert.equal(count('cws_file_chunks'),2);assert.equal(count('app_revisions'),1);
+});

@@ -5166,6 +5166,11 @@
     "en": "Revision restored as live planning",
     "de": "Revision als aktuelle Planung wiederhergestellt"
   },
+  "Revisie-PDF": {"en":"Revision PDF","de":"Revisions-PDF"},
+  "Bij delen automatisch maken": {"en":"Create automatically when sharing","de":"Beim Teilen automatisch erstellen"},
+  "PDF laden mislukt.": {"en":"Could not load the PDF renderer.","de":"Die PDF-Erstellung konnte nicht geladen werden."},
+  "Kies een geldige afdrukperiode.": {"en":"Choose a valid print period.","de":"Wählen Sie einen gültigen Druckzeitraum."},
+  "Sla de planning eerst op.": {"en":"Save the schedule first.","de":"Speichern Sie zuerst die Planung."},
   "Delen en revisie maken": {
     "en": "Share and create revision",
     "de": "Teilen und Revision erstellen"

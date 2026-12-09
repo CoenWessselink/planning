@@ -25,6 +25,10 @@
   }
   function rowsInPeriod(snapshot,period){
     const rows=snapshot.rows;
+    if(Array.isArray(snapshot.printRows)){
+      const byId=new Map(rows.map(row=>[row.id,row]));
+      return snapshot.printRows.flatMap(entry=>byId.has(entry.id)?[{...byId.get(entry.id),printedDates:entry}]:[]);
+    }
     if(!period?.start||!period.end)return rows;
     const parents=new Map(rows.map(row=>[row.id,row.parent]));
     const included=new Set();
@@ -51,11 +55,11 @@
     if(selectedPeriod?.start && selectedPeriod.end){
       showField({nl:'Periode',en:'Period',de:'Zeitraum'}[lang],[selectedPeriod.start,selectedPeriod.end].join(' – '));
     }
-    if(Array.isArray(record.snapshot?.rows) && record.snapshot.rows.length){
+    if(Array.isArray(record.snapshot?.rows)){
       const section=get('schedule');
       section.querySelector('h2').textContent={nl:'Opgeslagen werkzaamheden',en:'Saved activities',de:'Gespeicherte Tätigkeiten'}[lang];
       const list=section.querySelector('ul');
-      const rows=rowsInPeriod(record.snapshot,selectedPeriod);
+      const rows=rowsInPeriod(record.snapshot,record.presentation?.periodSelected?selectedPeriod:null);
       if(!rows.length){
         const empty=document.createElement('p');
         empty.textContent={nl:'Geen werkzaamheden in deze periode.',en:'No activities in this period.',de:'Keine Tätigkeiten in diesem Zeitraum.'}[lang];
@@ -64,7 +68,7 @@
       for(const row of rows){
         const item=document.createElement('li'),label=document.createElement('strong'),dates=document.createElement('span');
         label.textContent=row.name||row.title||row.id;
-        const period=record.snapshot.sched?.[row.id]||row;
+        const period=row.printedDates||record.snapshot.sched?.[row.id]||row;
         dates.textContent=[period.start,period.end].filter(Boolean).join(' – ');
         item.append(label,dates);list.append(item);
       }

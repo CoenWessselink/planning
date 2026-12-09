@@ -20,6 +20,14 @@ for (const entry of allowlist) {
   }
 }
 
+// Only the revision export downloads the vector PDF renderer.
+const vectorVendor=path.join(dist,"assets","revision-pdf");
+await mkdir(vectorVendor,{recursive:true});
+for(const [pkg,file] of [["jspdf","jspdf.umd.min.js"],["svg2pdf.js","svg2pdf.umd.min.js"]]){
+  await cp(path.join(root,"node_modules",pkg,"dist",file),path.join(vectorVendor,file));
+  await cp(path.join(root,"node_modules",pkg,"LICENSE"),path.join(vectorVendor,pkg+"-LICENSE.txt"));
+}
+
 // Public-demo activation scripts belong only on the separately gated demo host.
 await rm(path.join(dist, "js", "demo"), { recursive:true, force:true });
 await rm(path.join(dist, "css", "demo.css"), { force:true });

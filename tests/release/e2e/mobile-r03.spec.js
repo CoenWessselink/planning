@@ -195,3 +195,37 @@ test('projectcockpit opent documenten en revisies van hetzelfde project', async(
   await expect(project.locator('#modalBack')).toHaveClass(/show/);
   expect(await project.locator('body').evaluate(()=>CWS_GanttFrameAPI.getUi().projectId)).toBe(PROJECT);
 });
+
+test('gedeelde revisie maakt een vector-PDF voor de gekozen periode en bewaart de originele bytes',async({page,request},testInfo)=>{
+  await page.setViewportSize({width:1400,height:950});
+  const f=await open(page,'gantt');
+  await f.locator('#saveRevisionBtn').click();
+  await f.locator('#revStart').fill('2026-11-30');
+  await f.locator('#revEnd').fill('2026-12-01');
+  await f.locator('#revDesc').fill('Automatische PDF');
+  await f.locator('#revRecipients label').filter({hasText:'local-admin@cws.test'}).getByRole('checkbox').check();
+  const archives=async()=>(await (await request.get('/api/revisions?projectId='+PROJECT)).json()).revisions;
+  // A second planner saves after the dialog opened. The PDF must carry the
+  // number assigned by the database, including when a rerender is required.
+  for(let i=0;i<2;i++){
+    const response=await request.post('/api/revision-save',{headers:{Origin:new URL(page.url()).origin,'X-CWS-Company':'internal'},
+      data:{projectId:PROJECT,revision:{id:crypto.randomUUID(),description:'Parallel opgeslagen',snapshot:{rows:[]}}}});
+    expect(response.ok(),await response.text()).toBe(true);
+  }
+  const posted=page.waitForResponse(r=>r.url().includes('/api/revision-deliveries')&&r.request().method()==='POST');
+  const saves=[];
+  page.on('response',response=>{if(new URL(response.url()).pathname==='/api/revision-save')saves.push(response.status());});
+  await f.locator('#modalSave').click();
+  expect((await posted).status()).toBe(201);
+  expect(saves).toContain(409);expect(saves.at(-1)).toBe(200);
+  const revision=(await archives()).find(r=>r.description==='Automatische PDF');
+  expect(revision.hasPdf).toBe(true);
+  const delivery=(await (await request.get('/api/revision-deliveries?projectId='+PROJECT+'&revisionId='+revision.id)).json()).deliveries[0];
+  const url='/api/revision-deliveries?id='+delivery.id+'&format=pdf';
+  const pdf=await request.get(url),bytes=await pdf.body();expect(pdf.ok()).toBe(true);
+  expect(bytes.subarray(0,5).toString()).toBe('%PDF-');expect(bytes.length).toBeGreaterThan(3000);
+  expect(bytes.toString('latin1')).toContain('/Subject ('+revision.revNo+')');
+  expect(await (await request.get(url)).body()).toEqual(bytes);
+  const file=await import('node:fs/promises');
+  await file.writeFile(testInfo.outputPath('gedeelde-revisie.pdf'),bytes);
+});

@@ -4205,7 +4205,7 @@ var CWS = window.CWS;</script>
           <label class="field">Status<select id="revStatus"><option>Concept</option><option selected>Ter controle</option><option>Definitief</option><option>Vervallen</option></select></label>
           <label class="field">Omschrijving<input id="revDesc" value="" placeholder="Bijv. Eerste planning ter controle"></label>
           <label class="field" style="grid-column:1/-1">Opmerking / reden wijziging<textarea id="revNote" placeholder="Wat is de reden van deze revisie?"></textarea></label>
-          <label class="field" id="revPdfLabel" hidden>Eigen project-PDF<select id="revPdf"><option value="">Geen PDF bijvoegen</option></select></label>
+          <label class="field" id="revPdfLabel" hidden>Revisie-PDF<select id="revPdf"><option value="">Bij delen automatisch maken</option></select></label>
           <fieldset id="revRecipients" style="grid-column:1/-1" hidden><legend>Ontvangers</legend><div></div><label><input type="checkbox" id="revMail"> E-mail versturen</label></fieldset>
         </div>`;
       $("#modalBack").classList.add("show");
@@ -4215,7 +4215,7 @@ var CWS = window.CWS;</script>
       if(remote){field.hidden=false;$("#revPdfLabel").hidden=false;void sharing.loadProjectPdfs($("#revPdf"),pid);}
       const recipients=remote?sharing.recipientField(field.querySelector("div"),pid):()=>[];
       field.addEventListener("change",()=>{ $("#modalSave").textContent=CWSL.t(recipients().length?"Delen en revisie maken":"Revisie opslaan"); });
-      let frozen=null,send=null;
+      let frozen=null,send=null,printSource=null,archivePdf=null,sequence=null;
       $("#modalSave").onclick=async()=>{
         if(!assertLiveMode()) return;
         const date=toIso($("#revDate").value)||today;
@@ -4234,11 +4234,11 @@ var CWS = window.CWS;</script>
           originalRecipients:recipients(),
           pdfFileId:$("#revPdf").value||null,
           presentation:{
-            period:{start:start.value,end:end.value},
+            period:{start:start.value,end:end.value},periodSelected:true,
             filters:{department:UI.dept||"",resource:UI.resource||""},selection:selectedRowIds(),
             layout:{zoom:UI.zoom,view:UI.view,collapsed:[...UI.collapsed],showDependencies:!!UI.showDeps}
           },
-          snapshot:revisionSnapshot(pid, model)
+          snapshot:revisionSnapshot(pid,getModel(pid))
         };
         const saveButton=$("#modalSave");
         if(saveButton.disabled)return;
@@ -4246,9 +4246,35 @@ var CWS = window.CWS;</script>
         const current=()=>$("#revRecipients")===field&&currentProjectId()===pid&&$("#modalBack").classList.contains("show");
         try{
           if(remote&&typeof window.parent.CWS_SaveRevisionDirect==="function"){
-            const persisted=await window.parent.CWS_SaveRevisionDirect(pid,item);
+            if(!frozen){
+              if(item.originalRecipients.length && !item.pdfFileId){
+                printSource=window.CWS_BWS_A3_PRINT.captureRevisionPrint(item.presentation.period);
+                if(printSource.meta?.generatedFromPreview)throw Error(CWSL.t("Sla de planning eerst op."));
+                item.snapshot.printRows=printSource.rows.map(({id,start,end})=>({id,start,end}));
+                sequence=Number(revNo.slice(1))||1;
+              }
+              frozen=item;
+              $("#modalBody").querySelectorAll("input,select,textarea").forEach(input=>input.disabled=true);
+            }
+            const persist=async()=>{
+              if(printSource && !archivePdf)archivePdf=await window.CWS_BWS_A3_PRINT.archiveRevisionPdf(printSource,sequence);
+              if(!current())return null;
+              return window.parent.CWS_SaveRevisionDirect(pid,item,archivePdf);
+            };
+            let persisted;
+            try{persisted=await persist();}
+            catch(error){
+              if(error.code!=="REVISION_SEQUENCE_CHANGED"||!Number.isSafeInteger(error.details?.sequence))throw error;
+              sequence=error.details.sequence;archivePdf=null;
+              persisted=await persist().catch(retryError=>{
+                if(retryError.code==="REVISION_SEQUENCE_CHANGED" && Number.isSafeInteger(retryError.details?.sequence)){
+                  sequence=retryError.details.sequence;archivePdf=null;
+                }
+                throw retryError;
+              });
+            }
+            if(!current())return;
             if(!persisted?.ok)throw Error(persisted?.error||CWSL.t("Opslaan is niet gelukt."));
-            frozen=item;
             if(persisted.data?.revNo)item.revNo=persisted.data.revNo;
             if(!current())return;
             if(item.originalRecipients.length){

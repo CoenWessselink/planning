@@ -420,6 +420,57 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     }catch(_){}
   }
 
+  let pdfScripts;
+  function loadPdfScript(name){
+    return new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="/assets/revision-pdf/"+name;
+      script.onload=resolve;
+      script.onerror=()=>{script.remove();reject(new Error(CWSL.t("PDF laden mislukt.")));};
+      document.head.append(script);
+    });
+  }
+  function captureRevisionPrint(period){
+    const snapshot=prepareModel({scope:"all"}),choices=printDepartmentChoices(snapshot);
+    const data=selectPrintModel(snapshot,choices,{department:choices.current,scope:"current"});
+    const count=daysBetween(period.start,period.end)+1;
+    if(count<1||count>36600)throw new Error(CWSL.t("Kies een geldige afdrukperiode."));
+    data.range={...period,days:Array.from({length:count},(_,index)=>addDays(period.start,index))};
+    const parents=new Map(data.rows.map(row=>[row.id,row.parent])),keep=new Set();
+    for(const row of data.rows){
+      if(!row.start||!row.end||row.start>period.end||row.end<period.start)continue;
+      let id=row.id;
+      while(id&&!keep.has(id)){keep.add(id);id=parents.get(id);}
+    }
+    data.rows=data.rows.filter(row=>keep.has(row.id));
+    data.dependencies=(data.dependencies||[]).filter(dep=>keep.has(dep.from)&&keep.has(dep.to));
+    return data;
+  }
+  async function archiveRevisionPdf(data,sequence){
+    const revision={revNo:"R"+String(sequence).padStart(2,"0")};
+    const logo=await resolveLogoDataUrl(data);
+    pdfScripts||=(window.jspdf?Promise.resolve():loadPdfScript("jspdf.umd.min.js"))
+      .then(()=>window.jspdf.jsPDF.API.svg?undefined:loadPdfScript("svg2pdf.umd.min.js"))
+      .catch(error=>{pdfScripts=null;throw error;});
+    await pdfScripts;
+    const source=buildHtml({...data,revision},logo,{paper:"A3",scale:data.meta.zoom});
+    const svg=new DOMParser().parseFromString(source,"text/html").querySelector("svg");
+    // PDF standard fonts use Helvetica for the screen's Arial/Helvetica stack.
+    for(const text of svg.querySelectorAll("text")){
+      text.setAttribute("font-family","Helvetica");
+      text.setAttribute("font-weight",Number(text.getAttribute("font-weight"))>=600?"bold":"normal");
+    }
+    const host=document.createElement("div");
+    host.setAttribute("aria-hidden","true");host.style.cssText="position:fixed;left:-20000px;top:0;pointer-events:none";
+    host.append(document.importNode(svg,true));document.body.append(host);
+    try{
+      const pdf=new window.jspdf.jsPDF({unit:"mm",format:"a3",orientation:"landscape",compress:true,putOnlyUsedFonts:true});
+      const name=fileName(data).slice(0,195)+".pdf";
+      pdf.setProperties({title:name,subject:revision.revNo,creator:"CWS Planning"});
+      await pdf.svg(host.firstElementChild,{x:0,y:0,width:420,height:297});
+      return {sequence,name,base64:pdf.output("datauristring").split(",")[1]};
+    }finally{host.remove();}
+  }
   async function showPrintPreview(){
     const helper=window.CWS_UI||window.UI;
     if(!helper?.openPrintPreview)throw new Error(CWSL.t("Afdrukvoorbeeld is nog niet beschikbaar. Vernieuw de pagina en probeer opnieuw."));
@@ -461,7 +512,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       if(!isGanttPrintButton(event.target,document))return;
       event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();void showPrintPreview().catch(error=>(window.CWS_UI||window.UI)?.toast?.(error.message));
     },true);
-    window.CWS_BWS_A3_PRINT={marker:MARKER,version:VERSION,printCurrentProject,showPrintPreview,buildPrintModel:prepareModel,buildPrintHtml:(data,options)=>buildHtml(data,cachedLogoFor(data),options),printPages,resolveLogoDataUrl,isGanttDocument};
+    window.CWS_BWS_A3_PRINT={marker:MARKER,version:VERSION,printCurrentProject,showPrintPreview,captureRevisionPrint,archiveRevisionPdf,buildPrintModel:prepareModel,buildPrintHtml:(data,options)=>buildHtml(data,cachedLogoFor(data),options),printPages,resolveLogoDataUrl,isGanttDocument};
     return true;
   }
 
