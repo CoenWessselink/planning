@@ -1,6 +1,10 @@
 import {test,expect} from '@playwright/test';
+
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 import fs from 'node:fs/promises';
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
 
 async function download(page,button){const waiting=page.waitForEvent('download');await button.click();return fs.readFile(await(await waiting).path(),'utf8');}
 test('R06 conflict pagination preserves cross-page selection and all filtered CSV and print rows',async({page,request,baseURL})=>{

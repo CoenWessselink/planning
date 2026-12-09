@@ -4,6 +4,9 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 import {withLocalCompanyLogo} from '../helpers/company-logo-fixture.mjs';
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
 
 const origin=process.env.CWS_TEST_BASE_URL||'http://127.0.0.1:8788';
 const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:origin};

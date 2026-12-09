@@ -1,6 +1,9 @@
 import {test, expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 import fs from 'node:fs/promises';
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
 
 const headers = baseURL => ({Origin: new URL(baseURL).origin, 'X-CWS-Local-User-Email':'local-admin@cws.test'});
 async function write(request, baseURL, state) {

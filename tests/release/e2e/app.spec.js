@@ -180,7 +180,7 @@ test("releaseoppervlak, CAS, identiteit, postMessage en mobiele weergave zijn af
   const write = () => request.put(`/api/state?payload=raw-state&baseVersion=${baseVersion}`, {
     headers:{
       "X-CWS-Local-User-Email":LOCAL_USER,
-      "Origin":"http://127.0.0.1:8788",
+      "Origin":(process.env.CWS_TEST_BASE_URL || "http://127.0.0.1:8788"),
       "Content-Type":"application/json; charset=utf-8",
       "X-CWS-State-Payload":"raw-state",
       "X-CWS-Base-Version":String(baseVersion)
@@ -191,7 +191,7 @@ test("releaseoppervlak, CAS, identiteit, postMessage en mobiele weergave zijn af
   expect(writes.map(response => response.status()).sort((a, b) => a - b)).toEqual([200, 409]);
 
   const mobileContext = await browser.newContext({
-    baseURL:"http://127.0.0.1:8788",
+    baseURL:(process.env.CWS_TEST_BASE_URL || "http://127.0.0.1:8788"),
     viewport:{ width:390, height:844 },
     extraHTTPHeaders:{ "X-CWS-Local-User-Email":LOCAL_USER }
   });

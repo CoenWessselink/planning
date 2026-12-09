@@ -1,6 +1,10 @@
 import {test,expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
-const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:'http://127.0.0.1:8788'};
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
+
+const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:(process.env.CWS_TEST_BASE_URL || 'http://127.0.0.1:8788')};
 async function snapshot(request){const r=await request.get('/api/state?payload=raw-state',{headers});return{version:Number(r.headers()['x-cws-version']),state:await r.json()};}
 async function seed(request){
   const before=await snapshot(request),state=JSON.parse(DEFAULT_STATE_JSON);

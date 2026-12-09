@@ -1,5 +1,9 @@
 import {test, expect} from '@playwright/test';
+
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
 
 test.use({viewport:{width:1440,height:960}});
 
@@ -65,7 +69,7 @@ for(const route of routes)test(`${route.app}: real print action uses the common 
 
 test('planning calendar includes every task, narrows department and period, and preserves historical hours without deleted names',async({page})=>{
   const f=await open(page,'afdelingsplanning-maand'),writes=[],before=await page.evaluate(()=>JSON.stringify(CWS.getState()));page.on('request',request=>{if(request.method()==='PUT'&&new URL(request.url()).pathname==='/api/state')writes.push(request.url());});
-  const p=await preview(f,f.locator('[data-print-current]'));await expect(f.locator('#cwsPrint-period')).toHaveValue('current');await expect(f.locator('#cwsPrint-layout')).toHaveValue('list');
+  const p=await preview(f,f.locator('[data-print-current]'));await expect(f.locator('#cwsPrint-period')).toHaveValue('current');await expect(f.locator('#cwsPrint-layout')).toHaveValue('timeline');
   await f.locator('#cwsPrint-period').selectOption('month');await f.locator('#cwsPrint-layout').selectOption('calendar');
   await expect(p.locator('.cp-calendar-task').filter({hasText:'Eigen handtaak'})).toHaveCount(8);await expect(p.locator('.cp-day')).toHaveCount(35);
   await expect(p.locator('body')).toContainText('Historische handtaak');await expect(p.locator('body')).toContainText('Zonder afdeling');await expect(p.locator('body')).not.toContainText('Oude montage');await expect(p.locator('.cp-calendar-task').filter({hasText:'Historische handtaak'})).toContainText('Mensuren: 3');
@@ -73,7 +77,7 @@ test('planning calendar includes every task, narrows department and period, and 
   await f.locator('#cwsPrint-department').selectOption('PR');await expect(p.locator('body')).toContainText('Andermans handtaak');await expect(p.locator('body')).not.toContainText('Eigen handtaak');await expect(f.locator('#cwsPrintStatus')).toContainText('2 uur');
   await f.locator('#cwsPrint-layout').selectOption('list');await f.locator('#cwsPrint-period').selectOption('day');await f.locator('#cwsPrint-anchor').fill('2026-12-02');
   await expect(p.locator('[data-print-row]')).toHaveCount(1);await expect(f.locator('#cwsPrintStatus')).toContainText('02-12-2026 t/m 02-12-2026');
-  await f.getByRole('button',{name:'Annuleren',exact:true}).click();await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrint-period')).toHaveValue('current');await expect(f.locator('#cwsPrint-layout')).toHaveValue('list');await expect(f.locator('#cwsPrint-department')).toHaveValue('');
+  await f.getByRole('button',{name:'Annuleren',exact:true}).click();await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrint-period')).toHaveValue('current');await expect(f.locator('#cwsPrint-layout')).toHaveValue('timeline');await expect(f.locator('#cwsPrint-department')).toHaveValue('');
   await f.getByRole('button',{name:'Annuleren',exact:true}).click();expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(before);expect(writes).toEqual([]);
 });
 

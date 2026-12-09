@@ -1,5 +1,9 @@
 import {test,expect} from '@playwright/test';
+
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
 
 const PAPERS=[['A4',297,210],['A3',420,297],['A2',594,420],['A1',841,594],['A0',1189,841]];
 const PROJECTS=[['small',1],['ordinary',8],['dense',160]];

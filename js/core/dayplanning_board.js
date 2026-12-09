@@ -666,7 +666,7 @@
   }
   function savePreset() {
     const input = document.createElement("input"); input.className = "dp-input"; input.placeholder = t("Naam van deze weergave"); input.maxLength = 100; input.setAttribute("aria-label", t("Naam van deze weergave"));
-    W.UI.openModal({title:t("Weergave opslaan"),contentEl:input,actions:[{ label: t("Annuleren"), onClick: ({ close }) => close() }, { label: t("Opslaan"), className: "btn primary", onClick: ({ close }) => {
+    W.UI.openModal({title:t("Weergave opslaan"),contentEl:input,actions:[{ label: t("Annuleren"), onClick: ({ close }) => close() }, { label: t("Opslaan"), className: "btn primary", onClick: async ({ close }) => {
       const name = input.value.trim(); if (!name) { input.focus(); return; }
       const snapshot = clone(view); delete snapshot.savedViews; snapshot.panel = "";
       const saved = storedPresets(view.savedViews).filter(p => p.name !== name);
@@ -679,7 +679,13 @@
         notify(t("De weergave kan niet in deze browser worden opgeslagen."), true);
         return;
       }
-      setState({ savedViews: saved }); close();
+      view.savedViews = saved;
+      if (personal && !await personal.saveNow()) {
+        notify(t("De persoonlijke weergave kon niet worden gesynchroniseerd."), true);
+        return;
+      }
+      render();
+      close();
     } }]});
     input.focus();
   }
@@ -1154,7 +1160,14 @@
       return preview(t("Activiteit en tijd kiezen; de bestaande projectkoppeling blijft behouden"));
     }
     const scroller = targetTrack?.closest(".dp-scroll") || drag.sourceTrack.closest(".dp-scroll");
-    if (scroller) { const rect = scroller.getBoundingClientRect(); if (event.clientX > rect.right - 35) scroller.scrollLeft += 20; if (event.clientX < rect.left + view.leftWidth + 25) scroller.scrollLeft -= 20; if (!drag.resize && event.clientY > rect.bottom - 25) scroller.scrollTop += 12; if (!drag.resize && event.clientY < rect.top + 55) scroller.scrollTop -= 12; }
+    if (scroller) {
+      const rect = scroller.getBoundingClientRect();
+      if (event.clientX > rect.right - 35) scroller.scrollLeft += 20;
+      if (event.clientX < rect.left + view.leftWidth + 25) scroller.scrollLeft -= 20;
+      // A horizontal date change must not scroll its own target out from under the pointer.
+      if (!drag.resize && event.clientY - drag.startY > 5 && event.clientY > rect.bottom - 25) scroller.scrollTop += 12;
+      if (!drag.resize && drag.startY - event.clientY > 5 && event.clientY < rect.top + 55) scroller.scrollTop -= 12;
+    }
     if (!targetTrack) {
       if (drag.outline) drag.outline.hidden = true;
       drag.previewTrack = null;

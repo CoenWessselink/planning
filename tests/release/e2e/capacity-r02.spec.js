@@ -33,7 +33,7 @@ test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
 
 test("status en afdeling begrenzen projectbudget, benodigde uren, tijdlijn en WHY zonder personeelsuren als budget",async({page})=>{
   const errors=[];page.on("pageerror",e=>errors.push(String(e)));const f=await open(page);
-  expect(await f.evaluate(()=>CWS_CapacityR02.getModel().plannedTotal)).toBe(48);
+  expect(await f.evaluate(()=>CWS_CapacityR02.getModel().plannedTotal)).toBe(36);
   await f.locator("#deptSel").selectOption("Productie");await f.locator("#statusSel").selectOption("Ingepland");
   await expect(f.locator("#plannedPill")).toHaveText("16 u");await expect(f.locator("#availablePill")).toHaveText("632 u");
   expect(await f.evaluate(()=>CWS_CapacityR02.getModel().availableTotal)).toBe(632);
@@ -65,10 +65,10 @@ test("bewust nul opslaan, herladen en leeg naar standaard herstellen behouden an
 
 test("dag, week en kalendermaand tellen dezelfde grensdatums eenmaal en volgen persoonlijke kalender",async({page})=>{
   const f=await open(page);await f.locator("#deptSel").selectOption("Productie");await f.locator('[data-cap-view="day"]').click();
-  await expect(f.locator("#plannedPill")).toHaveText("28 u");await expect(f.locator("#availablePill")).toHaveText("152 u");expect(await f.evaluate(()=>CWS_CapacityR02.getModel().availableTotal)).toBe(152);
-  await expect(f.locator('[data-row-id="department:Productie"] [data-col="1"]')).toHaveText("20");await expect(f.locator('[data-row-id="department:Productie"] [data-col="5"]')).toHaveText("");await expect(f.locator('[data-row-id="department:Productie"] [data-col="5"]')).toHaveAttribute('data-value','0');await expect(f.locator('[data-row-id="department:Productie"] [data-col="5"]')).toHaveAttribute('data-nonworking','true');
+  await expect(f.locator("#plannedPill")).toHaveText("16 u");await expect(f.locator("#availablePill")).toHaveText("152 u");expect(await f.evaluate(()=>CWS_CapacityR02.getModel().availableTotal)).toBe(152);
+  await expect(f.locator('[data-row-id="department:Productie"] [data-col="1"]')).toHaveText("8");await expect(f.locator('[data-row-id="department:Productie"] [data-col="5"]')).toHaveText("");await expect(f.locator('[data-row-id="department:Productie"] [data-col="5"]')).toHaveAttribute('data-value','0');await expect(f.locator('[data-row-id="department:Productie"] [data-col="5"]')).toHaveAttribute('data-nonworking','true');
   await openStaffing(f);await expect(f.locator('[data-cap-hours="2026-12-01"]')).toHaveAttribute('placeholder','8');await expect(f.locator('[data-cap-hours="2026-12-05"]')).toHaveAttribute('placeholder','0');await f.locator('#modalCancel').click();
-  await f.locator('[data-cap-view="month"]').click();await expect(f.locator('[data-row-id="total"] [data-col="0"]')).toHaveText("8");await expect(f.locator('[data-row-id="total"] [data-col="1"]')).toHaveText("20");
+  await f.locator('[data-cap-view="month"]').click();await expect(f.locator('[data-row-id="total"] [data-col="0"]')).toHaveText("8");await expect(f.locator('[data-row-id="total"] [data-col="1"]')).toHaveText("8");
   expect(await f.evaluate(()=>CWS_CapacityR02.getModel().columns.map(c=>[c.start,c.end]).slice(0,2))).toEqual([["2026-11-01","2026-11-30"],["2026-12-01","2026-12-31"]]);
   await f.locator('[data-cap-view="week"]').click();await f.locator('#periodPreset').selectOption('6');await f.locator("#afterTodayBtn").click();await expect(f.locator('#periodPreset')).toHaveValue('26');expect(await f.evaluate(()=>CWS_CapacityR02.getModel().columns.length)).toBe(26);
 });

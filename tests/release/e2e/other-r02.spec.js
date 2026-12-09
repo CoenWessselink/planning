@@ -1,8 +1,12 @@
 import { test, expect } from '@playwright/test';
+
 import { DEFAULT_STATE_JSON } from '../../../functions/api/_shared.js';
 import fs from 'node:fs/promises';
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 
-const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:'http://127.0.0.1:8788'};
+test.use({storageState:internalCompanyStorage});
+
+const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:(process.env.CWS_TEST_BASE_URL || 'http://127.0.0.1:8788')};
 async function seed(request,{own=false,portalInvites=[],halfHour=false}={}){
   const response=await request.get('/api/state?payload=raw-state',{headers:{...headers,'X-CWS-State-Response':'raw-state'}});
   expect(response.ok()).toBe(true);

@@ -1,5 +1,9 @@
 import {test,expect} from '@playwright/test';
+
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
 
 const PROJECT='LABELS-R04';
 const iso=offset=>new Date(Date.UTC(2026,11,1+offset)).toISOString().slice(0,10);

@@ -441,7 +441,7 @@
     renderSupportBanner();
     announceContext();
   }
-  function renderNav() {
+  function availableTabs() {
     const admin = company?.role === "admin";
     const items = [
       ["overzicht", _t("Overzicht"), "▦"],
@@ -467,7 +467,10 @@
         ["dataverzoeken", _t("Gegevensverzoeken"), "□"],
         ["betaalinstellingen", _t("Betaalinstellingen"), "◇"],
       );
-    $("#portalNav").innerHTML = items
+    return items;
+  }
+  function renderNav() {
+    $("#portalNav").innerHTML = availableTabs()
       .map(
         ([id, text, icon]) =>
           L.html`<a class="nav-link ${tab === id || (tab === "dossier" && id === "platform") ? "active" : ""}" href="?tab=${id}" data-tab="${id}"><span class="nav-icon" aria-hidden="true">${navIcon(id)}</span>${text}</a>`,
@@ -1385,7 +1388,7 @@
         entry.searchParams.delete("expectedCompany"); entry.searchParams.delete("invite");
         history.replaceState({}, "", entry);
       }
-      if (!company) tab = "bedrijven";
+      if (!company && !availableTabs().some(([id]) => id === tab && id !== "overzicht")) tab = "bedrijven";
       // A purchase started on the website resumes at checkout after Access.
       // Do not change the selected company or guess between memberships. An
       // ambiguous account still gets the explicit company chooser below.

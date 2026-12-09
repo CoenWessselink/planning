@@ -1,7 +1,11 @@
 import { test, expect } from "@playwright/test";
+
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { DEFAULT_STATE_JSON } from "../../../functions/api/_shared.js";
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
 
 const PROJECT="gantt-r02-project";
 const working=iso=>![0,6].includes(new Date(iso+"T00:00:00Z").getUTCDay());

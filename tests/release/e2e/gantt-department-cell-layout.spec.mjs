@@ -1,7 +1,11 @@
 import {test,expect} from '@playwright/test';
+
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
 
 const PROJECT='department-column-layout';
 const auth={'X-CWS-Local-User-Email':'local-admin@cws.test'};

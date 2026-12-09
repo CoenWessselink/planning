@@ -3,7 +3,13 @@
   function connect({request, active, read, apply, conflict, failed}) {
     let version = null, pending = false, writing = false, stopped = false, blocked = false, timer;
     function usable() { return !stopped && active(); }
-    async function flush() {
+    let inFlight = null;
+    let loading = null;
+    function flush() {
+      if (!inFlight) inFlight = writePending().finally(() => { inFlight = null; });
+      return inFlight;
+    }
+    async function writePending() {
       if (!usable() || version === null || blocked || writing || !pending) return;
       pending = false;
       writing = true;
@@ -43,7 +49,17 @@
         if (usable() && (explicit || error.status !== 404)) failed(error);
       }
     }
-    return {load, schedule, close() { stopped = true; clearTimeout(timer); }};
+    async function saveNow() {
+      schedule();
+      if (loading) await loading;
+      if (inFlight) await inFlight;
+      if (pending && !blocked) await flush();
+      return usable() && version !== null && !pending && !blocked;
+    }
+    return {load(explicit) {
+      if (!loading) loading = load(explicit).finally(() => { loading = null; });
+      return loading;
+    }, schedule, saveNow, close() { stopped = true; clearTimeout(timer); }};
   }
   globalThis.CWSScreenPreferences = {connect};
 })();

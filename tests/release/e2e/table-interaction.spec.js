@@ -1,8 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { DEFAULT_STATE_JSON } from '../../../functions/api/_shared.js';
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 
-const HEADERS = { 'X-CWS-Local-User-Email':'local-admin@cws.test', Origin:'http://127.0.0.1:8788' };
+test.use({storageState:internalCompanyStorage});
+
+const HEADERS = { 'X-CWS-Local-User-Email':'local-admin@cws.test', Origin:(process.env.CWS_TEST_BASE_URL || 'http://127.0.0.1:8788') };
 
 async function serverState(request) {
   const response = await request.get('/api/state?payload=raw-state', { headers:{ ...HEADERS, 'X-CWS-State-Response':'raw-state' } });
@@ -146,7 +149,7 @@ test('Projecten: rechtsklik behoudt selectie; toetsenbordmenu opent alleen het g
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('menuitem', { name:'Alleen deze rij selecteren', exact:true })).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name:'Gantt', exact:true })).toBeFocused();
   await page.keyboard.press('Home');
   await page.keyboard.press('Enter');
   await expect(frame.locator('#npBackdrop')).toBeVisible();

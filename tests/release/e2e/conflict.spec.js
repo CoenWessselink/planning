@@ -1,7 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { DEFAULT_STATE_JSON } from "../../../functions/api/_shared.js";
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 
-const ORIGIN = "http://127.0.0.1:8788";
+test.use({storageState:internalCompanyStorage});
+
+const ORIGIN = (process.env.CWS_TEST_BASE_URL || "http://127.0.0.1:8788");
 const LOCAL_USER = "local-admin@cws.test";
 const HEADERS = { "X-CWS-Local-User-Email": LOCAL_USER, Origin: ORIGIN };
 

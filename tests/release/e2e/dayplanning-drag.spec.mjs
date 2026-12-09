@@ -356,7 +356,7 @@ test('mouse drags from a narrow bar action and from its painted outer borders on
   const dates = async () => (await state(request,baseURL,company.id)).value.planningAssignments.filter(row => row.ganttTaskId === 'T-N03').map(row => row.date).sort();
   const dayWidth = (await frame.locator('.dp-axis-lower .dp-axis-cell').first().boundingBox()).width;
   async function pointerDrag(zone, distance, dy = 0) {
-    await bar().scrollIntoViewIfNeeded();
+    await bar().evaluate(el => el.scrollIntoView({block:"center",inline:"nearest"}));
     const box = await bar().boundingBox();
     const menu = await bar().locator('[data-action="block-menu"]').boundingBox();
     const x = zone === 'menu' ? menu.x + menu.width / 2 : zone === 'left' ? box.x + 1 : box.x + box.width - 1;
