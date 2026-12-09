@@ -11,6 +11,10 @@ Op 9 december 2026 is de Planning-versie [2373dbb6](https://github.com/CoenWesss
 | Materiaal, gezamenlijke bron | 282 tests geslaagd. Een afzonderlijke browserproef bevestigde versieopslag, formules, tekeninglinks, afdrukvoorbeeld en leesrechten. |
 | Productie | De oplevering staat op de werk- en testbranches. Deze controles zijn uitgevoerd op testgegevens. |
 
+Een afzonderlijke 99e Windows-proef op dezelfde bronversie vergeleek de gedeelde vector-PDF voor de gekozen Gantt-periode byte voor byte met de originele download. Deze proef slaagde in 3,7 seconden.
+
+[Uitslag en looptijd per Windows-proef](windows-2373dbb6.json)
+
 Tijdens de eerste Windows-reeks bleken een sleepdoel en de gekozen personenweergave gevoelig voor hertekenen en direct herladen. Na de correctie bleven de oorspronkelijk gekozen rij en de medewerkersweergave behouden. De eindcontrole doorliep ook de 4 eerder mislukte gevallen, gelijktijdige bewerking, intrekken van gastrechten, delen van een bevroren bord, de originele Gantt-PDF en de nachtploeg.
 
 ## Vrije bedrijfsplanborden op 9 december

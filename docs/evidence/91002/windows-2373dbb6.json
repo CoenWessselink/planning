@@ -1,0 +1,603 @@
+{
+  "commit": "2373dbb6cb1300edbce8fe4e570edbd9b08d1d56",
+  "archiveSha256": "7730571E6CF20B3BD89AA66B97A33ED4DF58EAEE17953C4920955EFB306C8D64",
+  "platform": "Windows",
+  "browser": "Chrome 158.0.8127.108",
+  "node": "24.14.0",
+  "distFiles": 398,
+  "passed": 98,
+  "skipped": 0,
+  "failed": 0,
+  "retries": 0,
+  "elapsedSeconds": 165.9,
+  "tests": [
+    {
+      "name": "een beheerder deelt één vrij bord met een projectgast en kan de leesrechten weer intrekken",
+      "file": "board-sharing-91002.spec.mjs",
+      "line": 6,
+      "duration": "2.3s"
+    },
+    {
+      "name": "one click changes 3.56 to 10 on one day, turns the deficit red and updates Gantt phase/table/print after server reload",
+      "file": "capacity-daily-hours-r08.spec.mjs",
+      "line": 25,
+      "duration": "1.7s"
+    },
+    {
+      "name": "a blank weekend can be filled through an explicitly chosen existing task while grey calendar and all old days remain",
+      "file": "capacity-daily-hours-r08.spec.mjs",
+      "line": 38,
+      "duration": "1.5s"
+    },
+    {
+      "name": "an existing zero-hour day is editable and an explicit zero clears the cell and restores the green budget result",
+      "file": "capacity-daily-hours-r08.spec.mjs",
+      "line": 46,
+      "duration": "873ms"
+    },
+    {
+      "name": "actual hour fields and keyboard edit directly in the cell, including zero, while Escape and protected fields write nothing",
+      "file": "capacity-direct-hours-r07.spec.mjs",
+      "line": 28,
+      "duration": "1.6s"
+    },
+    {
+      "name": "native double-clicks open one inline editor, preserve draft, and never invent hours for a source-less cell",
+      "file": "capacity-direct-hours-r07.spec.mjs",
+      "line": 46,
+      "duration": "1.0s"
+    },
+    {
+      "name": "separate personnel capacity preserves exact day week and month bounds without changing project budgets or Gantt sources",
+      "file": "capacity-direct-hours-r07.spec.mjs",
+      "line": 55,
+      "duration": "2.2s"
+    },
+    {
+      "name": "mobile hour values open the same editors and retain a separate source explanation",
+      "file": "capacity-direct-hours-r07.spec.mjs",
+      "line": 65,
+      "duration": "918ms"
+    },
+    {
+      "name": "status en afdeling begrenzen projectbudget, benodigde uren, tijdlijn en WHY zonder personeelsuren als budget",
+      "file": "capacity-r02.spec.js",
+      "line": 34,
+      "duration": "913ms"
+    },
+    {
+      "name": "personeelscapaciteit annuleren gevolgd door WHY sluiten schrijft nooit nul-overrides",
+      "file": "capacity-r02.spec.js",
+      "line": 47,
+      "duration": "2.3s"
+    },
+    {
+      "name": "bewust nul opslaan, herladen en leeg naar standaard herstellen behouden andere dagen",
+      "file": "capacity-r02.spec.js",
+      "line": 56,
+      "duration": "1.4s"
+    },
+    {
+      "name": "dag, week en kalendermaand tellen dezelfde grensdatums eenmaal en volgen persoonlijke kalender",
+      "file": "capacity-r02.spec.js",
+      "line": 66,
+      "duration": "1.0s"
+    },
+    {
+      "name": "matrix behoudt kop en rijlabels en voldoende hoogte op 1280 bij 720",
+      "file": "capacity-r02.spec.js",
+      "line": 76,
+      "duration": "578ms"
+    },
+    {
+      "name": "CSV volgt gerenderde scope en actuele afdruk behoudt dezelfde cijfers en logo",
+      "file": "capacity-r02.spec.js",
+      "line": 83,
+      "duration": "981ms"
+    },
+    {
+      "name": "modulewissel bewaart filters en scroll, en Open Gantt schrijft alleen navigatiecontext",
+      "file": "capacity-r02.spec.js",
+      "line": 99,
+      "duration": "1.7s"
+    },
+    {
+      "name": "pure rekenbasis respecteert bedrijfssluiting en eindoverride; verplaatste bron telt één keer",
+      "file": "capacity-r02.spec.js",
+      "line": 114,
+      "duration": "462ms"
+    },
+    {
+      "name": "een tweede browser leest het vrije bord en behoudt een lopende celbewerking bij een gelijktijdige wijziging",
+      "file": "company-board-concurrent.spec.mjs",
+      "line": 24,
+      "duration": "2.2s"
+    },
+    {
+      "name": "company board holds free text outside capacity and restores exact versions",
+      "file": "company-planboard-91002.spec.mjs",
+      "line": 5,
+      "duration": "2.1s"
+    },
+    {
+      "name": "day board preferences persist across browsers and resolve a stale update explicitly",
+      "file": "company-planboard-91002.spec.mjs",
+      "line": 58,
+      "duration": "1.1s"
+    },
+    {
+      "name": "vrij planbord vult de selectie en bewaart de vastgezette rijen en kolommen",
+      "file": "company-planboard-91002.spec.mjs",
+      "line": 79,
+      "duration": "1.6s"
+    },
+    {
+      "name": "multi-selection pointer move preserves workload, source, people and every means booking together",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 37,
+      "duration": "1.4s"
+    },
+    {
+      "name": "moving an employee occurrence changes only that employee; moving a machine occurrence keeps people and other means",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 61,
+      "duration": "1.8s"
+    },
+    {
+      "name": "conflicting pointer resize is rejected without a partial save; Escape cancels a preview",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 82,
+      "duration": "1.4s"
+    },
+    {
+      "name": "column and group drag changes presentation only; direct employee and means editors are reachable",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 96,
+      "duration": "1.7s"
+    },
+    {
+      "name": "tablet touch drag uses the same canonical commit and day timeline",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 115,
+      "duration": "2.3s"
+    },
+    {
+      "name": "phone lenses show people and means first without changing canonical totals; machine filter excludes other means",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 138,
+      "duration": "1.3s"
+    },
+    {
+      "name": "untimed work moves by date and both calendar edges resize without opening properties or multiplying demand",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 159,
+      "duration": "3.3s"
+    },
+    {
+      "name": "hour-detail drag sets times for an unscheduled package in place and retains decimal workload",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 188,
+      "duration": "2.3s"
+    },
+    {
+      "name": "one-day moves and both edges remain reachable on a compact week bar",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 207,
+      "duration": "2.4s"
+    },
+    {
+      "name": "one-day moves and both edges remain reachable on a compact month bar",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 207,
+      "duration": "2.5s"
+    },
+    {
+      "name": "hour detail shows complete early and late shifts and restores its usual hours on the next day",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 224,
+      "duration": "1.1s"
+    },
+    {
+      "name": "shift range follows grouped rows and list action menus keep native keyboard behavior",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 249,
+      "duration": "1.3s"
+    },
+    {
+      "name": "drop multiple unassigned packages onto a named people row",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 278,
+      "duration": "1.4s"
+    },
+    {
+      "name": "drop multiple unassigned packages onto a named resources row",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 278,
+      "duration": "1.3s"
+    },
+    {
+      "name": "a calendar drag over the year boundary moves the single package exactly four days",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 301,
+      "duration": "1.2s"
+    },
+    {
+      "name": "unassigned filter includes a staffed task with outstanding hours",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 314,
+      "duration": "634ms"
+    },
+    {
+      "name": "named day planning view survives reload and stays within the selected company",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 328,
+      "duration": "1.3s"
+    },
+    {
+      "name": "mouse drags from a narrow bar action and from its painted outer borders on the customer board",
+      "file": "dayplanning-drag.spec.mjs",
+      "line": 346,
+      "duration": "3.1s"
+    },
+    {
+      "name": "planning master tables create, edit, refresh and retain both kinds of record",
+      "file": "dayplanning-master-tables.spec.mjs",
+      "line": 34,
+      "duration": "2.2s"
+    },
+    {
+      "name": "viewers open each table and read records with editing disabled",
+      "file": "dayplanning-master-tables.spec.mjs",
+      "line": 75,
+      "duration": "1.2s"
+    },
+    {
+      "name": "phone list shows chosen columns and keeps filtered work separate from employee availability",
+      "file": "dayplanning-master-tables.spec.mjs",
+      "line": 96,
+      "duration": "1.1s"
+    },
+    {
+      "name": "day print retains every booking detail and warnings, optional periods cannot introduce unseen work, and month scale defaults to its full board year",
+      "file": "dayplanning-print.spec.mjs",
+      "line": 6,
+      "duration": "1.9s"
+    },
+    {
+      "name": "settings create a machine and custom pool; planning edits the same master records and preserves nested availability",
+      "file": "dayplanning-settings.spec.mjs",
+      "line": 11,
+      "duration": "4.0s"
+    },
+    {
+      "name": "shared work opens for its exact recipient without membership and reconfirms the latest persisted work",
+      "file": "dayplanning.spec.mjs",
+      "line": 28,
+      "duration": "1.1s"
+    },
+    {
+      "name": "B0 work, people and means show one source of hours; dropdown assignment persists after reload",
+      "file": "dayplanning.spec.mjs",
+      "line": 48,
+      "duration": "1.7s"
+    },
+    {
+      "name": "quantity pools and readiness block invalid edits while actual and remaining hours survive D1 reload",
+      "file": "dayplanning.spec.mjs",
+      "line": 60,
+      "duration": "1.7s"
+    },
+    {
+      "name": "ISO scales, search, columns and printed selection use the canonical work packages",
+      "file": "dayplanning.spec.mjs",
+      "line": 70,
+      "duration": "1.5s"
+    },
+    {
+      "name": "mobile tap selection opens the same editable work and sharing explicitly creates a link without email",
+      "file": "dayplanning.spec.mjs",
+      "line": 82,
+      "duration": "1.1s"
+    },
+    {
+      "name": "real pointer dragging adds people and arbitrary means; move and resize retain all work links",
+      "file": "dayplanning.spec.mjs",
+      "line": 89,
+      "duration": "3.7s"
+    },
+    {
+      "name": "fractional draft hours persist and a Gantt resource label does not create phantom employee or equipment warnings",
+      "file": "dayplanning.spec.mjs",
+      "line": 114,
+      "duration": "1.5s"
+    },
+    {
+      "name": "work stock department and search narrow the picker independently of the visible board",
+      "file": "dayplanning.spec.mjs",
+      "line": 154,
+      "duration": "774ms"
+    },
+    {
+      "name": "splitting a stock package conserves demand and preserves its first crew and Gantt activity after reload",
+      "file": "dayplanning.spec.mjs",
+      "line": 186,
+      "duration": "2.6s"
+    },
+    {
+      "name": "repeated stock drops add employees to one work package and keep its time, equipment and hours",
+      "file": "dayplanning.spec.mjs",
+      "line": 216,
+      "duration": "3.8s"
+    },
+    {
+      "name": "adding means from stock keeps a staffed booking at its original time across hour, day and week views",
+      "file": "dayplanning.spec.mjs",
+      "line": 243,
+      "duration": "3.9s"
+    },
+    {
+      "name": "an explicitly timed package keeps its time for first crew and equipment, and an outside equipment drop can reschedule it",
+      "file": "dayplanning.spec.mjs",
+      "line": 271,
+      "duration": "3.8s"
+    },
+    {
+      "name": "a planner can keep a fractional draft after an actual booking conflict without changing the existing booking",
+      "file": "dayplanning.spec.mjs",
+      "line": 301,
+      "duration": "934ms"
+    },
+    {
+      "name": "CSV follows the intersection of checked work packages and the current board filters",
+      "file": "dayplanning.spec.mjs",
+      "line": 324,
+      "duration": "1.2s"
+    },
+    {
+      "name": "choosing loose work after a Gantt activity creates a distinct booking and leaves existing work intact",
+      "file": "dayplanning.spec.mjs",
+      "line": 353,
+      "duration": "811ms"
+    },
+    {
+      "name": "each picker retains its own search and the table can split work from its row menu",
+      "file": "dayplanning.spec.mjs",
+      "line": 381,
+      "duration": "1.4s"
+    },
+    {
+      "name": "a stale project form and subsequent loose work package confirm the shared save before closing",
+      "file": "dayplanning.spec.mjs",
+      "line": 412,
+      "duration": "3.6s"
+    },
+    {
+      "name": "comparing simultaneous edits to the same work package in nl preserves the saved value and local draft",
+      "file": "dayplanning.spec.mjs",
+      "line": 457,
+      "duration": "2.9s"
+    },
+    {
+      "name": "comparing simultaneous edits to the same work package in en preserves the saved value and local draft",
+      "file": "dayplanning.spec.mjs",
+      "line": 457,
+      "duration": "866ms"
+    },
+    {
+      "name": "comparing simultaneous edits to the same work package in de preserves the saved value and local draft",
+      "file": "dayplanning.spec.mjs",
+      "line": 457,
+      "duration": "2.8s"
+    },
+    {
+      "name": "keyboard editing of the planning date keeps its year segment until the date is committed",
+      "file": "dayplanning.spec.mjs",
+      "line": 475,
+      "duration": "947ms"
+    },
+    {
+      "name": "91002 classic and calendar use the same assignments, project IDs and hours",
+      "file": "dayplanning.spec.mjs",
+      "line": 520,
+      "duration": "965ms"
+    },
+    {
+      "name": "selected work previews before a move, rejects a stale preview and confirms once after reload",
+      "file": "dayplanning.spec.mjs",
+      "line": 545,
+      "duration": "1.9s"
+    },
+    {
+      "name": "lasinspectie uit een werkpakket blijft na opslaan uitsluitend bij het gekozen project",
+      "file": "dayplanning.spec.mjs",
+      "line": 588,
+      "duration": "1.5s"
+    },
+    {
+      "name": "vaste montageploeg boekt een nachtdienst op twee kalenderdagen en bewaart de werkelijke uren",
+      "file": "dayplanning.spec.mjs",
+      "line": 624,
+      "duration": "3.1s"
+    },
+    {
+      "name": "zes sectorprojecten doorlopen sjabloonkeuze, genereren en herladen met dezelfde afhankelijkheden",
+      "file": "dayplanning.spec.mjs",
+      "line": 696,
+      "duration": "6.4s"
+    },
+    {
+      "name": "changing the day-board lens retains its drag target on the next animation frame",
+      "file": "dayplanning.spec.mjs",
+      "line": 757,
+      "duration": "557ms"
+    },
+    {
+      "name": "a change from resources to people immediately before reloading preserves the personal lens",
+      "file": "dayplanning.spec.mjs",
+      "line": 769,
+      "duration": "764ms"
+    },
+    {
+      "name": "Gantt task hierarchy — desktop and persisted data › legacy rows with noncontiguous recorded parents render as complete phases without saving until an explicit edit",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 118,
+      "duration": "986ms"
+    },
+    {
+      "name": "Gantt task hierarchy — desktop and persisted data › legacy column preferences keep six real row actions and indentation is reversible without changing leaf work or the project budget",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 145,
+      "duration": "1.6s"
+    },
+    {
+      "name": "Gantt task hierarchy — desktop and persisted data › up and down move a collapsed phase with its whole subtree while keeping dates, hours, selection and collapse state",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 196,
+      "duration": "1.2s"
+    },
+    {
+      "name": "Gantt task hierarchy — desktop and persisted data › bulk selection indents two tasks together and toolbar and context actions use the same hierarchy behavior",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 245,
+      "duration": "1.6s"
+    },
+    {
+      "name": "Gantt task hierarchy — desktop and persisted data › copying a phase remaps internal dependencies, keeps external links and deleting requires the actual subtree count with cancel and undo",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 277,
+      "duration": "1.1s"
+    },
+    {
+      "name": "Gantt task hierarchy — desktop and persisted data › print distinguishes the summary from four work tasks and capacity counts each work hour once after save and navigation",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 320,
+      "duration": "1.3s"
+    },
+    {
+      "name": "Gantt task hierarchy — desktop and persisted data › a saved narrow task pane keeps the action header aligned while data columns scroll beside it",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 355,
+      "duration": "736ms"
+    },
+    {
+      "name": "Gantt task hierarchy — desktop and persisted data › locked source work blocks direct buttons and the command API atomically",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 370,
+      "duration": "589ms"
+    },
+    {
+      "name": "Gantt task hierarchy — desktop and persisted data › a revision disables row, toolbar, context and command edits, and returning to live restores the controls",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 386,
+      "duration": "896ms"
+    },
+    {
+      "name": "Gantt task hierarchy — desktop and persisted data › a real viewer account cannot change hierarchy through controls, the command API or a forged state request",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 403,
+      "duration": "690ms"
+    },
+    {
+      "name": "Gantt task hierarchy — real touch controls › the mobile timeline exposes all six touch actions and keeps every row aligned with its Gantt lane",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 430,
+      "duration": "1.1s"
+    },
+    {
+      "name": "Gantt task hierarchy — real touch controls › all six mobile actions can be tapped, keep work intact and fit the phone without horizontal overflow",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 449,
+      "duration": "1.6s"
+    },
+    {
+      "name": "91002 grouped pointer move preserves task links and durations in one undo step",
+      "file": "gantt-hierarchy.spec.mjs",
+      "line": 492,
+      "duration": "1.3s"
+    },
+    {
+      "name": "department and other filters independently update the pinned Gantt preview, exact range and one-page output",
+      "file": "gantt-print-options-r08.spec.mjs",
+      "line": 34,
+      "duration": "1.7s"
+    },
+    {
+      "name": "toolbar, menu, context, legacy API and revision print all open the same dialog without automatic printing",
+      "file": "gantt-print-options-r08.spec.mjs",
+      "line": 53,
+      "duration": "1.9s"
+    },
+    {
+      "name": "deleted department names stay out of current Gantt controls and print while historical tasks and hours remain",
+      "file": "gantt-print-options-r08.spec.mjs",
+      "line": 65,
+      "duration": "1.1s"
+    },
+    {
+      "name": "calculated hours and a work drawing survive a save and print without changing scheduled capacity",
+      "file": "planboard-fields-91002.spec.mjs",
+      "line": 6,
+      "duration": "2.5s"
+    },
+    {
+      "name": "planner publishes a full filtered board and the named guest reads and acknowledges the frozen version",
+      "file": "planboard-publication.spec.mjs",
+      "line": 6,
+      "duration": "2.3s"
+    },
+    {
+      "name": "recipient sees the frozen formula and permitted drawing URL without querying live company data",
+      "file": "planboard-publication.spec.mjs",
+      "line": 85,
+      "duration": "206ms"
+    },
+    {
+      "name": "project invitation review and honest mail result work on desktop and phone, without changing planning",
+      "file": "project-invitations.spec.mjs",
+      "line": 26,
+      "duration": "1.0s"
+    },
+    {
+      "name": "acceptance preserves language and opens the invited project and read-only daily planning without checkout or other projects",
+      "file": "project-invitations.spec.mjs",
+      "line": 42,
+      "duration": "1.8s"
+    },
+    {
+      "name": "mixed project grants enable planning only for the selected permitted project",
+      "file": "project-invitations.spec.mjs",
+      "line": 82,
+      "duration": "1.0s"
+    },
+    {
+      "name": "own-task member updates progress in the project dialog and hidden work remains unchanged",
+      "file": "project-invitations.spec.mjs",
+      "line": 90,
+      "duration": "719ms"
+    },
+    {
+      "name": "project access can be changed and revoked in the overview and revocation reaches an already open guest",
+      "file": "project-invitations.spec.mjs",
+      "line": 96,
+      "duration": "1.4s"
+    },
+    {
+      "name": "project invitation form uses en consistently",
+      "file": "project-invitations.spec.mjs",
+      "line": 101,
+      "duration": "405ms"
+    },
+    {
+      "name": "project invitation form uses de consistently",
+      "file": "project-invitations.spec.mjs",
+      "line": 101,
+      "duration": "464ms"
+    },
+    {
+      "name": "existing company viewer receives additive editing in one project and stays viewer elsewhere",
+      "file": "project-invitations.spec.mjs",
+      "line": 104,
+      "duration": "1.1s"
+    }
+  ]
+}
