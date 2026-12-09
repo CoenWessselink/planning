@@ -448,3 +448,25 @@ test('planboard versions, undo, redo, locks and free text preserve canonical pla
   assert.deepEqual((await jsonBody(await read('&version=1'))).board.document,doc);
   assert.deepEqual(JSON.parse(db.sqlite.prepare("SELECT state_json FROM app_state WHERE tenant_id=?").get(A).state_json).planningAssignments||[],[]);
 });
+
+test('only platform operators can link native product tenants; every change preserves the previous mapping',async t=>{
+  const {onRequestGet,onRequestPost}=await import('../../../functions/api/platform-customers.js');
+  const db=await fixture(t),env={CWS_PLATFORM_ADMIN_EMAILS:OWNER_A};
+  const base={id:'steel',version:0,name:'Steel',products:{planning:A,material:'m1',weld:null},reason:'Accountcontrole'};
+  const write=(body,email=OWNER_A)=>onRequestPost(ctx(db,'/api/platform-customers',{env,email,method:'POST',body}));
+  const read=(query='',email=OWNER_A)=>onRequestGet(ctx(db,'/api/platform-customers'+query,{env,email}));
+  assert.equal((await write(base,OWNER_B)).status,403);
+  assert.equal((await write({...base,products:{...base.products,planning:'unknown'}})).status,409);
+  assert.equal((await write(base)).status,201);
+  const updated={...base,version:1,products:{...base.products,weld:'w1'}};
+  assert.equal((await write(updated)).status,200);
+  assert.equal((await write(updated)).status,409);
+  assert.equal((await write({...base,id:'second',products:{...base.products,planning:B}})).status,409);
+  assert.equal((await read('?id=steel',OWNER_B)).status,403);
+  const detail=await (await read('?id=steel')).json();
+  assert.deepEqual(detail.history.map(h=>h.products.weld),['w1',null]);
+  assert.equal(detail.history[0].updatedBy,OWNER_A);
+  assert.equal((await (await read('?q=Steel')).json()).customers.length,1);
+  assert.equal((await (await read('?q=missing')).json()).customers.length,0);
+  assert.throws(()=>db.sqlite.exec("DELETE FROM cws_platform_customer_history"),/IMMUTABLE/);
+});
