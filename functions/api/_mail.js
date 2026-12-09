@@ -232,6 +232,7 @@ export async function sendRevisionEmail(env, dispatch, url) {
   if(!config)return {status:'not_configured',id:null};
   const recipient=dispatch.recipient;
   if(!EMAIL_PATTERN.test(recipient)||recipient.length>254)return failed();
+  url=customerMailUrl(url);
   const subject='A planning revision has been shared with you';
   const text=`Sign in with ${recipient} to view the saved planning revision and acknowledge receipt.\n\n${url}\n\nThis link expires on ${dispatch.expires_at}.`;
   return deliverMessage(config,recipient,'cws-revision-'+dispatch.id,{

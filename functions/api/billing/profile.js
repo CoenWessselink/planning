@@ -1,6 +1,6 @@
 import { normalizeBillingAddress, parseJson, readBillingBody, eventStatement } from '../_billing.js';
 import { requireCompanyContext } from '../_tenancy.js';
-import { assertSameOrigin, errorResponse, json } from '../_shared.js';
+import { assertSameOrigin, errorResponse, httpError, json } from '../_shared.js';
 
 export async function onRequestGet(context){
   try{
@@ -27,5 +27,10 @@ export async function onRequestPut(context){
       eventStatement(scope.db,scope.tenantId,null,'billing_profile_updated',{by:scope.identity.email,changedFields:Object.keys(billing).filter(k=>parseJson(previous?.billing_json)[k]!==billing[k])})
     ]);
     return json({ok:true,billing,updatedAt});
-  }catch(error){return errorResponse(error);}
+  }catch(error){
+    if(String(error?.message).includes('CWS_SUBSCRIPTION_BILLING_COUNTRY_REVIEW')){
+      return errorResponse(httpError('Voor een buitenlands factuuradres is een offerte op maat nodig.',400,'BILLING_COUNTRY_REVIEW_REQUIRED'));
+    }
+    return errorResponse(error);
+  }
 }

@@ -2,6 +2,21 @@
   'use strict';
   const t=value=>window.CWSLocale?.t?.(value)||value;
   const text=(doc,tag,value)=>{const el=doc.createElement(tag);el.textContent=value;return el;};
+  const mailStatuses={
+    not_requested:'Geen e-mail aangevraagd',sent:'Geaccepteerd door maildienst',
+    delivered:'Aflevering bevestigd door maildienst',failed:'E-mail geweigerd',
+    not_configured:'Maildienst niet ingesteld',sending:'Verzendstatus nog onbekend',
+  };
+  function mailStatus(delivery){
+    if(delivery.mailStatus==='sending'&&delivery.nextMailAttemptAt)return t('E-mail staat in de wachtrij');
+    return t(mailStatuses[delivery.mailStatus]||'Verzendstatus nog onbekend');
+  }
+  function displayDate(value){
+    const date=new Date(value);
+    return Number.isNaN(date.getTime())?'':date.toLocaleString(window.CWSLocale?.locale?.()||'nl-NL',{
+      dateStyle:'short',timeStyle:'short',
+    });
+  }
   async function api(url,body){
     const res=await window.CWSCompany.fetch(url,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',
       headers:{Accept:'application/json','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
@@ -80,22 +95,73 @@
   function open(doc,projectId,revision){
     const modal=doc.createElement('dialog'),heading=text(doc,'h2',t('Revisie delen')+' · '+revision.revNo);
     modal.style.cssText='width:min(650px,90vw);border:1px solid #9aacc0;border-radius:8px;padding:1rem';
-    const picker=doc.createElement('div'),mail=doc.createElement('input'),label=doc.createElement('label'),share=text(doc,'button',t('Delen')),close=text(doc,'button',t('Sluiten')),log=text(doc,'pre',''),summary=text(doc,'p','');
+    const picker=doc.createElement('div'),mail=doc.createElement('input'),label=doc.createElement('label'),share=text(doc,'button',t('Delen')),close=text(doc,'button',t('Sluiten')),log=doc.createElement('div'),summary=text(doc,'p','');
     mail.type='checkbox';label.append(mail,doc.createTextNode(' '+t('E-mail versturen')));share.type=close.type='button';
-    log.style.whiteSpace='pre-wrap';summary.setAttribute('role','status');
-    modal.append(heading,picker,label,doc.createElement('hr'),share,close,summary,text(doc,'h3',t('Verzendhistorie')),log);
+    const reload=text(doc,'button',t('Historie vernieuwen'));
+    reload.type='button';
+    summary.setAttribute('role','status');
+    modal.append(heading,picker,label,doc.createElement('hr'),share,close,summary,text(doc,'h3',t('Verzendhistorie')),reload,log);
     doc.body.append(modal);modal.showModal();const get=recipientField(picker,projectId),send=deliver(projectId,revision.id);
-    const refresh=async()=>{
+    let loadNumber=0;
+    async function refresh(){
+      const number=++loadNumber;
       const data=await api('/api/revision-deliveries?'+new URLSearchParams({projectId,revisionId:revision.id}));
-      log.textContent=(data.deliveries||[]).map(d=>[d.recipient,d.mailStatus,d.acknowledgedAt?t('Ontvangen')+' '+d.acknowledgedAt:'',d.revokedAt?t('Ingetrokken'):''].filter(Boolean).join(' · ')).join('\n')||t('Nog niet gedeeld.');
-    };
-    void refresh().catch(error=>{log.textContent=error.message;});
+      if(number!==loadNumber||!modal.isConnected)return;
+      log.replaceChildren();
+      if(!data.deliveries.length){log.textContent=t('Nog niet gedeeld.');return;}
+      const list=doc.createElement('ul');
+      for(const d of data.deliveries){
+        const row=doc.createElement('li');
+        row.style.cssText='padding:.55rem 0;overflow-wrap:anywhere';
+        row.append(text(doc,'strong',d.recipient),text(doc,'div',mailStatus(d)));
+        row.append(text(doc,'div',t('Gedeeld door')+' '+d.createdBy+' · '+displayDate(d.createdAt)));
+        const active=!d.revokedAt&&Date.parse(d.expiresAt)>Date.now();
+        if(d.revokedAt)row.append(text(doc,'div',t('Link ingetrokken op')+' '+displayDate(d.revokedAt)));
+        else if(!active)row.append(text(doc,'div',t('Link verlopen op')+' '+displayDate(d.expiresAt)));
+        else if(d.nextMailAttemptAt)row.append(text(doc,'div',t('Volgende verzendpoging')+' · '+displayDate(d.nextMailAttemptAt)));
+        if(d.acknowledgedAt)row.append(text(doc,'div',t('Ontvangst bevestigd op')+' '+displayDate(d.acknowledgedAt)));
+        if(active&&d.url){
+          const copy=text(doc,'button',t('Link kopiëren'));
+          copy.type='button';
+          const address=doc.createElement('input');
+          address.type='text';address.readOnly=true;address.value=d.url;address.hidden=true;
+          address.setAttribute('aria-label',t('Persoonlijke revisielink'));
+          copy.onclick=async()=>{
+            try{
+              await doc.defaultView.navigator.clipboard.writeText(d.url);
+              summary.textContent=t('Link gekopieerd')+' · '+d.recipient;
+            }catch{
+              address.hidden=false;address.focus();address.select();
+            }
+          };
+          row.append(copy,address);
+        }
+        function addAction(label,action){
+          const button=text(doc,'button',t(label));button.type='button';row.append(button);
+          button.onclick=async()=>{
+            if(action==='revoke'&&!doc.defaultView.confirm(t('Deze persoonlijke link intrekken?')))return;
+            row.querySelectorAll('button').forEach(el=>{el.disabled=true;});
+            try{
+              const response=await api('/api/revision-deliveries',{action,id:d.id,...(action==='retryEmail'?{mailAttempts:d.mailAttempts}:{})});
+              summary.textContent=d.recipient+' · '+(action==='revoke'?t('Link ingetrokken'):mailStatus(response.delivery));
+            }catch(error){summary.textContent=error.message;}
+            try{await refresh();}catch(error){log.textContent=error.message;}
+          };
+        }
+        if(active&&d.canRetryEmail)addAction('E-mail opnieuw proberen','retryEmail');
+        if(active&&d.canRevoke)addAction('Link intrekken','revoke');
+        list.append(row);
+      }
+      log.append(list);
+    }
+    reload.onclick=()=>refresh().catch(error=>{log.textContent=error.message;});
+    void reload.onclick();
     close.onclick=()=>modal.close();modal.onclose=()=>modal.remove();
     share.onclick=async()=>{
       const recipients=get();if(!recipients.length){summary.textContent=t('Kies minstens één ontvanger.');return;}
       share.disabled=true;
       try{
-        const results=await send(recipients,mail.checked);summary.textContent=results.map(x=>x.address+' · '+(x.error||x.delivery.mailStatus)).join(' / ');
+        const results=await send(recipients,mail.checked);summary.textContent=results.map(x=>x.address+' · '+(x.error||mailStatus(x.delivery))).join(' / ');
         await refresh();
       }catch(error){summary.textContent=error.message;}finally{share.disabled=false;}
     };

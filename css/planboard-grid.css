@@ -29,6 +29,17 @@
 .cws-board-editor .pb-pinned-row,.cws-board-editor .pb-pinned-column{position:sticky;z-index:1;background-color:#f7faff}
 .cws-board-editor .pb-pinned-row.pb-pinned-column,.cws-board-editor tbody th.pb-pinned-row{z-index:2}
 .cws-board-editor thead .pb-pinned-column{z-index:4}
+
+.pb-revisions{box-sizing:border-box;width:min(42rem,94vw);max-height:88vh;overflow:auto;background:white;color:#142b44;border:1px solid #b9ccdc;border-radius:8px;padding:1.2rem;font:14px/1.45 system-ui,sans-serif}
+.pb-revisions::backdrop{background:#10233870}
+.pb-revisions header{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.pb-revisions h2,.pb-revisions h3,.pb-revisions p{margin:.25rem 0 .65rem}
+.pb-revisions form,.pb-revisions section{display:grid;align-content:start;gap:.55rem;margin-top:1rem;border-top:1px solid #ccd8df;padding-top:1rem}
+.pb-revisions label{display:grid;gap:.25rem}.pb-revisions label.pb-confirm{display:flex;align-items:flex-start;gap:.5rem}
+.pb-revisions input,.pb-revisions select,.pb-revisions button{font:inherit;padding:.45rem;color:inherit}
+.pb-revisions button{width:fit-content;cursor:pointer}.pb-revisions input[type=checkbox]{flex:none}
+.pb-revisions .pb-delivery{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;padding:.65rem 0;border-bottom:1px solid #e1e9ed;overflow-wrap:anywhere}
+.pb-revisions .pb-delivery strong{flex-basis:100%}.pb-revisions [hidden]{display:none}
 .pb-sharing {box-sizing:border-box;width:min(34rem,94vw);max-height:85vh;overflow:auto;border:1px solid #9aacc0;border-radius:8px;padding:1.25rem;color:#213349;background:#fff}
 .pb-sharing::backdrop {background:rgb(24 42 65 / 40%)}
 .pb-sharing h2 {margin-top:0}.pb-sharing form,.pb-sharing li {display:flex;align-items:end;gap:.65rem;flex-wrap:wrap}

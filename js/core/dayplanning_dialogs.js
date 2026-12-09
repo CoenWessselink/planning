@@ -441,6 +441,86 @@
     const render=()=>{$('[data-column-list]',d.el).innerHTML=ordered.map((c,i)=>`<div class="dp-column-choice" draggable="true" data-column-key="${esc(c.key)}"><label><input type="checkbox" value="${esc(c.key)}" ${selected.has(c.key)?'checked':''}>${esc(c.label)}</label><div><button type="button" data-column-up="${i}" aria-label="${esc(t('Omhoog'))}" ${i===0?'disabled':''}>↑</button><button type="button" data-column-down="${i}" aria-label="${esc(t('Omlaag'))}" ${i===ordered.length-1?'disabled':''}>↓</button></div></div>`).join('');$$('input',d.el).forEach(n=>n.onchange=()=>n.checked?selected.add(n.value):selected.delete(n.value));$$('[data-column-up],[data-column-down]',d.el).forEach(n=>n.onclick=()=>{const i=Number(n.dataset.columnUp??n.dataset.columnDown),j=i+(n.dataset.columnUp!==undefined?-1:1);[ordered[i],ordered[j]]=[ordered[j],ordered[i]];render();});$$('[data-column-key]',d.el).forEach(n=>{n.ondragstart=e=>e.dataTransfer.setData('text/x-cws-column',n.dataset.columnKey);n.ondragover=e=>e.preventDefault();n.ondrop=e=>{e.preventDefault();const key=e.dataTransfer.getData('text/x-cws-column'),from=ordered.findIndex(c=>c.key===key),to=ordered.findIndex(c=>c.key===n.dataset.columnKey);if(from<0||to<0)return;ordered.splice(to,0,ordered.splice(from,1)[0]);render();};});};render();d.action('Annuleren',()=>d.close());d.action('Toepassen',()=>{if(!selected.size)throw new Error(t('Kies minimaal één kolom.'));B().setState({columns:ordered.filter(c=>selected.has(c.key)).map(c=>c.key),...(window.matchMedia('(max-width: 700px)').matches?{layout:'table'}:{})});d.close();},{primary:true});return d;
   }
 
+  function canSimulateMove() {
+    const identity = window.parent?.CWSCompany?.get?.();
+    const user = C().getCurrentUser?.();
+    return identity?.companyId && identity.email && !identity.supportSession &&
+      user?.accessScope === 'company' && ['admin', 'planner'].includes(user.role) &&
+      C().storageStatus?.mode === 'api' && !C().recovery?.isLocalTestMode?.() && !state().meta?.fictitious;
+  }
+  function openMoveScenario(ids) {
+    if (!canSimulateMove() || !ids.length) return;
+    const company = window.parent.CWSCompany, identity = company.get();
+    const sameCompany = () => canSimulateMove() && company.get().companyId === identity.companyId && company.get().email === identity.email;
+    const items = new Map(M().list(state()).map(item => [item.id, item]));
+    const d = dialog('Verplaatsing simuleren', `<form><fieldset class="dp-form-grid">
+      ${field('Verschuiving in dagen',input('days',1,'number','required step="1"'))}
+      ${field('Verschuiving in minuten',input('minutes',0,'number','required step="1"'))}</fieldset></form>
+      <div data-scenario-result aria-live="polite"></div>`, {testid:'dp-move-scenario'});
+    const form = $('form',d.el), controls = $('fieldset',form), output = $('[data-scenario-result]',d.el);
+    let preview = null;
+    const reset = () => { preview = null; confirm.hidden = true; output.replaceChildren(); d.error(''); };
+    const reload = async () => {
+      if (!sameCompany() || C().hasPendingChanges() || !await C().loadServerVersion()) {
+        throw new Error(t('Sla de openstaande wijzigingen op en herlaad de planning.'));
+      }
+    };
+    async function send(body) {
+      if (!sameCompany()) throw new Error(t('De bedrijfsomgeving is gewijzigd. Open de dagplanning opnieuw.'));
+      const response = await company.fetch('/api/planning/scenarios', {
+        method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        if (result.code === 'STATE_VERSION_CONFLICT') {
+          reset();
+          reloadButton.hidden = false;
+          throw new Error(t('De planning is gewijzigd. Herlaad en bekijk de verplaatsing opnieuw.'));
+        }
+        throw new Error(t(result.error || 'De aanvraag is niet gelukt.'));
+      }
+      return result;
+    }
+    const displaySlot = row => [row.date, [row.startTime,row.endTime].filter(Boolean).join('–')].filter(Boolean).join(' ');
+    const previewButton = d.action('Voorbeeld bekijken', async () => {
+      reset();
+      if (!form.reportValidity()) return;
+      const days = form.elements.days.valueAsNumber, minutes = form.elements.minutes.valueAsNumber;
+      controls.disabled = true;
+      try {
+        if (C().hasPendingChanges()) await persist('before-planning-scenario');
+        const result = await send({action:'preview',baseVersion:C().getRemoteVersion(),assignmentIds:ids,days,minutes});
+        if (!d.el.isConnected || !sameCompany()) return;
+        preview = result;
+        output.innerHTML = `<table class="dp-detail-table"><thead><tr>${['Werkpakket','Huidig','Voorstel'].map(key=>`<th>${esc(t(key))}</th>`).join('')}</tr></thead><tbody>${result.changes.map(change=>
+          `<tr><th>${esc(items.get(change.before.id)?.title || change.before.id)}</th><td>${esc(displaySlot(change.before))}</td><td>${esc(displaySlot(change.after))}</td></tr>`).join('')}</tbody></table>
+          ${result.warnings.length ? '<ul>'+result.warnings.map(issue=>'<li>'+esc(t(issue.message))+'</li>').join('')+'</ul>' : ''}`;
+        confirm.hidden = false;
+      } finally { controls.disabled = false; }
+    }, {testid:'dp-preview-move'});
+    const confirm = d.action('Verplaatsing bevestigen', async () => {
+      if (!preview) return;
+      if (C().hasPendingChanges() || C().getRemoteVersion() !== preview.baseVersion) {
+        reset();
+        throw new Error(t('Bekijk eerst een nieuw voorbeeld van de verplaatsing.'));
+      }
+      controls.disabled = true;
+      previewButton.disabled = true;
+      try {
+        await send({action:'confirm',id:preview.id,confirmed:true});
+        reset();
+        output.textContent = t('De verplaatsing is opgeslagen.');
+        reloadButton.hidden = false;
+        await reload();
+      } finally { controls.disabled = false; previewButton.disabled = false; }
+    }, {primary:true,testid:'dp-confirm-move'});
+    const reloadButton = d.action('Planning herladen', reload, {testid:'dp-reload-scenario'});
+    confirm.hidden = reloadButton.hidden = true;
+    form.addEventListener('input', reset);
+    form.onsubmit = event => { event.preventDefault(); previewButton.click(); };
+    d.action('Sluiten', () => d.close());
+    return d;
+  }
   function openBatch(ids=[]){
     const items=[...new Set(ids)].map(getAssignment).filter(Boolean);if(!items.length)return toast(t('Selecteer eerst één of meer werkpakketten.'));
     const d=dialog('Selectie verplaatsen',`<form><p>${esc(t('Alle gekoppelde medewerkers, middelen en werkplekken schuiven mee.'))}</p><div class="dp-form-grid">${field('Dagen verschuiven',input('days',0,'number','step="1" min="-3650" max="3650"'))}${field('Minuten verschuiven',input('minutes',30,'number','step="15" min="-1440" max="1440"'))}</div><div data-batch-preview aria-live="polite"></div></form>`,{testid:'dp-batch-dialog'});const form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
@@ -617,5 +697,5 @@
     async function create(sendEmail){if(!form.reportValidity())return;await persist('before-planning-share');const results=[];for(const a of items){if(!state().planningAssignments?.some(x=>x.id===a.id))throw new Error(t('Sla het werkpakket eerst op voordat je het deelt.'));const data=await request('/api/planning-share',{action:'create',assignmentId:a.id,email:form.elements.email.value.trim(),displayName:form.elements.displayName.value.trim(),expiresAt:new Date(form.elements.expiresAt.value+'T23:59:59').toISOString(),requireConfirmation:form.elements.requireConfirmation.value==='true',sendEmail});results.push({title:a.title,...data});$('[data-share-output]',form).innerHTML=results.map(r=>`<div class="dp-share-result"><strong>${esc(r.title)}</strong><p>${esc(t(r.emailSent?'Uitnodiging verstuurd.':r.deliveryStatus==='sending'?'Deel-link aangemaakt. De uitkomst van de e-mailverzending is nog onzeker. Er wordt niet automatisch opnieuw verstuurd.':sendEmail?'Deel-link aangemaakt. De e-mailverzending is niet bevestigd; gebruik de link hieronder.':'Deel-link aangemaakt.'))}</p><input readonly value="${esc(r.shareUrl||r.url||'')}" aria-label="${esc(t('Deel-link'))}"><button type="button" class="dp-button" data-copy-share="${esc(r.shareUrl||r.url||'')}">${esc(t('Link kopiëren'))}</button></div>`).join('');}$$('[data-copy-share]',form).forEach(n=>n.onclick=async()=>{try{await navigator.clipboard.writeText(n.dataset.copyShare);n.textContent=t('Gekopieerd');}catch(_){n.previousElementSibling.select();}});await refresh();}
     d.action('Sluiten',()=>d.close());d.action('Deel-link maken',()=>create(false),{testid:'dp-create-share'});d.action('Uitnodiging versturen',()=>create(true),{primary:true,testid:'dp-send-share'});refresh();return d;
   }
-  window.CWS_DayPlanningDialogs={canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,openBatch,openSplit,openRemaining,openShare,print,saveItems};
+  window.CWS_DayPlanningDialogs={canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,openBatch,openSplit,openRemaining,openShare,print,saveItems};
 })();

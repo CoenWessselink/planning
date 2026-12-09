@@ -54,10 +54,10 @@ function validateDocument(doc) {
   return links;
 }
 
-async function scopeFor(context,write=false) {
+export async function planboardScope(context,write=false,{allowProjectReads=false}={}) {
   const scope=await requireCompanyContext(context,{requireExpectedCompany:write});
   const modules=configuredCompanyModules(scope.company);
-  if(!modules.includes('*')&&!modules.includes('planbord'))
+  if((scope.user.accessScope==='projects' && !allowProjectReads && !write) || (!modules.includes('*')&&!modules.includes('planbord')))
     throw httpError('Geen toegang tot dit bedrijfsplanbord.',403,'BOARD_ACCESS_REQUIRED');
   if(write&&(scope.user.accessScope==='projects'||!canWriteState(scope.user))) throw httpError('Geen schrijfrechten voor dit planbord.',403,'WRITE_FORBIDDEN');
   return scope;
@@ -70,7 +70,7 @@ async function revision(db,company,id,version) {
 }
 export async function onRequestGet(context) {
   try {
-    const scope=await scopeFor(context),{db,tenantId}=scope;
+    const scope=await planboardScope(context,false,{allowProjectReads:true}),{db,tenantId}=scope;
     const query=new URL(context.request.url).searchParams;
     if(scope.user.accessScope==='projects')return await readGuestBoards(scope,query,query.has('id')?key(query.get('id')):null);
     if(query.has('members'))return await listBoardGuests(scope,key(query.get('id')));
@@ -101,7 +101,7 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   try {
     assertSameOrigin(context.request,context.env);
-    const scope=await scopeFor(context,true),{db,tenantId,identity}=scope;
+    const scope=await planboardScope(context,true),{db,tenantId,identity}=scope;
     const body=await readJsonBody(context.request,512000);
     if(plain(body)&&['grant-view','revoke-view'].includes(body.action))
       return await changeBoardGuest(scope,key(body.boardId),body.action,body.email);

@@ -60,14 +60,14 @@
     function leave() { return !dirty || window.confirm(tr('Niet-opgeslagen wijzigingen verlaten?')); }
     function close() { if (!busy && leave()) { closePreview(); clearInterval(timer); document.removeEventListener('visibilitychange',refreshBoard); dialog.close(); dialog.remove(); } }
     dialog.oncancel = e => { e.preventDefault(); close(); };
-    async function request(query = '', body) {
+    async function request(query = '', body, endpoint='/api/planboards') {
       if (!identity?.companyId || !identity.email || !contextValid()) throw Error(tr('Open de bedrijfsomgeving opnieuw.'));
-      const response = await company.fetch('/api/planboards'+query, {method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',
+      const response = await company.fetch(endpoint+query, {method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',
         headers:{Accept:'application/json','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
       if (!contextValid() || !dialog.isConnected) throw Error(tr('Bedrijfscontext gewijzigd.'));
       const result = await response.json().catch(()=>({}));
       if (!response.ok || !result.ok) {
-        if (guest && [403,404].includes(response.status)) {
+        if (guest && endpoint==='/api/planboards' && [403,404].includes(response.status)) {
           const deniedId = new URLSearchParams(query).get('id');
           boards = boards.filter(item => item.boardId !== deniedId);
           if (board && board.boardId === deniedId) {
@@ -77,7 +77,7 @@
           }
           throw Error(tr('Dit planbord is niet meer met je gedeeld.'));
         }
-        if (response.status===409 && body) conflicted=true;
+        if (response.status===409 && body && endpoint==='/api/planboards') conflicted=true;
         throw Error(result.error || tr('Bedrijfsplanborden zijn niet beschikbaar.'));
       }
       return result;
@@ -156,7 +156,7 @@
         (editable?actionButton('new','Nieuw planbord'):'')+(board?actionButton('reload','Herladen'):'')+
         (board&&editable?(!board.locked?actionButton('save','Opslaan',!dirty||conflicted)+actionButton('row','Rij toevoegen')+actionButton('column','Kolom toevoegen'):'')+
           actionButton('undo','Ongedaan',board.locked||!past.length&&!board.canUndo)+actionButton('redo','Opnieuw',board.locked||!future.length&&!board.canRedo)+
-          actionButton('lock',board.locked?'Ontgrendelen':'Vastzetten',dirty):'')+(board?(canShare?actionButton('share','Delen met projectgasten'):'')+actionButton('print','Afdrukken')+(!guest?actionButton('history','Historie')+actionButton('split','Tweede planbord'):'')+actionButton('theme',dialog.classList.contains('pb-dark')?'Licht':'Donker')+actionButton('fullscreen','Volledig scherm'):'');
+          actionButton('revisions',window.CWSBoardPublication.label(),dirty||conflicted)+actionButton('lock',board.locked?'Ontgrendelen':'Vastzetten',dirty):'')+(board?(canShare?actionButton('share','Delen met projectgasten'):'')+actionButton('print','Afdrukken')+(!guest?actionButton('history','Historie')+actionButton('split','Tweede planbord'):'')+actionButton('theme',dialog.classList.contains('pb-dark')?'Licht':'Donker')+actionButton('fullscreen','Volledig scherm'):'');
       toolbar.querySelectorAll('button,select').forEach(el=>{if(busy)el.disabled=true;});
     }
     function render(){
@@ -350,6 +350,11 @@
       if(id==='formula')return editFormula(doc().columns[selection[3]]);
       if(id==='hyperlink')return editHyperlink();
       if(id==='theme'){dialog.classList.toggle('pb-dark');tools();return;}
+      if(id==='revisions' && editable && !dirty && !conflicted) {
+        window.CWSBoardPublication.open({board,owner:dialog,email:identity.email,
+          api:(path,body)=>request('',body,path),contextValid});
+        return;
+      }
       if(id==='print'){
         const opened=board;
         async function checkAccess(){

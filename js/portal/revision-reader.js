@@ -10,7 +10,13 @@
   const [title,loading,unavailable,project,revision,sender,expires,download,confirm,confirmed,failed] = copy[lang];
   const get=id=>document.getElementById(id);
   const id=page.searchParams.get('id');
-  const endpoint=new URL('/api/revision-deliveries',location.origin);
+  const boardMode=page.searchParams.get('kind')==='planboard';
+  const endpoint=new URL(boardMode?'/api/planboard-revisions':'/api/revision-deliveries',location.origin);
+  const boardCopy={
+    nl:['Planbord','Gepubliceerd door','Opgeslagen planbord','Vorige rijen','Volgende rijen'],
+    en:['Planboard','Published by','Saved planboard','Previous rows','Next rows'],
+    de:['Plantafel','Veröffentlicht von','Gespeicherte Plantafel','Vorherige Zeilen','Nächste Zeilen']
+  }[lang];
   endpoint.searchParams.set('id',id||'');
   document.documentElement.lang=lang;
   document.title=title+' · CWS Planning';
@@ -41,15 +47,71 @@
     }
     return rows.filter(row=>included.has(row.id));
   }
+  function showBoard(record){
+    const section=get('schedule'), board=record.document;
+    if(!Array.isArray(board?.rows)||!Array.isArray(board?.columns))throw new Error();
+    section.querySelector('h2').textContent=boardCopy[2];
+    section.querySelector('ul').remove();
+    const host=document.createElement('div'),table=document.createElement('table');
+    host.className='dps-board';table.setAttribute('aria-label',record.name);host.append(table);section.append(host);
+    const head=table.createTHead().insertRow();
+    board.columns.forEach(column=>{
+      const th=document.createElement('th');th.scope='col';th.textContent=column.name;
+      th.style.minWidth=Math.min(800,Math.max(64,Number(column.width)||140))+'px';head.append(th);
+    });
+    const body=table.createTBody(),pageSize=Math.max(8,Math.min(50,Math.floor(1600/Math.max(1,board.columns.length))));
+    const rowIndex=new Map(board.rows.map((row,i)=>[row.id,i])), colIndex=new Map(board.columns.map((col,i)=>[col.id,i]));
+    const fields=window.CWSBoardFields, read=fields.reader(board);
+    const actions=document.createElement('div'),previous=document.createElement('button'),next=document.createElement('button'),range=document.createElement('span');
+    const pages=Math.ceil(board.rows.length/pageSize);
+    previous.textContent=boardCopy[3];next.textContent=boardCopy[4];actions.className='dps-actions';
+    range.setAttribute('aria-live','polite');actions.append(previous,range,next);if(pages>1)section.append(actions);
+    let at=0;
+    function draw(){
+      const start=at*pageSize,end=Math.min(board.rows.length,start+pageSize),merged=new Map(),skip=new Set();
+      for(const merge of board.merges||[]){
+        const rs=merge.rows.map(id=>rowIndex.get(id)).filter(i=>i>=start&&i<end).sort((a,b)=>a-b);
+        const cs=merge.columns.map(id=>colIndex.get(id)).filter(Number.isInteger).sort((a,b)=>a-b);
+        if(!rs.length||!cs.length)continue;
+        const anchor=rs[0]+','+cs[0];
+        merged.set(anchor,{rows:rs.length,columns:cs.length,row:board.rows[rowIndex.get(merge.rows[0])],column:board.columns[colIndex.get(merge.columns[0])]});
+        for(const r of rs)for(const c of cs)if(r+','+c!==anchor)skip.add(r+','+c);
+      }
+      body.replaceChildren();
+      for(let r=start;r<end;r++){
+        const row=board.rows[r],tr=body.insertRow();
+        for(const [c,col] of board.columns.entries()){
+          const ref=r+','+c;if(skip.has(ref))continue;
+          const part=merged.get(ref),sourceRow=part?.row||row,column=part?.column||col,td=tr.insertCell();
+          const value=sourceRow.cells[column.id],text=read(sourceRow,column.id);
+          const href=!column.formula && fields.safeLink(value?.href);
+          if(href){
+            const link=document.createElement('a');link.textContent=text;link.href=href;
+            link.target='_blank';link.rel='noopener noreferrer';td.append(link);
+          }else td.textContent=text;
+          if(part){td.rowSpan=part.rows;td.colSpan=part.columns;}
+          if(value?.style?.bold)td.style.fontWeight='bold';
+          if(value?.style?.italic)td.style.fontStyle='italic';
+          if(value?.style?.underline)td.style.textDecoration='underline';
+          if(/^#[0-9a-f]{6}$/i.test(value?.style?.color||''))td.style.backgroundColor=value.style.color;
+          if(value?.comment){const note=document.createElement('small');note.textContent=value.comment;td.append(note);}
+        }
+      }
+      previous.disabled=at===0;next.disabled=at+1>=pages;range.textContent=(at+1)+' / '+pages;
+    }
+    previous.onclick=()=>{if(at>0){at--;draw();}};next.onclick=()=>{if(at+1<pages){at++;draw();}};
+    draw();section.hidden=false;
+  }
   async function load(){
     if(!id)throw new Error();
     const response=await fetch(endpoint,{headers:{Accept:'application/json'},cache:'no-store'});
     if(!response.ok)throw new Error();
-    const {delivery,revision:record}=await response.json();
+    const result=await response.json(),record=result.revision,delivery=boardMode?result:result.delivery;
     get('status').textContent=delivery.acknowledgedAt?confirmed:'';
-    showField(project,record.snapshot?.project?.name||delivery.projectId);
+    if(boardMode){showField(boardCopy[0],record.name);showBoard(record);}
+    else showField(project,record.snapshot?.project?.name||delivery.projectId);
     showField(revision,record.revNo||record.sequence);
-    showField(sender,delivery.createdBy);
+    showField(boardMode?boardCopy[1]:sender,boardMode?record.createdBy:delivery.createdBy);
     if(delivery.expiresAt)showField(expires,new Date(delivery.expiresAt).toLocaleString(lang));
     const selectedPeriod=record.presentation?.period;
     if(selectedPeriod?.start && selectedPeriod.end){

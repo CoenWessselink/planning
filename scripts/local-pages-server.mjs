@@ -94,17 +94,19 @@ class LocalD1Database {
     this.sqlite.exec("BEGIN IMMEDIATE");
     try {
       const results = [];
+      const counters = this.sqlite.prepare("SELECT total_changes() AS total, changes() AS direct, last_insert_rowid() AS lastId");
+      let previousTotal = counters.get().total;
       for (const statement of statements) {
         if (!(statement instanceof LocalD1Statement) || statement.owner !== this) throw new TypeError("Ongeldige lokale D1 statement.");
-        const sqlText = statement.sqlText.trim();
-        if (/^(?:SELECT|PRAGMA|WITH\s+.+?SELECT)\b/is.test(sqlText)) {
-          const rows = this.sqlite.prepare(sqlText).all(...statement.bindings);
-          results.push({ success:true, results:rows, meta:{ changes:0, rows_read:rows.length, rows_written:0 } });
-        } else {
-          const result = this.sqlite.prepare(sqlText).run(...statement.bindings);
-          const changes = Number(result.changes || 0);
-          results.push({ success:true, meta:{ changes, rows_read:0, rows_written:changes, last_row_id:Number(result.lastInsertRowid || 0) }, changes });
-        }
+        // SQLite executes reads, CTE writes and RETURNING through the same call.
+        // total_changes guards against a SELECT inheriting the last write count.
+        const rows = this.sqlite.prepare(statement.sqlText).all(...statement.bindings);
+        const {total, direct, lastId} = counters.get();
+        const changes = total === previousTotal ? 0 : Number(direct);
+        previousTotal = total;
+        results.push({success:true, results:rows, changes, meta:{
+          changes, rows_read:rows.length, rows_written:changes, last_row_id:Number(lastId)
+        }});
       }
       this.sqlite.exec("COMMIT");
       return results;

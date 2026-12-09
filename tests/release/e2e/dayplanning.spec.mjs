@@ -541,6 +541,49 @@ test('91002 classic and calendar use the same assignments, project IDs and hours
   await expectTotals(f,{});
 });
 
+test('selected work previews before a move, rejects a stale preview and confirms once after reload', async ({page,context,request,baseURL}) => {
+  await page.setViewportSize({width:1600,height:1000});
+  const company = await fixture(request,baseURL);
+  const frame = await openBoard(page,context,baseURL,company);
+  const openScenario = async () => {
+    await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+    await expect(frame.getByTestId('dayplanning-board')).toBeVisible();
+    await frame.locator('.dp-block[data-assignment-id="N02"]').last().click({position:{x:32,y:15}});
+    await frame.locator('.dp-block[data-assignment-id="N01"]').last().click({modifiers:['Control'],position:{x:32,y:15}});
+    await frame.locator('[data-action="simulate-move"]').click();
+    const dialog = frame.getByTestId('dp-move-scenario');
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  let dialog = await openScenario();
+  const original = await serverState(request,baseURL,company);
+  await dialog.getByTestId('dp-preview-move').click();
+  await expect(dialog.locator('[data-scenario-result]')).toContainText('Lassen liggers');
+  await expect(dialog.locator('[data-scenario-result]')).toContainText('2026-12-08');
+  expect((await serverState(request,baseURL,company)).state.planningAssignments).toEqual(original.state.planningAssignments);
+  await dialog.locator('[name=minutes]').fill('15');
+  await expect(dialog.getByTestId('dp-confirm-move')).toBeHidden();
+  await dialog.locator('[name=minutes]').fill('0');
+  await dialog.getByTestId('dp-preview-move').click();
+  await expect(dialog.getByTestId('dp-confirm-move')).toBeVisible();
+  const competing = await serverState(request,baseURL,company);
+  await saveState(request,baseURL,company,competing.state,competing.version);
+  await dialog.getByTestId('dp-confirm-move').click();
+  await expect(dialog.getByTestId('dp-dialog-errors')).toContainText('De planning is gewijzigd');
+  await expect(dialog.getByTestId('dp-confirm-move')).toBeHidden();
+  await dialog.getByTestId('dp-reload-scenario').click();
+  await expect(dialog).toHaveCount(0);
+  dialog = await openScenario();
+  await dialog.getByTestId('dp-preview-move').click();
+  await dialog.getByTestId('dp-confirm-move').click();
+  await expect(dialog).toHaveCount(0);
+  const stored = await serverState(request,baseURL,company);
+  for (const id of ['N01','N02']) expect(stored.state.planningAssignments.find(a=>a.id===id).date).toBe('2026-12-08');
+  expect(stored.state.planningAssignments.map(a=>a.id)).toEqual(original.state.planningAssignments.map(a=>a.id));
+  await expect(frame.locator('[data-testid="dayplanning-board"]')).toBeVisible();
+  await expect(frame.locator('.dp-block[data-assignment-id="N02"]')).toHaveCount(0);
+});
+
 test('lasinspectie uit een werkpakket blijft na opslaan uitsluitend bij het gekozen project',async({page,context,request,baseURL},info)=>{
   await page.setViewportSize({width:1600,height:1000});
   const company=await fixture(request,baseURL),board=await openBoard(page,context,baseURL,company);

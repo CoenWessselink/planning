@@ -1,0 +1,207 @@
+import { available, currentActor, enabledRecipient } from './_planboard_revision_mail.js';
+import { assertSameOrigin, canWriteState, errorResponse, httpError, json, optionsResponse } from './_shared.js';
+import { identityContext } from './_tenancy.js';
+import { assertJsonComplexity, byteLength, normalizeEmail, readJsonBody } from './_validation.js';
+import { sha256Hex } from './_state_storage.js';
+import { storedFileResponse } from './files.js';
+import { planboardScope } from './planboards.js';
+
+const linkLifetime = 7 * 86400000;
+const missing = () => httpError('Deze planbordrevisie is niet beschikbaar.', 404, 'BOARD_REVISION_NOT_FOUND');
+const conflict = () => httpError('Dit aanvraagkenmerk is al gebruikt voor een andere actie.', 409, 'REQUEST_CONFLICT');
+const invalid = () => httpError('Ongeldige aanvraag voor een planbordrevisie.', 400, 'BOARD_REVISION_INVALID');
+
+function key(value) {
+  if (typeof value !== 'string' || !/^[a-zA-Z0-9._:-]{1,120}$/.test(value)) throw invalid();
+  return value;
+}
+function positive(value) {
+  if (!Number.isSafeInteger(value) || value < 1) throw invalid();
+  return value;
+}
+function recipient(value) {
+  if (typeof value !== 'string' || /[<>\u0000-\u001f]/.test(value)) throw invalid();
+  return normalizeEmail(value);
+}
+function revisionView(row) {
+  return {boardId: row.board_id, version: row.board_version, sequence: row.sequence,
+    hasPdf: Boolean(row.pdf_file_id), revNo: 'R' + String(row.sequence).padStart(2, '0'), createdAt: row.created_at, createdBy: row.created_by};
+}
+function deliveryView(row) {
+  return {id: row.id, recipient: row.recipient, createdBy: row.actor, createdAt: row.created_at,
+    expiresAt: row.expires_at, revokedAt: row.revoked_at, acknowledgedAt: row.acknowledged_at,
+    mailStatus: row.mail_status, mailAttempts: row.mail_attempts, nextMailAttemptAt: row.mail_next_attempt_at,
+    url: '/api/planboard-revisions?id=' + encodeURIComponent(row.id)};
+}
+
+async function manager(context, write) {
+  const scope = await planboardScope(context, write);
+  if (!canWriteState(scope.user) || scope.supportSession) throw httpError('Geen rechten om een planbord te delen.',403,'WRITE_FORBIDDEN');
+  return scope;
+}
+async function reader(context) {
+  const scope = await identityContext(context);
+  if (scope.supportSession) throw missing();
+  return scope;
+}
+
+async function publish(scope, body) {
+  const {db, tenantId, identity} = scope;
+  const boardId = key(body.boardId), version = positive(body.version), requestId = key(body.requestId);
+  const presentation = body.presentation ?? {};
+  if (!presentation || typeof presentation !== 'object' || Array.isArray(presentation)) throw invalid();
+  assertJsonComplexity(presentation,{maxDepth:16,maxNodes:12000,maxStringLength:4096,maxArrayLength:4000});
+  const settings = JSON.stringify(presentation);
+  if (byteLength(settings)>65536) throw invalid();
+  const original = body.originalRecipients ?? [];
+  if (!Array.isArray(original) || original.length>200) throw invalid();
+  const emails = [...new Set(original.map(recipient))].sort();
+  const recipients = JSON.stringify(emails);
+  const initialLinks = JSON.stringify(emails.map(email => ({id:crypto.randomUUID(),email})));
+  const pdfId = body.pdfFileId == null ? null : key(body.pdfFileId);
+  // Keep replay compatibility for saved publications created before optional email.
+  const hash = await sha256Hex(JSON.stringify([boardId,version,settings,recipients,pdfId,...(body.sendEmail ? [true] : [])]));
+  const now = Date.now(), createdAt = new Date(now).toISOString(), expiresAt = new Date(now+linkLifetime).toISOString();
+
+  const results = await db.batch([
+    db.prepare(`${currentActor} INSERT INTO cws_planboard_revisions
+      (company_id,board_id,sequence,board_version,request_id,request_hash,presentation_json,original_recipients_json,pdf_file_id,created_by,created_at)
+      SELECT v.company_id,v.board_id,(SELECT COALESCE(MAX(r.sequence),0)+1 FROM cws_planboard_revisions r
+        WHERE r.company_id=v.company_id AND r.board_id=v.board_id),v.version,?,?,?,?,?,?,?
+      FROM cws_planboard_versions v JOIN actor ON actor.id=v.company_id WHERE v.board_id=? AND v.version=?
+      AND NOT EXISTS (SELECT 1 FROM json_each(?) j WHERE NOT (${enabledRecipient('v.company_id','j.value')}))
+      ON CONFLICT(company_id,created_by,request_id) DO NOTHING`)
+      .bind(tenantId,identity.email,requestId,hash,settings,recipients,pdfId,identity.email,createdAt,boardId,version,recipients),
+    db.prepare(`INSERT INTO cws_planboard_deliveries
+      (id,company_id,board_id,sequence,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at)
+      SELECT json_extract(j.value,'$.id'),r.company_id,r.board_id,r.sequence,r.created_by,json_extract(j.value,'$.email'),r.created_at,?,?,?,?
+      FROM cws_planboard_revisions r,json_each(?) j
+      WHERE changes()=1 AND r.company_id=? AND r.created_by=? AND r.request_id=?`)
+      .bind(expiresAt,body.sendEmail?1:0,body.sendEmail?'queued':'not_requested',body.sendEmail?createdAt:null,initialLinks,tenantId,identity.email,requestId)
+  ]);
+  const row = await db.prepare('SELECT * FROM cws_planboard_revisions WHERE company_id=? AND created_by=? AND request_id=?')
+    .bind(tenantId,identity.email,requestId).first();
+  if (!row) throw httpError('Controleer de bordversie en de ontvangers.',409,'BOARD_REVISION_UNAVAILABLE');
+  if (row.request_hash!==hash) throw conflict();
+  const links = await db.prepare(`SELECT * FROM cws_planboard_deliveries WHERE company_id=? AND board_id=?
+    AND sequence=? AND request_id IS NULL ORDER BY recipient`).bind(tenantId,boardId,row.sequence).all();
+  return json({ok:true,revision:revisionView(row),deliveries:links.results.map(deliveryView),
+    replayed:!results[0].meta.changes},results[0].meta.changes?201:200);
+}
+
+async function share(scope, body) {
+  const {db, tenantId, identity} = scope;
+  const boardId = key(body.boardId), sequence = positive(body.sequence), requestId = key(body.requestId);
+  const email = recipient(body.recipient), now = Date.now();
+  const result = await db.prepare(`${currentActor}, target(email) AS (VALUES(?))
+    INSERT INTO cws_planboard_deliveries (id,company_id,board_id,sequence,request_id,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at)
+    SELECT ?,r.company_id,r.board_id,r.sequence,?,?,target.email,?,?,?,?,? FROM cws_planboard_revisions r
+    JOIN actor ON actor.id=r.company_id CROSS JOIN target WHERE r.board_id=? AND r.sequence=?
+      AND ${enabledRecipient('r.company_id','target.email')}
+    ON CONFLICT(company_id,actor,request_id) DO NOTHING`)
+    .bind(tenantId,identity.email,email,crypto.randomUUID(),requestId,identity.email,new Date(now).toISOString(),
+      new Date(now+linkLifetime).toISOString(),body.sendEmail?1:0,body.sendEmail?'queued':'not_requested',body.sendEmail?new Date(now).toISOString():null,boardId,sequence).run();
+  const row = await db.prepare('SELECT * FROM cws_planboard_deliveries WHERE company_id=? AND actor=? AND request_id=?')
+    .bind(tenantId,identity.email,requestId).first();
+  if (!row) throw missing();
+  if (row.board_id!==boardId || row.sequence!==sequence || row.recipient!==email || Boolean(row.notify)!==Boolean(body.sendEmail)) throw conflict();
+  return json({ok:true,delivery:deliveryView(row),replayed:!result.meta.changes},result.meta.changes?201:200);
+}
+
+export async function onRequestGet(context) {
+  try {
+    const query = new URL(context.request.url).searchParams;
+    if (query.has('id')) {
+      const {db,identity} = await reader(context);
+      const row = await db.prepare(`SELECT r.*,v.name,v.document_json,d.acknowledged_at,d.expires_at
+        FROM cws_planboard_deliveries d JOIN cws_planboard_revisions r USING(company_id,board_id,sequence)
+        JOIN cws_planboard_versions v ON v.company_id=r.company_id AND v.board_id=r.board_id AND v.version=r.board_version
+        WHERE d.id=? AND d.recipient=? AND ${available}`).bind(key(query.get('id')),identity.email).first();
+      if (!row) throw missing();
+      if (query.get('format')==='pdf') {
+        if (!row.pdf_file_id) throw missing();
+        const file = await db.prepare('SELECT * FROM cws_files WHERE company_id=? AND id=?')
+          .bind(row.company_id,row.pdf_file_id).first();
+        if (!file) throw missing();
+        return await storedFileResponse(context,db,file,{verifyObject:true});
+      }
+      return json({ok:true,revision:{...revisionView(row),name:row.name,document:JSON.parse(row.document_json),
+        presentation:JSON.parse(row.presentation_json)},acknowledgedAt:row.acknowledged_at,expiresAt:row.expires_at});
+    }
+    const before = query.has('before') ? positive(Number(query.get('before'))) : Number.MAX_SAFE_INTEGER;
+    if (query.get('mine')==='1') {
+      const {db,identity} = await reader(context);
+      const list = await db.prepare(`SELECT d.rowid AS cursor,d.id,d.company_id,d.board_id,d.sequence,d.acknowledged_at,
+        d.expires_at,v.name,c.name AS company_name FROM cws_planboard_deliveries d
+        JOIN cws_planboard_revisions r USING(company_id,board_id,sequence)
+        JOIN cws_planboard_versions v ON v.company_id=r.company_id AND v.board_id=r.board_id AND v.version=r.board_version
+        JOIN cws_companies c ON c.id=d.company_id WHERE d.recipient=? AND d.rowid<? AND ${available}
+        ORDER BY d.rowid DESC LIMIT 100`).bind(identity.email,before).all();
+      return json({ok:true,shared:list.results.map(row=>({id:row.id,companyId:row.company_id,companyName:row.company_name,
+        boardId:row.board_id,name:row.name,sequence:row.sequence,acknowledgedAt:row.acknowledged_at,expiresAt:row.expires_at})),
+        before:list.results.at(-1)?.cursor ?? null});
+    }
+    const {db,tenantId} = await manager(context,false), boardId = key(query.get('boardId'));
+    if (!query.has('sequence')) {
+      const list = await db.prepare(`SELECT board_id,board_version,sequence,pdf_file_id,created_at,created_by FROM cws_planboard_revisions
+        WHERE company_id=? AND board_id=? AND sequence<? ORDER BY sequence DESC LIMIT 100`).bind(tenantId,boardId,before).all();
+      return json({ok:true,revisions:list.results.map(revisionView),before:list.results.at(-1)?.sequence ?? null});
+    }
+    const sequence = positive(Number(query.get('sequence')));
+    const row = await db.prepare('SELECT * FROM cws_planboard_revisions WHERE company_id=? AND board_id=? AND sequence=?')
+      .bind(tenantId,boardId,sequence).first();
+    if (!row) throw missing();
+    const list = await db.prepare(`SELECT rowid AS cursor,* FROM cws_planboard_deliveries WHERE company_id=? AND board_id=?
+      AND sequence=? AND rowid<? ORDER BY rowid DESC LIMIT 100`).bind(tenantId,boardId,sequence,before).all();
+    return json({ok:true,revision:{...revisionView(row),presentation:JSON.parse(row.presentation_json),
+      originalRecipients:JSON.parse(row.original_recipients_json)},deliveries:list.results.map(deliveryView),
+      before:list.results.at(-1)?.cursor ?? null});
+  } catch (error) { return errorResponse(error); }
+}
+
+export async function onRequestPost(context) {
+  try {
+    assertSameOrigin(context.request,context.env);
+    const body = await readJsonBody(context.request,96000);
+    if (!body || typeof body!=='object' || Array.isArray(body)) throw invalid();
+    if (body.action==='acknowledge') {
+      const {db,identity} = await reader(context);
+      const row = await db.prepare(`UPDATE cws_planboard_deliveries AS d SET acknowledged_at=COALESCE(acknowledged_at,?)
+        WHERE id=? AND recipient=? AND ${available} RETURNING acknowledged_at`)
+        .bind(new Date().toISOString(),key(body.id),identity.email).first();
+      if (!row) throw missing();
+      return json({ok:true,acknowledgedAt:row.acknowledged_at});
+    }
+    const scope = await manager(context,true);
+    if (body.sendEmail !== undefined && typeof body.sendEmail !== 'boolean') throw invalid();
+    if (body.action==='retry-mail') {
+      if (!Number.isSafeInteger(body.mailAttempts) || body.mailAttempts<1) throw invalid();
+      const row = await scope.db.prepare(`UPDATE cws_planboard_deliveries AS d
+        SET mail_status='queued',mail_next_attempt_at=?,mail_error_code=NULL
+        WHERE id=? AND company_id=? AND actor=? AND notify=1 AND mail_attempts=?
+          AND mail_status IN ('failed','not_configured') AND ${available} RETURNING *`)
+        .bind(new Date().toISOString(),key(body.id),scope.tenantId,scope.identity.email,body.mailAttempts).first();
+      if (!row) throw httpError('Deze verzendpoging is niet meer beschikbaar.',409,'MAIL_RETRY_UNAVAILABLE');
+      return json({ok:true,delivery:deliveryView(row)});
+    }
+    if (body.action==='publish') return await publish(scope,body);
+    if (body.action==='share') return await share(scope,body);
+    if (body.action==='revoke') {
+      const row = await scope.db.prepare(`${currentActor}
+        UPDATE cws_planboard_deliveries SET revoked_at=COALESCE(revoked_at,?),
+          mail_status=CASE WHEN mail_next_attempt_at IS NOT NULL THEN 'cancelled' ELSE mail_status END,mail_next_attempt_at=NULL
+        WHERE company_id IN (SELECT id FROM actor) AND id=? RETURNING *`)
+        .bind(scope.tenantId,scope.identity.email,new Date().toISOString(),key(body.id)).first();
+      if (!row) throw missing();
+      return json({ok:true,delivery:deliveryView(row)});
+    }
+    throw invalid();
+  } catch (error) {
+    if (String(error?.message).includes('REVISION_PDF_INVALID')) {
+      return errorResponse(httpError('Kies een eigen planbord-PDF van dit bedrijf.',409,'REVISION_PDF_INVALID'));
+    }
+    return errorResponse(error);
+  }
+}
+export function onRequestOptions(context) { return optionsResponse('GET,POST,OPTIONS',context.request); }
+export function onRequest() { return json({ok:false},405,{Allow:'GET,POST,OPTIONS'}); }

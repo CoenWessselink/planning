@@ -59,6 +59,51 @@ test('internal export includes project guests without duplicating legacy company
   assert.equal(await db.prepare("SELECT email FROM app_users WHERE email='internal-guest@example.test'").first(),null);
 });
 
+test('company export includes scoped board versions, publications, dispatch history and receipts',async t=>{
+  const {db,ctx}=await fixture(t);
+  const now='2026-12-09T12:00:00Z', until='2026-12-16T12:00:00Z';
+  for(const [company,owner] of [['exit_a','a@example.test'],['exit_b','b@example.test']]){
+    const recipient=company+'@example.test';
+    const doc=JSON.stringify({name:company==='exit_a'?'Planning hal A':'NEVER_EXPORT_OTHER_BOARD'});
+    await db.prepare(`INSERT INTO cws_planboard_versions
+      (company_id,board_id,version,request_id,request_hash,operation,name,locked,document_json,undo_json,redo_json,created_at,created_by)
+      VALUES(?,'board',1,?,?,'create','Board',0,?,'[]','[]',?,?)`)
+      .bind(company,'NEVER_EXPORT_REQUEST','NEVER_EXPORT_HASH',doc,now,owner).run();
+    await db.prepare(`INSERT INTO cws_planboard_guest_views(company_id,board_id,email,granted_by,granted_at)
+      VALUES(?,'board',?,?,?)`).bind(company,owner,owner,now).run();
+    await db.prepare(`INSERT INTO cws_planboard_revisions
+      (company_id,board_id,sequence,board_version,request_id,request_hash,presentation_json,original_recipients_json,created_by,created_at)
+      VALUES(?,'board',1,1,?,?,'{"zoom":2}',?,?,?)`)
+      .bind(company,'NEVER_EXPORT_PUBLISH','NEVER_EXPORT_CONTENT_HASH',JSON.stringify([recipient]),owner,now).run();
+    await db.prepare(`INSERT INTO cws_planboard_deliveries
+      (id,company_id,board_id,sequence,actor,recipient,created_at,expires_at,acknowledged_at)
+      VALUES(?,?,'board',1,?,?,?,?,?)`)
+      .bind('NEVER_EXPORT_BOARD_LINK_'+company,company,owner,recipient,now,until,now).run();
+    await db.prepare(`INSERT INTO app_revisions
+      (tenant_id,project_id,revision_id,sequence_no,snapshot_json,created_by) VALUES(?,'project','gantt',1,'{}',?)`)
+      .bind(company,owner).run();
+    await db.prepare(`INSERT INTO cws_revision_dispatch
+      (id,company_id,project_id,revision_id,request_id,actor,recipient,created_at,expires_at,notify,
+       mail_status,mail_attempts,mail_attempted_at,provider_id,acknowledged_at)
+      VALUES(?,?,'project','gantt',?,?,?,?,?,1,'sent',2,?,?,?)`)
+      .bind('NEVER_EXPORT_GANTT_LINK_'+company,company,'NEVER_EXPORT_DISPATCH_KEY',owner,recipient,now,until,now,'NEVER_EXPORT_PROVIDER_ID',now).run();
+  }
+  await db.prepare(`INSERT INTO cws_screen_preferences(company_id,user_email,screen,version,settings_json)
+    VALUES('exit_a','reader@example.test','planboard',1,'{"filters":"NEVER_EXPORT_PERSONAL_SETTINGS"}')`).run();
+  await db.prepare(`INSERT INTO cws_planning_move_scenarios(id,company_id,owner_email,base_version,change_json)
+    VALUES('scenario','exit_a','reader@example.test',1,'{"note":"NEVER_EXPORT_PRIVATE_SCENARIO"}')`).run();
+  const response=await companyApi.onRequestGet(ctx('/api/company?action=export&companyId=exit_a'));
+  const text=await response.text(), data=JSON.parse(text);
+  assert.equal(response.status,200);
+  assert.doesNotMatch(text,/NEVER_EXPORT|exit_b@example.test/);
+  assert.deepEqual(data.planboardVersions.map(v=>JSON.parse(v.document_json)),[{name:'Planning hal A'}]);
+  assert.deepEqual(data.planboardGuestAccess,[{board_id:'board',email:'a@example.test',granted_by:'a@example.test',granted_at:now}]);
+  assert.deepEqual(data.planboardRevisions.map(r=>[r.board_version,JSON.parse(r.original_recipients_json),JSON.parse(r.presentation_json)]),[[1,['exit_a@example.test'],{zoom:2}]]);
+  assert.deepEqual(data.planboardDeliveries.map(d=>[d.recipient,d.original_delivery,d.acknowledged_at]),[['exit_a@example.test',1,now]]);
+  assert.deepEqual(data.revisionDeliveries.map(d=>[d.revision_id,d.mail_status,d.mail_attempts,d.acknowledged_at]),[['gantt','sent',2,now]]);
+  assert.equal(data.exportComplete,true);
+});
+
 test('data request is durable and idempotent, does not cancel or delete, and only platform can record completion with 30 retrieval days',async t=>{
   const {db,ctx,file}=await fixture(t);await file('stay','exit_a','blijft behouden');
   const input={action:'create',type:'switch',description:'Verzoek om overstap naar eigen opslag.',understood:true,requestId:'request-unique-1234567'};

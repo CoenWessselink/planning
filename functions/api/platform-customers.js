@@ -2,6 +2,8 @@ import {assertSameOrigin,errorResponse,httpError,json,optionsResponse} from './_
 import {cleanString,readJsonBody} from './_validation.js';
 import {requirePlatformContext} from './_tenancy.js';
 
+import {readProductStatuses,validateNewRemoteLinks} from './_platform_product_status.js';
+
 const nativeId = value => cleanString(value,{field:'Productomgeving',allowEmpty:false,max:120,pattern:/^[a-zA-Z0-9_-]+$/});
 const stale = () => httpError('Dit klantdossier is intussen gewijzigd.',409,'CUSTOMER_VERSION_CONFLICT');
 function view(row){
@@ -21,7 +23,9 @@ export async function onRequestGet(context){
       if(!Number.isSafeInteger(before)||before<1)throw httpError('Ongeldige versie.',400,'VERSION_INVALID');
       const history=await db.prepare('SELECT * FROM cws_platform_customer_history WHERE customer_id=? AND version<? ORDER BY version DESC LIMIT 100')
         .bind(id,before).all();
-      return json({ok:true,customer:view(customer),history:history.results.map(view)});
+      const extra=q.get('include')==='productStatus'
+        ? {productStatus:await readProductStatuses(db,context.env,customer)} : {};
+      return json({ok:true,customer:view(customer),history:history.results.map(view),...extra});
     }
     const search=cleanString(q.get('q'),{field:'Zoeken',max:160}).toLowerCase();
     const rows=await db.prepare(`SELECT * FROM cws_platform_customers WHERE id>? AND
@@ -48,6 +52,10 @@ export async function onRequestPost(context){
     const links=['planning','material','weld'].map(key=>products[key]===null?null:nativeId(products[key]));
     if(links[0]&&!await db.prepare('SELECT 1 FROM cws_companies WHERE id=?').bind(links[0]).first())
       throw httpError('Planningomgeving niet gevonden.',409,'PLANNING_COMPANY_UNKNOWN');
+    const existing = version > 0
+      ? await db.prepare('SELECT version,material_id,weld_id FROM cws_platform_customers WHERE id=?').bind(id).first() : null;
+    if (version > 0 && existing?.version !== version) throw stale();
+    await validateNewRemoteLinks(context.env,{material:links[1],weld:links[2]},existing);
     const args=[name,...links,new Date().toISOString(),identity.email,reason];
     let row;
     if(version===0){

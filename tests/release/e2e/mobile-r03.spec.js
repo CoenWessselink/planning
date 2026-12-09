@@ -153,11 +153,19 @@ test('één revisie bewaren en tweemaal delen met behoud van ontvangers en revis
   expect(revision.hasPdf).toBe(true);
   const delivery=(await (await request.get('/api/revision-deliveries?projectId='+PROJECT+'&revisionId='+revision.id)).json()).deliveries[0];
   expect(revision.presentation.period).toEqual({start:'2026-11-30',end:'2026-12-01'});
+  const target=new URL(delivery.url);
+  expect(target.pathname).toBe('/revisie/');
+  expect(target.searchParams.get('id')).toBe(delivery.id);
+  target.searchParams.set('lang','nl');
   const reader=await page.context().newPage();
   try{
-    await reader.goto('/revisie/?id='+delivery.id+'&lang=nl');
+    const projection=reader.waitForResponse(r=>new URL(r.url()).pathname==='/api/revision-deliveries');
+    await reader.goto(target.pathname+target.search);
+    expect((await projection).status()).toBe(200);
+    await expect(reader.locator('#meta')).toContainText(revision.revNo);
     await expect(reader.locator('#meta')).toContainText('2026-11-30 – 2026-12-01');
     await expect(reader.locator('#schedule li strong')).toHaveText(['Voorbereiding','Werkvoorbereiding']);
+    await expect(reader.locator('#actions a')).toHaveAttribute('href',/format=pdf/);
   }finally{await reader.close();}
   const archivedPdf=await request.get('/api/revision-deliveries?id='+delivery.id+'&format=pdf');
   expect(archivedPdf.status()).toBe(200);expect(await archivedPdf.body()).toEqual(pdf);

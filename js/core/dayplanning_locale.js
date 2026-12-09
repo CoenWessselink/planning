@@ -3,6 +3,19 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Verplaatsing simuleren": {"en": "Simulate move", "de": "Verschiebung simulieren"},
+    "Verschuiving in dagen": {"en": "Shift in days", "de": "Verschiebung in Tagen"},
+    "Verschuiving in minuten": {"en": "Shift in minutes", "de": "Verschiebung in Minuten"},
+    "Voorbeeld bekijken": {"en": "Preview move", "de": "Vorschau anzeigen"},
+    "Verplaatsing bevestigen": {"en": "Confirm move", "de": "Verschiebung bestätigen"},
+    "Planning herladen": {"en": "Reload schedule", "de": "Planung neu laden"},
+    "Sla de openstaande wijzigingen op en herlaad de planning.": {"en": "Save pending changes and reload the schedule.", "de": "Speichern Sie ausstehende Änderungen und laden Sie die Planung neu."},
+    "De bedrijfsomgeving is gewijzigd. Open de dagplanning opnieuw.": {"en": "The company has changed. Reopen day planning.", "de": "Das Unternehmen hat sich geändert. Öffnen Sie die Tagesplanung erneut."},
+    "De planning is gewijzigd. Herlaad en bekijk de verplaatsing opnieuw.": {"en": "The schedule has changed. Reload it and preview the move again.", "de": "Die Planung wurde geändert. Laden Sie sie neu und prüfen Sie die Verschiebung erneut."},
+    "Bekijk eerst een nieuw voorbeeld van de verplaatsing.": {"en": "Preview the move again first.", "de": "Prüfen Sie die Verschiebung zuerst erneut."},
+    "De verplaatsing is opgeslagen.": {"en": "The move has been saved.", "de": "Die Verschiebung wurde gespeichert."},
+    "Huidig": {"en": "Current", "de": "Aktuell"},
+    "Voorstel": {"en": "Proposed", "de": "Vorschlag"},
     "Ploeg kiezen": {en:"Choose a crew",de:"Team auswählen"},
     "Nachtdienst tot de volgende dag": {en:"Night shift ending the next day",de:"Nachtschicht bis zum Folgetag"},
     "Kies een begintijd in de avond en een eerdere eindtijd op de volgende dag.": {en:"Choose a start time and an earlier finish time on the next day.",de:"Eine Startzeit und eine frühere Endzeit am Folgetag wählen."},
