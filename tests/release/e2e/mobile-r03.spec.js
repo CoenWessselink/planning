@@ -136,9 +136,15 @@ test('één revisie bewaren en tweemaal delen met behoud van ontvangers en revis
   const f=await open(page,'gantt');
   await f.locator('#saveRevisionBtn').click();
   await f.locator('#revDesc').fill('Revisieproef 91002');
+  await f.locator('#revStart').fill('2026-11-30');
+  await f.locator('#revEnd').fill('2026-11-29');
+  await f.locator('#modalSave').click();
+  expect(await f.locator('#revEnd').evaluate(el=>el.validity.rangeUnderflow)).toBe(true);
+  await f.locator('#revEnd').fill('2026-12-01');
   await f.locator('#revPdf').selectOption(file.id);
   const self=f.locator('#revRecipients label').filter({hasText:'local-admin@cws.test'}).getByRole('checkbox');
   await self.check();
+  await expect(f.locator('#modalSave')).toHaveText('Delen en revisie maken');
   const posted=page.waitForResponse(r=>r.url().includes('/api/revision-deliveries')&&r.request().method()==='POST');
   await f.locator('#modalSave').click();expect((await posted).status()).toBe(201);
   await expect(f.locator('#modalBack')).not.toHaveClass(/show/);
@@ -146,6 +152,13 @@ test('één revisie bewaren en tweemaal delen met behoud van ontvangers en revis
   const before=await archives(),revision=before.find(r=>r.description==='Revisieproef 91002');
   expect(revision.hasPdf).toBe(true);
   const delivery=(await (await request.get('/api/revision-deliveries?projectId='+PROJECT+'&revisionId='+revision.id)).json()).deliveries[0];
+  expect(revision.presentation.period).toEqual({start:'2026-11-30',end:'2026-12-01'});
+  const reader=await page.context().newPage();
+  try{
+    await reader.goto('/revisie/?id='+delivery.id+'&lang=nl');
+    await expect(reader.locator('#meta')).toContainText('2026-11-30 – 2026-12-01');
+    await expect(reader.locator('#schedule li strong')).toHaveText(['Voorbereiding','Werkvoorbereiding']);
+  }finally{await reader.close();}
   const archivedPdf=await request.get('/api/revision-deliveries?id='+delivery.id+'&format=pdf');
   expect(archivedPdf.status()).toBe(200);expect(await archivedPdf.body()).toEqual(pdf);
   expect(revision.originalRecipients).toEqual(['local-admin@cws.test']);expect(revision.presentation.layout.zoom).toBeTruthy();

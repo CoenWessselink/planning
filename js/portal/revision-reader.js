@@ -23,6 +23,20 @@
     const field=document.createElement('div'),term=document.createElement('dt'),detail=document.createElement('dd');
     term.textContent=label;detail.textContent=value;field.append(term,detail);get('meta').append(field);
   }
+  function rowsInPeriod(snapshot,period){
+    const rows=snapshot.rows;
+    if(!period?.start||!period.end)return rows;
+    const parents=new Map(rows.map(row=>[row.id,row.parent]));
+    const included=new Set();
+    for(const row of rows){
+      const dates=snapshot.sched?.[row.id]||row;
+      const start=dates.start||dates.end,end=dates.end||dates.start;
+      if(!start||start>period.end||end<period.start)continue;
+      let id=row.id;
+      while(id && !included.has(id)){included.add(id);id=parents.get(id);}
+    }
+    return rows.filter(row=>included.has(row.id));
+  }
   async function load(){
     if(!id)throw new Error();
     const response=await fetch(endpoint,{headers:{Accept:'application/json'},cache:'no-store'});
@@ -33,11 +47,21 @@
     showField(revision,record.revNo||record.sequence);
     showField(sender,delivery.createdBy);
     if(delivery.expiresAt)showField(expires,new Date(delivery.expiresAt).toLocaleString(lang));
+    const selectedPeriod=record.presentation?.period;
+    if(selectedPeriod?.start && selectedPeriod.end){
+      showField({nl:'Periode',en:'Period',de:'Zeitraum'}[lang],[selectedPeriod.start,selectedPeriod.end].join(' – '));
+    }
     if(Array.isArray(record.snapshot?.rows) && record.snapshot.rows.length){
       const section=get('schedule');
       section.querySelector('h2').textContent={nl:'Opgeslagen werkzaamheden',en:'Saved activities',de:'Gespeicherte Tätigkeiten'}[lang];
       const list=section.querySelector('ul');
-      for(const row of record.snapshot.rows){
+      const rows=rowsInPeriod(record.snapshot,selectedPeriod);
+      if(!rows.length){
+        const empty=document.createElement('p');
+        empty.textContent={nl:'Geen werkzaamheden in deze periode.',en:'No activities in this period.',de:'Keine Tätigkeiten in diesem Zeitraum.'}[lang];
+        section.append(empty);
+      }
+      for(const row of rows){
         const item=document.createElement('li'),label=document.createElement('strong'),dates=document.createElement('span');
         label.textContent=row.name||row.title||row.id;
         const period=record.snapshot.sched?.[row.id]||row;

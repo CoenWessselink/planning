@@ -212,7 +212,10 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(window.CWS?.getCurrentUser?.()?.accessScope==='projects' && !["projecten","gantt","capaciteit"].includes(key))return false;
     // Customer workspaces and public demos expose only the released modules.
     // The internal workspace retains all enabled modules for development.
-    if(context && context.companyId !== "internal" && !["projecten","gantt","capaciteit","instellingen"].includes(key))return false;
+    if (context && context.companyId !== "internal") {
+      if (key === "mijnwerk") return !context.supportSession && !!allowed?.includes(key);
+      if (!["projecten","gantt","capaciteit","instellingen"].includes(key)) return false;
+    }
     return !allowed || allowed.includes("*") || allowed.includes(key);
   }
   function companyName() {

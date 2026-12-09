@@ -4193,12 +4193,15 @@ var CWS = window.CWS;</script>
       const revNo=nextRevisionNo(model);
       const today=toIso(new Date());
       $("#modalSave").textContent=CWSL.t("Revisie opslaan");
+      const range=$("#timeline").dataset;
       $("#modalTitle").textContent=CWSL.t("Planning opslaan als revisie");
       $("#modalBody").classList.remove("revision-readonly");
       $("#modalBody").innerHTML=CWSL.html`<p style="margin-top:0;color:#64748b;line-height:1.45">Sla de huidige live planning op als vaste snapshot. Deze revisie verandert daarna niet meer mee met de live planning.</p>
         <div class="form-grid">
           <label class="field">Revisie<input id="revNo" readonly value="${esc(revNo)}" placeholder="R01"></label>
           <label class="field">Revisiedatum<input id="revDate" value="${esc(toNL(today))}" placeholder="dd-mm-jjjj"></label>
+          <label class="field">Startdatum<input type="date" id="revStart" required value="${esc(range.rangeStart||today)}"></label>
+          <label class="field">Einddatum<input type="date" id="revEnd" required value="${esc(range.rangeEnd||today)}"></label>
           <label class="field">Status<select id="revStatus"><option>Concept</option><option selected>Ter controle</option><option>Definitief</option><option>Vervallen</option></select></label>
           <label class="field">Omschrijving<input id="revDesc" value="" placeholder="Bijv. Eerste planning ter controle"></label>
           <label class="field" style="grid-column:1/-1">Opmerking / reden wijziging<textarea id="revNote" placeholder="Wat is de reden van deze revisie?"></textarea></label>
@@ -4211,10 +4214,14 @@ var CWS = window.CWS;</script>
       const field=$("#revRecipients");
       if(remote){field.hidden=false;$("#revPdfLabel").hidden=false;void sharing.loadProjectPdfs($("#revPdf"),pid);}
       const recipients=remote?sharing.recipientField(field.querySelector("div"),pid):()=>[];
+      field.addEventListener("change",()=>{ $("#modalSave").textContent=CWSL.t(recipients().length?"Delen en revisie maken":"Revisie opslaan"); });
       let frozen=null,send=null;
       $("#modalSave").onclick=async()=>{
         if(!assertLiveMode()) return;
         const date=toIso($("#revDate").value)||today;
+        const start=$("#revStart"),end=$("#revEnd");
+        end.min=start.value;
+        if(!frozen && (!start.reportValidity() || !end.reportValidity()))return;
         const item=frozen||{
           id:`REV-${crypto.randomUUID()}`,
           revNo:$("#revNo").value.trim()||revNo,
@@ -4227,7 +4234,7 @@ var CWS = window.CWS;</script>
           originalRecipients:recipients(),
           pdfFileId:$("#revPdf").value||null,
           presentation:{
-            period:{start:document.querySelector('[data-range-start]')?.dataset.rangeStart||null,end:document.querySelector('[data-range-end]')?.dataset.rangeEnd||null},
+            period:{start:start.value,end:end.value},
             filters:{department:UI.dept||"",resource:UI.resource||""},selection:selectedRowIds(),
             layout:{zoom:UI.zoom,view:UI.view,collapsed:[...UI.collapsed],showDependencies:!!UI.showDeps}
           },
@@ -4246,7 +4253,7 @@ var CWS = window.CWS;</script>
             if(!current())return;
             if(item.originalRecipients.length){
               send||=sharing.deliver(pid,item.id);
-              field.querySelectorAll("input").forEach(input=>input.disabled=true);
+              $("#modalBody").querySelectorAll("input,select,textarea").forEach(input=>input.disabled=true);
               const results=await send(item.originalRecipients,$("#revMail").checked);
               const failed=results.filter(entry=>entry.error);
               if(failed.length)throw Error(failed.map(x=>x.address+" · "+x.error).join(" / "));

@@ -22,7 +22,7 @@ const AppsMenu = (() => {
     { id:"werkvoorraad", label:CWSL.t("Werkvoorraad"), icon:"WV", desc:CWSL.t("Nog te plannen taken, blokkades en ontbrekende resources.") },
     { id:"resources", label:CWSL.t("Resources"), icon:"RE", desc:CWSL.t("Medewerkers, materieel, gereedschap en beschikbaarheid.") },
     { id:"conflicten", label:CWSL.t("Conflicten"), icon:"CO", desc:CWSL.t("Centraal conflictcenter met oorzaken en oplossuggesties.") },
-    { id:"mijnwerk", label:CWSL.t("Mijn werk"), icon:"MW", desc:CWSL.t("Read-only medewerkerportaal met dag- en weekoverzicht.") },
+    { id:"mijnwerk", label:CWSL.t("Mijn werk"), icon:"MW", desc:CWSL.t("Eigen planning, werkbonnen en urenregistratie.") },
     { id:"rollenrechten", label:CWSL.t("Rollen & rechten"), icon:"RR", desc:CWSL.t("Rechtenmatrix, uitnodigingen en viewerrollen.") },
     { id:"projectoverzicht", label:CWSL.t("Projectoverzicht"), icon:"PO", desc:CWSL.t("Portfolio-overzicht, risico's en Project 360.") },
     { id:"planbord", label:CWSL.t("Planbord"), icon:"PL", desc:CWSL.t("Operationele planning en resource-indeling.") },

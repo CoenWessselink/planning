@@ -42,6 +42,9 @@ const Permissions = (() => {
     // Always allow opening menu/switching; Router will gate per-app.
     if(action === "open_apps_menu") return true;
     if(action === "switch_app"){
+      if (ctx.appId === "mijnwerk" && trustedUser.accessScope === "company" && !trustedUser.supportReadOnly && window.CWSCompany?.moduleAllowed("mijnwerk")) {
+        return CWS.hasPermission("view_own_work") || CWS.hasPermission("view_planning");
+      }
       const perm = appPerm(ctx.appId||"");
       if(!CWS?.hasPermission){
         console.warn("Permissions draait tijdelijk in legacy compatibiliteitsmodus.");

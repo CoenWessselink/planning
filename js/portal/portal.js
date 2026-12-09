@@ -597,7 +597,7 @@
     );
   }
 
-  function extensionContext() { return {api,company,session,esc,date,status,button,field,select,heading,panel,empty,toast,bindAction,render,dialog,labels,roles,modules,navigate,newCompany,platformCompanyDialog,memberDialog,refreshSession,showInvite}; }
+  function extensionContext() { return {api,company,session,esc,date,status,button,field,select,heading,panel,empty,toast,bindAction,render,dialog,labels,roles,modules,navigate,newCompany,platformCompanyDialog,memberDialog,refreshSession,showInvite,packageIncludesModule}; }
   function navIcon(id) {
     const paths={overzicht:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',bedrijven:'M4 21V5h11v16 M8 9h3 M8 13h3 M8 17h3 M15 10h5v11 M3 21h18',bestanden:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6',gebruikers:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 3a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',abonnement:'M3 5h18v14H3z M3 10h18 M7 15h3',instellingen:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',platform:'M3 21h18 M5 21V3h14v18 M8 7h2 M14 7h2 M8 11h2 M14 11h2 M10 21v-6h4v6',betalingen:'M3 5h18v14H3z M3 10h18 M7 15h3',aanvragen:'M3 5h18v14H3z M3 5l9 7 9-7',betaalinstellingen:'M3 5h18v14H3z M3 10h18 M7 15h3',support:'M3 14v-3a9 9 0 0 1 18 0v3 M3 12h4v7H3z M17 12h4v7h-4z M21 19c0 3-4 3-9 3'};
     return L.html`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]||paths.gebruikers}"/></svg>`;
@@ -1283,6 +1283,10 @@
       _t("Link kopiëren"),
     );
   }
+  function packageIncludesModule(company, id) {
+    const ids = company.moduleIds || ["*"];
+    return ids.includes(id) || (ids.includes("*") && (id !== "mijnwerk" || company.id === "internal"));
+  }
   function platformCompanyDialog(c) {
     const selected = c.moduleIds || ["*"];
     dialog(
@@ -1297,8 +1301,13 @@
           ["paused", _t("Gepauzeerd")],
           ["archived", _t("Gearchiveerd")],
         ],
-      )}${field("seatLimit", _t("Gebruikerslimiet"), c.seatLimit || "", "number", 'min="1" max="100000"')}${field("planKey", _t("Pakketcode"), c.planKey || "custom", "text", "required")}${field("fileQuotaMB", _t("Documentopslag (MB)"), Math.round(c.fileQuotaBytes / 1048576), "number", 'min="0" max="10240"')}${select("trialEnabled", _t("Afzonderlijke proefperiode"), c.trial?.enabled ? "1" : "0", [["0",_t("Niet ingesteld")],["1",_t("Ingeschakeld")]])}${field("trialStart", _t("Begin proefperiode (UTC)"), c.trial?.startsAt?.slice(0,16) || "", "datetime-local")}${field("trialEnd", _t("Einde proefperiode (UTC)"), c.trial?.endsAt?.slice(0,16) || "", "datetime-local")}</div><p class="muted">Een proefperiode heeft eigen begin- en einddatums. Deze instelling registreert geen betaling en wijzigt geen vastgelegde facturen.</p><h3>Beschikbare modules</h3><div class="modules-grid">${modules.map(([id, name]) => L.html`<label class="check"><input type="checkbox" name="moduleIds" value="${id}"${selected.includes("*") || selected.includes(id) ? " checked" : ""}>${esc(name)}</label>`).join("")}</div>`,
+      )}${field("seatLimit", _t("Gebruikerslimiet"), c.seatLimit || "", "number", 'min="1" max="100000"')}${field("planKey", _t("Pakketcode"), c.planKey || "custom", "text", "required")}${field("fileQuotaMB", _t("Documentopslag (MB)"), Math.round(c.fileQuotaBytes / 1048576), "number", 'min="0" max="10240"')}${select("trialEnabled", _t("Afzonderlijke proefperiode"), c.trial?.enabled ? "1" : "0", [["0",_t("Niet ingesteld")],["1",_t("Ingeschakeld")]])}${field("trialStart", _t("Begin proefperiode (UTC)"), c.trial?.startsAt?.slice(0,16) || "", "datetime-local")}${field("trialEnd", _t("Einde proefperiode (UTC)"), c.trial?.endsAt?.slice(0,16) || "", "datetime-local")}</div><p class="muted">Een proefperiode heeft eigen begin- en einddatums. Deze instelling registreert geen betaling en wijzigt geen vastgelegde facturen.</p><h3>Beschikbare modules</h3><div class="modules-grid">${modules.map(([id, name]) => L.html`<label class="check"><input type="checkbox" name="moduleIds" value="${id}"${packageIncludesModule(c, id) ? " checked" : ""}>${esc(name)}</label>`).join("")}</div>`,
       async (values, form) => {
+        let moduleIds = new FormData(form).getAll("moduleIds");
+        const optionalWork = c.id !== "internal";
+        if (selected.includes("*") && modules.every(([id]) => (optionalWork && id === "mijnwerk") || moduleIds.includes(id))) {
+          moduleIds = optionalWork && moduleIds.includes("mijnwerk") ? ["*", "mijnwerk"] : ["*"];
+        }
         await api("/api/platform", {
           method: "PATCH",
           body: {
@@ -1310,7 +1319,7 @@
             planKey: values.planKey,
             fileQuotaBytes: Number(values.fileQuotaMB) * 1048576,
             trial: { enabled: values.trialEnabled === "1", startsAt: values.trialStart ? values.trialStart+":00.000Z" : null, endsAt: values.trialEnd ? values.trialEnd+":00.000Z" : null },
-            moduleIds: new FormData(form).getAll("moduleIds"),
+            moduleIds,
           },
         });
         await refreshSession();

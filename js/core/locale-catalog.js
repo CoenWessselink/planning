@@ -5049,6 +5049,10 @@
     "en": "Grid",
     "de": "Raster"
   },
+  "Eigen planning, werkbonnen en urenregistratie.": {
+    "en": "Your schedule, work orders and time records.",
+    "de": "Eigene Planung, Arbeitsaufträge und Zeiterfassung."
+  },
   "Read-only medewerkerportaal met dag- en weekoverzicht.": {
     "en": "Read-only employee portal with daily and weekly views.",
     "de": "Schreibgeschütztes Mitarbeiterportal mit Tages- und Wochenübersicht."
@@ -5148,6 +5152,10 @@
   "Revisie als live planning hersteld": {
     "en": "Revision restored as live planning",
     "de": "Revision als aktuelle Planung wiederhergestellt"
+  },
+  "Delen en revisie maken": {
+    "en": "Share and create revision",
+    "de": "Teilen und Revision erstellen"
   },
   "Revisie opslaan": {
     "en": "Save revision",

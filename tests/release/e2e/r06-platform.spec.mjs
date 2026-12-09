@@ -18,8 +18,17 @@ test('R06 platform filtering, selected CSV export and full dossier save real com
   await page.locator('#admin-notes').fill('Afspraak: plannen vanaf vrijgegeven revisie.');const save=apiResponse(page,'/api/platform','PATCH');await page.getByRole('button',{name:'Notities opslaan',exact:true}).click();expect((await save).ok()).toBe(true);
   await page.getByRole('button',{name:'Contactpersoon toevoegen',exact:true}).click();await page.locator('[data-contact-key="name"]').fill('Werkvoorbereider');await page.locator('[data-contact-key="email"]').fill('werkvoorbereiding@example.test');const contacts=apiResponse(page,'/api/platform','PATCH');await page.getByRole('button',{name:'Contactpersonen opslaan',exact:true}).click();expect((await contacts).ok()).toBe(true);
   await page.reload();await expect(page.locator('#admin-notes')).toHaveValue('Afspraak: plannen vanaf vrijgegeven revisie.');await expect(page.locator('[data-contact-key="name"]')).toHaveValue('Werkvoorbereider');
-  await page.getByRole('button',{name:'Modules en abonnement',exact:true}).click();await expect(page.locator('.module-chips span')).toHaveCount(19);await page.getByRole('button',{name:'Gebruik',exact:true}).click();await expect(page.getByRole('heading',{name:'Opslaggebruik',exact:true})).toBeVisible();await page.getByRole('button',{name:'Historie',exact:true}).click();await page.locator('#field-historySearch').fill('platform_company_updated');await expect(page.locator('#historyTable tbody tr:visible')).toHaveCount(2);
+  await page.getByRole('button',{name:'Modules en abonnement',exact:true}).click();await expect(page.locator('.module-chips span')).toHaveCount(18);await expect(page.locator('.module-chips')).not.toContainText('Mijn werk');await page.getByRole('button',{name:'Gebruik',exact:true}).click();await expect(page.getByRole('heading',{name:'Opslaggebruik',exact:true})).toBeVisible();await page.getByRole('button',{name:'Historie',exact:true}).click();await page.locator('#field-historySearch').fill('platform_company_updated');await expect(page.locator('#historyTable tbody tr:visible')).toHaveCount(2);
   await evidence(page,testInfo,'platform-dossier.png');
+  await page.getByRole('button',{name:'Modules en abonnement',exact:true}).click();
+  await page.getByRole('button',{name:'Toegang en pakket beheren',exact:true}).click();
+  const work=page.locator('input[name=moduleIds][value=mijnwerk]');
+  await expect(work).not.toBeChecked();
+  await work.check();
+  await submitDialog(page,'/api/platform','PATCH');
+  await expect(page.locator('.module-chips')).toContainText('Mijn werk');
+  const detail=await request.get('/api/platform?companyId='+company.id);
+  expect((await detail.json()).company.moduleIds).toEqual(['*','mijnwerk']);
 });
 test('R06 platform onboarding resumes its draft and invites an owner before assigning membership',async({page,request,browser,baseURL},testInfo)=>{
   const name=unique('R06 Nieuwe klant'),email=unique('owner')+'@example.test';
