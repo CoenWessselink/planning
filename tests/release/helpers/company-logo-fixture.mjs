@@ -9,9 +9,12 @@ import {fileURLToPath} from 'node:url';
 // production endpoint or by resetting another company's settings.
 export async function withLocalCompanyLogo(baseURL,companyId,run){
   const url=new URL(baseURL);
-  assert.ok(url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname)&&url.port==='8788','Logo fixture requires the local E2E server');
+  const workerPort=process.env.QA_PORT;
+  const isolated=workerPort && /^\d{4,5}$/.test(workerPort) && url.port===workerPort;
+  assert.ok(url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname)&&(url.port==='8788'||isolated),'Logo fixture requires the local E2E server');
   assert.ok(typeof companyId==='string'&&companyId,'Logo fixture requires an explicit company ID');
-  const filename=fileURLToPath(new URL('../../../.local-d1/e2e.sqlite',import.meta.url));
+  const profile=isolated ? 'qa-'+workerPort : 'e2e';
+  const filename=fileURLToPath(new URL('../../../.local-d1/'+profile+'.sqlite',import.meta.url));
   assert.ok(existsSync(filename),'Local E2E database must already exist');
   const db=new DatabaseSync(filename,{timeout:5000});
   const read=()=>{

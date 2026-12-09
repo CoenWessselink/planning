@@ -106,8 +106,9 @@ function stockCard(frame, id) {
 
 async function dropStockAt(page, card, track, hour) {
   // The detail board covers 06:00 through 18:00.
-  const box = await track.boundingBox();
-  const deltaFromMiddle = box.width * ((hour - 6) / 12 - 0.5);
+  await expect(track).toBeVisible();
+  const width=await track.evaluate(el=>el.getBoundingClientRect().width);
+  const deltaFromMiddle = width * ((hour - 6) / 12 - 0.5);
   await pointerDrag(page, card.locator('[data-pick-grip]'), track, deltaFromMiddle);
 }
 
@@ -257,9 +258,10 @@ test('adding means from stock keeps a staffed booking at its original time acros
   for (const [scale, days, id] of [['day',28,'AFWERK'],['week',112,'GAS']]) {
     await frame.locator(`[data-scale="${scale}"]`).click();
     const target = track(id);
-    const box = await target.boundingBox();
+    await expect(target).toBeVisible();
+    const width=await target.evaluate(el=>el.getBoundingClientRect().width);
     // The sample Monday is the first day in both overviews.
-    await pointerDrag(page, card.locator('[data-pick-grip]'), target, box.width * (0.5 / days - 0.5));
+    await pointerDrag(page, card.locator('[data-pick-grip]'), target, width * (0.5 / days - 0.5));
     booked.push(id);
     await expect.poll(saved).toMatchObject({...expected, resourceBookings:booked.map(resourceId => ({resourceId,quantity:1}))});
   }

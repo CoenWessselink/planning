@@ -1,5 +1,8 @@
 import {test, expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
 
 const MODULES = new Map([
   ['/layers/laag3_projecten', '/layers/laag3_projecten.html'],

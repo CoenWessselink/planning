@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { DEFAULT_STATE_JSON } from "../../../functions/api/_shared.js";
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
 
 const PROJECT = "scroll-project";
 test.use({ viewport:{ width:1600, height:1100 } });

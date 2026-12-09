@@ -166,7 +166,9 @@ test('untimed work moves by date and both calendar edges resize without opening 
   const day = '2026-12-08';
   const bookings = async () => (await state(request,baseURL,company.id)).value.planningAssignments.filter(a => a.ganttTaskId === 'T-N03');
   await frame.locator('button[data-scale="day"]').click();
-  const dayWidth = (await frame.locator('.dp-axis-lower .dp-axis-cell').first().boundingBox()).width;
+  const firstDay=frame.locator('.dp-axis-lower .dp-axis-cell').first();
+  await expect(firstDay).toBeVisible();
+  const dayWidth=await firstDay.evaluate(cell=>cell.getBoundingClientRect().width);
   await drag(page,task(),{dx:dayWidth});
   await expect.poll(async () => (await bookings())[0].date).toBe(day);
   await expect(frame.locator('dialog[open]')).toHaveCount(0);
@@ -354,7 +356,9 @@ test('mouse drags from a narrow bar action and from its painted outer borders on
   await frame.locator('[data-action="backlog"]').click();
   const bar = () => frame.locator('.dp-block').filter({has:frame.locator('.dp-block-label',{hasText:'Maatcontrole'})}).first();
   const dates = async () => (await state(request,baseURL,company.id)).value.planningAssignments.filter(row => row.ganttTaskId === 'T-N03').map(row => row.date).sort();
-  const dayWidth = (await frame.locator('.dp-axis-lower .dp-axis-cell').first().boundingBox()).width;
+  const firstDay=frame.locator('.dp-axis-lower .dp-axis-cell').first();
+  await expect(firstDay).toBeVisible();
+  const dayWidth=await firstDay.evaluate(cell=>cell.getBoundingClientRect().width);
   async function pointerDrag(zone, distance, dy = 0) {
     await bar().evaluate(el => el.scrollIntoView({block:"center",inline:"nearest"}));
     const box = await bar().boundingBox();

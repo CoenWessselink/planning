@@ -57,7 +57,9 @@ test('department and colour labels stay within their cells beside complete dates
   });
   for(const viewport of [{width:1920,height:1080},{width:1024,height:900}]){
     await page.setViewportSize(viewport);await frame.locator('[data-view="table"]').click();
-    await frame.locator('#tableRows tr[data-id="T0"] [data-col="start"]').scrollIntoViewIfNeeded();
+    // Resizing can replace the rows during the responsive layout pass.
+    // Resolve the current cell and scroll it in one browser operation.
+    await frame.locator('#tableRows tr[data-id="T0"] [data-col="start"]').evaluate(cell=>cell.scrollIntoView({block:'nearest',inline:'nearest'}));
     for(const entry of await geometry()){
       expect(entry.button.left).toBeGreaterThanOrEqual(entry.cell.left);expect(entry.button.right).toBeLessThanOrEqual(entry.cell.right+1);
       expect(entry.label.right).toBeLessThanOrEqual(entry.button.right-1);expect(entry.label.left).toBeGreaterThan(entry.button.left+22);
