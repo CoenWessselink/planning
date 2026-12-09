@@ -294,8 +294,8 @@ test('German and English landing content is rendered before JavaScript, with pre
 test('translated customer steps and legal information are complete static documents and remain noindex', async t => {
   const {directory} = await generated(t);
   const headings = {
-    en:{'/demo/aanvragen/':'demo','/inloggen/':'workspace','/aanmelden/':'company','/betalen/':'payment','/privacy/':'Privacy','/voorwaarden/':'Terms'},
-    de:{'/demo/aanvragen/':'Demo','/inloggen/':'Unternehmensumgebung','/aanmelden/':'Unternehmen','/betalen/':'Zahlung','/privacy/':'Datenschutz','/voorwaarden/':'Bedingungen'},
+    en:{'/demo/aanvragen/':'demo','/inloggen/':'secure login page','/aanmelden/':'company','/betalen/':'payment','/privacy/':'Privacy','/voorwaarden/':'Terms'},
+    de:{'/demo/aanvragen/':'Demo','/inloggen/':'geschützten Anmeldeseite','/aanmelden/':'Unternehmen','/betalen/':'Zahlung','/privacy/':'Datenschutz','/voorwaarden/':'Bedingungen'},
   };
   for (const [language,routes] of Object.entries(headings)) for (const [route,word] of Object.entries(routes)) {
     const source=await readFile(path.join(directory,language,route.slice(1),'index.html'),'utf8');

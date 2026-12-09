@@ -987,7 +987,8 @@ function billingMailFixture(f, send) {
 const queuedMail = f => f.db.prepare('SELECT * FROM cws_billing_invoice_mail ORDER BY invoice_id').all().then(r=>r.results);
 const makeMailDue = f => f.db.prepare("UPDATE cws_billing_invoice_mail SET next_attempt_at='2000-01-01T00:00:00.000Z'").run();
 
-for(const [lang,subject,intro] of [['nl','Betaling ontvangen','Wij hebben uw betaling'],['en','Payment received','We have received your payment'],['de','Zahlung erhalten','Wir haben Ihre Zahlung']]){
+for(const lang of ['nl','en','de']){
+  const subject='Payment received',intro='We have received your payment';
   test(`paid ${lang} invoice sends once to its immutable billing recipient with the exact protected PDF`,async t=>{
     const f=await fixture(t),mail=billingMailFixture(f);
     const started=await f.begin({language:lang});assert.equal(started.response.status,200);
@@ -1052,7 +1053,7 @@ test('TEST invoices are blocked by default and production cron cannot send them 
   f.env.CWS_BILLING_TEST_MAIL_RECIPIENT='other@example.test';await dispatchInvoiceMail(f.db,f.env,{invoiceId:row.invoice_id,companyId:'company_a',mode:'test',force:true});assert.equal(mail.messages.length,0);
   f.env.CWS_BILLING_TEST_MAIL_RECIPIENT='a@example.test';
   assert.equal((await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',body:{invoiceId:row.invoice_id}}))).status,200);
-  assert.equal(mail.messages.length,1);assert.match(mail.messages[0].subject,/^TEST — CWS Planning/);assert.match(mail.messages[0].text,/TESTBERICHT/);assert.match(mail.messages[0].attachments[0].filename,/^TEST-CWS-/);
+  assert.equal(mail.messages.length,1);assert.match(mail.messages[0].subject,/^TEST — CWS Planning/);assert.match(mail.messages[0].text,/TEST MESSAGE/);assert.match(mail.messages[0].attachments[0].filename,/^TEST-CWS-/);
   assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_a'").first()).status,'pending');
 });
 
@@ -1066,7 +1067,7 @@ test('recurring invoices and incremental refund credits each get their own singl
   p.amountRefunded={currency:'EUR',value:'119.79'};assert.equal((await f.notify(p.id)).status,200);
   const mails=await queuedMail(f);assert.equal(mails.length,4);assert.ok(mails.every(m=>m.status==='sent'&&m.attempts===1));assert.equal(mail.messages.length,4);
   const credits=(await f.db.prepare("SELECT * FROM cws_billing_invoices WHERE kind='credit' ORDER BY id").all()).results;
-  for(let n=0;n<credits.length;n++){const message=mail.messages[n+2];assert.match(message.subject,/Gutschrift/);assert.match(message.attachments[0].filename,/^CN-/);assert.ok(message.attachments[0].content instanceof ArrayBuffer);assert.deepEqual(Buffer.from(message.attachments[0].content),Buffer.from(invoicePdf(credits[n])));}
+  for(let n=0;n<credits.length;n++){const message=mail.messages[n+2];assert.match(message.subject,/Credit note/);assert.match(message.attachments[0].filename,/^CN-/);assert.ok(message.attachments[0].content instanceof ArrayBuffer);assert.deepEqual(Buffer.from(message.attachments[0].content),Buffer.from(invoicePdf(credits[n])));}
   assert.match(mail.messages[2].text,/-60,00/);assert.match(mail.messages[3].text,/-59,79/);
 });
 

@@ -7,7 +7,7 @@ import { validateRelease } from './deploy-release.mjs';
 
 export const MAIL_PACKAGE_FILES = ['workers/mail-relay/index.mjs','workers/mail-relay/wrangler.toml','workers/mail-relay/README.md',
   'functions/api/_billing_email.js','functions/api/_billing_pdf.js','functions/api/_billing_font.js',
-  'functions/api/_navigation.js','functions/api/_mail.js'];
+  'functions/api/_navigation.js','functions/api/_mail.js','functions/api/_mail_layout.js'];
 const digest = value => createHash('sha256').update(value).digest('hex');
 
 export async function assertMailPackage(directory, source) {

@@ -1,6 +1,6 @@
 // Server-only invitation delivery. Provider acceptance is not proof of inbox delivery.
 // Cloudflare REST uses address/name objects, unlike the Workers email binding.
-import { language } from './_navigation.js';
+import { customerMailUrl, planningMail, plainPlanningMail } from './_mail_layout.js';
 const EMAIL_PATTERN = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
 const ACCOUNT_PATTERN = /^[a-f0-9]{32}$/i;
 const failed = () => ({ status: 'failed', id: null });
@@ -53,9 +53,9 @@ export async function sendInvitationEmail(env, invite, company, url) {
   if (!EMAIL_PATTERN.test(recipient) || recipient.length > 254 || !/^[a-zA-Z0-9_-]{1,100}$/.test(String(invite.id || ''))) return failed();
   const name = invite.projectName ? `${String(invite.projectName)} (${String(company.name||'')})` : String(company.name || '');
   const personalMessage = String(invite.personalMessage || '');
-  let linkLanguage;try{linkLanguage=new URL(url).searchParams.get('lang');}catch{}
-  const selectedLanguage=language(invite.language,language(linkLanguage)),copy=invitationCopy[selectedLanguage];
-  const projectLabels=projectCopy[selectedLanguage];
+  url=customerMailUrl(url);
+  const copy=invitationCopy.en, projectLabels=projectCopy.en;
+  const inviter=invite.inviter ? 'Invited by: '+String(invite.inviter) : '';
   const details=invite.projectName?projectLabels.details(projectLabels.roles[invite.projectRole]||projectLabels.roles.viewer,projectLabels.scopes[invite.scopeKind]||projectLabels.scopes.project):'';
   const message = {
     from: config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare'
@@ -63,8 +63,8 @@ export async function sendInvitationEmail(env, invite, company, url) {
       : config.from.raw,
     to: [recipient],
     subject: subjectLine(copy.subject(name)),
-    text: `${personalMessage ? personalMessage + '\n\n' : ''}${copy.intro(name)} ${details?details+' ':''}${copy.link(url)} ${copy.instructions(recipient)}`,
-    html: `<div lang="${selectedLanguage}">${personalMessage ? '<p>' + escapeHtml(personalMessage).replace(/\n/g, '<br>') + '</p>' : ''}<p>${copy.intro('<strong>'+escapeHtml(name)+'</strong>')}</p>${details?'<p>'+escapeHtml(details)+'</p>':''}<p><a href="${escapeHtml(url)}">${copy.open}</a></p><p>${copy.instructions(escapeHtml(recipient))}</p></div>`,
+    text: `${personalMessage ? personalMessage + '\n\n' : ''}${copy.intro(name)} ${details?details+' ':''}${inviter?inviter+' ':''}${copy.link(url)} ${copy.instructions(recipient)}`,
+    html: planningMail(copy.subject(name), `<div>${personalMessage ? '<p>' + escapeHtml(personalMessage).replace(/\n/g, '<br>') + '</p>' : ''}<p>${copy.intro('<strong>'+escapeHtml(name)+'</strong>')}</p>${details?'<p>'+escapeHtml(details)+'</p>':''}<p>${escapeHtml(inviter)}</p><p><a style="display:inline-block;background:#1859b8;color:white;padding:10px 18px;text-decoration:none" href="${escapeHtml(url)}">${copy.open}</a></p><p>${copy.instructions(escapeHtml(recipient))}</p></div>`),
   };
   return deliverMessage(config, recipient, `cws-invitation-${invite.id}`, message);
 }
@@ -90,11 +90,12 @@ const welcomeCopy = Object.freeze({
   },
 });
 
-export async function sendWelcomeEmail(env, { recipient, company, selectedLanguage, url }) {
+export async function sendWelcomeEmail(env, { recipient, company, url }) {
   const config = configuration(env);
   if (!config) return { status: 'not_configured', id: null };
   if (!EMAIL_PATTERN.test(recipient) || recipient.length > 254 || !/^[a-zA-Z0-9_-]{1,80}$/.test(company.id)) return failed();
-  const lang = language(selectedLanguage), copy = welcomeCopy[lang], name = String(company.name || '');
+  url=customerMailUrl(url);
+  const copy = welcomeCopy.en, name = String(company.name || '');
   const intro = copy.intro(name, recipient);
   return deliverMessage(config, recipient, `cws-welcome-${company.id}`, {
     from: config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare'
@@ -102,7 +103,7 @@ export async function sendWelcomeEmail(env, { recipient, company, selectedLangua
       : config.from.raw,
     to: [recipient], subject: subjectLine(copy.subject(name)),
     text: `${intro}\n\n${copy.next}\n\n${copy.open}: ${url}\n\n${copy.signIn(recipient)}`,
-    html: `<div lang="${lang}"><p>${escapeHtml(intro)}</p><p>${escapeHtml(copy.next)}</p><p><a href="${escapeHtml(url)}">${copy.open}</a></p><p>${escapeHtml(copy.signIn(recipient))}</p></div>`,
+    html: planningMail(copy.subject(name), `<div><p>${escapeHtml(intro)}</p><p>${escapeHtml(copy.next)}</p><p><a href="${escapeHtml(url)}">${copy.open}</a></p><p>${escapeHtml(copy.signIn(recipient))}</p></div>`),
   });
 }
 
@@ -118,7 +119,7 @@ export async function sendInboxEmail(env, { recipient, notificationId, subject, 
       ? (config.from.name ? { address: config.from.address, name: config.from.name } : config.from.address)
       : config.from.raw,
     to: [recipient], subject: subjectLine(String(subject).replace(/[\x00-\x1f\x7f]/g, ' ')), text,
-    html: `<div lang="nl"><pre>${escapeHtml(text)}</pre></div>`,
+    html: plainPlanningMail(subject,text),
   });
 }
 
@@ -133,7 +134,7 @@ export async function sendBillingInvoiceEmail(env, {recipient, invoiceId, delive
   const message = {
     from:config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare'
       ? (config.from.name ? {address:config.from.address,name:config.from.name} : config.from.address) : config.from.raw,
-    to:[recipient],subject:subjectLine(subject),text,reply_to:'info@cws-planning.nl',
+    to:[recipient],subject:subjectLine(subject),text,html:plainPlanningMail(subject,text),reply_to:'info@cws-planning.nl',
     ...(config.provider === 'cloudflare-worker' ? {invoice} : {attachments:[config.provider === 'cloudflare'
       ? {...invoice,type:'application/pdf',disposition:'attachment'} : {...invoice,content_type:'application/pdf'}]}),
   };
@@ -205,20 +206,20 @@ export async function sendPlanningShareEmail(env, share, company, url) {
   if (!config) return { status: 'not_configured', id: null };
   const recipient = String(share.email || '').trim().toLowerCase();
   if (!EMAIL_PATTERN.test(recipient) || recipient.length > 254 || !/^[a-zA-Z0-9_-]{1,100}$/.test(String(share.id || ''))) return failed();
-  let linkLanguage;try { linkLanguage = new URL(url).searchParams.get('lang'); } catch {}
-  const lang = language(linkLanguage),work = share.work || {};
+  url=customerMailUrl(url);
+  const work=share.work||{};
   const title = `${String(work.project?.name || '')} / ${String(work.title || '')}`.replace(/[\r\n]/g, ' ');
   const copy = {
     nl:{subject:`Werkpakket ${title} — CWS Planning`,intro:`${String(company.name || '')} heeft een werkpakket met u gedeeld.`,open:'Werkpakket bekijken',confirm:share.requireConfirmation?'Bekijk de actuele inzet en bevestig of wijs af.':'Dit werkpakket is ter informatie gedeeld.',scope:'Deze link toont uitsluitend dit werkpakket en verleent geen toegang tot andere bedrijfs- of projectgegevens.',identity:`Log in met ${recipient}.`,expires:`Geldig tot ${share.expiresAt}.`},
     en:{subject:`Work package ${title} — CWS Planning`,intro:`${String(company.name || '')} shared a work package with you.`,open:'View work package',confirm:share.requireConfirmation?'Review the current assignment and accept or decline.':'This work package is shared for information.',scope:'This link shows only this work package and does not grant access to other company or project data.',identity:`Sign in with ${recipient}.`,expires:`Valid until ${share.expiresAt}.`},
     de:{subject:`Arbeitspaket ${title} — CWS Planning`,intro:`${String(company.name || '')} hat ein Arbeitspaket mit Ihnen geteilt.`,open:'Arbeitspaket ansehen',confirm:share.requireConfirmation?'Prüfen Sie die aktuelle Einteilung und bestätigen Sie oder lehnen Sie ab.':'Dieses Arbeitspaket wird zur Information geteilt.',scope:'Dieser Link zeigt ausschließlich dieses Arbeitspaket und gewährt keinen Zugriff auf andere Unternehmens- oder Projektdaten.',identity:`Melden Sie sich mit ${recipient} an.`,expires:`Gültig bis ${share.expiresAt}.`},
-  }[lang];
+  }.en;
   const timing = [work.date, work.startTime && work.endTime ? `${work.startTime}–${work.endTime}` : ''].filter(Boolean).join(' ');
   const message = {
     from:config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare' ? (config.from.name ? {address:config.from.address,name:config.from.name} : config.from.address) : config.from.raw,
     to:[recipient],subject:subjectLine(copy.subject),
     text:[copy.intro,title,timing,copy.confirm,url,copy.identity,copy.expires,copy.scope].join('\n\n'),
-    html:`<div lang="${lang}"><p>${escapeHtml(copy.intro)}</p><p><strong>${escapeHtml(title)}</strong><br>${escapeHtml(timing)}</p><p>${escapeHtml(copy.confirm)}</p><p><a href="${escapeHtml(url)}">${escapeHtml(copy.open)}</a></p><p>${escapeHtml(copy.identity)} ${escapeHtml(copy.expires)}</p><p>${escapeHtml(copy.scope)}</p></div>`,
+    html:planningMail(copy.subject,`<div><p>${escapeHtml(copy.intro)}</p><p><strong>${escapeHtml(title)}</strong><br>${escapeHtml(timing)}</p><p>${escapeHtml(copy.confirm)}</p><p><a href="${escapeHtml(url)}">${escapeHtml(copy.open)}</a></p><p>${escapeHtml(copy.identity)} ${escapeHtml(copy.expires)}</p><p>${escapeHtml(copy.scope)}</p></div>`),
   };
   return deliverMessage(config, recipient, `cws-planning-share-${share.id}`, message);
 }

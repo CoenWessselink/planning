@@ -54,7 +54,7 @@ test('Cloudflare uses the fixed account-scoped REST endpoint and documented name
     assert.equal(options.headers['Idempotency-Key'],undefined);
     const body=JSON.parse(options.body);
     assert.deepEqual(body.from,{address:'info@example.test',name:'CWS Planning'});
-    assert.deepEqual(body.to,[recipient]);assert.ok(body.text.includes(url));assert.ok(body.html.includes('Uitnodiging openen'));
+    assert.deepEqual(body.to,[recipient]);assert.ok(body.text.includes(url));assert.ok(body.html.includes('Open invitation'));
     return Response.json(cloudflareResult());
   });
   assert.deepEqual(await sendInvitationEmail(cloudflare,invite,company,url),{status:'sent',id:'<fixture-message@cloudflare.test>'});
@@ -106,17 +106,18 @@ test('invalid recipient or invitation identifier never reaches a mail provider',
   }
   assert.equal(calls,0);
 });
-test('invitation language follows the trusted link while names and personal messages stay unchanged',async t=>{
+test('invitation mail stays English while the trusted link keeps its language while names and personal messages stay unchanged',async t=>{
   const messages=[];mockFetch(t,async(_url,options)=>{messages.push(JSON.parse(options.body));return Response.json({id:'local-language-fixture'});});
-  for(const [lang,heading,button] of [['nl','Uitnodiging voor','Uitnodiging openen'],['de','Einladung zu','Einladung öffnen'],['en','Invitation to','Open invitation']]){
+  for(const lang of ['nl','de','en']){
+    const heading='Invitation to',button='Open invitation';
     const link=url+'&lang='+lang;
     assert.equal((await sendInvitationEmail(resend,invite,company,link)).status,'sent');
     const message=messages.at(-1);
     assert.ok(message.subject.startsWith(heading));assert.ok(message.html.includes(button));
-    assert.ok(message.html.includes(`lang="${lang}"`));assert.ok(message.text.includes(link));
+    assert.ok(message.html.includes('lang="en"'));assert.ok(message.text.includes(link));
     assert.ok(message.text.startsWith(invite.personalMessage));assert.ok(message.subject.includes(company.name));
     assert.ok(!message.html.includes('<script>'));assert.ok(message.html.includes('Werkplaats &lt;Noord&gt; &amp; Zuid'));
   }
   await sendInvitationEmail(resend,invite,company,url+'&lang=unsupported');
-  assert.ok(messages.at(-1).subject.startsWith('Uitnodiging voor'));
+  assert.ok(messages.at(-1).subject.startsWith('Invitation to'));
 });

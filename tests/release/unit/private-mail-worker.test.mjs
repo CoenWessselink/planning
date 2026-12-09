@@ -17,7 +17,7 @@ const request = (body=message, options={}) => new Request('https://private.inval
 test('private native worker pins its sender and recognises only the Workers API messageId contract', async()=>{
   let calls=0;
   const response=await worker.fetch(request(), {EMAIL:{async send(body){
-    calls++;assert.deepEqual(body,{from:{email:'noreply@cws-planning.com',name:'CWS Planning'},to:message.recipient,replyTo:'info@cws-planning.nl',subject:message.subject,text:message.text});
+    calls++;const {html,...envelope}=body;assert.match(html,/<html lang="en">/);assert.deepEqual(envelope,{from:{email:'noreply@cws-planning.com',name:'CWS Planning'},to:message.recipient,replyTo:'info@cws-planning.nl',subject:message.subject,text:message.text});
     return {messageId:'native-fixture-id'};
   }}});
   assert.equal(response.status,202);assert.deepEqual(await response.json(),{accepted:true,messageId:'native-fixture-id',deliveryConfirmed:false});assert.equal(calls,1);

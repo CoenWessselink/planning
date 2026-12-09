@@ -1,6 +1,7 @@
 import { dispatchBillingMail } from '../../functions/api/_billing_email.js';
 // Private service-binding target. Keep workers.dev, preview URLs and routes off.
 // Cloudflare Email Service Workers API returns { messageId }, not delivery lists.
+import { plainPlanningMail } from '../../functions/api/_mail_layout.js';
 const SENDER = Object.freeze({ email: 'noreply@cws-planning.com', name: 'CWS Planning' });
 const MAX_REQUEST_BYTES = 2 * 1024 * 1024;
 const REPLY_TO = 'info@cws-planning.nl';
@@ -76,7 +77,7 @@ function messageFrom(input) {
   if (!input.text.trim() || input.text.length > 30000 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(input.text)) {
     throw new InputError('MAIL_TEXT_INVALID');
   }
-  const message = {from:SENDER,to:recipient,replyTo:REPLY_TO,subject,text:input.text};
+  const message = {from:SENDER,to:recipient,replyTo:REPLY_TO,subject,text:input.text,html:plainPlanningMail(subject,input.text)};
   if (input.invoice !== undefined) {
     const invoice = input.invoice;
     if (!invoice || typeof invoice !== 'object' || Array.isArray(invoice)
