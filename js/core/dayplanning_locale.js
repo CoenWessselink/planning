@@ -3,6 +3,16 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Weekend": { en: "Weekend", de: "Wochenende" },
+    "Klassieke weekplanning": {en:"Classic weekly schedule",de:"Klassischer Wochenplan"},
+    "Planbordweergave": {en:"Board view",de:"Plantafelansicht"},
+    "Mensen, middelen, machines en projecten": {en:"People, resources, machines and projects",de:"Personen, Ressourcen, Maschinen und Projekte"},
+    "Kies één project.": {en:"Choose one project.",de:"Bitte ein Projekt auswählen."},
+    "Selecteer een bewerkbaar werkpakket met een tijdvak.": {en:"Select an editable work package with a time slot.",de:"Ein bearbeitbares Arbeitspaket mit Zeitfenster auswählen."},
+    "De selectie bevat een vergrendelde of ongedateerde taak.": {en:"The selection contains a locked or undated task.",de:"Die Auswahl enthält eine gesperrte oder undatierte Aufgabe."},
+    "De selectie is ondertussen gewijzigd. Selecteer de taken opnieuw.": {en:"The selection changed. Select the tasks again.",de:"Die Auswahl hat sich geändert. Aufgaben erneut auswählen."},
+    "Prognose": { en: "Forecast", de: "Prognose" },
+    "Zoek project": { en: "Find project", de: "Projekt suchen" },
     "Deeltaak": { en: "Subtask", de: "Teilaufgabe" },
     "Aan bestaande inzet toevoegen": { en: "Add to existing assignment", de: "Zum bestehenden Einsatz hinzufügen" },
     "Toevoegen aan bestaande inzet · {0}": { en: "Add to existing assignment · {0}", de: "Zum bestehenden Einsatz hinzufügen · {0}" },

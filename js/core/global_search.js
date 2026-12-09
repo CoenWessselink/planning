@@ -354,6 +354,6 @@ const CWS_GlobalSearch = (() => {
     frame?.addEventListener("load",bindFrame);bindFrame();
   }
 
-  return { bind, open, close, buildResults, searchDocuments };
+  return { bind, open, close, navigate, buildResults, searchDocuments };
 })();
 window.CWS_GlobalSearch=CWS_GlobalSearch;

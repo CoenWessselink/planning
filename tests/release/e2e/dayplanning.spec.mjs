@@ -515,3 +515,28 @@ test('keyboard editing of the planning date keeps its year segment until the dat
   await expect.poll(currentDate).toBe('2031-12-08');
   await expect(next).toBeFocused();
 });
+
+test('91002 classic and calendar use the same assignments, project IDs and hours',async({page,context,baseURL,request},info)=>{
+  const company=await fixture(request,baseURL), f=await openBoard(page,context,baseURL,company);
+  const lists=f.locator('cws-resource-lists');
+  await expect(lists.getByRole('listbox')).toHaveCount(4);
+  expect(await lists.getByRole('listbox').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))).toEqual(['Mensen','Middelen','Machines','Projecten']);
+  await lists.getByRole('searchbox',{name:'Mensen · Zoeken'}).fill('Piet');
+  await expect(lists.getByRole('listbox',{name:'Mensen',exact:true}).getByRole('option')).toHaveCount(1);
+  await expect(lists.getByRole('listbox',{name:'Machines',exact:true}).getByRole('option').first()).toBeVisible();
+  const layout=f.locator('[data-dp="layout"]');
+  for(const name of ['classic','calendar']){
+    await layout.selectOption(name);
+    const day=f.locator('[data-board-day="2026-12-07"]');
+    await expect(day.locator('[data-assignment-id]')).toHaveCount(5);
+    await expect(day).toContainText('Maatcontrole');
+    await expect(f.locator('[data-board-day="2026-12-12"]')).toHaveCount(0);
+    await f.locator('[data-action="weekend"]').click();
+    await expect(f.locator('[data-board-day="2026-12-12"]')).toBeVisible();
+    await f.locator('[data-action="weekend"]').click();
+    await capture(page,info,'91002-'+name);
+  }
+  await layout.selectOption('table');
+  await expect(f.locator('.dp-table [data-assignment-id]')).toHaveCount(5);
+  await expectTotals(f,{});
+});

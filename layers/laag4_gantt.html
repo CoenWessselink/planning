@@ -1498,6 +1498,7 @@
     html[data-theme="dark"] body.r02-gantt:not(.printing) #ganttTable tbody td[data-col="actions"]{background:#213247}
     @media print{.row-actions,[data-col="actions"],.hierarchy-selection-actions,.mobile-timeline-actions{display:none!important}}
   </style>
+<style>.gantt-selection-rectangle{position:fixed;pointer-events:none;z-index:5000;border:1px solid #176be8;background:#176be824}</style>
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -2028,6 +2029,9 @@ var CWS = window.CWS;</script>
       if(!Number.isFinite(wd)||wd<1){ wd=workdaysBetween(st,startIso,endIso).length || 1; }
       return { start, end:addWorkingDays(st,start,wd), workdays:wd };
     }
+    function groupMoveSignature(member,sc){
+      return JSON.stringify([sc?.start,sc?.end,member.type,member.milestone===true,member.predecessor||"",member.duration,member.dailyHoursOverrides||{}]);
+    }
     function shiftScheduleByWorkdays(st,sc,delta){
       const wd=Number(sc.workdays)===0?0:Math.max(1,Number(sc.workdays)||duration(sc.start,sc.end)||1);
       const start=CWS_GanttR02.shift(sc.start,delta,iso=>isWorkingIso(st,iso));
@@ -2301,7 +2305,8 @@ var CWS = window.CWS;</script>
       return s || String(fallback || "ID");
     }
     function chooseTaskSet(st, project){
-      const sets = (st.templates?.taskSets || []).filter(t=>t && Array.isArray(t.phases) && t.phases.length);
+      const assigned=project?.templateId||project?.taskSetId;
+      const sets = (st.templates?.taskSets || []).filter(t=>t && (!t.inactive||t.id===assigned) && Array.isArray(t.phases) && t.phases.length);
       if(!sets.length) return null;
       const wanted = project?.templateId || project?.taskSetId || st.templates?.activeTaskSetId || "default";
       return sets.find(t=>String(t.id)===String(wanted)) || sets.find(t=>(t.name||"").toLowerCase()==="standaard") || sets.find(t=>String(t.id)==="default") || sets[0];
@@ -2875,8 +2880,8 @@ var CWS = window.CWS;</script>
     }
     function renderTemplateSelect(st,pid){
       const sel=$("#templateSel"); if(!sel) return;
-      const sets=(st.templates?.taskSets||[]).filter(t=>t&&Array.isArray(t.phases));
       const p=st.projects?.byId?.[pid]||{};
+      const sets=(st.templates?.taskSets||[]).filter(t=>t&&(!t.inactive||t.id===p.templateId||t.id===p.taskSetId)&&Array.isArray(t.phases));
       const active=String(p.templateId||p.taskSetId||st.templates?.activeTaskSetId||sets[0]?.id||"");
       sel.innerHTML=sets.length?sets.map(t=>CWSL.html`<option value="${esc(t.id)}">Template: ${esc(t.name||t.id)}</option>`).join(""):CWSL.html('<option value="">Template: Standaard</option>');
       if(active && sets.some(t=>String(t.id)===active)) sel.value=active;
@@ -3734,6 +3739,17 @@ var CWS = window.CWS;</script>
           if(!rawBase.start && bar.dataset.start) rawBase.start=bar.dataset.start;
           const baseSc=interactionSchedule(state(),row,rawBase);
           const originalDuration=baseSc.workdays;
+          const group = new Map();
+          if(handle==="move" && UI.selectedRows?.has(id) && UI.selectedRows.size>1 && !e.ctrlKey && !e.metaKey && !e.shiftKey){
+            for(const member of model.rows){
+              if(!UI.selectedRows.has(member.id) || member.type==="summary")continue;
+              const stored=model.sched[member.id];
+              if(member.locked || !stored?.start || !stored?.end){
+                toast(CWSL.t("De selectie bevat een vergrendelde of ongedateerde taak."),"warn");return;
+              }
+              group.set(member.id,{schedule:interactionSchedule(state(),member,stored),signature:groupMoveSignature(member,stored)});
+            }
+          }
           const immutableRef=Object.freeze({
             projectId:pid,
             rowId:id,
@@ -3742,7 +3758,7 @@ var CWS = window.CWS;</script>
             originalDuration
           });
           UI.drag={
-            ...immutableRef,
+            ...immutableRef,group,
             handle,
             startX:e.clientX,
             startScrollLeft:$("#boardWrap").scrollLeft,
@@ -3766,6 +3782,36 @@ var CWS = window.CWS;</script>
         });
       });
     }
+    $("#lanes").addEventListener("pointerdown",event=>{
+      if(event.button!==0 || event.pointerType==="touch" || !event.target.closest(".lane") || event.target.closest(".bar,button,input"))return;
+      const lanes=$("#lanes"), startX=event.clientX, startY=event.clientY, pid=event.pointerId;
+      const initial=event.ctrlKey||event.metaKey?selectedRowIds():[];
+      let frame=null;
+      function move(e){
+        if(e.pointerId!==pid)return;
+        if(!frame && Math.hypot(e.clientX-startX,e.clientY-startY)<5)return;
+        if(!frame){frame=document.createElement("div");frame.className="gantt-selection-rectangle";document.body.append(frame);}
+        const left=Math.min(startX,e.clientX),top=Math.min(startY,e.clientY);
+        Object.assign(frame.style,{left:left+"px",top:top+"px",width:Math.abs(e.clientX-startX)+"px",height:Math.abs(e.clientY-startY)+"px"});
+      }
+      function finish(e){
+        if(e.pointerId!=null&&e.pointerId!==pid)return;
+        if(frame && e.type==="pointerup"){
+          const rect=frame.getBoundingClientRect(),ids=new Set(initial);
+          for(const bar of lanes.querySelectorAll(".bar[data-id]")){
+            const b=bar.getBoundingClientRect();
+            if(b.width && b.height && b.left<=rect.right && b.right>=rect.left && b.top<=rect.bottom && b.bottom>=rect.top)ids.add(bar.dataset.id);
+          }
+          UI.selectedRows=ids;UI.selected=[...ids].at(-1)||"";UI.lastSelectedRow=UI.selected;
+          syncSelectionClasses();updateBulkUi();renderContext(modelForRender(currentProjectId()));
+        }
+        frame?.remove();window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",finish);
+        window.removeEventListener("pointercancel",finish);window.removeEventListener("blur",finish);window.removeEventListener("keydown",cancel);
+      }
+      function cancel(e){if(e.key==="Escape")finish(e);}
+      event.preventDefault();window.addEventListener("pointermove",move);window.addEventListener("pointerup",finish);
+      window.addEventListener("pointercancel",finish);window.addEventListener("blur",finish);window.addEventListener("keydown",cancel);
+    });
     window.addEventListener("pointermove",e=>{
       const drag=UI.drag;
       if(!drag || e.pointerId!==drag.pointerId) return;
@@ -3803,6 +3849,19 @@ var CWS = window.CWS;</script>
           bar.dataset.start=geom.start||"";
           bar.dataset.end=geom.end||"";
           bar.classList.add("drag-preview");
+          if(active.group?.size>1){
+            const start=active.previewSchedule.start;
+            const delta=start>=active.originalStart?workdaysBetween(st,addDays(active.originalStart,1),start).length:
+              -workdaysBetween(st,start,addDays(active.originalStart,-1)).length;
+            for(const [id,entry] of active.group){
+              if(id===active.rowId)continue;
+              const peer=document.querySelector(`.bar[data-id="${cssEsc(id)}"]`);
+              if(!peer)continue;
+              const schedule=shiftScheduleByWorkdays(st,entry.schedule,delta);
+              const bounds=dragPreviewGeometry({milestone:schedule.workdays===0},schedule,active.rangeSnapshot,st);
+              peer.style.left=bounds.left+"px";peer.style.width=bounds.width+"px";peer.classList.add("drag-preview");
+            }
+          }
           const labelChange=UI._updateLabelPreview?.(active.rowId,active.previewSchedule);
           if(UI.showDeps)UI._drawDependencyPreview?.(labelChange);
         }
@@ -3837,6 +3896,24 @@ var CWS = window.CWS;</script>
         const normalized={...drag.tempSchedule};
         if(!normalized.start || !normalized.end){ toast(CWSL.t("Wijziging geweigerd: ongeldige taakdatum."),"warn"); return; }
         ganttDebug("pointerup", { rowId:drag.rowId, handle:drag.handle, normalized, suppressingRender:UI._suppressSubscriberRender || UI._finishingPointerMutation });
+        if(drag.group?.size>1){
+          const forward=normalized.start>drag.originalStart;
+          const stepCount=forward?workdaysBetween(state(),addDays(drag.originalStart,1),normalized.start).length:
+            -workdaysBetween(state(),normalized.start,addDays(drag.originalStart,-1)).length;
+          for(const [id,entry] of drag.group){
+            const member=model.rows.find(r=>r.id===id);
+            if(!member || member.locked || entry.signature!==groupMoveSignature(member,model.sched[id])){
+              toast(CWSL.t("De selectie is ondertussen gewijzigd. Selecteer de taken opnieuw."),"warn");return;
+            }
+          }
+          for(const member of model.rows){
+            const entry=drag.group.get(member.id);
+            if(!entry || member.id===drag.rowId)continue;
+            const shifted=shiftScheduleByWorkdays(state(),entry.schedule,stepCount);
+            model.sched[member.id]={...model.sched[member.id],...shifted,explicitRange:true};
+            member.duration=shifted.workdays;
+          }
+        }
         model.sched[drag.rowId]={...(model.sched[drag.rowId]||{}),...normalized,explicitRange:true};
         row.duration=normalized.workdays;
         const action=drag.handle==="move"?"gantt_task_moved":"gantt_task_resized";
@@ -3851,6 +3928,7 @@ var CWS = window.CWS;</script>
           start:normalized.start,
           end:normalized.end,
           workdays:normalized.workdays,
+          rowIds:drag.group?.size>1?[...drag.group.keys()]:[drag.rowId],
           pointerDelta:drag.lastDelta,
           pointerDayWidth:drag.dayWidth,
           deferPersistence:true,

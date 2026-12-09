@@ -31,7 +31,7 @@ test('capacity department and project-status options apply to output totals with
   const h=harness(),before=JSON.stringify(h.state),preferences=JSON.stringify(h.pref),config=await h.open();
   assert.deepEqual(Array.from(config.fields.find(f=>f.key==='selectedDept').options,o=>o.value),['','D1','D2','D3']);
   const montage=await config.render({...config.defaults,selectedDept:'D2'});assert.match(montage.description,/Montage · status Ingepland/);assert.match(montage.summary,/Capaciteit 40 u · Benodigd 12 u · Verschil 28 u/);assert.match(montage.html,/<td>Afdeling<\/td><td>Montage<\/td>/);assert.doesNotMatch(montage.html,/data-summary-department="PRODUCTIE"/);
-  const all=await config.render({...config.defaults,selectedDept:'',status:'Alle'});assert.match(all.description,/Alle afdelingen · status Alle/);assert.match(all.summary,/Capaciteit 120 u · Benodigd 149 u · Verschil -29 u/);assert.match(all.html,/data-summary-department="PRODUCTIE"/);assert.match(all.html,/data-summary-department="MONTAGE"/);
+  const all=await config.render({...config.defaults,selectedDept:'',status:'Alle'});assert.match(all.description,/Alle afdelingen · status Ingepland/);assert.match(all.summary,/Capaciteit 120 u · Benodigd 142 u · Verschil -22 u/);assert.match(all.html,/data-summary-department="PRODUCTIE"/);assert.match(all.html,/data-summary-department="MONTAGE"/);
   const empty=await config.render({...config.defaults,range:'standard29',selectedDept:'D3'});assert.match(empty.html,/<td>Afdeling<\/td><td>Werkvoorbereiding<\/td>/);assert.match(empty.summary,/Capaciteit 0 u · Benodigd 0 u · Verschil 0 u/);
   assert.equal(JSON.stringify(h.state),before);assert.equal(JSON.stringify(h.pref),preferences);
 });

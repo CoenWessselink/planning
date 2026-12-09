@@ -549,7 +549,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return parsed;
   }
   function prepareCurrentDocumentPrint(options = {}){
-    const model = buildPrintModel(options);
+    const viewStatus = options.status ?? window.CWS_CapacityR02?.getPreferences?.()?.status;
+    const model = buildPrintModel({...options,status:viewStatus === "In te plannen" ? viewStatus : "Ingepland"});
     const printHtml = renderHtml(model);
     if(options.returnHtml) return printHtml;
     if(options.returnModel) return model;
@@ -576,7 +577,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return model;
   }
   function printCurrentDocument(options = {}){
-    const model = buildPrintModel(options);
+    const viewStatus = options.status ?? window.CWS_CapacityR02?.getPreferences?.()?.status;
+    const model = buildPrintModel({...options,status:viewStatus === "In te plannen" ? viewStatus : "Ingepland"});
     if(options.returnHtml) return renderHtml(model);
     if(options.returnModel) return model;
     removeStalePrintFrames();

@@ -70,7 +70,7 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date || "")) v.date = today();
     if (!["detail", "day", "week", "month"].includes(v.scale)) v.scale = "detail";
     if (!["work", "people", "resources"].includes(v.lens)) v.lens = "work";
-    if (!["board", "table"].includes(v.layout)) v.layout = "board";
+    if (!["board", "table", "classic", "calendar"].includes(v.layout)) v.layout = "board";
     v.groups = [...new Set((v.groups || []).filter(key => groupable.has(key)))];
     if (!v.groups.length) v.groups = [v.lens === "people" ? "people" : v.lens === "resources" ? "resources" : "activity"];
     v.columns = [...new Set((v.columns || []).filter(key => columns.some(c => c[0] === key)))];
@@ -144,6 +144,7 @@
       const hay = [item.title, item.notes, projectName(item.projectId), phaseName(item), deptName(item.departmentId), ...people.map(resourceName), ...ids.map(resourceName)].join(" ").toLocaleLowerCase();
       if (!hay.includes(view.query.toLocaleLowerCase())) return false;
     }
+    if (includeRange && !view.weekend && ["calendar","classic"].includes(view.layout) && item.date && [0,6].includes(asDate(item.date).getUTCDay())) return false;
     if (includeRange && (!item.date || item.date < lastRange.start || item.date > lastRange.end)) return false;
     return true;
   }
@@ -158,6 +159,10 @@
     if (view.scale === "day") { start = monday(view.date); end = addDays(start, 27); count = 28; minWidth = 840; }
     if (view.scale === "week") { start = monday(view.date); end = addDays(start, 111); count = 16; minWidth = 960; }
     if (view.scale === "month") { const d = asDate(view.date); d.setUTCDate(1); start = iso(d); d.setUTCMonth(d.getUTCMonth() + 12); end = addDays(iso(d), -1); count = 12; minWidth = 960; }
+    if (view.datedPeriod === "week" && view.layout === "classic") {start=monday(view.date);end=addDays(start,6);}
+    if (view.datedPeriod === "month" && view.layout === "calendar") {
+      start=view.date.slice(0,7)+"-01";const next=asDate(start);next.setUTCMonth(next.getUTCMonth()+1);end=addDays(iso(next),-1);
+    }
     let startMinute = 360, endMinute = 1080;
     if (view.scale === "detail") {
       for (const item of allItems) {
@@ -190,14 +195,14 @@
     }
     return { date: addDays(lastRange.start, Math.floor(fraction * (view.scale === "week" ? 112 : 28))), minute: 480 };
   }
-  function periodTitle() { const meta = week(view.date); return view.scale === "detail" ? `${formatDate(view.date, { weekday: "short", year: "numeric" })} · ${t("Week")} ${meta.week}` : `${formatDate(lastRange.start, { month: "short", year: "numeric" })} – ${formatDate(lastRange.end, { month: "short", year: "numeric" })}`; }
+  function periodTitle() { const meta = week(view.date); return view.scale === "detail" && lastRange.start===lastRange.end ? `${formatDate(view.date, { weekday: "short", year: "numeric" })} · ${t("Week")} ${meta.week}` : `${formatDate(lastRange.start, { month: "short", year: "numeric" })} – ${formatDate(lastRange.end, { month: "short", year: "numeric" })}`; }
 
   function toolbar() {
     const st = appState(), departments = api()?.departments?.list?.(st) || [], edit = CP()?.canEdit?.();
     const user = api()?.getCurrentUser?.() || {}, company = W.CWSCompany?.get?.() || W.parent?.CWSCompany?.get?.();
     const materialPlanning = !st.meta?.fictitious && user.accessScope === "company" && !user.supportReadOnly && !company?.supportSession && ["admin", "planner", "viewer"].includes(user.role);
     const departmentTabs = `<button type="button" class="dp-btn dp-department ${!view.departmentId ? "active" : ""}" data-department="">${esc(t("Alle afdelingen"))}</button>` + departments.map(d => `<button type="button" class="dp-btn dp-department ${deptId(d.id) === deptId(view.departmentId) ? "active" : ""}" data-department="${esc(d.id)}">${esc(d.name || d.label || d.id)}</button>`).join("");
-    const scales = [["detail", "Uurdetail"], ["day", "Dag · 4 weken"], ["week", "Week · 16 weken"], ["month", "Maand · 1 jaar"]].map(([key, label]) => `<button type="button" class="dp-btn dp-scale ${view.scale === key ? "active" : ""}" data-scale="${key}" aria-pressed="${view.scale === key}">${esc(t(label))}</button>`).join("");
+    const scales = [["detail", "Uurdetail"], ["day", "Dag · 4 weken"], ["week", "Week · 16 weken"], ["month", "Maand · 1 jaar"]].map(([key, label]) => `<button type="button" class="dp-btn dp-scale ${view.scale === key && !view.datedPeriod ? "active" : ""}" data-scale="${key}" aria-pressed="${view.scale === key && !view.datedPeriod}">${esc(t(label))}</button>`).join("");
     const lenses = [["work", "Werk"], ["people", "Mensen"], ["resources", "Middelen"]].map(([key, label]) => `<button type="button" class="dp-btn ${view.lens === key ? "active" : ""}" data-lens="${key}" aria-pressed="${view.lens === key}">${esc(t(label))}</button>`).join("");
     const projects = (st.projects?.order || Object.keys(st.projects?.byId || {})).map(id => `<option value="${esc(id)}" ${view.projectId === String(id) ? "selected" : ""}>${esc(projectName(id))}</option>`).join("");
     const types = [...new Set(allResources.filter(r => !isPerson(r)).map(resourceCategory))].sort().map(type => `<option value="${esc(type)}" ${view.resourceType === type ? "selected" : ""}>${esc(typeLabel(type))}</option>`).join("");
@@ -205,7 +210,7 @@
     return `<header class="dp-header"><div class="dp-subnav">${button("Capaciteit", "capacity")}<span aria-current="page">${esc(t("Dagplanning"))}</span><div class="dp-grow"></div>${button("Ongedaan", "undo", api()?.canUndo?.() ? "" : "disabled")}${button("Opnieuw", "redo", api()?.canRedo?.() ? "" : "disabled")}</div>
       <div class="dp-toolbar"><div class="dp-departments" role="group" aria-label="${esc(t("Afdeling"))}">${departmentTabs}</div><div class="dp-grow"></div>${materialPlanning?`<a class="dp-btn" href="/materiaalplanning/?lang=${esc(L.get?.()||'nl')}" target="_blank" rel="noopener">CWS Materiaal ↗</a>`:''}${button("Werknemers", "employee-manager", 'aria-haspopup="dialog"')}${button("+ Werknemer", "add-person", dialogs()?.canManageEmployees?.() ? "" : "disabled")}${button("Middelen", "resource-manager", 'aria-haspopup="dialog"')}${button("+ Middel", "add-resource", dialogs()?.canManageResources?.() ? "" : "disabled")}</div>
       <div class="dp-toolbar"><h2>${esc(periodTitle())}</h2><div class="dp-scales" role="group" aria-label="${esc(t("Schaal"))}">${scales}</div><div class="dp-grow"></div>${button("Vandaag", "today")}${button("‹", "prev", `aria-label="${esc(t("Vorige periode"))}"`)}<input type="date" class="dp-input" data-dp="date" aria-label="${esc(t("Datum"))}" value="${esc(view.date)}">${button("›", "next", `aria-label="${esc(t("Volgende periode"))}"`)}${button("+ Inplannen", "add-assignment", edit ? "" : "disabled", "primary")}</div>
-      <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${button("Kolommen", "columns")}${button("Weergave opslaan", "save-view")}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><div class="dp-grow"></div>${button(view.layout === "board" ? "Lijst" : "Planbord", "toggle-layout")}${button("Afdrukken", "print", "data-print-current")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
+      <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${button("Kolommen", "columns")}${button("Weergave opslaan", "save-view")}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><div class="dp-grow"></div><select class="dp-select" data-dp="layout" aria-label="${esc(t("Planbordweergave"))}">${[["board","Tijdlijn"],["table","Lijst"],["classic","Klassieke weekplanning"],["calendar","Kalender"]].map(([key,label])=>`<option value="${key}" ${view.layout===key?"selected":""}>${esc(t(label))}</option>`).join("")}</select>${["classic","calendar"].includes(view.layout)?button("Weekend","weekend",`aria-pressed="${!!view.weekend}"`):""}${button("Afdrukken", "print", "data-print-current")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
       <div class="dp-filters" ${view.filtersOpen ? "" : "hidden"}><label>${esc(t("Project"))}<select class="dp-select" data-dp="projectId"><option value="">${esc(t("Alle projecten"))}</option>${projects}</select></label><label>${esc(t("Type middel"))}<select class="dp-select" data-dp="resourceType"><option value="">${esc(t("Alle typen"))}</option>${types}</select></label><label>${esc(t("Mens of middel"))}<select class="dp-select" data-dp="resourceId"><option value="">${esc(t("Iedereen / alle middelen"))}</option>${resourceOptions}</select></label><label>${esc(t("Status"))}<select class="dp-select" data-dp="status">${[["all", "Alle statussen"], ["unassigned", "Nog in te plannen"], ["attention", "Aandacht nodig"], ["released", "Vrijgegeven"]].map(([value, label]) => `<option value="${value}" ${view.status === value ? "selected" : ""}>${esc(t(label))}</option>`).join("")}</select></label>${button("Filters wissen", "clear-filters")}</div>
       <div class="dp-notice" role="status" aria-live="polite" hidden></div></header>`;
   }
@@ -376,6 +381,25 @@
   function tableView() {
     return `<div class="dp-scroll dp-table-scroll" data-dp-scroll><table class="dp-table"><thead><tr><th class="dp-check-col"><input type="checkbox" data-action="select-all" aria-label="${esc(t("Alle zichtbare dagboekingen selecteren"))}" ${lastItems.length && lastItems.every(a => selected.has(String(a.id))) ? "checked" : ""}></th>${view.columns.map(key => `<th draggable="true" data-column="${key}" tabindex="0" style="${view.columnWidths?.[key] ? `width:${Math.max(80, Number(view.columnWidths[key]))}px;` : ""}" title="${esc(t("Sleep om te ordenen of sleep naar Groepeer op"))}"><span class="dp-grip">⠿</span>${esc(t(columns.find(c => c[0] === key)?.[1] || key))}<span class="dp-column-resize" data-column-resize="${key}"></span></th>`).join("")}<th>${esc(t("Acties"))}</th></tr></thead><tbody>${lastItems.map(item => `<tr data-assignment-id="${esc(item.id)}" data-assignment-ids="${esc(JSON.stringify([String(item.id)]))}" class="${selected.has(String(item.id)) ? "is-selected" : ""}" tabindex="0"><td><input type="checkbox" data-select-id="${esc(item.id)}" aria-label="${esc(t("Werkpakket selecteren"))}" ${selected.has(String(item.id)) ? "checked" : ""}></td>${view.columns.map(key => `<td>${esc(columnValue(item, key))}</td>`).join("")}<td><button type="button" class="dp-icon-btn" data-action="edit-assignment" aria-label="${esc(t("Bewerken"))}" ${canEdit(item) ? "" : "disabled"}>✎</button><button type="button" class="dp-icon-btn" data-action="block-menu" aria-label="${esc(t("Acties"))}">⋯</button></td></tr>`).join("") || `<tr><td colspan="${view.columns.length + 2}">${esc(t("Geen dagboekingen binnen deze selectie."))}</td></tr>`}</tbody></table></div>`;
   }
+  function datedView() {
+    const groups = W.CWSDatedPlanboard.days(lastRange.start,lastRange.end,
+      lastItems.map(item=>({start:item.date,end:item.date,item})),view.weekend);
+    const classic = view.layout === "classic";
+    const sections = Array.from(groups, ([day,items])=>{
+      const weekday = (asDate(day).getUTCDay()+6)%7 + 1;
+      const label = formatDate(day,{weekday:"short",month:"short",year:"numeric"});
+      const header = `<header><strong>${esc(label)}</strong> · W${week(day).week}</header>`;
+      const cards = items.map(item=>{
+        const attrs = `data-assignment-id="${esc(item.id)}" data-assignment-ids="${esc(JSON.stringify([String(item.id)]))}" tabindex="0" class="${selected.has(String(item.id))?"is-selected":""}"`;
+        const details = `<button class="dp-link" type="button" data-action="details">${esc(item.title||item.id)}</button>`;
+        if (!classic) return `<article ${attrs}>${details}<small>${esc([item.startTime,projectName(item.projectId)].filter(Boolean).join(" · "))}</small></article>`;
+        return `<tr ${attrs}>${view.columns.map(key=>`<td>${key==="activity"?details:esc(columnValue(item,key))}</td>`).join("")}</tr>`;
+      }).join("");
+      const content = classic && items.length ? `<table class="dp-table"><thead><tr>${view.columns.map(key=>`<th>${esc(t(columns.find(c=>c[0]===key)[1]))}</th>`).join("")}</tr></thead><tbody>${cards}</tbody></table>` : cards;
+      return `<section class="dp-dated-day" data-board-day="${day}" style="--weekday:${weekday}">${header}${content}</section>`;
+    }).join("");
+    return `<div class="dp-scroll dp-dated ${classic?"dp-classic":"dp-calendar"}" data-dp-scroll style="--day-count:${view.weekend?7:5}">${sections}</div>`;
+  }
   function mobileCard(item) {
     return `<article class="dp-mobile-card ${issues(item).length ? "has-attention" : ""} ${selected.has(String(item.id)) ? "is-selected" : ""}" data-assignment-id="${esc(item.id)}" data-assignment-ids="${esc(JSON.stringify([String(item.id)]))}"><div class="dp-mobile-card-head"><input type="checkbox" data-select-id="${esc(item.id)}" aria-label="${esc(t("Selecteren"))}" ${selected.has(String(item.id)) ? "checked" : ""}><strong>${esc(columnValue(item, "date"))}</strong><button type="button" class="dp-icon-btn" data-action="block-menu" aria-label="${esc(t("Acties"))}">⋯</button></div><button type="button" class="dp-mobile-card-main" data-action="details"><span>${esc(columnValue(item, "time"))}</span><strong>${esc(projectName(item.projectId))} / ${esc(item.title)}</strong><span>${esc(columnValue(item, "people"))}</span><span>${esc(columnValue(item, "resources"))}</span><small>${esc(columnValue(item, "status"))}</small></button></article>`;
   }
@@ -434,6 +458,37 @@
       : "Sleep op een werkpakket, of selecteer het werk en klik op +.";
     return `<aside class="dp-palette" aria-label="${esc(heading)}"><header><h3>${esc(heading)}</h3>${button("×", "close-panel", `aria-label="${esc(t("Sluiten"))}"`)}</header>${departmentPicker}<input type="search" class="dp-input" data-dp="paletteQuery" value="${esc(paletteQuery)}" placeholder="${esc(t("Zoeken…"))}" aria-label="${esc(t("Zoeken in keuzelijst"))}"><p class="dp-small">${esc(t(instructions))}</p><div class="dp-palette-list">${cards || `<p class="dp-small">${esc(t("Geen resultaten binnen deze selectie."))}</p>`}</div>${view.panel === "resources" ? button("Middelen beheren", "resource-manager") : ""}</aside>`;
   }
+  let resourceLists;
+  function showResourceLists() {
+    resourceLists ||= document.createElement("cws-resource-lists");
+    root().querySelector(".dp-lists-slot").append(resourceLists);
+    const st=appState(),groups={
+      people:{label:t("Mensen"),items:[]},resources:{label:t("Middelen"),items:[]},
+      machines:{label:t("Machines"),items:[]},projects:{label:t("Projecten"),items:[]}
+    };
+    for(const r of allResources){
+      if(r.active===false||!deptMatch(resourceDept(r)))continue;
+      const key=isPerson(r)?"people":isMachine(r)?"machines":"resources", dept=deptName(resourceDept(r));
+      const availability=M().availability(st,r,view.date);
+      const info=availability?.hours==null?t("Rooster onbekend"):number(availability.hours)+" "+t("uur volgens rooster");
+      groups[key].items.push({id:String(r.id),label:r.name||r.id,filter:dept,detail:dept+" · "+info});
+    }
+    for(const [id,p] of Object.entries(st.projects?.byId||{}))groups.projects.items.push({id,label:projectName(id),filter:t(p.status||""),detail:p.client||""});
+    resourceLists.configure(groups,{
+      heading:t("Mensen, middelen, machines en projecten"),all:t("Alle"),filter:t("Filter"),search:t("Zoeken"),writable:!!CP()?.canEdit?.(),
+      open(key,id){
+        if(key==="projects"){
+          api().setUi(ui=>{ui.selectedProjectId=id;ui.activeProjectId=id;ui.lastProjectId=id;ui.globalSearchTarget={module:"projecten",projectId:id,openedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+120000).toISOString()};});
+          return CP().route("projecten");
+        }
+        invoke(key==="people"?"openEmployee":"openResource",id);
+      },
+      drag(e,key,ids){
+        e.dataTransfer.effectAllowed="copy";
+        e.dataTransfer.setData("application/x-cws-dayplanning",JSON.stringify({kind:key==="projects"?"projects":"resources",ids}));
+      }
+    });
+  }
   function render() {
     if (!root() || !M() || !CP()) return;
     if (!view) view = initialState();
@@ -450,11 +505,13 @@
     for (const [projectId, model] of Object.entries(appState().ganttV2?.byProject || {})) { const rows = model?.rows || [], byId = new Map(rows.map(row => [String(row.id), row])); for (const [index, row] of rows.entries()) { sourceOrder.set(`${projectId}/${row.id}`, index); const parent = byId.get(String(row.parentId || row.parent || "")); if (parent) phasesByTask.set(`${projectId}/${row.id}`, parent.name || parent.title); } }
     lastRange = range(); lastItems = allItems.filter(item => matches(item)).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.startTime).localeCompare(String(b.startTime)) || String(a.id).localeCompare(String(b.id)));
     const existing = new Set(allItems.map(a => String(a.id))); selected = new Set([...selected].filter(id => existing.has(id)));
-    const content = view.layout === "table" ? tableView() : timeline();
-    root().innerHTML = `<section class="dp-board" data-testid="dayplanning-board" data-ready="true" data-view="${esc(view.lens)}" data-scale="${esc(view.scale)}" data-render="${++renderSerial}">${toolbar()}${metricBar()}${groupingBar()}<div class="dp-selection-slot">${selectionBar()}</div><div class="dp-workspace ${view.panel ? "has-palette" : ""}" data-layout="${esc(view.layout)}"><main class="dp-main"><div class="dp-desktop-content">${content}</div>${mobileList()}</main>${palette()}</div><footer class="dp-footer"><span>${esc(t("Sleep werk, mensen of middelen. Dubbelklik voor invoer; rechtermuisknop of ⋯ voor acties."))}</span><span>${esc(t("Wijzigingen blijven gekoppeld aan dezelfde projectactiviteit."))}</span></footer><div class="dp-drag-preview" role="status" aria-live="polite" hidden></div></section>`;
+    const dated = ["classic","calendar"].includes(view.layout);
+    const content = dated ? datedView() : view.layout === "table" ? tableView() : timeline();
+    root().innerHTML = `<section class="dp-board" data-testid="dayplanning-board" data-ready="true" data-view="${esc(view.lens)}" data-scale="${esc(view.scale)}" data-render="${++renderSerial}">${toolbar()}${metricBar()}${groupingBar()}<div class="dp-selection-slot">${selectionBar()}</div><div class="dp-workspace ${view.panel ? "has-palette" : ""}" data-layout="${esc(view.layout)}"><main class="dp-main"><div class="${dated?"dp-dated-content":"dp-desktop-content"}">${content}</div>${dated?"":mobileList()}</main>${palette()}</div><div class="dp-lists-slot"></div><footer class="dp-footer"><span>${esc(t("Sleep werk, mensen of middelen. Dubbelklik voor invoer; rechtermuisknop of ⋯ voor acties."))}</span><span>${esc(t("Wijzigingen blijven gekoppeld aan dezelfde projectactiviteit."))}</span></footer><div class="dp-drag-preview" role="status" aria-live="polite" hidden></div></section>`;
     const scroll = root().querySelector("[data-dp-scroll]"); if (scroll) { scroll.scrollLeft = left; scroll.scrollTop = top; }
     if (focus) { const element = root().querySelector(`[data-dp="${focus}"]`); if (element) { element.focus({ preventScroll: true }); if (typeof caret === "number") try { element.setSelectionRange(caret, caret); } catch (_) {} } }
     else if (periodAction) root().querySelector(`.dp-toolbar [data-action="${CSS.escape(periodAction)}"]`)?.focus({ preventScroll: true });
+    showResourceLists();
     bind();
   }
 
@@ -563,6 +620,8 @@
     W.UI.openModal({title:t("Uit dagplanning halen"),contentEl:content,actions:[{ label: t("Annuleren"), onClick: ({ close }) => close() }, { label: t("Verwijderen"), className: "btn danger", onClick: async ({ close }) => { if (await commit([], "dayplanning_removed", t("Dagboekingen verwijderd"), ids)) close(); } }]});
   }
   function navigateDate(direction) {
+    if(view.layout==="classic"&&view.datedPeriod==="week")return setState({date:addDays(view.date,direction*7)});
+    if(view.layout==="calendar"&&view.datedPeriod==="month"){const next=asDate(view.date.slice(0,7)+"-01");next.setUTCMonth(next.getUTCMonth()+direction);return setState({date:iso(next)});}
     if (view.scale === "month") { const d = asDate(view.date); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + direction * 12); return setState({ date: iso(d) }); }
     setState({ date: addDays(view.date, direction * ({ detail: 1, day: 28, week: 112 }[view.scale] || 1)) });
   }
@@ -625,11 +684,12 @@
       if (event.detail && clicksSinceDrag < 2) clicksSinceDrag++;
       const target = event.target, lens = target.closest("button[data-lens]"), scale = target.closest("button[data-scale]"), department = target.closest("button[data-department]");
       if (lens) return setState({ lens: lens.dataset.lens, groups: lens.dataset.lens === "people" ? ["people"] : lens.dataset.lens === "resources" ? ["resources"] : ["project", "phase", "activity"], resourceType: "", resourceId: "", collapsed: [] });
-      if (scale) return setState({ scale: scale.dataset.scale });
+      if (scale) return setState({ scale: scale.dataset.scale,datedPeriod:"" });
       if (department) return setState({ departmentId: department.dataset.department, resourceId: "", collapsed: [] });
       const actionNode = target.closest("[data-action]"), action = actionNode?.dataset.action, block = target.closest("[data-assignment-id]");
       if (actionNode?.disabled) return;
       if (action === "capacity") return CP().route("capaciteit");
+      if (action === "weekend") return setState({weekend:!view.weekend});
       if (action === "today") return setState({ date: today() });
       if (action === "prev" || action === "next") return navigateDate(action === "prev" ? -1 : 1);
       if (action === "undo" || action === "redo") { api()?.[action]?.(); return render(); }
@@ -670,6 +730,7 @@
       const target = event.target;
       if (target.dataset.action === "select-all") { selected = target.checked ? new Set(lastItems.map(a => String(a.id))) : new Set(); return updateSelectionDOM(); }
       const field = target.dataset.dp; if (!field || ["query", "paletteQuery"].includes(field)) return;
+      if (field === "layout") return setState({layout:target.value,datedPeriod:({classic:"week",calendar:"month"})[target.value]||""});
       if (field === "date") {
         // Native segmented date controls emit change after each digit, even for "0002".
         if (!editingSegment) {
@@ -777,6 +838,21 @@
       hours: task.hours, requiredPeople: task.row?.requiredPeople ?? 1, locked: task.row?.locked === true });
   }
   async function applyPayload(payload, target = null, at = {}) {
+    if(payload && ["projects","resources"].includes(payload.kind)){
+      if(!CP()?.canEdit?.() || !Array.isArray(payload.ids))return;
+      const ids=[...new Set(payload.ids.map(String))];
+      if(!ids.length)return;
+      if(payload.kind==="projects"){
+        if(ids.length!==1||!Object.hasOwn(appState().projects?.byId||{},ids[0]))return notify(t("Kies één project."),true);
+        return invoke("openAssignment",{...rowDefaults(target,at),projectId:ids[0],date:target?.closest("[data-board-day]")?.dataset.boardDay||at.date||view.date});
+      }
+      if(ids.some(id=>!resourceById.has(id)))return;
+      const block=target?.closest("[data-assignment-id]");
+      if(ids.length===1)return applyPayload({kind:"resource",id:ids[0]},target,at);
+      const items=block?getItems(getIds(block)):[];
+      if(!items.length||items.some(item=>!item.startTime||!item.endTime||item.locked||!canEdit(item)))return notify(t("Selecteer een bewerkbaar werkpakket met een tijdvak."),true);
+      return commit(items.map(item=>ids.reduce((next,id)=>addResourceTo(next,id),item)),"dayplanning_resource_assigned",t("Inzet toegevoegd aan werkpakket"));
+    }
     if (!payload || !["assignment", "source", "resource"].includes(payload.kind)) return;
     const block = target?.closest?.("[data-assignment-id]");
     if (payload.kind === "resource") {
@@ -827,7 +903,7 @@
     event.dataTransfer.setData("text/plain", payload.key || payload.id || "");
   }
   function nativeDragOver(event) {
-    const target = event.target.closest(".dp-track,[data-assignment-id],.dp-groupbar,[data-column],[data-row-key],[data-mobile-resource-id]"); if (!target) return;
+    const target = event.target.closest("[data-board-day],.dp-track,[data-assignment-id],.dp-groupbar,[data-column],[data-row-key],[data-mobile-resource-id]"); if (!target) return;
     if (![...event.dataTransfer.types].includes("application/x-cws-dayplanning")) return;
     event.preventDefault(); event.dataTransfer.dropEffect = event.dataTransfer.effectAllowed === "copy" ? "copy" : "move";
     document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target")); target.classList.add("dp-drop-target");
@@ -850,8 +926,8 @@
       if (!target || target === payload.key) return;
       const order = lastRows.map(row => row.key).filter(key => key !== payload.key), index = order.indexOf(target); order.splice(Math.max(0, index), 0, payload.key); return setState({ rowOrder: order });
     }
-    const target = event.target.closest("[data-assignment-id],.dp-track,[data-row-key],[data-mobile-resource-id]"), track = target?.closest?.(".dp-track");
-    return applyPayload(payload, target, track ? pointOnTrack(track, event.clientX) : {});
+    const target = event.target.closest("[data-assignment-id],[data-board-day],.dp-track,[data-row-key],[data-mobile-resource-id]"), track = target?.closest?.(".dp-track");
+    return applyPayload(payload, target, track ? pointOnTrack(track, event.clientX) : {date:target?.closest("[data-board-day]")?.dataset.boardDay});
   }
   function pointerDown(event) {
     if (event.button !== 0 || dragging) return;
@@ -1095,7 +1171,7 @@
     const target = document.elementFromPoint(event.clientX, event.clientY);
     if (drag.kind === "picker") {
       const dest = target?.closest?.("[data-assignment-id],.dp-track,[data-row-key],[data-mobile-resource-id]"); if (!dest) return render();
-      const track = dest.closest(".dp-track"); return applyPayload(drag.payload, dest, track ? pointOnTrack(track, event.clientX) : {});
+      const track = dest.closest(".dp-track"); return applyPayload(drag.payload, dest, track ? pointOnTrack(track, event.clientX) : {date:target?.closest("[data-board-day]")?.dataset.boardDay});
     }
     const track = drag.resize ? drag.sourceTrack : target?.closest?.(".dp-track"); if (!track) return render();
     const current = new Map(getItems(drag.ids).map(item => [item.id, item]));

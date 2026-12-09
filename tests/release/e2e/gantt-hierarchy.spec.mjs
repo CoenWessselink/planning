@@ -485,3 +485,22 @@ test.describe('Gantt task hierarchy — real touch controls', () => {
     expect((await remoteState(request, baseURL)).ganttV2.byProject[PROJECT].rows.map(item => item.id)).toEqual(ORIGINAL_IDS);
   });
 });
+
+test('91002 grouped pointer move preserves task links and durations in one undo step',async({page,request,baseURL})=>{
+  await page.setViewportSize({width:1600,height:950});
+  await seed(request,baseURL);
+  const frame=await open(page),before=await model(frame);
+  await row(frame,'A').locator('.r02-row-select').click();
+  await row(frame,'B').locator('.r02-row-select').click();
+  const bar=frame.locator('.bar[data-id="B"]').first();await bar.scrollIntoViewIfNeeded();
+  const box=await bar.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+55,y,{steps:10});await page.mouse.up();
+  for(const id of ['A','B'])await expect.poll(async()=>(await model(frame)).sched[id].start).not.toBe(before.sched[id].start);
+  const after=await model(frame);
+  for(const id of ['A','B']){
+    expect(after.sched[id].workdays).toBe(before.sched[id].workdays);
+    expect(after.rows.find(r=>r.id===id).predecessor).toBe(before.rows.find(r=>r.id===id).predecessor);
+  }
+  await frame.locator('#undoBtn').click();
+  for(const id of ['A','B'])await expect.poll(async()=>(await model(frame)).sched[id].start).toBe(before.sched[id].start);
+});
