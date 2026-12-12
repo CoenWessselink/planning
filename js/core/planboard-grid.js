@@ -1,5 +1,11 @@
 (() => {
   'use strict';
+  window.CWSLocale?.register?.({
+    'Oplopend sorteren':{en:'Sort ascending',de:'Aufsteigend sortieren'},
+    'Aflopend sorteren':{en:'Sort descending',de:'Absteigend sortieren'},
+    'Breedte aanpassen aan inhoud':{en:'Fit column to contents',de:'Spaltenbreite an Inhalt anpassen'},
+    'Wis eerst het zoekfilter.':{en:'Clear the search filter first.',de:'Zuerst den Suchfilter löschen.'}
+  });
   const uid = () => crypto.randomUUID();
   const formats = {
     'Volledig leeg planbord': [], 'Vrij Excel-planbord': [''],
@@ -102,9 +108,10 @@
       return {boardId:uid(),name,version:0,locked:false,document:{view:'list',columns,rows:[],merges:[]}};
     }
     const bounds = () => [Math.min(selection[0],selection[2]),Math.min(selection[1],selection[3]),Math.max(selection[0],selection[2]),Math.max(selection[1],selection[3])];
+    const visibleRow = r => doc().rows[r] && matches(doc().rows[r],doc().columns,filter);
     function rangeCells(fn) {
       const [a,b,c,d]=bounds();
-      for(let r=a;r<=c;r++) for(let k=b;k<=d;k++) if(doc().rows[r]&&doc().columns[k]) fn(doc().rows[r],doc().columns[k],r,k);
+      for(let r=a;r<=c;r++) for(let k=b;k<=d;k++) if(visibleRow(r)&&doc().columns[k]) fn(doc().rows[r],doc().columns[k],r,k);
     }
     function edit(fn) {
       if(!write())return;
@@ -117,6 +124,11 @@
     function focusCell(row,column,extend=false){
       row=Math.min(Math.max(0,row),doc().rows.length-1);column=Math.min(Math.max(0,column),doc().columns.length-1);
       if(row<0||column<0)return;
+      if(filter&&!visibleRow(row)){
+        const step=row===0?1:row===doc().rows.length-1?-1:row<selection[2]?-1:1;
+        while(row>=0&&row<doc().rows.length&&!visibleRow(row))row+=step;
+        if(!visibleRow(row))return;
+      }
       selection=extend?[selection[0],selection[1],row,column]:[row,column,row,column];
       const [a,b,c,d]=bounds();
       for(const td of pane.querySelectorAll('td[data-r]')){
@@ -211,9 +223,10 @@
         if(pinned)top+=row.getBoundingClientRect().height;
       }
     }
-    function clipText(){const [a,b,c,d]=bounds(),out=[];for(let r=a;r<=c;r++){if(!doc().rows[r])continue;const line=[];for(let i=b;i<=d;i++){const col=doc().columns[i];if(col)line.push(readCell(doc().rows[r],col.id).replace(/"/g,'""').replace(/^([\s\S]*)$/,(_,text)=>/[\t\r\n"]/.test(text)?'"'+text+'"':text));}out.push(line.join('\t'));}return out.join('\r\n');}
+    function clipText(){const [a,b,c,d]=bounds(),out=[];for(let r=a;r<=c;r++){if(!visibleRow(r))continue;const line=[];for(let i=b;i<=d;i++){const col=doc().columns[i];if(col)line.push(readCell(doc().rows[r],col.id).replace(/"/g,'""').replace(/^([\s\S]*)$/,(_,text)=>/[\t\r\n"]/.test(text)?'"'+text+'"':text));}out.push(line.join('\t'));}return out.join('\r\n');}
     function paste(text) {
       if(!text||!write())return;
+      if(filter)return status(tr('Wis eerst het zoekfilter.'));
       const lines=[[]];let quoted=false,word='';
       for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&(quoted||!word)){if(quoted&&text[i+1]==='"'){word+='"';i++;}else quoted=!quoted;}else if(!quoted&&ch==='\t'){lines.at(-1).push(word);word='';}else if(!quoted&&/[\n\r]/.test(ch)){if(ch==='\r'&&text[i+1]==='\n')i++;lines.at(-1).push(word);lines.push([]);word='';}else word+=ch;}
       lines.at(-1).push(word);if(lines.length>1&&lines.at(-1).join('')==='')lines.pop();
@@ -224,6 +237,40 @@
     function pruneMerges(d,rowIds,colIds){d.merges=(d.merges||[]).filter(m=>!m.rows.some(x=>rowIds.has(x))&&!m.columns.some(x=>colIds.has(x)));}
     function command(action){
       const [a,b,c,k]=bounds();
+      if(filter && ['remove-row','duplicate','merge','fill-down','sort-up','sort-down'].includes(action))
+        return status(tr('Wis eerst het zoekfilter.'));
+      if(action==='sort-up'||action==='sort-down'){
+        const col=doc().columns[b];
+        if(!col)return;
+        if(doc().merges?.some(m=>m.rows.length>1))return status(tr('Hef de samengevoegde cellen eerst op.'));
+        const compare=new Intl.Collator(window.CWSLocale?.locale?.()||'nl',{numeric:true,sensitivity:'base'});
+        const direction=action==='sort-up'?1:-1;
+        const keys=new Map(doc().rows.map(row=>[row.id,readCell(row,col.id).trim()]));
+        // Keep frozen headers in place and preserve row IDs, links and cell metadata.
+        return edit(d=>{
+          const start=d.rows.findIndex(row=>row.id===d.frozenRow)+1;
+          const rows=d.rows.slice(start).sort((left,right)=>{
+            const x=keys.get(left.id),y=keys.get(right.id);
+            return x&&y?direction*compare.compare(x,y):Number(!x)-Number(!y);
+          });
+          d.rows.splice(start,rows.length,...rows);
+        });
+      }
+      if(action==='autofit'){
+        const col=doc().columns[b];
+        if(!col)return;
+        const ctx=document.createElement('canvas').getContext('2d');
+        const header=pane.querySelector('th[data-col="'+b+'"]');
+        ctx.font=getComputedStyle(header).font;
+        let width=ctx.measureText(col.name||'').width;
+        for(const cell of pane.querySelectorAll('td[data-c="'+b+'"]')){
+          if(cell.colSpan>1)continue;
+          ctx.font=getComputedStyle(cell).font;
+          for(const line of cell.textContent.split(/\r?\n/))width=Math.max(width,ctx.measureText(line).width);
+          if(width>=800)break;
+        }
+        return edit(()=>{col.width=Math.max(64,Math.min(800,Math.ceil(width)+28));});
+      }
       if(action==='fill-down'||action==='fill-right')return edit(d=>{
         rangeCells((row,col,r,i)=>{
           if(col.formula)return;
@@ -307,11 +354,15 @@
       });
     }
     function closeMenu(){dialog.querySelector('.pb-grid-menu')?.remove();}
-    const choices=[['above','Rij erboven'],['below','Rij eronder'],['duplicate','Rij dupliceren'],['remove-row','Rij verwijderen'],['left','Kolom links'],['right','Kolom rechts'],['rename','Kolomnaam'],['formula','Berekende kolom'],['hyperlink','Hyperlink'],['width','Kolombreedte'],['remove-column','Kolom verwijderen'],['copy','Kopiëren'],['cut','Knippen'],['paste','Plakken'],['fill-down','Omlaag vullen'],['fill-right','Naar rechts vullen'],['freeze-row','Rijen t/m hier vastzetten'],['freeze-column','Kolommen t/m hier vastzetten'],['unfreeze','Rijen en kolommen vrijgeven'],['clear','Wissen'],['merge','Samenvoegen'],['unmerge','Samenvoegen opheffen'],['bold','Vet'],['italic','Cursief'],['underline','Onderstrepen'],['comment','Opmerking'],['color','Kleur'],['link','Inzet koppelen']];
-    function menu(x,y) {
+    const choices=[['above','Rij erboven'],['below','Rij eronder'],['duplicate','Rij dupliceren'],['remove-row','Rij verwijderen'],['left','Kolom links'],['right','Kolom rechts'],['rename','Kolomnaam'],['formula','Berekende kolom'],['hyperlink','Hyperlink'],['width','Kolombreedte'],['autofit','Breedte aanpassen aan inhoud'],['sort-up','Oplopend sorteren'],['sort-down','Aflopend sorteren'],['remove-column','Kolom verwijderen'],['copy','Kopiëren'],['cut','Knippen'],['paste','Plakken'],['fill-down','Omlaag vullen'],['fill-right','Naar rechts vullen'],['freeze-row','Rijen t/m hier vastzetten'],['freeze-column','Kolommen t/m hier vastzetten'],['unfreeze','Rijen en kolommen vrijgeven'],['clear','Wissen'],['merge','Samenvoegen'],['unmerge','Samenvoegen opheffen'],['bold','Vet'],['italic','Cursief'],['underline','Onderstrepen'],['comment','Opmerking'],['color','Kleur'],['link','Inzet koppelen']];
+    function menu(x,y,axis='cell') {
       closeMenu();if(!write())return;
       const node=document.createElement('div');node.className='pb-grid-menu';node.setAttribute('role','menu');
-      node.innerHTML=choices.map(([id,label])=>actionButton(id,label)).join('');
+      const menus={
+        row:['above','below','duplicate','remove-row','freeze-row','unfreeze','copy','cut','paste','clear','color','link'],
+        column:['left','right','rename','formula','width','autofit','sort-up','sort-down','freeze-column','unfreeze','copy','clear','remove-column']
+      };
+      node.innerHTML=choices.filter(([id])=>!menus[axis]||menus[axis].includes(id)).map(([id,label])=>actionButton(id,label)).join('');
       dialog.append(node);
       const rect=dialog.getBoundingClientRect();
       node.style.left=Math.max(0,Math.min(x-rect.left,rect.width-node.offsetWidth-12))+'px';
@@ -405,7 +456,7 @@
       const td=e.target.closest('td[data-r]');if(td&&!td.querySelector('textarea'))focusCell(+td.dataset.r,+td.dataset.c,e.shiftKey);
       closeMenu();
     };
-    dialog.ondblclick=e=>{const td=e.target.closest('td[data-r]');if(td)beginEdit(td);const th=e.target.closest('[data-col]');if(th&&write()){selection=[0,+th.dataset.col,0,+th.dataset.col];void run('rename');}};
+    dialog.ondblclick=e=>{const td=e.target.closest('td[data-r]');if(td)beginEdit(td);const th=e.target.closest('[data-col]');if(th&&write()){selection=[0,+th.dataset.col,0,+th.dataset.col];void run(e.clientX>=th.getBoundingClientRect().right-10?'autofit':'rename');}};
     dialog.onchange=async e=>{
       if(!e.target.matches('[data-board]'))return;
       const id=e.target.value;if(!id||!leave()){tools();return;}
@@ -416,7 +467,7 @@
       if(td.hasAttribute('data-row'))selection=[+td.dataset.row,0,+td.dataset.row,Math.max(0,doc().columns.length-1)];
       else if(td.hasAttribute('data-col'))selection=[0,+td.dataset.col,Math.max(0,doc().rows.length-1),+td.dataset.col];
       else if(td.getAttribute('aria-selected')!=='true')focusCell(+td.dataset.r,+td.dataset.c);
-      menu(e.clientX,e.clientY);
+      menu(e.clientX,e.clientY,td.hasAttribute('data-row')?'row':td.hasAttribute('data-col')?'column':'cell');
     };
     pane.ondragstart=e=>{const th=e.target.closest('th[data-row],th[data-col]');if(!th||!write())return;drag={axis:th.hasAttribute('data-row')?'row':'col',from:Number(th.dataset.row??th.dataset.col)};e.dataTransfer.setData('text/plain',String(drag.from));};
     pane.ondragover=e=>{if(drag&&write())e.preventDefault();};
@@ -434,16 +485,36 @@
       if(!td||e.target.closest('a'))return;
       const r=+td.dataset.r,c=+td.dataset.c;
       if(e.shiftKey&&e.key==='F10'){e.preventDefault();const box=td.getBoundingClientRect();return menu(box.x,box.bottom);}
+      if(mod&&!e.altKey&&!e.shiftKey){
+        if(key==='f'){e.preventDefault();search.focus();search.select();return;}
+        if(key==='p'){e.preventDefault();return void run('print');}
+        if(key==='r'){
+          e.preventDefault();
+          if(write()){command('fill-right');focusCell(r,c,true);}
+          return;
+        }
+      }
       if(mod&&key==='a'){e.preventDefault();selection=[0,0,0,0];return focusCell(doc().rows.length-1,doc().columns.length-1,true);}
       if(mod&&['b','i','u','d'].includes(key)){e.preventDefault();return command(({b:'bold',i:'italic',u:'underline',d:'duplicate'})[key]);}
       const directions={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0],Tab:[0,e.shiftKey?-1:1],Enter:[e.shiftKey?-1:1,0]};
       if(mod&&(key==='home'||key==='end')){e.preventDefault();return focusCell(key==='home'?0:doc().rows.length-1,key==='home'?0:doc().columns.length-1,e.shiftKey);}
-      if(directions[e.key]){e.preventDefault();const [dr,dc]=directions[e.key];return focusCell(r+dr*(mod?doc().rows.length:1),c+dc*(mod?doc().columns.length:1),e.shiftKey&&e.key.startsWith('Arrow'));}
+      if(directions[e.key]){
+        e.preventDefault();
+        const [dr,dc]=directions[e.key];
+        let next=r+dr*(mod?doc().rows.length:1);
+        if(dr&&!mod&&filter){
+          while(next>=0&&next<doc().rows.length&&!visibleRow(next))next+=dr;
+          if(!visibleRow(next))return;
+        }
+        return focusCell(next,c+dc*(mod?doc().columns.length:1),e.shiftKey&&e.key.startsWith('Arrow'));
+      }
       if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();return command('clear');}
       if(e.key==='F2'||(!mod&&!e.altKey&&e.key.length===1)){e.preventDefault();return beginEdit(td,e.key==='F2'?undefined:e.key);}
     };
     const search=document.createElement('input');search.type='search';search.placeholder=tr('Planbord doorzoeken');search.setAttribute('aria-label',search.placeholder);
-    search.oninput=()=>{filter=search.value;render();};toolbar.after(search);
+    search.oninput=()=>{filter=search.value;
+      if(board){const first=doc().rows.findIndex((_,r)=>visibleRow(r));if(first>=0)selection=[first,0,first,0];}
+      render();};toolbar.after(search);
     let refreshing=false;
     const canRefresh = () => dialog.isConnected && !busy && !dirty && !document.hidden &&
       !dialog.querySelector('textarea,.pb-new,.pb-grid-menu');
