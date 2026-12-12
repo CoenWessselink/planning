@@ -49,15 +49,31 @@ export function loginDestination(request, env = {}) {
   return target.href;
 }
 
+// Only a standalone entry can leave the protected app handoff. Access owns
+// the signed continuation for invitations, checkout and other deep links.
+function standaloneCodeUrl(request, env, loginUrl) {
+  const enabled = env?.CWS_SIGN_IN_CODE_ENABLED;
+  if (!loginUrl || (enabled !== true && enabled !== 'true')) return null;
+  const query = new URL(request.url).searchParams;
+  if (query.getAll('next').length !== 1 || query.get('next') !== '/app/' ||
+      [...query.keys()].some(key => key !== 'next' && key !== 'lang')) return null;
+  return 'https://account.cws-planning.com/account/code?lang=en&product=planning';
+}
+
 export async function onRequestGet(context) {
   try {
     const methods = configuredLoginMethods(context.env?.CWS_ACCESS_LOGIN_METHODS);
     const loginUrl = loginDestination(context.request, context.env);
+    const signInCodeUrl = standaloneCodeUrl(context.request, context.env, loginUrl);
+    if (signInCodeUrl && !methods.some(method => method.type === 'onetimepin')) {
+      methods.push({type:'onetimepin', ...METHODS.onetimepin});
+    }
     return json({
       ok: true,
       provider: 'cloudflare-access',
       selection: 'cloudflare-access',
       loginUrl,
+      ...(signInCodeUrl ? {signInCodeUrl} : {}),
       methods,
       methodsConfigured: methods.length > 0,
       available: Boolean(loginUrl)

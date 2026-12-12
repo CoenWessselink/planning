@@ -489,6 +489,12 @@
       const url=validDestination(result.loginUrl);
       if(result.available===false||!url)throw new Error(_t("De inlogroute is niet beschikbaar."));
       primary.href=CWSUI.url(url.href);
+      // Do not forward return targets, checkout data or invitations to the
+      // standalone identity page. The broker must sign their original flow.
+      const codeUrl="https://account.cws-planning.com/account/code?lang=en&product=planning";
+      const directCode=result.signInCodeUrl===codeUrl && safeNext==="/app/" && !location.hash
+        && [...new URLSearchParams(location.search).keys()].every(key=>key==="lang")
+        && url.pathname==="/app/" && !url.hash && [...url.searchParams.keys()].every(key=>key==="lang");
       const configured=Array.isArray(result.methods)?result.methods:[];
       const descriptions={onetimepin:_t("Ontvang een eenmalige code in uw mailbox."),google:_t("Gebruik uw Google-account."),"google-apps":_t("Gebruik uw Google Workspace-werkaccount."),azureAD:_t("Gebruik uw Microsoft-werkaccount."),oidc:_t("Gebruik uw bedrijfsaccount."),saml:_t("Gebruik uw bedrijfsaccount."),passkeys:_t("Gebruik uw opgeslagen passkey, bijvoorbeeld met vingerafdruk of pincode.")};
       const seen=new Set();
@@ -515,6 +521,11 @@
         else if(method.type==="google"||method.type==="google-apps")CWSUI.setText(symbol, () => "G");
         else if(method.type==="passkeys")symbol.innerHTML=L.html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 9-9m-4 4 3 3m-6 0 3 3"/></svg>');
         else symbol.innerHTML=L.html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="m3 8 9 6 9-6"/></svg>');
+        if(method.type==="onetimepin" && directCode){
+          link.href=codeUrl;
+          link.hreflang="en";
+          link.referrerPolicy="no-referrer";
+        }
         const copy=document.createElement("span");copy.className="login-method-copy";
         const label=document.createElement("span");label.className="login-method-label";CWSUI.setText(label, () => name);if(signInLabels[key])label.lang="en";
         const description=document.createElement("small");description.id="login-method-help-"+seen.size;CWSUI.setText(description, () => descriptions[method.type]);link.setAttribute("aria-describedby",description.id);
