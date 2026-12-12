@@ -23,7 +23,11 @@ async function open({page, context, request, baseURL}, adjust = value => value) 
   return {frame, company};
 }
 async function drag(page, source, {dx = 0, target = null, dy = 0} = {}) {
-  await source.scrollIntoViewIfNeeded();
+  // A scale change or completed save can replace the bar before the pointer goes down.
+  await expect(async () => {
+    await source.scrollIntoViewIfNeeded({timeout:1500});
+    await expect(source).toBeVisible({timeout:1500});
+  }).toPass({timeout:6000,intervals:[100,250,500]});
   const box = await source.boundingBox(), to = target ? await target.boundingBox() : box;
   expect(box).toBeTruthy(); expect(to).toBeTruthy();
   await page.mouse.move(box.x + Math.min(box.width / 2, 35), box.y + box.height / 2);
