@@ -294,5 +294,13 @@ html:has(.dp-board){scroll-behavior:auto}
   .dp-board .dp-metrics{padding-block:3px}
   .dp-board .dp-groupbar{margin-bottom:2px;min-height:34px}
   .dp-board:has(.dp-lists-slot cws-resource-lists) > .dp-workspace{min-height:148px}
-  .dp-board:has(.dp-lists-slot cws-resource-lists) > .dp-header{max-height:39vh;overflow:auto;flex-shrink:0}
+  .dp-board:has(.dp-lists-slot cws-resource-lists) > .dp-header{max-height:39vh;min-height:min(8rem,24vh);overflow:auto;flex-shrink:1;scroll-padding-block:4px}
 }
+/* Card density changes lane spacing as well as the visible card height. */
+.dp-board[data-card-size="small"] .dp-block{height:30px;padding-top:6px}
+.dp-board[data-card-size="small"] .dp-block-sub,.dp-board[data-card-size="small"] .dp-calendar article small{display:none}
+.dp-board[data-card-size="large"] .dp-block{height:61px}
+.dp-board .dp-card-extra{margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-board:not([data-card-colour="fixed"]) .dp-block:not(.has-attention){border-left:5px solid var(--dp-card-accent,var(--dp-blue))}
+.dp-board:not([data-card-colour="fixed"]) .dp-calendar article{border-inline-start:5px solid var(--dp-card-accent,var(--dp-blue))}
+:fullscreen:has(>.dp-board){overflow:auto;background:white}

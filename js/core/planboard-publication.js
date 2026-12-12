@@ -59,7 +59,7 @@
     style();
     const words=descriptions[lang]||descriptions.nl;
     let listCursor=null, detailGeneration=0, pending=false;
-    const ids=new Map();
+    const ids=new Map(),published=new Map();
     const status=element('p');status.setAttribute('role','status');
     async function run(action) {
       if(pending||!contextValid())return;
@@ -192,7 +192,8 @@
     async function loadRevisions(reset=true, selected) {
       const result=await api(endpoint+params+(!reset&&listCursor?'&before='+listCursor:''));
       if(!dialog.isConnected||!contextValid())return;
-      if(reset)revisions.replaceChildren();
+      if(reset){revisions.replaceChildren();published.clear();}
+      for(const item of result.revisions)published.set(item.sequence,item);
       for(const row of result.revisions)revisions.append(new Option(row.revNo+' · v'+row.version+' · '+new Date(row.createdAt).toLocaleString(lang),row.sequence));
       listCursor=result.before;more.hidden=result.revisions.length<100;
       if(selected)revisions.value=String(selected);
@@ -234,6 +235,131 @@
       }
       host.append(row);
     }
+    // Only the manager may load both archived documents. The reader path never receives a live board.
+    async function publishedSnapshot(doc,p) {
+      if(p.scope===undefined||p.scope==='full-board')return doc;
+      if(!['visible','period','cells-v1'].includes(p.scope)||p.format!==1||!p.digest)throw Error(l.empty);
+      // Mirror selectBoardV1 for archived cell masks and verify the digest before any value is displayed.
+      const fields=window.CWSBoardFields,invalid=()=>Error(l.empty);
+      function indices(values,length) {
+        if(!Array.isArray(values)||values.length>length||
+           values.some((v,i)=>!Number.isInteger(v)||v<0||v>=length||(i&&values[i-1]>=v)))throw invalid();
+        return values;
+      }
+      
+      const cellsOnly=p.scope==='cells-v1';
+      if(!cellsOnly&&p.mask!==undefined)throw invalid();
+      const period=p.period;
+      if(p.scope==='period'){
+        if(!period||typeof period.start!=='string'||typeof period.end!=='string'||
+           !period.start||!period.end||fields.calendarDay(period.start)!==period.start||
+           fields.calendarDay(period.end)!==period.end||period.start>period.end)throw invalid();
+        if(p.dateColumn && !doc.columns.some(c=>c.id===p.dateColumn&&!c.hidden&&!c.formula))throw invalid();
+      }else if(period)throw invalid();
+      const cols=indices(p.columns,doc.columns.length).map(i=>doc.columns[i]).filter(c=>!c.hidden);
+      const rows=indices(p.rows,doc.rows.length).map(i=>doc.rows[i]).filter(row=>
+        !row.hidden&&fields.inPeriod(row,period,p.dateColumn));
+      if(!rows.length||!cols.length)throw invalid();
+      const read=fields.reader(doc),selected=new Set(cols.map(c=>c.id));
+      const sources=new Map(doc.columns.map(c=>[c.id,c]));
+      const covered=new Set();
+      for(const merge of doc.merges||[]){
+        for(const r of merge.rows)for(const c of merge.columns)
+          if(r!==merge.rows[0]||c!==merge.columns[0])covered.add(r+'|'+c);
+      }
+      // A sparse mouse/keyboard selection is a per-row mask, never the
+      // Cartesian product of its rows and columns. Do not ignore a bad mask.
+      const allowed=new Map();
+      if(cellsOnly){
+        if(!Array.isArray(p.mask)||p.mask.length!==rows.length||p.rows.length!==rows.length||
+          cols.length!==p.columns.length)throw invalid();
+        const used=new Set();
+        rows.forEach((row,i)=>{
+          const entry=p.mask[i];
+          if(typeof entry!=='string'||entry.length>1024||!/^\d{1,3}(,\d{1,3})*$/.test(entry))throw invalid();
+          const names=new Set();
+          for(const j of indices(entry.split(',').map(Number),doc.columns.length)){
+            const key=doc.columns[j].id;
+            if(!selected.has(key)||row.cells[key]?.hidden||covered.has(row.id+'|'+key))throw invalid();
+            names.add(key);used.add(key);
+          }
+          allowed.set(row,names);
+        });
+        if(used.size!==cols.length)throw invalid();
+      }
+      const dependencies=new Map();
+      const blocked=new Set();
+      for(const col of cols){
+        if(!col.formula)continue;
+        const todo=[col.id],seen=new Set();
+        dependencies.set(col.id,seen);
+        while(todo.length){
+          const id=todo.pop();
+          if(seen.has(id))continue;
+          seen.add(id);
+          if(!selected.has(id)){blocked.add(col.id);break;}
+          todo.push(...Object.values(sources.get(id)?.formula?.refs||{}));
+        }
+      }
+      const columns=cols.map((c,i)=>({id:'c'+i,name:c.name,width:Math.max(64,Math.min(800,Number(c.width)||140))}));
+      const output=rows.map((row,index)=>{
+        const cells={};
+        const hasMaskedSource=cols.some(c=>row.cells[c.id]?.hidden||covered.has(row.id+'|'+c.id));
+        cols.forEach((c,i)=>{
+          const permitted=allowed.get(row);
+          if(permitted&&(!permitted.has(c.id)||c.formula&&[...dependencies.get(c.id)].some(id=>!permitted.has(id))))return;
+          const cell=Object.hasOwn(row.cells,c.id)?row.cells[c.id]:null,style=cell?.style||{};
+          if(cell?.hidden||covered.has(row.id+'|'+c.id)||blocked.has(c.id)||(c.formula&&hasMaskedSource))return;
+          const value=c.formula ? read(row,c.id) : fields.text(cell);
+          if(!value)return;
+          const shown={text:value};
+          if(style.bold===true)shown.style={bold:true};
+          if(typeof style.color==='string'&&/^#[a-f0-9]{6}$/i.test(style.color))shown.style={...shown.style,color:style.color};
+          cells['c'+i]=shown;
+        });
+        return {id:'r'+index,cells};
+      });
+      const snapshot={view:doc.view,columns,rows:output};
+      const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(snapshot)));
+      if([...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('')!==p.digest)throw Error(l.empty);
+      // Restore stable source IDs only for aligning two manager-side revisions.
+      snapshot.columns=columns.map((col,i)=>({...col,id:cols[i].id}));
+      snapshot.rows=output.map((row,i)=>({id:rows[i].id,cells:Object.fromEntries(Object.entries(row.cells).map(([id,value])=>[cols[Number(id.slice(1))].id,value]))}));
+      return snapshot;
+    }
+    function comparison(sequence,generation){
+      const host=element('div'), select=element('select'), lines=element('div');
+      const earlier=[...published.values()].filter(r=>r.sequence<sequence);
+      if(!earlier.length)return host;
+      const title=({nl:'Vergelijken met',en:'Compare with',de:'Vergleichen mit'})[lang]||'Compare with';
+      select.setAttribute('aria-label',title);
+      select.append(new Option('—',''));
+      for(const revision of earlier)select.append(new Option(revision.revNo+' · v'+revision.version,revision.sequence));
+      const documentFor=async revision=>{
+        const query=new URLSearchParams({id:board.boardId,version:String(revision.version)});
+        const [source,archive]=await Promise.all([api('/api/planboards?'+query),api(endpoint+params+'&sequence='+revision.sequence)]);
+        const saved=source.board, settings=archive.revision?.presentation;
+        if(!settings||archive.revision.version!==revision.version||archive.revision.sequence!==revision.sequence)throw Error(l.empty);
+        if(!saved||saved.boardId!==board.boardId||saved.version!==revision.version)throw Error(l.empty);
+        return {...revision,snapshot:await publishedSnapshot(saved.document,settings),presentation:{name:saved.name,PDF:revision.hasPdf,scope:settings.scope,period:settings.period,note:settings.note}};
+      };
+      select.onchange=()=>{
+        lines.replaceChildren();
+        const previous=published.get(Number(select.value));
+        if(!previous||pending)return;
+        void run(async()=>{
+          revisions.disabled=select.disabled=true;
+          try{
+            const [a,b]=await Promise.all([documentFor(previous),documentFor(published.get(sequence))]);
+            if(!dialog.isConnected||generation!==detailGeneration||!contextValid())return;
+            window.parent.CWSCompareRevision.render(lines,a,b);
+          }finally{revisions.disabled=select.disabled=false;}
+        });
+      };
+      host.className='pb-revision-compare';
+      host.append(label(title,select),lines);
+      return host;
+    }
     async function loadDetail() {
       const sequence=Number(revisions.value), generation=++detailGeneration;
       if(!sequence)return;
@@ -269,7 +395,7 @@
         const message=element('p',result.revision.presentation.note);message.className='share-note share-notice';
         detail.append(element('h3',words[4]),message);
       }
-      detail.append(deliveries,next,form);
+      detail.append(comparison(sequence,generation),deliveries,next,form);
     }
     publish.onsubmit=event=>{event.preventDefault();void run(async()=>{
       const presentation={scope:'full-board',view:board.document.view};

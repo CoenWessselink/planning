@@ -15,9 +15,26 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   const sum=arr=>M.round(arr.reduce((s,n)=>s+n,0));
   function deptLabel(d){return d===M.UNASSIGNED?"Zonder afdeling":CWS.departments?.label?.(d,st())||model?.allDepartments.find(item=>item.id===model.canonical(d))?.label||"Zonder afdeling";}
   function toast(message){$("#toast").textContent=message;$("#toast").classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("#toast").classList.remove("show"),3000);}
-  function storePrefs(){try{sessionStorage.setItem("cws.capacity.r02",JSON.stringify(pref));}catch(_){}}
+  const capacityKey=window.CWSLayoutKey?.("cws.capacity.r02",sessionStorage)||"cws.capacity.r02";
+  const appearanceKey=window.CWSLayoutKey?.("cws.capacity.layout")||"cws.capacity.layout";
+  function storePrefs(){
+    try{sessionStorage.setItem(capacityKey,JSON.stringify(pref));}catch(_){}
+    try{
+      const {mode,dayWeeks,weeks,months,showHeatmap,showProjects,showSummaries,compact,columnWidth,mobileView}=pref;
+      localStorage.setItem(appearanceKey,JSON.stringify({mode,dayWeeks,weeks,months,showHeatmap,showProjects,showSummaries,compact,columnWidth,mobileView}));
+    }catch(_){}
+  }
   function loadPrefs(){
-    try{const saved=JSON.parse(sessionStorage.getItem("cws.capacity.r02")||"null");if(saved&&M.validDate(saved.anchor)&&["day","week","month","year"].includes(saved.mode))Object.assign(pref,saved);}catch(_){}
+    // Restore only the layout across sessions. A new session always opens
+    // on the current period and the official, scheduled projects.
+    try{
+      const p=JSON.parse(localStorage.getItem(appearanceKey)||"{}");
+      if(Object.hasOwn(PERIOD_CHOICES,p.mode))pref.mode=p.mode;
+      for(const key of ["dayWeeks","weeks","months","columnWidth"])if(Number.isFinite(p[key]))pref[key]=p[key];
+      for(const key of ["showHeatmap","showProjects","showSummaries","compact"])if(typeof p[key]==="boolean")pref[key]=p[key];
+      if(["matrix","cards"].includes(p.mobileView))pref.mobileView=p.mobileView;
+    }catch(_){}
+    try{const saved=JSON.parse(sessionStorage.getItem(capacityKey)||"null");if(saved&&M.validDate(saved.anchor)&&["day","week","month","year"].includes(saved.mode))Object.assign(pref,saved);}catch(_){}
     for(const [key,mode,fallback]of [["dayWeeks","day",2],["weeks","week",8],["months","month",6]])pref[key]=PERIOD_CHOICES[mode].includes(Number(pref[key]))?Number(pref[key]):fallback;
     if(pref.range==="custom")try{M.periods({mode:pref.mode,start:pref.start,end:pref.end});}catch(_){pref.range="preset";}
     if(pref.range!=="custom"){pref.range="preset";delete pref.start;delete pref.end;}

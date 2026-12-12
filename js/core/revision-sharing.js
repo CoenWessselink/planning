@@ -35,40 +35,102 @@
     const result=await res.json().catch(()=>({}));if(!res.ok||!result.ok)throw Error(result.error||t('De aanvraag is niet gelukt.'));
     return result;
   }
+  const languageLabels={
+    nl:['Afdeling','Ploeg','Selecteer groep','Ontvangers toevoegen','Geselecteerd','Selectie wissen','Geselecteerde ontvangers','Opnieuw openen na bedrijfswissel','Ontvangers','Aflevering bevestigd','Ontvangst bevestigd','Verzending mislukt','Verlopen of ingetrokken','Alleen geselecteerde personen tonen'],
+    en:['Department','Crew','Choose group','Add recipients','Selected','Clear selection','Selected recipients','Reopen after changing company','Recipients','Delivery confirmed','Acknowledged','Send failed','Expired or revoked','Show selected recipients only'],
+    de:['Abteilung','Team','Gruppe wählen','Empfänger hinzufügen','Ausgewählt','Auswahl löschen','Ausgewählte Empfänger','Nach Firmenwechsel erneut öffnen','Empfänger','Zustellung bestätigt','Empfang bestätigt','Versand fehlgeschlagen','Abgelaufen oder widerrufen','Nur ausgewählte Personen anzeigen']
+  };
+  const ui=()=>languageLabels[window.CWSLocale?.get?.()]||languageLabels.nl;
+  function companyKey(){
+    const identity=window.CWSCompany?.get?.()||{};
+    return JSON.stringify([identity.companyId,identity.email]);
+  }
   function recipientField(host,projectId,selected=[]){
-    const doc=host.ownerDocument,chosen=new Set(selected),people=new Map(),search=doc.createElement('input'),options=doc.createElement('div'),status=text(doc,'p','');
+    const doc=host.ownerDocument,normalize=email=>String(email||'').trim().toLowerCase(),chosen=new Set(selected.map(normalize)),people=new Map(),l=ui(),scope=companyKey();
+    const search=doc.createElement('input'),options=doc.createElement('div'),status=text(doc,'p','');
     search.type='search';search.placeholder=t('Ontvangers zoeken');search.setAttribute('aria-label',search.placeholder);
     style(doc);
     host.classList.add('share-contacts');options.className='share-options';
     status.className='share-selection';status.setAttribute('aria-live','polite');
-    function describe(){
-      const addresses=[...chosen].filter(email=>people.has(email));
-      const selection=addresses.length?t('Geselecteerd')+' ('+addresses.length+') · '+addresses.join(', '):'';
-      const noMatches=people.size&&!options.childElementCount?t('Geen zoekresultaten'):'';
-      status.textContent=[noMatches,selection].filter(Boolean).join(' · ');
-    }
-    host.replaceChildren(search,options,status);
+    const tools=doc.createElement('div'),group=doc.createElement('select'),add=text(doc,'button',l[3]),clear=text(doc,'button',l[5]),review=text(doc,'label',''),only=doc.createElement('input');
+    const groups=[];
+    tools.style.cssText='display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.45rem 0';
+    group.style.maxWidth='100%';
+    group.setAttribute('aria-label',l[2]);group.append(text(doc,'option',l[2]));
+    add.type=clear.type='button';add.className=clear.className='btn';only.type='checkbox';review.append(only,' '+l[13]);
+    tools.append(group,add,clear,review);tools.hidden=true;
+    host.replaceChildren(search,tools,options,status);
+    const get=()=>scope===companyKey()?[...chosen].filter(email=>people.has(email)):[];
     function draw(){
-      options.replaceChildren();const q=search.value.toLocaleLowerCase();
+      if(scope!==companyKey()){host.replaceChildren(text(doc,'p',l[7]));return;}
+      options.replaceChildren();const q=search.value.trim().toLocaleLowerCase();
       for(const [email,label] of people){
-        if(!label.toLocaleLowerCase().includes(q))continue;
+        if(!label.toLocaleLowerCase().includes(q)||(only.checked&&!chosen.has(email)))continue;
         const row=doc.createElement('label'),box=doc.createElement('input');box.type='checkbox';box.checked=chosen.has(email);
-        box.onchange=()=>{if(box.checked)chosen.add(email);else chosen.delete(email);describe();};
+        box.onchange=()=>{
+          if(box.checked)chosen.add(email);else chosen.delete(email);
+          if(only.checked)draw();else count();
+        };
         row.append(box,doc.createTextNode(' '+label));options.append(row);
       }
-      describe();
+      count();
     }
-    search.oninput=draw;
+    function count(){
+      const n=get().length;
+      status.textContent=people.size?l[4]+' · '+n+' / '+people.size:t('Geen bevoegde ontvangers gevonden.');
+      if(n)status.append(doc.createElement('br'),text(doc,'small',get().join(', ')));
+      if(people.size&&!options.childElementCount)status.prepend(t('Geen zoekresultaten')+' · ');
+      clear.disabled=!n;
+    }
+    function register(name,addresses){
+      const ids=[...new Set(addresses)].filter(email=>people.has(email));
+      if(!ids.length)return;
+      groups.push(ids);
+      group.append(text(doc,'option',name+' ('+ids.length+')'));
+    }
+    search.oninput=only.onchange=draw;
+    group.onchange=()=>{add.disabled=group.selectedIndex<1;};
+    add.onclick=()=>{
+      for(const email of groups[group.selectedIndex-1]||[])chosen.add(email);
+      search.value='';only.checked=true;draw();
+    };
+    clear.onclick=()=>{chosen.clear();only.checked=false;search.value='';draw();};
     api('/api/project-members?projectId='+encodeURIComponent(projectId)).then(data=>{
-      if(!host.isConnected)return;
+      if(!host.isConnected||scope!==companyKey())return;
       const candidates=(data.candidates||[]).filter(p=>p.hasCompanyAccess);
       const members=(data.members||[]).filter(p=>p.active&&(p.hasCompanyAccess||p.scopeKind==='project')&&(!p.expiresAt||Date.parse(p.expiresAt)>Date.now()));
+      const departments=new Map((data.departments||[]).map(d=>[String(d.id),d.name]));
+      const byDepartment=new Map();
       for(const p of [...candidates,...members]){
-        const email=p.email.trim().toLowerCase();people.set(email,[p.displayName,p.email,(p.departmentIds||[]).join(', ')].filter(Boolean).join(' · '));
+        const email=normalize(p.email);if(!email)continue;
+        const scopes=(p.departmentIds||[]).map(String);
+        if(!people.has(email))people.set(email,[p.displayName,p.email,scopes.map(id=>departments.get(id)||id).join(', ')].filter(Boolean).join(' · '));
+        for(const id of scopes){
+          if(!byDepartment.has(id))byDepartment.set(id,[]);
+          byDepartment.get(id).push(email);
+        }
       }
-      draw();if(!people.size)status.textContent=t('Geen bevoegde ontvangers gevonden.');
+      for(const [id,addresses] of byDepartment)register(l[0]+' · '+(departments.get(id)||id),addresses);
+      const state=window.CWS?.getState?.()||{},dataset=state.settings?.datasets?.teams;
+      const employees=new Map(Object.entries(state.resources?.byId||{}).filter(([,row])=>row?.active!==false&&(!row?.type||row.type==='employee')).map(([id,row])=>[id,normalize(row.email)]));
+      for(const employee of state.settings?.tables?.employees||[]){
+        const id=String(employee.id||employee.email||employee.name||'');
+        if(employee.active===false)employees.delete(id);else if(employee.email)employees.set(id,normalize(employee.email));
+      }
+      for(const id of dataset?.order||[]){
+        const crew=dataset.byId?.[id];
+        if(crew?.name&&crew.active!==false&&Array.isArray(crew.employeeIds))
+          register(l[1]+' · '+crew.name,crew.employeeIds.map(id=>employees.get(String(id))));
+      }
+      tools.hidden=!people.size;group.hidden=add.hidden=!groups.length;group.onchange();draw();
     }).catch(error=>{status.textContent=error.message;});
-    return ()=>[...chosen].filter(email=>people.has(email));
+    return get;
+  }
+  function deliverySummary(deliveries){
+    const l=ui(),active=deliveries.filter(d=>!d.revokedAt&&Date.parse(d.expiresAt)>Date.now());
+    const recipients=new Set(deliveries.map(d=>String(d.recipient||'').trim().toLowerCase()));
+    const count=f=>active.filter(f).length;
+    return [l[8]+' '+recipients.size,l[9]+' '+count(d=>d.mailStatus==='delivered'),l[10]+' '+count(d=>d.acknowledgedAt),l[11]+' '+count(d=>d.mailStatus==='failed'),l[12]+' '+(deliveries.length-active.length)].join(' · ');
   }
   async function loadProjectPdfs(select, projectId) {
     const email = String(window.CWS?.getCurrentUser?.()?.email || '').toLowerCase();
@@ -96,10 +158,11 @@
     }
   }
   function deliver(projectId,revisionId){
-    const ids=new Map(),completed=new Map();
+    const ids=new Map(),completed=new Map(),identity=companyKey();
     return async function(recipients,sendEmail){
       const results=[];
-      for(const address of new Set(recipients)){
+      for(const address of new Set(recipients.map(value=>String(value).trim().toLowerCase()).filter(Boolean))){
+        if(identity!==companyKey())throw Error(ui()[7]);
         const key=address+'|'+sendEmail;
         if(!ids.has(key))ids.set(key,crypto.randomUUID());
         try{
@@ -133,7 +196,7 @@
       const data=await api('/api/revision-deliveries?'+new URLSearchParams({projectId,revisionId:revision.id}));
       if(number!==loadNumber||!modal.isConnected)return;
       log.replaceChildren();
-      stats.textContent=data.deliveries.length?t('Ontvangst bevestigd')+' · '+data.deliveries.filter(d=>d.acknowledgedAt).length+' / '+data.deliveries.length:'';
+      stats.textContent=data.deliveries.length?deliverySummary(data.deliveries):'';
       if(!data.deliveries.length){log.textContent=t('Nog niet gedeeld.');return;}
       const list=doc.createElement('ul');
       for(const d of data.deliveries){

@@ -120,7 +120,7 @@
     const binding={source:String(source),variables,last:t(source,typeof variables==="function"?variables():variables)};
     bindings.set(node,binding);node.textContent=binding.last;return node;
   }
-  function apply(root=document) {
+  function applyMarkers(root) {
     if (!root?.querySelectorAll) return;
     const nodes=[...(root.matches?.(markerSelector)?[root]:[]),...root.querySelectorAll(markerSelector)];
     for (const node of nodes) {
@@ -143,13 +143,20 @@
         const translated=t(original[attribute]);if(node.getAttribute(attribute)!==translated)node.setAttribute(attribute,translated);
       }
     }
+  }
+  function syncLanguageControls(){
     for(const [node,binding]of bindings){
       if(!node.isConnected){bindings.delete(node);continue;}
       if(node.textContent!==binding.last)continue;
-      binding.last=t(binding.source,typeof binding.variables==="function"?binding.variables():binding.variables);node.textContent=binding.last;
+      binding.last=t(binding.source,typeof binding.variables==="function"?binding.variables():binding.variables);if(node.textContent!==binding.last)node.textContent=binding.last;
     }
-    document.documentElement.lang=current;
+    if(document.documentElement.lang!==current)document.documentElement.lang=current;
     document.querySelectorAll("[data-cws-language]").forEach(select=>{select.value=current;select.setAttribute("aria-label",t("Taal"));});
+  }
+  function apply(root=document){
+    if(!root?.querySelectorAll)return;
+    applyMarkers(root);
+    syncLanguageControls();
   }
   function set(value, options={}) {
     const language=normalize(value);if(!language)return false;
@@ -233,7 +240,21 @@
   const ready=()=>{
     apply(document);
     // Observe only explicitly authored markers, never arbitrary rendered text.
-    if(typeof MutationObserver!=="undefined")new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)apply(node);}).observe(document.body,{childList:true,subtree:true});
+    if(typeof MutationObserver!=="undefined")new MutationObserver(records=>{
+      // A single Gantt render may insert thousands of rows. Visit nested
+      // additions once and update document-wide controls once per delivery.
+      const roots=new Set();
+      for(const record of records)for(const node of record.addedNodes){
+        if(node.nodeType===1&&node.isConnected)roots.add(node);
+      }
+      if(!roots.size)return;
+      for(const node of roots){
+        let parent=node.parentElement;
+        while(parent&&!roots.has(parent))parent=parent.parentElement;
+        if(!parent)applyMarkers(node);
+      }
+      syncLanguageControls();
+    }).observe(document.body,{childList:true,subtree:true});
   };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready,{once:true});else ready();
 })();

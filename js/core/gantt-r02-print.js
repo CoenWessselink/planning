@@ -234,10 +234,10 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     }catch(_){width=String(value).length*size*.62;}
     labelWidths.set(key,width);return width;
   }
-  function fitPrintLabel(value,available,size,weight=600){
+  function fitPrintLabel(value,available,size,weight=600,marginEm=.2){
     // SVG ink can extend beyond the canvas advance width, especially for the
     // final glyph or ellipsis. Keep a small font-relative margin inside the cell.
-    available=Math.max(0,available-size*.2);
+    available=Math.max(0,available-size*marginEm);
     const full=clean(value),width=printTextWidth(full,size,weight);
     if(width<=available)return {value:full,width};
     // Chromium can draw the ellipsis nearly half an em past its measured
@@ -330,7 +330,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       const row=data.rows[index],y=bodyY+index*rowH,fill=row&&isSummary(row)?"#eaf3ff":index%2?"#f4f8fc":"#fff";cols.forEach((w,col)=>out+=rect(colX[col],y,w,rowH,fill,"#555",rowStroke));
       if(row){
         const taskFs=Math.min(font(2.7),rowH*.58),cellFs=Math.min(font(2.5),rowH*.55),indent=clamp(Number(row.level||0)*2,0,8);
-        const cell=(kind,x,value,available,size,weight=700,anchor="start")=>text(x,y+rowH/2,readable?fitPrintLabel(value,available,size,weight).value:value,size,weight,anchor,`data-print-cell="${kind}" data-full-text="${esc(value)}" data-cell-width="${available}"`);
+        // Chrome may paint long left-aligned text up to 0.56 em beyond its
+        // advance. Reserve room for that ink without reducing the print font.
+        const cell=(kind,x,value,available,size,weight=700,anchor="start")=>text(x,y+rowH/2,readable?fitPrintLabel(value,available,size,weight,anchor==="start" ? .65 : .2).value:value,size,weight,anchor,`data-print-cell="${kind}" data-full-text="${esc(value)}" data-cell-width="${available}"`);
         out+=cell("number",m+5,row.no,8,taskFs,900,"middle")+cell("name",m+12+indent,readable?row.name:shorten(row.name,44),46-indent,taskFs,isSummary(row)?900:700)
           +cell("department",m+62,readable?row.dept:shorten(row.dept,23),24,cellFs)+cell("resource",m+90,readable?row.resource:shorten(row.resource,33),37,cellFs)+cell("duration",m+135.5,row.durationText,11,cellFs,700,"middle");
       }

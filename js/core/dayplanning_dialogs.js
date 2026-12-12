@@ -91,6 +91,142 @@
     if(value.resourceId){const resource=M().resources(st).find(r=>r.id===value.resourceId);if(resource?.type==='employee')item.employeeIds=[...new Set([...item.employeeIds,value.resourceId])];else if(resource&&!item.resourceBookings.some(r=>r.resourceId===resource.id))item.resourceBookings.push({resourceId:resource.id,quantity:1});}
     return item;
   }
+  function canRequestStaff() {
+    const identity=window.parent?.CWSCompany?.get?.(), user=C().getCurrentUser?.();
+    return !!(identity?.companyId && identity.email && !identity.supportSession &&
+      user?.accessScope==='company' && ['admin','planner','afdelingsplanner'].includes(user.role) &&
+      C().storageStatus?.mode==='api' && !C().recovery?.isLocalTestMode?.() && !state().meta?.fictitious);
+  }
+  function openStaffRequests(selected='') {
+    if (!canRequestStaff()) return;
+    const company=window.parent.CWSCompany, identity={...company.get()};
+    const baseVersion=C().getRemoteVersion();
+    let query='';
+    const d=dialog('Personeelsaanvragen','<div data-requests aria-live="polite"></div>',{testid:'dp-staff-requests'});
+    const output=$('[data-requests]',d.el);
+    const labels={draft:'Concept',submitted:'Ingediend',approved:'Goedgekeurd',rejected:'Afgewezen',withdrawn:'Ingetrokken',changed:'Opnieuw indienen'};
+    const actions={submit:'Aanvraag indienen',approve:'Aanvraag goedkeuren',reject:'Aanvraag afwijzen',withdraw:'Aanvraag intrekken'};
+    const status=id=>t(labels[id]||'Concept');
+    const slots=new Map(M().list(state()).map(item=>[String(item.id),item]));
+    const sameCompany=()=>canRequestStaff() && company.get().companyId===identity.companyId &&
+      company.get().email===identity.email;
+    const editable=()=>sameCompany() && C().getRemoteVersion()===baseVersion && !C().hasPendingChanges?.();
+    const stale=()=>new Error(t('De planning of de aanvraag is gewijzigd. Vernieuw de gegevens.'));
+    const escapedLabel=(label,value)=>'<div><strong>'+esc(t(label))+'</strong> '+esc(value)+'</div>';
+    let busy=false;
+    const back=d.action('Alle aanvragen',()=>refresh('list'));
+    const update=d.action('Vernieuwen',()=>refresh(selected?'read':'list'));
+    const reload=d.action('Planning opnieuw laden',async()=>{
+      if(!sameCompany()||C().hasPendingChanges?.()||!await C().loadServerVersion())throw stale();
+    });
+    reload.hidden=true;
+    d.action('Sluiten',()=>d.close());
+
+    function showList(requests) {
+      selected='';
+      back.hidden=true;
+      const rows=requests.filter(r=>slots.has(r.assignmentId)).sort((a,b)=>
+        Number(b.status==='submitted')-Number(a.status==='submitted')||
+        slots.get(a.assignmentId).date.localeCompare(slots.get(b.assignmentId).date));
+      if(!rows.length){
+        output.textContent=t('Kies in een werkpakket een personeelsaanvraag en sla het werkpakket op.');
+        return;
+      }
+      output.innerHTML=field('Aanvragen doorzoeken',input('staffQuery',query,'search','data-staff-query'),true)+
+        '<table class="dp-detail-table"><thead><tr>'+
+        ['Datum','Project','Werk','Functie','Status'].map(key=>'<th>'+esc(t(key))+'</th>').join('')+
+        '</tr></thead><tbody>'+rows.map(({assignmentId:id,status:code})=>{
+          const row=slots.get(id);
+          return '<tr><td>'+esc(row.date)+'</td><td>'+esc(projectLabel(row.projectId))+
+            '</td><td><button type="button" class="dp-link" data-staff-item="'+esc(id)+'">'+
+            esc(row.title||id)+'</button></td><td>'+esc(row.staffPlan?.jobRole||'—')+'</td><td>'+
+            esc(status(code))+'</td></tr>';
+        }).join('')+'</tbody></table>';
+      const search=$('[data-staff-query]',output);
+      search.oninput=()=>{
+        query=search.value;
+        const needle=query.trim().toLocaleLowerCase();
+        for(const row of $$('tbody tr',output))row.hidden=!row.textContent.toLocaleLowerCase().includes(needle);
+      };
+      search.oninput();
+      $$('[data-staff-item]',output).forEach(button=>button.onclick=()=>{
+        selected=button.dataset.staffItem;
+        refresh('read');
+      });
+    }
+
+    function showRequest(result) {
+      const row=slots.get(selected);
+      if(!row||!row.staffPlan)throw stale();
+      const plan=row.staffPlan;
+      const source={open:'Open aanvraag',internal:'Eigen personeel',hire:'Inhuur'};
+      const preferred=M().resources(state()).find(person=>person.id===plan.preferred);
+      back.hidden=false;
+      output.innerHTML='<h3>'+esc(row.title)+' · '+esc(status(result.status))+'</h3>'+
+        '<div class="dp-form-grid">'+
+        escapedLabel('Project',projectLabel(row.projectId))+
+        escapedLabel('Afdeling',deptLabel(row.departmentId))+
+        escapedLabel('Datum',[row.date,row.startTime,row.endTime].filter(Boolean).join(' · '))+
+        escapedLabel('Functie',[t(source[plan.staffSource]),plan.jobRole].filter(Boolean).join(' · '))+
+        escapedLabel('Benodigde mensen',row.requiredPeople)+escapedLabel('Benodigde mensuren',fmt(row.hours))+
+        escapedLabel('Inzetpercentage',plan.percent==null?'—':fmt(plan.percent)+'%')+
+        escapedLabel('Voorkeursmedewerker',preferred?.name||plan.preferred||'—')+
+        escapedLabel('Benodigde competenties',(row.requiredSkills||[]).join(', ')||'—')+
+        escapedLabel('Transportafspraak',plan.transportNote||'—')+
+        escapedLabel('Reistijd (uur)',fmt(plan.travelHours))+
+        escapedLabel('Overwerk (uur)',fmt(plan.overtimeHours))+'</div>'+
+        '<p>'+esc(t('Een andere beheerder beoordeelt de aanvraag. Goedkeuring boekt geen uren of medewerkers.'))+'</p>'+
+        (result.actions.length?field('Toelichting bij aanvraag of besluit',
+          '<textarea maxlength="500" rows="2" data-staff-note></textarea>',true)+
+          '<div class="dp-form-grid" style="margin:8px 0 12px">'+result.actions.map(action=>
+            '<button type="button" class="dp-button" data-staff-action="'+action+'">'+esc(t(actions[action]))+'</button>'
+          ).join('')+'</div>':'')+
+        (result.history.length?'<h3>'+esc(t('Aanvraaghistorie'))+'</h3><ol>'+result.history.map(event=>
+          '<li style="overflow-wrap:anywhere">'+esc([new Date(event.at).toLocaleString(L.locale()),event.actor,status(event.status),event.note]
+            .filter(Boolean).join(' · '))+'</li>').join('')+'</ol>':'');
+      $$('[data-staff-action]',output).forEach(button=>button.onclick=()=>{
+        const action=button.dataset.staffAction, note=$('[data-staff-note]',output).value.trim();
+        if(action==='reject'&&!note)return d.error(t('Vul bij afwijzen de reden in. Gebruik maximaal 500 tekens.'));
+        refresh(action,{revision:result.revision,note});
+      });
+    }
+
+    async function refresh(action,extra={}) {
+      if(busy)return;
+      busy=true;
+      d.error('');
+      back.disabled=update.disabled=true;
+      $$('button',output).forEach(button=>button.disabled=true);
+      try {
+        if(C().hasPendingChanges?.())throw new Error(t('Sla de openstaande wijzigingen op en herlaad de planning.'));
+        if(!editable())throw stale();
+        const response=await company.fetch('/api/staff-requests',{
+          method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({action,baseVersion,assignmentId:selected,...extra})
+        });
+        const result=await response.json();
+        if(!d.el.isConnected)return;
+        if(result.code==='STAFF_VERSION'){
+          const editing=!!document.querySelector('[data-testid="dp-assignment-dialog"]');
+          back.hidden=update.hidden=true;
+          reload.hidden=editing;
+          throw new Error(t(editing?'Sla de openstaande wijzigingen op en herlaad de planning.':'De planning is gewijzigd. Laad de planning opnieuw en open de aanvraag.'));
+        }
+        if(!editable()||response.status===409)throw stale();
+        if(!response.ok)throw new Error(t(result.error||'De aanvraag is niet gelukt.'));
+        if(action==='list')showList(result.requests);else showRequest(result);
+        $('.dp-dialog-content',d.el).scrollTop=0;
+      } catch(error) {
+        output.replaceChildren();
+        d.error(error.message);
+      } finally {
+        back.disabled=update.disabled=false;
+        busy=false;
+      }
+    }
+    back.hidden=!selected;
+    refresh(selected?'read':'list');
+  }
   function openAssignment(value={}){
     let original=resolveAssignment(value),sourceRef=clone(original);
     const st=state(),sources=M().sourceTasks(st),projects=Object.entries(st.projects?.byId||{}).map(([id,p])=>({id,...p}));
@@ -139,6 +275,20 @@
       field('Overwerk (uur)',hourInput('overtimeHours',assignmentPlan.overtimeHours??'',disabled))+
       field('Transportafspraak',optional('transportNote'))+'</div>';
     $('[data-requirements]',form).closest('section').before(staff);
+    if(!readonly&&canRequestStaff()){
+      const review=document.createElement('button');
+      review.type='button';
+      review.className='dp-button';
+      review.dataset.staffReview='';
+      review.textContent=t('Opgeslagen aanvraag bekijken');
+      review.onclick=()=>{
+        if(!assignmentPlan.staffSource||!getAssignment(original.id)?.staffPlan?.staffSource){
+          return d.error(t('Kies in een werkpakket een personeelsaanvraag en sla het werkpakket op.'));
+        }
+        openStaffRequests(original.id);
+      };
+      staff.append(review);
+    }
     function collect(){
       const val=name=>form.elements.namedItem(name)?.value??'',number=name=>decimal(val(name));
       const requirements=$$('[data-requirement-index]',form).map(row=>{
@@ -250,11 +400,11 @@
         resetFeedback();
         if(!url){event.preventDefault();return;}
         open.href=url;
-        if(!site || !identity?.companyId || !identity.email || !window.BroadcastChannel || !crypto.subtle || !crypto.randomUUID ||
+        if(!site || identity.supportSession || company?.get?.()?.supportSession || !identity?.companyId || !identity.email || !window.BroadcastChannel || !crypto.subtle || !crypto.randomUUID ||
           company.get()?.companyId!==identity.companyId || company.get()?.email!==identity.email)return;
         const ticket=crypto.randomUUID(), parts=new URL(url).pathname.split('/');
         const project=form.elements.projectId.value, ref=generation, until=Date.now()+900000;
-        const active=()=>generation===ref && row.isConnected && d.el.open && type.value==='weld-inspection' &&
+        const active=()=>generation===ref && !company.get()?.supportSession && row.isConnected && d.el.open && type.value==='weld-inspection' &&
           url===M().weldInspectionUrl(sourceInput.value) && form.elements.projectId.value===project &&
           company.get()?.companyId===identity.companyId && company.get()?.email===identity.email && Date.now()<until;
         open.href=url+'#cws-planning='+site+'.'+ticket;
@@ -758,7 +908,7 @@
     d.action('Sluiten', () => d.close());
     return d;
   }
-  function openSeries(ids=[],order=false){
+  function openSeries(ids=[],order=false,initialCount=2){
     const lookup=()=>new Map(M().list(state()).map(a=>[String(a.id),a]));
     const all=lookup();
     const source=[...new Set(ids.map(String))].map(id=>all.get(id));
@@ -776,7 +926,7 @@
       field('Starttijd',input('start',sorted[0].startTime||'08:00','time','required'))+
       field('Tussenruimte in minuten',input('gap',0,'number','min="0" max="1440" step="1" required')):
       field('Interval',select('interval',[['1',t('Dagelijks')],['7',t('Wekelijks')],['14',t('Elke twee weken')],['month',t('Maandelijks')]],'7'))+
-      field('Nieuwe boekingen',input('count',2,'number','min="1" max="52" step="1" required'));
+      field('Nieuwe boekingen',input('count',initialCount,'number','min="1" max="52" step="1" required'));
     const d=dialog(mode,'<p>'+esc(t(order?'Sorteer de selectie op productievolgorde. Kies een starttijd en controleer de geplande tijden.':'Controleer eerst de nieuwe datums. De kopieën beginnen als concept zonder gewerkte uren of vrijgaven.'))+'</p><form class="dp-form-grid">'+controls+'</form><div data-series-preview aria-live="polite"></div>',{testid:'dp-series'});
     const form=$('form',d.el),out=$('[data-series-preview]',d.el);
     form.onsubmit=e=>e.preventDefault();
@@ -1014,7 +1164,7 @@
           };
           const body=tasks.map(row=>{
             const main=includeWork?'<strong>'+esc(row.values.project.replaceAll('\n',' · '))+'</strong>':'';
-            const time=includeTime?'<span>'+esc(row.values.dateTime.split('\n').at(-1))+'</span>':'';
+            const time=includeTime?'<time datetime="'+esc(row.date)+'">'+esc(dateLabel(row.date))+'</time><span>'+esc(row.values.dateTime.split('\n').at(-1))+'</span>':'';
             return '<tr class="cp-calendar-task" data-print-row="'+esc(row.id)+'">'+
               (includeWork||includeTime?'<td>'+main+time+'</td>':'')+
               '<td class="cp-task-fields">'+details(row,false)+'</td>'+days.map(date=>printBar(row,date)).join('')+'</tr>';
@@ -1075,5 +1225,5 @@
     async function create(sendEmail){if(!form.reportValidity())return;await persist('before-planning-share');const results=[];for(const a of items){if(!state().planningAssignments?.some(x=>x.id===a.id))throw new Error(t('Sla het werkpakket eerst op voordat je het deelt.'));const data=await request('/api/planning-share',{action:'create',assignmentId:a.id,email:form.elements.email.value.trim(),displayName:form.elements.displayName.value.trim(),expiresAt:new Date(form.elements.expiresAt.value+'T23:59:59').toISOString(),requireConfirmation:form.elements.requireConfirmation.value==='true',sendEmail});results.push({title:a.title,...data});$('[data-share-output]',form).innerHTML=results.map(r=>`<div class="dp-share-result"><strong>${esc(r.title)}</strong><p>${esc(t(r.emailSent?'Uitnodiging verstuurd.':r.deliveryStatus==='sending'?'Deel-link aangemaakt. De uitkomst van de e-mailverzending is nog onzeker. Er wordt niet automatisch opnieuw verstuurd.':sendEmail?'Deel-link aangemaakt. De e-mailverzending is niet bevestigd; gebruik de link hieronder.':'Deel-link aangemaakt.'))}</p><input readonly value="${esc(r.shareUrl||r.url||'')}" aria-label="${esc(t('Deel-link'))}"><button type="button" class="dp-button" data-copy-share="${esc(r.shareUrl||r.url||'')}">${esc(t('Link kopiëren'))}</button></div>`).join('');}$$('[data-copy-share]',form).forEach(n=>n.onclick=async()=>{try{await navigator.clipboard.writeText(n.dataset.copyShare);n.textContent=t('Gekopieerd');}catch(_){n.previousElementSibling.select();}});await refresh();}
     d.action('Sluiten',()=>d.close());d.action('Deel-link maken',()=>create(false),{testid:'dp-create-share'});d.action('Uitnodiging versturen',()=>create(true),{primary:true,testid:'dp-send-share'});refresh();return d;
   }
-  window.CWS_DayPlanningDialogs={canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,openSeries,openBatch,openSplit,openRemaining,openShare,print,saveItems};
+  window.CWS_DayPlanningDialogs={canRequestStaff,openStaffRequests,canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,openSeries,openBatch,openSplit,openRemaining,openShare,print,saveItems};
 })();

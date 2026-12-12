@@ -16,7 +16,7 @@ async function seed(request,baseURL,state){const headers={'X-CWS-Local-User-Emai
 async function open(page,count){await page.goto('/index.html?app=gantt',{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.frameLocator('#appFrame').locator('#tableRows tr[data-id]')).toHaveCount(count);const frame=page.frames().find(frame=>frame.url().includes('laag4_gantt.html'));await frame.locator('#depsBtn').click();await frame.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});return frame;}
 
 test.use({viewport:{width:1440,height:1000}});
-for(const count of [100,300])test(`${count} tasks keep dependency drag incremental and responsive`,async({page,request,baseURL},testInfo)=>{
+for(const count of [100,300,1000])test(`${count} tasks keep dependency drag incremental and responsive`,async({page,request,baseURL},testInfo)=>{
   await seed(request,baseURL,fixture(count));const frame=await open(page,count);await expect(frame.locator('#depSvg .dep-line')).toHaveCount(count-1);
   await frame.evaluate(()=>{
     const source=window.CWS_GanttDependencyRouting;window.__routeSamples=[];window.__svgNode=document.querySelector('#depSvg .dep-line');
@@ -34,6 +34,7 @@ for(const count of [100,300])test(`${count} tasks keep dependency drag increment
     const percentile=(list,p)=>{const a=[...list].sort((a,b)=>a-b);return a[Math.floor((a.length-1)*p)]||0;},samples=window.__routeSamples;
     return {samples:samples.length,routeMsP50:percentile(samples.map(s=>s.ms),.5),routeMsP95:percentile(samples.map(s=>s.ms),.95),routeMsMax:Math.max(...samples.map(s=>s.ms)),frameMsP50:percentile(frames,.5),frameMsP95:percentile(frames,.95),frameMsMax:Math.max(...frames),maxEdges:Math.max(...samples.map(s=>s.edges)),domReused:window.__svgNode===document.querySelector('#depSvg .dep-line'),totalNodes:samples[0]?.nodes};
   });
+  console.log("gantt-profile",count,JSON.stringify(metrics));
   expect(metrics.samples).toBeGreaterThan(15);expect(metrics.maxEdges).toBeLessThan(count/3);expect(metrics.domReused).toBe(true);expect(metrics.routeMsP95).toBeLessThan(50);expect(metrics.frameMsP95).toBeLessThan(60);expect(await frame.evaluate(()=>JSON.stringify(CWS.getState().ganttV2.byProject['DRAG-PERF']))).toBe(before);
   await page.keyboard.press('Escape');await page.mouse.up();await testInfo.attach('gantt-drag-'+count+'-measurements.json',{body:JSON.stringify({environment:'isolated local API, Chromium, no CPU/network throttling',tasks:count,dependencies:count-1,...metrics},null,2),contentType:'application/json'});
 });

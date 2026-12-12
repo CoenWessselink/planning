@@ -17,6 +17,25 @@
     if(window.parent.location.origin !== location.origin)return;
     const owner = window.parent.CWSCompany;
     if (!owner) return;
+    // Capture the frame owner once. A late pagehide from the previous
+    // company must never write the new company's layout.
+    const identity = owner.get?.();
+    if (identity?.companyId && identity.email) {
+      const suffix = JSON.stringify([identity.companyId,identity.email.toLowerCase(),identity.supportSession?'support':'member']);
+      window.CWSLayoutKey = (name,storage) => {
+        const scoped=name+':'+suffix;
+        // Adopt a legacy entry once. Newly written settings always use the
+        // scoped key. A legacy tab can also send a one-shot navigation target.
+        try {
+          const legacy=storage?.getItem(name);
+          if(legacy!=null && !identity.supportSession){
+            storage.setItem(scoped,legacy);
+            storage.removeItem(name);
+          }
+        } catch { /* Private browsing can disable storage. */ }
+        return scoped;
+      };
+    }
     window.fetch = (input, options) => {
       const target = typeof input === "string" || input instanceof URL ? new URL(String(input), location.href).href : input;
       return window.parent.fetch(target, options);
