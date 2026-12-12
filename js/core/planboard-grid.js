@@ -367,6 +367,23 @@
       const rect=dialog.getBoundingClientRect();
       node.style.left=Math.max(0,Math.min(x-rect.left,rect.width-node.offsetWidth-12))+'px';
       node.style.top=Math.max(0,Math.min(y-rect.top,rect.height-node.offsetHeight-12))+'px';
+      node.onkeydown=event=>{
+        if(event.key==='Escape'){
+          event.preventDefault();
+          event.stopPropagation();
+          closeMenu();
+          focusCell(selection[2],selection[3],true);
+          return;
+        }
+        const buttons=Array.from(node.querySelectorAll('button:enabled'));
+        const current=buttons.indexOf(event.target);
+        const cols=buttons.length>1&&buttons[0].offsetTop===buttons[1].offsetTop?2:1;
+        const moves={ArrowDown:cols,ArrowUp:-cols,ArrowRight:1,ArrowLeft:-1,Home:-current,End:buttons.length-1-current};
+        if(!Object.hasOwn(moves,event.key)||current<0)return;
+        event.preventDefault();
+        event.stopPropagation();
+        buttons[Math.max(0,Math.min(buttons.length-1,current+moves[event.key]))].focus();
+      };
       node.querySelector('button').focus();
     }
     function formNew(){
