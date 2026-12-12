@@ -1,3 +1,4 @@
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 import {test,expect} from '@playwright/test';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -5,7 +6,7 @@ import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 import {withLocalCompanyLogo} from '../helpers/company-logo-fixture.mjs';
 
 const PROJECT='logo-r10',asset=fileURLToPath(new URL('../../../assets/tasche-logo.png',import.meta.url));
-test.use({viewport:{width:1440,height:960}});
+test.use({storageState:internalCompanyStorage,viewport:{width:1440,height:960}});
 const headers=baseURL=>({'X-CWS-Local-User-Email':'local-admin@cws.test','X-CWS-Company':'internal',Origin:new URL(baseURL).origin});
 async function open(page,app){
   await page.goto(`/index.html?app=${app}`,{waitUntil:'domcontentloaded'});

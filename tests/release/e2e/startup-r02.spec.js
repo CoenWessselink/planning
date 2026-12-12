@@ -1,4 +1,6 @@
 import {test,expect} from '@playwright/test';
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
+test.use({storageState:internalCompanyStorage});
 test('R02 startup renders a 76-project planning with one state request and no navigation writes',async({page,request,baseURL},testInfo)=>{
   const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:new URL(baseURL).origin};
   await page.goto('/index.html',{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');

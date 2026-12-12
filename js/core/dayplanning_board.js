@@ -261,7 +261,8 @@
   function selectionBar() {
     const ids = [...selected].filter(id => allItems.some(a => String(a.id) === id));
     if (!ids.length) return `<div class="dp-selection-hint">${esc(t("Selecteer werk om te verplaatsen, te delen of af te drukken. Ctrl / Shift voor meerdere boekingen."))}</div>`;
-    return `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}"><strong>${ids.length} ${esc(t("dagboekingen geselecteerd"))}</strong>${button("Bewerken / verplaatsen", "batch")}${button("Delen / uitnodigen", "share")}${button("Afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<div class="dp-grow"></div><span class="dp-small">${esc(t("Ctrl / Cmd-klik of Shift-klik voor meerdere boekingen"))}</span></div>`;
+    const editableSelection=allItems.filter(item=>selected.has(String(item.id))).every(item=>!item.locked&&canEdit(item));
+    return `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}"><strong>${ids.length} ${esc(t("dagboekingen geselecteerd"))}</strong>${editableSelection?button("Bewerken / verplaatsen", "batch")+button("Herhalen","repeat-series")+(ids.length>1?button("Productievolgorde toepassen","sequence"):""):""}${button("Delen / uitnodigen", "share")}${button("Afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<div class="dp-grow"></div><span class="dp-small">${esc(t("Ctrl / Cmd-klik of Shift-klik voor meerdere boekingen"))}</span></div>`;
   }
   function groupValues(item, key) {
     if (key === "project") return [{ id: String(item.projectId || "none"), name: projectName(item.projectId) }];
@@ -756,6 +757,7 @@
       if (action === "backlog" || action === "people-picker" || action === "resources-picker") { const panel = { backlog: "backlog", "people-picker": "people", "resources-picker": "resources" }[action]; return setState({ panel: view.panel === panel ? "" : panel }); }
       if (action === "close-panel") return setState({ panel: "" });
       if (action === "clear-selection") { selected.clear(); lastSelected = ""; selectionAnchor = null; return updateSelectionDOM(); }
+      if(action==="repeat-series"||action==="sequence")return invoke("openSeries",[...selected],action==="sequence");
       if (action === "batch") return invoke("openBatch", [...selected]);
       if (action === "share") return invoke("openShare", [...selected]);
       if (action === "collapse") { const key = actionNode.dataset.value; return setState({ collapsed: view.collapsed.includes(key) ? view.collapsed.filter(x => x !== key) : view.collapsed.concat(key) }); }
