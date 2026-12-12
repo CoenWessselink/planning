@@ -39,3 +39,15 @@ test('a confirmed startup connection failure still offers recovery after loading
   await page.goto('/index.html',{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
   await expect(page.locator('#storageWarning')).toBeVisible();await expect(page.locator('#storageWarning')).toContainText('tijdelijk niet bereikbaar');await expect(page.getByRole('button',{name:'Opnieuw verbinden',exact:true})).toBeVisible();
 });
+
+test('cached shell reloads always reach the requested module and never get stuck in the loading document',async({page})=>{
+  for(const [app,layer] of [['instellingen','laag10_instellingen'],['projecten','laag3_projecten'],['capaciteit-dagplanning','laag14_afdelingsplanning']]){
+    await page.goto('/index.html?app='+app,{waitUntil:'domcontentloaded'});
+    for(let i=0;i<3;i++){
+      if(i)await page.reload({waitUntil:'domcontentloaded'});
+      await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+      await expect.poll(()=>page.locator('#appFrame').evaluate(frame=>frame.contentDocument?.URL||'')).toContain('/layers/'+layer);
+      await expect(page.frameLocator('#appFrame').locator('body')).toBeVisible();
+    }
+  }
+});

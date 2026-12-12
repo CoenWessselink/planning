@@ -126,31 +126,27 @@ const Router = (() => {
   const showLoading = (app, message="Planningdata laden...") => {
     const frame = document.getElementById("appFrame");
     if(!frame) return;
-    // On a cached reload WebKit can commit the loading srcdoc after the
-    // requested board or work order. Keep the initial status in about:blank
-    // so only the requested module starts a navigation.
-    if((app==="mijnwerk"||app==="capaciteit-dagplanning")&&!frame.hasAttribute("src")&&!frame.hasAttribute("srcdoc")){
-      const doc=frame.contentDocument;
-      if(doc?.body&&doc.URL==="about:blank"){
-        const status=doc.createElement("p");
-        status.setAttribute("role","status");
-        status.textContent=CWSL.t(message);
-        status.style.cssText="font:14px Arial,sans-serif;color:#526d86;padding:8px";
-        doc.documentElement.lang=CWSL.get();
-        doc.body.replaceChildren(status);
-        setTitle(appToTitle[app]||CWSL.t("App"));
-        return;
-      }
-    }
-    frame.removeAttribute("src");
     const safeText=CWSL.t(message).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    frame.srcdoc = CWSL.html`<!doctype html><html lang="${CWSL.get()}"><head><meta charset="utf-8"><style>
+    const loading = CWSL.html`<!doctype html><html lang="${CWSL.get()}"><head><meta charset="utf-8"><style>
       body{font-family:Arial,sans-serif;margin:0;color:#62758b;background:#f2f5f9;font-size:14px}
       .loading{display:flex;align-items:center;gap:12px;padding:14px 0}.spinner{width:18px;height:18px;border:2px solid #d6e4ef;border-top-color:#176be8;border-radius:50%;animation:spin 1s linear infinite}
       .skeleton{height:42px;border:1px solid #d6e4ef;border-bottom:0;background:#fff}.skeleton:first-of-type{background:#eaf0f6}.skeleton:last-of-type{border-bottom:1px solid #d6e4ef}
       @keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
     </style></head><body><div class="loading" role="status"><span class="spinner"></span>${safeText}</div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></body></html>`;
 
+    // WebKit can commit a queued srcdoc after the requested module, leaving
+    // the frame on the loading page after reload. Preserve the same loading
+    // layout without scheduling another navigation for a new empty frame.
+    const empty = !frame.hasAttribute?.("src") && !frame.hasAttribute?.("srcdoc") && frame.contentDocument;
+    if (empty?.body && empty.URL === "about:blank") {
+      const status = new DOMParser().parseFromString(loading,"text/html");
+      empty.documentElement.lang = status.documentElement.lang;
+      empty.head.replaceChildren(...Array.from(status.head.childNodes));
+      empty.body.replaceChildren(...Array.from(status.body.childNodes));
+    } else {
+      frame.removeAttribute("src");
+      frame.srcdoc = loading;
+    }
     setTitle(appToTitle[app] || CWSL.t("App"));
   };
 
