@@ -158,3 +158,18 @@ test.describe('translated touch document viewer',()=>{
     });
   }
 });
+
+test.describe('tablet returning to Work',()=>{
+  test.use({viewport:{width:1024,height:768},hasTouch:true,isMobile:true});
+  test('refreshing an open ticket never leaves the loading document on screen',async({page,context,request,baseURL})=>{
+    await setupWork({page,context,request,baseURL});
+    const frame=page.frameLocator('#appFrame');
+    await page.goto('/index.html?app=mijnwerk');
+    for(let i=0;i<5;i++){
+      if(i)await page.reload();
+      await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','mijnwerk');
+      await frame.locator('[data-work-ticket]').first().tap();
+      await expect(frame.locator('.pw-summary')).toBeVisible();
+    }
+  });
+});
