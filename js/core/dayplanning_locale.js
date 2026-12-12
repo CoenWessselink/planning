@@ -3,6 +3,14 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Kies reservering":{"en":"Select reservation","de":"Reservierung wählen"},
+    "Reservering in CWS Materiaal":{"en":"Reservation in CWS Material","de":"Reservierung in CWS Material"},
+    "Bron controleren":{"en":"Check source","de":"Quelle prüfen"},
+    "Inspectierevisie":{"en":"Inspection revision","de":"Prüfversion"},
+    "Geen gekoppelde reserveringen voor dit project.":{"en":"No linked reservations for this project.","de":"Keine verknüpften Reservierungen für dieses Projekt."},
+    "Vul de naam van de benodigdheid in.":{"en":"Enter the name of the requirement.","de":"Geben Sie einen Namen für die Anforderung ein."},
+    "Geen automatische koppeling. Controleer de inspectie handmatig.":{"en":"No automatic connection. Check the inspection manually.","de":"Keine automatische Verbindung. Prüfen Sie die Inspektion manuell."},
+    "Bron gecontroleerd. Bevestig zelf de voorwaarde en de vrijgave.":{"en":"Source checked. Confirm the requirement and release separately.","de":"Quelle geprüft. Bestätigen Sie die Anforderung und die Freigabe selbst."},
     "Details":{"en":"Details","de":"Details"},
     "Blauwe balk = tijdvak binnen 24 uur · stippellijn = plandag":{"en":"Blue bar = time within a 24-hour day · dashed line = scheduled day","de":"Blauer Balken = Zeitfenster im 24-Stunden-Tag · gestrichelt = Plantag"},
     "Legenda":{"en":"Legend","de":"Legende"},
