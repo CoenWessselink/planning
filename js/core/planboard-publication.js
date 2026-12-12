@@ -21,6 +21,11 @@
     en:['Period (optional)','Start date','End date','The period labels the revision. All rows remain visible.','Share and create revision','Check the PDF. Attachments are shared unchanged.'],
     de:['Zeitraum (optional)','Von','Bis einschließlich','Der Zeitraum beschriftet die Revision. Alle Zeilen bleiben sichtbar.','Teilen und Revision erstellen','PDF prüfen. Anhänge werden unverändert geteilt.']
   };
+  const selectionLabels={
+    nl:['Te delen gegevens','Zichtbare selectie','Volledig opgeslagen bord','Datumkolom','Datum van de gekoppelde inzet','Deel alleen zichtbare regels en gekozen kolommen. Interne opmerkingen, links en verborgen waarden blijven privé. De PDF wordt automatisch gemaakt.','Kolommen kiezen','regels','kolommen','Alleen volledige datums tellen mee, zoals 14-12-2026. Zonder periode gelden alle zichtbare regels.','De ontvanger krijgt uitsluitend de opgeslagen selectie en de bijbehorende PDF.','Geen passende regels. Controleer de datumkolom, periode en filters.','Periode verwijderen om het volledige bord te kunnen kiezen.','Kies ten minste één kolom.','Berekeningen met uitgesloten brongegevens blijven leeg.','Selectie opslaan'],
+    en:['Data to share','Visible selection','Entire saved board','Date column','Linked assignment date','Share only visible rows and selected columns. Internal comments, links and hidden values stay private. The PDF is generated automatically.','Select columns','rows','columns','Use complete dates, such as 2026-12-14. With no period all visible rows are included.','The recipient gets only the saved selection and its matching PDF.','No matching rows. Check the date column, period and filters.','Clear the date range to select the entire board.','Select at least one column.','Calculations with excluded source values stay blank.','Save selection'],
+    de:['Freigabeumfang','Sichtbare Auswahl','Gesamte gespeicherte Plantafel','Datumsspalte','Datum des verknüpften Einsatzes','Nur sichtbare Zeilen und ausgewählte Spalten werden geteilt. Interne Kommentare, Links und ausgeblendete Werte bleiben privat. Die PDF wird automatisch erstellt.','Spalten auswählen','Zeilen','Spalten','Nur vollständige Daten wie 14.12.2026 zählen. Ohne Zeitraum werden alle sichtbaren Zeilen verwendet.','Der Empfänger erhält nur die gespeicherte Auswahl und die zugehörige PDF.','Keine passenden Zeilen. Datumsspalte, Zeitraum und Filter prüfen.','Zeitraum löschen, um die gesamte Plantafel auszuwählen.','Mindestens eine Spalte auswählen.','Berechnungen mit ausgeschlossenen Werten bleiben leer.','Auswahl speichern']
+  };
   const locale = () => window.CWSLocale?.get?.() || parent.CWSLocale?.get?.() || 'nl';
   const keys = 'title publish version recipients pdf noPdf confirm publishFull history add link acknowledged waiting revoked revoke close loading empty more ready copy copied expires revokePrompt newGrant saved none pdfHint expired notify retryMail mail'.split(' ');
   function getLabels() {
@@ -48,7 +53,7 @@
     box.type='checkbox';box.required=required;node.className='pb-confirm';node.append(box,text);
     return node;
   }
-  function open({board,owner,email,api,contextValid}) {
+  function open({board,owner,email,api,contextValid,visible}) {
     const l=getLabels(), lang=locale(), dialog=element('dialog'), title=element('h2',l.title), header=element('header');
     const endpoint='/api/planboard-revisions', params='?boardId='+encodeURIComponent(board.boardId);
     style();
@@ -75,15 +80,53 @@
     dialog.onclose=()=>dialog.remove();
 
     const publish=element('form'), emails=element('input'), pdf=element('select'), submit=element('button',l.publishFull);
+    submit.className='primary';
     emails.type='email';emails.multiple=true;emails.name='recipients';pdf.name='pdf';
     pdf.append(new Option(l.noPdf,''));
     const pdfHint=element('small',l.pdfHint),publishMail=choice(l.notify);
-    // The existing endpoint pins the entire document. A dated label is not an access filter.
+    const sel=selectionLabels[lang]||selectionLabels.nl;
+    const cols=board.document.columns||[],rows=board.document.rows||[];
+    const shown=visible||rows.flatMap((r,i)=>r.hidden?[]:[i]);
+    const mode=element('select'),dateCol=element('select');
+    mode.name='scope';dateCol.name='dateColumn';
+    mode.append(new Option(sel[1],'visible'),new Option(sel[2],'full-board'));
+    mode.value=cols.length?'visible':'full-board';
+    const initialMode=mode.value;
+    const restricted=()=>mode.value!=='full-board';
+    const dateField=label(sel[3],dateCol);
+    dateCol.append(new Option(sel[4],''));
+    const options=element('details'),columnList=element('div');
+    columnList.className='share-options';
+    options.append(element('summary',sel[6]),columnList);
+    const columnInputs=[];
+    let firstDate=null;
+    cols.forEach((column,i)=>{
+      if(column.hidden)return;
+      const title=column.name||window.CWSBoardFields.columnLetter(i);
+      if(!column.formula){
+        dateCol.append(new Option(title,column.id));
+        if(!firstDate&&shown.some(j=>window.CWSBoardFields.calendarDay(rows[j].cells[column.id])))firstDate=column.id;
+      }
+      const option=choice(title),box=option.querySelector('input');
+      box.name='column';box.value=String(i);box.checked=box.defaultChecked=true;
+      columnInputs.push(box);columnList.append(option);
+    });
+    function setDateColumn(){
+      const named=cols.find(c=>!c.hidden&&!c.formula&&/^(datum|dag|date|tag|start|startdatum)$/i.test(c.name.trim()));
+      dateCol.value=firstDate||named?.id||'';
+    }
+    setDateColumn();
+    const chosen=()=>columnInputs.filter(b=>b.checked).map(b=>Number(b.value));
+    const fullConfirm=choice(l.confirm,true),pdfField=label(l.pdf,pdf);
+    const selectionStatus=element('strong');selectionStatus.className='share-stats';
+    selectionStatus.setAttribute('aria-live','polite');
+    const tip=element('small',sel[5]),help=element('small',sel[9]),formulaTip=element('small',sel[14]);
+    const modeHint=element('small',sel[12]);
     const periodWords=periodLabels[lang]||periodLabels.nl;
     const period=element('fieldset'),start=element('input'),end=element('input');
     start.type=end.type='date';start.name='start';end.name='end';
     period.className='share-period';
-    period.append(element('legend',periodWords[0]),label(periodWords[1],start),label(periodWords[2],end),element('small',periodWords[3]));
+    period.append(element('legend',periodWords[0]),label(periodWords[1],start),label(periodWords[2],end),dateField,help);
     const fileHint=element('small',periodWords[5]);fileHint.hidden=true;
     pdf.onchange=()=>{fileHint.hidden=!pdf.value;};
     const details=element('details'),note=element('textarea'),count=element('small');
@@ -93,13 +136,31 @@
     function recount(){
       const n=recipients().length;
       end.min=start.value;start.required=!!end.value;end.required=!!start.value;
-      submit.textContent=n&&start.value&&end.value?periodWords[4]:l.publishFull;
+      const dated=!!(start.value||end.value);
+      if(dated)mode.value='visible';
+      mode.options[1].disabled=dated;modeHint.hidden=!dated;
+      const limited=restricted(),range=start.value&&end.value?{start:start.value,end:end.value}:null;
+      for(const field of [tip,selectionStatus,options,period])field.hidden=!limited;
+      dateField.hidden=help.hidden=!dated;
+      formulaTip.hidden=!limited||!cols.some(c=>c.formula);
+      for(const field of [fullConfirm,pdfField,pdfHint])field.hidden=limited;
+      fullConfirm.querySelector('input').disabled=pdf.disabled=limited;
+      if(limited)pdf.value='';
+      fileHint.hidden=!pdf.value;
+      const rowCount=range?shown.filter(i=>window.CWSBoardFields.inPeriod(rows[i],range,dateCol.value)).length:shown.length;
+      const colCount=chosen().length;
+      selectionStatus.textContent=!rowCount?sel[11]:!colCount?sel[13]:rowCount+' '+sel[7]+' · '+colCount+' '+sel[8];
+      submit.disabled=limited&&(!rowCount||!colCount);
+      submit.textContent=limited?(n?periodWords[4]:sel[15]):l.publishFull;
       count.textContent=words[1]+' · '+n;
       publishMail.querySelector('input').disabled=!n;
     }
-    for(const input of [emails,start,end])input.addEventListener('input',recount);recount();
+    for(const input of [emails,start,end,dateCol,mode,...columnInputs])input.addEventListener('input',recount);
+    mode.onchange=()=>{fullConfirm.querySelector('input').checked=false;recount();};
+    recount();
     publish.append(element('h3',l.publish),element('p',board.name+' · '+l.version+' '+board.version),
-      period,label(l.recipients,emails),count,details,label(l.pdf,pdf),pdfHint,fileHint,publishMail,choice(l.confirm,true),submit);
+      label(sel[0],mode),modeHint,period,selectionStatus,tip,
+      label(l.recipients,emails),count,details,options,formulaTip,pdfField,pdfHint,fileHint,publishMail,fullConfirm,submit);
     const history=element('section'), revisions=element('select'), detail=element('div');
     revisions.setAttribute('aria-label',l.history);revisions.onchange=()=>run(()=>loadDetail());
     const more=button(l.more,()=>run(()=>loadRevisions(false)));
@@ -175,7 +236,8 @@
       const deliveries=element('div'),form=element('form'),address=element('input');
       address.type='email';address.required=true;address.name='recipient';
       const add=element('button',l.add),shareMail=choice(l.notify);
-      form.append(label(l.add,address),shareMail,choice(l.newGrant,true),add);
+      const limited=['period','visible'].includes(result.revision?.presentation?.scope);
+      form.append(label(l.add,address),shareMail,choice(limited?sel[10]:l.newGrant,true),add);
       form.onsubmit=event=>{event.preventDefault();void run(async()=>{
         await submitOnce({action:'share',boardId:board.boardId,sequence,recipient:address.value.trim().toLowerCase(),sendEmail:shareMail.querySelector('input').checked});
         await loadDetail();status.textContent=l.ready;
@@ -191,8 +253,10 @@
       if(!result.deliveries.length)deliveries.append(element('p',l.none));
       detail.replaceChildren();
       const dates=result.revision?.presentation?.period;
+      if(limited)detail.append(element('p',sel[10]));
       if(dates?.start&&dates.end){
-        detail.append(element('p',dates.start+' – '+dates.end),element('small',periodWords[3]));
+        detail.append(element('p',dates.start+' – '+dates.end));
+        if(!limited)detail.append(element('small',periodWords[3]));
       }
       if(typeof result.revision?.presentation?.note==='string'&&result.revision.presentation.note){
         const message=element('p',result.revision.presentation.note);message.className='share-note share-notice';
@@ -202,12 +266,14 @@
     }
     publish.onsubmit=event=>{event.preventDefault();void run(async()=>{
       const presentation={scope:'full-board',view:board.document.view};
+      if(restricted())Object.assign(presentation,{scope:start.value?'period':'visible',rows:shown,columns:chosen(),
+        dateColumn:start.value?dateCol.value:null,lang});
       if(note.value.trim())presentation.note=note.value.trim();
       if(start.value&&end.value)presentation.period={start:start.value,end:end.value};
       const payload={action:'publish',boardId:board.boardId,version:board.version,presentation,
         originalRecipients:recipients(),pdfFileId:pdf.value||null,sendEmail:!!recipients().length&&publishMail.querySelector('input').checked};
       const response=await submitOnce(payload);
-      publish.reset();fileHint.hidden=true;details.open=false;recount();await loadRevisions(true,response.revision.sequence);
+      publish.reset();mode.value=initialMode;setDateColumn();fileHint.hidden=true;options.open=details.open=false;recount();await loadRevisions(true,response.revision.sequence);
       status.textContent=response.revision.revNo+' · '+(response.deliveries.length?l.ready:l.saved);
     });};
     void run(async()=>{await Promise.all([loadPdfs(),loadRevisions()]);});

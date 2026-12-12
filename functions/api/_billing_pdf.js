@@ -61,6 +61,13 @@ export function invoicePdf(row){
   text(330,y,copy.total,14,true);right(543,y,amount(row.total_cents),14,true);y-=34;
   text(42,y,row.kind==='credit'?copy.refunded:copy.paid(date(data.paidAt)),10);y-=20;text(42,y,`${copy.payment}: ${data.paymentId||'—'}`,9);y-=16;text(42,y,`${copy.order}: ${row.order_id}`,9);
   pages.forEach((page,i)=>{commands=page;wrap(seller.legalName||'CWS Planning',360,9).slice(0,2).forEach((line,n)=>text(42,52-n*12,line,9));right(553,52,copy.page(i+1,pages.length),9);});
+  return writeCwsPages(pages,copy.locale);
+}
+
+// Shared by the invoice and board PDF renderers. Only the page geometry and
+// language differ. No network lookups are needed to embed the original fonts.
+export function writeCwsPages(pages,locale,width=595,height=842){
+  if(!['nl-NL','de-DE','en-GB'].includes(locale))throw new Error('Unsupported PDF locale');
   const objects=[];const add=value=>{objects.push(typeof value==='string'?encode(value):value);return objects.length;};const rootId=add(''),pagesId=add('');
   const fonts={};
   for(const [kind,font]of Object.entries(invoiceFonts)){
@@ -69,9 +76,13 @@ export function invoicePdf(row){
     const descendant=add(`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${descriptor} 0 R /DW 600 /W [0 [${font.widths.join(' ')}]] /CIDToGIDMap /Identity >>`);
     const unicode=add(stream(fontCMap(font)));fonts[kind]=add(`<< /Type /Font /Subtype /Type0 /BaseFont /${name} /Encoding /Identity-H /DescendantFonts [${descendant} 0 R] /ToUnicode ${unicode} 0 R >>`);
   }
-  const ids=[];for(const page of pages){const content=add(stream(encode(page.join('\n'))));ids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${fonts.regular} 0 R /F2 ${fonts.bold} 0 R >> >> /Contents ${content} 0 R >>`));}
-  objects[rootId-1]=encode(`<< /Type /Catalog /Lang (${copy.locale}) /Pages ${pagesId} 0 R >>`);objects[pagesId-1]=encode(`<< /Type /Pages /Kids [${ids.map(id=>id+' 0 R').join(' ')}] /Count ${ids.length} >>`);
+  const ids=[];for(const page of pages){const content=add(stream(encode(page.join('\n'))));ids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 ${fonts.regular} 0 R /F2 ${fonts.bold} 0 R >> >> /Contents ${content} 0 R >>`));}
+  objects[rootId-1]=encode(`<< /Type /Catalog /Lang (${locale}) /Pages ${pagesId} 0 R >>`);objects[pagesId-1]=encode(`<< /Type /Pages /Kids [${ids.map(id=>id+' 0 R').join(' ')}] /Count ${ids.length} >>`);
   const parts=[encode('%PDF-1.7\n% CWS embedded Open Sans\n')],offsets=[0];let length=parts[0].length;
   objects.forEach((object,i)=>{offsets.push(length);const item=join([encode(`${i+1} 0 obj\n`),object,encode('\nendobj\n')]);parts.push(item);length+=item.length;});
   const xref=length;let trailer=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;offsets.slice(1).forEach(o=>{trailer+=`${String(o).padStart(10,'0')} 00000 n \n`;});trailer+=`trailer\n<< /Size ${objects.length+1} /Root ${rootId} 0 R >>\nstartxref\n${xref}\n%%EOF`;parts.push(encode(trailer));return join(parts);
 }
+
+export const pdfLayout={measure,wrap,text(value,bold){
+  return glyphHex(value,invoiceFonts[bold?'bold':'regular']);
+}};

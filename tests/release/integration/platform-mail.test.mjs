@@ -184,7 +184,7 @@ test('index-backed pages stay inside one company across interleaved rows and con
   const next=await read('companyId=steel&source=invitation&before='+first.before);
   assert.equal(next.invitation.before,null);
   assert.deepEqual(next.invitation.items.map(item=>item.status),['not_configured']);
-  assert.equal(plans.length,6);
+  assert.equal(plans.length,7);
   for(const plan of plans) {
     assert.match(plan,/SEARCH d USING INDEX cws_mail_/);
     assert.doesNotMatch(plan,/USE TEMP B-TREE FOR ORDER BY/);

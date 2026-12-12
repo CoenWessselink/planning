@@ -314,6 +314,13 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     for (const token of tokens) assert.ok(response.text.includes(token), `R06-token ontbreekt: ${token}`);
     return { status: response.status, bytes: response.bytes.length, verifiedTokens: tokens };
   });
+  const mailLogo = '/assets/website/cws-logo-mail.png';
+  check('mail-logo', mailLogo, async () => {
+    const response = await request(new URL(mailLogo, website), {headers:{Accept:'image/png'}});
+    requireStatus(response, 200); requireType(response, /^image\/png(?:;|$)/i);
+    assert.ok(response.bytes.equals(await readFile(path.join(ROOT, mailLogo))), 'Publiek maillogo wijkt af van het originele PNG-bestand.');
+    return {status:response.status,bytes:response.bytes.length,sourceBytesMatch:true};
+  });
   for (const file of WEBP_FILES) check('webp:' + file, '/assets/website/' + file, async () => {
     const response = await request(new URL('/assets/website/' + file, website), { headers: { Accept: 'image/webp' } });
     requireStatus(response, 200); requireType(response, /^image\/webp(?:;|$)/i);

@@ -5,14 +5,14 @@ import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 
 test.use({storageState:internalCompanyStorage});
 
-test('the full saved board, period label, note and byte-identical print PDF survive a subsequent edit', async({page,request,browser,baseURL},info)=>{
+test('the scoped board, date filter, note and generated archive PDF survive a subsequent edit', async({page,request,browser,baseURL},info)=>{
   const headers={Origin:new URL(baseURL).origin};
-  const boardId=randomUUID(),name='Montage · Week 51 · R01 · 14–18 december 2026 · DEMO';
+  const boardId=randomUUID(),name='Montage · Week 51 · DEMO';
   const columns=['Dag','Ploeg','Monteurs','Bus','Tijdstip','Werkzaamheden','Benodigdheden'].map((name,i)=>({
     id:'c'+i,name,width:[110,110,185,65,125,225,190][i]
   }));
   const rows=[];
-  const days=['Ma 14 dec','Di 15 dec','Wo 16 dec','Do 17 dec','Vr 18 dec'];
+  const days=['14-12-2026','15-12-2026','16-12-2026','17-12-2026','18-12-2026'];
   const tasks=[
     ['Noord','Bram, Sam','04','07.00 – 15.30','Zernike','Hoogwerker 14','Kolommen','Dakliggers'],
     ['Oost','Kim, Joost','07','07.30 – 16.00','Morskieft','Meetset 03','Vloerliggers','Randliggers'],
@@ -68,12 +68,26 @@ test('the full saved board, period label, note and byte-identical print PDF surv
   expect(await publish.locator('[name=end]').evaluate(e=>e.validity.rangeUnderflow)).toBe(true);
   await publish.locator('[name=end]').fill('2026-12-18');
   await publish.locator('[name=recipients]').fill('worker@example.test');
-  await publish.locator('summary').click();
+  await publish.locator('summary').first().click();
   await publish.locator('textarea').fill('Controleer de inzet van ploeg Noord.');
-  await publish.locator('[name=pdf]').selectOption(file.id);
-  await publish.getByRole('checkbox',{name:/volledige opgeslagen bord/}).check();
+  await expect(publish.locator('[name=pdf]')).toBeDisabled();
+  await expect(publish.locator('[name=scope]')).toHaveValue('visible');
+  await expect(publish.locator('[name=dateColumn]')).toHaveValue('c0');
+  await expect(publish).toContainText('20 regels · 7 kolommen');
+  await publish.locator('[name=end]').fill('2026-12-16');
+  await expect(publish).toContainText('12 regels · 7 kolommen');
+  await publish.locator('summary').last().click();
+  await publish.locator('[name=column][value="3"]').uncheck();
+  await expect(publish).toContainText('12 regels · 6 kolommen');
+  await publish.locator('summary').last().click();
+  await page.setViewportSize({width:1550,height:1350});
+  await manager.evaluate(el=>el.scrollTop=0);
+  await page.screenshot({path:info.outputPath('Delen-met-filter.png')});
   await publish.getByRole('button',{name:'Delen en revisie maken'}).click();
-  await expect(manager.locator('section')).toContainText('2026-12-14 – 2026-12-18');
+  await expect(manager.locator('section')).toContainText('2026-12-14 – 2026-12-16');
+  const snapshot=await request.get('/api/files?category=planning&limit=100');
+  const archived=(await snapshot.json()).files.find(x=>x.revision==='R01'&&x.name.startsWith('Planbord - R01'));
+  expect(archived).toBeTruthy();
   const href=await manager.getByRole('link',{name:'Persoonlijke link'}).getAttribute('href');
   rows[0].cells.c5='Gewijzigd na publicatie';
   await store('save',1);
@@ -81,16 +95,22 @@ test('the full saved board, period label, note and byte-identical print PDF surv
   try{
     const reader=await guest.newPage();
     await reader.goto(href);
-    await expect(reader.locator('#meta')).toContainText('2026-12-14 – 2026-12-18');
+    await expect(reader.locator('#meta')).toContainText('2026-12-14 – 2026-12-16');
     await expect(reader.locator('.revision-message')).toHaveText('Controleer de inzet van ploeg Noord.');
-    await expect(reader.locator('table tbody tr')).toHaveCount(rows.length);
+    await expect(reader.locator('table tbody tr')).toHaveCount(12);
+    await expect(reader.locator('table thead th')).toHaveCount(6);
+    await expect(reader.locator('table')).not.toContainText('17-12-2026');
+    await expect(reader.locator('table')).not.toContainText('Bus');
+    await reader.screenshot({path:info.outputPath('Ontvanger-selectie.png'),fullPage:true});
     await expect(reader.locator('table')).not.toContainText('Gewijzigd na publicatie');
     const pdfLink=await reader.getByRole('link',{name:'Originele PDF downloaden'}).getAttribute('href');
     const response=await guest.request.get(pdfLink);
     expect(response.status()).toBe(200);
     const pdf=await response.body();
-    expect(pdf.equals(bytes)).toBe(true);
-    expect(createHash('sha256').update(pdf).digest('hex')).toBe(file.sha256);
+    const original=await request.get(archived.downloadUrl);
+    expect(pdf.equals(await original.body())).toBe(true);
+    expect(pdf.equals(bytes)).toBe(false);
+    expect(createHash('sha256').update(pdf).digest('hex')).toBe(archived.sha256);
     await writeFile(info.outputPath('CWS-Planbord-week-51-R01.pdf'),pdf);
   }finally{await guest.close();}
 });

@@ -305,11 +305,16 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const week=1+Math.round(((date-first)/86400000-3+((first.getUTCDay()+6)%7))/7);
     return { year, week };
   }
+  function ownEmployees(st,user){
+    // When signed in, match the active email identity used by personal-work.
+    // A stale local selection must not add another person's assignments.
+    const email = String(user.email||'').trim().toLowerCase();
+    return resources(st,"employee").filter(r => r.active!==false &&
+      (email ? String(r.email||'').trim().toLowerCase()===email :
+        user.resourceId && String(user.resourceId)===String(r.id)));
+  }
   function ownAssignments(st = state(), user = cws()?.getCurrentUser?.() || st.user || {}){
-    const email = norm(user.email);
-    // Unknown identities never inherit the first employee's work.
-    const matches = resources(st, "employee").filter(r => (user.resourceId && String(r.id) === String(user.resourceId)) || (email && norm(r.email) === email));
-    const ids = new Set(matches.map(r => String(r.id)));
+    const ids = new Set(ownEmployees(st,user).map(r => String(r.id)));
     return assignmentsFromGantt(st).filter(a => (a.employeeIds || []).some(id => ids.has(String(id))))
       .sort((a,b) => `${a.date}|${a.startTime || ""}`.localeCompare(`${b.date}|${b.startTime || ""}`));
   }
@@ -712,6 +717,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     shiftPlanningDate,
     isoWeekStart,
     isoWeekMeta,
+    ownEmployees,
     ownAssignments,
     scenarioAllocations,
     timeMinutes,

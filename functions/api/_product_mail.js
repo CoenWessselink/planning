@@ -49,6 +49,7 @@ function paragraph(product,value){
 const planningActions={
   '/uitnodiging/':'Open invitation',
   '/beheer/':'Open your company workspace',
+  '/app/':'Open planning',
   '/planning-delen/':'View work package',
   '/revisie/':'View saved revision',
   '/betalen/status/':'Open payment and invoice',

@@ -12,6 +12,8 @@
     "Geen automatische koppeling. Controleer de inspectie handmatig.":{"en":"No automatic connection. Check the inspection manually.","de":"Keine automatische Verbindung. Prüfen Sie die Inspektion manuell."},
     "Bron gecontroleerd. Bevestig zelf de voorwaarde en de vrijgave.":{"en":"Source checked. Confirm the requirement and release separately.","de":"Quelle geprüft. Bestätigen Sie die Anforderung und die Freigabe selbst."},
     "Details":{"en":"Details","de":"Details"},
+    "Bezetting en status":{"en":"Staffing and status","de":"Besetzung und Status"},
+    "Bezetting en uren":{"en":"Staffing and hours","de":"Besetzung und Stunden"},
     "Blauwe balk = tijdvak binnen 24 uur · stippellijn = plandag":{"en":"Blue bar = time within a 24-hour day · dashed line = scheduled day","de":"Blauer Balken = Zeitfenster im 24-Stunden-Tag · gestrichelt = Plantag"},
     "Legenda":{"en":"Legend","de":"Legende"},
     "Grijs = niet-werkdag":{"en":"Grey = non-working day","de":"Grau = arbeitsfreier Tag"},

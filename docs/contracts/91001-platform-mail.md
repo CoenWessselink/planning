@@ -6,7 +6,8 @@ Apply `0034_platform_mail_indexes.sql` after the Planning mail migrations. It ad
 
 | Query | Returned streams |
 | --- | --- |
-| `?companyId=steel` | `welcome`, `invitation`, `workPackage`, `invoice`, `gantt`, `planboard` |
+| `?companyId=steel` | `welcome`, `invitation`, `workPackage`, `invoice`, `gantt`, `planboard`, `service` |
+| `?companyId=steel&source=service` | Optional Planning notices after migration `0035_service_mail.sql`. See [activation and recipient scope](../91003-service-mail-r04.md). |
 | `?companyId=steel&source=invoice` | Only invoices and credit notes, with their test or live mode |
 | `?source=inbox` | Separate operator notifications for contact, demo, support and support replies. This query cannot include a company ID. |
 

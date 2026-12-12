@@ -182,7 +182,7 @@
     if(delivery.expiresAt)showField(expires,new Date(delivery.expiresAt).toLocaleString(lang));
     const selectedPeriod=record.presentation?.period;
     if(selectedPeriod?.start && selectedPeriod.end){
-      const caption=boardMode?{nl:'Periode · volledig bord',en:'Period · full board',de:'Zeitraum · gesamte Plantafel'}:{nl:'Periode',en:'Period',de:'Zeitraum'};
+      const caption=boardMode&&record.presentation.scope!=='period'?{nl:'Periode · volledig bord',en:'Period · full board',de:'Zeitraum · gesamte Plantafel'}:{nl:'Periode',en:'Period',de:'Zeitraum'};
       showField(caption[lang],[selectedPeriod.start,selectedPeriod.end].join(' – '));
     }
     if(Array.isArray(record.snapshot?.rows)){

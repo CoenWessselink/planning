@@ -892,14 +892,16 @@
     });
     const columns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)}));
     function renderBoard(filtered,chosen){
-      if(chosen.layout==='list')return '';
       const range=printRange(chosen);
       const fields=columns.filter(column=>chosen['show_'+column.key]!==false);
-      const details=(row,compact)=>fields.flatMap(({key,label})=>{
+      const paper=window.CWS_PrintWorkflow?.paperSizes?.[chosen.paper]||[297,420];
+      const widthMm=paper[chosen.orientation==='portrait'?0:1]-24;
+      const tight=widthMm*100/Number(chosen.reportScale)<240;
+      const details=(row,compact,selection=fields)=>selection.flatMap(({key,label})=>{
         const value=row.values[key];
         if(!value||value==='—')return [];
         if(key==='project')return compact?['<strong>'+esc(value.replaceAll('\n',' · '))+'</strong>']:[];
-        if(key==='dateTime')return compact?['<span>'+esc(value.split('\n').at(-1))+'</span>']:[];
+        if(key==='dateTime')return compact?['<span>'+esc(dateLabel(row.date)+' · '+value.split('\n').at(-1))+'</span>']:[];
         return ['<span><b>'+esc(label)+':</b> '+esc(value.replaceAll('\n',' · '))+'</span>'];
       }).join(' ');
       const card=row=>'<div class="cp-calendar-task" data-print-row="'+esc(row.id)+'">'+details(row,true)+'</div>';
@@ -912,13 +914,31 @@
       const dayTasks=date=>(byDay.get(date)||[]).map(card).join('');
       const weekday=date=>new Date(date+'T00:00:00Z').toLocaleDateString(L.locale(),{weekday:'short',timeZone:'UTC'});
       const caption=`<caption>${esc(dateRange(chosen))}</caption>`;
-      if(chosen.layout==='week'){
-        const head=fields.map(field=>`<th scope="col">${esc(field.label)}</th>`).join('');
-        return dates.map(date=>{
-          const day=[weekday(date),dateLabel(date),'· W'+M().isoWeekMeta(date).week].join(' ');
-          const body=byDay.get(date).map(row=>`<tr data-print-row="${esc(row.id)}">${fields.map(field=>`<td>${esc(row.values[field.key]||'—')}</td>`).join('')}</tr>`).join('');
-          return `<table class="cp-week-print"><thead><tr><th colspan="${fields.length}" class="cp-week-day">${esc(day)}</th></tr><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+      if(['week','list'].includes(chosen.layout)){
+        if(!filtered.length)return '';
+        // Avoid ten single-word columns on a narrow sheet. Keep each chosen
+        // field and its label, grouping the secondary fields within the row.
+        const compact=fields.length>5&&tight;
+        if(!compact&&chosen.layout==='list')return '';
+        const groups=compact?[
+          ['project'],['dateTime'],['department','people','hours','release'],
+          ['resources','requirements','warnings','notes']
+        ].map(keys=>fields.filter(field=>keys.includes(field.key))).filter(list=>list.length):fields.map(field=>[field]);
+        const head=groups.map(list=>{
+          const team=['department','people','hours','release'].includes(list[0].key);
+          const label=list.length===1?list[0].label:team?t(chosen.show_hours===false?'Bezetting en status':'Bezetting en uren'):t('Details');
+          return '<th scope="col">'+esc(label)+'</th>';
         }).join('');
+        function table(items,day){
+          const body=items.map(row=>{
+            const cells=groups.map(list=>'<td>'+(list.length===1?esc(row.values[list[0].key]||'—'):details(row,false,list)||'—')+'</td>').join('');
+            return '<tr data-print-row="'+esc(row.id)+'">'+cells+'</tr>';
+          }).join('');
+          const title=day?'<tr><th colspan="'+groups.length+'" class="cp-week-day">'+esc(day)+'</th></tr>':'';
+          return '<table class="cp-week-print'+(compact?' cp-tight':'')+'"><thead>'+title+'<tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>';
+        }
+        if(chosen.layout==='list')return table(filtered,'');
+        return dates.map(date=>table(byDay.get(date),[weekday(date),dateLabel(date),'· W'+M().isoWeekMeta(date).week].join(' '))).join('');
       }
       if(chosen.layout==='timeline'){
         const weeks=new Map();
@@ -931,7 +951,8 @@
         return [...weeks].map(([start,tasks])=>{
           const days=Array.from({length:7},(_,i)=>M().addDays(start,i));
           const heading='<th scope="col">'+esc(t('Details'))+'</th>';
-          const datesHead=days.map(date=>'<th scope="col">'+esc(weekday(date))+'<br>'+esc(dateLabel(date))+'</th>').join('');
+          const axisDate=date=>tight?new Date(date+'T00:00:00Z').toLocaleDateString(L.locale(),{day:'2-digit',month:'2-digit',timeZone:'UTC'}):dateLabel(date);
+          const datesHead=days.map(date=>'<th scope="col">'+esc(weekday(date))+'<br>'+esc(axisDate(date))+'</th>').join('');
           const printBar=(row,date)=>{
             if(row.date!==date)return '<td'+(M().globalNonWorking(snapshot,date)?' class="nonwork"':'')+'></td>';
             const from=M().timeMinutes(row.item.startTime),to=M().timeMinutes(row.item.endTime);
@@ -988,7 +1009,7 @@
         }
         return values.join(' · ');},
       description:chosen=>dateRange(chosen)+' · '+t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'),renderRows:renderBoard,
-      extraCss:'.cp-week-print{margin-bottom:14px;table-layout:fixed}.cp-week-print thead{display:table-header-group}.cp-week-print th,.cp-week-print td{vertical-align:top;overflow-wrap:anywhere;text-align:left}.cp-week-print th{color:#174e83;background:white}.cp-week-print .cp-week-day{font-size:1.15em;border-left:4px solid #176be8}.cp-week-print tr{break-inside:avoid}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:3px 5px;margin:3px 0;background:#fff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}.cp-time-print tr.cp-calendar-task{break-inside:avoid}.cp-time-print .cp-task-fields span{display:inline;white-space:normal}.cp-time-print .cp-task-fields span+span:before{content:" · ";color:#405f80}.cp-time-print .cp-axis{padding:0;vertical-align:middle}.cp-axis div{border-top:1px solid #d6e4ef}.cp-axis i{display:block;background:#176be8;min-width:2px;height:9px;margin-top:-5px}.cp-axis .cp-day-mark{background:white;border:2px dashed #176be8;margin-inline:8%}.cp-time-print td{vertical-align:middle;padding:6px}.cp-time-print th{color:#174e83}.cp-calendar-print .cp-day{padding:4px}.cp-calendar-task span{line-height:1.26}'
+      extraCss:'.cp-tight td span{display:block}.cp-tight td span+span{margin-top:2px}.cp-week-print{margin-bottom:14px;table-layout:fixed}.cp-week-print thead{display:table-header-group}.cp-week-print th,.cp-week-print td{vertical-align:top;overflow-wrap:anywhere;text-align:left}.cp-week-print th{color:#174e83;background:white}.cp-week-print .cp-week-day{font-size:1.15em;border-left:4px solid #176be8}.cp-week-print tr{break-inside:avoid}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:3px 5px;margin:3px 0;background:#fff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}.cp-time-print tr.cp-calendar-task{break-inside:avoid}.cp-time-print .cp-task-fields span{display:inline;white-space:normal}.cp-time-print .cp-task-fields span+span:before{content:" · ";color:#405f80}.cp-time-print .cp-axis{padding:0;vertical-align:middle}.cp-axis div{border-top:1px solid #d6e4ef}.cp-axis i{display:block;background:#176be8;min-width:2px;height:9px;margin-top:-5px}.cp-axis .cp-day-mark{background:white;border:2px dashed #176be8;margin-inline:8%}.cp-time-print td{vertical-align:middle;padding:6px}.cp-time-print th{color:#174e83;padding-inline:3px}.cp-calendar-print .cp-day{padding:4px}.cp-calendar-task span{line-height:1.26}'
     });
   }
 

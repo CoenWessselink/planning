@@ -178,16 +178,16 @@ const UI = (() => {
 
   // Rows are captured before opening. Department/selection controls only narrow
   // the caller's current accessible dataset; they never read a newer app state.
-  const printTable = ({title,subtitle="",columns,rows,selectedIds=[],departments=[],departmentLabel="Afdeling binnen huidige selectie",departmentHelp="",paper="A3 landscape",key,defaults={},fields=[],validate,filterRow,selectColumns,renderRows,summary,description,extraCss=""}) => {
+  const printTable = ({title,subtitle="",columns,rows,selectedIds=[],departments=[],departmentLabel=CWSL.t("Afdeling binnen huidige selectie"),departmentHelp="",paper="A3 landscape",key,defaults={},fields=[],validate,filterRow,selectColumns,renderRows,summary,description,extraCss=""}) => {
     const frozenRows=structuredClone(rows || []),frozenColumns=structuredClone(columns || []),selected=new Set(selectedIds.map(String));
     const selectedCount=frozenRows.filter(row=>selected.has(String(row.id))).length;
     const api=window.CWS||window.parent?.CWS,printState=api?.getState?.(),catalog=api?.departments?.list?.(printState)||departments;
     const labels=new Map(catalog.map(dept=>typeof dept==='string'?[dept,dept]:[String(dept.id),String(dept.name||dept.label||dept.id)]));
     const activeId=value=>String(api?.departments?.displayId?api.departments.displayId(value,printState):labels.has(String(value))?value:'');
-    for(const row of frozenRows){row.departmentIds=[...new Set((row.departmentIds||[row.departmentId]).filter(Boolean).map(activeId).filter(Boolean))];if(Object.hasOwn(row.values||{},'department'))row.values.department=row.departmentIds.length?row.departmentIds.map(id=>labels.get(id)||'Zonder afdeling').join(', '):'Zonder afdeling';}
+    for(const row of frozenRows){row.departmentIds=[...new Set((row.departmentIds||[row.departmentId]).filter(Boolean).map(activeId).filter(Boolean))];if(Object.hasOwn(row.values||{},'department'))row.values.department=row.departmentIds.length?row.departmentIds.map(id=>labels.get(id)||CWSL.t('Zonder afdeling')).join(', '):CWSL.t('Zonder afdeling');}
     const deptIds=new Set(frozenRows.flatMap(row=>row.departmentIds));
     const deptOptions=[...deptIds].filter(Boolean).map(id=>({value:id,label:labels.get(id)||id})).sort((a,b)=>a.label.localeCompare(b.label,'nl'));
-    if(deptOptions.length&&frozenRows.some(row=>!row.departmentIds.length)){deptOptions.push({value:'__unassigned__',label:CWSL.t('Zonder afdeling')});labels.set('__unassigned__','Zonder afdeling');}
+    if(deptOptions.length&&frozenRows.some(row=>!row.departmentIds.length)){deptOptions.push({value:'__unassigned__',label:CWSL.t('Zonder afdeling')});labels.set('__unassigned__',CWSL.t('Zonder afdeling'));}
     const contextFields=[
       ...(selectedCount?[{key:"selection",label:CWSL.t("Rijen"),persist:false,options:[{value:"current",label:CWSL.t("Alle rijen binnen huidige filters")},{value:"selected",label:CWSL.text`Geselecteerde rijen binnen filters (${selectedCount})`}]}]:[]),
       ...(deptOptions.length?[{key:"department",label:departmentLabel,help:departmentHelp,persist:false,options:[{value:"",label:CWSL.t("Alle afdelingen binnen selectie")},...deptOptions]}]:[]),
@@ -197,8 +197,8 @@ const UI = (() => {
       validate?.(chosen);
       const visible=frozenRows.filter(row=>(chosen.selection!=="selected"||selected.has(String(row.id)))&&(!chosen.department||(chosen.department==='__unassigned__'?!row.departmentIds.length:row.departmentIds.includes(chosen.department)))&&(!filterRow||filterRow(row,chosen)));
       const shown=frozenColumns.filter(column=>(!column.departmentId||!chosen.department||String(column.departmentId)===chosen.department)&&(!selectColumns||selectColumns(column,chosen)));
-      const html=renderRows?.(visible,chosen,shown)||CWSL.html('<table><thead><tr>')+shown.map(column=>CWSL.html('<th>')+escapeHtml(column.label)+'</th>').join('')+CWSL.html('</tr></thead><tbody>')+visible.map(row=>CWSL.html('<tr data-print-row="')+escapeHtml(row.id)+'">'+shown.map(column=>CWSL.html('<td>')+escapeHtml(row.values?.[column.key]??'')+'</td>').join('')+'</tr>').join('')+(visible.length?'':CWSL.html('<tr><td colspan="')+Math.max(1,shown.length)+'">Geen gegevens binnen deze selectie.</td></tr>')+'</tbody></table>';
-      const departmentLabel=chosen.department?labels.get(chosen.department)||chosen.department:"Alle afdelingen binnen selectie";
+      const html=renderRows?.(visible,chosen,shown)||CWSL.html('<table><thead><tr>')+shown.map(column=>CWSL.html('<th>')+escapeHtml(column.label)+'</th>').join('')+CWSL.html('</tr></thead><tbody>')+visible.map(row=>CWSL.html('<tr data-print-row="')+escapeHtml(row.id)+'">'+shown.map(column=>CWSL.html('<td>')+escapeHtml(row.values?.[column.key]??'')+'</td>').join('')+'</tr>').join('')+(visible.length?'':CWSL.html('<tr><td colspan="')+Math.max(1,shown.length)+'">'+escapeHtml(CWSL.t('Geen gegevens binnen deze selectie.'))+'</td></tr>')+'</tbody></table>';
+      const departmentLabel=chosen.department?labels.get(chosen.department)||chosen.department:CWSL.t("Alle afdelingen binnen selectie");
       return {html,subtitle:[subtitle,deptOptions.length?departmentLabel:""].filter(Boolean).join(' · '),summary:summary?summary(visible,chosen):`${visible.length} regels`,description:typeof description==='function'?description(chosen,visible):description||subtitle||CWSL.t("De huidige filters en kolommen blijven behouden.")};
     }});
   };

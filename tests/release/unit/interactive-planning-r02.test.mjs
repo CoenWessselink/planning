@@ -33,6 +33,11 @@ test('identity never falls back to first employee, and includes every own record
   assert.equal(CP.ownAssignments(st,{}).length,0);
   assert.equal(CP.ownAssignments(st,{email:' A@EXAMPLE.TEST '}).length,85);
   assert.equal(CP.ownAssignments(st,{resourceId:'R2'}).length,1);
+  assert.equal(CP.ownAssignments(st,{email:'a@example.test',resourceId:'R2'}).length,85);
+  assert.equal(CP.ownAssignments(st,{email:'unknown@example.test',resourceId:'R1'}).length,0);
+  st.resources.byId.R1.active=false;
+  assert.equal(CP.ownAssignments(st,{email:'a@example.test'}).length,0);
+  assert.equal(CP.ownAssignments(st,{resourceId:'R1'}).length,0);
 });
 test('all-data aggregates exactly one scenario and preserves project filters',()=>{
   const st=fixture();st.allocations={byWeek:{'2026-W49':[{projectId:'P1',hours:2}],'2026-W50':[{projectId:'P2',hours:3}],'2026-W49@A':[{projectId:'P1',hours:5}],'2026-W50@A':[{projectId:'P2',hours:7}],'2026-W49@B':[{projectId:'P1',hours:11}]}};

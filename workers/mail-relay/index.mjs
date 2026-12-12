@@ -1,3 +1,4 @@
+import { dispatchServiceMail } from '../../functions/api/_service_mail.js';
 import { dispatchBillingMail } from '../../functions/api/_billing_email.js';
 import { dispatchPlanboardMail } from '../../functions/api/_planboard_revision_mail.js';
 import { dispatchRevisionMail } from '../../functions/api/_revision_mail.js';
@@ -135,11 +136,12 @@ export default {
       CWS_APP_URL:env.CWS_APP_URL,CWS_MAIL_PROVIDER:'cloudflare-worker',
       CWS_MAILER:{fetch:request => relayFetch(request,env)},
     };
-    const [billing, revisions, planboards] = await Promise.all([
+    const [billing, revisions, planboards, service] = await Promise.all([
       dispatchBillingMail(env.DB, transport, {mode:'live',limit:10}),
       dispatchRevisionMail(env.DB, transport),
       dispatchPlanboardMail(env.DB, transport),
+      dispatchServiceMail(env.DB, transport),
     ]);
-    return { ...billing, revisions, planboards };
+    return { ...billing, revisions, planboards, service };
   }
 };
