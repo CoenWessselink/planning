@@ -88,7 +88,7 @@ BEGIN
     AND company_id=NEW.company_id AND (email=NEW.email OR lower(created_by)=NEW.email) AND revoked_at IS NULL;
   INSERT INTO audit_log(tenant_id,actor_email,action,entity_type,entity_id,metadata_json)
     VALUES(NEW.company_id,NEW.actor,'platform_user_access','app_user',NEW.email,
-      json_object('requestId',NEW.request_id,'active',NEW.active,'reason',NEW.reason));
+      json_object('requestId',NEW.request_id,'active',NEW.active));
   INSERT INTO cws_platform_access_receipts(request_id,status,role,version)
     SELECT NEW.request_id,200,role,access_version FROM cws_memberships
     WHERE company_id=NEW.company_id AND email=NEW.email;

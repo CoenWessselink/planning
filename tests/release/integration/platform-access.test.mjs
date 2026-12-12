@@ -89,6 +89,7 @@ test('revocation survives invitations and repeated sign-in, restoration retains 
   assert.equal(log[0].outcome,'applied');
   assert.equal((await (await history(actor,'&before='+log[0].seq)).json()).history.length,1);
   assert.equal(first("SELECT count(*) n FROM audit_log WHERE action='platform_user_access'").n,2);
+  assert.ok(!first("SELECT metadata_json FROM audit_log WHERE action='platform_user_access'").metadata_json.includes(operation.reason));
   assert.throws(()=>db.sqlite.exec('DELETE FROM cws_platform_access_receipts'),/ACCESS_RECORD_IMMUTABLE/);
   assert.throws(()=>db.sqlite.exec("UPDATE cws_platform_access_requests SET reason='rewritten'"),/ACCESS_RECORD_IMMUTABLE/);
 });
@@ -162,7 +163,13 @@ test('uncertain delivery never reports success and can be reconciled with the or
   });
   for(let n=0;n<4;n++)assert.equal((await post(command)).status,503);
   assert.equal((await (await history()).json()).history[0].outcome,'unconfirmed');
-  assert.equal((await access(command)).active,false);
+  const resume={action:'resume',id:'customer',version:1,requestId:command.requestId};
+  assert.equal((await post({...resume,active:true})).status,400);
+  assert.equal((await post({...resume,id:'other'})).status,404);
+  env.CWS_PLATFORM_ADMIN_EMAILS='operator@example.test,other@example.test';
+  assert.equal((await post(resume,'other@example.test')).status,404);
+  assert.equal((await access(resume)).active,false);
+  assert.deepEqual(await access(resume),await access(command));
   assert.equal((await (await history()).json()).history[0].outcome,'applied');
   assert.ok(calls.every(call=>call.requestId===command.requestId));
   env.CWS_PLATFORM_MATERIAL_ACCESS_TOKEN=env.CWS_PLATFORM_MATERIAL_TOKEN;
