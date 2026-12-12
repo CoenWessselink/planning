@@ -2,7 +2,7 @@ import {assertSameOrigin, canWriteState, errorResponse, httpError, json, options
 import {configuredCompanyModules} from './_module_scope.js';
 import {requireCompanyContext} from './_tenancy.js';
 import {readActiveState, sha256Hex} from './_state_storage.js';
-import {assertJsonComplexity, readJsonBody} from './_validation.js';
+import {assertJsonComplexity, daySafeId, readJsonBody} from './_validation.js';
 
 const views = new Set(['timeline','vertical-week','list','calendar']);
 const operations = new Set(['create','save','undo','redo','lock','unlock']);
@@ -34,7 +34,12 @@ function validateDocument(doc) {
   }
   for(const row of doc.rows) {
     if(!plain(row.cells) || Object.keys(row.cells).some(id=>!columns.has(id))) invalid();
-    if(row.assignmentId!=null) links.add(key(row.assignmentId));
+    // Imported Gantt assignments use the original department and task identifiers.
+    // Only the board's own keys are limited to the short ASCII format.
+    if(row.assignmentId!=null) {
+      if(!daySafeId(row.assignmentId)) invalid();
+      links.add(row.assignmentId);
+    }
   }
   if(doc.merges!==undefined){
     if(!Array.isArray(doc.merges)||doc.merges.length>1000) invalid();
