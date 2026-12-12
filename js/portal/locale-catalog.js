@@ -1870,6 +1870,22 @@ window.CWSLocale?.register({
     "en": "A trial has its own start and end dates. This setting does not record payment or change issued invoices.",
     "de": "Eine Testphase hat eigene Anfangs- und Enddaten. Diese Einstellung registriert keine Zahlung und ändert keine erfassten Rechnungen."
   },
+  "Modules in het klantmenu": {
+    "en": "Modules in the customer menu",
+    "de": "Module im Kundenmenü"
+  },
+  "Gebruikers zien ingeschakelde modules volgens hun rechten. Dagplanning valt onder Capaciteit. Mijn werk vereist een apart vinkje en is verborgen tijdens support.": {
+    "en": "Users see enabled modules according to their permissions. Daily planning is part of Capacity. My work must be selected separately and is hidden during support sessions.",
+    "de": "Benutzer sehen aktivierte Module entsprechend ihren Berechtigungen. Die Tagesplanung gehört zu Kapazität. Meine Arbeit muss separat ausgewählt werden und ist während einer Supportsitzung ausgeblendet."
+  },
+  "Interne modules": {
+    "en": "Internal modules",
+    "de": "Interne Module"
+  },
+  "Deze pakketkeuzes worden opgeslagen. Ook aangevinkte interne modules blijven verborgen in het klantmenu.": {
+    "en": "These package settings are saved. Internal modules stay hidden in the customer menu even when selected.",
+    "de": "Diese Paketeinstellungen werden gespeichert. Interne Module bleiben auch bei Auswahl im Kundenmenü ausgeblendet."
+  },
   "Beschikbare modules": {
     "en": "Available modules",
     "de": "Verfügbare Module"

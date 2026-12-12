@@ -627,7 +627,7 @@
     );
   }
 
-  function extensionContext() { return {api,company,session,esc,date,status,button,field,select,heading,panel,empty,toast,bindAction,render,dialog,labels,roles,modules,navigate,newCompany,platformCompanyDialog,memberDialog,refreshSession,showInvite,packageIncludesModule}; }
+  function extensionContext() { return {api,company,session,esc,date,status,button,field,select,heading,panel,empty,toast,bindAction,render,dialog,labels,roles,modules,navigate,newCompany,platformCompanyDialog,memberDialog,refreshSession,showInvite,packageIncludesModule,companyModules}; }
   function navIcon(id) {
     const paths={overzicht:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',bedrijven:'M4 21V5h11v16 M8 9h3 M8 13h3 M8 17h3 M15 10h5v11 M3 21h18',bestanden:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6',gebruikers:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 3a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',gegevens:'M10 3H4v18h6 M8 12h13 M16 7l5 5-5 5',dataverzoeken:'M14 3H5v18h14V8z M14 3v5h5 M9 12h6 M9 16h4',betaalinstellingen:'M3 6h9 M17 6h4 M3 12h3 M11 12h10 M3 18h10 M18 18h3 M12 4h5v4h-5z M6 10h5v4H6z M13 16h5v4h-5z',abonnement:'M3 5h18v14H3z M3 10h18 M7 15h3',instellingen:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',platform:'M3 21h18 M5 21V3h14v18 M8 7h2 M14 7h2 M8 11h2 M14 11h2 M10 21v-6h4v6',betalingen:'M3 5h18v14H3z M3 10h18 M7 15h3',aanvragen:'M3 5h18v14H3z M3 5l9 7 9-7',support:'M3 14v-3a9 9 0 0 1 18 0v3 M3 12h4v7H3z M17 12h4v7h-4z M21 19c0 3-4 3-9 3'};
     return L.html`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]||paths.gebruikers}"/></svg>`;
@@ -1317,6 +1317,25 @@
     const ids = company.moduleIds || ["*"];
     return ids.includes(id) || (ids.includes("*") && (id !== "mijnwerk" || company.id === "internal"));
   }
+  function companyModules(c, editable = false) {
+    const items = editable ? modules : modules.filter(([id]) => packageIncludesModule(c, id));
+    function group(entries) {
+      if (editable) return L.html`<div class="modules-grid">${entries.map(([id, name]) =>
+        L.html`<label class="check"><input type="checkbox" name="moduleIds" value="${id}"${packageIncludesModule(c, id) ? " checked" : ""}>${esc(name)}</label>`
+      ).join("")}</div>`;
+      return L.html`<div class="module-chips">${entries.map(([, name]) => L.html`<span>${esc(name)}</span>`).join("") || L.html("<p>Er zijn geen modules beschikbaar.</p>")}</div>`;
+    }
+    if (c.id === "internal") return (editable ? L.html("<h3>Beschikbare modules</h3>") : "") + group(items);
+
+    // Keep this presentation in sync with moduleAllowed in js/core/company_context.js.
+    const released = new Set(["projecten", "gantt", "capaciteit", "instellingen", "mijnwerk"]);
+    return L.html`<h3>Modules in het klantmenu</h3>
+      <p class="muted">Gebruikers zien ingeschakelde modules volgens hun rechten. Dagplanning valt onder Capaciteit. Mijn werk vereist een apart vinkje en is verborgen tijdens support.</p>
+      ${group(items.filter(([id]) => released.has(id)))}
+      <h3>Interne modules</h3>
+      <p class="muted">Deze pakketkeuzes worden opgeslagen. Ook aangevinkte interne modules blijven verborgen in het klantmenu.</p>
+      ${group(items.filter(([id]) => !released.has(id)))}`;
+  }
   function platformCompanyDialog(c) {
     const selected = c.moduleIds || ["*"];
     dialog(
@@ -1331,9 +1350,11 @@
           ["paused", _t("Gepauzeerd")],
           ["archived", _t("Gearchiveerd")],
         ],
-      )}${field("seatLimit", _t("Gebruikerslimiet"), c.seatLimit || "", "number", 'min="1" max="100000"')}${field("planKey", _t("Pakketcode"), c.planKey || "custom", "text", "required")}${field("fileQuotaMB", _t("Documentopslag (MB)"), Math.round(c.fileQuotaBytes / 1048576), "number", 'min="0" max="10240"')}${select("trialEnabled", _t("Afzonderlijke proefperiode"), c.trial?.enabled ? "1" : "0", [["0",_t("Niet ingesteld")],["1",_t("Ingeschakeld")]])}${field("trialStart", _t("Begin proefperiode (UTC)"), c.trial?.startsAt?.slice(0,16) || "", "datetime-local")}${field("trialEnd", _t("Einde proefperiode (UTC)"), c.trial?.endsAt?.slice(0,16) || "", "datetime-local")}</div><p class="muted">Een proefperiode heeft eigen begin- en einddatums. Deze instelling registreert geen betaling en wijzigt geen vastgelegde facturen.</p><h3>Beschikbare modules</h3><div class="modules-grid">${modules.map(([id, name]) => L.html`<label class="check"><input type="checkbox" name="moduleIds" value="${id}"${packageIncludesModule(c, id) ? " checked" : ""}>${esc(name)}</label>`).join("")}</div>`,
+      )}${field("seatLimit", _t("Gebruikerslimiet"), c.seatLimit || "", "number", 'min="1" max="100000"')}${field("planKey", _t("Pakketcode"), c.planKey || "custom", "text", "required")}${field("fileQuotaMB", _t("Documentopslag (MB)"), Math.round(c.fileQuotaBytes / 1048576), "number", 'min="0" max="10240"')}${select("trialEnabled", _t("Afzonderlijke proefperiode"), c.trial?.enabled ? "1" : "0", [["0",_t("Niet ingesteld")],["1",_t("Ingeschakeld")]])}${field("trialStart", _t("Begin proefperiode (UTC)"), c.trial?.startsAt?.slice(0,16) || "", "datetime-local")}${field("trialEnd", _t("Einde proefperiode (UTC)"), c.trial?.endsAt?.slice(0,16) || "", "datetime-local")}</div><p class="muted">Een proefperiode heeft eigen begin- en einddatums. Deze instelling registreert geen betaling en wijzigt geen vastgelegde facturen.</p>${companyModules(c, true)}`,
       async (values, form) => {
-        let moduleIds = new FormData(form).getAll("moduleIds");
+        // Preserve the original package order independently of the visual groups.
+        const checked = new FormData(form).getAll("moduleIds");
+        let moduleIds = modules.map(([id]) => id).filter(id => checked.includes(id));
         const optionalWork = c.id !== "internal";
         if (selected.includes("*") && modules.every(([id]) => (optionalWork && id === "mijnwerk") || moduleIds.includes(id))) {
           moduleIds = optionalWork && moduleIds.includes("mijnwerk") ? ["*", "mijnwerk"] : ["*"];
