@@ -82,3 +82,4 @@
  .cws-board-editor .pb-grid-menu {grid-template-columns:1fr;min-width:12rem}
  .cws-board-editor button,.cws-board-editor input,.cws-board-editor select {max-width:100%}
 }
+.cws-board-editor.pb-dark{--group-bg:#203b54;--group-text:#fff}
