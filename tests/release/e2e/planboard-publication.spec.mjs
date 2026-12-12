@@ -113,3 +113,47 @@ test('recipient sees the frozen formula and permitted drawing URL without queryi
     expect(api).toEqual([['GET','/api/planboard-revisions']]);
   }finally{await guest.close();}
 });
+
+test('filtered publication shares either the exact selected cell or the visible rows only',async({page,browser,request,baseURL})=>{
+  const boardId='selected-'+Date.now();
+  const document={view:'list',columns:[{id:'a',name:'Ploeg'},{id:'b',name:'Taak'}],
+    rows:[{id:'r1',cells:{a:{text:'Noord',comment:'INTERN'},b:'Montage'}},
+      {id:'r2',cells:{a:'Zuid',b:'Lassen'}},{id:'r3',hidden:true,cells:{a:'Noord',b:'VERBORGEN'}}]};
+  const create=await request.post('/api/planboards',{headers:{Origin:baseURL},data:{
+    action:'create',boardId,version:0,requestId:boardId,name:'Weekplan',document}});
+  expect(create.ok(),await create.text()).toBe(true);
+  await page.goto('/index.html?app=planbord');
+  const app=page.frameLocator('#appFrame');
+  await app.getByRole('button',{name:'Bedrijfsplanborden'}).click();
+  const board=app.getByRole('dialog',{name:'Bedrijfsplanborden'});
+  await board.getByRole('combobox',{name:'Planbord',exact:true}).selectOption(boardId);
+  await board.getByRole('searchbox',{name:'Planbord doorzoeken'}).fill('Noord');
+  await expect(board.getByRole('gridcell')).toHaveCount(2);
+  await board.getByRole('gridcell').first().click();
+  await board.locator('[data-act=revisions]').click();
+  const manager=app.locator('dialog.pb-revisions'),form=manager.locator('form').first();
+  const guest=await browser.newContext({baseURL,extraHTTPHeaders:{'X-CWS-Local-User-Email':'worker@example.test'}});
+  try {
+    const reader=await guest.newPage();
+    for(const [scope,n] of [['selected',1],['visible',2]]){
+      await form.getByRole('checkbox',{name:/volledige opgeslagen bord/}).check();
+      await form.locator('[name=scope]').selectOption(scope);
+      await expect(form.locator('[name=pdf]')).toBeDisabled();
+      const confirmation=form.getByRole('checkbox',{name:/uitsluitend deze cellen/});
+      await expect(confirmation).not.toBeChecked();
+      await form.locator('[name=recipients]').fill('worker@example.test');
+      await confirmation.check();
+      await form.getByRole('button',{name:'Selectie publiceren'}).click();
+      await expect(manager.locator('section')).toContainText('Selectie · '+n+' cellen');
+      const href=await manager.getByRole('link',{name:'Persoonlijke link'}).getAttribute('href');
+      await reader.goto(href);
+      await expect(reader.getByRole('heading',{name:/Gedeelde selectie/})).toBeVisible();
+      await expect(reader.locator('tbody td')).toHaveCount(n);
+      await expect(reader.locator('tbody')).toContainText('Noord');
+      if(n===2)await expect(reader.locator('tbody')).toContainText('Montage');
+      const data=await guest.request.get('/api/planboard-revisions?id='+new URL(href).searchParams.get('id'));
+      expect(data.ok()).toBeTruthy();
+      expect(await data.text()).not.toMatch(n===1?/INTERN|VERBORGEN|Zuid|Lassen|Montage|Taak/:/INTERN|VERBORGEN|Zuid|Lassen/);
+    }
+  }finally{await guest.close();}
+});

@@ -48,7 +48,12 @@
     box.type='checkbox';box.required=required;node.className='pb-confirm';node.append(box,text);
     return node;
   }
-  function open({board,owner,email,api,contextValid}) {
+  const sharingLabels={
+    nl:['Wat wilt u delen?','Volledig bord','Geselecteerde cellen','Alle zichtbare cellen','cellen','Alleen de getoonde waarden en kolomnamen worden gedeeld. Opmerkingen, linkdoelen en PDF blijven privé. De periode is een vermelding.','Ik deel uitsluitend deze cellen en de bijbehorende kolomnamen.','Selectie publiceren','Deze persoon krijgt alleen toegang tot de opgeslagen selectie.','Selectie'],
+    en:['What would you like to share?','Full board','Selected cells','All visible cells','cells','Only displayed values and column names are shared. Comments, link targets and PDFs stay private. The period is a label.','I am sharing only these cells and their column names.','Publish selection','This person can access only the saved selection.','Selection'],
+    de:['Was möchten Sie teilen?','Gesamte Plantafel','Ausgewählte Zellen','Alle sichtbaren Zellen','Zellen','Nur angezeigte Werte und Spaltennamen werden geteilt. Kommentare, Linkziele und PDFs bleiben privat. Der Zeitraum dient als Beschriftung.','Ich teile nur diese Zellen und die zugehörigen Spaltennamen.','Auswahl veröffentlichen','Diese Person erhält nur Zugriff auf die gespeicherte Auswahl.','Auswahl']
+  };
+  function open({board,owner,email,api,contextValid,choices={}}) {
     const l=getLabels(), lang=locale(), dialog=element('dialog'), title=element('h2',l.title), header=element('header');
     const endpoint='/api/planboard-revisions', params='?boardId='+encodeURIComponent(board.boardId);
     style();
@@ -78,12 +83,20 @@
     emails.type='email';emails.multiple=true;emails.name='recipients';pdf.name='pdf';
     pdf.append(new Option(l.noPdf,''));
     const pdfHint=element('small',l.pdfHint),publishMail=choice(l.notify);
-    // The existing endpoint pins the entire document. A dated label is not an access filter.
+    const sc=sharingLabels[lang]||sharingLabels.nl;
+    const visibility=element('select'),confirmation=choice(l.confirm,true);
+    visibility.name='scope';
+    visibility.append(new Option(sc[1],'full-board'));
+    for(const [key,index] of [['selected',2],['visible',3]]){
+      if(choices[key]?.count)visibility.append(new Option(sc[index]+' · '+choices[key].count+' '+sc[4],key));
+    }
+    const limited=()=>visibility.value!=='full-board';
     const periodWords=periodLabels[lang]||periodLabels.nl;
     const period=element('fieldset'),start=element('input'),end=element('input');
     start.type=end.type='date';start.name='start';end.name='end';
     period.className='share-period';
-    period.append(element('legend',periodWords[0]),label(periodWords[1],start),label(periodWords[2],end),element('small',periodWords[3]));
+    const hint=element('small',periodWords[3]);
+    period.append(element('legend',periodWords[0]),label(periodWords[1],start),label(periodWords[2],end),hint);
     const fileHint=element('small',periodWords[5]);fileHint.hidden=true;
     pdf.onchange=()=>{fileHint.hidden=!pdf.value;};
     const details=element('details'),note=element('textarea'),count=element('small');
@@ -93,13 +106,23 @@
     function recount(){
       const n=recipients().length;
       end.min=start.value;start.required=!!end.value;end.required=!!start.value;
-      submit.textContent=n&&start.value&&end.value?periodWords[4]:l.publishFull;
+      submit.textContent=limited()?sc[7]:n&&start.value&&end.value?periodWords[4]:l.publishFull;
       count.textContent=words[1]+' · '+n;
       publishMail.querySelector('input').disabled=!n;
     }
     for(const input of [emails,start,end])input.addEventListener('input',recount);recount();
+    const pdfField=label(l.pdf,pdf);
+    function changeScope(){
+      const restricted=limited();
+      pdf.value='';pdf.disabled=restricted;pdfField.hidden=pdfHint.hidden=restricted;fileHint.hidden=true;
+      confirmation.firstChild.checked=false;
+      confirmation.lastChild.textContent=restricted?sc[6]:l.confirm;
+      hint.textContent=restricted?sc[5]:periodWords[3];
+      recount();
+    }
+    visibility.onchange=changeScope;
     publish.append(element('h3',l.publish),element('p',board.name+' · '+l.version+' '+board.version),
-      period,label(l.recipients,emails),count,details,label(l.pdf,pdf),pdfHint,fileHint,publishMail,choice(l.confirm,true),submit);
+      label(sc[0],visibility),period,label(l.recipients,emails),count,details,pdfField,pdfHint,fileHint,publishMail,confirmation,submit);
     const history=element('section'), revisions=element('select'), detail=element('div');
     revisions.setAttribute('aria-label',l.history);revisions.onchange=()=>run(()=>loadDetail());
     const more=button(l.more,()=>run(()=>loadRevisions(false)));
@@ -175,7 +198,8 @@
       const deliveries=element('div'),form=element('form'),address=element('input');
       address.type='email';address.required=true;address.name='recipient';
       const add=element('button',l.add),shareMail=choice(l.notify);
-      form.append(label(l.add,address),shareMail,choice(l.newGrant,true),add);
+      const selected=result.revision?.presentation?.scope==='cells-v1';
+      form.append(label(l.add,address),shareMail,choice(selected?sc[8]:l.newGrant,true),add);
       form.onsubmit=event=>{event.preventDefault();void run(async()=>{
         await submitOnce({action:'share',boardId:board.boardId,sequence,recipient:address.value.trim().toLowerCase(),sendEmail:shareMail.querySelector('input').checked});
         await loadDetail();status.textContent=l.ready;
@@ -190,9 +214,10 @@
       result.deliveries.forEach(row=>showDelivery(deliveries,row));
       if(!result.deliveries.length)deliveries.append(element('p',l.none));
       detail.replaceChildren();
+      if(selected)detail.append(element('p',sc[9]+' · '+result.revision.presentation.count+' '+sc[4]));
       const dates=result.revision?.presentation?.period;
       if(dates?.start&&dates.end){
-        detail.append(element('p',dates.start+' – '+dates.end),element('small',periodWords[3]));
+        detail.append(element('p',dates.start+' – '+dates.end),element('small',selected?sc[5]:periodWords[3]));
       }
       if(typeof result.revision?.presentation?.note==='string'&&result.revision.presentation.note){
         const message=element('p',result.revision.presentation.note);message.className='share-note share-notice';
@@ -201,13 +226,18 @@
       detail.append(deliveries,next,form);
     }
     publish.onsubmit=event=>{event.preventDefault();void run(async()=>{
-      const presentation={scope:'full-board',view:board.document.view};
+      const presentation={scope:limited()?'cells-v1':'full-board',view:board.document.view};
       if(note.value.trim())presentation.note=note.value.trim();
       if(start.value&&end.value)presentation.period={start:start.value,end:end.value};
       const payload={action:'publish',boardId:board.boardId,version:board.version,presentation,
         originalRecipients:recipients(),pdfFileId:pdf.value||null,sendEmail:!!recipients().length&&publishMail.querySelector('input').checked};
+      if(limited()){
+        payload.action='publish-selection';
+        payload.selection=choices[visibility.value].rows;
+        payload.pdfFileId=null;
+      }
       const response=await submitOnce(payload);
-      publish.reset();fileHint.hidden=true;details.open=false;recount();await loadRevisions(true,response.revision.sequence);
+      publish.reset();details.open=false;changeScope();await loadRevisions(true,response.revision.sequence);
       status.textContent=response.revision.revNo+' · '+(response.deliveries.length?l.ready:l.saved);
     });};
     void run(async()=>{await Promise.all([loadPdfs(),loadRevisions()]);});

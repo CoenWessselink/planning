@@ -632,7 +632,21 @@
       if(id==='hyperlink')return editHyperlink();
       if(id==='theme'){dialog.classList.toggle('pb-dark');tools();return;}
       if(id==='revisions' && editable && !dirty && !conflicted) {
-        window.CWSBoardPublication.open({board,owner:dialog,email:identity.email,
+        // Use rendered anchors only. Hidden rows, folded groups, filters and
+        // merged-away cells must never widen a sparse keyboard/mouse selection.
+        function collect(selector){
+          const rows=new Map();
+          let count=0;
+          for(const cell of pane.querySelectorAll('tbody tr:not([hidden]) td[data-r][data-c]'+selector)){
+            const r=Number(cell.dataset.r),c=Number(cell.dataset.c);
+            if(doc().columns[c].hidden)continue;
+            if(!rows.has(r))rows.set(r,[]);
+            rows.get(r).push(c);count++;
+          }
+          return {rows:[...rows].map(([r,cols])=>r+':'+cols.join(',')),count};
+        }
+        const choices={visible:collect(''),selected:collect('[aria-selected="true"]')};
+        window.CWSBoardPublication.open({board,choices,owner:dialog,email:identity.email,
           api:(path,body)=>request('',body,path),contextValid});
         return;
       }

@@ -129,5 +129,5 @@
       catch (error) { return error.message; }
     };
   }
-  window.CWSBoardFields = Object.freeze({columnLetter, formula, formulaText, reader, safeLink, text});
+  (typeof window === 'undefined' ? globalThis : window).CWSBoardFields = Object.freeze({columnLetter, formula, formulaText, reader, safeLink, text});
 })();
