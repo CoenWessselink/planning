@@ -24,15 +24,13 @@ const streams = {
     table:'cws_planning_shares', scope:"company_id=? AND delivery_status <> 'not_requested'",
     fields:'delivery_status AS status'
   },
+  service: {table:'cws_service_mail', fields:`kind,status,attempts,attempted_at AS attemptedAt,error_code AS errorCode,
+    CASE WHEN status IN('pending','failed','not_configured') THEN due_at END AS nextAttemptAt`},
   invoice: {
     table:'cws_billing_invoice_mail',
     fields:`status, mode, attempts, attempted_at AS attemptedAt, last_error_code AS errorCode,
       CASE WHEN mode='live' AND status IN ('pending','failed','not_configured')
         THEN next_attempt_at END AS nextAttemptAt`
-  },
-  account: {
-    table:'cws_account_mail',
-    fields:'status, event AS kind, attempts, attempted_at AS attemptedAt, next_attempt_at AS nextAttemptAt, last_error_code AS errorCode'
   },
   gantt: {table:'cws_revision_dispatch', scope:'company_id=? AND notify=1', fields:revisionFields(revisionAvailable)},
   planboard: {table:'cws_planboard_deliveries', scope:'company_id=? AND notify=1', fields:revisionFields(planboardAvailable)}
@@ -74,7 +72,7 @@ function view(row, source) {
     providerReportedDelivery:status==='delivered',
     acknowledgedAt:timestamp(row.acknowledgedAt),
     ...(source==='invoice' ? {mode:row.mode} : {}),
-    ...(source==='inbox'||source==='account' ? {kind:row.kind} : {})
+    ...(source==='inbox'||source==='service' ? {kind:row.kind} : {})
   };
 }
 

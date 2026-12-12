@@ -30,6 +30,8 @@ test('planner publishes a full filtered board and the named guest reads and ackn
   await act('revisions').click();
   const manager=f.locator('dialog.pb-revisions'),publish=manager.locator('form').first();
   await publish.getByRole('textbox',{name:/Ontvangers/}).fill('recipient@example.test');
+  await expect(publish.locator('[name=scope]')).toHaveValue('visible');
+  await publish.locator('[name=scope]').selectOption('full-board');
   await publish.locator('[name=pdf]').selectOption(pdf.id);
   await expect(publish.getByRole('checkbox',{name:/e-mail versturen/})).not.toBeChecked();
   expect(await publish.evaluate(form=>form.checkValidity())).toBe(false);
@@ -135,19 +137,19 @@ test('filtered publication shares either the exact selected cell or the visible 
   const guest=await browser.newContext({baseURL,extraHTTPHeaders:{'X-CWS-Local-User-Email':'worker@example.test'}});
   try {
     const reader=await guest.newPage();
-    for(const [scope,n] of [['selected',1],['visible',2]]){
+    for(const [scope,n] of [['cells-v1',1],['visible',2]]){
+      await form.locator('[name=scope]').selectOption('full-board');
       await form.getByRole('checkbox',{name:/volledige opgeslagen bord/}).check();
       await form.locator('[name=scope]').selectOption(scope);
       await expect(form.locator('[name=pdf]')).toBeDisabled();
-      const confirmation=form.getByRole('checkbox',{name:/uitsluitend deze cellen/});
+      const confirmation=form.locator('input[required][type=checkbox]');
       await expect(confirmation).not.toBeChecked();
       await form.locator('[name=recipients]').fill('worker@example.test');
-      await confirmation.check();
-      await form.getByRole('button',{name:'Selectie publiceren'}).click();
-      await expect(manager.locator('section')).toContainText('Selectie · '+n+' cellen');
+      await form.getByRole('button',{name:'Delen en revisie maken'}).click();
+      await expect(manager.getByRole('status')).toContainText('R0'+n);
       const href=await manager.getByRole('link',{name:'Persoonlijke link'}).getAttribute('href');
       await reader.goto(href);
-      await expect(reader.getByRole('heading',{name:/Gedeelde selectie/})).toBeVisible();
+      if(n===1)await expect(reader.getByRole('heading',{name:/Gedeelde selectie/})).toBeVisible();
       await expect(reader.locator('tbody td')).toHaveCount(n);
       await expect(reader.locator('tbody')).toContainText('Noord');
       if(n===2)await expect(reader.locator('tbody')).toContainText('Montage');

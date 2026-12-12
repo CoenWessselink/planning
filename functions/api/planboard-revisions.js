@@ -1,10 +1,11 @@
+import {publicPresentation,restricted,savedSelection,selectBoardV1} from './_board_selection.js';
+import {selectionArchive,selectionPdf} from './_board_selection_pdf.js';
 import { available, currentActor, enabledRecipient } from './_planboard_revision_mail.js';
 import { assertSameOrigin, canWriteState, errorResponse, httpError, json, optionsResponse } from './_shared.js';
 import { identityContext } from './_tenancy.js';
 import { assertJsonComplexity, byteLength, normalizeEmail, readJsonBody } from './_validation.js';
 import { sha256Hex } from './_state_storage.js';
 import { storedFileResponse } from './files.js';
-import { freezeSelection } from './_planboard_selection.js';
 import { planboardScope } from './planboards.js';
 
 const linkLifetime = 7 * 86400000;
@@ -52,32 +53,15 @@ async function reader(context) {
 async function publish(scope, body) {
   const {db, tenantId, identity} = scope;
   const boardId = key(body.boardId), version = positive(body.version), requestId = key(body.requestId);
-  let presentation = body.presentation ?? {};
+  const presentation = body.presentation ?? {};
   if (!presentation || typeof presentation !== 'object' || Array.isArray(presentation)) throw invalid();
-  const limited=body.action==='publish-selection';
-  let snapshot=null;
-  if(limited){
-    if(body.pdfFileId!=null||presentation.scope!=='cells-v1')throw invalid();
-    const saved=await db.prepare('SELECT document_json FROM cws_planboard_versions WHERE company_id=? AND board_id=? AND version=?')
-      .bind(tenantId,boardId,version).first();
-    if(!saved)throw missing();
-    const document=JSON.parse(saved.document_json);
-    const frozen=freezeSelection(document,body.selection);
-    snapshot=frozen.snapshot;
-    const {period,note}=presentation;
-    presentation={scope:'cells-v1',view:document.view,count:frozen.count};
-    if(note!=null){
-      if(typeof note!=='string'||note.length>2000)throw invalid();
-      presentation.note=note;
-    }
-    if(period!=null){
-      const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
-      if(!date(period.start)||!date(period.end)||period.start>period.end)throw invalid();
-      presentation.period={start:period.start,end:period.end};
-    }
-  }else if(body.selection!==undefined||presentation.selection!==undefined||
-    (presentation.scope!==undefined&&presentation.scope!=='full-board'))throw invalid();
-  assertJsonComplexity(presentation,{maxDepth:16,maxNodes:12000,maxStringLength:4096,maxArrayLength:4000});
+  const limited=restricted(presentation);
+  if(body.action==='publish-selection'&&!limited||body.selection!==undefined||
+     presentation.mask!==undefined&&presentation.scope!=='cells-v1')throw invalid();
+  if(!limited && (presentation.scope&&presentation.scope!=='full-board'||typeof presentation.period==='object'||
+      presentation.rows!==undefined||presentation.columns!==undefined))throw invalid();
+  if(limited&&(body.pdfFileId!=null||presentation.note!=null&&(typeof presentation.note!=='string'||presentation.note.length>2000)))throw invalid();
+  assertJsonComplexity(presentation,{maxDepth:16,maxNodes:12000,maxStringLength:4096,maxArrayLength:5000});
   const settings = JSON.stringify(presentation);
   if (byteLength(settings)>65536) throw invalid();
   const original = body.originalRecipients ?? [];
@@ -87,18 +71,39 @@ async function publish(scope, body) {
   const initialLinks = JSON.stringify(emails.map(email => ({id:(limited?'s~':'')+crypto.randomUUID(),email})));
   const pdfId = body.pdfFileId == null ? null : key(body.pdfFileId);
   // Keep replay compatibility for saved publications created before optional email.
-  const hash = await sha256Hex(JSON.stringify([boardId,version,settings,recipients,pdfId,...(body.sendEmail ? [true] : []),...(limited?[body.selection]:[])]));
+  const hash = await sha256Hex(JSON.stringify([boardId,version,settings,recipients,pdfId,...(body.sendEmail ? [true] : [])]));
   const now = Date.now(), createdAt = new Date(now).toISOString(), expiresAt = new Date(now+linkLifetime).toISOString();
 
+  let archive=null, stored=settings;
+  if(limited){
+    const source=await db.prepare(`SELECT name,document_json,(SELECT COALESCE(MAX(sequence),0)+1 FROM cws_planboard_revisions
+      WHERE company_id=v.company_id AND board_id=v.board_id) AS sequence
+      FROM cws_planboard_versions v WHERE company_id=? AND board_id=? AND version=?`)
+      .bind(tenantId,boardId,version).first();
+    if(!source)throw missing();
+    const doc=selectBoardV1(JSON.parse(source.document_json),presentation);
+    const lang=['nl','de','en'].includes(presentation.lang)?presentation.lang:'nl';
+    const projection={...publicPresentation(presentation),view:doc.view,lang,format:1,
+      rows:presentation.rows,columns:presentation.columns,dateColumn:presentation.dateColumn||null,
+      ...(presentation.scope==='cells-v1'?{mask:presentation.mask}:{}),
+      digest:await sha256Hex(JSON.stringify(doc))};
+    stored=JSON.stringify(projection);
+    const sequence=source.sequence;
+    const bytes=selectionPdf(doc,{name:source.name,sequence,version,createdAt,period:projection.period,lang});
+    archive=await selectionArchive(db,bytes,{tenantId,actor:identity.email,boardId,version,sequence,requestId,recipients,createdAt});
+  }
+  const prep=archive?.statements||[];
   const results = await db.batch([
+    ...prep,
     db.prepare(`${currentActor} INSERT INTO cws_planboard_revisions
-      (company_id,board_id,sequence,board_version,request_id,request_hash,presentation_json,original_recipients_json,pdf_file_id,created_by,created_at,selected_document_json)
+      (company_id,board_id,sequence,board_version,request_id,request_hash,presentation_json,original_recipients_json,pdf_file_id,created_by,created_at)
       SELECT v.company_id,v.board_id,(SELECT COALESCE(MAX(r.sequence),0)+1 FROM cws_planboard_revisions r
-        WHERE r.company_id=v.company_id AND r.board_id=v.board_id),v.version,?,?,?,?,?,?,?,?
+        WHERE r.company_id=v.company_id AND r.board_id=v.board_id),v.version,?,?,?,?,?,?,?
       FROM cws_planboard_versions v JOIN actor ON actor.id=v.company_id WHERE v.board_id=? AND v.version=?
       AND NOT EXISTS (SELECT 1 FROM json_each(?) j WHERE NOT (${enabledRecipient('v.company_id','j.value')}))
+      AND (? IS NULL OR EXISTS (SELECT 1 FROM cws_files WHERE id=? AND company_id=v.company_id))
       ON CONFLICT(company_id,created_by,request_id) DO NOTHING`)
-      .bind(tenantId,identity.email,requestId,hash,settings,recipients,pdfId,identity.email,createdAt,snapshot,boardId,version,recipients),
+      .bind(tenantId,identity.email,requestId,hash,stored,recipients,archive?.id||pdfId,identity.email,createdAt,boardId,version,recipients,archive?.id||null,archive?.id||null),
     db.prepare(`INSERT INTO cws_planboard_deliveries
       (id,company_id,board_id,sequence,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at)
       SELECT json_extract(j.value,'$.id'),r.company_id,r.board_id,r.sequence,r.created_by,json_extract(j.value,'$.email'),r.created_at,?,?,?,?
@@ -113,7 +118,7 @@ async function publish(scope, body) {
   const links = await db.prepare(`SELECT * FROM cws_planboard_deliveries WHERE company_id=? AND board_id=?
     AND sequence=? AND request_id IS NULL ORDER BY recipient`).bind(tenantId,boardId,row.sequence).all();
   return json({ok:true,revision:revisionView(row),deliveries:links.results.map(deliveryView),
-    replayed:!results[0].meta.changes},results[0].meta.changes?201:200);
+    replayed:!results[prep.length].meta.changes},results[prep.length].meta.changes?201:200);
 }
 
 async function share(scope, body) {
@@ -122,7 +127,8 @@ async function share(scope, body) {
   const email = recipient(body.recipient), now = Date.now();
   const result = await db.prepare(`${currentActor}, target(email) AS (VALUES(?))
     INSERT INTO cws_planboard_deliveries (id,company_id,board_id,sequence,request_id,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at)
-    SELECT (CASE WHEN r.selected_document_json IS NOT NULL THEN 's~' ELSE '' END)||?,r.company_id,r.board_id,r.sequence,?,?,target.email,?,?,?,?,? FROM cws_planboard_revisions r
+    SELECT (CASE WHEN json_extract(r.presentation_json,'$.scope') IN ('cells-v1','visible','period') THEN 's~' ELSE '' END)||?,
+      r.company_id,r.board_id,r.sequence,?,?,target.email,?,?,?,?,? FROM cws_planboard_revisions r
     JOIN actor ON actor.id=r.company_id CROSS JOIN target WHERE r.board_id=? AND r.sequence=?
       AND ${enabledRecipient('r.company_id','target.email')}
     ON CONFLICT(company_id,actor,request_id) DO NOTHING`)
@@ -140,13 +146,10 @@ export async function onRequestGet(context) {
     const query = new URL(context.request.url).searchParams;
     if (query.has('id')) {
       const {db,identity} = await reader(context);
-      const row = await db.prepare(`SELECT r.board_id,r.board_version,r.sequence,r.pdf_file_id,r.created_at,r.created_by,
-        r.company_id,r.presentation_json,v.name,COALESCE(r.selected_document_json,v.document_json) AS document_json,
-        d.acknowledged_at,d.expires_at
+      const row = await db.prepare(`SELECT r.*,v.name,v.document_json,d.acknowledged_at,d.expires_at
         FROM cws_planboard_deliveries d JOIN cws_planboard_revisions r USING(company_id,board_id,sequence)
         JOIN cws_planboard_versions v ON v.company_id=r.company_id AND v.board_id=r.board_id AND v.version=r.board_version
-        WHERE d.id=? AND d.recipient=? AND ${available}
-        AND (r.selected_document_json IS NOT NULL)=(substr(d.id,1,2)='s~')`).bind(deliveryKey(query.get('id')),identity.email).first();
+        WHERE d.id=? AND d.recipient=? AND ${available}`).bind(deliveryKey(query.get('id')),identity.email).first();
       if (!row) throw missing();
       if (query.get('format')==='pdf') {
         if (!row.pdf_file_id) throw missing();
@@ -155,8 +158,10 @@ export async function onRequestGet(context) {
         if (!file) throw missing();
         return await storedFileResponse(context,db,file,{verifyObject:true});
       }
-      return json({ok:true,revision:{...revisionView(row),name:row.name,document:JSON.parse(row.document_json),
-        presentation:JSON.parse(row.presentation_json)},acknowledgedAt:row.acknowledged_at,expiresAt:row.expires_at});
+      const settings=JSON.parse(row.presentation_json);
+      const document=await savedSelection(JSON.parse(row.document_json),settings);
+      return json({ok:true,revision:{...revisionView(row),name:row.name,document,
+        presentation:publicPresentation(settings)},acknowledgedAt:row.acknowledged_at,expiresAt:row.expires_at});
     }
     const before = query.has('before') ? positive(Number(query.get('before'))) : Number.MAX_SAFE_INTEGER;
     if (query.get('mine')==='1') {
@@ -227,6 +232,7 @@ export async function onRequestPost(context) {
     }
     throw invalid();
   } catch (error) {
+    if(String(error?.message).includes('CWS_FILE_QUOTA'))return errorResponse(httpError('Er is onvoldoende bestandsruimte voor de revisie-PDF.',409,'FILE_QUOTA_REACHED'));
     if (String(error?.message).includes('REVISION_PDF_INVALID')) {
       return errorResponse(httpError('Kies een eigen planbord-PDF van dit bedrijf.',409,'REVISION_PDF_INVALID'));
     }

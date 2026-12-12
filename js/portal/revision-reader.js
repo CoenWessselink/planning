@@ -116,7 +116,7 @@
     const section=get('schedule'), board=record.document;
     if(!Array.isArray(board?.rows)||!Array.isArray(board?.columns))throw new Error();
     section.querySelector('h2').textContent=record.presentation?.scope==='cells-v1'
-      ? {nl:'Gedeelde selectie',en:'Shared selection',de:'Geteilte Auswahl'}[lang]+' · '+record.presentation.count
+      ? {nl:'Gedeelde selectie',en:'Shared selection',de:'Geteilte Auswahl'}[lang]
       : boardCopy[2];
     section.querySelector('ul').remove();
     const host=document.createElement('div'),table=document.createElement('table');
@@ -184,7 +184,7 @@
     if(delivery.expiresAt)showField(expires,new Date(delivery.expiresAt).toLocaleString(lang));
     const selectedPeriod=record.presentation?.period;
     if(selectedPeriod?.start && selectedPeriod.end){
-      const caption=boardMode&&record.presentation?.scope!=='cells-v1'?{nl:'Periode · volledig bord',en:'Period · full board',de:'Zeitraum · gesamte Plantafel'}:{nl:'Periode',en:'Period',de:'Zeitraum'};
+      const caption=boardMode&&record.presentation.scope!=='period'?{nl:'Periode · volledig bord',en:'Period · full board',de:'Zeitraum · gesamte Plantafel'}:{nl:'Periode',en:'Period',de:'Zeitraum'};
       showField(caption[lang],[selectedPeriod.start,selectedPeriod.end].join(' – '));
     }
     if(Array.isArray(record.snapshot?.rows)){

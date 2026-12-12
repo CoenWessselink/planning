@@ -4,6 +4,8 @@
   "use strict";
   window.CWSLocale?.register({
     "Details":{"en":"Details","de":"Details"},
+    "Bezetting en status":{"en":"Staffing and status","de":"Besetzung und Status"},
+    "Bezetting en uren":{"en":"Staffing and hours","de":"Besetzung und Stunden"},
     "Blauwe balk = tijdvak binnen 24 uur · stippellijn = plandag":{"en":"Blue bar = time within a 24-hour day · dashed line = scheduled day","de":"Blauer Balken = Zeitfenster im 24-Stunden-Tag · gestrichelt = Plantag"},
     "Legenda":{"en":"Legend","de":"Legende"},
     "Grijs = niet-werkdag":{"en":"Grey = non-working day","de":"Grau = arbeitsfreier Tag"},

@@ -131,19 +131,6 @@ export async function sendWelcomeEmail(env, { recipient, company, url }) {
   });
 }
 
-// Delivery id and recipient are read only from a successfully claimed account event.
-export async function sendAccountEmail(env, {id,recipient,subject,text}) {
-  const config=configuration(env);
-  if (!config) return {status:'not_configured',id:null};
-  if (!/^[a-f0-9]{32}$/.test(id) || !EMAIL_PATTERN.test(recipient) || recipient.length>254) return failed();
-  return deliverMessage(config,recipient,'cws-account-'+id,{
-    from:config.provider==='cloudflare-worker' ? undefined : config.provider==='cloudflare'
-      ? (config.from.name ? {address:config.from.address,name:config.from.name} : config.from.address)
-      : config.from.raw,
-    to:[recipient],subject:subjectLine(subject),text,html:plainPlanningMail(subject,text),reply_to:'info@cws-planning.nl'
-  },{preserveUncertainty:true,reportDelivered:true});
-}
-
 // Internal notifications reuse the product sender/transport. The caller reads
 // their recipient from a server-created delivery record, never from form input.
 export async function sendInboxEmail(env, { recipient, notificationId, subject, text }) {
@@ -276,4 +263,13 @@ export async function sendRevisionEmail(env, dispatch, url) {
       `This link expires on ${dispatch.expires_at}.`, `View saved revision: ${url}`,
     ]),
   },{preserveUncertainty:true,reportDelivered:true});
+}
+
+// Service notices use the private scheduler only. Keep the provider's
+// distinction between a definite rejection and uncertain acceptance.
+export async function sendServiceEmail(env,{id,recipient,subject,text}) {
+  const config=configuration(env);
+  if(config?.provider!=='cloudflare-worker')return {status:'not_configured',id:null};
+  if(!EMAIL_PATTERN.test(recipient)||recipient.length>254||!Number.isSafeInteger(id)||id<1)return failed();
+  return deliverMessage(config,recipient,'cws-service-'+id,{subject,text},{preserveUncertainty:true});
 }

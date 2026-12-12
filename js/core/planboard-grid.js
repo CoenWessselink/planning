@@ -632,21 +632,19 @@
       if(id==='hyperlink')return editHyperlink();
       if(id==='theme'){dialog.classList.toggle('pb-dark');tools();return;}
       if(id==='revisions' && editable && !dirty && !conflicted) {
-        // Use rendered anchors only. Hidden rows, folded groups, filters and
-        // merged-away cells must never widen a sparse keyboard/mouse selection.
-        function collect(selector){
-          const rows=new Map();
-          let count=0;
-          for(const cell of pane.querySelectorAll('tbody tr:not([hidden]) td[data-r][data-c]'+selector)){
-            const r=Number(cell.dataset.r),c=Number(cell.dataset.c);
-            if(doc().columns[c].hidden)continue;
-            if(!rows.has(r))rows.set(r,[]);
-            rows.get(r).push(c);count++;
-          }
-          return {rows:[...rows].map(([r,cols])=>r+':'+cols.join(',')),count};
+        // Use rendered anchors, excluding folded groups, filters and merged-away cells.
+        const byRow=new Map(),columns=new Set();
+        let count=0;
+        for(const cell of pane.querySelectorAll('tbody tr:not([hidden]) td[data-r][data-c][aria-selected="true"]')){
+          const r=Number(cell.dataset.r),c=Number(cell.dataset.c),col=doc().columns[c];
+          if(col.hidden||doc().rows[r].cells[col.id]?.hidden)continue;
+          if(!byRow.has(r))byRow.set(r,[]);
+          byRow.get(r).push(c);columns.add(c);count++;
         }
-        const choices={visible:collect(''),selected:collect('[aria-selected="true"]')};
-        window.CWSBoardPublication.open({board,choices,owner:dialog,email:identity.email,
+        const subset={rows:[...byRow.keys()],columns:[...columns].sort((a,b)=>a-b),
+          mask:[...byRow.values()].map(list=>list.join(',')),count};
+        window.CWSBoardPublication.open({board,picked:subset,owner:dialog,email:identity.email,
+          visible:doc().rows.flatMap((row,i)=>visibleRow(i)?[i]:[]),
           api:(path,body)=>request('',body,path),contextValid});
         return;
       }

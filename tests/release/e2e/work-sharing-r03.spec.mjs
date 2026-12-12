@@ -97,7 +97,7 @@ test('full-board notice and optional recipient note stay separate from access sc
   const form=page.locator('dialog form').first();
   await form.locator('[name=recipients]').fill('user@example.test,USER@example.test');
   await expect(form).toContainText('Ontvangers · 1');
-  await form.locator('summary').click();
+  await form.locator('summary').filter({hasText:'Toelichting voor ontvangers'}).click();
   await form.locator('textarea').fill('Controleer de ochtendploeg.');
   expect(await form.evaluate(f=>f.checkValidity())).toBe(false);
   await form.locator('input[required]').check();

@@ -31,11 +31,11 @@ Dezelfde private Worker draait elke vijf minuten een cron. Deze leest maximaal t
 
 Mailproblemen veranderen geen geverifieerde betaaldstatus, abonnement of toegangsrechten. De betaal- en platformbeheerpagina tonen de verzendstatus en uitsluitend bij een veilige bekende fout de knop voor een nieuwe poging. Beide API-routes controleren beheerrechten, origin en het juiste bedrijf. Mailaanvragen kunnen de opgeslagen ontvanger niet overschrijven.
 
-## Automatische accountberichten
+## Automatische serviceberichten
 
-Pas migratie `0036_account_mail.sql` toe na 0034, vóór de nieuwe Worker en de nieuwe beheeromgeving. De registratie bevestigt de einddatum van een nieuwe proefperiode in het welkomstbericht. Drie dagen voor afloop kan één herinnering volgen. De cron controleert eerst de einddatum, de beheerder en eventuele betaling. Ook wijzigingen van bedrijfs- en projectrechten, betaalfouten, activering van automatische verlenging en opzegging krijgen elk een eigen bericht. De betalingsbevestiging blijft onderdeel van de bestaande factuurmail.
+Pas migratie 0035_service_mail.sql toe na 0034, vóór de nieuwe Worker en de nieuwe beheeromgeving. De registratie bevestigt de einddatum van een nieuwe proefperiode in het welkomstbericht. De enige aanvullende wachtrij is standaard uitgeschakeld. Volg [de activering en afmelding](../../docs/91003-service-mail-r04.md) per database. De bestaande factuurmail blijft de betalingsbevestiging.
 
-De cron controleert per ronde ten hoogste tien accountberichten. Een bekende afwijzing of ontbrekende configuratie leidt tot maximaal vijf nieuwe pogingen na 5, 15, 60, 360 en 1.440 minuten. Bij `uncertain` of een onderbroken poging op `sending` stopt de automatische verzending. Controleer het resultaat bij de aanbieder voordat u herstel overweegt. Technische ontvangst en lezen door de ontvanger blijven afzonderlijke zaken.
+De cron controleert per ronde ten hoogste vijf serviceberichten. Een providerlimiet of ontbrekende configuratie leidt tot maximaal drie nieuwe pogingen na 5, 30 en 120 minuten. Bij onzekere acceptatie blijft de status op sending staan. Controleer het resultaat bij de aanbieder voordat u herstel overweegt.
 
 Controleer bij vrijgave ook het openbare mailbeeld via `scripts/review-deployment.mjs`. Het beeld moet op de website HTTP 200 geven met `image/png`, exact de geteste bytes en alleen voor dit bestand de waarde `cross-origin` voor `Cross-Origin-Resource-Policy`.
 

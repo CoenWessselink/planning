@@ -207,13 +207,18 @@ test('isolated Functions resolve only approved shared models and their private b
   await copyFile(path.join(ROOT, 'wrangler.toml'), path.join(root, 'wrangler.toml'));
   await copyPrivateSharedModules(ROOT, root);
   const originalStatus = globalThis.CWS_ProjectStatusModel, originalLifecycle = globalThis.CWS_ProjectLifecycleModel;
+  const originalBoardFields = globalThis.CWSBoardFields;
   t.after(() => {
+    if (originalBoardFields === undefined) delete globalThis.CWSBoardFields; else globalThis.CWSBoardFields = originalBoardFields;
     if (originalStatus === undefined) delete globalThis.CWS_ProjectStatusModel; else globalThis.CWS_ProjectStatusModel = originalStatus;
     if (originalLifecycle === undefined) delete globalThis.CWS_ProjectLifecycleModel; else globalThis.CWS_ProjectLifecycleModel = originalLifecycle;
   });
   // This reproduces the formerly missing ../../js/... imports from the isolated package.
   const route = await import(pathToFileURL(path.join(root, 'functions/api/state.js')).href);
   assert.equal(typeof route.onRequestPut, 'function');
+  const revisions = await import(pathToFileURL(path.join(root, 'functions/api/planboard-revisions.js')).href);
+  assert.equal(typeof revisions.onRequestPost, 'function');
+  assert.equal(globalThis.CWSBoardFields.calendarDay('14.12.2026'), '2026-12-14');
   assert.equal(typeof globalThis.CWS_ProjectStatusModel.normalize, 'function');
   assert.equal(typeof globalThis.CWS_ProjectLifecycleModel.isRecoverableRemoval, 'function');
   const snapshot = await packageSnapshot(root);

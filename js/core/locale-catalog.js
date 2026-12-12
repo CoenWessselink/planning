@@ -479,6 +479,8 @@
     "en": "All accounts",
     "de": "Alle Konten"
   },
+  "Afdeling binnen huidige selectie": {"en":"Department within current selection","de":"Abteilung in der aktuellen Auswahl"},
+  "Geen gegevens binnen deze selectie.": {"en":"No data in this selection.","de":"Keine Daten in dieser Auswahl."},
   "Alle afdelingen binnen selectie": {
     "en": "All departments within selection",
     "de": "Alle Abteilungen innerhalb der Auswahl"
@@ -6575,6 +6577,10 @@
   "Volgende periode": {
     "en": "Next period",
     "de": "Nächster Zeitraum"
+  },
+  "Volgende week · 1 taak": {
+    "en": "Next week · 1 task",
+    "de": "Nächste Woche · 1 Aufgabe"
   },
   "Volgende week · {0} taken": {
     "en": "Next week · {0} tasks",
