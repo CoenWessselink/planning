@@ -51,12 +51,18 @@ test('day board preferences persist across browsers and resolve a stale update e
       return pg.frameLocator('#appFrame');
     }
     const a=await open(page),bPage=await other.newPage(),b=await open(bPage);
+    const initial=await a.locator('[data-dp=layout]').inputValue();
     const saved=page.waitForResponse(r=>r.url().includes(endpoint)&&r.request().method()==='PUT');
     await a.locator('[data-dp=layout]').selectOption('classic');expect((await saved).status()).toBe(200);
     const conflict=bPage.waitForResponse(r=>r.url().includes(endpoint)&&r.request().method()==='PUT');
     await b.locator('[data-dp=layout]').selectOption('calendar');expect((await conflict).status()).toBe(409);
     await b.locator('[data-action=reload-personal]').click();
     await expect(b.locator('[data-dp=layout]')).toHaveValue('classic');
+    if(initial!=='classic'){
+      const restored=bPage.waitForResponse(r=>r.url().includes(endpoint)&&r.request().method()==='PUT');
+      await b.locator('[data-dp=layout]').selectOption(initial);
+      expect((await restored).status()).toBe(200);
+    }
   }finally{await other.close();}
 });
 

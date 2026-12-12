@@ -2,6 +2,9 @@ import {test,expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 import fs from 'node:fs/promises';
 
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
+test.use({storageState:internalCompanyStorage});
+
 const auth=baseURL=>({'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:new URL(baseURL).origin});
 async function seed(request,baseURL){
   const headers=auth(baseURL),old=await request.get('/api/state?payload=raw-state',{headers}),version=Number(old.headers()['x-cws-version']);

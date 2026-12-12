@@ -150,6 +150,18 @@ export function assertDayPlanningShape(row) {
   if (!isDayPlanningRecord(row)) return;
   if (!dayObject(row) || !daySafeId(row.id)) dayInvalid('Werkpakket heeft een ongeldige identiteit.');
   if (row.dayPlanningVersion !== undefined && row.dayPlanningVersion !== 1) dayInvalid('Onbekende dagplanningversie.');
+  if(row.staffPlan!==undefined){
+    const plan=row.staffPlan;
+    if(!dayObject(plan))dayInvalid('Ongeldige personeelsaanvraag.');
+    for(const [field,value] of Object.entries(plan)){
+      const valid=field==='preferred'?daySafeId(value):field==='staffSource'?['open','internal','hire'].includes(value):
+        field==='sequence'?Number.isInteger(value)&&value>=1&&value<=999999:
+        field==='percent'?dayNumber(value,100):
+        ['jobRole','transportNote'].includes(field)?dayText(value,120):
+        ['travelHours','setupHours','overtimeHours'].includes(field)&&dayNumber(value);
+      if(!valid)dayInvalid('Ongeldige personeels- of productiegegevens.');
+    }
+  }
   if (row.requiredPeople !== undefined && (!Number.isInteger(row.requiredPeople) || row.requiredPeople < 0 || row.requiredPeople > 10000)) dayInvalid('Benodigd aantal mensen is ongeldig.');
   if (row.releaseStatus !== undefined && !['concept', 'released'].includes(row.releaseStatus)) dayInvalid('Ongeldige vrijgavestatus.');
   if (row.locked !== undefined && typeof row.locked !== 'boolean') dayInvalid('Ongeldige vergrendeling.');

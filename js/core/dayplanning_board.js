@@ -703,7 +703,7 @@
     function finishDateEdit() {
       dateDraft = null;
       editingSegment = false;
-      if (!M().validDate(dateInput.value)) dateInput.value = view.date;
+      if (!M().validDate(dateInput.value)) { dateInput.value = view.date; return; }
       if (dateInput.value !== view.date) {
         view.date = dateInput.value;
         saveView();
@@ -719,7 +719,7 @@
         return;
       }
       editingSegment = !event.altKey && /^(?:\d|Backspace|Delete|ArrowUp|ArrowDown)$/.test(event.key);
-      if (editingSegment) dateDraft = dateInput;
+      if (editingSegment || ["ArrowLeft","ArrowRight"].includes(event.key)) dateDraft = dateInput;
     };
     dateInput.onkeyup = () => { editingSegment = false; };
     dateInput.onblur = () => {

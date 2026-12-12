@@ -3,14 +3,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
-const origin=process.env.CWS_TEST_BASE_URL||'http://127.0.0.1:8788';
-const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:origin};
+const headers={'X-CWS-Local-User-Email':'local-admin@cws.test'};
 const evidence=process.env.CWS_EMPLOYEE_SCREENSHOTS||'';
 async function state(request){
   const response=await request.get('/api/state?payload=raw-state',{headers});expect(response.ok()).toBe(true);
   return{version:Number(response.headers()['x-cws-version']),state:await response.json()};
 }
-async function seed(request){
+async function seed(request,baseURL){
   const before=await state(request),s=JSON.parse(DEFAULT_STATE_JSON);
   const departments=[{id:'P',name:'Productie',code:'PRO',active:true,color:'#176be8'},{id:'M',name:'Montage',code:'MON',active:true,color:'#35a26a'}];
   s.settings.tables.departments=departments;s.departments={order:['P','M'],byId:Object.fromEntries(departments.map(row=>[row.id,{...row}]))};
@@ -22,7 +21,7 @@ async function seed(request){
     {id:'E5',name:'Historisch behouden',dept:'VOORMALIG',ma:4,di:4,wo:4,do:4,vr:4,za:0,zo:0,active:false}
   ];
   s.settings.calendar={workweek:{1:true,2:true,3:true,4:true,5:true,6:false,7:false},overrides:{'2026-12-25':true}};
-  const response=await request.put('/api/state',{headers:{...headers,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(before.version)},data:{baseVersion:before.version,state:s}});
+  const response=await request.put('/api/state',{headers:{...headers,Origin:new URL(baseURL).origin,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(before.version)},data:{baseVersion:before.version,state:s}});
   expect(response.ok()).toBe(true);
 }
 async function open(page,language='nl'){
@@ -36,7 +35,7 @@ async function open(page,language='nl'){
 async function screenshot(page,name){
   if(!evidence)return;await fs.mkdir(evidence,{recursive:true});await page.screenshot({path:path.join(evidence,name+'.png'),fullPage:true});
 }
-test.beforeEach(async({request})=>seed(request));
+test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
 
 test('department tabs resolve canonical IDs and legacy names/codes, filter export and keep all source records',async({page,request})=>{
   const before=await state(request),{table}=await open(page);
