@@ -490,10 +490,17 @@ test('keyboard editing of the planning date keeps its year segment until the dat
   const date = frame.locator('[data-dp="date"]');
   const next = frame.locator('[data-action=next]');
   const currentDate = () => date.evaluate(input => input.ownerDocument.defaultView.CWS_DayPlanningBoard.getState().date);
+  const textDate = await date.evaluate(input => input.type === 'text');
   async function focusYear() {
     await date.focus();
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowRight');
+    if (textDate) {
+      // WebKit on Windows exposes the entire ISO date as one text field.
+      await page.keyboard.press('Home');
+      for (let i=0;i<4;i++) await page.keyboard.press('Shift+ArrowRight');
+    } else {
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+    }
   }
   await focusYear();
   await page.keyboard.press('2');
@@ -517,6 +524,7 @@ test('keyboard editing of the planning date keeps its year segment until the dat
   await page.keyboard.press('Escape');
   await expect(date).toHaveValue('2030-12-07');
   await focusYear();
+  if (textDate) await date.selectText();
   await page.keyboard.press('Backspace');
   await expect(date).toHaveValue('');
   await date.blur();
