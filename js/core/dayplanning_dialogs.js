@@ -145,7 +145,11 @@
         const v=n=>row.querySelector('[name="'+n+'"]').value;
         const previous=(original.requirements||[]).find(r=>r.id===row.dataset.id);
         const requirement={...previous,id:row.dataset.id,label:v('r-label').trim(),type:v('r-type'),quantity:v('r-quantity')===''?null:Number(v('r-quantity')),unit:v('r-unit').trim(),status:v('r-status'),critical:$('[name="r-critical"]',row).checked,expectedAt:v('r-expectedAt')};
+        delete requirement.materialReservation;
+        delete requirement.weldRevision;
+        if(row.materialReservation)requirement.materialReservation=row.materialReservation;
         if(requirement.type==='weld-inspection'){
+          if(row.weldRevision)requirement.weldRevision=row.weldRevision;
           const entered=v('r-weld-url').trim();
           requirement.url=M().weldInspectionUrl(entered)||entered;
         }else if(previous?.type==='weld-inspection')delete requirement.url;
@@ -209,20 +213,108 @@
       open.textContent=t('Open in WeldInspectPro');open.target='_blank';open.rel='noopener noreferrer';
       source.append(open);row.append(source);
       const sourceInput=$('input',source);
+      row.materialReservation=r.materialReservation;
+      row.weldRevision=r.weldRevision;
+      const panel=document.createElement('div');
+      panel.style.gridColumn='1 / -1';
+      panel.setAttribute('data-source-controls','');
+      panel.innerHTML='<div class="dp-actions"><button type="button" class="dp-button" data-reservations></button> '+
+        '<select data-reservation hidden></select> <button type="button" class="dp-button" data-verify></button></div>'+
+        '<div class="dp-muted" data-linked-source></div><div role="status" data-source-result></div>';
+      const list=$('[data-reservation]',panel), load=$('[data-reservations]',panel), check=$('[data-verify]',panel);
+      const note=$('[data-source-result]',panel), linked=$('[data-linked-source]',panel);
+      const status=$('[name="r-status"]',row);
+      const company=window.parent?.CWSCompany, identity=company?.get?.();
+      const available=()=>!readonly && canSimulateMove() && company.get().companyId===identity?.companyId && company.get().email===identity?.email;
+      const isMaterial=()=>['material','machine','tool'].includes(type.value);
+      let options=[], sequence=0;
+      row.append(panel);
+      load.textContent=t('Kies reservering');
+      list.setAttribute('aria-label',t('Reservering in CWS Materiaal'));
+      check.textContent=t('Bron controleren');
+      function refreshControls(){
+        panel.hidden=!isMaterial() && type.value!=='weld-inspection';
+        load.hidden=!isMaterial() || !available();
+        check.hidden=!available() || (isMaterial() ? !row.materialReservation : !M().weldInspectionUrl(sourceInput.value));
+        const ref=row.materialReservation;
+        linked.textContent=ref ? [t('Reservering in CWS Materiaal'),ref.id,'v'+ref.version].join(' · ') :
+          row.weldRevision ? [t('Inspectierevisie'),row.weldRevision.slice(0,12)].join(' · ') : '';
+      }
+      async function perform(button,action){
+        const id=++sequence, projectId=form.elements.projectId.value;
+        const valid=()=>available() && row.isConnected && id===sequence && projectId===form.elements.projectId.value;
+        button.disabled=true;note.textContent='';
+        try{
+          if(!valid())throw new Error(t('De bedrijfsomgeving is gewijzigd. Open de dagplanning opnieuw.'));
+          await action(valid,projectId);
+        }catch(error){if(id===sequence)note.textContent=error.message||t('De aanvraag is niet gelukt.');}
+        finally{button.disabled=false;}
+      }
+      load.onclick=()=>perform(load,async(valid,projectId)=>{
+        list.hidden=true;
+        const response=await company.fetch('/api/material-planning',{credentials:'same-origin'});
+        const data=await response.json();
+        if(!valid())return;
+        if(!response.ok)throw new Error(t(data.error||'De aanvraag is niet gelukt.'));
+        options=(data.reservations||[]).filter(r=>data.link?.id && r.planningProjectId===projectId &&
+          r.planningResourceId && ['material','asset'].includes(r.resourceType) && ['active','requested'].includes(r.status));
+        if(!options.length)throw new Error(t('Geen gekoppelde reserveringen voor dit project.'));
+        list.replaceChildren(new Option(t('Kies reservering'),''),...options.map((r,i)=>
+          new Option([r.name,r.startDate.slice(0,10),r.quantity+' '+r.unit,'v'+r.version].join(' · '),String(i))));
+        list.hidden=false;list.focus();
+        list.onchange=()=>{
+          if(!valid() || list.value==='')return;
+          const selected=options[Number(list.value)];
+          row.materialReservation={id:selected.id,version:selected.version,linkId:data.link.id,planningResourceId:selected.planningResourceId};
+          const label=$('[name="r-label"]',row);
+          if(!label.value.trim())label.value=selected.name;
+          $('[name="r-quantity"]',row).value=selected.quantity;
+          $('[name="r-unit"]',row).value=selected.unit;
+          status.value='pending';list.hidden=true;note.textContent='';
+          refreshControls();preview();
+        };
+      });
+      check.onclick=()=>perform(check,async(valid,projectId)=>{
+        const {date,startTime,endTime,ganttTaskId,requirements}=collect();
+        const requirement=requirements.find(r=>r.id===row.dataset.id);
+        if(!requirement)throw new Error(t('Vul de naam van de benodigdheid in.'));
+        const response=await company.fetch('/api/planning/readiness',{method:'POST',credentials:'same-origin',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,date,startTime,endTime,ganttTaskId,requirement})});
+        const data=await response.json();
+        if(!valid())return;
+        if(!response.ok)throw new Error(t(data.error||'De aanvraag is niet gelukt.'));
+        if(data.status==='manual'){
+          note.textContent=t('Geen automatische koppeling. Controleer de inspectie handmatig.');
+          return;
+        }
+        if(data.status!=='verified')throw new Error(t('De aanvraag is niet gelukt.'));
+        if(data.revision && row.weldRevision!==data.revision){
+          row.weldRevision=data.revision;
+          status.value='pending';preview();
+        }
+        refreshControls();
+        note.textContent=t('Bron gecontroleerd. Bevestig zelf de voorwaarde en de vrijgave.');
+      });
+      row.addEventListener('input',event=>{
+        if(event.target===list)return;
+        sequence++;note.textContent='';list.hidden=true;
+      });
       const refreshSource=()=>{
         source.hidden=type.value!=='weld-inspection';
         sourceInput.disabled=source.hidden;
         $('[name="r-label"]',row).required=!source.hidden;
         const url=M().weldInspectionUrl(sourceInput.value);
         if(url)open.href=url;else open.removeAttribute('href');
-        open.hidden=!url;
+        open.hidden=!url;refreshControls();
       };
       sourceInput.addEventListener('input',()=>{
+        row.weldRevision=undefined;
         $('[name="r-status"]',row).value='pending';
         refreshSource();
       });
       type.addEventListener('change',()=>{
-        if(type.value==='weld-inspection')$('[name="r-status"]',row).value='pending';
+        if(type.value==='weld-inspection'||row.weldRevision||row.materialReservation)status.value='pending';
+        row.materialReservation=undefined;row.weldRevision=undefined;list.hidden=true;
         updateStatusField();refreshSource();
       });
       updateStatusField();refreshSource();

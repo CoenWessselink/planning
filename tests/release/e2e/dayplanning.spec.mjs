@@ -792,3 +792,46 @@ test('a change from resources to people immediately before reloading preserves t
     return (await result.json()).settings.boardLayout?.lens;
   }).toBe('people');
 });
+
+test('broncontrole koppelt alleen de gekozen projectreservering en bevestigt geen vrijgave',async({page,context,request,baseURL})=>{
+  await page.setViewportSize({width:1600,height:1000});
+  const company=await fixture(request,baseURL),board=await openBoard(page,context,baseURL,company);
+  const reservation={id:'isolated',version:7,planningProjectId:'P-26041',planningResourceId:'GAS',
+    resourceType:'material',status:'active',name:'Lasgas',quantity:3,unit:'liter',startDate:'2026-12-07T08:00:00Z'};
+  const checks=[];
+  await page.route('**/api/material-planning',route=>route.fulfill({json:{ok:true,link:{id:'fixture'},
+    reservations:[reservation,{...reservation,id:'hidden',planningProjectId:'another',name:'Private'}]}}));
+  await page.route('**/api/planning/readiness',route=>{
+    const body=route.request().postDataJSON();checks.push(body);
+    return route.fulfill({json:{ok:true,status:'verified',...(body.requirement.type==='weld-inspection'?{revision:'a'.repeat(64)}:{version:7})}});
+  });
+  const editor=await editWork(board,'N03');
+  const add=editor.getByRole('button',{name:'+ Benodigdheid',exact:true});
+  await add.click();
+  const gas=editor.locator('[data-requirement-index]').first();
+  await gas.locator('[data-reservations]').click();
+  await expect(gas.locator('[data-reservation] option')).toHaveCount(2);
+  await gas.locator('[data-reservation]').selectOption('0');
+  await expect(gas.locator('[name="r-label"]')).toHaveValue('Lasgas');
+  await gas.locator('[data-verify]').click();
+  await expect(gas.locator('[data-source-result]')).toContainText('Bron gecontroleerd');
+  await expect(gas.locator('[name="r-status"]')).toHaveValue('pending');
+  await add.click();
+  const vt=editor.locator('[data-requirement-index]').last();
+  await vt.locator('[name="r-label"]').fill('Las 12');
+  await vt.locator('[name="r-type"]').selectOption('weld-inspection');
+  const url='https://app.weldinspectpro.com/projecten/10000000-0000-4000-8000-000000000001/lassen/20000000-0000-4000-8000-000000000012/inspectie';
+  await vt.getByLabel('Link naar lasinspectie').fill(url);
+  await vt.locator('[data-verify]').click();
+  await expect(vt.locator('[data-linked-source]')).toContainText('aaaaaaaaaaaa');
+  await expect(vt.locator('[name="r-status"]')).toHaveValue('pending');
+  await expect(editor.locator('[name="releaseStatus"]')).toHaveValue('concept');
+  expect(checks.map(r=>r.projectId)).toEqual(['P-26041','P-26041']);
+  await saveDialog(editor);
+  const saved=await serverState(request,baseURL,company);
+  const row=saved.state.planningAssignments.find(a=>a.id==='N03');
+  expect(row.releaseStatus).toBe('concept');
+  expect(row.requirements[0].materialReservation).toEqual({id:'isolated',version:7,planningResourceId:'GAS',linkId:'fixture'});
+  expect(row.requirements[1].weldRevision).toBe('a'.repeat(64));
+  expect(row.resourceBookings).toEqual([]);
+});
