@@ -267,3 +267,46 @@ test('a due known rejection retries automatically once and keeps the same person
   assert.equal(sent.length,2);
   assert.equal(sent[0].text,sent[1].text);
 });
+
+test('selection pins sparse display values only, including formula results, through retries and subsequent shares',async t=>{
+  const {db,board,write,read}=await fixture(t);
+  const doc={view:'list',private:'SECRET',
+    columns:[{id:'one',name:'Ploeg'},{id:'cost',name:'SECRET'},{id:'hours',name:'Uren',formula:{source:'=B*2',refs:{B:'cost'}}}],
+    rows:[{id:'SECRET-0',cells:{one:{text:'A',href:'https://example.test/SECRET',comment:'SECRET'},cost:'4',hours:'SECRET'}},
+      {id:'SECRET-1',hidden:true,cells:{one:'SECRET'}},{id:'SECRET-2',cells:{one:'SECRET',cost:'5'}}]};
+  await ok(await board({action:'save',boardId,version:1,requestId:'save-s',name,document:doc}));
+  const presentation={scope:'cells-v1',note:'Voor maandag',filters:['SECRET'],period:{start:'2026-12-14',end:'2026-12-14'}};
+  const action={...original,action:'publish-selection',requestId:'sparse-1',version:2,
+    presentation,selection:['0:0,2','2:2'],originalRecipients:[guest],sendEmail:true};
+  for(const override of [{pdfFileId:'full'},{action:'publish'},{presentation:{scope:'other'}},{selection:[]},
+    {selection:['1:0']},{selection:['0:3']},{selection:['0:0,0']},{selection:['2:0','0:1']},
+    {selection:['3:0']},{selection:['0:-1']},{selection:['0:0','0:2']},{selection:['0:0,']},
+    {presentation:{...presentation,period:{start:'2026-02-31',end:'2026-03-04'}}}]){
+    assert.equal((await write({...action,...override})).status,400);
+  }
+  const pub=await ok(await write(action),201), id=pub.deliveries[0].id;
+  assert.equal(pub.revision.sequence,1);
+  assert.match(id,/^s~/);
+  assert.equal(pub.deliveries[0].mailStatus,'queued');
+  assert.equal((await ok(await write(action))).deliveries[0].id,id);
+  assert.equal((await write({...action,selection:['0:1,2','2:2']})).status,409);
+  await ok(await board({action:'save',boardId,version:2,requestId:'clear-s',name,document}));
+  const data=await ok(await read('id='+id,guest,null));
+  assert.equal(JSON.stringify(data).includes('SECRET'),false);
+  assert.deepEqual(data.revision.document,{view:'list',columns:[{id:'c0',name:'Ploeg'},{id:'c1',name:'Uren'}],
+    rows:[{id:'r0',cells:{c0:'A',c1:'8'}},{id:'r1',cells:{c1:'10'}}]});
+  assert.deepEqual(data.revision.presentation,{scope:'cells-v1',view:'list',count:3,note:presentation.note,period:presentation.period});
+  assert.equal((await read('id='+id+'&format=pdf',guest,null)).status,404);
+  assert.equal((await read('id='+id,partner,null)).status,404);
+  await ok(await write({action:'acknowledge',id},guest,null));
+  const later=await ok(await write({action:'share',boardId,sequence:1,requestId:'share-s',recipient:partner}),201);
+  assert.match(later.delivery.id,/^s~/);
+  assert.deepEqual((await ok(await read('id='+later.delivery.id,partner,null))).revision,data.revision);
+  await ok(await write({action:'revoke',id}));
+  assert.equal((await read('id='+id,guest,null)).status,404);
+  await assert.rejects(async()=>db.prepare("UPDATE cws_planboard_revisions SET selected_document_json=NULL").run(),/IMMUTABLE/);
+  await assert.rejects(async()=>db.prepare(`INSERT INTO cws_planboard_deliveries
+    (id,company_id,board_id,sequence,actor,recipient,created_at,expires_at)
+    SELECT 'legacy',company_id,board_id,sequence,actor,'old@example.test',created_at,expires_at
+    FROM cws_planboard_deliveries WHERE id=?`).bind(id).run(),/SCOPE_MISMATCH/);
+});
