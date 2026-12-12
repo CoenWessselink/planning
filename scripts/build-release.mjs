@@ -174,7 +174,8 @@ export function validateConfig(text, target) {
   if (!Object.hasOwn(TARGETS, target)) fail('Onbekend releasedoel.');
   const variables = target === 'demo' ? demoVarsFor : environment => ({...varsFor(environment),
     CWS_MAIL_PROVIDER: environment === 'production' ? 'cloudflare-worker' : 'none', CWS_INBOX_EMAIL: 'info@cws-planning.nl',
-    ...(target === 'app' && environment === 'production' ? {CWS_MATERIAL_ORIGIN: 'https://www.cws-material.nl'} : {})});
+    ...(target === 'app' ? {CWS_MATERIAL_ORIGIN: environment === 'production'
+      ? 'https://www.cws-material.nl' : 'https://upgrade-910-integration-r01.cws-materiaal.pages.dev'} : {})});
   const database = target === 'demo' ? demoDatabaseFor : databaseFor;
   const expected = { sections: {
     '': { name: TARGETS[target].project, compatibility_date: COMPATIBILITY_DATE, pages_build_output_dir: 'dist' },

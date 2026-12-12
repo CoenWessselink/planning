@@ -8,6 +8,13 @@ const REMOTE_PATH='/api/planning-link/remote';
 const configured=env=>typeof env?.CWS_PLANNING_LINK_SECRET==='string'&&env.CWS_PLANNING_LINK_SECRET.length>=32;
 const required=(value,field,max=160)=>cleanString(value,{field,max,allowEmpty:false});
 function origin(env){
+  // The test app can only exchange signed messages with the paired test site.
+  // Never fall back to the production service when this setting is absent.
+  if(env.CWS_APP_URL==='https://r05-staging.planning-cop.pages.dev'){
+    if(env.CWS_MATERIAL_ORIGIN!=='https://upgrade-910-integration-r01.cws-materiaal.pages.dev')
+      throw httpError('De testverbinding met CWS Materiaal is onjuist ingesteld.',503,'MATERIAL_LINK_ORIGIN_INVALID');
+    return env.CWS_MATERIAL_ORIGIN;
+  }
   let url;try{url=new URL(env.CWS_MATERIAL_ORIGIN||'https://www.cws-material.nl');}catch{throw httpError('De Materiaal-verbinding is onjuist ingesteld.',503,'MATERIAL_LINK_ORIGIN_INVALID');}
   const local=['localhost','127.0.0.1','[::1]'].includes(url.hostname)&&String(env.CWS_LOCAL_AUTH_BYPASS)==='true';
   if(url.username||url.password||url.search||url.hash||url.pathname!=='/'||(!local&&(url.protocol!=='https:'||!['www.cws-material.nl','cws-material.nl','cws-materiaal.pages.dev'].includes(url.hostname)||url.port)))throw httpError('De Materiaal-verbinding is onjuist ingesteld.',503,'MATERIAL_LINK_ORIGIN_INVALID');

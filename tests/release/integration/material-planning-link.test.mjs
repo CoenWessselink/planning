@@ -4,7 +4,7 @@ import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 import {onRequestGet as identity} from '../../../functions/api/identity.js';
 import {onRequestGet as getState,onRequestPut as putState} from '../../../functions/api/state.js';
 import {onRequestPut as putUser} from '../../../functions/api/users.js';
-import {onRequestGet as getMaterial,onRequestPost as postMaterial} from '../../../functions/api/material-planning.js';
+import {onRequestGet as getMaterial,onRequestPost as postMaterial,materialRemote} from '../../../functions/api/material-planning.js';
 import {materialStateAuthority,prepareMaterialResourceMapping} from '../../../functions/api/_material_authority.js';
 import {createMigratedDb} from '../helpers/d1-sqlite.mjs';
 import {makeContext,makeRequest,jsonBody} from '../helpers/context.mjs';
@@ -69,4 +69,30 @@ test('state-save authority guard rejects a concurrently changed material mapping
   await prepareMaterialResourceMapping({db:scoped,tenantId:'internal'}, {planningResourceId:'R1',resourceType:'asset',materialResourceId:'a1'});
   await assert.rejects(()=>f.db.batch(guard()),/allowed=1/);
   assert.equal(f.db.sqlite.prepare('SELECT COUNT(*) n FROM cws_material_authority_checks').get().n,0);
+});
+
+test('preview targets only the paired Material preview, with no production fallback',async t=>{
+  const f=await setup(t);
+  const target='https://upgrade-910-integration-r01.cws-materiaal.pages.dev';
+  const env={...f.env,CWS_APP_URL:'https://r05-staging.planning-cop.pages.dev',CWS_MATERIAL_ORIGIN:target};
+  const calls=[];
+  env.CWS_MATERIAL_SERVICE={fetch:async request=>{
+    calls.push(request.url);
+    assert.ok(request.headers.get('X-CWS-Link-Signature'));
+    return Response.json({ok:true,materialCompanyId:'materials-one'});
+  }};
+  const ctx={tenantId:'internal',company:{name:'Example'},identity:{email:'admin@example.test'},user:{role:'admin'}};
+  const send=()=>materialRemote({env},ctx,null,'pair',{code:'a'.repeat(48)});
+  const status=await getMaterial(makeContext(f.db,makeRequest('http://127.0.0.1/api/material-planning?mode=status'),env));
+  assert.equal((await jsonBody(status)).materialUrl,target+'/app/?company=materials-one#planning');
+  assert.equal((await send()).ok,true);
+  for(const other of [undefined,'https://www.cws-material.nl','https://cws-materiaal.pages.dev',
+    'https://other.cws-materiaal.pages.dev',target+'/app',target+'.example.test']){
+    env.CWS_MATERIAL_ORIGIN=other;
+    await assert.rejects(send(),{code:'MATERIAL_LINK_ORIGIN_INVALID'});
+  }
+  env.CWS_APP_URL='https://planning-cop.pages.dev';
+  env.CWS_MATERIAL_ORIGIN=target;
+  await assert.rejects(send(),{code:'MATERIAL_LINK_ORIGIN_INVALID'});
+  assert.deepEqual(calls,Array(2).fill(target+'/api/planning-link/remote'));
 });

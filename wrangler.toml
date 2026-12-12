@@ -61,6 +61,7 @@ migrations_dir = "migrations"
 services = []
 
 [env.preview.vars]
+CWS_MATERIAL_ORIGIN = "https://upgrade-910-integration-r01.cws-materiaal.pages.dev"
 CWS_MAIL_PROVIDER = "none"
 CWS_INBOX_EMAIL = "info@cws-planning.nl"
 ACCESS_TEAM_DOMAIN = "https://dry-queen-2690.cloudflareaccess.com"

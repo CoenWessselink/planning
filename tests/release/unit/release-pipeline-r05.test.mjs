@@ -39,6 +39,8 @@ test('both actual Wrangler configurations pin distinct projects, Access and both
   assert.throws(() => validateConfig(app, 'website'));
   for (const changed of [
     app.replaceAll(ENVIRONMENTS.preview.databaseId, ENVIRONMENTS.production.databaseId),
+    app.replace('https://upgrade-910-integration-r01.cws-materiaal.pages.dev','https://www.cws-material.nl'),
+    app.replace('https://www.cws-material.nl','https://upgrade-910-integration-r01.cws-materiaal.pages.dev'),
     app.replaceAll(ENVIRONMENTS.preview.accessAudience, ENVIRONMENTS.production.accessAudience),
     app.replaceAll(ENVIRONMENTS.production.accessAudience, ENVIRONMENTS.preview.accessAudience),
     app.replace('CWS_ACCESS_AUTO_DISCOVERY = "false"', 'CWS_ACCESS_AUTO_DISCOVERY = "true"'),
