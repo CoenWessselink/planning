@@ -21,6 +21,9 @@ jobs:
         run: >
           node --test
           tests/release/integration/api.test.mjs
+          tests/release/integration/account-mail.test.mjs
+          tests/release/integration/service-mail-91003.test.mjs
+          tests/release/integration/release-evidence.test.mjs
           tests/release/integration/billing-r05.test.mjs
           tests/release/integration/legal-exit.test.mjs
           tests/release/integration/multicompany.test.mjs
