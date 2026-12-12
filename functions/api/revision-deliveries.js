@@ -1,9 +1,10 @@
+import '../../js/core/dayplanning_model.js';
 import {assertSameOrigin,canWriteState,errorResponse,httpError,json,optionsResponse} from './_shared.js';
 import {cleanString,normalizeEmail,readJsonBody} from './_validation.js';
 import {identityContext,requireCompanyContext} from './_tenancy.js';
 import {requireModule} from './_module_scope.js';
 import {storedFileResponse} from './files.js';
-import {sendDueRevision, revisionAvailable} from './_revision_mail.js';
+import {sendDueRevision, revisionAvailable, revisionReaderUrl} from './_revision_mail.js';
 
 const key=(value,field)=>cleanString(value,{field,max:120,allowEmpty:false,pattern:/^[a-zA-Z0-9._:-]+$/});
 const missing=()=>httpError('Deze gedeelde revisie is niet beschikbaar.',404,'DISPATCH_NOT_FOUND');
@@ -11,6 +12,59 @@ const view=row=>({id:row.id,projectId:row.project_id,revisionId:row.revision_id,
   createdBy:row.actor,createdAt:row.created_at,expiresAt:row.expires_at,mailStatus:row.mail_status,
   mailAttempts:row.mail_attempts,nextMailAttemptAt:row.mail_next_attempt_at,
   acknowledgedAt:row.acknowledged_at,revokedAt:row.revoked_at});
+
+function revisionForRecipient(row){
+  const snapshot=JSON.parse(row.snapshot_json)||{}, presentation=JSON.parse(row.presentation_json)||{};
+  const date=value=>typeof value==='string' && globalThis.CWS_DayPlanningModel.validDate(value) ? value : undefined;
+  const periodStart=date(presentation.period?.start),periodEnd=date(presentation.period?.end);
+  const period=periodStart && periodEnd && periodStart<=periodEnd ? {start:periodStart,end:periodEnd} : undefined;
+  const periodSelected=presentation.periodSelected===true;
+  const sourceRows=Array.isArray(snapshot.rows)?snapshot.rows:[];
+  const byId=new Map(sourceRows.filter(item=>item && (typeof item.id==='string' || Number.isFinite(item.id))).map(item=>[item.id,item]));
+  const schedule=item=>Object.hasOwn(snapshot.sched||{},item.id)?snapshot.sched[item.id]||item:item;
+  const project={name:typeof snapshot.project?.name==='string'?snapshot.project.name:undefined};
+  const rows=[];
+  function append(item,dates){
+    rows.push({
+      id:item.id,name:typeof item.name==='string'?item.name:undefined,title:typeof item.title==='string'?item.title:undefined,
+      type:typeof item.type==='string'?item.type:undefined,milestone:typeof item.milestone==='boolean'?item.milestone:undefined,
+      parent:byId.has(item.parent)?item.parent:undefined,start:date(dates.start),end:date(dates.end)
+    });
+  }
+
+  // The list captured by the print renderer is authoritative, including its order
+  // and any undated headings. Older revisions kept only the period and filters.
+  const hasPrintRows=Array.isArray(snapshot.printRows);
+  if(hasPrintRows){
+    for(const entry of snapshot.printRows){
+      const item=byId.get(entry?.id);
+      if(item)append(item,entry);
+    }
+  }else{
+    const {department,resource}=presentation.filters||{};
+    const included=new Set();
+    for(const item of byId.values()){
+      if((department && item.department!==department) || (resource && item.resourceId!==resource))continue;
+      if(periodSelected){
+        const dates=schedule(item),start=date(dates.start)||date(dates.end),end=date(dates.end)||start;
+        if(!period || !start || start>period.end || end<period.start)continue;
+      }
+      let ancestor=item;
+      while(ancestor && !included.has(ancestor.id)){
+        included.add(ancestor.id);
+        ancestor=byId.get(ancestor.parent);
+      }
+    }
+    for(const item of byId.values())if(included.has(item.id))append(item,schedule(item));
+  }
+  const visible=new Set(rows.map(item=>item.id));
+  for(const item of rows)if(!visible.has(item.parent))delete item.parent;
+  return {
+    id:row.revision_id,sequence:row.sequence_no,revNo:row.rev_no,hasPdf:Boolean(row.pdf_file_id),
+    presentation:{period,periodSelected},
+    snapshot:{project,rows,...(hasPrintRows?{printRows:rows.map(({id,start,end})=>({id,start,end}))}:{})}
+  };
+}
 
 async function manager(context,write){
   const scope=await requireCompanyContext(context,{requireExpectedCompany:write});
@@ -40,13 +94,23 @@ export async function onRequestGet(context){
         if(!file)throw missing();
         return await storedFileResponse(context,db,file,{verifyObject:true});
       }
-      return json({ok:true,delivery:view(row),revision:{id:row.revision_id,sequence:row.sequence_no,revNo:row.rev_no,
-        hasPdf:Boolean(row.pdf_file_id),snapshot:JSON.parse(row.snapshot_json),presentation:JSON.parse(row.presentation_json)}});
+      return json({ok:true,delivery:{id:row.id,projectId:row.project_id,createdBy:row.actor,
+        expiresAt:row.expires_at,acknowledgedAt:row.acknowledged_at},revision:revisionForRecipient(row)});
     }
-    const {db,tenantId}=await manager(context,false);
-    const list=await db.prepare(`SELECT * FROM cws_revision_dispatch WHERE company_id=? AND project_id=? AND revision_id=?
+    const {db,tenantId,identity}=await manager(context,false);
+    const list=await db.prepare(`SELECT d.*,(${revisionAvailable}) AS available
+      FROM cws_revision_dispatch d WHERE company_id=? AND project_id=? AND revision_id=?
       ORDER BY created_at DESC,id DESC`).bind(tenantId,key(q.get('projectId'),'Project'),key(q.get('revisionId'),'Revisie')).all();
-    return json({ok:true,deliveries:list.results.map(view)});
+    const origin=new URL(context.env.CWS_APP_URL||context.request.url).origin;
+    const deliveries=list.results.map(row=>({
+      ...view(row),
+      url:row.available?revisionReaderUrl(origin,row.id):null,
+      nextMailAttemptAt:row.available?row.mail_next_attempt_at:null,
+      canRetryEmail:Boolean(row.available && row.notify && row.actor===identity.email &&
+        ['failed','not_configured'].includes(row.mail_status)),
+      canRevoke:!row.revoked_at && Date.parse(row.expires_at)>Date.now(),
+    }));
+    return json({ok:true,deliveries});
   }catch(error){return errorResponse(error);}
 }
 
@@ -88,7 +152,7 @@ export async function onRequestPost(context){
     if(/[<>\u0000-\u001f]/.test(recipient))throw httpError('Ongeldig e-mailadres.',400,'EMAIL_INVALID');
     const origin=new URL(context.env.CWS_APP_URL||context.request.url);
     if(origin.protocol!=='https:' && !['localhost','127.0.0.1'].includes(origin.hostname))throw httpError('App-adres ontbreekt.',503,'APP_URL_INVALID');
-    const link=id=>new URL('/api/revision-deliveries?id='+encodeURIComponent(id),origin.origin).href;
+    const link=id=>revisionReaderUrl(origin.origin,id);
     const id=crypto.randomUUID(),now=Date.now();
     const result=await db.prepare(`WITH candidate
         (id,company_id,project_id,revision_id,request_id,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at,revoked_at)

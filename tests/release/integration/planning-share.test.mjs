@@ -226,3 +226,31 @@ test('missing additive migration is reported explicitly without changing members
   assert.equal((await stored(db)).version,before.version);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE email=?').bind(RECIPIENT).first()).n,0);
 });
+
+test('personal work orders bind hours, receipts and issues to the current assignment and employee',async t=>{
+  const {onRequest:work}=await import('../../../functions/api/personal-work.js');
+  const db=await fixture(t);
+  await account(db,RECIPIENT,'viewer');
+  await change(db,s=>{s.settings.tables.employees[0].email=RECIPIENT;});
+  const get=(id,email=RECIPIENT)=>call(work,db,'/api/personal-work?assignmentId='+id,{email});
+  const send=body=>call(work,db,'/api/personal-work',{method:'POST',email:RECIPIENT,body});
+  const opened=await get('A1');assert.equal(opened.httpStatus,200,JSON.stringify(opened));
+  assert.equal(opened.work.resources[0].id,'LB1');
+  assert.equal((await get('A2')).httpStatus,404);
+  assert.equal((await get('A1',ADMIN)).httpStatus,404);
+  const event={assignmentId:'A1',kind:'hours',minutes:90,requestId:crypto.randomUUID(),fingerprint:opened.fingerprint};
+  assert.equal((await send(event)).records[0].minutes,90);
+  assert.equal((await send(event)).records.length,1);
+  assert.equal((await send({...event,minutes:120})).httpStatus,409);
+  assert.equal((await send({...event,requestId:crypto.randomUUID(),minutes:0})).httpStatus,400);
+  for(const [kind,note] of [['workorder','Hal A klaar'],['issue','Gereedschap defect'],['scan','LB1'],['receipt','']]){
+    assert.equal((await send({...event,kind,note,requestId:crypto.randomUUID()})).httpStatus,200);
+  }
+  assert.equal((await send({...event,kind:'scan',note:'LB2',requestId:crypto.randomUUID()})).httpStatus,400);
+  await change(db,s=>{s.planningAssignments[0].location='Hal B';});
+  assert.equal((await get('A1')).records.find(r=>r.kind==='receipt').current,false);
+  assert.equal((await send({...event,requestId:crypto.randomUUID()})).httpStatus,409);
+  await change(db,s=>{s.planningAssignments[0].employeeIds=[];});
+  assert.equal((await get('A1')).httpStatus,404);
+  assert.equal((await send(event)).httpStatus,404);
+});

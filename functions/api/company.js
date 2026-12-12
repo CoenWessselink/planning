@@ -58,6 +58,9 @@ function companyExportResponse(db,tenantId,company,state) {
     yield '],"planboardVersions":[';
     yield* rows(`SELECT board_id,version,operation,name,locked,document_json,undo_json,redo_json,created_at,created_by
       FROM cws_planboard_versions WHERE company_id=? ORDER BY board_id,version`,[tenantId],5);
+    yield '],"planboardGuestAccess":[';
+    yield* rows(`SELECT board_id,email,granted_by,granted_at FROM cws_planboard_guest_views
+      WHERE company_id=? ORDER BY board_id,email`,[tenantId]);
     yield '],"planboardRevisions":[';
     yield* rows(`SELECT board_id,sequence,board_version,pdf_file_id,presentation_json,original_recipients_json,created_by,created_at
       FROM cws_planboard_revisions WHERE company_id=? ORDER BY board_id,sequence`,[tenantId],5);

@@ -336,6 +336,7 @@ test('resharing one frozen revision preserves original recipients, records each 
   await grant(db,{scopeKind:'project',projectRole:'viewer'});
   const first=await post(data);
   assert.equal(first.httpStatus,201,JSON.stringify(first));
+  assert.equal(first.url,'https://app.example.test/revisie/?id='+first.delivery.id);
   assert.equal((await post(data)).delivery.id,first.delivery.id);
   const another=await post({...data,requestId:crypto.randomUUID()});
   assert.notEqual(another.delivery.id,first.delivery.id);
@@ -350,6 +351,62 @@ test('resharing one frozen revision preserves original recipients, records each 
   assert.equal((await read(GUEST)).httpStatus,404);
   assert.equal((await db.prepare('SELECT count(*) n FROM app_revisions').first()).n,1);
   assert.deepEqual(JSON.parse((await db.prepare('SELECT original_recipients_json FROM app_revisions').first()).original_recipients_json),[OWNER]);
+});
+
+test('recipient sees the saved print selection while the project archive retains the full frozen model',async t=>{
+  const db=await fixture(t),dispatch=await import('../../../functions/api/revision-deliveries.js');
+  const revisions=await import('../../../functions/api/revisions.js');
+  await grant(db,{scopeKind:'project',projectRole:'viewer'});
+  const period={start:'2026-12-01',end:'2026-12-02'};
+  const snapshot={
+    project:{name:'North hall',internalNote:'internal-project-note'},
+    projectDeptHours:[{hours:1000}],planningAssignments:[{name:'internal-assignment'}],
+    rows:[
+      {id:'phase',type:'summary',name:'Phase 1'},
+      {id:'work',parent:'phase',title:'Lift',milestone:true,department:'STEEL',resourceId:'CREW',note:'internal-work-note'},
+      {id:'next',name:'Next week',department:'STEEL',resourceId:'CREW'},
+      {id:'other',name:'Other crew',department:'STEEL',resourceId:'OTHER'},
+      {id:'heading',name:'Undated print heading'}
+    ],
+    sched:{work:{start:'2026-12-02',end:'2026-12-04',cost:1200},next:{start:'2026-12-08'},other:{start:'2026-12-01'}}
+  };
+  const printRows=[{id:'heading'},{id:'phase'},{id:'work',start:'2026-12-01',end:'2026-12-02',note:'internal-print-note'}];
+  async function share(id,model,presentation){
+    const saved=await call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+      body:{projectId:'P1',revision:{id,snapshot:model,presentation}}});
+    assert.equal(saved.httpStatus,200);
+    const sent=await call(dispatch.onRequestPost,db,'/api/revision-deliveries',{method:'POST',
+      body:{action:'share',projectId:'P1',revisionId:id,requestId:crypto.randomUUID(),recipient:GUEST,sendEmail:false}});
+    assert.equal(sent.httpStatus,201);
+    const read=await call(dispatch.onRequestGet,db,'/api/revision-deliveries?id='+sent.delivery.id,{email:GUEST});
+    assert.equal(read.httpStatus,200);
+    assert.deepEqual(Object.keys(read.delivery).sort(),['acknowledgedAt','createdBy','expiresAt','id','projectId']);
+    return read.revision;
+  }
+
+  const presentation={period:{...period,note:'internal-period-note'},periodSelected:true,
+    selection:['other'],filters:{department:'STEEL',resource:'CREW'},layout:{collapsed:['next']}};
+  const printed=await share('printed',{...snapshot,printRows},presentation);
+  const phase={id:'phase',name:'Phase 1',type:'summary'};
+  const printedWork={id:'work',parent:'phase',title:'Lift',milestone:true,...period};
+  assert.deepEqual(printed.snapshot,{project:{name:'North hall'},
+    rows:[{id:'heading',name:'Undated print heading'},phase,printedWork],
+    printRows:[{id:'heading'},{id:'phase'},{id:'work',...period}]});
+  assert.deepEqual(printed.presentation,{period,periodSelected:true});
+  const empty=await share('empty',{...snapshot,printRows:[]},presentation);
+  assert.deepEqual(empty.snapshot.rows,[]);
+  const legacy=await share('legacy',snapshot,presentation);
+  assert.deepEqual(legacy.snapshot,{project:{name:'North hall'},rows:[phase,{...printedWork,start:'2026-12-02',end:'2026-12-04'}]});
+  const historic=await share('historic',snapshot,{period});
+  assert.deepEqual(historic.snapshot.rows.map(item=>item.id),['phase','work','next','other','heading']);
+  const invalid=await share('invalid',snapshot,{periodSelected:true,period:{start:'invalid',end:period.end}});
+  assert.deepEqual(invalid.snapshot.rows,[]);
+  const archive=await call(revisions.onRequestGet,db,'/api/revisions?projectId=P1');
+  const original=archive.revisions.find(item=>item.id==='printed');
+  assert.deepEqual(original.snapshot.rows,snapshot.rows);
+  assert.deepEqual(original.snapshot.printRows,printRows);
+  assert.deepEqual(original.snapshot.sched,snapshot.sched);
+  assert.deepEqual(original.presentation,presentation);
 });
 
 test('revision PDF keeps original bytes and requires current recipient access',async t=>{
@@ -515,4 +572,28 @@ test('revision retry uses the last visible attempt and stops scheduling after fi
   assert.equal(f.sent.length,6);
   f.respond('accept');
   assert.equal((await f.post({...manual,mailAttempts:6})).delivery.mailStatus,'sent');
+});
+
+test('revision history offers retry to the original authorized sender only and removes stale actions',async t=>{
+  const f=await revisionMailFixture(t);
+  const api=await import('../../../functions/api/revision-deliveries.js');
+  const first=await f.post(f.data),id=first.delivery.id;
+  const list=async(email=OWNER)=>{
+    const response=await call(api.onRequestGet,f.db,'/api/revision-deliveries?projectId=P1&revisionId=outbox-test',{email});
+    assert.equal(response.httpStatus,200);
+    return response.deliveries.find(delivery=>delivery.id===id);
+  };
+  assert.equal((await list()).url,first.url);
+  assert.equal((await list()).canRetryEmail,true);
+  assert.equal((await list()).canRevoke,true);
+  await f.db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES(?,?,?,'planner',1)")
+    .bind(COMPANY,OTHER,'Andere planner').run();
+  assert.equal((await list(OTHER)).canRetryEmail,false);
+  assert.equal((await list(OTHER)).canRevoke,true);
+  await f.db.prepare('UPDATE cws_project_members SET active=0 WHERE email=?').bind(GUEST).run();
+  assert.equal((await list()).canRetryEmail,false);
+  assert.equal((await list()).url,null);
+  assert.equal((await list()).nextMailAttemptAt,null);
+  assert.equal((await f.post({action:'revoke',id})).httpStatus,200);
+  assert.equal((await list()).canRevoke,false);
 });

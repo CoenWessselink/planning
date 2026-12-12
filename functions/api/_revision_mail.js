@@ -1,4 +1,5 @@
 import {sendDueMail} from './_revision_mail_queue.js';
+import {customerMailUrl} from './_mail_layout.js';
 
 // A link is restricted to this frozen revision. Both the sender's current
 // authority and the recipient's current full-project access must still hold.
@@ -18,13 +19,17 @@ export const revisionAvailable=`revoked_at IS NULL AND julianday(expires_at)>jul
   AND (d.company_id<>'internal' OR NOT EXISTS(SELECT 1 FROM app_users u
     WHERE lower(u.email) IN (lower(d.recipient),lower(d.actor)) AND u.active=0))`;
 
+export function revisionReaderUrl(origin, id) {
+  const url = new URL('/revisie/', origin);
+  url.searchParams.set('id', id);
+  return customerMailUrl(url.href);
+}
+
 function revisionMailLink(env, id) {
   try {
     const base = new URL(env.CWS_APP_URL);
     if (base.protocol !== 'https:' || base.username || base.password) return null;
-    const url = new URL('/api/revision-deliveries', base.origin);
-    url.searchParams.set('id', id);
-    return url.href;
+    return revisionReaderUrl(base.origin, id);
   } catch {
     return null;
   }

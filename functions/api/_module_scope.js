@@ -14,7 +14,9 @@ export function configuredCompanyModules(company={}){
 export function effectiveCompanyModules(company={}){
   const configured=configuredCompanyModules(company);
   if(company.id==='internal')return configured;
-  return CUSTOMER_MODULES.filter(id=>configured.includes('*')||configured.includes(id));
+  const available = CUSTOMER_MODULES.filter(id => configured.includes('*') || configured.includes(id));
+  if (company.id && company.access_scope !== 'projects' && configured.includes('mijnwerk')) available.push('mijnwerk');
+  return available;
 }
 export function hasModule(user,moduleId){const ids=user?.moduleIds||['*'];return ids.includes('*')||ids.includes(moduleId);}
 export function requireModule(user,...moduleIds){if(!moduleIds.some(id=>hasModule(user,id)))throw httpError('Deze functie is niet beschikbaar binnen het bedrijfspakket.',403,'MODULE_NOT_AVAILABLE');}

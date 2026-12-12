@@ -4,6 +4,8 @@ import {requireCompanyContext} from './_tenancy.js';
 import {readActiveState, sha256Hex} from './_state_storage.js';
 import {assertJsonComplexity, daySafeId, readJsonBody} from './_validation.js';
 
+import {changeBoardGuest, listBoardGuests, readGuestBoards} from './_planboard_guests.js';
+
 const views = new Set(['timeline','vertical-week','list','calendar']);
 const operations = new Set(['create','save','undo','redo','lock','unlock']);
 const keyFormat = /^[a-zA-Z0-9._:-]{1,120}$/;
@@ -57,12 +59,12 @@ function validateDocument(doc) {
   return links;
 }
 
-export async function planboardScope(context,write=false) {
+export async function planboardScope(context,write=false,{allowProjectReads=false}={}) {
   const scope=await requireCompanyContext(context,{requireExpectedCompany:write});
   const modules=configuredCompanyModules(scope.company);
-  if(scope.user.accessScope==='projects'||(!modules.includes('*')&&!modules.includes('planbord')))
+  if((scope.user.accessScope==='projects' && !allowProjectReads && !write) || (!modules.includes('*')&&!modules.includes('planbord')))
     throw httpError('Geen toegang tot dit bedrijfsplanbord.',403,'BOARD_ACCESS_REQUIRED');
-  if(write&&!canWriteState(scope.user)) throw httpError('Geen schrijfrechten voor dit planbord.',403,'WRITE_FORBIDDEN');
+  if(write&&(scope.user.accessScope==='projects'||!canWriteState(scope.user))) throw httpError('Geen schrijfrechten voor dit planbord.',403,'WRITE_FORBIDDEN');
   return scope;
 }
 async function revision(db,company,id,version) {
@@ -73,7 +75,10 @@ async function revision(db,company,id,version) {
 }
 export async function onRequestGet(context) {
   try {
-    const {db,tenantId}=await planboardScope(context),query=new URL(context.request.url).searchParams;
+    const scope=await planboardScope(context,false,{allowProjectReads:true}),{db,tenantId}=scope;
+    const query=new URL(context.request.url).searchParams;
+    if(scope.user.accessScope==='projects')return await readGuestBoards(scope,query,query.has('id')?key(query.get('id')):null);
+    if(query.has('members'))return await listBoardGuests(scope,key(query.get('id')));
     if(!query.has('id')){
       const result=await db.prepare(`SELECT board_id,name,version,locked,created_at,created_by,operation
         FROM cws_planboard_versions v WHERE company_id=? AND version=(
@@ -101,8 +106,10 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   try {
     assertSameOrigin(context.request,context.env);
-    const {db,tenantId,identity}=await planboardScope(context,true);
+    const scope=await planboardScope(context,true),{db,tenantId,identity}=scope;
     const body=await readJsonBody(context.request,512000);
+    if(plain(body)&&['grant-view','revoke-view'].includes(body.action))
+      return await changeBoardGuest(scope,key(body.boardId),body.action,body.email);
     if(!plain(body)||!operations.has(body.action)||!Number.isSafeInteger(body.version)||body.version<0) invalid();
     const id=key(body.boardId),requestId=key(body.requestId),actor=identity.email;
     const hash=await sha256Hex(JSON.stringify(body));
@@ -144,6 +151,10 @@ export async function onRequestPost(context) {
       const active=await readActiveState(db,{recover:false});
       const valid=new Set((active.state?.planningAssignments||[]).filter(a=>!a.deleted&&!a.deletedAt).map(a=>a.id));
       if([...links].some(id=>!valid.has(id)))throw httpError('Een gekoppelde inzet bestaat niet meer.',409,'ASSIGNMENT_CHANGED');
+      if(['create','save'].includes(body.action)){
+        const dates=new Map(active.state.planningAssignments.map(a=>[a.id,a.date]));
+        for(const row of document.rows) if(row.assignmentId) row.assignmentDate=dates.get(row.assignmentId)||null;
+      }
       stateVersion=active.version;
     }
     const timestamp=new Date().toISOString();
