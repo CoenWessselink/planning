@@ -84,8 +84,10 @@
     const {esc}=ctx;
     const rows=history.map(item=>L.html`<tr><td>${esc(clock(item.createdAt))}</td><td>${esc(products[item.product])}<small>${esc(item.companyId)}</small></td>
       <td>${esc(item.email)}</td><td>${esc(item.active?_t('Toegang herstellen'):_t('Toegang intrekken'))}
-      <small>${esc(outcomes[item.outcome])}</small></td><td>${esc(item.actor)}<small>${esc(item.reason)}</small></td></tr>`);
-    const older=next?registryLink(ctx,{customer,beforeAccess:next},_t('Eerdere wijzigingen')):'';
+      <small>${esc(outcomes[item.outcome])}</small>
+      ${item.outcome==='unconfirmed' && item.actor===ctx.session.user.email && item.customerVersion===customer.version ?
+        ctx.button(_t('Verzoek hervatten'),'access-resume',true,'data-seq="'+item.seq+'"'):''}</td><td>${esc(item.actor)}<small>${esc(item.reason)}</small></td></tr>`);
+    const older=next?registryLink(ctx,{customer:customer.id,beforeAccess:next},_t('Eerdere wijzigingen')):'';
     return rows.length?ctx.panel(_t('Toegangshistorie'),'',L.html`<div class="table-wrap"><table><thead><tr>
       <th>Datum</th><th>Product</th><th>E-mailadres</th><th>Status</th><th>Gebruiker</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>${older}`):'';
   }
@@ -132,11 +134,22 @@
       return {html:heading(data.customer.name,registryTitle(),registryLink(ctx,{},_t('Alle klantdossiers'))+
         button(_t('Productkoppelingen bewerken'),'registry-edit'))+
         panel(_t('Productomgevingen'),'',L.html`<div class="table-wrap"><table><thead><tr><th>Product</th><th>Bedrijf</th><th>Status</th><th>Pakket</th><th>Gebruikers / limiet</th><th>Einde proefperiode</th><th></th></tr></thead><tbody>${items.join('')}</tbody></table></div>`)+
-        accessPanel(ctx,log.history,log.next,id)+mail+
+        accessPanel(ctx,log.history,log.next,data.customer)+mail+
         panel(_t('Wijzigingshistorie'),'',L.html`<div class="table-wrap"><table><thead><tr><th>Versie</th><th>Datum</th><th>Gebruiker</th><th>Reden</th></tr></thead><tbody>${entries.join('')}</tbody></table></div>${older}`),
         bind(){
           bindAction('registry-edit',()=>editRegistry(ctx,data.customer));
           for(const key of Object.keys(products))bindAction('access-'+key,()=>manageAccess(ctx,data.customer,key));
+          bindAction('access-resume',(_,node)=>{
+            const item=log.history.find(entry=>String(entry.seq)===node.dataset.seq);
+            if(!item)return;
+            const label=item.active?_t('Toegang herstellen'):_t('Toegang intrekken');
+            ctx.dialog(_t('Verzoek hervatten'),L.html`<p>${esc(products[item.product])} · ${esc(item.companyId)}</p>
+              <p>${esc(item.email)} · ${esc(label)}</p><p>${esc(item.reason)}</p>
+              <p>${esc(_t('Als dit verzoek nog niet is verwerkt, wordt het nu uitgevoerd.'))}</p>`,async()=>{
+              await api('/api/platform-access',{method:'POST',body:{action:'resume',id,version:data.customer.version,requestId:item.requestId}});
+              await ctx.render();
+            },_t('Verzoek hervatten'));
+          });
           bindMailStatus(ctx,data.customer.products.planning);
         }};
     }

@@ -38,7 +38,7 @@ function connection(env,product) {
   const otherTokens=['CWS_PLATFORM_MATERIAL_TOKEN','CWS_PLATFORM_WELD_TOKEN',
     product==='material'?'CWS_PLATFORM_WELD_ACCESS_TOKEN':'CWS_PLATFORM_MATERIAL_ACCESS_TOKEN'];
   const fail=()=>httpError('Producttoegang is voor deze koppeling niet ingesteld.',503,'ACCESS_NOT_CONFIGURED');
-  if(typeof token!=='string'|| !/^[!-~]{32,512}$/.test(token) || otherTokens.some(key=>env[key]===token))throw fail();
+  if(typeof token!=='string'|| !/^[!-~]{32,512}$/.test(token) || token.includes(',') || otherTokens.some(key=>env[key]===token))throw fail();
   let url;
   try {url=new URL(env[prefix+'_ORIGIN']);} catch {throw fail();}
   if(url.protocol!=='https:'||url.username||url.password||url.pathname!=='/'||url.search||url.hash)throw fail();
@@ -98,11 +98,25 @@ async function apply(db,input,command,target) {
   return result(command,await db.prepare('SELECT status,role,version FROM cws_platform_access_receipts WHERE request_id=?')
     .bind(requestId).first());
 }
+// A closed browser can recover an uncertain operation. The original actor
+// must request the same dossier version, and all mutation data comes from storage.
+async function resume(db,input,actor) {
+  if(typeof input.requestId!=='string' || !uuid.test(input.requestId) ||
+     typeof input.id!=='string' || !idPattern.test(input.id) || !Number.isSafeInteger(input.version) ||
+     Object.keys(input).some(k=>!['action','requestId','id','version'].includes(k)))throw invalid();
+  const row=await db.prepare(`SELECT product,email,active,reason,expected_version FROM cws_platform_access_requests
+    WHERE request_id=? AND actor=? AND customer_id=? AND customer_version=? AND product IN ('material','weld')`)
+    .bind(input.requestId.toLowerCase(),actor,input.id,input.version).first();
+  if(!row)throw httpError('Oorspronkelijk verzoek niet gevonden.',404,'ACCESS_REQUEST_NOT_FOUND');
+  return {...input,action:'set',product:row.product,email:row.email,active:Boolean(row.active),
+    reason:row.reason,expectedVersion:row.expected_version};
+}
 export async function onRequestPost(context) {
   try {
     assertSameOrigin(context.request,context.env);
     const {db,identity}=await requirePlatformContext(context);
-    const input=await readJsonBody(context.request,4096);
+    const body=await readJsonBody(context.request,4096);
+    const input=body?.action==='resume'?await resume(db,body,identity.email):body;
     const command=parse(input,identity.email);
     const customer=await db.prepare('SELECT * FROM cws_platform_customers WHERE id=?').bind(input.id).first();
     if(!customer)throw httpError('Klant niet gevonden.',404,'CUSTOMER_NOT_FOUND');

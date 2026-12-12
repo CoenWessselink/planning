@@ -1,5 +1,7 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Verzoek hervatten":{"en":"Resume request","de":"Anfrage fortsetzen"},
+  "Als dit verzoek nog niet is verwerkt, wordt het nu uitgevoerd.":{"en":"If this request has not been processed yet, it will be executed now.","de":"Wenn diese Anfrage noch nicht bearbeitet wurde, wird sie jetzt ausgeführt."},
   "Producttoegang":{"en": "Product access", "de": "Produktzugang"},
   "Toegang intrekken":{"en": "Revoke access", "de": "Zugang entziehen"},
   "Toegang herstellen":{"en": "Restore access", "de": "Zugang wiederherstellen"},

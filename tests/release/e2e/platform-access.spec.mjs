@@ -37,3 +37,30 @@ test('admin can inspect, revoke and restore one invited user and review mail sta
   await page.reload();
   await expect(page.getByText('Uitgevoerd',{exact:true})).toHaveCount(2);
 });
+
+test('only the original operator can explicitly resume an uncertain request from history',async({page,baseURL})=>{
+  const id=crypto.randomUUID(),requestId=crypto.randomUUID(),actor='local-admin@cws.test';
+  const reg=await page.request.post('/api/platform-customers',{headers:{Origin:baseURL},data:{
+    id,version:0,name:'Resume '+id,reason:'Registration',products:{planning:null,material:'m1',weld:null}}});
+  expect(reg.status()).toBe(201);
+  let resumed=false;
+  await page.route('**/api/platform-access**',async route=>{
+    if(route.request().method()==='POST'){
+      expect(route.request().postDataJSON()).toEqual({id,version:1,requestId,action:'resume'});
+      resumed=true;
+      return route.fulfill({json:{ok:true}});
+    }
+    const entry={seq:2,requestId,product:'material',companyId:'m1',customerVersion:1,actor,reason:'Review',
+      email:'member@example.test',createdAt:'2026-01-01T10:00:00Z',active:false,outcome:resumed?'applied':'unconfirmed'};
+    return route.fulfill({json:{ok:true,next:null,history:[entry,{...entry,seq:1,actor:'other@example.test'}]}});
+  });
+  await page.goto('/beheer/?lang=nl&tab=platform&section=producten&customer='+id);
+  const resume=page.locator('[data-action="access-resume"]');
+  await expect(resume).toHaveCount(1);
+  await resume.click();
+  await expect(page.locator('#portalDialog')).toContainText('member@example.test');
+  expect(resumed).toBe(false);
+  await page.locator('#dialogSubmit').click();
+  await expect(resume).toHaveCount(0);
+  expect(resumed).toBe(true);
+});
