@@ -167,6 +167,7 @@ export async function requirePlatformContext(context) {
 export function memberError(error) {
   const text=String(error?.message||error);
   if (/CWS_LAST_ADMIN_REQUIRED|last_active_admin/i.test(text)) return httpError('De laatste actieve beheerder moet behouden blijven.',409,'LAST_ADMIN_REQUIRED');
+  if (/CWS_PLATFORM_SUSPENDED/i.test(text)) return httpError('De platformbeheerder heeft deze toegang ingetrokken.',409,'PLATFORM_SUSPENDED');
   if (/CWS_SEAT_LIMIT/i.test(text)) return httpError('Het maximum aantal actieve gebruikers is bereikt.',409,'SEAT_LIMIT_REACHED');
   return error;
 }

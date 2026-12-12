@@ -26,6 +26,8 @@ jobs:
           tests/release/integration/multicompany.test.mjs
           tests/release/integration/planboard-revisions.test.mjs
           tests/release/integration/planning-move-scenarios.test.mjs
+          tests/release/integration/platform-access.test.mjs
+          tests/release/integration/platform-mail.test.mjs
           tests/release/integration/platform-product-status.test.mjs
           tests/release/integration/platform-r06.test.mjs
           tests/release/integration/planning-share.test.mjs
