@@ -801,6 +801,12 @@
     };
     el.oninput = event => {
       const field = event.target.dataset.dp;
+      // WebKit can deliver a completed date via input without a change event.
+      // Keep keyboard segments in draft until Enter or blur commits the edit.
+      if (event.target === dateInput && !editingSegment && !dateDraft &&
+          dateInput.value !== view.date && M().validDate(dateInput.value)) {
+        return finishDateEdit();
+      }
       if (field === "query") { view.query = event.target.value; saveView(); render(); }
       if (field === "paletteQuery") { paletteQueries[view.panel] = event.target.value; render(); }
     };

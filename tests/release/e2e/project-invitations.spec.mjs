@@ -51,7 +51,15 @@ test('acceptance preserves language and opens the invited project and read-only 
     const menuPath=info.outputPath('project-viewer-daily-planning-menu-en.png');await page.screenshot({path:menuPath});await info.attach('project-viewer-daily-planning-menu-en',{path:menuPath,contentType:'image/png'});
     await shortcut.click();await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
     const frame=page.frameLocator('#appFrame');await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');await expect(frame.locator('html')).toHaveAttribute('lang','en');
+    const selectedDay=()=>frame.locator('[data-dp="date"]').evaluate(node=>node.ownerDocument.defaultView.CWS_DayPlanningBoard.getState().date);
+    // Reproduce WebKit's input-only native date selection in all browsers.
+    await frame.locator('[data-dp="date"]').evaluate(node=>{
+      node.value='2026-12-09';
+      node.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    await expect.poll(selectedDay).toBe('2026-12-09');
     await frame.locator('[data-dp="date"]').fill('2026-12-07');
+    await expect.poll(selectedDay).toBe('2026-12-07');
     await expect(frame.locator('.dp-desktop-content')).toContainText('Project Beta');await expect(frame.locator('.dp-desktop-content')).not.toContainText('Project Alfa');
     expect(await page.evaluate(()=>Object.keys(CWS.getState().projects.byId))).toEqual(['P-B']);
     await frame.locator('[data-action="filters"]').click();
