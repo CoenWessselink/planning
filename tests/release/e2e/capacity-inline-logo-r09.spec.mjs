@@ -1,3 +1,4 @@
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
 import {test,expect} from '@playwright/test';
 import { selectApp } from '../helpers/app-navigation.mjs';
 import fs from 'node:fs';
@@ -6,7 +7,7 @@ import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 const PID='logo-r09',ANCHOR='2026-11-30',LOGO_TIME='2026-01-02T03:04:05.000Z';
 const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6zQAAAABJRU5ErkJggg==','base64');
 const LOGO={dataUrl:'data:image/png;base64,'+PNG.toString('base64'),name:'logo-regressie.png',type:'image/png',size:PNG.length,updatedAt:LOGO_TIME};
-test.use({viewport:{width:1440,height:960}});
+test.use({storageState:internalCompanyStorage,viewport:{width:1440,height:960}});
 const headers=baseURL=>({'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:new URL(baseURL).origin});
 async function serverState(request,baseURL){const r=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL)});expect(r.ok(),await r.text()).toBe(true);return{version:Number(r.headers()['x-cws-version']),state:await r.json()};}
 async function seed(request,baseURL){

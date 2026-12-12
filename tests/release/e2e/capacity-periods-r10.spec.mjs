@@ -1,3 +1,4 @@
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
 import {test,expect} from '@playwright/test';
 import { selectApp } from '../helpers/app-navigation.mjs';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
@@ -50,7 +51,7 @@ async function custom(f,start,end,{mobile=false}={}){
 async function edit(target,value){await target.click();const input=target.locator('[data-cap-inline-hours]');await expect(input).toBeFocused();await input.fill(value);await input.press('Enter');}
 async function persist(page){expect(await page.evaluate(()=>CWS.persistNow('r10-period-proof'))).toBe(true);await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.unsynced)).toBe(false);}
 
-test.use({viewport:{width:1440,height:960}});
+test.use({storageState:internalCompanyStorage,viewport:{width:1440,height:960}});
 test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
 
 test('all day and month presets keep exact headers and independent preferences through scale changes and reload',async({page})=>{
