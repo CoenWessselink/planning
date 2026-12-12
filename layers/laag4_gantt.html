@@ -2339,7 +2339,13 @@ var CWS = window.CWS;</script>
       }
       if(!phaseData.length){
         const rows=(st.projects?.deptHours||[]).filter(r=>r.projectId===projectId);
-        phaseData = rows.length ? rows.map((r,i)=>({ id:`PH-${i+1}`, name:r.deptId||"Afdeling", tasks:[{id:`T-${i+1}`,name:r.deptId||"Werkzaamheden", days:5, colorKey:`c${(i%8)+1}`}]})) : [{id:"PH-E",name:"Engineering",tasks:[{id:"T-1",name:"Voorbereiding",days:5,colorKey:"c1"},{id:"T-2",name:"Uitvoering",days:5,colorKey:"c1"}]}];
+        // Keep the budget department as the allocation key; only its label is for display.
+        phaseData = rows.length ? rows.map((r,i)=>{
+          const source=String(r.deptId || r.department || r.dept || r.afdeling || "").trim();
+          const dept=CWS.departments?.resolve?.(source,st) || source;
+          const name=visibleDepartmentLabel(dept,st);
+          return {id:`PH-${i+1}`,name,dept,tasks:[{id:`T-${i+1}`,name,dept,days:5,colorKey:`c${(i%8)+1}`}]};
+        }) : [{id:"PH-E",name:"Engineering",tasks:[{id:"T-1",name:"Voorbereiding",days:5,colorKey:"c1"},{id:"T-2",name:"Uitvoering",days:5,colorKey:"c1"}]}];
       }
       const model={rows:[],sched:{}};
       const errors=[],fixedDates=new Map(),usedIds=new Set(),exactAliases=new Map(),sanitizedAliases=new Map(),nameAliases=new Map(),numberAliases=new Map();
