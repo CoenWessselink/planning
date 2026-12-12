@@ -17,6 +17,20 @@ for(const language of ['de','en'])test(`portal ${language}: all company and plat
     await expect(page.locator('#companyLabel')).toHaveText('Opslaan');
     await expect(page.locator('html')).toHaveAttribute('lang',language);
     await collect();
+    if(tab==='dossier'){
+      const main=page.locator('#portalMain');
+      await main.locator('[data-section="modules"]').click();
+      await expect(page).toHaveURL(/[?&]section=modules(?:&|$)/);
+      await expect(main.locator('.module-chips')).toHaveCount(2);
+      await expect(main.locator('.module-chips').first().locator('span')).toHaveCount(4);
+      await main.locator('[data-action="dossier-edit"]').click();
+      const groups=page.locator('#portalDialog .modules-grid');
+      await expect(groups).toHaveCount(2);
+      await expect(groups.first().locator('input:checked')).toHaveCount(4);
+      await expect(groups.last().locator('input[value="planbord"]')).toBeChecked();
+      await collect();
+      await page.locator('#closeDialog').click();
+    }
     const action={gebruikers:'invite-user',gegevens:'new-data-request',support:'new-ticket',platform:'platform-create'}[tab];
     if(action&&await page.locator(`[data-action="${action}"]`).count()){
       await page.locator(`[data-action="${action}"]`).first().click();

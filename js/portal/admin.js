@@ -197,7 +197,7 @@
     const {api,esc,heading,panel,button,field,select,bindAction,status,date}=ctx,id=new URLSearchParams(location.search).get('companyId');
     if(!id)return platform(ctx);
     const data=await api('/api/platform?companyId='+encodeURIComponent(id)),c=data.company,section=new URLSearchParams(location.search).get('section')||'overzicht';
-    const tabs=[['overzicht',_t('Overzicht')],['gebruikers',_t('Gebruikers')],[_t('modules'),_t('Modules en abonnement')],['gebruik',_t('Gebruik')],['support',_t('Support')],['historie',_t('Historie')]];
+    const tabs=[['overzicht',_t('Overzicht')],['gebruikers',_t('Gebruikers')],['modules',_t('Modules en abonnement')],['gebruik',_t('Gebruik')],['support',_t('Support')],['historie',_t('Historie')]];
     let body='',bind=()=>{};
     if(section==='overzicht'){
       const contacts=data.administration.contacts||[];
