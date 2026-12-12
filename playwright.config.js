@@ -1,6 +1,14 @@
 import { defineConfig } from "@playwright/test";
 const systemChromium = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined;
 
+const testPort = Number(process.env.PLAYWRIGHT_LOCAL_PORT || 8788);
+if (!Number.isInteger(testPort) || testPort < 1024 || testPort > 65535) {
+  throw new Error("PLAYWRIGHT_LOCAL_PORT must be a non-privileged TCP port");
+}
+const baseURL = `http://127.0.0.1:${testPort}`;
+// Keep older request fixtures and the browser on the same isolated local server.
+process.env.CWS_TEST_BASE_URL = baseURL;
+
 export default defineConfig({
   testDir: "./tests/release/e2e",
   timeout: 60_000,
@@ -11,15 +19,15 @@ export default defineConfig({
   reporter: [["list"], ["html", { outputFolder: "playwright-report", open: "never" }]],
   outputDir: "playwright-artifacts",
   webServer: {
-    command: "npm run dev:e2e",
-    url: "http://127.0.0.1:8788/api/health",
+    command: `node scripts/local-pages-server.mjs --profile=e2e --port=${testPort} --reset --build`,
+    url: baseURL + "/api/health",
     reuseExistingServer: false,
     timeout: 90_000,
     stdout: "pipe",
     stderr: "pipe"
   },
   use: {
-    baseURL: "http://127.0.0.1:8788",
+    baseURL,
     browserName: "chromium",
     extraHTTPHeaders: { "X-CWS-Local-User-Email": "local-admin@cws.test" },
     ...(systemChromium ? { launchOptions: { executablePath: systemChromium } } : {}),
