@@ -37,6 +37,7 @@
   const paletteQueries = { backlog: "", people: "", resources: "" };
   let contextNode = null, pendingCommit = false;
   let dateDraft = null, dateBlurPending = false;
+  let draggedCrew = null;
   let resourceById = new Map(), phasesByTask = new Map(), sourceOrder = new Map(), issueCache = new Map();
 
   let personal = null, personalWarning = "";
@@ -779,7 +780,11 @@
       if (action === "capacity") return CP().route("capaciteit");
       if (action === "weekend") return setState({weekend:!view.weekend});
       if (action === "today") return setState({ date: today() });
-      if (action === "prev" || action === "next") return navigateDate(action === "prev" ? -1 : 1);
+      if (action === "prev" || action === "next") {
+        // WebKit does not focus a button when the user clicks it.
+        actionNode.focus({ preventScroll: true });
+        return navigateDate(action === "prev" ? -1 : 1);
+      }
       if (action === "undo" || action === "redo") { api()?.[action]?.(); return render(); }
       if (action === "add-assignment") return invoke("openAssignment", { date: view.date, departmentId: view.departmentId, projectId: view.projectId, resourceId: actionNode.dataset.defaultResource || view.resourceId });
       if (action === "add-person") return invoke("openEmployee", { departmentId: view.departmentId });
@@ -824,6 +829,9 @@
       const field = target.dataset.dp; if (!field || ["query", "paletteQuery"].includes(field)) return;
       if (field === "layout") return setState({layout:target.value,datedPeriod:({classic:"week",calendar:"month"})[target.value]||""});
       if (field === "date") {
+        // A text fallback emits change just before blur. Let blur commit it
+        // without replacing the input while Tab is transferring focus.
+        if (target.type === "text" && dateDraft === target) return;
         // Native segmented date controls emit change after each digit, even for "0002".
         if (!editingSegment) {
           dateDraft = null;
@@ -865,7 +873,7 @@
     el.ondragstart = nativeDragStart;
     el.ondragover = nativeDragOver;
     el.ondrop = nativeDrop;
-    el.ondragend = () => { document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target")); };
+    el.ondragend = () => { draggedCrew = null; document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target")); };
   }
   function keyboard(event) {
     const target = event.target;
@@ -1003,21 +1011,31 @@
     return commit([next], "dayplanning_work_scheduled", t("Werk ingepland"));
   }
   function nativeDragStart(event) {
+    draggedCrew = null;
     const column = event.target.closest("[data-column]"), chip = event.target.closest("[data-group]"), row = event.target.closest("[data-row-drag]"), picker = event.target.closest("[data-payload]");
     const payload = column ? { kind: "column", key: column.dataset.column } : chip ? { kind: "group", key: chip.dataset.group } : row ? { kind: "row", key: row.dataset.rowDrag } : picker ? JSON.parse(picker.dataset.payload) : null;
     if (!payload) { event.preventDefault(); return; }
+    // WebKit may strip the custom MIME type during native drag. Only allow
+    // a fallback for an ongoing crew drag from this board, never pasted text.
+    if (picker && payload.kind === "crew") draggedCrew = { node: picker, id: payload.id };
     event.dataTransfer.effectAllowed = picker ? "copy" : "move";
     event.dataTransfer.setData("application/x-cws-dayplanning", JSON.stringify(payload));
     event.dataTransfer.setData("text/plain", payload.key || payload.id || "");
   }
   function nativeDragOver(event) {
     const target = event.target.closest("[data-board-day],.dp-track,[data-assignment-id],.dp-groupbar,[data-column],[data-row-key],[data-mobile-resource-id]"); if (!target) return;
-    if (![...event.dataTransfer.types].includes("application/x-cws-dayplanning")) return;
-    event.preventDefault(); event.dataTransfer.dropEffect = event.dataTransfer.effectAllowed === "copy" ? "copy" : "move";
+    const localCrew = draggedCrew && root().contains(draggedCrew.node);
+    if (!localCrew && ![...event.dataTransfer.types].includes("application/x-cws-dayplanning")) return;
+    event.preventDefault(); event.dataTransfer.dropEffect = localCrew || event.dataTransfer.effectAllowed === "copy" ? "copy" : "move";
     document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target")); target.classList.add("dp-drop-target");
   }
   function nativeDrop(event) {
-    const raw = event.dataTransfer.getData("application/x-cws-dayplanning"); if (!raw) return;
+    const crew = draggedCrew;
+    draggedCrew = null;
+    let raw = event.dataTransfer.getData("application/x-cws-dayplanning");
+    if (!raw && crew && root().contains(crew.node) && event.dataTransfer.getData("text/plain") === crew.id)
+      raw = JSON.stringify({ kind: "crew", id: crew.id });
+    if (!raw) return;
     event.preventDefault(); document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target"));
     let payload; try { payload = JSON.parse(raw); } catch (_) { return; }
     if (["column", "group"].includes(payload.kind)) {
