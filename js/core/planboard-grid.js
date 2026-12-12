@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   window.CWSLocale?.register?.({
+    "Volledig scherm verlaten":{"en":"Exit full screen","de":"Vollbild verlassen"},
     "Samen scrollen":{"en":"Synchronise scrolling","de":"Synchron scrollen"},
     "Bestaande cellen overschrijven?":{"en":"Overwrite existing cells?","de":"Vorhandene Zellen überschreiben?"},
     "Rijhoogte":{"en":"Row height","de":"Zeilenhöhe"},
@@ -57,7 +58,32 @@
     dialog.className = 'cws-board-editor';
     dialog.setAttribute('aria-label', tr(heading));
     dialog.innerHTML = '<header><h2>'+txt(heading)+'</h2><button data-act="close" aria-label="'+txt('Sluiten')+'">×</button></header><div class="pb-actions"></div><p role="status" aria-live="polite"></p><div class="pb-grid-scroll"></div>';
-    document.body.append(dialog);
+    // A native dialog cannot be the target of requestFullscreen.
+    const host=document.createElement('div');
+    host.className='pb-monitor-host';
+    document.body.append(host);host.append(dialog);
+    const monitor=()=>document.fullscreenElement===host||host.classList.contains('pb-expanded');
+    const syncMonitor=()=>{
+      const toggle=dialog.querySelector('[data-act="fullscreen"]');
+      if(!toggle)return;
+      toggle.textContent=tr(monitor()?'Volledig scherm verlaten':'Volledig scherm');
+      toggle.setAttribute('aria-pressed',String(monitor()));
+    };
+    host.onfullscreenchange=syncMonitor;
+    async function toggleMonitor(){
+      if(document.fullscreenElement===host)await document.exitFullscreen();
+      else if(host.classList.contains('pb-expanded'))host.classList.remove('pb-expanded');
+      else if(document.fullscreenEnabled&&host.requestFullscreen){
+        const focus=document.activeElement;
+        await host.requestFullscreen();
+        // Bring the modal above the newly promoted fullscreen element and its backdrop.
+        if(dialog.open&&host.isConnected){
+          dialog.close();dialog.showModal();focus?.focus({preventScroll:true});
+        }
+      }
+      else host.classList.add('pb-expanded');
+      syncMonitor();
+    }
     dialog.showModal();
     const toolbar = dialog.querySelector('.pb-actions'), pane = dialog.querySelector('.pb-grid-scroll');
     const status = message => { dialog.querySelector('[role=status]').textContent = message || ''; };
@@ -75,7 +101,7 @@
     const doc = () => board.document;
     const write = () => editable && board && !board.locked && !busy && !conflicted;
     function leave() { return !dirty || window.confirm(tr('Niet-opgeslagen wijzigingen verlaten?')); }
-    function close() { if (!busy && leave()) { closePreview(); clearInterval(timer); document.removeEventListener('visibilitychange',refreshBoard); dialog.close(); dialog.remove(); } }
+    function close() { if (!busy && leave()) { closePreview(); clearInterval(timer); document.removeEventListener('visibilitychange',refreshBoard); second?.dispose(); dialog.close(); host.remove(); } }
     dialog.oncancel = e => { e.preventDefault(); close(); };
     async function request(query = '', body, endpoint='/api/planboards') {
       if (!identity?.companyId || !identity.email || !contextValid()) throw Error(tr('Open de bedrijfsomgeving opnieuw.'));
@@ -274,6 +300,7 @@
           actionButton('undo','Ongedaan',board.locked||!past.length&&!board.canUndo)+actionButton('redo','Opnieuw',board.locked||!future.length&&!board.canRedo)+
           actionButton('revisions',window.CWSBoardPublication.label(),dirty||conflicted)+actionButton('lock',board.locked?'Ontgrendelen':'Vastzetten',dirty):'')+(board?(canShare?actionButton('share','Delen met projectgasten'):'')+actionButton('print','Afdrukken')+(!guest?actionButton('history','Historie')+actionButton('split','Tweede planbord'):'')+actionButton('theme',dialog.classList.contains('pb-dark')?'Licht':'Donker')+actionButton('fullscreen','Volledig scherm'):'');
       if(board&&write()&&doc().rows.some(row=>row.hidden))toolbar.insertAdjacentHTML('beforeend',actionButton('unhide','Alle rijen tonen'));
+      syncMonitor();
       toolbar.querySelectorAll('button,select').forEach(el=>{if(busy)el.disabled=true;});
     }
     function render(){
@@ -624,7 +651,7 @@
         const filtered=new Set(doc().rows.filter(row=>!row.hidden&&!masked.has(row.id)&&matches(row,doc().columns,filter)).map(row=>row.id));
         printPreview=window.CWSFreeBoardPrint({board,filtered,selection:bounds(),display:readCell,company:identity.companyName||'',checkAccess:guest?checkAccess:null});return;
       }
-      if(id==='fullscreen'){if(document.fullscreenElement)await document.exitFullscreen();else await dialog.requestFullscreen();return;}
+      if(id==='fullscreen')return toggleMonitor();
       if(['save','undo','redo','lock'].includes(id)&&!editable)return;
       if(id==='save'&&(!write()||!dirty))return;
       if(id==='history'){

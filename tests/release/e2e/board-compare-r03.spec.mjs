@@ -42,7 +42,22 @@ test('Vergelijk twee bordvensters onafhankelijk of met gekoppelde verticale schu
   await page.screenshot({path:info.outputPath('compare.png')});
   await action('split').click();
   await expect(b).toHaveCount(0);
+  for(const [type,locator] of [['cel',a.locator('[data-r="2"][data-c="1"]')],['kolom',a.locator('[data-col="1"]')],['rij',a.locator('[data-row="3"]')]]){
+    await locator.click({button:'right'});
+    await expect(dialog.locator('.pb-grid-menu')).toBeVisible();
+    await page.screenshot({path:info.outputPath('menu-'+type+'.png')});
+    await page.keyboard.press('Escape');
+  }
+  await action('fullscreen').click();
+  await expect.poll(()=>dialog.evaluate(n=>document.fullscreenElement===n.parentElement)).toBe(true);
+  await expect(action('fullscreen')).toHaveAttribute('aria-pressed','true');
+  await expect.poll(()=>dialog.evaluate(node=>node.contains(document.elementFromPoint(innerWidth/2,innerHeight/2)))).toBe(true);
+  await dialog.getByRole('gridcell').first().click();
+  await page.screenshot({path:info.outputPath('monitor.png')});
   await action('theme').click();
   await expect(dialog).toHaveClass(/pb-dark/);
   await page.screenshot({path:info.outputPath('monitor-dark.png')});
+  await action('fullscreen').click();
+  await expect(action('fullscreen')).toHaveAttribute('aria-pressed','false');
+  await expect.poll(()=>dialog.evaluate(()=>document.fullscreenElement===null)).toBe(true);
 });
