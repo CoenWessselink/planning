@@ -2,6 +2,23 @@
 
 **Ontwikkelversie R07** voor de gezamenlijke testbranch. Dit overzicht werkt de bevindingen van [R05](../evidence/91002-r05/README.md) en [R06](91002-afstemming-r06.md) bij. De laatste kolom beschrijft de grenzen van de proef. Een productiebesluit en een gebruikersscore zijn afzonderlijke beslissingen.
 
+## Uitslag van de eindcontrole
+
+**De volledige browserreeks is opnieuw uitgevoerd na de laatste samenvoeging. Alle 617 proeven zijn geslaagd** op [Planning d8401ba8](https://github.com/CoenWessselink/planning/commit/d8401ba85372c491744eef6bdc11b0fc2a330999). De vijf browsergroepen telden 146, 102, 123, 123 en 120 tests. De overige drie proeven controleerden de navigatie in het afzonderlijke routerprofiel. Geen automatische herhalingen. De opbouw van de distributiemap was afgerond vóór de browserproeven begonnen.
+
+| Controle op de definitieve combinatie | Geslaagd |
+|---|---:|
+| Unittests Planning | 538 van 538 |
+| Integratietests Planning, inclusief twee upgrades van bestaande databases | 443 van 443 |
+| Statische tests Planning | 13 van 13 |
+| Browserproeven Planning | 617 van 617 |
+| Geselecteerde Node-tests Material op ac8f027a | 145 van 145 |
+| Afzonderlijke API-proeven voor lasinspecties op ca3a8ab2 | 3 van 3 |
+
+De 34 gewijzigde bestanden van de gezamenlijke Planning-commit zijn na het plaatsen teruggelezen. De code komt overeen met de geteste versie. Deze laatste wijziging betreft uitsluitend dit verslag.
+
+De uitkomst is technisch getoetst op de ontwikkelversies. De grenzen per planbord, de externe praktijkproef en het ontbreken van een productie-uitrol staan hieronder apart benoemd.
+
 ## De vijftien onderdelen
 
 | Onderdeel | Wat werkt en is gecontroleerd | Grens van de controle |
@@ -40,7 +57,7 @@ De gezamenlijke commit bevat [91002-werkversie e7204b89](https://github.com/Coen
 3. Controleer het beheer vanuit Planning met tests/release/cross-product/material-access.mjs en de vrijgave met tests/release/cross-product/release-evidence.mjs. De lokale ketenproef maakt en verwijdert uitsluitend fictieve gegevens.
 4. Open in WeldInspectPro de inspectie vanuit de dagplanning. De terugkeerproef met de [aangescherpte toestemmingscontrole](https://github.com/CoenWessselink/nen-1090-app/commit/3ea5fa3478b395f8fecbcbf51ab523f124721e0c) bindt de keuze aan de geopende link, het project, de gekozen las en de voltooide opslag.
 
-## Meetresultaten
+## Eerdere controles en meetresultaten
 
 **Planning** slaagde bij de volledige proef op 9cba5bd8 met de R07-wijzigingen voor 538 unittests, 441 integratietests en 13 statische tests. De syntaxiscontrole, de beveiligingscontrole van 209 programmabestanden en de controle van de 410 bestanden in de build slaagden. Ook de beheerproef met de Material-API en de gerichte 53 browserproeven voor bronkeuze, vrijgave, dagplanning en personeel slaagden. De gerichte proeven overlappen met de volledige browserreeks.
 
