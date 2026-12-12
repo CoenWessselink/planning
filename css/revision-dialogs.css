@@ -69,3 +69,9 @@ dialog.cws-sharing .share-period{
 .share-period legend{font-weight:600}
 .share-period small{grid-column:1/-1}
 @media (max-width:480px){dialog.cws-sharing .share-period{grid-template-columns:1fr}}
+dialog.pb-revisions .share-period label:has([name=dateColumn]){grid-column:1/-1}
+dialog.pb-revisions .share-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 12px}
+dialog.pb-revisions .share-options label{margin:0}
+dialog.pb-revisions .share-stats{display:block;color:#115e9a}
+dialog.pb-revisions .share-period small{color:#415e77}
+dialog.pb-revisions button:disabled{opacity:.55;cursor:not-allowed}

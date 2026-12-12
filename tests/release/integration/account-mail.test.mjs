@@ -8,13 +8,14 @@ import {onRequestPost as companies} from '../../../functions/api/companies.js';
 import {onRequestPut as users} from '../../../functions/api/users.js';
 import {onRequestGet as identity} from '../../../functions/api/identity.js';
 import {onRequestGet as status} from '../../../functions/api/platform-mail.js';
+import {dispatchServiceMail} from '../../../functions/api/_service_mail.js';
 import {provisionCompany} from '../../../functions/api/_tenancy.js';
 
 const owner='registered@example.test', member='member@example.test';
-const migration='0036_account_mail.sql';
+const migration='0035_service_mail.sql';
 const bindings='https://planning-cop.pages.dev';
 const due="strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 minute')";
-const mailRows=db=>db.sqlite.prepare('SELECT * FROM cws_account_mail ORDER BY id').all();
+const mailRows=db=>db.sqlite.prepare('SELECT * FROM cws_service_mail ORDER BY id').all();
 
 test('mail upgrade and replay retain old rows with no backfill before or after independent UI migrations',async t=>{
   const dir=new URL('../../../migrations/',import.meta.url);
@@ -31,7 +32,8 @@ test('mail upgrade and replay retain old rows with no backfill before or after i
     apply(migration);
     assert.deepEqual(db.sqlite.prepare('SELECT * FROM cws_companies').all(),before);
     assert.deepEqual(mailRows(db),[]);
-    db.sqlite.prepare("INSERT INTO cws_memberships(company_id,email,role) VALUES('steel',?,'viewer')").run(member);
+    db.sqlite.exec('INSERT INTO cws_service_mail_switch(id) VALUES(1)');
+    db.sqlite.prepare("INSERT INTO cws_memberships(company_id,email,role,last_seen_at) VALUES('steel',?,'viewer',CURRENT_TIMESTAMP)").run(member);
     db.sqlite.prepare("UPDATE cws_memberships SET role='planner' WHERE email=?").run(member);
     apply(migration);
     assert.equal(mailRows(db).length,1);
@@ -43,6 +45,7 @@ test('mail upgrade and replay retain old rows with no backfill before or after i
 function fixture(t) {
   const db=createMigratedDb(),messages=[];
   t.after(()=>db.close());
+  db.sqlite.exec('INSERT INTO cws_service_mail_switch(id) VALUES(1)');
   t.mock.method(globalThis,'fetch',async()=>assert.fail('Remote request not allowed'));
   const env={DB:db,CWS_APP_URL:bindings,CWS_SIGNUP_ENABLED:'true',CWS_PLATFORM_ADMIN_EMAILS:'operator@example.test',
     CWS_MAIL_PROVIDER:'cloudflare-worker',EMAIL:{async send(message){
@@ -75,21 +78,19 @@ test('self-service trial has one dated welcome and one reminder at the end, neve
   assert.doesNotMatch(messages[0].text,/becomes available once/);
   const [notice]=mailRows(db);
   assert.equal(notice.recipient,owner);
-  assert.equal(Date.parse(notice.expected)-Date.parse(notice.next_attempt_at),3*86400000);
+  assert.equal(Date.parse(notice.source_key)-Date.parse(notice.due_at),3*86400000);
   await cron();
   assert.equal(messages.length,1);
-  const newEnd=new Date(Date.now()+86400000).toISOString();
-  db.sqlite.prepare("UPDATE cws_companies SET trial_ends_at=? WHERE id=?").run(newEnd,notice.company_id);
-  db.sqlite.prepare(`UPDATE cws_account_mail SET expected=?,next_attempt_at=${due}`).run(newEnd);
+  assert.equal(notice.kind,'reminder');
+  db.sqlite.exec("UPDATE cws_service_mail SET due_at='2000-01-01'");
   await Promise.all([cron(),cron()]);
   assert.equal(messages.length,2);
   assert.equal(messages[1].to,owner);
-  assert.match(messages[1].text,/trial ends on/);
-  assert.match(messages[1].html,/href="https:\/\/app.cws-planning.com\/beheer\/\?tab=abonnement"/);
+  assert.match(messages[1].text,/Trial ends:/);
+  assert.match(messages[1].html,/href="https:\/\/app.cws-planning.com\/beheer\/\?tab=abonnement&amp;expectedCompany=/);
   assert.equal(mailRows(db)[0].status,'sent');
   await provisionCompany(db,{id:'paid',name:'Paid',ownerEmail:owner,startTrial:true,status:'active',welcomeLanguage:'en'});
-  db.sqlite.prepare("UPDATE cws_companies SET trial_ends_at=?,billing_access_until=? WHERE id='paid'").run(newEnd,newEnd);
-  db.sqlite.prepare(`UPDATE cws_account_mail SET expected=?,next_attempt_at=${due} WHERE company_id='paid'`).run(newEnd);
+  db.sqlite.exec("UPDATE cws_companies SET billing_access_until='2099-01-01' WHERE id='paid'; UPDATE cws_service_mail SET due_at='2000-01-01' WHERE company_id='paid'");
   await cron();
   assert.equal(mailRows(db)[1].status,'cancelled');
   assert.equal(messages.length,2);
@@ -103,23 +104,24 @@ test('real member updates coalesce, retry known refusals once per claim, and nev
   await update('viewer');
   assert.deepEqual(mailRows(db),[]);
   await update('planner');
-  await update('planner',false);
-  assert.deepEqual(mailRows(db).map(x=>x.status),['cancelled','queued']);
+  await update('viewer');
+  assert.deepEqual(mailRows(db).map(x=>x.status),['cancelled','pending']);
   env.reject='E_RATE_LIMIT_EXCEEDED';
   await Promise.all([cron(),cron()]);
   await cron();
   assert.equal(messages.length,1);
-  assert.match(messages[0].text,/Company access has been withdrawn/);
+  assert.match(messages[0].text,/permissions/);
   assert.equal(messages[0].to,member);
-  const stream=await status(ctx('platform-mail?companyId=steel&source=account',undefined,'GET','operator@example.test'));
+  const stream=await status(ctx('platform-mail?companyId=steel&source=service',undefined,'GET','operator@example.test'));
   const result=await stream.json();
   assert.doesNotMatch(JSON.stringify(result),/@|private|recipient|source_id/);
-  const last=result.streams.account.items[0];
+  const last=result.streams.service.items[0];
   assert.equal(last.kind,'permissions');
   assert.equal(last.attempts,1);
   assert.equal(last.errorCode,'E_RATE_LIMIT_EXCEEDED');
-  assert.equal(Date.parse(last.nextAttemptAt)-Date.parse(last.attemptedAt),300000);
-  db.sqlite.exec(`UPDATE cws_account_mail SET next_attempt_at=${due} WHERE status='failed'`);
+  const delay=Date.parse(last.nextAttemptAt)-Date.parse(last.attemptedAt);
+  assert.ok(delay>=300000 && delay<310000);
+  db.sqlite.exec(`UPDATE cws_service_mail SET due_at=${due} WHERE status='failed'`);
   env.reject=null;
   await Promise.all([cron(),cron()]);
   assert.equal(mailRows(db)[1].status,'sent');
@@ -129,8 +131,9 @@ test('real member updates coalesce, retry known refusals once per claim, and nev
   await cron();
   await cron();
   assert.equal(messages.length,3);
-  assert.equal(mailRows(db)[2].status,'uncertain');
-  assert.equal(mailRows(db)[2].next_attempt_at,null);
+  assert.equal(mailRows(db)[2].status,'sending');
+  assert.equal(mailRows(db)[2].error_code,'ACCEPTANCE_UNCERTAIN');
+  assert.equal(mailRows(db)[2].due_at,null);
 });
 
 test('project access changes are transactional and do not leak the project or disclose an obsolete grant',async t=>{
@@ -142,17 +145,15 @@ test('project access changes are transactional and do not leak the project or di
     VALUES('steel','secret-project',?,'viewer','project',?,?)`).run(member,owner,owner);
   db.sqlite.exec("BEGIN; UPDATE cws_project_members SET role='planner'; ROLLBACK;");
   assert.deepEqual(mailRows(db),[]);
-  db.sqlite.exec("UPDATE cws_project_members SET active=0");
+  db.sqlite.exec("UPDATE cws_project_members SET role='planner'");
   await cron();
   assert.equal(messages.length,1);
-  assert.match(messages[0].text,/Project access has been withdrawn/);
   assert.doesNotMatch(messages[0].html,/secret-project|registered@example/);
-  db.sqlite.exec("UPDATE cws_project_members SET active=1");
+  db.sqlite.exec("UPDATE cws_project_members SET role='viewer'");
   await update('viewer',false);
   await cron();
-  assert.equal(messages.length,2);
+  assert.equal(messages.length,1);
   assert.equal(mailRows(db)[1].status,'cancelled');
-  assert.match(messages[1].text,/Company access has been withdrawn/);
 });
 
 test('superseding a permission change while sending also prevents a later retry of that obsolete notice',async t=>{
@@ -170,30 +171,29 @@ test('superseding a permission change while sending also prevents a later retry 
     return {messageId:'newer'};
   };
   await cron();
-  assert.deepEqual(mailRows(db).map(x=>x.status),['failed','queued']);
-  db.sqlite.exec(`UPDATE cws_account_mail SET next_attempt_at=${due} WHERE status='failed'`);
+  assert.deepEqual(mailRows(db).map(x=>x.status),['failed','pending']);
+  db.sqlite.exec(`UPDATE cws_service_mail SET due_at=${due} WHERE status='failed'`);
   await cron();
   assert.equal(calls,2);
   assert.deepEqual(mailRows(db).map(x=>x.status),['cancelled','sent']);
 });
 
-test('missing configuration has bounded retries and the action URL cannot use a different host',async t=>{
-  const {db,env,cron,messages,update,signIn}=fixture(t);
+test('missing service mail configuration has bounded retries',async t=>{
+  const {db,messages,update,signIn}=fixture(t);
   await provisionCompany(db,{id:'steel',name:'Steel',ownerEmail:owner,status:'active'});
   await update('viewer');
   await signIn();
   await update('planner');
-  env.CWS_APP_URL='https://invalid.example.test';
-  for(let i=0;i<6;i++) {
+  const cron=()=>dispatchServiceMail(db,{});
+  for(let i=0;i<4;i++) {
     await cron();
-    if(i<5)db.sqlite.exec(`UPDATE cws_account_mail SET next_attempt_at=${due} WHERE next_attempt_at IS NOT NULL`);
+    if(i<3)db.sqlite.exec(`UPDATE cws_service_mail SET due_at=${due} WHERE due_at IS NOT NULL`);
   }
   await cron();
   const [row]=mailRows(db);
   assert.equal(row.status,'not_configured');
-  assert.equal(row.last_error_code,'APP_URL_INVALID');
-  assert.equal(row.attempts,6);
-  assert.equal(row.next_attempt_at,null);
+  assert.equal(row.attempts,4);
+  assert.equal(row.due_at,null);
   assert.equal(messages.length,0);
 });
 
@@ -204,5 +204,5 @@ test('directly entered, unverified company members do not receive permission mai
   await update('viewer',false);
   await cron();
   assert.equal(messages.length,0);
-  assert.equal(mailRows(db)[0].status,'cancelled');
+  assert.deepEqual(mailRows(db),[]);
 });

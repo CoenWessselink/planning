@@ -126,6 +126,22 @@ const Router = (() => {
   const showLoading = (app, message="Planningdata laden...") => {
     const frame = document.getElementById("appFrame");
     if(!frame) return;
+    // A cached Work page can become ready before WebKit has committed
+    // the loading srcdoc. Populate the empty initial document directly so
+    // its navigation can never supersede the requested work order.
+    if(app==="mijnwerk"&&!frame.hasAttribute("src")&&!frame.hasAttribute("srcdoc")){
+      const doc=frame.contentDocument;
+      if(doc?.body&&doc.URL==="about:blank"){
+        const status=doc.createElement("p");
+        status.setAttribute("role","status");
+        status.textContent=CWSL.t(message);
+        status.style.cssText="font:14px Arial,sans-serif;color:#526d86;padding:8px";
+        doc.documentElement.lang=CWSL.get();
+        doc.body.replaceChildren(status);
+        setTitle(appToTitle[app]||CWSL.t("App"));
+        return;
+      }
+    }
     frame.removeAttribute("src");
     const safeText=CWSL.t(message).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     frame.srcdoc = CWSL.html`<!doctype html><html lang="${CWSL.get()}"><head><meta charset="utf-8"><style>

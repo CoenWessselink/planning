@@ -151,6 +151,10 @@ export async function onRequestPost(context) {
       const active=await readActiveState(db,{recover:false});
       const valid=new Set((active.state?.planningAssignments||[]).filter(a=>!a.deleted&&!a.deletedAt).map(a=>a.id));
       if([...links].some(id=>!valid.has(id)))throw httpError('Een gekoppelde inzet bestaat niet meer.',409,'ASSIGNMENT_CHANGED');
+      if(['create','save'].includes(body.action)){
+        const dates=new Map(active.state.planningAssignments.map(a=>[a.id,a.date]));
+        for(const row of document.rows) if(row.assignmentId) row.assignmentDate=dates.get(row.assignmentId)||null;
+      }
       stateVersion=active.version;
     }
     const timestamp=new Date().toISOString();

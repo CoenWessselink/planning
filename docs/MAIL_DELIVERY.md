@@ -1,8 +1,10 @@
 # Welkomstmail en uitnodigingen — private Cloudflare-binding
 
+Zie ook [servicemeldingen en expliciete activering](91003-service-mail-r04.md).
+
 ## Welkom bij selfserviceaanmelding
 
-Een nieuwe bedrijfsomgeving die de ingelogde gebruiker zelf aanmaakt, krijgt één welkomstmail aan het door Access geverifieerde accountadres. Het vrije contactadres wordt hiervoor nooit gebruikt. De mail volgt de gekozen taal NL, EN of DE en bevestigt uitsluitend dat de bedrijfsomgeving is aangemaakt en de eigenaar als beheerder is gekoppeld. De klant krijgt de volgende stap naar het beschermde portaal om een abonnement en factuurgegevens te controleren. Het bericht is uitdrukkelijk geen betalingsbevestiging. Betaalwebhooks versturen deze mail niet en krijgen geen gewijzigde rechtenlogica.
+Een nieuwe bedrijfsomgeving die de ingelogde gebruiker zelf aanmaakt, krijgt één welkomstmail aan het door Access geverifieerde accountadres. Het vrije contactadres wordt hiervoor nooit gebruikt. De mail is in het Engels en bevestigt uitsluitend dat de bedrijfsomgeving is aangemaakt en de eigenaar als beheerder is gekoppeld. De klant krijgt de volgende stap naar het beschermde portaal om een abonnement en factuurgegevens te controleren. Het bericht is uitdrukkelijk geen betalingsbevestiging. Betaalwebhooks versturen deze mail niet en krijgen geen gewijzigde rechtenlogica.
 
 De bestaande atomische provisioning-batch initialiseert alleen voor nieuwe selfservicebedrijven een interne `_welcomeEmail`-marker in `cws_companies.settings_json`. Er is geen nieuwe tabel, migratie of extra stateful cloudresource. Een conditionele D1-update claimt `pending` → `sending` voordat de maildienst wordt aangeroepen. Alleen de winnaar van die update kan versturen. De oorspronkelijke geverifieerde ontvanger en taal blijven bij een herhaalde aanvraag behouden. De marker wordt niet aan klanten getoond en de bestaande whitelist plus compare-and-swap voor profielupdates behoudt de marker en andere bedrijfsgegevens.
 
@@ -80,7 +82,7 @@ Geraadpleegd op 2 en 4 december 2026:
 
 ## Interne contact-, demo- en supportmeldingen
 
-Nieuwe contactaanvragen, demoaanvragen, supporttickets en klantreacties op supporttickets gaan naar `CWS_INBOX_EMAIL` (productie: `info@cws-planning.nl`). De ontvanger komt uitsluitend uit serverconfiguratie en wordt in de notificatie opgeslagen; invoervelden zoals `to` en `from` hebben hier geen invloed op. Bestaande welkom-/uitnodigingsmails blijven naar hun eigen bedoelde klant of medewerker gaan. De interne melding is in het Nederlands; de ingediende tekst blijft behouden. Interne notities en antwoorden van de platformbeheerder sturen geen extra interne mail.
+Nieuwe contactaanvragen, demoaanvragen, supporttickets en klantreacties op supporttickets gaan naar `CWS_INBOX_EMAIL` (productie: `info@cws-planning.nl`). De ontvanger komt uitsluitend uit serverconfiguratie en wordt in de notificatie opgeslagen; invoervelden zoals `to` en `from` hebben hier geen invloed op. Bestaande welkom-/uitnodigingsmails blijven naar hun eigen bedoelde klant of medewerker gaan. De interne melding is in het Engels; de ingediende tekst blijft behouden. Interne notities en antwoorden van de platformbeheerder sturen geen extra interne mail.
 
 Migratie `0017_inbox_notifications.sql` voegt uitsluitend de ontvangstdienstregistratie toe. Pas deze additieve migratie vóór de nieuwe code toe op productie en de afzonderlijke stagingdatabase en controleer kolommen en primaire sleutel. Geen runtime-DDL. De aanvraag/ticket/reactie en de nieuwe notificatie worden in één D1-batch opgeslagen. De nieuwe tabel bevat referenties en verzendmetadata; de inhoud blijft in de bestaande brontabellen.
 

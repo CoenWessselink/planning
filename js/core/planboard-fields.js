@@ -129,5 +129,21 @@
       catch (error) { return error.message; }
     };
   }
-  window.CWSBoardFields = Object.freeze({columnLetter, formula, formulaText, reader, safeLink, text});
+  // The editor and the publisher must agree on valid calendar days. Never
+  // infer a year or reinterpret a short local date using the machine clock.
+  function calendarDay(value) {
+    const raw = text(value).trim();
+    const local = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(raw);
+    const iso = local ? [local[3],local[2].padStart(2,'0'),local[1].padStart(2,'0')].join('-') : raw;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+    const n = Date.parse(iso+'T00:00:00Z');
+    return Number.isFinite(n) && new Date(n).toISOString().slice(0,10)===iso ? iso : '';
+  }
+  function inPeriod(row,period,dateColumn) {
+    if (!period) return true;
+    const day = calendarDay(dateColumn ? row.cells[dateColumn] : (row.assignmentId ? row.assignmentDate : row.date));
+    return !!day && day>=period.start && day<=period.end;
+  }
+  const root = typeof window==='undefined' ? globalThis : window;
+  root.CWSBoardFields = Object.freeze({columnLetter, formula, formulaText, reader, safeLink, text, calendarDay, inPeriod});
 })();

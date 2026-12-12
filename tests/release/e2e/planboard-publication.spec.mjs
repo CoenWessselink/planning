@@ -30,6 +30,8 @@ test('planner publishes a full filtered board and the named guest reads and ackn
   await act('revisions').click();
   const manager=f.locator('dialog.pb-revisions'),publish=manager.locator('form').first();
   await publish.getByRole('textbox',{name:/Ontvangers/}).fill('recipient@example.test');
+  await expect(publish.locator('[name=scope]')).toHaveValue('visible');
+  await publish.locator('[name=scope]').selectOption('full-board');
   await publish.locator('[name=pdf]').selectOption(pdf.id);
   await expect(publish.getByRole('checkbox',{name:/e-mail versturen/})).not.toBeChecked();
   expect(await publish.evaluate(form=>form.checkValidity())).toBe(false);
