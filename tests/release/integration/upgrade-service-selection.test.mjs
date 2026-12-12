@@ -11,13 +11,13 @@ import worker from '../../../workers/mail-relay/index.mjs';
 
 const directory = new URL('../../../migrations/', import.meta.url);
 const migrations = readdirSync(directory).filter(name => name.endsWith('.sql')).sort();
-const additions = ['0035_service_mail.sql', '0037_planboard_selection.sql'];
+const additions = ['0035_service_mail.sql', '0036_staff_requests.sql', '0037_planboard_selection.sql'];
 const source = name => readFileSync(new URL(name, directory), 'utf8');
 const owner = 'owner@example.test';
 const q = name => '"' + name.replaceAll('"', '""') + '"';
 
 // Use the same filename ledger and per-file transactions as local-pages-server.
-// A numeric high-water mark would silently skip 0035 and 0037 after 9103.
+// A numeric high-water mark would silently skip 0035 through 0037 after 9103.
 function apply(sqlite, files) {
   sqlite.exec('CREATE TABLE IF NOT EXISTS _cws_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
   const applied = [];

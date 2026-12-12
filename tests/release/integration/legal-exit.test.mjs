@@ -69,6 +69,10 @@ test('company export includes scoped board versions, publications, dispatch hist
       (company_id,board_id,version,request_id,request_hash,operation,name,locked,document_json,undo_json,redo_json,created_at,created_by)
       VALUES(?,'board',1,?,?,'create','Board',0,?,'[]','[]',?,?)`)
       .bind(company,'NEVER_EXPORT_REQUEST','NEVER_EXPORT_HASH',doc,now,owner).run();
+    await db.prepare(`INSERT INTO cws_staff_requests
+      (company_id,assignment_id,revision,project_id,department_id,request_digest,planning_version,outcome,actor,reason,created_at)
+      VALUES(?,'job',1,'project','department','NEVER_EXPORT_DIGEST',2,'submitted',?,'Two people',?)`)
+      .bind(company,owner,now).run();
     await db.prepare(`INSERT INTO cws_planboard_guest_views(company_id,board_id,email,granted_by,granted_at)
       VALUES(?,'board',?,?,?)`).bind(company,owner,owner,now).run();
     await db.prepare(`INSERT INTO cws_planboard_revisions
@@ -97,6 +101,8 @@ test('company export includes scoped board versions, publications, dispatch hist
   assert.equal(response.status,200);
   assert.doesNotMatch(text,/NEVER_EXPORT|exit_b@example.test/);
   assert.deepEqual(data.planboardVersions.map(v=>JSON.parse(v.document_json)),[{name:'Planning hal A'}]);
+  assert.deepEqual(data.staffRequests,[{assignment_id:'job',revision:1,project_id:'project',department_id:'department',
+    planning_version:2,outcome:'submitted',actor:'a@example.test',reason:'Two people',created_at:now}]);
   assert.deepEqual(data.planboardGuestAccess,[{board_id:'board',email:'a@example.test',granted_by:'a@example.test',granted_at:now}]);
   assert.deepEqual(data.planboardRevisions.map(r=>[r.board_version,JSON.parse(r.original_recipients_json),JSON.parse(r.presentation_json)]),[[1,['exit_a@example.test'],{zoom:2}]]);
   assert.deepEqual(data.planboardDeliveries.map(d=>[d.recipient,d.original_delivery,d.acknowledged_at]),[['exit_a@example.test',1,now]]);
