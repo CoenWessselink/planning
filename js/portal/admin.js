@@ -95,6 +95,8 @@
     const details=$('#planning-mail-status');
     if(!details)return;
     const sources={welcome:_t('Welkom'),invitation:_t('Uitnodigingen'),workPackage:_t('Werkpakket'),invoice:_t('Factuur'),gantt:'Gantt',planboard:_t('Planbord')};
+    const events={permissions:_t('Rechtenwijziging'),reminder:_t('Proefherinnering'),payment_failed:_t('Mislukte betaling'),
+      subscription:_t('Abonnement'),cancellation:_t('Opzegging abonnement')};
     details.addEventListener('toggle',async()=>{
       if(!details.open)return;
       const body=details.querySelector('[data-mail-status]');
@@ -102,7 +104,7 @@
         const {streams}=await ctx.api('/api/platform-mail?'+new URLSearchParams({companyId}));
         const {esc}=ctx;
         const rows=Object.entries(streams).flatMap(([source,{items}])=>items.map(item=>L.html`<tr>
-          <td>${esc(sources[source])}</td><td>${esc(clock(item.createdAt))}</td><td>${ctx.status(item.status)}
+          <td>${esc(source==='account'?events[item.kind]:sources[source])}</td><td>${esc(clock(item.createdAt))}</td><td>${ctx.status(item.status)}
           <small>${esc(item.errorCode||'')}</small></td><td>${esc(item.attempts??'—')}</td><td>${item.nextAttemptAt?esc(clock(item.nextAttemptAt)):'—'}</td></tr>`));
         body.innerHTML=rows.length?L.html`<div class="table-wrap"><table><thead><tr><th>Type</th><th>Datum</th><th>Status</th>
           <th>${esc(_t('Pogingen'))}</th><th>${esc(_t('Volgende poging'))}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:L.html`<p>${esc(_t('Geen berichten gevonden.'))}</p>`;

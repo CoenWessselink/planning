@@ -6,11 +6,20 @@ Apply `0034_platform_mail_indexes.sql` after the Planning mail migrations. It ad
 
 | Query | Returned streams |
 | --- | --- |
-| `?companyId=steel` | `welcome`, `invitation`, `workPackage`, `invoice`, `gantt`, `planboard` |
+| `?companyId=steel` | `welcome`, `invitation`, `workPackage`, `invoice`, `gantt`, `planboard`, `account` |
+| `?companyId=steel&source=account` | The `kind` distinguishes `permissions`, `reminder`, `payment_failed`, `subscription` and `cancellation`. |
 | `?companyId=steel&source=invoice` | Only invoices and credit notes, with their test or live mode |
 | `?source=inbox` | Separate operator notifications for contact, demo, support and support replies. This query cannot include a company ID. |
 
 A successful response contains `ok`, `companyId` (null for the operator inbox) and `streams`. Each stream has `items` and `before`. Each page holds up to 20 records, newest insertions first. To continue, send the same company and a single source with that stream's returned `before` value. Null ends a stream. Refresh from the first page after database maintenance or a restore. The cursor is a short-lived SQLite row position. No cursor authorizes a read.
+
+## Account notices
+
+Apply `0036_account_mail.sql` after 0034 and before publishing the new reader or relay. The migration is repeatable and independent of the UI migrations. It installs triggers for future changes only. A deployment rollback can run the earlier relay and reader while preserving the queue. Review outstanding events before restoring automatic processing. Never clear a pending provider claim to force a retry.
+
+The welcome email includes the trial end date. A new self-service trial schedules a reminder three days before that date. An eligible owner must still be an active administrator of the same unpaid trial. The native payment email still includes its invoice. Account notifications use the original checkout administrator for a verified failure, subscription activation or cancellation. The worker checks that user's current company administrator role and rejects superseded events. Test-mode orders cannot schedule account messages.
+
+Company and project permission notices are limited to the affected member with a previous sign-in, accepted invitation or verified registration. Withdrawal notices omit the project identity, company name and private data. A later change within the same scope supersedes a pending notification. Operator reads expose no recipient, message key, provider ID, raw response or personal link.
 
 ## Reading a status
 

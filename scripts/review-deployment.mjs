@@ -180,6 +180,14 @@ function parseJson(response) {
   return JSON.parse(response.text);
 }
 
+export function reviewMailLogo(response,source) {
+  requireStatus(response,200);
+  requireType(response,/^image\/png(?:;|$)/i);
+  assert.equal(response.headers.get('cross-origin-resource-policy'),'cross-origin','Mailbeeld geblokkeerd voor externe clients.');
+  assert.ok(response.bytes.equals(source),'Mailbeeld wijkt af van de geteste PNG.');
+  return {status:response.status,bytes:response.bytes.length};
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
@@ -313,6 +321,11 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     requireStatus(response, 200); requireType(response, type);
     for (const token of tokens) assert.ok(response.text.includes(token), `R06-token ontbreekt: ${token}`);
     return { status: response.status, bytes: response.bytes.length, verifiedTokens: tokens };
+  });
+  const logoPath='/assets/website/cws-logo-mail.png';
+  check('mail-logo',logoPath, async () => {
+    const response=await request(new URL(logoPath,website),{headers:{Accept:'image/png'},maxBytes:128_000});
+    return reviewMailLogo(response,await readFile(path.join(ROOT,logoPath)));
   });
   for (const file of WEBP_FILES) check('webp:' + file, '/assets/website/' + file, async () => {
     const response = await request(new URL('/assets/website/' + file, website), { headers: { Accept: 'image/webp' } });

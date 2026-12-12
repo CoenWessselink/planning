@@ -120,13 +120,28 @@ export async function sendWelcomeEmail(env, { recipient, company, url }) {
   url=customerMailUrl(url);
   const copy = welcomeCopy.en, name = String(company.name || '');
   const intro = copy.intro(name, recipient);
+  const trial = company.trial_enabled && !company.billing_access_until && new Date(company.trial_ends_at).getTime()>Date.now()
+    ? expiry('Your free trial ends', company.trial_ends_at) : '';
   return deliverMessage(config, recipient, `cws-welcome-${company.id}`, {
     from: config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare'
       ? (config.from.name ? { address: config.from.address, name: config.from.name } : config.from.address)
       : config.from.raw,
     to: [recipient],
-    ...planningMessage(copy.subject(name),[intro,copy.next,copy.signIn(recipient),`${copy.open}: ${url}`]),
+    ...planningMessage(copy.subject(name),[intro,trial || copy.next,copy.signIn(recipient),`${copy.open}: ${url}`]),
   });
+}
+
+// Delivery id and recipient are read only from a successfully claimed account event.
+export async function sendAccountEmail(env, {id,recipient,subject,text}) {
+  const config=configuration(env);
+  if (!config) return {status:'not_configured',id:null};
+  if (!/^[a-f0-9]{32}$/.test(id) || !EMAIL_PATTERN.test(recipient) || recipient.length>254) return failed();
+  return deliverMessage(config,recipient,'cws-account-'+id,{
+    from:config.provider==='cloudflare-worker' ? undefined : config.provider==='cloudflare'
+      ? (config.from.name ? {address:config.from.address,name:config.from.name} : config.from.address)
+      : config.from.raw,
+    to:[recipient],subject:subjectLine(subject),text,html:plainPlanningMail(subject,text),reply_to:'info@cws-planning.nl'
+  },{preserveUncertainty:true,reportDelivered:true});
 }
 
 // Internal notifications reuse the product sender/transport. The caller reads

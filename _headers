@@ -12,6 +12,10 @@
 /assets/*
   Cache-Control: public, max-age=604800, immutable
 
+/assets/website/cws-logo-mail.png
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
 /css/*
   Cache-Control: public, max-age=86400
 

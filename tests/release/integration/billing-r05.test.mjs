@@ -1039,6 +1039,70 @@ for(const lang of ['nl','en','de']){
   });
 }
 
+// Exercise the verified webhook, native subscription transitions and private
+// scheduled relay together. fakeMollie and the in-memory mail binding keep all
+// messages and payment attempts inside the fixture.
+test('failed payments notify once after verification and a later successful collection supersedes a pending failure',async t=>{
+  const f=await fixture(t),mail=billingMailFixture(f);
+  const cron=()=>mailWorker.scheduled({}, {DB:f.db,CWS_APP_URL:'https://planning-cop.pages.dev',EMAIL:mail.native});
+  const first=await f.begin();
+  const p=f.provider.payments.values().next().value;
+  p.status='failed';
+  for(let i=0;i<2;i++)assert.equal((await f.notify(p.id)).status,200);
+  assert.equal(first.response.status,200);
+  assert.equal(mail.messages.length,0);
+  await Promise.all([cron(),cron()]);
+  assert.equal(mail.messages.length,1);
+  assert.match(mail.messages[0].subject,/unsuccessful/);
+  assert.equal(mail.messages[0].to,'a@example.test');
+  assert.match(mail.messages[0].html,/app.cws-planning.com\/beheer\/\?tab=abonnement/);
+  await f.notify(p.id);
+  await cron();
+  assert.equal(mail.messages.length,1);
+  const second=await f.begin({idempotencyKey:'checkout-retry-case-02'});
+  assert.equal(second.response.status,200);
+  const next=Array.from(f.provider.payments.values()).at(-1);
+  next.status='failed';
+  assert.equal((await f.notify(next.id)).status,200);
+  await f.markPaid(second.data.orderId);
+  assert.equal((await f.notify(next.id)).status,200);
+  await cron();
+  assert.equal(mail.messages.length,2);
+  assert.match(mail.messages[1].subject,/Payment received/);
+  assert.deepEqual(f.db.sqlite.prepare('SELECT status FROM cws_account_mail ORDER BY id').all().map(row=>row.status),['sent','cancelled']);
+});
+
+test('one payment invoice, activation and cancellation each survive a verified callback replay',async t=>{
+  const f=await fixture(t),mail=billingMailFixture(f);
+  const cron=()=>mailWorker.scheduled({}, {DB:f.db,CWS_APP_URL:'https://app.cws-planning.com',EMAIL:mail.native});
+  const started=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});
+  assert.equal(started.response.status,200);
+  const p=await f.markPaid(started.data.orderId);
+  for(let i=0;i<2;i++)assert.equal((await f.notify(p.id)).status,200);
+  await Promise.all([cron(),cron()]);
+  assert.equal(mail.messages.length,2);
+  assert.match(mail.messages[0].subject,/Payment received/);
+  assert.match(mail.messages[1].text,/Automatic renewal is active/);
+  for(let i=0;i<2;i++)assert.equal((await cancel(f.ctx('/api/billing/subscription',{method:'POST',
+    body:{action:'cancel',confirm:'CANCEL_SUBSCRIPTION'}}))).status,200);
+  await f.notify(p.id);
+  await Promise.all([cron(),cron()]);
+  assert.equal(mail.messages.length,3);
+  assert.match(mail.messages[2].text,/Automatic renewal has stopped/);
+  assert.ok(mail.messages.every(message=>message.to==='a@example.test'));
+});
+
+test('test-mode failures cannot enqueue real account notifications',async t=>{
+  const f=await fixture(t,{mode:'test'}),mail=billingMailFixture(f);
+  assert.equal((await f.begin()).response.status,200);
+  const p=f.provider.payments.values().next().value;
+  p.status='failed';
+  assert.equal((await f.notify(p.id)).status,200);
+  await mailWorker.scheduled({}, {DB:f.db,CWS_APP_URL:'https://app.cws-planning.com',EMAIL:mail.native});
+  assert.equal(mail.messages.length,0);
+  assert.deepEqual(f.db.sqlite.prepare('SELECT id FROM cws_account_mail').all(),[]);
+});
+
 test('known mail rejection preserves payment/access and cron retries without a returning customer',async t=>{
   const f=await fixture(t),mail=billingMailFixture(f,(_message,n)=>{if(n===1)throw Object.assign(new Error('fixture rejection'),{code:'E_RATE_LIMIT_EXCEEDED'});return {messageId:'fixture-retry-accepted'};});
   const started=await f.begin(),p=await f.markPaid(started.data.orderId);

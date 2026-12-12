@@ -36,6 +36,10 @@ test('admin can inspect, revoke and restore one invited user and review mail sta
   }
   await page.reload();
   await expect(page.getByText('Uitgevoerd',{exact:true})).toHaveCount(2);
+  await page.locator('#planning-mail-status summary').click();
+  const mailStatus=page.locator('[data-mail-status]');
+  await expect(mailStatus.getByRole('row').filter({hasText:'Rechtenwijziging'})).toHaveCount(2);
+  await expect(mailStatus).not.toContainText(email);
 });
 
 test('only the original operator can explicitly resume an uncertain request from history',async({page,baseURL})=>{
