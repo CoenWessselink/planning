@@ -1,4 +1,7 @@
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
 import { test, expect } from "@playwright/test";
+
+test.use({ storageState: internalCompanyStorage });
 
 async function open(page) {
   await page.goto("/index.html?app=projecten", { waitUntil:"domcontentloaded" });

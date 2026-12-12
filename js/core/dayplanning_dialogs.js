@@ -608,6 +608,84 @@
     d.action('Sluiten', () => d.close());
     return d;
   }
+  function openSeries(ids=[],order=false){
+    const lookup=()=>new Map(M().list(state()).map(a=>[String(a.id),a]));
+    const all=lookup();
+    const source=[...new Set(ids.map(String))].map(id=>all.get(id));
+    if(!source.length||source.some(a=>!a||a.locked||!canEdit(a.departmentId)))return;
+    const identity={...window.parent.CWSCompany.get()};
+    const original=source.map(a=>JSON.stringify(a));
+    const unchanged=()=>{
+      const now=window.parent.CWSCompany.get(),current=lookup();
+      return now.companyId===identity.companyId&&now.email===identity.email&&source.every((a,i)=>
+        canEdit(a.departmentId)&&!current.get(String(a.id))?.locked&&JSON.stringify(current.get(String(a.id)))===original[i]);
+    };
+    const mode=order?'Productievolgorde toepassen':'Herhalen';
+    const sorted=source.slice().sort((a,b)=>(a.staffPlan?.sequence??Infinity)-(b.staffPlan?.sequence??Infinity)||String(a.startTime).localeCompare(String(b.startTime)));
+    const controls=order?
+      field('Starttijd',input('start',sorted[0].startTime||'08:00','time','required'))+
+      field('Tussenruimte in minuten',input('gap',0,'number','min="0" max="1440" step="1" required')):
+      field('Interval',select('interval',[['1',t('Dagelijks')],['7',t('Wekelijks')],['14',t('Elke twee weken')],['month',t('Maandelijks')]],'7'))+
+      field('Nieuwe boekingen',input('count',2,'number','min="1" max="52" step="1" required'));
+    const d=dialog(mode,'<p>'+esc(t(order?'Sorteer de selectie op productievolgorde. Kies een starttijd en controleer de geplande tijden.':'Controleer eerst de nieuwe datums. De kopieën beginnen als concept zonder gewerkte uren of vrijgaven.'))+'</p><form class="dp-form-grid">'+controls+'</form><div data-series-preview aria-live="polite"></div>',{testid:'dp-series'});
+    const form=$('form',d.el),out=$('[data-series-preview]',d.el);
+    form.onsubmit=e=>e.preventDefault();
+    let pending=[],staged=false;
+    const confirm=d.action(order?'Volgorde opslaan':'Reeks opslaan',async()=>{
+      if(!pending.length||!form.reportValidity())return;
+      if(staged){const now=window.parent.CWSCompany.get();if(identity.companyId!==now.companyId||identity.email!==now.email||!pending.every(a=>canEdit(a.departmentId)))throw new Error(t('De selectie is gewijzigd. Open de reeks opnieuw.'));await persistItems(pending,'dayplanning_series',[],true);d.close();return;}
+      if(!unchanged())throw new Error(t('De selectie is gewijzigd. Open de reeks opnieuw.'));
+      await saveItems(pending,{reason:'dayplanning_series',compare:true,onStaged:()=>{staged=true;for(const field of form.elements)field.disabled=true;}});
+      d.close();toast(t('Reeks opgeslagen.'));
+    },{primary:true,testid:'dp-series-save'});
+    function update(){
+      confirm.disabled=true;pending=[];out.replaceChildren();d.error('');
+      try{
+        if(!form.checkValidity())throw new Error(t('Voer een geldige waarde in.'));
+        let rows=[];
+        if(order){
+          let cursor=M().timeMinutes(form.elements.start.value);
+          for(const [index,a] of sorted.entries()){
+            const duration=M().timeMinutes(a.endTime)-M().timeMinutes(a.startTime);
+            if(!a.startTime||!a.endTime||duration<=0||a.date!==sorted[0].date)throw new Error(t('Kies activiteiten met een tijdvak op één dag.'));
+            if(cursor+duration>1440)throw new Error(t('De volgorde past niet binnen één dag.'));
+            rows.push(M().materialize(state(),a,{startTime:M().timeString(cursor),endTime:M().timeString(cursor+duration),staffPlan:{...a.staffPlan,sequence:index+1}}));
+            cursor+=duration+form.elements.gap.valueAsNumber;
+          }
+        }else{
+          const key=a=>JSON.stringify([a.projectId,a.departmentId,a.title,a.date,a.startTime,a.endTime]);
+          const seen=new Set(M().list(state()).map(key));
+          const interval=form.elements.interval.value,count=form.elements.count.valueAsNumber;
+          if(source.length*count>500)throw new Error(t('Deze selectie is te groot.'));
+          for(let index=1;index<=count;index++)for(const item of source){
+            let date=interval==='month'?item.date:M().addDays(item.date,index*Number(interval));
+            if(interval==='month'){
+              const [y,m,day]=item.date.split('-').map(Number);
+              const last=new Date(Date.UTC(y,m+index,0));
+              last.setUTCDate(Math.min(day,last.getUTCDate()));date=last.toISOString().slice(0,10);
+            }
+            const copy={id:uid('repeat'),date,source:'manual',hoursSource:'manual-assignment',dayPlanningVersion:1,
+              status:'gepland',releaseStatus:'concept',actualHours:null,remainingHours:item.hours,locked:false};
+            for(const field of ['title','departmentId','projectId','ganttTaskId','startTime','endTime','hours','requiredPeople','employeeIds','resourceBookings','location','requiredSkills','staffPlan'])
+              if(item[field]!=null)copy[field]=clone(item[field]);
+            copy.requirements=(item.requirements||[]).map(r=>({id:uid('requirement'),type:r.type,label:r.label,status:'pending',critical:r.critical!==false,quantity:r.quantity??null,unit:r.unit||''}));
+            if(seen.has(key(copy)))throw new Error(t('Deze activiteit staat al op de gekozen datum.'));
+            seen.add(key(copy));rows.push(copy);
+          }
+        }
+        const check=M().validate(state(),rows,{replacingIds:order?source.map(a=>a.id):[]});
+        out.innerHTML='<table class="dp-detail-table"><thead><tr>'+['Werk','Datum','Van','Naar','Uren'].map(key=>'<th>'+esc(t(key))+'</th>').join('')+'</tr></thead><tbody>'+rows.map(a=>'<tr>'+[a.title,a.date,a.startTime,a.endTime,fmt(a.hours)].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+        const shown=new Set();
+        for(const issue of [...check.errors,...check.warnings]){
+          if(shown.has(issue.message))continue;
+          shown.add(issue.message);
+          const line=document.createElement('p');line.className=check.errors.includes(issue)?'dp-error-text':'dp-warning-text';line.textContent=t(issue.message);out.append(line);
+        }
+        if(check.ok){pending=rows;confirm.disabled=false;}
+      }catch(error){d.error(error.message);}
+    }
+    form.oninput=update;form.onchange=update;update();
+  }
   function openBatch(ids=[]){
     const items=[...new Set(ids)].map(getAssignment).filter(Boolean);if(!items.length)return toast(t('Selecteer eerst één of meer werkpakketten.'));
     const d=dialog('Selectie verplaatsen',`<form><p>${esc(t('Alle gekoppelde medewerkers, middelen en werkplekken schuiven mee.'))}</p><div class="dp-form-grid">${field('Dagen verschuiven',input('days',0,'number','step="1" min="-3650" max="3650"'))}${field('Minuten verschuiven',input('minutes',30,'number','step="15" min="-1440" max="1440"'))}</div><div data-batch-preview aria-live="polite"></div></form>`,{testid:'dp-batch-dialog'});const form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
@@ -784,5 +862,5 @@
     async function create(sendEmail){if(!form.reportValidity())return;await persist('before-planning-share');const results=[];for(const a of items){if(!state().planningAssignments?.some(x=>x.id===a.id))throw new Error(t('Sla het werkpakket eerst op voordat je het deelt.'));const data=await request('/api/planning-share',{action:'create',assignmentId:a.id,email:form.elements.email.value.trim(),displayName:form.elements.displayName.value.trim(),expiresAt:new Date(form.elements.expiresAt.value+'T23:59:59').toISOString(),requireConfirmation:form.elements.requireConfirmation.value==='true',sendEmail});results.push({title:a.title,...data});$('[data-share-output]',form).innerHTML=results.map(r=>`<div class="dp-share-result"><strong>${esc(r.title)}</strong><p>${esc(t(r.emailSent?'Uitnodiging verstuurd.':r.deliveryStatus==='sending'?'Deel-link aangemaakt. De uitkomst van de e-mailverzending is nog onzeker. Er wordt niet automatisch opnieuw verstuurd.':sendEmail?'Deel-link aangemaakt. De e-mailverzending is niet bevestigd; gebruik de link hieronder.':'Deel-link aangemaakt.'))}</p><input readonly value="${esc(r.shareUrl||r.url||'')}" aria-label="${esc(t('Deel-link'))}"><button type="button" class="dp-button" data-copy-share="${esc(r.shareUrl||r.url||'')}">${esc(t('Link kopiëren'))}</button></div>`).join('');}$$('[data-copy-share]',form).forEach(n=>n.onclick=async()=>{try{await navigator.clipboard.writeText(n.dataset.copyShare);n.textContent=t('Gekopieerd');}catch(_){n.previousElementSibling.select();}});await refresh();}
     d.action('Sluiten',()=>d.close());d.action('Deel-link maken',()=>create(false),{testid:'dp-create-share'});d.action('Uitnodiging versturen',()=>create(true),{primary:true,testid:'dp-send-share'});refresh();return d;
   }
-  window.CWS_DayPlanningDialogs={canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,openBatch,openSplit,openRemaining,openShare,print,saveItems};
+  window.CWS_DayPlanningDialogs={canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,openSeries,openBatch,openSplit,openRemaining,openShare,print,saveItems};
 })();
