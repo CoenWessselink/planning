@@ -57,6 +57,17 @@ test('B0 work, people and means show one source of hours; dropdown assignment pe
   await capture(page,info,'b0-day-board');
 });
 
+test('reloading the day board keeps its actual module and totals visible',async({page,context,request,baseURL})=>{
+  const company=await fixture(request,baseURL);
+  const frame=await openBoard(page,context,baseURL,company);
+  for(let i=0;i<5;i++){
+    await page.reload({waitUntil:'domcontentloaded'});
+    await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
+    await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+    await expectTotals(frame);
+  }
+});
+
 test('quantity pools and readiness block invalid edits while actual and remaining hours survive D1 reload',async({page,context,request,baseURL})=>{
   await page.setViewportSize({width:1600,height:1000});const company=await fixture(request,baseURL),frame=await openBoard(page,context,baseURL,company);let dialog=await editWork(frame,'Z01');
   await dialog.getByLabel('Middelen zoeken',{exact:true}).fill('Hijsklemmen');await dialog.locator('[data-resource-id="KLEMMEN"]').check();await dialog.locator('[name="resourceQty:KLEMMEN"]').fill('3');await dialog.locator('[name="resourceQty:KLEMMEN"]').blur();await dialog.getByTestId('dp-save').click();await expect(dialog.getByTestId('dp-dialog-errors')).toBeVisible();

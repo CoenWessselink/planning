@@ -126,10 +126,10 @@ const Router = (() => {
   const showLoading = (app, message="Planningdata laden...") => {
     const frame = document.getElementById("appFrame");
     if(!frame) return;
-    // A cached Work page can become ready before WebKit has committed
-    // the loading srcdoc. Populate the empty initial document directly so
-    // its navigation can never supersede the requested work order.
-    if(app==="mijnwerk"&&!frame.hasAttribute("src")&&!frame.hasAttribute("srcdoc")){
+    // On a cached reload WebKit can commit the loading srcdoc after the
+    // requested board or work order. Keep the initial status in about:blank
+    // so only the requested module starts a navigation.
+    if((app==="mijnwerk"||app==="capaciteit-dagplanning")&&!frame.hasAttribute("src")&&!frame.hasAttribute("srcdoc")){
       const doc=frame.contentDocument;
       if(doc?.body&&doc.URL==="about:blank"){
         const status=doc.createElement("p");
