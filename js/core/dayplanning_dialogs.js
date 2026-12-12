@@ -224,7 +224,57 @@
       const list=$('[data-reservation]',panel), load=$('[data-reservations]',panel), check=$('[data-verify]',panel);
       const note=$('[data-source-result]',panel), linked=$('[data-linked-source]',panel);
       const status=$('[name="r-status"]',row);
-      const company=window.parent?.CWSCompany, identity=company?.get?.();
+      const company=window.parent?.CWSCompany, identity={...company?.get?.()};
+      // The returned indication never alters a requirement, evidence or a release.
+      const indicator=document.createElement('div');
+      indicator.dataset.weldFeedback='';
+      indicator.setAttribute('role','status');
+      indicator.className='dp-muted';
+      source.append(indicator);
+      const site=({
+        'https://planning-cop.pages.dev':'cop', 'https://r05-staging.planning-cop.pages.dev':'stage',
+        'https://app.cws-planning.nl':'nl', 'https://app.cws-planning.com':'com'
+      })[location.origin];
+      let receive, expiry, generation=0;
+      const resetFeedback=()=>{
+        ++generation;
+        clearTimeout(expiry);
+        receive?.close();
+        receive=undefined;
+        indicator.textContent=t('Controleer de bron voor vrijgave.');
+      };
+      d.el.addEventListener('close',resetFeedback,{once:true});
+      form.elements.projectId.addEventListener('change',resetFeedback);
+      open.addEventListener('click',event=>{
+        const url=M().weldInspectionUrl(sourceInput.value);
+        resetFeedback();
+        if(!url){event.preventDefault();return;}
+        open.href=url;
+        if(!site || !identity?.companyId || !identity.email || !window.BroadcastChannel || !crypto.subtle || !crypto.randomUUID ||
+          company.get()?.companyId!==identity.companyId || company.get()?.email!==identity.email)return;
+        const ticket=crypto.randomUUID(), parts=new URL(url).pathname.split('/');
+        const project=form.elements.projectId.value, ref=generation, until=Date.now()+900000;
+        const active=()=>generation===ref && row.isConnected && d.el.open && type.value==='weld-inspection' &&
+          url===M().weldInspectionUrl(sourceInput.value) && form.elements.projectId.value===project &&
+          company.get()?.companyId===identity.companyId && company.get()?.email===identity.email && Date.now()<until;
+        open.href=url+'#cws-planning='+site+'.'+ticket;
+        setTimeout(()=>{if(generation===ref)open.href=url;},0);
+        indicator.textContent=t('Wacht op terugmelding uit WeldInspectPro.');
+        expiry=setTimeout(()=>{resetFeedback();indicator.textContent=t('Terugmelding verlopen. Open de inspectie opnieuw.');},900000);
+        const challenge=[ticket,parts[2].toLowerCase(),parts[4].toLowerCase()].join('/');
+        crypto.subtle.digest('SHA-256',new TextEncoder().encode(challenge)).then(digest=>{
+          if(!active())return;
+          const name=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+          receive=new BroadcastChannel('cws-weld-'+name);
+          receive.onmessage=e=>{
+            const values={conform:'Conform',defect:'Afwijking',review:'Controle nodig',repaired:'Gerepareerd met nacontrole',pending:'Nog niet beoordeeld'};
+            if(e.origin!==location.origin || !active() || typeof e.data!=='string' || !Object.hasOwn(values,e.data))return;
+            receive.postMessage('displayed');
+            resetFeedback();
+            indicator.textContent=[t(values[e.data]),new Date().toLocaleTimeString(L.locale()),t('Controleer de bron voor vrijgave.')].join(' · ');
+          };
+        }).catch(()=>{if(generation===ref)resetFeedback();});
+      });
       const available=()=>!readonly && canSimulateMove() && company.get().companyId===identity?.companyId && company.get().email===identity?.email;
       const isMaterial=()=>['material','machine','tool'].includes(type.value);
       let options=[], sequence=0;
@@ -300,6 +350,7 @@
         sequence++;note.textContent='';list.hidden=true;
       });
       const refreshSource=()=>{
+        resetFeedback();
         source.hidden=type.value!=='weld-inspection';
         sourceInput.disabled=source.hidden;
         $('[name="r-label"]',row).required=!source.hidden;
@@ -318,7 +369,7 @@
         updateStatusField();refreshSource();
       });
       updateStatusField();refreshSource();
-      $('[data-remove-requirement]',row).onclick=()=>{row.remove();preview();};}
+      $('[data-remove-requirement]',row).onclick=()=>{resetFeedback();row.remove();preview();};}
     function chooseSource(){
       const projectId=form.elements.projectId.value, taskId=form.elements.ganttTaskId.value;
       const task=taskId && sources.find(s=>s.projectId===projectId && s.ganttTaskId===taskId);

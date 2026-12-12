@@ -3,6 +3,14 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Wacht op terugmelding uit WeldInspectPro.":{"en": "Waiting for WeldInspectPro.", "de": "Warten auf Rückmeldung von WeldInspectPro."},
+    "Terugmelding verlopen. Open de inspectie opnieuw.":{"en": "Response expired. Reopen the inspection.", "de": "Rückmeldung abgelaufen. Prüfung erneut öffnen."},
+    "Conform":{"en": "Conforming", "de": "Konform"},
+    "Afwijking":{"en": "Defect", "de": "Abweichung"},
+    "Controle nodig":{"en": "Review required", "de": "Prüfung erforderlich"},
+    "Gerepareerd met nacontrole":{"en": "Repaired, recheck required", "de": "Repariert, Nachprüfung erforderlich"},
+    "Nog niet beoordeeld":{"en": "Not yet assessed", "de": "Noch nicht bewertet"},
+    "Controleer de bron voor vrijgave.":{"en": "Check the source before release.", "de": "Quelle vor der Freigabe prüfen."},
     "Kies reservering":{"en":"Select reservation","de":"Reservierung wählen"},
     "Reservering in CWS Materiaal":{"en":"Reservation in CWS Material","de":"Reservierung in CWS Material"},
     "Bron controleren":{"en":"Check source","de":"Quelle prüfen"},
