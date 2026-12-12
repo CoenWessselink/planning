@@ -267,3 +267,56 @@ test('a due known rejection retries automatically once and keeps the same person
   assert.equal(sent.length,2);
   assert.equal(sent[0].text,sent[1].text);
 });
+
+test('restricted board links and PDFs are archived from the server selection and retain only permitted data',async t=>{
+  const {db,board,write,read}=await fixture(t);
+  const columns=[{id:'date',name:'Datum'},{id:'job',name:'Taak'},{id:'price',name:'Privé',hidden:true},
+    {id:'calc',name:'Bedrag',formula:{source:'=C*2',refs:{C:'price'}}},{id:'cost',name:'Kosten'}];
+  const rows=['2026-12-13','2026-12-14','15.12.2026','16-12-2026','2026-12-17','2026-12-18','2026-12-19','31/02/2026',''].map((day,i)=>({
+    id:'secret-'+i,hidden:i===2,metadata:'secret',cells:{date:day,job:{text:'Taak '+i,comment:'secret',href:'https://example.test/secret',style:{color:'#ffffff',hiddenData:'secret'}},price:'123456',cost:'secret'}
+  }));
+  await ok(await board({action:'save',version:1,requestId:'save',boardId,name,document:{view:'list',columns,rows}}));
+  const options={scope:'period',dateColumn:'date',period:{start:'2026-12-14',end:'2026-12-18'},columns:[0,1,2,3],rows:[0,1,2,3,5,6,7,8],lang:'nl',note:'Voor ontvangst'};
+  const data={...original,version:2,presentation:options};
+  const [a,b]=await Promise.all([write(data),write(data)]);
+  const result=await ok(a,201);
+  assert.equal((await ok(b)).replayed,true);
+  assert.equal(result.revision.hasPdf,true);
+  const id=result.deliveries[0].id;
+  const response=await ok(await read('id='+id,guest,null));
+  const doc=response.revision.document;
+  assert.deepEqual(doc.rows.map(row=>row.cells.c1.text),['Taak 1','Taak 3','Taak 5']);
+  assert.deepEqual(doc.columns.map(c=>c.name),['Datum','Taak','Bedrag']);
+  assert.doesNotMatch(JSON.stringify(response),/secret|123456|246912|Privé|Kosten|Taak [024678]|dateColumn|digest/);
+  const pdf=()=>read('id='+id+'&format=pdf',guest,null);
+  const bytes=Buffer.from(await (await pdf()).arrayBuffer());
+  assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM cws_files').first()).n,1);
+  await ok(await board({action:'save',version:2,requestId:'edit',boardId,name,document}));
+  assert.deepEqual(await ok(await read('id='+id,guest,null)),response);
+  assert.deepEqual(Buffer.from(await (await pdf()).arrayBuffer()),bytes);
+  const secondary=await ok(await write({action:'share',boardId,sequence:1,requestId:'followup',recipient:'second@example.test'}),201);
+  assert.deepEqual((await ok(await read('id='+secondary.delivery.id,'second@example.test',null))).revision,response.revision);
+  await ok(await write({action:'revoke',id}));
+  assert.equal((await pdf()).status,404);
+  assert.equal((await read('id='+id,guest,null)).status,404);
+});
+
+test('reject ambiguous dates, empty projections, arbitrary attachments and ignored scope without storing files',async t=>{
+  const {db,write}=await fixture(t);
+  const period={start:'2026-02-01',end:'2026-02-28'};
+  const p={scope:'period',period,dateColumn:'m',columns:[0],rows:[0]};
+  for(const [changes,code] of [[{},422],[{scope:'full-board'},400],[{scope:'other'},400],
+    [{period:{...period,end:'2026-02-30'}},400],[{dateColumn:'absent'},400],[{columns:[1]},400],[{rows:[0,0]},400]]){
+    assert.equal((await write({...original,presentation:{...p,...changes}})).status,code);
+  }
+  assert.equal((await write({...original,presentation:p,pdfFileId:'another-file'})).status,400);
+  const visible={scope:'visible',rows:[0],columns:[0]};
+  assert.equal((await write({...original,presentation:visible,originalRecipients:['bad']})).status,400);
+  db.failBatchAt=2;
+  assert.equal((await write({...original,presentation:visible})).status,500);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM cws_files').first()).n,0);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM cws_planboard_revisions').first()).n,0);
+  db.failBatchAt=-1;
+  await ok(await write({...original,presentation:visible}),201);
+});

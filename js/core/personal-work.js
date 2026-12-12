@@ -79,7 +79,26 @@
             const data=await api('/api/files?'+new URLSearchParams({projectId:work.projectId,limit:50,offset}));
             if(!docs.isConnected)return;
             for(const file of data.files){const li=element('li'),button=element('button',file.name);
-              button.onclick=async()=>{try{if(!active())return;const res=await parent.CWSCompany.fetch('/api/files?id='+encodeURIComponent(file.id));if(!res.ok)throw Error(String(res.status));const blob=await res.blob();if(!active())return;const url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}catch(error){showError(error);}};
+              button.onclick=async()=>{
+                if(!active()||button.disabled)return;
+                button.disabled=true;
+                try{
+                  const res=await parent.CWSCompany.fetch('/api/files?id='+encodeURIComponent(file.id));
+                  if(!res.ok)throw Error(String(res.status));
+                  const blob=await res.blob();
+                  if(!active()||!docs.isConnected)return;
+                  // A blob download from inside the module iframe is treated as
+                  // a frame load by WebKit. Save from the same-origin app shell.
+                  const url=parent.URL.createObjectURL(blob);
+                  const link=parent.document.createElement('a');
+                  link.href=url;link.download=file.name;link.hidden=true;
+                  parent.document.body.append(link);
+                  try{link.click();}finally{
+                    link.remove();parent.setTimeout(()=>parent.URL.revokeObjectURL(url),30000);
+                  }
+                }catch(error){showError(error);}
+                finally{button.disabled=false;}
+              };
               li.append(button);list.append(li);}
             offset+=data.files.length;more.hidden=!data.hasMore;if(!offset)list.append(element('li',t[6]));
           }catch(error){showError(error);more.hidden=false;}finally{more.disabled=false;}
@@ -96,21 +115,54 @@
         const elapsed=element('span');
         function showHours(){elapsed.textContent=minutes.validity.valid&&minutes.value?hours(Number(minutes.value)):'';}
         minutes.oninput=showHours;fields[0].append(elapsed);select.onchange=update;update();
+        const ids=new Set([...work.resources,...work.requirements].map(r=>r.id));
+        const feedback=element('span');
+        feedback.setAttribute('role','status');
+        fields[3].className='pw-capture';
+        fields[3].append(feedback);
         let scanNumber=0;
+        function stopScan(){
+          scanNumber++;feedback.textContent='';photo.value='';
+        }
+        code.oninput=stopScan;
+        select.onchange=()=>{stopScan();update();};
         photo.onchange=async()=>{
           const sequence=++scanNumber;
-          code.value='';
-          try{const file=photo.files[0];if(!file)return;if(file.size>20e6)throw Error(t[18]);const bitmap=await createImageBitmap(file);
-          let value;try{const {createQrDecoder}=await import('/assets/work-scan/qr-scanner.js');value=await (await createQrDecoder())(bitmap);}finally{bitmap.close();}
-          const ids=[...work.resources,...work.requirements].map(r=>r.id);
-          let id=value;if(value&&!ids.includes(value)){try{const url=new URL(value);if(url.protocol==='https:'&&['cws-material.nl','www.cws-material.nl'].includes(url.hostname))id=url.searchParams.get('asset')||url.searchParams.get('id');}catch{}}
-          if(sequence!==scanNumber||!active()||!form.isConnected||code.value)return;
-          if(!ids.includes(id))throw Error(t[18]);code.value=id;status.textContent='';
-        }catch(error){showError(error);}};
+          const current=()=>sequence===scanNumber&&active()&&form.isConnected;
+          const file=photo.files[0];
+          if(!file)return;
+          code.value='';feedback.textContent=t[21];
+          try{
+            if(file.size>20e6)throw Error(t[18]);
+            const bitmap=await createImageBitmap(file);
+            let value;
+            try{
+              const {createQrDecoder}=await import('/assets/work-scan/qr-scanner.js');
+              value=await (await createQrDecoder())(bitmap);
+            }finally{bitmap.close();}
+            if(!current())return;
+            let id=value;
+            if(value&&!ids.has(value)){
+              const url=new URL(value);
+              if(url.protocol==='https:'&&['cws-material.nl','www.cws-material.nl'].includes(url.hostname)){
+                id=url.searchParams.get('asset')||url.searchParams.get('id');
+              }
+            }
+            if(!ids.has(id))throw Error(t[18]);
+            code.value=id;feedback.textContent='✓ '+id;status.textContent='';
+            submit.scrollIntoView({block:'nearest'});
+          }catch{
+            if(current())feedback.textContent=t[18];
+          }finally{
+            // A second photo may have the same file name as the first.
+            if(current())photo.value='';
+          }
+        };
         form.append(field(words[4],select),...fields,submit);main.append(form);let lastPayload,lastId;
         form.onsubmit=async event=>{
           event.preventDefault();if(submit.disabled)return;const kind=select.value;
           const values={assignmentId,kind,fingerprint,minutes:kind==='hours'?Number(minutes.value):null,note:kind==='scan'?code.value.trim():note.disabled?'':note.value.trim()};
+          if(kind==='scan'&&!ids.has(values.note)){feedback.textContent=t[18];code.focus();return;}
           const payload=JSON.stringify(values);if(payload!==lastPayload){lastId=crypto.randomUUID();lastPayload=payload;}submit.disabled=true;
           try{const data=await api('/api/personal-work',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,requestId:lastId})});draw(data);announce(t[19]);}catch(error){showError(error);}finally{submit.disabled=false;}
         };

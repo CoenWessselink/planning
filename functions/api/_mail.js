@@ -262,3 +262,12 @@ export async function sendRevisionEmail(env, dispatch, url) {
     ]),
   },{preserveUncertainty:true,reportDelivered:true});
 }
+
+// Service notices use the private scheduler only. Keep the provider's
+// distinction between a definite rejection and uncertain acceptance.
+export async function sendServiceEmail(env,{id,recipient,subject,text}) {
+  const config=configuration(env);
+  if(config?.provider!=='cloudflare-worker')return {status:'not_configured',id:null};
+  if(!EMAIL_PATTERN.test(recipient)||recipient.length>254||!Number.isSafeInteger(id)||id<1)return failed();
+  return deliverMessage(config,recipient,'cws-service-'+id,{subject,text},{preserveUncertainty:true});
+}

@@ -633,6 +633,7 @@
       if(id==='theme'){dialog.classList.toggle('pb-dark');tools();return;}
       if(id==='revisions' && editable && !dirty && !conflicted) {
         window.CWSBoardPublication.open({board,owner:dialog,email:identity.email,
+          visible:doc().rows.flatMap((row,i)=>visibleRow(i)?[i]:[]),
           api:(path,body)=>request('',body,path),contextValid});
         return;
       }

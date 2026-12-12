@@ -1108,3 +1108,33 @@ test('migration queues only newly issued invoices, never historical invoices on 
   const data=await jsonBody(await overview(f.ctx('/api/billing/overview')));assert.equal(data.invoices[0].email.status,'not_scheduled');
   const retry=await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',body:{invoiceId:data.invoices[0].id}}));assert.equal(retry.status,409);
 });
+
+test('91003 service notices use verified payment events, deduplicate replays and exclude test-mode billing',async t=>{
+  for (const mode of ['live','test']) await t.test(mode,async st=>{
+    const f=await fixture(st,{mode});
+    f.db.sqlite.exec("INSERT INTO cws_service_mail_switch(id,enabled_at) VALUES(1,'2026-11-30T00:00:00.000Z')");
+    const out=[];
+    const tick=async()=>mailWorker.scheduled({},{
+      DB:f.db,CWS_APP_URL:f.env.CWS_APP_URL,
+      EMAIL:{async send(message){if(!message.attachments)out.push(message);return {messageId:crypto.randomUUID()};}}
+    });
+    const first=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});
+    const p=await f.markPaid(first.data.orderId);
+    for(let i=0;i<2;i++)assert.equal((await f.notify(p.id)).status,200);
+    await tick();
+    const s=f.provider.subscriptions.values().next().value;
+    const renewal={id:'tr_declined099',mode,customerId:p.customerId,subscriptionId:s.id,metadata:s.metadata,status:'failed',
+      createdAt:'2027-01-01T10:00:00.000Z',amount:s.amount,method:'directdebit'};
+    f.provider.payments.set(renewal.id,renewal);
+    for(let i=0;i<2;i++)assert.equal((await f.notify(renewal.id)).status,200);
+    await tick();
+    for(let i=0;i<2;i++)assert.equal((await cancel(f.ctx('/api/billing/subscription',
+      {method:'POST',body:{action:'cancel',confirm:'CANCEL_SUBSCRIPTION'}}))).status,200);
+    await tick();
+    assert.deepEqual(out.map(item=>item.subject),mode==='test'?[]:[
+      'Your subscription has changed','Your payment was unsuccessful','Your cancellation is recorded',
+    ]);
+    assert.ok(out.every(item=>item.to==='a@example.test'&&!item.text.includes(renewal.id)));
+    assert.equal(await f.db.prepare('SELECT count(*) AS n FROM cws_service_mail').first('n'),out.length);
+  });
+});

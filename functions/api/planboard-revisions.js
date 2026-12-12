@@ -1,3 +1,5 @@
+import {publicPresentation,restricted,savedSelection,selectBoardV1} from './_board_selection.js';
+import {selectionArchive,selectionPdf} from './_board_selection_pdf.js';
 import { available, currentActor, enabledRecipient } from './_planboard_revision_mail.js';
 import { assertSameOrigin, canWriteState, errorResponse, httpError, json, optionsResponse } from './_shared.js';
 import { identityContext } from './_tenancy.js';
@@ -50,7 +52,11 @@ async function publish(scope, body) {
   const boardId = key(body.boardId), version = positive(body.version), requestId = key(body.requestId);
   const presentation = body.presentation ?? {};
   if (!presentation || typeof presentation !== 'object' || Array.isArray(presentation)) throw invalid();
-  assertJsonComplexity(presentation,{maxDepth:16,maxNodes:12000,maxStringLength:4096,maxArrayLength:4000});
+  const limited=restricted(presentation);
+  if(!limited && (presentation.scope&&presentation.scope!=='full-board'||typeof presentation.period==='object'||
+      presentation.rows!==undefined||presentation.columns!==undefined))throw invalid();
+  if(limited&&(body.pdfFileId!=null||presentation.note!=null&&(typeof presentation.note!=='string'||presentation.note.length>2000)))throw invalid();
+  assertJsonComplexity(presentation,{maxDepth:16,maxNodes:12000,maxStringLength:4096,maxArrayLength:5000});
   const settings = JSON.stringify(presentation);
   if (byteLength(settings)>65536) throw invalid();
   const original = body.originalRecipients ?? [];
@@ -63,15 +69,35 @@ async function publish(scope, body) {
   const hash = await sha256Hex(JSON.stringify([boardId,version,settings,recipients,pdfId,...(body.sendEmail ? [true] : [])]));
   const now = Date.now(), createdAt = new Date(now).toISOString(), expiresAt = new Date(now+linkLifetime).toISOString();
 
+  let archive=null, stored=settings;
+  if(limited){
+    const source=await db.prepare(`SELECT name,document_json,(SELECT COALESCE(MAX(sequence),0)+1 FROM cws_planboard_revisions
+      WHERE company_id=v.company_id AND board_id=v.board_id) AS sequence
+      FROM cws_planboard_versions v WHERE company_id=? AND board_id=? AND version=?`)
+      .bind(tenantId,boardId,version).first();
+    if(!source)throw missing();
+    const doc=selectBoardV1(JSON.parse(source.document_json),presentation);
+    const lang=['nl','de','en'].includes(presentation.lang)?presentation.lang:'nl';
+    const projection={...publicPresentation(presentation),view:doc.view,lang,format:1,
+      rows:presentation.rows,columns:presentation.columns,dateColumn:presentation.dateColumn||null,
+      digest:await sha256Hex(JSON.stringify(doc))};
+    stored=JSON.stringify(projection);
+    const sequence=source.sequence;
+    const bytes=selectionPdf(doc,{name:source.name,sequence,version,createdAt,period:projection.period,lang});
+    archive=await selectionArchive(db,bytes,{tenantId,actor:identity.email,boardId,version,sequence,requestId,recipients,createdAt});
+  }
+  const prep=archive?.statements||[];
   const results = await db.batch([
+    ...prep,
     db.prepare(`${currentActor} INSERT INTO cws_planboard_revisions
       (company_id,board_id,sequence,board_version,request_id,request_hash,presentation_json,original_recipients_json,pdf_file_id,created_by,created_at)
       SELECT v.company_id,v.board_id,(SELECT COALESCE(MAX(r.sequence),0)+1 FROM cws_planboard_revisions r
         WHERE r.company_id=v.company_id AND r.board_id=v.board_id),v.version,?,?,?,?,?,?,?
       FROM cws_planboard_versions v JOIN actor ON actor.id=v.company_id WHERE v.board_id=? AND v.version=?
       AND NOT EXISTS (SELECT 1 FROM json_each(?) j WHERE NOT (${enabledRecipient('v.company_id','j.value')}))
+      AND (? IS NULL OR EXISTS (SELECT 1 FROM cws_files WHERE id=? AND company_id=v.company_id))
       ON CONFLICT(company_id,created_by,request_id) DO NOTHING`)
-      .bind(tenantId,identity.email,requestId,hash,settings,recipients,pdfId,identity.email,createdAt,boardId,version,recipients),
+      .bind(tenantId,identity.email,requestId,hash,stored,recipients,archive?.id||pdfId,identity.email,createdAt,boardId,version,recipients,archive?.id||null,archive?.id||null),
     db.prepare(`INSERT INTO cws_planboard_deliveries
       (id,company_id,board_id,sequence,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at)
       SELECT json_extract(j.value,'$.id'),r.company_id,r.board_id,r.sequence,r.created_by,json_extract(j.value,'$.email'),r.created_at,?,?,?,?
@@ -86,7 +112,7 @@ async function publish(scope, body) {
   const links = await db.prepare(`SELECT * FROM cws_planboard_deliveries WHERE company_id=? AND board_id=?
     AND sequence=? AND request_id IS NULL ORDER BY recipient`).bind(tenantId,boardId,row.sequence).all();
   return json({ok:true,revision:revisionView(row),deliveries:links.results.map(deliveryView),
-    replayed:!results[0].meta.changes},results[0].meta.changes?201:200);
+    replayed:!results[prep.length].meta.changes},results[prep.length].meta.changes?201:200);
 }
 
 async function share(scope, body) {
@@ -125,8 +151,10 @@ export async function onRequestGet(context) {
         if (!file) throw missing();
         return await storedFileResponse(context,db,file,{verifyObject:true});
       }
-      return json({ok:true,revision:{...revisionView(row),name:row.name,document:JSON.parse(row.document_json),
-        presentation:JSON.parse(row.presentation_json)},acknowledgedAt:row.acknowledged_at,expiresAt:row.expires_at});
+      const settings=JSON.parse(row.presentation_json);
+      const document=await savedSelection(JSON.parse(row.document_json),settings);
+      return json({ok:true,revision:{...revisionView(row),name:row.name,document,
+        presentation:publicPresentation(settings)},acknowledgedAt:row.acknowledged_at,expiresAt:row.expires_at});
     }
     const before = query.has('before') ? positive(Number(query.get('before'))) : Number.MAX_SAFE_INTEGER;
     if (query.get('mine')==='1') {
@@ -197,6 +225,7 @@ export async function onRequestPost(context) {
     }
     throw invalid();
   } catch (error) {
+    if(String(error?.message).includes('CWS_FILE_QUOTA'))return errorResponse(httpError('Er is onvoldoende bestandsruimte voor de revisie-PDF.',409,'FILE_QUOTA_REACHED'));
     if (String(error?.message).includes('REVISION_PDF_INVALID')) {
       return errorResponse(httpError('Kies een eigen planbord-PDF van dit bedrijf.',409,'REVISION_PDF_INVALID'));
     }
