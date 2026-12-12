@@ -1,5 +1,8 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "14 dagen gratis proberen": {"en": "Try free for 14 days", "de": "14 Tage kostenlos testen"},
+  "Abonnement kiezen": {"en": "Choose a subscription", "de": "Abonnement wählen"},
+  "De proefperiode start bij het aanmaken van je bedrijf en stopt automatisch. Je betaalt niets.": {"en": "Your free trial starts when you create your company and ends automatically. You will not be charged.", "de": "Die kostenlose Testphase beginnt mit dem Anlegen Ihres Unternehmens und endet automatisch. Es fallen keine Kosten an."},
   "Vorige menu-items":{"en":"Previous menu items","de":"Vorherige Menüpunkte"},
   "Volgende menu-items":{"en":"Next menu items","de":"Nächste Menüpunkte"},
   "Verzoek hervatten":{"en":"Resume request","de":"Anfrage fortsetzen"},
