@@ -1,6 +1,9 @@
 import {test,expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
+test.use({storageState:internalCompanyStorage});
+
 const auth={'X-CWS-Local-User-Email':'local-admin@cws.test'};
 async function snapshot(request){
   const response=await request.get('/api/state?payload=raw-state',{headers:auth});

@@ -120,6 +120,25 @@
     </form>`;
     const d=dialog(original.source==='manual'||st.planningAssignments?.some(a=>a.id===original.id)?'Werkpakket wijzigen':'Werkpakket plannen',body,{testid:'dp-assignment-dialog'}),form=$('form',d.el);
     function taskOptions(){const p=form.elements.projectId.value;form.elements.ganttTaskId.innerHTML=options([['',t('Los werkpakket')],...sources.filter(s=>s.projectId===p&&s.ganttTaskId&&(!s.row?.locked||s.ganttTaskId===original.ganttTaskId)).map(s=>[s.ganttTaskId,s.title||s.name||s.id])],original.ganttTaskId);}
+    const assignmentPlan=original.staffPlan||{};
+    const staff=document.createElement('details');
+    staff.className='dp-form-section';staff.dataset.staffPlan='';
+    const disabled=readonly?'disabled':'';
+    const optional=(key,type='text',extra='maxlength="120"')=>input(key,assignmentPlan[key]??'',type,extra+' '+disabled);
+    const personOptions=M().resources(state()).filter(r=>r.type==='employee'&&r.active!==false).map(r=>[r.id,r.name||r.id]);
+    if(assignmentPlan.preferred&&!personOptions.some(([id])=>id===assignmentPlan.preferred))personOptions.push([assignmentPlan.preferred,assignmentPlan.preferred]);
+    staff.innerHTML='<summary>'+esc(t('Personeelsaanvraag en productie'))+'</summary><p class="dp-muted">'+esc(t('Deze specificatie valt binnen de benodigde uren. Een voorkeur reserveert geen medewerker.'))+'</p><div class="dp-form-grid">'+
+      field('Functie',optional('jobRole'))+
+      field('Benodigde competenties',input('skillList',(original.requiredSkills||[]).join?.(', ')||'','text','maxlength="500" '+disabled))+
+      field('Personeelsaanvraag en productie',select('staffSource',[['','—'],['open',t('Open aanvraag')],['internal',t('Eigen personeel')],['hire',t('Inhuur')]],assignmentPlan.staffSource||'',disabled))+
+      field('Voorkeursmedewerker',select('preferred',[['','—'],...personOptions],assignmentPlan.preferred||'',disabled))+
+      field('Inzetpercentage',optional('percent','number','min="0" max="100" step="0.1"'))+
+      field('Productievolgorde',optional('sequence','number','min="1" max="999999" step="1"'))+
+      field('Reistijd (uur)',hourInput('travelHours',assignmentPlan.travelHours??'',disabled))+
+      field('Omsteltijd (uur)',hourInput('setupHours',assignmentPlan.setupHours??'',disabled))+
+      field('Overwerk (uur)',hourInput('overtimeHours',assignmentPlan.overtimeHours??'',disabled))+
+      field('Transportafspraak',optional('transportNote'))+'</div>';
+    $('[data-requirements]',form).closest('section').before(staff);
     function collect(){
       const val=name=>form.elements.namedItem(name)?.value??'',number=name=>decimal(val(name));
       const requirements=$$('[data-requirement-index]',form).map(row=>{
@@ -132,7 +151,13 @@
         }else if(previous?.type==='weld-inspection')delete requirement.url;
         return requirement;
       }).filter(r=>r.label);
-      return M().normalize({...original,dayPlanningVersion:1,projectId:val('projectId'),ganttTaskId:val('ganttTaskId'),title:val('title').trim(),departmentId:val('departmentId'),date:val('date'),startTime:val('startTime'),endTime:form.elements.overnight?.checked?val('endTime'):dayEnd(val('startTime'),val('endTime')),hours:number('hours'),requiredPeople:number('requiredPeople'),employeeIds:[...employeeSet],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[],resourceBookings:[...bookingMap].map(([resourceId,quantity])=>({resourceId,quantity})),requirements,actualHours:number('actualHours'),remainingHours:number('remainingHours'),status:val('status'),releaseStatus:val('releaseStatus'),location:val('location').trim(),notes:val('notes').trim()});
+      const staffPlan={};
+      for(const key of ['jobRole','staffSource','preferred','transportNote'])if(val(key).trim())staffPlan[key]=val(key).trim();
+      for(const key of ['percent','sequence','travelHours','setupHours','overtimeHours'])if(val(key)!=='')staffPlan[key]=number(key);
+      const extras={};
+      if(Object.keys(staffPlan).length||original.staffPlan)extras.staffPlan=staffPlan;
+      if(val('skillList').trim()||original.requiredSkills)extras.requiredSkills=[...new Set(val('skillList').split(',').map(v=>v.trim()).filter(Boolean))];
+      return M().normalize({...original,...extras,dayPlanningVersion:1,projectId:val('projectId'),ganttTaskId:val('ganttTaskId'),title:val('title').trim(),departmentId:val('departmentId'),date:val('date'),startTime:val('startTime'),endTime:form.elements.overnight?.checked?val('endTime'):dayEnd(val('startTime'),val('endTime')),hours:number('hours'),requiredPeople:number('requiredPeople'),employeeIds:[...employeeSet],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[],resourceBookings:[...bookingMap].map(([resourceId,quantity])=>({resourceId,quantity})),requirements,actualHours:number('actualHours'),remainingHours:number('remainingHours'),status:val('status'),releaseStatus:val('releaseStatus'),location:val('location').trim(),notes:val('notes').trim()});
     }
     function shiftRows(item) {
       return form.elements.overnight?.checked ? M().splitNightShift(state(),item) : [item];
@@ -142,11 +167,22 @@
       try {
         const rows=shiftRows(collect()), metrics=M().metrics(state(),rows);
         const check=M().validate(state(),rows,{replacingIds:[original.id]});
+        const release=M().validate(state(),rows.map(row=>({...row,releaseStatus:'released'})),{replacingIds:[original.id]});
+        const problems=[...new Set(release.errors.map(issue=>t(issue.message)))];
         const split=rows.length===2 ? rows.map(row=>
           `<p>${esc(row.date)} · ${esc(row.startTime)}–${esc(row.endTime)} · ${fmt(row.hours)} ${esc(t('benodigde mensuren'))}</p>`).join('') : '';
         const issues=[...check.errors,...check.warnings].slice(0,5).map(issue=>
           `<p class="${check.errors.includes(issue)?'dp-error-text':'dp-warning-text'}">${esc(t(issue.message))}</p>`).join('');
         box.innerHTML=`<div class="dp-preview-totals"><span><strong>${fmt(metrics.requiredHours)}</strong> ${esc(t('benodigde mensuren'))}</span><span><strong>${fmt(metrics.assignedHours)}</strong> ${esc(t('ingeplande mensuren'))}</span><span><strong>${fmt(metrics.unassignedHours)}</strong> ${esc(t('mensuren toe te wijzen'))}</span></div>${split}${issues}`;
+        const checks=document.createElement('details');
+        checks.dataset.releaseReview='';
+        const title=document.createElement('summary');
+        title.textContent=t('Vrijgave controleren')+' · '+(problems.length||t('Geen blokkades gevonden'));
+        checks.append(title);
+        for(const problem of problems){
+          const line=document.createElement('p');line.className='dp-error-text';line.textContent=problem;checks.append(line);
+        }
+        box.append(checks);
       } catch(error) {
         box.textContent=error.message||t('Vul de werkgegevens in om de inzet te controleren.');
       }
@@ -215,6 +251,53 @@
       renderPickers();preview();
       if (!task) unlinkedDraft=null;
     }
+    function setupChecks(){
+      const container=$('[data-requirements]',form);
+      const templates={
+        'Bouw':['drawing','material','transport','workspace','inspection'],
+        'Staalbouw':['drawing','material','machine','tool','inspection','transport','workspace'],
+        'Montage':['drawing','tool','machine','transport','workspace','inspection'],
+        'Installatie':['drawing','material','tool','workspace','inspection'],
+        'Productie':['drawing','material','machine','tool','inspection','workspace'],
+        'Service':['material','tool','transport','workspace']
+      };
+      const labels={drawing:'Tekening',material:'Materiaal',machine:'Machine',tool:'Gereedschap',inspection:'Keuring',transport:'Transport',workspace:'Werkplek'};
+      const panel=document.createElement('div');
+      panel.className='dp-section-head';
+      const profile=document.createElement('select');
+      profile.setAttribute('aria-label',t('Controlelijst'));
+      profile.dataset.checkProfile='';
+      const add=document.createElement('button');
+      add.type='button';add.className='dp-button';add.dataset.addChecks='';
+      add.textContent=t('Voorwaarden toevoegen');
+      let choices;
+      function rebuild(){
+        choices=new Map(Object.entries(templates).map(([name,types])=>[name,types.map(type=>({type,label:t(labels[type]),critical:true}))]));
+        profile.replaceChildren(...Object.keys(templates).map(name=>new Option(t(name),name)));
+        const project=form.elements.projectId.value;
+        for(const row of state().planningAssignments||[]){
+          if(!project||row.projectId!==project||row.id===original.id||row.deleted||row.deletedAt||!row.requirements?.length)continue;
+          const id='task:'+row.id;
+          choices.set(id,row.requirements);
+          profile.add(new Option(t('Project')+' · '+(row.title||row.id)+' · '+row.date,id));
+        }
+      }
+      add.onclick=()=>{
+        const existing=collect().requirements;
+        for(const req of choices.get(profile.value)||[]){
+          if(!req.label||existing.some(r=>r.type===req.type&&r.label.trim().toLowerCase()===req.label.trim().toLowerCase()))continue;
+          // Only copy criteria. Approvals, URLs, dates and quantities belong to the original activity.
+          addRequirement({type:req.type,label:req.label,status:'pending',critical:req.critical!==false});
+          existing.push(req);
+        }
+        preview();
+      };
+      rebuild();
+      form.elements.projectId.addEventListener('change',rebuild);
+      panel.append(profile,add);
+      container.before(panel);
+    }
+    if(!readonly)setupChecks();
     taskOptions();(original.requirements||[]).forEach(addRequirement);renderPickers();preview();
     if (form.elements.crew) form.elements.crew.onchange = () => {
       const team = M().crews(state()).find(team => team.id === form.elements.crew.value);
@@ -261,6 +344,10 @@
         }
         if(!form.reportValidity()||unassigned&&!isNew())return;
         let item=collect();
+        const meta=item.staffPlan;
+        if(meta&&((meta.travelHours||0)+(meta.setupHours||0)>item.hours+1e-6||(meta.overtimeHours||0)>item.hours+1e-6)){
+          staff.open=true;throw new Error(t('Controleer de uren voor reis, omstellen en overwerk.'));
+        }
         if(!item.projectId||!item.departmentId||!item.title)throw new Error(t('Kies een project en afdeling en vul het werk in.'));
         if(sourceRef.source==='gantt'||sourceRef.source==='ganttV2'||sourceRef.sourceAssignmentId)item=M().materialize(state(),sourceRef,item);
         else item={...item,source:'manual',hoursSource:item.hoursSource||'manual-assignment'};

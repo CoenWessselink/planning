@@ -15,7 +15,7 @@
   const unique = values => [...new Set(arr(values).map(str).filter(Boolean))];
   const DAY_KEYS = ["zo", "ma", "di", "wo", "do", "vr", "za"];
   const RESOURCE_FIELDS = ["equipmentIds", "toolIds", "vehicleIds", "workspaceIds"];
-  const PLAN_FIELDS = ["projectId", "ganttTaskId", "departmentId", "date", "startTime", "endTime", "hours", "requiredPeople", "employeeIds", "resourceBookings"];
+  const PLAN_FIELDS = ["projectId", "ganttTaskId", "departmentId", "date", "startTime", "endTime", "hours", "requiredPeople", "employeeIds", "resourceBookings", "staffPlan", "requiredSkills"];
   const ORIGIN_FIELDS = ["sourceAssignmentId", "sourceDate", "sourceDepartmentId", "sourceProjectId", "sourceTaskId", "sourceHours"];
   const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(str(value)) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
   // The native Weld route identifies both the project and the weld. Only the
@@ -220,6 +220,13 @@
       before[field] = round(item[field] * share);
       after[field] = round(item[field] - before[field]);
     }
+    if(item.staffPlan){
+      before.staffPlan={...item.staffPlan};after.staffPlan={...item.staffPlan};
+      for(const key of ['travelHours','setupHours','overtimeHours'])if(Number.isFinite(item.staffPlan[key])){
+        before.staffPlan[key]=round(item.staffPlan[key]*share);
+        after.staffPlan[key]=round(item.staffPlan[key]-before.staffPlan[key]);
+      }
+    }
     return [before, after];
   }
   function splitWork(st, source, options) {
@@ -240,6 +247,13 @@
     if (parent.remainingHours !== null) {
       part.remainingHours = Math.min(hours, parent.remainingHours);
       kept.remainingHours = round(parent.remainingHours - part.remainingHours);
+    }
+    if(parent.staffPlan){
+      kept.staffPlan={...parent.staffPlan};part.staffPlan={...parent.staffPlan};
+      for(const key of ['travelHours','setupHours','overtimeHours'])if(Number.isFinite(parent.staffPlan[key])){
+        part.staffPlan[key]=round(parent.staffPlan[key]*hours/parent.hours);
+        kept.staffPlan[key]=round(parent.staffPlan[key]-part.staffPlan[key]);
+      }
     }
     return [kept, part];
   }
@@ -306,7 +320,7 @@
             (requirement.url && requirement.url !== weldInspectionUrl(requirement.url) || requirement.status === "ready" && !requirement.url)) {
           issue("error", "WELD_INSPECTION_LINK", "Vul de link naar de lasinspectie in WeldInspectPro in.", item);
         }
-        const severity = item.releaseStatus === "released" && requirement.critical !== false ? "error" : "warning";
+        const severity = (item.releaseStatus === "released" || ["bezig","gereed"].includes(item.status)) && requirement.critical !== false ? "error" : "warning";
         const title = requirement.label || tr("Benodigdheid");
         if (requirement.type === "certificate") {
           if (!item.employeeIds.length) issue(severity, "CERTIFICATE_UNASSIGNED", messageTemplate("Wijs een medewerker met {0} toe.", [title]), item);
