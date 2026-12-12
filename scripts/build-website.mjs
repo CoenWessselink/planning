@@ -18,6 +18,15 @@ await cp(path.join(root,'assets/legal'),path.join(out,'assets/legal'),{recursive
 await mkdir(path.join(out,'js/core'),{recursive:true});
 await cp(path.join(root,'js/core/locale.js'),path.join(out,'js/core/locale.js'));
 await cp(path.join(root,'_headers'),path.join(out,'_headers'));
+// The mail logo is linked from external clients rather than an HTML page on this site.
+const logo='assets/website/cws-logo-mail.png';
+const png=await readFile(path.join(out,logo));
+if(png.length<24 || png.subarray(0,8).toString('hex')!=='89504e470d0a1a0a' ||
+   png.readUInt32BE(16)!==128 || png.readUInt32BE(20)!==128 ||
+   !png.equals(await readFile(path.join(root,logo))))throw new Error('Ongeldig mailbeeld in websitebuild.');
+const headers=(await readFile(path.join(out,'_headers'),'utf8')).replace(/\r\n/g,'\n');
+if(!headers.includes('/'+logo+'\n  ! Cross-Origin-Resource-Policy\n  Cross-Origin-Resource-Policy: cross-origin\n'))
+  throw new Error('Het mailbeeld moet in externe e-mailclients kunnen laden.');
 await writeFile(path.join(out,'_routes.json'),JSON.stringify({version:1,include:PUBLIC_WEBSITE_ROUTES,exclude:[]},null,2)+'\n');
 const origin=process.env.CWS_APP_ORIGIN||process.env.CWS_APP_URL;
 if(origin){

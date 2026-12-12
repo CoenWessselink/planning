@@ -30,6 +30,10 @@ const streams = {
       CASE WHEN mode='live' AND status IN ('pending','failed','not_configured')
         THEN next_attempt_at END AS nextAttemptAt`
   },
+  account: {
+    table:'cws_account_mail',
+    fields:'status, event AS kind, attempts, attempted_at AS attemptedAt, next_attempt_at AS nextAttemptAt, last_error_code AS errorCode'
+  },
   gantt: {table:'cws_revision_dispatch', scope:'company_id=? AND notify=1', fields:revisionFields(revisionAvailable)},
   planboard: {table:'cws_planboard_deliveries', scope:'company_id=? AND notify=1', fields:revisionFields(planboardAvailable)}
 };
@@ -70,7 +74,7 @@ function view(row, source) {
     providerReportedDelivery:status==='delivered',
     acknowledgedAt:timestamp(row.acknowledgedAt),
     ...(source==='invoice' ? {mode:row.mode} : {}),
-    ...(source==='inbox' ? {kind:row.kind} : {})
+    ...(source==='inbox'||source==='account' ? {kind:row.kind} : {})
   };
 }
 
