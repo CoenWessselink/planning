@@ -1,0 +1,71 @@
+/* Shared by the Gantt, board sharing and comparison dialogs; keep selectors local to the frame. */
+dialog.cws-sharing{
+  box-sizing:border-box;width:min(42rem,96vw);max-height:92dvh;overflow:auto;overscroll-behavior:contain;
+  margin:auto;padding:16px 20px;border:1px solid #d6e4ef;border-radius:8px;
+  color:#142b44;background:white;overflow-wrap:anywhere;white-space:normal;
+  font:14px/1.5 "Open Sans",Arial,sans-serif;color-scheme:light;
+}
+dialog.cws-sharing::backdrop{background:#10233870}
+dialog.cws-sharing *{box-sizing:border-box;min-width:0}
+dialog.cws-sharing [hidden]{display:none}
+dialog.cws-sharing h2{font-size:20px;margin:0}
+dialog.cws-sharing h3{margin:12px 0 6px;font-size:16px}
+dialog.cws-sharing>header{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-16px;background:white;padding:12px 0;margin:-12px 0 10px;border-bottom:1px solid #d6e4ef;z-index:2}
+dialog.cws-sharing :is(button,input:not([type=checkbox]),select,textarea){
+  border:1px solid #bccfe1;border-radius:5px;padding:8px 10px;color:inherit;background:white;
+  max-width:100%;font:inherit;min-height:40px;height:auto
+}
+dialog.cws-sharing :is(input:not([type=checkbox]),select,textarea){width:100%}
+dialog.cws-sharing button{font-weight:600;white-space:normal;cursor:pointer}
+dialog.cws-sharing button:hover{border-color:#176be8}
+dialog.cws-sharing button.primary,dialog.cws-sharing form button:not([type=button]){color:white;background:#176be8;border-color:#176be8}
+dialog.cws-sharing :focus-visible{outline:2px solid #176be8;outline-offset:2px}
+dialog.cws-sharing button:disabled{opacity:.55;cursor:default}
+dialog.cws-sharing :is(a,small){font-size:13px}
+dialog.cws-sharing a{color:#145da9}
+dialog.cws-sharing :is(.pb-confirm,.share-email,.share-options label){display:flex;align-items:flex-start;gap:8px;padding:8px 0}
+dialog.cws-sharing input[type=checkbox],.share-options input[type=checkbox]{flex:none;accent-color:#176be8;width:18px;height:18px;margin:1px}
+dialog.cws-sharing .pb-confirm:has(:required),dialog.cws-sharing .share-notice{
+  border-left:3px solid #176be8;padding:8px 12px;color:#142b44;
+}
+dialog.cws-sharing [role=status]:empty{display:none}
+dialog.cws-sharing [role=status]:not(:empty){border-left:3px solid #176be8;padding:6px 12px}
+dialog.cws-sharing ul{padding:0;list-style:none}
+dialog.cws-sharing li,dialog.cws-sharing .pb-delivery{border-bottom:1px solid #d6e4ef;padding:12px 0}
+dialog.cws-sharing li button{margin:6px 8px 0 0}
+dialog.cws-sharing .share-tools{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+dialog.cws-sharing .share-stats{color:#1c558b;font-weight:600}
+dialog.cws-sharing .share-receipt{color:#096d65;font-weight:600}
+dialog.cws-sharing .share-history{margin-top:16px;padding-top:12px;border-top:1px solid #d6e4ef}
+dialog.cws-sharing .share-note{white-space:pre-wrap}
+dialog.cws-sharing .pb-delivery small{flex-basis:100%}
+dialog.cws-sharing.pb-sharing form>div{flex:1 1 190px}
+dialog.cws-sharing.pb-sharing form>div label{font-weight:600;margin-bottom:5px}
+.share-contacts input[type=search]{box-sizing:border-box;width:100%;min-height:38px}
+.share-options{max-height:11rem;overflow:auto;overscroll-behavior:contain}
+.share-options label{display:flex;gap:8px;align-items:center;padding:8px 4px;cursor:pointer;overflow-wrap:anywhere}
+.share-options label:has(:checked){color:#1255ac;font-weight:600}
+.share-contacts .share-selection{margin:6px 0;font-size:13px;color:#455e77;overflow-wrap:anywhere}
+dialog.cws-sharing dt{color:#1255ac;margin:16px 0 6px;font-size:15px}
+dialog.cws-sharing dd{padding-bottom:8px;border-bottom:1px solid #d6e4ef}
+@media (max-width:640px){
+  dialog.cws-sharing{padding:12px;max-height:96dvh}
+  dialog.cws-sharing>header{top:-12px}
+  dialog.cws-sharing :is(input:not([type=checkbox]),select,textarea){font-size:16px}
+  dialog.cws-sharing :is(button,input:not([type=checkbox]),select){min-height:44px}
+  dialog.cws-sharing form button{width:100%}
+  .share-options label{min-height:44px}
+}
+dialog.cws-sharing details summary{cursor:pointer;padding:8px 0;font-weight:600;color:#145785}
+dialog.cws-sharing textarea{min-height:84px;resize:vertical}
+dialog.cws-sharing .pb-delivery input[readonly]{width:100%}
+dialog.cws-sharing>header button,dialog.cws-sharing .share-tools button{flex:none}
+dialog.cws-sharing.pb-revisions>form{margin-top:0;border-top:none;padding-top:0}
+dialog.cws-sharing.pb-revisions>form>h3{margin-top:0}
+dialog.cws-sharing .share-period{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;
+  padding:8px 12px 12px;margin:0;border:1px solid #d6e4ef;border-radius:6px
+}
+.share-period legend{font-weight:600}
+.share-period small{grid-column:1/-1}
+@media (max-width:480px){dialog.cws-sharing .share-period{grid-template-columns:1fr}}

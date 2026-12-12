@@ -469,12 +469,42 @@
       );
     return items;
   }
+  const portalNav = $("#portalNav");
+  const previous = $("#navPrevious");
+  const next = $("#navNext");
+  function updateNavArrows() {
+    previous.disabled = portalNav.scrollLeft <= 1;
+    next.disabled = portalNav.scrollLeft + portalNav.clientWidth >= portalNav.scrollWidth - 1;
+  }
+  function fitNav() {
+    // Measure against the full strip, including space currently used by the arrows.
+    const fits = portalNav.scrollWidth <= portalNav.parentElement.clientWidth;
+    previous.hidden = next.hidden = fits;
+    const active = portalNav.querySelector(".active");
+    if (active && !fits) {
+      const strip = portalNav.getBoundingClientRect();
+      const item = active.getBoundingClientRect();
+      if (item.left < strip.left || item.right > strip.right)
+        portalNav.scrollLeft += item.left - strip.left - (strip.width - item.width) / 2;
+    }
+    updateNavArrows();
+  }
+  function shiftNav(direction) {
+    portalNav.scrollLeft += direction * Math.floor(portalNav.clientWidth * .8);
+  }
+  previous.addEventListener("click", () => shiftNav(-1));
+  next.addEventListener("click", () => shiftNav(1));
+  portalNav.addEventListener("scroll", updateNavArrows, {passive: true});
+  new ResizeObserver(fitNav).observe(portalNav.parentElement);
+  document.fonts.ready.then(fitNav);
+
   function renderNav() {
-    $("#portalNav").innerHTML = availableTabs()
-      .map(
-        ([id, text, icon]) =>
-          L.html`<a class="nav-link ${tab === id || (tab === "dossier" && id === "platform") ? "active" : ""}" href="?tab=${id}" data-tab="${id}"><span class="nav-icon" aria-hidden="true">${navIcon(id)}</span>${text}</a>`,
-      )
+    const restoreFocus = portalNav.contains(document.activeElement);
+    portalNav.innerHTML = availableTabs()
+      .map(([id, text]) => {
+        const active = tab === id || (tab === "dossier" && id === "platform");
+        return L.html`<a class="nav-link ${active ? "active" : ""}" ${active ? 'aria-current="page"' : ""} href="?tab=${id}" data-tab="${id}"><span class="nav-icon" aria-hidden="true">${navIcon(id)}</span>${text}</a>`;
+      })
       .join("");
     document.querySelectorAll("[data-tab]").forEach((link) =>
       link.addEventListener("click", (event) => {
@@ -482,6 +512,8 @@
         navigate(link.dataset.tab);
       }),
     );
+    fitNav();
+    if (restoreFocus) portalNav.querySelector(".active")?.focus({preventScroll: true});
   }
   function navigate(next, preserveQuery = false) {
     tab = next;
@@ -573,17 +605,15 @@
     };
     draw();
   }
+  function companyInitials(name) {
+    return (name.match(/[\p{L}\p{N}]+/gu) || []).slice(0, 2).map(word => [...word][0]).join("").toUpperCase();
+  }
   function companyCards(onboarding = false) {
     return (session.companies || [])
       .map(
         (item) =>
           L.html`<article class="company-card ${company?.id === item.id ? "current" : ""}"><div class="company-card-head"><span class="company-logo">${esc(
-            item.name
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((x) => x[0])
-              .join("")
-              .toUpperCase(),
+            companyInitials(item.name),
           )}</span>${status(item.status)}</div><div><h2>${esc(item.name)}</h2><p>${esc(labels[item.role] || item.role)}${company?.id === item.id ? _t(" · Huidige omgeving") : ""}</p></div><div class="actions">${onboarding && item.role === "admin" && !session.supportSession && ["pending","active"].includes(item.status) ? button(_t("Verder met dit bedrijf"), "continue-company", false, `data-id="${esc(item.id)}"`) : button(canOpenPlanning(item) ? _t("Open planning") : _t("Inrichting bekijken"), "select-company", false, `data-id="${esc(item.id)}" data-planning="${canOpenPlanning(item)}"`)}${!onboarding && item.status === "active" ? button(_t("Beheren"), "select-company", true, `data-id="${esc(item.id)}"`) : ""}${onboarding && item.role !== "admin" ? L.html('<p class="muted">Alleen de bedrijfsbeheerder kan voor dit bedrijf een abonnement afsluiten.</p>') : ""}</div></article>`,
       )
       .join("");
@@ -599,7 +629,7 @@
 
   function extensionContext() { return {api,company,session,esc,date,status,button,field,select,heading,panel,empty,toast,bindAction,render,dialog,labels,roles,modules,navigate,newCompany,platformCompanyDialog,memberDialog,refreshSession,showInvite,packageIncludesModule}; }
   function navIcon(id) {
-    const paths={overzicht:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',bedrijven:'M4 21V5h11v16 M8 9h3 M8 13h3 M8 17h3 M15 10h5v11 M3 21h18',bestanden:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6',gebruikers:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 3a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',abonnement:'M3 5h18v14H3z M3 10h18 M7 15h3',instellingen:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',platform:'M3 21h18 M5 21V3h14v18 M8 7h2 M14 7h2 M8 11h2 M14 11h2 M10 21v-6h4v6',betalingen:'M3 5h18v14H3z M3 10h18 M7 15h3',aanvragen:'M3 5h18v14H3z M3 5l9 7 9-7',betaalinstellingen:'M3 5h18v14H3z M3 10h18 M7 15h3',support:'M3 14v-3a9 9 0 0 1 18 0v3 M3 12h4v7H3z M17 12h4v7h-4z M21 19c0 3-4 3-9 3'};
+    const paths={overzicht:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',bedrijven:'M4 21V5h11v16 M8 9h3 M8 13h3 M8 17h3 M15 10h5v11 M3 21h18',bestanden:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6',gebruikers:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 3a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',gegevens:'M10 3H4v18h6 M8 12h13 M16 7l5 5-5 5',dataverzoeken:'M14 3H5v18h14V8z M14 3v5h5 M9 12h6 M9 16h4',betaalinstellingen:'M3 6h9 M17 6h4 M3 12h3 M11 12h10 M3 18h10 M18 18h3 M12 4h5v4h-5z M6 10h5v4H6z M13 16h5v4h-5z',abonnement:'M3 5h18v14H3z M3 10h18 M7 15h3',instellingen:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',platform:'M3 21h18 M5 21V3h14v18 M8 7h2 M14 7h2 M8 11h2 M14 11h2 M10 21v-6h4v6',betalingen:'M3 5h18v14H3z M3 10h18 M7 15h3',aanvragen:'M3 5h18v14H3z M3 5l9 7 9-7',support:'M3 14v-3a9 9 0 0 1 18 0v3 M3 12h4v7H3z M17 12h4v7h-4z M21 19c0 3-4 3-9 3'};
     return L.html`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]||paths.gebruikers}"/></svg>`;
   }
   function renderSupportBanner() {
@@ -674,7 +704,7 @@
           (!canOpenPlanning(c)
             ? L.html`<div class="banner warning"><strong>De planning is nog niet beschikbaar.</strong><p>${company.role === "admin" ? _t('Controleer je abonnement en toegangsperiode om verder te gaan.') : _t('Vraag je bedrijfsbeheerder om de toegang te controleren.')}</p>${company.role === "admin" ? L.html('<a class="button" href="?tab=abonnement" data-tab="abonnement">Abonnement bekijken</a>') : ''}</div>`
             : "") +
-          L.html`<section class="portal-welcome-photo"><img src="/assets/website/photos/planning-team.webp" width="1600" height="900" loading="lazy" decoding="async" alt="Collega’s bespreken projecttekeningen en planning"><div><span class="eyebrow">Goed werk begint samen</span><h2>Van voorbereiding naar uitvoering.</h2><p>Stem projecten, teams en beschikbare uren af vanuit één bedrijfsomgeving.</p><a class="inline-link" href="/demo/#video">Bekijk de korte uitleg met geluid</a><small>Stockfotografie · geen klantproject</small></div></section><div class="stats"><div class="stat"><span>Bedrijfsstatus</span><strong>${esc(labels[c.status] || c.status)}</strong><small>Gegevens blijven bij dit bedrijf</small></div><div class="stat"><span>Jouw rol</span><strong style="font-size:23px">${esc(labels[detail.user.role] || detail.user.role)}</strong><small>${esc(detail.user.email)}</small></div><div class="stat"><span>Actieve gebruikers</span><strong>${detail.users ? detail.users.filter((u) => u.active).length : "—"}</strong><small>${c.seatLimit ? L.text`Van ${esc(c.seatLimit)} beschikbare plaatsen` : _t("Beheerd door je organisatie")}</small></div><div class="stat"><span>Modules</span><strong>${c.moduleIds?.includes("*") ? 19 : (c.moduleIds?.length ?? 19)}</strong><small>Planning en bedrijfsvoering</small></div></div><div class="grid two">${panel(_t("Bedrijfsgegevens"), _t("De basis voor je omgeving"), L.html`<div class="panel-body"><dl class="definition"><dt>Bedrijf</dt><dd>${esc(c.name)}</dd><dt>Contact</dt><dd>${esc(c.contactEmail)}</dd><dt>Pakket</dt><dd>${esc(labels[c.planKey] || c.planKey || _t("Nog niet gekozen"))}</dd><dt>Adres</dt><dd>${esc([c.settings?.address, c.settings?.postalCode, c.settings?.city].filter(Boolean).join(", ") || _t("Nog niet ingevuld"))}</dd></dl>${company.role === "admin" ? L.html('<a class="inline-link" href="?tab=instellingen">Bedrijfsgegevens aanpassen</a>') : ""}</div>`)}${panel(_t("Aan de slag"), _t("Je inrichting in drie stappen"), L.html('<div class="panel-body"><p class="step-label">1 · Bedrijfsgegevens</p><p class="muted">Vul contactgegevens en factuurgegevens aan.</p><p class="step-label">2 · Afdelingen en medewerkers</p><p class="muted">Richt afdelingen in bij Instellingen in de planning en geef medewerkers passende rechten.</p><p class="step-label">3 · Projecten en capaciteit</p><p class="muted">Maak je eerste project, plan de fasen en bekijk de beschikbare uren.</p></div>'))}</div>`,
+          L.html`<section class="portal-welcome-photo"><img src="/assets/website/photos/planning-drawings.webp" width="1600" height="1067" loading="lazy" decoding="async" alt="Twee mensen werken samen aan een technische bouwtekening"><div><span class="eyebrow">Goed werk begint samen</span><h2>Van voorbereiding naar uitvoering.</h2><p>Stem projecten, teams en beschikbare uren af vanuit één bedrijfsomgeving.</p><a class="inline-link" href="/demo/#video">Bekijk de korte uitleg met geluid</a><small>Stockfotografie · geen klantproject</small></div></section><div class="stats"><div class="stat"><span>Bedrijfsstatus</span><strong>${esc(labels[c.status] || c.status)}</strong><small>Gegevens blijven bij dit bedrijf</small></div><div class="stat"><span>Jouw rol</span><strong style="font-size:23px">${esc(labels[detail.user.role] || detail.user.role)}</strong><small>${esc(detail.user.email)}</small></div><div class="stat"><span>Actieve gebruikers</span><strong>${detail.users ? detail.users.filter((u) => u.active).length : "—"}</strong><small>${c.seatLimit ? L.text`Van ${esc(c.seatLimit)} beschikbare plaatsen` : _t("Beheerd door je organisatie")}</small></div><div class="stat"><span>Modules</span><strong>${c.moduleIds?.includes("*") ? 19 : (c.moduleIds?.length ?? 19)}</strong><small>Planning en bedrijfsvoering</small></div></div><div class="grid two">${panel(_t("Bedrijfsgegevens"), _t("De basis voor je omgeving"), L.html`<div class="panel-body"><dl class="definition"><dt>Bedrijf</dt><dd>${esc(c.name)}</dd><dt>Contact</dt><dd>${esc(c.contactEmail)}</dd><dt>Pakket</dt><dd>${esc(labels[c.planKey] || c.planKey || _t("Nog niet gekozen"))}</dd><dt>Adres</dt><dd>${esc([c.settings?.address, c.settings?.postalCode, c.settings?.city].filter(Boolean).join(", ") || _t("Nog niet ingevuld"))}</dd></dl>${company.role === "admin" ? L.html('<a class="inline-link" href="?tab=instellingen">Bedrijfsgegevens aanpassen</a>') : ""}</div>`)}${panel(_t("Aan de slag"), _t("Je inrichting in drie stappen"), L.html('<div class="panel-body"><p class="step-label">1 · Bedrijfsgegevens</p><p class="muted">Vul contactgegevens en factuurgegevens aan.</p><p class="step-label">2 · Afdelingen en medewerkers</p><p class="muted">Richt afdelingen in bij Instellingen in de planning en geef medewerkers passende rechten.</p><p class="step-label">3 · Projecten en capaciteit</p><p class="muted">Maak je eerste project, plan de fasen en bekijk de beschikbare uren.</p></div>'))}</div>`,
         bind: () => {},
       };
     },
@@ -706,7 +736,7 @@
           panel(
             _t("Bedrijfslogo"),
             _t("Je eigen logo verschijnt in de planning en op afdrukken."),
-            L.html`<div class="panel-body logo-settings"><div class="logo-preview">${s.logoFileId ? L.html`<img src="/api/files?id=${encodeURIComponent(s.logoFileId)}&preview=1" alt="Logo van ${esc(c.name)}" width="180" height="88">` : L.html`<span class="company-logo">${esc(c.name.split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase())}</span>`}</div><div><div class="actions">${button(_t("Logo toevoegen"), "upload-logo", true)}${s.logoFileId ? button(_t("Logo verwijderen"), "remove-logo", true) : ""}</div><p class="muted">PNG, JPG of WebP, maximaal 2 MB. Het originele bestand blijft in je bedrijfsbestanden.</p><input id="logoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden></div></div>`,
+            L.html`<div class="panel-body logo-settings"><div class="logo-preview">${s.logoFileId ? L.html`<img src="/api/files?id=${encodeURIComponent(s.logoFileId)}&preview=1" alt="Logo van ${esc(c.name)}" width="180" height="88">` : L.html`<span class="company-logo">${esc(companyInitials(c.name))}</span>`}</div><div><div class="actions">${button(_t("Logo toevoegen"), "upload-logo", true)}${s.logoFileId ? button(_t("Logo verwijderen"), "remove-logo", true) : ""}</div><p class="muted">PNG, JPG of WebP, maximaal 2 MB. Het originele bestand blijft in je bedrijfsbestanden.</p><input id="logoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden></div></div>`,
           ) +
           panel(
             _t("Gegevens meenemen"),

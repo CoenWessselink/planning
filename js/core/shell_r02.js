@@ -38,6 +38,12 @@ const CWS_Shell = (() => {
   function revisionIsReadOnly(){
     try{return !!document.getElementById("appFrame")?.contentWindow?.CWS_GanttFrameAPI?.getUi?.().revisionId;}catch(_){return false;}
   }
+  function historyReadOnly(){
+    const user=CWS.getCurrentUser();
+    if(revisionIsReadOnly()||user?.supportReadOnly)return true;
+    const projectId=CWS.getState()?.ui?.selectedProjectId;
+    return !["edit_projects","edit_planning","planning_assign","admin_settings"].some(action=>Permissions.can(user?.role,action,{projectId}));
+  }
   function applyPreferences(st) {
     const prefs=st.settings?.preferences||{};
     const values={theme:prefs.theme==="dark"?"dark":"light",showGrid:String(prefs.showGrid!==false),tableDensity:prefs.tableDensity||"compact"};
@@ -59,7 +65,10 @@ const CWS_Shell = (() => {
     $("userPill").title=user.email || "";
     $("userAvatar").textContent=(user.name || user.email || "CW").split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(p=>p[0]).join("").toUpperCase();
     $("roleToggle").hidden=true;
-    $("globalUndo").disabled=revisionIsReadOnly()||!CWS.canUndo?.();$("globalRedo").disabled=revisionIsReadOnly()||!CWS.canRedo?.();
+    const readonly=historyReadOnly();
+    $("globalUndo").hidden=$("globalRedo").hidden=readonly;
+    $("globalUndo").disabled=readonly||!CWS.canUndo?.();
+    $("globalRedo").disabled=readonly||!CWS.canRedo?.();
     const warning=$("storageWarning");
     const connectionPending=!!s.booting||(s.mode==="unknown"&&!s.lastError);
     const healthySavePending=s.mode==="api"&&!s.lastError&&!s.accessMissing&&!s.conflictActionRequired;
@@ -185,7 +194,7 @@ const CWS_Shell = (() => {
     document.querySelectorAll("[data-top-app]").forEach(button=>button.addEventListener("click",()=>Router.loadApp(button.dataset.topApp)));
     document.addEventListener("cws:appchange",e=>setActive(e.detail.app));
     $("helpButton").addEventListener("click",help);$("notificationsButton").addEventListener("click",showStatus);$("storagePill").addEventListener("click",showStatus);
-    $("globalUndo").addEventListener("click",()=>{if(!revisionIsReadOnly())CWS.undo();});$("globalRedo").addEventListener("click",()=>{if(!revisionIsReadOnly())CWS.redo();});
+    $("globalUndo").addEventListener("click",()=>{if(!historyReadOnly())CWS.undo();});$("globalRedo").addEventListener("click",()=>{if(!historyReadOnly())CWS.redo();});
     window.addEventListener("online",()=>{if(CWS.storageStatus.mode==="api"&&CWS.storageStatus.unsynced&&!CWS.storageStatus.conflictActionRequired)CWS.retryRemoteSave("network-restored");});
     $("appFrame").addEventListener("load",refreshStatus);
     window.addEventListener("cws:gantt-viewchange",refreshStatus);

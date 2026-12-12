@@ -3,6 +3,16 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Legenda":{"en":"Legend","de":"Legende"},
+    "Grijs = niet-werkdag":{"en":"Grey = non-working day","de":"Grau = arbeitsfreier Tag"},
+    "Blauwe lijn = werkpakket":{"en":"Blue line = work package","de":"Blaue Linie = Arbeitspaket"},
+    "Middel bekijken":{"en":"View resource","de":"Ressource ansehen"},
+    "Gegevens van het geplande werk.":{"en":"Details of the scheduled work.","de":"Details der geplanten Arbeit."},
+    "Werkpakket bekijken":{"en":"View work package","de":"Arbeitspaket ansehen"},
+    "Acties":{"en":"Actions","de":"Aktionen"},
+    "Project openen":{"en":"Open project","de":"Projekt öffnen"},
+    "Stamgegevens":{"en":"Master data","de":"Stammdaten"},
+    "Toewijzingen tonen":{"en":"Show assignments","de":"Zuweisungen anzeigen"},
     "Personeelsaanvraag en productie":{"en":"Staff request and production","de":"Personalanfrage und Produktion"},
     "Voorkeursmedewerker":{"en":"Preferred employee","de":"Bevorzugte Person"},
     "Benodigde competenties":{"en":"Required skills","de":"Erforderliche Fähigkeiten"},

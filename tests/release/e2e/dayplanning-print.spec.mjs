@@ -12,6 +12,8 @@ test('day print retains every booking detail and warnings, optional periods cann
   const selected=await context.request.post('/api/companies',{headers:headers(baseURL),data:{action:'select',companyId:company.id}});expect(selected.ok(),await selected.text()).toBe(true);
   await page.goto('/index.html?app=capaciteit-dagplanning',{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
   const f=page.frameLocator('#appFrame');await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');await expect(f.locator('[data-dp="date"]')).toHaveValue(DAYPLANNING_DATE);
+  // Wait for the app's deferred integrity report before comparing the full, unmodified snapshot.
+  await page.waitForFunction(()=>window.CWS.getState().meta.v78PostBootIntegrityReason==='after-app-ready');
   const before=await page.evaluate(()=>JSON.stringify(CWS.getState())),writes=[];page.on('request',req=>{if(req.method()==='PUT'&&new URL(req.url()).pathname==='/api/state')writes.push(req.url());});
   await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();const p=f.frameLocator('#cwsPrintPreview');
   await expect(f.locator('#cwsPrint-period')).toHaveValue('current');await expect(f.locator('#cwsPrint-layout')).toHaveValue('timeline');await expect(p.locator('[data-print-row]')).toHaveCount(5);
@@ -23,6 +25,10 @@ test('day print retains every booking detail and warnings, optional periods cann
   for(const layout of ['week','timeline']){
     await f.locator('#cwsPrint-layout').selectOption(layout);
     await expect(p.locator('[data-print-row]')).toHaveCount(5);
+    if(layout==='week'){
+      await expect(p.locator('.cp-week-print thead th[scope=col]').first()).toHaveText('Project / werk');
+      await expect(p.locator('.cp-week-print .cp-week-day').first()).toContainText('W50');
+    }
     await expect(p.locator('body')).toContainText('Hijsklemmen × 4');
     await f.locator('#cwsPrint-show_resources').uncheck();
     await expect(p.locator('body')).not.toContainText('Hijsklemmen × 4');

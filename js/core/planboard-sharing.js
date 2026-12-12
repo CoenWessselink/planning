@@ -20,7 +20,8 @@
 
   function open(board, request) {
     const dialog = document.createElement('dialog');
-    dialog.className = 'pb-sharing';
+    window.CWSBoardPublication?.style?.();
+    dialog.className = 'pb-sharing cws-sharing';
     dialog.setAttribute('aria-labelledby', 'pb-sharing-title');
     const element = (tag, text) => {
       const node = document.createElement(tag);
@@ -46,7 +47,9 @@
     const close = element('button',t('Sluiten'));
     close.type = 'button';
     close.onclick = () => dialog.close();
-    dialog.append(title, name, explanation, form, element('h3',t('Projectgasten met leestoegang')), members, status, close);
+    const header=element('header'), count=element('h3');
+    header.append(title,close);explanation.className='share-notice';
+    dialog.append(header, name, explanation, form, count, members, status);
     document.body.append(dialog);
     dialog.onclose = () => dialog.remove();
     dialog.showModal();
@@ -61,6 +64,7 @@
       if (!dialog.open) return;
       const active = new Set(data.members.map(member=>member.email));
       const available = data.eligible.filter(person=>!active.has(person.email));
+      count.textContent=t('Projectgasten met leestoegang')+' · '+active.size;
       select.replaceChildren(...available.map(person=>new Option(person.email,person.email)));
       if (!available.length) select.add(new Option(t('Geen overige projectgasten beschikbaar.'),''));
       members.replaceChildren();

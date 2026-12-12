@@ -20,7 +20,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if (document.getElementById("cwsPrintWorkflowStyle")) return;
     const style = element("style"); style.id = "cwsPrintWorkflowStyle";
     style.textContent = `
-      #cwsPrintDialog{box-sizing:border-box;width:min(1180px,96vw);max-width:96vw;height:min(860px,94vh);max-height:94vh;padding:0;border:1px solid #cbd8e6;border-radius:12px;background:#fff;color:#142b44;box-shadow:0 20px 70px #142b4440;font:14px Arial,sans-serif;overflow:hidden}
+      #cwsPrintDialog{box-sizing:border-box;width:min(1180px,96vw);max-width:96vw;height:min(860px,94vh);max-height:94vh;padding:0;border:1px solid #cbd8e6;border-radius:12px;background:#fff;color:#142b44;box-shadow:0 20px 70px #142b4440;font:14px Arial,"Liberation Sans",sans-serif;overflow:hidden}
       #cwsPrintDialog::backdrop{background:#10263e88}
       #cwsPrintDialog *{box-sizing:border-box}
       #cwsPrintDialog .print-workflow{height:100%;display:flex;flex-direction:column;min-height:0}
@@ -30,7 +30,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       #cwsPrintDialog .print-content{display:grid;grid-template-columns:255px minmax(0,1fr);flex:1;min-height:0}
       #cwsPrintDialog .print-options{padding:20px;overflow:auto;border-right:1px solid #d6e4ef;display:flex;flex-direction:column;gap:16px;background:#f7f9fc}
       #cwsPrintDialog label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:700;color:#142b44}
-      #cwsPrintDialog select,#cwsPrintDialog input[type="date"]{width:100%;min-height:38px;padding:8px;border:1px solid #bdcddd;border-radius:6px;background:white;color:#142b44;font:13px Arial,sans-serif}
+      #cwsPrintDialog select,#cwsPrintDialog input[type="date"]{width:100%;min-height:38px;padding:8px;border:1px solid #bdcddd;border-radius:6px;background:white;color:#142b44;font:13px Arial,"Liberation Sans",sans-serif}
       #cwsPrintDialog .print-field[hidden]{display:none!important}
       #cwsPrintDialog .print-field-help{font-size:11px;font-weight:400;line-height:1.4;color:#52677d}
       #cwsPrintDialog .print-field-checkbox{display:grid;grid-template-columns:18px 1fr;align-items:start;font-weight:400;line-height:1.4}
@@ -46,7 +46,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       #cwsPrintDialog iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:1px solid #bacbdc;background:white;border-radius:2px;transform-origin:top left}
       #cwsPrintDialog footer{padding:14px 20px;border-top:1px solid #d6e4ef;display:flex;align-items:center;justify-content:space-between;gap:16px}
       #cwsPrintDialog .print-footer-actions{display:flex;gap:8px;flex-shrink:0}
-      #cwsPrintDialog button{font:700 13px Arial,sans-serif;border:1px solid #bdcddd;border-radius:6px;padding:9px 13px;min-height:36px;background:white;color:#142b44;cursor:pointer;white-space:nowrap}
+      #cwsPrintDialog button{font:700 13px Arial,"Liberation Sans",sans-serif;border:1px solid #bdcddd;border-radius:6px;padding:9px 13px;min-height:36px;background:white;color:#142b44;cursor:pointer;white-space:nowrap}
       #cwsPrintDialog button.print-primary{background:#176be8;color:white;border-color:#176be8}
       #cwsPrintDialog button:disabled{opacity:.55;cursor:wait}
       #cwsPrintDialog button:focus-visible,#cwsPrintDialog select:focus-visible,#cwsPrintDialog input:focus-visible{outline:3px solid #8ebaf6;outline-offset:2px}

@@ -26,13 +26,13 @@ function messageFor(row, env) {
   url.searchParams.set('orderId', row.order_id); url.searchParams.set('company', row.company_id); url.searchParams.set('lang', lang);
   const number = invoiceNumber(row), credit = row.kind === 'credit';
   const money = value => new Intl.NumberFormat({nl:'nl-NL',en:'en-GB',de:'de-DE'}[lang], {style:'currency',currency:data.currency || 'EUR'}).format(Number(value) / 100);
-  const date = value => new Intl.DateTimeFormat({nl:'nl-NL',en:'en-GB',de:'de-DE'}[lang], {dateStyle:'long',timeZone:'UTC'}).format(new Date(value));
+  const date = value => new Intl.DateTimeFormat('en-GB', {dateStyle:'long',timeZone:'UTC'}).format(new Date(value));
   const text = [row.mode === 'test' ? labels.test : '', credit ? labels.refunded : labels.paid,
     `${credit ? labels.credit : labels.invoice}: ${number}`,
     `${labels.company}: ${String(data.billing?.name || '')}`, `${labels.plan}: ${String(data.planName || 'CWS Planning')}`,
     data.accessFrom && data.accessUntil ? `${labels.period}: ${date(data.accessFrom)} – ${date(data.accessUntil)}` : '',
     `${labels.net}: ${money(row.amount_cents)}\n${labels.tax}: ${money(row.tax_cents)}\n${labels.total}: ${money(row.total_cents)}`,
-    `${labels.open}: ${url.href}`, labels.access, labels.questions].filter(Boolean).join('\n\n');
+    labels.access, labels.questions, `${labels.open}: ${url.href}`].filter(Boolean).join('\n\n');
   const bytes = invoicePdf(row); let binary = '';
   for (let offset = 0; offset < bytes.length; offset += 16384) binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384));
   return {recipient, subject:`${row.mode === 'test' ? 'TEST — ' : ''}CWS Planning — ${credit ? labels.credit : labels.invoice} ${number}`, text,

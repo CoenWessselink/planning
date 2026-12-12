@@ -1,0 +1,96 @@
+import {test, expect} from '@playwright/test';
+import {createHash,randomUUID} from 'node:crypto';
+import {writeFile} from 'node:fs/promises';
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage});
+
+test('the full saved board, period label, note and byte-identical print PDF survive a subsequent edit', async({page,request,browser,baseURL},info)=>{
+  const headers={Origin:new URL(baseURL).origin};
+  const boardId=randomUUID(),name='Montage · Week 51 · R01 · 14–18 december 2026 · DEMO';
+  const columns=['Dag','Ploeg','Monteurs','Bus','Tijdstip','Werkzaamheden','Benodigdheden'].map((name,i)=>({
+    id:'c'+i,name,width:[110,110,185,65,125,225,190][i]
+  }));
+  const rows=[];
+  const days=['Ma 14 dec','Di 15 dec','Wo 16 dec','Do 17 dec','Vr 18 dec'];
+  const tasks=[
+    ['Noord','Bram, Sam','04','07.00 – 15.30','Zernike','Hoogwerker 14','Kolommen','Dakliggers'],
+    ['Oost','Kim, Joost','07','07.30 – 16.00','Morskieft','Meetset 03','Vloerliggers','Randliggers'],
+    ['Service','Noor','02','08.00 – 16.30','Morsink','Tablet 03','Inmeten','Eindcontrole'],
+    ['Transport','Jens','09','07.00 – 15.30','Powerspex','Transportbok 02','Frames','Zetwerk']
+  ];
+  days.forEach((day,d)=>tasks.forEach(([team,people,car,hours,project,tools,initial,final])=>{
+    const values=[day,team,people,car,hours,project+' · '+(d<2?initial:final),tools];
+    const cells=Object.fromEntries(values.map((v,i)=>['c'+i,i===0?{text:v,style:{bold:true,color:'#eaf2ff'}}:v]));
+    rows.push({id:'r'+rows.length,cells});
+  }));
+  async function store(action,version){
+    const res=await request.post('/api/planboards',{headers,data:{action,boardId,version,requestId:randomUUID(),name,document:{view:'list',columns,rows}}});
+    expect(res.ok(),await res.text()).toBe(true);
+  }
+  await store('create',0);
+  await page.goto('/index.html?app=planbord');
+  const app=page.frameLocator('#appFrame');
+  await app.getByRole('button',{name:'Bedrijfsplanborden'}).click();
+  const board=app.getByRole('dialog',{name:'Bedrijfsplanborden'});
+  await board.getByRole('combobox',{name:'Planbord',exact:true}).selectOption(boardId);
+  await expect(board.getByRole('gridcell').first()).toHaveText(days[0]);
+  await board.getByRole('button',{name:'Afdrukken',exact:true}).click();
+  const preview=app.locator('dialog.pb-output');
+  await preview.locator('[name=paper]').selectOption('A4');
+  const frame=preview.frameLocator('iframe');
+  await expect(frame.locator('tbody tr')).toHaveCount(rows.length);
+  const generate=await page.context().newPage();
+  // Give the standalone preview the same origin as the in-app srcdoc for logos and fonts.
+  await generate.goto('/revisie/');
+  const source=await preview.locator('iframe').getAttribute('srcdoc');
+  await generate.setContent(source);
+  await generate.evaluate(()=>document.fonts.ready);
+  await expect(generate.locator('tbody tr')).toHaveCount(rows.length);
+  await expect(generate.locator('tbody tr').first()).toContainText('Zernike · Kolommen');
+  await expect(generate.locator('tbody tr').last()).toContainText('Powerspex · Zetwerk');
+  expect(await generate.locator('tbody td').first().evaluate(cell=>{
+    const range=document.createRange();range.selectNodeContents(cell);
+    return range.getBoundingClientRect().width;
+  })).toBeGreaterThan(10);
+  const bytes=await generate.pdf({preferCSSPageSize:true,printBackground:true});
+  await generate.close();
+  await preview.locator('[data-close]').click();
+  const upload=await request.post('/api/files?name=Montage-week-51-R01.pdf&category=planning',{
+    headers:{...headers,'Content-Type':'application/pdf'},data:bytes
+  });
+  expect(upload.status(),await upload.text()).toBe(201);
+  const {file}=await upload.json();
+  await board.locator('[data-act=revisions]').click();
+  const manager=app.locator('dialog.pb-revisions'),publish=manager.locator('form').first();
+  await publish.locator('[name=start]').fill('2026-12-14');
+  await publish.locator('[name=end]').fill('2026-12-13');
+  expect(await publish.locator('[name=end]').evaluate(e=>e.validity.rangeUnderflow)).toBe(true);
+  await publish.locator('[name=end]').fill('2026-12-18');
+  await publish.locator('[name=recipients]').fill('worker@example.test');
+  await publish.locator('summary').click();
+  await publish.locator('textarea').fill('Controleer de inzet van ploeg Noord.');
+  await publish.locator('[name=pdf]').selectOption(file.id);
+  await publish.getByRole('checkbox',{name:/volledige opgeslagen bord/}).check();
+  await publish.getByRole('button',{name:'Delen en revisie maken'}).click();
+  await expect(manager.locator('section')).toContainText('2026-12-14 – 2026-12-18');
+  const href=await manager.getByRole('link',{name:'Persoonlijke link'}).getAttribute('href');
+  rows[0].cells.c5='Gewijzigd na publicatie';
+  await store('save',1);
+  const guest=await browser.newContext({baseURL,extraHTTPHeaders:{'X-CWS-Local-User-Email':'worker@example.test'}});
+  try{
+    const reader=await guest.newPage();
+    await reader.goto(href);
+    await expect(reader.locator('#meta')).toContainText('2026-12-14 – 2026-12-18');
+    await expect(reader.locator('.revision-message')).toHaveText('Controleer de inzet van ploeg Noord.');
+    await expect(reader.locator('table tbody tr')).toHaveCount(rows.length);
+    await expect(reader.locator('table')).not.toContainText('Gewijzigd na publicatie');
+    const pdfLink=await reader.getByRole('link',{name:'Originele PDF downloaden'}).getAttribute('href');
+    const response=await guest.request.get(pdfLink);
+    expect(response.status()).toBe(200);
+    const pdf=await response.body();
+    expect(pdf.equals(bytes)).toBe(true);
+    expect(createHash('sha256').update(pdf).digest('hex')).toBe(file.sha256);
+    await writeFile(info.outputPath('CWS-Planbord-week-51-R01.pdf'),pdf);
+  }finally{await guest.close();}
+});

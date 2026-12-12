@@ -5,6 +5,22 @@
     en:['Revisions and sharing','Publish revision','Saved board version','Recipients (email addresses separated by commas)','Saved PDF','No PDF','I am sharing the entire saved board, including all rows, columns and comments. This includes filtered or hidden data.','Publish full board','Published revisions','Add recipient','Personal link','Receipt acknowledged','Awaiting acknowledgement','Revoked','Revoke link','Close','Loading…','No revisions','Load more','Personal links are ready to copy.','Copy link','Link copied','Expires','Revoke this personal link?','This person will receive access to the entire saved board and its attached PDF.','Revision saved without recipients.','No recipients','Your own company PDFs in the Planning category without a project.','Expired','Email the personal link','Retry email','Email'],
     de:['Revisionen und Freigabe','Revision veröffentlichen','Gespeicherte Plantafelversion','Empfänger (E-Mail-Adressen durch Kommas trennen)','Gespeicherte PDF','Keine PDF','Ich teile die gesamte gespeicherte Plantafel mit allen Zeilen, Spalten und Anmerkungen. Dies umfasst auch gefilterte oder ausgeblendete Daten.','Gesamte Plantafel veröffentlichen','Veröffentlichte Revisionen','Empfänger hinzufügen','Persönlicher Link','Empfang bestätigt','Empfang ausstehend','Widerrufen','Link widerrufen','Schließen','Wird geladen…','Keine Revisionen','Mehr laden','Persönliche Links stehen zum Kopieren bereit.','Link kopieren','Link kopiert','Gültig bis','Diesen persönlichen Link widerrufen?','Diese Person erhält Zugriff auf die gesamte gespeicherte Plantafel und die zugehörige PDF.','Revision ohne Empfänger gespeichert.','Keine Empfänger','Ihre eigenen Firmen-PDFs der Kategorie Planung ohne Projekt.','Abgelaufen','Persönlichen Link per E-Mail senden','E-Mail erneut senden','E-Mail']
   };
+  function style(){
+    if(document.getElementById('cws-sharing-style'))return;
+    const link=document.createElement('link');
+    link.id='cws-sharing-style';link.rel='stylesheet';link.href='/css/revision-dialogs.css';
+    document.head.append(link);
+  }
+  const descriptions={
+    nl:['Toelichting voor ontvangers (optioneel)','Ontvangers','Geen e-mail aangevraagd','Historie vernieuwen','Toelichting'],
+    en:['Note for recipients (optional)','Recipients','No email requested','Refresh history','Note'],
+    de:['Hinweis für Empfänger (optional)','Empfänger','Keine E-Mail angefordert','Verlauf aktualisieren','Hinweis']
+  };
+  const periodLabels={
+    nl:['Periode (optioneel)','Van','Tot en met','De periode is een vermelding op de revisie. Alle rijen blijven zichtbaar.','Delen en revisie maken','Controleer de gekozen PDF. Een bijlage wordt ongewijzigd gedeeld.'],
+    en:['Period (optional)','Start date','End date','The period labels the revision. All rows remain visible.','Share and create revision','Check the PDF. Attachments are shared unchanged.'],
+    de:['Zeitraum (optional)','Von','Bis einschließlich','Der Zeitraum beschriftet die Revision. Alle Zeilen bleiben sichtbar.','Teilen und Revision erstellen','PDF prüfen. Anhänge werden unverändert geteilt.']
+  };
   const locale = () => window.CWSLocale?.get?.() || parent.CWSLocale?.get?.() || 'nl';
   const keys = 'title publish version recipients pdf noPdf confirm publishFull history add link acknowledged waiting revoked revoke close loading empty more ready copy copied expires revokePrompt newGrant saved none pdfHint expired notify retryMail mail'.split(' ');
   function getLabels() {
@@ -35,14 +51,17 @@
   function open({board,owner,email,api,contextValid}) {
     const l=getLabels(), lang=locale(), dialog=element('dialog'), title=element('h2',l.title), header=element('header');
     const endpoint='/api/planboard-revisions', params='?boardId='+encodeURIComponent(board.boardId);
+    style();
+    const words=descriptions[lang]||descriptions.nl;
     let listCursor=null, detailGeneration=0, pending=false;
     const ids=new Map();
     const status=element('p');status.setAttribute('role','status');
     async function run(action) {
       if(pending||!contextValid())return;
       pending=true; dialog.setAttribute('aria-busy','true');
+      revisions.disabled=true;
       try { await action(); } catch(error) { status.textContent=error.message; }
-      finally { pending=false;dialog.removeAttribute('aria-busy'); }
+      finally { revisions.disabled=false;pending=false;dialog.removeAttribute('aria-busy'); }
     }
     async function submitOnce(payload) {
       const signature=JSON.stringify(payload);
@@ -51,7 +70,7 @@
       ids.delete(signature);return result;
     }
     const close=()=>{if(!pending)dialog.close();};
-    dialog.className='pb-revisions';dialog.setAttribute('aria-label',l.title);header.append(title,button(l.close,close));
+    dialog.className='pb-revisions cws-sharing';dialog.setAttribute('aria-label',l.title);header.append(title,button(l.close,close));
     dialog.oncancel=event=>{if(pending)event.preventDefault();};
     dialog.onclose=()=>dialog.remove();
 
@@ -59,12 +78,34 @@
     emails.type='email';emails.multiple=true;emails.name='recipients';pdf.name='pdf';
     pdf.append(new Option(l.noPdf,''));
     const pdfHint=element('small',l.pdfHint),publishMail=choice(l.notify);
+    // The existing endpoint pins the entire document. A dated label is not an access filter.
+    const periodWords=periodLabels[lang]||periodLabels.nl;
+    const period=element('fieldset'),start=element('input'),end=element('input');
+    start.type=end.type='date';start.name='start';end.name='end';
+    period.className='share-period';
+    period.append(element('legend',periodWords[0]),label(periodWords[1],start),label(periodWords[2],end),element('small',periodWords[3]));
+    const fileHint=element('small',periodWords[5]);fileHint.hidden=true;
+    pdf.onchange=()=>{fileHint.hidden=!pdf.value;};
+    const details=element('details'),note=element('textarea'),count=element('small');
+    note.maxLength=2000;note.rows=3;note.name='note';note.setAttribute('aria-label',words[0]);
+    details.append(element('summary',words[0]),note);
+    const recipients=()=>[...new Set(emails.value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean))];
+    function recount(){
+      const n=recipients().length;
+      end.min=start.value;start.required=!!end.value;end.required=!!start.value;
+      submit.textContent=n&&start.value&&end.value?periodWords[4]:l.publishFull;
+      count.textContent=words[1]+' · '+n;
+      publishMail.querySelector('input').disabled=!n;
+    }
+    for(const input of [emails,start,end])input.addEventListener('input',recount);recount();
     publish.append(element('h3',l.publish),element('p',board.name+' · '+l.version+' '+board.version),
-      label(l.recipients,emails),label(l.pdf,pdf),pdfHint,publishMail,choice(l.confirm,true),submit);
+      period,label(l.recipients,emails),count,details,label(l.pdf,pdf),pdfHint,fileHint,publishMail,choice(l.confirm,true),submit);
     const history=element('section'), revisions=element('select'), detail=element('div');
     revisions.setAttribute('aria-label',l.history);revisions.onchange=()=>run(()=>loadDetail());
     const more=button(l.more,()=>run(()=>loadRevisions(false)));
-    history.append(element('h3',l.history),revisions,more,detail);more.hidden=true;
+    const tools=element('div');tools.className='share-tools';
+    tools.append(element('h3',l.history),button(words[3],()=>run(()=>revisions.value?loadDetail():loadRevisions(true))));
+    history.append(tools,revisions,more,detail);more.hidden=true;
     dialog.append(header,publish,status,history);owner.append(dialog);dialog.showModal();
 
     async function loadPdfs() {
@@ -99,8 +140,10 @@
       const row=element('div');row.className='pb-delivery';
       const expiry=new Date(delivery.expiresAt), expired=expiry.getTime()<=Date.now();
       row.append(element('strong',delivery.recipient),element('small',delivery.revokedAt?l.revoked:expired?l.expired:
-        (delivery.acknowledgedAt?l.acknowledged:l.waiting)+' · '+l.expires+' '+expiry.toLocaleString(lang)));
+        (delivery.acknowledgedAt?'':l.waiting+' · ')+l.expires+' '+expiry.toLocaleString(lang)));
       const mailLabel=(mailLabels[lang]||mailLabels.nl)[delivery.mailStatus];
+      if(delivery.acknowledgedAt)row.append(element('small',l.acknowledged+' · '+new Date(delivery.acknowledgedAt).toLocaleString(lang)));
+      if(!mailLabel)row.append(element('small',words[2]));
       if(mailLabel) row.append(element('small',l.mail+' · '+mailLabel));
       if(!delivery.revokedAt&&!expired) {
         if(['failed','not_configured'].includes(delivery.mailStatus) && delivery.createdBy.toLowerCase()===email.toLowerCase())
@@ -110,7 +153,12 @@
         const url=new URL('/revisie/',location.origin);
         url.search=new URLSearchParams({kind:'planboard',id:delivery.id,lang});
         const link=element('a',l.link);link.href=url;link.target='_blank';link.rel='noopener noreferrer';
-        row.append(link,button(l.copy,()=>run(async()=>{await navigator.clipboard.writeText(url.href);status.textContent=l.copied;})),
+        const fallback=element('input');fallback.type='text';fallback.readOnly=true;fallback.hidden=true;
+        fallback.setAttribute('aria-label',l.link);fallback.value=url.href;
+        row.append(link,button(l.copy,()=>run(async()=>{
+          try{await navigator.clipboard.writeText(url.href);status.textContent=l.copied;}
+          catch{fallback.hidden=false;fallback.focus();fallback.select();}
+        })),fallback,
           button(l.revoke,()=>run(async()=>{
             if(!window.confirm(l.revokePrompt))return;
             await api(endpoint,{action:'revoke',id:delivery.id});await loadDetail();
@@ -141,16 +189,28 @@
       next.hidden=result.deliveries.length<100;
       result.deliveries.forEach(row=>showDelivery(deliveries,row));
       if(!result.deliveries.length)deliveries.append(element('p',l.none));
-      detail.replaceChildren(deliveries,next,form);
+      detail.replaceChildren();
+      const dates=result.revision?.presentation?.period;
+      if(dates?.start&&dates.end){
+        detail.append(element('p',dates.start+' – '+dates.end),element('small',periodWords[3]));
+      }
+      if(typeof result.revision?.presentation?.note==='string'&&result.revision.presentation.note){
+        const message=element('p',result.revision.presentation.note);message.className='share-note share-notice';
+        detail.append(element('h3',words[4]),message);
+      }
+      detail.append(deliveries,next,form);
     }
     publish.onsubmit=event=>{event.preventDefault();void run(async()=>{
-      const payload={action:'publish',boardId:board.boardId,version:board.version,presentation:{scope:'full-board',view:board.document.view},
-        originalRecipients:emails.value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean),pdfFileId:pdf.value||null,sendEmail:publishMail.querySelector('input').checked};
+      const presentation={scope:'full-board',view:board.document.view};
+      if(note.value.trim())presentation.note=note.value.trim();
+      if(start.value&&end.value)presentation.period={start:start.value,end:end.value};
+      const payload={action:'publish',boardId:board.boardId,version:board.version,presentation,
+        originalRecipients:recipients(),pdfFileId:pdf.value||null,sendEmail:!!recipients().length&&publishMail.querySelector('input').checked};
       const response=await submitOnce(payload);
-      publish.reset();await loadRevisions(true,response.revision.sequence);
+      publish.reset();fileHint.hidden=true;details.open=false;recount();await loadRevisions(true,response.revision.sequence);
       status.textContent=response.revision.revNo+' · '+(response.deliveries.length?l.ready:l.saved);
     });};
     void run(async()=>{await Promise.all([loadPdfs(),loadRevisions()]);});
   }
-  window.CWSBoardPublication={open,label:()=>getLabels().title};
+  window.CWSBoardPublication={open,style,label:()=>getLabels().title};
 })();

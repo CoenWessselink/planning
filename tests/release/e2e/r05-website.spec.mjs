@@ -158,7 +158,7 @@ test('R05 video is a real 30-second local asset with controls, Dutch captions an
   await expect(video).toHaveAttribute('controls','');
   await expect(video).toHaveAttribute('aria-label','CWS Planning productintroductie met geluid');
   await expect(video).not.toHaveAttribute('autoplay','');
-  await expect(video).toHaveAttribute('poster',/product-demo-poster\.webp\?v=20261203-video-pace$/);
+  await expect(video).toHaveAttribute('poster',/product-demo-poster\.webp\?v=20261212-video-r03$/);
   await expect(page.getByText('Bekijk de planning in actie met fictieve voorbeeldgegevens. Probeer daarna zelf de demo voor uw branche.',{exact:true})).toBeVisible();
   await expect.poll(() => video.evaluate(element=>element.readyState>=1&&Number.isFinite(element.duration))).toBe(true);
   expect(await video.evaluate(element=>element.duration)).toBeCloseTo(30,0);
@@ -293,4 +293,24 @@ test('R05 all 15 public routes have distinct readable page heads and safe previe
   const robots = await request.get('/robots.txt');
   expect(robots.ok()).toBe(true);
   expect(await robots.text()).not.toMatch(/Disallow:\s*\/(?:aanmelden|betalen)(?:\/|\s)/);
+});
+
+test('R03 real planning capture opens in the page language and restores focus',async ({page})=>{
+  for (const [language,route,width] of [['nl','/website/',1440],['en','/en/',390],['de','/de/',768]]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto(route);
+    await page.evaluate(()=>document.fonts.ready);
+    await noHorizontalOverflow(page);
+    const open=page.locator('[data-screen-link]');
+    await expect(open).toHaveAttribute('href','/assets/website/planning-gantt-'+language+'.png');
+    await open.focus();
+    await page.keyboard.press('Enter');
+    const dialog=page.locator('.screen-dialog');
+    await expect(dialog).toBeVisible();
+    await expect.poll(()=>dialog.locator('img').evaluate(image=>image.naturalWidth)).toBe(1680);
+    if (width===390) await dialog.getByRole('button').click();
+    else await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+  }
 });

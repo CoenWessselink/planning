@@ -50,10 +50,9 @@ function organization() {
   return {
     "@type":"Organization", "@id":publicOrigin + "/#organization", name:"CWS Planning",
     legalName:"CWS Projectmanagement & Engineering", url:publicOrigin + "/",
-    logo:publicOrigin + "/assets/website/cws-logo.svg", email:"info@cws-planning.nl", telephone:"+31639443938",
-    address:{"@type":"PostalAddress",streetAddress:"Veldovenweg 17",postalCode:"7621 GR",addressLocality:"Borne",addressCountry:"NL"},
+    logo:publicOrigin + "/assets/website/cws-logo.svg", email:"info@cws-planning.nl",
     vatID:"NL004439803B26", identifier:{"@type":"PropertyValue",propertyID:"KvK",value:"98090097"},
-    contactPoint:{"@type":"ContactPoint",contactType:"klantenservice",email:"info@cws-planning.nl",telephone:"+31639443938",availableLanguage:"Dutch"}
+    contactPoint:{"@type":"ContactPoint",contactType:"customer service",email:"info@cws-planning.nl",availableLanguage:"nl"}
   };
 }
 await rm(out, { recursive:true, force:true });
@@ -69,6 +68,9 @@ for (const page of pages) {
   const description = translate(page.description, language);
   const route = localizedPath(page.path, language);
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
+  const capture = '/assets/website/planning-gantt-' + language;
+  const screenshot = capture + '.png';
+  content = content.replaceAll('__CWS_GANTT_SCREEN__', screenshot).replaceAll('__CWS_GANTT_WEBP__', capture + '.webp');
   content = content.replaceAll(videoPosterPath('nl'), videoPosterPath(language));
   content = content.replace('<html lang="nl">', '<html lang="' + language + '" data-cws-static-locale="' + language + '">');
   // Share the customer entry points across every generated public page.
@@ -138,6 +140,16 @@ for (const page of pages) {
       {"@type":"WebSite","@id":publicOrigin + "/#website",name:"CWS Planning",alternateName:"CWS Planning software",url:publicOrigin + "/",inLanguage:WEBSITE_LANGUAGES.map(code => LANGUAGE_REGIONS[code]),publisher:{"@id":publicOrigin + "/#organization"}},
       {"@type":page.path === "/contact/" ? "ContactPage" : "WebPage","@id":canonical + "#webpage",url:canonical,name:title,description,inLanguage:LANGUAGE_REGIONS[language],isPartOf:{"@id":publicOrigin + "/#website"},publisher:{"@id":publicOrigin + "/#organization"},...(crumbs.length ? {breadcrumb:{"@id":canonical + "#breadcrumb"}} : {})}
     ];
+    if (page.path === '/' || page.path === '/functies/') {
+      const software = {
+        "@type":"SoftwareApplication", "@id":publicOrigin + "/#software", name:"CWS Planning",
+        applicationCategory:"BusinessApplication", operatingSystem:"Web", description,
+        url:publicOrigin + localizedPath("/",language), screenshot:publicOrigin + screenshot,
+        publisher:{"@id":publicOrigin + "/#organization"}, inLanguage:WEBSITE_LANGUAGES
+      };
+      graph.find(node => node["@type"] === "WebPage").mainEntity = {"@id":software["@id"]};
+      graph.push(software);
+    }
     if (crumbs.length) graph.push({"@type":"BreadcrumbList","@id":canonical + "#breadcrumb",itemListElement:crumbs.map((crumb, index) => ({"@type":"ListItem",position:index + 1,name:translate(crumb.label,language),item:publicOrigin + localizedPath(crumb.path,language)}))});
     // Do not fabricate a publication date or ratings to obtain video/app rich
     // results. Video markup is emitted only with a real supplied upload date.
@@ -157,8 +169,8 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', (page.path === '/inloggen/' ? '' : providerFooter) + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261205-cws-login");
-  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261205-cws-login");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261212-cws-r03");
+  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261212-cws-r03");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   {
     content = content.replace(/<track\b[^>]*srclang="(nl|de|en)"[^>]*>/g, (tag, code) => tag.replace(/\sdefault\b/g, '').replace(/>$/, code === language ? ' default>' : '>'));

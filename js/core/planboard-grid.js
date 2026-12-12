@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   window.CWSLocale?.register?.({
+    "Samen scrollen":{"en":"Synchronise scrolling","de":"Synchron scrollen"},
     "Bestaande cellen overschrijven?":{"en":"Overwrite existing cells?","de":"Vorhandene Zellen überschreiben?"},
     "Rijhoogte":{"en":"Row height","de":"Zeilenhöhe"},
     "Uitlijning":{"en":"Alignment","de":"Ausrichtung"},
@@ -232,6 +233,8 @@
       toolbar.querySelectorAll('button,select').forEach(el=>{if(busy)el.disabled=true;});
     }
     function render(){
+      // A keyboard edit or local undo replaces every cell. Don't take focus from filters or other controls.
+      const hadCellFocus=pane.contains(document.activeElement)&&document.activeElement.matches('td[data-r]');
       picked.clear();hiddenRows=Boolean(board&&doc().rows.some(row=>row.hidden));
       tools();if(!board){pane.replaceChildren();return;}
       const d=doc(),[a,b,c,k]=bounds(),covered=new Set(),merged=new Map();
@@ -260,6 +263,15 @@
         }
       }
       pinCells(d);markCorner();
+      if(hadCellFocus){
+        const current=pane.querySelector('tr:not([hidden]) td[tabindex="0"]');
+        if(current)current.focus({preventScroll:true});
+        else {
+          const fallback=pane.querySelector('tr:not([hidden]) td[data-r][aria-selected="true"]')||pane.querySelector('tr:not([hidden]) td[data-r]');
+          if(fallback)focusCell(+fallback.dataset.r,+fallback.dataset.c);
+          else search.focus({preventScroll:true});
+        }
+      }
       showSecond();
       if(dirty&&!conflicted)status(tr('Niet-opgeslagen wijzigingen'));
     }
@@ -422,13 +434,32 @@
         d.rows.filter(row=>!row.hidden&&matches(row,d.columns,second.query,read)).map(row=>'<tr>'+d.columns.map(col=>'<td>'+cellHtml(row,col,read)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
     }
     function split(){
-      if(second){dialog.querySelector('.pb-split').replaceWith(pane);second=null;return;}
+      if(second){second.dispose();dialog.querySelector('.pb-split').replaceWith(pane);second=null;return;}
       const wrap=document.createElement('div'),right=document.createElement('section');
       wrap.className='pb-split';pane.replaceWith(wrap);wrap.append(pane,right);
       right.innerHTML='<select aria-label="'+txt('Tweede planbord')+'">'+boards.map(x=>'<option value="'+escaped(x.boardId)+'" '+(x.boardId===board.boardId?'selected':'')+'>'+escaped(x.name)+'</option>').join('')+'</select><input type="search" aria-label="'+txt('Filter tweede planbord')+'" placeholder="'+txt('Zoeken')+'"><div class="pb-second-content"></div>';
-      second={board,query:''};showSecond();
+      const sync=document.createElement('input'),label=document.createElement('label');
+      sync.type='checkbox';sync.name='follow';
+      label.append(sync,' '+tr('Samen scrollen'));
+      const other=right.querySelector('.pb-second-content');
+      other.before(label);
+      // Compare boards with different row heights without changing either filter.
+      const controller=new AbortController();
+      const last=new WeakMap();
+      const follow=(from,to)=>{
+        if(!sync.checked||last.get(from)===from.scrollTop){last.delete(from);return;}
+        const range=from.scrollHeight-from.clientHeight;
+        if(range<=0)return;
+        to.scrollTop=from.scrollTop*(to.scrollHeight-to.clientHeight)/range;
+        last.set(to,to.scrollTop);
+      };
+      for(const [a,b] of [[pane,other],[other,pane]]){
+        a.addEventListener('scroll',()=>follow(a,b),{passive:true,signal:controller.signal});
+      }
+      sync.onchange=()=>{last.delete(pane);last.delete(other);follow(pane,other);};
+      second={board,query:'',dispose:()=>controller.abort()};showSecond();
       const sel=right.querySelector('select');
-      sel.onchange=async()=>{const id=sel.value;try{const data=await request('?id='+encodeURIComponent(id));if(second&&sel.value===id){second.board=data.board;showSecond();}}catch(e){status(e.message);}};
+      sel.onchange=async()=>{const id=sel.value;try{const data=await request('?id='+encodeURIComponent(id));if(second&&right.isConnected&&sel.value===id){second.board=data.board;showSecond();}}catch(e){status(e.message);}};
       right.querySelector('input').oninput=e=>{second.query=e.target.value;showSecond();};
     }
     function linkRow(){
@@ -562,11 +593,9 @@
       if(id==='reload'&&!leave())return;
       if(id==='undo'&&past.length||id==='redo'&&future.length){
         if(!write())return;
-        const restoreFocus = pane.contains(document.activeElement);
         const [source,dest]=id==='undo'?[past,future]:[future,past];
         dest.push(clone(doc()));board.document=source.pop();dirty=true;
         render();
-        if(restoreFocus)focusCell(selection[2],selection[3],true);
         return;
       }
       if(['save','reload','lock','undo','redo'].includes(id)){

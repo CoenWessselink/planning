@@ -2,6 +2,18 @@
   'use strict';
   const t=value=>window.CWSLocale?.t?.(value)||value;
   const text=(doc,tag,value)=>{const el=doc.createElement(tag);el.textContent=value;return el;};
+  function style(doc){
+    if(doc.getElementById('cws-sharing-style'))return;
+    const link=doc.createElement('link');
+    link.id='cws-sharing-style';link.rel='stylesheet';link.href='/css/revision-dialogs.css';
+    doc.head.append(link);
+  }
+  window.CWSLocale?.register?.({
+    'Geselecteerd':{en:'Selected',de:'Ausgewählt'},
+    'Geen zoekresultaten':{en:'No results',de:'Keine Treffer'},
+    'Ontvangst bevestigd':{en:'Receipt acknowledged',de:'Empfang bestätigt'},
+    'Geldig tot':{en:'Expires',de:'Gültig bis'}
+  });
   const mailStatuses={
     not_requested:'Geen e-mail aangevraagd',sent:'Geaccepteerd door maildienst',
     delivered:'Aflevering bevestigd door maildienst',failed:'E-mail geweigerd',
@@ -26,16 +38,25 @@
   function recipientField(host,projectId,selected=[]){
     const doc=host.ownerDocument,chosen=new Set(selected),people=new Map(),search=doc.createElement('input'),options=doc.createElement('div'),status=text(doc,'p','');
     search.type='search';search.placeholder=t('Ontvangers zoeken');search.setAttribute('aria-label',search.placeholder);
-    options.style.cssText='max-height:10rem;overflow:auto;display:grid;gap:.2rem';
+    style(doc);
+    host.classList.add('share-contacts');options.className='share-options';
+    status.className='share-selection';status.setAttribute('aria-live','polite');
+    function describe(){
+      const addresses=[...chosen].filter(email=>people.has(email));
+      const selection=addresses.length?t('Geselecteerd')+' ('+addresses.length+') · '+addresses.join(', '):'';
+      const noMatches=people.size&&!options.childElementCount?t('Geen zoekresultaten'):'';
+      status.textContent=[noMatches,selection].filter(Boolean).join(' · ');
+    }
     host.replaceChildren(search,options,status);
     function draw(){
       options.replaceChildren();const q=search.value.toLocaleLowerCase();
       for(const [email,label] of people){
         if(!label.toLocaleLowerCase().includes(q))continue;
         const row=doc.createElement('label'),box=doc.createElement('input');box.type='checkbox';box.checked=chosen.has(email);
-        box.onchange=()=>{if(box.checked)chosen.add(email);else chosen.delete(email);};
+        box.onchange=()=>{if(box.checked)chosen.add(email);else chosen.delete(email);describe();};
         row.append(box,doc.createTextNode(' '+label));options.append(row);
       }
+      describe();
     }
     search.oninput=draw;
     api('/api/project-members?projectId='+encodeURIComponent(projectId)).then(data=>{
@@ -94,13 +115,17 @@
   }
   function open(doc,projectId,revision){
     const modal=doc.createElement('dialog'),heading=text(doc,'h2',t('Revisie delen')+' · '+revision.revNo);
-    modal.style.cssText='width:min(650px,90vw);border:1px solid #9aacc0;border-radius:8px;padding:1rem';
+    modal.className='cws-sharing';modal.setAttribute('aria-label',heading.textContent);
     const picker=doc.createElement('div'),mail=doc.createElement('input'),label=doc.createElement('label'),share=text(doc,'button',t('Delen')),close=text(doc,'button',t('Sluiten')),log=doc.createElement('div'),summary=text(doc,'p','');
     mail.type='checkbox';label.append(mail,doc.createTextNode(' '+t('E-mail versturen')));share.type=close.type='button';
     const reload=text(doc,'button',t('Historie vernieuwen'));
     reload.type='button';
     summary.setAttribute('role','status');
-    modal.append(heading,picker,label,doc.createElement('hr'),share,close,summary,text(doc,'h3',t('Verzendhistorie')),reload,log);
+    const header=doc.createElement('header'),history=doc.createElement('div'),tools=doc.createElement('div'),stats=doc.createElement('p');
+    header.append(heading,close);label.className='share-email';share.className='primary';
+    history.className='share-history';tools.className='share-tools';stats.className='share-stats';
+    tools.append(text(doc,'h3',t('Verzendhistorie')),reload);history.append(tools,stats,log);
+    modal.append(header,picker,label,share,summary,history);
     doc.body.append(modal);modal.showModal();const get=recipientField(picker,projectId),send=deliver(projectId,revision.id);
     let loadNumber=0;
     async function refresh(){
@@ -108,18 +133,23 @@
       const data=await api('/api/revision-deliveries?'+new URLSearchParams({projectId,revisionId:revision.id}));
       if(number!==loadNumber||!modal.isConnected)return;
       log.replaceChildren();
+      stats.textContent=data.deliveries.length?t('Ontvangst bevestigd')+' · '+data.deliveries.filter(d=>d.acknowledgedAt).length+' / '+data.deliveries.length:'';
       if(!data.deliveries.length){log.textContent=t('Nog niet gedeeld.');return;}
       const list=doc.createElement('ul');
       for(const d of data.deliveries){
         const row=doc.createElement('li');
-        row.style.cssText='padding:.55rem 0;overflow-wrap:anywhere';
+
         row.append(text(doc,'strong',d.recipient),text(doc,'div',mailStatus(d)));
         row.append(text(doc,'div',t('Gedeeld door')+' '+d.createdBy+' · '+displayDate(d.createdAt)));
         const active=!d.revokedAt&&Date.parse(d.expiresAt)>Date.now();
         if(d.revokedAt)row.append(text(doc,'div',t('Link ingetrokken op')+' '+displayDate(d.revokedAt)));
         else if(!active)row.append(text(doc,'div',t('Link verlopen op')+' '+displayDate(d.expiresAt)));
         else if(d.nextMailAttemptAt)row.append(text(doc,'div',t('Volgende verzendpoging')+' · '+displayDate(d.nextMailAttemptAt)));
-        if(d.acknowledgedAt)row.append(text(doc,'div',t('Ontvangst bevestigd op')+' '+displayDate(d.acknowledgedAt)));
+        if(active)row.append(text(doc,'div',t('Geldig tot')+' '+displayDate(d.expiresAt)));
+        if(d.acknowledgedAt){
+          const receipt=text(doc,'div',t('Ontvangst bevestigd op')+' '+displayDate(d.acknowledgedAt));
+          receipt.className='share-receipt';row.append(receipt);
+        }
         if(active&&d.url){
           const copy=text(doc,'button',t('Link kopiëren'));
           copy.type='button';
@@ -166,5 +196,5 @@
       }catch(error){summary.textContent=error.message;}finally{share.disabled=false;}
     };
   }
-  window.CWSRevisionSharing={recipientField,loadProjectPdfs,deliver,open};
+  window.CWSRevisionSharing={style,recipientField,loadProjectPdfs,deliver,open};
 })();

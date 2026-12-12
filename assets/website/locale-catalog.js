@@ -6833,3 +6833,38 @@ window.CWSLocale?.register({
     "de": "Das zusätzliche Modul Selbsttest und Vorabprüfung befindet sich noch in Entwicklung und ist für Kunden nicht verfügbar. Nutzen Sie die freigegebenen Module Projekte, Gantt, Kapazität und Einstellungen."
   }
 });
+
+window.CWSLocale?.register({
+  "Vijf accounts · € 59 per maand of € 599 per jaar, excl. btw": {
+    "en": "Five accounts · €59 a month or €599 a year, excluding VAT",
+    "de": "Fünf Konten · 59 € pro Monat oder 599 € pro Jahr, zzgl. MwSt."
+  },
+  "Staalbouwproject met taken, uren en afhankelijkheden in het Gantt-diagram van CWS Planning": {
+    "en": "Steelwork project with tasks, hours and dependencies in the CWS Planning Gantt chart",
+    "de": "Stahlbauprojekt mit Aufgaben, Stunden und Abhängigkeiten im Gantt-Diagramm von CWS Planning"
+  },
+  "Vergroot de voorbeeldplanning": {
+    "en": "Enlarge the sample schedule",
+    "de": "Beispielplanung vergrößern"
+  },
+  "Fictief staalbouwproject": {
+    "en": "Sample steelwork project",
+    "de": "Fiktives Stahlbauprojekt"
+  },
+  "Bekijk fasen en taken op één tijdlijn.": {
+    "en": "See phases and tasks on one timeline.",
+    "de": "Phasen und Aufgaben auf einer Zeitachse."
+  },
+  "Vergelijk de uren per afdeling.": {
+    "en": "Compare hours by department.",
+    "de": "Stunden je Abteilung vergleichen."
+  },
+  "Ontdek elf branchevoorbeelden.": {
+    "en": "Explore eleven industry examples.",
+    "de": "Elf Branchenbeispiele entdecken."
+  },
+  "Sluit de voorbeeldplanning": {
+    "en": "Close the sample schedule",
+    "de": "Beispielplanung schließen"
+  }
+});

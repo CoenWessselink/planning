@@ -246,3 +246,39 @@ body.cws-r02-shell #appsBackdrop .apps-modal {
 
 /* One language choice remains usable in desktop and mobile headers. */
 #appLanguage{flex:0 0 auto;min-width:0}.cws-r02-shell .cws-language-control{display:flex;align-items:center;gap:6px;color:#d4dfeb;font-size:11px;white-space:nowrap}.cws-r02-shell .cws-language-control select{font:600 12px "Open Sans",Arial,sans-serif;background:#203b54;color:#fff;border:1px solid #536a81;border-radius:5px;height:34px;min-height:34px;padding:4px 6px;max-width:108px;cursor:pointer}.cws-r02-shell .cws-language-control select:focus-visible{outline:2px solid #b8d7ff;outline-offset:2px}@media(max-width:1450px){.cws-r02-shell .cws-language-control>span{display:none}}@media(max-width:767px){.cws-r02-shell .cws-language-control select{min-height:40px;height:40px;max-width:94px;font-size:12px;padding:4px}.cws-r02-shell .headerbar .right{gap:2px}.cws-r02-shell .cws-brand .company-switch{max-width:clamp(28px,calc(100vw - 338px),86px)}}@media(max-width:400px){.cws-r02-shell .headerbar{padding-inline:6px}.cws-r02-shell .cws-brand-text{display:none}.cws-r02-shell .headerbar .left{gap:2px}.cws-r02-shell .cws-language-control select{max-width:88px}.cws-r02-shell .r02-logout{padding-inline:6px}}
+
+/* R03. Keep the existing horizontal module navigation on laptops and tablets. */
+body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .r02-module-actions{display:none}
+@media screen and (min-width:768px) and (max-width:1550px){
+  body.cws-r02-shell .headerbar{padding-inline:10px}
+  .cws-r02-shell .headerbar .r02-topnav{display:flex;gap:2px}
+  .cws-r02-shell .r02-topnav button{padding-inline:8px}
+  .cws-r02-shell .headerbar :is(.left,.right){gap:6px}
+  .cws-r02-shell .r02-role,.cws-r02-shell .cws-brand-text,.cws-r02-shell .r02-search kbd{display:none}
+  .cws-r02-shell .r02-search{width:105px}
+  body.cws-r02-shell .company-switch{max-width:132px}
+}
+@media screen and (min-width:768px) and (max-width:1399px){
+  .cws-r02-shell .r02-search{width:32px;min-width:32px;padding:7px}
+  .cws-r02-shell .r02-search span,.cws-r02-shell #userPill{display:none}
+  .cws-r02-shell .cws-language-control>span{display:none}
+  .cws-r02-shell .r02-department{max-width:95px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media screen and (min-width:768px) and (max-width:1210px){
+  .cws-r02-shell .headerbar{margin-bottom:38px}
+  .cws-r02-shell .headerbar .r02-topnav{position:absolute;inset:auto 0 -38px;min-height:38px;padding:2px 10px;background:#102338;box-sizing:border-box}
+}
+@media screen and (max-width:767px){
+  body.cws-r02-shell #mobileBottomNav{inset:50px 0 auto!important;border-top:0!important;border-bottom:1px solid #d6e4ef!important}
+  body.cws-r02-shell .headerbar{margin-bottom:64px}
+  body.cws-r02-shell .app-shell{margin-bottom:0}
+  body.cws-r02-shell .headerbar .left{flex-wrap:nowrap;overflow:visible}
+  body.cws-r02-shell .headerbar .cws-brand{flex:1 1 0;gap:3px;overflow:hidden}
+  body.cws-r02-shell .headerbar .company-switch{flex:1 1 auto;padding:5px 3px;min-width:0;max-width:112px}
+  body.cws-r02-shell .headerbar #openApps{flex:none}
+  body.cws-r02-shell .headerbar .r02-logout span{display:none}
+  body.cws-r02-shell .headerbar .r02-logout svg{display:block;width:18px;height:18px}
+  body.cws-r02-shell .headerbar .r02-logout{padding:7px;min-width:34px}
+}
+
+.r02-module-actions button[hidden]{display:none!important}

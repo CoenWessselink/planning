@@ -106,37 +106,47 @@ const UI = (() => {
       return typeof value === "string" ? {html:value} : {html, ...(value || {})};
     };
     const buildDocument = (chosen, content=contentFor(chosen)) => {
-      const logoHtml = logo ? `<img class="print-logo" src="${escapeHtml(logo)}" alt="Bedrijfslogo">` : CWSL.html`<div class="print-logo-placeholder">${escapeHtml(companyName).slice(0,2).toUpperCase()}</div>`;
+      const logoHtml = logo ? `<img class="print-logo" src="${escapeHtml(logo)}" alt="Bedrijfslogo">` : `<img class="print-product-mark" src="/assets/website/cws-logo.svg" alt="CWS Planning">`;
       const contentTitle=String(content.title ?? title),contentSubtitle=String(content.subtitle ?? subtitle ?? "");
+      const datePart=new Date().toLocaleDateString(CWSL.locale(),{day:"2-digit",month:"2-digit",year:"numeric"});
+      const filename=contentTitle+" – "+datePart;
+      // Use CSS code points, even for punctuation supplied by the tenant.
+      const footer=Array.from([companyName,contentTitle,datePart].filter(Boolean).join(" · ").slice(0,100),c=>"\\"+c.codePointAt(0).toString(16)+" ").join("");
+      const printScale={"80":.8,"100":1,"120":1.2}[chosen.reportScale]||1;
       const paper = `${chosen.paper} ${chosen.orientation}`;
       const pageSize=({"A0 landscape":"1189mm 841mm","A0 portrait":"841mm 1189mm","A1 landscape":"841mm 594mm","A1 portrait":"594mm 841mm","A2 landscape":"594mm 420mm","A2 portrait":"420mm 594mm"})[paper]||paper;
       return CWSL.html`<!doctype html><html lang="${CWSL.get()}"><head><meta charset="utf-8"/>
-      <title>${escapeHtml(contentTitle)}</title>
+      <title>${escapeHtml(filename)}</title>
       <style>
-        @page { size: ${pageSize}; margin: 12mm; }
+        @font-face{font-family:"Open Sans";src:url("/assets/fonts/open-sans-regular.woff2");font-weight:400}
+        @font-face{font-family:"Open Sans";src:url("/assets/fonts/open-sans-bold.woff2");font-weight:700}
+        @page { size: ${pageSize}; margin: 12mm; font:8pt "Open Sans",Arial,sans-serif; color:#405f80;
+          @bottom-left { content:"${footer}"; }
+          @bottom-right { content:counter(page) " / " counter(pages); }
+        }
         *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
         html,body{ width:100%; min-height:100%; }
-        body{ font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial; color:#111827; margin:0; background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+        body{ font-family: "Open Sans",Arial,sans-serif; color:#142b44; margin:0; background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
         .hdr{ display:flex; justify-content:space-between; align-items:flex-start; gap:18px; border-bottom:1px solid #cbd5e1; padding-bottom:10px; margin-bottom:12px;}
         .hdr h1{ margin:0; font-size:20px; line-height:1.15;}
         .hdr .sub{ font-size:11px; color:#475569; margin-top:3px;}
         .hdr .logo-wrap{min-width:150px;text-align:right;}
         .print-logo{max-width:170px;max-height:64px;object-fit:contain;}
-        .print-logo-placeholder{display:inline-flex;align-items:center;justify-content:center;width:78px;height:44px;border:1px solid #cbd5e1;border-radius:10px;color:#475569;font-weight:900;background:#f8fafc;}
-        table{ width:100%; border-collapse:collapse; font-size:10.5px; page-break-inside:auto;}
+        .print-product-mark{height:44px;width:44px;object-fit:contain;}
+        table{ width:100%; border-collapse:collapse; font-size:${10.5*printScale}px; page-break-inside:auto;}
         tr{ page-break-inside:avoid; page-break-after:auto;}
         th,td{ border:1px solid #dbe3ef; padding:5px 7px; text-align:left; vertical-align:top;}
-        th{ background:#f8fafc; font-weight:900; color:#334155;}
+        th{ background:white; font-weight:700; color:#174e83;border-bottom:1.5px solid #176be8;}
         thead{display:table-header-group}tfoot{display:table-footer-group}th,td{overflow-wrap:anywhere}
         .print-meta{font-size:10px;color:#64748b;margin-top:5px;}
         .status-badge,.health-badge,.task-state{display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;border-radius:999px;border:1px solid #dbe3ef;font-weight:800;font-size:10px;}
         .status-badge.gereed,.task-state.gereed{background:#dcfce7;border-color:#86efac;color:#166534;}
-        .status-badge.vertraagd,.task-state.vertraagd{background:#fee2e2;border-color:#fca5a5;color:#991b1b;}
+        .status-badge.vertraagd,.task-state.vertraagd{background:white;border:2px dashed #176be8;color:#142b44;}
         .status-badge.uitvoering,.task-state.lopend{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;}
-        .status-badge.aandacht,.health-badge.att-orange{background:#fff7ed;border-color:#fed7aa;color:#92400e;}
+        .status-badge.aandacht,.health-badge.att-orange{background:white;border-color:#176be8;color:#174e83;}
         .status-badge.niet,.task-state.nvt,.health-badge.att-gray{background:#f8fafc;border-color:#e2e8f0;color:#475569;}
         .health-badge.att-green{background:#dcfce7;border-color:#86efac;color:#166534;}
-        .health-badge.att-red{background:#fee2e2;border-color:#fca5a5;color:#991b1b;}
+        .health-badge.att-red{background:white;border:2px dashed #176be8;color:#142b44;}
         .progress{width:120px;height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(15,23,42,.06);}
         .progress i{display:block;height:100%;background:#2f6fbd;border-radius:999px;}
         .smallmuted{color:#64748b;font-size:10px;}

@@ -1,12 +1,12 @@
 {
-  "version": "91003-R01",
+  "version": "91003-R03",
   "brands": {
     "planning": {
       "brand": "CWS Planning",
       "logo": "https://www.cws-planning.com/assets/website/cws-logo-mail.png",
       "width": 40,
       "wordmark": "CWS Planning",
-      "accent": "#3777d4",
+      "accent": "#176be8",
       "contact": "info@cws-planning.nl",
       "hosts": [
         "www.cws-planning.nl",
@@ -22,12 +22,13 @@
       "logo": "https://www.cws-material.nl/logo-mail.png",
       "width": 40,
       "wordmark": "CWS Material",
-      "accent": "#279583",
+      "accent": "#08796d",
       "contact": "info@cws-material.nl",
       "hosts": [
         "www.cws-material.nl",
         "cws-material.nl",
-        "account.cws-planning.com"
+        "account.cws-planning.com",
+        "app.cws-material.nl"
       ]
     },
     "weld": {
@@ -35,7 +36,7 @@
       "logo": "https://app.weldinspectpro.com/weldinspect-logo-mail.png",
       "width": 207,
       "wordmark": "",
-      "accent": "#ef7727",
+      "accent": "#b84e08",
       "contact": "info@weldinspectpro.com",
       "hosts": [
         "weldinspectpro.com",
@@ -137,5 +138,5 @@
       "View revision"
     ]
   },
-  "shell": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"></head><body style=\"margin:0;background:#edf1f5;color:#172d40;font:16px/1.5 Arial,Helvetica,sans-serif\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td align=\"center\" style=\"padding:18px 8px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width:560px;background:#fff\"><tr><td bgcolor=\"#10283f\" style=\"padding:16px 22px;background:#10283f;border-bottom:4px solid {{accent}};color:white\"><img src=\"{{logo}}\" alt=\"{{brand}}\" width=\"{{width}}\" style=\"vertical-align:middle;border:0\"> {{wordmark}}</td></tr><tr><td style=\"padding:24px\"><h1 style=\"font:700 23px/1.25 Arial,sans-serif;text-align:center;color:#10283f;margin:0 0 18px\">{{title}}</h1>{{body}}</td></tr><tr><td bgcolor=\"#eef3f6\" style=\"padding:12px 24px;font:13px Arial,sans-serif;color:#445668\">{{brand}} &nbsp;·&nbsp; <a href=\"mailto:{{contact}}\" style=\"color:#174a83\">{{contact}}</a></td></tr></table></td></tr></table></body></html>"
+  "shell": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"x-apple-disable-message-reformatting\">\n<title>{{title}}</title>\n<style>\n@media only screen and (max-width:480px) {\n  .content {padding:20px 14px!important}\n  .outer {padding:8px 4px!important}\n  .heading {font-size:21px!important}\n  .details th,.details td {display:block!important;width:auto!important;padding:4px 12px!important}\n  .details th {padding-top:10px!important}\n}\n</style>\n</head>\n<body style=\"margin:0;padding:0;background:#edf1f5;color:#102338;font:16px/1.5 Open Sans,Arial,Liberation Sans,Helvetica,sans-serif\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" bgcolor=\"#edf1f5\" style=\"table-layout:fixed\">\n<tr><td class=\"outer\" align=\"center\" style=\"padding:24px 8px\">\n<!--[if mso]><table role=\"presentation\" width=\"560\" cellpadding=\"0\" cellspacing=\"0\"><tr><td><![endif]-->\n<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" bgcolor=\"#ffffff\" style=\"max-width:560px;table-layout:fixed;background:#ffffff;border-radius:12px\">\n<tr><td bgcolor=\"#102338\" align=\"center\" style=\"padding:16px 18px;background:#102338;border-radius:12px 12px 0 0;border-bottom:4px solid {{accent}};color:white;font:bold 20px/1.4 Open Sans,Arial,Liberation Sans,sans-serif\">\n<img src=\"{{logo}}\" alt=\"{{brand}}\" width=\"{{width}}\" style=\"vertical-align:middle;border:0;max-width:100%;height:auto\"> {{wordmark}}\n</td></tr>\n<tr><td class=\"content\" style=\"padding:24px 30px 28px;color:#102338;font:16px/1.5 Open Sans,Arial,Liberation Sans,sans-serif;word-wrap:break-word;overflow-wrap:anywhere\">\n<div aria-hidden=\"true\" style=\"color:{{accent}};text-align:center;font:32px/1 DejaVu Sans,Open Sans,Arial,Liberation Sans,sans-serif\">&#9993;&#65038;</div>\n<h1 class=\"heading\" style=\"font:700 24px/1.25 Open Sans,Arial,Liberation Sans,sans-serif;text-align:center;color:#102338;margin:10px 0 20px\">{{title}}</h1>\n{{body}}\n</td></tr>\n<tr><td align=\"center\" style=\"padding:14px 12px;border-top:1px solid #dfe7ef;font:13px/1.6 Open Sans,Arial,Liberation Sans,sans-serif;color:#465971\">\n{{brand}} &nbsp;·&nbsp; <a href=\"mailto:{{contact}}\" style=\"display:inline-block;color:#124c95\">{{contact}}</a>\n</td></tr>\n</table>\n<!--[if mso]></td></tr></table><![endif]-->\n</td></tr>\n</table>\n</body></html>"
 }

@@ -1,11 +1,28 @@
 // Server-only invitation delivery. Provider acceptance is not proof of inbox delivery.
 // Cloudflare REST uses address/name objects, unlike the Workers email binding.
-import { customerMailUrl, planningMail, plainPlanningMail } from './_mail_layout.js';
+import { customerMailUrl, plainPlanningMail } from './_mail_layout.js';
 const EMAIL_PATTERN = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
 const ACCOUNT_PATTERN = /^[a-f0-9]{32}$/i;
 const failed = () => ({ status: 'failed', id: null });
 const subjectLine = value => String(value).replace(/[\r\n]/g, ' ').slice(0, 200).replace(/[\uD800-\uDBFF]$/, '');
-const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
+// Keep the private mail binding text-only. The relay and REST transports
+// render the same escaped content, with the approved action on the last line.
+function planningMessage(title, paragraphs) {
+  const subject=subjectLine(title);
+  const text=paragraphs.filter(Boolean).join('\n\n');
+  return {subject,text,html:plainPlanningMail(subject,text)};
+}
+function expiry(label,value) {
+  const date=new Date(value);
+  return value && Number.isFinite(date.getTime())
+    ? label+': '+date.toISOString().slice(0,16).replace('T',' ')+' UTC.' : '';
+}
+const companyAccess={
+  admin:'Permissions: Company administrator. Access: Company workspace.',
+  planner:'Permissions: Planner. Access: Company workspace.',
+  viewer:'Permissions: View only. Access: Company workspace.',
+  afdelingsplanner:'Permissions: Department planner. Access: Selected departments.',
+};
 const invitationCopy = Object.freeze({
   nl: {subject:name=>`Uitnodiging voor ${name} in CWS Planning`,intro:name=>`U bent uitgenodigd voor ${name}.`,open:'Uitnodiging openen',instructions:email=>`Log in met ${email}. De uitnodiging is zeven dagen geldig.`,link:url=>`Open ${url}.`},
   de: {subject:name=>`Einladung zu ${name} in CWS Planning`,intro:name=>`Sie wurden zu ${name} eingeladen.`,open:'Einladung öffnen',instructions:email=>`Melden Sie sich mit ${email} an. Die Einladung ist sieben Tage gültig.`,link:url=>`Öffnen Sie ${url}.`},
@@ -56,18 +73,21 @@ export async function sendInvitationEmail(env, invite, company, url) {
   url=customerMailUrl(url);
   const copy=invitationCopy.en, projectLabels=projectCopy.en;
   const inviter=invite.inviter ? 'Invited by: '+String(invite.inviter) : '';
-  const expires=new Date(invite.expiresAt);
-  const validity=invite.expiresAt && Number.isFinite(expires.getTime())
-    ? 'Link expires: '+expires.toISOString().slice(0,16).replace('T',' ')+' UTC.' : '';
-  const details=invite.projectName?projectLabels.details(projectLabels.roles[invite.projectRole]||projectLabels.roles.viewer,projectLabels.scopes[invite.scopeKind]||projectLabels.scopes.project):'';
+  const validity=expiry('Link expires',invite.expiresAt);
+  const details=invite.projectName
+    ? projectLabels.details(projectLabels.roles[invite.projectRole]||projectLabels.roles.viewer,projectLabels.scopes[invite.scopeKind]||projectLabels.scopes.project)
+    : Object.hasOwn(companyAccess,invite.companyRole)?companyAccess[invite.companyRole]:'';
   const message = {
     from: config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare'
       ? (config.from.name ? { address: config.from.address, name: config.from.name } : config.from.address)
       : config.from.raw,
     to: [recipient],
-    subject: subjectLine(copy.subject(name)),
-    text: `${personalMessage ? personalMessage + '\n\n' : ''}${copy.intro(name)} ${details?details+' ':''}${inviter?inviter+' ':''}${copy.link(url)} ${validity} ${copy.instructions(recipient)}`,
-    html: planningMail(copy.subject(name), `<div>${personalMessage ? '<p>' + escapeHtml(personalMessage).replace(/\n/g, '<br>') + '</p>' : ''}<p>${copy.intro('<strong>'+escapeHtml(name)+'</strong>')}</p>${details?'<p>'+escapeHtml(details)+'</p>':''}${inviter?'<p>'+escapeHtml(inviter)+'</p>':''}${validity?'<p>'+escapeHtml(validity)+'</p>':''}<p><a style="display:inline-block;background:#1859b8;color:white;padding:10px 18px;text-decoration:none" href="${escapeHtml(url)}">${copy.open}</a></p><p>${copy.instructions(escapeHtml(recipient))}</p></div>`),
+    ...planningMessage(copy.subject(name),[
+      personalMessage, copy.intro(name), inviter, details,
+      expiry('Project access expires',invite.accessExpiresAt), validity,
+      validity ? `Sign in with ${recipient}.` : copy.instructions(recipient),
+      `${copy.open}: ${url}`,
+    ]),
   };
   return deliverMessage(config, recipient, `cws-invitation-${invite.id}`, message);
 }
@@ -104,9 +124,8 @@ export async function sendWelcomeEmail(env, { recipient, company, url }) {
     from: config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare'
       ? (config.from.name ? { address: config.from.address, name: config.from.name } : config.from.address)
       : config.from.raw,
-    to: [recipient], subject: subjectLine(copy.subject(name)),
-    text: `${intro}\n\n${copy.next}\n\n${copy.open}: ${url}\n\n${copy.signIn(recipient)}`,
-    html: planningMail(copy.subject(name), `<div><p>${escapeHtml(intro)}</p><p>${escapeHtml(copy.next)}</p><p><a href="${escapeHtml(url)}">${copy.open}</a></p><p>${escapeHtml(copy.signIn(recipient))}</p></div>`),
+    to: [recipient],
+    ...planningMessage(copy.subject(name),[intro,copy.next,copy.signIn(recipient),`${copy.open}: ${url}`]),
   });
 }
 
@@ -220,9 +239,8 @@ export async function sendPlanningShareEmail(env, share, company, url) {
   const timing = [work.date, work.startTime && work.endTime ? `${work.startTime}–${work.endTime}` : ''].filter(Boolean).join(' ');
   const message = {
     from:config.provider === 'cloudflare-worker' ? undefined : config.provider === 'cloudflare' ? (config.from.name ? {address:config.from.address,name:config.from.name} : config.from.address) : config.from.raw,
-    to:[recipient],subject:subjectLine(copy.subject),
-    text:[copy.intro,title,timing,copy.confirm,url,copy.identity,copy.expires,copy.scope].join('\n\n'),
-    html:planningMail(copy.subject,`<div><p>${escapeHtml(copy.intro)}</p><p><strong>${escapeHtml(title)}</strong><br>${escapeHtml(timing)}</p><p>${escapeHtml(copy.confirm)}</p><p><a href="${escapeHtml(url)}">${escapeHtml(copy.open)}</a></p><p>${escapeHtml(copy.identity)} ${escapeHtml(copy.expires)}</p><p>${escapeHtml(copy.scope)}</p></div>`),
+    to:[recipient],
+    ...planningMessage(copy.subject,[copy.intro,title,timing,copy.confirm,copy.identity,copy.expires,copy.scope,`${copy.open}: ${url}`]),
   };
   return deliverMessage(config, recipient, `cws-planning-share-${share.id}`, message);
 }
@@ -234,11 +252,13 @@ export async function sendRevisionEmail(env, dispatch, url) {
   if(!EMAIL_PATTERN.test(recipient)||recipient.length>254)return failed();
   url=customerMailUrl(url);
   const subject='A planning revision has been shared with you';
-  const text=`Sign in with ${recipient} to view the saved planning revision and acknowledge receipt.\n\n${url}\n\nThis link expires on ${dispatch.expires_at}.`;
   return deliverMessage(config,recipient,'cws-revision-'+dispatch.id,{
     from:config.provider==='cloudflare-worker'?undefined:config.provider==='cloudflare'?
       (config.from.name?{address:config.from.address,name:config.from.name}:config.from.address):config.from.raw,
-    to:[recipient],subject,text,
-    html:planningMail(subject,`<div><p>A planning revision has been shared with you.</p><p><a href="${escapeHtml(url)}">View saved revision</a></p><p>Sign in with ${escapeHtml(recipient)}. This link expires on ${escapeHtml(dispatch.expires_at)}.</p></div>`),
+    to:[recipient],
+    ...planningMessage(subject,[
+      `Sign in with ${recipient} to view the saved planning revision and acknowledge receipt.`,
+      `This link expires on ${dispatch.expires_at}.`, `View saved revision: ${url}`,
+    ]),
   },{preserveUncertainty:true,reportDelivered:true});
 }

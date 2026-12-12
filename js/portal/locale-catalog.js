@@ -1,5 +1,7 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Vorige menu-items":{"en":"Previous menu items","de":"Vorherige Menüpunkte"},
+  "Volgende menu-items":{"en":"Next menu items","de":"Nächste Menüpunkte"},
   "Verzoek hervatten":{"en":"Resume request","de":"Anfrage fortsetzen"},
   "Als dit verzoek nog niet is verwerkt, wordt het nu uitgevoerd.":{"en":"If this request has not been processed yet, it will be executed now.","de":"Wenn diese Anfrage noch nicht bearbeitet wurde, wird sie jetzt ausgeführt."},
   "Producttoegang":{"en": "Product access", "de": "Produktzugang"},
@@ -1062,9 +1064,9 @@ window.CWSLocale?.register({
     "en": "Ask your company administrator to check access.",
     "de": "Bitten Sie Ihren Unternehmensadministrator, den Zugriff zu prüfen."
   },
-  "Collega’s bespreken projecttekeningen en planning": {
-    "en": "Colleagues discuss project drawings and scheduling",
-    "de": "Kollegen besprechen Projektzeichnungen und Planung"
+  "Twee mensen werken samen aan een technische bouwtekening": {
+    "en": "Two people work together on a technical construction drawing",
+    "de": "Zwei Personen arbeiten gemeinsam an einer technischen Bauzeichnung"
   },
   "Goed werk begint samen": {
     "en": "Good work starts together",

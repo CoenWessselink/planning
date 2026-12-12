@@ -2271,9 +2271,9 @@
     "en": "Phase",
     "de": "Phase"
   },
-  "Fasebalk ━ Taak ▬ Mijlpaal ◆ Baseline: grijs Kritieke taak: rode bovenrand Vandaag: rode lijn": {
-    "en": "Phase bar ━ Task ▬ Milestone ◆ Baseline: grey Critical task: red top border Today: red line",
-    "de": "Phasenbalken ━ Aufgabe ▬ Meilenstein ◆ Basisplan: grau Kritische Aufgabe: roter Oberrand Heute: rote Linie"
+  "Fasebalk ━ Taak ▬ Mijlpaal ◆ Baseline: grijs Kritieke taak: oranje bovenrand Vandaag: blauwe lijn": {
+    "en": "Phase bar ━ Task ▬ Milestone ◆ Baseline: grey Critical task: orange top border Today: blue line",
+    "de": "Phasenbalken ━ Aufgabe ▬ Meilenstein ◆ Basisplan: grau Kritische Aufgabe: orangefarbener Oberrand Heute: blaue Linie"
   },
   "Fasekleur toepassen op onderliggende taken": {
     "en": "Apply phase colour to subtasks",

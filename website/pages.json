@@ -55,8 +55,8 @@
     "private": false,
     "label": "Staalbouw",
     "image": {
-      "path": "/assets/website/photos/planning-team.webp",
-      "alt": "Collega’s bespreken tekeningen tijdens een projectoverleg",
+      "path": "/assets/website/photos/planning-drawings.webp",
+      "alt": "Twee mensen werken samen aan een technische bouwtekening",
       "width": 1600,
       "height": 1067
     }
@@ -229,7 +229,7 @@
     "path": "/contact/",
     "file": "contact/index.html",
     "title": "Contact met CWS Planning | Vragen over uw planning",
-    "description": "Neem contact op met CWS Planning over projectplanning, capaciteit of uw abonnement. Bereikbaar via info@cws-planning.nl en +31 6 39443938.",
+    "description": "Neem contact op met CWS Planning over projectplanning, capaciteit of uw abonnement. Bereikbaar via info@cws-planning.nl.",
     "private": false,
     "label": "Contact"
   },

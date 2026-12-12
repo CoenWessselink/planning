@@ -81,8 +81,8 @@ test('published video metadata matches the 30-second edit and its versioned medi
     assert.equal(video.name, {'':'CWS Planning in 30 seconden','de/':'CWS Planning in 30 Sekunden','en/':'CWS Planning in 30 seconds'}[prefix]);
     assert.equal(video.uploadDate,videoUploadDate);
     assert.equal(video.inLanguage,'nl-NL','The film itself has Dutch on-screen text and captions');
-    assert.equal(video.contentUrl,ORIGIN+'/assets/website/product-demo.mp4?v=20261203-video-pace');
-    const poster=prefix?'/assets/website/product-demo-poster.'+prefix.slice(0,-1)+'.png?v=20261204-complete-languages':'/assets/website/product-demo-poster.webp?v=20261203-video-pace';
+    assert.equal(video.contentUrl,ORIGIN+'/assets/website/product-demo.mp4?v=20261212-video-r03');
+    const poster=prefix?'/assets/website/product-demo-poster.'+prefix.slice(0,-1)+'.png?v=20261204-complete-languages':'/assets/website/product-demo-poster.webp?v=20261212-video-r03';
     assert.equal(video.thumbnailUrl,ORIGIN+poster);
     assert.ok(source.includes('poster="'+poster+'"'),'The video preview uses the page language');
     const home=await readFile(path.join(directory,prefix,'index.html'),'utf8');
@@ -171,7 +171,7 @@ test('all eleven branch pages are discoverable and their previews describe the a
 test('locale-ready branch pages keep fixture names intact and load one interface asset version', async t => {
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
-  const version = '20261205-cws-login';
+  const version = '20261212-cws-r03';
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
@@ -335,4 +335,35 @@ test('textarea hints are translated in static HTML while entered text is preserv
   const rendered=translateAuthoredHTML(source,'de',translate);
   assert.ok(rendered.includes('placeholder="Beschreiben Sie kurz, was Sie besprechen möchten."'));
   assert.ok(rendered.endsWith('>Opslaan</textarea>'),'A customer value remains exact even when it matches an interface translation key');
+});
+
+test('localized Gantt captures, public provider information and links work before hydration', async t => {
+  const {directory} = await generated(t);
+  for (const language of ['nl', 'de', 'en']) {
+    const prefix = language === 'nl' ? '' : language+'/';
+    const source = await readFile(path.join(directory,prefix,'index.html'),'utf8');
+    const capture = '/assets/website/planning-gantt-' + language + '.png';
+    assert.ok(source.includes('href="'+capture+'" data-screen-link'));
+    assert.ok(source.includes('src="'+capture+'"'));
+    const bytes = await readFile(path.join(ROOT,capture));
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1680,800]);
+    assert.ok(bytes.length < 250000);
+    const optimized = capture.replace('.png', '.webp');
+    const webp = await readFile(path.join(ROOT,optimized));
+    assert.equal(webp.toString('ascii',12,16),'VP8L','Use lossless WebP to preserve small text');
+    assert.ok(webp.length < bytes.length/2);
+    assert.ok(source.includes('as="image" type="image/webp" href="'+optimized+'" fetchpriority="high"'));
+    assert.ok(source.includes('<source type="image/webp" srcset="'+optimized+'">'));
+    const graph = JSON.parse(source.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
+    const app = graph.find(node => node['@type'] === 'SoftwareApplication');
+    assert.equal(app.screenshot, ORIGIN+capture);
+    assert.equal(app.url, ORIGIN+'/'+prefix);
+    assert.equal(graph.find(node => node['@type'] === 'WebPage').mainEntity['@id'], app['@id']);
+    assert.ok(source.includes('href="/'+prefix+'tarieven/"'));
+    for (const route of ['','contact/','demo/','voor-wie/','voor-wie/staalbouwer/']) {
+      const html = await readFile(path.join(directory,prefix,route,'index.html'),'utf8');
+      assert.doesNotMatch(html, /planning-team|tel:\+31|PostalAddress|streetAddress|telephone":/);
+      assert.match(html, /mailto:info@cws-planning\.nl/);
+    }
+  }
 });

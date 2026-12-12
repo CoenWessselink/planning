@@ -1,8 +1,9 @@
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 import {test,expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
 const ANCHOR='2026-11-30';
-test.use({viewport:{width:1440,height:960}});
+test.use({storageState:internalCompanyStorage,viewport:{width:1440,height:960}});
 async function seed(request,baseURL,{long=false}={}){
   const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:new URL(baseURL).origin},old=await request.get('/api/state?payload=raw-state',{headers}),version=Number(old.headers()['x-cws-version']||0),s=JSON.parse(DEFAULT_STATE_JSON);
   s.settings.tables.departments=[{id:'PR',name:'Productie'},{id:'MO',name:'Montage'},{id:'EN',name:'Engineering'},{id:'OLD',name:'Nieuwe fase',code:'OLD'},{id:'OFF',name:'Niet actief',active:false}];s.settings.deletedDepartments=[{id:'OLD',name:'Nieuwe fase',code:'OLD'}];

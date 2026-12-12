@@ -166,6 +166,10 @@
     issueCache.set(item, out); return out;
   }
   function matches(item, includeRange = true, departmentFilter = view.departmentId) {
+    // A regenerated Gantt cache includes explicit zero-day allocations. They do
+    // not extend a booking or create extra resize targets in the daily views.
+    if (item.source === "gantt" && item.hoursSource === "task-day-override" && item.hours === 0 &&
+        !item.startTime && !item.endTime && !item.employeeIds?.length && !item.resourceBookings?.length) return false;
     if (!deptMatch(item.departmentId, departmentFilter)) return false;
     if (view.projectId && String(item.projectId) !== view.projectId) return false;
     const ids = resourceIds(item), people = employeeIds(item);
@@ -242,7 +246,7 @@
     const projects = (st.projects?.order || Object.keys(st.projects?.byId || {})).map(id => `<option value="${esc(id)}" ${view.projectId === String(id) ? "selected" : ""}>${esc(projectName(id))}</option>`).join("");
     const types = [...new Set(allResources.filter(r => !isPerson(r)).map(resourceCategory))].sort().map(type => `<option value="${esc(type)}" ${view.resourceType === type ? "selected" : ""}>${esc(typeLabel(type))}</option>`).join("");
     const resourceOptions = allResources.filter(r => r.active !== false && deptMatch(resourceDept(r)) && (!view.resourceType || resourceCategory(r) === view.resourceType)).map(r => `<option value="${esc(r.id)}" ${view.resourceId === String(r.id) ? "selected" : ""}>${esc(r.name || r.id)}</option>`).join("");
-    return `<header class="dp-header"><div class="dp-subnav">${button("Capaciteit", "capacity")}<span aria-current="page">${esc(t("Dagplanning"))}</span><div class="dp-grow"></div>${button("Ongedaan", "undo", api()?.canUndo?.() ? "" : "disabled")}${button("Opnieuw", "redo", api()?.canRedo?.() ? "" : "disabled")}</div>
+    return `<header class="dp-header"><div class="dp-subnav">${button("Capaciteit", "capacity")}<span aria-current="page">${esc(t("Dagplanning"))}</span><div class="dp-grow"></div>${edit ? button("Ongedaan", "undo", api()?.canUndo?.() ? "" : "disabled") + button("Opnieuw", "redo", api()?.canRedo?.() ? "" : "disabled") : ""}</div>
       <div class="dp-toolbar"><div class="dp-departments" role="group" aria-label="${esc(t("Afdeling"))}">${departmentTabs}</div><div class="dp-grow"></div>${materialPlanning?`<a class="dp-btn" href="/materiaalplanning/?lang=${esc(L.get?.()||'nl')}" target="_blank" rel="noopener">CWS Materiaal ↗</a>`:''}${button("Werknemers", "employee-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageEmployees?.()?button("+ Werknemer","add-person"):""}${button("Middelen", "resource-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageResources?.()?button("+ Middel","add-resource"):""}</div>
       <div class="dp-toolbar"><h2>${esc(periodTitle())}</h2><div class="dp-scales" role="group" aria-label="${esc(t("Schaal"))}">${scales}</div><div class="dp-grow"></div>${button("Vandaag", "today")}${button("‹", "prev", `aria-label="${esc(t("Vorige periode"))}"`)}<input type="date" class="dp-input" data-dp="date" aria-label="${esc(t("Datum"))}" value="${esc(view.date)}">${button("›", "next", `aria-label="${esc(t("Volgende periode"))}"`)}${edit?button("+ Inplannen","add-assignment","","primary"):""}</div>
       <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${button("Kolommen", "columns")}${personalWarning?button("Persoonlijke weergave herladen","reload-personal"):""}${button("Weergave opslaan", "save-view")}${materialPlanning?button("Bedrijfsplanborden","company-boards"):""}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><div class="dp-grow"></div><select class="dp-select" data-dp="layout" aria-label="${esc(t("Planbordweergave"))}">${[["board","Tijdlijn"],["table","Lijst"],["classic","Klassieke weekplanning"],["calendar","Kalender"]].map(([key,label])=>`<option value="${key}" ${view.layout===key?"selected":""}>${esc(t(label))}</option>`).join("")}</select>${["classic","calendar"].includes(view.layout)?button("Weekend","weekend",`aria-pressed="${!!view.weekend}"`):""}${button("Afdrukken", "print", "data-print-current")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
@@ -260,8 +264,9 @@
   }
   function selectionBar() {
     const items = allItems.filter(item => selected.has(String(item.id)));
-    const ids = items.map(item => String(item.id));
     const editable = items.every(canEdit);
+    const ids = items.map(item => String(item.id));
+    if (!ids.length && !CP()?.canEdit?.()) return "";
     if (!ids.length) return `<div class="dp-selection-hint">${esc(t("Selecteer werk om te verplaatsen, te delen of af te drukken. Ctrl / Shift voor meerdere boekingen."))}</div>`;
     return `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}"><strong>${ids.length} ${esc(t("dagboekingen geselecteerd"))}</strong>${editable ? button("Bewerken / verplaatsen", "batch") : ""}${editable && dialogs()?.canSimulateMove?.() ? button("Verplaatsing simuleren", "simulate-move") : ""}${button("Delen / uitnodigen", "share")}${button("Afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<div class="dp-grow"></div><span class="dp-small">${esc(t("Ctrl / Cmd-klik of Shift-klik voor meerdere boekingen"))}</span></div>`;
   }
@@ -395,11 +400,11 @@
     }
     const r = row.resourceId && allResources.find(x => String(x.id) === row.resourceId), extra = r ? `${typeLabel(resourceCategory(r))}${r.quantity != null && !isPerson(r) ? ` · ${number(r.quantity)} ${r.unit || t("stuks")}` : ""}` : `${row.items.length} ${t("dagboekingen")}`;
     const height = Math.max(58, lanes.length * 49 + 12);
-    return `<div class="dp-timeline-row dp-resource-row" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" style="min-height:${height}px"><div class="dp-row-label" style="padding-left:${10 + row.depth * 15}px"><span class="dp-row-grip" draggable="true" data-row-drag="${esc(row.key)}" tabindex="0" role="button" aria-label="${esc(t("Rijvolgorde veranderen"))}">⠿</span><div><strong>${esc(row.name)}</strong><small>${esc(extra)}</small></div>${r ? `<button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(r.id)}" aria-label="${esc(t("Middel of medewerker bewerken"))}">⋯</button>` : ""}</div><div class="dp-track" data-row-index="${rowIndex}" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" data-slot-date="${esc(view.date)}" style="height:${height}px">${gridBackground()}${resourceBackground(row)}${bars.join("")}${!row.items.length ? `<span class="dp-empty-track">${esc(t("Sleep werk hierheen of dubbelklik om in te plannen"))}</span>` : ""}</div></div>`;
+    return `<div class="dp-timeline-row dp-resource-row" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" style="min-height:${height}px"><div class="dp-row-label" style="padding-left:${10 + row.depth * 15}px"><span class="dp-row-grip" draggable="true" data-row-drag="${esc(row.key)}" tabindex="0" role="button" aria-label="${esc(t("Rijvolgorde veranderen"))}">⠿</span><div><strong>${esc(row.name)}</strong><small>${esc(extra)}</small></div>${r ? `<button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(r.id)}" aria-label="${esc(t("Middel of medewerker bewerken"))}">⋯</button>` : ""}</div><div class="dp-track" data-row-index="${rowIndex}" data-row-key="${esc(row.key)}" data-resource-id="${esc(row.resourceId)}" data-resource-kind="${esc(row.resourceKind)}" data-slot-date="${esc(view.date)}" style="height:${height}px">${gridBackground()}${resourceBackground(row)}${bars.join("")}${!row.items.length ? `<span class="dp-empty-track">${esc(t(CP()?.canEdit?.() ? "Sleep werk hierheen of dubbelklik om in te plannen" : "Geen werk ingepland"))}</span>` : ""}</div></div>`;
   }
   function timeline() {
     lastRows = buildRows();
-    if (!lastRows.length) return `<div class="dp-empty"><h3>${esc(t("Hier begint de dagplanning"))}</h3><p>${esc(allItems.length ? t("Geen werk binnen de gekozen periode en filters. Kies een andere datum of open de werkvoorraad.") : t("Plan bestaand projectwerk in en wijs mensen en middelen toe."))}</p>${button("Werkvoorraad openen", "backlog")}${button("+ Inplannen", "add-assignment", CP()?.canEdit?.() ? "" : "disabled", "primary")}</div>`;
+    if (!lastRows.length) return `<div class="dp-empty"><h3>${esc(t("Hier begint de dagplanning"))}</h3><p>${esc(allItems.length || !CP()?.canEdit?.() ? t("Geen werk binnen de gekozen periode en filters. Kies een andere datum of open de werkvoorraad.") : t("Plan bestaand projectwerk in en wijs mensen en middelen toe."))}</p>${button("Werkvoorraad openen", "backlog")}${CP()?.canEdit?.() ? button("+ Inplannen", "add-assignment", "", "primary") : ""}</div>`;
     return `<div class="dp-scroll" data-dp-scroll><div class="dp-timeline" style="--dp-left:${view.leftWidth}px;--dp-min:${lastRange.minWidth}px">${axisHeader()}${lastRows.map((row, i) => row.children.size ? `<div class="dp-group-row" data-row-key="${esc(row.key)}"><button type="button" data-action="collapse" data-value="${esc(row.key)}" style="padding-left:${12 + row.depth * 15}px" aria-expanded="${!view.collapsed.includes(row.key)}"><span>${view.collapsed.includes(row.key) ? "▸" : "▾"}</span>${esc(row.name)}</button></div>` : renderLeaf(row, i)).join("")}</div></div>`;
   }
   function columnValue(item, key) {
@@ -456,14 +461,20 @@
     const html = [...groups].filter(([, group]) => !view.query || group.items.length || String(group.resource.name).toLocaleLowerCase().includes(view.query.toLocaleLowerCase())).map(([id, { resource, items }]) => {
       const unit = ["consumable", "requirement"].includes(resource.planningMode) ? resource.unit || t("stuks") : t(filtered ? "uur ingepland binnen deze selectie" : "uur ingepland");
       const amount = people ? items.reduce((sum, item) => sum + (M().productiveHours?.(appState(), item, resource) || 0), 0) : ["consumable", "requirement"].includes(resource.planningMode) ? items.reduce((sum, item) => sum + (item.resourceBookings || []).filter(b => b.resourceId === id).reduce((n, b) => n + Number(b.quantity || 0), 0), 0) : items.reduce((sum, item) => sum + Math.max(0, ((minutes(item.endTime) || 0) - (minutes(item.startTime) || 0)) / 60), 0);
-      return `<section class="dp-mobile-resource" data-mobile-resource-id="${esc(id)}"><header class="dp-mobile-resource-head"><button type="button" data-action="resource-details" data-value="${esc(id)}"><strong>${esc(resource.name || id)}</strong><small>${esc(typeLabel(resourceCategory(resource)))} · ${number(amount)} ${esc(unit)}</small></button><button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(id)}" aria-label="${esc(t("Eigenschappen"))}">⋯</button></header>${items.map(mobileCard).join("") || `<div class="dp-mobile-free"><span>${esc(noWork)}</span>${button("+ Inplannen", "add-assignment", `data-default-resource="${esc(id)}" ${CP()?.canEdit?.() ? "" : "disabled"}`)}</div>`}</section>`;
+      return `<section class="dp-mobile-resource" data-mobile-resource-id="${esc(id)}"><header class="dp-mobile-resource-head"><button type="button" data-action="resource-details" data-value="${esc(id)}"><strong>${esc(resource.name || id)}</strong><small>${esc(typeLabel(resourceCategory(resource)))} · ${number(amount)} ${esc(unit)}</small></button><button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(id)}" aria-label="${esc(t("Eigenschappen"))}">⋯</button></header>${items.map(mobileCard).join("") || `<div class="dp-mobile-free"><span>${esc(noWork)}</span>${CP()?.canEdit?.() ? button("+ Inplannen", "add-assignment", `data-default-resource="${esc(id)}"`) : ""}</div>`}</section>`;
     }).join("");
     return `<div class="dp-mobile-list">${html}${unassigned.length ? `<section class="dp-mobile-resource"><h3>${esc(t(people ? "Nog geen medewerker" : "Zonder middel"))}</h3>${unassigned.map(mobileCard).join("")}</section>` : ""}${!html && !unassigned.length ? empty : ""}</div>`;
   }
   function palette() {
     if (!view.panel) return "";
     let cards = "", heading = t(view.panel === "people" ? "Mensen kiezen" : view.panel === "resources" ? "Middelen kiezen" : "Werkvoorraad");
+    const editable = !!CP()?.canEdit?.();
     const paletteQuery = paletteQueries[view.panel] || "";
+    function pickCard(payload, content, assignLabel, details = "", enabled = editable) {
+      const grip = enabled ? `<span class="dp-pick-grip" data-pick-grip tabindex="0" aria-label="${esc(t(view.panel === "backlog" ? "Sleep naar planning" : "Sleep naar werkpakket"))}">⠿</span>` : "";
+      const action = enabled ? `<button type="button" class="dp-icon-btn" data-action="pick-assign" aria-label="${esc(t(assignLabel))}">+</button>` : "";
+      return `<div class="dp-pickcard" ${enabled ? `draggable="true" data-payload="${esc(JSON.stringify(payload))}"` : ""}>${grip}<div>${content}</div>${action}${details}</div>`;
+    }
     let departmentPicker = "";
     if (view.panel === "backlog") {
       const departments = api()?.departments?.list?.(appState()) || [];
@@ -481,13 +492,13 @@
         const payload = { kind: source ? "source" : "assignment", id: String(item.id), projectId: item.projectId, ganttTaskId: item.ganttTaskId || item.id };
         const crew = employeeIds(item).map(resourceName).join(", ");
         const split = canEdit(item) && !item.locked && item.hours > 0 ? `<button type="button" class="dp-link" data-action="split-work">${esc(t("Splitsen"))}</button>` : "";
-        return `<div class="dp-pickcard" draggable="true" data-payload="${esc(JSON.stringify(payload))}"><span class="dp-pick-grip" data-pick-grip tabindex="0" aria-label="${esc(t("Sleep naar planning"))}">⠿</span><div><strong>${esc(item.title || item.name)}</strong><small>${esc(projectName(item.projectId))}</small><small>${item.date ? esc(formatDate(item.date, { month: "short" })) + " · " : ""}${number(item.hours)} ${esc(t("mensuren"))}${item.carriedFromId ? " · " + esc(t("Deeltaak")) : ""}</small>${crew ? `<small>${esc(crew)}</small>` : ""}${split}</div><button type="button" class="dp-icon-btn" data-action="pick-assign" aria-label="${esc(t("Inplannen"))}">+</button></div>`;
+        return pickCard(payload, `<strong>${esc(item.title || item.name)}</strong><small>${esc(projectName(item.projectId))}</small><small>${item.date ? esc(formatDate(item.date, { month: "short" })) + " · " : ""}${number(item.hours)} ${esc(t("mensuren"))}${item.carriedFromId ? " · " + esc(t("Deeltaak")) : ""}</small>${crew ? `<small>${esc(crew)}</small>` : ""}${split}`, "Inplannen", "", canEdit(item));
       }).join("");
     } else {
       cards = allResources.filter(r => r.active !== false && deptMatch(resourceDept(r)) && (view.panel === "people" ? isPerson(r) : !isPerson(r)) && (!view.resourceType || view.panel === "people" || resourceCategory(r) === view.resourceType) && `${r.name} ${typeLabel(resourceCategory(r))}`.toLocaleLowerCase().includes(paletteQuery.toLocaleLowerCase())).map(r => {
         let availability = ""; try { const av = M().availability?.(appState(), r, view.date); availability = av?.hours == null ? t("Rooster onbekend") : `${number(av.hours)} ${t("uur volgens rooster")}`; } catch (_) { availability = t("Beschikbaarheid controleren"); }
         const payload = { kind: "resource", id: String(r.id), type: resourceType(r) };
-        return `<div class="dp-pickcard" draggable="true" data-payload="${esc(JSON.stringify(payload))}"><span class="dp-pick-grip" data-pick-grip tabindex="0" aria-label="${esc(t("Sleep naar werkpakket"))}">⠿</span><div><strong>${esc(r.name || r.id)}</strong><small>${esc(typeLabel(resourceCategory(r)))} · ${esc(deptName(resourceDept(r)))}</small><small>${esc(r.planningMode === "pool" ? `${r.quantity ?? 0} ${r.unit || t("stuks")}` : availability)}</small></div><button type="button" class="dp-icon-btn" data-action="pick-assign" aria-label="${esc(t("Toewijzen aan geselecteerd werk"))}">+</button><button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(r.id)}" aria-label="${esc(t("Eigenschappen"))}">⋯</button></div>`;
+        return pickCard(payload, `<strong>${esc(r.name || r.id)}</strong><small>${esc(typeLabel(resourceCategory(r)))} · ${esc(deptName(resourceDept(r)))}</small><small>${esc(r.planningMode === "pool" ? `${r.quantity ?? 0} ${r.unit || t("stuks")}` : availability)}</small>`, "Toewijzen aan geselecteerd werk", `<button type="button" class="dp-icon-btn" data-action="resource-details" data-value="${esc(r.id)}" aria-label="${esc(t("Eigenschappen"))}">⋯</button>`);
       }).join("");
     }
     if (view.panel === "people") {
@@ -496,10 +507,10 @@
         team.employeeIds.some(id => resourceById.get(id) && deptMatch(resourceDept(resourceById.get(id)))));
       cards = teams.map(team => {
         const payload = {kind:"crew",id:team.id};
-        return `<div class="dp-pickcard" draggable="true" data-payload="${esc(JSON.stringify(payload))}"><span class="dp-pick-grip" data-pick-grip tabindex="0" aria-label="${esc(t("Sleep naar werkpakket"))}">⠿</span><div><strong>${esc(team.name)}</strong><small>${esc(team.employeeIds.map(resourceName).join(", "))}</small></div><button type="button" class="dp-icon-btn" data-action="pick-assign" aria-label="${esc(t("Toewijzen aan geselecteerd werk"))}">+</button></div>`;
+        return pickCard(payload, `<strong>${esc(team.name)}</strong><small>${esc(team.employeeIds.map(resourceName).join(", "))}</small>`, "Toewijzen aan geselecteerd werk");
       }).join("") + cards;
     }
-    const instructions = view.panel === "backlog"
+    const instructions = !editable ? "Alleen lezen" : view.panel === "backlog"
       ? view.layout === "table" ? "Klik op + om werk in te plannen of op Splitsen om de uren te verdelen." : "Klik op + om werk in te plannen. In de weergave Mensen kun je het naar een medewerker slepen."
       : "Sleep op een werkpakket, of selecteer het werk en klik op +.";
     return `<aside class="dp-palette" aria-label="${esc(heading)}"><header><h3>${esc(heading)}</h3>${button("×", "close-panel", `aria-label="${esc(t("Sluiten"))}"`)}</header>${departmentPicker}<input type="search" class="dp-input" data-dp="paletteQuery" value="${esc(paletteQuery)}" placeholder="${esc(t("Zoeken…"))}" aria-label="${esc(t("Zoeken in keuzelijst"))}"><p class="dp-small">${esc(t(instructions))}</p><div class="dp-palette-list">${cards || `<p class="dp-small">${esc(t("Geen resultaten binnen deze selectie."))}</p>`}</div>${view.panel === "resources" ? button("Middelen beheren", "resource-manager") : ""}</aside>`;
@@ -521,7 +532,21 @@
     }
     for(const [id,p] of Object.entries(st.projects?.byId||{}))groups.projects.items.push({id,label:projectName(id),filter:t(p.status||""),detail:p.client||""});
     resourceLists.configure(groups,{
-      heading:t("Mensen, middelen, machines en projecten"),all:t("Alle"),filter:t("Filter"),search:t("Zoeken"),writable:!!CP()?.canEdit?.(),
+      heading:t("Mensen, middelen, machines en projecten")+" · "+formatDate(view.date,{weekday:"short",year:"numeric"}),actionLabel:t("Acties"),all:t("Alle"),filter:t("Filter"),search:t("Zoeken"),writable:!!CP()?.canEdit?.(),
+      actions(key,id){
+        const project=key==="projects",person=key==="people";
+        const dept=project?view.departmentId:resourceDept(resourceById.get(id))||view.departmentId;
+        const actions=[{label:project?t("Project openen"):t("Stamgegevens"),run:()=>resourceLists.open(key,id)}];
+        if(!project)actions.push({label:t("Beschikbaarheid / onderhoud"),run:()=>invoke("openAvailability",id)});
+        actions.push({label:t("Toewijzingen tonen"),run:()=>setState({
+          filtersOpen:true,resourceId:project?"":id,projectId:project?id:"",query:"",status:"all",resourceType:"",
+          lens:project?"work":person?"people":"resources",groups:project?["project","phase","activity"]:[person?"people":"resources"]
+        })});
+        if(CP()?.canEdit?.()&&(!dept||canEdit({departmentId:dept})))actions.push({label:t("Inplannen"),run:()=>invoke("openAssignment",{
+          date:view.date,departmentId:dept,projectId:project?id:view.projectId,resourceId:project?"":id
+        })});
+        return actions;
+      },
       open(key,id){
         if(key==="projects"){
           api().setUi(ui=>{ui.selectedProjectId=id;ui.activeProjectId=id;ui.lastProjectId=id;ui.globalSearchTarget={module:"projecten",projectId:id,openedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+120000).toISOString()};});
@@ -555,7 +580,7 @@
     const existing = new Set(allItems.map(a => String(a.id))); selected = new Set([...selected].filter(id => existing.has(id)));
     const dated = ["classic","calendar"].includes(view.layout);
     const content = dated ? datedView() : view.layout === "table" ? tableView() : timeline();
-    root().innerHTML = `<section class="dp-board" data-testid="dayplanning-board" data-ready="true" data-view="${esc(view.lens)}" data-scale="${esc(view.scale)}" data-render="${++renderSerial}">${toolbar()}${metricBar()}${groupingBar()}<div class="dp-selection-slot">${selectionBar()}</div><div class="dp-workspace ${view.panel ? "has-palette" : ""}" data-layout="${esc(view.layout)}"><main class="dp-main"><div class="${dated?"dp-dated-content":"dp-desktop-content"}">${content}</div>${dated?"":mobileList()}</main>${palette()}</div><div class="dp-lists-slot"></div><footer class="dp-footer"><span>${esc(t("Sleep werk, mensen of middelen. Dubbelklik voor invoer; rechtermuisknop of ⋯ voor acties."))}</span><span>${esc(t("Wijzigingen blijven gekoppeld aan dezelfde projectactiviteit."))}</span></footer><div class="dp-drag-preview" role="status" aria-live="polite" hidden></div></section>`;
+    root().innerHTML = `<section class="dp-board" data-testid="dayplanning-board" data-ready="true" data-view="${esc(view.lens)}" data-scale="${esc(view.scale)}" data-render="${++renderSerial}">${toolbar()}${metricBar()}${groupingBar()}<div class="dp-selection-slot">${selectionBar()}</div><div class="dp-workspace ${view.panel ? "has-palette" : ""}" data-layout="${esc(view.layout)}"><main class="dp-main"><div class="${dated?"dp-dated-content":"dp-desktop-content"}">${content}</div>${dated?"":mobileList()}</main>${palette()}</div><div class="dp-lists-slot"></div><footer class="dp-footer"><span>${esc(t(CP()?.canEdit?.() ? "Sleep werk, mensen of middelen. Dubbelklik voor invoer; rechtermuisknop of ⋯ voor acties." : "Alleen lezen"))}</span><span>${esc(t("Wijzigingen blijven gekoppeld aan dezelfde projectactiviteit."))}</span></footer><div class="dp-drag-preview" role="status" aria-live="polite" hidden></div></section>`;
     const scroll = root().querySelector("[data-dp-scroll]"); if (scroll) { scroll.scrollLeft = left; scroll.scrollTop = top; }
     if (focus) { const element = root().querySelector(`[data-dp="${focus}"]`); if (element) { element.focus({ preventScroll: true }); if (typeof caret === "number") try { element.setSelectionRange(caret, caret); } catch (_) {} } }
     else if (periodAction) root().querySelector(`.dp-toolbar [data-action="${CSS.escape(periodAction)}"]`)?.focus({ preventScroll: true });
@@ -837,7 +862,7 @@
     if (event.key === "Escape") { if (dragging) cancelDrag(); closeContext(); return; }
     if (target.matches("input,textarea,select")) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") { event.preventDefault(); selected = new Set(visibleSelectionRows().flatMap(getIds)); return updateSelectionDOM(); }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); api()?.[event.shiftKey ? "redo" : "undo"]?.(); return render(); }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); if (!CP()?.canEdit?.()) return; api()?.[event.shiftKey ? "redo" : "undo"]?.(); return render(); }
     const block = target.closest("[data-assignment-id]"), chip = target.closest("[data-group]"), column = target.closest("[data-column]"), left = target.closest("[data-left-resize]");
     if (left && ["ArrowLeft", "ArrowRight"].includes(event.key)) { event.preventDefault(); return setState({ leftWidth: view.leftWidth + (event.key === "ArrowLeft" ? -20 : 20) }); }
     if ((chip || column) && event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {

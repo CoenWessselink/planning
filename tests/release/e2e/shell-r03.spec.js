@@ -1,4 +1,7 @@
 import { test, expect } from "@playwright/test";
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
+
+test.use({ storageState: internalCompanyStorage });
 
 async function open(page) {
   await page.goto("/index.html?app=projecten", { waitUntil:"domcontentloaded" });
@@ -64,6 +67,7 @@ test("R02 mobiele Meer gebruikt alle apps en één actieve navigatiebestemming",
   })));
   expect(targets.every(t => t.height === 55 && t.transform === "none")).toBe(true);
   expect(new Set(targets.map(t => t.y)).size).toBe(1);
+  expect(targets[0].y).toBeLessThan(80);
   expect(await page.locator("#openApps").evaluate(el => getComputedStyle(el,"::after").content)).toBe("none");
 });
 

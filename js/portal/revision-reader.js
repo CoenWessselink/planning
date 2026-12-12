@@ -118,6 +118,7 @@
     section.querySelector('h2').textContent=boardCopy[2];
     section.querySelector('ul').remove();
     const host=document.createElement('div'),table=document.createElement('table');
+    host.tabIndex=0;host.setAttribute('role','region');host.setAttribute('aria-label',boardCopy[2]);
     host.className='dps-board';table.setAttribute('aria-label',record.name);host.append(table);section.append(host);
     const head=table.createTHead().insertRow();
     board.columns.forEach(column=>{
@@ -173,6 +174,7 @@
     if(!response.ok)throw new Error();
     const result=await response.json(),record=result.revision,delivery=boardMode?result:result.delivery;
     get('status').textContent=delivery.acknowledgedAt?confirmed:'';
+    if(delivery.acknowledgedAt)get('status').className='revision-confirmed';
     if(boardMode){showField(boardCopy[0],record.name);showBoard(record);}
     else showField(project,record.snapshot?.project?.name||delivery.projectId);
     showField(revision,record.revNo||record.sequence);
@@ -180,10 +182,15 @@
     if(delivery.expiresAt)showField(expires,new Date(delivery.expiresAt).toLocaleString(lang));
     const selectedPeriod=record.presentation?.period;
     if(selectedPeriod?.start && selectedPeriod.end){
-      showField({nl:'Periode',en:'Period',de:'Zeitraum'}[lang],[selectedPeriod.start,selectedPeriod.end].join(' – '));
+      const caption=boardMode?{nl:'Periode · volledig bord',en:'Period · full board',de:'Zeitraum · gesamte Plantafel'}:{nl:'Periode',en:'Period',de:'Zeitraum'};
+      showField(caption[lang],[selectedPeriod.start,selectedPeriod.end].join(' – '));
     }
     if(Array.isArray(record.snapshot?.rows)){
       showSchedule(record.snapshot,record.presentation?.periodSelected?selectedPeriod:null);
+    }
+    if(boardMode&&typeof record.presentation?.note==='string'&&record.presentation.note.trim()){
+      const message=document.createElement('p');message.className='revision-message';
+      message.textContent=record.presentation.note;get('meta').after(message);
     }
     if(record.hasPdf){
       const link=document.createElement('a'),pdf=new URL(endpoint);
@@ -197,10 +204,13 @@
       try{
         const result=await fetch(endpoint.pathname,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({action:'acknowledge',id})});
         if(!result.ok||!(await result.json()).acknowledgedAt)throw new Error();
-        get('status').textContent=confirmed;button.remove();
+        get('status').textContent=confirmed;get('status').className='revision-confirmed';button.remove();
       }catch{get('status').textContent=failed;button.disabled=false;}
     };
     get('actions').append(button);
   }
-  load().catch(()=>{get('status').textContent=unavailable;});
+  load().catch(()=>{
+    get('meta').replaceChildren();get('actions').replaceChildren();get('schedule').hidden=true;
+    document.querySelector('.revision-message')?.remove();get('status').className='';get('status').textContent=unavailable;
+  });
 })();

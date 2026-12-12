@@ -6,30 +6,35 @@
   <meta name="robots" content="noindex,nofollow">
   <title data-cws-i18n-node="{&quot;0&quot;:&quot;Bedrijfsbeheer | CWS Planning&quot;}">Bedrijfsbeheer | CWS Planning</title>
   <link rel="icon" type="image/svg+xml" href="/assets/website/favicon.svg?v=20261202-brand">
-  <link rel="stylesheet" href="/css/portal.css?v=20261203-language-complete2">
-  <link rel="stylesheet" href="/css/portal-documents.css?v=20261203-language-complete2">
+  <link rel="stylesheet" href="/css/portal.css?v=20261212-r03">
+  <link rel="stylesheet" href="/css/portal-documents.css?v=20261212-r03">
   <script src="/js/core/locale.js?v=20261203-language-complete2" defer></script>
   <script src="/assets/website/locale-catalog.js?v=20261203-branches-languages" defer></script>
   <script src="/assets/website/locale-dynamic.js?v=20261203-language-complete2" defer></script>
-  <script src="/js/portal/locale-catalog.js?v=20261205-order-draft" defer></script>
+  <script src="/js/portal/locale-catalog.js?v=20261212-r03" defer></script>
   <script src="/assets/website/locale-ui.js?v=20261203-language-complete2" defer></script>
   <script src="/js/portal/admin.js?v=20261203-language-complete2" defer></script>
   <script src="/js/portal/documents.js?v=20261203-language-complete2" defer></script>
   <script src="/js/core/project-access.js?v=20261204-private-mail" defer></script>
-<script src="/js/portal/portal.js?v=20261205-order-draft" defer></script>
+  <script src="/js/portal/portal.js?v=20261212-r03" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#portalMain">Naar inhoud</a>
   <header class="portal-header">
-    <a class="brand" href="/beheer/"><img class="brand-mark" src="/assets/website/cws-logo.svg" width="40" height="40" alt="CWS" data-cws-i18n-alt="CWS"><span >Planning<span class="brand-caption" >Bedrijfsbeheer</span></span></a>
+    <a class="brand" href="/beheer/"><img class="brand-mark" src="/assets/website/cws-logo.svg" width="40" height="40" alt="CWS" data-cws-i18n-alt="CWS"><span>Planning<span class="brand-caption" data-cws-i18n="Bedrijfsbeheer">Bedrijfsbeheer</span></span></a>
+    <div class="company-context"><strong id="companyLabel" data-cws-i18n-node="{&quot;0&quot;:&quot;Bedrijf kiezen&quot;}">Bedrijf kiezen</strong><span id="roleLabel">—</span></div>
     <div class="header-actions"><span id="accountLabel" data-cws-i18n-node="{&quot;0&quot;:&quot;Account laden…&quot;}">Account laden…</span><a class="header-link" href="/app/" data-cws-i18n-node="{&quot;0&quot;:&quot;Naar planning&quot;}">Naar planning</a><a class="logout" href="/cdn-cgi/access/logout" data-cws-i18n-node="{&quot;0&quot;:&quot;Uitloggen&quot;}">Uitloggen</a></div>
   </header>
   <div class="portal-layout">
-    <aside class="portal-aside" aria-label="Beheernavigatie" data-cws-i18n-aria-label="Beheernavigatie">
-      <div class="company-context"><span class="eyebrow" data-cws-i18n-node="{&quot;0&quot;:&quot;Jouw omgeving&quot;}">Jouw omgeving</span><strong id="companyLabel" data-cws-i18n-node="{&quot;0&quot;:&quot;Bedrijf kiezen&quot;}">Bedrijf kiezen</strong><span id="roleLabel">—</span></div>
-      <nav id="portalNav"></nav>
-      <div class="aside-foot"><img class="small-mark" src="/assets/website/cws-logo.svg" width="32" height="32" alt="CWS" data-cws-i18n-alt="CWS"><span data-cws-i18n-node="{&quot;0&quot;:&quot;Overzicht voor je bedrijf.&quot;,&quot;2&quot;:&quot;Ruimte voor je planning.&quot;}">Overzicht voor je bedrijf.<br>Ruimte voor je planning.</span></div>
-    </aside>
+    <div class="portal-navigation">
+      <button id="navPrevious" type="button" class="nav-scroll" aria-label="Vorige menu-items" data-cws-i18n-aria-label="Vorige menu-items" aria-controls="portalNav" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+      </button>
+      <nav id="portalNav" aria-label="Beheernavigatie" data-cws-i18n-aria-label="Beheernavigatie"></nav>
+      <button id="navNext" type="button" class="nav-scroll" aria-label="Volgende menu-items" data-cws-i18n-aria-label="Volgende menu-items" aria-controls="portalNav" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+    </div>
     <main id="portalMain" tabindex="-1"><div class="loading-panel" role="status" data-cws-i18n-node="{&quot;0&quot;:&quot;Je bedrijfsomgeving wordt geladen…&quot;}">Je bedrijfsomgeving wordt geladen…</div></main>
   </div>
   <div id="portalToast" class="toast" role="status" aria-live="polite" hidden></div>

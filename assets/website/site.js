@@ -446,9 +446,10 @@
     $$("[data-process-steps] .workflow-step").forEach(step=>process.observe(step));
   }
   const hero=$("[data-hero-parallax]");
-  if(hero && matchMedia("(pointer:fine)").matches){
+  // A mouse can be attached after page load, including on hybrid tablets.
+  if(hero){
     let frame=0,position=null;
-    hero.addEventListener("pointermove",event=>{if(reducedMotion.matches)return;position={x:event.clientX,y:event.clientY};if(frame)return;frame=requestAnimationFrame(()=>{frame=0;const box=hero.getBoundingClientRect();hero.style.setProperty("--parallax-x",((position.x-box.left)/box.width-.5)*12+"px");hero.style.setProperty("--parallax-y",((position.y-box.top)/box.height-.5)*9+"px");});},{passive:true});
+    hero.addEventListener("pointermove",event=>{if(reducedMotion.matches || event.pointerType !== "mouse")return;position={x:event.clientX,y:event.clientY};if(frame)return;frame=requestAnimationFrame(()=>{frame=0;const box=hero.getBoundingClientRect();hero.style.setProperty("--parallax-x",((position.x-box.left)/box.width-.5)*12+"px");hero.style.setProperty("--parallax-y",((position.y-box.top)/box.height-.5)*9+"px");});},{passive:true});
     hero.addEventListener("pointerleave",()=>{if(frame){cancelAnimationFrame(frame);frame=0;}hero.style.setProperty("--parallax-x","0px");hero.style.setProperty("--parallax-y","0px");});
   }
   const productVideo=$("#product-video");
@@ -492,9 +493,10 @@
       // Do not forward return targets, checkout data or invitations to the
       // standalone identity page. The broker must sign their original flow.
       const codeUrl="https://account.cws-planning.com/account/code?lang=en&product=planning";
-      const directCode=result.signInCodeUrl===codeUrl && safeNext==="/app/" && !location.hash
+      const standalone=safeNext==="/app/" && !location.hash
         && [...new URLSearchParams(location.search).keys()].every(key=>key==="lang")
         && url.pathname==="/app/" && !url.hash && [...url.searchParams.keys()].every(key=>key==="lang");
+      const directCode=standalone && result.signInCodeUrl===codeUrl;
       const configured=Array.isArray(result.methods)?result.methods:[];
       const descriptions={onetimepin:_t("Ontvang een eenmalige code in uw mailbox."),google:_t("Gebruik uw Google-account."),"google-apps":_t("Gebruik uw Google Workspace-werkaccount."),azureAD:_t("Gebruik uw Microsoft-werkaccount."),oidc:_t("Gebruik uw bedrijfsaccount."),saml:_t("Gebruik uw bedrijfsaccount."),passkeys:_t("Gebruik uw opgeslagen passkey, bijvoorbeeld met vingerafdruk of pincode.")};
       const seen=new Set();
@@ -519,6 +521,7 @@
         const symbol=document.createElement("span");symbol.className="login-method-icon";symbol.setAttribute("aria-hidden","true");
         if(method.type==="azureAD")symbol.innerHTML=L.html('<svg viewBox="0 0 24 24"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M13 1h10v10H13z"/><path fill="#00a4ef" d="M1 13h10v10H1z"/><path fill="#ffb900" d="M13 13h10v10H13z"/></svg>');
         else if(method.type==="google"||method.type==="google-apps")CWSUI.setText(symbol, () => "G");
+        else if(method.type==="onetimepin")symbol.innerHTML=L.html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M7 12h.2M12 12h.2M17 12h.2" stroke-width="3"/></svg>');
         else if(method.type==="passkeys")symbol.innerHTML=L.html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 9-9m-4 4 3 3m-6 0 3 3"/></svg>');
         else symbol.innerHTML=L.html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="m3 8 9 6 9-6"/></svg>');
         if(method.type==="onetimepin" && directCode){
@@ -532,8 +535,24 @@
         copy.append(label,description);link.append(symbol,copy);methods.append(link);
       });
       primary.hidden=methods.children.length>0;
-      if(seen.has("cws-password"))text("[data-login-copy]",()=>_t("Kies CWS-wachtwoord op de beveiligde inlogpagina. Voor een nieuw account bevestigt u eerst uw e-mailadres en kiest u een wachtwoord. U kunt daar ook uw wachtwoord herstellen."),panel);
+      if(!standalone && seen.has("cws-password"))text("[data-login-copy]",()=>_t("Kies CWS-wachtwoord op de beveiligde inlogpagina. Voor een nieuw account bevestigt u eerst uw e-mailadres en kiest u een wachtwoord. U kunt daar ook uw wachtwoord herstellen."),panel);
       else if(methods.children.length)text("[data-login-copy]",() => _t("Kies uw methode op de beveiligde inlogpagina. Gebruik het e-mailadres waarmee u toegang heeft tot CWS."),panel);
+      if(standalone && seen.has("cws-password")){
+        const account=document.createElement("div");
+        account.className="login-account";
+        for(const [path,label] of [["forgot",_t("Wachtwoord vergeten?")],["register",_t("CWS-account aanmaken")]]){
+          const link=document.createElement("a");
+          const target=new URL("https://account.cws-planning.com/account/"+path);
+          target.searchParams.set("lang",L.get());
+          target.searchParams.set("product","planning");
+          link.href=target.href;
+          link.referrerPolicy="no-referrer";
+          link.dataset.loginAccount=path;
+          CWSUI.setText(link,()=>label);
+          account.append(link);
+        }
+        methods.after(account);
+      }
       const emailHelp=$("[data-login-email-help]",panel);
       if(emailHelp)emailHelp.hidden=!methods.querySelector('[data-login-method="onetimepin"]');
     }catch(_){text("[data-login-copy]",() => _t("Open de beveiligde inlogpagina en kies daar de beschikbare methode. Uw bedrijfstoegang wordt na het aanmelden gecontroleerd."),panel);}

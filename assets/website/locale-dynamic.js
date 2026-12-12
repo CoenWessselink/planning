@@ -1,5 +1,13 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Wachtwoord vergeten?": {
+    "en": "Forgot your password?",
+    "de": "Passwort vergessen?"
+  },
+  "CWS-account aanmaken": {
+    "en": "Create a CWS account",
+    "de": "CWS-Konto erstellen"
+  },
   "Inloggen met CWS-wachtwoord": {
     "en": "Sign in with CWS password",
     "de": "Mit CWS-Passwort anmelden"

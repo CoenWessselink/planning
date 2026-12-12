@@ -15,9 +15,32 @@
         .filters{display:flex;gap:.2rem}.filters select{max-width:45%}
         [role=listbox]{flex:1;overflow:auto;margin-top:.25rem}
         [role=option]{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #e5ecf2;padding:.28rem .3rem;background:white;color:inherit;cursor:grab;font:inherit}
-        [role=option][aria-selected=true]{outline:1px solid #176be8;outline-offset:-1px;background:#e8f1ff}
+        [role=option][aria-selected=true]{outline:1px solid #176be8;outline-offset:-1px;background:#f3f8ff}
         small{display:block;color:#526476}summary:focus-visible,button:focus-visible{outline:2px solid #176be8}
-      </style><details open><summary></summary><div class="deck"></div></details>`;
+        strong{display:flex;justify-content:space-between;align-items:baseline;color:#174e83}
+        strong span{font-size:.92em;color:#476785;font-variant-numeric:tabular-nums}
+        input,select{min-height:28px;min-width:0;padding:3px 6px;border:1px solid #bfd2e5;background:#fff;color:inherit;border-radius:4px}
+        input:focus-visible,select:focus-visible,[role=option]:focus-visible{outline:2px solid #176be8;outline-offset:-2px}
+        [role=option]:not([draggable=true]){cursor:pointer}
+        [role=option]:hover,dialog button:hover,dialog button:focus-visible{background:#f2f7ff;color:#154e8a}
+        [role=option] span{float:right;padding:0 .45rem;font-weight:bold;color:#176be8;cursor:pointer}
+        [role=option]{overflow-wrap:anywhere}
+        dialog{position:fixed;inset:auto;margin:0;padding:5px;width:min(17rem,96vw);max-height:85vh;overflow:auto;background:#fff;border:1px solid #b5cbe1;border-radius:7px;box-shadow:0 6px 22px #14365d29;color:#142b44}
+        dialog::backdrop{background:transparent}
+        dialog b,dialog button{display:block;width:100%;text-align:left;padding:.6rem;box-sizing:border-box;overflow-wrap:anywhere}
+        dialog b{border-bottom:1px solid #c9d6e0;color:#174e83}
+        dialog button{font:inherit;background:#fff;border:0;color:inherit;cursor:pointer}
+        @media(max-height:740px){.deck{height:9.6rem}summary{padding:.32rem}}
+        @media(max-width:899px){section{min-width:14rem}.deck{height:11rem}dialog button{min-height:44px}}
+      </style><details open><summary></summary><div class="deck"></div></details><dialog></dialog>`;
+      this.menu=this.shadowRoot.querySelector("dialog");
+      this.menu.onclick=e=>{if(e.target===this.menu)this.menu.close();};
+      this.menu.onkeydown=e=>{
+        if(!["ArrowUp","ArrowDown","Home","End"].includes(e.key))return;
+        e.preventDefault();
+        const choices=[...this.menu.querySelectorAll("button")],current=choices.indexOf(this.shadowRoot.activeElement);
+        choices[e.key==="Home"?0:e.key==="End"?choices.length-1:(current+(e.key==="ArrowDown"?1:-1)+choices.length)%choices.length]?.focus();
+      };
       this.panels=new Map();
       for(const key of keys){
         const section=document.createElement("section");
@@ -28,6 +51,7 @@
         panel.input.oninput=panel.filter.onchange=()=>this.draw(key);
         panel.list.onclick=e=>{
           const row=e.target.closest("[data-id]");if(!row)return;
+          if(e.target.closest("[data-actions]"))return this.showActions(key,row);
           if(e.shiftKey && panel.anchor){
             const ids=Array.from(panel.list.children,n=>n.dataset.id),a=ids.indexOf(panel.anchor),b=ids.indexOf(row.dataset.id);
             if(a>=0)panel.selection=new Set(ids.slice(Math.min(a,b),Math.max(a,b)+1));
@@ -37,9 +61,15 @@
           }else{panel.selection=new Set([row.dataset.id]);panel.anchor=row.dataset.id;}
           for(const node of panel.list.children)node.setAttribute("aria-selected",String(panel.selection.has(node.dataset.id)));
         };
+        panel.list.oncontextmenu=e=>{
+          const row=e.target.closest("[data-id]");
+          if(!row||!this.config.actions)return;
+          e.preventDefault();e.stopPropagation();this.showActions(key,row,e);
+        };
         panel.list.ondblclick=e=>this.open(key,e.target.closest("[data-id]")?.dataset.id);
         panel.list.onkeydown=e=>{
           const row=e.target.closest("[data-id]");if(!row)return;
+          if((e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10"))&&this.config.actions){e.preventDefault();this.showActions(key,row);return;}
           if(e.key==="Enter"){e.preventDefault();this.open(key,row.dataset.id);}
           if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();(e.key==="ArrowDown"?row.nextElementSibling:row.previousElementSibling)?.focus();}
         };
@@ -51,15 +81,34 @@
       }
       this.shadowRoot.addEventListener("keydown",event=>event.stopPropagation());
     }
+    showActions(key,row,event){
+      const actions=this.config.actions?.(key,row.dataset.id);
+      if(!actions?.length)return;
+      const menu=this.menu,heading=document.createElement("b"),box=row.getBoundingClientRect();
+      row.focus({preventScroll:true});
+      heading.textContent=this.panels.get(key).items.find(item=>item.id===row.dataset.id)?.label||"";
+      menu.setAttribute("aria-label",heading.textContent);
+      menu.replaceChildren(heading,...actions.map(action=>{
+        const button=document.createElement("button");
+        button.type="button";button.textContent=action.label;
+        button.onclick=()=>{menu.close();action.run();};
+        return button;
+      }));
+      menu.showModal();
+      menu.style.left=Math.max(2,Math.min(event?.clientX||box.left,innerWidth-menu.offsetWidth-5))+"px";
+      menu.style.top=Math.max(2,Math.min(event?.clientY||box.bottom,innerHeight-menu.offsetHeight-5))+"px";
+    }
     open(key,id){if(id)this.config.open(key,id);}
     configure(groups,config){
+      if(this.menu.open)this.menu.close();
       this.config=config;
       this.shadowRoot.querySelector("summary").textContent=config.heading;
       for(const key of keys){
         const p=this.panels.get(key),group=groups[key],label=group.label;
         p.items=group.items;
         const ids=new Set(p.items.map(i=>i.id));p.selection=new Set([...p.selection].filter(id=>ids.has(id)));
-        p.section.querySelector("strong").textContent=label;
+        const count=document.createElement("span");
+        p.section.querySelector("strong").replaceChildren(label,count);
         p.input.placeholder=config.search;p.input.setAttribute("aria-label",label+" · "+config.search);
         p.list.setAttribute("aria-label",label);
         const prev=p.filter.value;
@@ -72,10 +121,15 @@
     draw(key){
       const p=this.panels.get(key),needle=p.input.value.trim().toLocaleLowerCase();
       const items=p.items.filter(x=>(!p.filter.value||x.filter===p.filter.value)&&(!needle||(x.label+" "+x.detail).toLocaleLowerCase().includes(needle)));
+      p.section.querySelector("strong span").textContent=items.length+" / "+p.items.length;
       const scroll=p.list.scrollTop;
       p.list.replaceChildren(...items.map(item=>{
         const row=document.createElement("button");row.type="button";row.dataset.id=item.id;
         row.setAttribute("role","option");row.setAttribute("aria-selected",String(p.selection.has(item.id)));
+        if(this.config.actions){
+          const trigger=document.createElement("span");trigger.textContent="⋯";trigger.dataset.actions="";trigger.setAttribute("aria-hidden","true");trigger.title=this.config.actionLabel;
+          row.setAttribute("aria-haspopup","dialog");row.setAttribute("aria-keyshortcuts","Shift+F10");row.append(trigger);
+        }
         row.draggable=this.config.writable;row.append(document.createTextNode(item.label));
         if(item.detail){const small=document.createElement("small");small.textContent=item.detail;row.append(small);}
         return row;

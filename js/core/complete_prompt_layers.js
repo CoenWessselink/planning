@@ -410,7 +410,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const body = intro + CWSL.html`<article class="cp-card"><div class="cp-card-heading"><h2>Vandaag · ${esc(fmtDate(today))}</h2>${btn(CWSL.t("Gezien"),"data-seen-work")}</div>${myWorkTable(dayItems)}</article><article class="cp-card"><h2>Weekoverzicht</h2>${myWorkTable(weekItems)}</article><details class="cp-card"><summary>Volgende week · ${nextItems.length} taken</summary>${myWorkTable(nextItems)}</details><details class="cp-card"><summary>Alle eigen werkzaamheden (${own.length})</summary>${myWorkTable(own)}</details>`;
     shell(CWSL.t("Mijn werk"), CWSL.t("Uw dag- en weekplanning"), body, { actions:btn(CWSL.t("Print dag"), "data-print-own='day'") + btn(CWSL.t("Print week"), "data-print-own='week'") });
     bindCommon();
-    $$("[data-work-ticket]").forEach(b=>b.onclick=()=>window.CWSPersonalWork.open(b.dataset.workTicket));
+    $$("[data-work-ticket]").forEach(b=>b.onclick=event=>{event.stopPropagation();window.CWSPersonalWork.open(b.dataset.workTicket);});
     $$("[data-print-own]").forEach(button => button.onclick = () => {
       printAssignments({own:true,period:button.dataset.printOwn,anchor:today});
     });

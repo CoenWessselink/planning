@@ -1,0 +1,134 @@
+/* A real demo capture at the top. The interactive examples remain below the film. */
+.home-page .hero {
+  padding: clamp(42px,5vw,76px) 0 42px;
+  min-height: 0;
+  display: block;
+  background: #fff;
+  color: var(--ink);
+  overflow: visible;
+}
+.home-page .hero::after { content: none; }
+.home-page .hero > .hero-layout {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+  gap: clamp(28px,3vw,54px);
+  width: min(calc(100% - 72px),var(--content));
+  max-width: none;
+  margin-inline: auto;
+}
+.home-page .hero-copy { max-width: none; padding: 0; }
+.home-page .hero .eyebrow {
+  color: var(--blue-dark);
+  font-size: .72rem;
+  letter-spacing: .085em;
+  margin-bottom: 20px;
+}
+.home-page .hero h1 {
+  font-size: clamp(2.1rem,3.8vw,3.4rem);
+  line-height: 1.12;
+  color: var(--navy);
+  letter-spacing: -.042em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.home-page .hero h1 span { color: var(--blue); }
+.home-page .hero .lead { color: #435c75; margin-top: 21px; line-height: 1.62; }
+.home-page .hero .actions { display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px; max-width: none; margin-top: 26px; }
+.home-page .hero .button { padding: 12px 15px; font-size: .875rem; min-height: 46px; }
+.home-page .hero .button.ghost, .home-page .hero .video-primary { color: var(--navy); border: 1px solid #b5c5d8; background: #fff; }
+.home-page .hero .button.ghost:hover, .home-page .hero .video-primary:hover { border-color: var(--blue); background: #f0f6ff; }
+.home-page .hero .button.video-primary {
+  order: 3;
+  color: var(--blue-dark);
+  padding-inline: 0;
+  border-color: transparent;
+  background: none;
+}
+.home-page .hero .video-primary:hover, .home-page .hero-note a:hover { text-decoration: underline; }
+.home-page .hero-note { margin-top: 14px; color: #47627b; font-size: .85rem; max-width: none; }
+.home-page .hero-board {
+  width: 100%;
+  max-width: none;
+  position: relative;
+  inset: auto;
+  margin: 0;
+  min-width: 0;
+  transform: none;
+  animation: none;
+  opacity: 1;
+  will-change: auto;
+  box-shadow: none;
+}
+.screen-link {
+  display: block;
+  color: var(--navy);
+  border: 1px solid #d5e0ed;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 16px 42px #12375b12;
+  cursor: zoom-in;
+}
+.screen-link:hover { border-color: var(--blue); }
+.screen-link img { display: block; width: 100%; height: auto; }
+.screen-label { color: #456078; font-size: .8rem; display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 14px 18px; }
+.screen-label strong { display: inline-flex; gap: 6px; align-items: center; color: var(--blue-dark); }
+.screen-label svg { width: 16px; height: 16px; vertical-align: middle; }
+.screen-dialog { max-width: none; width: min(96vw, 1700px); max-height: 96dvh; border: 0; padding: 0; border-radius: 12px; color: var(--navy); background: #fff; }
+.screen-dialog::backdrop { background: rgb(16 35 56 / 65%); }
+.screen-dialog form { display: flex; justify-content: end; padding: 10px; }
+.screen-scroll { overflow: auto; max-height: calc(96dvh - 74px); }
+.screen-scroll img { display: block; width: 100%; max-width: none; min-width: 1130px; height: auto; }
+body:has(.screen-dialog[open]) { overflow: hidden; }
+.home-page .hero-strip { position: relative; margin: clamp(36px,4vw,60px) auto 0; border: 0; background: #fff; }
+.home-page .hero-strip .container { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; padding: 0; }
+.home-page .hero-strip a {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 21px 24px;
+  height: 100%;
+  border: 1px solid #dae4ed;
+  border-radius: 10px;
+}
+.home-page .hero-strip a:hover { border-color: var(--blue); background: #f6faff; }
+.home-page .hero-strip strong { color: var(--navy); font-size: 1rem; overflow-wrap: anywhere; }
+.home-page .hero-strip span { display: block; margin-top: 4px; color: #456078; font-size: .86rem; line-height: 1.5; }
+.home-page .hero-strip svg { width: 28px; height: 28px; flex-shrink: 0; color: var(--blue); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.field-photo { flex: 0 0 66px; overflow: hidden; border-radius: 7px; }
+.home-page .field-photo .hero-art { position: static; width: calc(100% + 12px); height: 70px; margin: -6px; object-fit: cover; filter: none; opacity: 1; mask-image: none; }
+.home-page .feature-card h3,
+.home-page .branch-home-photos strong,
+.home-page .branch-home-photos small { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+@media (min-width: 761px) and (max-width: 1030px) {
+  .home-page .feature-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .home-page .branch-home-photos { gap: 14px; }
+  .home-page .branch-home-photos > a > span { inset-inline: 16px; }
+  .home-page .branch-home-photos strong { font-size: 1.05rem; }
+}
+@media (max-width: 1160px) {
+  .home-page .hero-strip a { gap: 12px; padding: 18px; }
+}
+@media (max-width: 940px) {
+  .home-page .hero > .hero-layout { grid-template-columns: minmax(0,1fr); max-width: 710px; width: calc(100% - 40px); }
+  .home-page .hero h1 { font-size: clamp(2.15rem,6.8vw,3.3rem); }
+  .home-page .hero .lead { max-width: 60ch; }
+  .home-page .hero-strip .container { grid-template-columns: 1fr; max-width: 710px; width: calc(100% - 40px); gap: 10px; }
+  .home-page .hero-strip a { padding: 15px 20px; }
+  .home-page .hero-strip svg { width: 50px; padding-inline: 10px; }
+  .field-photo { flex-basis: 50px; }
+  .home-page .field-photo .hero-art { height: 58px; }
+}
+@media (max-width: 540px) {
+  .home-page .hero { padding: 36px 0 28px; }
+  .home-page .hero .eyebrow { font-size: .65rem; letter-spacing: .05em; }
+  .home-page .hero .actions { flex-direction: column; gap: 8px; }
+  .home-page .hero .button { width: 100%; }
+  .home-page .hero .video-primary { min-height: 44px; padding-block: 8px; }
+  .home-page .hero-note { margin-top: 10px; text-align: center; }
+  .home-page .hero-strip { margin-top: 26px; }
+}
+@media print {
+  .home-page .hero-board, .home-page .hero-strip, .home-page .hero .actions { display: none; }
+}

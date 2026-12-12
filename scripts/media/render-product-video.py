@@ -102,7 +102,7 @@ def cover(image, size):
 
 def outro(t, manifest):
     # Genuine, previously sourced photography only, with an editorial call to action.
-    photo = Image.open(ROOT / 'assets/website/photos/planning-team.webp').convert('RGB')
+    photo = Image.open(ROOT / 'assets/website/photos/planning-drawings.webp').convert('RGB')
     photo = cover(photo, (WIDTH, HEIGHT))
     base = photo.convert('RGBA')
     shade = Image.new('RGBA', (WIDTH, HEIGHT), (5, 17, 29, 0))

@@ -1,1 +1,73 @@
-.personal-work{width:min(42rem,96vw);max-height:92dvh;overflow:auto;border:1px solid #8197ae;border-radius:10px;padding:1.2rem;color:#20364d;background:#fff}.personal-work::backdrop{background:#122c4980}.personal-work h2{display:inline;margin-right:1em}.personal-work li{overflow-wrap:anywhere;margin-block:.3rem}.personal-work form,.personal-work form label{display:grid;gap:.45rem}.personal-work form{gap:.8rem;margin-top:1rem}.personal-work button,.personal-work input,.personal-work select,.personal-work textarea{min-height:40px;font:inherit}.personal-work [hidden]{display:none}.personal-work summary,.personal-work button{cursor:pointer}.personal-work [role=status]{color:#284d76}
+/* The work order and schedule use the existing authorised assignment projection. */
+body.r02-workflow[data-cp-module=mijnwerk]{background:white!important}
+body[data-cp-module=mijnwerk] .cp-content{overflow-wrap:anywhere}
+body[data-cp-module=mijnwerk] .cp-btn[data-work-ticket]{
+  background:#176be8;color:white;border-color:#176be8;min-height:36px;margin:4px;
+}
+.personal-work{
+  box-sizing:border-box;width:min(42rem,96vw);max-height:94dvh;overflow:auto;overscroll-behavior:contain;
+  border:1px solid #d6e4ef;border-radius:8px;padding:0;color:#142b44;background:white;
+  font:14px/1.5 "Open Sans",Arial,sans-serif;overflow-wrap:anywhere;color-scheme:light;
+}
+.personal-work::backdrop{background:#10233870}
+.personal-work *{box-sizing:border-box;min-width:0}
+.personal-work .pw-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;
+  border-bottom:1px solid #d6e4ef;position:sticky;top:0;background:white;z-index:1
+}
+.personal-work h2,.personal-work h3,.personal-work p{margin:0}
+.personal-work h2{font-size:19px}
+.personal-work h3,.personal-work summary{font-size:15px;font-weight:700}
+.personal-work section{padding:16px 18px;display:grid;gap:14px}
+.personal-work .pw-place{border-left:4px solid #176be8;padding:4px 12px}
+.personal-work .pw-place strong{display:block;font-size:16px}
+.personal-work .pw-summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-weight:600;color:#145785}
+.personal-work details{border:1px solid #d6e4ef;border-radius:6px;padding:0 12px}
+.personal-work summary{line-height:1.45;padding:12px 0;cursor:pointer}
+.personal-work details[open]{padding-bottom:10px}
+.personal-work ul{list-style:none;padding:0;margin:0}
+.personal-work li{padding:7px 0;border-top:1px solid #d6e4ef}
+.personal-work form,.personal-work form label{display:grid;gap:6px}
+.personal-work form{gap:12px;border-top:1px solid #d6e4ef;padding-top:12px}
+.personal-work :is(button,input,select,textarea){
+  max-width:100%;min-height:44px;font:inherit;border:1px solid #b6cadd;padding:9px 12px;
+  border-radius:5px;color:inherit;background:white
+}
+.personal-work :is(input,select,textarea){width:100%;font-size:16px}
+.personal-work textarea{min-height:90px;resize:vertical}
+.personal-work [hidden]{display:none}
+.personal-work button{cursor:pointer;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.personal-work button:disabled{opacity:.6;cursor:default}
+.personal-work form button{background:#176be8;color:white;border-color:#176be8}
+.personal-work [role=status]:not(:empty){border-left:4px solid #176be8;margin:14px 18px 0;padding-left:10px}
+.personal-work :focus-visible{outline:2px solid #176be8;outline-offset:2px}
+@media screen and (max-width:760px){
+  body[data-cp-module=mijnwerk] .cp-head>.cp-row{width:100%;flex-wrap:wrap}
+  body[data-cp-module=mijnwerk] .cp-card-heading{flex-wrap:wrap}
+  body[data-cp-module=mijnwerk] .cp-btn{min-height:44px}
+  body[data-cp-module=mijnwerk] :is(.cp-scroll,.cp-table,.cp-table tbody,.cp-table tr){
+    width:100%;display:block;min-width:0;max-height:none;overflow:visible;border:none;
+  }
+  body[data-cp-module=mijnwerk] .cp-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  body[data-cp-module=mijnwerk] .cp-table tr[data-assignment-id]{
+    display:grid;gap:5px;border-top:1px solid #d6e4ef;padding:12px 0;
+  }
+  body[data-cp-module=mijnwerk] .cp-table tr td{
+    display:block;overflow-wrap:anywhere;white-space:normal;padding:0;min-height:0;
+    height:auto;border:0;font-size:14px;line-height:1.5;
+  }
+  body[data-cp-module=mijnwerk] .cp-table td:empty{display:none}
+  body[data-cp-module=mijnwerk] .cp-table td[data-work-field]::before{
+    content:attr(data-work-field);display:block;color:#506983;font-size:12px
+  }
+  body[data-cp-module=mijnwerk] .cp-table td:nth-child(3){font-weight:700}
+  body[data-cp-module=mijnwerk] .cp-table .cp-btn[data-work-ticket]{display:block;margin:8px 0;width:100%;height:auto;min-height:44px;font-size:15px}
+  .personal-work .pw-heading,.personal-work section{padding:12px}
+  .personal-work h2{font-size:17px}
+}
+.personal-work .pw-heading button{flex:none}
+@media screen and (max-width:480px){
+  .personal-work section{gap:10px}
+  .personal-work summary{padding:10px 0}
+  .personal-work form{gap:8px}
+}
