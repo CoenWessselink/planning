@@ -426,6 +426,36 @@ test('revision numbers, original recipients and snapshots survive concurrent wri
   assert.equal(db.sqlite.prepare("SELECT count(*) n FROM audit_log WHERE action='revision_saved'").get().n,2);
 });
 
+test('company board links accept canonical day assignment IDs and keep strict board keys and tenant isolation',async t=>{
+  const db=await fixture(t),boards=await import('../../../functions/api/planboards.js');
+  const {dayPlanningB0}=await import('../helpers/dayplanning-fixture.mjs');
+  const {assertDayPlanningShape}=await import('../../../functions/api/_validation.js');
+  const state=dayPlanningB0(),other=dayPlanningB0();
+  const ids=['dp_gantt_2026-12-07_Werkplaats Oost_P1_T1','dp_gantt_2026-12-07_Dépot_P1_T1','x'.repeat(500)];
+  ids.forEach((id,index)=>{
+    state.planningAssignments[index].id=id;
+    assertDayPlanningShape(state.planningAssignments[index]);
+  });
+  const foreign='dp_gantt_2026-12-07_Bedrijf B_P1_T1';
+  other.planningAssignments[0].id=foreign;
+  await writeStateCAS(scopedDatabase(db,A),{state,baseVersion:1,email:OWNER_A});
+  await writeStateCAS(scopedDatabase(db,B),{state:other,baseVersion:1,email:OWNER_B});
+  const create=(links,boardId='assembly')=>boards.onRequestPost(ctx(db,'/api/planboards',{method:'POST',
+    body:{action:'create',boardId,version:0,requestId:crypto.randomUUID(),name:'Dagplanning',
+      document:{view:'list',columns:[{id:'slot',name:'Ploeg'}],
+        rows:links.map((assignmentId,i)=>({id:'r'+i,cells:{slot:'Montage'},assignmentId}))}}}));
+  for(const id of ['','constructor','prototype','__proto__','x'.repeat(501),123]){
+    assert.equal((await create([id])).status,400);
+  }
+  assert.equal((await create(ids,'Bord met spaties')).status,400);
+  assert.equal((await create([foreign])).status,409);
+  const saved=await create(ids);
+  assert.equal(saved.status,200,JSON.stringify(await saved.clone().json()));
+  const loaded=await jsonBody(await boards.onRequestGet(ctx(db,'/api/planboards?id=assembly')));
+  assert.deepEqual(loaded.board.document.rows.map(row=>row.assignmentId),ids);
+  assert.equal(loaded.board.version,1);
+});
+
 test('planboard versions, undo, redo, locks and free text preserve canonical planning',async t=>{
   const db=await fixture(t),boards=await import('../../../functions/api/planboards.js');
   const doc={view:'vertical-week',columns:[{id:'slot',name:''}],rows:[{id:'row',cells:{slot:'Bus 7, acht uur'}}]};

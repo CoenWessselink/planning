@@ -10,7 +10,11 @@ const stale = () => httpError('De planning is gewijzigd. Maak een nieuw scenario
 
 function moveCommand(body) {
   const { assignmentIds, days = 0, minutes = 0 } = body;
-  if (!Array.isArray(assignmentIds) || !assignmentIds.length || assignmentIds.length > 100 ||
+  if (Array.isArray(assignmentIds) && assignmentIds.length > 100) {
+    throw httpError('Selecteer maximaal 100 werkpakketten voor één simulatie.', 400,
+      'MOVE_SELECTION_LIMIT', { maximum: 100, selected: assignmentIds.length });
+  }
+  if (!Array.isArray(assignmentIds) || !assignmentIds.length ||
       assignmentIds.some(id => typeof id !== 'string' || !id.trim() || id.length > 500) ||
       new Set(assignmentIds).size !== assignmentIds.length ||
       !Number.isSafeInteger(days) || !Number.isSafeInteger(minutes) || (!days && !minutes)) {

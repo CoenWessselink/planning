@@ -29,6 +29,20 @@ async function setup(t, configure = () => {}) {
 const preview = { action: 'preview', baseVersion: 2, assignmentIds: ['N01', 'N02'], days: 1 };
 const confirm = id => ({ action: 'confirm', id, confirmed: true });
 
+test('a selection over 100 is rejected as a whole with a specific limit before simulation', async t => {
+  const { call, read } = await setup(t);
+  const assignmentIds = Array.from({ length: 101 }, (_, i) => 'assignment-' + i);
+  const before = await read();
+  const result = await call({ ...preview, assignmentIds });
+  assert.equal(result.status, 400);
+  assert.equal(result.code, 'MOVE_SELECTION_LIMIT');
+  assert.deepEqual(result.details, { maximum: 100, selected: 101 });
+  assert.match(result.error, /100/);
+  const boundary = await call({ ...preview, assignmentIds: assignmentIds.slice(0, 100) });
+  assert.equal(boundary.code, 'ASSIGNMENT_NOT_FOUND');
+  assert.deepEqual(await read(), before);
+});
+
 test('preview group shows times without reserving hours; simultaneous confirmations write once', async t => {
   const { db, call, read } = await setup(t);
   const old = await read();

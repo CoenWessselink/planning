@@ -145,7 +145,7 @@ export const isDayPlanningRecord = row => dayFields.some(field => Object.hasOwn(
 const dayInvalid = message => { throw httpError(message, 400, 'DAY_PLANNING_INVALID'); };
 const dayText = (value, maximum = 10000) => typeof value === 'string' && value.length <= maximum;
 const dayNumber = (value, maximum = 1e9) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= maximum;
-const daySafeId = value => dayText(value, 500) && value.length > 0 && !['__proto__', 'prototype', 'constructor'].includes(value);
+export const daySafeId = value => dayText(value, 500) && value.length > 0 && !['__proto__', 'prototype', 'constructor'].includes(value);
 export function assertDayPlanningShape(row) {
   if (!isDayPlanningRecord(row)) return;
   if (!dayObject(row) || !daySafeId(row.id)) dayInvalid('Werkpakket heeft een ongeldige identiteit.');
