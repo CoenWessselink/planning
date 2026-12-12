@@ -18,6 +18,10 @@ END;
 CREATE TRIGGER cws_access_hold BEFORE UPDATE OF active ON cws_memberships
 WHEN NEW.platform_suspended=1 AND NEW.active=1
 BEGIN SELECT RAISE(ABORT,'CWS_PLATFORM_SUSPENDED'); END;
+CREATE TRIGGER cws_access_hold_role BEFORE UPDATE OF role,access_scope,department_ids_json ON cws_memberships
+WHEN OLD.platform_suspended=1 AND (NEW.role<>OLD.role OR NEW.access_scope<>OLD.access_scope
+  OR NEW.department_ids_json<>OLD.department_ids_json)
+BEGIN SELECT RAISE(ABORT,'CWS_PLATFORM_SUSPENDED'); END;
 CREATE TRIGGER cws_access_hold_delete BEFORE DELETE ON cws_memberships
 WHEN OLD.platform_suspended=1
 BEGIN SELECT RAISE(ABORT,'CWS_PLATFORM_SUSPENDED'); END;

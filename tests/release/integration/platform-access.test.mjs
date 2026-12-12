@@ -74,6 +74,7 @@ test('revocation survives invitations and repeated sign-in, restoration retains 
   assert.equal((await tenant('p1')).status,403);
   assert.equal((await tenant('p2')).status,200);
   assert.throws(()=>db.sqlite.exec("UPDATE cws_memberships SET active=1 WHERE company_id='p1' AND email='member@example.test'"),/CWS_PLATFORM_SUSPENDED/);
+  assert.throws(()=>db.sqlite.exec("UPDATE cws_memberships SET role='admin' WHERE company_id='p1' AND email='member@example.test'"),/CWS_PLATFORM_SUSPENDED/);
   assert.equal((await post({...operation,reason:'gewijzigd'})).status,409);
   const restored=await access(edit(a));
   assert.equal(restored.active,true);
