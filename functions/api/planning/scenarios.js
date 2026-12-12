@@ -1,3 +1,4 @@
+import { authorityStatements, verifyReleaseChanges } from '../_release_evidence.js';
 import { requireCompanyContext } from '../_tenancy.js';
 import { requireModule } from '../_module_scope.js';
 import { assertSameOrigin, canWriteState, errorResponse, httpError, json, optionsResponse, prepareAudit } from '../_shared.js';
@@ -27,7 +28,8 @@ function slot(row) {
   return { id: row.id, date: row.date, startTime: row.startTime, endTime: row.endTime };
 }
 
-async function simulate(db, baseVersion, command) {
+async function simulate(ctx, baseVersion, command) {
+  const { db } = ctx;
   const current = await readActiveState(db, { recover: false });
   if (current.version !== baseVersion) throw stale();
   const before = current.state;
@@ -50,33 +52,18 @@ async function simulate(db, baseVersion, command) {
   }
   assertDayPlanningChanges(before, next);
   const materialAuthority = await materialStateAuthority(db, before, next);
+  const evidence = await verifyReleaseChanges(ctx.env, ctx, before, next, { guard: false });
   return {
-    next, materialAuthority, warnings: proposal.warnings,
+    next, materialAuthority, evidence, warnings: proposal.warnings,
     changes: selected.map((row, i) => ({ before: slot(row), after: slot(proposal.items[i]) }))
   };
-}
-
-function authorityStatements(ctx) {
-  // A grant, company plan or subscription may change while a large state is validated.
-  const key = crypto.randomUUID();
-  return [
-    ctx.db.prepare(`INSERT INTO cws_project_authority_checks(id,allowed)
-      SELECT ?, EXISTS(SELECT 1 FROM cws_memberships m JOIN cws_companies c ON c.id=m.company_id
-        WHERE m.company_id=? AND m.email=? COLLATE NOCASE AND m.active=1 AND m.access_scope='company'
-        AND m.role IN ('admin','planner') AND c.status='active' AND c.module_ids_json=?
-        AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
-        AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR
-          (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now'))))`)
-      .bind(key, ctx.tenantId, ctx.identity.email, ctx.company.module_ids_json),
-    ctx.db.prepare('DELETE FROM cws_project_authority_checks WHERE id=?').bind(key)
-  ];
 }
 
 async function preview(ctx, input) {
   const baseVersion = input.baseVersion;
   if (!Number.isSafeInteger(baseVersion) || baseVersion < 0) throw httpError('De basisversie ontbreekt of is ongeldig.', 428, 'BASE_VERSION_REQUIRED');
   const command = moveCommand(input);
-  const { changes, warnings } = await simulate(ctx.db, baseVersion, command);
+  const { changes, warnings } = await simulate(ctx, baseVersion, command);
   const args = [ctx.tenantId, ctx.identity.email, baseVersion, JSON.stringify(command)];
   const scenario = await ctx.db.prepare(`INSERT INTO cws_planning_move_scenarios(id,company_id,owner_email,base_version,change_json)
     VALUES(?,?,?,?,?) ON CONFLICT(company_id,owner_email,base_version,change_json)
@@ -99,11 +86,11 @@ async function confirm(ctx, input) {
   if (scenario.confirmed_version != null) return receipt(scenario.confirmed_version);
   try {
     const command = JSON.parse(scenario.change_json);
-    const { next, materialAuthority } = await simulate(ctx.db, scenario.base_version, command);
+    const { next, materialAuthority, evidence } = await simulate(ctx, scenario.base_version, command);
     const result = await writeStateCAS(ctx.db, {
       state: next, baseVersion: scenario.base_version, email: ctx.identity.email,
       atomicStatements: ({ version }) => [
-        ...authorityStatements(ctx), ...materialAuthority(),
+        ...authorityStatements(ctx), ...materialAuthority(), ...evidence(version),
         ctx.db.prepare('UPDATE cws_planning_move_scenarios SET confirmed_version=? WHERE id=?').bind(version, scenario.id),
         prepareAudit(ctx.db, ctx.identity.email, 'planning_scenario_confirmed', { baseVersion: scenario.base_version, version, assignmentCount: command.assignmentIds.length, days: command.days, minutes: command.minutes }, 'scenario', scenario.id)
       ]
@@ -123,6 +110,7 @@ export async function onRequestPost(context) {
   try {
     assertSameOrigin(context.request, context.env);
     const ctx = await requireCompanyContext(context, { requireExpectedCompany: true });
+    ctx.env = context.env;
     if (!canWriteState(ctx.user)) throw httpError('Scenarioplanning vereist een planner of beheerder.', 403, 'WRITE_FORBIDDEN');
     requireModule(ctx.user, 'afdelingsplanning', 'planbord', 'capaciteit', 'werkvoorraad');
     const input = await readJsonBody(context.request, 64_000);
