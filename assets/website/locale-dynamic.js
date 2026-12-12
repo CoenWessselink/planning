@@ -492,13 +492,13 @@ window.CWSLocale?.register({
     "en": "Document package",
     "de": "Dokumentenpaket"
   },
-  "KvK-nummer *": {
-    "en": "Dutch Chamber of Commerce number *",
-    "de": "Niederländische Handelsregisternummer *"
+  "KvK-nummer (optioneel)": {
+    "en": "Dutch Chamber of Commerce number (optional)",
+    "de": "Niederländische Handelsregisternummer (optional)"
   },
-  "Alleen zakelijke afnemers. Vul uw KvK-nummer van acht cijfers in. Voor een organisatie zonder KvK-nummer kunt u contact opnemen.": {
-    "en": "Business customers only. Enter your eight-digit Dutch Chamber of Commerce number. Contact us if your organisation has no such number.",
-    "de": "Nur Geschäftskunden. Geben Sie Ihre achtstellige niederländische Handelsregisternummer ein. Kontaktieren Sie uns, wenn Ihre Organisation keine solche Nummer hat."
+  "Alleen voor bedrijven. Een KvK-nummer bestaat uit acht cijfers.": {
+    "en": "Business customers only. A Dutch Chamber of Commerce number has eight digits.",
+    "de": "Nur für Geschäftskunden. Eine niederländische Handelsregisternummer hat acht Ziffern."
   },
   "Aangemeld als": {
     "en": "Signed in as",
