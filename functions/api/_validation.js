@@ -168,10 +168,23 @@ export function assertDayPlanningShape(row) {
     const seen = new Set();
     for (const requirement of row.requirements) {
       if (!dayObject(requirement) || !daySafeId(requirement.id) || seen.has(requirement.id) || !dayText(requirement.label, 1000) || !dayText(requirement.type, 100) || !['pending', 'ready', 'blocked'].includes(requirement.status)) dayInvalid('Een benodigdheid heeft ongeldige gegevens.');
+      if (requirement.critical !== undefined && typeof requirement.critical !== 'boolean') dayInvalid('Ongeldige vrijgavevoorwaarde.');
       if (requirement.quantity !== undefined && requirement.quantity !== null && !dayNumber(requirement.quantity)) dayInvalid('Hoeveelheid van een benodigdheid is ongeldig.');
       for (const key of ['unit', 'expectedAt', 'notes', 'url', 'reference']) if (requirement[key] !== undefined && !dayText(requirement[key], key === 'notes' ? 10000 : 1000)) dayInvalid('Benodigdheid bevat ongeldige tekst.');
+      if (requirement.type === 'weld-inspection' && requirement.url && requirement.url !== globalThis.CWS_DayPlanningModel.weldInspectionUrl(requirement.url)) dayInvalid('Vul de link naar de lasinspectie in WeldInspectPro in.');
       if (requirement.url && !/^https?:\/\//i.test(requirement.url)) dayInvalid('Gebruik een https- of http-link voor een document.');
-      if (Object.keys(requirement).some(key => !['id', 'type', 'label', 'status', 'quantity', 'unit', 'expectedAt', 'notes', 'url', 'reference'].includes(key))) dayInvalid('Benodigdheid bevat niet-ondersteunde velden.');
+      if (requirement.materialReservation !== undefined) {
+        const link = requirement.materialReservation;
+        if (!['material', 'machine', 'tool'].includes(requirement.type) || !dayObject(link) ||
+            !daySafeId(link.id) || !daySafeId(link.linkId) || !daySafeId(link.planningResourceId) ||
+            !Number.isSafeInteger(link.version) || link.version < 1 ||
+            Object.keys(link).some(key => !['id', 'linkId', 'planningResourceId', 'version'].includes(key)))
+          dayInvalid('Ongeldige verwijzing naar de reservering in CWS Materiaal.');
+      }
+      if (requirement.weldRevision !== undefined && (requirement.type !== 'weld-inspection' ||
+          !requirement.url || !dayText(requirement.weldRevision, 64) || !/^[0-9a-f]{64}$/.test(requirement.weldRevision)))
+        dayInvalid('Ongeldige revisie van de lasinspectie.');
+      if (Object.keys(requirement).some(key => !['id', 'type', 'label', 'status', 'quantity', 'unit', 'expectedAt', 'notes', 'url', 'reference', 'critical', 'materialReservation', 'weldRevision'].includes(key))) dayInvalid('Benodigdheid bevat niet-ondersteunde velden.');
       seen.add(requirement.id);
     }
   }

@@ -1,4 +1,5 @@
 import { authorizeModuleState } from "./_module_scope.js";
+import { verifyReleaseChanges } from "./_release_evidence.js";
 import { materialStateAuthority } from "./_material_authority.js";
 import { requireCompanyContext } from "./_tenancy.js";
 import { stateDifferences } from './_state_diff.js';
@@ -84,9 +85,10 @@ function destructiveIntentAllowed(request, user, baseVersion, assessment) {
 }
 
 async function authenticate(context, { write = false } = {}) {
-  const { db, identity, user, tenantId } = await requireCompanyContext(context, { requireExpectedCompany: !["GET", "HEAD", "OPTIONS"].includes(context.request.method) });
+  const scope = await requireCompanyContext(context, { requireExpectedCompany: !["GET", "HEAD", "OPTIONS"].includes(context.request.method) });
+  const { user } = scope;
   if (write && (isProjectScoped(user) ? !canWriteProjectState(user) : !canWriteState(user) && !canWriteProjectState(user) && String(user.role).toLowerCase() !== "afdelingsplanner")) throw httpError("Gebruiker heeft alleen leesrechten.", 403, "STATE_WRITE_FORBIDDEN");
-  return { db, identity, user, tenantId };
+  return scope;
 }
 
 function responseMeta(resolved, user) {
@@ -176,7 +178,8 @@ export async function onRequestGet(context) {
 export async function onRequestPut(context) {
   try {
     assertSameOrigin(context.request, context.env || {});
-    const { db, identity, user } = await authenticate(context, { write: true });
+    const ctx = await authenticate(context, { write: true });
+    const { db, identity, user } = ctx;
     const incoming = await readIncomingState(context);
     const current = await readActiveState(db, { recover: true });
     const activeVersion=Number(current.activeVersion ?? current.version ?? 0);
@@ -195,11 +198,12 @@ export async function onRequestPut(context) {
     const recoverableRemoval=globalThis.CWS_ProjectLifecycleModel.isRecoverableRemoval(current.state || {},incoming.state);
     if(!recoverableRemoval) destructiveIntentAllowed(context.request, user, incoming.baseVersion, assessment);
 
+    const evidence = await verifyReleaseChanges(context.env, ctx, current.state || {}, incoming.state);
     const result = await writeStateCAS(db, {
       state: incoming.state,
       baseVersion: incoming.baseVersion,
       email: identity.email,
-      atomicStatements:()=>[...materialAuthority(),...((isProjectScoped(user)||(user.projectGrants?.length&&!['admin','planner'].includes(user.role)))?projectWriteAuthorizationStatements(db,user):[])]
+      atomicStatements:({version})=>[...evidence(version),...materialAuthority(),...((isProjectScoped(user)||(user.projectGrants?.length&&!['admin','planner'].includes(user.role)))?projectWriteAuthorizationStatements(db,user):[])]
     });
     if (result.conflict) {
       return json({

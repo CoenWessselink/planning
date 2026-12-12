@@ -18,6 +18,19 @@
   const PLAN_FIELDS = ["projectId", "ganttTaskId", "departmentId", "date", "startTime", "endTime", "hours", "requiredPeople", "employeeIds", "resourceBookings"];
   const ORIGIN_FIELDS = ["sourceAssignmentId", "sourceDate", "sourceDepartmentId", "sourceProjectId", "sourceTaskId", "sourceHours"];
   const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(str(value)) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  // The native Weld route identifies both the project and the weld. Only the
+  // canonical path belongs in Planning, never list filters or session parameters.
+  function weldInspectionUrl(value) {
+    if (typeof value !== "string" || !value.trim()) return "";
+    let url;
+    try { url = new URL(value); } catch { return ""; }
+    if (url.origin !== "https://app.weldinspectpro.com" || url.username || url.password) return "";
+    const parts = url.pathname.replace(/\/$/, "").split("/");
+    const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+    if (parts.length !== 6 || parts[1] !== "projecten" || parts[3] !== "lassen" ||
+        parts[5] !== "inspectie" || !uuid.test(parts[2]) || !uuid.test(parts[4])) return "";
+    return url.origin + parts.join("/");
+  }
   const iso = date => Number.isFinite(date?.getTime?.()) ? date.toISOString().slice(0, 10) : "";
   function addDays(value, days) { const date = value instanceof Date ? new Date(value) : validDate(value) ? new Date(`${value}T00:00:00Z`) : null; if (!date) return ""; date.setUTCDate(date.getUTCDate() + Number(days || 0)); return value instanceof Date ? date : iso(date); }
   function isoWeekStart(year, week) { const date = new Date(Date.UTC(Number(year), 0, 4)); date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7) + (Number(week) - 1) * 7); return iso(date); }
@@ -253,7 +266,15 @@
       if (item.requiredPeople > item.employeeIds.length) warn("MISSING_PEOPLE", messageTemplate("Nog {0} medewerker(s) nodig.", [item.requiredPeople - item.employeeIds.length]), item);
       if (item.hours > assignedHours(st, item, ctx) + 1e-6) warn("UNASSIGNED_HOURS", "Een deel van de benodigde mensuren is nog niet toegewezen.", item);
       if (item.hours > 0 && item.requiredPeople === 0) warn("CREW_REQUIRED", "Leg het benodigde aantal mensen vast.", item);
-      for (const requirement of item.requirements) if (requirement.status !== "ready") warn("REQUIREMENT_PENDING", messageTemplate(requirement.status === "blocked" ? "{0}: geblokkeerd." : "{0}: nog niet bevestigd.", [requirement.label || tr("Benodigdheid")]), item);
+      for (const requirement of item.requirements) {
+        if (requirement.type === "weld-inspection" &&
+            (requirement.url && requirement.url !== weldInspectionUrl(requirement.url) || requirement.status === "ready" && !requirement.url)) {
+          issue("error", "WELD_INSPECTION_LINK", "Vul de link naar de lasinspectie in WeldInspectPro in.", item);
+        }
+        const severity = (item.releaseStatus === "released" || ["bezig","gereed"].includes(item.status)) && requirement.critical !== false ? "error" : "warning";
+        const title = requirement.label || tr("Benodigdheid");
+        if (requirement.status !== "ready") issue(severity, "REQUIREMENT_PENDING", messageTemplate(requirement.status === "blocked" ? "{0}: geblokkeerd." : "{0}: nog niet bevestigd.", [title]), item);
+      }
       const model = st.ganttV2?.byProject?.[item.projectId], task = arr(model?.rows).find(row => str(row.id) === item.ganttTaskId), sched = model?.sched?.[item.ganttTaskId] || {};
       if (validDate(sched.start) && item.date < sched.start || validDate(sched.end) && item.date > sched.end) warn("OUTSIDE_GANTT_RANGE", "Het werkpakket valt buiten de periode van de bronactiviteit. De projectplanning is niet gewijzigd.", item);
       const neededSkills = unique(raw.requiredSkills || task?.requiredSkills).map(norm);
@@ -301,6 +322,6 @@
     const stored = new Set(draft.planningAssignments.map(row => row.id)); for (const row of result.items) if (!stored.has(row.id)) { draft.planningAssignments.push(clone(row)); stored.add(row.id); }
     return result;
   }
-  const api = { version: 1, resources, normalize, normalizeStored, list, sourceTasks, metrics, validate, applyToDraft, materialize, shift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
+  const api = { version: 1, weldInspectionUrl, resources, normalize, normalizeStored, list, sourceTasks, metrics, validate, applyToDraft, materialize, shift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
   root.CWS_DayPlanningModel = api;
 })(typeof window !== "undefined" ? window : globalThis);
