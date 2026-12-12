@@ -48,6 +48,65 @@
     });
     $('#admin-reason').required=true;
   }
+  function manageAccess(ctx,customer,product) {
+    const {api,esc,dialog,field}=ctx;
+    const base={id:customer.id,version:customer.version,product};
+    const title=products[product]+' · '+customer.name;
+    dialog(_t('Producttoegang'),L.html`<p>${esc(title)}</p>`+
+      field('memberEmail',_t('E-mailadres'),'','email','required maxlength="254" autocomplete="off"'),async values=>{
+      const {access}=await api('/api/platform-access',{method:'POST',
+        body:{...base,action:'inspect',email:values.memberEmail}});
+      if(!$('#portalDialog').open || !$('#field-memberEmail'))return false;
+      const label=access.active?_t('Toegang intrekken'):_t('Toegang herstellen');
+      const requestId=crypto.randomUUID();
+      const details=L.html`<p>${esc(title)} · ${esc(access.companyId)}</p><p><strong>${esc(access.email)}</strong> · ${esc(ctx.labels[access.role]||access.role)}</p>
+        <p>${esc(access.active?_t('Deze gebruiker verliest toegang tot dit product bij dit bedrijf.'):_t('De bestaande rol blijft behouden. Het abonnement verandert niet.'))}</p>`;
+      dialog(label,details+textArea(esc,'accessReason',_t('Reden van de wijziging'),'',500),async form=>{
+        if(!form.accessReason.trim())throw new Error(_t('Vul de reden van de wijziging in.'));
+        $('#admin-accessReason').readOnly=true;
+        try {
+          await api('/api/platform-access',{method:'POST',body:{...base,action:'set',email:access.email,requestId,
+            expectedVersion:access.version,active:!access.active,reason:form.accessReason.trim()}});
+        }catch(error){
+          // An ambiguous result can only be retried with the identical request.
+          if(error.status>=400 && error.status<500 && $('#admin-accessReason'))$('#admin-accessReason').readOnly=false;
+          throw error;
+        }
+        await ctx.render();
+      },label);
+      $('#admin-accessReason').required=true;
+      $('#admin-accessReason').focus();
+      return false;
+    },_t('Toegang controleren'));
+  }
+  function accessPanel(ctx,history,next,customer) {
+    const outcomes={applied:_t('Uitgevoerd'),rejected:_t('Geweigerd'),unconfirmed:_t('Uitkomst onbekend')};
+    const {esc}=ctx;
+    const rows=history.map(item=>L.html`<tr><td>${esc(clock(item.createdAt))}</td><td>${esc(products[item.product])}<small>${esc(item.companyId)}</small></td>
+      <td>${esc(item.email)}</td><td>${esc(item.active?_t('Toegang herstellen'):_t('Toegang intrekken'))}
+      <small>${esc(outcomes[item.outcome])}</small></td><td>${esc(item.actor)}<small>${esc(item.reason)}</small></td></tr>`);
+    const older=next?registryLink(ctx,{customer,beforeAccess:next},_t('Eerdere wijzigingen')):'';
+    return rows.length?ctx.panel(_t('Toegangshistorie'),'',L.html`<div class="table-wrap"><table><thead><tr>
+      <th>Datum</th><th>Product</th><th>E-mailadres</th><th>Status</th><th>Gebruiker</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>${older}`):'';
+  }
+  function bindMailStatus(ctx,companyId) {
+    const details=$('#planning-mail-status');
+    if(!details)return;
+    const sources={welcome:_t('Welkom'),invitation:_t('Uitnodigingen'),workPackage:_t('Werkpakket'),invoice:_t('Factuur'),gantt:'Gantt',planboard:_t('Planbord')};
+    details.addEventListener('toggle',async()=>{
+      if(!details.open)return;
+      const body=details.querySelector('[data-mail-status]');
+      try {
+        const {streams}=await ctx.api('/api/platform-mail?'+new URLSearchParams({companyId}));
+        const {esc}=ctx;
+        const rows=Object.entries(streams).flatMap(([source,{items}])=>items.map(item=>L.html`<tr>
+          <td>${esc(sources[source])}</td><td>${esc(clock(item.createdAt))}</td><td>${ctx.status(item.status)}
+          <small>${esc(item.errorCode||'')}</small></td><td>${esc(item.attempts??'—')}</td><td>${item.nextAttemptAt?esc(clock(item.nextAttemptAt)):'—'}</td></tr>`));
+        body.innerHTML=rows.length?L.html`<div class="table-wrap"><table><thead><tr><th>Type</th><th>Datum</th><th>Status</th>
+          <th>${esc(_t('Pogingen'))}</th><th>${esc(_t('Volgende poging'))}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:L.html`<p>${esc(_t('Geen berichten gevonden.'))}</p>`;
+      }catch(error){body.textContent=error.message;}
+    });
+  }
   async function registry(ctx) {
     const params=new URLSearchParams(location.search);
     const id=params.get('customer'),q=params.get('q')||'',after=params.get('after')||'';
@@ -56,21 +115,30 @@
       const query=new URLSearchParams({id,include:'productStatus'});
       const before=params.get('beforeVersion');
       if(before)query.set('beforeVersion',before);
-      const data=await api('/api/platform-customers?'+query);
+      const logQuery=new URLSearchParams({id});
+      if(params.has('beforeAccess'))logQuery.set('before',params.get('beforeAccess'));
+      const [data,log]=await Promise.all([api('/api/platform-customers?'+query),api('/api/platform-access?'+logQuery)]);
+      const mail=data.customer.products.planning?L.html`<details class="panel" id="planning-mail-status"><summary class="panel-head">${esc(_t('CWS Planning · Verzendstatus'))}</summary>
+        <div class="panel-body"><p>${esc(_t('Maximaal 20 recente berichten per type. Verzending bevestigt geen ontvangst.'))}</p><div data-mail-status role="status"></div></div></details>`:'';
       const states={unlinked:_t('Geen productkoppeling'),unconfigured:_t('Koppeling nog niet geverifieerd'),
         unavailable:_t('Productgegevens tijdelijk niet beschikbaar'),missing:_t('Productomgeving niet gevonden')};
       const items=Object.entries(products).map(([key,title])=>{
         const {state,summary}=data.productStatus[key];
-        return L.html`<tr><td>${esc(title)}<small>${esc(data.customer.products[key]||'')}</small></td><td>${summary?esc(summary.name):esc(states[state])}</td><td>${summary?ctx.status(summary.status):'—'}</td><td>${esc(summary?.planKey??'—')}</td><td>${esc(summary?.activeUsers??'—')} / ${esc(summary?.seatLimit??'—')}</td><td>${summary?.trialEndsAt?esc(ctx.date(summary.trialEndsAt)):'—'}</td></tr>`;
+        return L.html`<tr><td>${esc(title)}<small>${esc(data.customer.products[key]||'')}</small></td><td>${summary?esc(summary.name):esc(states[state])}</td><td>${summary?ctx.status(summary.status):'—'}</td><td>${esc(summary?.planKey??'—')}</td><td>${esc(summary?.activeUsers??'—')} / ${esc(summary?.seatLimit??'—')}</td><td>${summary?.trialEndsAt?esc(ctx.date(summary.trialEndsAt)):'—'}</td><td>${summary?button(_t('Producttoegang'),'access-'+key,true):''}</td></tr>`;
       });
       const entries=data.history.map(h=>L.html`<tr><td>${esc(h.version)}</td><td>${esc(clock(h.updatedAt))}</td><td>${esc(h.updatedBy)}</td><td>${esc(h.reason)}</td></tr>`);
       const oldest=data.history.at(-1)?.version;
       const older=oldest>1?registryLink(ctx,{customer:id,beforeVersion:oldest},_t('Eerdere wijzigingen')):'';
       return {html:heading(data.customer.name,registryTitle(),registryLink(ctx,{},_t('Alle klantdossiers'))+
         button(_t('Productkoppelingen bewerken'),'registry-edit'))+
-        panel(_t('Productomgevingen'),'',L.html`<div class="table-wrap"><table><thead><tr><th>Product</th><th>Bedrijf</th><th>Status</th><th>Pakket</th><th>Gebruikers / limiet</th><th>Einde proefperiode</th></tr></thead><tbody>${items.join('')}</tbody></table></div>`)+
+        panel(_t('Productomgevingen'),'',L.html`<div class="table-wrap"><table><thead><tr><th>Product</th><th>Bedrijf</th><th>Status</th><th>Pakket</th><th>Gebruikers / limiet</th><th>Einde proefperiode</th><th></th></tr></thead><tbody>${items.join('')}</tbody></table></div>`)+
+        accessPanel(ctx,log.history,log.next,id)+mail+
         panel(_t('Wijzigingshistorie'),'',L.html`<div class="table-wrap"><table><thead><tr><th>Versie</th><th>Datum</th><th>Gebruiker</th><th>Reden</th></tr></thead><tbody>${entries.join('')}</tbody></table></div>${older}`),
-        bind(){bindAction('registry-edit',()=>editRegistry(ctx,data.customer));}};
+        bind(){
+          bindAction('registry-edit',()=>editRegistry(ctx,data.customer));
+          for(const key of Object.keys(products))bindAction('access-'+key,()=>manageAccess(ctx,data.customer,key));
+          bindMailStatus(ctx,data.customer.products.planning);
+        }};
     }
     const query=new URLSearchParams({q});
     if(after)query.set('after',after);
