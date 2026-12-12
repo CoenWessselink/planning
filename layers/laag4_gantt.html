@@ -1672,8 +1672,8 @@ var CWS = window.CWS;</script>
         console.debug("[gantt:pointer]", ...args);
       }
     }
-    const COL_KEY = "cws.gantt.visibleColumns.v20";
-    const COL_ORDER_KEY = "cws.gantt.columnOrder.v28";
+    const COL_KEY = window.CWSLayoutKey?.("cws.gantt.visibleColumns.v20",localStorage)||"cws.gantt.visibleColumns.v20";
+    const COL_ORDER_KEY = window.CWSLayoutKey?.("cws.gantt.columnOrder.v28",localStorage)||"cws.gantt.columnOrder.v28";
     const ALL_COLUMNS = [
       {id:"actions",label:CWSL.t("Acties"),min:158,control:"actions"},
       {id:"rowno",label:CWSL.t("Nr."),min:42,control:"text"},
@@ -1694,7 +1694,7 @@ var CWS = window.CWS;</script>
     ];
     const DEFAULT_COLS = ["actions","rowno","name","start","end","hours"];
     const BASIC_COLS = ["actions","rowno","id","name","start","end","duration","hours","predecessor"];
-    const LABEL_KEY = "cws.gantt.barLabels.v25";
+    const LABEL_KEY = window.CWSLayoutKey?.("cws.gantt.barLabels.v25",localStorage)||"cws.gantt.barLabels.v25";
     const LABEL_POSITIONS = [
       {id:"before", label:CWSL.t("Voor taakbalk"), note:"Zwarte tekst links van de balk"},
       {id:"inside", label:CWSL.t("In taakbalk"), note:"Witte tekst in de balk"},
@@ -2927,6 +2927,10 @@ var CWS = window.CWS;</script>
         heights[i]=height;
         centers[i]=total + height/2;
         total += height;
+      });
+      // Batch layout reads before writes to avoid a document reflow per task.
+      lanes.forEach((lane,i)=>{
+        const height=heights[i];
         lane.style.setProperty("height", `${height}px`, "important");
         lane.style.setProperty("min-height", `${height}px`, "important");
         lane.style.setProperty("max-height", `${height}px`, "important");
@@ -3188,13 +3192,14 @@ var CWS = window.CWS;</script>
       $("#chartPane").style.minWidth=chartW+"px";
       $("#lanes").style.width=chartW+"px";
       $("#lanes").style.minWidth=chartW+"px";
+      const renderLabels=loadLabelConfig();
       $("#lanes").innerHTML=gridHtml+rows.map(({row,index,sc})=>{
         const geom=continuousBarGeometry(row, sc, range, st);
         const firstLeft=geom.left;
         const lastRight=geom.left+geom.width;
         const isCritical=cids.has(row.id);
         const base=UI.showBaseline&&row.baselineStart&&row.baselineEnd?CWSL.html`<div class="baseline" style="left:${xFor(row.baselineStart,range)}px;width:${Math.max(pxPerDay(),calendarDuration(row.baselineStart,row.baselineEnd)*pxPerDay())}px"></div>`:"";
-        const labels=loadLabelConfig();
+        const labels=renderLabels;
         const beforeText=labelText(labels.before,row,sc);
         const insideText=labelText(labels.inside,row,sc);
         const afterText=labelText(labels.after,row,sc);
@@ -4556,10 +4561,12 @@ var CWS = window.CWS;</script>
       if(selected) CWS.setState(st=>{ if(st.projects?.byId?.[pid]) st.projects.byId[pid].templateId=selected; return st; });
       UI.collapsed.clear(); clearSelection(); render(); toast(CWSL.t("Fasen en taken gegenereerd"));
     }
+    const ganttLayoutKey=window.CWSLayoutKey?.("cws.gantt.r02.preferences",localStorage)||"cws.gantt.r02.preferences";
+    const ganttContextKey=window.CWSLayoutKey?.("cws.gantt.r02.context",sessionStorage)||"cws.gantt.r02.context";
     function restoreR02Preferences(){
       const defaultZoom=state().settings?.preferences?.defaultPlanningView;if(["day","week","month"].includes(defaultZoom))UI.zoom=defaultZoom;
       try{
-        const p=JSON.parse(localStorage.getItem("cws.gantt.r02.preferences")||"{}");
+        const p=JSON.parse(localStorage.getItem(ganttLayoutKey)||"{}");
         if(["day","week","month"].includes(p.zoom)) UI.zoom=p.zoom;
         if(["table","both","diagram"].includes(p.view)) UI.view=p.view;
         for(const key of ["showDeps","showCritical","showBaseline"]) if(typeof p[key]==="boolean") UI[key]=p[key];
@@ -4567,7 +4574,7 @@ var CWS = window.CWS;</script>
         UI.collapsed=new Set(Array.isArray(p.collapsed)?p.collapsed:[]);
       }catch(_e){}
       try{
-        const context=JSON.parse(sessionStorage.getItem("cws.gantt.r02.context")||"{}");
+        const context=JSON.parse(sessionStorage.getItem(ganttContextKey)||"{}");
         UI.projectId=context.projectId||null;UI.dept=context.dept||"";UI.resource=context.resource||"";
         UI.anchorDate=CWS_GanttR02.isoDate(context.anchorDate);UI.revisionId=context.revisionId||null;
         UI.selected=context.selected||null;UI.selectedRows=new Set(context.selectedRows||[]);UI.lastSelectedRow=UI.selected;
@@ -4576,8 +4583,8 @@ var CWS = window.CWS;</script>
       }catch(_e){}
     }
     function saveR02Preferences(){
-      try{sessionStorage.setItem("cws.gantt.r02.context",JSON.stringify({projectId:UI.projectId,dept:UI.dept,resource:UI.resource,mobileView:UI.mobileView,mobileScroll:$("#mobileGanttList")?.scrollTop||0,anchorDate:UI.anchorDate,revisionId:UI.revisionId,appliedGlobalDepartmentAt:UI.appliedGlobalDepartmentAt,selected:UI.selected,selectedRows:[...UI.selectedRows],scroll:{x:$("#boardWrap")?.scrollLeft||0,y:$("#boardWrap")?.scrollTop||0,tableX:$(".table-pane")?.scrollLeft||0}}));}catch(_e){}
-      try {localStorage.setItem("cws.gantt.r02.preferences",JSON.stringify({zoom:UI.zoom,view:UI.view,showDeps:UI.showDeps,showCritical:UI.showCritical,showBaseline:UI.showBaseline,panelWidth:UI.panelWidth,collapsed:[...UI.collapsed]}));}catch(_e){}
+      try{sessionStorage.setItem(ganttContextKey,JSON.stringify({projectId:UI.projectId,dept:UI.dept,resource:UI.resource,mobileView:UI.mobileView,mobileScroll:$("#mobileGanttList")?.scrollTop||0,anchorDate:UI.anchorDate,revisionId:UI.revisionId,appliedGlobalDepartmentAt:UI.appliedGlobalDepartmentAt,selected:UI.selected,selectedRows:[...UI.selectedRows],scroll:{x:$("#boardWrap")?.scrollLeft||0,y:$("#boardWrap")?.scrollTop||0,tableX:$(".table-pane")?.scrollLeft||0}}));}catch(_e){}
+      try {localStorage.setItem(ganttLayoutKey,JSON.stringify({zoom:UI.zoom,view:UI.view,showDeps:UI.showDeps,showCritical:UI.showCritical,showBaseline:UI.showBaseline,panelWidth:UI.panelWidth,collapsed:[...UI.collapsed]}));}catch(_e){}
     }
     function bindR02(){
       window.addEventListener("pagehide",saveR02Preferences);

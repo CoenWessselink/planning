@@ -1,4 +1,6 @@
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 import {test,expect} from '@playwright/test';
+test.use({storageState:internalCompanyStorage});
 import { selectApp } from '../helpers/app-navigation.mjs';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 

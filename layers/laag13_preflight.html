@@ -23,7 +23,7 @@ function countColoredTasks(st){return Object.values(st.ganttV2?.byProject||{}).r
 function countRevisions(st){return Object.values(st.ganttV2?.byProject||{}).reduce((sum,m)=>sum+(Array.isArray(m.revisions)?m.revisions.length:0),0);}
 function countSources(st){return Object.values(st.gantt?.sourcesByDay||{}).reduce((sum,depts)=>sum+Object.values(depts||{}).reduce((s,items)=>s+(Array.isArray(items)?items.length:0),0),0);}
 function capacityOptions(st){
-  let saved=null;try{saved=JSON.parse(sessionStorage.getItem('cws.capacity.r02')||'null');}catch(_){}
+  let saved=null;try{saved=JSON.parse(sessionStorage.getItem(window.CWSLayoutKey?.('cws.capacity.r02',sessionStorage)||'cws.capacity.r02')||'null');}catch(_){}
   const old=st.ui?.capacity?.period||st.ui?.week||{},year=Number(old.year),week=Number(old.week);
   let anchor=new Date().toISOString().slice(0,10);
   if(Number.isInteger(year)&&year>=1900&&year<=2200&&Number.isInteger(week)&&week>=1&&week<=53){const d=new Date(Date.UTC(year,0,4));d.setUTCDate(d.getUTCDate()+1-(d.getUTCDay()||7)+(week-1)*7);anchor=d.toISOString().slice(0,10);}

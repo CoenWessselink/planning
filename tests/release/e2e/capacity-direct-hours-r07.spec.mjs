@@ -1,4 +1,6 @@
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 import {test,expect} from '@playwright/test';
+test.use({storageState:internalCompanyStorage});
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
 const ANCHOR='2026-11-30';
