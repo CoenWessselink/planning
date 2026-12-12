@@ -240,6 +240,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     available=Math.max(0,available-size*.2);
     const full=clean(value),width=printTextWidth(full,size,weight);
     if(width<=available)return {value:full,width};
+    // Chromium can draw the ellipsis nearly half an em past its measured
+    // advance. Reserve that ink only when a label actually needs shortening.
+    available=Math.max(0,available-size*.4);
     if(available<printTextWidth('…',size,weight))return {value:'',width:0};
     let low=0,high=full.length;
     while(low<high){const mid=Math.ceil((low+high)/2);if(printTextWidth(full.slice(0,mid)+'…',size,weight)<=available)low=mid;else high=mid-1;}

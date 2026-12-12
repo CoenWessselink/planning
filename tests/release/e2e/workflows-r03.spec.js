@@ -40,7 +40,11 @@ async function printContent(frame,button,settings={}){
   const preview=await frame.locator('#cwsPrintPreview').evaluate(el=>el.contentDocument.documentElement.outerHTML);
   await frame.locator('#cwsPrintConfirm').click();await expect(frame.locator('#cwsPrintStatus')).toHaveText('Afdrukvenster geopend');
   const node=frame.locator('#cwsPrintOutput');await expect(node).toBeAttached();
-  const output=await node.evaluate(el=>({html:el.contentDocument.documentElement.outerHTML,text:el.contentDocument.body.innerText,buttons:el.contentDocument.querySelectorAll('button,select,input').length,calendar:el.contentDocument.querySelectorAll('.cp-day').length}));
+  const output=await node.evaluate(el=>({html:el.contentDocument.documentElement.outerHTML,text:el.contentDocument.body.innerText,buttons:el.contentDocument.querySelectorAll('button,select,input').length,calendar:el.contentDocument.querySelectorAll('.cp-day').length,
+    // A compact weekly axis includes adjacent days even for a single-day print.
+    // Read only date headings above actual task bars or untimed day markers.
+    plannedDates:[...el.contentDocument.querySelectorAll('.cp-time-print tbody .cp-axis')].map(cell=>cell.closest('table').tHead.rows[0].cells[cell.cellIndex].lastChild.textContent)
+  }));
   expect(output.html).toBe(preview);await frame.getByRole('button',{name:'Afdrukvoorbeeld sluiten',exact:true}).click();await expect(frame.locator('#cwsPrintDialog')).toHaveCount(0);expect(await business()).toBe(before);
   return output;
 }
@@ -65,9 +69,9 @@ test('work queue includes missing resources, excludes completed projects and exp
 
 test('month, day and own-week prints keep their real scope and non-working calendar dates',async({page})=>{
   let f=await open(page,'afdelingsplanning-maand');await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-scale','month');await expect(f.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(12);
-  const month=await printContent(f,f.locator('[data-action="print"]'),{paper:'A4',orientation:'portrait'});expect(month.text).toContain('Handtaak 1');expect(month.text).toContain('Handtaak 8');expect(month.text).toContain('2026-12-01');expect(month.text).toContain('2026-12-02');expect(month.buttons).toBe(0);expect(month.html).toMatch(/size:\s*A4 portrait/);
+  const month=await printContent(f,f.locator('[data-action="print"]'),{paper:'A4',orientation:'portrait'});expect(month.text).toContain('Handtaak 1');expect(month.text).toContain('Handtaak 8');expect(month.text).toContain('01-12-2026 t/m 30-11-2027');expect(new Set(month.plannedDates)).toEqual(new Set(['01-12','02-12']));expect(month.buttons).toBe(0);expect(month.html).toMatch(/size:\s*A4 portrait/);
   f=await module(page,'afdelingsplanning-dag');await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-scale','detail');await f.locator('[data-action="filters"]').click();await f.locator('[data-dp="resourceId"]').selectOption('E1');
-  const day=await printContent(f,f.locator('[data-action="print"]'));expect(day.text).toContain('Ada Planner');expect(day.text).toContain('Handtaak 1');expect(day.text).not.toContain('Handtaak 8');expect(day.text).not.toContain('2026-12-02');expect(day.buttons).toBe(0);
+  const day=await printContent(f,f.locator('[data-action="print"]'));expect(day.text).toContain('Ada Planner');expect(day.text).toContain('Handtaak 1');expect(day.text).not.toContain('Handtaak 8');expect(day.text).toContain('01-12-2026 t/m 01-12-2026');expect(new Set(day.plannedDates)).toEqual(new Set(['01-12']));expect(day.buttons).toBe(0);
   await f.locator('[data-scale="day"]').click();await expect(f.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(28);await expect(f.locator('.dp-nonworking[data-date="2026-12-25"]').first()).toBeVisible();
   f=await module(page,'mijnwerk');const own=await printContent(f,f.locator('[data-print-own="week"]'));expect(own.text).toContain('Handtaak 1');expect(own.text).not.toContain('Handtaak 8');expect(own.buttons).toBe(0);
 });
