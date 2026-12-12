@@ -68,6 +68,9 @@ function companyExportResponse(db,tenantId,company,state) {
     yield* rows(`SELECT board_id,sequence,actor,recipient,(request_id IS NULL) AS original_delivery,
       created_at,expires_at,notify,mail_status,mail_attempts,mail_attempted_at,mail_next_attempt_at,acknowledged_at,revoked_at
       FROM cws_planboard_deliveries WHERE company_id=? ORDER BY board_id,sequence,created_at,id`,[tenantId]);
+    yield '],"staffRequests":[';
+    yield* rows(`SELECT assignment_id,revision,project_id,department_id,planning_version,outcome,actor,reason,created_at
+      FROM cws_staff_requests WHERE company_id=? ORDER BY assignment_id,revision`,[tenantId]);
     yield '],"savedPlanningVersions":[';
     const saved=(await db.prepare("SELECT version,created_at,created_by FROM app_state_commits WHERE tenant_id=? AND state_key='main' ORDER BY version").bind(tenantId).all()).results||[];
     for(let i=0;i<saved.length;i++) {
