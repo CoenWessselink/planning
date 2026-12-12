@@ -1546,9 +1546,9 @@ window.CWSLocale?.register({
     "en": "Billing name",
     "de": "Rechnungsname"
   },
-  "Factuur-e-mail": {
-    "en": "Billing email",
-    "de": "Rechnungs-E-Mail"
+  "Factuur-e-mail (optioneel)": {
+    "en": "Billing email (optional)",
+    "de": "Rechnungs-E-Mail (optional)"
   },
   "Facturen": {
     "en": "Invoices",

@@ -895,10 +895,10 @@
         row.append(read);links.append(row);downloads.append(pdf,document.createElement('br'));
       });
       const version=document.createElement('span');CWSUI.setText(version, () => _t('Documentpakket ')+legal.version);downloads.append(version);
-      const registration=checkout.elements['billing-registrationId'];registration.required=true;registration.pattern='[0-9]{8}';registration.maxLength=8;registration.inputMode='numeric';
+      const registration=checkout.elements['billing-registrationId'];registration.required=false;registration.pattern='[0-9]{8}';registration.maxLength=8;registration.inputMode='numeric';
       registration.setAttribute('aria-describedby','business-registration-help');
-      const registrationLabel=checkout.querySelector('label[for="billing-registrationId"]');if(registrationLabel)CWSUI.setText(registrationLabel, () => _t('KvK-nummer *'));
-      const help=document.createElement('p');help.id='business-registration-help';help.className='field-hint';CWSUI.setText(help, () => _t('Alleen zakelijke afnemers. Vul uw KvK-nummer van acht cijfers in. Voor een organisatie zonder KvK-nummer kunt u contact opnemen.'));registration.after(help);
+      const registrationLabel=checkout.querySelector('label[for="billing-registrationId"]');if(registrationLabel)CWSUI.setText(registrationLabel, () => _t('KvK-nummer (optioneel)'));
+      const help=document.createElement('p');help.id='business-registration-help';help.className='field-hint';CWSUI.setText(help, () => _t('Alleen voor bedrijven. Een KvK-nummer bestaat uit acht cijfers.'));registration.after(help);
     }
     content.hidden = false;
     const summaryLink = $('[data-order-summary-link]');
@@ -980,7 +980,7 @@
       const plan=planNow(), b=billingValue();if(!plan)return;
       const root=$("[data-checkout-review]");root.replaceChildren();
       const entries=[
-        [_t("Bedrijf en factuurgegevens"),b.name,[b.addressLine,[b.postalCode,b.city].filter(Boolean).join(" "),b.country,b.email,b.vatId?_t("Btw-nummer: ")+b.vatId:"",b.registrationId?_t("KvK- of ondernemingsnummer: ")+b.registrationId:""].filter(Boolean).join("\n")],
+        [_t("Bedrijf en factuurgegevens"),b.name,[b.addressLine,[b.postalCode,b.city].filter(Boolean).join(" "),b.country,b.email || (publicEntry ? checkout.elements.accountEmail.value.trim() : paymentContext.email),b.vatId?_t("Btw-nummer: ")+b.vatId:"",b.registrationId?_t("KvK- of ondernemingsnummer: ")+b.registrationId:""].filter(Boolean).join("\n")],
         [_t("Uw pakket"),planName(plan),[planModuleLabel(plan),(Number.isInteger(plan.seatLimit)?_t("Maximaal ")+plan.seatLimit+_t(" accounts per bedrijfsomgeving"):"")].filter(Boolean).join(" · ")],
         [_t("Periode en betaling"),plan.interval==="year"?_t("Twaalf maanden toegang"):_t("Eén maand toegang"),plan.paymentType==="recurring"?_t("Automatische vervolgbetaling van ")+money(planTotal(plan),plan.currency)+_t(" inclusief btw (")+money(plan.amountCents,plan.currency)+_t(" exclusief btw) per ")+(plan.interval==="year"?_t("jaar"):_t("maand"))+_t(". Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode."):_t("Eenmalig vooruitbetalen. Er volgt geen automatische verlenging.")],
       ];

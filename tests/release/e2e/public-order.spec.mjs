@@ -98,3 +98,31 @@ test('lost company selection preserves the draft and completed orders reopen the
   await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=existing-order&company=company-1/);
   expect(calls.some(call=>call.path==='/api/billing/checkout')).toBe(false);
 });
+
+for (const [lang,label] of [['nl','E-mailadres voor facturatie (optioneel)'], ['en','Billing email address (optional)'], ['de','E-Mail-Adresse für Rechnungen (optional)']]) {
+  test('public checkout ' + lang + ' requires access email but allows blank invoice email, VAT and company number',async({page,baseURL})=>{
+    const {calls,app}=await checkoutFixture(page,baseURL);
+    await page.goto('/betalen/?plan=standard-month&lang='+lang);
+    const invoice=page.locator('[name="billing-email"]');
+    await expect(invoice).toHaveAccessibleName(label);
+    const data={...billing,registrationId:'',vatId:'',email:''};
+    for (const [key,value] of Object.entries(data)) {
+      if(key!=='country' && value) await page.locator('[name="billing-'+key+'"]').fill(value);
+    }
+    const next=page.locator('[data-checkout-next="0"]');
+    const account=page.locator('[name=accountEmail]');
+    await next.click();
+    await expect(account).toBeFocused();
+    await account.fill(accountEmail);
+    await invoice.fill('wrong-address');
+    await next.click();
+    await expect(invoice).toBeFocused();
+    await invoice.fill('');
+    await next.click();
+    await expect(page.locator('[data-checkout-review] .review-block').nth(1)).toContainText(accountEmail);
+    await page.locator('[data-checkout-next="1"]').click();
+    await expect(page).toHaveURL(new RegExp('^'+app+'/beheer/'));
+    expect(calls.filter(call=>call.path==='/api/billing/draft').map(call=>call.body)).toEqual([{planId:'standard-month',accountEmail,billing:data}]);
+    expect(calls.some(call=>call.path==='/api/billing/checkout')).toBe(false);
+  });
+}

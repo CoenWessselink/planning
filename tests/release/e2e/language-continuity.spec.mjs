@@ -62,8 +62,10 @@ test('saved billing details release the language guard and remain persisted afte
   const {company,headers}=await companyContext(context,baseURL);
   await openPortal(page,company);
   await fillBilling(page);
+  await page.locator('[name=billingEmail]').fill('');
   await saveBilling(page);
   await page.locator('[data-cws-language]').selectOption('en');
+  await expect(page.locator('[name=billingEmail]')).toHaveValue(email);
   await expect(page.locator('#portalMain h1')).toHaveText('Subscription and invoices');
   await expect(page.locator('[name=billingName]')).toHaveValue(billing.name);
   await expect(page.locator('[name=billingCountry]')).toHaveValue('DE');

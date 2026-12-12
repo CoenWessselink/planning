@@ -32,12 +32,16 @@ async function fixture(page,baseURL,{expired=false,missingLegal=false}={}) {
 for(const width of [1440,390])test(`legal checkout at ${width}px exposes immutable documents before payment and requires separate business and recurring declarations`,async({page,baseURL},info)=>{
   await page.setViewportSize({width,height:1000});const {calls,legal}=await fixture(page,baseURL);
   await page.goto('/betalen/?plan=standard-month&company='+COMPANY);
-  await page.locator('[name="billing-registrationId"]').fill('');
+  await page.locator('[name="billing-registrationId"]').fill('123');
   await page.getByRole('button',{name:'Verder naar controleren',exact:true}).click();
   await expect(page.locator('[name="billing-registrationId"]')).toBeFocused();
   expect(calls.checkout).toHaveLength(0);
-  await page.locator('[name="billing-registrationId"]').fill('12345678');
+  const expectedBilling = width===390 ? {...billing,email:'',registrationId:'',vatId:''} : billing;
+  for (const key of ['email','registrationId','vatId']) {
+    await page.locator('[name="billing-'+key+'"]').fill(expectedBilling[key]);
+  }
   await page.getByRole('button',{name:'Verder naar controleren',exact:true}).click();
+  await expect(page.locator('[data-checkout-review]')).toContainText(EMAIL);
   await expect(page.locator('[data-legal-documents] a')).toHaveCount(3);
   await expect(page.locator('[data-legal-downloads] a')).toHaveCount(3);
   const expected=legal.documents.filter(doc=>['terms','processing','exit'].includes(doc.id));
@@ -55,7 +59,7 @@ for(const width of [1440,390])test(`legal checkout at ${width}px exposes immutab
   await page.locator('[name=acceptRecurring]').check();await page.getByRole('button',{name:'Verder naar betalen',exact:true}).click();
   await page.getByRole('button',{name:'Betaling bevestigen',exact:true}).click();
   await expect(page.locator('.form-status')).toContainText('Dit onderdeel is tijdelijk niet beschikbaar. Probeer het later opnieuw.');
-  expect(calls.checkout).toHaveLength(1);expect(calls.checkout[0].body).toMatchObject({acceptBusiness:true,acceptTerms:true,acceptRecurring:true,termsVersion:LEGAL_PACKAGE_VERSION,legalDigest:legal.sha256,billing});
+  expect(calls.checkout).toHaveLength(1);expect(calls.checkout[0].body).toMatchObject({acceptBusiness:true,acceptTerms:true,acceptRecurring:true,termsVersion:LEGAL_PACKAGE_VERSION,legalDigest:legal.sha256,billing:expectedBilling});
   expect(calls.checkout[0].headers['x-cws-company']).toBe(COMPANY);expect(calls.checkout[0].headers['x-cws-identity']).toBe(EMAIL);expect(calls.unexpected).toEqual([]);
 });
 

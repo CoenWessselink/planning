@@ -105,7 +105,7 @@ test('R05 payment contract: monthly totals, available method, both consents and 
   await page.goto('/betalen/');
   await expect(submit(page)).toBeEnabled();
   await expect(page.getByRole('textbox',{name:'Bedrijfsnaam *',exact:true})).toHaveValue('Contract Werkplaats');
-  await expect(page.getByRole('textbox',{name:'E-mailadres voor facturatie *',exact:true})).toHaveValue('facturen@cws.test');
+  await expect(page.getByRole('textbox',{name:'E-mailadres voor facturatie (optioneel)',exact:true})).toHaveValue('facturen@cws.test');
   await expect(page.locator('[data-summary-period]')).toHaveText('Per maand');
   await expect(page.locator('[data-summary-net]')).toHaveText(/€\s*100,00/);
   await expect(page.locator('[data-summary-tax]')).toHaveText(/€\s*21,00/);

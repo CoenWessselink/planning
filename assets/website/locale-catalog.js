@@ -1888,9 +1888,9 @@ window.CWSLocale?.register({
     "en": "Company name *",
     "de": "Firmenname *"
   },
-  "E-mailadres voor facturatie *": {
-    "en": "Billing email address *",
-    "de": "E-Mail-Adresse für Rechnungen *"
+  "E-mailadres voor facturatie (optioneel)": {
+    "en": "Billing email address (optional)",
+    "de": "E-Mail-Adresse für Rechnungen (optional)"
   },
   "Straat en huisnummer *": {
     "en": "Street and house number *",
