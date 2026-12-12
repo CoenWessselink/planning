@@ -161,9 +161,9 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     await f.locator('[data-ctx-action="open"]').click();
     for(const id of ["mName","mStart","mEnd","mDur","mPredSel","mHoursMode","mLock"])await expect(f.locator("#"+id)).toBeDisabled();
     await f.locator("#modalSave").click();await f.locator("#boardWrap").click({position:{x:650,y:290}});await page.keyboard.press("Control+z");
-    await menu(f,"Taken & fasen");await expect(f.locator("#generateBtn")).toBeDisabled();await expect(f.locator("#templateSel")).toBeDisabled();
+    await expect(f.locator(".r02-menu>summary").filter({hasText:"Taken & fasen"})).toBeHidden();await expect(f.locator("#generateBtn")).toBeDisabled();await expect(f.locator("#templateSel")).toBeDisabled();
     expect(await model(f)).toEqual(before);
-    await f.locator(".r02-menu>summary").filter({hasText:"Taken & fasen"}).click();await f.locator("#liveBtn").click();await expect(f.locator("#addTaskBtn")).toBeEnabled();
+    await f.locator("#liveBtn").click();await expect(f.locator("#addTaskBtn")).toBeEnabled();
   });
 
   test("R02 afdelingsplanner ziet Gantt alleen-lezen en context blijft bij terugkeer",async({page})=>{
@@ -173,7 +173,7 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     const again=page.frameLocator("#appFrame");await expect(again.locator("#tableRows tr[data-id]")).toHaveCount(3);await expect(again.locator('[data-zoom="month"]')).toHaveClass(/active/);
     const current=page.frames().find(frame=>frame.url().includes("laag4_gantt.html"));
     await current.evaluate(()=>{const original=CWS.getCurrentUser;CWS.getCurrentUser=()=>({...original(),role:"afdelingsplanner"});window.CWS_GanttFrameAPI.render();});
-    await expect(current.locator("#addTaskBtn")).toBeDisabled();await menu(current,"Taken & fasen");await expect(current.locator("#generateBtn")).toBeDisabled();
+    await expect(current.locator("#addTaskBtn")).toBeDisabled();await expect(current.locator(".r02-menu>summary").filter({hasText:"Taken & fasen"})).toBeHidden();await expect(current.locator("#generateBtn")).toBeDisabled();
   });
 
   test("exacte kalenderuitlijning, minimale planmarges, identieke onderschaal en één lege slotrij",async({page},testInfo)=>{

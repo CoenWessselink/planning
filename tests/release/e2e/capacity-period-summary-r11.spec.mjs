@@ -1,3 +1,4 @@
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
@@ -33,7 +34,7 @@ async function metrics(f,capacity,needed,difference){await expect(f.locator('#av
 async function custom(f,start,end){await f.locator('#periodPreset').selectOption('custom');await f.locator('#periodStart').fill(start);await f.locator('#periodEnd').fill(end);await f.locator('#applyPeriodBtn').click();await expect(f.locator('#periodError')).toBeHidden();}
 async function closePrint(f){await f.getByRole('button',{name:'Afdrukvoorbeeld sluiten',exact:true}).click();await expect(f.locator('#cwsPrintDialog')).toHaveCount(0);}
 
-test.use({viewport:{width:1440,height:960}});
+test.use({storageState:internalCompanyStorage,viewport:{width:1440,height:960}});
 
 test('weekly top rows show 640 capacity,777.57 needed and −137.57 while whole-range KPIs and project budgets have explicit separate scopes',async({page,request,baseURL},testInfo)=>{
   await seed(request,baseURL);const f=await open(page),before=await business(page);

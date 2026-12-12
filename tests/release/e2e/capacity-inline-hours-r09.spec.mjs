@@ -1,9 +1,10 @@
+import { internalCompanyStorage } from '../helpers/internal-company.mjs';
 import {test,expect} from '@playwright/test';
 import { selectApp } from '../helpers/app-navigation.mjs';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 
 const PID='inline-r09',ANCHOR='2026-11-30';
-test.use({viewport:{width:1440,height:960}});
+test.use({storageState:internalCompanyStorage,viewport:{width:1440,height:960}});
 async function seed(request,baseURL,{locked=false,secondZero=false,roleSources=false}={}){
   const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:new URL(baseURL).origin},old=await request.get('/api/state?payload=raw-state',{headers}),version=Number(old.headers()['x-cws-version']||0),s=JSON.parse(DEFAULT_STATE_JSON);
   s.settings.tables.departments=[{id:'PR',name:'Productie',active:true},{id:'MO',name:'Montage',active:true}];s.settings.tables.employees=[];
