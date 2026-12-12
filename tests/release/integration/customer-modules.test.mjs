@@ -21,6 +21,12 @@ test('customers have exactly the four released modules; internal development rem
   assert.deepEqual(effectiveCompanyModules({id:'customer',module_ids_json:'{}'}),[]);
 });
 
+test('a company can enable personal work explicitly without enabling it for project guests or unconfigured customers',()=>{
+  assert.deepEqual(effectiveCompanyModules({id:'customer',moduleIds:['*','mijnwerk']}),[...READY,'mijnwerk']);
+  assert.deepEqual(effectiveCompanyModules({id:'customer',access_scope:'projects',moduleIds:['*','mijnwerk']}),READY);
+  assert.deepEqual(effectiveCompanyModules({id:'customer',moduleIds:['mijnwerk']}),['mijnwerk']);
+});
+
 test('daily work packages belong to released Capacity without enabling development modules',()=>{
   const current={planningAssignments:[],transport:{trips:[]}},incoming={...current,planningAssignments:[{id:'day-1',projectId:'P1',hours:4}]};
   const customer={moduleIds:READY};

@@ -18,7 +18,7 @@ Een timeout of ongedocumenteerde provideruitkomst geeft status `sending`. De tra
 
 Migratie `0019_billing_email_outbox.sql` maakt de tabel `cws_billing_invoice_mail` met een `AFTER INSERT`-trigger op facturen. Alleen nieuw uitgegeven facturen en creditnota's krijgen atomisch een wachtrijrecord. Er is geen historische backfill; opnieuw verwerken van een oude betaling maakt geen mail aan. Elk document heeft maximaal één record.
 
-Na geverifieerde betaling of terugbetaling probeert de app de nieuwe mail direct te versturen. De ontvanger en taal komen uit de onveranderlijke factuursnapshot, niet uit een nieuw formulier of de actuele bedrijfsinstellingen. De mail heeft NL/EN/DE-tekst, het juiste factuurnummer, de daadwerkelijke documentbedragen, een PDF-bijlage en een beveiligde statuslink voor die bestelling en dat bedrijf. De mail belooft geen toegangsactivering wanneer die nog beoordeling vereist.
+Na geverifieerde betaling of terugbetaling probeert de app de nieuwe mail direct te versturen. De ontvanger en taal komen uit de onveranderlijke factuursnapshot, niet uit een nieuw formulier of de actuele bedrijfsinstellingen. De Engelstalige mail bevat het juiste factuurnummer, de daadwerkelijke documentbedragen, een PDF-bijlage en een beveiligde statuslink voor die bestelling en dat bedrijf. De mail belooft geen toegangsactivering wanneer die nog beoordeling vereist.
 
 Dezelfde private Worker draait elke vijf minuten een cron. Deze leest maximaal tien verschuldigde **LIVE**-records uit de bestaande productie-D1 en gebruikt dezelfde native verzendfunctie. De cron heeft geen betaalprovidercredentials nodig en schrijft alleen verzendstatus naar de outbox. Een voorwaardelijke update claimt een record voordat de externe verzending begint; gelijktijdige callbacks, handmatige acties en cronruns kunnen zo niet dubbel verzenden.
 
@@ -31,11 +31,29 @@ Dezelfde private Worker draait elke vijf minuten een cron. Deze leest maximaal t
 
 Mailproblemen veranderen geen geverifieerde betaaldstatus, abonnement of toegangsrechten. De betaal- en platformbeheerpagina tonen de verzendstatus en uitsluitend bij een veilige bekende fout de knop voor een nieuwe poging. Beide API-routes controleren beheerrechten, origin en het juiste bedrijf. Mailaanvragen kunnen de opgeslagen ontvanger niet overschrijven.
 
+## Automatische serviceberichten
+
+Pas migratie 0035_service_mail.sql toe na 0034, vóór de nieuwe Worker en de nieuwe beheeromgeving. De registratie bevestigt de einddatum van een nieuwe proefperiode in het welkomstbericht. De enige aanvullende wachtrij is standaard uitgeschakeld. Volg [de activering en afmelding](../../docs/91003-service-mail-r04.md) per database. De bestaande factuurmail blijft de betalingsbevestiging.
+
+De cron controleert per ronde ten hoogste vijf serviceberichten. Een providerlimiet of ontbrekende configuratie leidt tot maximaal drie nieuwe pogingen na 5, 30 en 120 minuten. Bij onzekere acceptatie blijft de status op sending staan. Controleer het resultaat bij de aanbieder voordat u herstel overweegt.
+
+Controleer bij vrijgave ook het openbare mailbeeld via `scripts/review-deployment.mjs`. Het beeld moet op de website HTTP 200 geven met `image/png`, exact de geteste bytes en alleen voor dit bestand de waarde `cross-origin` voor `Cross-Origin-Resource-Policy`.
+
+## Revisiemails
+
+Vanaf migratie `0029_revision_mail_outbox.sql` bewaart een deelactie met `sendEmail:true` de eerste verzendpoging in hetzelfde record als de persoonlijke revisielink. De app probeert direct te versturen. De bestaande vijfminutencron verwerkt maximaal tien verschuldigde revisiemails per ronde. Elke poging controleert de bevoegdheid van de oorspronkelijke verzender en ontvanger, de bedrijfsstatus, het Gantt-abonnement en de geldigheid van de deellink.
+
+Planbordrevisies gebruiken vanaf migratie 0032 dezelfde private verzenddienst. Na expliciete keuze voor e-mail staan maximaal tien verschuldigde persoonlijke berichten per vijfminutenronde klaar. De verzending gebruikt de vastgelegde ontvanger en controleert diens actuele toegang. Handmatig gedeelde en oudere links krijgen geen bericht. Een bevestigde afwijzing volgt dezelfde wachttijden als de Gantt-revisiemails. Een onzekere uitkomst blijft vastgehouden.
+
+Bij een vastgestelde afwijzing of ontbrekende mailinrichting volgen maximaal vijf automatische herpogingen binnen de geldigheid van de link, na 5 minuten, 15 minuten, 1 uur, 6 uur en 24 uur. De oorspronkelijke verzender kan een afwijzing ook handmatig opnieuw aanbieden via `POST /api/revision-deliveries` met `action:"retryEmail"`, de opgeslagen `id` en de laatst gelezen `mailAttempts`. De server gebruikt het opgeslagen adres. Het aantal pogingen en de eerstvolgende geplande poging staan in `mailAttempts` en `nextMailAttemptAt`. Een time-out na mogelijke acceptatie blijft op `sending` zonder volgende poging totdat de providerstatus is uitgezocht. Een persoonlijke ontvangstbevestiging blijft een afzonderlijke actie van de ontvanger.
+
+Vroegere deelacties en links die uitsluitend zijn gekopieerd, krijgen bij migratie geen verzending ingepland.
+
 ## Publicatie
 
 1. Controleer Cloudflare Email Sending voor `cws-planning.com`: domein `Enabled` en `DNSConfigured`, toegestaan accountplan voor externe ontvangers, bindingafzender uitsluitend `noreply@cws-planning.com`, antwoordadres `info@cws-planning.nl`. Ontvangst/mailboxen en Access-codes zijn afzonderlijk.
 2. Gebruik de volledige bestaande releasegate: schone exacte commit, `npm run verify`, `build-release.mjs` en onveranderde bronfingerprint.
-3. Pas migratie `0019_billing_email_outbox.sql` toe op de bedoelde databases **vóór** de nieuwe app en mail-Worker. De migratie plant geen bestaande facturen in. Inspecteer de outbox zonder klantinhoud af te drukken; na migratie kunnen nieuwe betalingen wel nieuwe records toevoegen.
+3. Pas de migraties t/m `0032_planboard_revision_mail.sql` toe op de bedoelde databases **vóór** de nieuwe app en mail-Worker. De migratie plant geen bestaande facturen in. Inspecteer de outbox zonder klantinhoud af te drukken; na migratie kunnen nieuwe betalingen wel nieuwe records toevoegen.
 4. Draai `node scripts/deploy-mail-relay.mjs --environment=production --commit=<exacte-sha>`. Dit valideert de private configuratie, exacte gedeelde bronmodules, productie-D1, apporigin en 5-minutencron, bouwt droog en schrijft een eenmalig pogingbewijs vóór de providerwijziging. Bij een onderbroken poging eerst de provider inspecteren; het pogingbestand niet verwijderen om blind opnieuw te proberen. Publicatie start zelf geen testmail, maar de cron kan daarna nieuwe LIVE-facturen verwerken.
 5. Controleer bij de provider de exacte Worker, sender binding, productie-D1, cron en uitgeschakelde openbare routes. Publiceer daarna de reguliere Pages-release. Productie houdt `CWS_MAIL_PROVIDER=cloudflare-worker` plus de servicebinding; preview houdt `none` en een expliciet lege servicelijst. De demo en alle previews krijgen geen mailbinding of cron.
 6. Voer uitsluitend een expliciet geautoriseerde test naar het eigen testadres uit, controleer echte inboxontvangst, afzender/antwoordadres, bijgevoegde PDF en beveiligde loginbestemming. Controleer vervolgens de ene outboxclaim en het providerbericht. Geen echte betaling, klantmail of historische backfill voor de test.

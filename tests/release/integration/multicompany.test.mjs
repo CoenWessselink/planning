@@ -406,3 +406,176 @@ test('additive company migration preserves existing chunked planning and legacy 
   const payload=await jsonBody(response);assert.equal(payload.tenantId,'internal');assert.equal(payload.version,2);assert.equal(JSON.parse(payload.stateJson).settings.datasets.historical.length,960000);
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id='internal'").first()).n,2);
 });
+
+test('revision numbers, original recipients and snapshots survive concurrent writes and retries', async t=>{
+  const db=await fixture(t);
+  const revision={id:'round-one',snapshot:{rows:[{id:'one'}]},originalRecipients:['Person@example.test'],presentation:{zoom:'week'}};
+  const save=r=>revisionSave.onRequestPost(ctx(db,'/api/revision-save',{method:'POST',body:{projectId:'same',revision:r}}));
+  const results=await Promise.all([save(revision),save(revision),save({...revision,id:'round-two'})]);
+  const records=await Promise.all(results.map(jsonBody));
+  assert.deepEqual(records.map(x=>x.sequence).sort(),[1,1,2]);
+  assert.equal(records.filter(x=>x.replayed).length,1);
+  assert.equal((await save({...revision,snapshot:{rows:[]}})).status,409);
+  assert.equal((await save({...revision,originalRecipients:[]})).status,409);
+  assert.equal((await revisionDelete.onRequestDelete(ctx(db,'/api/revision-delete?projectId=same&revisionId=round-one',{method:'DELETE'}))).status,409);
+  const saved=await jsonBody(await revisionsApi.onRequestGet(ctx(db,'/api/revisions?projectId=same')));
+  assert.deepEqual(saved.revisions[1].originalRecipients,['person@example.test']);
+  assert.deepEqual(saved.revisions[1].presentation,{zoom:'week'});
+  assert.deepEqual(saved.revisions[1].snapshot.rows,[{id:'one'}]);
+  assert.throws(()=>db.sqlite.exec("UPDATE app_revisions SET note='changed'"),/REVISION_IMMUTABLE/);
+  assert.equal(db.sqlite.prepare("SELECT count(*) n FROM audit_log WHERE action='revision_saved'").get().n,2);
+});
+
+test('company board links accept canonical day assignment IDs and keep strict board keys and tenant isolation',async t=>{
+  const db=await fixture(t),boards=await import('../../../functions/api/planboards.js');
+  const {dayPlanningB0}=await import('../helpers/dayplanning-fixture.mjs');
+  const {assertDayPlanningShape}=await import('../../../functions/api/_validation.js');
+  const state=dayPlanningB0(),other=dayPlanningB0();
+  const ids=['dp_gantt_2026-12-07_Werkplaats Oost_P1_T1','dp_gantt_2026-12-07_Dépot_P1_T1','x'.repeat(500)];
+  ids.forEach((id,index)=>{
+    state.planningAssignments[index].id=id;
+    assertDayPlanningShape(state.planningAssignments[index]);
+  });
+  const foreign='dp_gantt_2026-12-07_Bedrijf B_P1_T1';
+  other.planningAssignments[0].id=foreign;
+  await writeStateCAS(scopedDatabase(db,A),{state,baseVersion:1,email:OWNER_A});
+  await writeStateCAS(scopedDatabase(db,B),{state:other,baseVersion:1,email:OWNER_B});
+  const create=(links,boardId='assembly')=>boards.onRequestPost(ctx(db,'/api/planboards',{method:'POST',
+    body:{action:'create',boardId,version:0,requestId:crypto.randomUUID(),name:'Dagplanning',
+      document:{view:'list',columns:[{id:'slot',name:'Ploeg'}],
+        rows:links.map((assignmentId,i)=>({id:'r'+i,cells:{slot:'Montage'},assignmentId}))}}}));
+  for(const id of ['','constructor','prototype','__proto__','x'.repeat(501),123]){
+    assert.equal((await create([id])).status,400);
+  }
+  assert.equal((await create(ids,'Bord met spaties')).status,400);
+  assert.equal((await create([foreign])).status,409);
+  const saved=await create(ids);
+  assert.equal(saved.status,200,JSON.stringify(await saved.clone().json()));
+  const loaded=await jsonBody(await boards.onRequestGet(ctx(db,'/api/planboards?id=assembly')));
+  assert.deepEqual(loaded.board.document.rows.map(row=>row.assignmentId),ids);
+  assert.equal(loaded.board.version,1);
+});
+
+test('planboard versions, undo, redo, locks and free text preserve canonical planning',async t=>{
+  const db=await fixture(t),boards=await import('../../../functions/api/planboards.js');
+  const doc={view:'vertical-week',columns:[{id:'slot',name:''}],rows:[{id:'row',cells:{slot:'Bus 7, acht uur'}}]};
+  const write=(action,version,fields={})=>boards.onRequestPost(ctx(db,'/api/planboards',{method:'POST',
+    body:{action,version,boardId:'assembly',requestId:crypto.randomUUID(),...fields}}));
+  const read=(query='',options={})=>boards.onRequestGet(ctx(db,'/api/planboards?id=assembly'+query,options));
+  const first=await write('create',0,{name:'Montage',document:doc});assert.equal(first.status,200,JSON.stringify(await first.clone().json()));
+  assert.equal((await read('',{companyId:B,email:OWNER_B})).status,404);
+  const updated={...doc,view:'calendar'};
+  const race=await Promise.all([write('save',1,{name:'Montage',document:updated}),write('save',1,{name:'Montage',document:updated})]);
+  assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await jsonBody(await write('undo',2))).board.document.view,'vertical-week');
+  assert.equal((await jsonBody(await write('redo',3))).board.document.view,'calendar');
+  assert.equal((await jsonBody(await write('lock',4))).board.locked,true);
+  assert.equal((await write('save',5,{name:'Montage',document:doc})).status,423);
+  assert.equal((await jsonBody(await write('unlock',5))).board.locked,false);
+  const invalid=await write('save',6,{name:'Montage',document:{...doc,rows:[{...doc.rows[0],assignmentId:'missing'}]}});
+  assert.equal(invalid.status,409);
+  assert.equal((await jsonBody(await read('&history=1'))).history.length,6);
+  assert.deepEqual((await jsonBody(await read('&version=1'))).board.document,doc);
+  assert.deepEqual(JSON.parse(db.sqlite.prepare("SELECT state_json FROM app_state WHERE tenant_id=?").get(A).state_json).planningAssignments||[],[]);
+});
+
+test('only platform operators can link native product tenants; every change preserves the previous mapping',async t=>{
+  const {onRequestGet,onRequestPost}=await import('../../../functions/api/platform-customers.js');
+  const db=await fixture(t),env={CWS_PLATFORM_ADMIN_EMAILS:OWNER_A};
+  const base={id:'steel',version:0,name:'Steel',products:{planning:A,material:'m1',weld:null},reason:'Accountcontrole'};
+  const write=(body,email=OWNER_A)=>onRequestPost(ctx(db,'/api/platform-customers',{env,email,method:'POST',body}));
+  const read=(query='',email=OWNER_A)=>onRequestGet(ctx(db,'/api/platform-customers'+query,{env,email}));
+  assert.equal((await write(base,OWNER_B)).status,403);
+  assert.equal((await write({...base,products:{...base.products,planning:'unknown'}})).status,409);
+  assert.equal((await write(base)).status,201);
+  const updated={...base,version:1,products:{...base.products,weld:'w1'}};
+  assert.equal((await write(updated)).status,200);
+  assert.equal((await write(updated)).status,409);
+  assert.equal((await write({...base,id:'second',products:{...base.products,planning:B}})).status,409);
+  assert.equal((await read('?id=steel',OWNER_B)).status,403);
+  const detail=await (await read('?id=steel')).json();
+  assert.deepEqual(detail.history.map(h=>h.products.weld),['w1',null]);
+  assert.equal(detail.history[0].updatedBy,OWNER_A);
+  assert.equal((await (await read('?q=Steel')).json()).customers.length,1);
+  assert.equal((await (await read('?q=missing')).json()).customers.length,0);
+  assert.throws(()=>db.sqlite.exec("DELETE FROM cws_platform_customer_history"),/IMMUTABLE/);
+});
+
+test('a project guest sees only explicitly shared boards in the selected company until access expires or is revoked',async t=>{
+  const db=await fixture(t),boards=await import('../../../functions/api/planboards.js');
+  const guest='guest@example.test',other='other@example.test';
+  const get=(query='',options={})=>boards.onRequestGet(ctx(db,'/api/planboards'+query,options));
+  const post=(body,options={})=>boards.onRequestPost(ctx(db,'/api/planboards',{...options,method:'POST',body}));
+  const asGuest={email:guest},inB={email:OWNER_B,companyId:B};
+  async function addGuest(company,email) {
+    await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,access_scope) VALUES(?,?,'Test','viewer','projects')").bind(company,email).run();
+    await db.prepare("INSERT INTO cws_project_members(company_id,email,project_id,role,created_by,updated_by) VALUES(?,?,'project-one','viewer',?,?)").bind(company,email,OWNER_A,OWNER_A).run();
+  }
+  async function create(boardId,name,options) {
+    const body={action:'create',boardId,version:0,name,requestId:crypto.randomUUID(),document:{view:'list',columns:[],rows:[]}};
+    assert.equal((await post(body,options)).status,200);
+  }
+  await addGuest(A,guest);await addGuest(A,other);await addGuest(B,guest);
+  await create('open','Company A');await create('hidden','Private');await create('open','Company B',inB);
+  const grant={action:'grant-view',boardId:'open',email:guest},revoke={...grant,action:'revoke-view'};
+  assert.deepEqual((await jsonBody(await get('',asGuest))).boards,[]);
+  assert.equal((await post({...grant,email:OWNER_A})).status,409);
+  assert.equal((await post({...grant,boardId:'missing'})).status,409);
+  assert.equal((await post(grant,asGuest)).status,403);
+  assert.equal((await post(grant)).status,200);
+  assert.equal((await post(grant)).status,200);
+  const members=await jsonBody(await get('?id=open&members=1'));
+  assert.deepEqual(members.members,[{email:guest}]);assert.deepEqual(members.eligible,[{email:guest},{email:other}]);
+  assert.deepEqual((await jsonBody(await get('',asGuest))).boards.map(b=>b.boardId),['open']);
+  assert.deepEqual((await jsonBody(await get('',{email:other}))).boards,[]);
+  assert.deepEqual((await jsonBody(await get('',{...asGuest,companyId:B}))).boards,[]);
+  const board=(await jsonBody(await get('?id=open',asGuest))).board;
+  assert.equal(board.name,'Company A');assert.deepEqual(board.document.rows,[]);assert.equal(board.updatedBy,undefined);
+  assert.equal((await get('?id=hidden',asGuest)).status,404);
+  assert.equal((await get('?id=open&history=1',asGuest)).status,403);
+  assert.equal((await get('?id=open&version=1',asGuest)).status,403);
+  assert.equal((await get('?id=open&members=1',asGuest)).status,403);
+  assert.equal((await post({action:'lock',boardId:'open',version:1,requestId:crypto.randomUUID()},asGuest)).status,403);
+  assert.equal((await post(revoke)).status,200);
+  assert.equal((await get('?id=open',asGuest)).status,404);
+  assert.equal((await post(grant)).status,200);
+  await db.prepare("UPDATE cws_project_members SET expires_at='2001-01-01' WHERE company_id=? AND email=?").bind(A,guest).run();
+  assert.equal((await get('?id=open',asGuest)).status,403);
+  assert.equal((await post(grant)).status,409);
+  await db.prepare("INSERT INTO cws_project_members(company_id,email,project_id,role,created_by,updated_by) VALUES(?,?,'later-project','viewer',?,?)").bind(A,guest,OWNER_A,OWNER_A).run();
+  assert.equal((await get('?id=open',asGuest)).status,404,'a later invitation cannot restore the board');
+  assert.equal((await post(grant)).status,200);
+  await db.prepare("UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?").bind(A,guest).run();
+  await db.prepare("UPDATE cws_project_members SET active=1 WHERE company_id=? AND email=? AND project_id='later-project'").bind(A,guest).run();
+  assert.equal((await get('?id=open',asGuest)).status,404,'restoring a revoked project requires fresh board authorization');
+  assert.equal((await post(grant)).status,200);
+  await db.prepare("UPDATE cws_memberships SET active=0 WHERE company_id=? AND email=?").bind(A,guest).run();
+  await db.prepare("UPDATE cws_memberships SET active=1 WHERE company_id=? AND email=?").bind(A,guest).run();
+  assert.equal((await get('?id=open',asGuest)).status,404);
+  assert.equal((await post(revoke)).status,200); // retry with no current grant
+  assert.deepEqual((await jsonBody(await get('?id=open&members=1'))).members,[]);
+  const events=db.sqlite.prepare("SELECT actor_email,action,metadata_json FROM audit_log WHERE tenant_id=? AND entity_type='planboard' AND entity_id='open' ORDER BY id").all(A);
+  assert.deepEqual(events.map(item=>item.action),['planboard_guest_granted','planboard_guest_revoked','planboard_guest_granted','planboard_guest_granted','planboard_guest_granted']);
+  assert.ok(events.every(item=>item.actor_email===OWNER_A&&JSON.parse(item.metadata_json).targetEmail===guest));
+});
+
+test('generated revision PDFs and their chunks commit atomically, replay once and respect the company quota',async t=>{
+  const db=await fixture(t),state=blank('Werkplaats');
+  state.projects.byId={voorbeeld:{id:'voorbeeld',name:'Werkplaats'}};state.projects.order=['voorbeeld'];
+  await writeStateCAS(scopedDatabase(db,A),{state,baseVersion:1,email:OWNER_A});
+  const data=Buffer.from('%PDF-1.4\n'+'a'.repeat(80000)+'\n%%EOF').toString('base64');
+  const save=(id,sequence,base64=data)=>revisionSave.onRequestPost(ctx(db,'/api/revision-save',{method:'POST',
+    headers:{'X-CWS-Revision-Pdf':'1'},body:{projectId:'voorbeeld',revision:{id,snapshot:{rows:[]}},archivePdf:{sequence,name:'Overzicht.pdf',base64}}}));
+  const count=table=>db.sqlite.prepare('SELECT count(*) AS n FROM '+table).get().n;
+  const conflict=await save('one',2);assert.equal(conflict.status,409);
+  assert.equal((await jsonBody(conflict)).details.sequence,1);
+  assert.equal(count('cws_files'),0);assert.equal(count('cws_file_chunks'),0);
+  const responses=await Promise.all([save('one',1),save('one',1)]);
+  assert.deepEqual(responses.map(r=>r.status),[200,200]);
+  assert.equal((await Promise.all(responses.map(jsonBody))).filter(r=>r.replayed).length,1);
+  assert.equal(count('cws_files'),1);assert.equal(count('cws_file_chunks'),2);
+  assert.equal((await save('one',1,Buffer.from('%PDF-1.4\nother\n%%EOF').toString('base64'))).status,409);
+  db.sqlite.prepare('UPDATE cws_companies SET file_quota_bytes=? WHERE id=?').run(110000,A);
+  const full=await save('two',2);assert.equal((await jsonBody(full)).code,'FILE_QUOTA_REACHED');
+  assert.equal(count('cws_files'),1);assert.equal(count('cws_file_chunks'),2);assert.equal(count('app_revisions'),1);
+});

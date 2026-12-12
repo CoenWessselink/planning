@@ -145,11 +145,23 @@ export const isDayPlanningRecord = row => dayFields.some(field => Object.hasOwn(
 const dayInvalid = message => { throw httpError(message, 400, 'DAY_PLANNING_INVALID'); };
 const dayText = (value, maximum = 10000) => typeof value === 'string' && value.length <= maximum;
 const dayNumber = (value, maximum = 1e9) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= maximum;
-const daySafeId = value => dayText(value, 500) && value.length > 0 && !['__proto__', 'prototype', 'constructor'].includes(value);
+export const daySafeId = value => dayText(value, 500) && value.length > 0 && !['__proto__', 'prototype', 'constructor'].includes(value);
 export function assertDayPlanningShape(row) {
   if (!isDayPlanningRecord(row)) return;
   if (!dayObject(row) || !daySafeId(row.id)) dayInvalid('Werkpakket heeft een ongeldige identiteit.');
   if (row.dayPlanningVersion !== undefined && row.dayPlanningVersion !== 1) dayInvalid('Onbekende dagplanningversie.');
+  if(row.staffPlan!==undefined){
+    const plan=row.staffPlan;
+    if(!dayObject(plan))dayInvalid('Ongeldige personeelsaanvraag.');
+    for(const [field,value] of Object.entries(plan)){
+      const valid=field==='preferred'?daySafeId(value):field==='staffSource'?['open','internal','hire'].includes(value):
+        field==='sequence'?Number.isInteger(value)&&value>=1&&value<=999999:
+        field==='percent'?dayNumber(value,100):
+        ['jobRole','transportNote'].includes(field)?dayText(value,120):
+        ['travelHours','setupHours','overtimeHours'].includes(field)&&dayNumber(value);
+      if(!valid)dayInvalid('Ongeldige personeels- of productiegegevens.');
+    }
+  }
   if (row.requiredPeople !== undefined && (!Number.isInteger(row.requiredPeople) || row.requiredPeople < 0 || row.requiredPeople > 10000)) dayInvalid('Benodigd aantal mensen is ongeldig.');
   if (row.releaseStatus !== undefined && !['concept', 'released'].includes(row.releaseStatus)) dayInvalid('Ongeldige vrijgavestatus.');
   if (row.locked !== undefined && typeof row.locked !== 'boolean') dayInvalid('Ongeldige vergrendeling.');
@@ -168,17 +180,38 @@ export function assertDayPlanningShape(row) {
     const seen = new Set();
     for (const requirement of row.requirements) {
       if (!dayObject(requirement) || !daySafeId(requirement.id) || seen.has(requirement.id) || !dayText(requirement.label, 1000) || !dayText(requirement.type, 100) || !['pending', 'ready', 'blocked'].includes(requirement.status)) dayInvalid('Een benodigdheid heeft ongeldige gegevens.');
+      if (requirement.critical !== undefined && typeof requirement.critical !== 'boolean') dayInvalid('Ongeldige vrijgavevoorwaarde.');
       if (requirement.quantity !== undefined && requirement.quantity !== null && !dayNumber(requirement.quantity)) dayInvalid('Hoeveelheid van een benodigdheid is ongeldig.');
       for (const key of ['unit', 'expectedAt', 'notes', 'url', 'reference']) if (requirement[key] !== undefined && !dayText(requirement[key], key === 'notes' ? 10000 : 1000)) dayInvalid('Benodigdheid bevat ongeldige tekst.');
+      if (requirement.type === 'weld-inspection' && requirement.url && requirement.url !== globalThis.CWS_DayPlanningModel.weldInspectionUrl(requirement.url)) dayInvalid('Vul de link naar de lasinspectie in WeldInspectPro in.');
       if (requirement.url && !/^https?:\/\//i.test(requirement.url)) dayInvalid('Gebruik een https- of http-link voor een document.');
-      if (Object.keys(requirement).some(key => !['id', 'type', 'label', 'status', 'quantity', 'unit', 'expectedAt', 'notes', 'url', 'reference'].includes(key))) dayInvalid('Benodigdheid bevat niet-ondersteunde velden.');
+      if (requirement.materialReservation !== undefined) {
+        const link = requirement.materialReservation;
+        if (!['material', 'machine', 'tool'].includes(requirement.type) || !dayObject(link) ||
+            !daySafeId(link.id) || !daySafeId(link.linkId) || !daySafeId(link.planningResourceId) ||
+            !Number.isSafeInteger(link.version) || link.version < 1 ||
+            Object.keys(link).some(key => !['id', 'linkId', 'planningResourceId', 'version'].includes(key)))
+          dayInvalid('Ongeldige verwijzing naar de reservering in CWS Materiaal.');
+      }
+      if (requirement.weldRevision !== undefined && (requirement.type !== 'weld-inspection' ||
+          !requirement.url || !dayText(requirement.weldRevision, 64) || !/^[0-9a-f]{64}$/.test(requirement.weldRevision)))
+        dayInvalid('Ongeldige revisie van de lasinspectie.');
+      if (Object.keys(requirement).some(key => !['id', 'type', 'label', 'status', 'quantity', 'unit', 'expectedAt', 'notes', 'url', 'reference', 'critical', 'materialReservation', 'weldRevision'].includes(key))) dayInvalid('Benodigdheid bevat niet-ondersteunde velden.');
       seen.add(requirement.id);
     }
   }
 }
 export function assertDayResourceShape(row) {
-  if (!dayObject(row) || row.planningMode === undefined) return;
+  if (!dayObject(row)) return;
   const model = globalThis.CWS_DayPlanningModel;
+  if (row.planningCertificates !== undefined) {
+    const certificates = row.planningCertificates;
+    if (!Array.isArray(certificates) || certificates.length > 500 || certificates.some(cert =>
+      !dayObject(cert) || !dayText(cert.name, 160) || !cert.name.trim() || !model.validDate(cert.validUntil))) {
+      dayInvalid('Een medewerkerscertificaat vereist een naam en een geldige einddatum.');
+    }
+  }
+  if (row.planningMode === undefined) return;
   if (!['unique', 'pool', 'consumable', 'requirement'].includes(row.planningMode)) dayInvalid('Ongeldige planningswijze voor het middel.');
   if (row.quantity !== undefined && row.quantity !== null && !dayNumber(row.quantity)) dayInvalid('Beschikbare hoeveelheid van het middel is ongeldig.');
   if (row.unit !== undefined && !dayText(row.unit, 100)) dayInvalid('Eenheid van het middel is ongeldig.');

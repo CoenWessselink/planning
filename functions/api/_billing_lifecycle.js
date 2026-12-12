@@ -93,12 +93,12 @@ async function settleEntitlements(db,env,order,payment){
     billing_access_until=(SELECT access_until FROM cws_billing_orders WHERE id=?),updated_at=?
     WHERE id=? AND EXISTS(SELECT 1 FROM cws_billing_orders WHERE id=? AND status='paid' AND chargeback_cents=0 AND refunded_cents<total_cents AND access_until IS NOT NULL)
     AND (billing_access_until IS NULL OR billing_access_until<=(SELECT access_until FROM cws_billing_orders WHERE id=?))
-    AND ? >= (SELECT COUNT(*) FROM cws_memberships WHERE company_id=? AND active=1)`).bind(plan.seatLimit,JSON.stringify(plan.moduleIds),plan.id,order.id,order.provider_subscription_id,order.id,now(),order.company_id,order.id,order.id,plan.seatLimit,order.company_id));
+    AND ? >= (SELECT COUNT(*) FROM cws_reserved_company_seats WHERE company_id=?)`).bind(plan.seatLimit,JSON.stringify(plan.moduleIds),plan.id,order.id,order.provider_subscription_id,order.id,now(),order.company_id,order.id,order.id,plan.seatLimit,order.company_id));
   await db.batch(statements);
   const fresh=await getCompanyOrder(db,order.company_id,order.id);
   await recordInvoice(db,env,fresh);
   if(!reversed&&order.mode==='live'){
-    const effective=await db.prepare('SELECT billing_access_until,(SELECT COUNT(*) FROM cws_memberships WHERE company_id=? AND active=1) AS seats FROM cws_companies WHERE id=?').bind(order.company_id,order.company_id).first();
+    const effective=await db.prepare('SELECT billing_access_until,(SELECT COUNT(*) FROM cws_reserved_company_seats WHERE company_id=?) AS seats FROM cws_companies WHERE id=?').bind(order.company_id,order.company_id).first();
     if(Number(effective.seats)>plan.seatLimit&&(!effective.billing_access_until||effective.billing_access_until<fresh.access_until)){
       await db.prepare("UPDATE cws_billing_orders SET fulfillment_status='review_required',last_error_code=CASE WHEN last_error_code='PREVIOUS_PAYMENT_REVIEW_REQUIRED' THEN last_error_code ELSE 'PLAN_SEAT_LIMIT_BELOW_USAGE' END WHERE id=?").bind(order.id).run();
       throw httpError('De betaling is ontvangen, maar het aantal actieve gebruikers overschrijdt het pakket. Pas de gebruikers aan en controleer de betaling opnieuw.',409,'ENTITLEMENT_REVIEW_REQUIRED');

@@ -34,3 +34,20 @@
 html[lang=en] .hero-photo~.container .hero-note:after{content:' · Illustrative construction photograph'}
 html[lang=de] .hero-photo~.container .hero-note:after{content:' · Symbolfoto aus der Baubranche'}
 @media print{.language-switcher{display:none}}
+
+/* Keep service dates and delivery results readable without splitting words. */
+@media(max-width:900px){
+  #planning-mail-status .table-wrap{overflow:visible}
+  #planning-mail-status table,#planning-mail-status tbody{display:block;width:100%;min-width:0}
+  #planning-mail-status thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #planning-mail-status tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px 0;border-top:1px solid var(--line)}
+  #planning-mail-status td{display:block;min-width:0;border:0;padding:0;line-height:1.45;overflow-wrap:normal;white-space:normal}
+  #planning-mail-status td:first-child{grid-column:1/-1;font-weight:700;font-size:15px}
+  #planning-mail-status td:nth-child(3){grid-column:1/-1}
+  #planning-mail-status td:nth-child(4){grid-column:2;grid-row:2}
+  #planning-mail-status td:nth-child(5){grid-column:1/-1}
+  #planning-mail-status td[data-label]::before{content:attr(data-label) " ";color:#465971}
+  #planning-mail-status td[data-empty]{display:none}
+  #planning-mail-status .status{white-space:normal}
+  #planning-mail-status td small{overflow-wrap:anywhere}
+}

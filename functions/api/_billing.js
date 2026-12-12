@@ -81,11 +81,11 @@ export async function settingsView(db, env) {
     taxRateBps:config.tax_rate_bps, termsVersion:config.terms_version, seller:config.seller,
     plans:config.plans.map(p => planView(p, config, {hideUnapproved:false})), runtime:runtimeBilling(env), updatedAt:config.updated_at };
 }
-export function normalizeBillingAddress(value = {}, {seller = false, required = true} = {}) {
+export function normalizeBillingAddress(value = {}, {seller = false, required = true, accountEmail = ''} = {}) {
   const clean = (key, max=180) => cleanString(value[key] || '', { max, field:key, allowEmpty:!required });
   const result = { name:clean(seller ? 'legalName' : 'name'), addressLine:clean('addressLine'), postalCode:clean('postalCode',24), city:clean('city',100),
     country:cleanString(value.country || 'NL', {max:2, pattern:/^[A-Z]{2}$/, field:'Land', allowEmpty:false}),
-    email:value.email ? normalizeEmail(value.email) : '', vatId:cleanString(value.vatId || '',{max:40}),
+    email:value.email || accountEmail ? normalizeEmail(value.email || accountEmail) : '', vatId:cleanString(value.vatId || '',{max:40}),
     registrationId:cleanString(value.registrationId || '',{max:40}) };
   if (required && !result.email) throw httpError('E-mailadres ontbreekt.',400,'EMAIL_REQUIRED');
   if(Object.values(result).some(v=>!supportsInvoiceText(v)))throw httpError('De factuurgegevens bevatten een teken dat het factuurlettertype nog niet ondersteunt.',400,'INVOICE_CHARACTER_UNSUPPORTED');
@@ -230,9 +230,9 @@ export async function startCheckout(scope,env,body) {
   const requestedLanguage=language(body.language);
   if(!['pending','active'].includes(company.status))throw httpError('Dit bedrijf kan momenteel geen abonnement afsluiten.',409,'COMPANY_NOT_BILLABLE');
   const {config,runtime,view,legal}=await billingPlan(db,env,body.planId);
-  const usedSeats=await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(tenantId).first();
+  const usedSeats=await db.prepare('SELECT COUNT(*) AS n FROM cws_reserved_company_seats WHERE company_id=?').bind(tenantId).first();
   if(Number(usedSeats.n)>view.seatLimit)throw httpError('Dit pakket heeft minder gebruikersplaatsen dan er momenteel actief zijn. Pas eerst de gebruikers aan.',409,'PLAN_SEAT_LIMIT_BELOW_USAGE');
-  const billing=normalizeBillingAddress(body.billing,{required:true});
+  const billing=normalizeBillingAddress(body.billing,{accountEmail:identity.email});
   // Cross-border VAT/reverse-charge is deliberately not inferred from a VAT ID.
   if(billing.country!==config.seller.country)throw httpError('Voor een buitenlands factuuradres is een offerte op maat nodig.',400,'BILLING_COUNTRY_REVIEW_REQUIRED');
   if(body.acceptTerms!==true||body.termsVersion!==config.terms_version)throw httpError('Accepteer de actuele verkoopvoorwaarden.',400,'TERMS_ACCEPTANCE_REQUIRED');

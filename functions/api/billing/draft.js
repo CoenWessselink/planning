@@ -15,13 +15,13 @@ export async function onRequestPost({request, env}) {
       throw httpError('Controleer uw gegevens voordat u verdergaat.',400,'CHECKOUT_DRAFT_INVALID');
     }
     const accountEmail = normalizeEmail(body.accountEmail);
-    const billing = normalizeBillingAddress(body.billing);
+    const billing = normalizeBillingAddress(body.billing,{accountEmail});
     const offer = await catalog(env.DB,env);
     if (!offer.orderIntakeAvailable || !offer.plans.some(plan => plan.id === body.planId && plan.enabled && plan.amountCents > 0)) {
       throw httpError('Dit abonnement is momenteel niet beschikbaar. Controleer de pakketkeuze.',409,'CHECKOUT_PLAN_UNAVAILABLE');
     }
     if (billing.country !== 'NL') throw httpError('Online bestellen is beschikbaar voor Nederlandse factuuradressen.',400,'BILLING_COUNTRY_UNSUPPORTED');
-    if (offer.legal && !/^\d{8}$/.test(billing.registrationId)) {
+    if (offer.legal && billing.registrationId && !/^\d{8}$/.test(billing.registrationId)) {
       throw httpError('Vul uw KvK-nummer van acht cijfers in.',400,'BUSINESS_REGISTRATION_REQUIRED');
     }
 

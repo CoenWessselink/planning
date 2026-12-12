@@ -129,7 +129,12 @@ test('R06 provisioning retries preserve actual planning, committed history and e
   assert.ok(responses.every(r=>r.status===201));assert.equal(responses[0].company.id,responses[1].company.id);const id=responses[0].company.id;
   const model=JSON.parse(DEFAULT_STATE_JSON);model.projects={order:['P-old'],byId:{'P-old':{id:'P-old',name:'Bewaar bestaande planning'}},deptHours:[]};
   await writeStateCAS(scopedDatabase(db,id),{state:model,baseVersion:1,email});
-  await db.prepare('INSERT INTO app_revisions(tenant_id,project_id,revision_id,snapshot_json,created_by) VALUES(?,?,?,?,?)').bind(id,'P-old','R01',JSON.stringify({name:'Historische revisie'}),email).run();
+  const numbered=db.sqlite.prepare("SELECT name FROM pragma_table_info('app_revisions') WHERE name='sequence_no'").get();
+  const columns='tenant_id,project_id,revision_id,snapshot_json,created_by';
+  const sql=numbered
+    ? 'INSERT INTO app_revisions('+columns+',sequence_no) VALUES(?,?,?,?,?,1)'
+    : 'INSERT INTO app_revisions('+columns+') VALUES(?,?,?,?,?)';
+  await db.prepare(sql).bind(id,'P-old','R01',JSON.stringify({name:'Historische revisie'}),email).run();
   await db.prepare('UPDATE cws_companies SET settings_json=? WHERE id=?').bind(JSON.stringify({customExistingField:{revision:'keep'},displayName:'Bestaande kop'}),id).run();
   const history=()=>Object.fromEntries(['app_state','app_state_commits','app_state_chunks','app_revisions','audit_log'].map(table=>[table,JSON.stringify(db.sqlite.prepare('SELECT * FROM '+table+' WHERE tenant_id=? ORDER BY rowid').all(id))]));
   const before=history(),profile=(await db.prepare('SELECT settings_json FROM cws_companies WHERE id=?').bind(id).first()).settings_json;

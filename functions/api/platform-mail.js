@@ -1,0 +1,115 @@
+import {errorResponse, httpError, json, optionsResponse} from './_shared.js';
+import {requirePlatformContext} from './_tenancy.js';
+import {revisionAvailable} from './_revision_mail.js';
+import {available as planboardAvailable} from './_planboard_revision_mail.js';
+
+const pageSize = 20;
+const invalid = () => httpError('Ongeldige selectie voor mailstatus.',400,'MAIL_QUERY_INVALID');
+const revisionFields = available => `mail_status AS status, mail_attempts AS attempts,
+  mail_attempted_at AS attemptedAt, mail_error_code AS errorCode,
+  acknowledged_at AS acknowledgedAt,
+  CASE WHEN mail_next_attempt_at IS NOT NULL AND (${available}) THEN mail_next_attempt_at END AS nextAttemptAt`;
+
+// Only fixed SQL fragments. Keep addresses, tokens, delivery IDs, provider
+// responses and document contents out of the result, including support reads.
+const streams = {
+  welcome: {
+    table:'cws_companies',
+    scope:"id=? AND CASE WHEN json_valid(settings_json) THEN json_extract(settings_json,'$._welcomeEmail.version')=1 END",
+    fields:`json_extract(settings_json,'$._welcomeEmail.status') AS status,
+      json_extract(settings_json,'$._welcomeEmail.attemptedAt') AS attemptedAt`
+  },
+  invitation: {table:'cws_invitations', fields:'delivery_status AS status'},
+  workPackage: {
+    table:'cws_planning_shares', scope:"company_id=? AND delivery_status <> 'not_requested'",
+    fields:'delivery_status AS status'
+  },
+  service: {table:'cws_service_mail', fields:`kind,status,attempts,attempted_at AS attemptedAt,error_code AS errorCode,
+    CASE WHEN status IN('pending','failed','not_configured') THEN due_at END AS nextAttemptAt`},
+  invoice: {
+    table:'cws_billing_invoice_mail',
+    fields:`status, mode, attempts, attempted_at AS attemptedAt, last_error_code AS errorCode,
+      CASE WHEN mode='live' AND status IN ('pending','failed','not_configured')
+        THEN next_attempt_at END AS nextAttemptAt`
+  },
+  gantt: {table:'cws_revision_dispatch', scope:'company_id=? AND notify=1', fields:revisionFields(revisionAvailable)},
+  planboard: {table:'cws_planboard_deliveries', scope:'company_id=? AND notify=1', fields:revisionFields(planboardAvailable)}
+};
+// Website intake and support notifications belong to the operator inbox.
+// They are never joined into an individual customer's activity.
+const inbox = {
+  table:'cws_inbox_notifications', scope:'1=1',
+  fields:'status, source_kind AS kind, attempted_at AS attemptedAt'
+};
+
+const statuses = new Set(['not_sent','pending','queued','sending','sent','delivered',
+  'failed','not_configured','uncertain','cancelled','test_blocked']);
+const knownErrors = new Set([
+  'APP_URL_INVALID','ACCEPTANCE_UNCERTAIN','BILLING_MAIL_ACCEPTANCE_UNCERTAIN',
+  'BILLING_TEST_MAIL_BLOCKED','BILLING_MAIL_RECIPIENT_INVALID','BILLING_MAIL_URL_NOT_CONFIGURED',
+  'BILLING_MAIL_BUILD_FAILED','BILLING_MAIL_FAILED','BILLING_MAIL_NOT_CONFIGURED',
+  'E_SENDER_NOT_VERIFIED','E_SENDER_DOMAIN_NOT_AVAILABLE','E_SENDER_DOMAIN_NOT_CONFIGURED',
+  'E_EMAIL_SENDING_NOT_READY','E_RECIPIENT_PLAN_RESTRICTED','E_ACCOUNT_SUSPENDED',
+  'E_RECIPIENT_NOT_ALLOWED','E_RECIPIENT_SUPPRESSED','E_CONTENT_TOO_LARGE','E_DELIVERY_FAILED',
+  'E_RATE_LIMIT_EXCEEDED','E_DAILY_LIMIT_EXCEEDED','E_VALIDATION_ERROR'
+]);
+
+function timestamp(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:\.\d+)?Z?$/.test(value)) return null;
+  const time = Date.parse(value.replace(' ','T').replace(/Z$/,'')+'Z');
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+}
+
+function view(row, source) {
+  const status = statuses.has(row.status) ? row.status : 'unknown';
+  const attemptedAt = timestamp(row.attemptedAt);
+  const nextAttemptAt = timestamp(row.nextAttemptAt);
+  const errorCode = row.errorCode ? (knownErrors.has(row.errorCode) ? row.errorCode : 'OTHER') : null;
+  return {
+    createdAt:timestamp(row.createdAt), status, attemptedAt, nextAttemptAt, errorCode,
+    attempts:Number.isSafeInteger(row.attempts) && row.attempts>=0 ? row.attempts : null,
+    providerAccepted:status==='sent'||status==='delivered',
+    providerReportedDelivery:status==='delivered',
+    acknowledgedAt:timestamp(row.acknowledgedAt),
+    ...(source==='invoice' ? {mode:row.mode} : {}),
+    ...(source==='inbox'||source==='service' ? {kind:row.kind} : {})
+  };
+}
+
+async function page(db, source, companyId, before) {
+  const {table, fields, scope='company_id=?'} = source==='inbox' ? inbox : streams[source];
+  const values = companyId ? [companyId] : [];
+  if (before) values.push(before);
+  const {results} = await db.prepare(`SELECT d.rowid AS position, d.created_at AS createdAt, ${fields}
+    FROM ${table} AS d WHERE ${scope}${before ? ' AND d.rowid<?' : ''}
+    ORDER BY d.rowid DESC LIMIT ?`).bind(...values,pageSize+1).all();
+  const rows = results.slice(0,pageSize);
+  return {items:rows.map(row=>view(row,source)), before:results.length>pageSize ? rows.at(-1).position : null};
+}
+
+export async function onRequestGet(context) {
+  try {
+    const {db} = await requirePlatformContext(context);
+    const q = new URL(context.request.url).searchParams;
+    for (const key of q.keys()) {
+      if (!['companyId','source','before'].includes(key) || q.getAll(key).length!==1) throw invalid();
+    }
+    const source = q.get('source'), companyId = q.get('companyId');
+    if (source!==null && source!=='inbox' && !Object.hasOwn(streams,source)) throw invalid();
+    const before = Number(q.get('before'));
+    if (q.has('before') && (!source || !/^[1-9]\d*$/.test(q.get('before')) || !Number.isSafeInteger(before))) throw invalid();
+    if (source==='inbox') {
+      if (companyId!==null) throw invalid();
+    } else {
+      if (!companyId || !/^[a-zA-Z0-9_-]{1,80}$/.test(companyId)) throw invalid();
+      if (!await db.prepare('SELECT 1 FROM cws_companies WHERE id=?').bind(companyId).first())
+        throw httpError('Bedrijfsomgeving niet gevonden.',404,'COMPANY_NOT_FOUND');
+    }
+    const sources = source ? [source] : Object.keys(streams);
+    const pages = await Promise.all(sources.map(async key=>[key, await page(db,key,companyId,before)]));
+    return json({ok:true,companyId,streams:Object.fromEntries(pages)});
+  } catch (error) { return errorResponse(error); }
+}
+
+export function onRequestOptions() { return optionsResponse('GET,OPTIONS'); }
+export function onRequest() { return json({ok:false},405,{Allow:'GET,OPTIONS'}); }

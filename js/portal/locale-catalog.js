@@ -1,5 +1,31 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Verzoek hervatten":{"en":"Resume request","de":"Anfrage fortsetzen"},
+  "Als dit verzoek nog niet is verwerkt, wordt het nu uitgevoerd.":{"en":"If this request has not been processed yet, it will be executed now.","de":"Wenn diese Anfrage noch nicht bearbeitet wurde, wird sie jetzt ausgeführt."},
+  "Producttoegang":{"en": "Product access", "de": "Produktzugang"},
+  "Toegang intrekken":{"en": "Revoke access", "de": "Zugang entziehen"},
+  "Toegang herstellen":{"en": "Restore access", "de": "Zugang wiederherstellen"},
+  "Deze gebruiker verliest toegang tot dit product bij dit bedrijf.":{"en": "This user will lose access to this product at this company.", "de": "Dieser Benutzer verliert den Zugang zu diesem Produkt in diesem Unternehmen."},
+  "De bestaande rol blijft behouden. Het abonnement verandert niet.":{"en": "The existing role and subscription will be retained.", "de": "Die bestehende Rolle und das Abonnement bleiben erhalten."},
+  "Vul de reden van de wijziging in.":{"en": "Enter a reason for the change.", "de": "Geben Sie einen Grund für die Änderung ein."},
+  "Toegangshistorie":{"en": "Access history", "de": "Zugriffsverlauf"},
+  "Uitgevoerd":{"en": "Applied", "de": "Ausgeführt"},
+  "Geweigerd":{"en": "Rejected", "de": "Abgelehnt"},
+  "Uitkomst onbekend":{"en": "Outcome unknown", "de": "Ergebnis unbekannt"},
+  "CWS Planning · Verzendstatus":{"en": "CWS Planning · Email status", "de": "CWS Planning · Versandstatus"},
+  "Maximaal 20 recente berichten per type. Verzending bevestigt geen ontvangst.":{"en": "Up to 20 recent messages per type. Sending does not confirm receipt.", "de": "Bis zu 20 aktuelle Nachrichten pro Typ. Der Versand bestätigt keinen Empfang."},
+  "Herinnering":{"en":"Reminder","de":"Erinnerung"},
+  "Betaling mislukt":{"en":"Payment failed","de":"Zahlung fehlgeschlagen"},
+  "Opzegging":{"en":"Cancellation","de":"Kündigung"},
+  "Rechten gewijzigd":{"en":"Permissions changed","de":"Berechtigungen geändert"},
+  "Mailinstelling vereist":{"en":"Email setup required","de":"E-Mail-Einrichtung erforderlich"},
+  "Bezorging gemeld":{"en":"Delivery reported","de":"Zustellung gemeldet"},
+  "Welkom":{"en": "Welcome", "de": "Willkommen"},
+  "Werkpakket":{"en": "Work package", "de": "Arbeitspaket"},
+  "Planbord":{"en": "Planboard", "de": "Plantafel"},
+  "Pogingen":{"en": "Attempts", "de": "Versuche"},
+  "Volgende poging":{"en": "Next attempt", "de": "Nächster Versuch"},
+  "Geen berichten gevonden.":{"en": "No messages found.", "de": "Keine Nachrichten gefunden."},
   "Startgegevens": {"en": "Starting data", "de": "Startdaten"},
   "Basisdemo met voorbeeldproject": {"en": "Starter demo with an example project", "de": "Basisdemo mit Beispielprojekt"},
   "Lege bedrijfsomgeving": {"en": "Empty company workspace", "de": "Leere Unternehmensumgebung"},
@@ -2746,4 +2772,24 @@ window.CWSLocale?.register({
     "en": "{0} files saved.",
     "de": "{0} Dateien gespeichert."
   }
+});
+
+window.CWSLocale?.register({
+  "Centrale klantdossiers":{"en":"Central customer records","de":"Zentrale Kundenakten"},
+  "Alle klantdossiers":{"en":"All customer records","de":"Alle Kundenakten"},
+  "Klantdossier toevoegen":{"en":"Add customer record","de":"Kundenakte anlegen"},
+  "Productkoppelingen bewerken":{"en":"Edit product links","de":"Produktverknüpfungen bearbeiten"},
+  "Productomgevingen":{"en":"Product workspaces","de":"Produktumgebungen"},
+  "Producten":{"en":"Products","de":"Produkte"},
+  "Geen productkoppeling":{"en":"No product linked","de":"Kein Produkt verknüpft"},
+  "Koppeling nog niet geverifieerd":{"en":"Link awaiting verification","de":"Verknüpfung noch nicht bestätigt"},
+  "Productgegevens tijdelijk niet beschikbaar":{"en":"Product data temporarily unavailable","de":"Produktdaten vorübergehend nicht verfügbar"},
+  "Productomgeving niet gevonden":{"en":"Product workspace not found","de":"Produktumgebung nicht gefunden"},
+  "Gebruikers / limiet":{"en":"Users / limit","de":"Benutzer / Limit"},
+  "Bedrijfsnaam of product-ID":{"en":"Company name or product ID","de":"Firmenname oder Produkt-ID"},
+  "Wijzigingshistorie":{"en":"Change history","de":"Änderungshistorie"},
+  "Reden van de wijziging":{"en":"Reason for change","de":"Änderungsgrund"},
+  "Eerdere wijzigingen":{"en":"Earlier changes","de":"Frühere Änderungen"},
+  "Geen klantdossiers gevonden.":{"en":"No customer records found.","de":"Keine Kundenakten gefunden."},
+  "Volgende pagina":{"en":"Next page","de":"Nächste Seite"}
 });

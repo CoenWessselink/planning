@@ -130,7 +130,7 @@ for(const delivery of ['not_requested','not_configured','sent','failed'])test('m
   const configured={CWS_MAIL_FROM:'CWS <info@example.test>',RESEND_API_KEY:'fixture-mail-token'};
   const created=await create(db,{sendEmail:delivery!=='not_requested'},{environment:delivery==='not_configured'?{}:configured});
   assert.equal(created.httpStatus,201);assert.equal(created.deliveryStatus,delivery);assert.equal(created.emailSent,delivery==='sent');assert.equal(calls.length,['sent','failed'].includes(delivery)?1:0);
-  if(calls.length){assert.equal(calls[0].options.redirect,'manual');assert.deepEqual(calls[0].body.to,[RECIPIENT]);assert.ok(calls[0].body.text.includes(created.shareUrl));assert.match(calls[0].body.text,/uitsluitend dit werkpakket/);assert.ok(!calls[0].body.text.includes('Het hele project'));assert.ok(!calls[0].body.text.includes('SECRET'));}
+  if(calls.length){assert.equal(calls[0].options.redirect,'manual');assert.deepEqual(calls[0].body.to,[RECIPIENT]);assert.ok(calls[0].body.text.includes(created.shareUrl));assert.match(calls[0].body.text,/only this work package/);assert.ok(!calls[0].body.text.includes('Het hele project'));assert.ok(!calls[0].body.text.includes('SECRET'));}
   const row=await db.prepare('SELECT delivery_status,provider_message_id FROM cws_planning_shares WHERE id=?').bind(created.share.id).first();assert.equal(row.delivery_status,delivery);assert.equal(row.provider_message_id,delivery==='sent'?'share-message-1':null);
 });
 
@@ -161,8 +161,8 @@ for(const scenario of [
     assert.equal(claim.delivery_status,'sending');assert.equal(claim.provider_message_id,null);
     const request=requests[0];assert.equal(request.url,'https://cws-planning-mail.internal/send');assert.equal(request.authorization,false);assert.equal(request.redirect,'manual');
     assert.deepEqual(Object.keys(request.body).sort(),['recipient','subject','text']);assert.equal(request.body.recipient,RECIPIENT);
-    assert.match(request.body.subject,/^Werkpakket Hal Noord \/ Lassen liggers/);assert.ok(request.body.text.includes(created.shareUrl));
-    assert.match(request.body.text,/uitsluitend dit werkpakket/);assert.doesNotMatch(request.body.text,/SECRET|costRate|999999|Het hele project/);
+    assert.match(request.body.subject,/^Work package Hal Noord \/ Lassen liggers/);assert.ok(request.body.text.includes(created.shareUrl));
+    assert.match(request.body.text,/only this work package/);assert.doesNotMatch(request.body.text,/SECRET|costRate|999999|Het hele project/);
   }
   if(scenario.delivery==='sent'){
     assert.equal(messages.length,1);assert.equal(messages[0].to,RECIPIENT);assert.deepEqual(messages[0].from,{email:'noreply@cws-planning.com',name:'CWS Planning'});
@@ -225,4 +225,32 @@ test('missing additive migration is reported explicitly without changing members
   const response=await create(db);assert.equal(response.httpStatus,503);assert.equal(response.code,'PLANNING_SHARE_MIGRATION_REQUIRED');
   assert.equal((await stored(db)).version,before.version);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE email=?').bind(RECIPIENT).first()).n,0);
+});
+
+test('personal work orders bind hours, receipts and issues to the current assignment and employee',async t=>{
+  const {onRequest:work}=await import('../../../functions/api/personal-work.js');
+  const db=await fixture(t);
+  await account(db,RECIPIENT,'viewer');
+  await change(db,s=>{s.settings.tables.employees[0].email=RECIPIENT;});
+  const get=(id,email=RECIPIENT)=>call(work,db,'/api/personal-work?assignmentId='+id,{email});
+  const send=body=>call(work,db,'/api/personal-work',{method:'POST',email:RECIPIENT,body});
+  const opened=await get('A1');assert.equal(opened.httpStatus,200,JSON.stringify(opened));
+  assert.equal(opened.work.resources[0].id,'LB1');
+  assert.equal((await get('A2')).httpStatus,404);
+  assert.equal((await get('A1',ADMIN)).httpStatus,404);
+  const event={assignmentId:'A1',kind:'hours',minutes:90,requestId:crypto.randomUUID(),fingerprint:opened.fingerprint};
+  assert.equal((await send(event)).records[0].minutes,90);
+  assert.equal((await send(event)).records.length,1);
+  assert.equal((await send({...event,minutes:120})).httpStatus,409);
+  assert.equal((await send({...event,requestId:crypto.randomUUID(),minutes:0})).httpStatus,400);
+  for(const [kind,note] of [['workorder','Hal A klaar'],['issue','Gereedschap defect'],['scan','LB1'],['receipt','']]){
+    assert.equal((await send({...event,kind,note,requestId:crypto.randomUUID()})).httpStatus,200);
+  }
+  assert.equal((await send({...event,kind:'scan',note:'LB2',requestId:crypto.randomUUID()})).httpStatus,400);
+  await change(db,s=>{s.planningAssignments[0].location='Hal B';});
+  assert.equal((await get('A1')).records.find(r=>r.kind==='receipt').current,false);
+  assert.equal((await send({...event,requestId:crypto.randomUUID()})).httpStatus,409);
+  await change(db,s=>{s.planningAssignments[0].employeeIds=[];});
+  assert.equal((await get('A1')).httpStatus,404);
+  assert.equal((await send(event)).httpStatus,404);
 });

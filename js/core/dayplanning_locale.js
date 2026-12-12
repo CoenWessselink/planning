@@ -9,6 +9,7 @@
     "Klik op + om werk in te plannen of op Splitsen om de uren te verdelen.": { en: "Choose + to schedule work or Split to divide the hours.", de: "Wählen Sie + zum Einplanen oder Aufteilen zum Verteilen der Stunden." },
     "Klik op + om werk in te plannen. In de weergave Mensen kun je het naar een medewerker slepen.": { en: "Choose + to schedule work. In the People view, you can drag it onto an employee.", de: "Wählen Sie + zum Einplanen. In der Personenansicht können Sie Arbeit auf einen Mitarbeiter ziehen." },
     "Splitsen": { en: "Split", de: "Aufteilen" },
+    "Selecteer maximaal 100 werkpakketten voor één simulatie.": { en: "Select up to 100 work packages for one simulation.", de: "Wählen Sie für eine Simulation höchstens 100 Arbeitspakete aus." },
     "Werkpakket splitsen": { en: "Split work package", de: "Arbeitspaket aufteilen" },
     "Mensuren nieuw deel": { en: "Person-hours for the new part", de: "Personenstunden für den neuen Teil" },
     "Werkpakket opgesplitst.": { en: "Work package split.", de: "Arbeitspaket aufgeteilt." },

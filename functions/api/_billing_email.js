@@ -1,4 +1,5 @@
 import { invoiceNumber, invoicePdf } from './_billing_pdf.js';
+import { customerMailUrl } from './_mail_layout.js';
 import { language } from './_navigation.js';
 import { sendBillingInvoiceEmail } from './_mail.js';
 
@@ -15,23 +16,23 @@ const copy = {
 };
 
 function messageFor(row, env) {
-  const data = parse(row.snapshot_json), lang = language(data.language), labels = copy[lang];
+  const data = parse(row.snapshot_json), lang = language(data.language), labels = copy.en;
   const recipient = String(data.billing?.email || '').trim().toLowerCase();
   if (!EMAIL.test(recipient) || recipient.length > 254) throw new Error('BILLING_MAIL_RECIPIENT_INVALID');
   let origin;
   try { const url = new URL(env.CWS_APP_URL); if (url.protocol === 'https:' && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash) origin = url.origin; } catch {}
   if (!origin) throw new Error('BILLING_MAIL_URL_NOT_CONFIGURED');
-  const url = new URL('/betalen/status/', origin);
+  const url = new URL('/betalen/status/', customerMailUrl(origin));
   url.searchParams.set('orderId', row.order_id); url.searchParams.set('company', row.company_id); url.searchParams.set('lang', lang);
   const number = invoiceNumber(row), credit = row.kind === 'credit';
   const money = value => new Intl.NumberFormat({nl:'nl-NL',en:'en-GB',de:'de-DE'}[lang], {style:'currency',currency:data.currency || 'EUR'}).format(Number(value) / 100);
-  const date = value => new Intl.DateTimeFormat({nl:'nl-NL',en:'en-GB',de:'de-DE'}[lang], {dateStyle:'long',timeZone:'UTC'}).format(new Date(value));
+  const date = value => new Intl.DateTimeFormat('en-GB', {dateStyle:'long',timeZone:'UTC'}).format(new Date(value));
   const text = [row.mode === 'test' ? labels.test : '', credit ? labels.refunded : labels.paid,
     `${credit ? labels.credit : labels.invoice}: ${number}`,
     `${labels.company}: ${String(data.billing?.name || '')}`, `${labels.plan}: ${String(data.planName || 'CWS Planning')}`,
     data.accessFrom && data.accessUntil ? `${labels.period}: ${date(data.accessFrom)} – ${date(data.accessUntil)}` : '',
     `${labels.net}: ${money(row.amount_cents)}\n${labels.tax}: ${money(row.tax_cents)}\n${labels.total}: ${money(row.total_cents)}`,
-    `${labels.open}: ${url.href}`, labels.access, labels.questions].filter(Boolean).join('\n\n');
+    labels.access, labels.questions, `${labels.open}: ${url.href}`].filter(Boolean).join('\n\n');
   const bytes = invoicePdf(row); let binary = '';
   for (let offset = 0; offset < bytes.length; offset += 16384) binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384));
   return {recipient, subject:`${row.mode === 'test' ? 'TEST — ' : ''}CWS Planning — ${credit ? labels.credit : labels.invoice} ${number}`, text,

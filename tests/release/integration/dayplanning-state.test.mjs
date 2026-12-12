@@ -155,3 +155,21 @@ test('project guest gets day details and safe availability but cannot reserve fo
   const next = copy(view); next.planningAssignments[0].employeeIds.push('Piet'); const merged = authorizeProjectState(state, next, user); assert.deepEqual(merged.planningAssignments[0].employeeIds, ['Jan', 'Piet']); assert.equal(merged.planningAssignments[1].title, 'PRIVATE ASSIGNMENT');
   const attack = copy(view); attack.planningAssignments[0].resourceBookings = [{ resourceId: 'Foreign', quantity: 1 }]; assert.throws(() => authorizeProjectState(state, attack, user), error => error.code === 'PROJECT_SCOPE_FORBIDDEN');
 });
+
+test('release requires current staff certificates and a rejected change preserves the saved job', async t => {
+  const { db, state, version } = await setup(t);
+  const next = copy(state);
+  const job = next.planningAssignments[0];
+  job.employeeIds = ['Jan', 'Piet'];
+  job.releaseStatus = 'released';
+  job.requirements.push({ id: 'Cert', type: 'certificate', label: 'Toegang', critical: true, status: 'pending' });
+  next.resources.byId.Jan.planningCertificates = [{ name: 'Toegang', validUntil: job.date }];
+  next.resources.byId.Piet.planningCertificates = [{ name: 'Toegang', validUntil: '2026-12-06' }];
+  const rejected = await save(db, next, version);
+  assert.equal(rejected.status, 409, await rejected.clone().text());
+  assert.deepEqual(await read(db), state);
+  next.resources.byId.Piet.planningCertificates[0].validUntil = '2027-01-01';
+  const accepted = await save(db, next, version);
+  assert.equal(accepted.status, 200, await accepted.clone().text());
+  assert.equal((await read(db)).planningAssignments[0].releaseStatus, 'released');
+});

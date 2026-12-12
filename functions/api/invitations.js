@@ -148,8 +148,8 @@ export async function onRequestPost(context){
     }else {requireCompanyAdmin(user);u=await validateMember(db,input);}
     const personalMessage=cleanString(input.personalMessage||'',{max:2000,field:'Persoonlijk bericht'});
     const existing=await db.prepare('SELECT active,access_scope FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(tenantId,u.email).first();
-    if(company.seat_limit!==null&&!Number(existing?.active)) {
-      const reserved=await db.prepare("SELECT 1 AS ok FROM cws_invitations WHERE company_id=? AND lower(email)=lower(?) AND status='pending' AND expires_at>? AND (access_expires_at IS NULL OR access_expires_at>?) LIMIT 1").bind(tenantId,u.email,new Date().toISOString(),new Date().toISOString()).first();
+    if(!projectId && company.seat_limit!==null && !(Number(existing?.active) && existing.access_scope==='company')) {
+      const reserved=await db.prepare("SELECT 1 AS ok FROM cws_invitations WHERE company_id=? AND lower(email)=lower(?) AND project_id='' AND status='pending' AND expires_at>? AND (access_expires_at IS NULL OR access_expires_at>?) LIMIT 1").bind(tenantId,u.email,new Date().toISOString(),new Date().toISOString()).first();
       const seats=await seatAvailability(db,tenantId,company.seat_limit);
       if(!reserved&&seats.available===0)throw httpError('Het maximum aantal gebruikers is bereikt, inclusief openstaande uitnodigingen.',409,'SEAT_LIMIT_REACHED');
     }
@@ -165,7 +165,7 @@ export async function onRequestPost(context){
     if(!Number(created.at(-1)?.meta?.changes||0))throw httpError('Uw beheerrechten zijn gewijzigd. Herlaad de planning.',403,'PROJECT_MANAGE_FORBIDDEN');
     const configuredOrigin=String(context.env?.CWS_APP_ORIGIN||context.env?.CWS_APP_URL||new URL(context.request.url).origin).replace(/\/$/,'');
     const url=new URL('/uitnodiging/',configuredOrigin);url.searchParams.set('token',token);url.searchParams.set('lang',requestLanguage(context.request));
-    const delivery=await sendInvitationEmail(context.env,{id,email:u.email,personalMessage,projectName:project?.name,projectRole:grant?.role,scopeKind:grant?.scopeKind,departmentIds:grant?.departmentIds},company,url.href);
+    const delivery=await sendInvitationEmail(context.env,{id,email:u.email,inviter:user.displayName||identity.email,expiresAt:expires,accessExpiresAt:grant?.expiresAt,companyRole:u.role,personalMessage,projectName:project?.name,projectRole:grant?.role,scopeKind:grant?.scopeKind,departmentIds:grant?.departmentIds},company,url.href);
     await db.prepare('UPDATE cws_invitations SET delivery_status=?,provider_message_id=? WHERE id=? AND company_id=?').bind(delivery.status,delivery.id,id,tenantId).run();
     await writeAudit(db,identity.email,'invitation_created',{targetEmail:u.email,role:u.role,projectId,projectRole:grant?.role||null,deliveryStatus:delivery.status},'invitation',id);
     const row=await db.prepare('SELECT * FROM cws_invitations WHERE id=? AND company_id=?').bind(id,tenantId).first();

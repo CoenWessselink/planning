@@ -37,7 +37,7 @@ test('contact is stored atomically and notified only to the server inbox, keepin
   const created=await body(await enquiries.onRequestPost(f.context('/api/enquiries',submitted)));await f.flush();
   assert.equal(created.status,201);assert.deepEqual(Object.keys(created).sort(),['id','ok','status']);assert.equal(f.messages.length,1);
   const message=f.messages[0];assert.equal(message.to,inbox);assert.deepEqual(message.from,{email:'noreply@cws-planning.com',name:'CWS Planning'});
-  assert.match(message.subject,/Contactaanvraag/);assert.ok(message.text.includes(contact.email));assert.ok(message.text.includes(contact.message));
+  assert.match(message.subject,/Contact request/);assert.ok(message.text.includes(contact.email));assert.ok(message.text.includes(contact.message));
   assert.ok(!JSON.stringify(message).includes('attacker@example.test'));
   const row=await stored(f.db,'contact:'+created.id);assert.equal(row.status,'sent');assert.equal(row.recipient,inbox);assert.equal(row.message_id,'internal-mail-fixture');
   assert.equal(count(f.db,'cws_enquiries'),1);assert.equal(count(f.db,'cws_inbox_notifications'),1);
@@ -111,7 +111,7 @@ test('demo retries retain one enquiry, one notification and the existing signed 
   const results=await Promise.all(Array.from({length:4},async()=>body(await demo.onRequestPost(f.context('/api/demo/request',input)))));await f.flush();
   assert.equal(results.filter(x=>x.status===201).length,1);assert.equal(new Set(results.map(x=>x.id)).size,1);assert.equal(new Set(results.map(x=>x.handoffUrl)).size,1);
   assert.deepEqual(Object.keys(results[0]).sort(),['handoffUrl','id','ok','status']);assert.equal(count(f.db,'cws_enquiries'),1);assert.equal(count(f.db,'cws_inbox_notifications'),1);
-  assert.equal(f.messages.length,1);assert.equal(f.messages[0].to,inbox);assert.match(f.messages[0].subject,/Demoaanvraag/);
+  assert.equal(f.messages.length,1);assert.equal(f.messages[0].to,inbox);assert.match(f.messages[0].subject,/Demo request/);
   assert.doesNotMatch(f.messages[0].text,/\/start\/#|grant_jti|test-only-demo-signing/);
   const conflict=await demo.onRequestPost(f.context('/api/demo/request',{...input,email:'other@example.test'}));await f.flush();assert.equal(conflict.status,409);assert.equal(f.messages.length,1);
 });
@@ -126,7 +126,7 @@ test('new support tickets and customer replies notify centrally without exposing
   const internal=await support.onRequestPatch(f.context('/api/support',{id:ticket.ticket.id,note:'PRIVATE_INTERNAL_NOTE',internal:true},{method:'PATCH',email:'platform@example.test'}));await f.flush();
   assert.equal(internal.status,200);assert.equal(f.messages.length,1);
   const reply=await support.onRequestPatch(f.context('/api/support',{id:ticket.ticket.id,note:'Aanvullende informatie'},{method:'PATCH',companyId:'company-a'}));await f.flush();
-  assert.equal(reply.status,200);assert.equal(f.messages.length,2);assert.ok(f.messages[1].text.includes('Aanvullende informatie'));assert.match(f.messages[1].subject,/Reactie op support/);
+  assert.equal(reply.status,200);assert.equal(f.messages.length,2);assert.ok(f.messages[1].text.includes('Aanvullende informatie'));assert.match(f.messages[1].subject,/Support reply/);
   assert.doesNotMatch(JSON.stringify(f.messages),/PRIVATE_INTERNAL_NOTE|forged@example.test|Niet toegestaan/);assert.equal(count(f.db,'cws_inbox_notifications'),2);
 });
 

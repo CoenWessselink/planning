@@ -1,0 +1,41 @@
+import {errorResponse, httpError, json, optionsResponse} from './_shared.js';
+import {identityContext, scopedDatabase} from './_tenancy.js';
+import {readActiveState} from './_state_storage.js';
+
+export async function onRequestGet(context) {
+  try {
+    const {db, identity, supportSession} = await identityContext(context);
+    if (supportSession) throw httpError('Open dit portaal met uw eigen account.',403,'PERSONAL_ACCOUNT_REQUIRED');
+    const {results} = await db.prepare(`SELECT g.company_id, c.name AS company_name, g.project_id,
+        g.role, g.scope_kind, g.expires_at
+      FROM cws_project_members g
+      JOIN cws_memberships m ON m.company_id=g.company_id AND m.email=g.email
+      JOIN cws_companies c ON c.id=g.company_id
+      WHERE g.email=? AND m.active=1 AND g.active=1 AND c.status='active'
+        AND (g.expires_at IS NULL OR julianday(g.expires_at)>julianday('now'))
+        AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
+        AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR
+          (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now')))
+        AND (c.id<>'internal' OR NOT EXISTS (
+          SELECT 1 FROM app_users u WHERE lower(u.email)=lower(g.email) AND u.active=0))
+      ORDER BY c.name,c.id,g.project_id`).bind(identity.email).all();
+    const projects=[];
+    let company, byId;
+    for (const grant of results) {
+      if (grant.company_id!==company) {
+        company=grant.company_id;
+        const current=await readActiveState(scopedDatabase(db,company),{recover:false});
+        byId=current.state?.projects?.byId || {};
+      }
+      const project=Object.hasOwn(byId,grant.project_id) ? byId[grant.project_id] : null;
+      if (!project || project.deleted || project.deletedAt || project.isDeleted) continue;
+      projects.push({companyId:company,companyName:grant.company_name,projectId:grant.project_id,
+        name:String(project.name||project.nr||grant.project_id),number:String(project.nr||''),
+        role:grant.role,scope:grant.scope_kind,expiresAt:grant.expires_at});
+    }
+    return json({ok:true,projects});
+  } catch (error) { return errorResponse(error); }
+}
+
+export function onRequestOptions(context) { return optionsResponse('GET,OPTIONS',context.request); }
+export function onRequest() { return json({ok:false},405,{Allow:'GET,OPTIONS'}); }

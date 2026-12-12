@@ -108,7 +108,7 @@ test('preparation has no route and activation is restricted to the specified exi
   for (const configuration of [preparation, activation]) {
     assert.match(configuration, /^workers_dev = false$/m);
     assert.match(configuration, /^preview_urls = false$/m);
-    assert.match(configuration, /^\[observability\]\nenabled = false$/m);
+    assert.match(configuration, /^\[observability\]\r?\nenabled = false$/m);
     assert.doesNotMatch(configuration, /^\s*(?:\[\[?(?:vars|env|d1_databases|r2_buckets|kv_namespaces|services)|binding\s*=|custom_domain\s*=)/m);
   }
 });

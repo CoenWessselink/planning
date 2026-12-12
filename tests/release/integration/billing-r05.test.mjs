@@ -516,6 +516,27 @@ test('R06 billing profile changes future invoices only and remains company/admin
   assert.equal((await profilePut(f.ctx('/api/billing/profile',{email:'reader@example.test',method:'PUT',body:{billing}}))).status,403);
 });
 
+test('a change of billing country requires review for future renewals and preserves the existing profile',async t=>{
+  const f=await fixture(t,{mode:'test'});
+  const order=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});
+  const payment=await f.markPaid(order.data.orderId);
+  await f.notify(payment.id);
+  const domestic=f.body().billing;
+  const save=billing=>profilePut(f.ctx('/api/billing/profile',{method:'PUT',body:{billing}}));
+  assert.equal((await save(domestic)).status,200);
+  const countEvents=()=>f.db.prepare("SELECT COUNT(*) AS n FROM cws_billing_events WHERE event_type='billing_profile_updated'").first('n');
+  const before=await countEvents();
+  const response=await save({...domestic,country:'DE',city:'Berlin'});
+  assert.equal(response.status,400);
+  assert.equal((await response.json()).code,'BILLING_COUNTRY_REVIEW_REQUIRED');
+  assert.equal(await countEvents(),before);
+  for(const table of ['cws_billing_profiles','cws_billing_subscriptions']){
+    const stored=await f.db.prepare('SELECT billing_json FROM '+table+' WHERE company_id=?').bind('company_a').first('billing_json');
+    assert.equal(JSON.parse(stored).country,'NL');
+    assert.equal(JSON.parse(stored).city,domestic.city);
+  }
+});
+
 test('R06 callback read before resume cannot overwrite the next attempt after its guarded write',async t=>{
   const f=await fixture(t),first=await f.begin(),old=f.provider.payments.values().next().value;
   old.status='failed';await f.notify(old.id);
@@ -880,9 +901,9 @@ async function enableLegalPackage(f) {
   const legal=(await catalog(f.db,f.env)).legal;
   return {termsVersion:LEGAL_PACKAGE_VERSION,legalDigest:legal.sha256,acceptBusiness:true,billing:{...f.body().billing,registrationId:'12345678'}};
 }
-test('current legal package requires business authority, KvK and exact documents before any provider request; proof is immutable and tenant scoped',async t=>{
+test('current legal package requires business authority, valid optional KvK and exact documents before any provider request; proof is immutable and tenant scoped',async t=>{
   const f=await fixture(t),accepted=await enableLegalPackage(f);
-  for(const [changes,code] of [[{acceptBusiness:false},'BUSINESS_DECLARATION_REQUIRED'],[{legalDigest:'0'.repeat(64)},'LEGAL_PACKAGE_CHANGED'],[{billing:{...accepted.billing,registrationId:''}},'BUSINESS_REGISTRATION_REQUIRED'],[{acceptTerms:false},'TERMS_ACCEPTANCE_REQUIRED']]) {
+  for(const [changes,code] of [[{acceptBusiness:false},'BUSINESS_DECLARATION_REQUIRED'],[{legalDigest:'0'.repeat(64)},'LEGAL_PACKAGE_CHANGED'],[{billing:{...accepted.billing,registrationId:'12x'}},'BUSINESS_REGISTRATION_REQUIRED'],[{acceptTerms:false},'TERMS_ACCEPTANCE_REQUIRED']]) {
     const result=await f.begin({...accepted,...changes});assert.equal(result.data.code,code);assert.equal(f.provider.calls.length,0);
   }
   const result=await f.begin(accepted);assert.equal(result.response.status,200,JSON.stringify(result.data));
@@ -907,6 +928,13 @@ test('current legal package requires business authority, KvK and exact documents
   }
   await f.db.prepare("UPDATE cws_companies SET status='paused' WHERE id='company_a'").run();
   response=await contractGet(f.ctx('/api/billing/contract?orderId='+order.id));assert.equal(response.status,200,'contract stays downloadable after service access ends');
+});
+test('domestic checkout retains verified account email when optional invoicing fields are empty',async t=>{
+  const f=await fixture(t),accepted=await enableLegalPackage(f);
+  const result=await f.begin({...accepted,billing:{...accepted.billing,email:'',registrationId:'',vatId:''}});
+  assert.equal(result.response.status,200,JSON.stringify(result.data));
+  const order=await f.db.prepare('SELECT billing_json FROM cws_billing_orders WHERE id=?').bind(result.data.orderId).first();
+  assert.equal(JSON.parse(order.billing_json).email,'a@example.test');
 });
 test('legal acceptance and new order commit atomically before a payment can be created',async t=>{
   const f=await fixture(t),accepted=await enableLegalPackage(f);
@@ -987,7 +1015,8 @@ function billingMailFixture(f, send) {
 const queuedMail = f => f.db.prepare('SELECT * FROM cws_billing_invoice_mail ORDER BY invoice_id').all().then(r=>r.results);
 const makeMailDue = f => f.db.prepare("UPDATE cws_billing_invoice_mail SET next_attempt_at='2000-01-01T00:00:00.000Z'").run();
 
-for(const [lang,subject,intro] of [['nl','Betaling ontvangen','Wij hebben uw betaling'],['en','Payment received','We have received your payment'],['de','Zahlung erhalten','Wir haben Ihre Zahlung']]){
+for(const lang of ['nl','en','de']){
+  const subject='Payment received',intro='We have received your payment';
   test(`paid ${lang} invoice sends once to its immutable billing recipient with the exact protected PDF`,async t=>{
     const f=await fixture(t),mail=billingMailFixture(f);
     const started=await f.begin({language:lang});assert.equal(started.response.status,200);
@@ -1009,6 +1038,73 @@ for(const [lang,subject,intro] of [['nl','Betaling ontvangen','Wij hebben uw bet
     assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_a'").first()).status,'active');
   });
 }
+
+// Exercise the verified webhook, native subscription transitions and private
+// scheduled relay together. fakeMollie and the in-memory mail binding keep all
+// messages and payment attempts inside the fixture.
+test('failed payments notify once after verification and a later successful collection supersedes a pending failure',async t=>{
+  const f=await fixture(t),mail=billingMailFixture(f);
+  f.db.sqlite.exec("INSERT INTO cws_service_mail_switch(id,enabled_at) VALUES(1,'2026-11-30T00:00:00.000Z')");
+  const cron=()=>mailWorker.scheduled({}, {DB:f.db,CWS_APP_URL:'https://planning-cop.pages.dev',EMAIL:mail.native});
+  const first=await f.begin();
+  const p=f.provider.payments.values().next().value;
+  p.status='failed';
+  for(let i=0;i<2;i++)assert.equal((await f.notify(p.id)).status,200);
+  assert.equal(first.response.status,200);
+  assert.equal(mail.messages.length,0);
+  await Promise.all([cron(),cron()]);
+  assert.equal(mail.messages.length,1);
+  assert.match(mail.messages[0].subject,/unsuccessful/);
+  assert.equal(mail.messages[0].to,'a@example.test');
+  assert.match(mail.messages[0].html,/app.cws-planning.com\/beheer\/\?tab=abonnement/);
+  await f.notify(p.id);
+  await cron();
+  assert.equal(mail.messages.length,1);
+  const second=await f.begin({idempotencyKey:'checkout-retry-case-02'});
+  assert.equal(second.response.status,200);
+  const next=Array.from(f.provider.payments.values()).at(-1);
+  next.status='failed';
+  assert.equal((await f.notify(next.id)).status,200);
+  await f.markPaid(second.data.orderId);
+  assert.equal((await f.notify(next.id)).status,200);
+  await cron();
+  assert.equal(mail.messages.length,2);
+  assert.match(mail.messages[1].subject,/Payment received/);
+  assert.deepEqual(f.db.sqlite.prepare('SELECT status FROM cws_service_mail ORDER BY id').all().map(row=>row.status),['sent','cancelled']);
+});
+
+test('one payment invoice, activation and cancellation each survive a verified callback replay',async t=>{
+  const f=await fixture(t),mail=billingMailFixture(f);
+  f.db.sqlite.exec("INSERT INTO cws_service_mail_switch(id,enabled_at) VALUES(1,'2026-11-30T00:00:00.000Z')");
+  const cron=()=>mailWorker.scheduled({}, {DB:f.db,CWS_APP_URL:'https://app.cws-planning.com',EMAIL:mail.native});
+  const started=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});
+  assert.equal(started.response.status,200);
+  const p=await f.markPaid(started.data.orderId);
+  for(let i=0;i<2;i++)assert.equal((await f.notify(p.id)).status,200);
+  await Promise.all([cron(),cron()]);
+  assert.equal(mail.messages.length,2);
+  assert.match(mail.messages[0].subject,/Payment received/);
+  assert.match(mail.messages[1].text,/Automatic renewal is active/);
+  for(let i=0;i<2;i++)assert.equal((await cancel(f.ctx('/api/billing/subscription',{method:'POST',
+    body:{action:'cancel',confirm:'CANCEL_SUBSCRIPTION'}}))).status,200);
+  await f.notify(p.id);
+  await Promise.all([cron(),cron()]);
+  assert.equal(mail.messages.length,3);
+  assert.match(mail.messages[2].text,/Automatic renewal has stopped/);
+  assert.ok(mail.messages.every(message=>message.to==='a@example.test'));
+});
+
+test('test-mode failures cannot enqueue real account notifications',async t=>{
+  const f=await fixture(t,{mode:'test'}),mail=billingMailFixture(f);
+  f.db.sqlite.exec("INSERT INTO cws_service_mail_switch(id,enabled_at) VALUES(1,'2026-11-30T00:00:00.000Z')");
+  assert.equal((await f.begin()).response.status,200);
+  const p=f.provider.payments.values().next().value;
+  p.status='failed';
+  assert.equal((await f.notify(p.id)).status,200);
+  await mailWorker.scheduled({}, {DB:f.db,CWS_APP_URL:'https://app.cws-planning.com',EMAIL:mail.native});
+  assert.equal(mail.messages.length,0);
+  assert.deepEqual(f.db.sqlite.prepare('SELECT id FROM cws_service_mail').all(),[]);
+});
 
 test('known mail rejection preserves payment/access and cron retries without a returning customer',async t=>{
   const f=await fixture(t),mail=billingMailFixture(f,(_message,n)=>{if(n===1)throw Object.assign(new Error('fixture rejection'),{code:'E_RATE_LIMIT_EXCEEDED'});return {messageId:'fixture-retry-accepted'};});
@@ -1052,7 +1148,7 @@ test('TEST invoices are blocked by default and production cron cannot send them 
   f.env.CWS_BILLING_TEST_MAIL_RECIPIENT='other@example.test';await dispatchInvoiceMail(f.db,f.env,{invoiceId:row.invoice_id,companyId:'company_a',mode:'test',force:true});assert.equal(mail.messages.length,0);
   f.env.CWS_BILLING_TEST_MAIL_RECIPIENT='a@example.test';
   assert.equal((await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',body:{invoiceId:row.invoice_id}}))).status,200);
-  assert.equal(mail.messages.length,1);assert.match(mail.messages[0].subject,/^TEST — CWS Planning/);assert.match(mail.messages[0].text,/TESTBERICHT/);assert.match(mail.messages[0].attachments[0].filename,/^TEST-CWS-/);
+  assert.equal(mail.messages.length,1);assert.match(mail.messages[0].subject,/^TEST — CWS Planning/);assert.match(mail.messages[0].text,/TEST MESSAGE/);assert.match(mail.messages[0].attachments[0].filename,/^TEST-CWS-/);
   assert.equal((await f.db.prepare("SELECT status FROM cws_companies WHERE id='company_a'").first()).status,'pending');
 });
 
@@ -1066,7 +1162,7 @@ test('recurring invoices and incremental refund credits each get their own singl
   p.amountRefunded={currency:'EUR',value:'119.79'};assert.equal((await f.notify(p.id)).status,200);
   const mails=await queuedMail(f);assert.equal(mails.length,4);assert.ok(mails.every(m=>m.status==='sent'&&m.attempts===1));assert.equal(mail.messages.length,4);
   const credits=(await f.db.prepare("SELECT * FROM cws_billing_invoices WHERE kind='credit' ORDER BY id").all()).results;
-  for(let n=0;n<credits.length;n++){const message=mail.messages[n+2];assert.match(message.subject,/Gutschrift/);assert.match(message.attachments[0].filename,/^CN-/);assert.ok(message.attachments[0].content instanceof ArrayBuffer);assert.deepEqual(Buffer.from(message.attachments[0].content),Buffer.from(invoicePdf(credits[n])));}
+  for(let n=0;n<credits.length;n++){const message=mail.messages[n+2];assert.match(message.subject,/Credit note/);assert.match(message.attachments[0].filename,/^CN-/);assert.ok(message.attachments[0].content instanceof ArrayBuffer);assert.deepEqual(Buffer.from(message.attachments[0].content),Buffer.from(invoicePdf(credits[n])));}
   assert.match(mail.messages[2].text,/-60,00/);assert.match(mail.messages[3].text,/-59,79/);
 });
 
@@ -1078,4 +1174,34 @@ test('migration queues only newly issued invoices, never historical invoices on 
   assert.equal((await queuedMail(f)).length,0);assert.equal(mail.messages.length,0);
   const data=await jsonBody(await overview(f.ctx('/api/billing/overview')));assert.equal(data.invoices[0].email.status,'not_scheduled');
   const retry=await retryInvoiceEmail(f.ctx('/api/billing/email',{method:'POST',body:{invoiceId:data.invoices[0].id}}));assert.equal(retry.status,409);
+});
+
+test('91003 service notices use verified payment events, deduplicate replays and exclude test-mode billing',async t=>{
+  for (const mode of ['live','test']) await t.test(mode,async st=>{
+    const f=await fixture(st,{mode});
+    f.db.sqlite.exec("INSERT INTO cws_service_mail_switch(id,enabled_at) VALUES(1,'2026-11-30T00:00:00.000Z')");
+    const out=[];
+    const tick=async()=>mailWorker.scheduled({},{
+      DB:f.db,CWS_APP_URL:f.env.CWS_APP_URL,
+      EMAIL:{async send(message){if(!message.attachments)out.push(message);return {messageId:crypto.randomUUID()};}}
+    });
+    const first=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});
+    const p=await f.markPaid(first.data.orderId);
+    for(let i=0;i<2;i++)assert.equal((await f.notify(p.id)).status,200);
+    await tick();
+    const s=f.provider.subscriptions.values().next().value;
+    const renewal={id:'tr_declined099',mode,customerId:p.customerId,subscriptionId:s.id,metadata:s.metadata,status:'failed',
+      createdAt:'2027-01-01T10:00:00.000Z',amount:s.amount,method:'directdebit'};
+    f.provider.payments.set(renewal.id,renewal);
+    for(let i=0;i<2;i++)assert.equal((await f.notify(renewal.id)).status,200);
+    await tick();
+    for(let i=0;i<2;i++)assert.equal((await cancel(f.ctx('/api/billing/subscription',
+      {method:'POST',body:{action:'cancel',confirm:'CANCEL_SUBSCRIPTION'}}))).status,200);
+    await tick();
+    assert.deepEqual(out.map(item=>item.subject),mode==='test'?[]:[
+      'Your subscription has changed','Your payment was unsuccessful','Your cancellation is recorded',
+    ]);
+    assert.ok(out.every(item=>item.to==='a@example.test'&&!item.text.includes(renewal.id)));
+    assert.equal(await f.db.prepare('SELECT count(*) AS n FROM cws_service_mail').first('n'),out.length);
+  });
 });

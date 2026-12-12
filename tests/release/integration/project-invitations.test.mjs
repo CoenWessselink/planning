@@ -116,15 +116,18 @@ test('project manager can invite only within their project and validity, without
   assert.equal((await invite(db,{email:'else@example.test'},{email:GUEST,companyId:'other-company'})).httpStatus,403);
 });
 
-test('seat reservations count distinct recipients across projects and block overbooking before mail',async t=>{
+test('project-only invitations and memberships are free; upgrading to company access requires a place',async t=>{
   const db=await fixture(t);await db.prepare('UPDATE cws_companies SET seat_limit=2 WHERE id=?').bind(COMPANY).run();
-  const one=await invite(db);assert.equal(one.httpStatus,201);
+  const first=await invite(db);assert.equal(first.httpStatus,201);
   assert.equal((await invite(db,{projectId:'P2'})).httpStatus,201);
-  assert.equal((await invite(db,{email:'third@example.test'})).code,'SEAT_LIMIT_REACHED');
-  const listing=await call(members.onRequestGet,db,'/api/project-members?projectId=P1');assert.deepEqual(listing.seats,{limit:2,active:1,pending:1,available:0});
-  const bypass=await call(users.onRequestPut,db,'/api/users',{method:'PUT',body:{email:'third@example.test',displayName:'Derde',role:'viewer'}});assert.equal(bypass.code,'SEAT_LIMIT_REACHED');
-  assert.equal((await accept(db,one)).httpStatus,200);
-  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND active=1').bind(COMPANY).first()).n,2);
+  assert.equal((await accept(db,first)).httpStatus,200);
+  const companyInvite=await invite(db,{projectId:'',email:'full@example.test'});
+  assert.equal(companyInvite.httpStatus,201,JSON.stringify(companyInvite));
+  assert.equal((await invite(db,{email:'third@example.test'})).httpStatus,201);
+  const listing=await call(members.onRequestGet,db,'/api/project-members?projectId=P1');
+  assert.deepEqual(listing.seats,{limit:2,active:1,pending:1,available:0});
+  assert.equal((await invite(db,{projectId:'',email:GUEST})).code,'SEAT_LIMIT_REACHED');
+  assert.throws(()=>db.sqlite.prepare("UPDATE cws_memberships SET access_scope='company' WHERE company_id=? AND email=?").run(COMPANY,GUEST),/CWS_SEAT_LIMIT/);
 });
 
 test('changing or revoking project rights invalidates earlier pending upgrades and applies on next request',async t=>{
@@ -306,6 +309,291 @@ for(const lang of ['nl','en','de'])test('project invitation mail communicates ro
   t.after(()=>{globalThis.fetch=previous;});globalThis.fetch=async(_url,options)=>{message=JSON.parse(options.body);return Response.json({id:'test-message'});};
   const result=await invite(db,{projectRole:'member',scopeKind:'own'},{headers:{Cookie:'cws_company='+COMPANY+'; cws_language='+lang},env:{RESEND_API_KEY:'test-only-key',CWS_MAIL_FROM:'info@example.test'}});
   assert.equal(result.httpStatus,201);assert.equal(result.deliveryStatus,'sent');assert.match(message.subject,/Gedeelde planning/);
-  assert.ok(message.text.includes({nl:'Eigen taken bijwerken',en:'Update own tasks',de:'Eigene Aufgaben aktualisieren'}[lang]),message.text);
-  assert.ok(message.html.includes('lang="'+lang+'"'));
+  assert.ok(message.text.includes('Update own tasks'),message.text);
+  assert.ok(message.html.includes('lang="en"'));
+});
+
+test('shared projects portal follows the authenticated recipient and current revocation',async t=>{
+  const {onRequestGet}=await import('../../../functions/api/shared-projects.js');
+  const db=await fixture(t); await grant(db,{projectRole:'viewer'});
+  const list=email=>call(onRequestGet,db,'/api/shared-projects',{email,companyId:''});
+  const result=await list(GUEST);
+  assert.equal(result.httpStatus,200);
+  assert.deepEqual(result.projects.map(p=>[p.companyId,p.projectId]),[[COMPANY,'P1']]);
+  assert.deepEqual((await list(OTHER)).projects,[]);
+  await db.prepare('UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?').bind(COMPANY,GUEST).run();
+  assert.deepEqual((await list(GUEST)).projects,[]);
+});
+
+test('resharing one frozen revision preserves original recipients, records each dispatch and verifies receipts',async t=>{
+  const db=await fixture(t),dispatch=await import('../../../functions/api/revision-deliveries.js');
+  const save=await call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+    body:{projectId:'P1',revision:{id:'r-1',originalRecipients:[OWNER],snapshot:{rows:[{id:'one'}]}}}});
+  assert.equal(save.httpStatus,200);
+  const post=(body,email=OWNER)=>call(dispatch.onRequestPost,db,'/api/revision-deliveries',{method:'POST',body,email});
+  const data={action:'share',projectId:'P1',revisionId:'r-1',recipient:GUEST,sendEmail:false,requestId:crypto.randomUUID()};
+  assert.equal((await post(data)).httpStatus,409);
+  await grant(db,{scopeKind:'project',projectRole:'viewer'});
+  const first=await post(data);
+  assert.equal(first.httpStatus,201,JSON.stringify(first));
+  assert.equal(first.url,'https://app.example.test/revisie/?id='+first.delivery.id);
+  assert.equal((await post(data)).delivery.id,first.delivery.id);
+  const another=await post({...data,requestId:crypto.randomUUID()});
+  assert.notEqual(another.delivery.id,first.delivery.id);
+  const read=email=>call(dispatch.onRequestGet,db,'/api/revision-deliveries?id='+first.delivery.id,{email});
+  assert.equal((await read(OTHER)).httpStatus,404);
+  assert.equal((await read(GUEST)).delivery.acknowledgedAt,null);
+  assert.deepEqual((await read(GUEST)).revision.snapshot.rows,[{id:'one'}]);
+  const receipt=await post({action:'acknowledge',id:first.delivery.id},GUEST);
+  assert.equal(receipt.httpStatus,200,JSON.stringify(receipt));assert.ok(receipt.acknowledgedAt);
+  assert.equal((await post({action:'acknowledge',id:first.delivery.id},GUEST)).acknowledgedAt,receipt.acknowledgedAt);
+  assert.equal((await post({action:'revoke',id:first.delivery.id})).httpStatus,200);
+  assert.equal((await read(GUEST)).httpStatus,404);
+  assert.equal((await db.prepare('SELECT count(*) n FROM app_revisions').first()).n,1);
+  assert.deepEqual(JSON.parse((await db.prepare('SELECT original_recipients_json FROM app_revisions').first()).original_recipients_json),[OWNER]);
+});
+
+test('recipient sees the saved print selection while the project archive retains the full frozen model',async t=>{
+  const db=await fixture(t),dispatch=await import('../../../functions/api/revision-deliveries.js');
+  const revisions=await import('../../../functions/api/revisions.js');
+  await grant(db,{scopeKind:'project',projectRole:'viewer'});
+  const period={start:'2026-12-01',end:'2026-12-02'};
+  const snapshot={
+    project:{name:'North hall',internalNote:'internal-project-note'},
+    projectDeptHours:[{hours:1000}],planningAssignments:[{name:'internal-assignment'}],
+    rows:[
+      {id:'phase',type:'summary',name:'Phase 1'},
+      {id:'work',parent:'phase',title:'Lift',milestone:true,department:'STEEL',resourceId:'CREW',note:'internal-work-note'},
+      {id:'next',name:'Next week',department:'STEEL',resourceId:'CREW'},
+      {id:'other',name:'Other crew',department:'STEEL',resourceId:'OTHER'},
+      {id:'heading',name:'Undated print heading'}
+    ],
+    sched:{work:{start:'2026-12-02',end:'2026-12-04',cost:1200},next:{start:'2026-12-08'},other:{start:'2026-12-01'}}
+  };
+  const printRows=[{id:'heading'},{id:'phase'},{id:'work',start:'2026-12-01',end:'2026-12-02',note:'internal-print-note'}];
+  async function share(id,model,presentation){
+    const saved=await call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+      body:{projectId:'P1',revision:{id,snapshot:model,presentation}}});
+    assert.equal(saved.httpStatus,200);
+    const sent=await call(dispatch.onRequestPost,db,'/api/revision-deliveries',{method:'POST',
+      body:{action:'share',projectId:'P1',revisionId:id,requestId:crypto.randomUUID(),recipient:GUEST,sendEmail:false}});
+    assert.equal(sent.httpStatus,201);
+    const read=await call(dispatch.onRequestGet,db,'/api/revision-deliveries?id='+sent.delivery.id,{email:GUEST});
+    assert.equal(read.httpStatus,200);
+    assert.deepEqual(Object.keys(read.delivery).sort(),['acknowledgedAt','createdBy','expiresAt','id','projectId']);
+    return read.revision;
+  }
+
+  const presentation={period:{...period,note:'internal-period-note'},periodSelected:true,
+    selection:['other'],filters:{department:'STEEL',resource:'CREW'},layout:{collapsed:['next']}};
+  const printed=await share('printed',{...snapshot,printRows},presentation);
+  const phase={id:'phase',name:'Phase 1',type:'summary'};
+  const printedWork={id:'work',parent:'phase',title:'Lift',milestone:true,...period};
+  assert.deepEqual(printed.snapshot,{project:{name:'North hall'},
+    rows:[{id:'heading',name:'Undated print heading'},phase,printedWork],
+    printRows:[{id:'heading'},{id:'phase'},{id:'work',...period}]});
+  assert.deepEqual(printed.presentation,{period,periodSelected:true});
+  const empty=await share('empty',{...snapshot,printRows:[]},presentation);
+  assert.deepEqual(empty.snapshot.rows,[]);
+  const legacy=await share('legacy',snapshot,presentation);
+  assert.deepEqual(legacy.snapshot,{project:{name:'North hall'},rows:[phase,{...printedWork,start:'2026-12-02',end:'2026-12-04'}]});
+  const historic=await share('historic',snapshot,{period});
+  assert.deepEqual(historic.snapshot.rows.map(item=>item.id),['phase','work','next','other','heading']);
+  const invalid=await share('invalid',snapshot,{periodSelected:true,period:{start:'invalid',end:period.end}});
+  assert.deepEqual(invalid.snapshot.rows,[]);
+  const archive=await call(revisions.onRequestGet,db,'/api/revisions?projectId=P1');
+  const original=archive.revisions.find(item=>item.id==='printed');
+  assert.deepEqual(original.snapshot.rows,snapshot.rows);
+  assert.deepEqual(original.snapshot.printRows,printRows);
+  assert.deepEqual(original.snapshot.sched,snapshot.sched);
+  assert.deepEqual(original.presentation,presentation);
+});
+
+test('revision PDF keeps original bytes and requires current recipient access',async t=>{
+  const db=await fixture(t);
+  const files=await import('../../../functions/api/files.js');
+  const dispatch=await import('../../../functions/api/revision-deliveries.js');
+  const pdf='%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF';
+  const file=await call(files.onRequestPost,db,'/api/files?name=plan.pdf&category=planning&projectId=P1',{method:'POST',headers:{'Content-Type':'application/pdf'},body:pdf});
+  assert.equal(file.httpStatus,201,JSON.stringify(file));
+  const pdfFileId=file.file.id;
+  const save=(projectId,id)=>call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',body:{projectId,revision:{id,pdfFileId,snapshot:{rows:[]}}}});
+  assert.equal((await save('P2','wrong-project')).httpStatus,409);
+  assert.equal((await save('P1','original')).httpStatus,200);
+  assert.equal((await save('P1','original')).replayed,true);
+  const removed=await call(files.onRequestDelete,db,'/api/files?id='+pdfFileId,{method:'DELETE'});
+  assert.equal(removed.httpStatus,409);
+  await assert.rejects(db.prepare('DELETE FROM cws_file_chunks WHERE file_id=?').bind(pdfFileId).run(),/REVISION_PDF_IMMUTABLE/);
+  await grant(db,{scopeKind:'project',projectRole:'viewer'});
+  const send=await call(dispatch.onRequestPost,db,'/api/revision-deliveries',{method:'POST',body:{action:'share',projectId:'P1',revisionId:'original',recipient:GUEST,sendEmail:false,requestId:crypto.randomUUID()}});
+  assert.equal(send.httpStatus,201,JSON.stringify(send));
+  const url='/api/revision-deliveries?id='+send.delivery.id+'&format=pdf';
+  const response=await dispatch.onRequestGet(ctx(db,url,{email:GUEST}));
+  assert.equal(response.status,200);assert.equal(response.headers.get('Content-Type'),'application/pdf');
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()),new TextEncoder().encode(pdf));
+  assert.equal((await dispatch.onRequestGet(ctx(db,url,{email:OTHER}))).status,404);
+  await db.prepare('UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?').bind(COMPANY,GUEST).run();
+  assert.equal((await dispatch.onRequestGet(ctx(db,url,{email:GUEST}))).status,404);
+});
+
+test('revision comparison follows the preceding project sequence and reports edits, moves and filters',async t=>{
+  const db=await fixture(t),{onRequestGet}=await import('../../../functions/api/revisions.js');
+  const save=(id,rows,presentation,projectId='P1')=>call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+    body:{projectId,revision:{id,snapshot:{rows},presentation}}});
+  await save('a',[{id:'one',hours:2},{id:'two'},{id:'old'}],{filter:'old'});
+  await save('other',[{id:'private'}],{},'P2');
+  await save('b',[{id:'two'},{hours:3,id:'one'},{id:'new'}],{filter:'new'});
+  const path='/api/revisions?projectId=P1&changesFor=b';
+  const read=await call(onRequestGet,db,path);
+  assert.equal(read.httpStatus,200);
+  assert.equal(read.changes.previousId,'a');
+  assert.deepEqual(read.changes.rows,{added:['new'],removed:['old'],edited:[{id:'one',fields:['hours']}],reordered:true});
+  assert.deepEqual(read.changes.presentationFields,['filter']);
+  await grant(db,{scopeKind:'own',projectRole:'viewer'});
+  assert.equal((await call(onRequestGet,db,path,{email:GUEST})).httpStatus,403);
+});
+
+async function revisionMailFixture(t) {
+  const db=await fixture(t);
+  await grant(db,{scopeKind:'project',projectRole:'viewer'});
+  const saved=await call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+    body:{projectId:'P1',revision:{id:'outbox-test',snapshot:{rows:[{id:'one'}]}}}});
+  assert.equal(saved.httpStatus,200);
+  const api=await import('../../../functions/api/revision-deliveries.js');
+  const {default:worker}=await import('../../../workers/mail-relay/index.mjs');
+  const sent=[];
+  let response='reject';
+  const native={async send(message){
+    sent.push(message);
+    if(response==='uncertain')throw new Error('test transport interruption');
+    if(response==='reject')throw Object.assign(new Error('temporary rejection'),{code:'E_RATE_LIMIT_EXCEEDED'});
+    return {messageId:'mail-'+sent.length};
+  }};
+  const env={CWS_MAIL_PROVIDER:'cloudflare-worker',CWS_MAILER:{fetch:req=>worker.fetch(req,{EMAIL:native})}};
+  const post=(body,options={})=>call(api.onRequestPost,db,'/api/revision-deliveries',{method:'POST',env,...options,body});
+  const data={action:'share',projectId:'P1',revisionId:'outbox-test',recipient:GUEST,sendEmail:true,requestId:crypto.randomUUID()};
+  const cron=()=>worker.scheduled({},{DB:db,CWS_APP_URL:'https://app.example.test',EMAIL:native});
+  const advance=id=>db.prepare("UPDATE cws_revision_dispatch SET mail_next_attempt_at='2020-01-01T00:00:00.000Z' WHERE id=? AND mail_next_attempt_at IS NOT NULL").bind(id).run();
+  const status=id=>db.prepare('SELECT * FROM cws_revision_dispatch WHERE id=?').bind(id).first();
+  return {db,sent,post,data,cron,advance,status,respond(value){response=value;}};
+}
+
+test('rejected revision mail respects backoff and concurrent cron, sender retry and share replays send once',async t=>{
+  const f=await revisionMailFixture(t), first=await f.post(f.data);
+  assert.equal(first.httpStatus,201,JSON.stringify(first));
+  assert.equal(first.delivery.mailStatus,'failed');
+  assert.equal(first.delivery.mailAttempts,1);
+  assert.ok(first.delivery.nextMailAttemptAt);
+  assert.equal(f.sent.length,1);
+  assert.equal((await f.post(f.data)).delivery.id,first.delivery.id);
+  await f.cron();
+  assert.equal(f.sent.length,1);
+  const id=first.delivery.id, retry={action:'retryEmail',id,mailAttempts:1,recipient:OTHER};
+  assert.equal((await f.post(retry,{email:OTHER,companyId:'other-company'})).httpStatus,404);
+  assert.equal((await f.post(retry,{email:GUEST})).httpStatus,403);
+  f.respond('accept');
+  await f.advance(id);
+  await Promise.all([f.cron(),f.post(retry),f.cron(),f.post(f.data)]);
+  assert.equal(f.sent.length,2);
+  assert.ok(f.sent.every(message=>message.to===GUEST&&message.text.includes(first.url)));
+  const row=await f.status(id);
+  assert.equal(row.mail_status,'sent');
+  assert.equal(row.mail_attempts,2);
+  assert.equal(row.mail_next_attempt_at,null);
+  assert.equal(row.provider_id,'mail-2');
+  assert.equal(row.acknowledged_at,null);
+  assert.equal((await f.post(retry)).httpStatus,409);
+  await f.cron();
+  assert.equal(f.sent.length,2);
+});
+
+test('retry claims cannot deliver to a revoked reader, expired link or disabled sender',async t=>{
+  const f=await revisionMailFixture(t);
+  await f.db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES(?,?,?,'admin',1)")
+    .bind(COMPANY,'second-admin@example.test','Second admin').run();
+  for(const reason of ['reader','expired','sender','revoked']){
+    const first=await f.post({...f.data,requestId:crypto.randomUUID()});
+    const id=first.delivery.id;
+    await f.advance(id);
+    const count=f.sent.length;
+    if(reason==='reader')await f.db.prepare('UPDATE cws_project_members SET active=0 WHERE email=?').bind(GUEST).run();
+    if(reason==='expired')await f.db.prepare("UPDATE cws_revision_dispatch SET expires_at='2020-01-01' WHERE id=?").bind(id).run();
+    if(reason==='sender')await f.db.prepare('UPDATE cws_memberships SET active=0 WHERE company_id=? AND email=?').bind(COMPANY,OWNER).run();
+    if(reason==='revoked')assert.equal((await f.post({action:'revoke',id})).httpStatus,200);
+    await f.cron();
+    assert.equal(f.sent.length,count);
+    assert.ok([403,404].includes((await f.post({action:'retryEmail',id,mailAttempts:1})).httpStatus));
+    if(reason==='reader')await f.db.prepare('UPDATE cws_project_members SET active=1 WHERE email=?').bind(GUEST).run();
+    if(reason==='sender')await f.db.prepare('UPDATE cws_memberships SET active=1 WHERE company_id=? AND email=?').bind(COMPANY,OWNER).run();
+    await f.post({action:'revoke',id});
+  }
+});
+
+test('cron recovers unclaimed revision mail, preserves uncertainty and leaves pre-migration sends untouched',async t=>{
+  const f=await revisionMailFixture(t);
+  f.respond('uncertain');
+  const first=await f.post(f.data),id=first.delivery.id;
+  assert.equal(first.delivery.mailStatus,'sending');
+  assert.equal(first.delivery.nextMailAttemptAt,null);
+  assert.equal((await f.status(id)).mail_error_code,'ACCEPTANCE_UNCERTAIN');
+  await f.post(f.data);
+  assert.equal((await f.post({action:'retryEmail',id,mailAttempts:1})).httpStatus,409);
+  f.respond('accept');
+  // Simulate process loss immediately after a dispatch row committed and a
+  // legacy sending row restored from before the outbox migration.
+  for(const [newId,due] of [['pending-record','2020-01-01'],['legacy-record',null],['copy-link-only',null]]){
+    const notify=newId==='copy-link-only'?0:1;
+    await f.db.prepare(`INSERT INTO cws_revision_dispatch
+      (id,company_id,project_id,revision_id,request_id,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at)
+      SELECT ?,company_id,project_id,revision_id,?,actor,recipient,created_at,expires_at,?,?,?
+      FROM cws_revision_dispatch WHERE id=?`).bind(newId,newId,notify,notify?'sending':'not_requested',due,id).run();
+  }
+  await Promise.all([f.cron(),f.cron()]);
+  assert.equal(f.sent.length,2);
+  assert.equal((await f.status('pending-record')).mail_status,'sent');
+  assert.equal((await f.status('legacy-record')).mail_attempts,0);
+  assert.equal((await f.status('copy-link-only')).mail_attempts,0);
+  assert.equal((await f.status(id)).mail_attempts,1);
+});
+
+test('revision retry uses the last visible attempt and stops scheduling after five automatic retries',async t=>{
+  const f=await revisionMailFixture(t);
+  const first=await f.post(f.data),id=first.delivery.id;
+  const manual={action:'retryEmail',id,mailAttempts:1};
+  assert.equal((await f.post(manual)).delivery.mailAttempts,2);
+  assert.equal((await f.post(manual)).httpStatus,409);
+  for(let attempts=2;attempts<6;attempts++){
+    await f.advance(id);
+    await f.cron();
+  }
+  assert.equal(f.sent.length,6);
+  assert.equal((await f.status(id)).mail_next_attempt_at,null);
+  await f.cron();
+  assert.equal(f.sent.length,6);
+  f.respond('accept');
+  assert.equal((await f.post({...manual,mailAttempts:6})).delivery.mailStatus,'sent');
+});
+
+test('revision history offers retry to the original authorized sender only and removes stale actions',async t=>{
+  const f=await revisionMailFixture(t);
+  const api=await import('../../../functions/api/revision-deliveries.js');
+  const first=await f.post(f.data),id=first.delivery.id;
+  const list=async(email=OWNER)=>{
+    const response=await call(api.onRequestGet,f.db,'/api/revision-deliveries?projectId=P1&revisionId=outbox-test',{email});
+    assert.equal(response.httpStatus,200);
+    return response.deliveries.find(delivery=>delivery.id===id);
+  };
+  assert.equal((await list()).url,first.url);
+  assert.equal((await list()).canRetryEmail,true);
+  assert.equal((await list()).canRevoke,true);
+  await f.db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES(?,?,?,'planner',1)")
+    .bind(COMPANY,OTHER,'Andere planner').run();
+  assert.equal((await list(OTHER)).canRetryEmail,false);
+  assert.equal((await list(OTHER)).canRevoke,true);
+  await f.db.prepare('UPDATE cws_project_members SET active=0 WHERE email=?').bind(GUEST).run();
+  assert.equal((await list()).canRetryEmail,false);
+  assert.equal((await list()).url,null);
+  assert.equal((await list()).nextMailAttemptAt,null);
+  assert.equal((await f.post({action:'revoke',id})).httpStatus,200);
+  assert.equal((await list()).canRevoke,false);
 });

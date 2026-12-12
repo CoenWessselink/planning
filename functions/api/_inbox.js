@@ -25,10 +25,10 @@ async function messageFor(db, notification) {
   if (notification.source_kind === 'contact' || notification.source_kind === 'demo') {
     const row = await db.prepare('SELECT * FROM cws_enquiries WHERE id=?').bind(id).first();
     if (!row) return null;
-    const label = notification.source_kind === 'demo' ? 'Demoaanvraag' : 'Contactaanvraag';
+    const label = notification.source_kind === 'demo' ? 'Demo request' : 'Contact request';
     return {
       subject: `CWS Planning — ${label}: ${row.company || row.name}`,
-      text: `${label} voor CWS Planning\n\nNaam: ${row.name}\nBedrijf: ${row.company || 'Niet ingevuld'}\nE-mailadres: ${row.email}\nOnderwerp: ${row.interest}\nReferentie: ${id}\n\n${row.message}\n\nDe aanvraag is ook opgeslagen in Aanvragen in het platformbeheer.`,
+      text: `${label} for CWS Planning\n\nName: ${row.name}\nCompany: ${row.company || 'Not provided'}\nEmail: ${row.email}\nSubject: ${row.interest}\nReference: ${id}\n\n${row.message}\n\nYou can review this request in the platform administration area.`,
     };
   }
   if (notification.source_kind === 'support') {
@@ -36,14 +36,14 @@ async function messageFor(db, notification) {
     if (!row) return null;
     return {
       subject: `CWS Planning — Support: ${row.subject}`,
-      text: `Nieuw supportticket voor CWS Planning\n\nBedrijf: ${row.company_name}\nE-mailadres: ${row.created_by}\nPrioriteit: ${row.priority}\nOnderwerp: ${row.subject}\nReferentie: ${id}\n\n${row.description}\n\nHet ticket is ook opgeslagen in Support in het platformbeheer.`,
+      text: `New support ticket for CWS Planning\n\nCompany: ${row.company_name}\nEmail: ${row.created_by}\nPriority: ${row.priority}\nSubject: ${row.subject}\nReference: ${id}\n\n${row.description}\n\nYou can review this ticket in the support section of the platform administration area.`,
     };
   }
   const row = await db.prepare('SELECT n.body,n.created_by,n.ticket_id,t.subject,c.name AS company_name FROM cws_support_notes n JOIN cws_support_tickets t ON t.id=n.ticket_id JOIN cws_companies c ON c.id=t.company_id WHERE n.id=? AND n.internal=0').bind(id).first();
   if (!row) return null;
   return {
-    subject: `CWS Planning — Reactie op support: ${row.subject}`,
-    text: `Nieuwe klantreactie op een supportticket voor CWS Planning\n\nBedrijf: ${row.company_name}\nE-mailadres: ${row.created_by}\nOnderwerp: ${row.subject}\nTicket: ${row.ticket_id}\nReactie: ${id}\n\n${row.body}\n\nDe reactie is ook opgeslagen bij het supportticket.`,
+    subject: `CWS Planning — Support reply: ${row.subject}`,
+    text: `A customer has replied to a CWS Planning support ticket.\n\nCompany: ${row.company_name}\nEmail: ${row.created_by}\nSubject: ${row.subject}\nTicket: ${row.ticket_id}\nReply: ${id}\n\n${row.body}\n\nThis reply has been added to the support ticket.`,
   };
 }
 
