@@ -703,7 +703,15 @@
     const separator = ";", safe = value => { let text = String(value ?? ""); if (/^[=+@\-\t\r]/.test(text)) text = "'" + text; return `"${text.replace(/"/g, '""')}"`; };
     const items = selected.size ? lastItems.filter(item => selected.has(String(item.id))) : lastItems;
     const data = [view.columns.map(key => t(columns.find(c => c[0] === key)?.[1] || key)), ...items.map(item => view.columns.map(key => columnValue(item, key)))].map(row => row.map(safe).join(separator)).join("\r\n");
-    const blob = new Blob(["\ufeff", data], { type: "text/csv;charset=utf-8" }), url = URL.createObjectURL(blob), link = document.createElement("a"); link.href = url; link.download = `CWS_Dagplanning_${lastRange.start}_${lastRange.end}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 3000);
+    const blob = new Blob(["\ufeff", data], { type: "text/csv;charset=utf-8" }), url = URL.createObjectURL(blob);
+    // WebKit can treat a blob download in a frame as a frame navigation.
+    // Use the owning application document, keeping its frame policy intact.
+    let host = document;
+    try {
+      if (W.parent !== W && W.parent.document.getElementById("appFrame")?.contentWindow === W) host = W.parent.document;
+    } catch { /* A standalone embed can download only from its own document. */ }
+    const link = host.createElement("a");
+    link.href = url; link.download = `CWS_Dagplanning_${lastRange.start}_${lastRange.end}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
   function savePreset() {
     const input = document.createElement("input"); input.className = "dp-input"; input.placeholder = t("Naam van deze weergave"); input.maxLength = 100; input.setAttribute("aria-label", t("Naam van deze weergave"));
