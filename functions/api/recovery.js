@@ -1,3 +1,5 @@
+import { verifyReleaseChanges } from './_release_evidence.js';
+import { materialStateAuthority } from './_material_authority.js';
 import { requireCompanyContext } from './_tenancy.js';
 import { requireModule, authorizeModuleState } from './_module_scope.js';
 import { assertSameOrigin, errorResponse, json, STATE_KEY, tenantIdForDb, writeAudit, prepareAudit } from './_shared.js';
@@ -51,8 +53,11 @@ export async function onRequestPost(context){
     const restored=authorizeModuleState(current.state||{},chosen.state,scope.user);
     // Keep the current audit trail; restoring business state cannot erase it.
     restored.auditLog=current.state?.auditLog||[];
+    const materialAuthority=await materialStateAuthority(scope.db,current.state||{},restored);
+    const evidence=await verifyReleaseChanges(context.env,scope,current.state||{},restored);
     const result=await writeStateCAS(scope.db,{state:restored,baseVersion:current.version,email:scope.identity.email,
       atomicStatements:({state,version})=>[
+        ...materialAuthority(),...evidence(version),
         // A guarded UPSERT must touch exactly the pre-existing valid receipt.
         // If it vanished, expired or changed, its required company_id becomes
         // NULL and the constraint aborts the entire state transaction. A plain
