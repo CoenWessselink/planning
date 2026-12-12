@@ -539,6 +539,11 @@
   }
   function openMoveScenario(ids) {
     if (!canSimulateMove() || !ids.length) return;
+    if (ids.length > 100) {
+      const info=dialog('Verplaatsing simuleren','<p>'+esc(t('Selecteer maximaal 100 werkpakketten voor één simulatie.'))+'</p>',{wide:false});
+      info.action('Sluiten',()=>info.close());
+      return;
+    }
     const company = window.parent.CWSCompany, identity = company.get();
     const sameCompany = () => canSimulateMove() && company.get().companyId === identity.companyId && company.get().email === identity.email;
     const items = new Map(M().list(state()).map(item => [item.id, item]));
@@ -720,7 +725,14 @@
       if(chosen.layout==='list')return '';
       const range=printRange(chosen);
       const fields=columns.filter(column=>chosen['show_'+column.key]!==false);
-      const card=row=>`<div class="cp-calendar-task" data-print-row="${esc(row.id)}">${fields.filter(column=>row.values[column.key] && row.values[column.key]!=='—').map(column=>`<span><b>${esc(column.label)}:</b> ${esc(row.values[column.key])}</span>`).join('')}</div>`;
+      const details=(row,compact)=>fields.flatMap(({key,label})=>{
+        const value=row.values[key];
+        if(!value||value==='—')return [];
+        if(key==='project')return compact?['<strong>'+esc(value.replaceAll('\n',' · '))+'</strong>']:[];
+        if(key==='dateTime')return compact?['<span>'+esc(value.split('\n').at(-1))+'</span>']:[];
+        return ['<span><b>'+esc(label)+':</b> '+esc(value.replaceAll('\n',' · '))+'</span>'];
+      }).join(' ');
+      const card=row=>'<div class="cp-calendar-task" data-print-row="'+esc(row.id)+'">'+details(row,true)+'</div>';
       const byDay=new Map();
       for(const row of filtered){
         if(!byDay.has(row.date))byDay.set(row.date,[]);
@@ -740,14 +752,34 @@
       }
       if(chosen.layout==='timeline'){
         const weeks=new Map();
-        for(const date of dates){const start=monday(date);if(!weeks.has(start))weeks.set(start,new Map());
-          for(const row of byDay.get(date)){const key=row.item.projectId||'';const projects=weeks.get(start);
-            if(!projects.has(key))projects.set(key,[]);projects.get(key).push(row);}
+        for(const date of dates){
+          const start=monday(date);
+          if(!weeks.has(start))weeks.set(start,[]);
+          weeks.get(start).push(...byDay.get(date));
         }
-        return [...weeks].map(([start,projects])=>{
+        const includeWork=chosen.show_project!==false,includeTime=chosen.show_dateTime!==false;
+        return [...weeks].map(([start,tasks])=>{
           const days=Array.from({length:7},(_,i)=>M().addDays(start,i));
-          return `<table class="cp-calendar-print">${caption}<thead><tr>${chosen.show_project!==false?'<th>'+esc(t('Project'))+'</th>':''}${days.map(date=>`<th>${esc(weekday(date))}<br>${esc(dateLabel(date))}</th>`).join('')}</tr></thead><tbody>${[...projects.values()].map(rows=>`<tr>${chosen.show_project!==false?'<th scope="row">'+esc(projectLabelFromRow(rows[0]))+'</th>':''}${days.map(date=>`<td class="cp-day">${rows.filter(row=>row.date===date).map(card).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-        }).join('') || `<table>${caption}</table>`;
+          const heading='<th scope="col">'+esc(t('Details'))+'</th>';
+          const datesHead=days.map(date=>'<th scope="col">'+esc(weekday(date))+'<br>'+esc(dateLabel(date))+'</th>').join('');
+          const printBar=(row,date)=>{
+            if(row.date!==date)return '<td'+(M().globalNonWorking(snapshot,date)?' class="nonwork"':'')+'></td>';
+            const from=M().timeMinutes(row.item.startTime),to=M().timeMinutes(row.item.endTime);
+            const timed=includeTime&&from!==null&&to!==null&&to>from;
+            // Each column covers one calendar day. Untimed and overnight work keeps its text interval.
+            const bar=timed?'<i style="margin-left:'+100*from/1440+'%;width:'+100*(to-from)/1440+'%"></i>':'<i class="cp-day-mark"></i>';
+            return '<td class="cp-axis"><div>'+bar+'</div></td>';
+          };
+          const body=tasks.map(row=>{
+            const main=includeWork?'<strong>'+esc(row.values.project.replaceAll('\n',' · '))+'</strong>':'';
+            const time=includeTime?'<span>'+esc(row.values.dateTime.split('\n').at(-1))+'</span>':'';
+            return '<tr class="cp-calendar-task" data-print-row="'+esc(row.id)+'">'+
+              (includeWork||includeTime?'<td>'+main+time+'</td>':'')+
+              '<td class="cp-task-fields">'+details(row,false)+'</td>'+days.map(date=>printBar(row,date)).join('')+'</tr>';
+          }).join('');
+          const lead=includeWork||includeTime?'<th scope="col" style="width:16%">'+esc(t(includeWork?'Project / werk':'Datum / tijd'))+'</th>':'';
+          return '<table class="cp-calendar-print cp-time-print"><caption>'+esc(dateRange(chosen))+' · W'+M().isoWeekMeta(start).week+'</caption><thead><tr>'+lead+heading.replace('<th ','<th style="width:32%" ')+datesHead+'</tr></thead><tbody>'+body+'</tbody></table>';
+        }).join('')||'<table>'+caption+'</table>';
       }
       // A custom interval narrows the captured board. Do not allocate empty
       // calendar pages for years outside its visible period.
@@ -781,10 +813,12 @@
       filterRow:(row,chosen)=>{const value=printRange(chosen);return (!chosen.projectGroup||String(row.item.projectId)===chosen.projectGroup)&&row.date>=value.start&&row.date<=value.end;},
       summary:(filtered,chosen)=>{const value=printRange(chosen),metrics=M().metrics(snapshot,filtered.map(row=>row.item),'',{departmentId:ctx.departmentId,start:value.start,end:value.end});const values=[dateRange(chosen),filtered.length+' '+t('planningregels')];
         if(chosen.show_hours!==false)values.push(fmt(metrics.requiredHours)+' '+t('uur')+' ('+t('benodigde mensuren')+')',fmt(metrics.assignedHours)+' '+t('ingeplande mensuren'),fmt(metrics.machineHours)+' '+t('machineuren'));
-        if(chosen.legend&&['timeline','calendar'].includes(chosen.layout))values.push(t('Blauwe lijn = werkpakket')+(chosen.layout==='calendar'?' · '+t('Grijs = niet-werkdag'):''));
+        if(chosen.legend&&['timeline','calendar'].includes(chosen.layout)){
+          values.push(t(chosen.layout==='timeline'&&chosen.show_dateTime!==false?'Blauwe balk = tijdvak binnen 24 uur · stippellijn = plandag':'Blauwe lijn = werkpakket'),t('Grijs = niet-werkdag'));
+        }
         return values.join(' · ');},
       description:chosen=>dateRange(chosen)+' · '+t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'),renderRows:renderBoard,
-      extraCss:'.cp-week-print{margin-bottom:14px;table-layout:fixed}.cp-week-print thead{display:table-header-group}.cp-week-print th,.cp-week-print td{vertical-align:top;overflow-wrap:anywhere;text-align:left}.cp-week-print th{color:#174e83;background:white}.cp-week-print .cp-week-day{font-size:1.15em;border-left:4px solid #176be8}.cp-week-print tr{break-inside:avoid}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:5px;margin:4px 0;background:#fff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}'
+      extraCss:'.cp-week-print{margin-bottom:14px;table-layout:fixed}.cp-week-print thead{display:table-header-group}.cp-week-print th,.cp-week-print td{vertical-align:top;overflow-wrap:anywhere;text-align:left}.cp-week-print th{color:#174e83;background:white}.cp-week-print .cp-week-day{font-size:1.15em;border-left:4px solid #176be8}.cp-week-print tr{break-inside:avoid}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:3px 5px;margin:3px 0;background:#fff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}.cp-time-print tr.cp-calendar-task{break-inside:avoid}.cp-time-print .cp-task-fields span{display:inline;white-space:normal}.cp-time-print .cp-task-fields span+span:before{content:" · ";color:#405f80}.cp-time-print .cp-axis{padding:0;vertical-align:middle}.cp-axis div{border-top:1px solid #d6e4ef}.cp-axis i{display:block;background:#176be8;min-width:2px;height:9px;margin-top:-5px}.cp-axis .cp-day-mark{background:white;border:2px dashed #176be8;margin-inline:8%}.cp-time-print td{vertical-align:middle;padding:6px}.cp-time-print th{color:#174e83}.cp-calendar-print .cp-day{padding:4px}.cp-calendar-task span{line-height:1.26}'
     });
   }
 
