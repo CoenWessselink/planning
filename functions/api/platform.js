@@ -65,7 +65,7 @@ export async function onRequestPost(context) {
       await db.batch([db.prepare("UPDATE cws_invitations SET status='revoked' WHERE company_id=? AND initial_owner=1 AND status='pending'").bind(companyId),db.prepare("INSERT INTO cws_invitations(id,company_id,email,display_name,role,token_hash,expires_at,created_by,personal_message,initial_owner,delivery_status) VALUES(?,?,?,?,'admin',?,?,?,?,1,'not_configured')").bind(id,companyId,old.email,old.display_name,hash,expiresAt,identity.email,old.personal_message||'')]);
       const url=new URL('/uitnodiging/',context.env?.CWS_APP_ORIGIN||context.env?.CWS_APP_URL||new URL(context.request.url).origin);url.searchParams.set('token',token);url.searchParams.set('lang',requestLanguage(context.request));
       const company=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first();
-      const delivery=await sendInvitationEmail(context.env,{id,email:old.email,personalMessage:old.personal_message||''},company,url.href);
+      const delivery=await sendInvitationEmail(context.env,{id,email:old.email,inviter:'CWS Planning',expiresAt,companyRole:'admin',personalMessage:old.personal_message||''},company,url.href);
       await db.prepare('UPDATE cws_invitations SET delivery_status=?,provider_message_id=? WHERE id=? AND company_id=?').bind(delivery.status,delivery.id,id,companyId).run();
       await writeAudit(scopedDatabase(db,companyId),identity.email,'owner_invitation_reissued',{invitationId:id,previousInvitationId:old.id,deliveryStatus:delivery.status},'invitation',id);
       return json({ok:true,inviteUrl:url.href,emailSent:delivery.status==='sent',deliveryStatus:delivery.status},201);
@@ -97,7 +97,7 @@ export async function onRequestPost(context) {
       }
       const url=new URL('/uitnodiging/',context.env?.CWS_APP_ORIGIN||context.env?.CWS_APP_URL||new URL(context.request.url).origin);url.searchParams.set('token',token);url.searchParams.set('lang',requestLanguage(context.request));
       const company=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(companyId).first();
-      const delivery=await sendInvitationEmail(context.env,{id:inviteId,email:ownerEmail,personalMessage},company,url.href);
+      const delivery=await sendInvitationEmail(context.env,{id:inviteId,email:ownerEmail,inviter:'CWS Planning',expiresAt,companyRole:'admin',personalMessage},company,url.href);
       await db.prepare('UPDATE cws_invitations SET delivery_status=?,provider_message_id=? WHERE id=? AND company_id=?').bind(delivery.status,delivery.id,inviteId,companyId).run();
       await writeAudit(scopedDatabase(db,companyId),identity.email,'platform_company_created',{ownerEmail,status,ownerInvitationRequired:true,deliveryStatus:delivery.status},'company',companyId);
       return json({ok:true,company:companyView(company),inviteUrl:url.href,emailSent:delivery.status==='sent',deliveryStatus:delivery.status,initialOwnerPending:true},201);

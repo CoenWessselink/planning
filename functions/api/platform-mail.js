@@ -24,6 +24,8 @@ const streams = {
     table:'cws_planning_shares', scope:"company_id=? AND delivery_status <> 'not_requested'",
     fields:'delivery_status AS status'
   },
+  service: {table:'cws_service_mail', fields:`kind,status,attempts,attempted_at AS attemptedAt,error_code AS errorCode,
+    CASE WHEN status IN('pending','failed','not_configured') THEN due_at END AS nextAttemptAt`},
   invoice: {
     table:'cws_billing_invoice_mail',
     fields:`status, mode, attempts, attempted_at AS attemptedAt, last_error_code AS errorCode,
@@ -70,7 +72,7 @@ function view(row, source) {
     providerReportedDelivery:status==='delivered',
     acknowledgedAt:timestamp(row.acknowledgedAt),
     ...(source==='invoice' ? {mode:row.mode} : {}),
-    ...(source==='inbox' ? {kind:row.kind} : {})
+    ...(source==='inbox'||source==='service' ? {kind:row.kind} : {})
   };
 }
 

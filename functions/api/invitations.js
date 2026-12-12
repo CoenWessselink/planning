@@ -165,7 +165,7 @@ export async function onRequestPost(context){
     if(!Number(created.at(-1)?.meta?.changes||0))throw httpError('Uw beheerrechten zijn gewijzigd. Herlaad de planning.',403,'PROJECT_MANAGE_FORBIDDEN');
     const configuredOrigin=String(context.env?.CWS_APP_ORIGIN||context.env?.CWS_APP_URL||new URL(context.request.url).origin).replace(/\/$/,'');
     const url=new URL('/uitnodiging/',configuredOrigin);url.searchParams.set('token',token);url.searchParams.set('lang',requestLanguage(context.request));
-    const delivery=await sendInvitationEmail(context.env,{id,email:u.email,personalMessage,projectName:project?.name,projectRole:grant?.role,scopeKind:grant?.scopeKind,departmentIds:grant?.departmentIds},company,url.href);
+    const delivery=await sendInvitationEmail(context.env,{id,email:u.email,inviter:user.displayName||identity.email,expiresAt:expires,accessExpiresAt:grant?.expiresAt,companyRole:u.role,personalMessage,projectName:project?.name,projectRole:grant?.role,scopeKind:grant?.scopeKind,departmentIds:grant?.departmentIds},company,url.href);
     await db.prepare('UPDATE cws_invitations SET delivery_status=?,provider_message_id=? WHERE id=? AND company_id=?').bind(delivery.status,delivery.id,id,tenantId).run();
     await writeAudit(db,identity.email,'invitation_created',{targetEmail:u.email,role:u.role,projectId,projectRole:grant?.role||null,deliveryStatus:delivery.status},'invitation',id);
     const row=await db.prepare('SELECT * FROM cws_invitations WHERE id=? AND company_id=?').bind(id,tenantId).first();

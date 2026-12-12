@@ -18,7 +18,7 @@ Een timeout of ongedocumenteerde provideruitkomst geeft status `sending`. De tra
 
 Migratie `0019_billing_email_outbox.sql` maakt de tabel `cws_billing_invoice_mail` met een `AFTER INSERT`-trigger op facturen. Alleen nieuw uitgegeven facturen en creditnota's krijgen atomisch een wachtrijrecord. Er is geen historische backfill; opnieuw verwerken van een oude betaling maakt geen mail aan. Elk document heeft maximaal één record.
 
-Na geverifieerde betaling of terugbetaling probeert de app de nieuwe mail direct te versturen. De ontvanger en taal komen uit de onveranderlijke factuursnapshot, niet uit een nieuw formulier of de actuele bedrijfsinstellingen. De mail heeft NL/EN/DE-tekst, het juiste factuurnummer, de daadwerkelijke documentbedragen, een PDF-bijlage en een beveiligde statuslink voor die bestelling en dat bedrijf. De mail belooft geen toegangsactivering wanneer die nog beoordeling vereist.
+Na geverifieerde betaling of terugbetaling probeert de app de nieuwe mail direct te versturen. De ontvanger en taal komen uit de onveranderlijke factuursnapshot, niet uit een nieuw formulier of de actuele bedrijfsinstellingen. De Engelstalige mail bevat het juiste factuurnummer, de daadwerkelijke documentbedragen, een PDF-bijlage en een beveiligde statuslink voor die bestelling en dat bedrijf. De mail belooft geen toegangsactivering wanneer die nog beoordeling vereist.
 
 Dezelfde private Worker draait elke vijf minuten een cron. Deze leest maximaal tien verschuldigde **LIVE**-records uit de bestaande productie-D1 en gebruikt dezelfde native verzendfunctie. De cron heeft geen betaalprovidercredentials nodig en schrijft alleen verzendstatus naar de outbox. Een voorwaardelijke update claimt een record voordat de externe verzending begint; gelijktijdige callbacks, handmatige acties en cronruns kunnen zo niet dubbel verzenden.
 
@@ -30,6 +30,14 @@ Dezelfde private Worker draait elke vijf minuten een cron. Deze leest maximaal t
 - Bestaande facturen zonder outboxrecord: `not_scheduled` in beheer; uitsluitend PDF-download, geen terugwerkende mailactie.
 
 Mailproblemen veranderen geen geverifieerde betaaldstatus, abonnement of toegangsrechten. De betaal- en platformbeheerpagina tonen de verzendstatus en uitsluitend bij een veilige bekende fout de knop voor een nieuwe poging. Beide API-routes controleren beheerrechten, origin en het juiste bedrijf. Mailaanvragen kunnen de opgeslagen ontvanger niet overschrijven.
+
+## Automatische serviceberichten
+
+Pas migratie 0035_service_mail.sql toe na 0034, vóór de nieuwe Worker en de nieuwe beheeromgeving. De registratie bevestigt de einddatum van een nieuwe proefperiode in het welkomstbericht. De enige aanvullende wachtrij is standaard uitgeschakeld. Volg [de activering en afmelding](../../docs/91003-service-mail-r04.md) per database. De bestaande factuurmail blijft de betalingsbevestiging.
+
+De cron controleert per ronde ten hoogste vijf serviceberichten. Een providerlimiet of ontbrekende configuratie leidt tot maximaal drie nieuwe pogingen na 5, 30 en 120 minuten. Bij onzekere acceptatie blijft de status op sending staan. Controleer het resultaat bij de aanbieder voordat u herstel overweegt.
+
+Controleer bij vrijgave ook het openbare mailbeeld via `scripts/review-deployment.mjs`. Het beeld moet op de website HTTP 200 geven met `image/png`, exact de geteste bytes en alleen voor dit bestand de waarde `cross-origin` voor `Cross-Origin-Resource-Policy`.
 
 ## Revisiemails
 

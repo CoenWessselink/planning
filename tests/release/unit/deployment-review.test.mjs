@@ -6,6 +6,22 @@ import { onRequestGet as getAuthMethods } from '../../../functions/api/auth-meth
 import { catalog } from '../../../functions/api/_billing.js';
 import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
 
+test('the mail image must be the exact public PNG, usable from an external email client',async () => {
+  const {readFile}=await import('node:fs/promises');
+  const {reviewMailLogo}=await import('../../../scripts/review-deployment.mjs');
+  const logo=await readFile(new URL('../../../assets/website/cws-logo-mail.png',import.meta.url));
+  const ok={status:200,bytes:logo,headers:new Headers({'content-type':'image/png','cross-origin-resource-policy':'cross-origin'})};
+  assert.equal(reviewMailLogo(ok,logo).bytes,logo.length);
+  for(const override of [{status:404},{status:302},{bytes:Buffer.from('<html>')},
+    {headers:new Headers({'content-type':'text/html'})},
+    {headers:new Headers({'content-type':'image/png','cross-origin-resource-policy':'same-origin'})}]) {
+    assert.throws(()=>reviewMailLogo({...ok,...override},logo));
+  }
+  const headers=(await readFile(new URL('../../../_headers',import.meta.url),'utf8')).replace(/\r/g,'');
+  assert.ok(headers.includes('/assets/website/cws-logo-mail.png\n  ! Cross-Origin-Resource-Policy\n  Cross-Origin-Resource-Policy: cross-origin\n'));
+  assert.equal(headers.match(/Cross-Origin-Resource-Policy: cross-origin/g).length,1);
+});
+
 const baseArgs = ['--environment=production', '--output=fixture-review.json'];
 const appOrigin = 'https://planning-cop.pages.dev';
 const expected = args => ({ mode: args['expected-billing-mode'], checkoutAvailable: args['expected-checkout'] === 'enabled', appOrigin });

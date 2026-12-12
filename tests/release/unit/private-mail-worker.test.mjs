@@ -3,9 +3,10 @@ import test from 'node:test';
 import {readFile, mkdtemp, writeFile, rm, mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import os from 'node:os';
+import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import worker from '../../../workers/mail-relay/index.mjs';
-import {invitationMailConfigured, sendInvitationEmail, sendBillingInvoiceEmail} from '../../../functions/api/_mail.js';
+import {invitationMailConfigured, sendInvitationEmail, sendBillingInvoiceEmail, sendRevisionEmail} from '../../../functions/api/_mail.js';
 import {ROOT, parseReleaseToml, sourceSnapshot, validateConfig, validateMailConfig} from '../../../scripts/build-release.mjs';
 import {assertMailPackage, deployMailRelay, MAIL_PACKAGE_FILES} from '../../../scripts/deploy-mail-relay.mjs';
 
@@ -17,7 +18,7 @@ const request = (body=message, options={}) => new Request('https://private.inval
 test('private native worker pins its sender and recognises only the Workers API messageId contract', async()=>{
   let calls=0;
   const response=await worker.fetch(request(), {EMAIL:{async send(body){
-    calls++;assert.deepEqual(body,{from:{email:'noreply@cws-planning.com',name:'CWS Planning'},to:message.recipient,replyTo:'info@cws-planning.nl',subject:message.subject,text:message.text});
+    calls++;const {html,...envelope}=body;assert.match(html,/<html lang="en">/);assert.deepEqual(envelope,{from:{email:'noreply@cws-planning.com',name:'CWS Planning'},to:message.recipient,replyTo:'info@cws-planning.nl',subject:message.subject,text:message.text});
     return {messageId:'native-fixture-id'};
   }}});
   assert.equal(response.status,202);assert.deepEqual(await response.json(),{accepted:true,messageId:'native-fixture-id',deliveryConfirmed:false});assert.equal(calls,1);
@@ -115,6 +116,17 @@ test('mail deployment refuses altered or unverified mail bytes',async t=>{
     source.files[name]=createHash('sha256').update(bytes).digest('hex');
   }
   await assertMailPackage(dir,source);
+  const packaged = await import(pathToFileURL(path.join(dir,'workers/mail-relay/index.mjs')));
+  let message;
+  const env = {CWS_MAIL_PROVIDER:'cloudflare-worker',CWS_MAILER:{fetch:req=>packaged.default.fetch(req,{
+    EMAIL:{async send(body){message=body;return {messageId:'packaged-revision'};}},
+  })}};
+  const dispatch={id:'fixture',recipient:'reader@example.test',expires_at:'2027-01-05'};
+  const offered=await sendRevisionEmail(env,dispatch,'https://planning-cop.pages.dev/revisie/?id=fixture');
+  assert.equal(offered.status,'sent');
+  assert.match(message.html,/href="https:\/\/app\.cws-planning\.com\/revisie\/\?id=fixture"/);
+  assert.match(message.text,/app\.cws-planning\.com/);
+
   await writeFile(path.join(dir,'functions/api/_billing_email.js'),'changed unverified bytes');await assert.rejects(assertMailPackage(dir,source),/geverifieerde bron/);
 });
 

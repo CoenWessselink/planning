@@ -1385,7 +1385,8 @@
         entry.searchParams.delete("expectedCompany"); entry.searchParams.delete("invite");
         history.replaceState({}, "", entry);
       }
-      if (!company) tab = "bedrijven";
+      // Central customer dossiers and their mail history require no tenant selection.
+      if (!company && !(session.isPlatformAdmin && tab === "platform")) tab = "bedrijven";
       // A purchase started on the website resumes at checkout after Access.
       // Do not change the selected company or guess between memberships. An
       // ambiguous account still gets the explicit company chooser below.

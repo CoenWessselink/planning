@@ -95,6 +95,12 @@
     const details=$('#planning-mail-status');
     if(!details)return;
     const sources={welcome:_t('Welkom'),invitation:_t('Uitnodigingen'),workPackage:_t('Werkpakket'),invoice:_t('Factuur'),gantt:'Gantt',planboard:_t('Planbord')};
+    const notices={trial:_t('Proefperiode'),reminder:_t('Herinnering'),subscription:_t('Abonnement'),
+      payment_failed:_t('Betaling mislukt'),cancellation:_t('Opzegging'),permissions:_t('Rechten gewijzigd')};
+    const mailLabels={sent:_t('Aangeboden aan maildienst'),not_configured:_t('Mailinstelling vereist'),
+      cancelled:_t('Geannuleerd'),delivered:_t('Bezorging gemeld')};
+    const mailStatus=(item,esc)=>Object.hasOwn(mailLabels,item.status)
+      ?L.html`<span class="status ${esc(item.status)}">${esc(mailLabels[item.status])}</span>`:ctx.status(item.status);
     details.addEventListener('toggle',async()=>{
       if(!details.open)return;
       const body=details.querySelector('[data-mail-status]');
@@ -102,8 +108,9 @@
         const {streams}=await ctx.api('/api/platform-mail?'+new URLSearchParams({companyId}));
         const {esc}=ctx;
         const rows=Object.entries(streams).flatMap(([source,{items}])=>items.map(item=>L.html`<tr>
-          <td>${esc(sources[source])}</td><td>${esc(clock(item.createdAt))}</td><td>${ctx.status(item.status)}
-          <small>${esc(item.errorCode||'')}</small></td><td>${esc(item.attempts??'—')}</td><td>${item.nextAttemptAt?esc(clock(item.nextAttemptAt)):'—'}</td></tr>`));
+          <td>${esc(source==='service'?notices[item.kind]:sources[source])}</td><td>${esc(clock(item.createdAt))}</td><td>${mailStatus(item,esc)}
+          <small>${esc(item.errorCode||'')}</small></td><td data-label="${esc(_t('Pogingen'))}">${esc(item.attempts??'—')}</td>
+          <td data-label="${esc(_t('Volgende poging'))}" ${item.nextAttemptAt?'':'data-empty'}>${item.nextAttemptAt?esc(clock(item.nextAttemptAt)):'—'}</td></tr>`));
         body.innerHTML=rows.length?L.html`<div class="table-wrap"><table><thead><tr><th>Type</th><th>Datum</th><th>Status</th>
           <th>${esc(_t('Pogingen'))}</th><th>${esc(_t('Volgende poging'))}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:L.html`<p>${esc(_t('Geen berichten gevonden.'))}</p>`;
       }catch(error){body.textContent=error.message;}

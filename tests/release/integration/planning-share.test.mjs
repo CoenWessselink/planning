@@ -130,7 +130,7 @@ for(const delivery of ['not_requested','not_configured','sent','failed'])test('m
   const configured={CWS_MAIL_FROM:'CWS <info@example.test>',RESEND_API_KEY:'fixture-mail-token'};
   const created=await create(db,{sendEmail:delivery!=='not_requested'},{environment:delivery==='not_configured'?{}:configured});
   assert.equal(created.httpStatus,201);assert.equal(created.deliveryStatus,delivery);assert.equal(created.emailSent,delivery==='sent');assert.equal(calls.length,['sent','failed'].includes(delivery)?1:0);
-  if(calls.length){assert.equal(calls[0].options.redirect,'manual');assert.deepEqual(calls[0].body.to,[RECIPIENT]);assert.ok(calls[0].body.text.includes(created.shareUrl));assert.match(calls[0].body.text,/uitsluitend dit werkpakket/);assert.ok(!calls[0].body.text.includes('Het hele project'));assert.ok(!calls[0].body.text.includes('SECRET'));}
+  if(calls.length){assert.equal(calls[0].options.redirect,'manual');assert.deepEqual(calls[0].body.to,[RECIPIENT]);assert.ok(calls[0].body.text.includes(created.shareUrl));assert.match(calls[0].body.text,/only this work package/);assert.ok(!calls[0].body.text.includes('Het hele project'));assert.ok(!calls[0].body.text.includes('SECRET'));}
   const row=await db.prepare('SELECT delivery_status,provider_message_id FROM cws_planning_shares WHERE id=?').bind(created.share.id).first();assert.equal(row.delivery_status,delivery);assert.equal(row.provider_message_id,delivery==='sent'?'share-message-1':null);
 });
 
@@ -161,8 +161,8 @@ for(const scenario of [
     assert.equal(claim.delivery_status,'sending');assert.equal(claim.provider_message_id,null);
     const request=requests[0];assert.equal(request.url,'https://cws-planning-mail.internal/send');assert.equal(request.authorization,false);assert.equal(request.redirect,'manual');
     assert.deepEqual(Object.keys(request.body).sort(),['recipient','subject','text']);assert.equal(request.body.recipient,RECIPIENT);
-    assert.match(request.body.subject,/^Werkpakket Hal Noord \/ Lassen liggers/);assert.ok(request.body.text.includes(created.shareUrl));
-    assert.match(request.body.text,/uitsluitend dit werkpakket/);assert.doesNotMatch(request.body.text,/SECRET|costRate|999999|Het hele project/);
+    assert.match(request.body.subject,/^Work package Hal Noord \/ Lassen liggers/);assert.ok(request.body.text.includes(created.shareUrl));
+    assert.match(request.body.text,/only this work package/);assert.doesNotMatch(request.body.text,/SECRET|costRate|999999|Het hele project/);
   }
   if(scenario.delivery==='sent'){
     assert.equal(messages.length,1);assert.equal(messages[0].to,RECIPIENT);assert.deepEqual(messages[0].from,{email:'noreply@cws-planning.com',name:'CWS Planning'});

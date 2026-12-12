@@ -259,7 +259,8 @@ async function handleStatic(nodeRequest, nodeResponse, url) {
       "Accept-Ranges":"bytes",
       ...(partial ? {"Content-Range":`bytes ${start}-${end}/${data.length}`} : {}),
       "Cache-Control":extension === ".html" ? "no-store" : "public, max-age=300",
-      ...SECURITY_HEADERS
+      ...SECURITY_HEADERS,
+      ...(pathname==="/assets/website/cws-logo-mail.png" ? {"Cross-Origin-Resource-Policy":"cross-origin"} : {})
     });
     nodeResponse.end(nodeRequest.method === "HEAD" ? undefined : partial ? data.subarray(start, end + 1) : data);
   } catch (_) {
