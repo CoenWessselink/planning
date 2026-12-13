@@ -70,10 +70,15 @@ function fixture(t) {
 
 test('self-service trial has one dated welcome and one reminder at the end, never after paid conversion',async t=>{
   const {db,messages,cron,ctx}=fixture(t);
+  // A reminder is processed after the trial has started. SQLite and the JS clock on
+  // Windows may be a few milliseconds apart immediately after inserting the company.
+  const registeredAt=Date.now()-60000;
+  const signupClock=t.mock.method(Date,'now',()=>registeredAt);
   const start={action:'create',requestId:crypto.randomUUID(),startTrial:true,starterDemo:false,
     name:'Trial',contactEmail:'external@example.test'};
   for(let i=0;i<2;i++)assert.equal((await companies(ctx('companies',start,'POST'))).status,201);
   assert.equal(messages.length,1);
+  signupClock.mock.restore();
   assert.match(messages[0].text,/Your free trial ends:/);
   assert.doesNotMatch(messages[0].text,/becomes available once/);
   const [notice]=mailRows(db);
