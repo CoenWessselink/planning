@@ -227,6 +227,50 @@
     back.hidden=!selected;
     refresh(selected?'read':'list');
   }
+  // Read only an aggregate of the work records for this saved assignment. Import replaces
+  // the field after explicit confirmation. The existing editor still controls save and undo.
+  function workSummary(form,job){
+    const company=window.parent.CWSCompany, owner={...company?.get?.()}, user=C().getCurrentUser?.();
+    if(!company?.moduleAllowed?.('mijnwerk')||owner.supportSession||!owner.companyId||!owner.email||
+       user?.accessScope!=='company'||!['admin','planner'].includes(user.role)||state().meta?.fictitious)return;
+    const words=({
+      en:['Check work orders','Hours','Faults','Scans','Earlier versions','Use total','Review hours for earlier versions separately.','Reopen the saved job to check the work orders.','Replace the hours with the work order total?'],
+      de:['Aufträge prüfen','Stunden','Störungen','Scans','Frühere Versionen','Summe verwenden','Frühere Stunden separat prüfen.','Gespeicherten Auftrag erneut öffnen.','Stunden durch die Summe der Arbeitsaufträge ersetzen?']
+    })[L.get?.()]||['Werkbonnen controleren','Uren','Storingen','Scans','Eerdere versies','Totaal overnemen','Beoordeel uren uit eerdere versies afzonderlijk.','Heropen het opgeslagen werkpakket om de werkbonnen te controleren.','Gewerkte uren vervangen door het totaal van de werkbonnen?'];
+    const field=form.elements.actualHours, group=document.createElement('div'),load=document.createElement('button'),use=document.createElement('button'),label=document.createElement('p');
+    [load,use].forEach(b=>{b.type='button';b.className='dp-button';});
+    load.textContent=words[0];use.textContent=words[5];use.hidden=true;
+    label.setAttribute('role','status');group.append(load,label,use);field.closest('section').append(group);
+    const valid=()=>form.isConnected&&company.get()?.companyId===owner.companyId&&company.get()?.email===owner.email&&!company.get()?.supportSession;
+    function context(){return JSON.stringify([...new FormData(form)].filter(([k])=>!['actualHours','remainingHours'].includes(k)));}
+    const initial=context();
+    async function read(){
+      if(!valid()||context()!==initial)throw Error();
+      const p=new URLSearchParams({assignmentId:job.id,review:'summary'});
+      const res=await company.fetch('/api/personal-work?'+p,{cache:'no-store'});
+      if(!res.ok)throw Error();
+      const data=await res.json();
+      if(!valid()||data.id!==job.id||data.projectId!==job.projectId||data.date!==job.date||context()!==initial||!Number.isSafeInteger(data.minutes))throw Error();
+      return data;
+    }
+    async function check(apply){
+      load.disabled=use.disabled=true;
+      try{
+        const data=await read();
+        const value=(data.minutes/60).toLocaleString(L.locale(),{maximumFractionDigits:6});
+        const key=JSON.stringify(data);
+        const same=key===use.dataset.preview;
+        use.dataset.preview=key;
+        label.textContent=[value,data.issues,data.scans,data.outdated].map((n,i)=>words[i+1]+' '+n).join(' / ')+(data.outdated?' - '+words[6]:'');
+        use.hidden=!data.minutes||!!data.outdated||decimal(field.value)===decimal(value);
+        if(apply&&same&&!use.hidden&&window.confirm(words[8])){
+          field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));use.hidden=true;
+        }
+      }catch{use.hidden=true;label.textContent=words[7];}
+      finally{load.disabled=use.disabled=false;}
+    }
+    load.onclick=()=>check(false);use.onclick=()=>check(true);
+  }
   function openAssignment(value={}){
     let original=resolveAssignment(value),sourceRef=clone(original);
     const st=state(),sources=M().sourceTasks(st),projects=Object.entries(st.projects?.byId||{}).map(([id,p])=>({id,...p}));
@@ -256,6 +300,7 @@
     <section class="dp-form-section"><h3>${esc(t('Uitvoering en vrijgave'))}</h3><div class="dp-form-grid">${field('Gewerkte mensuren',hourInput('actualHours',original.actualHours??'',readonly?'readonly':''))}${field('Resterende mensuren',hourInput('remainingHours',original.remainingHours??'',readonly?'readonly':''))}${field('Status',select('status',[['gepland',t('Gepland')],['bezig',t('In uitvoering')],['gereed',t('Gereed')],['geannuleerd',t('Geannuleerd')]],original.status||'gepland',readonly?'disabled':''))}${field('Vrijgave',select('releaseStatus',[['concept',t('Concept')],['released',t('Vrijgegeven')]],original.releaseStatus,readonly?'disabled':''))}${field('Locatie',input('location',original.location||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Opmerking',`<textarea name="notes" maxlength="10000" rows="2" ${readonly?'readonly':''}>${esc(original.notes||'')}</textarea>`)}</div></section>
     </form>`;
     const d=dialog(readonly?'Werkpakket bekijken':original.source==='manual'||st.planningAssignments?.some(a=>a.id===original.id)?'Werkpakket wijzigen':'Werkpakket plannen',body,{testid:'dp-assignment-dialog'}),form=$('form',d.el);
+    if(!readonly&&getAssignment(original.id))queueMicrotask(()=>{if(form.isConnected)workSummary(form,original);});
     const phaseOf=s=>String(s?.row?.parentId||s?.row?.parent||"");
     function taskOptions(reset=true){
       const p=form.elements.projectId.value, phase=form.elements.planningPhase;

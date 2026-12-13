@@ -247,8 +247,16 @@ test('personal work orders bind hours, receipts and issues to the current assign
     assert.equal((await send({...event,kind,note,requestId:crypto.randomUUID()})).httpStatus,200);
   }
   assert.equal((await send({...event,kind:'scan',note:'LB2',requestId:crypto.randomUUID()})).httpStatus,400);
+  const review=(email=ADMIN)=>call(work,db,'/api/personal-work?assignmentId=A1&review=summary',{email});
+  assert.equal((await review(RECIPIENT)).httpStatus,404);
+  const summary=await review();
+  assert.equal(summary.httpStatus,200);
+  assert.deepEqual([summary.minutes,summary.issues,summary.scans,summary.outdated],[90,1,1,0]);
+  assert.doesNotMatch(JSON.stringify(summary),/recipient@|Gereedschap defect|LB1/);
   await change(db,s=>{s.planningAssignments[0].location='Hal B';});
   assert.equal((await get('A1')).records.find(r=>r.kind==='receipt').current,false);
+  const changed=await review();
+  assert.equal(changed.minutes,0);assert.equal(changed.outdated,1);
   assert.equal((await send({...event,requestId:crypto.randomUUID()})).httpStatus,409);
   await change(db,s=>{s.planningAssignments[0].employeeIds=[];});
   assert.equal((await get('A1')).httpStatus,404);

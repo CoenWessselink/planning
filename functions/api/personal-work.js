@@ -1,4 +1,4 @@
-import {assertSameOrigin,errorResponse,httpError,json,optionsResponse} from './_shared.js';
+import {assertSameOrigin,canWriteState,errorResponse,httpError,json,optionsResponse} from './_shared.js';
 import {cleanString,readJsonBody} from './_validation.js';
 import {readActiveState,sha256Hex} from './_state_storage.js';
 import {requireCompanyContext} from './_tenancy.js';
@@ -27,9 +27,26 @@ export async function onRequest(context){
     const employeeIds=new Set(resources.filter(r=>r.active&&r.type==='employee'&&String(r.email||'').trim().toLowerCase()===email).map(r=>r.id));
     const matches=(state.planningAssignments||[]).filter(r=>r.id===id&&!r.deleted&&!r.deletedAt);
     const item=matches[0],project=state.projects?.byId?.[item?.projectId];
-    if(matches.length!==1||!project||project.deleted||project.deletedAt||project.isDeleted||!(item.employeeIds||[]).some(employee=>employeeIds.has(employee)))throw unavailable();
+    if(matches.length!==1||!project||project.deleted||project.deletedAt||project.isDeleted)throw unavailable();
+    const review=!write&&new URL(request.url).searchParams.get('review')==='summary';
+    if(review){
+      requireModule(user,'capaciteit');
+      if(!canWriteState(user)||user.accessScope!=='company'||item.status==='geannuleerd'||
+         (user.role!=='admin'&&user.departmentIds?.length&&!user.departmentIds.includes(item.departmentId)))throw unavailable();
+    }else if(!(item.employeeIds||[]).some(employee=>employeeIds.has(employee)))throw unavailable();
     const work=safeWork(state,globalThis.CWS_DayPlanningModel.normalize(item),Object.fromEntries(resources.map(r=>[r.id,r])));
     const fingerprint=await sha256Hex(JSON.stringify(work));
+    if(review){
+      // Never send employee identities, notes or scanned contents with the summary.
+      const summary=await db.prepare(`SELECT
+        COALESCE(SUM(CASE WHEN work_fingerprint=? AND kind='hours' THEN minutes ELSE 0 END),0) AS minutes,
+        COUNT(CASE WHEN work_fingerprint=? AND kind='issue' THEN 1 END) AS issues,
+        COUNT(CASE WHEN work_fingerprint=? AND kind='scan' THEN 1 END) AS scans,
+        COUNT(CASE WHEN work_fingerprint<>? AND kind='hours' THEN 1 END) AS outdated
+        FROM cws_personal_work_records WHERE company_id=? AND project_id=? AND assignment_id=?`)
+        .bind(fingerprint,fingerprint,fingerprint,fingerprint,tenantId,item.projectId,id).first();
+      return json({ok:true,id,projectId:item.projectId,date:item.date,version,...summary},200,{'Cache-Control':'private, no-store'});
+    }
     if(write){
       const {kind,requestId}=body;
       if(!['receipt','hours','workorder','issue','scan'].includes(kind)||typeof requestId!=='string'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId))throw invalid();
