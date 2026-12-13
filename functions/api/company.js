@@ -48,11 +48,11 @@ function companyExportResponse(db,tenantId,company,state) {
       yield* rows('SELECT email,display_name,role,active,department_ids_json,access_scope,created_at FROM cws_memberships WHERE company_id=? ORDER BY email',[tenantId]);
     }
     yield '],"projectMembers":[';
-    yield* rows('SELECT project_id,email,display_name,role,scope_kind,department_ids_json,expires_at,external_company,active,created_by,updated_by,created_at,updated_at FROM cws_project_members WHERE company_id=? ORDER BY project_id,email',[tenantId]);
+    yield* rows('SELECT project_id,email,display_name,role,scope_kind,department_ids_json,expires_at,external_company,revision_updates,revision_forward,active,created_by,updated_by,created_at,updated_at FROM cws_project_members WHERE company_id=? ORDER BY project_id,email',[tenantId]);
     yield '],"revisions":[';
     yield* rows('SELECT * FROM app_revisions WHERE tenant_id=? ORDER BY project_id,revision_id',[tenantId],5);
     yield '],"revisionDeliveries":[';
-    yield* rows(`SELECT project_id,revision_id,actor,recipient,created_at,expires_at,notify,mail_status,
+    yield* rows(`SELECT project_id,revision_id,actor,recipient,forwarded_by,automatic,created_at,expires_at,notify,mail_status,
       mail_attempts,mail_attempted_at,mail_next_attempt_at,acknowledged_at,revoked_at
       FROM cws_revision_dispatch WHERE company_id=? ORDER BY project_id,revision_id,created_at,id`,[tenantId]);
     yield '],"planboardVersions":[';

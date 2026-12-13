@@ -44,3 +44,48 @@ test('directory filters, revision history and partial role changes',async({page}
   await expect(page.locator('.pa-outcomes')).toContainText('Conflict');
   expect(posts).toEqual([0,2].map(i=>({action:'update',projectId:'project',email:'member'+i+'@example.test',role:'planner',expectedUpdatedAt:'v1',roleOnly:true})));
 });
+
+test('revision options require full project scope and save independently',async({page})=>{
+  const posts=[];
+  await page.route('https://directory.test/**',async route=>{
+    const req=route.request();
+    if(req.isNavigationRequest())return route.fulfill({contentType:'text/html',body:'<iframe hidden id="appFrame"></iframe>'});
+    if(req.method()==='POST')posts.push(req.postDataJSON());
+    return route.fulfill({json:{canManage:true,canReadHistory:true,members:[{email:'member@example.test',role:'viewer',scopeKind:'project',updatedAt:'v1'}]}});
+  });
+  await page.goto('https://directory.test/');
+  await page.addStyleTag({path:asset('css/project-access.css')});
+  await page.evaluate(()=>{window.CWS={getCurrentUser:()=>({role:'admin'}),getState:()=>({})};});
+  await page.addScriptTag({path:asset('js/core/project-access.js')});
+  await page.evaluate(()=>window.CWS_ProjectAccess.open('P1'));
+  await page.click('[data-pa-action=edit-member]');
+  const updates=page.locator('[name=revisionUpdates]'),forward=page.locator('[name=revisionForward]');
+  await expect(updates).not.toBeChecked();await expect(forward).not.toBeChecked();
+  await updates.check();await forward.check();await page.selectOption('#pa-scope','own');
+  await expect(forward).toBeDisabled();await expect(updates).not.toBeChecked();
+  await page.selectOption('#pa-scope','project');await updates.check();
+  await page.click('[data-pa-action=save-edit]');
+  await expect(page.locator('[data-pa-action=edit-member]')).toBeVisible();
+  expect(posts[0]).toMatchObject({revisionUpdates:true,revisionForward:false,projectId:'P1'});
+});
+
+test('only an authorized revision reader can request a forward',async({page})=>{
+  const posts=[];
+  await page.route('https://reader.test/**',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(req.isNavigationRequest())return route.fulfill({contentType:'text/html',path:asset('portal/revision-reader.html')});
+    if(url.pathname.endsWith('revision-reader.js'))return route.fulfill({path:asset('js/portal/revision-reader.js')});
+    if(url.pathname.endsWith('dayplanning-share.css'))return route.fulfill({path:asset('css/dayplanning-share.css')});
+    if(url.pathname!='/api/revision-deliveries')return route.abort();
+    if(req.method()==='POST'){posts.push(req.postDataJSON());return route.fulfill({json:{mailStatus:'sent'}});}
+    return route.fulfill({json:{delivery:{canForward:url.searchParams.get('id')==='ok',acknowledgedAt:'2026-12-12',projectId:'P1'},revision:{revNo:'R04'}}});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('https://reader.test/?id=deny&lang=nl');
+  await expect(page.locator('#meta')).toContainText('R04');
+  await expect(page.locator('details')).toHaveCount(0);
+  await page.goto('https://reader.test/?id=ok&lang=nl');
+  await page.click('summary');await page.fill('input','member@example.test');await page.click('form button');
+  await expect(page.locator('form p')).toContainText('verzonden');
+  expect(posts).toEqual([{action:'forward',id:'ok',recipient:'member@example.test',sendEmail:true}]);
+});

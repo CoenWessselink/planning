@@ -161,6 +161,12 @@
     return `<nav class="pa-tabs" aria-label="${esc(t('people'))}"><button type="button" data-pa-action="overview" aria-current="${tab==='people'?'page':'false'}">${esc(t('members'))}</button>${mine?`<button type="button" data-pa-action="own-tasks" aria-current="${tab==='tasks'?'page':'false'}">${esc(t('ownTasks'))}</button>`:''}${shared?`<button type="button" data-pa-action="shared" aria-current="${tab==='shared'?'page':'false'}">${esc(t('shared'))}</button>`:''}</nav>`;
   }
   Object.assign(labels,{
+    updates:['Mail bij nieuwe revisies','Email new revisions','E-Mail bei neuen Revisionen'],
+    forward:['Revisies doordelen','Forward revisions','Revisionen weitergeben'],
+    via:['Doorgedeeld door','Forwarded by','Weitergegeben von'],
+    automatic:['Automatisch','Automatic','Automatisch'],
+    revisionHelp:['Alleen voor de hele projectplanning. Mail bij een nieuwe volledige Gantt-revisie, behalve eigen revisies en concepten. Doordelen kan één keer per ontvanger, alleen naar bestaande leden met volledige projecttoegang.','Full project access only. Emails cover new full Gantt revisions except drafts and your own revisions. Forward once per recipient to existing full-project members only.','Nur mit vollem Projektzugriff. E-Mails für neue vollständige Gantt-Revisionen außer eigenen Revisionen und Entwürfen. Weitergabe nur einmal je Empfänger mit vollem Projektzugriff.'],
+
     staff:['Bedrijfsaccount','Company account','Firmenkonto'],last:['Laatst actief','Last active','Zuletzt aktiv'],
     history:['Revisies','Revisions','Revisionen'],ack:['Bevestigd','Acknowledged','Bestätigt'],
     latest:['Laatste 50 gedeelde revisies','Last 50 shared revisions','Letzte 50 geteilte Revisionen'],
@@ -192,7 +198,7 @@
     const box=body.querySelector('[role=status]');
     try{
       const result=await api('/api/project-members?projectId='+encodeURIComponent(data.projectId)+'&historyFor='+encodeURIComponent(m.email));
-      box.innerHTML=result.history.map(r=>`<article class="pa-person"><strong>${esc(r.rev_no||r.revision_id)}</strong> · ${esc(t('sharedOn'))} ${esc(readableDate(r.created_at))} · ${statusBadge(r.mail_status==='not_requested'?'noMail':r.mail_status)} ${r.revoked_at?statusBadge('revoked'):''}<div>${esc(t('ack'))} · ${r.acknowledged_at?esc(readableDate(r.acknowledged_at)):'—'}</div></article>`).join('')||esc(t('empty'));
+      box.innerHTML=result.history.map(r=>`<article class="pa-person"><strong>${esc(r.rev_no||r.revision_id)}</strong> · ${esc(t('sharedOn'))} ${esc(readableDate(r.created_at))} · ${statusBadge(r.mail_status==='not_requested'?'noMail':r.mail_status==='sending'&&r.mail_next_attempt_at?'queued':r.mail_status)} ${r.revoked_at?statusBadge('revoked'):''} ${r.automatic?statusBadge('automatic'):''}${r.forwarded_by?'<div>'+esc(t('via'))+' · '+esc(r.forwarded_by)+'</div>':''}<div>${esc(t('ack'))} · ${r.acknowledged_at?esc(readableDate(r.acknowledged_at)):'—'}</div></article>`).join('')||esc(t('empty'));
     }catch(e){box.textContent=e.message;}
   }
   function changeRoles(dialog,data,people,role=''){
@@ -259,7 +265,7 @@
           ${manage?`<td><input type="checkbox" aria-label="${esc(m.email)}" ${eligibleForBatch(m,data.projectId)?'':'disabled'}></td>`:''}
           <td><strong>${esc(m.displayName||m.email)}</strong>${m.displayName&&m.displayName!==m.email?`<small>${esc(m.email)}</small>`:''}
           <small class="pa-kind">${esc(t(type(m)))}${m.externalCompany?' · '+esc(m.externalCompany):''}</small></td>
-          <td><b>${esc(t(m.role))}</b><small>${esc(memberScope(data,m))}</small></td>
+          <td><b>${esc(t(m.role))}</b><small>${esc(memberScope(data,m))}</small>${m.revisionUpdates?statusBadge('updates'):''} ${m.revisionForward?statusBadge('forward'):''}</td>
           <td>${statusBadge(state)}<small>${esc(accessDate(m.expiresAt))}</small></td>
           ${data.showActivity?`<td data-label="${esc(t('last'))}">${m.lastSeenAt?esc(readableDate(m.lastSeenAt)):'—'}</td>`:''}
           ${manage?`<td><div class="pa-row-actions">${m.accountActive===false?'':button('edit','edit-member',attr)}${data.canReadHistory?button('history','history',attr):''}${memberStatus(m)!=='revoked'?button('revoke','revoke-member',attr):''}</div></td>`:''}
@@ -340,7 +346,25 @@
   function renderEdit(dialog,data,member) {
     dialog.querySelector('#pa-body').innerHTML=`<h3>${esc(t('edit'))}</h3><p><strong>${esc(member.displayName||member.email)}</strong><br>${esc(member.email)}</p>${rightsFields(data,member)}<label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(member.expiresAt?.slice(0,10)||'')}"></label>${member.hasCompanyAccess?`<p class="pa-help">${esc(t('companyAccess'))}</p>`:''}`;
     dialog.querySelector('#pa-footer').innerHTML=button('cancel','cancel-edit')+button('save','save-edit');bindScope(dialog);
-    bind(dialog,'cancel-edit',()=>renderOverview(dialog,data));bind(dialog,'save-edit',async()=>{await api('/api/project-members',{action:'update',projectId:data.projectId,email:member.email,expectedUpdatedAt:member.updatedAt,...readRights(dialog,member)});await open(data.projectId);});
+    if(data.canReadHistory){
+      const section=document.createElement('fieldset');
+      section.className='pa-revision-settings';
+      section.innerHTML=`<legend>${esc(t('history'))}</legend>
+        <label class="pa-check"><input name="revisionUpdates" type="checkbox">${esc(t('updates'))}</label>
+        <label class="pa-check"><input name="revisionForward" type="checkbox">${esc(t('forward'))}</label>
+        <small>${esc(t('revisionHelp'))}</small>`;
+      dialog.querySelector('#pa-body').append(section);
+      const scope=dialog.querySelector('#pa-scope');
+      const refresh=()=>{
+        section.disabled=scope.value!=='project';
+        if(section.disabled)for(const input of section.querySelectorAll('input'))input.checked=false;
+      };
+      for(const input of section.querySelectorAll('input'))input.checked=accessState(member)==='active'&&!!member[input.name];
+      scope.addEventListener('change',refresh);
+      dialog.querySelector('#pa-role').addEventListener('change',refresh);
+      refresh();
+    }
+    bind(dialog,'cancel-edit',()=>renderOverview(dialog,data));bind(dialog,'save-edit',async()=>{await api('/api/project-members',{action:'update',projectId:data.projectId,email:member.email,expectedUpdatedAt:member.updatedAt,...readRights(dialog,member),...(data.canReadHistory?{revisionUpdates:dialog.querySelector('[name=revisionUpdates]').checked,revisionForward:dialog.querySelector('[name=revisionForward]').checked}:{})});await open(data.projectId);});
   }
   function renderInvite(dialog,data,values={}) {
     const candidates=data.candidates||[],candidateEmails=new Set(candidates.map(person=>person.email));

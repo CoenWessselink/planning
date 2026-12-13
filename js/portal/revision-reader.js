@@ -170,6 +170,35 @@
     previous.onclick=()=>{if(at>0){at--;draw();}};next.onclick=()=>{if(at+1<pages){at++;draw();}};
     draw();section.hidden=false;
   }
+  function addForward(){
+    const [label,hint,send,ok,error,pending]={
+      nl:['Revisie doordelen','E-mailadres van een projectlid met toegang tot de hele planning','Link mailen','Revisielink verzonden.','Controleer de toegang. Deze revisie kan maar één keer per persoon worden doorgestuurd.','De verzending is nog niet bevestigd. Vraag de beheerder de mailstatus te controleren.'],
+      en:['Forward revision','Email of a member with full project access','Email link','Revision link sent.','Check access. You can forward this revision only once per recipient.','Delivery is unconfirmed. Ask your administrator to check the email status.'],
+      de:['Revision weitergeben','E-Mail eines Mitglieds mit vollständigem Projektzugriff','Link senden','Revisionslink gesendet.','Zugriff prüfen. Nur eine Weiterleitung pro Empfänger ist möglich.','Versand unbestätigt. Bitte den E-Mail-Status prüfen lassen.']
+    }[lang];
+    const section=document.createElement('details'),summary=document.createElement('summary');
+    const form=document.createElement('form'),caption=document.createElement('label'),input=document.createElement('input');
+    const button=document.createElement('button'),message=document.createElement('p');
+    section.className='dps-forward';summary.textContent=label;summary.className='dps-button';
+    input.type='email';input.required=true;input.maxLength=254;input.autocomplete='off';
+    caption.textContent=hint;caption.append(document.createElement('br'),input);
+    button.type='submit';button.textContent=send;button.className='primary';
+    message.setAttribute('role','status');
+    form.append(caption,button,message);section.append(summary,form);get('actions').after(section);
+    form.onsubmit=async e=>{
+      e.preventDefault();if(button.disabled)return;
+      button.disabled=input.disabled=true;message.textContent=loading;
+      try{
+        const response=await fetch(endpoint.pathname,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+          body:JSON.stringify({action:'forward',id,recipient:input.value.trim(),sendEmail:true})});
+        if(!response.ok){message.textContent=error;return;}
+        const result=await response.json();
+        message.textContent=['sent','delivered'].includes(result.mailStatus)?ok:pending;
+        input.value='';
+      }catch{message.textContent=pending;}
+      finally{button.disabled=input.disabled=false;}
+    };
+  }
   async function load(){
     if(!id)throw new Error();
     const response=await fetch(endpoint,{headers:{Accept:'application/json'},cache:'no-store'});
@@ -199,6 +228,7 @@
       pdf.searchParams.set('format','pdf');link.href=pdf;link.className='dps-button';link.textContent=download;
       get('actions').append(link);
     }
+    if(!boardMode&&delivery.canForward)addForward();
     if(delivery.acknowledgedAt)return;
     const button=document.createElement('button');button.type='button';button.className='primary';button.textContent=confirm;
     button.onclick=async()=>{

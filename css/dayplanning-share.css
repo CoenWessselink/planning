@@ -62,3 +62,10 @@
   .dps-meta{gap:10px}
   .dps-meta>div:nth-child(n+3){grid-column:1/-1}
 }
+
+.dps-forward{margin:16px 0 0;border-top:1px solid #dce5ef;padding-top:14px}
+.dps-forward summary{cursor:pointer;width:fit-content}
+.dps-forward form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:12px}
+.dps-forward label{flex:1 1 270px;min-width:0;font-weight:600}
+.dps-forward input{width:100%;margin-top:5px;border:1px solid #c6d5e6;border-radius:8px;padding:10px;font:inherit;font-size:16px}
+.dps-forward [role=status]{flex-basis:100%;margin:0}

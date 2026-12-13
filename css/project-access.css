@@ -66,3 +66,7 @@
  .pa-filters select:last-child{grid-column:1/-1}
 }
 .pa-all-label{display:none}@media(max-width:850px){.pa-all-label{display:inline;margin-left:8px}}
+.pa-revision-settings{margin:18px 0 0;padding:14px 16px;border:1px solid #d6e4f3;border-radius:10px;display:grid;gap:10px;min-width:0;background:#f7faff}
+.pa-revision-settings legend{padding:0 6px;font-weight:700}
+.pa-revision-settings small{color:#46617d}
+.pa-directory-table .pa-updates,.pa-directory-table .pa-forward{margin:4px 0 0;color:#1559ad;background:#edf5ff}

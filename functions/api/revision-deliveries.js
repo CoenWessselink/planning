@@ -77,12 +77,45 @@ async function reader(context){
   if(scope.supportSession)throw missing();
   return scope;
 }
+// Forward a single grant to another current, full-scope project member. Keep the
+// authorized publisher as actor and record the actual forwarder separately.
+const fullMember=alias=>`${alias}.active=1 AND ${alias}.scope_kind='project'
+ AND (${alias}.expires_at IS NULL OR julianday(${alias}.expires_at)>julianday('now'))
+ AND EXISTS(SELECT 1 FROM cws_memberships m WHERE m.company_id=${alias}.company_id
+   AND m.email=${alias}.email AND m.active=1)
+ AND (${alias}.company_id<>'internal' OR NOT EXISTS(SELECT 1 FROM app_users u
+   WHERE lower(u.email)=lower(${alias}.email) AND u.active=0))`;
+const forwardAllowed=`d.source_dispatch IS NULL AND EXISTS(SELECT 1 FROM cws_project_members f
+ WHERE f.company_id=d.company_id AND f.project_id=d.project_id AND f.email=d.recipient
+ AND f.revision_forward=1 AND ${fullMember('f')})`;
+async function forwardRevision(context,body){
+  const {db,identity}=await reader(context);
+  const target=normalizeEmail(body.recipient),source=key(body.id,'Deellink');
+  if(target===identity.email||body.sendEmail!==true||/[<>\u0000-\u001f]/.test(target))throw missing();
+  const id=crypto.randomUUID(),now=new Date().toISOString();
+  const result=await db.prepare(`INSERT INTO cws_revision_dispatch
+    (id,company_id,project_id,revision_id,request_id,actor,recipient,created_at,expires_at,
+     notify,mail_status,mail_next_attempt_at,forwarded_by,source_dispatch)
+    SELECT ?,d.company_id,d.project_id,d.revision_id,?,d.actor,p.email,?,
+      min(d.expires_at,coalesce(p.expires_at,'9999'),coalesce(g.expires_at,'9999')),
+      1,'sending',?,d.recipient,d.id FROM cws_revision_dispatch d
+    JOIN cws_project_members p ON p.company_id=d.company_id AND p.project_id=d.project_id AND p.email=?
+    JOIN cws_project_members g ON g.company_id=d.company_id AND g.project_id=d.project_id AND g.email=d.recipient
+    WHERE d.id=? AND d.recipient=? AND ${fullMember('p')} AND ${forwardAllowed}
+      AND ${revisionAvailable.replace('julianday(expires_at)','julianday(d.expires_at)')}
+    ON CONFLICT DO NOTHING`).bind(id,'forward/'+id,now,now,target,source,identity.email).run();
+  if(!result.meta.changes)throw missing();
+  await sendDueRevision(db,context.env,id);
+  const row=await db.prepare('SELECT mail_status FROM cws_revision_dispatch WHERE id=?').bind(id).first();
+  return json({ok:true,mailStatus:row.mail_status},201);
+}
+
 export async function onRequestGet(context){
   try{
     const q=new URL(context.request.url).searchParams;
     if(q.has('id')){
       const {db,identity}=await reader(context);
-      const row=await db.prepare(`SELECT d.*,r.pdf_file_id,r.sequence_no,r.rev_no,r.snapshot_json,r.presentation_json
+      const row=await db.prepare(`SELECT d.*,(${forwardAllowed}) AS may_forward,r.pdf_file_id,r.sequence_no,r.rev_no,r.snapshot_json,r.presentation_json
         FROM cws_revision_dispatch d JOIN app_revisions r ON r.tenant_id=d.company_id
           AND r.project_id=d.project_id AND r.revision_id=d.revision_id
         WHERE d.id=? AND d.recipient=? AND ${revisionAvailable}`).bind(key(q.get('id'),'Deellink'),identity.email).first();
@@ -94,7 +127,7 @@ export async function onRequestGet(context){
         if(!file)throw missing();
         return await storedFileResponse(context,db,file,{verifyObject:true});
       }
-      return json({ok:true,delivery:{id:row.id,projectId:row.project_id,createdBy:row.actor,
+      return json({ok:true,delivery:{id:row.id,projectId:row.project_id,createdBy:row.forwarded_by||row.actor,...(row.may_forward?{canForward:true}:{}),
         expiresAt:row.expires_at,acknowledgedAt:row.acknowledged_at},revision:revisionForRecipient(row)});
     }
     const {db,tenantId,identity}=await manager(context,false);
@@ -118,6 +151,7 @@ export async function onRequestPost(context){
   try{
     assertSameOrigin(context.request,context.env);
     const body=await readJsonBody(context.request,8192);
+    if(body.action==='forward')return await forwardRevision(context,body);
     if(body.action==='acknowledge'){
       const {db,identity}=await reader(context);
       const row=await db.prepare(`UPDATE cws_revision_dispatch AS d SET acknowledged_at=COALESCE(acknowledged_at,?)
