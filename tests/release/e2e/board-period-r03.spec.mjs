@@ -85,6 +85,9 @@ test('the scoped board, date filter, note and generated archive PDF survive a su
   await page.screenshot({path:info.outputPath('Delen-met-filter.png')});
   await publish.getByRole('button',{name:'Delen en revisie maken'}).click();
   await expect(manager.locator('section')).toContainText('2026-12-14 – 2026-12-16');
+  await manager.getByRole('button',{name:'Volledige links controleren'}).click();
+  await expect(manager.locator('[data-full-link-review]')).toContainText('Geen actieve links naar het volledige bord.');
+  await manager.getByRole('button',{name:'Controle sluiten'}).click();
   const snapshot=await request.get('/api/files?category=planning&limit=100');
   const archived=(await snapshot.json()).files.find(x=>x.revision==='R01'&&x.name.startsWith('Planbord - R01'));
   expect(archived).toBeTruthy();

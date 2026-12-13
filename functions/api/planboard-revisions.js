@@ -28,9 +28,10 @@ function recipient(value) {
   if (typeof value !== 'string' || /[<>\u0000-\u001f]/.test(value)) throw invalid();
   return normalizeEmail(value);
 }
+const revisionNumber=sequence=>'R'+String(sequence).padStart(2,'0');
 function revisionView(row) {
   return {boardId: row.board_id, version: row.board_version, sequence: row.sequence,
-    hasPdf: Boolean(row.pdf_file_id), revNo: 'R' + String(row.sequence).padStart(2, '0'), createdAt: row.created_at, createdBy: row.created_by};
+    hasPdf: Boolean(row.pdf_file_id), revNo: revisionNumber(row.sequence), createdAt: row.created_at, createdBy: row.created_by};
 }
 function deliveryView(row) {
   return {id: row.id, recipient: row.recipient, createdBy: row.actor, createdAt: row.created_at,
@@ -194,6 +195,25 @@ export async function onRequestGet(context) {
           departmentIds:Array.isArray(ids)?ids.filter(id=>typeof id==='string'):[]};
       });
       return json({ok:true,companyId:tenantId,candidates});
+    }
+    if(query.has('review')){
+      if(query.get('review')!=='full-board'||query.has('sequence'))throw invalid();
+      // Review every usable full-board grant, including later shares and pre-selection
+      // publications. A missing scope on an older revision means the entire board.
+      const list=await db.prepare(`${currentActor}
+        SELECT d.rowid AS cursor,d.id,d.recipient,d.sequence,d.created_at,d.expires_at,
+          r.board_version,r.pdf_file_id
+        FROM cws_planboard_deliveries d JOIN actor ON actor.id=d.company_id
+        JOIN cws_planboard_revisions r USING(company_id,board_id,sequence)
+        WHERE d.board_id=? AND d.rowid<?
+          AND COALESCE(json_extract(r.presentation_json,'$.scope'),'full-board')='full-board'
+          AND ${available}
+        ORDER BY d.rowid DESC LIMIT 101`).bind(tenantId,identity.email,boardId,before).all();
+      const page=list.results.slice(0,100);
+      return json({ok:true,fullLinks:page.map(row=>({
+        id:row.id,recipient:row.recipient,revNo:revisionNumber(row.sequence),version:row.board_version,
+        hasPdf:Boolean(row.pdf_file_id),createdAt:row.created_at,expiresAt:row.expires_at
+      })),before:list.results.length>page.length?page.at(-1).cursor:null});
     }
     if (!query.has('sequence')) {
       const list = await db.prepare(`SELECT board_id,board_version,sequence,pdf_file_id,created_at,created_by FROM cws_planboard_revisions

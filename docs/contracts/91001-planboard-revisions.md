@@ -38,3 +38,9 @@ After migration 0032 the private mail Worker processes up to ten due planboard d
 A new client uses action `publish-selection` for all limited revisions. For individual cells set `scope` to `cells-v1` and add a `mask` with the selected column indices for each row, for example `{"scope":"cells-v1","rows":[0,3],"columns":[0,1,2],"mask":["0,2","1"]}` for A1, C1 and B4. Other cells remain blank in the personal view and generated PDF. Only a formula with all of its inputs selected on that row can contribute a value. A selection does not confer board or company access. Limit the selection size to fit the request and archived PDF limits.
 
 Apply migration 0037 before delivery. The prefix `s~` keeps new restricted links unreadable to older full-document readers during rollback. The database refuses to issue ordinary links to restricted publications, including on subsequent shares. Keep the trigger on rollback. Before using a reader older than selection support, revoke any restricted links created with an earlier unprefixed test version. Restore a selection-aware reader to use restricted links again.
+
+### Full-board link review
+
+A company publisher can request `GET /api/planboard-revisions?boardId=…&review=full-board` for one board. The read-only response lists up to 100 still usable links across all revisions, including subsequent shares and old releases without a scope. Pass the returned `before` cursor until it is null. The response omits board contents, personal URLs and PDF file IDs. Selected cells, visible views and date-range projections are excluded.
+
+Open the full-board review in the revision history and verify the recipient, revision, version and issue date. Confirm each withdrawal separately. The existing revoke action withdraws just that delivery, including access to its PDF. Issuing a narrower revision leaves earlier links unchanged.

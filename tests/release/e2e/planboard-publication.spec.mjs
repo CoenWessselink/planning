@@ -79,9 +79,22 @@ test('planner publishes a full filtered board and the named guest reads and ackn
     await expect(manager.locator('.pb-delivery')).toHaveCount(2);
     await expect(extra).toContainText('E-mail ·');
     await expect(original).not.toContainText('E-mail ·');
+    await manager.getByRole('button',{name:'Volledige links controleren'}).click();
+    const review=manager.locator('[data-full-link-review]');
+    const grants=review.getByRole('listitem');
+    await expect(grants).toHaveCount(2);
+    const target=grants.filter({hasText:/^recipient@example\.test/});
+    await expect(target).toContainText('R01 · v2 · PDF');
+    page.once('dialog',d=>d.dismiss());
+    await target.getByRole('button',{name:'Link intrekken'}).click();
+    await expect(grants).toHaveCount(2);
+    expect((await guest.request.get(pdfLink)).status()).toBe(200);
     page.once('dialog',d=>d.accept());
-    await original.getByRole('button',{name:'Link intrekken'}).click();
+    await target.getByRole('button',{name:'Link intrekken'}).click();
+    await expect(grants).toHaveCount(1);
+    await expect(grants).toContainText('other-recipient@example.test');
     await expect(original).toContainText('Ingetrokken');
+    expect((await guest.request.get(pdfLink)).status()).toBe(404);
     await recipient.reload();await expect(recipient.getByRole('status')).toContainText('unavailable');
     await expect(recipient.getByRole('table')).toHaveCount(0);
   } finally {await guest.close();}

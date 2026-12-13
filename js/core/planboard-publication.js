@@ -206,8 +206,53 @@
     revisions.setAttribute('aria-label',l.history);revisions.onchange=()=>run(()=>loadDetail());
     const more=button(l.more,()=>run(()=>loadRevisions(false)));
     const tools=element('div');tools.className='share-tools';
-    tools.append(element('h3',l.history),button(words[3],()=>run(()=>revisions.value?loadDetail():loadRevisions(true))));
-    history.append(tools,revisions,more,detail);more.hidden=true;
+    tools.append(element('h3',l.history),button(words[3],()=>run(()=>Promise.all([
+      revisions.value?loadDetail():loadRevisions(true),grantReview.hidden?null:loadReview()
+    ]))));
+    const reviewLabels={
+      nl:['Volledige links controleren','Controle sluiten','Deze links geven nog toegang tot het hele opgeslagen bord, inclusief verborgen en gefilterde gegevens. Intrekken geldt alleen voor de gekozen link.','Geen actieve links naar het volledige bord.','Gedeeld op'],
+      en:['Review full-board links','Close review','These links still grant access to the entire saved board, including hidden and filtered data. Revoking a link only affects that link.','No active links to the entire board.','Shared on'],
+      de:['Vollständige Freigaben prüfen','Prüfung schließen','Diese Links gewähren noch Zugriff auf die gesamte gespeicherte Plantafel, auch auf ausgeblendete und gefilterte Daten. Nur der ausgewählte Link wird widerrufen.','Keine aktiven Links zur gesamten Plantafel.','Geteilt am']
+    };
+    const reviewText=reviewLabels[lang]||reviewLabels.nl;
+    const grantReview=element('div'),grants=element('ul'),description=element('p',reviewText[2]);
+    const toggle=button(reviewText[0],()=>run(()=>grantReview.hidden?loadReview():closeReview()));
+    let reviewCursor=null;
+    const older=button(l.more,()=>run(()=>loadReview(reviewCursor)));
+    grantReview.dataset.fullLinkReview='true';grantReview.setAttribute('role','region');
+    grantReview.setAttribute('aria-label',reviewText[0]);
+    description.className='share-notice';
+    grantReview.append(description,grants,older);
+    function closeReview(){
+      grantReview.hidden=true;toggle.textContent=reviewText[0];toggle.setAttribute('aria-expanded','false');
+      grants.replaceChildren();reviewCursor=null;older.hidden=true;
+    }
+    async function loadReview(cursor){
+      if(!cursor)closeReview();
+      const page=await api(endpoint+params+'&review=full-board'+(cursor?'&before='+cursor:''));
+      if(!dialog.isConnected||!contextValid())return;
+      if(!Array.isArray(page.fullLinks))throw Error(l.empty);
+      for(const grant of page.fullLinks){
+        const row=element('li'),date=timestamp=>new Date(timestamp).toLocaleString(lang);
+        const heading=grant.recipient+' · '+grant.revNo+' · v'+grant.version+(grant.hasPdf?' · PDF':'');
+        const issued=reviewText[4]+' '+date(grant.createdAt);
+        row.append(element('strong',heading),element('div',issued+' · '+l.expires+' '+date(grant.expiresAt)),
+          button(l.revoke,()=>run(async()=>{
+            if(!window.confirm(heading+'\n'+issued+'\n'+l.revokePrompt))return;
+            await api(endpoint,{action:'revoke',id:grant.id});
+            status.textContent=l.revoked;
+            await Promise.all([loadReview(),loadDetail()]);
+          })));
+        grants.append(row);
+      }
+      reviewCursor=page.before;
+      older.hidden=!reviewCursor;
+      description.textContent=grants.childElementCount?reviewText[2]:reviewText[3];
+      grantReview.hidden=false;toggle.textContent=reviewText[1];toggle.setAttribute('aria-expanded','true');
+    }
+    closeReview();
+    tools.append(toggle);
+    history.append(tools,grantReview,revisions,more,detail);more.hidden=true;
     dialog.append(header,publish,status,history);owner.append(dialog);dialog.showModal();
 
     async function loadPdfs() {
@@ -264,7 +309,7 @@
         })),fallback,
           button(l.revoke,()=>run(async()=>{
             if(!window.confirm(l.revokePrompt))return;
-            await api(endpoint,{action:'revoke',id:delivery.id});await loadDetail();
+            await api(endpoint,{action:'revoke',id:delivery.id});closeReview();await loadDetail();
           })));
       }
       host.append(row);
@@ -407,7 +452,7 @@
       form.append(label(l.add,address),shareMail,choice(limited?sel[10]:l.newGrant,true),add);
       form.onsubmit=event=>{event.preventDefault();void run(async()=>{
         await submitOnce({action:'share',boardId:board.boardId,sequence,recipient:address.value.trim().toLowerCase(),sendEmail:shareMail.querySelector('input').checked});
-        await loadDetail();status.textContent=l.ready;
+        closeReview();await loadDetail();status.textContent=l.ready;
       });};
       let cursor=result.before;
       const next=button(l.more,()=>run(async()=>{
@@ -450,7 +495,7 @@
       const payload={action:restricted()?'publish-selection':'publish',boardId:board.boardId,version:board.version,presentation,
         originalRecipients:recipients(),pdfFileId:pdf.value||null,sendEmail:!!recipients().length&&publishMail.querySelector('input').checked};
       const response=await submitOnce(payload);
-      publish.reset();selected?.clear?.();people.open=false;mode.value=initialMode;setDateColumn();fileHint.hidden=true;options.open=details.open=false;recount();await loadRevisions(true,response.revision.sequence);
+      closeReview();publish.reset();selected?.clear?.();people.open=false;mode.value=initialMode;setDateColumn();fileHint.hidden=true;options.open=details.open=false;recount();await loadRevisions(true,response.revision.sequence);
       status.textContent=response.revision.revNo+' · '+(response.deliveries.length?l.ready:l.saved);
     });};
     void run(async()=>{await Promise.all([loadPdfs(),loadRevisions()]);});

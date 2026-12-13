@@ -394,3 +394,51 @@ test('board recipient picker only returns active accounts in this company to the
   assert.deepEqual((await ok(await read('boardId=absent&recipients=1'))).candidates,[]);
   assert.deepEqual(result.candidates.find(row=>row.email==='active@example.test').departmentIds,['dep']);
 });
+
+test('full-board review is tenant and board scoped, read-only and excludes selections and withdrawn grants',async t=>{
+  const {db,read,write,board}=await fixture(t);
+  const review='boardId=assembly&review=full-board';
+  const first=await ok(await write(original),201); // Legacy full board without a scope
+  const another=await ok(await write({...original,requestId:'new',presentation:{scope:'full-board'},originalRecipients:[guest]}),201);
+  const extra=await ok(await write({action:'share',boardId,sequence:1,requestId:'later',recipient:'later@example.test'}),201);
+  await ok(await write({...original,requestId:'selection',action:'publish-selection',
+    presentation:{scope:'visible',columns:[0],rows:[0],lang:'nl'}}),201);
+  await ok(await board({action:'create',version:0,requestId:'new-board',boardId:'b',name,document}));
+  await ok(await write({...original,requestId:'new-board',boardId:'b'}),201);
+  assert.deepEqual((await ok(await read(review))).fullLinks.map(x=>x.revNo),['R01','R02','R01','R01']);
+  const [one,two]=first.deliveries;
+  assert.equal((await read('id='+one.id,guest,null)).status,200);
+  await ok(await write({action:'revoke',id:two.id}));
+  db.sqlite.prepare(`INSERT INTO cws_planboard_deliveries(id,company_id,board_id,sequence,request_id,actor,recipient,created_at,expires_at)
+    VALUES('expired',?,?,1,'expired',?,?,datetime('now','-8 days'),datetime('now','-1 day'))`).run(company,boardId,admin,guest);
+  const result=await ok(await read(review));
+  assert.deepEqual(result.fullLinks.map(x=>x.id),[extra.delivery.id,another.deliveries[0].id,one.id]);
+  assert.equal(result.before,null);
+  assert.doesNotMatch(JSON.stringify(result),/document|presentation|originalRecipients|pdf_file_id/);
+  const viewer='viewer@example.test';
+  db.sqlite.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active,access_scope) VALUES(?,?,'Viewer','viewer',1,'company')").run(company,viewer);
+  assert.equal((await read(review,viewer)).status,403);
+  assert.equal((await read(review+'&sequence=1')).status,400);
+  const other='other@example.test';
+  await provisionCompany(db,{id:'separate',name:'Separate',ownerEmail:other,status:'active'});
+  assert.deepEqual((await ok(await read(review,other,'separate'))).fullLinks,[]);
+});
+
+test('full-board review continues past 250 grants without omissions or repeats',async t=>{
+  const {db,read,write}=await fixture(t);
+  await ok(await write({...original,originalRecipients:[]}),201);
+  const add=db.sqlite.prepare(`INSERT INTO cws_planboard_deliveries(id,company_id,board_id,sequence,request_id,actor,recipient,created_at,expires_at)
+    VALUES(?,?,?,1,?,?,?,datetime('now'),datetime('now','+1 day'))`);
+  for(let n=1;n<=251;n++)add.run('link'+n,company,boardId,'grant'+n,admin,guest);
+  const path='boardId=assembly&review=full-board';
+  const pages=[];
+  let before=null;
+  do{
+    const page=await ok(await read(path+(before?'&before='+before:'')));
+    pages.push(page.fullLinks.map(item=>item.id));
+    before=page.before;
+    assert.ok(pages.length<=3);
+  }while(before);
+  assert.deepEqual(pages.map(page=>page.length),[100,100,51]);
+  assert.deepEqual(pages.flat(),Array.from({length:251},(_,i)=>'link'+(251-i)));
+});
