@@ -1,4 +1,5 @@
 import { sendServiceEmail } from './_mail.js';
+import { customerMailUrl } from './_mail_layout.js';
 import contract from './product-mail.json' with {type:'json'};
 
 // Events are created by D1 in the business transaction after explicit
@@ -8,14 +9,24 @@ const changes = result => Number(result.meta?.changes ?? result.changes ?? 0);
 const formatDate = date => new Intl.DateTimeFormat('en-GB',{
   dateStyle:'long', timeStyle:'short', timeZone:'UTC',
 }).format(new Date(date))+' UTC';
-function workspace(companyId) {
-  const url = new URL('https://app.cws-planning.com/beheer/');
+// Preserve the environment of the queue. An invalid Worker configuration
+// must never send a test user to the production app or an arbitrary host.
+function serviceOrigin(raw) {
+  try {
+    const root=customerMailUrl(raw);
+    if (root==='https://app.cws-planning.com/' || root==='https://r05-staging.planning-cop.pages.dev/') return root;
+  } catch { /* Treat a missing or malformed origin as not configured. */ }
+  return null;
+}
+
+function workspace(companyId,origin) {
+  const url = new URL('/beheer/',origin);
   url.searchParams.set('tab','abonnement');
   url.searchParams.set('expectedCompany',companyId);
   return 'Open your company workspace: '+url.href;
 }
 
-function message(row) {
+function message(row,origin) {
   const [subject,intro] = contract.events[row.kind];
   const info = ['Workspace: '+row.company_name.replace(/[\x00-\x1f\x7f]/g,' ')];
   if (row.kind==='trial'||row.kind==='reminder') info.push('Trial ends: '+formatDate(row.trial_ends_at));
@@ -24,7 +35,7 @@ function message(row) {
   if (row.access_until) info.push('Paid period ends: '+formatDate(row.access_until));
   if (row.kind==='payment_failed') info.push('Sign in to check the latest payment status before trying again.');
   return {subject, text:[intro, info.join('\n'), row.kind==='permissions'
-    ? 'Open planning: https://app.cws-planning.com/app/' : workspace(row.company_id)].join('\n\n')};
+    ? 'Open planning: '+new URL('/app/',origin).href : workspace(row.company_id,origin)].join('\n\n')};
 }
 
 async function deliver(db,env,id) {
@@ -41,7 +52,7 @@ async function deliver(db,env,id) {
     await db.prepare("UPDATE cws_service_mail SET status='cancelled' WHERE id=? AND claim_id=? AND status='sending'").bind(id,claim).run();
     return 'cancelled';
   }
-  const content = message(row);
+  const origin = serviceOrigin(env?.CWS_APP_URL);
   const started = await db.prepare(`UPDATE cws_service_mail SET attempted_at=?,attempts=attempts+1
     WHERE id=? AND claim_id=? AND status='sending' AND EXISTS(SELECT 1 FROM cws_eligible_service_mail WHERE id=?)`)
     .bind(new Date().toISOString(),id,claim,id).run();
@@ -49,7 +60,8 @@ async function deliver(db,env,id) {
     await db.prepare("UPDATE cws_service_mail SET status='cancelled' WHERE id=? AND claim_id=? AND status='sending'").bind(id,claim).run();
     return 'cancelled';
   }
-  const response = await sendServiceEmail(env,{...content,id,recipient:row.recipient});
+  const response = origin ? await sendServiceEmail(env,{...message(row,origin),id,recipient:row.recipient})
+    : {status:'not_configured',code:'SERVICE_MAIL_URL_NOT_CONFIGURED'};
   // A transport timeout can mean the provider already accepted the email.
   // Never retry uncertain acceptance, hard rejection or suppression.
   const retry = ['E_RATE_LIMIT_EXCEEDED','E_DAILY_LIMIT_EXCEEDED'].includes(response.code)

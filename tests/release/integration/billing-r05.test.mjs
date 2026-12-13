@@ -1181,8 +1181,9 @@ test('91003 service notices use verified payment events, deduplicate replays and
     const f=await fixture(st,{mode});
     f.db.sqlite.exec("INSERT INTO cws_service_mail_switch(id,enabled_at) VALUES(1,'2026-11-30T00:00:00.000Z')");
     const out=[];
+    const mailOrigin='https://r05-staging.planning-cop.pages.dev';
     const tick=async()=>mailWorker.scheduled({},{
-      DB:f.db,CWS_APP_URL:f.env.CWS_APP_URL,
+      DB:f.db,CWS_APP_URL:mailOrigin,
       EMAIL:{async send(message){if(!message.attachments)out.push(message);return {messageId:crypto.randomUUID()};}}
     });
     const first=await f.begin({planId:'test-month',method:'ideal',acceptRecurring:true});
@@ -1202,6 +1203,7 @@ test('91003 service notices use verified payment events, deduplicate replays and
       'Your subscription has changed','Your payment was unsuccessful','Your cancellation is recorded',
     ]);
     assert.ok(out.every(item=>item.to==='a@example.test'&&!item.text.includes(renewal.id)));
+    assert.ok(out.every(item=>item.text.includes(mailOrigin+'/beheer/?tab=abonnement&expectedCompany=company_a')));
     assert.equal(await f.db.prepare('SELECT count(*) AS n FROM cws_service_mail').first('n'),out.length);
   });
 });

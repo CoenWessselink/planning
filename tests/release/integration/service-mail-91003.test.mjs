@@ -7,7 +7,7 @@ import {createMigratedDb} from '../helpers/d1-sqlite.mjs';
 import {makeContext,makeRequest} from '../helpers/context.mjs';
 
 const owner='owner@example.test';
-function fixture(t) {
+function fixture(t,appUrl='https://planning-cop.pages.dev') {
   const db=createMigratedDb(),out=[];
   t.after(()=>db.close());
   const run=sql=>db.sqlite.exec(sql);
@@ -15,7 +15,7 @@ function fixture(t) {
   const rows=()=>db.sqlite.prepare('SELECT * FROM cws_service_mail ORDER BY id').all();
   const send=async message=>{out.push(message);return {messageId:'native-'+out.length};};
   const tick=async(transport=send)=>(await worker.scheduled({},{
-    DB:db,CWS_APP_URL:'https://planning-cop.pages.dev',EMAIL:{send:transport},
+    DB:db,CWS_APP_URL:appUrl,EMAIL:{send:transport},
   })).service;
   const trial=async(id='trial')=>{
     await provisionCompany(db,{id,name:'A & B Team',ownerEmail:owner,contactEmail:'external@example.test',status:'active'});
@@ -140,4 +140,33 @@ test('uncertain provider outcomes are kept claimed, explicit throttling retries 
   assert.equal(f.rows()[2].attempts,2);
   assert.equal(f.rows()[0].attempts,1);
   assert.equal(requests,2);
+});
+
+test('preview service notices stay on the test workspace, including permission changes',async t=>{
+  const origin='https://r05-staging.planning-cop.pages.dev';
+  const f=fixture(t,origin);
+  f.enable();
+  await f.trial();
+  f.run("INSERT INTO cws_memberships(company_id,email,role,last_seen_at) VALUES('internal','preview@example.test','viewer',CURRENT_TIMESTAMP); UPDATE cws_memberships SET role='planner' WHERE email='preview@example.test';");
+  await f.tick();
+  assert.equal(f.out.length,2);
+  assert.ok(f.out.find(m=>m.to===owner).text.endsWith(origin+'/beheer/?tab=abonnement&expectedCompany=trial'));
+  assert.ok(f.out.find(m=>m.to==='preview@example.test').text.endsWith(origin+'/app/'));
+  for(const mail of f.out) {
+    assert.ok(mail.html.includes(origin));
+    assert.doesNotMatch(mail.text+mail.html,/app\.cws-planning\.com/);
+  }
+  assert.equal((await f.tick()).checked,0);
+});
+
+test('missing or unexpected service mail origins never send a fallback production link',async t=>{
+  for(const origin of ['', 'http://app.cws-planning.com', 'https://app.cws-planning.com.example.test',
+    'https://app.cws-planning.com/?lang=en', 'https://user@app.cws-planning.com', 'https://random.planning-cop.pages.dev']) {
+    const f=fixture(t,origin);
+    f.enable();
+    await f.trial();
+    assert.deepEqual((await f.tick()).statuses,['not_configured']);
+    assert.equal(f.out.length,0);
+    assert.ok(Date.parse(f.rows()[0].due_at)>Date.now());
+  }
 });
