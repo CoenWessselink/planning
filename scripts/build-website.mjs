@@ -52,3 +52,6 @@ for(const name of files){
 }
 if(errors.length)throw new Error(errors.join('\n'));
 console.log(`Openbare website gecontroleerd: ${files.length} bestanden; uitvoer ${out}`);
+
+import {growth} from './growth/growth.mjs';
+growth(out,0);
