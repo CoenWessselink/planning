@@ -40,7 +40,10 @@ test('actual hour fields and keyboard edit directly in the cell, including zero,
   const difference=f.locator('[data-row-id="department:Productie"] [data-summary-remaining]');await expect(difference.getByRole('button')).toHaveCount(0);await difference.click();await expect(f.locator('[data-cap-inline-editor]')).toHaveCount(0);await expect(f.locator('#modalBack')).toBeHidden();
   const departmentTotal=f.locator('[data-row-id="department:Productie"] [data-summary-planned]');await departmentTotal.click({position:{x:2,y:2}});await expect(departmentTotal.locator('[data-cap-inline-hours]')).toHaveValue('250');await departmentTotal.locator('[data-cap-inline-hours]').press('Escape');
   const projectTotal=f.locator('[data-row-id="project:p1"] [data-summary-planned]');await projectTotal.click({position:{x:2,y:2}});await expect(projectTotal.locator('[data-cap-inline-hours]')).toHaveValue('260');await projectTotal.locator('[data-cap-inline-hours]').press('Escape');
-  await day.getByRole('button').click({modifiers:['Control']});await expect(f.locator('[data-cap-inline-editor]')).toHaveCount(0);await expect(f.locator('#modalBack')).toBeHidden();await expect(f.locator('#selectionCount')).toContainText('geselecteerd');
+  await day.getByRole('button').click({modifiers:['Control']});await expect(f.locator('[data-cap-inline-editor]')).toHaveCount(0);await expect(f.locator('#modalBack')).toBeHidden();await expect(f.locator('#selectionCount')).toHaveText('2 rijen geselecteerd');
+  await f.locator('#clearSelection').click();
+  await f.locator('[data-row-id="project:p1"] [data-select-row]').check();
+  await expect(f.locator('#selectionCount')).toHaveText('1 rij geselecteerd');
   expect(await business(page)).toBe(before);expect(writes).toEqual([]);
 });
 

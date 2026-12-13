@@ -630,7 +630,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     CWS.audit?.("capacity_availability_edit",{department:session.dept,dates:changes.map(([day])=>day)});closeModal();render();toast(CWSL.t("Capaciteit bijgewerkt. Opslag wordt automatisch bevestigd."));
   }
   function renderSelection(){
-    const visible=new Set(rows.map(r=>r.id));const hidden=[...selected].filter(id=>!visible.has(id)).length;$("#selectionBar").hidden=!selected.size;$("#selectionCount").textContent=CWSL.text`${selected.size} rijen geselecteerd${hidden?CWSL.text` (${hidden} buiten beeld)`:""}`;
+    const visible=new Set(rows.map(r=>r.id));const hidden=[...selected].filter(id=>!visible.has(id)).length;$("#selectionBar").hidden=!selected.size;
+    const suffix=hidden?CWSL.text` (${hidden} buiten beeld)`:"";
+    $("#selectionCount").textContent=selected.size===1 ? CWSL.text`1 rij geselecteerd${suffix}` : CWSL.text`${selected.size} rijen geselecteerd${suffix}`;
   }
   function selectRow(index,event={}){
     const row=rows[index];if(!row)return;

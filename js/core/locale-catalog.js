@@ -8298,6 +8298,10 @@
     "en": "{0} rows · {1} {2}",
     "de": "{0} Zeilen · {1} {2}"
   },
+  "1 rij geselecteerd{0}": {
+    "en": "1 row selected{0}",
+    "de": "1 Zeile ausgewählt{0}"
+  },
   "{0} rijen geselecteerd{1}": {
     "en": "{0} rows selected{1}",
     "de": "{0} Zeilen ausgewählt{1}"
