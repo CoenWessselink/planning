@@ -12,8 +12,19 @@ async function search(page,query){await page.locator('[aria-label="Zoeken"]').cl
 async function capture(page,testInfo,name){await testInfo.attach(name,{body:await page.screenshot(),contentType:'image/png'});}
 test.use({viewport:{width:1440,height:1000}});
 test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
-const browserWrites=new WeakMap();
-test.beforeEach(async({page})=>{const writes=[];browserWrites.set(page,writes);page.on('request',req=>{if(!['GET','HEAD','OPTIONS'].includes(req.method())&&new URL(req.url()).pathname.startsWith('/api/'))writes.push(req.method()+' '+new URL(req.url()).pathname);});});
+const browserWrites=new WeakMap(),explicitZoom=new WeakSet();
+test.beforeEach(async({page})=>{const writes=[];browserWrites.set(page,writes);page.on('request',req=>{
+  const url = new URL(req.url());
+  if(explicitZoom.has(page) && req.method()==='PUT' && url.pathname==='/api/preferences' && url.search==='?screen=gantt-appearance'){
+    const {settings,version}=req.postDataJSON();
+    const layout=settings?.boardLayout;
+    if(Number.isSafeInteger(version)&&Object.keys(settings||{}).length===1&&layout?.zoom==='day'&&
+       Object.keys(layout).every(k=>['zoom','view','showDeps','showCritical','showBaseline','panelWidth','columns','order','labels'].includes(k))){
+      explicitZoom.delete(page);
+      return;
+    }
+  }
+  if(!['GET','HEAD','OPTIONS'].includes(req.method())&&new URL(req.url()).pathname.startsWith('/api/'))writes.push(req.method()+' '+new URL(req.url()).pathname);});});
 test.afterEach(async({page})=>expect(browserWrites.get(page)).toEqual([]));
 
 test('global project search opens completed project in the right tab and Project360 without saving',async({page},testInfo)=>{
@@ -30,7 +41,16 @@ test('Ctrl K from module content, arrow keys, empty results and Escape work with
 test('task result opens the matching project and selects a task hidden by previous filters or collapsed phase',async({page},testInfo)=>{
   await page.addInitScript(()=>{if(window!==window.top)return;localStorage.setItem('cws.gantt.r02.preferences',JSON.stringify({collapsed:['PH-B'],zoom:'week'}));sessionStorage.setItem('cws.gantt.r02.context',JSON.stringify({projectId:'A',dept:'UNKNOWN',resource:'LEGACY'}));});
   await open(page,'gantt');await search(page,'Lasnaden controleren');await expect(page.locator('.global-search-result')).toHaveCount(1);await expect(page.locator('.global-search-meta')).toContainText('Z-202 - Hal Orion');await page.locator('#globalSearchInput').press('Enter');const frame=page.frameLocator('#appFrame');await expect(frame.locator('#projectSearch')).toHaveValue('Z-202 - Hal Orion');await expect(frame.locator('#tableRows tr[data-id="B-2"]')).toHaveClass(/selected/);await expect(frame.locator('#tableRows tr[data-id="B-2"] .r02-row-select')).toBeChecked();await expect(frame.locator('#r02RevisionState')).toHaveText('Live planning');
-  await capture(page,testInfo,'p79-taak-deeplink');await frame.locator('#bulkClearBtn').click();await frame.locator('[data-zoom="day"]').click();await expect(frame.locator('#tableRows tr[data-id="B-2"]')).not.toHaveClass(/selected/);
+  await capture(page,testInfo,'p79-taak-deeplink');await frame.locator('#bulkClearBtn').click();
+  // Search and opening the result must still produce no writes. Only the subsequent
+  // deliberate zoom may persist a single, isolated display setting.
+  expect(browserWrites.get(page)).toEqual([]);
+  explicitZoom.add(page);
+  const saved=page.waitForResponse(r=>r.request().method()==='PUT' && r.url().endsWith('/api/preferences?screen=gantt-appearance'));
+  await frame.locator('[data-zoom="day"]').click();
+  expect((await saved).ok()).toBe(true);
+  expect(explicitZoom.has(page)).toBe(false);
+  await expect(frame.locator('#tableRows tr[data-id="B-2"]')).not.toHaveClass(/selected/);
 });
 
 test('all resource sources are searchable and open the exact employee, equipment or tool detail',async({page},testInfo)=>{
