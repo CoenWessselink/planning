@@ -155,10 +155,17 @@
     if (!resource || !validDate(date)) return { hours: null, intervals: [], breaks: [], blocked: [], known: false, hoursKnown: false, nonWorking: false };
     const wd = new Date(`${date}T00:00:00Z`).getUTCDay(), dayKey = DAY_KEYS[wd], personal = st.settings?.employeeWork?.[resource.id] || {}, company = st.settings?.dayPlanning || {}, overrides = resource.calendar?.overrides?.[date] || {}, specific = arr(st.resourceAvailability).find(row => str(row.resourceId) === str(resource.id) && row.date === date);
     let nonWorking = resource.active === false || globalNonWorking(st, date);
-    if (typeof resource.overrides?.[date] === "boolean") nonWorking ||= resource.overrides[date];
-    if (typeof personal.overrides?.[date] === "boolean") nonWorking ||= !personal.overrides[date];
-    if (typeof resource.workweek?.[wd || 7] === "boolean") nonWorking ||= !resource.workweek[wd || 7];
-    if (resource.type === "employee" && root.CWS_CapacityModel?.employeeNonWorking) nonWorking ||= root.CWS_CapacityModel.employeeNonWorking(st, resource, date);
+    // Evaluate the employee calendar once. A date-specific choice wins over a
+    // legacy override or weekly pattern but never reopens a company closure.
+    if (resource.type === "employee" && root.CWS_CapacityModel?.employeeNonWorking) {
+      nonWorking ||= root.CWS_CapacityModel.employeeNonWorking(st, resource, date);
+    } else if (typeof resource.overrides?.[date] === "boolean") nonWorking ||= resource.overrides[date];
+    else if (typeof personal.overrides?.[date] === "boolean") nonWorking ||= !personal.overrides[date];
+    else if (typeof resource.workweek?.[wd || 7] === "boolean") nonWorking ||= !resource.workweek[wd || 7];
+    else if (resource.type === "employee") {
+      const legacy = personal.weekPattern?.[["sun","mon","tue","wed","thu","fri","sat"][wd]];
+      if (typeof legacy === "boolean") nonWorking ||= !legacy;
+    }
     const rawIntervals = overrides.workIntervals ?? resource.calendar?.byDate?.[date] ?? resource.calendar?.workIntervals?.[dayKey] ?? (obj(resource.workIntervals) ? resource.workIntervals[dayKey] ?? resource.workIntervals[wd || 7] : resource.workIntervals) ?? company.workIntervals;
     const work = union(intervals(rawIntervals)), explicit = Array.isArray(rawIntervals), breaks = union(intervals(overrides.breaks ?? resource.breaks ?? company.breaks));
     const gaps = []; for (let i = 1; i < work.length; i++) if (work[i - 1].end < work[i].start) gaps.push({ start: work[i - 1].end, end: work[i].start });
