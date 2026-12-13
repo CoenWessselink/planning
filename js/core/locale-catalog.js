@@ -3,6 +3,10 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Werkbalk": {"en": "Toolbar", "de": "Werkzeugleiste"},
+  "Focus": {"en": "Focus", "de": "Fokus"},
+  "Uitgebreid": {"en": "Advanced", "de": "Erweitert"},
+  "Minder acties": {"en": "Fewer actions", "de": "Weniger Aktionen"},
   "Delen": {"en": "Share", "de": "Teilen"},
   "Link gekopieerd": {"en": "Link copied", "de": "Link kopiert"},
   "Link kopiëren": {"en": "Copy link", "de": "Link kopieren"},

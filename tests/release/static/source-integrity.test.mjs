@@ -126,6 +126,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "deploy-mail-relay.mjs",
     "deploy-release.mjs",
     "export_to_xlsx.mjs",
+    "growth",
     "local-pages-server.mjs",
     "media",
     "restore-d1-backup.mjs",
@@ -139,6 +140,10 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "verify-dist.mjs",
     "xlsx-lite.mjs",
     "xlsx_convert.mjs"
+  ]);
+  assert.deepEqual(fs.readdirSync(path.join(root, "scripts/growth")).sort(), [
+    "LICENSE.txt", "articles.json", "content.mjs", "growth.mjs", "library.mjs",
+    "reading.css", "sources.json", "style.css", "tools.js", "zip.js"
   ]);
   assert.deepEqual(fs.readdirSync(path.join(root, "scripts/media")).sort(), [
     "README.md",

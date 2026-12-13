@@ -1,0 +1,111 @@
+/* A self-contained, keyboard-accessible example on the three product pages. */
+.ww-jump {
+  display: inline-flex; gap: .6em; align-items: center; min-height: 44px;
+  color: var(--blue-dark); font-weight: 700; font-size: .92rem;
+}
+.ww-jump span { font-size: 1.3em }
+.ww-jump:hover, .ww-more a:hover { text-decoration: underline }
+.workweek {
+  padding: clamp(32px,5vw,76px) 0;
+  background: #f3f7fd;
+  --ww-alert: #aa391d;
+  --ww-safe: #06695d;
+  --ww-task: #1466df;
+}
+.workweek:focus { outline: none }
+.ww-layout {
+  display: grid; column-gap: clamp(28px,5vw,84px); row-gap: 22px;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  grid-template-areas: "title board" "more board";
+  align-items: center;
+}
+.ww-copy { grid-area: title; align-self: end }
+.ww-copy .eyebrow, .ww-more a { color: var(--blue-dark) }
+.ww-copy h2 { font-size: clamp(1.7rem,3.2vw,2.95rem); text-wrap: balance; overflow-wrap: anywhere }
+.ww-intro { margin: 18px 0 0; color: #435c75; max-width: 46ch }
+.ww-more { grid-area: more; align-self: start }
+.ww-more details { border-top: 1px solid #d2dfef }
+.ww-more details:last-of-type { border-bottom: 1px solid #d2dfef }
+.ww-more summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 13px 0; list-style: none; font-weight: 700; color: var(--navy); cursor: pointer;
+}
+.ww-more summary::-webkit-details-marker { display: none }
+.ww-more summary::after { content: '+'; color: var(--blue-dark); font-size: 1.2rem }
+.ww-more details[open] summary::after { content: '−' }
+.ww-more details p { margin: 0 0 16px; font-size: .95rem; color: #435c75 }
+.ww-more a { display: inline-flex; margin-top: 16px; align-items: center; gap: 8px; min-height: 44px }
+.ww-board {
+  grid-area: board; min-width: 0; padding: clamp(16px,2.1vw,30px); background: white;
+  border: 1px solid #d9e3f0; border-radius: 16px; box-shadow: 0 12px 36px #1639670c;
+}
+.ww-board label {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-weight: 600; color: #435c75; font-size: .9rem;
+}
+.ww-board select {
+  max-width: 100%; width: auto; min-width: 0; min-height: 44px;
+  padding: 8px 10px; background: white; border: 1px solid #bccfe0;
+  color: var(--navy); border-radius: 7px; cursor: pointer;
+}
+.ww-task { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 20px 0 14px; line-height: 1.4 }
+.ww-task strong { font-size: 1.13rem; color: var(--navy) }
+.ww-task span { color: var(--blue-dark); font-weight: 600; font-size: .94rem }
+.ww-days { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px }
+.ww-day {
+  padding: 10px 0; background: #f7f9fd; border: 1px solid #e6ecf5; color: #435c75;
+  font-size: .9rem; font-weight: 600; cursor: pointer; border-radius: 8px;
+}
+.ww-day:hover { border-color: var(--blue); background: #e8f2ff }
+.ww-day[aria-pressed=true] {
+  border-color: var(--ww-task); box-shadow: inset 0 0 0 1px var(--ww-task);
+  background: #eaf3ff; color: var(--blue-dark);
+}
+.ww-plot { display: flex; flex-direction: column-reverse; position: relative; align-items: center; height: 126px; margin: .5em 0 }
+.ww-plot::after { content: ''; position: absolute; inset: auto 0 66.667%; border-top: 1px dashed #536b84 }
+.ww-plot i, .ww-plot b { width: 52%; max-width: 48px; border-radius: 4px 4px 0 0 }
+.ww-plot i { height: var(--ww-load); background: #aac3df }
+.ww-day[aria-pressed=true] i { border-radius: 0 }
+.ww-day[aria-pressed=true] b { height: 33.333%; background: var(--ww-task) }
+.ww-day.is-over b { background: linear-gradient(to top, var(--ww-task) calc(200% - 3 * var(--ww-load)), #ca4c28 0) }
+.ww-day.is-over strong, .ww-actions .is-over { color: var(--ww-alert) }
+.ww-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .8rem; color: #435c75; margin: 12px 0 }
+.ww-key span { display: inline-flex; align-items: center; gap: 6px }
+.ww-key span::before { content: ''; width: 11px; height: 11px; background: #aac3df; border-radius: 2px }
+.ww-key span:nth-child(2)::before { background: var(--ww-task) }
+.ww-key span:last-child::before { width: 17px; height: 0; border-top: 1px dashed #536b84; background: none }
+.ww-actions, .ww-receipt {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: .92rem;
+}
+.ww-actions { padding: 16px 0; border-block: 1px solid var(--line) }
+.ww-actions output { color: var(--ww-safe); font-weight: 700; margin-right: auto }
+.ww-actions button { min-height: 44px; font-weight: 600; border-radius: 7px; padding: 8px 12px; cursor: pointer }
+.ww-reset { border: 1px solid #c1d0e0; color: var(--ink); background: #fff }
+.ww-save { color: white; background: var(--blue-dark); border: 1px solid transparent }
+.ww-actions button:hover:not(:disabled) { box-shadow: 0 0 0 2px #a5c9f8 }
+.ww-actions button:disabled { cursor: default; opacity: 1; background: #edf2f8; color: #596c7f; border-color: transparent }
+.ww-receipt { justify-content: space-between; margin-top: 16px; color: #435c75 }
+.ww-receipt strong { color: var(--navy) }
+.ww-note { font-size: .8rem; margin: 8px 0 0; color: #526882 }
+.workweek :is(button,select,a,summary):focus-visible, .ww-jump:focus-visible { outline: 3px solid #115eb8; outline-offset: 3px }
+@media (max-width: 940px) {
+  .ww-layout { max-width: 710px; grid-template-areas: "title" "board" "more"; grid-template-columns: minmax(0,1fr) }
+  .ww-intro { max-width: none }
+}
+@media (max-width: 560px) {
+  .ww-board { padding: 14px }
+  .ww-board label { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px }
+  .ww-board select { font-size: 1rem; width: 100% }
+  .ww-days { gap: 4px }
+  .ww-day { font-size: .8rem }
+  .ww-plot { height: 96px }
+  .ww-actions { gap: 10px 6px }
+  .ww-actions output { width: 100% }
+  .ww-actions button { font-size: .83rem; padding: 8px 7px; flex-grow: 1 }
+  .ww-receipt { font-size: .84rem }
+  .ww-jump { justify-content: center; width: 100% }
+}
+@media (scripting: none) {
+  .ww-board, .ww-jump[href="#werkweek"], .ww-intro, .ww-copy { display: none }
+  .ww-layout { display: block }
+}

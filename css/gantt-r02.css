@@ -398,3 +398,48 @@ html body.r02-gantt:not(.printing) .r07-primary-actions .btn.primary:hover{backg
   html body.r02-gantt:not(.printing) .tl-cell.day.today { background:#EAF3FF!important; color:#164679!important; }
   html body.r02-gantt.gantt-readonly .bar[data-openable="1"] { cursor:pointer!important; }
 }
+
+/* Toolbar density changes presentation only. The original controls own all actions and permissions. */
+@media screen {
+  .gantt-toolbar-choice { display:flex; align-items:center; gap:7px; color:#48627b; font-size:12px; font-weight:600; }
+  #ganttToolbarMode:focus-visible { outline:2px solid #176be8; outline-offset:2px; }
+  #ganttToolbar:not([data-mode="expert"]) .gantt-expert-actions,
+  #ganttMoreActions[aria-expanded="false"] span:last-child,
+  #ganttMoreActions[aria-expanded="true"] span:first-child { display:none; }
+  #ganttToolbar #r02RevisionState { margin-inline:4px; }
+  #ganttToolbar.gantt-focus-condensed :is(.r02-menu,#generateBtn:not(.gantt-preview-action),#saveRevisionBtn,#ganttManagement,#columnsBtn,#labelsBtn,#r02Range),
+  #ganttToolbar.gantt-focus-condensed #ganttDisplay .r02-toggle:not(.active) { display:none; }
+  #ganttToolbar.gantt-focus-condensed #ganttDisplay:not(:has(.r02-toggle.active)):has([data-view="both"].active) { display:none; }
+  html body.r02-gantt:not(.printing) #ganttToolbar :is(#generateBtn,#saveRevisionBtn,#printBtn) {
+    background:#fff!important; color:#164679!important; border-color:#c3d6e8!important;
+  }
+  html:not([data-theme="dark"]) body.r02-gantt:not(.printing) #ganttToolbar :is(#generateBtn,#saveRevisionBtn,#printBtn,#ganttMoreActions):hover:not(:disabled) {
+    background:#e1eeff!important; border-color:#85b3ef!important;
+  }
+  html[data-theme="dark"] body.r02-gantt:not(.printing) #ganttToolbar :is(#generateBtn,#saveRevisionBtn,#printBtn,#ganttMoreActions) {
+    background:#213247!important; color:#e2eaf4!important; border-color:#42566d!important;
+  }
+  html[data-theme="dark"] .gantt-toolbar-choice { color:#bbccde; }
+}
+@media screen and (min-width:761px) {
+  html body.r02-gantt:not(.printing) #ganttToolbar { gap:5px!important; padding-block:6px!important; }
+  #ganttToolbar .r13-context-filters { flex-basis:468px; grid-template-columns:minmax(180px,2fr) repeat(2,minmax(120px,1fr)); }
+  #ganttToolbar .r13-actions-row { padding-top:5px; }
+  #ganttToolbar #ganttManagement { padding-bottom:5px; }
+  html body.r02-gantt:not(.printing) #ganttToolbar .r02-toolbar-row .btn:not(.r02-toggle) { padding-inline:8px!important; }
+  html body.r02-gantt:not(.printing) #pa-project-toolbar { padding-block:4px; }
+  html body.r02-gantt:not(.printing) #pa-project-toolbar .pa-button { padding-block:4px; min-height:29px; }
+  #ganttToolbar .gantt-expert-actions { border-left:1px solid #c3d6e8; padding-left:8px; }
+}
+@media screen and (max-width:760px) {
+  /* The drawer follows the workbar in normal flow. A legacy sticky offset would cover the first task. */
+  html body.r02-gantt:not(.printing) #ganttToolbar { top:auto!important; }
+  /* Day, week and month already sit above the mobile action drawer. */
+  #ganttToolbar .r13-period-controls .r02-segments { display:none; }
+  #ganttToolbar .r13-period-controls { width:auto; }
+  #ganttToolbar .gantt-toolbar-choice { margin-left:auto; }
+  #ganttToolbar .gantt-toolbar-choice select { max-width:100%; }
+  html body.r02-gantt:not(.printing) #ganttToolbar :is(.select,.btn) { min-height:36px!important; }
+  #ganttToolbar #r02RevisionState { white-space:normal; }
+  #ganttToolbar.gantt-focus-condensed #ganttDisplay:not(:has(.r02-toggle.active)) { display:none; }
+}
