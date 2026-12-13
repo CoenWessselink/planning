@@ -1,4 +1,5 @@
-import { assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit } from './_shared.js';
+import { hasModule } from './_module_scope.js';
+import { canWriteState,assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit } from './_shared.js';
 import { readJsonBody,normalizeEmail } from './_validation.js';
 import { requireCompanyContext,memberError } from './_tenancy.js';
 import { departmentIndex } from './_department_scope.js';
@@ -10,11 +11,29 @@ export async function onRequestGet(context) {
     const projectId=String(new URL(context.request.url).searchParams.get('projectId')||'');
     if(!canSeeProject(user,projectId))throw httpError('Geen toegang tot deze planning.',403,'PROJECT_SCOPE_FORBIDDEN');
     const {id,project,state}=await readProject(db,projectId),canManage=canManageProject(user,id);
-    const rows=await db.prepare(`SELECT p.*,m.access_scope,m.active AS membership_active FROM cws_project_members p
+    const staff=canManage&&!isProjectGuest(user)&&canWriteState(user)&&!user.supportReadOnly;
+    const canReadHistory=staff&&hasModule(user,'gantt');
+    const query=new URL(context.request.url).searchParams;
+    if(query.has('historyFor')){
+      if(!canReadHistory)throw httpError('Geen toegang tot revisies.',403,'WRITE_FORBIDDEN');
+      const target=normalizeEmail(query.get('historyFor'));
+      const history=await db.prepare(`SELECT d.revision_id,r.rev_no,d.created_at,d.mail_status,d.acknowledged_at,d.revoked_at
+        FROM cws_revision_dispatch d JOIN app_revisions r ON r.tenant_id=d.company_id
+        AND r.project_id=d.project_id AND r.revision_id=d.revision_id
+        WHERE d.company_id=? AND d.project_id=? AND lower(d.recipient)=lower(?)
+        AND EXISTS(SELECT 1 FROM cws_project_members p WHERE p.company_id=d.company_id
+          AND p.project_id=d.project_id AND lower(p.email)=lower(d.recipient))
+        ORDER BY d.created_at DESC,d.id DESC LIMIT 50`).bind(tenantId,id,target).all();
+      return json({ok:true,history:history.results||[]});
+    }
+    const rows=await db.prepare(`SELECT p.*,m.access_scope,m.last_seen_at,m.active AS membership_active FROM cws_project_members p
       JOIN cws_memberships m ON m.company_id=p.company_id AND lower(m.email)=lower(p.email)
       WHERE p.company_id=? AND p.project_id=? ORDER BY p.display_name,p.email`).bind(tenantId,id).all();
     // Readers can inspect only their own grant; project people administration is not an address directory.
-    const members=(rows.results||[]).filter(row=>canManage||row.email.toLowerCase()===user.email.toLowerCase()).map(projectMemberView);
+    const members=(rows.results||[]).filter(row=>canManage||row.email.toLowerCase()===user.email.toLowerCase()).map(row=>({
+      ...projectMemberView(row),companyAccount:row.access_scope==='company',accountActive:Boolean(Number(row.membership_active)),
+      ...(staff?{lastSeenAt:row.last_seen_at||null}:{})
+    }));
     const inviteRows=canManage?await db.prepare('SELECT * FROM cws_invitations WHERE company_id=? AND project_id=? ORDER BY created_at DESC LIMIT 200').bind(tenantId,id).all():{results:[]};
     const index=departmentIndex(state);
     const source=Array.isArray(state.settings?.tables?.departments)?state.settings.tables.departments:Object.entries(state.departments?.byId||{}).map(([key,row])=>({id:key,...row}));
@@ -38,7 +57,7 @@ export async function onRequestGet(context) {
     }
     const seats=canManage?await seatAvailability(db,tenantId,company.seat_limit):null;
     return json({ok:true,companyId:tenantId,project:projectSummary(id,project),members,invitations:(inviteRows.results||[]).map(invitationView),
-      candidates,departments,canManage,seats,seatLimit:seats?.limit??null,activeUsers:seats?.active??null,pendingInvites:seats?.pending??null});
+      candidates,departments,canManage,canReadHistory,showActivity:staff,seats,seatLimit:seats?.limit??null,activeUsers:seats?.active??null,pendingInvites:seats?.pending??null});
   }catch(error){return errorResponse(error);}
 }
 export async function onRequestPost(context) {
@@ -74,6 +93,10 @@ export async function onRequestPost(context) {
       proposed.departmentIds=projectMemberView(existing).departmentIds;
     if(!Object.hasOwn(body,'expiresAt')&&!Object.hasOwn(body,'accessExpiresAt'))proposed.expiresAt=existing.expires_at;
     const grant=validateProjectGrant(state,proposed,user,id);
+    if(body.roleOnly===true&&(!body.expectedUpdatedAt||!Number(existing.active)||
+        grant.scopeKind!==existing.scope_kind||JSON.stringify(grant.departmentIds)!==JSON.stringify(projectMemberView(existing).departmentIds)||
+        grant.expiresAt!==(existing.expires_at||null)))
+      throw httpError('De bestaande toegang kan niet ongewijzigd blijven. Controleer dit lid afzonderlijk.',409,'PROJECT_GRANT_CHANGED');
     const membership=await db.prepare('SELECT active,access_scope FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(tenantId,email).first();
     if(!membership||!Number(membership.active))throw httpError('Dit account is uitgeschakeld. Een bedrijfsbeheerder moet het eerst activeren.',403,'MEMBER_INACTIVE');
     const authority=projectManagementGate(tenantId,identity.email,id,grant.expiresAt);
