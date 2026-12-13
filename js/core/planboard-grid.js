@@ -1,6 +1,12 @@
 (() => {
   'use strict';
   window.CWSLocale?.register?.({
+    "Voorbeeld":{"en":"Preview","de":"Vorschau"},
+    "Geen dagboeking gekoppeld":{"en":"No daily booking linked","de":"Keine Tagesbuchung verknüpft"},
+    "Gekoppelde dagboeking niet beschikbaar":{"en":"Linked daily booking unavailable","de":"Verknüpfte Tagesbuchung nicht verfügbar"},
+    "Celtekst wijzigt geen boekingen of uren.":{"en":"Cell text does not change bookings or hours.","de":"Zelltext ändert weder Buchungen noch Stunden."},
+    "Gekoppelde inzet":{"en":"Linked assignment","de":"Verknüpfter Einsatz"},
+    "Rij":{"en":"Row","de":"Zeile"},
     'Wijzigingen combineren':{en:'Combine changes',de:'Änderungen kombinieren'},
     'Andere cellen zijn gewijzigd. Je kunt beide wijzigingen combineren en controleren voordat je opslaat.':{
       en:'Other cells have changed. You can combine and review both sets of changes before saving.',
@@ -102,7 +108,38 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     let baseline = null, combination = null;
     let boards = [], board = null, dirty = false, busy = false, conflicted = false, retry = null, selection = [0,0,0,0];
     let past = [], future = [], drag = null, filter = '', second = null, timer = null;
-    const assignments = () => (parent.CWS?.getState?.()?.planningAssignments || []).filter(item=>!item.deleted&&!item.deletedAt);
+    const assignments = () => guest||!contextValid()?[]:(parent.CWS?.getState?.()?.planningAssignments || []).filter(item=>!item.deleted&&!item.deletedAt);
+    // This indicator belongs to the planner UI. Never put resolved staff,
+    // bookings or resource details in editable cells, clipboard or board JSON.
+    const booking=document.createElement('div');
+    booking.dataset.bookingInfo='';booking.hidden=true;
+    booking.setAttribute('aria-live','polite');
+    booking.style.cssText='padding:5px 8px;border-left:3px solid #3475bd;overflow-wrap:anywhere;max-height:12vh;overflow:auto';
+    if(editable)pane.before(booking);
+    function showBooking(id,number,preview=false){
+      booking.hidden=true;
+      booking.replaceChildren();
+      if(!editable||!contextValid()||!board||number==null)return;
+      const item=id&&assignments().find(job=>job.id===id);
+      const label=document.createElement('strong');
+      label.textContent=(preview?tr('Voorbeeld')+' · ':'')+tr('Rij')+' '+(number+1)+' · '+tr(!id?'Geen dagboeking gekoppeld':!item?'Gekoppelde dagboeking niet beschikbaar':'Gekoppelde inzet');
+      booking.append(label);
+      if(item){
+        const state=parent.CWS.getState(),resources=state.resources?.byId||{};
+        const names=new Map((window.CWS_DayPlanningModel?.resources?.(state)||Object.values(resources)).map(r=>[r.id,r.name]));
+        const name=key=>names.get(key)||resources[key]?.name||'—';
+        const people=(item.employeeIds||[]).map(name).join(', ');
+        const means=(item.resourceBookings||[]).map(r=>name(r.resourceId)+(r.quantity>1?' × '+r.quantity:'')).join(', ');
+        const values=[item.date,[item.startTime,item.endTime].filter(Boolean).join('–'),state.projects?.byId?.[item.projectId]?.name,item.title,people,means];
+        booking.append(' · '+values.filter(Boolean).join(' · '));
+      }
+      booking.append(' · '+tr('Celtekst wijzigt geen boekingen of uren.'));
+      booking.hidden=false;
+    }
+    function currentBooking(){
+      const number=selection[2],row=board&&doc().rows[number];
+      showBooking(row?.assignmentId,row&&visibleRow(number)?number:null);
+    }
     let readCell, printPreview;
     let projectOnly=false;
     const projectRows=()=>new Set(assignments().filter(item=>item.projectId===projectId).map(item=>item.id));
@@ -452,7 +489,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       // A keyboard edit or local undo replaces every cell. Don't take focus from filters or other controls.
       const hadCellFocus=pane.contains(document.activeElement)&&document.activeElement.matches('td[data-r]');
       picked.clear();hiddenRows=Boolean(board&&doc().rows.some(row=>row.hidden));
-      tools();if(!board){pane.replaceChildren();rowPages.replaceChildren();return;}
+      tools();if(!board){currentBooking();pane.replaceChildren();rowPages.replaceChildren();return;}
       const d=doc(),[a,b,c,k]=bounds(),covered=new Set(),merged=new Map();
       readCell=fields.reader(d);
       mergedOwners.clear();
@@ -476,7 +513,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         row.hidden=Boolean(record.hidden)||!matches(record,d.columns,filter);
         if(Number.isFinite(record.height))row.style.height=Math.max(24,Math.min(240,record.height))+'px';
 
-        if(record.assignmentId){
+        if(record.assignmentId&&!guest){
           const job=assignments().find(item=>item.id===record.assignmentId);
           const title=job?.title||tr('Gekoppelde inzet');
           row.firstElementChild.textContent+=' · '+title;
@@ -741,6 +778,9 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       form.innerHTML='<label>'+txt('Gekoppelde inzet')+' <select name="assignment"><option value="">—</option>'+
         assignments().map(item=>'<option value="'+escaped(item.id)+'" '+(row.assignmentId===item.id?'selected':'')+'>'+escaped([item.date,item.title,item.projectId].filter(Boolean).join(' · '))+'</option>').join('')+'</select></label><button>'+txt('Toepassen')+'</button>'+actionButton('dismiss-new','Annuleren');
       dialog.querySelector('.pb-new')?.remove();toolbar.after(form);form.elements.assignment.focus();
+      const selectedRow=selection[2];
+      form.elements.assignment.onchange=()=>showBooking(form.elements.assignment.value,selectedRow,true);
+      form.elements.assignment.onchange();
       form.onsubmit=e=>{e.preventDefault();const id=form.elements.assignment.value;
         edit(()=>{if(id)row.assignmentId=id;else delete row.assignmentId;});form.remove();};
     }
@@ -839,7 +879,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         finally{busy=false;render();}
         return;
       }
-      if(id==='dismiss-new'){dialog.querySelector('.pb-new')?.remove();return;}
+      if(id==='dismiss-new'){dialog.querySelector('.pb-new')?.remove();currentBooking();return;}
       if(!board)return;
       if(id==='combine-changes'){
         if(!combination||!dirty||!conflicted||!editable||!contextValid()||board.locked||
@@ -933,6 +973,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     let gesture=null,skipClick=false;
     const at=(r,c)=>pane.querySelector('td[data-r="'+r+'"][data-c="'+c+'"]');
     function markCorner(){
+      currentBooking();
       pane.querySelector('[data-fill-corner]')?.removeAttribute('data-fill-corner');
       if(!write())return;
       const [,,r,c]=bounds();
@@ -940,6 +981,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     }
     const marks=document.createElement('style');
     marks.textContent='.cws-board-editor td[data-fill-corner]{background-image:linear-gradient(#1268b3,#1268b3);background-size:7px 7px;background-position:bottom right;background-repeat:no-repeat}.cws-board-editor td[data-target]{outline:2px dashed #1268b3;outline-offset:-2px}';
+    marks.textContent+='@media print{.cws-board-editor [data-booking-info]{display:none!important}}';
     dialog.append(marks);
     function intent(td,e){
       if(!write()||picked.size||td.getAttribute('aria-selected')!=='true')return 'range';
