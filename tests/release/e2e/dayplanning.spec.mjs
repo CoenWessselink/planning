@@ -1032,3 +1032,25 @@ test('read-only selection and context menu keep printing without a rejected shar
     await expect(f.locator('[data-context-action="share"],[data-action="share"]')).toHaveCount(0);
   }finally{await c.close();}
 });
+
+test('free day range and weekend choice follow the planner across all four layouts',async({page,context,request,baseURL})=>{
+  const company=await fixture(request,baseURL), f=await openBoard(page,context,baseURL,company);
+  await f.locator('[data-action="custom-range"]').click();
+  await f.locator('[name=rangeStart]').fill('2026-12-04');
+  await f.locator('[name=rangeEnd]').fill('2026-12-08');
+  await f.locator('[name=rangeWeekend]').uncheck();
+  await f.getByRole('button',{name:'Toepassen',exact:true}).click();
+  await expect(f.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(3);
+  const layout=f.locator('[data-dp="layout"]');
+  for(const name of ['table','classic','calendar','board']){
+    await layout.selectOption(name);
+    await expect(f.locator('.dp-toolbar h2')).toContainText('2026');
+    if(name==='classic'||name==='calendar')await expect(f.locator('[data-board-day]')).toHaveCount(3);
+  }
+  await f.locator('[data-action="weekend"]').click();
+  await expect(f.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(5);
+  await f.locator('button[data-scale="day"]').click();
+  await expect(f.locator('.dp-axis-cell[data-slot-date]')).toHaveCount(28);
+  await f.locator('[data-scale="detail"]').click();
+  await expect(f.locator('[data-dp="date"]')).toHaveValue('2026-12-04');
+});

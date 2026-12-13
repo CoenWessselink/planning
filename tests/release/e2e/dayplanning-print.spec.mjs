@@ -3,7 +3,7 @@ import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs
 
 const ADMIN='local-admin@cws.test';
 const headers=(baseURL,companyId='')=>({Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':ADMIN,...(companyId?{'X-CWS-Company':companyId,Cookie:'cws_company='+companyId}:{})});
-test('day print retains every booking detail and warnings, optional periods cannot introduce unseen work, and month scale defaults to its full board year',async({page,context,request,baseURL})=>{
+test('day print retains every booking detail and warnings, only an explicitly extended period introduces work outside the board, and month scale defaults to its full board year',async({page,context,request,baseURL})=>{
   await page.setViewportSize({width:1600,height:1000});
   const created=await request.post('/api/platform',{headers:headers(baseURL),data:{name:'Print snapshot '+crypto.randomUUID(),ownerEmail:ADMIN,status:'active'}});expect(created.ok(),await created.text()).toBe(true);
   const company=(await created.json()).company,previous=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,company.id)}),state=dayPlanningB0();
@@ -39,7 +39,13 @@ test('day print retains every booking detail and warnings, optional periods cann
   await f.locator('#cwsPrint-period').selectOption('custom');
   await f.locator('#cwsPrint-end').fill(DAYPLANNING_DATE);
   await expect(p.locator('[data-print-row]')).toHaveCount(5);
+  await f.locator('#cwsPrint-end').fill('2026-12-08');
+  await expect(p.locator('[data-print-row]')).toHaveCount(6);
+  await expect(p.locator('body')).toContainText('Niet zichtbaar bij openen');
   await f.locator('#cwsPrint-period').selectOption('day');await f.locator('#cwsPrint-anchor').fill('2026-12-08');await expect(p.locator('[data-print-row]')).toHaveCount(0);await expect(p.locator('body')).not.toContainText('Niet zichtbaar bij openen');
+  await f.locator('#cwsPrint-extend').check();
+  await expect(p.locator('[data-print-row]')).toHaveCount(1);
+  await expect(p.locator('body')).toContainText('Niet zichtbaar bij openen');
   await f.getByRole('button',{name:'Annuleren',exact:true}).click();expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(before);
   await f.locator('[data-scale="month"]').click();const monthBefore=await page.evaluate(()=>JSON.stringify(CWS.getState()));await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();
   await expect(f.locator('#cwsPrint-period')).toHaveValue('current');await expect(f.locator('#cwsPrint-layout')).toHaveValue('timeline');await expect(p.locator('body')).toContainText('01-12-2026 t/m 30-11-2027');await expect(p.locator('body')).toContainText('Niet zichtbaar bij openen');

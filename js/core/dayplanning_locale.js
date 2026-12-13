@@ -3,6 +3,11 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Begindatum":{"en":"Start date","de":"Anfangsdatum"},
+    "Ook boekingen buiten de bordperiode":{"en":"Include bookings outside the board dates","de":"Auch Buchungen außerhalb des dargestellten Zeitraums"},
+    "Vrije periode omvat ook dagen buiten het bord. De huidige filters blijven gelden.":{"en":"A custom range includes dates outside the board. Current filters still apply.","de":"Ein freier Zeitraum umfasst auch Tage außerhalb der Plantafel. Aktuelle Filter bleiben aktiv."},
+    "Alle boekingen binnen de gekozen periode en de huidige filters.":{"en":"All bookings within the chosen period and current filters.","de":"Alle Buchungen innerhalb des gewählten Zeitraums und der aktuellen Filter."},
+    "Kies een geldige periode van maximaal 1.100 dagen.":{"en":"Select a valid period of up to 1,100 days.","de":"Wählen Sie einen gültigen Zeitraum von höchstens 1.100 Tagen."},
     "stukuren":{"en":"unit hours","de":"Stückstunden"},
     "Uren per mens of middel":{"en":"Hours per person or resource","de":"Stunden je Person oder Ressource"},
     "Geen urenrooster":{"en":"No hourly schedule","de":"Kein Stundenplan"},

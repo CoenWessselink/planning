@@ -212,6 +212,7 @@
     const items = arr(selected).filter(row => !date || row.date === date), res = resources(st), departments = new Set(options.departmentId ? [department(st, options.departmentId)] : items.map(row => department(st, row.departmentId)).filter(Boolean)), people = res.filter(row => row.type === "employee" && row.active !== false && (!departments.size || departments.has(row.departmentId)));
     let days = date ? [date] : unique(items.map(row => row.date)).filter(validDate);
     if (!date && validDate(options.start) && validDate(options.end) && options.end >= options.start && (Date.parse(options.end) - Date.parse(options.start)) / 86400000 < 3660) { days = []; for (let day = options.start; day <= options.end; day = addDays(day, 1)) days.push(day); }
+    if(options.skipWeekend)days=days.filter(day=>![0,6].includes(new Date(day+"T12:00:00Z").getUTCDay()));
     const ctx = calculationContext(st, res), assigned = new Map(items.map(row => [row, assignedHours(st, row, ctx)]));
     const requiredHours = round(items.reduce((sum, row) => sum + Math.max(0, Number(row.hours) || 0), 0)), planned = round(items.reduce((sum, row) => sum + assigned.get(row), 0));
     let roster = 0, rosterKnown = true, rosterTimesKnown = true, machineHours = 0, resourceHours = 0; const byResource = Object.create(null);

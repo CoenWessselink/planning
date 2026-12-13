@@ -1132,11 +1132,12 @@
   }
 
   function print(ids=null){
-    // The print options only narrow this immutable board snapshot. Neither a
-    // wider period nor a later live update can introduce unseen work.
+    // A selected subset is an absolute boundary. Otherwise the planner can
+    // explicitly extend the dates within the same filters and permissions.
     const snapshot=clone(state()),ctx=clone(B()?.getState?.()||{}),range=clone(B()?.getRange?.()||{});
     const visible=B()?.getFilteredAssignments?.()||[],selected=new Set(ids||B()?.getSelectedIds?.()||[]);
-    const items=clone(selected.size?visible.filter(a=>selected.has(a.id)):visible),resources=new Map(M().resources(snapshot).map(r=>[r.id,r]));
+    const visibleIds=new Set(visible.map(a=>a.id));
+    const items=clone(selected.size?visible.filter(a=>selected.has(a.id)):(B()?.getPeriodAssignments?.()||visible)),resources=new Map(M().resources(snapshot).map(r=>[r.id,r]));
     const validation=M().validate(snapshot,items,{replacingIds:items.map(a=>a.id)}),issues=[...validation.errors,...validation.warnings];
     const anchor=M().validDate(ctx.date)?ctx.date:today(),currentRange={start:range.start||anchor,end:range.end||anchor};
     const monday=date=>{const week=M().isoWeekMeta(date);return M().isoWeekStart(week.year,week.week);};
@@ -1146,6 +1147,7 @@
       const date=String(chosen.anchor||'');if(!M().validDate(date))throw new Error(t('Kies een geldige planningsdatum.'));
       if(chosen.period==='custom'){
         if(!M().validDate(chosen.end)||chosen.end<date)throw new Error(t('Kies een geldige einddatum.'));
+        if((Date.parse(chosen.end)-Date.parse(date))/86400000>=1100)throw new Error(t("Kies een geldige periode van maximaal 1.100 dagen."));
         return {start:date,end:chosen.end};
       }
       if(chosen.period==='day')return{start:date,end:date};
@@ -1169,6 +1171,8 @@
       }};
     });
     const columns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)}));
+    const extend=chosen=>!selected.size&&(chosen.period==='custom'||(chosen.period!=='current'&&chosen.extend===true));
+    const scopeNote=chosen=>extend(chosen)?t('Alle boekingen binnen de gekozen periode en de huidige filters.'):t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.');
     function renderBoard(filtered,chosen){
       const range=printRange(chosen);
       const fields=columns.filter(column=>chosen['show_'+column.key]!==false);
@@ -1250,10 +1254,8 @@
           return '<table class="cp-calendar-print cp-time-print"><caption>'+esc(dateRange(chosen))+' · W'+M().isoWeekMeta(start).week+'</caption><thead><tr>'+lead+heading.replace('<th ','<th style="width:32%" ')+datesHead+'</tr></thead><tbody>'+body+'</tbody></table>';
         }).join('')||'<table>'+caption+'</table>';
       }
-      // A custom interval narrows the captured board. Do not allocate empty
-      // calendar pages for years outside its visible period.
-      const first=chosen.period==='custom' && range.start<currentRange.start?currentRange.start:range.start;
-      const last=chosen.period==='custom' && range.end>currentRange.end?currentRange.end:range.end;
+      const first=!extend(chosen)&&chosen.period==='custom' && range.start<currentRange.start?currentRange.start:range.start;
+      const last=!extend(chosen)&&chosen.period==='custom' && range.end>currentRange.end?currentRange.end:range.end;
       const width=first===last?1:7,days=[];
       if(first<=last){
         for(let date=width===1?first:monday(first);date<=last;date=M().addDays(date,1))days.push(date);
@@ -1271,22 +1273,23 @@
     const boardLayout={board:'timeline',classic:'week',table:'list',calendar:'calendar'}[ctx.layout]||'list';
     return window.UI.printTable({
       key:'dayplanning',title:t('Dagplanning'),subtitle:t('Werk, mensen en middelen'),paper:'A3 landscape',columns,rows,selectedIds:[...selected],
-      departments:C().departments?.list?.(snapshot)||[],defaults:{period:'current',anchor,end:currentRange.end,layout:boardLayout,reportScale:'100',projectGroup:'',legend:true,...Object.fromEntries(columns.map(c=>['show_'+c.key,true]))},
-      fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')},{value:'custom',label:t('Vrije periode')}]},{key:'anchor',type:'date',label:t('Planningsdatum')},{key:'end',type:'date',label:t('Einddatum'),visibleWhen:v=>v.period==='custom'},{key:'layout',label:t('Weergave'),help:t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')},{value:'week',label:t('Verticale weekplanning')},{value:'timeline',label:t('Horizontale tijdlijn')}]},
+      departments:C().departments?.list?.(snapshot)||[],defaults:{period:'current',extend:false,anchor:currentRange.start,end:currentRange.end,layout:boardLayout,reportScale:'100',projectGroup:'',legend:true,...Object.fromEntries(columns.map(c=>['show_'+c.key,true]))},
+      fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')},{value:'custom',label:t('Vrije periode')}]},{key:'anchor',type:'date',label:t('Planningsdatum')},{key:'end',type:'date',label:t('Einddatum'),visibleWhen:v=>v.period==='custom'},{key:'layout',label:t('Weergave'),help:selected.size?t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'):t('Vrije periode omvat ook dagen buiten het bord. De huidige filters blijven gelden.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')},{value:'week',label:t('Verticale weekplanning')},{value:'timeline',label:t('Horizontale tijdlijn')}]},
+        ...(!selected.size?[{key:'extend',type:'checkbox',label:t('Ook boekingen buiten de bordperiode'),visibleWhen:v=>['day','week','month'].includes(v.period)}]:[]),
         {key:'reportScale',label:t('Schaal'),options:['80','100','120'].map(value=>({value,label:value+'%'}))},
         ...(projects.length?[{key:'projectGroup',label:t('Project'),options:[{value:'',label:t('Alle projecten')},...projects]}]:[]),
         {key:'legend',type:'checkbox',label:t('Legenda'),visibleWhen:v=>['timeline','calendar'].includes(v.layout)},
         ...columns.map(c=>({key:'show_'+c.key,type:'checkbox',label:c.label}))],
       selectColumns:(column,chosen)=>chosen['show_'+column.key]!==false,
       validate:chosen=>{printRange(chosen);if(!columns.some(c=>chosen['show_'+c.key]!==false))throw new Error(t('Selecteer minstens één kolom.'));},
-      filterRow:(row,chosen)=>{const value=printRange(chosen);return (!chosen.projectGroup||String(row.item.projectId)===chosen.projectGroup)&&row.date>=value.start&&row.date<=value.end;},
+      filterRow:(row,chosen)=>{const value=printRange(chosen);return (visibleIds.has(row.id)||extend(chosen))&&(!chosen.projectGroup||String(row.item.projectId)===chosen.projectGroup)&&row.date>=value.start&&row.date<=value.end;},
       summary:(filtered,chosen)=>{const value=printRange(chosen),metrics=M().metrics(snapshot,filtered.map(row=>row.item),'',{departmentId:ctx.departmentId,start:value.start,end:value.end});const values=[dateRange(chosen),filtered.length+' '+t('planningregels')];
         if(chosen.show_hours!==false)values.push(fmt(metrics.requiredHours)+' '+t('uur')+' ('+t('benodigde mensuren')+')',fmt(metrics.assignedHours)+' '+t('ingeplande mensuren'),fmt(metrics.machineHours)+' '+t('machineuren'));
         if(chosen.legend&&['timeline','calendar'].includes(chosen.layout)){
           values.push(t(chosen.layout==='timeline'&&chosen.show_dateTime!==false?'Blauwe balk = tijdvak binnen 24 uur · stippellijn = plandag':'Blauwe lijn = werkpakket'),t('Grijs = niet-werkdag'));
         }
         return values.join(' · ');},
-      description:chosen=>dateRange(chosen)+' · '+t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'),renderRows:renderBoard,
+      description:chosen=>dateRange(chosen)+' · '+scopeNote(chosen),renderRows:renderBoard,
       extraCss:'.cp-tight td span{display:block}.cp-tight td span+span{margin-top:2px}.cp-week-print{margin-bottom:14px;table-layout:fixed}.cp-week-print thead{display:table-header-group}.cp-week-print th,.cp-week-print td{vertical-align:top;overflow-wrap:anywhere;text-align:left}.cp-week-print th{color:#174e83;background:white}.cp-week-print .cp-week-day{font-size:1.15em;border-left:4px solid #176be8}.cp-week-print tr{break-inside:avoid}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:3px 5px;margin:3px 0;background:#fff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}.cp-time-print tr.cp-calendar-task{break-inside:avoid}.cp-time-print .cp-task-fields span{display:inline;white-space:normal}.cp-time-print .cp-task-fields span+span:before{content:" · ";color:#405f80}.cp-time-print .cp-axis{padding:0;vertical-align:middle}.cp-axis div{border-top:1px solid #d6e4ef}.cp-axis i{display:block;background:#176be8;min-width:2px;height:9px;margin-top:-5px}.cp-axis .cp-day-mark{background:white;border:2px dashed #176be8;margin-inline:8%}.cp-time-print td{vertical-align:middle;padding:6px}.cp-time-print th{color:#174e83;padding-inline:3px}.cp-calendar-print .cp-day{padding:4px}.cp-calendar-task span{line-height:1.26}'
     });
   }

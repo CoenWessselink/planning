@@ -100,6 +100,8 @@
     const v = { ...value };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date || "")) v.date = today();
     if (!["detail", "day", "week", "month"].includes(v.scale)) v.scale = "detail";
+    if(!Number.isInteger(v.periodDays)||v.periodDays<1||v.periodDays>1100||v.scale!=="day")v.periodDays=0;
+    if(v.periodDays)v.datedPeriod="";
     if (!["work", "people", "resources"].includes(v.lens)) v.lens = "work";
     if (!["board", "table", "classic", "calendar"].includes(v.layout)) v.layout = "board";
     v.groups = [...new Set((v.groups || []).filter(key => groupable.has(key)))];
@@ -171,6 +173,12 @@
     if (item.locked) out.push(t("Vergrendeld"));
     issueCache.set(item, out); return out;
   }
+  function showWeekends() {
+    // Preserve each view's historical default until the planner makes a choice.
+    return typeof view.weekend === "boolean" ? view.weekend : !["calendar","classic"].includes(view.layout);
+  }
+  const hideWeekend = () => !showWeekends() && (view.scale !== "detail" || ["calendar","classic"].includes(view.layout));
+  const isWeekend = date => [0,6].includes(asDate(date).getUTCDay());
   function matches(item, includeRange = true, departmentFilter = view.departmentId) {
     // A regenerated Gantt cache includes explicit zero-day allocations. They do
     // not extend a booking or create extra resize targets in the daily views.
@@ -189,7 +197,7 @@
       const hay = [item.title, item.notes, projectName(item.projectId), phaseName(item), deptName(item.departmentId), ...people.map(resourceName), ...ids.map(resourceName)].join(" ").toLocaleLowerCase();
       if (!hay.includes(view.query.toLocaleLowerCase())) return false;
     }
-    if (includeRange && !view.weekend && ["calendar","classic"].includes(view.layout) && item.date && [0,6].includes(asDate(item.date).getUTCDay())) return false;
+    if (includeRange && hideWeekend() && item.date && isWeekend(item.date)) return false;
     if (includeRange && (!item.date || item.date < lastRange.start || item.date > lastRange.end)) return false;
     return true;
   }
@@ -208,6 +216,14 @@
     if (view.datedPeriod === "month" && view.layout === "calendar") {
       start=view.date.slice(0,7)+"-01";const next=asDate(start);next.setUTCMonth(next.getUTCMonth()+1);end=addDays(iso(next),-1);
     }
+    let dates;
+    if(view.periodDays){start=view.date;end=addDays(start,view.periodDays-1);}
+    if(view.scale==="day"){
+      dates=[];
+      for(let d=start; d<=end; d=addDays(d,1))if(!hideWeekend()||!isWeekend(d))dates.push(d);
+      count=Math.max(1,dates.length);
+      minWidth=Math.max(840,count*30);
+    }
     let startMinute = 360, endMinute = 1080;
     if (view.scale === "detail") {
       for (const item of allItems) {
@@ -219,7 +235,7 @@
       }
       minWidth = Math.max(minWidth, (endMinute - startMinute) / 60 * 75);
     }
-    return { start, end, count, minWidth:Math.round(minWidth*view.zoom/100), startMinute, endMinute };
+    return { start, end, count, dates, minWidth:Math.round(minWidth*view.zoom/100), startMinute, endMinute };
   }
   function axisX(date, minute = 0) {
     const r = lastRange;
@@ -229,7 +245,12 @@
       const length = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
       return (month + (d.getUTCDate() - 1 + minute / 1440) / length) / 12;
     }
-    return (dayDiff(date, r.start) + minute / 1440) / (view.scale === "week" ? 112 : 28);
+    if (r.dates) {
+      // A boundary falling on a hidden weekend belongs to the next visible day.
+      const index=r.dates.findIndex(day=>day>=date);
+      return index<0?1:(index+(r.dates[index]===date?minute/1440:0))/r.count;
+    }
+    return (dayDiff(date, r.start) + minute / 1440) / 112;
   }
   function axisDate(fraction) {
     if (view.scale === "detail") return { date: view.date, minute: Math.max(0, Math.min(1425, Math.round((lastRange.startMinute + fraction * (lastRange.endMinute - lastRange.startMinute)) / 15) * 15)) };
@@ -238,7 +259,8 @@
       const days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
       return { date: addDays(iso(d), Math.floor((at - month) * days)), minute: 480 };
     }
-    return { date: addDays(lastRange.start, Math.floor(fraction * (view.scale === "week" ? 112 : 28))), minute: 480 };
+    const d=lastRange.dates?lastRange.dates[Math.floor(fraction*lastRange.count)]||lastRange.start:addDays(lastRange.start, Math.floor(fraction*112));
+    return { date: d, minute: 480 };
   }
   function periodTitle() { const meta = week(view.date); return view.scale === "detail" && lastRange.start===lastRange.end ? `${formatDate(view.date, { weekday: "short", year: "numeric" })} · ${t("Week")} ${meta.week}` : `${formatDate(lastRange.start, { month: "short", year: "numeric" })} – ${formatDate(lastRange.end, { month: "short", year: "numeric" })}`; }
 
@@ -276,24 +298,24 @@
     const user = api()?.getCurrentUser?.() || {}, company = W.CWSCompany?.get?.() || W.parent?.CWSCompany?.get?.();
     const materialPlanning = !st.meta?.fictitious && user.accessScope === "company" && !user.supportReadOnly && !company?.supportSession && ["admin", "planner", "viewer"].includes(user.role);
     const departmentTabs = `<button type="button" class="dp-btn dp-department ${!view.departmentId ? "active" : ""}" data-department="">${esc(t("Alle afdelingen"))}</button>` + departments.map(d => `<button type="button" class="dp-btn dp-department ${deptId(d.id) === deptId(view.departmentId) ? "active" : ""}" data-department="${esc(d.id)}">${esc(d.name || d.label || d.id)}</button>`).join("");
-    const scales = [["detail", "Uurdetail"], ["day", "Dag · 4 weken"], ["week", "Week · 16 weken"], ["month", "Maand · 1 jaar"]].map(([key, label]) => `<button type="button" class="dp-btn dp-scale ${view.scale === key && !view.datedPeriod ? "active" : ""}" data-scale="${key}" aria-pressed="${view.scale === key && !view.datedPeriod}">${esc(t(label))}</button>`).join("");
+    const scales = [["detail", "Uurdetail"], ["day", "Dag · 4 weken"], ["week", "Week · 16 weken"], ["month", "Maand · 1 jaar"]].map(([key, label]) => `<button type="button" class="dp-btn dp-scale ${view.scale === key && !view.datedPeriod && !view.periodDays ? "active" : ""}" data-scale="${key}" aria-pressed="${view.scale === key && !view.datedPeriod && !view.periodDays}">${esc(t(label))}</button>`).join("");
     const lenses = [["work", "Werk"], ["people", "Mensen"], ["resources", "Middelen"]].map(([key, label]) => `<button type="button" class="dp-btn ${view.lens === key ? "active" : ""}" data-lens="${key}" aria-pressed="${view.lens === key}">${esc(t(label))}</button>`).join("");
     const projects = (st.projects?.order || Object.keys(st.projects?.byId || {})).map(id => `<option value="${esc(id)}" ${view.projectId === String(id) ? "selected" : ""}>${esc(projectName(id))}</option>`).join("");
     const types = [...new Set(allResources.filter(r => !isPerson(r)).map(resourceCategory))].sort().map(type => `<option value="${esc(type)}" ${view.resourceType === type ? "selected" : ""}>${esc(typeLabel(type))}</option>`).join("");
     const resourceOptions = allResources.filter(r => r.active !== false && deptMatch(resourceDept(r)) && (!view.resourceType || resourceCategory(r) === view.resourceType)).map(r => `<option value="${esc(r.id)}" ${view.resourceId === String(r.id) ? "selected" : ""}>${esc(r.name || r.id)}</option>`).join("");
     return `<header class="dp-header"><div class="dp-subnav">${button("Capaciteit", "capacity")}<span aria-current="page">${esc(t("Dagplanning"))}</span><div class="dp-grow"></div>${edit ? button("Ongedaan", "undo", api()?.canUndo?.() ? "" : "disabled") + button("Opnieuw", "redo", api()?.canRedo?.() ? "" : "disabled") : ""}</div>
       <div class="dp-toolbar"><div class="dp-departments" role="group" aria-label="${esc(t("Afdeling"))}">${departmentTabs}</div><div class="dp-grow"></div>${materialPlanning?`<a class="dp-btn" href="/materiaalplanning/?lang=${esc(L.get?.()||'nl')}" target="_blank" rel="noopener">CWS Materiaal ↗</a>`:''}${dialogs()?.canRequestStaff?.()?button("Personeelsaanvragen","staff-requests"):""}${button("Werknemers", "employee-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageEmployees?.()?button("+ Werknemer","add-person"):""}${button("Middelen", "resource-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageResources?.()?button("+ Middel","add-resource"):""}</div>
-      <div class="dp-toolbar"><h2>${esc(periodTitle())}</h2><div class="dp-scales" role="group" aria-label="${esc(t("Schaal"))}">${scales}</div><div class="dp-grow"></div>${button("Vandaag", "today")}${button("‹", "prev", `aria-label="${esc(t("Vorige periode"))}"`)}<input type="date" class="dp-input" data-dp="date" aria-label="${esc(t("Datum"))}" value="${esc(view.date)}">${button("›", "next", `aria-label="${esc(t("Volgende periode"))}"`)}${edit?button("+ Inplannen","add-assignment","","primary"):""}</div>
-      <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${button("Kolommen", "columns")}${personalWarning?button("Persoonlijke weergave herladen","reload-personal"):""}${button("Weergave opslaan", "save-view")}${materialPlanning?button("Bedrijfsplanborden","company-boards"):""}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><div class="dp-grow"></div><select class="dp-select" data-dp="layout" aria-label="${esc(t("Planbordweergave"))}">${[["board","Tijdlijn"],["table","Lijst"],["classic","Klassieke weekplanning"],["calendar","Kalender"]].map(([key,label])=>`<option value="${key}" ${view.layout===key?"selected":""}>${esc(t(label))}</option>`).join("")}</select>${["classic","calendar"].includes(view.layout)?button("Weekend","weekend",`aria-pressed="${!!view.weekend}"`):""}${button("Afdrukken", "print", "data-print-current")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
+      <div class="dp-toolbar"><h2>${esc(periodTitle())}</h2><div class="dp-scales" role="group" aria-label="${esc(t("Schaal"))}">${scales}</div><div class="dp-grow"></div>${button("Vrije periode","custom-range",`aria-pressed="${!!view.periodDays}"`)}${button("Vandaag", "today")}${button("‹", "prev", `aria-label="${esc(t("Vorige periode"))}"`)}<input type="date" class="dp-input" data-dp="date" aria-label="${esc(t("Datum"))}" value="${esc(view.date)}">${button("›", "next", `aria-label="${esc(t("Volgende periode"))}"`)}${edit?button("+ Inplannen","add-assignment","","primary"):""}</div>
+      <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${button("Kolommen", "columns")}${personalWarning?button("Persoonlijke weergave herladen","reload-personal"):""}${button("Weergave opslaan", "save-view")}${materialPlanning?button("Bedrijfsplanborden","company-boards"):""}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><div class="dp-grow"></div><select class="dp-select" data-dp="layout" aria-label="${esc(t("Planbordweergave"))}">${[["board","Tijdlijn"],["table","Lijst"],["classic","Klassieke weekplanning"],["calendar","Kalender"]].map(([key,label])=>`<option value="${key}" ${view.layout===key?"selected":""}>${esc(t(label))}</option>`).join("")}</select>${button("Weekend","weekend",`aria-pressed="${showWeekends()}"`)}${button("Afdrukken", "print", "data-print-current")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
       <div class="dp-filters" ${view.filtersOpen ? "" : "hidden"}><label>${esc(t("Project"))}<select class="dp-select" data-dp="projectId"><option value="">${esc(t("Alle projecten"))}</option>${projects}</select></label><label>${esc(t("Type middel"))}<select class="dp-select" data-dp="resourceType"><option value="">${esc(t("Alle typen"))}</option>${types}</select></label><label>${esc(t("Mens of middel"))}<select class="dp-select" data-dp="resourceId"><option value="">${esc(t("Iedereen / alle middelen"))}</option>${resourceOptions}</select></label><label>${esc(t("Status"))}<select class="dp-select" data-dp="status">${[["all", "Alle statussen"], ["unassigned", "Nog in te plannen"], ["attention", "Aandacht nodig"], ["released", "Vrijgegeven"]].map(([value, label]) => `<option value="${value}" ${view.status === value ? "selected" : ""}>${esc(t(label))}</option>`).join("")}</select></label>${cardControls()}${button("Filters wissen", "clear-filters")}</div>
       <div class="dp-notice" role="status" aria-live="polite" hidden></div></header>`;
   }
   function metricBar() {
     const st = appState(); let result = {};
-    try { result = M().metrics(st, lastItems, view.scale === "detail" ? view.date : null, { departmentId: view.departmentId, start: lastRange.start, end: lastRange.end }) || {}; } catch (_) { /* A missing calendar is shown as unknown. */ }
+    try { result = M().metrics(st, lastItems, lastRange.start === lastRange.end ? lastRange.start : null, { departmentId: view.departmentId, start: lastRange.start, end: lastRange.end,skipWeekend:hideWeekend() }) || {}; } catch (_) { /* A missing calendar is shown as unknown. */ }
     const resource=resourceById.get(view.resourceId);
     if(resource){
-      const load=M().resourceLoad(st,resource,allItems,lastRange.start,lastRange.end,{skipWeekend:!view.weekend && ["calendar","classic"].includes(view.layout),context:hoursContext});
+      const load=M().resourceLoad(st,resource,allItems,lastRange.start,lastRange.end,{skipWeekend:hideWeekend(),context:hoursContext});
       const unit=load?.pooled?t("stukuren"):isPerson(resource)?t("mensuren"):t("uur");
       const entry=(id,label,hours)=>`<span>${esc(t(label))} <strong data-testid="dp-metric-${id}">${hours==null?esc(t("Onbekend")):number(hours)}</strong> ${hours==null?"":esc(unit)}</span>`;
       return `<div class="dp-metrics" aria-label="${esc(t("Uren per mens of middel"))}"><b>${esc(resource.name)}</b>${load?entry("roster","Beschikbaar",load.available)+entry("planned","Ingepland",load.planned)+entry("free","Vrij",load.free):esc(t("Geen urenrooster"))}<span class="dp-small">${esc(t("Alle boekingen in deze periode"))} · ${esc(bookingCount(lastItems.length))} ${esc(t("zichtbaar"))}</span></div>`;
@@ -367,8 +389,15 @@
       const hours = (lastRange.endMinute - lastRange.startMinute) / 60;
       for (let i = 0; i < hours; i++) lower += `<div class="dp-axis-cell" data-slot-date="${esc(view.date)}" data-slot-start="${time(lastRange.startMinute + i * 60)}" style="left:${i / hours * 100}%;width:${100 / hours}%"><span>${time(lastRange.startMinute + i * 60)}</span></div>`;
     } else if (view.scale === "day") {
-      for (let w = 0; w < 4; w++) { const d = addDays(lastRange.start, w * 7), meta = week(d); upper += `<span class="dp-axis-band" style="left:${w * 25}%;width:25%">${meta.year} · ${esc(t("Week"))} ${meta.week}</span>`; }
-      for (let i = 0; i < 28; i++) { const d = addDays(lastRange.start, i); lower += cell(String(asDate(d).getUTCDate()), formatDate(d, { weekday: "short", day: undefined, month: undefined }), i / 28, (i + 1) / 28, d); }
+      const {dates,count}=lastRange;
+      for(let i=0;i<dates.length;){
+        const d=dates[i], meta=week(d);
+        let end=i+1;
+        while(end<dates.length&&monday(dates[end])===monday(d))end++;
+        upper+='<span class="dp-axis-band" style="left:'+i/count*100+'%;width:'+(end-i)/count*100+'%">'+meta.year+' · '+esc(t("Week"))+' '+meta.week+'</span>';
+        i=end;
+      }
+      dates.forEach((d,i)=>{lower+=cell(String(asDate(d).getUTCDate()),formatDate(d,{weekday:"short",day:undefined,month:undefined}),i/count,(i+1)/count,d);});
     } else if (view.scale === "week") {
       const years = new Map();
       for (let i = 0; i < 16; i++) { const d = addDays(lastRange.start, i * 7), meta = week(d); lower += cell(`W${pad(meta.week)}`, `${pad(asDate(d).getUTCDate())}/${pad(asDate(d).getUTCMonth() + 1)}`, i / 16, (i + 1) / 16, d); const item = years.get(meta.year) || { start: i, count: 0 }; item.count++; years.set(meta.year, item); }
@@ -383,7 +412,7 @@
   function gridBackground() {
     if (view.scale === "detail") return `<div class="dp-grid-lines" style="--dp-cells:${(lastRange.endMinute - lastRange.startMinute) / 60}"></div>`;
     let html = "";
-    if (view.scale === "day") for (let i = 0; i < 28; i++) { const date = addDays(lastRange.start, i); if (CP()?.isNonWorkingDate?.(appState(), date)) html += `<span class="dp-nonworking" data-date="${esc(date)}" style="left:${i / 28 * 100}%;width:${100 / 28}%" title="${esc(t("Niet-werkbare dag"))}"></span>`; }
+    if (view.scale === "day") for (let i = 0; i < lastRange.dates.length; i++) { const date = lastRange.dates[i]; if (CP()?.isNonWorkingDate?.(appState(), date)) html += `<span class="dp-nonworking" data-date="${esc(date)}" style="left:${i / lastRange.count * 100}%;width:${100 / lastRange.count}%" title="${esc(t("Niet-werkbare dag"))}"></span>`; }
     return `${html}<div class="dp-grid-lines" style="--dp-cells:${lastRange.count}"></div>`;
   }
   function resourceBackground(row) {
@@ -469,7 +498,7 @@
   }
   function datedView() {
     const groups = W.CWSDatedPlanboard.days(lastRange.start,lastRange.end,
-      lastItems.map(item=>({start:item.date,end:item.date,item})),view.weekend);
+      lastItems.map(item=>({start:item.date,end:item.date,item})),showWeekends());
     const classic = view.layout === "classic";
     const sections = Array.from(groups, ([day,items])=>{
       const weekday = (asDate(day).getUTCDay()+6)%7 + 1;
@@ -484,7 +513,7 @@
       const content = classic && items.length ? `<table class="dp-table"><thead><tr>${view.columns.map(key=>`<th>${esc(t(columns.find(c=>c[0]===key)[1]))}</th>`).join("")}</tr></thead><tbody>${cards}</tbody></table>` : cards;
       return `<section class="dp-dated-day" data-board-day="${day}" style="--weekday:${weekday}">${header}${content}</section>`;
     }).join("");
-    return `<div class="dp-scroll dp-dated ${classic?"dp-classic":"dp-calendar"}" data-dp-scroll style="--day-count:${view.weekend?7:5}">${sections}</div>`;
+    return `<div class="dp-scroll dp-dated ${classic?"dp-classic":"dp-calendar"}" data-dp-scroll style="--day-count:${showWeekends()?7:5}">${sections}</div>`;
   }
   function mobileCard(item) {
     return `<article class="dp-mobile-card ${issues(item).length ? "has-attention" : ""} ${selected.has(String(item.id)) ? "is-selected" : ""}" data-assignment-id="${esc(item.id)}" data-assignment-ids="${esc(JSON.stringify([String(item.id)]))}"><div class="dp-mobile-card-head"><input type="checkbox" data-select-id="${esc(item.id)}" aria-label="${esc(t("Selecteren"))}" ${selected.has(String(item.id)) ? "checked" : ""}><strong>${esc(columnValue(item, "date"))}</strong><button type="button" class="dp-icon-btn" data-action="block-menu" aria-label="${esc(t("Acties"))}">⋯</button></div><button type="button" class="dp-mobile-card-main" data-action="details"><span>${esc(columnValue(item, "time"))}</span><strong>${esc(projectName(item.projectId))} / ${esc(item.title)}</strong><span>${esc(columnValue(item, "people"))}</span><span>${esc(columnValue(item, "resources"))}</span><small>${esc(columnValue(item, "status"))}</small></button></article>`;
@@ -736,7 +765,25 @@
     const content = document.createElement("p"); content.textContent = t("Deze dagboekingen en hun inzet worden verwijderd. De projectactiviteiten blijven behouden.");
     W.UI.openModal({title:t("Uit dagplanning halen"),contentEl:content,actions:[{ label: t("Annuleren"), onClick: ({ close }) => close() }, { label: t("Verwijderen"), className: "btn danger", onClick: async ({ close }) => { if (await commit([], "dayplanning_removed", t("Dagboekingen verwijderd"), ids)) close(); } }]});
   }
+  function choosePeriod() {
+    const form=document.createElement("div");
+    form.className="dp-form-grid";
+    form.innerHTML='<label>'+esc(t("Begindatum"))+'<input class="dp-input" type="date" name="rangeStart" required></label><label>'+esc(t("Einddatum"))+'<input class="dp-input" type="date" name="rangeEnd" required></label><label><input type="checkbox" name="rangeWeekend"> '+esc(t("Weekend"))+'</label><p role="alert"></p>';
+    const [start,end,weekend]=form.querySelectorAll("input");
+    start.value=lastRange.start;end.value=lastRange.end;weekend.checked=showWeekends();
+    W.UI.openModal({title:t("Vrije periode"),contentEl:form,actions:[
+      {label:t("Annuleren"),onClick:({close})=>close()},
+      {label:t("Toepassen"),className:"btn primary",onClick:({close})=>{
+        const length=dayDiff(end.value,start.value)+1;
+        if(!M().validDate(start.value)||!M().validDate(end.value)||length<1||length>1100){
+          form.querySelector("p").textContent=t("Kies een geldige periode van maximaal 1.100 dagen.");return;
+        }
+        close();setState({date:start.value,periodDays:length,scale:"day",datedPeriod:"",weekend:weekend.checked});
+      }}
+    ]});
+  }
   function navigateDate(direction) {
+    if(view.periodDays)return setState({date:addDays(view.date,direction*view.periodDays)});
     if(view.layout==="classic"&&view.datedPeriod==="week")return setState({date:addDays(view.date,direction*7)});
     if(view.layout==="calendar"&&view.datedPeriod==="month"){const next=asDate(view.date.slice(0,7)+"-01");next.setUTCMonth(next.getUTCMonth()+direction);return setState({date:iso(next)});}
     if (view.scale === "month") { const d = asDate(view.date); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + direction * 12); return setState({ date: iso(d) }); }
@@ -815,12 +862,13 @@
       if (event.detail && clicksSinceDrag < 2) clicksSinceDrag++;
       const target = event.target, lens = target.closest("button[data-lens]"), scale = target.closest("button[data-scale]"), department = target.closest("button[data-department]");
       if (lens) return setState({ lens: lens.dataset.lens, groups: lens.dataset.lens === "people" ? ["people"] : lens.dataset.lens === "resources" ? ["resources"] : ["project", "phase", "activity"], resourceType: "", resourceId: "", collapsed: [] });
-      if (scale) return setState({ scale: scale.dataset.scale,datedPeriod:"" });
+      if (scale) return setState({ scale: scale.dataset.scale,datedPeriod:"",periodDays:0 });
       if (department) return setState({ departmentId: department.dataset.department, resourceId: "", collapsed: [] });
       const actionNode = target.closest("[data-action]"), action = actionNode?.dataset.action, block = target.closest("[data-assignment-id]");
       if (actionNode?.disabled) return;
       if (action === "capacity") return CP().route("capaciteit");
-      if (action === "weekend") return setState({weekend:!view.weekend});
+      if (action === "weekend") return setState({weekend:!showWeekends()});
+      if (action === "custom-range") return choosePeriod();
       if(action==="copy-week"&&view.layout==="classic"&&view.datedPeriod==="week")return invoke("openSeries",lastItems.map(a=>String(a.id)),false,1);
       if(action==="view-fullscreen"){
         const op=document.fullscreenElement?document.exitFullscreen():root().requestFullscreen();
@@ -1387,7 +1435,8 @@
     version: 1, render: initialize, refresh: render, destroy, getState: () => clone(view || initialState()), setState,
     getColumns: () => columns.map(([key, label]) => ({ key, label: t(label), groupable: groupable.has(key) })),
     getSelectedIds: () => [...selected], setSelectedIds: ids => { selected = new Set((ids || []).map(String)); render(); },
-    getFilteredAssignments: () => clone(lastItems), getAppState: appState,
+    getFilteredAssignments: () => clone(lastItems),
+    getPeriodAssignments: () => clone(allItems.filter(a=>a.date&&matches(a,false)&&(!hideWeekend()||!isWeekend(a.date))).sort((a,b)=>a.date.localeCompare(b.date)||String(a.startTime).localeCompare(String(b.startTime)))), getAppState: appState,
     getRange: () => ({ ...(lastRange || range()) }), selectAssignment: id => select([String(id)]), commit
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true }); else initialize();
