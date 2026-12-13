@@ -502,7 +502,7 @@ var CWS = window.CWS;</script>
         if(check.type!=="inspection" && check.type!=="weld-inspection")continue;
         const row=document.createElement("li");
         row.textContent=[job.title,check.label,CWSL.t(statuses[check.status]||statuses.pending)].filter(Boolean).join(" · ");
-        const url=check.type==="weld-inspection" && window.parent.CWS_DayPlanningModel?.weldInspectionUrl(check.url);
+        const url=check.type==="weld-inspection" && window.parent.CWS_DayPlanningModel?.weldInspectionTarget(check.url, location.origin);
         if(url){
           const link=document.createElement("a");
           link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=CWSL.t("Open in WeldInspectPro");
