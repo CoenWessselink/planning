@@ -48,13 +48,40 @@ test('shared work opens for its exact recipient without membership and reconfirm
 test('B0 work, people and means show one source of hours; dropdown assignment persists after reload',async({page,context,request,baseURL},info)=>{
   await page.setViewportSize({width:1600,height:1000});const company=await fixture(request,baseURL),frame=await openBoard(page,context,baseURL,company);await expectTotals(frame);
   await frame.locator('.dp-block[data-assignment-id="N02"]').last().click({position:{x:35,y:18}});
-  for(const lens of['people','resources','work']){await frame.locator(`[data-lens="${lens}"]`).click();await expectTotals(frame);await expect(frame.locator('.dp-selectionbar')).toContainText('1 dagboekingen geselecteerd');await expect(frame.locator('.dp-block[data-assignment-id="N02"].is-selected').first()).toBeVisible();}
+  for(const lens of['people','resources','work']){await frame.locator(`[data-lens="${lens}"]`).click();await expectTotals(frame);await expect(frame.locator('.dp-selectionbar')).toContainText('1 dagboeking geselecteerd');await expect(frame.locator('.dp-block[data-assignment-id="N02"].is-selected').first()).toBeVisible();}
   await frame.locator('[data-lens="people"]').click();await expect(frame.locator('.dp-resource-row[data-resource-id="JAN"] .dp-block[data-assignment-id="N01"]')).toHaveCount(1);await expect(frame.locator('.dp-resource-row[data-resource-id="PIET"] .dp-block[data-assignment-id="N01"]')).toHaveCount(1);
   await frame.locator('[data-lens="work"]').click();const dialog=await editWork(frame,'N02');await expect(dialog.locator('[name="projectId"]')).toHaveValue('P-26041');await expect(dialog.locator('[name="hours"]')).toHaveValue('6');await dialog.getByLabel('Medewerkers zoeken',{exact:true}).fill('Piet');await dialog.locator('[data-employee-id="PIET"]').check();await saveDialog(dialog);await expectTotals(frame,{planned:15,unassigned:0});
   await expect.poll(async()=>{const {state}=await serverState(request,baseURL,company);return state.planningAssignments.find(a=>a.id==='N02').employeeIds.slice().sort();}).toEqual(['JAN','PIET']);
   await page.reload({waitUntil:'domcontentloaded'});await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');await expectTotals(frame,{planned:15,unassigned:0});
   const persisted=await serverState(request,baseURL,company);expect(persisted.state.planningAssignments).toHaveLength(5);expect(persisted.state.planningAssignments.reduce((n,a)=>n+a.hours,0)).toBe(15);expect(persisted.state.projects.deptHours.map(r=>r.hours)).toEqual([12,4]);
   await capture(page,info,'b0-day-board');
+});
+
+for (const [language, one, many, selected] of [
+  ['nl','dagboeking','dagboekingen','geselecteerd'],
+  ['en','daily assignment','daily assignments','selected'],
+  ['de','Tageseinsatz','Tageseinsätze','ausgewählt'],
+]) test(`daily assignment totals and selection use singular and plural in ${language}`, async ({page,context,request,baseURL}) => {
+  await page.setViewportSize({width:1600,height:1000});
+  const company=await fixture(request,baseURL), frame=await openBoard(page,context,baseURL,company,language);
+  const total=frame.locator('.dp-metrics .dp-small'), selection=frame.locator('.dp-selectionbar strong'), search=frame.getByTestId('dp-search');
+  await search.fill('no-such-assignment-910');
+  await expect(total).toHaveText('0 '+many);
+  await search.fill('Nabewerken');
+  await expect(total).toHaveText('1 '+one);
+  await expect(frame.locator('.dp-row-label small').first()).toHaveText('1 '+one);
+  const block=frame.locator('.dp-block[data-assignment-id="Z02"]').last();
+  await frame.locator('[data-scale="day"]').click();
+  await expect(block).toHaveAttribute('title',new RegExp('1 '+one+'(?![a-z])'));
+  await frame.locator('[data-scale="detail"]').click();
+  await block.click({button:'right',position:{x:35,y:18}});
+  await expect(frame.locator('.dp-context-menu strong')).toHaveText('1 '+one);
+  await expect(selection).toHaveText('1 '+one+' '+selected);
+  await page.keyboard.press('Escape');
+  await search.fill('');
+  await expect(total).toHaveText('5 '+many);
+  await frame.locator('.dp-block[data-assignment-id="Z01"] [data-select-id]').last().check();
+  await expect(selection).toHaveText('2 '+many+' '+selected);
 });
 
 test('reloading the day board keeps its actual module and totals visible',async({page,context,request,baseURL})=>{

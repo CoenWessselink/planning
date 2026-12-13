@@ -397,6 +397,8 @@
     "Zonder project": { en: "No project", de: "Ohne Projekt" },
     "benodigde mensuren": { en: "required person-hours", de: "benötigte Personenstunden" },
     "bestaande dagboekingen": { en: "existing daily assignments", de: "bestehende Tageseinsätze" },
+    "dagboeking": { en: "daily assignment", de: "Tageseinsatz" },
+    "dagboeking geselecteerd": { en: "daily assignment selected", de: "Tageseinsatz ausgewählt" },
     "dagboekingen": { en: "daily assignments", de: "Tageseinsätze" },
     "dagboekingen geselecteerd": { en: "daily assignments selected", de: "Tageseinsätze ausgewählt" },
     "ingeplande mensuren": { en: "assigned person-hours", de: "eingeplante Personenstunden" },
