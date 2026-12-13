@@ -45,13 +45,18 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       note.textContent=message;
     }else window.UI?.toast?.(message,"warn");
   }
-  async function fetchRevisions(id){
-    if(localMode())return storedRevisions(id);
-    const response=await fetch(`/api/revisions?projectId=${encodeURIComponent(id)}`,{headers:{Accept:"application/json","Cache-Control":"no-cache"}});
+  const identity=()=>{const {companyId,email}=window.CWSCompany?.get?.()||{};return JSON.stringify([companyId,email]);};
+  async function fetchRevisions(id,before){
+    if(localMode())return null;
+    const response=await fetch(`/api/revisions?projectId=${encodeURIComponent(id)}&limit=50${before?'&before='+before:''}`,{headers:{Accept:"application/json","Cache-Control":"no-cache"}});
     const data=await response.json().catch(()=>({}));
-    if(localMode())return storedRevisions(id); // A late shared response must not enter a test session.
+    if(localMode())return null; // A late shared response must not enter a test session.
     if(!response.ok||!data.ok)throw new Error(data.error||CWSL.text`Revisies laden mislukt (${response.status}).`);
-    return (Array.isArray(data.revisions)?data.revisions:[]).filter(r=>r?.id).map(rev=>({...rev,snapshot:cleanSnapshot(rev.snapshot),_durableRevision:true,_directSaved:true}));
+    if(data.projectId!=null&&data.projectId!==id)throw new Error(CWSL.t("Revisie niet beschikbaar"));
+    const nextBefore=data.nextBefore;
+    if(nextBefore!=null&&(!Number.isSafeInteger(nextBefore)||nextBefore<=0||(before&&nextBefore>=before)))throw new Error(CWSL.t("Revisie niet beschikbaar"));
+    const revisions=(Array.isArray(data.revisions)?data.revisions:[]).filter(r=>r?.id).map(rev=>({...rev,snapshot:cleanSnapshot(rev.snapshot),_durableRevision:true,_directSaved:true}));
+    return {revisions,nextBefore};
   }
   async function postRevision(id,revision,archivePdf=null){
     if(localMode())return {ok:true,local:true,skipped:true};
@@ -85,26 +90,42 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(saved!==true||window.CWS.storageStatus?.unsynced)throw new Error(window.CWS.storageStatus?.lastError||CWSL.t("De wijziging is nog niet opgeslagen."));
     return {ok:true,projectId:id,version:Number(window.CWS.getRemoteVersion?.()||0),centralized:true,marker:MARKER};
   }
-  function renderRows(doc,revisions){
+  function renderRows(doc,revisions,nextBefore){
     const body=doc?.getElementById("modalBody");if(!body||!doc.getElementById("modalBody")?.querySelector("table.revision-table tbody"))return;
     const tbody=body.querySelector("table.revision-table tbody");if(!tbody)return;
     const edit=canWrite();
     tbody.innerHTML=revisions.length?revisions.map(rev=>CWSL.html`<tr data-rev="${esc(rev.id)}"><td><b>${esc(rev.revNo||"—")}</b></td><td>${esc(rev.revisionDate||"—")}</td><td>${esc(rev.status||"—")}</td><td>${esc(rev.description||rev.note||"")}</td><td>${esc(String(rev.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-r02-rev-action="view">Bekijken</button> <button class="btn" data-r02-rev-action="print">Print</button> ${rev.sequence&&!localMode()?'<button class="btn" data-r02-rev-action="compare">'+esc(({en:"Compare",de:"Vergleichen"})[CWSL.get?.()]||"Vergelijken")+'</button>':""} ${edit&&!localMode()&&window.CWSRevisionSharing?CWSL.html`<button class="btn" data-r02-rev-action="share">Delen</button>`:""} ${edit?CWSL.html`<button class="btn primary" data-r02-rev-action="restore">Zet live</button>`:""}</td></tr>`).join(""):CWSL.html('<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>');
+    if(nextBefore&&!localMode()){
+      const tr=doc.createElement('tr'),cell=doc.createElement('td'),more=doc.createElement('button');
+      cell.colSpan=6;more.type='button';more.className='btn';
+      more.textContent=({en:'Load older revisions',de:'Ältere Revisionen laden'})[CWSL.get?.()]||'Oudere revisies laden';
+      const owner=identity(),project=projectId(doc);
+      more.onclick=async()=>{
+        if(more.disabled||localMode()||owner!==identity()||project!==projectId(doc))return;
+        more.disabled=true;
+        try{await hydrateRevisionModal('older',nextBefore);}
+        finally{more.disabled=false;}
+      };
+      cell.append(more);tr.append(cell);tbody.append(tr);
+    }
   }
-  async function hydrateRevisionModal(reason="manual"){
+  async function hydrateRevisionModal(reason="manual",before=null){
     const doc=getFrameDoc(),id=projectId(doc);
     if(!doc||!id||!doc.getElementById("modalBack")?.classList.contains("show")||!doc.getElementById("modalBody")?.querySelector("table.revision-table tbody"))return;
     const pending=modalRequests.get(doc);if(pending?.id===id)return pending.promise;
-    const beganLocal=localMode();
+    const beganLocal=localMode(),owner=identity();
     const promise=(async()=>{
       try{
+        let nextBefore=null;
         if(!beganLocal){
-          const revisions=await fetchRevisions(id);
-          if(localMode()||doc!==getFrameDoc()||id!==projectId(doc))return;
-          remoteRevisions.set(String(id),revisions);
+          const page=await fetchRevisions(id,before);
+          if(!page||owner!==identity()||localMode()||doc!==getFrameDoc()||id!==projectId(doc))return;
+          nextBefore=page.nextBefore;
+          const existing=before?remoteRevisions.get(String(id))||[]:[];
+          remoteRevisions.set(String(id),[...existing,...page.revisions]);
         }
         if(localMode()!==beganLocal||doc!==getFrameDoc()||id!==projectId(doc))return;
-        if(doc.getElementById("modalBack")?.classList.contains("show"))renderRows(doc,visibleRevisions(id));
+        if(doc.getElementById("modalBack")?.classList.contains("show"))renderRows(doc,visibleRevisions(id),nextBefore);
         if(window.CWS?.storageStatus)window.CWS.storageStatus.lastRevisionModalRead={projectId:id,count:visibleRevisions(id).length,reason,local:beganLocal,marker:MARKER};
       }catch(error){showError(doc,error);}
     })();

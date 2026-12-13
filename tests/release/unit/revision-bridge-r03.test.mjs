@@ -103,3 +103,44 @@ test("een rij selecteren of preview openen materialiseert geen planning",()=>{
   const h=harness(),before=JSON.stringify(h.state);h.dispatchPointer();
   assert.equal(h.counts.materializeCalls,0);assert.equal(h.counts.saveCalls,0);assert.equal(JSON.stringify(h.state),before);
 });
+
+test("older revisions stay in the detached read view and retain their original revision number",async()=>{
+  const h=harness(),before=JSON.stringify(h.state);
+  let more;
+  h.doc.createElement=tag=>{
+    const el={append(){}};
+    if(tag==='button')more=el;
+    return el;
+  };
+  h.tbody.append=()=>{};
+  h.setFetch(async url=>{
+    const page=new URL(url,"https://example.test").searchParams;
+    assert.equal(page.get('limit'),'50');
+    const older=page.has('before');
+    if(older)assert.equal(page.get('before'),'2');
+    return {ok:true,json:async()=>({ok:true,projectId:'P',revisions:[{...revision(older?'A':'B'),sequence:older?1:2}],nextBefore:older?null:2})};
+  });
+  await h.window.CWS_RevisionBridge.hydrate();
+  assert.equal(more.textContent,'Oudere revisies laden');
+  await more.onclick();
+  assert.match(h.tbody.innerHTML,/data-rev="A"/);
+  assert.match(h.tbody.innerHTML,/data-rev="B"/);
+  assert.equal(h.window.CWS.gantt.getProjectGantt('P').revisions.find(r=>r.id==='A').revNo,'A');
+  assert.equal((await h.window.CWS_RevisionBridge.runAction("view","P","A",h.doc)).ok,true);
+  assert.equal(h.activeRevision,'A');
+  assert.equal(JSON.stringify(h.state),before);
+  assert.deepEqual(h.requests.map(r=>r.method),["GET","GET"]);
+});
+
+test('a late history response cannot cross companies',async()=>{
+  const h=harness();
+  let release,companyId='A';
+  h.window.CWSCompany={get:()=>({companyId,email:'admin@example.test'})};
+  h.setFetch(()=>new Promise(resolve=>{release=resolve;}));
+  const pending=h.window.CWS_RevisionBridge.hydrate();
+  companyId='B';
+  release({ok:true,json:async()=>({ok:true,projectId:'P',revisions:[revision('OTHER')]})});
+  await pending;
+  assert.doesNotMatch(h.tbody.innerHTML,/OTHER/);
+  assert.equal(h.window.CWS.gantt.getProjectGantt('P').revisions.some(x=>x.id==='OTHER'),false);
+});

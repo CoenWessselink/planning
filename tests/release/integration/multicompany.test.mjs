@@ -579,3 +579,28 @@ test('generated revision PDFs and their chunks commit atomically, replay once an
   const full=await save('two',2);assert.equal((await jsonBody(full)).code,'FILE_QUOTA_REACHED');
   assert.equal(count('cws_files'),1);assert.equal(count('cws_file_chunks'),2);assert.equal(count('app_revisions'),1);
 });
+
+test('Gantt history cursor reaches the first revision despite new writes and isolates companies and projects',async t=>{
+  const db=await fixture(t);
+  const add=db.sqlite.prepare(`INSERT INTO app_revisions(tenant_id,project_id,revision_id,sequence_no,rev_no,snapshot_json,created_by)
+     VALUES(?,?,?,?,?,?,?)`);
+  for(let n=1;n<=251;n++)add.run(A,'same','r'+n,n,'R'+n,JSON.stringify({name:'saved '+n,capacity:{}}),OWNER_A);
+  add.run(A,'other','other',1,'R1','{}',OWNER_A);
+  add.run(B,'same','secret',1,'R1','{}',OWNER_B);
+  const request=(args='',opts={})=>revisionsApi.onRequestGet(ctx(db,'/api/revisions?projectId=same'+args,opts));
+  const recent=await jsonBody(await request());
+  assert.equal(recent.revisions.length,250);
+  assert.equal(recent.nextBefore,2);
+  assert.equal(recent.revisions[0].sequence,251);
+  add.run(A,'same','new',252,'R252','{}',OWNER_A);
+  const last=await jsonBody(await request('&before='+recent.nextBefore));
+  assert.equal(last.nextBefore,null);
+  assert.deepEqual(last.revisions.map(x=>[x.id,x.revNo,x.snapshot.name,x.snapshot.capacity]),[['r1','R1','saved 1',undefined]]);
+  const page=await jsonBody(await request('&limit=2&before=4'));
+  assert.deepEqual(page.revisions.map(x=>x.sequence),[3,2]);
+  assert.equal(page.nextBefore,2);
+  assert.equal((await request('&before=2',{companyId:B,email:OWNER_A})).status,403);
+  for(const arg of ['before=0','before=-5','before=1.5','before=9007199254740992','before=2&before=4','limit=0','limit=251','limit=x']){
+    assert.equal((await request('&'+arg)).status,400,arg);
+  }
+});

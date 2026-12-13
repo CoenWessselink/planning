@@ -41,14 +41,30 @@ export async function onRequestGet(context) {
         WHERE tenant_id=? AND project_id=? AND sequence_no<? ORDER BY sequence_no DESC LIMIT 1`).bind(tenantId,projectId,current.sequence_no).first();
       return json({ok:true,projectId,changes:revisionChanges(previous,current)});
     }
+    // The unique immutable (tenant_id, project_id, sequence_no) index remains
+    // stable when a new revision arrives between two history requests.
+    function pageNumber(key, fallback, max = Number.MAX_SAFE_INTEGER) {
+      const values = url.searchParams.getAll(key);
+      if (!values.length) return fallback;
+      if (values.length !== 1 || !/^[1-9][0-9]{0,15}$/.test(values[0]) || Number(values[0]) > max) {
+        throw httpError('Ongeldige revisiepagina.',400,'INVALID_REVISION_PAGE');
+      }
+      return Number(values[0]);
+    }
+    const before = pageNumber('before', null);
+    const limit = pageNumber('limit', 250, 250);
+    const args = before === null ? [tenantId, projectId] : [tenantId, projectId, before];
     const result = await db.prepare(
       `SELECT revision_id, pdf_file_id, sequence_no, presentation_json, original_recipients_json, rev_no, revision_date, status, description, note, snapshot_json, created_at, created_by
          FROM app_revisions
         WHERE tenant_id = ? AND project_id = ?
+          ${before === null ? '' : 'AND sequence_no < ?'}
         ORDER BY sequence_no DESC
-        LIMIT 250`
-    ).bind(tenantId, projectId).all();
-    const revisions = (result.results || []).map(row => {
+        LIMIT ?`
+    ).bind(...args, limit + 1).all();
+    const rows = result.results || [];
+    const nextBefore = rows.length > limit ? rows[limit - 1].sequence_no : null;
+    const revisions = rows.slice(0, limit).map(row => {
       let snapshot = {};
       try { snapshot = cleanSnapshot(JSON.parse(row.snapshot_json || "{}")); } catch (_) { snapshot = cleanSnapshot({}); }
       return {
@@ -68,7 +84,7 @@ export async function onRequestGet(context) {
         _durableRevision:true
       };
     });
-    return json({ ok:true, projectId, revisions, marker:MARKER });
+    return json({ ok:true, projectId, revisions, nextBefore, marker:MARKER });
   } catch (error) {
     return errorResponse(error, 500, { marker:MARKER });
   }

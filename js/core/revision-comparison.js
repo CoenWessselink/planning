@@ -152,10 +152,18 @@
         return;
       }
 
-      const res=await window.CWSCompany.fetch('/api/revisions?'+new URLSearchParams({projectId}),{cache:'no-store'});
-      const data=await res.json();
+      async function history(before){
+        const params=new URLSearchParams({projectId,limit:'50'});
+        if(before)params.set('before',String(before));
+        const res=await window.CWSCompany.fetch('/api/revisions?'+params,{cache:'no-store'});
+        const data=await res.json();
+        if(identity!==context()||!res.ok||data.projectId!==projectId||!Array.isArray(data.revisions))throw Error(l[24]);
+        if(data.nextBefore!=null&&(!Number.isSafeInteger(data.nextBefore)||data.nextBefore<=0||(before&&data.nextBefore>=before)))throw Error(l[24]);
+        return data;
+      }
+      // Seek directly to the chosen revision, including older archive pages.
+      const data=await history(Number.isSafeInteger(current.sequence)?current.sequence+1:null);
       if(!modal.isConnected)return;
-      if(identity!==context()||!res.ok||data.projectId!==projectId||!Array.isArray(data.revisions))throw Error(l[24]);
       const all=data.revisions,chosen=all.findIndex(row=>row.id===current.id);
       if(chosen<0)throw Error(l[24]);
       const candidates=all.slice(chosen+1);
@@ -163,10 +171,34 @@
       if(candidates.length){
         const select=doc.createElement('select');
         select.setAttribute('aria-label',l[11]);
-        for(const revision of candidates){
+        function addOption(revision){
           const option=doc.createElement('option');option.value=revision.id;option.textContent=[revision.revNo,revision.revisionDate,revision.description].filter(Boolean).join(' · ');select.append(option);
         }
+        candidates.forEach(addOption);
         const label=doc.createElement('label');label.append(l[11]+' ',select);content.before(label);
+        let cursor=data.nextBefore;
+        if(cursor){
+          const more=doc.createElement('button'),notice=doc.createElement('span');
+          more.type='button';more.className='btn';notice.setAttribute('role','status');
+          more.textContent=({en:'Load older revisions',de:'Ältere Revisionen laden'})[window.CWSLocale?.get?.()]||'Oudere revisies laden';
+          more.onclick=async()=>{
+            if(more.disabled||!cursor)return;
+            if(identity!==context()){modal.close();return;}
+            more.disabled=true;notice.textContent=l[10];
+            try{
+              const page=await history(cursor);
+              if(!modal.isConnected)return;
+              page.revisions.forEach(addOption);
+              candidates.push(...page.revisions);
+              cursor=page.nextBefore;
+              notice.textContent='';
+              if(!cursor)more.remove();
+              select.focus();
+            }catch(_){notice.textContent=l[24];}
+            finally{more.disabled=false;}
+          };
+          content.before(more,notice);
+        }
         select.onchange=()=>{
           if(identity!==context()){modal.close();return;}
           render(content,candidates.find(row=>row.id===select.value),all[chosen]);
