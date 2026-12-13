@@ -520,7 +520,15 @@
       });
       updateStatusField();refreshSource();
       $('[data-remove-requirement]',row).onclick=()=>{resetFeedback();row.remove();preview();};}
-    function chooseSource(){
+    // A new booking belongs to the selected activity AND day. Re-read its
+    // generated defaults on date changes, keeping explicit planner input.
+    const edited=new Set();
+    function trackEdit({target}){
+      if(target.matches('[data-employee-id],[name="crew"]'))edited.add('employeeIds');
+      else if(target.matches('[data-resource-id],[name^="resourceQty:"]'))edited.add('resourceBookings');
+      else if(target.name)edited.add(target.name);
+    }
+    function chooseSource(dateChanged=false){
       const projectId=form.elements.projectId.value, taskId=form.elements.ganttTaskId.value;
       const task=taskId && sources.find(s=>s.projectId===projectId && s.ganttTaskId===taskId);
       // The form's new, unlinked draft is the return target when the planner
@@ -531,16 +539,24 @@
       if(day?.locked){d.close();return openAssignment({assignmentId:day.id});}
       original = day ? {...clone(day),dayPlanningVersion:1} : {...clone(unlinkedDraft),projectId,ganttTaskId:taskId};
       sourceRef=clone(original);
-      form.elements.title.value=task?.title||original.title||'';
-      form.elements.departmentId.value=task?.departmentId||original.departmentId||'';
-      form.elements.hours.value=day?.hours??(task && !task.sourceAssignmentIds?.length ? task.hours : original.hours)??'';
-      form.elements.requiredPeople.value=original.requiredPeople??unlinkedDraft.requiredPeople;
-      form.elements.startTime.value=day?.startTime||unlinkedDraft.startTime;
-      form.elements.endTime.value=displayEnd(day?.endTime||unlinkedDraft.endTime);
-      employeeSet.clear();(original.employeeIds||[]).forEach(id=>employeeSet.add(id));
-      bookingMap.clear();M().normalize(original).resourceBookings.forEach(b=>bookingMap.set(b.resourceId,b.quantity));
-      $('[data-requirements]',form).replaceChildren();
-      (original.requirements||[]).forEach(addRequirement);
+      if(!dateChanged)edited.clear();
+      function setDefault(name,value){if(!edited.has(name))form.elements[name].value=value;}
+      setDefault('title',task?.title||original.title||'');
+      setDefault('departmentId',task?.departmentId||original.departmentId||'');
+      setDefault('hours',day?.hours??(task && !task.sourceAssignmentIds?.length ? task.hours : original.hours)??'');
+      setDefault('requiredPeople',original.requiredPeople??unlinkedDraft.requiredPeople);
+      setDefault('startTime',day?.startTime||unlinkedDraft.startTime);
+      setDefault('endTime',displayEnd(day?.endTime||unlinkedDraft.endTime));
+      if(!edited.has('employeeIds')){
+        employeeSet.clear();(original.employeeIds||[]).forEach(id=>employeeSet.add(id));
+      }
+      if(!edited.has('resourceBookings')){
+        bookingMap.clear();M().normalize(original).resourceBookings.forEach(b=>bookingMap.set(b.resourceId,b.quantity));
+      }
+      if(!dateChanged){
+        $('[data-requirements]',form).replaceChildren();
+        (original.requirements||[]).forEach(addRequirement);
+      }
       renderPickers();preview();
       if (!task) unlinkedDraft=null;
     }
@@ -597,7 +613,12 @@
       if (team) team.employeeIds.forEach(id => employeeSet.add(id));
       form.elements.crew.value = ''; renderPickers(); preview();
     };
-    form.elements.projectId.onchange=()=>{original.ganttTaskId='';taskOptions();chooseSource();};form.elements.ganttTaskId.onchange=chooseSource;
+    form.elements.projectId.onchange=()=>{original.ganttTaskId='';taskOptions();chooseSource();};form.elements.ganttTaskId.onchange=()=>chooseSource();
+    if(!readonly&&!fixedSource){
+      form.addEventListener('input',trackEdit);
+      form.addEventListener('change',trackEdit);
+      form.elements.date.onchange=()=>{if(form.elements.ganttTaskId.value)chooseSource(true);};
+    }
     form.addEventListener('input',e=>{if(e.target.matches('[data-search]'))renderPickers();else preview();});form.addEventListener('change',()=>preview());
     $('[data-resource-filter]',form).onchange=renderPickers;
     $('[data-action="add-requirement"]',form).onclick=()=>{addRequirement();$('[data-requirement-index]:last-child input',form)?.focus();};
@@ -657,7 +678,10 @@
       let end=M().timeMinutes(form.elements.endTime.value);
       if(start!==null && end!==null) {
         if(end<start && (end===0 || form.elements.overnight?.checked)) end+=1440;
-        if(end>start) form.elements.hours.value=Math.round((end-start)/60*Number(form.elements.requiredPeople.value)*100)/100;
+        if(end>start){
+          form.elements.hours.value=Math.round((end-start)/60*Number(form.elements.requiredPeople.value)*100)/100;
+          edited.add('hours');
+        }
       }
       preview();
     };

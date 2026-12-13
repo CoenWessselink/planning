@@ -854,3 +854,67 @@ test('broncontrole koppelt alleen de gekozen projectreservering en bevestigt gee
   expect(row.requirements[1].weldRevision).toBe('a'.repeat(64));
   expect(row.resourceBookings).toEqual([]);
 });
+
+for (const order of ['date first','activity first','edited before date']) test('daily Gantt link when selecting '+order, async ({page,context,request,baseURL}) => {
+  const seed=dayPlanningB0(),projectId='P-26041',gantt=seed.ganttV2.byProject[projectId];
+  const date='2027-01-04',end='2027-01-08',taskId='T-MONTAGE';
+  gantt.rows.push({id:taskId,parentId:gantt.rows[0].id,indent:1,type:'task',name:'Montage',department:'PR',hoursMode:'manual',manualHours:10,hours:10});
+  gantt.sched[taskId]={start:date,end,explicitRange:true};
+  for(let i=4;i<=8;i++){
+    const day='2027-01-0'+i;
+    seed.gantt.sourcesByDay[day]={PR:[{projectId,taskId,taskName:'Montage',hours:2}]};
+    seed.gantt.hoursByDay[day]={PR:2};
+  }
+  const company=await fixture(request,baseURL,seed),frame=await openBoard(page,context,baseURL,company);
+  await frame.locator('.dp-toolbar [data-action="add-assignment"]').click();
+  const dialog=frame.getByTestId('dp-assignment-dialog'),field=name=>dialog.locator('[name="'+name+'"]');
+  await field('projectId').selectOption(projectId);
+  if(order==='date first')await field('date').fill(date);
+  await field('ganttTaskId').selectOption(taskId);
+  if(order==='activity first')await field('date').fill(date);
+  if(order!=='edited before date')await expect(field('hours')).toHaveValue('2');
+  await field('title').fill('Montage ochtend');
+  await field('startTime').fill('09:00');
+  await field('endTime').fill('10:00');
+  await field('hours').fill('1');
+  await dialog.locator('[data-employee-id="JAN"]').check();
+  await dialog.locator('[data-resource-id="LB1"]').check();
+  if(order==='edited before date'){
+    await field('date').fill('2027-01-05');
+    await field('date').fill(date);
+  }
+  await saveDialog(dialog);
+  const {state}=await serverState(request,baseURL,company);
+  expect(state.planningAssignments.filter(row=>row.ganttTaskId===taskId)).toMatchObject([{
+    title:'Montage ochtend',date,startTime:'09:00',endTime:'10:00',hours:1,employeeIds:['JAN'],resourceBookings:[{resourceId:'LB1'}],
+    sourceAssignmentId:'gantt_2027-01-04_PR_P-26041_T-MONTAGE',sourceHours:2,hoursSource:'gantt-override'
+  }]);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  const hours=await frame.locator('body').evaluate((el,taskId)=>{
+    const w=el.ownerDocument.defaultView;
+    return w.CWS_DayPlanningModel.list(w.parent.CWS.getState()).filter(row=>row.ganttTaskId===taskId).map(row=>row.hours);
+  },taskId);
+  expect(hours.sort()).toEqual([1,2,2,2,2]);
+  await page.goto('/index.html?app=capaciteit');
+  await frame.locator('#periodPreset').selectOption('custom');
+  await frame.locator('#periodStart').fill(date);
+  await frame.locator('#periodEnd').fill(end);
+  await frame.locator('#applyPeriodBtn').click();
+  await frame.locator('#deptSel').selectOption('PR');
+  await expect(frame.locator('#plannedPill')).toHaveText('9 u');
+  // The full project also includes eleven hours in December.
+  await expect(frame.locator('[data-row-id="project:P-26041"] [data-summary-planned]')).toHaveText('20');
+});
+
+test('moving an existing booking keeps its original daily Gantt link',async({page,context,request,baseURL})=>{
+  const seed=dayPlanningB0(), source=seed.planningAssignments.find(row=>row.id==='N03');
+  const company=await fixture(request,baseURL,seed),frame=await openBoard(page,context,baseURL,company);
+  const dialog=await editWork(frame,source.id);
+  await dialog.locator('[name="date"]').fill('2026-12-08');
+  await saveDialog(dialog);
+  const {state}=await serverState(request,baseURL,company);
+  expect(state.planningAssignments.filter(row=>row.ganttTaskId===source.ganttTaskId)).toMatchObject([{
+    id:source.id,date:'2026-12-08',sourceAssignmentId:source.sourceAssignmentId,sourceDate:DAYPLANNING_DATE,hours:1,employeeIds:['JAN']
+  }]);
+});
