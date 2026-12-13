@@ -4,7 +4,7 @@ Uitvoeringsdatum: 13 december 2026. Werkbranch: `upgrade-910-r02-completion-2026
 
 ## Bronkeuze
 
-De oudere 91001-, 91002- en 91003-werkbranches zijn opgenomen in de actuele main. De uitvoering begon op `bd27b27a98384b5d8edc6c47f1b36afb390bb4a4`. De aansluitende SEO-wijzigingen zijn overgenomen via een fast-forward naar `90618114b7dd452a0212cd206c35dc501edefc78`. De oorspronkelijke losse werkbranches zijn niet opnieuw over de geïntegreerde versie gelegd.
+De oudere 91001-, 91002- en 91003-werkbranches zijn opgenomen in de actuele main. De uitvoering begon op `bd27b27a98384b5d8edc6c47f1b36afb390bb4a4`. De aansluitende SEO-wijzigingen zijn overgenomen via een fast-forward naar `90618114b7dd452a0212cd206c35dc501edefc78`. Vervolgens zijn ook de website-optimalisatie `20b06b4` en het ledenbeheer met revisievoorkeuren/migratie 0038 uit `62d6d9eb863bdfb902c0f7b856c762cb62ea1b15` geïntegreerd. Beide wijzigingen blijven behouden; de twee conflicten betroffen uitsluitend scriptreferenties. De oorspronkelijke losse werkbranches zijn niet opnieuw over de geïntegreerde versie gelegd.
 
 Material heeft een eigen werkbranch vanaf de actuele Material-main. De WeldInspectPro API en frontend hebben afzonderlijke bronnen en verificatie; een geslaagde Planning-test bewijst hun productieconfiguratie niet.
 

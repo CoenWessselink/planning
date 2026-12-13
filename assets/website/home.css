@@ -132,3 +132,21 @@ body:has(.screen-dialog[open]) { overflow: hidden; }
 @media print {
   .home-page .hero-board, .home-page .hero-strip, .home-page .hero .actions { display: none; }
 }
+
+/* Keep small labels legible against pale panels and dark preview backgrounds. */
+.home-page .section:not(.dark) { --muted: #4a6078; }
+.home-page :is(.surface,.home-video-section) :is(.eyebrow,.text-link) { color: #155bbb; }
+.home-page :is(.surface,.home-video-section) :is(.lead,.small),
+.home-page .surface .section-head p,
+.home-page .showcase-explain span,
+.home-page .browser-bar .address,
+.home-page .gantt-preview .preview-heading span,
+.home-page .gantt-preview :is(.gantt-column-head,.gantt-number,.gantt-timehead,.gantt-foot-label,.gantt-legend,.schedule-bottom),
+.home-page .gantt-line.empty .gantt-task,
+.home-page .capacity-hours { color: #435b73; }
+.home-page .gantt-track .gantt-task-bar.blue { color: white; }
+.home-page .capacity-week-two b { color: #096f64; }
+.home-page .footer-provider-links a { display:inline-flex; align-items:center; min-height:32px; }
+@media (pointer:coarse) {
+  .home-page .footer-provider-links a { min-height:44px; }
+}

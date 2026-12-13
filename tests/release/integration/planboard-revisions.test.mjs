@@ -278,9 +278,13 @@ test('restricted board links and PDFs are archived from the server selection and
   await ok(await board({action:'save',version:1,requestId:'save',boardId,name,document:{view:'list',columns,rows}}));
   const options={scope:'period',dateColumn:'date',period:{start:'2026-12-14',end:'2026-12-18'},columns:[0,1,2,3],rows:[0,1,2,3,5,6,7,8],lang:'nl',note:'Voor ontvangst'};
   const data={...original,version:2,presentation:options};
-  const [a,b]=await Promise.all([write(data),write(data)]);
-  const result=await ok(a,201);
-  assert.equal((await ok(b)).replayed,true);
+  // Either concurrent request may finish the PDF and commit first.
+  const [created,retry]=(await Promise.all([write(data),write(data)])).sort((a,b)=>b.status-a.status);
+  const result=await ok(created,201), replay=await ok(retry,200);
+  assert.equal(result.replayed,false);
+  assert.equal(replay.replayed,true);
+  assert.deepEqual(replay.revision,result.revision);
+  assert.deepEqual(replay.deliveries.map(d=>d.id).sort(),result.deliveries.map(d=>d.id).sort());
   assert.equal(result.revision.hasPdf,true);
   const id=result.deliveries[0].id;
   const response=await ok(await read('id='+id,guest,null));

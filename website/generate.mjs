@@ -70,6 +70,8 @@ for (const page of pages) {
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
   const capture = '/assets/website/planning-gantt-' + language;
   const screenshot = capture + '.png';
+  content = content.replaceAll('__CWS_GANTT_SMALL__', capture + '-840.webp')
+    .replaceAll('__CWS_POSTER_SMALL__', '/assets/website/product-demo-poster-' + language + '-800.webp');
   content = content.replaceAll('__CWS_GANTT_SCREEN__', screenshot).replaceAll('__CWS_GANTT_WEBP__', capture + '.webp');
   content = content.replaceAll(videoPosterPath('nl'), videoPosterPath(language));
   content = content.replace('<html lang="nl">', '<html lang="' + language + '" data-cws-static-locale="' + language + '">');
@@ -159,7 +161,13 @@ for (const page of pages) {
   if ((content.match(/<!--CWS_META-->/g) || []).length !== 1 || (content.match(/<!--CWS_CONFIG-->/g) || []).length !== 1) throw new Error("Metadata/config anchor missing or duplicated: " + page.file);
   content = content.replace("<!--CWS_META-->", meta.join("\n"));
   content = content.replace("<!--CWS_CONFIG-->", '<script type="application/json" id="cws-public-config">' + safeJSON({...config,pagePath:page.path,pageLanguage:language}) + "</script>");
-  content = content.replace(/<script src="\/assets\/website\/site\.js[^>]*>/, '<script src="/js/core/locale.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-catalog.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-dynamic.js?v=20261203-branches-languages" defer></script><script src="/assets/website/locale-ui.js?v=20261203-branches-languages" defer></script>$&');
+  // The Dutch home uses authored strings directly. Switching language navigates
+  // to a localized document, which loads its own translation dictionaries.
+  const localeScripts = ['js/core/locale',
+    ...(page.path === '/' && language === 'nl' ? [] : ['assets/website/locale-catalog', 'assets/website/locale-dynamic']),
+    'assets/website/locale-ui'];
+  const siteTag = '<script src="/assets/website/site.js';
+  content = content.replace(siteTag, localeScripts.map(file => '<script src="/' + file + '.js?v=20261212-cws-r03" defer></script>').join('') + siteTag);
   if (["/voorwaarden/", "/privacy/", "/verwerkersovereenkomst/", "/gegevens-en-overstappen/"].includes(page.path)) {
     const notice = 'Deze vertaling is ter informatie. De oorspronkelijke Nederlandse tekst en de vermelde documentversie blijven leidend. De downloads bevatten het Nederlandse origineel.';
     if (language !== 'nl') content = content.replace(/(<main\b[^>]*>)/, '$1<div class="container legal-language-notice" role="note" data-cws-i18n="' + html(notice) + '">' + html(notice) + '</div>');

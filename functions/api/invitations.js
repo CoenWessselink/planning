@@ -67,7 +67,7 @@ async function acceptProject(context,{db,identity,invitation,company,hash,now}) 
     db.prepare(`INSERT INTO cws_project_members(company_id,project_id,email,display_name,role,scope_kind,department_ids_json,expires_at,external_company,active,created_by,updated_by)
       VALUES(?,?,?,?,?,?,?,?,?,1,?,?)
       ON CONFLICT(company_id,project_id,email) DO UPDATE SET display_name=excluded.display_name,role=excluded.role,scope_kind=excluded.scope_kind,
-        department_ids_json=excluded.department_ids_json,expires_at=excluded.expires_at,external_company=excluded.external_company,active=1,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP`)
+        department_ids_json=excluded.department_ids_json,expires_at=excluded.expires_at,external_company=excluded.external_company,revision_updates=0,revision_forward=0,active=1,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP`)
       .bind(company.id,id,identity.email,grant.displayName,grant.role,grant.scopeKind,JSON.stringify(grant.departmentIds),grant.expiresAt,grant.externalCompany,invitation.created_by,invitation.created_by),
     db.prepare("UPDATE cws_invitations SET status='accepted',accepted_at=? WHERE id=?").bind(now,invitation.id),
     db.prepare('DELETE FROM cws_project_authority_checks WHERE id=?').bind(assertionId)
