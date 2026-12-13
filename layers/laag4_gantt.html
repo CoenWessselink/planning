@@ -1472,6 +1472,7 @@
 <link rel="stylesheet" href="../css/gantt-r02.css?v=20261204-gantt-overview">
   <script src="../js/core/gantt-r02-engine.js?v=20261203-language-complete2"></script>
   <script src="../js/core/gantt-hierarchy.js?v=20261203-language-complete2"></script>
+<script src="../js/core/screen-preferences.js"></script>
 <script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
 <script src="../js/core/planning-settings-dialog.js?v=20261203-language-complete2"></script>
   <style id="cws-hierarchy-controls">
@@ -4629,7 +4630,29 @@ var CWS = window.CWS;</script>
         UI.mobileView=context.mobileView==="timeline"?"timeline":"list";UI._restoreMobileScroll=Number(context.mobileScroll)||0;
       }catch(_e){}
     }
+    let remoteLayout;
+    function ganttAppearance(){
+      const {zoom,view,showDeps,showCritical,showBaseline,panelWidth}=UI;
+      return {zoom,view,showDeps,showCritical,showBaseline,panelWidth,columns:[...loadVisibleCols()],order:loadColumnOrder(),labels:loadLabelConfig()};
+    }
+    function syncAppearance(){
+      remoteLayout=window.CWSScreenPreferences?.layout({screen:'gantt-appearance',read:ganttAppearance,
+        notify:msg=>toast(CWSL.t(msg),'warn'),apply(p){
+          const known=new Set(ALL_COLUMNS.map(col=>col.id));
+          const clean=arr=>[...new Set(arr.filter(id=>known.has(id)))];
+          if(Array.isArray(p.columns)&&clean(p.columns).length)saveVisibleCols(new Set(clean(p.columns)));
+          if(Array.isArray(p.order))saveColumnOrder(clean(p.order));
+          if(p.labels)saveLabelConfig(p.labels);
+          if(['day','week','month'].includes(p.zoom))UI.zoom=p.zoom;
+          if(['table','both','diagram'].includes(p.view))UI.view=p.view;
+          if(Number.isFinite(p.panelWidth))UI.panelWidth=Math.max(200,Math.min(p.panelWidth,4096));
+          for(const k of ['showDeps','showCritical','showBaseline'])if(typeof p[k]==='boolean')UI[k]=p[k];
+          scheduleRender('personal-layout');
+        }
+      });
+    }
     function saveR02Preferences(){
+      remoteLayout?.changed();
       try{sessionStorage.setItem(ganttContextKey,JSON.stringify({projectId:UI.projectId,dept:UI.dept,resource:UI.resource,mobileView:UI.mobileView,mobileScroll:$("#mobileGanttList")?.scrollTop||0,anchorDate:UI.anchorDate,revisionId:UI.revisionId,appliedGlobalDepartmentAt:UI.appliedGlobalDepartmentAt,selected:UI.selected,selectedRows:[...UI.selectedRows],scroll:{x:$("#boardWrap")?.scrollLeft||0,y:$("#boardWrap")?.scrollTop||0,tableX:$(".table-pane")?.scrollLeft||0}}));}catch(_e){}
       try {localStorage.setItem(ganttLayoutKey,JSON.stringify({zoom:UI.zoom,view:UI.view,showDeps:UI.showDeps,showCritical:UI.showCritical,showBaseline:UI.showBaseline,panelWidth:UI.panelWidth,collapsed:[...UI.collapsed]}));}catch(_e){}
     }
@@ -4743,6 +4766,7 @@ var CWS = window.CWS;</script>
       }
     });
     scheduleRender("initial");
+    syncAppearance();
   })();
   </script>
 </body>

@@ -103,5 +103,42 @@
       return loading;
     }, schedule, saveNow, close() { stopped=true; }};
   }
-  globalThis.CWSScreenPreferences = {connect};
+  // Persist appearance only. Selection, open documents and editable business data stay in their own tab.
+  function layout({screen,read,apply,notify}) {
+    const company=window.parent?.CWSCompany, identity=company?.get?.();
+    if(!identity?.companyId||!identity.email||identity.supportSession||
+       window.CWS?.recovery?.isLocalTestMode?.()||window.CWS?.getState?.()?.meta?.fictitious)return;
+    const valid=()=>company.get()?.companyId===identity.companyId&&company.get()?.email===identity.email&&!company.get()?.supportSession;
+    let last=JSON.stringify(read()),updating=false;
+    const prefs=connect({
+      storageKey:'cws.layout.pending.'+JSON.stringify([screen,identity.companyId,identity.email]),
+      active:valid,read,
+      async request(body){
+        const res=await company.fetch('/api/preferences?screen='+encodeURIComponent(screen),{
+          method:body?'PUT':'GET',keepalive:!!body,cache:'no-store',credentials:'same-origin',
+          headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})
+        });
+        if(!res.ok)throw Object.assign(new Error(),{status:res.status});
+        return res.json();
+      },
+      apply(value){
+        if(!value||typeof value!=='object'||Array.isArray(value)||!valid())return;
+        updating=true;
+        try{apply(value);last=JSON.stringify(read());}finally{updating=false;}
+      },
+      failed:()=>notify('De persoonlijke weergave kon niet worden gesynchroniseerd.'),
+      conflict:()=>{
+        notify('Een ander scherm heeft je weergave gewijzigd.');
+        const button=document.createElement('button');
+        button.type='button';button.className='btn';
+        button.style.cssText='position:fixed;right:14px;bottom:14px;z-index:10001';
+        button.textContent=({en:'Load saved layout',de:'Gespeicherte Ansicht laden'})[window.CWSLocale?.get?.()]||'Opgeslagen weergave laden';
+        button.onclick=async()=>{if(!valid())return;await prefs.load(true);button.remove();};
+        document.body.append(button);
+      }
+    });
+    void prefs.load();
+    return {changed(){if(updating||!valid())return;const next=JSON.stringify(read());if(next===last)return;last=next;prefs.schedule();}};
+  }
+  globalThis.CWSScreenPreferences = {connect,layout};
 })();

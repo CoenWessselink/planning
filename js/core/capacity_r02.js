@@ -17,7 +17,25 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   function toast(message){$("#toast").textContent=message;$("#toast").classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("#toast").classList.remove("show"),3000);}
   const capacityKey=window.CWSLayoutKey?.("cws.capacity.r02",sessionStorage)||"cws.capacity.r02";
   const appearanceKey=window.CWSLayoutKey?.("cws.capacity.layout")||"cws.capacity.layout";
+  let remoteLayout;
+  function capacityLayout(){
+    const {mode,dayWeeks,weeks,months,showHeatmap,showProjects,showSummaries,compact,columnWidth,mobileView}=pref;
+    return {mode,dayWeeks,weeks,months,showHeatmap,showProjects,showSummaries,compact,columnWidth,mobileView};
+  }
+  function syncLayout(){
+    remoteLayout=window.CWSScreenPreferences?.layout({screen:'capacity-appearance',read:capacityLayout,
+      notify:msg=>toast(CWSL.t(msg)),apply(p){
+        for(const [key,allowed] of Object.entries({mode:Object.keys(PERIOD_CHOICES),dayWeeks:PERIOD_CHOICES.day,weeks:PERIOD_CHOICES.week,
+          months:PERIOD_CHOICES.month,columnWidth:[64,88,112,144,176],mobileView:['matrix','cards']})){
+          if(allowed.includes(p[key])&&!(key==='mode'&&pref.range==='custom'))pref[key]=p[key];
+        }
+        for(const key of ['showHeatmap','showProjects','showSummaries','compact'])if(typeof p[key]==='boolean')pref[key]=p[key];
+        storePrefs();render();
+      }
+    });
+  }
   function storePrefs(){
+    remoteLayout?.changed();
     try{sessionStorage.setItem(capacityKey,JSON.stringify(pref));}catch(_){}
     try{
       const {mode,dayWeeks,weeks,months,showHeatmap,showProjects,showSummaries,compact,columnWidth,mobileView}=pref;
@@ -789,6 +807,6 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   }
   window.CWS_ModuleBeforeLeave=()=>{const accepted=commitInlineEditor();if(!accepted)$("[data-cap-inline-hours]",inlineEdit?.editor)?.focus({preventScroll:true});return accepted;};
   window.CWS_CapacityR02={render,getPreferences:()=>structuredClone(pref),getModel:()=>model,getRows:()=>structuredClone(rows),getOutputRows:(options={})=>outputRows(rows,!!options.includePeriodSummary),currentPrintHtml};
-  function start(){try{if(window.parent!==window&&window.parent.document.querySelector(".r02-modulebar"))$(".capacity-titlebar").hidden=true;}catch(_){}loadPrefs();bind();render();}
+  function start(){try{if(window.parent!==window&&window.parent.document.querySelector(".r02-modulebar"))$(".capacity-titlebar").hidden=true;}catch(_){}loadPrefs();bind();render();syncLayout();}
   if(CWS?.isStateReady?.()||window.parent!==window)start();else Promise.resolve(CWS.init?.()).then(start).catch(e=>{console.error(e);$("#notice").hidden=false;$("#notice").textContent=CWSL.t("Capaciteit is nog niet beschikbaar.");});
 })();
