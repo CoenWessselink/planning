@@ -1076,3 +1076,45 @@ test('open slots use all reservations and phases restrict the activity choices',
   await expect(d.locator('[name=ganttTaskId] option')).toHaveText(['Los werkpakket','Maatcontrole']);
   await expect(d.locator('.dp-picker-row:has([data-employee-id=JAN])')).toContainText('14:00–15:30');
 });
+
+test('Ctrl-drag adds a separate crew copy, blocks overlap and undo restores the source',async({page,context,request,baseURL})=>{
+  await page.setViewportSize({width:1680,height:1100});
+  const seed=dayPlanningB0(), a=seed.planningAssignments.find(a=>a.id==='N03');
+  a.employeeIds.push('PIET');a.requiredPeople=2;a.hours=2;a.actualHours=1;a.resourceBookings=[{resourceId:'BUS',quantity:1}];
+  const company=await fixture(request,baseURL,seed), f=await openBoard(page,context,baseURL,company);
+  const records=async()=>(await serverState(request,baseURL,company)).state.planningAssignments.filter(a=>a.ganttTaskId==='T-N03');
+  const hour=await f.locator('.dp-axis-cell[data-slot-start]').first().boundingBox();
+  const copy=async hours=>{
+    await page.keyboard.down('Control');
+    try{await pointerDrag(page,f.locator('.dp-block[data-assignment-id="N03"]').last(),null,hour.width*hours);}
+    finally{await page.keyboard.up('Control');}
+  };
+  await copy(0.5);
+  await expect(f.locator('.dp-notice.is-error')).toBeVisible();
+  expect(await records()).toHaveLength(1);
+  await copy(1);
+  await expect.poll(async()=>(await records()).length).toBe(2);
+  const saved=await records(),original=saved.find(r=>r.id==='N03'),duplicate=saved.find(r=>r.id!=='N03');
+  expect(original).toMatchObject({startTime:'13:00',actualHours:1,sourceAssignmentId:a.sourceAssignmentId});
+  expect(duplicate).toMatchObject({startTime:'14:00',endTime:'15:00',actualHours:null,releaseStatus:'concept',employeeIds:['JAN','PIET'],resourceBookings:[{resourceId:'BUS',quantity:1}]});
+  expect(duplicate.sourceAssignmentId).toBeFalsy();
+  await f.locator('[data-action="undo"]').click();
+  await expect.poll(async()=>(await records()).length).toBe(1);
+  expect((await records())[0].id).toBe('N03');
+});
+
+test('returning linked work to backlog preserves the source exactly once and frees the crew',async({page,context,request,baseURL})=>{
+  const company=await fixture(request,baseURL), f=await openBoard(page,context,baseURL,company);
+  const block=f.locator('.dp-block[data-assignment-id="N01"]').last();
+  await block.click({button:'right'});
+  await f.locator('[data-context-action="return-work"]').click();
+  await f.getByRole('button',{name:'Terugzetten',exact:true}).click();
+  await expect(f.locator('.dp-palette [data-payload*="N01"]')).toBeVisible();
+  await expectTotals(f,{planned:8,unassigned:7});
+  await page.reload();
+  await expectTotals(f,{planned:8,unassigned:7});
+  const {state}=await serverState(request,baseURL,company);
+  const rows=state.planningAssignments.filter(a=>a.ganttTaskId==='T-N01');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({id:'N01',sourceTaskId:'T-N01',hours:4,startTime:'',endTime:'',employeeIds:[],resourceBookings:[]});
+});

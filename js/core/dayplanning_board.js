@@ -710,7 +710,7 @@
     selected = new Set(ids); updateSelectionDOM();
     contextNode = document.createElement("div"); contextNode.className = "dp-context-menu"; contextNode.setAttribute("role", "menu");
     const canSplit = items.length === 1 && editable && !items[0].locked && items[0].hours > 0 && items[0].releaseStatus !== "released" && items[0].status !== "gereed";
-    const actions = [["details", "Details / benodigdheden"], ...(ids.length === 1 ? [["edit", "Bewerken"]] : []), ...(canSplit ? [["split", "Splitsen"]] : []), ["move", "Selectie verplaatsen"], ["people", "Mensen toevoegen"], ["resources", "Middelen toevoegen"], ["share", "Delen / uitnodigen"], ["release", "Vrijgeven"], ["remove", "Uit dagplanning halen"]];
+    const actions = [["details", "Details / benodigdheden"], ...(ids.length === 1 ? [["edit", "Bewerken"]] : []), ...(canSplit ? [["split", "Splitsen"]] : []), ["move", "Selectie verplaatsen"], ["people", "Mensen toevoegen"], ["resources", "Middelen toevoegen"], ["share", "Delen / uitnodigen"], ["release", "Vrijgeven"], ["return-work", "Terug naar werkvoorraad"], ["remove", "Uit dagplanning halen"]];
     contextNode.innerHTML = `<strong>${esc(bookingCount(ids.length))}</strong>` + actions.filter(([key]) => key==="share"?editable&&dialogs()?.canShare?.(items):editable||key==="details").map(([key, label]) => `<button type="button" role="menuitem" data-context-action="${key}">${esc(t(label))}</button>`).join("");
     document.body.append(contextNode);
     contextNode.style.left = `${Math.max(4, Math.min(x, W.innerWidth - contextNode.offsetWidth - 8))}px`;
@@ -734,6 +734,7 @@
       if (action === "people" || action === "resources") return setState({ panel: action });
       if (action === "share") return invoke("openShare", ids);
       if (action === "release") return commit(items.map(item => ({ ...item, releaseStatus: "released" })), "dayplanning_release", t("Werkpakketten vrijgegeven"));
+      if (action === "return-work") return returnToBacklog(ids);
       if (action === "remove") return removeAssignments(ids);
     };
     contextNode.querySelector("button:not(:disabled)")?.focus();
@@ -762,9 +763,28 @@
       return true;
     } catch (error) { pendingCommit = false; render(); notify(error.message || t("Opslaan is niet gelukt."), true); return false; }
   }
+  function returnToBacklog(ids){
+    const rows=getItems(ids);
+    if(!rows.length||rows.length!==ids.length||rows.some(item=>!canEdit(item)||item.locked||item.actualHours>0||item.releaseStatus==="released"||["bezig","gereed"].includes(item.status))){
+      return notify(t("Ontgrendel het werk eerst. Begonnen, vrijgegeven en geboekt werk blijft behouden."),true);
+    }
+    const snapshot=JSON.stringify(rows), content=document.createElement("p");
+    content.textContent=bookingCount(rows.length)+" · "+t("Verwijder tijden, mensen en middelen. Datum, benodigde uren, voorwaarden en de koppeling met het hoofdplan blijven behouden.");
+    W.UI.openModal({title:t("Terug naar werkvoorraad"),contentEl:content,actions:[
+      {label:t("Annuleren"),onClick:({close})=>close()},
+      {label:t("Terugzetten"),className:"btn primary",onClick:async({close})=>{
+        if(snapshot!==JSON.stringify(getItems(ids))){close();notify(t("Het werkpakket is intussen gewijzigd. Probeer opnieuw."),true);return;}
+        const changes=rows.map(item=>({...item,startTime:"",endTime:"",employeeIds:[],resourceBookings:[],equipmentIds:[],vehicleIds:[],toolIds:[],workspaceIds:[],status:"gepland",releaseStatus:"concept"}));
+        if(await commit(changes,"dayplanning_backlog",t("Terug naar werkvoorraad"))){
+          close();paletteQueries.backlog="";
+          setState({panel:"backlog",backlogDepartmentId:view.departmentId,resourceId:"",resourceType:"",status:"all",query:""});
+        }
+      }}
+    ]});
+  }
   function removeAssignments(ids) {
     const items = getItems(ids), fromSources = items.some(a => a.sourceAssignmentId || ["gantt", "ganttV2"].includes(a.source));
-    if (fromSources) { notify(t("Gekoppeld projectwerk blijft behouden. Wis de inzet of wijzig het werkpakket via Bewerken."), true); return invoke("openAssignment", { assignmentId: items[0]?.id }); }
+    if (fromSources) return returnToBacklog(ids);
     const content = document.createElement("p"); content.textContent = t("Deze dagboekingen en hun inzet worden verwijderd. De projectactiviteiten blijven behouden.");
     W.UI.openModal({title:t("Uit dagplanning halen"),contentEl:content,actions:[{ label: t("Annuleren"), onClick: ({ close }) => close() }, { label: t("Verwijderen"), className: "btn danger", onClick: async ({ close }) => { if (await commit([], "dayplanning_removed", t("Dagboekingen verwijderd"), ids)) close(); } }]});
   }
@@ -1186,6 +1206,13 @@
         (edge || block).focus({ preventScroll: true });
       }
       dragging = { kind: "block", pointerId: event.pointerId, node: block, startX: event.clientX, startY: event.clientY, sourceTrack: track, origin: pointOnTrack(track, event.clientX), items: clone(items), ids, resize: edge?.dataset.resize || "", resourceId: block.dataset.sourceResource, resourceKind: block.dataset.sourceKind, moved: false };
+      dragging.copy = !edge && (event.ctrlKey || event.metaKey);
+      if(dragging.copy){
+        const visible=new Set(lastItems.map(row=>String(row.id)));
+        dragging.items=dragging.items.filter(item=>visible.has(String(item.id)));
+        dragging.ids=dragging.items.map(item=>String(item.id));
+        dragging.copyIds=dragging.items.map(()=>uid());
+      }
       dragging.barIds = new Set(getIds(block));
       dragging.captureNode = blockControl || edge || block;
       dragging.touchMenu = event.pointerType === "touch" && blockControl?.dataset.action === "block-menu" ? blockControl : null;
@@ -1375,10 +1402,11 @@
     }
     previewBar(drag, targetTrack, next);
     // Validate each snapped destination once for feedback, then again before saving.
-    const check = M().validate(appState(), next, { replacingIds: drag.ids, removeIds: drag.removeIds });
+    const candidate=drag.copy?next.map((item,index)=>dialogs().copyWork(item,item.date,drag.copyIds[index])):next;
+    const check = M().validate(appState(), candidate, { replacingIds: drag.copy?[]:drag.ids, removeIds: drag.removeIds });
     if (drag.outline) drag.outline.classList.toggle("is-invalid", !check.ok);
     const sample = next[0], destination = view.scale === "detail" ? `${sample.startTime}–${sample.endTime}` : `${formatDate(sample.date, { month: "short" })}${next.length > 1 ? ` · ${next.length} ${t("bestaande dagboekingen")}` : ""}`;
-    const scope = drag.targetResourceId && drag.targetResourceId !== drag.resourceId ? `${resourceName(drag.resourceId)} → ${resourceName(drag.targetResourceId)}` : t("Complete inzet schuift mee");
+    const scope = drag.copy?t("Kopie als nieuw werkpakket"):drag.targetResourceId && drag.targetResourceId !== drag.resourceId ? `${resourceName(drag.resourceId)} → ${resourceName(drag.targetResourceId)}` : t("Complete inzet schuift mee");
     preview(`${destination} · ${scope}${check.errors.length ? ` · ${check.errors[0].message}` : check.warnings.length ? ` · ${check.warnings[0].message}` : ""}`, check.ok, !!check.warnings.length);
   }
   function cleanupDrag(drag) {
@@ -1420,6 +1448,10 @@
     const proposed = proposalForDrag(drag, event, track);
     if (drag.invalidRange) { render(); return notify(t("De einddatum moet op of na de begindatum liggen."), true); }
     if (!drag.delta && (!drag.targetResourceId || drag.targetResourceId === drag.resourceId)) return render();
+    if(drag.copy) {
+      const copies=proposed.map((item,index)=>dialogs().copyWork(item,item.date,drag.copyIds[index]));
+      return commit(copies,"dayplanning_copied",t("Kopie als nieuw werkpakket"));
+    }
     return commit(proposed, drag.resize ? "dayplanning_resized" : "dayplanning_moved", t(drag.resize ? "Planningduur gewijzigd; benodigde uren behouden" : "Werk en gekoppelde inzet verplaatst"), drag.removeIds);
   }
   function cancelDrag(event) {

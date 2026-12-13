@@ -3,6 +3,11 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Ontgrendel het werk eerst. Begonnen, vrijgegeven en geboekt werk blijft behouden.":{"en":"Unlock the work first. Work in progress, released work and logged hours are protected.","de":"Arbeit zuerst entsperren. Begonnene und freigegebene Arbeiten sowie gebuchte Stunden bleiben geschützt."},
+    "Verwijder tijden, mensen en middelen. Datum, benodigde uren, voorwaarden en de koppeling met het hoofdplan blijven behouden.":{"en":"Remove times, people and resources. Keep the date, required hours, conditions and master schedule link.","de":"Zeiten, Personen und Ressourcen entfernen. Datum, benötigte Stunden, Bedingungen und Verknüpfung zum Hauptplan bleiben erhalten."},
+    "Terug naar werkvoorraad":{"en":"Return to backlog","de":"Zurück zum Arbeitsvorrat"},
+    "Terugzetten":{"en":"Restore","de":"Zurücksetzen"},
+    "Kopie als nieuw werkpakket":{"en":"Copy as new work package","de":"Als neues Arbeitspaket kopieren"},
     "Vrij":{"en":"Free","de":"Frei"},
     "Alle fasen":{"en":"All phases","de":"Alle Phasen"},
     "Alleen beschikbaar in onderlijsten":{"en":"Only available people and resources in lower lists","de":"In unteren Listen nur verfügbare Personen und Ressourcen"},

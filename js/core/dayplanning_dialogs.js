@@ -1013,6 +1013,16 @@
     d.action('Sluiten', () => d.close());
     return d;
   }
+  function copyWork(item,date,id=uid('repeat')){
+    // A copy is new work. It may refer to a Gantt task but must never
+    // replace the original daily allocation or inherit release evidence.
+    const copy={id,date,source:'manual',hoursSource:'manual-assignment',dayPlanningVersion:1,
+      status:'gepland',releaseStatus:'concept',actualHours:null,remainingHours:item.hours,locked:false};
+    for(const field of ['title','departmentId','projectId','ganttTaskId','startTime','endTime','hours','requiredPeople','employeeIds','resourceBookings','location','requiredSkills','staffPlan','notes','shiftError'])
+      if(item[field]!=null)copy[field]=clone(item[field]);
+    copy.requirements=(item.requirements||[]).map(r=>({id:uid('requirement'),type:r.type,label:r.label,status:'pending',critical:r.critical!==false,quantity:r.quantity??null,unit:r.unit||''}));
+    return copy;
+  }
   function openSeries(ids=[],order=false,initialCount=2){
     const lookup=()=>new Map(M().list(state()).map(a=>[String(a.id),a]));
     const all=lookup();
@@ -1069,11 +1079,7 @@
               const last=new Date(Date.UTC(y,m+index,0));
               last.setUTCDate(Math.min(day,last.getUTCDate()));date=last.toISOString().slice(0,10);
             }
-            const copy={id:uid('repeat'),date,source:'manual',hoursSource:'manual-assignment',dayPlanningVersion:1,
-              status:'gepland',releaseStatus:'concept',actualHours:null,remainingHours:item.hours,locked:false};
-            for(const field of ['title','departmentId','projectId','ganttTaskId','startTime','endTime','hours','requiredPeople','employeeIds','resourceBookings','location','requiredSkills','staffPlan'])
-              if(item[field]!=null)copy[field]=clone(item[field]);
-            copy.requirements=(item.requirements||[]).map(r=>({id:uid('requirement'),type:r.type,label:r.label,status:'pending',critical:r.critical!==false,quantity:r.quantity??null,unit:r.unit||''}));
+            const copy=copyWork(item,date);
             if(seen.has(key(copy)))throw new Error(t('Deze activiteit staat al op de gekozen datum.'));
             seen.add(key(copy));rows.push(copy);
           }
@@ -1342,5 +1348,5 @@
     async function create(sendEmail){if(!form.reportValidity())return;await persist('before-planning-share');const results=[];for(const a of items){if(!state().planningAssignments?.some(x=>x.id===a.id))throw new Error(t('Sla het werkpakket eerst op voordat je het deelt.'));const data=await request('/api/planning-share',{action:'create',assignmentId:a.id,email:form.elements.email.value.trim(),displayName:form.elements.displayName.value.trim(),expiresAt:new Date(form.elements.expiresAt.value+'T23:59:59').toISOString(),requireConfirmation:form.elements.requireConfirmation.value==='true',sendEmail});results.push({title:a.title,...data});$('[data-share-output]',form).innerHTML=results.map(r=>`<div class="dp-share-result"><strong>${esc(r.title)}</strong><p>${esc(t(r.emailSent?'Uitnodiging verstuurd.':r.deliveryStatus==='sending'?'Deel-link aangemaakt. De uitkomst van de e-mailverzending is nog onzeker. Er wordt niet automatisch opnieuw verstuurd.':sendEmail?'Deel-link aangemaakt. De e-mailverzending is niet bevestigd; gebruik de link hieronder.':'Deel-link aangemaakt.'))}</p><input readonly value="${esc(r.shareUrl||r.url||'')}" aria-label="${esc(t('Deel-link'))}"><button type="button" class="dp-button" data-copy-share="${esc(r.shareUrl||r.url||'')}">${esc(t('Link kopiëren'))}</button></div>`).join('');}$$('[data-copy-share]',form).forEach(n=>n.onclick=async()=>{try{await navigator.clipboard.writeText(n.dataset.copyShare);n.textContent=t('Gekopieerd');}catch(_){n.previousElementSibling.select();}});await refresh();}
     d.action('Sluiten',()=>d.close());d.action('Deel-link maken',()=>create(false),{testid:'dp-create-share'});d.action('Uitnodiging versturen',()=>create(true),{primary:true,testid:'dp-send-share'});refresh();return d;
   }
-  window.CWS_DayPlanningDialogs={canRequestStaff,openStaffRequests,canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,openSeries,openBatch,openSplit,openRemaining,canShare,openShare,print,saveItems};
+  window.CWS_DayPlanningDialogs={canRequestStaff,openStaffRequests,canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,copyWork,openSeries,openBatch,openSplit,openRemaining,canShare,openShare,print,saveItems};
 })();
