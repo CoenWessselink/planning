@@ -70,9 +70,30 @@ async function expectOverview(frame,plan,zoom,anchor){
 }
 const businessState=page=>page.evaluate(()=>JSON.stringify({projects:CWS.getState().projects,gantt:CWS.getState().ganttV2}));
 function observe(page){
-  const errors=[],writes=[];page.on('pageerror',error=>errors.push(error.message));
-  page.on('request',request=>{if(!['GET','HEAD','OPTIONS'].includes(request.method())&&new URL(request.url()).pathname.startsWith('/api/'))writes.push(request.method()+' '+new URL(request.url()).pathname);});
-  return{errors,writes};
+  const errors=[],writes=[],preferences=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('request',request=>{
+    const url=new URL(request.url()), method=request.method();
+    if(['GET','HEAD','OPTIONS'].includes(method)||!url.pathname.startsWith('/api/'))return;
+    if(method==='PUT' && url.pathname==='/api/preferences' && url.search==='?screen=gantt-appearance'){
+      preferences.push(request.postDataJSON());return;
+    }
+    writes.push(method+' '+url.pathname);
+  });
+  return{errors,writes,preferences};
+}
+function verifyAppearanceOnly(observed){
+  expect(observed.writes).toEqual([]);
+  expect(observed.errors).toEqual([]);
+  expect(observed.preferences.length).toBeGreaterThan(0);
+  for(const payload of observed.preferences){
+    expect(Object.keys(payload).sort()).toEqual(['settings','version']);
+    expect(Number.isSafeInteger(payload.version)).toBe(true);
+    expect(Object.keys(payload.settings)).toEqual(['boardLayout']);
+    const layout=payload.settings.boardLayout;
+    expect(['day','week','month']).toContain(layout.zoom);
+    expect(Object.keys(layout).filter(k=>!['zoom','view','showDeps','showCritical','showBaseline','panelWidth','columns','order','labels'].includes(k))).toEqual([]);
+  }
 }
 async function moveSplitter(page,frame,delta){
   const before=await frame.locator('.table-pane').boundingBox(),handle=await frame.locator('#ganttSplitter').boundingBox();
@@ -120,7 +141,7 @@ test.describe('Gantt overview scales',()=>{
       await moveSplitter(page,frame,100);await expectOverview(frame,PLANS.long,zoom,anchor);
       await moveSplitter(page,frame,-100);await page.setViewportSize({width:1920,height:1080});await expectOverview(frame,PLANS.long,zoom,anchor);
     }
-    await expect.poll(()=>businessState(page)).toBe(before);expect(observed.writes).toEqual([]);expect(observed.errors).toEqual([]);
+    await expect.poll(()=>businessState(page)).toBe(before);verifyAppearanceOnly(observed);
     await testInfo.attach('gantt-overview-geometry.json',{body:JSON.stringify(measurements,null,2),contentType:'application/json'});
   });
 });
@@ -148,6 +169,6 @@ test.describe('Gantt mobile overview',()=>{
       expect(await frame.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
       await testInfo.attach(`gantt-overview-mobile-${zoom}`,{body:await page.screenshot(),contentType:'image/png'});
     }
-    expect(await businessState(page)).toBe(before);expect(observed.writes).toEqual([]);expect(observed.errors).toEqual([]);
+    expect(await businessState(page)).toBe(before);verifyAppearanceOnly(observed);
   });
 });
