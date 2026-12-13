@@ -35,6 +35,8 @@ Dit is een momentcontrole bij een wijziging. Een latere intrekking bij de bron h
 
 ## Reservering en uitvoeringscontrole
 
+Kies bij een nieuwe of bestaande reservering in **Materiaalplanning** eerst het project en daarna eventueel de **Bronactiviteit in Planning**. Alleen planners en beheerders met Gantt-toegang zien de projecttaken. Een projectwissel wist de keuze. Bij opslaan controleert de server of de gekozen taak nog bij dat project hoort. Fasen, samenvattingen en mijlpalen zijn uitgesloten.
+
 CWS Materiaal onderscheidt de beschikbaarheid van een middel (`resourceStatus`) en de uitvoerbaarheid van een activiteit (`executionStatus`). Het oude veld `status` blijft bij een positieve middelcontrole `incomplete`. Dat veld bewijst op zichzelf geen goedkeuring van de uitvoering.
 
 - Bij een gekoppelde brontaak (`sourceTaskId`) vereist Planning een actuele, volledige beoordeling `ready`. Een ontbrekende of onvolledige beoordeling verhindert vrijgave en start. Beoordeel in CWS Materiaal personeel, tekeningen, werkplek en transport.

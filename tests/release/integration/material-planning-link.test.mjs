@@ -42,6 +42,30 @@ test('Planning pairs only through its authenticated company and runtime signing 
   delete f.env.CWS_PLANNING_LINK_SECRET;
   assert.equal((await jsonBody(await getMaterial(f.ctx('/api/material-planning')))).configured,false);
 });
+test('only current project tasks are selectable by authorised planners',async t=>{
+  const f=await setup(t),state=await f.read();
+  state.ganttV2={byProject:{P1:{rows:[
+    {id:'T1',name:'Assembly',type:'task',notes:'private note'},
+    {id:'S',name:'Summary',type:'summary'},{id:'M',type:'task',milestone:true},
+    {id:'F',type:'phase'},{id:'gone',type:'task',deleted:true}
+  ]}}};
+  const saved=await putState(f.ctx('/api/state',{method:'PUT',body:{state,baseVersion:2}}));
+  assert.equal(saved.status,200,await saved.clone().text());
+  const catalogue=async options=>(await jsonBody(await getMaterial(f.ctx('/api/material-planning',options)))).planning.tasks;
+  assert.deepEqual(await catalogue(),[{projectId:'P1',id:'T1',name:'Assembly'}]);
+  await putUser(f.ctx('/api/users',{method:'PUT',body:{email:'viewer@example.test',displayName:'Viewer',role:'viewer'}}));
+  assert.deepEqual(await catalogue({email:'viewer@example.test'}),[]);
+  const before=f.calls.length;
+  const booking={action:'save',planningProjectId:'P1',planningResourceId:'R1',resourceType:'asset'};
+  for(const sourceTaskId of ['S','M','F','gone','other',null]){
+    const response=await f.post({...booking,sourceTaskId});
+    assert.equal(response.status,409);
+    assert.equal((await response.json()).code,'SOURCE_TASK_INVALID');
+  }
+  assert.equal(f.calls.length,before);
+  assert.equal((await f.post({...booking,sourceTaskId:'T1'})).status,200);
+  assert.equal(f.calls.at(-1).input.sourceTaskId,'T1');
+});
 test('viewer cannot pair or mutate and a mapped resource cannot be booked independently in local state',async t=>{
   const f=await setup(t);
   await putUser(f.ctx('/api/users',{method:'PUT',body:{email:'viewer@example.test',displayName:'Viewer',role:'viewer'}}));

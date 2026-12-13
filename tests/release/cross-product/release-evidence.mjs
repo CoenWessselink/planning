@@ -57,6 +57,15 @@ try {
   while (day.getUTCDay() !== 1) day.setUTCDate(day.getUTCDate() + 1);
   const date = day.toISOString().slice(0, 10);
   const sourceTaskId = process.argv.includes('--standalone') ? '' : 'T-assembly';
+  if (sourceTaskId) {
+    const initial = expect(await invoke(onRequestGet, '/api/state?payload=raw-state'));
+    initial.ganttV2 = { byProject: { P1: { rows: [{ id: sourceTaskId, name: 'Assembly', type: 'task' }] } } };
+    expect(await invoke(onRequestPut, '/api/state', { method: 'PUT', body: { state: initial, baseVersion: 2 } }));
+    const catalogue = expect(await f.planning()).planning;
+    assert.deepEqual(catalogue.tasks, [{ id: sourceTaskId, projectId: 'P1', name: 'Assembly' }]);
+    const wrong = await f.planning({ action: 'save', planningProjectId: 'P2', planningResourceId: 'PROP', sourceTaskId });
+    assert.equal(expect(wrong, 409).code, 'SOURCE_TASK_INVALID');
+  }
   const requested = expect(await f.planning({ action: 'save', requestId: 'release-test', resourceType: 'material', sourceTaskId,
     planningProjectId: 'P1', planningResourceId: 'PROP', quantity: 5, unit: 'st', name: 'Isolated release',
     startDate: date + 'T04:00:00Z', endDate: date + 'T16:00:00Z', status: 'active', requireConfirmation: true }));
@@ -75,7 +84,7 @@ try {
     source: 'manual', hoursSource: 'manual-assignment', requirements: [requirement], releaseStatus: 'concept' };
   if (sourceTaskId) row.ganttTaskId = sourceTaskId;
   state.planningAssignments = [row];
-  const save = baseVersion => invoke(onRequestPut, '/api/state', { method: 'PUT', body: { state, baseVersion } });
+  const save = baseVersion => invoke(onRequestPut, '/api/state', { method: 'PUT', body: { state, baseVersion: baseVersion + (sourceTaskId ? 1 : 0) } });
   const preview = () => invoke(onRequestPost, '/api/planning/readiness', { method: 'POST', body: { ...row, requirement } });
   expect(await save(2));
   assert.equal(expect(await preview(), 409).code, 'RESERVATION_BLOCKED');

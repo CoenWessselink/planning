@@ -1,4 +1,5 @@
 import {assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit} from './_shared.js';
+import {hasModule} from './_module_scope.js';
 import {requireCompanyContext} from './_tenancy.js';
 import {readActiveState,sha256Hex} from './_state_storage.js';
 import {readJsonBody,cleanString} from './_validation.js';
@@ -47,7 +48,20 @@ async function planningCatalogue(ctx){
   const current=await readActiveState(ctx.db,{recover:false}),state=current.state||{};
   const projects=Object.entries(state.projects?.byId||{}).filter(([,v])=>!v.deleted&&!v.deletedAt&&!v.isDeleted).map(([id,v])=>({id,name:String(v.name||v.nr||id).slice(0,240),code:String(v.nr||'').slice(0,100)}));
   const resources=globalThis.CWS_DayPlanningModel.resources(state).filter(v=>!v.deleted&&!v.deletedAt&&!v.isDeleted&&v.active!==false&&v.type!=='employee').map(v=>({id:v.id,name:String(v.name||v.displayName||v.id).slice(0,240),type:String(v.type||'resource').slice(0,50)}));
-  return {projects,resources};
+  // Only expose task references and labels to planners with Gantt access.
+  const tasks=[];
+  if(ctx.user.role!=='viewer' && hasModule(ctx.user,'gantt')){
+    for(const project of projects){
+      const rows=state.ganttV2?.byProject?.[project.id]?.rows;
+      if(!Array.isArray(rows))continue;
+      for(const row of rows){
+        if(!row?.id||row.deleted||row.deletedAt||row.isDeleted||row.milestone||
+          ['phase','summary','milestone'].includes(row.type)||String(row.id).length>160)continue;
+        tasks.push({id:String(row.id),projectId:project.id,name:String(row.name||row.title||row.id).slice(0,240)});
+      }
+    }
+  }
+  return {projects,resources,tasks};
 }
 function safeLocal(link){return link?{id:link.link_id,materialCompanyName:link.material_company_name,status:link.status}:null;}
 export async function onRequestGet(context){
@@ -96,6 +110,9 @@ export async function onRequestPost(context){
     }
     if(action==='save'){
       if(!catalogue.projects.some(p=>p.id===input.planningProjectId))throw httpError('Het project bestaat niet in deze Planning-omgeving.',404,'PROJECT_NOT_FOUND');
+      if(input.sourceTaskId!==undefined && input.sourceTaskId!=='' &&
+          !catalogue.tasks.some(task=>task.id===input.sourceTaskId && task.projectId===input.planningProjectId))
+        throw httpError('De bronactiviteit is niet beschikbaar voor dit project. Vernieuw de planning.',409,'SOURCE_TASK_INVALID');
       if(input.resourceType!=='requirement'&&!catalogue.resources.some(r=>r.id===input.planningResourceId))throw httpError('Het middel bestaat niet in deze Planning-omgeving.',404,'RESOURCE_NOT_FOUND');
     }
     let result,operation;
