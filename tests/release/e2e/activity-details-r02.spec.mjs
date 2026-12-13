@@ -1,12 +1,13 @@
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
-const email='local-admin@cws.test';
+const email='activity-details-owner@cws.test';
 const headers=(baseURL,id='')=>({Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':email,...(id?{'X-CWS-Company':id,Cookie:'cws_company='+id}:{})});
 async function open({page,context,request,baseURL}){
-  const created=await request.post('/api/platform',{headers:headers(baseURL),data:{name:'R02 details '+crypto.randomUUID(),ownerEmail:email,status:'active'}});expect(created.status(),await created.text()).toBe(201);
+  const created=await request.post('/api/platform',{headers:{...headers(baseURL),'X-CWS-Local-User-Email':'local-admin@cws.test'},data:{name:'R02 details '+crypto.randomUUID(),ownerEmail:email,status:'active'}});expect(created.status(),await created.text()).toBe(201);
   const id=(await created.json()).company.id;
   const initial=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,id)});
   const seeded=await request.put('/api/state',{headers:headers(baseURL,id),data:{state:dayPlanningB0(),baseVersion:Number(initial.headers()['x-cws-version'])}});expect(seeded.ok(),await seeded.text()).toBe(true);
+  await context.setExtraHTTPHeaders({'X-CWS-Local-User-Email':email});
   const selected=await context.request.post('/api/companies',{headers:headers(baseURL),data:{action:'select',companyId:id}});expect(selected.ok()).toBe(true);
   await page.goto('/index.html?app=capaciteit-dagplanning',{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
   const frame=page.frameLocator('#appFrame');await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
