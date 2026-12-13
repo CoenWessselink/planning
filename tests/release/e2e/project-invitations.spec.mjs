@@ -181,3 +181,70 @@ test('board and Gantt share period presets and deduplicate active crew members, 
   expect(await data.text()).toContain('Montage A');
   expect(await data.text()).not.toContain('Montage B');
 });
+
+test('guest moves between two companies with the same project ID and loses only the revoked project and original PDF',async({browser,request,baseURL})=>{
+  const email=unique('shared')+'@example.test';
+  const first=await fixture(request,baseURL,email),second=await fixture(request,baseURL,email);
+  const scope=headers(baseURL,ADMIN,first.id),projectId='P-B';
+  const guest=await guestContext(browser,baseURL,email);
+  try{
+    for(const company of [first,second]){
+      const invitation=await invite(request,baseURL,company,email,projectId);
+      await accept(guest,baseURL,email,invitation);
+    }
+    await select(guest,baseURL,second.id,email);
+    const page=await guest.newPage();
+    await page.setViewportSize({width:390,height:844});
+    const frame=await app(page,'gantt','&projectId=P-B');
+    await frame.locator('[data-pa-open=people]').click();
+    const modal=page.locator('#projectAccessDialog');
+    await modal.getByRole('button',{name:'Met mij gedeeld'}).click();
+    const cards=modal.locator('[data-shared-company]');
+    await expect(cards).toHaveCount(2);
+    await expect(modal).not.toContainText('Project Alfa');
+    await expect(modal).toContainText(first.name);
+    await expect(modal).toContainText(second.name);
+    await modal.locator('[data-shared-company="'+first.id+'"]').getByRole('button',{name:'Project openen'}).click();
+    await expect.poll(()=>page.evaluate(()=>window.CWSCompany?.get?.()?.companyId).catch(()=>null)).toBe(first.id);
+    await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+    await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');
+    expect(await page.evaluate(()=>Object.keys(CWS.getState().projects.byId))).toEqual([projectId]);
+    const pdf='%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF';
+    const uploaded=await request.post('/api/files?name=plan.pdf&category=planning&projectId='+projectId,{
+      headers:{...scope,'Content-Type':'application/pdf'},data:pdf});
+    expect(uploaded.status(),await uploaded.text()).toBe(201);
+    const id=crypto.randomUUID();
+    const saved=await request.post('/api/revision-save',{headers:scope,data:{projectId,revision:{
+      id,pdfFileId:(await uploaded.json()).file.id,originalRecipients:[email],
+      snapshot:{rows:[{id:'work',name:'Frozen task'},{id:'private',name:'Not shared'}],
+        printRows:[{id:'work',start:'2026-12-10',end:'2026-12-11'}]}}}});
+    expect(saved.ok(),await saved.text()).toBe(true);
+    const share=await request.post('/api/revision-deliveries',{headers:scope,data:{
+      action:'share',recipient:email,sendEmail:false,projectId,revisionId:id,requestId:crypto.randomUUID()}});
+    expect(share.status(),await share.text()).toBe(201);
+    const delivery=(await share.json()).delivery;
+    const endpoint='/api/revision-deliveries?id='+delivery.id;
+    const reader=await guest.newPage();
+    await reader.goto('/revisie/?id='+delivery.id+'&lang=en');
+    await expect(reader.locator('body')).toContainText('Frozen task');
+    await expect(reader.locator('body')).not.toContainText('Not shared');
+    expect((await request.get(endpoint)).status()).toBe(404);
+    expect((await request.get(endpoint+'&format=pdf')).status()).toBe(404);
+    const original=await guest.request.get(endpoint+'&format=pdf');
+    expect(await original.text()).toBe(pdf);
+    await reader.getByRole('button',{name:'Acknowledge receipt'}).click();
+    await expect(reader.getByRole('status')).toHaveText('Receipt acknowledged');
+    const revoke=await request.post('/api/project-members',{headers:scope,data:{action:'revoke',email,projectId}});
+    expect(revoke.ok(),await revoke.text()).toBe(true);
+    const list=await guest.request.get('/api/shared-projects');
+    expect((await list.json()).projects.map(p=>[p.companyId,p.projectId])).toEqual([[second.id,projectId]]);
+    expect((await guest.request.get(endpoint)).status()).toBe(404);
+    expect((await guest.request.get(endpoint+'&format=pdf')).status()).toBe(404);
+    await reader.reload();
+    await expect(reader.getByRole('status')).toContainText('unavailable');
+    await expect(reader.getByRole('link')).toHaveCount(0);
+    expect(await page.evaluate(()=>fetch('/api/state?payload=raw-state').then(r=>r.status))).toBe(403);
+    await expect(page.locator('body')).toHaveAttribute('data-company-blocked','true');
+    expect((await guest.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,email,second.id)})).ok()).toBe(true);
+  }finally{await guest.close();}
+});

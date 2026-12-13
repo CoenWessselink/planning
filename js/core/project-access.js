@@ -2,6 +2,10 @@
 (() => {
   'use strict';
   const labels = {
+    shared:['Met mij gedeeld','Shared with me','Mit mir geteilt'],
+    noShared:['Er zijn geen projecten met je gedeeld.','No projects have been shared with you.','Es wurden keine Projekte mit Ihnen geteilt.'],
+    openShared:['Project openen','Open project','Projekt öffnen'],
+    sharedExpired:['Dit gedeelde project is niet meer beschikbaar.','This shared project is no longer available.','Dieses geteilte Projekt ist nicht mehr verfügbar.'],
     viewerHint:['Bekijken en afdrukken binnen dit bereik. Geen opmerkingen, wijzigingen of uitnodigingen.','View and print within this scope. No comments, changes or invitations.','Ansehen und Drucken im gewählten Bereich. Keine Kommentare, Änderungen oder Einladungen.'],
     memberHint:['Bekijken en afdrukken. Alleen voor eigen toegewezen taken zijn opmerkingen, status en voortgang te wijzigen.','View and print. Update comments, status and progress only on your own assigned tasks.','Ansehen und Drucken. Kommentare, Status und Fortschritt nur bei eigenen zugewiesenen Aufgaben ändern.'],
     plannerHint:['Planning bewerken binnen het gekozen bereik. Dit geeft geen recht om mensen uit te nodigen.','Edit planning within the selected scope. This does not grant invitation rights.','Planung im gewählten Bereich bearbeiten. Dies erteilt kein Recht, Personen einzuladen.'],
@@ -99,12 +103,62 @@
       const data = await api('/api/project-members?projectId='+encodeURIComponent(projectId));
       if(!dialog.isConnected) return;
       data.projectId = projectId; data.project ||= {id:projectId,name:project.name || projectId};
+      dialog.addEventListener('click',event=>{
+        if(event.target.closest('[data-pa-action="shared"]')){errorIn(dialog,'');void sharedProjects(dialog,data);}
+      });
       if(initial === 'invite' && data.canManage) renderInvite(dialog, data); else renderOverview(dialog,data);
     } catch(error) {errorIn(dialog,error.message);dialog.querySelector('#pa-body').innerHTML='';dialog.querySelector('#pa-footer').innerHTML=button('retry','retry');bind(dialog,'retry',()=>open(projectId,initial));}
   }
+  async function sharedProjects(dialog,data){
+    const body=dialog.querySelector('#pa-body'),footer=dialog.querySelector('#pa-footer');
+    const original=window.CWSCompany?.get?.();
+    const current=()=>dialog.isConnected&&dialog.open&&window.CWSCompany?.get?.()===original&&!document.body.dataset.companyBlocked;
+    if(!original?.email||original.supportSession||!current())return;
+    body.innerHTML=`<p role="status">${esc(t('loading'))}</p>`;
+    footer.innerHTML=button('close','close-footer');
+    bind(dialog,'close-footer',()=>dialog.close());
+    const read=async()=> (await api('/api/shared-projects')).projects||[];
+    try{
+      const projects=await read();
+      if(!current())return;
+      body.innerHTML=tabBar(data,'shared')+`<div class="pa-member-list">${projects.map((p,i)=>
+        `<article class="pa-person" data-shared-company="${esc(p.companyId)}"><div class="pa-person-title"><strong>${esc(p.companyName)}</strong></div>
+          <p>${esc([p.number,p.name].filter(Boolean).join(' · '))}</p>
+          <p class="pa-muted">${esc(t(p.role))} · ${esc(scopeText({scopeKind:p.scope}))} · ${esc(readableDate(p.expiresAt))}</p>
+          ${button('openShared','shared-open',`data-index="${i}"`)}</article>`
+      ).join('')||`<p>${esc(t('noShared'))}</p>`}</div>`;
+      bind(dialog,'overview',()=>renderOverview(dialog,data));
+      bind(dialog,'own-tasks',()=>renderOwnTasks(dialog,data));
+      let switching=false;
+      bind(dialog,'shared-open',async node=>{
+        if(switching||!current())return;
+        switching=true;
+        const selected=projects[Number(node.dataset.index)];
+        try{
+          await flush();
+          const item=(await read()).find(p=>p.companyId===selected.companyId&&p.projectId===selected.projectId);
+          if(!current()||!node.isConnected)return;
+          if(!item){node.closest('article').remove();throw Error(t('sharedExpired'));}
+          if(original.companyId!==item.companyId){
+            const result=await api('/api/companies',{action:'select',companyId:item.companyId});
+            if(result.selectedCompanyId!==item.companyId)throw Error(t('sharedExpired'));
+          }
+          const target=new URLSearchParams({app:item.app==='projecten'?'projecten':'gantt',projectId:item.projectId,
+            sharedCompany:item.companyId,lang:window.CWSLocale?.get?.()||'nl'});
+          location.assign('/index.html?'+target);
+        }finally{switching=false;}
+      });
+    }catch(error){
+      if(!current())return;
+      body.innerHTML=button('retry','retry');
+      errorIn(dialog,error.message||t('error'));
+      bind(dialog,'retry',()=>sharedProjects(dialog,data));
+    }
+  }
   function tabBar(data, tab) {
     const mine=ownTaskRows(data.projectId).length;
-    return `<nav class="pa-tabs" aria-label="${esc(t('people'))}"><button type="button" data-pa-action="overview" aria-current="${tab==='people'?'page':'false'}">${esc(t('members'))}</button>${mine?`<button type="button" data-pa-action="own-tasks" aria-current="${tab==='tasks'?'page':'false'}">${esc(t('ownTasks'))}</button>`:''}</nav>`;
+    const shared=!user().supportReadOnly&&!window.CWSCompany?.get?.()?.supportSession&&(user().accessScope==='projects'||grants().length);
+    return `<nav class="pa-tabs" aria-label="${esc(t('people'))}"><button type="button" data-pa-action="overview" aria-current="${tab==='people'?'page':'false'}">${esc(t('members'))}</button>${mine?`<button type="button" data-pa-action="own-tasks" aria-current="${tab==='tasks'?'page':'false'}">${esc(t('ownTasks'))}</button>`:''}${shared?`<button type="button" data-pa-action="shared" aria-current="${tab==='shared'?'page':'false'}">${esc(t('shared'))}</button>`:''}</nav>`;
   }
   function renderOverview(dialog, data) {
     const members=data.members||[], invites=data.invitations||[], manage=data.canManage;
@@ -233,6 +287,17 @@
     if(!doc?.body)return;
     const app=frameApp();
     if(!['projecten','gantt'].includes(app))return;
+    const route=new URL(location.href),sharedCompany=route.searchParams.get('sharedCompany');
+    if(sharedCompany){
+      if(sharedCompany!==window.CWSCompany?.get?.()?.companyId){
+        window.CWSCompany?.block?.(t('sharedExpired'));return;
+      }
+      const requested=route.searchParams.get('projectId');
+      if(app==='projecten'&&route.searchParams.get('app')==='projecten'&&Object.hasOwn(st().projects?.byId||{},requested)){
+        selectedProject=requested;
+        route.searchParams.delete('sharedCompany');route.searchParams.delete('projectId');history.replaceState(null,'',route);
+      }
+    }
     if(app==='gantt')applyRequestedProject();
     if(!doc.getElementById('pa-frame-style')){const link=doc.createElement('link');link.id='pa-frame-style';link.rel='stylesheet';link.href='/css/project-access.css?v=20261203-project-access';doc.head.append(link);}
     let bar=doc.getElementById('pa-project-toolbar');
@@ -263,7 +328,7 @@
     const api=frame()?.contentWindow?.CWS_GanttFrameAPI;if(typeof api?.selectProject!=='function')return;
     if(String(api.getProjectId?.()||'')!==projectId)api.selectProject(projectId);
     if(String(api.getProjectId?.()||'')!==projectId)return;
-    selectedProject=projectId;url.searchParams.delete('projectId');history.replaceState(null,'',url);
+    selectedProject=projectId;url.searchParams.delete('projectId');url.searchParams.delete('sharedCompany');history.replaceState(null,'',url);
   }
   function frameLoaded() {
     frameObserver?.disconnect();attachFrame();

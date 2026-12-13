@@ -1,12 +1,13 @@
 import {errorResponse, httpError, json, optionsResponse} from './_shared.js';
 import {identityContext, scopedDatabase} from './_tenancy.js';
 import {readActiveState} from './_state_storage.js';
+import {effectiveCompanyModules} from './_module_scope.js';
 
 export async function onRequestGet(context) {
   try {
     const {db, identity, supportSession} = await identityContext(context);
     if (supportSession) throw httpError('Open dit portaal met uw eigen account.',403,'PERSONAL_ACCOUNT_REQUIRED');
-    const {results} = await db.prepare(`SELECT g.company_id, c.name AS company_name, g.project_id,
+    const {results} = await db.prepare(`SELECT g.company_id, c.name AS company_name, c.module_ids_json, m.access_scope, g.project_id,
         g.role, g.scope_kind, g.expires_at
       FROM cws_project_members g
       JOIN cws_memberships m ON m.company_id=g.company_id AND m.email=g.email
@@ -22,6 +23,9 @@ export async function onRequestGet(context) {
     const projects=[];
     let company, byId;
     for (const grant of results) {
+      const modules=effectiveCompanyModules({id:grant.company_id,module_ids_json:grant.module_ids_json,access_scope:grant.access_scope});
+      const app=modules.includes('*')||modules.includes('gantt')?'gantt':modules.includes('projecten')?'projecten':null;
+      if (!app) continue;
       if (grant.company_id!==company) {
         company=grant.company_id;
         const current=await readActiveState(scopedDatabase(db,company),{recover:false});
@@ -29,7 +33,7 @@ export async function onRequestGet(context) {
       }
       const project=Object.hasOwn(byId,grant.project_id) ? byId[grant.project_id] : null;
       if (!project || project.deleted || project.deletedAt || project.isDeleted) continue;
-      projects.push({companyId:company,companyName:grant.company_name,projectId:grant.project_id,
+      projects.push({app,companyId:company,companyName:grant.company_name,projectId:grant.project_id,
         name:String(project.name||project.nr||grant.project_id),number:String(project.nr||''),
         role:grant.role,scope:grant.scope_kind,expiresAt:grant.expires_at});
     }

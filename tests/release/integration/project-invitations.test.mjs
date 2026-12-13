@@ -625,3 +625,24 @@ test('partial membership edits preserve existing scope and expiry and cannot rep
   assert.equal(denied.httpStatus,400);
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM cws_invitations WHERE email='new@example.test'").get().n,0);
 });
+
+test('shared projects require an enabled destination and cannot be opened through a support session',async t=>{
+  const {onRequestGet}=await import('../../../functions/api/shared-projects.js');
+  const db=await fixture(t);await grant(db);
+  const list=()=>call(onRequestGet,db,'/api/shared-projects',{email:GUEST,companyId:''});
+  assert.equal((await list()).projects[0].app,'gantt');
+  const modules=db.sqlite.prepare('UPDATE cws_companies SET module_ids_json=? WHERE id=?');
+  modules.run('["projecten"]',COMPANY);
+  assert.equal((await list()).projects[0].app,'projecten');
+  modules.run('["capaciteit"]',COMPANY);
+  assert.deepEqual((await list()).projects,[]);
+  modules.run('["*"]',COMPANY);
+  db.sqlite.exec(`INSERT INTO cws_support_consents(id,company_id,granted_by,reason,expires_at)
+    VALUES('consent','${COMPANY}','${OWNER}','Support','2099-01-01');
+    INSERT INTO cws_support_sessions(id,company_id,consent_id,actor_email,reason,expires_at)
+    VALUES('support','${COMPANY}','consent','${GUEST}','Support','2099-01-01');`);
+  const result=await call(onRequestGet,db,'/api/shared-projects',{email:GUEST,companyId:'',
+    headers:{Cookie:'cws_support=support'},env:{CWS_PLATFORM_ADMIN_EMAILS:GUEST}});
+  assert.equal(result.httpStatus,403);
+  assert.equal(result.projects,undefined);
+});
