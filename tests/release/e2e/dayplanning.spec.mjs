@@ -565,6 +565,52 @@ test('keyboard editing of the planning date keeps its year segment until the dat
   await expect(next).toBeFocused();
 });
 
+test('personal lower lists retain layout only and support keyboard selection and search',async({page,context,baseURL,request})=>{
+  const company=await fixture(request,baseURL), f=await openBoard(page,context,baseURL,company);
+  const lists=f.locator('cws-resource-lists'),people=lists.getByRole('listbox',{name:'Mensen',exact:true});
+  const search=lists.getByRole('searchbox').first(),first=people.getByRole('option').first();
+  const settings=lists.locator('.settings summary'),machines=lists.locator('[data-list=machines]');
+  await search.press('ArrowDown');
+  await expect(first).toBeFocused();
+  await first.press('Space');
+  await first.press('Shift+ArrowDown');
+  await expect(people.locator('[aria-selected=true]')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(search).toBeFocused();
+  await expect(people.locator('[aria-selected=true]')).toHaveCount(0);
+  await first.press('p');
+  await expect(search).toBeFocused();
+  await search.pressSequentially('iet');
+  await expect(people.getByRole('option')).toHaveCount(1);
+  await expect(first).toContainText('Piet');
+  await settings.click();
+  const saved=page.waitForResponse(r=>r.url().includes('/api/preferences?screen=dayplanning')&&r.request().method()==='PUT'&&r.request().postDataJSON().settings.boardLayout.listLayout?.visible?.length===3);
+  await machines.uncheck();
+  const response=await saved;
+  expect(response.status()).toBe(200);
+  expect((await response.json()).settings.boardLayout.listLayout).toEqual({visible:['people','resources','projects'],widths:{},height:0,open:true});
+  await expect(lists.getByRole('listbox')).toHaveCount(3);
+  const resized=page.waitForResponse(r=>r.url().includes('/api/preferences?screen=dayplanning')&&r.request().method()==='PUT'&&r.request().postDataJSON().settings.boardLayout.listLayout?.height===227);
+  // Native CSS resize handles set these inline dimensions.
+  await lists.locator('.deck').evaluate(deck=>{
+    deck.style.height='227px';
+    deck.querySelector('section').style.width='361px';
+  });
+  const result=await resized;
+  expect((await result.json()).settings.boardLayout.listLayout.widths).toEqual({people:361});
+  await page.reload();
+  await expect(lists.getByRole('listbox')).toHaveCount(3);
+  await expect(search).toHaveValue('');
+  await settings.click();
+  await expect(machines).not.toBeChecked();
+  await expect(lists.locator('.deck')).toHaveCSS('height','227px');
+  await expect(lists.locator('section').first()).toHaveAttribute('style',/width: 361px/);
+  await lists.locator('.settings button').click();
+  await expect(lists.locator('.deck')).not.toHaveCSS('height','227px');
+  await expect(lists.getByRole('listbox')).toHaveCount(4);
+  expect((await serverState(request,baseURL,company)).state.ui.dayPlanningBoard?.listLayout).toBeUndefined();
+});
+
 test('91002 classic and calendar use the same assignments, project IDs and hours',async({page,context,baseURL,request},info)=>{
   const company=await fixture(request,baseURL), f=await openBoard(page,context,baseURL,company);
   const lists=f.locator('cws-resource-lists');

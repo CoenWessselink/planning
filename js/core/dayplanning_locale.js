@@ -3,6 +3,8 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Onderlijsten aanpassen":{"en":"Customize lower lists","de":"Untere Listen anpassen"},
+    "Standaardindeling":{"en":"Default layout","de":"Standardlayout"},
     "Persoonlijke afdruk":{"en":"Personal printout","de":"Persönlicher Ausdruck"},
     "Mijn montagekoppen en vrije regels afdrukken":{"en":"Print my installation headings and free rows","de":"Meine Montageüberschriften und freien Zeilen drucken"},
     "Alle zichtbare bordkolommen en persoonlijke tekst staan op deze afdruk. Vrije regels tellen niet mee voor de uren.":{"en":"This printout includes all visible board columns and personal text. Free rows do not count towards hours.","de":"Dieser Ausdruck enthält alle sichtbaren Planspalten und persönlichen Texte. Freie Zeilen werden nicht als Stunden gezählt."},

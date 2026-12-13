@@ -9,6 +9,11 @@
       this.shadowRoot.innerHTML=`<style>
         :host{display:block;color:inherit;font:inherit;min-width:0}
         summary{cursor:pointer;font-weight:600;padding:.5rem}
+        [hidden]{display:none!important}.choices{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin:0 .45rem .45rem}
+        .choices label{display:flex;align-items:center;gap:.2rem}.choices input{width:auto;margin:0}
+        .choices button{font:inherit;background:white;color:#174e83;border:1px solid #bfd2e5;border-radius:4px;padding:.3rem;cursor:pointer}
+        .settings summary{padding:.1rem .5rem .3rem;color:#174e83;font-size:.95em}
+        @media print{:host{display:none!important}}
         .deck{display:flex;overflow:auto;resize:vertical;height:12rem;min-height:7rem;max-height:65vh;gap:.4rem;padding-bottom:.25rem}
         section{flex:1 0 auto;min-width:7rem;width:22%;overflow:hidden;resize:horizontal;background:white;border:1px solid #c9d6e0;display:flex;flex-direction:column;padding:.35rem;box-sizing:border-box}
         strong{padding:.2rem 0}input,select{width:100%;font:inherit;box-sizing:border-box}
@@ -32,7 +37,7 @@
         dialog button{font:inherit;background:#fff;border:0;color:inherit;cursor:pointer}
         @media(max-height:740px){.deck{height:9.6rem}summary{padding:.32rem}}
         @media(max-width:899px){section{min-width:14rem}.deck{height:11rem}dialog button{min-height:44px}}
-      </style><details open><summary></summary><div class="deck"></div></details><dialog></dialog>`;
+      </style><details open><summary></summary><details class="settings"><summary></summary><div class="choices"></div></details><div class="deck"></div></details><dialog></dialog>`;
       this.menu=this.shadowRoot.querySelector("dialog");
       this.menu.onclick=e=>{if(e.target===this.menu)this.menu.close();};
       this.menu.onkeydown=e=>{
@@ -42,13 +47,42 @@
         choices[e.key==="Home"?0:e.key==="End"?choices.length-1:(current+(e.key==="ArrowDown"?1:-1)+choices.length)%choices.length]?.focus();
       };
       this.panels=new Map();
+      this.container=this.shadowRoot.querySelector("details");
+      this.deck=this.shadowRoot.querySelector(".deck");
+      this.choices=this.shadowRoot.querySelector(".choices");
+      this.container.ontoggle=()=>{
+        if(this.config&&this.container.open!==this.layout.open)this.updateLayout({open:this.container.open});
+      };
+      // Only a deliberate change to a resize handle should persist a pixel
+      // dimension. Viewport changes and flex sizing are transient.
+      const watchResize=(node,dimension,changed)=>{
+        const observer=new MutationObserver(()=>{
+          const value=parseInt(node.style[dimension],10);
+          if(this.config&&Number.isFinite(value))changed(value);
+        });
+        observer.observe(node,{attributeFilter:["style"]});
+      };
+      watchResize(this.deck,"height",height=>{
+        if(this.layout.height!==height)this.saveResize({height});
+      });
       for(const key of keys){
         const section=document.createElement("section");
         section.innerHTML='<strong></strong><div class="filters"><input type="search"><select></select></div><div role="listbox" aria-multiselectable="true"></div>';
         this.shadowRoot.querySelector(".deck").append(section);
         const panel={section,input:section.querySelector("input"),filter:section.querySelector("select"),list:section.querySelector("[role=listbox]"),items:[],selection:new Set(),anchor:""};
         this.panels.set(key,panel);
-        panel.input.oninput=panel.filter.onchange=()=>this.draw(key);
+        watchResize(section,"width",width=>{
+          if(this.layout.widths[key]!==width)this.saveResize({widths:{...this.layout.widths,[key]:width}});
+        });
+        const label=document.createElement("label");
+        panel.toggle=document.createElement("input");panel.toggle.type="checkbox";panel.toggle.dataset.list=key;
+        label.append(panel.toggle,document.createTextNode(""));this.choices.append(label);
+        panel.toggle.onchange=()=>this.updateLayout({visible:keys.filter(k=>this.panels.get(k).toggle.checked)});
+        panel.input.onkeydown=e=>{
+          if(e.key==="ArrowDown"){e.preventDefault();panel.list.firstElementChild?.focus();}
+          if(e.key==="Escape"){e.preventDefault();panel.input.value="";this.draw(key);}
+        };
+        panel.input.oninput=panel.filter.onchange=()=>{panel.anchor="";this.draw(key);};
         panel.list.onclick=e=>{
           const row=e.target.closest("[data-id]");if(!row)return;
           if(e.target.closest("[data-actions]"))return this.showActions(key,row);
@@ -71,7 +105,26 @@
           const row=e.target.closest("[data-id]");if(!row)return;
           if((e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10"))&&this.config.actions){e.preventDefault();this.showActions(key,row);return;}
           if(e.key==="Enter"){e.preventDefault();this.open(key,row.dataset.id);}
-          if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();(e.key==="ArrowDown"?row.nextElementSibling:row.previousElementSibling)?.focus();}
+          if(e.key==="Escape"){
+            e.preventDefault();panel.selection.clear();panel.anchor="";
+            for(const node of panel.list.children)node.setAttribute("aria-selected","false");
+            panel.input.focus();panel.input.select();return;
+          }
+          if(e.key===" "){
+            e.preventDefault();row.dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true,shiftKey:e.shiftKey}));return;
+          }
+          const target=({ArrowDown:row.nextElementSibling,ArrowUp:row.previousElementSibling,Home:panel.list.firstElementChild,End:panel.list.lastElementChild})[e.key];
+          if(target instanceof HTMLElement){
+            e.preventDefault();target.focus();
+            if(e.shiftKey){
+              if(!panel.anchor)panel.anchor=row.dataset.id;
+              target.dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:true}));
+            }
+            return;
+          }
+          if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.isComposing&&e.key.length===1){
+            e.preventDefault();panel.input.value=e.key;panel.input.focus();this.draw(key);
+          }
         };
         panel.list.ondragstart=e=>{
           const row=e.target.closest("[data-id]");if(!this.config.writable||!row){e.preventDefault();return;}
@@ -79,7 +132,34 @@
           this.config.drag(e,key,ids);e.stopPropagation();
         };
       }
+      this.reset=document.createElement("button");this.reset.type="button";this.choices.append(this.reset);
+      this.reset.onclick=()=>this.updateLayout({visible:keys,widths:{},height:0});
       this.shadowRoot.addEventListener("keydown",event=>event.stopPropagation());
+    }
+    saveResize(patch){
+      const size=patch.widths?Object.values(patch.widths):[patch.height];
+      if(size.some(n=>n<1||n>2500))return;
+      Object.assign(this.layout,patch);
+      clearTimeout(this.resizeTimer);
+      this.resizeTimer=setTimeout(()=>this.config.onLayout?.(this.layout),250);
+    }
+    updateLayout(patch){
+      this.applyLayout({...this.layout,...patch});
+      this.config.onLayout?.(this.layout);
+    }
+    applyLayout(raw){
+      const visible=keys.filter(k=>Array.isArray(raw?.visible)&&raw.visible.includes(k));
+      const size=n=>Number.isInteger(n)&&n>0&&n<=2500?n:0;
+      const widths=Object.fromEntries(keys.filter(k=>size(raw?.widths?.[k])).map(k=>[k,raw.widths[k]]));
+      this.layout={visible:visible.length?visible:keys,open:raw?.open!==false,height:size(raw?.height),widths};
+      this.container.open=this.layout.open;
+      this.deck.style.height=this.layout.height?this.layout.height+"px":"";
+      for(const [key,p] of this.panels){
+        const show=this.layout.visible.includes(key);
+        p.toggle.checked=show;p.toggle.disabled=show&&this.layout.visible.length===1;
+        p.section.hidden=!show;
+        p.section.style.width=widths[key]?widths[key]+"px":"";
+      }
     }
     showActions(key,row,event){
       const actions=this.config.actions?.(key,row.dataset.id);
@@ -102,9 +182,13 @@
     configure(groups,config){
       if(this.menu.open)this.menu.close();
       this.config=config;
+      this.reset.textContent=config.resetLists;
+      this.shadowRoot.querySelector(".settings summary").textContent=config.chooseLists;
+      this.applyLayout(config.layout);
       this.shadowRoot.querySelector("summary").textContent=config.heading;
       for(const key of keys){
         const p=this.panels.get(key),group=groups[key],label=group.label;
+        p.toggle.nextSibling.textContent=label;
         p.items=group.items;
         const ids=new Set(p.items.map(i=>i.id));p.selection=new Set([...p.selection].filter(id=>ids.has(id)));
         const count=document.createElement("span");

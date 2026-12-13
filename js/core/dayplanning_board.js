@@ -42,7 +42,7 @@
   let resourceById = new Map(), phasesByTask = new Map(), sourceOrder = new Map(), issueCache = new Map();
 
   let personal = null, personalWarning = "";
-  const personalKeys = ["classicHeaders","classicLines","cardSize","cardDetail","cardColour","columns","columnWidths","rowOrder","collapsed","groups","leftWidth","layout","lens","scale","weekend","datedPeriod","savedViews","status","resourceType","zoom","filtersOpen","panel"];
+  const personalKeys = ["listLayout","classicHeaders","classicLines","cardSize","cardDetail","cardColour","columns","columnWidths","rowOrder","collapsed","groups","leftWidth","layout","lens","scale","weekend","datedPeriod","savedViews","status","resourceType","zoom","filtersOpen","panel"];
   function connectPreferences() {
     const company = W.parent?.CWSCompany, identity = company?.get?.();
     if (!identity?.companyId || !identity.email || identity.supportSession || api()?.recovery?.isLocalTestMode?.() || appState().meta?.fictitious) return;
@@ -93,7 +93,7 @@
     return cleanState({ date: st.ui?.departmentPlanningDate || today(), scale: legacy || "detail", lens: "work",
       departmentId: st.ui?.departmentPlanningDept || st.ui?.globalDepartment || "", projectId: "", resourceType: "", resourceId: "", query: "", status: "all",
       layout: "board", groups: ["project", "phase", "activity"], columns: ["project", "activity", "date", "time", "people", "resources", "hours", "status"],
-      columnWidths: {}, rowOrder: [], collapsed: [], panel: "", leftWidth: 280, ...saved, savedViews: storedPresets(saved.savedViews),
+      columnWidths: {}, rowOrder: [], collapsed: [], panel: "", leftWidth: 280, ...saved, listLayout:{},classicLines:[],classicHeaders:{}, savedViews: storedPresets(saved.savedViews),
       ...(handoffDate ? { date: handoffDate } : {}), ...(routeScale ? { scale: routeScale } : {}) });
   }
   function cleanState(value) {
@@ -125,7 +125,7 @@
     if (personalKeys.some(key=>Object.hasOwn(patch,key))) personal?.schedule();
     const board = clone(view);
     // Named views are personal browser preferences and do not belong in the company state.
-    delete board.savedViews;delete board.classicLines;delete board.classicHeaders;
+    delete board.listLayout;delete board.savedViews;delete board.classicLines;delete board.classicHeaders;
     api().setUi(ui => { ui.dayPlanningBoard = board; ui.departmentPlanningDate = view.date; ui.departmentPlanningDept = view.departmentId; });
   }
   function setState(patch = {}) {
@@ -679,6 +679,8 @@
     }
     for(const [id,p] of Object.entries(st.projects?.byId||{}))groups.projects.items.push({id,label:projectName(id),filter:t(p.status||""),detail:p.client||""});
     resourceLists.configure(groups,{
+      layout:view.listLayout,chooseLists:t("Onderlijsten aanpassen"),resetLists:t("Standaardindeling"),
+      onLayout(layout){view.listLayout=layout;personal?.schedule();},
       heading:t("Mensen, middelen, machines en projecten")+" · "+formatDate(view.date,{weekday:"short",year:"numeric"}),actionLabel:t("Acties"),all:t("Alle"),filter:t("Filter"),search:t("Zoeken"),writable:!!CP()?.canEdit?.(),
       actions(key,id){
         const project=key==="projects",person=key==="people";
