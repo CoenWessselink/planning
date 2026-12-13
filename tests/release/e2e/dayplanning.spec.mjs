@@ -849,7 +849,10 @@ test('broncontrole koppelt alleen de gekozen projectreservering en bevestigt gee
     reservations:[reservation,{...reservation,id:'hidden',planningProjectId:'another',name:'Private'}]}}));
   await page.route('**/api/planning/readiness',route=>{
     const body=route.request().postDataJSON();checks.push(body);
-    return route.fulfill({json:{ok:true,status:'verified',...(body.requirement.type==='weld-inspection'?{revision:'a'.repeat(64)}:{version:7})}});
+    if(checks.length===1)return route.fulfill({status:409,json:{ok:false,code:'RESERVATION_BLOCKED',
+      error:'In CWS Materiaal ontbreekt een verplichte uitvoeringscontrole. Beoordeel de activiteit opnieuw.'}});
+    return route.fulfill({json:{ok:true,status:'verified',...(body.requirement.type==='weld-inspection'
+      ?{revision:'a'.repeat(64)}:{version:7,source:'cws-material',executionStatus:'ready'})}});
   });
   const editor=await editWork(board,'N03');
   const add=editor.getByRole('button',{name:'+ Benodigdheid',exact:true});
@@ -860,7 +863,10 @@ test('broncontrole koppelt alleen de gekozen projectreservering en bevestigt gee
   await gas.locator('[data-reservation]').selectOption('0');
   await expect(gas.locator('[name="r-label"]')).toHaveValue('Lasgas');
   await gas.locator('[data-verify]').click();
-  await expect(gas.locator('[data-source-result]')).toContainText('Bron gecontroleerd');
+  await expect(gas.locator('[data-source-result]')).toContainText('In CWS Materiaal ontbreekt een verplichte uitvoeringscontrole');
+  await expect(gas.locator('[name="r-status"]')).toHaveValue('pending');
+  await gas.locator('[data-verify]').click();
+  await expect(gas.locator('[data-source-result]')).toContainText('CWS Materiaal heeft de reservering en de uitvoering gecontroleerd');
   await expect(gas.locator('[name="r-status"]')).toHaveValue('pending');
   await add.click();
   const vt=editor.locator('[data-requirement-index]').last();
@@ -872,7 +878,7 @@ test('broncontrole koppelt alleen de gekozen projectreservering en bevestigt gee
   await expect(vt.locator('[data-linked-source]')).toContainText('aaaaaaaaaaaa');
   await expect(vt.locator('[name="r-status"]')).toHaveValue('pending');
   await expect(editor.locator('[name="releaseStatus"]')).toHaveValue('concept');
-  expect(checks.map(r=>r.projectId)).toEqual(['P-26041','P-26041']);
+  expect(checks.map(r=>r.projectId)).toEqual(['P-26041','P-26041','P-26041']);
   await saveDialog(editor);
   const saved=await serverState(request,baseURL,company);
   const row=saved.state.planningAssignments.find(a=>a.id==='N03');

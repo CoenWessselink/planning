@@ -26,12 +26,21 @@ Zonder gekoppeld Weld-project blijven bestaande, handmatige lascontroles mogelij
 ## Verloop
 
 1. Vraag een voorcontrole aan via `POST /api/planning/readiness` met de verwachte bedrijfscontext en `projectId`, `ganttTaskId`, `date`, `startTime`, `endTime` en één `requirement`. De uitkomst `manual` betekent dat er geen automatische bronbevestiging beschikbaar is.
-2. Bij een materiaal-, machine- of gereedschapsvoorwaarde verwijst `materialReservation` naar `linkId`, `planningResourceId`, `id` van de reservering en de gekozen positieve `version`. Geef aantal en eenheid op. De ondertekende actie `readiness` vergelijkt bedrijf, project, middel, eventuele brontaak, versie, periode in Amsterdamse tijd, hoeveelheid, eenheid en blokkades. Een positieve uitkomst geldt alleen voor de gecontroleerde reservering. CWS Materiaal kent de algemene werkplek-, tekening- en transportvoorwaarden niet.
+2. Bij een materiaal-, machine- of gereedschapsvoorwaarde verwijst `materialReservation` naar `linkId`, `planningResourceId`, `id` van de reservering en de gekozen positieve `version`. Geef aantal en eenheid op. De ondertekende actie `readiness` vergelijkt bedrijf, project, middel, eventuele brontaak, versie, periode in Amsterdamse tijd, hoeveelheid, eenheid en blokkades. De afspraak over de uitvoeringscontrole staat hieronder.
 3. Bij een `weld-inspection` bevat `url` de canonieke project- en laslink. Planning vraagt de actuele beoordeling via `POST /api/v1/planning/inspection-readiness`. Alleen een conforme inspectie zonder open bevindingen of herbeoordeling levert een geldige revisie op. Leg de ontvangen `revision` vast als `weldRevision`. De reactie bevat geen rapport, namen van inspecteurs of opmerkingen.
 4. De planner kiest `status: ready` per kritieke voorwaarde en `releaseStatus: released` op het werkpakket. Bij vrijgave en wijzigingen van vrijgegeven, begonnen of afgerond werk controleert de server gekoppelde kritieke voorwaarden opnieuw. Ook een scenariovoorbeeld, de bevestiging daarvan en het terugzetten van een gewijzigde vrijgave lopen langs de controle. Terugzetten naar concept maakt het mogelijk een bron te verwijderen. Eén reservering kan één vrijgave dekken.
 5. Bij een afwijking bewaart Planning de vorige versie. Na een geslaagde vrijgave worden het controlespoor `planning_release_checked` en de planningsversie samen opgeslagen. De server accepteert alleen antwoorden van maximaal 60 seconden oud en hoogstens 5 seconden in de toekomst.
 
 Dit is een momentcontrole bij een wijziging. Een latere intrekking bij de bron herschrijft eerdere vrijgaven niet automatisch. De drie systemen hebben afzonderlijke databases. Een wijziging na de laatste broncontrole kan daarom pas bij een volgende controle zichtbaar worden.
+
+## Reservering en uitvoeringscontrole
+
+CWS Materiaal onderscheidt de beschikbaarheid van een middel (`resourceStatus`) en de uitvoerbaarheid van een activiteit (`executionStatus`). Het oude veld `status` blijft bij een positieve middelcontrole `incomplete`. Dat veld bewijst op zichzelf geen goedkeuring van de uitvoering.
+
+- Bij een gekoppelde brontaak (`sourceTaskId`) vereist Planning een actuele, volledige beoordeling `ready`. Een ontbrekende of onvolledige beoordeling verhindert vrijgave en start. Beoordeel in CWS Materiaal personeel, tekeningen, werkplek en transport.
+- Voor een losse reservering zonder brontaak blijft bevestiging van alleen het middel mogelijk. Als de beoordeling ontbreekt of optionele controles nog openstaan, toont Planning `resource-only` met een verzoek de uitvoering handmatig te controleren.
+- Een blokkade, een ontbrekende verplichte controle, een geweigerde controle of een ongeldige bevestiging verhindert ook bij een losse reservering de goedkeuring van een kritieke voorwaarde. Planning toont de bron en een vaste toelichting. Interne bewijsstukken en namen van beoordelaars blijven in CWS Materiaal.
+- Bij een verplaatsing van conceptwerk toont het voorbeeld waarschuwingen voor het nieuwe tijdvak. De planner kan een concept verplaatsen en daarna de reservering in CWS Materiaal aanpassen. Bij vrijgegeven werk toetst Planning zowel het voorbeeld als de bevestiging. Een verplaatsing in Planning wijzigt geen reservering in CWS Materiaal.
 
 ## Lokale controle
 
@@ -41,6 +50,7 @@ Voer deze opdrachten uit in de Planning-bronmap met testdata.
 node --test tests/release/integration/release-evidence.test.mjs
 node tests/release/cross-product/release-evidence.mjs ../CWS-Material
 node tests/release/cross-product/release-evidence.mjs ../CWS-Material --with-weld
+node tests/release/cross-product/release-evidence.mjs ../CWS-Material --standalone
 ```
 
-De tweede opdracht gebruikt de echte handlers met twee tijdelijke databases. De derde vereist daarnaast een lokale FastAPI-testomgeving met een afzonderlijk gegenereerde testsleutel, een testkoppeling van `internal` en `P1`, en het testlid `admin@example.test`. Gebruik `CWS_TEST_WELD_PORT` voor de loopbackpoort en `CWS_TEST_WELD_ID` en `CWS_TEST_WELD_BLOCKED_ID` voor respectievelijk een conforme en een geblokkeerde testlas in hetzelfde project. Geef de koppeling en testsleutel ook aan het Node-proces door via de twee eerder genoemde inspectie-instellingen. Het script stuurt deze controles uitsluitend naar de lokale testserver. Gebruik nooit productiewaarden.
+De tweede opdracht gebruikt de echte handlers met twee tijdelijke databases. De proef controleert onder meer een verplichte tekening en de intrekking van de goedkeuring voor de start, zonder wijziging van de reserveringsversie. De vierde opdracht controleert een losse reservering zonder brontaak. De derde vereist daarnaast een lokale FastAPI-testomgeving met een afzonderlijk gegenereerde testsleutel, een testkoppeling van `internal` en `P1`, en het testlid `admin@example.test`. Gebruik `CWS_TEST_WELD_PORT` voor de loopbackpoort en `CWS_TEST_WELD_ID` en `CWS_TEST_WELD_BLOCKED_ID` voor respectievelijk een conforme en een geblokkeerde testlas in hetzelfde project. Geef de koppeling en testsleutel ook aan het Node-proces door via de twee eerder genoemde inspectie-instellingen. Het script stuurt deze controles uitsluitend naar de lokale testserver. Gebruik nooit productiewaarden.

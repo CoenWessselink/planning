@@ -77,6 +77,47 @@ function instant(date, time) {
   return matches.length === 1 ? matches[0] : NaN;
 }
 
+// Only known, public reason codes can cross the product boundary. Never relay
+// internal notes, child reservations, names or unrecognised values.
+const materialReasons = new Map([
+  ['ASSET_TRANSPORT', 'Controleer de transportperiode van het middel in CWS Materiaal.'],
+  ['ASSET_MAINTENANCE', 'Controleer de onderhoudsperiode van het middel in CWS Materiaal.'],
+  ['CONTROL_REQUIRED', 'In CWS Materiaal ontbreekt een verplichte uitvoeringscontrole. Beoordeel de activiteit opnieuw.'],
+  ['CONTROL_REJECTED', 'CWS Materiaal heeft een uitvoeringsvoorwaarde afgekeurd. Controleer de activiteit.'],
+  ['CONFIRMATION_REQUIRED', 'Bevestig de actuele reservering in CWS Materiaal.'],
+  ['CREW_UNASSIGNED', 'Wijs personeel toe aan de activiteit in CWS Materiaal.'],
+  ['CREW_UNAVAILABLE', 'Controleer de beschikbaarheid van het toegewezen personeel in CWS Materiaal.'],
+  ['MATERIAL_SHORTAGE', 'De voorraad in CWS Materiaal is ontoereikend. Controleer de gereserveerde hoeveelheid.'],
+  ['RESERVATION_EXPIRED', 'De reservering in CWS Materiaal is verlopen. Kies een actuele reservering.'],
+  ['RESERVATION_NOT_ACTIVE', 'De reservering in CWS Materiaal is niet actief. Controleer de status.']
+]);
+
+export function materialAdvisory(reason) {
+  if (reason === 'INCOMPLETE') return 'De uitvoeringscontrole in CWS Materiaal is onvolledig. Beoordeel personeel, tekeningen, werkplek en transport.';
+  if (reason === 'COVERAGE') return 'Controleer de periode, het aantal en de eenheid van de reservering in CWS Materiaal.';
+  if (reason === 'RESOURCE_ONLY') return 'CWS Materiaal bevestigt alleen de reservering. Controleer de uitvoering handmatig.';
+  return materialReasons.get(reason) || 'CWS Materiaal heeft de uitvoering niet bevestigd. Controleer de koppeling en de activiteit.';
+}
+
+function executionDecision(result) {
+  const { resourceStatus, status, executionStatus, blockers } = result;
+  const reason = asList(blockers).find(code => materialReasons.has(code));
+  const reject = code => {
+    throw httpError(materialAdvisory(code), 409, 'RESERVATION_BLOCKED', { source: 'cws-material', reason: code });
+  };
+  if (reason) reject(reason);
+  if (resourceStatus !== 'verified' || status !== 'incomplete' ||
+      !Array.isArray(blockers) || blockers.length || executionStatus === 'blocked')
+    reject('BLOCKED');
+  if (executionStatus === 'ready') return 'ready';
+  // A standalone reservation may have unassessed optional controls. Material
+  // always flags missing mandatory checks in blockers, including after a change.
+  if (result.sourceTaskId === '' && (executionStatus === undefined || executionStatus === 'incomplete'))
+    return 'resource-only';
+  if (executionStatus === 'incomplete') reject('INCOMPLETE');
+  reject('UNVERIFIED');
+}
+
 async function reservation(env, ctx, state, row, requirement) {
   const ref = requirement.materialReservation;
   const link = await ctx.db.prepare("SELECT * FROM cws_material_links WHERE company_id=? AND status='active' AND link_id=?")
@@ -93,16 +134,14 @@ async function reservation(env, ctx, state, row, requirement) {
       result.sourceTaskId && result.sourceTaskId !== (row.ganttTaskId || row.sourceTaskId))
     conflict('Reservering, project of middel komt niet meer overeen.', 'RESERVATION_MISMATCH');
   fresh(result.assessedAt);
-  if (result.resourceStatus !== 'verified' || result.status !== 'incomplete' ||
-      !Array.isArray(result.blockers) || result.blockers.length)
-    conflict('Controleer de beschikbaarheid en bevestigingen in CWS Materiaal.', 'RESERVATION_BLOCKED');
+  const executionStatus = executionDecision(result);
   const start = instant(row.date, row.startTime), end = instant(row.date, row.endTime);
   if (!(start < end && Date.parse(result.startDate) <= start && end <= Date.parse(result.endDate)) ||
       !(requirement.quantity > 0 && Number.isFinite(result.quantity) && requirement.quantity <= result.quantity) ||
       !requirement.unit || requirement.unit !== result.unit)
-    conflict('Controleer de periode, het aantal en de eenheid van de reservering.', 'RESERVATION_COVERAGE');
-  // Native resource verification never attests to drawing, worksite or transport readiness.
-  return { status: 'verified', version: result.version, assessedAt: result.assessedAt };
+    conflict(materialAdvisory('COVERAGE'), 'RESERVATION_COVERAGE');
+  return { status: 'verified', source: 'cws-material', executionStatus,
+    version: result.version, assessedAt: result.assessedAt };
 }
 
 export async function checkSource(env, ctx, state, row, requirement) {
@@ -120,7 +159,7 @@ function linked(env, ctx, row) {
 
 // No writes or automatic approval. The caller includes the returned guards and
 // audit in the same versioned transaction as the release or schedule change.
-export async function verifyReleaseChanges(env, ctx, before, after, { guard = true } = {}) {
+export async function verifyReleaseChanges(env, ctx, before, after, { guard = true, warnings } = {}) {
   const previous = new Map(asList(before.planningAssignments).map(row => [row?.id, row]));
   const checked = [], reservations = new Set();
   for (const row of asList(after.planningAssignments)) {
@@ -145,6 +184,10 @@ export async function verifyReleaseChanges(env, ctx, before, after, { guard = tr
       const result = await checkSource(env, ctx, after, row, r);
       if (result.status !== 'verified' || result.revision && result.revision !== r.weldRevision)
         conflict('Controleer de actuele inspectierevisie en bevestig opnieuw.', 'INSPECTION_REVISION_CHANGED');
+      if (result.executionStatus === 'resource-only' && warnings &&
+          !warnings.some(w => w.itemId === row.id && w.code === 'MATERIAL_RESOURCE_ONLY'))
+        warnings.push({ code: 'MATERIAL_RESOURCE_ONLY', itemId: row.id,
+          message: materialAdvisory('RESOURCE_ONLY') });
       checked.push({ assignmentId: row.id, projectId: row.projectId, requirementId: r.id,
         reservationId: r.materialReservation?.id, ...result });
     }

@@ -41,7 +41,7 @@ async function setup(t) {
         planningCompanyId: 'one', planningProjectId: project.planningProjectId, planningResourceId: 'GAS',
         materialResourceId: 'canonical', resourceType: 'material', sourceTaskId: 'T-N03', quantity: 3, unit: 'liter',
         startDate: '2026-12-07T12:00:00Z', endDate: '2026-12-07T13:00:00Z', assessedAt: new Date().toISOString(),
-        resourceStatus: 'verified', status: 'incomplete', blockers: [], ...supply });
+        resourceStatus: 'verified', status: 'incomplete', executionStatus: 'ready', blockers: [], ...supply });
     } }
   };
   t.mock.method(globalThis, 'fetch', async (uri, init) => {
@@ -169,10 +169,75 @@ test('both move preview and confirmation recheck reservation and the inspection 
   assert.equal((await f.read()).version, 4);
 });
 
+test('linked work needs a current full decision, including start and scenario confirmation', async t => {
+  const f = await setup(t), r = material();
+  f.row.requirements = [r];
+  f.row.releaseStatus = 'released';
+  for (const decision of ['incomplete', 'blocked', undefined, 'invalid', null]) {
+    f.supply.executionStatus = decision;
+    assert.equal((await f.check(r)).code, 'RESERVATION_BLOCKED');
+    assert.equal((await f.save()).code, 'RESERVATION_BLOCKED');
+  }
+  f.supply.executionStatus = 'ready';
+  f.supply.blockers = ['CONTROL_REQUIRED', 'Internal fixture only'];
+  const denied = await f.save();
+  assert.deepEqual(denied.details, { source: 'cws-material', reason: 'CONTROL_REQUIRED' });
+  assert.match(denied.error, /CWS Materiaal/);
+  assert.ok(!JSON.stringify(denied).includes('Internal fixture only'));
+  f.supply.blockers = [];
+  assert.equal((await f.save()).http, 200);
+  f.supply.endDate = '2026-12-08T13:00:00Z';
+  const proposal = await f.move({ action: 'preview', assignmentIds: [f.row.id], baseVersion: 3, days: 1 });
+  assert.equal(proposal.http, 200);
+  f.supply.executionStatus = 'incomplete';
+  assert.equal((await f.move({ action: 'confirm', id: proposal.id, confirmed: true })).details.reason, 'INCOMPLETE');
+  f.row.status = 'bezig';
+  assert.equal((await f.save(3)).details.reason, 'INCOMPLETE');
+  assert.equal((await f.read()).version, 3);
+  f.supply.executionStatus = 'ready';
+  assert.equal((await f.save(3)).http, 200);
+});
+
+test('standalone reservations preserve narrow verification and never waive a required check', async t => {
+  const f = await setup(t), r = material();
+  f.row.requirements = [r];
+  f.supply.sourceTaskId = '';
+  for (const decision of [undefined, 'incomplete']) {
+    f.supply.executionStatus = decision;
+    assert.equal((await f.check(r)).executionStatus, 'resource-only');
+  }
+  f.supply.blockers = ['CONTROL_REQUIRED'];
+  assert.equal((await f.check(r)).details.reason, 'CONTROL_REQUIRED');
+  f.supply.blockers = [];
+  f.row.releaseStatus = 'released';
+  assert.equal((await f.save()).http, 200);
+  f.supply.executionStatus = 'blocked';
+  f.row.status = 'bezig';
+  assert.equal((await f.save(3)).code, 'RESERVATION_BLOCKED');
+});
+
+test('draft move reports coverage and source blockers before confirmation without booking', async t => {
+  const f = await setup(t);
+  f.row.requirements = [material()];
+  assert.equal((await f.save()).http, 200);
+  const input = { action: 'preview', assignmentIds: [f.row.id], baseVersion: 3, days: 1 };
+  const proposal = await f.move(input);
+  assert.equal(proposal.http, 200, JSON.stringify(proposal));
+  assert.ok(proposal.warnings.some(w => w.code === 'RESERVATION_COVERAGE' && w.itemId === f.row.id));
+  f.supply.blockers = ['ASSET_TRANSPORT'];
+  const other = await f.move(input);
+  assert.ok(other.warnings.some(w => w.code === 'RESERVATION_BLOCKED' && w.message.includes('transportperiode')));
+  assert.equal((await f.read()).version, 3);
+  assert.deepEqual(f.calls, ['readiness', 'readiness']);
+  assert.equal((await f.move({ action: 'confirm', id: other.id, confirmed: true })).http, 200);
+  assert.deepEqual(f.calls, ['readiness', 'readiness']);
+});
+
 test('no access across companies, viewer requests and revoked planning roles', async t => {
   const f = await setup(t);
   await f.db.prepare("INSERT INTO cws_memberships(company_id,email,role,active) VALUES('one','view@example.test','viewer',1)").run();
   assert.equal((await f.check(inspection(), 'view@example.test')).http, 403);
+  assert.equal((await f.check(material(), 'view@example.test')).http, 403);
   assert.equal((await f.check(inspection(), owner, 'two')).code, 'EVIDENCE_PROJECT_INVALID');
   assert.deepEqual(f.calls, []);
   f.row.releaseStatus = 'released';

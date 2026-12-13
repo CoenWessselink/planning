@@ -559,7 +559,11 @@
           status.value='pending';preview();
         }
         refreshControls();
-        note.textContent=t('Bron gecontroleerd. Bevestig zelf de voorwaarde en de vrijgave.');
+        if(data.source==='cws-material'){
+          note.textContent=data.executionStatus==='ready'
+            ? t('CWS Materiaal heeft de reservering en de uitvoering gecontroleerd. Bevestig zelf de voorwaarde en de vrijgave.')
+            : t('CWS Materiaal bevestigt alleen de reservering. Controleer de uitvoering handmatig.');
+        }else note.textContent=t('Bron gecontroleerd. Bevestig zelf de voorwaarde en de vrijgave.');
       });
       row.addEventListener('input',event=>{
         if(event.target===list)return;
@@ -1076,7 +1080,7 @@
         preview = result;
         output.innerHTML = `<table class="dp-detail-table"><thead><tr>${['Werkpakket','Huidig','Voorstel'].map(key=>`<th>${esc(t(key))}</th>`).join('')}</tr></thead><tbody>${result.changes.map(change=>
           `<tr><th>${esc(items.get(change.before.id)?.title || change.before.id)}</th><td>${esc(displaySlot(change.before))}</td><td>${esc(displaySlot(change.after))}</td></tr>`).join('')}</tbody></table>
-          ${result.warnings.length ? '<ul>'+result.warnings.map(issue=>'<li>'+esc(t(issue.message))+'</li>').join('')+'</ul>' : ''}`;
+          ${result.warnings.length ? '<ul>'+result.warnings.map(issue=>'<li>'+esc((items.get(issue.itemId)?.title ? items.get(issue.itemId).title+' · ' : '')+t(issue.message))+'</li>').join('')+'</ul>' : ''}`;
         confirm.hidden = false;
       } finally { controls.disabled = false; }
     }, {testid:'dp-preview-move'});

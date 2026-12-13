@@ -56,7 +56,8 @@ try {
   const day = new Date(Date.now() + 10 * 86400000);
   while (day.getUTCDay() !== 1) day.setUTCDate(day.getUTCDate() + 1);
   const date = day.toISOString().slice(0, 10);
-  const requested = expect(await f.planning({ action: 'save', requestId: 'release-test', resourceType: 'material',
+  const sourceTaskId = process.argv.includes('--standalone') ? '' : 'T-assembly';
+  const requested = expect(await f.planning({ action: 'save', requestId: 'release-test', resourceType: 'material', sourceTaskId,
     planningProjectId: 'P1', planningResourceId: 'PROP', quantity: 5, unit: 'st', name: 'Isolated release',
     startDate: date + 'T04:00:00Z', endDate: date + 'T16:00:00Z', status: 'active', requireConfirmation: true }));
   const state = expect(await invoke(onRequestGet, '/api/state?payload=raw-state'));
@@ -72,6 +73,7 @@ try {
   const row = { id: 'release', dayPlanningVersion: 1, title: 'Montage', projectId: 'P1', date, departmentId: 'D1',
     startTime: '08:00', endTime: '09:00', hours: 1, requiredPeople: 1, employeeIds: [jan.id], resourceBookings: [],
     source: 'manual', hoursSource: 'manual-assignment', requirements: [requirement], releaseStatus: 'concept' };
+  if (sourceTaskId) row.ganttTaskId = sourceTaskId;
   state.planningAssignments = [row];
   const save = baseVersion => invoke(onRequestPut, '/api/state', { method: 'PUT', body: { state, baseVersion } });
   const preview = () => invoke(onRequestPost, '/api/planning/readiness', { method: 'POST', body: { ...row, requirement } });
@@ -83,7 +85,26 @@ try {
     requestId: 'release-confirm', decision: 'confirmed' }));
   assert.equal(expect(await save(3), 409).code, 'VERSION_CONFLICT');
   ref.version = confirmed.version;
-  assert.equal(expect(await preview()).status, 'verified');
+  const review = async (decision, requestId) => {
+    const { review } = expect(await f.material('/api/planning/readiness?id=' + requested.id));
+    const controls = review.controls.map(({ category }) => ({ category, required: true,
+      decision: category === 'drawings' ? decision : 'verified', source: 'Internal fixture only' }));
+    expect(await f.material('/api/actions/warehouse', { operation: 'review', requestId, controls,
+      id: requested.id, version: confirmed.version, basis: review.basis, revision: review.revision }));
+  };
+  if (sourceTaskId) {
+    assert.equal(expect(await preview(), 409).details.reason, 'INCOMPLETE');
+    assert.equal(expect(await save(3), 409).details.reason, 'INCOMPLETE');
+    await review('unknown', 'review-open');
+    const denied = expect(await save(3), 409);
+    assert.deepEqual(denied.details, { source: 'cws-material', reason: 'CONTROL_REQUIRED' });
+    assert.ok(!JSON.stringify(denied).includes('Internal fixture only'));
+    await review('verified', 'review-release');
+  }
+  const decision = expect(await preview());
+  assert.equal(decision.status, 'verified');
+  assert.equal(decision.executionStatus, sourceTaskId ? 'ready' : 'resource-only');
+  assert.ok(!JSON.stringify(decision).includes('Internal fixture only'));
   assert.equal(expect(await invoke(onRequestGet, '/api/state?payload=raw-state')).planningAssignments[0].releaseStatus, 'concept');
   if (withWeld) {
     const [conform, blocked] = localInspections();
@@ -97,6 +118,13 @@ try {
     row.requirements[1] = { ...conform, weldRevision: verified.revision };
   }
   expect(await save(3));
+  if (sourceTaskId) {
+    row.status = 'bezig';
+    await review('blocked', 'review-stop');
+    assert.equal(expect(await save(4), 409).details.reason, 'CONTROL_REJECTED');
+    assert.notEqual(expect(await invoke(onRequestGet, '/api/state?payload=raw-state')).planningAssignments[0].status, 'bezig');
+    console.log('PASS activity: incomplete, mandatory drawing missing, verified, approval withdrawn before start without changing the reservation version.');
+  }
   expect(await f.material('/api/planning/actions/cancel', { id: requested.id, version: confirmed.version, requestId: 'cancel-fixture' }));
   row.status = 'bezig';
   assert.equal(expect(await save(4), 409).code, 'VERSION_CONFLICT');

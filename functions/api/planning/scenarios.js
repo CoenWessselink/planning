@@ -1,4 +1,4 @@
-import { authorityStatements, verifyReleaseChanges } from '../_release_evidence.js';
+import { authorityStatements, checkSource, materialAdvisory, verifyReleaseChanges } from '../_release_evidence.js';
 import { requireCompanyContext } from '../_tenancy.js';
 import { requireModule } from '../_module_scope.js';
 import { assertSameOrigin, canWriteState, errorResponse, httpError, json, optionsResponse, prepareAudit } from '../_shared.js';
@@ -28,7 +28,38 @@ function slot(row) {
   return { id: row.id, date: row.date, startTime: row.startTime, endTime: row.endTime };
 }
 
-async function simulate(ctx, baseVersion, command) {
+// A draft may move even if a booking does not cover the new slot. Check the
+// proposed time with the same signed, read-only action used for release.
+// Only expose local, actionable reasons. Never copy a remote error or details.
+async function draftWarnings(ctx, next, items, warnings) {
+  for (const item of items) {
+    if (item.releaseStatus === 'released' || ['bezig', 'gereed'].includes(item.status)) continue;
+    const reservations = item.requirements.filter(r => r.materialReservation);
+    if (!reservations.length) continue;
+    const warn = (code, message) => {
+      if (!warnings.some(w => w.itemId === item.id && w.message === message))
+        warnings.push({ code, itemId: item.id, message });
+    };
+    warn('MATERIAL_RESERVATION_UNCHANGED', 'Controleer de gekoppelde reservering in CWS Materiaal voor vrijgave. Verplaatsen wijzigt de reservering niet.');
+    for (const requirement of reservations) {
+      try {
+        const result = await checkSource(ctx.env, ctx, next, item, requirement);
+        if (result.executionStatus === 'resource-only')
+          warn('MATERIAL_RESOURCE_ONLY', materialAdvisory('RESOURCE_ONLY'));
+      } catch (error) {
+        if (error.code === 'RESERVATION_COVERAGE')
+          warn(error.code, materialAdvisory('COVERAGE'));
+        else if (error.code === 'RESERVATION_BLOCKED' && error.details?.source === 'cws-material')
+          warn(error.code, materialAdvisory(error.details.reason));
+        else if (error.status)
+          warn('MATERIAL_UNVERIFIED', materialAdvisory('UNVERIFIED'));
+        else throw error;
+      }
+    }
+  }
+}
+
+async function simulate(ctx, baseVersion, command, previewOnly = false) {
   const { db } = ctx;
   const current = await readActiveState(db, { recover: false });
   if (current.version !== baseVersion) throw stale();
@@ -52,9 +83,11 @@ async function simulate(ctx, baseVersion, command) {
   }
   assertDayPlanningChanges(before, next);
   const materialAuthority = await materialStateAuthority(db, before, next);
-  const evidence = await verifyReleaseChanges(ctx.env, ctx, before, next, { guard: false });
+  const warnings = [...proposal.warnings];
+  const evidence = await verifyReleaseChanges(ctx.env, ctx, before, next, { guard: false, warnings });
+  if (previewOnly) await draftWarnings(ctx, next, proposal.items, warnings);
   return {
-    next, materialAuthority, evidence, warnings: proposal.warnings,
+    next, materialAuthority, evidence, warnings,
     changes: selected.map((row, i) => ({ before: slot(row), after: slot(proposal.items[i]) }))
   };
 }
@@ -63,7 +96,7 @@ async function preview(ctx, input) {
   const baseVersion = input.baseVersion;
   if (!Number.isSafeInteger(baseVersion) || baseVersion < 0) throw httpError('De basisversie ontbreekt of is ongeldig.', 428, 'BASE_VERSION_REQUIRED');
   const command = moveCommand(input);
-  const { changes, warnings } = await simulate(ctx, baseVersion, command);
+  const { changes, warnings } = await simulate(ctx, baseVersion, command, true);
   const args = [ctx.tenantId, ctx.identity.email, baseVersion, JSON.stringify(command)];
   const scenario = await ctx.db.prepare(`INSERT INTO cws_planning_move_scenarios(id,company_id,owner_email,base_version,change_json)
     VALUES(?,?,?,?,?) ON CONFLICT(company_id,owner_email,base_version,change_json)
