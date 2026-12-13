@@ -3,6 +3,20 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Montageweek":{"en":"Installation week","de":"Montagewoche"},
+    "Kolomkop":{"en":"Column heading","de":"Spaltenüberschrift"},
+    "Monteurs":{"en":"Fitters","de":"Monteure"},
+    "Bus":{"en":"Van","de":"Transporter"},
+    "Tijdstip":{"en":"Time","de":"Uhrzeit"},
+    "Werkzaamheden":{"en":"Work","de":"Arbeiten"},
+    "Vrije regel":{"en":"Free row","de":"Freie Zeile"},
+    "Vrije regel bewerken":{"en":"Edit free row","de":"Freie Zeile bearbeiten"},
+    "+ Vrije regel":{"en":"+ Free row","de":"+ Freie Zeile"},
+    "Persoonlijke tekstregel. Geen boeking, geen uren en niet op gedeelde afdrukken.":{"en":"Personal note only. Does not book hours or appear on shared prints.","de":"Persönliche Notiz. Keine Buchungsstunden und keine Ausgabe auf geteilten Ausdrucken."},
+    "De persoonlijke indeling is vol. Verwijder eerst oude regels.":{"en":"The personal layout is full. Remove old rows first.","de":"Persönliches Layout ist voll. Zuerst alte Zeilen entfernen."},
+    "Positie":{"en":"Position","de":"Position"},
+    "Onderaan":{"en":"At bottom","de":"Am Ende"},
+    "Voor":{"en":"Before","de":"Vor"},
     "Ontgrendel het werk eerst. Begonnen, vrijgegeven en geboekt werk blijft behouden.":{"en":"Unlock the work first. Work in progress, released work and logged hours are protected.","de":"Arbeit zuerst entsperren. Begonnene und freigegebene Arbeiten sowie gebuchte Stunden bleiben geschützt."},
     "Verwijder tijden, mensen en middelen. Datum, benodigde uren, voorwaarden en de koppeling met het hoofdplan blijven behouden.":{"en":"Remove times, people and resources. Keep the date, required hours, conditions and master schedule link.","de":"Zeiten, Personen und Ressourcen entfernen. Datum, benötigte Stunden, Bedingungen und Verknüpfung zum Hauptplan bleiben erhalten."},
     "Terug naar werkvoorraad":{"en":"Return to backlog","de":"Zurück zum Arbeitsvorrat"},

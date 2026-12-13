@@ -968,9 +968,54 @@
   }
 
   function openColumns(){
-    const ctx=B().getState(),columns=B().getColumns(),selected=new Set(ctx.columns||[]),ordered=columns.slice().sort((a,b)=>{const ia=ctx.columns.indexOf(a.key),ib=ctx.columns.indexOf(b.key);return(ia<0?100:ia)-(ib<0?100:ib);});
-    const d=dialog('Kolommen kiezen',`<p class="dp-muted">${esc(t('Kies de zichtbare kolommen. Sleep de kolommen in de tabel of gebruik de pijlen voor de volgorde.'))}</p><div data-column-list></div>`,{testid:'dp-columns-dialog',wide:false});
-    const render=()=>{$('[data-column-list]',d.el).innerHTML=ordered.map((c,i)=>`<div class="dp-column-choice" draggable="true" data-column-key="${esc(c.key)}"><label><input type="checkbox" value="${esc(c.key)}" ${selected.has(c.key)?'checked':''}>${esc(c.label)}</label><div><button type="button" data-column-up="${i}" aria-label="${esc(t('Omhoog'))}" ${i===0?'disabled':''}>↑</button><button type="button" data-column-down="${i}" aria-label="${esc(t('Omlaag'))}" ${i===ordered.length-1?'disabled':''}>↓</button></div></div>`).join('');$$('input',d.el).forEach(n=>n.onchange=()=>n.checked?selected.add(n.value):selected.delete(n.value));$$('[data-column-up],[data-column-down]',d.el).forEach(n=>n.onclick=()=>{const i=Number(n.dataset.columnUp??n.dataset.columnDown),j=i+(n.dataset.columnUp!==undefined?-1:1);[ordered[i],ordered[j]]=[ordered[j],ordered[i]];render();});$$('[data-column-key]',d.el).forEach(n=>{n.ondragstart=e=>e.dataTransfer.setData('text/x-cws-column',n.dataset.columnKey);n.ondragover=e=>e.preventDefault();n.ondrop=e=>{e.preventDefault();const key=e.dataTransfer.getData('text/x-cws-column'),from=ordered.findIndex(c=>c.key===key),to=ordered.findIndex(c=>c.key===n.dataset.columnKey);if(from<0||to<0)return;ordered.splice(to,0,ordered.splice(from,1)[0]);render();};});};render();d.action('Annuleren',()=>d.close());d.action('Toepassen',()=>{if(!selected.size)throw new Error(t('Kies minimaal één kolom.'));B().setState({columns:ordered.filter(c=>selected.has(c.key)).map(c=>c.key),...(window.matchMedia('(max-width: 700px)').matches?{layout:'table'}:{})});d.close();},{primary:true});return d;
+    const ctx=B().getState(),classic=ctx.layout==='classic';
+    const columns=B().getColumns(),selected=new Set(ctx.columns||[]),headers={...ctx.classicHeaders};
+    const ordered=columns.slice().sort((a,b)=>{
+      const ia=ctx.columns.indexOf(a.key),ib=ctx.columns.indexOf(b.key);
+      return (ia<0?100:ia)-(ib<0?100:ib);
+    });
+    const extra=classic?'<button type="button" class="dp-button" data-montage>'+esc(t('Montageweek'))+'</button>':'';
+    const d=dialog('Kolommen kiezen','<p class="dp-muted">'+esc(t('Kies de zichtbare kolommen. Sleep de kolommen in de tabel of gebruik de pijlen voor de volgorde.'))+'</p>'+extra+'<div data-column-list></div>',{testid:'dp-columns-dialog',wide:false});
+    function render(){
+      const list=$('[data-column-list]',d.el);
+      list.innerHTML=ordered.map((c,i)=>{
+        const title=classic?'<input class="dp-input" maxlength="80" data-heading="'+esc(c.key)+'" aria-label="'+esc(t('Kolomkop')+' '+c.label)+'" value="'+esc(headers[c.key]??c.label)+'">':'';
+        return '<div class="dp-column-choice" draggable="true" data-column-key="'+esc(c.key)+'">'+
+          '<label><input type="checkbox" value="'+esc(c.key)+'" '+(selected.has(c.key)?'checked':'')+'>'+esc(c.label)+'</label>'+title+
+          '<div><button type="button" data-column-up="'+i+'" aria-label="'+esc(t('Omhoog'))+'" '+(!i?'disabled':'')+'>↑</button>'+
+          '<button type="button" data-column-down="'+i+'" aria-label="'+esc(t('Omlaag'))+'" '+(i===ordered.length-1?'disabled':'')+'>↓</button></div></div>';
+      }).join('');
+      $$('input[type="checkbox"]',list).forEach(n=>n.onchange=()=>n.checked?selected.add(n.value):selected.delete(n.value));
+      $$('[data-heading]',list).forEach(n=>n.oninput=()=>headers[n.dataset.heading]=n.value);
+      $$('[data-column-up],[data-column-down]',list).forEach(n=>n.onclick=()=>{
+        const i=Number(n.dataset.columnUp??n.dataset.columnDown),j=i+(n.dataset.columnUp!==undefined?-1:1);
+        [ordered[i],ordered[j]]=[ordered[j],ordered[i]];render();
+      });
+      $$('[data-column-key]',list).forEach(n=>{
+        n.ondragstart=e=>e.dataTransfer.setData('text/x-cws-column',n.dataset.columnKey);
+        n.ondragover=e=>e.preventDefault();
+        n.ondrop=e=>{
+          e.preventDefault();
+          const key=e.dataTransfer.getData('text/x-cws-column'),from=ordered.findIndex(c=>c.key===key),to=ordered.findIndex(c=>c.key===n.dataset.columnKey);
+          if(from<0||to<0)return;
+          ordered.splice(to,0,ordered.splice(from,1)[0]);render();
+        };
+      });
+    }
+    if(classic)$('[data-montage]',d.el).onclick=()=>{
+      const keys=['notes','people','vehicles','time','activity','supplies','project'];
+      Object.assign(headers,{notes:'',people:t('Monteurs'),vehicles:t('Bus'),time:t('Tijdstip'),activity:t('Werkzaamheden'),supplies:t('Benodigdheden'),project:t('Project')});
+      selected.clear();keys.forEach(key=>selected.add(key));
+      const rank=column=>selected.has(column.key)?keys.indexOf(column.key):100;
+      ordered.sort((a,b)=>rank(a)-rank(b));render();
+    };
+    render();d.action('Annuleren',()=>d.close());
+    d.action('Toepassen',()=>{
+      if(!selected.size)throw new Error(t('Kies minimaal één kolom.'));
+      B().setState({columns:ordered.filter(c=>selected.has(c.key)).map(c=>c.key),...(classic?{classicHeaders:headers}:window.matchMedia('(max-width: 700px)').matches?{layout:'table'}:{})});
+      d.close();
+    },{primary:true});
+    return d;
   }
 
   function canSimulateMove() {

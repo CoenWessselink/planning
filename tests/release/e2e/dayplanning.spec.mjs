@@ -1118,3 +1118,72 @@ test('returning linked work to backlog preserves the source exactly once and fre
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({id:'N01',sourceTaskId:'T-N01',hours:4,startTime:'',endTime:'',employeeIds:[],resourceBookings:[]});
 });
+
+test('classic installation week repeats personal headings, free notes and blank rows without adding bookings',async({page,context,request,baseURL})=>{
+  const seed=dayPlanningB0();
+  seed.planningAssignments.find(a=>a.id==='N01').resourceBookings.push({resourceId:'BUS',quantity:1});
+  const company=await fixture(request,baseURL,seed), f=await openBoard(page,context,baseURL,company);
+  const original=await serverState(request,baseURL,company);
+  const layout=f.locator('[data-dp="layout"]');
+  await layout.selectOption('classic');
+  await f.locator('[data-action="columns"]').click();
+  const dialog=f.getByTestId('dp-columns-dialog');
+  await dialog.locator('[data-montage]').click();
+  await dialog.locator('[data-heading=people]').fill('Montageploeg');
+  await dialog.getByRole('button',{name:'Toepassen',exact:true}).click();
+  const week=f.locator('[data-board-day]'), first=week.first();
+  await expect(week.locator('thead th').filter({hasText:'Montageploeg'})).toHaveCount(5);
+  const cells=first.locator('[data-assignment-id=N01] td');
+  await expect(cells.nth(1)).toContainText('Jan, Piet');
+  await expect(cells.nth(2)).toContainText('Bedrijfsbus 1');
+  await expect(cells.nth(5)).toContainText('Lasbank 1, Hijsklemmen × 4');
+  for(const text of ['Pauze <vrij>','']){
+    await first.locator('header [data-action="classic-line"]').click();
+    await f.locator('[data-line-column=notes]').fill(text);
+    await f.getByRole('button',{name:'Opslaan',exact:true}).click();
+  }
+  await expect(first.locator('[data-classic-line]')).toHaveCount(2);
+  await layout.selectOption('calendar');await layout.selectOption('table');await layout.selectOption('board');
+  await layout.selectOption('classic');
+  await expect(first.locator('[data-classic-line]').first()).toContainText('Pauze <vrij>');
+  await expectTotals(f,{roster:192}); // five 40-hour shifts less eight hours of leave
+  expect((await serverState(request,baseURL,company)).state.planningAssignments).toEqual(original.state.planningAssignments);
+  await page.reload();
+  await expect(first.locator('[data-classic-line]')).toHaveCount(2);
+});
+
+test('extended day report renders two weeks on A4, A3 and A2 in both orientations without publishing personal notes',async({page,context,request,baseURL,browserName},info)=>{
+  test.skip(browserName!=='chromium','PDF output requires Chromium');
+  const seed=dayPlanningB0();
+  seed.planningAssignments.push({id:'extra',projectId:'P-26041',departmentId:'PR',date:'2026-12-15',title:'Montage inspectie',startTime:'08:00',endTime:'09:00',hours:1,employeeIds:['JAN'],requiredPeople:1,notes:'Tekeningen meenemen',source:'manual'});
+  const company=await fixture(request,baseURL,seed), f=await openBoard(page,context,baseURL,company);
+  const output=await context.newPage();
+  try{
+    await f.locator('[data-print-current]').click();
+    await f.locator('#cwsPrint-period').selectOption('custom');
+    await f.locator('#cwsPrint-end').fill('2026-12-15');
+    const preview=f.frameLocator('#cwsPrintPreview');
+    for(const layout of ['week','list','calendar','timeline']){
+      await f.locator('#cwsPrint-layout').selectOption(layout);
+      for(const [paper,x,y] of [['A4',210,297],['A3',297,420],['A2',420,594]]){
+        await f.locator('#cwsPrint-paper').selectOption(paper);
+        for(const orientation of ['portrait','landscape']){
+          await f.locator('#cwsPrint-orientation').selectOption(orientation);
+          await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();
+          await expect(preview.locator('[data-print-row]')).toHaveCount(6);
+          await expect(preview.locator('body')).toContainText('Tekeningen meenemen');
+          await expect(preview.locator('cws-resource-lists,.dp-lists-slot,[data-classic-line]')).toHaveCount(0);
+          const html=await f.locator('#cwsPrintPreview').getAttribute('srcdoc');
+          await output.setContent(html);
+          await output.evaluate(()=>document.fonts.ready);
+          const pdf=await output.pdf({preferCSSPageSize:true,printBackground:true,path:info.outputPath(layout+'-'+paper+'-'+orientation+'.pdf')});
+          const media=pdf.toString('latin1').match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+          expect(media).toBeTruthy();
+          const [w,h]=orientation==='portrait'?[x,y]:[y,x];
+          expect(Math.abs(Number(media[1])*25.4/72-w)).toBeLessThan(0.7);
+          expect(Math.abs(Number(media[2])*25.4/72-h)).toBeLessThan(0.7);
+        }
+      }
+    }
+  }finally{await output.close();}
+});
