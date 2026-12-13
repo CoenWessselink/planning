@@ -3,6 +3,8 @@ import {requirePlatformContext} from './_tenancy.js';
 import {revisionAvailable} from './_revision_mail.js';
 import {available as planboardAvailable} from './_planboard_revision_mail.js';
 
+import {invitationMailConfigured} from './_mail.js';
+
 const pageSize = 20;
 const invalid = () => httpError('Ongeldige selectie voor mailstatus.',400,'MAIL_QUERY_INVALID');
 const revisionFields = available => `mail_status AS status, mail_attempts AS attempts,
@@ -39,7 +41,7 @@ const streams = {
 // They are never joined into an individual customer's activity.
 const inbox = {
   table:'cws_inbox_notifications', scope:'1=1',
-  fields:'status, source_kind AS kind, attempted_at AS attemptedAt'
+  fields:'status, source_kind AS kind, attempted_at AS attemptedAt, CASE WHEN length(trim(recipient))>0 THEN 1 ELSE 0 END AS addressed'
 };
 
 const statuses = new Set(['not_sent','pending','queued','sending','sent','delivered',
@@ -60,13 +62,14 @@ function timestamp(value) {
   return Number.isFinite(time) ? new Date(time).toISOString() : null;
 }
 
-function view(row, source) {
+function view(row, source, configured) {
   const status = statuses.has(row.status) ? row.status : 'unknown';
   const attemptedAt = timestamp(row.attemptedAt);
   const nextAttemptAt = timestamp(row.nextAttemptAt);
   const errorCode = row.errorCode ? (knownErrors.has(row.errorCode) ? row.errorCode : 'OTHER') : null;
   return {
-    createdAt:timestamp(row.createdAt), status, attemptedAt, nextAttemptAt, errorCode,
+    createdAt:timestamp(row.createdAt), status,
+    ...(source==='inbox' && status==='pending' ? {waitingForSettings:!configured || !row.addressed} : {}), attemptedAt, nextAttemptAt, errorCode,
     attempts:Number.isSafeInteger(row.attempts) && row.attempts>=0 ? row.attempts : null,
     providerAccepted:status==='sent'||status==='delivered',
     providerReportedDelivery:status==='delivered',
@@ -76,7 +79,7 @@ function view(row, source) {
   };
 }
 
-async function page(db, source, companyId, before) {
+async function page(db, source, companyId, before, env) {
   const {table, fields, scope='company_id=?'} = source==='inbox' ? inbox : streams[source];
   const values = companyId ? [companyId] : [];
   if (before) values.push(before);
@@ -84,7 +87,8 @@ async function page(db, source, companyId, before) {
     FROM ${table} AS d WHERE ${scope}${before ? ' AND d.rowid<?' : ''}
     ORDER BY d.rowid DESC LIMIT ?`).bind(...values,pageSize+1).all();
   const rows = results.slice(0,pageSize);
-  return {items:rows.map(row=>view(row,source)), before:results.length>pageSize ? rows.at(-1).position : null};
+  const configured = source==='inbox' && invitationMailConfigured(env);
+  return {items:rows.map(row=>view(row,source,configured)), before:results.length>pageSize ? rows.at(-1).position : null};
 }
 
 export async function onRequestGet(context) {
@@ -106,7 +110,7 @@ export async function onRequestGet(context) {
         throw httpError('Bedrijfsomgeving niet gevonden.',404,'COMPANY_NOT_FOUND');
     }
     const sources = source ? [source] : Object.keys(streams);
-    const pages = await Promise.all(sources.map(async key=>[key, await page(db,key,companyId,before)]));
+    const pages = await Promise.all(sources.map(async key=>[key, await page(db,key,companyId,before,context.env)]));
     return json({ok:true,companyId,streams:Object.fromEntries(pages)});
   } catch (error) { return errorResponse(error); }
 }

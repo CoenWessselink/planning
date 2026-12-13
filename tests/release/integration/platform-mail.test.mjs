@@ -190,3 +190,15 @@ test('index-backed pages stay inside one company across interleaved rows and con
     assert.doesNotMatch(plan,/USE TEMP B-TREE FOR ORDER BY/);
   }
 });
+
+test('operator inbox shows pending messages blocked on settings without mutating or claiming delivery', async t=>{
+  const {db,read}=await fixture(t);
+  await db.prepare("INSERT INTO cws_inbox_notifications(id,source_kind,source_id,recipient,status) VALUES('private-inbox','demo','private-id','private@example.test','pending')").run();
+  const {inbox}=await read('source=inbox');
+  assert.equal(inbox.items[0].status,'pending');
+  assert.equal(inbox.items[0].waitingForSettings,true);
+  assert.equal(inbox.items[0].providerAccepted,false);
+  assert.equal(inbox.items[0].providerReportedDelivery,false);
+  assert.equal(inbox.items[0].attemptedAt,null);
+  assert.equal((await db.prepare("SELECT status FROM cws_inbox_notifications WHERE id='private-inbox'").first()).status,'pending');
+});

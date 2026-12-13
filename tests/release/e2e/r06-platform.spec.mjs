@@ -100,3 +100,13 @@ test('R06 company display name, region and future invoice data persist in the ma
   await portal(page,'abonnement');await expect(page.locator('#billingProfileForm')).toBeVisible();await expect(page.locator('html')).toHaveAttribute('lang','en');await expect(page.locator('#portalMain')).toContainText('Managed manually');await expect(page.locator('.plan-card')).toHaveCount(0);await page.locator('#field-billingAddress').fill('Nieuweweg 15');await page.locator('#field-billingPostalCode').fill('7500 AA');await page.locator('#field-billingCity').fill('Enschede');const profile=apiResponse(page,'/api/billing/profile','PUT');await page.getByRole('button',{name:'Save billing details',exact:true}).click();expect((await profile).ok()).toBe(true);await page.reload();await expect(page.locator('#field-billingAddress')).toHaveValue('Nieuweweg 15');
   await page.setViewportSize({width:390,height:844});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);await evidence(page,testInfo,'company-profile-mobile.png');
 });
+
+test('operator can inspect internal mail separately without a company filter',async({page})=>{
+  await portal(page,'platform');
+  const response=apiResponse(page,'/api/platform-mail','GET');
+  await page.locator('#operator-mail-status summary').click();
+  const r=await response;
+  expect(r.status()).toBe(200);
+  expect(new URL(r.url()).search).toBe('?source=inbox');
+  await expect(page.locator('#operator-mail-status [data-mail-status]')).not.toBeEmpty();
+});

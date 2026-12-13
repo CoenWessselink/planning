@@ -76,3 +76,27 @@ test('alle 53 sectorsjablonen doorlopen sjabloonkeuze, genereren en herladen met
     expect(saved.planningAssignments.filter(a=>a.projectId===id)).toHaveLength(0);
   }
 });
+
+test('sector defaults only apply to new phase tasks and preserve hours after reopening',async({page,context,request,baseURL})=>{
+  const company=await fixture(request,baseURL);
+  await openBoard(page,context,baseURL,company);
+  await page.goto('/index.html?app=instellingen');
+  const frame=page.frameLocator('#appFrame');
+  await frame.locator('[data-settings-view="tables"]').click();
+  await frame.locator('[data-setting-id="fasen"]').click();
+  await frame.locator('#tplCatalog').click();
+  const detail=frame.locator('details').filter({has:frame.getByText('Activeren',{exact:true})}).first();
+  await detail.locator('summary').click();
+  const box=detail.locator('fieldset').first();
+  await box.locator('input').first().fill('6.25');
+  await box.locator('input').last().fill('2');
+  await box.locator('select').selectOption({index:1});
+  const dept=await box.locator('select').inputValue();
+  expect(dept).toBeTruthy();
+  await detail.getByRole('button',{name:'Activeren',exact:true}).click();
+  expect(await page.evaluate(()=>CWS.persistNow('sector-defaults'))).toBe(true);
+  const {state}=await serverState(request,baseURL,company);
+  const template=state.templates.taskSets.find(x=>x.catalogId&&x.phases[0].tasks[0].hours===6.25);
+  expect(template.phases[0].tasks[1]).toMatchObject({dept,days:2,hours:6.25});
+  expect(template.phases[1].tasks[0]).toMatchObject({dept:'',days:1,hours:0});
+});

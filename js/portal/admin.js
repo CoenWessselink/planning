@@ -92,20 +92,22 @@
       <th>Datum</th><th>Product</th><th>E-mailadres</th><th>Status</th><th>Gebruiker</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>${older}`):'';
   }
   function bindMailStatus(ctx,companyId) {
-    const details=$('#planning-mail-status');
+    const inbox=companyId===null;
+    const details=$(inbox?'#operator-mail-status':'#planning-mail-status');
     if(!details)return;
-    const sources={welcome:_t('Welkom'),invitation:_t('Uitnodigingen'),workPackage:_t('Werkpakket'),invoice:_t('Factuur'),gantt:'Gantt',planboard:_t('Planbord')};
+    const intake={contact:registryText('Contact','Contact','Kontakt'),demo:'Demo',support:'Support',support_reply:registryText('Antwoord support','Support reply','Supportantwort')};
+    const sources={inbox:registryText('Interne meldingen','Internal notifications','Interne Meldungen'),welcome:_t('Welkom'),invitation:_t('Uitnodigingen'),workPackage:_t('Werkpakket'),invoice:_t('Factuur'),gantt:'Gantt',planboard:_t('Planbord')};
     const notices={trial:_t('Proefperiode'),reminder:_t('Herinnering'),subscription:_t('Abonnement'),
       payment_failed:_t('Betaling mislukt'),cancellation:_t('Opzegging'),permissions:_t('Rechten gewijzigd')};
     const mailLabels={sent:_t('Aangeboden aan maildienst'),not_configured:_t('Mailinstelling vereist'),
       cancelled:_t('Geannuleerd'),delivered:_t('Bezorging gemeld')};
-    const mailStatus=(item,esc)=>Object.hasOwn(mailLabels,item.status)
+    const mailStatus=(item,esc)=>item.waitingForSettings?esc(registryText('Wacht op mailinstelling of ontvanger','Waiting for mail configuration or recipient','Wartet auf E-Mail-Konfiguration oder Empfänger')):Object.hasOwn(mailLabels,item.status)
       ?L.html`<span class="status ${esc(item.status)}">${esc(mailLabels[item.status])}</span>`:ctx.status(item.status);
     const {esc}=ctx;
     const body=details.querySelector('[data-mail-status]');
     const sourceLabel=source=>source==='service'?registryText('Servicemails','Service messages','Servicemails'):sources[source];
     const row=(item,source)=>L.html`<tr>
-          <td>${esc(source==='service'?notices[item.kind]:sources[source])}</td><td>${esc(clock(item.createdAt))}</td><td>${mailStatus(item,esc)}
+          <td>${esc(source==='inbox'?(intake[item.kind]||sources.inbox):source==='service'?notices[item.kind]:sources[source])}</td><td>${esc(clock(item.createdAt))}</td><td>${mailStatus(item,esc)}
           <small>${esc(item.errorCode||'')}</small></td><td data-label="${esc(_t('Pogingen'))}">${esc(item.attempts??'—')}</td>
           <td data-label="${esc(_t('Volgende poging'))}" ${item.nextAttemptAt?'':'data-empty'}>${item.nextAttemptAt?esc(clock(item.nextAttemptAt)):'—'}</td></tr>`;
     let busy=false;
@@ -122,7 +124,7 @@
           if(busy)return;
           busy=true;button.disabled=true;
           try{
-            const query=new URLSearchParams({companyId,source,before:String(stream.before)});
+            const query=new URLSearchParams({...(inbox?{}:{companyId}),source,before:String(stream.before)});
             const data=await ctx.api('/api/platform-mail?'+query);
             if(!body.isConnected||data.companyId!==companyId)return;
             const page=data.streams[source];
@@ -139,7 +141,7 @@
       if(!details.open||busy)return;
       busy=true;
       try{
-        const data=await ctx.api('/api/platform-mail?'+new URLSearchParams({companyId}));
+        const data=await ctx.api('/api/platform-mail?'+new URLSearchParams(inbox?{source:'inbox'}:{companyId}));
         if(body.isConnected&&data.companyId===companyId)display(data.streams);
       }catch(error){body.textContent=error.message;}
       finally{busy=false;}
@@ -297,7 +299,10 @@
     const {api,esc,heading,button,panel,status,select,field,bindAction}=ctx,result=await api('/api/platform?'+query);
     return {html:heading(_t('Platformbeheer'),_t('Bedrijven, ondersteuning en gebruik in één overzicht.'),registryLink(ctx,{},registryTitle())+button(_t('Bedrijf toevoegen'),'platform-create'))+
       L.html`<div class="stats">${[[_t('Bedrijven'),result.summary.total],[_t('Actief'),result.summary.active],[_t('Open supporttickets'),result.summary.openTickets],[_t('Documentopslag'),bytes(result.summary.usedBytes)]].map(([label,n])=>L.html`<div class="stat"><span>${label}</span><strong>${esc(n)}</strong></div>`).join('')}</div>`+
+      L.html`<details class="panel" id="operator-mail-status"><summary class="panel-head">${esc(registryText('Meldingen van de website en support','Website and support notifications','Website- und Supportmeldungen'))}</summary>
+        <div class="panel-body"><p>${esc(registryText('Een wachtende melding is nog niet verstuurd. Aanbieding aan de maildienst bevestigt geen ontvangst.','Pending messages have not been sent. Provider acceptance does not confirm delivery.','Ausstehende Nachrichten sind noch nicht gesendet. Die Annahme durch den Maildienst bestätigt keinen Empfang.'))}</p><div data-mail-status role="status"></div></div></details>`+
       panel(_t('Alle bedrijven'),`${result.companies.length} ${result.companies.length===1?'bedrijf':'bedrijven'}${result.hasMore?_t(' · eerste 1.000 resultaten, zoek verder met de filters'):''}`,L.html`<form id="companyFilters" class="filter-bar">${field('companySearch',_t('Zoek bedrijf, contact of ID'),query.get('q')||'','search')}${select('companyStatus',_t('Status'),query.get('status')||'',[['',_t('Alle statussen')],['active',_t('Actief')],['pending',_t('In afwachting')],['paused',_t('Gepauzeerd')],['archived',_t('Gearchiveerd')]])}${select('companyPlan',_t('Pakket'),query.get('plan')||'',[['',_t('Alle pakketten')],...result.plans.map(p=>[p,p])])}<div class="filter-actions"><button class="button" type="submit">Zoeken</button>${button(_t('Selectie exporteren'),'export-companies',true)}<span id="companySelection" role="status"></span></div></form><div class="table-wrap"><table id="platformTable"><thead><tr><th><input type="checkbox" id="selectCompanies" aria-label="Alle zichtbare bedrijven selecteren"></th><th>Bedrijf</th><th>Status</th><th>Gebruikers / pakket</th><th>Opslag</th><th>Activiteit</th><th></th></tr></thead><tbody>${result.companies.map((c,i)=>L.html`<tr data-search="${esc([c.name,c.contactEmail,c.id].join(' ').toLowerCase())}" data-status="${esc(c.status)}" data-plan="${esc(c.planKey)}"><td><input type="checkbox" data-company-select="${i}" aria-label="${esc(c.name)} selecteren"></td><td><strong>${esc(c.name)}</strong><small>${esc(c.contactEmail)}</small>${c.openTickets?L.html`<small>${c.openTickets} open supporttickets</small>`:''}</td><td>${status(c.status)}${c.trial?.enabled?L.html`<small>Proefperiode · ${esc({active:'actief',scheduled:'gepland',expired:'afgelopen'}[c.trial.status]||c.trial.status)}</small>`:''}</td><td>${c.activeUsers}${c.seatLimit?' / '+c.seatLimit:''}<small>${esc(c.planKey)} · ${c.pendingInvites} uitnodigingen</small></td><td>${bytes(c.usedBytes)}<small>${c.fileQuotaBytes?Math.round(c.usedBytes/c.fileQuotaBytes*100)+_t('% gebruikt'):_t('Geen opslagruimte')}</small></td><td>${esc(clock(c.lastActivityAt))}</td><td><div class="row-actions">${button(_t('Dossier'),'open-dossier',true,`data-id="${esc(c.id)}"`)}${button(_t('Beheren'),'platform-edit',true,`data-index="${i}"`)}</div></td></tr>`).join('')}<tr class="filter-empty" data-filter-empty hidden><td colspan="7">Geen bedrijven gevonden. Pas je zoekopdracht aan en kies Zoeken.</td></tr></tbody></table></div>`),bind(){
+      bindMailStatus(ctx,null);
       const table=$('#platformTable'),selected=()=>[...table.querySelectorAll('[data-company-select]:checked')].map(e=>result.companies[Number(e.dataset.companySelect)]);
       const update=()=>{const visible=[...table.querySelectorAll('tbody tr[data-search]:not([hidden]) [data-company-select]')],checked=visible.filter(n=>n.checked).length,all=$('#selectCompanies');all.checked=visible.length>0&&checked===visible.length;all.indeterminate=checked>0&&checked<visible.length;all.disabled=!visible.length;table.querySelectorAll('[data-company-select]').forEach(n=>n.closest('tr').classList.toggle('is-selected',n.checked));$('#companySelection').textContent=L.text`${visible.length} zichtbaar · ${selected().length} geselecteerd`;document.querySelector('[data-action=export-companies]').disabled=!selected().length;};
       bindServerFilter(ctx,'#companyFilters',[['#field-companySearch','q'],['#field-companyStatus','status'],['#field-companyPlan','plan']]);

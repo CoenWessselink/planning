@@ -2031,22 +2031,51 @@ let editCtx = { mode:"new", sec:"", id:"" };
       list.replaceChildren();const state=CWS.getState(),sets=state.templates?.taskSets||[],query=search.value.trim().toLocaleLowerCase();
       for(const entry of source.entries){
         if(sector.value&&entry.sector!==sector.value || ![entry.name,entry.sector,...entry.phases.flat()].join(" ").toLocaleLowerCase().includes(query))continue;
-        const installed=sets.find(x=>x.id===entry.id);
+        const installed=sets.find(x=>x.id===entry.id),inputs=[];
         const detail=document.createElement("details"),heading=document.createElement("summary");
         heading.textContent=entry.name+" · "+entry.sector;detail.append(heading);
         for(const [name,...tasks] of entry.phases){const line=document.createElement("p");line.textContent=name+" · "+tasks.join(" → ");detail.append(line);}
         if(CWS.hasPermission("admin_settings")){
+          const words=({en:["Department","Hours per task","Days per task","Optional defaults per phase. Existing templates keep their values. Blank hours do not reserve capacity."],de:["Abteilung","Stunden je Aufgabe","Tage je Aufgabe","Optionale Vorgaben je Phase. Bestehende Vorlagen bleiben unverändert. Ohne Stunden wird keine Kapazität belegt."]})[CWSL.get?.()]||["Afdeling","Uren per taak","Dagen per taak","Optionele beginwaarden per fase. Bestaande sjablonen behouden hun waarden. Zonder uren wordt geen capaciteit gereserveerd."];
+          const hint=document.createElement("small");hint.textContent=words[3];detail.append(hint);
+          const editor=document.createElement("div");detail.append(editor);
+          detail.addEventListener("toggle",()=>{
+            if(!detail.open||inputs.length)return;
+            for(const [name] of entry.phases){
+              const box=document.createElement("fieldset"),legend=document.createElement("legend");
+              legend.textContent=name;box.append(legend);
+              const dept=document.createElement("select"),hours=document.createElement("input"),days=document.createElement("input");
+              dept.innerHTML=settingsDepartmentOptions("");dept.options[0].textContent="—";
+              hours.type=days.type="number";hours.step="0.25";hours.min="0";hours.placeholder="0";
+              days.step=days.min="1";days.placeholder="1";
+              for(const [i,input] of [dept,hours,days].entries()){
+                const field=document.createElement("label");field.textContent=words[i]+" ";
+                input.className="input";input.style.maxWidth=i===0?"16rem":"6rem";
+                input.setAttribute("aria-label",name+" "+words[i]);field.append(input);box.append(field);
+              }
+              editor.append(box);inputs.push({dept,hours,days});
+            }
+          });
           for(const [mode,label] of [["toggle",installed&&!installed.inactive?"Deactiveren":"Activeren"],["copy","Kopiëren"]]){
             const btn=document.createElement("button");btn.type="button";btn.className="btn";btn.textContent=CWSL.t(label);
             btn.onclick=()=>{
               const id=mode==="copy"?tplNewId("tpl"):entry.id;
+              const defaults=[];
+              if(mode==="copy"||!installed){
+                for(const {dept,hours,days} of inputs){
+                  if(!hours.reportValidity()||!days.reportValidity())return;
+                  const values={dept:dept.value,hours:Number(hours.value||0),days:Number(days.value||1)};
+                  if(values.dept&&!CWS.departments.resolve(values.dept,CWS.getState())){UI.toast(words[0]);return;}
+                  defaults.push(values);
+                }
+              }
               const result=CWS.mutate("template_changed",{templateId:id},state=>{
                 state.templates ||= {};const current=state.templates.taskSets||=[];
                 const existing=current.find(t=>t.id===id);
                 if(existing){
                   existing.inactive=!existing.inactive;
                   if(existing.inactive && state.templates.activeTaskSetId===id)state.templates.activeTaskSetId=current.find(t=>!t.inactive)?.id||"";
-                }else{const next=source.instantiate(entry,id);if(mode==="copy")next.name+=" ("+CWSL.t("Kopie")+")";current.push(next);}
+                }else{const next=source.instantiate(entry,id);defaults.forEach((value,i)=>next.phases[i].tasks.forEach(task=>Object.assign(task,value,{department:value.dept,afdeling:value.dept})));if(mode==="copy")next.name+=" ("+CWSL.t("Kopie")+")";current.push(next);}
               });
               if(!result.ok){UI.toast(result.errors?.[0]||CWSL.t("Opslaan mislukt"));return;}
               tplCtx.activeId=id;renderTplList();renderTplEditor();refresh();
