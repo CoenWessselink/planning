@@ -12,3 +12,61 @@
   .pa-dialog .pa-close{width:44px;flex-basis:44px}
   .pa-dialog input:not([type=checkbox]),.pa-dialog select,.pa-dialog textarea{font-size:16px}
 }
+
+/* Project directory */
+.pa-dialog:has(.pa-directory){width:min(1140px,calc(100vw - 32px))}
+.pa-directory .pa-section-heading{margin-bottom:14px}
+.pa-directory [data-pa-action=invite],.pa-selection [data-pa-action=batch]{background:#176be8;color:white;border-color:#176be8}
+.pa-filters{display:grid;grid-template-columns:2fr repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.pa-directory .pa-filters>*{min-width:0;margin:0}
+.pa-directory-table{width:100%;border-collapse:separate;border-spacing:0;font:13px/1.45 "Open Sans",Arial,sans-serif;text-align:left;border:1px solid #dce6ef;border-radius:10px;overflow:hidden}
+.pa-directory-table th{background:#f1f6fc;font-size:12px;color:#405d79}
+.pa-directory-table :is(td,th){padding:10px;vertical-align:middle;text-align:left}
+.pa-directory-table td{border-top:1px solid #e3ebf3;overflow-wrap:anywhere;max-width:245px}
+.pa-directory-table td:last-child{max-width:210px}
+.pa-directory-table tr:hover td{background:#f8fbff}
+.pa-directory-table tr:has(:checked) td{background:#ecf5ff}
+.pa-directory-table small{display:block;color:#526b84;font-size:12px;margin-top:3px}
+.pa-directory-table .pa-kind{color:#24619b;font-weight:600}
+.pa-directory-table input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:#176be8;vertical-align:middle}
+.pa-row-actions,.pa-selection{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap}
+.pa-row-actions .pa-button{color:#135ab6;border:0;background:transparent;padding:2px;min-height:26px;font-size:12px}
+.pa-row-actions .pa-button:hover{text-decoration:underline}
+.pa-row-actions [data-pa-action=revoke-member]{color:#a73542}
+.pa-selection{background:#edf5ff;border-radius:9px;padding:10px;margin:0 0 12px}
+.pa-selection strong{margin-right:auto}
+.pa-directory [hidden],.pa-invite-list[hidden]{display:none!important}
+.pa-preview{display:grid;gap:4px;padding:12px;border-bottom:1px solid #dce6ef;overflow-wrap:anywhere}
+.pa-invite-list .pa-person:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;padding:10px 14px}
+.pa-invite-list .pa-actions{margin-left:auto}
+.pa-invite-list .pa-person p{margin:0}
+.pa-invite-list .pa-person-title{gap:8px}
+@media(max-width:850px){
+ .pa-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pa-directory-table,.pa-directory-table tbody{display:block;border:0}
+ .pa-directory-table thead,.pa-directory-table tr:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+ .pa-directory-table thead th:not(:first-child),.pa-directory-table thead th:not(:has(input)){display:none}
+ .pa-directory-table th:has(input){width:100%;border-radius:8px}
+ .pa-directory-table th input{margin-right:8px}
+ .pa-directory-table tr.pa-person{padding:10px 12px;margin-top:8px}
+ .pa-directory-table tr td,.pa-directory-table tr td:last-child{border:0;max-width:100%;padding:3px 0}
+ .pa-directory-table td:has(strong){flex:1 1 calc(100% - 36px);min-width:0}
+ .pa-directory-table td:has(b){flex:1 1 50%}
+ .pa-directory-table td[data-label]{width:100%;color:#526b84}
+ .pa-directory-table td[data-label]:before{content:attr(data-label) " · "}
+ .pa-row-actions .pa-button{min-height:40px}
+ .pa-directory .pa-section-heading{flex-wrap:wrap;gap:6px}
+ .pa-invite-list .pa-actions{margin-left:0}
+}
+@media(max-width:600px){
+ .pa-dialog:has(.pa-directory){width:calc(100vw - 16px)}
+ .pa-directory .pa-filters>*{font-size:14px!important;padding:6px}
+ .pa-filters{gap:6px}
+ .pa-filters input{grid-column:1/-1}
+ .pa-filters select:last-child{grid-column:1/-1}
+}
+.pa-all-label{display:none}@media(max-width:850px){.pa-all-label{display:inline;margin-left:8px}}
+.pa-revision-settings{margin:18px 0 0;padding:14px 16px;border:1px solid #d6e4f3;border-radius:10px;display:grid;gap:10px;min-width:0;background:#f7faff}
+.pa-revision-settings legend{padding:0 6px;font-weight:700}
+.pa-revision-settings small{color:#46617d}
+.pa-directory-table .pa-updates,.pa-directory-table .pa-forward{margin:4px 0 0;color:#1559ad;background:#edf5ff}

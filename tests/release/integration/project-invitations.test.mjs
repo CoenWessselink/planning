@@ -646,3 +646,57 @@ test('shared projects require an enabled destination and cannot be opened throug
   assert.equal(result.httpStatus,403);
   assert.equal(result.projects,undefined);
 });
+
+test('revision preferences are explicit, scoped and idempotent and forwarding grants no new access',async t=>{
+  const f=await revisionMailFixture(t),{db}=f;
+  f.respond('ok');
+  const target='second@example.test';
+  await grant(db,{email:target});
+  await grant(db,{email:'limited@example.test',scopeKind:'own'});
+  const api=await import('../../../functions/api/revision-deliveries.js');
+  const read=(id,email)=>call(api.onRequestGet,db,'/api/revision-deliveries?id='+id,{email});
+  const update=async(email,options,actor=OWNER)=>{
+    const row=await db.prepare("SELECT updated_at FROM cws_project_members WHERE email=? AND project_id='P1'").bind(email).first();
+    return call(members.onRequestPost,db,'/api/project-members',{email:actor,method:'POST',
+      body:{action:'update',email,projectId:'P1',expectedUpdatedAt:row.updated_at,...options}});
+  };
+  const enabled={revisionForward:true,revisionUpdates:true};
+  const save=(id,extra={})=>call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+    body:{projectId:'P1',revision:{id,snapshot:{rows:[]},...extra}}});
+  const rows=async()=> (await db.prepare('SELECT * FROM cws_revision_dispatch WHERE automatic=1').all()).results;
+  assert.equal((await rows()).length,0);
+  assert.equal((await update(GUEST,enabled,GUEST)).httpStatus,403);
+  assert.equal((await update('limited@example.test',enabled)).httpStatus,400);
+  const configured=await update(GUEST,enabled);
+  assert.equal(configured.httpStatus,200,JSON.stringify(configured));
+  assert.equal((await save('draft',{status:'Concept'})).httpStatus,200);
+  assert.equal((await save('published')).httpStatus,200);
+  assert.equal((await save('published')).replayed,true);
+  assert.equal((await rows()).length,1);
+  const [original]=await rows();
+  assert.equal(original.recipient,GUEST);
+  await f.cron();await f.cron();assert.equal(f.sent.length,1);
+  assert.equal((await read(original.id,GUEST)).delivery.canForward,true);
+  const forward=(recipient,id=original.id,email=GUEST)=>f.post({action:'forward',id,recipient,sendEmail:true},{email});
+  for(const recipient of [OTHER,GUEST,'limited@example.test','unknown@example.test'])
+    assert.equal((await forward(recipient)).httpStatus,404);
+  assert.equal((await forward(target,original.id,target)).httpStatus,404);
+  const sent=await forward(target);
+  assert.equal(sent.httpStatus,201,JSON.stringify(sent));
+  assert.equal((await forward(target)).httpStatus,404);
+  assert.equal(f.sent.length,2);
+  const child=await db.prepare('SELECT * FROM cws_revision_dispatch WHERE source_dispatch=?').bind(original.id).first();
+  assert.equal(child.forwarded_by,GUEST);
+  assert.ok(child.expires_at<=original.expires_at);
+  assert.equal((await read(child.id,target)).delivery.canForward,undefined);
+  assert.equal((await read(child.id,GUEST)).httpStatus,404);
+  assert.equal((await forward(GUEST,child.id,target)).httpStatus,404);
+  assert.equal((await update(GUEST,{revisionUpdates:false,revisionForward:false})).httpStatus,200);
+  assert.equal((await read(child.id,target)).httpStatus,404);
+  assert.equal((await read(original.id,GUEST)).delivery.canForward,undefined);
+  await save('after-opt-out');await f.cron();assert.equal(f.sent.length,2);
+  await update(GUEST,enabled);await save('before-revoke');
+  await update(GUEST,{scopeKind:'own'});await f.cron();assert.equal(f.sent.length,2);
+  const member=await db.prepare('SELECT * FROM cws_project_members WHERE email=?').bind(GUEST).first();
+  assert.equal(member.revision_forward+member.revision_updates,0);
+});
