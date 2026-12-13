@@ -47,13 +47,14 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     const href=!col.formula && fields.safeLink(row.cells[col.id]?.href);
     return href ? '<a href="'+escaped(href)+'" target="_blank" rel="noopener noreferrer">'+label+'</a>' : label;
   }
-  function open() {
+  function open({projectId}={}) {
     const existing = document.querySelector('dialog.cws-board-editor');
     if (existing) return existing.focus();
     const company = parent.CWSCompany, identity = company?.get?.();
     const user = parent.CWS?.getCurrentUser?.() || {};
     const guest = user.accessScope === 'projects';
     const editable = !guest && ['admin','planner'].includes(user.role) && !identity?.supportSession;
+    const project=projectId&&!guest&&parent.CWS?.getState?.()?.projects?.byId?.[projectId];
     const canShare = editable && user.role === 'admin';
     const heading = guest ? 'Gedeelde planborden' : 'Bedrijfsplanborden';
     const contextValid = () => company?.get?.()?.companyId === identity?.companyId && company?.get?.()?.email === identity?.email;
@@ -62,6 +63,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     dialog.setAttribute('aria-label', tr(heading));
     dialog.innerHTML = '<header><h2>'+txt(heading)+'</h2><button data-act="close" aria-label="'+txt('Sluiten')+'">×</button></header><div class="pb-actions"></div><p role="status" aria-live="polite"></p><div class="pb-grid-scroll"></div>';
     // A native dialog cannot be the target of requestFullscreen.
+    if(project)dialog.querySelector('h2').textContent+=' - '+[project.nr,project.name].filter(Boolean).join(' ');
     const host=document.createElement('div');
     host.className='pb-monitor-host';
     document.body.append(host);host.append(dialog);
@@ -94,12 +96,15 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     let past = [], future = [], drag = null, filter = '', second = null, timer = null;
     const assignments = () => (parent.CWS?.getState?.()?.planningAssignments || []).filter(item=>!item.deleted&&!item.deletedAt);
     let readCell, printPreview;
+    let projectOnly=false;
+    const projectRows=()=>new Set(assignments().filter(item=>item.projectId===projectId).map(item=>item.id));
+    let selectedAssignments=new Set();
     function closePreview(){
       if(printPreview?.open)printPreview.close();
       printPreview=null;
     }
-    const matches = (row,columns,query,read=readCell) => !query || columns.some(col=>read(row,col.id).toLocaleLowerCase().includes(query.toLocaleLowerCase())) ||
-      (row.assignmentId && (assignments().find(item=>item.id===row.assignmentId)?.title || '').toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+    const matches = (row,columns,query,read=readCell) => (!projectOnly||read!==readCell||selectedAssignments.has(row.assignmentId))&&(!query || columns.some(col=>read(row,col.id).toLocaleLowerCase().includes(query.toLocaleLowerCase())) ||
+      (row.assignmentId && (assignments().find(item=>item.id===row.assignmentId)?.title || '').toLocaleLowerCase().includes(query.toLocaleLowerCase())));
 
     const doc = () => board.document;
     const write = () => editable && board && !board.locked && !busy && !conflicted && contextValid();
@@ -130,9 +135,12 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     }
     function adopt(value) {
       if(guest && (board?.boardId!==value.boardId || board?.version!==value.version))closePreview();
-      if(board?.boardId!==value.boardId){folded.clear();filter='';search.value='';}board=value;dirty=false;conflicted=false;retry=null;past=[];future=[];selection=[0,0,0,0];
+      if(board?.boardId!==value.boardId){
+        if(project){selectedAssignments=projectRows();projectOnly=value.document.rows.some(row=>!row.hidden&&selectedAssignments.has(row.assignmentId));}
+        folded.clear();filter='';search.value='';}board=value;dirty=false;conflicted=false;retry=null;past=[];future=[];selection=[0,0,0,0];
       if (!boards.some(x=>x.boardId===value.boardId)) boards.push(value);
       boards=boards.map(x=>x.boardId===value.boardId?value:x);
+      if(projectOnly){const row=board.document.rows.findIndex(item=>!item.hidden&&selectedAssignments.has(item.assignmentId));if(row>=0)selection=[row,0,row,0];}
       render();
       status(tr('Opgeslagen')+' · v'+board.version);
     }
@@ -390,6 +398,12 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         toolbar.querySelector('[data-act="continue-sheet"]').title=words[1];
       }
       if(board&&write()&&doc().rows.some(row=>row.hidden))toolbar.insertAdjacentHTML('beforeend',actionButton('unhide','Alle rijen tonen'));
+      if(project&&board){
+        const mode=({en:['Full board','Only this project'],de:['Gesamter Plan','Nur dieses Projekt']})[window.CWSLocale?.get?.()]||['Hele bord','Alleen dit project'];
+        const toggle=document.createElement('button');toggle.type='button';toggle.dataset.act='project-scope';
+        toggle.textContent=mode[Number(projectOnly)];toggle.setAttribute('aria-pressed',String(projectOnly));
+        toggle.title=mode[Number(!projectOnly)];toolbar.prepend(toggle);
+      }
       syncMonitor();
       toolbar.querySelectorAll('button,select').forEach(el=>{if(busy)el.disabled=true;});
     }
@@ -764,6 +778,10 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       closeMenu();
       if(id==='close')return close();
       if(busy)return;
+      if(id==='project-scope'&&board&&project){
+        selectedAssignments=projectRows();projectOnly=!projectOnly;
+        search.oninput();return;
+      }
       if(id==='new'){if(editable&&leave()&&!dialog.querySelector('.pb-new'))formNew();return;}
       if(id==='continue-sheet'){
         if(!write()||dirty||!doc().columns.length)return;
@@ -1043,7 +1061,8 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     busy=true;tools();status(tr('Laden…'));
     request().then(async data=>{
       boards=data.boards;
-      if(boards.length)adopt((await request('?id='+encodeURIComponent(boards[0].boardId))).board);
+      if(project&&boards.length){status(tr('Kies planbord'));toolbar.querySelector('select')?.focus();}
+      else if(boards.length)adopt((await request('?id='+encodeURIComponent(boards[0].boardId))).board);
       else status(guest ? tr('Er zijn geen planborden met je gedeeld.') : '');
     })
       .catch(err=>status(err.message)).finally(()=>{busy=false;render();});

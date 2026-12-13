@@ -1,0 +1,30 @@
+import {test,expect} from '@playwright/test';
+import {setupWork} from '../helpers/mobile-work.mjs';
+
+test('Project actions open assigned work and a chosen board, preserving project and revision controls',async({page,context,request,baseURL})=>{
+  test.setTimeout(30000);
+  await setupWork({page,context,request,baseURL});
+  await page.goto('/index.html?app=projecten');
+  const f=page.frameLocator('#appFrame');
+  const open=()=>f.locator('[data-cws-row-key="P1"] [data-key="nr"] button').click();
+  await open();
+  await f.locator('#npDestinations').getByRole('button',{name:'Mijn werkbonnen'}).click();
+  const ticket=f.locator('dialog.personal-work');
+  await expect(ticket).toContainText('Dakliggers monteren');
+  await ticket.getByRole('button',{name:'Sluiten'}).click();
+  await open();
+  await f.locator('#npDestinations').getByRole('button',{name:'Bedrijfsplanbord kiezen'}).click();
+  const board=f.locator('dialog.cws-board-editor');
+  await expect(board.locator('h2')).toContainText('Sporthal Zernike');
+  await board.locator('[data-act=new]').click();
+  await board.locator('[name=name]').fill('Montage 54');
+  await board.locator('[name=template]').selectOption('Montage');
+  await board.getByRole('button',{name:'Aanmaken',exact:true}).click();
+  await expect(board.locator('[data-act=revisions]')).toBeEnabled();
+  await board.locator('[data-act=close]').click();
+  await open();
+  await f.locator('#npDestinations').getByRole('button',{name:'Bedrijfsplanbord kiezen'}).click();
+  await board.locator('[data-board]').selectOption({label:'Montage 54'});
+  await expect(board.locator('[data-act=project-scope]')).toBeEnabled();
+  await expect.poll(()=>page.evaluate(()=>CWS.getState().ui?.activeProjectId)).toBe('P1');
+});

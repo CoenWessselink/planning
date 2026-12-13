@@ -8,7 +8,10 @@
 <script defer src="../js/core/free-board-print.js"></script>
 <script defer src="../js/core/planboard-sharing.js"></script>
 <script defer src="../js/core/planboard-fields.js"></script>
+<script defer src="../js/core/planboard-publication.js"></script>
 <script defer src="../js/core/planboard-grid.js"></script>
+<link rel="stylesheet" href="../css/personal-work.css"/>
+<script defer src="../js/core/personal-work.js"></script>
 <style>
   /* V55 — Projecten: alles op één pagina met infinite scroll, zonder paginering */
   .projects-infinite-panel{
@@ -515,6 +518,30 @@ var CWS = window.CWS;</script>
     else container.textContent=CWSL.t("Voeg een keuring of lasinspectie toe aan een werkpakket in de dagplanning.");
     UI.openModal({title:CWSL.t("Inspecties")+" · "+(project.name||projectId),contentEl:container,actions:[{label:CWSL.t("Sluiten"),onClick:({close})=>close()}]});
   }
+  function projectWorkTickets(id){
+    const who=window.parent.CWSCompany?.get?.(), email=who?.email?.toLowerCase();
+    if(!email||who.supportSession||!window.parent.CWSCompany.moduleAllowed("mijnwerk"))return [];
+    const st=CWS.getState(), employees=new Set((window.parent.CWS_DayPlanningModel?.resources(st)||[])
+      .filter(r=>r.active&&r.type==="employee"&&String(r.email||"").trim().toLowerCase()===email).map(r=>r.id));
+    return (st.planningAssignments||[]).filter(job=>job.projectId===id&&!job.deleted&&!job.deletedAt&&job.status!=="geannuleerd"
+      &&job.employeeIds?.some(person=>employees.has(person))).sort((a,b)=>(a.date+" "+a.startTime).localeCompare(b.date+" "+b.startTime));
+  }
+  function showWorkTickets(id,label){
+    const items=projectWorkTickets(id);
+    if(items.length===1)return window.CWSPersonalWork.open(items[0].id);
+    const list=document.createElement("dialog");
+    list.setAttribute("aria-label",label);list.className="personal-work";
+    const title=document.createElement("h2");title.textContent=label+" - "+CWS.getState().projects.byId[id].name;
+    list.append(title);
+    for(const job of items){
+      const choice=document.createElement("button");choice.type="button";choice.className="btn";
+      choice.textContent=[job.date,job.startTime,job.title].filter(Boolean).join(" - ");
+      choice.onclick=()=>{list.close();if(projectWorkTickets(id).some(current=>current.id===job.id))window.CWSPersonalWork.open(job.id);};
+      const line=document.createElement("p");line.append(choice);list.append(line);
+    }
+    const close=document.createElement("button");close.textContent=CWSL.t("Sluiten");close.onclick=()=>list.close();list.append(close);
+    list.onclose=()=>list.remove();document.body.append(list);list.showModal();
+  }
   function projectDestinations(id){
     const shell=window.parent,allowed=key=>!shell.CWSCompany?.moduleAllowed || shell.CWSCompany.moduleAllowed(key);
     const links=[["gantt","Gantt"],["capaciteit","Capaciteit"],["capaciteit-dagplanning","Dagplanning"],["projectoverzicht","Project 360"]]
@@ -526,11 +553,24 @@ var CWS = window.CWS;</script>
     if(allowed("instellingen"))links.push(["files","Documenten"]);
     const user=CWS.getCurrentUser?.()||{};
     if(user.accessScope==="company"&&!user.supportReadOnly&&allowed("capaciteit"))links.push(["materials","Materiaal en materieel"]);
+    const lang=window.CWSLocale?.get?.()||'nl';
+    const company=shell.CWSCompany?.get?.();
+    if(user.accessScope==="company"&&!user.supportReadOnly&&!company?.supportSession){
+      if(allowed("capaciteit-dagplanning")&&company?.companyId&&!CWS.getState().meta?.fictitious&&["admin","planner","viewer"].includes(user.role))
+        links.push(["company-board",({en:"Choose company board",de:"Firmenplan auswählen"})[lang]||"Bedrijfsplanbord kiezen"]);
+      if(allowed("mijnwerk")&&projectWorkTickets(id).length)
+        links.push(["work-tickets",({en:"My work orders",de:"Meine Arbeitsaufträge"})[lang]||"Mijn werkbonnen"]);
+    }
     if(shell.CWS_ProjectAccess?.open)links.push(["members","Leden en rechten"]);
     return links.map(([key,label])=>({label:CWSL.t(label),action:()=>{
       if(!CWS.getState().projects?.byId?.[id])return;
       if(key==="inspections")return projectInspections(id);
       if(key==="files")return projectDocuments(id);
+      if(key==="work-tickets")return showWorkTickets(id,label);
+      if(key==="company-board"){
+        CWS.setUi(ui=>{ui.activeProjectId=id;ui.lastProjectId=id;ui.selectedProjectId=id;});
+        return window.CWSBoardGrid.open({projectId:id});
+      }
       if(key==="materials"){
         const source=new URL("/materiaalplanning/",location.origin);source.searchParams.set("planningProjectId",id);
         source.searchParams.set("lang",window.CWSLocale?.get?.()||"nl");shell.open(source.href,"_blank","noopener");return;
