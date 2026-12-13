@@ -92,7 +92,8 @@ function verifyAppearanceOnly(observed){
     expect(Object.keys(payload.settings)).toEqual(['boardLayout']);
     const layout=payload.settings.boardLayout;
     expect(['day','week','month']).toContain(layout.zoom);
-    expect(Object.keys(layout).filter(k=>!['zoom','view','showDeps','showCritical','showBaseline','panelWidth','columns','order','labels'].includes(k))).toEqual([]);
+    expect(['focus','standard','expert']).toContain(layout.toolbarMode);
+    expect(Object.keys(layout).filter(k=>!['zoom','view','toolbarMode','showDeps','showCritical','showBaseline','panelWidth','columns','order','labels'].includes(k))).toEqual([]);
   }
 }
 async function moveSplitter(page,frame,delta){
@@ -105,10 +106,18 @@ test.describe('Gantt overview scales',()=>{
   test.use({viewport:{width:1440,height:960}});
   test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
 
-  test('short and long plans show 28 days, 16 weeks and one calendar year through chart/table, resize and splitter changes without modifying planning',async({page},testInfo)=>{
-    const frame=await open(page),before=await businessState(page),observed=observe(page),measurements=[];
-    for(const [id,plan] of Object.entries(PLANS)){
+  // Keep the full scale/layout matrix, but give each independent scenario its
+  // own normal test budget instead of accumulating all 54 checks in one case.
+  for(const [id,plan] of Object.entries(PLANS)){
+    test(`${id} plan shows 28 days, 16 weeks and one calendar year through chart/table, resize and splitter changes without modifying planning`,async({page},testInfo)=>{
+      // The former combined case reached the long plan at the wide viewport.
+      if(id==='long')await page.setViewportSize({width:1920,height:1080});
+      const frame=await open(page),before=await businessState(page),observed=observe(page),measurements=[];
       await frame.locator('#projectSel').selectOption(id);await expect(frame.locator('#tableRows tr[data-id]')).toHaveCount(id==='short'?3:4);
+      if(id==='long'){
+        await frame.locator('[data-view="both"]').click();
+        await frame.locator('[data-zoom="month"]').click();
+      }
       await frame.locator('#boardWrap').evaluate(wrap=>{wrap.scrollLeft=0;});
       for(const zoom of ['day','week','month']){
         await frame.locator(`[data-zoom="${zoom}"]`).click();await expect(frame.locator(`[data-zoom="${zoom}"]`)).toHaveClass(/active/);
@@ -125,7 +134,17 @@ test.describe('Gantt overview scales',()=>{
         expect(printRange.start).toBe(plan.rangeStart);expect(printRange.end).toBe(plan.rangeEnd);
         if(id==='short'||zoom==='month')await testInfo.attach(`gantt-overview-${id}-${zoom}`,{body:await page.screenshot(),contentType:'image/png'});
       }
-    }
+      await expect.poll(()=>businessState(page)).toBe(before);verifyAppearanceOnly(observed);
+      await testInfo.attach(`gantt-overview-${id}-geometry.json`,{body:JSON.stringify(measurements,null,2),contentType:'application/json'});
+    });
+  }
+
+  test('a middle-date anchor survives all three scales, chart/table, resize and splitter changes without modifying planning',async({page},testInfo)=>{
+    await page.setViewportSize({width:1920,height:1080});
+    const frame=await open(page),before=await businessState(page),observed=observe(page),measurements=[];
+    await frame.locator('#projectSel').selectOption('long');await expect(frame.locator('#tableRows tr[data-id]')).toHaveCount(4);
+    await frame.locator('[data-view="both"]').click();
+    await frame.locator('[data-zoom="month"]').click();await expect(frame.locator('[data-zoom="month"]')).toHaveClass(/active/);
     // Keep a full year available after this middle date, so preserving the
     // anchor is possible without clamping against the final planning date.
     await frame.locator('#boardWrap').evaluate(wrap=>{
@@ -134,7 +153,7 @@ test.describe('Gantt overview scales',()=>{
     });
     const anchor=(await geometry(frame)).leftDate;expect(Math.abs(anchor-Date.parse('2028-03-01T00:00:00Z'))/DAY).toBeLessThan(1);
     for(const zoom of ['day','week','month']){
-      await frame.locator(`[data-zoom="${zoom}"]`).click();await expectOverview(frame,PLANS.long,zoom,anchor);
+      await frame.locator(`[data-zoom="${zoom}"]`).click();measurements.push({zoom,...await expectOverview(frame,PLANS.long,zoom,anchor)});
       await frame.locator('[data-view="diagram"]').click();await expectOverview(frame,PLANS.long,zoom,anchor);
       await page.setViewportSize({width:1280,height:900});await expectOverview(frame,PLANS.long,zoom,anchor);
       await frame.locator('[data-view="both"]').click();await expectOverview(frame,PLANS.long,zoom,anchor);
@@ -142,7 +161,7 @@ test.describe('Gantt overview scales',()=>{
       await moveSplitter(page,frame,-100);await page.setViewportSize({width:1920,height:1080});await expectOverview(frame,PLANS.long,zoom,anchor);
     }
     await expect.poll(()=>businessState(page)).toBe(before);verifyAppearanceOnly(observed);
-    await testInfo.attach('gantt-overview-geometry.json',{body:JSON.stringify(measurements,null,2),contentType:'application/json'});
+    await testInfo.attach('gantt-overview-anchor-geometry.json',{body:JSON.stringify(measurements,null,2),contentType:'application/json'});
   });
 });
 

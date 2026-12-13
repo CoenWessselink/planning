@@ -152,6 +152,7 @@ export async function startDemoGatewayHarness(){
       cp(path.join(ROOT,'functions/_website-routing.js'),path.join(buildRoot,'functions/_website-routing.js')),
       cp(path.join(ROOT,'js/core/locale.js'),path.join(buildRoot,'js/core/locale.js')),
       cp(path.join(ROOT,'website/generate.mjs'),path.join(buildRoot,'website/generate.mjs')),
+      cp(path.join(ROOT,'website/workweek.mjs'),path.join(buildRoot,'website/workweek.mjs')),
       cp(path.join(ROOT,'website/i18n.mjs'),path.join(buildRoot,'website/i18n.mjs')),
       cp(path.join(ROOT,'website/locale-metadata.json'),path.join(buildRoot,'website/locale-metadata.json')),
       cp(path.join(ROOT,'website/legal-translations.json'),path.join(buildRoot,'website/legal-translations.json')),

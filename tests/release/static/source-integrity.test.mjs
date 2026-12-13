@@ -141,6 +141,10 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "xlsx-lite.mjs",
     "xlsx_convert.mjs"
   ]);
+  assert.deepEqual(fs.readdirSync(path.join(root, "scripts/growth")).sort(), [
+    "LICENSE.txt", "articles.json", "content.mjs", "growth.mjs", "library.mjs",
+    "questions.json", "reading.css", "sources.json", "style.css", "tools.js", "zip.js"
+  ]);
   assert.deepEqual(fs.readdirSync(path.join(root, "scripts/media")).sort(), [
     "README.md",
     "capture-demo-motion.mjs",
