@@ -675,12 +675,21 @@ test('annual recurring settings are supported with five-seat defaults, while uns
   assert.equal(f.provider.calls.length,0);
 });
 
+test('Mollie labels keep a single CWS prefix for a branded annual plan',async t=>{
+  const f=await annualFixture(t);
+  await f.db.prepare("UPDATE cws_billing_plans SET name='CWS Planning jaarlijks' WHERE id='test-year'").run();
+  const b=await f.beginAnnual();
+  assert.equal(b.response.status,200);
+  assert.equal(f.provider.payments.values().next().value.description,'CWS Planning jaarlijks '+b.data.orderId.slice(0,8));
+});
+
 test('annual checkout requires recurring consent and a mandate-compatible method before charging EUR 724.79',async t=>{
   const f=await annualFixture(t);
   let b=await f.beginAnnual({acceptRecurring:false});assert.equal(b.data.code,'RECURRING_CONSENT_REQUIRED');
   b=await f.beginAnnual({method:'wero'});assert.equal(b.data.code,'PAYMENT_METHOD_UNAVAILABLE');assert.equal(f.provider.payments.size,0);
   b=await f.beginAnnual();assert.equal(b.response.status,200,JSON.stringify(b.data));
   const p=f.provider.payments.values().next().value;assert.equal(p.sequenceType,'first');assert.deepEqual(p.amount,{currency:'EUR',value:'724.79'});
+  assert.equal(p.description,'CWS Test jaarpakket '+b.data.orderId.slice(0,8));
   assert.equal(f.provider.subscriptions.size,0,'no automatic schedule before the first payment has been paid');
   const order=await f.db.prepare('SELECT * FROM cws_billing_orders WHERE id=?').bind(b.data.orderId).first();
   assert.equal(order.amount_cents,59900);assert.equal(order.tax_cents,12579);assert.equal(order.total_cents,72479);assert.equal(JSON.parse(order.plan_snapshot_json).seatLimit,5);

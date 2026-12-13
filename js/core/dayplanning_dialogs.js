@@ -301,7 +301,7 @@
         if(requirement.type==='weld-inspection'){
           if(row.weldRevision)requirement.weldRevision=row.weldRevision;
           const entered=v('r-weld-url').trim();
-          requirement.url=M().weldInspectionUrl(entered)||entered;
+          requirement.url=M().weldInspectionUrl(entered,location.origin)||entered;
         }else if(previous?.type==='weld-inspection')delete requirement.url;
         return requirement;
       }).filter(r=>r.label);
@@ -396,7 +396,7 @@
       d.el.addEventListener('close',resetFeedback,{once:true});
       form.elements.projectId.addEventListener('change',resetFeedback);
       open.addEventListener('click',event=>{
-        const url=M().weldInspectionUrl(sourceInput.value);
+        const url=M().weldInspectionTarget(sourceInput.value,location.origin);
         resetFeedback();
         if(!url){event.preventDefault();return;}
         open.href=url;
@@ -405,7 +405,7 @@
         const ticket=crypto.randomUUID(), parts=new URL(url).pathname.split('/');
         const project=form.elements.projectId.value, ref=generation, until=Date.now()+900000;
         const active=()=>generation===ref && !company.get()?.supportSession && row.isConnected && d.el.open && type.value==='weld-inspection' &&
-          url===M().weldInspectionUrl(sourceInput.value) && form.elements.projectId.value===project &&
+          url===M().weldInspectionTarget(sourceInput.value,location.origin) && form.elements.projectId.value===project &&
           company.get()?.companyId===identity.companyId && company.get()?.email===identity.email && Date.now()<until;
         open.href=url+'#cws-planning='+site+'.'+ticket;
         setTimeout(()=>{if(generation===ref)open.href=url;},0);
@@ -435,7 +435,7 @@
       function refreshControls(){
         panel.hidden=!isMaterial() && type.value!=='weld-inspection';
         load.hidden=!isMaterial() || !available();
-        check.hidden=!available() || (isMaterial() ? !row.materialReservation : !M().weldInspectionUrl(sourceInput.value));
+        check.hidden=!available() || (isMaterial() ? !row.materialReservation : !M().weldInspectionTarget(sourceInput.value,location.origin));
         const ref=row.materialReservation;
         linked.textContent=ref ? [t('Reservering in CWS Materiaal'),ref.id,'v'+ref.version].join(' · ') :
           row.weldRevision ? [t('Inspectierevisie'),row.weldRevision.slice(0,12)].join(' · ') : '';
@@ -504,7 +504,7 @@
         source.hidden=type.value!=='weld-inspection';
         sourceInput.disabled=source.hidden;
         $('[name="r-label"]',row).required=!source.hidden;
-        const url=M().weldInspectionUrl(sourceInput.value);
+        const url=M().weldInspectionTarget(sourceInput.value,location.origin);
         if(url)open.href=url;else open.removeAttribute('href');
         open.hidden=!url;refreshControls();
       };

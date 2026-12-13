@@ -214,6 +214,16 @@ test('WeldInspectPro references require the native project and weld inspection r
   const base='https://app.weldinspectpro.com';
   const route='/projecten/10101010-0000-4000-8000-000000000001/lassen/12121212-0000-4000-8000-000000000001/inspectie';
   assert.equal(M.weldInspectionUrl(base+route+'/?lang=en#details'),base+route);
+  const staging='https://r05-staging.planning-cop.pages.dev', preview='https://qa-910-1312.nen-1090-app.pages.dev';
+  assert.equal(M.weldInspectionTarget(base+route,staging),preview+route);
+  assert.equal(M.weldInspectionTarget(preview+route+'?lang=nl#x',staging),preview+route);
+  assert.equal(M.weldInspectionUrl(preview+route,staging),base+route);
+  assert.equal(M.weldInspectionUrl(preview+route),'');
+  assert.equal(M.weldInspectionTarget(preview+route,'https://app.cws-planning.com'),'');
+  assert.equal(M.weldInspectionTarget(base+route,'https://app.cws-planning.com'),base+route);
+  assert.equal(M.weldInspectionTarget(preview+'.example'+route,staging),'');
+  assert.equal(M.weldInspectionTarget(preview+route,staging+'.example'),'');
+  assert.equal(M.weldInspectionTarget(preview.replace('https://','https://qa@')+route,staging),'');
   for(const candidate of [base,base+route.replace('lassen','werk'),base+route.replace('12121212','123'),base+route+'/bewerken','https://other.example'+route,'https://u@app.weldinspectpro.com'+route]){
     assert.equal(M.weldInspectionUrl(candidate),'');
   }

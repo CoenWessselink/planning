@@ -20,16 +20,26 @@
   const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(str(value)) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
   // The native Weld route identifies both the project and the weld. Only the
   // canonical path belongs in Planning, never list filters or session parameters.
-  function weldInspectionUrl(value) {
+  const weldApp = 'https://app.weldinspectpro.com';
+  const planningPreview = 'https://r05-staging.planning-cop.pages.dev';
+  const weldPreview = 'https://qa-910-1312.nen-1090-app.pages.dev';
+  // Save only canonical references. Resolve the visible link in the current environment.
+  function weldInspectionUrl(value, planningOrigin) {
     if (typeof value !== "string" || !value.trim()) return "";
     let url;
     try { url = new URL(value); } catch { return ""; }
-    if (url.origin !== "https://app.weldinspectpro.com" || url.username || url.password) return "";
+    if (url.username || url.password) return "";
+    if (url.origin !== weldApp && !(planningOrigin === planningPreview && url.origin === weldPreview)) return "";
     const parts = url.pathname.replace(/\/$/, "").split("/");
     const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
     if (parts.length !== 6 || parts[1] !== "projecten" || parts[3] !== "lassen" ||
         parts[5] !== "inspectie" || !uuid.test(parts[2]) || !uuid.test(parts[4])) return "";
-    return url.origin + parts.join("/");
+    return weldApp + parts.join("/");
+  }
+  function weldInspectionTarget(value, planningOrigin) {
+    const canonical = weldInspectionUrl(value, planningOrigin);
+    if (!canonical || planningOrigin !== planningPreview) return canonical;
+    return weldPreview + new URL(canonical).pathname;
   }
   const iso = date => Number.isFinite(date?.getTime?.()) ? date.toISOString().slice(0, 10) : "";
   function addDays(value, days) { const date = value instanceof Date ? new Date(value) : validDate(value) ? new Date(`${value}T00:00:00Z`) : null; if (!date) return ""; date.setUTCDate(date.getUTCDate() + Number(days || 0)); return value instanceof Date ? date : iso(date); }
@@ -379,6 +389,6 @@
     const stored = new Set(draft.planningAssignments.map(row => row.id)); for (const row of result.items) if (!stored.has(row.id)) { draft.planningAssignments.push(clone(row)); stored.add(row.id); }
     return result;
   }
-  const api = { version: 1, weldInspectionUrl, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, metrics, validate, applyToDraft, materialize, shift, splitNightShift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
+  const api = { version: 1, weldInspectionUrl, weldInspectionTarget, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, metrics, validate, applyToDraft, materialize, shift, splitNightShift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
   root.CWS_DayPlanningModel = api;
 })(typeof window !== "undefined" ? window : globalThis);
