@@ -17,7 +17,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   function toast(message){$("#toast").textContent=message;$("#toast").classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("#toast").classList.remove("show"),3000);}
   const capacityKey=window.CWSLayoutKey?.("cws.capacity.r02",sessionStorage)||"cws.capacity.r02";
   const appearanceKey=window.CWSLayoutKey?.("cws.capacity.layout")||"cws.capacity.layout";
-  let remoteLayout;
+  let remoteLayout,hasSavedPeriod=false;
   function capacityLayout(){
     const {mode,dayWeeks,weeks,months,showHeatmap,showProjects,showSummaries,compact,columnWidth,mobileView}=pref;
     return {mode,dayWeeks,weeks,months,showHeatmap,showProjects,showSummaries,compact,columnWidth,mobileView};
@@ -25,6 +25,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   function syncLayout(){
     remoteLayout=window.CWSScreenPreferences?.layout({screen:'capacity-appearance',read:capacityLayout,
       notify:msg=>toast(CWSL.t(msg)),apply(p){
+        // A period explicitly opened in this tab outranks a previous device's defaults.
+        if(hasSavedPeriod){hasSavedPeriod=false;return;}
         for(const [key,allowed] of Object.entries({mode:Object.keys(PERIOD_CHOICES),dayWeeks:PERIOD_CHOICES.day,weeks:PERIOD_CHOICES.week,
           months:PERIOD_CHOICES.month,columnWidth:[64,88,112,144,176],mobileView:['matrix','cards']})){
           if(allowed.includes(p[key])&&!(key==='mode'&&pref.range==='custom'))pref[key]=p[key];
@@ -52,7 +54,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       for(const key of ["showHeatmap","showProjects","showSummaries","compact"])if(typeof p[key]==="boolean")pref[key]=p[key];
       if(["matrix","cards"].includes(p.mobileView))pref.mobileView=p.mobileView;
     }catch(_){}
-    try{const saved=JSON.parse(sessionStorage.getItem(capacityKey)||"null");if(saved&&M.validDate(saved.anchor)&&["day","week","month","year"].includes(saved.mode))Object.assign(pref,saved);}catch(_){}
+    try{const saved=JSON.parse(sessionStorage.getItem(capacityKey)||"null");if(saved&&M.validDate(saved.anchor)&&["day","week","month","year"].includes(saved.mode)){Object.assign(pref,saved);hasSavedPeriod=true;}}catch(_){}
     for(const [key,mode,fallback]of [["dayWeeks","day",2],["weeks","week",8],["months","month",6]])pref[key]=PERIOD_CHOICES[mode].includes(Number(pref[key]))?Number(pref[key]):fallback;
     if(pref.range==="custom")try{M.periods({mode:pref.mode,start:pref.start,end:pref.end});}catch(_){pref.range="preset";}
     if(pref.range!=="custom"){pref.range="preset";delete pref.start;delete pref.end;}
