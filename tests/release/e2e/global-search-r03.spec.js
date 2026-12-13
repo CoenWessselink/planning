@@ -19,7 +19,8 @@ test.beforeEach(async({page})=>{const writes=[];browserWrites.set(page,writes);p
     const {settings,version}=req.postDataJSON();
     const layout=settings?.boardLayout;
     if(Number.isSafeInteger(version)&&Object.keys(settings||{}).length===1&&layout?.zoom==='day'&&
-       Object.keys(layout).every(k=>['zoom','view','showDeps','showCritical','showBaseline','panelWidth','columns','order','labels'].includes(k))){
+       ['focus','standard','expert'].includes(layout.toolbarMode)&&
+       Object.keys(layout).every(k=>['zoom','view','toolbarMode','showDeps','showCritical','showBaseline','panelWidth','columns','order','labels'].includes(k))){
       explicitZoom.delete(page);
       return;
     }
