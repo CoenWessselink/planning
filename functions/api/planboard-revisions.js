@@ -176,7 +176,25 @@ export async function onRequestGet(context) {
         boardId:row.board_id,name:row.name,sequence:row.sequence,acknowledgedAt:row.acknowledged_at,expiresAt:row.expires_at})),
         before:list.results.at(-1)?.cursor ?? null});
     }
-    const {db,tenantId} = await manager(context,false), boardId = key(query.get('boardId'));
+    const {db,tenantId,identity} = await manager(context,false), boardId = key(query.get('boardId'));
+    if(query.get('recipients')==='1'){
+      // Existing company accounts only. External addresses are always entered
+      // explicitly. Never infer a board publication from a project grant.
+      const list=await db.prepare(`${currentActor}
+        SELECT candidate.email,candidate.display_name,candidate.department_ids_json
+        FROM cws_memberships candidate JOIN actor ON actor.id=candidate.company_id
+        WHERE candidate.active=1 AND candidate.access_scope='company'
+          AND EXISTS(SELECT 1 FROM cws_planboard_versions v WHERE v.company_id=candidate.company_id AND v.board_id=?)
+          AND ${enabledRecipient('actor.id','candidate.email')}
+        ORDER BY candidate.display_name,candidate.email`).bind(tenantId,identity.email,boardId).all();
+      const candidates=list.results.map(row=>{
+        let ids=[];
+        try{ids=JSON.parse(row.department_ids_json);}catch{}
+        return {email:row.email,displayName:row.display_name||row.email,hasCompanyAccess:true,
+          departmentIds:Array.isArray(ids)?ids.filter(id=>typeof id==='string'):[]};
+      });
+      return json({ok:true,companyId:tenantId,candidates});
+    }
     if (!query.has('sequence')) {
       const list = await db.prepare(`SELECT board_id,board_version,sequence,pdf_file_id,created_at,created_by FROM cws_planboard_revisions
         WHERE company_id=? AND board_id=? AND sequence<? ORDER BY sequence DESC LIMIT 100`).bind(tenantId,boardId,before).all();

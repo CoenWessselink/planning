@@ -138,14 +138,38 @@
     start.type=end.type='date';start.name='start';end.name='end';
     period.className='share-period';
     period.append(element('legend',periodWords[0]),label(periodWords[1],start),label(periodWords[2],end),dateField,help);
+    const sharing=window.parent.CWSRevisionSharing;
+    if(sharing?.periodField)start.parentElement.before(sharing.periodField(start,end));
     const fileHint=element('small',periodWords[5]);fileHint.hidden=true;
     pdf.onchange=()=>{fileHint.hidden=!pdf.value;};
     const details=element('details'),note=element('textarea'),count=element('small');
     note.maxLength=2000;note.rows=3;note.name='note';note.setAttribute('aria-label',words[0]);
     details.append(element('summary',words[0]),note);
-    const recipients=()=>[...new Set(emails.value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean))];
+    const people=element('details'),picker=element('div');
+    let selected=null;
+    people.hidden=!sharing?.recipientField;
+    people.append(element('summary',({
+      nl:'Medewerkers, afdelingen en ploegen kiezen',en:'Choose employees, departments and crews',
+      de:'Mitarbeiter, Abteilungen und Teams auswählen'
+    })[lang]||'Recipients'),picker);
+    people.ontoggle=()=>{
+      if(!people.open||selected||!contextValid())return;
+      selected=sharing.recipientField(picker,null,[],{
+        load:async()=>{
+          const data=await api(endpoint+params+'&recipients=1');
+          if(!contextValid()||data.companyId!==window.parent.CWSCompany.get().companyId)throw Error(l.expired);
+          return data;
+        },
+        onChange:()=>recount()
+      });
+    };
+    const recipients=()=>[...new Set([...(selected?.()||[]),...emails.value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean)])];
+    const review=element('small');
+    review.className='share-selection';review.setAttribute('aria-live','polite');
     function recount(){
-      const n=recipients().length;
+      const addresses=recipients(),n=addresses.length;
+      review.textContent=addresses.join(', ');
+      review.hidden=!n;
       end.min=start.value;start.required=!!end.value;end.required=!!start.value;
       const dated=!!(start.value||end.value);
       if(dated)mode.value='visible';
@@ -166,9 +190,10 @@
       const colCount=chosen().length;
       selectionStatus.textContent=!rowCount?sel[11]:!colCount?sel[13]:rowCount+' '+sel[7]+' · '+colCount+' '+sel[8];
       if(selectedCells())selectionStatus.textContent=selectionText+' · '+picked.count;
-      submit.disabled=limited&&!selectedCells()&&(!rowCount||!colCount);
+      submit.disabled=n>200||(limited&&!selectedCells()&&(!rowCount||!colCount));
       submit.textContent=limited?(n?periodWords[4]:sel[15]):l.publishFull;
       count.textContent=words[1]+' · '+n;
+      if(n>200)count.textContent+=' / 200';
       publishMail.querySelector('input').disabled=!n;
     }
     for(const input of [emails,start,end,dateCol,mode,...columnInputs])input.addEventListener('input',recount);
@@ -176,7 +201,7 @@
     recount();
     publish.append(element('h3',l.publish),element('p',board.name+' · '+l.version+' '+board.version),
       label(sel[0],mode),modeHint,period,selectionStatus,tip,
-      label(l.recipients,emails),count,details,options,formulaTip,pdfField,pdfHint,fileHint,publishMail,fullNotice,fullConfirm,submit);
+      people,label(l.recipients,emails),count,review,details,options,formulaTip,pdfField,pdfHint,fileHint,publishMail,fullNotice,fullConfirm,submit);
     const history=element('section'), revisions=element('select'), detail=element('div');
     revisions.setAttribute('aria-label',l.history);revisions.onchange=()=>run(()=>loadDetail());
     const more=button(l.more,()=>run(()=>loadRevisions(false)));
@@ -425,7 +450,7 @@
       const payload={action:restricted()?'publish-selection':'publish',boardId:board.boardId,version:board.version,presentation,
         originalRecipients:recipients(),pdfFileId:pdf.value||null,sendEmail:!!recipients().length&&publishMail.querySelector('input').checked};
       const response=await submitOnce(payload);
-      publish.reset();mode.value=initialMode;setDateColumn();fileHint.hidden=true;options.open=details.open=false;recount();await loadRevisions(true,response.revision.sequence);
+      publish.reset();selected?.clear?.();people.open=false;mode.value=initialMode;setDateColumn();fileHint.hidden=true;options.open=details.open=false;recount();await loadRevisions(true,response.revision.sequence);
       status.textContent=response.revision.revNo+' · '+(response.deliveries.length?l.ready:l.saved);
     });};
     void run(async()=>{await Promise.all([loadPdfs(),loadRevisions()]);});

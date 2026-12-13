@@ -4233,8 +4233,10 @@ var CWS = window.CWS;</script>
       const remote=sharing && !window.parent.CWS?.recovery?.isLocalTestMode?.() && !window.parent.CWS?.storageStatus?.localTestMode;
       const field=$("#revRecipients");
       if(remote){field.hidden=false;$("#revPdfLabel").hidden=false;void sharing.loadProjectPdfs($("#revPdf"),pid);}
-      const recipients=remote?sharing.recipientField(field.querySelector("div"),pid):()=>[];
-      field.addEventListener("change",()=>{ $("#modalSave").textContent=CWSL.t(recipients().length?"Delen en revisie maken":"Revisie opslaan"); });
+      if(sharing?.periodField)$("#revStart").closest("label").before(sharing.periodField($("#revStart"),$("#revEnd")));
+      const updateShareLabel=addresses=>{$("#modalSave").textContent=CWSL.t(addresses.length?"Delen en revisie maken":"Revisie opslaan");};
+      const recipients=remote?sharing.recipientField(field.querySelector("div"),pid,[],{onChange:updateShareLabel}):()=>[];
+      field.addEventListener("change",()=>updateShareLabel(recipients()));
       let frozen=null,send=null,printSource=null,archivePdf=null,sequence=null;
       $("#modalSave").onclick=async()=>{
         if(!assertLiveMode()) return;

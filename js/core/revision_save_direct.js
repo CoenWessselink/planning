@@ -40,7 +40,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   function storedRevisions(id){return clone(window.CWS?.getState?.()?.ganttV2?.byProject?.[id]?.revisions||[]);}
   function visibleRevisions(id,base=storedRevisions(id)){
     const revisions=new Map(base.filter(r=>r?.id).map(r=>[String(r.id),r]));
-    if(!localMode())for(const rev of remoteRevisions.get(String(id))||[])revisions.set(String(rev.id),rev);
+    if(!localMode())for(const rev of remoteRevisions.get(historyKey(id))||[])revisions.set(String(rev.id),rev);
     return clone([...revisions.values()].sort((a,b)=>String(b.revisionDate||b.createdAt||"").localeCompare(String(a.revisionDate||a.createdAt||""))));
   }
   function showError(doc,error){
@@ -53,7 +53,12 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       note.textContent=message;
     }else window.UI?.toast?.(message,"warn");
   }
-  const identity=()=>{const {companyId,email}=window.CWSCompany?.get?.()||{};return JSON.stringify([companyId,email]);};
+  const identity=()=>{
+    const {companyId,email,supportSession}=window.CWSCompany?.get?.()||{};
+    const user=window.CWS?.getCurrentUser?.()||{};
+    return JSON.stringify([companyId,email||user.email,supportSession?.id,user.accessScope,user.role,user.projectGrants]);
+  };
+  const historyKey=id=>JSON.stringify([identity(),String(id)]);
   async function fetchRevisions(id,before){
     if(localMode())return null;
     const response=await fetch(`/api/revisions?projectId=${encodeURIComponent(id)}&limit=50${before?'&before='+before:''}`,{headers:{Accept:"application/json","Cache-Control":"no-cache"}});
@@ -70,7 +75,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(localMode())return {ok:true,local:true,skipped:true};
     if(!canPublish()||isRevisionView())return {ok:false,error:"Deze planning is alleen-lezen."};
     if(!id||!revision?.id)return {ok:false,error:"Project of revisie ontbreekt."};
-    const key=`${id}/${revision.id}`;
+    const owner=identity(),key=JSON.stringify([owner,id,revision.id]);
     if(postedRevisions.has(key)||revision._directSaved||revision._durableRevision)return {ok:true,skipped:true};
     if(pendingPosts.has(key))return pendingPosts.get(key);
     const promise=(async()=>{
@@ -79,10 +84,10 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       const response=await fetch("/api/revision-save",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...(archivePdf?{"X-CWS-Revision-Pdf":"1"}:{})},body:JSON.stringify({projectId:String(id),revision:safe,...(archivePdf?{archivePdf}:{})})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok||!data.ok)throw Object.assign(new Error(data.error||CWSL.text`Revisie opslaan mislukt (${response.status}).`),{code:data.code,details:data.details});
-      if(!localMode()){
+      if(!localMode()&&owner===identity()){
         postedRevisions.add(key);
-        const existing=remoteRevisions.get(String(id))||[];
-        remoteRevisions.set(String(id),[...existing.filter(r=>String(r.id)!==String(safe.id)),{...safe,revNo:data.revNo||safe.revNo,sequence:data.sequence??safe.sequence,_directSaved:true,_durableRevision:true}]);
+        const existing=remoteRevisions.get(historyKey(id))||[];
+        remoteRevisions.set(historyKey(id),[...existing.filter(r=>String(r.id)!==String(safe.id)),{...safe,revNo:data.revNo||safe.revNo,sequence:data.sequence??safe.sequence,_directSaved:true,_durableRevision:true}]);
       }
       return {ok:true,data};
     })();
@@ -120,8 +125,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   async function hydrateRevisionModal(reason="manual",before=null){
     const doc=getFrameDoc(),id=projectId(doc);
     if(!doc||!id||!doc.getElementById("modalBack")?.classList.contains("show")||!doc.getElementById("modalBody")?.querySelector("table.revision-table tbody"))return;
-    const pending=modalRequests.get(doc);if(pending?.id===id)return pending.promise;
     const beganLocal=localMode(),owner=identity();
+    const pending=modalRequests.get(doc);if(pending?.id===id&&pending.owner===owner&&pending.beganLocal===beganLocal)return pending.promise;
     const promise=(async()=>{
       try{
         let nextBefore=null;
@@ -129,15 +134,15 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
           const page=await fetchRevisions(id,before);
           if(!page||owner!==identity()||localMode()||doc!==getFrameDoc()||id!==projectId(doc))return;
           nextBefore=page.nextBefore;
-          const existing=before?remoteRevisions.get(String(id))||[]:[];
-          remoteRevisions.set(String(id),[...existing,...page.revisions]);
+          const existing=before?remoteRevisions.get(historyKey(id))||[]:[];
+          remoteRevisions.set(historyKey(id),[...existing,...page.revisions]);
         }
         if(localMode()!==beganLocal||doc!==getFrameDoc()||id!==projectId(doc))return;
         if(doc.getElementById("modalBack")?.classList.contains("show"))renderRows(doc,visibleRevisions(id),nextBefore);
         if(window.CWS?.storageStatus)window.CWS.storageStatus.lastRevisionModalRead={projectId:id,count:visibleRevisions(id).length,reason,local:beganLocal,marker:MARKER};
       }catch(error){showError(doc,error);}
     })();
-    modalRequests.set(doc,{id,promise});try{return await promise;}finally{if(modalRequests.get(doc)?.promise===promise)modalRequests.delete(doc);}
+    modalRequests.set(doc,{id,owner,beganLocal,promise});try{return await promise;}finally{if(modalRequests.get(doc)?.promise===promise)modalRequests.delete(doc);}
   }
   async function runAction(action,id,revId,doc=getFrameDoc()){
     if(!["view","print","restore","share","compare"].includes(action))return {ok:false};

@@ -43,9 +43,40 @@
   const ui=()=>languageLabels[window.CWSLocale?.get?.()]||languageLabels.nl;
   function companyKey(){
     const identity=window.CWSCompany?.get?.()||{};
-    return JSON.stringify([identity.companyId,identity.email]);
+    return JSON.stringify([identity.companyId,identity.email,identity.supportSession?.id]);
   }
-  function recipientField(host,projectId,selected=[]){
+  function periodField(start,end){
+    const doc=start.ownerDocument;
+    const words=({
+      nl:['Periode kiezen','Vrije periode','Dag','Week','Maand'],
+      en:['Choose period','Custom range','Day','Week','Month'],
+      de:['Zeitraum wählen','Freier Zeitraum','Tag','Woche','Monat']
+    })[window.CWSLocale?.get?.()||'nl'];
+    const label=text(doc,'label',words[0]),mode=doc.createElement('select');
+    label.className='field';mode.setAttribute('aria-label',words[0]);mode.dataset.periodPreset='';
+    for(const [index,value] of ['custom','day','week','month'].entries()){
+      const option=text(doc,'option',words[index+1]);option.value=value;mode.append(option);
+    }
+    function apply(){
+      if(mode.value==='custom')return;
+      const today=new Date();
+      const from=start.value?new Date(start.value+'T00:00:00Z'):new Date(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()));
+      if(!Number.isFinite(from.getTime()))return;
+      if(mode.value==='week')from.setUTCDate(from.getUTCDate()-(from.getUTCDay()+6)%7);
+      if(mode.value==='month')from.setUTCDate(1);
+      const to=new Date(from);
+      if(mode.value==='week')to.setUTCDate(to.getUTCDate()+6);
+      if(mode.value==='month')to.setUTCMonth(to.getUTCMonth()+1,0);
+      start.value=from.toISOString().slice(0,10);end.min=start.value;
+      end.value=to.toISOString().slice(0,10);
+      end.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}));
+    }
+    mode.onchange=apply;
+    start.addEventListener('change',()=>{if(start.value)apply();else mode.value='custom';});
+    end.addEventListener('change',()=>{mode.value='custom';});
+    label.append(mode);return label;
+  }
+  function recipientField(host,projectId,selected=[],config={}){
     const doc=host.ownerDocument,normalize=email=>String(email||'').trim().toLowerCase(),chosen=new Set(selected.map(normalize)),people=new Map(),l=ui(),scope=companyKey();
     const search=doc.createElement('input'),options=doc.createElement('div'),status=text(doc,'p','');
     search.type='search';search.placeholder=t('Ontvangers zoeken');search.setAttribute('aria-label',search.placeholder);
@@ -81,6 +112,7 @@
       if(n)status.append(doc.createElement('br'),text(doc,'small',get().join(', ')));
       if(people.size&&!options.childElementCount)status.prepend(t('Geen zoekresultaten')+' · ');
       clear.disabled=!n;
+      config.onChange?.(get());
     }
     function register(name,addresses){
       const ids=[...new Set(addresses)].filter(email=>people.has(email));
@@ -95,15 +127,27 @@
       search.value='';only.checked=true;draw();
     };
     clear.onclick=()=>{chosen.clear();only.checked=false;search.value='';draw();};
-    api('/api/project-members?projectId='+encodeURIComponent(projectId)).then(data=>{
+    get.clear=clear.onclick;
+    const load=config.load||(()=>api('/api/project-members?projectId='+encodeURIComponent(projectId)));
+    load().then(data=>{
       if(!host.isConnected||scope!==companyKey())return;
       const candidates=(data.candidates||[]).filter(p=>p.hasCompanyAccess);
+      const state=window.CWS?.getState?.()||{};
       const members=(data.members||[]).filter(p=>p.active&&(p.hasCompanyAccess||p.scopeKind==='project')&&(!p.expiresAt||Date.parse(p.expiresAt)>Date.now()));
-      const departments=new Map((data.departments||[]).map(d=>[String(d.id),d.name]));
+      const departments=new Map((data.departments||state.settings?.tables?.departments||[]).filter(d=>d&&d.active!==false).map(d=>[String(d.id),d.name]));
+      const employeeDepartments=new Map();
+      for(const row of [...Object.values(state.resources?.byId||{}),...(state.settings?.tables?.employees||[])]){
+        if(!row||row.active===false||(row.type&&row.type!=='employee')||!row.email)continue;
+        const id=String(row.dept||row.departmentId||row.department||'');
+        if(!departments.has(id))continue;
+        const email=normalize(row.email);
+        if(!employeeDepartments.has(email))employeeDepartments.set(email,new Set());
+        employeeDepartments.get(email).add(id);
+      }
       const byDepartment=new Map();
       for(const p of [...candidates,...members]){
         const email=normalize(p.email);if(!email)continue;
-        const scopes=(p.departmentIds||[]).map(String);
+        const scopes=[...new Set([...(p.departmentIds||[]).map(String),...(employeeDepartments.get(email)||[])])];
         if(!people.has(email))people.set(email,[p.displayName,p.email,scopes.map(id=>departments.get(id)||id).join(', ')].filter(Boolean).join(' · '));
         for(const id of scopes){
           if(!byDepartment.has(id))byDepartment.set(id,[]);
@@ -111,7 +155,7 @@
         }
       }
       for(const [id,addresses] of byDepartment)register(l[0]+' · '+(departments.get(id)||id),addresses);
-      const state=window.CWS?.getState?.()||{},dataset=state.settings?.datasets?.teams;
+      const dataset=state.settings?.datasets?.teams;
       const employees=new Map(Object.entries(state.resources?.byId||{}).filter(([,row])=>row?.active!==false&&(!row?.type||row.type==='employee')).map(([id,row])=>[id,normalize(row.email)]));
       for(const employee of state.settings?.tables?.employees||[]){
         const id=String(employee.id||employee.email||employee.name||'');
@@ -259,5 +303,5 @@
       }catch(error){summary.textContent=error.message;}finally{share.disabled=false;}
     };
   }
-  window.CWSRevisionSharing={style,recipientField,loadProjectPdfs,deliver,open};
+  window.CWSRevisionSharing={style,periodField,recipientField,loadProjectPdfs,deliver,open};
 })();

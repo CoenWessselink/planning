@@ -158,3 +158,25 @@ test('a project planner may edit the scoped model but cannot publish or share fu
   assert.equal((await h.window.CWS_SaveRevisionDirect('P',revision('DENIED'))).ok,false);
   assert.equal(h.requests.some(r=>r.method==='POST'),false);
 });
+
+test('already loaded archives and pending saves are isolated across company and support contexts',async()=>{
+  const h=harness();
+  const context={companyId:'one',email:'owner@example.test'};
+  h.window.CWSCompany={get:()=>context};
+  const ids=()=>h.window.CWS.gantt.getProjectGantt('P').revisions.map(x=>x.id);
+  await h.window.CWS_RevisionBridge.hydrate();
+  assert.ok(ids().includes('REMOTE'));
+  context.supportSession={id:'support'};
+  assert.equal(ids().includes('REMOTE'),false);
+  assert.equal(h.window.CWS_RevisionBridge.canPublish(),false);
+  context.supportSession=null;
+  let resolveSave;
+  h.setFetch(()=>new Promise(resolve=>{resolveSave=resolve;}));
+  const pending=h.window.CWS_SaveRevisionDirect('P',revision('NEW'));
+  context.companyId='two';
+  resolveSave({ok:true,json:async()=>({ok:true,revNo:'R2'})});
+  await pending;
+  assert.equal(ids().includes('REMOTE'),false);
+  assert.equal(ids().includes('NEW'),false);
+  assert.equal((await h.window.CWS_RevisionBridge.runAction('view','P','REMOTE',h.doc)).ok,false);
+});

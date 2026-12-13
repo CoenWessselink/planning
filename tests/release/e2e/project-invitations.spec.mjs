@@ -130,3 +130,54 @@ test('existing company viewer receives additive editing in one project and stays
     await f.locator('#projectSearch').fill('Project Alfa');await f.locator('.project-result[data-project-id="P-A"]').click();await expect(f.locator('#addTaskBtn')).toBeDisabled();
   }finally{await context.close();}
 });
+
+test('board and Gantt share period presets and deduplicate active crew members, departments and typed addresses',async({page,context,request,baseURL})=>{
+  const address='crew-member@example.test',company=await fixture(request,baseURL,address);
+  const scope=headers(baseURL,ADMIN,company.id);
+  const member=await request.put('/api/users',{headers:scope,data:{email:address,displayName:'Crew member',role:'afdelingsplanner',departmentIds:['MONT'],active:true}});
+  expect(member.ok(),await member.text()).toBe(true);
+  const boardId='crew-publish';
+  const create=await request.post('/api/planboards',{headers:scope,data:{action:'create',boardId,version:0,
+    requestId:boardId,name:'Weekplan',document:{view:'list',columns:[{id:'date',name:'Datum'},{id:'a',name:'Naam'}],
+      rows:[{id:'r1',cells:{date:'2026-12-10',a:'Montage A'}},{id:'r2',cells:{date:'2026-12-28',a:'Montage B'}}]}}});
+  expect(create.ok(),await create.text()).toBe(true);
+  await select(context,baseURL,company.id);
+  const gantt=await app(page,'gantt','&projectId=P-A');
+  await gantt.locator('.r02-menu>summary').filter({hasText:'Revisies'}).click();
+  await gantt.locator('#saveRevisionBtn').click();
+  await gantt.locator('#revStart').fill('2028-02-14');
+  await gantt.locator('[data-period-preset]').selectOption('month');
+  await expect(gantt.locator('#revStart')).toHaveValue('2028-02-01');
+  await expect(gantt.locator('#revEnd')).toHaveValue('2028-02-29');
+  await gantt.locator('[data-period-preset]').selectOption('day');
+  await expect(gantt.locator('#revEnd')).toHaveValue('2028-02-01');
+  await gantt.locator('#modalClose').click();
+  const b=await app(page,'capaciteit-dagplanning');
+  await b.getByRole('button',{name:'Bedrijfsplanborden'}).click();
+  const board=b.getByRole('dialog',{name:'Bedrijfsplanborden'});
+  await board.getByRole('combobox',{name:'Planbord',exact:true}).selectOption(boardId);
+  await board.locator('[data-act=revisions]').click();
+  const manager=b.locator('dialog.pb-revisions'),form=manager.locator('form').first();
+  await form.locator('[name=start]').fill('2026-12-10');
+  await form.locator('[data-period-preset]').selectOption('week');
+  await expect(form.locator('[name=start]')).toHaveValue('2026-12-07');
+  await expect(form.locator('[name=end]')).toHaveValue('2026-12-13');
+  await form.getByText('Medewerkers, afdelingen en ploegen kiezen').click();
+  const group=form.getByRole('combobox',{name:'Selecteer groep'});
+  await group.selectOption({label:'Afdeling · Montage (1)'});
+  await form.getByRole('button',{name:'Ontvangers toevoegen'}).click();
+  await form.locator('[name=recipients]').fill(address.toUpperCase());
+  const publication=page.waitForRequest(r=>r.method()==='POST'&&r.url().includes('/api/planboard-revisions'));
+  await form.getByRole('button',{name:'Delen en revisie maken'}).click();
+  const payload=(await publication).postDataJSON();
+  expect(payload.originalRecipients).toEqual([address]);
+  expect(payload.presentation.period).toEqual({start:'2026-12-07',end:'2026-12-13'});
+  expect(payload.sendEmail).toBe(false);
+  await expect(manager.getByRole('status')).toContainText('R01');
+  await expect(manager.locator('.pb-delivery')).toHaveCount(1);
+  const link=await manager.getByRole('link',{name:'Persoonlijke link'}).getAttribute('href');
+  const data=await request.get('/api/planboard-revisions?id='+new URL(link).searchParams.get('id'),{headers:headers(baseURL,address,company.id)});
+  expect(data.ok(),await data.text()).toBe(true);
+  expect(await data.text()).toContain('Montage A');
+  expect(await data.text()).not.toContain('Montage B');
+});

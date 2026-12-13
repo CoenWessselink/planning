@@ -373,3 +373,24 @@ test('sparse board fits 5000 rows by 256 columns and rejects both larger dimensi
   const result=await ok(await read('id='+pub.deliveries[0].id,guest,null));
   assert.deepEqual(result.revision.document.rows.map(row=>row.cells.c0.text),['Day 0','Day 4999']);
 });
+
+test('board recipient picker only returns active accounts in this company to the current board publisher',async t=>{
+  const {db,read}=await fixture(t);
+  await provisionCompany(db,{id:'separate',name:'Separate',ownerEmail:'other@example.test',status:'active'});
+  const add=db.sqlite.prepare(`INSERT INTO cws_memberships(company_id,email,display_name,role,active,access_scope,department_ids_json)
+    VALUES(?,?,'Employee',?,?,?,'["dep"]')`);
+  add.run(company,'active@example.test','viewer',1,'company');
+  add.run(company,'planner@example.test','planner',1,'company');
+  add.run(company,'disabled@example.test','viewer',0,'company');
+  add.run(company,'project@example.test','viewer',1,'projects');
+  const query='boardId=assembly&recipients=1';
+  const emailList=data=>data.candidates.map(item=>item.email).sort();
+  const result=await ok(await read(query));
+  assert.equal(result.companyId,company);
+  assert.deepEqual(emailList(result),['active@example.test',admin,'planner@example.test']);
+  assert.deepEqual(emailList(await ok(await read(query,'planner@example.test'))),emailList(result));
+  assert.equal((await read(query,'active@example.test')).status,403);
+  assert.equal((await read(query,'project@example.test')).status,403);
+  assert.deepEqual((await ok(await read('boardId=absent&recipients=1'))).candidates,[]);
+  assert.deepEqual(result.candidates.find(row=>row.email==='active@example.test').departmentIds,['dep']);
+});
