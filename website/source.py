@@ -298,9 +298,13 @@ for slug,name,category,ic,desc in modules:
     body+='<section class="section surface"><div class="container"><div class="section-head"><div>'+eyebrow("Samenhang in de werkomgeving")+'<h2>Dezelfde projecten.<br>De juiste context.</h2></div><p>Bedrijfsnaam, afdeling en gebruikersrol blijven herkenbaar. Het Apps-menu opent de andere modules wanneer u die nodig heeft.</p></div>'+ (capacity_matrix(icon) if tour=='capaciteit' else company_visual() if tour=='bedrijf-inrichten' else browser())+'</div></section>'
     add('/functies/modules/'+slug+'/',name+' uitgelegd | CWS Planning',desc+' Bekijk de belangrijkste mogelijkheden en een passende productrondleiding.',body,"Functies")
 
-for slug,name,tour,copy in [("voorbeeld-metaal","Voorbeeld Metaal","project-plannen","Van engineering en werkvoorbereiding naar fabricage, afwerking en montage. Bekijk hoe de werkzaamheden in één planning samenkomen."),("noord-montage","Noord Montage","capaciteit","Van montageploeg naar beschikbare uren. Bekijk hoe een wijziging in de werkvoorraad doorwerkt in de bezetting van het team."),("meerdere-bedrijven","Meerdere bedrijven","bedrijf-inrichten","Eén aanmelding, een bewuste keuze van bedrijfsomgeving. Iedere organisatie houdt eigen projecten, instellingen en gebruikersrechten.")]:
+for slug,name,tour,copy in [
+    ("voorbeeld-metaal", "Voorbeeld Metaal", "project-plannen", "Kan het staal op 14 december naar de bouwplaats? Volg de uitbreiding van de werkplaats in de balkenplanning van Voorbeeld Metaal en test wat er gebeurt als de afwerking uitloopt."),
+    ("noord-montage", "Noord Montage", "capaciteit", "Noord Montage wil een bedrijfshal op tijd opleveren. In week 50 heeft de productieploeg te veel werk. Kan de montageploeg de levering een week later nog aan?"),
+    ("meerdere-bedrijven", "Meerdere bedrijven", "bedrijf-inrichten", "U beheert Voorbeeld Metaal, plant werk voor Noord Montage en leest mee bij Atelier Techniek. Controleer bij elke opdracht welke bedrijfsnaam en welke rol bij elkaar horen."),
+]:
     body=page_hero("Fictief bedrijfsvoorbeeld",name,copy,"Voorbeeldbedrijf")
-    company_tour=tour_page(tour,icon,browser,capacity,demo_interaction,company_visual)
+    company_tour=tour_page(tour,icon,browser,capacity,demo_interaction,company_visual,case=slug)
     if slug=='noord-montage':
         company_tour=company_tour.replace('VM · Voorbeeld Metaal','NM · Noord Montage').replace('Voorbeeld Metaal','Noord Montage').replace('Werkplaats uitbreiding','Montage bedrijfshal')
     body+='<section class="section tight"><div class="container"><div class="billing-notice">'+icon("info")+'<span>Dit is een illustratief bedrijfsvoorbeeld. Er worden geen klantgegevens of echte planningen geopend.</span></div>'+company_tour+'</div></section>'

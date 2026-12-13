@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs'
 
+const questions = JSON.parse(readFileSync(new URL('./questions.json',import.meta.url), 'utf8'))
 const articles = JSON.parse(readFileSync(new URL('./articles.json', import.meta.url), 'utf8'))
 const css = readFileSync(new URL('./reading.css', import.meta.url), 'utf8')
 const langs = ['nl','en','de']
@@ -58,6 +59,15 @@ export function addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,
   const mainLink = link(pathFor(l),hub)
   const groups = [articles.filter(a=>!a.source),articles.filter(a=>a.source)]
   const list = (items) => '<div class="guide-list">'+items.map(a=>'<a href="'+pathFor(l,a)+'"><strong>'+esc(a[l].title)+'</strong><span>'+esc(a[l].description)+'</span></a>').join('')+'</div>'
+  const {items,sample:[caption,example,hint]}=questions[l]
+  const rows=example.split('\n').map(line=>line.split(';'))
+  if(rows.length!==4 || rows.some(r=>r.length!==rows[0].length || r.some(v=>/^[=+@-]/.test(v)))) throw Error('Invalid example '+l)
+  const filename=dir+['capacity','equipment','weld-index'][p]+'-'+l+'.csv'
+  const csv=rows.map(r=>r.map(v=>'"'+v.replaceAll('"','""')+'"').join(l==='en'?',':';')).join('\r\n')
+  write(filename,'\uFEFF'+csv+'\r\n')
+  const download='<section id="example"><small>'+t('Fictief praktijkvoorbeeld|Fictional example|Fiktives Beispiel')+'</small><h2>'+esc(caption)+'</h2><p>'+esc(hint)+'</p><div class="links"><a class="cta" href="'+filename+'" download>'+t('Voorbeeld downloaden|Download example|Beispiel herunterladen')+' (CSV)</a></div></section>'
+  const help='<section id="questions"><h2>'+t('Veelgestelde praktijkvragen|Practical questions|Fragen aus der Praxis')+'</h2>'+items.map(([q,answer,label,href])=>
+    '<details><summary>'+esc(q)+'</summary><p>'+esc(answer)+'</p>'+link(href,label)+'</details>').join('')+'</section>'
   const directory = groups.map((items,j)=>'<section id="'+(j?'compare':'guides')+'"><h2>'+(j?comparisons:guide)+'</h2>'+list(items)+'</section>').join('')
   const imageLabel = t(['Gantt-weergave|Gantt view|Gantt-Ansicht','Materieeloverzicht|Equipment overview|Geräteübersicht','Projectoverzicht|Projects view|Projektübersicht'][p])
   const actions = '<div class="links">'+link(urls(l,0),tool,'cta')+link(urls(l,1)+'#cost0',cost)+link(demo,'Demo')+link(price,prices)+'</div>'
@@ -99,7 +109,7 @@ export function addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,
       <section><h2>${t('Verder lezen|Related guides|Weiterlesen')}</h2>${list(related)}</section>`
     } else {
       body = `<div class="hero"><div><small>${name}</small><h1>${hub}</h1><p class="lead">${intro}</p>${actions}</div>
-      <img width="720" height="405" decoding="async" src="${image}" alt="${esc(imageLabel)}"></div>${directory}`
+      <img width="720" height="405" decoding="async" src="${image}" alt="${esc(imageLabel)}"></div>${directory}${download}${help}`
     }
     const html = `<!doctype html>
 <html lang="${l}"><head>

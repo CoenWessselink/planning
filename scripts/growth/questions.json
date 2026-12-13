@@ -1,0 +1,101 @@
+{
+  "nl": {
+    "items": [
+      [
+        "Hoe maak ik een balkenplanning voor de staalbouw?",
+        "Zet de tekenvrijgave, productie en montage elk op een eigen regel. Koppel de eerste montagedag aan de vrijgave van de laatste vracht. Controleer per werkdag welke ploeg en machine je nodig hebt.",
+        "Productieplanning voor staalbouwers",
+        "/voor-wie/staalbouwer/"
+      ],
+      [
+        "Wat hoort er op een online planbord voor een aannemer?",
+        "Zet per bouwdeel de activiteit, uitvoerder, start en einddatum bij elkaar. Als het betonwerk uitloopt, zie je zo welke ploeg opnieuw moet worden ingepland en welke werkzaamheden kunnen doorgaan.",
+        "Projectplanning voor aannemers",
+        "/voor-wie/aannemer/"
+      ],
+      [
+        "Wanneer heb ik een alternatief voor capaciteitsplanning in Excel nodig?",
+        "Twee projecten vragen elk 24 uur van dezelfde ploeg. Bij 40 beschikbare uren kom je 8 uur tekort. Als dit conflict pas opvalt nadat je werkbladen samenvoegt, helpt één gedeeld overzicht per ploeg en week.",
+        "Capaciteit per afdeling vergelijken",
+        "/functies/capaciteitsplanning/"
+      ],
+      [
+        "Hoe stem ik machineplanning en montageplanning op elkaar af?",
+        "Plan terug vanaf het transport. Reserveer voor de laatste productiestap een tijdvak op de machine én uren voor de medewerker. Controleer daarna of er tijd overblijft voor inpakken en laden.",
+        "Productie en montage plannen",
+        "/voor-wie/productie-montage/"
+      ]
+    ],
+    "sample": [
+      "Weekcapaciteit per ploeg",
+      "Project;Week;Ploeg;Geplande uren;Beschikbare ploeguren per week\nHal A;2027-W03;Montage 1;24;40\nHal B;2027-W03;Montage 1;24;40\nHal A;2027-W03;Productie 2;32;40",
+      "Tel de uren per ploeg en week op. Vergelijk het totaal met één keer de weekcapaciteit. Montage 1 komt in dit voorbeeld 8 uur tekort."
+    ]
+  },
+  "en": {
+    "items": [
+      [
+        "How do I build a Gantt chart for steel fabrication?",
+        "Give drawing release, fabrication and erection separate rows. Link the start of erection to the release of the final load it needs. Check crew and machine requirements for each working day.",
+        "Steel fabrication scheduling",
+        "/en/voor-wie/staalbouwer/"
+      ],
+      [
+        "What belongs on a contractor’s shared planning board?",
+        "Group tasks by building section. Show the supervisor, start and finish for each task. If concrete work slips, you can see which crew needs a new slot and which trades can continue.",
+        "Project planning for contractors",
+        "/en/voor-wie/aannemer/"
+      ],
+      [
+        "When should I move capacity planning out of Excel?",
+        "Two projects each need 24 hours from the same crew. A 40-hour week leaves a shortfall of 8 hours. If the clash only appears after you merge spreadsheets, use a shared weekly view by crew.",
+        "Compare team capacity",
+        "/en/functies/capaciteitsplanning/"
+      ],
+      [
+        "How do I align machine time with site installation?",
+        "Work back from dispatch. Reserve time on the machine and book an operator for the final production step. Check that the schedule still allows for packing and loading.",
+        "Schedule fabrication and installation",
+        "/en/voor-wie/productie-montage/"
+      ]
+    ],
+    "sample": [
+      "Weekly capacity by crew",
+      "Project;Week;Crew;Scheduled hours;Crew capacity per week (h)\nHall A;2027-W03;Installation 1;24;40\nHall B;2027-W03;Installation 1;24;40\nHall A;2027-W03;Fabrication 2;32;40",
+      "Add the hours per crew and week. Count weekly capacity only once per crew. Installation 1 is 8 hours short in this example."
+    ]
+  },
+  "de": {
+    "items": [
+      [
+        "Wie erstelle ich einen Balkenplan für den Stahlbau?",
+        "Legen Sie für Zeichnungsfreigabe, Fertigung und Montage eigene Zeilen an. Verknüpfen Sie den Montagebeginn mit der Freigabe der letzten dafür benötigten Lieferung. Prüfen Sie den Personal- und Maschinenbedarf je Arbeitstag.",
+        "Produktionsplanung im Stahlbau",
+        "/de/voor-wie/staalbouwer/"
+      ],
+      [
+        "Was gehört auf die digitale Plantafel eines Bauunternehmens?",
+        "Ordnen Sie jedem Bauabschnitt die Tätigkeiten, den Bauleiter sowie Beginn und Ende zu. Verzögern sich die Betonarbeiten, erkennen Sie, welche Kolonne Sie umplanen müssen und welche Gewerke weiterarbeiten können.",
+        "Projektplanung für Bauunternehmen",
+        "/de/voor-wie/aannemer/"
+      ],
+      [
+        "Wann lohnt sich eine Alternative zur Kapazitätsplanung mit Excel?",
+        "Zwei Projekte benötigen jeweils 24 Stunden derselben Kolonne. Bei 40 verfügbaren Stunden fehlen 8 Stunden. Fällt das erst beim Zusammenführen der Tabellen auf, hilft eine gemeinsame Wochenübersicht je Kolonne.",
+        "Kapazitäten je Abteilung vergleichen",
+        "/de/functies/capaciteitsplanning/"
+      ],
+      [
+        "Wie stimme ich Maschinenbelegung und Montageplanung ab?",
+        "Planen Sie vom Versandtermin aus rückwärts. Reservieren Sie für den letzten Fertigungsschritt Maschinenzeit und Personal. Prüfen Sie anschließend, ob genügend Zeit für Verpackung und Verladung bleibt.",
+        "Fertigung und Montage planen",
+        "/de/voor-wie/productie-montage/"
+      ]
+    ],
+    "sample": [
+      "Wochenkapazität je Kolonne",
+      "Projekt;Woche;Kolonne;Geplante Stunden;Kapazität je Kolonne und Woche (h)\nHalle A;2027-W03;Montage 1;24;40\nHalle B;2027-W03;Montage 1;24;40\nHalle A;2027-W03;Fertigung 2;32;40",
+      "Addieren Sie die Stunden je Kolonne und Woche. Zählen Sie die Wochenkapazität je Kolonne nur einmal. Im Beispiel fehlen der Montagekolonne 1 acht Stunden."
+    ]
+  }
+}

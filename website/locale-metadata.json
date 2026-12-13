@@ -130,5 +130,193 @@
   "Taal kiezen": {
     "en": "Choose language",
     "de": "Sprache wählen"
+  },
+  "Kan het staal op 14 december naar de bouwplaats? Volg de uitbreiding van de werkplaats in de balkenplanning van Voorbeeld Metaal en test wat er gebeurt als de afwerking uitloopt.": {
+    "en": "Can the steel reach the site on 14 December? Follow the workshop extension in the Voorbeeld Metaal Gantt chart and test what happens if finishing runs late.",
+    "de": "Kann der Stahl am 14. Dezember zur Baustelle? Verfolgen Sie die Werkstatterweiterung im Balkenplan von Voorbeeld Metaal und testen Sie, was eine verspätete Endbearbeitung bedeutet."
+  },
+  "Uren voor de werkplaats": {
+    "en": "Workshop hours",
+    "de": "Stunden für die Werkstatt"
+  },
+  "Voor project VM-2601 begroot de werkplaats 344 uur. Daarvan gaan 184 uur naar productie. Hoeveel uur blijven er over voor voorbereiding, transport en montage samen?": {
+    "en": "The workshop has budgeted 344 hours for project VM-2601, including 184 for production. How many hours remain for preparation, transport and installation combined?",
+    "de": "Für das Projekt VM-2601 plant die Werkstatt 344 Stunden ein, davon 184 für die Fertigung. Wie viele Stunden bleiben für Vorbereitung, Transport und Montage zusammen?"
+  },
+  "De staalproductie": {
+    "en": "Steel fabrication",
+    "de": "Stahlfertigung"
+  },
+  "Bekijk de taken 2.1 en 2.2 in week 50. De ploeg heeft 144 uur voor de fabricage en 40 uur voor de afwerking. De lengte van een balk geeft de doorlooptijd aan. Selecteer de taak om de werkuren te zien.": {
+    "en": "Find tasks 2.1 and 2.2 in week 50. The crew has 144 hours for fabrication and 40 for finishing. Bar length shows the time span. Select a task to see its labour hours.",
+    "de": "Suchen Sie die Aufgaben 2.1 und 2.2 in Woche 50. Für die Fertigung sind 144 Stunden vorgesehen, für die Endbearbeitung 40. Die Balkenlänge zeigt die Dauer. Wählen Sie eine Aufgabe aus, um die Arbeitsstunden zu sehen."
+  },
+  "De rit naar de bouwplaats": {
+    "en": "Delivery to site",
+    "de": "Fahrt zur Baustelle"
+  },
+  "Volg de lijn van taak 2.2 naar 3.1. De afwerking eindigt op vrijdag 11 december en het transport staat op maandag 14 december. Hoeveel werkdagen zitten er tussen beide taken?": {
+    "en": "Trace the link from task 2.2 to 3.1. Finishing ends on Friday 11 December and transport is scheduled for Monday 14 December. How many working days separate the two tasks?",
+    "de": "Folgen Sie der Verbindung von Aufgabe 2.2 zu 3.1. Die Endbearbeitung endet am Freitag, dem 11. Dezember. Der Transport ist für Montag, den 14. Dezember, geplant. Wie viele Arbeitstage liegen dazwischen?"
+  },
+  "Een dag vertraging": {
+    "en": "A one-day delay",
+    "de": "Ein Tag Verzögerung"
+  },
+  "Het weekend biedt geen ruimte om de achterstand in te halen. Schuif de afwerking naar maandag en controleer de nieuwe transportdatum. Wanneer kan de montageploeg nu beginnen?": {
+    "en": "The weekend leaves no working time to catch up. Move finishing to Monday and check the new delivery date. When can the installation crew start now?",
+    "de": "Am Wochenende lässt sich die Verzögerung nicht aufholen. Verschieben Sie die Endbearbeitung auf Montag und prüfen Sie den neuen Liefertermin. Wann kann die Montagekolonne nun beginnen?"
+  },
+  "Wat spreekt u af met de vervoerder?": {
+    "en": "What do you tell the haulier?",
+    "de": "Was vereinbaren Sie mit der Spedition?"
+  },
+  "In dit voorbeeld verschuift de rit naar dinsdag 15 december. De montage begint een dag later en loopt door tot maandag 21 december. Bespreek de nieuwe losdatum met de bouwplaats voordat u de vrachtwagen opnieuw vastlegt.": {
+    "en": "In this example, the lorry travels on Tuesday 15 December. Installation starts the following day and runs until Monday 21 December. Confirm the new unloading date with the site team before rebooking the lorry.",
+    "de": "In diesem Beispiel fährt der Lkw am Dienstag, dem 15. Dezember. Die Montage beginnt am Folgetag und dauert bis Montag, den 21. Dezember. Stimmen Sie den neuen Entladetermin mit der Baustelle ab, bevor Sie den Lkw umbuchen."
+  },
+  "Bekijk hoe u een balkenplanning maakt": {
+    "en": "Learn how to build a Gantt chart",
+    "de": "So erstellen Sie einen Balkenplan"
+  },
+  "Planning voor de staalbouw": {
+    "en": "Scheduling for steel fabricators",
+    "de": "Terminplanung im Stahlbau"
+  },
+  "Noord Montage wil een bedrijfshal op tijd opleveren. In week 50 heeft de productieploeg te veel werk. Kan de montageploeg de levering een week later nog aan?": {
+    "en": "Noord Montage wants to hand over an industrial building on time. Production is overbooked in week 50. Can the installation crew still handle delivery a week later?",
+    "de": "Noord Montage will eine Gewerbehalle pünktlich übergeben. Die Fertigung ist in Woche 50 überlastet. Hat die Montagekolonne eine Woche später noch Zeit für die Lieferung?"
+  },
+  "Montage in week 50": {
+    "en": "Installation in week 50",
+    "de": "Montage in Woche 50"
+  },
+  "Zoek in de rij Montage de 152 geplande uren. De ploeg heeft 160 uur beschikbaar. Zou er nog een extra klus van acht uur bij passen? Vergelijk dat met de ruimte bij Transport.": {
+    "en": "Find the 152 scheduled hours in the installation row. The crew has 160 hours available. Would another eight-hour job fit? Compare that with the spare time in transport.",
+    "de": "Suchen Sie in der Zeile für die Montage die 152 geplanten Stunden. Das Team hat 160 Stunden zur Verfügung. Passt ein Auftrag von acht Stunden noch hinein? Vergleichen Sie die freien Stunden im Transport."
+  },
+  "De ploeg in week 51": {
+    "en": "The crew in week 51",
+    "de": "Das Team in Woche 51"
+  },
+  "Kies het weekoverzicht en vergelijk de rij Montage in beide weken. In week 51 vraagt de montage al 168 uur. Schakel naar dagen om te zien hoe het werk over de week is verdeeld.": {
+    "en": "Select the weekly view and compare the installation row across the two weeks. Installation already needs 168 hours in week 51. Switch to days to see how the work is distributed.",
+    "de": "Wählen Sie die Wochenansicht und vergleichen Sie die Zeile für die Montage beider Wochen. In Woche 51 sind bereits 168 Montagestunden verplant. Wechseln Sie zur Tagesansicht, um die Verteilung zu prüfen."
+  },
+  "Ruimte bij productie": {
+    "en": "Production capacity",
+    "de": "Freie Fertigungszeit"
+  },
+  "Bij productie is in week 50 voor 24 uur te veel werk ingepland. In de week erna is nog maar 16 uur vrij. Wat gebeurt er met de bezetting als de afwerking in één keer moet gebeuren?": {
+    "en": "Production is short by 24 hours in week 50. Only 16 hours are free the following week. What happens to utilisation if finishing has to be done in one go?",
+    "de": "In Woche 50 fehlen der Fertigung 24 Stunden. In der Folgewoche sind nur 16 Stunden frei. Wie ändert sich die Auslastung, wenn die Endbearbeitung am Stück erfolgen muss?"
+  },
+  "De levering verschuiven": {
+    "en": "Moving the delivery",
+    "de": "Lieferung verschieben"
+  },
+  "Verplaats de 40 uur afwerking. Lees de nieuwe bezetting van productie af en kijk op de tijdlijn wanneer het staal de werkplaats verlaat. Past die datum bij de inzet van de monteurs?": {
+    "en": "Move the 40 hours of finishing work. Read the updated production load and check the timeline to see when the steel leaves the workshop. Are the installers available then?",
+    "de": "Verschieben Sie die 40 Stunden Endbearbeitung. Lesen Sie die neue Auslastung der Fertigung ab und prüfen Sie, wann der Stahl die Werkstatt verlässt. Sind die Monteure dann verfügbar?"
+  },
+  "Welke afspraak moet eerst worden herzien?": {
+    "en": "Which commitment needs a review first?",
+    "de": "Welche Absprache muss zuerst überprüft werden?"
+  },
+  "Na de verschuiving komt productie in week 51 op 224 uur uit. Dat is 24 uur boven de grens. Controleer met de werkplaats of een deel eerder klaar kan zijn en vraag de ploegleider welke montageklussen vastliggen voordat u het transport boekt.": {
+    "en": "After the move, production reaches 224 hours in week 51, exceeding capacity by 24 hours. Ask the workshop whether part of the order can be finished earlier and check which installation jobs are fixed before booking transport.",
+    "de": "Nach der Verschiebung erreicht die Fertigung in Woche 51 insgesamt 224 Stunden. Das sind 24 Stunden zu viel. Fragen Sie die Werkstatt, ob ein Teil früher fertig sein kann. Klären Sie vor der Transportbuchung, welche Montageaufträge feststehen."
+  },
+  "Uren per afdeling vergelijken": {
+    "en": "Compare hours by department",
+    "de": "Stunden je Abteilung vergleichen"
+  },
+  "Planning van productie en montage": {
+    "en": "Production and installation scheduling",
+    "de": "Fertigung und Montage planen"
+  },
+  "U beheert Voorbeeld Metaal, plant werk voor Noord Montage en leest mee bij Atelier Techniek. Controleer bij elke opdracht welke bedrijfsnaam en welke rol bij elkaar horen.": {
+    "en": "You manage Voorbeeld Metaal, schedule work for Noord Montage and have read-only access to Atelier Techniek. Check which company and role apply to each request.",
+    "de": "Sie verwalten Voorbeeld Metaal, planen für Noord Montage und haben Leserechte bei Atelier Techniek. Prüfen Sie für jede Aufgabe, welche Firma und welche Rolle zusammengehören."
+  },
+  "Welk bedrijf is actief?": {
+    "en": "Which company is active?",
+    "de": "Welche Firma ist aktiv?"
+  },
+  "Noord Montage vraagt om een klus te verplaatsen. Kijk waar de aanduiding Actief staat. In dit voorbeeld is Voorbeeld Metaal geopend. Kies bij uw eigen planning eerst de juiste bedrijfsomgeving.": {
+    "en": "Noord Montage asks you to move a job. Look for the active company. Voorbeeld Metaal is open in this example. In your own schedule, select the right company first.",
+    "de": "Noord Montage bittet Sie, einen Auftrag zu verschieben. Achten Sie auf die aktive Firma. Im Beispiel ist Voorbeeld Metaal geöffnet. Wählen Sie in Ihrer eigenen Planung zuerst die richtige Firma."
+  },
+  "Kleur en bedrijf": {
+    "en": "Colour and company",
+    "de": "Farbe und Firma"
+  },
+  "Bij Voorbeeld Metaal staat groen voor Montage. Een andere organisatie kan die kleur aan een andere afdeling geven. Lees daarom bij een overdracht ook de afdelingsnaam.": {
+    "en": "At Voorbeeld Metaal, green means installation. Another company may use that colour for a different department. Read the department name when handing over work.",
+    "de": "Bei Voorbeeld Metaal steht Grün für die Montage. Ein anderer Betrieb kann diese Farbe anders vergeben. Lesen Sie bei der Übergabe deshalb auch den Abteilungsnamen."
+  },
+  "Een zaterdagdienst": {
+    "en": "A Saturday shift",
+    "de": "Eine Samstagsschicht"
+  },
+  "Atelier Techniek vraagt of zaterdag een werkdag is. U ziet hier de werkweek van Voorbeeld Metaal. Welke kalender moet u raadplegen voordat u die vraag kunt beantwoorden?": {
+    "en": "Atelier Techniek asks whether Saturday is a working day. The working week shown here belongs to Voorbeeld Metaal. Which calendar should you check before answering?",
+    "de": "Atelier Techniek fragt, ob Samstag ein Arbeitstag ist. Hier sehen Sie die Arbeitswoche von Voorbeeld Metaal. Welchen Kalender müssen Sie für Ihre Antwort prüfen?"
+  },
+  "Lezen of wijzigen?": {
+    "en": "View or edit?",
+    "de": "Lesen oder ändern?"
+  },
+  "U kunt de toegestane gegevens van Atelier Techniek bekijken. Wie mag daar de werkweek aanpassen? Vergelijk de rechten van een lezer met die van de bedrijfsbeheerder.": {
+    "en": "You can view the data shared with you by Atelier Techniek. Who can change the working week there? Compare the permissions of a reader and a company administrator.",
+    "de": "Sie dürfen die für Sie freigegebenen Daten von Atelier Techniek lesen. Wer darf dort die Arbeitswoche ändern? Vergleichen Sie Leserechte mit den Rechten der Firmenverwaltung."
+  },
+  "Een verzoek voor een ander bedrijf": {
+    "en": "A request for another company",
+    "de": "Eine Anfrage für eine andere Firma"
+  },
+  "Stuur een verzoek om een nieuwe gebruiker bij Noord Montage naar de beheerder van Noord Montage. Uw beheerdersrol bij Voorbeeld Metaal geldt alleen daar. Een planningswijziging kunt u bij Noord Montage wel zelf uitvoeren.": {
+    "en": "Refer a request for a new Noord Montage user to that company’s administrator. Your administrator role for Voorbeeld Metaal applies only there. At Noord Montage you can change the schedule yourself.",
+    "de": "Leiten Sie die Anfrage für einen neuen Benutzer bei Noord Montage an die dortige Firmenverwaltung weiter. Ihre Verwaltungsrechte bei Voorbeeld Metaal gelten nur dort. Bei Noord Montage dürfen Sie selbst den Zeitplan ändern."
+  },
+  "Een bedrijfsomgeving inrichten": {
+    "en": "Set up a company environment",
+    "de": "Eine Firmenumgebung einrichten"
+  },
+  "Werkweek en afdelingen instellen": {
+    "en": "Configure working weeks and departments",
+    "de": "Arbeitswoche und Abteilungen einrichten"
+  },
+  "Een balkenplanning lezen in de Gantt-weergave": {
+    "en": "Reading a Gantt chart",
+    "de": "Einen Balkenplan im Gantt-Diagramm lesen"
+  },
+  "De balk van een taak loopt van de startdatum tot de einddatum. Lees de werkuren apart af. Een ploeg kan bijvoorbeeld 40 uur werk op één dag uitvoeren als vijf mensen ieder acht uur beschikbaar zijn.": {
+    "en": "A task bar runs from the start date to the end date. Check labour hours separately. A crew can complete 40 hours of work in one day if five people each have eight hours available.",
+    "de": "Ein Aufgabenbalken reicht vom Startdatum bis zum Enddatum. Lesen Sie die Arbeitsstunden separat ab. Ein Team kann 40 Arbeitsstunden an einem Tag leisten, wenn fünf Personen je acht Stunden verfügbar sind."
+  },
+  "Verschuift de laatste productietaak naar maandag? Volg de afhankelijkheden naar transport en montage. Controleer daarna of de betrokken ploegen op de nieuwe dagen ruimte hebben.": {
+    "en": "Does the final production task move to Monday? Follow the dependencies through to transport and installation. Then check whether the crews have time on the new dates.",
+    "de": "Verschiebt sich die letzte Fertigungsaufgabe auf Montag? Verfolgen Sie die Abhängigkeiten bis zu Transport und Montage. Prüfen Sie anschließend die Verfügbarkeit der Teams an den neuen Terminen."
+  },
+  "Test een vertraging in de balkenplanning van Voorbeeld Metaal": {
+    "en": "Test a delay in the Voorbeeld Metaal Gantt chart",
+    "de": "Eine Verzögerung im Balkenplan von Voorbeeld Metaal testen"
+  },
+  "Balkenplanning lezen": {
+    "en": "Reading a Gantt chart",
+    "de": "Balkenplan lesen"
+  },
+  "In de balkenplanning ziet u per taak de begin- en einddatum. Volg de lijnen tussen de balken om na te gaan welke werkzaamheden van elkaar afhangen.": {
+    "en": "The Gantt chart shows the start and end dates of each task. Follow the links between bars to see which tasks depend on one another.",
+    "de": "Der Balkenplan zeigt für jede Aufgabe das Start- und Enddatum. Folgen Sie den Verbindungslinien zwischen den Balken, um Abhängigkeiten zu erkennen."
+  },
+  "Controleer de bezetting van Noord Montage": {
+    "en": "Check capacity at Noord Montage",
+    "de": "Auslastung bei Noord Montage prüfen"
+  },
+  "Vergelijk de rollen bij drie bedrijven": {
+    "en": "Compare roles at three companies",
+    "de": "Rollen in drei Firmen vergleichen"
   }
 }
