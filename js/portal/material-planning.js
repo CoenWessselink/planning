@@ -46,6 +46,9 @@
     if(connected)renderTable();
   }
   // Material reports "none" until the first response, even if a response is required.
+  function isClosed(row) {
+    return ['cancelled','returned','fulfilled'].includes(row.status);
+  }
   function confirmationLabel(row) {
     switch (row.confirmationStatus) {
       case 'confirmed': return t.confirmed;
@@ -58,7 +61,7 @@
   function renderTable(){
     const host=root.querySelector('[data-reservation-table]');if(!host)return;
     const rows=(state.reservations||[]).filter(r=>(!projectFilter||r.projectId===projectFilter)&&(!statusFilter||r.status===statusFilter)&&(!filter||[r.name,r.responsible,label('projects',r.projectId),label(r.assetId?'assets':'materials',r.assetId||r.materialId)].join(' ').toLocaleLowerCase().includes(filter.toLocaleLowerCase()))).sort((a,b)=>a.startDate.localeCompare(b.startDate));
-    host.innerHTML=rows.length?`<div class="mpl-table"><table><thead><tr>${['project','resource','quantity','period','responsible','status','actions'].map(k=>`<th>${esc(t[k])}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr data-reservation="${esc(r.id)}"><td>${esc(label('projects',r.projectId))}<small>${esc(r.name)}</small></td><td>${esc(r.resourceType==='requirement'?t.need:label(r.assetId?'assets':'materials',r.assetId||r.materialId))}</td><td>${esc(r.quantity??1)} ${esc(r.unit||'st')}</td><td>${esc(fmt(r.startDate))}<small>${esc(fmt(r.endDate))}</small></td><td>${esc(r.responsible||'—')}</td><td><span class="mpl-status ${esc(r.status)}">${esc(t[r.status]||r.status)}</span><small>${esc(confirmationLabel(r))}</small></td><td><div class="mpl-actions">${canEdit()&&!['cancelled','returned','fulfilled'].includes(r.status)?btn(t.edit,'edit',r.id)+btn(t.cancel,'cancel',r.id):''}${canEdit()&&r.status==='active'?btn(t.confirm,'confirm',r.id)+btn(t.decline,'decline',r.id):''}</div></td></tr>`).join('')}</tbody></table></div>`:`<p class="mpl-muted">${esc(t.empty)}</p>`;
+    host.innerHTML=rows.length?`<div class="mpl-table"><table><thead><tr>${['project','resource','quantity','period','responsible','status','actions'].map(k=>`<th>${esc(t[k])}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr data-reservation="${esc(r.id)}"><td>${esc(label('projects',r.projectId))}<small>${esc(r.name)}</small></td><td>${esc(r.resourceType==='requirement'?t.need:label(r.assetId?'assets':'materials',r.assetId||r.materialId))}</td><td>${esc(r.quantity??1)} ${esc(r.unit||'st')}</td><td>${esc(fmt(r.startDate))}<small>${esc(fmt(r.endDate))}</small></td><td>${esc(r.responsible||'—')}</td><td><span class="mpl-status ${esc(r.status)}">${esc(t[r.status]||r.status)}</span>${isClosed(r)?'':'<small>'+esc(confirmationLabel(r))+'</small>'}</td><td><div class="mpl-actions">${canEdit()&&!isClosed(r)?btn(t.edit,'edit',r.id)+btn(t.cancel,'cancel',r.id):''}${canEdit()&&r.status==='active'?btn(t.confirm,'confirm',r.id)+btn(t.decline,'decline',r.id):''}</div></td></tr>`).join('')}</tbody></table></div>`:`<p class="mpl-muted">${esc(t.empty)}</p>`;
   }
   function editor(row=null){
     if(!canEdit())return;const maps=state.mappings||{projects:[],resources:[]},id=row?.id||'',kind=row?.resourceType==='requirement'?'requirement':'assigned';

@@ -13,6 +13,13 @@ for (const [lang, words] of Object.entries(checks)) {
       id:'r'+i, name:'Task '+i, projectId:'p', materialId:'m', quantity:1, unit:'st', confirmationStatus, requireConfirmation,
       startDate:'2026-12-14T07:00:00Z',endDate:'2026-12-14T08:00:00Z',status:'active'
     }));
+    // A previous response may still be in the history after cancellation or handover.
+    const closed=['cancelled','returned','fulfilled'];
+    for (const status of closed){
+      for (const confirmationStatus of ['pending','confirmed','none','stale']){
+        rows.push({...rows[0],id:status+'-'+confirmationStatus,status,confirmationStatus});
+      }
+    }
     let link=null;
     const actions=[];
     await page.route('**/api/material-planning*', async route=>{
@@ -44,6 +51,12 @@ for (const [lang, words] of Object.entries(checks)) {
       await expect(notice).toHaveText(words[i+1]);
     }
     for (let i=0;i<3;i++)await expect(page.locator('[data-reservation="r'+i+'"] td:nth-child(6) small')).toHaveText(words[3+i]);
+    for (const record of rows.slice(3)){
+      const closedRow=page.locator('[data-reservation="'+record.id+'"]');
+      await expect(closedRow.locator('td:nth-child(6) span')).not.toBeEmpty();
+      expect(await closedRow.locator('td:nth-child(6) small').allTextContents()).toEqual([]);
+      await expect(closedRow.locator('button')).toHaveCount(0);
+    }
     page.once('dialog',dialog=>dialog.accept());
     await page.locator('[data-act="revoke"]').click();
     await expect(notice).toHaveText(words[6]);
