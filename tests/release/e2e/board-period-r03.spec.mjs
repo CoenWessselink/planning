@@ -68,7 +68,7 @@ test('the scoped board, date filter, note and generated archive PDF survive a su
   expect(await publish.locator('[name=end]').evaluate(e=>e.validity.rangeUnderflow)).toBe(true);
   await publish.locator('[name=end]').fill('2026-12-18');
   await publish.locator('[name=recipients]').fill('worker@example.test');
-  await publish.locator('summary').first().click();
+  await publish.locator('details:has(textarea[name=note]) > summary').click();
   await publish.locator('textarea').fill('Controleer de inzet van ploeg Noord.');
   await expect(publish.locator('[name=pdf]')).toBeDisabled();
   await expect(publish.locator('[name=scope]')).toHaveValue('visible');
