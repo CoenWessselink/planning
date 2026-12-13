@@ -79,6 +79,7 @@ test('groot planbord houdt weinig rijen in beeld en bewaart een afzonderlijk ver
   await page.keyboard.press('Control+End');
   await expect(cell(4999,5)).toBeFocused();
   await expect(cell(4999)).toHaveText('Hal 4999');
+  await expect(dialog.locator('[data-sheet-usage=near]')).toContainText('5000/5000');
   await action('save').click();
   await expect(dialog.getByRole('status')).toContainText('v2');
   const search=dialog.getByRole('searchbox');
@@ -99,6 +100,7 @@ test('groot planbord houdt weinig rijen in beeld en bewaart een afzonderlijk ver
   await expect(action('save')).toBeDisabled();
   page.once('dialog',d=>d.accept('Montageblad vervolg'));
   await action('continue-sheet').click();
+  await expect(dialog.locator('[data-sheet-usage=ok]')).toBeVisible();
   await expect(dialog.getByRole('status')).toContainText('v1');
   await expect(cell(0)).toHaveText('');
   await expect(dialog.locator('th[data-col="1"]')).toHaveText('Monteurs');

@@ -281,6 +281,20 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       rowPages.append(arrow('‹',words[2],first-limit),document.createTextNode((first+1)+'–'+last+' / '+eligible.length),arrow('›',words[3],last));
       return eligible.slice(first,last);
     }
+    function boardBytes(d){
+      return new TextEncoder().encode(JSON.stringify({name:board.name,document:d})).length;
+    }
+    function showSheetSize(d){
+      const size=boardBytes(d),rows=d.rows.length,cols=d.columns.length;
+      const lang=String(window.CWSLocale?.locale?.()||document.documentElement.lang).slice(0,2);
+      const labels=({en:['rows','columns','Save and start a continuation sheet before reaching the limit.'],de:['Zeilen','Spalten','Vor Erreichen des Limits speichern und ein Folgeblatt anlegen.']})[lang]||['rijen','kolommen','Sla op en maak vóór de grens een vervolgblad.'];
+      const near=Math.max(rows/5000,cols/256,size/511500)>=0.9;
+      const measure=document.createElement('small');
+      measure.dataset.sheetUsage=near?'near':'ok';
+      measure.textContent=rows+'/5000 '+labels[0]+' · '+cols+'/256 '+labels[1]+' · '+Math.ceil(size/1000)+'/512 kB'+(near?' · '+labels[2]:'');
+      if(near)measure.style.fontWeight='bold';
+      toolbar.append(measure);
+    }
     function sizeOK(d){
       // Stay inside both APIs' request and complexity envelopes before committing a local edit.
       if(d.rows.length>5000||d.columns.length>256||d.merges?.length>1000)return false;
@@ -290,7 +304,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         if(++count>60000||typeof value==='string'&&value.length>16384)return false;
         return !value||typeof value!=='object'||Object.values(value).every(inspect);
       };
-      return inspect(d)&&new TextEncoder().encode(JSON.stringify({name:board.name,document:d})).length<511500;
+      return inspect(d)&&boardBytes(d)<511500;
     }
     const picked=new Set();
     const restrictedRows=()=>filter||hiddenRows||masked.size>0;
@@ -422,6 +436,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       if(board&&write()&&doc().columns.length){
         toolbar.insertAdjacentHTML('beforeend',actionButton('continue-sheet',words[0],dirty));
         toolbar.querySelector('[data-act="continue-sheet"]').title=words[1];
+        showSheetSize(doc());
       }
       if(board&&write()&&doc().rows.some(row=>row.hidden))toolbar.insertAdjacentHTML('beforeend',actionButton('unhide','Alle rijen tonen'));
       if(project&&board){
