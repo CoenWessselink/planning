@@ -15,7 +15,8 @@ export async function withLocalCompanyLogo(baseURL,companyId,run){
   const local=/^\d{4,5}$/.test(localPort) && url.port===localPort && Number(localPort)>=1024;
   assert.ok(url.protocol==='http:'&&['127.0.0.1','localhost'].includes(url.hostname)&&(local||isolated),'Logo fixture requires the local E2E server');
   assert.ok(typeof companyId==='string'&&companyId,'Logo fixture requires an explicit company ID');
-  const profile=isolated ? 'qa-'+workerPort : 'e2e';
+  // Match the Playwright server's per-port database without touching another test run.
+  const profile=isolated ? 'qa-'+workerPort : localPort==='8788' ? 'e2e' : 'e2e-'+localPort;
   const filename=fileURLToPath(new URL('../../../.local-d1/'+profile+'.sqlite',import.meta.url));
   assert.ok(existsSync(filename),'Local E2E database must already exist');
   const db=new DatabaseSync(filename,{timeout:5000});

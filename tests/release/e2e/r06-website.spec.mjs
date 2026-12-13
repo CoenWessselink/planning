@@ -161,8 +161,9 @@ test('R06 login presents configured OTP and Passkey through the native Access ch
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:1000});
     await page.goto('/inloggen/?next=/app/');
-    await expect(page.locator('.login-method-label')).toHaveText(['Sign in with passkey','Sign in with code']);
-    for(const label of ['Sign in with passkey','Sign in with code'])await expect(page.getByRole('link',{name:label,exact:true})).toHaveAttribute('href',origin+'/app/');
+    await expect(page.locator('[data-login-method]')).toHaveCount(1);
+    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers','passkeys onetimepin');
+    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('href',origin+'/app/');
     await expect(page.locator('[data-login-copy]')).toContainText('Kies uw methode op de beveiligde inlogpagina.');
     await expect(page.locator('[data-login-panel]')).not.toContainText('Microsoft');
     await expect(page.locator('[data-login-panel]')).not.toContainText('Google');
@@ -175,8 +176,9 @@ test('login preserves invitation destination for configured Google and email wit
   const origin=new URL(baseURL).origin,target='/uitnodiging/?token=uitnodiging&company=bedrijf',requests=[];
   await page.route('**/api/auth-methods?**',route=>{requests.push(new URL(route.request().url()).searchParams.get('next'));return json(route,{ok:true,available:true,loginUrl:origin+target,methods:[{type:'google',label:'Google'},{type:'google-apps',label:'Google Workspace'},{type:'onetimepin',label:'E-mailcode'}]});});
   await page.goto('/inloggen/?next='+encodeURIComponent(target));
-  await expect(page.locator('.login-method-label')).toHaveText(['Sign in with Google','Sign in with code']);
-  for(const name of ['Sign in with Google','Sign in with code'])await expect(page.getByRole('link',{name,exact:true})).toHaveAttribute('href',origin+target);
+  await expect(page.locator('[data-login-method]')).toHaveCount(1);
+  await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers','google onetimepin');
+  await expect(page.locator('[data-login-method=access]')).toHaveAttribute('href',origin+target);
   expect(requests).toEqual([target]);
   await expect(page.locator('[data-login-copy]')).toContainText('het e-mailadres waarmee u toegang heeft');
 });
@@ -191,11 +193,11 @@ test('configured CWS password uses the protected order continuation and explains
     return json(route,{ok:true,available:true,loginUrl:origin+target+'&lang=en',methods:[{type:'oidc',label:'Bedrijfsaccount'},{type:'cws-password',label:'CWS-wachtwoord'}]});
   });
   await page.goto('/en/inloggen/?lang=en&next='+encodeURIComponent(target));
-  const method=page.getByRole('link',{name:'Sign in with mail',exact:true});
+  const method=page.locator('[data-login-method=access]');
   await expect(method).toHaveAttribute('href',origin+target+'&lang=en');
-  await expect(method).toHaveAccessibleDescription(/Sign in with CWS password/i);
+  await expect(method).toHaveAccessibleDescription(/CWS password.*company account/i);
   await expect(page.locator('[data-login-primary]')).toBeHidden();
-  await expect(page.locator('[data-login-method="oidc"]')).toBeVisible();
+  await expect(method).toHaveAttribute('data-providers','cws-password oidc');
   await expect(page.locator('[data-login-email-help]')).toBeHidden();
   await page.route('**/beheer/?**',route=>route.fulfill({contentType:'text/html',body:'<main>Protected handoff</main>'}));
   await method.click();

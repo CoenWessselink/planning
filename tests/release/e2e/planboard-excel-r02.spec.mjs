@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
 import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 const fixture=new URL('../fixtures/planboard-independent.xlsx',import.meta.url);
 test.use({storageState:internalCompanyStorage});
@@ -17,7 +18,7 @@ test('an independently authored Excel file keeps values, formatting and rules th
   await expect(dialog.getByRole('status')).toContainText('v1');
   await action('excel-import').click();
   const form=dialog.locator('[data-excel-import]');
-  await form.locator('[name=file]').setInputFiles(fixture.pathname);
+  await form.locator('[name=file]').setInputFiles(fileURLToPath(fixture));
   await expect(form.locator('[name=apply]')).toBeEnabled();
   await expect(form.locator('[name=sheet] option')).toHaveCount(2);
   await form.locator('[name=sheet]').selectOption('1');

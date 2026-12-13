@@ -1,5 +1,7 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Verder naar veilig inloggen": {"en":"Continue to secure sign-in","de":"Weiter zur sicheren Anmeldung"},
+  "CWS-wachtwoord": {"en":"CWS password","de":"CWS-Passwort"},
   "Wachtwoord vergeten?": {
     "en": "Forgot your password?",
     "de": "Passwort vergessen?"

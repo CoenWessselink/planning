@@ -79,10 +79,10 @@ const Router = (() => {
     gantt: CWSL.t("Gantt"),
     projectoverzicht: CWSL.t("Projectoverzicht"),
     projectplanning: CWSL.t("Projectplanning"),
-    planbord: CWSL.t("Planbord"),
+    planbord: CWSL.t("Weekbord"),
     transport: CWSL.t("Transportplanning"),
     capaciteit: CWSL.t("Capaciteit"),
-    "capaciteit-dagplanning": CWSL.t("Dagplanning"),
+    "capaciteit-dagplanning": CWSL.t("Planbord"),
     afdelingsplanning: CWSL.t("Afdelingsplanning"),
     "afdelingsplanning-maand": CWSL.t("Afdelingsplanning maand"),
     "afdelingsplanning-week": CWSL.t("Afdelingsplanning week"),
@@ -173,7 +173,7 @@ const Router = (() => {
       frame.dataset.loadedApp=app;
       restoreContext(frame,app,sequence);
     },{once:true});
-    const frameUrl=`${url}?app=${encodeURIComponent(app)}&v=20261203-gantt-controls`;
+    const frameUrl=`${url}?app=${encodeURIComponent(app)}&v=20261213-workflows-r01`;
     // Respect the app base URL before adding presentation language. On /app/ a
     // relative layer path must still point at /layers/, not /app/layers/.
     frame.src = window.CWSLocale?.hasPreference()||CWSL.get()!=="nl"?CWSL.url(new URL(frameUrl,document.baseURI).href):frameUrl;

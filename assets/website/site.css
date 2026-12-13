@@ -477,6 +477,8 @@ html{scroll-padding-top:calc(var(--site-header-offset,88px) + 20px)}
 .login-entry .login-method:first-child { background:#176be8; border-color:#176be8; color:white; }
 .login-entry .login-method:first-child:hover { background:#1358be; }
 .login-entry .login-method:first-child .login-method-icon { color:inherit; }
+.login-entry .login-gateway svg { width:1.35rem; height:1.35rem; }
+.login-entry .login-provider-list { display:block; font-size:.86rem; font-weight:500; margin-top:.22rem; overflow-wrap:anywhere; }
 .login-entry .login-method-copy small {
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
 }

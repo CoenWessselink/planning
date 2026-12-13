@@ -511,11 +511,37 @@
         return index < 0 ? order.length : index;
       };
       descriptions["cws-password"] = _t("Inloggen met CWS-wachtwoord");
-      [...configured].sort((a,b) => rank(a) - rank(b)).forEach(method=>{
+      const enabled=[...configured].sort((a,b) => rank(a) - rank(b)).filter(method=>{
         if(!method||typeof method.label!=="string"||!method.label.trim()||/[<>\u0000-\u001f]/.test(method.label)||!Object.hasOwn(descriptions,method.type))return;
         const key=googleType(method.type);
         if(seen.has(key))return;
         seen.add(key);
+        return true;
+      });
+      // The broker chooses the provider. Give each distinct destination one action,
+      // especially for signed invitation and checkout continuations.
+      const shared=enabled.filter(m=>!directCode || m.type!=="onetimepin");
+      const grouped=shared.length>1;
+      if(grouped){
+        const gateway=document.createElement("a");
+        gateway.className="login-method login-gateway";gateway.href=primary.href;
+        gateway.dataset.loginMethod="access";
+        gateway.dataset.providers=shared.map(m=>googleType(m.type)).join(" ");
+        const icon=primary.querySelector("svg")?.cloneNode(true) || document.createElement("span");
+        icon.setAttribute("aria-hidden","true");
+        const copy=document.createElement("span");copy.className="login-method-copy";
+        const title=document.createElement("span");title.className="login-method-label";
+        const choices=document.createElement("span");choices.className="login-provider-list";choices.id="login-providers";
+        const shortLabels={passkeys:_t("Passkey"),google:"Google","cws-password":_t("CWS-wachtwoord"),onetimepin:_t("E-mailcode"),azureAD:_t("Microsoft"),oidc:_t("Bedrijfsaccount"),saml:_t("Bedrijfsaccount")};
+        CWSUI.setText(title,()=>_t("Verder naar veilig inloggen"));
+        CWSUI.setText(choices,()=>[...new Set(shared.map(m=>shortLabels[googleType(m.type)]))].join(" · "));
+        gateway.setAttribute("aria-label",_t("Verder naar veilig inloggen"));
+        gateway.setAttribute("aria-describedby",choices.id);
+        copy.append(title,choices);gateway.append(icon,copy);methods.append(gateway);
+      }
+      enabled.forEach(method=>{
+        if(grouped && shared.includes(method))return;
+        const key=googleType(method.type);
         const name=signInLabels[key] || ({azureAD:_t("Microsoft"),oidc:_t("Bedrijfsaccount"),saml:_t("Bedrijfsaccount")})[key];
         const link=document.createElement("a");link.className="login-method";link.href=url.href;link.setAttribute("aria-label",name);link.dataset.loginMethod=method.type;
         const symbol=document.createElement("span");symbol.className="login-method-icon";symbol.setAttribute("aria-hidden","true");
@@ -535,7 +561,7 @@
         copy.append(label,description);link.append(symbol,copy);methods.append(link);
       });
       primary.hidden=methods.children.length>0;
-      if(!standalone && seen.has("cws-password"))text("[data-login-copy]",()=>_t("Kies CWS-wachtwoord op de beveiligde inlogpagina. Voor een nieuw account bevestigt u eerst uw e-mailadres en kiest u een wachtwoord. U kunt daar ook uw wachtwoord herstellen."),panel);
+      if(!standalone && seen.has("cws-password") && !grouped)text("[data-login-copy]",()=>_t("Kies CWS-wachtwoord op de beveiligde inlogpagina. Voor een nieuw account bevestigt u eerst uw e-mailadres en kiest u een wachtwoord. U kunt daar ook uw wachtwoord herstellen."),panel);
       else if(methods.children.length)text("[data-login-copy]",() => _t("Kies uw methode op de beveiligde inlogpagina. Gebruik het e-mailadres waarmee u toegang heeft tot CWS."),panel);
       if(standalone && seen.has("cws-password")){
         const account=document.createElement("div");
@@ -554,7 +580,7 @@
         methods.after(account);
       }
       const emailHelp=$("[data-login-email-help]",panel);
-      if(emailHelp)emailHelp.hidden=!methods.querySelector('[data-login-method="onetimepin"]');
+      if(emailHelp)emailHelp.hidden=!seen.has("onetimepin");
     }catch(_){text("[data-login-copy]",() => _t("Open de beveiligde inlogpagina en kies daar de beschikbare methode. Uw bedrijfstoegang wordt na het aanmelden gecontroleerd."),panel);}
   }
   setupLogin();

@@ -31,9 +31,9 @@ test('standalone CWS code links to the fixed English account route, leaving pass
   await expect(code).toHaveCount(1);
   await expect(code).toHaveAttribute('href',codeUrl);
   await expect(code).toHaveAttribute('referrerpolicy','no-referrer');
-  for(const method of ['google','passkeys']){
-    await expect(page.locator('[data-login-method="'+method+'"]')).toHaveAttribute('href',origin+'/app/?lang=de');
-  }
+  const gateway=page.locator('[data-login-method=access]');
+  await expect(gateway).toHaveAttribute('data-providers','passkeys google');
+  await expect(gateway).toHaveAttribute('href',origin+'/app/?lang=de');
   await page.route(codeUrl,route=>route.fulfill({contentType:'text/html',body:'<main>Local identity fixture</main>'}));
   await code.click();
   await expect(page).toHaveURL(codeUrl);
@@ -44,10 +44,14 @@ test('signed handoffs and explicit destinations never leave Access even if code 
   for(const next of ['/uitnodiging/?token=opaque%2Fvalue&company=test','/beheer/?start=1&draft=opaque',
     '/betalen/status/?orderId=order_test&company=test','/app/?company=test#project-123','/app/']){
     await page.goto('/inloggen/?next='+encodeURIComponent(next));
-    await expect(page.locator(codeButton)).toHaveAttribute('href',origin+next);
+    await expect(page.locator(codeButton)).toHaveCount(0);
+    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers','passkeys google onetimepin');
+    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('href',origin+next);
   }
   await page.goto('/inloggen/?plan=standard-month');
-  await expect(page.locator(codeButton)).toHaveAttribute('href',origin+'/beheer/?start=1&plan=standard-month');
+  await expect(page.locator(codeButton)).toHaveCount(0);
+    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers','passkeys google onetimepin');
+    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('href',origin+'/beheer/?start=1&plan=standard-month');
 });
 
 test('code metadata is ignored by default and malformed standalone destinations stay on Access',async({page,baseURL})=>{
@@ -57,6 +61,8 @@ test('code metadata is ignored by default and malformed standalone destinations 
     codeUrl.replace('product=planning','product=material'),codeUrl.replace('lang=en','lang=de')]){
     options.override=override;
     await page.goto('/inloggen/');
-    await expect(page.locator(codeButton)).toHaveAttribute('href',origin+'/app/');
+    await expect(page.locator(codeButton)).toHaveCount(0);
+    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers','passkeys google onetimepin');
+    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('href',origin+'/app/');
   }
 });

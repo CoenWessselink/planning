@@ -302,6 +302,7 @@
     "Dagboekingen verwijderd": { en: "Daily assignments removed", de: "Tageseinsätze entfernt" },
     "Dagen verschuiven": { en: "Move by days", de: "Um Tage verschieben" },
     "Dagplanning": { en: "Daily planning", de: "Tagesplanung" },
+    "Weekbord": { en: "Weekly board", de: "Wochenplan" },
     "Eigen soorten, aantallen en beschikbaarheid.": { en: "Custom types, quantities and availability.", de: "Eigene Typen, Mengen und Verfügbarkeit." },
     "Machines": { en: "Machines", de: "Maschinen" },
     "Machines, onderhoud en reserveringen.": { en: "Machines, maintenance and reservations.", de: "Maschinen, Wartung und Reservierungen." },

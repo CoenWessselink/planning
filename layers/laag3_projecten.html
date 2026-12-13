@@ -68,28 +68,28 @@
     .mobile-status-chips{display:flex;gap:8px;overflow:auto;padding:2px 1px 12px;scrollbar-width:none}
     .mobile-status-chips button{flex:0 0 auto;border:1px solid #dbe3ef;background:#fff;border-radius:999px;height:34px;padding:0 12px;font-size:12px;font-weight:900;color:#52627a}
     .mobile-status-chips button.active{background:#e8f1ff;border-color:#9cc4ff;color:#0b5cac}
-    .mobile-project-list{display:grid;gap:12px}
-    .mobile-project-card{border:1px solid #dbe3ef;background:rgba(255,255,255,.96);border-radius:22px;padding:15px;box-shadow:0 14px 34px rgba(15,23,42,.08)}
+    .mobile-project-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+    .mobile-project-card{overflow-wrap:anywhere;border:1px solid #dbe3ef;background:rgba(255,255,255,.96);border-radius:22px;padding:15px;box-shadow:0 14px 34px rgba(15,23,42,.08)}
     .mobile-project-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
     .mobile-project-nr{font-size:13px;font-weight:950;color:#0b5cac}
     .mobile-project-name{font-size:17px;font-weight:950;color:#081b35;margin-top:4px;line-height:1.2}
     .mobile-project-client{font-size:12px;color:#64748b;font-weight:800;margin-top:4px}
     .mobile-status-badge{border-radius:999px;padding:6px 9px;font-size:11px;font-weight:950;background:#eef4ff;color:#0b5cac;white-space:nowrap}
-    .mobile-project-meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:13px 0}
+    .mobile-project-meta{display:grid;grid-template-columns:1fr .7fr 1.5fr;gap:8px;margin:13px 0}
     .mobile-project-meta div{border:1px solid #eef2f7;background:#f8fbff;border-radius:14px;padding:8px}
     .mobile-project-meta span{display:block;font-size:10px;color:#64748b;font-weight:900;text-transform:uppercase}
     .mobile-project-meta b{display:block;margin-top:3px;font-size:13px;color:#172033}
     .mobile-progress{height:8px;border-radius:99px;background:#e2e8f0;overflow:hidden;margin:8px 0 13px}
     .mobile-progress i{display:block;height:100%;background:linear-gradient(90deg,#0b5cac,#1d7cff)}
-    .mobile-card-actions{display:flex;gap:8px}
-    .mobile-card-actions button{flex:1;border:1px solid #dbe3ef;background:#fff;border-radius:14px;height:38px;font-weight:900;color:#0b5cac}
+    .mobile-card-actions{display:flex;flex-wrap:wrap;gap:8px}
+    .mobile-card-actions button{flex:1 1 auto;min-height:44px;border:1px solid #dbe3ef;background:#fff;border-radius:14px;font-weight:900;color:#0b5cac}
     .mobile-project-more{display:none;position:fixed;inset:0;z-index:80;background:rgba(15,23,42,.36);align-items:flex-end}
     .mobile-project-more.show{display:flex}
     .mobile-project-sheet{width:100%;background:#fff;border-radius:24px 24px 0 0;padding:14px 16px 22px;box-shadow:0 -22px 60px rgba(15,23,42,.28)}
     .mobile-project-sheet h2{margin:0 0 10px;font-size:18px;color:#081b35}
     .mobile-project-sheet button{width:100%;height:46px;margin-top:8px;border:1px solid #dbe3ef;background:#fff;border-radius:14px;font-weight:900;color:#172033;text-align:left;padding:0 14px}
   }
-</style><link rel="stylesheet" href="../css/r02.css?v=20261203-language-complete2">
+</style><link rel="stylesheet" href="../css/r02.css?v=20261213-workflows-r01">
 <script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
 </head>
 <body style="background:transparent">
@@ -210,7 +210,7 @@
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
-<script src="../js/core/ui.js?v=20261204-employees-logo"></script>
+<script src="../js/core/ui.js?v=20261213-workflows-r01"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
   // Projecturen per afdeling (prompt: enige bron voor benodigde uren richting Gantt/Capaciteit)
@@ -545,12 +545,11 @@ var CWS = window.CWS;</script>
   }
   function projectDestinations(id){
     const shell=window.parent,allowed=key=>!shell.CWSCompany?.moduleAllowed || shell.CWSCompany.moduleAllowed(key);
-    const links=[["gantt","Gantt"],["capaciteit","Capaciteit"],["capaciteit-dagplanning","Dagplanning"],["projectoverzicht","Project 360"]]
+    const links=[["gantt","Gantt"],["capaciteit","Capaciteit"],["capaciteit-dagplanning","Planbord"],["projectoverzicht","Project 360"]]
       .filter(([key])=>allowed(key));
     if(allowed("capaciteit-dagplanning"))links.push(["inspections","Inspecties"]);
     if(allowed("gantt"))links.push(["revisions","Revisies"]);
     if(allowed("afdelingsplanning"))links.push(["afdelingsplanning","Afdelingsplanning"]);
-    if(allowed("capaciteit-dagplanning"))links.push(["boards","Planbord"]);
     if(allowed("instellingen"))links.push(["files","Documenten"]);
     const user=CWS.getCurrentUser?.()||{};
     if(user.accessScope==="company"&&!user.supportReadOnly&&allowed("capaciteit"))links.push(["materials","Materiaal en materieel"]);
@@ -563,7 +562,7 @@ var CWS = window.CWS;</script>
         links.push(["work-tickets",({en:"My work orders",de:"Meine Arbeitsaufträge"})[lang]||"Mijn werkbonnen"]);
     }
     if(shell.CWS_ProjectAccess?.open)links.push(["members","Leden en rechten"]);
-    return links.map(([key,label])=>({label:CWSL.t(label),action:()=>{
+    return links.map(([key,label])=>({key,label:CWSL.t(label),action:()=>{
       if(!CWS.getState().projects?.byId?.[id])return;
       if(key==="inspections")return projectInspections(id);
       if(key==="files")return projectDocuments(id);
@@ -579,9 +578,9 @@ var CWS = window.CWS;</script>
       if(key==="members")return shell.CWS_ProjectAccess.open(id);
       CWS.setUi(ui=>{
         ui.activeProjectId=id;ui.lastProjectId=id;ui.selectedProjectId=id;
-        if(["capaciteit-dagplanning","afdelingsplanning","boards"].includes(key))ui.dayPlanningBoard={...ui.dayPlanningBoard,...(key==="boards"?{layout:"classic",datedPeriod:"week"}:{}),projectId:id,query:"",resourceId:"",departmentId:"",resourceType:"",status:"all"};
+        if(["capaciteit-dagplanning","afdelingsplanning"].includes(key))ui.dayPlanningBoard={...ui.dayPlanningBoard,...(key==="capaciteit-dagplanning"?{layout:"classic",datedPeriod:"week"}:{}),projectId:id,query:"",resourceId:"",departmentId:"",resourceType:"",status:"all"};
       });
-      shell.CWS_GlobalSearch?.navigate({projectId:id,...(key==="revisions"?{openRevisions:true}:{})},key==="revisions"?"gantt":key==="boards"?"capaciteit-dagplanning":key==="projectoverzicht"?"project360":key);
+      shell.CWS_GlobalSearch?.navigate({projectId:id,...(key==="revisions"?{openRevisions:true}:{})},key==="revisions"?"gantt":key==="projectoverzicht"?"project360":key);
     }}));
   }
 
@@ -811,6 +810,7 @@ function bindNP(){
       page=1;
       render();
     });
+    const boardAllowed=window.parent.CWSCompany?.moduleAllowed?.("capaciteit-dagplanning")!==false;
     cards.innerHTML = idsAll.length ? idsAll.map(id=>{
       const p=st.projects.byId[id] || {};
       const pct=projectProgress(p);
@@ -820,9 +820,10 @@ function bindNP(){
         <div class="mobile-project-top"><div><div class="mobile-project-nr">${esc(p.nr||id)}</div><div class="mobile-project-name">${esc(p.name||CWSL.t("Project"))}</div><div class="mobile-project-client">${esc(p.client||CWSL.t("Geen opdrachtgever"))}</div></div><span class="mobile-status-badge" style="background:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].background};color:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].text}">${esc(CWSL.t(ProjectStatus.statusFor(st,id)))}</span></div>
         <div class="mobile-project-meta"><div><span>Start</span><b>${esc(p.start||"-")}</b></div><div><span>Uren</span><b>${esc(p.needHours??0)} u</b></div><div><span>Afdeling</span><b>${deptEntries||"-"}</b></div></div>
         <div class="mobile-progress" aria-label="Voortgang ${pct}%"><i style="width:${pct}%"></i></div>
-        <div class="mobile-card-actions"><button type="button" data-open-project="${esc(id)}">Bewerk</button><button type="button" data-open-gantt="${esc(id)}">Gantt</button><button type="button" data-open-capacity="${esc(id)}">Capaciteit</button></div>
+        <div class="mobile-card-actions"><button type="button" data-open-project="${esc(id)}">Bewerk</button><button type="button" data-open-gantt="${esc(id)}">Gantt</button><button type="button" data-open-capacity="${esc(id)}">Capaciteit</button>${boardAllowed?CWSL.html`<button type="button" data-open-board="${esc(id)}">Planbord</button>`:""}</div>
       </article>`;
     }).join("") : CWSL.html`<div class="mobile-project-card"><div class="mobile-project-name">Geen projecten gevonden</div><div class="mobile-project-client">Pas je zoekterm of filter aan.</div></div>`;
+    cards.querySelectorAll("[data-open-board]").forEach(btn=>btn.onclick=()=>projectDestinations(btn.dataset.openBoard).find(item=>item.key==="capaciteit-dagplanning")?.action());
     cards.querySelectorAll("[data-open-project]").forEach(btn=>btn.onclick=()=>openProjectModal(btn.dataset.openProject));
     cards.querySelectorAll("[data-open-gantt]").forEach(btn=>btn.onclick=()=>{ CWS.setState(s=>{ s.ui.activeProjectId=btn.dataset.openGantt; s.ui.lastProjectId=btn.dataset.openGantt; return s; }); window.parent?.Router?.loadApp?.("gantt"); });
     cards.querySelectorAll("[data-open-capacity]").forEach(btn=>btn.onclick=()=>{ CWS.setState(s=>{ s.ui.activeProjectId=btn.dataset.openCapacity; s.ui.lastProjectId=btn.dataset.openCapacity; return s; }); window.parent?.Router?.loadApp?.("capaciteit"); });

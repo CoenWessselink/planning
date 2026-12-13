@@ -675,6 +675,12 @@ test('revision preferences are explicit, scoped and idempotent and forwarding gr
   assert.equal((await rows()).length,1);
   const [original]=await rows();
   assert.equal(original.recipient,GUEST);
+  // The SQL trigger and Node sample separate clocks. Check that the job is due
+  // on creation, then run the test worker no earlier than the scheduled instant.
+  assert.equal(original.mail_next_attempt_at,original.created_at);
+  const untilDue=Date.parse(original.mail_next_attempt_at)-Date.now();
+  assert.ok(Number.isFinite(untilDue) && untilDue<=100,'automatic revision should be due immediately');
+  if(untilDue>=0)await new Promise(resolve=>setTimeout(resolve,untilDue+1));
   await f.cron();await f.cron();assert.equal(f.sent.length,1);
   assert.equal((await read(original.id,GUEST)).delivery.canForward,true);
   const forward=(recipient,id=original.id,email=GUEST)=>f.post({action:'forward',id,recipient,sendEmail:true},{email});

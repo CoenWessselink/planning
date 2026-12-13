@@ -3,6 +3,14 @@
   const L=window.CWSLocale;
   if(!L)throw new Error("CWS presentation language must load before the demo.");
   const catalog={
+  "Kies {department} op het planbord en selecteer Mensen. Bekijk wie er beschikbaar is en hoeveel uren nog openstaan.": {
+    "en": "Choose {department} on the planning board and select People. Check who is available and how many hours still need to be assigned.",
+    "de": "Wählen Sie auf der Plantafel {department} und dann Personal. Prüfen Sie, wer verfügbar ist und wie viele Stunden noch offen sind."
+  },
+  "Vergelijk de status en uren van {projects}. Open een project om de planning verder te bekijken.": {
+    "en": "Compare the status and hours of {projects}. Open a project to review its schedule.",
+    "de": "Vergleichen Sie Status und Stunden von {projects}. Öffnen Sie ein Projekt, um seine Planung anzusehen."
+  },
   "Demo openen | CWS Planning": {
     "en": "Open demo | CWS Planning",
     "de": "Demo öffnen | CWS Planning"
@@ -279,22 +287,6 @@
     "en": "Choose Day as the timescale. Production and installation hours are shown per working day alongside available capacity.",
     "de": "Wählen Sie Tag als Zeitskala. Fertigungs- und Montagestunden werden dann pro Arbeitstag neben der verfügbaren Kapazität angezeigt."
   },
-  "3. Bekijk de montagebezetting": {
-    "en": "3. Review the installation team",
-    "de": "3. Die Montagebesetzung prüfen"
-  },
-  "Kies Montage bij het afdelingsfilter. Je ziet de fictieve montagemedewerkers en hun werkbare uren per week. Taken toewijzen gebeurt bij Afdelingsplanning.": {
-    "en": "Choose “Montage” in the department filter. You will see the fictional installation staff and their working hours per week. Assign tasks in Department planning.",
-    "de": "Wählen Sie „Montage“ im Abteilungsfilter. Sie sehen die fiktiven Montagemitarbeiter und ihre Arbeitsstunden pro Woche. Aufgaben weisen Sie in der Abteilungsplanung zu."
-  },
-  "4. Controleer de geplande taakuren": {
-    "en": "4. Check the planned task hours",
-    "de": "4. Die geplanten Aufgabenstunden prüfen"
-  },
-  "Kies Geplande taakuren (Gantt). Je ziet per staalbouwproject dezelfde taakuren als bij Capaciteit. Het rapport opent voor alle weken; je kunt het bereik daarna aanpassen.": {
-    "en": "Choose Planned task hours (Gantt). Each steel construction project shows the same task hours as Capacity. The report opens for all weeks; you can adjust the range afterwards.",
-    "de": "Wählen Sie Geplante Aufgabenstunden (Gantt). Pro Stahlbauprojekt sehen Sie dieselben Aufgabenstunden wie unter Kapazität. Der Bericht öffnet sich für alle Wochen; den Zeitraum können Sie anschließend anpassen."
-  },
   "1. Verplaats een taak in de ruwbouw": {
     "en": "1. Move a structural construction task",
     "de": "1. Eine Rohbauaufgabe verschieben"
@@ -314,22 +306,6 @@
   "Kies Maand bij de tijdschaal. Zo zie je de uren van Uitvoering en Onderaannemers verdeeld over de bouwperiode.": {
     "en": "Choose Month as the timescale. Hours for “Uitvoering” and “Onderaannemers” are shown across the construction period.",
     "de": "Wählen Sie Monat als Zeitskala. So sehen Sie die Stunden für „Uitvoering“ und „Onderaannemers“ über die Bauzeit verteilt."
-  },
-  "3. Bekijk de uitvoeringsploeg": {
-    "en": "3. Review the construction team",
-    "de": "3. Das Ausführungsteam prüfen"
-  },
-  "Kies Uitvoering bij het afdelingsfilter. Je ziet de fictieve uitvoeringsploeg en hun werkbare uren per week. Taken toewijzen gebeurt bij Afdelingsplanning.": {
-    "en": "Choose “Uitvoering” in the department filter. You will see the fictional construction team and their working hours per week. Assign tasks in Department planning.",
-    "de": "Wählen Sie „Uitvoering“ im Abteilungsfilter. Sie sehen das fiktive Ausführungsteam und seine Arbeitsstunden pro Woche. Aufgaben weisen Sie in der Abteilungsplanung zu."
-  },
-  "4. Controleer de bouwprojecten": {
-    "en": "4. Check the construction projects",
-    "de": "4. Die Bauprojekte prüfen"
-  },
-  "Kies het rapport Projecten per status. Het overzicht groepeert de bouwprojecten naar In te plannen, Ingepland en Gereed.": {
-    "en": "Choose the Projects by status report. It groups construction projects into To be scheduled, Scheduled and Completed.",
-    "de": "Wählen Sie den Bericht Projekte nach Status. Er gruppiert Bauprojekte nach Einzuplanen, Eingeplant und Abgeschlossen."
   },
   "1. Verplaats een taak in vergunningen": {
     "en": "1. Move a permit task",
@@ -351,28 +327,12 @@
     "en": "Choose Month as the timescale. Compare the longer permit and construction processes with available capacity for each month.",
     "de": "Wählen Sie Monat als Zeitskala. So vergleichen Sie die längeren Genehmigungs- und Realisierungsprozesse pro Monat mit der verfügbaren Kapazität."
   },
-  "3. Bekijk de realisatiecapaciteit": {
-    "en": "3. Review the delivery capacity",
-    "de": "3. Die Realisierungskapazität prüfen"
-  },
-  "Kies Realisatie bij het afdelingsfilter. Je ziet de fictieve medewerkers voor realisatie en hun werkbare uren per week. Taken toewijzen gebeurt bij Afdelingsplanning.": {
-    "en": "Choose “Realisatie” in the department filter. You will see the fictional delivery staff and their working hours per week. Assign tasks in Department planning.",
-    "de": "Wählen Sie „Realisatie“ im Abteilungsfilter. Sie sehen die fiktiven Mitarbeiter für die Realisierung und ihre Arbeitsstunden pro Woche. Aufgaben weisen Sie in der Abteilungsplanung zu."
-  },
-  "4. Overzie het hele ontwikkeltraject": {
-    "en": "4. Review the full development process",
-    "de": "4. Den gesamten Entwicklungsprozess überblicken"
-  },
-  "Kies Geplande taakuren (Gantt). Het rapport telt het hele traject mee, ook de vergunningen- en realisatie-uren buiten de huidige week. Bij Bereik kun je terug naar één week.": {
-    "en": "Choose Planned task hours (Gantt). The report includes the entire process, including permit and construction hours outside the current week. Use Range to return to a single week.",
-    "de": "Wählen Sie Geplante Aufgabenstunden (Gantt). Der Bericht umfasst den gesamten Prozess, einschließlich der Genehmigungs- und Realisierungsstunden außerhalb der aktuellen Woche. Unter Zeitraum können Sie zu einer einzelnen Woche zurückkehren."
-  }
 };
   // Authored industry discovery and tour copy; fixture names remain data.
   Object.assign(catalog,{
-  "Kies uit elf branches met herkenbare voorbeeldprojecten. Verschuif taken, bekijk de bezetting en probeer de rapporten in dezelfde complete planningsapp.": {
-    "en": "Choose from eleven industries with familiar sample projects. Move tasks, review capacity and try the reports in the same complete planning app.",
-    "de": "Wählen Sie aus elf Branchen mit passenden Beispielprojekten. Verschieben Sie Aufgaben, prüfen Sie die Auslastung und testen Sie die Berichte in derselben vollständigen Planungsapp."
+  "Kies uit elf branches met herkenbare voorbeeldprojecten. Verschuif taken, bekijk de bezetting en probeer het planbord.": {
+    "en": "Choose from eleven industries with familiar sample projects. Move tasks, review capacity and try the planning board.",
+    "de": "Wählen Sie aus elf Branchen mit passenden Beispielprojekten. Verschieben Sie Aufgaben, prüfen Sie die Auslastung und testen Sie die Plantafel."
   },
   "Vind jouw demobranche": {
     "en": "Find your demo industry",
@@ -454,17 +414,9 @@
     "en": "3. Review the people for {department}",
     "de": "3. Die Mitarbeiter für {department} ansehen"
   },
-  "Kies {department} bij het afdelingsfilter. De fictieve medewerkers en hun werkbare uren staan hier bij elkaar. In Afdelingsplanning kun je werk aan hen toewijzen.": {
-    "en": "Choose {department} in the department filter. The fictional staff and their working hours are shown together here. Assign work to them in Department planning.",
-    "de": "Wählen Sie {department} im Abteilungsfilter. Hier sehen Sie die fiktiven Mitarbeiter und ihre Arbeitsstunden. In der Abteilungsplanung können Sie ihnen Arbeit zuweisen."
-  },
   "4. Bespreek de planning voor {sector}": {
     "en": "4. Discuss the schedule for {sector}",
     "de": "4. Die Planung für {sector} besprechen"
-  },
-  "Kies Geplande taakuren (Gantt). Vergelijk {projects} in hetzelfde overzicht. Controleer het bereik voordat je het rapport afdrukt of deelt.": {
-    "en": "Choose Planned task hours (Gantt). Compare {projects} in the same overview. Check the range before printing or sharing the report.",
-    "de": "Wählen Sie Geplante Aufgabenstunden (Gantt). Vergleichen Sie {projects} in derselben Übersicht. Prüfen Sie den Zeitraum, bevor Sie den Bericht drucken oder teilen."
   },
   "Installatiebedrijf": {
     "en": "Building services contractor",

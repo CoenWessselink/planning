@@ -269,9 +269,12 @@ body.cws-r02-shell:has(#appFrame[data-loaded-app="capaciteit-dagplanning"]) .r02
   .cws-r02-shell .headerbar .r02-topnav{position:absolute;inset:auto 0 -38px;min-height:38px;padding:2px 10px;background:#102338;box-sizing:border-box}
 }
 @media screen and (max-width:767px){
-  body.cws-r02-shell #mobileBottomNav{inset:50px 0 auto!important;border-top:0!important;border-bottom:1px solid #d6e4ef!important}
-  body.cws-r02-shell .headerbar{margin-bottom:64px}
-  body.cws-r02-shell .app-shell{margin-bottom:0}
+  /* Keep the demo controls, header and navigation in the same flex flow.
+     The iframe gets the remaining height, even when controls wrap. */
+  body.cws-r02-shell #mobileBottomNav{position:relative!important;inset:auto!important;z-index:80;flex:0 0 64px;border-top:0!important;border-bottom:1px solid #d6e4ef!important}
+  body.cws-r02-shell .headerbar{margin-bottom:0}
+  body.cws-r02-shell .app-shell{margin-bottom:0;min-height:0}
+  body.cws-r02-shell .r02-modulebar #moduleTitle{overflow:hidden;text-overflow:ellipsis}
   body.cws-r02-shell .headerbar .left{flex-wrap:nowrap;overflow:visible}
   body.cws-r02-shell .headerbar .cws-brand{flex:1 1 0;gap:3px;overflow:hidden}
   body.cws-r02-shell .headerbar .company-switch{flex:1 1 auto;padding:5px 3px;min-width:0;max-width:112px}

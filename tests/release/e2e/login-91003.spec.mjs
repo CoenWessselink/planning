@@ -23,16 +23,20 @@ async function configure(page,baseURL){
   return origin;
 }
 
-test('91003 product login presents one vertical option per enabled method',async({page,baseURL},info)=>{
+test('91003 product login presents one action per destination and all enabled providers',async({page,baseURL},info)=>{
   await configure(page,baseURL);
   for(const [language,width] of [['nl',320],['en',390],['de',768],['en',1280]]){
     await page.setViewportSize({width,height:900});
     await page.goto((language==='nl'?'':'/'+language)+'/inloggen/?lang='+language);
     const panel=page.locator('[data-login-panel]');
     await expect(panel.locator('h1')).toHaveText('Log in to CWS-Planning.nl');
-    await expect(panel.locator('.login-method-label')).toHaveText([
-      'Sign in with passkey','Sign in with mail','Sign in with Google','Sign in with code'
-    ]);
+    const shared=panel.locator('[data-login-method=access]');
+    await expect(shared).toHaveAttribute('data-providers','passkeys cws-password google');
+    await expect(shared).toHaveAccessibleDescription(/Passkey.*CWS.*Google/i);
+    await expect(panel.locator('[data-login-method]')).toHaveCount(2);
+    await expect(panel.locator('[data-login-method=onetimepin]')).toHaveAccessibleName('Sign in with code');
+    const destinations=await panel.locator('[data-login-method]').evaluateAll(els=>els.map(el=>el.href));
+    expect(new Set(destinations).size).toBe(2);
     await expect(panel.locator('[href^="mailto:"]')).toHaveAttribute('href','mailto:info@cws-planning.nl');
     expect(await page.locator('body').innerText()).not.toMatch(/Cloudflare|\bOIDC\b|Projectmanagement en Engineering/i);
     for(const action of ['forgot','register']){
@@ -57,7 +61,8 @@ test('91003 account shortcuts cannot bypass a protected sign-in continuation',as
   for(const destination of ['/uitnodiging/?token=opaque','/beheer/?start=1&draft=opaque','/app/#project','/betalen/status/?orderId=fixture']){
     await page.goto('/inloggen/?next='+encodeURIComponent(destination));
     const links=page.locator('[data-login-method]');
-    await expect(links).toHaveCount(4);
+    await expect(links).toHaveCount(1);
+    await expect(links).toHaveAttribute('data-providers','passkeys cws-password google onetimepin');
     for(const link of await links.all())await expect(link).toHaveAttribute('href',origin+destination);
     await expect(page.locator('[data-login-account]')).toHaveCount(0);
   }

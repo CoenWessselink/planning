@@ -1468,9 +1468,9 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="../css/r02.css?v=20261203-language-complete2">
+  <link rel="stylesheet" href="../css/r02.css?v=20261213-workflows-r01">
 <link rel="stylesheet" href="../css/gantt-r02.css?v=20261213-toolbar2">
-  <script src="../js/core/gantt-r02-engine.js?v=20261203-language-complete2"></script>
+  <script src="../js/core/gantt-r02-engine.js?v=20261213-linked-dates"></script>
   <script src="../js/core/gantt-hierarchy.js?v=20261203-language-complete2"></script>
 <script src="../js/core/screen-preferences.js?v=20261213-open54"></script>
 <script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
@@ -1499,6 +1499,15 @@
     html[data-theme="dark"] body.r02-gantt:not(.printing) #ganttTable tbody td[data-col="actions"]{background:#213247}
     @media print{.row-actions,[data-col="actions"],.hierarchy-selection-actions,.mobile-timeline-actions{display:none!important}}
   </style>
+<style>
+  #linkedPreview{position:fixed;right:14px;top:14px;z-index:5001;pointer-events:none;max-width:min(360px,calc(100vw - 28px));box-sizing:border-box;padding:10px 14px;border-radius:8px;background:#142f4b;color:#fff;box-shadow:0 3px 14px #10274638;font:13px/1.5 "Open Sans",sans-serif;overflow-wrap:anywhere}
+  #linkedPreview[hidden]{display:none}
+  #linkedPreview[data-blocked="true"]{background:#843511}
+  #linkedPreview strong{display:block;font-weight:700}
+  #linkedPreview div{display:flex;gap:12px;justify-content:space-between}
+  #linkedPreview span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #linkedPreview time{font-variant-numeric:tabular-nums}
+</style>
 <style>.gantt-selection-rectangle{position:fixed;pointer-events:none;z-index:5000;border:1px solid #176be8;background:#176be824}</style>
 </head>
 <body class="r02-gantt">
@@ -1581,6 +1590,7 @@
   </div>
   <div class="modalback" id="modalBack"><div class="modal"><div class="modal-head"><b id="modalTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Taak bewerken&quot;}">Taak bewerken</b><button class="btn" id="modalClose" data-cws-i18n-node="{&quot;0&quot;:&quot;Sluiten&quot;}">Sluiten</button></div><div class="modal-body" id="modalBody"></div><div class="modal-foot"><button class="btn primary" id="modalSave" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslaan&quot;}">Opslaan</button></div></div></div>
   <div class="gantt-context-menu" id="ganttContextMenu" role="menu" aria-hidden="true"></div>
+  <aside id="linkedPreview" role="status" aria-atomic="true" hidden></aside>
   <div class="toast" id="toast"></div><datalist id="resourceOptions"></datalist>
   <script>(function(){
   var parentCws = null;
@@ -1589,7 +1599,7 @@
   else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261203-language-complete2"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
-<script src="../js/core/ui.js?v=20261204-employees-logo"></script>
+<script src="../js/core/ui.js?v=20261213-workflows-r01"></script>
   <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
   (function(){
@@ -2277,6 +2287,48 @@ var CWS = window.CWS;</script>
       }
       setSave(result?.ok===false ? (result.errors?.[0]||"Opslaan mislukt") : msg, result?.ok===false ? "bad" : "ok");
       return result || {ok:true};
+    }
+    function linkedText(nl,en,de){
+      const lang=CWSL.get?.();
+      return lang==="de"?de:lang==="en"?en:nl;
+    }
+    function planDateEdit(model,editedIds){
+      if(!model.rows.some(row=>row.predecessor))return {ok:true,moved:new Map()};
+      const st=state(),local=linkedText;
+      let plan;
+      try{
+        plan=CWS_GanttR02.rescheduleSuccessors(
+          {rows:model.rows,sched:effectiveScheduleMap(model,st)},editedIds,iso=>isWorkingIso(st,iso));
+      }catch(error){return {ok:false,errors:[error.message]};}
+      if(!plan.ok){
+        if(plan.errors)return plan;
+        const name=plan.name,date=toNL(plan.earliest);
+        const reason=plan.reason==="locked"
+          ? local(`‘${name}’ is vergrendeld.`,`“${name}” is locked.`,`„${name}“ ist gesperrt.`)
+          : plan.reason==="started"
+          ? local(`‘${name}’ is al gestart.`,`“${name}” has already started.`,`„${name}“ hat bereits begonnen.`)
+          : local(`‘${name}’ kan door een voorganger pas op ${date} starten.`,`A predecessor prevents “${name}” from starting before ${date}.`,`„${name}“ kann wegen eines Vorgängers erst am ${date} beginnen.`);
+        return {ok:false,errors:[local("Planning ongewijzigd. ","Schedule unchanged. ","Planung unverändert. ")+reason]};
+      }
+      return plan;
+    }
+    function saveDateEdit(pid, model, editedIds, message, meta={}) {
+      const plan=planDateEdit(model,editedIds);
+      if(!plan.ok)return plan;
+      if(!plan.moved.size)return saveModel(pid,model,message,meta);
+      // Commit the drag and its consequences together, including one undo entry.
+      const next={...model,sched:{...model.sched},rows:model.rows.map(row=>{
+        const sc=plan.moved.get(String(row.id));
+        if(!sc)return row;
+        return {...row,duration:sc.workdays};
+      })};
+      for(const [id,sc] of plan.moved)next.sched[id]={...model.sched[id],...sc};
+      const result=saveModel(pid,next,message,{...meta,rowIds:[...editedIds,...plan.moved.keys()]});
+      if(result.ok===false)return result;
+      const count=plan.moved.size;
+      const feedback=linkedText(`Gekoppelde taken doorgeschoven: ${count}. Capaciteit bijgewerkt.`,`Linked tasks moved later: ${count}. Capacity updated.`,`Verknüpfte Aufgaben verschoben: ${count}. Kapazität aktualisiert.`);
+      toast(feedback);
+      return {...result,linkedMoved:count};
     }
     function deepClone(value){ return JSON.parse(JSON.stringify(value ?? null)); }
     function revisionList(model){ model.revisions = Array.isArray(model.revisions) ? model.revisions : []; return model.revisions; }
@@ -3717,6 +3769,12 @@ var CWS = window.CWS;</script>
             } else {
               row[k]=el.value;
             }
+            if(["start","end","duration"].includes(k)){
+              const saved=saveDateEdit(pid,model,[rowId],"Taak bijgewerkt");
+              if(saved?.ok===false)toast(saved.errors?.[0]||CWSL.t("Opslaan mislukt."),"warn");
+              render();
+              return;
+            }
             saveModelNoRender(pid,model);
             if(k==="department"||k==="resourceId"||k==="colorKey"||k==="status"||k==="feedback"){
               if(k==="colorKey") setColorPickerPreview(el);
@@ -3878,6 +3936,9 @@ var CWS = window.CWS;</script>
       }
       drag.tempSchedule=schedule;
       drag.previewSchedule=schedule;
+      clearLinkedPreview(drag);
+      if(drag.moved && (schedule.start!==drag.originalStart||schedule.end!==drag.originalEnd))
+        drag.previewTimer=setTimeout(()=>showLinkedPreview(drag),180);
       ganttDebug("pointermove", { rowId:drag.rowId, handle:drag.handle, delta, movedPx });
       if(UI.dragFrame) cancelAnimationFrame(UI.dragFrame);
       UI.dragFrame=requestAnimationFrame(()=>{
@@ -3911,6 +3972,69 @@ var CWS = window.CWS;</script>
       });
       e.preventDefault();
     }, { passive:false });
+    // Always use a detached model. A hover preview is discarded, and release
+    // re-reads the live planning so a stale preview can never be committed.
+    function prepareDragEdit(drag){
+      const model=modelForRender(drag.projectId);
+      const row=model.rows.find(item=>item.id===drag.rowId);
+      if(!row || row.locked || row.type==="summary") return;
+      const normalized={...drag.tempSchedule};
+      if(!normalized.start || !normalized.end){ return {error:CWSL.t("Wijziging geweigerd: ongeldige taakdatum.")}; }
+      if(drag.group?.size>1){
+        const forward=normalized.start>drag.originalStart;
+        const stepCount=forward?workdaysBetween(state(),addDays(drag.originalStart,1),normalized.start).length:
+          -workdaysBetween(state(),normalized.start,addDays(drag.originalStart,-1)).length;
+        for(const [id,entry] of drag.group){
+          const member=model.rows.find(r=>r.id===id);
+          if(!member || member.locked || entry.signature!==groupMoveSignature(member,model.sched[id])){
+            return {error:CWSL.t("De selectie is ondertussen gewijzigd. Selecteer de taken opnieuw.")};
+          }
+        }
+        for(const member of model.rows){
+          const entry=drag.group.get(member.id);
+          if(!entry || member.id===drag.rowId)continue;
+          const shifted=shiftScheduleByWorkdays(state(),entry.schedule,stepCount);
+          model.sched[member.id]={...model.sched[member.id],...shifted,explicitRange:true};
+          member.duration=shifted.workdays;
+        }
+      }
+      model.sched[drag.rowId]={...(model.sched[drag.rowId]||{}),...normalized,explicitRange:true};
+      row.duration=normalized.workdays;
+      const editedIds=drag.group?.size>1?[...drag.group.keys()]:[drag.rowId];
+      return {model,normalized,editedIds};
+    }
+    function clearLinkedPreview(drag){
+      clearTimeout(drag.previewTimer);
+      const card=$("#linkedPreview");
+      if(!card.hidden){card.hidden=true;card.replaceChildren();}
+    }
+    function showLinkedPreview(drag){
+      if(UI.drag!==drag||UI.revisionId)return;
+      const draft=prepareDragEdit(drag);
+      if(!draft)return;
+      const plan=draft.error?{ok:false,errors:[draft.error]}:planDateEdit(draft.model,draft.editedIds);
+      if(plan.ok&&!plan.moved.size)return;
+      const card=$("#linkedPreview");
+      card.dataset.blocked=String(!plan.ok);
+      if(!plan.ok)card.textContent=plan.errors[0];
+      else{
+        const heading=document.createElement("strong");
+        heading.textContent=linkedText("Schuiven mee","Will move too","Werden mitverschoben");
+        card.append(heading);
+        for(const [id,sc] of plan.moved){
+          const line=document.createElement("div"),name=document.createElement("span"),date=document.createElement("time");
+          name.textContent=draft.model.rows.find(r=>String(r.id)===id)?.name||id;
+          date.dateTime=sc.start;date.textContent=toNL(sc.start);
+          line.append(name,date);card.append(line);
+          if(card.childElementCount===3)break;
+        }
+        const rest=plan.moved.size-2;
+        if(rest>0)card.append(linkedText(`+ ${rest} overige`,`+ ${rest} more`,`+ ${rest} weitere`));
+      }
+      const topHalf=drag.previewBar.getBoundingClientRect().top<innerHeight/2;
+      card.style.top=topHalf?"auto":"14px";card.style.bottom=topHalf?"14px":"auto";
+      card.hidden=false;
+    }
     function finishPointerMutation(event, cancelled=false){
       const drag=UI.drag;
       if(!drag || (event?.pointerId!=null && event.pointerId!==drag.pointerId)) return;
@@ -3919,6 +4043,7 @@ var CWS = window.CWS;</script>
       // Houd UI.drag actief totdat saveModel klaar is. saveModel triggert via
       // CWS.setState/CWS.gantt.saveProjectGantt synchronisch subscribers; die
       // mogen tijdens pointerup geen volledige Gantt-DOM rebuild uitvoeren.
+      clearLinkedPreview(drag);
       UI._finishingPointerMutation=true;
       UI._pendingSubscriberRender=false;
       document.body.classList.remove("gantt-dragging");
@@ -3933,36 +4058,15 @@ var CWS = window.CWS;</script>
         }catch(_e){}
         if(cancelled || UI.revisionId || !drag.tempSchedule || !drag.moved) return;
         if(drag.tempSchedule.start===drag.originalStart&&drag.tempSchedule.end===drag.originalEnd)return;
-        const model=modelForRender(drag.projectId);
-        const row=model.rows.find(item=>item.id===drag.rowId);
-        if(!row || row.locked || row.type==="summary") return;
-        const normalized={...drag.tempSchedule};
-        if(!normalized.start || !normalized.end){ toast(CWSL.t("Wijziging geweigerd: ongeldige taakdatum."),"warn"); return; }
+        const draft=prepareDragEdit(drag);
+        if(!draft)return;
+        if(draft.error){toast(draft.error,"warn");return;}
+        const {model,normalized,editedIds}=draft;
         ganttDebug("pointerup", { rowId:drag.rowId, handle:drag.handle, normalized, suppressingRender:UI._suppressSubscriberRender || UI._finishingPointerMutation });
-        if(drag.group?.size>1){
-          const forward=normalized.start>drag.originalStart;
-          const stepCount=forward?workdaysBetween(state(),addDays(drag.originalStart,1),normalized.start).length:
-            -workdaysBetween(state(),normalized.start,addDays(drag.originalStart,-1)).length;
-          for(const [id,entry] of drag.group){
-            const member=model.rows.find(r=>r.id===id);
-            if(!member || member.locked || entry.signature!==groupMoveSignature(member,model.sched[id])){
-              toast(CWSL.t("De selectie is ondertussen gewijzigd. Selecteer de taken opnieuw."),"warn");return;
-            }
-          }
-          for(const member of model.rows){
-            const entry=drag.group.get(member.id);
-            if(!entry || member.id===drag.rowId)continue;
-            const shifted=shiftScheduleByWorkdays(state(),entry.schedule,stepCount);
-            model.sched[member.id]={...model.sched[member.id],...shifted,explicitRange:true};
-            member.duration=shifted.workdays;
-          }
-        }
-        model.sched[drag.rowId]={...(model.sched[drag.rowId]||{}),...normalized,explicitRange:true};
-        row.duration=normalized.workdays;
         const action=drag.handle==="move"?"gantt_task_moved":"gantt_task_resized";
         setSave("Balk bijwerken…","warn");
         UI._suppressSubscriberRender=true;
-        const result=saveModel(drag.projectId,model,"Balk bijgewerkt op werkbare dagen",{
+        const result=saveDateEdit(drag.projectId,model,editedIds,"Balk bijgewerkt op werkbare dagen",{
           action,
           rowId:drag.rowId,
           handle:drag.handle,
@@ -3971,7 +4075,7 @@ var CWS = window.CWS;</script>
           start:normalized.start,
           end:normalized.end,
           workdays:normalized.workdays,
-          rowIds:drag.group?.size>1?[...drag.group.keys()]:[drag.rowId],
+          rowIds:editedIds,
           pointerDelta:drag.lastDelta,
           pointerDayWidth:drag.dayWidth,
           deferPersistence:true,
@@ -3985,7 +4089,7 @@ var CWS = window.CWS;</script>
         }
         saved=true;
         ganttDebug("save", { rowId:drag.rowId, ok:true, action });
-        toast(drag.handle==="move" ? CWSL.t("Taak verplaatst. Capaciteit opnieuw berekend. Opslaan wordt verwerkt.") : CWSL.t("Taak aangepast. Uren opnieuw verdeeld over werkbare dagen. Capaciteit bijgewerkt."));
+        if(!result.linkedMoved)toast(drag.handle==="move" ? CWSL.t("Taak verplaatst. Capaciteit opnieuw berekend. Opslaan wordt verwerkt.") : CWSL.t("Taak aangepast. Uren opnieuw verdeeld over werkbare dagen. Capaciteit bijgewerkt."));
       }finally{
         if(suppressClick) UI._lastDragClickSuppressUntil=Date.now()+350;
         UI._suppressSubscriberRender=false;
@@ -4220,7 +4324,8 @@ var CWS = window.CWS;</script>
         }
         const mutationMeta=conversion?{action:`gantt_hierarchy_${convertingToSummary?"makePhase":"toTask"}`,rowIds:[rowId],selectedIds:conversion.selectedIds,removedIds:conversion.removedIds||[],createdIds:conversion.createdIds||[]}:{};
         captureHierarchyView();
-        const saved=saveModel(pid,model,"Taak bijgewerkt",mutationMeta);
+        const datesChanged=!conversion&&nextType!=="summary"&&(model.sched[row.id]?.start!==sc.start||model.sched[row.id]?.end!==sc.end);
+        const saved=datesChanged?saveDateEdit(pid,model,[row.id],"Taak bijgewerkt",mutationMeta):saveModel(pid,model,"Taak bijgewerkt",mutationMeta);
         if(saved?.ok===false){toast(saved.errors?.[0]||CWSL.t("Opslaan mislukt."),"warn");return;}
         if(conversion)revealHierarchySelection(model,conversion.selectedIds,"open");
         $("#modalBack").classList.remove("show");render();

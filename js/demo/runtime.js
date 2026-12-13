@@ -107,39 +107,38 @@
   const sectorTour={
     staalbouwer:[
       {app:"gantt",title:"1. Verplaats een taak in productie",text:"Gebruik voorbeeldproject Bedrijfshal Noord, fase Productie. Sleep de taakbalk Staalconstructie produceren één werkdag naar rechts. Daarna volgen de montagetaken.",mobileText:"Gebruik voorbeeldproject Bedrijfshal Noord, fase Productie. Tik op Staalconstructie produceren in de takenlijst om de startdatum en duur te bekijken."},
-      {app:"capaciteit",title:"2. Bekijk wat er verandert in de bezetting",text:"Kies Dag bij de tijdschaal. De productie- en montage-uren worden dan per werkdag getoond, naast de beschikbare capaciteit."},
-      {app:"resources",title:"3. Bekijk de montagebezetting",text:"Kies Montage bij het afdelingsfilter. Je ziet de fictieve montagemedewerkers en hun werkbare uren per week. Taken toewijzen gebeurt bij Afdelingsplanning."},
-      {app:"rapporten",title:"4. Controleer de geplande taakuren",text:"Kies Geplande taakuren (Gantt). Je ziet per staalbouwproject dezelfde taakuren als bij Capaciteit. Het rapport opent voor alle weken; je kunt het bereik daarna aanpassen."}
+      {app:"capaciteit",title:"2. Bekijk wat er verandert in de bezetting",text:"Kies Dag bij de tijdschaal. De productie- en montage-uren worden dan per werkdag getoond, naast de beschikbare capaciteit."}
     ],
     aannemer:[
       {app:"gantt",title:"1. Verplaats een taak in de ruwbouw",text:"Gebruik voorbeeldproject Nieuwbouw 12 woningen, fase Uitvoering. Sleep de taakbalk Ruwbouw uitvoeren één werkdag naar rechts. De volgende fase is Onderaannemers.",mobileText:"Gebruik voorbeeldproject Nieuwbouw 12 woningen, fase Uitvoering. Tik op Ruwbouw uitvoeren in de takenlijst om de startdatum en duur te bekijken."},
-      {app:"capaciteit",title:"2. Bekijk wat er verandert in de uitvoering",text:"Kies Maand bij de tijdschaal. Zo zie je de uren van Uitvoering en Onderaannemers verdeeld over de bouwperiode."},
-      {app:"resources",title:"3. Bekijk de uitvoeringsploeg",text:"Kies Uitvoering bij het afdelingsfilter. Je ziet de fictieve uitvoeringsploeg en hun werkbare uren per week. Taken toewijzen gebeurt bij Afdelingsplanning."},
-      {app:"rapporten",title:"4. Controleer de bouwprojecten",text:"Kies het rapport Projecten per status. Het overzicht groepeert de bouwprojecten naar In te plannen, Ingepland en Gereed."}
+      {app:"capaciteit",title:"2. Bekijk wat er verandert in de uitvoering",text:"Kies Maand bij de tijdschaal. Zo zie je de uren van Uitvoering en Onderaannemers verdeeld over de bouwperiode."}
     ],
     projectontwikkelaar:[
       {app:"gantt",title:"1. Verplaats een taak in vergunningen",text:"Gebruik voorbeeldproject Woonkwartier Parkzicht, fase Vergunningen. Sleep de taakbalk Vergunningstraject begeleiden één werkdag naar rechts. De planning loopt over meerdere maanden; Overdracht is de eindmijlpaal.",mobileText:"Gebruik voorbeeldproject Woonkwartier Parkzicht, fase Vergunningen. Tik op Vergunningstraject begeleiden voor de startdatum en duur. De planning loopt over meerdere maanden; Overdracht is de eindmijlpaal."},
-      {app:"capaciteit",title:"2. Bekijk wat er verandert per maand",text:"Kies Maand bij de tijdschaal. De langere vergunning- en realisatietrajecten zijn zo per maand te vergelijken met de beschikbare capaciteit."},
-      {app:"resources",title:"3. Bekijk de realisatiecapaciteit",text:"Kies Realisatie bij het afdelingsfilter. Je ziet de fictieve medewerkers voor realisatie en hun werkbare uren per week. Taken toewijzen gebeurt bij Afdelingsplanning."},
-      {app:"rapporten",title:"4. Overzie het hele ontwikkeltraject",text:"Kies Geplande taakuren (Gantt). Het rapport telt het hele traject mee, ook de vergunningen- en realisatie-uren buiten de huidige week. Bij Bereik kun je terug naar één week."}
+      {app:"capaciteit",title:"2. Bekijk wat er verandert per maand",text:"Kies Maand bij de tijdschaal. De langere vergunning- en realisatietrajecten zijn zo per maand te vergelijken met de beschikbare capaciteit."}
     ]
   };
   function branchedTour(choice){
     const index=choice.tourFocus??2,department=choice.departments[index];
     // These are authored fixture values, not interface copy. Keep names identical
     // to the sample planning data in every presentation language.
-    const values={department,task:choice.tasks[index],project:choice.projects[1],milestone:choice.milestone,sector:L.get()==="de"?_t(choice.name):_t(choice.name).toLocaleLowerCase(L.locale()),projects:choice.projects.join(", ")};
+    const values={department,task:choice.tasks[index],project:choice.projects[1],milestone:choice.milestone};
     return [
       {app:"gantt",title:"1. Verplaats een taak: {department}",text:"Begin bij {project}. Sleep de taakbalk {task} één werkdag naar rechts en bekijk de opvolgende taken tot {milestone}.",mobileText:"Begin bij {project}. Tik op {task} in de takenlijst om de startdatum en duur te bekijken. De eindmijlpaal is {milestone}.",values},
-      {app:"capaciteit",title:"2. Bekijk de uren voor {department}",text:choice.capacityHint||"Kies Week bij de tijdschaal en {department} bij het afdelingsfilter. Vergelijk de geplande taakuren met de projecturen en de inzet van medewerkers.",values},
-      {app:"resources",title:"3. Bekijk de mensen voor {department}",text:"Kies {department} bij het afdelingsfilter. De fictieve medewerkers en hun werkbare uren staan hier bij elkaar. In Afdelingsplanning kun je werk aan hen toewijzen.",values},
-      {app:"rapporten",title:"4. Bespreek de planning voor {sector}",text:"Kies Geplande taakuren (Gantt). Vergelijk {projects} in hetzelfde overzicht. Controleer het bereik voordat je het rapport afdrukt of deelt.",values}
+      {app:"capaciteit",title:"2. Bekijk de uren voor {department}",text:choice.capacityHint||"Kies Week bij de tijdschaal en {department} bij het afdelingsfilter. Vergelijk de geplande taakuren met de projecturen en de inzet van medewerkers.",values}
     ];
   }
   function closeTour(){document.getElementById("demoTour")?.remove();tourIndex=-1;}
   function showTour(index=0){
     const choice=sectors[sector()];if(!choice)return;
-    const tourSteps=sectorTour[sector()]||branchedTour(choice),sectorName=_t(choice.name);
+    const sectorName=_t(choice.name);
+    const focus={staalbouwer:3,aannemer:1,projectontwikkelaar:3}[sector()]??choice.tourFocus??2;
+    const values={department:choice.departments[focus],sector:L.get()==="de"?sectorName:sectorName.toLocaleLowerCase(L.locale()),projects:choice.projects.join(", ")};
+    const tourSteps=[
+      ...(sectorTour[sector()]||branchedTour(choice)),
+      {app:"capaciteit-dagplanning",title:"3. Bekijk de mensen voor {department}",text:"Kies {department} op het planbord en selecteer Mensen. Bekijk wie er beschikbaar is en hoeveel uren nog openstaan.",values},
+      {app:"projecten",title:"4. Bespreek de planning voor {sector}",text:"Vergelijk de status en uren van {projects}. Open een project om de planning verder te bekijken.",values}
+    ];
     const step=tourSteps[index];if(!step)return closeTour();tourIndex=index;window.Router?.loadApp?.(step.app);
     document.getElementById("demoTour")?.remove();const card=document.createElement("aside");card.id="demoTour";card.className="demo-tips";card.setAttribute("aria-label",_t("Rondleiding demo {sector}, stap {step} van {total}",{sector:sectorName,step:index+1,total:tourSteps.length}));
     const progress=document.createElement("div"),title=document.createElement("h2"),text=document.createElement("p"),close=document.createElement("button"),actions=document.createElement("div"),back=document.createElement("button"),next=document.createElement("button");
