@@ -1,6 +1,13 @@
 (() => {
   'use strict';
   window.CWSLocale?.register?.({
+    'Wijzigingen combineren':{en:'Combine changes',de:'Änderungen kombinieren'},
+    'Andere cellen zijn gewijzigd. Je kunt beide wijzigingen combineren en controleren voordat je opslaat.':{
+      en:'Other cells have changed. You can combine and review both sets of changes before saving.',
+      de:'Andere Zellen wurden geändert. Sie können beide Änderungen vor dem Speichern kombinieren und prüfen.'},
+    'Wijzigingen gecombineerd. Controleer het bord en kies Opslaan.':{
+      en:'Changes combined. Review the board and select Save.',
+      de:'Änderungen kombiniert. Prüfen Sie den Plan und wählen Sie Speichern.'},
     "Volledig scherm verlaten":{"en":"Exit full screen","de":"Vollbild verlassen"},
     "Samen scrollen":{"en":"Synchronise scrolling","de":"Synchron scrollen"},
     "Bestaande cellen overschrijven?":{"en":"Overwrite existing cells?","de":"Vorhandene Zellen überschreiben?"},
@@ -92,6 +99,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     dialog.showModal();
     const toolbar = dialog.querySelector('.pb-actions'), pane = dialog.querySelector('.pb-grid-scroll');
     const status = message => { dialog.querySelector('[role=status]').textContent = message || ''; };
+    let baseline = null, combination = null;
     let boards = [], board = null, dirty = false, busy = false, conflicted = false, retry = null, selection = [0,0,0,0];
     let past = [], future = [], drag = null, filter = '', second = null, timer = null;
     const assignments = () => (parent.CWS?.getState?.()?.planningAssignments || []).filter(item=>!item.deleted&&!item.deletedAt);
@@ -129,11 +137,13 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
           throw Error(tr('Dit planbord is niet meer met je gedeeld.'));
         }
         if (response.status===409 && body && endpoint==='/api/planboards') conflicted=true;
-        throw Error(result.error || tr('Bedrijfsplanborden zijn niet beschikbaar.'));
+        throw Object.assign(Error(result.error || tr('Bedrijfsplanborden zijn niet beschikbaar.')),{code:result.code});
       }
       return result;
     }
     function adopt(value) {
+      baseline=editable&&!value.locked?clone(value.document):null;
+      combination=null;
       if(guest && (board?.boardId!==value.boardId || board?.version!==value.version))closePreview();
       if(board?.boardId!==value.boardId){
         if(project){selectedAssignments=projectRows();projectOnly=value.document.rows.some(row=>!row.hidden&&selectedAssignments.has(row.assignmentId));}
@@ -149,7 +159,20 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       if (['create','save'].includes(action)) Object.assign(body,{name:board.name,document:doc()});
       const signature=JSON.stringify(body);
       if (retry?.signature!==signature) retry={signature,requestId:uid()};
-      adopt((await request('',{...body,requestId:retry.requestId})).board);
+      try {
+        adopt((await request('',{...body,requestId:retry.requestId})).board);
+      } catch(error) {
+        if(action!=='save'||!conflicted||error.code!=='BOARD_VERSION_CONFLICT'||!baseline||!dirty)throw error;
+        // Fetch once, without mutating the draft or retrying the write. A subsequent
+        // save still checks the exact version we inspected here.
+        const {board:latest}=await request('?id='+encodeURIComponent(body.boardId));
+        if(latest.boardId!==body.boardId||latest.version<=body.version||latest.name!==body.name||
+           latest.locked||latest.operation!=='save')throw error;
+        const combined=fields.combineCells(baseline,body.document,latest.document);
+        if(!combined||!sizeOK(combined))throw error;
+        combination={latest,combined};
+        status(tr('Andere cellen zijn gewijzigd. Je kunt beide wijzigingen combineren en controleren voordat je opslaat.'));
+      }
     }
     function seed(name,template) {
       const columns=formats[template].map(label=>({id:sheetKey(),name:label}));
@@ -393,6 +416,9 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         (board&&editable?(!board.locked?actionButton('save','Opslaan',!dirty||conflicted)+actionButton('row','Rij toevoegen')+actionButton('column','Kolom toevoegen'):'')+
           actionButton('undo','Ongedaan',board.locked||!past.length&&!board.canUndo)+actionButton('redo','Opnieuw',board.locked||!future.length&&!board.canRedo)+
           actionButton('revisions',window.CWSBoardPublication.label(),dirty||conflicted)+actionButton('lock',board.locked?'Ontgrendelen':'Vastzetten',dirty):'')+(board?(canShare?actionButton('share','Delen met projectgasten'):'')+actionButton('print','Afdrukken')+(!guest?actionButton('history','Historie')+actionButton('split','Tweede planbord'):'')+actionButton('theme',dialog.classList.contains('pb-dark')?'Licht':'Donker')+actionButton('fullscreen','Volledig scherm'):'');
+      if(combination&&conflicted&&editable&&dirty){
+        toolbar.querySelector('[data-act="save"]')?.insertAdjacentHTML('afterend',actionButton('combine-changes','Wijzigingen combineren'));
+      }
       if(board&&write()&&doc().columns.length){
         toolbar.insertAdjacentHTML('beforeend',actionButton('continue-sheet',words[0],dirty));
         toolbar.querySelector('[data-act="continue-sheet"]').title=words[1];
@@ -800,6 +826,15 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       }
       if(id==='dismiss-new'){dialog.querySelector('.pb-new')?.remove();return;}
       if(!board)return;
+      if(id==='combine-changes'){
+        if(!combination||!dirty||!conflicted||!editable||!contextValid()||board.locked||
+           board.boardId!==combination.latest.boardId)return;
+        const {latest,combined}=combination;
+        adopt(latest);
+        edit(()=>{board.document=combined;});
+        status(tr('Wijzigingen gecombineerd. Controleer het bord en kies Opslaan.'));
+        return;
+      }
       if(id==='copy'||id==='cut'){
         if(id==='cut'&&!write())return;
         await navigator.clipboard.writeText(clipText());

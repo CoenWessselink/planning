@@ -144,6 +144,40 @@
     const day = calendarDay(dateColumn ? row.cells[dateColumn] : (row.assignmentId ? row.assignmentDate : row.date));
     return !!day && day>=period.start && day<=period.end;
   }
+  // Only reconcile raw cells. Row order, assignments, formulas and all other
+  // document metadata must agree with the snapshot both planners started from.
+  function combineCells(base, local, latest) {
+    const structure = doc => JSON.stringify({...doc,rows:doc.rows.map(({cells,...row})=>row)});
+    const signature = structure(base);
+    if (structure(local)!==signature || structure(latest)!==signature) return null;
+    const covered = new Set();
+    for (const range of base.merges || []) {
+      for (const r of range.rows) for (const c of range.columns) {
+        if (r!==range.rows[0] || c!==range.columns[0]) covered.add(JSON.stringify([r,c]));
+      }
+    }
+    const raw = (cells,key) => Object.hasOwn(cells,key) ? JSON.stringify(cells[key]) : undefined;
+    let mine = 0, theirs = 0;
+    const rows = [];
+    for (const [index,row] of base.rows.entries()) {
+      const a = local.rows[index].cells, b = latest.rows[index].cells;
+      const keys = new Set([...Object.keys(row.cells),...Object.keys(a),...Object.keys(b)]);
+      const cells = [];
+      for (const key of keys) {
+        const original = raw(row.cells,key);
+        const here = raw(a,key)!==original, there = raw(b,key)!==original;
+        // A style and a value on the same cell still overlap. Hidden cells of
+        // merged ranges cannot safely be treated as independent user edits.
+        if (here && there || (here || there) && covered.has(JSON.stringify([row.id,key]))) return null;
+        if (here) mine++;
+        if (there) theirs++;
+        const source = here ? a : b;
+        if (Object.hasOwn(source,key)) cells.push([key,source[key]]);
+      }
+      rows.push({...latest.rows[index],cells:Object.fromEntries(cells)});
+    }
+    return mine && theirs ? {...latest,rows} : null;
+  }
   const root = typeof window==='undefined' ? globalThis : window;
-  root.CWSBoardFields = Object.freeze({columnLetter, formula, formulaText, reader, safeLink, text, calendarDay, inPeriod});
+  root.CWSBoardFields = Object.freeze({columnLetter, formula, formulaText, reader, safeLink, text, calendarDay, inPeriod, combineCells});
 })();
