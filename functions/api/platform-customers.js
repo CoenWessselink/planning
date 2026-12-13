@@ -19,12 +19,16 @@ export async function onRequestGet(context){
       const id=nativeId(q.get('id'));
       const customer=await db.prepare('SELECT * FROM cws_platform_customers WHERE id=?').bind(id).first();
       if(!customer)throw httpError('Klant niet gevonden.',404,'CUSTOMER_NOT_FOUND');
+      const extra=q.get('include')==='productStatus'
+        ? {productStatus:await readProductStatuses(db,context.env,customer,{invoices:q.get('invoices')==='1'})} : {};
+      if(q.get('overview')==='1'){
+        const {id,name,products,version}=view(customer);
+        return json({ok:true,customer:{id,name,products,version},...extra});
+      }
       const before=Number(q.get('beforeVersion')||customer.version+1);
       if(!Number.isSafeInteger(before)||before<1)throw httpError('Ongeldige versie.',400,'VERSION_INVALID');
       const history=await db.prepare('SELECT * FROM cws_platform_customer_history WHERE customer_id=? AND version<? ORDER BY version DESC LIMIT 100')
         .bind(id,before).all();
-      const extra=q.get('include')==='productStatus'
-        ? {productStatus:await readProductStatuses(db,context.env,customer)} : {};
       return json({ok:true,customer:view(customer),history:history.results.map(view),...extra});
     }
     const search=cleanString(q.get('q'),{field:'Zoeken',max:160}).toLowerCase();

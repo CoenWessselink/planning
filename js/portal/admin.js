@@ -101,27 +101,116 @@
       cancelled:_t('Geannuleerd'),delivered:_t('Bezorging gemeld')};
     const mailStatus=(item,esc)=>Object.hasOwn(mailLabels,item.status)
       ?L.html`<span class="status ${esc(item.status)}">${esc(mailLabels[item.status])}</span>`:ctx.status(item.status);
-    details.addEventListener('toggle',async()=>{
-      if(!details.open)return;
-      const body=details.querySelector('[data-mail-status]');
-      try {
-        const {streams}=await ctx.api('/api/platform-mail?'+new URLSearchParams({companyId}));
-        const {esc}=ctx;
-        const rows=Object.entries(streams).flatMap(([source,{items}])=>items.map(item=>L.html`<tr>
+    const {esc}=ctx;
+    const body=details.querySelector('[data-mail-status]');
+    const sourceLabel=source=>source==='service'?registryText('Servicemails','Service messages','Servicemails'):sources[source];
+    const row=(item,source)=>L.html`<tr>
           <td>${esc(source==='service'?notices[item.kind]:sources[source])}</td><td>${esc(clock(item.createdAt))}</td><td>${mailStatus(item,esc)}
           <small>${esc(item.errorCode||'')}</small></td><td data-label="${esc(_t('Pogingen'))}">${esc(item.attempts??'—')}</td>
-          <td data-label="${esc(_t('Volgende poging'))}" ${item.nextAttemptAt?'':'data-empty'}>${item.nextAttemptAt?esc(clock(item.nextAttemptAt)):'—'}</td></tr>`));
-        body.innerHTML=rows.length?L.html`<div class="table-wrap"><table><thead><tr><th>Type</th><th>Datum</th><th>Status</th>
+          <td data-label="${esc(_t('Volgende poging'))}" ${item.nextAttemptAt?'':'data-empty'}>${item.nextAttemptAt?esc(clock(item.nextAttemptAt)):'—'}</td></tr>`;
+    let busy=false;
+    const display=streams=>{
+      const rows=Object.entries(streams).flatMap(([source,{items}])=>items.map(item=>row(item,source)));
+      body.innerHTML=rows.length?L.html`<div class="table-wrap"><table><thead><tr><th>Type</th><th>Datum</th><th>Status</th>
           <th>${esc(_t('Pogingen'))}</th><th>${esc(_t('Volgende poging'))}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:L.html`<p>${esc(_t('Geen berichten gevonden.'))}</p>`;
+      for(const [source,stream] of Object.entries(streams)){
+        if(!stream.before)continue;
+        const button=document.createElement('button');
+        button.type='button';button.className='button secondary';
+        button.textContent=registryText('Oudere berichten','Older messages','Ältere Nachrichten')+' · '+sourceLabel(source);
+        button.onclick=async()=>{
+          if(busy)return;
+          busy=true;button.disabled=true;
+          try{
+            const query=new URLSearchParams({companyId,source,before:String(stream.before)});
+            const data=await ctx.api('/api/platform-mail?'+query);
+            if(!body.isConnected||data.companyId!==companyId)return;
+            const page=data.streams[source];
+            stream.items.push(...page.items);
+            stream.before=page.before;
+            display(streams);
+          }catch(error){ctx.toast(error.message);}
+          finally{busy=false;button.disabled=false;}
+        };
+        body.append(button);
+      }
+    };
+    details.addEventListener('toggle',async()=>{
+      if(!details.open||busy)return;
+      busy=true;
+      try{
+        const data=await ctx.api('/api/platform-mail?'+new URLSearchParams({companyId}));
+        if(body.isConnected&&data.companyId===companyId)display(data.streams);
       }catch(error){body.textContent=error.message;}
+      finally{busy=false;}
     });
+  }
+  const registryText=(nl,en,de)=>({en,de})[L.get()]||nl;
+  function invoicePanels(ctx,data){
+    const {esc}=ctx;
+    const currency=new Intl.NumberFormat(L.locale(),{style:'currency',currency:'EUR'});
+    const panels=[];
+    for(const [key,title] of Object.entries(products)){
+      const summary=data.productStatus[key].summary;
+      if(!summary)continue;
+      const invoices=summary.invoices;
+      const empty=Array.isArray(invoices)
+        ? registryText('Geen facturen gevonden.','No invoices found.','Keine Rechnungen gefunden.')
+        : registryText('Factuurgegevens niet beschikbaar.','Invoice data unavailable.','Rechnungsdaten nicht verfügbar.');
+      const rows=(invoices||[]).map(row=>L.html`<tr><td>${esc(row.number)}</td><td>${esc(ctx.date(row.issuedAt))}</td>
+        <td>${esc(row.status)}</td><td>${esc(row.mode||'–')}</td><td>${esc(currency.format(row.totalCents/100))}</td></tr>`).join('');
+      const contents=rows?L.html`<div class="table-wrap"><table><thead><tr><th>Factuur</th><th>Datum</th><th>Status</th>
+        <th>${esc(registryText('Omgeving','Environment','Umgebung'))}</th><th>Bedrag</th></tr></thead><tbody>${rows}</tbody></table></div>`:L.html`<p>${esc(empty)}</p>`;
+      panels.push(L.html`<details class="panel" data-invoice-product="${key}">
+        <summary class="panel-head">${esc(title)} · ${esc(registryText('Laatste 20 facturen','Latest 20 invoices','Letzte 20 Rechnungen'))}</summary>
+        <div class="panel-body">${contents}</div></details>`);
+    }
+    return panels.join('');
+  }
+  function planningLinks(ctx,id){
+    if(!id)return '';
+    const actions=[['dossier','gebruikers',_t('Gebruikers')],['dossier','modules',_t('Modules en abonnement')],
+      ['betalingen','',_t('Betaalbeheer openen')]];
+    return L.html`<div class="actions">${actions.map(([tab,section,label])=>{
+      const params=new URLSearchParams({tab,companyId:id,lang:L.get()});
+      if(section)params.set('section',section);
+      return L.html`<a class="button secondary" href="?${ctx.esc(params.toString())}">CWS Planning · ${ctx.esc(label)}</a>`;
+    }).join('')}</div>`;
+  }
+  function productTable(ctx,data,editable){
+    const {esc,button}=ctx;
+    const states={unlinked:_t('Geen productkoppeling'),unconfigured:_t('Koppeling nog niet geverifieerd'),
+      unavailable:_t('Productgegevens tijdelijk niet beschikbaar'),missing:_t('Productomgeving niet gevonden')};
+    const items=Object.entries(products).map(([key,title])=>{
+      const {state,summary}=data.productStatus[key];
+      return L.html`<tr><td>${esc(title)}<small>${esc(data.customer.products[key]||'')}</small></td>
+        <td>${summary?esc(summary.name):esc(states[state])}</td><td>${summary?ctx.status(summary.status):'-'}</td>
+        <td>${esc(summary?.planKey??'-')}</td><td>${esc(summary?.activeUsers??'-')} / ${esc(summary?.seatLimit??'-')}</td>
+        <td>${summary?.trialEndsAt?esc(ctx.date(summary.trialEndsAt)):'-'}</td>
+        <td>${summary&&editable?button(_t('Producttoegang'),'access-'+key,true):''}</td></tr>`;
+    });
+    return L.html`<div class="table-wrap"><table><thead><tr><th>Product</th><th>Bedrijf</th><th>Status</th><th>Pakket</th><th>Gebruikers / limiet</th>
+      <th>Einde proefperiode</th><th></th></tr></thead><tbody>${items.join('')}</tbody></table></div>`;
+  }
+  async function registryComparison(ctx,ids){
+    const read=async id=>{
+      const query=new URLSearchParams({id,include:'productStatus',invoices:'1',overview:'1'});
+      const data=await ctx.api('/api/platform-customers?'+query);
+      if(data.customer.id!==id)throw Error(_t('Productgegevens tijdelijk niet beschikbaar'));
+      return ctx.panel(data.customer.name,id,productTable(ctx,data,false)+invoicePanels(ctx,data),
+        registryLink(ctx,{customer:id},_t('Dossier')));
+    };
+    const results=await Promise.all(ids.map(read));
+    return {html:ctx.heading(registryTitle(),
+      registryText('Alleen ter vergelijking. De dossiers blijven afzonderlijk.','Comparison only. Records remain separate.','Nur zum Vergleich. Die Akten bleiben getrennt.'),
+      registryLink(ctx,{selected:ids.join(',')},_t('Alle klantdossiers')))+results.join(''),bind(){}};
   }
   async function registry(ctx) {
     const params=new URLSearchParams(location.search);
     const id=params.get('customer'),q=params.get('q')||'',after=params.get('after')||'';
     const {api,esc,heading,panel,field,button,bindAction}=ctx;
     if(id) {
-      const query=new URLSearchParams({id,include:'productStatus'});
+      const query=new URLSearchParams({id,include:'productStatus',invoices:'1'});
       const before=params.get('beforeVersion');
       if(before)query.set('beforeVersion',before);
       const logQuery=new URLSearchParams({id});
@@ -129,18 +218,13 @@
       const [data,log]=await Promise.all([api('/api/platform-customers?'+query),api('/api/platform-access?'+logQuery)]);
       const mail=data.customer.products.planning?L.html`<details class="panel" id="planning-mail-status"><summary class="panel-head">${esc(_t('CWS Planning · Verzendstatus'))}</summary>
         <div class="panel-body"><p>${esc(_t('Maximaal 20 recente berichten per type. Verzending bevestigt geen ontvangst.'))}</p><div data-mail-status role="status"></div></div></details>`:'';
-      const states={unlinked:_t('Geen productkoppeling'),unconfigured:_t('Koppeling nog niet geverifieerd'),
-        unavailable:_t('Productgegevens tijdelijk niet beschikbaar'),missing:_t('Productomgeving niet gevonden')};
-      const items=Object.entries(products).map(([key,title])=>{
-        const {state,summary}=data.productStatus[key];
-        return L.html`<tr><td>${esc(title)}<small>${esc(data.customer.products[key]||'')}</small></td><td>${summary?esc(summary.name):esc(states[state])}</td><td>${summary?ctx.status(summary.status):'—'}</td><td>${esc(summary?.planKey??'—')}</td><td>${esc(summary?.activeUsers??'—')} / ${esc(summary?.seatLimit??'—')}</td><td>${summary?.trialEndsAt?esc(ctx.date(summary.trialEndsAt)):'—'}</td><td>${summary?button(_t('Producttoegang'),'access-'+key,true):''}</td></tr>`;
-      });
       const entries=data.history.map(h=>L.html`<tr><td>${esc(h.version)}</td><td>${esc(clock(h.updatedAt))}</td><td>${esc(h.updatedBy)}</td><td>${esc(h.reason)}</td></tr>`);
       const oldest=data.history.at(-1)?.version;
       const older=oldest>1?registryLink(ctx,{customer:id,beforeVersion:oldest},_t('Eerdere wijzigingen')):'';
       return {html:heading(data.customer.name,registryTitle(),registryLink(ctx,{},_t('Alle klantdossiers'))+
         button(_t('Productkoppelingen bewerken'),'registry-edit'))+
-        panel(_t('Productomgevingen'),'',L.html`<div class="table-wrap"><table><thead><tr><th>Product</th><th>Bedrijf</th><th>Status</th><th>Pakket</th><th>Gebruikers / limiet</th><th>Einde proefperiode</th><th></th></tr></thead><tbody>${items.join('')}</tbody></table></div>`)+
+        panel(_t('Productomgevingen'),'',productTable(ctx,data,true)+planningLinks(ctx,data.productStatus.planning.summary?.companyId))+
+        invoicePanels(ctx,data)+
         accessPanel(ctx,log.history,log.next,data.customer)+mail+
         panel(_t('Wijzigingshistorie'),'',L.html`<div class="table-wrap"><table><thead><tr><th>Versie</th><th>Datum</th><th>Gebruiker</th><th>Reden</th></tr></thead><tbody>${entries.join('')}</tbody></table></div>${older}`),
         bind(){
@@ -160,19 +244,49 @@
           bindMailStatus(ctx,data.customer.products.planning);
         }};
     }
+    const selected=new Set((params.get('selected')||'').split(',').filter(id=>/^[a-zA-Z0-9_-]{1,120}$/.test(id)));
+    if(selected.size>5)selected.clear();
+    if(params.get('compare')==='1'&&selected.size>=2)return registryComparison(ctx,[...selected]);
     const query=new URLSearchParams({q});
     if(after)query.set('after',after);
     const data=await api('/api/platform-customers?'+query);
-    const rows=data.customers.map(c=>L.html`<tr><td>${esc(c.name)}</td><td>${esc(Object.keys(products).filter(k=>c.products[k]).map(k=>products[k]).join(', ')||'—')}</td><td>${registryLink(ctx,{customer:c.id},_t('Dossier'))}</td></tr>`);
+    const rows=data.customers.map(c=>L.html`<tr><td><label class="check">
+      <input type="checkbox" data-compare-company value="${esc(c.id)}"${selected.has(c.id)?' checked':''}>
+      ${esc(c.name)}</label><small>${esc(c.id)}</small></td><td>${esc(Object.keys(products).filter(k=>c.products[k]).map(k=>products[k]).join(', ')||'—')}</td><td>${registryLink(ctx,{customer:c.id},_t('Dossier'))}</td></tr>`);
     const search=L.html`<form id="registry-search" class="filter-bar">${field('registrySearch',_t('Bedrijfsnaam of product-ID'),q,'search')}<button class="button" type="submit">Zoeken</button></form>`;
     return {html:heading(registryTitle(),'',button(_t('Klantdossier toevoegen'),'registry-create'))+
-      panel(_t('Alle klantdossiers'),'',search+L.html`<div class="table-wrap"><table><thead><tr><th>Bedrijf</th><th>Producten</th><th></th></tr></thead><tbody>${rows.join('')||L.html('<tr><td colspan="3">Geen klantdossiers gevonden.</td></tr>')}</tbody></table></div>`+
-        (data.next?registryLink(ctx,{q,after:data.next},_t('Volgende pagina')):'')),
+      panel(_t('Alle klantdossiers'),'',search+L.html`<div class="filter-bar">
+        <span role="status" id="compare-count"></span>
+        <button type="button" class="button" id="compare-selected" disabled>${esc(registryText('Dossiers vergelijken','Compare records','Akten vergleichen'))}</button>
+        <button type="button" class="button secondary" id="clear-selection">${esc(registryText('Selectie wissen','Clear selection','Auswahl löschen'))}</button>
+        </div><div class="table-wrap"><table><thead><tr><th>Bedrijf</th><th>Producten</th><th></th></tr></thead><tbody>${rows.join('')||L.html('<tr><td colspan="3">Geen klantdossiers gevonden.</td></tr>')}</tbody></table></div>`+
+        (data.next?L.html`<div id="registry-next">${registryLink(ctx,{q,after:data.next},_t('Volgende pagina'))}</div>`:'')),
       bind(){
         bindAction('registry-create',()=>editRegistry(ctx));
+        const checks=[...document.querySelectorAll('[data-compare-company]')];
+        function sync(){
+          const ids=[...selected].join(',');
+          for(const node of checks){
+            node.checked=selected.has(node.value);
+            node.disabled=!node.checked&&selected.size>=5;
+          }
+          $('#compare-count').textContent=registryText('Geselecteerd','Selected','Ausgewählt')+' '+selected.size+' / 5';
+          $('#compare-selected').disabled=selected.size<2;
+          $('#clear-selection').disabled=!selected.size;
+          const next=$('#registry-next a');
+          if(next)next.href=registryUrl({q,after:data.next,selected:ids});
+          history.replaceState({},'',registryUrl({q,after,selected:ids}));
+        }
+        for(const box of checks)box.onchange=()=>{
+          if(box.checked&&selected.size<5)selected.add(box.value);else selected.delete(box.value);
+          sync();
+        };
+        $('#clear-selection').onclick=()=>{selected.clear();sync();};
+        $('#compare-selected').onclick=()=>{location.href=registryUrl({selected:[...selected].join(','),compare:'1'});};
+        sync();
         $('#registry-search').addEventListener('submit',async e=>{
           e.preventDefault();
-          history.pushState({},'',registryUrl({q:new FormData(e.currentTarget).get('registrySearch').trim()}));
+          history.pushState({},'',registryUrl({q:new FormData(e.currentTarget).get('registrySearch').trim(),selected:[...selected].join(',')}));
           await ctx.render();
         });
       }};

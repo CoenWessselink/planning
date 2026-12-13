@@ -50,3 +50,11 @@ Deze proef gebruikt twee afzonderlijke SQLite-databases, de beide producthandler
 ## Invoering en herstel
 
 Leg de geteste bronversies en een herstelpunt van elke betrokken database vast. Werk de databases en de productdiensten bij voor de beheerinterface. Controleer met testaccounts dat de gekoppelde productomgeving klopt en dat een ingetrokken gebruiker in een tweede organisatie de eigen toegang behoudt. Controleer afzonderlijk de inlogdienst, terugkeer na aanmelding en mailontvangst. Bij een storing kan beheer de schrijfkoppeling uitschakelen, de codeknop uitzetten en de eerdere applicatieversie herstellen. Houd de logboeken en ingestelde blokkades beschikbaar. Draai intrekkingen niet automatisch terug. Een databaseherstel vereist afstemming van wijzigingen sinds de back-up.
+
+## Dossiers vergelijken en factuuroverzicht
+
+Selecteer in Centrale klantdossiers twee tot vijf bestaande dossiers en kies **Dossiers vergelijken**. De keuze blijft behouden tijdens zoeken en bladeren. Vergelijk op dossier-ID en product-ID. Deze weergave maakt geen permanente koppeling aan. Ze wijzigt geen rechten en kent geen toegang toe op grond van naam of e-mailadres. Open het afzonderlijke dossier voor beheerhandelingen en de bestaande Planning-schermen voor gebruikers, abonnement en betaalbeheer.
+
+Het dossier vraagt met `include=productStatus&invoices=1` per gekoppeld product maximaal twintig recente facturen op. Een vergelijking gebruikt ook `overview=1` en ontvangt geen wijzigingshistorie of interne motivatie. Alleen de platformbeheerder mag deze gegevens inzien. Een supportsessie geeft geen toegang. De productdienst mag op `include=invoices` de optionele lijst `invoices` teruggeven. Per regel worden uitsluitend nummer, uitgiftedatum, documentstatus, totaal in eurocenten, valuta en indien bekend de test- of liveomgeving overgenomen. Een uitgegeven document bewijst geen betaling. Wanneer een product geen geldige lijst levert, staat er dat factuurgegevens ontbreken. Een lege lijst betekent dat er geen facturen zijn opgehaald.
+
+Voor Planning opent de beheerder **Verzendstatus** en kan per soort eerdere berichten opvragen. De eerste pagina bevat maximaal twintig berichten per soort. De onderliggende bedrijfs- en afzendercontroles blijven van toepassing. Er worden geen adressen of uitnodigingscodes in deze verzendhistorie getoond.
