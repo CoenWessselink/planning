@@ -129,14 +129,30 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const match=Object.entries(st.capacity?.availabilityOverrides||{}).find(([d])=>norm(canonical(d))===norm(dept));
     return match?.[1]?.[day]||null;
   }
-  function baseAvailable(st,dept,day,canonical=v=>v){
-    if(globalNonWorking(st,day))return 0;
-    const emps=st.settings?.tables?.employees;
-    const rows=Array.isArray(emps)&&emps.length?emps:(st.resources?.order||Object.keys(st.resources?.byId||{})).map(id=>({id,...st.resources.byId[id]})).filter(r=>!r.type||r.type==="employee");
-    const key=DAY_KEYS[weekday(day)-1];
-    return round(rows.filter(e=>norm(canonical(e.dept||e.department))===norm(dept)&&e.active!==false&&!employeeNonWorking(st,e,day)).reduce((sum,e)=>sum+Math.max(0,Number(e[key]??e.daily??0)||0),0));
+  // Build once per matrix. The same catalogue, work intervals and absence
+  // deductions are used in day planning and in the capacity print preview.
+  function roster(st) {
+    if(root.CWS_DayPlanningModel)return root.CWS_DayPlanningModel.resources(st).filter(row=>row.type==="employee"&&row.active);
+    const employees=st.settings?.tables?.employees;
+    return Array.isArray(employees)&&employees.length?employees:Object.values(st.resources?.byId||{}).filter(r=>!r.type||r.type==="employee");
   }
-  function available(st,dept,day,canonical=v=>v){const ov=departmentOverride(st,dept,day,canonical);return ov&&ov.hours!==undefined?round(Math.max(0,Number(ov.hours)||0)):baseAvailable(st,dept,day,canonical);}
+  function baseAvailable(st,dept,day,canonical=v=>v,rows=roster(st)){
+    if(globalNonWorking(st,day))return 0;
+    const key=DAY_KEYS[weekday(day)-1];
+    let total=0;
+    for(const e of rows){
+      if(e.active===false||norm(canonical(e.departmentId??e.dept??e.department))!==norm(dept))continue;
+      if(root.CWS_DayPlanningModel)total+=root.CWS_DayPlanningModel.availability(st,e,day).hours??0;
+      else if(!employeeNonWorking(st,e,day))total+=Math.max(0,Number(e[key]??e.daily??0)||0);
+    }
+    return round(total);
+  }
+  function available(st,dept,day,canonical=v=>v,rows){
+    // Retain a historical override, but only apply it on a working day.
+    if(globalNonWorking(st,day))return 0;
+    const ov=departmentOverride(st,dept,day,canonical);
+    return ov&&ov.hours!==undefined?round(Math.max(0,Number(ov.hours)||0)):baseAvailable(st,dept,day,canonical,rows);
+  }
   function sourceRows(st,canonical=v=>v){
     st=readState(st);
     if(root.CWS?.gantt?.dailyFacts)return root.CWS.gantt.dailyFacts(st).map(row=>({...row,dept:canonical(row.dept)}));
@@ -257,7 +273,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     // Full-period totals aggregate the source once, before rounding. Summing
     // rounded day/week/month cells would change the total when the scale changes.
     const demandTotal=(projectId=null,dept=null)=>round(totals.get(demandKey(projectId,dept))||0);
-    const supply=new Map();deps.forEach(d=>supply.set(d.id,cols.map(c=>round(rangeDays(c.start,c.end).reduce((s,day)=>s+available(st,d.id,day,ds.canonical),0)))));
+    const employees=roster(st),supply=new Map();deps.forEach(d=>supply.set(d.id,cols.map(c=>round(rangeDays(c.start,c.end).reduce((s,day)=>s+available(st,d.id,day,ds.canonical,employees),0)))));
     if(!selected){
       // Historical references remain intact. Only their visible grouping is
       // neutral; zero references cannot recreate removed master departments.
@@ -266,7 +282,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       (st.settings?.tables?.employees||[]).forEach(e=>add(e.dept||e.department));
       Object.values(st.resources?.byId||{}).forEach(r=>add(r.dept||r.department));
       Object.keys(st.capacity?.availabilityOverrides||{}).forEach(add);
-      const values=cols.map(c=>round(rangeDays(c.start,c.end).reduce((total,day)=>total+[...orphanIds.values()].reduce((s,id)=>s+available(st,id,day,ds.canonical),0),0)));
+      const values=cols.map(c=>round(rangeDays(c.start,c.end).reduce((total,day)=>total+[...orphanIds.values()].reduce((s,id)=>s+available(st,id,day,ds.canonical,employees),0),0)));
       if(requiredTotal(null,UNASSIGNED)>0||budgetTotal(null,UNASSIGNED)>0||values.some(v=>v>0)){
         deps.push({id:UNASSIGNED,label:"Zonder afdeling",unassigned:true});supply.set(UNASSIGNED,values);
       }

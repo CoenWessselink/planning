@@ -3,6 +3,14 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "stukuren":{"en":"unit hours","de":"Stückstunden"},
+    "Uren per mens of middel":{"en":"Hours per person or resource","de":"Stunden je Person oder Ressource"},
+    "Geen urenrooster":{"en":"No hourly schedule","de":"Kein Stundenplan"},
+    "Alle boekingen in deze periode":{"en":"All bookings in this period","de":"Alle Buchungen in diesem Zeitraum"},
+    "zichtbaar":{"en":"visible","de":"sichtbar"},
+    "Open deze dag eerst in de bedrijfskalender.":{"en":"First open this date in the company calendar.","de":"Zuerst den Tag im Firmenkalender freigeben."},
+    "Gesloten · 0 u":{"en":"Closed · 0 h","de":"Geschlossen · 0 Std."},
+    "Gekozen periode: {0} · {1} dagen. Wijzig de beschikbare uren per dag; het periodetotaal wordt berekend. Leeg = standaard; nul = bewust nul. Een handmatige afdelingswaarde geldt alleen op werkdagen. Open een gesloten dag eerst in de bedrijfskalender.":{"en":"Selected period: {0} · {1} days. Set available hours per day. Leave blank for the default or enter zero for no capacity. Overrides apply to working days only. Open closed days in the company calendar first.","de":"Zeitraum: {0} · {1} Tage. Verfügbare Stunden je Tag ändern. Leer übernimmt den Standard, Null bedeutet keine Kapazität. Abweichungen gelten nur an Arbeitstagen. Geschlossene Tage zuerst im Firmenkalender freigeben."},
     "Vul de naam van de medewerker in.":{"en":"Enter the employee's name.","de":"Geben Sie den Namen der Person ein."},
     "Maak eerst een afdeling aan om dit werk in te plannen.":{"en":"Create a department before scheduling this work.","de":"Legen Sie zuerst eine Abteilung an, um diese Arbeit zu planen."},
     "Vraag de beheerder om een afdeling in te stellen.":{"en":"Ask your administrator to set up a department.","de":"Bitten Sie die Administration, eine Abteilung einzurichten."},

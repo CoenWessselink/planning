@@ -182,6 +182,32 @@
       return person?.active && person.type === "employee" ? sum + productiveHours(st, item, person, ctx) : sum;
     }, 0));
   }
+  // Count each person's own work, and each booked unit of a pool. Other
+  // projects remain occupied even when a search has hidden their cards.
+  function resourceLoad(st, resource, items, start, end, {skipWeekend=false, context} = {}) {
+    if (!resource || !validDate(start) || !validDate(end) || end < start || (Date.parse(end)-Date.parse(start))/86400000 >= 3660) return null;
+    const person = resource.type === "employee", pooled = resource.planningMode === "pool";
+    if (["consumable","requirement"].includes(resource.planningMode)) return null;
+    const units = pooled ? number(resource.quantity) : 1, ctx = context || calculationContext(st);
+    const include = day => !skipWeekend || ![0,6].includes(new Date(day+"T12:00:00Z").getUTCDay());
+    let available = 0, planned = 0, known = units !== null;
+    for (let day = start; day && day <= end; day = addDays(day,1)) {
+      if (!include(day)) continue;
+      const supply = supplyFor(st,ctx,resource,day);
+      if (supply.hours === null) known = false;
+      else available += supply.hours * units;
+    }
+    for (const item of items) {
+      if (!item.date || item.date < start || item.date > end || item.status === "geannuleerd" || !include(item.date)) continue;
+      if (person) {
+        if (arr(item.employeeIds).includes(resource.id)) planned += productiveHours(st,item,resource,ctx);
+      } else {
+        const booking = arr(item.resourceBookings).find(b=>b.resourceId===resource.id), span=interval(item);
+        if (booking && span) planned += duration([span]) * (number(booking.quantity) ?? 1);
+      }
+    }
+    return { available:known ? round(available) : null, planned:round(planned), free:known ? round(available - planned) : null, pooled };
+  }
   function metrics(st, selected = list(st), date = "", options = {}) {
     const items = arr(selected).filter(row => !date || row.date === date), res = resources(st), departments = new Set(options.departmentId ? [department(st, options.departmentId)] : items.map(row => department(st, row.departmentId)).filter(Boolean)), people = res.filter(row => row.type === "employee" && row.active !== false && (!departments.size || departments.has(row.departmentId)));
     let days = date ? [date] : unique(items.map(row => row.date)).filter(validDate);
@@ -389,6 +415,6 @@
     const stored = new Set(draft.planningAssignments.map(row => row.id)); for (const row of result.items) if (!stored.has(row.id)) { draft.planningAssignments.push(clone(row)); stored.add(row.id); }
     return result;
   }
-  const api = { version: 1, weldInspectionUrl, weldInspectionTarget, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, metrics, validate, applyToDraft, materialize, shift, splitNightShift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
+  const api = { version: 1, weldInspectionUrl, weldInspectionTarget, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, resourceLoad, metrics, validate, applyToDraft, materialize, shift, splitNightShift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
   root.CWS_DayPlanningModel = api;
 })(typeof window !== "undefined" ? window : globalThis);

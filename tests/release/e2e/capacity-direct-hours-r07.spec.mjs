@@ -6,6 +6,8 @@ const ANCHOR='2026-11-30';
 test.use({storageState:internalCompanyStorage,viewport:{width:1440,height:900}});
 async function seed(request,baseURL){
   const headers={'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:new URL(baseURL).origin},old=await request.get('/api/state?payload=raw-state',{headers}),version=Number(old.headers()['x-cws-version']||0),s=JSON.parse(DEFAULT_STATE_JSON);
+  // This Saturday is explicitly open for an additional shift. A closed day cannot accept staffing.
+  s.settings.calendar={...s.settings.calendar,overrides:{...s.settings.calendar?.overrides,'2026-12-05':false}};
   s.settings.tables.departments=['Productie','Montage','Engineering'].map(name=>({id:name,name,active:true}));
   s.settings.tables.employees=[{id:'prod',name:'Productiemedewerker',dept:'Productie',active:true,ma:8,di:8,wo:8,do:8,vr:8,za:0,zo:0},{id:'mont',name:'Monteur',dept:'Montage',active:true,ma:4,di:4,wo:4,do:4,vr:4,za:0,zo:0}];
   s.projects.order=['p1','p2'];s.projects.byId={p1:{id:'p1',nr:'R07-CLICK',name:'Directe uren',status:'Ingepland',start:'30-11-2026'},p2:{id:'p2',nr:'R07-DONE',name:'Ander afgerond project',status:'Gereed',start:'30-11-2026'}};s.projects.deptHours=[{projectId:'p1',deptId:'Productie',hours:250},{projectId:'p1',deptId:'Montage',hours:10}];

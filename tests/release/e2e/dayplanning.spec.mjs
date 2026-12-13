@@ -1002,3 +1002,33 @@ for (const scenario of ['other tab','night shift','concurrent edit']) test('Mate
   expect(current).toEqual(state.planningAssignments.filter(r=>r.title==='Montagecontrole'));
   expect(current.flatMap(r=>r.resourceBookings)).toEqual([]);
 });
+
+test('resource filter separates own hours from the department and counts other projects',async({page,context,request,baseURL})=>{
+  const company=await fixture(request,baseURL),f=await openBoard(page,context,baseURL,company);
+  await expectTotals(f);
+  await f.locator('[data-action="filters"]').click();
+  const select=f.locator('[data-dp="resourceId"]');
+  for(const [id,roster,planned,free] of [['JAN',8,6,2],['LB1',8,5,3],['KLEMMEN',48,8,40]]){
+    await select.selectOption(id);
+    for(const [key,value] of Object.entries({roster,planned,free}))await expect(f.getByTestId('dp-metric-'+key)).toHaveText(String(value));
+  }
+  await select.selectOption('');
+  await expectTotals(f);
+});
+
+test('read-only selection and context menu keep printing without a rejected share action',async({browser,request,baseURL})=>{
+  const company=await fixture(request,baseURL), email=unique('reader')+'@example.test';
+  const user=await request.put('/api/users',{headers:headers(baseURL,company.id),data:{email,role:'viewer',active:true,displayName:'Lezer'}});
+  expect(user.ok(),await user.text()).toBe(true);
+  const c=await browser.newContext({baseURL,extraHTTPHeaders:{'X-CWS-Local-User-Email':email}});
+  try{
+    const page=await c.newPage(), selected=await c.request.post('/api/companies',{headers:headers(baseURL,'',email),data:{action:'select',companyId:company.id}});
+    expect(selected.ok(),await selected.text()).toBe(true);
+    await page.goto('/index.html?app=capaciteit-dagplanning');
+    const f=page.frameLocator('#appFrame');
+    await f.locator('.dp-block[data-assignment-id="N03"]').last().click({button:'right'});
+    await expect(f.locator('[data-context-action="details"]')).toBeVisible();
+    await expect(f.locator('[data-action="print-selection"]')).toBeVisible();
+    await expect(f.locator('[data-context-action="share"],[data-action="share"]')).toHaveCount(0);
+  }finally{await c.close();}
+});

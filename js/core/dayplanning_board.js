@@ -291,6 +291,13 @@
   function metricBar() {
     const st = appState(); let result = {};
     try { result = M().metrics(st, lastItems, view.scale === "detail" ? view.date : null, { departmentId: view.departmentId, start: lastRange.start, end: lastRange.end }) || {}; } catch (_) { /* A missing calendar is shown as unknown. */ }
+    const resource=resourceById.get(view.resourceId);
+    if(resource){
+      const load=M().resourceLoad(st,resource,allItems,lastRange.start,lastRange.end,{skipWeekend:!view.weekend && ["calendar","classic"].includes(view.layout),context:hoursContext});
+      const unit=load?.pooled?t("stukuren"):isPerson(resource)?t("mensuren"):t("uur");
+      const entry=(id,label,hours)=>`<span>${esc(t(label))} <strong data-testid="dp-metric-${id}">${hours==null?esc(t("Onbekend")):number(hours)}</strong> ${hours==null?"":esc(unit)}</span>`;
+      return `<div class="dp-metrics" aria-label="${esc(t("Uren per mens of middel"))}"><b>${esc(resource.name)}</b>${load?entry("roster","Beschikbaar",load.available)+entry("planned","Ingepland",load.planned)+entry("free","Vrij",load.free):esc(t("Geen urenrooster"))}<span class="dp-small">${esc(t("Alle boekingen in deze periode"))} · ${esc(bookingCount(lastItems.length))} ${esc(t("zichtbaar"))}</span></div>`;
+    }
     const metric = (key, label, value, cls = "") => `<span class="${cls}">${esc(t(label))} <strong data-testid="dp-metric-${key}">${value == null ? esc(t("Onbekend")) : number(value)}</strong>${value == null ? "" : ` ${esc(t("mensuren"))}`}</span>`;
     return `<div class="dp-metrics" aria-label="${esc(t("Uren in de selectie"))}">${metric("required", "Benodigd", result.requiredHours)}${metric("planned", "Ingepland", result.assignedHours)}${metric("unassigned", "Nog toe te wijzen", result.unassignedHours, Number(result.unassignedHours) > 0 ? "dp-warning" : "")}${metric("roster", "Rooster beschikbaar", result.rosterHours)}<span class="dp-small">${esc(bookingCount(lastItems.length))}</span></div>`;
   }
@@ -304,7 +311,7 @@
     if (!ids.length && !CP()?.canEdit?.()) return "";
     if (!ids.length) return `<div class="dp-selection-hint">${esc(t("Selecteer werk om te verplaatsen, te delen of af te drukken. Ctrl / Shift voor meerdere boekingen."))}</div>`;
     const editableSelection=editable&&items.every(item=>!item.locked);
-    return `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}"><strong>${ids.length} ${esc(ids.length === 1 ? t("dagboeking geselecteerd") : t("dagboekingen geselecteerd"))}</strong>${editable ? button("Bewerken / verplaatsen", "batch") : ""}${editableSelection?button("Herhalen","repeat-series")+(ids.length>1?button("Productievolgorde toepassen","sequence"):""):""}${editable && dialogs()?.canSimulateMove?.() ? button("Verplaatsing simuleren", "simulate-move") : ""}${button("Delen / uitnodigen", "share")}${button("Afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<div class="dp-grow"></div><span class="dp-small">${esc(t("Ctrl / Cmd-klik of Shift-klik voor meerdere boekingen"))}</span></div>`;
+    return `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}"><strong>${ids.length} ${esc(ids.length === 1 ? t("dagboeking geselecteerd") : t("dagboekingen geselecteerd"))}</strong>${editable ? button("Bewerken / verplaatsen", "batch") : ""}${editableSelection?button("Herhalen","repeat-series")+(ids.length>1?button("Productievolgorde toepassen","sequence"):""):""}${editable && dialogs()?.canSimulateMove?.() ? button("Verplaatsing simuleren", "simulate-move") : ""}${editable?button("Delen / uitnodigen", "share"):""}${button("Afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<div class="dp-grow"></div><span class="dp-small">${esc(t("Ctrl / Cmd-klik of Shift-klik voor meerdere boekingen"))}</span></div>`;
   }
   function groupValues(item, key) {
     if (key === "project") return [{ id: String(item.projectId || "none"), name: projectName(item.projectId) }];
@@ -672,7 +679,7 @@
     contextNode = document.createElement("div"); contextNode.className = "dp-context-menu"; contextNode.setAttribute("role", "menu");
     const canSplit = items.length === 1 && editable && !items[0].locked && items[0].hours > 0 && items[0].releaseStatus !== "released" && items[0].status !== "gereed";
     const actions = [["details", "Details / benodigdheden"], ...(ids.length === 1 ? [["edit", "Bewerken"]] : []), ...(canSplit ? [["split", "Splitsen"]] : []), ["move", "Selectie verplaatsen"], ["people", "Mensen toevoegen"], ["resources", "Middelen toevoegen"], ["share", "Delen / uitnodigen"], ["release", "Vrijgeven"], ["remove", "Uit dagplanning halen"]];
-    contextNode.innerHTML = `<strong>${esc(bookingCount(ids.length))}</strong>` + actions.filter(([key]) => editable || ["details", "share"].includes(key)).map(([key, label]) => `<button type="button" role="menuitem" data-context-action="${key}">${esc(t(label))}</button>`).join("");
+    contextNode.innerHTML = `<strong>${esc(bookingCount(ids.length))}</strong>` + actions.filter(([key]) => editable || key==="details").map(([key, label]) => `<button type="button" role="menuitem" data-context-action="${key}">${esc(t(label))}</button>`).join("");
     document.body.append(contextNode);
     contextNode.style.left = `${Math.max(4, Math.min(x, W.innerWidth - contextNode.offsetWidth - 8))}px`;
     contextNode.style.top = `${Math.max(4, Math.min(y, W.innerHeight - contextNode.offsetHeight - 8))}px`;
