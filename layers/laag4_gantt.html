@@ -4233,6 +4233,30 @@ var CWS = window.CWS;</script>
       const remote=sharing && !window.parent.CWS?.recovery?.isLocalTestMode?.() && !window.parent.CWS?.storageStatus?.localTestMode;
       const field=$("#revRecipients");
       if(remote){field.hidden=false;$("#revPdfLabel").hidden=false;void sharing.loadProjectPdfs($("#revPdf"),pid);}
+      const taskLang=window.parent.CWSLocale?.get?.()||"nl";
+      const taskLabels={
+        nl:["Alleen geselecteerde taken delen","De link en de PDF tonen alleen deze taken. De interne revisie blijft volledig. Bestaande projectrechten blijven gelden.","Niet alle gekozen taken vallen binnen de periode en filters. Controleer je selectie."],
+        en:["Share selected tasks only","The link and PDF show only these tasks. The internal revision stays complete. Existing project permissions still apply.","Some selected tasks fall outside the period or filters. Check your selection."],
+        de:["Nur ausgewählte Aufgaben teilen","Der Link und die PDF zeigen nur diese Aufgaben. Intern bleibt die gesamte Revision erhalten. Bestehende Projektrechte gelten weiter.","Einige Aufgaben liegen außerhalb des Zeitraums oder der Filter. Prüfen Sie die Auswahl."]
+      };
+      const taskWords=taskLabels[taskLang]||taskLabels.nl;
+      const taskRows=model.rows.filter(row=>UI.selectedRows.has(row.id)&&!["summary","phase"].includes(row.type));
+      const taskOnly=document.createElement("input");
+      if(remote&&taskRows.length){
+        taskOnly.id="revSelectedOnly";taskOnly.type="checkbox";
+        const box=document.createElement("div"),label=document.createElement("label"),hint=document.createElement("p");
+        box.style.gridColumn="1/-1";
+        label.append(taskOnly," "+taskWords[0]+" ("+taskRows.length+")");
+        hint.textContent=taskWords[1]+" "+taskRows.map(row=>row.name||row.title||row.id).join(", ");
+        hint.style.cssText="max-height:7em;overflow:auto;overflow-wrap:anywhere";
+        hint.hidden=true;
+        taskOnly.onchange=()=>{
+          if(taskOnly.checked)$("#revPdf").value="";
+          $("#revPdf").disabled=taskOnly.checked;
+          hint.hidden=!taskOnly.checked;
+        };
+        box.append(label,hint);$("#revPdfLabel").before(box);
+      }
       if(sharing?.periodField)$("#revStart").closest("label").before(sharing.periodField($("#revStart"),$("#revEnd")));
       const updateShareLabel=addresses=>{$("#modalSave").textContent=CWSL.t(addresses.length?"Delen en revisie maken":"Revisie opslaan");};
       const recipients=remote?sharing.recipientField(field.querySelector("div"),pid,[],{onChange:updateShareLabel}):()=>[];
@@ -4269,7 +4293,16 @@ var CWS = window.CWS;</script>
         try{
           if(remote&&typeof window.parent.CWS_SaveRevisionDirect==="function"){
             if(!frozen){
-              if(item.originalRecipients.length && !item.pdfFileId){
+              if(taskOnly.checked){
+                const selected=new Set(taskRows.map(row=>row.id));
+                const scope=window.CWS_BWS_A3_PRINT.captureRevisionPrint(item.presentation.period);
+                if(scope.meta?.generatedFromPreview)throw Error(CWSL.t("Sla de planning eerst op."));
+                const rows=scope.rows.filter(row=>selected.has(row.id)&&!row.printContextOnly);
+                if(rows.length!==selected.size)throw Error(taskWords[2]);
+                item.pdfFileId=null;
+                Object.assign(item.presentation,{shareScope:"selected-tasks-v1",selection:[...selected],lang:taskLang});
+                item.snapshot.printRows=rows.map(({id,start,end})=>({id,start,end}));
+              }else if(item.originalRecipients.length && !item.pdfFileId){
                 printSource=window.CWS_BWS_A3_PRINT.captureRevisionPrint(item.presentation.period);
                 if(printSource.meta?.generatedFromPreview)throw Error(CWSL.t("Sla de planning eerst op."));
                 item.snapshot.printRows=printSource.rows.map(({id,start,end})=>({id,start,end}));

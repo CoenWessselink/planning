@@ -1,3 +1,4 @@
+import {selectedTasksPdf} from './_selected_tasks_pdf.js';
 import { requireModule } from "./_module_scope.js";
 import { requireCompanyContext } from "./_tenancy.js";
 import {
@@ -94,7 +95,15 @@ export async function onRequestPost(context) {
     const key = [tenantId, projectId, revisionId];
     // Number allocation and insertion are one SQLite write. Reusing the request ID
     // returns the original record only when it represents the same revision.
-    const archive=withPdf?await archiveFile(db,body.archivePdf,tenantId,projectId,revisionId,identity.email):null;
+    let pdf=withPdf?body.archivePdf:null;
+    if(presentation.shareScope!==undefined){
+      if(presentation.shareScope!=='selected-tasks-v1')
+        throw httpError('Onbekend deelbereik voor deze revisie.',400,'REVISION_SCOPE_INVALID');
+      if(user.accessScope==='projects'||user.supportReadOnly||pdf||pdfId)
+        throw httpError('Bij een taakselectie maakt de server zelf de PDF.',403,'REVISION_PDF_FORBIDDEN');
+      pdf=await selectedTasksPdf(db,key,JSON.parse(snapshotJson),presentation,revisionDate);
+    }
+    const archive=pdf?await archiveFile(db,pdf,tenantId,projectId,revisionId,identity.email):null;
     const insert = db.prepare(`INSERT INTO app_revisions
       (tenant_id,project_id,revision_id,sequence_no,rev_no,revision_date,status,description,note,
        snapshot_json,presentation_json,original_recipients_json,created_by,pdf_file_id)
@@ -102,7 +111,7 @@ export async function onRequestPost(context) {
       FROM (SELECT COALESCE(MAX(sequence_no),0)+1 AS next_no FROM app_revisions
             WHERE tenant_id=? AND project_id=?)
       WHERE NOT EXISTS(SELECT 1 FROM app_revisions WHERE tenant_id=? AND project_id=? AND revision_id=?) ON CONFLICT(tenant_id, project_id, revision_id) DO NOTHING`)
-      .bind(...key,body.archivePdf?.sequence??null,body.archivePdf?.sequence??null,revisionDate,status,description,note,snapshotJson,presentationJson,recipientsJson,identity.email,archive?.id||pdfId,tenantId,projectId,...key);
+      .bind(...key,pdf?.sequence??null,pdf?.sequence??null,revisionDate,status,description,note,snapshotJson,presentationJson,recipientsJson,identity.email,archive?.id||pdfId,tenantId,projectId,...key);
     let result;
     try{
       result=archive?(await db.batch([...archive.statements,insert])).at(-1):await insert.run();

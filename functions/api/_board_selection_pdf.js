@@ -15,7 +15,7 @@ function checked(text){
 
 // The PDF is produced from precisely the recipient representation. Every band
 // has stable row numbers so wide boards remain comparable across pages.
-export function selectionPdf(doc,{name,sequence,version,createdAt,period,lang}){
+export function selectionPdf(doc,{name,sequence,version,createdAt,period,lang,kind}){
   const [locale,title,pageLabel,rowLabel,visible,colLabel,continued]=labels[lang]||labels.nl;
   const pages=[],width=1191,height=842,left=34,space=width-2*left-45;
   const navy='0.066 0.145 0.231',blue='0.09 0.42 0.91',grey='0.29 0.39 0.5';
@@ -42,7 +42,7 @@ export function selectionPdf(doc,{name,sequence,version,createdAt,period,lang}){
       if(pages.length>=260)throw tooLarge();
       page=[];pages.push(page);
       box(left,26,38,38,blue);text(left+5,48,'CWS',12,true,'1 1 1');box(left+8,54,22,2,'0.47 0.88 1');
-      text(left+52,40,'CWS Planning   /   '+title+'   /   '+rev+'   ·   v'+version,10,true,blue);
+      text(left+52,40,'CWS Planning   /   '+(kind==='gantt'?'Gantt   /   '+rev:title+'   /   '+rev+'   ·   v'+version),10,true,blue);
       nameLines.forEach((v,i)=>text(left+52,64+i*22,v,17,true));
       text(width-264,40,range,11,true);
       text(width-264,61,date+'     '+colLabel+' '+(offset+1)+'–'+(offset+count)+' / '+doc.columns.length,10,false,grey);

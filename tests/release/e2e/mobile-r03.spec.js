@@ -237,3 +237,65 @@ test('gedeelde revisie maakt een vector-PDF voor de gekozen periode en bewaart d
   const file=await import('node:fs/promises');
   await file.writeFile(testInfo.outputPath('gedeelde-revisie.pdf'),bytes);
 });
+
+test('gericht delen houdt andere Gantt-taken buiten de persoonlijke link en de PDF',async({page,request,baseURL})=>{
+  await page.setViewportSize({width:1400,height:950});
+  const f=await open(page,'gantt');
+  await f.locator('#tableRows tr[data-id="B"] .r02-row-select').check();
+  await f.locator('#saveRevisionBtn').click();
+  await f.locator('#revStart').fill('2026-11-30');
+  await f.locator('#revEnd').fill('2026-12-03');
+  await f.locator('#revSelectedOnly').check();
+  await expect(f.locator('#revPdf')).toBeDisabled();
+  await f.locator('#revRecipients label').filter({hasText:'local-admin@cws.test'}).getByRole('checkbox').check();
+  const posted=page.waitForResponse(r=>r.url().includes('/api/revision-deliveries')&&r.request().method()==='POST',{timeout:10000});
+  const saved=page.waitForResponse(r=>r.url().includes('/api/revision-save')&&r.request().method()==='POST',{timeout:10000});
+  await f.locator('#modalSave').click();
+  const save=await saved;
+  expect(save.status(),await save.text()).toBe(200);
+  const response=await posted;
+  expect(response.status(),await response.text()).toBe(201);
+  const {delivery}=await response.json();
+  const url='/api/revision-deliveries?id='+delivery.id;
+  const read=await (await request.get(url)).json();
+  expect(read.revision.snapshot.rows.map(r=>r.name)).toEqual(['Fabricage van staal']);
+  expect(JSON.stringify(read)).not.toContain('Werkvoorbereiding');
+  expect(read.revision.snapshot.rows[0].parent).toBeUndefined();
+  const pdf=await request.get(url+'&format=pdf');
+  expect(pdf.ok()).toBe(true);
+  const bytes=await pdf.body();
+  expect(bytes.subarray(0,5).toString()).toBe('%PDF-');
+  const {pdfLayout}=await import('../../../functions/api/_billing_pdf.js');
+  const rendered=bytes.toString('latin1');
+  expect(rendered.includes('<'+pdfLayout.text('Fabricage van staal',false)+'> Tj')).toBe(true);
+  for(const name of ['Werkvoorbereiding','Voorbereiding']){
+    expect(rendered.includes(pdfLayout.text(name,false))).toBe(false);
+  }
+  for(const path of [url,url+'&format=pdf']){
+    const wrong=await request.get(path,{headers:{'X-CWS-Local-User-Email':'other@cws.test'}});
+    expect(wrong.status()).toBe(404);
+  }
+  const body=save.request().postDataJSON(),revision=body.revision;
+  expect(revision.snapshot.rows.map(row=>row.id)).toEqual(['PH','A','B']);
+  expect(revision.presentation.selection).toEqual(['B']);
+  expect(body.archivePdf).toBeUndefined();
+  const headers={'X-CWS-Company':'internal',Origin:new URL(baseURL).origin};
+  const post=patch=>request.post('/api/revision-save',{headers,data:{projectId:PROJECT,revision:{...revision,...patch}}});
+  expect((await (await post({})).json()).replayed).toBe(true);
+  expect((await post({id:crypto.randomUUID(),pdfFileId:'unrelated'})).status()).toBe(403);
+  const snapshot={...revision.snapshot,printRows:[{id:'A',start:'2026-11-30',end:'2026-12-01'}]};
+  expect((await post({id:crypto.randomUUID(),snapshot})).status()).toBe(400);
+  const newSelection=patch=>post({id:crypto.randomUUID(),...patch});
+  expect((await newSelection({snapshot:{...revision.snapshot,printRows:undefined}})).status()).toBe(400);
+  const scope=revision.presentation;
+  expect((await newSelection({presentation:{...scope,shareScope:'unknown'}})).status()).toBe(400);
+  expect((await newSelection({presentation:{...scope,period:{start:'2026-11-30',end:'2026-12-01'}}})).status()).toBe(400);
+  const supplied=await request.post('/api/revision-save',{headers:{...headers,'X-CWS-Revision-Pdf':'1'},data:{
+    projectId:PROJECT,revision:{...revision,id:crypto.randomUUID()},archivePdf:{name:'unrelated.pdf',base64:bytes.toString('base64'),sequence:2}
+  }});
+  expect(supplied.status()).toBe(403);
+  const revoke=await request.post('/api/revision-deliveries',{headers,data:{action:'revoke',id:delivery.id}});
+  expect(revoke.ok(),await revoke.text()).toBe(true);
+  expect((await request.get(url)).status()).toBe(404);
+  expect((await request.get(url+'&format=pdf')).status()).toBe(404);
+});
