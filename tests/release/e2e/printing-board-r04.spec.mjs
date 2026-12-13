@@ -4,6 +4,7 @@ import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 test('free board prints a real A2 page in either direction and waits for the company logo', async ({page,context,browserName})=>{
   await page.goto('/api/health');
   await page.setContent('<!doctype html><html lang="nl"><body></body></html>');
+  await page.addScriptTag({url:'/js/core/planboard-fields.js'});
   await page.addScriptTag({url:'/js/core/free-board-print.js'});
   await page.evaluate(()=>{
     let complete;

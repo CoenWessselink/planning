@@ -13,6 +13,40 @@ const conflict = () => httpError('Het planbord is intussen gewijzigd. Herlaad he
 const invalid = () => { throw httpError('Ongeldige planbordindeling.',400,'BOARD_INVALID'); };
 const key = value => { if(typeof value !== 'string' || !keyFormat.test(value)) invalid(); return value; };
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const styleKeys=new Set(['font','fontSize','align','verticalAlign','bold','italic','underline','color','textColor']);
+const conditionOperators=new Set(['equals','not-equals','contains','greater-than','less-than','at-least','at-most','is-empty','not-empty','date-before','before-today']);
+function validateStyle(style,{strict=false}={}) {
+  // Existing documents may carry inert private metadata. The renderer only
+  // consumes known fields; selection publication still removes that metadata.
+  if(!plain(style)||strict&&Object.keys(style).some(key=>!styleKeys.has(key)))invalid();
+  if(style.font!==undefined&&!['Arial','Calibri','Verdana','Georgia','monospace'].includes(style.font))invalid();
+  if(style.fontSize!==undefined&&(!Number.isFinite(style.fontSize)||style.fontSize<8||style.fontSize>72))invalid();
+  if(style.align!==undefined&&!['left','center','right'].includes(style.align))invalid();
+  if(style.verticalAlign!==undefined&&!['top','middle','bottom'].includes(style.verticalAlign))invalid();
+  for(const name of ['bold','italic','underline'])if(style[name]!==undefined&&typeof style[name]!=='boolean')invalid();
+  for(const name of ['color','textColor'])if(style[name]!==undefined&&(typeof style[name]!=='string'||!/^#[0-9a-f]{6}$/i.test(style[name])))invalid();
+}
+function validateRules(rules,columns,rows) {
+  if(rules===undefined)return;
+  indexed(rules,64);
+  for(const rule of rules){
+    if(Object.keys(rule).some(name=>!['id','columns','rows','operator','value','style'].includes(name))||!conditionOperators.has(rule.operator))invalid();
+    for(const [name,ids] of [['columns',columns],['rows',rows]]){
+      if(name==='rows'&&rule.rows===undefined)continue;
+      if(!Array.isArray(rule[name])||!rule[name].length||rule[name].length>ids.size||new Set(rule[name]).size!==rule[name].length||rule[name].some(id=>!ids.has(id)))invalid();
+    }
+    if(typeof rule.value!=='string'||rule.value.length>240)invalid();
+    if(['greater-than','less-than','at-least','at-most'].includes(rule.operator)&&
+      (!/^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(rule.value.trim())||!Number.isFinite(Number(rule.value.replace(',','.')))))invalid();
+    if(rule.operator==='contains'&&!rule.value.trim())invalid();
+    if(rule.operator==='date-before'){
+      const time=Date.parse(rule.value+'T00:00:00Z');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(rule.value)||!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==rule.value)invalid();
+    }
+    validateStyle(rule.style,{strict:true});
+    if(!Object.keys(rule.style).length)invalid();
+  }
+}
 const present = row => ({boardId:row.board_id,name:row.name,version:row.version,locked:Boolean(row.locked),
   updatedAt:row.created_at,updatedBy:row.created_by,operation:row.operation});
 const full = row => ({...present(row),document:JSON.parse(row.document_json),
@@ -36,6 +70,7 @@ function validateDocument(doc) {
   }
   for(const row of doc.rows) {
     if(!plain(row.cells) || Object.keys(row.cells).some(id=>!columns.has(id))) invalid();
+    for(const value of Object.values(row.cells))if(plain(value)&&value.style!==undefined)validateStyle(value.style);
     // Imported Gantt assignments use the original department and task identifiers.
     // Only the board's own keys are limited to the short ASCII format.
     if(row.assignmentId!=null) {
@@ -43,6 +78,7 @@ function validateDocument(doc) {
       links.add(row.assignmentId);
     }
   }
+  validateRules(doc.conditionalFormats,columns,rows);
   if(doc.merges!==undefined){
     if(!Array.isArray(doc.merges)||doc.merges.length>1000) invalid();
     const occupied=new Set();

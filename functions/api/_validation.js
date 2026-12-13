@@ -1,3 +1,4 @@
+import '../../js/core/activity-details-model.js';
 import '../../js/core/dayplanning_model.js';
 import { calculateProjectSources, ganttWorkdays } from './_gantt_sources.js';
 
@@ -149,6 +150,8 @@ export const daySafeId = value => dayText(value, 500) && value.length > 0 && !['
 export function assertDayPlanningShape(row) {
   if (!isDayPlanningRecord(row)) return;
   if (!dayObject(row) || !daySafeId(row.id)) dayInvalid('Werkpakket heeft een ongeldige identiteit.');
+  const detailError=globalThis.CWS_ActivityDetailsModel.shape(row.details);
+  if(detailError)dayInvalid(detailError);
   if (row.dayPlanningVersion !== undefined && row.dayPlanningVersion !== 1) dayInvalid('Onbekende dagplanningversie.');
   if(row.staffPlan!==undefined){
     const plan=row.staffPlan;
@@ -275,6 +278,8 @@ export function assertDayPlanningChanges(current, incoming) {
   const changed = [...after.values()].filter(row => isDayPlanningRecord(row) && (changedAvailability || JSON.stringify(before.get(String(row.id))) !== JSON.stringify(row)));
   changed.forEach(assertDayPlanningShape);
   Object.values(incoming.resources?.byId || {}).forEach(assertDayResourceShape);
+  const detailErrors=globalThis.CWS_ActivityDetailsModel.validate(incoming,[],model.list(incoming));
+  if(detailErrors.length)throw httpError(detailErrors[0].message,409,detailErrors[0].code,{errors:detailErrors});
   if (!changed.length) return incoming;
   // Rechecking availability must validate an unchanged historic reservation as
   // displayed. New and edited assignments still need to submit valid links.

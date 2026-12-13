@@ -155,6 +155,7 @@ export async function onRequestDelete(context){
     if(file.storage_provider==='r2')try{await bucket(context.env).delete(file.object_key);}catch{console.error('CWS private object cleanup deferred',{fileId:id});}
     await writeAudit(db,identity.email,'file_deleted',{fileId:id,name:file.name},'file',id);return json({ok:true,deleted:true});
   }catch(e){
+    if(String(e?.message).includes('PERSONAL_WORK_PHOTO_IMMUTABLE'))return errorResponse(httpError('Deze foto hoort bij een vastgelegde storingsmelding.',409,'PERSONAL_WORK_PHOTO_IMMUTABLE'));
     if(String(e?.message).includes('REVISION_PDF_IMMUTABLE'))return errorResponse(httpError('Deze PDF hoort bij een vastgelegde revisie.',409,'REVISION_PDF_IMMUTABLE'));
     return errorResponse(e);
   }
@@ -180,9 +181,13 @@ export async function onRequestPatch(context){
     await writeAudit(db,identity.email,'file_metadata_updated',{fileId:id,name:file.name,before:{projectId:file.project_id,revision:file.revision,category:file.category,audience:file.audience,readerEmails:parseJson(file.reader_emails_json,[])},after:meta},'file',id);
     return json({ok:true,file:fileView(await db.prepare('SELECT * FROM cws_files WHERE company_id=? AND id=?').bind(tenantId,id).first(),user)});
   }catch(e){
+    if(String(e?.message).includes('PERSONAL_WORK_PHOTO_IMMUTABLE'))return errorResponse(httpError('Deze foto hoort bij een vastgelegde storingsmelding.',409,'PERSONAL_WORK_PHOTO_IMMUTABLE'));
     if(String(e?.message).includes('REVISION_PDF_IMMUTABLE'))return errorResponse(httpError('Deze PDF hoort bij een vastgelegde revisie.',409,'REVISION_PDF_IMMUTABLE'));
     return errorResponse(e);
   }
 }
 export function onRequestOptions(){return optionsResponse('GET,POST,PATCH,DELETE,OPTIONS');}
 export function onRequest(){return json({ok:false,error:'Method not allowed.'},405,{Allow:'GET,POST,PATCH,DELETE,OPTIONS'});}
+// Reuse the same bounded storage and byte validation for assignment-scoped
+// fault photos; that endpoint supplies its own stricter recipient authorization.
+export {bucket,boundedBytes,validatedType,digest,encode,D1_MAX,R2_MAX,CHUNK_BYTES};

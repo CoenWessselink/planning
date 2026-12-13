@@ -457,6 +457,7 @@
         if (resource.type === "employee" && supply.hours !== null && round(bookings.reduce((n, b) => n + (b.end - b.start) / 60, 0)) > supply.hours + 1e-6) issue("error", "DAILY_HOURS_EXCEEDED", messageTemplate("{0}: meer uren ingepland dan beschikbaar volgens het dagrooster.", [resource.name]), item, resource.id);
       }
     }
+    for (const problem of root.CWS_ActivityDetailsModel?.validate(st,items,others) || []) issue('error',problem.code,problem.message,{id:problem.itemId});
     return { ok: errors.length === 0, errors, warnings, items };
   }
   function applyToDraft(draft, values, options = {}) {

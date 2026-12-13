@@ -38,7 +38,7 @@
     const error=value=>{const box=$('.dp-dialog-errors',el);box.textContent=Array.isArray(value)?value.map(x=>typeof x==='string'?x:x.message).join('\n'):String(value||'');box.hidden=!value||Array.isArray(value)&&!value.length;};
     const action=(label,run,{primary=false,testid='',disabled=false}={})=>{const b=document.createElement('button');b.type='button';b.textContent=t(label);b.className=primary?'dp-button dp-primary':'dp-button';b.disabled=disabled;if(testid)b.dataset.testid=testid;$('.dp-dialog-foot',el).append(b);b.onclick=async()=>{error('');b.disabled=true;try{await run({close,el,error});}catch(e){error(e.message||e);}finally{if(b.isConnected)b.disabled=disabled;}};return b;};
     let drag=null;const header=$('.dp-dialog-head',el);
-    header.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button'))return;const r=el.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};header.setPointerCapture(e.pointerId);e.preventDefault();});
+    header.addEventListener('pointerdown',e=>{if(el.classList.contains('dp-activity-drawer')||e.button!==0||e.target.closest('button'))return;const r=el.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};header.setPointerCapture(e.pointerId);e.preventDefault();});
     header.addEventListener('pointermove',e=>{if(!drag)return;const x=Math.max(0,Math.min(innerWidth-el.offsetWidth,drag.left+e.clientX-drag.x)),y=Math.max(0,Math.min(innerHeight-48,drag.top+e.clientY-drag.y));Object.assign(el.style,{margin:'0',left:`${x}px`,top:`${y}px`});});
     const finish=()=>{drag=null;};header.addEventListener('pointerup',finish);header.addEventListener('pointercancel',finish);
     return{el,close,error,action};
@@ -74,12 +74,12 @@
     return result;
   }
   const getAssignment=id=>M().list(state()).find(a=>String(a.id)===String(id));
-  function resolveAssignment(value={}){
+  function resolveAssignment(value={},suppliedState=null){
     if(typeof value==='string')value={assignmentId:value};
-    const st=state(),ctx=B()?.getState?.()||{},existing=value.assignmentId?getAssignment(value.assignmentId):value.id?getAssignment(value.id):null;
+    const st=suppliedState||state(),lookup=id=>M().list(st).find(a=>String(a.id)===String(id)),ctx=B()?.getState?.()||{},existing=value.assignmentId?lookup(value.assignmentId):value.id?lookup(value.id):null;
     let item=existing?clone(existing):clone(value);
     const source=value.sourceAssignmentId||value.sourceId;
-    if(!existing&&source){const row=getAssignment(source);if(row)item=clone(row);}
+    if(!existing&&source){const row=lookup(source);if(row)item=clone(row);}
     if(!existing&&!source&&value.projectId&&(value.ganttTaskId||value.taskId)){
       const sourceItem=M().list(st).find(a=>a.projectId===value.projectId&&String(a.ganttTaskId)===String(value.ganttTaskId||value.taskId)&&a.date===(value.date||ctx.date));
       if(sourceItem)item=clone(sourceItem);
@@ -272,11 +272,14 @@
     load.onclick=()=>check(false);use.onclick=()=>check(true);
   }
   function openAssignment(value={}){
-    let original=resolveAssignment(value),sourceRef=clone(original);
+    const snapshot=value.forceReadonly===true&&value.snapshot?clone(value.snapshot):null;
+    const state=()=>snapshot||C().getState();
+    let original=resolveAssignment(value,state()),sourceRef=clone(original);
+    let detailEditor=null;
     const st=state(),sources=M().sourceTasks(st),projects=Object.entries(st.projects?.byId||{}).map(([id,p])=>({id,...p}));
     const employeeSet=new Set(original.employeeIds||[]),bookingMap=new Map((M().normalize(original).resourceBookings||[]).map(b=>[b.resourceId,Number(b.quantity)||1]));
     const editable=original.departmentId?canEdit(original.departmentId):!!window.CWS_InteractivePlanning?.canEdit?.();
-    const readonly=!!original.locked||!editable;
+    const readonly=value.forceReadonly===true||!!original.locked||!editable;
     const fixedSource=Boolean(getAssignment(original.id) || original.ganttTaskId);
     let unlinkedDraft;
     const projectRows=[['',t('Kies een project')],...projects.map(p=>[p.id,[p.nr,p.name||p.id].filter(Boolean).join(' · ')])];
@@ -367,6 +370,8 @@
       for(const key of ['jobRole','staffSource','preferred','transportNote'])if(val(key).trim())staffPlan[key]=val(key).trim();
       for(const key of ['percent','sequence','travelHours','setupHours','overtimeHours'])if(val(key)!=='')staffPlan[key]=number(key);
       const extras={};
+      const detailValues=detailEditor?.collect();
+      if(detailValues!==undefined)extras.details=detailValues;
       if(Object.keys(staffPlan).length||original.staffPlan)extras.staffPlan=staffPlan;
       if(val('skillList').trim()||original.requiredSkills)extras.requiredSkills=[...new Set(val('skillList').split(',').map(v=>v.trim()).filter(Boolean))];
       return M().normalize({...original,...extras,dayPlanningVersion:1,projectId:val('projectId'),ganttTaskId:val('ganttTaskId'),title:val('title').trim(),departmentId:val('departmentId'),date:val('date'),startTime:val('startTime'),endTime:form.elements.overnight?.checked?val('endTime'):dayEnd(val('startTime'),val('endTime')),hours:number('hours'),requiredPeople:number('requiredPeople'),employeeIds:[...employeeSet],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[],resourceBookings:[...bookingMap].map(([resourceId,quantity])=>({resourceId,quantity})),requirements,actualHours:number('actualHours'),remainingHours:number('remainingHours'),status:val('status'),releaseStatus:val('releaseStatus'),location:val('location').trim(),notes:val('notes').trim()});
@@ -789,9 +794,9 @@
     if(readonly) $$('[data-action="calculate-hours"],[data-action="new-resource"],[data-action="add-requirement"],[data-remove-requirement]',form).forEach(n=>n.remove());
     else if(!canManage()) $('[data-action="new-resource"]',form)?.remove();
     form.onsubmit=e=>e.preventDefault();d.action('Sluiten',()=>d.close());
-    if(original.id&&canShare([original]))d.action('Delen / uitnodigen',()=>openShare([original.id]));
+    if(value.forceReadonly!==true&&original.id&&canShare([original]))d.action('Delen / uitnodigen',()=>openShare([original.id]));
     if(!readonly&&canManage()&&Number(original.remainingHours)>0)d.action('Restwerk opnieuw plannen',()=>{d.close();openRemaining(original.id);});
-    if(original.locked&&canEdit(original.departmentId))d.action('Ontgrendelen',async()=>{await saveItems([{...original,locked:false}]);d.close();openAssignment({assignmentId:original.id});});
+    if(value.forceReadonly!==true&&original.locked&&canEdit(original.departmentId))d.action('Ontgrendelen',async()=>{await saveItems([{...original,locked:false}]);d.close();openAssignment({assignmentId:original.id});});
     if(!readonly){
       const localCreations=new Set();
       const isNew=()=>localCreations.has(original.id)||!state().planningAssignments?.some(a=>a.id===original.id);
@@ -848,10 +853,11 @@
       }
       d.action('Opslaan',()=>saveAssignment(false),{primary:true,testid:'dp-save'});
     }
+    detailEditor=window.CWS_ActivityDetails?.attach({dialog:d,form,getOriginal:()=>original,state,readonly,departments,onChange:preview,onSeries:id=>openSeries([id])})||null;
     return d;
   }
 
-  function openDetails(id){return openAssignment({assignmentId:id});}
+  function openDetails(id,options={}){return openAssignment({assignmentId:id,forceReadonly:options.readOnly===true,snapshot:options.readOnly===true?options.snapshot:null});}
   function openEmployee(value={}){
     if(typeof value==='string')value={id:value};const current=value.id?M().resources(state()).find(r=>r.id===value.id):null,employee=clone(current||value),readonly=!canManageEmployees();
     employee.id ||= uid('EMP');
@@ -1139,6 +1145,12 @@
     for(const field of ['title','departmentId','projectId','ganttTaskId','startTime','endTime','hours','requiredPeople','employeeIds','resourceBookings','location','requiredSkills','staffPlan','notes','shiftError'])
       if(item[field]!=null)copy[field]=clone(item[field]);
     copy.requirements=(item.requirements||[]).map(r=>({id:uid('requirement'),type:r.type,label:r.label,status:'pending',critical:r.critical!==false,quantity:r.quantity??null,unit:r.unit||''}));
+    if(item.details){
+      copy.details=clone(item.details);
+      copy.details.checklist=(copy.details.checklist||[]).map(row=>({...row,done:false}));
+      copy.details.dependencyIds=[];
+      if(M().validDate(copy.details.deadline)&&M().validDate(item.date)&&M().validDate(date))copy.details.deadline=M().addDays(copy.details.deadline,Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(item.date+'T00:00:00Z'))/86400000));
+    }
     return copy;
   }
   function openSeries(ids=[],order=false,initialCount=2){

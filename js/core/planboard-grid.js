@@ -29,7 +29,37 @@
     'Oplopend sorteren':{en:'Sort ascending',de:'Aufsteigend sortieren'},
     'Aflopend sorteren':{en:'Sort descending',de:'Absteigend sortieren'},
     'Breedte aanpassen aan inhoud':{en:'Fit column to contents',de:'Spaltenbreite an Inhalt anpassen'},
-    'Wis eerst het zoekfilter.':{en:'Clear the search filter first.',de:'Zuerst den Suchfilter löschen.'}
+    'Wis eerst het zoekfilter.':{en:'Clear the search filter first.',de:'Zuerst den Suchfilter löschen.'},
+    'Inspectie':{en:'Inspection',de:'Inspektion'},'Magazijn':{en:'Warehouse',de:'Lager'},'Onderhoud':{en:'Maintenance',de:'Wartung'},
+    'Inspecteur':{en:'Inspector',de:'Prüfer'},'Controlepunt':{en:'Inspection point',de:'Prüfpunkt'},'Bewijs':{en:'Evidence',de:'Nachweis'},
+    'Artikel':{en:'Item',de:'Artikel'},'Uitgifte':{en:'Issue',de:'Ausgabe'},'Retour':{en:'Return',de:'Rückgabe'},
+    'Uitvoerder':{en:'Assigned technician',de:'Ausführender'},'Volgende beurt':{en:'Next service',de:'Nächster Termin'}
+  });
+  window.CWSLocale?.register?.({
+    'Lettergrootte':{en:'Font size',de:'Schriftgröße'},'Verticaal uitlijnen':{en:'Vertical alignment',de:'Vertikale Ausrichtung'},
+    'Voorwaardelijke opmaak':{en:'Conditional formatting',de:'Bedingte Formatierung'},'Nieuwe opmaakregel':{en:'New formatting rule',de:'Neue Formatierungsregel'},
+    'Gelijk aan':{en:'Equals',de:'Gleich'},'Niet gelijk aan':{en:'Does not equal',de:'Ungleich'},'Bevat tekst':{en:'Contains text',de:'Enthält Text'},
+    'Groter dan':{en:'Greater than',de:'Größer als'},'Kleiner dan':{en:'Less than',de:'Kleiner als'},'Ten minste':{en:'At least',de:'Mindestens'},'Ten hoogste':{en:'At most',de:'Höchstens'},
+    'Is leeg':{en:'Is empty',de:'Ist leer'},'Is niet leeg':{en:'Is not empty',de:'Ist nicht leer'},'Datum vóór':{en:'Date before',de:'Datum vor'},'Datum verstreken':{en:'Date has passed',de:'Datum überschritten'},
+    'Waarde':{en:'Value',de:'Wert'},'Geselecteerde kolommen':{en:'Selected columns',de:'Ausgewählte Spalten'},'Geselecteerde rijen':{en:'Selected rows',de:'Ausgewählte Zeilen'},
+    'Eerste passende regel bepaalt de opmaak.':{en:'The first matching rule sets the format.',de:'Die erste passende Regel bestimmt das Format.'},
+    'Regel verwijderen':{en:'Remove rule',de:'Regel entfernen'},'Maximaal 64 opmaakregels.':{en:'Maximum 64 formatting rules.',de:'Maximal 64 Formatierungsregeln.'},
+    'Vul een geldig getal of een geldige datum in.':{en:'Enter a valid number or date.',de:'Eine gültige Zahl oder ein gültiges Datum eingeben.'},
+    'Excel importeren':{en:'Import Excel',de:'Excel importieren'},'Excel exporteren':{en:'Export Excel',de:'Excel exportieren'},'Excel-bestand':{en:'Excel file',de:'Excel-Datei'},
+    'Werkblad':{en:'Worksheet',de:'Arbeitsblatt'},'Eerste rij bevat kolomnamen':{en:'First row contains column names',de:'Erste Zeile enthält Spaltennamen'},
+    'Bordinhoud vervangen':{en:'Replace board contents',de:'Planinhalt ersetzen'},'Controleer het voorbeeld. Opslaan maakt de import definitief; Ongedaan herstelt het vorige bord.':{en:'Review the preview. Save stores the import; Undo restores the previous board.',de:'Vorschau prüfen. Speichern übernimmt den Import; Rückgängig stellt den vorherigen Plan wieder her.'},
+    'Rijen':{en:'Rows',de:'Zeilen'},'Import gereed. Controleer het bord en kies Opslaan.':{en:'Import ready. Review the board and select Save.',de:'Import bereit. Plan prüfen und Speichern wählen.'},
+    'Dit bestand is ongeldig of beschadigd.':{en:'This file is invalid or damaged.',de:'Diese Datei ist ungültig oder beschädigt.'},
+    'Het bestand overschrijdt de planbordgrenzen (8 MB, 5000 rijen, 256 kolommen).':{en:'The file exceeds board limits (8 MB, 5000 rows, 256 columns).',de:'Die Datei überschreitet die Plangrenzen (8 MB, 5000 Zeilen, 256 Spalten).'},
+    'Kies een gewoon .xlsx-bestand zonder macro’s.':{en:'Choose a regular .xlsx file without macros.',de:'Eine normale .xlsx-Datei ohne Makros wählen.'},
+    'Dit werkblad bevat geen cellen.':{en:'This worksheet contains no cells.',de:'Dieses Arbeitsblatt enthält keine Zellen.'},
+    'Werk deze browser bij om gecomprimeerde Excel-bestanden te openen.':{en:'Update this browser to open compressed Excel files.',de:'Browser aktualisieren, um komprimierte Excel-Dateien zu öffnen.'},
+    'Formules als opgeslagen waarde':{en:'Formulas imported as cached values',de:'Formeln als gespeicherte Werte importiert'},
+    'Niet-ondersteunde opmaakregels overgeslagen':{en:'Unsupported formatting rules skipped',de:'Nicht unterstützte Formatierungsregeln ausgelassen'},
+    'Onveilige of interne links overgeslagen':{en:'Unsafe or internal links skipped',de:'Unsichere oder interne Links ausgelassen'},
+    'Verborgen kolommen zichtbaar geïmporteerd':{en:'Hidden columns imported as visible',de:'Ausgeblendete Spalten sichtbar importiert'},
+    'Samengevoegde kolomkoppen als losse kolomnamen geïmporteerd':{en:'Merged headers imported as separate column names',de:'Verbundene Überschriften als einzelne Spaltennamen importiert'},
+    'Grafieken, afbeeldingen en draaitabellen niet geïmporteerd':{en:'Charts, images and pivot tables not imported',de:'Diagramme, Bilder und Pivot-Tabellen nicht importiert'}
   });
   const uid = () => crypto.randomUUID();
 // Retain 128 random bits in a compact key for repeated row and column references.
@@ -47,7 +77,10 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     Machines: ['Machine', 'Medewerker', 'Start', 'Einde', 'Bewerking'],
     Personeel: ['Medewerker', 'Afdeling', 'Dagdeel', 'Project', 'Activiteit'],
     Productie: ['Volgorde', 'Werkorder', 'Bewerking', 'Machine', 'Duur'],
-    Directie: ['Project', 'Mijlpaal', 'Verantwoordelijke', 'Status']
+    Directie: ['Project', 'Mijlpaal', 'Verantwoordelijke', 'Status'],
+    Inspectie: ['Project', 'Werkpakket', 'Inspecteur', 'Controlepunt', 'Status', 'Bewijs', 'Vrijgave'],
+    Magazijn: ['Datum', 'Artikel', 'Aantal', 'Project', 'Uitgifte', 'Retour', 'Verantwoordelijke'],
+    Onderhoud: ['Middel', 'Onderhoud', 'Uitvoerder', 'Gepland', 'Gereed', 'Volgende beurt']
   };
   const cellKey = (row, column) => JSON.stringify([row, column]);
   const escaped = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -470,6 +503,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       if(combination&&conflicted&&editable&&dirty){
         toolbar.querySelector('[data-act="save"]')?.insertAdjacentHTML('afterend',actionButton('combine-changes','Wijzigingen combineren'));
       }
+      if(board){toolbar.insertAdjacentHTML('beforeend',actionButton('excel-export','Excel exporteren'));if(write())toolbar.insertAdjacentHTML('beforeend',actionButton('excel-import','Excel importeren')+actionButton('conditional','Voorwaardelijke opmaak',!doc().columns.length));}
       if(board&&write()&&doc().columns.length){
         toolbar.insertAdjacentHTML('beforeend',actionButton('continue-sheet',words[0],dirty));
         toolbar.querySelector('[data-act="continue-sheet"]').title=words[1];
@@ -492,6 +526,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       tools();if(!board){currentBooking();pane.replaceChildren();rowPages.replaceChildren();return;}
       const d=doc(),[a,b,c,k]=bounds(),covered=new Set(),merged=new Map();
       readCell=fields.reader(d);
+      const readStyle=fields.styleReader(d,readCell);
       mergedOwners.clear();
       const windowRows=pageRows(d,selection[2]);
       const rowIndex=new Map(windowRows.map(({row,r})=>[row.id,r]));
@@ -505,8 +540,8 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       }
       pane.innerHTML='<table role="grid" aria-label="'+escaped(board.name)+'"><thead><tr><th></th>'+d.columns.map((col,i)=>'<th data-col="'+i+'" title="'+escaped(col.formula?fields.formulaText(col.formula,d.columns):'')+'" draggable="'+Boolean(write())+'" style="min-width:'+Math.min(800,Math.max(64,Number(col.width)||140))+'px">'+escaped(col.name)+'</th>').join('')+'</tr></thead><tbody>'+windowRows.map(({row,r})=>'<tr><th data-row="'+r+'" draggable="'+Boolean(write())+'">'+(r+1)+'</th>'+d.columns.map((col,i)=>{
         const id=cellKey(row.id,col.id),m=merged.get(id);if(covered.has(id))return '';
-        const value=val(row,col),style=value?.style||{};
-        return '<td role="gridcell" tabindex="'+(r===selection[2]&&i===selection[3]?0:-1)+'" data-r="'+r+'" data-c="'+i+'" aria-selected="'+(r>=a&&r<=c&&i>=b&&i<=k)+'" title="'+escaped(value?.comment||'')+'" style="'+(['Arial','Calibri','Verdana','Georgia','monospace'].includes(style.font)?'font-family:'+style.font+';':'')+(['left','center','right'].includes(style.align)?'text-align:'+style.align+';':'')+(style.bold?'font-weight:bold;':'')+(style.italic?'font-style:italic;':'')+(style.underline?'text-decoration:underline;':'')+(/^#[0-9a-f]{6}$/i.test(style.color)?'background-color:'+style.color+';':'')+'" '+(m?'rowspan="'+m.rows.length+'" colspan="'+m.columns.length+'"':'')+'>'+cellHtml(row,col,readCell)+'</td>';
+        const value=val(row,col),style=readStyle(row,col.id);
+        return '<td role="gridcell" tabindex="'+(r===selection[2]&&i===selection[3]?0:-1)+'" data-r="'+r+'" data-c="'+i+'" aria-selected="'+(r>=a&&r<=c&&i>=b&&i<=k)+'" title="'+escaped(value?.comment||'')+'" style="'+fields.styleCss(style)+'" '+(m?'rowspan="'+m.rows.length+'" colspan="'+m.columns.length+'"':'')+'>'+cellHtml(row,col,readCell)+'</td>';
       }).join('')+'</tr>').join('')+'</tbody></table>';
       for(const row of pane.querySelectorAll('tbody tr')){
         const record=d.rows[Number(row.querySelector('[data-row]').dataset.row)];
@@ -580,13 +615,16 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         lines.forEach((line,j)=>line.forEach((v,i)=>setValue(d.rows[targets[j]],d.columns[c+i],v,true)));
       });
     }
-    function pruneMerges(d,rowIds,colIds){d.merges=(d.merges||[]).filter(m=>!m.rows.some(x=>rowIds.has(x))&&!m.columns.some(x=>colIds.has(x)));}
+    function pruneMerges(d,rowIds,colIds){
+      d.merges=(d.merges||[]).filter(m=>!m.rows.some(x=>rowIds.has(x))&&!m.columns.some(x=>colIds.has(x)));
+      if(d.conditionalFormats)d.conditionalFormats=d.conditionalFormats.map(rule=>({...rule,columns:rule.columns.filter(id=>!colIds.has(id)),...(rule.rows?{rows:rule.rows.filter(id=>!rowIds.has(id))}:{})})).filter(rule=>rule.columns.length&&(!rule.rows||rule.rows.length));
+    }
     function command(action){
       const [a,b,c,k]=bounds();
       if(restrictedRows() && ['remove-row','duplicate','merge','sort-up','sort-down'].includes(action))
         return status(tr('Wis eerst het zoekfilter.'));
-      if(picked.size&&!['bold','italic','underline','comment','color','clear','font','align'].includes(action))return;
-      if(['font','align','fill-right','fill-down','color','bold','italic','underline','comment'].includes(action)&&
+      if(picked.size&&!['bold','italic','underline','comment','color','clear','font','align','fontSize','verticalAlign'].includes(action))return;
+      if(['font','align','fontSize','verticalAlign','fill-right','fill-down','color','bold','italic','underline','comment'].includes(action)&&
           !picked.size&&(c-a+1)*(k-b+1)>60000)return status(tr('Deze selectie is te groot.'));
       if(action==='merge'&&(c-a+1)*(k-b+1)>10000)return status(tr('Deze selectie is te groot.'));
       if(action==='height'){
@@ -602,10 +640,12 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         if(options.length>100||options.some(v=>v.length>240))return status(tr('Deze selectie is te groot.'));
         return edit(()=>{if(options.length)col.options=options;else delete col.options;});
       }
-      if(action==='font'||action==='align'){
-        const options=action==='font'?['Arial','Calibri','Verdana','Georgia','monospace']:['left','center','right'];
-        const value=prompt(tr(action==='font'?'Lettertype':'Uitlijning')+' ('+options.join(', ')+')',options[0]);
-        if(!options.includes(value))return;
+      if(['font','align','fontSize','verticalAlign'].includes(action)){
+        const options=action==='font'?fields.fonts:action==='align'?['left','center','right']:['top','middle','bottom'];
+        const label={font:'Lettertype',align:'Uitlijning',fontSize:'Lettergrootte',verticalAlign:'Verticaal uitlijnen'}[action];
+        const raw=prompt(tr(label)+(action==='fontSize'?' (8–72 pt)':' ('+options.join(', ')+')'),action==='fontSize'?'12':options[0]);
+        const value=action==='fontSize'?Number(raw):raw;
+        if(raw===null||(action==='fontSize'?(!Number.isFinite(value)||value<8||value>72):!options.includes(value)))return;
         return edit(()=>rangeCells((row,col)=>{
           const previous=val(row,col),obj=previous&&typeof previous==='object'?clone(previous):{text:display(previous)};
           obj.style={...obj.style,[action]:value};row.cells[col.id]=obj;
@@ -723,13 +763,13 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       if(!second||!target)return;
       const snapshot=second.board?.boardId===board?.boardId?board:second.board;
       if(!snapshot){target.replaceChildren();return;}
-      const d=snapshot.document,read=snapshot===board?readCell:fields.reader(d);
+      const d=snapshot.document,read=snapshot===board?readCell:fields.reader(d),readStyle=fields.styleReader(d,read);
       const matching=d.rows.filter(row=>!row.hidden&&matches(row,d.columns,second.query,read));
       const limit=pageSize(d);
       second.start=Math.min(second.start||0,Math.floor(Math.max(0,matching.length-1)/limit)*limit);
       const slice=matching.slice(second.start,second.start+limit);
       target.innerHTML='<table><thead><tr>'+d.columns.map(col=>'<th>'+escaped(col.name)+'</th>').join('')+'</tr></thead><tbody>'+
-        slice.map(row=>'<tr>'+d.columns.map(col=>'<td>'+cellHtml(row,col,read)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+        slice.map(row=>'<tr>'+d.columns.map(col=>'<td style="'+fields.styleCss(readStyle(row,col.id))+'">'+cellHtml(row,col,read)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
       if(matching.length>limit){
         const nav=document.createElement('div');
         const step=(title,direction,disabled)=>{
@@ -811,15 +851,15 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       });
     }
     function closeMenu(){dialog.querySelector('.pb-grid-menu')?.remove();}
-    const choices=[['height','Rijhoogte'],['hide','Rij verbergen'],['font','Lettertype'],['align','Uitlijning'],['options','Keuzelijst'],['group','Groeperen op deze kolom'],['ungroup','Groepering wissen'],['above','Rij erboven'],['below','Rij eronder'],['duplicate','Rij dupliceren'],['remove-row','Rij verwijderen'],['left','Kolom links'],['right','Kolom rechts'],['rename','Kolomnaam'],['formula','Berekende kolom'],['hyperlink','Hyperlink'],['width','Kolombreedte'],['autofit','Breedte aanpassen aan inhoud'],['sort-up','Oplopend sorteren'],['sort-down','Aflopend sorteren'],['remove-column','Kolom verwijderen'],['copy','Kopiëren'],['cut','Knippen'],['paste','Plakken'],['fill-down','Omlaag vullen'],['fill-right','Naar rechts vullen'],['freeze-row','Rijen t/m hier vastzetten'],['freeze-column','Kolommen t/m hier vastzetten'],['unfreeze','Rijen en kolommen vrijgeven'],['clear','Wissen'],['merge','Samenvoegen'],['unmerge','Samenvoegen opheffen'],['bold','Vet'],['italic','Cursief'],['underline','Onderstrepen'],['comment','Opmerking'],['color','Kleur'],['link','Inzet koppelen']];
+    const choices=[['height','Rijhoogte'],['hide','Rij verbergen'],['font','Lettertype'],['fontSize','Lettergrootte'],['align','Uitlijning'],['verticalAlign','Verticaal uitlijnen'],['conditional','Voorwaardelijke opmaak'],['options','Keuzelijst'],['group','Groeperen op deze kolom'],['ungroup','Groepering wissen'],['above','Rij erboven'],['below','Rij eronder'],['duplicate','Rij dupliceren'],['remove-row','Rij verwijderen'],['left','Kolom links'],['right','Kolom rechts'],['rename','Kolomnaam'],['formula','Berekende kolom'],['hyperlink','Hyperlink'],['width','Kolombreedte'],['autofit','Breedte aanpassen aan inhoud'],['sort-up','Oplopend sorteren'],['sort-down','Aflopend sorteren'],['remove-column','Kolom verwijderen'],['copy','Kopiëren'],['cut','Knippen'],['paste','Plakken'],['fill-down','Omlaag vullen'],['fill-right','Naar rechts vullen'],['freeze-row','Rijen t/m hier vastzetten'],['freeze-column','Kolommen t/m hier vastzetten'],['unfreeze','Rijen en kolommen vrijgeven'],['clear','Wissen'],['merge','Samenvoegen'],['unmerge','Samenvoegen opheffen'],['bold','Vet'],['italic','Cursief'],['underline','Onderstrepen'],['comment','Opmerking'],['color','Kleur'],['link','Inzet koppelen']];
     function menu(x,y,axis='cell') {
       closeMenu();if(!write())return;
       const node=document.createElement('div');node.className='pb-grid-menu';node.setAttribute('role','menu');
       const menus={
-        row:['height','hide','font','align','above','below','duplicate','remove-row','freeze-row','unfreeze','copy','cut','paste','clear','color','link'],
-        column:['options','group','ungroup','left','right','rename','formula','width','autofit','sort-up','sort-down','freeze-column','unfreeze','copy','clear','remove-column']
+        row:['height','hide','font','fontSize','align','verticalAlign','conditional','above','below','duplicate','remove-row','freeze-row','unfreeze','copy','cut','paste','clear','color','link'],
+        column:['font','fontSize','align','verticalAlign','conditional','options','group','ungroup','left','right','rename','formula','width','autofit','sort-up','sort-down','freeze-column','unfreeze','copy','clear','remove-column']
       };
-      node.innerHTML=choices.filter(([id])=>picked.size?['bold','italic','underline','comment','color','clear','font','align','copy','cut'].includes(id):!menus[axis]||menus[axis].includes(id)).map(([id,label])=>actionButton(id,label)).join('');
+      node.innerHTML=choices.filter(([id])=>picked.size?['bold','italic','underline','comment','color','clear','font','fontSize','align','verticalAlign','copy','cut'].includes(id):!menus[axis]||menus[axis].includes(id)).map(([id,label])=>actionButton(id,label)).join('');
       dialog.append(node);
       const rect=dialog.getBoundingClientRect();
       node.style.left=Math.max(0,Math.min(x-rect.left,rect.width-node.offsetWidth-12))+'px';
@@ -842,6 +882,97 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         buttons[Math.max(0,Math.min(buttons.length-1,current+moves[event.key]))].focus();
       };
       node.querySelector('button').focus();
+    }
+    function formatRules(){
+      if(!write()||!doc().columns.length)return;
+      const opened=board,[a,b,c,k]=bounds(),selectedColumns=doc().columns.slice(b,k+1).map(col=>col.id),selectedRows=doc().rows.slice(a,c+1).filter(row=>visibleRow(doc().rows.indexOf(row))).map(row=>row.id);
+      const labels=['Gelijk aan','Niet gelijk aan','Bevat tekst','Groter dan','Kleiner dan','Ten minste','Ten hoogste','Is leeg','Is niet leeg','Datum vóór','Datum verstreken'];
+      const form=document.createElement('form');form.className='pb-new';form.dataset.formatRules='';
+      form.innerHTML='<strong>'+txt('Voorwaardelijke opmaak')+'</strong><p>'+txt('Eerste passende regel bepaalt de opmaak.')+'</p><div data-rules></div><label>'+txt('Nieuwe opmaakregel')+' <select name="operator">'+fields.conditionOperators.map((op,i)=>'<option value="'+op+'">'+txt(labels[i])+'</option>').join('')+'</select></label><label>'+txt('Waarde')+' <input name="value" maxlength="240"></label><label>'+txt('Kleur (#rrggbb)')+' <input name="color" type="color" value="#fff2cc"></label><label><input name="bold" type="checkbox"> '+txt('Vet')+'</label><label>'+txt('Toepassen')+' <select name="scope"><option value="columns">'+txt('Geselecteerde kolommen')+'</option><option value="rows" '+(!selectedRows.length?'disabled':'')+'>'+txt('Geselecteerde rijen')+'</option></select></label><button>'+txt('Toepassen')+'</button>'+actionButton('dismiss-new','Annuleren');
+      dialog.querySelector('.pb-new')?.remove();toolbar.after(form);
+      function list(){
+        const host=form.querySelector('[data-rules]');host.replaceChildren();
+        for(const [index,rule] of (doc().conditionalFormats||[]).entries()){
+          const item=document.createElement('div'),remove=document.createElement('button');remove.type='button';remove.textContent=tr('Regel verwijderen');
+          item.append((index+1)+'. '+rule.columns.map(id=>doc().columns.find(col=>col.id===id)?.name||fields.columnLetter(doc().columns.findIndex(col=>col.id===id))).join(', ')+' · '+tr(labels[fields.conditionOperators.indexOf(rule.operator)])+' '+rule.value+' ');
+          remove.onclick=()=>{if(!write()||board!==opened)return;edit(d=>{d.conditionalFormats=d.conditionalFormats.filter(r=>r.id!==rule.id);});list();};
+          item.append(remove);host.append(item);
+        }
+      }
+      form.elements.operator.onchange=()=>{
+        const op=form.elements.operator.value,input=form.elements.value;
+        input.disabled=['is-empty','not-empty','before-today'].includes(op);
+        input.type=op==='date-before'?'date':'text';input.required=!input.disabled;input.setCustomValidity('');
+      };
+      form.elements.value.oninput=()=>form.elements.value.setCustomValidity('');
+      form.onsubmit=e=>{
+        e.preventDefault();if(!write()||board!==opened)return;
+        if((doc().conditionalFormats||[]).length>=64)return status(tr('Maximaal 64 opmaakregels.'));
+        const operator=form.elements.operator.value,value=form.elements.value.disabled?'':form.elements.value.value.trim();
+        if(['greater-than','less-than','at-least','at-most'].includes(operator)&&fields.decimalValue(value)===null||operator==='date-before'&&!fields.calendarDay(value)){
+          form.elements.value.setCustomValidity(tr('Vul een geldig getal of een geldige datum in.'));form.elements.value.reportValidity();return;
+        }
+        const rule={id:uid(),columns:selectedColumns,operator,value,style:{color:form.elements.color.value,...(form.elements.bold.checked?{bold:true}:{})}};
+        if(form.elements.scope.value==='rows')rule.rows=selectedRows;
+        edit(d=>{d.conditionalFormats=[...(d.conditionalFormats||[]),rule];});list();
+      };
+      list();form.elements.operator.onchange();form.elements.operator.focus();
+    }
+    function excelError(error){
+      const code=error?.code||error?.message;
+      return tr(({XLSX_TOO_LARGE:'Het bestand overschrijdt de planbordgrenzen (8 MB, 5000 rijen, 256 kolommen).',XLSX_LIMIT:'Het bestand overschrijdt de planbordgrenzen (8 MB, 5000 rijen, 256 kolommen).',XLSX_UNSUPPORTED:'Kies een gewoon .xlsx-bestand zonder macro’s.',XLSX_EMPTY:'Dit werkblad bevat geen cellen.',XLSX_BROWSER:'Werk deze browser bij om gecomprimeerde Excel-bestanden te openen.'})[code]||'Dit bestand is ongeldig of beschadigd.');
+    }
+    const warningLabels={FORMULA_VALUES:'Formules als opgeslagen waarde',CONDITIONAL_RULES:'Niet-ondersteunde opmaakregels overgeslagen',UNSAFE_LINKS:'Onveilige of interne links overgeslagen',HIDDEN_COLUMNS:'Verborgen kolommen zichtbaar geïmporteerd',HEADER_MERGES:'Samengevoegde kolomkoppen als losse kolomnamen geïmporteerd',EXTRA_OBJECTS:'Grafieken, afbeeldingen en draaitabellen niet geïmporteerd'};
+    function importExcel(){
+      if(!write()||!window.CWSBoardExcel)return;
+      const opened=board,form=document.createElement('form');form.className='pb-new';form.dataset.excelImport='';
+      form.innerHTML='<label>'+txt('Excel-bestand')+' <input name="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label><label>'+txt('Werkblad')+' <select name="sheet" disabled></select></label><label><input name="headers" type="checkbox" checked> '+txt('Eerste rij bevat kolomnamen')+'</label><p>'+txt('Controleer het voorbeeld. Opslaan maakt de import definitief; Ongedaan herstelt het vorige bord.')+'</p><div role="status" data-import-status></div><div data-import-preview style="max-height:160px;overflow:auto"></div><button name="apply" disabled>'+txt('Bordinhoud vervangen')+'</button>'+actionButton('dismiss-new','Annuleren');
+      dialog.querySelector('.pb-new')?.remove();toolbar.after(form);
+      const output=form.querySelector('[data-import-status]'),preview=form.querySelector('[data-import-preview]');
+      let workbook=null,candidate=null,generation=0;
+      const valid=token=>token===generation&&form.isConnected&&board===opened&&contextValid();
+      async function show(){
+        const token=++generation;candidate=null;form.elements.apply.disabled=true;preview.replaceChildren();
+        if(!workbook)return;
+        try{
+          const parsed=await workbook.sheet(Number(form.elements.sheet.value),{headers:form.elements.headers.checked});
+          if(!valid(token))return;
+          if(!sizeOK(parsed.document))throw Object.assign(Error('XLSX_LIMIT'),{code:'XLSX_LIMIT'});
+          candidate=parsed;
+          output.textContent=tr('Rijen')+': '+parsed.document.rows.length+' · '+tr('Kolommen')+': '+parsed.document.columns.length+(parsed.warnings.length?' · '+parsed.warnings.map(w=>tr(warningLabels[w.code]||w.code)+': '+w.count).join(' · '):'');
+          const read=fields.reader(parsed.document),table=document.createElement('table'),head=document.createElement('tr');
+          for(const col of parsed.document.columns.slice(0,8)){const cell=document.createElement('th');cell.textContent=col.name;head.append(cell);}table.append(head);
+          for(const row of parsed.document.rows.slice(0,5)){const line=document.createElement('tr');for(const col of parsed.document.columns.slice(0,8)){const cell=document.createElement('td');cell.textContent=read(row,col.id);line.append(cell);}table.append(line);}preview.append(table);
+          form.elements.apply.disabled=false;
+        }catch(error){if(valid(token))output.textContent=excelError(error);}
+      }
+      form.elements.file.onchange=async()=>{
+        const token=++generation,file=form.elements.file.files[0];candidate=null;workbook=null;form.elements.apply.disabled=true;form.elements.sheet.disabled=true;output.textContent='';preview.replaceChildren();
+        if(!file)return;
+        try{
+          if(!/\.xlsx$/i.test(file.name))throw Object.assign(Error('XLSX_UNSUPPORTED'),{code:'XLSX_UNSUPPORTED'});
+          if(file.size>window.CWSBoardExcel.limits.file)throw Object.assign(Error('XLSX_TOO_LARGE'),{code:'XLSX_TOO_LARGE'});
+          const next=await window.CWSBoardExcel.open(await file.arrayBuffer());if(!valid(token))return;workbook=next;
+          form.elements.sheet.replaceChildren(...next.sheets.map(sheet=>new Option(sheet.name,sheet.index)));form.elements.sheet.disabled=false;await show();
+        }catch(error){if(valid(token))output.textContent=excelError(error);}
+      };
+      form.elements.sheet.onchange=show;form.elements.headers.onchange=show;
+      form.onsubmit=e=>{
+        e.preventDefault();if(!candidate||!write()||board!==opened)return;
+        const snapshot=candidate.document;if(!sizeOK(snapshot))return;
+        edit(()=>{board.document=clone(snapshot);selection=[0,0,0,0];filter='';search.value='';folded.clear();});
+        form.remove();status(tr('Import gereed. Controleer het bord en kies Opslaan.'));
+      };
+      form.elements.file.focus();
+    }
+    async function exportExcel(){
+      if(!board||!contextValid()||!window.CWSBoardExcel)return;
+      const opened=board;
+      if(guest){const reply=await request('?id='+encodeURIComponent(opened.boardId));if(board!==opened)return;if(reply.board.version!==opened.version){adopt(reply.board);return;}}
+      const bytes=window.CWSBoardExcel.write(board);
+      if(!contextValid()||board!==opened)return;
+      const url=URL.createObjectURL(new Blob([bytes],{type:window.CWSBoardExcel.mime})),link=document.createElement('a');
+      link.href=url;link.download=(board.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g,' ').slice(0,160)||'Planbord')+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
     function formNew(){
       const form=document.createElement('form');form.className='pb-new';
@@ -881,6 +1012,9 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       }
       if(id==='dismiss-new'){dialog.querySelector('.pb-new')?.remove();currentBooking();return;}
       if(!board)return;
+      if(id==='conditional')return formatRules();
+      if(id==='excel-import')return importExcel();
+      if(id==='excel-export')return exportExcel();
       if(id==='combine-changes'){
         if(!combination||!dirty||!conflicted||!editable||!contextValid()||board.locked||
            board.boardId!==combination.latest.boardId)return;

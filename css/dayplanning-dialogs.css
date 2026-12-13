@@ -14,6 +14,7 @@
 
 /* CWS R03 */
 .dp-dialog .dp-dialog-head{background:#fff;color:#142b44;border-bottom:1px solid #d6e4ef}
+.dp-dialog .dp-dialog-head h2{color:inherit}
 .dp-dialog .dp-dialog-head button{color:#142b44;border:1px solid #d6e4ef;background:#fff}
 .dp-dialog .dp-dialog-errors{color:#142b44;background:#fff;border:1px solid #c5d5e4;border-left:4px solid #176be8}
 .dp-dialog :is(.dp-error-text,.dp-warning-text){color:#174e83;font-weight:700}

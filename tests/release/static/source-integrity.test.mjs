@@ -126,6 +126,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "deploy-mail-relay.mjs",
     "deploy-release.mjs",
     "export_to_xlsx.mjs",
+    "growth",
     "local-pages-server.mjs",
     "media",
     "restore-d1-backup.mjs",

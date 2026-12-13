@@ -104,3 +104,8 @@ body[data-cp-module=mijnwerk] .cp-btn[data-work-ticket]{
 .personal-work summary::-webkit-details-marker{display:none}
 .personal-work summary::before{content:"";display:inline-block;width:7px;height:7px;margin:0 10px 2px 2px;border-right:2px solid #176be8;border-bottom:2px solid #176be8;transform:rotate(-45deg)}
 .personal-work details[open] summary::before{transform:rotate(45deg)}
+.personal-work section.pw-timer{padding:14px;border:1px solid #c1d9e8;border-radius:8px;background:#eff6fb;gap:8px}
+.pw-timer output{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;color:#145785}
+.pw-timer small{line-height:1.45;color:#49677b}.pw-timer-actions{display:flex;flex-wrap:wrap;gap:8px}.pw-timer-actions button{flex:1 1 120px}.pw-timer-actions [data-pw-timer=stop]{background:#176be8;color:#fff}
+.personal-work section.pw-material{padding:12px;border:1px solid #cbdce8;border-radius:7px}.pw-material a{display:block;color:#175d91;font-weight:600;min-height:44px;padding:10px 0}
+.personal-work [data-pw-photo]{display:block;margin-top:8px}.pw-fault-photo{display:block;width:100%;max-height:360px;object-fit:contain;margin:10px 0;border:1px solid #cbdce8;border-radius:6px}

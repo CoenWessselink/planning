@@ -7,7 +7,8 @@
   const escape=value=>String(value??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]));
   window.CWSFreeBoardPrint=function({board,filtered,selection,display,company,checkAccess}){
     const lang=window.CWSLocale?.get?.()||'nl', l=languages[lang]||languages.nl;
-    const {columns,rows,merges=[],groupColumns=[]}=structuredClone(board.document),dialog=document.createElement('dialog');
+    const snapshot=structuredClone(board.document),{columns,rows,merges=[],groupColumns=[]}=snapshot,dialog=document.createElement('dialog');
+    const fields=window.CWSBoardFields,readStyle=fields.styleReader(snapshot,display);
     const brand=window.UI?.companyPrintInfo?.()||{};
     const logoTag=value=>'<img alt="" src="'+escape(value||'/assets/website/cws-logo.svg')+'">';
     let logo=logoTag(brand.logo),ready=!brand.resolveLogo,version=0;
@@ -48,11 +49,8 @@
       function cell(row,col){
         const id=key(row.id,col.id);if(skip.has(id))return '';
         const merged=mergeMap.get(id),sourceRow=merged?.row||row,columnId=merged?.columnId||col.id;
-        const v=sourceRow.cells?.[columnId],style=v?.style||{};
-        const color=form.elements.colours.checked&&/^#[0-9a-f]{6}$/i.test(style.color)?style.color:'transparent';
-        const font=['Arial','Calibri','Verdana','Georgia','monospace'].includes(style.font)?'font-family:'+style.font+',Open Sans,sans-serif;':'';
-        const align=['left','center','right'].includes(style.align)?'text-align:'+style.align+';':'';
-        const visual=font+align+'background:' +color+';font-weight:'+(style.bold?'bold':'normal')+';font-style:'+(style.italic?'italic':'normal')+';text-decoration:'+(style.underline?'underline':'none');
+        const v=sourceRow.cells?.[columnId],style=readStyle(sourceRow,columnId);
+        const visual=fields.styleCss(style,{colours:form.elements.colours.checked});
         return '<td style="'+visual+'" rowspan="'+(merged?.height||1)+'" colspan="'+(merged?.width||1)+'">'+escape(display(sourceRow,columnId))+(form.elements.notes.checked&&v?.comment?'<small>'+escape(v.comment)+'</small>':'')+'</td>';
       }
       const widths=cs.map(col=>Math.min(800,Math.max(50,Number(col.width)||140)));

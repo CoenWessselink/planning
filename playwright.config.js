@@ -6,6 +6,7 @@ if (!Number.isInteger(testPort) || testPort < 1024 || testPort > 65535) {
   throw new Error("PLAYWRIGHT_LOCAL_PORT must be a non-privileged TCP port");
 }
 const baseURL = `http://127.0.0.1:${testPort}`;
+const testProfile = testPort === 8788 ? 'e2e' : `e2e-${testPort}`;
 // Keep older request fixtures and the browser on the same isolated local server.
 process.env.CWS_TEST_BASE_URL = baseURL;
 
@@ -16,10 +17,10 @@ export default defineConfig({
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
   workers: 1,
-  reporter: [["list"], ["html", { outputFolder: "playwright-report", open: "never" }]],
-  outputDir: "playwright-artifacts",
+  reporter: [["list"], ["html", { outputFolder: `playwright-report/${testProfile}`, open: "never" }]],
+  outputDir: `playwright-artifacts/${testProfile}`,
   webServer: {
-    command: `node scripts/local-pages-server.mjs --profile=e2e --port=${testPort} --reset --build`,
+    command: `node scripts/local-pages-server.mjs --profile=${testProfile} --port=${testPort} --reset --build`,
     url: baseURL + "/api/health",
     reuseExistingServer: false,
     timeout: 90_000,

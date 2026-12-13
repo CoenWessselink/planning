@@ -21,6 +21,8 @@ function origin(env){
   if(url.username||url.password||url.search||url.hash||url.pathname!=='/'||(!local&&(url.protocol!=='https:'||!['www.cws-material.nl','cws-material.nl','cws-materiaal.pages.dev'].includes(url.hostname)||url.port)))throw httpError('De Materiaal-verbinding is onjuist ingesteld.',503,'MATERIAL_LINK_ORIGIN_INVALID');
   return url.origin;
 }
+// Reuse the same allowlisted destination for authenticated work-order links.
+export {origin as materialOrigin};
 function permit(ctx,{admin=false,write=false}={}){
   if(ctx.user.supportReadOnly||ctx.user.accessScope!=='company'||(admin&&ctx.user.role!=='admin')||(write&&!['admin','planner'].includes(ctx.user.role))||!['admin','planner','viewer'].includes(ctx.user.role))throw httpError('Uw rol geeft geen toegang tot deze materiaalhandeling.',403,'MATERIAL_LINK_ROLE_REQUIRED');
 }

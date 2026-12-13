@@ -35,6 +35,7 @@ export const PRIVATE_SHARED_MODULES = Object.freeze([
   'js/core/project_lifecycle_model.js',
   'js/core/capacity-r02-model.js',
   'js/core/gantt-hierarchy.js',
+  'js/core/activity-details-model.js',
   'js/core/dayplanning_model.js',
   'js/core/planboard-fields.js',
 ]);

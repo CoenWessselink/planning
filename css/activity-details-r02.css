@@ -1,0 +1,27 @@
+.dp-dialog.dp-activity-drawer{margin:0 0 0 auto;inset:0 0 0 auto;width:min(1040px,94vw);max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;resize:none}
+.dp-activity-drawer .dp-dialog-head{cursor:default}
+.dp-activity-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:10px 16px;border-bottom:1px solid #d6e4ef;background:#f4f7fb;flex:none}
+.dp-activity-tabs .dp-button{font-size:12px;padding:7px 10px;min-height:36px}
+.dp-activity-tabs [aria-selected=true],.dp-activity-tabs [aria-pressed=true]{color:#fff;background:#176be8;border-color:#176be8}
+.dp-activity-panel{padding:8px 0 18px;border-bottom:1px solid #d6e4ef}
+.dp-activity-panel>h3{margin:8px 0 16px;color:#142b44}
+.dp-activity-panel>.dp-field{margin:12px 0}
+.dp-activity-panel .dp-form-section:first-child{border:0}
+.dp-activity-panel .dp-form-grid{margin:12px 0}
+.dp-activity-detail-row{display:flex;align-items:end;gap:10px;margin-bottom:12px;padding:12px;background:#f5f8fc;border:1px solid #d6e4ef;border-radius:4px}
+.dp-activity-detail-row .dp-field:first-child{flex:1;min-width:120px}
+.dp-activity-detail-row .dp-field:nth-child(2){flex:1;min-width:100px}
+.dp-activity-detail-row[data-detail-row=checklist] .dp-field:nth-child(2){flex:0;min-width:75px}
+.dp-activity-detail-row input[type=checkbox],.dp-activity-workflow input[type=checkbox]{width:18px;height:18px}
+.dp-activity-dependencies{display:grid;gap:6px;max-height:320px;overflow:auto}
+.dp-activity-dependencies label{display:flex;gap:10px;align-items:center;padding:8px;background:#f4f7fb;font-size:13px}
+.dp-activity-costs{display:grid;grid-template-columns:1fr auto;gap:12px;border:1px solid #d6e4ef;background:#f5f8fc;padding:16px;font-size:13px}
+.dp-activity-costs dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.dp-activity-workflow{border:1px solid #d6e4ef;padding:14px;margin:18px 0;display:grid;gap:12px}
+.dp-activity-workflow .dp-field:has(input[type=checkbox]){flex-direction:row;justify-content:flex-start;align-items:center;gap:10px}
+.dp-activity-workflow .dp-field input[type=checkbox]{order:-1}
+.dp-activity-workflow legend{font-weight:600;font-size:13px}
+.dp-activity-event{border-left:3px solid #b2ccef;background:#f4f7fb;padding:12px;margin:12px 0;font-size:12px;overflow-wrap:anywhere}
+.dp-activity-event p{white-space:pre-wrap}
+.dp-activity-panel textarea[data-activity-comment-input]{display:block;width:100%;margin:12px 0}
+@media(max-width:600px){.dp-dialog.dp-activity-drawer{width:100vw}.dp-activity-tabs{max-height:145px;overflow:auto;padding:8px}.dp-activity-tabs .dp-button{flex:1 0 85px;min-height:40px}.dp-activity-detail-row{flex-wrap:wrap}.dp-activity-detail-row .dp-field{flex-basis:100%}.dp-activity-drawer .dp-dialog-content{padding:12px}.dp-activity-costs{grid-template-columns:1fr}.dp-activity-costs dd{margin-bottom:8px}}
