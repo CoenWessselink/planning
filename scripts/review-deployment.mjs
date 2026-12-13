@@ -16,6 +16,26 @@ const TRUSTED_HOSTS = Object.freeze({
 });
 const SITE_JS_URL = '/assets/website/site.js?v=20261212-cws-r03';
 const SITE_CSS_URL = '/assets/website/site.css?v=20261212-cws-r03';
+// These localized tools and guides are built after website/pages.json. Keep the
+// expected public paths independent of whichever sitemap the live site returns.
+export function expectedSitemap(renderedPages, publicOrigin, production) {
+  if (!production) return [];
+  const expected = renderedPages.filter(page => !page.private).map(page => publicOrigin + page.path);
+  const guides = [
+    ['nl','balkenplanning-capaciteit','vergelijken','praktijkgids','dag-en-weekcapaciteit','terugplannen-montagedatum','excel-naar-gedeelde-planning'],
+    ['en','gantt-capacity','compare','field-guide','daily-weekly-capacity','backward-scheduling-installation','excel-to-shared-schedule'],
+    ['de','balkenplan-kapazitaet','vergleich','praxiswissen','tages-und-wochenkapazitaet','rueckwaertsplanung-montage','von-excel-zum-teamplan'],
+  ];
+  for (const [language, tool, compare, hub, ...articles] of guides) {
+    const root = publicOrigin + localizedPath('/functies/', language);
+    expected.push(root + tool + '/', root + tool + '-' + compare + '/', root + hub + '/');
+    for (const slug of ['vplan','microsoft-project-planner','monday-com','teamleader-focus','excel',...articles]) {
+      expected.push(root + hub + '/' + slug + '/');
+    }
+  }
+  assert.equal(new Set(expected).size, expected.length, 'Dubbele publieke sitemaproute.');
+  return expected;
+}
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
   'workflow_3d-640.webp', 'workflow_3d-960.webp',
@@ -224,13 +244,14 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     ...page, basePath:page.path, path:localizedPath(page.path,language), language, title:translate(page.title,language),
   })));
   const production = args.environment === 'production';
+  const sitemap = expectedSitemap(renderedPages, publicOrigin, production);
   const report = {
     schemaVersion: 1, environment: args.environment, startedAt: new Date().toISOString(),
     website, publicOrigin, appOrigin, trustedAccessOrigin: ACCESS_ORIGIN,
     expectedBilling,
     readOnly: true, followsRedirects: false, usesCredentials: false,
     manifestPages: pages.length, renderedPages: renderedPages.length,
-    sitemapExpected: production ? renderedPages.filter(page => !page.private).length : 0,
+    sitemapExpected: sitemap.length,
     checks: [],
     limitations: [
       'HTTP-controle zonder login; geen bewijs van een voltooide OTP-login, passkeyregistratie, betaling of ingelogde applicatiewerking.',
@@ -293,8 +314,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     requireType(response, /^(?:application|text)\/xml(?:;|$)/i);
     assert.match(response.text, /<urlset\b[^>]*xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
     const locations = [...response.text.matchAll(/<loc>(.*?)<\/loc>/gs)].map(match => decodeEntities(match[1]));
-    const expected = production ? renderedPages.filter(page => !page.private).map(page => publicOrigin + page.path) : [];
-    assert.deepEqual(locations.slice().sort(), expected.slice().sort(), 'Sitemap bevat ontbrekende, dubbele of private pagina’s.');
+    assert.deepEqual(locations.slice().sort(), sitemap.slice().sort(), 'Sitemap bevat ontbrekende, dubbele of private pagina’s.');
     return { status: response.status, entries: locations.length };
   });
   if (production && publicOrigin === 'https://www.cws-planning.com') {

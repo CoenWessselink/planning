@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
-<script src="/js/core/locale-catalog.js?v=20261204-employees-logo"></script>
+<script src="/js/core/locale-catalog.js?v=20261213-toolbar"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title data-cws-i18n-node="{&quot;0&quot;:&quot;Laag 4 - Gantt Planning&quot;}">Laag 4 - Gantt Planning</title>
@@ -1469,7 +1469,7 @@
     }
   </style>
   <link rel="stylesheet" href="../css/r02.css?v=20261203-language-complete2">
-<link rel="stylesheet" href="../css/gantt-r02.css?v=20261204-gantt-overview">
+<link rel="stylesheet" href="../css/gantt-r02.css?v=20261213-toolbar2">
   <script src="../js/core/gantt-r02-engine.js?v=20261203-language-complete2"></script>
   <script src="../js/core/gantt-hierarchy.js?v=20261203-language-complete2"></script>
 <script src="../js/core/screen-preferences.js?v=20261213-open54"></script>
@@ -1514,7 +1514,7 @@
       <div class="mobile-gantt-segments mobile-gantt-view" role="group" aria-label="Mobiele weergave" data-cws-i18n-aria-label="Mobiele weergave"><button data-mobile-view="list" data-cws-i18n-node="{&quot;0&quot;:&quot;Lijst&quot;}">Lijst</button><button data-mobile-view="timeline" data-cws-i18n-node="{&quot;0&quot;:&quot;Tijdlijn&quot;}">Tijdlijn</button></div>
       <div id="mobileGanttRevision" class="mobile-gantt-revision" hidden><span></span><button data-trigger="liveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Terug naar live&quot;}">Terug naar live</button></div>
     </div>
-    <div class="toolbar" id="ganttToolbar" data-testid="gantt-toolbar">
+    <div class="toolbar" id="ganttToolbar" data-mode="standard" data-testid="gantt-toolbar">
       <div class="r02-toolbar-row r13-context-row" role="group" aria-label="Project en periode" data-cws-i18n-aria-label="Project en periode">
         <div class="r13-context-filters">
           <div class="project-picker" id="projectPicker"><input class="select project project-search" id="projectSearch" type="search" autocomplete="off" placeholder="Kies project…" aria-label="Project zoeken" aria-controls="projectResults" aria-expanded="false" data-cws-i18n-aria-label="Project zoeken" data-cws-i18n-placeholder="Kies project…"><select class="select project project-native-select" id="projectSel" aria-label="Project fallback" data-cws-i18n-aria-label="Project fallback"></select><div class="project-results" id="projectResults" role="listbox" hidden></div></div>
@@ -1524,30 +1524,48 @@
           <div class="toolbar-group"><button class="btn" id="r02Prev" aria-label="Vorige periode" data-cws-i18n-aria-label="Vorige periode">‹</button><button class="btn" id="todayBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Vandaag&quot;}">Vandaag</button><button class="btn" id="r02Next" aria-label="Volgende periode" data-cws-i18n-aria-label="Volgende periode">›</button></div>
           <div class="r02-segments" role="group" aria-label="Tijdschaal" data-cws-i18n-aria-label="Tijdschaal"><button class="btn" data-zoom="day" data-cws-i18n-node="{&quot;0&quot;:&quot;Dag&quot;}">Dag</button><button class="btn active" data-zoom="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Week&quot;}">Week</button><button class="btn" data-zoom="month" data-cws-i18n-node="{&quot;0&quot;:&quot;Maand&quot;}">Maand</button></div>
         </div>
+        <div class="gantt-toolbar-choice">
+          <label for="ganttToolbarMode" data-cws-i18n="Werkbalk">Werkbalk</label>
+          <select class="select" id="ganttToolbarMode">
+            <option value="focus" data-cws-i18n="Focus">Focus</option>
+            <option value="standard" data-cws-i18n="Standaard" selected>Standaard</option>
+            <option value="expert" data-cws-i18n="Uitgebreid">Uitgebreid</option>
+          </select>
+        </div>
       </div>
-      <div class="r02-toolbar-row r13-actions-row">
+      <div class="r02-toolbar-row r13-actions-row" id="ganttActions">
+        <button type="button" class="btn" id="ganttMoreActions" aria-controls="ganttActions ganttManagement ganttDisplay" aria-expanded="false" hidden>
+          <span data-cws-i18n="Meer acties">Meer acties</span><span data-cws-i18n="Minder acties">Minder acties</span>
+        </button>
         <div class="r13-toolbar-group" role="group" aria-label="Taken en fasen" data-cws-i18n-aria-label="Taken en fasen">
         <button class="btn primary" id="addPhaseBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;+ Fase&quot;}">+ Fase</button><button class="btn primary" id="addTaskBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;+ Taak&quot;}">+ Taak</button>
         <details class="r02-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Taken &amp; fasen&quot;}">Taken &amp; fasen</summary><div class="r02-menu-panel"><label data-cws-i18n-node="{&quot;0&quot;:&quot;Template&quot;}">Template<select class="select" id="templateSel"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Standaard&quot;}">Standaard</option></select></label><button class="btn" data-trigger="generateBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Genereer fasen / taken&quot;}">Genereer fasen / taken</button><button class="btn" data-trigger="addPhaseBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuwe fase&quot;}">Nieuwe fase</button><button class="btn" data-trigger="addTaskBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuwe taak&quot;}">Nieuwe taak</button><button class="btn" id="r02Milestone" data-cws-i18n-node="{&quot;0&quot;:&quot;Nieuwe mijlpaal&quot;}">Nieuwe mijlpaal</button><button class="btn" id="outdentBtn" data-hierarchy-selection="outdent" data-cws-i18n-node="{&quot;0&quot;:&quot;← Uitspringen&quot;}">← Uitspringen</button><button class="btn" id="indentBtn" data-hierarchy-selection="indent" data-cws-i18n-node="{&quot;0&quot;:&quot;→ Inspringen&quot;}">→ Inspringen</button><button class="btn" id="moveUpBtn" data-hierarchy-selection="up" data-cws-i18n-node="{&quot;0&quot;:&quot;↑ Omhoog&quot;}">↑ Omhoog</button><button class="btn" id="moveDownBtn" data-hierarchy-selection="down" data-cws-i18n-node="{&quot;0&quot;:&quot;↓ Omlaag&quot;}">↓ Omlaag</button><button class="btn" id="copySelectionBtn" data-hierarchy-selection="duplicate" data-cws-i18n-node="{&quot;0&quot;:&quot;Selectie kopiëren&quot;}">Selectie kopiëren</button></div></details>
         <details class="r02-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Planning&quot;}">Planning</summary><div class="r02-menu-panel"><button class="btn" id="recalcBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Herbereken planning&quot;}">Herbereken planning</button><button class="btn" data-trigger="depsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Afhankelijkheden aan / uit&quot;}">Afhankelijkheden aan / uit</button><button class="btn" data-trigger="criticalBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Kritiek pad aan / uit&quot;}">Kritiek pad aan / uit</button><button class="btn" data-trigger="baselineBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Baseline aan / uit&quot;}">Baseline aan / uit</button><button class="btn" id="setBaselineBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Baseline = actueel&quot;}">Baseline = actueel</button><button class="btn" data-trigger="undoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Ongedaan maken&quot;}">Ongedaan maken</button><button class="btn" data-trigger="redoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw&quot;}">Opnieuw</button></div></details>
         </div>
         <div class="r13-toolbar-group r13-history-controls" role="group" aria-label="Ongedaan maken en opnieuw" data-cws-i18n-aria-label="Ongedaan maken en opnieuw"><button class="btn" id="undoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;↶ Ongedaan&quot;}">↶ Ongedaan</button><button class="btn" id="redoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw ↷&quot;}">Opnieuw ↷</button></div>
+        <span id="r02RevisionState" data-cws-i18n-node="{&quot;0&quot;:&quot;Live planning&quot;}">Live planning</span><button class="btn hidden" id="liveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Terug naar live&quot;}">Terug naar live</button>
         <div class="r13-toolbar-group r13-output-controls" role="group" aria-label="Revisies en uitvoer" data-cws-i18n-aria-label="Revisies en uitvoer">
         <button class="btn primary" id="generateBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Genereer fasen&quot;}">Genereer fasen</button><button class="btn primary" id="saveRevisionBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Revisie opslaan&quot;}">Revisie opslaan</button><button class="btn primary" id="printBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Print&quot;}">Print</button>
         <details class="r02-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Revisies&quot;}">Revisies</summary><div class="r02-menu-panel"><button class="btn" data-trigger="saveRevisionBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslaan als revisie&quot;}">Opslaan als revisie</button><button class="btn" data-trigger="revisionsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Revisies openen / bekijken&quot;}">Revisies openen / bekijken</button><button class="btn" data-trigger="printBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Geselecteerde versie printen&quot;}">Geselecteerde versie printen</button><button class="btn" data-trigger="liveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Terug naar live planning&quot;}">Terug naar live planning</button></div></details>
         <details class="r02-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Uitvoer&quot;}">Uitvoer</summary><div class="r02-menu-panel"><button class="btn" id="exportBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;CSV: alle live modelrijen&quot;}">CSV: alle live modelrijen</button><button class="btn" id="r02ExportVisible" data-cws-i18n-node="{&quot;0&quot;:&quot;CSV: zichtbare filterset&quot;}">CSV: zichtbare filterset</button><button class="btn" id="r02ExportSelection" data-cws-i18n-node="{&quot;0&quot;:&quot;CSV: geselecteerde regels&quot;}">CSV: geselecteerde regels</button><button class="btn" id="r02ExportRevision" data-cws-i18n-node="{&quot;0&quot;:&quot;CSV: geselecteerde revisie&quot;}">CSV: geselecteerde revisie</button><button class="btn" data-trigger="printBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Gantt print / PDF&quot;}">Gantt print / PDF</button></div></details>
         </div>
       </div>
-      <div class="r02-toolbar-row r12-shortcut-row" role="group" aria-label="Planning beheren" data-cws-i18n-aria-label="Planning beheren">
+      <div class="r02-toolbar-row r12-shortcut-row" id="ganttManagement" role="group" aria-label="Planning beheren" data-cws-i18n-aria-label="Planning beheren">
         <div class="r13-toolbar-group">
           <button class="btn" id="departmentsBtn" data-settings-popup="afdelingen" aria-haspopup="dialog" data-cws-i18n-node="{&quot;0&quot;:&quot;Afdelingen&quot;}">Afdelingen</button>
           <button class="btn" id="standardTasksBtn" data-settings-popup="taken" aria-haspopup="dialog" data-cws-i18n-node="{&quot;0&quot;:&quot;Standaard taken&quot;}">Standaard taken</button>
           <button class="btn" id="revisionsBtn" aria-haspopup="dialog" data-cws-i18n-node="{&quot;0&quot;:&quot;Revisies&quot;}">Revisies</button>
           <button class="btn" id="nonWorkingDaysBtn" data-settings-popup="kalender" aria-haspopup="dialog" data-cws-i18n-node="{&quot;0&quot;:&quot;Niet werkbare dagen&quot;}">Niet werkbare dagen</button>
         </div>
-        <span class="r12-shortcut-hint" data-cws-i18n-node="{&quot;0&quot;:&quot;Beheer direct vanuit de planning&quot;}">Beheer direct vanuit de planning</span><span id="r02RevisionState" data-cws-i18n-node="{&quot;0&quot;:&quot;Live planning&quot;}">Live planning</span><button class="btn hidden" id="liveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Terug naar live&quot;}">Terug naar live</button>
+        <div class="r13-toolbar-group gantt-expert-actions">
+          <button type="button" class="btn" data-trigger="r02Milestone" data-cws-i18n="Nieuwe mijlpaal">Nieuwe mijlpaal</button>
+          <button type="button" class="btn" data-trigger="recalcBtn" data-cws-i18n="Herbereken planning">Herbereken planning</button>
+          <button type="button" class="btn" data-trigger="setBaselineBtn" data-cws-i18n="Baseline = actueel">Baseline = actueel</button>
+          <button type="button" class="btn" data-trigger="r02ExpandAll" data-cws-i18n="Alle fasen uitklappen">Alle fasen uitklappen</button>
+          <button type="button" class="btn" data-trigger="r02CollapseAll" data-cws-i18n="Alle fasen inklappen">Alle fasen inklappen</button>
+        </div>
       </div>
-      <div class="r02-toolbar-row r02-display-row" role="group" aria-label="Weergave" data-cws-i18n-aria-label="Weergave">
+      <div class="r02-toolbar-row r02-display-row" id="ganttDisplay" role="group" aria-label="Weergave" data-cws-i18n-aria-label="Weergave">
         <div class="r13-toolbar-group"><div class="r02-segments"><button class="btn" data-view="table" data-cws-i18n-node="{&quot;0&quot;:&quot;Tabel&quot;}">Tabel</button><button class="btn active" data-view="both" data-cws-i18n-node="{&quot;0&quot;:&quot;Beide&quot;}">Beide</button><button class="btn" data-view="diagram" data-cws-i18n-node="{&quot;0&quot;:&quot;Diagram&quot;}">Diagram</button></div>
         <button class="btn" id="columnsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Kolommen&quot;}">Kolommen</button><button class="btn" id="labelsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Tekst balken&quot;}">Tekst balken</button>
         <details class="r02-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Weergave&quot;}">Weergave</summary><div class="r02-menu-panel"><button class="btn" data-trigger="columnsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Tabelkolommen (16 velden)&quot;}">Tabelkolommen (16 velden)</button><button class="btn" data-trigger="labelsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Tekst vóór / in / achter balk&quot;}">Tekst vóór / in / achter balk</button><button class="btn" data-trigger="todayBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Vandaag tonen&quot;}">Vandaag tonen</button><button class="btn" id="r02ExpandAll" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle fasen uitklappen&quot;}">Alle fasen uitklappen</button><button class="btn" id="r02CollapseAll" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle fasen inklappen&quot;}">Alle fasen inklappen</button></div></details></div>
@@ -1665,7 +1683,7 @@ var CWS = window.CWS;</script>
       header.innerHTML=CWSL.html`<div><div class="print-title">${esc(printProjectHeaderText(p))}</div><div class="print-sub"><b>${esc(companyName(st)||CWSL.t("Bedrijf"))}</b> · ${esc(status)} · Afdruk: ${new Date().toLocaleString(CWSL.locale())} · Bereik: ${esc(start)} t/m ${esc(end)}</div></div><div>${logoHtml(st)}</div>`;
     }
 
-    const UI = { zoom:"week", view:"both", mobileView:"list", showDeps:false, showCritical:false, showBaseline:false, projectId:null, dept:"", resource:"", selected:null, selectedRows:new Set(), lastSelectedRow:null, originStart:null, drag:null, printMode:false, revisionId:null, collapsed:new Set(), anchorDate:null, printDayW:null, dragFrame:null, dragPending:null, _suppressSubscriberRender:false, _pendingSubscriberRender:false, _finishingPointerMutation:false, _lastPointerLifecycleFix:"v75", _renderScheduled:false, _lastBootRenderLoopFix:"v76", _lastPrintSettingsRestore:"v80", _lastDragClickSuppressUntil:0, _v86BulkSelection:true };
+    const UI = { zoom:"week", view:"both", toolbarMode:"standard", mobileView:"list", showDeps:false, showCritical:false, showBaseline:false, projectId:null, dept:"", resource:"", selected:null, selectedRows:new Set(), lastSelectedRow:null, originStart:null, drag:null, printMode:false, revisionId:null, collapsed:new Set(), anchorDate:null, printDayW:null, dragFrame:null, dragPending:null, _suppressSubscriberRender:false, _pendingSubscriberRender:false, _finishingPointerMutation:false, _lastPointerLifecycleFix:"v75", _renderScheduled:false, _lastBootRenderLoopFix:"v76", _lastPrintSettingsRestore:"v80", _lastDragClickSuppressUntil:0, _v86BulkSelection:true };
     const GANTT_POINTER_MOVE_THRESHOLD_PX = 4;
     function ganttDebug(...args){
       const qs = new URLSearchParams(location.search || "");
@@ -3150,6 +3168,7 @@ var CWS = window.CWS;</script>
       UI.projectId=pid;
       if(!pid){ $("#mobileGanttList").innerHTML=CWSL.html('<p class="mobile-gantt-empty">Geen projecten beschikbaar.</p>');$("#mobileGanttRevision").hidden=true;updateButtons(); UI._syncRowLayout=null; $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML="";$("#timelineBottom").innerHTML="";$("#ganttCalendarFoot").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML=CWSL.html('<div class="empty">Geen projecten beschikbaar.</div>'); return; }
       const liveModel=modelForRender(pid, st);
+      $("#generateBtn").classList.toggle("gantt-preview-action",!!liveModel._previewOnly);
       const searchTaskId=consumeGlobalTaskTarget(st,pid,liveModel);
       const model=activeModelForRender(liveModel);
       UI._hoursModel=model; UI._hoursCache=null; UI._revisionCalendar=model._revision?.snapshot?.calendar||null;
@@ -4658,10 +4677,22 @@ var CWS = window.CWS;</script>
     }
     const ganttLayoutKey=window.CWSLayoutKey?.("cws.gantt.r02.preferences",localStorage)||"cws.gantt.r02.preferences";
     const ganttContextKey=window.CWSLayoutKey?.("cws.gantt.r02.context",sessionStorage)||"cws.gantt.r02.context";
+    // Only the toolbar density follows the account. A temporary expansion belongs to this tab.
+    function setToolbarMode(mode, expanded=false){
+      UI.toolbarMode=["focus","standard","expert"].includes(mode)?mode:"standard";
+      const toolbar=$("#ganttToolbar"), more=$("#ganttMoreActions");
+      toolbar.dataset.mode=UI.toolbarMode;
+      toolbar.classList.toggle("gantt-focus-condensed",UI.toolbarMode==="focus"&&!expanded);
+      $("#ganttToolbarMode").value=UI.toolbarMode;
+      more.hidden=UI.toolbarMode!=="focus";
+      more.setAttribute("aria-expanded",String(!more.hidden&&expanded));
+      toolbar.querySelectorAll("details[open]").forEach(menu=>menu.open=false);
+    }
     function restoreR02Preferences(){
       const defaultZoom=state().settings?.preferences?.defaultPlanningView;if(["day","week","month"].includes(defaultZoom))UI.zoom=defaultZoom;
       try{
         const p=JSON.parse(localStorage.getItem(ganttLayoutKey)||"{}");
+        setToolbarMode(p?.toolbarMode);
         if(["day","week","month"].includes(p.zoom)) UI.zoom=p.zoom;
         if(["table","both","diagram"].includes(p.view)) UI.view=p.view;
         for(const key of ["showDeps","showCritical","showBaseline"]) if(typeof p[key]==="boolean") UI[key]=p[key];
@@ -4679,8 +4710,8 @@ var CWS = window.CWS;</script>
     }
     let remoteLayout;
     function ganttAppearance(){
-      const {zoom,view,showDeps,showCritical,showBaseline,panelWidth}=UI;
-      return {zoom,view,showDeps,showCritical,showBaseline,panelWidth,columns:[...loadVisibleCols()],order:loadColumnOrder(),labels:loadLabelConfig()};
+      const {zoom,view,toolbarMode,showDeps,showCritical,showBaseline,panelWidth}=UI;
+      return {zoom,view,toolbarMode,showDeps,showCritical,showBaseline,panelWidth,columns:[...loadVisibleCols()],order:loadColumnOrder(),labels:loadLabelConfig()};
     }
     function syncAppearance(){
       remoteLayout=window.CWSScreenPreferences?.layout({screen:'gantt-appearance',read:ganttAppearance,
@@ -4692,6 +4723,7 @@ var CWS = window.CWS;</script>
           if(p.labels)saveLabelConfig(p.labels);
           if(['day','week','month'].includes(p.zoom))UI.zoom=p.zoom;
           if(['table','both','diagram'].includes(p.view))UI.view=p.view;
+          if(p.toolbarMode!==undefined&&p.toolbarMode!==UI.toolbarMode)setToolbarMode(p.toolbarMode);
           if(Number.isFinite(p.panelWidth))UI.panelWidth=Math.max(200,Math.min(p.panelWidth,4096));
           for(const k of ['showDeps','showCritical','showBaseline'])if(typeof p[k]==='boolean')UI[k]=p[k];
           scheduleRender('personal-layout');
@@ -4701,10 +4733,17 @@ var CWS = window.CWS;</script>
     function saveR02Preferences(){
       remoteLayout?.changed();
       try{sessionStorage.setItem(ganttContextKey,JSON.stringify({projectId:UI.projectId,dept:UI.dept,resource:UI.resource,mobileView:UI.mobileView,mobileScroll:$("#mobileGanttList")?.scrollTop||0,anchorDate:UI.anchorDate,revisionId:UI.revisionId,appliedGlobalDepartmentAt:UI.appliedGlobalDepartmentAt,selected:UI.selected,selectedRows:[...UI.selectedRows],scroll:{x:$("#boardWrap")?.scrollLeft||0,y:$("#boardWrap")?.scrollTop||0,tableX:$(".table-pane")?.scrollLeft||0}}));}catch(_e){}
-      try {localStorage.setItem(ganttLayoutKey,JSON.stringify({zoom:UI.zoom,view:UI.view,showDeps:UI.showDeps,showCritical:UI.showCritical,showBaseline:UI.showBaseline,panelWidth:UI.panelWidth,collapsed:[...UI.collapsed]}));}catch(_e){}
+      try {localStorage.setItem(ganttLayoutKey,JSON.stringify({zoom:UI.zoom,view:UI.view,toolbarMode:UI.toolbarMode,showDeps:UI.showDeps,showCritical:UI.showCritical,showBaseline:UI.showBaseline,panelWidth:UI.panelWidth,collapsed:[...UI.collapsed]}));}catch(_e){}
     }
     function bindR02(){
       window.addEventListener("pagehide",saveR02Preferences);
+      $("#ganttToolbarMode").addEventListener("change",event=>{
+        setToolbarMode(event.target.value);
+        saveR02Preferences();
+      });
+      $("#ganttMoreActions").addEventListener("click",event=>{
+        setToolbarMode(UI.toolbarMode,event.currentTarget.getAttribute("aria-expanded")!=="true");
+      });
       document.querySelectorAll("[data-settings-popup]").forEach(button=>button.addEventListener("click",()=>{
         saveR02Preferences();
         window.CWSPlanningSettingsDialog.open(button.dataset.settingsPopup,{onClose:()=>{render();button.focus();}});

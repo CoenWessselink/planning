@@ -92,7 +92,8 @@ function verifyAppearanceOnly(observed){
     expect(Object.keys(payload.settings)).toEqual(['boardLayout']);
     const layout=payload.settings.boardLayout;
     expect(['day','week','month']).toContain(layout.zoom);
-    expect(Object.keys(layout).filter(k=>!['zoom','view','showDeps','showCritical','showBaseline','panelWidth','columns','order','labels'].includes(k))).toEqual([]);
+    expect(['focus','standard','expert']).toContain(layout.toolbarMode);
+    expect(Object.keys(layout).filter(k=>!['zoom','view','toolbarMode','showDeps','showCritical','showBaseline','panelWidth','columns','order','labels'].includes(k))).toEqual([]);
   }
 }
 async function moveSplitter(page,frame,delta){

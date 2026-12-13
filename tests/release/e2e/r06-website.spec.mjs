@@ -83,7 +83,7 @@ for(const width of [1440,768,390])test('R06 product showcase '+width+'px has usa
   await page.goto('/website/');await noOverflow(page);
   await expect(page.locator('.hero-board')).toHaveCSS('opacity','1');
   await expect.poll(()=>page.locator('.hero-art').evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
-  expect(await page.locator('.hero-art').evaluate(image=>image.currentSrc)).toMatch(/planning-site(?:-800)?\.webp$/);
+  expect(await page.locator('.hero-art').evaluate(image=>image.currentSrc)).toMatch(/planning-site(?:-240|-800)?\.webp$/);
   await page.screenshot({path:info.outputPath('home-'+width+'.png')});
   if(width===1440)await page.locator('.product-showcase').screenshot({path:info.outputPath('showcase-1440.png')});
 });

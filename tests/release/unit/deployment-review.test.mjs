@@ -5,6 +5,21 @@ import { ENVIRONMENTS } from '../../../scripts/build-release.mjs';
 import { onRequestGet as getAuthMethods } from '../../../functions/api/auth-methods.js';
 import { catalog } from '../../../functions/api/_billing.js';
 import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
+import { expectedSitemap } from '../../../scripts/review-deployment.mjs';
+
+test('public sitemap review includes localized guides and calculators, never private or preview pages', () => {
+  const pages = [{path:'/', private:false}, {path:'/account/', private:true}];
+  const host = ENVIRONMENTS.production.publicOrigin;
+  assert.deepEqual(expectedSitemap(pages, host, false), []);
+  const expected = expectedSitemap(pages, host, true);
+  assert.equal(expected.length, 34);
+  assert.ok(expected.includes(host + '/'));
+  assert.ok(expected.includes(host + '/functies/balkenplanning-capaciteit/'));
+  assert.ok(expected.includes(host + '/en/functies/field-guide/daily-weekly-capacity/'));
+  assert.ok(expected.includes(host + '/de/functies/balkenplan-kapazitaet-vergleich/'));
+  assert.ok(!expected.includes(host + '/account/'));
+  assert.throws(() => expectedSitemap([...pages, pages[0]], host, true), /Dubbele/);
+});
 
 test('the mail image must be the exact public PNG, usable from an external email client',async () => {
   const {readFile}=await import('node:fs/promises');
