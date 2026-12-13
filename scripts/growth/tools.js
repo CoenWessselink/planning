@@ -26,6 +26,7 @@ function calc(f){
 }
 all('form:not(#issue)').forEach(f=>{f.onsubmit=e=>e.preventDefault();f.oninput=()=>calc(f);calc(f)})
 const today=new Date(),date=n=>new Date(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()+n)).toISOString().slice(0,10)
+if($('#days')){const dates=all('#days input');dates[0].value=date(0);dates[1].value=date(13);calc($('#days'))}
 function rows(){return all('#entries tr').map(row=>[...row.querySelectorAll('input,select')].map(a=>a.value))}
 function render(){
  const view=$('#view');if(!view)return;view.replaceChildren()

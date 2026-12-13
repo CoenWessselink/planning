@@ -1,0 +1,682 @@
+[
+  {
+    "slug": "vplan",
+    "source": "https://support.vplan.com/nl/articles/249886-wat-is-het-verschil-tussen-capaciteit-op-basis-van-geschatte-tijd-en-resterende-tijd",
+    "nl": {
+      "title": "vPlan of CWS Planning voor de werkplaats?",
+      "description": "Vergelijk hoe je resterende uren, nieuwe orders en de beschikbare tijd van een productieafdeling beoordeelt.",
+      "sections": [
+        [
+          "Wat telt mee op het planbord?",
+          "In vPlan kies je per planbord of je capaciteit baseert op de geschatte of resterende uren. Je kunt de berekening ook uitschakelen. Spreek bij de dagstart af wie de schatting bijwerkt en op welk moment de planner nieuwe orders mag toezeggen."
+        ],
+        [
+          "Hoeveel ruimte heeft productie?",
+          "CWS Planning toont per afdeling en periode de capaciteit, de benodigde uren en het verschil. Open de betrokken projecten om te zien welke taken de piek veroorzaken. Gebruik dezelfde peildatum voor beide pakketten en controleer welke uren al zijn verwerkt."
+        ],
+        [
+          "Een spoedorder van 24 uur",
+          "Voor een order was 80 uur geraamd. Na 32 gewerkte uren verwacht de voorman nog 56 uur werk door een tekenwijziging. Met 72 uur beschikbaar en een spoedorder van 24 uur ontstaat 8 uur tekort. Wie simpelweg 32 van 80 aftrekt, ziet precies genoeg ruimte."
+        ],
+        [
+          "Wanneer kies je welk pakket?",
+          "Probeer vPlan als verschillende teams hun eigen rekenbasis willen kiezen. Begin bij CWS als de hoofdvraag is welke projectfase je naar een andere week kunt schuiven. Laat een tweede planner de afwijking van acht uur uitleggen zonder hulp van de invoerder."
+        ]
+      ],
+      "steps": [
+        "Leg de oorspronkelijke raming en de nieuwe restprognose apart vast.",
+        "Controleer of de 32 gewerkte uren buiten het resterende tijdvak vallen.",
+        "Verplaats acht uur werk en controleer de ruimte in de ontvangende week."
+      ]
+    },
+    "en": {
+      "title": "vPlan or CWS Planning for the workshop?",
+      "description": "Compare how to assess remaining hours, new orders and the available time of a production department.",
+      "sections": [
+        [
+          "Which hours count on the board?",
+          "In vPlan you can base a board’s capacity calculation on estimated hours or remaining hours, or switch it off. At the morning briefing, agree who updates estimates and when the planner can commit to new orders."
+        ],
+        [
+          "How much room does production have?",
+          "CWS Planning shows available hours, required hours and the balance for a department and period. Open the relevant projects to trace a peak back to its tasks. Use one cut-off date for both products and check which hours have already been accounted for."
+        ],
+        [
+          "A rush order requiring 24 hours",
+          "A job was estimated at 80 hours. After 32 hours of work, a drawing change leaves the supervisor expecting another 56. With 72 hours available, accepting a 24-hour rush job leaves an eight-hour shortfall. Subtracting 32 from 80 would make the rush job look like a perfect fit."
+        ],
+        [
+          "Which product fits your process?",
+          "Try vPlan if teams want to choose their own basis for calculating capacity. Start with CWS if the main question is which project phase can move to another week. Ask a second planner to explain the eight-hour gap without help from the person who entered the data."
+        ]
+      ],
+      "steps": [
+        "Record the initial estimate and the revised forecast separately.",
+        "Check that the 32 hours already worked sit outside the remaining period.",
+        "Move eight hours of work and check capacity in the receiving week."
+      ]
+    },
+    "de": {
+      "title": "vPlan oder CWS Planning für die Werkstatt?",
+      "description": "Vergleichen Sie Restaufwand, neue Aufträge und verfügbare Stunden einer Fertigungsabteilung.",
+      "sections": [
+        [
+          "Welche Stunden zählen auf der Plantafel?",
+          "In vPlan lässt sich die Kapazität je Plantafel anhand der geschätzten oder verbleibenden Stunden berechnen. Die Berechnung kann auch entfallen. Legen Sie morgens fest, wer die Schätzung aktualisiert und wann neue Zusagen möglich sind."
+        ],
+        [
+          "Wie viel Spielraum hat die Fertigung?",
+          "CWS Planning zeigt Kapazität, Bedarf und Differenz je Abteilung und Zeitraum. Öffnen Sie die betroffenen Projekte, um die Spitze einzelnen Aufgaben zuzuordnen. Vergleichen Sie beide Produkte zum selben Stichtag und prüfen Sie die bereits berücksichtigten Stunden."
+        ],
+        [
+          "Ein Eilauftrag mit 24 Stunden Aufwand",
+          "Ein Auftrag war mit 80 Stunden kalkuliert. Nach 32 Stunden Arbeit rechnet der Meister wegen einer Zeichnungsänderung mit weiteren 56. Bei 72 verfügbaren Stunden fehlen für einen zusätzlichen Eilauftrag von 24 Stunden acht Stunden. Wer nur 32 von 80 abzieht, übersieht den Engpass."
+        ],
+        [
+          "Welches Produkt passt zum Ablauf?",
+          "Testen Sie vPlan, wenn Teams unterschiedliche Berechnungsgrundlagen benötigen. Beginnen Sie mit CWS, wenn es darum geht, welche Projektphase in eine andere Woche passt. Ein zweiter Planer sollte die acht Stunden Differenz selbstständig erklären können."
+        ]
+      ],
+      "steps": [
+        "Erfassen Sie ursprüngliche Schätzung und neuen Restaufwand getrennt.",
+        "Prüfen Sie, ob die 32 geleisteten Stunden außerhalb des Restzeitraums liegen.",
+        "Verschieben Sie acht Stunden Arbeit und prüfen Sie die Zielwoche."
+      ]
+    }
+  },
+  {
+    "slug": "microsoft-project-planner",
+    "source": "https://support.microsoft.com/en-us/planner/frequently-asked-questions-about-microsoft-planner",
+    "nl": {
+      "title": "Van Microsoft Project naar Planner of CWS Planning?",
+      "description": "Test een verschoven levering in Microsoft Planner en CWS Planning. Vergelijk taakvolgorde, bedrijfsagenda en de gevolgen voor de montageploeg.",
+      "sections": [
+        [
+          "Welk Microsoft-plan test je?",
+          "Gebruik je nu Project en overweeg je Planner? Noteer het exacte plantype dat je organisatie aanbiedt. Microsoft beschrijft de tijdlijn voor Unified-plannen en taakafhankelijkheden voor Premium-plannen. De beschikbare opties verschillen per plantype. Test het account van de werkvoorbereider én dat van de uitvoerder."
+        ],
+        [
+          "Wat gebeurt er met de opvolger?",
+          "Plan in CWS de ontvangst, voorbereiding en montage als opeenvolgende fasen in de Gantt-planning. Markeer sluitingsdagen in de bedrijfskalender. Bekijk na het wijzigen van de eerste fase wanneer de laatste taak eindigt en hoeveel uren de afdeling in die week nodig heeft."
+        ],
+        [
+          "De levering komt vrijdag",
+          "Het materiaal komt vrijdag aan het einde van de dag. Na ontvangst zijn twee volle werkdagen voorbereiding nodig. Bij een vrije maandag zijn dinsdag en woensdag de eerste twee werkdagen. De montage kan op zijn vroegst donderdag beginnen. Controleer of een eerder vastgelegde woensdagafspraak zichtbaar in de knel komt."
+        ],
+        [
+          "Waar zit het verschil voor je team?",
+          "Geef Planner voorrang in de proef als bestaande Microsoft-toegang zwaar weegt. Test CWS eerst als je de verschoven taak direct wilt beoordelen naast andere projecten van dezelfde afdeling. Vraag bij beide opties welke licentie een uitvoerder nodig heeft om wijzigingen te zien."
+        ]
+      ],
+      "steps": [
+        "Maak één testproject met drie gekoppelde fasen.",
+        "Verplaats de levering naar vrijdag en zet maandag op vrij.",
+        "Laat de uitvoerder het nieuwe startmoment terugvinden."
+      ]
+    },
+    "en": {
+      "title": "Moving from Microsoft Project to Planner or CWS Planning?",
+      "description": "Try a late delivery in Microsoft Planner and CWS Planning. Compare task links, work calendars and the impact on your installation crew.",
+      "sections": [
+        [
+          "Which Microsoft plan are you testing?",
+          "If you use Project and are considering Planner, record the exact plan type your organisation provides. Microsoft documents Timeline for unified plans and task dependencies for premium plans. Options vary by plan type. Test both a planner’s account and a site supervisor’s account."
+        ],
+        [
+          "What happens to the successor?",
+          "In CWS, enter receipt, preparation and installation as successive Gantt phases. Mark closures in the company calendar. Change the first phase and check the new finish date and the hours the department needs that week."
+        ],
+        [
+          "The delivery arrives on Friday",
+          "Material arrives at close of business on Friday. Preparation takes two full working days after receipt. If Monday is a holiday, Tuesday and Wednesday are the first two working days. Thursday is the earliest installation date. Check how a previously agreed Wednesday slot is flagged."
+        ],
+        [
+          "What makes the difference for your team?",
+          "Start with Planner if existing Microsoft access is a priority. Try CWS first if you need to review the moved task alongside other jobs for the same department. For each option, establish which licence a site supervisor needs to see changes."
+        ]
+      ],
+      "steps": [
+        "Create one test project with three linked phases.",
+        "Move delivery to Friday and mark Monday as a day off.",
+        "Ask the supervisor to find the revised start date."
+      ]
+    },
+    "de": {
+      "title": "Von Microsoft Project zu Planner oder CWS Planning?",
+      "description": "Testen Sie eine verspätete Lieferung in Microsoft Planner und CWS Planning. Vergleichen Sie Abhängigkeiten, Arbeitskalender und Folgen für die Montage.",
+      "sections": [
+        [
+          "Welchen Microsoft-Plan testen Sie?",
+          "Wer von Project zu Planner wechseln möchte, sollte zuerst den verfügbaren Plantyp prüfen. Microsoft beschreibt die Zeitachse für einheitliche Pläne und Aufgabenabhängigkeiten für Premium-Pläne. Testen Sie die verfügbaren Funktionen mit Konten der Arbeitsvorbereitung und der Bauleitung."
+        ],
+        [
+          "Wie reagiert die Nachfolgeaufgabe?",
+          "Legen Sie in CWS Wareneingang, Vorbereitung und Montage als aufeinanderfolgende Gantt-Phasen an. Markieren Sie Schließtage im Betriebskalender. Prüfen Sie nach einer Änderung der ersten Phase den Endtermin und den Stundenbedarf der Abteilung in dieser Woche."
+        ],
+        [
+          "Die Lieferung kommt am Freitag",
+          "Das Material kommt Freitag zum Feierabend. Danach sind zwei volle Arbeitstage Vorbereitung nötig. Ist Montag frei, sind Dienstag und Mittwoch die ersten Arbeitstage. Frühester Montagestart ist Donnerstag. Prüfen Sie, wie der Konflikt mit einer bestehenden Zusage für Mittwoch sichtbar wird."
+        ],
+        [
+          "Was entscheidet für Ihr Team?",
+          "Beginnen Sie mit Planner, wenn bestehende Microsoft-Zugänge wichtig sind. Testen Sie CWS zuerst, wenn die Verschiebung zusammen mit anderen Aufträgen der Abteilung zu prüfen ist. Klären Sie für beide Varianten die nötige Lizenz der Bauleitung."
+        ]
+      ],
+      "steps": [
+        "Erstellen Sie ein Testprojekt mit drei verknüpften Phasen.",
+        "Verschieben Sie die Lieferung auf Freitag und markieren Sie Montag als arbeitsfrei.",
+        "Lassen Sie die Bauleitung den neuen Starttermin ermitteln."
+      ]
+    }
+  },
+  {
+    "slug": "monday-com",
+    "source": "https://support.monday.com/hc/en-us/articles/360007402599-Dependencies-on-monday-com",
+    "nl": {
+      "title": "monday.com of CWS Planning bij verschuivende taken?",
+      "description": "Test wat er met de speling tussen productie en transport gebeurt als de productie één dag uitloopt. Vergelijk twee manieren om het plan te beoordelen.",
+      "sections": [
+        [
+          "Welke speling wil je behouden?",
+          "In monday.com bepaalt de instelling van een afhankelijkheid hoe een wijziging doorwerkt. In de flexibele modus schuift een opvolger om overlap te vermijden. In de strikte modus beweegt die mee met de voorganger. Bij de instelling zonder actie blijven de datums staan en kun je het conflict beoordelen."
+        ],
+        [
+          "De vrachtwagen staat al vast",
+          "De productie eindigt dinsdag en transport staat donderdag gepland. Woensdag is gereserveerd voor controle. Als productie pas woensdag klaar is, overlappen de productie- en transportbalken elkaar nog steeds niet. Toch ontbreekt een dag voor controle. Maak van die controle een eigen taak met een verantwoordelijke."
+        ],
+        [
+          "Hoe vol is de volgende dag?",
+          "Bekijk in CWS Planning de gekoppelde taken in de Gantt-weergave en controleer de uren van de betrokken afdeling. Heeft het controleteam donderdag nog vier uur over en kost het werk zes uur, dan resteert twee uur tekort, ook als het transport naar vrijdag mag."
+        ],
+        [
+          "Een keuze op basis van de werkafspraak",
+          "Beproef monday.com als de keuze tussen verschillende verschuifregels centraal staat. Beproef CWS als de planner vooral wil zien op welke afdeling de nieuwe datum vastloopt. Leg bij beide vast wie de vervoerder belt voordat een boeking wijzigt."
+        ]
+      ],
+      "steps": [
+        "Zet productie, controle en transport apart in de tijdlijn.",
+        "Laat productie één werkdag uitlopen en controleer de drie einddatums.",
+        "Leg de nieuwe boeking pas vast na een urencontrole."
+      ]
+    },
+    "en": {
+      "title": "monday.com or CWS Planning when tasks slip?",
+      "description": "Test how a one-day production delay affects the buffer before transport. Compare two ways of reviewing the revised schedule.",
+      "sections": [
+        [
+          "Which buffer matters?",
+          "In monday.com the dependency setting controls the response to a change. Flexible mode moves a successor to prevent overlap. Strict mode shifts it along with its predecessor. With no action selected, dates stay in place for you to review the conflict."
+        ],
+        [
+          "The truck is already booked",
+          "Production ends on Tuesday and transport is booked for Thursday. Wednesday is set aside for inspection. If production finishes on Wednesday, the production and transport bars still do not overlap. Yet inspection has lost its day. Give inspection a task and an owner of its own."
+        ],
+        [
+          "How full is the next day?",
+          "In CWS Planning, review the linked tasks in the Gantt view and check departmental hours. If inspection takes six hours and the team has four free on Thursday, it is still two hours short even if transport can move to Friday."
+        ],
+        [
+          "Choose according to your scheduling policy",
+          "Trial monday.com if choosing between dependency rules is central. Trial CWS if the priority is identifying the department that cannot absorb a revised date. In both cases name the person responsible for speaking to the carrier before changing a booking."
+        ]
+      ],
+      "steps": [
+        "Enter production, inspection and transport separately.",
+        "Extend production by one working day and check all three finish dates.",
+        "Confirm a new booking after checking the available hours."
+      ]
+    },
+    "de": {
+      "title": "monday.com oder CWS Planning bei Terminverschiebungen?",
+      "description": "Was passiert mit dem Puffer vor dem Transport, wenn die Fertigung einen Tag länger dauert? Zwei Ansätze im Vergleich.",
+      "sections": [
+        [
+          "Welcher Puffer soll bleiben?",
+          "In monday.com bestimmt die Einstellung der Abhängigkeit die Wirkung einer Änderung. Im flexiblen Modus wird die Folgeaufgabe bei Überschneidungen verschoben. Im strikten Modus folgt sie der Verschiebung des Vorgängers. Ohne automatische Aktion bleiben die Termine zur Prüfung stehen."
+        ],
+        [
+          "Der Lkw ist bereits gebucht",
+          "Die Fertigung endet am Dienstag, der Transport ist für Donnerstag gebucht. Mittwoch ist für die Prüfung vorgesehen. Endet die Fertigung erst am Mittwoch, überschneiden sich Fertigung und Transport weiterhin nicht. Trotzdem fehlt der Prüftag. Erfassen Sie die Prüfung als eigene Aufgabe mit Zuständigkeit."
+        ],
+        [
+          "Wie stark ist der Folgetag ausgelastet?",
+          "Prüfen Sie in CWS Planning die verknüpften Aufgaben im Gantt-Diagramm und den Stundenbedarf der Abteilung. Dauert die Prüfung sechs Stunden und sind am Donnerstag noch vier Stunden frei, fehlen zwei Stunden, selbst wenn der Transport am Freitag möglich ist."
+        ],
+        [
+          "Entscheiden Sie nach Ihrer Arbeitsweise",
+          "Testen Sie monday.com, wenn unterschiedliche Verschiebungsregeln entscheidend sind. Testen Sie CWS, wenn vor allem der Engpass in einer Abteilung sichtbar werden soll. Legen Sie in beiden Fällen fest, wer vor einer Umbuchung die Spedition kontaktiert."
+        ]
+      ],
+      "steps": [
+        "Tragen Sie Fertigung, Prüfung und Transport einzeln ein.",
+        "Verlängern Sie die Fertigung um einen Arbeitstag und prüfen Sie alle drei Endtermine.",
+        "Bestätigen Sie die neue Buchung nach Prüfung der verfügbaren Stunden."
+      ]
+    }
+  },
+  {
+    "slug": "teamleader-focus",
+    "source": "https://support.focus.teamleader.eu/en/articles/872343-planning-in-teamleader-focus",
+    "nl": {
+      "title": "Teamleader Focus of CWS Planning voor werkvoorbereiding?",
+      "description": "Vergelijk de beschikbaarheid van een tekenaar met de capaciteit van een afdeling. Test of een nieuwe aanvraag vandaag nog past.",
+      "sections": [
+        [
+          "Wie kan het werk oppakken?",
+          "De Planning Booster van Teamleader Focus helpt bij het toewijzen en verplaatsen van taken op basis van de beschikbaarheid van medewerkers. De leverancier maakt onderscheid tussen planning en agenda. Test hoe je een bestaande afspraak terugziet wanneer je een taak aan iemand wilt toewijzen."
+        ],
+        [
+          "Welk project neemt de uren in beslag?",
+          "Bekijk in CWS Planning de werkvoorbereiding als afdeling en kies de dag waarop de tekeningen gereed moeten zijn. Controleer welke andere projecten uren vragen. Als een order mag schuiven, laat de verantwoordelijke voor dat project eerst de gevolgen voor productie bekijken."
+        ],
+        [
+          "Zes uur vrij, maar bij twee mensen",
+          "Een tekenaar heeft twee uur vrij en een collega vier. Het revisiewerk vraagt vijf uur van één tekenaar. De afdeling houdt op papier een uur over. Toch kan geen van beiden het vandaag alleen afronden. Onderzoek of je één uur van een eerdere taak kunt verplaatsen of het werk kunt overdragen."
+        ],
+        [
+          "Welke vraag stel je het vaakst?",
+          "Begin bij Teamleader Focus als je vooral individuele taken over medewerkers verdeelt. Begin bij CWS als de samenhang tussen afdelingsuren en opvolgende projectfasen de meeste afstemming vraagt. Vraag voor de kostenvergelijking expliciet welke planningsmodule in het aanbod zit."
+        ]
+      ],
+      "steps": [
+        "Maak twee medewerkers met samen zes vrije uren aan.",
+        "Wijs de revisie aan één persoon toe en noteer het eerste haalbare tijdstip.",
+        "Controleer wat er gebeurt met de vrijgave voor productie."
+      ]
+    },
+    "en": {
+      "title": "Teamleader Focus or CWS Planning for production preparation?",
+      "description": "Compare a drafter’s availability with department capacity. Check whether a new request can fit into today’s schedule.",
+      "sections": [
+        [
+          "Who can pick up the task?",
+          "Teamleader Focus offers a Planning Booster for assigning and rescheduling tasks against staff availability. The supplier distinguishes planning from the calendar. Check how a prior appointment appears when you assign someone a task."
+        ],
+        [
+          "Which project is using those hours?",
+          "In CWS Planning, select the production preparation department and the day the drawings are due. Review which other projects require hours. If a job can move, ask its owner to check the effect on production first."
+        ],
+        [
+          "Six hours free across two people",
+          "One drafter has two hours free and a colleague has four. Revisions require five hours from a single drafter. The department appears to have one hour to spare, yet neither person can finish the job alone today. Consider moving an hour of prior work or agreeing a handover."
+        ],
+        [
+          "Which question comes up most often?",
+          "Start with Teamleader Focus when most decisions involve allocating individual tasks. Start with CWS when most coordination concerns departmental hours and subsequent project phases. Ask each supplier which planning module its offer covers."
+        ]
+      ],
+      "steps": [
+        "Set up two people with six free hours between them.",
+        "Assign the revision to one person and record the earliest possible finish.",
+        "Check the effect on the production release date."
+      ]
+    },
+    "de": {
+      "title": "Teamleader Focus oder CWS Planning für die Arbeitsvorbereitung?",
+      "description": "Vergleichen Sie die Verfügbarkeit eines Zeichners mit der Kapazität der Abteilung. Passt eine neue Anfrage heute noch in den Plan?",
+      "sections": [
+        [
+          "Wer kann die Aufgabe übernehmen?",
+          "Der Planning Booster von Teamleader Focus unterstützt die Zuweisung und Verschiebung von Aufgaben anhand der Verfügbarkeit einzelner Mitarbeiter. Der Anbieter unterscheidet Planung und Kalender. Prüfen Sie, wie ein vorhandener Termin bei der Zuweisung erscheint."
+        ],
+        [
+          "Welches Projekt bindet die Stunden?",
+          "Wählen Sie in CWS Planning die Arbeitsvorbereitung und den Fälligkeitstag der Zeichnungen aus. Prüfen Sie den Bedarf anderer Projekte. Lassen Sie vor einer Verschiebung die Projektleitung die Folgen für die Fertigung klären."
+        ],
+        [
+          "Sechs freie Stunden bei zwei Personen",
+          "Ein Zeichner hat zwei Stunden frei, eine Kollegin vier. Für die Revision braucht eine Person fünf Stunden. Rechnerisch bleibt der Abteilung eine Stunde übrig. Trotzdem kann heute niemand die Arbeit allein abschließen. Prüfen Sie, ob sich eine frühere Aufgabe um eine Stunde kürzen oder übergeben lässt."
+        ],
+        [
+          "Welche Frage stellt sich am häufigsten?",
+          "Beginnen Sie mit Teamleader Focus, wenn die Verteilung einzelner Aufgaben im Mittelpunkt steht. Prüfen Sie CWS zuerst, wenn Abteilungsstunden und Folgephasen laufend abzustimmen sind. Fragen Sie bei beiden Angeboten, welches Planungsmodul enthalten ist."
+        ]
+      ],
+      "steps": [
+        "Planen Sie für zwei Personen insgesamt sechs freie Stunden ein.",
+        "Weisen Sie die Revision einer Person zu und ermitteln Sie den frühesten Abschluss.",
+        "Prüfen Sie die Auswirkung auf die Fertigungsfreigabe."
+      ]
+    }
+  },
+  {
+    "slug": "excel",
+    "source": "https://support.microsoft.com/en-us/excel/present-your-data-in-a-gantt-chart-in-excel",
+    "nl": {
+      "title": "Balkenplanning in Excel of CWS Planning?",
+      "description": "Vergelijk een eigen Excel-balkenplanning met de Gantt-weergave en afdelingsuren in CWS. Meet hoeveel werk een extra opdracht oplevert.",
+      "sections": [
+        [
+          "Een eenvoudig schema in Excel",
+          "Met een gestapeld staafdiagram kun je in Excel een Gantt-planning maken. Geef elke taak een startdatum en duur en maak de gegevensreeks voor de start onzichtbaar. De tweede reeks vormt de zichtbare balk. Dit werkt goed voor een kort overzicht dat één persoon onderhoudt."
+        ],
+        [
+          "Wanneer wordt de verdeling belangrijk?",
+          "In CWS Planning kun je de projectfasen in de Gantt-weergave beoordelen en de benodigde uren voor een afdeling per periode bekijken. Maak in Excel voor dezelfde proef een aparte urentabel met projectnummer, dag en afdeling. Zo vergelijk je in beide gevallen dezelfde uitkomst."
+        ],
+        [
+          "Twee identieke balken, een ander urenbeslag",
+          "Een klein en een groot project lopen allebei van maandag tot en met woensdag. Het kleine vraagt dagelijks vier uur en het grote twaalf. Een ploeg met zestien beschikbare uren per dag is dus volledig bezet. Voeg op dinsdag een servicebezoek van drie uur toe en kijk of de overschrijding in beide overzichten zichtbaar wordt."
+        ],
+        [
+          "Wat kost het bijwerken?",
+          "Behoud je Excel-opzet als een beheerder de grafiek en urentabel snel kan controleren en delen. Test CWS bij veel gelijktijdige projecten en meerdere planners. Meet de tijd tussen het aannemen van het servicebezoek en het moment waarop een collega de juiste dinsdagbezetting ziet."
+        ]
+      ],
+      "steps": [
+        "Maak twee taken met dezelfde looptijd en een verschillend urenbudget.",
+        "Voeg de servicebeurt toe en controleer of dinsdag op 19 uur uitkomt.",
+        "Verplaats de servicebeurt naar donderdag en controleer beide dagen opnieuw."
+      ]
+    },
+    "en": {
+      "title": "Excel Gantt chart or CWS Planning?",
+      "description": "Compare a custom Excel schedule with Gantt and department hours in CWS. Measure the effort involved in adding a new job.",
+      "sections": [
+        [
+          "A simple schedule in Excel",
+          "Excel can represent a Gantt schedule with a stacked bar chart. Give each task a start date and a duration, then hide the fill of the starting series. The second series becomes the visible bar. This suits a short overview maintained by one person."
+        ],
+        [
+          "When does allocation matter?",
+          "CWS Planning lets you inspect project phases in the Gantt view and review hours required by department and period. For the same exercise in Excel, create an hours table with project ID, day and department. This gives both approaches an equivalent output to compare."
+        ],
+        [
+          "Identical bars, different workloads",
+          "A small and a large project both run from Monday to Wednesday. One requires four hours a day and the other twelve. A crew with sixteen hours per day is fully booked. Add a three-hour service visit on Tuesday and check whether both approaches reveal the overload."
+        ],
+        [
+          "How much effort does an update take?",
+          "Keep your spreadsheet if one owner can quickly check and share the chart and hours table. Try CWS for concurrent projects with several planners. Time the interval between accepting the visit and a colleague seeing the correct Tuesday workload."
+        ]
+      ],
+      "steps": [
+        "Create two tasks of equal duration with different hour budgets.",
+        "Add the service visit and verify that Tuesday totals 19 hours.",
+        "Move the visit to Thursday and check both days again."
+      ]
+    },
+    "de": {
+      "title": "Balkenplan in Excel oder CWS Planning?",
+      "description": "Vergleichen Sie Ihren Excel-Balkenplan mit Gantt-Diagramm und Abteilungsstunden in CWS. Messen Sie den Aufwand für einen Zusatzauftrag.",
+      "sections": [
+        [
+          "Ein einfacher Plan in Excel",
+          "In Excel lässt sich ein Gantt-Plan mit einem gestapelten Balkendiagramm darstellen. Geben Sie je Aufgabe Startdatum und Dauer an und blenden Sie die Füllung der ersten Datenreihe aus. Die zweite Reihe bildet den sichtbaren Balken. Das eignet sich für eine kurze Übersicht mit einem Bearbeiter."
+        ],
+        [
+          "Wann wird die Verteilung wichtig?",
+          "In CWS Planning können Sie die Projektphasen im Gantt-Diagramm und den Stundenbedarf je Abteilung und Zeitraum prüfen. Legen Sie in Excel für denselben Test eine Stundentabelle mit Projektnummer, Tag und Abteilung an. So vergleichen Sie gleichwertige Ergebnisse."
+        ],
+        [
+          "Gleiche Balken, anderer Aufwand",
+          "Ein kleiner und ein großer Auftrag laufen beide von Montag bis Mittwoch. Einer benötigt täglich vier Stunden, der andere zwölf. Ein Team mit sechzehn verfügbaren Stunden pro Tag ist ausgelastet. Ergänzen Sie am Dienstag einen dreistündigen Serviceeinsatz und prüfen Sie die Anzeige der Überlastung."
+        ],
+        [
+          "Wie aufwendig ist eine Änderung?",
+          "Behalten Sie die Excel-Lösung, wenn eine Person Diagramm und Stundenliste schnell prüfen und teilen kann. Testen Sie CWS bei vielen parallelen Projekten und mehreren Planern. Messen Sie, wie lange es dauert, bis ein Kollege nach Annahme des Serviceauftrags die richtige Dienstagsauslastung sieht."
+        ]
+      ],
+      "steps": [
+        "Legen Sie zwei gleich lange Aufgaben mit verschiedenen Stundenbudgets an.",
+        "Erfassen Sie den Serviceeinsatz und prüfen Sie die 19 Stunden am Dienstag.",
+        "Verschieben Sie den Einsatz auf Donnerstag und prüfen Sie beide Tage erneut."
+      ]
+    }
+  },
+  {
+    "slug": "dag-en-weekcapaciteit",
+    "source": "",
+    "nl": {
+      "title": "Waarom een volle dinsdag in een rustige week past",
+      "description": "Bereken per dag of je ploeg de geplande uren aankan. Een voorbeeld uit de werkplaats laat zien waar een weektotaal een tekort verbergt.",
+      "sections": [
+        [
+          "Bereken de beschikbare uren",
+          "Vier monteurs werken ieder vijf dagen van acht uur. Dat levert 160 uur per week op. Twee monteurs volgen dinsdag elk vier uur training. Na aftrek van die acht uur blijven er 152 uur beschikbaar, waarvan 24 op dinsdag."
+        ],
+        [
+          "Verdeel het werk over de dagen",
+          "Voor maandag tot en met vrijdag staat achtereenvolgens 30, 36, 26, 28 en 24 uur werk gepland. Samen is dat 144 uur. De week heeft acht uur ruimte, terwijl op dinsdag twaalf uur werk buiten de beschikbare tijd valt."
+        ],
+        [
+          "Zoek een haalbare verschuiving",
+          "Een order voor vrijdag vraagt dinsdag twaalf uur voorbereiding. Zes uur kan naar woensdag en zes naar donderdag. Woensdag komt daarmee precies op 32 uur, maar donderdag op 34. Verplaats daarom twee uur van donderdag naar maandag als de tekeningen dan al vrijgegeven zijn."
+        ],
+        [
+          "Controleer de uitkomst met de ploeg",
+          "De nieuwe verdeling is 32, 24, 32, 32 en 24 uur. De acht vrije uren vallen allemaal op vrijdag. Controleer of de juiste mensen op de gekozen dagen aanwezig zijn en of hun machines beschikbaar zijn."
+        ]
+      ],
+      "steps": [
+        "Trek afwezigheid af op de dag waarop die valt.",
+        "Bereken dagelijks de beschikbare uren min de geplande uren.",
+        "Leg de nieuwe taakdata vast en controleer de eerstvolgende leverdatum."
+      ]
+    },
+    "en": {
+      "title": "How a quiet week can hide an overloaded Tuesday",
+      "description": "Calculate whether your crew can handle each day’s workload. A workshop example shows why weekly totals can conceal a shortfall.",
+      "sections": [
+        [
+          "Calculate available hours",
+          "Four fitters each work five eight-hour days, giving the team 160 hours a week. Two fitters each attend four hours of training on Tuesday. That leaves 152 hours for the week, including 24 on Tuesday."
+        ],
+        [
+          "Check the daily workload",
+          "The jobs scheduled from Monday to Friday take 30, 36, 26, 28 and 24 hours respectively. The total is 144 hours. The team has eight hours to spare across the week, yet Tuesday is twelve hours short."
+        ],
+        [
+          "Find a workable alternative",
+          "An order due on Friday has twelve hours of preparation scheduled for Tuesday. Moving six hours to Wednesday and six to Thursday brings Wednesday to 32 hours and Thursday to 34. Move two hours from Thursday to Monday if the drawings are available by then."
+        ],
+        [
+          "Review the change with the crew",
+          "The revised daily totals are 32, 24, 32, 32 and 24 hours. All eight spare hours fall on Friday. Confirm that people with the right skills and the machines they need are available on the revised dates."
+        ]
+      ],
+      "steps": [
+        "Deduct absences on the day they occur.",
+        "Subtract scheduled hours from available hours for each day.",
+        "Record the new task dates and check the next delivery deadline."
+      ]
+    },
+    "de": {
+      "title": "Wie eine ruhige Woche einen überlasteten Dienstag verdeckt",
+      "description": "Prüfen Sie die Auslastung Ihrer Mannschaft für jeden Tag. Ein Werkstattbeispiel zeigt, wie ein Engpass in der Wochensumme verschwindet.",
+      "sections": [
+        [
+          "Verfügbare Stunden ermitteln",
+          "Vier Monteure arbeiten an fünf Tagen jeweils acht Stunden. Das ergibt 160 Wochenstunden. Zwei Monteure nehmen am Dienstag jeweils vier Stunden an einer Schulung teil. Es bleiben 152 Stunden für die Woche, davon 24 am Dienstag."
+        ],
+        [
+          "Arbeitsaufwand pro Tag prüfen",
+          "Von Montag bis Freitag sind 30, 36, 26, 28 und 24 Stunden eingeplant. Das ergibt 144 Stunden. In der Woche sind noch acht Stunden frei, während am Dienstag zwölf Stunden fehlen."
+        ],
+        [
+          "Eine passende Verteilung finden",
+          "Für einen Freitagsauftrag sind am Dienstag zwölf Stunden Vorbereitung vorgesehen. Verschieben Sie je sechs Stunden auf Mittwoch und Donnerstag, steigt der Aufwand am Mittwoch auf 32 Stunden und am Donnerstag auf 34. Ziehen Sie deshalb zwei Stunden vom Donnerstag auf Montag vor, sofern die Zeichnungen dann freigegeben sind."
+        ],
+        [
+          "Das Ergebnis mit dem Team abstimmen",
+          "Die neue Verteilung lautet 32, 24, 32, 32 und 24 Stunden. Alle acht freien Stunden liegen am Freitag. Prüfen Sie, ob an den neuen Terminen die passenden Fachkräfte und Maschinen verfügbar sind."
+        ]
+      ],
+      "steps": [
+        "Ziehen Sie Abwesenheiten am jeweiligen Tag ab.",
+        "Berechnen Sie täglich die Differenz zwischen verfügbaren und geplanten Stunden.",
+        "Halten Sie die neuen Termine fest und prüfen Sie die nächste Lieferfrist."
+      ]
+    }
+  },
+  {
+    "slug": "terugplannen-montagedatum",
+    "source": "",
+    "nl": {
+      "title": "Terugplannen vanaf een vaste montagedatum",
+      "description": "Bepaal wanneer de werkplaats kan starten door vanaf de montage terug te tellen. Houd rekening met transport, uitbesteed werk en vrije dagen.",
+      "sections": [
+        [
+          "Zet de overdracht op de kalender",
+          "De montageploeg begint maandag in week 24 om 07.00 uur. De afspraak is dat het staal vrijdag in week 23 op locatie staat. Reserveer die vrijdag voor transport en donderdag voor controle en laden."
+        ],
+        [
+          "Tel de werkdagen van de leverancier terug",
+          "De leverancier heeft drie volle werkdagen nodig voor de oppervlaktebehandeling. Bij een werkweek van maandag tot en met vrijdag zijn dat maandag, dinsdag en woensdag van week 23. De leverancier wil de partij daarom uiterlijk vrijdag in week 22 ontvangen."
+        ],
+        [
+          "Bepaal de start van productie",
+          "Reserveer vrijdag in week 22 voor de rit naar de leverancier. Voor de productie is 64 uur geraamd. Twee medewerkers kunnen ieder acht uur per dag aan de order werken. Bij 16 uur per dag zijn vier werkdagen nodig, van maandag tot en met donderdag in week 22."
+        ],
+        [
+          "Test wat er gebeurt bij uitval",
+          "Is de werkplaats woensdag in week 22 dicht, dan vallen 16 uur weg. Start in dat geval al vrijdag in week 21. Dat lukt alleen als de tekeningen, het materiaal en beide medewerkers dan beschikbaar zijn. Bespreek anders een andere leverafspraak."
+        ]
+      ],
+      "steps": [
+        "Bevestig per overdracht de uiterste datum en het tijdstip.",
+        "Controleer de werkweek van de werkplaats, leverancier en vervoerder afzonderlijk.",
+        "Plan de vrijgave van tekeningen en materiaal vóór de eerste productiedag."
+      ]
+    },
+    "en": {
+      "title": "Schedule backwards from a fixed installation date",
+      "description": "Work out when fabrication needs to start by counting back from installation. Allow time for transport, subcontractors and closures.",
+      "sections": [
+        [
+          "Mark the site handover",
+          "The installation crew starts at 07.00 on Monday of week 24. The steel must be on site by Friday of week 23. Reserve Friday for delivery and Thursday for checking and loading."
+        ],
+        [
+          "Count back through the supplier’s working days",
+          "The supplier needs three full working days for surface treatment. With a Monday-to-Friday calendar, that means Monday, Tuesday and Wednesday of week 23. The supplier needs to receive the batch by Friday of week 22."
+        ],
+        [
+          "Calculate the fabrication start date",
+          "Keep Friday of week 22 free for transport to the supplier. Fabrication takes an estimated 64 labour hours. Two people can each spend eight hours a day on the order. At 16 hours per day the work takes four days, Monday to Thursday of week 22."
+        ],
+        [
+          "Test a workshop closure",
+          "Closing the workshop on Wednesday of week 22 removes 16 hours. Bring the start forward to Friday of week 21. Check that drawings, materials and both people will be available by then. If they will not, agree a revised delivery arrangement."
+        ]
+      ],
+      "steps": [
+        "Confirm the deadline and time for each handover.",
+        "Check the workshop, supplier and carrier calendars separately.",
+        "Schedule drawing and material release before the first fabrication day."
+      ]
+    },
+    "de": {
+      "title": "Vom festen Montagetermin rückwärts planen",
+      "description": "Ermitteln Sie den Fertigungsbeginn aus dem Montagetermin. Berücksichtigen Sie Transport, Fremdleistungen und arbeitsfreie Tage.",
+      "sections": [
+        [
+          "Die Übergabe auf der Baustelle festlegen",
+          "Die Montage beginnt am Montag der KW 24 um 7 Uhr. Der Stahl soll bereits am Freitag der KW 23 auf der Baustelle eintreffen. Reservieren Sie diesen Freitag für die Lieferung und den Donnerstag für Kontrolle und Verladung."
+        ],
+        [
+          "Die Arbeitstage des Lieferanten zurückrechnen",
+          "Der Lieferant braucht drei volle Arbeitstage für die Oberflächenbehandlung. Bei einer Fünftagewoche sind das Montag, Dienstag und Mittwoch der KW 23. Die Teile müssen deshalb spätestens am Freitag der KW 22 beim Lieferanten sein."
+        ],
+        [
+          "Den Fertigungsbeginn berechnen",
+          "Planen Sie den Freitag der KW 22 für die Fahrt zum Lieferanten ein. Für die Fertigung sind 64 Arbeitsstunden veranschlagt. Zwei Mitarbeiter können jeweils acht Stunden täglich an diesem Auftrag arbeiten. Bei 16 Stunden pro Tag dauert die Fertigung vier Tage, von Montag bis Donnerstag der KW 22."
+        ],
+        [
+          "Einen Ausfall durchspielen",
+          "Bleibt die Werkstatt am Mittwoch der KW 22 geschlossen, fehlen 16 Stunden. Ziehen Sie den Beginn auf Freitag der KW 21 vor. Prüfen Sie, ob Zeichnungen, Material und beide Mitarbeiter dann verfügbar sind. Vereinbaren Sie andernfalls einen anderen Liefertermin."
+        ]
+      ],
+      "steps": [
+        "Bestätigen Sie Datum und Uhrzeit jeder Übergabe.",
+        "Prüfen Sie die Kalender von Werkstatt, Lieferant und Spedition getrennt.",
+        "Planen Sie die Freigabe von Zeichnungen und Material vor dem ersten Fertigungstag."
+      ]
+    }
+  },
+  {
+    "slug": "excel-naar-gedeelde-planning",
+    "source": "",
+    "nl": {
+      "title": "Van losse Excel-bestanden naar één gedeelde planning",
+      "description": "Breng de planningen van werkvoorbereiding, productie en montage samen. Gebruik taakcodes en urentotalen om dubbeltellingen op te sporen.",
+      "sections": [
+        [
+          "Kies één proefproject",
+          "Neem een lopende order die meerdere afdelingen raakt. Bewaar een gedateerde kopie van elk bronbestand. Spreek een peilmoment af en wijs per afdeling iemand aan die vanaf dat moment de wijzigingen bijhoudt."
+        ],
+        [
+          "Geef elke taak een vaste code",
+          "Gebruik bijvoorbeeld P104-10 voor tekenwerk, P104-20 voor productie en P104-30 voor montage. Komt P104-20 in twee bestanden voor, vergelijk dan de omschrijving, de afdeling en de periode voordat je de regels samenvoegt. Een tweede ploeg kan een eigen deelopdracht hebben."
+        ],
+        [
+          "Verklaar het verschil in uren",
+          "De projectlijst bevat 12 uur tekenwerk, 48 uur productie en 16 uur montage. De werkplaatslijst herhaalt dezelfde 48 productie-uren. Optellen geeft 124 uur. Na controle van de dubbele regel resteert 76 uur. Bewaar de verwijzing naar beide bronregels bij de correctie."
+        ],
+        [
+          "Oefen een wijziging met twee collega’s",
+          "Laat de planner de montage één werkdag verplaatsen. Vraag de uitvoerder daarna om zonder losse bijlage de nieuwe datum en de 16 montage-uren op te zoeken. Als beiden dezelfde gegevens zien, kun je de oude planningsbestanden voor dit project alleen-lezen maken."
+        ]
+      ],
+      "steps": [
+        "Vergelijk na de overdracht per afdeling de taken, uren en einddata.",
+        "Wijs per taak één verantwoordelijke aan voor het wijzigen van de planning.",
+        "Spreek af waar collega’s de actuele versie openen en wanneer je deze samen controleert."
+      ]
+    },
+    "en": {
+      "title": "Move from separate Excel files to one shared schedule",
+      "description": "Combine engineering, fabrication and installation schedules. Use task codes and labour totals to catch duplicate work before the team switches over.",
+      "sections": [
+        [
+          "Choose one pilot project",
+          "Pick a current order involving several departments. Keep a dated copy of each original file. Agree a cut-off time and nominate one person per department to record any subsequent changes."
+        ],
+        [
+          "Give each task a stable code",
+          "Use P104-10 for drawings, P104-20 for fabrication and P104-30 for installation. If P104-20 appears in two files, compare the description, department and dates before combining the entries. A second crew may have a separate work package."
+        ],
+        [
+          "Reconcile the labour totals",
+          "The project sheet lists 12 hours for drawings, 48 for fabrication and 16 for installation. The workshop sheet repeats the same 48 fabrication hours. Adding both files gives 124 hours. Removing the confirmed duplicate leaves 76 hours. Record which two rows explain the adjustment."
+        ],
+        [
+          "Rehearse a change with two colleagues",
+          "Ask the planner to move installation by one working day. Have the site supervisor find the new date and the 16 installation hours without opening a separate attachment. Once both see the same information, make the old schedules for this project read-only."
+        ]
+      ],
+      "steps": [
+        "Compare task counts, hours and completion dates by department after the move.",
+        "Assign one person to maintain each task’s schedule.",
+        "Agree where colleagues will find the live version and when the team will review it."
+      ]
+    },
+    "de": {
+      "title": "Von einzelnen Excel-Dateien zu einem gemeinsamen Terminplan",
+      "description": "Führen Sie die Pläne für Konstruktion, Fertigung und Montage zusammen. Mit Aufgabencodes und Stundensummen erkennen Sie doppelte Einträge.",
+      "sections": [
+        [
+          "Ein Pilotprojekt auswählen",
+          "Wählen Sie einen laufenden Auftrag, an dem mehrere Abteilungen beteiligt sind. Sichern Sie von jeder Quelldatei eine Kopie mit Datum. Legen Sie einen Stichtag fest und benennen Sie je Abteilung eine Person, die spätere Änderungen erfasst."
+        ],
+        [
+          "Jeder Aufgabe einen festen Code geben",
+          "Verwenden Sie etwa P104-10 für Zeichnungen, P104-20 für die Fertigung und P104-30 für die Montage. Steht P104-20 in zwei Dateien, vergleichen Sie vor dem Zusammenführen Beschreibung, Abteilung und Zeitraum. Eine zweite Mannschaft kann einen eigenen Teilauftrag haben."
+        ],
+        [
+          "Differenzen bei den Stunden klären",
+          "Die Projektliste enthält 12 Stunden für Zeichnungen, 48 für die Fertigung und 16 für die Montage. Die Werkstattliste enthält dieselben 48 Fertigungsstunden. Beide Dateien ergeben zusammen 124 Stunden. Nach Abzug des bestätigten Doppeleintrags bleiben 76 Stunden. Dokumentieren Sie, welche beiden Zeilen die Korrektur erklären."
+        ],
+        [
+          "Eine Änderung zu zweit erproben",
+          "Lassen Sie den Planer die Montage um einen Arbeitstag verschieben. Der Bauleiter soll danach den neuen Termin und die 16 Montagestunden ohne separaten Anhang finden. Sehen beide denselben Stand, können Sie die alten Projektpläne mit einem Schreibschutz versehen."
+        ]
+      ],
+      "steps": [
+        "Vergleichen Sie nach der Übernahme Aufgaben, Stunden und Endtermine je Abteilung.",
+        "Benennen Sie für jede Aufgabe eine Person, die den Termin pflegt.",
+        "Vereinbaren Sie, wo das Team den aktuellen Plan öffnet und wann Sie ihn gemeinsam prüfen."
+      ]
+    }
+  }
+]

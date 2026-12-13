@@ -1,0 +1,28 @@
+.reading{overflow-wrap:anywhere}
+.reading :focus-visible{outline:3px solid #ed9228;outline-offset:4px}
+.reading nav a[aria-current]{color:#102b42;background:white;border-radius:4px;padding:2px 6px}
+.reading img{display:block;width:100%;height:auto;max-height:380px;object-fit:contain;background:white;border:1px solid #d6e0e7;border-radius:10px}
+.reading .lead{font-size:clamp(18px,2vw,21px);line-height:1.55;color:#38536c}
+.reading small{font-weight:750;color:var(--accent);letter-spacing:.08em;text-transform:uppercase}
+.reading-grid{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:clamp(16px,3vw,34px);align-items:start}
+.reading-grid article{padding:clamp(16px,3.8vw,42px)}
+.reading-grid h1{font-size:clamp(30px,3.6vw,43px)}
+.reading-grid article section{padding:25px 0 0;margin:25px 0 0;border:0;border-top:1px solid #d6e0e7;border-radius:0}
+.reading-grid h2{font-size:clamp(21px,2.5vw,25px)}
+.reading-grid p,.reading-grid li{font-size:17px;line-height:1.7}
+.reading-grid ol{padding-left:1.4em}
+.reading-grid li{margin:12px 0;padding-left:4px}
+.reading-grid li::marker{font-weight:700;color:var(--accent)}
+.reading-grid aside{margin:20px 0;position:sticky;top:24px;padding-top:12px}
+.reading-grid aside h2{font-size:19px}
+.reading-grid aside a{display:block;padding:11px 0;line-height:1.35;border-top:1px solid #cedbe4;text-decoration:none}
+.reading-grid aside a:hover{text-decoration:underline}
+.reading-grid aside img{margin:8px 0}
+.guide-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.guide-list a{display:flex;flex-direction:column;gap:12px;border:1px solid #d6e0e7;padding:19px;border-radius:10px;text-decoration:none}
+.guide-list a:hover{border-color:var(--accent);background:#f7fafb}
+.guide-list span{font-size:15px;font-weight:400;color:#334c60}
+.guide-list strong{font-size:19px;line-height:1.35}
+.guide-list a:after{content:"→";margin-top:auto;font-size:21px}
+@media(max-width:780px){.reading-grid{display:block}.reading-grid aside{position:static}.reading-grid aside a:not(:last-child),.reading-grid aside h2{display:none}.reading-grid aside img{max-height:220px}.reading main{padding-top:2px}}
+@media print{.reading-grid{display:block}.reading-grid aside{display:none}.reading-grid h2{break-after:avoid}.reading article{padding:0}.reading-grid p,.reading-grid li{font-size:11pt}}

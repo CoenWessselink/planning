@@ -1,3 +1,4 @@
+import {addReading} from './library.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {content} from './content.mjs'
@@ -29,6 +30,7 @@ const useCases=[
 for(let [i,l] of langs.entries()){
  const t=s=>s.split('|')[i],home=root(l),demo=home+['demo/','demos/','demo'][p],price=home+['tarieven/',t('tarieven/|pricing/|preise/'),t('prijzen|pricing|pricing')][p],suffix=l==='nl'?'':'-'+l
  const image=['/assets/website/planning-gantt-'+l+'.webp','/assets/product-overview'+suffix+'.webp','/assets/images/screenshots/r01-projects-demo.png'][p],video=['/assets/website/product-demo.mp4','/assets/videos/cws-materiaal-tour'+suffix+'.mp4','/assets/product-demo.mp4'][p]
+ const reading = addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,price,demo,write,extra,t})
  const label=t(['Gratis balkenplanning en capaciteitsberekening|Free Gantt chart and capacity calculator|Kostenloser Balkenplan und Kapazitätsrechner','Gratis materieellijst, QR-code en keuringskalender|Free equipment register, QR code and inspection calendar|Kostenlose Geräteliste, QR-Code und Prüfkalender','Gratis lasregister en dossierchecklists|Free weld log and dossier checklists|Kostenlose Nahtliste und Dokumentenchecklisten'][p])
  const intro=t(['Maak een Gantt-planning voor productie en montage, controleer de personeelsuren en download de taken in Excel.|Schedule fabrication and assembly, check staffing hours and download the tasks in Excel.|Fertigung und Montage planen, Personalstunden prüfen und Aufgaben als Excel-Datei herunterladen.','Plan de inzet van gereedschap, maak QR-labels en vergelijk de kosten van huren en kopen voor je bouwproject.|Plan tool use, create QR labels and compare rental and purchase costs for a construction project.|Werkzeuge planen, QR-Etiketten erstellen und Miet- und Kaufkosten für Bauprojekte vergleichen.','Leg een lasinspectie vast en orden de bewijsstukken voor EN 1090 en ISO 3834 in een Excel-dossier.|Log an inspection and organise EN 1090 and ISO 3834 records in an Excel workbook.|Schweißprüfung dokumentieren und Nachweise zu EN 1090 und ISO 3834 in Excel ordnen.'][p])
  const compare=t(['Planningssoftware vergelijken|Compare planning software|Planungssoftware vergleichen','Materieelbeheer vergelijken|Compare equipment software|Geräteverwaltung vergleichen','Lasinspectiesoftware vergelijken|Compare weld inspection software|Schweißprüfsoftware vergleichen'][p])
@@ -42,13 +44,14 @@ for(let [i,l] of langs.entries()){
  const url=urls(l,k),title=k?compare:label,summary=k?desc:intro,canonical=host+url
  const schema={'@context':'https://schema.org','@type':k?'Article':'WebApplication',name:title,headline:title,url:canonical,inLanguage:l,description:summary,image:host+image,...(k?{}:{applicationCategory:'BusinessApplication',operatingSystem:'Web',offers:{'@type':'Offer',price:'0',priceCurrency:'EUR',url:canonical}})}
  let html='<!doctype html><html lang="'+l+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+title+' | '+name+'</title><meta name="description" content="'+summary+'"><meta name="robots" content="'+(index?'index,follow,max-image-preview:large':'noindex,follow')+'"><link rel="canonical" href="'+canonical+'">'+[...langs,'x-default'].map(a=>'<link rel="alternate" hreflang="'+a+'" href="'+host+urls(a==='x-default'?defaultLang:a,k)+'">').join('')+'<meta property="og:image" content="'+host+image+'"><meta property="og:title" content="'+title+'"><meta property="og:url" content="'+canonical+'"><meta property="og:description" content="'+summary+'"><link rel="stylesheet" href="'+dir+'style.css"><script type="application/ld+json">'+JSON.stringify(schema)+'</script>'+(k?'<script defer src="'+dir+'tools.js"></script>':['zip',...(p===1?['qr']:[]),'tools'].map(n=>'<script defer src="'+dir+n+'.js"></script>').join(''))+'</head><body data-file="'+['gantt','equipment','weld'][p]+'"><header><nav><a href="'+home+'">'+name+'</a><a href="'+urls(l,1-k)+'">'+(k?label:compare)+'</a>'+langs.map(a=>'<a lang="'+a+'" href="'+urls(a,k)+'">'+a.toUpperCase()+'</a>').join('')+'</nav></header><main><div class="hero"><div><small>'+name.toUpperCase()+'</small><h1>'+title+'</h1><p>'+summary+'</p>'+links+'</div><video controls playsinline preload="none" poster="'+image+'" src="'+video+'" aria-label="'+name+' demo"></video></div>'+(k?table+cost:'<p>'+t('Zonder account. Je invoer blijft in dit tabblad. Download vóór het sluiten.|No account needed. Entries stay in this tab. Download before closing.|Ohne Konto. Eingaben bleiben in diesem Tab. Vor dem Schließen herunterladen.')+'</p>'+content(p,t))+'<section><h2>'+t('Praktische uitleg|Field guide|Praxishilfe')+'</h2><p>'+guide+'</p><h3>'+t('Verder lezen|Explore|Mehr erfahren')+'</h3><a href="'+urls(l,1-k)+'">'+(k?label:compare)+'</a><details><summary>'+t('Hoe test ik dit met mijn team?|How do I test this with my team?|Wie teste ich das im Team?')+'</summary><p>'+test+'</p></details>'+links+'</section></main><footer><div class="links">'+names.map((n,j)=>'<a href="'+hosts[j]+(l===(j===2?'en':'nl')?'/':'/'+l+'/')+'">'+n+'</a>').join('')+'</div></footer></body></html>'
+ html=html.replace('</main>',reading.listing(k)+'</main>')
  write(url+'index.html',html)
  if(index)extra.push(canonical)
  if(!fs.existsSync(abs(url+'index.html'))||JSON.parse(html.match(/application\/ld\+json\x22>([^<]+)/)[1]).url!==canonical)throw Error('Schema '+url)
  if(/undefined|NaN/.test(html)||!html.includes('<h1>')||!html.includes('hreflang="x-default"'))throw Error(url)
  for(let [,link] of html.matchAll(/(?:src|poster|href)="(\/[^"]*)"/g))if(!link.includes(urls(l,1-k))&&!langs.some(a=>link===urls(a,k))&&!fs.existsSync(abs(link))&&!fs.existsSync(abs(link+'.html')))throw Error('Missing '+link)
  }
- const file=home+'index.html',original=read(abs(file)),block='<aside data-cws-growth="1" style="padding:24px 5%;background:#102b42;color:white;text-align:center"><a style="color:white;font-weight:700" href="'+urls(l,0)+'">'+label+' →</a> &nbsp; · &nbsp; <a style="color:white" href="'+urls(l,1)+'">'+compare+'</a></aside>'
+ const file=home+'index.html',original=read(abs(file)),block='<aside data-cws-growth="1" style="padding:24px 5%;background:#102b42;color:white;text-align:center"><a style="color:white;font-weight:700" href="'+urls(l,0)+'">'+label+' →</a> &nbsp; · &nbsp; <a style="color:white" href="'+urls(l,1)+'">'+compare+'</a> &nbsp; · &nbsp; <a style="color:white" href="'+reading.url+'">'+reading.hub+'</a></aside>'
  if(!original.includes('</main>'))throw Error(file)
  write(file,original.replace('</main>','</main>'+block))
 }
@@ -58,7 +61,7 @@ if(index){
  let list=extra.filter(u=>f==='sitemap.xml'||u.startsWith(host+'/nl/'))
  write(f,s.replace('</urlset>',list.map(u=>'<url><loc>'+u+'</loc></url>').join('\n')+'\n</urlset>'))
  }
- if(extra.length!==6||!read(abs('robots.txt')).includes(host+'/sitemap.xml'))throw Error('Discovery failed: '+name)
+ if(extra.length!==33||!read(abs('robots.txt')).includes(host+'/sitemap.xml'))throw Error('Discovery failed: '+name)
 }
 if(index){let urls=[...fs.readFileSync(out+'/sitemap.xml','utf8').matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]),issues=[],titles=new Set()
 for(let url of urls){
@@ -73,5 +76,5 @@ for(let url of urls){
 if(!urls.length||new Set(urls).size!==urls.length||issues.length)throw Error('Sitemap audit '+JSON.stringify(issues.slice(0,8)))
 console.log('SEO validated: '+urls.length+' unique pages, titles, canonical URLs, H1 and description')
 }
-console.log(name+' growth: 6 pages; sitemap additions '+extra.length)
+console.log(name+' growth: 33 pages; sitemap additions '+extra.length)
 }
