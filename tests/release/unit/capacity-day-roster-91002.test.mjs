@@ -31,3 +31,19 @@ test('B0 resource totals exclude colleagues and count machines and pools by thei
   assert.deepEqual(load('KLEMMEN'),{available:48,planned:8,free:40,pooled:true});
   assert.equal(load('GAS'),null);
 });
+
+test('openings include partial pools, lunch, touching endpoints, maintenance and the edited work itself',()=>{
+  const s=dayPlanningB0(),rows=day.list(s), resources=day.resources(s);
+  const at=(id,startTime,endTime,excludeId)=>day.resourceOpenings(s,resources.find(r=>r.id===id),date,rows,{startTime,endTime,excludeId});
+  assert.equal(at('JAN','08:00','09:00').quantity,0);
+  assert.equal(at('JAN','08:00','09:00','N01').quantity,1);
+  assert.equal(at('JAN','12:30','13:00').quantity,1);
+  assert.equal(at('JAN','12:00','12:30').quantity,0);
+  assert.equal(at('MARK','07:00','08:00').quantity,0);
+  assert.equal(at('LB2','09:00','10:00').quantity,1);
+  assert.equal(at('LB2','09:00','10:01').quantity,0);
+  assert.equal(at('KLEMMEN','08:30','09:30').quantity,2);
+  assert.equal(at('KLEMMEN','09:00','10:00').quantity,6);
+  assert.equal(at('KLEMMEN','09:00','08:00').quantity,0);
+  assert.deepEqual(at('JAN').slots.map(s=>s.start+'-'+s.end),['12:30-13:00','14:00-15:30']);
+});

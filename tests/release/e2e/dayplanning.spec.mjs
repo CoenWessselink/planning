@@ -1054,3 +1054,25 @@ test('free day range and weekend choice follow the planner across all four layou
   await f.locator('[data-scale="detail"]').click();
   await expect(f.locator('[data-dp="date"]')).toHaveValue('2026-12-04');
 });
+
+test('open slots use all reservations and phases restrict the activity choices',async({page,context,request,baseURL})=>{
+  const seed=dayPlanningB0(), rows=seed.ganttV2.byProject['P-26041'].rows;
+  rows.splice(3,0,{id:'Q',type:'summary',name:'Controle',department:'PR'});
+  rows.find(r=>r.id==='T-N03').parentId='Q';
+  const company=await fixture(request,baseURL,seed), f=await openBoard(page,context,baseURL,company);
+  await f.locator('[data-action="filters"]').click();
+  await f.locator('[data-dp="freeFrom"]').fill('08:00');
+  await f.locator('[data-dp="freeTo"]').fill('09:00');
+  await f.locator('[data-dp="freeOnly"]').check();
+  const lists=f.locator('cws-resource-lists');
+  await expect(lists.locator('[data-id="JAN"]')).toHaveCount(0);
+  await expect(lists.locator('[data-id="LB1"]')).toHaveCount(0);
+  await expect(lists.locator('[data-id="LB2"]')).toHaveCount(1);
+  await expect(lists.locator('[data-id="KLEMMEN"]')).toContainText('2 vrij');
+  await f.locator('[data-action="add-assignment"]').first().click();
+  const d=f.getByTestId('dp-assignment-dialog');
+  await d.locator('[name=projectId]').selectOption('P-26041');
+  await d.locator('[name=planningPhase]').selectOption('Q');
+  await expect(d.locator('[name=ganttTaskId] option')).toHaveText(['Los werkpakket','Maatcontrole']);
+  await expect(d.locator('.dp-picker-row:has([data-employee-id=JAN])')).toContainText('14:00–15:30');
+});

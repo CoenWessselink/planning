@@ -307,7 +307,7 @@
       <div class="dp-toolbar"><div class="dp-departments" role="group" aria-label="${esc(t("Afdeling"))}">${departmentTabs}</div><div class="dp-grow"></div>${materialPlanning?`<a class="dp-btn" href="/materiaalplanning/?lang=${esc(L.get?.()||'nl')}" target="_blank" rel="noopener">CWS Materiaal ↗</a>`:''}${dialogs()?.canRequestStaff?.()?button("Personeelsaanvragen","staff-requests"):""}${button("Werknemers", "employee-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageEmployees?.()?button("+ Werknemer","add-person"):""}${button("Middelen", "resource-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageResources?.()?button("+ Middel","add-resource"):""}</div>
       <div class="dp-toolbar"><h2>${esc(periodTitle())}</h2><div class="dp-scales" role="group" aria-label="${esc(t("Schaal"))}">${scales}</div><div class="dp-grow"></div>${button("Vrije periode","custom-range",`aria-pressed="${!!view.periodDays}"`)}${button("Vandaag", "today")}${button("‹", "prev", `aria-label="${esc(t("Vorige periode"))}"`)}<input type="date" class="dp-input" data-dp="date" aria-label="${esc(t("Datum"))}" value="${esc(view.date)}">${button("›", "next", `aria-label="${esc(t("Volgende periode"))}"`)}${edit?button("+ Inplannen","add-assignment","","primary"):""}</div>
       <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${button("Kolommen", "columns")}${personalWarning?button("Persoonlijke weergave herladen","reload-personal"):""}${button("Weergave opslaan", "save-view")}${materialPlanning?button("Bedrijfsplanborden","company-boards"):""}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><div class="dp-grow"></div><select class="dp-select" data-dp="layout" aria-label="${esc(t("Planbordweergave"))}">${[["board","Tijdlijn"],["table","Lijst"],["classic","Klassieke weekplanning"],["calendar","Kalender"]].map(([key,label])=>`<option value="${key}" ${view.layout===key?"selected":""}>${esc(t(label))}</option>`).join("")}</select>${button("Weekend","weekend",`aria-pressed="${showWeekends()}"`)}${button("Afdrukken", "print", "data-print-current")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
-      <div class="dp-filters" ${view.filtersOpen ? "" : "hidden"}><label>${esc(t("Project"))}<select class="dp-select" data-dp="projectId"><option value="">${esc(t("Alle projecten"))}</option>${projects}</select></label><label>${esc(t("Type middel"))}<select class="dp-select" data-dp="resourceType"><option value="">${esc(t("Alle typen"))}</option>${types}</select></label><label>${esc(t("Mens of middel"))}<select class="dp-select" data-dp="resourceId"><option value="">${esc(t("Iedereen / alle middelen"))}</option>${resourceOptions}</select></label><label>${esc(t("Status"))}<select class="dp-select" data-dp="status">${[["all", "Alle statussen"], ["unassigned", "Nog in te plannen"], ["attention", "Aandacht nodig"], ["released", "Vrijgegeven"]].map(([value, label]) => `<option value="${value}" ${view.status === value ? "selected" : ""}>${esc(t(label))}</option>`).join("")}</select></label>${cardControls()}${button("Filters wissen", "clear-filters")}</div>
+      <div class="dp-filters" ${view.filtersOpen ? "" : "hidden"}><label>${esc(t("Project"))}<select class="dp-select" data-dp="projectId"><option value="">${esc(t("Alle projecten"))}</option>${projects}</select></label><label>${esc(t("Type middel"))}<select class="dp-select" data-dp="resourceType"><option value="">${esc(t("Alle typen"))}</option>${types}</select></label><label>${esc(t("Mens of middel"))}<select class="dp-select" data-dp="resourceId"><option value="">${esc(t("Iedereen / alle middelen"))}</option>${resourceOptions}</select></label><label>${esc(t("Status"))}<select class="dp-select" data-dp="status">${[["all", "Alle statussen"], ["unassigned", "Nog in te plannen"], ["attention", "Aandacht nodig"], ["released", "Vrijgegeven"]].map(([value, label]) => `<option value="${value}" ${view.status === value ? "selected" : ""}>${esc(t(label))}</option>`).join("")}</select></label><label><input type="checkbox" data-dp="freeOnly" ${view.freeOnly?"checked":""}> ${esc(t("Alleen beschikbaar in onderlijsten"))}</label><label>${esc(t("Van"))}<input class="dp-input" type="time" data-dp="freeFrom" value="${esc(view.freeFrom||"")}"></label><label>${esc(t("Tot"))}<input class="dp-input" type="time" data-dp="freeTo" value="${esc(view.freeTo||"")}"></label><small>${esc(t("Planning op de gekozen dag. Controleer externe reserveringen en transport in Materiaalplanning."))}</small>${cardControls()}${button("Filters wissen", "clear-filters")}</div>
       <div class="dp-notice" role="status" aria-live="polite" hidden></div></header>`;
   }
   function metricBar() {
@@ -333,7 +333,7 @@
     if (!ids.length && !CP()?.canEdit?.()) return "";
     if (!ids.length) return `<div class="dp-selection-hint">${esc(t("Selecteer werk om te verplaatsen, te delen of af te drukken. Ctrl / Shift voor meerdere boekingen."))}</div>`;
     const editableSelection=editable&&items.every(item=>!item.locked);
-    return `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}"><strong>${ids.length} ${esc(ids.length === 1 ? t("dagboeking geselecteerd") : t("dagboekingen geselecteerd"))}</strong>${editable ? button("Bewerken / verplaatsen", "batch") : ""}${editableSelection?button("Herhalen","repeat-series")+(ids.length>1?button("Productievolgorde toepassen","sequence"):""):""}${editable && dialogs()?.canSimulateMove?.() ? button("Verplaatsing simuleren", "simulate-move") : ""}${editable?button("Delen / uitnodigen", "share"):""}${button("Afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<div class="dp-grow"></div><span class="dp-small">${esc(t("Ctrl / Cmd-klik of Shift-klik voor meerdere boekingen"))}</span></div>`;
+    return `<div class="dp-selectionbar" role="toolbar" aria-label="${esc(t("Acties voor selectie"))}"><strong>${ids.length} ${esc(ids.length === 1 ? t("dagboeking geselecteerd") : t("dagboekingen geselecteerd"))}</strong>${editable ? button("Bewerken / verplaatsen", "batch") : ""}${editableSelection?button("Herhalen","repeat-series")+(ids.length>1?button("Productievolgorde toepassen","sequence"):""):""}${editable && dialogs()?.canSimulateMove?.() ? button("Verplaatsing simuleren", "simulate-move") : ""}${editable&&dialogs()?.canShare?.(items)?button("Delen / uitnodigen", "share"):""}${button("Afdrukken", "print-selection")}${button("Selectie opheffen", "clear-selection")}<div class="dp-grow"></div><span class="dp-small">${esc(t("Ctrl / Cmd-klik of Shift-klik voor meerdere boekingen"))}</span></div>`;
   }
   function groupValues(item, key) {
     if (key === "project") return [{ id: String(item.projectId || "none"), name: projectName(item.projectId) }];
@@ -599,8 +599,11 @@
     for(const r of allResources){
       if(r.active===false||!deptMatch(resourceDept(r)))continue;
       const key=isPerson(r)?"people":isMachine(r)?"machines":"resources", dept=deptName(resourceDept(r));
-      const availability=M().availability(st,r,view.date);
-      const info=availability?.hours==null?t("Rooster onbekend"):number(availability.hours)+" "+t("uur volgens rooster");
+      const available=M().resourceOpenings(st,r,view.date,allItems,{startTime:view.freeFrom,endTime:view.freeTo,context:hoursContext});
+      const timed=!!(view.freeFrom||view.freeTo);
+      if(view.freeOnly&&!(available.quantity>0))continue;
+      const info=!available.known?t("Rooster onbekend"):available.free===null||timed?
+        number(available.quantity)+" "+t("vrij"):number(available.free)+" "+t(r.planningMode==="pool"?"stukuren":"uur")+" "+t("vrij");
       groups[key].items.push({id:String(r.id),label:r.name||r.id,filter:dept,detail:dept+" · "+info});
     }
     for(const [id,p] of Object.entries(st.projects?.byId||{}))groups.projects.items.push({id,label:projectName(id),filter:t(p.status||""),detail:p.client||""});
@@ -708,7 +711,7 @@
     contextNode = document.createElement("div"); contextNode.className = "dp-context-menu"; contextNode.setAttribute("role", "menu");
     const canSplit = items.length === 1 && editable && !items[0].locked && items[0].hours > 0 && items[0].releaseStatus !== "released" && items[0].status !== "gereed";
     const actions = [["details", "Details / benodigdheden"], ...(ids.length === 1 ? [["edit", "Bewerken"]] : []), ...(canSplit ? [["split", "Splitsen"]] : []), ["move", "Selectie verplaatsen"], ["people", "Mensen toevoegen"], ["resources", "Middelen toevoegen"], ["share", "Delen / uitnodigen"], ["release", "Vrijgeven"], ["remove", "Uit dagplanning halen"]];
-    contextNode.innerHTML = `<strong>${esc(bookingCount(ids.length))}</strong>` + actions.filter(([key]) => editable || key==="details").map(([key, label]) => `<button type="button" role="menuitem" data-context-action="${key}">${esc(t(label))}</button>`).join("");
+    contextNode.innerHTML = `<strong>${esc(bookingCount(ids.length))}</strong>` + actions.filter(([key]) => key==="share"?editable&&dialogs()?.canShare?.(items):editable||key==="details").map(([key, label]) => `<button type="button" role="menuitem" data-context-action="${key}">${esc(t(label))}</button>`).join("");
     document.body.append(contextNode);
     contextNode.style.left = `${Math.max(4, Math.min(x, W.innerWidth - contextNode.offsetWidth - 8))}px`;
     contextNode.style.top = `${Math.max(4, Math.min(y, W.innerHeight - contextNode.offsetHeight - 8))}px`;
@@ -889,7 +892,7 @@
       if (action === "resource-details") { const resource = allResources.find(r => String(r.id) === actionNode.dataset.value); return invoke(isPerson(resource) ? "openEmployee" : "openResource", actionNode.dataset.value); }
       if (action === "columns") return invoke("openColumns");
       if (action === "filters") return setState({ filtersOpen: !view.filtersOpen });
-      if (action === "clear-filters") return setState({ projectId: "", resourceType: "", resourceId: "", query: "", status: "all" });
+      if (action === "clear-filters") return setState({freeOnly:false,freeFrom:"",freeTo:"",projectId: "", resourceType: "", resourceId: "", query: "", status: "all" });
       if (action === "toggle-layout") return setState({ layout: view.layout === "board" ? "table" : "board" });
       if (action === "company-boards") return W.CWSBoardGrid?.open();
       if (action === "reload-personal") return personal?.load(true);
@@ -923,6 +926,12 @@
       const target = event.target;
       if (target.dataset.action === "select-all") { selected = target.checked ? new Set(lastItems.map(a => String(a.id))) : new Set(); return updateSelectionDOM(); }
       const field = target.dataset.dp; if (!field || ["query", "paletteQuery"].includes(field)) return;
+      if(field==="freeOnly")return setState({freeOnly:target.checked});
+      if(field==="freeFrom"||field==="freeTo"){
+        setState({[field]:target.value});
+        if((view.freeFrom||view.freeTo)&&!(view.freeFrom&&view.freeTo&&view.freeFrom<view.freeTo))notify(t("Kies een begin- en eindtijd op dezelfde dag."),true);
+        return;
+      }
       if (["cardSize","cardDetail","cardColour","zoom"].includes(field)) return setState({[field]:target.value});
       if (field === "layout") return setState({layout:target.value,datedPeriod:({classic:"week",calendar:"month"})[target.value]||""});
       if (field === "date") {

@@ -239,6 +239,7 @@
     const deptRows=[['',t('Kies een afdeling')],...departments().map(d=>[d.id,d.name||d.id])];
     const body=`<form class="dp-assignment-form" novalidate><div class="dp-dialog-intro">${esc(t(readonly?'Gegevens van het geplande werk.':'Plan het werk en koppel mensen, middelen en benodigdheden aan hetzelfde tijdvak.'))}</div><div class="dp-form-grid">
       ${field('Project',select('projectId',projectRows,original.projectId,readonly||fixedSource?'disabled':''))}
+      ${field('Fase',select('planningPhase',[],'',readonly||fixedSource?'disabled':''))}
       ${field('Activiteit',select('ganttTaskId',[],original.ganttTaskId,readonly||fixedSource?'disabled':''))}
       ${field('Werk',input('title',original.title||'', 'text',`maxlength="240" required ${readonly?'readonly':''}`))}
       ${field('Afdeling',select('departmentId',deptRows,original.departmentId,readonly?'disabled':''))}
@@ -255,7 +256,19 @@
     <section class="dp-form-section"><h3>${esc(t('Uitvoering en vrijgave'))}</h3><div class="dp-form-grid">${field('Gewerkte mensuren',hourInput('actualHours',original.actualHours??'',readonly?'readonly':''))}${field('Resterende mensuren',hourInput('remainingHours',original.remainingHours??'',readonly?'readonly':''))}${field('Status',select('status',[['gepland',t('Gepland')],['bezig',t('In uitvoering')],['gereed',t('Gereed')],['geannuleerd',t('Geannuleerd')]],original.status||'gepland',readonly?'disabled':''))}${field('Vrijgave',select('releaseStatus',[['concept',t('Concept')],['released',t('Vrijgegeven')]],original.releaseStatus,readonly?'disabled':''))}${field('Locatie',input('location',original.location||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Opmerking',`<textarea name="notes" maxlength="10000" rows="2" ${readonly?'readonly':''}>${esc(original.notes||'')}</textarea>`)}</div></section>
     </form>`;
     const d=dialog(readonly?'Werkpakket bekijken':original.source==='manual'||st.planningAssignments?.some(a=>a.id===original.id)?'Werkpakket wijzigen':'Werkpakket plannen',body,{testid:'dp-assignment-dialog'}),form=$('form',d.el);
-    function taskOptions(){const p=form.elements.projectId.value;form.elements.ganttTaskId.innerHTML=options([['',t('Los werkpakket')],...sources.filter(s=>s.projectId===p&&s.ganttTaskId&&(!s.row?.locked||s.ganttTaskId===original.ganttTaskId)).map(s=>[s.ganttTaskId,s.title||s.name||s.id])],original.ganttTaskId);}
+    const phaseOf=s=>String(s?.row?.parentId||s?.row?.parent||"");
+    function taskOptions(reset=true){
+      const p=form.elements.projectId.value, phase=form.elements.planningPhase;
+      const tasks=sources.filter(s=>s.projectId===p&&s.ganttTaskId&&(!s.row?.locked||s.ganttTaskId===original.ganttTaskId));
+      if(reset){
+        const ids=new Set(tasks.map(phaseOf));
+        const rows=(st.ganttV2?.byProject?.[p]?.rows||[]).filter(row=>ids.has(String(row.id)));
+        phase.innerHTML=options([['',t('Alle fasen')],...rows.map(row=>[row.id,row.name||row.title||row.id])],phaseOf(tasks.find(s=>s.ganttTaskId===original.ganttTaskId)));
+        phase.disabled=readonly||fixedSource||!rows.length;
+      }
+      const filtered=tasks.filter(s=>!phase.value||phaseOf(s)===phase.value);
+      form.elements.ganttTaskId.innerHTML=options([['',t('Los werkpakket')],...filtered.map(s=>[s.ganttTaskId,s.title||s.name||s.id])],original.ganttTaskId);
+    }
     const assignmentPlan=original.staffPlan||{};
     const staff=document.createElement('details');
     staff.className='dp-form-section';staff.dataset.staffPlan='';
@@ -346,9 +359,17 @@
       const all=M().resources(state()).filter(r=>r.active!==false||employeeSet.has(r.id)||bookingMap.has(r.id));
       for(const id of employeeSet)if(!all.some(r=>r.id===id&&r.type==='employee'))all.push({id,name:id,type:'employee',active:false});
       for(const id of bookingMap.keys())if(!all.some(r=>r.id===id&&r.type!=='employee'))all.push({id,name:id,type:'equipment',active:false});
+      const day=form.elements.date.value, planning=state(), bookings=M().list(planning), context=M().calculationContext(planning,all);
+      const slotLabel=r=>{
+        if(r.active===false)return t('Inactief');
+        const result=M().resourceOpenings(planning,r,day,bookings,{excludeId:original.id,context});
+        if(!result.known)return t('Rooster onbekend');
+        if(!result.slots.length)return t('Niet beschikbaar');
+        return t('Vrij')+' '+result.slots.map(slot=>slot.start+'–'+slot.end).join(', ')+' · '+fmt(result.free)+' '+t('uur');
+      };
       const people=all.filter(r=>r.type==='employee'&&(!peopleSearch||[r.name,r.dept,(r.skills||[]).join?.(' ')||r.skills].join(' ').toLowerCase().includes(peopleSearch)));
       const means=all.filter(r=>r.type!=='employee'&&(!type||(r.customType||r.type)===type)&&(!resourceSearch||[r.name,r.customType,r.type,r.unit].join(' ').toLowerCase().includes(resourceSearch)));
-      $('[data-picker="people"]',form).innerHTML=people.map(r=>`<label class="dp-picker-row${employeeSet.has(r.id)?' selected':''}"><input type="checkbox" data-employee-id="${esc(r.id)}" value="${esc(r.id)}" ${employeeSet.has(r.id)?'checked':''} ${readonly?'disabled':''}><span><strong>${esc(r.name||r.id)}</strong><small>${esc(deptLabel(r.dept||r.department))}${r.skills?.length?' · '+esc(Array.isArray(r.skills)?r.skills.join(', '):r.skills):''}</small></span><span class="dp-resource-note">${esc(r.active===false?t('Inactief'):t('Beschikbaarheid wordt gecontroleerd'))}</span></label>`).join('')||`<p class="dp-empty">${esc(t('Geen medewerkers gevonden. Voeg medewerkers toe via Instellingen.'))}</p>`;
+      $('[data-picker="people"]',form).innerHTML=people.map(r=>`<label class="dp-picker-row${employeeSet.has(r.id)?' selected':''}"><input type="checkbox" data-employee-id="${esc(r.id)}" value="${esc(r.id)}" ${employeeSet.has(r.id)?'checked':''} ${readonly?'disabled':''}><span><strong>${esc(r.name||r.id)}</strong><small>${esc(deptLabel(r.dept||r.department))}${r.skills?.length?' · '+esc(Array.isArray(r.skills)?r.skills.join(', '):r.skills):''}</small></span><span class="dp-resource-note">${esc(slotLabel(r))}</span></label>`).join('')||`<p class="dp-empty">${esc(t('Geen medewerkers gevonden. Voeg medewerkers toe via Instellingen.'))}</p>`;
       $('[data-picker="resources"]',form).innerHTML=means.map(r=>`<div class="dp-picker-row${bookingMap.has(r.id)?' selected':''}"><label><input type="checkbox" data-resource-id="${esc(r.id)}" value="${esc(r.id)}" ${bookingMap.has(r.id)?'checked':''} ${readonly?'disabled':''}><span><strong>${esc(r.name||r.id)}</strong><small>${esc(typeLabel(r))} · ${esc(r.active===false?t('Inactief'):modeLabel(r.planningMode))}</small></span></label><div class="dp-picker-quantity">${['pool','consumable'].includes(r.planningMode)?`<label>${esc(t('Aantal'))}<input type="number" min="0.01" step="any" name="resourceQty:${esc(r.id)}" value="${esc(bookingMap.get(r.id)||1)}" aria-label="${esc(t('Aantal')+' '+(r.name||r.id))}" ${readonly?'readonly':''}></label><span>${esc(r.unit||t('stuks'))} / ${fmt(r.quantity)}</span>`:''}</div></div>`).join('')||`<p class="dp-empty">${esc(t('Geen middelen gevonden. Voeg een eigen middel toe.'))}</p>`;
       $$('[data-employee-id]',form).forEach(n=>n.onchange=()=>{n.checked?employeeSet.add(n.value):employeeSet.delete(n.value);n.closest('.dp-picker-row').classList.toggle('selected',n.checked);preview();});
       $$('[data-resource-id]',form).forEach(n=>n.onchange=()=>{const q=form.elements.namedItem('resourceQty:'+n.value)?.value||1;n.checked?bookingMap.set(n.value,Number(q)):bookingMap.delete(n.value);n.closest('.dp-picker-row').classList.toggle('selected',n.checked);preview();});
@@ -613,7 +634,14 @@
       if (team) team.employeeIds.forEach(id => employeeSet.add(id));
       form.elements.crew.value = ''; renderPickers(); preview();
     };
-    form.elements.projectId.onchange=()=>{original.ganttTaskId='';taskOptions();chooseSource();};form.elements.ganttTaskId.onchange=()=>chooseSource();
+    form.elements.projectId.onchange=()=>{original.ganttTaskId='';taskOptions();chooseSource();};
+    form.elements.planningPhase.onchange=()=>{original.ganttTaskId='';taskOptions(false);chooseSource();};
+    form.elements.ganttTaskId.onchange=()=>{
+      const task=sources.find(s=>s.projectId===form.elements.projectId.value&&s.ganttTaskId===form.elements.ganttTaskId.value);
+      if(task)form.elements.planningPhase.value=phaseOf(task);
+      chooseSource();
+    };
+    form.elements.date.addEventListener('change',()=>renderPickers());
     if(!readonly&&!fixedSource){
       form.addEventListener('input',trackEdit);
       form.addEventListener('change',trackEdit);
@@ -688,7 +716,7 @@
     if(readonly) $$('[data-action="calculate-hours"],[data-action="new-resource"],[data-action="add-requirement"],[data-remove-requirement]',form).forEach(n=>n.remove());
     else if(!canManage()) $('[data-action="new-resource"]',form)?.remove();
     form.onsubmit=e=>e.preventDefault();d.action('Sluiten',()=>d.close());
-    if(original.id&&canEdit(original.departmentId)&&st.planningAssignments?.some(a=>a.id===original.id))d.action('Delen / uitnodigen',()=>openShare([original.id]));
+    if(original.id&&canShare([original]))d.action('Delen / uitnodigen',()=>openShare([original.id]));
     if(!readonly&&canManage()&&Number(original.remainingHours)>0)d.action('Restwerk opnieuw plannen',()=>{d.close();openRemaining(original.id);});
     if(original.locked&&canEdit(original.departmentId))d.action('Ontgrendelen',async()=>{await saveItems([{...original,locked:false}]);d.close();openAssignment({assignmentId:original.id});});
     if(!readonly){
@@ -1295,9 +1323,18 @@
   }
 
   async function request(url,body){const response=await fetch(url,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{Accept:'application/json'},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||t('De aanvraag is niet gelukt.'));return data;}
+  function canShare(items){
+    const user=C().getCurrentUser?.()||{}, current=state();
+    if(user.accessScope==='projects'||user.supportReadOnly||!['admin','planner','afdelingsplanner'].includes(user.role))return false;
+    const saved=new Set((current.planningAssignments||[]).filter(a=>!a.deleted&&!a.deletedAt).map(a=>a.id));
+    return items.length>0&&items.every(a=>{
+      const project=current.projects?.byId?.[a.projectId];
+      return saved.has(a.id)&&canEdit(a.departmentId)&&project&&!project.deleted&&!project.deletedAt&&!project.isDeleted;
+    });
+  }
   function openShare(ids=[]){
     const items=[...new Set(typeof ids==='string'?[ids]:ids)].map(getAssignment).filter(Boolean);if(!items.length)return toast(t('Selecteer eerst één of meer opgeslagen werkpakketten.'));
-    if(items.some(a=>!canEdit(a.departmentId)))return toast(t('Je hebt geen rechten om deze werkpakketten te delen.'));
+    if(!canShare(items))return toast(t('Je hebt geen rechten om deze werkpakketten te delen.'));
     const employees=new Map(M().resources(state()).map(r=>[r.id,r])),recipients=[...new Map(items.flatMap(a=>a.employeeIds||[]).map(id=>employees.get(id)).filter(r=>r?.email).map(r=>[r.email.toLowerCase(),r])).values()];
     const d=dialog('Delen / uitnodigen',`<form class="dp-share-form"><p>${esc(t('De ontvanger ziet alleen het gedeelde werkpakket en meldt zich aan met het opgegeven e-mailadres.'))}</p><div class="dp-share-work">${items.map(a=>`<div><strong>${esc(a.title)}</strong><span>${esc(projectLabel(a.projectId)+' · '+a.date+' '+a.startTime+'–'+a.endTime)}</span></div>`).join('')}</div><div class="dp-form-grid">${field('E-mailadres ontvanger',input('email','','email','required maxlength="254" list="dp-recipient-emails"'))}${field('Naam ontvanger',input('displayName','','text','maxlength="120"'))}${field('Geldig tot',input('expiresAt',M().addDays(today(),7),'date','required'))}${field('Bevestiging vragen',select('requireConfirmation',[['true',t('Ja, reactie vereist')],['false',t('Alleen delen')]],'true'))}</div><datalist id="dp-recipient-emails">${recipients.map(r=>`<option value="${esc(r.email)}">${esc(r.name||r.email)}</option>`).join('')}</datalist>${recipients.length?`<div class="dp-share-recipients">${recipients.map(r=>`<button type="button" class="dp-button" data-recipient="${esc(r.email)}" data-name="${esc(r.name||'')}">${esc(r.name||r.email)}</button>`).join('')}</div>`:''}<div class="dp-share-output" data-share-output aria-live="polite"></div><h3>${esc(t('Uitnodigingen en reacties'))}</h3><div data-share-status>${esc(t('Laden…'))}</div></form>`,{testid:'dp-share-dialog'});const form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
     $$('[data-recipient]',form).forEach(n=>n.onclick=()=>{form.elements.email.value=n.dataset.recipient;form.elements.displayName.value=n.dataset.name;});
@@ -1305,5 +1342,5 @@
     async function create(sendEmail){if(!form.reportValidity())return;await persist('before-planning-share');const results=[];for(const a of items){if(!state().planningAssignments?.some(x=>x.id===a.id))throw new Error(t('Sla het werkpakket eerst op voordat je het deelt.'));const data=await request('/api/planning-share',{action:'create',assignmentId:a.id,email:form.elements.email.value.trim(),displayName:form.elements.displayName.value.trim(),expiresAt:new Date(form.elements.expiresAt.value+'T23:59:59').toISOString(),requireConfirmation:form.elements.requireConfirmation.value==='true',sendEmail});results.push({title:a.title,...data});$('[data-share-output]',form).innerHTML=results.map(r=>`<div class="dp-share-result"><strong>${esc(r.title)}</strong><p>${esc(t(r.emailSent?'Uitnodiging verstuurd.':r.deliveryStatus==='sending'?'Deel-link aangemaakt. De uitkomst van de e-mailverzending is nog onzeker. Er wordt niet automatisch opnieuw verstuurd.':sendEmail?'Deel-link aangemaakt. De e-mailverzending is niet bevestigd; gebruik de link hieronder.':'Deel-link aangemaakt.'))}</p><input readonly value="${esc(r.shareUrl||r.url||'')}" aria-label="${esc(t('Deel-link'))}"><button type="button" class="dp-button" data-copy-share="${esc(r.shareUrl||r.url||'')}">${esc(t('Link kopiëren'))}</button></div>`).join('');}$$('[data-copy-share]',form).forEach(n=>n.onclick=async()=>{try{await navigator.clipboard.writeText(n.dataset.copyShare);n.textContent=t('Gekopieerd');}catch(_){n.previousElementSibling.select();}});await refresh();}
     d.action('Sluiten',()=>d.close());d.action('Deel-link maken',()=>create(false),{testid:'dp-create-share'});d.action('Uitnodiging versturen',()=>create(true),{primary:true,testid:'dp-send-share'});refresh();return d;
   }
-  window.CWS_DayPlanningDialogs={canRequestStaff,openStaffRequests,canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,openSeries,openBatch,openSplit,openRemaining,openShare,print,saveItems};
+  window.CWS_DayPlanningDialogs={canRequestStaff,openStaffRequests,canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,openSeries,openBatch,openSplit,openRemaining,canShare,openShare,print,saveItems};
 })();

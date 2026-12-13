@@ -3,6 +3,12 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Vrij":{"en":"Free","de":"Frei"},
+    "Alle fasen":{"en":"All phases","de":"Alle Phasen"},
+    "Alleen beschikbaar in onderlijsten":{"en":"Only available people and resources in lower lists","de":"In unteren Listen nur verfügbare Personen und Ressourcen"},
+    "Planning op de gekozen dag. Controleer externe reserveringen en transport in Materiaalplanning.":{"en":"Selected day in Planning. Check external reservations and transport in Material planning.","de":"Gewählter Tag in Planning. Externe Reservierungen und Transport in der Materialplanung prüfen."},
+    "Kies een begin- en eindtijd op dezelfde dag.":{"en":"Select start and end times on the same day.","de":"Start und Ende am selben Tag wählen."},
+    "vrij":{"en":"free","de":"frei"},
     "Begindatum":{"en":"Start date","de":"Anfangsdatum"},
     "Ook boekingen buiten de bordperiode":{"en":"Include bookings outside the board dates","de":"Auch Buchungen außerhalb des dargestellten Zeitraums"},
     "Vrije periode omvat ook dagen buiten het bord. De huidige filters blijven gelden.":{"en":"A custom range includes dates outside the board. Current filters still apply.","de":"Ein freier Zeitraum umfasst auch Tage außerhalb der Plantafel. Aktuelle Filter bleiben aktiv."},

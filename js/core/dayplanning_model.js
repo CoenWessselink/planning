@@ -182,6 +182,51 @@
       return person?.active && person.type === "employee" ? sum + productiveHours(st, item, person, ctx) : sum;
     }, 0));
   }
+  // Half-open time slots. Respect both reservations that started earlier
+  // and a different quantity at each boundary, including the lunch break.
+  function resourceOpenings(st, resource, date, items, {startTime,endTime,excludeId,context}={}) {
+    const supply=supplyFor(st,context||calculationContext(st),resource,date);
+    const person=resource.type==="employee", stock=resource.planningMode==="consumable";
+    const limit=resource.planningMode==="pool"||stock?number(resource.quantity):1;
+    const empty={known:false,slots:[],free:null,quantity:null};
+    if(resource.planningMode==="requirement"||limit===null||!validDate(date))return empty;
+    let used=0;
+    const busy=[];
+    for(const row of items){
+      if(row.id===excludeId||row.status==="geannuleerd"||(!stock&&row.date!==date))continue;
+      const qty=person?(arr(row.employeeIds).includes(resource.id)?1:0):number(arr(row.resourceBookings).find(b=>b.resourceId===resource.id)?.quantity);
+      if(!qty)continue;
+      if(stock){used+=qty;continue;}
+      const span=interval(row);if(!span)continue;
+      const spans=person?subtract([span],intervals(supply.breaks)):[span];
+      used+=qty*duration(spans);
+      for(const part of spans)busy.push({...part,qty});
+    }
+    if(stock)return {known:true,slots:[],free:null,quantity:resource.active===false?0:Math.max(0,round(limit-used))};
+    const free=supply.hours===null?null:Math.max(0,round(limit*supply.hours-used));
+    if(!supply.known)return {...empty,free};
+    const requested=interval({startTime,endTime}), freeIntervals=intervals(supply.intervals);
+    const required= requested?(person?subtract([requested],intervals(supply.breaks)):[requested]):freeIntervals;
+    const capacity=person?freeIntervals:intervals(supply.reservationIntervals);
+    const slots=[];
+    for(const work of capacity){
+      const cuts=[...new Set([work.start,work.end,...busy.flatMap(b=>[b.start,b.end]).filter(t=>t>work.start&&t<work.end)])].sort((a,b)=>a-b);
+      for(let i=1;i<cuts.length;i++){
+        const start=cuts[i-1],end=cuts[i];
+        const quantity=round(limit-busy.reduce((n,b)=>n+(b.start<=start&&b.end>start?b.qty:0),0));
+        if(quantity<=0)continue;
+        if(slots.at(-1)?.end===start&&slots.at(-1).quantity===quantity)slots.at(-1).end=end;
+        else slots.push({start,end,quantity});
+      }
+    }
+    let quantity=slots.reduce((max,s)=>Math.max(max,s.quantity),0);
+    if(requested){
+      quantity=!required.length||subtract(required,slots).length?0:slots.reduce((min,s)=>required.some(p=>overlaps(p,s))?Math.min(min,s.quantity):min,limit);
+      if(free!==null&&duration(required)>0)quantity=Math.min(quantity,Math.floor((free+1e-6)/duration(required)));
+    }
+    if(free===0||(!requested&&(startTime||endTime)))quantity=0;
+    return {known:true,free,quantity,slots:free===0?[]:slots.map(s=>({start:timeString(s.start),end:timeString(s.end),quantity:s.quantity}))};
+  }
   // Count each person's own work, and each booked unit of a pool. Other
   // projects remain occupied even when a search has hidden their cards.
   function resourceLoad(st, resource, items, start, end, {skipWeekend=false, context} = {}) {
@@ -416,6 +461,6 @@
     const stored = new Set(draft.planningAssignments.map(row => row.id)); for (const row of result.items) if (!stored.has(row.id)) { draft.planningAssignments.push(clone(row)); stored.add(row.id); }
     return result;
   }
-  const api = { version: 1, weldInspectionUrl, weldInspectionTarget, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, resourceLoad, metrics, validate, applyToDraft, materialize, shift, splitNightShift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
+  const api = { version: 1, weldInspectionUrl, weldInspectionTarget, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, resourceOpenings, resourceLoad, metrics, validate, applyToDraft, materialize, shift, splitNightShift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
   root.CWS_DayPlanningModel = api;
 })(typeof window !== "undefined" ? window : globalThis);
