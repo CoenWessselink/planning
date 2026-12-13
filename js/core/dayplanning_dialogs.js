@@ -371,8 +371,21 @@
       if(val('skillList').trim()||original.requiredSkills)extras.requiredSkills=[...new Set(val('skillList').split(',').map(v=>v.trim()).filter(Boolean))];
       return M().normalize({...original,...extras,dayPlanningVersion:1,projectId:val('projectId'),ganttTaskId:val('ganttTaskId'),title:val('title').trim(),departmentId:val('departmentId'),date:val('date'),startTime:val('startTime'),endTime:form.elements.overnight?.checked?val('endTime'):dayEnd(val('startTime'),val('endTime')),hours:number('hours'),requiredPeople:number('requiredPeople'),employeeIds:[...employeeSet],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[],resourceBookings:[...bookingMap].map(([resourceId,quantity])=>({resourceId,quantity})),requirements,actualHours:number('actualHours'),remainingHours:number('remainingHours'),status:val('status'),releaseStatus:val('releaseStatus'),location:val('location').trim(),notes:val('notes').trim()});
     }
-    function shiftRows(item) {
-      return form.elements.overnight?.checked ? M().splitNightShift(state(),item) : [item];
+    const handoff=document.createElement('div');
+    if(form.elements.crew){
+      handoff.hidden=true;
+      handoff.innerHTML=field('Ploeg na middernacht',select('reliefCrew',[['',t('Zelfde medewerkers')],...M().crews(st).map(team=>[team.id,team.name])],''));
+      form.elements.crew.closest('label').after(handoff);
+    }
+    function shiftRows(item,unassigned=false) {
+      const overnight=form.elements.overnight?.checked;
+      const afterMidnight=overnight&&M().timeMinutes(item.endTime)>0;
+      handoff.hidden=!afterMidnight;
+      if(!overnight)return [item];
+      const id=!unassigned&&afterMidnight&&form.elements.reliefCrew?.value;
+      const team=id&&M().crews(state()).find(team=>team.id===id);
+      if(id&&!team)throw new Error(t('Kies de ploeg na middernacht opnieuw.'));
+      return M().splitNightShift(state(),item,team?.employeeIds);
     }
     function preview(){
       const box=$('[data-testid="dp-assignment-preview"]',form);
@@ -386,6 +399,17 @@
         const issues=[...check.errors,...check.warnings].slice(0,5).map(issue=>
           `<p class="${check.errors.includes(issue)?'dp-error-text':'dp-warning-text'}">${esc(t(issue.message))}</p>`).join('');
         box.innerHTML=`<div class="dp-preview-totals"><span><strong>${fmt(metrics.requiredHours)}</strong> ${esc(t('benodigde mensuren'))}</span><span><strong>${fmt(metrics.assignedHours)}</strong> ${esc(t('ingeplande mensuren'))}</span><span><strong>${fmt(metrics.unassignedHours)}</strong> ${esc(t('mensuren toe te wijzen'))}</span></div>${split}${issues}`;
+        if(rows.length===2){
+          const names=new Map(M().resources(state()).map(resource=>[resource.id,resource.name]));
+          const labels=[['travelHours','Reistijd (uur)'],['setupHours','Omsteltijd (uur)'],['overtimeHours','Overwerk (uur)']];
+          for(const row of rows){
+            const details=document.createElement('p');
+            details.dataset.shiftDay=row.date;
+            const parts=labels.filter(([key])=>row.staffPlan?.[key]!=null).map(([key,label])=>t(label)+' '+fmt(row.staffPlan[key]));
+            details.textContent=[row.date,row.employeeIds.map(id=>names.get(id)||'—').join(', '),...parts].filter(Boolean).join(' · ');
+            box.append(details);
+          }
+        }
         const checks=document.createElement('details');
         checks.dataset.releaseReview='';
         const title=document.createElement('summary');
@@ -799,11 +823,11 @@
         else item={...item,source:'manual',hoursSource:item.hoursSource||'manual-assignment'};
         const options={replacingIds:[original.id]};
         const draft={...item,releaseStatus:'concept',employeeIds:[],resourceBookings:[],equipmentIds:[],toolIds:[],vehicleIds:[],workspaceIds:[]};
-        const rows=shiftRows(unassigned?draft:item);
+        const rows=shiftRows(unassigned?draft:item,unassigned);
         const check=M().validate(state(),rows,options);
         if(!check.ok){
           d.error(check.errors);
-          if(unassignedButton)unassignedButton.hidden=!isNew()||!(item.employeeIds.length||item.resourceBookings.length)||!M().validate(state(),shiftRows(draft),options).ok;
+          if(unassignedButton)unassignedButton.hidden=!isNew()||!(item.employeeIds.length||item.resourceBookings.length)||!M().validate(state(),shiftRows(draft,true),options).ok;
           return;
         }
         if(isNew())localCreations.add(original.id);

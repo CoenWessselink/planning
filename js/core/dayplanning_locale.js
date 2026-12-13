@@ -3,6 +3,9 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Ploeg na middernacht":{"en":"Crew after midnight","de":"Team nach Mitternacht"},
+    "Zelfde medewerkers":{"en":"Same employees","de":"Dieselben Mitarbeiter"},
+    "Kies de ploeg na middernacht opnieuw.":{"en":"Select the crew after midnight again.","de":"Wählen Sie das Team nach Mitternacht erneut."},
     "Onderlijsten aanpassen":{"en":"Customize lower lists","de":"Untere Listen anpassen"},
     "Standaardindeling":{"en":"Default layout","de":"Standardlayout"},
     "Persoonlijke afdruk":{"en":"Personal printout","de":"Persönlicher Ausdruck"},

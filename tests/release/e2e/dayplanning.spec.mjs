@@ -718,8 +718,8 @@ test('lasinspectie uit een werkpakket blijft na opslaan uitsluitend bij het geko
 test('vaste montageploeg boekt een nachtdienst op twee kalenderdagen en bewaart de werkelijke uren', async ({page,context,request,baseURL}, info) => {
   await page.setViewportSize({width:1680,height:1100});
   const seed = dayPlanningB0();
-  const members = ['MONTEUR-A','MONTEUR-B'];
-  for (const id of members) {
+  const members = ['MONTEUR-A','MONTEUR-B'],relief=['MONTEUR-C','MONTEUR-D'];
+  for (const id of [...members,...relief]) {
     const person = {id, name:id, dept:'PR', type:'employee', active:true, ma:2,di:6,
       workIntervals:{ma:[{start:'22:00',end:'24:00'}],di:[{start:'00:00',end:'06:00'}]}};
     seed.settings.tables.employees.push(person);
@@ -740,6 +740,12 @@ test('vaste montageploeg boekt een nachtdienst op twee kalenderdagen en bewaart 
   const storedState = async () => (await serverState(request,baseURL,company)).state;
   await expect.poll(async()=>Object.values((await storedState()).settings.datasets?.teams?.byId || {}).find(t=>t.name==='Montage nacht')?.employeeIds).toEqual(members);
 
+  await frame.locator('#dsAdd').click();
+  const nextRow=frame.locator('#dsRows tr').filter({hasNotText:'Montage nacht'}).first();
+  await nextRow.locator('td').first().fill('Montage ochtend');
+  await nextRow.locator('td').first().press('Tab');
+  await nextRow.getByRole('listbox').selectOption(relief);
+  await expect.poll(async()=>Object.values((await storedState()).settings.datasets?.teams?.byId || {}).find(t=>t.name==='Montage ochtend')?.employeeIds).toEqual(relief);
   frame = await openBoard(page,context,baseURL,company);
   await frame.locator('.dp-toolbar [data-action="add-assignment"]').click();
   const dialog = frame.getByTestId('dp-assignment-dialog');
@@ -752,13 +758,22 @@ test('vaste montageploeg boekt een nachtdienst op twee kalenderdagen en bewaart 
   await dialog.locator('[data-action=calculate-hours]').click();
   await expect(dialog.locator('[name=hours]')).toHaveValue('16');
   await dialog.locator('[name=crew]').selectOption({label:'Montage nacht'});
+  await dialog.locator('[name=reliefCrew]').selectOption({label:'Montage ochtend'});
+  await dialog.locator('[data-staff-plan] summary').click();
+  for(const [key,value] of Object.entries({travelHours:'2',setupHours:'1',overtimeHours:'2'}))
+    await dialog.locator('[name="'+key+'"]').fill(value);
+  await expect(dialog.locator('[data-shift-day="2026-12-07"]')).toContainText('MONTEUR-A, MONTEUR-B');
+  await expect(dialog.locator('[data-shift-day="2026-12-08"]')).toContainText('MONTEUR-C, MONTEUR-D');
+  await expect(dialog.locator('[data-shift-day="2026-12-08"]')).toContainText('Overwerk (uur)');
   await dialog.locator('[name=releaseStatus]').selectOption('released');
   await saveDialog(dialog);
   const rows = async () => (await storedState()).planningAssignments.filter(r=>r.title==='Spanten plaatsen').sort((a,b)=>a.date.localeCompare(b.date));
   await expect.poll(rows).toHaveLength(2);
   const [first,second] = await rows();
+  expect(first.staffPlan).toMatchObject({travelHours:0.5,setupHours:0.25,overtimeHours:0.5});
+  expect(second.staffPlan).toMatchObject({travelHours:1.5,setupHours:0.75,overtimeHours:1.5});
   expect(first).toMatchObject({date:'2026-12-07',startTime:'22:00',endTime:'24:00',hours:4,employeeIds:members,releaseStatus:'released'});
-  expect(second).toMatchObject({carriedFromId:first.id,date:'2026-12-08',startTime:'00:00',endTime:'06:00',hours:12,employeeIds:members,releaseStatus:'released'});
+  expect(second).toMatchObject({carriedFromId:first.id,date:'2026-12-08',startTime:'00:00',endTime:'06:00',hours:12,employeeIds:relief,releaseStatus:'released'});
   await page.reload();
   await expect(frame.getByTestId('dp-metric-required')).toHaveText('19');
   await expect(frame.getByTestId('dp-metric-planned')).toHaveText('16');
@@ -779,6 +794,17 @@ test('vaste montageploeg boekt een nachtdienst op twee kalenderdagen en bewaart 
   await date.fill(second.date); await date.press('Enter');
   await expect(frame.getByTestId('dp-metric-planned')).toHaveText('12');
   await expect(frame.getByTestId('dp-metric-required')).toHaveText('12');
+  const secondDialog=await editWork(frame,second.id);
+  for(const id of members)await expect(secondDialog.locator('[data-employee-id="'+id+'"]')).not.toBeChecked();
+  for(const id of relief)await expect(secondDialog.locator('[data-employee-id="'+id+'"]')).toBeChecked();
+  await saveDialog(secondDialog);
+  await page.reload();
+  await expect(frame.getByTestId('dp-metric-planned')).toHaveText('12');
+  const finalRows=await rows();
+  expect(finalRows).toHaveLength(2);
+  expect(finalRows[0]).toMatchObject({employeeIds:members,staffPlan:first.staffPlan,hours:4});
+  expect(finalRows[1]).toMatchObject({employeeIds:relief,staffPlan:second.staffPlan,hours:12,carriedFromId:first.id});
+  expect(finalRows.reduce((n,row)=>n+row.hours,0)).toEqual(16);
   await capture(page,info,'nachtploeg-na-middernacht');
   const persisted=await storedState();
   expect((await rows())[0]).toMatchObject({actualHours:3.5,endTime:'24:00'});

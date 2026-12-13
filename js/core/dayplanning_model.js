@@ -285,7 +285,7 @@
     return result;
   }
   function shift(item, amount = {}, daysArg) { const options = typeof amount === "number" ? { minutes: amount, days: daysArg || 0 } : amount || {}, next = clone(item), days = Number(options.days || 0), minutes = Number(options.minutes || 0); if (days) next.date = addDays(item.date, days); if (minutes) { const span = interval(item); if (!span || span.start + minutes < 0 || span.end + minutes > 1440) return { ...next, startTime: "", endTime: "", shiftError: "Verplaatsing valt buiten de gekozen dag." }; next.startTime = timeString(span.start + minutes); next.endTime = timeString(span.end + minutes); } return next; }
-  function splitNightShift(st, item) {
+  function splitNightShift(st, item, reliefIds=null) {
     const start = timeMinutes(item.startTime), end = timeMinutes(item.endTime);
     if (!validDate(item.date) || start === null || end === null || start >= 1440 || end >= start)
       throw new Error(tr("Kies een begintijd in de avond en een eerdere eindtijd op de volgende dag."));
@@ -297,6 +297,7 @@
     const resourcesById = new Map(resources(st).map(row => [row.id, row]));
     const after = normalize({ ...item, id: item.id + "_nacht", date: addDays(item.date, 1), startTime: "00:00",
       carriedFromId: item.id, source: "manual", hoursSource: "manual-assignment",
+      employeeIds: reliefIds ?? item.employeeIds,
       resourceBookings: item.resourceBookings.filter(b => resourcesById.get(b.resourceId)?.planningMode !== "consumable"),
       equipmentIds: [], toolIds: [], vehicleIds: [], workspaceIds: []
     });
