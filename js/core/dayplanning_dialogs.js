@@ -230,7 +230,7 @@
   function openAssignment(value={}){
     let original=resolveAssignment(value),sourceRef=clone(original);
     const st=state(),sources=M().sourceTasks(st),projects=Object.entries(st.projects?.byId||{}).map(([id,p])=>({id,...p}));
-    const resourceRows=M().resources(st),employeeSet=new Set(original.employeeIds||[]),bookingMap=new Map((M().normalize(original).resourceBookings||[]).map(b=>[b.resourceId,Number(b.quantity)||1]));
+    const employeeSet=new Set(original.employeeIds||[]),bookingMap=new Map((M().normalize(original).resourceBookings||[]).map(b=>[b.resourceId,Number(b.quantity)||1]));
     const editable=original.departmentId?canEdit(original.departmentId):!!window.CWS_InteractivePlanning?.canEdit?.();
     const readonly=!!original.locked||!editable;
     const fixedSource=Boolean(getAssignment(original.id) || original.ganttTaskId);
@@ -250,7 +250,7 @@
     </div><div class="dp-hours-actions"><button type="button" class="dp-link" data-action="calculate-hours" ${readonly?'disabled':''}>${esc(t('Bereken uit tijd × benodigde mensen'))}</button><span>${esc(t('Projectbudget en roosteruren blijven afzonderlijke bronnen.'))}</span></div>
     <div class="dp-assignment-preview" data-testid="dp-assignment-preview" aria-live="polite"></div>
     <section class="dp-form-section"><h3>${esc(t('Mensen'))}</h3>${!readonly && M().crews(st).length ? field('Ploeg',select('crew',[['',t('Ploeg kiezen')],...M().crews(st).map(team=>[team.id,team.name])],'')) : ''}<input class="dp-picker-search" type="search" placeholder="${esc(t('Medewerkers zoeken'))}" aria-label="${esc(t('Medewerkers zoeken'))}" data-search="people"><div class="dp-resource-picker" data-picker="people"></div></section>
-    <section class="dp-form-section"><div class="dp-section-head"><h3>${esc(t('Middelen'))}</h3><button type="button" class="dp-button" data-action="new-resource" ${!canManage()?'disabled':''}>${esc(t('+ Middel'))}</button></div><div class="dp-picker-tools"><input type="search" placeholder="${esc(t('Middelen zoeken'))}" aria-label="${esc(t('Middelen zoeken'))}" data-search="resources"><select aria-label="${esc(t('Soort middel'))}" data-resource-filter><option value="">${esc(t('Alle soorten'))}</option>${options([...new Set(resourceRows.filter(r=>r.type!=='employee').map(r=>r.customType||r.type))].map(x=>[x,types[x]?t(types[x]):x]),'')}</select></div><div class="dp-resource-picker" data-picker="resources"></div></section>
+    <section class="dp-form-section"><div class="dp-section-head"><h3>${esc(t('Middelen'))}</h3><button type="button" class="dp-button" data-action="new-resource" ${!canManage()?'disabled':''}>${esc(t('+ Middel'))}</button></div><div class="dp-picker-tools"><input type="search" placeholder="${esc(t('Middelen zoeken'))}" aria-label="${esc(t('Middelen zoeken'))}" data-search="resources"><select aria-label="${esc(t('Soort middel'))}" data-resource-filter><option value="">${esc(t('Alle soorten'))}</option></select></div><div class="dp-resource-picker" data-picker="resources"></div></section>
     <section class="dp-form-section"><div class="dp-section-head"><h3>${esc(t('Benodigdheden en voorwaarden'))}</h3><button type="button" class="dp-button" data-action="add-requirement" ${readonly?'disabled':''}>${esc(t('+ Benodigdheid'))}</button></div><p class="dp-muted">${esc(t('Leg materiaal, tekeningen, voorbereiding en overige voorwaarden vast. Deze status wordt door de planner ingevuld.'))}</p><div data-requirements></div></section>
     <section class="dp-form-section"><h3>${esc(t('Uitvoering en vrijgave'))}</h3><div class="dp-form-grid">${field('Gewerkte mensuren',hourInput('actualHours',original.actualHours??'',readonly?'readonly':''))}${field('Resterende mensuren',hourInput('remainingHours',original.remainingHours??'',readonly?'readonly':''))}${field('Status',select('status',[['gepland',t('Gepland')],['bezig',t('In uitvoering')],['gereed',t('Gereed')],['geannuleerd',t('Geannuleerd')]],original.status||'gepland',readonly?'disabled':''))}${field('Vrijgave',select('releaseStatus',[['concept',t('Concept')],['released',t('Vrijgegeven')]],original.releaseStatus,readonly?'disabled':''))}${field('Locatie',input('location',original.location||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Opmerking',`<textarea name="notes" maxlength="10000" rows="2" ${readonly?'readonly':''}>${esc(original.notes||'')}</textarea>`)}</div></section>
     </form>`;
@@ -601,7 +601,57 @@
     form.addEventListener('input',e=>{if(e.target.matches('[data-search]'))renderPickers();else preview();});form.addEventListener('change',()=>preview());
     $('[data-resource-filter]',form).onchange=renderPickers;
     $('[data-action="add-requirement"]',form).onclick=()=>{addRequirement();$('[data-requirement-index]:last-child input',form)?.focus();};
-    $('[data-action="new-resource"]',form).onclick=()=>openResource({onSaved:renderPickers});
+    const departmentSelect=form.elements.departmentId;
+    if(!readonly && deptRows.length===1){
+      const setup=document.createElement('div');
+      setup.className='dp-section-head';
+      const hint=document.createElement('span');
+      setup.append(hint);
+      if(canManageEmployees() && window.CWSPlanningSettingsDialog){
+        hint.textContent=t('Maak eerst een afdeling aan om dit werk in te plannen.');
+        const button=document.createElement('button');
+        button.type='button';button.className='dp-button';button.dataset.setupDepartments='';
+        button.textContent=t('Afdelingen beheren');
+        setup.append(button);
+        button.onclick=()=>window.CWSPlanningSettingsDialog.open('afdelingen',{onClose:()=>{
+          if(!form.isConnected)return;
+          const rows=departments();
+          if(!rows.length){button.focus();return;}
+          for(const row of rows)departmentSelect.add(new Option(row.name||row.id,row.id));
+          if(rows.length===1)departmentSelect.value=rows[0].id;
+          setup.remove();d.error('');preview();departmentSelect.focus();
+        }});
+      }else{
+        hint.textContent=t('Vraag de beheerder om een afdeling in te stellen.');
+      }
+      $('.dp-dialog-intro',form).after(setup);
+    }
+    const resourceFilter=$('[data-resource-filter]',form);
+    function refreshResourceTypes(){
+      const kinds=new Set(M().resources(state()).filter(r=>r.type!=='employee').map(r=>r.customType||r.type));
+      resourceFilter.innerHTML=options([['',t('Alle soorten')],...[...kinds].map(k=>[k,types[k]?t(types[k]):k])],'');
+    }
+    refreshResourceTypes();
+    $('[data-action="new-resource"]',form).onclick=()=>openResource({
+      departmentId:departmentSelect.value,
+      onSaved:()=>{
+        $('[data-search="resources"]',form).value='';
+        refreshResourceTypes();renderPickers();
+      }
+    });
+    if(!readonly && canManageEmployees()){
+      const heading=$('[data-picker="people"]',form).closest('section').querySelector('h3');
+      const section=document.createElement('div'),button=document.createElement('button');
+      section.className='dp-section-head';
+      button.type='button';button.className='dp-button';button.dataset.addEmployee='';
+      button.textContent=t('+ Werknemer');
+      heading.before(section);section.append(heading,button);
+      button.onclick=()=>openEmployee({departmentId:departmentSelect.value,onSaved:row=>{
+        $('[data-search="people"]',form).value='';
+        if(row.active!==false)form.elements.preferred.add(new Option(row.name,row.id));
+        renderPickers();
+      }});
+    }
     $('[data-action="calculate-hours"]',form).onclick=()=>{
       const start=M().timeMinutes(form.elements.startTime.value);
       let end=M().timeMinutes(form.elements.endTime.value);
@@ -693,7 +743,9 @@
     for(const cert of Array.isArray(employee.planningCertificates)?employee.planningCertificates:[])certificateRow(cert);
     if(!readonly){const add=document.createElement('button');add.type='button';add.textContent=t('Certificaat toevoegen');add.onclick=()=>certificateRow();certs.append(add);}
     const update=()=>{$('[data-week-total]',form).textContent=t('Totaal per week')+': '+fmt(days.reduce((n,key)=>n+Number(form.elements[key].value||0),0))+' '+t('uur');};form.oninput=update;update();form.onsubmit=e=>e.preventDefault();if(readonly)$$('input,select,textarea',form).forEach(n=>n.disabled=true);d.action('Sluiten',()=>d.close());if(current)d.action('Beschikbaarheid / onderhoud',()=>openAvailability(current.id));
-    if(!readonly)d.action('Opslaan',async()=>{if(!form.reportValidity())return;const v=n=>form.elements[n].value,values=Object.fromEntries(days.map(key=>[key,Number(v(key))]));if(Object.values(values).some(n=>!Number.isFinite(n)||n<0||n>24))throw new Error(t('Vul per dag een aantal uren tussen 0 en 24 in.'));const row={...(M().resources(state()).find(r=>r.id===employee.id)||employee),id:employee.id,type:'employee',name:v('name').trim(),email:v('email').trim(),dept:v('dept'),departmentId:v('dept'),department:v('dept'),phone:v('phone').trim(),planningCertificates:[...list.querySelectorAll('[data-certificate]')].map(line=>({name:line.querySelector('[name=certificateName]').value.trim(),validUntil:line.querySelector('[name=certificateUntil]').value})),skills:v('skills').split(',').map(s=>s.trim()).filter(Boolean),active:v('active')==='true',notes:v('notes').trim(),...values,totalWeek:Object.values(values).reduce((a,b)=>a+b,0),workweek:Object.fromEntries(days.map((key,i)=>[i+1,values[key]>0])),workdays:days.filter(key=>values[key]>0).map(key=>key[0].toUpperCase()+key.slice(1)).join(',')};delete row.onSaved;const update=s=>{s.settings||={};s.settings.tables||={};const rows=s.settings.tables.employees||=[];const at=rows.findIndex(e=>String(e.id||e.email||e.name)===row.id);if(at>=0)rows[at]={...rows[at],...row};else rows.push(row);s.resources||={order:[],byId:{}};s.resources.byId[row.id]={...s.resources.byId[row.id],...row};if(!s.resources.order.includes(row.id))s.resources.order.push(row.id);};validateMasterChange(update);const result=C().mutate('dayplanning_employee_saved',{employeeId:row.id},update);if(result?.ok===false)throw new Error(result.errors.join('\n'));await persist('dayplanning_employee_saved');d.close();B()?.refresh?.();value.onSaved?.(row);toast(t('Werknemer opgeslagen'));},{primary:true,testid:'dp-save'});return d;
+    if(!readonly)d.action('Opslaan',async()=>{if(!form.reportValidity())return;const v=n=>form.elements[n].value;
+      if(!v('name').trim()){form.elements.namedItem('name').focus();throw new Error(t('Vul de naam van de medewerker in.'));}
+      const values=Object.fromEntries(days.map(key=>[key,Number(v(key))]));if(Object.values(values).some(n=>!Number.isFinite(n)||n<0||n>24))throw new Error(t('Vul per dag een aantal uren tussen 0 en 24 in.'));const row={...(M().resources(state()).find(r=>r.id===employee.id)||employee),id:employee.id,type:'employee',name:v('name').trim(),email:v('email').trim(),dept:v('dept'),departmentId:v('dept'),department:v('dept'),phone:v('phone').trim(),planningCertificates:[...list.querySelectorAll('[data-certificate]')].map(line=>({name:line.querySelector('[name=certificateName]').value.trim(),validUntil:line.querySelector('[name=certificateUntil]').value})),skills:v('skills').split(',').map(s=>s.trim()).filter(Boolean),active:v('active')==='true',notes:v('notes').trim(),...values,totalWeek:Object.values(values).reduce((a,b)=>a+b,0),workweek:Object.fromEntries(days.map((key,i)=>[i+1,values[key]>0])),workdays:days.filter(key=>values[key]>0).map(key=>key[0].toUpperCase()+key.slice(1)).join(',')};delete row.onSaved;const update=s=>{s.settings||={};s.settings.tables||={};const rows=s.settings.tables.employees||=[];const at=rows.findIndex(e=>String(e.id||e.email||e.name)===row.id);if(at>=0)rows[at]={...rows[at],...row};else rows.push(row);s.resources||={order:[],byId:{}};s.resources.byId[row.id]={...s.resources.byId[row.id],...row};if(!s.resources.order.includes(row.id))s.resources.order.push(row.id);};validateMasterChange(update);const result=C().mutate('dayplanning_employee_saved',{employeeId:row.id},update);if(result?.ok===false)throw new Error(result.errors.join('\n'));await persist('dayplanning_employee_saved');d.close();B()?.refresh?.();value.onSaved?.(row);toast(t('Werknemer opgeslagen'));},{primary:true,testid:'dp-save'});return d;
   }
   function openResource(value={}){
     if(typeof value==='string')value={id:value};const existing=value.id?M().resources(state()).find(r=>r.id===value.id):null,resource=clone(existing||value),onSaved=value.onSaved;

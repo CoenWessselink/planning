@@ -3,6 +3,9 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Vul de naam van de medewerker in.":{"en":"Enter the employee's name.","de":"Geben Sie den Namen der Person ein."},
+    "Maak eerst een afdeling aan om dit werk in te plannen.":{"en":"Create a department before scheduling this work.","de":"Legen Sie zuerst eine Abteilung an, um diese Arbeit zu planen."},
+    "Vraag de beheerder om een afdeling in te stellen.":{"en":"Ask your administrator to set up a department.","de":"Bitten Sie die Administration, eine Abteilung einzurichten."},
     "Wacht op terugmelding uit WeldInspectPro.":{"en": "Waiting for WeldInspectPro.", "de": "Warten auf Rückmeldung von WeldInspectPro."},
     "Terugmelding verlopen. Open de inspectie opnieuw.":{"en": "Response expired. Reopen the inspection.", "de": "Rückmeldung abgelaufen. Prüfung erneut öffnen."},
     "Conform":{"en": "Conforming", "de": "Konform"},
