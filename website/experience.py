@@ -64,8 +64,36 @@ TOURS={
 "bedrijf-inrichten":{"title":"Een bedrijf inrichten","subtitle":"Een herkenbare werkomgeving met passende instellingen en toegang.","icon":"building","steps":[("Kies de bedrijfsomgeving","Controleer de bedrijfsnaam en uw rol. Eén gebruiker kan bij meerdere bedrijven horen met verschillende rechten.","company"),("Richt afdelingen in","Beheer namen en kleuren vanuit Instellingen. Bestaande projecturen blijven behouden wanneer een afdeling wordt verwijderd.","departments"),("Stel de werkweek in","Leg werkdagen en niet-planbare dagen vast. Die beschikbaarheid is de basis voor planning en capaciteit.","calendar"),("Geef passende toegang","Kies per medewerker een rol. Alleen een beheerder kan gebruikers beheren; een afdelingsplanner werkt binnen de toegewezen afdelingen.","roles")]}
 }
 
-def tour_page(slug, icon, browser, capacity, shift, company):
-    t=TOURS[slug]
+# Fictional cases keep the same working controls and fixtures as the basic
+# tours. Give each case its own decisions, calculations and follow-up steps.
+CASE_STEPS = {
+    "voorbeeld-metaal": [
+        ("Uren voor de werkplaats", "Voor project VM-2601 begroot de werkplaats 344 uur. Daarvan gaan 184 uur naar productie. Hoeveel uur blijven er over voor voorbereiding, transport en montage samen?"),
+        ("De staalproductie", "Bekijk de taken 2.1 en 2.2 in week 50. De ploeg heeft 144 uur voor de fabricage en 40 uur voor de afwerking. De lengte van een balk geeft de doorlooptijd aan. Selecteer de taak om de werkuren te zien."),
+        ("De rit naar de bouwplaats", "Volg de lijn van taak 2.2 naar 3.1. De afwerking eindigt op vrijdag 11 december en het transport staat op maandag 14 december. Hoeveel werkdagen zitten er tussen beide taken?"),
+        ("Een dag vertraging", "Het weekend biedt geen ruimte om de achterstand in te halen. Schuif de afwerking naar maandag en controleer de nieuwe transportdatum. Wanneer kan de montageploeg nu beginnen?"),
+    ],
+    "noord-montage": [
+        ("Montage in week 50", "Zoek in de rij Montage de 152 geplande uren. De ploeg heeft 160 uur beschikbaar. Zou er nog een extra klus van acht uur bij passen? Vergelijk dat met de ruimte bij Transport."),
+        ("De ploeg in week 51", "Kies het weekoverzicht en vergelijk de rij Montage in beide weken. In week 51 vraagt de montage al 168 uur. Schakel naar dagen om te zien hoe het werk over de week is verdeeld."),
+        ("Ruimte bij productie", "Bij productie is in week 50 voor 24 uur te veel werk ingepland. In de week erna is nog maar 16 uur vrij. Wat gebeurt er met de bezetting als de afwerking in één keer moet gebeuren?"),
+        ("De levering verschuiven", "Verplaats de 40 uur afwerking. Lees de nieuwe bezetting van productie af en kijk op de tijdlijn wanneer het staal de werkplaats verlaat. Past die datum bij de inzet van de monteurs?"),
+    ],
+    "meerdere-bedrijven": [
+        ("Welk bedrijf is actief?", "Noord Montage vraagt om een klus te verplaatsen. Kijk waar de aanduiding Actief staat. In dit voorbeeld is Voorbeeld Metaal geopend. Kies bij uw eigen planning eerst de juiste bedrijfsomgeving."),
+        ("Kleur en bedrijf", "Bij Voorbeeld Metaal staat groen voor Montage. Een andere organisatie kan die kleur aan een andere afdeling geven. Lees daarom bij een overdracht ook de afdelingsnaam."),
+        ("Een zaterdagdienst", "Atelier Techniek vraagt of zaterdag een werkdag is. U ziet hier de werkweek van Voorbeeld Metaal. Welke kalender moet u raadplegen voordat u die vraag kunt beantwoorden?"),
+        ("Lezen of wijzigen?", "U kunt de toegestane gegevens van Atelier Techniek bekijken. Wie mag daar de werkweek aanpassen? Vergelijk de rechten van een lezer met die van de bedrijfsbeheerder."),
+    ],
+}
+
+def tour_page(slug, icon, browser, capacity, shift, company, *, case=None):
+    t = TOURS[slug]
+    if case:
+        t = {**t, "steps": [
+            (title, copy, kind)
+            for (title, copy), (_, _, kind) in zip(CASE_STEPS[case], t["steps"], strict=True)
+        ]}
     steps=''.join(f'<button type="button" class="tour-step {"active" if i==0 else ""}" data-tour-step="{i}" aria-current="{"step" if i==0 else "false"}"><span>{i+1}</span><span>{title}</span></button>' for i,(title,copy,kind) in enumerate(t['steps']))
     visuals={
       "project":'<div class="tour-project"><div class="tour-project-head"><span class="icon-box">'+icon("folder")+'</span><div><span class="eyebrow">Voorbeeld Metaal</span><h3>Werkplaats uitbreiding</h3></div><span class="tag">In te plannen</span></div><dl><div><dt>Projectnummer</dt><dd>VM-2601</dd></div><div><dt>Voorbereiding</dt><dd>64 uur</dd></div><div><dt>Productie</dt><dd>184 uur</dd></div><div><dt>Montage en transport</dt><dd>96 uur</dd></div></dl><p>Fictief project · 344 uur totaal</p></div>',

@@ -14,7 +14,26 @@
   "/functies/projectplanning/": {
     "title": "Projectplanning met Gantt en afhankelijkheden | CWS Planning",
     "description": "Plan projecten, fasen en taken in een Gantt-diagram. Verbind afhankelijkheden, werkbare dagen en afdelingen en beoordeel de gevolgen van wijzigingen.",
-    "label": "Projectplanning"
+    "label": "Projectplanning",
+    "sections": [
+      {
+        "heading": "Een balkenplanning lezen in de Gantt-weergave",
+        "paragraphs": [
+          "De balk van een taak loopt van de startdatum tot de einddatum. Lees de werkuren apart af. Een ploeg kan bijvoorbeeld 40 uur werk op één dag uitvoeren als vijf mensen ieder acht uur beschikbaar zijn.",
+          "Verschuift de laatste productietaak naar maandag? Volg de afhankelijkheden naar transport en montage. Controleer daarna of de betrokken ploegen op de nieuwe dagen ruimte hebben."
+        ],
+        "links": [
+          [
+            "/demo/voorbeeld-metaal/",
+            "Test een vertraging in de balkenplanning van Voorbeeld Metaal"
+          ],
+          [
+            "/functies/modules/gantt/",
+            "Balkenplanning lezen"
+          ]
+        ]
+      }
+    ]
   },
   "/functies/capaciteitsplanning/": {
     "title": "Capaciteitsplanning voor afdelingen en teams | CWS Planning",
@@ -124,17 +143,71 @@
   "/demo/voorbeeld-metaal/": {
     "title": "Staalbouwplanning: fictief metaalbedrijf | CWS Planning",
     "description": "Verken de projectplanning van Voorbeeld Metaal, een fictief staalbouwbedrijf. Bekijk fasen, taken en afhankelijkheden in de begeleide demonstratie.",
-    "label": "Voorbeeld Metaal"
+    "label": "Voorbeeld Metaal",
+    "sections": [
+      {
+        "heading": "Wat spreekt u af met de vervoerder?",
+        "paragraphs": [
+          "In dit voorbeeld verschuift de rit naar dinsdag 15 december. De montage begint een dag later en loopt door tot maandag 21 december. Bespreek de nieuwe losdatum met de bouwplaats voordat u de vrachtwagen opnieuw vastlegt."
+        ],
+        "links": [
+          [
+            "/functies/projectplanning/",
+            "Bekijk hoe u een balkenplanning maakt"
+          ],
+          [
+            "/voor-wie/staalbouwer/",
+            "Planning voor de staalbouw"
+          ]
+        ]
+      }
+    ]
   },
   "/demo/noord-montage/": {
     "title": "Montageplanning: fictief montagebedrijf | CWS Planning",
     "description": "Bekijk hoe taken en montage-uren samenkomen bij het fictieve Noord Montage. Doorloop de begeleide demonstratie van planning en capaciteit.",
-    "label": "Noord Montage"
+    "label": "Noord Montage",
+    "sections": [
+      {
+        "heading": "Welke afspraak moet eerst worden herzien?",
+        "paragraphs": [
+          "Na de verschuiving komt productie in week 51 op 224 uur uit. Dat is 24 uur boven de grens. Controleer met de werkplaats of een deel eerder klaar kan zijn en vraag de ploegleider welke montageklussen vastliggen voordat u het transport boekt."
+        ],
+        "links": [
+          [
+            "/functies/capaciteitsplanning/",
+            "Uren per afdeling vergelijken"
+          ],
+          [
+            "/voor-wie/productie-montage/",
+            "Planning van productie en montage"
+          ]
+        ]
+      }
+    ]
   },
   "/demo/meerdere-bedrijven/": {
     "title": "Meerdere bedrijfsomgevingen beheren | CWS Planning",
     "description": "Bekijk het fictieve voorbeeld met meerdere bedrijven. Kies bewust uw bedrijfsomgeving en werk met de bijbehorende projecten, instellingen en rechten.",
-    "label": "Meerdere bedrijven"
+    "label": "Meerdere bedrijven",
+    "sections": [
+      {
+        "heading": "Een verzoek voor een ander bedrijf",
+        "paragraphs": [
+          "Stuur een verzoek om een nieuwe gebruiker bij Noord Montage naar de beheerder van Noord Montage. Uw beheerdersrol bij Voorbeeld Metaal geldt alleen daar. Een planningswijziging kunt u bij Noord Montage wel zelf uitvoeren."
+        ],
+        "links": [
+          [
+            "/demo/bedrijf-inrichten/",
+            "Een bedrijfsomgeving inrichten"
+          ],
+          [
+            "/functies/modules/instellingen/",
+            "Werkweek en afdelingen instellen"
+          ]
+        ]
+      }
+    ]
   },
   "/functies/modules/projecten/": {
     "title": "Projecten en projecturen beheren | CWS Planning",
@@ -174,9 +247,15 @@
       {
         "heading": "Van projectfase naar uitvoerbare taak",
         "paragraphs": [
-          "De Gantt-tijdlijn toont fasen en taken naast hun datums. Gebruik de hiërarchie om bij elkaar horend werk te ordenen en wissel tussen dag-, week- en maandweergave voor de gewenste detaillering. Met in- en uitspringen verandert u de plek van een taak in die structuur."
+          "De Gantt-tijdlijn toont fasen en taken naast hun datums. Gebruik de hiërarchie om bij elkaar horend werk te ordenen en wissel tussen dag-, week- en maandweergave voor de gewenste detaillering. Met in- en uitspringen verandert u de plek van een taak in die structuur.",
+          "In de balkenplanning ziet u per taak de begin- en einddatum. Volg de lijnen tussen de balken om na te gaan welke werkzaamheden van elkaar afhangen."
         ],
-        "links": []
+        "links": [
+          [
+            "/demo/voorbeeld-metaal/",
+            "Test een vertraging in de balkenplanning van Voorbeeld Metaal"
+          ]
+        ]
       },
       {
         "heading": "Controleer het vervolg van een verschuiving",
@@ -219,8 +298,8 @@
             "Projecten en afdelingsuren"
           ],
           [
-            "/functies/modules/projecten/",
-            "Projecturen"
+            "/demo/noord-montage/",
+            "Controleer de bezetting van Noord Montage"
           ]
         ]
       }
@@ -249,8 +328,8 @@
             "Projecten en afdelingsuren"
           ],
           [
-            "/functies/modules/projecten/",
-            "Projecturen per afdeling"
+            "/demo/meerdere-bedrijven/",
+            "Vergelijk de rollen bij drie bedrijven"
           ]
         ]
       }
