@@ -16,7 +16,16 @@ test('Private project and selection stay local while Gantt and Capacity layout f
       };
       const f=await open(page);
       const put=page.waitForResponse(r=>r.url().includes(api)&&r.request().method()==='PUT',{timeout:10000});
-      if(app==='gantt')await f.locator('[data-zoom="month"]').first().click();
+      if(app==='gantt'){
+        const search=f.locator('#projectSearch');
+        await expect(search).toHaveValue(/Zernike/);
+        const initial=await search.inputValue();
+        await search.click();await search.press('z');
+        await expect(search).toHaveValue('z');
+        await search.press('Escape');
+        await expect(search).toHaveValue(initial);
+        await f.locator('[data-zoom="month"]').first().click();
+      }
       else {await f.locator('#viewMenuBtn').click();await f.locator('#columnWidth').selectOption('144');}
       const saved=await put;
       expect(saved.ok()).toBe(true);
