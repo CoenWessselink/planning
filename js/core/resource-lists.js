@@ -37,6 +37,10 @@
         dialog button{font:inherit;background:#fff;border:0;color:inherit;cursor:pointer}
         @media(max-height:740px){.deck{height:9.6rem}summary{padding:.32rem}}
         @media(max-width:899px){section{min-width:14rem}.deck{height:11rem}dialog button{min-height:44px}}
+        @media(pointer:coarse){
+          [role=option] [data-actions]{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0}
+          dialog button{min-height:44px}
+        }
       </style><details open><summary></summary><details class="settings"><summary></summary><div class="choices"></div></details><div class="deck"></div></details><dialog></dialog>`;
       this.menu=this.shadowRoot.querySelector("dialog");
       this.menu.onclick=e=>{if(e.target===this.menu)this.menu.close();};
@@ -88,7 +92,8 @@
           if(e.target.closest("[data-actions]"))return this.showActions(key,row);
           if(e.shiftKey && panel.anchor){
             const ids=Array.from(panel.list.children,n=>n.dataset.id),a=ids.indexOf(panel.anchor),b=ids.indexOf(row.dataset.id);
-            if(a>=0)panel.selection=new Set(ids.slice(Math.min(a,b),Math.max(a,b)+1));
+            const range=ids.slice(Math.min(a,b),Math.max(a,b)+1);
+            panel.selection=new Set(e.ctrlKey||e.metaKey?[...panel.selection,...range]:range);
           }else if(e.ctrlKey||e.metaKey){
             if(panel.selection.has(row.dataset.id))panel.selection.delete(row.dataset.id);else panel.selection.add(row.dataset.id);
             panel.anchor=row.dataset.id;
@@ -104,21 +109,28 @@
         panel.list.onkeydown=e=>{
           const row=e.target.closest("[data-id]");if(!row)return;
           if((e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10"))&&this.config.actions){e.preventDefault();this.showActions(key,row);return;}
-          if(e.key==="Enter"){e.preventDefault();this.open(key,row.dataset.id);}
+          if(e.key==="Enter"){e.preventDefault();this.open(key,row.dataset.id);return;}
+          if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==="a"){
+            e.preventDefault();
+            panel.selection=new Set(Array.from(panel.list.children,n=>n.dataset.id));
+            panel.anchor=row.dataset.id;
+            for(const node of panel.list.children)node.setAttribute("aria-selected","true");
+            return;
+          }
           if(e.key==="Escape"){
             e.preventDefault();panel.selection.clear();panel.anchor="";
             for(const node of panel.list.children)node.setAttribute("aria-selected","false");
             panel.input.focus();panel.input.select();return;
           }
           if(e.key===" "){
-            e.preventDefault();row.dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true,shiftKey:e.shiftKey}));return;
+            e.preventDefault();row.dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:!e.shiftKey||e.ctrlKey||e.metaKey,shiftKey:e.shiftKey}));return;
           }
           const target=({ArrowDown:row.nextElementSibling,ArrowUp:row.previousElementSibling,Home:panel.list.firstElementChild,End:panel.list.lastElementChild})[e.key];
           if(target instanceof HTMLElement){
             e.preventDefault();target.focus();
             if(e.shiftKey){
               if(!panel.anchor)panel.anchor=row.dataset.id;
-              target.dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:true}));
+              target.dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:true,ctrlKey:e.ctrlKey||e.metaKey}));
             }
             return;
           }
@@ -141,11 +153,21 @@
       if(size.some(n=>n<1||n>2500))return;
       Object.assign(this.layout,patch);
       clearTimeout(this.resizeTimer);
-      this.resizeTimer=setTimeout(()=>this.config.onLayout?.(this.layout),250);
+      this.resizeTimer=setTimeout(()=>this.flushResize(),250);
+    }
+    disconnectedCallback(){
+      // The board temporarily detaches the lists when changing views. Flush
+      // pending user sizes before configure() reads the saved dimensions.
+      if(this.resizeTimer)this.flushResize();
+    }
+    flushResize(){
+      clearTimeout(this.resizeTimer);
+      this.resizeTimer=null;
+      this.config.onLayout?.(this.layout);
     }
     updateLayout(patch){
       this.applyLayout({...this.layout,...patch});
-      this.config.onLayout?.(this.layout);
+      this.flushResize();
     }
     applyLayout(raw){
       const visible=keys.filter(k=>Array.isArray(raw?.visible)&&raw.visible.includes(k));
@@ -190,7 +212,6 @@
         const p=this.panels.get(key),group=groups[key],label=group.label;
         p.toggle.nextSibling.textContent=label;
         p.items=group.items;
-        const ids=new Set(p.items.map(i=>i.id));p.selection=new Set([...p.selection].filter(id=>ids.has(id)));
         const count=document.createElement("span");
         p.section.querySelector("strong").replaceChildren(label,count);
         p.input.placeholder=config.search;p.input.setAttribute("aria-label",label+" · "+config.search);
@@ -205,6 +226,11 @@
     draw(key){
       const p=this.panels.get(key),needle=p.input.value.trim().toLocaleLowerCase();
       const items=p.items.filter(x=>(!p.filter.value||x.filter===p.filter.value)&&(!needle||(x.label+" "+x.detail).toLocaleLowerCase().includes(needle)));
+      // Only visible options participate in range selection and dragging,
+      // including after type-to-search or a change to the board filters.
+      const ids=new Set(items.map(item=>item.id));
+      p.selection=new Set([...p.selection].filter(id=>ids.has(id)));
+      if(!ids.has(p.anchor))p.anchor="";
       p.section.querySelector("strong span").textContent=items.length+" / "+p.items.length;
       const scroll=p.list.scrollTop;
       p.list.replaceChildren(...items.map(item=>{

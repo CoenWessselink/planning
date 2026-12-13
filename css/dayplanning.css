@@ -304,3 +304,11 @@ html:has(.dp-board){scroll-behavior:auto}
 .dp-board:not([data-card-colour="fixed"]) .dp-block:not(.has-attention){border-left:5px solid var(--dp-card-accent,var(--dp-blue))}
 .dp-board:not([data-card-colour="fixed"]) .dp-calendar article{border-inline-start:5px solid var(--dp-card-accent,var(--dp-blue))}
 :fullscreen:has(>.dp-board){overflow:auto;background:white}
+
+.dp-dated-grip{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:28px;cursor:grab;touch-action:none;user-select:none;color:var(--dp-muted)}
+.dp-dated [data-assignment-id]:has(.dp-dated-grip){cursor:grab;user-select:none}
+.dp-dated [data-assignment-id].is-dragging{opacity:.55}
+.dp-dated [data-action=block-menu]{float:right}
+.dp-dated [data-action=add-day]{font-weight:700;color:var(--dp-blue)}
+@media(pointer:coarse){.dp-dated .dp-icon-btn,.dp-dated-grip{min-width:36px;min-height:36px}}
+@media print{.dp-dated-grip,.dp-dated .dp-icon-btn{display:none}}

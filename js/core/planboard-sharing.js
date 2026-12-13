@@ -44,12 +44,16 @@
     const members = element('ul');
     const status = element('p');
     status.setAttribute('role','status');
+    const retry = element('button',t('Opnieuw laden'));
+    retry.type = 'button';
+    retry.hidden = true;
+    retry.onclick = () => update();
     const close = element('button',t('Sluiten'));
     close.type = 'button';
     close.onclick = () => dialog.close();
     const header=element('header'), count=element('h3');
     header.append(title,close);explanation.className='share-notice';
-    dialog.append(header, name, explanation, form, count, members, status);
+    dialog.append(header, name, explanation, form, count, members, status, retry);
     document.body.append(dialog);
     dialog.onclose = () => dialog.remove();
     dialog.showModal();
@@ -83,13 +87,20 @@
     async function update(action, email) {
       if (pending) return;
       pending = true;
+      retry.hidden = true;
       disabled(true);
       status.textContent = t('Laden…');
       try {
         if (action) await request('',{action,boardId:board.boardId,email});
         await refresh();
       } catch (error) {
+        // A grant or revocation may already be committed. Only retry reading
+        // the list, never the mutation, and do not offer outdated actions.
+        members.replaceChildren();
+        select.replaceChildren();
+        count.textContent = '';
         status.textContent = error.message;
+        retry.hidden = false;
       } finally {
         pending = false;
         disabled(false);

@@ -30,6 +30,9 @@
     'Aflopend sorteren':{en:'Sort descending',de:'Absteigend sortieren'},
     'Breedte aanpassen aan inhoud':{en:'Fit column to contents',de:'Spaltenbreite an Inhalt anpassen'},
     'Wis eerst het zoekfilter.':{en:'Clear the search filter first.',de:'Zuerst den Suchfilter löschen.'},
+    'Schakel eerst over naar het hele bord.':{en:'Switch to the full board first.',de:'Zuerst zum gesamten Plan wechseln.'},
+    'Maak eerst alle rijen zichtbaar.':{en:'Show all rows first.',de:'Zuerst alle Zeilen anzeigen.'},
+    'De selectie is gewijzigd. Probeer het opnieuw.':{en:'The selection changed. Try again.',de:'Die Auswahl wurde geändert. Erneut versuchen.'},
     'Inspectie':{en:'Inspection',de:'Inspektion'},'Magazijn':{en:'Warehouse',de:'Lager'},'Onderhoud':{en:'Maintenance',de:'Wartung'},
     'Inspecteur':{en:'Inspector',de:'Prüfer'},'Controlepunt':{en:'Inspection point',de:'Prüfpunkt'},'Bewijs':{en:'Evidence',de:'Nachweis'},
     'Artikel':{en:'Item',de:'Artikel'},'Uitgifte':{en:'Issue',de:'Ausgabe'},'Retour':{en:'Return',de:'Rückgabe'},
@@ -215,7 +218,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       baseline=editable&&!value.locked?clone(value.document):null;
       combination=null;
       if(guest && (board?.boardId!==value.boardId || board?.version!==value.version))closePreview();
-      if(board?.boardId!==value.boardId){
+      if(board?.boardId!==value.boardId||board?.version===0){
         if(project){selectedAssignments=projectRows();projectOnly=value.document.rows.some(row=>!row.hidden&&selectedAssignments.has(row.assignmentId));}
         folded.clear();filter='';search.value='';}board=value;dirty=false;conflicted=false;retry=null;past=[];future=[];selection=[0,0,0,0];
       if (!boards.some(x=>x.boardId===value.boardId)) boards.push(value);
@@ -377,8 +380,12 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       return inspect(d)&&boardBytes(d)<511500;
     }
     const picked=new Set();
-    const restrictedRows=()=>filter||hiddenRows||masked.size>0;
+    // A project selection can have unrelated rows in between two visible ones.
+    const restrictedRows=()=>projectOnly||filter||hiddenRows||masked.size>0;
+    const explainRestriction=()=>status(tr(projectOnly?'Schakel eerst over naar het hele bord.':filter?'Wis eerst het zoekfilter.':'Maak eerst alle rijen zichtbaar.'));
+    let headerAxis=null;
     function toggleCell(td){
+      headerAxis=null;
       if(!picked.size)rangeCells((row,col)=>picked.add(cellKey(row.id,col.id)));
       const r=+td.dataset.r,c=+td.dataset.c;
       const key=cellKey(doc().rows[r].id,doc().columns[c].id);
@@ -418,6 +425,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       render();
     }
     function focusCell(row,column,extend=false){
+      headerAxis=null;
       picked.clear();
       row=Math.min(Math.max(0,row),doc().rows.length-1);column=Math.min(Math.max(0,column),doc().columns.length-1);
       if(row<0||column<0)return;
@@ -434,6 +442,9 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       }
       selection=extend?[selection[0],selection[1],row,column]:[row,column,row,column];
       if(!at(row,column)&&doc().rows.length>pageSize(doc()))render();
+      paintSelection(row,column,true);
+    }
+    function paintSelection(row,column,scroll){
       const [a,b,c,d]=bounds();
       for(const td of pane.querySelectorAll('td[data-r]')){
         const r=+td.dataset.r,k=+td.dataset.c;
@@ -441,10 +452,43 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         td.tabIndex=r===row&&k===column?0:-1;
         if(!td.tabIndex){
           td.focus({preventScroll:true});
-          if(!gesture?.started)td.scrollIntoView({block:'nearest',inline:'nearest'});
+          if(scroll&&!gesture?.started)td.scrollIntoView({block:'nearest',inline:'nearest'});
         }
       }
       markCorner();
+    }
+    function selectHeader(th,extend=false,context=false){
+      const byRow=th.hasAttribute('data-row'),axis=byRow?'row':'column';
+      const index=Number(th.dataset.row??th.dataset.col);
+      const [a,b,c,k]=bounds();
+      if(context&&headerAxis===axis&&(byRow?index>=a&&index<=c:index>=b&&index<=k))return;
+      const start=extend&&headerAxis===axis?selection[byRow?0:1]:index;
+      headerAxis=axis;
+      picked.clear();
+      selection=byRow?[start,0,index,Math.max(0,doc().columns.length-1)]
+        :[0,start,Math.max(0,doc().rows.length-1),index];
+      // Avoid scrolling to the last row/column when selecting a header.
+      const focus=byRow?pane.querySelector('td[data-r="'+index+'"]')
+        :pane.querySelector('tr:not([hidden]) td[data-c="'+index+'"]');
+      paintSelection(Number(focus?.dataset.r),Number(focus?.dataset.c),false);
+    }
+    function stepCell(td,key,shift,mod=false){
+      const r=+td.dataset.r,c=+td.dataset.c;
+      const [dr,dc]={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0],
+        Tab:[0,shift?-1:1],Enter:[shift?-1:1,0]}[key];
+      let next=r+dr*(mod?doc().rows.length:dr>0?td.rowSpan:1);
+      let column=c+dc*(mod?doc().columns.length:dc>0?td.colSpan:1);
+      if(key==='Tab'&&(column<0||column>=doc().columns.length)){
+        const direction=shift?-1:1;
+        let target=r+direction;
+        while(target>=0&&target<doc().rows.length&&!visibleRow(target))target+=direction;
+        if(visibleRow(target)){next=target;column=shift?doc().columns.length-1:0;}
+      }
+      if(dr&&!mod&&restrictedRows()){
+        while(next>=0&&next<doc().rows.length&&!visibleRow(next))next+=dr;
+        if(!visibleRow(next))next=r;
+      }
+      focusCell(next,column,shift&&key.startsWith('Arrow'));
     }
     const val=(row,column)=>row.cells[column.id]??'';
     const display = fields.text;
@@ -457,6 +501,15 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         row.cells[column.id]=next;
       }else row.cells[column.id]=text;
     }
+    // Let clicks reach their target before a blur-triggered redraw replaces it.
+    let activeEditor=null;
+    const editTarget='td[data-r],th[data-row],th[data-col],button[data-act]';
+    dialog.addEventListener('mousedown',e=>{
+      if(activeEditor&&e.target!==activeEditor.input&&e.target.closest(editTarget))e.preventDefault();
+    });
+    function finishEditor(e){
+      if(activeEditor&&e.target!==activeEditor.input&&e.target.closest(editTarget))activeEditor.finish();
+    }
     function beginEdit(td,initial){
       if(!write()||!td||td.querySelector('textarea,select'))return;
       const merge=owner(+td.dataset.r,+td.dataset.c);
@@ -468,27 +521,54 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         for(const value of new Set(['',current,...col.options.filter(value=>typeof value==='string')]))select.add(new Option(value,value));
         select.value=current;select.setAttribute('aria-label',col.name||tr('Keuzelijst'));
         let finished=false;
-        const finish=commit=>{
+        const finish=(commit=true,key,shift)=>{
           if(finished)return;
-          finished=true;
-          if(commit)edit(()=>setValue(row,col,select.value));
+          finished=true;activeEditor=null;
+          if(commit&&select.value!==current)edit(()=>setValue(row,col,select.value));
           if(select.isConnected)render();
-          focusCell(+td.dataset.r,+td.dataset.c);
+          if(key==='Tab')stepCell(td,key,shift);
+          else if(key==='Escape'||commit)focusCell(+td.dataset.r,+td.dataset.c);
         };
+        activeEditor={input:select,finish};
         select.onchange=()=>finish(true);select.onblur=()=>finish(false);
-        select.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(false);}};
+        select.onkeydown=e=>{
+          if(e.key==='Escape'||e.key==='Tab'){
+            e.preventDefault();e.stopPropagation();finish(e.key==='Tab',e.key,e.shiftKey);
+          }
+        };
         td.replaceChildren(select);select.focus();return;
       }
-      input.value=initial??display(val(row,col));td.replaceChildren(input);input.focus();if(initial==null)input.select();
+      const original=display(val(row,col));
+      input.value=initial??original;td.replaceChildren(input);input.focus();if(initial==null)input.select();
       let done=false;
-      const finish=(commit=true)=>{if(done)return;done=true;const value=input.value;if(commit)edit(()=>setValue(row,col,value));if(input.isConnected)render();};
+      const finish=(commit=true)=>{
+        if(done)return;
+        done=true;activeEditor=null;
+        const value=input.value;
+        if(commit&&value!==original)edit(()=>setValue(row,col,value));
+        if(input.isConnected)render();
+      };
+      activeEditor={input,finish};
+      input.oninput=()=>{
+        const save=toolbar.querySelector('[data-act=save]');
+        const changed=dirty||input.value!==original;
+        if(save)save.disabled=!write()||!changed;
+        for(const button of toolbar.querySelectorAll('[data-act=lock],[data-act=revisions],[data-act=continue-sheet]'))button.disabled=changed;
+      };
+      input.oninput();
       input.onblur=()=>finish();
       input.onkeydown=e=>{
+        if(e.isComposing)return;
+        if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
+          e.preventDefault();e.stopPropagation();
+          finish();focusCell(+td.dataset.r,+td.dataset.c);
+          return void run('save');
+        }
         if(e.key==='Escape'||e.key==='Enter'&&!e.altKey||e.key==='Tab'){
           e.preventDefault();e.stopPropagation();
           finish(e.key!=='Escape');
-          const delta=e.shiftKey?-1:1;
-          focusCell(+td.dataset.r+(e.key==='Enter'?delta:0),+td.dataset.c+(e.key==='Tab'?delta:0));
+          if(e.key==='Escape')focusCell(+td.dataset.r,+td.dataset.c);
+          else stepCell(td,e.key,e.shiftKey);
         }
       };
     }
@@ -498,7 +578,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       toolbar.innerHTML='<select data-board aria-label="'+txt('Planbord')+'"><option value="">'+txt('Kies planbord')+'</option>'+boards.map(x=>'<option value="'+escaped(x.boardId)+'" '+(board?.boardId===x.boardId?'selected':'')+'>'+escaped(x.name)+dirtyMark.repeat(board?.boardId===x.boardId?1:0)+'</option>').join('')+'</select>'+
         (editable?actionButton('new','Nieuw planbord'):'')+(board?actionButton('reload','Herladen'):'')+
         (board&&editable?(!board.locked?actionButton('save','Opslaan',!dirty||conflicted)+actionButton('row','Rij toevoegen')+actionButton('column','Kolom toevoegen'):'')+
-          actionButton('undo','Ongedaan',board.locked||!past.length&&!board.canUndo)+actionButton('redo','Opnieuw',board.locked||!future.length&&!board.canRedo)+
+          actionButton('undo','Ongedaan',board.locked||conflicted||!past.length&&(dirty||!board.canUndo))+actionButton('redo','Opnieuw',board.locked||conflicted||!future.length&&(dirty||!board.canRedo))+
           actionButton('revisions',window.CWSBoardPublication.label(),dirty||conflicted)+actionButton('lock',board.locked?'Ontgrendelen':'Vastzetten',dirty):'')+(board?(canShare?actionButton('share','Delen met projectgasten'):'')+actionButton('print','Afdrukken')+(!guest?actionButton('history','Historie')+actionButton('split','Tweede planbord'):'')+actionButton('theme',dialog.classList.contains('pb-dark')?'Licht':'Donker')+actionButton('fullscreen','Volledig scherm'):'');
       if(combination&&conflicted&&editable&&dirty){
         toolbar.querySelector('[data-act="save"]')?.insertAdjacentHTML('afterend',actionButton('combine-changes','Wijzigingen combineren'));
@@ -522,9 +602,11 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     function render(){
       // A keyboard edit or local undo replaces every cell. Don't take focus from filters or other controls.
       const hadCellFocus=pane.contains(document.activeElement)&&document.activeElement.matches('td[data-r]');
-      picked.clear();hiddenRows=Boolean(board&&doc().rows.some(row=>row.hidden));
+      headerAxis=null;picked.clear();hiddenRows=Boolean(board&&doc().rows.some(row=>row.hidden));
       tools();if(!board){currentBooking();pane.replaceChildren();rowPages.replaceChildren();return;}
-      const d=doc(),[a,b,c,k]=bounds(),covered=new Set(),merged=new Map();
+      const d=doc(),covered=new Set(),merged=new Map();
+      selection=selection.map((value,i)=>Math.max(0,Math.min(value,(i%2?d.columns:d.rows).length-1)));
+      const [a,b,c,k]=bounds();
       readCell=fields.reader(d);
       const readStyle=fields.styleReader(d,readCell);
       mergedOwners.clear();
@@ -554,7 +636,19 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
           row.firstElementChild.textContent+=' · '+title;
         }
       }
-      drawGroups(d);pinCells(d);markCorner();
+      drawGroups(d);pinCells(d);
+      if(!visibleRow(selection[2])||!at(selection[2],selection[3])){
+        const fallback=pane.querySelector('tr:not([hidden]) td[data-r][aria-selected="true"]')||pane.querySelector('tr:not([hidden]) td[data-r]');
+        if(fallback){
+          const r=+fallback.dataset.r,col=+fallback.dataset.c;
+          selection=[r,col,r,col];
+          for(const cell of pane.querySelectorAll('td[data-r]')){
+            cell.tabIndex=cell===fallback?0:-1;
+            cell.setAttribute('aria-selected',String(cell===fallback));
+          }
+        }
+      }
+      markCorner();
       if(hadCellFocus){
         const current=pane.querySelector('tr:not([hidden]) td[tabindex="0"]');
         if(current)current.focus({preventScroll:true});
@@ -603,7 +697,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       const [r,c,end,right]=bounds(),width=lines.reduce((n,line)=>Math.max(n,line.length),0);
       const targets=visibleIndices().filter(i=>i>=r).slice(0,lines.length);
       if(restrictedRows()&&(targets.length!==lines.length||((r!==end||c!==right)&&
-        (targets.at(-1)!==end||c+width-1!==right))))return status(tr('Wis eerst het zoekfilter.'));
+        (targets.at(-1)!==end||c+width-1!==right))))return explainRestriction();
       if(r+lines.length>5000||c+width>256)return status(words[4]);
       while(targets.length<lines.length)targets.push(r+targets.length);
       const merge=owner(r,c);
@@ -622,7 +716,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     function command(action){
       const [a,b,c,k]=bounds();
       if(restrictedRows() && ['remove-row','duplicate','merge','sort-up','sort-down'].includes(action))
-        return status(tr('Wis eerst het zoekfilter.'));
+        return explainRestriction();
       if(picked.size&&!['bold','italic','underline','comment','color','clear','font','align','fontSize','verticalAlign'].includes(action))return;
       if(['font','align','fontSize','verticalAlign','fill-right','fill-down','color','bold','italic','underline','comment'].includes(action)&&
           !picked.size&&(c-a+1)*(k-b+1)>60000)return status(tr('Deze selectie is te groot.'));
@@ -658,7 +752,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       if(action==='unhide')return edit(d=>d.rows.forEach(row=>delete row.hidden));
       if(action==='ungroup'){folded.clear();return edit(d=>delete d.groupColumns);}
       if(action==='group'){
-        if(restrictedRows())return status(tr('Wis eerst het zoekfilter.'));
+        if(restrictedRows())return explainRestriction();
         if(doc().merges?.length)return status(tr('Hef de samengevoegde cellen eerst op.'));
         const col=doc().columns[b];if(!col)return;
         const compare=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
@@ -731,8 +825,11 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         if(action==='freeze-row' && d.rows[a])d.frozenRow=d.rows[a].id;
         if(action==='freeze-column' && d.columns[b])d.frozenColumn=d.columns[b].id;
       });
-      if(action==='clear')return edit(()=>rangeCells((row,col)=>setValue(row,col,'',true)));
+      if(action==='clear')return edit(()=>rangeCells((row,col)=>{
+        if(Object.hasOwn(row.cells,col.id))setValue(row,col,'',true);
+      }));
       if(action==='row'||action==='above'||action==='below'){
+        if(filter||projectOnly)return explainRestriction();
         const position=action==='row'?doc().rows.length:action==='above'?a:c+1;
         if(doc().merges?.some(m=>m.rows.slice(1).includes(doc().rows[position]?.id)))return status(words[5]);
         return edit(d=>{
@@ -960,7 +1057,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       form.onsubmit=e=>{
         e.preventDefault();if(!candidate||!write()||board!==opened)return;
         const snapshot=candidate.document;if(!sizeOK(snapshot))return;
-        edit(()=>{board.document=clone(snapshot);selection=[0,0,0,0];filter='';search.value='';folded.clear();});
+        edit(()=>{board.document=clone(snapshot);selection=[0,0,0,0];filter='';projectOnly=false;search.value='';folded.clear();});
         form.remove();status(tr('Import gereed. Controleer het bord en kies Opslaan.'));
       };
       form.elements.file.focus();
@@ -1024,13 +1121,16 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         status(tr('Wijzigingen gecombineerd. Controleer het bord en kies Opslaan.'));
         return;
       }
-      if(id==='copy'||id==='cut'){
-        if(id==='cut'&&!write())return;
-        await navigator.clipboard.writeText(clipText());
-        if(id==='cut')command('clear');
+      if(['copy','cut','paste'].includes(id)){
+        if(id!=='copy'&&!write())return;
+        // A clipboard permission prompt can outlive the selection or the board.
+        const reader=readCell,keys=()=>JSON.stringify([selection,...picked]),target=keys();
+        const text=id==='paste'?await navigator.clipboard.readText():await navigator.clipboard.writeText(clipText());
+        if(id==='copy'||!write())return;
+        if(reader!==readCell||keys()!==target)return status(tr('De selectie is gewijzigd. Probeer het opnieuw.'));
+        if(id==='cut')command('clear');else paste(text);
         return;
       }
-      if(id==='paste'&&write()){paste(await navigator.clipboard.readText());return;}
       if(id==='share' && canShare){window.CWSBoardSharing.open(board,request);return;}
       if(id==='split' && !guest){split();return;}
       if(id==='link'){linkRow();return;}
@@ -1038,15 +1138,15 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       if(id==='hyperlink')return editHyperlink();
       if(id==='theme'){dialog.classList.toggle('pb-dark');tools();return;}
       if(id==='revisions' && editable && !dirty && !conflicted) {
-        // Use rendered anchors, excluding folded groups, filters and merged-away cells.
+        // A selected range may span more pages than the rendered slice. Use the
+        // same visible anchors as editing, excluding hidden cells and columns.
         const byRow=new Map(),columns=new Set();
         let count=0;
-        for(const cell of pane.querySelectorAll('tbody tr:not([hidden]) td[data-r][data-c][aria-selected="true"]')){
-          const r=Number(cell.dataset.r),c=Number(cell.dataset.c),col=doc().columns[c];
-          if(col.hidden||doc().rows[r].cells[col.id]?.hidden)continue;
+        rangeCells((row,col,r,c)=>{
+          if(col.hidden||row.cells[col.id]?.hidden)return;
           if(!byRow.has(r))byRow.set(r,[]);
           byRow.get(r).push(c);columns.add(c);count++;
-        }
+        });
         const subset={rows:[...byRow.keys()],columns:[...columns].sort((a,b)=>a-b),
           mask:[...byRow.values()].map(list=>list.join(',')),count};
         window.CWSBoardPublication.open({board,picked:subset,owner:dialog,email:identity.email,
@@ -1067,7 +1167,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         }
         if(guest && !await checkAccess())return;
         const filtered=new Set(doc().rows.filter(row=>!row.hidden&&!masked.has(row.id)&&matches(row,doc().columns,filter)).map(row=>row.id));
-        printPreview=window.CWSFreeBoardPrint({board,filtered,selection:bounds(),display:readCell,company:identity.companyName||'',checkAccess:guest?checkAccess:null});return;
+        printPreview=window.CWSFreeBoardPrint({board,filtered,selection:bounds(),picked:new Set(picked),display:readCell,company:identity.companyName||'',checkAccess:guest?checkAccess:null});return;
       }
       if(id==='fullscreen')return toggleMonitor();
       if(['save','undo','redo','lock'].includes(id)&&!editable)return;
@@ -1080,12 +1180,15 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       if(id==='undo'&&past.length||id==='redo'&&future.length){
         if(!write())return;
         const [source,dest]=id==='undo'?[past,future]:[future,past];
-        dest.push(clone(doc()));board.document=source.pop();dirty=true;
+        dest.push(clone(doc()));board.document=source.pop();
+        dirty=JSON.stringify(doc())!==JSON.stringify(baseline);
+        if(!dirty)status(tr('Opgeslagen')+' · v'+board.version);
         render();
         return;
       }
       if(['save','reload','lock','undo','redo'].includes(id)){
         if(id!=='save'&&id!=='reload'&&dirty)return;
+        if(id==='undo'&&(!write()||!board.canUndo)||id==='redo'&&(!write()||!board.canRedo))return;
         busy=true;tools();
         try{if(id==='reload')adopt((await request('?id='+encodeURIComponent(board.boardId))).board);
           else await saveAction(id==='lock'?(board.locked?'unlock':'lock'):id);
@@ -1124,7 +1227,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       return Math.min(e.clientX-box.left,e.clientY-box.top,box.right-e.clientX,box.bottom-e.clientY)<=4?'move':'range';
     }
     pane.onpointerdown=e=>{
-      if(e.ctrlKey||e.metaKey||e.button!==0||e.pointerType!=='mouse'||e.shiftKey||e.target.closest('a,input,textarea,select'))return;
+      if(activeEditor||e.ctrlKey||e.metaKey||e.button!==0||e.pointerType!=='mouse'||e.shiftKey||e.target.closest('a,input,textarea,select'))return;
       const td=e.target.closest('td[data-r]');
       if(!td||!board)return;
       gesture={id:e.pointerId,x:e.clientX,y:e.clientY,r:+td.dataset.r,c:+td.dataset.c,kind:intent(td,e),source:bounds(),version:doc(),original:selection.slice()};
@@ -1194,7 +1297,10 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     };
     dialog.onclick=e=>{
       if(skipClick){e.preventDefault();return;}
+      finishEditor(e);
       const button=e.target.closest('[data-act]');if(button){void run(button.dataset.act);return;}
+      const th=e.target.closest('th[data-row],th[data-col]');
+      if(th&&board)selectHeader(th,e.shiftKey);
       const td=e.target.closest('td[data-r]');if(td&&(e.ctrlKey||e.metaKey)&&!e.target.closest('a,textarea,select'))return toggleCell(td);
       if(td&&!td.querySelector('textarea,select'))focusCell(+td.dataset.r,+td.dataset.c,e.shiftKey);
       closeMenu();
@@ -1206,24 +1312,25 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       busy=true;tools();try{adopt((await request('?id='+encodeURIComponent(id))).board);}catch(err){status(err.message);}finally{busy=false;render();}
     };
     pane.oncontextmenu=e=>{
+      if(e.target.closest('input,textarea,select'))return;
       const td=e.target.closest('td[data-r],th[data-row],th[data-col]');if(!td||!write())return;e.preventDefault();
-      if(!td.hasAttribute('data-r'))picked.clear();
-      if(td.hasAttribute('data-row'))selection=[+td.dataset.row,0,+td.dataset.row,Math.max(0,doc().columns.length-1)];
-      else if(td.hasAttribute('data-col'))selection=[0,+td.dataset.col,Math.max(0,doc().rows.length-1),+td.dataset.col];
+      finishEditor(e);
+      if(!td.hasAttribute('data-r'))selectHeader(td,false,true);
       else if(td.getAttribute('aria-selected')!=='true')focusCell(+td.dataset.r,+td.dataset.c);
       menu(e.clientX,e.clientY,td.hasAttribute('data-row')?'row':td.hasAttribute('data-col')?'column':'cell');
     };
     pane.ondragstart=e=>{const th=e.target.closest('th[data-row],th[data-col]');if(!th||!write())return;drag={axis:th.hasAttribute('data-row')?'row':'col',from:Number(th.dataset.row??th.dataset.col)};e.dataTransfer.setData('text/plain',String(drag.from));};
     pane.ondragover=e=>{if(drag&&write())e.preventDefault();};
     pane.ondrop=e=>{if(!drag||!write())return;e.preventDefault();const {axis,from}=drag;drag=null;const th=e.target.closest('th[data-'+axis+']');if(!th)return;
-      if(restrictedRows()){status(tr('Wis eerst het zoekfilter.'));return;}if(doc().merges?.length){status(tr('Hef de samengevoegde cellen eerst op.'));return;}
+      if(restrictedRows())return explainRestriction();
+      if(doc().merges?.length){status(tr('Hef de samengevoegde cellen eerst op.'));return;}
       edit(d=>{const list=axis==='row'?d.rows:d.columns;list.splice(Number(th.dataset[axis]),0,list.splice(from,1)[0]);});
     };
     pane.ondragend=()=>{drag=null;};
     pane.oncopy=pane.oncut=e=>{if(e.target.matches('textarea,input')||!board)return;e.preventDefault();e.clipboardData.setData('text/plain',clipText());if(e.type==='cut'&&write())command('clear');};
     pane.onpaste=e=>{if(e.target.matches('textarea,input')||!write())return;e.preventDefault();paste(e.clipboardData.getData('text/plain'));};
     dialog.onkeydown=e=>{
-      if(e.target.matches('input,textarea,select')||!board)return;
+      if(e.target.closest('dialog')!==dialog||e.target.matches('input,textarea,select')||!board)return;
       const mod=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),td=e.target.closest('td[data-r]');
       if(mod&&['s','z','y'].includes(key)){e.preventDefault();return void run(key==='s'?'save':key==='y'||e.shiftKey?'redo':'undo');}
       if(!td||e.target.closest('a'))return;
@@ -1241,23 +1348,10 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       }
       if(mod&&key==='a'){e.preventDefault();selection=[0,0,0,0];return focusCell(doc().rows.length-1,doc().columns.length-1,true);}
       if(mod&&['b','i','u','d'].includes(key)){e.preventDefault();if(write()){command(({b:'bold',i:'italic',u:'underline',d:selection[0]===selection[2]&&selection[1]===selection[3]&&!picked.size?'duplicate':'fill-down'})[key]);focusCell(r,c,true);}return;}
-      const directions={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0],Tab:[0,e.shiftKey?-1:1],Enter:[e.shiftKey?-1:1,0]};
       if(mod&&(key==='home'||key==='end')){e.preventDefault();return focusCell(key==='home'?0:doc().rows.length-1,key==='home'?0:doc().columns.length-1,e.shiftKey);}
-      if(directions[e.key]){
+      if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Tab','Enter'].includes(e.key)){
         e.preventDefault();
-        const [dr,dc]=directions[e.key];
-        let next=r+dr*(mod?doc().rows.length:dr>0?td.rowSpan:1);
-        let column=c+dc*(mod?doc().columns.length:dc>0?td.colSpan:1);
-        if(e.key==='Tab'&&(column<0||column>=doc().columns.length)){
-          const direction=e.shiftKey?-1:1;
-          const rows=visibleIndices(),index=rows.indexOf(r)+direction;
-          if(index>=0&&index<rows.length){next=rows[index];column=e.shiftKey?doc().columns.length-1:0;}
-        }
-        if(dr&&!mod&&restrictedRows()){
-          while(next>=0&&next<doc().rows.length&&!visibleRow(next))next+=dr;
-          if(!visibleRow(next))return;
-        }
-        return focusCell(next,column,e.shiftKey&&e.key.startsWith('Arrow'));
+        return stepCell(td,e.key,e.shiftKey,mod);
       }
       if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();return command('clear');}
       if(e.key==='F2'||(!mod&&!e.altKey&&e.key.length===1)){e.preventDefault();return beginEdit(td,e.key==='F2'?undefined:e.key);}
@@ -1267,7 +1361,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       if(board){const first=doc().rows.findIndex((_,r)=>visibleRow(r));if(first>=0)selection=[first,0,first,0];}
       render();};toolbar.after(search);search.after(rowPages);
     let refreshing=false;
-    const canRefresh = () => dialog.isConnected && !busy && !dirty && !document.hidden &&
+    const canRefresh = () => dialog.isConnected && !busy && !dirty && !drag && !gesture && !document.hidden &&
       !dialog.querySelector('textarea,td select,.pb-new,.pb-grid-menu');
     async function refreshBoard(){
       if(refreshing||!board||!canRefresh())return;

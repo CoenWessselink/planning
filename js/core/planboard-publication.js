@@ -64,9 +64,10 @@
     async function run(action) {
       if(pending||!contextValid())return;
       pending=true; dialog.setAttribute('aria-busy','true');
-      revisions.disabled=true;
+      revisions.disabled=submit.disabled=true;
+      status.textContent='';
       try { await action(); } catch(error) { status.textContent=error.message; }
-      finally { revisions.disabled=false;pending=false;dialog.removeAttribute('aria-busy'); }
+      finally { revisions.disabled=false;pending=false;dialog.removeAttribute('aria-busy');recount(); }
     }
     async function submitOnce(payload) {
       const signature=JSON.stringify(payload);
@@ -85,6 +86,7 @@
     pdf.append(new Option(l.noPdf,''));
     const pdfHint=element('small',l.pdfHint),publishMail=choice(l.notify);
     const sel=selectionLabels[lang]||selectionLabels.nl;
+    const singular=({nl:['regel','kolom'],en:['row','column'],de:['Zeile','Spalte']})[lang]||['regel','kolom'];
     const cols=board.document.columns||[],rows=board.document.rows||[];
     const shown=visible||rows.flatMap((r,i)=>r.hidden?[]:[i]);
     const mode=element('select'),dateCol=element('select');
@@ -188,9 +190,10 @@
       fileHint.hidden=!pdf.value;
       const rowCount=range?shown.filter(i=>window.CWSBoardFields.inPeriod(rows[i],range,dateCol.value)).length:shown.length;
       const colCount=chosen().length;
-      selectionStatus.textContent=!rowCount?sel[11]:!colCount?sel[13]:rowCount+' '+sel[7]+' · '+colCount+' '+sel[8];
+      selectionStatus.textContent=!rowCount?sel[11]:!colCount?sel[13]:
+        rowCount+' '+(rowCount===1?singular[0]:sel[7])+' · '+colCount+' '+(colCount===1?singular[1]:sel[8]);
       if(selectedCells())selectionStatus.textContent=selectionText+' · '+picked.count;
-      submit.disabled=n>200||(limited&&!selectedCells()&&(!rowCount||!colCount));
+      submit.disabled=pending||n>200||(limited&&!selectedCells()&&(!rowCount||!colCount));
       submit.textContent=limited?(n?periodWords[4]:sel[15]):l.publishFull;
       count.textContent=words[1]+' · '+n;
       if(n>200)count.textContent+=' / 200';
@@ -207,7 +210,7 @@
     const more=button(l.more,()=>run(()=>loadRevisions(false)));
     const tools=element('div');tools.className='share-tools';
     tools.append(element('h3',l.history),button(words[3],()=>run(()=>Promise.all([
-      revisions.value?loadDetail():loadRevisions(true),grantReview.hidden?null:loadReview()
+      loadRevisions(true,Number(revisions.value)),grantReview.hidden?null:loadReview()
     ]))));
     const reviewLabels={
       nl:['Volledige links controleren','Controle sluiten','Deze links geven nog toegang tot het hele opgeslagen bord, inclusief verborgen en gefilterde gegevens. Intrekken geldt alleen voor de gekozen link.','Geen actieve links naar het volledige bord.','Gedeeld op'],
@@ -271,11 +274,13 @@
     async function loadRevisions(reset=true, selected) {
       const result=await api(endpoint+params+(!reset&&listCursor?'&before='+listCursor:''));
       if(!dialog.isConnected||!contextValid())return;
-      if(reset){revisions.replaceChildren();published.clear();}
+      if(reset){revisions.replaceChildren();published.clear();detail.replaceChildren();}
       for(const item of result.revisions)published.set(item.sequence,item);
       for(const row of result.revisions)revisions.append(new Option(row.revNo+' · v'+row.version+' · '+new Date(row.createdAt).toLocaleString(lang),row.sequence));
       listCursor=result.before;more.hidden=result.revisions.length<100;
-      if(selected)revisions.value=String(selected);
+      // Keep the selected revision, even if a newer publication pushed it onto an older page.
+      if(selected&&listCursor>selected&&!more.hidden)return loadRevisions(false,selected);
+      if(selected&&published.has(selected))revisions.value=String(selected);
       revisions.hidden=!revisions.length;
       if(revisions.length)await loadDetail();else detail.replaceChildren(element('p',l.empty));
     }
@@ -441,6 +446,9 @@
     }
     async function loadDetail() {
       const sequence=Number(revisions.value), generation=++detailGeneration;
+      // Remove the previous links and recipient form before switching. A failed
+      // request must never leave actions for another revision under this number.
+      detail.replaceChildren();
       if(!sequence)return;
       const path=endpoint+params+'&sequence='+sequence;
       const result=await api(path);
@@ -463,7 +471,6 @@
       next.hidden=result.deliveries.length<100;
       result.deliveries.forEach(row=>showDelivery(deliveries,row));
       if(!result.deliveries.length)deliveries.append(element('p',l.none));
-      detail.replaceChildren();
       const dates=result.revision?.presentation?.period;
       if(limited)detail.append(element('p',sel[10]));
       else {
@@ -495,8 +502,19 @@
       const payload={action:restricted()?'publish-selection':'publish',boardId:board.boardId,version:board.version,presentation,
         originalRecipients:recipients(),pdfFileId:pdf.value||null,sendEmail:!!recipients().length&&publishMail.querySelector('input').checked};
       const response=await submitOnce(payload);
-      closeReview();publish.reset();selected?.clear?.();people.open=false;mode.value=initialMode;setDateColumn();fileHint.hidden=true;options.open=details.open=false;recount();await loadRevisions(true,response.revision.sequence);
-      status.textContent=response.revision.revNo+' · '+(response.deliveries.length?l.ready:l.saved);
+      closeReview();publish.reset();selected?.clear?.();people.open=false;mode.value=initialMode;setDateColumn();fileHint.hidden=true;options.open=details.open=false;recount();
+      const {revNo,sequence}=response.revision;
+      try {
+        await loadRevisions(true,sequence);
+        status.textContent=revNo+' · '+(response.deliveries.length?l.ready:l.saved);
+      } catch(error) {
+        // The publish request already succeeded. Refresh this revision without
+        // offering the previous one's actions or asking the planner to resend.
+        revisions.replaceChildren(new Option(revNo,sequence));
+        revisions.hidden=false;more.hidden=true;detail.replaceChildren();
+        const saved=({nl:'Revisie opgeslagen',en:'Revision saved',de:'Revision gespeichert'})[lang]||'Revision saved';
+        status.textContent=[revNo,saved,error.message,words[3]].join(' · ');
+      }
     });};
     void run(async()=>{await Promise.all([loadPdfs(),loadRevisions()]);});
   }

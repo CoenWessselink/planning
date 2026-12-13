@@ -5,7 +5,7 @@
     de:['Druckvorschau','Papier','Querformat','Hochformat','Sichtbare Zeilen','Ausgewählte Zellen','Kommentare','Drucken','Schließen','Spalten','Mindestens eine Spalte auswählen.','Keine sichtbaren Zeilen','Maßstab','Farben','Alle Gruppen','Gruppe']
   };
   const escape=value=>String(value??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]));
-  window.CWSFreeBoardPrint=function({board,filtered,selection,display,company,checkAccess}){
+  window.CWSFreeBoardPrint=function({board,filtered,selection,picked,display,company,checkAccess}){
     const lang=window.CWSLocale?.get?.()||'nl', l=languages[lang]||languages.nl;
     const snapshot=structuredClone(board.document),{columns,rows,merges=[],groupColumns=[]}=snapshot,dialog=document.createElement('dialog');
     const fields=window.CWSBoardFields,readStyle=fields.styleReader(snapshot,display);
@@ -27,18 +27,26 @@
       print.disabled=true;
       if(!ready)return;
       const selected=form.elements.scope.value==='selection';
-      const [r0,c0,r1,c1]=selection,cs=columns.filter((col,i)=>selectedNames.has(col.id)&&(!selected||i>=c0&&i<=c1));
-      const eligible=rows.filter((row,i)=>filtered.has(row.id)&&(!selected||i>=r0&&i<=r1));
+      const sparse=selected&&picked?.size>0,selectedRows=new Set(),selectedCols=new Set();
+      if(sparse)for(const id of picked){
+        const [row,col]=JSON.parse(id);
+        if(filtered.has(row)&&selectedNames.has(col)){selectedRows.add(row);selectedCols.add(col);}
+      }
+      const [r0,c0,r1,c1]=selection;
+      const cs=columns.filter((col,i)=>selectedNames.has(col.id)&&(!selected||(sparse?selectedCols.has(col.id):i>=c0&&i<=c1)));
+      const eligible=rows.filter((row,i)=>filtered.has(row.id)&&(!selected||(sparse?selectedRows.has(row.id):i>=r0&&i<=r1)));
       const groupSelect=form.elements.group,previous=groupSelect.value;
-      const grouping=groupKeys.length>0&&groupKeys.every(id=>cs.some(col=>col.id===id));
+      const grouping=!sparse&&groupKeys.length>0&&groupKeys.every(id=>cs.some(col=>col.id===id));
       const names=grouping?[...new Set(eligible.map(group))]:[];
       groupSelect.hidden=!grouping;
       groupSelect.replaceChildren(new Option(l[14],''),...names.map(name=>new Option(name,name)));
       if(names.includes(previous))groupSelect.value=previous;
       const rs=eligible.filter(row=>!groupSelect.value||group(row)===groupSelect.value);
       const mergeMap=new Map(),skip=new Set(),key=(r,c)=>JSON.stringify([r,c]);
-      for(const m of merges){
+      if(!sparse)for(const m of merges){
         const rr=rs.filter(r=>m.rows.includes(r.id)),cc=cs.filter(c=>m.columns.includes(c.id));if(!rr.length||!cc.length)continue;
+        // As in the grid, filtering through a merge exposes the remaining rows separately.
+        if(rr.length!==m.rows.length)continue;
         // A merge must never restore the value or comment of an excluded anchor.
         if(rr[0].id!==m.rows[0]||cc[0].id!==m.columns[0])continue;
         const first=key(rr[0].id,cc[0].id),anchor=rr[0];
@@ -48,6 +56,7 @@
       const filename=board.name+' – '+printedAt;
       function cell(row,col){
         const id=key(row.id,col.id);if(skip.has(id))return '';
+        if(sparse&&!picked.has(id))return '<td></td>';
         const merged=mergeMap.get(id),sourceRow=merged?.row||row,columnId=merged?.columnId||col.id;
         const v=sourceRow.cells?.[columnId],style=readStyle(sourceRow,columnId);
         const visual=fields.styleCss(style,{colours:form.elements.colours.checked});

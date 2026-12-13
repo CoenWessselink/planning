@@ -83,6 +83,27 @@
     c.resourceName=id=>c.resourcesById.get(String(id))?.name||id;
     c.departmentId=value=>String(c.resolveDepartment?.(value,state)||value||"");
     c.departmentName=value=>c.departments.find(d=>c.departmentId(d.id)===c.departmentId(value))?.name||value||t("Zonder afdeling");
+    // Print and the monitor use independent state snapshots. Resolve phases
+    // from that snapshot so the same search terms work as on the live board.
+    let phases;
+    c.phaseName=item=>{
+      if(!phases){
+        phases=new Map();
+        for(const [projectId,project] of Object.entries(state.ganttV2?.byProject||{})){
+          const rows=project?.rows||[],byId=new Map(rows.map(row=>[String(row.id),row]));
+          for(const row of rows){
+            const parent=byId.get(String(row.parentId||row.parent||""));
+            if(parent)phases.set(projectId+"/"+row.id,parent.name||parent.title);
+          }
+        }
+      }
+      return item.phase||item.phaseName||phases.get(item.projectId+"/"+item.ganttTaskId)||c.departmentName(item.departmentId);
+    };
+    c.matchesQuery=(item,query)=>{
+      if(!query)return true;
+      return [item.title,item.notes,c.projectName(item.projectId),c.phaseName(item),c.departmentName(item.departmentId),...resourceIds(item).map(c.resourceName)]
+        .join(" ").toLocaleLowerCase().includes(query.toLocaleLowerCase());
+    };
     c.selected=new Set(c.selected || []);c.canEdit=c.canEdit || (()=>false);c.issues=c.issues || (()=>[]);
     return c;
   }
@@ -92,6 +113,8 @@
     const warnings=c.issues(item), timing=[item.date,item.startTime&&item.endTime?item.startTime+"–"+item.endTime:t("Tijd instellen")].filter(Boolean).join(" · ");
     const people=(item.employeeIds||[]).map(c.resourceName).join(", ");
     const means=resourceIds(item).filter(id=>!(item.employeeIds||[]).includes(id)).map(c.resourceName).join(", ");
+    const actions=!readonly&&!c.print&&c.canEdit(item)
+      ? `<button type="button" class="dp-btn" data-action="block-menu" aria-label="${esc(t("Acties"))}" aria-haspopup="menu">⋯</button>`:"";
     const detail=c.view.cardDetail||"auto",primary=({time:timing,project:c.projectName(item.projectId),people:people||t("Geen medewerker"),resources:means||t("Zonder middel"),department:c.departmentName(item.departmentId),status:t(stages.find(([key])=>key===stage(item))?.[1]||"Gepland"),hours:number(item.hours)+" "+t("mensuren")})[detail]||c.projectName(item.projectId);
     const colourKey=({project:item.projectId,department:item.departmentId,person:(item.employeeIds||[])[0],status:item.releaseStatus||stage(item),priority:item.priority||item.staffPlan?.priority||(warnings.length?"attention":"normal")})[c.view.cardColour];
     let accent="";if(colourKey){let hash=0;for(const letter of String(colourKey))hash=(hash*31+letter.charCodeAt(0))>>>0;accent="--r02-card-accent:"+["#174679","#07687e","#3656a3","#226c56","#5e558e","#386380","#075bba","#546477"][hash%8]+";";}
@@ -101,7 +124,7 @@
       <small>${number(item.hours)} ${esc(t("mensuren"))}${item.locked?" · "+esc(t("Vergrendeld")):""}</small>
       ${c.view.cardSize==="large"?`<small class="r02-card-extra">${esc([means,c.departmentName(item.departmentId),item.location].filter(Boolean).join(" · "))}</small>`:""}
       ${warnings.length?`<small class="r02-warning">${esc(warnings.join(" · "))}</small>`:""}
-      <footer>${btn("Details","open",`data-id="${esc(item.id)}"`)}${kanban&&editable?`<label class="r02-status-label"><span class="r02-visually-hidden">${esc(t("Status wijzigen"))}</span><select class="dp-select" data-r02-status="${esc(item.id)}" aria-label="${esc(t("Status wijzigen"))+" · "+esc(title)}">${options(stages,stage(item))}</select></label>`:""}</footer>
+      <footer>${btn("Details","open",`data-id="${esc(item.id)}"`)}${actions}${kanban&&editable?`<label class="r02-status-label"><span class="r02-visually-hidden">${esc(t("Status wijzigen"))}</span><select class="dp-select" data-r02-status="${esc(item.id)}" aria-label="${esc(t("Status wijzigen"))+" · "+esc(title)}">${options(stages,stage(item))}</select></label>`:""}</footer>
     </article>`;
   }
   function kanban(c) {
@@ -210,22 +233,22 @@
     return `<div class="r02-monitor"><header><h2>${esc(t("Werkplaatsmonitor"))}</h2><p>${esc(t("Alleen lezen · elke 30 seconden bijwerken"))}</p>${c.print?"":btn("Server bijwerken","monitor-refresh")+`<button type="button" class="dp-btn" data-action="view-fullscreen">${esc(t("Volledig scherm"))}</button>`}</header><div class="r02-monitor-status" role="status">${esc(t(c.remote?"Opgeslagen bedrijfsplanning":"Huidige bedrijfsplanning"))} · ${esc(t("Laatste uitlezing"))}: ${esc(new Date().toLocaleTimeString(root.CWSLocale?.locale?.()||"nl-NL"))}</div><div class="r02-kpis">${kpi("total","Werkpakketten",metric.total)+kpi("planned","Gepland",metric.planned)+kpi("active","In uitvoering",metric.active)+kpi("done","Gereed",metric.done)+kpi("late","Te laat",metric.late)+kpi("actual","Geregistreerde uren",metric.actualKnown?number(metric.actualHours):"—")}</div>${metric.actualMissing?`<p class="dp-small">${esc(t("Urenregistratie ontbreekt"))}: ${metric.actualMissing} / ${metric.total}</p>`:""}<section class="r02-signals"><h3>${esc(t("Meldingen"))}</h3>${signals.length?`<ul>${signals.map(signal=>`<li data-r02-signal="${esc(signal.kind)}"><span>${esc(t(signal.message))}</span>${c.print?"":btn("Details","open",`data-id="${esc(signal.itemId)}"`)}</li>`).join("")}</ul>`:`<p>${esc(t("Geen actieve meldingen."))}</p>`}</section><h3>${esc(t("Volgende werkzaamheden"))}</h3><div class="r02-monitor-work">${work.map(item=>card(item,c,{readonly:true})).join("")||`<p>${esc(t("Geen dagboekingen binnen deze selectie."))}</p>`}</div></div>`;
   }
   function filterSnapshot(context,state) {
-    const c=prepare({...context,state,resources:null,allItems:null}),view=c.view,ctx=c.model.calculationContext(state,c.resources);
+    const c=prepare({...context,state,resources:null,allItems:null,departments:null}),view=c.view,ctx=c.model.calculationContext(state,c.resources);
     const validation=view.status==="attention"?c.model.validate(state,c.allItems,{replacingIds:c.allItems.map(a=>a.id)}):null;
     const attention=new Set([...(validation?.errors||[]),...(validation?.warnings||[])].map(issue=>String(issue.itemId).replace(/^dp_(gantt_)/,"$1")));
     return c.allItems.filter(item=>{
       if(!item.date||item.date<c.range.start||item.date>c.range.end)return false;
       if(item.source==="gantt"&&item.hoursSource==="task-day-override"&&item.hours===0&&!item.startTime&&!item.endTime&&!item.employeeIds?.length&&!item.resourceBookings?.length)return false;
-      if(view.weekend===false&&[0,6].includes(new Date(item.date+"T12:00:00Z").getUTCDay()))return false;
+      if(view.weekend===false&&view.scale!=="detail"&&[0,6].includes(new Date(item.date+"T12:00:00Z").getUTCDay()))return false;
       if(view.departmentId&&c.departmentId(item.departmentId)!==c.departmentId(view.departmentId))return false;
       if(view.projectId&&String(item.projectId)!==String(view.projectId))return false;
       const ids=resourceIds(item);
       if(view.resourceId&&!ids.includes(String(view.resourceId)))return false;
       if(view.resourceType&&!ids.some(id=>{const r=c.resourcesById.get(id);return (r?.customType?"custom:"+r.customType:r?.type)===view.resourceType;}))return false;
       if(view.status==="released"&&item.releaseStatus!=="released")return false;
-      if(view.status==="attention"&&!attention.has(String(item.id)))return false;
+      if(view.status==="attention"&&!item.locked&&!attention.has(String(item.id)))return false;
       if(view.status==="unassigned"&&item.startTime&&item.endTime&&item.employeeIds?.length&&item.employeeIds.length>=Number(item.requiredPeople||0)&&c.model.assignedHours(state,item,ctx)>=Number(item.hours||0))return false;
-      if(view.query&&!([item.title,item.notes,c.projectName(item.projectId),c.departmentName(item.departmentId),...ids.map(c.resourceName)].join(" ").toLocaleLowerCase().includes(view.query.toLocaleLowerCase())))return false;
+      if(!c.matchesQuery(item,view.query))return false;
       return true;
     });
   }
@@ -234,13 +257,14 @@
     for(const issue of [...check.errors,...check.warnings]){
       const id=String(issue.itemId||"");if(!byId.has(id))byId.set(id,[]);byId.get(id).push(t(issue.message));
     }
-    return item=>[...new Set([...(byId.get(String(item.id))||[]),...(byId.get("dp_"+item.id)||[])])];
+    return item=>[...new Set([...(byId.get(String(item.id))||[]),...(byId.get("dp_"+item.id)||[]),...(item.locked?[t("Vergrendeld")]:[])])];
   }
   function render(layout,context) {
     if(!advanced.has(layout))return "";
     const c=prepare(context);return `<div class="r02-view r02-view-${layout}" data-r02-view="${layout}">${({kanban,heatmap,map:locationMap,split,monitor})[layout](c)}</div>`;
   }
   let controller=null,timer=null,dragged=null,currentMonitor=null,scrolls=new Map();
+  const monitorSnapshot=view=>view?.layout==="monitor"&&currentMonitor?.view===view?currentMonitor:null;
   function beforeRender(element) {
     element?.querySelectorAll('[data-r02-scroll], [data-r02-pane] [data-dp-scroll]').forEach(node=>scrolls.set(node.dataset.r02Scroll||"split-"+node.closest('[data-r02-pane]').dataset.r02Pane,[node.scrollLeft,node.scrollTop]));
     controller?.abort();controller=null;if(timer)root.clearInterval(timer);timer=null;dragged=null;currentMonitor=null;
@@ -278,7 +302,10 @@
     },{capture:true});
     listen(element,"dragstart",event=>{
       const card=event.target.closest("[data-r02-kanban-id]");if(!card)return;event.stopPropagation();
-      const id=card.dataset.r02KanbanId,ids=c.selected.has(id)?c.items.filter(item=>c.selected.has(String(item.id))).map(item=>String(item.id)):[id],items=c.getItems(ids);
+      // Checkboxes and Ctrl/Shift-click update the selection without a render.
+      // Only visible cards in the current selection may move together.
+      const selected=new Set(c.getSelectedIds?.()||c.selected),id=card.dataset.r02KanbanId;
+      const ids=selected.has(id)?c.items.map(item=>String(item.id)).filter(key=>selected.has(key)):[id],items=c.getItems(ids);
       if(!stageChanges(items,"gepland",c.canEdit).length){event.preventDefault();return;}
       dragged={ids,snapshot:JSON.stringify(items)};event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("application/x-cws-kanban",JSON.stringify(ids));
     },{capture:true});
@@ -292,12 +319,17 @@
       if(c.r02.split.sync)for(const source of panes)listen(source,"scroll",()=>{if(syncing)return;syncing=true;for(const target of panes)if(target!==source){const x=source.scrollLeft/Math.max(1,source.scrollWidth-source.clientWidth);target.scrollLeft=x*Math.max(0,target.scrollWidth-target.clientWidth);target.scrollTop=source.scrollTop;}root.requestAnimationFrame(()=>{syncing=false;});},{passive:true});
       const handle=element.querySelector('[data-r02-split-resize]'),splitNode=handle?.parentElement;
       if(handle){
-        listen(handle,"keydown",event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;event.preventDefault();event.stopPropagation();change("split.ratio",event.key==="Home"?25:event.key==="End"?75:c.r02.split.ratio+(event.key==="ArrowLeft"?-5:5));});
+        listen(handle,"keydown",event=>{
+          if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+          event.preventDefault();event.stopPropagation();
+          change("split.ratio",event.key==="Home"?25:event.key==="End"?75:c.r02.split.ratio+(event.key==="ArrowLeft"?-5:5));
+          element.querySelector("[data-r02-split-resize]")?.focus({preventScroll:true});
+        });
         let resize=null;
         listen(handle,"pointerdown",event=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();resize={pointerId:event.pointerId,ratio:c.r02.split.ratio};handle.setPointerCapture(event.pointerId);},{capture:true});
         listen(handle,"pointermove",event=>{if(!resize||resize.pointerId!==event.pointerId)return;const box=splitNode.getBoundingClientRect();resize.ratio=Math.max(25,Math.min(75,(event.clientX-box.left)/box.width*100));splitNode.style.setProperty("--r02-left",resize.ratio+"%");handle.setAttribute("aria-valuenow",String(Math.round(resize.ratio)));});
         listen(handle,"pointerup",event=>{if(!resize||resize.pointerId!==event.pointerId)return;const ratio=resize.ratio;resize=null;handle.releasePointerCapture(event.pointerId);change("split.ratio",ratio);});
-        listen(handle,"pointercancel",()=>{resize=null;splitNode.style.setProperty("--r02-left",c.r02.split.ratio+"%");});
+        listen(handle,"pointercancel",()=>{resize=null;splitNode.style.setProperty("--r02-left",c.r02.split.ratio+"%");handle.setAttribute("aria-valuenow",String(c.r02.split.ratio));});
       }
     }
     let refreshing=false;
@@ -314,7 +346,7 @@
         if(signal.aborted||company.get()?.companyId!==identity.companyId||company.get()?.email!==identity.email||api?.hasPendingChanges?.())return;
         const header=response.headers.get("X-CWS-Company");if(header&&header!==identity.companyId)throw new Error("MONITOR_SCOPE");
         const target=element.querySelector('[data-r02-view="monitor"]');if(!target)return;
-        const updated=prepare({...c,state,resources:null,allItems:null,items:filterSnapshot(c,state),remote:true});
+        const updated=prepare({...c,state,resources:null,allItems:null,departments:null,items:filterSnapshot(c,state),remote:true});
         updated.issues=snapshotIssues(updated);currentMonitor=updated;target.innerHTML=monitor(updated);
       }catch(error){if(!signal.aborted&&status())status().textContent=t("Bijwerken mislukt; de laatst gelezen planning blijft zichtbaar.");}
       finally{refreshing=false;}
@@ -323,13 +355,13 @@
   }
   const printCss='.r02-controls,.r02-pane-controls,.r02-workcard footer,.r02-workcard input,.r02-split-resizer{display:none!important}.r02-kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.r02-kanban-column{border:1px solid #b8cbd8;padding:6px;min-width:0}.r02-kanban-column h3{display:flex;justify-content:space-between}.r02-workcard{border:1px solid #c6d7e3;padding:6px;margin:6px 0;break-inside:avoid;overflow-wrap:anywhere}.r02-workcard header{font-weight:bold}.r02-workcard>span,.r02-workcard>small{display:block}.r02-heatmap{border-collapse:collapse;width:100%;font-size:10px}.r02-heatmap td,.r02-heatmap th{border:1px solid #b8cbd8;padding:4px;text-align:center}.r02-heatmap th small{display:block}.r02-heat-free{background:#e8f4ec}.r02-heat-full{background:#fff0c2}.r02-heat-over{background:#ffe0e0}.r02-heat-none{background:#e5e9ec}.r02-heat-unknown{background:#eee}.r02-heat-legend{display:flex;gap:8px;flex-wrap:wrap}.r02-location-map{display:block;width:100%;max-height:100mm}.r02-map-pin circle{fill:#145b8b}.r02-map-pin text{fill:white}.r02-location-list,.r02-monitor-work{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.r02-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.r02-kpis article{border:1px solid #c6d7e3;padding:6px}.r02-kpis strong{display:block;font-size:24px}.r02-warning{color:#8e2c14}.r02-split-print{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.r02-print-timeline{border-collapse:collapse;width:100%;table-layout:fixed}.r02-print-timeline th,.r02-print-timeline td{border:1px solid #cbd9e3;padding:5px;overflow-wrap:anywhere}.r02-print-axis{background:#e5eef5;height:12px;position:relative}.r02-print-axis i{display:block;height:12px;background:#1f6b9b}.r02-signals li{break-inside:avoid}.r02-signals button{display:none}';
   function print(context,ids) {
-    if(context.view.layout==="monitor"&&currentMonitor?.view===context.view)context=currentMonitor;
+    context=monitorSnapshot(context.view)||context;
     const c=prepare({...context,state:clone(context.state),items:clone(context.items),allItems:clone(context.allItems),resources:clone(context.resources),print:true});
     const selected=new Set(c.view.layout==="monitor"?[]:ids||c.selected),items=selected.size?c.items.filter(item=>selected.has(String(item.id))):c.items;
     const layout=c.view.layout,rows=items.map(item=>({id:String(item.id),departmentId:item.departmentId,item,values:{work:item.title,project:c.projectName(item.projectId),date:item.date,hours:number(item.hours)}}));
     function printTimeline(list,pane){
       const departmentId=pane.departmentId==="__current__"?c.view.departmentId:pane.departmentId;
-      const subset=list.filter(item=>(!departmentId||c.departmentId(item.departmentId)===c.departmentId(departmentId))&&(!pane.query||[item.title,c.projectName(item.projectId),...resourceIds(item).map(c.resourceName)].join(" ").toLocaleLowerCase().includes(pane.query.toLocaleLowerCase())));
+      const subset=list.filter(item=>(!departmentId||c.departmentId(item.departmentId)===c.departmentId(departmentId))&&c.matchesQuery(item,pane.query));
       return `<table class="r02-print-timeline"><thead><tr><th>${esc(t("Project / werk"))}</th><th>${esc(t("Datum / tijd"))}</th></tr></thead><tbody>${subset.map(item=>{const start=c.model.timeMinutes(item.startTime),end=c.model.timeMinutes(item.endTime),valid=start!==null&&end!==null&&end>start;return `<tr data-print-row="${esc(item.id)}"><td>${esc(c.projectName(item.projectId))}<br>${esc(item.title)}<br>${esc(resourceIds(item).map(c.resourceName).join(", "))}</td><td>${esc(item.date)}<br>${esc(item.startTime||"—")}–${esc(item.endTime||"—")}${valid?`<div class="r02-print-axis"><i style="margin-left:${start/1440*100}%;width:${(end-start)/1440*100}%"></i></div>`:""}</td></tr>`;}).join("")}</tbody></table>`;
     }
     return root.UI.printTable({key:"dayplanning-r02-"+layout,title:t(layouts.find(([key])=>key===layout)?.[1]||"Dagplanning"),subtitle:c.range.start+" – "+c.range.end,paper:"A3 landscape",rows,selectedIds:[...selected],departments:c.departments,
@@ -344,5 +376,5 @@
         return render(layout,printContext);
       }});
   }
-  root.CWSPlanboardR02={layouts,advanced,normalizeOptions,stage,stageChanges,periodColumns,heatmapData,loadClass,coordinates,locationFor,mapGroups,monitorMetrics,filterSnapshot,render,bind,beforeRender,destroy,print,t};
+  root.CWSPlanboardR02={layouts,advanced,normalizeOptions,stage,stageChanges,periodColumns,heatmapData,loadClass,coordinates,locationFor,mapGroups,monitorMetrics,monitorSnapshot,filterSnapshot,render,bind,beforeRender,destroy,print,t};
 })(typeof window!=="undefined"?window:globalThis);

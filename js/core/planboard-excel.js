@@ -101,12 +101,20 @@
   }
   function range(reference){const parts=reference.split(':'),a=coordinates(parts[0]),b=coordinates(parts[1]||parts[0]);if(parts.length>2||b.r<a.r||b.c<a.c)fail('XLSX_RANGE');return {r0:a.r,c0:a.c,r1:b.r,c1:b.c};}
   const address=(r,c)=>fields.columnLetter(c-1)+r;
-  const dateSerial=value=>Math.round((Date.parse(value+'T00:00:00Z')-Date.UTC(1899,11,30))/86400000);
+  // Excel's fictitious 1900-02-29 occupies serial 60.
+  const dateSerial=value=>Math.round((Date.parse(value+'T00:00:00Z')-Date.UTC(1899,11,value<'1900-03-01'?31:30))/86400000);
   function serialDate(value,old){
     const days=Number(value);if(!Number.isFinite(days)||days===60&&!old)return '';
     const date=new Date(Date.UTC(old?1904:1899,old?0:11,old?1:30)+(days+(!old&&days<60?1:0))*86400000);
     if(!Number.isFinite(date.getTime()))return '';
     const result=date.toISOString().slice(0,10);return fields.calendarDay(result)?result:'';
+  }
+  function serialClock(value,elapsed){
+    const days=Number(value);
+    if(!Number.isFinite(days)||days<0)return '';
+    const seconds=Math.round((elapsed?days:days%1)*86400);
+    const h=Math.floor(seconds/3600),m=Math.floor(seconds/60)%60,s=seconds%60;
+    return [elapsed?h:h%24,m,...(s?[s]:[])].map(n=>String(n).padStart(2,'0')).join(':');
   }
   function readStyle(font,fill,alignment){
     const style={},name=attr(child(font,'name'),'val'),size=Number(attr(child(font,'sz'),'val'));
@@ -133,8 +141,11 @@
     const numberFormats=new Map(nodes(source,'numFmt').map(n=>[Number(attr(n,'numFmtId')),attr(n,'formatCode')]));
     const styles=Array.from(child(source?.documentElement,'cellXfs')?.children||[]).map(xf=>{
       const num=Number(attr(xf,'numFmtId')),format=numberFormats.get(num)||'';
+      const code=format.replace(/"[^"]*"|\\.|\[(?!h+\])[^\]]*\]/gi,'');
+      const clock=[18,19,20,21,22,45,46,47].includes(num)||/[hs]/i.test(code);
       return {style:readStyle(fonts[Number(attr(xf,'fontId'))],fills[Number(attr(xf,'fillId'))],child(xf,'alignment')),
-        date:[14,15,16,17,22,27,30,36,50,57].includes(num)||/[ymd]/i.test(format.replace(/"[^"]*"|\\.|\[[^\]]*\]/g,''))};
+        clock,elapsed:num===46||/\[h+\]/i.test(code),
+        date:[14,15,16,17,22,27,30,36,50,57].includes(num)||/[yd]/i.test(code)||!clock&&/m/i.test(code)};
     });
     const dxfs=Array.from(child(source?.documentElement,'dxfs')?.children||[]).map(n=>readStyle(child(n,'font'),child(n,'fill'),child(n,'alignment')));
     const old=['1','true'].includes(attr(child(workbook.documentElement,'workbookPr'),'date1904'));
@@ -152,7 +163,11 @@
         const type=attr(node,'t'),raw=child(node,'v')?.textContent??'',format=styles[Number(attr(node,'s'))]||{};
         let value=type==='s'?shared[Number(raw)]:type==='inlineStr'?content(child(node,'is')):type==='b'?(raw==='1'?'TRUE':'FALSE'):unstring(raw);
         if(value===undefined||String(value).length>16384)fail('XLSX_LIMIT');
-        if((!type||type==='n')&&raw!==''&&format.date){const date=serialDate(raw,old);if(date)value=date;}
+        if((!type||type==='n')&&raw!==''&&(format.date||format.clock)){
+          const date=format.date?serialDate(raw,old):'';
+          const time=format.clock&&(!format.date||Number(raw)%1)?serialClock(raw,format.elapsed):'';
+          value=[date,time].filter(Boolean).join(' ')||value;
+        }
         const formula=child(node,'f');
         const cell={text:String(value),...(Object.keys(format.style||{}).length?{style:structuredClone(format.style)}:{})};
         records.set(key,{...point,cell,formula:formula?.textContent,formulaType:formula?attr(formula,'t'):null});
@@ -160,7 +175,11 @@
       const mergeRanges=nodes(doc,'mergeCell').map(node=>range(attr(node,'ref')));
       for(const merge of mergeRanges){if(merge.r1>limits.rows+offset||merge.c1>limits.columns||merge.r1-merge.r0>4999||(merge.r1-merge.r0+1)*(merge.c1-merge.c0+1)>10000)fail('XLSX_LIMIT');maxRow=Math.max(maxRow,merge.r1);maxColumn=Math.max(maxColumn,merge.c1);}
       const rowNodes=nodes(child(doc.documentElement,'sheetData'),'row');
-      for(const row of rowNodes){const r=Number(attr(row,'r'));if(r>limits.rows+offset)fail('XLSX_LIMIT');if(r>maxRow&&(row.children.length||Number(attr(row,'ht'))>0))maxRow=r;}
+      for(const row of rowNodes){
+        const r=Number(attr(row,'r'));
+        if(!Number.isInteger(r)||r<0||r>limits.rows+offset)fail('XLSX_LIMIT');
+        maxRow=Math.max(maxRow,r);
+      }
       if(!maxColumn)fail('XLSX_EMPTY');
       const columns=Array.from({length:maxColumn},(_,i)=>({id:crypto.randomUUID(),name:headers?(records.get('1:'+(i+1))?.cell.text||''):fields.columnLetter(i)}));
       if(columns.some(col=>col.name.length>240))fail('XLSX_LIMIT');
@@ -194,8 +213,13 @@
         if(!formulas.length)continue;
         let normalized=null,valid=formulas.length===entries.filter(item=>item.cell.text!==''||item.formulaType!==null).length;
         for(const item of formulas){
-          let sameRow=true,source='='+String(item.formula||'').replace(/\$?([A-Z]+)\$?(\d+)/gi,(_,letter,row)=>{if(Number(row)!==item.r)sameRow=false;return letter.toUpperCase();});
-          if(item.formulaType==='shared'||!sameRow||source.length>256)valid=false;
+          // A workbook name like "A" must not become a reference to column A.
+          let sameRow=true;
+          const source='='+String(item.formula||'').replace(/\$?([A-Z]+)(?:\$?(\d+))?/gi,(_,letter,row)=>{
+            if(Number(row)!==item.r)sameRow=false;
+            return letter.toUpperCase();
+          });
+          if(!['','normal'].includes(item.formulaType)||!sameRow||source.length>256)valid=false;
           try{fields.formula(source,columns);}catch{valid=false;}
           if(normalized!==null&&normalized!==source)valid=false;normalized=source;
         }
@@ -205,6 +229,7 @@
         const row=rows[Number(attr(pane,'ySplit'))-offset-1],col=columns[Number(attr(pane,'xSplit'))-1];if(row)document.frozenRow=row.id;if(col)document.frozenColumn=col.id;
       }
       const rules=[];
+      let rangeBudget=limits.rows*limits.columns;
       for(const block of nodes(doc,'conditionalFormatting'))for(const node of Array.from(block.children).filter(n=>n.localName==='cfRule')){
         const style=dxfs[Number(attr(node,'dxfId'))],type=attr(node,'type'),formula=child(node,'formula')?.textContent||'',mapping={equal:'equals',notEqual:'not-equals',greaterThan:'greater-than',lessThan:'less-than',greaterThanOrEqual:'at-least',lessThanOrEqual:'at-most'};
         let operator=type==='cellIs'?mapping[attr(node,'operator')]:type==='containsBlanks'?'is-empty':type==='notContainsBlanks'?'not-empty':type==='containsText'?'contains':null,value='';
@@ -217,10 +242,25 @@
           if(dated&&dated[1].toUpperCase()===first.toUpperCase()){operator='date-before';value=[dated[2],dated[3].padStart(2,'0'),dated[4].padStart(2,'0')].join('-');if(!fields.calendarDay(value))operator=null;}
           else if(overdue&&overdue[1].toUpperCase()===first.toUpperCase())operator='before-today';
         }
+        if(operator==='contains'&&!value.trim())operator=null;
+        if(['greater-than','less-than','at-least','at-most'].includes(operator)&&fields.decimalValue(value)===null)operator=null;
         if(!operator||!style||!Object.keys(style).length||value.length>240){warn('CONDITIONAL_RULES');continue;}
+        // Sorting can split one rule into many Excel ranges. Group rows by their
+        // exact set of columns so gaps do not count as extra rules or gain a style.
+        const masks=new Map(),groups=new Map();
         for(const target of attr(block,'sqref').trim().split(/\s+/)){
-          const m=range(target),rr=rows.slice(Math.max(offset+1,m.r0)-offset-1,Math.min(m.r1,maxRow)-offset).map(r=>r.id),cc=columns.slice(m.c0-1,Math.min(m.c1,maxColumn)).map(c=>c.id);
-          if(!rr.length||!cc.length)continue;
+          const m=range(target),top=Math.max(offset+1,m.r0),bottom=Math.min(m.r1,maxRow),right=Math.min(m.c1,maxColumn);
+          if(top>bottom||m.c0>right)continue;
+          rangeBudget-=bottom-top+1;if(rangeBudget<0)fail('XLSX_LIMIT');
+          const mask=(1n<<BigInt(right))-(1n<<BigInt(m.c0-1));
+          for(let r=top;r<=bottom;r++)masks.set(r,(masks.get(r)||0n)|mask);
+        }
+        for(const [r,mask] of masks){
+          if(!groups.has(mask))groups.set(mask,[]);
+          groups.get(mask).push(rows[r-offset-1].id);
+        }
+        for(const [mask,rr] of groups){
+          const cc=columns.filter((_,i)=>mask&(1n<<BigInt(i))).map(c=>c.id);
           const rule={id:crypto.randomUUID(),columns:cc,operator,value,style:structuredClone(style),priority:Number(attr(node,'priority'))||1};
           if(rr.length!==rows.length)rule.rows=rr;
           rules.push(rule);if(rules.length>64)fail('XLSX_LIMIT');
@@ -241,16 +281,21 @@
     const d=board.document,read=fields.reader(d),styles=[{}],indices=new Map([['{}',0]]),links=[],comments=[],rules=d.conditionalFormats||[];
     if(d.rows.length>limits.rows||d.columns.length>limits.columns||rules.length>64)fail('XLSX_LIMIT');
     function styleId(style,date=false){const normalized={...fields.cellStyle(style),...(date?{date:true}:{})},key=JSON.stringify(normalized);if(!indices.has(key)){indices.set(key,styles.length);styles.push(normalized);}return indices.get(key);}
-    function cell(reference,value,style,formula){
-      const text=fields.text(value),day=!formula&&fields.calendarDay(text),number=fields.decimalValue(formula?read(value.row,value.column):text);
-      const numeric=number!==null&&!/^[-+]?0\d/.test(text.trim()),id=styleId(style,!!day);
+    function cell(reference,value,style,formula,header=false){
+      const text=fields.text(value),day=!header&&!formula&&fields.calendarDay(text),number=fields.decimalValue(text);
+      // Excel stores only 15 significant decimal digits. Project identifiers must survive unchanged.
+      const numeric=!header&&number!==null&&!/^[-+]?0\d/.test(text.trim())&&text.replace(/\D/g,'').replace(/^0+/,'').length<=15,id=styleId(style,!!day);
       if(value?.href&&fields.safeLink(value.href))links.push({ref:reference,href:fields.safeLink(value.href)});
       if(value?.comment)comments.push({ref:reference,text:String(value.comment)});
-      if(formula){const result=read(value.row,value.column),isNumber=fields.decimalValue(result)!==null;return '<c r="'+reference+'" s="'+id+'"'+(isNumber?'':' t="e"')+'><f>'+xml(formula)+'</f><v>'+xml(result)+'</v></c>';}
+      if(formula){
+        const result=read(value.row,value.column),isNumber=Number.isFinite(Number(result));
+        if(['#REF!','#CYCLE!','#FORMULA!'].includes(result))return '<c r="'+reference+'" s="'+id+'" t="inlineStr"><is><t>'+xml(result)+'</t></is></c>';
+        return '<c r="'+reference+'" s="'+id+'"'+(isNumber?'':' t="e"')+'><f>'+xml(formula)+'</f><v>'+xml(result)+'</v></c>';
+      }
       if(day||numeric)return '<c r="'+reference+'" s="'+id+'"><v>'+(day?dateSerial(day):number)+'</v></c>';
       return '<c r="'+reference+'" s="'+id+'" t="inlineStr"><is><t xml:space="preserve">'+xstring(text)+'</t></is></c>';
     }
-    const headerRow='<row r="1">'+d.columns.map((col,i)=>cell(address(1,i+1),col.name,{bold:true})).join('')+'</row>';
+    const headerRow='<row r="1">'+d.columns.map((col,i)=>cell(address(1,i+1),col.name,{bold:true},null,true)).join('')+'</row>';
     const data=d.rows.map((row,index)=>'<row r="'+(index+2)+'"'+(row.hidden?' hidden="1"':'')+(row.height?' ht="'+Math.max(18,Math.min(180,row.height*3/4))+'" customHeight="1"':'')+'>'+d.columns.map((col,c)=>{
       const raw=row.cells[col.id],source=col.formula?fields.formulaText(col.formula,d.columns).slice(1).replace(/[A-Z]+/g,letter=>letter+(index+2)).replace(/,/g,'.'):null;
       if(raw===undefined&&!source)return '';
