@@ -160,27 +160,150 @@
     const shared=!user().supportReadOnly&&!window.CWSCompany?.get?.()?.supportSession&&(user().accessScope==='projects'||grants().length);
     return `<nav class="pa-tabs" aria-label="${esc(t('people'))}"><button type="button" data-pa-action="overview" aria-current="${tab==='people'?'page':'false'}">${esc(t('members'))}</button>${mine?`<button type="button" data-pa-action="own-tasks" aria-current="${tab==='tasks'?'page':'false'}">${esc(t('ownTasks'))}</button>`:''}${shared?`<button type="button" data-pa-action="shared" aria-current="${tab==='shared'?'page':'false'}">${esc(t('shared'))}</button>`:''}</nav>`;
   }
-  function renderOverview(dialog, data) {
-    const members=data.members||[], invites=data.invitations||[], manage=data.canManage;
-    dialog.querySelector('#pa-title').textContent=t('people');
-    dialog.querySelector('#pa-body').innerHTML = tabBar(data,'people') + (manage?'':`<p class="pa-help">${esc(t('denied'))}</p>`) + `<section><div class="pa-section-heading"><h3>${esc(t('members'))} <span>${members.length}</span></h3>${manage?button('invite','invite'):''}</div><div class="pa-member-list">${members.map((m,i)=>`<article class="pa-person"><div class="pa-person-title"><strong>${esc(m.displayName||m.email)}</strong>${statusBadge(memberStatus(m))}</div><div class="pa-muted">${esc(m.email)}${m.externalCompany?' · '+esc(m.externalCompany):''}</div><dl class="pa-person-meta"><div><dt>${esc(t('rights'))}</dt><dd>${esc(t(m.role))}</dd></div><div><dt>${esc(t('scope'))}</dt><dd>${esc(scopeText(m))}${m.departmentIds?.length?' · '+esc(m.departmentIds.map(id=>(data.departments||[]).find(d=>d.id===id)?.name||id).join(', ')):''}</dd></div><div><dt>${esc(t('expires'))}</dt><dd>${esc(readableDate(m.expiresAt))}</dd></div></dl>${m.hasCompanyAccess?`<p class="pa-help">${esc(t('companyAccess'))}</p>`:''}${manage?`<div class="pa-actions">${button('edit','edit-member',`data-index="${i}"`)}${memberStatus(m)!=='revoked'?button('revoke','revoke-member',`data-index="${i}"`):''}</div>`:''}</article>`).join('') || `<p class="pa-empty">${esc(t('noMembers'))}</p>`}</div></section><section><h3>${esc(t('invitations'))}</h3><div class="pa-member-list">${invites.map((inv,i)=>`<article class="pa-person"><div class="pa-person-title"><strong>${esc(inv.displayName||inv.email)}</strong>${statusBadge(inv.status==='pending'&&(inv.expired||Date.parse(inv.expiresAt)<=Date.now())?'expired':inv.status)}</div><p class="pa-muted">${esc(inv.email)} · ${esc(t(inv.projectRole||'viewer'))}</p><p>${esc(scopeText(inv))} · ${esc(t('mail'))}: ${statusBadge(inv.deliveryStatus||'notSent')}</p>${manage&&inv.status==='pending'?`<div class="pa-actions">${button('resend','resend',`data-index="${i}"`)}${button('revokeInvite','revoke-invite',`data-index="${i}"`)}</div>`:''}</article>`).join('')||`<p class="pa-empty">${esc(t('noInvites'))}</p>`}</div></section>`;
-    const cards=Array.from(dialog.querySelectorAll('.pa-member-list .pa-person'));
-    if(cards.length){
-      const search=document.createElement('input'),hits=document.createElement('span');
-      search.type='search';search.placeholder=t('filterMembers');search.setAttribute('aria-label',search.placeholder);
-      hits.className='pa-muted';hits.setAttribute('aria-live','polite');
-      function filter(){
-        const q=search.value.trim().toLocaleLowerCase();
-        let count=0;
-        for(const card of cards){
-          card.hidden=!!q&&!card.textContent.toLocaleLowerCase().includes(q);
-          if(!card.hidden)count++;
-        }
-        hits.textContent=q?t('matches')+' · '+count+' / '+cards.length:'';
-      }
-      search.oninput=filter;
-      dialog.querySelector('.pa-tabs').after(search,hits);
+  Object.assign(labels,{
+    staff:['Bedrijfsaccount','Company account','Firmenkonto'],last:['Laatst actief','Last active','Zuletzt aktiv'],
+    history:['Revisies','Revisions','Revisionen'],ack:['Bevestigd','Acknowledged','Bestätigt'],
+    latest:['Laatste 50 gedeelde revisies','Last 50 shared revisions','Letzte 50 geteilte Revisionen'],
+    empty:['Geen resultaten','No results','Keine Ergebnisse'],allRoles:['Alle rechten','All permissions','Alle Rechte'],
+    allTypes:['Alle accounts','All accounts','Alle Konten'],allStates:['Alle statussen','All statuses','Alle Status'],
+    disabled:['Account uitgeschakeld','Account disabled','Konto deaktiviert'],
+    batch:['Groepswijziging','Bulk edit','Gruppenänderung'],check:['Wijzigingen controleren','Review changes','Änderungen prüfen'],
+    keep:['Alleen de rol wijzigt. Bereik en einddatum blijven per persoon behouden. Openstaande uitnodigingen voor deze personen vervallen bij wijziging.','Only the role changes. Individual scope and expiry stay the same. Pending invitations for changed members will be revoked.','Nur die Rolle ändert sich. Umfang und Ablauf bleiben erhalten. Offene Einladungen der geänderten Mitglieder werden widerrufen.'],
+    chooseRole:['Kies nieuwe rechten','Choose new permissions','Neue Rechte wählen'],unchanged:['Ongewijzigd','Unchanged','Unverändert'],
+    refresh:['Overzicht vernieuwen','Refresh overview','Übersicht aktualisieren'],done:['Opgeslagen','Saved','Gespeichert'],
+    clear:['Selectie wissen','Clear selection','Auswahl löschen'],actions:['Acties','Actions','Aktionen'],
+    noMail:['Geen e-mail aangevraagd','No email requested','Keine E-Mail angefordert'],
+    sharedOn:['Gedeeld op','Shared on','Geteilt am']
+  });
+  const accessDate=value=>value?new Date(value).toLocaleDateString(window.CWSLocale?.locale?.()||'nl-NL',{timeZone:'UTC'}):t('unlimited');
+  function eligibleForBatch(m,id){
+    const limit=managementExpiry(id);
+    return accessState(m)==='active'&&m.updatedAt&&(!limit||(m.expiresAt&&Date.parse(m.expiresAt)<=Date.parse(limit)));
+  }
+  const accessState=m=>m.accountActive===false?'disabled':memberStatus(m);
+  function memberScope(data,m){
+    return m.scopeKind==='departments'?(m.departmentIds||[]).map(id=>data.departments?.find(d=>d.id===id)?.name||id).join(', ')||scopeText(m):scopeText(m);
+  }
+  async function showHistory(dialog,data,m){
+    const body=dialog.querySelector('#pa-body');
+    body.innerHTML=`<h3>${esc(t('history'))} · ${esc(m.displayName||m.email)}</h3><p>${esc(t('latest'))}</p><div role="status">${esc(t('loading'))}</div>`;
+    dialog.querySelector('#pa-footer').innerHTML=button('back','overview');
+    bind(dialog,'overview',()=>renderOverview(dialog,data));
+    const box=body.querySelector('[role=status]');
+    try{
+      const result=await api('/api/project-members?projectId='+encodeURIComponent(data.projectId)+'&historyFor='+encodeURIComponent(m.email));
+      box.innerHTML=result.history.map(r=>`<article class="pa-person"><strong>${esc(r.rev_no||r.revision_id)}</strong> · ${esc(t('sharedOn'))} ${esc(readableDate(r.created_at))} · ${statusBadge(r.mail_status==='not_requested'?'noMail':r.mail_status)} ${r.revoked_at?statusBadge('revoked'):''}<div>${esc(t('ack'))} · ${r.acknowledged_at?esc(readableDate(r.acknowledged_at)):'—'}</div></article>`).join('')||esc(t('empty'));
+    }catch(e){box.textContent=e.message;}
+  }
+  function changeRoles(dialog,data,people,role=''){
+    const body=dialog.querySelector('#pa-body'),footer=dialog.querySelector('#pa-footer');
+    const roles=roleNames.filter(r=>r!=='manager'||people.every(m=>m.scopeKind==='project'));
+    const changes=people.filter(m=>m.role!==role);
+    body.innerHTML=`<h3>${esc(t('batch'))} · ${people.length}</h3><p class="pa-help">${esc(t('keep'))}</p>
+      ${role?`<h3>${esc(t(role))} · ${changes.length}</h3>`:`<label>${esc(t('rights'))}<select required id="pa-new-role">${opt('',t('chooseRole'),'')}${roles.map(r=>opt(r,t(r),'')).join('')}</select></label>`}
+      <p id="pa-summary">${role?esc(t(role+'Hint')):''}</p>
+      ${people.map(m=>`<div class="pa-preview"><strong>${esc(m.email)}</strong><span>${esc(t(m.role))}${role?' → '+esc(t(m.role===role?'unchanged':role)):''}</span><small>${esc(memberScope(data,m))} · ${esc(accessDate(m.expiresAt))}</small>${m.hasCompanyAccess?`<small>${esc(t('companyAccess'))}</small>`:''}</div>`).join('')}`;
+    footer.innerHTML=button('back','return')+button(role?'save':'check','apply');
+    bind(dialog,'return',()=>role?changeRoles(dialog,data,people):renderOverview(dialog,data));
+    const select=body.querySelector('select'),apply=footer.lastElementChild;
+    if(select){
+      apply.disabled=true;
+      select.onchange=()=>{
+        apply.disabled=!select.value||people.every(m=>m.role===select.value);
+        body.querySelector('#pa-summary').textContent=select.value?t(select.value+'Hint'):'';
+      };
+      apply.onclick=()=>changeRoles(dialog,data,people,select.value);
+      return;
     }
+    bind(dialog,'apply',async()=>{
+      if(!roles.includes(role)||!changes.length)return;
+      const close=dialog.querySelector('.pa-close');
+      close.disabled=true;dialog.oncancel=e=>e.preventDefault();
+      footer.innerHTML='';body.innerHTML='<p role="status"></p><div class="pa-outcomes"></div>';
+      try{
+        for(const [index,m] of changes.entries()){
+          body.firstChild.textContent=t('save')+' · '+(index+1)+' / '+changes.length;
+          const line=document.createElement('p');
+          try{
+            if(!eligibleForBatch(m,data.projectId))throw new Error(t('refresh'));
+            await api('/api/project-members',{action:'update',projectId:data.projectId,email:m.email,expectedUpdatedAt:m.updatedAt,roleOnly:true,role});
+            line.textContent=m.email+' · '+t('done');
+          }catch(e){line.textContent=m.email+' · '+e.message;line.className='pa-error';}
+          body.lastChild.append(line);
+        }
+      }finally{
+        close.disabled=false;dialog.oncancel=null;
+        body.firstChild.textContent=t('delivery');
+        footer.innerHTML=button('refresh','refresh');bind(dialog,'refresh',()=>open(data.projectId));
+      }
+    });
+  }
+  function renderOverview(dialog,data){
+    const members=data.members||[], invites=data.invitations||[], manage=data.canManage;
+    const type=m=>m.companyAccount||m.hasCompanyAccess?'staff':'projectGuest';
+    const picker=(id,title,keys)=>`<select id="pa-${id}" aria-label="${esc(t(title))}">${[title,...keys].map((k,i)=>opt(i?k:'',t(k),'')).join('')}</select>`;
+    dialog.querySelector('#pa-title').textContent=t('people');
+    const body=dialog.querySelector('#pa-body');
+    body.innerHTML=tabBar(data,'people')+(manage?'':`<p class="pa-help">${esc(t('denied'))}</p>`)+`
+      <section class="pa-directory">
+      <div class="pa-section-heading"><h3>${esc(t('members'))} <span id="pa-count" aria-live="polite"></span></h3>${manage?button('invite','invite'):''}</div>
+      <div class="pa-filters"><input type="search" aria-label="${esc(t('filterMembers'))}" placeholder="${esc(t('filterMembers'))}">
+      ${picker('types','allTypes',['staff','projectGuest'])}${picker('roles','allRoles',roleNames)}${picker('states','allStates',['active','expired','revoked','disabled'])}</div>
+      ${manage?`<div class="pa-selection" hidden><strong aria-live="polite"></strong>${button('clear','clear')}${button('batch','batch')}</div>`:''}
+      <table class="pa-directory-table"><thead><tr>
+      ${manage?`<th><input type="checkbox" aria-label="${esc(t('selectVisible'))}" id="pa-all"><span class="pa-all-label">${esc(t("selectVisible"))}</span></th>`:''}
+      ${['name','rights','status',...(data.showActivity?['last']:[]),...(manage?['actions']:[])].map(k=>`<th>${esc(t(k))}</th>`).join('')}</tr></thead>
+      <tbody>${members.map((m,i)=>{
+        const attr='data-index="'+i+'"',state=accessState(m);
+        return `<tr class="pa-person" data-role="${esc(m.role)}" data-kind="${type(m)}" data-state="${state}">
+          ${manage?`<td><input type="checkbox" aria-label="${esc(m.email)}" ${eligibleForBatch(m,data.projectId)?'':'disabled'}></td>`:''}
+          <td><strong>${esc(m.displayName||m.email)}</strong>${m.displayName&&m.displayName!==m.email?`<small>${esc(m.email)}</small>`:''}
+          <small class="pa-kind">${esc(t(type(m)))}${m.externalCompany?' · '+esc(m.externalCompany):''}</small></td>
+          <td><b>${esc(t(m.role))}</b><small>${esc(memberScope(data,m))}</small></td>
+          <td>${statusBadge(state)}<small>${esc(accessDate(m.expiresAt))}</small></td>
+          ${data.showActivity?`<td data-label="${esc(t('last'))}">${m.lastSeenAt?esc(readableDate(m.lastSeenAt)):'—'}</td>`:''}
+          ${manage?`<td><div class="pa-row-actions">${m.accountActive===false?'':button('edit','edit-member',attr)}${data.canReadHistory?button('history','history',attr):''}${memberStatus(m)!=='revoked'?button('revoke','revoke-member',attr):''}</div></td>`:''}
+        </tr>`;
+      }).join('')}</tbody></table>
+      <p class="pa-empty" hidden>${esc(t(members.length?'empty':'noMembers'))}</p>
+      ${members.some(m=>m.hasCompanyAccess)?`<p class="pa-help">${esc(t('staff'))} · ${esc(t('companyAccess'))}</p>`:''}
+      </section>
+<section class="pa-invite-list"><h3>${esc(t('invitations'))}</h3><div class="pa-member-list">${invites.map((inv,i)=>`<article class="pa-person" data-role="${esc(inv.projectRole||'viewer')}"><div class="pa-person-title"><strong>${esc(inv.displayName||inv.email)}</strong>${statusBadge(inv.status==='pending'&&(inv.expired||Date.parse(inv.expiresAt)<=Date.now())?'expired':inv.status)}</div><p class="pa-muted">${esc(inv.email)} · ${esc(t(inv.projectRole||'viewer'))}</p><p>${esc(scopeText(inv))} · ${esc(t('mail'))}: ${statusBadge(inv.deliveryStatus||'notSent')}</p>${manage&&inv.status==='pending'?`<div class="pa-actions">${button('resend','resend',`data-index="${i}"`)}${button('revokeInvite','revoke-invite',`data-index="${i}"`)}</div>`:''}</article>`).join('')||`<p class="pa-empty">${esc(t('noInvites'))}</p>`}</div></section>`;
+    const rows=[...body.querySelectorAll('tbody tr')],all=body.querySelector('#pa-all'),bar=body.querySelector('.pa-selection');
+    const checks=rows.map(row=>row.querySelector('input'));
+    const selected=()=>members.filter((_,i)=>checks[i]?.checked&&!rows[i].hidden);
+    function sync(){
+      if(!manage)return;
+      const visible=checks.filter((c,i)=>!c.disabled&&!rows[i].hidden),n=selected().length;
+      all.disabled=!visible.length;all.checked=n>0&&n===visible.length;all.indeterminate=n>0&&!all.checked;
+      bar.hidden=!n;bar.firstChild.textContent=t('selected')+' · '+n;
+    }
+    const [search,kind,role,state]=body.querySelector('.pa-filters').children;
+    function filter(){
+      const q=search.value.trim().toLocaleLowerCase();
+      let count=0;
+      rows.forEach((row,i)=>{
+        row.hidden=!!((kind.value&&kind.value!==row.dataset.kind)||(role.value&&role.value!==row.dataset.role)||
+          (state.value&&state.value!==row.dataset.state)||!row.textContent.toLocaleLowerCase().includes(q));
+        if(row.hidden&&manage)checks[i].checked=false;
+        if(!row.hidden)count++;
+      });
+      body.querySelector('#pa-count').textContent=count===rows.length?count:count+' / '+rows.length;
+      body.querySelector('.pa-directory .pa-empty').hidden=!!count;
+      const list=body.querySelector('.pa-invite-list');
+      list.hidden=!!(state.value||kind.value);
+      list.querySelectorAll('article').forEach(row=>row.hidden=!!((role.value&&role.value!==row.dataset.role)||!row.textContent.toLocaleLowerCase().includes(q)));
+      sync();
+    }
+    search.oninput=filter;kind.onchange=role.onchange=state.onchange=filter;
+    if(manage){
+      checks.forEach(c=>c.onchange=sync);
+      all.onchange=()=>{checks.forEach((c,i)=>c.checked=all.checked&&!rows[i].hidden&&!c.disabled);sync();};
+      bind(dialog,'clear',()=>{checks.forEach(c=>c.checked=false);sync();});
+      bind(dialog,'batch',()=>{if(selected().length)changeRoles(dialog,data,selected());});
+      bind(dialog,'history',node=>showHistory(dialog,data,members[Number(node.dataset.index)]));
+    }
+    filter();
     dialog.querySelector('#pa-footer').innerHTML=button('close','close-footer');
     bind(dialog,'close-footer',()=>dialog.close());bind(dialog,'invite',()=>renderInvite(dialog,data));bind(dialog,'own-tasks',()=>renderOwnTasks(dialog,data));bind(dialog,'overview',()=>renderOverview(dialog,data));
     bind(dialog,'edit-member',node=>renderEdit(dialog,data,members[Number(node.dataset.index)]));
