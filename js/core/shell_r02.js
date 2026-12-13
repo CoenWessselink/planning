@@ -97,6 +97,9 @@ const CWS_Shell = (() => {
           [(p?`${p.nr||p.id} — `:"")+(fields[parts.at(-1)]||parts.at(-1)||"Planning"),c.base,c.local,c.remote].forEach(v=>{const cell=row.insertCell();cell.textContent=v===undefined?CWSL.t("Verwijderd"):typeof v==="string"?v:JSON.stringify(v);});});
         detail.append(summary,table);warning.append(detail);
       }
+    } else if(s.lastErrorCode==="MATERIAL_LINK_CANONICAL_REQUIRED" && !s.remoteSaveInFlight) {
+      label.textContent=s.lastError;
+      warning.append(label);
     } else if(s.remoteSaveInFlight || s.remoteSaveQueued || s.remoteSaveRetryScheduled) {
       warning.classList.add("storage-sync-notice");
       label.textContent=CWSL.t("Uw wijziging wordt opgeslagen. Bij een tijdelijke onderbreking probeert de planning dit automatisch opnieuw.");

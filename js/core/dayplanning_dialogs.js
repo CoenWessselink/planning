@@ -734,6 +734,7 @@
         try{
           await saveItems(rows,{compare,onStaged:()=>{if(rows.length>1)stagedNightRows=rows;}});d.close();toast(t('Werkpakket opgeslagen.'));
         }catch(error){
+          if(C().storageStatus?.lastErrorCode==='MATERIAL_LINK_CANONICAL_REQUIRED'&&!C().hasPendingChanges())stagedNightRows=null;
           compareButton.hidden=!C().storageStatus?.conflictActionRequired;
           d.error(!compareButton.hidden&&!compare ? t('De planning is intussen gewijzigd. Je invoer staat nog in dit venster. Kies Opnieuw vergelijken om verder te gaan.') : t(error.message));
         }finally{saving=false;form.inert=!!stagedNightRows;}

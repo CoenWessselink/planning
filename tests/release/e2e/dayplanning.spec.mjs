@@ -945,3 +945,60 @@ test('moving an existing booking keeps its original daily Gantt link',async({pag
     id:source.id,date:'2026-12-08',sourceAssignmentId:source.sourceAssignmentId,sourceDate:DAYPLANNING_DATE,hours:1,employeeIds:['JAN']
   }]);
 });
+
+for (const scenario of ['other tab','night shift','concurrent edit']) test('Material refusal keeps the editor correctable with '+scenario, async ({page,context,request,baseURL})=>{
+  const seed=dayPlanningB0();
+  seed.resources.byId.LB2.workIntervals=[{start:'00:00',end:'24:00'}];
+  const company=await fixture(request,baseURL,seed),frame=await openBoard(page,context,baseURL,company);
+  const dialog=await editWork(frame,'N03'),machine=dialog.locator('[data-resource-id="LB2"]');
+  await dialog.locator('[name=title]').fill('Montagecontrole');
+  if(scenario==='night shift'){
+    await dialog.locator('[data-employee-id=JAN]').uncheck();
+    await dialog.locator('[name=startTime]').fill('22:00');
+    await dialog.locator('[name=endTime]').fill('06:00');
+    await dialog.locator('[name=overnight]').check();
+    await dialog.locator('[data-action=calculate-hours]').click();
+  }
+  await machine.check();
+  let other;
+  const refused='Dit middel is gekoppeld aan CWS Materiaal. Wijzig de inzet via Materiaalplanning.';
+  await page.route('**/api/state?*',async route=>{
+    const req=route.request();
+    if(req.method()!=='PUT'||!req.postDataJSON().planningAssignments.some(row=>row.resourceBookings?.some(b=>b.resourceId==='LB2')))return route.continue();
+    if(scenario==='other tab'){
+      // An already opening tab may have read the tentative local snapshot.
+      other=await context.newPage();
+      await openBoard(other,context,baseURL,company);
+    }
+    if(scenario==='concurrent edit')await page.evaluate(()=>{CWS.mutate('project_renamed',s=>{s.projects.byId['P-26042'].name='Andere wijziging';});});
+    await route.fulfill({status:409,json:{code:'MATERIAL_LINK_CANONICAL_REQUIRED',error:refused}});
+  });
+  await dialog.getByTestId('dp-save').click();
+  await expect(dialog.getByTestId('dp-dialog-errors')).toContainText('Materiaalplanning');
+  await expect(dialog.getByTestId('dp-compare')).toBeHidden();
+  await expect(dialog.locator('[name=title]')).toHaveValue('Montagecontrole');
+  await expect(machine).toBeChecked();
+  if(scenario==='concurrent edit'){
+    await expect(page.locator('#storageWarning')).toContainText('Materiaalplanning');
+    expect(await page.evaluate(()=>CWS.hasPendingChanges())).toBe(true);
+  }else{
+    expect(await page.evaluate(()=>CWS.getState().planningAssignments.filter(r=>r.title==='Montagecontrole'))).toEqual([]);
+    expect(await page.evaluate(()=>CWS.hasPendingChanges())).toBe(false);
+  }
+  await machine.uncheck();
+  await saveDialog(dialog);
+  if(other){
+    expect(await other.evaluate(()=>CWS.storageStatus.conflictActionRequired)).toBe(true);
+    await other.evaluate(()=>{CWS.setState(s=>{s.ui.lastApp='projecten';});});
+    await other.close();
+  }
+  const {state}=await serverState(request,baseURL,company);
+  if(scenario==='concurrent edit')expect(state.projects.byId['P-26042'].name).toBe('Andere wijziging');
+  await page.reload();
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  await expect(page.locator('#storagePill')).toHaveText('Alles opgeslagen');
+  const current=await page.evaluate(()=>CWS.getState().planningAssignments.filter(r=>r.title==='Montagecontrole'));
+  expect(current).toHaveLength(scenario==='night shift'?2:1);
+  expect(current).toEqual(state.planningAssignments.filter(r=>r.title==='Montagecontrole'));
+  expect(current.flatMap(r=>r.resourceBookings)).toEqual([]);
+});

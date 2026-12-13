@@ -1713,6 +1713,21 @@ window.CWS = window.CWS || {};
     markRemoteSaveOk(`remote-save-ok:${reason}`, remoteBaseSnapshot, pending);
   };
 
+  // A mapped resource is reserved by Material. Its explicit refusal leaves
+  // the editor open for correction, not an unsaved booking on the board.
+  // Never undo unrelated edits, queued work or a version conflict.
+  const revertRejectedBooking = (error, reason) => {
+    if(error.status !== 409 || error.code !== "MATERIAL_LINK_CANONICAL_REQUIRED" ||
+       !["dayplanning_assignment_updated","dayplanning_resource_assigned"].includes(reason) ||
+       state.meta?.lastAction !== reason || remoteSaveQueued || storageStatus.conflictActionRequired) return false;
+    const before = undoStack.at(-1);
+    if(!before || before.meta?.dirty || !remoteBaseSnapshot || !samePlanning(before, remoteBaseSnapshot)) return false;
+    state = { ...undoStack.pop(), ui:state.ui };
+    try{localStorage.removeItem(KEY_PENDING_BASE);}catch(_){}
+    rememberLastGoodSnapshot(state, "rejected-material-booking");
+    return true;
+  };
+
   const flushRemoteSaveQueue = (reason="user-mutation") => {
     if(storageStatus.projectAccessChanged)return Promise.resolve(false);
     if(isLocalTestMode()){
@@ -1761,12 +1776,14 @@ window.CWS = window.CWS || {};
         failedSaveReason = "";
         return true;
       }catch(error){
-        failedSaveReason = currentReason;
+        const reverted = revertRejectedBooking(error, currentReason);
+        failedSaveReason = reverted ? "" : currentReason;
         remoteSaveQueued = false;
         remoteSaveQueuedReason = "";
         storageStatus.remoteSaveQueued = false;
         writeLocalSnapshot(state);
         handleRemoteSaveError(error);
+        if(reverted) storageStatus.unsynced = false;
         return false;
       }finally{
         remoteSaveInFlight = false;
@@ -2291,7 +2308,9 @@ window.CWS = window.CWS || {};
       state.meta = state.meta || {};
       state.meta.updatedAt = new Date().toISOString();
       state.meta.v77UiOnlyFastPath = true;
-      if(storageStatus.bootReady && options.persistLocal !== false) {
+      // A stale tab reviewing a conflict must not rewrite a corrected local
+      // planning snapshot just because its user navigated to a different view.
+      if(storageStatus.bootReady && options.persistLocal !== false && !storageStatus.conflictActionRequired) {
         try{ writeLocalSnapshot(state); }catch(_){}
       }
       notify();
