@@ -410,13 +410,10 @@ html body.r02-gantt:not(.printing) .r07-primary-actions .btn.primary:hover{backg
   #ganttToolbar.gantt-focus-condensed :is(.r02-menu,#generateBtn:not(.gantt-preview-action),#saveRevisionBtn,#ganttManagement,#columnsBtn,#labelsBtn,#r02Range),
   #ganttToolbar.gantt-focus-condensed #ganttDisplay .r02-toggle:not(.active) { display:none; }
   #ganttToolbar.gantt-focus-condensed #ganttDisplay:not(:has(.r02-toggle.active)):has([data-view="both"].active) { display:none; }
-  html body.r02-gantt:not(.printing) #ganttToolbar :is(#generateBtn,#saveRevisionBtn,#printBtn) {
-    background:#fff!important; color:#164679!important; border-color:#c3d6e8!important;
-  }
-  html:not([data-theme="dark"]) body.r02-gantt:not(.printing) #ganttToolbar :is(#generateBtn,#saveRevisionBtn,#printBtn,#ganttMoreActions):hover:not(:disabled) {
+  html:not([data-theme="dark"]) body.r02-gantt:not(.printing) #ganttToolbar #ganttMoreActions:hover:not(:disabled) {
     background:#e1eeff!important; border-color:#85b3ef!important;
   }
-  html[data-theme="dark"] body.r02-gantt:not(.printing) #ganttToolbar :is(#generateBtn,#saveRevisionBtn,#printBtn,#ganttMoreActions) {
+  html[data-theme="dark"] body.r02-gantt:not(.printing) #ganttToolbar #ganttMoreActions {
     background:#213247!important; color:#e2eaf4!important; border-color:#42566d!important;
   }
   html[data-theme="dark"] .gantt-toolbar-choice { color:#bbccde; }
