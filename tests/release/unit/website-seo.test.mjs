@@ -175,7 +175,20 @@ test('locale-ready branch pages keep fixture names intact and load one interface
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
-      assert.equal(source.split(asset+'?v='+version+'"').length - 1,1,page.path+' loads '+asset+' once with the current version');
+      const skip = page.path === '/' && ['/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js'].includes(asset);
+      assert.equal(source.split(asset+'?v='+version+'"').length - 1,skip ? 0 : 1,page.path+' loads expected '+asset);
+      if (skip) assert.ok(!source.includes('src="'+asset));
+    }
+    if (page.path === '/') {
+      for (const language of ['nl','en','de']) {
+        const home = language === 'nl' ? source : await readFile(path.join(directory,language,page.file),'utf8');
+        assert.ok(home.includes('imagesrcset="/assets/website/planning-gantt-'+language+'-840.webp 840w'));
+        assert.ok(home.includes('srcset="/assets/website/product-demo-poster-'+language+'-800.webp 800w'));
+        assert.ok(!home.includes('__CWS_'));
+        if (language !== 'nl') for(const dict of ['locale-catalog','locale-dynamic']) {
+          assert.equal(home.split('/assets/website/'+dict+'.js?v='+version+'"').length-1,1);
+        }
+      }
     }
     if (['/voor-wie/','/demo/'].includes(page.path)) assert.ok(source.includes('/assets/website/branches.js?v='+version+'"'));
   }
@@ -353,7 +366,14 @@ test('localized Gantt captures, public provider information and links work befor
     assert.equal(webp.toString('ascii',12,16),'VP8L','Use lossless WebP to preserve small text');
     assert.ok(webp.length < bytes.length/2);
     assert.ok(source.includes('as="image" type="image/webp" href="'+optimized+'" fetchpriority="high"'));
-    assert.ok(source.includes('<source type="image/webp" srcset="'+optimized+'">'));
+    const responsive = optimized.replace('.webp','-840.webp')+' 840w, '+optimized+' 1680w';
+    assert.ok(source.includes('<source type="image/webp" srcset="'+responsive+'"'));
+    assert.ok(source.includes('imagesrcset="'+responsive+'"'));
+    const viewport = source.indexOf('<meta name="viewport"');
+    assert.ok(viewport >= 0 && viewport < source.indexOf('imagesrcset='));
+    const mobileCapture = await readFile(path.join(ROOT,optimized.replace('.webp','-840.webp')));
+    assert.equal(mobileCapture.toString('ascii',8,12),'WEBP');
+    assert.ok(mobileCapture.length < webp.length);
     const graph = JSON.parse(source.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
     const app = graph.find(node => node['@type'] === 'SoftwareApplication');
     assert.equal(app.screenshot, ORIGIN+capture);
