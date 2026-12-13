@@ -545,6 +545,25 @@
     const button='<button type="button" class="dp-link" data-action="classic-line" data-id="'+esc(line.id)+'" aria-label="'+esc(t("Vrije regel bewerken"))+'">✎</button> ';
     return '<tr data-classic-line="'+esc(line.id)+'">'+view.columns.map((key,i)=>'<td style="white-space:normal">'+(!i&&CP()?.canEdit?.()?button:"")+esc(line.values?.[key]||"")+'</td>').join("")+'</tr>';
   }
+  // Match the visible week, including empty days. Keep this snapshot out of
+  // booking rows, named views, publication payloads and shared exports.
+  function classicPrintSnapshot(){
+    if(view.layout!=="classic"||view.datedPeriod!=="week"||selected.size)return null;
+    const groups=W.CWSDatedPlanboard.days(lastRange.start,lastRange.end,
+      lastItems.map(item=>({start:item.date,end:item.date,item})),showWeekends());
+    const days=Array.from(groups,([date,items])=>{
+      const lines=view.classicLines.filter(line=>line.day===date);
+      const ids=new Set(items.map(item=>String(item.id)));
+      const note=line=>({cells:view.columns.map(key=>line.values?.[key]||"")});
+      const rows=items.flatMap(item=>[
+        ...lines.filter(line=>line.before===String(item.id)).map(note),
+        {id:String(item.id),cells:view.columns.map(key=>columnValue(item,key))}
+      ]);
+      rows.push(...lines.filter(line=>!ids.has(line.before)).map(note));
+      return {date,rows};
+    });
+    return {headers:view.columns.map(classicLabel),days};
+  }
   function datedView() {
     const groups = W.CWSDatedPlanboard.days(lastRange.start,lastRange.end,
       lastItems.map(item=>({start:item.date,end:item.date,item})),showWeekends());
@@ -1527,6 +1546,7 @@
   function destroy() { personal?.close();personal=null;cancelDrag(); closeContext(); unsubscribe?.(); initialized = false; document.removeEventListener("pointermove", pointerMove); document.removeEventListener("pointerup", pointerUp); document.removeEventListener("pointercancel", cancelDrag); }
   W.CWS_DayPlanningBoard = {
     version: 1, render: initialize, refresh: render, destroy, getState: () => clone(view || initialState()), setState,
+    classicPrintSnapshot,
     getColumns: () => columns.map(([key, label]) => ({ key, label: t(label), groupable: groupable.has(key) })),
     getSelectedIds: () => [...selected], setSelectedIds: ids => { selected = new Set((ids || []).map(String)); render(); },
     getFilteredAssignments: () => clone(lastItems),

@@ -1156,6 +1156,32 @@ test('classic installation week repeats personal headings, free notes and blank 
   expect((await serverState(request,baseURL,company)).state.planningAssignments).toEqual(original.state.planningAssignments);
   await page.reload();
   await expect(first.locator('[data-classic-line]')).toHaveCount(2);
+  const preview=f.frameLocator('#cwsPrintPreview'),optIn=f.locator('#cwsPrint-privateWeek');
+  await f.locator('[data-print-current]').click();
+  await expect(optIn).not.toBeChecked();
+  await expect(preview.locator('[data-print-row=N01]')).toHaveCount(1);
+  await expect(preview.locator('body')).not.toContainText('Pauze');
+  await expect(preview.locator('body')).not.toContainText('Montageploeg');
+  await optIn.check();
+  await expect(preview.locator('thead th').filter({hasText:'Montageploeg'})).toHaveCount(5);
+  await expect(preview.locator('[data-personal-line]')).toHaveCount(2);
+  await expect(preview.locator('[data-personal-line]').first()).toContainText('Pauze <vrij>');
+  await expect(preview.locator('[data-print-row=N01]')).toContainText('Jan, Piet');
+  await expect(preview.locator('[data-print-row=N01]')).toContainText('Bedrijfsbus 1');
+  await expect(preview.locator('[data-print-row=N01]')).toContainText('Hijsklemmen × 4');
+  await f.locator('#cwsPrint-layout').selectOption('list');
+  await expect(optIn).toBeHidden();
+  await expect(preview.locator('[data-personal-line]')).toHaveCount(0);
+  await f.locator('#cwsPrint-layout').selectOption('week');
+  await f.locator('#cwsPrint-projectGroup').selectOption({index:1});
+  await expect(optIn).toBeHidden();
+  await expect(preview.locator('body')).not.toContainText('Montageploeg');
+  await f.locator('#cwsPrintDialog header button').click();
+  await f.locator('[data-print-current]').click();
+  await expect(optIn).not.toBeChecked();
+  await expect(preview.locator('[data-print-row=N01]')).toHaveCount(1);
+  await expect(preview.locator('body')).not.toContainText('Pauze');
+  expect((await serverState(request,baseURL,company)).state.planningAssignments).toEqual(original.state.planningAssignments);
 });
 
 test('extended day report renders two weeks on A4, A3 and A2 in both orientations without publishing personal notes',async({page,context,request,baseURL,browserName},info)=>{

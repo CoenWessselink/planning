@@ -1301,7 +1301,24 @@
     const columns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)}));
     const extend=chosen=>!selected.size&&(chosen.period==='custom'||(chosen.period!=='current'&&chosen.extend===true));
     const scopeNote=chosen=>extend(chosen)?t('Alle boekingen binnen de gekozen periode en de huidige filters.'):t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.');
+    const privateWeek=!selected.size&&ctx.layout==='classic'?B()?.classicPrintSnapshot?.():null;
+    const canPrintWeek=v=>!!privateWeek&&v.period==='current'&&v.layout==='week'&&!v.projectGroup&&!v.department;
+    const includePrivate=v=>canPrintWeek(v)&&v.privateWeek===true;
+    function personalPrint(filtered){
+      const ids=new Set(filtered.map(row=>String(row.id)));
+      const headings=privateWeek.headers.map(label=>'<th scope="col">'+esc(label)+'</th>').join('');
+      return privateWeek.days.map(({date,rows})=>{
+        const day=new Date(date+'T00:00:00Z').toLocaleDateString(L.locale(),{weekday:'long',timeZone:'UTC'});
+        const title=day+' '+dateLabel(date)+' · W'+M().isoWeekMeta(date).week+' · '+t('Persoonlijke afdruk');
+        const body=rows.filter(row=>!row.id||ids.has(row.id)).map(row=>{
+          const attr=row.id?'data-print-row="'+esc(row.id)+'"':'data-personal-line';
+          return '<tr '+attr+'>'+row.cells.map(value=>'<td>'+esc(value||'\u00a0')+'</td>').join('')+'</tr>';
+        }).join('');
+        return '<table class="cp-week-print"><thead><tr><th colspan="'+privateWeek.headers.length+'" class="cp-week-day">'+esc(title)+'</th></tr><tr>'+headings+'</tr></thead><tbody>'+body+'</tbody></table>';
+      }).join('');
+    }
     function renderBoard(filtered,chosen){
+      if(includePrivate(chosen))return personalPrint(filtered);
       const range=printRange(chosen);
       const fields=columns.filter(column=>chosen['show_'+column.key]!==false);
       const paper=window.CWS_PrintWorkflow?.paperSizes?.[chosen.paper]||[297,420];
@@ -1407,18 +1424,19 @@
         {key:'reportScale',label:t('Schaal'),options:['80','100','120'].map(value=>({value,label:value+'%'}))},
         ...(projects.length?[{key:'projectGroup',label:t('Project'),options:[{value:'',label:t('Alle projecten')},...projects]}]:[]),
         {key:'legend',type:'checkbox',label:t('Legenda'),visibleWhen:v=>['timeline','calendar'].includes(v.layout)},
-        ...columns.map(c=>({key:'show_'+c.key,type:'checkbox',label:c.label}))],
+        ...(privateWeek?[{key:'privateWeek',type:'checkbox',persist:false,label:t('Mijn montagekoppen en vrije regels afdrukken'),help:t('Alle zichtbare bordkolommen en persoonlijke tekst staan op deze afdruk. Vrije regels tellen niet mee voor de uren.'),visibleWhen:canPrintWeek}]:[]),
+        ...columns.map(c=>({key:'show_'+c.key,type:'checkbox',label:c.label,visibleWhen:v=>!includePrivate(v)}))],
       selectColumns:(column,chosen)=>chosen['show_'+column.key]!==false,
-      validate:chosen=>{printRange(chosen);if(!columns.some(c=>chosen['show_'+c.key]!==false))throw new Error(t('Selecteer minstens één kolom.'));},
+      validate:chosen=>{printRange(chosen);if(!includePrivate(chosen)&&!columns.some(c=>chosen['show_'+c.key]!==false))throw new Error(t('Selecteer minstens één kolom.'));},
       filterRow:(row,chosen)=>{const value=printRange(chosen);return (visibleIds.has(row.id)||extend(chosen))&&(!chosen.projectGroup||String(row.item.projectId)===chosen.projectGroup)&&row.date>=value.start&&row.date<=value.end;},
       summary:(filtered,chosen)=>{const value=printRange(chosen),metrics=M().metrics(snapshot,filtered.map(row=>row.item),'',{departmentId:ctx.departmentId,start:value.start,end:value.end});const values=[dateRange(chosen),filtered.length+' '+t('planningregels')];
-        if(chosen.show_hours!==false)values.push(fmt(metrics.requiredHours)+' '+t('uur')+' ('+t('benodigde mensuren')+')',fmt(metrics.assignedHours)+' '+t('ingeplande mensuren'),fmt(metrics.machineHours)+' '+t('machineuren'));
+        if(!includePrivate(chosen)&&chosen.show_hours!==false)values.push(fmt(metrics.requiredHours)+' '+t('uur')+' ('+t('benodigde mensuren')+')',fmt(metrics.assignedHours)+' '+t('ingeplande mensuren'),fmt(metrics.machineHours)+' '+t('machineuren'));
         if(chosen.legend&&['timeline','calendar'].includes(chosen.layout)){
           values.push(t(chosen.layout==='timeline'&&chosen.show_dateTime!==false?'Blauwe balk = tijdvak binnen 24 uur · stippellijn = plandag':'Blauwe lijn = werkpakket'),t('Grijs = niet-werkdag'));
         }
         return values.join(' · ');},
       description:chosen=>dateRange(chosen)+' · '+scopeNote(chosen),renderRows:renderBoard,
-      extraCss:'.cp-tight td span{display:block}.cp-tight td span+span{margin-top:2px}.cp-week-print{margin-bottom:14px;table-layout:fixed}.cp-week-print thead{display:table-header-group}.cp-week-print th,.cp-week-print td{vertical-align:top;overflow-wrap:anywhere;text-align:left}.cp-week-print th{color:#174e83;background:white}.cp-week-print .cp-week-day{font-size:1.15em;border-left:4px solid #176be8}.cp-week-print tr{break-inside:avoid}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:3px 5px;margin:3px 0;background:#fff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}.cp-time-print tr.cp-calendar-task{break-inside:avoid}.cp-time-print .cp-task-fields span{display:inline;white-space:normal}.cp-time-print .cp-task-fields span+span:before{content:" · ";color:#405f80}.cp-time-print .cp-axis{padding:0;vertical-align:middle}.cp-axis div{border-top:1px solid #d6e4ef}.cp-axis i{display:block;background:#176be8;min-width:2px;height:9px;margin-top:-5px}.cp-axis .cp-day-mark{background:white;border:2px dashed #176be8;margin-inline:8%}.cp-time-print td{vertical-align:middle;padding:6px}.cp-time-print th{color:#174e83;padding-inline:3px}.cp-calendar-print .cp-day{padding:4px}.cp-calendar-task span{line-height:1.26}'
+      extraCss:'[data-personal-line] td{font-style:italic;min-height:1.2em;border-bottom:1px dashed #7790a3}.cp-tight td span{display:block}.cp-tight td span+span{margin-top:2px}.cp-week-print{margin-bottom:14px;table-layout:fixed}.cp-week-print thead{display:table-header-group}.cp-week-print th,.cp-week-print td{vertical-align:top;overflow-wrap:anywhere;text-align:left}.cp-week-print th{color:#174e83;background:white}.cp-week-print .cp-week-day{font-size:1.15em;border-left:4px solid #176be8}.cp-week-print tr{break-inside:avoid}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:3px 5px;margin:3px 0;background:#fff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}.cp-time-print tr.cp-calendar-task{break-inside:avoid}.cp-time-print .cp-task-fields span{display:inline;white-space:normal}.cp-time-print .cp-task-fields span+span:before{content:" · ";color:#405f80}.cp-time-print .cp-axis{padding:0;vertical-align:middle}.cp-axis div{border-top:1px solid #d6e4ef}.cp-axis i{display:block;background:#176be8;min-width:2px;height:9px;margin-top:-5px}.cp-axis .cp-day-mark{background:white;border:2px dashed #176be8;margin-inline:8%}.cp-time-print td{vertical-align:middle;padding:6px}.cp-time-print th{color:#174e83;padding-inline:3px}.cp-calendar-print .cp-day{padding:4px}.cp-calendar-task span{line-height:1.26}'
     });
   }
 
