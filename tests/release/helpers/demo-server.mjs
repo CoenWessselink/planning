@@ -148,6 +148,7 @@ export async function startDemoGatewayHarness(){
     ]);
     await Promise.all([
       cp(path.join(ROOT,'scripts/build-website.mjs'),path.join(buildRoot,'scripts/build-website.mjs')),
+      cp(path.join(ROOT,'scripts/growth'),path.join(buildRoot,'scripts/growth'),{recursive:true}),
       cp(path.join(ROOT,'functions/_website-routing.js'),path.join(buildRoot,'functions/_website-routing.js')),
       cp(path.join(ROOT,'js/core/locale.js'),path.join(buildRoot,'js/core/locale.js')),
       cp(path.join(ROOT,'website/generate.mjs'),path.join(buildRoot,'website/generate.mjs')),

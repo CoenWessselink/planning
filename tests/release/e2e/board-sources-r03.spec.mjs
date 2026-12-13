@@ -92,6 +92,7 @@ test('four board layouts retain searchable source lists and keyboard, pointer an
 test('free board print respects group filters, styles and hidden merge anchors',async({page})=>{
   await page.goto('/api/health');
   await page.setContent('<html lang="nl"><body></body></html>');
+  await page.addScriptTag({url:'/js/core/planboard-fields.js'});
   await page.addScriptTag({url:'/js/core/free-board-print.js'});
   await page.evaluate(()=>{
     const cell=(value,comment)=>({value,comment,style:{align:'right',font:'Georgia',color:'#aabbcc'}});
