@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {DEMO_SECTORS,isDemoSector} from '../../../demo/functions/_demo_core.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../..');
-const injections='<link rel="stylesheet" href="/css/demo.css?v=20261203-branches-languages"><script src="/js/core/locale.js?v=20261203-branches-languages"></script><script src="/js/demo/locale.js?v=20261203-branches-languages"></script><script src="/js/demo/config.js?v=20261203-branches-languages"></script><script src="/js/demo/fixtures.js?v=20261203-branches-languages"></script><script src="/js/demo/runtime.js?v=20261203-branches-languages"></script>';
+const injections='<link rel="stylesheet" href="/css/demo.css?v=20261203-branches-languages"><script src="/js/core/locale.js?v=20261203-branches-languages"></script><script src="/js/demo/locale.js?v=20261213-workflows-r01"></script><script src="/js/demo/config.js?v=20261203-branches-languages"></script><script src="/js/demo/fixtures.js?v=20261203-branches-languages"></script><script src="/js/demo/runtime.js?v=20261213-workflows-r01"></script>';
 const sessions=new Map(),apiHits=[];let server,origin;
 const payload=id=>({ok:true,session:{id,selectedSector:sessions.get(id)||null,expiresAt:new Date(Date.now()+3600000).toISOString()},sectors:DEMO_SECTORS});
 test.beforeAll(async()=>{
@@ -192,11 +192,14 @@ for(const language of ['nl','en','de'])test(`each added branch opens its own pro
       await expect(page.locator('#demoTour')).toContainText(task);
       await page.getByRole('button',{name:ui.next,exact:true}).click();
       await expect(page.locator('#demoTour h2')).toContainText(ui.step2);
+      await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit');
       await expect(page.locator('#demoTour p')).toContainText(ui.capacity);
       await page.getByRole('button',{name:ui.next,exact:true}).click();
       await expect(page.locator('#demoTour h2')).toContainText(ui.step3);
+      await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
       await page.getByRole('button',{name:ui.next,exact:true}).click();
       await expect(page.locator('#demoTour h2')).toContainText(ui.step4);
+      await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');
       await expect(page.locator('#demoTour p')).toContainText(project);
       await page.getByRole('button',{name:ui.close,exact:true}).click();
     }
@@ -216,5 +219,57 @@ test('edits in added branches survive reloads and reset only the selected branch
     page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Opnieuw beginnen',exact:true}).click();
     expect(await page.evaluate(()=>CWS.getStateMetrics().projectCount)).toBe(3);
     await choose(page,'onderhoud');expect(await page.evaluate(()=>Object.values(CWS.getState().projects.byId).some(p=>p.name==='Eigen renovatievoorbeeld'))).toBe(true);
+  }finally{await context.close();}
+});
+
+for(const [width,height] of [[375,667],[390,844],[430,932]])test('phone '+width+' keeps Gantt save and the project board accessible',async({browser},testInfo)=>{
+  const {context,page}=await visitor(browser,'demo-editor-'+width+'-'+testInfo.workerIndex,{viewport:{width,height},isMobile:true,hasTouch:true});
+  try{
+    await choose(page,'staalbouwer');
+    const frame=page.frameLocator('#appFrame');
+    const nav=page.locator('#mobileBottomNav'),signup=page.locator('#cwsDemoBar a.demo-primary');
+    await expect(signup).toBeVisible();
+    await expect(nav).toBeVisible();
+    const bar=await page.locator('#cwsDemoBar').boundingBox();
+    expect((await nav.boundingBox()).y).toBeGreaterThanOrEqual(bar.y+bar.height);
+    await signup.click({trial:true});
+    await frame.locator('button.mobile-gantt-open:visible').filter({hasText:'Staalconstructie produceren'}).first().click();
+    await frame.locator('#mName').fill('Constructie bewerkt');
+    const save=frame.locator('#modalSave');
+    await expect(save).toBeVisible();
+    const box=await save.boundingBox();
+    expect(box.y+box.height).toBeLessThanOrEqual(height);
+    await save.click();
+    await expect(frame.locator('button.mobile-gantt-open:visible').filter({hasText:'Constructie bewerkt'}).first()).toBeVisible();
+    await page.locator('[data-mobile-app="projecten"]').click();
+    const board=frame.locator('[data-open-board]').first();
+    await expect(board).toBeVisible();
+    expect(await frame.locator('.mobile-projects-view').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+    const projectId=await board.getAttribute('data-open-board');
+    expect(projectId).toBeTruthy();
+    await board.click();
+    await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
+    expect(await page.evaluate(()=>CWS.getState().ui.dayPlanningBoard)).toMatchObject({layout:'classic',datedPeriod:'week',projectId});
+  }finally{await context.close();}
+});
+
+test('Planbord is searchable as Dagplanning and CSV preserves negative numbers and protects text',async({browser},testInfo)=>{
+  const {context,page}=await visitor(browser,'demo-board-csv-'+testInfo.workerIndex);
+  try{
+    await choose(page,'staalbouwer');
+    await page.locator('#openApps').click();
+    await page.locator('#appsSearch').fill('Dagplanning');
+    const board=page.locator('#appsGrid [data-app-id="capaciteit-dagplanning"]');
+    await expect(board).toContainText('Planbord');
+    await board.click();
+    await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
+    const frame=await module(page,'capaciteit');
+    const downloading=page.waitForEvent('download');
+    await frame.locator('#exportBtn').click();
+    const csv=await readFile(await (await downloading).path(),'utf8');
+    expect(csv).toMatch(/,-\d+(?:\.\d+)?(?:,|\r?$)/m);
+    expect(csv).not.toMatch(/,'-\d+(?:\.\d+)?(?:,|\r?$)/m);
+    expect(await page.evaluate(()=>[-9.6,'-9.6','-2+3',' @cmd','=1+1','+1'].map(UI.neutralizeSpreadsheetFormula)))
+      .toEqual(['-9.6',"'-9.6","'-2+3","' @cmd","'=1+1","'+1"]);
   }finally{await context.close();}
 });

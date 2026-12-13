@@ -52,6 +52,8 @@ const UI = (() => {
   };
 
   const neutralizeSpreadsheetFormula = (value) => {
+    // Calculated numbers are safe. Keep all user-entered strings protected.
+    if (Number.isFinite(value)) return String(value);
     const text = value == null ? "" : String(value);
     return /^[\t\r\n ]*[=+\-@]/.test(text) ? `'${text}` : text;
   };

@@ -7,9 +7,9 @@ const plans=[
   {id:'jaar',name:'CWS Planning jaarlijks',interval:'year',amountCents:59900,totalCents:72479},
 ].map(plan=>({...plan,paymentType:'recurring',currency:'EUR',taxRateBps:2100,seatLimit:5,moduleIds:['*'],enabled:true}));
 const translated={
-  nl:{month:'Kies maandbetaling',year:'Kies jaarbetaling',methods:['Sign in with passkey','Sign in with Google','Sign in with code']},
-  de:{month:'Monatliche Zahlung wählen',year:'Jährliche Zahlung wählen',methods:['Sign in with passkey','Sign in with Google','Sign in with code']},
-  en:{month:'Choose monthly payment',year:'Choose annual payment',methods:['Sign in with passkey','Sign in with Google','Sign in with code']},
+  nl:{month:'Kies maandbetaling',year:'Kies jaarbetaling',methods:'passkeys google onetimepin'},
+  de:{month:'Monatliche Zahlung wählen',year:'Jährliche Zahlung wählen',methods:'passkeys google onetimepin'},
+  en:{month:'Choose monthly payment',year:'Choose annual payment',methods:'passkeys google onetimepin'},
 };
 async function publicFixtures(page,baseURL){
   const origin=new URL(baseURL).origin;
@@ -60,7 +60,7 @@ for(const language of ['de','en'])test(`public website ${language}: authored pag
       expect(target.searchParams.get('plan')).toBe(plan.id);expect(target.searchParams.get('lang')).toBe(language);
     }
     if(entry.path==='/inloggen/'){
-      await expect(page.locator('[data-login-methods] .login-method-label')).toHaveText(translated[language].methods);
+      await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers',translated[language].methods);
       await expect(page.locator('[data-login-email-help]')).toBeVisible();
       for(const link of await page.locator('[data-login-method]').all())await expect(link).toHaveAttribute('href',new RegExp(`lang=${language}`));
     }
@@ -76,7 +76,7 @@ for(const language of ['de','en'])test(`public website ${language}: authored pag
 });
 
 async function expectLoginDestinations(page,origin,{language,pathname='/beheer/',plan,start='1'}){
-  await expect(page.locator('[data-login-methods] .login-method-label')).toHaveText(translated[language].methods);
+  await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers',translated[language].methods);
   for(const link of await page.locator('[data-login-primary],[data-login-method]').all()){
     const target=new URL(await link.getAttribute('href'),origin);
     expect(target.origin).toBe(origin);expect(target.pathname).toBe(pathname);
@@ -108,7 +108,8 @@ test('ordering stays on the localized public site and each login method opens th
   expect(order.pathname).toBe('/betalen/');
   expect(Object.fromEntries(order.searchParams)).toEqual({plan:'jaar'});
   await page.goto('/inloggen/?plan=jaar');
-  await expect(page.locator('[data-login-method]')).toHaveCount(2);
+  await expect(page.locator('[data-login-method]')).toHaveCount(1);
+  await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers','google onetimepin');
   for(const link of await page.locator('[data-login-primary],[data-login-method]').all()){
     const target=new URL(await link.getAttribute('href'));
     expect(target.origin).toBe(appOrigin);

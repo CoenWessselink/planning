@@ -45,7 +45,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const p = endOffset(pred), t = endOffset(target), l = Number(lag || 0);
     return type === "SS" ? l : type === "FF" ? p + l - t : type === "SF" ? l - t : p + 1 + l;
   }
-  function buildNetwork(model, isWorking) {
+  function buildNetwork(model, isWorking, trackSummaryStarts = false) {
     const all = model.rows || [], byAll = new Map(all.map(row => [String(row.id), row]));
     const nodes = new Map(all.filter(row => row.type !== "summary").map(row => {
       const sc = model.sched?.[row.id] || {};
@@ -59,16 +59,21 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       for (const rel of parse(node.row.predecessor)) {
         let sources = nodes.has(rel.id) ? [nodes.get(rel.id)] : [];
         const summary = byAll.get(rel.id);
+        let startGroup;
         if (!sources.length && summary?.type === "summary") {
           const index = all.indexOf(summary), descendants = [];
           for (let i = index + 1; i < all.length && Number(all[i].level || 0) > Number(summary.level || 0); i++) if (nodes.has(String(all[i].id))) descendants.push(nodes.get(String(all[i].id)));
           const endBound = rel.type[0] === "F";
           const boundary = descendants.map(x => x.start).filter(Boolean).sort()[0];
-          sources = endBound ? descendants : descendants.filter(x => x.start === boundary);
+          // A move may change which child starts a phase. Visit all children
+          // before the successor, then evaluate the earliest updated start.
+          if (!endBound && trackSummaryStarts) startGroup = descendants.map(child => child.id);
+          sources = endBound || startGroup ? descendants : descendants.filter(x => x.start === boundary);
         }
         if (!sources.length) { errors.push(`Voorganger ${rel.id} van ${node.row.name || node.id} ontbreekt of heeft geen planbare taken.`); continue; }
         for (const source of sources) {
           const edge = { from:source.id, to:node.id, type:rel.type, lag:rel.lag, weight:edgeWeight(source, node, rel.type, rel.lag) };
+          if (startGroup) edge.startGroup = startGroup;
           source.outgoing.push(edge); node.incoming.push(edge);
         }
       }
@@ -82,6 +87,45 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if (order.length !== nodes.size) errors.push("Circulaire afhankelijkheid: planning is niet gewijzigd.");
     return { nodes, order, errors };
   }
+  function earliestStart(node, schedule, isWorking) {
+    let start = nearest(node.start, isWorking);
+    for (const edge of node.incoming) {
+      if (edge.startGroup && edge.from !== edge.startGroup[0]) continue;
+      const pred = schedule[edge.from];
+      const boundary = edge.startGroup
+        ? edge.startGroup.reduce((min, id) => schedule[id].start < min ? schedule[id].start : min, pred.start)
+        : edge.type[0] === "F" ? pred.end : pred.start;
+      const offset = edge.type === "FS" ? 1 : edge.type === "SS" ? 0 : -endOffset(node);
+      const target = shift(boundary, edge.lag + offset, isWorking);
+      if (target > start) start = target;
+    }
+    return start;
+  }
+
+  // The user has already positioned each edited task. Only push a successor
+  // when its existing slack is exhausted. Return a patch so rejected edits
+  // cannot leave partial changes in the editor or in revision snapshots.
+  function rescheduleSuccessors(model, editedIds, isWorking) {
+    const graph = buildNetwork(model, isWorking, true);
+    if (graph.errors.length) return { ok:false, errors:graph.errors };
+    const edited = new Set(editedIds.map(String));
+    const moved = new Map(), schedule = { ...model.sched };
+    for (const id of graph.order) {
+      const node = graph.nodes.get(id), row = node.row;
+      if (!edited.has(id) && !node.incoming.some(edge => edited.has(edge.from) || moved.has(edge.from))) continue;
+      const start = earliestStart(node, schedule, isWorking);
+      if (start === node.start) continue;
+      const started = Number(row.progress) > 0 || ["In uitvoering", "Gereed"].includes(row.status);
+      if (edited.has(id) || row.locked || started) {
+        return {ok:false, reason:edited.has(id) ? "predecessor" : row.locked ? "locked" : "started",
+          name:row.name || id, earliest:start};
+      }
+      const end = shift(start, endOffset(node), isWorking);
+      schedule[id] = { start, end, workdays:node.duration, explicitRange:true };
+      moved.set(id, schedule[id]);
+    }
+    return {ok:true, moved};
+  }
   function recalculate(model, isWorking) {
     const next = JSON.parse(JSON.stringify(model));
     const graph = buildNetwork(next, isWorking);
@@ -89,12 +133,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     let changed = 0;
     for (const id of graph.order) {
       const node = graph.nodes.get(id), old = next.sched[id];
-      let start = nearest(node.start, isWorking);
-      for (const edge of node.incoming) {
-        const pred = next.sched[edge.from];
-        const target = edge.type === "FS" ? shift(pred.end, 1 + edge.lag, isWorking) : edge.type === "SS" ? shift(pred.start, edge.lag, isWorking) : shift(edge.type === "FF" ? pred.end : pred.start, edge.lag - endOffset(node), isWorking);
-        if (target > start) start = target;
-      }
+      const start = earliestStart(node, next.sched, isWorking);
       const end = shift(start, endOffset(node), isWorking);
       if (node.row.locked && (start !== old.start || end !== old.end)) return { ok:false, errors:[`Vergrendelde taak ${node.row.name || id} voldoet niet aan de afhankelijkheden.`], model:next, changed:0 };
       if (start !== old.start || end !== old.end) changed++;
@@ -123,5 +162,5 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const tasks = [...graph.nodes.values()].map(n => ({ id:n.id, earlyStart:shift(origin, n.early, isWorking), lateStart:shift(origin, n.late, isWorking), totalFloat:n.float }));
     return { ok:true, errors:[], ids:tasks.filter(n => n.totalFloat === 0).map(n => n.id), tasks, finish:shift(origin, finish, isWorking) };
   }
-  root.CWS_GanttR02 = Object.freeze({ isoDate, add, nearest, shift, dates, parse, encode, recalculate, criticalPath });
+  root.CWS_GanttR02 = Object.freeze({ isoDate, add, nearest, shift, dates, parse, encode, recalculate, rescheduleSuccessors, criticalPath });
 })(typeof window !== "undefined" ? window : globalThis);

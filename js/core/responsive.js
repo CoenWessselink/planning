@@ -30,7 +30,8 @@ const CWS_Responsive = (() => {
     {id:"rollenrechten", label:CWSL.t("Rollen & rechten"), icon:icon.settings},
     {id:"projectoverzicht", label:CWSL.t("Projectoverzicht"), icon:icon.overview},
     {id:"projectplanning", label:CWSL.t("Projectplanning"), icon:icon.board},
-    {id:"planbord", label:CWSL.t("Planbord"), icon:icon.board},
+    {id:"capaciteit-dagplanning", label:CWSL.t("Planbord"), icon:icon.board},
+    {id:"planbord", label:CWSL.t("Weekbord"), icon:icon.board},
     {id:"transport", label:CWSL.t("Transportplanning"), icon:icon.board},
     {id:"rapporten", label:CWSL.t("Rapporten"), icon:icon.reports},
     {id:"importexport", label:CWSL.t("Import / Export"), icon:icon.importexport},
@@ -67,11 +68,13 @@ const CWS_Responsive = (() => {
       nav.id="mobileBottomNav";
       nav.className="mobile-bottom-nav";
       nav.setAttribute("aria-label",CWSL.t("Mobiele snelnavigatie"));
-      document.body.appendChild(nav);
+      const header=document.querySelector(".cws-r02-shell > .headerbar");
+      if(header)header.after(nav);
+      else document.body.appendChild(nav);
     }
     const releasedItems=customerNavigation()?navItems.filter(item=>['projecten','gantt','capaciteit'].includes(item.id)).concat({id:'instellingen',label:CWSL.t('Instellingen'),icon:icon.settings}):navItems;
     const visibleItems=releasedItems.filter(item=>item.id==='more'?moreItems.some(entry=>moduleAllowed(entry.id)):moduleAllowed(item.id));
-    nav.style.gridTemplateColumns=`repeat(${Math.max(1,visibleItems.length)},minmax(0,1fr))`;
+    nav.style.setProperty("grid-template-columns",`repeat(${Math.max(1,visibleItems.length)},minmax(0,1fr))`,"important");
     nav.innerHTML = visibleItems.map(item => CWSL.html`<button type="button" class="${item.primary ? "mobile-nav-primary" : ""}" data-mobile-app="${item.id}" aria-label="${item.label}"><span class="nav-icon">${item.icon}</span><span class="nav-label">${item.label}</span></button>`).join("");
     if(nav.dataset.cwsPremiumNavBound !== "true"){
       nav.dataset.cwsPremiumNavBound = "true";
