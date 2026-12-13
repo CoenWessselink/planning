@@ -32,6 +32,9 @@ test('project invitation review and honest mail result work on desktop and phone
   await expect(f.locator('#pa-project-toolbar')).toBeVisible();await f.locator('#pa-project-select').selectOption('P-B');await f.getByRole('button',{name:'Mensen uitnodigen',exact:true}).click();
   const dlg=page.locator('#projectAccessDialog');await expect(dlg).toBeVisible();await expect(dlg.locator('#pa-subtitle')).toHaveText('Project Beta');
   for(const width of [1440,390]){await page.setViewportSize({width,height:900});const box=await dlg.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);await info.attach('uitnodigen-'+width,{body:await page.screenshot(),contentType:'image/png'});}
+  await expect(dlg.locator('#pa-rights-summary')).toContainText('Geen opmerkingen');
+  await dlg.locator('#pa-role').selectOption('member');
+  await expect(dlg.locator('#pa-rights-summary')).toContainText('eigen toegewezen taken');
   await dlg.locator('#pa-company-filter').selectOption(company.name);await dlg.locator('#pa-dept-filter').selectOption('MONT');await expect(dlg.locator('.pa-candidate')).toHaveCount(1);await dlg.locator('#pa-select-visible').check();await dlg.locator('#pa-emails').fill('second@example.test; second@example.test');await dlg.locator('#pa-role').selectOption('planner');await dlg.locator('#pa-scope').selectOption('departments');await dlg.locator('[name=departmentIds][value=MONT]').check();await dlg.locator('#pa-message').fill('Graag de montageplanning controleren.');
   await dlg.getByRole('button',{name:'Uitnodigingen controleren'}).click();await expect(dlg).toContainText('Project Beta');await expect(dlg).toContainText('2 geselecteerde personen');await expect(dlg).toContainText('Montage');await expect(dlg).toContainText('Nieuwe afdelingsleden krijgen niet automatisch toegang.');
   await dlg.getByRole('button',{name:'Uitnodigingen versturen'}).click();await expect(dlg.getByRole('heading',{name:'Resultaat per persoon'})).toBeVisible();await expect(dlg.locator('.pa-person')).toHaveCount(2);await expect(dlg).toContainText('Niet verstuurd · link beschikbaar');
@@ -44,6 +47,10 @@ test('acceptance preserves language and opens the invited project and read-only 
     const page=await context.newPage();const token=new URL(inv.inviteUrl).searchParams.get('token');await page.goto('/uitnodiging/?token='+token+'&lang=en');await expect(page.getByRole('button',{name:'Accept invitation',exact:true})).toBeVisible();await expect(page.locator('#portalMain')).toContainText('Project Beta');await expect(page.locator('#portalMain')).toContainText('View only');await page.getByRole('button',{name:'Accept invitation',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');expect(new URL(page.url()).searchParams.get('lang')).toBe('en');
     const actual=await page.evaluate(()=>({user:CWS.getCurrentUser(),ids:Object.keys(CWS.getState().projects.byId),pid:document.getElementById('appFrame').contentWindow.CWS_GanttFrameAPI.getProjectId()}));expect(actual.ids).toEqual(['P-B']);expect(actual.pid).toBe('P-B');expect(actual.user.accessScope).toBe('projects');expect(actual.user.projectGrants[0].role).toBe('viewer');await expect(page.frameLocator('#appFrame').locator('#addTaskBtn')).toBeDisabled();expect(page.url()).not.toContain('betalen');
     expect(await page.evaluate(()=>CWSCompany.get().isPlatformAdmin)).toBe(false);
+    expect(await page.evaluate(()=>CWS_ProjectAccess.allowed('view_planning',{projectId:'P-A'}))).toBe(false);
+    expect(await page.evaluate(()=>CWS_ProjectAccess.allowed('view_planning',{projectId:'P-B'}))).toBe(true);
+    expect(await page.evaluate(()=>CWS_RevisionBridge.canPublish())).toBe(false);
+    await expect(page.frameLocator('#appFrame').locator('[data-pa-open=invite]')).toHaveCount(0);
     await page.locator('#openApps').click();
     await page.locator('#appsSearch').fill('Daily planning');
     const shortcut=page.locator('#appsBackdrop [data-app-id="capaciteit-dagplanning"]');

@@ -2,6 +2,10 @@
 (() => {
   'use strict';
   const labels = {
+    viewerHint:['Bekijken en afdrukken binnen dit bereik. Geen opmerkingen, wijzigingen of uitnodigingen.','View and print within this scope. No comments, changes or invitations.','Ansehen und Drucken im gewählten Bereich. Keine Kommentare, Änderungen oder Einladungen.'],
+    memberHint:['Bekijken en afdrukken. Alleen voor eigen toegewezen taken zijn opmerkingen, status en voortgang te wijzigen.','View and print. Update comments, status and progress only on your own assigned tasks.','Ansehen und Drucken. Kommentare, Status und Fortschritt nur bei eigenen zugewiesenen Aufgaben ändern.'],
+    plannerHint:['Planning bewerken binnen het gekozen bereik. Dit geeft geen recht om mensen uit te nodigen.','Edit planning within the selected scope. This does not grant invitation rights.','Planung im gewählten Bereich bearbeiten. Dies erteilt kein Recht, Personen einzuladen.'],
+    managerHint:['Het hele project beheren, inclusief mensen uitnodigen en rechten wijzigen. Revisies verspreiden vereist bedrijfsrechten.','Manage the whole project, including invitations and permissions. Distributing revisions requires company permissions.','Gesamtes Projekt einschließlich Einladungen und Rechten verwalten. Die Freigabe von Revisionen erfordert Unternehmensrechte.'],
     filterMembers:['Zoek in leden en uitnodigingen','Search members and invitations','Mitglieder und Einladungen suchen'],
     matches:['Resultaten','Results','Treffer'],
     demoInvite:['In je eigen bedrijfsomgeving nodig je hier mensen uit voor dit project. In deze demo worden geen uitnodigingen of accountrechten aangemaakt.','In your own company workspace, invite people to this project here. This demo does not create invitations or account access.','In Ihrer eigenen Unternehmensumgebung laden Sie hier Personen zu diesem Projekt ein. Diese Demo erstellt keine Einladungen oder Kontoberechtigungen.'], projectGuest:['Projectgast','Project guest','Projektgast'], guestHelp:['Projectrechten beheer je bij Mensen & rechten in de betreffende planning.','Manage project permissions in People & permissions in that planning.','Projektrechte verwalten Sie unter Personen & Rechte in der jeweiligen Planung.'], people:['Mensen & rechten','People & permissions','Personen & Rechte'], invite:['Mensen uitnodigen','Invite people','Personen einladen'], project:['Project','Project','Projekt'], chooseProject:['Kies een project','Choose a project','Projekt auswählen'], close:['Sluiten','Close','Schließen'], cancel:['Annuleren','Cancel','Abbrechen'], back:['Terug','Back','Zurück'], save:['Opslaan','Save','Speichern'], loading:['Gegevens laden…','Loading…','Daten werden geladen…'], retry:['Opnieuw proberen','Try again','Erneut versuchen'],
@@ -20,7 +24,7 @@
   const frame = () => document.getElementById('appFrame');
   const frameApp = () => { const fr=frame();return fr?.dataset.loadedApp||new URL(fr?.src||location.href,location.href).searchParams.get('app')||''; };
   const roleNames = ['viewer','member','planner','manager'];
-  const grants = () => (user().projectGrants || []).filter(g => !g.expiresAt || Date.parse(g.expiresAt) > Date.now());
+  const grants = () => (user().projectGrants || []).filter(g => g && g.active!==false && g.active!==0 && (!g.expiresAt || Date.parse(g.expiresAt) > Date.now()));
   let selectedProject = '', currentDialog = null, frameObserver = null, hookTimer = null;
   const selected = () => {
     try { if (frameApp() === 'gantt') return String(frame().contentWindow.CWS_GanttFrameAPI?.getProjectId?.() || ''); } catch {}
@@ -30,6 +34,7 @@
   const managementExpiry = id => user().accessScope!=='projects'&&['admin','planner'].includes(user().role)?null:grantFor(id)?.expiresAt||null;
   function allowed(permission, context = {}) {
     const scoped=user().accessScope === 'projects';
+    if((user().supportReadOnly||window.CWSCompany?.get?.()?.supportSession)&&!['view_projects','view_planning','view_planning_readonly','view_shared_readonly','print_export'].includes(permission))return false;
     const grant = grantFor(context.projectId);
     if(!scoped){
       if(['admin','planner'].includes(user().role))return null;
@@ -38,14 +43,15 @@
       if(grant&&['view_own_work','update_own_task'].includes(permission)&&['member','planner','manager'].includes(grant.role))return true;
       return null;
     }
-    if (['view_projects','view_planning','view_planning_readonly','view_shared_readonly','print_export'].includes(permission)) return true;
+    if (['view_projects','view_planning','view_planning_readonly','view_shared_readonly','print_export'].includes(permission)) return context.projectId?!!grant:grants().length>0;
     if (['admin_settings','import_data','auto_plan','audit_view','view_resources','view_reports','edit_projects','create_project','edit_project'].includes(permission)) return false;
     if (['edit_planning','planning_assign','drag_gantt','drag_planbord'].includes(permission)) return !!grant && ['planner','manager'].includes(grant.role);
     if (['invite_employee','manage_project'].includes(permission)) return !!grant && grant.role === 'manager' && grant.scopeKind === 'project';
-    if (['view_own_work','update_own_task'].includes(permission)) return grants().some(g => ['member','planner','manager'].includes(g.role));
+    if (['view_own_work','update_own_task'].includes(permission)) return (context.projectId?[grant]:grants()).some(g => ['member','planner','manager'].includes(g?.role));
     return false;
   }
   function canManage(id) {
+    if(user().supportReadOnly||window.CWSCompany?.get?.()?.supportSession)return false;
     if (user().accessScope === 'projects') return allowed('manage_project', {projectId:id});
     return ['admin','planner'].includes(user().role)||allowed('manage_project',{projectId:id})===true;
   }
@@ -136,16 +142,17 @@
   const opt = (value,label,selectedValue) => `<option value="${esc(value)}"${String(value)===String(selectedValue)?' selected':''}>${esc(label)}</option>`;
   function rightsFields(data, values={}) {
     const role=values.role||'viewer',scope=values.scopeKind||'project';
-    return `<div class="pa-grid"><label>${esc(t('rights'))}<select name="projectRole" id="pa-role">${roleNames.map(r=>opt(r,t(r),role)).join('')}</select></label><label>${esc(t('scope'))}<select name="scopeKind" id="pa-scope">${opt('project',t('scopeProject'),scope)}${opt('departments',t('scopeDepartments'),scope)}${opt('own',t('scopeOwn'),scope)}</select></label><fieldset class="pa-wide pa-departments" id="pa-departments"${scope!=='departments'?' hidden':''}><legend>${esc(t('departments'))}</legend><div class="pa-check-grid">${(data.departments||[]).map(d=>`<label class="pa-check"><input type="checkbox" name="departmentIds" value="${esc(d.id)}"${values.departmentIds?.includes(d.id)?' checked':''}>${esc(d.name)}</label>`).join('')||`<span>${esc(t('chooseDepartments'))}</span>`}</div></fieldset></div><p class="pa-help">${esc(t('rightsDescription'))}</p>${managementExpiry(data.projectId)?`<p class="pa-help">${esc(t('expiryManager'))} ${esc(readableDate(managementExpiry(data.projectId)))}</p>`:''}`;
+    return `<div class="pa-grid"><label>${esc(t('rights'))}<select name="projectRole" id="pa-role">${roleNames.map(r=>opt(r,t(r),role)).join('')}</select></label><label>${esc(t('scope'))}<select name="scopeKind" id="pa-scope">${opt('project',t('scopeProject'),scope)}${opt('departments',t('scopeDepartments'),scope)}${opt('own',t('scopeOwn'),scope)}</select></label><fieldset class="pa-wide pa-departments" id="pa-departments"${scope!=='departments'?' hidden':''}><legend>${esc(t('departments'))}</legend><div class="pa-check-grid">${(data.departments||[]).map(d=>`<label class="pa-check"><input type="checkbox" name="departmentIds" value="${esc(d.id)}"${values.departmentIds?.includes(d.id)?' checked':''}>${esc(d.name)}</label>`).join('')||`<span>${esc(t('chooseDepartments'))}</span>`}</div></fieldset></div><p class="pa-help" id="pa-rights-summary" role="status">${esc(t(role+'Hint'))}</p>${managementExpiry(data.projectId)?`<p class="pa-help">${esc(t('expiryManager'))} ${esc(readableDate(managementExpiry(data.projectId)))}</p>`:''}`;
   }
-  function bindScope(dialog) {const scope=dialog.querySelector('#pa-scope'),depts=dialog.querySelector('#pa-departments'),role=dialog.querySelector('#pa-role');scope.onchange=()=>{depts.hidden=scope.value!=='departments';};role.onchange=()=>{if(role.value==='manager')scope.value='project';scope.disabled=role.value==='manager';scope.onchange();};role.onchange();}
-  function readRights(dialog) {
+  function bindScope(dialog) {const scope=dialog.querySelector('#pa-scope'),depts=dialog.querySelector('#pa-departments'),role=dialog.querySelector('#pa-role');scope.onchange=()=>{depts.hidden=scope.value!=='departments';};role.onchange=()=>{dialog.querySelector('#pa-rights-summary').textContent=t(role.value+'Hint');if(role.value==='manager')scope.value='project';scope.disabled=role.value==='manager';scope.onchange();};role.onchange();}
+  function readRights(dialog,existing=null) {
     const role=dialog.querySelector('#pa-role').value,scopeKind=dialog.querySelector('#pa-scope').value;
     const departmentIds=scopeKind==='departments'?[...dialog.querySelectorAll('[name="departmentIds"]:checked')].map(n=>n.value):[];
     if(scopeKind==='departments'&&!departmentIds.length) throw new Error(t('chooseDepartments'));
     const date=dialog.querySelector('[name="accessExpiresAt"]')?.value;
     const maximum=managementExpiry(dialog.dataset.projectId);
-    let expiresAt=date?new Date(date+'T23:59:59').toISOString():maximum;
+    let expiresAt=date?new Date(date+'T23:59:59.999Z').toISOString():maximum;
+    if(date&&existing?.expiresAt?.slice(0,10)===date)expiresAt=existing.expiresAt;
     if(maximum&&expiresAt&&Date.parse(expiresAt)>Date.parse(maximum)){
       if(date&&date>maximum.slice(0,10))throw new Error(t('expiryManager'));
       expiresAt=maximum;
@@ -156,7 +163,7 @@
   function renderEdit(dialog,data,member) {
     dialog.querySelector('#pa-body').innerHTML=`<h3>${esc(t('edit'))}</h3><p><strong>${esc(member.displayName||member.email)}</strong><br>${esc(member.email)}</p>${rightsFields(data,member)}<label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(member.expiresAt?.slice(0,10)||'')}"></label>${member.hasCompanyAccess?`<p class="pa-help">${esc(t('companyAccess'))}</p>`:''}`;
     dialog.querySelector('#pa-footer').innerHTML=button('cancel','cancel-edit')+button('save','save-edit');bindScope(dialog);
-    bind(dialog,'cancel-edit',()=>renderOverview(dialog,data));bind(dialog,'save-edit',async()=>{await api('/api/project-members',{action:'update',projectId:data.projectId,email:member.email,...readRights(dialog)});await open(data.projectId);});
+    bind(dialog,'cancel-edit',()=>renderOverview(dialog,data));bind(dialog,'save-edit',async()=>{await api('/api/project-members',{action:'update',projectId:data.projectId,email:member.email,expectedUpdatedAt:member.updatedAt,...readRights(dialog,member)});await open(data.projectId);});
   }
   function renderInvite(dialog,data,values={}) {
     const candidates=data.candidates||[],candidateEmails=new Set(candidates.map(person=>person.email));
@@ -201,6 +208,7 @@
   }
   function ownTaskRows(projectId) {
     const u=user(),state=st();const grant=grantFor(projectId);
+    if(u.supportReadOnly||window.CWSCompany?.get?.()?.supportSession||!u.email?.trim())return [];
     if((u.accessScope==='projects'||!['admin','planner'].includes(u.role)) && (!grant||!['member','planner','manager'].includes(grant.role)))return [];
     const resources=[...Object.entries(state.resources?.byId||{}),...(state.settings?.tables?.employees||[]).map(row=>[String(row.id),row])];
     const ids=new Set(resources.filter(([,row])=>String(row.email||'').toLowerCase()===String(u.email||'').toLowerCase()).map(([id])=>String(id)));
@@ -232,7 +240,7 @@
     const projects=Object.entries(st().projects?.byId||{}).filter(([,p])=>!p.deletedAt&&!p.deleted);
     if(app==='projecten'&&(!selectedProject||!st().projects?.byId?.[selectedProject]))selectedProject=projects[0]?.[0]||'';
     const id=app==='gantt'?String(fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.()||''):selectedProject;
-    const key=[app,id,canManage(id),projects.map(([id,p])=>id+':'+p.name).join('|'),lang()].join('~');
+    const key=[app,id,canManage(id),ownTaskRows(id).length,projects.map(([id,p])=>id+':'+p.name).join('|'),lang()].join('~');
     if(bar.dataset.key!==key){bar.dataset.key=key;bar.innerHTML=`${app==='projecten'?`<label><span>${esc(t('project'))}</span><select id="pa-project-select" aria-label="${esc(t('chooseProject'))}">${opt('',t('chooseProject'),id)}${projects.map(([pid,p])=>opt(pid,[p.nr,p.name||pid].filter(Boolean).join(' · '),id)).join('')}</select></label>`:`<span class="pa-toolbar-title">${esc(t('people'))}</span>`}<div class="pa-actions"><button class="pa-button" data-pa-open="people"${!id?' disabled':''}>${esc(t('people'))}</button>${canManage(id)?`<button class="pa-button pa-primary" data-pa-open="invite"${!id?' disabled':''}>${esc(t('invite'))}</button>`:''}${ownTaskRows(id).length?`<button class="pa-button" data-pa-open="tasks">${esc(t('ownTasks'))}</button>`:''}</div>`;bar.querySelector('select')?.addEventListener('change',e=>{selectedProject=e.target.value;attachFrame();});bar.querySelectorAll('[data-pa-open]').forEach(btn=>btn.onclick=async()=>{await open(app==='gantt'?fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.():selectedProject,btn.dataset.paOpen);if(btn.dataset.paOpen==='tasks'&&currentDialog)currentDialog.querySelector('[data-pa-action="own-tasks"]')?.click();});}
     if(app==='projecten' && user().accessScope==='projects' && !bar.querySelector('[data-shared-boards]')){
       const button=doc.createElement('button');

@@ -63,16 +63,31 @@ export async function onRequestPost(context) {
       return json({ok:true,projectId:id,email,hasCompanyAccess:membership?.access_scope==='company'&&Boolean(Number(membership.active))});
     }
     if(body.action!=='update')throw httpError('Onbekende handeling voor projecttoegang.',400,'ACTION_INVALID');
-    const grant=validateProjectGrant(state,{...body,displayName:body.displayName??existing.display_name,externalCompany:body.externalCompany??existing.external_company},user,id);
+    // Omitting a restriction in a partial edit must never turn it into
+    // project-wide, unrestricted or permanent access.
+    if(Object.hasOwn(body,'expectedUpdatedAt')&&body.expectedUpdatedAt!==existing.updated_at)
+      throw httpError('De projectrechten zijn intussen gewijzigd. Herlaad het project.',409,'PROJECT_GRANT_CHANGED');
+    const proposed={...body,displayName:body.displayName??existing.display_name,externalCompany:body.externalCompany??existing.external_company};
+    if(!Object.hasOwn(body,'role')&&!Object.hasOwn(body,'projectRole'))proposed.projectRole=existing.role;
+    if(!Object.hasOwn(body,'scopeKind'))proposed.scopeKind=existing.scope_kind;
+    if(proposed.scopeKind==='departments'&&existing.scope_kind==='departments'&&!Object.hasOwn(body,'departmentIds'))
+      proposed.departmentIds=projectMemberView(existing).departmentIds;
+    if(!Object.hasOwn(body,'expiresAt')&&!Object.hasOwn(body,'accessExpiresAt'))proposed.expiresAt=existing.expires_at;
+    const grant=validateProjectGrant(state,proposed,user,id);
     const membership=await db.prepare('SELECT active,access_scope FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(tenantId,email).first();
     if(!membership||!Number(membership.active))throw httpError('Dit account is uitgeschakeld. Een bedrijfsbeheerder moet het eerst activeren.',403,'MEMBER_INACTIVE');
     const authority=projectManagementGate(tenantId,identity.email,id,grant.expiresAt);
-    const targetActive='EXISTS(SELECT 1 FROM cws_memberships target WHERE target.company_id=? AND lower(target.email)=lower(?) AND target.active=1)';
+    const targetActive=`EXISTS(SELECT 1 FROM cws_memberships target JOIN cws_project_members previous
+      ON previous.company_id=target.company_id AND lower(previous.email)=lower(target.email)
+      WHERE target.company_id=? AND lower(target.email)=lower(?) AND target.active=1
+        AND previous.project_id=? AND previous.updated_at=? AND previous.active=? AND previous.role=?
+        AND previous.scope_kind=? AND previous.department_ids_json=? AND previous.expires_at IS ?)`;
+    const targetArgs=[tenantId,email,id,existing.updated_at,existing.active,existing.role,existing.scope_kind,existing.department_ids_json,existing.expires_at];
     const result=await db.batch([
-      db.prepare(`UPDATE cws_invitations SET status='revoked' WHERE company_id=? AND project_id=? AND lower(email)=lower(?) AND status='pending' AND ${authority.sql} AND ${targetActive}`).bind(tenantId,id,email,...authority.values,tenantId,email),
+      db.prepare(`UPDATE cws_invitations SET status='revoked' WHERE company_id=? AND project_id=? AND lower(email)=lower(?) AND status='pending' AND ${authority.sql} AND ${targetActive}`).bind(tenantId,id,email,...authority.values,...targetArgs),
       db.prepare(`UPDATE cws_project_members SET display_name=?,role=?,scope_kind=?,department_ids_json=?,expires_at=?,external_company=?,active=1,updated_by=?,updated_at=?
         WHERE company_id=? AND project_id=? AND lower(email)=lower(?) AND ${authority.sql} AND ${targetActive}`)
-        .bind(grant.displayName,grant.role,grant.scopeKind,JSON.stringify(grant.departmentIds),grant.expiresAt,grant.externalCompany,identity.email,new Date().toISOString(),tenantId,id,email,...authority.values,tenantId,email)
+        .bind(grant.displayName,grant.role,grant.scopeKind,JSON.stringify(grant.departmentIds),grant.expiresAt,grant.externalCompany,identity.email,new Date().toISOString(),tenantId,id,email,...authority.values,...targetArgs)
     ]);
     if(!Number(result.at(-1)?.meta?.changes||0))throw httpError('De account- of beheerrechten zijn gewijzigd. Herlaad de planning.',403,'PROJECT_MANAGE_FORBIDDEN');
     await writeAudit(db,identity.email,'project_access_updated',{projectId:id,targetEmail:email,role:grant.role,scopeKind:grant.scopeKind,departmentIds:grant.departmentIds,expiresAt:grant.expiresAt},'project_member',id);

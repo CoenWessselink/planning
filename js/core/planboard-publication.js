@@ -121,6 +121,14 @@
     setDateColumn();
     const chosen=()=>columnInputs.filter(b=>b.checked).map(b=>Number(b.value));
     const fullConfirm=choice(l.confirm,true),pdfField=label(l.pdf,pdf);
+    const extraRows=Math.max(0,rows.length-new Set(shown).size),extraCols=cols.filter(c=>c.hidden).length;
+    const fullNotice=element('strong',({
+      nl:`Ook buiten beeld gedeeld: ${extraRows} rijen en ${extraCols} kolommen. Kies de zichtbare selectie om deze weg te laten.`,
+      en:`Also included outside the current view: ${extraRows} rows and ${extraCols} columns. Choose the visible selection to exclude them.`,
+      de:`Zusätzlich außerhalb der Ansicht enthalten: ${extraRows} Zeilen und ${extraCols} Spalten. Mit der sichtbaren Auswahl schließen Sie diese aus.`
+    })[lang]||l.confirm);
+    fullNotice.className='share-notice';fullNotice.dataset.fullBoardWarning='true';
+    fullNotice.setAttribute('aria-live','polite');
     const selectionStatus=element('strong');selectionStatus.className='share-stats';
     selectionStatus.setAttribute('aria-live','polite');
     const tip=element('small',sel[5]),help=element('small',sel[9]),formulaTip=element('small',sel[14]);
@@ -150,6 +158,7 @@
       dateField.hidden=help.hidden=!dated;
       formulaTip.hidden=!limited||!cols.some(c=>c.formula);
       for(const field of [fullConfirm,pdfField,pdfHint])field.hidden=limited;
+      fullNotice.hidden=limited||!(extraRows||extraCols);
       fullConfirm.querySelector('input').disabled=pdf.disabled=limited;
       if(limited)pdf.value='';
       fileHint.hidden=!pdf.value;
@@ -167,7 +176,7 @@
     recount();
     publish.append(element('h3',l.publish),element('p',board.name+' · '+l.version+' '+board.version),
       label(sel[0],mode),modeHint,period,selectionStatus,tip,
-      label(l.recipients,emails),count,details,options,formulaTip,pdfField,pdfHint,fileHint,publishMail,fullConfirm,submit);
+      label(l.recipients,emails),count,details,options,formulaTip,pdfField,pdfHint,fileHint,publishMail,fullNotice,fullConfirm,submit);
     const history=element('section'), revisions=element('select'), detail=element('div');
     revisions.setAttribute('aria-label',l.history);revisions.onchange=()=>run(()=>loadDetail());
     const more=button(l.more,()=>run(()=>loadRevisions(false)));
@@ -387,6 +396,15 @@
       detail.replaceChildren();
       const dates=result.revision?.presentation?.period;
       if(limited)detail.append(element('p',sel[10]));
+      else {
+        const warning=element('p',({
+          nl:'Deze eerdere uitgifte bevat het volledige toen opgeslagen bord, inclusief verborgen en gefilterde gegevens. Een nieuwe selectie wijzigt bestaande links niet.',
+          en:'This earlier release contains the whole saved board, including hidden and filtered data. A new selection does not change existing links.',
+          de:'Diese frühere Freigabe enthält die gesamte gespeicherte Plantafel, auch ausgeblendete und gefilterte Daten. Eine neue Auswahl ändert bestehende Links nicht.'
+        })[lang]||l.confirm);
+        warning.className='share-notice';warning.dataset.fullBoardHistory='true';
+        detail.append(warning);
+      }
       if(dates?.start&&dates.end){
         detail.append(element('p',dates.start+' – '+dates.end));
         if(!limited)detail.append(element('small',periodWords[3]));

@@ -59,6 +59,12 @@ export function projectSummary(id,project) {
 }
 export function validateProjectGrant(state,body,user,projectId) {
   requireProjectManager(user,projectId);
+  // Reject unsupported restrictions instead of silently inviting somebody
+  // to the entire project or allowing more edits than the sender intended.
+  if(['phaseId','phaseIds','taskId','taskIds','commentOnly','commentsOnly','canShare','canForward'].some(key=>Object.hasOwn(body,key)))
+    throw httpError('Deze combinatie van projectrechten wordt niet ondersteund.',400,'PROJECT_GRANT_UNSUPPORTED');
+  if(Object.hasOwn(body,'scopeKind')&&!body.scopeKind)
+    throw httpError('Ongeldig toegangsbereik.',400,'PROJECT_SCOPE_INVALID');
   const role=cleanString(body.projectRole||body.role||'viewer',{max:20,field:'Rechten',allowEmpty:false});
   const scopeKind=cleanString(body.scopeKind||'project',{max:20,field:'Toegang',allowEmpty:false});
   if(!PROJECT_ROLES.includes(role))throw httpError('Ongeldige projectrechten.',400,'PROJECT_ROLE_INVALID');

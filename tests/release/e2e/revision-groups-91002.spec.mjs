@@ -69,3 +69,27 @@ for(const [locale,compare] of [['nl','Vergelijken met'],['de','Vergleichen mit']
     await expect(dialog.locator('tbody')).toContainText('2026-12-03');
   });
 }
+
+test('comparison seeks an archived Gantt revision directly and appends older choices on demand',async({page})=>{
+  const revisions=[3,2,1].map(n=>({id:'r'+n,sequence:n,revNo:'R0'+n,snapshot:{rows:[{id:'m',name:'Montage '+n}]}}));
+  const requests=[];
+  await page.route('**/rev-fixture/**',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
+  await page.route('**/api/revisions?**',route=>{
+    const before=new URL(route.request().url()).searchParams.get('before');
+    requests.push(before);
+    return route.fulfill({json:{ok:true,projectId:'P',revisions:before==='4'?revisions.slice(0,2):revisions.slice(2),nextBefore:before==='4'?2:null}});
+  });
+  await page.goto('/rev-fixture/');
+  await page.addScriptTag({path:path.resolve('js/core/revision-comparison.js')});
+  await page.evaluate(async()=>{
+    window.CWSCompany={fetch:window.fetch.bind(window)};
+    await window.CWSCompareRevision(document,'P',{id:'r3',revNo:'R03',sequence:3});
+  });
+  const modal=page.getByRole('dialog');
+  await modal.getByRole('button',{name:'Oudere revisies laden'}).click();
+  await modal.getByRole('combobox').selectOption('r1');
+  await expect(modal).toContainText('Montage 1');
+  await expect(modal).toContainText('Montage 3');
+  await expect(modal.getByRole('button',{name:'Oudere revisies laden'})).toHaveCount(0);
+  expect(requests).toEqual(['4','2']);
+});

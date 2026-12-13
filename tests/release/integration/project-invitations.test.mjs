@@ -597,3 +597,31 @@ test('revision history offers retry to the original authorized sender only and r
   assert.equal((await f.post({action:'revoke',id})).httpStatus,200);
   assert.equal((await list()).canRevoke,false);
 });
+
+test('partial membership edits preserve existing scope and expiry and cannot replay a stale form',async t=>{
+  const db=await fixture(t);
+  const end='2099-01-02T10:00:00.000Z';
+  await grant(db,{projectRole:'member',scopeKind:'departments',departmentIds:['MONT'],accessExpiresAt:end});
+  const edit=body=>call(members.onRequestPost,db,'/api/project-members',{method:'POST',
+    body:{action:'update',projectId:'P1',email:GUEST,...body}});
+  const result=await edit({displayName:'Montage medewerker'});
+  assert.equal(result.httpStatus,200);
+  assert.equal(result.member.role,'member');
+  assert.equal(result.member.scopeKind,'departments');
+  assert.deepEqual(result.member.departmentIds,['MONT']);
+  assert.equal(result.member.expiresAt,end);
+  const stale=await edit({expectedUpdatedAt:'2026-01-01T00:00:00.000Z',scopeKind:'project',role:'manager'});
+  assert.equal(stale.httpStatus,409);
+  assert.equal(stale.code,'PROJECT_GRANT_CHANGED');
+  for(const field of [{scopeKind:''},{scopeKind:null},{taskIds:['T1']},{phaseIds:['phase']},{commentsOnly:true},{canForward:true}]){
+    assert.equal((await edit(field)).httpStatus,400);
+  }
+  const fresh=await edit({expectedUpdatedAt:result.member.updatedAt,role:'viewer'});
+  assert.equal(fresh.httpStatus,200);
+  assert.equal(fresh.member.scopeKind,'departments');
+  assert.equal(fresh.member.expiresAt,end);
+  assert.deepEqual(fresh.member.departmentIds,['MONT']);
+  const denied=await invite(db,{email:'new@example.test',phaseIds:['phase-1']});
+  assert.equal(denied.httpStatus,400);
+  assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM cws_invitations WHERE email='new@example.test'").get().n,0);
+});

@@ -144,3 +144,17 @@ test('a late history response cannot cross companies',async()=>{
   assert.doesNotMatch(h.tbody.innerHTML,/OTHER/);
   assert.equal(h.window.CWS.gantt.getProjectGantt('P').revisions.some(x=>x.id==='OTHER'),false);
 });
+
+test('a project planner may edit the scoped model but cannot publish or share full revisions',async()=>{
+  const h=harness({role:'viewer'});
+  h.window.CWS.getCurrentUser=()=>({role:'viewer',accessScope:'projects'});
+  h.window.CWS_ProjectAccess={allowed:()=>true};
+  h.window.CWSRevisionSharing={open:()=>assert.fail('share dialog opened for a guest')};
+  assert.equal(h.window.CWS_RevisionBridge.canWrite(),true);
+  assert.equal(h.window.CWS_RevisionBridge.canPublish(),false);
+  await h.window.CWS_RevisionBridge.hydrate();
+  assert.doesNotMatch(h.tbody.innerHTML,/data-r02-rev-action="share"/);
+  assert.equal((await h.window.CWS_RevisionBridge.runAction('share','P','REMOTE',h.doc)).ok,false);
+  assert.equal((await h.window.CWS_SaveRevisionDirect('P',revision('DENIED'))).ok,false);
+  assert.equal(h.requests.some(r=>r.method==='POST'),false);
+});

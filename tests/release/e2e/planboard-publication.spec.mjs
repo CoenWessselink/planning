@@ -32,6 +32,8 @@ test('planner publishes a full filtered board and the named guest reads and ackn
   await publish.getByRole('textbox',{name:/Ontvangers/}).fill('recipient@example.test');
   await expect(publish.locator('[name=scope]')).toHaveValue('visible');
   await publish.locator('[name=scope]').selectOption('full-board');
+  await expect(publish.locator('[data-full-board-warning]')).toBeVisible();
+  await expect(publish.locator('[data-full-board-warning]')).toContainText('Ook buiten beeld gedeeld');
   await publish.locator('[name=pdf]').selectOption(pdf.id);
   await expect(publish.getByRole('checkbox',{name:/e-mail versturen/})).not.toBeChecked();
   expect(await publish.evaluate(form=>form.checkValidity())).toBe(false);
@@ -66,6 +68,7 @@ test('planner publishes a full filtered board and the named guest reads and ackn
     await act('revisions').click();
     const original=manager.locator('.pb-delivery').filter({hasText:/^recipient@example\.test/});
     await expect(original).toContainText('Ontvangst bevestigd');
+    await expect(manager.locator('[data-full-board-history]')).toContainText('verborgen en gefilterde gegevens');
     const additional=manager.locator('form').last();
     await additional.getByRole('textbox').fill('other-recipient@example.test');
     await expect(additional.getByRole('checkbox',{name:/e-mail versturen/})).not.toBeChecked();

@@ -18,6 +18,14 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const context={projectId:projectId(getFrameDoc())};
     return (["admin","planner"].includes(String(user?.role||"").toLowerCase()) || window.CWS_ProjectAccess?.allowed?.("edit_planning",context)===true) && !!window.CWS?.hasPermission?.("edit_planning",context);
   }
+  // A project planner can edit the scoped model. Publishing an immutable
+  // revision and sharing the full snapshot require company-wide authority.
+  function canPublish(){
+    const current=window.CWS?.getCurrentUser?.();
+    return canWrite()&&!localMode()&&current?.accessScope!=='projects'&&
+      ['admin','planner'].includes(current?.role)&&!current.supportReadOnly&&
+      !window.CWSCompany?.get?.()?.supportSession;
+  }
   function isRevisionView(doc=getFrameDoc()){return !!frameApi(doc)?.getUi?.().revisionId;}
   function cleanSnapshot(snapshot){
     const clean=clone(snapshot||{});
@@ -60,14 +68,14 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   }
   async function postRevision(id,revision,archivePdf=null){
     if(localMode())return {ok:true,local:true,skipped:true};
-    if(!canWrite()||isRevisionView())return {ok:false,error:"Deze planning is alleen-lezen."};
+    if(!canPublish()||isRevisionView())return {ok:false,error:"Deze planning is alleen-lezen."};
     if(!id||!revision?.id)return {ok:false,error:"Project of revisie ontbreekt."};
     const key=`${id}/${revision.id}`;
     if(postedRevisions.has(key)||revision._directSaved||revision._durableRevision)return {ok:true,skipped:true};
     if(pendingPosts.has(key))return pendingPosts.get(key);
     const promise=(async()=>{
       const safe={...clone(revision),snapshot:cleanSnapshot(revision.snapshot)};
-      if(localMode()||!canWrite())return {ok:false,error:"De actieve werkomgeving of rechten zijn gewijzigd."};
+      if(!canPublish())return {ok:false,error:"De actieve werkomgeving of rechten zijn gewijzigd."};
       const response=await fetch("/api/revision-save",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...(archivePdf?{"X-CWS-Revision-Pdf":"1"}:{})},body:JSON.stringify({projectId:String(id),revision:safe,...(archivePdf?{archivePdf}:{})})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok||!data.ok)throw Object.assign(new Error(data.error||CWSL.text`Revisie opslaan mislukt (${response.status}).`),{code:data.code,details:data.details});
@@ -94,7 +102,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const body=doc?.getElementById("modalBody");if(!body||!doc.getElementById("modalBody")?.querySelector("table.revision-table tbody"))return;
     const tbody=body.querySelector("table.revision-table tbody");if(!tbody)return;
     const edit=canWrite();
-    tbody.innerHTML=revisions.length?revisions.map(rev=>CWSL.html`<tr data-rev="${esc(rev.id)}"><td><b>${esc(rev.revNo||"—")}</b></td><td>${esc(rev.revisionDate||"—")}</td><td>${esc(rev.status||"—")}</td><td>${esc(rev.description||rev.note||"")}</td><td>${esc(String(rev.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-r02-rev-action="view">Bekijken</button> <button class="btn" data-r02-rev-action="print">Print</button> ${rev.sequence&&!localMode()?'<button class="btn" data-r02-rev-action="compare">'+esc(({en:"Compare",de:"Vergleichen"})[CWSL.get?.()]||"Vergelijken")+'</button>':""} ${edit&&!localMode()&&window.CWSRevisionSharing?CWSL.html`<button class="btn" data-r02-rev-action="share">Delen</button>`:""} ${edit?CWSL.html`<button class="btn primary" data-r02-rev-action="restore">Zet live</button>`:""}</td></tr>`).join(""):CWSL.html('<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>');
+    tbody.innerHTML=revisions.length?revisions.map(rev=>CWSL.html`<tr data-rev="${esc(rev.id)}"><td><b>${esc(rev.revNo||"—")}</b></td><td>${esc(rev.revisionDate||"—")}</td><td>${esc(rev.status||"—")}</td><td>${esc(rev.description||rev.note||"")}</td><td>${esc(String(rev.createdAt||"").slice(0,10)||"—")}</td><td class="actions"><button class="btn" data-r02-rev-action="view">Bekijken</button> <button class="btn" data-r02-rev-action="print">Print</button> ${rev.sequence&&!localMode()?'<button class="btn" data-r02-rev-action="compare">'+esc(({en:"Compare",de:"Vergleichen"})[CWSL.get?.()]||"Vergelijken")+'</button>':""} ${canPublish()&&window.CWSRevisionSharing?CWSL.html`<button class="btn" data-r02-rev-action="share">Delen</button>`:""} ${edit?CWSL.html`<button class="btn primary" data-r02-rev-action="restore">Zet live</button>`:""}</td></tr>`).join(""):CWSL.html('<tr class="empty-row"><td colspan="6">Nog geen revisies opgeslagen.</td></tr>');
     if(nextBefore&&!localMode()){
       const tr=doc.createElement('tr'),cell=doc.createElement('td'),more=doc.createElement('button');
       cell.colSpan=6;more.type='button';more.className='btn';
@@ -136,7 +144,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     if(action==="restore"&&!canWrite())return {ok:false,error:"Deze planning is alleen-lezen."};
     const revision=visibleRevisions(id).find(r=>String(r.id)===String(revId));if(!revision)return {ok:false,error:"Revisie niet gevonden."};
     if(action==="compare"){if(!revision.sequence||localMode())return {ok:false};await window.CWSCompareRevision(doc,id,revision,visibleRevisions(id));return {ok:true};}
-    if(action==="share"){if(!canWrite()||localMode())return {ok:false};window.CWSRevisionSharing?.open(doc,id,revision);return {ok:true};}
+    if(action==="share"){if(!canPublish())return {ok:false};window.CWSRevisionSharing?.open(doc,id,revision);return {ok:true};}
     const api=frameApi(doc);
     if(action==="view"||action==="print"){
       api?.closeModal?.();api?.setRevisionId?.(revision.id);
@@ -198,7 +206,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   window.CWS_SaveRevisionDirect=postRevision;
   window.CWS_HydrateRevisionModalFromD1=hydrateRevisionModal; // Compatibility with existing integrations.
   window.CWS_DirectProjectGanttSave=postProjectGantt;
-  window.CWS_RevisionBridge=Object.freeze({install,hydrate:hydrateRevisionModal,runAction,canWrite});
+  window.CWS_RevisionBridge=Object.freeze({install,hydrate:hydrateRevisionModal,runAction,canWrite,canPublish});
   document.getElementById("appFrame")?.addEventListener("load",install);
   document.addEventListener("DOMContentLoaded",install,{once:true});
   install();
