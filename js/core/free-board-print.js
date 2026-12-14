@@ -82,7 +82,10 @@
       const printVersion=version;
       await frame.contentDocument?.fonts.ready;
       if(checkAccess && !await checkAccess())return;
-      if(dialog.open && !print.disabled && printVersion===version)frame.contentWindow.print();
+      if(dialog.open && !print.disabled && printVersion===version){
+        if(window.UI?.printFrame)window.UI.printFrame(frame);
+        else frame.contentWindow.print();
+      }
     };
     render();
     if(brand.resolveLogo)brand.resolveLogo().then(value=>{

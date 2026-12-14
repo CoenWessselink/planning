@@ -173,3 +173,49 @@ test('release requires current staff certificates and a rejected change preserve
   assert.equal(accepted.status, 200, await accepted.clone().text());
   assert.equal((await read(db)).planningAssignments[0].releaseStatus, 'released');
 });
+
+test('unassigned concept survives a reload, honours department access and counts once before and after assignment', async t => {
+  const { db, state, version } = await setup(t);
+  const draft = copy(state);
+  Object.assign(draft.planningAssignments[0], {title:'', departmentId:'', employeeIds:['Jan','Piet']});
+  const result = await save(db, draft, version);
+  assert.equal(result.status, 200, await result.clone().text());
+  const stored = await read(db);
+  const item = M.list(stored).find(row=>row.id === 'A1');
+  assert.equal(item.departmentId, '');
+  assert.equal(item.title, '');
+  assert.equal(item.releaseStatus, 'concept');
+  const { CWS } = await browserStoreHarness(stored);
+  const demand = source => CWS.gantt.dailyFacts(source).filter(row => row.projectId === 'P1').map(row => [row.dept, row.hours]);
+  assert.deepEqual(Array.from(demand(stored)), [['',6]]);
+  const provision = await putUser(request(db, '/api/users', { method:'PUT', body:{ email:EMPLOYEE, displayName:'Department planner', role:'afdelingsplanner', departmentIds:['D1'] } }));
+  assert.equal(provision.status, 200);
+  const release = copy(stored);
+  release.planningAssignments[0].releaseStatus = 'released';
+  const refused = await save(db, release, version+1);
+  assert.equal(refused.status, 409);
+  assert.match(await refused.text(), /DEPARTMENT_REQUIRED/);
+  Object.assign(release.planningAssignments[0], {title:'Uitwerking',departmentId:'D1'});
+  assert.equal((await save(db,release,version+1,EMPLOYEE)).status,403);
+  assert.deepEqual(await read(db), stored);
+  const released = await save(db,release,version+1);
+  assert.equal(released.status, 200, await released.clone().text());
+  assert.deepEqual(Array.from(demand(await read(db))), [['D1',6]]);
+});
+
+test('a project department grant does not inherit an unassigned draft from its Gantt source', () => {
+  const state = fixture();
+  const user = { email:'guest@example.test', role:'viewer', accessScope:'projects', projectGrants:[
+    { projectId:'P1', role:'planner', scopeKind:'departments', departmentIds:['D1'], active:true }
+  ] };
+  const proposal = projectStateView(state,user);
+  assert.equal(proposal.planningAssignments.length, 1);
+  proposal.planningAssignments[0].departmentId = '';
+  assert.throws(() => authorizeProjectState(state, proposal, user), error => error.code === 'PROJECT_SCOPE_FORBIDDEN');
+  state.planningAssignments[0].departmentId = '';
+  assert.equal(projectStateView(state,user).planningAssignments.length, 0);
+  state.planningAssignments[0].department = 'Production';
+  assert.equal(projectStateView(state,user).planningAssignments.length, 0);
+  user.projectGrants[0].scopeKind = 'project';
+  assert.equal(projectStateView(state,user).planningAssignments[0].id, 'A1');
+});

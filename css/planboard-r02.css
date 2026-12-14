@@ -12,3 +12,28 @@
 @media(max-width:700px){.r02-view{padding:10px}.r02-kanban{grid-template-columns:repeat(4,minmax(245px,80vw));max-height:none;scroll-snap-type:x proximity}.r02-kanban-column{scroll-snap-align:start}.r02-location-list,.r02-monitor-work{grid-template-columns:1fr}.r02-location-map{min-height:240px;max-height:40vh}.r02-kpis{gap:7px;grid-template-columns:repeat(2,minmax(100px,1fr))}.r02-kpis article{padding:12px}.r02-kpis strong{font-size:30px}.r02-controls>label{flex:1 1 145px}.r02-controls>button{min-height:40px}.r02-heatmap th:first-child{min-width:130px;max-width:170px}.r02-heatmap th,.r02-heatmap td{min-width:80px}.r02-pane-controls label{flex:1 1 130px}.r02-split-pane .dp-timeline{display:block}.r02-split-pane .dp-axis-row,.r02-split-pane .dp-timeline-row{display:flex}.r02-monitor header h2{font-size:20px}}
 
 .dp-board[data-card-size=small] .r02-workcard{padding:7px;margin:6px 0}.dp-board[data-card-size=small] .r02-workcard footer{margin-top:5px}.dp-board[data-card-size=large] .r02-workcard{padding:14px}.r02-card-extra{border-top:1px solid #e2eaf0;padding-top:6px}
+
+/* Personal display order. Buttons remain available on touch screens. */
+.r02-view [data-r02-order][draggable=true]{cursor:grab}
+.r02-view .r02-order-target{outline:2px solid #176be8;outline-offset:-2px}
+.r02-view [data-r02-action=reset-order]{margin-bottom:10px}
+.r02-view .r02-order-buttons{display:inline-flex;vertical-align:middle;gap:2px;background:none;border-radius:0;padding:0}
+.r02-view .r02-move{align-items:center;justify-content:center;display:inline-flex;min-width:26px;height:26px;border:1px solid #b7cbdc;border-radius:4px;padding:0;cursor:pointer;background:#fff;color:#24527b;font:600 16px/1 Arial,sans-serif}
+.r02-view .r02-move:hover:enabled,.r02-view .r02-move:focus-visible{background:#e2f0ff;border-color:#176be8;color:#164b7b}
+.r02-view .r02-move:disabled{opacity:.42;cursor:default}
+.r02-move[data-r02-move=left]::before{content:'←'}
+.r02-move[data-r02-move=right]::before{content:'→'}
+.r02-move[data-r02-move=up]::before{content:'↑'}
+.r02-move[data-r02-move=down]::before{content:'↓'}
+.r02-view h3[data-r02-order],.r02-view h4[data-r02-order]{display:flex;align-items:center;gap:6px;flex-wrap:wrap;overflow-wrap:anywhere}
+.r02-view h3[data-r02-order] .r02-order-buttons,.r02-view h4[data-r02-order] .r02-order-buttons{margin-left:auto}
+.r02-heatmap thead .r02-order-buttons{display:flex;justify-content:center;margin-top:4px}
+.r02-heatmap tbody .r02-order-buttons{float:right;margin-left:4px}
+@media(pointer:coarse){.r02-view .r02-move{min-width:34px;height:34px}}
+/* The desktop workspace clips content outside the panel above the four lists.
+   Give each advanced view a keyboard- and wheel-scrollable area of its own. */
+@media screen and (min-width:900px) and (min-height:580px){
+  .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-r02-content{height:100%}
+  .dp-board:has(.dp-lists-slot cws-resource-lists) .r02-view{max-height:100%;overflow:auto}
+  .dp-board:has(.dp-lists-slot cws-resource-lists) :is(.r02-kanban,.r02-heat-scroll){max-height:none}
+}

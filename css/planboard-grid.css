@@ -89,3 +89,9 @@
 .pb-monitor-host:is(:fullscreen,.pb-expanded) .cws-board-editor[open]{display:flex;flex-direction:column}
 .pb-monitor-host:is(:fullscreen,.pb-expanded) .cws-board-editor>input[type=search]{align-self:flex-start}
 .pb-monitor-host:is(:fullscreen,.pb-expanded) .cws-board-editor>:is(.pb-grid-scroll,.pb-split){flex:1;max-height:none;min-height:0}
+.cws-board-editor th[draggable=true]{cursor:grab;user-select:none}
+.cws-board-editor th[draggable=true]:active{cursor:grabbing}
+.cws-board-editor th[data-drop-edge=top]{box-shadow:inset 0 3px #176be8}
+.cws-board-editor th[data-drop-edge=bottom]{box-shadow:inset 0 -3px #176be8}
+.cws-board-editor th[data-drop-edge=left]{box-shadow:inset 3px 0 #176be8}
+.cws-board-editor th[data-drop-edge=right]{box-shadow:inset -3px 0 #176be8}

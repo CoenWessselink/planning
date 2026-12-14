@@ -1,0 +1,16 @@
+# Controle CWS Planning · 14 december 2026
+
+De wijzigingen van 13 en 14 december zijn samen beoordeeld aan de hand van de uitgangspunten voor het planbord uit 91002 en de rapportafspraken uit 91003. De controles gebruiken fictieve boekingen. De genoemde testbestanden staan in tests/release/e2e, tenzij anders aangegeven.
+
+| Onderdeel | Verwacht gedrag en afbakening | Controle |
+| --- | --- | --- |
+| Concept | Een planner met bedrijfsbrede rechten kan Werk en Afdeling leeg laten, opslaan en later aanvullen. Een boeking heeft nog steeds een project en een datum. Voor vrijgave is een afdeling nodig. Een afdelingsplanner blijft aan de eigen afdeling gebonden. | first-assignment-91002, integration/dayplanning-state |
+| Bestandsnaam | De afdrukdatum bepaalt de naam. Een Nederlandse weekafdruk op 14 december heet Weekplanning – 14-12-2026.pdf. Tijdens het afdrukken krijgen rapport, module en hoofdtabblad dezelfde titel. De oorspronkelijke titel komt daarna terug. | day-audit, printing-board-r04, printing-r07 |
+| Week | Afdrukken volgt periode en actieve filters. Alleen Selectie afdrukken beperkt de uitvoer tot gemarkeerde boekingen. Week toont ook vanaf de uurweergave alle dagen van die week. Dag en een eigen datumbereik blijven afzonderlijk te kiezen. De verticale week en het Weekbord tonen standaard maandag tot en met vrijdag. Met Weekend komen zaterdag en zondag erbij. | dayplanning-print, weekboard-order, workflows-r03 |
+| Verplaatsen | Sleep de greep of gebruik de rechtermuisknop. Met Alt + Shift en de pijltjestoetsen verplaats je de gekozen kolom of rij. Bij sorteren blijven uren, koppelingen en boekingsdata intact. Op de tijdlijn kun je groeperingen en rijen ordenen. De tijdas blijft chronologisch. Een boeking naar een andere dag slepen wijzigt wel de datum. | day-audit, dayplanning-drag, weekboard-order, planboard-r02-views |
+| Vrije regel | De knop voegt direct een lege persoonlijke regel toe. Dubbelklik op een cel of gebruik het potlood. Tab gaat verder, Enter bevestigt, Escape annuleert. De regel telt geen uren en staat alleen op de afdruk wanneer de persoonlijke week is aangevinkt. | day-audit, dayplanning |
+| Bedrijfsplanborden | Volgorde, invoegen, verwijderen, bewaren, blokkeren en heropenen in alle 16 sjablonen. De volgorde hoort bij het bedrijfsbord. Bestaande grenzen per blad zijn 5.000 rijen, 256 kolommen en circa 512 kB. Gebruik een vervolgblad voor grotere borden. | template-audit, grid-audit, excel-audit, board-sort-filter-91002 |
+| Overige weergaven | Tijdlijn, verticale week, lijst en kalender delen dezelfde boekingen. Kanban, bezetting, kaart en dubbele tijdlijn hebben eigen sorteeropties. De werkplaatsmonitor blijft alleen-lezen. | day-audit, planboard-r02-views, planboard-views-audit |
+| Bronnen en delen | Controleer mensen, middelen, machines, projecten, rechten, revisies, publiceren, terugzetten en behoud van Gantt-koppelingen. Een persoonlijke vrije regel mag geen projectboeking of gedeelde regel worden. | sources-audit, planboard-share-audit, board-revisions-91002, planboard-publication, dayplanning-state |
+
+De browserproeven controleren de rapportinhoud, PDF-uitvoer en voorgestelde documenttitel. Het eigen venster van Windows of een afzonderlijke printerdriver kan een andere naam voorstellen. Dat venster valt buiten de automatische browsercontrole.

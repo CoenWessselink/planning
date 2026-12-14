@@ -1217,8 +1217,14 @@ test('classic installation week repeats personal headings, free notes and blank 
   await expect(cells.nth(5)).toContainText('Lasbank 1, Hijsklemmen × 4');
   for(const text of ['Pauze <vrij>','']){
     await first.locator('header [data-action="classic-line"]').click();
-    await f.locator('[data-line-column=notes]').fill(text);
-    await f.getByRole('button',{name:'Opslaan',exact:true}).click();
+    await expect(f.locator('.cws-modal')).toHaveCount(0);
+    const line=first.locator('[data-classic-line]').last();
+    await expect(line.locator('.dp-line-value').first()).toBeEmpty();
+    if(text){
+      await line.locator('[data-action="classic-line"]').click();
+      await f.locator('[data-line-column=notes]').fill(text);
+      await f.getByRole('button',{name:'Opslaan',exact:true}).click();
+    }
   }
   await expect(first.locator('[data-classic-line]')).toHaveCount(2);
   await layout.selectOption('calendar');await layout.selectOption('table');await layout.selectOption('board');
@@ -1290,4 +1296,63 @@ test('extended day report renders two weeks on A4, A3 and A2 in both orientation
       }
     }
   }finally{await output.close();}
+});
+
+test('los werkpakket zonder werk of afdeling blijft na herladen leeg en kan later worden aangevuld',async({page,context,request,baseURL})=>{
+  await page.setViewportSize({width:1600,height:1000});
+  const company=await fixture(request,baseURL),frame=await openBoard(page,context,baseURL,company,'nl');
+  await frame.locator('[data-department=""]').first().click();
+  await frame.locator('.dp-toolbar [data-action="add-assignment"]').click();
+  const draft=frame.getByTestId('dp-assignment-dialog');
+  await draft.locator('[name=projectId]').selectOption('P-26041');
+  await expect(draft.locator('[name=title]')).toHaveValue('');
+  await expect(draft.locator('[name=departmentId] option:checked')).toHaveText('Zonder afdeling');
+  await expect(draft.getByTestId('dp-assignment-preview').locator('.dp-error-text:visible')).toHaveCount(0);
+  await saveDialog(draft);
+  const records=async()=>(await serverState(request,baseURL,company)).state.planningAssignments;
+  const rows=await records();
+  expect(rows).toHaveLength(6);
+  const job=rows.find(row=>!row.ganttTaskId);
+  expect(job).toMatchObject({projectId:'P-26041',departmentId:'',title:'',hours:1,releaseStatus:'concept'});
+  await page.reload();
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  await expectTotals(frame,{required:16,unassigned:4});
+  const edit=await editWork(frame,job.id);
+  await expect(edit.locator('[name=title]')).toHaveValue('');
+  await expect(edit.locator('[name=departmentId]')).toHaveValue('');
+  await edit.locator('[name=releaseStatus]').selectOption('released');
+  await edit.getByTestId('dp-save').click();
+  await expect(edit.getByTestId('dp-dialog-errors')).toContainText('Kies voor vrijgave een afdeling.');
+  await edit.locator('[name=releaseStatus]').selectOption('concept');
+  await edit.locator('[name=title]').fill('Aanvullend werk');
+  await edit.locator('[name=departmentId]').selectOption('ENG');
+  await saveDialog(edit);
+  const updated=await records();
+  expect(updated).toHaveLength(6);
+  expect(updated.find(row=>row.id===job.id)).toMatchObject({title:'Aanvullend werk',departmentId:'ENG',hours:1});
+  await frame.locator('[data-department="PR"]').first().click();
+  await expectTotals(frame);
+});
+
+test('een gekoppeld werkpakket houdt een leeggemaakte afdeling ook na herladen leeg',async({page,context,request,baseURL})=>{
+  await page.setViewportSize({width:1600,height:1000});
+  const seed=dayPlanningB0(),source=seed.planningAssignments.find(a=>a.id==='N03');
+  Object.assign(source,{name:source.title,dept:'PR',departmentId:'Productie'});
+  const company=await fixture(request,baseURL,seed),frame=await openBoard(page,context,baseURL,company,'nl');
+  const dialog=await editWork(frame,source.id);
+  await expect(dialog.locator('[name=departmentId]')).toHaveValue('PR');
+  await dialog.locator('[name=departmentId]').selectOption('');
+  await dialog.locator('[name=title]').fill('');
+  await saveDialog(dialog);
+  await page.reload();
+  await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  await frame.locator('[data-department=""]').first().click();
+  await expectTotals(frame);
+  const reopened=await editWork(frame,source.id);
+  await expect(reopened.locator('[name=departmentId]')).toHaveValue('');
+  await expect(reopened.locator('[name=title]')).toHaveValue('');
+  const {state}=await serverState(request,baseURL,company);
+  expect(state.planningAssignments.find(row=>row.id===source.id)).toMatchObject({
+    sourceAssignmentId:source.sourceAssignmentId,sourceDepartmentId:'PR',title:'',departmentId:'',hours:1
+  });
 });

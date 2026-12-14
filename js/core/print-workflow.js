@@ -73,8 +73,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     // Keep the actual output available while the system print window is open.
     frame.contentWindow.addEventListener("afterprint", () => setTimeout(() => frame.remove(), 1000), {once:true});
     setTimeout(() => frame.remove(), 300000);
-    frame.contentWindow.focus();
-    try {frame.contentWindow.print();} catch (error) {frame.remove(); throw error;}
+    try {window.UI?.printFrame ? window.UI.printFrame(frame) : frame.contentWindow.print();} catch (error) {frame.remove(); throw error;}
     return true;
   }
   function open(config) {

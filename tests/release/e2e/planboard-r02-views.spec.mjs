@@ -94,3 +94,101 @@ test('workshop monitor is read-only and refreshes saved progress without overwri
   await printed(f,'Werkplaatsmonitor');await expect(f.locator('[data-r02-kpi=done]')).toHaveText('1');
   expect(writes).toEqual([]);expect((await serverState(request,baseURL,company)).state.planningAssignments).toHaveLength(5);
 });
+
+test('Kanban reorders columns and cards without changing status, including reload and print',async({page,context,request,baseURL})=>{
+  const company=await fixture(request,baseURL),f=await open(page,context,baseURL,company);
+  const old=await serverState(request,baseURL,company);
+  await f.locator('[data-dp=layout]').selectOption('kanban');
+  const stages=f.locator('[data-r02-order=stages]'),cards=f.locator('[data-r02-order=kanbanRows]');
+  await stages.first().locator('[data-r02-move=right]').click();
+  await expect(stages.first()).toHaveAttribute('data-order-id','gepland');
+  await stages.nth(1).dragTo(stages.nth(2));
+  await expect(stages.nth(2)).toHaveAttribute('data-order-id','concept');
+  const ids=await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.orderId));
+  await cards.first().dragTo(cards.nth(1));
+  await expect(cards.first()).toHaveAttribute('data-order-id',ids[1]);
+  await cards.nth(2).press('Alt+Shift+ArrowUp');
+  await expect(cards.nth(1)).toHaveAttribute('data-order-id',ids[2]);
+  const titles=await cards.locator('header strong').allTextContents();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(stages.first()).toHaveAttribute('data-order-id','gepland');
+  await expect(cards.locator('header strong')).toHaveText(titles);
+  await f.locator('[data-print-current]').click();
+  const preview=f.frameLocator('#cwsPrintPreview');
+  await expect(preview.locator('.r02-workcard header strong')).toHaveText(titles);
+  await expect(preview.locator('[data-r02-move]')).toHaveCount(0);
+  await f.getByRole('button',{name:'Annuleren',exact:true}).click();
+  await f.locator('[data-r02-action=reset-order]').click();
+  await expect(stages.first()).toHaveAttribute('data-order-id','concept');
+  await expect(cards.first()).toHaveAttribute('data-order-id',ids[0]);
+  expect((await serverState(request,baseURL,company)).state.planningAssignments).toEqual(old.state.planningAssignments);
+});
+
+test('heatmap moves whole rows and dates with matching loads, map groups and split panes keep their own data',async({page,context,request,baseURL})=>{
+  const data=dayPlanningB0();
+  for(const entry of data.planningAssignments)entry.location=entry.projectId==='P-26041'?'Noord':'Zuid';
+  const company=await fixture(request,baseURL,data),f=await open(page,context,baseURL,company);
+  const old=await serverState(request,baseURL,company),layout=f.locator('[data-dp=layout]');
+  await layout.selectOption('heatmap');
+  await f.locator('button[data-scale=day]').click();
+  const dates=f.locator('[data-r02-order=periods]'),people=f.locator('[data-r02-order=people]');
+  const first=await dates.first().getAttribute('data-order-id');
+  await dates.first().dragTo(dates.nth(1));
+  await expect(dates.nth(1)).toHaveAttribute('data-order-id',first);
+  await people.first().locator('[data-r02-move=down]').click();
+  await expect(people.nth(1)).toHaveAttribute('data-order-id','JAN');
+  const loads=f.locator('.r02-heatmap tbody tr').nth(1).locator('td button');
+  await expect(loads.nth(1)).toHaveAttribute('data-start',first);
+  await expect(loads.nth(1)).toHaveAttribute('data-id','JAN');
+  await expect(f.locator('[data-r02-action=heatmap-open][data-id=JAN][data-start="'+DAYPLANNING_DATE+'"]')).toHaveText('6 / 8');
+  await f.locator('button[data-scale=detail]').click();
+  await layout.selectOption('map');
+  const groups=f.locator('.r02-location-group'),cards=groups.first().locator('.r02-workcard');
+  await groups.first().locator('[data-r02-move=right]').click();
+  await expect(groups.first().locator('h4')).toContainText('Zuid');
+  await cards.first().locator('[data-r02-move=down]').click();
+  await expect(cards.first()).toHaveAttribute('data-assignment-id','Z02');
+  await layout.selectOption('split');
+  const left=f.locator('[data-r02="split.left.lens"]'),right=f.locator('[data-r02="split.right.lens"]');
+  await expect(left).toHaveValue('people');
+  await f.locator('[data-r02-pane=left] [data-r02-move=right]').click();
+  await expect(left).toHaveValue('resources');
+  await expect(right).toHaveValue('people');
+  await layout.selectOption('monitor');
+  await expect(f.locator('[data-r02-move]')).toHaveCount(0);
+  expect((await serverState(request,baseURL,company)).state.planningAssignments).toEqual(old.state.planningAssignments);
+});
+
+test('both timelines retain their own row order through drag, keyboard, swapping panes and reload',async({page,context,request,baseURL})=>{
+  const company=await fixture(request,baseURL),f=await open(page,context,baseURL,company);
+  const old=await serverState(request,baseURL,company);
+  await f.locator('[data-dp=layout]').selectOption('split');
+  await f.locator('[data-r02="split.right.lens"]').selectOption('people');
+  const left=f.locator('[data-r02-pane=left] [data-row-drag]'),right=f.locator('[data-r02-pane=right] [data-row-drag]');
+  const ids=await left.evaluateAll(rows=>rows.map(r=>r.dataset.rowDrag));
+  await left.first().dragTo(left.nth(1));
+  await expect(left.first()).toHaveAttribute('data-row-drag',ids[1]);
+  await expect(right.first()).toHaveAttribute('data-row-drag',ids[0]);
+  await right.nth(2).press('Alt+ArrowUp');
+  await expect(right.nth(1)).toHaveAttribute('data-row-drag',ids[2]);
+  await f.locator('[data-r02-pane=right] [data-r02-move=left]').click();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(right.first()).toHaveAttribute('data-row-drag',ids[1]);
+  await expect(left.first()).toHaveAttribute('data-row-drag',ids[0]);
+  await expect(left.nth(1)).toHaveAttribute('data-row-drag',ids[2]);
+  expect((await serverState(request,baseURL,company)).state.planningAssignments).toEqual(old.state.planningAssignments);
+});
+
+test('smaller desktop screens can scroll the view above the permanent resource lists',async({page,context,request,baseURL})=>{
+  const company=await fixture(request,baseURL),f=await open(page,context,baseURL,company);
+  await page.setViewportSize({width:1176,height:825});
+  for(const key of ['kanban','heatmap','map','split']){
+    await f.locator('[data-dp=layout]').selectOption(key);
+    const panel=f.locator('[data-r02-view="'+key+'"]');
+    const box=await panel.boundingBox();
+    await page.mouse.move(box.x+10,box.y+10);
+    await page.mouse.wheel(0,600);
+    await expect.poll(()=>panel.evaluate(node=>node.scrollHeight<=node.clientHeight||node.scrollTop>0)).toBe(true);
+    await expect(f.locator('.dp-lists-slot')).toBeInViewport();
+  }
+});

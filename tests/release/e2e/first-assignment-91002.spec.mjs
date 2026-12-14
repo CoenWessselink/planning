@@ -111,6 +111,7 @@ test('planners can schedule but cannot manage departments or add employees', asy
   const f=page.frameLocator('#appFrame');
   await f.locator('[data-action=add-assignment]:visible').first().click();
   const draft=f.getByTestId('dp-assignment-dialog');
-  await expect(draft).toContainText('Ask your administrator to set up a department.');
+  await expect(draft.locator('[name=departmentId] option:checked')).toHaveText('No department');
+  await expect(draft).not.toContainText('Ask your administrator to set up a department.');
   await expect(draft.locator('[data-setup-departments],[data-add-employee]')).toHaveCount(0);
 });

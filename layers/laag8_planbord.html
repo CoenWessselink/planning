@@ -4,17 +4,27 @@
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2"/><link rel="stylesheet" href="../css/r02.css?v=20261203-language-complete2">
 <link rel="stylesheet" href="../css/complete-prompt-v190.css">
-<link rel="stylesheet" href="../css/dayplanning.css?v=20261213-planbord-fix1">
+<link rel="stylesheet" href="../css/dayplanning.css?v=20261214-planbord-r1">
 <link rel="stylesheet" href="../css/dayplanning-dialogs.css">
 <link rel="stylesheet" href="../css/activity-details-r02.css">
 <link rel="stylesheet" href="../css/workflows-r02.css?v=20261203-language-complete2">
 <script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
-<link rel="stylesheet" href="../css/planboard-grid.css"><script defer src="../js/core/free-board-print.js?v=20261213-planbord-fix1"></script>
+<link rel="stylesheet" href="../css/planboard-grid.css?v=20261214-planbord-r1"><script defer src="../js/core/free-board-print.js?v=20261214-planbord-r1"></script>
 <script defer src="../js/core/planboard-publication.js?v=20261213-planbord-fix1"></script>
 <script defer src="../js/core/planboard-fields.js?v=20261213-upgrade-r02"></script>
 <script defer src="../js/core/planboard-excel.js?v=20261213-planbord-fix1"></script>
 <script defer src="../js/core/planboard-sharing.js?v=20261213-planbord-fix1"></script>
-<script defer src="../js/core/planboard-grid.js?v=20261213-planbord-fix1"></script>
+<script defer src="../js/core/planboard-grid.js?v=20261214-planbord-r1"></script>
+<style>
+  #weekWrap .days,#weekWrap .pb-gridrow{grid-template-columns:repeat(var(--week-days,5),minmax(0,1fr))}
+  #weekWrap .pb-timeline{min-width:calc(var(--week-days,5) * 152px)}
+  #weekWrap [data-weekend]{background:#edf1f5}
+  [data-pb-order]{cursor:grab}
+  [data-pb-order]:focus-visible,.pb-order-target{outline:2px solid #176be8;outline-offset:-2px}
+  [data-pb-order] [contenteditable=true]{cursor:text}
+  .pb-dayhead[data-pb-order]::before,.pb-order-grip{content:"⠿";font-size:15px;color:#52677d;margin-right:6px;user-select:none;cursor:grab}
+  .res-row[data-pb-order]:hover .avatar{background:#176be8;color:white}
+</style>
 </head>
 <body style="background:transparent" class="r02-workflow">
 <div class="panel">
@@ -33,6 +43,7 @@
       <button class="btn" id="addColBtn" style="display:none;" data-cws-i18n-node="{&quot;0&quot;:&quot;+ Kolom&quot;}">+ Kolom</button>
     </div>
     <div class="panel-tools">
+      <button class="btn" id="printWeekBoard" data-cws-i18n-node="{&quot;0&quot;:&quot;Afdrukken&quot;}">Afdrukken</button>
       <button class="btn" id="undoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Undo&quot;}">Undo</button>
       <button class="btn" id="redoBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Redo&quot;}">Redo</button>
     </div>
@@ -47,6 +58,7 @@
 
       <option value="Gereed" data-cws-i18n-node="{&quot;0&quot;:&quot;Gereed&quot;}">Gereed</option>
     </select>
+    <label id="weekendSwitch"><input type="checkbox" id="weekend"> <span data-cws-i18n-node="{&quot;0&quot;:&quot;Weekend&quot;}">Weekend</span></label>
     <input class="input" id="search" placeholder="Zoeken (resource, project)…" style="min-width:260px;" aria-label="Planbord doorzoeken" data-cws-i18n-placeholder="Zoeken (resource, project)…" data-cws-i18n-aria-label="Planbord doorzoeken">
     <span class="smallmuted" data-cws-i18n-node="{&quot;0&quot;:&quot;Tip: dubbelklik op een cel om een blok toe te voegen.&quot;}">Tip: dubbelklik op een cel om een blok toe te voegen.</span>
   </div>
@@ -120,15 +132,15 @@ var CWS = window.CWS;</script>
 })();
 </script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
-<script src="../js/core/ui.js?v=20261204-employees-logo"></script>
+<script src="../js/core/ui.js?v=20261214-planbord-r1"></script>
 <script src="../js/core/interactive_planning.js?v=20261205-werkvoorraad"></script>
-<script src="../js/core/dayplanning_locale.js"></script>
+<script src="../js/core/dayplanning_locale.js?v=20261214-planbord-r1"></script>
 <script src="../js/core/activity-details-model.js"></script>
 <script src="../js/core/capacity-r02-model.js"></script>
-<script src="../js/core/dayplanning_model.js"></script>
+<script src="../js/core/dayplanning_model.js?v=20261214-planbord-r1"></script>
 <script src="../js/core/planning-settings-dialog.js"></script>
 <script src="../js/core/activity-details-r02.js"></script>
-<script src="../js/core/dayplanning_dialogs.js"></script>
+<script src="../js/core/dayplanning_dialogs.js?v=20261214-planbord-r1"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
   const CP=CWS_InteractivePlanning, DM=window.CWS_DayPlanningModel;
@@ -141,6 +153,8 @@ var CWS = window.CWS;</script>
     'Dit middel is al ingepland op deze taak.':{en:'This resource is already booked for this task.',de:'Dieses Arbeitsmittel ist der Aufgabe bereits zugeordnet.'},
     'Kies een medewerker of afdeling.':{en:'Choose an employee or department.',de:'Mitarbeiter oder Abteilung auswählen.'},
     'Geen cel geselecteerd.':{en:'Select a cell first.',de:'Zuerst eine Zelle auswählen.'},
+    'Versleep de kolom of gebruik Alt+Shift+←/→':{en:'Drag the column or use Alt+Shift+←/→',de:'Spalte ziehen oder Alt+Shift+←/→ verwenden'},
+    'Versleep de rij of gebruik Alt+Shift+↑/↓':{en:'Drag the row or use Alt+Shift+↑/↓',de:'Zeile ziehen oder Alt+Shift+↑/↓ verwenden'},
     'Kopiëren is niet gelukt.':{en:'Copy failed.',de:'Kopieren fehlgeschlagen.'}
   });
   let __scrollBoundPB = false;
@@ -159,23 +173,40 @@ var CWS = window.CWS;</script>
     return (a+b).toUpperCase();
   }
 
-  function buildHeader(){
+  // Reorder references, never the dates, note keys or assignments themselves.
+  function calendarDays(includeWeekend=document.getElementById('weekend').checked){
+    const days=CP.weekDays(CWS.getState());
+    if(includeWeekend)for(const label of ['Za','Zo']){
+      days.push({date:DM.addDays(days[0].date,days.length),index:days.length,label:CWSL.t(label)});
+    }
+    return days;
+  }
+
+  function weekColumns(model,includeWeekend){
+    const order=new Map((Array.isArray(model.meta?.dayOrder)?model.meta.dayOrder:[]).map((id,i)=>[id,i]));
+    return calendarDays(includeWeekend).map(day=>({...day,id:'d'+(day.index+1)}))
+      .sort((a,b)=>(order.get(a.id)??99)-(order.get(b.id)??99));
+  }
+
+  function buildHeader(model){
     const st = CWS.getState();
     const wk = st.ui.week;
     document.getElementById("wkPill").textContent = CWSL.text`Week ${wk.week} - ${wk.year}`;
     const start = isoWeekStart(wk.year, wk.week);
-    const days = [0,1,2,3,4].map(i=> new Date(start.getTime()+i*86400000));
-    document.getElementById("rangePill").textContent = fmtRange(days[0], days[4]);
-
-    const names = ["Ma","Di","Wo","Do","Vr"].map(name=>CWSL.t(name));
-    const daysEl = document.getElementById("days");
-    daysEl.innerHTML="";
-    days.forEach((d,i)=>{
+    const daysEl=document.getElementById("days"), columns=weekColumns(model);
+    document.getElementById("weekWrap").style.setProperty('--week-days',columns.length);
+    document.getElementById("rangePill").textContent=fmtRange(start,new Date(start.getTime()+(columns.length-1)*86400000));
+    daysEl.replaceChildren();
+    const order=boardOrder('day',columns);
+    for(const col of columns){
       const el=document.createElement("div");
       el.className="pb-dayhead";
-      el.textContent = `${names[i]} ${d.getUTCDate()}`;
+      el.dataset.colId=col.id;
+      el.toggleAttribute('data-weekend',col.index>=5);
+      el.textContent=col.label+' '+Number(col.date.slice(-2));
+      order(el,col.id);
       daysEl.appendChild(el);
-    });
+    }
   }
 
   function populateFilters(){
@@ -197,8 +228,12 @@ var CWS = window.CWS;</script>
 
   // The free overview may have fewer or reordered columns. Week dates stay fixed.
   function weekItems(){
-    const st=CWS.getState(), days=new Set(CP.weekDays(st).map(d=>d.date));
-    return DM.list(st).filter(a=>days.has(a.date));
+    const st=CWS.getState(), days=new Set(calendarDays().map(d=>d.date));
+    // Same visibility rule as dayplanning_board.matches. A cleared Gantt
+    // allocation is a zero override, not a second booking for this day.
+    return DM.list(st).filter(a=>days.has(a.date) && !(a.source==='gantt' &&
+      a.hoursSource==='task-day-override' && a.hours===0 && !a.startTime &&
+      !a.endTime && !a.employeeIds.length && !a.resourceBookings.length));
   }
 
   function statusMatches(assignment){
@@ -216,7 +251,7 @@ var CWS = window.CWS;</script>
       : (a.employeeIds || []).map(String).includes(resourceId) ||
         (a.resourceBookings || []).some(booking=>String(booking.resourceId)===resourceId));
   }
-  function filteredPlanRows(model,assignments=weekItems()){
+  function filteredPlanRows(model,assignments=weekItems(),all=false){
     const q=norm(document.getElementById("search").value), dept=document.getElementById("deptFilter").value;
     const seen=new Set();
     let rows=(model.rows||[]).map(r=>{
@@ -227,20 +262,35 @@ var CWS = window.CWS;</script>
     const existing=new Set(rows.map(r=>String(r.resId || r.id)));
     CP.resources(CWS.getState()).filter(r=>!existing.has(String(r.id))).forEach(r=>rows.push({...r,virtual:true}));
     const unassignedDepts=new Set(assignments.filter(a=>!(a.employeeIds||[]).length).map(a=>CWS.departments?.displayId?.(a.departmentId,CWS.getState())||''));
-    unassignedDepts.forEach(dept=>rows.unshift({id:`dept:${dept}`,name:dept ? `Afdeling ${CP.departmentLabel(dept)}` : "Zonder afdeling",dept,isDept:true,virtual:true}));
+    unassignedDepts.forEach(dept=>rows.unshift({id:`dept:${dept}`,name:dept ? CWSL.t('Afdeling')+' '+CP.departmentLabel(dept) : CWSL.t('Zonder afdeling'),dept,isDept:true,virtual:true}));
     if(dept && dept!=="Alle afdelingen")rows=rows.filter(r=>norm(CWS.departments?.label?.(r.dept,CWS.getState())||r.dept)===norm(CWS.departments?.label?.(dept,CWS.getState())||dept));
+    // A department with unassigned work and a newly added resource have no
+    // stored row. Only remember their positions, never create dummy bookings.
+    if(Array.isArray(model.meta?.virtualRows)){
+      const virtual=new Map(rows.filter(r=>r.virtual).map(r=>[r.id,r]));
+      const placed=model.meta.virtualRows.filter(entry=>virtual.has(entry?.id));
+      const ids=new Set(placed.map(entry=>entry.id));
+      rows=rows.filter(r=>!ids.has(r.id));
+      for(const {id,index} of placed){
+        if(!virtual.has(id))continue;
+        rows.splice(Math.max(0,index),0,virtual.get(id));
+        virtual.delete(id);
+      }
+    }
+    if(all)return rows;
     if(document.getElementById("statusFilter").value!=="Alle")rows=rows.filter(r=>assignedForRow(r,assignments).some(statusMatches) || (r.projectId && statusMatches(r)) || (r.status && statusMatches(r)));
     if(q)rows=rows.filter(r=>norm([r.name,CWS.departments?.label?.(r.dept,CWS.getState()),...Object.values(r.cells || {}),...assignedForRow(r,assignments).map(a=>`${CP.projectName(a.projectId)} ${CWS.getState().projects.byId[a.projectId]?.nr || ''} ${a.title}`)].join(' | ')).includes(q));
     return rows;
   }
 
   function renderResources(rows){
-    const root = document.getElementById("resources");
+    const root = document.getElementById("resources"),order=boardOrder("resource",rows);
     root.innerHTML="";
     rows.forEach(r=>{
       const row=document.createElement("div");
       row.className="res-row";
       row.dataset.rowId = r.id;
+      order(row,r.id);
 
       const av=document.createElement("div");
       av.className="avatar";
@@ -294,10 +344,13 @@ var CWS = window.CWS;</script>
   function moveBoardAssignment(id,from,row,date){
     const st=CWS.getState(),source=weekItems().find(item=>item.id===id);
     if(!source || source.locked || !CP.canEditDepartment(source.departmentId) || !CP.canEditDepartment(row.dept))return;
-    const departmentId=CWS.departments.resolve(row.dept,st);
     const target=row.isDept?'':String(row.resId||row.id);
+    // A horizontal move on the same person/machine keeps an optional
+    // department blank, even when the resource has its own department.
+    const sameResource=target&&from===target;
+    const departmentId=sameResource?source.departmentId:CWS.departments.resolve(row.dept,st)||'';
     const catalog=DM.resources(st), destination=catalog.find(r=>r.id===target&&r.active);
-    if(!departmentId || row.notesOnly || (target&&!destination))return UI.toast(CWSL.t('Kies een medewerker of afdeling.'));
+    if((!departmentId && (!row.isDept&&!sameResource || source.releaseStatus==='released')) || row.notesOnly || (target&&!destination))return UI.toast(CWSL.t('Kies een medewerker of afdeling.'));
     if(CP.isNonWorkingDate(st,date))return UI.toast(CWSL.t('Deze datum is niet planbaar volgens de bedrijfskalender.'));
     // A card can occur on several rows. Replace just the dragged occurrence.
     if(from===target && source.date===date && source.departmentId===departmentId)return;
@@ -332,15 +385,16 @@ var CWS = window.CWS;</script>
     render();
   }
   function renderGrid(rows,assignments){
-    const {key,model}=ensurePlanModel(), grid=document.getElementById('grid'), dcols=['d1','d2','d3','d4','d5'].map(id=>({id}));
-    const editable=CP.canEdit(),notesEditable=CP.canEditGeneral(),dates=CP.weekDays(CWS.getState());
+    const {key,model}=ensurePlanModel(), grid=document.getElementById('grid'), dcols=weekColumns(model);
+    const editable=CP.canEdit(),notesEditable=CP.canEditGeneral();
     grid.innerHTML='';
     rows.forEach(r=>{
       const row=document.createElement('div');row.className='pb-gridrow';row.dataset.rowId=r.id;
       const work=assignedForRow(r,assignments).filter(statusMatches);
-      dcols.forEach((c,di)=>{
+      dcols.forEach(c=>{
         const cell=document.createElement('div');cell.className='pb-cell';cell.dataset.rowId=r.id;cell.dataset.colId=c.id;
-        const date=dates[di].date;
+        cell.toggleAttribute('data-weekend',c.index>=5);
+        const date=c.date;
         const note=document.createElement('div');note.className='pb-note';note.textContent=(model.rows.find(x=>x.id===r.id)?.cells || {})[c.id] || '';note.contentEditable=notesEditable&&!r.virtual?'true':'false';note.setAttribute('aria-label',CWSL.text`Weeknotitie ${r.name} ${date}`);
         note.addEventListener('focus',()=>{__pbLastCell={key,rowId:r.id,colId:c.id};});
         note.addEventListener('blur',()=>{if(!notesEditable||r.virtual)return;const value=note.textContent;if(value===String(ensurePlanModel().model.rows.find(x=>x.id===r.id)?.cells?.[c.id]||''))return;writeBoard(s=>{const rr=s.planbord.byDeptWeek[key].rows.find(x=>x.id===r.id);if(rr){rr.cells ||= {};rr.cells[c.id]=value;}return s;});});
@@ -349,7 +403,8 @@ var CWS = window.CWS;</script>
         cell.appendChild(note);
         work.filter(a=>a.date===date).forEach(a=>{
           const block=document.createElement('button');block.type='button';block.className='btn pb-assignment';block.dataset.assignmentId=a.id;block.style.cssText='display:block;width:100%;margin:4px 0;text-align:left;white-space:normal;background:#e8f0fa;border-color:#acc5e4';block.style.setProperty('--task-color',CWS.departments?.color?.(a.departmentId,CWS.getState())||'#176be8');
-          block.textContent=CWSL.text`${a.title} · ${a.hours || 0}u · ${CP.projectName(a.projectId)}`;block.draggable=!a.locked && CP.canEditDepartment(a.departmentId);
+          const title=a.title||CWSL.t('Los werkpakket');
+          block.textContent=CWSL.text`${title} · ${a.hours || 0}u · ${CP.projectName(a.projectId)}`;block.draggable=!a.locked && CP.canEditDepartment(a.departmentId);
           block.addEventListener('dragstart',e=>{
             if(!block.draggable){e.preventDefault();return;}
             e.stopPropagation();
@@ -364,7 +419,7 @@ var CWS = window.CWS;</script>
           ];
           block.onclick=e=>{
             e.stopPropagation();
-            CP.openModal(CWSL.t('Taakdetail'),CWSL.html`<p><strong>${CP.esc(a.title)}</strong></p><p>${CP.esc(CP.projectName(a.projectId))} · ${CP.esc(date)} · ${CP.esc(a.hours || 0)} uur</p><p>${CP.esc(a.startTime || CWSL.t('Tijd te bepalen'))} ${CP.esc(a.endTime || '')}</p><p>${CP.esc(a.notes || '')}</p>`,[
+            CP.openModal(CWSL.t('Taakdetail'),CWSL.html`<p><strong>${CP.esc(title)}</strong></p><p>${CP.esc(CP.projectName(a.projectId))} · ${CP.esc(date)} · ${CP.esc(a.hours || 0)} uur</p><p>${CP.esc(a.startTime || CWSL.t('Tijd te bepalen'))} ${CP.esc(a.endTime || '')}</p><p>${CP.esc(a.notes || '')}</p>`,[
               {label:CWSL.t('Sluiten')},...actions.map(item=>({label:item.label,onClick:({close})=>{close();item.action();}}))
             ]);
           };
@@ -476,6 +531,101 @@ var CWS = window.CWS;</script>
     }finally{editingOverview=false;}
   }
 
+  // Hidden rows keep their original slots. Always read the current row on
+  // drop so an edit just committed by blur travels with that row.
+  function boardOrder(kind,visible){
+    if(!CP.canEditGeneral())return ()=>{};
+    const key=ensurePlanModel().key, ids=visible.map(item=>item.id);
+    const isColumn=kind==='column'||kind==='day';
+    const labels=isColumn?['Kolom naar links','Kolom naar rechts']:['Rij omhoog','Rij omlaag'];
+    const arrows=isColumn?['ArrowLeft','ArrowRight']:['ArrowUp','ArrowDown'];
+    const mime='text/cws-week-'+kind;
+    function move(id,to){
+      if(!CP.canEditGeneral())return;
+      const from=ids.indexOf(id);
+      if(from<0||to<0||to>=ids.length||from===to)return;
+      if(document.activeElement?.isContentEditable)document.activeElement.blur();
+      const current=ensurePlanModel();
+      if(current.key!==key)return;
+      const order=ids.slice();
+      order.splice(to,0,order.splice(from,1)[0]);
+      const byId=new Map(order.map((item,i)=>[ids[i],item]));
+      function arrange(items){
+        const lookup=new Map(items.map(item=>[item.id,item]));
+        if(ids.some(id=>!lookup.has(id)))return items;
+        return items.map(item=>lookup.get(byId.get(item.id))||item);
+      }
+      const full=kind==='resource'?arrange(filteredPlanRows(current.model,weekItems(),true)):null;
+      writeBoard(draft=>{
+        const board=draft.planbord.byDeptWeek[key];
+        if(kind==='column')board.cols=arrange(board.cols);
+        if(kind==='row')board.rows=arrange(board.rows);
+        if(kind==='day')board.meta={...board.meta,dayOrder:arrange(weekColumns(board,true)).map(day=>day.id)};
+        if(kind==='resource'){
+          const real=full.filter(r=>!r.virtual);
+          const slots=full.flatMap((r,index)=>r.virtual?[{id:r.id,index}]:[]);
+          const stored=new Map(board.rows.map(r=>[r.id,r]));
+          const active=new Set(real.map(r=>r.id));
+          let i=0;
+          board.rows=board.rows.map(r=>active.has(r.id)?stored.get(real[i++].id):r);
+          board.meta={...board.meta,virtualRows:slots};
+        }
+        return draft;
+      });
+      render();
+      const moved=[...document.querySelectorAll('[data-pb-order="'+kind+'"]')]
+        .find(node=>(node.dataset.colId||node.dataset.rowId)===id);
+      moved?.focus({preventScroll:true});
+      moved?.scrollIntoView({block:'nearest',inline:'nearest'});
+      UI.toast(CWSL.t(isColumn?'Kolom verplaatst':'Rij verplaatst'));
+    }
+    return (node,id)=>{
+      node.dataset.pbOrder=kind;
+      node.tabIndex=0;
+      node.draggable=true;
+      node.setAttribute('aria-keyshortcuts',arrows.map(key=>'Alt+Shift+'+key).join(' '));
+      node.title=CWSL.t(isColumn?'Versleep de kolom of gebruik Alt+Shift+←/→':'Versleep de rij of gebruik Alt+Shift+↑/↓');
+      const index=ids.indexOf(id);
+      const menu=e=>{
+        if(!CP.canEditGeneral())return;
+        CP.showContextMenu(e,labels.map((label,i)=>{
+          const to=index+(i?1:-1);
+          return {label:CWSL.t(label),disabled:to<0||to>=ids.length,action:()=>node.isConnected&&move(id,to)};
+        }));
+        const popup=document.querySelector('.cws-context-menu[role=menu]');
+        popup?.querySelector('button:enabled')?.focus({preventScroll:true});
+        popup?.addEventListener('keydown',event=>{
+          if(event.key==='Escape'){popup.remove();node.focus({preventScroll:true});}
+        });
+      };
+      node.addEventListener('contextmenu',menu);
+      node.addEventListener('click',e=>{
+        if(kind==='day'||e.target.closest('.avatar,.pb-order-grip'))menu(e);
+      });
+      node.addEventListener('keydown',e=>{
+        if(e.altKey&&e.shiftKey&&arrows.includes(e.key)){
+          e.preventDefault();e.stopPropagation();move(id,index+(e.key===arrows[0]?-1:1));
+        }else if(e.key==='Enter'&&e.target===node)menu(e);
+      });
+      node.addEventListener('dragstart',e=>{
+        if(!CP.canEditGeneral())return e.preventDefault();
+        e.dataTransfer.setData(mime,id);
+        e.dataTransfer.effectAllowed='move';
+      });
+      node.addEventListener('dragover',e=>{
+        if(!e.dataTransfer.types.includes(mime))return;
+        e.preventDefault();e.dataTransfer.dropEffect='move';
+        node.classList.add('pb-order-target');
+      });
+      node.addEventListener('dragleave',()=>node.classList.remove('pb-order-target'));
+      node.addEventListener('drop',e=>{
+        node.classList.remove('pb-order-target');
+        if(!e.dataTransfer.types.includes(mime))return;
+        e.preventDefault();move(e.dataTransfer.getData(mime),index);
+      });
+    };
+  }
+
   let __pbLastCell = null; // {key,rowId,colId}
 
   function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
@@ -506,67 +656,30 @@ var CWS = window.CWS;</script>
 
     // HEAD
     head.innerHTML = '';
-    model.cols.forEach((c, idx)=>{
+    const orderColumns=boardOrder('column',model.cols.filter(c=>!c.fixed));
+    model.cols.forEach(c=>{
       const th = document.createElement('th');
-      th.draggable = !c.fixed;
       th.dataset.colId = c.id;
       th.style.minWidth = (c.w||160) + 'px';
       th.innerHTML = c.fixed
         ? CWSL.html`<span class="smallmuted" style="display:inline-block; width:100%; text-align:center;">⋯</span>`
         : CWSL.html`<div style="display:flex; align-items:center; gap:8px;">
-             <span contenteditable="true" data-colname="${CP.esc(c.id)}" style="outline:none; flex:1;">${CP.esc(c.name)}</span>
+             ${CP.canEditGeneral()?'<span class="pb-order-grip" aria-hidden="true">⠿</span>':''}<span contenteditable="true" data-colname="${CP.esc(c.id)}" style="outline:none; flex:1;">${CP.esc(c.name)}</span>
              <button class="btn" data-col-del="${CP.esc(c.id)}" title="Kolom verwijderen" style="padding:2px 6px;">✕</button>
            </div>`;
-      th.addEventListener('dragstart', (e)=>{ if(c.fixed) return; e.dataTransfer.setData('text/cws-column', String(idx)); });
-      th.addEventListener('dragover', (e)=> e.preventDefault());
-      th.addEventListener('drop', (e)=>{
-        e.preventDefault();
-        if(c.fixed || !e.dataTransfer.types.includes('text/cws-column'))return;
-        const from = Number(e.dataTransfer.getData('text/cws-column'));
-        if(!model.cols[from]||model.cols[from].fixed)return;
-        const to = idx;
-        if(Number.isNaN(from) || from===to) return;
-        writeBoard(s=>{
-          const m = s.planbord.byDeptWeek[key];
-          const col = m.cols.splice(from,1)[0];
-          m.cols.splice(to,0,col);
-          return s;
-        });
-        UI.toast(CWSL.t('Kolom verplaatst'));
-        renderOverview();
-      });
+      if(!c.fixed)orderColumns(th,c.id);
       head.appendChild(th);
     });
 
     // BODY
     body.innerHTML = '';
     const visibleIds=new Set(filteredPlanRows(model).map(r=>r.id));
-    model.rows.forEach((r, rIdx)=>{
-      if(!visibleIds.has(r.id))return;
+    const visible=model.rows.filter(r=>visibleIds.has(r.id));
+    const orderRows=boardOrder('row',visible);
+    visible.forEach(r=>{
       const tr = document.createElement('tr');
-      tr.draggable = true;
       tr.dataset.rowId = r.id;
-      tr.addEventListener('dragstart',(e)=>{
-        e.dataTransfer.setData('text/rowFrom', String(rIdx));
-        e.dataTransfer.effectAllowed='move';
-      });
-      tr.addEventListener('dragover',(e)=> e.preventDefault());
-      tr.addEventListener('drop',(e)=>{
-        e.preventDefault();
-        if(!e.dataTransfer.types.includes('text/rowfrom'))return;
-        const from = Number(e.dataTransfer.getData('text/rowFrom'));
-        if(!model.rows[from])return;
-        const to = rIdx;
-        if(Number.isNaN(from) || from===to) return;
-        writeBoard(s=>{
-          const m=s.planbord.byDeptWeek[key];
-          const rr=m.rows.splice(from,1)[0];
-          m.rows.splice(to,0,rr);
-          return s;
-        });
-        UI.toast(CWSL.t('Rij verplaatst'));
-        renderOverview();
-      });
+      orderRows(tr,r.id);
 
       model.cols.forEach(c=>{
         const td = document.createElement('td');
@@ -579,7 +692,7 @@ var CWS = window.CWS;</script>
           td.contentEditable = 'false';
           td.style.whiteSpace='nowrap';
           td.innerHTML = CWSL.html`
-            <button class="btn" data-act="copy" title="Kopieer cel (📋)" style="padding:2px 6px;">📋</button>
+            ${CP.canEditGeneral()?'<span class="pb-order-grip" aria-hidden="true">⠿</span>':''}<button class="btn" data-act="copy" title="Kopieer cel (📋)" style="padding:2px 6px;">📋</button>
             <button class="btn" data-act="dup" title="Dupliceer rij (⧉)" style="padding:2px 6px;">⧉</button>
             <button class="btn" data-act="del" title="Verwijder rij (🗑)" style="padding:2px 6px;">🗑</button>
           `;
@@ -646,6 +759,7 @@ var CWS = window.CWS;</script>
       el.addEventListener('blur', ()=>{
         const id = el.getAttribute('data-colname');
         const name = (el.textContent||'').trim() || 'Kolom';
+        if(!CP.canEditGeneral()||name===ensurePlanModel().model.cols.find(c=>c.id===id)?.name)return;
         writeBoard(s=>{ const m=s.planbord.byDeptWeek[key]; const cc=m.cols.find(x=>x.id===id); if(cc) cc.name=name; return s; });
         autoSizeColumns(document.getElementById('ovTable'), model);
       });
@@ -707,15 +821,48 @@ var CWS = window.CWS;</script>
     renderOverview();
   }
 
+  function printWeekBoard(){
+    if(!Permissions.can(null,'print_export'))return;
+    const {model}=ensurePlanModel(),overview=document.getElementById('viewSel').value==='overview';
+    const assignments=weekItems(),visible=filteredPlanRows(model,assignments);
+    const days=weekColumns(model);
+    const dateFormat=new Intl.DateTimeFormat(CWSL.locale(),{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
+    const columns=overview?model.cols.filter(c=>!c.fixed).map(c=>({key:c.id,label:c.name})):
+      [{key:'res',label:CWSL.t('Resource')},...days.map(day=>({key:day.id,label:day.label+' '+dateFormat.format(new Date(day.date+'T00:00:00Z'))}))];
+    const rows=visible.filter(r=>!overview||!r.virtual).map(r=>{
+      const values={...r.cells};
+      if(!overview){
+        values.res=r.name;
+        const work=assignedForRow(r,assignments).filter(statusMatches);
+        for(const day of days){
+          const tasks=work.filter(a=>a.date===day.date).map(a=>[
+            a.title||CWSL.t('Los werkpakket'),CP.projectName(a.projectId),
+            [a.startTime,a.endTime].filter(Boolean).join('–'),(a.hours||0)+CWSL.t('u')
+          ].filter(Boolean).join(' · '));
+          values[day.id]=[values[day.id],...tasks].filter(Boolean).join('\n');
+        }
+      }
+      return {id:r.id,departmentId:r.dept,values};
+    });
+    return UI.printTable({
+      key:overview?'planbord-overzicht':'planbord-week',title:CWSL.t(overview?'Planbord overzicht':'Weekplanning'),
+      subtitle:['wkPill','rangePill'].map(id=>document.getElementById(id).textContent).join(' · '),
+      columns,rows,summary:selected=>CWSL.t('Rijen')+' · '+selected.length,
+      extraCss:'table{table-layout:fixed}td{white-space:pre-wrap}'
+    });
+  }
+
   function render(){
     if(refreshFrame){cancelAnimationFrame(refreshFrame);refreshFrame=0;}
     const view = document.getElementById('viewSel')?.value || (CWS.getState().ui.planView||'week');
     // persist view in SSOT
     if(CWS.getState().ui.planView!==view)CWS.setUi(ui=>{ui.planView=view;});
-    buildHeader();
     populateFilters();
-
+    const {model}=ensurePlanModel();
     const isOverview = view === 'overview';
+    document.getElementById('weekendSwitch').hidden=isOverview;
+    document.getElementById('weekend').checked=!isOverview&&!!CWS.getState().ui.planWeekWeekend;
+    buildHeader(model);
     document.getElementById('overviewWrap').style.display = isOverview ? '' : 'none';
     document.getElementById('weekWrap').style.display = isOverview ? 'none' : '';
     document.getElementById('weekFilters').style.display = '';
@@ -727,7 +874,6 @@ var CWS = window.CWS;</script>
       return;
     }
 
-    const { model } = ensurePlanModel();
     const assignments=weekItems(),rows=filteredPlanRows(model,assignments);
     renderResources(rows);
     renderGrid(rows,assignments);
@@ -735,6 +881,12 @@ var CWS = window.CWS;</script>
     if(!__scrollBoundPB){ bindScrollSync(); __scrollBoundPB=true; }
   }
 
+  document.getElementById('printWeekBoard').hidden=!Permissions.can(null,'print_export');
+  document.getElementById('printWeekBoard').addEventListener('click',printWeekBoard);
+  document.getElementById('weekend').addEventListener('change',e=>{
+    CWS.setUi(ui=>{ui.planWeekWeekend=e.target.checked;});
+    render();
+  });
   document.getElementById("deptFilter").addEventListener("change", render);
   document.getElementById("statusFilter").addEventListener("change", render);
   document.getElementById("search").addEventListener("input", render);

@@ -23,6 +23,14 @@
     "Keuzelijst":{"en":"Dropdown list","de":"Auswahlliste"},
     "Eén keuze per regel":{"en":"One option per line","de":"Eine Option je Zeile"},
     "Rij verbergen":{"en":"Hide row","de":"Zeile ausblenden"},
+    'Rij omhoog':{en:'Move row up',de:'Zeile nach oben'},
+    'Rij omlaag':{en:'Move row down',de:'Zeile nach unten'},
+    'Kolom naar links':{en:'Move column left',de:'Spalte nach links'},
+    'Kolom naar rechts':{en:'Move column right',de:'Spalte nach rechts'},
+    'Rij erboven invoegen':{en:'Insert row above',de:'Zeile darüber einfügen'},
+    'Rij eronder invoegen':{en:'Insert row below',de:'Zeile darunter einfügen'},
+    'Kolom links invoegen':{en:'Insert column left',de:'Spalte links einfügen'},
+    'Kolom rechts invoegen':{en:'Insert column right',de:'Spalte rechts einfügen'},
     "Alle rijen tonen":{"en":"Show all rows","de":"Alle Zeilen anzeigen"},
     "Groeperen op deze kolom":{"en":"Group by this column","de":"Nach dieser Spalte gruppieren"},
     "Groepering wissen":{"en":"Clear grouping","de":"Gruppierung aufheben"},
@@ -505,7 +513,16 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     let activeEditor=null;
     const editTarget='td[data-r],th[data-row],th[data-col],button[data-act]';
     dialog.addEventListener('mousedown',e=>{
-      if(activeEditor&&e.target!==activeEditor.input&&e.target.closest(editTarget))e.preventDefault();
+      if(!activeEditor||e.target===activeEditor.input||!e.target.closest(editTarget))return;
+      const th=e.target.closest('th[draggable="true"]');
+      if(!th||e.button!==0)return e.preventDefault();
+      // Keep the table in place until the header click/drop. Redrawing on
+      // blur can shrink the edited row and put a different row under the mouse.
+      const editor=activeEditor,blur=editor.input.onblur;
+      editor.input.onblur=null;
+      th.tabIndex=-1;th.focus({preventScroll:true});
+      editor.input.onblur=blur;
+      th.addEventListener('blur',()=>editor.finish(),{once:true});
     });
     function finishEditor(e){
       if(activeEditor&&e.target!==activeEditor.input&&e.target.closest(editTarget))activeEditor.finish();
@@ -713,7 +730,73 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       d.merges=(d.merges||[]).filter(m=>!m.rows.some(x=>rowIds.has(x))&&!m.columns.some(x=>colIds.has(x)));
       if(d.conditionalFormats)d.conditionalFormats=d.conditionalFormats.map(rule=>({...rule,columns:rule.columns.filter(id=>!colIds.has(id)),...(rule.rows?{rows:rule.rows.filter(id=>!rowIds.has(id))}:{})})).filter(rule=>rule.columns.length&&(!rule.rows||rule.rows.length));
     }
+    const moves={
+      'move-up':['row',-1,'Rij omhoog','ArrowUp'],
+      'move-down':['row',1,'Rij omlaag','ArrowDown'],
+      'move-left':['column',-1,'Kolom naar links','ArrowLeft'],
+      'move-right':['column',1,'Kolom naar rechts','ArrowRight']
+    };
+    // Buttons, keys and dragging all move intact records. Only visible slots
+    // change, so hidden, folded and unrelated project rows stay put.
+    function movePlan(axis,delta,drop){
+      const byRow=axis==='row',key=byRow?'rows':'columns',list=doc()[key];
+      const [a,b,c,k]=bounds();
+      let first=byRow?a:b,last=byRow?c:k;
+      if(drop&&(headerAxis!==axis||drop.from<first||drop.from>last))first=last=drop.from;
+      if(!list[first]||!list[last])return;
+      // Move merged regions as units, including overlaps on the other axis.
+      const joined=new Set((doc().merges||[]).flatMap(m=>m[key].slice(1)));
+      const begin=i=>{while(i>0&&joined.has(list[i].id))i--;return i;};
+      const end=i=>{while(i+1<list.length&&joined.has(list[i+1].id))i++;return i;};
+      first=begin(first);last=end(last);
+      let to=drop?.to??(delta<0?first-1:last+1);
+      if(byRow&&!drop)while(list[to]&&!visibleRow(to))to+=delta;
+      if(!list[to]||to>=first&&to<=last)return;
+      const before=to<first;
+      const lo=before?begin(to):first,hi=before?last:end(to);
+      return {byRow,key,list,first,last,before,lo,hi};
+    }
+    function moveAxis(axis,delta,drop){
+      if(!write()||(!drop&&picked.size))return;
+      const plan=movePlan(axis,delta,drop);
+      if(!plan)return;
+      const {byRow,key,list,first,last,before,lo,hi}=plan;
+      const slots=[],moving=[],rest=[];
+      for(let i=lo;i<=hi;i++){
+        if(byRow&&!visibleRow(i))continue;
+        slots.push(i);
+        (i>=first&&i<=last?moving:rest).push(list[i]);
+      }
+      if(!moving.length||!rest.length)return;
+      const order=before?moving.concat(rest):rest.concat(moving),next=list.slice();
+      slots.forEach((v,i)=>{next[v]=order[i];});
+      if(byRow&&restrictedRows()&&doc().merges?.length){
+        const index=new Map(next.map((v,i)=>[v.id,i]));
+        if(doc().merges.some(m=>m.rows.some((id,i)=>index.get(id)!==index.get(m.rows[0])+i)))
+          return explainRestriction();
+      }
+      const pin=byRow?'frozenRow':'frozenColumn',edge=list.findIndex(v=>v.id===doc()[pin]);
+      const start=slots[before?0:rest.length],finish=slots[before?moving.length-1:slots.length-1];
+      const header=Boolean(drop)||headerAxis===axis;
+      const range=header?(byRow?[start,0,finish,Math.max(0,doc().columns.length-1)]
+        :[0,start,Math.max(0,doc().rows.length-1),finish]):selection.slice();
+      if(!header){
+        for(const i of byRow?[0,2]:[1,3])range[i]=next.indexOf(list[selection[i]]);
+      }
+      const row=header?(byRow?start:Number(pane.querySelector('tr:not([hidden]) th[data-row]')?.dataset.row||0)):range[2];
+      const col=header?(byRow?0:start):range[3];
+      edit(d=>{
+        d[key]=next;
+        if(edge>=0)d[pin]=next[edge].id;
+        selection=[row,col,row,col];
+      });
+      if(doc()[key]!==next)return;
+      selection=range;
+      headerAxis=header?axis:null;
+      paintSelection(row,col,true);
+    }
     function command(action){
+      if(Object.hasOwn(moves,action))return moveAxis(moves[action][0],moves[action][1]);
       const [a,b,c,k]=bounds();
       if(restrictedRows() && ['remove-row','duplicate','merge','sort-up','sort-down'].includes(action))
         return explainRestriction();
@@ -948,7 +1031,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       });
     }
     function closeMenu(){dialog.querySelector('.pb-grid-menu')?.remove();}
-    const choices=[['height','Rijhoogte'],['hide','Rij verbergen'],['font','Lettertype'],['fontSize','Lettergrootte'],['align','Uitlijning'],['verticalAlign','Verticaal uitlijnen'],['conditional','Voorwaardelijke opmaak'],['options','Keuzelijst'],['group','Groeperen op deze kolom'],['ungroup','Groepering wissen'],['above','Rij erboven'],['below','Rij eronder'],['duplicate','Rij dupliceren'],['remove-row','Rij verwijderen'],['left','Kolom links'],['right','Kolom rechts'],['rename','Kolomnaam'],['formula','Berekende kolom'],['hyperlink','Hyperlink'],['width','Kolombreedte'],['autofit','Breedte aanpassen aan inhoud'],['sort-up','Oplopend sorteren'],['sort-down','Aflopend sorteren'],['remove-column','Kolom verwijderen'],['copy','Kopiëren'],['cut','Knippen'],['paste','Plakken'],['fill-down','Omlaag vullen'],['fill-right','Naar rechts vullen'],['freeze-row','Rijen t/m hier vastzetten'],['freeze-column','Kolommen t/m hier vastzetten'],['unfreeze','Rijen en kolommen vrijgeven'],['clear','Wissen'],['merge','Samenvoegen'],['unmerge','Samenvoegen opheffen'],['bold','Vet'],['italic','Cursief'],['underline','Onderstrepen'],['comment','Opmerking'],['color','Kleur'],['link','Inzet koppelen']];
+    const choices=[['height','Rijhoogte'],['hide','Rij verbergen'],['font','Lettertype'],['fontSize','Lettergrootte'],['align','Uitlijning'],['verticalAlign','Verticaal uitlijnen'],['conditional','Voorwaardelijke opmaak'],['options','Keuzelijst'],['group','Groeperen op deze kolom'],['ungroup','Groepering wissen'],['above','Rij erboven invoegen'],['below','Rij eronder invoegen'],['duplicate','Rij dupliceren'],['remove-row','Rij verwijderen'],['left','Kolom links invoegen'],['right','Kolom rechts invoegen'],['rename','Kolomnaam'],['formula','Berekende kolom'],['hyperlink','Hyperlink'],['width','Kolombreedte'],['autofit','Breedte aanpassen aan inhoud'],['sort-up','Oplopend sorteren'],['sort-down','Aflopend sorteren'],['remove-column','Kolom verwijderen'],['copy','Kopiëren'],['cut','Knippen'],['paste','Plakken'],['fill-down','Omlaag vullen'],['fill-right','Naar rechts vullen'],['freeze-row','Rijen t/m hier vastzetten'],['freeze-column','Kolommen t/m hier vastzetten'],['unfreeze','Rijen en kolommen vrijgeven'],['clear','Wissen'],['merge','Samenvoegen'],['unmerge','Samenvoegen opheffen'],['bold','Vet'],['italic','Cursief'],['underline','Onderstrepen'],['comment','Opmerking'],['color','Kleur'],['link','Inzet koppelen']];
     function menu(x,y,axis='cell') {
       closeMenu();if(!write())return;
       const node=document.createElement('div');node.className='pb-grid-menu';node.setAttribute('role','menu');
@@ -956,7 +1039,19 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         row:['height','hide','font','fontSize','align','verticalAlign','conditional','above','below','duplicate','remove-row','freeze-row','unfreeze','copy','cut','paste','clear','color','link'],
         column:['font','fontSize','align','verticalAlign','conditional','options','group','ungroup','left','right','rename','formula','width','autofit','sort-up','sort-down','freeze-column','unfreeze','copy','clear','remove-column']
       };
-      node.innerHTML=choices.filter(([id])=>picked.size?['bold','italic','underline','comment','color','clear','font','fontSize','align','verticalAlign','copy','cut'].includes(id):!menus[axis]||menus[axis].includes(id)).map(([id,label])=>actionButton(id,label)).join('');
+      const buttons=choices.filter(([id])=>picked.size?['bold','italic','underline','comment','color','clear','font','fontSize','align','verticalAlign','copy','cut'].includes(id):!menus[axis]||menus[axis].includes(id)).map(([id,label])=>actionButton(id,label));
+      if(!picked.size){
+        const moveButtons=Object.entries(moves)
+          .filter(([, [direction]])=>axis==='cell'||direction===axis)
+          .map(([id,[direction,step,label]])=>actionButton(id,label,!movePlan(direction,step)));
+        buttons.splice(axis==='cell'?4:0,0,...moveButtons);
+      }
+      node.innerHTML=buttons.join('');
+      for(const button of node.querySelectorAll('[data-act^="move-"]')){
+        const key=moves[button.dataset.act][3];
+        button.title='Alt + Shift + '+({ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'})[key];
+        button.setAttribute('aria-keyshortcuts','Alt+Shift+'+key);
+      }
       dialog.append(node);
       const rect=dialog.getBoundingClientRect();
       node.style.left=Math.max(0,Math.min(x-rect.left,rect.width-node.offsetWidth-12))+'px';
@@ -969,16 +1064,19 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
           focusCell(selection[2],selection[3],true);
           return;
         }
-        const buttons=Array.from(node.querySelectorAll('button:enabled'));
+        const buttons=Array.from(node.querySelectorAll('button'));
         const current=buttons.indexOf(event.target);
         const cols=buttons.length>1&&buttons[0].offsetTop===buttons[1].offsetTop?2:1;
         const moves={ArrowDown:cols,ArrowUp:-cols,ArrowRight:1,ArrowLeft:-1,Home:-current,End:buttons.length-1-current};
         if(!Object.hasOwn(moves,event.key)||current<0)return;
         event.preventDefault();
         event.stopPropagation();
-        buttons[Math.max(0,Math.min(buttons.length-1,current+moves[event.key]))].focus();
+        let next=current+moves[event.key];
+        const step=event.key==='Home'?1:event.key==='End'?-1:moves[event.key];
+        while(buttons[next]?.disabled)next+=step;
+        buttons[next]?.focus();
       };
-      node.querySelector('button').focus();
+      node.querySelector('button:enabled')?.focus();
     }
     function formatRules(){
       if(!write()||!doc().columns.length)return;
@@ -1319,14 +1417,40 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       else if(td.getAttribute('aria-selected')!=='true')focusCell(+td.dataset.r,+td.dataset.c);
       menu(e.clientX,e.clientY,td.hasAttribute('data-row')?'row':td.hasAttribute('data-col')?'column':'cell');
     };
-    pane.ondragstart=e=>{const th=e.target.closest('th[data-row],th[data-col]');if(!th||!write())return;drag={axis:th.hasAttribute('data-row')?'row':'col',from:Number(th.dataset.row??th.dataset.col)};e.dataTransfer.setData('text/plain',String(drag.from));};
-    pane.ondragover=e=>{if(drag&&write())e.preventDefault();};
-    pane.ondrop=e=>{if(!drag||!write())return;e.preventDefault();const {axis,from}=drag;drag=null;const th=e.target.closest('th[data-'+axis+']');if(!th)return;
-      if(restrictedRows())return explainRestriction();
-      if(doc().merges?.length){status(tr('Hef de samengevoegde cellen eerst op.'));return;}
-      edit(d=>{const list=axis==='row'?d.rows:d.columns;list.splice(Number(th.dataset[axis]),0,list.splice(from,1)[0]);});
+    const clearDrop=()=>pane.querySelector('[data-drop-edge]')?.removeAttribute('data-drop-edge');
+    function dropIndex(target){
+      const node=target.closest('th[data-row],th[data-col],td[data-r]');
+      if(!node||!drag||drag.reader!==readCell||!write())return;
+      const {row,r,col,c}=node.dataset;
+      return Number(drag.axis==='row'?row??r:col??c);
+    }
+    pane.ondragstart=e=>{
+      const th=e.target.closest('th[data-row],th[data-col]');
+      if(!th||!write())return;
+      closeMenu();
+      drag={axis:th.hasAttribute('data-row')?'row':'column',from:Number(th.dataset.row??th.dataset.col),reader:readCell};
+      e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain',String(drag.from));
     };
-    pane.ondragend=()=>{drag=null;};
+    pane.ondragover=e=>{
+      const to=dropIndex(e.target);
+      clearDrop();
+      if(!Number.isInteger(to))return;
+      e.preventDefault();e.dataTransfer.dropEffect='move';
+      if(to===drag.from)return;
+      const row=drag.axis==='row',before=to<drag.from;
+      const th=pane.querySelector('th[data-'+(row?'row':'col')+'="'+to+'"]');
+      if(th)th.dataset.dropEdge=row?(before?'top':'bottom'):(before?'left':'right');
+    };
+    pane.ondrop=e=>{
+      const to=dropIndex(e.target),source=drag;
+      drag=null;clearDrop();
+      if(!Number.isInteger(to))return;
+      e.preventDefault();
+      activeEditor?.finish();
+      moveAxis(source.axis,0,{from:source.from,to});
+    };
+    pane.ondragend=()=>{if(drag)activeEditor?.finish();drag=null;clearDrop();};
     pane.oncopy=pane.oncut=e=>{if(e.target.matches('textarea,input')||!board)return;e.preventDefault();e.clipboardData.setData('text/plain',clipText());if(e.type==='cut'&&write())command('clear');};
     pane.onpaste=e=>{if(e.target.matches('textarea,input')||!write())return;e.preventDefault();paste(e.clipboardData.getData('text/plain'));};
     dialog.onkeydown=e=>{
@@ -1334,6 +1458,10 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       const mod=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),td=e.target.closest('td[data-r]');
       if(mod&&['s','z','y'].includes(key)){e.preventDefault();return void run(key==='s'?'save':key==='y'||e.shiftKey?'redo':'undo');}
       if(!td||e.target.closest('a'))return;
+      if(e.altKey&&e.shiftKey&&!mod&&e.key.startsWith('Arrow')){
+        const move=Object.entries(moves).find(([,option])=>option[3]===e.key);
+        if(move){e.preventDefault();e.stopPropagation();command(move[0]);return;}
+      }
       if(e.key==='Escape'&&picked.size){e.preventDefault();return focusCell(+td.dataset.r,+td.dataset.c);}
       const r=+td.dataset.r,c=+td.dataset.c;
       if(e.shiftKey&&e.key==='F10'){e.preventDefault();const box=td.getBoundingClientRect();return menu(box.x,box.bottom);}

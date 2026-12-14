@@ -80,6 +80,37 @@ const UI = (() => {
     return { companyName, logo, resolveLogo };
   };
 
+  // Chromium uses the outer tab title for "Save as PDF", even for a nested report.
+  // Change only same-origin titles and leave a newer page's title untouched.
+  let finishPrint;
+  function printFrame(frame) {
+    finishPrint?.();
+    const win=frame.contentWindow, doc=frame.contentDocument;
+    const filename=(doc.title || frame.title || CWSL.t("Afdruk"))
+      .replace(/\.pdf$/i,"").replace(/[<>:"/\\|?*\x00-\x1f]+/g,"-").trim().replace(/[. ]+$/,"");
+    const previous=[];
+    for (let cursor=win;cursor;cursor=cursor.parent) {
+      try {
+        const current=cursor.document;
+        previous.push([current,current.title]);
+        current.title=filename;
+      } catch { break; }
+      if(cursor===cursor.parent)break;
+    }
+    const restore=()=>{
+      clearTimeout(timer);
+      win.removeEventListener("afterprint",restore);
+      window.removeEventListener("pagehide",restore);
+      for(const [target,oldTitle] of previous) if(target.title===filename)target.title=oldTitle;
+      finishPrint=null;
+    };
+    const timer=setTimeout(restore,300000);
+    finishPrint=restore;
+    win.addEventListener("afterprint",restore,{once:true});
+    window.addEventListener("pagehide",restore,{once:true});
+    try { win.focus(); win.print(); } catch(error) { restore(); throw error; }
+  }
+
   let printWorkflowLoading;
   const openPrintPreview = async config => {
     let companyId = "local";
@@ -87,7 +118,7 @@ const UI = (() => {
     if (!window.CWS_PrintWorkflow) {
       printWorkflowLoading ||= new Promise((resolve, reject) => {
         const script = document.createElement("script");
-        script.src = new URL("print-workflow.js?v=20261203-language-complete2", uiScriptUrl || new URL("/js/core/ui.js", location.origin)).href;
+        script.src = new URL("print-workflow.js?v=20261214-planbord", uiScriptUrl || new URL("/js/core/ui.js", location.origin)).href;
         script.onload = resolve;
         script.onerror = () => {printWorkflowLoading = null; reject(new Error(CWSL.t("Afdrukmodule kon niet laden. Probeer opnieuw.")));};
         document.head.appendChild(script);
@@ -180,7 +211,7 @@ const UI = (() => {
 
   // Rows are captured before opening. Department/selection controls only narrow
   // the caller's current accessible dataset; they never read a newer app state.
-  const printTable = ({title,subtitle="",columns,rows,selectedIds=[],departments=[],departmentLabel=CWSL.t("Afdeling binnen huidige selectie"),departmentHelp="",paper="A3 landscape",key,defaults={},fields=[],validate,filterRow,selectColumns,renderRows,summary,description,extraCss=""}) => {
+  const printTable = ({title,reportTitle,subtitle="",columns,rows,selectedIds=[],departments=[],departmentLabel=CWSL.t("Afdeling binnen huidige selectie"),departmentHelp="",paper="A3 landscape",key,defaults={},fields=[],validate,filterRow,selectColumns,renderRows,summary,description,extraCss=""}) => {
     const frozenRows=structuredClone(rows || []),frozenColumns=structuredClone(columns || []),selected=new Set(selectedIds.map(String));
     const selectedCount=frozenRows.filter(row=>selected.has(String(row.id))).length;
     const api=window.CWS||window.parent?.CWS,printState=api?.getState?.(),catalog=api?.departments?.list?.(printState)||departments;
@@ -201,7 +232,7 @@ const UI = (() => {
       const shown=frozenColumns.filter(column=>(!column.departmentId||!chosen.department||String(column.departmentId)===chosen.department)&&(!selectColumns||selectColumns(column,chosen)));
       const html=renderRows?.(visible,chosen,shown)||CWSL.html('<table><thead><tr>')+shown.map(column=>CWSL.html('<th>')+escapeHtml(column.label)+'</th>').join('')+CWSL.html('</tr></thead><tbody>')+visible.map(row=>CWSL.html('<tr data-print-row="')+escapeHtml(row.id)+'">'+shown.map(column=>CWSL.html('<td>')+escapeHtml(row.values?.[column.key]??'')+'</td>').join('')+'</tr>').join('')+(visible.length?'':CWSL.html('<tr><td colspan="')+Math.max(1,shown.length)+'">'+escapeHtml(CWSL.t('Geen gegevens binnen deze selectie.'))+'</td></tr>')+'</tbody></table>';
       const departmentLabel=chosen.department?labels.get(chosen.department)||chosen.department:CWSL.t("Alle afdelingen binnen selectie");
-      return {html,subtitle:[subtitle,deptOptions.length?departmentLabel:""].filter(Boolean).join(' · '),summary:summary?summary(visible,chosen):`${visible.length} regels`,description:typeof description==='function'?description(chosen,visible):description||subtitle||CWSL.t("De huidige filters en kolommen blijven behouden.")};
+      return {html,title:reportTitle?.(chosen) ?? title,subtitle:[subtitle,deptOptions.length?departmentLabel:""].filter(Boolean).join(' · '),summary:summary?summary(visible,chosen):`${visible.length} regels`,description:typeof description==='function'?description(chosen,visible):description||subtitle||CWSL.t("De huidige filters en kolommen blijven behouden.")};
     }});
   };
 
@@ -1198,7 +1229,7 @@ const UI = (() => {
     return api;
   };
 
-  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, companyPrintInfo, printA3, printTable, projectDepartmentIds, openPrintPreview, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
+  return { toast, statusBadge, statusToColor, weekKey, downloadText, downloadCSV, neutralizeSpreadsheetFormula, companyPrintInfo, printFrame, printA3, printTable, projectDepartmentIds, openPrintPreview, openAppsMenuSafe, openModal, openColumnWizard, openTableManager, attachTableSelection, colorPalette, enhanceColorSelect, getTableColumns };
 })();
 
 // Expose UI helpers globally for layer scripts

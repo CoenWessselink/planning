@@ -1,6 +1,6 @@
 /* Project guests receive an explicit, server-owned projection. A browser never
    supplies its own grants and a partial document never replaces the full state. */
-import { httpError, assertDayPlanningShape, assertDayPlanningChanges } from './_validation.js';
+import { httpError, assertDayPlanningShape, assertDayPlanningChanges, isDayPlanningRecord } from './_validation.js';
 import { departmentIndex, authorizeDepartmentState } from './_department_scope.js';
 import '../../js/core/capacity-r02-model.js';
 import '../../js/core/gantt-hierarchy.js';
@@ -98,6 +98,9 @@ function policy(state, user) {
   const ownTasks = new Set(assignments.filter(directlyOwned).filter(row => row.ganttTaskId).map(row => JSON.stringify([String(row.projectId), String(row.ganttTaskId)])));
   const isOwned = (projectId, row) => directlyOwned(row) || Boolean(row?.id && ownTasks.has(JSON.stringify([String(projectId), String(row.id)])));
   const rowDepartment = (projectId, row) => {
+    // Match the day model. A draft can explicitly have no department even
+    // when its Gantt source or an old department label still has one.
+    if (isDayPlanningRecord(row) && (row.dayPlanningVersion || row.date)) return departments.canonical(row.departmentId || row.dept);
     const direct = row?.departmentId || row?.department || row?.dept || row?.afdeling;
     if (direct) return departments.canonical(direct);
     const linked = modelRows.get(String(projectId))?.get(String(row?.ganttTaskId || row?.id));

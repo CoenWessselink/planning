@@ -87,7 +87,7 @@
     if(value.date)item.date=value.date;if(value.startTime||value.start)item.startTime=value.startTime||value.start;if(value.endTime||value.end)item.endTime=value.endTime||value.end;
     const saved=existing&&st.planningAssignments?.some(a=>a.id===existing.id);
     const start=item.startTime||value.startTime||value.start||(saved?'':'08:00');
-    item={...item,id:item.id||uid('work'),dayPlanningVersion:1,projectId:item.projectId||ctx.projectId||'',ganttTaskId:item.ganttTaskId||value.taskId||'',departmentId:item.departmentId||ctx.departmentId||'',date:item.date||ctx.date||today(),startTime:start,endTime:item.endTime||value.endTime||value.end||(start?M().timeString(Math.min(1440,(M().timeMinutes(start)??480)+60)):''),requiredPeople:item.requiredPeople??Math.max(1,item.employeeIds?.length||0),employeeIds:item.employeeIds||[],resourceBookings:item.resourceBookings||[],requirements:item.requirements||[],releaseStatus:item.releaseStatus||'concept'};
+    item={...item,id:item.id||uid('work'),dayPlanningVersion:1,projectId:item.projectId||ctx.projectId||'',ganttTaskId:item.ganttTaskId||value.taskId||'',departmentId:item.departmentId??ctx.departmentId??'',date:item.date||ctx.date||today(),startTime:start,endTime:item.endTime||value.endTime||value.end||(start?M().timeString(Math.min(1440,(M().timeMinutes(start)??480)+60)):''),requiredPeople:item.requiredPeople??Math.max(1,item.employeeIds?.length||0),employeeIds:item.employeeIds||[],resourceBookings:item.resourceBookings||[],requirements:item.requirements||[],releaseStatus:item.releaseStatus||'concept'};
     if(value.resourceId){const resource=M().resources(st).find(r=>r.id===value.resourceId);if(resource?.type==='employee')item.employeeIds=[...new Set([...item.employeeIds,value.resourceId])];else if(resource&&!item.resourceBookings.some(r=>r.resourceId===resource.id))item.resourceBookings.push({resourceId:resource.id,quantity:1});}
     return item;
   }
@@ -278,18 +278,22 @@
     let detailEditor=null;
     const st=state(),sources=M().sourceTasks(st),projects=Object.entries(st.projects?.byId||{}).map(([id,p])=>({id,...p}));
     const employeeSet=new Set(original.employeeIds||[]),bookingMap=new Map((M().normalize(original).resourceBookings||[]).map(b=>[b.resourceId,Number(b.quantity)||1]));
-    const editable=original.departmentId?canEdit(original.departmentId):!!window.CWS_InteractivePlanning?.canEdit?.();
+    const departmentScoped=!!window.CWS_InteractivePlanning?.isDepartmentPlanner?.();
+    const existing=getAssignment(original.id);
+    const editable=(original.departmentId||existing)?canEdit(original.departmentId):!!window.CWS_InteractivePlanning?.canEdit?.();
     const readonly=value.forceReadonly===true||!!original.locked||!editable;
-    const fixedSource=Boolean(getAssignment(original.id) || original.ganttTaskId);
+    const fixedSource=Boolean(existing || original.ganttTaskId);
     let unlinkedDraft;
     const projectRows=[['',t('Kies een project')],...projects.map(p=>[p.id,[p.nr,p.name||p.id].filter(Boolean).join(' · ')])];
-    const deptRows=[['',t('Kies een afdeling')],...departments().map(d=>[d.id,d.name||d.id])];
+    const departmentChoice=value=>C().departments?.resolve?.(value,st)||value||'';
+    const deptRows=[['',t(departmentScoped&&!readonly?'Kies een afdeling':'Zonder afdeling')],...departments()
+      .filter(d=>readonly||!departmentScoped||canEdit(d.id)).map(d=>[d.id,d.name||d.id])];
     const body=`<form class="dp-assignment-form" novalidate><div class="dp-dialog-intro">${esc(t(readonly?'Gegevens van het geplande werk.':'Plan het werk en koppel mensen, middelen en benodigdheden aan hetzelfde tijdvak.'))}</div><div class="dp-form-grid">
       ${field('Project',select('projectId',projectRows,original.projectId,readonly||fixedSource?'disabled':''))}
       ${field('Fase',select('planningPhase',[],'',readonly||fixedSource?'disabled':''))}
       ${field('Activiteit',select('ganttTaskId',[],original.ganttTaskId,readonly||fixedSource?'disabled':''))}
-      ${field('Werk',input('title',original.title||'', 'text',`maxlength="240" required ${readonly?'readonly':''}`))}
-      ${field('Afdeling',select('departmentId',deptRows,original.departmentId,readonly?'disabled':''))}
+      ${field('Werk',input('title',original.title||'', 'text',`maxlength="240" ${readonly?'readonly':'placeholder="'+esc(t('Optioneel'))+'"'}`))}
+      ${field('Afdeling',select('departmentId',deptRows,departmentChoice(original.departmentId),readonly?'disabled':departmentScoped?'required':''))}
       ${field('Datum',input('date',original.date,'date',`required ${readonly?'readonly':''}`))}
       <div class="dp-form-inline">${field('Van',input('startTime',original.startTime,'time',`step="60" ${readonly?'readonly':''}`))}${field('Tot',input('endTime',displayEnd(original.endTime),'time',`step="60" ${readonly?'readonly':''}`))}</div>
       ${!readonly ? field('Nachtdienst tot de volgende dag', '<input type="checkbox" name="overnight">') : ''}
@@ -303,7 +307,7 @@
     <section class="dp-form-section"><h3>${esc(t('Uitvoering en vrijgave'))}</h3><div class="dp-form-grid">${field('Gewerkte mensuren',hourInput('actualHours',original.actualHours??'',readonly?'readonly':''))}${field('Resterende mensuren',hourInput('remainingHours',original.remainingHours??'',readonly?'readonly':''))}${field('Status',select('status',[['gepland',t('Gepland')],['bezig',t('In uitvoering')],['gereed',t('Gereed')],['geannuleerd',t('Geannuleerd')]],original.status||'gepland',readonly?'disabled':''))}${field('Vrijgave',select('releaseStatus',[['concept',t('Concept')],['released',t('Vrijgegeven')]],original.releaseStatus,readonly?'disabled':''))}${field('Locatie',input('location',original.location||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Opmerking',`<textarea name="notes" maxlength="10000" rows="2" ${readonly?'readonly':''}>${esc(original.notes||'')}</textarea>`)}</div></section>
     </form>`;
     const d=dialog(readonly?'Werkpakket bekijken':original.source==='manual'||st.planningAssignments?.some(a=>a.id===original.id)?'Werkpakket wijzigen':'Werkpakket plannen',body,{testid:'dp-assignment-dialog'}),form=$('form',d.el);
-    if(!readonly&&getAssignment(original.id))queueMicrotask(()=>{if(form.isConnected)workSummary(form,original);});
+    if(!readonly&&existing)queueMicrotask(()=>{if(form.isConnected)workSummary(form,original);});
     const phaseOf=s=>String(s?.row?.parentId||s?.row?.parent||"");
     function taskOptions(reset=true){
       const p=form.elements.projectId.value, phase=form.elements.planningPhase;
@@ -370,6 +374,10 @@
       for(const key of ['jobRole','staffSource','preferred','transportNote'])if(val(key).trim())staffPlan[key]=val(key).trim();
       for(const key of ['percent','sequence','travelHours','setupHours','overtimeHours'])if(val(key)!=='')staffPlan[key]=number(key);
       const extras={};
+      // An explicitly cleared value must not reappear via an older alias in
+      // normalize() or the hours allocated to departments.
+      if(Object.hasOwn(original,'dept'))extras.dept=val('departmentId');
+      if(Object.hasOwn(original,'name'))extras.name=val('title').trim();
       const detailValues=detailEditor?.collect();
       if(detailValues!==undefined)extras.details=detailValues;
       if(Object.keys(staffPlan).length||original.staffPlan)extras.staffPlan=staffPlan;
@@ -641,7 +649,7 @@
       if(!dateChanged)edited.clear();
       function setDefault(name,value){if(!edited.has(name))form.elements[name].value=value;}
       setDefault('title',task?.title||original.title||'');
-      setDefault('departmentId',task?.departmentId||original.departmentId||'');
+      setDefault('departmentId',departmentChoice(task?.departmentId||original.departmentId));
       setDefault('hours',day?.hours??(task && !task.sourceAssignmentIds?.length ? task.hours : original.hours)??'');
       setDefault('requiredPeople',original.requiredPeople??unlinkedDraft.requiredPeople);
       setDefault('startTime',day?.startTime||unlinkedDraft.startTime);
@@ -729,29 +737,19 @@
     $('[data-resource-filter]',form).onchange=renderPickers;
     $('[data-action="add-requirement"]',form).onclick=()=>{addRequirement();$('[data-requirement-index]:last-child input',form)?.focus();};
     const departmentSelect=form.elements.departmentId;
-    if(!readonly && deptRows.length===1){
-      const setup=document.createElement('div');
-      setup.className='dp-section-head';
-      const hint=document.createElement('span');
-      setup.append(hint);
-      if(canManageEmployees() && window.CWSPlanningSettingsDialog){
-        hint.textContent=t('Maak eerst een afdeling aan om dit werk in te plannen.');
-        const button=document.createElement('button');
-        button.type='button';button.className='dp-button';button.dataset.setupDepartments='';
-        button.textContent=t('Afdelingen beheren');
-        setup.append(button);
-        button.onclick=()=>window.CWSPlanningSettingsDialog.open('afdelingen',{onClose:()=>{
-          if(!form.isConnected)return;
-          const rows=departments();
-          if(!rows.length){button.focus();return;}
-          for(const row of rows)departmentSelect.add(new Option(row.name||row.id,row.id));
-          if(rows.length===1)departmentSelect.value=rows[0].id;
-          setup.remove();d.error('');preview();departmentSelect.focus();
-        }});
-      }else{
-        hint.textContent=t('Vraag de beheerder om een afdeling in te stellen.');
-      }
-      $('.dp-dialog-intro',form).after(setup);
+    if(!readonly && deptRows.length===1 && canManageEmployees() && window.CWSPlanningSettingsDialog){
+      const button=document.createElement('button');
+      button.type='button';button.className='dp-button';button.dataset.setupDepartments='';
+      button.textContent=t('Afdelingen beheren');
+      button.onclick=()=>window.CWSPlanningSettingsDialog.open('afdelingen',{onClose:()=>{
+        if(!form.isConnected)return;
+        const rows=departments();
+        if(!rows.length){button.focus();return;}
+        for(const row of rows)departmentSelect.add(new Option(row.name||row.id,row.id));
+        if(rows.length===1)departmentSelect.value=rows[0].id;
+        button.remove();d.error('');preview();departmentSelect.focus();
+      }});
+      $('.dp-dialog-intro',form).after(button);
     }
     const resourceFilter=$('[data-resource-filter]',form);
     function refreshResourceTypes(){
@@ -823,7 +821,6 @@
         if(meta&&((meta.travelHours||0)+(meta.setupHours||0)>item.hours+1e-6||(meta.overtimeHours||0)>item.hours+1e-6)){
           staff.open=true;throw new Error(t('Controleer de uren voor reis, omstellen en overwerk.'));
         }
-        if(!item.projectId||!item.departmentId||!item.title)throw new Error(t('Kies een project en afdeling en vul het werk in.'));
         if(sourceRef.source==='gantt'||sourceRef.source==='ganttV2'||sourceRef.sourceAssignmentId)item=M().materialize(state(),sourceRef,item);
         else item={...item,source:'manual',hoursSource:item.hoursSource||'manual-assignment'};
         const options={replacingIds:[original.id]};
@@ -1296,18 +1293,26 @@
   }
 
   function print(ids=null){
-    // A selected subset is an absolute boundary. Otherwise the planner can
-    // explicitly extend the dates within the same filters and permissions.
+    // Only the explicit "Print selection" action passes IDs. A row selected
+    // while editing must not silently narrow the main print action.
     const snapshot=clone(state()),ctx=clone(B()?.getState?.()||{}),range=clone(B()?.getRange?.()||{});
-    const visible=B()?.getFilteredAssignments?.()||[],selected=new Set(ids||B()?.getSelectedIds?.()||[]);
+    const visible=B()?.getFilteredAssignments?.()||[],selected=ids==null?null:new Set(ids.map(String));
     const visibleIds=new Set(visible.map(a=>a.id));
-    const items=clone(selected.size?visible.filter(a=>selected.has(a.id)):(B()?.getPeriodAssignments?.()||visible)),resources=new Map(M().resources(snapshot).map(r=>[r.id,r]));
+    const items=clone(selected?visible.filter(a=>selected.has(String(a.id))):(B()?.getPeriodAssignments?.()||visible));
+    const resources=new Map(M().resources(snapshot).map(r=>[r.id,r]));
     const validation=M().validate(snapshot,items,{replacingIds:items.map(a=>a.id)}),issues=[...validation.errors,...validation.warnings];
     const anchor=M().validDate(ctx.date)?ctx.date:today(),currentRange={start:range.start||anchor,end:range.end||anchor};
     const monday=date=>{const week=M().isoWeekMeta(date);return M().isoWeekStart(week.year,week.week);};
     const dateLabel=date=>new Date(date+'T00:00:00Z').toLocaleDateString(L.locale(),{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
+    // The vertical week shortcut from hourly detail must not inherit the
+    // one-day viewport. An explicitly chosen day or custom range stays exact.
+    const weekRequest=v=>v.period==='week'||(!selected&&v.period==='current'&&v.layout==='week'&&ctx.scale==='detail'&&currentRange.start===currentRange.end);
+    const boardWeek=v=>v.period==='current'&&ctx.layout==='classic'&&ctx.datedPeriod==='week';
+    const weekLength=range.weekend===false?5:7;
+    const calendarOrder=range.weekdays?.map(day=>Number(day)-1);
     function printRange(chosen){
-      if(chosen.period==='current')return currentRange;
+      if(boardWeek(chosen))return {start:currentRange.start,end:M().addDays(currentRange.start,weekLength-1)};
+      if(chosen.period==='current'&&!weekRequest(chosen))return currentRange;
       const date=String(chosen.anchor||'');if(!M().validDate(date))throw new Error(t('Kies een geldige planningsdatum.'));
       if(chosen.period==='custom'){
         if(!M().validDate(chosen.end)||chosen.end<date)throw new Error(t('Kies een geldige einddatum.'));
@@ -1315,7 +1320,7 @@
         return {start:date,end:chosen.end};
       }
       if(chosen.period==='day')return{start:date,end:date};
-      if(chosen.period==='week'){const start=monday(date);return{start,end:M().addDays(start,6)};}
+      if(weekRequest(chosen)){const start=monday(date);return{start,end:M().addDays(start,weekLength-1)};}
       return{start:date.slice(0,7)+'-01',end:new Date(Date.UTC(+date.slice(0,4),+date.slice(5,7),0)).toISOString().slice(0,10)};
     }
     const dateRange=chosen=>{const value=printRange(chosen);return dateLabel(value.start)+' '+t('t/m')+' '+dateLabel(value.end);};
@@ -1325,7 +1330,7 @@
       const unplanned=['gantt','ganttV2'].includes(a.source)&&!a.startTime&&!a.endTime;
       const project=snapshot.projects?.byId?.[a.projectId]||{},warnings=issues.filter(e=>(e.itemId===a.id||e.itemId==='dp_'+a.id)&&!(unplanned&&pendingWork.has(e.code))).map(e=>t(e.message));
       return{id:a.id,date:a.date,hours:Number(a.hours)||0,departmentId:a.departmentId||'',item:a,values:{
-        project:[project.nr,project.name||a.projectId,a.title].filter(Boolean).join('\n'),
+        project:[project.nr,project.name||a.projectId,a.title||t('Los werkpakket')].filter(Boolean).join('\n'),
         dateTime:a.date+'\n'+(a.startTime||'—')+'–'+(a.endTime||'—'),department:window.CWS_InteractivePlanning.departmentLabel(a.departmentId,snapshot),
         people:(a.employeeIds||[]).map(id=>resources.get(id)?.name||id).join('\n')||'—',
         resources:(a.resourceBookings||[]).map(b=>{const r=resources.get(b.resourceId);return(r?.name||b.resourceId)+' × '+fmt(b.quantity)+(r?.unit?' '+r.unit:'');}).join('\n')||'—',
@@ -1334,11 +1339,22 @@
         release:t(unplanned?'In te plannen':a.releaseStatus==='released'?'Vrijgegeven':'Concept'),warnings:warnings.join('\n')||'—',notes:[a.location,a.notes].filter(Boolean).join('\n')||'—'
       }};
     });
-    const columns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)}));
-    const extend=chosen=>!selected.size&&(chosen.period==='custom'||(chosen.period!=='current'&&chosen.extend===true));
-    const scopeNote=chosen=>extend(chosen)?t('Alle boekingen binnen de gekozen periode en de huidige filters.'):t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.');
-    const privateWeek=!selected.size&&ctx.layout==='classic'?B()?.classicPrintSnapshot?.():null;
-    const canPrintWeek=v=>!!privateWeek&&v.period==='current'&&v.layout==='week'&&!v.projectGroup&&!v.department;
+    const reportColumns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)}));
+    // Standard reports keep their own labels and fields. Follow the visible
+    // order where fields correspond, keeping combined columns together.
+    const combined={activity:'project',date:'dateTime',time:'dateTime',status:'release',vehicles:'resources',supplies:'requirements'};
+    const order=['table','classic'].includes(ctx.layout)?[...new Set((ctx.columns||[]).map(key=>combined[key]||key))]:[];
+    const ordered=order.map(key=>reportColumns.find(column=>column.key===key)).filter(Boolean);
+    let next=0;
+    const columns=reportColumns.map(column=>order.includes(column.key)?ordered[next++]:column);
+    const extend=chosen=>!selected&&(weekRequest(chosen)||chosen.period==='custom'||(chosen.period!=='current'&&chosen.extend===true));
+    const selectionNote=t('Alleen de geselecteerde boekingen worden afgedrukt.');
+    const scopeNote=chosen=>selected?selectionNote:
+      chosen.period==='current'||extend(chosen)?t('Alle boekingen binnen de gekozen periode en de huidige filters.'):
+      t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.');
+    const privateWeek=!selected&&ctx.layout==='classic'?B()?.classicPrintSnapshot?.():null;
+    const canPrintWeek=v=>!!privateWeek&&v.layout==='week'&&!v.projectGroup&&!v.department&&
+      (v.period==='current'||(v.period==='week'&&M().validDate(v.anchor)&&monday(v.anchor)===currentRange.start));
     const includePrivate=v=>canPrintWeek(v)&&v.privateWeek===true;
     function personalPrint(filtered){
       const ids=new Set(filtered.map(row=>String(row.id)));
@@ -1373,12 +1389,14 @@
         if(!byDay.has(row.date))byDay.set(row.date,[]);
         byDay.get(row.date).push(row);
       }
+      const weekWidth=weekRequest(chosen)||boardWeek(chosen)?weekLength:7;
       const dates=[...byDay.keys()].sort();
       const dayTasks=date=>(byDay.get(date)||[]).map(card).join('');
       const weekday=date=>new Date(date+'T00:00:00Z').toLocaleDateString(L.locale(),{weekday:'short',timeZone:'UTC'});
       const caption=`<caption>${esc(dateRange(chosen))}</caption>`;
       if(['week','list'].includes(chosen.layout)){
-        if(!filtered.length)return '';
+        const wholeWeek=!selected&&(weekRequest(chosen)||boardWeek(chosen));
+        if(!filtered.length&&!(wholeWeek&&chosen.layout==='week'))return '';
         // Avoid ten single-word columns on a narrow sheet. Keep each chosen
         // field and its label, grouping the secondary fields within the row.
         const compact=fields.length>5&&tight;
@@ -1386,7 +1404,7 @@
         const groups=compact?[
           ['project'],['dateTime'],['department','people','hours','release'],
           ['resources','requirements','warnings','notes']
-        ].map(keys=>fields.filter(field=>keys.includes(field.key))).filter(list=>list.length):fields.map(field=>[field]);
+        ].map(keys=>fields.filter(field=>keys.includes(field.key))).filter(list=>list.length).sort((a,b)=>fields.indexOf(a[0])-fields.indexOf(b[0])):fields.map(field=>[field]);
         const head=groups.map(list=>{
           const team=['department','people','hours','release'].includes(list[0].key);
           const label=list.length===1?list[0].label:team?t(chosen.show_hours===false?'Bezetting en status':'Bezetting en uren'):t('Details');
@@ -1401,7 +1419,10 @@
           return '<table class="cp-week-print'+(compact?' cp-tight':'')+'"><thead>'+title+'<tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>';
         }
         if(chosen.layout==='list')return table(filtered,'');
-        return dates.map(date=>table(byDay.get(date),[weekday(date),dateLabel(date),'· W'+M().isoWeekMeta(date).week].join(' '))).join('');
+        // Preserve the five or seven day headings of a printed week, even on quiet days.
+        const days=wholeWeek
+          ?Array.from({length:weekWidth},(_,i)=>M().addDays(range.start,i)):dates;
+        return days.map(date=>table(byDay.get(date)||[],[weekday(date),dateLabel(date),'· W'+M().isoWeekMeta(date).week].join(' '))).join('');
       }
       if(chosen.layout==='timeline'){
         const weeks=new Map();
@@ -1412,7 +1433,7 @@
         }
         const includeWork=chosen.show_project!==false,includeTime=chosen.show_dateTime!==false;
         return [...weeks].map(([start,tasks])=>{
-          const days=Array.from({length:7},(_,i)=>M().addDays(start,i));
+          const days=Array.from({length:weekWidth},(_,i)=>M().addDays(start,i));
           const heading='<th scope="col">'+esc(t('Details'))+'</th>';
           const axisDate=date=>tight?new Date(date+'T00:00:00Z').toLocaleDateString(L.locale(),{day:'2-digit',month:'2-digit',timeZone:'UTC'}):dateLabel(date);
           const datesHead=days.map(date=>'<th scope="col">'+esc(weekday(date))+'<br>'+esc(axisDate(date))+'</th>').join('');
@@ -1437,12 +1458,19 @@
       }
       const first=!extend(chosen)&&chosen.period==='custom' && range.start<currentRange.start?currentRange.start:range.start;
       const last=!extend(chosen)&&chosen.period==='custom' && range.end>currentRange.end?currentRange.end:range.end;
-      const width=first===last?1:7,days=[];
-      if(first<=last){
-        for(let date=width===1?first:monday(first);date<=last;date=M().addDays(date,1))days.push(date);
-        while(days.length%width)days.push(M().addDays(days.at(-1),1));
+      // Reorder whole day columns, including their dates and work, in exactly
+      // the same order as the calendar board. A one-day print stays a single cell.
+      const names=['Maandag','Dinsdag','Woensdag','Donderdag','Vrijdag','Zaterdag','Zondag'];
+      const offsets=calendarOrder||Array.from({length:weekWidth},(_,i)=>i);
+      const headings=first===last?['Dag']:offsets.map(index=>names[index]);
+      const width=headings.length,days=[];
+      if(first===last)days.push(first);
+      else if(first<last){
+        for(let start=monday(first);start<=last;start=M().addDays(start,7)){
+          const week=offsets.map(index=>M().addDays(start,index));
+          if(week.some(date=>date>=first&&date<=last))days.push(...week);
+        }
       }
-      const headings=width===1?['Dag']:['Maandag','Dinsdag','Woensdag','Donderdag','Vrijdag','Zaterdag','Zondag'];
       const cells=days.map(date=>`<td class="cp-day${M().globalNonWorking(snapshot,date)?' nonwork':''}"><strong>${esc(dateLabel(date))}</strong>${dayTasks(date)}</td>`);
       return `<table class="cp-calendar-print">${caption}<thead><tr>${headings.map(label=>`<th>${esc(t(label))}</th>`).join('')}</tr></thead><tbody>${Array.from({length:cells.length/width},(_,index)=>'<tr>'+cells.slice(index*width,(index+1)*width).join('')+'</tr>').join('')}</tbody></table>`;
     }
@@ -1453,10 +1481,11 @@
     const projects=Array.from(new Map(rows.filter(r=>r.item.projectId).map(r=>[r.item.projectId,projectLabelFromRow(r)])),([value,label])=>({value,label}));
     const boardLayout={board:'timeline',classic:'week',table:'list',calendar:'calendar'}[ctx.layout]||'list';
     return window.UI.printTable({
-      key:'dayplanning',title:t('Dagplanning'),subtitle:t('Werk, mensen en middelen'),paper:'A3 landscape',columns,rows,selectedIds:[...selected],
-      departments:C().departments?.list?.(snapshot)||[],defaults:{period:'current',extend:false,anchor:currentRange.start,end:currentRange.end,layout:boardLayout,reportScale:'100',projectGroup:'',legend:true,...Object.fromEntries(columns.map(c=>['show_'+c.key,true]))},
-      fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')},{value:'custom',label:t('Vrije periode')}]},{key:'anchor',type:'date',label:t('Planningsdatum')},{key:'end',type:'date',label:t('Einddatum'),visibleWhen:v=>v.period==='custom'},{key:'layout',label:t('Weergave'),help:selected.size?t('De afdruk blijft beperkt tot het werk dat bij openen zichtbaar of geselecteerd was.'):t('Vrije periode omvat ook dagen buiten het bord. De huidige filters blijven gelden.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')},{value:'week',label:t('Verticale weekplanning')},{value:'timeline',label:t('Horizontale tijdlijn')}]},
-        ...(!selected.size?[{key:'extend',type:'checkbox',label:t('Ook boekingen buiten de bordperiode'),visibleWhen:v=>['day','week','month'].includes(v.period)}]:[]),
+      key:'dayplanning',title:t('Dagplanning'),subtitle:t('Werk, mensen en middelen'),paper:'A3 landscape',columns,rows,
+      reportTitle:v=>t(v.layout==='week'?'Weekplanning':v.layout==='calendar'?'Kalender':v.layout==='timeline'?'Tijdlijn':'Dagplanning'),
+      departments:C().departments?.list?.(snapshot)||[],defaults:{period:'current',extend:false,anchor,end:currentRange.end,layout:boardLayout,reportScale:'100',projectGroup:'',legend:true,...Object.fromEntries(columns.map(c=>['show_'+c.key,true]))},
+      fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')},{value:'custom',label:t('Vrije periode')}]},{key:'anchor',type:'date',label:t('Planningsdatum'),visibleWhen:v=>v.period!=='current'||weekRequest(v)},{key:'end',type:'date',label:t('Einddatum'),visibleWhen:v=>v.period==='custom'},{key:'layout',label:t('Weergave'),help:selected?selectionNote:t('Week en vrije periode omvatten ook dagen buiten het bord. De huidige filters blijven gelden.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')},{value:'week',label:t('Verticale weekplanning')},{value:'timeline',label:t('Horizontale tijdlijn')}]},
+        ...(!selected?[{key:'extend',type:'checkbox',label:t('Ook boekingen buiten de bordperiode'),visibleWhen:v=>['day','month'].includes(v.period)}]:[]),
         {key:'reportScale',label:t('Schaal'),options:['80','100','120'].map(value=>({value,label:value+'%'}))},
         ...(projects.length?[{key:'projectGroup',label:t('Project'),options:[{value:'',label:t('Alle projecten')},...projects]}]:[]),
         {key:'legend',type:'checkbox',label:t('Legenda'),visibleWhen:v=>['timeline','calendar'].includes(v.layout)},

@@ -241,3 +241,130 @@ test('calendar | edit a new Gantt source, then return it to backlog, reload exac
   await expect(card(source)).toHaveCount(0);
   expect((await state()).planningAssignments.filter(a=>a.ganttTaskId==='T-N03')).toHaveLength(1);
 });
+
+async function contextAction(f,node,action) {
+  await node.click({button:'right'});
+  await f.locator('[data-context-action="'+action+'"]').click();
+}
+
+for(const layout of ['classic','calendar','table','board']){
+  test(layout+' | sort rows and columns both ways without moving hours, then reopen',async({page,context,baseURL,request})=>{
+    const {f,day,state}=await open({page,context,baseURL,request},layout);
+    const before=(await state()).planningAssignments;
+    const monday=day(DAYPLANNING_DATE);
+    const area=['classic','calendar'].includes(layout)?monday:f.locator('.dp-desktop-content');
+    const timeline=layout==='board',calendar=layout==='calendar';
+    const columns=timeline?f.locator('.dp-group-chip'):calendar?f.locator('[data-board-day="2026-12-07"] [data-weekday],[data-board-day="2026-12-08"] [data-weekday]'):area.locator('th[data-column]');
+    const columnKey=timeline?'group':calendar?'weekday':'column';
+    const currentColumns=()=>columns.evaluateAll((nodes,key)=>nodes.map(n=>[n.dataset[key],n.getBoundingClientRect().x]).sort((a,b)=>a[1]-b[1]).map(n=>n[0]),columnKey);
+    const rows=timeline?area.locator('.dp-resource-row'):area.locator('[data-order-row]');
+    const currentRows=()=>rows.evaluateAll(nodes=>nodes.map(n=>n.dataset.rowKey||n.dataset.orderRow));
+    const firstTwo=async get=>(await get()).slice(0,2);
+    const cols=await firstTwo(currentColumns);
+    expect(cols).toHaveLength(2);
+    const calendarColumn=key=>f.locator('[data-board-day="2026-12-0'+(6+Number(key))+'"] [data-weekday]');
+    const col0=calendar?calendarColumn(cols[0]):columns.first();
+    const col1=calendar?calendarColumn(cols[1]):columns.nth(1);
+    await col0.dragTo(col1);
+    await expect.poll(()=>firstTwo(currentColumns)).toEqual([...cols].reverse());
+    await contextAction(f,calendar?col0:columns.nth(1),'order-prev');
+    await expect.poll(()=>firstTwo(currentColumns)).toEqual(cols);
+    await (calendar?col0:columns.first()).press('Alt+Shift+ArrowRight');
+    await expect.poll(()=>firstTwo(currentColumns)).toEqual([...cols].reverse());
+    if(timeline)await f.locator('button[data-lens="people"]').click();
+    const ids=await firstTwo(currentRows);
+    expect(ids).toHaveLength(2);
+    const grip=timeline?'[data-row-drag]':layout==='table'?'[data-sort-handle]':'.dp-dated-grip';
+    await rows.first().locator(grip).dragTo(rows.nth(1));
+    await expect.poll(()=>firstTwo(currentRows)).toEqual([...ids].reverse());
+    await contextAction(f,timeline?rows.nth(1).locator('.dp-row-label'):rows.nth(1),'order-prev');
+    await expect.poll(()=>firstTwo(currentRows)).toEqual(ids);
+    await (timeline?rows.first().locator(grip):rows.first()).press('Alt+Shift+ArrowDown');
+    await expect.poll(()=>firstTwo(currentRows)).toEqual([...ids].reverse());
+    await page.reload();
+    await expect(f.getByTestId("dayplanning-board")).toHaveAttribute("data-ready","true");
+    await expect.poll(()=>firstTwo(currentRows)).toEqual([...ids].reverse());
+    if(!timeline)await expect.poll(()=>firstTwo(currentColumns)).toEqual([...cols].reverse());
+    expect((await state()).planningAssignments).toEqual(before);
+  });
+}
+
+test('classic | immediate free row, inline cells, insert between jobs, duplicate, delete, reopen and print',async({page,context,baseURL,request})=>{
+  const {f,day,state}=await open({page,context,baseURL,request},'classic');
+  const before=(await state()).planningAssignments, monday=day(DAYPLANNING_DATE);
+  const lines=monday.locator('[data-classic-line]'), rows=monday.locator('tbody tr');
+  await monday.locator('header [data-action=classic-line]').click();
+  await expect(lines).toHaveCount(1);
+  await expect(f.locator('.cws-modal')).toHaveCount(0);
+  await lines.locator('[data-free-cell=project]').dblclick();
+  await lines.locator('input').fill('Pauze');
+  await page.keyboard.press('Tab');
+  await lines.locator('input').fill('Geen boeking');
+  await page.keyboard.press('Enter');
+  await lines.locator('[data-sort-handle]').dragTo(rows.nth(1));
+  await expect(rows.nth(1)).toHaveAttribute('data-classic-line',/.+/);
+  await contextAction(f,lines.first(),'line-duplicate');
+  await expect(lines).toHaveCount(2);
+  await expect(rows.nth(2)).toContainText('Geen boeking');
+  await contextAction(f,lines.nth(1),'line-delete');
+  await contextAction(f,rows.nth(2),'line-above');
+  await expect(lines).toHaveCount(2);
+  await expect(rows.nth(2).locator('.dp-line-value').first()).toBeEmpty();
+  await page.reload();
+  await expect(rows.nth(1)).toContainText('Pauze');
+  await expect(rows.nth(2)).toHaveAttribute('data-classic-line',/.+/);
+  await expect(f.getByTestId('dp-metric-required')).toHaveText('15');
+  await f.locator('[data-print-current]').click();
+  const preview=f.frameLocator('#cwsPrintPreview');
+  await expect(preview.locator('[data-print-row]')).toHaveCount(5);
+  await expect(preview.locator('body')).not.toContainText('Pauze');
+  await f.locator('#cwsPrint-privateWeek').check();
+  await expect(preview.locator('tbody tr').nth(1)).toContainText('Pauze');
+  await expect(preview.locator('[data-personal-line]')).toHaveCount(2);
+  expect((await state()).planningAssignments).toEqual(before);
+});
+
+test('classic | PDF filename is set on output, embedded module and outer browser tab during print only',async({page,context,baseURL,request})=>{
+  const {f}=await open({page,context,baseURL,request},'classic');
+  const initial=await page.title();
+  await f.locator('[data-print-current]').click();
+  await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();
+  const expected=await page.evaluate(()=>'Weekplanning – '+new Date().toLocaleDateString('nl-NL',{day:'2-digit',month:'2-digit',year:'numeric'}));
+  await expect.poll(()=>f.frameLocator('#cwsPrintPreview').locator('title').textContent()).toBe(expected);
+  await f.locator('body').evaluate(body=>{
+    const win=body.ownerDocument.defaultView;
+    const observer=new win.MutationObserver(()=>{
+      const frame=body.querySelector('#cwsPrintOutput');
+      if(!frame)return;
+      observer.disconnect();
+      frame.contentWindow.print=()=>{
+        win.top.printTitles=[frame.contentDocument.title,win.document.title,win.top.document.title];
+        frame.contentWindow.dispatchEvent(new Event('afterprint'));
+      };
+    });
+    observer.observe(body,{childList:true});
+  });
+  await f.locator('#cwsPrintConfirm').click();
+  await expect.poll(()=>page.evaluate(()=>window.printTitles)).toEqual([expected,expected,expected]);
+  await expect(page).toHaveTitle(initial);
+});
+
+test('table | reordering under a project filter keeps hidden rows in their original positions and does not reschedule',async({page,context,baseURL,request})=>{
+  const {f,state}=await open({page,context,baseURL,request},'table');
+  const before=(await state()).planningAssignments;
+  const rows=f.locator('.dp-table-scroll [data-order-row]');
+  const ids=()=>rows.evaluateAll(nodes=>nodes.map(n=>n.dataset.assignmentId));
+  const order=await ids(),expected=order.slice();
+  await f.locator('[data-action=filters]').click();
+  const project=f.locator('[data-dp=projectId]');
+  await project.selectOption('P-26041');
+  await expect(rows).toHaveCount(3);
+  const [first,second]=await ids();
+  expected[order.indexOf(first)]=second;
+  expected[order.indexOf(second)]=first;
+  await rows.first().press('Alt+Shift+ArrowDown');
+  await rows.first().press('Alt+Shift+ArrowRight');
+  await project.selectOption('');
+  await expect.poll(ids).toEqual(expected);
+  expect((await state()).planningAssignments).toEqual(before);
+});

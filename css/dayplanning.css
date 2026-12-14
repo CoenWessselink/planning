@@ -312,3 +312,19 @@ html:has(.dp-board){scroll-behavior:auto}
 .dp-dated [data-action=add-day]{font-weight:700;color:var(--dp-blue)}
 @media(pointer:coarse){.dp-dated .dp-icon-btn,.dp-dated-grip{min-width:36px;min-height:36px}}
 @media print{.dp-dated-grip,.dp-dated .dp-icon-btn{display:none}}
+
+/* Move display rows independently of the booked time. */
+.dp-context-menu{max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain}
+.dp-context-menu [data-context-action="order-prev"]{border-top:1px solid var(--dp-border)}
+.dp-board .dp-table-scroll .dp-check-col,.dp-board .dp-table-scroll td:first-child{min-width:60px;white-space:nowrap}
+.dp-board .dp-table-scroll [data-sort-handle],.dp-board .dp-classic [data-sort-handle]{display:inline-block;padding-right:6px;vertical-align:middle}
+.dp-board [data-weekday],.dp-board [data-row-drag]{cursor:grab}
+.dp-board .dp-group-row [data-row-drag]:before,.dp-board [data-weekday]:before{content:"⠿";color:var(--dp-muted);margin-right:4px}
+.dp-board .dp-calendar .dp-dated-day{grid-row:var(--week-row)}
+.dp-board [data-order-row].dp-drop-target>td{box-shadow:inset 0 -2px #176be8}
+.dp-board [data-classic-line] td{height:34px;cursor:text;white-space:pre-wrap}
+.dp-board [data-classic-line]:is(:focus,:hover,:focus-within) td{background:#f1f7ff}
+.dp-board .dp-line-value input{width:100%;min-width:0;box-sizing:border-box}
+.dp-free-fields label{display:flex;flex-direction:column;gap:4px}
+.dp-free-fields input{width:100%;box-sizing:border-box}
+@media print{.dp-board [data-sort-handle],.dp-board [data-weekday]:before,.dp-board .dp-group-row [data-row-drag]:before{display:none}}

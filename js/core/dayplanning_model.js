@@ -387,7 +387,7 @@
       const item = items[i], raw = input[i], before = existing.get(raw.id) || arr(st.planningAssignments).find(row => row.id === item.id), span = interval(item);
       if (!item.id || seen.has(item.id)) issue("error", "DUPLICATE_ID", "Een werkpakket moet een unieke identiteit hebben.", item); seen.add(item.id);
       if (!item.projectId || !Object.hasOwn(st.projects?.byId || {}, item.projectId)) issue("error", "PROJECT_REQUIRED", "Kies een bestaand project.", item);
-      if (!item.departmentId) issue("error", "DEPARTMENT_REQUIRED", "Kies een afdeling.", item);
+      if (item.releaseStatus === "released" && !item.departmentId.trim()) issue("error", "DEPARTMENT_REQUIRED", "Kies voor vrijgave een afdeling.", item);
       if (!validDate(item.date)) issue("error", "DATE_INVALID", "Kies een geldige datum.", item);
       if (raw.shiftError) issue("error", "OUTSIDE_DAY", raw.shiftError, item);
       if (number(raw.hours) === null || item.hours < 0 || item.hours > 1e7) issue("error", "HOURS_INVALID", "Benodigde mensuren moeten een niet-negatief getal zijn.", item);

@@ -66,8 +66,8 @@ test('narrow planning reports keep selected data and localise the department cap
   await f.locator('#cwsPrint-orientation').selectOption('portrait');
   for(const layout of ['list','week']){
     await f.locator('#cwsPrint-layout').selectOption(layout);
-    await expect(preview.locator('thead th[scope=col]')).toHaveCount(4);
-    await expect(preview.locator('.cp-week-day')).toHaveCount(layout==='week'?1:0);
+    await expect(preview.locator('thead th[scope=col]')).toHaveCount(layout==='week'?28:4);
+    await expect(preview.locator('.cp-week-day')).toHaveCount(layout==='week'?7:0);
     await expect(preview.locator('body')).toContainText('All departments within selection');
     await expect(preview.locator('[data-print-row]')).toHaveCount(5);
     await expect(preview.locator('body')).toContainText('Werkplan 57');

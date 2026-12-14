@@ -3,6 +3,23 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Optioneel": {"en": "Optional", "de": "Optional"},
+    "Kies voor vrijgave een afdeling.": {"en": "Choose a department before releasing the work package.", "de": "Wählen Sie vor der Freigabe eine Abteilung aus."},
+    "Selectie afdrukken": {"en": "Print selection", "de": "Auswahl drucken"},
+    "Alleen de geselecteerde boekingen worden afgedrukt.": {"en": "Only selected bookings will be printed.", "de": "Nur die ausgewählten Buchungen werden gedruckt."},
+    "Week en vrije periode omvatten ook dagen buiten het bord. De huidige filters blijven gelden.": {"en": "Week and custom periods include days outside the board. Current filters still apply.", "de": "Woche und freier Zeitraum enthalten auch Tage außerhalb der Plantafel. Die aktuellen Filter gelten weiterhin."},
+    "Weekplanning": {"en": "Weekly schedule", "de": "Wochenplanung"},
+    "Rij omhoog": {"en": "Move row up", "de": "Zeile nach oben"},
+    "Rij omlaag": {"en": "Move row down", "de": "Zeile nach unten"},
+    "Kolom naar links": {"en": "Move column left", "de": "Spalte nach links"},
+    "Kolom naar rechts": {"en": "Move column right", "de": "Spalte nach rechts"},
+    "Vrije regel erboven": {"en": "Insert blank row above", "de": "Leerzeile darüber einfügen"},
+    "Vrije regel eronder": {"en": "Insert blank row below", "de": "Leerzeile darunter einfügen"},
+    "Vrije regel dupliceren": {"en": "Duplicate free row", "de": "Freie Zeile duplizieren"},
+    "Vrije regel verwijderen": {"en": "Delete free row", "de": "Freie Zeile löschen"},
+    "Dubbelklik om tekst in te voeren": {"en": "Double-click to enter text", "de": "Doppelklicken, um Text einzugeben"},
+    "Verplaats binnen dezelfde groep.": {"en": "Move within the same group.", "de": "Innerhalb derselben Gruppe verschieben."},
+    "Kolomvolgorde veranderen": {"en": "Reorder columns", "de": "Spalten neu anordnen"},
     "Ongeldige activiteitdetails.":{"en":"Invalid activity details.","de":"Ungültige Aktivitätsdetails."},
     "Vul een geldig positief bedrag in.":{"en":"Enter a valid non-negative amount.","de":"Geben Sie einen gültigen nicht negativen Betrag ein."},
     "Kies een geldige deadline.":{"en":"Choose a valid deadline.","de":"Wählen Sie eine gültige Frist."},
