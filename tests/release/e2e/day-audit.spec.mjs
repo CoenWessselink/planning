@@ -368,3 +368,54 @@ test('table | reordering under a project filter keeps hidden rows in their origi
   await expect.poll(ids).toEqual(expected);
   expect((await state()).planningAssignments).toEqual(before);
 });
+
+test('named views restore only the active row and weekday order and never revert private line text',async({page,context,baseURL,request})=>{
+  const {f,day,state}=await open({page,context,baseURL,request},'classic');
+  const before=(await state()).planningAssignments;
+  const monday=day(DAYPLANNING_DATE);
+  const preset=f.locator('[data-dp=preset]'), layout=f.locator('[data-dp=layout]');
+  const rows=monday.locator('[data-order-row]');
+  const rowIds=()=>rows.evaluateAll(els=>els.map(el=>el.dataset.orderRow));
+  const weekdays=f.locator('[data-weekday]');
+  const dayKeys=()=>weekdays.evaluateAll(els=>els.filter(el=>el.closest('[data-board-day]').dataset.boardDay>='2026-12-07'&&el.closest('[data-board-day]').dataset.boardDay<='2026-12-11')
+    .sort((a,b)=>a.getBoundingClientRect().x-b.getBoundingClientRect().x).map(el=>el.dataset.weekday));
+  const save=async name=>{
+    await f.locator('[data-action=save-view]').click();
+    await f.getByRole('textbox',{name:'Naam van deze weergave'}).fill(name);
+    await f.getByRole('button',{name:'Opslaan',exact:true}).click();
+    await expect(preset.locator('option').filter({hasText:name})).toHaveCount(1);
+  };
+  await monday.locator('header [data-action=classic-line]').click();
+  await rows.last().press('Alt+Shift+ArrowUp');
+  const ordered=await rowIds();
+  await save('Montageploeg');
+  const cell=monday.locator('[data-free-cell=project]');
+  await cell.dblclick();
+  await cell.locator('input').fill('Later toegevoegd');
+  await page.keyboard.press('Enter');
+  await rows.first().press('Alt+Shift+ArrowDown');
+  await expect.poll(rowIds).not.toEqual(ordered);
+  await layout.selectOption('calendar');
+  await monday.locator('[data-weekday]').press('Alt+Shift+ArrowRight');
+  const reordered=await dayKeys();
+  await save('Kalenderploeg');
+  await monday.locator('[data-weekday]').press('Alt+Shift+ArrowRight');
+  const altered=await dayKeys();
+  expect(altered).not.toEqual(reordered);
+  await preset.selectOption({label:'Montageploeg'});
+  await expect.poll(rowIds).toEqual(ordered);
+  await expect(cell).toContainText('Later toegevoegd');
+  await layout.selectOption('calendar');
+  await expect.poll(dayKeys).toEqual(altered);
+  await page.reload();
+  await expect(preset.locator('option')).toHaveCount(3);
+  await preset.selectOption({label:'Kalenderploeg'});
+  await expect.poll(dayKeys).toEqual(reordered);
+  await preset.selectOption({label:'Montageploeg'});
+  await expect.poll(rowIds).toEqual(ordered);
+  await expect(cell).toContainText('Later toegevoegd');
+  const st=await state();
+  expect(st.planningAssignments).toEqual(before);
+  expect(st.ui.dayPlanningBoard).not.toHaveProperty('orders');
+  expect(st.ui.dayPlanningBoard).not.toHaveProperty('savedViews');
+});

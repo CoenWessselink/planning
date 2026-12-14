@@ -500,14 +500,16 @@
     const selected=c.view.layout==="monitor"||ids==null?null:new Set(ids.map(String));
     const items=selected?c.items.filter(item=>selected.has(String(item.id))):c.items;
     const layout=c.view.layout,rows=items.map(item=>({id:String(item.id),departmentId:item.departmentId,item,values:{work:item.title||t("Los werkpakket"),project:c.projectName(item.projectId),date:item.date,hours:number(item.hours)}}));
+    // Freeze each side independently. An assignment visible on one side may be hidden on the other.
+    const paneIds=layout==="split"&&c.range.availabilityFilter?new Map([c.r02.split.left,c.r02.split.right].map(pane=>[pane,c.getPaneIds(pane)])):null;
     function printTimeline(list,pane){
       const departmentId=pane.departmentId==="__current__"?c.view.departmentId:pane.departmentId;
-      const subset=list.filter(item=>(!departmentId||c.departmentId(item.departmentId)===c.departmentId(departmentId))&&c.matchesQuery(item,pane.query));
+      const subset=list.filter(item=>paneIds?paneIds.get(pane).has(String(item.id)):(!departmentId||c.departmentId(item.departmentId)===c.departmentId(departmentId))&&c.matchesQuery(item,pane.query));
       return `<table class="r02-print-timeline"><thead><tr><th>${esc(t("Project / werk"))}</th><th>${esc(t("Datum / tijd"))}</th></tr></thead><tbody>${subset.map(item=>{const start=c.model.timeMinutes(item.startTime),end=c.model.timeMinutes(item.endTime),valid=start!==null&&end!==null&&end>start;return `<tr data-print-row="${esc(item.id)}"><td>${esc(c.projectName(item.projectId))}<br>${esc(item.title||t("Los werkpakket"))}<br>${esc(resourceIds(item).map(c.resourceName).join(", "))}</td><td>${esc(item.date)}<br>${esc(item.startTime||"—")}–${esc(item.endTime||"—")}${valid?`<div class="r02-print-axis"><i style="margin-left:${start/1440*100}%;width:${(end-start)/1440*100}%"></i></div>`:""}</td></tr>`;}).join("")}</tbody></table>`;
     }
     return root.UI.printTable({key:"dayplanning-r02-"+layout,title:t(layouts.find(([key])=>key===layout)?.[1]||"Dagplanning"),subtitle:c.range.start+" – "+c.range.end,paper:"A3 landscape",rows,departments:c.departments,
       columns:[["project","Project"],["work","Activiteit"],["date","Datum"],["hours","Mensuren"]].map(([key,label])=>({key,label:t(label)})),
-      description:t(selected?"Alleen de geselecteerde boekingen worden afgedrukt.":"Zichtbare selectie bij openen"),summary:filtered=>filtered.length+" "+t("Werkpakketten"),extraCss:printCss,
+      description:t(selected?"Alleen de geselecteerde boekingen worden afgedrukt.":"Zichtbare selectie bij openen"),summary:filtered=>[filtered.length+" "+t("Werkpakketten"),c.range.availabilityFilter].filter(Boolean).join(" · "),extraCss:printCss,
       renderRows:filtered=>{
         const printContext={...c,items:filtered.map(row=>row.item),canEdit:()=>false,selected:new Set(),print:true};
         if(layout==="split")return `<div class="r02-split-print">${["left","right"].map(key=>`<section><h3>${esc(t(key==="left"?"Linker tijdlijn":"Rechter tijdlijn"))}</h3>${printTimeline(printContext.items,c.r02.split[key])}</section>`).join("")}</div>`;

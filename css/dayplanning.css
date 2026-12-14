@@ -328,3 +328,6 @@ html:has(.dp-board){scroll-behavior:auto}
 .dp-free-fields label{display:flex;flex-direction:column;gap:4px}
 .dp-free-fields input{width:100%;box-sizing:border-box}
 @media print{.dp-board [data-sort-handle],.dp-board [data-weekday]:before,.dp-board .dp-group-row [data-row-drag]:before{display:none}}
+.dp-board .dp-classic .dp-table th[data-column]{position:relative}
+.dp-board .dp-table:has(th.dp-measure-width){table-layout:auto!important;width:1px!important;min-width:0!important}
+.dp-board .dp-table .dp-measure-width,.dp-board .dp-table .dp-measure-width .dp-link{width:auto!important;max-width:none!important;white-space:nowrap!important}

@@ -1495,6 +1495,7 @@
       validate:chosen=>{printRange(chosen);if(!includePrivate(chosen)&&!columns.some(c=>chosen['show_'+c.key]!==false))throw new Error(t('Selecteer minstens één kolom.'));},
       filterRow:(row,chosen)=>{const value=printRange(chosen);return (visibleIds.has(row.id)||extend(chosen))&&(!chosen.projectGroup||String(row.item.projectId)===chosen.projectGroup)&&row.date>=value.start&&row.date<=value.end;},
       summary:(filtered,chosen)=>{const value=printRange(chosen),metrics=M().metrics(snapshot,filtered.map(row=>row.item),'',{departmentId:ctx.departmentId,start:value.start,end:value.end});const values=[dateRange(chosen),filtered.length+' '+t('planningregels')];
+        if(range.availabilityFilter)values.push(range.availabilityFilter);
         if(!includePrivate(chosen)&&chosen.show_hours!==false)values.push(fmt(metrics.requiredHours)+' '+t('uur')+' ('+t('benodigde mensuren')+')',fmt(metrics.assignedHours)+' '+t('ingeplande mensuren'),fmt(metrics.machineHours)+' '+t('machineuren'));
         if(chosen.legend&&['timeline','calendar'].includes(chosen.layout)){
           values.push(t(chosen.layout==='timeline'&&chosen.show_dateTime!==false?'Blauwe balk = tijdvak binnen 24 uur · stippellijn = plandag':'Blauwe lijn = werkpakket'),t('Grijs = niet-werkdag'));

@@ -1,0 +1,59 @@
+/* Screen-only personal preference. The report renderer uses its own document. */
+@media screen and (max-width:560px) {
+  .dp-subnav [data-action=dark-mode] span:last-child{display:none}
+  .dp-subnav [data-action=dark-mode] span:first-child{font-size:18px}
+  .dp-subnav{flex-wrap:wrap}
+}
+@media screen {
+  #cpRoot .dp-board[data-dp-theme=dark] {
+    color-scheme:dark;
+    --dp-bg:#101c2a;
+    --dp-panel:#192b3e;
+    --dp-raised:#233d56;
+    --dp-active:#214c74;
+    --dp-border:#486783;
+    --dp-ink:#f2f7ff;
+    --dp-muted:#c0d3e6;
+    --dp-blue:#9cd0ff;
+    --dp-warning:#ffd285;
+    color:var(--dp-ink);
+    background:var(--dp-bg);
+    scrollbar-color:#7596b6 var(--dp-panel);
+  }
+  #cpRoot [data-dp-theme=dark] :is(.dp-scroll,.dp-groupbar,.dp-filters,.dp-palette,.dp-table,.dp-table td,.dp-timeline-row,.dp-row-label,.dp-track,.dp-empty,.dp-mobile-card,.dp-mobile-resource-head,.r02-location-group,.r02-map-empty,.r02-kanban-column,.r02-signals,.r02-split-pane,.r02-kpis article) {
+    background:var(--dp-panel);color:var(--dp-ink);border-color:var(--dp-border);
+  }
+  #cpRoot [data-dp-theme=dark] :is(.dp-btn,.dp-select,.dp-input,.dp-line-value input,.dp-pickcard,.dp-table th,.dp-group-chip,.dp-dated-day header,.dp-group-row,.dp-group-row>button,.dp-axis-title,.dp-axis-row,.dp-axis,.dp-axis-cell,.dp-block,.dp-calendar article,.r02-heatmap th,.r02-split-pane h3,.r02-workcard,.r02-move,.r02-kanban-column h3>span:not(.r02-order-buttons)) {
+    background:var(--dp-raised);color:var(--dp-ink);border-color:var(--dp-border);
+  }
+  #cpRoot [data-dp-theme=dark] :is(.dp-group-row>button,.dp-table th,.dp-dated-day header,.dp-btn.active,.dp-btn[aria-pressed=true],.dp-link,.r02-kpis strong){color:var(--dp-blue)}
+  #cpRoot [data-dp-theme=dark] :is(.dp-btn.active,.dp-btn[aria-pressed=true],.dp-selectionbar,.dp-table tr.is-selected td,.r02-workcard.is-selected,.dp-btn:hover:enabled,.dp-axis-cell:hover,.dp-icon-btn:hover,.dp-table tr:hover td,.r02-move:hover:enabled,[data-classic-line]:focus-within td) {
+    background:var(--dp-active);color:var(--dp-ink);border-color:var(--dp-blue);
+  }
+  #cpRoot [data-dp-theme=dark] :is(h2,h3,h4,.r02-view){color:var(--dp-ink)}
+  #cpRoot [data-dp-theme=dark] .dp-btn.primary{background:#1762bc;color:#fff;border-color:#76b6ff}
+  #cpRoot [data-dp-theme=dark] :is(.dp-block-sub,.dp-empty-track,.dp-grip,.dp-row-grip,.r02-monitor-status,.r02-monitor header p,.r02-workcard small,.r02-location-group>small,.r02-heatmap th small){color:var(--dp-muted)}
+  #cpRoot [data-dp-theme=dark] input::placeholder{color:var(--dp-muted);opacity:1}
+  #cpRoot [data-dp-theme=dark] .dp-scroll{scrollbar-color:#7596b6 var(--dp-panel)}
+  #cpRoot [data-dp-theme=dark] .dp-grid-lines{background-image:linear-gradient(to right,transparent calc(100% - 1px),var(--dp-border) calc(100% - 1px))}
+  #cpRoot [data-dp-theme=dark] :is(.dp-nonworking,.dp-unavailable,.dp-unavailable span){background:#344963;color:var(--dp-ink)}
+  #cpRoot [data-dp-theme=dark] .dp-blocked-time{background:repeating-linear-gradient(135deg,#27374a,#27374a 4px,#394c61 4px,#394c61 8px)}
+  #cpRoot [data-dp-theme=dark] :is(.dp-block,.dp-calendar article,.r02-workcard){border-left-color:color-mix(in srgb,var(--dp-card-accent,var(--r02-card-accent,var(--dp-blue))) 60%,#fff)}
+  #cpRoot [data-dp-theme=dark] .has-attention{border-left-color:var(--dp-warning)}
+  #cpRoot [data-dp-theme=dark] :is(.r02-workcard .r02-warning,.r02-kpis [data-r02-kpi=late]){color:var(--dp-warning)}
+  #cpRoot [data-dp-theme=dark] .dp-drop-target{background-color:var(--dp-active)!important}
+  #cpRoot [data-dp-theme=dark] .r02-location-map{background:var(--dp-panel);fill:var(--dp-ink)}
+  #cpRoot [data-dp-theme=dark] .r02-location-map rect{fill:var(--dp-raised)}
+  #cpRoot [data-dp-theme=dark] .r02-location-map path{stroke:var(--dp-border)}
+  #cpRoot [data-dp-theme=dark] .r02-heat-free{background:#184138;color:#acffdf}
+  #cpRoot [data-dp-theme=dark] .r02-heat-full{background:#514321;color:#ffe8a6}
+  #cpRoot [data-dp-theme=dark] .r02-heat-over{background:#653037;color:#ffd9df}
+  #cpRoot [data-dp-theme=dark] :is(.r02-heat-none,.r02-heat-unknown){background:var(--dp-raised);color:var(--dp-muted)}
+
+  /* These selectors are active only inside the four-panel component. */
+  :host([data-dp-dark]) :is(section,[role=option],dialog,dialog button,.choices button,input,select){background:var(--dp-panel);color:var(--dp-ink);border-color:var(--dp-border)}
+  :host([data-dp-dark]) :is(.settings summary,strong,dialog b,[role=option] span){color:var(--dp-blue)}
+  :host([data-dp-dark]) :is(small,strong span){color:var(--dp-muted)}
+  :host([data-dp-dark]) input::placeholder{color:var(--dp-muted);opacity:1}
+  :host([data-dp-dark]) :is([role=option][aria-selected=true],[role=option]:hover,button:hover,button:focus-visible){background:var(--dp-active);color:var(--dp-ink);outline-color:var(--dp-blue)}
+}

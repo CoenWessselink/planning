@@ -3,6 +3,7 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Donkere modus": {"en":"Dark mode","de":"Dunkler Modus"},
     "Optioneel": {"en": "Optional", "de": "Optional"},
     "Kies voor vrijgave een afdeling.": {"en": "Choose a department before releasing the work package.", "de": "Wählen Sie vor der Freigabe eine Abteilung aus."},
     "Selectie afdrukken": {"en": "Print selection", "de": "Auswahl drucken"},
@@ -73,6 +74,7 @@
     "Kopie als nieuw werkpakket":{"en":"Copy as new work package","de":"Als neues Arbeitspaket kopieren"},
     "Vrij":{"en":"Free","de":"Frei"},
     "Alle fasen":{"en":"All phases","de":"Alle Phasen"},
+    "Alleen beschikbare resources":{"en":"Available resources only","de":"Nur verfügbare Ressourcen"},
     "Alleen beschikbaar in onderlijsten":{"en":"Only available people and resources in lower lists","de":"In unteren Listen nur verfügbare Personen und Ressourcen"},
     "Planning op de gekozen dag. Controleer externe reserveringen en transport in Materiaalplanning.":{"en":"Selected day in Planning. Check external reservations and transport in Material planning.","de":"Gewählter Tag in Planning. Externe Reservierungen und Transport in der Materialplanung prüfen."},
     "Kies een begin- en eindtijd op dezelfde dag.":{"en":"Select start and end times on the same day.","de":"Start und Ende am selben Tag wählen."},
