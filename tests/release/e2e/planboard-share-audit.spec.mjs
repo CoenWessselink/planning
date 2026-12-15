@@ -176,7 +176,15 @@ test('Ctrl-klik deelt losse cellen en laat de kruisende waarden buiten de ontvan
     await expect(reader.locator('tbody td')).toHaveText(['2026-12-14','','','Zuid']);
     const data=await guest.request.get('/api/planboard-revisions?id='+new URL(href).searchParams.get('id'));
     expect(data.ok()).toBe(true);
-    expect(await data.text()).not.toMatch(/2026-12-15|Noord/);
+    const payload=await data.json();
+    // Metadata timestamps can fall on the same day as an unselected cell.
+    // Check the precise projection and all other fields for unintended content.
+    expect(payload.revision.document.rows.map(row=>row.cells)).toEqual([
+      {c0:{text:'2026-12-14'}},{c1:{text:'Zuid'}}
+    ]);
+    const {createdAt,...revision}=payload.revision;
+    const {acknowledgedAt,expiresAt,...rest}=payload;
+    expect(JSON.stringify({...rest,revision})).not.toMatch(/2026-12-15|Noord/);
   }finally{await guest.close();}
 });
 

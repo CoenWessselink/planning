@@ -163,7 +163,7 @@ test('één revisie bewaren en tweemaal delen met behoud van ontvangers en revis
     await reader.goto(target.pathname+target.search);
     expect((await projection).status()).toBe(200);
     await expect(reader.locator('#meta')).toContainText(revision.revNo);
-    await expect(reader.locator('#meta')).toContainText('2026-11-30 – 2026-12-01');
+    await expect(reader.locator('#schedule .revision-period')).toHaveText('30 nov 2026 – 1 dec 2026');
     await expect(reader.locator('#schedule li strong')).toHaveText(['Voorbereiding','Werkvoorbereiding']);
     await expect(reader.locator('#actions a')).toHaveAttribute('href',/format=pdf/);
   }finally{await reader.close();}
