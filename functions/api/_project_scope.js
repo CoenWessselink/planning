@@ -2,6 +2,8 @@
    supplies its own grants and a partial document never replaces the full state. */
 import { httpError, assertDayPlanningShape, assertDayPlanningChanges, isDayPlanningRecord } from './_validation.js';
 import { departmentIndex, authorizeDepartmentState } from './_department_scope.js';
+import { availableProject } from './_project_members.js';
+import { GANTT_PACKAGE_SQL } from './_module_scope.js';
 import '../../js/core/capacity-r02-model.js';
 import '../../js/core/gantt-hierarchy.js';
 import { calculateProjectSources } from './_gantt_sources.js';
@@ -64,6 +66,7 @@ export function projectWriteAuthorizationStatements(db, user) {
       EXISTS(SELECT 1 FROM cws_memberships m JOIN cws_companies c ON c.id=m.company_id
         WHERE m.company_id=? AND lower(m.email)=lower(?) AND m.active=1
           AND m.role=? AND m.access_scope=? AND json(m.department_ids_json)=json(?)
+          AND (m.access_scope='company' OR ${GANTT_PACKAGE_SQL})
           AND c.status='active' AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
           AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now'))))
       AND (SELECT COUNT(*) FROM cws_project_members p WHERE p.company_id=? AND lower(p.email)=lower(?) AND p.active=1
@@ -90,7 +93,8 @@ function resourcesFor(state) {
   return rows;
 }
 function policy(state, user) {
-  const departments = departmentIndex(state), resources = resourcesFor(state), grants = activeProjectGrants(user);
+  const departments = departmentIndex(state), resources = resourcesFor(state);
+  const grants = activeProjectGrants(user).filter(grant => availableProject(state.projects?.byId, grant.projectId));
   const ownResources = new Set([...resources].filter(([, row]) => norm(row.email) && norm(row.email) === norm(user.email)).map(([id]) => id));
   const assignments = list(state.planningAssignments);
   const modelRows = new Map(Object.entries(state.ganttV2?.byProject || {}).map(([id, model]) => [id, new Map(list(model.rows).map(row => [String(row.id), row]))]));
@@ -108,7 +112,7 @@ function policy(state, user) {
   };
   const eligible = (projectId, row, minimum = 0) => grants.filter(grant => grant.projectId === String(projectId) && rank[grant.role] >= minimum &&
     (grant.scopeKind === 'project' || (grant.scopeKind === 'departments' && list(grant.departmentIds).includes(rowDepartment(projectId, row))) || (grant.scopeKind === 'own' && isOwned(projectId, row))));
-  const projects = new Set(grants.map(grant => grant.projectId).filter(id => own(state.projects?.byId, id)));
+  const projects = new Set(grants.map(grant => grant.projectId));
   const projectDepartments = new Map([...projects].map(id => [id, new Set()]));
   const addDepartment = (projectId, dept) => { const canonical = departments.canonical(dept); if (canonical) projectDepartments.get(String(projectId))?.add(canonical); };
   for (const projectId of projects) {
@@ -201,7 +205,7 @@ function emptyView(user) {
   const empty = () => ({ order: [], byId: {} });
   return {
     schemaVersion: 12, meta: { dirty: false }, user: { name: user.display_name || user.email, email: user.email, role: 'viewer' },
-    ui: { role: 'Viewer', lastApp: 'projecten', lastTab: 'Alle', planView: 'week', scroll: {} }, globalState: {}, auditLog: [],
+    ui: { role: 'Viewer', lastApp: 'gantt', lastTab: 'Alle', planView: 'week', scroll: {} }, globalState: {}, auditLog: [],
     projects: { ...empty(), deptHours: [] }, resources: empty(), departments: empty(), tasks: { byProject: {} },
     allocations: { byWeek: {} }, planbord: { byDeptWeek: {} }, planningAssignments: [], resourceAvailability: [], portalInvites: [],
     projectOverview: { notesByProject: {}, statusByProject: {}, progressByProject: {}, feedbackByProject: {}, updatedAtByProject: {}, taskProgressHistory: [] },
@@ -221,6 +225,7 @@ function emptyView(user) {
 export function projectStateView(state, user) {
   if (!isProjectScoped(user)) return state;
   const p = policy(state, user), view = emptyView(user), usedDepartments = new Set(), usedResources = new Set(p.ownResources);
+  if (!p.projects.size) return view;
   for (const id of p.projects) {
     view.projects.byId[id] = { ...pick(state.projects.byId[id], PROJECT_FIELDS), id };
     view.ganttV2.byProject[id] = modelView(state.ganttV2?.byProject?.[id], id, p);

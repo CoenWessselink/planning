@@ -1,4 +1,5 @@
 import { readSharedProjects } from './shared-projects.js';
+import { effectiveCompanyModules, GANTT_PACKAGE_SQL } from './_module_scope.js';
 import { requestLanguage } from './_navigation.js';
 import { assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit } from './_shared.js';
 import { readJsonBody,cleanString } from './_validation.js';
@@ -55,6 +56,8 @@ async function acceptProject(context,{db,identity,invitation,company,hash,now}) 
   if(legacy)await syncInternalMembership(db,identity.email,context.env||{});
   const existing=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(company.id,identity.email).first();
   if(existing&&!Number(existing.active))throw httpError('Dit account is uitgeschakeld. Neem contact op met de bedrijfsbeheerder.',403,'MEMBER_INACTIVE');
+  if(existing?.access_scope!=='company'&&!effectiveCompanyModules({...company,access_scope:'projects'}).includes('gantt'))
+    throw httpError('Gantt is niet beschikbaar bij dit bedrijf. Vraag de afzender om Gantt te activeren en open de uitnodiging daarna opnieuw.',403,'MODULE_NOT_AVAILABLE');
   // Assert current authority once, inside the mutation transaction. Repeating
   // the gate after updating a manager's own grant would incorrectly partially
   // accept an intentional downgrade of that grant.
@@ -63,6 +66,8 @@ async function acceptProject(context,{db,identity,invitation,company,hash,now}) 
     WHERE i.id=? AND i.token_hash=? AND i.status='pending' AND julianday(i.expires_at)>julianday('now')
     AND (i.access_expires_at IS NULL OR julianday(i.access_expires_at)>julianday('now'))
     AND c.status='active' AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
+    AND (${GANTT_PACKAGE_SQL} OR EXISTS(SELECT 1 FROM cws_memberships recipient
+      WHERE recipient.company_id=i.company_id AND lower(recipient.email)=lower(i.email) AND recipient.access_scope='company' AND recipient.active=1))
     AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now')))
     AND issuer.active=1
     AND ((issuer.access_scope='company' AND issuer.role IN ('admin','planner')) OR EXISTS(SELECT 1 FROM cws_project_members manager

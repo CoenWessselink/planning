@@ -1514,6 +1514,10 @@
 </style>
 <style>.gantt-selection-rectangle{position:fixed;pointer-events:none;z-index:5000;border:1px solid #176be8;background:#176be824}</style>
 <style>
+  /* Shared planners can use the expert task shortcuts, without the company
+     settings, template and revision shortcuts on the same toolbar. */
+  body.project-guest #ganttToolbar:not([data-mode="expert"]) #ganttManagement,
+  body.project-guest #ganttManagement>.r13-toolbar-group:not(.gantt-expert-actions){display:none!important}
   /* The invitation reader replaces the editor. Keep the existing project
      picker and access dialog reachable in a single row above the sheet. */
   #projectGanttReader[hidden],
@@ -2201,11 +2205,19 @@ var CWS = window.CWS;</script>
       return typeof cal.workweek?.[wd]==='boolean'?!cal.workweek[wd]:wd>=6;
     }
     function state(){ return CWS?.getState?.() || { projects:{order:[],byId:{},deptHours:[]}, resources:{order:[],byId:{}}, departments:{order:[],byId:{}}, tasks:{byProject:{}}, ganttV2:{byProject:{},ui:{}}, gantt:{hoursByDay:{},sourcesByDay:{}} }; }
-    function projects(st=state()){ return (st.projects?.order||[]).map(id=>st.projects.byId[id]).filter(Boolean); }
+    function isProjectGuest(){ return window.parent?.CWSCompany?.planningOnly?.() ?? CWS?.getCurrentUser?.()?.accessScope==="projects"; }
+    function projects(st=state()){
+      const all=(st.projects?.order||[]).map(id=>st.projects.byId[id]).filter(Boolean);
+      // Recheck active grants for the desktop search, mobile picker and saved
+      // targets. A grant may have expired since the last server projection.
+      if(!isProjectGuest())return all;
+      return all.filter(p=>p.id&&window.parent?.CWS_ProjectAccess?.grantFor?.(p.id));
+    }
     function departments(st=state()){ return CWS.departments?.list?.(st) || []; }
     function resources(st=state()){ return (st.resources?.order||[]).map(id=>st.resources.byId[id]).filter(Boolean); }
     function selectableProjects(st=state()){
       const all = projects(st);
+      if(isProjectGuest())return all;
       const selected=new Set([UI.projectId,st.ui?.globalSearchTarget?.module==='gantt'?st.ui.globalSearchTarget.projectId:null].filter(Boolean).map(String));
       const active = all.filter(p => String(p?.status || "").trim().toLowerCase() !== "gereed" || selected.has(String(p.id)));
       return active.length ? active : all;
@@ -2245,7 +2257,7 @@ var CWS = window.CWS;</script>
       const domId = $("#projectSel")?.value ? String($("#projectSel").value) : "";
       const target = st.ui?.globalSearchTarget;
       const searchId = target?.module==="gantt"&&isFreshGlobalSearchTarget(target) ? String(target.projectId || "") : "";
-      if(searchId&&target.openRevisions&&UI.cockpitRevisionTarget!==target.openedAt){
+      if(searchId&&target.openRevisions&&!isProjectGuest()&&UI.cockpitRevisionTarget!==target.openedAt){
         UI.cockpitRevisionTarget=target.openedAt;
         setTimeout(()=>{if(currentProjectId()===searchId)openRevisions();},0);
       }
@@ -2257,6 +2269,7 @@ var CWS = window.CWS;</script>
     }
     function projectLabel(p){ return `${p.nr||p.code||p.id} - ${p.name||"Project"}`; }
     function projectSearchText(p){
+      if(isProjectGuest())return projectLabel(p).toLowerCase();
       return [
         p?.nr, p?.code, p?.id, p?.name, p?.title,
         p?.client, p?.customer, p?.opdrachtgever, p?.plaats, p?.city, p?.status
@@ -2312,12 +2325,12 @@ var CWS = window.CWS;</script>
       UI.projectSearchIndex=Math.max(0,Math.min(Number(UI.projectSearchIndex)||0,Math.max(0,list.length-1)));
       if(!list.length){
         input.removeAttribute("aria-activedescendant");
-        results.innerHTML=CWSL.html('<div class="project-result-empty">Geen projecten gevonden. Zoek op nummer, naam, opdrachtgever of plaats.</div>');
+        results.innerHTML=isProjectGuest()?CWSL.html('<div class="project-result-empty">Geen projecten gevonden</div>'):CWSL.html('<div class="project-result-empty">Geen projecten gevonden. Zoek op nummer, naam, opdrachtgever of plaats.</div>');
         return;
       }
       results.innerHTML=list.map((p,i)=>{
         const code=p.nr||p.code||p.id||"";
-        const meta=[projectClientText(p),p.status,p.id].filter(Boolean).join(" | ");
+        const meta=isProjectGuest()?"":[projectClientText(p),p.status,p.id].filter(Boolean).join(" | ");
         return CWSL.html`<button type="button" id="projectOption-${i}" tabindex="-1" class="project-result ${i===UI.projectSearchIndex?"active":""}" role="option" aria-selected="${i===UI.projectSearchIndex?"true":"false"}" data-project-id="${esc(p.id)}"><span class="project-result-code">${esc(code)}</span><span class="project-result-name">${esc(p.name||p.title||CWSL.t("Project"))}</span><span class="project-result-meta">${esc(meta)}</span></button>`;
       }).join("");
       input.setAttribute("aria-activedescendant","projectOption-"+UI.projectSearchIndex);
@@ -2593,7 +2606,7 @@ var CWS = window.CWS;</script>
     }
     function modelForRender(projectId, st=state()){
       const live = getModel(projectId);
-      if(live?.rows?.length) return canonicalRenderModel(live);
+      if(live?.rows?.length||isProjectGuest()) return canonicalRenderModel(live);
       // Render-only preview: toon template/projectplanning zonder D1/localStorage te muteren.
       // Alleen expliciet genereren of een daadwerkelijke bewerking slaat dit losse model op.
       const generated = projectId ? generateModel(projectId) : { rows:[], sched:{} };
@@ -2977,6 +2990,7 @@ var CWS = window.CWS;</script>
       }
       // The input keeps focus after a choice. Only an open list owns a draft query.
       if($("#projectResults").hidden) syncProjectSearchInput(pid,st);
+      else if(isProjectGuest())renderProjectResults($("#projectSearch").value);
       $("#deptSel").innerHTML=CWSL.html('<option value="">Alle afdelingen</option>')+departments(st).map(d=>CWSL.html`<option value="${esc(d.id||d.name)}">${esc(d.name||d.id)}</option>`).join("");
       $("#deptSel").value=UI.dept||"";
       $("#resourceSel").innerHTML=CWSL.html('<option value="">Alle resources</option>')+resources(st).map(r=>CWSL.html`<option value="${esc(r.id)}">${esc(r.name||r.id)} (${esc(r.dept||"")})</option>`).join("");
@@ -3025,6 +3039,7 @@ var CWS = window.CWS;</script>
     }
     function renderTemplateSelect(st,pid){
       const sel=$("#templateSel"); if(!sel) return;
+      if(isProjectGuest()){sel.replaceChildren();return;}
       const p=st.projects?.byId?.[pid]||{};
       const sets=(st.templates?.taskSets||[]).filter(t=>t&&(!t.inactive||t.id===p.templateId||t.id===p.taskSetId)&&Array.isArray(t.phases));
       const active=String(p.templateId||p.taskSetId||st.templates?.activeTaskSetId||sets[0]?.id||"");
@@ -3329,6 +3344,7 @@ var CWS = window.CWS;</script>
       const previousScroll=viewportChanged&&Number.isFinite(previousScale.scrollLeft)?previousScale.scrollLeft:$("#boardWrap")?.scrollLeft||0;
       const st=state();
       const departmentChanged=st.ui?.globalDepartmentChangedAt;
+      if(isProjectGuest())UI.revisionId=null;
       if(departmentChanged&&String(departmentChanged)!==String(UI.appliedGlobalDepartmentAt||"")){UI.dept=String(st.ui?.globalDepartment||"");UI.appliedGlobalDepartmentAt=departmentChanged;}
       if(UI.dept&&!CWS.departments?.resolve?.(UI.dept,st))UI.dept="";
       renderFilters(st);
@@ -3673,11 +3689,46 @@ var CWS = window.CWS;</script>
       setTimeout(()=>openEdit(id),80);
     }
     function updateButtons(){
-      const readOnly = !!UI.revisionId || !canEditPlanning();
-      document.body.classList.toggle("gantt-readonly", readOnly);
-      const taskMenu = $("#templateSel")?.closest("details");
-      if (taskMenu) taskMenu.hidden = readOnly;
-      $$('[data-zoom]').forEach(b=>b.classList.toggle('active',b.dataset.zoom===UI.zoom)); $$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===UI.view)); $('#depsBtn').classList.toggle('active',UI.showDeps);$('#depsBtn').setAttribute('aria-pressed',String(UI.showDeps)); $('#criticalBtn').classList.toggle('active',UI.showCritical);$('#criticalBtn').setAttribute('aria-pressed',String(UI.showCritical)); $('#baselineBtn').classList.toggle('active',UI.showBaseline);$('#baselineBtn').setAttribute('aria-pressed',String(UI.showBaseline)); $('#undoBtn').disabled=!!UI.revisionId||!canEditPlanning()||!(CWS?.canUndo?.({projectId:currentProjectId()})); $('#redoBtn').disabled=!!UI.revisionId||!canEditPlanning()||!(CWS?.canRedo?.({projectId:currentProjectId()})); ['generateBtn','templateSel','addPhaseBtn','addTaskBtn','mobileAddTask','r02Milestone','recalcBtn','setBaselineBtn','indentBtn','outdentBtn','saveRevisionBtn'].forEach(id=>{ const el=$('#'+id); if(el){el.hidden=!!UI.revisionId||!canEditPlanning();el.disabled=el.hidden||!currentProjectId();} }); document.querySelectorAll("[data-trigger]").forEach(button=>{const target=document.getElementById(button.dataset.trigger);button.disabled=!!target?.disabled;button.hidden=!!target?.hidden;}); document.querySelectorAll("[data-settings-popup]").forEach(button=>{button.disabled=!CWS?.hasPermission?.("admin_settings");button.hidden=button.disabled;button.title=button.disabled?CWSL.t("Alleen een beheerder kan deze instellingen wijzigen."):"";}); const live=$('#liveBtn'); if(live) live.classList.toggle('hidden',!UI.revisionId); updateBulkUi(); }
+      const guest=isProjectGuest(), projectId=currentProjectId();
+      const readOnly=!!UI.revisionId || !canEditPlanning();
+      document.body.classList.toggle("gantt-readonly",readOnly);
+      document.body.classList.toggle("project-guest",guest);
+      $$("[data-zoom]").forEach(b=>b.classList.toggle("active",b.dataset.zoom===UI.zoom));
+      $$("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===UI.view));
+      for(const [id,active] of [["depsBtn",UI.showDeps],["criticalBtn",UI.showCritical],["baselineBtn",UI.showBaseline]]){
+        const button=document.getElementById(id);
+        button.classList.toggle("active",active);
+        button.setAttribute("aria-pressed",String(active));
+      }
+      $("#undoBtn").disabled=readOnly||!CWS?.canUndo?.({projectId});
+      $("#redoBtn").disabled=readOnly||!CWS?.canRedo?.({projectId});
+      $("#templateSel").closest("details").hidden=readOnly;
+      $("#templateSel").closest("label").hidden=guest;
+      $('[data-trigger="revisionsBtn"]').closest("details").hidden=guest;
+      for(const id of ["revisionsBtn","r02ExportRevision"]){
+        const button=document.getElementById(id);
+        button.hidden=button.disabled=guest;
+      }
+      const companyOnly=["generateBtn","templateSel","setBaselineBtn","saveRevisionBtn"];
+      for(const id of [...companyOnly,"addPhaseBtn","addTaskBtn","mobileAddTask","r02Milestone","recalcBtn","indentBtn","outdentBtn"]){
+        const button=document.getElementById(id);
+        if(!button)continue;
+        button.hidden=readOnly||(guest&&companyOnly.includes(id));
+        button.disabled=button.hidden||!projectId;
+      }
+      $$("[data-trigger]").forEach(button=>{
+        const target=document.getElementById(button.dataset.trigger);
+        button.disabled=!!target?.disabled;
+        button.hidden=!!target?.hidden;
+      });
+      $$("[data-settings-popup]").forEach(button=>{
+        button.disabled=guest||!CWS?.hasPermission?.("admin_settings");
+        button.hidden=button.disabled;
+        button.title=button.disabled?CWSL.t("Alleen een beheerder kan deze instellingen wijzigen."):"";
+      });
+      $("#liveBtn").classList.toggle("hidden",!UI.revisionId);
+      updateBulkUi();
+    }
     function updateRow(model,rowId,patch){ if(!assertLiveMode()) return; const row=model.rows.find(r=>r.id===rowId); if(!row) return; Object.assign(row,patch); saveModel(currentProjectId(),model); render(); }
     function saveModelNoRender(pid, model, msg="Opgeslagen"){ saveModel(pid,model,msg); }
     function scheduleRenderAfterInput(delay=220){ clearTimeout(UI.inputRenderTimer); UI.inputRenderTimer=setTimeout(()=>render(),delay); }
@@ -4338,7 +4389,7 @@ var CWS = window.CWS;</script>
       if(saved.ok!==false) toast(result.changed?CWSL.text`${result.changed} taken herberekend op werkbare dagen`:CWSL.t("Planning voldoet aan de afhankelijkheden"));
       render();
     }
-    function setBaseline(){ if(!assertLiveMode()) return;  const pid=currentProjectId(), model=modelForRender(pid); model.rows.forEach(row=>{ const sc=model.sched[row.id]; if(sc?.start&&sc?.end){ row.baselineStart=sc.start; row.baselineEnd=sc.end; }}); saveModel(pid,model,"Baseline ingesteld"); render(); }
+    function setBaseline(){ if(isProjectGuest()||!assertLiveMode()) return;  const pid=currentProjectId(), model=modelForRender(pid); model.rows.forEach(row=>{ const sc=model.sched[row.id]; if(sc?.start&&sc?.end){ row.baselineStart=sc.start; row.baselineEnd=sc.end; }}); saveModel(pid,model,"Baseline ingesteld"); render(); }
     function indent(delta){return runHierarchy(delta>0?"indent":"outdent");}
     function openEdit(rowId){
       const pid=currentProjectId(), liveModel=modelForRender(pid);
@@ -4513,7 +4564,7 @@ var CWS = window.CWS;</script>
         throw Error(CWSL.t("De bedrijfskeuze is gewijzigd. Open de planning opnieuw voordat u afdrukt."));
     }
     function openSaveRevision(){
-      if(!assertLiveMode()) return;
+      if(isProjectGuest()||!assertLiveMode()) return;
       const pid=currentProjectId(), model=getModel(pid);
       const revNo=nextRevisionNo(model);
       const today=toIso(new Date());
@@ -4662,6 +4713,7 @@ var CWS = window.CWS;</script>
       };
     }
     function openRevisions(){
+      if(isProjectGuest())return;
       const pid=currentProjectId(), model=getModel(pid), list=revisionList(model).slice().sort((a,b)=>String(b.revisionDate||"").localeCompare(String(a.revisionDate||"")) || String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
       $("#modalSave").textContent=CWSL.t("Sluiten");
       $("#modalTitle").textContent=CWSL.t("Planningrevisies");
@@ -4796,6 +4848,7 @@ var CWS = window.CWS;</script>
     });
     function menuButtons(items){ return items.map(it=>it.sep?CWSL.html('<div class="sep"></div>'):it.title?CWSL.html`<div class="title">${esc(it.title)}</div>`:CWSL.html`<button type="button" role="menuitem" class="${it.danger?'danger':''}" data-ctx-action="${esc(it.action)}">${esc(it.label)}</button>`).join(""); }
     function showGanttContextMenu(event,rowId=null,kind="empty"){
+      if(activeReader)return;
       event.preventDefault(); event.stopPropagation();
       if(document.activeElement?.matches("#tableRows [data-k]"))document.activeElement.blur();
       const model=activeModelForRender(modelForRender(currentProjectId())); const row=rowId?model.rows.find(r=>r.id===rowId):null;
@@ -4812,7 +4865,7 @@ var CWS = window.CWS;</script>
         {title:CWSL.text`${phase?CWSL.t("Fase"):CWSL.t("Taak")} · ${row.name||row.id} · ${selectedRowIds().length} geselecteerd`},{label:phase?CWSL.t("Fase openen"):CWSL.t("Taak openen"),action:"open"},...HIERARCHY_ACTIONS.slice(0,4).map(action=>({label:`${HIERARCHY_ICONS[action]} ${HIERARCHY_LABELS[action]}`,action})),{sep:true},{label:CWSL.t("Taak toevoegen onder deze regel"),action:"add-under"}, phase?{label:CWSL.t("Taak toevoegen binnen fase"),action:"add-child"}:{label:CWSL.t("Subtaak toevoegen"),action:"add-child"},{label:phase?CWSL.t("Fase dupliceren met taken"):CWSL.t("Taak dupliceren"),action:"duplicate"},{label:phase?CWSL.t("Fase verwijderen met taken"):CWSL.t("Taak verwijderen"),action:"delete",danger:true},{sep:true},{label:phase?CWSL.t("Alle taken gereed melden"):CWSL.t("Markeer als gereed"),action:"done"},{label:phase?CWSL.t("Alle taken 0% zetten"):CWSL.t("Voortgang instellen"),action:phase?"zero":"progress"},{label:CWSL.t("Kleur wijzigen"),action:"color"},{label:CWSL.t("Afdeling wijzigen"),action:"dept"},{label:CWSL.t("Resource wijzigen"),action:"resource"},{label:CWSL.t("Voorganger instellen"),action:"pred"},{label:row.locked?CWSL.t("Ontgrendelen"):CWSL.t("Vergrendelen"),action:"lock"},{label:CWSL.t("Notitie / WHY toevoegen"),action:"why"}, phase?{label:CWSL.t("Fasekleur toepassen op onderliggende taken"),action:"apply-color"}:null
       ].filter(Boolean) : [
         {title:CWSL.t("Gantt")},{label:CWSL.t("Nieuwe taak toevoegen"),action:"add-task"},{label:CWSL.t("Nieuwe fase toevoegen"),action:"add-phase"},{label:CWSL.t("Nieuwe mijlpaal toevoegen"),action:"add-milestone"},{label:CWSL.t("Genereer standaard fasen/taken"),action:"generate"},{sep:true},{label:CWSL.t("Vandaag tonen"),action:"today"},{label:CWSL.t("Planning herberekenen"),action:"recalc"},{label:CWSL.t("Print A3"),action:"print"}
-      ];
+      ].filter(item=>item.action!=="generate"||!isProjectGuest());
       const menu=$("#ganttContextMenu"); menu.innerHTML=menuButtons(items); const inspection=hierarchyInspection(model,hierarchySelection(rowId)); menu.querySelectorAll("button").forEach(button=>{const action=button.dataset.ctxAction,status=inspection.actions?.[action];if((UI.revisionId||!canEditPlanning())&&!["open","today","print"].includes(action))button.hidden=true;if(button.hidden||(status&&!status.enabled)){button.disabled=true;button.title=status?.reason||CWSL.t("Deze planning is alleen-lezen.");}}); menu.dataset.rowId=rowId||""; menu.setAttribute("aria-hidden","false"); menu.classList.add("show");
       const pad=8;
       menu.style.left=pad+"px"; menu.style.top=pad+"px";
@@ -4975,7 +5028,7 @@ var CWS = window.CWS;</script>
       grid.replaceChildren(...fragments);
     }
     function generateConfirmed(){
-      if(!assertLiveMode()) return;
+      if(isProjectGuest()||!assertLiveMode()) return;
       const pid=currentProjectId(); if(!pid) return;
       const live=getModel(pid), selected=$("#templateSel")?.value||"";
       if(live.rows?.length&&!window.confirm(CWSL.t("Bestaande fasen en taken vervangen door de gekozen template? Opgeslagen revisies blijven behouden."))) return;
@@ -5056,6 +5109,7 @@ var CWS = window.CWS;</script>
         setToolbarMode(UI.toolbarMode,event.currentTarget.getAttribute("aria-expanded")!=="true");
       });
       document.querySelectorAll("[data-settings-popup]").forEach(button=>button.addEventListener("click",()=>{
+        if(isProjectGuest())return;
         saveR02Preferences();
         window.CWSPlanningSettingsDialog.open(button.dataset.settingsPopup,{onClose:()=>{render();button.focus();}});
       }));
@@ -5128,7 +5182,7 @@ var CWS = window.CWS;</script>
       selectProject:(projectId,options)=>selectProject(projectId,options),
       getModel:(projectId)=>deepClone(getModel(projectId || currentProjectId())),
       materializePreview:(projectId=currentProjectId())=>{
-        if(!projectId || UI.revisionId || !canEditPlanning()) return getModel(projectId);
+        if(!projectId || isProjectGuest() || UI.revisionId || !canEditPlanning()) return getModel(projectId);
         const live=getModel(projectId);
         if(live?.rows?.length) return live;
         const generated=generateModel(projectId);

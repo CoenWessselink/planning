@@ -115,6 +115,7 @@ const Router = (() => {
 
   const safeBootApp = () => {
     const allowed = id => Boolean(appFrames[id]) && (!window.CWSCompany || window.CWSCompany.moduleAllowed(id));
+    if(window.CWSCompany?.planningOnly?.()) return allowed("gantt") ? "gantt" : null;
     const explicit = appFromUrl();
     if(explicit && allowed(explicit)) return explicit;
     if((window.CWS_MobileAdapter?.profile?.().family === "mobile" || window.innerWidth <= 640) && allowed("dashboard")) return "dashboard";
@@ -155,9 +156,22 @@ const Router = (() => {
   const renderApp = (app) => {
     if(!app || !appFrames[app] || (window.CWSCompany && !window.CWSCompany.moduleAllowed(app))) {
       const fallback = safeBootApp();
-      if(!fallback) { window.location.replace(CWSL.url("/beheer/?tab=overzicht")); return; }
+      if(!fallback) {
+        if (window.CWSCompany?.planningOnly?.()) return window.CWSCompany.block(window.CWSProjectText("sharedExpired"));
+        window.location.replace(CWSL.url("/beheer/?tab=overzicht")); return;
+      }
       app = fallback;
       requestedApp = fallback;
+    }
+    if(window.CWSCompany?.planningOnly?.()){
+      // Old bookmarks and mobile defaults should reopen the invited Gantt.
+      // Keep language, company and project until the invitation is checked.
+      const current = new URL(location.href);
+      if (current.searchParams.get("app") !== "gantt" || current.hash) {
+        current.searchParams.set("app","gantt");
+        if (Object.hasOwn(appFrames,current.hash.replace(/^#\/?/,"").toLowerCase())) current.hash="";
+        history.replaceState(history.state,"",current);
+      }
     }
     const url = appFrames[app] || appFrames.projecten;
     const frame = document.getElementById("appFrame");
@@ -187,6 +201,7 @@ const Router = (() => {
   };
 
   const loadApp = (app) => {
+    if(window.CWSCompany?.planningOnly?.() && app!=="gantt")return;
     if(window.CWSCompany && !window.CWSCompany.moduleAllowed(app))return UI.toast(CWSL.t("Deze module is niet beschikbaar in je pakket."));
     const st = CWS.getState();
     if (!Permissions.can(st.ui.role, "switch_app", { appId: app })) return UI.toast(CWSL.t("Geen rechten"));

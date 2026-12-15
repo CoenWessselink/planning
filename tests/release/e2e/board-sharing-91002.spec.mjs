@@ -37,12 +37,20 @@ test('een beheerder deelt één vrij bord met een projectgast en kan de leesrech
       data:{action:'accept',token:new URL(invitation.inviteUrl).searchParams.get('token')}}));
     const guestPage=await guest.newPage();
     await guestPage.goto('/index.html?app=projecten');
-    const projects=guestPage.frameLocator('#appFrame');
-    const shared=projects.getByRole('button',{name:'Gedeelde planborden'});
-    const viewer=projects.getByRole('dialog',{name:'Gedeelde planborden'});
-    await shared.click();
-    await expect(viewer).toContainText('Er zijn geen planborden met je gedeeld.');
-    await viewer.getByRole('button',{name:'Sluiten',exact:true}).click();
+    const gantt=guestPage.frameLocator('#appFrame');
+    const shared=gantt.locator('[data-pa-open=shared]');
+    const access=guestPage.locator('#projectAccessDialog');
+    const boardLink=access.getByRole('button',{name:'Gedeelde planborden'});
+    const viewer=guestPage.getByRole('dialog',{name:'Gedeelde planborden'});
+    async function openList(boardCount){
+      const response=guestPage.waitForResponse(r=>new URL(r.url()).pathname==='/api/planboards');
+      await shared.click();
+      expect((await (await response).json()).boards).toHaveLength(boardCount);
+      await expect(boardLink).toHaveCount(boardCount ? 1 : 0);
+    }
+    await expect(guestPage.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');
+    await openList(0);
+    await access.locator('.pa-close').click();
 
     async function board(id,name,content) {
       await result(await request.post('/api/planboards',{headers:owner,data:{action:'create',boardId:id,requestId:randomUUID(),name,version:0,
@@ -63,14 +71,15 @@ test('een beheerder deelt één vrij bord met een projectgast en kan de leesrech
     const revoke=sharing.getByRole('button',{name:'Toegang intrekken · '+guestEmail});
     await expect(revoke).toBeVisible();
 
-    await shared.click();
+    await openList(1);
+    await boardLink.click();
     await expect(viewer.getByRole('gridcell')).toHaveText('Montage hal A');
     await expect(viewer.getByRole('combobox',{name:'Planbord',exact:true}).locator('option[value="intern"]')).toHaveCount(0);
     await expect(viewer.getByRole('button',{name:/Opslaan|Historie|Delen met projectgasten/})).toHaveCount(0);
     await viewer.getByRole('gridcell').dblclick();
     await expect(viewer.locator('textarea')).toHaveCount(0);
     await viewer.getByRole('button',{name:'Afdrukken',exact:true}).click();
-    const preview=projects.locator('dialog.pb-output');
+    const preview=guestPage.locator('dialog.pb-output');
     await expect(preview.frameLocator('iframe').locator('tbody td')).toHaveText('Montage hal A');
     await revoke.click();
     await expect(sharing).toContainText('Geen projectgasten met leestoegang.');
@@ -79,8 +88,8 @@ test('een beheerder deelt één vrij bord met een projectgast en kan de leesrech
     await expect(viewer).toContainText('Dit planbord is niet meer met je gedeeld.');
     await expect(viewer.getByRole('gridcell')).toHaveCount(0);
     await viewer.getByRole('button',{name:'Sluiten',exact:true}).click();
-    await shared.click();
-    await expect(viewer).toContainText('Er zijn geen planborden met je gedeeld.');
+    await openList(0);
+    await expect(guestPage.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');
   } finally {
     await guest.close();
   }

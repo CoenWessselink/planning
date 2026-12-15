@@ -94,3 +94,6 @@ html[lang=de] .hero-photo~.container .hero-note:after{content:' · Symbolfoto au
   #planning-mail-status .status{white-space:normal}
   #planning-mail-status td small{overflow-wrap:anywhere}
 }
+
+/* The invitation link is a single planning handoff, even before acceptance. */
+.invitation-entry :is(.portal-navigation,.company-context,.brand-caption,.header-link){display:none!important}

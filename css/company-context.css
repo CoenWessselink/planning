@@ -1,1 +1,24 @@
 .company-switch{font:600 13px "Open Sans",sans-serif;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;background:#ffffff14;border:1px solid #ffffff30;border-radius:5px;padding:7px 10px;cursor:pointer}.company-switch:hover{background:#ffffff25}.company-management-link{color:#176be8;text-decoration:none;font-weight:600}.company-blocked{position:fixed;inset:0;z-index:100000;background:#102338e8;display:grid;place-items:center;padding:24px}.company-blocked section{background:#fff;color:#142b44;padding:32px;max-width:560px;border-radius:10px;box-shadow:0 20px 70px #0004}.company-blocked h2{font-size:23px;margin:20px 0 12px}.company-blocked p{font-size:15px;line-height:1.6}.company-blocked .cws-brand-mark{width:40px;height:40px;background:transparent}.company-blocked-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}.company-blocked-actions button,.company-blocked-actions a{font:600 14px "Open Sans",sans-serif;border:1px solid #d6e4ef;padding:10px 14px;border-radius:6px;color:#142b44;background:#fff;cursor:pointer;text-decoration:none}.company-blocked-actions [data-action="reload"]{background:#176be8;color:white;border-color:#176be8}@media(max-width:1100px){.company-switch{max-width:110px}}@media(max-width:640px){.company-switch{max-width:120px;font-size:12px;padding:5px 7px}.company-blocked section{padding:24px}.company-blocked h2{font-size:20px}}
+
+/* No company navigation while the membership is loading or in a shared planning. */
+body.cws-r02-shell:not([data-navigation-scope="company"]) :is(
+  .r02-topnav,#openApps,#appsBackdrop,#mobileBottomNav,#mobileMoreSheet,
+  .r02-search,#globalSearchBackdrop,.company-switch,#deptToggle,#roleToggle,
+  #notificationsButton,#helpButton
+){display:none!important}
+body.cws-r02-shell:not([data-navigation-scope]) .r02-modulebar{visibility:hidden}
+body.cws-r02-shell[data-navigation-scope="planning"] .headerbar{margin-bottom:0}
+body.cws-r02-shell[data-navigation-scope="planning"] .cws-brand-text{
+  display:block;min-width:0;max-width:min(40vw,28rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+
+body.cws-r02-shell[data-navigation-scope="planning"] .cws-brand{border-right:0;padding-right:0}
+@media screen and (max-width:767px){
+  body.cws-r02-shell[data-navigation-scope="planning"] .headerbar{
+    display:flex!important;padding:0 10px!important;gap:8px
+  }
+  body.cws-r02-shell[data-navigation-scope="planning"] .headerbar .left{min-width:0;overflow:hidden}
+  body.cws-r02-shell[data-navigation-scope="planning"] .headerbar .cws-brand{gap:7px}
+  body.cws-r02-shell[data-navigation-scope="planning"] .headerbar .right{gap:6px;flex-shrink:0}
+  body.cws-r02-shell[data-navigation-scope="planning"] .cws-language-control select{max-width:108px}
+}

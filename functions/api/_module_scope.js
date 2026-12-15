@@ -3,6 +3,10 @@ export const COMPANY_MODULES=['dashboard','projecten','gantt','capaciteit','afde
 // Published customer modules are a release decision, independent of commercial
 // entitlements. Keep stored packages and internal development modules intact.
 export const CUSTOMER_MODULES=Object.freeze(['projecten','gantt','capaciteit','instellingen']);
+// Recheck the package in the transaction accepting a guest or saving their
+// planning. In both statements c is the authoritative company row.
+export const GANTT_PACKAGE_SQL = `(json_type(c.module_ids_json)='array' AND EXISTS(
+  SELECT 1 FROM json_each(c.module_ids_json) WHERE value IN ('*','gantt')))`;
 export function configuredCompanyModules(company={}){
   let configured=company.moduleIds;
   if(!Array.isArray(configured)){
@@ -13,9 +17,13 @@ export function configuredCompanyModules(company={}){
 }
 export function effectiveCompanyModules(company={}){
   const configured=configuredCompanyModules(company);
+  // An invitation grants access to a Gantt chart, including in the internal
+  // environment. Separate board and revision links check their own grants.
+  if(company.access_scope==='projects'||company.accessScope==='projects')
+    return configured.includes('*')||configured.includes('gantt')?['gantt']:[];
   if(company.id==='internal')return configured;
   const available = CUSTOMER_MODULES.filter(id => configured.includes('*') || configured.includes(id));
-  if (company.id && company.access_scope !== 'projects' && configured.includes('mijnwerk')) available.push('mijnwerk');
+  if (company.id && configured.includes('mijnwerk')) available.push('mijnwerk');
   return available;
 }
 export function hasModule(user,moduleId){const ids=user?.moduleIds||['*'];return ids.includes('*')||ids.includes(moduleId);}

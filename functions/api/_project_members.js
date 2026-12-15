@@ -47,11 +47,15 @@ export function projectManagementGate(companyId,email,projectId,expiresAt=undefi
       AND (manager.expires_at IS NULL OR julianday(manager.expires_at)>julianday('now'))${boundExpiry?' AND (manager.expires_at IS NULL OR (? IS NOT NULL AND ?<=manager.expires_at))':''})))`,
     values:[companyId,email,...(boundExpiry?[expiresAt,expiresAt]:[]),projectId,...(boundExpiry?[expiresAt,expiresAt]:[])]};
 }
+export function availableProject(byId,id) {
+  const project=Object.hasOwn(byId||{},id)?byId[id]:null;
+  return project && typeof project==='object' && !Array.isArray(project) && !project.deleted && !project.deletedAt && !project.isDeleted ? project : null;
+}
 export async function readProject(db,projectId) {
   const id=cleanString(projectId,{max:160,field:'Project',allowEmpty:false});
   const current=await readActiveState(db,{recover:false}),state=current.state||{};
-  const project=Object.hasOwn(state.projects?.byId||{},id)?state.projects.byId[id]:null;
-  if(!project || typeof project!=='object' || Array.isArray(project) || project.deleted || project.deletedAt || project.isDeleted)throw httpError('Project niet gevonden.',404,'PROJECT_NOT_FOUND');
+  const project=availableProject(state.projects?.byId,id);
+  if(!project)throw httpError('Project niet gevonden.',404,'PROJECT_NOT_FOUND');
   return {id,project,state};
 }
 export function projectSummary(id,project) {

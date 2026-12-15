@@ -470,6 +470,13 @@
     return items;
   }
   const portalNav = $("#portalNav");
+  const invitationPage=location.pathname.startsWith("/uitnodiging");
+  if(invitationPage){
+    document.body.classList.add("invitation-entry");
+    document.querySelector(".portal-header .brand")?.removeAttribute("href");
+    document.querySelector("title")?.removeAttribute("data-cws-i18n-node");
+    document.title=_t("Je bent uitgenodigd")+" | CWS Planning";
+  }
   const previous = $("#navPrevious");
   const next = $("#navNext");
   function updateNavArrows() {
@@ -499,6 +506,7 @@
   document.fonts.ready.then(fitNav);
 
   function renderNav() {
+    if(invitationPage)return;
     const restoreFocus = portalNav.contains(document.activeElement);
     portalNav.innerHTML = availableTabs()
       .map(([id, text]) => {
@@ -1332,7 +1340,7 @@
     return modules.filter(([id]) => packageIncludesModule(c, id)
       && (c.id === "internal" || released.has(id))
       && !(session?.supportSession && id === "mijnwerk")
-      && (c.accessScope !== "projects" || ["projecten", "gantt", "capaciteit"].includes(id))).length;
+      && (c.accessScope !== "projects" || id === "gantt")).length;
   }
   function companyModules(c, editable = false) {
     const items = editable ? modules : modules.filter(([id]) => packageIncludesModule(c, id));
@@ -1462,12 +1470,21 @@
       await refreshSession();
       const previousLanguage=L.get();L.usePreference(company?.settings?.language||company?.settings?.locale);
       if(L.get()!==previousLanguage){L.set(L.get(),{reload:true});return;}
-      if (location.pathname.startsWith("/uitnodiging")) {
+      if (invitationPage) {
         await invitationView();
         return;
       }
       if (!await restorePurchaseDraft()) return;
       await restorePurchaseIntent();
+      // A project-only account can return here via an old management link
+      // or a normal login. Keep intentional onboarding and company choice.
+      if (company?.accessScope==="projects" && company.moduleIds?.includes("gantt") &&
+          !session.isPlatformAdmin && !session.supportSession && !onboardingEntry &&
+          !purchasePlanId && !purchaseDraft && !purchaseWarning &&
+          session.companies.length===1 && canOpenPlanning(company)) {
+        location.replace(CWSUI.url("/app/?app=gantt"));
+        return;
+      }
       const entry = new URL(location.href);
       if (purchasePlanId && !entry.searchParams.has("tab")) tab = "bedrijven";
       const expectedCompany = entry.searchParams.get("expectedCompany");

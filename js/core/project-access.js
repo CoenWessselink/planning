@@ -49,7 +49,7 @@
     }
     if (['view_projects','view_planning','view_planning_readonly','view_shared_readonly','print_export'].includes(permission)) return context.projectId?!!grant:grants().length>0;
     if (['admin_settings','import_data','auto_plan','audit_view','view_resources','view_reports','edit_projects','create_project','edit_project'].includes(permission)) return false;
-    if (['edit_planning','planning_assign','drag_gantt','drag_planbord'].includes(permission)) return !!grant && ['planner','manager'].includes(grant.role);
+    if (['edit_planning','planning_assign','drag_gantt'].includes(permission)) return !!grant && ['planner','manager'].includes(grant.role);
     if (['invite_employee','manage_project'].includes(permission)) return !!grant && grant.role === 'manager' && grant.scopeKind === 'project';
     if (['view_own_work','update_own_task'].includes(permission)) return (context.projectId?[grant]:grants()).some(g => ['member','planner','manager'].includes(g?.role));
     return false;
@@ -94,6 +94,16 @@
     const projectId = String(id || selected()); if(!projectId) return;
     selectedProject = projectId;
     const project = st().projects?.byId?.[projectId] || {};
+    const guest = user().accessScope === 'projects';
+    if(guest && !grantFor(projectId))return;
+    if(guest && !canManage(projectId)) {
+      if(initial==='tasks' && ownTaskRows(projectId).length) {
+        const tasks=makeDialog(t('ownTasks'),project.name || projectId);
+        renderOwnTasks(tasks,{projectId});
+        return;
+      }
+      return sharedProjects(makeDialog(t('shared')),{projectId});
+    }
     const dialog = makeDialog(t(initial === 'invite' ? 'invite' : 'people'), project.name || projectId);
     dialog.dataset.projectId=projectId;
     if(window.CWS_DEMO_CONFIG || C()?.recovery?.isLocalTestMode?.()){dialog.querySelector('#pa-body').innerHTML=`<p>${esc(t('demoInvite'))}</p>`;dialog.querySelector('#pa-footer').innerHTML=button('close','close-footer');bind(dialog,'close-footer',()=>dialog.close());return;}
@@ -109,6 +119,35 @@
       if(initial === 'invite' && data.canManage) renderInvite(dialog, data); else renderOverview(dialog,data);
     } catch(error) {errorIn(dialog,error.message);dialog.querySelector('#pa-body').innerHTML='';dialog.querySelector('#pa-footer').innerHTML=button('retry','retry');bind(dialog,'retry',()=>open(projectId,initial));}
   }
+  // A board is a separate, explicit grant. Load its read-only viewer on
+  // demand without routing the guest through Projects or Capacity.
+  async function sharedBoards(dialog, current) {
+    if(user().accessScope!=='projects')return;
+    let boards;
+    try { boards=(await api('/api/planboards')).boards; }
+    catch(error) {
+      if(current() && error.code!=='BOARD_ACCESS_REQUIRED')errorIn(dialog,error.message);
+      return;
+    }
+    if(!current() || !boards?.length || !dialog.querySelector('[data-shared-list]'))return;
+    const link=document.createElement('button');
+    link.type='button';link.className='pa-button';link.dataset.paAction='shared-boards';
+    link.textContent=window.CWSLocale?.t('Gedeelde planborden')||'Gedeelde planborden';
+    dialog.querySelector('[data-shared-list]').append(link);
+    bind(dialog,'shared-boards',async()=>{
+      if(!document.getElementById('shared-board-styles')){
+        const css=document.createElement('link');
+        css.id='shared-board-styles';css.rel='stylesheet';css.href='/css/planboard-grid.css?v=20261214-planbord-r1';
+        document.head.append(css);
+      }
+      await import('./planboard-fields.js?v=20261213-upgrade-r02');
+      await Promise.all([import('./free-board-print.js?v=20261214-planbord-r1'),
+        import('./planboard-excel.js?v=20261213-planbord-fix1'),import('./planboard-grid.js?v=20261215-menu-r1')]);
+      if(!current()||!link.isConnected||user().accessScope!=='projects')return;
+      dialog.close();
+      window.CWSBoardGrid.open();
+    });
+  }
   async function sharedProjects(dialog,data){
     const body=dialog.querySelector('#pa-body'),footer=dialog.querySelector('#pa-footer');
     const original=window.CWSCompany?.get?.();
@@ -121,7 +160,7 @@
     try{
       const projects=await read();
       if(!current())return;
-      body.innerHTML=tabBar(data,'shared')+`<div class="pa-member-list">${projects.map((p,i)=>
+      body.innerHTML=tabBar(data,'shared')+`<div class="pa-member-list" data-shared-list>${projects.map((p,i)=>
         `<article class="pa-person" data-shared-company="${esc(p.companyId)}"><div class="pa-person-title"><strong>${esc(p.companyName)}</strong></div>
           <p>${esc([p.number,p.name].filter(Boolean).join(' · '))}</p>
           <p class="pa-muted">${esc(t(p.role))} · ${esc(scopeText({scopeKind:p.scope}))} · ${esc(readableDate(p.expiresAt))}</p>
@@ -129,6 +168,7 @@
       ).join('')||`<p>${esc(t('noShared'))}</p>`}</div>`;
       bind(dialog,'overview',()=>renderOverview(dialog,data));
       bind(dialog,'own-tasks',()=>renderOwnTasks(dialog,data));
+      void sharedBoards(dialog,current);
       let switching=false;
       bind(dialog,'shared-open',async node=>{
         if(switching||!current())return;
@@ -156,6 +196,7 @@
     }
   }
   function tabBar(data, tab) {
+    if(user().accessScope==='projects' && !canManage(data.projectId))return '';
     const mine=ownTaskRows(data.projectId).length;
     const shared=!user().supportReadOnly&&!window.CWSCompany?.get?.()?.supportSession&&(user().accessScope==='projects'||grants().length);
     return `<nav class="pa-tabs" aria-label="${esc(t('people'))}"><button type="button" data-pa-action="overview" aria-current="${tab==='people'?'page':'false'}">${esc(t('members'))}</button>${mine?`<button type="button" data-pa-action="own-tasks" aria-current="${tab==='tasks'?'page':'false'}">${esc(t('ownTasks'))}</button>`:''}${shared?`<button type="button" data-pa-action="shared" aria-current="${tab==='shared'?'page':'false'}">${esc(t('shared'))}</button>`:''}</nav>`;
@@ -458,14 +499,24 @@
     const projects=Object.entries(st().projects?.byId||{}).filter(([,p])=>!p.deletedAt&&!p.deleted);
     if(app==='projecten'&&(!selectedProject||!st().projects?.byId?.[selectedProject]))selectedProject=projects[0]?.[0]||'';
     const id=app==='gantt'?String(fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.()||''):selectedProject;
-    const key=[app,id,canManage(id),ownTaskRows(id).length,projects.map(([id,p])=>id+':'+p.name).join('|'),lang()].join('~');
-    if(bar.dataset.key!==key){bar.dataset.key=key;bar.innerHTML=`${app==='projecten'?`<label><span>${esc(t('project'))}</span><select id="pa-project-select" aria-label="${esc(t('chooseProject'))}">${opt('',t('chooseProject'),id)}${projects.map(([pid,p])=>opt(pid,[p.nr,p.name||pid].filter(Boolean).join(' · '),id)).join('')}</select></label>`:`<span class="pa-toolbar-title">${esc(t('people'))}</span>`}<div class="pa-actions"><button class="pa-button" data-pa-open="people"${!id?' disabled':''}>${esc(t('people'))}</button>${canManage(id)?`<button class="pa-button pa-primary" data-pa-open="invite"${!id?' disabled':''}>${esc(t('invite'))}</button>`:''}${ownTaskRows(id).length?`<button class="pa-button" data-pa-open="tasks">${esc(t('ownTasks'))}</button>`:''}</div>`;bar.querySelector('select')?.addEventListener('change',e=>{selectedProject=e.target.value;attachFrame();});bar.querySelectorAll('[data-pa-open]').forEach(btn=>btn.onclick=async()=>{await open(app==='gantt'?fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.():selectedProject,btn.dataset.paOpen);if(btn.dataset.paOpen==='tasks'&&currentDialog)currentDialog.querySelector('[data-pa-action="own-tasks"]')?.click();});}
-    if(app==='projecten' && user().accessScope==='projects' && !bar.querySelector('[data-shared-boards]')){
-      const button=doc.createElement('button');
-      button.type='button';button.className='pa-button';button.dataset.sharedBoards='';
-      button.textContent=fr.contentWindow.CWSLocale?.t('Gedeelde planborden')||'Gedeelde planborden';
-      button.onclick=()=>fr.contentWindow.CWSBoardGrid.open();
-      bar.querySelector('.pa-actions').append(button);
+    const guest=user().accessScope==='projects',manage=canManage(id),tasks=ownTaskRows(id).length;
+    const key=[app,id,guest,manage,tasks,projects.map(([id,p])=>id+':'+p.name).join('|'),lang()].join('~');
+    if(bar.dataset.key!==key){
+      bar.dataset.key=key;
+      const picker=app==='projecten'
+        ?`<label><span>${esc(t('project'))}</span><select id="pa-project-select" aria-label="${esc(t('chooseProject'))}">${opt('',t('chooseProject'),id)}${projects.map(([pid,p])=>opt(pid,[p.nr,p.name||pid].filter(Boolean).join(' · '),id)).join('')}</select></label>`
+        :guest?'':`<span class="pa-toolbar-title">${esc(t('people'))}</span>`;
+      const primary=guest&&!manage?'shared':'people';
+      bar.innerHTML=picker+`<div class="pa-actions">
+        <button class="pa-button" data-pa-open="${primary}"${!id?' disabled':''}>${esc(t(primary))}</button>
+        ${manage?`<button class="pa-button pa-primary" data-pa-open="invite"${!id?' disabled':''}>${esc(t('invite'))}</button>`:''}
+        ${tasks?`<button class="pa-button" data-pa-open="tasks">${esc(t('ownTasks'))}</button>`:''}
+      </div>`;
+      bar.querySelector('select')?.addEventListener('change',e=>{selectedProject=e.target.value;attachFrame();});
+      bar.querySelectorAll('[data-pa-open]').forEach(btn=>btn.onclick=async()=>{
+        await open(app==='gantt'?fr.contentWindow.CWS_GanttFrameAPI?.getProjectId?.():selectedProject,btn.dataset.paOpen);
+        if(btn.dataset.paOpen==='tasks'&&currentDialog)currentDialog.querySelector('[data-pa-action="own-tasks"]')?.click();
+      });
     }
     if(app==='projecten'){
       doc.querySelectorAll('.mobile-project-card[data-project-id]').forEach(card=>{if(card.querySelector('[data-pa-row]'))return;const btn=doc.createElement('button');btn.type='button';btn.className='pa-row-button';btn.dataset.paRow=card.dataset.projectId;btn.textContent=t('people');btn.onclick=()=>open(btn.dataset.paRow);(card.querySelector('.mobile-card-actions')||card).append(btn);});

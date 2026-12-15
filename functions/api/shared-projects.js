@@ -2,6 +2,7 @@ import {errorResponse, httpError, json, optionsResponse} from './_shared.js';
 import {identityContext, scopedDatabase} from './_tenancy.js';
 import {readActiveState} from './_state_storage.js';
 import {effectiveCompanyModules} from './_module_scope.js';
+import {availableProject} from './_project_members.js';
 
 // A previously accepted invitation is only a shortcut to an existing grant.
 // Resolve it with the same checks as Shared with me, scoped to this exact pair.
@@ -31,8 +32,8 @@ export async function readSharedProjects(db,email,target=null) {
       const current=await readActiveState(scopedDatabase(db,company),{recover:false});
       byId=current.state?.projects?.byId || {};
     }
-    const project=Object.hasOwn(byId,grant.project_id) ? byId[grant.project_id] : null;
-    if (!project || project.deleted || project.deletedAt || project.isDeleted) continue;
+    const project=availableProject(byId,grant.project_id);
+    if (!project) continue;
     projects.push({app,companyId:company,companyName:grant.company_name,projectId:grant.project_id,
       name:String(project.name||project.nr||grant.project_id),number:String(project.nr||''),
       role:grant.role,scope:grant.scope_kind,expiresAt:grant.expires_at});

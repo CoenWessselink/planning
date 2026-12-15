@@ -23,8 +23,17 @@ test('customers have exactly the four released modules; internal development rem
 
 test('a company can enable personal work explicitly without enabling it for project guests or unconfigured customers',()=>{
   assert.deepEqual(effectiveCompanyModules({id:'customer',moduleIds:['*','mijnwerk']}),[...READY,'mijnwerk']);
-  assert.deepEqual(effectiveCompanyModules({id:'customer',access_scope:'projects',moduleIds:['*','mijnwerk']}),READY);
+  assert.deepEqual(effectiveCompanyModules({id:'customer',access_scope:'projects',moduleIds:['*','mijnwerk']}),['gantt']);
   assert.deepEqual(effectiveCompanyModules({id:'customer',moduleIds:['mijnwerk']}),['mijnwerk']);
+});
+
+test('project-only memberships expose Gantt within the package, including internal company guests',()=>{
+  for(const id of ['internal','customer']){
+    assert.deepEqual(effectiveCompanyModules({id,access_scope:'projects',module_ids_json:'["*"]'}),['gantt']);
+    assert.deepEqual(effectiveCompanyModules({id,accessScope:'projects',moduleIds:READY}),['gantt']);
+    assert.deepEqual(effectiveCompanyModules({id,access_scope:'projects',moduleIds:['projecten','capaciteit','planbord']}),[]);
+    assert.deepEqual(effectiveCompanyModules({id,access_scope:'projects',module_ids_json:'invalid'}),[]);
+  }
 });
 
 test('daily work packages belong to released Capacity without enabling development modules',()=>{

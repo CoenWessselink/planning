@@ -531,6 +531,11 @@ test('a project guest sees only explicitly shared boards in the selected company
   assert.deepEqual((await jsonBody(await get('',{...asGuest,companyId:B}))).boards,[]);
   const board=(await jsonBody(await get('?id=open',asGuest))).board;
   assert.equal(board.name,'Company A');assert.deepEqual(board.document.rows,[]);assert.equal(board.updatedBy,undefined);
+  const modules=db.sqlite.prepare('UPDATE cws_companies SET module_ids_json=? WHERE id=?');
+  modules.run('["planbord"]',A);
+  assert.equal((await jsonBody(await get('?id=open',asGuest))).board.name,'Company A');
+  assert.equal((await get('?id=hidden',asGuest)).status,404);
+  modules.run('["*"]',A);
   assert.equal((await get('?id=hidden',asGuest)).status,404);
   assert.equal((await get('?id=open&history=1',asGuest)).status,403);
   assert.equal((await get('?id=open&version=1',asGuest)).status,403);

@@ -199,7 +199,13 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return initialization;
   }
 
+  // Use the selected membership before the first state fetch. The identity
+  // returned by the state API can only narrow that initial navigation.
+  function planningOnly() {
+    return context?.company?.accessScope === "projects" || window.CWS?.getCurrentUser?.()?.accessScope === "projects";
+  }
   function moduleAllowed(id) {
+    if (planningOnly() && id !== "gantt") return false;
     const aliases = {
       "capaciteit-dagplanning": "capaciteit",
       nietwerkbaredagen: "instellingen",
@@ -209,7 +215,6 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       aliases[id] ||
       (String(id).startsWith("afdelingsplanning-") ? "afdelingsplanning" : id);
     const allowed = context?.company?.moduleIds;
-    if(window.CWS?.getCurrentUser?.()?.accessScope==='projects' && !["projecten","gantt","capaciteit"].includes(key))return false;
     // Customer workspaces and public demos expose only the released modules.
     // The internal workspace retains all enabled modules for development.
     if (context && context.companyId !== "internal") {
@@ -308,6 +313,17 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return selectLogoFile("", context?.companyId);
   }
   function refreshNavigation(){
+    const guest = planningOnly();
+    document.body.dataset.navigationScope = guest ? "planning" : "company";
+    if (guest) {
+      const companyButton = document.querySelector(".headerbar .company-switch");
+      if (companyButton) {
+        const name = document.createElement("span");
+        name.className = "cws-brand-text";
+        name.textContent = companyName();
+        companyButton.replaceWith(name);
+      }
+    }
     document.querySelectorAll('[data-top-app]').forEach(node=>{
       const id=node.dataset.topApp;
       node.hidden=!moduleAllowed(id)||(typeof Permissions!=='undefined'&&!Permissions.can(null,'switch_app',{appId:id}));
@@ -334,6 +350,11 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     }
     refreshNavigation();
     const text = document.querySelector(".cws-brand-text");
+    if (text && planningOnly()) {
+      text.removeAttribute("data-cws-i18n-node");
+      text.textContent = companyName();
+      return;
+    }
     if (text) {
       const button = document.createElement("button");
       button.className = "company-switch";
@@ -392,6 +413,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     get: () => context,
     block,
     noticeKey,
+    planningOnly,
     moduleAllowed,
     refreshNavigation,
     companyName,

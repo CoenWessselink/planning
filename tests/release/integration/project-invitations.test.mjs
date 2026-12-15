@@ -60,15 +60,33 @@ test('project invitation accepts only its verified address and opens that projec
   assert.equal(new URL(accepted.nextUrl,'https://app.example.test').searchParams.get('projectId'),'P1');
   assert.match(accepted.headers.get('Set-Cookie'),/^cws_company=project-company;/);assert.equal(accepted.hasCompanyAccess,false);
   assert.equal(accepted.company.settings,undefined);assert.equal(accepted.company.contactEmail,undefined);
+  assert.deepEqual(accepted.company.moduleIds,['gantt']);
   const membership=await db.prepare('SELECT role,access_scope FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,GUEST).first();
   assert.equal(membership.role,'viewer');assert.equal(membership.access_scope,'projects');
   const current=await call(identity.onRequestGet,db,'/api/identity',{email:GUEST});
+  assert.deepEqual(current.moduleIds,['gantt']);assert.deepEqual(current.company.moduleIds,['gantt']);
   assert.equal(current.accessScope,'projects');assert.deepEqual(current.projectGrants,[{projectId:'P1',role:'planner',scopeKind:'departments',departmentIds:['MONT'],expiresAt:null}]);
   assert.equal((await accept(db,created)).httpStatus,410);
   assert.equal((await call(audit.onRequestGet,db,'/api/audit',{email:GUEST})).httpStatus,403);
   assert.equal((await call(users.onRequestGet,db,'/api/users',{email:GUEST})).httpStatus,403);
   const list=await call(companies.onRequestGet,db,'/api/companies',{email:GUEST});
   assert.equal(list.companies.length,1);assert.equal(list.companies[0].contactEmail,undefined);assert.equal(list.companies[0].billingStatus,undefined);
+  assert.deepEqual(list.companies[0].moduleIds,['gantt']);
+  const selected=await call(companies.onRequestPost,db,'/api/companies',{email:GUEST,method:'POST',body:{action:'select',companyId:COMPANY}});
+  assert.deepEqual(selected.company.moduleIds,['gantt']);
+});
+
+test('a guest can retry the same invitation when the company enables Gantt again',async t=>{
+  const db=await fixture(t),created=await invite(db);
+  const modules=db.sqlite.prepare('UPDATE cws_companies SET module_ids_json=? WHERE id=?');
+  modules.run('["projecten","capaciteit"]',COMPANY);
+  const denied=await accept(db,created);
+  assert.equal(denied.httpStatus,403);assert.equal(denied.code,'MODULE_NOT_AVAILABLE');assert.match(denied.error,/Gantt/);
+  assert.equal(db.sqlite.prepare('SELECT status FROM cws_invitations WHERE id=?').get(created.invitation.id).status,'pending');
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE email=?').get(GUEST).n,0);
+  modules.run('["gantt"]',COMPANY);
+  const accepted=await accept(db,created);
+  assert.equal(accepted.httpStatus,200);assert.deepEqual(accepted.company.moduleIds,['gantt']);
 });
 
 test('accepted project links resolve current grants only, preserving company boundaries and one-time acceptance',async t=>{
@@ -102,8 +120,12 @@ test('project acceptance preserves an existing broader company account and indep
   const db=await fixture(t);
   const before=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,OWNER).first();
   const owner=await grant(db,{email:OWNER,projectRole:'viewer'});assert.equal(owner.accepted.hasCompanyAccess,true);
+  assert.deepEqual(owner.accepted.company.moduleIds,['projecten','gantt','capaciteit','instellingen']);
   const after=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,OWNER).first();assert.deepEqual(after,before);
   await grant(db,{email:OTHER});
+  const list=await call(companies.onRequestGet,db,'/api/companies',{email:OTHER,companyId:''});
+  assert.deepEqual(list.companies.find(row=>row.id===COMPANY).moduleIds,['gantt']);
+  assert.deepEqual(list.companies.find(row=>row.id==='other-company').moduleIds,['projecten','gantt','capaciteit','instellingen']);
   const rows=await db.prepare('SELECT company_id,role,access_scope FROM cws_memberships WHERE email=? ORDER BY company_id').bind(OTHER).all();
   assert.deepEqual(rows.results.map(row=>({...row})),[{company_id:'other-company',role:'admin',access_scope:'company'},{company_id:COMPANY,role:'viewer',access_scope:'projects'}]);
 });
@@ -260,14 +282,15 @@ test('concurrently shortened manager expiry cannot issue or accept access beyond
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,'colleague@example.test').first()).n,0);
 });
 
-test('access or company expiry immediately before acceptance leaves no membership, grant or marker',async t=>{
-  for(const scope of ['invitation','subscription','trial']) {
+test('loss of access immediately before acceptance leaves no membership, grant or marker',async t=>{
+  for(const scope of ['invitation','subscription','trial','gantt']) {
     const db=await fixture(t),created=await invite(db),batch=db.batch.bind(db);let intercept=true;
     db.batch=async statements=>{
       if(intercept){intercept=false;
         if(scope==='invitation')await db.prepare("UPDATE cws_invitations SET access_expires_at='2001-01-01T00:00:00.000Z' WHERE id=?").bind(created.invitation.id).run();
         if(scope==='subscription')await db.prepare("UPDATE cws_companies SET billing_access_until='2001-01-01T00:00:00.000Z' WHERE id=?").bind(COMPANY).run();
         if(scope==='trial')await db.prepare("UPDATE cws_companies SET trial_enabled=1,trial_starts_at='2000-01-01T00:00:00.000Z',trial_ends_at='2001-01-01T00:00:00.000Z' WHERE id=?").bind(COMPANY).run();
+        if(scope==='gantt')await db.prepare('UPDATE cws_companies SET module_ids_json=? WHERE id=?').bind('["projecten"]',COMPANY).run();
       }
       return batch(statements);
     };
@@ -733,12 +756,17 @@ test('partial membership edits preserve existing scope and expiry and cannot rep
 
 test('shared projects require an enabled destination and cannot be opened through a support session',async t=>{
   const {onRequestGet}=await import('../../../functions/api/shared-projects.js');
-  const db=await fixture(t);await grant(db);
+  const db=await fixture(t),{created}=await grant(db);
+  await grant(db,{email:OWNER});
   const list=()=>call(onRequestGet,db,'/api/shared-projects',{email:GUEST,companyId:''});
   assert.equal((await list()).projects[0].app,'gantt');
   const modules=db.sqlite.prepare('UPDATE cws_companies SET module_ids_json=? WHERE id=?');
   modules.run('["projecten"]',COMPANY);
-  assert.equal((await list()).projects[0].app,'projecten');
+  assert.deepEqual((await list()).projects,[]);
+  assert.deepEqual((await call(identity.onRequestGet,db,'/api/identity',{email:GUEST})).moduleIds,[]);
+  const reopened=await call(invitations.onRequestGet,db,'/api/invitations?token='+token(created),{email:GUEST,companyId:''});
+  assert.equal(reopened.sharedProject,undefined);assert.equal(reopened.project,null);
+  assert.equal((await call(onRequestGet,db,'/api/shared-projects',{email:OWNER})).projects[0].app,'projecten');
   modules.run('["capaciteit"]',COMPANY);
   assert.deepEqual((await list()).projects,[]);
   modules.run('["*"]',COMPANY);

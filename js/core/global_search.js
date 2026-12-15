@@ -302,6 +302,7 @@ const CWS_GlobalSearch = (() => {
   }
 
   function open(initial=""){
+    if(window.CWSCompany?.planningOnly?.())return;
     const el = ensureModal();
     if(!moduleAllowed('projectoverzicht')){
       const modules=['projecten','gantt','capaciteit'].filter(moduleAllowed).map(id=>CWSL.t({projecten:'Projecten',gantt:'Gantt',capaciteit:'Capaciteit'}[id])).join(' · ');

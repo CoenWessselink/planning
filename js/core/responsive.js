@@ -62,6 +62,11 @@ const CWS_Responsive = (() => {
   }
 
   function ensureBottomNav(){
+    if (window.CWSCompany?.planningOnly?.()) {
+      document.getElementById("mobileBottomNav")?.remove();
+      document.getElementById("mobileMoreSheet")?.remove();
+      return;
+    }
     let nav=document.getElementById("mobileBottomNav");
     if(!nav){
       nav=document.createElement("nav");

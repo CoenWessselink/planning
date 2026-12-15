@@ -2,7 +2,7 @@ import { DEFAULT_STATE_JSON, getAuthorizedUser, getUser, httpError, requireIdent
 import { cleanString, normalizeEmail } from './_validation.js';
 import { language } from './_navigation.js';
 import { readUserProjectGrants } from './_project_members.js';
-import { effectiveCompanyModules } from './_module_scope.js';
+import { effectiveCompanyModules, requireModule } from './_module_scope.js';
 import { createStarterDemo } from './_starter_demo.js';
 
 export const COMPANY_COOKIE = 'cws_company';
@@ -155,6 +155,9 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
     const permitted=new Set(['/api/state','/api/identity','/api/project-members','/api/invitations','/api/project-task-update','/api/preferences','/api/revisions','/api/planboards']);
     if(!permitted.has(path))throw httpError('Deze functie valt buiten uw projecttoegang.',403,'PROJECT_SCOPE_FORBIDDEN');
     if(!projectGrants.length&&path!=='/api/identity')throw httpError('Uw projecttoegang is verlopen of ingetrokken.',403,'PROJECT_ACCESS_REVOKED');
+    // Board sharing is checked per board. Personal preferences and identity
+    // contain no planning and remain available for those separate links.
+    if(!['/api/identity','/api/planboards','/api/preferences'].includes(path))requireModule(user,'gantt');
   }
   if (admin && (user.role!=='admin'||accessScope==='projects')) throw httpError('Alleen een bedrijfsbeheerder mag deze handeling uitvoeren.',403,'ADMIN_REQUIRED');
   return {...base,db:scopedDatabase(base.db,requested),rawDb:base.db,user,tenantId:requested,company};

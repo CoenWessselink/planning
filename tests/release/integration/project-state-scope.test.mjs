@@ -68,6 +68,7 @@ async function save(db, state, version = 2) { return putState(request(db, '/api/
 
 test('project view is an explicit allowlist across primary, legacy, archive, revision and employee data', () => {
   const view = projectStateView(fixture(), user('viewer'));
+  assert.equal(view.ui.lastApp, 'gantt');
   assert.deepEqual(view.projects.order, ['P1']);
   const json = JSON.stringify(view);
   for (const secret of ['SECRET-PROJECT', 'SECRET-HIDDEN-TASK', 'SECRET-REVISION', 'SECRET-MAIL-TOKEN', 'SECRET-INVOICE', 'SECRET-AUDIT', 'SECRET-TRASH', 'SECRET-PHONE', 'salary', 'costRate']) assert.ok(!json.includes(secret), secret);
@@ -75,6 +76,41 @@ test('project view is an explicit allowlist across primary, legacy, archive, rev
   assert.equal(view.resources.byId.R2.email, undefined);
   assert.equal(view.gantt.hoursByDay['2026-12-01'].D2, 10);
   assert.equal(view.gantt.hoursByDay['2020-01-01'], undefined);
+});
+
+test('a deleted planning disappears from the projected state and rejects edits even with a remaining grant', () => {
+  for (const flag of ['deleted', 'deletedAt', 'isDeleted']) {
+    const state = fixture(), oldView = projectStateView(state, user());
+    state.projects.byId.P1[flag] = flag === 'deletedAt' ? '2026-03-01T00:00:00Z' : true;
+    const view = projectStateView(state, user());
+    assert.deepEqual(view.projects.order, []);
+    assert.deepEqual(view.ganttV2.byProject, {});
+    assert.deepEqual(view.tasks.byProject, {});
+    assert.deepEqual(view.planningAssignments, []);
+    assert.deepEqual(view.resources.order, []);
+    assert.throws(() => authorizeProjectState(state, { ganttV2: oldView.ganttV2 }, user()), error => error.code === 'PROJECT_SCOPE_FORBIDDEN');
+  }
+});
+
+test('disabling Gantt blocks direct project state reads and saves while company rights remain active', async t => {
+  const { db, version } = await setup(t);
+  const payload = (await load(db)).body;
+  db.sqlite.prepare('UPDATE cws_companies SET module_ids_json=? WHERE id=?').run('["projecten","capaciteit"]', COMPANY);
+  const denied = await load(db);
+  assert.equal(denied.response.status, 403);
+  assert.equal(denied.body.code, 'MODULE_NOT_AVAILABLE');
+  assert.equal((await save(db, payload, version)).status, 403);
+  assert.equal((await load(db, '/api/state', { email: OWNER })).response.status, 200);
+});
+
+test('Gantt guests cannot modify a capacity assignment through a direct state save', async t => {
+  const { db, version } = await setup(t);
+  const payload = (await load(db)).body;
+  payload.planningAssignments[0].title = 'Aangepast via Capaciteit';
+  const response = await save(db, payload, version);
+  assert.equal(response.status, 403, await response.clone().text());
+  assert.equal((await jsonBody(response)).code, 'MODULE_WRITE_FORBIDDEN');
+  assert.equal((await readActiveState(scopedDatabase(db, COMPANY))).version, version);
 });
 
 test('department aliases and own assignments filter tasks; context summaries contain only visible dates', () => {
@@ -299,6 +335,7 @@ for (const [label, sql] of [
   ['grant downgraded', "UPDATE cws_project_members SET role='viewer' WHERE company_id=? AND email=?"],
   ['department scope narrowed', "UPDATE cws_project_members SET scope_kind='departments',department_ids_json='[\"D2\"]' WHERE company_id=? AND email=?"],
   ['account disabled', "UPDATE cws_memberships SET active=0 WHERE company_id=? AND email=?"],
+  ['Gantt disabled', "UPDATE cws_companies SET module_ids_json='[\"projecten\"]' WHERE id=? AND EXISTS (SELECT 1 FROM cws_memberships WHERE company_id=cws_companies.id AND email=?)"],
   ['grant expires', "UPDATE cws_project_members SET expires_at='2020-01-01T00:00:00Z' WHERE company_id=? AND email=?"]
 ]) test('atomic state guard rolls back a concurrent authorization change: ' + label, async t => {
   const { db, state, version } = await setup(t);

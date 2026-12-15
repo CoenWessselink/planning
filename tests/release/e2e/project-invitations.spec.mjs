@@ -23,6 +23,24 @@ async function invite(request,baseURL,company,email,projectId,projectRole='viewe
 async function guestContext(browser,baseURL,email) {return browser.newContext({baseURL,extraHTTPHeaders:{'X-CWS-Local-User-Email':email}});}
 async function accept(context,baseURL,email,inv) {const token=new URL(inv.inviteUrl).searchParams.get('token'),r=await context.request.post('/api/invitations',{headers:headers(baseURL,email),data:{action:'accept',token}});expect(r.ok(),await r.text()).toBe(true);return r.json();}
 
+async function expectPlanningOnly(page) {
+  await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');
+  const navigation=['#openApps','button.company-switch','.r02-topnav','#mobileBottomNav',
+    '.r02-search','#deptToggle','#notificationsButton','#helpButton','#appsBackdrop',
+    '#mobileMoreSheet','#globalSearchBackdrop'];
+  await expect(page.locator(navigation.map(selector=>selector+':visible').join(','))).toHaveCount(0);
+  await expect(page.locator('#logoutButton')).toBeVisible();
+  await expect(page.frameLocator('#appFrame').getByRole('link',{name:'CWS Materiaal ↗',exact:true})).toHaveCount(0);
+  expect(await page.evaluate(()=>({
+    scope:CWS.getCurrentUser().accessScope,
+    menu:Permissions.can(null,'open_apps_menu'),
+    active:Router.getActiveApp(),
+    enabled:Object.keys(Router.appFrames).filter(id=>CWSCompany.moduleAllowed(id)),
+    switchable:Object.keys(Router.appFrames).filter(appId=>Permissions.can(null,'switch_app',{appId}))
+  }))).toEqual({scope:'projects',menu:false,active:'gantt',enabled:['gantt'],switchable:['gantt']});
+}
+
 test('project invitation review and honest mail result work on desktop and phone, without changing planning',async({page,context,request,baseURL},info)=>{
   const company=await fixture(request,baseURL);
   for(const [email,displayName,departmentId] of [['montage@example.test','Montage collega','MONT'],['engineering@example.test','Engineering collega','ENG']]){
@@ -42,20 +60,91 @@ test('project invitation review and honest mail result work on desktop and phone
   const state=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});expect(Object.keys((await state.json()).projects.byId)).toEqual(['P-A','P-B']);
 });
 
-test('acceptance preserves language and opens the invited project and read-only daily planning without checkout or other projects',async({browser,request,baseURL},info)=>{
+test('acceptance preserves language and opens only the invited Gantt without company navigation on desktop and phone',async({browser,request,baseURL},info)=>{
   const email=unique('guest')+'@example.test',company=await fixture(request,baseURL,email),inv=await invite(request,baseURL,company,email,'P-B');const context=await guestContext(browser,baseURL,email);try{
-    const page=await context.newPage();const token=new URL(inv.inviteUrl).searchParams.get('token');await page.goto('/uitnodiging/?token='+token+'&lang=en');await expect(page.getByRole('button',{name:'Accept invitation',exact:true})).toBeVisible();await expect(page.locator('#portalMain')).toContainText('Project Beta');await expect(page.locator('#portalMain')).toContainText('View only');await page.getByRole('button',{name:'Accept invitation',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');expect(new URL(page.url()).searchParams.get('lang')).toBe('en');
+    const page=await context.newPage();const token=new URL(inv.inviteUrl).searchParams.get('token');await page.goto('/uitnodiging/?token='+token+'&lang=en');await expect(page.getByRole('button',{name:'Accept invitation',exact:true})).toBeVisible();await expect(page.locator('#portalMain')).toContainText('Project Beta');await expect(page.locator('#portalMain')).toContainText('View only');
+    await expect(page.locator('.portal-navigation')).toBeHidden();
+    await expect(page.locator('.portal-header .brand')).not.toHaveAttribute('href','/beheer/');
+    await expect(page.locator('.portal-header .header-link')).toBeHidden();
+    await page.getByRole('button',{name:'Accept invitation',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');expect(new URL(page.url()).searchParams.get('lang')).toBe('en');
     const actual=await page.evaluate(()=>({user:CWS.getCurrentUser(),ids:Object.keys(CWS.getState().projects.byId),pid:document.getElementById('appFrame').contentWindow.CWS_GanttFrameAPI.getProjectId()}));expect(actual.ids).toEqual(['P-B']);expect(actual.pid).toBe('P-B');expect(actual.user.accessScope).toBe('projects');expect(actual.user.projectGrants[0].role).toBe('viewer');await expect(page.frameLocator('#appFrame').locator('#addTaskBtn')).toBeDisabled();expect(page.url()).not.toContain('betalen');
     expect(await page.evaluate(()=>CWSCompany.get().isPlatformAdmin)).toBe(false);
     expect(await page.evaluate(()=>CWS_ProjectAccess.allowed('view_planning',{projectId:'P-A'}))).toBe(false);
     expect(await page.evaluate(()=>CWS_ProjectAccess.allowed('view_planning',{projectId:'P-B'}))).toBe(true);
     expect(await page.evaluate(()=>CWS_RevisionBridge.canPublish())).toBe(false);
     await expect(page.frameLocator('#appFrame').locator('[data-pa-open=invite]')).toHaveCount(0);
+    const frame=page.frameLocator('#appFrame');
+    for(const width of [1440,390]){
+      await page.setViewportSize({width,height:900});
+      if(width===390)await page.reload();
+      await expectPlanningOnly(page);
+      await expect(frame.locator('#projectGanttReader .reader-print')).toBeVisible();
+      await expect(frame.locator('#projectSel')).toHaveValue('P-B');
+      await expect(frame.locator('[data-pa-open=people]')).toBeHidden();
+      await page.keyboard.press('Control+k');
+      await expect(page.locator('#globalSearchBackdrop')).toBeHidden();
+      await frame.locator('#projectGanttReader .reader-print').press('Control+k');
+      await expect(page.locator('#globalSearchBackdrop')).toBeHidden();
+      await info.attach('invited-viewer-'+width,{body:await page.screenshot(),contentType:'image/png'});
+    }
+    const projection=await context.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,email,company.id)});expect(projection.ok()).toBe(true);const projected=await projection.json();expect(Object.keys(projected.projects.byId)).toEqual(['P-B']);
+    const fullBefore=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});expect(fullBefore.ok()).toBe(true);const baseline=await fullBefore.json();
+    projected.planningAssignments.push({id:'DENIED-DAYPLANNING',projectId:'P-B',departmentId:'MONT',title:'Forbidden viewer booking',date:'2026-12-07',startTime:'13:00',endTime:'13:30',hours:0.5,employeeIds:[],resourceBookings:[],source:'manual',hoursSource:'manual-assignment'});
+    const denied=await context.request.put('/api/state',{headers:headers(baseURL,email,company.id),data:{baseVersion:Number(projection.headers()['x-cws-version']),state:projected}});expect(denied.status(),await denied.text()).toBe(403);
+    const fullAfter=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});expect(fullAfter.ok()).toBe(true);const unchanged=await fullAfter.json();
+    expect({projects:unchanged.projects,gantt:unchanged.ganttV2,assignments:unchanged.planningAssignments}).toEqual({projects:baseline.projects,gantt:baseline.ganttV2,assignments:baseline.planningAssignments});
+  }finally{await context.close();}
+});
+
+test('a project guest stays in Gantt on direct module links and scripted navigation',async({browser,request,baseURL})=>{
+  const email=unique('guest-routes')+'@example.test',company=await fixture(request,baseURL,email);
+  const guest=await guestContext(browser,baseURL,email);
+  try{
+    await accept(guest,baseURL,email,await invite(request,baseURL,company,email,'P-B','planner'));
+    const page=await guest.newPage(),blockedFrames=[];
+    page.on('request',req=>{
+      const path=new URL(req.url()).pathname;
+      if(req.isNavigationRequest() && path.startsWith('/layers/') && !/^\/layers\/laag4_gantt(?:\.html)?$/.test(path))blockedFrames.push(path);
+    });
+    const forbidden=['projecten','capaciteit','capaciteit-dagplanning','instellingen'];
+    for(const [index,url] of ['/app/',...forbidden.map(id=>'/index.html?app='+id),'/index.html#/projecten','/beheer/?tab=bestanden'].entries()){
+      await page.setViewportSize({width:index%2===0?390:1440,height:900});
+      await page.goto(url);
+      await expectPlanningOnly(page);
+      await expect(page.frameLocator('#appFrame').locator('#projectSel')).toHaveValue('P-B');
+      expect(await page.evaluate(()=>Object.keys(CWS.getState().projects.byId))).toEqual(['P-B']);
+    }
+    await page.evaluate(ids=>{
+      for(const id of ids)Router.loadApp(id);
+      AppsMenu.show();
+    },forbidden);
+    await expectPlanningOnly(page);
+    expect(blockedFrames).toEqual([]);
+    await page.goto('/layers/laag5_capaciteit.html?lang=de');
+    await expectPlanningOnly(page);
+    expect(new URL(page.url()).searchParams.get('app')).toBe('gantt');
+    expect(new URL(page.url()).searchParams.get('lang')).toBe('de');
+  }finally{await guest.close();}
+});
+
+test('a full company viewer retains normal navigation and read-only daily planning',async({browser,request,baseURL},info)=>{
+  const email=unique('company-viewer')+'@example.test',company=await fixture(request,baseURL,email);
+  const member=await request.put('/api/users',{headers:headers(baseURL,ADMIN,company.id),data:{email,displayName:'Lezer',role:'viewer',active:true}});
+  expect(member.ok(),await member.text()).toBe(true);
+  const context=await guestContext(browser,baseURL,email);
+  try{
+    await select(context,baseURL,company.id,email);
+    const page=await context.newPage();
+    await page.setViewportSize({width:1440,height:900});
+    await app(page,'gantt','&lang=en');
+    expect(await page.evaluate(()=>CWS.getCurrentUser().accessScope)).toBe('company');
+    await expect(page.locator('[data-top-app=projecten]')).toBeVisible();
+    await expect(page.locator('[data-top-app=capaciteit]')).toBeVisible();
     await page.locator('#openApps').click();
     await page.locator('#appsSearch').fill('Daily planning');
     const shortcut=page.locator('#appsBackdrop [data-app-id="capaciteit-dagplanning"]');
     await expect(shortcut).toBeVisible();await expect(shortcut).toContainText('Daily planning');
-    const menuPath=info.outputPath('project-viewer-daily-planning-menu-en.png');await page.screenshot({path:menuPath});await info.attach('project-viewer-daily-planning-menu-en',{path:menuPath,contentType:'image/png'});
+    const menuPath=info.outputPath('company-viewer-daily-planning-menu-en.png');await page.screenshot({path:menuPath});await info.attach('company-viewer-daily-planning-menu-en',{path:menuPath,contentType:'image/png'});
     await shortcut.click();await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
     const frame=page.frameLocator('#appFrame');await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');await expect(frame.locator('html')).toHaveAttribute('lang','en');
     const selectedDay=()=>frame.locator('[data-dp="date"]').evaluate(node=>node.ownerDocument.defaultView.CWS_DayPlanningBoard.getState().date);
@@ -67,13 +156,13 @@ test('acceptance preserves language and opens the invited project and read-only 
     await expect.poll(selectedDay).toBe('2026-12-09');
     await frame.locator('[data-dp="date"]').fill('2026-12-07');
     await expect.poll(selectedDay).toBe('2026-12-07');
-    await expect(frame.locator('.dp-desktop-content')).toContainText('Project Beta');await expect(frame.locator('.dp-desktop-content')).not.toContainText('Project Alfa');
-    expect(await page.evaluate(()=>Object.keys(CWS.getState().projects.byId))).toEqual(['P-B']);
+    await expect(frame.locator('.dp-desktop-content')).toContainText('Project Beta');await expect(frame.locator('.dp-desktop-content')).toContainText('Project Alfa');
+    expect(await page.evaluate(()=>Object.keys(CWS.getState().projects.byId))).toEqual(['P-A','P-B']);
     await frame.locator('[data-action="filters"]').click();
-    expect(await frame.locator('[data-dp="projectId"] option').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['','P-B']);
-    await expect(frame.getByRole('link',{name:'CWS Materiaal ↗',exact:true})).toHaveCount(0);
+    expect(await frame.locator('[data-dp="projectId"] option').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['','P-A','P-B']);
+    await expect(frame.getByRole('link',{name:'CWS Materiaal ↗',exact:true})).toBeVisible();
     await expect(frame.locator('[data-action="add-assignment"]')).toBeHidden();
-    const boardPath=info.outputPath('project-viewer-daily-planning-board-en.png');await page.screenshot({path:boardPath});await info.attach('project-viewer-daily-planning-board-en',{path:boardPath,contentType:'image/png'});
+    const boardPath=info.outputPath('company-viewer-daily-planning-board-en.png');await page.screenshot({path:boardPath});await info.attach('company-viewer-daily-planning-board-en',{path:boardPath,contentType:'image/png'});
     await frame.locator('.dp-block').first().dblclick({position:{x:35,y:18}});
     const detail=frame.getByTestId('dp-assignment-dialog');await expect(detail).toBeVisible();await expect(detail.locator('[name="title"]')).toHaveAttribute('readonly','');await expect(detail.getByTestId('dp-save')).toHaveCount(0);await detail.locator('.dp-dialog-close').click();
     await frame.locator('button[data-scale="detail"]').click();
@@ -85,12 +174,6 @@ test('acceptance preserves language and opens the invited project and read-only 
     await expect(emptyTrack).toBeVisible();
     await emptyTrack.dblclick({position:{x:120,y:20}});
     await expect(frame.getByTestId('dp-assignment-dialog')).toHaveCount(0);
-    const projection=await context.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,email,company.id)});expect(projection.ok()).toBe(true);const projected=await projection.json();expect(Object.keys(projected.projects.byId)).toEqual(['P-B']);
-    const fullBefore=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});expect(fullBefore.ok()).toBe(true);const baseline=await fullBefore.json();
-    projected.planningAssignments.push({id:'DENIED-DAYPLANNING',projectId:'P-B',departmentId:'MONT',title:'Forbidden viewer booking',date:'2026-12-07',startTime:'13:00',endTime:'13:30',hours:0.5,employeeIds:[],resourceBookings:[],source:'manual',hoursSource:'manual-assignment'});
-    const denied=await context.request.put('/api/state',{headers:headers(baseURL,email,company.id),data:{baseVersion:Number(projection.headers()['x-cws-version']),state:projected}});expect(denied.status(),await denied.text()).toBe(403);
-    const fullAfter=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});expect(fullAfter.ok()).toBe(true);const unchanged=await fullAfter.json();
-    expect({projects:unchanged.projects,gantt:unchanged.ganttV2,assignments:unchanged.planningAssignments}).toEqual({projects:baseline.projects,gantt:baseline.ganttV2,assignments:baseline.planningAssignments});
   }finally{await context.close();}
 });
 
@@ -108,7 +191,8 @@ test('a planner invitation opens live Gantt, saves normal edits and reopens with
     await expect(page.locator('#portalMain')).toContainText('Planning bewerken');
     await page.locator('[data-action="accept-invite"]').click();
     const checkLive=async()=>{
-      await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');
+      await expectPlanningOnly(page);
+      await expect(f.locator('[data-pa-open=people]')).toBeHidden();
       await expect(f.locator('#projectSel')).toHaveValue('P-B');
       await expect(f.locator('#addTaskBtn')).toBeEnabled();
       await expect(f.locator('#addPhaseBtn')).toBeEnabled();
@@ -168,6 +252,8 @@ test('an accepted invitation to another company only switches to the intended pr
     await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','gantt');
     await expect(f.locator('#projectSel')).toHaveValue('P-B');
     await expect(f.locator('#addTaskBtn')).toBeEnabled();
+    await expectPlanningOnly(page);
+    await expect(f.locator('[data-pa-open=people]')).toBeVisible();
     await expect(f.locator('[data-pa-open=invite]')).toBeVisible();
     await expect(page.locator('#rolePill')).toHaveText('Manage project');
     expect(await page.evaluate(()=>window.CWSCompany.get().companyId)).toBe(first.id);
@@ -207,7 +293,12 @@ test('mixed project grants enable planning only for the selected permitted proje
 });
 
 test('own-task member updates progress in the project dialog and hidden work remains unchanged',async({browser,request,baseURL})=>{
-  const email=unique('member')+'@example.test',company=await fixture(request,baseURL,email),inv=await invite(request,baseURL,company,email,'P-B','member','own');const context=await guestContext(browser,baseURL,email);try{await accept(context,baseURL,email,inv);const page=await context.newPage(),f=await app(page,'gantt','&projectId=P-B');await f.getByRole('button',{name:'Mijn taken bijwerken',exact:true}).click();const dlg=page.locator('#projectAccessDialog');await expect(dlg.locator('.pa-task')).toHaveCount(1);await expect(dlg).not.toContainText('Andere engineeringtaak');await dlg.locator('[name=progress]').fill('65');await dlg.locator('[name=status]').selectOption('bezig');await dlg.locator('[name=notes]').fill('Montage gestart.');await dlg.getByRole('button',{name:'Opslaan',exact:true}).click();await expect(dlg.locator('.pa-task-result')).toHaveText('Opgeslagen');
+  const email=unique('member')+'@example.test',company=await fixture(request,baseURL,email),inv=await invite(request,baseURL,company,email,'P-B','member','own');const context=await guestContext(browser,baseURL,email);try{await accept(context,baseURL,email,inv);const page=await context.newPage(),f=await app(page,'gantt','&projectId=P-B');
+    await expectPlanningOnly(page);
+    await expect(f.locator('[data-pa-open=people]')).toBeHidden();
+    await f.getByRole('button',{name:'Mijn taken bijwerken',exact:true}).click();const dlg=page.locator('#projectAccessDialog');
+    await expect(dlg.locator('[data-pa-action=overview]')).toBeHidden();
+    await expect(dlg.locator('.pa-task')).toHaveCount(1);await expect(dlg).not.toContainText('Andere engineeringtaak');await dlg.locator('[name=progress]').fill('65');await dlg.locator('[name=status]').selectOption('bezig');await dlg.locator('[name=notes]').fill('Montage gestart.');await dlg.getByRole('button',{name:'Opslaan',exact:true}).click();await expect(dlg.locator('.pa-task-result')).toHaveText('Opgeslagen');
     const result=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)}),state=await result.json();expect(state.ganttV2.byProject['P-B'].rows[0].progress).toBe(65);expect(state.ganttV2.byProject['P-B'].rows[0].notes).toBe('Montage gestart.');expect(state.ganttV2.byProject['P-B'].rows[1].progress).toBe(0);expect(state.ganttV2.byProject['P-A'].rows[0].progress).toBe(0);
   }finally{await context.close();}
 });
@@ -300,9 +391,10 @@ test('guest moves between two companies with the same project ID and loses only 
     const page=await guest.newPage();
     await page.setViewportSize({width:390,height:844});
     const frame=await app(page,'gantt','&projectId=P-B');
-    await frame.locator('[data-pa-open=people]').click();
+    await expectPlanningOnly(page);
+    await frame.locator('[data-pa-open=shared]').click();
     const modal=page.locator('#projectAccessDialog');
-    await modal.getByRole('button',{name:'Met mij gedeeld'}).click();
+    await expect(modal.locator('[data-pa-action=overview]')).toBeHidden();
     const cards=modal.locator('[data-shared-company]');
     await expect(cards).toHaveCount(2);
     await expect(modal).not.toContainText('Project Alfa');
@@ -367,7 +459,8 @@ test('live viewer sees and prints only the invited department and can switch to 
     await expect(reader).toBeVisible();
     await expect(reader.locator('.revision-info strong')).toHaveText(['Eigen montagetaak']);
     await expect(reader).not.toContainText('Andere engineeringtaak');
-    await expect(f.locator('[data-pa-open=people]')).toBeVisible();
+    await expect(f.locator('[data-pa-open=people]')).toBeHidden();
+    await expect(f.locator('[data-pa-open=shared]')).toBeVisible();
     await expect(f.locator('#addTaskBtn')).toBeHidden();
     await expect(f.locator('#boardWrap')).toBeHidden();
     await expect(f.locator('#printBtn')).toBeHidden();

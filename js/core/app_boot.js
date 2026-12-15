@@ -4,10 +4,12 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         await window.CWSCompany?.initialize();
         CWS_Shell.bind();
         window.CWSCompany?.mount();
-        AppsMenu.render();
-        AppsMenu.bind();
-        CWS_ExcelImport.bind();
-        CWS_GlobalSearch.bind();
+        if (!window.CWSCompany?.planningOnly?.()) {
+          AppsMenu.render();
+          AppsMenu.bind();
+          CWS_ExcelImport.bind();
+          CWS_GlobalSearch.bind();
+        }
         CWS_MobileAdapter.bind();
         Router.boot();
         CWS_Responsive.bind();
@@ -32,7 +34,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         CWS.subscribe(refreshStatus);
         window.CWSCompany?.refreshNavigation?.();
         CWS_Responsive.ensureBottomNav();
-        AppsMenu.render();
+        if (!window.CWSCompany?.planningOnly?.()) AppsMenu.render();
         Router.markReady();
         document.body.dataset.cwsReady = "true";
         window.CWSDemo?.mount?.();
@@ -77,6 +79,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         window.addEventListener("message", event => {
           const trustedFrame = document.getElementById("appFrame")?.contentWindow;
           if(event.origin !== location.origin || !trustedFrame || event.source !== trustedFrame) return;
+          if (window.CWSCompany?.planningOnly?.()) return;
           const type = event?.data?.type;
           if(type === "cws_apps_menu") return AppsMenu.show();
           if(type === "cws_admin_import_excel") return window.CWS_AdminDataActions.importExcel();

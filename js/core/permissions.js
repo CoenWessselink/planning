@@ -26,9 +26,9 @@ const Permissions = (() => {
 
   const can = (roleIgnored, action, ctx={}) => {
     const trustedUser=CWS?.getCurrentUser?.() || {};
-    if(trustedUser.accessScope === "projects"){
-      if(action === "open_apps_menu") return true;
-      if(action === "switch_app") return ["projecten","gantt","capaciteit","capaciteit-dagplanning"].includes(ctx.appId);
+    if(trustedUser.accessScope === "projects" || window.CWSCompany?.planningOnly?.()){
+      if(action === "open_apps_menu") return false;
+      if(action === "switch_app") return ctx.appId === "gantt";
       const permission=window.CWS_ProjectAccess?.allowed?.(action,ctx);
       return permission === true;
     }

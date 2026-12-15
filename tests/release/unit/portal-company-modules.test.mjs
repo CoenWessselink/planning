@@ -14,7 +14,7 @@ function fixture(lang = "nl") {
   const sandbox = {
     window: { addEventListener() {} }, document: { readyState: "loading", addEventListener() {} },
     URL, location: { href: "https://example.test/?lang=" + lang },
-    context: { companyId: "qa", company: { moduleIds: ["*", "mijnwerk"] } },
+    session: null, context: { companyId: "qa", company: { moduleIds: ["*", "mijnwerk"] } },
     dialog(_title, markup, save) { html = markup; submit = save; },
     FormData: class { constructor(ids) { this.getAll = () => ids; } },
     api(_path, { body }) { saved = Array.from(body.moduleIds); },
@@ -24,11 +24,12 @@ function fixture(lang = "nl") {
     read("core/locale.js"), read("core/locale-catalog.js"), read("portal/locale-catalog.js"),
     part(portal, "const L=window.CWSLocale", "let session = null"),
     part(portal, "function packageIncludesModule", "async function invitationView"),
-    part(context, "function moduleAllowed", "function companyName"),
-    "({ platformCompanyDialog, companyModules, moduleAllowed })",
+    part(context, "function planningOnly", "function companyName"),
+    "({ platformCompanyDialog, companyModules, moduleAllowed, visibleModuleCount })",
   ].join("\n"), sandbox);
   return {
     ...ui,
+    company:sandbox.context.company,
     open(moduleIds, id = "qa") { ui.platformCompanyDialog({ id, moduleIds }); return html; },
     async save(ids) { await submit({}, ids); return saved; },
   };
@@ -74,4 +75,15 @@ test("Pakketvolgorde, wildcard, Mijn werk en de interne omgeving blijven behoude
   assert.equal(withWork.length, 19);
   assert.deepEqual(await ui.save(withWork.filter(id => id !== "mijnwerk")), ["*"]);
   assert.deepEqual(await ui.save(checked(ui.open(["dashboard", "gantt"]))), ["dashboard", "gantt"]);
+});
+
+test("Projectuitnodigingen bieden alleen Gantt aan, ook vóór het laden van de identiteit", () => {
+  const ui = fixture();
+  const ids = ["projecten","capaciteit","capaciteit-dagplanning","gantt","instellingen","mijnwerk"];
+  ui.company.accessScope = "projects";
+  assert.deepEqual(ids.filter(ui.moduleAllowed), ["gantt"]);
+  assert.equal(ui.visibleModuleCount(ui.company), 1);
+  ui.company.moduleIds = ["projecten","capaciteit"];
+  assert.equal(ui.visibleModuleCount(ui.company), 0);
+  assert.deepEqual(ids.filter(ui.moduleAllowed), []);
 });
