@@ -96,3 +96,12 @@ test('wat-als vergelijkt een halve bezetting met de officiële uren zonder te bo
   await expect(totals.last()).toHaveAttribute('data-value','1560');
   await f.locator('#modalOk').click();await metrics(f,'5.120','1.000','4.120');expect(await business(page)).toBe(before);
 });
+
+test('R03 capacity overload list',async({page,request,baseURL})=>{
+  await seed(request,baseURL);const f=await open(page);
+  await f.locator('#r03Weeks').click();
+  await expect(f.locator('#modalBody')).toContainText('-137,57');
+  await expect(summaryCell(f,'capacity',START)).toHaveAttribute('data-usage',/121,5/);
+  await f.locator('#modalBody [data-r03-task=T]').first().click();
+  await expect(f.locator('#tableRows tr[data-id=T]')).toHaveClass(/selected/);
+});

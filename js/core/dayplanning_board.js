@@ -346,7 +346,7 @@
     const themeButton=`<button type="button" class="dp-btn" data-action="dark-mode" aria-pressed="${view.darkMode}" aria-label="${themeLabel}" title="${themeLabel}"><span aria-hidden="true">◐</span><span>${themeLabel}</span></button>`;
     const clearAvailability = view.freeOnly ? `<button type="button" class="dp-btn active" data-action="clear-availability" title="${esc(t("Filters wissen"))}">${esc(lastRange.availabilityFilter || availabilityLabel(false))} ×</button>` : "";
     const resourceOptions = allResources.filter(r => r.active !== false && deptMatch(resourceDept(r)) && (!view.resourceType || resourceCategory(r) === view.resourceType)).map(r => `<option value="${esc(r.id)}" ${view.resourceId === String(r.id) ? "selected" : ""}>${esc(r.name || r.id)}</option>`).join("");
-    return `<header class="dp-header"><div class="dp-subnav">${button("Capaciteit", "capacity")}<span aria-current="page">${esc(t("Planbord"))}</span><div class="dp-grow"></div>${themeButton}${edit ? button("Ongedaan", "undo", api()?.canUndo?.() ? "" : "disabled") + button("Opnieuw", "redo", api()?.canRedo?.() ? "" : "disabled") : ""}</div>
+    return `<header class="dp-header"><div class="dp-subnav">${button("Capaciteit", "capacity")}<span aria-current="page">${esc(t("Planbord"))}</span><div class="dp-grow"></div>${themeButton}${edit ? (window.parent.document.getElementById("globalSave")?.getClientRects().length?"":button("Opslaan","manual-save",'data-r03-save="true" aria-label="'+esc(t('Opslaan'))+' · '+esc(t('Planbord'))+' (Ctrl+S)"'))+button("Ongedaan", "undo", api()?.canUndo?.() ? "" : "disabled") + button("Opnieuw", "redo", api()?.canRedo?.() ? "" : "disabled") : ""}</div>
       <div class="dp-toolbar"><div class="dp-departments" role="group" aria-label="${esc(t("Afdeling"))}">${departmentTabs}</div><div class="dp-grow"></div>${materialPlanning?`<a class="dp-btn" href="/materiaalplanning/?lang=${esc(L.get?.()||'nl')}" target="_blank" rel="noopener">CWS Materiaal ↗</a>`:''}${dialogs()?.canRequestStaff?.()?button("Personeelsaanvragen","staff-requests"):""}${button("Werknemers", "employee-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageEmployees?.()?button("+ Werknemer","add-person"):""}${button("Middelen", "resource-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageResources?.()?button("+ Middel","add-resource"):""}</div>
       <div class="dp-toolbar"><h2>${esc(periodTitle())}</h2><div class="dp-scales" role="group" aria-label="${esc(t("Schaal"))}">${scales}</div><div class="dp-grow"></div>${button("Vrije periode","custom-range",`aria-pressed="${!!view.periodDays}"`)}${button("Vandaag", "today")}${button("‹", "prev", `aria-label="${esc(t("Vorige periode"))}"`)}<input type="date" class="dp-input" data-dp="date" aria-label="${esc(t("Datum"))}" value="${esc(view.date)}">${button("›", "next", `aria-label="${esc(t("Volgende periode"))}"`)}${edit?button("+ Inplannen","add-assignment","","primary"):""}</div>
       <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${clearAvailability}${button("Kolommen", "columns")}${personalWarning?button("Persoonlijke weergave herladen","reload-personal"):""}${button("Weergave opslaan", "save-view")}${materialPlanning?button("Bedrijfsplanborden","company-boards"):""}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><div class="dp-grow"></div><select class="dp-select" data-dp="layout" aria-label="${esc(t("Planbordweergave"))}">${(R02()?.layouts||[["board","Tijdlijn"],["table","Lijst"],["classic","Klassieke weekplanning"],["calendar","Kalender"]]).map(([key,label])=>`<option value="${key}" ${view.layout===key?"selected":""}>${esc(R02()?.t(label)||t(label))}</option>`).join("")}</select>${button("Weekend","weekend",`aria-pressed="${showWeekends()}"`)}${button("Afdrukken", "print", "data-print-current")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
@@ -419,13 +419,14 @@
     const walk = node => {
       const children = [...node.children.values()].sort((a,b)=>(a.rank ?? 0) - (b.rank ?? 0) || a.name.localeCompare(b.name, L.locale()));
       if(ranks.size)rankVisible(children,ranks,child=>child.key);
+      else if(kind==="people")children.sort((a,b)=>Number(!!available(b.resourceId))-Number(!!available(a.resourceId)));
       for (const child of children) { rows.push(child); if (!view.collapsed.includes(child.key)) walk(child); }
     };
     walk(tree); return rows;
   }
   function axisHeader() {
     let upper = "", lower = "", grid = "";
-    const cell = (label, sub, start, end, attrs = "") => `<button type="button" class="dp-axis-cell" style="left:${start * 100}%;width:${(end - start) * 100}%" data-action="open-date" data-date="${esc(attrs)}" data-slot-date="${esc(attrs)}"><span>${esc(label)}</span><small>${esc(sub)}</small></button>`;
+    const cell = (label, sub, start, end, attrs = "") => `<button type="button" class="dp-axis-cell" style="${attrs===today()?'box-shadow:inset 0 -3px #1875bd;background:#eaf5ff;':''}left:${start * 100}%;width:${(end - start) * 100}%" data-action="open-date" data-date="${esc(attrs)}" data-slot-date="${esc(attrs)}"><span>${esc(label)}</span><small>${esc(sub)}</small></button>`;
     if (view.scale === "detail") {
       const meta = week(view.date); upper = `<span class="dp-axis-band" style="left:0;width:100%">${meta.year} · ${esc(t("Week"))} ${meta.week} · ${esc(formatDate(view.date))}</span>`;
       const hours = (lastRange.endMinute - lastRange.startMinute) / 60;
@@ -842,7 +843,7 @@
       if (!ids.length) unassigned.push(item);
       for (const id of ids) { if (!groups.has(id)) { const resource = resourceById.get(id); if (resource && (!view.resourceId || id === view.resourceId) && (!view.resourceType || people || resourceCategory(resource) === view.resourceType)) groups.set(id, { resource, items: [] }); } groups.get(id)?.items.push(item); }
     }
-    const html = [...groups].filter(([id]) => !lastRange.availabilityFilter || available(id))
+    const html = [...groups].sort(([a],[b])=>people?Number(available(b))-Number(available(a)):0).filter(([id]) => !lastRange.availabilityFilter || available(id))
       .filter(([, group]) => !view.query || group.items.length || String(group.resource.name).toLocaleLowerCase().includes(view.query.toLocaleLowerCase())).map(([id, { resource, items }]) => {
       const unit = ["consumable", "requirement"].includes(resource.planningMode) ? resource.unit || t("stuks") : t(filtered ? "uur ingepland binnen deze selectie" : "uur ingepland");
       const amount = people ? items.reduce((sum, item) => sum + (M().productiveHours?.(appState(), item, resource) || 0), 0) : ["consumable", "requirement"].includes(resource.planningMode) ? items.reduce((sum, item) => sum + (item.resourceBookings || []).filter(b => b.resourceId === id).reduce((n, b) => n + Number(b.quantity || 0), 0), 0) : items.reduce((sum, item) => sum + Math.max(0, ((minutes(item.endTime) || 0) - (minutes(item.startTime) || 0)) / 60), 0);
@@ -1287,6 +1288,7 @@
         const op=document.fullscreenElement?document.exitFullscreen():root().requestFullscreen();
         return op.catch(()=>notify(t("Volledig scherm is niet beschikbaar."),true));
       }
+      if(action==="manual-save")return window.parent.document.getElementById("globalSave")?.click();
       if (action === "today") return setState({ date: today() });
       if (action === "prev" || action === "next") {
         // WebKit does not focus a button when the user clicks it.

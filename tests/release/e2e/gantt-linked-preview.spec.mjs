@@ -46,8 +46,11 @@ test("Gantt previews linked dates without writing until release", async ({ page 
   await hold(bar,4*day);
   await expect(panel).toContainText("Constructie monteren");
   await expect(panel.locator("time")).toHaveText(["18-12-2026","23-12-2026"]);
+  await expect(frame.locator('#dragInfoR03')).toBeVisible();
+  await expect(frame.locator('#dragInfoR03')).not.toContainText('undefined');
   await page.keyboard.press("Escape");
   await page.mouse.up();
+  await expect(frame.locator('#dragInfoR03')).toHaveCount(0);
   await expect(panel).toBeHidden();
   expect(await schedule()).toEqual(initial);
 

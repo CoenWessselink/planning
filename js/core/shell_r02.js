@@ -47,6 +47,37 @@ const CWS_Shell = (() => {
     const projectId=ganttProjectId()||CWS.getState()?.ui?.selectedProjectId;
     return !["edit_projects","edit_planning","planning_assign","admin_settings"].some(action=>Permissions.can(user?.role,action,{projectId}));
   }
+  let feedbackTimer;
+  function saveMessage(text,error=false){
+    let box=$("saveFeedback");
+    if(!box){box=document.createElement("div");box.id="saveFeedback";box.role="status";document.body.appendChild(box);}
+    clearTimeout(feedbackTimer);box.hidden=false;box.dataset.error=String(error);box.textContent=text;
+    feedbackTimer=setTimeout(()=>{box.hidden=true;},error?9000:2500);
+  }
+  async function manualSave(){
+    const btn=$("globalSave"),frame=$("appFrame");
+    if(btn.disabled||frame.contentDocument?.querySelector(".r02-monitor")||historyReadOnly()||!CWS.isStateReady?.())return;
+    btn.disabled=true;
+    try{
+      const doc=frame.contentDocument,active=doc?.activeElement;
+      const board=doc?.querySelector('dialog[open] [data-act="save"],[role=dialog] [data-act="save"]');
+      if(board?.getClientRects().length){if(!board.disabled)board.click();return;}
+      if([...(doc?.querySelectorAll('dialog[open],[role=dialog],.modal-backdrop,.modalback')||[])].some(d=>d.getClientRects().length&&getComputedStyle(d).visibility!=="hidden")){
+        saveMessage(({en:"Confirm the open dialog first.",de:"Bitte zuerst den Dialog bestätigen."})[CWSL.get()]||"Bevestig eerst het openstaande venster.",true);return;
+      }
+      if(active&&active!==doc.body)active.blur();
+      if(frame.dataset.loadedApp==="capaciteit"&&frame.contentWindow.CWS_ModuleBeforeLeave?.()===false)throw Error("invalid");
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      if(CWS.storageStatus.conflictActionRequired||CWS.storageStatus.accessMissing||!(await CWS.persistNow("manual-save"))||CWS.hasPendingChanges())throw Error("pending");
+      saveMessage("✓ "+statusText().text);
+    }catch{
+      saveMessage(({en:"Save failed. Check storage status and retry.",de:"Speichern fehlgeschlagen. Speicherstatus prüfen und erneut versuchen."})[CWSL.get()]||"Opslaan mislukt. Controleer de opslagstatus en probeer opnieuw.",true);
+    }finally{btn.disabled=false;refreshStatus();}
+  }
+  function saveShortcut(e){
+    if(e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.key.toLowerCase()!=="s")return;
+    e.preventDefault();if(!e.repeat)manualSave();
+  }
   function applyPreferences(st) {
     const prefs=st.settings?.preferences||{};
     const values={theme:prefs.theme==="dark"?"dark":"light",showGrid:String(prefs.showGrid!==false),tableDensity:prefs.tableDensity||"compact"};
@@ -66,12 +97,13 @@ const CWS_Shell = (() => {
       (!["admin","planner"].includes(user?.role)&&["manager","planner"].includes(grant.role)));
     $("rolePill").textContent=showProjectRole ? window.CWSProjectText(grant.role) : st.ui?.role || st.user?.role || "—";
     $("deptPill").textContent=CWS.departments?.isActive?.(st.ui?.globalDepartment,st) ? CWS.departments.label(st.ui.globalDepartment,st) : CWSL.t("Alle");
-    $("storagePill").textContent=status.text;$("storagePill").dataset.state=status.state;
+    $("storagePill").textContent=status.text;$("storagePill").dataset.time=(status.state==="saved"&&s.lastSuccessfulSaveAt?" · "+new Date(s.lastSuccessfulSaveAt).toLocaleTimeString(CWSL.locale(),{hour:"2-digit",minute:"2-digit"}):"");$("storagePill").dataset.state=status.state;
     $("userPill").textContent=user.name && user.name!=="Gebruiker" ? user.name : user.email || CWSL.t("Gebruiker");
     $("userPill").title=user.email || "";
     $("userAvatar").textContent=(user.name || user.email || "CW").split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(p=>p[0]).join("").toUpperCase();
     $("roleToggle").hidden=true;
     const readonly=historyReadOnly();
+    $("globalSave").hidden=readonly;
     $("globalUndo").hidden=$("globalRedo").hidden=readonly;
     $("globalUndo").disabled=readonly||!CWS.canUndo?.();
     $("globalRedo").disabled=readonly||!CWS.canRedo?.();
@@ -129,7 +161,7 @@ const CWS_Shell = (() => {
     const body=document.createElement("div");
     const intro=document.createElement("p");intro.textContent=CWSL.t("Gebruik de knoppen bovenin om te wisselen. Via Apps zijn alle onderdelen bereikbaar. Uw project, filters en periode blijven bij terugkeer beschikbaar.");body.append(intro);
     const table=document.createElement("table");table.className="r02-help-table";
-    for(const [key,text] of [["Ctrl / Cmd + K","Zoeken in projecten, taken en resources"],["Checkbox / Ctrl-klik","Eén of meerdere rijen selecteren"],["Shift-klik","Een aansluitend bereik selecteren"],["Rechtermuisknop / ⋯ / Shift+F10","Acties bij de gekozen rij openen"],["Scrollen / Shift + scrollen","Verticaal / horizontaal door de planning"],["Escape","Menu of venster sluiten"],["↶ Ongedaan / Opnieuw ↷","De vorige wijziging terugnemen of opnieuw uitvoeren"]]) {const row=table.insertRow();row.insertCell().textContent=CWSL.t(key);row.insertCell().textContent=CWSL.t(text);}
+    for(const [key,text] of [["Ctrl + S","Opslaan"],["Ctrl + D","Taak dupliceren"],["Ctrl + Z / Ctrl + Y","Ongedaan maken / opnieuw"],["F1","Help"],["Ctrl / Cmd + K","Zoeken in projecten, taken en resources"],["Checkbox / Ctrl-klik","Eén of meerdere rijen selecteren"],["Shift-klik","Een aansluitend bereik selecteren"],["Rechtermuisknop / ⋯ / Shift+F10","Acties bij de gekozen rij openen"],["Scrollen / Shift + scrollen","Verticaal / horizontaal door de planning"],["Escape","Menu of venster sluiten"],["↶ Ongedaan / Opnieuw ↷","De vorige wijziging terugnemen of opnieuw uitvoeren"]]) {const row=table.insertRow();row.insertCell().textContent=CWSL.t(key);row.insertCell().textContent=CWSL.t(text);}
     body.append(table);
     const note=document.createElement("p");note.textContent=CWSL.t("Een project verwijderen kan via de rijacties of de projecteditor. Verwijderde projecten staan in Verwijderde projecten en kunnen daar worden hersteld. Afdelingen worden uitsluitend bij Instellingen beheerd.");body.append(note);
     UI.openModal({title:CWSL.t("Hulp bij CWS Planning"),subtitle:CWSL.t("Bediening en sneltoetsen"),contentEl:body,actions:[{label:CWSL.t("Sluiten"),onClick:({close})=>close()}]});
@@ -203,6 +235,11 @@ const CWS_Shell = (() => {
     document.querySelectorAll("[data-top-app]").forEach(button=>button.addEventListener("click",()=>Router.loadApp(button.dataset.topApp)));
     document.addEventListener("cws:appchange",e=>setActive(e.detail.app));
     $("helpButton").addEventListener("click",help);$("notificationsButton").addEventListener("click",showStatus);$("storagePill").addEventListener("click",showStatus);
+    $("globalSave").textContent=CWSL.t("Opslaan");
+    $("globalSave").addEventListener("click",manualSave);
+    window.addEventListener("keydown",saveShortcut);
+    const bindSave=()=>{try{$("appFrame").contentWindow.addEventListener("keydown",saveShortcut);}catch{}};
+    $("appFrame").addEventListener("load",bindSave);bindSave();
     $("globalUndo").addEventListener("click",()=>{if(!historyReadOnly())CWS.undo();});$("globalRedo").addEventListener("click",()=>{if(!historyReadOnly())CWS.redo();});
     window.addEventListener("online",()=>{if(CWS.storageStatus.mode==="api"&&CWS.storageStatus.unsynced&&!CWS.storageStatus.conflictActionRequired)CWS.retryRemoteSave("network-restored");});
     $("appFrame").addEventListener("load",refreshStatus);

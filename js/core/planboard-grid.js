@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   window.CWSLocale?.register?.({
+    "Kolom dupliceren":{"en":"Duplicate column","de":"Spalte duplizieren"},
     "Voorbeeld":{"en":"Preview","de":"Vorschau"},
     "Geen dagboeking gekoppeld":{"en":"No daily booking linked","de":"Keine Tagesbuchung verknüpft"},
     "Gekoppelde dagboeking niet beschikbaar":{"en":"Linked daily booking unavailable","de":"Verknüpfte Tagesbuchung nicht verfügbar"},
@@ -920,6 +921,17 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
           if(d.rows.length>pageSize(d)&&!restrictedRows())selection=[position,0,position,0];
         });
       }
+      if(action==='duplicate-column'){
+        if(restrictedRows()||doc().merges?.some(m=>m.columns.slice(1).includes(doc().columns[k+1]?.id)))return status(words[5]);
+        return edit(d=>{
+          const copies=d.columns.slice(b,k+1).map(col=>{
+            const id=sheetKey();
+            for(const row of d.rows)if(Object.hasOwn(row.cells,col.id))row.cells[id]=clone(row.cells[col.id]);
+            return {...clone(col),id};
+          });
+          d.columns.splice(k+1,0,...copies);
+        });
+      }
       if(action==='column'||action==='left'||action==='right'){
         const position=action==='column'?doc().columns.length:action==='left'?b:k+1;
         if(doc().merges?.some(m=>m.columns.slice(1).includes(doc().columns[position]?.id)))return status(words[5]);
@@ -1031,13 +1043,13 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       });
     }
     function closeMenu(){dialog.querySelector('.pb-grid-menu')?.remove();}
-    const choices=[['height','Rijhoogte'],['hide','Rij verbergen'],['font','Lettertype'],['fontSize','Lettergrootte'],['align','Uitlijning'],['verticalAlign','Verticaal uitlijnen'],['conditional','Voorwaardelijke opmaak'],['options','Keuzelijst'],['group','Groeperen op deze kolom'],['ungroup','Groepering wissen'],['above','Rij erboven invoegen'],['below','Rij eronder invoegen'],['duplicate','Rij dupliceren'],['remove-row','Rij verwijderen'],['left','Kolom links invoegen'],['right','Kolom rechts invoegen'],['rename','Kolomnaam'],['formula','Berekende kolom'],['hyperlink','Hyperlink'],['width','Kolombreedte'],['autofit','Breedte aanpassen aan inhoud'],['sort-up','Oplopend sorteren'],['sort-down','Aflopend sorteren'],['remove-column','Kolom verwijderen'],['copy','Kopiëren'],['cut','Knippen'],['paste','Plakken'],['fill-down','Omlaag vullen'],['fill-right','Naar rechts vullen'],['freeze-row','Rijen t/m hier vastzetten'],['freeze-column','Kolommen t/m hier vastzetten'],['unfreeze','Rijen en kolommen vrijgeven'],['clear','Wissen'],['merge','Samenvoegen'],['unmerge','Samenvoegen opheffen'],['bold','Vet'],['italic','Cursief'],['underline','Onderstrepen'],['comment','Opmerking'],['color','Kleur'],['link','Inzet koppelen']];
+    const choices=[['duplicate-column','Kolom dupliceren'],['height','Rijhoogte'],['hide','Rij verbergen'],['font','Lettertype'],['fontSize','Lettergrootte'],['align','Uitlijning'],['verticalAlign','Verticaal uitlijnen'],['conditional','Voorwaardelijke opmaak'],['options','Keuzelijst'],['group','Groeperen op deze kolom'],['ungroup','Groepering wissen'],['above','Rij erboven invoegen'],['below','Rij eronder invoegen'],['duplicate','Rij dupliceren'],['remove-row','Rij verwijderen'],['left','Kolom links invoegen'],['right','Kolom rechts invoegen'],['rename','Kolomnaam'],['formula','Berekende kolom'],['hyperlink','Hyperlink'],['width','Kolombreedte'],['autofit','Breedte aanpassen aan inhoud'],['sort-up','Oplopend sorteren'],['sort-down','Aflopend sorteren'],['remove-column','Kolom verwijderen'],['copy','Kopiëren'],['cut','Knippen'],['paste','Plakken'],['fill-down','Omlaag vullen'],['fill-right','Naar rechts vullen'],['freeze-row','Rijen t/m hier vastzetten'],['freeze-column','Kolommen t/m hier vastzetten'],['unfreeze','Rijen en kolommen vrijgeven'],['clear','Wissen'],['merge','Samenvoegen'],['unmerge','Samenvoegen opheffen'],['bold','Vet'],['italic','Cursief'],['underline','Onderstrepen'],['comment','Opmerking'],['color','Kleur'],['link','Inzet koppelen']];
     function menu(x,y,axis='cell') {
       closeMenu();if(!write())return;
       const node=document.createElement('div');node.className='pb-grid-menu';node.setAttribute('role','menu');
       const menus={
         row:['height','hide','font','fontSize','align','verticalAlign','conditional','above','below','duplicate','remove-row','freeze-row','unfreeze','copy','cut','paste','clear','color','link'],
-        column:['font','fontSize','align','verticalAlign','conditional','options','group','ungroup','left','right','rename','formula','width','autofit','sort-up','sort-down','freeze-column','unfreeze','copy','clear','remove-column']
+        column:['duplicate-column','font','fontSize','align','verticalAlign','conditional','options','group','ungroup','left','right','rename','formula','width','autofit','sort-up','sort-down','freeze-column','unfreeze','copy','clear','remove-column']
       };
       const buttons=choices.filter(([id])=>picked.size?['bold','italic','underline','comment','color','clear','font','fontSize','align','verticalAlign','copy','cut'].includes(id):!menus[axis]||menus[axis].includes(id)).map(([id,label])=>actionButton(id,label));
       if(!picked.size){

@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="css/r02.css?v=20261213-workflows-r01">
   <link rel="stylesheet" href="css/project-access.css?v=20261215-participants">
   <link rel="stylesheet" href="css/company-context.css?v=20261215-planning-only">
-</head>
+<style>#globalSave{background:#176be8;color:white;border-color:#176be8;white-space:nowrap}#storagePill[data-state=saved]{color:#11804f}#saveFeedback{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);z-index:99999;background:#116243;color:white;border-radius:8px;padding:10px 18px;font-size:14px;max-width:90vw}#saveFeedback[data-error=true]{background:#972a25} @media(max-width:600px){.r02-module-actions #globalUndo,.r02-module-actions #globalRedo{font-size:0;min-width:36px}.r02-module-actions #globalUndo:before,.r02-module-actions #globalRedo:before{font-size:18px;content:"↶"}.r02-module-actions #globalRedo:before{content:"↷"}}#storagePill::after{content:attr(data-time)}</style></head>
 <body class="cws-r02-shell" data-cws-build="CWS_PLANNING_3_3_4_20261203">
   <header class="headerbar">
     <div class="left">
@@ -43,7 +43,7 @@
       </div>
     </div>
   </header>
-  <div class="r02-modulebar"><h1 id="moduleTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Projecten&quot;}">Projecten</h1><span id="moduleSubtitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Projectgegevens en uren per afdeling&quot;}">Projectgegevens en uren per afdeling</span><div class="r02-module-actions"><button class="btn" id="globalUndo" title="Ongedaan maken" disabled data-cws-i18n-node="{&quot;0&quot;:&quot;↶ Ongedaan&quot;}" data-cws-i18n-title="Ongedaan maken">↶ Ongedaan</button><button class="btn" id="globalRedo" title="Opnieuw uitvoeren" disabled data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw ↷&quot;}" data-cws-i18n-title="Opnieuw uitvoeren">Opnieuw ↷</button></div></div>
+  <div class="r02-modulebar"><h1 id="moduleTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Projecten&quot;}">Projecten</h1><span id="moduleSubtitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Projectgegevens en uren per afdeling&quot;}">Projectgegevens en uren per afdeling</span><div class="r02-module-actions"><button class="btn primary" type="button" id="globalSave" hidden title="Ctrl+S" data-cws-i18n="Opslaan">Opslaan</button><button class="btn" id="globalUndo" title="Ongedaan maken" disabled data-cws-i18n-node="{&quot;0&quot;:&quot;↶ Ongedaan&quot;}" data-cws-i18n-title="Ongedaan maken">↶ Ongedaan</button><button class="btn" id="globalRedo" title="Opnieuw uitvoeren" disabled data-cws-i18n-node="{&quot;0&quot;:&quot;Opnieuw ↷&quot;}" data-cws-i18n-title="Opnieuw uitvoeren">Opnieuw ↷</button></div></div>
 
   <div class="app-shell">
     <div class="storage-warning" id="storageWarning" hidden data-cws-i18n-node="{&quot;0&quot;:&quot;\n      Let op: je werkt nu met lokale browserdata. Collega's zien deze wijzigingen niet.\n    &quot;}">
@@ -96,5 +96,5 @@
   <script src="js/core/shell_r02.js?v=20261215-account-entry" defer></script>
   <script src="js/core/project_lifecycle.js?v=20261203-language-complete2" defer></script>
   <script src="js/core/app_boot.js?v=20261215-planning-only" defer></script>
-</body>
+<script defer src="js/core/quick-r03.js"></script><script defer src="js/core/icons-r03.js"></script></body>
 </html>

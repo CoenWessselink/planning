@@ -22,6 +22,11 @@ test('planbord sorteert hele rijen en beschermt verborgen regels',async({page},t
     data.setData('text/plain','Hal 10\tPloeg A\r\nHal 2\tPloeg B\r\nHal 3\tService\r\n\tReserve');
     el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,clipboardData:data}));
   });
+  await menu('duplicate-column');
+  await expect(cell(0,1)).toHaveText('Hal 10');
+  await expect(cell(0,2)).toHaveText('Ploeg A');
+  await action('undo').click();
+  await expect(cell(0,1)).toHaveText('Ploeg A');
   await menu('sort-up');
   await expect(cell(0,0)).toHaveText('Hal 2');
   await expect(cell(0,1)).toHaveText('Ploeg B');

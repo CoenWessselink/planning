@@ -53,6 +53,9 @@ window.CWSProjectDialog = function createProjectDialog({
       event.preventDefault();
       if (!projectSaving) openNP(false);
     }
+    if(event.key==='Enter'&&!event.isComposing&&!event.repeat&&event.target.matches('input')){
+      event.preventDefault();document.getElementById('npSave').click();
+    }
     if (event.key === 'Tab') {
       const controls = [...backdrop.querySelectorAll('button,input,select')].filter(el => !el.disabled && !el.closest('[inert]') && el.getClientRects().length);
       const first = controls[0], last = controls.at(-1);

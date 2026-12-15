@@ -198,10 +198,54 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     ];
   }
   function periodRow(dept=pref.dept){return {id:`period:${dept||"all"}`,label:dept?deptLabel(dept):CWSL.t("Alle afdelingen"),dept:dept||null,periodScope:true};}
+  function taskLink(f){
+    if(!f.taskId||!f.projectId||!st().ganttV2?.byProject?.[f.projectId]?.rows?.some(r=>r.id===f.taskId))return esc(f.taskName||f.taskId||"—");
+    return '<button class="btn" data-r03-project="'+esc(f.projectId)+'" data-r03-task="'+esc(f.taskId)+'">'+esc(f.taskName||f.taskId)+' ↗</button>';
+  }
+  document.addEventListener("click",event=>{
+    const button=event.target.closest("[data-r03-task]");
+    if(!button)return;
+    const target={module:"gantt",projectId:button.dataset.r03Project,taskId:button.dataset.r03Task,openedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+120000).toISOString()};
+    CWS.setUi(ui=>{ui.selectedProjectId=target.projectId;ui.globalSearchTarget=target;});
+    try{sessionStorage.setItem("cws.globalSearchTarget",JSON.stringify(target));}catch{}
+    window.parent.Router.loadApp("gantt");
+  });
+  const defects=()=>CWSL.get()==="en"?"Overloaded weeks":CWSL.get()==="de"?"Überlastete Wochen":"Overbelaste weken";
+  function overloads(){
+    if(inlineEdit&&!commitInlineEditor())return;
+    const weekly=M.build(st(),{...pref,mode:"week",start:model.start,end:model.end});
+    const list=[];
+    weekly.columns.forEach((col,i)=>{
+      if(col.end<model.start||col.start>model.end)return;
+      for(const {id} of weekly.allDepartments){
+        if(pref.dept&&id!==pref.dept)continue;
+        const free=weekly.supply.get(id)?.[i]||0,used=weekly.demand(null,id)[i];
+        if(!(used>free))continue;
+        const facts=weekly.facts.filter(f=>f.dept===id&&f.date>=col.start&&f.date<=col.end);
+        const sources=new Map();
+        for(const f of facts)sources.set(JSON.stringify([f.projectId,f.taskId]),esc(st().projects.byId[f.projectId]?.name||f.projectId||"—")+" "+taskLink(f));
+        list.push("<p><strong>"+esc(datesLabel(col.start,col.end))+" · "+esc(deptLabel(id))+" · "+fmt(free-used)+" h ("+percent(used,free)+")</strong><br>"+[...sources.values()].join("<br>")+"</p>");
+      }
+    });
+    openModal({title:defects(),kind:"overloads",html:list.join("")||"0"});
+  }
   function renderPeriodSummary(showStatus){
+    if(!$("#r03Weeks")){
+      const button=document.createElement("button");button.id="r03Weeks";button.className="btn";button.textContent=defects();button.onclick=overloads;
+      $("#weekLabel").after(button);
+      const reset=document.createElement("button");reset.type="button";reset.className="btn";reset.textContent=CWSL.t("Filters wissen");
+      reset.onclick=()=>choose(()=>{pref.dept="";pref.status="Ingepland";selected.clear();});
+      button.after(reset);
+    }
+    const stats=periodMetricRows(),projects=model.columns.map(()=>new Set());
+    for(const f of model.facts){
+      if(pref.dept&&pref.dept!==f.dept)continue;
+      const i=model.columns.findIndex(c=>c.start<=f.date&&c.end>=f.date);
+      if(i>=0&&f.hours)projects[i].add(st().projects.byId[f.projectId]?.name||f.projectId);
+    }
     $("#capacitySummaryRows").innerHTML=periodMetricRows().map(metric=>CWSL.html`<tr data-capacity-metric="${metric.key}"><td class="capacity-summary-label" colspan="${showStatus?5:4}"><strong>${metric.label}</strong><span>${CWSL.t(metric.key==="capacity"?"Beschikbare afdelingsuren":metric.key==="needed"?"Ingevulde uren in dezelfde periode":"Capaciteit − benodigd")}</span></td>${metric.values.map((value,index)=>{
       const column=model.columns[index],sign=metric.key==="difference"?(value<0?" capacity-negative":value>0?" capacity-positive":" capacity-zero"):"";
-      return CWSL.html`<td class="period-column capacity-summary-value${sign}${column.nonWorking?" nonworking":""}" data-period-start="${column.start}" data-value="${value}" data-nonworking="${column.nonWorking}" title="${esc(metric.label+" · "+datesLabel(column.start,column.end))}">${fmt(value)}</td>`;
+      return CWSL.html`<td class="period-column capacity-summary-value${sign}${column.nonWorking?" nonworking":""}" data-period-start="${column.start}" data-value="${value}" data-nonworking="${column.nonWorking}" title="${esc(metric.label+" · "+datesLabel(column.start,column.end)+" · "+percent(stats[1].values[index],stats[0].values[index])+" · "+[...projects[index]].join(", "))}" data-usage="${metric.key==="capacity"?" · "+percent(stats[1].values[index],value):metric.key==="difference"&&value<0?" h":""}">${fmt(value)}</td>`;
     }).join("")}</tr>`).join("");
   }
   function buildRows(){
@@ -363,7 +407,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       const p=st().projects?.byId?.[f.projectId]||{},res=st().resources?.byId?.[f.resourceId],emp=(st().settings?.tables?.employees||[]).find(e=>String(e.id)===String(f.resourceId));
       const working=!M.globalNonWorking(st(),f.date)&&!(emp&&M.employeeNonWorking(st(),emp,f.date));
       const source=String(f.hoursSource||f.allocationMode||"").includes("manual")?"Handmatig":f.hoursSource==="gantt-override"?"Verplaatste Gantt-taak":f.unlinked?"Ongekoppelde bron":"Auto / projecturen";
-      return CWSL.html`<tr><td>${esc(f.date.split("-").reverse().join("-"))}</td><td>${esc(deptLabel(f.dept))}</td><td>${esc(p.nr||p.code||f.projectId||"—")}</td><td>${esc(p.name||"—")}</td><td>${esc(f.taskName||f.taskId||"—")}</td><td>${esc(res?.name||emp?.name||f.resourceId||"—")}</td><td data-why-hours="${f.hours}">${fmt(f.hours)}</td><td>${esc(source)}</td><td>${working?"Ja":"Nee"}</td></tr>`;
+      return CWSL.html`<tr><td>${esc(f.date.split("-").reverse().join("-"))}</td><td>${esc(deptLabel(f.dept))}</td><td>${esc(p.nr||p.code||f.projectId||"—")}</td><td>${esc(p.name||"—")}</td><td>${taskLink(f)}</td><td>${esc(res?.name||emp?.name||f.resourceId||"—")}</td><td data-why-hours="${f.hours}">${fmt(f.hours)}</td><td>${esc(source)}</td><td>${working?"Ja":"Nee"}</td></tr>`;
     }).join("");
     openModal({title:CWSL.text`WHY · ${row?.dept?deptLabel(row.dept):row?.projectId?(st().projects.byId[row.projectId]?.name||row.projectId):CWSL.t("Alle afdelingen")} · ${period.label}`,kind:"why",html:CWSL.html`<p>${esc(datesLabel(period.start,period.end))} · status ${esc(CWSL.t(pref.status))} · ${esc(CWSL.t(row?.projectId?"projectscope":"afdelingsscope"))}</p><div class="cap-kpi-detail"><span>${CWSL.t(row?.periodScope?"Capaciteit in selectie":"Projectbudget")} <strong>${fmt(available)} u</strong></span><span>Benodigd in selectie <strong id="whyTotal">${fmt(planned)} u</strong></span><span>${CWSL.t(row?.periodScope?"Verschil in selectie":"Verschil hele planning")} <strong>${fmt(available-wholePlanned)} u</strong></span></div>${sources?CWSL.html`<table class="detail-table"><thead><tr>${["Datum","Afdeling","Project","Projectnaam","Taak","Resource","Uren","Bron","Werkbare dag"].map(h=>CWSL.html`<th>${CWSL.t(h)}</th>`).join("")}</tr></thead><tbody>${sources}</tbody></table>`:CWSL.html("<p>Geen Gantt-bronregels binnen deze selectie.</p>")}`,extra:[{label:CWSL.t("Daguren wijzigen"),fn:()=>openDemandEditor(row,col),disabled:row?.kind==="unlinked"},...(row?.dept&&row.dept!==M.UNASSIGNED?[{label:CWSL.t("Personeelscapaciteit"),fn:()=>openCapacity(row.dept,period.start,period)}]:[])]});
   }
