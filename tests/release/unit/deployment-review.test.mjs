@@ -44,7 +44,7 @@ const productionMethods = [{type:'passkeys',enabled:true},{type:'google',enabled
 async function authMethods(methods) {
   const response = await getAuthMethods({
     request:new Request('https://www.cws-planning.com/api/auth-methods?next=%2Fapp%2F%3Fapp%3Dgantt'),
-    env:{CWS_APP_URL:appOrigin,CWS_ACCESS_LOGIN_METHODS:JSON.stringify(methods)},
+    env:{CWS_APP_URL:appOrigin,CWS_ACCESS_LOGIN_METHODS:JSON.stringify(methods),CWS_SIGN_IN_CODE_ENABLED:"true"},
   });
   return response.json();
 }

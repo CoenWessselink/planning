@@ -74,6 +74,10 @@ export async function onRequestGet(context) {
       selection: 'cloudflare-access',
       loginUrl,
       ...(signInCodeUrl ? {signInCodeUrl} : {}),
+      // This also applies inside a signed handoff, where we never supply
+      // an account shortcut or send the return URL to the identity site.
+      ...(loginUrl && methods.some(m => m.type === 'cws-password') &&
+          [true, 'true'].includes(context.env?.CWS_SIGN_IN_CODE_ENABLED) ? {cwsCodeEnabled:true} : {}),
       methods,
       methodsConfigured: methods.length > 0,
       available: Boolean(loginUrl)

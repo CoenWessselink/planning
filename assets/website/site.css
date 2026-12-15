@@ -499,3 +499,31 @@ html{scroll-padding-top:calc(var(--site-header-offset,88px) + 20px)}
   .login-entry .login-method { gap:.6rem; padding-inline:.7rem; font-size:.91rem; }
   .login-entry .login-links,.login-entry .login-account { justify-content:center; font-size:.8rem; }
 }
+
+.login-entry .login-brand { display:flex; align-items:center; gap:10px; font-size:18px; font-weight:700; color:#132b46; }
+.login-entry .product-signin { max-width:460px; padding:clamp(20px,4vw,31px); border:1px solid #c9dcf5; border-radius:8px; box-shadow:none; }
+.login-entry .product-signin h1 { margin:32px 0 12px; font-size:clamp(19px,4vw,21px); text-align:left; color:#132b46; }
+.login-entry .product-signin .form-intro { margin:0 0 26px; font-size:15px; text-align:left; color:#46658b; }
+.login-entry .product-signin .login-methods { gap:12px; margin-bottom:12px; }
+.login-entry .product-signin .login-method {
+  display:flex; justify-content:center; width:100%; min-height:50px; padding:10px; cursor:pointer;
+  border-color:#bfd4f0; border-radius:5px; font-family:inherit; font-size:15px; font-weight:600;
+}
+.login-entry .product-signin .login-method::after { content:none; }
+.login-entry .product-signin .login-method:first-child { border-color:#176be9; background:#176be9; }
+.login-entry .product-signin .login-method:first-child:hover { background:#1358be; }
+.login-entry .product-signin .login-back { cursor:pointer; padding:14px 0; border:0; background:none; color:#1454ad; font:inherit; }
+.login-entry .product-signin .login-links,
+.login-entry .product-signin .login-account { justify-content:flex-start; border:0; gap:0 18px; font-size:14px; }
+.login-entry .product-signin .login-account a { color:#405f84; }
+.login-entry .product-signin .login-links { padding:0; margin-top:14px; }
+.login-entry .product-signin .login-links a:not([href^="mailto:"]),
+.login-entry .product-signin [hidden] { display:none; }
+
+/* Keep the home link, language switcher and legal links available while signing in. */
+body:has(.login-entry) .site-header .nav-shell { display:flex; justify-content:space-between; min-height:68px; }
+body:has(.login-entry) .site-header :is(.nav-actions,.nav-links,.mobile-toggle),
+body:has(.login-entry) .site-footer .footer-grid { display:none; }
+body:has(.login-entry) .site-footer { background:white; color:#486380; padding:0; }
+body:has(.login-entry) .site-footer .footer-bottom { margin:0; padding:20px 0; border-top:1px solid #d5e2f1; color:#486380; }
+body:has(.login-entry) .footer-bottom a { color:#405f84; }

@@ -518,6 +518,80 @@
         seen.add(key);
         return true;
       });
+      // Each product choice either opens the account form directly, or
+      // explains the provider-specific step before starting the signed flow.
+      if(result.cwsCodeEnabled===true && seen.has("cws-password") &&
+          [...seen].every(key=>Object.hasOwn(signInLabels,key))){
+        const intro=$("[data-login-copy]",panel);
+        const heading=$("h1",panel);
+        const name=heading.textContent;
+        const prompt="Choose how you want to sign in.";
+        const guidance={
+          passkeys:"On the next screen, choose “Sign in with a passkey”. Use your fingerprint, face or device PIN.",
+          google:"On the next screen, choose Google and select the account you use for CWS.",
+          "cws-password":"Choose the CWS option on the next screen, then enter your email address and password.",
+          onetimepin:"Choose the CWS option on the next screen, then “Sign in with code”. You only need your email address."
+        };
+        panel.lang="en";panel.translate=false;
+        intro.removeAttribute("data-cws-i18n-node");
+        CWSUI.setText(intro,()=>prompt);
+        const step=document.createElement("div");
+        step.className="login-step";step.hidden=true;
+        const proceed=document.createElement("a");
+        proceed.className="login-method";proceed.href=primary.href;
+        proceed.referrerPolicy="no-referrer";
+        proceed.dataset.loginContinue="";
+        CWSUI.setText(proceed,()=>"Continue");
+        const back=document.createElement("button");
+        back.className="login-back";back.type="button";
+        CWSUI.setText(back,()=>"Choose another method");
+        step.append(proceed,back);methods.after(step);
+        const account=document.createElement("div");
+        account.className="login-account";account.hidden=!standalone;
+        const accountLink=(path,label)=>{
+          const a=document.createElement("a");
+          a.href="https://account.cws-planning.com/account/"+path+"?lang=en&product=planning";
+          a.referrerPolicy="no-referrer";a.hreflang="en";
+          CWSUI.setText(a,()=>label);return a;
+        };
+        if(standalone){
+          for(const [path,label] of [["forgot","Forgot your password?"],["register","Create an account"]]){
+            const a=accountLink(path,label);a.dataset.loginAccount=path;account.append(a);
+          }
+          step.after(account);
+        }
+        let selected;
+        const choose=button=>{
+          selected=button;
+          methods.hidden=true;account.hidden=true;step.hidden=false;
+          CWSUI.setText(heading,()=>signInLabels[button.dataset.loginMethod]);
+          CWSUI.setText(intro,()=>guidance[button.dataset.loginMethod]);
+          intro.id="login-guidance";proceed.setAttribute("aria-describedby",intro.id);
+          proceed.focus();
+        };
+        back.addEventListener("click",()=>{
+          step.hidden=true;methods.hidden=false;account.hidden=!standalone;
+          CWSUI.setText(heading,()=>name);CWSUI.setText(intro,()=>prompt);selected.focus();
+        });
+        step.addEventListener("keydown",event=>{
+          if(event.key==="Escape")back.click();
+        });
+        for(const key of order){
+          if(key!=="onetimepin" && !seen.has(key))continue;
+          const path=key==="onetimepin" && directCode ? "code" : key==="cws-password" && standalone ? "login" : null;
+          const control=path ? accountLink(path,signInLabels[key]) : document.createElement("button");
+          control.className="login-method";control.dataset.loginMethod=key;
+          if(!path){
+            control.type="button";
+            CWSUI.setText(control,()=>signInLabels[key]);
+            control.addEventListener("click",()=>choose(control));
+          }
+          methods.append(control);
+        }
+        primary.hidden=true;
+        panel.classList.add("product-signin");
+        return;
+      }
       // The broker chooses the provider. Give each distinct destination one action,
       // especially for signed invitation and checkout continuations.
       const shared=enabled.filter(m=>result.signInCodeUrl!==codeUrl || m.type!=="onetimepin");

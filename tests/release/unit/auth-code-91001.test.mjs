@@ -52,3 +52,14 @@ test('return targets keep the native protected URL with their original data',asy
   }
   assert.equal((await metadata(true,'/app/',{},'?next=/app/')).signInCodeUrl,undefined);
 });
+
+test('signed code choice requires the enabled CWS provider and never exposes a shortcut',async()=>{
+  const config={CWS_ACCESS_LOGIN_METHODS:[{type:'oidc',purpose:'cws-password',enabled:true}]};
+  const next='/uitnodiging/?token=opaque%2Fvalue';
+  const signed=await metadata('true',next,config);
+  assert.equal(signed.cwsCodeEnabled,true);
+  assert.equal(signed.signInCodeUrl,undefined);
+  assert.equal(signed.loginUrl,origin+next);
+  assert.equal((await metadata('false',next,config)).cwsCodeEnabled,undefined);
+  assert.equal((await metadata('true',next)).cwsCodeEnabled,undefined);
+});
