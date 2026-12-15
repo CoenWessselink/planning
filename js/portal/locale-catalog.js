@@ -1045,9 +1045,9 @@ window.CWSLocale?.register({
     "en": "Welcome to CWS Planning",
     "de": "Willkommen bei CWS Planning"
   },
-  "Je account is gereed. Maak je bedrijfsomgeving aan of accepteer een uitnodiging.": {
-    "en": "Your account is ready. Create your company workspace or accept an invitation.",
-    "de": "Ihr Konto ist bereit. Erstellen Sie Ihren Unternehmensbereich oder nehmen Sie eine Einladung an."
+  "Ben je uitgenodigd? Open de link in je oorspronkelijke uitnodiging en log in met het e-mailadres waarop je die hebt ontvangen.": {
+    "en": "Have you been invited? Open the link in your original invitation and sign in with the email address that received it.",
+    "de": "Wurden Sie eingeladen? Öffnen Sie den Link in der ursprünglichen Einladung und melden Sie sich mit der E-Mail-Adresse an, an die die Einladung gesendet wurde."
   },
   "Mijn bedrijf aanmaken": {
     "en": "Create my company",

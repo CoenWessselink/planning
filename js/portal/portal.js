@@ -703,7 +703,7 @@
           ) + purchaseNotice() +
           (session.companies.length
             ? L.html`<div class="grid three">${companyCards(onboarding)}</div>`
-            : L.html`<section class="panel">${empty(_t("Welkom bij CWS Planning"), _t("Je account is gereed. Maak je bedrijfsomgeving aan of accepteer een uitnodiging."), session.signupEnabled || session.isPlatformAdmin ? button(_t("Mijn bedrijf aanmaken"), "new-company") : "")}</section>`),
+            : L.html`<section class="panel">${empty(_t("Welkom bij CWS Planning"), _t("Ben je uitgenodigd? Open de link in je oorspronkelijke uitnodiging en log in met het e-mailadres waarop je die hebt ontvangen."), session.signupEnabled || session.isPlatformAdmin ? button(_t("Mijn bedrijf aanmaken"), "new-company") : "")}</section>`),
         bind: bindCompanies,
       };
     },

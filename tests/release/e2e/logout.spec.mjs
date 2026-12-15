@@ -23,6 +23,7 @@ async function open(page){
   await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
   await expect(page.locator('#storagePill')).toHaveText('Alles opgeslagen');
 }
+const logoutQuery='?returnTo='+encodeURIComponent('https://account.cws-planning.com/account/signed-out?product=planning');
 async function captureLogout(page){
   const visits=[];
   // Cloudflare owns this reserved endpoint. Record the browser navigation
@@ -63,7 +64,7 @@ test('Uitloggen stays by the account on desktop and mobile and navigates to the 
   const beforeClick=await snapshot(request);expect(beforeClick.version).toBe(before.version);
   await page.getByRole('button',{name:'Uitloggen',exact:true}).focus();await page.keyboard.press('Enter');
   await expect(page.getByRole('heading',{name:'Uitlogroute bereikt'})).toBeVisible();
-  expect(visits).toEqual([{origin:new URL(baseURL).origin,path:'/cdn-cgi/access/logout',query:'',method:'GET',navigation:true}]);
+  expect(visits).toEqual([{origin:new URL(baseURL).origin,path:'/cdn-cgi/access/logout',query:logoutQuery,method:'GET',navigation:true}]);
   expect((await snapshot(request)).version).toBe(before.version);
 });
 
@@ -102,7 +103,7 @@ test('the existing company-management logout link remains visible and usable on 
   await page.goto('/beheer/?tab=bedrijven');
   await expect(page.locator('#accountLabel')).not.toHaveText('Account laden…');
   const visits=await captureLogout(page),link=page.getByRole('link',{name:'Uitloggen',exact:true});
-  await expect(link).toHaveCount(1);await expect(link).toHaveAttribute('href','/cdn-cgi/access/logout');
+  await expect(link).toHaveCount(1);await expect(link).toHaveAttribute('href','/cdn-cgi/access/logout'+logoutQuery);
   for(const width of [1440,390,320]){
     await page.setViewportSize({width,height:844});await expect(link).toBeVisible();
     const box=await link.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);
@@ -110,5 +111,5 @@ test('the existing company-management logout link remains visible and usable on 
     if(width===390)await testInfo.attach('beheer-uitloggen-mobiel',{body:await page.screenshot(),contentType:'image/png'});
   }
   await link.click();await expect(page.getByRole('heading',{name:'Uitlogroute bereikt'})).toBeVisible();
-  expect(visits).toEqual([{origin:new URL(baseURL).origin,path:'/cdn-cgi/access/logout',query:'',method:'GET',navigation:true}]);
+  expect(visits).toEqual([{origin:new URL(baseURL).origin,path:'/cdn-cgi/access/logout',query:logoutQuery,method:'GET',navigation:true}]);
 });

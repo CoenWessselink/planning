@@ -145,7 +145,7 @@ const CWS_Shell = (() => {
     // The application-domain endpoint clears its Access cookie and revokes
     // the Access session. No caller-supplied next/returnTo is forwarded.
     // https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/#log-out-as-a-user
-    const logoutPath="/cdn-cgi/access/logout";
+    const logoutPath="/cdn-cgi/access/logout?returnTo="+encodeURIComponent("https://account.cws-planning.com/account/signed-out?product=planning");
     const label=button.querySelector("span");
     let leaving=false;
     button.hidden=false;

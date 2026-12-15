@@ -472,7 +472,11 @@
   async function setupLogin(){
     const panel=$("[data-login-panel]");if(!panel)return;
     const primary=$("[data-login-primary]",panel), methods=$("[data-login-methods]",panel);
-    const requested=new URLSearchParams(location.search).get("next")||(validPlanId(requestedPlan)?signupPath:"/app/");
+    const params=new URLSearchParams(location.search);
+    const site=location.origin==="https://www.cws-planning.nl" ? "planning-nl" :
+      location.origin==="https://www.cws-planning.com" || ["localhost","127.0.0.1","[::1]"].includes(location.hostname) ? "planning" : "";
+    const resume=site && params.has("resume");
+    const requested=resume ? "/app/" : params.get("next")||(validPlanId(requestedPlan)?signupPath:"/app/");
     const validDestination=value=>{
       if(typeof value!=="string"||!value||/[\\\u0000-\u001f]/.test(value))return null;
       try{
@@ -482,6 +486,24 @@
         return url.origin===appOrigin&&["http:","https:"].includes(url.protocol)&&!url.username&&!url.password&&/^\/(?:app|beheer|uitnodiging|betalen)(?:\/|$)/.test(url.pathname)?url:null;
       }catch(_){return null;}
     };
+    // The account site only gets a random handle. The invitation, order or
+    // app route stays in the Planning tab and still passes through Access.
+    const storagePrefix="cws.planning.signin.";
+    const lifetime=15*60*1000;
+    if(resume && params.getAll("resume").length===1 && /^[a-f0-9]{32}$/.test(params.get("resume"))){
+      try{
+        const key=storagePrefix+params.get("resume");
+        const saved=sessionStorage.getItem(key);
+        sessionStorage.removeItem(key);
+        const entry=JSON.parse(saved);
+        const target=validDestination(entry?.url);
+        const now=Date.now();
+        if(target && Number.isSafeInteger(entry.expires) && entry.expires>now && entry.expires<=now+lifetime){
+          location.replace(target.href);
+          return;
+        }
+      }catch(_){ /* Missing, blocked or invalid storage returns to the chooser. */ }
+    }
     const requestedUrl=requested.startsWith("/")&&!requested.startsWith("//")?validDestination(requested):null;
     const safeNext=requestedUrl?requestedUrl.pathname+requestedUrl.search+requestedUrl.hash:"/app/";
     primary.href=appLink(safeNext);
@@ -518,74 +540,49 @@
         seen.add(key);
         return true;
       });
-      // Each product choice either opens the account form directly, or
-      // explains the provider-specific step before starting the signed flow.
-      if(result.cwsCodeEnabled===true && seen.has("cws-password") &&
+      if(site && result.cwsCodeEnabled===true && seen.has("cws-password") &&
           [...seen].every(key=>Object.hasOwn(signInLabels,key))){
         const intro=$("[data-login-copy]",panel);
-        const heading=$("h1",panel);
-        const name=heading.textContent;
-        const prompt="Choose how you want to sign in.";
-        const guidance={
-          passkeys:"On the next screen, choose “Sign in with a passkey”. Use your fingerprint, face or device PIN.",
-          google:"On the next screen, choose Google and select the account you use for CWS.",
-          "cws-password":"Choose the CWS option on the next screen, then enter your email address and password.",
-          onetimepin:"Choose the CWS option on the next screen, then “Sign in with code”. You only need your email address."
-        };
         panel.lang="en";panel.translate=false;
         intro.removeAttribute("data-cws-i18n-node");
-        CWSUI.setText(intro,()=>prompt);
-        const step=document.createElement("div");
-        step.className="login-step";step.hidden=true;
-        const proceed=document.createElement("a");
-        proceed.className="login-method";proceed.href=primary.href;
-        proceed.referrerPolicy="no-referrer";
-        proceed.dataset.loginContinue="";
-        CWSUI.setText(proceed,()=>"Continue");
-        const back=document.createElement("button");
-        back.className="login-back";back.type="button";
-        CWSUI.setText(back,()=>"Choose another method");
-        step.append(proceed,back);methods.after(step);
-        const account=document.createElement("div");
-        account.className="login-account";account.hidden=!standalone;
-        const accountLink=(path,label)=>{
+        CWSUI.setText(intro,()=>resume
+          ? "Your sign-in link has expired. Sign in again or reopen your original invitation or order link."
+          : "Choose how you want to sign in.");
+        const accountLink=(href,label)=>{
           const a=document.createElement("a");
-          a.href="https://account.cws-planning.com/account/"+path+"?lang=en&product=planning";
+          a.href=href;
           a.referrerPolicy="no-referrer";a.hreflang="en";
           CWSUI.setText(a,()=>label);return a;
         };
-        if(standalone){
+        const root="https://account.cws-planning.com/account/";
+        if(standalone || resume){
+          const account=document.createElement("div");
+          account.className="login-account";
           for(const [path,label] of [["forgot","Forgot your password?"],["register","Create an account"]]){
-            const a=accountLink(path,label);a.dataset.loginAccount=path;account.append(a);
+            const a=accountLink(root+path+"?lang=en&product=planning",label);
+            a.dataset.loginAccount=path;account.append(a);
           }
-          step.after(account);
+          methods.after(account);
         }
-        let selected;
-        const choose=button=>{
-          selected=button;
-          methods.hidden=true;account.hidden=true;step.hidden=false;
-          CWSUI.setText(heading,()=>signInLabels[button.dataset.loginMethod]);
-          CWSUI.setText(intro,()=>guidance[button.dataset.loginMethod]);
-          intro.id="login-guidance";proceed.setAttribute("aria-describedby",intro.id);
-          proceed.focus();
-        };
-        back.addEventListener("click",()=>{
-          step.hidden=true;methods.hidden=false;account.hidden=!standalone;
-          CWSUI.setText(heading,()=>name);CWSUI.setText(intro,()=>prompt);selected.focus();
-        });
-        step.addEventListener("keydown",event=>{
-          if(event.key==="Escape")back.click();
-        });
+        const providers={passkeys:"passkey","cws-password":"mail",google:"google",onetimepin:"code"};
         for(const key of order){
           if(key!=="onetimepin" && !seen.has(key))continue;
-          const path=key==="onetimepin" && directCode ? "code" : key==="cws-password" && standalone ? "login" : null;
-          const control=path ? accountLink(path,signInLabels[key]) : document.createElement("button");
+          const start=root+"start?"+new URLSearchParams({method:providers[key],site});
+          // A new tab may not inherit sessionStorage. Keep a safe destination
+          // when following the link without a same-tab click.
+          const fallback=standalone || resume ? start : url.href;
+          const control=accountLink(fallback,signInLabels[key]);
           control.className="login-method";control.dataset.loginMethod=key;
-          if(!path){
-            control.type="button";
-            CWSUI.setText(control,()=>signInLabels[key]);
-            control.addEventListener("click",()=>choose(control));
-          }
+          control.addEventListener("click",event=>{
+            control.href=fallback;
+            if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented)return;
+            try{
+              const bytes=crypto.getRandomValues(new Uint8Array(16));
+              const state=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+              sessionStorage.setItem(storagePrefix+state,JSON.stringify({url:url.href,expires:Date.now()+lifetime}));
+              control.href=start+"&state="+state;
+            }catch(_){ /* Keep the original protected URL for deep links. */ }
+          });
           methods.append(control);
         }
         primary.hidden=true;
@@ -637,7 +634,6 @@
       });
       primary.hidden=methods.children.length>0;
       if(directCode)text("[data-login-copy]",()=>_t("Kies ‘Sign in with code’ voor een e-mail van CWS. Open voor een passkey, wachtwoord of Google de beveiligde inlogpagina."),panel);
-      else if(!standalone && seen.has("cws-password") && !shared.some(m=>m.type==="onetimepin"))text("[data-login-copy]",()=>_t("Kies voor een e-mailcode eerst ‘CWS-wachtwoord’ en daarna ‘Inloggen met een code’. Na het inloggen gaat u verder met deze link."),panel);
       else if(!standalone && seen.has("cws-password") && !grouped)text("[data-login-copy]",()=>_t("Kies CWS-wachtwoord op de beveiligde inlogpagina. Voor een nieuw account bevestigt u eerst uw e-mailadres en kiest u een wachtwoord. U kunt daar ook uw wachtwoord herstellen."),panel);
       else if(methods.children.length)text("[data-login-copy]",() => _t("Kies uw methode op de beveiligde inlogpagina. Gebruik het e-mailadres waarmee u toegang heeft tot CWS."),panel);
       if(standalone && seen.has("cws-password")){

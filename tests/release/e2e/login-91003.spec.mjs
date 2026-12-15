@@ -25,7 +25,11 @@ async function configure(page,baseURL){
 
 const labels=['Sign in with passkey','Sign in with mail','Sign in with Google','Sign in with code'];
 
-test('91003 four product choices with direct CWS account forms and a guided provider handoff',async({page,baseURL},info)=>{
+const methods=['passkey','mail','google','code'];
+const root='https://account.cws-planning.com/account/';
+const start=method=>root+'start?method='+method+'&site=planning';
+
+test('91003 four independent choices in the product sign-in panel',async({page,baseURL},info)=>{
   const origin=await configure(page,baseURL);
   for(const [language,width] of [['nl',320],['en',390],['de',768],['en',1280]]){
     await page.setViewportSize({width,height:900});
@@ -37,11 +41,15 @@ test('91003 four product choices with direct CWS account forms and a guided prov
     await expect(panel.locator('[data-login-copy]')).toHaveText('Choose how you want to sign in.');
     await expect(panel.locator('[href^="mailto:"]')).toHaveAttribute('href','mailto:info@cws-planning.nl');
     expect(await page.locator('body').innerText()).not.toMatch(/Cloudflare|\bOIDC\b|Projectmanagement en Engineering/i);
-    const accountRoot='https://account.cws-planning.com/account/';
-    for(const [path,action] of [['login',choices.nth(1)],['code',choices.nth(3)],['forgot',panel.getByText('Forgot your password?')],['register',panel.getByText('Create an account')]]){
-      await expect(action).toHaveAttribute('href',accountRoot+path+'?lang=en&product=planning');
+    for(const [index,method] of methods.entries()){
+      await expect(choices.nth(index)).toHaveAttribute('href',start(method));
+      await expect(choices.nth(index)).toHaveAttribute('referrerpolicy','no-referrer');
+    }
+    for(const [path,action] of [['forgot',panel.getByText('Forgot your password?')],['register',panel.getByText('Create an account')]]){
+      await expect(action).toHaveAttribute('href',root+path+'?lang=en&product=planning');
       await expect(action).toHaveAttribute('referrerpolicy','no-referrer');
     }
+    expect(await page.evaluate(()=>Object.keys(sessionStorage).filter(key=>key.startsWith('cws.planning.signin.')))).toEqual([]);
     await page.evaluate(()=>document.fonts.ready);
     const boxes=await choices.evaluateAll(els=>els.map(el=>el.getBoundingClientRect()));
     for(const [i,box] of boxes.entries()){
@@ -51,31 +59,72 @@ test('91003 four product choices with direct CWS account forms and a guided prov
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     await page.screenshot({path:info.outputPath('login-'+width+'.png')});
-    for(const i of [0,2]){
-      await choices.nth(i).click();
-      const proceed=panel.getByRole('link',{name:'Continue',exact:true});
-      await expect(proceed).toBeFocused();
-      await expect(proceed).toHaveAccessibleDescription(i===0?/passkey/:/Google/);
-      await expect(proceed).toHaveAttribute('href',origin+'/app/?lang='+language);
-      if(i===0)await page.keyboard.press('Escape');
-      else await panel.getByRole('button',{name:'Choose another method'}).click();
-      await expect(choices.nth(i)).toBeFocused();
-    }
   }
 });
 
-test('91003 account choices retain the original signed continuation for every method',async({page,baseURL})=>{
+test('each method sends only a nonce and consumes its validated original destination once',async({page,baseURL})=>{
   const origin=await configure(page,baseURL);
-  for(const destination of ['/uitnodiging/?token=opaque%2Fvalue','/beheer/?start=1&draft=opaque','/app/#project','/betalen/status/?orderId=fixture','/app/']){
+  await page.route(root+'start?**',route=>route.fulfill({contentType:'text/html',body:'<main>Local identity fixture</main>'}));
+  const seen=new Set();
+  for(const [index,destination] of ['/uitnodiging/?token=opaque%2Fvalue','/beheer/?start=1&draft=opaque','/app/#project','/betalen/status/?orderId=fixture'].entries()){
+    const target=origin+destination;
+    await page.route(target.split('#')[0],route=>route.fulfill({contentType:'text/html',body:'<main>Protected Planning fixture</main>'}));
     await page.goto('/inloggen/?next='+encodeURIComponent(destination));
     const choices=page.locator('[data-login-method]');
     await expect(choices).toHaveText(labels);
-    await expect(page.locator('[data-login-panel] a[href^="https://account."]')).toHaveCount(0);
-    for(const [i,guide] of [/passkey/,/password/,/Google/,/Sign in with code/].entries()){
-      await choices.nth(i).press('Enter');
-      await expect(page.locator('[data-login-copy]')).toContainText(guide);
-      await expect(page.locator('[data-login-continue]')).toHaveAttribute('href',origin+destination);
-      await page.getByRole('button',{name:'Choose another method'}).click();
-    }
+    await expect(page.locator('[data-login-account]')).toHaveCount(0);
+    const request=page.waitForRequest(req=>req.url().startsWith(root+'start?'));
+    await choices.nth(index).press('Enter');
+    const sent=await request;
+    expect(sent.headers().referer).toBeUndefined();
+    const state=new URL(sent.url()).searchParams.get('state');
+    expect(state).toMatch(/^[a-f0-9]{32}$/);
+    expect(seen.has(state)).toBe(false);seen.add(state);
+    expect(sent.url()).toBe(start(methods[index])+'&state='+state);
+    await expect(page).toHaveURL(sent.url());
+    const resume='/inloggen/?resume='+state;
+    await page.goto(resume);
+    await expect(page).toHaveURL(target);
+    expect(await page.evaluate(state=>sessionStorage.getItem('cws.planning.signin.'+state),state)).toBeNull();
+    await page.goto(resume);
+    await expect(page.locator('[data-login-copy]')).toContainText('expired');
+    await expect(choices).toHaveText(labels);
+  }
+});
+
+test('an expired or untrusted stored destination cannot redirect',async({page,baseURL})=>{
+  const origin=await configure(page,baseURL);
+  const state='a'.repeat(32);
+  await page.goto('/inloggen/');
+  for(const [url,offset] of [[origin+'/app/',-1],['https://other.invalid/app/',60000],[origin+'/api/state',60000],[origin+'/app/%2F',60000]]){
+    await page.evaluate(({state,url,offset})=>sessionStorage.setItem('cws.planning.signin.'+state,JSON.stringify({url,expires:Date.now()+offset})),{state,url,offset});
+    await page.goto('/inloggen/?resume='+state);
+    await expect(page.locator('[data-login-copy]')).toContainText('expired');
+    await expect(page.locator('[data-login-method]')).toHaveText(labels);
+    expect(await page.evaluate(state=>sessionStorage.getItem('cws.planning.signin.'+state),state)).toBeNull();
+  }
+});
+
+test('blocked storage keeps standalone provider selection and protects invitation data',async({page,baseURL})=>{
+  const origin=await configure(page,baseURL);
+  await page.addInitScript(()=>Object.defineProperty(window,'sessionStorage',{get(){throw new Error('Storage disabled');}}));
+  await page.route(root+'start?**',route=>route.fulfill({contentType:'text/html',body:'<main>Local identity fixture</main>'}));
+  await page.goto('/inloggen/');
+  await page.locator('[data-login-method]').nth(1).click();
+  await expect(page).toHaveURL(start('mail'));
+  const invitation='/uitnodiging/?token=opaque%2Fvalue';
+  await page.route(origin+invitation,route=>route.fulfill({contentType:'text/html',body:'<main>Protected Planning fixture</main>'}));
+  await page.goto('/inloggen/?next='+encodeURIComponent(invitation));
+  await page.locator('[data-login-method]').nth(3).click();
+  await expect(page).toHaveURL(origin+invitation);
+});
+
+test('a signed-in user without a company gets invitation help in each language',async({page,baseURL})=>{
+  await configure(page,baseURL);
+  await page.route('**/api/companies',route=>route.fulfill({json:{ok:true,user:{email:'recipient@example.test'},companies:[],selectedCompanyId:null,signupEnabled:true}}));
+  for(const [lang,help] of [['en','original invitation'],['nl','oorspronkelijke uitnodiging'],['de','ursprünglichen Einladung']]){
+    await page.goto('/beheer/?tab=bedrijven&lang='+lang);
+    await expect(page.locator('#portalMain')).toContainText(help);
+    await expect(page.locator('#accountLabel')).toHaveText('recipient@example.test');
   }
 });
