@@ -2,6 +2,29 @@
 (() => {
   'use strict';
   const labels = {
+    r05Group:['Gebruikersgroep','User group','Benutzergruppe'],
+    r05AllGroups:['Alle groepen','All groups','Alle Gruppen'],
+    r05Groups:['Gebruikersgroepen','User groups','Benutzergruppen'],
+    r05GroupsHelp:['Groepen zijn herbruikbare selecties voor uitnodigingen; ze wijzigen geen rechten.','Groups are reusable invitation selections; they do not change permissions.','Gruppen sind wiederverwendbare Einladungslisten und ändern keine Berechtigungen.'],
+    r05NewGroup:['Groep toevoegen','Add group','Gruppe hinzufügen'],
+    r05EditGroup:['Groep wijzigen','Edit group','Gruppe ändern'],
+    r05DeleteGroup:['Groep verwijderen','Delete group','Gruppe löschen'],
+    r05GroupName:['Groepsnaam','Group name','Gruppenname'],
+    r05GroupSaved:['Groep opgeslagen.','Group saved.','Gruppe gespeichert.'],
+    r05ModuleRights:['Modulerechten','Module permissions','Modulrechte'],
+    r05ModuleHelp:['Deze instellingen beperken de bestaande rol en het pakket. Gedeelde bedrijfsgegevens kunnen in andere toegestane planningsmodules zichtbaar blijven. Beheerders behouden hun beheerrechten.','These settings limit the existing role and package. Shared company data can remain visible in other permitted planning modules. Administrators retain their management permissions.','Diese Einstellungen begrenzen die bestehende Rolle und das Paket. Gemeinsame Unternehmensdaten bleiben ggf. in anderen zugelassenen Planungsmodulen sichtbar. Administratoren behalten ihre Verwaltungsrechte.'],
+    r05Inherit:['Volgens rol (standaard)','Use role (default)','Nach Rolle (Standard)'],
+    r05None:['Geen moduletoegang','No module access','Kein Modulzugriff'],
+    r05Read:['Alleen bekijken','View only','Nur ansehen'],
+    r05Edit:['Bewerken binnen rol','Edit within role','Bearbeiten gemäß Rolle'],
+    r05ModuleSaved:['Modulerechten opgeslagen.','Module permissions saved.','Modulrechte gespeichert.'],
+    r05Closure:['Toegang bij projectafronding','Access on project completion','Zugriff bei Projektabschluss'],
+    r05ClosureHelp:['Optioneel: zodra een project Gereed wordt, worden alle projectgebonden rechten en openstaande uitnodigingen ingetrokken. Bedrijfsrechten blijven bestaan. Heropenen herstelt oude rechten niet.','Optional: when a project is completed, project-specific permissions and pending invitations are revoked. Company permissions remain. Reopening does not restore old permissions.','Optional: Beim Projektabschluss werden projektspezifische Rechte und offene Einladungen widerrufen. Unternehmensrechte bleiben bestehen. Wiedereröffnung stellt alte Rechte nicht wieder her.'],
+    r05ClosureOn:['Automatisch intrekken bij Gereed','Automatically revoke at completion','Bei Abschluss automatisch widerrufen'],
+    r05Closed:['Projecttoegang afgesloten','Project access closed','Projektzugriff geschlossen'],
+    r05PolicySaved:['Toegangsbeleid opgeslagen.','Access policy saved.','Zugriffsregel gespeichert.'],
+    r05Open:['Niet automatisch intrekken','Do not automatically revoke','Nicht automatisch widerrufen'],
+    r05Completed:['Gereed','Completed','Abgeschlossen'],
     r04Assign:['Projecten toevoegen','Add projects','Projekte hinzufügen'],
     r04AssignHelp:['Voegt alleen nieuwe projectrechten toe aan een bestaand actief account. Bestaande rechten en uitnodigingen blijven ongewijzigd. Er wordt geen e-mail verstuurd.','Adds only new project permissions to an existing active account. Existing permissions and invitations remain unchanged. No email is sent.','Fügt nur neue Projektrechte zu einem aktiven Konto hinzu. Bestehende Rechte und Einladungen bleiben unverändert. Es wird keine E-Mail gesendet.'],
     r04AssignLimit:['Kies één tot vijftien projecten.','Select one to fifteen projects.','Wählen Sie ein bis fünfzehn Projekte.'],
@@ -79,6 +102,8 @@
   const managementExpiry = id => user().accessScope!=='projects'&&['admin','planner'].includes(user().role)?null:grantFor(id)?.expiresAt||null;
   function allowed(permission, context = {}) {
     const scoped=user().accessScope === 'projects';
+    const cap=(window.CWSCompany?.get?.()?.company?.moduleRights||user().moduleRights||{}).gantt;
+    if(user().role!=='admin'&&(cap==='none'||cap==='view'&&!['view_projects','view_planning','view_planning_readonly','view_shared_readonly','print_export'].includes(permission)))return false;
     if((user().supportReadOnly||window.CWSCompany?.get?.()?.supportSession)&&!['view_projects','view_planning','view_planning_readonly','view_shared_readonly','print_export'].includes(permission))return false;
     const grant = grantFor(context.projectId);
     if(!scoped){
@@ -97,6 +122,7 @@
   }
   function canManage(id) {
     if(user().supportReadOnly||window.CWSCompany?.get?.()?.supportSession)return false;
+    if(user().role!=='admin'&&['none','view'].includes((window.CWSCompany?.get?.()?.company?.moduleRights||user().moduleRights||{}).gantt))return false;
     if (user().accessScope === 'projects') return allowed('manage_project', {projectId:id});
     return ['admin','planner'].includes(user().role)||allowed('manage_project',{projectId:id})===true;
   }
@@ -520,19 +546,21 @@
     };
     const candidates=data.candidates||[],candidateEmails=new Set(candidates.map(person=>person.email));
     const selectedEmails=new Set((values.people||[]).filter(person=>candidateEmails.has(person.email)).map(person=>person.email));
+    const groups=data.groups||[];
     const companies=[...new Set(candidates.map(c=>c.externalCompany||c.companyName||'').filter(Boolean))];
     dialog.querySelector('#pa-title').textContent=t('invite');
-    dialog.querySelector('#pa-body').innerHTML=`${participantList(data,true)}<p class="pa-help">${esc(t('acceptance'))}</p><h3>${esc(t('existing'))}</h3><p class="pa-muted">${esc(t('directory'))}</p><div class="pa-grid"><label class="pa-wide">${esc(t('search'))}<input type="search" id="pa-search"></label><label>${esc(t('company'))}<select id="pa-company-filter">${opt('',t('allCompanies'),'')}${companies.map(c=>opt(c,c,'')).join('')}</select></label><label>${esc(t('department'))}<select id="pa-dept-filter">${opt('',t('allDepartments'),'')}${(data.departments||[]).map(d=>opt(d.id,d.name,'')).join('')}</select></label></div><div class="pa-selection-tools"><label class="pa-check"><input type="checkbox" id="pa-select-visible">${esc(t('selectVisible'))}</label><span id="pa-selection-count" aria-live="polite"></span></div><div class="pa-candidates" id="pa-candidates"></div><label>${esc(t('newEmails'))}<textarea id="pa-emails" rows="3" placeholder="naam@bedrijf.nl" spellcheck="false">${esc(values.newEmails||'')}</textarea><small>${esc(t('emailHint'))}</small></label><h3>${esc(t('rights'))}</h3>${rightsFields(data,values)}<label>${esc(t('message'))}<textarea id="pa-message" maxlength="2000" rows="3">${esc(values.personalMessage||'')}</textarea></label><details class="pa-more"${values.expiresAt||values.externalCompany?' open':''}><summary>${esc(t('more'))}</summary><div class="pa-grid"><label>${esc(t('companyOptional'))}<input id="pa-external-company" maxlength="140" value="${esc(values.externalCompany||'')}"></label><label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(values.expiresAt?.slice(0,10)||'')}"></label></div><p class="pa-help">${esc(t('expiryHint'))}</p></details>${seatSummary(data)}<p class="pa-help">${esc(t('billing'))}</p>`;
+    dialog.querySelector('#pa-body').innerHTML=`${participantList(data,true)}<p class="pa-help">${esc(t('acceptance'))}</p><h3>${esc(t('existing'))}</h3><p class="pa-muted">${esc(t('directory'))}</p><div class="pa-grid"><label class="pa-wide">${esc(t('search'))}<input type="search" id="pa-search"></label><label>${esc(t('company'))}<select id="pa-company-filter">${opt('',t('allCompanies'),'')}${companies.map(c=>opt(c,c,'')).join('')}</select></label><label>${esc(t('r05Group'))}<select id="pa-group-filter">${opt('',t('r05AllGroups'),'')}${groups.map(g=>opt(g.id,g.name,'')).join('')}</select></label><label>${esc(t('department'))}<select id="pa-dept-filter">${opt('',t('allDepartments'),'')}${(data.departments||[]).map(d=>opt(d.id,d.name,'')).join('')}</select></label></div><div class="pa-selection-tools"><label class="pa-check"><input type="checkbox" id="pa-select-visible">${esc(t('selectVisible'))}</label><span id="pa-selection-count" aria-live="polite"></span></div><div class="pa-candidates" id="pa-candidates"></div><label>${esc(t('newEmails'))}<textarea id="pa-emails" rows="3" placeholder="naam@bedrijf.nl" spellcheck="false">${esc(values.newEmails||'')}</textarea><small>${esc(t('emailHint'))}</small></label><h3>${esc(t('rights'))}</h3>${rightsFields(data,values)}<label>${esc(t('message'))}<textarea id="pa-message" maxlength="2000" rows="3">${esc(values.personalMessage||'')}</textarea></label><details class="pa-more"${values.expiresAt||values.externalCompany?' open':''}><summary>${esc(t('more'))}</summary><div class="pa-grid"><label>${esc(t('companyOptional'))}<input id="pa-external-company" maxlength="140" value="${esc(values.externalCompany||'')}"></label><label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(values.expiresAt?.slice(0,10)||'')}"></label></div><p class="pa-help">${esc(t('expiryHint'))}</p></details>${seatSummary(data)}<p class="pa-help">${esc(t('billing'))}</p>`;
     dialog.querySelector('#pa-footer').innerHTML=button('back','overview')+button('review','review-invites');bindScope(dialog,data);
     const renderCandidates=()=>{
       const q=dialog.querySelector('#pa-search').value.toLowerCase(),company=dialog.querySelector('#pa-company-filter').value,dept=dialog.querySelector('#pa-dept-filter').value;
-      const visible=candidates.filter(c=>(!q||[c.email,c.displayName].join(' ').toLowerCase().includes(q))&&(!company||(c.externalCompany||c.companyName)===company)&&(!dept||(c.departmentIds||[]).includes(dept)));
+      const groupId=dialog.querySelector('#pa-group-filter').value,group=groups.find(g=>g.id===groupId),groupMembers=new Set((group?.emails||[]).map(email=>email.toLowerCase()));
+      const visible=candidates.filter(c=>(!groupId||groupMembers.has(c.email.toLowerCase()))&&(!q||[c.email,c.displayName].join(' ').toLowerCase().includes(q))&&(!company||(c.externalCompany||c.companyName)===company)&&(!dept||(c.departmentIds||[]).includes(dept)));
       dialog.querySelector('#pa-candidates').innerHTML=visible.map(c=>`<label class="pa-candidate"><input type="checkbox" value="${esc(c.email)}"${selectedEmails.has(c.email)?' checked':''}><span><strong>${esc(c.displayName||c.email)}</strong><small>${esc(c.email)}${c.externalCompany?' · '+esc(c.externalCompany):''}</small><small><b>${esc(candidateStatus(c))}</b></small></span></label>`).join('')||`<p class="pa-empty">${esc(t('noCandidates'))}</p>`;
       const count=()=>{dialog.querySelector('#pa-selection-count').textContent=selectedEmails.size+' '+t('selected').toLowerCase();dialog.querySelector('#pa-select-visible').checked=visible.length>0&&visible.every(c=>selectedEmails.has(c.email));};
       dialog.querySelectorAll('#pa-candidates input').forEach(node=>node.onchange=()=>{node.checked?selectedEmails.add(node.value):selectedEmails.delete(node.value);count();});
       dialog.querySelector('#pa-select-visible').onchange=e=>{visible.forEach(c=>e.target.checked?selectedEmails.add(c.email):selectedEmails.delete(c.email));renderCandidates();};count();
     };
-    ['#pa-search','#pa-company-filter','#pa-dept-filter'].forEach(sel=>dialog.querySelector(sel).addEventListener('input',renderCandidates));renderCandidates();
+    ['#pa-search','#pa-company-filter','#pa-dept-filter','#pa-group-filter'].forEach(sel=>dialog.querySelector(sel).addEventListener('input',renderCandidates));renderCandidates();
     bind(dialog,'overview',()=>renderOverview(dialog,data));
     bind(dialog,'review-invites',()=>{
       const rights=readRights(dialog),newEmails=dialog.querySelector('#pa-emails').value;

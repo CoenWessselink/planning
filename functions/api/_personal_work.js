@@ -2,7 +2,7 @@ import {canWriteState,httpError} from './_shared.js';
 import {cleanString} from './_validation.js';
 import {readActiveState,sha256Hex} from './_state_storage.js';
 import {requireCompanyContext} from './_tenancy.js';
-import {requireModule} from './_module_scope.js';
+import {requireModule,requireFeatureMode} from './_module_scope.js';
 import {safeWork} from './planning-share.js';
 import {personalMaterialWork} from './_personal_material_work.js';
 
@@ -14,7 +14,7 @@ export const personalWorkError=error=>/no such (?:table|column).*personal_work|n
 
 export async function personalWorkContext(context,{assignmentId,writing=false,review=false}={}){
   const scope=await requireCompanyContext(context,{requireExpectedCompany:writing}),{db,user,identity,tenantId,supportSession}=scope;
-  requireModule(user,'mijnwerk');
+  requireModule(user,'mijnwerk');requireFeatureMode(user,'mijnwerk',writing);
   if(supportSession||user.supportReadOnly||user.accessScope==='projects')throw personalUnavailable();
   const email=identity.email.toLowerCase(),id=cleanString(assignmentId,{allowEmpty:false,field:'Werkpakket',max:160});
   const {state,version}=await readActiveState(db,{recover:false});if(!state)throw personalUnavailable();
@@ -23,7 +23,7 @@ export async function personalWorkContext(context,{assignmentId,writing=false,re
   const matches=(state.planningAssignments||[]).filter(r=>r.id===id&&!r.deleted&&!r.deletedAt),item=matches[0],project=state.projects?.byId?.[item?.projectId];
   if(matches.length!==1||!project||project.deleted||project.deletedAt||project.isDeleted||item.status==='geannuleerd')throw personalUnavailable();
   if(review){
-    requireModule(user,'capaciteit');
+    requireModule(user,'capaciteit');requireFeatureMode(user,'capaciteit',writing);
     if(!canWriteState(user)||user.accessScope!=='company'||(user.role!=='admin'&&user.departmentIds?.length&&!user.departmentIds.includes(item.departmentId)))throw personalUnavailable();
   }else if(!(item.employeeIds||[]).some(employee=>employeeIds.has(employee)))throw personalUnavailable();
   const work=safeWork(state,model.normalize(item),Object.fromEntries(resources.map(r=>[r.id,r]))),fingerprint=await sha256Hex(JSON.stringify(work));
@@ -38,11 +38,11 @@ export function personalWriteGuard(scope,extra='1',params=[]){
     EXISTS(SELECT 1 FROM app_state WHERE tenant_id=? AND state_key='main' AND version=?)
     AND EXISTS(SELECT 1 FROM cws_memberships m JOIN cws_companies c ON c.id=m.company_id
       WHERE c.id=? AND c.status='active' AND m.email=? COLLATE NOCASE AND m.active=1 AND m.access_scope='company' AND m.role=?
-      AND c.module_ids_json=?
+      AND c.module_ids_json=? AND m.module_rights_json=?
       AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
       AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR (julianday('now') BETWEEN julianday(c.trial_starts_at) AND julianday(c.trial_ends_at)))
       AND (c.id<>'internal' OR EXISTS(SELECT 1 FROM app_users u WHERE u.email=m.email COLLATE NOCASE AND u.active=1 AND u.role=m.role)))
-    AND (${extra}) THEN 1 ELSE 0 END`).bind(id,tenantId,version,tenantId,email,user.role,company.module_ids_json,...params),
+    AND (${extra}) THEN 1 ELSE 0 END`).bind(id,tenantId,version,tenantId,email,user.role,company.module_ids_json,user.moduleRightsJson||'{}',...params),
     end:db.prepare('DELETE FROM cws_personal_work_checks WHERE id=?').bind(id)};
 }
 const timerKey=scope=>[scope.tenantId,scope.email,scope.id];

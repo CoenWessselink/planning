@@ -820,7 +820,7 @@
       ]);
       const users = usersData.users || [];
       const t=window.CWSProjectText;
-      const {projects,departments,grants,boards=[],occupied=[],seats,companyModules:staffModules=[],projectModules:guestModules=[]}=usersData.access;
+      const {projects,departments,grants,boards=[],occupied=[],seats,companyModules:staffModules=[],projectModules:guestModules=[],groups=[],policies=[],moduleCatalog=[],boardModuleAvailable=false}=usersData.access;
       const boardByEmail=new Map();
       for(const b of boards){
         const key=b.email.toLowerCase();
@@ -836,7 +836,10 @@
         if(!occupiedByEmail.has(key))occupiedByEmail.set(key,new Set());
         occupiedByEmail.get(key).add(row.projectId);
       }
-      const assignable=u=>u.active&&guestModules.includes("gantt")?projects.filter(p=>!occupiedByEmail.get(u.email.toLowerCase())?.has(p.id)):[];
+      const policyByProject=new Map(policies.map(p=>[p.projectId,p]));
+      const moduleLabel=id=>modules.find(m=>m[0]===id)?.[1]||id;
+      const moduleModes=[["",t("r05Inherit")],["none",t("r05None")],["view",t("r05Read")],["edit",t("r05Edit")]];
+      const assignable=u=>u.active&&guestModules.includes("gantt")?projects.filter(p=>!policyByProject.get(p.id)?.closedAt&&!occupiedByEmail.get(u.email.toLowerCase())?.has(p.id)):[];
       const projectNames=new Map(projects.map(p=>[p.id,[p.nr||p.id,p.name].filter((v,i,a)=>v&&a.indexOf(v)===i).join(" · ")]));
       const deptNames=new Map(departments.map(d=>[d.id,d.name]));
       const options=map=>[...map].sort((a,b)=>a[1].localeCompare(b[1],L.get(),{numeric:true}));
@@ -876,10 +879,12 @@
           <td>${esc(guest?t("projectGuest"):labels[u.role]||u.role)}</td><td>${status(u.active?"active":"paused")}</td>
           <td>${entries.map(item=>L.html`<div data-grant>${item.html}</div>`).join("")||esc(t(u.active?"noProjects":"noAccess"))}${sharedBoards.length?L.html`<small>${esc(t("r04Board"))}: ${esc(String(sharedBoards.length))}</small>`:""}${expiring?L.html`<small class="status warning">${esc(t("r04Expiring"))}</small>`:""}</td>
           <td>${u.lastSeenAt?date(u.lastSeenAt):_t("Nog niet vastgelegd")}</td>
-          <td>${button(t("r04Access"),"preview-user",true,`data-index="${i}"`)} ${assignable(u).length?button(t("r04Assign"),"assign-projects",true,`data-index="${i}"`):""} ${button(_t("Aanpassen"),"edit-user",true,`data-index="${i}"`)}</td></tr>`;
+          <td>${button(t("r04Access"),"preview-user",true,`data-index="${i}"`)} ${u.role!=="admin"?button(t("r05ModuleRights"),"module-rights",true,`data-index="${i}"`):""} ${assignable(u).length?button(t("r04Assign"),"assign-projects",true,`data-index="${i}"`):""} ${button(_t("Aanpassen"),"edit-user",true,`data-index="${i}"`)}</td></tr>`;
         return {entries,html,preview};
       });
       const rows=userRows.map(row=>row.html).join("");
+      const groupRows=groups.map((g,i)=>L.html`<tr><td><strong>${esc(g.name)}</strong></td><td>${esc(String(g.emails.length))}</td><td>${button(t("r05EditGroup"),"edit-group",true,`data-index="${i}"`)} ${button(t("r05DeleteGroup"),"delete-group",true,`data-index="${i}"`)}</td></tr>`).join("");
+      const policyRows=projects.map((p,i)=>{const policy=policyByProject.get(p.id);return L.html`<tr><td>${esc(projectNames.get(p.id)||p.id)}</td><td>${esc(policy?.closedAt?t("r05Closed"):policy?.autoRevoke?t("r05ClosureOn"):t("r05Open"))}</td><td>${p.completed?esc(t("r05Completed")):button(_t("Aanpassen"),"project-policy",true,`data-index="${i}"`)}</td></tr>`;}).join("");
       const inviteRows = (invites.invitations || [])
         .map(
           (i) =>
@@ -901,6 +906,8 @@
             t("r04NoSeat"),
             L.html`<div class="filter-bar"><p><strong>${esc(t("r04Seats"))}</strong><br>${esc(String(staffCount))}${seats?.limit!=null?" / "+esc(String(seats.limit)):""}</p><p><strong>${esc(t("r04Guests"))}</strong><br>${esc(String(guestsCount))}</p><p><strong>${esc(t("r04Reservations"))}</strong><br>${seats?esc(String(seats.pending)):"—"}</p></div><div class="filter-bar">${field("userSearch",_t("Zoek naam of e-mailadres"),"","search")}${select("userRole",_t("Rol"),"",[["",_t("Alle rollen")],...roles,["projects",t("projectGuest")]])}${select("userStatus",_t("Status"),"",[["",_t("Alle statussen")],["1",_t("Actief")],["0",_t("Gepauzeerd")]])}</div><div class="filter-bar">${select("accessProject",t("project"),"",[["",t("totalCompany")],...options(projectNames)])}${select("accessDepartment",t("department"),"",[["",t("allDepartments")],...options(deptNames)])}${select("accessHealth",t("r04Health"),"",[["",_t("Alle statussen")],["expiring",t("r04Expiring")],["unassigned",t("r04Unassigned")]])}<div role="status" id="accessCount"></div></div><div class="table-wrap"><table id="companyUsersTable"><thead><tr><th>Medewerker</th><th>Rol</th><th>Status</th><th>${esc(t("accessHeading"))}</th><th>Laatste activiteit</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`,
           ) +
+          panel(t("r05Groups"),t("r05GroupsHelp"),L.html`<div class="table-wrap"><table><thead><tr><th>${esc(t("r05GroupName"))}</th><th>${esc(t("members"))}</th><th></th></tr></thead><tbody>${groupRows}</tbody></table></div>`,button(t("r05NewGroup"),"new-group")) +
+          panel(t("r05Closure"),t("r05ClosureHelp"),L.html`<div class="table-wrap"><table><thead><tr><th>${esc(t("project"))}</th><th>${esc(t("rights"))}</th><th></th></tr></thead><tbody>${policyRows}</tbody></table></div>`) +
           panel(
             _t("Uitnodigingen"),
             _t("Iedere uitnodiging is persoonlijk en tijdelijk geldig."),
@@ -930,6 +937,33 @@
           };
           ["userSearch","userRole","userStatus","accessProject","accessDepartment","accessHealth"].forEach(id=>$("#field-"+id).addEventListener("input",filterUsers));
           filterUsers();
+          bindAction("module-rights",(_,node)=>{
+            const target=users[Number(node.dataset.index)];if(!target||target.role==="admin")return;
+            const configured=target.accessScope==="projects"?guestModules:staffModules;
+            const ids=[...new Set([...(configured.includes("*")?moduleCatalog:configured),...(boardModuleAvailable?["planbord"]:[]),...Object.keys(target.moduleRights||{})])];
+            const current=target.moduleRights||{};
+            dialog(t("r05ModuleRights"),L.html`<p><strong>${esc(target.displayName||target.email)}</strong> · ${esc(target.email)}</p><p class="muted">${esc(t("r05ModuleHelp"))}</p><div class="form-grid">${ids.map(id=>select("module-"+id,moduleLabel(id),current[id]||"",moduleModes)).join("")}</div>`,
+              async(values)=>{const moduleRights=Object.fromEntries(ids.filter(id=>values["module-"+id]).map(id=>[id,values["module-"+id]]));
+                await api("/api/users",{method:"POST",body:{action:"saveModuleRights",email:target.email,moduleRights,expectedRights:current}});await render();toast(t("r05ModuleSaved"));});
+          });
+          const groupDialog=group=>{
+            const selected=new Set((group?.emails||[]).map(email=>email.toLowerCase()));
+            dialog(t(group?"r05EditGroup":"r05NewGroup"),L.html`<p class="muted">${esc(t("r05GroupsHelp"))}</p>${field("groupName",t("r05GroupName"),group?.name||"","text","required maxlength=100")}<div class="modules-grid">${users.filter(u=>u.active).map(u=>L.html`<label class="check"><input type="checkbox" name="groupEmails" value="${esc(u.email)}"${selected.has(u.email.toLowerCase())?" checked":""}> ${esc(u.displayName||u.email)} · ${esc(u.email)}</label>`).join("")}</div>`,
+              async(values,form)=>{await api("/api/users",{method:"POST",body:{action:"saveUserGroup",id:group?.id,expectedUpdatedAt:group?.updatedAt,name:values.groupName,emails:new FormData(form).getAll("groupEmails")}});await render();toast(t("r05GroupSaved"));});
+          };
+          bindAction("new-group",()=>groupDialog(null));
+          bindAction("edit-group",(_,node)=>groupDialog(groups[Number(node.dataset.index)]));
+          bindAction("delete-group",async(_,node)=>{
+            const g=groups[Number(node.dataset.index)];if(!g||!confirm(t("r05DeleteGroup")+" · "+g.name+"?"))return;
+            await api("/api/users",{method:"POST",body:{action:"deleteUserGroup",id:g.id,expectedUpdatedAt:g.updatedAt}});await render();
+          });
+          bindAction("project-policy",(_,node)=>{
+            const project=projects[Number(node.dataset.index)];if(!project||project.completed)return;
+            const policy=policyByProject.get(project.id);
+            dialog(t("r05Closure"),L.html`<p><strong>${esc(projectNames.get(project.id)||project.id)}</strong></p><p class="muted">${esc(t("r05ClosureHelp"))}</p>
+              ${policy?.closedAt?L.html`<p>${esc(t("r05Closed"))}</p>`:""}<label class="check"><input type="checkbox" name="autoRevoke"${policy?.autoRevoke?" checked":""}> ${esc(t("r05ClosureOn"))}</label>`,
+              async(values,form)=>{await api("/api/users",{method:"POST",body:{action:"saveProjectPolicy",projectId:project.id,autoRevoke:form.elements.autoRevoke.checked,expectedUpdatedAt:policy?.updatedAt||null}});await render();toast(t("r05PolicySaved"));});
+          });
           bindAction("assign-projects",(_,node)=>{
             const target=users[Number(node.dataset.index)],available=target&&assignable(target);
             if(!available?.length)return;

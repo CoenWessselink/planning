@@ -245,3 +245,32 @@ test('R04 company access review separates billed seats and guests, flags expirie
   await expect.poll(()=>mutations.length).toBe(1);
   expect(mutations[0]).toMatchObject({action:'assignProjects',email:'empty@example.test',projectIds:['P2','P3'],projectRole:'member',scopeKind:'own'});
 });
+
+test('R05 access settings controls send explicit module, group and project policy changes',async({page,context,request,baseURL})=>{
+  const selected=await company(request,baseURL,'Access R05');await select(context,baseURL,selected.id);
+  const mutations=[];const data={ok:true,companyId:selected.id,users:[
+    {email:'admin@example.test',displayName:'Admin',role:'admin',active:true,accessScope:'company'},
+    {email:'guest@example.test',displayName:'Partner',role:'viewer',active:true,accessScope:'projects',moduleRights:{}}],
+    access:{projects:[{id:'P1',nr:'001',name:'Montage'}],departments:[],grants:[],boards:[],occupied:[],groups:[],policies:[],
+      seats:{active:1,pending:0,limit:5,available:4},companyModules:['projecten','gantt','capaciteit','instellingen'],projectModules:['gantt'],moduleCatalog:['gantt']}};
+  await page.route(url=>url.pathname==='/api/users',async route=>{
+    if(route.request().method()!=='GET')mutations.push(route.request().postDataJSON());
+    await route.fulfill({json:data});
+  });
+  await portal(page,'tab=gebruikers');
+  await expect(page.locator('[data-action=module-rights]')).toHaveCount(1);
+  await page.locator('[data-action=module-rights]').click();
+  await page.locator('#field-module-gantt').selectOption('view');
+  await page.locator('#dialogSubmit').click();await expect(page.locator('#portalDialog')).not.toBeVisible();
+  expect(mutations[0]).toMatchObject({action:'saveModuleRights',email:'guest@example.test',moduleRights:{gantt:'view'},expectedRights:{}});
+  await page.locator('[data-action=new-group]').click();
+  await page.locator('#field-groupName').fill('Montagepartners');
+  await page.locator('[name=groupEmails][value="guest@example.test"]').check();
+  await page.locator('#dialogSubmit').click();await expect(page.locator('#portalDialog')).not.toBeVisible();
+  expect(mutations[1]).toMatchObject({action:'saveUserGroup',name:'Montagepartners',emails:['guest@example.test']});
+  await page.locator('[data-action=project-policy]').click();
+  await expect(page.locator('[name=autoRevoke]')).not.toBeChecked();
+  await page.locator('[name=autoRevoke]').check();
+  await page.locator('#dialogSubmit').click();await expect(page.locator('#portalDialog')).not.toBeVisible();
+  expect(mutations[2]).toMatchObject({action:'saveProjectPolicy',projectId:'P1',autoRevoke:true,expectedUpdatedAt:null});
+});

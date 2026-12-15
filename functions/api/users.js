@@ -2,16 +2,17 @@ import { assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudi
 import { cleanString,normalizeEmail,readJsonBody } from './_validation.js';
 import { readActiveState } from './_state_storage.js';
 import { availableProject,projectSummary,projectMemberView,isLiveGrant,seatAvailability,validateProjectGrant,projectManagementGate } from './_project_members.js';
-import { configuredCompanyModules,effectiveCompanyModules } from './_module_scope.js';
+import { configuredCompanyModules,effectiveCompanyModules,COMPANY_MODULES } from './_module_scope.js';
+import {listUserGroups,listProjectPolicies,saveModuleRights,saveUserGroup,deleteUserGroup,saveProjectPolicy} from './_access_settings.js';
 import { departmentIndex } from './_department_scope.js';
 import { requireCompanyContext,memberView,memberError,COMPANY_ROLES,parseJson } from './_tenancy.js';
 
 export async function listCompanyUsers(db,tenantId) {
   if(tenantId==='internal') {
-    const users=await db.prepare("SELECT u.email,u.display_name,u.role,u.active,u.created_at,m.last_seen_at,m.access_scope FROM app_users u LEFT JOIN cws_memberships m ON m.company_id='internal' AND lower(m.email)=lower(u.email) ORDER BY u.created_at,u.email").all();
+    const users=await db.prepare("SELECT u.email,u.display_name,u.role,u.active,u.created_at,m.last_seen_at,m.access_scope,m.module_rights_json FROM app_users u LEFT JOIN cws_memberships m ON m.company_id='internal' AND lower(m.email)=lower(u.email) ORDER BY u.created_at,u.email").all();
     const scopes=await db.prepare('SELECT user_email,department_id FROM app_user_departments ORDER BY department_id').all();
     const guests=await db.prepare("SELECT * FROM cws_memberships m WHERE company_id='internal' AND NOT EXISTS(SELECT 1 FROM app_users u WHERE lower(u.email)=lower(m.email)) ORDER BY created_at,email").all();
-    return (users.results||[]).map(u=>({...u,displayName:u.display_name,accessScope:u.access_scope||'company',active:Boolean(Number(u.active)),lastSeenAt:u.last_seen_at||null,departmentIds:(scopes.results||[]).filter(s=>s.user_email.toLowerCase()===u.email.toLowerCase()).map(s=>s.department_id)})).concat((guests.results||[]).map(memberView));
+    return (users.results||[]).map(u=>({...u,displayName:u.display_name,accessScope:u.access_scope||'company',active:Boolean(Number(u.active)),lastSeenAt:u.last_seen_at||null,moduleRights:parseJson(u.module_rights_json,{}),departmentIds:(scopes.results||[]).filter(s=>s.user_email.toLowerCase()===u.email.toLowerCase()).map(s=>s.department_id)})).concat((guests.results||[]).map(memberView));
   }
   const rows=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? ORDER BY created_at,email').bind(tenantId).all();
   return (rows.results||[]).map(memberView);
@@ -35,7 +36,7 @@ export async function validateMember(db,body,existing=null) {
 async function planningAccess(db,tenantId,company) {
   const {state} = await readActiveState(db,{recover:false});
   const byId=state?.projects?.byId||{};
-  const projects=Object.keys(byId).filter(id=>availableProject(byId,id)).map(id=>projectSummary(id,byId[id]));
+  const projects=Object.keys(byId).filter(id=>availableProject(byId,id)).map(id=>({...projectSummary(id,byId[id]),completed:globalThis.CWS_ProjectStatusModel.isComplete(byId[id].status)}));
   const source=state?.settings?.tables?.departments;
   const rows=Array.isArray(source)?source:Object.entries(state?.departments?.byId||{}).map(([id,row])=>({id,...row}));
   const departments=rows.filter(row=>row && row.active!==false && (row.id||row.name))
@@ -61,7 +62,8 @@ async function planningAccess(db,tenantId,company) {
       AND status='pending' AND julianday(expires_at)>julianday('now')
       AND (access_expires_at IS NULL OR julianday(access_expires_at)>julianday('now'))`).bind(tenantId,tenantId).all();
   const seats=await seatAvailability(db,tenantId,company.seat_limit);
-  return {projects,departments,grants,boards:boardRows.results||[],occupied:(occupied.results||[]).filter(row=>availableProject(byId,row.projectId)),seats,
+  const groups=await listUserGroups(db,tenantId),policies=await listProjectPolicies(db,tenantId);
+  return {projects,departments,grants,groups,policies,moduleCatalog:COMPANY_MODULES,boardModuleAvailable:boardsEnabled,boards:boardRows.results||[],occupied:(occupied.results||[]).filter(row=>availableProject(byId,row.projectId)),seats,
     companyModules:effectiveCompanyModules({...company,access_scope:'company'}),
     projectModules:effectiveCompanyModules({...company,access_scope:'projects'})};
 }
@@ -116,6 +118,9 @@ export async function onRequestPost(context) {
     assertSameOrigin(context.request,context.env||{});
     const {db,user,identity,tenantId,company}=await requireCompanyContext(context,{admin:true,requireExpectedCompany:true});
     const body=await readJsonBody(context.request,16000);
+    const scope={db,user,identity,tenantId,company};
+    const settingsActions={saveModuleRights,saveUserGroup,deleteUserGroup,saveProjectPolicy};
+    if(Object.hasOwn(settingsActions,body?.action))return json({ok:true,result:await settingsActions[body.action](scope,body)});
     if(body?.action!=='assignProjects'||!Array.isArray(body.projectIds)||!body.projectIds.length||body.projectIds.length>15)
       throw httpError('Kies één tot vijftien projecten.',400,'PROJECT_BATCH_INVALID');
     if(!effectiveCompanyModules({...company,access_scope:'projects'}).includes('gantt'))

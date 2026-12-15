@@ -2,7 +2,7 @@ import { DEFAULT_STATE_JSON, getAuthorizedUser, getUser, httpError, requireIdent
 import { cleanString, normalizeEmail } from './_validation.js';
 import { language } from './_navigation.js';
 import { readUserProjectGrants } from './_project_members.js';
-import { effectiveCompanyModules, requireModule } from './_module_scope.js';
+import { effectiveCompanyModules,effectiveMemberModules,moduleRights,requireFeatureMode,requireModule } from './_module_scope.js';
 import { createStarterDemo } from './_starter_demo.js';
 
 export const COMPANY_COOKIE = 'cws_company';
@@ -35,18 +35,18 @@ export function assertWritePermission(request,support) {
 export function parseJson(value, fallback = {}) { try { return JSON.parse(value || ''); } catch { return fallback; } }
 export function companyView(row) {
   if (!row) return null;
-  if(row.access_scope==='projects')return {id:row.id,slug:row.slug,name:row.name,status:row.status,accessScope:'projects',moduleIds:effectiveCompanyModules(row)};
+  if(row.access_scope==='projects')return {id:row.id,slug:row.slug,name:row.name,status:row.status,accessScope:'projects',moduleIds:effectiveMemberModules(row),moduleRights:moduleRights(row.module_rights_json)};
   const settings=parseJson(row.settings_json);
   const starterDemo=settings?._starterDemo||null;
   if(settings&&typeof settings==='object')delete settings._welcomeEmail;
   if(settings&&typeof settings==='object')delete settings._starterDemo;
   return { id:row.id, slug:row.slug, name:row.name, status:row.status, contactEmail:row.contact_email,
     settings, starterDemo, planKey:row.plan_key, seatLimit:row.seat_limit == null ? null : Number(row.seat_limit),
-    accessScope:row.access_scope||'company',moduleIds:effectiveCompanyModules(row), fileQuotaBytes:Number(row.file_quota_bytes), billingStatus:row.billing_status, accessUntil:row.billing_access_until, trial:trialView(row), createdAt:row.created_at, updatedAt:row.updated_at };
+    accessScope:row.access_scope||'company',moduleIds:effectiveMemberModules(row),moduleRights:row.role==='admin'?{}:moduleRights(row.module_rights_json), fileQuotaBytes:Number(row.file_quota_bytes), billingStatus:row.billing_status, accessUntil:row.billing_access_until, trial:trialView(row), createdAt:row.created_at, updatedAt:row.updated_at };
 }
 export function memberView(row) {
   return { email:row.email, displayName:row.display_name || row.email, display_name:row.display_name || row.email,
-    role:row.role, accessScope:row.access_scope||'company',active:Boolean(Number(row.active)), departmentIds:parseJson(row.department_ids_json,[]), created_at:row.created_at,lastSeenAt:row.last_seen_at||null };
+    role:row.role, accessScope:row.access_scope||'company',active:Boolean(Number(row.active)), departmentIds:parseJson(row.department_ids_json,[]), created_at:row.created_at,lastSeenAt:row.last_seen_at||null,moduleRights:moduleRights(row.module_rights_json) };
 }
 export function isPlatformAdmin(email, env = {}) {
   // Bootstrapping the legacy company's first admin must never grant authority
@@ -114,7 +114,7 @@ export async function syncInternalMembership(db, email, env = {}) {
 }
 export async function listMemberships(db,email,env={}) {
   await syncInternalMembership(db,email,env);
-  const rows=await db.prepare(`SELECT c.*,m.role,m.department_ids_json,m.display_name,m.access_scope,m.active AS membership_active
+  const rows=await db.prepare(`SELECT c.*,m.role,m.department_ids_json,m.display_name,m.access_scope,m.module_rights_json,m.active AS membership_active
     FROM cws_memberships m JOIN cws_companies c ON c.id=m.company_id
     WHERE lower(m.email)=lower(?) AND m.active=1 ORDER BY CASE c.id WHEN 'internal' THEN 0 ELSE 1 END,c.name,c.id`).bind(email).all();
   return rows.results||[];
@@ -149,9 +149,21 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
   if(!allowInactive&&trial.enabled&&trial.status!=='active'&&!company.billing_access_until)throw httpError(trial.status==='scheduled'?'De proefperiode is nog niet begonnen.':'De proefperiode is afgelopen.',403,'TRIAL_NOT_ACTIVE',{trial});
   const accessScope=company.access_scope||'company';
   const projectGrants=await readUserProjectGrants(base.db,requested,base.identity.email);
-  const user={email:base.identity.email,display_name:company.display_name||base.identity.email,role:company.role,active:1,departmentIds:parseJson(company.department_ids_json,[]),accessScope,projectGrants,moduleIds:effectiveCompanyModules(company),tenantId:requested,companyName:company.name};
+  const user={email:base.identity.email,display_name:company.display_name||base.identity.email,role:company.role,active:1,departmentIds:parseJson(company.department_ids_json,[]),accessScope,projectGrants,moduleIds:effectiveMemberModules(company),moduleRights:company.role==='admin'?{}:moduleRights(company.module_rights_json),moduleRightsJson:company.module_rights_json||'{}',tenantId:requested,companyName:company.name};
+  const path=new URL(context.request.url).pathname,writing=!['GET','HEAD','OPTIONS'].includes(context.request.method);
+  // Dedicated module API routes are also checked when called directly, apart
+  // from the shared state document and the existing per-project/board gates.
+  const feature={
+    '/api/gantt-save':'gantt','/api/revisions':'gantt','/api/revision-save':'gantt','/api/revision-delete':'gantt',
+    '/api/revision-deliveries':'gantt','/api/project-members':'gantt','/api/project-task-update':'gantt',
+    '/api/invitations':'gantt','/api/planboards':'planbord','/api/planboard-revisions':'planbord',
+    '/api/planning-share':'capaciteit','/api/personal-work':'mijnwerk','/api/personal-work-photo':'mijnwerk',
+    '/api/material-planning':'resources','/api/audit':'audit'
+  }[path];
+  if(feature)requireFeatureMode(user,feature,writing);
+  if(path==='/api/state'&&accessScope==='projects')requireFeatureMode(user,'gantt',writing);
+  if(path==='/api/state'&&accessScope!=='projects'&&!user.moduleIds.length&&Object.values(user.moduleRights).includes('none'))throw httpError('Geen planningsmodules beschikbaar voor dit account.',403,'MODULE_ACCESS_FORBIDDEN');
   if(accessScope==='projects') {
-    const path=new URL(context.request.url).pathname;
     const permitted=new Set(['/api/state','/api/identity','/api/project-members','/api/invitations','/api/project-task-update','/api/preferences','/api/revisions','/api/planboards']);
     if(!permitted.has(path))throw httpError('Deze functie valt buiten uw projecttoegang.',403,'PROJECT_SCOPE_FORBIDDEN');
     if(!projectGrants.length&&path!=='/api/identity')throw httpError('Uw projecttoegang is verlopen of ingetrokken.',403,'PROJECT_ACCESS_REVOKED');

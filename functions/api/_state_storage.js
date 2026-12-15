@@ -195,6 +195,7 @@ export async function writeStateCAS(db, { state, baseVersion, email, atomicState
   const checksum = await sha256Hex(raw);
   const chunks = bytes > CHUNK_THRESHOLD_BYTES ? splitStateIntoChunks(raw) : [];
   const storedJson = chunks.length ? makeManifest({ version, bytes, chunkCount: chunks.length, checksum, email, tenantId: tenantIdForDb(db) }) : raw;
+  const completed=Object.entries(cleanState.projects?.byId||{}).filter(([,p])=>p&&!p.deleted&&!p.deletedAt&&!p.isDeleted&&globalThis.CWS_ProjectStatusModel.isComplete(p.status)).map(([id])=>id);
   const statements = [];
   // Publiceer eerst een immutable commitrecord en vervolgens de bijbehorende chunks.
   // D1 batch() is atomair: iedere fout draait de volledige set terug voordat de actieve pointer wijzigt.
@@ -208,7 +209,7 @@ export async function writeStateCAS(db, { state, baseVersion, email, atomicState
     email,
     // The existing parent-version trigger aborts stale transactions. A no-op
     // conditional INSERT cannot safely guard extra transactional side effects.
-    strict: typeof atomicStatements === 'function'
+    strict: typeof atomicStatements === 'function'||completed.length>0
   }));
   chunks.forEach((text, index) => statements.push(prepareConditionalChunk(db, { version, index, text, baseVersion })));
   const updateIndex = statements.length;
@@ -221,6 +222,23 @@ export async function writeStateCAS(db, { state, baseVersion, email, atomicState
     const extra = atomicStatements({ state: cleanState, baseVersion, version, checksum });
     if (!Array.isArray(extra)) throw new TypeError('Atomic state statements must be an array.');
     statements.push(...extra);
+  }
+
+  // A completion policy is deliberately opt-in. The lifecycle action and
+  // revocation are in one CAS transaction, including chunked state commits.
+  // Reopening never resurrects earlier access or invitation tokens.
+  if(completed.length){
+    const tenant=tenantIdForDb(db),ids=JSON.stringify(completed),now=new Date().toISOString();
+    const eligible="SELECT project_id FROM cws_project_access_policy WHERE company_id=? AND auto_revoke=1 AND closed_at IS NULL AND project_id IN (SELECT value FROM json_each(?))";
+    statements.push(db.prepare(`INSERT INTO audit_log(tenant_id,actor_email,action,entity_type,entity_id,metadata_json)
+      SELECT ?,?,'project_access_closed','project_member',p.project_id,
+        json_object('projectId',p.project_id,'reason','project_completed','stateVersion',?)
+      FROM cws_project_access_policy p WHERE p.company_id=? AND p.auto_revoke=1 AND p.closed_at IS NULL AND p.project_id IN(SELECT value FROM json_each(?))`)
+      .bind(tenant,email,version,tenant,ids));
+    statements.push(db.prepare(`UPDATE cws_invitations SET status='revoked' WHERE company_id=? AND status='pending' AND project_id IN(${eligible})`).bind(tenant,tenant,ids));
+    statements.push(db.prepare(`UPDATE cws_project_members SET active=0,revision_updates=0,revision_forward=0,updated_by=?,updated_at=?
+      WHERE company_id=? AND active=1 AND project_id IN(${eligible})`).bind(email,now,tenant,tenant,ids));
+    statements.push(db.prepare(`UPDATE cws_project_access_policy SET closed_at=?,updated_at=?,updated_by=? WHERE company_id=? AND auto_revoke=1 AND closed_at IS NULL AND project_id IN(SELECT value FROM json_each(?))`).bind(now,now,email,tenant,ids));
   }
 
   let results;

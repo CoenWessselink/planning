@@ -1,13 +1,13 @@
 import {errorResponse, httpError, json, optionsResponse} from './_shared.js';
 import {identityContext, scopedDatabase} from './_tenancy.js';
 import {readActiveState} from './_state_storage.js';
-import {effectiveCompanyModules} from './_module_scope.js';
+import {effectiveMemberModules} from './_module_scope.js';
 import {availableProject} from './_project_members.js';
 
 // A previously accepted invitation is only a shortcut to an existing grant.
 // Resolve it with the same checks as Shared with me, scoped to this exact pair.
 export async function readSharedProjects(db,email,target=null) {
-  const {results} = await db.prepare(`SELECT g.company_id, c.name AS company_name, c.module_ids_json, m.access_scope, g.project_id,
+  const {results} = await db.prepare(`SELECT g.company_id, c.name AS company_name, c.module_ids_json,m.module_rights_json,m.role AS company_role, m.access_scope, g.project_id,
       g.role, g.scope_kind, g.expires_at
     FROM cws_project_members g
     JOIN cws_memberships m ON m.company_id=g.company_id AND m.email=g.email
@@ -24,7 +24,7 @@ export async function readSharedProjects(db,email,target=null) {
   const projects=[];
   let company, byId;
   for (const grant of results) {
-    const modules=effectiveCompanyModules({id:grant.company_id,module_ids_json:grant.module_ids_json,access_scope:grant.access_scope});
+    const modules=effectiveMemberModules({id:grant.company_id,module_ids_json:grant.module_ids_json,module_rights_json:grant.module_rights_json,role:grant.company_role,access_scope:grant.access_scope});
     const app=modules.includes('*')||modules.includes('gantt')?'gantt':modules.includes('projecten')?'projecten':null;
     if (!app) continue;
     if (grant.company_id!==company) {

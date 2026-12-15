@@ -1,4 +1,4 @@
-import { requireModule } from "./_module_scope.js";
+import { requireModuleWrite,moduleWriteAuthorizationStatements } from "./_module_scope.js";
 import { requireCompanyContext } from "./_tenancy.js";
 import {
   assertSameOrigin,
@@ -51,7 +51,7 @@ export async function onRequestPost(context) {
   try {
     assertSameOrigin(context.request, context.env || {});
     const { db, identity, user, tenantId } = await requireCompanyContext(context, { requireExpectedCompany: !["GET", "HEAD", "OPTIONS"].includes(context.request.method) });
-    requireModule(user,'gantt');
+    requireModuleWrite(user,'gantt');
     if (!canWriteState(user)) throw httpError("Geen schrijfrechten.", 403, "WRITE_FORBIDDEN");
 
     const body = await readJsonBody(context.request, 2_500_000);
@@ -84,7 +84,7 @@ export async function onRequestPost(context) {
     state.meta.lastDirectProjectGanttSaveProjectId = projectId;
     state.meta.lastDirectProjectGanttSaveMarker = MARKER;
 
-    const result = await writeStateCAS(db, { state, baseVersion, email: identity.email });
+    const result = await writeStateCAS(db, { state, baseVersion, email: identity.email,atomicStatements:()=>moduleWriteAuthorizationStatements(db,user) });
     if (result.conflict) {
       return json({
         ok: false,

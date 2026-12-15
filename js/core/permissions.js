@@ -26,6 +26,12 @@ const Permissions = (() => {
 
   const can = (roleIgnored, action, ctx={}) => {
     const trustedUser=CWS?.getCurrentUser?.() || {};
+    const caps=window.CWSCompany?.get?.()?.company?.moduleRights||trustedUser.moduleRights||{};
+    const current=(typeof document!=='undefined'?document.getElementById?.('appFrame')?.dataset?.loadedApp:null)||ctx.appId||'';
+    const module=current.startsWith('afdelingsplanning-')?'afdelingsplanning':({'capaciteit-dagplanning':'capaciteit',nietwerkbaredagen:'instellingen',werknemerswerkweek:'instellingen'})[current]||current;
+    if(action==='switch_app'&&caps[ctx.appId]==='none'&&trustedUser.role!=='admin')return false;
+    if(trustedUser.role!=='admin'&&['none','view'].includes(caps[module])&&
+      ['edit_project','create_project','edit_projects','edit_planning','planning_assign','invite_employee','drag_planbord','drag_gantt','auto_plan','admin_settings','import_data','update_own_task','manage_project'].includes(action))return false;
     if(trustedUser.accessScope === "projects" || window.CWSCompany?.planningOnly?.()){
       if(action === "open_apps_menu") return false;
       if(action === "switch_app") return ctx.appId === "gantt";

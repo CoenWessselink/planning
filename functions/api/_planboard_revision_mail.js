@@ -3,6 +3,7 @@ import { sendDueMail } from './_revision_mail_queue.js';
 // SQLite checks entitlement and identity against the same snapshot used to read
 // the document or create a grant. API preflight alone leaves a revocation race.
 const authorizedSender = `s.active=1 AND s.role IN ('planner','admin') AND s.access_scope='company'
+  AND (s.role='admin' OR coalesce(json_extract(s.module_rights_json,'$.planbord'),'edit')='edit')
   AND c.status='active' AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
   AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR
     (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now')))
@@ -12,7 +13,7 @@ export const currentActor = `WITH actor AS (SELECT c.id FROM cws_companies c JOI
   WHERE c.id=? AND s.email=? AND ${authorizedSender})`;
 
 export function enabledRecipient(company, email) {
-  return `NOT EXISTS (SELECT 1 FROM cws_memberships m WHERE m.company_id=${company} AND m.email=${email} AND m.active=0)
+  return `NOT EXISTS (SELECT 1 FROM cws_memberships m WHERE m.company_id=${company} AND m.email=${email} AND (m.active=0 OR (m.role<>'admin' AND json_extract(m.module_rights_json,'$.planbord')='none')))
     AND (${company}<>'internal' OR NOT EXISTS (SELECT 1 FROM app_users u WHERE u.email=${email} COLLATE NOCASE AND u.active=0))`;
 }
 export const available = `d.revoked_at IS NULL AND julianday(d.expires_at)>julianday('now')

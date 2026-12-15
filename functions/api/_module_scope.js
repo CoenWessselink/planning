@@ -26,6 +26,34 @@ export function effectiveCompanyModules(company={}){
   if (company.id && configured.includes('mijnwerk')) available.push('mijnwerk');
   return available;
 }
+export function moduleRights(value) {
+  let obj=value;
+  if(typeof value==='string'){try{obj=JSON.parse(value)}catch{obj={}}}
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))return {};
+  return Object.fromEntries(Object.entries(obj).filter(([id,mode])=>COMPANY_MODULES.includes(id)&&['none','view','edit'].includes(mode)));
+}
+// A cap never expands the company's package or the account's existing role.
+export function effectiveMemberModules(row={}){
+  const company=effectiveCompanyModules(row),rights=row.role==='admin'?{}:moduleRights(row.module_rights_json);
+  if(!Object.values(rights).includes('none'))return company;
+  return (company.includes('*')?COMPANY_MODULES:company).filter(id=>rights[id]!=='none');
+}
+export function moduleMode(user,id){return user?.role==='admin'?'edit':moduleRights(user?.moduleRights)[id]||'edit';}
+export function requireFeatureMode(user,id,write=false){
+  const mode=moduleMode(user,id);
+  if(mode==='none'||(write&&mode==='view'))throw httpError('Deze module is beperkt door uw gebruikersrechten.',403,write?'MODULE_WRITE_FORBIDDEN':'MODULE_ACCESS_FORBIDDEN',{module:id});
+}
+export function requireModuleWrite(user,id){requireModule(user,id);requireFeatureMode(user,id,true);}
+export function canWriteModule(user,id){return hasModule(user,id)&&moduleMode(user,id)==='edit';}
+export function moduleWriteAuthorizationStatements(db,user) {
+  if(!user?.tenantId||user.role==='admin'||user.supportReadOnly)return [];
+  const id=crypto.randomUUID();
+  return [db.prepare(`INSERT INTO cws_project_authority_checks(id,allowed) SELECT ?,CASE WHEN EXISTS(
+    SELECT 1 FROM cws_memberships m WHERE m.company_id=? AND lower(m.email)=lower(?) AND m.active=1
+    AND m.role=? AND m.access_scope=? AND m.module_rights_json=?) THEN 1 ELSE 0 END`)
+    .bind(id,user.tenantId,user.email,user.role,user.accessScope||'company',user.moduleRightsJson||'{}'),
+    db.prepare('DELETE FROM cws_project_authority_checks WHERE id=?').bind(id)];
+}
 export function hasModule(user,moduleId){const ids=user?.moduleIds||['*'];return ids.includes('*')||ids.includes(moduleId);}
 export function requireModule(user,...moduleIds){if(!moduleIds.some(id=>hasModule(user,id)))throw httpError('Deze functie is niet beschikbaar binnen het bedrijfspakket.',403,'MODULE_NOT_AVAILABLE');}
 const stateSections={
@@ -101,12 +129,12 @@ function comparable(key,value,defaults){
   return JSON.stringify(canonical(result));
 }
 export function authorizeModuleState(current,incoming,user){
-  if(hasModule(user,'*'))return incoming;
+  if(hasModule(user,'*')&&!Object.values(moduleRights(user?.moduleRights)).some(mode=>mode!=='edit'))return incoming;
   const defaults=comparisonDefaults(user),result={...incoming};
   for(const key of new Set([...Object.keys(current||{}),...Object.keys(incoming||{})])){
     if(metadata.has(key))continue;
     const modules=stateSections[key]||['instellingen'];
-    if(modules.some(id=>hasModule(user,id)))continue;
+    if(modules.some(id=>canWriteModule(user,id)))continue;
     if(comparable(key,current?.[key],defaults[key])!==comparable(key,incoming?.[key],defaults[key])){
       throw httpError('De wijziging gebruikt een functie die niet in het bedrijfspakket beschikbaar is.',403,'MODULE_WRITE_FORBIDDEN',{section:key});
     }
