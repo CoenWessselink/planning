@@ -815,20 +815,47 @@
     },
     async gebruikers() {
       const [usersData, invites] = await Promise.all([
-        api("/api/users"),
+        api("/api/users?access=planning"),
         api("/api/invitations"),
       ]);
       const users = usersData.users || [];
-      const rows = users
-        .map(
-          (u, i) =>
-            L.html`<tr data-user-search="${esc([u.email,u.displayName,u.display_name].join(" ").toLowerCase())}" data-role="${esc(u.role)}" data-active="${u.active ? "1" : "0"}"><td><strong>${esc(u.displayName || u.display_name || u.email)}</strong><small>${esc(u.email)}</small></td><td>${esc(u.accessScope==="projects"?window.CWSProjectText("projectGuest"):(labels[u.role] || u.role))}</td><td>${status(u.active ? "active" : "paused")}</td><td>${esc(u.departmentIds?.join(", ") || _t("Alle / niet van toepassing"))}</td><td>${u.lastSeenAt ? date(u.lastSeenAt) : _t("Nog niet vastgelegd")}</td><td>${button(_t("Aanpassen"), "edit-user", true, `data-index="${i}"`)}</td></tr>`,
-        )
-        .join("");
+      const t=window.CWSProjectText;
+      const {projects,departments,grants}=usersData.access;
+      const projectNames=new Map(projects.map(p=>[p.id,[p.nr||p.id,p.name].filter((v,i,a)=>v&&a.indexOf(v)===i).join(" · ")]));
+      const deptNames=new Map(departments.map(d=>[d.id,d.name]));
+      const options=map=>[...map].sort((a,b)=>a[1].localeCompare(b[1],L.get(),{numeric:true}));
+      const deptLabel=ids=>(ids||[]).map(id=>deptNames.get(id)||id).join(", ");
+      const scope=g=>g.scopeKind==="departments"?deptLabel(g.departmentIds):t(g.scopeKind==="own"?"scopeOwn":"scopeProject");
+      const byEmail=new Map();
+      for(const grant of grants){
+        const key=grant.email.toLowerCase();
+        if(!byEmail.has(key))byEmail.set(key,[]);
+        byEmail.get(key).push(grant);
+      }
+      const userRows=users.map((u,i)=>{
+        const guest=u.accessScope==="projects";
+        const staffScope=u.role==="afdelingsplanner"?t("assigned")+" · "+deptLabel(u.departmentIds):t("allDepartments");
+        const entries=[];
+        if(u.active&&!guest)entries.push({company:true,departments:u.role==="afdelingsplanner"?u.departmentIds:null,
+          html:L.html`<strong>${esc(t("allProjects"))}</strong><small>${esc(t("companyRole"))} · ${esc(staffScope)}</small>`});
+        if(u.active)for(const g of byEmail.get(u.email.toLowerCase())||[]){
+          entries.push({project:g.projectId,departments:g.scopeKind==="project"?null:g.departmentIds,
+            html:L.html`<strong>${esc(projectNames.get(g.projectId)||g.projectId)}</strong><small>${esc(t(g.role))} · ${esc(scope(g))}${g.expiresAt?" · "+esc(_t("Geldig tot"))+" "+date(g.expiresAt):""}</small>`});
+        }
+        const role=guest?"projects":u.role;
+        const html=L.html`<tr data-user-search="${esc([u.email,u.displayName,u.display_name].join(" ").toLowerCase())}" data-role="${esc(role)}" data-active="${u.active?"1":"0"}">
+          <td><strong>${esc(u.displayName||u.display_name||u.email)}</strong><small>${esc(u.email)}</small></td>
+          <td>${esc(guest?t("projectGuest"):labels[u.role]||u.role)}</td><td>${status(u.active?"active":"paused")}</td>
+          <td>${entries.map(item=>L.html`<div data-grant>${item.html}</div>`).join("")||esc(t(u.active?"noProjects":"noAccess"))}</td>
+          <td>${u.lastSeenAt?date(u.lastSeenAt):_t("Nog niet vastgelegd")}</td>
+          <td>${button(_t("Aanpassen"),"edit-user",true,`data-index="${i}"`)}</td></tr>`;
+        return {entries,html};
+      });
+      const rows=userRows.map(row=>row.html).join("");
       const inviteRows = (invites.invitations || [])
         .map(
           (i) =>
-            L.html`<tr><td><strong>${esc(i.displayName || i.email)}</strong><small>${esc(i.email)}</small></td><td>${esc(labels[i.role] || i.role)}</td><td>${status(i.status)}<small>${esc(labels[i.deliveryStatus] || i.deliveryStatus || "")}</small></td><td>${date(i.expiresAt)}</td><td>${i.status === "pending" ? `${button(_t("Opnieuw uitnodigen"), "resend-invite", true, `data-id="${esc(i.id)}"`)} ${button(_t("Intrekken"), "revoke-invite", true, `data-id="${esc(i.id)}"`)}` : ""}</td></tr>`,
+            L.html`<tr><td><strong>${esc(i.displayName || i.email)}</strong><small>${esc(i.email)}</small></td><td>${esc(i.projectId?t(i.projectRole):labels[i.role]||i.role)}<small>${esc(i.projectId?(projectNames.get(i.projectId)||i.projectId)+" · "+scope(i):t("totalCompany")+" · "+(deptLabel(i.departmentIds)||t("allDepartments")))}</small></td><td>${status(i.status==="pending"&&i.expired?"expired":i.status)}<small>${esc(labels[i.deliveryStatus] || i.deliveryStatus || "")}</small></td><td>${date(i.expiresAt)}</td><td>${i.status === "pending" ? `${button(_t("Opnieuw uitnodigen"), "resend-invite", true, `data-id="${esc(i.id)}"`)} ${button(_t("Intrekken"), "revoke-invite", true, `data-id="${esc(i.id)}"`)}` : ""}</td></tr>`,
         )
         .join("");
       return {
@@ -844,7 +871,7 @@
           panel(
             _t("Gebruikers"),
             L.text`${users.filter((u) => u.active).length} actief${company.seatLimit ? L.text` · limiet ${company.seatLimit}` : ""}`,
-            L.html`<div class="filter-bar">${field("userSearch",_t("Zoek naam of e-mailadres"),"","search")}${select("userRole",_t("Rol"),"",[["",_t("Alle rollen")],...roles])}${select("userStatus",_t("Status"),"",[["",_t("Alle statussen")],["1",_t("Actief")],["0",_t("Gepauzeerd")]])}</div><div class="table-wrap"><table id="companyUsersTable"><thead><tr><th>Medewerker</th><th>Rol</th><th>Status</th><th>Afdelingen</th><th>Laatste activiteit</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`,
+            L.html`<div class="filter-bar">${field("userSearch",_t("Zoek naam of e-mailadres"),"","search")}${select("userRole",_t("Rol"),"",[["",_t("Alle rollen")],...roles,["projects",t("projectGuest")]])}${select("userStatus",_t("Status"),"",[["",_t("Alle statussen")],["1",_t("Actief")],["0",_t("Gepauzeerd")]])}</div><div class="filter-bar">${select("accessProject",t("project"),"",[["",t("totalCompany")],...options(projectNames)])}${select("accessDepartment",t("department"),"",[["",t("allDepartments")],...options(deptNames)])}<div role="status" id="accessCount"></div></div><div class="table-wrap"><table id="companyUsersTable"><thead><tr><th>Medewerker</th><th>Rol</th><th>Status</th><th>${esc(t("accessHeading"))}</th><th>Laatste activiteit</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`,
           ) +
           panel(
             _t("Uitnodigingen"),
@@ -857,8 +884,24 @@
                 ),
           ),
         bind: () => {
-          const filterUsers=()=>{const q=$("#field-userSearch").value.trim().toLowerCase(),r=$("#field-userRole").value,a=$("#field-userStatus").value;document.querySelectorAll('#companyUsersTable tbody tr').forEach(row=>row.hidden=Boolean(q&&!row.dataset.userSearch.includes(q)||r&&row.dataset.role!==r||a&&row.dataset.active!==a));};
-          ['userSearch','userRole','userStatus'].forEach(id=>$('#field-'+id).addEventListener('input',filterUsers));
+          const filterUsers=()=>{
+            const q=$("#field-userSearch").value.trim().toLowerCase(),r=$("#field-userRole").value,a=$("#field-userStatus").value;
+            const project=$("#field-accessProject").value,dept=$("#field-accessDepartment").value;
+            let count=0;
+            document.querySelectorAll('#companyUsersTable tbody tr').forEach((row,i)=>{
+              let matches=false;
+              row.querySelectorAll("[data-grant]").forEach((node,j)=>{
+                const g=userRows[i].entries[j];
+                node.hidden=Boolean((project&&!g.company&&project!==g.project)||(dept&&g.departments!==null&&!g.departments?.includes(dept)));
+                if(!node.hidden)matches=true;
+              });
+              row.hidden=Boolean((q&&!row.dataset.userSearch.includes(q))||(r&&row.dataset.role!==r)||(a&&row.dataset.active!==a)||((project||dept)&&!matches));
+              if(!row.hidden)count++;
+            });
+            $("#accessCount").textContent=count?t("matches")+" · "+count:t("noResults");
+          };
+          ["userSearch","userRole","userStatus","accessProject","accessDepartment"].forEach(id=>$("#field-"+id).addEventListener("input",filterUsers));
+          filterUsers();
           bindAction("invite-user", () => memberDialog());
           bindAction("edit-user", (_, node) =>
             memberDialog(users[Number(node.dataset.index)]),

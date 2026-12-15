@@ -1,6 +1,7 @@
 import { assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit } from './_shared.js';
 import { cleanString,normalizeEmail,readJsonBody } from './_validation.js';
 import { readActiveState } from './_state_storage.js';
+import { availableProject,projectSummary,projectMemberView,isLiveGrant } from './_project_members.js';
 import { departmentIndex } from './_department_scope.js';
 import { requireCompanyContext,memberView,memberError,COMPANY_ROLES,parseJson } from './_tenancy.js';
 
@@ -30,8 +31,29 @@ export async function validateMember(db,body,existing=null) {
   }
   return {email,role,active,displayName,departmentIds};
 }
+async function planningAccess(db,tenantId) {
+  const {state} = await readActiveState(db,{recover:false});
+  const byId=state?.projects?.byId||{};
+  const projects=Object.keys(byId).filter(id=>availableProject(byId,id)).map(id=>projectSummary(id,byId[id]));
+  const source=state?.settings?.tables?.departments;
+  const rows=Array.isArray(source)?source:Object.entries(state?.departments?.byId||{}).map(([id,row])=>({id,...row}));
+  const departments=rows.filter(row=>row && row.active!==false && (row.id||row.name))
+    .map(row=>({id:String(row.id||row.name).trim(),name:String(row.name||row.id)}));
+  const result=await db.prepare(`SELECT project_id,email,role,scope_kind,department_ids_json,expires_at,active
+    FROM cws_project_members WHERE company_id=? AND active=1 AND (expires_at IS NULL OR expires_at>?)
+    ORDER BY project_id`).bind(tenantId,new Date().toISOString()).all();
+  const grants=result.results.map(projectMemberView).filter(g=>isLiveGrant(g)&&availableProject(byId,g.projectId))
+    .map(({email,projectId,role,scopeKind,departmentIds,expiresAt})=>({email,projectId,role,scopeKind,departmentIds,expiresAt}));
+  return {projects,departments,grants};
+}
+
 export async function onRequestGet(context) {
-  try {const {db,tenantId}=await requireCompanyContext(context,{admin:true,allowInactive:true});return json({ok:true,companyId:tenantId,users:await listCompanyUsers(db,tenantId)});}
+  try {
+    const {db,tenantId}=await requireCompanyContext(context,{admin:true,allowInactive:true});
+    const users=await listCompanyUsers(db,tenantId);
+    const access=new URL(context.request.url).searchParams.get('access')==='planning'?await planningAccess(db,tenantId):undefined;
+    return json({ok:true,companyId:tenantId,users,access});
+  }
   catch(e){return errorResponse(e);}
 }
 export async function updateCompanyMember(db,tenantId,actorEmail,body) {

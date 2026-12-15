@@ -839,3 +839,20 @@ test('revision preferences are explicit, scoped and idempotent and forwarding gr
   const member=await db.prepare('SELECT * FROM cws_project_members WHERE email=?').bind(GUEST).first();
   assert.equal(member.revision_forward+member.revision_updates,0);
 });
+
+test('planning access directory is administrator-only, tenant-scoped and excludes revoked and expired grants',async t=>{
+  const db=await fixture(t);
+  await grant(db,{scopeKind:'departments',departmentIds:['MONT']});
+  const read=options=>call(users.onRequestGet,db,'/api/users?access=planning',options);
+  const {access}=await read();
+  assert.deepEqual(access.projects.map(p=>p.id),['P1','P2']);
+  assert.deepEqual(access.grants,[{email:GUEST,projectId:'P1',role:'viewer',scopeKind:'departments',departmentIds:['MONT'],expiresAt:null}]);
+  assert.equal((await read({email:GUEST})).httpStatus,403);
+  const other=await read({email:OTHER,companyId:'other-company'});
+  assert.deepEqual(other.access.grants,[]);
+  assert.deepEqual(other.access.projects,[]);
+  for(const sql of ["expires_at='2020-01-01T00:00:00Z'","expires_at=NULL,active=0"]){
+    await db.exec('UPDATE cws_project_members SET '+sql);
+    assert.deepEqual((await read()).access.grants,[]);
+  }
+});

@@ -2,6 +2,16 @@
 (() => {
   'use strict';
   const labels = {
+    directory:['Kies wie je wilt uitnodigen. De status hieronder geldt voor dit project.','Choose whom to invite. Each status applies to this project.','Personen einladen. Der Status gilt für dieses Projekt.'],
+    noGrant:['Geen toegang tot dit project','No access to this project','Kein Zugriff auf dieses Projekt'],
+    companyRole:['Via bedrijfsrol','Company role','Über Unternehmensrolle'],
+    allProjects:['Alle projecten','All projects','Alle Projekte'],
+    totalCompany:['Hele bedrijf','Whole company','Gesamtes Unternehmen'],
+    noProjects:['Geen actieve projectrechten','No active project permissions','Keine aktiven Projektrechte'],
+    noAccess:['Geen toegang','No access','Kein Zugriff'],
+    accessHeading:['Toegang tot planningen','Planning access','Planungszugriff'],
+    noResults:['Geen gebruikers bij deze selectie','No users match these filters','Keine Benutzer für diese Auswahl'],
+    assigned:['Toegewezen afdelingen','Assigned departments','Zugewiesene Abteilungen'],
     shared:['Met mij gedeeld','Shared with me','Mit mir geteilt'],
     noShared:['Er zijn geen projecten met je gedeeld.','No projects have been shared with you.','Es wurden keine Projekte mit Ihnen geteilt.'],
     openShared:['Project openen','Open project','Projekt öffnen'],
@@ -408,16 +418,27 @@
     bind(dialog,'cancel-edit',()=>renderOverview(dialog,data));bind(dialog,'save-edit',async()=>{await api('/api/project-members',{action:'update',projectId:data.projectId,email:member.email,expectedUpdatedAt:member.updatedAt,...readRights(dialog,member),...(data.canReadHistory?{revisionUpdates:dialog.querySelector('[name=revisionUpdates]').checked,revisionForward:dialog.querySelector('[name=revisionForward]').checked}:{})});await open(data.projectId);});
   }
   function renderInvite(dialog,data,values={}) {
+    const candidateStatus=c=>{
+      const same=m=>m.email.toLowerCase()===c.email.toLowerCase();
+      const grant=(data.members||[]).find(m=>same(m)&&accessState(m)==='active');
+      const pending=(data.invitations||[]).some(m=>same(m)&&m.status==='pending'&&!m.expired);
+      const rights=[];
+      if(c.hasCompanyAccess)rights.push(t('companyRole'));
+      if(grant)rights.push(t(grant.role)+' · '+memberScope(data,grant));
+      if(!rights.length)rights.push(t('noGrant'));
+      if(pending)rights.push(t('pending'));
+      return rights.join(' · ');
+    };
     const candidates=data.candidates||[],candidateEmails=new Set(candidates.map(person=>person.email));
     const selectedEmails=new Set((values.people||[]).filter(person=>candidateEmails.has(person.email)).map(person=>person.email));
     const companies=[...new Set(candidates.map(c=>c.externalCompany||c.companyName||'').filter(Boolean))];
     dialog.querySelector('#pa-title').textContent=t('invite');
-    dialog.querySelector('#pa-body').innerHTML=`<p class="pa-help">${esc(t('acceptance'))}</p><h3>${esc(t('existing'))}</h3><div class="pa-grid"><label class="pa-wide">${esc(t('search'))}<input type="search" id="pa-search"></label><label>${esc(t('company'))}<select id="pa-company-filter">${opt('',t('allCompanies'),'')}${companies.map(c=>opt(c,c,'')).join('')}</select></label><label>${esc(t('department'))}<select id="pa-dept-filter">${opt('',t('allDepartments'),'')}${(data.departments||[]).map(d=>opt(d.id,d.name,'')).join('')}</select></label></div><div class="pa-selection-tools"><label class="pa-check"><input type="checkbox" id="pa-select-visible">${esc(t('selectVisible'))}</label><span id="pa-selection-count" aria-live="polite"></span></div><div class="pa-candidates" id="pa-candidates"></div><label>${esc(t('newEmails'))}<textarea id="pa-emails" rows="3" placeholder="naam@bedrijf.nl" spellcheck="false">${esc(values.newEmails||'')}</textarea><small>${esc(t('emailHint'))}</small></label><h3>${esc(t('rights'))}</h3>${rightsFields(data,values)}<label>${esc(t('message'))}<textarea id="pa-message" maxlength="2000" rows="3">${esc(values.personalMessage||'')}</textarea></label><details class="pa-more"${values.expiresAt||values.externalCompany?' open':''}><summary>${esc(t('more'))}</summary><div class="pa-grid"><label>${esc(t('companyOptional'))}<input id="pa-external-company" maxlength="140" value="${esc(values.externalCompany||'')}"></label><label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(values.expiresAt?.slice(0,10)||'')}"></label></div><p class="pa-help">${esc(t('expiryHint'))}</p></details>${seatSummary(data)}<p class="pa-help">${esc(t('billing'))}</p>`;
+    dialog.querySelector('#pa-body').innerHTML=`<p class="pa-help">${esc(t('acceptance'))}</p><h3>${esc(t('existing'))}</h3><p class="pa-muted">${esc(t('directory'))}</p><div class="pa-grid"><label class="pa-wide">${esc(t('search'))}<input type="search" id="pa-search"></label><label>${esc(t('company'))}<select id="pa-company-filter">${opt('',t('allCompanies'),'')}${companies.map(c=>opt(c,c,'')).join('')}</select></label><label>${esc(t('department'))}<select id="pa-dept-filter">${opt('',t('allDepartments'),'')}${(data.departments||[]).map(d=>opt(d.id,d.name,'')).join('')}</select></label></div><div class="pa-selection-tools"><label class="pa-check"><input type="checkbox" id="pa-select-visible">${esc(t('selectVisible'))}</label><span id="pa-selection-count" aria-live="polite"></span></div><div class="pa-candidates" id="pa-candidates"></div><label>${esc(t('newEmails'))}<textarea id="pa-emails" rows="3" placeholder="naam@bedrijf.nl" spellcheck="false">${esc(values.newEmails||'')}</textarea><small>${esc(t('emailHint'))}</small></label><h3>${esc(t('rights'))}</h3>${rightsFields(data,values)}<label>${esc(t('message'))}<textarea id="pa-message" maxlength="2000" rows="3">${esc(values.personalMessage||'')}</textarea></label><details class="pa-more"${values.expiresAt||values.externalCompany?' open':''}><summary>${esc(t('more'))}</summary><div class="pa-grid"><label>${esc(t('companyOptional'))}<input id="pa-external-company" maxlength="140" value="${esc(values.externalCompany||'')}"></label><label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(values.expiresAt?.slice(0,10)||'')}"></label></div><p class="pa-help">${esc(t('expiryHint'))}</p></details>${seatSummary(data)}<p class="pa-help">${esc(t('billing'))}</p>`;
     dialog.querySelector('#pa-footer').innerHTML=button('back','overview')+button('review','review-invites');bindScope(dialog);
     const renderCandidates=()=>{
       const q=dialog.querySelector('#pa-search').value.toLowerCase(),company=dialog.querySelector('#pa-company-filter').value,dept=dialog.querySelector('#pa-dept-filter').value;
       const visible=candidates.filter(c=>(!q||[c.email,c.displayName].join(' ').toLowerCase().includes(q))&&(!company||(c.externalCompany||c.companyName)===company)&&(!dept||(c.departmentIds||[]).includes(dept)));
-      dialog.querySelector('#pa-candidates').innerHTML=visible.map(c=>`<label class="pa-candidate"><input type="checkbox" value="${esc(c.email)}"${selectedEmails.has(c.email)?' checked':''}><span><strong>${esc(c.displayName||c.email)}</strong><small>${esc(c.email)}${c.externalCompany?' · '+esc(c.externalCompany):''}</small></span></label>`).join('')||`<p class="pa-empty">${esc(t('noCandidates'))}</p>`;
+      dialog.querySelector('#pa-candidates').innerHTML=visible.map(c=>`<label class="pa-candidate"><input type="checkbox" value="${esc(c.email)}"${selectedEmails.has(c.email)?' checked':''}><span><strong>${esc(c.displayName||c.email)}</strong><small>${esc(c.email)}${c.externalCompany?' · '+esc(c.externalCompany):''}</small><small><b>${esc(candidateStatus(c))}</b></small></span></label>`).join('')||`<p class="pa-empty">${esc(t('noCandidates'))}</p>`;
       const count=()=>{dialog.querySelector('#pa-selection-count').textContent=selectedEmails.size+' '+t('selected').toLowerCase();dialog.querySelector('#pa-select-visible').checked=visible.length>0&&visible.every(c=>selectedEmails.has(c.email));};
       dialog.querySelectorAll('#pa-candidates input').forEach(node=>node.onchange=()=>{node.checked?selectedEmails.add(node.value):selectedEmails.delete(node.value);count();});
       dialog.querySelector('#pa-select-visible').onchange=e=>{visible.forEach(c=>e.target.checked?selectedEmails.add(c.email):selectedEmails.delete(c.email));renderCandidates();};count();

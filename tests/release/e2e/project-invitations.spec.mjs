@@ -503,3 +503,33 @@ test('live viewer sees and prints only the invited department and can switch to 
     expect(mutations).toEqual([]);
   }finally{await guest.close();}
 });
+
+test('planning access table differentiates company, project, department and pending invitations',async({request,baseURL,page,context,browser})=>{
+  const email=unique('directory')+'@example.test', company=await fixture(request,baseURL,email);
+  await select(context,baseURL,company.id);
+  const inv=await invite(request,baseURL,company,email,'P-A','viewer','departments',['MONT']);
+  const guest=await guestContext(browser,baseURL,email);
+  try{await accept(guest,baseURL,email,inv);}finally{await guest.close();}
+  await invite(request,baseURL,company,email,'P-B');
+  await page.goto('/beheer/?tab=gebruikers&lang=nl');
+  const table=page.locator('#companyUsersTable'),row=table.locator('tbody tr').filter({hasText:email});
+  await expect(row).toContainText('Project Alfa');
+  await expect(row).toContainText('Montage');
+  await expect(row).not.toContainText('Project Beta');
+  await page.selectOption('#field-accessProject','P-B');
+  await expect(row).toBeHidden();
+  await expect(table.locator('tbody tr:visible')).toHaveCount(1);
+  await page.selectOption('#field-accessProject','P-A');
+  await page.selectOption('#field-accessDepartment','ENG');
+  await expect(row).toBeHidden();
+  await page.selectOption('#field-accessDepartment','MONT');
+  await expect(row).toBeVisible();
+  await page.selectOption('#field-userRole','projects');
+  await expect(table.locator('tbody tr:visible')).toHaveCount(1);
+  await app(page);
+  await page.evaluate(()=>window.CWS_ProjectAccess.open('P-B','invite'));
+  const candidate=page.locator('.pa-candidate').filter({hasText:email});
+  await expect(candidate).toContainText('Geen toegang tot dit project');
+  await expect(candidate).toContainText('In afwachting');
+  await expect(candidate.locator('input')).not.toBeChecked();
+});
