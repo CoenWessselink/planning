@@ -171,7 +171,7 @@ test('all eleven branch pages are discoverable and their previews describe the a
 test('locale-ready branch pages keep fixture names intact and load one interface asset version', async t => {
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
-  const version = '20261215-direct-pay';
+  const version = '20261215-locale-cleanup';
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
@@ -198,13 +198,66 @@ test('locale-ready branch pages keep fixture names intact and load one interface
     assert.deepEqual(projects.map(match=>decode(match[2])),branch.projects);
     const phases = [...source.matchAll(/<article class="branch-workflow-step">[\s\S]*?<h3\b([^>]*)>([^<]+)<\/h3>/g)];
     assert.deepEqual(phases.map(match=>decode(match[2])),branch.phases);
-    for (const match of [...projects,...phases]) {
+    for (const match of projects) {
       assert.match(match[1],/\btranslate="no"/);
-      assert.doesNotMatch(match[1],/data-cws-i18n/,'Fixture data must not acquire authored UI translations');
+      assert.doesNotMatch(match[1],/data-cws-i18n/,'Fictional project names must match the demo');
+    }
+    for (const match of phases) {
+      assert.match(match[1],/data-cws-i18n=/,'Workflow phases are authored interface text');
+      assert.doesNotMatch(match[1],/translate="no"/);
     }
     const exercise = source.match(/<div class="branch-practice">([\s\S]*?)<\/div>/)?.[1];
     assert.ok(exercise?.includes('<strong translate="no">'+branch.projects[1]+'</strong>'));
     assert.match(exercise,/data-cws-i18n-node="[^>]*Open het voorbeeldproject/);
+  }
+});
+
+test('all branch workflow headings and sector phase tags are localized in every public language', async t => {
+  const {directory} = await generated(t);
+  const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
+  const translate = await loadWebsiteTranslations();
+  for (const language of ['en','de','nl']) {
+    const prefix = language === 'nl' ? '' : language;
+    for (const branch of branches) {
+      const source = await readFile(path.join(directory,prefix,'voor-wie',branch.slug,'index.html'),'utf8');
+      const phases = [...source.matchAll(/<article class="branch-workflow-step">[\s\S]*?<h3\b([^>]*)>([^<]+)<\/h3>/g)];
+      assert.deepEqual(phases.map(match=>decode(match[2])),branch.phases.map(phase=>translate(phase,language)),language+' '+branch.slug);
+      for (const match of phases) assert.doesNotMatch(match[1],/translate="no"/);
+      if (branch.slug === 'onderhoud' && language !== 'nl') {
+        assert.deepEqual(phases.slice(1).map(match=>decode(match[2])),language==='en'
+          ? ['Work preparation','Execution','Inspection and handover']
+          : ['Arbeitsvorbereitung','Ausführung','Kontrolle und Übergabe']);
+      }
+    }
+    for (const route of ['voor-wie','demo']) {
+      const source = await readFile(path.join(directory,prefix,route,'index.html'),'utf8');
+      const tags = [...source.matchAll(/<div class="branch-phase-tags">([\s\S]*?)<\/div>/g)];
+      assert.equal(tags.length,branches.length,language+' '+route);
+      const actual = tags.flatMap(match=>[...match[1].matchAll(/<span\b([^>]*)>([^<]+)<\/span>/g)].map(span=>{
+        assert.doesNotMatch(span[1],/translate="no"/);
+        return decode(span[2]);
+      })).sort();
+      const expected = branches.flatMap(branch=>branch.phases.slice(0,3).map(phase=>translate(phase,language))).sort();
+      assert.deepEqual(actual,expected,language+' '+route);
+    }
+  }
+});
+
+test('public pages retain illustrative photography without stock-photo labels in any website language', async t => {
+  const {directory,pages} = await generated(t);
+  const forbidden = /stockfotografie|stock photography|stock images?|stock photos?|stockbeelden?|stockbilder?|symbolfoto/i;
+  for (const language of ['nl','en','de']) for (const page of pages) {
+    const source = await readFile(path.join(directory,language==='nl'?'':language,page.file),'utf8');
+    assert.doesNotMatch(visibleText(source), forbidden, language+' '+page.path);
+  }
+  const css = await readFile(path.join(ROOT,'assets/website/site.css'),'utf8');
+  assert.doesNotMatch(css,/\.hero-photo~\.container \.hero-note:after/,'No generated photo credit text');
+  const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
+  for (const language of ['nl','en','de']) for(const branch of branches){
+    const source = await readFile(path.join(directory,language==='nl'?'':language,'voor-wie',branch.slug,'index.html'),'utf8');
+    assert.match(source,/<figure class="branch-hero-image">[\s\S]*?<img\b[^>]+alt="/);
+    assert.ok(visibleText(source).includes({nl:'Sfeerbeeld',en:'Illustrative image',de:'Illustratives Bild'}[language]));
+    assert.ok(visibleText(source).includes(branch.projects[0]),'Demo project identification remains accurate');
   }
 });
 

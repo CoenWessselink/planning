@@ -352,9 +352,9 @@ window.CWSLocale?.register({
     "en": "Review utilisation by department and discuss changes using the same overview.",
     "de": "Betrachten Sie die Auslastung je Abteilung und besprechen Sie Änderungen anhand derselben Übersicht."
   },
-  "Samen voorbereiden, plannen en uitvoeren · stockfotografie": {
-    "en": "Preparing, planning and delivering together · stock photography",
-    "de": "Gemeinsam vorbereiten, planen und ausführen · Stockfotografie"
+  "Samen voorbereiden, plannen en uitvoeren": {
+    "en": "Preparing, planning and delivering together",
+    "de": "Gemeinsam vorbereiten, planen und ausführen"
   },
   "Het product in beeld": {
     "en": "See the product",
@@ -1017,7 +1017,7 @@ window.CWSLocale?.register({
     "de": "Transportplanung"
   },
   "Uitvoering": {
-    "en": "Delivery",
+    "en": "Execution",
     "de": "Ausführung"
   },
   "Neem ritten, voertuigen, chauffeurs en locaties mee in een afzonderlijk transportoverzicht.": {
@@ -1116,9 +1116,9 @@ window.CWSLocale?.register({
     "en": "From drawing to delivery",
     "de": "Von der Zeichnung zur Ausführung"
   },
-  "Sfeerbeelden uit bouw en planning · stockfotografie": {
-    "en": "Construction and planning images · stock photography",
-    "de": "Bilder aus Bau und Planung · Stockfotografie"
+  "Sfeerbeelden uit bouw en planning": {
+    "en": "Construction and planning images",
+    "de": "Bilder aus Bau und Planung"
   },
   "Zoek een module…": {
     "en": "Find a module…",
@@ -1528,9 +1528,9 @@ window.CWSLocale?.register({
     "en": "Experience CWS Planning. Choose your demo: steel fabrication, contracting or property development.",
     "de": "Erleben Sie CWS Planning. Wählen Sie Ihre Demo: Stahlbau, Bauunternehmen oder Projektentwicklung."
   },
-  "De branchefoto’s zijn stockfotografie. De programmaschermen tonen fictieve demogegevens, geen klantomgeving.": {
-    "en": "The industry images are stock photography. The application screens show fictional demo data, not a customer's workspace.",
-    "de": "Die Branchenbilder sind Stockfotografie. Die Programmbildschirme zeigen fiktive Demodaten, keine Kundenumgebung."
+  "De branchefoto’s zijn sfeerbeelden. De programmaschermen tonen fictieve demogegevens, geen klantomgeving.": {
+    "en": "The industry images are illustrative. The application screens show fictional demo data, not a customer's workspace.",
+    "de": "Die Branchenbilder dienen der Veranschaulichung. Die Programmbildschirme zeigen fiktive Demodaten, keine Kundenumgebung."
   },
   "Klaar om zelf te plannen?": {
     "en": "Ready to start planning?",
@@ -2016,9 +2016,9 @@ window.CWSLocale?.register({
     "en": "After the payment step, CWS verifies the payment. You then see the current status of your subscription.",
     "de": "Nach dem Zahlungsschritt prüft CWS die Zahlung. Anschließend sehen Sie den aktuellen Status Ihres Abonnements."
   },
-  "Ruimte voor goed werk · stockfotografie": {
-    "en": "Room for good work · stock photography",
-    "de": "Raum für gute Arbeit · Stockfotografie"
+  "Ruimte voor goed werk": {
+    "en": "Room for good work",
+    "de": "Raum für gute Arbeit"
   },
   "Uw bestelling": {
     "en": "Your order",
@@ -2340,9 +2340,9 @@ window.CWSLocale?.register({
     "en": "Log in securely and open the correct company's schedule. Your existing roles and company permissions continue to apply.",
     "de": "Melden Sie sich sicher an und öffnen Sie die Planung des richtigen Unternehmens. Ihre bestehenden Rollen und Unternehmensberechtigungen bleiben maßgeblich."
   },
-  "De voorbereiding begint samen · stockfotografie": {
-    "en": "Preparation starts together · stock photography",
-    "de": "Vorbereitung beginnt gemeinsam · Stockfotografie"
+  "De voorbereiding begint samen": {
+    "en": "Preparation starts together",
+    "de": "Vorbereitung beginnt gemeinsam"
   },
   "Eén veilige ingang.": {
     "en": "One secure entry point.",
@@ -4308,9 +4308,9 @@ window.CWSLocale?.register({
     "en": "View subscription prices",
     "de": "Abonnementpreise ansehen"
   },
-  "Voorbereiding, planning en uitvoering · stockfotografie": {
-    "en": "Preparation, planning and execution · stock photography",
-    "de": "Vorbereitung, Planung und Ausführung · Stockfotografie"
+  "Voorbereiding, planning en uitvoering": {
+    "en": "Preparation, planning and execution",
+    "de": "Vorbereitung, Planung und Ausführung"
   },
   "Een team bespreekt bouwtekeningen": {
     "en": "A team discusses construction drawings",
@@ -5085,8 +5085,8 @@ window.CWSLocale?.register({
     "de": "Alle Branchen anzeigen"
   },
   "Branchefoto’s zijn sfeerbeelden. De projecten in de demo’s zijn fictief.": {
-    "en": "Industry photos are illustrative stock images. The projects in the demos are fictional.",
-    "de": "Die Branchenfotos sind illustrative Stockbilder. Die Projekte in den Demos sind fiktiv."
+    "en": "Industry photos are illustrative images. The projects in the demos are fictional.",
+    "de": "Die Branchenfotos sind illustrative Bilder. Die Projekte in den Demos sind fiktiv."
   },
   "Herkenbaar vanaf het eerste project": {
     "en": "Familiar from the first project",
@@ -5168,9 +5168,9 @@ window.CWSLocale?.register({
     "en": "Renovatie kantoorverdieping",
     "de": "Renovatie kantoorverdieping"
   },
-  "Sfeerbeeld · stockfotografie": {
-    "en": "Illustrative image · stock photography",
-    "de": "Illustratives Bild · Stockfotografie"
+  "Sfeerbeeld": {
+    "en": "Illustrative image",
+    "de": "Illustratives Bild"
   },
   "Van eerste stap naar oplevering": {
     "en": "From the first step to handover",
