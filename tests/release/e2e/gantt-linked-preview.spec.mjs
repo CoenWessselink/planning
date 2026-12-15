@@ -24,9 +24,19 @@ test("Gantt previews linked dates without writing until release", async ({ page 
   const schedule = () => page.evaluate(() => window.CWS.getState().ganttV2.byProject["ST-DEMO-1"].sched);
   await expect(bar).toBeVisible();
   const initial = await schedule();
-  const day = (await bar.boundingBox()).width / 5;
+  // The initial demo render and Undo can replace the visible bar before
+  // Playwright measures it. Wait for the new target before moving the mouse.
+  async function measure(target) {
+    let box;
+    await expect.poll(async () => {
+      box = await target.boundingBox();
+      return Boolean(box && box.width > 0 && box.height > 0);
+    }).toBe(true);
+    return box;
+  }
+  const day = (await measure(bar)).width / 5;
   async function hold(target, delta) {
-    const {x,y,width,height} = await target.boundingBox();
+    const {x,y,width,height} = await measure(target);
     await page.mouse.move(x+width/2,y+height/2);
     await page.mouse.down();
     await page.mouse.move(x+width/2+delta,y+height/2,{steps:9});
