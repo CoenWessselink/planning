@@ -1605,7 +1605,7 @@
     </div>
     <div class="mobile-gantt-workbar cws-mobile-page" data-testid="mobile-gantt-workbar">
       <div class="mobile-gantt-head"><select id="mobileProjectSel" aria-label="Project" data-cws-i18n-aria-label="Project"></select><button type="button" class="btn gantt-new-project" id="mobileNewProject" aria-haspopup="dialog" hidden><span aria-hidden="true">+</span> <span data-cws-i18n="Nieuw project">Nieuw project</span></button><button id="mobileGanttMore" aria-label="Alle Gantt-acties" aria-controls="ganttToolbar" aria-expanded="false" data-cws-i18n-aria-label="Alle Gantt-acties">⋯</button></div>
-      <div class="mobile-gantt-segments" role="group" aria-label="Tijdschaal" data-cws-i18n-aria-label="Tijdschaal"><button data-mobile-zoom="day" data-cws-i18n-node="{&quot;0&quot;:&quot;Dag&quot;}">Dag</button><button data-mobile-zoom="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Week&quot;}">Week</button><button data-mobile-zoom="month" data-cws-i18n-node="{&quot;0&quot;:&quot;Maand&quot;}">Maand</button></div>
+      <div class="mobile-gantt-segments" role="group" aria-label="Tijdschaal" data-cws-i18n-aria-label="Tijdschaal"><button type="button" class="btn" data-hour-r04>◷ Uren</button><button data-mobile-zoom="day" data-cws-i18n-node="{&quot;0&quot;:&quot;Dag&quot;}">Dag</button><button data-mobile-zoom="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Week&quot;}">Week</button><button data-mobile-zoom="month" data-cws-i18n-node="{&quot;0&quot;:&quot;Maand&quot;}">Maand</button></div>
       <div class="mobile-gantt-segments mobile-gantt-view" role="group" aria-label="Mobiele weergave" data-cws-i18n-aria-label="Mobiele weergave"><button data-mobile-view="list" data-cws-i18n-node="{&quot;0&quot;:&quot;Lijst&quot;}">Lijst</button><button data-mobile-view="timeline" data-cws-i18n-node="{&quot;0&quot;:&quot;Tijdlijn&quot;}">Tijdlijn</button></div>
       <div id="mobileGanttRevision" class="mobile-gantt-revision" hidden><span></span><button data-trigger="liveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Terug naar live&quot;}">Terug naar live</button></div>
     </div>
@@ -1622,7 +1622,7 @@
         </div>
         <div class="r13-toolbar-group r13-period-controls">
           <div class="toolbar-group"><button class="btn" id="r02Prev" aria-label="Vorige periode" data-cws-i18n-aria-label="Vorige periode">‹</button><button class="btn" id="todayBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Vandaag&quot;}">Vandaag</button><button class="btn" id="r02Next" aria-label="Volgende periode" data-cws-i18n-aria-label="Volgende periode">›</button></div>
-          <div class="r02-segments" role="group" aria-label="Tijdschaal" data-cws-i18n-aria-label="Tijdschaal"><button class="btn" data-zoom="day" data-cws-i18n-node="{&quot;0&quot;:&quot;Dag&quot;}">Dag</button><button class="btn active" data-zoom="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Week&quot;}">Week</button><button class="btn" data-zoom="month" data-cws-i18n-node="{&quot;0&quot;:&quot;Maand&quot;}">Maand</button></div>
+          <div class="r02-segments" role="group" aria-label="Tijdschaal" data-cws-i18n-aria-label="Tijdschaal"><button type="button" class="btn" data-hour-r04>◷ Uren</button><button class="btn" data-zoom="day" data-cws-i18n-node="{&quot;0&quot;:&quot;Dag&quot;}">Dag</button><button class="btn active" data-zoom="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Week&quot;}">Week</button><button class="btn" data-zoom="month" data-cws-i18n-node="{&quot;0&quot;:&quot;Maand&quot;}">Maand</button></div>
         </div>
         <div class="gantt-toolbar-choice">
           <label for="ganttToolbarMode" data-cws-i18n="Werkbalk">Werkbalk</label>
@@ -5257,6 +5257,7 @@ var CWS = window.CWS;</script>
     window.CWS_GanttFrameAPI = Object.freeze({
       marker:"cws-gantt-frame-api-v1",
       getProjectId:()=>currentProjectId(),
+      hourScope:()=>({revision:UI.revisionId,guest:isProjectGuest(),edit:canEditPlanning(),dept:UI.dept}),
       selectProject:(projectId,options)=>selectProject(projectId,options),
       getModel:(projectId)=>deepClone(getModel(projectId || currentProjectId())),
       materializePreview:(projectId=currentProjectId())=>{
@@ -5307,5 +5308,8 @@ var CWS = window.CWS;</script>
     syncAppearance();
   })();
   </script>
+<script src="../js/core/capacity-r02-model.js?v=20261215-hour4"></script>
+<script src="../js/core/dayplanning_model.js?v=20261215-hour4"></script>
+<script src="../js/core/hour-r04.js?v=20261215-hour4"></script>
 </body>
 </html>
