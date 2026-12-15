@@ -8,6 +8,31 @@ const billing = {name:'Testwerk B.V.', email:'invoice@example.test', addressLine
 const accountEmail = 'beheer@example.test';
 const draftId = 'c'.repeat(64);
 
+for(const method of ['code','mail','passkey','google']) test('checkout clears prior session and resumes after '+method,async({page,baseURL})=>{
+  const origin=new URL(baseURL).origin;
+  const paths=[];
+  await page.route('**/cdn-cgi/access/logout**',route=>{
+    const url=new URL(route.request().url());
+    expect(url.searchParams.get('returnTo')).toBe('https://account.cws-planning.com/account/signed-out?product=planning');
+    paths.push('logout');
+    return route.fulfill({status:302,headers:{location:origin+'/inloggen/'}});
+  });
+  await page.route('https://account.cws-planning.com/account/start**',route=>{
+    const u=new URL(route.request().url());
+    expect(u.searchParams.get('method')).toBe(method);
+    expect([...u.searchParams.keys()].sort()).toEqual(['method','site','state']);
+    expect(u.href).not.toContain(draftId);
+    paths.push(method);
+    return route.fulfill({status:302,headers:{location:origin+'/inloggen/?resume='+u.searchParams.get('state')}});
+  });
+  await page.route('**/beheer/**',route=>route.fulfill({body:'Verified'}));
+  await page.goto('/inloggen/#cws-order?draft='+draftId+'&plan=standard-year&lang=nl');
+  await expect(page.locator('[data-login-method]')).toHaveText(['Sign in with passkey','Sign in with mail','Sign in with Google','Sign in with code']);
+  await page.locator('[data-login-method="'+method+'"]').click();
+  await expect(page).toHaveURL(origin+'/beheer/?start=1&plan=standard-year&draft='+draftId+'&lang=nl');
+  expect(paths).toEqual(['logout',method]);
+});
+
 async function checkoutFixture(page,baseURL) {
   const origin = new URL(baseURL).origin;
   const app = 'https://test-checkout.invalid';
@@ -51,9 +76,10 @@ test('new public order reviews the plan and invoice before verifying the buyer a
   await expect(page.locator('[name=acceptTerms]')).toBeHidden();
   expect(calls.map(call=>call.path)).toEqual(['/api/billing/catalog']);
   await page.getByRole('button',{name:'E-mailadres bevestigen en verder'}).click();
-  await expect(page).toHaveURL(new RegExp('^'+app+'/beheer/'));
-  const handoff=new URL(page.url());
-  expect([...handoff.searchParams.keys()].sort()).toEqual(['draft','lang','plan','start']);
+  await expect(page).toHaveURL(/\/inloggen\/#cws-order\?/);
+  const handoff=new URL('/beheer/?'+new URL(page.url()).hash.slice(11),app);
+  expect([...handoff.searchParams.keys()].sort()).toEqual(['draft','lang','plan']);
+  await expect(page.getByRole('button',{name:'Sign in with code'})).toBeVisible();
   expect(handoff.searchParams.get('draft')).toBe(draftId);
   expect(calls.filter(call=>call.path==='/api/billing/draft').map(call=>call.body)).toEqual([{planId:'standard-year',accountEmail,billing}]);
 
@@ -121,7 +147,7 @@ for (const [lang,label] of [['nl','E-mailadres voor facturatie (optioneel)'], ['
     await next.click();
     await expect(page.locator('[data-checkout-review] .review-block').nth(1)).toContainText(accountEmail);
     await page.locator('[data-checkout-next="1"]').click();
-    await expect(page).toHaveURL(new RegExp('^'+app+'/beheer/'));
+    await expect(page).toHaveURL(/\/inloggen\/#cws-order\?/);
     expect(calls.filter(call=>call.path==='/api/billing/draft').map(call=>call.body)).toEqual([{planId:'standard-month',accountEmail,billing:data}]);
     expect(calls.some(call=>call.path==='/api/billing/checkout')).toBe(false);
   });

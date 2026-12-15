@@ -228,6 +228,13 @@
     }
     $("#portalMain").innerHTML = heading(_t("Bestelgegevens ophalen"), message) +
       button(_t("Opnieuw proberen"), "retry-draft", true) + " " + button(_t("Gegevens opnieuw invullen"), "restart-draft");
+    if (/^[a-f0-9]{64}$/.test(draftId) && !session.supportSession) {
+      const plan=url.searchParams.get("plan") || url.searchParams.get("purchasePlan");
+      if(validPlanId(plan)){
+        $("#portalMain").insertAdjacentHTML("beforeend"," "+button(_t("Ander e-mailadres gebruiken"),"switch-order"));
+        bindAction("switch-order",()=>location.assign("https://www.cws-planning.com/inloggen/#cws-order?"+new URLSearchParams({draft:draftId,plan,lang:L.get()})));
+      }
+    }
     bindAction("retry-draft", () => location.reload());
     bindAction("restart-draft", () => {
       url.searchParams.delete("draft");

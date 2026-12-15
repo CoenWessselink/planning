@@ -14,8 +14,8 @@ const TRUSTED_HOSTS = Object.freeze({
   website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.com', 'www.cws-planning.com'] },
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.com'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=20261215-account-entry';
-const SITE_CSS_URL = '/assets/website/site.css?v=20261215-account-entry';
+const SITE_JS_URL = '/assets/website/site.js?v=20261215-order-entry';
+const SITE_CSS_URL = '/assets/website/site.css?v=20261215-order-entry';
 // These localized tools and guides are built after website/pages.json. Keep the
 // expected public paths independent of whichever sitemap the live site returns.
 export function expectedSitemap(renderedPages, publicOrigin, production) {

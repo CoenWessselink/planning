@@ -400,6 +400,7 @@ test('unavailable order draft explains how to recover and does not create a comp
   await page.goto(draftEntry);
   await expect(page.getByRole('heading', {name:'Bestelgegevens ophalen'})).toBeVisible();
   await expect(page.locator('#portalDialog')).not.toBeVisible();
+  await expect(page.getByRole('button',{name:'Ander e-mailadres gebruiken'})).toBeVisible();
   await page.getByRole('button', {name:'Gegevens opnieuw invullen'}).click();
   await expect(page.locator('#field-name')).toHaveValue('');
   expect(new URL(page.url()).searchParams.has('draft')).toBe(false);

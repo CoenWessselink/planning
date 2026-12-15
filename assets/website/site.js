@@ -39,6 +39,20 @@
       } catch (_) { /* Leave non-navigation links unchanged. */ }
     });
   }
+  // Public navigation must enter the product chooser before the protected host.
+  if(appOrigin!==location.origin && !$(".login-entry [data-login-panel]")){
+    const throughChooser=link=>{
+      if(!link || link.hasAttribute("data-login-method"))return;
+      const target=new URL(link.href,location.href);
+      if(target.origin!==appOrigin || !/^\/(app|beheer)\//.test(target.pathname) || target.hash ||
+        [...target.searchParams.keys()].some(k=>!["lang","tab","start","plan","app"].includes(k)))return;
+      link.href=CWSUI.url(location.origin+"/inloggen/?"+new URLSearchParams({next:target.pathname+target.search}));
+    };
+    if(appOrigin==="https://planning-cop.pages.dev"){
+      document.querySelectorAll("a[href]").forEach(throughChooser);
+      for(const type of ["click","auxclick","contextmenu"])document.addEventListener(type,event=>throughChooser(event.target.closest?.("a[href]")),true);
+    }
+  }
   const paymentRoute = (pathname, orderId, companyId) => CWSUI.url(pathname + "?" + new URLSearchParams({orderId, ...(companyId ? {company:companyId} : {})}));
   const hasPlanningAccess = company => company?.status === "active"
     && (!company.accessUntil || Date.parse(company.accessUntil) > Date.now())
@@ -476,6 +490,55 @@
     const site=location.origin==="https://www.cws-planning.nl" ? "planning-nl" :
       location.origin==="https://www.cws-planning.com" || ["localhost","127.0.0.1","[::1]"].includes(location.hostname) ? "planning" : "";
     const resume=site && params.has("resume");
+    // The fixed Access sign-out callback returns to the .com chooser in this tab.
+    // Rebuild every destination from validated fields, never a supplied URL.
+    const orderKey="cws.planning.order.logout";
+    const order=location.hash.startsWith("#cws-order?") ? new URLSearchParams(location.hash.slice(11)) : null;
+    const validOrder=o=>o && /^[a-f0-9]{64}$/.test(o.draft) && validPlanId(o.plan) && ["nl","en","de"].includes(o.lang);
+    if(site && !resume && !location.hash && !location.search){
+      try{
+        const pending=JSON.parse(sessionStorage.getItem(orderKey));
+        sessionStorage.removeItem(orderKey);
+        if(validOrder(pending) && ["passkey","mail","google","code"].includes(pending.method) && /^[a-f0-9]{32}$/.test(pending.state)
+          && pending.until>Date.now() && pending.until<=Date.now()+120000){
+          const {plan,draft,lang,state,method}=pending;
+          const url=appOrigin+"/beheer/?"+new URLSearchParams({start:"1",plan,draft,lang});
+          sessionStorage.setItem("cws.planning.signin."+state,JSON.stringify({url,expires:Date.now()+900000}));
+          location.replace("https://account.cws-planning.com/account/start?"+new URLSearchParams({method,site,state}));
+          return;
+        }
+      }catch(_){ /* A normal visit can proceed without storage. */ }
+    }
+    if(order){
+      const data={draft:order.get("draft"),plan:order.get("plan"),lang:order.get("lang")};
+      const intro=$("[data-login-copy]",panel);
+      primary.hidden=true;
+      panel.classList.add("product-signin");
+      panel.translate=false;
+      intro.removeAttribute("data-cws-i18n-node");
+      const copy={
+        nl:["Bevestig je bestelling met het e-mailadres dat je hebt ingevuld. Je huidige sessie wordt eerst afgesloten.","Open de bestelling opnieuw en sta tijdelijke browseropslag toe."],
+        en:["Use the email address from your order. Your current session will be signed out first.","Reopen your order and allow browser storage."],
+        de:["Verwenden Sie die E-Mail-Adresse Ihrer Bestellung. Ihre aktuelle Sitzung wird zuerst beendet.","Öffnen Sie die Bestellung erneut und erlauben Sie Browserspeicher."]
+      }[data.lang] || null;
+      if(!site || !validOrder(data)){intro.textContent="Invalid order link. Please reopen your order.";return;}
+      panel.lang=data.lang;
+      intro.textContent=copy[0];
+      for(const [method,label] of [["passkey","Sign in with passkey"],["mail","Sign in with mail"],["google","Sign in with Google"],["code","Sign in with code"]]){
+        const control=document.createElement("button");
+        control.type="button";control.className="login-method";control.textContent=label;
+        control.lang="en";control.dataset.loginMethod=method;
+        control.addEventListener("click",()=>{
+          try{
+            const state=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+            sessionStorage.setItem(orderKey,JSON.stringify({...data,state,method,until:Date.now()+120000}));
+            location.assign(appOrigin+"/cdn-cgi/access/logout?returnTo="+encodeURIComponent("https://account.cws-planning.com/account/signed-out?product=planning"));
+          }catch(_){intro.textContent=copy[1];}
+        });
+        methods.append(control);
+      }
+      return;
+    }
     // The invitation redirect uses a fragment. Keep its token out of public
     // HTTP requests, account URLs and referrers until the protected app opens.
     const invite=site && !resume && location.hash.startsWith("#cws-invite?")
@@ -1122,7 +1185,8 @@
         const result = await api("/api/billing/draft", {method:"POST",body:JSON.stringify(payload)});
         if (!/^[a-f0-9]{64}$/.test(result.draftId || "")) throw new Error(_t("De bestelgegevens konden niet worden bewaard. Probeer het opnieuw."));
         window.addEventListener("pageshow",restoreForm,{once:true});
-        location.assign(appLink("/beheer/?" + new URLSearchParams({start:"1",plan:payload.planId,draft:result.draftId})));
+        const orderOrigin = appOrigin==="https://planning-cop.pages.dev" ? "https://www.cws-planning.com" : location.origin;
+        location.assign(orderOrigin+"/inloggen/#cws-order?"+new URLSearchParams({plan:payload.planId,draft:result.draftId,lang:L.get()}));
       } catch (error) {
         showFormStatus(checkout,errorMessage(error),"error");
         restoreForm();
