@@ -1017,7 +1017,7 @@ window.CWSLocale?.register({
     "de": "Transportplanung"
   },
   "Uitvoering": {
-    "en": "Delivery",
+    "en": "Execution",
     "de": "Ausführung"
   },
   "Neem ritten, voertuigen, chauffeurs en locaties mee in een afzonderlijk transportoverzicht.": {
