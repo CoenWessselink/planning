@@ -47,6 +47,7 @@
 }
 .home-page .hero .video-primary:hover, .home-page .hero-note a:hover { text-decoration: underline; }
 .home-page .hero-note { margin-top: 14px; color: #47627b; font-size: .85rem; max-width: none; }
+.home-page .hero-note a { display: inline-block; min-height: 24px; padding-block: 4px; max-width: 100%; }
 .home-page .hero-board {
   width: 100%;
   max-width: none;

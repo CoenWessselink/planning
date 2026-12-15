@@ -112,7 +112,7 @@
 .gantt-track{position:relative;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--day-width) * 5),var(--preview-weekend) calc(var(--day-width) * 5),var(--preview-weekend) calc(var(--day-width) * 7)),repeating-linear-gradient(90deg,#c1d0e2 0,#c1d0e2 2px,transparent 2px,transparent calc(var(--day-width) * 7)),repeating-linear-gradient(90deg,#e3eaf2 0,#e3eaf2 1px,transparent 1px,transparent var(--day-width));}
 .gantt-task-bar{--task:var(--blue);position:absolute;left:calc(var(--day-width) * var(--start));width:calc(var(--day-width) * var(--length));height:21px;top:7px;border-radius:3px;background:var(--task);color:white;border:1px solid #0000000c;font-size:10px;font-weight:600;line-height:1;padding:3px;text-align:left;overflow:hidden;white-space:nowrap;z-index:2;min-width:0;transition:left .35s ease,filter .15s}
 .gantt-task-bar:hover,.gantt-task-bar:focus-visible{filter:brightness(.9);box-shadow:0 0 0 2px #fff,0 0 0 4px var(--task);z-index:5}
-.gantt-task-bar.purple{--task:var(--purple)}.gantt-task-bar.teal{--task:var(--teal)}.gantt-task-bar.amber{--task:var(--amber)}
+.gantt-task-bar.purple{--task:var(--purple)}.gantt-task-bar.teal{--task:#08786d}.gantt-task-bar.amber{--task:#956012}
 .gantt-task-bar.group-bar{height:6px;top:15px;border-radius:0;overflow:visible}
 .group-bar:before,.group-bar:after{content:'';position:absolute;top:0;width:4px;height:10px;background:var(--task)}
 .group-bar:before{left:0}.group-bar:after{right:0}
