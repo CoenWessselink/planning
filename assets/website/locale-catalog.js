@@ -1,5 +1,17 @@
 /* Reviewed interface translations. Dutch contract documents remain authoritative and unchanged. */
 window.CWSLocale?.register({
+  "Capaciteitsplanning software voor teams | CWS Planning": {
+    "en": "Capacity planning software for teams | CWS Planning",
+    "de": "Software für die Kapazitätsplanung in Teams | CWS Planning"
+  },
+  "Projectplanning software met Gantt | CWS Planning": {
+    "en": "Project planning software with Gantt charts | CWS Planning",
+    "de": "Projektplanung mit Gantt-Diagrammen | CWS Planning"
+  },
+  "Productieplanning software voor productie en montage | CWS Planning": {
+    "en": "Planning software for production and assembly | CWS Planning",
+    "de": "Planungssoftware für Produktion und Montage | CWS Planning"
+  },
   "Bestellen": {
     "en": "Buy now",
     "de": "Bestellen"
