@@ -204,6 +204,20 @@ for (const page of pages) {
     const languageLinks = '<nav class="footer-legal language-links" aria-label="' + html(translate('Taal kiezen',language)) + '">' + WEBSITE_LANGUAGES.map(code => '<a href="' + localizedPath(page.path,code) + '" hreflang="' + code + '" lang="' + code + '"' + (code === language ? ' aria-current="page"' : '') + '>' + LANGUAGE_NAMES[code] + '</a>').join('') + '</nav>';
     content = content.replace('<div class="footer-bottom">', languageLinks + '<div class="footer-bottom">');
   }
+  // Customer-approved Dutch testimonial, translated for the localized pages.
+  // No star rating, individual spokesperson or performance figure was supplied.
+  if (page.path === '/' || page.path === '/voor-wie/staalbouwer/') {
+    const [heading, quote, note] = {
+      nl: ['Ervaring uit de staalbouw', 'CWS Planning sluit goed aan bij de dagelijkse praktijk van een staalbouwbedrijf. De combinatie van projectplanning, capaciteitsplanning en het delen van planningen geeft ons overzicht over werkvoorbereiding, productie en montage. Een helder en praktisch pakket waarmee we onze werkzaamheden kunnen organiseren.', ''],
+      en: ['Experience from a steel construction company', 'CWS Planning fits well with the day-to-day work of a steel construction company. Combining project scheduling, capacity planning and sharing schedules gives us an overview of work preparation, production and installation. A clear, practical tool that helps us organise our work.', 'Translated from Dutch'],
+      de: ['Erfahrung aus dem Stahlbau', 'CWS Planning passt gut zum Arbeitsalltag eines Stahlbauunternehmens. Die Kombination aus Projektplanung, Kapazitätsplanung und dem Teilen von Terminplänen verschafft uns einen Überblick über Arbeitsvorbereitung, Fertigung und Montage. Eine übersichtliche und praxisnahe Software, mit der wir unsere Arbeit organisieren können.', 'Aus dem Niederländischen übersetzt']
+    }[language];
+    const review = '<section class="section surface" data-customer-review="tasche-staalbouw" aria-labelledby="tasche-review-title"><div class="container"><div class="section-head"><div><h2 id="tasche-review-title">' + html(heading) + '</h2></div></div><div class="feature-card"><blockquote><p>' + html(quote) + '</p></blockquote><p><strong>Tasche Staalbouw</strong>' + (note ? ' <span class="muted">· ' + html(note) + '</span>' : '') + '</p></div></div></section>';
+    const homeAnchor = '<section class="section surface"><div class="container split" style="align-items:start">';
+    const reviewAnchor = page.path === '/' && content.includes(homeAnchor) ? homeAnchor : '</main>';
+    if (content.split(reviewAnchor).length !== 2) throw new Error('Missing or duplicated customer review anchor: ' + page.file);
+    content = content.replace(reviewAnchor, review + reviewAnchor);
+  }
   const target = path.join(out, language === 'nl' ? page.file : language + '/' + page.file);
   await mkdir(path.dirname(target), { recursive:true });
   await writeFile(target, content, "utf8");
