@@ -6,7 +6,7 @@
     de:['Geteilte Revision','Revision wird geladen…','Diese Revision ist für dieses Konto nicht verfügbar.','Projekt','Revision','Geteilt von','Gültig bis','Original-PDF herunterladen','Empfang bestätigen','Empfang bestätigt','Empfang konnte nicht bestätigt werden. Bitte erneut versuchen.']
   };
   const page = new URL(location.href);
-  const lang = [page.searchParams.get('lang'),navigator.language.slice(0,2),'nl'].find(value=>Object.hasOwn(copy,value));
+  const lang = [page.searchParams.get('lang'),window.CWSLocale?.get(),navigator.language.slice(0,2),'nl'].find(value=>Object.hasOwn(copy,value));
   const [title,loading,unavailable,project,revision,sender,expires,download,confirm,confirmed,failed] = copy[lang];
   const get=id=>document.getElementById(id);
   const id=page.searchParams.get('id');
@@ -47,202 +47,37 @@
     }
     return rows.filter(row=>included.has(row.id));
   }
-  // The axis uses whole UTC days so a change of time zone or a DST transition
-  // cannot move a saved activity to another date.
-  function utcDay(value){
-    if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
-    const time=Date.parse(value+'T00:00:00Z');
-    return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===value?time/86400000:null;
-  }
   function node(tag,className='',text){
     const el=document.createElement(tag);
     if(className)el.className=className;
     if(text!==undefined)el.textContent=text;
     return el;
   }
-  const dateFormat=options=>new Intl.DateTimeFormat(lang,{timeZone:'UTC',...options});
-  const shortDate=dateFormat({day:'numeric',month:'short',year:'numeric'});
-  const numericDate=dateFormat({day:'2-digit',month:'2-digit',year:'2-digit'});
-  const monthName=dateFormat({month:'short'});
-  const format=day=>shortDate.format(day*86400000);
-  const monday=day=>day-(new Date(day*86400000).getUTCDay()+6)%7;
-  function weekNo(day){
-    // ISO week 1 contains 4 January of the Thursday's calendar year.
-    const start=monday(day),year=new Date((start+3)*86400000).getUTCFullYear();
-    return 1+(start-monday(Date.UTC(year,0,4)/86400000))/7;
-  }
-  const ganttCopy={
-    nl:['Planning','Geen werkzaamheden in deze periode.','Werkzaamheid','Tijdlijn','Geen datum','Mijlpaal','Fase','Start','Einde','Schaal','Passend','Weken','Dagen','Week','d','Volledig'],
-    en:['Schedule','No activities in this period.','Activity','Timeline','No date','Milestone','Phase','Start','End','Scale','Fit','Weeks','Days','Week','d','Full'],
-    de:['Terminplan','Keine Tätigkeiten in diesem Zeitraum.','Tätigkeit','Zeitachse','Ohne Datum','Meilenstein','Phase','Beginn','Ende','Maßstab','Einpassen','Wochen','Tage','KW','T','Gesamt']
-  }[lang];
-  function calendar(first,last,width,axis,grid,weekly=false){
-    const days=last-first+1,unit=width/days;
-    const top=node('div','revision-major'),bottom=node('div','revision-minor');
-    const lines=document.createDocumentFragment();
-    function segment(host,start,end,label,kind=''){
-      if(end<=start)return;
-      const cell=node('span',kind,label);
-      cell.style.left=(100*(start-first)/days)+'%';
-      cell.style.width=(100*(end-start)/days)+'%';
-      host.append(cell);
-    }
-    function bands(scale,host){
-      let index=0;
-      for(let day=first;day<=last;index++){
-        const date=new Date(day*86400000),year=date.getUTCFullYear(),month=date.getUTCMonth();
-        const weekend=day-monday(day)>=5;
-        let next=day+1;
-        if(scale==='week')next=monday(day)+7;
-        if(scale==='month')next=Date.UTC(year,month+1,1)/86400000;
-        if(scale==='year')next=Date.UTC(year+1,0,1)/86400000;
-        next=Math.min(next,last+1);
-        const width=(next-day)*unit;
-        const name=monthName.format(date).replace(/\.$/,'');
-        const monthText=name[0].toUpperCase()+name.slice(1);
-        let label='';
-        if(scale==='day')label=date.getUTCDate();
-        if(scale==='week'&&width>=17){
-          const number=weekNo(day);
-          const week=ganttCopy[13]+' '+number;
-          if(width>=192&&shortDate.formatRange)label=week+' · '+shortDate.formatRange(day*86400000,(next-1)*86400000);
-          else if(width>=125)label=week+' · '+monthText+' '+year;
-          else if(width>=55)label=week;
-          else label=width>=(lang==='de'?35:28)?(lang==='de'?'KW':'W')+number:number;
-        }
-        if(scale==='month'&&width>=10){
-          if(width>=66&&(unit*28>=66||month===0||index===0))label=monthText+' '+year;
-          else label=width>=26?monthText:monthText[0];
-        }
-        if(scale==='year'&&width>=34)label=year;
-        // A narrow fit view keeps every boundary, but thins the tick labels.
-        if(scale==='week'&&width<17&&width>=10&&index%2===0)label=weekNo(day);
-        const special=scale==='day'&&weekend?'weekend':'';
-        segment(host,day,next,label,special);
-        segment(lines,day,next,undefined,host===top?'major':special);
-        if(scale==='week'&&host===bottom&&unit>=3){
-          segment(lines,Math.max(day,monday(day)+5),next,undefined,'rest');
-        }
-        day=next;
-      }
-    }
-    if(unit>=24&&!weekly){bands('week',top);bands('day',bottom);}
-    else if(unit>=1.5){bands('month',top);bands('week',bottom);}
-    else if(unit>=.34){bands('year',top);bands('month',bottom);}
-    else if(days<365*30){bands('year',top);}
-    else {top.append(node('b','',format(first)),node('b','',format(last)));}
-    axis.replaceChildren(top);
-    if(bottom.childElementCount)axis.append(bottom);
-    grid.replaceChildren(lines);
-  }
-  function showSchedule(snapshot,period){
-    const [heading,noRows,activity,timeline,undated,milestone,phase,startText,endText,scale,fit,weeks,days,,daySuffix,full]=ganttCopy;
-    const section=get('schedule'),list=section.querySelector('ul'),title=section.querySelector('h2');
-    const rows=rowsInPeriod(snapshot,period);
-    title.textContent=heading;
-    section.hidden=false;
-    if(!rows.length){
-      section.append(node('p','',noRows));
-      return;
-    }
-    let first=null,last=null;
-    const activities=rows.map(row=>{
-      const dates=row.printedDates||snapshot.sched?.[row.id]||row;
-      const start=utcDay(dates.start),end=utcDay(dates.end);
-      const begin=start??end,finish=end??start;
-      if(begin!==null&&begin<=finish){
-        first=first===null?begin:Math.min(first,begin);
-        last=last===null?finish:Math.max(last,finish);
-      }
-      return {row,start,end};
-    });
-    let from=utcDay(period?.start),to=utcDay(period?.end);
-    // Fit only removes empty margins. A clipped task still starts or ends
-    // exactly at the boundary selected by the publisher.
-    if(from===null||to===null||from>to){from=first;to=last;}
-    if(first===null||first>to||last<from){first=from;last=to;}
-    const activeStart=Math.max(from,first),focusStart=Math.max(from,first-7),focusEnd=Math.min(to,last+7);
-    const trim=focusStart-from+to-focusEnd>=14;
-    const bars=[];
-    const tools=node('div','revision-tools'),scroll=node('div','revision-scroll'),chart=node('div','revision-chart');
-    const axis=node('div','revision-axis'),key=node('div','revision-info'),ticks=node('div','revision-ticks');
-    const body=node('div','revision-body'),grid=node('div','revision-grid');
-    scroll.tabIndex=0;
-    scroll.setAttribute('role','region');scroll.setAttribute('aria-label',heading);
-    axis.setAttribute('aria-hidden','true');grid.setAttribute('aria-hidden','true');
-    list.classList.add('revision-activities');list.setAttribute('aria-label',timeline);
-    key.append(node('span','',activity),node('span','',startText),node('span','',endText));
-    axis.append(key,ticks);body.append(grid,list);chart.append(axis,body);scroll.append(chart);
-    tools.append(title);section.append(tools,scroll);
+  function showSchedule(record,period){
+    const snapshot=record.snapshot,rows=rowsInPeriod(snapshot,period);
     const parents=new Map(rows.map(row=>[row.id,row.parent]));
-    const dateCell=value=>{
-      if(value===null)return node('span','revision-date','—');
-      const el=node('time','revision-date',numericDate.format(value*86400000));
-      el.dateTime=new Date(value*86400000).toISOString().slice(0,10);el.title=format(value);
-      return el;
-    };
-    for(const {row,start,end} of activities){
-      const summary=row.type==='summary'||row.type==='phase';
-      const item=node('li',summary?'is-phase':row.milestone?'is-milestone':'');
-      const info=node('div','revision-info'),name=node('strong','',row.name||row.title||row.id),track=node('div','revision-track');
-      const ancestors=new Set();
-      for(let p=row.parent;parents.has(p)&&!ancestors.has(p)&&ancestors.size<5;p=parents.get(p))ancestors.add(p);
-      name.style.setProperty('--depth',ancestors.size);
-      if(!summary&&/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(row.color))item.style.setProperty('--bar',row.color);
-      const kind=row.milestone?milestone:summary?phase:'';
-      const description=[...new Set([start,end].filter(value=>value!==null))].map(format).join(' – ')||undated;
-      const duration=!kind&&row.workdays?row.workdays+' '+daySuffix:'';
-      item.title=[name.textContent,kind,description,duration].filter(Boolean).join(' · ');
-      if(kind)name.setAttribute('aria-label',kind+' · '+name.textContent);
-      info.append(name,dateCell(start),dateCell(end));track.setAttribute('aria-hidden','true');
-      const begin=start??end,finish=end??start;
-      if(from!==null&&begin!==null&&begin<=finish&&begin<=to&&finish>=from){
-        const bar=node('span',row.milestone?'revision-milestone':summary?'revision-phase':'revision-task');
-        bars.push({bar,begin:Math.max(begin,from),finish:Math.min(finish,to),marker:row.milestone});
-        if(row.barShape)bar.dataset.shape=row.barShape;
-        if(duration)bar.append(node('b','',duration));
-        track.append(bar);
-      }
-      item.append(info,track);list.append(item);
-    }
-    if(from===null)return;
-    const range=node('span','revision-period'),scales=node('fieldset','revision-scales');
-    tools.append(range);
-    let mode='fit';
-    const draw=()=>calendar(first,last,ticks.clientWidth,ticks,grid,mode==='weeks'&&!matchMedia('print').matches);
-    function zoom(next,px){
-      const offset=scroll.scrollLeft/Math.max(1,ticks.clientWidth);
-      mode=next;
-      first=mode==='fit'&&trim?focusStart:from;
-      last=mode==='fit'&&trim?focusEnd:to;
-      const size=last-first+1;
-      range.textContent=first===last?format(first):format(first)+' – '+format(last);
-      chart.style.setProperty('--extent',size*px+'px');
-      for(const {bar,begin,finish,marker} of bars){
-        const x=(begin-first)/size,w=(finish-begin+1)/size;
-        bar.style.left=(100*(marker?x+w/2:x))+'%';
-        if(!marker)bar.style.width=(100*w)+'%';
-        bar.classList.toggle('label-left',x>.5);
-      }
-      // When zooming in from fit, start close to the work instead of a blank month.
-      const initial=(activeStart-from)*px-Math.min(7*px,(scroll.clientWidth-key.offsetWidth)/4);
-      scroll.scrollLeft=px?Math.max(offset*ticks.clientWidth,offset?0:initial):0;
-      draw();
-    }
-    scales.append(node('legend','dps-sr',scale));
-    for(const [text,value,px] of [[fit,'fit',0],[full,'full',0],[weeks,'weeks',7],[days,'days',34]]){
-      if((value==='full'&&!trim)||(to-from+1)*px>80000)continue;
-      const label=node('label'),choice=node('input','dps-sr');
-      if(value==='full')label.title=format(from)+' – '+format(to);
-      choice.type='radio';choice.name='scale';choice.value=value;choice.checked=value==='fit';
-      choice.onchange=()=>zoom(value,px);
-      label.append(choice,node('span','',text));scales.append(label);
-    }
-    if(scales.querySelectorAll('input').length>1)tools.append(scales);
-    zoom('fit',0);
-    new ResizeObserver(draw).observe(ticks);
-    window.addEventListener('beforeprint',()=>calendar(first,last,680,ticks,grid));
-    window.addEventListener('afterprint',draw);
+    const counts=new Map(),numbers=new Map();
+    const numbered=rows.map(row=>{
+      const dates=row.printedDates||snapshot.sched?.[row.id]||row;
+      const seen=new Set([row.id]);
+      for(let p=row.parent;parents.has(p)&&!seen.has(p);p=parents.get(p))seen.add(p);
+      const parent=numbers.get(row.parent),key=parent?row.parent:null;
+      counts.set(key,(counts.get(key)||0)+1);
+      const no=row.no||(parent?parent+'.':'')+counts.get(key);
+      numbers.set(row.id,no);
+      const duration=row.workdays?row.workdays+' d':'';
+      return {...row,no,level:row.level??seen.size-1,start:dates.start,end:dates.end,
+        resourceId:row.resource||'',labels:row.labels||{before:row.resource||'',inside:duration,after:row.name||row.title||''}};
+    });
+    const model=window.CWS_GanttSheet.prepareDelivery({
+      project:{...snapshot.project,name:get('title').textContent},rows:numbered,
+      revision:{revNo:record.revNo||record.sequence},dependencies:snapshot.dependencies||[],
+      nonWorkingDates:snapshot.nonWorkingDates,logo:snapshot.logo,companyName:snapshot.companyName,
+      internalLogo:snapshot.internalLogo,meta:{showDeps:record.presentation?.layout?.showDependencies,zoom:record.presentation?.layout?.zoom}
+    });
+    const section=get('schedule');
+    section.hidden=false;
+    window.CWS_GanttReader.mount(section,{model,lang,period,onPrint:window.CWS_GanttSheet.showPrintPreview});
   }
   function showBoard(record){
     const section=get('schedule'), board=record.document;
@@ -352,14 +187,14 @@
       const caption=boardMode&&record.presentation.scope!=='period'?{nl:'Periode · volledig bord',en:'Period · full board',de:'Zeitraum · gesamte Plantafel'}:{nl:'Periode',en:'Period',de:'Zeitraum'};
       showField(caption[lang],[selectedPeriod.start,selectedPeriod.end].join(' – '));
     }
-    if(Array.isArray(record.snapshot?.rows)){
-      showSchedule(record.snapshot,record.presentation?.periodSelected?selectedPeriod:null);
+    if(!boardMode&&Array.isArray(record.snapshot?.rows)){
+      showSchedule(record,record.presentation?.periodSelected?selectedPeriod:null);
     }
     if(boardMode&&typeof record.presentation?.note==='string'&&record.presentation.note.trim()){
       const message=document.createElement('p');message.className='revision-message';
       message.textContent=record.presentation.note;get('meta').after(message);
     }
-    if(record.hasPdf){
+    if(boardMode&&record.hasPdf){
       const link=document.createElement('a'),pdf=new URL(endpoint);
       pdf.searchParams.set('format','pdf');link.href=pdf;link.className='dps-button';link.textContent=download;
       get('actions').append(link);

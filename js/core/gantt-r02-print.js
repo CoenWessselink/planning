@@ -6,7 +6,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   const VERSION=150;
   const MARKER="CWS_GANTT_A3_V150_GANTT_ONLY";
   const SCRIPT_ID="cwsBwsA3PrintFinalScript";
-  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261204-employees-logo";
+  const SCRIPT_URL="/js/core/gantt-r02-print.js?v=20261215-reader1";
   const LOGO_URL="/assets/tasche-logo.png";
   const MONTHS=["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"].map(name=>CWSL.t(name));
   const PALETTE=["#0b71bd","#00a65a","#302e6e","#8b35c9","#168fb0","#f28c00","#176be8","#00b050","#b57a28"];
@@ -63,9 +63,13 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   function projectClient(project){return clean(project?.client||project?.customer||project?.opdrachtgever||project?.klant)||"-";}
   function safeFilePart(value){return clean(value).normalize("NFKD").replace(/[\/:*?"<>|]+/g,"-").slice(0,80)||"planning";}
   function fileName(data){const now=new Date(),stamp=`${pad(now.getDate())}-${pad(now.getMonth()+1)}-${now.getFullYear()}`;return [projectTitle(data.project),projectClient(data.project),stamp].map(safeFilePart).join(" – ");}
-  function getCws(){try{return window.CWS||(window.parent&&window.parent!==window?window.parent.CWS:null);}catch(_){return window.CWS||null;}}
+  // A delivery belongs to its frozen publisher, even if an invited reader
+  // has an unrelated company open in another part of the application.
+  const deliveryPage=!!document.getElementById?.("revisionReader");
+  function getCws(){if(deliveryPage)return null;try{return window.CWS||(window.parent&&window.parent!==window?window.parent.CWS:null);}catch(_){return window.CWS||null;}}
 
   function companyOwner(){
+    if(deliveryPage)return null;
     try{return window.CWSCompany||(window.parent&&window.parent!==window?window.parent.CWSCompany:null);}
     catch(_){return window.CWSCompany||null;}
   }
@@ -95,12 +99,17 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return {id,name,internal,logo,key:id+"|"+logo};
   }
   function printBranding(data){
+    if(deliveryPage){
+      const logo=safeRasterData(data?.logo);
+      return {id:"",name:clean(data?.companyName)||"CWS Planning",internal:!!logo&&data?.internalLogo===true,logo,key:"delivery"};
+    }
     const branding=companyBranding();
     if(data&&Object.hasOwn(data,"printCompanyId")&&data.printCompanyId!==branding.id)throw new Error(CWSL.t("De bedrijfskeuze is gewijzigd. Open de planning opnieuw voordat u afdrukt."));
     return branding;
   }
   function cachedLogoFor(data){
     const branding=printBranding(data);
+    if(deliveryPage)return branding.logo;
     return cachedLogoKey===branding.key?cachedLogoDataUrl:safeRasterData(branding.logo);
   }
 
@@ -124,6 +133,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
 
   async function resolveLogoDataUrl(data){
     const branding=printBranding(data);
+    if(deliveryPage)return branding.logo;
     if(!branding.logo)return "";
     if(cachedLogoKey===branding.key)return cachedLogoDataUrl;
     const inline=safeRasterData(branding.logo);
@@ -302,6 +312,99 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return out;
   }
 
+  function timelineSvg(data,{chartX,chartW,bodyY,calendarY,rowH,visibleRows,screen=false,showToday=true,shade=true,grid=true}){
+    const {readable,scale:fontScale,font}=printTypography(data);
+    const barNodes=[],labelObstacles=[],bodyH=visibleRows*rowH,bottomCalendarY=bodyY+bodyH,dayWidth=chartW/data.range.days.length;
+    const routeGap=Math.min(1.6*fontScale,rowH*.25),labelGap=routeGap+Math.min(.8*fontScale,rowH*.15);
+    let out="";
+    data.range.days.forEach((day,index)=>{const d=date(day),x=chartX+index*dayWidth;if(shade&&dayFill(data,day)!=="#fff")out+=rect(x,bodyY,dayWidth,bodyH,dayFill(data,day),"none",0,`data-date="${day}" data-nonworking="${isNonWork(data,day)}"`);if(grid||d.getUTCDate()===1||d.getUTCDay()===1)out+=line(x,bodyY,x,bottomCalendarY,d.getUTCDate()===1?.45:d.getUTCDay()===1?.3:.075,d.getUTCDate()===1||d.getUTCDay()===1?"#657b91":"#9aaaba");});
+    for(let index=0;index<=visibleRows;index++)out+=line(chartX,bodyY+index*rowH,chartX+chartW,bodyY+index*rowH,Math.min(.07,rowH*.04),"#777");
+    const today=iso(new Date()),hasToday=today&&daysBetween(data.range.start,today)>=0&&daysBetween(today,data.range.end)>=0;
+    if(showToday&&hasToday){const x=chartX+daysBetween(data.range.start,today)*dayWidth;out+=line(x,calendarY,x,bottomCalendarY,.45,"#176be8");if(!readable)out+=text(x+1,calendarY+2,CWSL.t("Vandaag"),1.05,900,"start",`fill="#176be8"`);}
+    const appendLabel=(kind,row,value,x,y,available,size,anchor='start')=>{
+      const fitted=fitPrintLabel(value,Math.max(0,available),size);if(!fitted.value)return 0;
+      out+=text(x,y,fitted.value,size,600,anchor,`fill="#142b44" data-label-${kind}="1" data-row-id="${esc(row.id)}" data-full-label="${esc(clean(value))}"`);
+      const left=anchor==='end'?x-fitted.width:x;
+      labelObstacles.push({id:`${row.id}:${kind}`,left,right:left+fitted.width,top:y-size*.8,bottom:y+size*.8});
+      return fitted.width;
+    };
+    data.rows.forEach((row,index)=>{
+      const y=bodyY+index*rowH;
+      if(row.baselineStart&&row.baselineEnd&&row.baselineEnd>=data.range.start&&row.baselineStart<=data.range.end){const bs=row.baselineStart<data.range.start?data.range.start:row.baselineStart,be=row.baselineEnd>data.range.end?data.range.end:row.baselineEnd,bx=chartX+daysBetween(data.range.start,bs)*dayWidth,bw=(daysBetween(bs,be)+1)*dayWidth,bh=Math.min(.45,rowH*.1);out+=rect(bx,y+rowH-bh-Math.min(.15,rowH*.03),bw,bh,"#9caaba","none",0,`data-baseline="${esc(row.id)}"`);}
+      if(!row.start||!row.end)return;
+      if(row.end<data.range.start||row.start>data.range.end)return;
+      const startIndex=clamp(daysBetween(data.range.start,row.start),0,data.range.days.length-1),endIndex=clamp(daysBetween(data.range.start,row.end),0,data.range.days.length-1),x=chartX+startIndex*dayWidth,width=Math.max(dayWidth,(endIndex-startIndex+1)*dayWidth);
+      if(isSummary(row)){
+        // A standard 8 mm row retains the same readable 2.5 mm phase text as
+        // task labels; only compressed rows reduce it to their available space.
+        const cy=y+rowH*.3,fs=Math.min(font(2.5),rowH*.32),stroke=Math.min(.8,rowH*.12);
+        barNodes.push({id:row.id,left:x,right:x+width,top:cy-stroke/2,bottom:cy+stroke/2,centerY:cy});
+        out+=line(x,cy,x+width,cy,stroke,"#455f78",`data-phase-bar="${esc(row.id)}"`)+line(x,cy,x,y+rowH*.8,stroke*.625,"#455f78")+line(x+width,cy,x+width,y+rowH*.8,stroke*.625,"#455f78");
+        appendLabel('before',row,row.labels?.before,x-labelGap,cy,x-chartX-labelGap,fs,'end');
+        appendLabel('summary',row,row.labels?.inside,x+.6,y+rowH-fs*.8-Math.min(.15*fontScale,rowH*.03),chartX+chartW-x-.6,fs);
+        appendLabel('after',row,row.labels?.after,x+width+labelGap,cy,chartX+chartW-x-width-labelGap,fs);
+        return;
+      }
+      if(row.milestone){
+        const cx=x+dayWidth/2,cy=y+rowH/2,size=Math.min(2*fontScale,rowH*.35),fs=Math.min(font(2.5),rowH*.55);
+        barNodes.push({id:row.id,left:cx-size,right:cx+size,top:cy-size,bottom:cy+size,centerY:cy});
+        out+=`<polygon data-milestone="${esc(row.id)}" points="${cx},${cy-size} ${cx+size},${cy} ${cx},${cy+size} ${cx-size},${cy}" fill="${esc(row.color)}" stroke="${row.critical?"#a65500":"#142b44"}" stroke-width="${Math.min(.25,rowH*.06)}"/>`;
+        appendLabel('before',row,row.labels?.before,cx-size-labelGap,cy,cx-size-labelGap-chartX,fs,'end');
+        const nameX=cx+size+labelGap,nameW=appendLabel('milestone',row,row.name,nameX,cy,chartX+chartW-nameX,fs);
+        const after=clean(row.labels?.after).split(' | ').filter(value=>value!==row.name).join(' | '),afterX=nameX+nameW+labelGap;
+        appendLabel('after',row,after,afterX,cy,chartX+chartW-afterX,fs);
+        return;
+      }
+      const barH=Math.min(rowH*.65,5.2*fontScale),barY=y+(rowH-barH)/2,labelFs=Math.min(font(2.5),barH*.6),before=clean(row.labels?.before),inside=clean(row.labels?.inside),after=clean(row.labels?.after);
+      const barShape=normalizeBarShape(row.barShape),barRadius=barShape==="rectangle"?0:barShape==="capsule"?Math.min(width,barH)/2:Math.min(.45,barH*.15,width/2);
+      barNodes.push({id:row.id,left:x,right:x+width,top:barY,bottom:barY+barH,centerY:barY+barH/2});
+      // A narrow task can be shorter than its duration label on a phone.
+      // Reserve room on one side before placing the other labels or routing links.
+      const inner=inside?fitPrintLabel(inside,width-1.2,labelFs,900).value:"";
+      const moveDuration=screen&&inside&&inner!==inside&&inside.length<=10;
+      let left=x-labelGap,right=x+width+labelGap;
+      const cy=barY+barH/2;
+      if(moveDuration){
+        if(chartX+chartW-right>=printTextWidth(inside,labelFs,600)+labelFs*.8)
+          right+=appendLabel('inside',row,inside,right,cy,chartX+chartW-right,labelFs)+labelGap;
+        else left-=appendLabel('inside',row,inside,left,cy,left-chartX,labelFs,'end')+labelGap;
+      }
+      appendLabel('before',row,before,left,cy,left-chartX,labelFs,'end');
+      out+=`<rect data-task-bar="${esc(row.id)}" data-bar-shape="${barShape}" x="${x}" y="${barY}" width="${width}" height="${barH}" rx="${barRadius}" fill="${esc(row.color)}" stroke="#000" stroke-width="${Math.min(.25,rowH*.06)}"/>`;
+      if(row.critical)out+=line(x,barY,x+width,barY,Math.min(.6,rowH*.1),"#a65500",`data-critical="${esc(row.id)}"`);
+      if(!moveDuration&&inside&&width>1.2)out+=text(x+.6,cy,inner,labelFs,900,"start",`fill="#fff" data-label-inside="1"`);
+      appendLabel('after',row,after,right,cy,chartX+chartW-right,labelFs);
+    });
+    if(data.meta?.showDeps){
+      const routing=window.CWS_GanttDependencyRouting||window.parent?.CWS_GanttDependencyRouting;
+      // Route in larger coordinates for dense plans so the shared router's
+      // minimum clearance does not overpower the shrunken row spacing.
+      const routeScale=Math.max(1,2/rowH),scaled=node=>({...node,left:node.left*routeScale,right:node.right*routeScale,top:node.top*routeScale,bottom:node.bottom*routeScale,...(node.centerY==null?{}:{centerY:node.centerY*routeScale})});
+      const routes=routing?.route(barNodes.map(scaled),data.dependencies||[],{gap:routeGap*routeScale,rowGap:rowH*.28*routeScale,obstacles:labelObstacles.map(scaled)})||[];
+      const arrowSize=Math.min(1.5,rowH*.28);
+      out+=`<defs><marker id="print-dependency-arrow" markerWidth="${arrowSize}" markerHeight="${arrowSize}" refX="5" refY="3" viewBox="0 0 6 6" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 6 3 L 0 6 Z" fill="#164679"/></marker></defs>`;
+      for(const dependency of routes){
+        if(!dependency.path)continue;
+        const path=routeScale===1?dependency.path:dependency.points.map((point,index)=>`${index?"L":"M"} ${point.x/routeScale} ${point.y/routeScale}`).join(" ");
+        out+=`<path d="${esc(path)}" fill="none" stroke="#fff" stroke-width="${Math.min(.65,rowH*.15)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+        out+=`<path data-dependency="${esc(dependency.type)}" data-from="${esc(dependency.from)}" data-to="${esc(dependency.to)}" d="${esc(path)}" fill="none" stroke="#164679" stroke-width="${Math.min(.25,rowH*.06)}" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#print-dependency-arrow)"><title>${esc(dependency.type)} ${Number(dependency.lag)||0} d</title></path>`;
+      }
+    }
+    return {svg:out,hasToday};
+  }
+
+  // Same calendar, routing and bar geometry on paper and in the scrollable reader.
+  function readTimeline(data,{width,rowHeight,scale,showToday,shade,grid}){
+    if(!data.range.days.length||!(width>0&&rowHeight>0))return {axis:"",body:""};
+    const model={...data,printSettings:{paper:"A3",scale}},unit=rowHeight/ROW_HEIGHT_MM;
+    const chartW=width/unit,visibleRows=model.rows.length;
+    const wrap=(height,content)=>`<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 ${chartW} ${height}">${content}</svg>`;
+    return {
+      axis:wrap(24,calendarSvg(model,0,0,chartW)),
+      body:wrap(visibleRows*ROW_HEIGHT_MM,timelineSvg(model,{chartX:0,chartW,bodyY:0,calendarY:0,rowH:ROW_HEIGHT_MM,visibleRows,screen:true,showToday,shade,grid}).svg)
+    };
+  }
+
   function renderSvg(data,logoDataUrl=""){
     const branding=printBranding(data);logoDataUrl=safeRasterData(logoDataUrl);
     const {readable,scale:fontScale,font}=printTypography(data);
@@ -313,9 +416,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const legendRowH=(legendH-legendTitleH-1)/legendLines,legendFs=Math.min(font(2.5),legendRowH*.55),visibleRows=data.rows.length+1;
     const availableBodyH=H-m-(calendarY+calendarH)-calendarH-1-legendH;
     const rowH=Math.min(ROW_HEIGHT_MM*fontScale,availableBodyH/visibleRows);
-    const bodyY=calendarY+calendarH,bodyH=visibleRows*rowH,bottomCalendarY=bodyY+bodyH,legendY=bottomCalendarY+calendarH+1,dayWidth=chartW/data.range.days.length;
-    const cols=[10,50,28,41,13],colX=[m,m+10,m+60,m+88,m+129],barNodes=[],labelObstacles=[];
-    const routeGap=Math.min(1.6*fontScale,rowH*.25),labelGap=routeGap+Math.min(.8*fontScale,rowH*.15),rowStroke=Math.min(.1,rowH*.05);
+    const bodyY=calendarY+calendarH,bodyH=visibleRows*rowH,bottomCalendarY=bodyY+bodyH,legendY=bottomCalendarY+calendarH+1;
+    const cols=[10,50,28,41,13],colX=[m,m+10,m+60,m+88,m+129];
+    const rowStroke=Math.min(.1,rowH*.05);
     let out=CWSL.html`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="420mm" height="297mm" viewBox="0 0 420 297" data-print-layout="single" data-row-count="${data.rows.length}" data-range-start="${data.range.start}" data-range-end="${data.range.end}">${rect(m,m,W-2*m,H-2*m,"#fff","#000",.45)}`;
     out+=rect(m,m,82,headerH,"#fff","#000",.18);
     if(logoDataUrl){const href=esc(logoDataUrl);out+=`<image href="${href}" xlink:href="${href}" x="${m+6}" y="${m+3.2}" width="70" height="${branding.internal?17.5:14.5}" preserveAspectRatio="xMidYMid meet" aria-label="${esc(branding.name)}"/>`;}
@@ -337,68 +440,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
           +cell("department",m+62,readable?row.dept:shorten(row.dept,23),24,cellFs)+cell("resource",m+90,readable?row.resource:shorten(row.resource,33),37,cellFs)+cell("duration",m+135.5,row.durationText,11,cellFs,700,"middle");
       }
     }
-    data.range.days.forEach((day,index)=>{const d=date(day),x=chartX+index*dayWidth;if(dayFill(data,day)!=="#fff")out+=rect(x,bodyY,dayWidth,bodyH,dayFill(data,day),"none",0,`data-date="${day}" data-nonworking="${isNonWork(data,day)}"`);out+=line(x,bodyY,x,bottomCalendarY,d.getUTCDate()===1?.45:d.getUTCDay()===1?.3:.075,d.getUTCDate()===1||d.getUTCDay()===1?"#657b91":"#9aaaba");});
-    for(let index=0;index<=visibleRows;index++)out+=line(chartX,bodyY+index*rowH,chartX+chartW,bodyY+index*rowH,Math.min(.07,rowH*.04),"#777");
-    const today=iso(new Date()),hasToday=today&&daysBetween(data.range.start,today)>=0&&daysBetween(today,data.range.end)>=0;
-    if(hasToday){const x=chartX+daysBetween(data.range.start,today)*dayWidth;out+=line(x,calendarY,x,bottomCalendarY,.45,"#176be8");if(!readable)out+=text(x+1,calendarY+2,CWSL.t("Vandaag"),1.05,900,"start",`fill="#176be8"`);}
-    const appendLabel=(kind,row,value,x,y,available,size,anchor='start')=>{
-      const fitted=fitPrintLabel(value,Math.max(0,available),size);if(!fitted.value)return 0;
-      out+=text(x,y,fitted.value,size,600,anchor,`fill="#142b44" data-label-${kind}="1" data-row-id="${esc(row.id)}" data-full-label="${esc(clean(value))}"`);
-      const left=anchor==='end'?x-fitted.width:x;
-      labelObstacles.push({id:`${row.id}:${kind}`,left,right:left+fitted.width,top:y-size*.8,bottom:y+size*.8});
-      return fitted.width;
-    };
-    data.rows.forEach((row,index)=>{
-      const y=bodyY+index*rowH;
-      if(row.baselineStart&&row.baselineEnd&&row.baselineEnd>=data.range.start&&row.baselineStart<=data.range.end){const bs=row.baselineStart<data.range.start?data.range.start:row.baselineStart,be=row.baselineEnd>data.range.end?data.range.end:row.baselineEnd,bx=chartX+daysBetween(data.range.start,bs)*dayWidth,bw=(daysBetween(bs,be)+1)*dayWidth,bh=Math.min(.45,rowH*.1);out+=rect(bx,y+rowH-bh-Math.min(.15,rowH*.03),bw,bh,"#9caaba","none",0,`data-baseline="${esc(row.id)}"`);}
-      if(!row.start||!row.end)return;
-      if(row.end<data.range.start||row.start>data.range.end)return;
-      const startIndex=clamp(daysBetween(data.range.start,row.start),0,data.range.days.length-1),endIndex=clamp(daysBetween(data.range.start,row.end),0,data.range.days.length-1),x=chartX+startIndex*dayWidth,width=Math.max(dayWidth,(endIndex-startIndex+1)*dayWidth);
-      if(isSummary(row)){
-        // A standard 8 mm row retains the same readable 2.5 mm phase text as
-        // task labels; only compressed rows reduce it to their available space.
-        const cy=y+rowH*.3,fs=Math.min(font(2.5),rowH*.32),stroke=Math.min(.8,rowH*.12);
-        barNodes.push({id:row.id,left:x,right:x+width,top:cy-stroke/2,bottom:cy+stroke/2,centerY:cy});
-        out+=line(x,cy,x+width,cy,stroke,"#455f78")+line(x,cy,x,y+rowH*.8,stroke*.625,"#455f78")+line(x+width,cy,x+width,y+rowH*.8,stroke*.625,"#455f78");
-        appendLabel('before',row,row.labels?.before,x-labelGap,cy,x-chartX-labelGap,fs,'end');
-        appendLabel('summary',row,row.labels?.inside,x+.6,y+rowH-fs*.8-Math.min(.15*fontScale,rowH*.03),chartX+chartW-x-.6,fs);
-        appendLabel('after',row,row.labels?.after,x+width+labelGap,cy,chartX+chartW-x-width-labelGap,fs);
-        return;
-      }
-      if(row.milestone){
-        const cx=x+dayWidth/2,cy=y+rowH/2,size=Math.min(2*fontScale,rowH*.35),fs=Math.min(font(2.5),rowH*.55);
-        barNodes.push({id:row.id,left:cx-size,right:cx+size,top:cy-size,bottom:cy+size,centerY:cy});
-        out+=`<polygon data-milestone="${esc(row.id)}" points="${cx},${cy-size} ${cx+size},${cy} ${cx},${cy+size} ${cx-size},${cy}" fill="${esc(row.color)}" stroke="${row.critical?"#a65500":"#142b44"}" stroke-width="${Math.min(.25,rowH*.06)}"/>`;
-        appendLabel('before',row,row.labels?.before,cx-size-labelGap,cy,cx-size-labelGap-chartX,fs,'end');
-        const nameX=cx+size+labelGap,nameW=appendLabel('milestone',row,row.name,nameX,cy,chartX+chartW-nameX,fs);
-        const after=clean(row.labels?.after).split(' | ').filter(value=>value!==row.name).join(' | '),afterX=nameX+nameW+labelGap;
-        appendLabel('after',row,after,afterX,cy,chartX+chartW-afterX,fs);
-        return;
-      }
-      const barH=Math.min(rowH*.65,5.2*fontScale),barY=y+(rowH-barH)/2,labelFs=Math.min(font(2.5),barH*.6),before=clean(row.labels?.before),inside=clean(row.labels?.inside),after=clean(row.labels?.after);
-      const barShape=normalizeBarShape(row.barShape),barRadius=barShape==="rectangle"?0:barShape==="capsule"?Math.min(width,barH)/2:Math.min(.45,barH*.15,width/2);
-      barNodes.push({id:row.id,left:x,right:x+width,top:barY,bottom:barY+barH,centerY:barY+barH/2});
-      appendLabel('before',row,before,x-labelGap,barY+barH/2,x-chartX-labelGap,labelFs,'end');
-      out+=`<rect data-task-bar="${esc(row.id)}" data-bar-shape="${barShape}" x="${x}" y="${barY}" width="${width}" height="${barH}" rx="${barRadius}" fill="${esc(row.color)}" stroke="#000" stroke-width="${Math.min(.25,rowH*.06)}"/>`;
-      if(row.critical)out+=line(x,barY,x+width,barY,Math.min(.6,rowH*.1),"#a65500",`data-critical="${esc(row.id)}"`);
-      if(inside&&width>1.2)out+=text(x+.6,barY+barH/2,fitPrintLabel(inside,width-1.2,labelFs,900).value,labelFs,900,"start",`fill="#fff" data-label-inside="1"`);
-      appendLabel('after',row,after,x+width+labelGap,barY+barH/2,chartX+chartW-x-width-labelGap,labelFs);
-    });
-    if(data.meta?.showDeps){
-      const routing=window.CWS_GanttDependencyRouting||window.parent?.CWS_GanttDependencyRouting;
-      // Route in larger coordinates for dense plans so the shared router's
-      // minimum clearance does not overpower the shrunken row spacing.
-      const routeScale=Math.max(1,2/rowH),scaled=node=>({...node,left:node.left*routeScale,right:node.right*routeScale,top:node.top*routeScale,bottom:node.bottom*routeScale,...(node.centerY==null?{}:{centerY:node.centerY*routeScale})});
-      const routes=routing?.route(barNodes.map(scaled),data.dependencies||[],{gap:routeGap*routeScale,rowGap:rowH*.28*routeScale,obstacles:labelObstacles.map(scaled)})||[];
-      const arrowSize=Math.min(1.5,rowH*.28);
-      out+=`<defs><marker id="print-dependency-arrow" markerWidth="${arrowSize}" markerHeight="${arrowSize}" refX="5" refY="3" viewBox="0 0 6 6" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 6 3 L 0 6 Z" fill="#164679"/></marker></defs>`;
-      for(const dependency of routes){
-        if(!dependency.path)continue;
-        const path=routeScale===1?dependency.path:dependency.points.map((point,index)=>`${index?"L":"M"} ${point.x/routeScale} ${point.y/routeScale}`).join(" ");
-        out+=`<path d="${esc(path)}" fill="none" stroke="#fff" stroke-width="${Math.min(.65,rowH*.15)}" stroke-linejoin="round" stroke-linecap="round"/>`;
-        out+=`<path data-dependency="${esc(dependency.type)}" data-from="${esc(dependency.from)}" data-to="${esc(dependency.to)}" d="${esc(path)}" fill="none" stroke="#164679" stroke-width="${Math.min(.25,rowH*.06)}" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#print-dependency-arrow)"><title>${esc(dependency.type)} ${Number(dependency.lag)||0} d</title></path>`;
-      }
-    }
+    const plot=timelineSvg(data,{chartX,chartW,bodyY,calendarY,rowH,visibleRows});
+    out+=plot.svg;
+    const hasToday=plot.hasToday;
     out+=rect(m,bottomCalendarY,leftW,calendarH)+calendarSvg(data,chartX,bottomCalendarY,chartW);
     out+=rect(m,legendY,W-2*m,legendH,"#fff","#000",.3)+text(m+3,legendY+legendTitleH/2,CWSL.t("Legenda"),Math.min(font(2.5),legendTitleH*.65),900,"start");
     if(hasToday)out+=text(W-m-3,legendY+legendTitleH/2,CWSL.t("Vandaag"),Math.min(font(2.5),legendTitleH*.65),900,"end",'fill="#176be8"');
@@ -476,11 +520,11 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       return {sequence,name,base64:pdf.output("datauristring").split(",")[1]};
     }finally{host.remove();}
   }
-  async function showPrintPreview(){
-    const helper=window.CWS_UI||window.UI;
+  async function showPrintPreview(source){
+    const helper=deliveryPage?{openPrintPreview:window.CWS_PrintWorkflow?.open}:window.CWS_UI||window.UI;
     if(!helper?.openPrintPreview)throw new Error(CWSL.t("Afdrukvoorbeeld is nog niet beschikbaar. Vernieuw de pagina en probeer opnieuw."));
     const menu=document.getElementById("ganttContextMenu");menu?.classList?.remove("show");menu?.setAttribute?.("aria-hidden","true");
-    const snapshot=prepareModel({scope:"all"}),choices=printDepartmentChoices(snapshot),version=snapshot.revision?CWSL.text`Revisie ${snapshot.revision.revNo||""}`:snapshot.meta?.generatedFromPreview?CWSL.t("Voorbeeld · nog niet opgeslagen"):CWSL.t("Live planning");
+    const snapshot=source?.rows&&source?.range?source:prepareModel({scope:"all"}),choices=printDepartmentChoices(snapshot),version=snapshot.revision?CWSL.text`Revisie ${snapshot.revision.revNo||""}`:snapshot.meta?.generatedFromPreview?CWSL.t("Voorbeeld · nog niet opgeslagen"):CWSL.t("Live planning");
     const scale=PRINT_SCALES.includes(snapshot.meta?.zoom)?snapshot.meta.zoom:"week";
     const describe=data=>CWSL.text`${projectTitle(data.project)} · ${version} · ${data.meta.printSelection.departmentLabel} · ${data.meta.printSelection.scope==="all"?CWSL.t("Alle projectregels"):CWSL.t("Huidige resource- en zoekfilters")}. Eén pagina met precies 14 kalenderdagen vóór en ná de inbegrepen taken.`;
     const defaults={scope:"current",department:choices.current,paper:"A3",layout:"single",scale};
@@ -508,6 +552,13 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   // Keep the historical API name, but every active entry first opens the same
   // settings/preview dialog. Only its confirmation may call native printing.
   async function printCurrentProject(){return showPrintPreview();}
+
+  window.CWS_GanttSheet=Object.freeze({
+    prepareDelivery:src=>prepareSourceModel(src,""),
+    departmentChoices:printDepartmentChoices,
+    select:selectPrintModel,
+    readTimeline, showPrintPreview, safeRasterData
+  });
 
   function install(){
     if(!isGanttDocument())return false;

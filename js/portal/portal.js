@@ -1399,6 +1399,28 @@
     const pt=window.CWSProjectText || _t;
     const result = await api(`/api/invitations?token=${encodeURIComponent(token || "")}`);
     const invite = result.invitation || {};
+    if(invite.projectId && invite.status==="accepted" && !result.expired){
+      const shared=result.sharedProject;
+      if(!shared || shared.projectId!==invite.projectId || !shared.companyId || session.supportSession){
+        $("#portalMain").innerHTML=heading(pt("shared"))+L.html`<div class="banner warning" role="status">${esc(pt("sharedExpired"))}</div>`;
+        return;
+      }
+      const open=()=>{
+        if(contextBlocked)return;
+        const target=new URLSearchParams({app:shared.app==="projecten"?"projecten":"gantt",projectId:shared.projectId,sharedCompany:shared.companyId});
+        location.replace(CWSUI.url("/index.html?"+target));
+      };
+      if(company?.id===shared.companyId){open();return;}
+      // Switching company affects other open tabs and only happens on a click.
+      $("#portalMain").innerHTML=heading(pt("shared"),shared.companyName)+
+        panel(shared.name,pt(shared.role),L.html`<div class="panel-body onboarding">${button(pt("openShared"),"open-shared-project")}</div>`);
+      bindAction("open-shared-project",async()=>{
+        const selected=await api("/api/companies",{method:"POST",body:{action:"select",companyId:shared.companyId}});
+        if(selected.selectedCompanyId!==shared.companyId)throw new Error(pt("sharedExpired"));
+        open();
+      });
+      return;
+    }
     const projectName=result.projectName || invite.projectName;
     const projectDetails=invite.projectId ? `<dt>${esc(pt("project"))}</dt><dd>${esc(projectName||invite.projectId)}</dd><dt>${esc(pt("rights"))}</dt><dd>${esc(pt(invite.projectRole||"viewer"))}</dd><dt>${esc(pt("scope"))}</dt><dd>${esc(pt(invite.scopeKind==="departments"?"scopeDepartments":invite.scopeKind==="own"?"scopeOwn":"scopeProject"))}</dd>${invite.accessExpiresAt?`<dt>${esc(pt("expires"))}</dt><dd>${date(invite.accessExpiresAt)}</dd>`:""}` : `<dt>${esc(_t("Rol"))}</dt><dd>${esc(labels[invite.role] || invite.role)}</dd>`;
     $("#portalMain").innerHTML = heading(_t("Je bent uitgenodigd"),projectName||L.text`Werk samen met ${result.companyName || _t("je bedrijf")} in CWS Planning.`) + panel(_t("Uitnodiging accepteren"), _t("Je identiteit wordt gecontroleerd via je inlogaccount."), L.html`<div class="panel-body onboarding">${invite.personalMessage ? L.html`<blockquote class="preformatted">${esc(invite.personalMessage)}</blockquote>` : ""}<dl class="definition"><dt>Bedrijf</dt><dd>${esc(result.companyName)}</dd><dt>E-mailadres</dt><dd>${esc(invite.email)}</dd>${projectDetails}<dt>Geldig tot</dt><dd>${date(invite.expiresAt)}</dd></dl>${invite.projectId?`<p>${esc(pt("acceptance"))}</p>`:""}${result.expired ? L.html('<div class="banner warning">Deze uitnodiging is verlopen. Vraag je beheerder om een nieuwe uitnodiging.</div>') : invite.status!=="pending" ? `<div class="banner">${esc(labels[invite.status]||invite.status)}</div>` : button(_t("Uitnodiging accepteren"), "accept-invite")}</div>`);
@@ -1409,7 +1431,8 @@
         const candidate=new URL(accepted.nextUrl,location.origin);
         if(candidate.origin===location.origin && candidate.pathname==="/index.html" && candidate.searchParams.get("app")==="gantt")next=candidate.pathname+candidate.search;
       }
-      location.href=CWSUI.url(next);
+      if(accepted.projectId)location.replace(CWSUI.url(next));
+      else location.href=CWSUI.url(next);
     });
   }
   async function render() {

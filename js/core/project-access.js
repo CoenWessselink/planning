@@ -436,11 +436,17 @@
     if(!['projecten','gantt'].includes(app))return;
     const route=new URL(location.href),sharedCompany=route.searchParams.get('sharedCompany');
     if(sharedCompany){
-      if(sharedCompany!==window.CWSCompany?.get?.()?.companyId){
+      // A load event may belong to the initial about:blank placeholder.
+      // Wait until the authenticated state and its grants have both arrived.
+      if(!C()?.isStateReady?.()||!window.CWSCompany?.get?.())return;
+      if(sharedCompany!==window.CWSCompany.get().companyId){
         window.CWSCompany?.block?.(t('sharedExpired'));return;
       }
       const requested=route.searchParams.get('projectId');
-      if(app==='projecten'&&route.searchParams.get('app')==='projecten'&&Object.hasOwn(st().projects?.byId||{},requested)){
+      if(!requested||!grantFor(requested)||!Object.hasOwn(st().projects?.byId||{},requested)){
+        window.CWSCompany?.block?.(t('sharedExpired'));return;
+      }
+      if(app==='projecten'&&route.searchParams.get('app')==='projecten'){
         selectedProject=requested;
         route.searchParams.delete('sharedCompany');route.searchParams.delete('projectId');history.replaceState(null,'',route);
       }
@@ -471,9 +477,12 @@
   function scheduleHook() {if(hookTimer)return;hookTimer=setTimeout(()=>{hookTimer=null;attachFrame();},50);}
   function applyRequestedProject() {
     const url=new URL(location.href),projectId=url.searchParams.get('projectId');
-    if(!projectId||!st().projects?.byId?.[projectId])return;
+    if(!projectId||!Object.hasOwn(st().projects?.byId||{},projectId))return;
     const api=frame()?.contentWindow?.CWS_GanttFrameAPI;if(typeof api?.selectProject!=='function')return;
-    if(String(api.getProjectId?.()||'')!==projectId)api.selectProject(projectId);
+    // An invitation targets the live model even when the previous session had
+    // this same project open on a revision or with task filters applied.
+    const fromInvitation=url.searchParams.has('sharedCompany');
+    if(fromInvitation||String(api.getProjectId?.()||'')!==projectId)api.selectProject(projectId,{fromInvitation});
     if(String(api.getProjectId?.()||'')!==projectId)return;
     selectedProject=projectId;url.searchParams.delete('projectId');url.searchParams.delete('sharedCompany');history.replaceState(null,'',url);
   }

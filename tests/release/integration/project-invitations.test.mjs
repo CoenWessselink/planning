@@ -71,6 +71,33 @@ test('project invitation accepts only its verified address and opens that projec
   assert.equal(list.companies.length,1);assert.equal(list.companies[0].contactEmail,undefined);assert.equal(list.companies[0].billingStatus,undefined);
 });
 
+test('accepted project links resolve current grants only, preserving company boundaries and one-time acceptance',async t=>{
+  const db=await fixture(t),{created,accepted}=await grant(db,{projectRole:'planner'});
+  const target=new URL(accepted.nextUrl,'https://app.example.test');
+  assert.equal(target.searchParams.get('app'),'gantt');
+  assert.equal(target.searchParams.get('sharedCompany'),COMPANY);
+  assert.equal(target.searchParams.has('token'),false);
+  const read=(email=GUEST)=>call(invitations.onRequestGet,db,'/api/invitations?token='+token(created),{email,companyId:''});
+  const reopened=await read();
+  assert.equal(reopened.sharedProject.companyId,COMPANY);
+  assert.equal(reopened.sharedProject.projectId,'P1');
+  assert.equal(reopened.sharedProject.app,'gantt');
+  assert.equal(reopened.sharedProject.role,'planner');
+  assert.equal((await read(OTHER)).httpStatus,404);
+  assert.equal((await accept(db,created)).httpStatus,410);
+  await db.prepare("UPDATE cws_project_members SET role='viewer' WHERE company_id=? AND project_id='P1'").bind(COMPANY).run();
+  assert.equal((await read()).sharedProject.role,'viewer');
+  await db.prepare("UPDATE cws_project_members SET active=0 WHERE company_id=? AND project_id='P1'").bind(COMPANY).run();
+  const revoked=await read();
+  assert.equal(revoked.sharedProject,undefined);
+  assert.equal(revoked.project,null);
+  await db.prepare("UPDATE cws_project_members SET active=1 WHERE company_id=? AND project_id='P1'").bind(COMPANY).run();
+  await db.prepare("UPDATE cws_invitations SET expires_at='2000-01-01T00:00:00.000Z' WHERE id=?").bind(created.invitation.id).run();
+  const expired=await read();
+  assert.equal(expired.expired,true);
+  assert.equal(expired.sharedProject,undefined);
+});
+
 test('project acceptance preserves an existing broader company account and independent other-company account',async t=>{
   const db=await fixture(t);
   const before=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? AND email=?').bind(COMPANY,OWNER).first();
@@ -420,6 +447,71 @@ test('recipient sees the saved print selection while the project archive retains
   assert.deepEqual(original.snapshot.printRows,printRows);
   assert.deepEqual(original.snapshot.sched,snapshot.sched);
   assert.deepEqual(original.presentation,presentation);
+});
+
+test('Gantt invitation freezes printable cells, calendar and logo while keeping private records and task-only revisions isolated',async t=>{
+  const db=await fixture(t),dispatch=await import('../../../functions/api/revision-deliveries.js');
+  await grant(db);
+  const start='2026-12-01',end='2026-12-03',period={start,end};
+  const presentation={period,periodSelected:true,layout:{showDependencies:true,zoom:'week',collapsed:['private-task']}};
+  const logo='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+3fGN9QAAAABJRU5ErkJggg==';
+  const printView={version:1,companyName:'Published company',logo,internalLogo:true,
+    nonWorkingDates:['2026-01-01',end,'invalid'],privateNote:'private-branding'};
+  const snapshot={
+    project:{name:'North hall',client:'Published client',contact:'private-contact'},
+    calendar:{overrides:{[end]:true},reason:'private-holiday'},visibleColumns:['hours','why'],
+    barLabels:{before:['resource'],inside:['duration'],after:['name']},
+    printView,
+    rows:[{id:'P',type:'summary',name:'Phase 1'},
+      {id:'A',name:'Lift',level:1,department:'STEEL',resourceId:'EMP',resourceName:'Previous name',why:'private-reason'},
+      {id:'B',name:'Finish',milestone:true,parent:'P',predecessor:'AFS+2;private-taskSS',employeeIds:['private-member']},
+      {id:'private-task',name:'private-task-name',department:'private-dept',resourceId:'private-person'}],
+    printRows:[{id:'P',...period,no:'1',level:0},
+      {id:'A',...period,no:'1.1',level:1,parent:'P',department:'Published department',resource:'Published name',
+        workdays:2,color:'#abcdef',critical:true,baselineStart:start,baselineEnd:end,labels:{after:'private-note'}},
+      {id:'B',start:end,end,no:'1.2',level:1,parent:'P',department:'private@example.test',resource:'private@example.test'}]
+  };
+  async function publish(id,model,settings=presentation,pdf=false){
+    const archive=pdf?{archivePdf:{sequence:1,name:'Gantt.pdf',base64:btoa('%PDF-1.7\n%%EOF')}}:{};
+    const save=await call(revisionSave.onRequestPost,db,'/api/revision-save',{method:'POST',
+      headers:pdf?{'X-CWS-Revision-Pdf':'1'}:{},body:{projectId:'P1',revision:{id,snapshot:model,presentation:settings},...archive}});
+    assert.equal(save.httpStatus,200,JSON.stringify(save));
+    const sent=await call(dispatch.onRequestPost,db,'/api/revision-deliveries',{method:'POST',
+      body:{action:'share',projectId:'P1',revisionId:id,requestId:crypto.randomUUID(),recipient:GUEST,sendEmail:false}});
+    assert.equal(sent.httpStatus,201);
+    const url='/api/revision-deliveries?id='+sent.delivery.id;
+    assert.equal((await call(dispatch.onRequestGet,db,url,{email:OTHER})).httpStatus,404);
+    const read=await call(dispatch.onRequestGet,db,url,{email:GUEST});
+    assert.equal(read.httpStatus,200);
+    assert.doesNotMatch(JSON.stringify(read.revision),/private-|private@|EMP|Projectmedewerker/);
+    return read.revision;
+  }
+  const previous=await publish('previous',{...snapshot,printView:undefined,
+    printRows:snapshot.printRows.map(({id,start,end})=>({id,start,end}))},presentation,true);
+  assert.equal(previous.snapshot.rows[1].resource,'Previous name');
+  assert.equal(previous.snapshot.rows[1].department,'STEEL');
+  assert.equal(previous.snapshot.logo,undefined);
+  assert.ok(previous.snapshot.nonWorkingDates.includes(end));
+  const current=await publish('saved-first',snapshot);
+  assert.equal(current.hasPdf,false);
+  assert.deepEqual(current.presentation,{period,periodSelected:true,layout:{showDependencies:true,zoom:'week'}});
+  const data=current.snapshot;
+  assert.deepEqual(data.project,{name:'North hall',client:'Published client'});
+  assert.equal(data.companyName,'Published company');assert.equal(data.logo,logo);assert.equal(data.internalLogo,false);
+  assert.deepEqual(data.nonWorkingDates,[end]);
+  assert.deepEqual(data.dependencies,[{from:'A',to:'B',type:'FS',lag:2}]);
+  assert.deepEqual(data.rows.map(row=>row.id),['P','A','B']);
+  assert.deepEqual(data.rows[1],{id:'A',name:'Lift',...period,no:'1.1',level:1,parent:'P',department:'Published department',
+    resource:'Published name',workdays:2,critical:true,baselineStart:start,baselineEnd:end,color:'#abcdef',
+    labels:{before:'Published name',inside:'2 d',after:'Lift'}});
+  assert.equal(data.rows[2].milestone,true);assert.equal(data.rows[2].resource,undefined);
+  const stripped=await publish('sanitized',{...snapshot,barLabels:{before:['why'],inside:['hours'],after:['feedback']},
+    printView:{version:1,logo:'https://private-url.test/logo.svg'}});
+  assert.equal(stripped.snapshot.logo,undefined);
+  assert.deepEqual(stripped.snapshot.rows[1].labels,data.rows[1].labels);
+  const only=await publish('selected',{...snapshot,printRows:[snapshot.printRows[1]]},
+    {...presentation,shareScope:'selected-tasks-v1',selection:['A']});
+  assert.deepEqual(only.snapshot,{project:{name:'North hall'},rows:[{id:'A',name:'Lift',...period}],printRows:[{id:'A',...period}]});
 });
 
 test('revision PDF keeps original bytes and requires current recipient access',async t=>{

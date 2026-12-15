@@ -1,3 +1,4 @@
+import { readSharedProjects } from './shared-projects.js';
 import { requestLanguage } from './_navigation.js';
 import { assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit } from './_shared.js';
 import { readJsonBody,cleanString } from './_validation.js';
@@ -13,14 +14,25 @@ export async function onRequestGet(context){
   try {
     const url=new URL(context.request.url),token=url.searchParams.get('token');
     if(token){
-      const {db,identity}=await identityContext(context);
+      const {db,identity,supportSession}=await identityContext(context);
       const row=await db.prepare('SELECT i.*,c.name AS company_name FROM cws_invitations i JOIN cws_companies c ON c.id=i.company_id WHERE i.token_hash=? AND lower(i.email)=lower(?)').bind(await sha256Hex(token),identity.email).first();
       if(!row)throw httpError('Uitnodiging niet gevonden voor dit e-mailadres.',404,'INVITATION_NOT_FOUND');
-      let project=null;
-      if(row.project_id){const found=await readProject(scopedDatabase(db,row.company_id),row.project_id);project=projectSummary(found.id,found.project);}
-      const member=await db.prepare('SELECT access_scope,active FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(row.company_id,identity.email).first();
       const view=invitationView(row);
-      return json({ok:true,invitation:view,companyName:row.company_name,project,projectName:project?.name||'',hasCompanyAccess:member?.access_scope==='company'&&Boolean(Number(member.active)),expired:view.expired});
+      let project=null,sharedProject=null;
+      if(row.project_id && view.status==='accepted'){
+        if(!supportSession && !view.expired){
+          const [current]=await readSharedProjects(db,identity.email,{companyId:row.company_id,projectId:row.project_id});
+          if(current){
+            sharedProject=current;
+            project={id:current.projectId,name:current.name,nr:current.number};
+          }
+        }
+      } else if(row.project_id){
+        const found=await readProject(scopedDatabase(db,row.company_id),row.project_id);
+        project=projectSummary(found.id,found.project);
+      }
+      const member=await db.prepare('SELECT access_scope,active FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(row.company_id,identity.email).first();
+      return json({ok:true,invitation:view,companyName:row.company_name,project,...(sharedProject?{sharedProject}:{}),projectName:project?.name||'',hasCompanyAccess:member?.access_scope==='company'&&Boolean(Number(member.active)),expired:view.expired});
     }
     const {db,user,tenantId}=await requireCompanyContext(context,{allowInactive:true});
     const projectId=url.searchParams.get('projectId')||'';
@@ -77,7 +89,7 @@ async function acceptProject(context,{db,identity,invitation,company,hash,now}) 
   }
   const member=await db.prepare('SELECT access_scope FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?)').bind(company.id,identity.email).first();
   await writeAudit(scoped,identity.email,'project_invitation_accepted',{invitationId:invitation.id,projectId:id,role:grant.role,scopeKind:grant.scopeKind},'invitation',invitation.id);
-  const nextUrl='/index.html?app=gantt&projectId='+encodeURIComponent(id)+'&lang='+encodeURIComponent(requestLanguage(context.request));
+  const nextUrl='/index.html?app=gantt&projectId='+encodeURIComponent(id)+'&sharedCompany='+encodeURIComponent(company.id)+'&lang='+encodeURIComponent(requestLanguage(context.request));
   return json({ok:true,company:companyView({...company,access_scope:member.access_scope}),selectedCompanyId:company.id,projectId:id,project:projectSummary(id,project),nextUrl,
     hasCompanyAccess:member.access_scope==='company'},200,{'Set-Cookie':companyCookie(company.id,context.request),'X-CWS-Company':company.id});
 }

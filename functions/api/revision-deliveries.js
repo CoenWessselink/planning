@@ -1,4 +1,5 @@
 import '../../js/core/dayplanning_model.js';
+import '../../js/core/gantt-r02-engine.js';
 import {assertSameOrigin,canWriteState,errorResponse,httpError,json,optionsResponse} from './_shared.js';
 import {cleanString,normalizeEmail,readJsonBody} from './_validation.js';
 import {identityContext,requireCompanyContext} from './_tenancy.js';
@@ -32,9 +33,57 @@ function barAppearance(item,dates,stored){
   return appearance;
 }
 
+const date=value=>typeof value==='string' && globalThis.CWS_DayPlanningModel.validDate(value) ? value : undefined;
+function displayText(value){
+  if(typeof value!=='string'||value.length>240||/[@<>\u0000-\u001f]|:\/\/|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i.test(value))return;
+  const text=value.trim();
+  if(text&&text!=='-'&&text!=='—'&&!/^[+()\d .-]{8,}$/.test(text))return text;
+}
+
+// Recompose labels from the public cells. The publisher's label configuration
+// may include private notes, effort, progress, or links to non-shared tasks.
+function printLabels(row,config){
+  const fields=new Map([['resource',row.resource],['department',row.department],['name',row.name||row.title],
+    ['duration',row.milestone?'0 d':row.workdays?row.workdays+' d':''],
+    ['start',row.start?.split('-').reverse().join('-')],['end',row.end?.split('-').reverse().join('-')]]);
+  const defaults={before:['resource'],inside:['duration'],after:['name']};
+  const slots=Object.keys(defaults);
+  const usable=slots.every(slot=>Array.isArray(config?.[slot])&&config[slot].length<=fields.size&&config[slot].every(key=>fields.has(key)));
+  return Object.fromEntries(slots.map(slot=>[slot,(usable?config:defaults)[slot].map(key=>fields.get(key)).filter(Boolean).join(' | ')]));
+}
+
+function printCells(item,entry,captured){
+  const cells={};
+  const department=captured?entry.department:item.department||item.dept||item.afdeling;
+  const resource=captured?entry.resource:item.resource||item.resourceName;
+  cells.department=displayText(department);
+  if(resource!==item.resourceId)cells.resource=displayText(resource);
+  const level=captured?entry.level:item.level;
+  if(Number.isInteger(level)&&level>=0&&level<=100)cells.level=level;
+  if(!captured)return cells;
+  if(typeof entry.no==='string'&&entry.no.length<100&&/^\d+(?:\.\d+)*$/.test(entry.no))cells.no=entry.no;
+  if(entry.printContextOnly===true)cells.printContextOnly=true;
+  if(entry.critical===true)cells.critical=true;
+  if(date(entry.baselineStart)&&date(entry.baselineEnd)&&entry.baselineStart<=entry.baselineEnd){
+    cells.baselineStart=entry.baselineStart;cells.baselineEnd=entry.baselineEnd;
+  }
+  return {...cells,...barAppearance({color:entry.color},entry,entry)};
+}
+
+function printCalendar(rows,view,calendar){
+  const days=rows.flatMap(row=>[row.start,row.end]).filter(Boolean).sort();
+  if(!days.length)return;
+  const model=globalThis.CWS_DayPlanningModel;
+  const first=model.addDays(days[0],-14),last=model.addDays(days.at(-1),14);
+  if(Array.isArray(view?.nonWorkingDates))return view.nonWorkingDates.filter(day=>date(day)&&day>=first&&day<=last);
+  if(!calendar||!first||!last||Date.parse(last)-Date.parse(first)>36600*86400000)return;
+  const nonWorking=[],state={settings:{calendar}};
+  for(let day=first;day&&day<=last;day=model.addDays(day,1))if(model.globalNonWorking(state,day))nonWorking.push(day);
+  return nonWorking;
+}
+
 function revisionForRecipient(row){
   const snapshot=JSON.parse(row.snapshot_json)||{}, presentation=JSON.parse(row.presentation_json)||{};
-  const date=value=>typeof value==='string' && globalThis.CWS_DayPlanningModel.validDate(value) ? value : undefined;
   const periodStart=date(presentation.period?.start),periodEnd=date(presentation.period?.end);
   const period=periodStart && periodEnd && periodStart<=periodEnd ? {start:periodStart,end:periodEnd} : undefined;
   const periodSelected=presentation.periodSelected===true;
@@ -42,19 +91,27 @@ function revisionForRecipient(row){
   const byId=new Map(sourceRows.filter(item=>item && (typeof item.id==='string' || Number.isFinite(item.id))).map(item=>[item.id,item]));
   const schedule=item=>Object.hasOwn(snapshot.sched||{},item.id)?snapshot.sched[item.id]||item:item;
   const project={name:typeof snapshot.project?.name==='string'?snapshot.project.name:undefined};
+  // Only a Gantt print selection may carry print cells. A selected-tasks PDF
+  // deliberately grants a narrower scope, even when the internal archive
+  // contains the full project. Never resolve old IDs against today's staff.
+  const hasPrintRows=Array.isArray(snapshot.printRows);
+  const captured=snapshot.printView?.version===1;
+  const previousPrint=row.pdf_file_id&&snapshot.barLabels&&snapshot.calendar&&Array.isArray(snapshot.visibleColumns);
+  const printable=hasPrintRows&&!presentation.shareScope&&(captured||previousPrint);
   const rows=[];
   function append(item,dates){
+    const parent=printable&&captured?dates.parent:item.parent;
     rows.push({
       id:item.id,name:typeof item.name==='string'?item.name:undefined,title:typeof item.title==='string'?item.title:undefined,
       type:typeof item.type==='string'?item.type:undefined,milestone:typeof item.milestone==='boolean'?item.milestone:undefined,
-      parent:byId.has(item.parent)?item.parent:undefined,start:date(dates.start),end:date(dates.end),
-      ...barAppearance(item,dates,schedule(item))
+      parent:byId.has(parent)?parent:undefined,start:date(dates.start),end:date(dates.end),
+      ...barAppearance(item,dates,schedule(item)),
+      ...(printable?printCells(item,dates,captured):{})
     });
   }
 
   // The list captured by the print renderer is authoritative, including its order
   // and any undated headings. Older revisions kept only the period and filters.
-  const hasPrintRows=Array.isArray(snapshot.printRows);
   if(hasPrintRows){
     for(const entry of snapshot.printRows){
       const item=byId.get(entry?.id);
@@ -79,10 +136,37 @@ function revisionForRecipient(row){
   }
   const visible=new Set(rows.map(item=>item.id));
   for(const item of rows)if(!visible.has(item.parent))delete item.parent;
+  const extra={},display={period,periodSelected};
+  if(printable){
+    const view=captured?snapshot.printView:null;
+    const p=snapshot.project||{};
+    project.client=displayText(p.client||p.customer||p.opdrachtgever||p.klant);
+    extra.companyName=displayText(view?.companyName);
+    const logo=view?.logo;
+    if(typeof logo==='string'&&logo.length<=96000&&/^data:image\/(?:png;base64,iVBORw0KGgo|jpeg;base64,\/9j\/)[A-Za-z0-9+/]+={0,2}$/.test(logo)){
+      extra.logo=logo;
+      extra.internalLogo=row.company_id==='internal';
+    }
+    extra.nonWorkingDates=printCalendar(rows,view,snapshot.calendar);
+    const showDependencies=presentation.layout?.showDependencies===true;
+    const zoom=presentation.layout?.zoom;
+    display.layout={showDependencies,zoom:['day','week','month'].includes(zoom)?zoom:undefined};
+    extra.dependencies=[];
+    for(const entry of rows){
+      entry.labels=printLabels(entry,snapshot.barLabels);
+      const raw=byId.get(entry.id)?.predecessor;
+      if((captured||showDependencies)&&typeof raw==='string'){
+        for(const dep of globalThis.CWS_GanttR02.parse(raw)){
+          if(visible.has(dep.id)&&dep.id!==entry.id&&Number.isSafeInteger(dep.lag))
+            extra.dependencies.push({from:dep.id,to:entry.id,type:dep.type,lag:dep.lag});
+        }
+      }
+    }
+  }
   return {
     id:row.revision_id,sequence:row.sequence_no,revNo:row.rev_no,hasPdf:Boolean(row.pdf_file_id),
-    presentation:{period,periodSelected},
-    snapshot:{project,rows,...(hasPrintRows?{printRows:rows.map(({id,start,end})=>({id,start,end}))}:{})}
+    presentation:display,
+    snapshot:{project,rows,...extra,...(hasPrintRows?{printRows:rows.map(({id,start,end})=>({id,start,end}))}:{})}
   };
 }
 

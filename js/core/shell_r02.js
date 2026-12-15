@@ -38,10 +38,13 @@ const CWS_Shell = (() => {
   function revisionIsReadOnly(){
     try{return !!document.getElementById("appFrame")?.contentWindow?.CWS_GanttFrameAPI?.getUi?.().revisionId;}catch(_){return false;}
   }
+  function ganttProjectId(){
+    try{return $("appFrame")?.contentWindow?.CWS_GanttFrameAPI?.getProjectId?.();}catch(_){return null;}
+  }
   function historyReadOnly(){
     const user=CWS.getCurrentUser();
     if(revisionIsReadOnly()||user?.supportReadOnly)return true;
-    const projectId=CWS.getState()?.ui?.selectedProjectId;
+    const projectId=ganttProjectId()||CWS.getState()?.ui?.selectedProjectId;
     return !["edit_projects","edit_planning","planning_assign","admin_settings"].some(action=>Permissions.can(user?.role,action,{projectId}));
   }
   function applyPreferences(st) {
@@ -57,10 +60,13 @@ const CWS_Shell = (() => {
     const st=CWS.getState(), s=CWS.storageStatus, status=statusText();
     const localTestMode=!!(s.localTestMode||CWS.recovery?.isLocalTestMode?.());
     applyPreferences(st);
-    $("rolePill").textContent=st.ui?.role || st.user?.role || "—";
+    const user=CWS.getCurrentUser(), projectId=ganttProjectId();
+    const grant=projectId && window.CWS_ProjectAccess?.grantFor?.(projectId);
+    const showProjectRole=grant && (user?.accessScope==="projects" ||
+      (!["admin","planner"].includes(user?.role)&&["manager","planner"].includes(grant.role)));
+    $("rolePill").textContent=showProjectRole ? window.CWSProjectText(grant.role) : st.ui?.role || st.user?.role || "—";
     $("deptPill").textContent=CWS.departments?.isActive?.(st.ui?.globalDepartment,st) ? CWS.departments.label(st.ui.globalDepartment,st) : CWSL.t("Alle");
     $("storagePill").textContent=status.text;$("storagePill").dataset.state=status.state;
-    const user=CWS.getCurrentUser();
     $("userPill").textContent=user.name && user.name!=="Gebruiker" ? user.name : user.email || CWSL.t("Gebruiker");
     $("userPill").title=user.email || "";
     $("userAvatar").textContent=(user.name || user.email || "CW").split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(p=>p[0]).join("").toUpperCase();

@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="../css/patches.css?v=20261203-language-complete2">
   <script src="../js/core/project_status_model.js?v=20261203-language-complete2"></script>
   <script src="../js/core/gantt-dependency-routing.js?v=20261203-language-complete2"></script>
-  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261204-employees-logo"></script>
+  <script id="cwsBwsA3PrintFinalScript" src="../js/core/gantt-r02-print.js?v=20261215-reader1"></script>
   <style>
     :root{--rowH:48px;--headH:102px;--dayW:34px;--leftW:1120px;--blue:#2f6fbd;--dark:#172033;--line:#e5e7eb;--soft:#f8fafc;--text:#0f172a;--muted:#64748b;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626}
     html,body{height:100%;margin:0;background:#f5f7fb;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
@@ -1470,6 +1470,8 @@
   </style>
   <link rel="stylesheet" href="../css/r02.css?v=20261213-workflows-r01">
 <link rel="stylesheet" href="../css/gantt-r02.css?v=20261213-toolbar2">
+  <link rel="stylesheet" href="../css/gantt-reader.css?v=20261215-reader1">
+  <script src="../js/core/gantt-reader.js?v=20261215-reader1"></script>
   <script src="../js/core/gantt-r02-engine.js?v=20261215-linked-warnings"></script>
   <script src="../js/core/gantt-hierarchy.js?v=20261203-language-complete2"></script>
 <script src="../js/core/screen-preferences.js?v=20261213-open54"></script>
@@ -1511,6 +1513,36 @@
   #linkedPreview time{font-variant-numeric:tabular-nums}
 </style>
 <style>.gantt-selection-rectangle{position:fixed;pointer-events:none;z-index:5000;border:1px solid #176be8;background:#176be824}</style>
+<style>
+  /* The invitation reader replaces the editor. Keep the existing project
+     picker and access dialog reachable in a single row above the sheet. */
+  #projectGanttReader[hidden],
+  html body.r02-gantt.project-reader-mode .gantt-shell>:not(#pa-project-toolbar,#ganttToolbar,#projectGanttReader),
+  .project-reader-mode #ganttToolbar>:not(.r13-context-row),
+  .project-reader-mode #ganttToolbar .r13-context-row>:not(.r13-context-filters),
+  .project-reader-mode #ganttToolbar .r13-context-filters>:not(#projectPicker),
+  .project-reader-mode #pa-project-toolbar .pa-toolbar-title { display:none!important }
+  @media screen {
+    html body.r02-gantt.project-reader-mode .gantt-shell{
+      display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);
+      height:100%!important;padding:0!important;align-items:stretch;
+    }
+    html body.project-reader-mode .gantt-shell #ganttToolbar{grid-area:1/1;display:flex!important;min-width:0;padding:6px!important}
+    .project-reader-mode #ganttToolbar .r13-context-filters{display:block;max-width:620px}
+    .project-reader-mode #ganttToolbar #projectResults{max-height:min(65vh,430px)}
+    .project-reader-mode #pa-project-toolbar{grid-area:1/2;padding:4px 6px;background:transparent;border:0}
+    .project-reader-mode #projectGanttReader{grid-area:2/1/3/-1;min-width:0;min-height:0;overflow:auto}
+    .project-reader-mode .revision-scroll{min-height:200px}
+    .project-reader-mode #projectGanttReader :is(select,option){font-size:12px!important}
+  }
+  @media screen and (max-width:520px) {
+    .project-reader-mode #pa-project-toolbar .pa-button{max-width:33vw;white-space:normal;padding:5px;font-size:12px}
+    .project-reader-mode #ganttToolbar #projectResults{width:calc(100vw - 24px)}
+  }
+  @media print {
+    .project-reader-mode :is(#pa-project-toolbar,#ganttToolbar) {display:none!important}
+  }
+</style>
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -1587,6 +1619,7 @@
         <div class="r13-toolbar-group"><button class="btn r02-toggle" id="depsBtn" aria-pressed="false" data-cws-i18n-node="{&quot;0&quot;:&quot;Afhankelijkheden&quot;}">Afhankelijkheden</button><button class="btn r02-toggle" id="criticalBtn" aria-pressed="false" data-cws-i18n-node="{&quot;0&quot;:&quot;Kritiek pad&quot;}">Kritiek pad</button><button class="btn r02-toggle" id="baselineBtn" aria-pressed="false" data-cws-i18n-node="{&quot;0&quot;:&quot;Baseline&quot;}">Baseline</button></div><span id="r02Range"></span>
       </div>
     </div>
+    <section id="projectGanttReader" hidden></section>
     <div class="notice hidden" id="notice"></div>
     <div class="meta-line" id="metaLine">—</div>
     <section id="mobileGanttList" class="mobile-gantt-list" aria-label="Gantt takenlijst" data-cws-i18n-aria-label="Gantt takenlijst"></section>
@@ -1760,8 +1793,8 @@ var CWS = window.CWS;</script>
       });
       return next;
     }
-    function loadLabelConfig(){
-      try{ return cleanLabelConfig(JSON.parse(localStorage.getItem(LABEL_KEY)||"null")); }catch(e){ return cleanLabelConfig(DEFAULT_LABELS); }
+    function loadLabelConfig(fallback=DEFAULT_LABELS){
+      try{ return cleanLabelConfig(JSON.parse(localStorage.getItem(LABEL_KEY)||"null")||fallback); }catch(e){ return cleanLabelConfig(fallback); }
     }
     function saveLabelConfig(cfg){ try{ localStorage.setItem(LABEL_KEY, JSON.stringify(cleanLabelConfig(cfg))); }catch(e){} }
     function loadVisibleCols(){
@@ -2252,10 +2285,17 @@ var CWS = window.CWS;</script>
       $(".gantt-shell")?.classList.remove("project-search-open");
       UI.projectSearchIndex=0;
     }
-    function selectProject(projectId){
+    function selectProject(projectId,{fromInvitation=false}={}){
       const id=String(projectId||"");
       if(!projectExists(id)) return;
-      UI.projectId=id;UI.revisionId=null;UI.anchorDate=null;UI.selectedRows.clear();UI.selected=null;
+      UI.projectId=id;UI.revisionId=null;UI.anchorDate=null;UI.selectedRows.clear();UI.selected=null;UI.lastSelectedRow=null;
+      if(fromInvitation){
+        // A saved filter or collapsed phase from the last visit must not hide
+        // the work in the invitation. Keep appearance preferences intact.
+        UI.dept="";UI.resource="";UI.collapsed.clear();UI._restoreScroll=null;UI._restoreMobileScroll=null;
+        UI.appliedGlobalDepartmentAt=state().ui?.globalDepartmentChangedAt;
+        const search=$("#searchInput");if(search)search.value="";
+      }
       clearGlobalProjectTarget();
       const sel=$("#projectSel");
       if(sel) sel.value=id;
@@ -2691,8 +2731,10 @@ var CWS = window.CWS;</script>
           const model=activeModelForRender(liveModel);
           UI._hoursModel=model;UI._hoursCache=null;
           const scheduleMap=effectiveScheduleMap(model,st);
-          const labelConfig=cleanLabelConfig(loadLabelConfig());
-          const printCritical=UI.showCritical?criticalIds(model):new Set(),printNumbers=hierarchyNumbers(model),printTree=CWS_GanttHierarchy.tree(model);
+          const reader=options.reader===true;
+          const labelConfig=reader?loadLabelConfig({before:["resource"],inside:["duration"],after:["name"]}):cleanLabelConfig(loadLabelConfig());
+          const includeCritical=UI.showCritical||(reader&&model.rows.some(row=>row.predecessor));
+          const printCritical=includeCritical?criticalIds(model):new Set(),printNumbers=hierarchyNumbers(model),printTree=CWS_GanttHierarchy.tree(model);
           const printRows=options.scope==="all"?model.rows.map((row,index)=>({row,index,sc:scheduleMap[row.id]||{}})):filteredRows(model,scheduleMap,true);
           const rows=printRows.map((item,displayIndex)=>({
             id:item.row.id,
@@ -2716,8 +2758,8 @@ var CWS = window.CWS;</script>
             hoursText:textForCol({id:"hours"},item.row,item.sc||{}),
             milestone:!!item.row.milestone,
             critical:printCritical.has(item.row.id),
-            baselineStart:UI.showBaseline?item.row.baselineStart:null,
-            baselineEnd:UI.showBaseline?item.row.baselineEnd:null,
+            baselineStart:reader||UI.showBaseline?item.row.baselineStart:null,
+            baselineEnd:reader||UI.showBaseline?item.row.baselineEnd:null,
             locked:!!item.row.locked,
             predecessor:item.row.predecessor||"",
             start:toIso(item.sc?.start),
@@ -3221,6 +3263,65 @@ var CWS = window.CWS;</script>
       }
       sizeGanttScrollViewport();
     }
+    function publishViewChange(){
+      if(UI._lastPublishedRevision===UI.revisionId&&UI._lastPublishedProject===UI.projectId)return;
+      UI._lastPublishedRevision=UI.revisionId;
+      UI._lastPublishedProject=UI.projectId;
+      try{window.parent.dispatchEvent(new window.parent.CustomEvent("cws:gantt-viewchange",{detail:{revisionId:UI.revisionId,projectId:UI.projectId}}));}catch(_e){}
+    }
+    let activeReader=null;
+    function closeProjectReader(){
+      if(!activeReader)return;
+      activeReader.view?.destroy();
+      activeReader=null;
+      const section=$("#projectGanttReader");
+      section.replaceChildren();
+      section.hidden=true;
+      document.body.classList.remove("project-reader-mode");
+    }
+    function isProjectReader(pid){
+      return !!pid&&!UI.revisionId&&window.parent?.CWS_ProjectAccess?.grantFor?.(pid)?.role==="viewer"&&!canEditPlanning();
+    }
+    function showProjectReader(pid,st){
+      const section=$("#projectGanttReader"),owner=window.parent.CWSCompany;
+      const identity=owner?.get?.(),stored=st.ganttV2?.byProject?.[pid];
+      // Reuse the reader while resizing so zoom, filters and scroll survive.
+      const refs=[pid,identity,stored,st.projects?.byId?.[pid],st.settings,st.resources,st.departments,CWSL.get()];
+      if(activeReader&&refs.every((value,i)=>value===activeReader.refs[i]))return;
+      closeProjectReader();
+      const ticket=activeReader={refs};
+      document.body.classList.add("project-reader-mode");
+      section.hidden=false;
+      UI._timelineScale=null;UI._syncRowLayout=null;
+      $("#modalBack").classList.remove("show");
+      $("#ganttContextMenu").classList.remove("show");
+      for(const id of ["tableRows","lanes","mobileGanttList","printTaskTable","printLegend","printHeader"])$("#"+id).replaceChildren();
+      if(!stored?.rows?.length){
+        // A projected, empty project must not show tasks generated from a template.
+        section.textContent=CWSL.t("Geen gegevens gevonden in de huidige planning.");
+        return;
+      }
+      const mount=async()=>{
+        if(activeReader!==ticket)return;
+        const print=window.CWS_BWS_A3_PRINT;
+        const model=print.buildPrintModel({scope:"all",reader:true});
+        model.meta={...model.meta,filters:{},showCritical:UI.showCritical,showBaseline:UI.showBaseline};
+        model.companyName=owner?.companyName?.()||companyName(st);
+        model.internalLogo=identity?.companyId==="internal";
+        model.logo=await print.resolveLogoDataUrl(model).catch(()=>"");
+        // Awaiting a protected logo must never reopen the previous project.
+        if(activeReader!==ticket||pid!==currentProjectId()||!isProjectReader(pid)||identity!==owner?.get?.())return;
+        ticket.view=window.CWS_GanttReader.mount(section,{
+          model,lang:CWSL.get(),onPrint:source=>print.showPrintPreview(source)
+        });
+      };
+      const start=()=>mount().catch(error=>{
+        console.error("Gantt reader",error);
+        if(activeReader===ticket)section.textContent=CWSL.t("Afdrukvoorbeeld is nog niet beschikbaar. Vernieuw de pagina en probeer opnieuw.");
+      });
+      if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});
+      else start();
+    }
     function render(){
       if(!CWS?.getState){ setNotice("CWS Store is niet geladen.","bad"); return; }
       const previousScale=UI._timelineScale;
@@ -3238,13 +3339,20 @@ var CWS = window.CWS;</script>
         UI.lastSelectedRow=null;UI.revisionId=null;UI.anchorDate=null;UI._restoreScroll=null;
       }
       UI.projectId=pid;
-      if(!pid){ $("#mobileGanttList").innerHTML=CWSL.html('<p class="mobile-gantt-empty">Geen projecten beschikbaar.</p>');$("#mobileGanttRevision").hidden=true;updateButtons(); UI._syncRowLayout=null; $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML="";$("#timelineBottom").innerHTML="";$("#ganttCalendarFoot").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML=CWSL.html('<div class="empty">Geen projecten beschikbaar.</div>'); return; }
+      if(!pid){ closeProjectReader();$("#mobileGanttList").innerHTML=CWSL.html('<p class="mobile-gantt-empty">Geen projecten beschikbaar.</p>');$("#mobileGanttRevision").hidden=true;updateButtons(); UI._syncRowLayout=null; $("#ganttHead").innerHTML=""; $("#tableRows").innerHTML=""; $("#timeline").innerHTML="";$("#timelineBottom").innerHTML="";$("#ganttCalendarFoot").innerHTML=""; $("#depSvg").innerHTML=""; $("#lanes").innerHTML=CWSL.html('<div class="empty">Geen projecten beschikbaar.</div>'); return; }
       const liveModel=modelForRender(pid, st);
       $("#generateBtn").classList.toggle("gantt-preview-action",!!liveModel._previewOnly);
       const searchTaskId=consumeGlobalTaskTarget(st,pid,liveModel);
       const model=activeModelForRender(liveModel);
       UI._hoursModel=model; UI._hoursCache=null; UI._revisionCalendar=model._revision?.snapshot?.calendar||null;
       UI._hierarchyModel=model;UI._hierarchyIndex=CWS_GanttHierarchy.tree(model);UI._hierarchyCache=new Map();
+      if(isProjectReader(pid)){
+        showProjectReader(pid,st);
+        updateButtons();
+        publishViewChange();
+        return;
+      }
+      closeProjectReader();
       const scheduleMap=effectiveScheduleMap(model,st);
       const rows=filteredRows(model,scheduleMap);
       const rowNumbers=hierarchyNumbers(model); rows.forEach(x=>{ x.row._displayNo=rowNumbers.get(x.row.id)||""; });
@@ -3358,7 +3466,7 @@ var CWS = window.CWS;</script>
       else if(!st.ganttV2?.byProject?.[pid]?.rows?.length&&liveModel._previewOnly) setNotice("Dit project heeft nog geen opgeslagen planning. De getoonde fasen zijn een voorbeeld. Kies Genereer fasen om ze als planning op te slaan.", "warn");
       else setNotice("", "warn");
       updateButtons();
-      if(UI._lastPublishedRevision!==UI.revisionId){UI._lastPublishedRevision=UI.revisionId;try{window.parent.dispatchEvent(new window.parent.CustomEvent("cws:gantt-viewchange",{detail:{revisionId:UI.revisionId,projectId:UI.projectId}}));}catch(_e){}}
+      publishViewChange();
       sizeGanttScrollViewport();
       if(UI._restoreScroll){const position=UI._restoreScroll;UI._restoreScroll=null;$("#boardWrap").scrollLeft=Number(position.x)||0;$("#boardWrap").scrollTop=Number(position.y)||0;$(".table-pane").scrollLeft=Number(position.tableX)||0;}
       else if(timelineAnchor!==null){
@@ -4359,6 +4467,51 @@ var CWS = window.CWS;</script>
         $("#modalBack").classList.remove("show");render();
       };
     }
+    // Keep a small, metadata-free copy of the raster that was resolved for this
+    // company. A recipient must never need access to the owner's /api/files URL.
+    async function revisionLogo(source){
+      if(!source)return "";
+      const img=new Image();
+      img.src=source;
+      await img.decode();
+      const canvas=document.createElement("canvas"),ratio=Math.min(1,768/img.naturalWidth,256/img.naturalHeight);
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));
+      canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+      const ctx=canvas.getContext("2d");
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const png=canvas.toDataURL("image/png");
+      if(png.length<=96000)return png;
+      ctx.globalCompositeOperation="destination-over";ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+      const jpg=canvas.toDataURL("image/jpeg",.85);
+      return jpg.length<=96000?jpg:"";
+    }
+    async function freezeRevisionPrint(item,source){
+      const company=window.parent.CWSCompany,view={version:1,companyName:company?.companyName?.()};
+      // Only display cells. In particular do not duplicate raw rows, resource
+      // records, configured free-text labels, or the company's calendar.
+      item.snapshot.printRows=source.rows.map(row=>({
+        id:row.id,start:row.start,end:row.end,no:row.no,level:row.level,parent:row.parent,
+        department:row.dept,resource:row.resource===row.resourceId?"":row.resource,
+        workdays:row.duration??row.workdays,color:row.color,
+        ...(row.printContextOnly?{printContextOnly:true}:{}),
+        ...(row.critical?{critical:true}:{}),
+        ...(row.baselineStart&&row.baselineEnd?{baselineStart:row.baselineStart,baselineEnd:row.baselineEnd}:{})
+      }));
+      if(Array.isArray(source.nonWorkingDates))view.nonWorkingDates=source.nonWorkingDates;
+      item.snapshot.printView=view;
+      try{
+        const logo=await revisionLogo(await window.CWS_BWS_A3_PRINT.resolveLogoDataUrl(source));
+        if(logo){
+          view.logo=logo;
+          if(new Blob([JSON.stringify({...item,snapshot:{...item.snapshot,capacity:undefined}})]).size>1230000)delete view.logo;
+        }
+      }catch(_){
+        // A missing thumbnail must not prevent a standalone revision save.
+        // Actual PDF generation still applies its own company/branding checks.
+      }
+      if((company?.get?.()?.companyId||"")!==source.printCompanyId)
+        throw Error(CWSL.t("De bedrijfskeuze is gewijzigd. Open de planning opnieuw voordat u afdrukt."));
+    }
     function openSaveRevision(){
       if(!assertLiveMode()) return;
       const pid=currentProjectId(), model=getModel(pid);
@@ -4454,11 +4607,17 @@ var CWS = window.CWS;</script>
                 item.pdfFileId=null;
                 Object.assign(item.presentation,{shareScope:"selected-tasks-v1",selection:[...selected],lang:taskLang});
                 item.snapshot.printRows=rows.map(({id,start,end})=>({id,start,end}));
-              }else if(item.originalRecipients.length && !item.pdfFileId){
-                printSource=window.CWS_BWS_A3_PRINT.captureRevisionPrint(item.presentation.period);
-                if(printSource.meta?.generatedFromPreview)throw Error(CWSL.t("Sla de planning eerst op."));
-                item.snapshot.printRows=printSource.rows.map(({id,start,end})=>({id,start,end}));
-                sequence=Number(revNo.slice(1))||1;
+              }else{
+                // A revision can be shared directly or from history later.
+                // In both cases the reader gets precisely this print selection.
+                const source=window.CWS_BWS_A3_PRINT.captureRevisionPrint(item.presentation.period);
+                if(source.meta?.generatedFromPreview)throw Error(CWSL.t("Sla de planning eerst op."));
+                await freezeRevisionPrint(item,source);
+                if(!current())return;
+                if(item.originalRecipients.length && !item.pdfFileId){
+                  printSource=source;
+                  sequence=Number(revNo.slice(1))||1;
+                }
               }
               frozen=item;
               $("#modalBody").querySelectorAll("input,select,textarea").forEach(input=>input.disabled=true);
@@ -4966,7 +5125,7 @@ var CWS = window.CWS;</script>
     window.CWS_GanttFrameAPI = Object.freeze({
       marker:"cws-gantt-frame-api-v1",
       getProjectId:()=>currentProjectId(),
-      selectProject:(projectId)=>selectProject(projectId),
+      selectProject:(projectId,options)=>selectProject(projectId,options),
       getModel:(projectId)=>deepClone(getModel(projectId || currentProjectId())),
       materializePreview:(projectId=currentProjectId())=>{
         if(!projectId || UI.revisionId || !canEditPlanning()) return getModel(projectId);

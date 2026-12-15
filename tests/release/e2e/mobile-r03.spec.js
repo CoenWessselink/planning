@@ -164,8 +164,11 @@ test('één revisie bewaren en tweemaal delen met behoud van ontvangers en revis
     expect((await projection).status()).toBe(200);
     await expect(reader.locator('#meta')).toContainText(revision.revNo);
     await expect(reader.locator('#schedule .revision-period')).toHaveText('30 nov 2026 – 1 dec 2026');
-    await expect(reader.locator('#schedule li strong')).toHaveText(['Voorbereiding','Werkvoorbereiding']);
-    await expect(reader.locator('#actions a')).toHaveAttribute('href',/format=pdf/);
+    await expect(reader.locator('#schedule li strong')).toHaveCount(2);
+    await expect(reader.locator('#schedule li strong')).toContainText(['Voorbereiding','Werkvoorbereiding']);
+    await expect(reader.locator('#schedule li .reader-col-no')).toHaveText(['1','1.1']);
+    await expect(reader.locator('#schedule .reader-print')).toBeVisible();
+    await expect(reader.locator('#actions a')).toHaveCount(0);
   }finally{await reader.close();}
   const archivedPdf=await request.get('/api/revision-deliveries?id='+delivery.id+'&format=pdf');
   expect(archivedPdf.status()).toBe(200);expect(await archivedPdf.body()).toEqual(pdf);
@@ -234,8 +237,49 @@ test('gedeelde revisie maakt een vector-PDF voor de gekozen periode en bewaart d
   expect(bytes.subarray(0,5).toString()).toBe('%PDF-');expect(bytes.length).toBeGreaterThan(3000);
   expect(bytes.toString('latin1')).toContain('/Subject ('+revision.revNo+')');
   expect(await (await request.get(url)).body()).toEqual(bytes);
+  const projection=await request.get('/api/revision-deliveries?id='+delivery.id);
+  expect(projection.ok()).toBe(true);
+  const {snapshot}= (await projection.json()).revision;
+  expect(snapshot.rows.map(row=>row.id)).toEqual(['PH','A']);
+  expect(snapshot.rows[1]).toMatchObject({no:'1.1',level:1,parent:'PH',department:'Engineering',workdays:2,
+    labels:{inside:'2 d',after:'Werkvoorbereiding'}});
+  expect(snapshot.nonWorkingDates).toContain('2026-11-29');
+  expect(snapshot.logo).toMatch(/^data:image\/png;base64,iVBORw0KGgo/);
+  expect(snapshot.internalLogo).toBe(true);
+  expect(snapshot.dependencies).toEqual([]);
+  expect(JSON.stringify(snapshot)).not.toContain('Fabricage van staal');
   const file=await import('node:fs/promises');
   await file.writeFile(testInfo.outputPath('gedeelde-revisie.pdf'),bytes);
+});
+
+test('een eerder zonder PDF opgeslagen revisie opent later met dezelfde Gantt-afdrukgegevens',async({page,request,baseURL})=>{
+  await page.setViewportSize({width:1400,height:950});
+  const f=await open(page,'gantt');
+  await f.locator('#saveRevisionBtn').click();
+  await f.locator('#revStart').fill('2026-11-30');
+  await f.locator('#revEnd').fill('2026-12-03');
+  const saved=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/revision-save'&&r.request().method()==='POST');
+  await f.locator('#modalSave').click();
+  const response=await saved;
+  expect(response.status(),await response.text()).toBe(200);
+  const {revisionId}=await response.json();
+  await expect(f.locator('#modalBack')).not.toHaveClass(/show/);
+  const headers={'X-CWS-Company':'internal',Origin:new URL(baseURL).origin};
+  const delivery=await request.post('/api/revision-deliveries',{headers,data:{projectId:PROJECT,revisionId,action:'share',
+    requestId:crypto.randomUUID(),recipient:'local-admin@cws.test',sendEmail:false}});
+  expect(delivery.status(),await delivery.text()).toBe(201);
+  const id=(await delivery.json()).delivery.id;
+  const {revision}=await (await request.get('/api/revision-deliveries?id='+id)).json();
+  expect(revision.hasPdf).toBe(false);
+  expect(revision.snapshot.rows.map(r=>r.no)).toEqual(['1','1.1','1.2']);
+  expect(revision.snapshot.dependencies).toEqual([{from:'A',to:'B',type:'FS',lag:0}]);
+  await page.goto('/revisie/?id='+id+'&lang=nl');
+  await expect(page.locator('.reader-logo')).toBeVisible();
+  await page.locator('.reader-print').click();
+  const preview=page.frameLocator('#cwsPrintPreview');
+  await expect(preview.locator('[data-print-cell="name"]')).toHaveCount(3);
+  await expect(preview.locator('svg image')).toHaveAttribute('href',/^data:image\/png;base64,/);
+  await expect(preview.locator('[data-print-cell="department"]')).toHaveText(['Engineering','Engineering','Productie']);
 });
 
 test('gericht delen houdt andere Gantt-taken buiten de persoonlijke link en de PDF',async({page,request,baseURL})=>{
