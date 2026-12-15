@@ -527,3 +527,6 @@ body:has(.login-entry) .site-footer .footer-grid { display:none; }
 body:has(.login-entry) .site-footer { background:white; color:#486380; padding:0; }
 body:has(.login-entry) .site-footer .footer-bottom { margin:0; padding:20px 0; border-top:1px solid #d5e2f1; color:#486380; }
 body:has(.login-entry) .footer-bottom a { color:#405f84; }
+
+/* Public practical evaluation cards */
+.evaluation-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:24px}.evaluation-grid .feature-card{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:24px;min-width:0}.evaluation-grid h3{margin:0}.evaluation-grid p{margin:0 0 8px;line-height:1.6}.evaluation-grid .button{margin-top:auto;max-width:100%;white-space:normal;text-align:left}.evaluation-grid .button:focus-visible{outline:3px solid #2362df;outline-offset:3px}@media(max-width:800px){.evaluation-grid{grid-template-columns:1fr;gap:12px}.evaluation-grid .feature-card{padding:20px}}

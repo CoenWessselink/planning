@@ -176,7 +176,7 @@ test('locale-ready branch pages keep fixture names intact and load one interface
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
       const skip = page.path === '/' && ['/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js'].includes(asset);
-      assert.equal(source.split(asset+'?v='+version+'"').length - 1,skip ? 0 : 1,page.path+' loads expected '+asset);
+      assert.equal(source.split(asset+'?v='+(asset.endsWith('/site.css')?'20261215-quality-r01':version)+'"').length - 1,skip ? 0 : 1,page.path+' loads expected '+asset);
       if (skip) assert.ok(!source.includes('src="'+asset));
     }
     if (page.path === '/') {

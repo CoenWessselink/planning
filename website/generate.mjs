@@ -90,7 +90,7 @@ for (const page of pages) {
   // Purchase links lead to the localized public order form.
   content = content.replace(/<a class="button [^"]*" href="\/aanmelden\/"[^>]*>.*?<\/a>/gs, () => orderLink('Direct bestellen', 'button'));
   if (page.path === '/' || page.path === '/demo/') {
-    content = content.replace(/<div class="actions">(.*?)<\/div>/s, (_, actions) => '<div class="actions purchase-actions">' + orderLink('Direct bestellen', 'button') + actions.replace('class="button "', 'class="button ' + (page.path === '/' ? 'ghost' : 'secondary') + '"') + '</div>');
+    content = content.replace(/<div class="actions">(.*?)<\/div>/s, (_, actions) => '<div class="actions purchase-actions">' + orderLink('Direct bestellen', page.path === '/' ? 'button ghost' : 'button') + actions.replace('class="button "', 'class="button ' + (page.path === '/' ? 'ghost' : 'secondary') + '"') + '</div>');
   }
   // The manifest owns page metadata: template copy cannot silently drift from
   // the title, social preview and sitemap used by a release.
@@ -178,7 +178,7 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', (page.path === '/inloggen/' ? '' : providerFooter) + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261215-ideal-handoff");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261215-quality-r01");
   content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261215-ideal-handoff");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   {
@@ -193,7 +193,7 @@ for (const page of pages) {
     de: ['14 Tage kostenlos testen', 'Melden Sie sich an und wählen Sie beim Anlegen Ihres Unternehmens den kostenlosen Test. Er endet automatisch.']
   }[language];
       const next = encodeURIComponent('/beheer/?trial=1&lang=' + language);
-      const trial = '<a class="button secondary" data-trial-link href="' + localizedPath('/inloggen/',language) + '?next=' + next + '" aria-describedby="trial-help">' + label + '</a>';
+      const trial = '<a class="button' + (page.path === '/' ? '' : ' secondary') + '" data-trial-link href="' + localizedPath('/inloggen/',language) + '?next=' + next + '" aria-describedby="trial-help">' + label + '</a>';
       const help = '<p id="trial-help" class="muted">' + hint + '</p>';
       if (page.path === '/tarieven/') {
         content = content.replace(/(<h1\b[\s\S]*?<\/h1>\s*<p\b[\s\S]*?<\/p>)/, '$1<div class="actions">' + trial + '</div>' + help);
@@ -204,6 +204,19 @@ for (const page of pages) {
     const languageLinks = '<nav class="footer-legal language-links" aria-label="' + html(translate('Taal kiezen',language)) + '">' + WEBSITE_LANGUAGES.map(code => '<a href="' + localizedPath(page.path,code) + '" hreflang="' + code + '" lang="' + code + '"' + (code === language ? ' aria-current="page"' : '') + '>' + LANGUAGE_NAMES[code] + '</a>').join('') + '</nav>';
     content = content.replace('<div class="footer-bottom">', languageLinks + '<div class="footer-bottom">');
   }
+  // A concrete, localized evaluation path. Links use established public routes.
+  if (page.path === '/') {
+    const scenarios = {
+      nl: ['Probeer uw eigen werksituatie in de demo', 'Van project tot planning delen: test drie herkenbare handelingen met fictieve gegevens, zonder account.', [['Plan een project', 'Verschuif een taak en bekijk de samenhang met andere activiteiten.', '/demo/project-plannen/', 'Projectplanning proberen'], ['Controleer de bezetting', 'Bekijk of beschikbare en benodigde uren per afdeling op elkaar aansluiten.', '/demo/capaciteit/', 'Capaciteit proberen'], ['Deel de juiste planning', 'Bepaal welke informatie een collega of externe partner mag raadplegen.', '/functies/planning-delen/', 'Planning delen bekijken']]],
+      en: ['Try your own workflow in the demo', 'From scheduling to sharing: test three familiar tasks using fictional data, without an account.', [['Schedule a project', 'Move a task and review its relationship to other activities.', '/demo/project-plannen/', 'Try project scheduling'], ['Review capacity', 'Compare available and required hours by department.', '/demo/capaciteit/', 'Try capacity planning'], ['Share the right schedule', 'Decide what information a colleague or external partner should see.', '/en/functies/share-project-schedules/', 'Explore schedule sharing']]],
+      de: ['Testen Sie Ihren Arbeitsablauf in der Demo', 'Von der Projektplanung bis zur Freigabe: drei typische Aufgaben mit fiktiven Daten ohne Konto testen.', [['Projekt planen', 'Verschieben Sie einen Vorgang und prüfen Sie seine Beziehung zu anderen Aufgaben.', '/demo/project-plannen/', 'Projektplanung testen'], ['Kapazität prüfen', 'Vergleichen Sie verfügbare und benötigte Stunden je Abteilung.', '/demo/capaciteit/', 'Kapazität testen'], ['Den richtigen Plan teilen', 'Legen Sie fest, welche Informationen Kollegen oder externe Partner sehen dürfen.', '/de/functies/projektplanung-teilen/', 'Planfreigabe ansehen']]]
+    }[language];
+    // All supported demo paths are localized by the same generator as the menu.
+    const demoRoute = (route) => route.startsWith('/demo/') ? localizedPath(route, language) : route;
+    const cards = scenarios[2].map(([heading, desc, route, label]) => '<article class="feature-card"><h3>' + html(heading) + '</h3><p>' + html(desc) + '</p><a class="button ghost" href="' + demoRoute(route) + '">' + html(label) + ' <span aria-hidden="true">→</span></a></article>').join('');
+    const section = '<section class="section surface" aria-labelledby="cws-evaluate-title"><div class="container"><div class="section-head"><div><h2 id="cws-evaluate-title">' + html(scenarios[0]) + '</h2><p class="lead">' + html(scenarios[1]) + '</p></div></div><div class="evaluation-grid">' + cards + '</div></div></section>';
+    content = content.replace('<section class="section home-video-section">', section + '<section class="section home-video-section">');
+  }
   // Customer-approved Dutch testimonial, translated for the localized pages.
   // No star rating, individual spokesperson or performance figure was supplied.
   if (page.path === '/' || page.path === '/voor-wie/staalbouwer/') {
@@ -213,7 +226,7 @@ for (const page of pages) {
       de: ['Erfahrung aus dem Stahlbau', 'CWS Planning passt gut zum Arbeitsalltag eines Stahlbauunternehmens. Die Kombination aus Projektplanung, Kapazitätsplanung und dem Teilen von Terminplänen verschafft uns einen Überblick über Arbeitsvorbereitung, Fertigung und Montage. Eine übersichtliche und praxisnahe Software, mit der wir unsere Arbeit organisieren können.', 'Aus dem Niederländischen übersetzt']
     }[language];
     const review = '<section class="section surface" data-customer-review="tasche-staalbouw" aria-labelledby="tasche-review-title"><div class="container"><div class="section-head"><div><h2 id="tasche-review-title">' + html(heading) + '</h2></div></div><div class="feature-card"><blockquote><p>' + html(quote) + '</p></blockquote><p><strong>Tasche Staalbouw</strong>' + (note ? ' <span class="muted">· ' + html(note) + '</span>' : '') + '</p></div></div></section>';
-    const homeAnchor = '<section class="section surface"><div class="container split" style="align-items:start">';
+    const homeAnchor = '<section class="section home-video-section">';
     const reviewAnchor = page.path === '/' && content.includes(homeAnchor) ? homeAnchor : '</main>';
     if (content.split(reviewAnchor).length !== 2) throw new Error('Missing or duplicated customer review anchor: ' + page.file);
     content = content.replace(reviewAnchor, review + reviewAnchor);

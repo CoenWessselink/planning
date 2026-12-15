@@ -35,7 +35,7 @@ const ratingEvidence={
     "https://support.float.com/en/articles/10629132-get-to-know-your-schedule",
     "https://support.float.com/en/articles/14803456-manage-access-configure-users-and-their-permissions",
     "https://support.float.com/en/articles/16413095-access-roles",
-    null
+    "https://www.float.com/resources/resource-management-software-tools"
   ],
   "Microsoft Planner": [
     "https://support.microsoft.com/en-us/planner/frequently-asked-questions-about-microsoft-planner",
