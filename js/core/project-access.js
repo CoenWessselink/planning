@@ -2,6 +2,36 @@
 (() => {
   'use strict';
   const labels = {
+    r04Assign:['Projecten toevoegen','Add projects','Projekte hinzufügen'],
+    r04AssignHelp:['Voegt alleen nieuwe projectrechten toe aan een bestaand actief account. Bestaande rechten en uitnodigingen blijven ongewijzigd. Er wordt geen e-mail verstuurd.','Adds only new project permissions to an existing active account. Existing permissions and invitations remain unchanged. No email is sent.','Fügt nur neue Projektrechte zu einem aktiven Konto hinzu. Bestehende Rechte und Einladungen bleiben unverändert. Es wird keine E-Mail gesendet.'],
+    r04AssignLimit:['Kies één tot vijftien projecten.','Select one to fifteen projects.','Wählen Sie ein bis fünfzehn Projekte.'],
+    r04AssignReview:['Projecttoegang controleren','Review project access','Projektzugriff prüfen'],
+    r04AssignConfirm:['Projectrechten toevoegen','Add project permissions','Projektrechte hinzufügen'],
+    r04Assigned:['Projectrechten toegevoegd.','Project permissions added.','Projektrechte hinzugefügt.'],
+    r04Profile:['Rechtenprofiel','Permission profile','Berechtigungsprofil'],
+    r04Custom:['Handmatig instellen','Set manually','Manuell einstellen'],
+    r04External:['Externe kijker · hele planning','External viewer · full schedule','Externer Leser · gesamter Plan'],
+    r04Own:['Medewerker · eigen taken','Team member · own tasks','Mitarbeiter · eigene Aufgaben'],
+    r04Department:['Planner · geselecteerde afdelingen','Planner · selected departments','Planer · ausgewählte Abteilungen'],
+    r04Copy:['Rechten overnemen van','Copy permissions from','Rechte übernehmen von'],
+    r04CopyHelp:['Alleen rol, bereik en afdelingen worden overgenomen. Einddatum en revisierechten blijven afzonderlijk instelbaar.','Only role, scope and departments are copied. Expiry and revision permissions remain separate.','Nur Rolle, Umfang und Abteilungen werden übernommen. Ablauf und Revisionsrechte bleiben separat.'],
+    r04Seats:['Bedrijfsaccounts (betaald)','Company accounts (paid)','Unternehmenskonten (bezahlt)'],
+    r04Guests:['Actieve projectgasten','Active project guests','Aktive Projektgäste'],
+    r04Reservations:['Gereserveerde plaatsen','Reserved seats','Reservierte Plätze'],
+    r04NoSeat:['Projectgasten tellen niet mee voor de abonnementslimiet.','Project guests do not count towards the subscription limit.','Projektgäste zählen nicht zur Abonnementgrenze.'],
+    r04Access:['Rechtenoverzicht','Permissions overview','Berechtigungsübersicht'],
+    r04AccessHelp:['Toegewezen rechten binnen deze bedrijfsomgeving. Bestaande bedrijfsrechten blijven aanvullend gelden; toegang blijft afhankelijk van het account, abonnement en beschikbare modules.','Assigned permissions in this company workspace. Existing company permissions remain additive; access depends on the account, subscription and available modules.','Zugewiesene Rechte in diesem Unternehmensbereich. Bestehende Unternehmensrechte gelten zusätzlich; Zugriff hängt von Konto, Abonnement und Modulen ab.'],
+    r04AllModules:['Alle beschikbare modules','All available modules','Alle verfügbaren Module'],
+    r04Modules:['Beschikbare modules in pakket','Modules available in package','Verfügbare Module im Paket'],
+    r04Board:['Gedeelde planborden','Shared boards','Freigegebene Plantafeln'],
+    r04None:['Geen','None','Keine'],
+    r04Health:['Toegangscontrole','Access review','Zugriffsprüfung'],
+    r04Expiring:['Projecttoegang verloopt binnen 30 dagen','Project access expires within 30 days','Projektzugriff endet innerhalb von 30 Tagen'],
+    r04Unassigned:['Projectgast zonder actuele Gantt-toegang','Project guest without current Gantt access','Projektgast ohne aktuellen Gantt-Zugriff'],
+    r04Expiry:['Einddatum','Expiry date','Enddatum'],
+    r04ReadOnly:['Alleen overzicht; je neemt het account niet over.','Overview only; no account impersonation.','Nur Übersicht; keine Kontoübernahme.'],
+    r04ProjectOnly:['Uitsluitend expliciet gedeelde projecten en borden.','Only explicitly shared projects and boards.','Nur ausdrücklich freigegebene Projekte und Plantafeln.'],
+    r04Staff:['Bedrijfsrechten','Company permissions','Unternehmensrechte'],
     participants:['Deelnemers aan dit project','Project participants','Projektteilnehmer'],
     directory:['Kies wie je wilt uitnodigen. De status hieronder geldt voor dit project.','Choose whom to invite. Each status applies to this project.','Personen einladen. Der Status gilt für dieses Projekt.'],
     noGrant:['Geen toegang tot dit project','No access to this project','Kein Zugriff auf dieses Projekt'],
@@ -404,9 +434,40 @@
   const opt = (value,label,selectedValue) => `<option value="${esc(value)}"${String(value)===String(selectedValue)?' selected':''}>${esc(label)}</option>`;
   function rightsFields(data, values={}) {
     const role=values.role||'viewer',scope=values.scopeKind||'project';
-    return `<div class="pa-grid"><label>${esc(t('rights'))}<select name="projectRole" id="pa-role">${roleNames.map(r=>opt(r,t(r),role)).join('')}</select></label><label>${esc(t('scope'))}<select name="scopeKind" id="pa-scope">${opt('project',t('scopeProject'),scope)}${opt('departments',t('scopeDepartments'),scope)}${opt('own',t('scopeOwn'),scope)}</select></label><fieldset class="pa-wide pa-departments" id="pa-departments"${scope!=='departments'?' hidden':''}><legend>${esc(t('departments'))}</legend><div class="pa-check-grid">${(data.departments||[]).map(d=>`<label class="pa-check"><input type="checkbox" name="departmentIds" value="${esc(d.id)}"${values.departmentIds?.includes(d.id)?' checked':''}>${esc(d.name)}</label>`).join('')||`<span>${esc(t('chooseDepartments'))}</span>`}</div></fieldset></div><p class="pa-help" id="pa-rights-summary" role="status">${esc(t(role+'Hint'))}</p>${managementExpiry(data.projectId)?`<p class="pa-help">${esc(t('expiryManager'))} ${esc(readableDate(managementExpiry(data.projectId)))}</p>`:''}`;
+    // Copy only an active same-project grant, never identity, expiry or revision flags.
+    const known=new Set((data.departments||[]).map(d=>d.id));
+    const sources=(data.members||[]).filter(m=>m.email!==values.email&&accessState(m)==='active'&&
+      roleNames.includes(m.role)&&['project','departments','own'].includes(m.scopeKind)&&
+      (m.role!=='manager'||m.scopeKind==='project')&&
+      (m.scopeKind!=='departments'||(m.departmentIds?.length&&m.departmentIds.every(id=>known.has(id)))));
+    const quick=`<div class="pa-grid"><label>${esc(t('r04Profile'))}<select id="pa-profile">${opt('',t('r04Custom'),'')}${opt('external',t('r04External'),'')}${opt('own',t('r04Own'),'')}${opt('department',t('r04Department'),'')}${opt('manager',t('manager'),'')}</select></label>${sources.length?`<label>${esc(t('r04Copy'))}<select id="pa-copy-rights">${opt('',t('r04Custom'),'')}${sources.map((m,i)=>opt(String(i),(m.displayName||m.email)+' · '+t(m.role)+' · '+memberScope(data,m),'')).join('')}</select></label>`:''}</div>${sources.length?`<p class="pa-muted">${esc(t('r04CopyHelp'))}</p>`:''}`;
+    data.r04Sources=sources;
+    return `${quick}<div class="pa-grid"><label>${esc(t('rights'))}<select name="projectRole" id="pa-role">${roleNames.map(r=>opt(r,t(r),role)).join('')}</select></label><label>${esc(t('scope'))}<select name="scopeKind" id="pa-scope">${opt('project',t('scopeProject'),scope)}${opt('departments',t('scopeDepartments'),scope)}${opt('own',t('scopeOwn'),scope)}</select></label><fieldset class="pa-wide pa-departments" id="pa-departments"${scope!=='departments'?' hidden':''}><legend>${esc(t('departments'))}</legend><div class="pa-check-grid">${(data.departments||[]).map(d=>`<label class="pa-check"><input type="checkbox" name="departmentIds" value="${esc(d.id)}"${values.departmentIds?.includes(d.id)?' checked':''}>${esc(d.name)}</label>`).join('')||`<span>${esc(t('chooseDepartments'))}</span>`}</div></fieldset></div><p class="pa-help" id="pa-rights-summary" role="status">${esc(t(role+'Hint'))}</p>${managementExpiry(data.projectId)?`<p class="pa-help">${esc(t('expiryManager'))} ${esc(readableDate(managementExpiry(data.projectId)))}</p>`:''}`;
   }
-  function bindScope(dialog) {const scope=dialog.querySelector('#pa-scope'),depts=dialog.querySelector('#pa-departments'),role=dialog.querySelector('#pa-role');scope.onchange=()=>{depts.hidden=scope.value!=='departments';};role.onchange=()=>{dialog.querySelector('#pa-rights-summary').textContent=t(role.value+'Hint');if(role.value==='manager')scope.value='project';scope.disabled=role.value==='manager';scope.onchange();};role.onchange();}
+  function bindScope(dialog,data) {
+    const scope=dialog.querySelector('#pa-scope'),depts=dialog.querySelector('#pa-departments'),role=dialog.querySelector('#pa-role');
+    const profile=dialog.querySelector('#pa-profile'),copy=dialog.querySelector('#pa-copy-rights');
+    scope.onchange=()=>{depts.hidden=scope.value!=='departments';};
+    role.onchange=()=>{dialog.querySelector('#pa-rights-summary').textContent=t(role.value+'Hint');if(role.value==='manager')scope.value='project';scope.disabled=role.value==='manager';scope.onchange();};
+    const apply=(value)=>{
+      role.value=value.role;scope.value=value.scopeKind;
+      const selected=new Set(value.departmentIds||[]);
+      depts.querySelectorAll('input').forEach(input=>input.checked=selected.has(input.value));
+      role.dispatchEvent(new Event('change'));
+      scope.dispatchEvent(new Event('change'));
+    };
+    profile?.addEventListener('change',()=>{
+      if(copy)copy.value='';
+      const presets={external:{role:'viewer',scopeKind:'project'},own:{role:'member',scopeKind:'own'},department:{role:'planner',scopeKind:'departments'},manager:{role:'manager',scopeKind:'project'}};
+      if(presets[profile.value])apply(presets[profile.value]);
+      profile.value='';
+    });
+    copy?.addEventListener('change',()=>{
+      if(copy.value!=='') {const grant=data.r04Sources[Number(copy.value)];if(grant)apply(grant);}
+      copy.value='';
+    });
+    role.onchange();
+  }
   function readRights(dialog,existing=null) {
     const role=dialog.querySelector('#pa-role').value,scopeKind=dialog.querySelector('#pa-scope').value;
     const departmentIds=scopeKind==='departments'?[...dialog.querySelectorAll('[name="departmentIds"]:checked')].map(n=>n.value):[];
@@ -424,7 +485,7 @@
   }
   function renderEdit(dialog,data,member) {
     dialog.querySelector('#pa-body').innerHTML=`<h3>${esc(t('edit'))}</h3><p><strong>${esc(member.displayName||member.email)}</strong><br>${esc(member.email)}</p>${rightsFields(data,member)}<label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(member.expiresAt?.slice(0,10)||'')}"></label>${member.hasCompanyAccess?`<p class="pa-help">${esc(t('companyAccess'))}</p>`:''}`;
-    dialog.querySelector('#pa-footer').innerHTML=button('cancel','cancel-edit')+button('save','save-edit');bindScope(dialog);
+    dialog.querySelector('#pa-footer').innerHTML=button('cancel','cancel-edit')+button('save','save-edit');bindScope(dialog,data);
     if(data.canReadHistory){
       const section=document.createElement('fieldset');
       section.className='pa-revision-settings';
@@ -462,7 +523,7 @@
     const companies=[...new Set(candidates.map(c=>c.externalCompany||c.companyName||'').filter(Boolean))];
     dialog.querySelector('#pa-title').textContent=t('invite');
     dialog.querySelector('#pa-body').innerHTML=`${participantList(data,true)}<p class="pa-help">${esc(t('acceptance'))}</p><h3>${esc(t('existing'))}</h3><p class="pa-muted">${esc(t('directory'))}</p><div class="pa-grid"><label class="pa-wide">${esc(t('search'))}<input type="search" id="pa-search"></label><label>${esc(t('company'))}<select id="pa-company-filter">${opt('',t('allCompanies'),'')}${companies.map(c=>opt(c,c,'')).join('')}</select></label><label>${esc(t('department'))}<select id="pa-dept-filter">${opt('',t('allDepartments'),'')}${(data.departments||[]).map(d=>opt(d.id,d.name,'')).join('')}</select></label></div><div class="pa-selection-tools"><label class="pa-check"><input type="checkbox" id="pa-select-visible">${esc(t('selectVisible'))}</label><span id="pa-selection-count" aria-live="polite"></span></div><div class="pa-candidates" id="pa-candidates"></div><label>${esc(t('newEmails'))}<textarea id="pa-emails" rows="3" placeholder="naam@bedrijf.nl" spellcheck="false">${esc(values.newEmails||'')}</textarea><small>${esc(t('emailHint'))}</small></label><h3>${esc(t('rights'))}</h3>${rightsFields(data,values)}<label>${esc(t('message'))}<textarea id="pa-message" maxlength="2000" rows="3">${esc(values.personalMessage||'')}</textarea></label><details class="pa-more"${values.expiresAt||values.externalCompany?' open':''}><summary>${esc(t('more'))}</summary><div class="pa-grid"><label>${esc(t('companyOptional'))}<input id="pa-external-company" maxlength="140" value="${esc(values.externalCompany||'')}"></label><label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(values.expiresAt?.slice(0,10)||'')}"></label></div><p class="pa-help">${esc(t('expiryHint'))}</p></details>${seatSummary(data)}<p class="pa-help">${esc(t('billing'))}</p>`;
-    dialog.querySelector('#pa-footer').innerHTML=button('back','overview')+button('review','review-invites');bindScope(dialog);
+    dialog.querySelector('#pa-footer').innerHTML=button('back','overview')+button('review','review-invites');bindScope(dialog,data);
     const renderCandidates=()=>{
       const q=dialog.querySelector('#pa-search').value.toLowerCase(),company=dialog.querySelector('#pa-company-filter').value,dept=dialog.querySelector('#pa-dept-filter').value;
       const visible=candidates.filter(c=>(!q||[c.email,c.displayName].join(' ').toLowerCase().includes(q))&&(!company||(c.externalCompany||c.companyName)===company)&&(!dept||(c.departmentIds||[]).includes(dept)));

@@ -203,3 +203,45 @@ test('an unsaved planning error keeps the invitation action in the app rather th
   const saved = await context.request.get('/api/state?payload=raw-state', {headers: auth(baseURL, selected.id)});
   expect((await saved.json()).projects.byId.KEEP.name).toBe('Planning vóór uitnodiging');
 });
+
+test('R04 company access review separates billed seats and guests, flags expiries and previews shared boards',async({page,context,request,baseURL})=>{
+  const selected=await company(request,baseURL,'Access R04');
+  await select(context,baseURL,selected.id);
+  const mutations=[];
+  const data={ok:true,companyId:selected.id,users:[
+    {email:'admin@example.test',displayName:'Admin',role:'admin',active:true,accessScope:'company'},
+    {email:'guest@example.test',displayName:'Partner',role:'viewer',active:true,accessScope:'projects'},
+    {email:'empty@example.test',displayName:'Zonder project',role:'viewer',active:true,accessScope:'projects'}],
+    access:{projects:[{id:'P1',nr:'001',name:'Montage'},{id:'P2',nr:'002',name:'Nieuwe planning'},{id:'P3',nr:'003',name:'Derde planning'}],departments:[{id:'D',name:'Montage'}],
+      grants:[{email:'guest@example.test',projectId:'P1',role:'viewer',scopeKind:'project',departmentIds:[],expiresAt:new Date(Date.now()+7*86400000).toISOString()}],
+      boards:[{email:'guest@example.test',boardId:'B',name:'Weekbord'}],occupied:[{email:'guest@example.test',projectId:'P1'}],seats:{active:1,pending:1,limit:5,available:3},
+      companyModules:['projecten','gantt','capaciteit','instellingen'],projectModules:['gantt']}};
+  await page.route(url=>url.pathname==='/api/users',async route=>{
+    if(route.request().method()!=='GET')mutations.push(route.request().postDataJSON());
+    await route.fulfill({json:data});
+  });
+  await portal(page,'tab=gebruikers');
+  await expect(page.locator('#portalMain')).toContainText('Bedrijfsaccounts (betaald)');
+  await expect(page.locator('#portalMain')).toContainText('1 / 5');
+  await expect(page.locator('#portalMain')).toContainText('Actieve projectgasten');
+  await page.selectOption('#field-accessHealth','expiring');
+  await expect(page.locator('#companyUsersTable tbody tr:visible')).toHaveCount(1);
+  await page.locator('#companyUsersTable tbody tr:visible [data-action=preview-user]').click();
+  await expect(page.locator('#dialogBody')).toContainText('Weekbord');
+  await expect(page.locator('#dialogBody')).toContainText('Alleen bekijken');
+  await page.locator('#dialogSubmit').click();
+  await page.selectOption('#field-accessHealth','unassigned');
+  await expect(page.locator('#companyUsersTable tbody tr:visible')).toContainText('Zonder project');
+  expect(mutations).toEqual([]);
+  await page.locator('#companyUsersTable tbody tr:visible [data-action=assign-projects]').click();
+  await page.locator('[name=projectIds][value=P2]').check();
+  await page.locator('[name=projectIds][value=P3]').check();
+  await page.selectOption('#field-batchRole','member');
+  await page.selectOption('#field-batchScope','own');
+  await page.locator('#dialogSubmit').click();
+  await expect(page.locator('#dialogBody')).toContainText('Nieuwe planning');
+  expect(mutations).toEqual([]);
+  await page.locator('#dialogSubmit').click();
+  await expect.poll(()=>mutations.length).toBe(1);
+  expect(mutations[0]).toMatchObject({action:'assignProjects',email:'empty@example.test',projectIds:['P2','P3'],projectRole:'member',scopeKind:'own'});
+});
