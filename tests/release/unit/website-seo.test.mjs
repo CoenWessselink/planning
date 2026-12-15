@@ -171,7 +171,7 @@ test('all eleven branch pages are discoverable and their previews describe the a
 test('locale-ready branch pages keep fixture names intact and load one interface asset version', async t => {
   const {pages, directory} = await generated(t);
   const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
-  const version = '20261215-payment-first';
+  const version = '20261215-locale-cleanup';
   for (const page of pages) {
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
@@ -240,6 +240,24 @@ test('all branch workflow headings and sector phase tags are localized in every 
       const expected = branches.flatMap(branch=>branch.phases.slice(0,3).map(phase=>translate(phase,language))).sort();
       assert.deepEqual(actual,expected,language+' '+route);
     }
+  }
+});
+
+test('public pages retain illustrative photography without stock-photo labels in any website language', async t => {
+  const {directory,pages} = await generated(t);
+  const forbidden = /stockfotografie|stock photography|stock images?|stock photos?|stockbeelden?|stockbilder?|symbolfoto/i;
+  for (const language of ['nl','en','de']) for (const page of pages) {
+    const source = await readFile(path.join(directory,language==='nl'?'':language,page.file),'utf8');
+    assert.doesNotMatch(visibleText(source), forbidden, language+' '+page.path);
+  }
+  const css = await readFile(path.join(ROOT,'assets/website/site.css'),'utf8');
+  assert.doesNotMatch(css,/\.hero-photo~\.container \.hero-note:after/,'No generated photo credit text');
+  const branches = JSON.parse(await readFile(path.join(ROOT,'website/branches.json'),'utf8'));
+  for (const language of ['nl','en','de']) for(const branch of branches){
+    const source = await readFile(path.join(directory,language==='nl'?'':language,'voor-wie',branch.slug,'index.html'),'utf8');
+    assert.match(source,/<figure class="branch-hero-image">[\s\S]*?<img\b[^>]+alt="/);
+    assert.ok(visibleText(source).includes({nl:'Sfeerbeeld',en:'Illustrative image',de:'Illustratives Bild'}[language]));
+    assert.ok(visibleText(source).includes(branch.projects[0]),'Demo project identification remains accurate');
   }
 });
 
