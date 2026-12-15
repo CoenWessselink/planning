@@ -64,9 +64,9 @@ window.CWSLocale?.register({
     "en": "capacity.",
     "de": "Kapazität im Blick."
   },
-  "Eén heldere planning voor uw projecten, mensen en afdelingen. Van de eerste voorbereiding tot de laatste montagedag.": {
-    "en": "One clear schedule for your projects, people and departments. From initial preparation to the final day on site.",
-    "de": "Ein übersichtlicher Plan für Ihre Projekte, Mitarbeiter und Abteilungen. Von der ersten Vorbereitung bis zum letzten Montagetag."
+  "Projectplanningsoftware voor bouw en productie. Plan projecten, medewerkers en afdelingsuren met Gantt in één overzicht.": {
+    "en": "Project planning software for construction and fabrication. Schedule projects, people and department hours with Gantt in one overview.",
+    "de": "Projektplanungssoftware für Bau und Fertigung. Planen Sie Projekte, Mitarbeitende und Abteilungsstunden mit Gantt in einer Übersicht."
   },
   "Bekijk video · 30 sec": {
     "en": "Watch video · 30 sec",
