@@ -48,7 +48,7 @@ await cp(path.join(root,"index.html"),path.join(dist,"app","index.html"));
 const generator=path.join(root,"website","generate.mjs");
 try {
   await stat(generator);
-  const generated=spawnSync(process.execPath,[generator],{cwd:root,stdio:"inherit"});
+  const generated=spawnSync(process.execPath,[generator,"--app"],{cwd:root,stdio:"inherit"});
   if(generated.status!==0)throw new Error("Websitegeneratie mislukt.");
   await mkdir(path.join(dist,"website"),{recursive:true});
   await cp(path.join(root,"website","public","index.html"),path.join(dist,"website","index.html"));

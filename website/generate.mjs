@@ -212,7 +212,9 @@ for (const page of pages) {
       de: ['Testen Sie Ihren Arbeitsablauf in der Demo', 'Von der Projektplanung bis zur Freigabe: drei typische Aufgaben mit fiktiven Daten ohne Konto testen.', [['Projekt planen', 'Verschieben Sie einen Vorgang und prüfen Sie seine Beziehung zu anderen Aufgaben.', '/demo/project-plannen/', 'Projektplanung testen'], ['Kapazität prüfen', 'Vergleichen Sie verfügbare und benötigte Stunden je Abteilung.', '/demo/capaciteit/', 'Kapazität testen'], ['Den richtigen Plan teilen', 'Legen Sie fest, welche Informationen Kollegen oder externe Partner sehen dürfen.', '/de/functies/projektplanung-teilen/', 'Planfreigabe ansehen']]]
     }[language];
     // All supported demo paths are localized by the same generator as the menu.
-    const demoRoute = (route) => route.startsWith('/demo/') ? localizedPath(route, language) : route;
+    // Sharing guides are only generated for the marketing site, never in the app package.
+    const demoRoute = (route) => route.startsWith('/demo/') ? localizedPath(route, language)
+      : process.argv.includes('--app') ? (publicOrigin || 'https://www.cws-planning.com') + route : route;
     const cards = scenarios[2].map(([heading, desc, route, label]) => '<article class="feature-card"><h3>' + html(heading) + '</h3><p>' + html(desc) + '</p><a class="button ghost" href="' + demoRoute(route) + '">' + html(label) + ' <span aria-hidden="true">→</span></a></article>').join('');
     const section = '<section class="section surface" aria-labelledby="cws-evaluate-title"><div class="container"><div class="section-head"><div><h2 id="cws-evaluate-title">' + html(scenarios[0]) + '</h2><p class="lead">' + html(scenarios[1]) + '</p></div></div><div class="evaluation-grid">' + cards + '</div></div></section>';
     content = content.replace('<section class="section home-video-section">', section + '<section class="section home-video-section">');
