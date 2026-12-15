@@ -92,6 +92,34 @@ test('each method sends only a nonce and consumes its validated original destina
   }
 });
 
+test('emailed invitations keep the token out of public requests, then reopen the protected invitation in its own language',async({page,baseURL})=>{
+  const origin=await configure(page,baseURL);
+  const token='ab'.repeat(32);
+  const destination=origin+'/uitnodiging/?token='+token+'&lang=de';
+  const requests=[];
+  page.on('request',req=>requests.push(req.url().split('#')[0]));
+  await page.route(root+'start?**',route=>route.fulfill({contentType:'text/html',body:'<main>Account fixture</main>'}));
+  await page.route(destination,route=>route.fulfill({contentType:'text/html',body:'<main>Invitation fixture</main>'}));
+  for(const index of [1,3]){
+    requests.length=0;
+    await page.goto('/inloggen/#cws-invite?token='+token+'&lang=de&next=https%3A%2F%2Fexample.invalid');
+    await expect(page.locator('[data-login-copy]')).toContainText('received your invitation');
+    await expect(page.locator('[data-login-method]')).toHaveText(labels);
+    const sent=page.waitForRequest(req=>req.url().startsWith(root+'start?'));
+    await page.locator('[data-login-method]').nth(index).click();
+    const request=await sent;
+    const state=new URL(request.url()).searchParams.get('state');
+    expect(request.headers().referer).toBeUndefined();
+    expect(request.url()).toBe(start(methods[index])+'&state='+state);
+    expect(requests.some(url=>url.includes(token))).toBe(false);
+    await page.goto('/inloggen/?resume='+state);
+    await expect(page).toHaveURL(destination);
+    expect(requests.filter(url=>url.includes(token))).toEqual([destination]);
+  }
+  await page.goto('/inloggen/#cws-invite?token='+token+'&token=second');
+  await expect(page.locator('[data-login-copy]')).toContainText('incomplete');
+});
+
 test('an expired or untrusted stored destination cannot redirect',async({page,baseURL})=>{
   const origin=await configure(page,baseURL);
   const state='a'.repeat(32);

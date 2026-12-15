@@ -476,7 +476,13 @@
     const site=location.origin==="https://www.cws-planning.nl" ? "planning-nl" :
       location.origin==="https://www.cws-planning.com" || ["localhost","127.0.0.1","[::1]"].includes(location.hostname) ? "planning" : "";
     const resume=site && params.has("resume");
-    const requested=resume ? "/app/" : params.get("next")||(validPlanId(requestedPlan)?signupPath:"/app/");
+    // The invitation redirect uses a fragment. Keep its token out of public
+    // HTTP requests, account URLs and referrers until the protected app opens.
+    const invite=site && !resume && location.hash.startsWith("#cws-invite?")
+      ? new URLSearchParams(location.hash.slice("#cws-invite?".length)) : null;
+    const inviteToken=invite?.get("token");
+    const invited=invite?.getAll("token").length===1 && /^[0-9a-f]{64}$/.test(inviteToken);
+    const requested=resume ? "/app/" : invited ? "/uitnodiging/" : params.get("next")||(validPlanId(requestedPlan)?signupPath:"/app/");
     const validDestination=value=>{
       if(typeof value!=="string"||!value||/[\\\u0000-\u001f]/.test(value))return null;
       try{
@@ -506,12 +512,20 @@
     }
     const requestedUrl=requested.startsWith("/")&&!requested.startsWith("//")?validDestination(requested):null;
     const safeNext=requestedUrl?requestedUrl.pathname+requestedUrl.search+requestedUrl.hash:"/app/";
-    primary.href=appLink(safeNext);
+    const invitationTarget=()=>{
+      const target=new URL("/uitnodiging/",appOrigin);
+      target.searchParams.set("token",inviteToken);
+      const language=invite.get("lang");
+      target.searchParams.set("lang",["nl","de","en"].includes(language)?language:L.get());
+      return target;
+    };
+    primary.href=invited?invitationTarget().href:appLink(safeNext);
     try{
       const result=await api("/api/auth-methods?next="+encodeURIComponent(safeNext)+(appOrigin!==location.origin||L.hasPreference()||L.get()!=="nl"?"&lang="+L.get():""));
-      const url=validDestination(result.loginUrl);
+      let url=validDestination(result.loginUrl);
       if(result.available===false||!url)throw new Error(_t("De inlogroute is niet beschikbaar."));
-      primary.href=CWSUI.url(url.href);
+      if(invited)url=invitationTarget();
+      primary.href=invited?url.href:CWSUI.url(url.href);
       // Do not forward return targets, checkout data or invitations to the
       // standalone identity page. The broker must sign their original flow.
       const codeUrl="https://account.cws-planning.com/account/code?lang=en&product=planning";
@@ -547,6 +561,8 @@
         intro.removeAttribute("data-cws-i18n-node");
         CWSUI.setText(intro,()=>resume
           ? "Your sign-in link has expired. Sign in again or reopen your original invitation or order link."
+          : invited ? "Sign in with the email address that received your invitation."
+          : invite ? "This invitation link is incomplete. Reopen the link in your invitation email."
           : "Choose how you want to sign in.");
         const accountLink=(href,label)=>{
           const a=document.createElement("a");
