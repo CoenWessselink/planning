@@ -33,3 +33,20 @@
 @media print{.compare-picks{display:none}.software-matrix tr[hidden]{display:none!important}}
 
 .cost-comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,276px),1fr));gap:12px}.cost-comparison form{grid-template-columns:1fr 1fr;border:1px solid #d6e0e7;border-radius:10px;padding:12px;gap:8px}.cost-comparison form[hidden]{display:none!important}.cost-comparison strong{grid-column:1/-1}.cost-comparison label{font-size:13px}.cost-comparison input{min-width:0}.cost-comparison output{margin:0;padding:10px}
+
+/* Top 10: fixed positions and editorial documentation stars, visible at all widths. */
+.software-matrix .rank-name{display:flex;align-items:center;gap:8px;line-height:1.35;margin-bottom:8px}
+.software-matrix .rank-number{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;height:30px;border-radius:8px;background:#e8eff6;color:#102b42;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.software-matrix tr[data-rank="1"]{background:#eef5ff}
+.software-matrix tr[data-rank="1"] .rank-number{background:#2458bc;color:#fff}
+.software-matrix .rank-own{display:block;color:#2458bc;font-size:12px;font-weight:700;line-height:1.4;margin:0 0 7px}
+.software-matrix .rank-score{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.software-matrix .rank-stars{white-space:nowrap;font-size:18px;letter-spacing:1px;line-height:1.3}
+.software-matrix .rank-star-filled{color:#955800}.software-matrix .rank-star-empty{color:#64748b}
+.software-matrix .rank-score-value{font-size:13px;font-weight:700;color:#38536c}
+.software-matrix .rank-evidence{padding:9px 0 0;margin-top:8px;border-top:1px solid #d6e0e7}
+.software-matrix .rank-evidence summary{font-size:13px;font-weight:700;color:#173c7b}
+.software-matrix .rank-evidence ul{padding-left:16px;margin:6px 0 0;font-size:13px;line-height:1.5}
+.software-matrix .rank-evidence li{margin:5px 0}
+.rating-method{margin-bottom:12px}
+@media(max-width:740px){.software-matrix .rank-number{flex-basis:34px;height:34px;font-size:16px}.software-matrix .rank-stars{font-size:21px}.software-matrix .rank-score-value{font-size:14px}.software-matrix .rank-evidence ul{font-size:14px}}
