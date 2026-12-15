@@ -1255,7 +1255,8 @@
         const result = await api("/api/billing/draft", {method:"POST",body:JSON.stringify(payload)});
         if(result.status){location.replace("/betalen/?lang="+L.get()+"#receipt="+payload.receipt);return;}
         const target=new URL(result.checkoutUrl);
-        if(target.protocol!=="https:" || target.username || target.password || !(target.hostname==="mollie.com" || target.hostname.endsWith(".mollie.com")))throw new Error(_t("De betaalroute is niet beschikbaar."));
+        const ideal=payload.method==="ideal" && target.hostname==="pay.ideal.nl";
+        if(target.protocol!=="https:" || target.username || target.password || target.port || !(ideal || target.hostname==="mollie.com" || target.hostname.endsWith(".mollie.com")))throw new Error(_t("De betaalroute is niet beschikbaar."));
         window.addEventListener("pageshow",restoreForm,{once:true});
         location.assign(target.href);
       } catch (error) {

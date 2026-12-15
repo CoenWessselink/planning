@@ -60,7 +60,7 @@ async function pay(env,body,offer,billing,accountEmail,bucket,now){
     {planId:body.planId,totalCents:body.totalCents,interval:body.interval,method:body.method,language:body.language,billing,idempotencyKey:key,termsVersion:body.termsVersion,
      acceptTerms:body.acceptTerms,acceptBusiness:body.acceptBusiness,acceptRecurring:body.acceptRecurring,legalDigest:body.legalDigest});
   if(!result.checkoutUrl)return receipt(db,body.receipt);
-  return json({ok:true,checkoutUrl:checkoutUrl(result.checkoutUrl)});
+  return json({ok:true,checkoutUrl:checkoutUrl(result.checkoutUrl,body.method)});
 }
 
 export async function onRequestPost({request, env}) {

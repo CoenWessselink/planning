@@ -9,7 +9,7 @@ import test from 'node:test';
 import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
 import { makeContext, makeRequest, jsonBody } from '../helpers/context.mjs';
 import { provisionCompany, requireCompanyContext } from '../../../functions/api/_tenancy.js';
-import { saveSettings, webhookToken, catalog, mollie } from '../../../functions/api/_billing.js';
+import { saveSettings, webhookToken, catalog, mollie, checkoutUrl } from '../../../functions/api/_billing.js';
 import { reconcilePayment } from '../../../functions/api/_billing_lifecycle.js';
 import { onRequestGet as getCatalog } from '../../../functions/api/billing/catalog.js';
 import { onRequestPost as createDraft } from '../../../functions/api/billing/draft.js';
@@ -86,7 +86,7 @@ function fakeMollie(t){
     }
     if(url.pathname==='/v2/payments'&&method==='POST'){
       if(state.failPaymentCreate)throw new Error('injected uncertain network failure');
-      const p={id:'tr_mock'+String(state.payments.size+1).padStart(6,'0'),...body,mode,status:'open',createdAt:'2026-12-01T10:00:00.000Z',_links:{checkout:{href:'https://www.mollie.com/checkout/fixture'}}};state.payments.set(p.id,p);state.replays.set(key,p);return reply(p,201);
+      const p={id:'tr_mock'+String(state.payments.size+1).padStart(6,'0'),...body,mode,status:'open',createdAt:'2026-12-01T10:00:00.000Z',_links:{checkout:{href:state.checkoutHref||'https://www.mollie.com/checkout/fixture'}}};state.payments.set(p.id,p);state.replays.set(key,p);return reply(p,201);
     }
     const paymentMatch=/^\/v2\/payments\/(tr_\w+)$/.exec(url.pathname);
     if(paymentMatch){const p=state.payments.get(paymentMatch[1]);return reply(p||{},p?200:404);}
@@ -1258,4 +1258,27 @@ test('91003 service notices use verified payment events, deduplicate replays and
     assert.ok(out.every(item=>item.text.includes(mailOrigin+'/beheer/?tab=abonnement&expectedCompany=company_a')));
     assert.equal(await f.db.prepare('SELECT count(*) AS n FROM cws_service_mail').first('n'),out.length);
   });
+});
+
+test('only the exact HTTPS iDEAL checkout host is accepted for iDEAL orders',()=>{
+  const url='https://pay.ideal.nl/fixture';
+  assert.equal(checkoutUrl(url,'ideal'),url);
+  for(const method of ['creditcard','paypal','',undefined])assert.throws(()=>checkoutUrl(url,method),{code:'CHECKOUT_URL_INVALID'});
+  for(const bad of ['http://pay.ideal.nl','https://pay.ideal.nl.evil.test','https://user@pay.ideal.nl','https://pay.ideal.nl:8443','https://other.ideal.nl'])
+    assert.throws(()=>checkoutUrl(bad,'ideal'),{code:'CHECKOUT_URL_INVALID'});
+});
+
+test('public iDEAL retry recovers an existing payment after a rejected checkout URL without a second charge',async t=>{
+  const f=await fixture(t);f.env.CWS_SIGNUP_ENABLED='true';
+  const legal=await enableLegalPackage(f);
+  const body={...legal,action:'pay',planId:'test-month',method:'ideal',interval:'month',totalCents:11979,
+    accountEmail:'new@example.test',acceptTerms:true,acceptRecurring:true,receipt:'e'.repeat(64)};
+  const post=()=>createDraft(makeContext(f.db,makeRequest('https://public.example.test/api/billing/draft',{method:'POST',body}),f.env));
+  f.provider.checkoutHref='https://untrusted.example.test/';
+  assert.equal((await post()).status,502);
+  const [payment]=f.provider.payments.values();
+  payment._links.checkout.href='https://pay.ideal.nl/fixture';
+  for(let i=0;i<2;i++)assert.equal((await (await post()).json()).checkoutUrl,payment._links.checkout.href);
+  assert.equal(f.provider.calls.filter(c=>c.method==='POST'&&c.path==='/v2/payments').length,1);
+  assert.equal((await f.db.prepare('SELECT status FROM cws_billing_orders').first()).status,'open');
 });

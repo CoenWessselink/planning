@@ -203,9 +203,11 @@ export function mollieSubscriptionInterval(interval) {
   throw httpError('De opgeslagen abonnementsperiode vereist controle.',409,'SUBSCRIPTION_INTERVAL_REVIEW_REQUIRED');
 }
 function validProviderId(value,prefix) { if(!new RegExp(`^${prefix}_[A-Za-z0-9]{5,80}$`).test(String(value||'')))throw httpError('Ongeldig antwoord van de betaalprovider.',502,'PAYMENT_PROVIDER_ID_INVALID');return value; }
-export function checkoutUrl(value) {
+export function checkoutUrl(value,method='') {
   let u;try{u=new URL(value);}catch{throw httpError('Betaallink ontbreekt.',502,'CHECKOUT_URL_INVALID');}
-  if(u.protocol!=='https:'||u.username||u.password||!(u.hostname==='mollie.com'||u.hostname.endsWith('.mollie.com')))throw httpError('Betaallink is ongeldig.',502,'CHECKOUT_URL_INVALID');return u.href;
+  // A verified Mollie iDEAL payment can link directly to the iDEAL bank picker.
+  const ideal=method==='ideal'&&u.hostname==='pay.ideal.nl';
+  if(u.protocol!=='https:'||u.username||u.password||u.port||!(ideal||u.hostname==='mollie.com'||u.hostname.endsWith('.mollie.com')))throw httpError('Betaallink is ongeldig.',502,'CHECKOUT_URL_INVALID');return u.href;
 }
 async function customerFor(db,env,company,identity,billing,mode,uiLanguage='nl') {
   const current=await db.prepare('SELECT provider_customer_id FROM cws_billing_customers WHERE company_id=? AND mode=?').bind(company.id,mode).first();
@@ -295,7 +297,7 @@ export async function startCheckout(scope,env,body) {
   validProviderId(payment.id,'tr');
   if(payment.amount?.currency!==order.currency||cents(payment.amount?.value)!==order.total_cents||payment.metadata?.cwsOrderId!==order.id||Number(payment.metadata?.cwsAttemptNo||1)!==Number(order.attempt_no||1)||payment.customerId!==customerId||payment.mode!==runtime.mode)throw httpError('Betaalgegevens komen niet overeen met de bestelling.',502,'PAYMENT_MISMATCH');
   if(!['open','pending','authorized','paid','canceled','expired','failed'].includes(payment.status))throw httpError('Onbekende betaalstatus.',502,'PAYMENT_STATUS_INVALID');
-  const url=payment._links?.checkout?.href?checkoutUrl(payment._links.checkout.href):null;
+  const url=payment._links?.checkout?.href?checkoutUrl(payment._links.checkout.href,order.method):null;
   if(!url&&!TERMINAL_PAYMENT_STATUSES.has(payment.status))throw httpError('Betaallink ontbreekt.',502,'CHECKOUT_URL_INVALID');
   await db.prepare(`UPDATE cws_billing_orders SET payment_id=?,
     status=CASE WHEN paid_at IS NOT NULL OR status='paid' OR ?='paid' THEN 'paid' WHEN status IN('failed','canceled','expired') THEN status ELSE ? END,
