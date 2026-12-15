@@ -1595,6 +1595,24 @@
     }
     @media print{.gantt-new-project,#npBackdrop{display:none!important}}
   </style>
+<style>
+@media screen and (max-width:760px){
+  html body.r02-gantt:not(.printing) .mobile-gantt-segments:has([data-hour-r04]){
+    display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:2px!important
+  }
+  html body.r02-gantt:not(.printing) .mobile-gantt-segments button{
+    min-height:44px!important;height:auto!important;min-width:0!important;padding:0 2px!important
+  }
+  html body.r02-gantt:not(.printing) .mobile-gantt-segments [data-hour-r04]:not(.active){
+    background:transparent!important;color:inherit!important
+  }
+}
+@media screen and (max-width:360px){
+  html body.r02-gantt:not(.printing) .mobile-gantt-segments:has([data-hour-r04]) button{
+    display:flex!important;align-items:center;justify-content:center;flex-direction:column;gap:2px
+  }
+}
+</style>
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -1646,7 +1664,7 @@
         <span id="r02RevisionState" data-cws-i18n-node="{&quot;0&quot;:&quot;Live planning&quot;}">Live planning</span><button class="btn hidden" id="liveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Terug naar live&quot;}">Terug naar live</button>
         <div class="r13-toolbar-group r13-output-controls" role="group" aria-label="Revisies en uitvoer" data-cws-i18n-aria-label="Revisies en uitvoer">
         <button class="btn primary" id="generateBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Genereer fasen&quot;}">Genereer fasen</button><button class="btn primary" id="saveRevisionBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Revisie opslaan&quot;}">Revisie opslaan</button><button class="btn primary" id="printBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Print&quot;}">Print</button>
-        <details class="r02-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Revisies&quot;}">Revisies</summary><div class="r02-menu-panel"><button class="btn" data-trigger="saveRevisionBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslaan als revisie&quot;}">Opslaan als revisie</button><button class="btn" data-trigger="revisionsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Revisies openen / bekijken&quot;}">Revisies openen / bekijken</button><button class="btn" data-trigger="printBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Geselecteerde versie printen&quot;}">Geselecteerde versie printen</button><button class="btn" data-trigger="liveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Terug naar live planning&quot;}">Terug naar live planning</button></div></details>
+        <button class="btn" id="revisionsBtn" aria-haspopup="dialog" data-cws-i18n-node="{&quot;0&quot;:&quot;Revisies&quot;}">Revisies</button><details class="r02-menu r05-revision-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Revisies&quot;}">Revisies</summary><div class="r02-menu-panel"><button class="btn" data-trigger="saveRevisionBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslaan als revisie&quot;}">Opslaan als revisie</button><button class="btn" data-trigger="revisionsBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Revisies openen / bekijken&quot;}">Revisies openen / bekijken</button><button class="btn" data-trigger="printBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Geselecteerde versie printen&quot;}">Geselecteerde versie printen</button><button class="btn" data-trigger="liveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Terug naar live planning&quot;}">Terug naar live planning</button></div></details>
         <details class="r02-menu"><summary class="btn" data-cws-i18n-node="{&quot;0&quot;:&quot;Uitvoer&quot;}">Uitvoer</summary><div class="r02-menu-panel"><button class="btn" id="exportBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;CSV: alle live modelrijen&quot;}">CSV: alle live modelrijen</button><button class="btn" id="r02ExportVisible" data-cws-i18n-node="{&quot;0&quot;:&quot;CSV: zichtbare filterset&quot;}">CSV: zichtbare filterset</button><button class="btn" id="r02ExportSelection" data-cws-i18n-node="{&quot;0&quot;:&quot;CSV: geselecteerde regels&quot;}">CSV: geselecteerde regels</button><button class="btn" id="r02ExportRevision" data-cws-i18n-node="{&quot;0&quot;:&quot;CSV: geselecteerde revisie&quot;}">CSV: geselecteerde revisie</button><button class="btn" data-trigger="printBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Gantt print / PDF&quot;}">Gantt print / PDF</button></div></details>
         </div>
       </div>
@@ -1654,7 +1672,6 @@
         <div class="r13-toolbar-group">
           <button class="btn" id="departmentsBtn" data-settings-popup="afdelingen" aria-haspopup="dialog" data-cws-i18n-node="{&quot;0&quot;:&quot;Afdelingen&quot;}">Afdelingen</button>
           <button class="btn" id="standardTasksBtn" data-settings-popup="taken" aria-haspopup="dialog" data-cws-i18n-node="{&quot;0&quot;:&quot;Standaard taken&quot;}">Standaard taken</button>
-          <button class="btn" id="revisionsBtn" aria-haspopup="dialog" data-cws-i18n-node="{&quot;0&quot;:&quot;Revisies&quot;}">Revisies</button>
           <button class="btn" id="nonWorkingDaysBtn" data-settings-popup="kalender" aria-haspopup="dialog" data-cws-i18n-node="{&quot;0&quot;:&quot;Niet werkbare dagen&quot;}">Niet werkbare dagen</button>
         </div>
         <div class="r13-toolbar-group gantt-expert-actions">
@@ -3759,6 +3776,10 @@ var CWS = window.CWS;</script>
         button.classList.toggle("active",active);
         button.setAttribute("aria-pressed",String(active));
       }
+      const historyGroup=$("#undoBtn").closest(".r13-history-controls");
+      historyGroup.dataset.scopeLabel=CWSL.t("Project");
+      $("#undoBtn").title=linkedText("Ongedaan in dit project","Undo in this project","Im Projekt rückgängig");
+      $("#redoBtn").title=linkedText("Opnieuw in dit project","Redo in this project","Im Projekt wiederholen");
       $("#undoBtn").disabled=readOnly||!CWS?.canUndo?.({projectId});
       $("#redoBtn").disabled=readOnly||!CWS?.canRedo?.({projectId});
       $("#templateSel").closest("details").hidden=readOnly;

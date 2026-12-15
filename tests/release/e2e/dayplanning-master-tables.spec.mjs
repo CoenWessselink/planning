@@ -60,6 +60,7 @@ test('planning master tables create, edit, refresh and retain both kinds of reco
   }
   await page.reload({waitUntil:'domcontentloaded'});
   await page.setViewportSize({width:360,height:800});
+  await frame.locator('[data-action="more-r05"]').click();
   await frame.locator('[data-action="resource-manager"]').first().click();
   const manager = frame.getByTestId('dp-resource-manager');
   await expect(manager.getByText('Werkbus gewijzigd',{exact:true})).toBeVisible();
