@@ -186,6 +186,21 @@ for (const page of pages) {
     content = translateAuthoredHTML(content,language,translate);
     content = renderWorkweek(content, {page, language, branches, translate});
     content = localizeWebsiteLinks(content,language,{publicOrigin,appOrigin,demoOrigin,publicPaths});
+    if (['/', '/demo/', '/tarieven/'].includes(page.path)) {
+      const [label, hint] = {
+    nl: ['14 dagen gratis proberen', 'Log in en kies bij het aanmaken van uw bedrijf voor de gratis proefperiode. Deze stopt automatisch.'],
+    en: ['Try free for 14 days', 'Sign in and select the free trial when creating your company. It ends automatically.'],
+    de: ['14 Tage kostenlos testen', 'Melden Sie sich an und wählen Sie beim Anlegen Ihres Unternehmens den kostenlosen Test. Er endet automatisch.']
+  }[language];
+      const next = encodeURIComponent('/beheer/?start=1&lang=' + language);
+      const trial = '<a class="button secondary" data-trial-link href="' + localizedPath('/inloggen/',language) + '?next=' + next + '" aria-describedby="trial-help">' + label + '</a>';
+      const help = '<p id="trial-help" class="muted">' + hint + '</p>';
+      if (page.path === '/tarieven/') {
+        content = content.replace(/(<h1\b[\s\S]*?<\/h1>\s*<p\b[\s\S]*?<\/p>)/, '$1<div class="actions">' + trial + '</div>' + help);
+      } else {
+        content = content.replace(/(<div class="actions purchase-actions">)([\s\S]*?<\/div>)/, '$1' + trial + '$2' + help);
+      }
+    }
     const languageLinks = '<nav class="footer-legal language-links" aria-label="' + html(translate('Taal kiezen',language)) + '">' + WEBSITE_LANGUAGES.map(code => '<a href="' + localizedPath(page.path,code) + '" hreflang="' + code + '" lang="' + code + '"' + (code === language ? ' aria-current="page"' : '') + '>' + LANGUAGE_NAMES[code] + '</a>').join('') + '</nav>';
     content = content.replace('<div class="footer-bottom">', languageLinks + '<div class="footer-bottom">');
   }
