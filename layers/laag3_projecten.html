@@ -173,7 +173,7 @@
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
 <script src="../js/core/ui.js?v=20261215-menu-r1"></script>
-<script src="../js/core/project-dialog.js?v=20261215-gantt-create"></script>
+<script src="../js/core/project-dialog.js?v=20261216-r06"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
 
@@ -242,7 +242,7 @@ var CWS = window.CWS;</script>
   const projectDialog = CWSProjectDialog({
     onSaved: () => render(), projectDestinations, onDelete: confirmProjectRemoval
   });
-  const {open: openProjectModal, recalcNeedHoursFromDeptRows} = projectDialog;
+  const {open: openProjectModal, recalcNeedHoursFromDeptRows, syncDeptHoursRowsForProject} = projectDialog;
   const TABS = ["Alle",...ProjectStatus.values];
   const tabDots = Object.fromEntries(ProjectStatus.values.map(status=>[status,ProjectStatus.colors[status].dot]));
 

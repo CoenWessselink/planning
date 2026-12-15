@@ -824,7 +824,7 @@
         return `<tr ${attrs}>${view.columns.map((key,i)=>`<td style="white-space:normal;${i===0?"min-width:100px":""}">${i===0?controls:""}${key==="activity"?details:esc(columnValue(item,key))}</td>`).join("")}</tr>`;
       }).join("");
       const content = classic ? `<table class="dp-table"><thead><tr>${view.columns.map(key=>columnHeader(key,true)).join("")}</tr></thead><tbody>${cards}</tbody></table>` : cards;
-      return `<section class="dp-dated-day" data-board-day="${day}" style="--weekday:${weekdays.indexOf(String(weekday))+1};--week-row:${Math.floor(dayDiff(monday(lastRange.start),day)/7)+1}">${header}${content}</section>`;
+      return `<section class="dp-dated-day" data-board-day="${day}" style="--weekday:${weekdays.indexOf(String(weekday))+1};--week-row:${Math.floor(dayDiff(day,monday(lastRange.start))/7)+1}">${header}${content}</section>`;
     }).join("");
     return `<div class="dp-scroll dp-dated ${classic?"dp-classic":"dp-calendar"}" data-dp-scroll style="--day-count:${showWeekends()?7:5}">${sections}</div>`;
   }

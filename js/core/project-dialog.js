@@ -337,5 +337,5 @@ window.CWSProjectDialog = function createProjectDialog({
 
   bindNP();
   document.getElementById('npDelete').onclick=()=>{if(__editProjectId && !projectSaving)onDelete?.([__editProjectId]);};
-  return {open: openProjectModal, close: () => openNP(false), recalcNeedHoursFromDeptRows};
+  return {open: openProjectModal, close: () => openNP(false), recalcNeedHoursFromDeptRows, syncDeptHoursRowsForProject};
 };

@@ -409,7 +409,86 @@ SOFTWARE.
       .dp-header button,.mobile-gantt-segments button,.cap-mobile-modebar button{min-width:44px;min-height:44px}
       .dp-header .dp-toolbar,.dp-header .dp-lenses,.dp-header .dp-scales,.mobile-gantt-segments{flex-wrap:wrap}
       .dp-header .dp-btn[data-cws-icon]::before{margin:0}
-    }`;
+    }
+    /* R06: size command surfaces only. Leave row geometry, print and hidden states intact. */
+    @media screen {
+      :root { --cws-command-h:32px; --cws-command-gap:8px }
+      html body:not(.printing) :is(.pa-actions,.dp-groupbar,.r02-module-actions,.r02-project-actions,.admin-data-actions,.cap-toolrow,.dp-header .dp-toolbar,.dp-header .dp-lenses,.dp-header .dp-scales,.dp-header .dp-departments,.r02-settings-main-tabs,.table-toolbar,.cws-modal-actions,.mobile-card-actions){
+        gap:var(--cws-command-gap)!important; align-items:center!important
+      }
+      html body:not(.printing) :is(.r02-module-actions,.r02-project-actions,.admin-data-actions,.cap-toolrow,.cap-planning-tabs,.cap-mobile-tools,.dp-header,.r02-settings-main-tabs,.table-toolbar,.cws-modal-actions,.mobile-search-card,.mobile-card-actions,.mobile-status-chips,.r02-settings-card,.mobile-gantt-head,.mobile-projects-actions,.tabs,#ganttToolbar,.r02-project-access,.gantt-project-access) :is(button,.btn,select,input[type=search],input[type=date],.dp-btn,summary.btn):not(.iconbtn,.bar,.project-result,.dp-icon-btn,.dp-grip,.cap-cell-value){
+        box-sizing:border-box!important;min-height:var(--cws-command-h)!important;height:auto!important;align-items:center!important;justify-content:center;line-height:1.25!important
+      }
+      html body:not(.printing) #ganttToolbar :is(.r13-toolbar-group,.r13-context-filters,.r02-toolbar-row,.gantt-toolbar-choice){gap:8px!important;align-items:center!important}
+      html body:not(.printing) #ganttToolbar #projectSearch{height:var(--cws-command-h)!important}
+      html body:not(.printing) #ganttToolbar .r13-context-filters{flex-wrap:wrap;flex:1 1 715px!important}
+      html body:not(.printing) #ganttToolbar .r13-context-filters #projectPicker{flex:2 1 178px;min-width:0}
+      html body:not(.printing) #ganttToolbar .r13-context-filters :is(#deptSel,#resourceSel){flex:1 1 115px;width:115px!important;min-width:0}
+      html body:not(.printing) #ganttToolbar #resetR03{flex:0 0 auto;width:auto!important}
+      html body:not(.printing) #ganttToolbar #revisionsBtn+.r05-revision-menu{margin-left:-3px}
+      html body:not(.printing) #ganttToolbar .r13-period-controls{flex-wrap:wrap}
+      html body:not(.printing) :is(.dp-header .dp-toolbar,.dp-header .dp-departments,.dp-header .dp-scales,.r02-project-actions,.cap-toolrow,.cap-planning-tabs,.r02-settings-main-tabs){flex-wrap:wrap!important}
+      html body:not(.printing) .dp-header .dp-scales{overflow:visible!important}
+      html body:not(.printing) .dp-header :is(.dp-btn,button){white-space:normal!important;line-height:1.25}
+      html body:not(.printing) .dp-header [data-hour-r04]{border:1px solid #b5cbe6;border-radius:6px;color:inherit;background:transparent;padding:0 9px;cursor:pointer;font:inherit}
+      html body:not(.printing) :is(.r02-project-actions,.dp-header,.cap-tools,.r02-settings-main-tabs,#ganttToolbar) button[data-cws-icon]:not([data-compact])::before{margin-inline-end:4px!important;vertical-align:-3px}
+      html body:not(.printing) :is(.r02-project-actions,.cap-toolrow,.r02-settings-main-tabs,.dp-header) button[data-cws-icon]{column-gap:2px!important}
+    }
+    @media screen and (min-width:901px){html body:not(.printing) #ganttToolbar .r13-context-filters:not([hidden]){display:flex!important}}
+    @media screen and (max-width:760px),screen and (pointer:coarse){
+      :root{--cws-command-h:44px}
+      html body:not(.printing) :is(.mobile-gantt-head,.mobile-projects-actions,.cap-mobile-period,.mobile-card-actions) button{min-width:44px!important}
+      html body:not(.printing) :is(#mobileNewProject,#mobileProjectSel,#mobileGanttMore,.mobile-search-card input){height:44px!important}
+    }
+    @media screen and (min-width:761px) and (pointer:fine){
+      html body:not(.printing) :is(.r02-project-actions,.pa-actions,.r02-settings-main-tabs,.dp-groupbar,.tabs,.cws-selection-bar) :is(button.btn,button,input[type=search]){min-height:32px!important;padding-block:4px!important;line-height:1.25!important}
+    }
+    @media screen and (max-width:760px){
+      html body:not(.printing) #settingsHome,html body:not(.printing) #settingsHome :is(.r02-settings-secondary,.r02-settings-card,.r02-settings-row,label,select,input:not([type=checkbox])){min-width:0!important;max-width:100%!important;box-sizing:border-box}
+      html body:not(.printing) #settingsHome{grid-template-columns:minmax(0,1fr)!important}
+      html body:not(.printing) #settingsHome .r02-settings-row{display:flex;flex-wrap:wrap;gap:8px}
+      html body:not(.printing) #settingsHome .r02-settings-row label{flex:1 1 152px}
+      html body:not(.printing) .dp-header .dp-toolbar:has(>[data-dp=date]){
+        display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px!important
+      }
+      .dp-header .dp-toolbar:has(>[data-dp=date]) :is(h2,.dp-scales){grid-column:1/-1}
+      .dp-header .dp-toolbar:has(>[data-dp=date]) [data-action=custom-range],.dp-header .dp-toolbar:has(>[data-dp=date]) [data-action=today]{grid-column:span 3}
+      html body:not(.printing) .dp-header .dp-toolbar [data-dp=date]{grid-column:span 4;width:100%!important;min-width:0}
+      .dp-header .dp-toolbar:has(>[data-dp=date]) [data-action=add-assignment]{grid-column:1/-1}
+      .dp-header .dp-toolbar:has(>[data-dp=date]) :is([data-action=prev],[data-action=next]){min-width:0!important;width:100%}
+      html body:not(.printing) .cap-mobile-card-footer button{min-height:44px!important}
+
+      html body:not(.printing) :is(.r02-settings-main-tabs,.mobile-status-chips,.cap-planning-tabs,.dp-header .dp-scales,.dp-header .dp-departments){height:auto!important;max-height:none!important;align-items:stretch!important;white-space:normal!important;flex-wrap:wrap!important}
+      html body:not(.printing) .r02-settings-main-tabs button{flex:1 1 108px!important;padding-inline:5px!important;white-space:normal!important}
+      html body:not(.printing) .cap-planning-tabs :is(button,span){flex:1 1 auto!important;min-width:0!important;padding-inline:5px!important;text-align:center;white-space:normal!important}
+      html body:not(.printing) .mobile-status-chips{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
+      html body:not(.printing) .mobile-status-chips button{width:100%!important}
+      html body:not(.printing) .dp-board .dp-header .dp-scales{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%!important}
+      html body:not(.printing) .dp-board .dp-header .dp-scales button{width:100%!important;min-width:0!important;white-space:normal!important;padding-inline:3px!important}
+      html body:not(.printing) .dp-header .dp-scales [data-hour-r04]{grid-column:1/-1}
+      html body:not(.printing) .dp-header .dp-subnav{flex-wrap:wrap!important;gap:6px!important}
+      html body:not(.printing) .dp-header .dp-departments{overflow:visible!important}
+    }
+    @media screen and (min-width:1051px){
+      html body:not(.printing) .dp-header .dp-toolbar .dp-search{flex:1 1 152px!important;width:152px!important;min-width:130px!important;max-width:340px}
+      html body:not(.printing) .dp-header .dp-toolbar .dp-select{max-width:148px}
+      html body:not(.printing) .dp-header .dp-toolbar .dp-btn{padding-inline:5px!important}
+      html body:not(.printing) .dp-header .dp-toolbar{margin-block:4px!important}
+      html body:not(.printing) .dp-header .dp-toolbar .dp-grow{min-width:0}
+    }
+    @media screen and (min-width:761px){
+      html body:not(.printing) .dp-board .dp-header{max-height: min(33vh,320px);overflow:auto;flex-shrink:0}
+      html body:not(.printing) .dp-board .dp-header:has(.dp-filters:not([hidden])){max-height:44vh}
+    }
+
+@media screen and (min-width:761px) and (max-height:800px){html body.capacity-r02:not(.cap-printing) .cap-tools{padding-bottom:2px!important} html body.capacity-r02:not(.cap-printing) .cap-toolrow{padding-block:0!important}}
+
+    @media screen and (min-width:900px) and (min-height:580px){
+      .dp-board .r02-split-pane .r02-pane-controls{min-height:60px;padding-block:4px}
+      .dp-board .r02-split-pane h3{padding-block:6px}
+      .dp-calendar .dp-dated-grip{scroll-margin-block:86px}
+    }
+`;
   const selector='button,a.btn,[role=button],summary.btn,iframe,#storagePill';
   const installed=new WeakSet();
   function install(doc){
@@ -418,6 +497,7 @@ SOFTWARE.
     const style=doc.createElement('style');style.textContent=css;doc.head.append(style);
     function apply(b){
       if(b.tagName==='IFRAME'){
+        if(b.id!=='appFrame')return;
         const load=()=>{try{install(b.contentDocument);}catch{}};
         b.addEventListener('load',load);load();return;
       }
