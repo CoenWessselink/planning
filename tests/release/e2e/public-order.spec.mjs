@@ -52,8 +52,8 @@ async function checkoutFixture(page,baseURL) {
     if (path === '/api/billing/catalog') return send({plans,mode:'live',termsVersion:'test-terms',orderIntakeAvailable:true,checkoutAvailable:true});
     if (path === '/api/billing/draft') return send({draftId});
     if (path === '/api/companies') return send({user:{email:accountEmail},selectedCompanyId:'company-1',companies:[{id:'company-1',name:billing.name,role:'admin',status:'pending'}]});
-    if (path === '/api/billing/draft-details') return send({planId:'standard-year',billing});
-    if (path === '/api/billing/methods') return send({available:true,methods:[{id:'ideal'}]});
+    if (path === '/api/billing/draft-details') return send({planId:'standard-year',billing,method:'creditcard'});
+    if (path === '/api/billing/methods') return send({available:true,methods:[{id:'ideal'},{id:'creditcard'}]});
     if (path === '/api/billing/checkout') return send({orderId:'test-order'});
     return route.fallback();
   });
@@ -73,15 +73,23 @@ test('new public order reviews the plan and invoice before verifying the buyer a
   await expect(page.locator('[data-checkout-review]')).toContainText('724,79');
   await expect(page.locator('[data-checkout-review]')).toContainText(billing.email);
   await expect(page.locator('[data-checkout-review]')).toContainText(accountEmail);
-  await expect(page.locator('[name=acceptTerms]')).toBeHidden();
+  await expect(page.locator('[name=acceptTerms]')).not.toBeChecked();
+  await expect(page.getByRole('link',{name:'Voorwaarden',exact:true})).toHaveAttribute('target','_blank');
+  await page.locator('[data-checkout-next="1"]').click();
+  await expect(page.locator('[name=acceptTerms]')).toBeFocused();
+  await page.locator('[name=acceptTerms]').check();
   expect(calls.map(call=>call.path)).toEqual(['/api/billing/catalog']);
+  await page.getByRole('button',{name:'Verder naar betaalkeuze'}).click();
+  await expect(page).toHaveURL(/\/betalen\//);
+  await page.locator('[name=method][value=creditcard]').check();
+  expect(calls.some(c=>c.path.endsWith('/draft'))).toBe(false);
   await page.getByRole('button',{name:'E-mailadres bevestigen en verder'}).click();
   await expect(page).toHaveURL(/\/inloggen\/#cws-order\?/);
   const handoff=new URL('/beheer/?'+new URL(page.url()).hash.slice(11),app);
   expect([...handoff.searchParams.keys()].sort()).toEqual(['draft','lang','plan']);
   await expect(page.getByRole('button',{name:'Sign in with code'})).toBeVisible();
   expect(handoff.searchParams.get('draft')).toBe(draftId);
-  expect(calls.filter(call=>call.path==='/api/billing/draft').map(call=>call.body)).toEqual([{planId:'standard-year',accountEmail,billing}]);
+  expect(calls.filter(call=>call.path==='/api/billing/draft').map(call=>call.body)).toEqual([{planId:'standard-year',accountEmail,billing,method:'creditcard',acceptTerms:true,termsVersion:'test-terms'}]);
 
   // Continue in the authorized app with the result of identity and company selection.
   await page.goto('/betalen/?'+new URLSearchParams({plan:'standard-year',company:'company-1',draft:draftId}));
@@ -95,7 +103,7 @@ test('new public order reviews the plan and invoice before verifying the buyer a
   await page.locator('[data-checkout-next="1"]').click();
   await page.getByRole('button',{name:'Betaling bevestigen'}).click();
   await expect(page).toHaveURL(/\/betalen\/status\/\?orderId=test-order/);
-  expect(calls.filter(call=>call.path==='/api/billing/checkout').map(call=>call.body)).toEqual([expect.objectContaining({planId:'standard-year',billing,draftId,acceptRecurring:true,acceptTerms:true})]);
+  expect(calls.filter(call=>call.path==='/api/billing/checkout').map(call=>call.body)).toEqual([expect.objectContaining({planId:'standard-year',billing,draftId,method:'creditcard',acceptRecurring:true,acceptTerms:true})]);
 });
 
 test('generic checkout asks for an explicit period and handles a closed catalog on the public site',async({page,baseURL})=>{
@@ -146,9 +154,12 @@ for (const [lang,label] of [['nl','E-mailadres voor facturatie (optioneel)'], ['
     await invoice.fill('');
     await next.click();
     await expect(page.locator('[data-checkout-review] .review-block').nth(1)).toContainText(accountEmail);
+    await page.locator('[name=acceptTerms]').check();
     await page.locator('[data-checkout-next="1"]').click();
+    await expect(page.locator('[name=method][value=ideal]')).toBeChecked();
+    await page.locator('button[type=submit]').last().click();
     await expect(page).toHaveURL(/\/inloggen\/#cws-order\?/);
-    expect(calls.filter(call=>call.path==='/api/billing/draft').map(call=>call.body)).toEqual([{planId:'standard-month',accountEmail,billing:data}]);
+    expect(calls.filter(call=>call.path==='/api/billing/draft').map(call=>call.body)).toEqual([{planId:'standard-month',accountEmail,billing:data,method:'ideal',acceptTerms:true,termsVersion:'test-terms'}]);
     expect(calls.some(call=>call.path==='/api/billing/checkout')).toBe(false);
   });
 }

@@ -1095,14 +1095,29 @@
       text("[data-account-label]", () => _t("Uw e-mailadres voor toegang *"), checkout);
       text("[data-account-help]", () => _t("Bevestig dit adres na het controleren van uw bestelling. Voor facturen mag u een ander e-mailadres gebruiken."), checkout);
       text(".checkout-section-title + .form-intro", () => _t("Vul uw contact- en factuurgegevens in."), checkout);
-      // Consent is recorded only in the verified company checkout, against its current terms and prices.
-      for (const control of [checkout.elements.acceptTerms, checkout.elements.acceptRecurring, checkout.elements.acceptBusiness]) {
+      // The public review and the verified company approval are distinct.
+      for (const control of [checkout.elements.acceptRecurring, checkout.elements.acceptBusiness]) {
         control.disabled = true;
         control.closest("label").hidden = true;
       }
-      const verify = $("[data-checkout-next='1']",checkout);
-      CWSUI.setText(verify, () => _t("E-mailadres bevestigen en verder"));
-      text("[data-checkout-step='2'] span:last-child", () => _t("Verifiëren en betalen"));
+      const consent=$("[data-legal-consent]",checkout);
+      const terms=document.createElement("a");
+      terms.href=new URL(legal?.documents.find(d=>d.id==="terms")?.url || $("a",consent)?.href || "/voorwaarden/",publicOrigin||location.origin).href;
+      terms.target="_blank";terms.rel="noopener";terms.className="text-link";
+      const before=document.createElement("span"),after=document.createElement("span");
+      consent.removeAttribute("data-cws-i18n-node");
+      consent.replaceChildren(before," ",terms,after);
+      const labels=()=>({
+        nl:["Ik ga akkoord met de","Voorwaarden",", de verwerkersovereenkomst en de afspraken over gegevens en overstappen.","Verder naar betaalkeuze","Betaalkeuze","Kies uw betaalmethode. Bevestig daarna uw e-mailadres om de bestelling af te ronden."],
+        en:["I agree to the","Terms",", data processing agreement and data transfer arrangements.","Choose payment method","Payment method","Choose a payment method, then verify your email to complete your order."],
+        de:["Ich akzeptiere die","Bedingungen",", den Auftragsverarbeitungsvertrag und die Vereinbarungen zum Datenwechsel.","Weiter zur Zahlungsart","Zahlungsart","Wählen Sie die Zahlungsart und bestätigen Sie anschließend Ihre E-Mail-Adresse."]
+      }[L.get()]);
+      CWSUI.setText(before,()=>labels()[0]);CWSUI.setText(terms,()=>labels()[1]);CWSUI.setText(after,()=>legal?labels()[2]:".");
+      text("[data-checkout-next='1']",()=>labels()[3],checkout);
+      text("[data-checkout-step='2'] span:last-child",()=>labels()[4]);
+      text("[data-checkout-stage='2'] .form-intro",()=>labels()[5],checkout);
+      text("button[type=submit]",()=>_t("E-mailadres bevestigen en verder"),checkout);
+      $("[data-checkout-stage='2'] .form-note",checkout).hidden=true;
     } else {
       text("[data-checkout-company]",() => company.name||_t("Uw bedrijfsomgeving"));
       text("[data-checkout-identity]",() => _t("Aangemeld als ")+paymentContext.email);
@@ -1170,11 +1185,15 @@
     }
     async function advance(step) {
       if(paymentBlocked||checkoutBusy||!stageValid(step))return;
-      if (!publicEntry || step === 0) {review();changeStage(step+1);return;}
-      if (!stageValid(0)) return;
+      if(step<2){
+        review();changeStage(step+1);
+        if(publicEntry && step===1)await updatePlan({selectPayment:true});
+        return;
+      }
+      if (!publicEntry || !methodsReady || !stageValid(0) || !stageValid(1) || !checkout.elements.acceptTerms.checked) return;
       checkoutBusy = true;
       const controls = $$("button,input,select",checkout).filter(control => !control.disabled);
-      const payload = {planId:planSelect.value,accountEmail:checkout.elements.accountEmail.value.trim(),billing:billingValue()};
+      const payload = {planId:planSelect.value,accountEmail:checkout.elements.accountEmail.value.trim(),billing:billingValue(),method:checkout.elements.method.value,acceptTerms:true,termsVersion:catalog.termsVersion,...(legal?{legalDigest:legal.sha256}:{})};
       controls.forEach(control => control.disabled = true);
       checkout.setAttribute("aria-busy","true");
       const restoreForm = () => {
@@ -1212,7 +1231,7 @@
       text("[data-summary-net]", () => money(plan.amountCents, plan.currency));text("[data-summary-tax]", () => money(total - plan.amountCents, plan.currency));text("[data-summary-total]", () => money(total, plan.currency));text("[data-payment-total]", () => money(total, plan.currency));
       recurringConsent.hidden = publicEntry || plan.paymentType !== "recurring";
       checkout.elements.acceptRecurring.required = plan.paymentType === "recurring";
-      if(!options.languageOnly){
+      if(!options.languageOnly && !options.selectPayment){
         checkout.elements.acceptRecurring.checked = false;checkout.elements.acceptTerms.checked=false;
         if(checkout.elements.acceptBusiness)checkout.elements.acceptBusiness.checked=false;
       }
@@ -1224,9 +1243,9 @@
         text("[data-payment-help]", () => _t("Vraag een offerte aan voor uw buitenlandse factuuradres via de contactpagina."));
         return;
       }
-      if (publicEntry) return;
+      if (publicEntry && currentStep!==2) return;
       try {
-        const result = await paymentApi("/api/billing/methods?planId=" + encodeURIComponent(plan.id) + "&country=" + encodeURIComponent(checkout.elements["billing-country"].value));
+        const result = await (publicEntry?api:paymentApi)("/api/billing/methods?planId=" + encodeURIComponent(plan.id) + "&country=" + encodeURIComponent(checkout.elements["billing-country"].value));
         if (sequence !== methodRequest) return;
         const methods = Array.isArray(result.methods) ? result.methods.filter(item => /^[a-z][a-z0-9_]{0,40}$/.test(item.id)) : [];
         if (!result.available || !methods.length) {text("[data-payment-help]", () => _t("Er is voor deze keuze momenteel geen betaalmethode beschikbaar."));return;}
@@ -1244,7 +1263,7 @@
         methods.forEach((method,index)=>{
           const label=document.createElement("label");label.className="payment-option";
           const radio=document.createElement("input");radio.type="radio";radio.name="method";radio.value=method.id;radio.required=true;
-          const preferred=options.languageOnly?previousMethod:resumeOrder?.method;
+          const preferred=options.languageOnly || options.selectPayment?previousMethod:resumeOrder?.method || (draft?.planId===plan.id?draft?.method:null);
           radio.checked=preferred&&methods.some(m=>m.id===preferred)?method.id===preferred:index===0;
           const copy=document.createElement("span");copy.className="payment-option-copy";
           const name=document.createElement("strong");name.id="payment-method-name-"+method.id;CWSUI.setText(name, () => methodNames[method.id]||method.name||method.id);copy.append(name);radio.setAttribute("aria-labelledby",name.id);
@@ -1255,7 +1274,7 @@
         });
         explainSelectedMethod();
         methodsReady=true;submit.disabled=false;
-        text("[data-payment-help]",() => catalog.mode==="test"?_t("U doorloopt de testomgeving van de betaalprovider."):_t("U gaat voor de betaling verder via Mollie."));
+        text("[data-payment-help]",() => publicEntry?_t("E-mailadres voor toegang")+" · "+checkout.elements.accountEmail.value.trim():catalog.mode==="test"?_t("U doorloopt de testomgeving van de betaalprovider."):_t("U gaat voor de betaling verder via Mollie."));
       }catch(error){if(sequence===methodRequest)text("[data-payment-help]",() => errorMessage(error));}
     }
     planSelect.addEventListener("change",updatePlan);checkout.elements["billing-country"].addEventListener("change",updatePlan);
@@ -1272,7 +1291,7 @@
       if(paymentBlocked||checkoutBusy)return;
       // Pressing Enter in an earlier step advances only to that step's review.
       if(currentStep<2){await advance(currentStep);return;}
-      if(publicEntry)return;
+      if(publicEntry){await advance(2);return;}
       if(!methodsReady||![0,1,2].every(stageValid))return;
       const plan=planNow();
       const payload={planId:plan.id,method:checkout.elements.method?.value,billing:billingValue(),acceptTerms:checkout.elements.acceptTerms.checked,acceptRecurring:checkout.elements.acceptRecurring.checked,termsVersion:catalog.termsVersion,...(resumeOrderId?{resumeOrderId}:{} )};

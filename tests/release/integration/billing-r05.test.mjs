@@ -138,11 +138,13 @@ test('new installation has no invented prices or enabled checkout and performs n
 test('public order intake survives Access only for its intended login and consumes one order across retries', async t => {
   const f = await fixture(t);
   const billing = {...f.body().billing, email:'accounts@example.test', vatId:'', registrationId:'12345678'};
-  const input = {planId:'test-year', accountEmail:'A@EXAMPLE.TEST', billing};
+  const input = {method:'ideal',acceptTerms:true,termsVersion:approvedConfig.termsVersion,planId:'test-year', accountEmail:'A@EXAMPLE.TEST', billing};
   const publicContext = body => makeContext(f.db,makeRequest('https://public.example.test/api/billing/draft',{method:'POST',body}),{CWS_LOCAL_AUTH_BYPASS:'false'});
   const intake = await catalog(f.db,{});
   assert.equal(intake.orderIntakeAvailable,true);
   assert.equal(intake.checkoutAvailable,false);
+  for(const change of [{acceptTerms:false},{termsVersion:'old'},{method:''}])
+    assert.equal((await createDraft(publicContext({...input,...change}))).status,400);
   const created = await createDraft(publicContext(input));
   assert.equal(created.status,201);
   const {draftId} = await created.json();
@@ -157,7 +159,7 @@ test('public order intake survives Access only for its intended login and consum
   for (let i=0;i<2;i++) {
     const restored = await details('a@example.test');
     assert.equal(restored.headers.get('Cache-Control'),'no-store');
-    assert.deepEqual(await restored.json(),{ok:true,planId:'test-year',billing});
+    assert.deepEqual(await restored.json(),{ok:true,planId:'test-year',billing,method:'ideal'});
   }
   assert.equal((await readDraft(publicContext({draftId}))).status,401);
   assert.equal((await f.begin({draftId,billing,acceptTerms:false})).response.status,400);
@@ -181,7 +183,7 @@ test('public order intake survives Access only for its intended login and consum
 
 test('public draft intake rejects closed or invalid offers and expires and limits anonymous submissions',async t=>{
   const f = await fixture(t);
-  const input = {planId:'test-month',accountEmail:'first-admin@example.test',billing:f.body().billing};
+  const input = {method:'ideal',acceptTerms:true,termsVersion:approvedConfig.termsVersion,planId:'test-month',accountEmail:'first-admin@example.test',billing:f.body().billing};
   const context = body => f.ctx('/api/billing/draft',{method:'POST',body});
   assert.equal((await createDraft(context({...input,planId:'retired-plan'}))).status,409);
   assert.equal((await createDraft(context({...input,accountEmail:'invalid'}))).status,400);

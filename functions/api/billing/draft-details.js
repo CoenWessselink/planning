@@ -13,7 +13,8 @@ export async function onRequestPost(context) {
       .bind(lookup,Math.floor(Date.now()/1000)).first();
     if (!row) throw draftUnavailable();
     if (row.order_id) return json({ok:true,companyId:row.company_id,orderId:row.order_id});
-    return json({ok:true,planId:row.plan_id,billing:await openDraft(draftId,row.sealed_billing)});
+    const {orderPreference,...billing}=await openDraft(draftId,row.sealed_billing);
+    return json({ok:true,planId:row.plan_id,billing,...(orderPreference?{method:orderPreference.method}:{})});
   } catch (error) {
     return errorResponse(error.status ? error : httpError('Uw bestelgegevens konden niet worden opgehaald. Probeer het opnieuw.',503,'CHECKOUT_DRAFT_STORAGE'));
   }
