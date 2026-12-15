@@ -12,7 +12,7 @@ async function configure(page,baseURL){
       env:{
         CWS_LOCAL_AUTH_BYPASS:'true',CWS_APP_URL:origin,CWS_SIGN_IN_CODE_ENABLED:'true',
         CWS_ACCESS_LOGIN_METHODS:[
-          {type:'onetimepin',enabled:true},{type:'google-apps',enabled:true},
+          {type:'google-apps',enabled:true},
           {type:'passkeys',enabled:true},{type:'google',enabled:true},
           {type:'oidc',purpose:'cws-password',enabled:true}
         ]
@@ -35,6 +35,8 @@ test('91003 product login presents one action per destination and all enabled pr
     await expect(shared).toHaveAccessibleDescription(/Passkey.*CWS.*Google/i);
     await expect(panel.locator('[data-login-method]')).toHaveCount(2);
     await expect(panel.locator('[data-login-method=onetimepin]')).toHaveAccessibleName('Sign in with code');
+    await expect(panel.locator('[data-login-method=onetimepin]')).toHaveAttribute('href','https://account.cws-planning.com/account/code?lang=en&product=planning');
+    await expect(panel.locator('[data-login-email-help]')).toContainText(/acht cijfers|eight digits|acht Ziffern/);
     const destinations=await panel.locator('[data-login-method]').evaluateAll(els=>els.map(el=>el.href));
     expect(new Set(destinations).size).toBe(2);
     await expect(panel.locator('[href^="mailto:"]')).toHaveAttribute('href','mailto:info@cws-planning.nl');
@@ -62,7 +64,8 @@ test('91003 account shortcuts cannot bypass a protected sign-in continuation',as
     await page.goto('/inloggen/?next='+encodeURIComponent(destination));
     const links=page.locator('[data-login-method]');
     await expect(links).toHaveCount(1);
-    await expect(links).toHaveAttribute('data-providers','passkeys cws-password google onetimepin');
+    await expect(links).toHaveAttribute('data-providers','passkeys cws-password google');
+    await expect(page.locator('[data-login-copy]')).toContainText('Inloggen met een code');
     for(const link of await links.all())await expect(link).toHaveAttribute('href',origin+destination);
     await expect(page.locator('[data-login-account]')).toHaveCount(0);
   }

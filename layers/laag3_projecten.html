@@ -1,6 +1,6 @@
 <!doctype html><html lang="nl"><head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
-<script src="/js/core/locale-catalog.js?v=20261205-bevestigd"></script>
+<script src="/js/core/locale-catalog.js?v=20261215-menu-r1"></script>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2"/>
 <script src="../js/core/project_status_model.js?v=20261203-language-complete2"></script>
@@ -10,7 +10,7 @@
 <script defer src="../js/core/planboard-fields.js?v=20261213-upgrade-r02"></script>
 <script defer src="../js/core/planboard-excel.js?v=20261213-planbord-fix1"></script>
 <script defer src="../js/core/planboard-publication.js?v=20261213-planbord-fix1"></script>
-<script defer src="../js/core/planboard-grid.js?v=20261214-planbord-r1"></script>
+<script defer src="../js/core/planboard-grid.js?v=20261215-menu-r1"></script>
 <link rel="stylesheet" href="../css/personal-work.css?v=20261213-upgrade-r02"/>
 <script defer src="../js/core/personal-work.js?v=20261213-upgrade-r02"></script>
 <style>
@@ -210,7 +210,7 @@
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
-<script src="../js/core/ui.js?v=20261214-planbord-r1"></script>
+<script src="../js/core/ui.js?v=20261215-menu-r1"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
   // Projecturen per afdeling (prompt: enige bron voor benodigde uren richting Gantt/Capaciteit)
@@ -820,9 +820,17 @@ function bindNP(){
         <div class="mobile-project-top"><div><div class="mobile-project-nr">${esc(p.nr||id)}</div><div class="mobile-project-name">${esc(p.name||CWSL.t("Project"))}</div><div class="mobile-project-client">${esc(p.client||CWSL.t("Geen opdrachtgever"))}</div></div><span class="mobile-status-badge" style="background:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].background};color:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].text}">${esc(CWSL.t(ProjectStatus.statusFor(st,id)))}</span></div>
         <div class="mobile-project-meta"><div><span>Start</span><b>${esc(p.start||"-")}</b></div><div><span>Uren</span><b>${esc(p.needHours??0)} u</b></div><div><span>Afdeling</span><b>${deptEntries||"-"}</b></div></div>
         <div class="mobile-progress" aria-label="Voortgang ${pct}%"><i style="width:${pct}%"></i></div>
-        <div class="mobile-card-actions"><button type="button" data-open-project="${esc(id)}">Bewerk</button><button type="button" data-open-gantt="${esc(id)}">Gantt</button><button type="button" data-open-capacity="${esc(id)}">Capaciteit</button>${boardAllowed?CWSL.html`<button type="button" data-open-board="${esc(id)}">Planbord</button>`:""}</div>
+        <div class="mobile-card-actions"><button type="button" data-open-project="${esc(id)}">${canEditProjects?CWSL.t('Bewerk'):CWSL.t('Projectgegevens')}</button><button type="button" data-open-gantt="${esc(id)}">Gantt</button><button type="button" data-open-capacity="${esc(id)}">Capaciteit</button>${boardAllowed?CWSL.html`<button type="button" data-open-board="${esc(id)}">Planbord</button>`:""}<button type="button" data-project-menu aria-label="Projectacties" aria-haspopup="menu">⋯</button></div>
       </article>`;
     }).join("") : CWSL.html`<div class="mobile-project-card"><div class="mobile-project-name">Geen projecten gevonden</div><div class="mobile-project-client">Pas je zoekterm of filter aan.</div></div>`;
+    cards.querySelectorAll("[data-project-id]").forEach(card=>{
+      const trigger=card.querySelector("[data-project-menu]");
+      trigger.onclick=()=>projectSelection.openRowMenu(card.dataset.projectId,null,trigger);
+      card.oncontextmenu=event=>{
+        event.preventDefault();
+        projectSelection.openRowMenu(card.dataset.projectId,event,trigger);
+      };
+    });
     cards.querySelectorAll("[data-open-board]").forEach(btn=>btn.onclick=()=>projectDestinations(btn.dataset.openBoard).find(item=>item.key==="capaciteit-dagplanning")?.action());
     cards.querySelectorAll("[data-open-project]").forEach(btn=>btn.onclick=()=>openProjectModal(btn.dataset.openProject));
     cards.querySelectorAll("[data-open-gantt]").forEach(btn=>btn.onclick=()=>{ CWS.setState(s=>{ s.ui.activeProjectId=btn.dataset.openGantt; s.ui.lastProjectId=btn.dataset.openGantt; return s; }); window.parent?.Router?.loadApp?.("gantt"); });
@@ -1238,15 +1246,16 @@ bindNP();
   try{const saved=JSON.parse(sessionStorage.getItem(contextKey)||'null');if(saved){document.getElementById('search').value=saved.search||'';document.getElementById('fuzzyQ').value=saved.fuzzy||'';sortKey=saved.sortKey||sortKey;sortDir=saved.sortDir||sortDir;}}catch(_){}
   window.addEventListener('pagehide',()=>{try{sessionStorage.setItem(contextKey,JSON.stringify({search:document.getElementById('search').value,fuzzy:document.getElementById('fuzzyQ').value,sortKey,sortDir}));}catch(_){}},{once:true});
 
+  const canEditProjects = CWS.projects?.canEdit();
   projectSelection = UI.attachTableSelection({
     table:document.getElementById('rows').closest('table'),
     getAllKeys:()=>{const projects=CWS.getState().projects;return (projects?.order||Object.keys(projects?.byId||{})).filter(id=>projects?.byId?.[id]);},
     onEdit:id=>openProjectModal(id),
     rowActions:projectDestinations,
-    editLabel:'Project openen / bewerken',
-    onDelete:id=>confirmProjectRemoval([id]),
-    deleteLabel:'Project verwijderen…',
-    onDeleteMany:ids=>confirmProjectRemoval(ids),
+    editLabel:canEditProjects ? CWSL.t('Project openen / bewerken') : CWSL.t('Projectgegevens'),
+    onDelete:canEditProjects ? id=>confirmProjectRemoval([id]) : null,
+    deleteLabel:CWSL.t('Project verwijderen')+'…',
+    onDeleteMany:canEditProjects ? ids=>confirmProjectRemoval(ids) : null,
     filename:'projecten-selectie.csv',
     getExportRows:ids=>{
       const st = CWS.getState();

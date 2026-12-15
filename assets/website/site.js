@@ -520,7 +520,7 @@
       });
       // The broker chooses the provider. Give each distinct destination one action,
       // especially for signed invitation and checkout continuations.
-      const shared=enabled.filter(m=>!directCode || m.type!=="onetimepin");
+      const shared=enabled.filter(m=>result.signInCodeUrl!==codeUrl || m.type!=="onetimepin");
       const grouped=shared.length>1;
       if(grouped){
         const gateway=document.createElement("a");
@@ -540,6 +540,7 @@
         copy.append(title,choices);gateway.append(icon,copy);methods.append(gateway);
       }
       enabled.forEach(method=>{
+        if(method.type==="onetimepin" && result.signInCodeUrl===codeUrl && !directCode)return;
         if(grouped && shared.includes(method))return;
         const key=googleType(method.type);
         const name=signInLabels[key] || ({azureAD:_t("Microsoft"),oidc:_t("Bedrijfsaccount"),saml:_t("Bedrijfsaccount")})[key];
@@ -561,7 +562,9 @@
         copy.append(label,description);link.append(symbol,copy);methods.append(link);
       });
       primary.hidden=methods.children.length>0;
-      if(!standalone && seen.has("cws-password") && !grouped)text("[data-login-copy]",()=>_t("Kies CWS-wachtwoord op de beveiligde inlogpagina. Voor een nieuw account bevestigt u eerst uw e-mailadres en kiest u een wachtwoord. U kunt daar ook uw wachtwoord herstellen."),panel);
+      if(directCode)text("[data-login-copy]",()=>_t("Kies ‘Sign in with code’ voor een e-mail van CWS. Open voor een passkey, wachtwoord of Google de beveiligde inlogpagina."),panel);
+      else if(!standalone && seen.has("cws-password") && !shared.some(m=>m.type==="onetimepin"))text("[data-login-copy]",()=>_t("Kies voor een e-mailcode eerst ‘CWS-wachtwoord’ en daarna ‘Inloggen met een code’. Na het inloggen gaat u verder met deze link."),panel);
+      else if(!standalone && seen.has("cws-password") && !grouped)text("[data-login-copy]",()=>_t("Kies CWS-wachtwoord op de beveiligde inlogpagina. Voor een nieuw account bevestigt u eerst uw e-mailadres en kiest u een wachtwoord. U kunt daar ook uw wachtwoord herstellen."),panel);
       else if(methods.children.length)text("[data-login-copy]",() => _t("Kies uw methode op de beveiligde inlogpagina. Gebruik het e-mailadres waarmee u toegang heeft tot CWS."),panel);
       if(standalone && seen.has("cws-password")){
         const account=document.createElement("div");
@@ -580,7 +583,10 @@
         methods.after(account);
       }
       const emailHelp=$("[data-login-email-help]",panel);
-      if(emailHelp)emailHelp.hidden=!seen.has("onetimepin");
+      if(emailHelp){
+        emailHelp.hidden=!directCode && !shared.some(m=>m.type==="onetimepin");
+        if(directCode)text("p",()=>_t("Kies ‘Sign in with code’ en vul uw e-mailadres in. Voer de acht cijfers uit de CWS-mail binnen tien minuten in dezelfde browser in. Een apart CWS-wachtwoord is niet nodig."),emailHelp);
+      }
     }catch(_){text("[data-login-copy]",() => _t("Open de beveiligde inlogpagina en kies daar de beschikbare methode. Uw bedrijfstoegang wordt na het aanmelden gecontroleerd."),panel);}
   }
   setupLogin();

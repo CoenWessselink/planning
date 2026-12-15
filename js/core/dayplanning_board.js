@@ -1402,7 +1402,7 @@
       invoke("openAssignment", { ...rowDefaults(track,at), date: at.date, startTime: time(at.minute), endTime: time(Math.min(1440, at.minute + 60)), resourceId: track.dataset.resourceId });
     };
     el.oncontextmenu = event => {
-      if(event.target.closest("input,textarea,select")||view.layout==="monitor")return;
+      if(view.layout==="monitor")return;
       const node=event.target.closest("[data-assignment-id],[data-classic-line],[data-column],[data-group],[data-weekday],[data-row-drag],.dp-row-label,.dp-group-row");
       if(node&&(node.dataset.assignmentId||CP()?.canEdit?.())){event.preventDefault();showContext(node,event.clientX,event.clientY);}
     };

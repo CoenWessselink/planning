@@ -1,5 +1,50 @@
 import {test,expect} from '@playwright/test';
 import {fileURLToPath} from 'node:url';
+import {setupWork} from '../helpers/mobile-work.mjs';
+
+test('Gantt zoekt direct opnieuw na keuze, ook met focus in het projectveld',async({page,context,request,baseURL})=>{
+  await setupWork({page,context,request,baseURL},st=>{
+    st.projects.order.push('P2');
+    st.projects.byId.P2={...st.projects.byId.P1,id:'P2',nr:'Z2',name:'Brug Noord'};
+  });
+  await page.goto('/index.html?app=gantt');
+  const frame=page.frameLocator('#appFrame');
+  const search=frame.locator('#projectSearch'), selected=frame.locator('#projectSel');
+  const results=frame.locator('#projectResults');
+  await expect(search).toHaveValue('Z1 - Sporthal Zernike');
+  await search.click();
+  await expect(search).toHaveValue('');
+  await expect(results.getByRole('option')).toHaveCount(2);
+  await page.keyboard.type('noord');
+  await expect(selected).toHaveValue('P1');
+  await results.getByRole('option').click();
+  await expect(selected).toHaveValue('P2');
+  await expect(search).toHaveValue('Z2 - Brug Noord');
+  await search.click();
+  await page.keyboard.type('zer');
+  await search.click();
+  await expect(search).toHaveValue('zer');
+  await search.press('Escape');
+  await expect(search).toHaveValue('Z2 - Brug Noord');
+  await search.click();
+  await search.press('ArrowDown');
+  await expect(results.locator('[aria-selected=true]')).toHaveAttribute('data-project-id','P2');
+  await search.press('ArrowUp');
+  await search.press('Enter');
+  await expect(selected).toHaveValue('P1');
+  await expect(search).toHaveValue('Z1 - Sporthal Zernike');
+  await page.keyboard.type('z2');
+  await expect(search).toHaveValue('z2');
+  await search.press('Enter');
+  await expect(selected).toHaveValue('P2');
+  await search.click();
+  await page.keyboard.type('onbekend');
+  await expect(results.getByRole('option')).toHaveCount(0);
+  await search.press('Tab');
+  await expect(results).toBeHidden();
+  await expect(search).toHaveValue('Z2 - Brug Noord');
+});
+
 test('gedeeld projectveld behoudt selectie tot Enter en herstelt bij Escape',async({page})=>{
   await page.setContent('<cws-project-search label="Project"></cws-project-search>');
   await page.addScriptTag({path:fileURLToPath(new URL('../../../js/core/project-search.js',import.meta.url))});
@@ -9,6 +54,7 @@ test('gedeeld projectveld behoudt selectie tot Enter en herstelt bij Escape',asy
   });
   const input=page.getByRole('combobox');
   await input.focus();
+  await expect(input).toHaveValue('');
   await page.keyboard.type('staal');
   await expect(input).toHaveValue('staal');
   await expect(page.getByRole('option')).toHaveText('Hal B');
@@ -21,4 +67,13 @@ test('gedeeld projectveld behoudt selectie tot Enter en herstelt bij Escape',asy
   await input.press('ArrowDown');await input.press('ArrowDown');await input.press('Enter');
   await expect(input).toHaveValue('Hal C');
   await expect(page.locator('cws-project-search')).toHaveAttribute('data-choice','C');
+  await input.click();
+  await page.keyboard.type('staal');
+  await expect(input).toHaveValue('staal');
+  await page.getByRole('option').click();
+  await expect(input).toHaveValue('Hal B');
+  await page.keyboard.type('mont');
+  await expect(input).toHaveValue('mont');
+  await input.blur();
+  await expect(input).toHaveValue('Hal B');
 });

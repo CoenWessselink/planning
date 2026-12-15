@@ -472,8 +472,15 @@ const UI = (() => {
     const openMenu = (row, event, origin) => {
       closeMenu();
       const key = keyOf(row);
+      // Committing a pending edit can rebuild every row. Keep the requested
+      // record by key even if a filter or sort order changed during blur.
+      if (table.contains(document.activeElement) && isEditor(document.activeElement)) {
+        document.activeElement.blur();
+        row = rowByKey(key);
+        if (!row) return;
+      }
       if (!selected.has(key)) { selected.clear(); selected.add(key); anchor = key; update(); }
-      menuOrigin = origin || row.querySelector('.cws-row-menu');
+      menuOrigin = origin?.isConnected ? origin : row.querySelector('.cws-row-menu');
       menu = document.createElement('div');
       menu.className = 'cws-table-contextmenu'; menu.setAttribute('role', 'menu');
       menu.setAttribute('aria-label', CWSL.text`Rijacties: ${labelOf(row)}`);
@@ -487,17 +494,17 @@ const UI = (() => {
       };
       if (onEdit) add(editLabel, () => onEdit(key));
       for(const entry of rowActions?.(key)||[]) add(entry.label,entry.action);
-      add('Alleen deze rij selecteren', () => { selected.clear(); selected.add(key); anchor = key; update(); });
-      add('Deze rij deselecteren', () => { selected.delete(key); update(); });
-      add('Zichtbare rijen selecteren', selectVisible);
+      add(CWSL.t('Alleen deze rij selecteren'), () => { selected.clear(); selected.add(key); anchor = key; update(); });
+      add(CWSL.t('Deze rij deselecteren'), () => { selected.delete(key); update(); });
+      add(CWSL.t('Zichtbare rijen selecteren'), selectVisible);
       if (getExportRows) {
-        add(`Selectie kopiëren (${selected.size})`, copySelection);
-        add(`Selectie exporteren (${selected.size})`, exportSelection);
+        add(`${CWSL.t('Selectie kopiëren')} (${selected.size})`, copySelection);
+        add(`${CWSL.t('Selectie exporteren')} (${selected.size})`, exportSelection);
       }
-      add('Selectie wissen', clear);
+      add(CWSL.t('Selectie wissen'), clear);
       if (onDelete) add(deleteLabel, () => onDelete(key), true);
       (table.closest('.cws-modal') || document.body).appendChild(menu);
-      const bounds = (origin || row.querySelector('.cws-row-menu') || row).getBoundingClientRect();
+      const bounds = (menuOrigin || row).getBoundingClientRect();
       const x = Number.isFinite(event?.clientX) ? event.clientX : bounds.left;
       const y = Number.isFinite(event?.clientY) ? event.clientY : bounds.bottom;
       const rect = menu.getBoundingClientRect();
@@ -529,19 +536,24 @@ const UI = (() => {
       choose(keyOf(row), event, !!checkbox);
       if (!checkbox) focusRow(keyOf(row));
     };
+    const onMenuMouseDown = event => {
+      // Delay blur until we have the menu target, including on Windows where
+      // contextmenu fires on mouseup. Keep ordinary left-click editing native.
+      if ((event.button === 2 || event.target.closest('.cws-row-menu')) && event.target.closest('tbody tr[data-cws-row-key]')) event.preventDefault();
+    };
     const onContextMenu = event => {
       const row = event.target.closest('tbody tr[data-cws-row-key]');
-      if (!row || isEditor(event.target)) return;
-      event.preventDefault(); openMenu(row, event, row.querySelector('.cws-row-menu'));
+      if (!row) return;
+      event.preventDefault(); event.stopPropagation(); openMenu(row, event);
     };
     const onKey = event => {
       const row = event.target.closest('tbody tr[data-cws-row-key]');
-      if (!row || isEditor(event.target)) return;
-      const key = keyOf(row);
+      if (!row) return;
       if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
         event.preventDefault(); event.stopPropagation(); openMenu(row, null, event.target); return;
       }
-      if (event.target.closest('.cws-row-menu')) return;
+      if (isEditor(event.target) || event.target.closest('.cws-row-menu')) return;
+      const key = keyOf(row);
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') { event.preventDefault(); selectVisible(); return; }
       if (event.key === ' ' || event.key === 'Spacebar') { event.preventDefault(); choose(key, event, true); }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -586,11 +598,17 @@ const UI = (() => {
       update();
     };
     table.addEventListener('click', onClick);
+    table.addEventListener('mousedown', onMenuMouseDown);
     table.addEventListener('contextmenu', onContextMenu);
     table.addEventListener('keydown', onKey);
     bar.addEventListener('click', onBarClick);
-    const api = { refresh, clear, selectVisible, getSelectedKeys:keys, bar, destroy:() => {
+    const openRowMenu = (key,event,origin) => {
+      const row = rowByKey(String(key));
+      if (row) openMenu(row,event,origin);
+    };
+    const api = { refresh, clear, selectVisible, openRowMenu, getSelectedKeys:keys, bar, destroy:() => {
       closeMenu(); table.removeEventListener('click', onClick); table.removeEventListener('contextmenu', onContextMenu);
+      table.removeEventListener('mousedown', onMenuMouseDown);
       table.removeEventListener('keydown', onKey); bar.removeEventListener('click', onBarClick); bar.remove(); tableSelections.delete(table);
     } };
     tableSelections.set(table, api);

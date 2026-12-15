@@ -13,6 +13,25 @@ const view=row=>({id:row.id,projectId:row.project_id,revisionId:row.revision_id,
   mailAttempts:row.mail_attempts,nextMailAttemptAt:row.mail_next_attempt_at,
   acknowledgedAt:row.acknowledged_at,revokedAt:row.revoked_at});
 
+// Plain display values only. Keep the archived row, assignments and calendar private.
+// The c1…c20 keys follow the fixed CWS_COLOR_MAP in js/core/store.js.
+const barColors=['#2f6fbd','#16a34a','#f59e0b','#dc2626','#8b5cf6','#14b8a6','#f97316','#22c55e','#1e3a8a','#38bdf8',
+  '#06b6d4','#ec4899','#db2777','#4f46e5','#92400e','#84cc16','#166534','#991b1b','#6b7280','#111827'];
+function barAppearance(item,dates,stored){
+  const key=item.colorKey||item.color;
+  const appearance={};
+  if(typeof key==='string'){
+    if(/^c(?:[1-9]|1\d|20)$/.test(key))appearance.color=barColors[Number(key.slice(1))-1];
+    else if(/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(key))appearance.color=key;
+  }
+  if(['rectangle','rounded','capsule'].includes(item.barShape))appearance.barShape=item.barShape;
+  // A print selection can have different dates. Never infer working days from the elapsed period.
+  if(dates.start && dates.end && dates.start===stored.start && dates.end===stored.end &&
+    Number.isSafeInteger(stored.workdays) && stored.workdays>0 &&
+    stored.workdays<=(Date.parse(dates.end)-Date.parse(dates.start))/86400000+1)appearance.workdays=stored.workdays;
+  return appearance;
+}
+
 function revisionForRecipient(row){
   const snapshot=JSON.parse(row.snapshot_json)||{}, presentation=JSON.parse(row.presentation_json)||{};
   const date=value=>typeof value==='string' && globalThis.CWS_DayPlanningModel.validDate(value) ? value : undefined;
@@ -28,7 +47,8 @@ function revisionForRecipient(row){
     rows.push({
       id:item.id,name:typeof item.name==='string'?item.name:undefined,title:typeof item.title==='string'?item.title:undefined,
       type:typeof item.type==='string'?item.type:undefined,milestone:typeof item.milestone==='boolean'?item.milestone:undefined,
-      parent:byId.has(item.parent)?item.parent:undefined,start:date(dates.start),end:date(dates.end)
+      parent:byId.has(item.parent)?item.parent:undefined,start:date(dates.start),end:date(dates.end),
+      ...barAppearance(item,dates,schedule(item))
     });
   }
 

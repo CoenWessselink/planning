@@ -26,6 +26,16 @@ async function openGrid({page,context,request,baseURL},project=false){
   return {dialog,cell,row,col,act,menu};
 }
 
+test('rechtsklik in de actieve editor behoudt de invoer en opent het celmenu',async({page,context,request,baseURL})=>{
+  const {cell,dialog}=await openGrid({page,context,request,baseURL});
+  await cell(1).dblclick();
+  await cell(1).locator('textarea').fill('West');
+  await cell(1).locator('textarea').click({button:'right'});
+  await expect(dialog.getByRole('menu').locator('[data-act=bold]')).toBeVisible();
+  await expect(cell(1)).toHaveText('West');
+  await expect(cell(1)).toHaveAttribute('aria-selected','true');
+});
+
 test('een klik buiten de editor bevestigt de invoer én selecteert de bedoelde cel',async({page,context,request,baseURL})=>{
   const {cell,act,dialog}=await openGrid({page,context,request,baseURL});
   await cell(0).dblclick();

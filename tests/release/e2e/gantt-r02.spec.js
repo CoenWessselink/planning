@@ -129,6 +129,36 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     await expect(f.locator('#depSvg .dep-line[data-from="A"][data-to="B"]')).toHaveAttribute("data-relation","SS");
   });
 
+  test("Vroeger plannen via tabel, dialoog en selectie waarschuwt en bewaart de datum en koppeling",async({page})=>{
+    const f=await open(page);
+    const row=f.locator('#tableRows tr[data-id="B"]');
+    const verifyEarly=async (day)=>{
+      await expect(f.locator("#toast.show")).toContainText(`Uitwerking’ start op ${day}-12-2026. Volgens de voorganger is de vroegste start 03-12-2026.`);
+      const current=await model(f);
+      expect(current.sched.B.start).toBe(`2026-12-${day}`);
+      expect(current.rows.find(r=>r.id==="B").predecessor).toBe("AFS");
+      expect(current.sched.A.end).toBe("2026-12-02");
+    };
+    const start=row.locator('input[data-k="start"]');
+    await start.fill("02-12-2026");
+    await start.press("Tab");
+    await verifyEarly("02");
+    await row.locator("input.taskname").dblclick();
+    await f.locator("#mStart").fill("2026-12-01");
+    await f.locator("#modalSave").click();
+    await verifyEarly("01");
+    if(!await row.locator(".r02-row-select").isChecked())await row.locator(".r02-row-select").click();
+    page.once("dialog",dialog=>dialog.accept("1"));
+    await f.locator("#bulkShiftBtn").click();
+    await verifyEarly("02");
+    expect(await page.evaluate(()=>CWS.persistNow("linked-date-proof"))).toBe(true);
+    const reopened=await open(page);
+    const current=await model(reopened);
+    expect(current.sched.B.start).toBe("2026-12-02");
+    expect(current.rows.find(r=>r.id==="B").predecessor).toBe("AFS");
+    expect(current.revisions[0].snapshot.sched.B.start).toBe("2026-12-03");
+  });
+
   test("R02 bulk verschuiven gaat over weekend en behoudt duur",async({page})=>{
     const f=await open(page);
     await f.locator('#tableRows tr[data-id="E"] .r02-row-select').click();

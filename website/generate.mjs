@@ -168,7 +168,7 @@ for (const page of pages) {
     ...(page.path === '/' && language === 'nl' ? [] : ['assets/website/locale-catalog', 'assets/website/locale-dynamic']),
     'assets/website/locale-ui'];
   const siteTag = '<script src="/assets/website/site.js';
-  content = content.replace(siteTag, localeScripts.map(file => '<script src="/' + file + '.js?v=20261213-workflows-r01" defer></script>').join('') + siteTag);
+  content = content.replace(siteTag, localeScripts.map(file => '<script src="/' + file + '.js?v=20261215-cws-login" defer></script>').join('') + siteTag);
   if (["/voorwaarden/", "/privacy/", "/verwerkersovereenkomst/", "/gegevens-en-overstappen/"].includes(page.path)) {
     const notice = 'Deze vertaling is ter informatie. De oorspronkelijke Nederlandse tekst en de vermelde documentversie blijven leidend. De downloads bevatten het Nederlandse origineel.';
     if (language !== 'nl') content = content.replace(/(<main\b[^>]*>)/, '$1<div class="container legal-language-notice" role="note" data-cws-i18n="' + html(notice) + '">' + html(notice) + '</div>');
@@ -178,8 +178,8 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', (page.path === '/inloggen/' ? '' : providerFooter) + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261213-workflows-r01");
-  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261213-workflows-r01");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261215-cws-login");
+  content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261215-cws-login");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   {
     content = content.replace(/<track\b[^>]*srclang="(nl|de|en)"[^>]*>/g, (tag, code) => tag.replace(/\sdefault\b/g, '').replace(/>$/, code === language ? ' default>' : '>'));

@@ -109,22 +109,29 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const graph = buildNetwork(model, isWorking, true);
     if (graph.errors.length) return { ok:false, errors:graph.errors };
     const edited = new Set(editedIds.map(String));
-    const moved = new Map(), schedule = { ...model.sched };
+    const moved = new Map(), warnings = [], schedule = { ...model.sched };
     for (const id of graph.order) {
       const node = graph.nodes.get(id), row = node.row;
       if (!edited.has(id) && !node.incoming.some(edge => edited.has(edge.from) || moved.has(edge.from))) continue;
       const start = earliestStart(node, schedule, isWorking);
       if (start === node.start) continue;
+      // Only a deliberate edit may override a link. Leave the chosen dates
+      // in schedule so downstream tasks follow the actual, not suggested, end.
+      if (edited.has(id) && !row.locked) {
+        if (!isWorking(node.start)) return {ok:false, errors:[CWSL.t("Deze datum is niet planbaar volgens de bedrijfskalender. Kies een werkdag of wijzig de kalender bij Instellingen.")]};
+        warnings.push({ id, name:row.name || id, start:node.start, earliest:start });
+        continue;
+      }
       const started = Number(row.progress) > 0 || ["In uitvoering", "Gereed"].includes(row.status);
-      if (edited.has(id) || row.locked || started) {
-        return {ok:false, reason:edited.has(id) ? "predecessor" : row.locked ? "locked" : "started",
+      if (row.locked || started) {
+        return {ok:false, reason:row.locked ? "locked" : "started",
           name:row.name || id, earliest:start};
       }
       const end = shift(start, endOffset(node), isWorking);
       schedule[id] = { start, end, workdays:node.duration, explicitRange:true };
       moved.set(id, schedule[id]);
     }
-    return {ok:true, moved};
+    return {ok:true, moved, warnings};
   }
   function recalculate(model, isWorking) {
     const next = JSON.parse(JSON.stringify(model));

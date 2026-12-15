@@ -204,6 +204,33 @@ test("later toegepaste schermstijl houdt alle taakrijen en diagramregels uitgeli
   expect((await positions(frame)).rowDrift).toBeLessThan(1);
 });
 
+test("Gantt-rechtsklik werkt op invoervelden, keuzelijsten en de lege slotrij", async ({page})=>{
+  const f = await openGantt(page);
+  const row = f.locator('#tableRows tr[data-id="scroll-task-1"]');
+  const menu = f.locator('#ganttContextMenu');
+  const first = f.locator('#tableRows tr[data-id="scroll-task-0"] [data-k=name]');
+  await first.fill('Gewijzigde taak');
+  for(const field of ["name", "start", "end", "hours"]){
+    const box = await row.locator(`[data-k="${field}"]`).boundingBox();
+    await page.mouse.click(box.x+box.width/2, box.y+box.height/2, {button:"right"});
+    await expect(menu).toBeVisible();
+    await expect(menu).toHaveAttribute('data-row-id','scroll-task-1');
+    await expect(menu.locator('[data-ctx-action=open]')).toBeFocused();
+    await page.keyboard.press('Escape');
+  }
+  await expect(first).toHaveValue('Gewijzigde taak');
+  await row.locator('[data-k=name]').press('Shift+F10');
+  await menu.locator('[data-ctx-action=open]').click();
+  await expect(f.locator('#mName')).toHaveValue('Scrolltaak 2');
+  await f.locator('#modalClose').click();
+  await showAllColumns(f);
+  await row.locator('[data-k=status]').click({button:'right'});
+  await expect(menu.locator('[data-ctx-action=open]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await f.locator('#tableRows .gantt-empty-row td').first().click({button:'right'});
+  await expect(menu.locator('[data-ctx-action=add-task]')).toBeVisible();
+});
+
 for(const target of ["tabelrij", "balk"]){
   test(`rechtermuisknop op een geselecteerde ${target} behoudt de bestaande taakselectie`, async ({ page }) => {
     const frame = await openGantt(page);

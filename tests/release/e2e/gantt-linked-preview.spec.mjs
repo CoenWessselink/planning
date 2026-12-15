@@ -43,10 +43,16 @@ test("Gantt previews linked dates without writing until release", async ({ page 
 
   await page.clock.fastForward(500);
   await hold(bar,-2*day);
-  await expect(panel).toHaveAttribute("data-blocked","true");
+  await expect(panel).toHaveAttribute("data-blocked","false");
+  await expect(panel).toHaveAttribute("data-warning","true");
+  await expect(panel).toContainText(/04-12-2026.+voorganger.+07-12-2026.+Laat los/);
   await page.mouse.up();
   await expect(panel).toBeHidden();
-  expect(await schedule()).toEqual(initial);
+  await expect(frame.locator("#toast.show")).toContainText(/04-12-2026.+voorganger.+07-12-2026.+Wijziging toegepast/);
+  expect((await schedule())["ST-DEMO-1-T3"].start).toBe("2026-12-04");
+  expect((await schedule())["ST-DEMO-1-T4"]).toEqual(initial["ST-DEMO-1-T4"]);
+  await page.locator("#globalUndo").click();
+  await expect.poll(schedule).toEqual(initial);
 
   await hold(bar.locator(".handle.right"),3*day);
   const expectedStart = await panel.locator("time").first().getAttribute("datetime");

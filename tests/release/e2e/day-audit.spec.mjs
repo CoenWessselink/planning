@@ -32,6 +32,22 @@ async function open({page,context,baseURL,request}, layout, seed = dayPlanningB0
   return {f,state,booking,card,day};
 }
 
+test('tabel en klassieke week | rechtsklik op selectie en vrije invoer opent het rijmenu',async({page,context,baseURL,request})=>{
+  const {f,card,day}=await open({page,context,baseURL,request},'table');
+  await card('N03').locator('[data-select-id]').click({button:'right'});
+  await expect(f.locator('[data-context-action=edit]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await f.locator('[data-dp=layout]').selectOption('classic');
+  const monday=day(DAYPLANNING_DATE);
+  await monday.locator('header [data-action=classic-line]').click();
+  const cell=monday.locator('[data-free-cell]').first();
+  await cell.dblclick();
+  await cell.locator('input').fill('Losse regel');
+  await cell.locator('input').click({button:'right'});
+  await expect(f.locator('[data-context-action=line-duplicate]')).toBeVisible();
+  await expect(cell).toContainText('Losse regel');
+});
+
 for (const layout of ['board','table','classic','calendar']) {
   test(layout + ' | create, edit, cancel removal, delete, undo, redo and reload', async ({page,context,baseURL,request})=>{
     const {f,state,booking,card} = await open({page,context,baseURL,request}, layout);

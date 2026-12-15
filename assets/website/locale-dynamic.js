@@ -1,5 +1,17 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Kies ‘Sign in with code’ voor een e-mail van CWS. Open voor een passkey, wachtwoord of Google de beveiligde inlogpagina.": {
+    "en":"Choose ‘Sign in with code’ to receive an email from CWS. For a passkey, password or Google, continue to secure sign-in.",
+    "de":"Wählen Sie „Sign in with code“ für eine E-Mail von CWS. Für Passkey, Passwort oder Google gehen Sie zur sicheren Anmeldung."
+  },
+  "Kies voor een e-mailcode eerst ‘CWS-wachtwoord’ en daarna ‘Inloggen met een code’. Na het inloggen gaat u verder met deze link.": {
+    "en":"For an email code, choose ‘CWS-wachtwoord’, then ‘Sign in with a code’. You will return to this link after signing in.",
+    "de":"Für einen E-Mail-Code wählen Sie „CWS-wachtwoord“ und dann „Mit einem Code anmelden“. Nach der Anmeldung kehren Sie zu diesem Link zurück."
+  },
+  "Kies ‘Sign in with code’ en vul uw e-mailadres in. Voer de acht cijfers uit de CWS-mail binnen tien minuten in dezelfde browser in. Een apart CWS-wachtwoord is niet nodig.": {
+    "en":"Choose ‘Sign in with code’ and enter your email address. Enter the eight digits from the CWS email in the same browser within ten minutes. You do not need a separate CWS password.",
+    "de":"Wählen Sie „Sign in with code“ und geben Sie Ihre E-Mail-Adresse ein. Geben Sie die acht Ziffern aus der CWS-E-Mail innerhalb von zehn Minuten im selben Browser ein. Ein separates CWS-Passwort ist nicht erforderlich."
+  },
   "Verder naar veilig inloggen": {"en":"Continue to secure sign-in","de":"Weiter zur sicheren Anmeldung"},
   "CWS-wachtwoord": {"en":"CWS password","de":"CWS-Passwort"},
   "Wachtwoord vergeten?": {

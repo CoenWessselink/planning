@@ -40,7 +40,7 @@ test('the mail image must be the exact public PNG, usable from an external email
 const baseArgs = ['--environment=production', '--output=fixture-review.json'];
 const appOrigin = 'https://planning-cop.pages.dev';
 const expected = args => ({ mode: args['expected-billing-mode'], checkoutAvailable: args['expected-checkout'] === 'enabled', appOrigin });
-const productionMethods = [{type:'onetimepin',enabled:true},{type:'passkeys',enabled:true},{type:'google',enabled:true},{type:'oidc',purpose:'cws-password',enabled:true}];
+const productionMethods = [{type:'passkeys',enabled:true},{type:'google',enabled:true},{type:'oidc',purpose:'cws-password',enabled:true}];
 async function authMethods(methods) {
   const response = await getAuthMethods({
     request:new Request('https://www.cws-planning.com/api/auth-methods?next=%2Fapp%2F%3Fapp%3Dgantt'),
@@ -53,9 +53,22 @@ test('auth review verifies the CWS password and other published production metho
   for (const production of [true,false]) {
     const methods = production ? productionMethods : [];
     assert.deepEqual(reviewAuthMethods(await authMethods(methods),{production,appOrigin,expectedPath:'/app/?app=gantt'}),{
-      safeDestination:true,methods:production?['onetimepin','passkeys','google','cws-password']:[],
+      safeDestination:true,methods:production?['passkeys','google','cws-password']:[],
     });
   }
+});
+
+test('production requires the fixed CWS code route only on the standalone login', async () => {
+  const env = {CWS_APP_URL:appOrigin,CWS_ACCESS_LOGIN_METHODS:productionMethods,CWS_SIGN_IN_CODE_ENABLED:'true'};
+  const request = new Request('https://www.cws-planning.com/api/auth-methods?next=%2Fapp%2F');
+  const data = await (await getAuthMethods({request,env})).json();
+  const options = {production:true,appOrigin,expectedPath:'/app/'};
+  assert.deepEqual(reviewAuthMethods(data,options).methods,['passkeys','google','cws-password','onetimepin']);
+  for (const signInCodeUrl of [undefined,'https://other.example.test/']) {
+    assert.throws(()=>reviewAuthMethods({...data,signInCodeUrl},options));
+  }
+  const signed = await authMethods(productionMethods);
+  assert.throws(()=>reviewAuthMethods({...signed,signInCodeUrl:data.signInCodeUrl},{...options,expectedPath:'/app/?app=gantt'}));
 });
 
 test('auth review rejects missing or extra providers, provider secrets and unsafe public metadata', async () => {

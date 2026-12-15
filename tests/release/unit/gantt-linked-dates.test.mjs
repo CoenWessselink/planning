@@ -46,15 +46,39 @@ test("Existing slack and manual hour corrections survive an earlier predecessor"
   assert.deepEqual(model.rows[1].dailyHoursOverrides,{[day(15)]:6});
 });
 
-test("An edited group is never shifted twice and external predecessors still constrain it", () => {
+test("An edited group is never shifted twice and an earlier manual start keeps its link", () => {
   const model=project();
   model.sched.M=range(18,22,3);
   assert.deepEqual([...apply(model,["P","M"]).moved],[["D",range(23,23,0)]]);
   model.sched.M=range(17,21,3);
-  const rejected=apply(model,["M"]);
-  assert.equal(rejected.reason,"predecessor");
-  assert.equal(rejected.earliest,day(18));
-  assert.equal(rejected.moved,undefined);
+  const before=structuredClone(model);
+  const result=apply(model,["M"]);
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.warnings,[{id:"M",name:"Montage",start:day(17),earliest:day(18)}]);
+  // Follow the chosen end on Monday, not the theoretical end on Tuesday.
+  assert.deepEqual([...result.moved],[["D",range(22,22,0)]]);
+  assert.deepEqual(model,before);
+  assert.equal(engine.recalculate(model,weekday).model.sched.M.start,day(18));
+});
+
+test("Multiple manual exceptions including a milestone are warned without changing any selected date", () => {
+  const model=project();
+  model.sched.D=range(15,15,0);
+  const result=apply(model,["M","D"],iso=>weekday(iso)&&iso!==day(18));
+  assert.equal(result.ok,true);
+  assert.equal(result.moved.size,0);
+  assert.deepEqual(result.warnings.map(x=>[x.id,x.start,x.earliest]),[
+    ["M",day(14),day(21)],["D",day(15),day(17)]
+  ]);
+});
+
+test("An early start cannot bypass a locked successor or an invalid calendar date", () => {
+  const model=project();
+  model.rows[2].locked=true;
+  model.sched.D=range(15,15,0);
+  assert.equal(apply(model,["M"]).reason,"locked");
+  model.sched.M=range(12,16,3);
+  assert.equal(apply(model,["M"]).ok,false);
 });
 
 test("Locked or started successors reject the entire move, even at the end of a chain", () => {

@@ -45,12 +45,12 @@ test('signed handoffs and explicit destinations never leave Access even if code 
     '/betalen/status/?orderId=order_test&company=test','/app/?company=test#project-123','/app/']){
     await page.goto('/inloggen/?next='+encodeURIComponent(next));
     await expect(page.locator(codeButton)).toHaveCount(0);
-    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers','passkeys google onetimepin');
+    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers','passkeys google');
     await expect(page.locator('[data-login-method=access]')).toHaveAttribute('href',origin+next);
   }
   await page.goto('/inloggen/?plan=standard-month');
   await expect(page.locator(codeButton)).toHaveCount(0);
-    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers','passkeys google onetimepin');
+    await expect(page.locator('[data-login-method=access]')).toHaveAttribute('data-providers','passkeys google');
     await expect(page.locator('[data-login-method=access]')).toHaveAttribute('href',origin+'/beheer/?start=1&plan=standard-month');
 });
 

@@ -57,3 +57,58 @@ test('a shared Gantt places its frozen phases, tasks and milestones on the selec
     await page.screenshot({path:testInfo.outputPath('recipient-'+lang+'.png'),fullPage:true});
   }
 });
+
+test('a long shared revision fits the active work and keeps the full period and pinned names available',async({page})=>{
+  const posts=[];
+  const rows=[
+    {id:'phase',type:'summary',name:'Montage'},
+    {id:'work',parent:'phase',name:'Werkplaatstekeningen',color:'#f59e0b',barShape:'capsule',workdays:5},
+    {id:'end',name:'Oplevering',milestone:true},
+    {id:'other',name:'Privé'}
+  ];
+  const printRows=[
+    {id:'phase',start:'2026-12-28',end:'2027-01-29'},
+    {id:'work',start:'2026-12-28',end:'2027-01-01'},
+    {id:'end',start:'2027-01-29',end:'2027-01-29'}
+  ];
+  await page.route('**/api/revision-deliveries*',route=>{
+    if(route.request().method()==='POST')posts.push(route.request().postDataJSON());
+    return route.fulfill({json:{
+      delivery:{projectId:'P1',createdBy:'planning@example.test',acknowledgedAt:'2026-12-01T10:00:00Z'},
+      revision:{revNo:'R02',hasPdf:true,snapshot:{project:{name:'Woongebouw'},rows,printRows},
+        presentation:{periodSelected:true,period:{start:'2026-11-16',end:'2027-11-15'}}}
+    }});
+  });
+  for(const width of [1250,320]){
+    await page.setViewportSize({width,height:800});
+    await page.goto('/revisie/?id=frozen&lang=nl');
+    const chart=page.locator('.revision-scroll'),bar=chart.locator('.revision-task');
+    await expect(page.locator('.revision-period')).toHaveText('21 dec 2026 – 5 feb 2027');
+    await expect(chart.locator('li')).toHaveCount(3);
+    await expect(chart).not.toContainText('Privé');
+    await expect(bar).toHaveCSS('background-color','rgb(245, 158, 11)');
+    await expect(bar).toHaveAttribute('data-shape','capsule');
+    await expect(bar.locator('b')).toHaveText('5 d');
+    const fitWidth=(await bar.boundingBox()).width;
+    await page.getByText('Volledig',{exact:true}).click();
+    await expect(page.locator('.revision-period')).toHaveText('16 nov 2026 – 15 nov 2027');
+    expect((await bar.boundingBox()).width).toBeLessThan(fitWidth);
+    const task=chart.locator('strong').nth(1),x=(await task.boundingBox()).x;
+    await page.getByText('Weken',{exact:true}).click();
+    await expect(chart.locator('.revision-minor')).toContainText('53');
+    await page.getByText('Dagen',{exact:true}).click();
+    await expect(chart.locator('.revision-major')).toContainText('Week 53');
+    await expect(chart.locator('.revision-minor span')).toHaveCount(365);
+    await chart.evaluate(el=>el.scrollLeft=el.scrollWidth);
+    expect((await task.boundingBox()).x).toBeCloseTo(x,0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.emulateMedia({media:'print'});
+    await expect(chart).toHaveCSS('max-height','none');
+    await expect(page.locator('.revision-scales')).toBeHidden();
+    expect(await chart.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    await page.emulateMedia({media:'screen'});
+    await page.getByText('Passend',{exact:true}).click();
+    expect((await bar.boundingBox()).width).toBeCloseTo(fitWidth,0);
+  }
+  expect(posts).toEqual([]);
+});

@@ -4,6 +4,9 @@
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
   "Werkbalk": {"en": "Toolbar", "de": "Werkzeugleiste"},
+  "Alleen deze rij selecteren": {"en":"Select only this row","de":"Nur diese Zeile auswählen"},
+  "Deze rij deselecteren": {"en":"Deselect this row","de":"Diese Zeile abwählen"},
+  "Project openen / bewerken": {"en":"Open / edit project","de":"Projekt öffnen / bearbeiten"},
   "Focus": {"en": "Focus", "de": "Fokus"},
   "Uitgebreid": {"en": "Advanced", "de": "Erweitert"},
   "Minder acties": {"en": "Fewer actions", "de": "Weniger Aktionen"},

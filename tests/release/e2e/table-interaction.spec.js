@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { DEFAULT_STATE_JSON } from '../../../functions/api/_shared.js';
 import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+import {setupWork} from '../helpers/mobile-work.mjs';
 
 test.use({storageState:internalCompanyStorage});
 
@@ -159,6 +160,63 @@ test('Projecten: rechtsklik behoudt selectie; toetsenbordmenu opent alleen het g
   await projectRow(frame, 6).locator('td[data-key="nr"]').click({ button:'right' });
   await expect(selected(frame)).toHaveCount(1);
   await expect(projectRow(frame, 6)).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Projecten: rechtsklik op alle veldtypen, ook direct na een bewerking, richt zich op het aangeklikte project', async ({ page }) => {
+  const frame = await openProjects(page);
+  const row = projectRow(frame, 2);
+  const menu = frame.getByRole('menu', { name:/Rijacties: TBL002 · Beta project/ });
+  await projectRow(frame, 1).locator('[data-key=name]').fill('Alpha gewijzigd');
+  for (const selector of ['[data-key=name]', '[data-key=client]', '[data-key=nr] button', '[data-key=status] select', '[data-key=needHours] button', '[data-key="dept:Engineering"] input', '[data-key=start]']) {
+    await row.locator(selector).click({ button:'right' });
+    await expect(menu.getByRole('menuitem', { name:'Gantt', exact:true })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name:'Project verwijderen…' })).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+  }
+  await expect(projectRow(frame, 1).locator('[data-key=name]')).toHaveText('Alpha gewijzigd');
+  await row.locator('[data-key=name]').press('Shift+F10');
+  await menu.getByRole('menuitem', { name:'Project openen / bewerken' }).click();
+  await expect(frame.locator('#npName')).toHaveValue('Beta project');
+  await frame.locator('#npCancel').click();
+  await row.locator('[data-key=client]').click({ button:'right' });
+  await menu.getByRole('menuitem', { name:'Gantt', exact:true }).click();
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-active-app', 'gantt');
+  await expect(frame.locator('#projectSel')).toHaveValue('table-project-2');
+});
+
+test('Projecten: rechtsklik en de actieknop op een smalle projectkaart gebruiken hetzelfde menu', async ({page}) => {
+  const f=await openProjects(page);
+  await page.setViewportSize({width:390,height:844});
+  const card=f.locator('.mobile-project-card[data-project-id="table-project-2"]');
+  const menu=f.getByRole('menu',{name:/Beta project/});
+  await card.locator('.mobile-project-name').click({button:'right'});
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await card.locator('[data-project-menu]').click();
+  await menu.getByRole('menuitem',{name:'Project openen / bewerken'}).click();
+  await expect(f.locator('#npName')).toHaveValue('Beta project');
+});
+
+test('Projecten: rechtsklik van een lezer geeft inzage zonder verwijderacties', async ({page,context,request,baseURL}) => {
+  const {headers}=await setupWork({page,context,request,baseURL});
+  const email='viewer-'+crypto.randomUUID()+'@example.test';
+  const user=await request.put('/api/users',{headers,data:{email,role:'viewer',active:true,displayName:'Lezer'}});
+  expect(user.ok(),await user.text()).toBe(true);
+  await context.setExtraHTTPHeaders({'X-CWS-Local-User-Email':email});
+  const company=await context.request.post('/api/companies',{headers:{Origin:headers.Origin},data:{action:'select',companyId:headers['X-CWS-Company']}});
+  expect(company.ok(),await company.text()).toBe(true);
+  await page.goto('/index.html?app=projecten');
+  const f=page.frameLocator('#appFrame');
+  await f.locator('#rows [data-cws-row-key=P1] [data-key=name]').click({button:'right'});
+  const menu=f.getByRole('menu',{name:/Rijacties/});
+  await expect(menu.getByRole('menuitem',{name:'Gantt'})).toBeVisible();
+  await expect(menu.getByRole('menuitem',{name:/verwijderen|bewerken/i})).toHaveCount(0);
+  await expect(f.locator('[data-selection-action=delete]')).toHaveCount(0);
+  await menu.getByRole('menuitem',{name:'Projectgegevens'}).click();
+  await expect(f.locator('#npName')).toBeDisabled();
+  await expect(f.locator('#npDelete')).toBeHidden();
+  await expect(f.locator('#npSave')).toBeHidden();
 });
 
 test('Projecten: celbewerking en ureninput wijzigen geen rijselectie en selectiekolom blijft apart van datakolommen', async ({ page, request }) => {

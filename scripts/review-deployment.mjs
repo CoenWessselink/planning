@@ -14,8 +14,8 @@ const TRUSTED_HOSTS = Object.freeze({
   website: { pages: 'cws-planning.pages.dev', custom: ['cws-planning.com', 'www.cws-planning.com'] },
   app: { pages: 'planning-cop.pages.dev', custom: ['app.cws-planning.com'] },
 });
-const SITE_JS_URL = '/assets/website/site.js?v=20261213-workflows-r01';
-const SITE_CSS_URL = '/assets/website/site.css?v=20261213-workflows-r01';
+const SITE_JS_URL = '/assets/website/site.js?v=20261215-cws-login';
+const SITE_CSS_URL = '/assets/website/site.css?v=20261215-cws-login';
 // These localized tools and guides are built after website/pages.json. Keep the
 // expected public paths independent of whichever sitemap the live site returns.
 export function expectedSitemap(renderedPages, publicOrigin, production) {
@@ -103,9 +103,15 @@ export function reviewAuthMethods(data, { production, appOrigin, expectedPath })
   assert.equal(data.provider, 'cloudflare-access'); assert.equal(data.selection, 'cloudflare-access');
   assert.equal(data.loginUrl, appOrigin + expectedPath, 'Loginbestemming wijkt af van de vertrouwde app.');
   assert.ok(Array.isArray(data.methods));
-  assert.deepEqual(data.methods.map(method => method.type), production ? ['onetimepin', 'passkeys', 'google', 'cws-password'] : [], 'Productie verwacht de vrijgegeven OTP-, Passkey-, Google- en CWS-wachtwoordmethoden; preview blijft leeg.');
+  const directCode = production && expectedPath === '/app/';
+  const expectedMethods = production ? ['passkeys', 'google', 'cws-password'] : [];
+  if (directCode) {
+    assert.equal(data.signInCodeUrl, 'https://account.cws-planning.com/account/code?lang=en&product=planning');
+    expectedMethods.push('onetimepin');
+  }
+  assert.deepEqual(data.methods.map(method => method.type), expectedMethods, 'Controleer de CWS-coderoute en de vrijgegeven inlogmethoden.');
   assert.equal(data.methodsConfigured, production);
-  assert.deepEqual(Object.keys(data).sort(), ['ok', 'provider', 'selection', 'loginUrl', 'methods', 'methodsConfigured', 'available'].sort(), 'Onverwachte velden in het openbare auth-contract.');
+  assert.deepEqual(Object.keys(data).sort(), ['ok', 'provider', 'selection', 'loginUrl', 'methods', 'methodsConfigured', 'available', ...(directCode ? ['signInCodeUrl'] : [])].sort(), 'Onverwachte velden in het openbare auth-contract.');
   for (const method of data.methods) {
     assert.deepEqual(Object.keys(method).sort(), ['type', 'label', 'icon'].sort(), 'Niet-openbare providermetadata aangetroffen.');
     assert.equal(method.icon, { onetimepin: 'mail', passkeys: 'key', google: 'google', 'cws-password': 'lock' }[method.type], 'Inlogicoon past niet bij de methode.');
@@ -375,7 +381,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   });
 
   for (const [next, expectedPath] of [
-    ['/beheer/', '/beheer/'], ['/app/?app=dashboard', '/app/?app=dashboard'],
+    ['/app/', '/app/'], ['/beheer/', '/beheer/'], ['/app/?app=dashboard', '/app/?app=dashboard'],
     ['https://invalid.example/', '/beheer/'], ['//invalid.example/', '/beheer/'],
     ['/app/../../other', '/beheer/'],
   ]) check('auth-methods:' + next, '/api/auth-methods?next=' + encodeURIComponent(next), async () => {

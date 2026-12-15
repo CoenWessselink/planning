@@ -401,6 +401,19 @@ test('recipient sees the saved print selection while the project archive retains
   assert.deepEqual(historic.snapshot.rows.map(item=>item.id),['phase','work','next','other','heading']);
   const invalid=await share('invalid',snapshot,{periodSelected:true,period:{start:'invalid',end:period.end}});
   assert.deepEqual(invalid.snapshot.rows,[]);
+  const styled=await share('styled',{...snapshot,rows:[
+    {id:'phase',type:'summary',name:'Phase 1'},
+    {id:'work',parent:'phase',name:'Lift',colorKey:'c3',barShape:'capsule',resourceId:'CREW',note:'internal'},
+    {id:'legacy',name:'Paint',colorKey:'#abc',barShape:'rectangle'},
+    {id:'invalid',name:'Test',colorKey:'url(/no)',barShape:'private'},
+    {id:'other',name:'Unshared',colorKey:'c4'}
+  ],sched:{work:{...period,workdays:2,cost:1200},legacy:{...period,workdays:3}},
+  printRows:[{id:'phase'},{id:'work',...period},{id:'legacy',...period},{id:'invalid',...period}]},presentation);
+  assert.deepEqual(styled.snapshot.rows,[phase,
+    {id:'work',parent:'phase',name:'Lift',color:'#f59e0b',barShape:'capsule',workdays:2,...period},
+    {id:'legacy',name:'Paint',color:'#abc',barShape:'rectangle',...period},
+    {id:'invalid',name:'Test',...period}
+  ]);
   const archive=await call(revisions.onRequestGet,db,'/api/revisions?projectId=P1');
   const original=archive.revisions.find(item=>item.id==='printed');
   assert.deepEqual(original.snapshot.rows,snapshot.rows);

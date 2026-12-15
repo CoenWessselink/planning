@@ -1410,9 +1410,9 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       busy=true;tools();try{adopt((await request('?id='+encodeURIComponent(id))).board);}catch(err){status(err.message);}finally{busy=false;render();}
     };
     pane.oncontextmenu=e=>{
-      if(e.target.closest('input,textarea,select'))return;
       const td=e.target.closest('td[data-r],th[data-row],th[data-col]');if(!td||!write())return;e.preventDefault();
-      finishEditor(e);
+      // The menu also applies to the cell whose editor is currently open.
+      activeEditor?.finish();
       if(!td.hasAttribute('data-r'))selectHeader(td,false,true);
       else if(td.getAttribute('aria-selected')!=='true')focusCell(+td.dataset.r,+td.dataset.c);
       menu(e.clientX,e.clientY,td.hasAttribute('data-row')?'row':td.hasAttribute('data-col')?'column':'cell');

@@ -1470,7 +1470,7 @@
   </style>
   <link rel="stylesheet" href="../css/r02.css?v=20261213-workflows-r01">
 <link rel="stylesheet" href="../css/gantt-r02.css?v=20261213-toolbar2">
-  <script src="../js/core/gantt-r02-engine.js?v=20261213-linked-dates"></script>
+  <script src="../js/core/gantt-r02-engine.js?v=20261215-linked-warnings"></script>
   <script src="../js/core/gantt-hierarchy.js?v=20261203-language-complete2"></script>
 <script src="../js/core/screen-preferences.js?v=20261213-open54"></script>
 <script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
@@ -1503,6 +1503,8 @@
   #linkedPreview{position:fixed;right:14px;top:14px;z-index:5001;pointer-events:none;max-width:min(360px,calc(100vw - 28px));box-sizing:border-box;padding:10px 14px;border-radius:8px;background:#142f4b;color:#fff;box-shadow:0 3px 14px #10274638;font:13px/1.5 "Open Sans",sans-serif;overflow-wrap:anywhere}
   #linkedPreview[hidden]{display:none}
   #linkedPreview[data-blocked="true"]{background:#843511}
+  #linkedPreview[data-warning="true"]{background:#fff7e6;color:#743500;border:1px solid #d88a21}
+  #toast{width:max-content;max-width:min(660px,calc(100vw - 28px));box-sizing:border-box;overflow-wrap:anywhere;line-height:1.45;border-radius:8px}
   #linkedPreview strong{display:block;font-weight:700}
   #linkedPreview div{display:flex;gap:12px;justify-content:space-between}
   #linkedPreview span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1526,7 +1528,11 @@
     <div class="toolbar" id="ganttToolbar" data-mode="standard" data-testid="gantt-toolbar">
       <div class="r02-toolbar-row r13-context-row" role="group" aria-label="Project en periode" data-cws-i18n-aria-label="Project en periode">
         <div class="r13-context-filters">
-          <div class="project-picker" id="projectPicker"><input class="select project project-search" id="projectSearch" type="search" autocomplete="off" placeholder="Kies project…" aria-label="Project zoeken" aria-controls="projectResults" aria-expanded="false" data-cws-i18n-aria-label="Project zoeken" data-cws-i18n-placeholder="Kies project…"><select class="select project project-native-select" id="projectSel" aria-label="Project fallback" data-cws-i18n-aria-label="Project fallback"></select><div class="project-results" id="projectResults" role="listbox" hidden></div></div>
+          <div class="project-picker" id="projectPicker">
+            <input class="select project project-search" id="projectSearch" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" placeholder="Kies project…" aria-label="Project zoeken" aria-controls="projectResults" aria-expanded="false" data-cws-i18n-aria-label="Project zoeken" data-cws-i18n-placeholder="Kies project…">
+            <select class="select project project-native-select" id="projectSel" tabindex="-1" aria-label="Project fallback" data-cws-i18n-aria-label="Project fallback"></select>
+            <div class="project-results" id="projectResults" role="listbox" hidden></div>
+          </div>
           <select class="select" id="deptSel" aria-label="Afdeling selecteren" data-cws-i18n-aria-label="Afdeling selecteren"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle afdelingen&quot;}">Alle afdelingen</option></select><select class="select" id="resourceSel" aria-label="Resource selecteren" data-cws-i18n-aria-label="Resource selecteren"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle resources&quot;}">Alle resources</option></select>
         </div>
         <div class="r13-toolbar-group r13-period-controls">
@@ -1591,7 +1597,7 @@
   <div class="modalback" id="modalBack"><div class="modal"><div class="modal-head"><b id="modalTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Taak bewerken&quot;}">Taak bewerken</b><button class="btn" id="modalClose" data-cws-i18n-node="{&quot;0&quot;:&quot;Sluiten&quot;}">Sluiten</button></div><div class="modal-body" id="modalBody"></div><div class="modal-foot"><button class="btn primary" id="modalSave" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslaan&quot;}">Opslaan</button></div></div></div>
   <div class="gantt-context-menu" id="ganttContextMenu" role="menu" aria-hidden="true"></div>
   <aside id="linkedPreview" role="status" aria-atomic="true" hidden></aside>
-  <div class="toast" id="toast"></div><datalist id="resourceOptions"></datalist>
+  <div class="toast" id="toast" role="status" aria-atomic="true"></div><datalist id="resourceOptions"></datalist>
   <script>(function(){
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
@@ -2022,7 +2028,7 @@ var CWS = window.CWS;</script>
       };
     }
 
-    function toast(msg, type){ const el=$("#toast"); el.textContent=msg; el.style.background=type==="bad"?"#991b1b":type==="warn"?"#92400e":"#172033"; el.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("show"),2200); }
+    function toast(msg, type, durationMs=2200){ const el=$("#toast"); el.textContent=msg; el.style.background=type==="bad"?"#991b1b":type==="warn"?"#92400e":"#172033"; el.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("show"),durationMs); }
     function setNotice(msg, kind="warn"){ const n=$("#notice"); if(!msg){ n.classList.add("hidden"); return; } n.textContent=msg; n.className="notice"; if(kind==="bad"){ n.style.borderColor="#fecaca"; n.style.background="#fef2f2"; n.style.color="#991b1b"; } else { n.style.borderColor="#fed7aa"; n.style.background="#fff7ed"; n.style.color="#9a3412"; } }
     function setSave(msg, kind="ok"){ const b=$("#saveBadge"); b.textContent=msg; b.className="badge "+(kind==="bad"?"bad":kind==="warn"?"warn":"ok"); }
     const MAX_SCREEN_TIMELINE_DAYS = 730;
@@ -2239,7 +2245,10 @@ var CWS = window.CWS;</script>
     function closeProjectResults(){
       const results=$("#projectResults"), input=$("#projectSearch");
       if(results){ results.hidden=true; results.innerHTML=""; }
-      if(input) input.setAttribute("aria-expanded","false");
+      if(input){
+        input.setAttribute("aria-expanded","false");
+        input.removeAttribute("aria-activedescendant");
+      }
       $(".gantt-shell")?.classList.remove("project-search-open");
       UI.projectSearchIndex=0;
     }
@@ -2262,14 +2271,16 @@ var CWS = window.CWS;</script>
       $(".gantt-shell")?.classList.add("project-search-open");
       UI.projectSearchIndex=Math.max(0,Math.min(Number(UI.projectSearchIndex)||0,Math.max(0,list.length-1)));
       if(!list.length){
+        input.removeAttribute("aria-activedescendant");
         results.innerHTML=CWSL.html('<div class="project-result-empty">Geen projecten gevonden. Zoek op nummer, naam, opdrachtgever of plaats.</div>');
         return;
       }
       results.innerHTML=list.map((p,i)=>{
         const code=p.nr||p.code||p.id||"";
         const meta=[projectClientText(p),p.status,p.id].filter(Boolean).join(" | ");
-        return CWSL.html`<button type="button" class="project-result ${i===UI.projectSearchIndex?"active":""}" role="option" aria-selected="${i===UI.projectSearchIndex?"true":"false"}" data-project-id="${esc(p.id)}"><span class="project-result-code">${esc(code)}</span><span class="project-result-name">${esc(p.name||p.title||CWSL.t("Project"))}</span><span class="project-result-meta">${esc(meta)}</span></button>`;
+        return CWSL.html`<button type="button" id="projectOption-${i}" tabindex="-1" class="project-result ${i===UI.projectSearchIndex?"active":""}" role="option" aria-selected="${i===UI.projectSearchIndex?"true":"false"}" data-project-id="${esc(p.id)}"><span class="project-result-code">${esc(code)}</span><span class="project-result-name">${esc(p.name||p.title||CWSL.t("Project"))}</span><span class="project-result-meta">${esc(meta)}</span></button>`;
       }).join("");
+      input.setAttribute("aria-activedescendant","projectOption-"+UI.projectSearchIndex);
       $$(".project-result",results).forEach(btn=>btn.onclick=()=>selectProject(btn.dataset.projectId));
     }
     function getModel(projectId){ const m = CWS?.gantt?.getProjectGantt ? CWS.gantt.getProjectGantt(projectId) : (state().ganttV2?.byProject?.[projectId] || {rows:[],sched:{}}); m.rows = Array.isArray(m.rows)?m.rows:[]; m.sched = m.sched || {}; return m; }
@@ -2293,7 +2304,7 @@ var CWS = window.CWS;</script>
       return lang==="de"?de:lang==="en"?en:nl;
     }
     function planDateEdit(model,editedIds){
-      if(!model.rows.some(row=>row.predecessor))return {ok:true,moved:new Map()};
+      if(!model.rows.some(row=>row.predecessor))return {ok:true,moved:new Map(),warnings:[]};
       const st=state(),local=linkedText;
       let plan;
       try{
@@ -2302,22 +2313,30 @@ var CWS = window.CWS;</script>
       }catch(error){return {ok:false,errors:[error.message]};}
       if(!plan.ok){
         if(plan.errors)return plan;
-        const name=plan.name,date=toNL(plan.earliest);
+        const name=plan.name;
         const reason=plan.reason==="locked"
           ? local(`‘${name}’ is vergrendeld.`,`“${name}” is locked.`,`„${name}“ ist gesperrt.`)
-          : plan.reason==="started"
-          ? local(`‘${name}’ is al gestart.`,`“${name}” has already started.`,`„${name}“ hat bereits begonnen.`)
-          : local(`‘${name}’ kan door een voorganger pas op ${date} starten.`,`A predecessor prevents “${name}” from starting before ${date}.`,`„${name}“ kann wegen eines Vorgängers erst am ${date} beginnen.`);
+          : local(`‘${name}’ is al gestart.`,`“${name}” has already started.`,`„${name}“ hat bereits begonnen.`);
         return {ok:false,errors:[local("Planning ongewijzigd. ","Schedule unchanged. ","Planung unverändert. ")+reason]};
       }
       return plan;
     }
+    function predecessorWarning(warnings,preview=false){
+      const {name,start,earliest}=warnings[0],chosen=toNL(start),expected=toNL(earliest);
+      const detail=warnings.length===1
+        ? linkedText(`‘${name}’ start op ${chosen}. Volgens de voorganger is de vroegste start ${expected}.`,`“${name}” starts on ${chosen}. Its predecessor calls for a start on or after ${expected}.`,`„${name}“ beginnt am ${chosen}. Laut Vorgänger ist der früheste Start am ${expected}.`)
+        : linkedText(`${warnings.length} taken starten eerder dan hun voorgangers toelaten.`,`${warnings.length} tasks start earlier than their predecessors allow.`,`${warnings.length} Aufgaben beginnen früher, als ihre Vorgänger zulassen.`);
+      const action=preview
+        ? linkedText("Laat los om door te gaan.","Release to proceed.","Zum Übernehmen loslassen.")
+        : linkedText("Wijziging toegepast. Koppelingen blijven behouden.","Change applied. Links retained.","Änderung übernommen. Verknüpfungen bleiben erhalten.");
+      return detail+" "+action;
+    }
     function saveDateEdit(pid, model, editedIds, message, meta={}) {
       const plan=planDateEdit(model,editedIds);
       if(!plan.ok)return plan;
-      if(!plan.moved.size)return saveModel(pid,model,message,meta);
       // Commit the drag and its consequences together, including one undo entry.
-      const next={...model,sched:{...model.sched},rows:model.rows.map(row=>{
+      const count=plan.moved.size;
+      const next=!count?model:{...model,sched:{...model.sched},rows:model.rows.map(row=>{
         const sc=plan.moved.get(String(row.id));
         if(!sc)return row;
         return {...row,duration:sc.workdays};
@@ -2325,10 +2344,10 @@ var CWS = window.CWS;</script>
       for(const [id,sc] of plan.moved)next.sched[id]={...model.sched[id],...sc};
       const result=saveModel(pid,next,message,{...meta,rowIds:[...editedIds,...plan.moved.keys()]});
       if(result.ok===false)return result;
-      const count=plan.moved.size;
-      const feedback=linkedText(`Gekoppelde taken doorgeschoven: ${count}. Capaciteit bijgewerkt.`,`Linked tasks moved later: ${count}. Capacity updated.`,`Verknüpfte Aufgaben verschoben: ${count}. Kapazität aktualisiert.`);
-      toast(feedback);
-      return {...result,linkedMoved:count};
+      const feedback=count?linkedText(`Gekoppelde taken doorgeschoven: ${count}. Capaciteit bijgewerkt.`,`Linked tasks moved later: ${count}. Capacity updated.`,`Verknüpfte Aufgaben verschoben: ${count}. Kapazität aktualisiert.`):"";
+      if(plan.warnings.length)toast([predecessorWarning(plan.warnings),feedback].filter(Boolean).join(" "),"warn",6500);
+      else if(count)toast(feedback);
+      return {...result,linkedMoved:count,linkedWarnings:plan.warnings.length};
     }
     function deepClone(value){ return JSON.parse(JSON.stringify(value ?? null)); }
     function revisionList(model){ model.revisions = Array.isArray(model.revisions) ? model.revisions : []; return model.revisions; }
@@ -2914,7 +2933,8 @@ var CWS = window.CWS;</script>
       }else{
         UI.projectId=null;
       }
-      if(document.activeElement !== $("#projectSearch")) syncProjectSearchInput(pid,st);
+      // The input keeps focus after a choice. Only an open list owns a draft query.
+      if($("#projectResults").hidden) syncProjectSearchInput(pid,st);
       $("#deptSel").innerHTML=CWSL.html('<option value="">Alle afdelingen</option>')+departments(st).map(d=>CWSL.html`<option value="${esc(d.id||d.name)}">${esc(d.name||d.id)}</option>`).join("");
       $("#deptSel").value=UI.dept||"";
       $("#resourceSel").innerHTML=CWSL.html('<option value="">Alle resources</option>')+resources(st).map(r=>CWSL.html`<option value="${esc(r.id)}">${esc(r.name||r.id)} (${esc(r.dept||"")})</option>`).join("");
@@ -3623,14 +3643,16 @@ var CWS = window.CWS;</script>
       if(!ids.length){ toast(CWSL.t("Selecteer eerst een of meer taken/fases"),"warn"); return; }
       const pid=currentProjectId(), model=modelForRender(pid);
       const selected = new Set(ids);
-      let affected = 0;
+      const changedIds = [];
       model.rows.forEach((row,index)=>{
         if(!selected.has(row.id)) return;
-        if(mutator(row,index,model)!==false) affected++;
+        if(mutator(row,index,model)!==false) changedIds.push(row.id);
       });
+      const affected=changedIds.length;
       if(affected<=0){ toast(CWSL.t("Geen regels aangepast"),"warn"); return; }
-      saveModel(pid,model,label);
-      toast(CWSL.text`${affected} regel(s) bijgewerkt`);
+      const saved=options.dateEdit?saveDateEdit(pid,model,changedIds,label):saveModel(pid,model,label);
+      if(saved.ok===false)toast(saved.errors?.[0]||CWSL.t("Opslaan mislukt."),"warn");
+      else if(!saved.linkedMoved&&!saved.linkedWarnings)toast(CWSL.text`${affected} regel(s) bijgewerkt`);
       render();
     }
     function deleteSelectedRows(){return runHierarchy("delete");}
@@ -3646,7 +3668,7 @@ var CWS = window.CWS;</script>
         const shifted=shiftScheduleByWorkdays(state(), interactionSchedule(state(),row,sc), delta);
         model.sched[row.id]={...sc,start:shifted.start,end:shifted.end,workdays:shifted.workdays,explicitRange:true};
         row.duration=shifted.workdays;
-      });
+      },{dateEdit:true});
     }
     function wireColumnDrag(){
       const ths=$$("#ganttHead th[data-col]");
@@ -3693,8 +3715,12 @@ var CWS = window.CWS;</script>
         tr.querySelector(".r02-row-menu")?.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();const box=event.currentTarget.getBoundingClientRect();showGanttContextMenu({preventDefault(){},stopPropagation(){},clientX:box.left,clientY:box.bottom},rowId,"row");});
         tr.querySelector(".twisty")?.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();togglePhase(rowId);});
         tr.querySelector(".r02-row-select")?.addEventListener("click",event=>{event.stopPropagation();selectRow(model,rowId,{ctrlKey:true,shiftKey:event.shiftKey});});
-        tr.addEventListener("keydown",event=>{if(event.key==="F10"&&event.shiftKey){event.preventDefault();const box=tr.getBoundingClientRect();showGanttContextMenu({preventDefault(){},stopPropagation(){},clientX:box.left+35,clientY:box.bottom},rowId,"row");}});
-        tr.addEventListener("contextmenu",e=>{ if(!document.body.classList.contains("gantt-readonly") && e.target.closest("input:not(.r02-row-select),textarea,select")) return; showGanttContextMenu(e,rowId,"row"); });
+        tr.addEventListener("keydown",event=>{
+          if(event.key!=="ContextMenu"&&!(event.key==="F10"&&event.shiftKey))return;
+          event.preventDefault();event.stopPropagation();
+          const box=event.target.getBoundingClientRect();
+          showGanttContextMenu({preventDefault(){},stopPropagation(){},clientX:box.left,clientY:box.bottom},rowId,"row");
+        });
         tr.addEventListener("click",e=>{selectRow(model,rowId,e);});
         tr.addEventListener("dblclick",(e)=>{
           if(e.target && (["SELECT","OPTION"].includes(e.target.tagName)||e.target.closest("button,.cws-color-picker"))) return;
@@ -4013,11 +4039,13 @@ var CWS = window.CWS;</script>
       const draft=prepareDragEdit(drag);
       if(!draft)return;
       const plan=draft.error?{ok:false,errors:[draft.error]}:planDateEdit(draft.model,draft.editedIds);
-      if(plan.ok&&!plan.moved.size)return;
+      if(plan.ok&&!plan.moved.size&&!plan.warnings.length)return;
       const card=$("#linkedPreview");
       card.dataset.blocked=String(!plan.ok);
+      card.dataset.warning=String(plan.ok&&plan.warnings.length>0);
       if(!plan.ok)card.textContent=plan.errors[0];
-      else{
+      else if(plan.warnings.length)card.textContent=predecessorWarning(plan.warnings,true);
+      if(plan.ok&&plan.moved.size){
         const heading=document.createElement("strong");
         heading.textContent=linkedText("Schuiven mee","Will move too","Werden mitverschoben");
         card.append(heading);
@@ -4089,7 +4117,7 @@ var CWS = window.CWS;</script>
         }
         saved=true;
         ganttDebug("save", { rowId:drag.rowId, ok:true, action });
-        if(!result.linkedMoved)toast(drag.handle==="move" ? CWSL.t("Taak verplaatst. Capaciteit opnieuw berekend. Opslaan wordt verwerkt.") : CWSL.t("Taak aangepast. Uren opnieuw verdeeld over werkbare dagen. Capaciteit bijgewerkt."));
+        if(!result.linkedMoved&&!result.linkedWarnings)toast(drag.handle==="move" ? CWSL.t("Taak verplaatst. Capaciteit opnieuw berekend. Opslaan wordt verwerkt.") : CWSL.t("Taak aangepast. Uren opnieuw verdeeld over werkbare dagen. Capaciteit bijgewerkt."));
       }finally{
         if(suppressClick) UI._lastDragClickSuppressUntil=Date.now()+350;
         UI._suppressSubscriberRender=false;
@@ -4598,10 +4626,21 @@ var CWS = window.CWS;</script>
     function toggleLock(rowId){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId); if(!row) return; row.locked=!row.locked; saveModel(pid,model,row.locked?"Taak vergrendeld":"Taak ontgrendeld"); render(); }
     function applyPhaseColor(rowId){ if(!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), [a,b]=blockRange(model,rowId); if(a<0) return; const color=model.rows[a].colorKey||"c1"; for(let i=a+1;i<=b;i++) model.rows[i].colorKey=color; saveModel(pid,model,"Fasekleur toegepast op onderliggende taken"); render(); }
     function runContextAction(action,rowId){ hideGanttContextMenu(); if(HIERARCHY_ACTIONS.includes(action)) return runHierarchy(action,rowId); if(!["open","today","print"].includes(action)&&!assertLiveMode()) return; const pid=currentProjectId(), model=modelForRender(pid), row=model.rows.find(r=>r.id===rowId); if(action==="open") return rowId&&openEdit(rowId); if(action==="add-under") return rowId?insertTaskAfter(rowId,false):addTask(); if(action==="add-child") return rowId?insertTaskAfter(rowId,true):addTask(); if(action==="add-task") return addTask(); if(action==="add-phase") return insertSummaryAfter(rowId); if(action==="add-milestone") return insertMilestoneAfter(rowId); if(action==="duplicate") return duplicateRow(rowId); if(action==="delete") return deleteRow(rowId); if(action==="done") return row?.type==="summary"?markBlockProgress(rowId,100):setTaskProgressFromMenu(rowId,100); if(action==="zero") return row?.type==="summary"?markBlockProgress(rowId,0):setTaskProgressFromMenu(rowId,0); if(action==="progress"){ const v=window.prompt(CWSL.t("Voortgang %"),String(row?.progress??0)); if(v!=null) setTaskProgressFromMenu(rowId,v); return; } if(action==="color") return setRowColorDropdown(rowId); if(action==="dept") return setRowDepartmentDropdown(rowId); if(action==="resource") return promptSet(rowId,"resourceId",CWSL.t("Resource wijzigen")); if(action==="pred") return openPredecessorPicker(rowId); if(action==="lock") return toggleLock(rowId); if(action==="why") return promptSet(rowId,"feedback",CWSL.t("Notitie / WHY / terugkoppeling")); if(action==="apply-color") return applyPhaseColor(rowId); if(action==="generate") return generateConfirmed(); if(action==="today") return $("#todayBtn")?.click(); if(action==="recalc") return applyPredecessors(); if(action==="print") return printA3(); }
-    function menuButtons(items){ return items.map(it=>it.sep?CWSL.html('<div class="sep"></div>'):it.title?CWSL.html`<div class="title">${esc(it.title)}</div>`:CWSL.html`<button type="button" class="${it.danger?'danger':''}" data-ctx-action="${esc(it.action)}">${esc(it.label)}</button>`).join(""); }
+    // Keep the original target through mouseup. Blurring an edited cell
+    // triggers a change event that may replace all rows before contextmenu.
+    $("#boardWrap").addEventListener("mousedown",event=>{
+      if(event.button===2||event.target.closest(".r02-row-menu"))event.preventDefault();
+    });
+    $("#tableRows").addEventListener("contextmenu",event=>{
+      const id=event.target.closest("tr[data-id]")?.dataset.id;
+      showGanttContextMenu(event,id,id?"row":"empty");
+    });
+    function menuButtons(items){ return items.map(it=>it.sep?CWSL.html('<div class="sep"></div>'):it.title?CWSL.html`<div class="title">${esc(it.title)}</div>`:CWSL.html`<button type="button" role="menuitem" class="${it.danger?'danger':''}" data-ctx-action="${esc(it.action)}">${esc(it.label)}</button>`).join(""); }
     function showGanttContextMenu(event,rowId=null,kind="empty"){
       event.preventDefault(); event.stopPropagation();
+      if(document.activeElement?.matches("#tableRows [data-k]"))document.activeElement.blur();
       const model=activeModelForRender(modelForRender(currentProjectId())); const row=rowId?model.rows.find(r=>r.id===rowId):null;
+      if(rowId&&!row)return;
       if(rowId){
         if(UI.selectedRows?.has(rowId)){
           // Keep the bulk selection; existing menu actions target the clicked task.
@@ -4685,9 +4724,15 @@ var CWS = window.CWS;</script>
       if(mobileProject) mobileProject.onchange=e=>selectProject(e.target.value);
       const projectSearch=$("#projectSearch");
       if(projectSearch){
-        projectSearch.addEventListener("focus",()=>{ projectSearch.select();UI.projectSearchIndex=0;renderProjectResults(""); });
-        projectSearch.addEventListener("pointerup",()=>{if(projectSearch.dataset.firstFocus){projectSearch.select();delete projectSearch.dataset.firstFocus;}});
-        projectSearch.addEventListener("pointerdown",()=>{if(document.activeElement!==projectSearch)projectSearch.dataset.firstFocus="1";});
+        function beginProjectSearch(){
+          if(!$("#projectResults").hidden)return;
+          projectSearch.value="";
+          UI.projectSearchIndex=0;
+          renderProjectResults("");
+        }
+        projectSearch.addEventListener("focus",beginProjectSearch);
+        projectSearch.addEventListener("click",beginProjectSearch);
+        projectSearch.addEventListener("beforeinput",beginProjectSearch);
         $("#projectPicker").addEventListener("focusout",event=>{
           if(event.currentTarget.contains(event.relatedTarget))return;
           closeProjectResults();syncProjectSearchInput(currentProjectId());
@@ -4698,13 +4743,15 @@ var CWS = window.CWS;</script>
           if(e.isComposing)return;
           if(["Enter","Escape","ArrowUp","ArrowDown"].includes(e.key))e.stopPropagation();
           if(e.key==="Enter")e.preventDefault();
-          if(["ArrowDown","ArrowUp"].includes(e.key)&&$("#projectResults").hidden)renderProjectResults("");
+          if(["ArrowDown","ArrowUp"].includes(e.key)&&$("#projectResults").hidden){
+            e.preventDefault();beginProjectSearch();return;
+          }
           const results=$("#projectResults");
           const items=$$(".project-result",results||document);
           if(e.key==="ArrowDown" && items.length){ e.preventDefault(); UI.projectSearchIndex=Math.min(items.length-1,(Number(UI.projectSearchIndex)||0)+1); renderProjectResults(projectSearch.value); }
           else if(e.key==="ArrowUp" && items.length){ e.preventDefault(); UI.projectSearchIndex=Math.max(0,(Number(UI.projectSearchIndex)||0)-1); renderProjectResults(projectSearch.value); }
           else if(e.key==="Enter" && items.length){ e.preventDefault(); const active=items[Math.max(0,Math.min(items.length-1,Number(UI.projectSearchIndex)||0))]; selectProject(active?.dataset?.projectId); }
-          else if(e.key==="Escape"){ e.preventDefault(); closeProjectResults(); syncProjectSearchInput(currentProjectId());projectSearch.select(); }
+          else if(e.key==="Escape"){ e.preventDefault(); closeProjectResults(); syncProjectSearchInput(currentProjectId()); }
           if(e.key==="ArrowUp"||e.key==="ArrowDown")results?.querySelector(".active")?.scrollIntoView({block:"nearest"});
         });
       }

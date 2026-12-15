@@ -22,8 +22,14 @@
       this.field = this.shadowRoot.querySelector("input");
       this.list = this.shadowRoot.querySelector("ul");
       this.clear = this.shadowRoot.querySelector("button");
-      this.field.onfocus = () => { this.field.select(); this.show(""); };
-      this.field.onclick = () => { if (this.list.hidden) this.show(""); };
+      const startSearch = () => {
+        if (this.editing) return;
+        this.field.value = "";
+        this.show("");
+      };
+      this.field.onfocus = startSearch;
+      this.field.onclick = startSearch;
+      this.field.onbeforeinput = startSearch;
       this.field.oninput = () => {
         this.show(this.field.value);
         this.dispatchEvent(new CustomEvent("cws-query", {detail:this.field.value, bubbles:true}));
@@ -39,7 +45,7 @@
         }
         if (key !== "ArrowDown" && key !== "ArrowUp") return;
         event.preventDefault(); event.stopPropagation();
-        if (this.list.hidden) this.show("");
+        startSearch();
         if (!this.filtered.length) return;
         this.index = Math.min(this.filtered.length-1, Math.max(0, this.index + (key === "ArrowDown" ? 1 : -1)));
         this.highlight();

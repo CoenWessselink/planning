@@ -67,9 +67,8 @@ test('Google en Google Workspace verschijnen uitsluitend bij afzonderlijke expli
   assert.deepEqual(configuredLoginMethods([{type:'google-apps',enabled:false}]),[]);
 });
 
-test('de voorbereide productieconfiguraties publiceren OTP, Passkey, Google en CWS-wachtwoord; preview houdt geen provider gereed', async () => {
+test('productie gebruikt de CWS-code naast de drie Access-methoden en houdt de voorvertoning gescheiden', async () => {
   const expected = [
-    {type:'onetimepin',label:'E-mailcode',icon:'mail'},
     {type:'passkeys',label:'Passkey',icon:'key'},
     {type:'google',label:'Google',icon:'google'},
     {type:'cws-password',label:'CWS-wachtwoord',icon:'lock'},
@@ -81,6 +80,9 @@ test('de voorbereide productieconfiguraties publiceren OTP, Passkey, Google en C
     for (const section of ['vars','env.production.vars']) {
       const body = await (await onRequestGet({request:request('/app/?app=gantt'),env:{...env,CWS_ACCESS_LOGIN_METHODS:sections[section].CWS_ACCESS_LOGIN_METHODS}})).json();
       assert.deepEqual(body.methods,expected,file+' '+section);
+      const direct = await (await onRequestGet({request:request('/app/'),env:{...sections[section],CWS_SIGN_IN_CODE_ENABLED:'true'}})).json();
+      assert.equal(direct.signInCodeUrl,'https://account.cws-planning.com/account/code?lang=en&product=planning');
+      assert.deepEqual(direct.methods,[...expected,{type:'onetimepin',label:'E-mailcode',icon:'mail'}]);
       assert.equal(body.loginUrl,origin+'/app/?app=gantt');
       assert.equal(body.methodsConfigured,true);
     }
