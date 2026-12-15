@@ -192,7 +192,7 @@ for (const page of pages) {
     en: ['Try free for 14 days', 'Sign in and select the free trial when creating your company. It ends automatically.'],
     de: ['14 Tage kostenlos testen', 'Melden Sie sich an und wählen Sie beim Anlegen Ihres Unternehmens den kostenlosen Test. Er endet automatisch.']
   }[language];
-      const next = encodeURIComponent('/beheer/?start=1&lang=' + language);
+      const next = encodeURIComponent('/beheer/?trial=1&lang=' + language);
       const trial = '<a class="button secondary" data-trial-link href="' + localizedPath('/inloggen/',language) + '?next=' + next + '" aria-describedby="trial-help">' + label + '</a>';
       const help = '<p id="trial-help" class="muted">' + hint + '</p>';
       if (page.path === '/tarieven/') {

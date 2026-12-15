@@ -415,3 +415,17 @@ test('completed order draft reopens the existing payment status in its company',
   expect(state.create).toHaveLength(0);
   expect(state.checkout).toHaveLength(0);
 });
+
+test('trial entry bypasses pending company checkout and stale purchase intent', async ({page}) => {
+  const state = await fixture(page, {companies:[company()]});
+  await page.addInitScript(email => sessionStorage.setItem('cws.purchase-intent.r07:'+email,JSON.stringify({planId:'jaar',savedAt:Date.now()})),EMAIL);
+  await page.goto('/beheer/?trial=1&lang=nl');
+  await page.locator('#field-name').fill('Trial');
+  await page.locator('#field-displayName').fill('Test owner');
+  await page.locator('#dialogSubmit').click();
+  await expect(page.locator('#field-startTrial')).toHaveValue('1');
+  await expect(page.locator('#field-startTrial option')).toHaveCount(1);
+  await expect(page).toHaveURL(/trial=1/);
+  expect(state.checkout).toHaveLength(0);
+  expect(state.create).toHaveLength(0);
+});

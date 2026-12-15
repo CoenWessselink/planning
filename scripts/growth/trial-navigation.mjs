@@ -27,7 +27,7 @@ export async function addTrialNavigation(root) {
       de:['14 Tage kostenlos testen','Wählen Sie beim Anlegen Ihres Unternehmens den kostenlosen Test.']
     }[lang];
     const prefix=lang==='nl'?'':'/'+lang;
-    const url=prefix+'/inloggen/?next='+encodeURIComponent('/beheer/?start=1&lang='+lang);
+    const url=prefix+'/inloggen/?next='+encodeURIComponent('/beheer/?trial=1&lang='+lang);
     const link=cls=>'<a class="'+cls+'" href="'+url+'">'+label+' <span aria-hidden="true">&nbsp;→</span></a>';
     html=html.replace('</head>','<link rel="stylesheet" href="/trial-nav-v1.css"></head>')
       .replace(/<nav [^>]*id="hoofdnavigatie"[^>]*>/,nav=>nav+link('trial-menu'))

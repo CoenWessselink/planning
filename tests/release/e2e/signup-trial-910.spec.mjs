@@ -17,13 +17,13 @@ for (const [lang, width, label] of cases) {
       if (/^\/(betalen\/|api\/billing\/checkout)/.test(new URL(r.url()).pathname)) payments.push(r.method());
     });
     await page.setViewportSize({width, height: 900});
-    await page.goto('/beheer/?start=1&lang=' + lang);
+    await page.goto('/beheer/?trial=1&lang=' + lang);
     const next = page.locator('#dialogSubmit');
     await page.locator('#field-name').fill('Trial ' + suffix);
     await page.locator('#field-displayName').fill('Demo owner');
     await next.click();
     const trial = page.locator('#field-startTrial');
-    await expect(trial).toHaveValue('0');
+    await expect(trial).toHaveValue('1');
     await trial.selectOption('1');
     await expect(trial.locator('option:checked')).toHaveText(label);
     expect(await page.locator('#portalDialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -47,6 +47,8 @@ for (const [lang, width, label] of cases) {
     await expect(page.locator('#appFrame')).toHaveAttribute('data-active-app','projecten');
     expect(await page.evaluate(() => CWS.getStateMetrics().projectCount)).toBe(1);
     expect(await page.evaluate(() => CWSCompany.get().companyId)).toBe(company.id);
+    await page.goto('/beheer/?trial=1&lang=' + lang);
+    await expect(page).toHaveURL(/\/app\//);
     await page.goto('/beheer/?tab=overzicht&lang=' + lang);
     await expect(page.locator('.stats .stat').last().locator('strong')).toHaveText('4');
     expect(payments).toEqual([]);

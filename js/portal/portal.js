@@ -577,7 +577,7 @@
     // Order and dossier identifiers belong to the previous company. Keep the
     // return-order link only while its original company remains selected.
     const url = new URL(location.href);
-    for (const key of ["orderId", "companyId", "section", "start", "invite", "expectedCompany"])
+    for (const key of ["orderId", "companyId", "section", "start", "trial", "invite", "expectedCompany"])
       url.searchParams.delete(key);
     history.replaceState({}, "", url);
   }
@@ -585,11 +585,11 @@
     const key = `cws.company-draft.r06:${session.user.email}:${platform?'platform':'self'}`;
     return !platform && purchaseDraft ? key + ":" + purchaseDraft.id : key;
   }
-  function newCompany(platform = false) {
-    const key=companyDraftKey(platform);
+  function newCompany(platform = false, trialEntry = false) {
+    const key=companyDraftKey(platform)+(trialEntry?':trial':'');
     // An order or an administrator's invitation follows its own access rules.
     const offerTrial = !platform && !purchasePlanId && !purchaseDraft;
-    const trialSelected = () => offerTrial && values.startTrial === '1';
+    const trialSelected = () => offerTrial && (trialEntry || values.startTrial === '1');
     const trialActive = () => !platform && created?.company?.trial?.status === 'active' && hasPlanningAccess(created.company);
     let saved={};try{saved=JSON.parse(sessionStorage.getItem(key)||'{}');}catch{}
     const defaults = !platform && purchaseDraft ? {name:purchaseDraft.name, contactEmail:purchaseDraft.contactEmail} : {};
@@ -602,8 +602,8 @@
       let body='';
       if(step===0)body=L.html`<p class="muted">Vul de basis in. Je concept blijft tijdens deze browsersessie bewaard.</p><div class="form-grid">${field('name',_t('Bedrijfsnaam'),values.name,'text','required maxlength=140')}${field('contactEmail',_t('Contactadres'),values.contactEmail,'email','required')}${!platform?field('displayName',_t('Jouw naam'),values.displayName,'text','required maxlength=100'):''}${select('starterDemo',_t('Startgegevens'),values.starterDemo,[['1',_t('Basisdemo met voorbeeldproject')],['0',_t('Lege bedrijfsomgeving')]])}${platform?select('language',_t('Taal basisdemo'),values.language,[['nl','Nederlands'],['en','English'],['de','Deutsch']]):''}</div><p class="muted" data-starter-demo-info>De basisdemo bevat één voorbeeldproject met fasen, taken, afdelingen, medewerkers en middelen. Voorbeelden zijn herkenbaar en kunnen worden aangepast of verwijderd.</p>`;
       const trialLabel = _t('14 dagen gratis proberen');
-      const trialChoice = () => L.html`<div class="form-grid">${select('startTrial',_t('Startstatus'),values.startTrial || '0',[
-        ['0',_t('Abonnement kiezen')], ['1',trialLabel]
+      const trialChoice = () => L.html`<div class="form-grid">${select('startTrial',_t('Startstatus'),trialEntry ? '1' : values.startTrial || '0',[
+        ...(trialEntry ? [] : [['0',_t('Abonnement kiezen')]]), ['1',trialLabel]
       ])}</div><p class="muted">${_t('De proefperiode start bij het aanmaken van je bedrijf en stopt automatisch. Je betaalt niets.')}</p>`;
       if(step===1)body=platform?L.html`<p>De eerste beheerder ontvangt pas toegang na acceptatie van een persoonlijke uitnodiging.</p><div class="form-grid">${field('ownerEmail',_t('E-mailadres eerste beheerder'),values.ownerEmail,'email','required')}${field('ownerName',_t('Naam eerste beheerder'),values.ownerName,'text','required maxlength=100')}${select('status',_t('Startstatus'),values.status,[['pending',_t('In afwachting')],['active',_t('Actief · handmatig verleende toegang')]])}<p class="muted wide">Actief geeft na acceptatie direct toegang. Dit registreert geen betaling. Een proefperiode met einddatum stel je in via Toegang en pakket beheren.</p><div class="field wide"><label for="field-personalMessage">Persoonlijk bericht</label><textarea id="field-personalMessage" name="personalMessage" maxlength="2000">${esc(values.personalMessage)}</textarea></div></div>`:L.html`<h3>Je geverifieerde account wordt beheerder</h3><dl class="definition"><dt>Naam</dt><dd>${esc(values.displayName)}</dd><dt>E-mailadres</dt><dd>${esc(session.user.email)}</dd><dt>Rol</dt><dd>Beheerder van ${esc(values.name)}</dd></dl>${offerTrial ? trialChoice() : L.html('<p class="muted">De nieuwe omgeving start in afwachting. Je kunt de bedrijfsgegevens aanvullen; de planning wordt beschikbaar na toegestane activering.</p>')}`;
       if(step===2)body=L.html`<h3>Controleer je gegevens</h3><dl class="definition"><dt>Bedrijf</dt><dd>${esc(values.name)}</dd><dt>Contact</dt><dd>${esc(values.contactEmail)}</dd><dt>Eerste beheerder</dt><dd>${esc(platform?values.ownerName:values.displayName)}<br>${esc(platform?values.ownerEmail:session.user.email)}</dd><dt>Startstatus</dt><dd>${esc(trialSelected()?trialLabel:labels[platform?values.status:'pending'])}</dd><dt>Startgegevens</dt><dd>${values.starterDemo==='0'?_t('Lege bedrijfsomgeving'):_t('Basisdemo met voorbeeldproject')}</dd></dl><p class="muted">${_t('Er wordt één nieuwe bedrijfsomgeving gemaakt.')} ${platform?_t('De gekozen toegang wordt toegepast zodra de eerste beheerder de uitnodiging accepteert.') : purchasePlanId?_t("Je gekozen pakket gaat mee naar de factuurgegevens; je bevestigt de betaling pas daarna."):trialSelected()?_t('De proefperiode start bij het aanmaken van je bedrijf en stopt automatisch. Je betaalt niets.'):_t("Kies na het aanmaken een beschikbaar abonnement.")}</p>`;
@@ -1522,6 +1522,21 @@
       if(L.get()!==previousLanguage){L.set(L.get(),{reload:true});return;}
       if (invitationPage) {
         await invitationView();
+        return;
+      }
+      // A trial is a separate signup, even with a pending order in this browser.
+      const params = new URLSearchParams(location.search);
+      if (params.get('trial') === '1' && !session.supportSession &&
+          !['start','plan','purchasePlan','draft','orderId','invite','expectedCompany','tab'].some(k => params.has(k))) {
+        const active = session.companies.filter(c => c.trial?.status === 'active' && hasPlanningAccess(c));
+        if (active.length === 1) {
+          await chooseCompany(active[0].id, true);
+          return;
+        }
+        tab = "bedrijven";
+        await render();
+        renderNav();
+        if (!active.length && (session.signupEnabled || session.isPlatformAdmin)) newCompany(false, true);
         return;
       }
       if (!await restorePurchaseDraft()) return;
