@@ -533,3 +533,31 @@ test('planning access table differentiates company, project, department and pend
   await expect(candidate).toContainText('In afwachting');
   await expect(candidate.locator('input')).not.toBeChecked();
 });
+
+test('Gantt invitation roster follows the current project and separates pending guests from participants',async({request,baseURL,page,context,browser})=>{
+  const email=unique('roster')+'@example.test',company=await fixture(request,baseURL,email);
+  await select(context,baseURL,company.id);
+  const inv=await invite(request,baseURL,company,email,'P-A','viewer','departments',['MONT']);
+  const guest=await guestContext(browser,baseURL,email);
+  try{await accept(guest,baseURL,email,inv);}finally{await guest.close();}
+  await invite(request,baseURL,company,email,'P-B');
+  const f=await app(page,'gantt','&projectId=P-A');
+  const dialog=page.locator('#projectAccessDialog'), roster=dialog.locator('.pa-roster');
+  await f.locator('[data-pa-open=invite]').click();
+  await expect(roster).toContainText(email);
+  await expect(roster).toContainText('Montage');
+  await expect(roster).toContainText(ADMIN);
+  await expect(roster.locator('tbody tr')).toHaveCount(2);
+  await dialog.locator('.pa-close').click();
+  await page.evaluate(()=>document.getElementById('appFrame').contentWindow.CWS_GanttFrameAPI.selectProject('P-B'));
+  await f.locator('[data-pa-open=invite]').click();
+  await expect(dialog.locator('#pa-subtitle')).toHaveText('Project Beta');
+  await expect(roster.locator('tbody tr')).toHaveCount(1);
+  await expect(roster).not.toContainText(email);
+  await dialog.locator('.pa-participants summary').click();
+  await expect(dialog.locator('.pa-participants details')).toContainText(email);
+  await dialog.locator('.pa-close').click();
+  await f.locator('[data-pa-open=people]').click();
+  await expect(roster).toContainText(ADMIN);
+  await expect(roster).not.toContainText(email);
+});

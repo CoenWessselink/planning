@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const labels = {
+    participants:['Deelnemers aan dit project','Project participants','Projektteilnehmer'],
     directory:['Kies wie je wilt uitnodigen. De status hieronder geldt voor dit project.','Choose whom to invite. Each status applies to this project.','Personen einladen. Der Status gilt für dieses Projekt.'],
     noGrant:['Geen toegang tot dit project','No access to this project','Kein Zugriff auf dieses Projekt'],
     companyRole:['Via bedrijfsrol','Company role','Über Unternehmensrolle'],
@@ -295,6 +296,32 @@
       }
     });
   }
+  // Only the project grants and existing company-wide access confer access.
+  // The invitation picker also contains guests of other projects.
+  function participantList(data,showPending=false){
+    if(!data.canManage)return '';
+    const people=new Map(), key=m=>m.email.trim().toLowerCase();
+    for(const m of data.members||[]){
+      if(accessState(m)==='active')people.set(key(m),{person:m,grant:m,company:m.hasCompanyAccess});
+    }
+    for(const c of data.candidates||[]){
+      if(!c.hasCompanyAccess)continue;
+      const entry=people.get(key(c))||{person:c};
+      entry.company=true;
+      people.set(key(c),entry);
+    }
+    const rows=[...people.values()].map(({person,grant,company})=>{
+      const rights=grant?[t(grant.role),memberScope(data,grant),grant.expiresAt?accessDate(grant.expiresAt):''].filter(Boolean).join(' · '):'';
+      return `<tr><td><strong>${esc(person.displayName||person.email)}</strong>${person.displayName&&person.displayName!==person.email?`<small>${esc(person.email)}</small>`:''}</td>
+        <td>${esc(rights)}${company?`<div>${esc(t('companyRole'))}</div>`:''}</td></tr>`;
+    });
+    const pending=showPending?(data.invitations||[]).filter(inv=>inv.status==='pending'&&!inv.expired&&(!inv.expiresAt||Date.parse(inv.expiresAt)>Date.now())):[];
+    return `<section class="pa-participants">
+      <h3>${esc(t('participants'))} · ${rows.length}</h3>
+      ${rows.length?`<div class="pa-roster"><table><thead><tr><th>${esc(t('name'))}</th><th>${esc(t('rights'))}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<p class="pa-muted">${esc(t('noMembers'))}</p>`}
+      ${pending.length?`<details><summary>${esc(t('pending'))} · ${pending.length}</summary>${pending.map(inv=>`<p>${esc(inv.email)} · ${esc(t(inv.projectRole||'viewer'))}</p>`).join('')}</details>`:''}
+    </section>`;
+  }
   function renderOverview(dialog,data){
     const members=data.members||[], invites=data.invitations||[], manage=data.canManage;
     const type=m=>m.companyAccount||m.hasCompanyAccess?'staff':'projectGuest';
@@ -302,6 +329,7 @@
     dialog.querySelector('#pa-title').textContent=t('people');
     const body=dialog.querySelector('#pa-body');
     body.innerHTML=tabBar(data,'people')+(manage?'':`<p class="pa-help">${esc(t('denied'))}</p>`)+`
+      ${participantList(data)}
       <section class="pa-directory">
       <div class="pa-section-heading"><h3>${esc(t('members'))} <span id="pa-count" aria-live="polite"></span></h3>${manage?button('invite','invite'):''}</div>
       <div class="pa-filters"><input type="search" aria-label="${esc(t('filterMembers'))}" placeholder="${esc(t('filterMembers'))}">
@@ -326,7 +354,7 @@
       ${members.some(m=>m.hasCompanyAccess)?`<p class="pa-help">${esc(t('staff'))} · ${esc(t('companyAccess'))}</p>`:''}
       </section>
 <section class="pa-invite-list"><h3>${esc(t('invitations'))}</h3><div class="pa-member-list">${invites.map((inv,i)=>`<article class="pa-person" data-role="${esc(inv.projectRole||'viewer')}"><div class="pa-person-title"><strong>${esc(inv.displayName||inv.email)}</strong>${statusBadge(inv.status==='pending'&&(inv.expired||Date.parse(inv.expiresAt)<=Date.now())?'expired':inv.status)}</div><p class="pa-muted">${esc(inv.email)} · ${esc(t(inv.projectRole||'viewer'))}</p><p>${esc(scopeText(inv))} · ${esc(t('mail'))}: ${statusBadge(inv.deliveryStatus||'notSent')}</p>${manage&&inv.status==='pending'?`<div class="pa-actions">${button('resend','resend',`data-index="${i}"`)}${button('revokeInvite','revoke-invite',`data-index="${i}"`)}</div>`:''}</article>`).join('')||`<p class="pa-empty">${esc(t('noInvites'))}</p>`}</div></section>`;
-    const rows=[...body.querySelectorAll('tbody tr')],all=body.querySelector('#pa-all'),bar=body.querySelector('.pa-selection');
+    const rows=[...body.querySelectorAll('.pa-directory-table tbody tr')],all=body.querySelector('#pa-all'),bar=body.querySelector('.pa-selection');
     const checks=rows.map(row=>row.querySelector('input'));
     const selected=()=>members.filter((_,i)=>checks[i]?.checked&&!rows[i].hidden);
     function sync(){
@@ -433,7 +461,7 @@
     const selectedEmails=new Set((values.people||[]).filter(person=>candidateEmails.has(person.email)).map(person=>person.email));
     const companies=[...new Set(candidates.map(c=>c.externalCompany||c.companyName||'').filter(Boolean))];
     dialog.querySelector('#pa-title').textContent=t('invite');
-    dialog.querySelector('#pa-body').innerHTML=`<p class="pa-help">${esc(t('acceptance'))}</p><h3>${esc(t('existing'))}</h3><p class="pa-muted">${esc(t('directory'))}</p><div class="pa-grid"><label class="pa-wide">${esc(t('search'))}<input type="search" id="pa-search"></label><label>${esc(t('company'))}<select id="pa-company-filter">${opt('',t('allCompanies'),'')}${companies.map(c=>opt(c,c,'')).join('')}</select></label><label>${esc(t('department'))}<select id="pa-dept-filter">${opt('',t('allDepartments'),'')}${(data.departments||[]).map(d=>opt(d.id,d.name,'')).join('')}</select></label></div><div class="pa-selection-tools"><label class="pa-check"><input type="checkbox" id="pa-select-visible">${esc(t('selectVisible'))}</label><span id="pa-selection-count" aria-live="polite"></span></div><div class="pa-candidates" id="pa-candidates"></div><label>${esc(t('newEmails'))}<textarea id="pa-emails" rows="3" placeholder="naam@bedrijf.nl" spellcheck="false">${esc(values.newEmails||'')}</textarea><small>${esc(t('emailHint'))}</small></label><h3>${esc(t('rights'))}</h3>${rightsFields(data,values)}<label>${esc(t('message'))}<textarea id="pa-message" maxlength="2000" rows="3">${esc(values.personalMessage||'')}</textarea></label><details class="pa-more"${values.expiresAt||values.externalCompany?' open':''}><summary>${esc(t('more'))}</summary><div class="pa-grid"><label>${esc(t('companyOptional'))}<input id="pa-external-company" maxlength="140" value="${esc(values.externalCompany||'')}"></label><label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(values.expiresAt?.slice(0,10)||'')}"></label></div><p class="pa-help">${esc(t('expiryHint'))}</p></details>${seatSummary(data)}<p class="pa-help">${esc(t('billing'))}</p>`;
+    dialog.querySelector('#pa-body').innerHTML=`${participantList(data,true)}<p class="pa-help">${esc(t('acceptance'))}</p><h3>${esc(t('existing'))}</h3><p class="pa-muted">${esc(t('directory'))}</p><div class="pa-grid"><label class="pa-wide">${esc(t('search'))}<input type="search" id="pa-search"></label><label>${esc(t('company'))}<select id="pa-company-filter">${opt('',t('allCompanies'),'')}${companies.map(c=>opt(c,c,'')).join('')}</select></label><label>${esc(t('department'))}<select id="pa-dept-filter">${opt('',t('allDepartments'),'')}${(data.departments||[]).map(d=>opt(d.id,d.name,'')).join('')}</select></label></div><div class="pa-selection-tools"><label class="pa-check"><input type="checkbox" id="pa-select-visible">${esc(t('selectVisible'))}</label><span id="pa-selection-count" aria-live="polite"></span></div><div class="pa-candidates" id="pa-candidates"></div><label>${esc(t('newEmails'))}<textarea id="pa-emails" rows="3" placeholder="naam@bedrijf.nl" spellcheck="false">${esc(values.newEmails||'')}</textarea><small>${esc(t('emailHint'))}</small></label><h3>${esc(t('rights'))}</h3>${rightsFields(data,values)}<label>${esc(t('message'))}<textarea id="pa-message" maxlength="2000" rows="3">${esc(values.personalMessage||'')}</textarea></label><details class="pa-more"${values.expiresAt||values.externalCompany?' open':''}><summary>${esc(t('more'))}</summary><div class="pa-grid"><label>${esc(t('companyOptional'))}<input id="pa-external-company" maxlength="140" value="${esc(values.externalCompany||'')}"></label><label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(values.expiresAt?.slice(0,10)||'')}"></label></div><p class="pa-help">${esc(t('expiryHint'))}</p></details>${seatSummary(data)}<p class="pa-help">${esc(t('billing'))}</p>`;
     dialog.querySelector('#pa-footer').innerHTML=button('back','overview')+button('review','review-invites');bindScope(dialog);
     const renderCandidates=()=>{
       const q=dialog.querySelector('#pa-search').value.toLowerCase(),company=dialog.querySelector('#pa-company-filter').value,dept=dialog.querySelector('#pa-dept-filter').value;

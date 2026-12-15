@@ -70,3 +70,13 @@
 .pa-revision-settings legend{padding:0 6px;font-weight:700}
 .pa-revision-settings small{color:#46617d}
 .pa-directory-table .pa-updates,.pa-directory-table .pa-forward{margin:4px 0 0;color:#1559ad;background:#edf5ff}
+.pa-participants{margin:0 0 18px;overflow-wrap:anywhere}
+.pa-participants h3{margin:0 0 10px}
+.pa-participants details{margin-top:10px;font-size:13px;color:#405d79}
+.pa-participants summary{cursor:pointer;font-weight:600}
+.pa-roster{max-height:min(28vh,245px);overflow:auto;border:1px solid #dce6ef;border-radius:10px}
+.pa-roster table{border-spacing:0;width:100%;table-layout:fixed;text-align:left;font-size:13px}
+.pa-roster th,.pa-roster td{padding:9px 12px;vertical-align:top}
+.pa-roster th{position:sticky;top:0;background:#f1f6fc;color:#405d79}
+.pa-roster td{border-top:1px solid #e3ebf3}
+.pa-roster small{display:block;color:#526b84;font-size:12px}
