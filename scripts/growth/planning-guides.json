@@ -1,0 +1,1532 @@
+[
+  {
+    "slug": "projectplanning-software-kiezen",
+    "localizedSlugs": [
+      "projectplanning-software-kiezen",
+      "choose-project-planning-software",
+      "projektplanungssoftware-auswaehlen"
+    ],
+    "topic": "project",
+    "nl": {
+      "title": "Projectplanning software kiezen: 5 praktische criteria",
+      "description": "Vergelijk planningstools op taakvolgorde, uren, samenwerken, wijzigingen en de totale kosten, met één proefproject.",
+      "sections": [
+        [
+          "Begin met een echt project",
+          "Neem een afgerond project met werkvoorbereiding, productie en montage. Maak een kopie zonder klantgegevens. Leg vast hoeveel tijd het huidige proces kost."
+        ],
+        [
+          "Controleer de samenhang",
+          "Verplaats een tekenvrijgave twee dagen. Kijk of de latere taken en hun benodigde uren zichtbaar blijven; een mooie tijdlijn alleen is niet voldoende."
+        ],
+        [
+          "Test samenwerken",
+          "Laat een collega dezelfde planning openen en een status wijzigen. Controleer wie de wijziging mag doen en wie alleen hoeft mee te kijken."
+        ],
+        [
+          "Vergelijk kosten en export",
+          "Reken met dezelfde teamgrootte en periode. Vraag welke modules inbegrepen zijn en controleer of je de planning buiten het pakket kunt bewaren."
+        ]
+      ],
+      "steps": [
+        "Kies vijf beoordelingscriteria en geef elk een gewicht.",
+        "Voer dezelfde proef in elk pakket uit.",
+        "Bespreek het resultaat met degene die dagelijks plant."
+      ]
+    },
+    "en": {
+      "title": "How to choose project planning software",
+      "description": "Compare scheduling tools on task sequencing, hours, collaboration, changes and total cost using one trial project.",
+      "sections": [
+        [
+          "Start with real work",
+          "Take a finished project with preparation, fabrication and assembly. Make a copy without customer data. Record the time your current process takes."
+        ],
+        [
+          "Check connected tasks",
+          "Delay drawing release by two days. Check whether later tasks and their required hours stay visible; an attractive timeline alone is not enough."
+        ],
+        [
+          "Test teamwork",
+          "Ask a colleague to open the plan and change a status. Check who can edit it and who only needs to view it."
+        ],
+        [
+          "Compare costs and export",
+          "Use the same team size and period. Ask which modules are included and check whether you can retain the plan outside the system."
+        ]
+      ],
+      "steps": [
+        "Choose five criteria and weight them.",
+        "Run the same trial in each product.",
+        "Discuss the results with the daily scheduler."
+      ]
+    },
+    "de": {
+      "title": "Projektplanungssoftware auswählen: fünf Kriterien",
+      "description": "Vergleichen Sie Aufgabenfolge, Stunden, Zusammenarbeit, Änderungen und Gesamtkosten anhand eines Testprojekts.",
+      "sections": [
+        [
+          "Mit einem echten Projekt beginnen",
+          "Nehmen Sie ein abgeschlossenes Projekt mit Vorbereitung, Fertigung und Montage. Erstellen Sie eine Kopie ohne Kundendaten und erfassen Sie den heutigen Zeitaufwand."
+        ],
+        [
+          "Zusammenhänge prüfen",
+          "Verschieben Sie die Zeichnungsfreigabe um zwei Tage. Prüfen Sie Folgeaufgaben und Stundenbedarf; ein schöner Zeitplan allein genügt nicht."
+        ],
+        [
+          "Zusammenarbeit testen",
+          "Lassen Sie einen Kollegen den Plan öffnen und einen Status ändern. Prüfen Sie Bearbeitungs- und Leserechte."
+        ],
+        [
+          "Kosten und Export vergleichen",
+          "Verwenden Sie gleiche Teamgrößen und Zeiträume. Fragen Sie nach enthaltenen Modulen und prüfen Sie, ob der Plan außerhalb des Systems verfügbar bleibt."
+        ]
+      ],
+      "steps": [
+        "Fünf Kriterien auswählen und gewichten.",
+        "Denselben Test in jedem Produkt durchführen.",
+        "Das Ergebnis mit dem täglichen Planer besprechen."
+      ]
+    }
+  },
+  {
+    "slug": "digitaal-planbord-maken",
+    "localizedSlugs": [
+      "digitaal-planbord-maken",
+      "digital-planning-board",
+      "digitale-plantafel-erstellen"
+    ],
+    "topic": "project",
+    "nl": {
+      "title": "Digitaal planbord maken voor een bouwteam",
+      "description": "Richt een dag- of weekbord in met werk, mensen, middelen en duidelijke afspraken over wijzigingen.",
+      "sections": [
+        [
+          "Kies één tijdsindeling",
+          "Plan per dag als ploegen vaak wisselen; per week als werkzaamheden langer lopen. Zet de periode en laatste wijziging duidelijk boven het bord."
+        ],
+        [
+          "Maak werk zichtbaar",
+          "Gebruik per regel een taak, project, verantwoordelijke en datum. Zet niet alle opmerkingen in het taaklabel; houd instructies en planning apart."
+        ],
+        [
+          "Voorkom dubbele inzet",
+          "Een monteur is voor project A maandag zes uur ingepland en voor B vier uur. Bij acht beschikbare uren moet je twee uur verschuiven."
+        ],
+        [
+          "Organiseer de overdracht",
+          "Bespreek elke ochtend wat vandaag doorgaat en wat blokkeert. Een wijziging in het bord moet ook de betrokken collega bereiken."
+        ]
+      ],
+      "steps": [
+        "Maak een bord voor de komende vijf werkdagen.",
+        "Vul eerst vaste afspraken in en daarna losse taken.",
+        "Bespreek het bord met de ploeg en pas conflicten aan."
+      ]
+    },
+    "en": {
+      "title": "How to make a digital planning board",
+      "description": "Set up a daily or weekly board for work, people and equipment, with clear agreements for changes.",
+      "sections": [
+        [
+          "Choose the time scale",
+          "Use days if crews change often; use weeks when work takes longer. Show the period and latest update clearly at the top."
+        ],
+        [
+          "Make work visible",
+          "Give each row a task, project, owner and date. Keep instructions separate from the task name."
+        ],
+        [
+          "Avoid double booking",
+          "A fitter is booked six hours for project A on Monday and four for B. With eight available hours, move two hours."
+        ],
+        [
+          "Arrange handover",
+          "Review what will go ahead and what is blocked each morning. A board change also needs to reach the affected colleague."
+        ]
+      ],
+      "steps": [
+        "Start with the next five working days.",
+        "Enter fixed commitments before flexible tasks.",
+        "Review the board with the crew and resolve overlaps."
+      ]
+    },
+    "de": {
+      "title": "Digitale Plantafel für ein Bauteam erstellen",
+      "description": "Tages- oder Wochenplan für Arbeiten, Personal und Geräte mit klaren Regeln für Änderungen einrichten.",
+      "sections": [
+        [
+          "Zeitraster wählen",
+          "Tagesraster bei häufig wechselnden Teams, Wochenraster bei längeren Arbeiten. Zeitraum und letzte Änderung deutlich anzeigen."
+        ],
+        [
+          "Arbeit sichtbar machen",
+          "Jede Zeile enthält Aufgabe, Projekt, Verantwortlichen und Datum. Anweisungen getrennt vom Aufgabennamen führen."
+        ],
+        [
+          "Doppelbelegung vermeiden",
+          "Ein Monteur ist montags sechs Stunden für A und vier für B geplant. Bei acht verfügbaren Stunden müssen zwei Stunden verschoben werden."
+        ],
+        [
+          "Übergabe organisieren",
+          "Morgens klären, was läuft und was blockiert ist. Änderungen müssen die betroffenen Kollegen erreichen."
+        ]
+      ],
+      "steps": [
+        "Die nächsten fünf Arbeitstage anlegen.",
+        "Zuerst feste Termine, dann flexible Aufgaben eintragen.",
+        "Plantafel mit dem Team prüfen und Konflikte lösen."
+      ]
+    }
+  },
+  {
+    "slug": "personeelsplanning-projecten",
+    "localizedSlugs": [
+      "personeelsplanning-projecten",
+      "workforce-planning-projects",
+      "personaleinsatzplanung-projekte"
+    ],
+    "topic": "capacity",
+    "nl": {
+      "title": "Personeelsplanning voor meerdere projecten",
+      "description": "Verdeel medewerkers over projecten zonder dezelfde uren dubbel te tellen of afwezigheid te vergeten.",
+      "sections": [
+        [
+          "Bereken netto beschikbaarheid",
+          "Een medewerker van 40 uur heeft na acht uur verlof 32 uur inzetbaar. Tel alleen uren mee waarin de medewerker werkelijk kan werken."
+        ],
+        [
+          "Plan op vaardigheden",
+          "Een ploeg van drie mensen is niet automatisch geschikt voor iedere klus. Noteer vereiste vaardigheden en wijs de verantwoordelijke toe."
+        ],
+        [
+          "Maak overboekingen duidelijk",
+          "Vraag twee projecten elk 20 uur aan dezelfde medewerker, dan is er bij 32 beschikbare uren acht uur tekort. Verplaats werk of regel vervanging."
+        ],
+        [
+          "Controleer vooruit",
+          "Bekijk minimaal de volgende twee weken op pieken. Controleer na iedere projectwijziging ook andere opdrachten van dezelfde medewerker."
+        ]
+      ],
+      "steps": [
+        "Maak een overzicht van beschikbaarheid per week.",
+        "Vul de uren per project in.",
+        "Bespreek tekorten voordat je een nieuw project toezegt."
+      ]
+    },
+    "en": {
+      "title": "Workforce planning across projects",
+      "description": "Allocate staff across projects without double-counting hours or forgetting absences.",
+      "sections": [
+        [
+          "Calculate net availability",
+          "A person contracted for 40 hours has 32 available after eight hours of leave. Count only hours when they can actually work."
+        ],
+        [
+          "Plan by skills",
+          "A crew of three is not automatically suitable for every job. Record required skills and assign an owner."
+        ],
+        [
+          "Identify overbooking",
+          "If two projects each require 20 hours from the same person, 32 available hours leave an eight-hour shortfall. Move work or arrange cover."
+        ],
+        [
+          "Look ahead",
+          "Check at least the next two weeks for peaks. After each project change, review other assignments for the same person."
+        ]
+      ],
+      "steps": [
+        "List weekly availability.",
+        "Enter required hours by project.",
+        "Review shortages before promising new work."
+      ]
+    },
+    "de": {
+      "title": "Personaleinsatzplanung über mehrere Projekte",
+      "description": "Personal verteilen, ohne Stunden doppelt zu zählen oder Abwesenheiten zu übersehen.",
+      "sections": [
+        [
+          "Nettoverfügbarkeit ermitteln",
+          "Bei 40 Wochenstunden und acht Stunden Urlaub bleiben 32 Stunden verfügbar. Nur tatsächlich nutzbare Stunden zählen."
+        ],
+        [
+          "Qualifikationen berücksichtigen",
+          "Ein Dreierteam ist nicht automatisch für jede Aufgabe geeignet. Benötigte Fähigkeiten und Verantwortliche festhalten."
+        ],
+        [
+          "Überbuchungen erkennen",
+          "Zwei Projekte benötigen jeweils 20 Stunden derselben Person. Bei 32 verfügbaren Stunden fehlen acht. Arbeit verschieben oder Ersatz organisieren."
+        ],
+        [
+          "Vorausschauend prüfen",
+          "Mindestens die nächsten zwei Wochen auf Spitzen prüfen. Nach Änderungen auch andere Aufträge derselben Person prüfen."
+        ]
+      ],
+      "steps": [
+        "Wochenverfügbarkeit erfassen.",
+        "Bedarfsstunden pro Projekt eintragen.",
+        "Engpässe vor neuen Zusagen besprechen."
+      ]
+    }
+  },
+  {
+    "slug": "capaciteitsplanning-berekenen",
+    "localizedSlugs": [
+      "capaciteitsplanning-berekenen",
+      "calculate-capacity-planning",
+      "kapazitaetsplanung-berechnen"
+    ],
+    "topic": "capacity",
+    "nl": {
+      "title": "Capaciteitsplanning berekenen in uren",
+      "description": "Bereken bruto en netto capaciteit, benodigde uren, saldo en bezetting per afdeling met een praktisch rekenvoorbeeld.",
+      "sections": [
+        [
+          "Bruto capaciteit",
+          "Vier medewerkers werken vijf dagen van acht uur: 160 uur. Dat is het theoretische maximum voor deze week."
+        ],
+        [
+          "Netto capaciteit",
+          "Trek zestien uur verlof en acht uur opleiding af. Er blijft 136 uur beschikbaar; tel die aftrek niet nogmaals als projectwerk."
+        ],
+        [
+          "Benodigde uren en saldo",
+          "Bij 148 projecturen is het saldo 136 min 148, dus twaalf uur tekort. De bezetting is 148 gedeeld door 136, ongeveer 109 procent."
+        ],
+        [
+          "Maak een keuze",
+          "Verplaats twaalf uur naar een rustige periode, besteed werk uit of wijzig de toegezegde datum. Controleer of de gekozen oplossing bij de taakvolgorde past."
+        ]
+      ],
+      "steps": [
+        "Bepaal beschikbare uren voor dezelfde afdeling en periode.",
+        "Tel alle geplande projecturen bij elkaar op.",
+        "Bereken het verschil en bespreek welke taken kunnen verschuiven."
+      ]
+    },
+    "en": {
+      "title": "How to calculate capacity planning in hours",
+      "description": "Calculate gross and net capacity, required hours, balance and utilisation for each department.",
+      "sections": [
+        [
+          "Gross capacity",
+          "Four employees work five eight-hour days: 160 hours. That is this week's theoretical maximum."
+        ],
+        [
+          "Net capacity",
+          "Subtract 16 hours of leave and eight hours of training. There are 136 available hours; do not count these deductions again as project work."
+        ],
+        [
+          "Demand and balance",
+          "At 148 hours of project work, the balance is 136 minus 148, a 12-hour shortfall. Utilisation is about 109 percent."
+        ],
+        [
+          "Make a decision",
+          "Move 12 hours to a quieter period, outsource work or revise the promised date. Check whether the solution respects task dependencies."
+        ]
+      ],
+      "steps": [
+        "Calculate availability for the same department and dates.",
+        "Sum all planned project hours.",
+        "Calculate the difference and discuss which tasks can move."
+      ]
+    },
+    "de": {
+      "title": "Kapazitätsplanung in Stunden berechnen",
+      "description": "Brutto- und Nettokapazität, Bedarf, Saldo und Auslastung pro Abteilung anhand eines Beispiels berechnen.",
+      "sections": [
+        [
+          "Bruttokapazität",
+          "Vier Mitarbeiter arbeiten fünf Tage zu je acht Stunden: 160 Stunden. Das ist das theoretische Maximum dieser Woche."
+        ],
+        [
+          "Nettokapazität",
+          "16 Stunden Urlaub und acht Stunden Schulung abziehen. Es bleiben 136 Stunden; diese Abzüge nicht noch einmal als Projektarbeit zählen."
+        ],
+        [
+          "Bedarf und Saldo",
+          "Bei 148 Projektstunden beträgt der Saldo 136 minus 148, also zwölf Stunden Fehlbedarf. Die Auslastung liegt bei rund 109 Prozent."
+        ],
+        [
+          "Entscheidung treffen",
+          "Zwölf Stunden verschieben, Arbeit vergeben oder den zugesagten Termin anpassen. Aufgabenabhängigkeiten dabei prüfen."
+        ]
+      ],
+      "steps": [
+        "Verfügbarkeit für dieselbe Abteilung und Periode ermitteln.",
+        "Alle geplanten Projektstunden addieren.",
+        "Differenz berechnen und verschiebbare Aufgaben besprechen."
+      ]
+    }
+  },
+  {
+    "slug": "gantt-diagram-maken",
+    "localizedSlugs": [
+      "gantt-diagram-maken",
+      "make-a-gantt-chart",
+      "gantt-diagramm-erstellen"
+    ],
+    "topic": "project",
+    "nl": {
+      "title": "Gantt-diagram maken: van taken naar balkenplanning",
+      "description": "Maak een leesbare tijdlijn, leg mijlpalen vast en controleer wat een wijziging betekent voor de einddatum.",
+      "sections": [
+        [
+          "Verdeel het project",
+          "Maak fasen zoals voorbereiding, inkoop, productie en montage. Verdeel grote fasen in taken die één verantwoordelijke kan volgen."
+        ],
+        [
+          "Datum is niet hetzelfde als inzet",
+          "Een balk van vijf dagen is niet automatisch vijf volle werkdagen. Voeg werkuren apart toe en controleer de kalender."
+        ],
+        [
+          "Leg afhankelijkheden vast",
+          "Montage kan pas starten zodra benodigde onderdelen geleverd zijn. Noteer die relatie zodat een gewijzigde levering niet onopgemerkt blijft."
+        ],
+        [
+          "Lees de tijdlijn",
+          "Markeer een mijlpaal met een afgesproken datum, bijvoorbeeld oplevering. Vergelijk bij wijzigingen het oorspronkelijke doel en de actuele verwachting."
+        ]
+      ],
+      "steps": [
+        "Vul minstens vier taken met begin- en einddatum in.",
+        "Maak expliciet welke taken op elkaar wachten.",
+        "Verschuif één taak en controleer de nieuwe einddatum."
+      ]
+    },
+    "en": {
+      "title": "How to make a Gantt chart",
+      "description": "Create a readable timeline, set milestones and check what a change means for the completion date.",
+      "sections": [
+        [
+          "Break down the project",
+          "Create phases such as preparation, procurement, fabrication and assembly. Divide large phases into tasks one owner can track."
+        ],
+        [
+          "Dates are not effort",
+          "A five-day bar is not automatically five full working days. Record effort separately and check the calendar."
+        ],
+        [
+          "Record dependencies",
+          "Installation cannot start until required parts arrive. Record the relationship so a delivery change cannot go unnoticed."
+        ],
+        [
+          "Read the timeline",
+          "Mark an agreed date such as handover as a milestone. After changes, compare the original target with the current forecast."
+        ]
+      ],
+      "steps": [
+        "Enter at least four tasks with start and end dates.",
+        "Identify which tasks must wait for others.",
+        "Move one task and review the new finish date."
+      ]
+    },
+    "de": {
+      "title": "Gantt-Diagramm erstellen: von Aufgaben zum Balkenplan",
+      "description": "Übersichtliche Zeitachse und Meilensteine anlegen und Folgen von Terminänderungen prüfen.",
+      "sections": [
+        [
+          "Projekt gliedern",
+          "Phasen für Vorbereitung, Einkauf, Fertigung und Montage anlegen. Große Phasen in Aufgaben mit einem Verantwortlichen unterteilen."
+        ],
+        [
+          "Termin ist nicht Aufwand",
+          "Ein Balken über fünf Tage entspricht nicht automatisch fünf vollen Arbeitstagen. Arbeitsstunden separat erfassen und Kalender prüfen."
+        ],
+        [
+          "Abhängigkeiten festhalten",
+          "Montage kann erst nach Lieferung erforderlicher Teile beginnen. Diese Beziehung festhalten, damit Lieferänderungen auffallen."
+        ],
+        [
+          "Zeitachse lesen",
+          "Einen vereinbarten Termin, etwa Übergabe, als Meilenstein markieren. Bei Änderungen ursprüngliches Ziel und aktuelle Prognose vergleichen."
+        ]
+      ],
+      "steps": [
+        "Mindestens vier Aufgaben mit Beginn und Ende erfassen.",
+        "Wartende Aufgaben kennzeichnen.",
+        "Eine Aufgabe verschieben und den neuen Endtermin prüfen."
+      ]
+    }
+  },
+  {
+    "slug": "werkplaatsplanning-staalbouw",
+    "localizedSlugs": [
+      "werkplaatsplanning-staalbouw",
+      "steel-fabrication-workshop-planning",
+      "werkstattplanung-stahlbau"
+    ],
+    "topic": "steel",
+    "nl": {
+      "title": "Werkplaatsplanning in de staalbouw",
+      "description": "Stem materiaal, tekenvrijgave, machines en productieteams af voordat een constructie naar montage gaat.",
+      "sections": [
+        [
+          "Maak de werkvoorraad uitvoerbaar",
+          "Een taak is pas startklaar als tekeningen, materiaal en benodigde middelen beschikbaar zijn. Houd niet-vrijgegeven werk apart."
+        ],
+        [
+          "Plan per productiestap",
+          "Splits zagen, boren, samenstellen, lassen en conserveren wanneer verschillende afdelingen eraan werken. Noteer overdrachtsmomenten."
+        ],
+        [
+          "Meet het knelpunt",
+          "Als lassen 100 uur vraagt bij 80 beschikbare uren, is er twintig uur tekort, ook wanneer de zaagafdeling ruimte heeft. Verschuif of verdeel werk gericht."
+        ],
+        [
+          "Maak transport leidend",
+          "Plan verpakking en laden vóór het afgesproken vertrek. Controleer of de volgorde van de vracht aansluit op montage; niet elk onderdeel hoeft tegelijk gereed."
+        ]
+      ],
+      "steps": [
+        "Maak per project de productiestappen zichtbaar.",
+        "Vul benodigde uren per afdeling in.",
+        "Controleer de drukste afdeling en de eerste transportdatum."
+      ]
+    },
+    "en": {
+      "title": "Workshop planning for steel fabrication",
+      "description": "Align material, drawing release, machines and fabrication crews before dispatch to site.",
+      "sections": [
+        [
+          "Make work ready",
+          "A task is ready only when drawings, material and required resources are available. Keep unreleased work separate."
+        ],
+        [
+          "Plan production stages",
+          "Separate sawing, drilling, assembly, welding and finishing when different departments do them. Record handover points."
+        ],
+        [
+          "Measure the bottleneck",
+          "If welding needs 100 hours but has 80 available, there is a 20-hour shortfall even if sawing has space. Move or reallocate work selectively."
+        ],
+        [
+          "Work back from dispatch",
+          "Allow time for packing and loading before departure. Check that the load order matches erection; not every component must be ready at once."
+        ]
+      ],
+      "steps": [
+        "List the production steps for each project.",
+        "Enter required hours by department.",
+        "Review the busiest department and first dispatch date."
+      ]
+    },
+    "de": {
+      "title": "Werkstattplanung im Stahlbau",
+      "description": "Material, Zeichnungsfreigabe, Maschinen und Fertigungsteams vor dem Transport abstimmen.",
+      "sections": [
+        [
+          "Ausführbare Arbeitsreserve",
+          "Eine Aufgabe ist erst bei verfügbaren Zeichnungen, Material und Mitteln startbereit. Nicht freigegebene Arbeit getrennt führen."
+        ],
+        [
+          "Fertigungsstufen planen",
+          "Sägen, Bohren, Zusammenbau, Schweißen und Beschichten trennen, wenn unterschiedliche Abteilungen beteiligt sind. Übergaben festhalten."
+        ],
+        [
+          "Engpass messen",
+          "Benötigt Schweißen 100 Stunden bei 80 verfügbaren Stunden, fehlen 20 Stunden, auch wenn Sägen frei ist. Arbeit gezielt verschieben."
+        ],
+        [
+          "Vom Transport zurückplanen",
+          "Verpackung und Verladung vor Abfahrt berücksichtigen. Ladereihenfolge mit Montage abgleichen; nicht alle Bauteile müssen gleichzeitig fertig sein."
+        ]
+      ],
+      "steps": [
+        "Fertigungsstufen je Projekt erfassen.",
+        "Bedarfsstunden je Abteilung eintragen.",
+        "Engpass und ersten Transporttermin prüfen."
+      ]
+    }
+  },
+  {
+    "slug": "bouwplanning-aannemer",
+    "localizedSlugs": [
+      "bouwplanning-aannemer",
+      "construction-scheduling-contractor",
+      "bauzeitenplan-bauunternehmen"
+    ],
+    "topic": "construction",
+    "nl": {
+      "title": "Bouwplanning maken voor een aannemer",
+      "description": "Breng bouwdelen, onderaannemers, leveringen en oplevermomenten samen in één haalbare planning.",
+      "sections": [
+        [
+          "Deel de bouw op",
+          "Maak een planning per bouwdeel of verdieping en houd gemeenschappelijke werkzaamheden apart. Zo zie je welke ploegen tegelijk toegang nodig hebben."
+        ],
+        [
+          "Leg startvoorwaarden vast",
+          "Een afbouwer kan pas beginnen als de ondergrond gereed en vrijgegeven is. Plan ook controles en droogtijd waar relevant."
+        ],
+        [
+          "Stem onderaannemers af",
+          "Wanneer twee ploegen dezelfde ruimte nodig hebben, plan je een expliciete overdracht. Een overlap van balken is niet automatisch uitvoerbaar."
+        ],
+        [
+          "Werk met een vooruitblik",
+          "Bespreek elke week de komende twee tot zes weken. Controleer leverdata, bemanning en openstaande beslissingen; pas daarna data aan."
+        ]
+      ],
+      "steps": [
+        "Kies drie aankomende bouwdelen.",
+        "Noteer activiteiten, verantwoordelijken en voorwaarden.",
+        "Bespreek de eerste blokkade met de uitvoerder."
+      ]
+    },
+    "en": {
+      "title": "Construction scheduling for contractors",
+      "description": "Combine building sections, subcontractors, deliveries and handover dates in a feasible construction plan.",
+      "sections": [
+        [
+          "Divide the site",
+          "Schedule by building section or floor and keep shared work separate. See which crews require access at the same time."
+        ],
+        [
+          "Set start conditions",
+          "Finishing can begin only after the substrate is ready and approved. Include inspections and drying time where relevant."
+        ],
+        [
+          "Coordinate subcontractors",
+          "When two crews require the same space, define a handover. Overlapping bars do not automatically mean work is feasible."
+        ],
+        [
+          "Use a look-ahead",
+          "Review the next two to six weeks each week. Check deliveries, staffing and open decisions before changing dates."
+        ]
+      ],
+      "steps": [
+        "Choose three upcoming building sections.",
+        "Record activities, owners and prerequisites.",
+        "Discuss the first blockage with the site manager."
+      ]
+    },
+    "de": {
+      "title": "Bauzeitenplan für Bauunternehmen erstellen",
+      "description": "Bauabschnitte, Nachunternehmer, Lieferungen und Übergaben in einem machbaren Plan zusammenführen.",
+      "sections": [
+        [
+          "Baustelle gliedern",
+          "Nach Bauabschnitt oder Geschoss planen und gemeinsame Arbeiten separat führen. Gleichzeitigen Zugang der Teams erkennen."
+        ],
+        [
+          "Startbedingungen festlegen",
+          "Ausbau kann erst nach Vorbereitung und Freigabe des Untergrunds starten. Prüfungen und Trocknungszeiten berücksichtigen."
+        ],
+        [
+          "Nachunternehmer abstimmen",
+          "Wenn zwei Teams denselben Raum benötigen, eine Übergabe festlegen. Überlappende Balken bedeuten nicht automatisch Machbarkeit."
+        ],
+        [
+          "Vorausschau nutzen",
+          "Wöchentlich die nächsten zwei bis sechs Wochen prüfen. Lieferungen, Personal und offene Entscheidungen vor Terminänderungen abgleichen."
+        ]
+      ],
+      "steps": [
+        "Drei kommende Bauabschnitte auswählen.",
+        "Tätigkeiten, Verantwortliche und Voraussetzungen notieren.",
+        "Erste Blockade mit der Bauleitung besprechen."
+      ]
+    }
+  },
+  {
+    "slug": "productieplanning-machinebouw",
+    "localizedSlugs": [
+      "productieplanning-machinebouw",
+      "machine-building-production-planning",
+      "produktionsplanung-maschinenbau"
+    ],
+    "topic": "production",
+    "nl": {
+      "title": "Productieplanning in de machinebouw",
+      "description": "Plan onderdelen, subassemblages, machine-uren en eindassemblage op basis van beschikbare capaciteit.",
+      "sections": [
+        [
+          "Splits de machine in onderdelen",
+          "Maak per hoofdgroep een reeks taken zoals ontwerp, inkoop, bewerking en assemblage. Leg vast waar deelgroepen samenkomen."
+        ],
+        [
+          "Plan mensen én machines",
+          "Een machine heeft misschien 40 vrije uren, maar de enige bevoegde operator maar 24. Gebruik de kleinste reële beschikbaarheid als beperking."
+        ],
+        [
+          "Neem gewijzigde levering mee",
+          "Een motor komt drie dagen later. Kijk welke assemblagetaken zonder motor kunnen starten en welke afhankelijk blijven."
+        ],
+        [
+          "Houd de eindtest zichtbaar",
+          "Reserveer een periode voor testen en correcties. Eindassemblage gereed betekent niet automatisch dat de machine verzendklaar is."
+        ]
+      ],
+      "steps": [
+        "Maak per subassemblage een eigen taakgroep.",
+        "Controleer machine- en operatorcapaciteit.",
+        "Plan terug vanaf de afgesproken eindtest."
+      ]
+    },
+    "en": {
+      "title": "Production planning for machine builders",
+      "description": "Schedule parts, subassemblies, machine hours and final assembly against available capacity.",
+      "sections": [
+        [
+          "Split the machine into groups",
+          "For each major group, list design, procurement, machining and assembly. Record where groups converge."
+        ],
+        [
+          "Plan people and machines",
+          "A machine may have 40 free hours but its only qualified operator has 24. The smaller real availability limits the work."
+        ],
+        [
+          "Handle late deliveries",
+          "A motor arrives three days late. Identify assembly work that can start without it and work that must still wait."
+        ],
+        [
+          "Keep final testing visible",
+          "Reserve time for testing and corrections. Completing assembly does not automatically make a machine ready to ship."
+        ]
+      ],
+      "steps": [
+        "Create a task group for each subassembly.",
+        "Check machine and operator capacity.",
+        "Work back from the agreed final test."
+      ]
+    },
+    "de": {
+      "title": "Produktionsplanung im Maschinenbau",
+      "description": "Teile, Baugruppen, Maschinenstunden und Endmontage nach verfügbarer Kapazität planen.",
+      "sections": [
+        [
+          "Maschine in Baugruppen gliedern",
+          "Je Hauptgruppe Konstruktion, Einkauf, Bearbeitung und Montage erfassen. Zusammenführung der Baugruppen festhalten."
+        ],
+        [
+          "Personal und Maschinen planen",
+          "Eine Maschine hat vielleicht 40 freie Stunden, der einzige qualifizierte Bediener 24. Die kleinere reale Verfügbarkeit begrenzt die Arbeit."
+        ],
+        [
+          "Lieferänderungen berücksichtigen",
+          "Ein Motor verspätet sich um drei Tage. Prüfen, welche Montage ohne ihn beginnen kann und welche warten muss."
+        ],
+        [
+          "Endprüfung sichtbar halten",
+          "Zeit für Tests und Nacharbeit reservieren. Fertige Montage bedeutet nicht automatisch Versandbereitschaft."
+        ]
+      ],
+      "steps": [
+        "Je Baugruppe eine Aufgabengruppe anlegen.",
+        "Maschinen- und Bedienerkapazität prüfen.",
+        "Vom vereinbarten Endtest zurückplanen."
+      ]
+    }
+  },
+  {
+    "slug": "montageplanning-maken",
+    "localizedSlugs": [
+      "montageplanning-maken",
+      "installation-planning",
+      "montageplanung-erstellen"
+    ],
+    "topic": "production",
+    "nl": {
+      "title": "Montageplanning maken met ploegen en transport",
+      "description": "Stem montageteams, materieel, vrachten en vrijgegeven werk af zodat de eerste werkdag uitvoerbaar is.",
+      "sections": [
+        [
+          "Begin met het werkfront",
+          "Noteer welke bouwdelen bereikbaar en vrijgegeven zijn. Zet onzekere afspraken als voorwaarden, niet als definitief toegezegd werk."
+        ],
+        [
+          "Verdeel de inzet",
+          "Een ploeg van vier monteurs werkt acht uur: 32 ploeguren per dag. Vergelijk dit met de uren die voor de geplande onderdelen nodig zijn."
+        ],
+        [
+          "Plan levering per volgorde",
+          "Reserveer transport en hulpmiddelen op de dag dat onderdelen nodig zijn. Controleer de losvolgorde en ruimte met de uitvoerder."
+        ],
+        [
+          "Vang afwijkingen op",
+          "Als een bouwdeel niet beschikbaar is, bepaal welke andere taken uitvoerbaar zijn. Werk de betrokken data en ploegbezetting bij."
+        ]
+      ],
+      "steps": [
+        "Stel per dag een lijst met montageonderdelen op.",
+        "Koppel de benodigde ploeguren en leverafspraken.",
+        "Controleer de planning met de verantwoordelijke op locatie."
+      ]
+    },
+    "en": {
+      "title": "Installation planning with crews and deliveries",
+      "description": "Coordinate installation teams, equipment, loads and released work so the first day is feasible.",
+      "sections": [
+        [
+          "Start with the workfront",
+          "Record which sections are accessible and released. Treat uncertain arrangements as prerequisites rather than confirmed work."
+        ],
+        [
+          "Allocate effort",
+          "A crew of four works eight hours each: 32 crew-hours per day. Compare that with the hours needed for planned items."
+        ],
+        [
+          "Sequence deliveries",
+          "Reserve transport and equipment when components are needed. Check unloading order and available space with the site manager."
+        ],
+        [
+          "Handle deviations",
+          "If a section is unavailable, identify other executable tasks. Update affected dates and crew bookings."
+        ]
+      ],
+      "steps": [
+        "List installation items by day.",
+        "Attach required labour hours and deliveries.",
+        "Review the schedule with the site owner."
+      ]
+    },
+    "de": {
+      "title": "Montageplanung mit Teams und Transport erstellen",
+      "description": "Montageteams, Geräte, Lieferungen und freigegebene Arbeit abstimmen, damit der erste Arbeitstag machbar ist.",
+      "sections": [
+        [
+          "Mit dem Arbeitsbereich beginnen",
+          "Erreichbare und freigegebene Bauabschnitte erfassen. Unsichere Vereinbarungen als Bedingungen führen."
+        ],
+        [
+          "Einsatz verteilen",
+          "Vier Monteure zu je acht Stunden ergeben 32 Teamstunden pro Tag. Mit den Bedarfsstunden der geplanten Teile vergleichen."
+        ],
+        [
+          "Lieferreihenfolge planen",
+          "Transport und Geräte passend zum Bedarf reservieren. Entladereihenfolge und Platz mit der Bauleitung abstimmen."
+        ],
+        [
+          "Abweichungen auffangen",
+          "Wenn ein Abschnitt nicht verfügbar ist, alternative ausführbare Aufgaben bestimmen. Betroffene Termine und Teambelegung aktualisieren."
+        ]
+      ],
+      "steps": [
+        "Montageteile je Tag auflisten.",
+        "Teamstunden und Liefertermine zuordnen.",
+        "Plan mit dem Verantwortlichen vor Ort prüfen."
+      ]
+    }
+  },
+  {
+    "slug": "weekplanning-maken",
+    "localizedSlugs": [
+      "weekplanning-maken",
+      "make-a-weekly-plan",
+      "wochenplanung-erstellen"
+    ],
+    "topic": "capacity",
+    "nl": {
+      "title": "Weekplanning maken: van beschikbare uren naar taken",
+      "description": "Maak een uitvoerbare weekplanning voor een team met prioriteiten, uren, vaste afspraken en ruimte voor wijzigingen.",
+      "sections": [
+        [
+          "Start met de kalender",
+          "Noteer vrije dagen, vergaderingen en andere vaste verplichtingen. Bepaal de beschikbare uren per dag voordat je werk verdeelt."
+        ],
+        [
+          "Verdeel de week",
+          "Een team heeft 40 uur ruimte en 36 uur gepland werk. Vier uur blijft beschikbaar voor onvoorziene taken; kies de buffer op basis van je eigen ervaring."
+        ],
+        [
+          "Zet prioriteiten bij elkaar",
+          "Plan werk met harde opleverdata eerst en gebruik vrije ruimte voor flexibel werk. Maak duidelijk welke taak kan wijken als spoedwerk komt."
+        ],
+        [
+          "Sluit de week af",
+          "Vergelijk geplande en werkelijk gebruikte uren. Gebruik het verschil om de inschattingen voor volgende week te verbeteren."
+        ]
+      ],
+      "steps": [
+        "Maak vijf kolommen voor de werkdagen.",
+        "Noteer per dag de taken en uren.",
+        "Bespreek het saldo en schuif niet-kritische taken bij overbelasting."
+      ]
+    },
+    "en": {
+      "title": "How to create a weekly work plan",
+      "description": "Build a feasible week plan with priorities, hours, fixed commitments and room for changes.",
+      "sections": [
+        [
+          "Start with the calendar",
+          "Record days off, meetings and other fixed commitments. Work out available hours by day before allocating work."
+        ],
+        [
+          "Allocate the week",
+          "A team has 40 available hours and 36 hours of planned work. Four hours remain for unexpected tasks; choose a buffer using your own experience."
+        ],
+        [
+          "Make priorities clear",
+          "Plan work with firm deadlines first, then flexible work. Identify what can move when urgent work arrives."
+        ],
+        [
+          "Close the week",
+          "Compare estimated and actual hours. Use the difference to improve next week's estimates."
+        ]
+      ],
+      "steps": [
+        "Create five working-day columns.",
+        "Record tasks and hours for each day.",
+        "Review the balance and move non-critical work if overloaded."
+      ]
+    },
+    "de": {
+      "title": "Wochenplanung erstellen: von verfügbaren Stunden zu Aufgaben",
+      "description": "Machbaren Wochenplan mit Prioritäten, Stunden, festen Terminen und Änderungsreserve erstellen.",
+      "sections": [
+        [
+          "Mit dem Kalender beginnen",
+          "Freie Tage, Besprechungen und feste Verpflichtungen notieren. Verfügbare Tagesstunden vor der Aufgabenverteilung ermitteln."
+        ],
+        [
+          "Woche einteilen",
+          "Ein Team hat 40 freie und 36 geplante Stunden. Vier bleiben für Unerwartetes; Puffer anhand eigener Erfahrung wählen."
+        ],
+        [
+          "Prioritäten festlegen",
+          "Arbeit mit festen Endterminen zuerst einplanen, danach flexible Aufgaben. Festlegen, was bei dringendem Zusatzbedarf weichen kann."
+        ],
+        [
+          "Woche abschließen",
+          "Geschätzte und tatsächliche Stunden vergleichen. Unterschiede zur Verbesserung der nächsten Wochenplanung nutzen."
+        ]
+      ],
+      "steps": [
+        "Fünf Spalten für Arbeitstage anlegen.",
+        "Aufgaben und Stunden je Tag erfassen.",
+        "Saldo prüfen und bei Überlast flexible Aufgaben verschieben."
+      ]
+    }
+  },
+  {
+    "slug": "projectplanning-afhankelijkheden",
+    "localizedSlugs": [
+      "projectplanning-afhankelijkheden",
+      "project-scheduling-dependencies",
+      "projektplanung-abhaengigkeiten"
+    ],
+    "topic": "project",
+    "nl": {
+      "title": "Afhankelijkheden in projectplanning begrijpen",
+      "description": "Leg de taakvolgorde vast en onderzoek welke volgende activiteiten geraakt worden door een verschuiving.",
+      "sections": [
+        [
+          "Bepaal wat echt moet wachten",
+          "Een volgende taak wacht op materiaal, informatie of afronding van een eerdere taak. Maak alleen relaties die daadwerkelijk nodig zijn."
+        ],
+        [
+          "Scheid volgorde en uren",
+          "Een afhankelijkheid vertelt wanneer iets mag starten. Capaciteit zegt of de ploeg op dat moment beschikbaar is. Controleer beide."
+        ],
+        [
+          "Voorbeeld met vertraging",
+          "Tekenvrijgave schuift van maandag naar woensdag. Als productie pas na vrijgave kan starten, controleer je de eerst mogelijke start en betrokken transportdatum."
+        ],
+        [
+          "Houd alternatieven zichtbaar",
+          "Soms kan werkvoorbereiding gedeeltelijk doorgaan op een vrijgegeven bouwdeel. Splits de taak alleen als dat veilig en praktisch uitvoerbaar is."
+        ]
+      ],
+      "steps": [
+        "Noteer per taak de noodzakelijke voorganger.",
+        "Simuleer een vertraging van twee werkdagen.",
+        "Controleer einddatum en afdelingsuren opnieuw."
+      ]
+    },
+    "en": {
+      "title": "Understanding project scheduling dependencies",
+      "description": "Record task order and identify which later activities are affected by a change.",
+      "sections": [
+        [
+          "Identify real prerequisites",
+          "A following task may wait for material, information or completion of earlier work. Record only relationships that really matter."
+        ],
+        [
+          "Separate sequence and effort",
+          "A dependency says when work may start. Capacity tells you whether a crew is available then. Check both."
+        ],
+        [
+          "Example of a delay",
+          "Drawing release moves from Monday to Wednesday. If production must wait, check its earliest start and the affected dispatch date."
+        ],
+        [
+          "Show alternatives",
+          "Preparation may continue for a released building section. Split the task only if it is safe and practical to do so."
+        ]
+      ],
+      "steps": [
+        "Record each task's necessary predecessor.",
+        "Simulate a two-working-day delay.",
+        "Recheck the finish date and department hours."
+      ]
+    },
+    "de": {
+      "title": "Abhängigkeiten in der Projektplanung verstehen",
+      "description": "Aufgabenreihenfolge festhalten und Folgen von Terminverschiebungen untersuchen.",
+      "sections": [
+        [
+          "Echte Voraussetzungen erkennen",
+          "Eine folgende Aufgabe wartet auf Material, Informationen oder Abschluss früherer Arbeiten. Nur tatsächlich notwendige Beziehungen erfassen."
+        ],
+        [
+          "Reihenfolge und Stunden trennen",
+          "Eine Abhängigkeit zeigt, wann Arbeit starten darf. Kapazität zeigt, ob das Team dann verfügbar ist. Beides prüfen."
+        ],
+        [
+          "Beispiel Verzögerung",
+          "Zeichnungsfreigabe von Montag auf Mittwoch verschoben. Frühesten Fertigungsstart und betroffenen Transporttermin prüfen."
+        ],
+        [
+          "Alternativen sichtbar machen",
+          "Vorbereitung kann eventuell für freigegebene Abschnitte weiterlaufen. Aufgaben nur sinnvoll und sicher unterteilen."
+        ]
+      ],
+      "steps": [
+        "Notwendige Vorgänger erfassen.",
+        "Zwei Arbeitstage Verzögerung simulieren.",
+        "Endtermin und Abteilungsstunden erneut prüfen."
+      ]
+    }
+  },
+  {
+    "slug": "kritieke-pad-planning",
+    "localizedSlugs": [
+      "kritieke-pad-planning",
+      "critical-path-scheduling",
+      "kritischer-pfad-terminplanung"
+    ],
+    "topic": "project",
+    "nl": {
+      "title": "Kritieke pad in een projectplanning",
+      "description": "Vind de langste afhankelijke taakreeks, herken speling en houd rekening met beperkte personeelscapaciteit.",
+      "sections": [
+        [
+          "Wat het kritieke pad betekent",
+          "Het kritieke pad is de langste benodigde duur door het netwerk van afhankelijkheden bij de gekozen kalender. Vertraging zonder speling raakt de einddatum."
+        ],
+        [
+          "Eenvoudig voorbeeld",
+          "A duurt drie dagen, daarna B vier dagen. C duurt twee dagen en loopt parallel aan A. Als de eindmijlpaal op B en C wacht, bepaalt A-B met zeven dagen de duur."
+        ],
+        [
+          "Speling bepalen",
+          "C kan in dit vereenvoudigde voorbeeld vijf dagen later klaar zijn zonder de eindmijlpaal te verschuiven. Werkelijke kalenders en beperkingen kunnen dat veranderen."
+        ],
+        [
+          "Controleer mensen en middelen",
+          "Twee parallelle taken kunnen dezelfde persoon nodig hebben. Een theoretisch pad is dan geen uitvoerbare planning; plan de inzet apart."
+        ]
+      ],
+      "steps": [
+        "Teken de relaties tussen vier taken.",
+        "Tel de duur van elke route naar de eindmijlpaal op.",
+        "Toets ook de beschikbare ploeguren en actualiseer het pad."
+      ]
+    },
+    "en": {
+      "title": "Critical path in a project schedule",
+      "description": "Find the longest dependency chain, identify float and account for limited labour resources.",
+      "sections": [
+        [
+          "What the critical path means",
+          "It is the longest required duration through the dependency network under the chosen calendar. Delay without float affects completion."
+        ],
+        [
+          "Simple example",
+          "A takes three days, followed by B taking four. C takes two days in parallel with A. If the milestone waits for B and C, A-B determines the seven-day duration."
+        ],
+        [
+          "Determine float",
+          "In this simplified example, C can finish five days later without moving the milestone. Real calendars and constraints may change this."
+        ],
+        [
+          "Check people and equipment",
+          "Two parallel tasks may need the same person. A theoretical path is not a feasible schedule in that case; allocate resources separately."
+        ]
+      ],
+      "steps": [
+        "Draw relationships between four tasks.",
+        "Add the duration of each route to the final milestone.",
+        "Check crew availability and update the path."
+      ]
+    },
+    "de": {
+      "title": "Kritischer Pfad in der Terminplanung",
+      "description": "Längste Abhängigkeitskette, Puffer und begrenzte Personalkapazität berücksichtigen.",
+      "sections": [
+        [
+          "Bedeutung des kritischen Pfads",
+          "Er ist die längste erforderliche Dauer im Abhängigkeitsnetz unter dem gewählten Kalender. Verzögerung ohne Puffer beeinflusst den Endtermin."
+        ],
+        [
+          "Einfaches Beispiel",
+          "A dauert drei Tage, danach B vier. C dauert parallel zu A zwei Tage. Wartet der Meilenstein auf B und C, bestimmt A-B sieben Tage Gesamtdauer."
+        ],
+        [
+          "Puffer ermitteln",
+          "C kann in diesem vereinfachten Beispiel fünf Tage später enden, ohne den Meilenstein zu verschieben. Reale Kalender und Einschränkungen können das ändern."
+        ],
+        [
+          "Personal und Geräte prüfen",
+          "Zwei parallele Aufgaben benötigen möglicherweise dieselbe Person. Ein theoretischer Pfad ist dann nicht ausführbar; Ressourcen separat planen."
+        ]
+      ],
+      "steps": [
+        "Beziehungen zwischen vier Aufgaben zeichnen.",
+        "Dauer jedes Pfads zum Endmeilenstein addieren.",
+        "Teamverfügbarkeit prüfen und Pfad aktualisieren."
+      ]
+    }
+  },
+  {
+    "slug": "planning-meerdere-projecten",
+    "localizedSlugs": [
+      "planning-meerdere-projecten",
+      "multi-project-scheduling",
+      "multiprojektplanung"
+    ],
+    "topic": "capacity",
+    "nl": {
+      "title": "Meerdere projecten plannen zonder overboeking",
+      "description": "Breng projectprioriteiten en gedeelde afdelingen samen om conflicten vóór toezeggingen te zien.",
+      "sections": [
+        [
+          "Eén totale werkvoorraad",
+          "Een projectplanning kan op zichzelf haalbaar lijken terwijl drie projecten dezelfde afdeling gebruiken. Tel werk per afdeling en periode samen."
+        ],
+        [
+          "Zicht op prioriteiten",
+          "Spreek af welke opleverdatum vaststaat en welk werk flexibeler is. Gebruik die afspraak wanneer een nieuwe order om capaciteit vraagt."
+        ],
+        [
+          "Vergelijk scenario's",
+          "Bij 120 uur beschikbare werkplaatscapaciteit vragen bestaande projecten 110 uur. Een nieuwe order van 24 uur geeft 14 uur tekort."
+        ],
+        [
+          "Publiceer een herziene afspraak",
+          "Leg vast welk project verschuift en informeer de eigenaar. Controleer nieuwe gevolgen voor transport, montage en andere afdelingen."
+        ]
+      ],
+      "steps": [
+        "Verzamel uren voor alle actieve projecten.",
+        "Vergelijk deze per week met de totale capaciteit.",
+        "Maak een besluit over het eerste tekort."
+      ]
+    },
+    "en": {
+      "title": "Multi-project scheduling without overbooking",
+      "description": "Combine project priorities and shared departments to identify conflicts before committing.",
+      "sections": [
+        [
+          "One shared workload",
+          "A single project may look feasible while three projects use the same department. Sum work by department and period."
+        ],
+        [
+          "Agree on priorities",
+          "Decide which delivery dates are firm and which jobs are flexible. Use that agreement when a new order needs capacity."
+        ],
+        [
+          "Compare scenarios",
+          "With 120 available workshop hours, existing projects need 110. A new 24-hour order creates a 14-hour shortfall."
+        ],
+        [
+          "Publish revised commitments",
+          "Record which project moves and inform its owner. Check consequences for dispatch, installation and other departments."
+        ]
+      ],
+      "steps": [
+        "Collect hours for all active projects.",
+        "Compare weekly totals with available capacity.",
+        "Decide how to resolve the first shortfall."
+      ]
+    },
+    "de": {
+      "title": "Multiprojektplanung ohne Überbuchung",
+      "description": "Projektprioritäten und gemeinsam genutzte Abteilungen zusammenführen, um Konflikte vor Zusagen zu erkennen.",
+      "sections": [
+        [
+          "Gemeinsame Arbeitsreserve",
+          "Ein Projekt kann für sich machbar sein, obwohl drei Projekte dieselbe Abteilung nutzen. Arbeit je Abteilung und Zeitraum summieren."
+        ],
+        [
+          "Prioritäten vereinbaren",
+          "Feste Liefertermine und flexible Arbeiten abstimmen. Diese Vereinbarung bei neuen Aufträgen nutzen."
+        ],
+        [
+          "Szenarien vergleichen",
+          "Bei 120 verfügbaren Werkstattstunden benötigen bestehende Projekte 110. Ein neuer Auftrag mit 24 Stunden erzeugt 14 Stunden Fehlbedarf."
+        ],
+        [
+          "Neue Zusagen veröffentlichen",
+          "Festhalten, welches Projekt verschoben wird, und Verantwortliche informieren. Auswirkungen auf Transport, Montage und andere Abteilungen prüfen."
+        ]
+      ],
+      "steps": [
+        "Stunden aller aktiven Projekte sammeln.",
+        "Wochenbedarf mit Gesamtkapazität vergleichen.",
+        "Über den ersten Engpass entscheiden."
+      ]
+    }
+  },
+  {
+    "slug": "planning-uren-ramen",
+    "localizedSlugs": [
+      "planning-uren-ramen",
+      "estimate-planning-hours",
+      "planungsstunden-schaetzen"
+    ],
+    "topic": "capacity",
+    "nl": {
+      "title": "Uren ramen voor werkvoorbereiding en productie",
+      "description": "Maak herleidbare urenramingen per taak en afdeling en verbeter ze met werkelijke cijfers.",
+      "sections": [
+        [
+          "Splits de raming",
+          "Een raming van 80 uur voor een project zegt weinig over inzet per afdeling. Verdeel bijvoorbeeld 20 uur voorbereiding, 44 uur productie en 16 uur montage."
+        ],
+        [
+          "Leg aannames vast",
+          "Noteer aantal onderdelen, bewerkingen en ervaringscijfers. Vermeld welke werkzaamheden niet inbegrepen zijn."
+        ],
+        [
+          "Behandel onzekerheden apart",
+          "Een onbekende revisie kan extra voorbereiding vragen. Leg een bandbreedte of reserve vast, in plaats van ongemerkt alle uren op te hogen."
+        ],
+        [
+          "Gebruik nacalculatie",
+          "Vergelijk na afronding de geplande en werkelijke uren per taak. Onderzoek afwijkingen en pas volgende ramingen aan."
+        ]
+      ],
+      "steps": [
+        "Splits één komende opdracht in taken.",
+        "Noteer hoeveelheid, normtijd en aannames.",
+        "Vergelijk de raming met een vergelijkbaar voltooid project."
+      ]
+    },
+    "en": {
+      "title": "Estimating hours for preparation and fabrication",
+      "description": "Build traceable estimates by task and department and improve them using actual hours.",
+      "sections": [
+        [
+          "Break down the estimate",
+          "An 80-hour project estimate says little about departmental demand. Allocate, for example, 20 preparation, 44 fabrication and 16 installation hours."
+        ],
+        [
+          "Record assumptions",
+          "Note part counts, operations and historical figures. State which activities are excluded."
+        ],
+        [
+          "Handle uncertainties separately",
+          "An unknown revision may require more preparation. Record a range or contingency instead of quietly increasing every estimate."
+        ],
+        [
+          "Use actual results",
+          "After completion, compare planned and actual hours by task. Investigate differences and adjust future estimates."
+        ]
+      ],
+      "steps": [
+        "Break one upcoming job into tasks.",
+        "Record quantity, unit effort and assumptions.",
+        "Compare against a similar completed job."
+      ]
+    },
+    "de": {
+      "title": "Stunden für Arbeitsvorbereitung und Fertigung schätzen",
+      "description": "Nachvollziehbare Schätzungen je Aufgabe und Abteilung erstellen und mit Ist-Stunden verbessern.",
+      "sections": [
+        [
+          "Schätzung gliedern",
+          "80 Projektstunden sagen wenig über Abteilungsbedarf. Beispielsweise 20 Vorbereitung, 44 Fertigung und 16 Montage zuordnen."
+        ],
+        [
+          "Annahmen festhalten",
+          "Teileanzahl, Bearbeitungen und Erfahrungswerte notieren. Nicht enthaltene Arbeiten nennen."
+        ],
+        [
+          "Unsicherheit getrennt behandeln",
+          "Eine unbekannte Revision kann Mehrarbeit verursachen. Bandbreite oder Reserve festhalten, statt alle Stunden unbemerkt anzuheben."
+        ],
+        [
+          "Nachkalkulation verwenden",
+          "Nach Abschluss Soll- und Ist-Stunden je Aufgabe vergleichen. Abweichungen untersuchen und nächste Schätzung anpassen."
+        ]
+      ],
+      "steps": [
+        "Einen kommenden Auftrag in Aufgaben teilen.",
+        "Menge, Zeitansatz und Annahmen erfassen.",
+        "Mit einem ähnlichen abgeschlossenen Projekt vergleichen."
+      ]
+    }
+  },
+  {
+    "slug": "planning-wijzigingen-beheren",
+    "localizedSlugs": [
+      "planning-wijzigingen-beheren",
+      "manage-schedule-changes",
+      "planungsaenderungen-verwalten"
+    ],
+    "topic": "project",
+    "nl": {
+      "title": "Planningswijzigingen beheersen bij vertraging",
+      "description": "Werk een vertraagde taak gecontroleerd bij, controleer gevolgen voor andere projecten en communiceer de nieuwe afspraak.",
+      "sections": [
+        [
+          "Leg de oorzaak vast",
+          "Noteer wat niet op tijd beschikbaar is, wie het onderzoekt en wanneer een besluit nodig is. Scheid een verwachting van een vaststaande nieuwe datum."
+        ],
+        [
+          "Reken de gevolgen uit",
+          "Controleer eerst afhankelijke taken en daarna de uren per betrokken afdeling. Een verschuiving kan een nieuwe overboeking in de volgende week veroorzaken."
+        ],
+        [
+          "Kies uitvoerbaar alternatief",
+          "Vergelijk uitstel, een andere werkvolgorde en extra beschikbare capaciteit. Verander niet meer taken dan nodig."
+        ],
+        [
+          "Deel de nieuwe versie",
+          "Bewaar de vorige afspraak en maak duidelijk wat is gewijzigd. Informeer de medewerkers die ernaar handelen."
+        ]
+      ],
+      "steps": [
+        "Kies één vertraagde taak en noteer de oorzaak.",
+        "Bekijk de gevolgen voor einddatum en bezetting.",
+        "Bespreek en communiceer het herplande werk."
+      ]
+    },
+    "en": {
+      "title": "Managing schedule changes after delays",
+      "description": "Update delayed tasks in a controlled way, check other projects and communicate revised commitments.",
+      "sections": [
+        [
+          "Record the cause",
+          "Note what is unavailable, who investigates and when a decision is needed. Distinguish an estimate from a confirmed revised date."
+        ],
+        [
+          "Work out the consequences",
+          "Check dependencies first, then hours for affected departments. A shift may overload the following week."
+        ],
+        [
+          "Choose a feasible alternative",
+          "Compare postponement, a different work order and extra available capacity. Change only the tasks that need it."
+        ],
+        [
+          "Share the new version",
+          "Keep the old commitment and identify what changed. Inform the colleagues who act on the plan."
+        ]
+      ],
+      "steps": [
+        "Pick one delayed task and record the reason.",
+        "Review completion date and workload impacts.",
+        "Agree on and communicate the revised work."
+      ]
+    },
+    "de": {
+      "title": "Planungsänderungen bei Verzögerung beherrschen",
+      "description": "Verspätete Aufgaben kontrolliert ändern, andere Projekte prüfen und neue Vereinbarungen kommunizieren.",
+      "sections": [
+        [
+          "Ursache festhalten",
+          "Fehlende Voraussetzungen, Bearbeiter und Entscheidungsdatum notieren. Prognose von bestätigtem Termin unterscheiden."
+        ],
+        [
+          "Auswirkungen berechnen",
+          "Zuerst Abhängigkeiten, dann Stunden betroffener Abteilungen prüfen. Verschiebung kann nächste Woche überlasten."
+        ],
+        [
+          "Machbare Alternative wählen",
+          "Aufschub, andere Arbeitsfolge und zusätzliche verfügbare Kapazität vergleichen. Nur notwendige Aufgaben ändern."
+        ],
+        [
+          "Neue Version teilen",
+          "Vorherige Vereinbarung behalten und Änderungen deutlich machen. Betroffene Mitarbeiter informieren."
+        ]
+      ],
+      "steps": [
+        "Verzögerte Aufgabe und Ursache auswählen.",
+        "Auswirkungen auf Endtermin und Auslastung prüfen.",
+        "Neue Arbeitsverteilung abstimmen und mitteilen."
+      ]
+    }
+  },
+  {
+    "slug": "planning-installatiebedrijf",
+    "localizedSlugs": [
+      "planning-installatiebedrijf",
+      "installation-contractor-scheduling",
+      "planung-installationsbetrieb"
+    ],
+    "topic": "installation",
+    "nl": {
+      "title": "Planning voor een installatiebedrijf",
+      "description": "Stem werkvoorbereiding, monteurs, materialen en afspraken met andere bouwdisciplines af.",
+      "sections": [
+        [
+          "Groepeer per zone",
+          "Plan installatiewerk bijvoorbeeld per verdieping, zone of systeem. Maak duidelijk wanneer een zone toegankelijk is en welke voorbereiding gereed moet zijn."
+        ],
+        [
+          "Koppel materialen aan taken",
+          "Controleer levertijden vóór het inplannen van montage. Onderscheid beschikbaar materiaal en besteld materiaal om schijnzekerheid te voorkomen."
+        ],
+        [
+          "Verdeel monteurs naar inzet",
+          "Twee monteurs hebben samen 16 uur per dag beschikbaar. Reserveer bijvoorbeeld twaalf uur voor montage en vier voor andere afgesproken werkzaamheden."
+        ],
+        [
+          "Plan controle en oplevering",
+          "Houd controles, inbedrijfstelling en herstelruimte als afzonderlijke taken bij. Bespreek de planning met andere disciplines."
+        ]
+      ],
+      "steps": [
+        "Maak een taaklijst voor één zone.",
+        "Controleer materiaal en ploegbeschikbaarheid.",
+        "Stem het vrijgavemoment met andere disciplines af."
+      ]
+    },
+    "en": {
+      "title": "Scheduling for installation contractors",
+      "description": "Coordinate preparation, fitters, materials and commitments with other building trades.",
+      "sections": [
+        [
+          "Group by zone",
+          "Schedule installation by floor, zone or system. Identify when access is available and what preparation needs to be complete."
+        ],
+        [
+          "Connect material to tasks",
+          "Check delivery dates before scheduling installation. Distinguish available stock from ordered material to avoid false certainty."
+        ],
+        [
+          "Allocate fitters",
+          "Two fitters have 16 hours per day together. Reserve, for example, 12 for installation and four for other agreed work."
+        ],
+        [
+          "Schedule checks and handover",
+          "Keep checks, commissioning and correction allowance as separate tasks. Review the plan with other trades."
+        ]
+      ],
+      "steps": [
+        "Make a task list for one zone.",
+        "Check materials and crew availability.",
+        "Agree on the release date with other trades."
+      ]
+    },
+    "de": {
+      "title": "Planung für einen Installationsbetrieb",
+      "description": "Arbeitsvorbereitung, Monteure, Material und Vereinbarungen mit anderen Gewerken abstimmen.",
+      "sections": [
+        [
+          "Nach Zonen gliedern",
+          "Nach Geschoss, Zone oder System planen. Zugänglichkeit und erforderliche Vorbereitung festhalten."
+        ],
+        [
+          "Material mit Aufgaben verbinden",
+          "Liefertermine vor Montageplanung prüfen. Verfügbares und bestelltes Material unterscheiden."
+        ],
+        [
+          "Monteurstunden verteilen",
+          "Zwei Monteure haben zusammen 16 Stunden pro Tag. Beispielsweise zwölf Montage und vier andere vereinbarte Arbeiten reservieren."
+        ],
+        [
+          "Prüfung und Übergabe planen",
+          "Prüfungen, Inbetriebnahme und Nacharbeit separat erfassen. Plan mit anderen Gewerken besprechen."
+        ]
+      ],
+      "steps": [
+        "Aufgaben für eine Zone erfassen.",
+        "Material- und Teamverfügbarkeit prüfen.",
+        "Freigabetermin mit anderen Gewerken abstimmen."
+      ]
+    }
+  },
+  {
+    "slug": "planning-engineering",
+    "localizedSlugs": [
+      "planning-engineering",
+      "engineering-team-scheduling",
+      "engineering-kapazitaetsplanung"
+    ],
+    "topic": "engineering",
+    "nl": {
+      "title": "Engineeringplanning maken voor tekenaars en constructeurs",
+      "description": "Plan ontwerp, tekenwerk, controles en revisies op basis van beschikbare specialistische uren.",
+      "sections": [
+        [
+          "Zet opleveringen centraal",
+          "Maak per project taken voor ontwerp, detailwerk, interne controle en vrijgave. Noteer welke stukken de werkplaats nodig heeft."
+        ],
+        [
+          "Plan specialistische uren",
+          "Een constructeur en tekenaar zijn niet altijd uitwisselbaar. Vergelijk per discipline benodigde uren met werkelijk beschikbare uren."
+        ],
+        [
+          "Reserveer voor revisies",
+          "Twee projecten vragen ieder 18 tekenuren in dezelfde week. Bij 32 beschikbare uren ontbreekt vier uur, nog zonder nieuwe revisie. Los het conflict eerst op."
+        ],
+        [
+          "Stem vrijgave af",
+          "Informeer inkoop of productie als een tekening later gereed is. Controleer of reeds vrijgegeven delen onafhankelijk kunnen doorgaan."
+        ]
+      ],
+      "steps": [
+        "Inventariseer de komende tekenvrijgaven.",
+        "Verdeel uren per discipline.",
+        "Controleer afdelingscapaciteit en afhankelijke productietaken."
+      ]
+    },
+    "en": {
+      "title": "Engineering scheduling for designers and detailers",
+      "description": "Plan design, detailing, checks and revisions against available specialist hours.",
+      "sections": [
+        [
+          "Focus on deliverables",
+          "Create tasks for design, detailing, internal review and release. Record which documents the workshop needs."
+        ],
+        [
+          "Plan specialist hours",
+          "An engineer and detailer are not always interchangeable. Compare required and available hours per discipline."
+        ],
+        [
+          "Allow for revisions",
+          "Two projects each require 18 detailing hours this week. With 32 available hours, four are missing before new revisions. Resolve that conflict first."
+        ],
+        [
+          "Coordinate release",
+          "Notify procurement or production when drawings slip. Check whether already released parts can proceed independently."
+        ]
+      ],
+      "steps": [
+        "List upcoming drawing releases.",
+        "Allocate hours by discipline.",
+        "Review department capacity and dependent production tasks."
+      ]
+    },
+    "de": {
+      "title": "Engineeringplanung für Konstrukteure und Zeichner",
+      "description": "Entwurf, Detailplanung, Prüfungen und Revisionen anhand verfügbarer Fachstunden planen.",
+      "sections": [
+        [
+          "Lieferergebnisse im Mittelpunkt",
+          "Aufgaben für Entwurf, Details, interne Kontrolle und Freigabe anlegen. Werkstattbedarf festhalten."
+        ],
+        [
+          "Fachstunden planen",
+          "Konstrukteur und Zeichner sind nicht immer austauschbar. Bedarf und Ist-Verfügbarkeit je Disziplin vergleichen."
+        ],
+        [
+          "Revisionen berücksichtigen",
+          "Zwei Projekte benötigen je 18 Zeichenstunden pro Woche. Bei 32 Stunden fehlen vier, noch ohne neue Revision. Konflikt zuerst lösen."
+        ],
+        [
+          "Freigabe abstimmen",
+          "Einkauf oder Fertigung bei verspäteten Zeichnungen informieren. Prüfen, ob freigegebene Teile unabhängig weiterlaufen."
+        ]
+      ],
+      "steps": [
+        "Kommende Zeichnungsfreigaben erfassen.",
+        "Stunden nach Fachdisziplin zuordnen.",
+        "Abteilungskapazität und abhängige Fertigung prüfen."
+      ]
+    }
+  }
+]

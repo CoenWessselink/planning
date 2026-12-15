@@ -1,14 +1,15 @@
 import {readFileSync} from 'node:fs'
 
 const questions = JSON.parse(readFileSync(new URL('./questions.json',import.meta.url), 'utf8'))
-const articles = JSON.parse(readFileSync(new URL('./articles.json', import.meta.url), 'utf8'))
+const baseArticles = JSON.parse(readFileSync(new URL('./articles.json', import.meta.url), 'utf8'))
+const planningArticles = JSON.parse(readFileSync(new URL('./planning-guides.json',import.meta.url), 'utf8'))
 const css = readFileSync(new URL('./reading.css', import.meta.url), 'utf8')
 const langs = ['nl','en','de']
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const json = value => JSON.stringify(value).replaceAll('<','\\u003c')
 
-function validate() {
-  if (articles.length !== 8 || articles.filter(a => a.source).length !== 5) throw Error('Expected five comparisons and three guides')
+function validate(articles,p) {
+  if (articles.length !== (p===0?25:8) || articles.filter(a => a.source).length !== 5) throw Error('Unexpected guide or comparison count')
   const seen = new Set()
   for (const a of articles) {
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(a.slug) || seen.has(a.slug)) throw Error('Invalid slug '+a.slug)
@@ -23,15 +24,16 @@ function validate() {
   }
 }
 
-export function addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,price,demo,write,extra,t}) {
-  validate()
+export function addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,price,demo,write,extra,t,toolLinks=''}) {
+  const articles=p===0?[...baseArticles,...planningArticles]:baseArticles
+  validate(articles,p)
   const guide = t('Praktijkgidsen|Practical guides|Praxisleitfäden')
   const comparisons = t('Software vergelijken|Compare software|Softwarevergleich')
   const hub = t(['Kennisbank voor projectplanning|Project planning guides|Wissen zur Projektplanung',
     'Kennisbank voor materieelbeheer|Equipment management guides|Wissen zur Geräteverwaltung',
     'Kennisbank voor lasinspectie|Weld inspection guides|Wissen zur Schweißprüfung'][p])
   const intro = t([
-    'Werk met een voorbeeld uit de staalbouw. Plan mensen en machines, toets de bezetting en vergelijk vijf manieren om de planning te beheren.|Plan people and machines on a steelwork project. Check workloads and compare five ways of managing the schedule.|Planen Sie Personal und Maschinen im Stahlbau. Prüfen Sie die Auslastung und vergleichen Sie fünf Ansätze für die Projektplanung.',
+    'Leer projectplanning, Gantt, digitaal planbord en capaciteitsplanning met twintig praktijkgidsen, rekenvoorbeelden en gratis hulpmiddelen voor bouw, techniek en productie.|Learn project planning, Gantt charts, digital planning boards and capacity planning with twenty practical guides, worked examples and free tools for construction, engineering and fabrication.|Lernen Sie Projektplanung, Gantt, digitale Plantafeln und Kapazitätsplanung anhand von zwanzig Praxisleitfäden, Rechenbeispielen und kostenlosen Werkzeugen für Bau, Technik und Fertigung.',
     'Volg gereedschap van uitgifte tot retour, plan keuringen en vergelijk vijf oplossingen voor de werkplaats en bouwplaats.|Track tools from issue to return, schedule inspections and compare five options for the workshop and construction site.|Verfolgen Sie Werkzeuge von der Ausgabe bis zur Rückgabe, planen Sie Prüfungen und vergleichen Sie fünf Lösungen für Werkstatt und Baustelle.',
     'Volg een las van tekening tot rapport en vergelijk vijf manieren om inspecties, bevindingen en bewijsstukken vast te leggen.|Follow a weld from drawing to report and compare five ways to document inspections, findings and supporting records.|Verfolgen Sie eine Schweißnaht von der Zeichnung bis zum Bericht und vergleichen Sie fünf Möglichkeiten zur Dokumentation von Prüfungen, Befunden und Nachweisen.'
   ][p])
@@ -49,7 +51,7 @@ export function addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,
   }
   const pathFor = (language, article) => {
     const n = langs.indexOf(language)
-    const slug = article && (translated[article.slug]?.[n] || article.slug)
+    const slug = article && (article.localizedSlugs?.[n] || translated[article.slug]?.[n] || article.slug)
     return root(language)+(p===0?'functies/':'')+prefixes[n]+'/'+(slug?slug+'/':'')
   }
   const tool = t(['Balkenplanning maken|Create a Gantt chart|Balkenplan erstellen','Materieellijst maken|Create an equipment list|Geräteliste erstellen','Lasregister maken|Create a weld log|Nahtliste erstellen'][p])
@@ -58,6 +60,7 @@ export function addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,
   const link = (href,label,cls='') => '<a class="'+cls+'" href="'+esc(href)+'">'+esc(label)+'</a>'
   const mainLink = link(pathFor(l),hub)
   const groups = [articles.filter(a=>!a.source),articles.filter(a=>a.source)]
+  const featureByTopic = {project:'/functies/projectplanning/',capacity:'/functies/capaciteitsplanning/',steel:'/voor-wie/staalbouwer/',construction:'/voor-wie/aannemer/',production:'/voor-wie/productie-montage/',installation:'/voor-wie/installateur/',engineering:'/voor-wie/engineering/'}
   const list = (items) => '<div class="guide-list">'+items.map(a=>'<a href="'+pathFor(l,a)+'"><strong>'+esc(a[l].title)+'</strong><span>'+esc(a[l].description)+'</span></a>').join('')+'</div>'
   const {items,sample:[caption,example,hint]}=questions[l]
   const rows=example.split('\n').map(line=>line.split(';'))
@@ -99,17 +102,19 @@ export function addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,
       const source = a.source ? '<p class="reference">'+t('Bron van de leverancier|Vendor source|Quelle des Anbieters')+' · '+link(a.source,new URL(a.source).hostname.replace(/^www\./,''))+'</p>' : ''
       const caution = p===2?'<p>'+t('Ter ondersteuning van de administratie. Volg voor keuring en vrijgave het goedgekeurde projectplan.|For record keeping. Follow the approved project plan for inspections and release.|Zur Dokumentation. Für Prüfung und Freigabe gilt der genehmigte Projektplan.')+'</p>':''
       const next = groups[a.source?1:0].filter(item=>item!==a)
-      const related = [next[articles.indexOf(a)%next.length],groups[a.source?0:1][articles.indexOf(a)%groups[a.source?0:1].length]]
+      const sameTopic=next.filter(item=>a.topic && item.topic===a.topic)
+      const related = [sameTopic[0] || next[articles.indexOf(a)%next.length],groups[a.source?0:1][articles.indexOf(a)%groups[a.source?0:1].length]]
+      const feature = p===0 && a.topic && featureByTopic[a.topic] ? '<p>'+link(root(l)+featureByTopic[a.topic].slice(1),t('Bekijk hoe CWS Planning dit ondersteunt|See how CWS Planning supports this work|So unterstützt CWS Planning diese Arbeit'))+'</p>' : ''
       body = `<div class="reading-grid"><article><small>${category}</small><h1>${esc(title)}</h1><p class="lead">${esc(description)}</p>
       ${sections}
-      <section id="steps"><h2>${t('Zelf proberen|Try it yourself|Selbst ausprobieren')}</h2><ol>${steps}</ol>${caution}${source}${actions}</section></article>
+      <section id="steps"><h2>${t('Zelf proberen|Try it yourself|Selbst ausprobieren')}</h2><ol>${steps}</ol>${caution}${source}${feature}${actions}</section></article>
       <aside><h2>${t('In dit artikel|In this article|In diesem Beitrag')}</h2>${headings}
       <a href="#steps">${t('Stappenplan|Steps|Schritte')}</a>
       <a href="${demo}"><img width="720" height="405" loading="lazy" decoding="async" src="${image}" alt="${esc(imageLabel)}">Demo →</a></aside></div>
       <section><h2>${t('Verder lezen|Related guides|Weiterlesen')}</h2>${list(related)}</section>`
     } else {
       body = `<div class="hero"><div><small>${name}</small><h1>${hub}</h1><p class="lead">${intro}</p>${actions}</div>
-      <img width="720" height="405" decoding="async" src="${image}" alt="${esc(imageLabel)}"></div>${directory}${download}${help}`
+      <img width="720" height="405" decoding="async" src="${image}" alt="${esc(imageLabel)}"></div>${toolLinks}${directory}${download}${help}`
     }
     const html = `<!doctype html>
 <html lang="${l}"><head>
@@ -121,7 +126,7 @@ ${alternates}
 <meta property="og:url" content="${canonical}"><meta property="og:type" content="${a?'article':'website'}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
 <meta property="og:image" content="${host+image}"><meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="${dir}style.css"><link rel="stylesheet" href="${dir}reading.css">
+<link rel="stylesheet" href="${dir}style.css?v=20261215-seo-r01"><link rel="stylesheet" href="${dir}reading.css?v=20261215-seo-r01">
 <script type="application/ld+json">${json(schema)}</script></head>
 <body class="reading" data-file="${['gantt','equipment','weld'][p]}">
 <header><nav>${link(root(l),name)}${mainLink}${langs.map(v=>'<a lang="'+v+'" href="'+pathFor(v,a)+'"'+(l===v?' aria-current="page"':'')+'>'+v.toUpperCase()+'</a>').join('')}</nav></header>
@@ -129,7 +134,7 @@ ${alternates}
 <footer><div class="links">${link(root(l),name)}${mainLink}${link(urls(l,0),tool)}${link(urls(l,1),comparisons)}${link(price,prices)}</div></footer>
 </body></html>`
     write(pathFor(l,a)+'index.html',html)
-    if(index)extra.push(canonical)
+    if(index)extra.push({loc:canonical,alternates:Object.fromEntries([...langs,'x-default'].map(lang=>[lang,absolute(lang==='x-default'?defaultLang:lang,a)]))})
   }
-  return {hub,url:pathFor(l),listing:k=>'<section class="reading"><h2>'+mainLink+'</h2><ul>'+groups[k].map(a=>'<li>'+link(pathFor(l,a),a[l].title)+'</li>').join('')+'</ul></section>'}
+  return {hub,url:pathFor(l),listing:k=>'<section class="reading"><h2>'+mainLink+'</h2><ul>'+groups[k].slice(0,6).map(a=>'<li>'+link(pathFor(l,a),a[l].title)+'</li>').join('')+'</ul></section>'}
 }

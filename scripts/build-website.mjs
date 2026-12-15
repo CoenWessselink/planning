@@ -1,6 +1,7 @@
 import {cp,mkdir,readFile,readdir,rm,stat,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {growth} from './growth/growth.mjs';
 import {PUBLIC_WEBSITE_ROUTES} from '../functions/_website-routing.js';
 
 const root=process.cwd(),out=path.join(root,'dist-website');
@@ -34,6 +35,7 @@ if(origin){
   if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=='/')throw new Error('Ongeldige app-origin.');
   await writeFile(path.join(out,'_redirects'),['/app/* '+parsed.origin+'/app/:splat 302','/beheer/* '+parsed.origin+'/beheer/:splat 302','/uitnodiging/* '+parsed.origin+'/uitnodiging/:splat 302'].join('\n')+'\n');
 }
+growth(out,0);
 const files=[];
 async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true})){const absolute=path.join(dir,item.name);if(item.isDirectory())await walk(absolute);else files.push(path.relative(out,absolute).split(path.sep).join('/'));}}
 await walk(out);
@@ -53,5 +55,3 @@ for(const name of files){
 if(errors.length)throw new Error(errors.join('\n'));
 console.log(`Openbare website gecontroleerd: ${files.length} bestanden; uitvoer ${out}`);
 
-import {growth} from './growth/growth.mjs';
-growth(out,0);

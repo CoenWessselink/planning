@@ -318,5 +318,37 @@
   "Vergelijk de rollen bij drie bedrijven": {
     "en": "Compare roles at three companies",
     "de": "Rollen in drei Firmen vergleichen"
+  },
+  "Projectplanning software voor bouw en productie | CWS Planning": {
+    "en": "Project planning software for construction and fabrication | CWS Planning",
+    "de": "Projektplanungssoftware für Bau und Fertigung | CWS Planning"
+  },
+  "Plan projecten, medewerkers en afdelingscapaciteit met Gantt en een gedeeld overzicht. Bekijk de gratis tools, praktijkgidsen en demo.": {
+    "en": "Schedule projects, people and department capacity with Gantt and one shared overview. Explore free tools, practical guides and the demo.",
+    "de": "Projekte, Personal und Abteilungskapazität mit Gantt und gemeinsamer Übersicht planen. Kostenlose Tools, Praxisleitfäden und Demo entdecken."
+  },
+  "Projectplanning software met Gantt | CWS Planning": {
+    "en": "Project planning software with Gantt | CWS Planning",
+    "de": "Projektplanung mit Gantt-Software | CWS Planning"
+  },
+  "Plan projecten, taken, afhankelijkheden en werkbare dagen. Bekijk hoe de Gantt-planning werkt en maak zelf een gratis balkenplanning.": {
+    "en": "Plan projects, tasks, dependencies and working days. See how Gantt scheduling works and create your own free chart.",
+    "de": "Projekte, Aufgaben, Abhängigkeiten und Arbeitstage planen. Gantt-Funktionen ansehen und einen kostenlosen Balkenplan erstellen."
+  },
+  "Capaciteitsplanning software voor teams | CWS Planning": {
+    "en": "Capacity planning software for teams | CWS Planning",
+    "de": "Kapazitätsplanungssoftware für Teams | CWS Planning"
+  },
+  "Vergelijk beschikbare en benodigde uren per afdeling, dag, week of maand. Bereken capaciteit gratis en probeer de CWS Planning-demo.": {
+    "en": "Compare available and required hours by department, day, week or month. Calculate capacity for free and try the CWS Planning demo.",
+    "de": "Verfügbare und benötigte Stunden je Abteilung, Tag, Woche oder Monat vergleichen. Kapazität kostenlos berechnen und CWS Planning testen."
+  },
+  "Productieplanning software voor productie en montage | CWS Planning": {
+    "en": "Production scheduling software for fabrication and assembly | CWS Planning",
+    "de": "Produktionsplanungssoftware für Fertigung und Montage | CWS Planning"
+  },
+  "Stem werkvoorbereiding, productie, transport en montage af. Vergelijk afdelingsuren en probeer de productieplanning in de demo.": {
+    "en": "Coordinate preparation, fabrication, transport and assembly. Compare department hours and try production scheduling in the demo.",
+    "de": "Vorbereitung, Fertigung, Transport und Montage abstimmen. Abteilungsstunden vergleichen und Produktionsplanung in der Demo testen."
   }
 }

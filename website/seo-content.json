@@ -1,7 +1,7 @@
 {
   "/": {
-    "title": "Projectplanning voor bouw, techniek en productie | CWS Planning",
-    "description": "Plan projecten, taken en capaciteit in één omgeving. Ontdek elf branchevoorbeelden voor bouw, installaties, machinebouw, interieurbouw en onderhoud.",
+    "title": "Projectplanning software voor bouw en productie | CWS Planning",
+    "description": "Plan projecten, medewerkers en afdelingscapaciteit met Gantt en een gedeeld overzicht. Bekijk de gratis tools, praktijkgidsen en demo.",
     "label": "Home",
     "h1": "Projectplanning.<br>Grip op <span>capaciteit.</span>"
   },
@@ -12,8 +12,8 @@
     "h1": "Alle functies voor<br><span class=\"blue\">uw projectplanning.</span>"
   },
   "/functies/projectplanning/": {
-    "title": "Projectplanning met Gantt en afhankelijkheden | CWS Planning",
-    "description": "Plan projecten, fasen en taken in een Gantt-diagram. Verbind afhankelijkheden, werkbare dagen en afdelingen en beoordeel de gevolgen van wijzigingen.",
+    "title": "Projectplanning software met Gantt | CWS Planning",
+    "description": "Plan projecten, taken, afhankelijkheden en werkbare dagen. Bekijk hoe de Gantt-planning werkt en maak zelf een gratis balkenplanning.",
     "label": "Projectplanning",
     "sections": [
       {
@@ -36,8 +36,8 @@
     ]
   },
   "/functies/capaciteitsplanning/": {
-    "title": "Capaciteitsplanning voor afdelingen en teams | CWS Planning",
-    "description": "Vergelijk capaciteit, benodigde uren en het verschil per afdeling en periode. Bekijk projecturen en de verdeling van taken samen in CWS Planning.",
+    "title": "Capaciteitsplanning software voor teams | CWS Planning",
+    "description": "Vergelijk beschikbare en benodigde uren per afdeling, dag, week of maand. Bereken capaciteit gratis en probeer de CWS Planning-demo.",
     "label": "Capaciteitsplanning",
     "h1": "Capaciteits&shy;planning.<br><span class=\"purple\">Zie ruimte en knelpunten.</span>",
     "sections": [
@@ -98,8 +98,8 @@
     "label": "Projectontwikkeling"
   },
   "/voor-wie/productie-montage/": {
-    "title": "Productieplanning en montageplanning | CWS Planning",
-    "description": "Breng voorbereiding, werkplaats, transport en montage samen in de planning. Bekijk taken en capaciteit per afdeling en stem de opeenvolgende werkzaamheden af.",
+    "title": "Productieplanning software voor productie en montage | CWS Planning",
+    "description": "Stem werkvoorbereiding, productie, transport en montage af. Vergelijk afdelingsuren en probeer de productieplanning in de demo.",
     "label": "Productie en montage",
     "h1": "Productie en montage.<br><span class=\"teal\">Samen gepland.</span>"
   },
