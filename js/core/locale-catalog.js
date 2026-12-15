@@ -2660,6 +2660,10 @@
     "en": "Generate phases / tasks",
     "de": "Phasen / Aufgaben generieren"
   },
+  "Dit project heeft nog geen opgeslagen planning. De getoonde fasen zijn een voorbeeld. Kies Genereer fasen om ze als planning op te slaan.": {
+    "en": "This project has no saved schedule yet. The phases shown are a preview. Choose Generate phases to save them.",
+    "de": "Für dieses Projekt ist noch kein Terminplan gespeichert. Die angezeigten Phasen sind eine Vorschau. Wählen Sie „Phasen generieren“, um sie zu speichern."
+  },
   "Genereer fasen": {
     "en": "Generate phases",
     "de": "Phasen generieren"

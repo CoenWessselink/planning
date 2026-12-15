@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
-<script src="/js/core/locale-catalog.js?v=20261213-toolbar"></script>
+<script src="/js/core/locale-catalog.js?v=20261215-new-project"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title data-cws-i18n-node="{&quot;0&quot;:&quot;Laag 4 - Gantt Planning&quot;}">Laag 4 - Gantt Planning</title>
@@ -1547,6 +1547,54 @@
     .project-reader-mode :is(#pa-project-toolbar,#ganttToolbar) {display:none!important}
   }
 </style>
+  <style>
+    #ganttToolbar .r13-context-filters:has(#newProject:not([hidden])){
+      flex-basis:585px; grid-template-columns:minmax(175px,2fr) auto repeat(2,minmax(112px,1fr));
+    }
+    html body.r02-gantt:not(.printing) :is(#newProject,#mobileNewProject):not([hidden]){
+      display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;
+      border:1px solid #185ec8!important;background:#185ec8!important;color:white!important;
+      cursor:pointer;font-weight:600;border-radius:7px;min-height:32px;padding:0 10px;
+    }
+    .gantt-new-project>span:first-child{font-size:18px;line-height:1}
+    .gantt-new-project:hover{filter:brightness(.92)}
+    .gantt-new-project[hidden],#npBackdrop [hidden]{display:none!important}
+    #mobileNewProject{height:35px;font-size:12px}
+    #npBackdrop{z-index:10000;align-items:center;background:rgba(15,35,60,.38)}
+    #npBackdrop>.modal{width:min(920px,100%);background:var(--panel,#fff);border-radius:12px}
+    #npBackdrop .modal-head{padding:14px 20px;display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:700}
+    #npBackdrop .formrow{display:flex;flex-direction:column;align-items:stretch;gap:5px}
+    #npBackdrop .input{min-height:36px;font-size:14px;box-sizing:border-box}
+    #npBackdrop .modal-body{padding:18px 20px}
+    #npBackdrop #npDestinations:empty,#npBackdrop .np-summary p,#npBackdrop .np-footer>span{display:none}
+    #npBackdrop .np-fields,#npBackdrop #npDeptHours{gap:12px 16px}
+    #npBackdrop .np-summary{margin-top:14px;padding:10px 12px}
+    #npBackdrop .np-footer{justify-content:flex-end;flex-wrap:wrap}
+    #npBackdrop .np-footer .btn{min-height:36px;padding:0 16px}
+    #npBackdrop #npSave{background:#185ec8;color:white;border-color:#185ec8}
+    #npBackdrop #npSaveError{color:#b42318;padding:4px 14px;margin:0}
+    #npBackdrop .np-hours-title{margin:20px 0 12px}
+    #npBackdrop .modal-body:not(:has(#npDeptHours input)) :is(.np-hours-title,.np-summary){display:none}
+    #npBackdrop #npNr[aria-invalid=true]{border-color:#b42318!important}
+    #npBackdrop #npSaveError:not([hidden]){padding:9px 18px;font-size:13px;font-weight:600;background:#fff2ef;display:block}
+    #npBackdrop .modal-head .close{min-width:32px}
+    #npBackdrop .modal-body{overscroll-behavior:contain}
+    #npBackdrop .modal-body .input{min-width:0}
+    #npStatusHelp{margin:12px 0 16px;font-size:12px}
+    html[data-theme="dark"] #npBackdrop :is(.np-summary,.np-footer){background:#152b40;color:#eff6ff}
+    @media(max-width:760px){
+      html body.r02-gantt:not(.printing) #ganttToolbar #newProject{display:none!important}
+      #ganttToolbar .r13-context-filters:has(#newProject:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr));flex-basis:100%}
+      #npBackdrop .modal-head,#npBackdrop .modal-body,#npBackdrop .np-footer{padding:12px}
+      #npBackdrop .np-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      #npBackdrop .np-fields .formrow:has(#npName,#npClient){grid-column:1/-1}
+      #npBackdrop .np-fields .formrow:has(#npStatus){grid-area:1/2}
+      #npBackdrop .np-footer .btn{min-height:40px!important}
+      #npBackdrop .modal-body .input{height:36px!important;min-height:36px!important;font-size:16px!important}
+      #npBackdrop .input{font-size:16px}
+    }
+    @media print{.gantt-new-project,#npBackdrop{display:none!important}}
+  </style>
 </head>
 <body class="r02-gantt">
   <div class="print-header" id="printHeader"></div>
@@ -1556,7 +1604,7 @@
       <div class="status"><span class="badge" id="storageBadge" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslag controleren…&quot;}">Opslag controleren…</span><span class="badge ok" id="saveBadge" data-cws-i18n-node="{&quot;0&quot;:&quot;Gereed&quot;}">Gereed</span></div>
     </div>
     <div class="mobile-gantt-workbar cws-mobile-page" data-testid="mobile-gantt-workbar">
-      <div class="mobile-gantt-head"><select id="mobileProjectSel" aria-label="Project" data-cws-i18n-aria-label="Project"></select><button id="mobileGanttMore" aria-label="Alle Gantt-acties" aria-controls="ganttToolbar" aria-expanded="false" data-cws-i18n-aria-label="Alle Gantt-acties">⋯</button></div>
+      <div class="mobile-gantt-head"><select id="mobileProjectSel" aria-label="Project" data-cws-i18n-aria-label="Project"></select><button type="button" class="btn gantt-new-project" id="mobileNewProject" aria-haspopup="dialog" hidden><span aria-hidden="true">+</span> <span data-cws-i18n="Nieuw project">Nieuw project</span></button><button id="mobileGanttMore" aria-label="Alle Gantt-acties" aria-controls="ganttToolbar" aria-expanded="false" data-cws-i18n-aria-label="Alle Gantt-acties">⋯</button></div>
       <div class="mobile-gantt-segments" role="group" aria-label="Tijdschaal" data-cws-i18n-aria-label="Tijdschaal"><button data-mobile-zoom="day" data-cws-i18n-node="{&quot;0&quot;:&quot;Dag&quot;}">Dag</button><button data-mobile-zoom="week" data-cws-i18n-node="{&quot;0&quot;:&quot;Week&quot;}">Week</button><button data-mobile-zoom="month" data-cws-i18n-node="{&quot;0&quot;:&quot;Maand&quot;}">Maand</button></div>
       <div class="mobile-gantt-segments mobile-gantt-view" role="group" aria-label="Mobiele weergave" data-cws-i18n-aria-label="Mobiele weergave"><button data-mobile-view="list" data-cws-i18n-node="{&quot;0&quot;:&quot;Lijst&quot;}">Lijst</button><button data-mobile-view="timeline" data-cws-i18n-node="{&quot;0&quot;:&quot;Tijdlijn&quot;}">Tijdlijn</button></div>
       <div id="mobileGanttRevision" class="mobile-gantt-revision" hidden><span></span><button data-trigger="liveBtn" data-cws-i18n-node="{&quot;0&quot;:&quot;Terug naar live&quot;}">Terug naar live</button></div>
@@ -1569,6 +1617,7 @@
             <select class="select project project-native-select" id="projectSel" tabindex="-1" aria-label="Project fallback" data-cws-i18n-aria-label="Project fallback"></select>
             <div class="project-results" id="projectResults" role="listbox" hidden></div>
           </div>
+          <button type="button" class="btn gantt-new-project" id="newProject" aria-haspopup="dialog" hidden><span aria-hidden="true">+</span> <span data-cws-i18n="Nieuw project">Nieuw project</span></button>
           <select class="select" id="deptSel" aria-label="Afdeling selecteren" data-cws-i18n-aria-label="Afdeling selecteren"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle afdelingen&quot;}">Alle afdelingen</option></select><select class="select" id="resourceSel" aria-label="Resource selecteren" data-cws-i18n-aria-label="Resource selecteren"><option value="" data-cws-i18n-node="{&quot;0&quot;:&quot;Alle resources&quot;}">Alle resources</option></select>
         </div>
         <div class="r13-toolbar-group r13-period-controls">
@@ -1643,6 +1692,8 @@
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/ui.js?v=20261213-workflows-r01"></script>
+  <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
+  <script src="../js/core/project-dialog.js?v=20261215-gantt-create"></script>
   <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
   (function(){
@@ -3479,7 +3530,7 @@ var CWS = window.CWS;</script>
       if(liveModel._generationErrors?.length&&!model._revision)setNotice(liveModel._generationErrors.join(" "),"bad");
       else if(hierarchyErrors.length)setNotice(CWSL.text`Taakindeling controleren: ${hierarchyErrors[0]}`,"warn");
       else if(model._revision) setNotice(`Je bekijkt revisie ${model._revision.revNo||""} van ${toNL(model._revision.revisionDate)||model._revision.revisionDate||"—"}. Deze snapshot is alleen-lezen en verandert niet mee met de live planning.`,"warn");
-      else if(!st.ganttV2?.byProject?.[pid]?.rows?.length&&liveModel._previewOnly) setNotice("Dit project heeft nog geen opgeslagen planning. De getoonde fasen zijn een voorbeeld. Kies Genereer fasen om ze als planning op te slaan.", "warn");
+      else if(!st.ganttV2?.byProject?.[pid]?.rows?.length&&liveModel._previewOnly) setNotice(CWSL.t("Dit project heeft nog geen opgeslagen planning. De getoonde fasen zijn een voorbeeld. Kies Genereer fasen om ze als planning op te slaan."), "warn");
       else setNotice("", "warn");
       updateButtons();
       publishViewChange();
@@ -3688,7 +3739,15 @@ var CWS = window.CWS;</script>
       render();
       setTimeout(()=>openEdit(id),80);
     }
+    function canCreateProject(){
+      const owner=window.parent?.CWSCompany;
+      return !UI.revisionId && !isProjectGuest() && !isProjectReader(currentProjectId())
+        && !CWS.getCurrentUser?.()?.supportReadOnly && owner?.moduleAllowed?.("projecten") !== false
+        && Permissions.can(state().ui?.role, "create_project");
+    }
     function updateButtons(){
+      const allowNew = canCreateProject();
+      for (const button of $$(".gantt-new-project")) button.hidden = button.disabled = !allowNew;
       const guest=isProjectGuest(), projectId=currentProjectId();
       const readOnly=!!UI.revisionId || !canEditPlanning();
       document.body.classList.toggle("gantt-readonly",readOnly);
@@ -4931,6 +4990,17 @@ var CWS = window.CWS;</script>
       updateBulkUi();
     }
     function bind(){
+      const editor=CWSProjectDialog({
+        canCreate: canCreateProject,
+        notify: message => toast(message),
+        onVisibility: open => { $(".gantt-shell").inert=open; },
+        onSaved: id => selectProject(id, {fromInvitation:true})
+      });
+      for(const button of $$(".gantt-new-project")) button.onclick=()=>{
+        if(!canCreateProject())return;
+        closeProjectResults();
+        editor.open(null);
+      };
       $("#projectSel").onchange=e=>selectProject(e.target.value);
       const mobileProject=$("#mobileProjectSel");
       if(mobileProject) mobileProject.onchange=e=>selectProject(e.target.value);

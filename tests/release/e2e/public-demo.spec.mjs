@@ -273,3 +273,19 @@ test('Planbord is searchable as Dagplanning and CSV preserves negative numbers a
       .toEqual(['-9.6',"'-9.6","'-2+3","' @cmd","'=1+1","'+1"]);
   }finally{await context.close();}
 });
+
+test('Nieuw project in Gantt blijft na herladen in de eigen demo beschikbaar',async({browser},info)=>{
+  const {context,page}=await visitor(browser,'demo-project-'+info.workerIndex);
+  try{
+    await choose(page,'staalbouwer');
+    const f=page.frameLocator('#appFrame');
+    await f.locator('#newProject').click();
+    await f.locator('#npNr').fill('PROEF-42');
+    await f.locator('#npName').fill('Aanbouw');
+    await f.locator('#npSave').click();
+    await expect(f.locator('#projectSel')).toHaveValue('PROEF-42');
+    await page.reload();
+    await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+    expect(await page.evaluate(()=>CWS.getState().projects.byId['PROEF-42'].name)).toBe('Aanbouw');
+  }finally{await context.close();}
+});

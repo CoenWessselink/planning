@@ -75,6 +75,8 @@ test('Gantt-lezer kan een taak inzien en alle twaalf regels op één liggend A3 
     await expect(page.locator('#globalRedo')).toBeHidden();
     await page.screenshot({path:testInfo.outputPath('gantt-lezer.png')});
     await expect(f.locator('#tableRows [data-k]:enabled')).toHaveCount(0);
+    await expect(f.locator('#newProject')).toBeHidden();
+    await expect(f.locator('#mobileNewProject')).toBeHidden();
     await expect(f.locator('#addTaskBtn:visible,#addPhaseBtn:visible,#saveRevisionBtn:visible')).toHaveCount(0);
     await expect(f.locator('.r02-menu>summary').filter({ hasText:'Taken & fasen' })).toBeHidden();
     await expect(rows.nth(1)).toHaveAttribute('draggable', 'false');
