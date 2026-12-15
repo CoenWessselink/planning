@@ -89,3 +89,36 @@ test('only an authorized revision reader can request a forward',async({page})=>{
   await expect(page.locator('form p')).toContainText('verzonden');
   expect(posts).toEqual([{action:'forward',id:'ok',recipient:'member@example.test',sendEmail:true}]);
 });
+
+test('R04 copies a project role and scope without silently changing expiry or revision settings',async({page})=>{
+  const posts=[];
+  const data={canManage:true,canReadHistory:true,departments:[{id:'M',name:'Montage'}],
+    members:[{email:'target@example.test',role:'viewer',scopeKind:'project',updatedAt:'v1',active:true,expiresAt:'2030-01-15T23:59:59.999Z',revisionUpdates:false,revisionForward:false},
+      {email:'source@example.test',role:'planner',scopeKind:'departments',departmentIds:['M'],updatedAt:'v2',active:true},
+      {email:'inactive@example.test',role:'manager',scopeKind:'project',active:false}]};
+  await page.route('https://directory.test/**',async route=>{
+    const req=route.request();
+    if(req.isNavigationRequest())return route.fulfill({contentType:'text/html',body:'<iframe hidden id="appFrame"></iframe>'});
+    if(req.method()==='POST')posts.push(req.postDataJSON());
+    return route.fulfill({json:data});
+  });
+  await page.goto('https://directory.test/');
+  await page.addStyleTag({path:asset('css/project-access.css')});
+  await page.evaluate(()=>{window.CWS={getCurrentUser:()=>({role:'admin'}),getState:()=>({})};});
+  await page.addScriptTag({path:asset('js/core/project-access.js')});
+  await page.evaluate(()=>window.CWS_ProjectAccess.open('P1'));
+  await page.locator('[data-pa-action=edit-member]').first().click();
+  await expect(page.locator('#pa-copy-rights option')).toHaveCount(2);
+  await page.selectOption('#pa-profile','own');
+  await expect(page.locator('#pa-role')).toHaveValue('member');
+  await expect(page.locator('#pa-scope')).toHaveValue('own');
+  await page.selectOption('#pa-copy-rights','0');
+  await expect(page.locator('#pa-role')).toHaveValue('planner');
+  await expect(page.locator('#pa-scope')).toHaveValue('departments');
+  await expect(page.locator('[name=departmentIds][value=M]')).toBeChecked();
+  await expect(page.locator('[name=accessExpiresAt]')).toHaveValue('2030-01-15');
+  expect(posts).toHaveLength(0);
+  await page.click('[data-pa-action=save-edit]');
+  await expect.poll(()=>posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({email:'target@example.test',role:'planner',scopeKind:'departments',departmentIds:['M'],expiresAt:'2030-01-15T23:59:59.999Z',revisionUpdates:false,revisionForward:false,expectedUpdatedAt:'v1'});
+});

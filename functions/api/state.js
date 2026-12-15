@@ -1,4 +1,4 @@
-import { authorizeModuleState } from "./_module_scope.js";
+import { authorizeModuleState,moduleWriteAuthorizationStatements } from "./_module_scope.js";
 import { verifyReleaseChanges } from "./_release_evidence.js";
 import { materialStateAuthority } from "./_material_authority.js";
 import { requireCompanyContext } from "./_tenancy.js";
@@ -167,7 +167,7 @@ export async function onRequestGet(context) {
       updatedBy: resolved.row?.updated_by || null,
       recovered: Boolean(resolved.recovered),
       recoveredFromVersion: resolved.recoveredFromVersion || null,
-      user: { email: user.email, displayName: user.display_name, role: user.role, departmentIds: user.departmentIds || [], accessScope: user.accessScope || 'company', projectGrants: user.projectGrants || [], active: Boolean(Number(user.active)) },
+      user: { email: user.email, displayName: user.display_name, role: user.role, departmentIds: user.departmentIds || [], accessScope: user.accessScope || 'company', projectGrants: user.projectGrants || [], moduleRights:user.moduleRights||{}, active: Boolean(Number(user.active)) },
       storage: { chunked: resolved.chunked, chunkCount: resolved.chunkCount, marker: MARKER }
     }, 200, headers);
   } catch (error) {
@@ -203,7 +203,7 @@ export async function onRequestPut(context) {
       state: incoming.state,
       baseVersion: incoming.baseVersion,
       email: identity.email,
-      atomicStatements:({version})=>[...evidence(version),...materialAuthority(),...((isProjectScoped(user)||(user.projectGrants?.length&&!['admin','planner'].includes(user.role)))?projectWriteAuthorizationStatements(db,user):[])]
+      atomicStatements:({version})=>[...evidence(version),...materialAuthority(),...moduleWriteAuthorizationStatements(db,user),...((isProjectScoped(user)||(user.projectGrants?.length&&!['admin','planner'].includes(user.role)))?projectWriteAuthorizationStatements(db,user):[])]
     });
     if (result.conflict) {
       return json({

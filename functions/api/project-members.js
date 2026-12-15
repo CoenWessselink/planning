@@ -2,6 +2,7 @@ import { hasModule } from './_module_scope.js';
 import { canWriteState,assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit } from './_shared.js';
 import { readJsonBody,normalizeEmail } from './_validation.js';
 import { requireCompanyContext,memberError } from './_tenancy.js';
+import {listUserGroups} from './_access_settings.js';
 import { departmentIndex } from './_department_scope.js';
 import { readProject,projectSummary,projectMemberView,invitationView,canManageProject,canSeeProject,requireProjectManager,validateProjectGrant,seatAvailability,isProjectGuest,projectManagementGate } from './_project_members.js';
 
@@ -38,8 +39,9 @@ export async function onRequestGet(context) {
     const index=departmentIndex(state);
     const source=Array.isArray(state.settings?.tables?.departments)?state.settings.tables.departments:Object.entries(state.departments?.byId||{}).map(([key,row])=>({id:key,...row}));
     const departments=canManage?source.filter(row=>index.ids.has(String(row.id||row.name||''))).map(row=>({id:String(row.id||row.name),name:String(row.name||row.id)})):[];
-    let candidates=[];
+    let candidates=[],groups=[];
     if(canManage&&!isProjectGuest(user)&&['admin','planner'].includes(user.role)) {
+      groups=await listUserGroups(db,tenantId);
       const users=await db.prepare('SELECT email,display_name,department_ids_json,access_scope FROM cws_memberships WHERE company_id=? AND active=1 ORDER BY display_name,email').bind(tenantId).all();
       const partnerRows=await db.prepare(`SELECT email,external_company,department_ids_json FROM cws_project_members WHERE company_id=? AND active=1
         AND (expires_at IS NULL OR expires_at>?) ORDER BY CASE WHEN project_id=? THEN 0 ELSE 1 END,updated_at DESC`).bind(tenantId,new Date().toISOString(),id).all();
@@ -57,7 +59,7 @@ export async function onRequestGet(context) {
     }
     const seats=canManage?await seatAvailability(db,tenantId,company.seat_limit):null;
     return json({ok:true,companyId:tenantId,project:projectSummary(id,project),members,invitations:(inviteRows.results||[]).map(invitationView),
-      candidates,departments,canManage,canReadHistory,showActivity:staff,seats,seatLimit:seats?.limit??null,activeUsers:seats?.active??null,pendingInvites:seats?.pending??null});
+      candidates,departments,groups,canManage,canReadHistory,showActivity:staff,seats,seatLimit:seats?.limit??null,activeUsers:seats?.active??null,pendingInvites:seats?.pending??null});
   }catch(error){return errorResponse(error);}
 }
 export async function onRequestPost(context) {

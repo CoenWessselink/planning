@@ -7,12 +7,13 @@ export const revisionAvailable=`revoked_at IS NULL AND julianday(expires_at)>jul
   AND EXISTS(SELECT 1 FROM cws_companies c JOIN cws_memberships sender ON sender.company_id=c.id
     WHERE c.id=d.company_id AND c.status='active' AND sender.email=d.actor AND sender.active=1
       AND sender.role IN ('planner','admin') AND sender.access_scope='company'
+      AND (sender.role='admin' OR coalesce(json_extract(sender.module_rights_json,'$.gantt'),'edit')<>'none')
       AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
       AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR
         (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now')))
       AND EXISTS(SELECT 1 FROM json_each(c.module_ids_json) WHERE value IN ('*','gantt')))
   AND EXISTS(SELECT 1 FROM cws_memberships reader WHERE reader.company_id=d.company_id
-    AND reader.email=d.recipient AND reader.active=1 AND (reader.access_scope='company' OR EXISTS(
+    AND reader.email=d.recipient AND reader.active=1 AND (reader.role='admin' OR coalesce(json_extract(reader.module_rights_json,'$.gantt'),'edit')<>'none') AND (reader.access_scope='company' OR EXISTS(
       SELECT 1 FROM cws_project_members g WHERE g.company_id=d.company_id AND g.email=d.recipient
       AND g.project_id=d.project_id AND g.scope_kind='project' AND g.active=1
       AND (g.expires_at IS NULL OR julianday(g.expires_at)>julianday('now')))))

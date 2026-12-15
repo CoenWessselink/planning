@@ -1408,7 +1408,7 @@ window.CWS = window.CWS || {};
         storageStatus.identityPresent = true;
         storageStatus.identityEmail = data.email || null;
         storageStatus.accessMissing = false;
-        if(data.email) currentUser = { email:data.email, displayName:data.displayName || "", role:data.role || currentUser.role || "viewer", departmentIds:Array.isArray(data.departmentIds)?data.departmentIds.map(String):[], accessScope:data.accessScope || "company", projectGrants:Array.isArray(data.projectGrants)?deepClone(data.projectGrants):[] };
+        if(data.email) currentUser = { email:data.email, displayName:data.displayName || "", role:data.role || currentUser.role || "viewer", departmentIds:Array.isArray(data.departmentIds)?data.departmentIds.map(String):[], accessScope:data.accessScope || "company", projectGrants:Array.isArray(data.projectGrants)?deepClone(data.projectGrants):[],moduleRights:data.moduleRights||{} };
         if(!storageStatus.bootReady) markBootPhase("identity-ready");
         notify();
         return data;
@@ -2805,6 +2805,11 @@ window.CWS = window.CWS || {};
   };
 
   const hasPermission = (perm, context={}) => {
+    const caps=window.CWSCompany?.get?.()?.company?.moduleRights||currentUser.moduleRights||{};
+    const active=(typeof document!=='undefined'?document.getElementById?.('appFrame')?.dataset?.loadedApp:null)||'';
+    const module=active.startsWith('afdelingsplanning-')?'afdelingsplanning':({'capaciteit-dagplanning':'capaciteit',nietwerkbaredagen:'instellingen',werknemerswerkweek:'instellingen'})[active]||active;
+    if(currentUser.role!=='admin'&&['none','view'].includes(caps[module])&&
+       ['edit_projects','edit_project','edit_planning','planning_assign','invite_employee','auto_plan','import_data','admin_settings','manage_project','update_own_task'].includes(perm))return false;
     const projectPermission=window.CWS_ProjectAccess?.allowed?.(perm,context);
     if(typeof projectPermission === "boolean") return projectPermission;
     const rid = state.user?.role || "viewer";

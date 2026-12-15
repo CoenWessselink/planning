@@ -41,11 +41,13 @@ export function projectManagementGate(companyId,email,projectId,expiresAt=undefi
     AND company.status='active' AND (company.billing_access_until IS NULL OR julianday(company.billing_access_until)>julianday('now'))
     AND (company.trial_enabled=0 OR company.billing_access_until IS NOT NULL OR (julianday(company.trial_starts_at)<=julianday('now') AND julianday(company.trial_ends_at)>julianday('now')))
     ${boundExpiry?"AND (? IS NULL OR julianday(?)>julianday('now'))":''}
+    AND (authority.role='admin' OR COALESCE(json_extract(authority.module_rights_json,'$.gantt'),'edit')='edit')
+    AND NOT EXISTS(SELECT 1 FROM cws_project_access_policy policy WHERE policy.company_id=authority.company_id AND policy.project_id=? AND policy.closed_at IS NOT NULL)
     AND ((authority.access_scope='company' AND authority.role IN ('admin','planner')) OR EXISTS(
       SELECT 1 FROM cws_project_members manager WHERE manager.company_id=authority.company_id AND lower(manager.email)=lower(authority.email)
       AND manager.project_id=? AND manager.active=1 AND manager.role='manager' AND manager.scope_kind='project'
       AND (manager.expires_at IS NULL OR julianday(manager.expires_at)>julianday('now'))${boundExpiry?' AND (manager.expires_at IS NULL OR (? IS NOT NULL AND ?<=manager.expires_at))':''})))`,
-    values:[companyId,email,...(boundExpiry?[expiresAt,expiresAt]:[]),projectId,...(boundExpiry?[expiresAt,expiresAt]:[])]};
+    values:[companyId,email,...(boundExpiry?[expiresAt,expiresAt]:[]),projectId,projectId,...(boundExpiry?[expiresAt,expiresAt]:[])]};
 }
 export function availableProject(byId,id) {
   const project=Object.hasOwn(byId||{},id)?byId[id]:null;

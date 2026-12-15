@@ -820,7 +820,26 @@
       ]);
       const users = usersData.users || [];
       const t=window.CWSProjectText;
-      const {projects,departments,grants}=usersData.access;
+      const {projects,departments,grants,boards=[],occupied=[],seats,companyModules:staffModules=[],projectModules:guestModules=[],groups=[],policies=[],moduleCatalog=[],boardModuleAvailable=false}=usersData.access;
+      const boardByEmail=new Map();
+      for(const b of boards){
+        const key=b.email.toLowerCase();
+        if(!boardByEmail.has(key))boardByEmail.set(key,[]);
+        boardByEmail.get(key).push(b);
+      }
+      const staffCount=seats?.active??users.filter(u=>u.active&&u.accessScope!=="projects").length;
+      const guestsCount=users.filter(u=>u.active&&u.accessScope==="projects").length;
+      const reviewUntil=Date.now()+30*86400000;
+      const occupiedByEmail=new Map();
+      for(const row of occupied){
+        const key=row.email.toLowerCase();
+        if(!occupiedByEmail.has(key))occupiedByEmail.set(key,new Set());
+        occupiedByEmail.get(key).add(row.projectId);
+      }
+      const policyByProject=new Map(policies.map(p=>[p.projectId,p]));
+      const moduleLabel=id=>modules.find(m=>m[0]===id)?.[1]||id;
+      const moduleModes=[["",t("r05Inherit")],["none",t("r05None")],["view",t("r05Read")],["edit",t("r05Edit")]];
+      const assignable=u=>u.active&&guestModules.includes("gantt")?projects.filter(p=>!policyByProject.get(p.id)?.closedAt&&!occupiedByEmail.get(u.email.toLowerCase())?.has(p.id)):[];
       const projectNames=new Map(projects.map(p=>[p.id,[p.nr||p.id,p.name].filter((v,i,a)=>v&&a.indexOf(v)===i).join(" · ")]));
       const deptNames=new Map(departments.map(d=>[d.id,d.name]));
       const options=map=>[...map].sort((a,b)=>a[1].localeCompare(b[1],L.get(),{numeric:true}));
@@ -843,15 +862,29 @@
             html:L.html`<strong>${esc(projectNames.get(g.projectId)||g.projectId)}</strong><small>${esc(t(g.role))} · ${esc(scope(g))}${g.expiresAt?" · "+esc(_t("Geldig tot"))+" "+date(g.expiresAt):""}</small>`});
         }
         const role=guest?"projects":u.role;
-        const html=L.html`<tr data-user-search="${esc([u.email,u.displayName,u.display_name].join(" ").toLowerCase())}" data-role="${esc(role)}" data-active="${u.active?"1":"0"}">
+        const sharedBoards=u.active?(boardByEmail.get(u.email.toLowerCase())||[]):[];
+        const assigned=u.active?(byEmail.get(u.email.toLowerCase())||[]):[];
+        const expiring=assigned.some(g=>g.expiresAt&&Date.parse(g.expiresAt)<=reviewUntil);
+        const unassigned=u.active&&guest&&(!assigned.length||!guestModules.includes("gantt"));
+        const preview=L.html`<p class="muted">${esc(t("r04AccessHelp"))}</p>
+          <p><strong>${esc(u.displayName||u.display_name||u.email)}</strong> · ${esc(u.email)}</p>
+          <p>${status(u.active?"active":"paused")} · ${esc(guest?t("projectGuest"):labels[u.role]||u.role)}</p>
+          ${guest?L.html`<p>${esc(t("r04ProjectOnly"))}</p>`:L.html`<p>${esc(t("r04Staff"))} · ${esc(staffScope)}</p>`}
+          <h3>${esc(t("r04Modules"))}</h3><p>${esc(u.active?((guest?guestModules:staffModules).map(id=>id==="*" ? t("r04AllModules") : (modules.find(m=>m[0]===id)?.[1]||id)).join(", ")||t("r04None")):t("r04None"))}</p>
+          <h3>${esc(t("accessHeading"))}</h3>${entries.map(item=>L.html`<p>${item.html}</p>`).join("")||esc(t("noAccess"))}
+          <h3>${esc(t("r04Board"))}</h3>${sharedBoards.map(b=>L.html`<p><strong>${esc(b.name)}</strong> · ${esc(t("viewer"))}</p>`).join("")||esc(t("r04None"))}
+          <p class="muted">${esc(t("r04ReadOnly"))}</p>`;
+        const html=L.html`<tr data-user-search="${esc([u.email,u.displayName,u.display_name,...sharedBoards.map(b=>b.name)].join(" ").toLowerCase())}" data-role="${esc(role)}" data-active="${u.active?"1":"0"}" data-expiring="${expiring?"1":"0"}" data-unassigned="${unassigned?"1":"0"}">
           <td><strong>${esc(u.displayName||u.display_name||u.email)}</strong><small>${esc(u.email)}</small></td>
           <td>${esc(guest?t("projectGuest"):labels[u.role]||u.role)}</td><td>${status(u.active?"active":"paused")}</td>
-          <td>${entries.map(item=>L.html`<div data-grant>${item.html}</div>`).join("")||esc(t(u.active?"noProjects":"noAccess"))}</td>
+          <td>${entries.map(item=>L.html`<div data-grant>${item.html}</div>`).join("")||esc(t(u.active?"noProjects":"noAccess"))}${sharedBoards.length?L.html`<small>${esc(t("r04Board"))}: ${esc(String(sharedBoards.length))}</small>`:""}${expiring?L.html`<small class="status warning">${esc(t("r04Expiring"))}</small>`:""}</td>
           <td>${u.lastSeenAt?date(u.lastSeenAt):_t("Nog niet vastgelegd")}</td>
-          <td>${button(_t("Aanpassen"),"edit-user",true,`data-index="${i}"`)}</td></tr>`;
-        return {entries,html};
+          <td>${button(t("r04Access"),"preview-user",true,`data-index="${i}"`)} ${u.role!=="admin"?button(t("r05ModuleRights"),"module-rights",true,`data-index="${i}"`):""} ${assignable(u).length?button(t("r04Assign"),"assign-projects",true,`data-index="${i}"`):""} ${button(_t("Aanpassen"),"edit-user",true,`data-index="${i}"`)}</td></tr>`;
+        return {entries,html,preview};
       });
       const rows=userRows.map(row=>row.html).join("");
+      const groupRows=groups.map((g,i)=>L.html`<tr><td><strong>${esc(g.name)}</strong></td><td>${esc(String(g.emails.length))}</td><td>${button(t("r05EditGroup"),"edit-group",true,`data-index="${i}"`)} ${button(t("r05DeleteGroup"),"delete-group",true,`data-index="${i}"`)}</td></tr>`).join("");
+      const policyRows=projects.map((p,i)=>{const policy=policyByProject.get(p.id);return L.html`<tr><td>${esc(projectNames.get(p.id)||p.id)}</td><td>${esc(policy?.closedAt?t("r05Closed"):policy?.autoRevoke?t("r05ClosureOn"):t("r05Open"))}</td><td>${p.completed?esc(t("r05Completed")):button(_t("Aanpassen"),"project-policy",true,`data-index="${i}"`)}</td></tr>`;}).join("");
       const inviteRows = (invites.invitations || [])
         .map(
           (i) =>
@@ -870,9 +903,11 @@
             : "") +
           panel(
             _t("Gebruikers"),
-            L.text`${users.filter((u) => u.active).length} actief${company.seatLimit ? L.text` · limiet ${company.seatLimit}` : ""}`,
-            L.html`<div class="filter-bar">${field("userSearch",_t("Zoek naam of e-mailadres"),"","search")}${select("userRole",_t("Rol"),"",[["",_t("Alle rollen")],...roles,["projects",t("projectGuest")]])}${select("userStatus",_t("Status"),"",[["",_t("Alle statussen")],["1",_t("Actief")],["0",_t("Gepauzeerd")]])}</div><div class="filter-bar">${select("accessProject",t("project"),"",[["",t("totalCompany")],...options(projectNames)])}${select("accessDepartment",t("department"),"",[["",t("allDepartments")],...options(deptNames)])}<div role="status" id="accessCount"></div></div><div class="table-wrap"><table id="companyUsersTable"><thead><tr><th>Medewerker</th><th>Rol</th><th>Status</th><th>${esc(t("accessHeading"))}</th><th>Laatste activiteit</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`,
+            t("r04NoSeat"),
+            L.html`<div class="filter-bar"><p><strong>${esc(t("r04Seats"))}</strong><br>${esc(String(staffCount))}${seats?.limit!=null?" / "+esc(String(seats.limit)):""}</p><p><strong>${esc(t("r04Guests"))}</strong><br>${esc(String(guestsCount))}</p><p><strong>${esc(t("r04Reservations"))}</strong><br>${seats?esc(String(seats.pending)):"—"}</p></div><div class="filter-bar">${field("userSearch",_t("Zoek naam of e-mailadres"),"","search")}${select("userRole",_t("Rol"),"",[["",_t("Alle rollen")],...roles,["projects",t("projectGuest")]])}${select("userStatus",_t("Status"),"",[["",_t("Alle statussen")],["1",_t("Actief")],["0",_t("Gepauzeerd")]])}</div><div class="filter-bar">${select("accessProject",t("project"),"",[["",t("totalCompany")],...options(projectNames)])}${select("accessDepartment",t("department"),"",[["",t("allDepartments")],...options(deptNames)])}${select("accessHealth",t("r04Health"),"",[["",_t("Alle statussen")],["expiring",t("r04Expiring")],["unassigned",t("r04Unassigned")]])}<div role="status" id="accessCount"></div></div><div class="table-wrap"><table id="companyUsersTable"><thead><tr><th>Medewerker</th><th>Rol</th><th>Status</th><th>${esc(t("accessHeading"))}</th><th>Laatste activiteit</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`,
           ) +
+          panel(t("r05Groups"),t("r05GroupsHelp"),L.html`<div class="table-wrap"><table><thead><tr><th>${esc(t("r05GroupName"))}</th><th>${esc(t("members"))}</th><th></th></tr></thead><tbody>${groupRows}</tbody></table></div>`,button(t("r05NewGroup"),"new-group")) +
+          panel(t("r05Closure"),t("r05ClosureHelp"),L.html`<div class="table-wrap"><table><thead><tr><th>${esc(t("project"))}</th><th>${esc(t("rights"))}</th><th></th></tr></thead><tbody>${policyRows}</tbody></table></div>`) +
           panel(
             _t("Uitnodigingen"),
             _t("Iedere uitnodiging is persoonlijk en tijdelijk geldig."),
@@ -886,7 +921,7 @@
         bind: () => {
           const filterUsers=()=>{
             const q=$("#field-userSearch").value.trim().toLowerCase(),r=$("#field-userRole").value,a=$("#field-userStatus").value;
-            const project=$("#field-accessProject").value,dept=$("#field-accessDepartment").value;
+            const project=$("#field-accessProject").value,dept=$("#field-accessDepartment").value,health=$("#field-accessHealth").value;
             let count=0;
             document.querySelectorAll('#companyUsersTable tbody tr').forEach((row,i)=>{
               let matches=false;
@@ -895,13 +930,75 @@
                 node.hidden=Boolean((project&&!g.company&&project!==g.project)||(dept&&g.departments!==null&&!g.departments?.includes(dept)));
                 if(!node.hidden)matches=true;
               });
-              row.hidden=Boolean((q&&!row.dataset.userSearch.includes(q))||(r&&row.dataset.role!==r)||(a&&row.dataset.active!==a)||((project||dept)&&!matches));
+              row.hidden=Boolean((q&&!row.dataset.userSearch.includes(q))||(r&&row.dataset.role!==r)||(a&&row.dataset.active!==a)||((project||dept)&&!matches)||(health&&row.dataset[health]!=="1"));
               if(!row.hidden)count++;
             });
             $("#accessCount").textContent=count?t("matches")+" · "+count:t("noResults");
           };
-          ["userSearch","userRole","userStatus","accessProject","accessDepartment"].forEach(id=>$("#field-"+id).addEventListener("input",filterUsers));
+          ["userSearch","userRole","userStatus","accessProject","accessDepartment","accessHealth"].forEach(id=>$("#field-"+id).addEventListener("input",filterUsers));
           filterUsers();
+          bindAction("module-rights",(_,node)=>{
+            const target=users[Number(node.dataset.index)];if(!target||target.role==="admin")return;
+            const configured=target.accessScope==="projects"?guestModules:staffModules;
+            const ids=[...new Set([...(configured.includes("*")?moduleCatalog:configured),...(boardModuleAvailable?["planbord"]:[]),...Object.keys(target.moduleRights||{})])];
+            const current=target.moduleRights||{};
+            dialog(t("r05ModuleRights"),L.html`<p><strong>${esc(target.displayName||target.email)}</strong> · ${esc(target.email)}</p><p class="muted">${esc(t("r05ModuleHelp"))}</p><div class="form-grid">${ids.map(id=>select("module-"+id,moduleLabel(id),current[id]||"",moduleModes)).join("")}</div>`,
+              async(values)=>{const moduleRights=Object.fromEntries(ids.filter(id=>values["module-"+id]).map(id=>[id,values["module-"+id]]));
+                await api("/api/users",{method:"POST",body:{action:"saveModuleRights",email:target.email,moduleRights,expectedRights:current}});await render();toast(t("r05ModuleSaved"));});
+          });
+          const groupDialog=group=>{
+            const selected=new Set((group?.emails||[]).map(email=>email.toLowerCase()));
+            dialog(t(group?"r05EditGroup":"r05NewGroup"),L.html`<p class="muted">${esc(t("r05GroupsHelp"))}</p>${field("groupName",t("r05GroupName"),group?.name||"","text","required maxlength=100")}<div class="modules-grid">${users.filter(u=>u.active).map(u=>L.html`<label class="check"><input type="checkbox" name="groupEmails" value="${esc(u.email)}"${selected.has(u.email.toLowerCase())?" checked":""}> ${esc(u.displayName||u.email)} · ${esc(u.email)}</label>`).join("")}</div>`,
+              async(values,form)=>{await api("/api/users",{method:"POST",body:{action:"saveUserGroup",id:group?.id,expectedUpdatedAt:group?.updatedAt,name:values.groupName,emails:new FormData(form).getAll("groupEmails")}});await render();toast(t("r05GroupSaved"));});
+          };
+          bindAction("new-group",()=>groupDialog(null));
+          bindAction("edit-group",(_,node)=>groupDialog(groups[Number(node.dataset.index)]));
+          bindAction("delete-group",async(_,node)=>{
+            const g=groups[Number(node.dataset.index)];if(!g||!confirm(t("r05DeleteGroup")+" · "+g.name+"?"))return;
+            await api("/api/users",{method:"POST",body:{action:"deleteUserGroup",id:g.id,expectedUpdatedAt:g.updatedAt}});await render();
+          });
+          bindAction("project-policy",(_,node)=>{
+            const project=projects[Number(node.dataset.index)];if(!project||project.completed)return;
+            const policy=policyByProject.get(project.id);
+            dialog(t("r05Closure"),L.html`<p><strong>${esc(projectNames.get(project.id)||project.id)}</strong></p><p class="muted">${esc(t("r05ClosureHelp"))}</p>
+              ${policy?.closedAt?L.html`<p>${esc(t("r05Closed"))}</p>`:""}<label class="check"><input type="checkbox" name="autoRevoke"${policy?.autoRevoke?" checked":""}> ${esc(t("r05ClosureOn"))}</label>`,
+              async(values,form)=>{await api("/api/users",{method:"POST",body:{action:"saveProjectPolicy",projectId:project.id,autoRevoke:form.elements.autoRevoke.checked,expectedUpdatedAt:policy?.updatedAt||null}});await render();toast(t("r05PolicySaved"));});
+          });
+          bindAction("assign-projects",(_,node)=>{
+            const target=users[Number(node.dataset.index)],available=target&&assignable(target);
+            if(!available?.length)return;
+            const projectChoices=L.html`<div class="field wide"><label>${esc(t("project"))}</label><div class="modules-grid">${available.map(pr=>L.html`<label class="check"><input type="checkbox" name="projectIds" value="${esc(pr.id)}"> ${esc(projectNames.get(pr.id)||pr.id)}</label>`).join("")}</div></div>`;
+            const departmentChoices=L.html`<div id="r04-batch-departments" class="field wide" hidden><label>${esc(t("departments"))}</label><div class="modules-grid">${departments.map(d=>L.html`<label class="check"><input type="checkbox" name="departmentIds" value="${esc(d.id)}"> ${esc(d.name)}</label>`).join("")}</div></div>`;
+            dialog(t("r04Assign"),L.html`<p><strong>${esc(target.displayName||target.email)}</strong> · ${esc(target.email)}</p><p class="muted">${esc(t("r04AssignHelp"))}</p>
+              ${target.accessScope!=="projects"?L.html`<p>${esc(t("companyAccess"))}</p>`:""}
+              ${projectChoices}<div class="form-grid">${select("batchRole",t("rights"),"viewer",["viewer","member","planner","manager"].map(id=>[id,t(id)]))}
+              ${select("batchScope",t("scope"),"project",[["project",t("scopeProject")],["departments",t("scopeDepartments")],["own",t("scopeOwn")]])}
+              ${departmentChoices}${field("accessExpiresAt",t("r04Expiry"),"","date")}</div>`,async(values,form)=>{
+                const projectIds=new FormData(form).getAll("projectIds"),role=values.batchRole,
+                  scopeKind=role==="manager"?"project":values.batchScope,
+                  departmentIds=scopeKind==="departments"?new FormData(form).getAll("departmentIds"):[];
+                if(!projectIds.length||projectIds.length>15)throw new Error(t("r04AssignLimit"));
+                if(scopeKind==="departments"&&!departmentIds.length)throw new Error(t("chooseDepartments"));
+                const payload={action:"assignProjects",email:target.email,projectIds,projectRole:role,scopeKind,departmentIds,accessExpiresAt:values.accessExpiresAt||null};
+                dialog(t("r04AssignReview"),L.html`<p><strong>${esc(target.displayName||target.email)}</strong> · ${esc(target.email)}</p>
+                  <ul>${projectIds.map(id=>L.html`<li>${esc(projectNames.get(id)||id)}</li>`).join("")}</ul>
+                  <p><strong>${esc(t(role))}</strong> · ${esc(scope({scopeKind,departmentIds}))}</p>
+                  <p>${esc(t("r04Expiry"))}: ${esc(values.accessExpiresAt||t("unlimited"))}</p><p class="muted">${esc(t("r04AssignHelp"))}</p>`,
+                  async()=>{await api("/api/users",{method:"POST",body:payload});await render();toast(t("r04Assigned"));},t("r04AssignConfirm"));
+                return false;
+              },t("r04AssignReview"));
+            const role=$("#field-batchRole"),range=$("#field-batchScope");
+            const refresh=()=>{
+              if(role.value==="manager")range.value="project";
+              range.disabled=role.value==="manager";
+              $("#r04-batch-departments").hidden=range.value!=="departments";
+            };
+            role.addEventListener("change",refresh);range.addEventListener("change",refresh);refresh();
+          });
+          bindAction("preview-user",(_,node)=>{
+            const row=userRows[Number(node.dataset.index)];
+            if(row)dialog(t("r04Access"),row.preview,()=>{},t("close"));
+          });
           bindAction("invite-user", () => memberDialog());
           bindAction("edit-user", (_, node) =>
             memberDialog(users[Number(node.dataset.index)]),

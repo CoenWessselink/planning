@@ -186,12 +186,12 @@ async function reader(context){
 const fullMember=alias=>`${alias}.active=1 AND ${alias}.scope_kind='project'
  AND (${alias}.expires_at IS NULL OR julianday(${alias}.expires_at)>julianday('now'))
  AND EXISTS(SELECT 1 FROM cws_memberships m WHERE m.company_id=${alias}.company_id
-   AND m.email=${alias}.email AND m.active=1)
+   AND m.email=${alias}.email AND m.active=1 AND (m.role='admin' OR coalesce(json_extract(m.module_rights_json,'$.gantt'),'edit')<>'none'))
  AND (${alias}.company_id<>'internal' OR NOT EXISTS(SELECT 1 FROM app_users u
    WHERE lower(u.email)=lower(${alias}.email) AND u.active=0))`;
 const forwardAllowed=`d.source_dispatch IS NULL AND EXISTS(SELECT 1 FROM cws_project_members f
  WHERE f.company_id=d.company_id AND f.project_id=d.project_id AND f.email=d.recipient
- AND f.revision_forward=1 AND ${fullMember('f')})`;
+ AND f.revision_forward=1 AND ${fullMember('f')} AND EXISTS(SELECT 1 FROM cws_memberships m WHERE m.company_id=f.company_id AND m.email=f.email AND (m.role='admin' OR coalesce(json_extract(m.module_rights_json,'$.gantt'),'edit')='edit')))`;
 async function forwardRevision(context,body){
   const {db,identity}=await reader(context);
   const target=normalizeEmail(body.recipient),source=key(body.id,'Deellink');

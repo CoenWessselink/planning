@@ -856,3 +856,108 @@ test('planning access directory is administrator-only, tenant-scoped and exclude
     assert.deepEqual((await read()).access.grants,[]);
   }
 });
+
+test('R04 overview counts only paid company identities and lists current read-only board shares without crossing tenants',async t=>{
+  const db=await fixture(t);
+  await db.prepare('UPDATE cws_companies SET seat_limit=5 WHERE id=?').bind(COMPANY).run();
+  await grant(db,{scopeKind:'project'});
+  const pending=await call(invitations.onRequestPost,db,'/api/invitations',{method:'POST',body:{email:'paid@example.test',displayName:'Paid',role:'viewer'}});
+  assert.equal(pending.httpStatus,201);
+  for(const [id,version,name] of [['B',1,'Oud bord'],['B',2,'Actueel bord']]){
+    await db.prepare(`INSERT INTO cws_planboard_versions(company_id,board_id,version,request_id,request_hash,operation,name,locked,document_json,undo_json,redo_json,created_at,created_by)
+      VALUES(?,?,?,?,?,'save',?,0,'{}','[]','[]',CURRENT_TIMESTAMP,?)`).bind(COMPANY,id,version,'test'+version,'hash',name,OWNER).run();
+  }
+  await db.prepare('INSERT INTO cws_planboard_guest_views(company_id,board_id,email,granted_by) VALUES(?,?,?,?)').bind(COMPANY,'B',GUEST,OWNER).run();
+  const read=opts=>call(users.onRequestGet,db,'/api/users?access=planning',opts);
+  const own=await read();assert.equal(own.httpStatus,200,JSON.stringify(own));
+  assert.deepEqual(own.access.seats,{limit:5,active:1,pending:1,available:3});
+  assert.deepEqual(own.access.boards,[{email:GUEST,boardId:'B',name:'Actueel bord'}]);
+  assert.deepEqual(own.access.projectModules,['gantt']);
+  assert.equal((await read({email:GUEST})).httpStatus,403);
+  const other=await read({email:OTHER,companyId:'other-company'});
+  assert.deepEqual(other.access.boards,[]);
+  await db.prepare("UPDATE cws_companies SET module_ids_json='[\"gantt\"]' WHERE id=?").bind(COMPANY).run();
+  assert.deepEqual((await read()).access.boards,[]);
+  await db.prepare("UPDATE cws_companies SET module_ids_json='[\"*\"]' WHERE id=?").bind(COMPANY).run();
+  await db.prepare("UPDATE cws_project_members SET active=0 WHERE company_id=? AND email=?").bind(COMPANY,GUEST).run();
+  assert.deepEqual((await read()).access.boards,[]);
+});
+
+test('R04 multi-project assignment adds only new grants for existing active users, atomically and without invitations',async t=>{
+  const db=await fixture(t);
+  const target='existing@example.test';
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active,access_scope) VALUES(?,?,?,'viewer',1,'projects')").bind(COMPANY,target,'Existing partner').run();
+  const post=(body,options={})=>call(users.onRequestPost,db,'/api/users',{method:'POST',...options,body:{action:'assignProjects',email:target,projectRole:'member',scopeKind:'own',projectIds:['P1','P2'],...body}});
+  assert.equal((await post({email:OTHER})).httpStatus,403);
+  assert.equal((await post({}, {email:OTHER,companyId:'other-company'})).httpStatus,403);
+  const created=await post({});assert.equal(created.httpStatus,201,JSON.stringify(created));
+  assert.deepEqual(created.projectIds,['P1','P2']);
+  const rows=db.sqlite.prepare('SELECT project_id,role,scope_kind FROM cws_project_members WHERE email=? ORDER BY project_id').all(target);
+  assert.deepEqual(rows.map(row=>({...row})),[{project_id:'P1',role:'member',scope_kind:'own'},{project_id:'P2',role:'member',scope_kind:'own'}]);
+  assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM cws_invitations WHERE email=?").get(target).n,0);
+  assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE tenant_id=? AND action='project_access_assigned'").get(COMPANY).n,2);
+  assert.equal((await post({projectRole:'manager',scopeKind:'project'})).httpStatus,409);
+  const target2='partially-assigned@example.test';
+  await grant(db,{email:target2,projectId:'P2'});
+  const conflict=await post({email:target2});assert.equal(conflict.httpStatus,409);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM cws_project_members WHERE email=? AND project_id=?').get(target2,'P1').n,0);
+  assert.equal((await post({email:target2},{email:target2})).httpStatus,403);
+  const target3='pending-grant@example.test';
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active,access_scope) VALUES(?,?,?,'viewer',1,'projects')").bind(COMPANY,target3,'Pending partner').run();
+  const waiting=await invite(db,{email:target3,projectId:'P2'});assert.equal(waiting.httpStatus,201);
+  assert.equal((await post({email:target3})).httpStatus,409);
+  assert.equal(db.sqlite.prepare("SELECT status FROM cws_invitations WHERE id=?").get(waiting.invitation.id).status,'pending');
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM cws_project_members WHERE email=?').get(target3).n,0);
+  const target4='concurrent-disabled@example.test';
+  await db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active,access_scope) VALUES(?,?,?,'viewer',1,'projects')").bind(COMPANY,target4,'Disabled during assignment').run();
+  const batch=db.batch.bind(db);let intercept=true;
+  db.batch=async stmts=>{if(intercept){intercept=false;await db.prepare("UPDATE cws_memberships SET active=0 WHERE company_id=? AND email=?").bind(COMPANY,target4).run();}return batch(stmts);};
+  assert.equal((await post({email:target4})).httpStatus,409);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM cws_project_members WHERE email=?').get(target4).n,0);
+  const listed=await call(users.onRequestGet,db,'/api/users?access=planning');
+  assert.ok(listed.access.occupied.some(row=>row.email===target2&&row.projectId==='P2'));
+});
+
+test('R05 module restrictions limit existing company/project roles without changing company membership',async t=>{
+  const db=await fixture(t); await grant(db,{projectRole:'planner'});
+  const send=(body,options={})=>call(users.onRequestPost,db,'/api/users',{method:'POST',...options,body:{action:'saveModuleRights',email:GUEST,expectedRights:{},...body}});
+  const denied=await send({moduleRights:{gantt:'none'}},{email:GUEST});assert.equal(denied.httpStatus,403);
+  const admin=await send({email:OWNER,moduleRights:{gantt:'none'}});assert.equal(admin.httpStatus,403);
+  const saved=await send({moduleRights:{gantt:'none'}});assert.ok(saved.httpStatus<300,JSON.stringify(saved));
+  const current=await call(identity.onRequestGet,db,'/api/identity',{email:GUEST});assert.ok(!current.moduleIds.includes('gantt'));assert.equal(current.moduleRights.gantt,'none');
+  assert.equal((await call(ganttSave.onRequestPost,db,'/api/gantt-save',{email:GUEST,method:'POST',body:{}})).httpStatus,403);
+  assert.equal((await send({moduleRights:{gantt:'edit'}})).httpStatus,409);
+  const view=await send({expectedRights:{gantt:'none'},moduleRights:{gantt:'view'}});assert.ok(view.httpStatus<300,JSON.stringify(view));
+  assert.equal((await call(ganttSave.onRequestPost,db,'/api/gantt-save',{email:GUEST,method:'POST',body:{}})).httpStatus,403);
+  assert.equal(db.sqlite.prepare("SELECT role FROM cws_project_members WHERE email=?").get(GUEST).role,'planner');
+});
+test('R05 groups are tenant-scoped selections, not access grants',async t=>{
+ const db=await fixture(t);await grant(db);
+ const send=(body,options={})=>call(users.onRequestPost,db,'/api/users',{method:'POST',...options,body});
+ assert.equal((await send({action:'saveUserGroup',name:'Other',emails:[OTHER]})).httpStatus,409);
+ const created=await send({action:'saveUserGroup',name:'Montage',emails:[GUEST]});assert.ok(created.httpStatus<300,JSON.stringify(created));
+ const {access}=await call(users.onRequestGet,db,'/api/users?access=planning');assert.equal(access.groups.length,1);const group=access.groups[0];assert.deepEqual(group.emails,[GUEST]);
+ const other=await call(users.onRequestGet,db,'/api/users?access=planning',{email:OTHER,companyId:'other-company'});assert.deepEqual(other.access.groups,[]);
+ assert.equal((await send({action:'deleteUserGroup',id:group.id,expectedUpdatedAt:group.updatedAt},{email:GUEST})).httpStatus,403);
+ assert.ok((await send({action:'saveUserGroup',id:group.id,name:'Montage 2',emails:[],expectedUpdatedAt:group.updatedAt})).httpStatus<300);
+ const updated=(await call(users.onRequestGet,db,'/api/users?access=planning')).access.groups[0];
+ assert.deepEqual(updated.emails,[]);assert.ok((await send({action:'deleteUserGroup',id:updated.id,expectedUpdatedAt:updated.updatedAt})).httpStatus<300);
+ assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM cws_project_members WHERE email=? AND active=1").get(GUEST).n,1);
+});
+test('R05 opt-in completion revokes only the completed project and never resurrects old grants',async t=>{
+ const db=await fixture(t);await grant(db);await grant(db,{projectId:'P2'});const pending=await invite(db,{email:'pending@example.test'});
+ const send=body=>call(users.onRequestPost,db,'/api/users',{method:'POST',body:{action:'saveProjectPolicy',projectId:'P1',...body}});
+ const enabled=await send({autoRevoke:true});assert.ok(enabled.httpStatus<300,JSON.stringify(enabled));
+ const writeStatus=async(status,id='P1')=>{const current=await readActiveState(scopedDatabase(db,COMPANY),{recover:false});current.state.projects.byId[id].status=status;return writeStateCAS(scopedDatabase(db,COMPANY),{state:current.state,baseVersion:current.activeVersion??current.version,email:OWNER});};
+ await writeStatus('Gereed');
+ const project=()=>db.sqlite.prepare("SELECT active FROM cws_project_members WHERE email=? AND project_id='P1'").get(GUEST);
+ assert.equal(project().active,0);
+ assert.equal(db.sqlite.prepare("SELECT active FROM cws_project_members WHERE email=? AND project_id='P2'").get(GUEST).active,1);
+ assert.equal(db.sqlite.prepare("SELECT status FROM cws_invitations WHERE id=?").get(pending.invitation.id).status,'revoked');
+ assert.ok((await invite(db,{email:'new@example.test'})).httpStatus>=400);
+ await writeStatus('Ingepland');assert.equal(project().active,0);
+ const policy=(await call(users.onRequestGet,db,'/api/users?access=planning')).access.policies.find(p=>p.projectId==='P1');
+ const reopened=await send({autoRevoke:true,expectedUpdatedAt:policy.updatedAt});assert.ok(reopened.httpStatus<300,JSON.stringify(reopened));
+ assert.equal(project().active,0);
+ await writeStatus('Gereed','P2');assert.equal(db.sqlite.prepare("SELECT active FROM cws_project_members WHERE email=? AND project_id='P2'").get(GUEST).active,1);
+});

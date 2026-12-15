@@ -70,6 +70,8 @@ async function acceptProject(context,{db,identity,invitation,company,hash,now}) 
       WHERE recipient.company_id=i.company_id AND lower(recipient.email)=lower(i.email) AND recipient.access_scope='company' AND recipient.active=1))
     AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now')))
     AND issuer.active=1
+    AND (issuer.role='admin' OR COALESCE(json_extract(issuer.module_rights_json,'$.gantt'),'edit')='edit')
+    AND NOT EXISTS(SELECT 1 FROM cws_project_access_policy policy WHERE policy.company_id=i.company_id AND policy.project_id=i.project_id AND policy.closed_at IS NOT NULL)
     AND ((issuer.access_scope='company' AND issuer.role IN ('admin','planner')) OR EXISTS(SELECT 1 FROM cws_project_members manager
       WHERE manager.company_id=i.company_id AND manager.project_id=i.project_id AND lower(manager.email)=lower(i.created_by)
       AND manager.active=1 AND manager.role='manager' AND manager.scope_kind='project' AND (manager.expires_at IS NULL OR julianday(manager.expires_at)>julianday('now'))
