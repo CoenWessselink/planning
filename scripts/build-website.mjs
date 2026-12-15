@@ -36,6 +36,8 @@ if(origin){
   await writeFile(path.join(out,'_redirects'),['/app/* '+parsed.origin+'/app/:splat 302','/beheer/* '+parsed.origin+'/beheer/:splat 302','/uitnodiging/* '+parsed.origin+'/uitnodiging/:splat 302'].join('\n')+'\n');
 }
 growth(out,0);
+import {addTrialNavigation} from './growth/trial-navigation.mjs';
+await addTrialNavigation(out);
 const files=[];
 async function walk(dir){for(const item of await readdir(dir,{withFileTypes:true})){const absolute=path.join(dir,item.name);if(item.isDirectory())await walk(absolute);else files.push(path.relative(out,absolute).split(path.sep).join('/'));}}
 await walk(out);
