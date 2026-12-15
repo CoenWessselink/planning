@@ -1,4 +1,6 @@
 import { dispatchBillingMail, invoiceMailView } from './_billing_email.js';
+import { DEFAULT_STATE_JSON } from './_shared.js';
+import { deliverCompanyWelcome } from './_welcome.js';
 import { language } from './_navigation.js';
 import { acceptedLegalEvidence } from './_legal.js';
 import { httpError } from './_validation.js';
@@ -44,7 +46,7 @@ async function refreshSubscription(db,env,sub){
 }
 async function recordInvoice(db,env,order,kind='invoice',refundedTotal=0){
   const plan=parseJson(order.plan_snapshot_json),seller=parseJson(order.seller_snapshot_json),billing=parseJson(order.billing_json);
-  const snapshot={seller,billing,language:language(plan.language),planName:plan.name,interval:plan.interval,currency:order.currency,taxRateBps:order.tax_rate_bps,paymentId:order.payment_id,orderId:order.id,
+  const snapshot={seller,billing,...(order.company_id.startsWith('co_pay_') && order.request_key?.startsWith('guest-') && order.mode==='live' && kind==='invoice' && billing.email===order.created_by ? {setup:true}:{}),language:language(plan.language),planName:plan.name,interval:plan.interval,currency:order.currency,taxRateBps:order.tax_rate_bps,paymentId:order.payment_id,orderId:order.id,
     paidAt:order.paid_at,accessFrom:order.access_from||null,accessUntil:order.access_until,amountCents:order.amount_cents,taxCents:order.tax_cents,totalCents:order.total_cents,mode:order.mode,kind};
   if(kind==='credit'){
     // Calculate the incremental credit in one SQLite statement. Two concurrent
@@ -94,9 +96,29 @@ async function settleEntitlements(db,env,order,payment){
     WHERE id=? AND EXISTS(SELECT 1 FROM cws_billing_orders WHERE id=? AND status='paid' AND chargeback_cents=0 AND refunded_cents<total_cents AND access_until IS NOT NULL)
     AND (billing_access_until IS NULL OR billing_access_until<=(SELECT access_until FROM cws_billing_orders WHERE id=?))
     AND ? >= (SELECT COUNT(*) FROM cws_reserved_company_seats WHERE company_id=?)`).bind(plan.seatLimit,JSON.stringify(plan.moduleIds),plan.id,order.id,order.provider_subscription_id,order.id,now(),order.company_id,order.id,order.id,plan.seatLimit,order.company_id));
+  const guest=!reversed && order.mode==='live' && order.company_id.startsWith('co_pay_') && order.request_key?.startsWith('guest-');
+  const separate=guest && parseJson(order.billing_json).email!==order.created_by;
+  if(guest){
+    // Consume this marker exactly once. Replayed callbacks cannot restore a
+    // removed owner, reset settings, or overwrite work saved after activation.
+    const settings=separate?{_welcomeEmail:{version:1,status:'pending',paid:true,language:language(plan.language),recipient:order.created_by}}:{};
+    statements.push(
+      db.prepare(`UPDATE cws_companies SET settings_json=? WHERE id=? AND status='active'
+        AND json_type(settings_json,'$._pendingPurchase')='text' AND contact_email=?
+        AND EXISTS(SELECT 1 FROM cws_billing_orders WHERE id=? AND company_id=? AND payment_id=? AND status='paid'
+          AND fulfillment_status='fulfilled' AND chargeback_cents=0 AND refunded_cents<total_cents AND mode='live')
+        AND NOT EXISTS(SELECT 1 FROM cws_memberships WHERE company_id=?)`)
+        .bind(JSON.stringify(settings),order.company_id,order.created_by,order.id,order.company_id,payment.id,order.company_id),
+      db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) SELECT ?,?,?,'admin',1 WHERE changes()=1")
+        .bind(order.company_id,order.created_by,order.created_by.split('@')[0].slice(0,100)),
+      db.prepare("INSERT INTO app_state(tenant_id,state_key,state_json,version,updated_by) SELECT ?,'main',?,1,? WHERE changes()=1")
+        .bind(order.company_id,DEFAULT_STATE_JSON,order.created_by)
+    );
+  }
   await db.batch(statements);
   const fresh=await getCompanyOrder(db,order.company_id,order.id);
   await recordInvoice(db,env,fresh);
+  if(separate)await deliverCompanyWelcome(db,env,order.company_id,order.created_by,{url:env.CWS_PUBLIC_URL});
   if(!reversed&&order.mode==='live'){
     const effective=await db.prepare('SELECT billing_access_until,(SELECT COUNT(*) FROM cws_reserved_company_seats WHERE company_id=?) AS seats FROM cws_companies WHERE id=?').bind(order.company_id,order.company_id).first();
     if(Number(effective.seats)>plan.seatLimit&&(!effective.billing_access_until||effective.billing_access_until<fresh.access_until)){

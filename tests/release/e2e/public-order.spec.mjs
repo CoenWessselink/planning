@@ -38,6 +38,7 @@ async function checkoutFixture(page,baseURL) {
   const app = 'https://test-checkout.invalid';
   const calls = [];
   await page.context().route('**/*',route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  await page.route('https://www.mollie.com/checkout/fixture',r=>r.fulfill({body:'Mollie'}));
   await page.route(app + '/beheer/**',route => route.fulfill({contentType:'text/html',body:'<p>Identiteit bevestigen</p>'}));
   await page.route('**/betalen/**',async route => {
     const url = new URL(route.request().url());
@@ -50,7 +51,7 @@ async function checkoutFixture(page,baseURL) {
     calls.push({path,body:req.postDataJSON()});
     const send = data => route.fulfill({json:{ok:true,...data}});
     if (path === '/api/billing/catalog') return send({plans,mode:'live',termsVersion:'test-terms',orderIntakeAvailable:true,checkoutAvailable:true});
-    if (path === '/api/billing/draft') return send({draftId});
+    if (path === '/api/billing/draft') return send(req.postDataJSON().action==='receipt'?{status:'paid',companyId:'co_pay_1'}:{checkoutUrl:'https://www.mollie.com/checkout/fixture'});
     if (path === '/api/companies') return send({user:{email:accountEmail},selectedCompanyId:'company-1',companies:[{id:'company-1',name:billing.name,role:'admin',status:'pending'}]});
     if (path === '/api/billing/draft-details') return send({planId:'standard-year',billing,method:'creditcard'});
     if (path === '/api/billing/methods') return send({available:true,methods:[{id:'ideal'},{id:'creditcard'}]});
@@ -60,7 +61,7 @@ async function checkoutFixture(page,baseURL) {
   return {calls,app};
 }
 
-test('new public order reviews the plan and invoice before verifying the buyer and paying',async({page,baseURL})=>{
+test('public order reaches Mollie before sign-in and offers setup only after payment',async({page,baseURL})=>{
   const {calls,app} = await checkoutFixture(page,baseURL);
   await page.goto('/betalen/?plan=standard-month');
   await expect(page.getByRole('radio',{name:/Per maand/})).toBeChecked();
@@ -78,18 +79,19 @@ test('new public order reviews the plan and invoice before verifying the buyer a
   await page.locator('[data-checkout-next="1"]').click();
   await expect(page.locator('[name=acceptTerms]')).toBeFocused();
   await page.locator('[name=acceptTerms]').check();
+  await page.locator('[name=acceptRecurring]').check();
   expect(calls.map(call=>call.path)).toEqual(['/api/billing/catalog']);
   await page.getByRole('button',{name:'Verder naar betaalkeuze'}).click();
   await expect(page).toHaveURL(/\/betalen\//);
   await page.locator('[name=method][value=creditcard]').check();
   expect(calls.some(c=>c.path.endsWith('/draft'))).toBe(false);
-  await page.getByRole('button',{name:'E-mailadres bevestigen en verder'}).click();
-  await expect(page).toHaveURL(/\/inloggen\/#cws-order\?/);
-  const handoff=new URL('/beheer/?'+new URL(page.url()).hash.slice(11),app);
-  expect([...handoff.searchParams.keys()].sort()).toEqual(['draft','lang','plan']);
-  await expect(page.getByRole('button',{name:'Sign in with code'})).toBeVisible();
-  expect(handoff.searchParams.get('draft')).toBe(draftId);
-  expect(calls.filter(call=>call.path==='/api/billing/draft').map(call=>call.body)).toEqual([{planId:'standard-year',accountEmail,billing,method:'creditcard',acceptTerms:true,termsVersion:'test-terms'}]);
+  await page.getByRole('button',{name:'Bestellen en betalen'}).click();
+  await expect(page).toHaveURL('https://www.mollie.com/checkout/fixture');
+  const submitted=calls.find(c=>c.path.endsWith('/draft')).body;
+  expect(submitted).toMatchObject({action:'pay',planId:'standard-year',accountEmail,billing,method:'creditcard',acceptTerms:true,acceptRecurring:true,totalCents:72479});
+  expect(calls.some(c=>c.path==='/api/companies')).toBe(false);
+  await page.goto('/betalen/#receipt='+submitted.receipt);
+  await expect(page.getByRole('link',{name:'Inloggen en bedrijf instellen'})).toHaveAttribute('href',/instellingen/);
 
   // Continue in the authorized app with the result of identity and company selection.
   await page.goto('/betalen/?'+new URLSearchParams({plan:'standard-year',company:'company-1',draft:draftId}));
@@ -155,11 +157,12 @@ for (const [lang,label] of [['nl','E-mailadres voor facturatie (optioneel)'], ['
     await next.click();
     await expect(page.locator('[data-checkout-review] .review-block').nth(1)).toContainText(accountEmail);
     await page.locator('[name=acceptTerms]').check();
+    await page.locator('[name=acceptRecurring]').check();
     await page.locator('[data-checkout-next="1"]').click();
     await expect(page.locator('[name=method][value=ideal]')).toBeChecked();
     await page.locator('button[type=submit]').last().click();
-    await expect(page).toHaveURL(/\/inloggen\/#cws-order\?/);
-    expect(calls.filter(call=>call.path==='/api/billing/draft').map(call=>call.body)).toEqual([{planId:'standard-month',accountEmail,billing:data,method:'ideal',acceptTerms:true,termsVersion:'test-terms'}]);
+    await expect(page).toHaveURL('https://www.mollie.com/checkout/fixture');
+    expect(calls.filter(call=>call.path==='/api/billing/draft').map(call=>call.body)).toMatchObject([{action:'pay',planId:'standard-month',accountEmail,billing:data,method:'ideal',acceptTerms:true,termsVersion:'test-terms'}]);
     expect(calls.some(call=>call.path==='/api/billing/checkout')).toBe(false);
   });
 }

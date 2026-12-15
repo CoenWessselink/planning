@@ -42,7 +42,7 @@ export async function legalEvidence({bundle,orderId,attemptNo,companyId,companyN
   if(!bundle)return null;
   const id=crypto.randomUUID();
   const snapshot={format:'cws-contract-evidence-v1',id,orderId,attemptNo,companyId,companyName,
-    acceptedBy:identity.email,acceptedAt,packageVersion:bundle.version,packageSha256:bundle.sha256,
+    acceptedBy:identity.email,...(identity.unverifiedPurchase?{identitySource:"buyer-supplied-email-before-login"}:{}),acceptedAt,packageVersion:bundle.version,packageSha256:bundle.sha256,
     businessDeclaration:{text:bundle.businessDeclaration,accepted:true},agreement:{text:bundle.consentText,accepted:true},
     recurringConsent:Boolean(recurring),billing,plan,seller,
     documents:bundle.content.map(doc=>({...publicDocument(doc),content:doc.content}))};
