@@ -992,6 +992,10 @@
     // setUi notifies subscribers synchronously. An immediate render already includes that state.
     if (raf) { cancelAnimationFrame(raf); raf=0; }
     const currentScroll = root().querySelector("[data-dp-scroll]"), left = currentScroll?.scrollLeft || 0, top = currentScroll?.scrollTop || 0;
+    // The compact desktop header is an independent scrolling surface. Preserve
+    // its position on render just like the timeline, without changing preferences.
+    const header = root().querySelector(".dp-header"), headerTop = header?.scrollTop || 0, headerLeft = header?.scrollLeft || 0;
+    const headerFocus = !!header?.contains(document.activeElement);
     const focus = document.activeElement?.dataset?.dp, focusR02 = document.activeElement?.dataset?.r02, focusR02Status = document.activeElement?.dataset?.r02Status, caret = document.activeElement?.selectionStart;
     const periodAction = document.activeElement?.closest(".dp-toolbar") && document.activeElement.dataset.action;
     allResources = M().resources(appState()) || []; allItems = M().list(appState()) || [];
@@ -1015,6 +1019,18 @@
     }
     else if (periodAction) root().querySelector(`.dp-toolbar [data-action="${CSS.escape(periodAction)}"]`)?.focus({ preventScroll: true });
     if(!monitor) showResourceLists();
+    const nextHeader = root().querySelector(".dp-header");
+    if(nextHeader){
+      nextHeader.scrollTop=headerTop; nextHeader.scrollLeft=headerLeft;
+      // A filter/select can move when the toolbar wraps or the layout changes.
+      // Keep restored keyboard focus visible, scrolling just the header.
+      const active=document.activeElement;
+      if(headerFocus && nextHeader.contains(active) && nextHeader.scrollHeight>nextHeader.clientHeight){
+        const boundary=nextHeader.getBoundingClientRect(), rect=active.getBoundingClientRect();
+        if(rect.top<boundary.top+4)nextHeader.scrollTop+=rect.top-boundary.top-4;
+        else if(rect.bottom>boundary.bottom-4)nextHeader.scrollTop+=rect.bottom-boundary.bottom+4;
+      }
+    }
     bind();
     if(advanced) R02().bind(root(),r02Context());
   }

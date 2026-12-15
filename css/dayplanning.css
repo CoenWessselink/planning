@@ -293,8 +293,10 @@ html:has(.dp-board){scroll-behavior:auto}
   .dp-board .dp-filters label{gap:2px}
   .dp-board .dp-metrics{padding-block:3px}
   .dp-board .dp-groupbar{margin-bottom:2px;min-height:34px}
-  .dp-board:has(.dp-lists-slot cws-resource-lists) > .dp-workspace{min-height:148px}
-  .dp-board:has(.dp-lists-slot cws-resource-lists) > .dp-header{max-height:39vh;min-height:min(8rem,24vh);overflow:auto;flex-shrink:1;scroll-padding-block:4px}
+  /* Keep a useful board area even on a short laptop screen. The header scrolls
+     independently, instead of pushing the resource lists outside the iframe. */
+  .dp-board:has(.dp-lists-slot cws-resource-lists) > .dp-workspace{min-height:clamp(112px,20dvh,148px)}
+  .dp-board:has(.dp-lists-slot cws-resource-lists) > .dp-header{max-height:39vh;min-height:min(96px,19vh);overflow:auto;flex-shrink:1;scroll-padding-block:4px}
 }
 /* Card density changes lane spacing as well as the visible card height. */
 .dp-board[data-card-size="small"] .dp-block{height:30px;padding-top:6px}

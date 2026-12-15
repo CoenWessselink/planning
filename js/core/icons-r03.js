@@ -480,6 +480,18 @@ SOFTWARE.
       html body:not(.printing) .dp-board .dp-header{max-height: min(33vh,320px);overflow:auto;flex-shrink:0}
       html body:not(.printing) .dp-board .dp-header:has(.dp-filters:not([hidden])){max-height:44vh}
     }
+    /* R07: the toolbar may scroll, but must never force the four source lists below the viewport. */
+    @media screen and (min-width:900px) and (min-height:580px){
+      html body:not(.printing) .dp-board:has(.dp-lists-slot cws-resource-lists) > .dp-header{
+        flex:0 1 auto;min-height:min(96px,19vh);overflow:auto;scrollbar-gutter:stable;scroll-padding-block:4px
+      }
+    }
+    @media screen and (min-width:900px) and (min-height:580px) and (max-height:790px) and (pointer:fine){
+      .dp-board:has(.dp-lists-slot cws-resource-lists){--cws-command-h:30px;--cws-command-gap:4px}
+      html body:not(.printing) .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-header .dp-toolbar{margin-block:2px!important}
+      html body:not(.printing) .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-header :is(.dp-btn,.dp-input,.dp-select){padding-block:3px!important}
+      html body:not(.printing) .dp-board:has(.dp-lists-slot cws-resource-lists) .dp-header .dp-subnav > span[aria-current]{padding-block:5px}
+    }
 
 @media screen and (min-width:761px) and (max-height:800px){html body.capacity-r02:not(.cap-printing) .cap-tools{padding-bottom:2px!important} html body.capacity-r02:not(.cap-printing) .cap-toolrow{padding-block:0!important}}
 
