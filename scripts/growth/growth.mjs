@@ -1,3 +1,4 @@
+import {addCollaboration} from './collaboration.mjs'
 import {addPlanningTools} from './planning-tools.mjs'
 import {addReading} from './library.mjs'
 import fs from 'node:fs'
@@ -33,7 +34,8 @@ for(let [i,l] of langs.entries()){
  const image=['/assets/website/planning-gantt-'+l+'.webp','/assets/product-overview'+suffix+'.webp','/assets/images/screenshots/r01-projects-demo.png'][p],video=['/assets/website/product-demo.mp4','/assets/videos/cws-materiaal-tour'+suffix+'.mp4','/assets/product-demo.mp4'][p]
  const guideRoot = v=>root(v)+'functies/'+['praktijkgids','field-guide','praxiswissen'][langs.indexOf(v)]+'/'
  const newTools = p===0?addPlanningTools({l,root,host,index,defaultLang,name,image,dir,price,demo,write,extra,t,readingURL:guideRoot(l),guideURL:(v,slug)=>guideRoot(v)+slug+'/'}):null
- const reading = addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,price,demo,write,extra,t,toolLinks:newTools?.list||''})
+ const collaboration=p===0?addCollaboration({l,root,host,index,defaultLang,name,image,dir,price,demo,write,extra,t,readingURL:guideRoot(l),comparisonURL:urls(l,1)}):null
+ const reading = addReading({p,l,root,host,index,defaultLang,name,image,dir,urls,price,demo,write,extra,t,toolLinks:(newTools?.list||'')+(collaboration?.list||'')})
  const label=t(['Gratis balkenplanning en capaciteitsberekening|Free Gantt chart and capacity calculator|Kostenloser Balkenplan und Kapazitätsrechner','Gratis materieellijst, QR-code en keuringskalender|Free equipment register, QR code and inspection calendar|Kostenlose Geräteliste, QR-Code und Prüfkalender','Gratis lasregister en dossierchecklists|Free weld log and dossier checklists|Kostenlose Nahtliste und Dokumentenchecklisten'][p])
  const intro=t(['Maak een Gantt-planning voor productie en montage, controleer de personeelsuren en download de taken in Excel.|Schedule fabrication and assembly, check staffing hours and download the tasks in Excel.|Fertigung und Montage planen, Personalstunden prüfen und Aufgaben als Excel-Datei herunterladen.','Plan de inzet van gereedschap, maak QR-labels en vergelijk de kosten van huren en kopen voor je bouwproject.|Plan tool use, create QR labels and compare rental and purchase costs for a construction project.|Werkzeuge planen, QR-Etiketten erstellen und Miet- und Kaufkosten für Bauprojekte vergleichen.','Leg een lasinspectie vast en orden de bewijsstukken voor EN 1090 en ISO 3834 in een Excel-dossier.|Log an inspection and organise EN 1090 and ISO 3834 records in an Excel workbook.|Schweißprüfung dokumentieren und Nachweise zu EN 1090 und ISO 3834 in Excel ordnen.'][p])
  const compare=t(['Planningssoftware vergelijken|Compare planning software|Planungssoftware vergleichen','Materieelbeheer vergelijken|Compare equipment software|Geräteverwaltung vergleichen','Lasinspectiesoftware vergelijken|Compare weld inspection software|Schweißprüfsoftware vergleichen'][p])
@@ -47,7 +49,8 @@ for(let [i,l] of langs.entries()){
  const url=urls(l,k),title=k?compare:label,summary=k?desc:intro,canonical=host+url
  const schema={'@context':'https://schema.org','@type':k?'Article':'WebApplication',name:title,headline:title,url:canonical,inLanguage:l,description:summary,image:host+image,...(k?{}:{applicationCategory:'BusinessApplication',operatingSystem:'Web',offers:{'@type':'Offer',price:'0',priceCurrency:'EUR',url:canonical}})}
  let html='<!doctype html><html lang="'+l+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+title+' | '+name+'</title><meta name="description" content="'+summary+'"><meta name="robots" content="'+(index?'index,follow,max-image-preview:large':'noindex,follow')+'"><link rel="canonical" href="'+canonical+'">'+[...langs,'x-default'].map(a=>'<link rel="alternate" hreflang="'+a+'" href="'+host+urls(a==='x-default'?defaultLang:a,k)+'">').join('')+'<meta property="og:image" content="'+host+image+'"><meta property="og:title" content="'+title+'"><meta property="og:url" content="'+canonical+'"><meta property="og:description" content="'+summary+'"><link rel="stylesheet" href="'+dir+'style.css?v=20261215-seo-r01"><script type="application/ld+json">'+JSON.stringify(schema)+'</script>'+(k?'<script defer src="'+dir+'tools.js?v=20261215-seo-r01"></script>':['zip',...(p===1?['qr']:[]),'tools'].map(n=>'<script defer src="'+dir+n+'.js?v=20261215-seo-r01"></script>').join(''))+'</head><body data-file="'+['gantt','equipment','weld'][p]+'"><header><nav><a href="'+home+'">'+name+'</a><a href="'+urls(l,1-k)+'">'+(k?label:compare)+'</a>'+langs.map(a=>'<a lang="'+a+'" href="'+urls(a,k)+'">'+a.toUpperCase()+'</a>').join('')+'</nav></header><main><div class="hero"><div><small>'+name.toUpperCase()+'</small><h1>'+title+'</h1><p>'+summary+'</p>'+links+'</div><video controls playsinline preload="none" poster="'+image+'" src="'+video+'" aria-label="'+name+' demo"></video></div>'+(k?table+cost:'<p>'+t('Zonder account. Je invoer blijft in dit tabblad. Download vóór het sluiten.|No account needed. Entries stay in this tab. Download before closing.|Ohne Konto. Eingaben bleiben in diesem Tab. Vor dem Schließen herunterladen.')+'</p>'+content(p,t))+'<section><h2>'+t('Praktische uitleg|Field guide|Praxishilfe')+'</h2><p>'+guide+'</p><h3>'+t('Verder lezen|Explore|Mehr erfahren')+'</h3><a href="'+urls(l,1-k)+'">'+(k?label:compare)+'</a><details><summary>'+t('Hoe test ik dit met mijn team?|How do I test this with my team?|Wie teste ich das im Team?')+'</summary><p>'+test+'</p></details>'+links+'</section></main><footer><div class="links">'+names.map((n,j)=>'<a href="'+hosts[j]+(l===(j===2?'en':'nl')?'/':'/'+l+'/')+'">'+n+'</a>').join('')+'</div></footer></body></html>'
- html=html.replace('</main>',(newTools?.list||'')+reading.listing(k)+'</main>')
+ html=html.replace('</main>',(newTools?.list||'')+(collaboration?.list||'')+reading.listing(k)+'</main>')
+ if(k&&collaboration)html=html.replace('<main>','<main><p><a class="cta" href="'+collaboration.links[0].url+'">'+t('Open de Top 10 softwarevergelijking|Open the Top 10 software comparison|Top 10 Softwarevergleich öffnen')+'</a></p>')
  write(url+'index.html',html)
  if(index)extra.push({loc:canonical,alternates:Object.fromEntries([...langs,'x-default'].map(a=>[a,host+urls(a==='x-default'?defaultLang:a,k)]))})
  if(!fs.existsSync(abs(url+'index.html'))||JSON.parse(html.match(/application\/ld\+json\x22>([^<]+)/)[1]).url!==canonical)throw Error('Schema '+url)
@@ -63,7 +66,11 @@ for(let [i,l] of langs.entries()){
  const links=[{url:reading.url,title:reading.hub},...newTools.pages,{url:urls(l,1),title:compare}]
  const resources='<section data-cws-growth="1" class="section"><div class="container"><h2>'+headline+'</h2><p>'+copy+'</p><div style="display:flex;flex-wrap:wrap;gap:12px 24px">'+links.map(a=>'<a class="text-link" href="'+a.url+'">'+a.title+'</a>').join('')+'</div></div></section>'
  const featurePaths=['','functies/','functies/projectplanning/','functies/capaciteitsplanning/','voor-wie/','voor-wie/staalbouwer/','voor-wie/aannemer/','voor-wie/productie-montage/','voor-wie/installateur/','voor-wie/machinebouwer/','voor-wie/engineering/']
- for(const suffix of featurePaths){ const route=home+suffix+'index.html',page=read(abs(route));if(!page.includes('</main>'))throw Error(route);write(route,page.replace('</main>',resources+'</main>')) }
+ const shareHeadline=t('Vergelijk software. Deel je planning.|Compare software. Share your schedule.|Software vergleichen. Planung teilen.')
+ const shareLinks='<section data-cws-sharing="1" class="section tight"><div class="container"><h2>'+shareHeadline+'</h2><p>'+t('Kies software op basis van jouw projecten en samenwerking. Ontdek hoe collega’s, opdrachtgevers en onderaannemers gericht kunnen meekijken.|Choose software for your projects and collaboration. See how colleagues, clients and subcontractors can access relevant work.|Software passend zu Projekten und Zusammenarbeit auswählen. Gezielten Einblick für Kollegen, Auftraggeber und Nachunternehmer ermöglichen.')+'</p><div style="display:flex;flex-wrap:wrap;gap:12px 24px">'+collaboration.links.map((a,j)=>'<a class="'+(j===0?'button':'text-link')+'" href="'+a.url+'">'+a.title+'</a>').join('')+'</div></div></section>'
+ const nav='<a class="cws-seo-nav" href="'+collaboration.links[0].url+'">'+t('Vergelijken|Compare|Vergleich')+'</a><a class="cws-seo-nav" href="'+collaboration.links[1].url+'">'+t('Planning delen|Share schedule|Planung teilen')+'</a>'
+ const navStyle='<style>@media(min-width:761px) and (max-width:1199px){.nav-links .cws-seo-nav{display:none}}</style>'
+ for(const suffix of featurePaths){ const route=home+suffix+'index.html';let page=read(abs(route));if(!page.includes('</main>'))throw Error(route);if(page.includes('id="hoofdnavigatie"')){page=page.replace(/(<nav\b[^>]*id="hoofdnavigatie"[^>]*>[\s\S]*?)(<\/nav>)/,(_,start,end)=>start+nav+end).replace('</head>',navStyle+'</head>')}if(suffix==='')page=page.replace('</section>','</section>'+shareLinks);else page=page.replace('</main>',shareLinks+'</main>');write(route,page.replace('</main>',resources+'</main>')) }
  }
 }
 if(index){
@@ -72,7 +79,7 @@ if(index){
  let list=extra.filter(u=>f==='sitemap.xml'||u.loc.startsWith(host+'/nl/'))
  write(f,s.replace('</urlset>',list.map(u=>'<url><loc>'+u.loc+'</loc>'+Object.entries(u.alternates).map(([v,href])=>'<xhtml:link rel="alternate" hreflang="'+v+'" href="'+href+'"/>').join('')+'</url>').join('\n')+'\n</urlset>'))
  }
- if(extra.length!==(p===0?96:33)||!read(abs('robots.txt')).includes(host+'/sitemap.xml'))throw Error('Discovery failed: '+name)
+ if(extra.length!==(p===0?111:33)||!read(abs('robots.txt')).includes(host+'/sitemap.xml'))throw Error('Discovery failed: '+name)
 }
 if(index){let urls=[...fs.readFileSync(out+'/sitemap.xml','utf8').matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]),issues=[],titles=new Set()
 for(let url of urls){
@@ -88,5 +95,5 @@ if(p===0){for(const x of extra){const file=path.join(out,new URL(x.loc).pathname
 if(!urls.length||new Set(urls).size!==urls.length||issues.length)throw Error('Sitemap audit '+JSON.stringify(issues.slice(0,8)))
 console.log('SEO validated: '+urls.length+' unique pages, titles, canonical URLs, H1 and description')
 }
-console.log(name+' growth: '+(p===0?96:33)+' pages; sitemap additions '+extra.length)
+console.log(name+' growth: '+(p===0?111:33)+' pages; sitemap additions '+extra.length)
 }

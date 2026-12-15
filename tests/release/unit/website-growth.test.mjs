@@ -7,7 +7,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(fileURLToPath(new URL('../../../',import.meta.url)));
 const host='https://www.cws-planning.com';
-test('growth website publishes 189 searchable pages with localized resources and safe preview behavior',async t=>{
+test('growth website publishes 204 searchable pages with localized resources and safe preview behavior',async t=>{
  const temp=await mkdtemp(path.join(os.tmpdir(),'cws-growth-'));t.after(()=>rm(temp,{recursive:true,force:true}));
  for(const f of ['website','assets','js/core/locale.js','scripts/build-website.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
   await cp(path.join(root,f),path.join(temp,f),{recursive:true,filter:f=>!f.includes(path.sep+'website'+path.sep+'public')});
@@ -15,14 +15,16 @@ test('growth website publishes 189 searchable pages with localized resources and
  const build=(index)=>{const r=spawnSync(process.execPath,['scripts/build-website.mjs'],{cwd:temp,env:{...process.env,CWS_PUBLIC_ORIGIN:host,CWS_APP_ORIGIN:'https://planning-cop.pages.dev',CWS_PUBLIC_INDEXING:String(index)},encoding:'utf8'});assert.equal(r.status,0,r.stdout+'\n'+r.stderr)};
  const get=p=>readFile(path.join(temp,'dist-website',p),'utf8');
  build(true);
- const sitemap=await get('sitemap.xml'),urls=[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);assert.equal(urls.length,189);assert.equal(new Set(urls).size,189);
- assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,189*4);
+ const sitemap=await get('sitemap.xml'),urls=[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);assert.equal(urls.length,204);assert.equal(new Set(urls).size,204);
+ assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,204*4);
  const guides=JSON.parse(await readFile(path.join(temp,'scripts/growth/planning-guides.json'),'utf8'));
  assert.equal(guides.length,17);
  const locales=[['','praktijkgids','gratis-tools'],['en/','field-guide','free-tools'],['de/','praxiswissen','kostenlose-tools']];
+ const shareRoutes=[['planning-software-vergelijken','planning-delen','planning-delen-medewerkers','planning-delen-opdrachtgever','planning-revisies-delen'],['compare-planning-software','share-project-schedules','share-schedules-with-employees','share-schedules-with-clients','share-schedule-revisions'],['planungssoftware-vergleichen','projektplanung-teilen','planung-mit-mitarbeitern-teilen','planung-mit-auftraggebern-teilen','planrevisionen-teilen']];
  const routes=[['gantt-diagram-maken','capaciteitsplanning-rekentool','excel-planning-template','weekplanning-maken'],['gantt-chart-maker','capacity-planning-calculator','excel-planning-template','weekly-planner'],['gantt-diagramm-erstellen','kapazitaetsplanung-rechner','excel-planungsvorlage','wochenplan-erstellen']];
  for(const [i,[prefix,guide,tools]] of locales.entries()){
   const landing=await get(prefix+'index.html');const hub=await get(prefix+'functies/'+guide+'/index.html');assert.ok(landing.includes('/'+prefix+'functies/'+guide+'/'));
+  for(const [j,slug] of shareRoutes[i].entries()){const route=prefix+'functies/'+slug+'/';assert.ok(urls.includes(host+'/'+route));assert.ok(landing.includes('/'+route));assert.ok(hub.includes('/'+route));const html=await get(route+'index.html');assert.equal((html.match(/<h1\b/g)||[]).length,1);if(j===0){assert.equal((html.match(/data-product=/g)||[]).length,10);assert.equal((html.match(/data-pick\b/g)||[]).length,10);assert.equal((html.match(/data-cost-product=/g)||[]).length,10);assert.ok(html.includes('comparison.js?v=20261215-seo-r02'));}}
   for(const a of guides){const route=prefix+'functies/'+guide+'/'+a.localizedSlugs[i]+'/';assert.ok(urls.includes(host+'/'+route));assert.ok(hub.includes('/'+route));const html=await get(route+'index.html');assert.equal((html.match(/<h1\b/g)||[]).length,1);assert.match(html,/application\/ld\+json/);}
   for(const [j,slug] of routes[i].entries()){const route=prefix+'functies/'+tools+'/'+slug+'/';assert.ok(urls.includes(host+'/'+route));assert.ok(landing.includes('/'+route));assert.ok(hub.includes('/'+route));const html=await get(route+'index.html');assert.ok(html.includes('tools.js?v=20261215-seo-r01'));assert.ok(html.includes(['id="gantt"','id="hours-net"','id="excel-template"','id="week-plan"'][j]));}
  }
