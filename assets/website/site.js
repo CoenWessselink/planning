@@ -981,6 +981,37 @@
       return;
     }
     if(resumeOrderId&&!/^[a-zA-Z0-9_-]{1,160}$/.test(resumeOrderId)) {CWSUI.setText(messageText, () => _t("De bestellingsverwijzing is niet geldig. Open de bestelling vanuit uw abonnementsoverzicht."));return;}
+    const tr=(nl,en,de)=>({nl,en,de}[L.get()]||en);
+    const setupHelp=()=>tr("Na betaling ontvangt u een bevestiging. Log daarna met dit adres in om uw bedrijf in te stellen.","After payment you will receive confirmation. Sign in with this address to set up your company.","Nach der Zahlung erhalten Sie eine Bestätigung. Melden Sie sich mit dieser Adresse an, um Ihr Unternehmen einzurichten.");
+    if(publicEntry && location.hash.startsWith("#receipt=")){
+      const receipt=location.hash.slice(9);
+      content.hidden=true;message.hidden=false;
+      const area=document.createElement("section");area.className="checkout-stage";message.after(area);
+      const note=document.createElement("p"),action=document.createElement("a");
+      action.className="button";area.append(note,action);action.hidden=true;
+      const check=async(attempt=0)=>{
+        messageText.textContent=tr("Betaling controleren…","Checking payment…","Zahlung wird geprüft…");
+        action.hidden=true;
+        try{
+          const result=await api("/api/billing/draft",{method:"POST",body:JSON.stringify({action:"receipt",receipt})});
+          if(result.status==="paid"){
+            messageText.textContent=tr("Betaling ontvangen","Payment received","Zahlung eingegangen");
+            note.textContent=tr("Uw abonnement is actief. Log in met het e-mailadres van uw bestelling om uw bedrijf in te stellen.","Your subscription is active. Sign in with your order email to set up your company.","Ihr Abonnement ist aktiv. Melden Sie sich mit der E-Mail-Adresse Ihrer Bestellung an.");
+            action.href="/inloggen/?"+new URLSearchParams({next:"/beheer/?tab=instellingen&expectedCompany="+result.companyId,lang:L.get()});
+            action.textContent=tr("Inloggen en bedrijf instellen","Sign in and set up company","Anmelden und Unternehmen einrichten");action.hidden=false;return;
+          }
+          if(result.status==="stopped"){
+            messageText.textContent=tr("Betaling niet voltooid","Payment not completed","Zahlung nicht abgeschlossen");
+            action.href="/betalen/";action.textContent=tr("Opnieuw bestellen","Start a new order","Neu bestellen");action.hidden=false;return;
+          }
+          if(attempt<12){setTimeout(()=>check(attempt+1),2500);return;}
+        }catch(_){}
+        messageText.textContent=tr("Betaling nog niet bevestigd. Betaal niet opnieuw. Controleer uw e-mail.","Payment not yet confirmed. Do not pay again. Check your email.","Zahlung noch nicht bestätigt. Bitte nicht erneut bezahlen. Prüfen Sie Ihre E-Mails.");
+        action.href=location.href;action.textContent=tr("Opnieuw controleren","Check again","Erneut prüfen");action.hidden=false;
+        action.onclick=e=>{e.preventDefault();action.onclick=null;void check();};
+      };
+      await check();return;
+    }
     let catalog, companies, company;
     try {
       [catalog, companies] = await Promise.all([getCatalog(), publicEntry ? null : api("/api/companies")]);
@@ -1093,13 +1124,9 @@
       accountEmail.disabled = false; accountEmail.required = true;
       checkout.elements["billing-name"].maxLength = 140;
       text("[data-account-label]", () => _t("Uw e-mailadres voor toegang *"), checkout);
-      text("[data-account-help]", () => _t("Bevestig dit adres na het controleren van uw bestelling. Voor facturen mag u een ander e-mailadres gebruiken."), checkout);
+      text("[data-account-help]", () => setupHelp(), checkout);
       text(".checkout-section-title + .form-intro", () => _t("Vul uw contact- en factuurgegevens in."), checkout);
-      // The public review and the verified company approval are distinct.
-      for (const control of [checkout.elements.acceptRecurring, checkout.elements.acceptBusiness]) {
-        control.disabled = true;
-        control.closest("label").hidden = true;
-      }
+      // Keep the business declaration and recurring mandate explicit.
       const consent=$("[data-legal-consent]",checkout);
       const terms=document.createElement("a");
       terms.href=new URL(legal?.documents.find(d=>d.id==="terms")?.url || $("a",consent)?.href || "/voorwaarden/",publicOrigin||location.origin).href;
@@ -1107,16 +1134,32 @@
       const before=document.createElement("span"),after=document.createElement("span");
       consent.removeAttribute("data-cws-i18n-node");
       consent.replaceChildren(before," ",terms,after);
+      if(legal){
+        const dialog=document.createElement("dialog");dialog.id="order-terms";
+        dialog.style.cssText="max-width:min(90vw,640px);padding:24px;border:1px solid #bfd4f0;border-radius:12px;color:#11243a";
+        const title=document.createElement("h2");title.id="order-terms-heading";dialog.setAttribute("aria-labelledby",title.id);
+        const close=document.createElement("button");close.type="button";close.className="button";
+        CWSUI.setText(title,()=>tr("Voorwaarden","Terms","Bedingungen"));
+        CWSUI.setText(close,()=>tr("Sluiten","Close","Schließen"));
+        const docs=$("[data-legal-documents]",checkout),downloads=$("[data-legal-downloads]",checkout);
+        const privacy=$('a[href*="/privacy/"]',$("[data-checkout-stage='1']",checkout))?.closest("p");
+        dialog.append(title,docs,$(".legal-language-notice",checkout),downloads);
+        if(privacy)dialog.append(privacy);
+        dialog.append(close);document.body.append(dialog);
+        terms.href="#order-terms";terms.removeAttribute("target");terms.setAttribute("aria-haspopup","dialog");
+        terms.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();dialog.showModal();});
+        close.addEventListener("click",()=>dialog.close());
+      }
       const labels=()=>({
-        nl:["Ik ga akkoord met de","Voorwaarden",", de verwerkersovereenkomst en de afspraken over gegevens en overstappen.","Verder naar betaalkeuze","Betaalkeuze","Kies uw betaalmethode. Bevestig daarna uw e-mailadres om de bestelling af te ronden."],
-        en:["I agree to the","Terms",", data processing agreement and data transfer arrangements.","Choose payment method","Payment method","Choose a payment method, then verify your email to complete your order."],
-        de:["Ich akzeptiere die","Bedingungen",", den Auftragsverarbeitungsvertrag und die Vereinbarungen zum Datenwechsel.","Weiter zur Zahlungsart","Zahlungsart","Wählen Sie die Zahlungsart und bestätigen Sie anschließend Ihre E-Mail-Adresse."]
+        nl:["Ik ga akkoord met de","Voorwaarden","Verder naar betaalkeuze","Betaalkeuze"],
+        en:["I agree to the","Terms","Choose payment method","Payment method"],
+        de:["Ich akzeptiere die","Bedingungen","Weiter zur Zahlungsart","Zahlungsart"]
       }[L.get()]);
-      CWSUI.setText(before,()=>labels()[0]);CWSUI.setText(terms,()=>labels()[1]);CWSUI.setText(after,()=>legal?labels()[2]:".");
-      text("[data-checkout-next='1']",()=>labels()[3],checkout);
-      text("[data-checkout-step='2'] span:last-child",()=>labels()[4]);
-      text("[data-checkout-stage='2'] .form-intro",()=>labels()[5],checkout);
-      text("button[type=submit]",()=>_t("E-mailadres bevestigen en verder"),checkout);
+      CWSUI.setText(before,()=>labels()[0]);CWSUI.setText(terms,()=>labels()[1]);CWSUI.setText(after,()=>".");
+      text("[data-checkout-next='1']",()=>labels()[2],checkout);
+      text("[data-checkout-step='2'] span:last-child",()=>labels()[3]);
+      text("[data-checkout-stage='2'] .form-intro",()=>tr("U betaalt veilig via Mollie. U kunt daarna inloggen en uw bedrijf instellen.","Pay securely with Mollie. Then sign in and set up your company.","Bezahlen Sie sicher über Mollie. Melden Sie sich danach an und richten Sie Ihr Unternehmen ein."),checkout);
+      text("button[type=submit]",()=>tr("Bestellen en betalen","Order and pay","Zahlungspflichtig bestellen"),checkout);
       $("[data-checkout-stage='2'] .form-note",checkout).hidden=true;
     } else {
       text("[data-checkout-company]",() => company.name||_t("Uw bedrijfsomgeving"));
@@ -1180,7 +1223,7 @@
         [_t("Uw pakket"),planName(plan),[planModuleLabel(plan),(Number.isInteger(plan.seatLimit)?_t("Maximaal ")+plan.seatLimit+_t(" accounts per bedrijfsomgeving"):"")].filter(Boolean).join(" · ")],
         [_t("Periode en betaling"),plan.interval==="year"?_t("Twaalf maanden toegang"):_t("Eén maand toegang"),plan.paymentType==="recurring"?_t("Automatische vervolgbetaling van ")+money(planTotal(plan),plan.currency)+_t(" inclusief btw (")+money(plan.amountCents,plan.currency)+_t(" exclusief btw) per ")+(plan.interval==="year"?_t("jaar"):_t("maand"))+_t(". Bij opzeggen blijft uw toegang behouden tot het einde van de betaalde periode."):_t("Eenmalig vooruitbetalen. Er volgt geen automatische verlenging.")],
       ];
-      if (publicEntry) entries.unshift([_t("E-mailadres voor toegang"), checkout.elements.accountEmail.value.trim(), _t("Met dit adres bevestigt u uw identiteit voordat u afrekent.")]);
+      if (publicEntry) entries.unshift([_t("E-mailadres voor toegang"), checkout.elements.accountEmail.value.trim(), setupHelp()]);
       entries.forEach(([label,title,copy])=>{const block=document.createElement("div");block.className="review-block";const key=document.createElement("span");key.className="review-label";CWSUI.setText(key, () => label);const h=document.createElement("h3");CWSUI.setText(h, () => title);const p=document.createElement("p");CWSUI.setText(p, () => copy);block.append(key,h,p);root.append(block);});
     }
     async function advance(step) {
@@ -1194,6 +1237,14 @@
       checkoutBusy = true;
       const controls = $$("button,input,select",checkout).filter(control => !control.disabled);
       const payload = {planId:planSelect.value,accountEmail:checkout.elements.accountEmail.value.trim(),billing:billingValue(),method:checkout.elements.method.value,acceptTerms:true,termsVersion:catalog.termsVersion,...(legal?{legalDigest:legal.sha256}:{})};
+      Object.assign(payload,{action:"pay",language:L.get(),acceptRecurring:checkout.elements.acceptRecurring.checked,
+        acceptBusiness:checkout.elements.acceptBusiness.checked,totalCents:planTotal(planNow()),interval:planNow().interval});
+      const fingerprint=JSON.stringify(payload);
+      if(fingerprint!==requestFingerprint){
+        requestFingerprint=fingerprint;
+        idempotencyKey=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,"0")).join("");
+      }
+      payload.receipt=idempotencyKey;
       controls.forEach(control => control.disabled = true);
       checkout.setAttribute("aria-busy","true");
       const restoreForm = () => {
@@ -1202,10 +1253,11 @@
       };
       try {
         const result = await api("/api/billing/draft", {method:"POST",body:JSON.stringify(payload)});
-        if (!/^[a-f0-9]{64}$/.test(result.draftId || "")) throw new Error(_t("De bestelgegevens konden niet worden bewaard. Probeer het opnieuw."));
+        if(result.status){location.replace("/betalen/?lang="+L.get()+"#receipt="+payload.receipt);return;}
+        const target=new URL(result.checkoutUrl);
+        if(target.protocol!=="https:" || target.username || target.password || !(target.hostname==="mollie.com" || target.hostname.endsWith(".mollie.com")))throw new Error(_t("De betaalroute is niet beschikbaar."));
         window.addEventListener("pageshow",restoreForm,{once:true});
-        const orderOrigin = appOrigin==="https://planning-cop.pages.dev" ? "https://www.cws-planning.com" : location.origin;
-        location.assign(orderOrigin+"/inloggen/#cws-order?"+new URLSearchParams({plan:payload.planId,draft:result.draftId,lang:L.get()}));
+        location.assign(target.href);
       } catch (error) {
         showFormStatus(checkout,errorMessage(error),"error");
         restoreForm();
@@ -1229,7 +1281,7 @@
       text("[data-summary-includes]",() => [(Number.isInteger(plan.seatLimit)?_t("Tot ")+plan.seatLimit+_t(" accounts per bedrijfsomgeving"):""),planModuleLabel(plan)].filter(Boolean).join(" · "));
       text("[data-summary-plan]", () => planName(plan));text("[data-summary-period]", () => (plan.paymentType === "recurring" ? _t("Per ") : _t("Eén ")) + period);
       text("[data-summary-net]", () => money(plan.amountCents, plan.currency));text("[data-summary-tax]", () => money(total - plan.amountCents, plan.currency));text("[data-summary-total]", () => money(total, plan.currency));text("[data-payment-total]", () => money(total, plan.currency));
-      recurringConsent.hidden = publicEntry || plan.paymentType !== "recurring";
+      recurringConsent.hidden = plan.paymentType !== "recurring";
       checkout.elements.acceptRecurring.required = plan.paymentType === "recurring";
       if(!options.languageOnly && !options.selectPayment){
         checkout.elements.acceptRecurring.checked = false;checkout.elements.acceptTerms.checked=false;

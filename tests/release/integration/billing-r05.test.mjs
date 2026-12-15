@@ -1023,6 +1023,47 @@ function billingMailFixture(f, send) {
   f.env.CWS_MAILER={fetch:request=>mailWorker.fetch(request,{EMAIL:native})};
   return {messages,native};
 }
+for(const separate of [false,true])test('public payment before login and one-time activation, separate invoice '+separate,async t=>{
+  const f=await fixture(t);f.env.CWS_SIGNUP_ENABLED='true';
+  const {messages}=billingMailFixture(f);
+  const legal=await enableLegalPackage(f);
+  const input={...legal,action:'pay',planId:'test-month',method:'ideal',interval:'month',totalCents:11979,
+    accountEmail:separate?'new@example.test':'a@example.test',acceptTerms:true,acceptRecurring:true,receipt:'c'.repeat(64)};
+  const post=body=>createDraft(makeContext(f.db,makeRequest('https://public.example.test/api/billing/draft',{method:'POST',body}),f.env));
+  for(const bad of [{acceptTerms:false},{acceptRecurring:false},{acceptBusiness:false},{totalCents:1},{legalDigest:'wrong'}])
+    assert.equal((await post({...input,...bad})).status,bad.totalCents?409:400);
+  const first=await post(input),data=await first.json();
+  assert.equal(first.status,200,JSON.stringify(data));assert.equal(data.checkoutUrl,'https://www.mollie.com/checkout/fixture');
+  assert.equal((await post(input)).status,200);assert.equal(f.provider.payments.size,1);
+  const order=await f.db.prepare('SELECT * FROM cws_billing_orders').first();
+  assert.notEqual(order.company_id,'company_a');
+  const members=()=>f.db.prepare('SELECT * FROM cws_memberships WHERE company_id=?').bind(order.company_id).all().then(r=>r.results);
+  const status=async()=>await (await post({action:'receipt',receipt:input.receipt})).json();
+  assert.equal((await status()).status,'pending');assert.equal((await members()).length,0);assert.equal(messages.length,0);
+  const payment=await f.markPaid(order.id);
+  assert.match(payment.redirectUrl,/^https:\/\/public.example.test\/betalen\/.*#receipt=/);
+  for(let i=0;i<2;i++){const res=await f.notify(payment.id);assert.equal(res.status,200,await res.text());}
+  assert.equal((await members())[0].email,input.accountEmail);
+  assert.equal((await status()).status,'paid');
+  assert.equal(messages.length,separate?2:1,JSON.stringify(await queuedMail(f)));
+  assert.ok(messages.some(m=>m.text.includes('instellingen')));
+  await f.db.prepare("INSERT INTO cws_memberships(company_id,email,display_name,role,active) VALUES(?,'other@example.test','Other','admin',1)").bind(order.company_id).run();
+  await f.db.prepare("UPDATE cws_memberships SET active=0 WHERE company_id=? AND email=?").bind(order.company_id,input.accountEmail).run();
+  await f.notify(payment.id);assert.equal((await members()).find(m=>m.email===input.accountEmail).active,0);
+});
+test('canceled payment never grants a membership, creates a subscription or sends a receipt',async t=>{
+  const f=await fixture(t);f.env.CWS_SIGNUP_ENABLED='true';
+  const {messages}=billingMailFixture(f);
+  const input={...await enableLegalPackage(f),action:'pay',planId:'test-month',method:'ideal',interval:'month',totalCents:11979,
+    accountEmail:'new@example.test',acceptTerms:true,acceptRecurring:true,receipt:'d'.repeat(64)};
+  const post=body=>createDraft(makeContext(f.db,makeRequest('https://public.example.test/api/billing/draft',{method:'POST',body}),f.env));
+  assert.equal((await post(input)).status,200);
+  const [payment]=f.provider.payments.values();payment.status='canceled';
+  assert.equal((await f.notify(payment.id)).status,200);
+  assert.equal((await (await post({action:'receipt',receipt:input.receipt})).json()).status,'stopped');
+  assert.equal(await f.db.prepare("SELECT count(*) n FROM cws_memberships WHERE email='new@example.test'").first('n'),0);
+  assert.equal(messages.length,0);assert.equal(f.provider.subscriptions.size,0);
+});
 const queuedMail = f => f.db.prepare('SELECT * FROM cws_billing_invoice_mail ORDER BY invoice_id').all().then(r=>r.results);
 const makeMailDue = f => f.db.prepare("UPDATE cws_billing_invoice_mail SET next_attempt_at='2000-01-01T00:00:00.000Z'").run();
 

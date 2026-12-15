@@ -230,6 +230,7 @@ export async function startCheckout(scope,env,body) {
   const requestedLanguage=language(body.language);
   if(!['pending','active'].includes(company.status))throw httpError('Dit bedrijf kan momenteel geen abonnement afsluiten.',409,'COMPANY_NOT_BILLABLE');
   const {config,runtime,view,legal}=await billingPlan(db,env,body.planId);
+  if(scope.receipt && (body.totalCents!==view.totalCents || body.interval!==view.interval))throw httpError('Controleer de gewijzigde prijs.',409,'PLAN_CHANGED');
   const usedSeats=await db.prepare('SELECT COUNT(*) AS n FROM cws_reserved_company_seats WHERE company_id=?').bind(tenantId).first();
   if(Number(usedSeats.n)>view.seatLimit)throw httpError('Dit pakket heeft minder gebruikersplaatsen dan er momenteel actief zijn. Pas eerst de gebruikers aan.',409,'PLAN_SEAT_LIMIT_BELOW_USAGE');
   const billing=normalizeBillingAddress(body.billing,{accountEmail:identity.email});
@@ -280,8 +281,9 @@ export async function startCheckout(scope,env,body) {
     if(!payment&&(Date.now()-Date.parse(order.provider_attempted_at)>45*60*1000||order.provider_key_hash!==keyHash))throw httpError('Een eerdere betaalpoging moet eerst worden gecontroleerd. Er wordt geen tweede betaling aangemaakt.',409,'PAYMENT_REVIEW_REQUIRED');
   }
   if(!payment){
-    const redirect=new URL('/betalen/status/',runtime.appOrigin);
-    redirect.searchParams.set('orderId',order.id);redirect.searchParams.set('company',tenantId);
+    const redirect=scope.receipt?new URL('/betalen/',runtime.publicOrigin):new URL('/betalen/status/',runtime.appOrigin);
+    if(scope.receipt)redirect.hash='receipt='+scope.receipt;
+    else {redirect.searchParams.set('orderId',order.id);redirect.searchParams.set('company',tenantId);}
     if(body.language!==undefined||parseJson(order.plan_snapshot_json).language)redirect.searchParams.set('lang',checkoutLanguage);
     const webhook=new URL('/api/billing/webhook',runtime.publicOrigin);webhook.searchParams.set('token',await webhookToken(env));
     const plan=parseJson(order.plan_snapshot_json);

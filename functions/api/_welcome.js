@@ -20,8 +20,9 @@ export async function deliverCompanyWelcome(db, env, companyId, ownerEmail, requ
     if (!invitationMailConfigured(env)) return result('not_configured');
     const origin = new URL(env.CWS_APP_URL || new URL(request.url).origin);
     if (origin.protocol !== 'https:' || origin.username || origin.password) return result('not_configured');
-    const url = new URL('/beheer/', origin.origin);
-    url.searchParams.set('start', '1');
+    const url = welcome.paid ? new URL('/inloggen/',env.CWS_PUBLIC_URL) : new URL('/beheer/', origin.origin);
+    if(welcome.paid)url.searchParams.set('next','/beheer/?tab=instellingen&expectedCompany='+companyId);
+    else url.searchParams.set('start', '1');
     url.searchParams.set('lang', language(welcome.language));
     const claimId = crypto.randomUUID();
     const claim = await db.prepare(`UPDATE cws_companies SET settings_json=json_set(settings_json,
@@ -35,7 +36,7 @@ export async function deliverCompanyWelcome(db, env, companyId, ownerEmail, requ
       return result(knownStatuses.has(current?.status) ? current.status : 'sending');
     }
     const delivery = await sendWelcomeEmail(env, { recipient: welcome.recipient, company,
-      selectedLanguage: welcome.language, url: url.href });
+      selectedLanguage: welcome.language, paid:welcome.paid===true, url: url.href });
     await db.prepare(`UPDATE cws_companies SET settings_json=json_set(settings_json,
       '$._welcomeEmail.status',?,'$._welcomeEmail.messageId',?,'$._welcomeEmail.completedAt',?)
       WHERE id=? AND json_extract(settings_json,'$._welcomeEmail.status')='sending'

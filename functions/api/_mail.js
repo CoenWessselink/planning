@@ -113,7 +113,7 @@ const welcomeCopy = Object.freeze({
   },
 });
 
-export async function sendWelcomeEmail(env, { recipient, company, url }) {
+export async function sendWelcomeEmail(env, { recipient, company, url, paid=false, selectedLanguage='en' }) {
   const config = configuration(env);
   if (!config) return { status: 'not_configured', id: null };
   if (!EMAIL_PATTERN.test(recipient) || recipient.length > 254 || !/^[a-zA-Z0-9_-]{1,80}$/.test(company.id)) return failed();
@@ -127,7 +127,10 @@ export async function sendWelcomeEmail(env, { recipient, company, url }) {
       ? (config.from.name ? { address: config.from.address, name: config.from.name } : config.from.address)
       : config.from.raw,
     to: [recipient],
-    ...planningMessage(copy.subject(name),[intro,trial || copy.next,copy.signIn(recipient),`${copy.open}: ${url}`]),
+    ...planningMessage(...(paid ? [
+      'CWS Planning — '+({nl:'Betaling ontvangen',en:'Payment received',de:'Zahlung eingegangen'}[selectedLanguage]||'Payment received'),
+      [{nl:'Uw betaling is ontvangen. De factuur gaat naar het factuuradres. Log in met het onderstaande adres om uw bedrijf in te stellen.',en:'We received your payment. Your invoice goes to the billing address. Sign in with the address below to set up your company.',de:'Ihre Zahlung ist eingegangen. Die Rechnung geht an die Rechnungsadresse. Melden Sie sich mit der folgenden Adresse an, um Ihr Unternehmen einzurichten.'}[selectedLanguage],recipient,'CWS Planning: '+url]
+    ] : [copy.subject(name),[intro,trial || copy.next,copy.signIn(recipient),`${copy.open}: ${url}`]])),
   });
 }
 
