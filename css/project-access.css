@@ -102,3 +102,16 @@
 .pa-dialog .pa-footer{padding:10px;gap:6px}
 .pa-dialog .pa-footer button{font-size:12px;padding:8px}
 }
+
+.pa-directory .pa-section-heading h3{margin:0}
+.pa-compose{gap:9px}
+.pa-compose summary{padding:4px 0}
+.pa-dialog .pa-choice{padding:7px 0}
+.pa-dialog .pa-choice>small{font-size:12px}
+.pa-dialog .pa-choice select{min-height:38px}
+.pa-directory-table tr.pa-person td:has(strong){flex:1 1 32%;overflow-wrap:anywhere}
+.pa-directory-table tr.pa-person td:has(b){flex:1 1 25%}
+@media(max-width:600px){
+.pa-directory-table tr.pa-person td:has(strong){flex-basis:calc(100% - 36px)}
+.pa-directory-table tr.pa-person td:has(b){flex-basis:40%}
+}
