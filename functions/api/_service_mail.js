@@ -23,7 +23,7 @@ function workspace(companyId,origin) {
   const url = new URL('/beheer/',origin);
   url.searchParams.set('tab','abonnement');
   url.searchParams.set('expectedCompany',companyId);
-  return 'Open your company workspace: '+url.href;
+  return 'Open your company workspace: '+customerMailUrl(url.href);
 }
 
 function message(row,origin) {
@@ -35,7 +35,7 @@ function message(row,origin) {
   if (row.access_until) info.push('Paid period ends: '+formatDate(row.access_until));
   if (row.kind==='payment_failed') info.push('Sign in to check the latest payment status before trying again.');
   return {subject, text:[intro, info.join('\n'), row.kind==='permissions'
-    ? 'Open planning: '+new URL('/app/',origin).href : workspace(row.company_id,origin)].join('\n\n')};
+    ? 'Open planning: '+customerMailUrl(new URL('/app/',origin).href) : workspace(row.company_id,origin)].join('\n\n')};
 }
 
 async function deliver(db,env,id) {

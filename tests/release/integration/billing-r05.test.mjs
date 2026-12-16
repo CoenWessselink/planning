@@ -1108,7 +1108,7 @@ test('failed payments notify once after verification and a later successful coll
   assert.equal(mail.messages.length,1);
   assert.match(mail.messages[0].subject,/unsuccessful/);
   assert.equal(mail.messages[0].to,'a@example.test');
-  assert.match(mail.messages[0].html,/app.cws-planning.com\/beheer\/\?tab=abonnement/);
+  assert.match(mail.messages[0].html,/www.cws-planning.com\/inloggen\/#cws-open\?next=%2Fbeheer%2F%3Ftab%3Dabonnement/);
   await f.notify(p.id);
   await cron();
   assert.equal(mail.messages.length,1);

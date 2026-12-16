@@ -68,7 +68,7 @@ test('Pages native invitation adapter uses only its private binding and preserve
   const env={...legacy,CWS_MAIL_PROVIDER:'cloudflare-worker',CWS_MAILER:{async fetch(req){
     calls++;assert.equal(new URL(req.url).hostname,'cws-planning-mail.internal');assert.equal(req.headers.has('Authorization'),false);assert.equal(req.redirect,'manual');
     const body=await req.clone().json();assert.deepEqual(Object.keys(body).sort(),['recipient','subject','text']);
-    assert.equal(body.recipient,message.recipient);assert.match(body.text,/uitnodiging.*token=fixture-only/);
+    assert.equal(body.recipient,message.recipient);assert.match(body.text,/uitnodiging.*token%3Dfixture-only/);
     return worker.fetch(req,{EMAIL:{async send(){return {messageId:'private-invite-fixture'};}}});
   }}};
   const invite={id:'fixture-invitation',email:message.recipient};
@@ -124,8 +124,8 @@ test('mail deployment refuses altered or unverified mail bytes',async t=>{
   const dispatch={id:'fixture',recipient:'reader@example.test',expires_at:'2027-01-05'};
   const offered=await sendRevisionEmail(env,dispatch,'https://planning-cop.pages.dev/revisie/?id=fixture');
   assert.equal(offered.status,'sent');
-  assert.match(message.html,/href="https:\/\/app\.cws-planning\.com\/revisie\/\?id=fixture"/);
-  assert.match(message.text,/app\.cws-planning\.com/);
+  assert.match(message.html,/href="https:\/\/www\.cws-planning\.com\/inloggen\/#cws-open\?next=%2Frevisie%2F%3Fid%3Dfixture"/);
+  assert.match(message.text,/www\.cws-planning\.com/);
 
   await writeFile(path.join(dir,'functions/api/_billing_email.js'),'changed unverified bytes');await assert.rejects(assertMailPackage(dir,source),/geverifieerde bron/);
 });

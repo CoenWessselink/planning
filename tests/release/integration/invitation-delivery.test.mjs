@@ -91,7 +91,7 @@ test('mail is never sent before platform or company authorization succeeds',asyn
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM cws_invitations').first()).n,0);
 });
 
-test('production recovery sends employee, first-owner and reissued invitations to the original protected app',async t=>{
+test('production invitations enter the chooser and retain the original protected invitation',async t=>{
   const db=await fixture(t),calls=provider(t,{env:{},status:'not_configured'});
   const source=await readFile(new URL('../../../wrangler.toml',import.meta.url),'utf8');
   const configured=parseReleaseToml(source).sections['env.production.vars'];
@@ -109,8 +109,9 @@ test('production recovery sends employee, first-owner and reissued invitations t
   for(const result of [employee,owner,reissued]){
     assert.equal(result.httpStatus,201);
     const url=new URL(result.inviteUrl);
-    assert.equal(url.origin,expected);assert.equal(url.pathname,'/uitnodiging/');
-    assert.ok(url.searchParams.get('token'));assert.equal(result.emailSent,false);
+    assert.equal(url.origin,'https://www.cws-planning.com');assert.equal(url.pathname,'/inloggen/');
+    const target=new URL(new URLSearchParams(url.hash.slice('#cws-open?'.length)).get('next'),expected);
+    assert.equal(target.pathname,'/uitnodiging/');assert.ok(target.searchParams.get('token'));assert.equal(result.emailSent,false);
   }
   assert.equal(calls.length,0);
 });

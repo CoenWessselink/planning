@@ -1,3 +1,4 @@
+import {customerMailUrl} from '../../../functions/api/_mail_layout.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../../../workers/mail-relay/index.mjs';
@@ -37,7 +38,7 @@ test('project invitation carries scope, permissions, both expiry dates and one s
     assert.ok(text.includes(item));
     assert.ok(html.includes(item));
   }
-  assert.ok(html.includes('href="'+official+'/uitnodiging/?token=fixture&amp;lang=de"'));
+  assert.ok(html.includes('href="'+customerMailUrl(legacy+'/uitnodiging/?token=fixture&lang=de')+'"'));
   assert.equal(html.match(/<a href="https:/g).length,1);
   assert.doesNotMatch(html,/<script>|pages\.dev/);
 });
@@ -51,7 +52,7 @@ test('native relay formats every Planning action without receiving HTML or alter
   const content='%PDF-1.7\nfixture\n%%EOF';
   await sendBillingInvoiceEmail(env,{
     recipient,invoiceId:1,deliveryKey:'invoice-test-001',subject:'Invoice',
-    text:'Invoice fixture\n\nOpen payment and invoice: '+official+'/betalen/status/?orderId=order',
+    text:'Invoice fixture\n\nOpen payment and invoice: '+customerMailUrl(official+'/betalen/status/?orderId=order'),
     invoice:{filename:'CWS-2026-000001.pdf',content:btoa(content)}
   });
   assert.equal(messages.length,5);
@@ -60,7 +61,7 @@ test('native relay formats every Planning action without receiving HTML or alter
   const labels=['Open invitation','Open your company workspace','View work package','View saved revision','Open payment and invoice'];
   for(const [i,{html,text}] of messages.entries()){
     assert.ok(html.includes('>'+labels[i]+'</a>'));
-    assert.match(html,/href="https:\/\/app\.cws-planning\.com\//);
+    assert.match(html,/href="https:\/\/www\.cws-planning\.com\/inloggen\/#cws-open\?/);
     assert.ok(html.includes('mailto:info@cws-planning.nl'));
     assert.doesNotMatch(text+html,/pages\.dev/);
   }

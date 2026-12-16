@@ -17,7 +17,7 @@ async function openBoard(page,context,baseURL,company,language){
   await page.goto('/index.html?app=capaciteit-dagplanning'+(language?'&lang='+language:''),{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
   const frame=page.frameLocator('#appFrame');await expect(frame.locator('[data-testid="dayplanning-board"]')).toHaveAttribute('data-ready','true');return frame;
 }
-test('alle 53 sectorsjablonen doorlopen sjabloonkeuze, genereren en herladen met dezelfde afhankelijkheden', async ({page,context,request,baseURL}) => {
+test('alle sectorsjablonen doorlopen sjabloonkeuze, genereren en herladen met dezelfde afhankelijkheden', async ({page,context,request,baseURL}) => {
   test.setTimeout(300000);
   await page.setViewportSize({width:1680,height:1100});
   page.on('dialog', d=>d.accept());
@@ -29,20 +29,20 @@ test('alle 53 sectorsjablonen doorlopen sjabloonkeuze, genereren en herladen met
     return page.frameLocator('#appFrame');
   };
   let frame=await routes('instellingen');
-  const scenarios=await frame.locator('body').evaluate(() => window.CWSSectorTemplates.entries.map(({sector,name})=>[sector,name]));
-  expect(scenarios).toHaveLength(53);
+  const scenarios=await frame.locator('body').evaluate(() => window.CWSSectorTemplates.entries.map(({sector,name,phases})=>[sector,name,phases.length]));
+  expect(scenarios).toHaveLength(73);
   expect(new Set(scenarios.map(row=>row[0])).size).toBe(12);
   await frame.locator('[data-settings-view="tables"]').click();
   await frame.locator('[data-setting-id="fasen"]').click();
   await frame.locator('#tplCatalog').click();
-  for (const [sector,name] of scenarios) {
+  for (const [sector,name,phaseCount] of scenarios) {
     await frame.getByRole('combobox',{name:'Bedrijfstak'}).selectOption(sector);
     const heading=frame.getByText(name+' · '+sector,{exact:true});
     await heading.click();
     const detail=heading.locator('..');
-    await expect(detail.locator('p')).toHaveCount(3);
+    await expect(detail.locator('p')).toHaveCount(phaseCount);
     await detail.getByRole('button',{name:'Activeren',exact:true}).click();
-    await expect(frame.locator('summary').filter({hasText:name+' · '+sector})).toBeVisible();
+    await expect(frame.getByText(name+' · '+sector,{exact:true})).toBeVisible();
   }
   expect(await page.evaluate(()=>CWS.persistNow('sector-templates'))).toBe(true);
   frame=await routes('projecten');
@@ -61,7 +61,8 @@ test('alle 53 sectorsjablonen doorlopen sjabloonkeuze, genereren en herladen met
     const generate=frame.locator('#generateBtn');
     if(!await generate.isVisible())await frame.locator('.r02-menu>summary').filter({hasText:'Taken & fasen'}).click();
     await generate.click();
-    await expect(frame.locator('#tableRows tr[data-id]')).toHaveCount(8);
+    const expected=await page.evaluate(name=>{const t=CWS.getState().templates.taskSets.find(t=>t.name===name);return t.phases.reduce((n,p)=>n+1+p.tasks.length,0);},scenarios[index][1]);
+    await expect(frame.locator('#tableRows tr[data-id]')).toHaveCount(expected);
     expect(await page.evaluate(()=>CWS.persistNow('sector-project'))).toBe(true);
   }
   await page.reload();

@@ -1,4 +1,5 @@
 import { sendDueMail } from './_revision_mail_queue.js';
+import {customerMailUrl} from './_mail_layout.js';
 
 // SQLite checks entitlement and identity against the same snapshot used to read
 // the document or create a grant. API preflight alone leaves a revocation race.
@@ -29,7 +30,7 @@ function planboardMailLink(env,id) {
     const url = new URL('/revisie/',base.origin);
     url.searchParams.set('kind','planboard');
     url.searchParams.set('id',id);
-    return url.href;
+    return customerMailUrl(url.href);
   } catch { return null; }
 }
 

@@ -180,10 +180,12 @@ test('planboard notification opt-in, replay, deduplication and private link from
   for (const delivery of published.deliveries) {
     const message = sent.find(x=>(x.to)===delivery.recipient);
     const link = new URL(message.text.match(/https:\/\/[^\s]+/)[0]);
-    assert.equal(link.origin,'https://app.cws-planning.com');
-    assert.equal(link.pathname,'/revisie/');
-    assert.equal(link.searchParams.get('kind'),'planboard');
-    assert.equal(link.searchParams.get('id'),delivery.id);
+    assert.equal(link.origin,'https://www.cws-planning.com');
+    assert.equal(link.pathname,'/inloggen/');
+    const reader=new URL(new URLSearchParams(link.hash.slice('#cws-open?'.length)).get('next'),'https://app.cws-planning.com');
+    assert.equal(reader.pathname,'/revisie/');
+    assert.equal(reader.searchParams.get('kind'),'planboard');
+    assert.equal(reader.searchParams.get('id'),delivery.id);
     assert.ok(!message.text.includes(delivery.recipient===guest?partner:guest));
     assert.ok(!message.text.includes('Hal B'));
     assert.equal((await read('id='+delivery.id,delivery.recipient,null)).status,200);

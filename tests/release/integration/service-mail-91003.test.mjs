@@ -63,7 +63,7 @@ test('verified trial owner receives one English message and one reminder three d
   assert.equal(f.out[0].to,owner);
   assert.match(f.out[0].subject,/Your trial/);
   assert.match(f.out[0].html,/A &amp; B Team/);
-  assert.match(f.out[0].html,/href="https:\/\/app.cws-planning.com\/beheer\/\?tab=abonnement&amp;expectedCompany=trial"/);
+  assert.match(f.out[0].html,/href="https:\/\/www.cws-planning.com\/inloggen\/#cws-open\?next=%2Fbeheer%2F%3Ftab%3Dabonnement%26expectedCompany%3Dtrial"/);
   assert.match(f.out[0].html,/cws-logo-mail.png/);
   assert.doesNotMatch(f.out[0].html,/pages\.dev|external@/);
   const history=await f.read('trial');
@@ -113,7 +113,7 @@ test('membership and project changes use only current authenticated users and co
   assert.equal(f.out.length,1);
   assert.equal(f.out[0].to,'reader@example.test');
   assert.doesNotMatch(f.out[0].text,/private-P1/);
-  assert.match(f.out[0].html,/href="https:\/\/app.cws-planning.com\/app\/"/);
+  assert.match(f.out[0].html,/href="https:\/\/www.cws-planning.com\/inloggen\/#cws-open\?next=%2Fapp%2F"/);
   f.run(`UPDATE cws_project_members SET role='planner' WHERE project_id='private-P1';
     UPDATE cws_project_members SET active=0 WHERE project_id='private-P1';`);
   await f.tick();

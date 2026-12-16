@@ -33,7 +33,8 @@ test('new selfservice welcome uses only the verified owner, all three languages 
     assert.equal(response.status,201);assert.equal(messages.length,1);
     const mail=messages[0];assert.equal(mail.to,owner);assert.notEqual(mail.to,input.contactEmail);assert.deepEqual(mail.from,{email:'noreply@cws-planning.com',name:'CWS Planning'});
     assert.match(mail.subject,subject);assert.ok(mail.text.includes(stage));assert.ok(mail.text.includes(input.name));
-    const link=new URL(mail.text.match(/https:\/\/\S+/)[0]);assert.equal(link.origin,'https://app.cws-planning.com');assert.equal(link.pathname,'/beheer/');assert.equal(link.searchParams.get('lang'),language);
+    const chooser=new URL(mail.text.match(/https:\/\/\S+/)[0]);assert.equal(chooser.origin,'https://www.cws-planning.com');assert.equal(chooser.pathname,'/inloggen/');
+    const link=new URL(new URLSearchParams(chooser.hash.slice('#cws-open?'.length)).get('next'),'https://app.cws-planning.com');assert.equal(link.pathname,'/beheer/');assert.equal(link.searchParams.get('lang'),language);
     assert.deepEqual(response.welcomeEmail,{status:'sent',accepted:true,deliveryConfirmed:false});
     assert.equal(response.company.status,'pending');assert.equal(response.company.billingStatus,'manual');assert.equal(response.company.accessUntil,null);
     assert.deepEqual(response.company.moduleIds,['projecten','gantt','capaciteit','instellingen']);
