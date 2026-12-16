@@ -1,3 +1,4 @@
+import {customerMailUrl} from './_mail_layout.js';
 import { readSharedProjects } from './shared-projects.js';
 import { effectiveCompanyModules, GANTT_PACKAGE_SQL } from './_module_scope.js';
 import { requestLanguage } from './_navigation.js';
@@ -186,7 +187,7 @@ export async function onRequestPost(context){
     await db.prepare('UPDATE cws_invitations SET delivery_status=?,provider_message_id=? WHERE id=? AND company_id=?').bind(delivery.status,delivery.id,id,tenantId).run();
     await writeAudit(db,identity.email,'invitation_created',{targetEmail:u.email,role:u.role,projectId,projectRole:grant?.role||null,deliveryStatus:delivery.status},'invitation',id);
     const row=await db.prepare('SELECT * FROM cws_invitations WHERE id=? AND company_id=?').bind(id,tenantId).first();
-    return json({ok:true,invitation:invitationView(row),project,inviteUrl:url.href,emailSent:delivery.status==='sent',deliveryStatus:delivery.status,hasCompanyAccess:existing?.access_scope==='company'&&Boolean(Number(existing.active))},201);
+    return json({ok:true,invitation:invitationView(row),project,inviteUrl:customerMailUrl(url.href),emailSent:delivery.status==='sent',deliveryStatus:delivery.status,hasCompanyAccess:existing?.access_scope==='company'&&Boolean(Number(existing.active))},201);
   }catch(e){return errorResponse(memberError(e));}
 }
 export function onRequestOptions(){return optionsResponse('GET,POST,OPTIONS');}

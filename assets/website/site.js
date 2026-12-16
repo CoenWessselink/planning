@@ -486,6 +486,21 @@
   async function setupLogin(){
     const panel=$("[data-login-panel]");if(!panel)return;
     const primary=$("[data-login-primary]",panel), methods=$("[data-login-methods]",panel);
+    const decorateMethod=(control,key)=>{
+      const paths={
+        passkey:'<path d="M8 16v-4a4 4 0 0 1 8 0v3M5 15v-3a7 7 0 0 1 14 0v3M11 12v5a9 9 0 0 1-1 4M14 18a12 12 0 0 1-1 4M5 18l1 3M19 18l-1 3"/>',
+        mail:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',
+        code:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m8 10-2 2 2 2m8-4 2 2-2 2m-3-5-2 6"/>',
+        google:'<path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2.1H12v4h5.4a4.6 4.6 0 0 1-2 3v2.6h3.3c1.9-1.7 2.9-4.2 2.9-7.5Z"/><path fill="#34A853" d="M12 22c2.7 0 5-1 6.7-2.5L15.4 17c-.9.6-2 1-3.4 1-2.6 0-4.7-1.7-5.5-4H3.1v2.6A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.5 14a6 6 0 0 1 0-4V7.4H3.1a10 10 0 0 0 0 9.2L6.5 14Z"/><path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.9 5.4L6.5 10c.8-2.3 2.9-4 5.5-4Z"/>'
+      };
+      key=({passkeys:"passkey","cws-password":"mail",onetimepin:"code"})[key]||key;
+      if(!paths[key])return;
+      const icon=document.createElement("span");icon.className="login-method-icon";icon.setAttribute("aria-hidden","true");
+      icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[key]+'</svg>';
+      if(key==="google")icon.querySelector("svg").setAttribute("stroke","none");
+      const label=document.createElement("span");label.textContent=control.textContent;label.className="login-method-label";
+      control.replaceChildren(icon,label);
+    };
     const params=new URLSearchParams(location.search);
     const site=location.origin==="https://www.cws-planning.nl" ? "planning-nl" :
       location.origin==="https://www.cws-planning.com" || ["localhost","127.0.0.1","[::1]"].includes(location.hostname) ? "planning" : "";
@@ -527,7 +542,7 @@
       for(const [method,label] of [["passkey","Sign in with passkey"],["mail","Sign in with mail"],["google","Sign in with Google"],["code","Sign in with code"]]){
         const control=document.createElement("button");
         control.type="button";control.className="login-method";control.textContent=label;
-        control.lang="en";control.dataset.loginMethod=method;
+        control.lang="en";control.dataset.loginMethod=method;decorateMethod(control,method);
         control.addEventListener("click",()=>{
           try{
             const state=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
@@ -545,14 +560,17 @@
       ? new URLSearchParams(location.hash.slice("#cws-invite?".length)) : null;
     const inviteToken=invite?.get("token");
     const invited=invite?.getAll("token").length===1 && /^[0-9a-f]{64}$/.test(inviteToken);
-    const requested=resume ? "/app/" : invited ? "/uitnodiging/" : params.get("next")||(validPlanId(requestedPlan)?signupPath:"/app/");
+    const opened=site && !resume && location.hash.startsWith("#cws-open?")
+      ? new URLSearchParams(location.hash.slice("#cws-open?".length)) : null;
+    const openedNext=opened?.getAll("next").length===1 ? opened.get("next") : "";
+    const requested=resume ? "/app/" : invited ? "/uitnodiging/" : opened ? openedNext : params.get("next")||(validPlanId(requestedPlan)?signupPath:"/app/");
     const validDestination=value=>{
       if(typeof value!=="string"||!value||/[\\\u0000-\u001f]/.test(value))return null;
       try{
         const url=new URL(value,appOrigin);
         const path=value.replace(/^https?:\/\/[^/]+/i,"").split(/[?#]/,1)[0];
         if(/%(?:2f|5c|25|2e)/i.test(path)||path.split("/").some(part=>part==="."||part===".."))return null;
-        return url.origin===appOrigin&&["http:","https:"].includes(url.protocol)&&!url.username&&!url.password&&/^\/(?:app|beheer|uitnodiging|betalen)(?:\/|$)/.test(url.pathname)?url:null;
+        return url.origin===appOrigin&&["http:","https:"].includes(url.protocol)&&!url.username&&!url.password&&/^\/(?:app|beheer|uitnodiging|betalen|revisie|planning-delen|materiaalplanning)(?:\/|$)/.test(url.pathname)?url:null;
       }catch(_){return null;}
     };
     // The account site only gets a random handle. The invitation, order or
@@ -573,7 +591,7 @@
         }
       }catch(_){ /* Missing, blocked or invalid storage returns to the chooser. */ }
     }
-    const requestedUrl=requested.startsWith("/")&&!requested.startsWith("//")?validDestination(requested):null;
+    const requestedUrl=typeof requested==="string"&&requested.startsWith("/")&&!requested.startsWith("//")?validDestination(requested):null;
     const safeNext=requestedUrl?requestedUrl.pathname+requestedUrl.search+requestedUrl.hash:"/app/";
     const invitationTarget=()=>{
       const target=new URL("/uitnodiging/",appOrigin);
@@ -582,12 +600,19 @@
       target.searchParams.set("lang",["nl","de","en"].includes(language)?language:L.get());
       return target;
     };
+    if(opened && !requestedUrl){
+      primary.hidden=true;
+      $("[data-login-copy]",panel).textContent="This link is incomplete. Reopen the link in your email.";
+      return;
+    }
     primary.href=invited?invitationTarget().href:appLink(safeNext);
     try{
-      const result=await api("/api/auth-methods?next="+encodeURIComponent(safeNext)+(appOrigin!==location.origin||L.hasPreference()||L.get()!=="nl"?"&lang="+L.get():""));
+      const metadataNext=opened?requestedUrl.pathname:safeNext;
+      const result=await api("/api/auth-methods?next="+encodeURIComponent(metadataNext)+(appOrigin!==location.origin||L.hasPreference()||L.get()!=="nl"?"&lang="+L.get():""));
       let url=validDestination(result.loginUrl);
       if(result.available===false||!url)throw new Error(_t("De inlogroute is niet beschikbaar."));
       if(invited)url=invitationTarget();
+      if(opened)url=requestedUrl;
       primary.href=invited?url.href:CWSUI.url(url.href);
       // Do not forward return targets, checkout data or invitations to the
       // standalone identity page. The broker must sign their original flow.
@@ -624,6 +649,7 @@
         intro.removeAttribute("data-cws-i18n-node");
         CWSUI.setText(intro,()=>resume
           ? "Your sign-in link has expired. Sign in again or reopen your original invitation or order link."
+          : opened ? "Sign in with the email address that received this link."
           : invited ? "Sign in with the email address that received your invitation."
           : invite ? "This invitation link is incomplete. Reopen the link in your invitation email."
           : "Choose how you want to sign in.");
@@ -651,7 +677,7 @@
           // when following the link without a same-tab click.
           const fallback=standalone || resume ? start : url.href;
           const control=accountLink(fallback,signInLabels[key]);
-          control.className="login-method";control.dataset.loginMethod=key;
+          control.className="login-method";control.dataset.loginMethod=key;decorateMethod(control,key);
           control.addEventListener("click",event=>{
             control.href=fallback;
             if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented)return;

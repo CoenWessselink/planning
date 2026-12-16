@@ -20,7 +20,7 @@ export function safeAppPath(value, fallback = '/beheer/') {
   if (/%(?:2f|5c|25|2e)/i.test(rawPath) || rawPath.split('/').some(part => part === '.' || part === '..')) return fallback;
   try {
     const url = new URL(value, 'https://navigation.invalid');
-    if (url.origin !== 'https://navigation.invalid' || !/^\/(?:app|beheer|uitnodiging|betalen)(?:\/|$)/.test(url.pathname)) return fallback;
+    if (url.origin !== 'https://navigation.invalid' || !/^\/(?:app|beheer|uitnodiging|betalen|revisie|planning-delen|materiaalplanning)(?:\/|$)/.test(url.pathname)) return fallback;
     return url.pathname + url.search + url.hash;
   } catch { return fallback; }
 }

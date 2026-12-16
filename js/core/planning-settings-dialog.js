@@ -8,7 +8,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     kalender: { title: CWSL.t("Niet werkbare dagen"), subtitle: CWSL.t("Werkweek, feestdagen en datumuitzonderingen voor het bedrijf."), file: "laag10_nietwerkbaredagen.html" }
   };
   let active = null;
-  function open(key, { onClose } = {}) {
+  function open(key, { onClose, onSelect } = {}) {
     const target = targets[key];
     if (!target) return null;
     let host = window;
@@ -51,6 +51,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     dialog.body.style.padding = "0 12px";
     dialog.body.style.overflow = "hidden";
     frame.cwsSettingsPopupKey = key;
+    if(key==="taken" && onSelect)frame.cwsSelectTemplate=(id,entry)=>{
+      if(onSelect(id,entry)===true)dialog.close();
+    };
     frame.cwsCloseDialog = () => dialog.close();
     frame.addEventListener("load", () => {
       try {

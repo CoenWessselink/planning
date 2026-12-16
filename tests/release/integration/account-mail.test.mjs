@@ -92,7 +92,7 @@ test('self-service trial has one dated welcome and one reminder at the end, neve
   assert.equal(messages.length,2);
   assert.equal(messages[1].to,owner);
   assert.match(messages[1].text,/Trial ends:/);
-  assert.match(messages[1].html,/href="https:\/\/app.cws-planning.com\/beheer\/\?tab=abonnement&amp;expectedCompany=/);
+  assert.match(messages[1].html,/href="https:\/\/www.cws-planning.com\/inloggen\/#cws-open\?next=%2Fbeheer%2F%3Ftab%3Dabonnement%26expectedCompany%3D/);
   assert.equal(mailRows(db)[0].status,'sent');
   await provisionCompany(db,{id:'paid',name:'Paid',ownerEmail:owner,startTrial:true,status:'active',welcomeLanguage:'en'});
   db.sqlite.exec("UPDATE cws_companies SET billing_access_until='2099-01-01' WHERE id='paid'; UPDATE cws_service_mail SET due_at='2000-01-01' WHERE company_id='paid'");

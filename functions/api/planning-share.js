@@ -1,3 +1,4 @@
+import {customerMailUrl} from './_mail_layout.js';
 import {assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit} from './_shared.js';
 import {cleanString,normalizeEmail,readJsonBody} from './_validation.js';
 import {readActiveState,sha256Hex} from './_state_storage.js';
@@ -165,7 +166,7 @@ async function create(context,body){
   }
   const row=await db.prepare('SELECT * FROM cws_planning_shares WHERE id=? AND company_id=?').bind(id,tenantId).first();
   await writeAudit(db,identity.email,'planning_share_created',{shareId:id,assignmentId,email,requireConfirmation:Boolean(body.requireConfirmation),deliveryStatus:row.delivery_status},'planning_share',id);
-  return json({ok:true,share:view(row,hash),shareUrl:shareUrl.href,emailSent:row.delivery_status==='sent',deliveryStatus:row.delivery_status,emailConfigured:invitationMailConfigured(context.env)},201);
+  return json({ok:true,share:view(row,hash),shareUrl:customerMailUrl(shareUrl.href),emailSent:row.delivery_status==='sent',deliveryStatus:row.delivery_status,emailConfigured:invitationMailConfigured(context.env)},201);
 }
 async function revoke(context,body){
   const {db,identity,user,tenantId}=await requireCompanyContext(context,{requireExpectedCompany:true});await ensureShareSchema(db);

@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../../../js/core/sector-templates.js';
 
-test('53 selectable templates cover 12 sectors and copy into distinct, internally linked task sets',()=>{
+test('73 selectable templates cover 12 sectors and copy into distinct, internally linked task sets',()=>{
   const {entries,instantiate}=globalThis.CWSSectorTemplates;
-  assert.equal(entries.length,53);assert.equal(new Set(entries.map(e=>e.sector)).size,12);
-  assert.equal(new Set(entries.map(e=>e.id)).size,53);
+  assert.equal(entries.length,73);assert.equal(new Set(entries.map(e=>e.sector)).size,12);
+  assert.equal(new Set(entries.map(e=>e.id)).size,73);
   for(const entry of entries){
     const first=instantiate(entry,entry.id),copy=instantiate(entry,'copy-'+entry.id);
     const tasks=first.phases.flatMap(p=>p.tasks),copied=copy.phases.flatMap(p=>p.tasks);

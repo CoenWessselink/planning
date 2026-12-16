@@ -1,3 +1,4 @@
+import {customerMailUrl} from './_mail_layout.js';
 import { language,requestLanguage } from './_navigation.js';
 import { COMPANY_MODULES } from './_module_scope.js';
 import { DEFAULT_STATE_JSON,assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit } from './_shared.js';
@@ -68,7 +69,7 @@ export async function onRequestPost(context) {
       const delivery=await sendInvitationEmail(context.env,{id,email:old.email,inviter:'CWS Planning',expiresAt,companyRole:'admin',personalMessage:old.personal_message||''},company,url.href);
       await db.prepare('UPDATE cws_invitations SET delivery_status=?,provider_message_id=? WHERE id=? AND company_id=?').bind(delivery.status,delivery.id,id,companyId).run();
       await writeAudit(scopedDatabase(db,companyId),identity.email,'owner_invitation_reissued',{invitationId:id,previousInvitationId:old.id,deliveryStatus:delivery.status},'invitation',id);
-      return json({ok:true,inviteUrl:url.href,emailSent:delivery.status==='sent',deliveryStatus:delivery.status},201);
+      return json({ok:true,inviteUrl:customerMailUrl(url.href),emailSent:delivery.status==='sent',deliveryStatus:delivery.status},201);
     }
     if(body.action)throw httpError('Onbekende platformhandeling.',400,'ACTION_INVALID');
     const starterDemo=body.starterDemo===undefined?true:body.starterDemo;
@@ -100,7 +101,7 @@ export async function onRequestPost(context) {
       const delivery=await sendInvitationEmail(context.env,{id:inviteId,email:ownerEmail,inviter:'CWS Planning',expiresAt,companyRole:'admin',personalMessage},company,url.href);
       await db.prepare('UPDATE cws_invitations SET delivery_status=?,provider_message_id=? WHERE id=? AND company_id=?').bind(delivery.status,delivery.id,inviteId,companyId).run();
       await writeAudit(scopedDatabase(db,companyId),identity.email,'platform_company_created',{ownerEmail,status,ownerInvitationRequired:true,deliveryStatus:delivery.status},'company',companyId);
-      return json({ok:true,company:companyView(company),inviteUrl:url.href,emailSent:delivery.status==='sent',deliveryStatus:delivery.status,initialOwnerPending:true},201);
+      return json({ok:true,company:companyView(company),inviteUrl:customerMailUrl(url.href),emailSent:delivery.status==='sent',deliveryStatus:delivery.status,initialOwnerPending:true},201);
     }
     const company=await provisionCompany(db,{name:body.name,ownerEmail:body.ownerEmail||identity.email,ownerName:body.ownerName,contactEmail:body.contactEmail,status:body.status||'pending',starterDemo,starterLanguage});
     await writeAudit(scopedDatabase(db,company.id),identity.email,'platform_company_created',{ownerEmail:body.ownerEmail||identity.email,status:company.status},'company',company.id);

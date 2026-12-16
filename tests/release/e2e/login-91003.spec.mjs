@@ -38,6 +38,7 @@ test('91003 four independent choices in the product sign-in panel',async({page,b
     await expect(panel.locator('h1')).toHaveText('Log in to CWS-Planning.nl');
     const choices=panel.locator('[data-login-method]');
     await expect(choices).toHaveText(labels);
+    await expect(choices.locator('.login-method-icon svg')).toHaveCount(4);
     await expect(panel.locator('[data-login-copy]')).toHaveText('Choose how you want to sign in.');
     await expect(panel.locator('[href^="mailto:"]')).toHaveAttribute('href','mailto:info@cws-planning.nl');
     expect(await page.locator('body').innerText()).not.toMatch(/Cloudflare|\bOIDC\b|Projectmanagement en Engineering/i);
@@ -66,7 +67,7 @@ test('each method sends only a nonce and consumes its validated original destina
   const origin=await configure(page,baseURL);
   await page.route(root+'start?**',route=>route.fulfill({contentType:'text/html',body:'<main>Local identity fixture</main>'}));
   const seen=new Set();
-  for(const [index,destination] of ['/uitnodiging/?token=opaque%2Fvalue','/beheer/?start=1&draft=opaque','/app/#project','/betalen/status/?orderId=fixture'].entries()){
+  for(const [index,destination] of ['/uitnodiging/?token=opaque%2Fvalue','/beheer/?start=1&draft=opaque','/app/#project','/betalen/status/?orderId=fixture','/revisie/?id=frozen&kind=planboard&lang=de','/planning-delen/?token=shared'].entries()){
     const target=origin+destination;
     await page.route(target.split('#')[0],route=>route.fulfill({contentType:'text/html',body:'<main>Protected Planning fixture</main>'}));
     await page.goto('/inloggen/?next='+encodeURIComponent(destination));
@@ -74,13 +75,13 @@ test('each method sends only a nonce and consumes its validated original destina
     await expect(choices).toHaveText(labels);
     await expect(page.locator('[data-login-account]')).toHaveCount(0);
     const request=page.waitForRequest(req=>req.url().startsWith(root+'start?'));
-    await choices.nth(index).press('Enter');
+    await choices.nth(index%4).press('Enter');
     const sent=await request;
     expect(sent.headers().referer).toBeUndefined();
     const state=new URL(sent.url()).searchParams.get('state');
     expect(state).toMatch(/^[a-f0-9]{32}$/);
     expect(seen.has(state)).toBe(false);seen.add(state);
-    expect(sent.url()).toBe(start(methods[index])+'&state='+state);
+    expect(sent.url()).toBe(start(methods[index%4])+'&state='+state);
     await expect(page).toHaveURL(sent.url());
     const resume='/inloggen/?resume='+state;
     await page.goto(resume);
@@ -110,7 +111,7 @@ test('emailed invitations keep the token out of public requests, then reopen the
     const request=await sent;
     const state=new URL(request.url()).searchParams.get('state');
     expect(request.headers().referer).toBeUndefined();
-    expect(request.url()).toBe(start(methods[index])+'&state='+state);
+    expect(request.url()).toBe(start(methods[index%4])+'&state='+state);
     expect(requests.some(url=>url.includes(token))).toBe(false);
     await page.goto('/inloggen/?resume='+state);
     await expect(page).toHaveURL(destination);
@@ -154,5 +155,31 @@ test('a signed-in user without a company gets invitation help in each language',
     await page.goto('/beheer/?tab=bedrijven&lang='+lang);
     await expect(page.locator('#portalMain')).toContainText(help);
     await expect(page.locator('#accountLabel')).toHaveText('recipient@example.test');
+  }
+});
+
+
+test('all mailed screen routes keep their identifiers in the fragment until the protected app resumes',async({page,baseURL})=>{
+  const origin=await configure(page,baseURL);
+  await page.route(root+'start?**',route=>route.fulfill({contentType:'text/html',body:'<main>Account fixture</main>'}));
+  for(const path of ['/revisie/?id=delivery-private&kind=planboard&lang=de','/revisie/?id=gantt-private','/planning-delen/?token=opaque-private','/uitnodiging/?token=invitation-private&lang=de','/beheer/?tab=abonnement&expectedCompany=company-private','/betalen/status/?orderId=order-private']){
+    const target=origin+path,requests=[];
+    await page.route(target,route=>route.fulfill({contentType:'text/html',body:'<main>Protected fixture</main>'}));
+    const listener=req=>requests.push(req.url().split('#')[0]);page.on('request',listener);
+    await page.goto('/inloggen/#cws-open?'+new URLSearchParams({next:path}));
+    await expect(page.locator('[data-login-copy]')).toContainText('received this link');
+    const sent=page.waitForRequest(req=>req.url().startsWith(root+'start?'));
+    await page.locator('[data-login-method]').nth(2).click();
+    const request=await sent,state=new URL(request.url()).searchParams.get('state');
+    expect(requests.some(url=>url.includes('-private'))).toBe(false);
+    expect(request.headers().referer).toBeUndefined();
+    await page.goto('/inloggen/?resume='+state);
+    await expect(page).toHaveURL(target);
+    page.off('request',listener);
+  }
+  for(const next of ['//outside.test/revisie/','/api/state','/revisie/%2f']){
+    await page.goto('/inloggen/#cws-open?'+new URLSearchParams({next}));
+    await expect(page.locator('[data-login-copy]')).toContainText('incomplete');
+    await expect(page.locator('[data-login-method]')).toHaveCount(0);
   }
 });

@@ -61,7 +61,16 @@ export function productTextMail(product,title,text){
   let cta='';
   if(product==='planning'&&action&&parts.length>1){
     const url=officialUrl(product,action[2]);
-    if(url&&planningActions[url.pathname]===action[1]){
+    let path=url?.pathname;
+    if(url?.origin==='https://www.cws-planning.com' && path==='/inloggen/' && url.hash.startsWith('#cws-open?')){
+      const fields=new URLSearchParams(url.hash.slice('#cws-open?'.length));
+      const next=fields.get('next');
+      if(fields.getAll('next').length===1 && next?.startsWith('/') && !next.startsWith('//') && !/[\\\u0000-\u001f]/.test(next)){
+        const target=new URL(next,url.origin);
+        if(target.origin===url.origin)path=target.pathname;
+      }
+    }
+    if(url&&planningActions[path]===action[1]){
       cta=button(brand,url,action[1]);
       parts.pop();
     }

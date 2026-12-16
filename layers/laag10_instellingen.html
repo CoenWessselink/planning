@@ -1,6 +1,6 @@
 <!doctype html><html lang="nl"><head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
-<script src="/js/core/locale-catalog.js?v=20261215-menu-r1"></script>
+<script src="/js/core/locale-catalog.js?v=20261216-revision-login-templates"></script>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2"/>
 <style>
@@ -218,6 +218,7 @@
         <div style="padding:12px; border-bottom:1px solid var(--border); display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
           <input class="input" id="tplName" placeholder="Template naam" style="min-width:260px;" aria-label="Templatenaam" data-cws-i18n-placeholder="Template naam" data-cws-i18n-aria-label="Templatenaam">
           <button class="btn" id="tplSaveName" data-cws-i18n-node="{&quot;0&quot;:&quot;Opslaan naam&quot;}">Opslaan naam</button>
+          <button class="btn" id="tplSelect" type="button" data-cws-i18n="Template selecteren" hidden>Template selecteren</button>
           <button class="btn" id="tplApply" data-cws-i18n-node="{&quot;0&quot;:&quot;Toepassen op projecten&quot;}">Toepassen op projecten</button>
           <button class="btn" id="tplDelete" data-cws-i18n-node="{&quot;0&quot;:&quot;Verwijder template&quot;}">Verwijder template</button>
         </div>
@@ -300,7 +301,7 @@ var CWS = window.CWS;</script>
 <script src="../js/core/activity-details-model.js?v=20261213-upgrade-r02"></script>
 <script src="../js/core/dayplanning_model.js?v=20261214-planbord-r1"></script>
 <script src="../js/core/dayplanning_dialogs.js?v=20261216-participants"></script>
-<script src="../js/core/sector-templates.js"></script>
+<script src="../js/core/sector-templates.js?v=20261216-revision-login-templates"></script>
 <script src="../js/core/template-order.js?v=20261203-language-complete2"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
   function openAppsMenuSafe(){
@@ -1951,6 +1952,10 @@ let editCtx = { mode:"new", sec:"", id:"" };
     const primary=moduleId==="taken"?document.getElementById("tplBackdrop"):dialog?.overlay;
     if(!primary)return false;
     primary.classList.add("cws-settings-popup-primary");
+    if(moduleId==="taken" && window.frameElement?.cwsSelectTemplate){
+      const select=document.getElementById("tplSelect");select.hidden=false;
+      select.onclick=()=>window.frameElement.cwsSelectTemplate(tplCtx.activeId);
+    }
     const closeHost=()=>window.frameElement?.cwsCloseDialog?.();
     const observer=new MutationObserver(()=>{if(!primary.isConnected || (moduleId==="taken"&&!primary.classList.contains("show"))){observer.disconnect();closeHost();}});
     observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
@@ -2082,6 +2087,20 @@ let editCtx = { mode:"new", sec:"", id:"" };
               tplCtx.activeId=id;renderTplList();renderTplEditor();refresh();
             };detail.append(btn);
           }
+        }
+        if(window.frameElement?.cwsSelectTemplate){
+          const choose=document.createElement("button");choose.type="button";choose.className="btn";
+          choose.textContent=CWSL.t("Template selecteren");
+          choose.onclick=()=>{
+            if(installed?.inactive){UI.toast(CWSL.t("Activeer deze template eerst."));return;}
+            // Apply optional phase defaults to the new copy only. Import happens
+            // after the Gantt replacement confirmation, so Cancel has no writes.
+            const selectedEntry=installed?undefined:{...entry,phases:entry.phases};
+            if(selectedEntry)selectedEntry.defaults=inputs.map(({dept,hours,days})=>({dept:dept.value,hours:Number(hours.value||0),days:Number(days.value||1)}));
+            if(inputs.some(({hours,days})=>!hours.reportValidity()||!days.reportValidity()))return;
+            window.frameElement.cwsSelectTemplate(entry.id,selectedEntry);
+          };
+          detail.append(choose);
         }
         list.append(detail);
       }
