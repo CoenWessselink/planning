@@ -1520,10 +1520,63 @@
     const items=[...new Set(typeof ids==='string'?[ids]:ids)].map(getAssignment).filter(Boolean);if(!items.length)return toast(t('Selecteer eerst één of meer opgeslagen werkpakketten.'));
     if(!canShare(items))return toast(t('Je hebt geen rechten om deze werkpakketten te delen.'));
     const employees=new Map(M().resources(state()).map(r=>[r.id,r])),recipients=[...new Map(items.flatMap(a=>a.employeeIds||[]).map(id=>employees.get(id)).filter(r=>r?.email).map(r=>[r.email.toLowerCase(),r])).values()];
-    const d=dialog('Delen / uitnodigen',`<form class="dp-share-form"><p>${esc(t('De ontvanger ziet alleen het gedeelde werkpakket en meldt zich aan met het opgegeven e-mailadres.'))}</p><div class="dp-share-work">${items.map(a=>`<div><strong>${esc(a.title)}</strong><span>${esc(projectLabel(a.projectId)+' · '+a.date+' '+a.startTime+'–'+a.endTime)}</span></div>`).join('')}</div><div class="dp-form-grid">${field('E-mailadres ontvanger',input('email','','email','required maxlength="254" list="dp-recipient-emails"'))}${field('Naam ontvanger',input('displayName','','text','maxlength="120"'))}${field('Geldig tot',input('expiresAt',M().addDays(today(),7),'date','required'))}${field('Bevestiging vragen',select('requireConfirmation',[['true',t('Ja, reactie vereist')],['false',t('Alleen delen')]],'true'))}</div><datalist id="dp-recipient-emails">${recipients.map(r=>`<option value="${esc(r.email)}">${esc(r.name||r.email)}</option>`).join('')}</datalist>${recipients.length?`<div class="dp-share-recipients">${recipients.map(r=>`<button type="button" class="dp-button" data-recipient="${esc(r.email)}" data-name="${esc(r.name||'')}">${esc(r.name||r.email)}</button>`).join('')}</div>`:''}<div class="dp-share-output" data-share-output aria-live="polite"></div><h3>${esc(t('Uitnodigingen en reacties'))}</h3><div data-share-status>${esc(t('Laden…'))}</div></form>`,{testid:'dp-share-dialog'});const form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
-    $$('[data-recipient]',form).forEach(n=>n.onclick=()=>{form.elements.email.value=n.dataset.recipient;form.elements.displayName.value=n.dataset.name;});
-    async function refresh(){try{const rows=await Promise.all(items.map(a=>request('/api/planning-share?assignmentId='+encodeURIComponent(a.id))));const shares=rows.flatMap(r=>r.shares||r.items||[]);$('[data-share-status]',form).innerHTML=shares.length?`<table class="dp-detail-table"><thead><tr>${['Ontvanger','Status','Bevestiging','Geldig tot','Actie'].map(s=>`<th>${esc(t(s))}</th>`).join('')}</tr></thead><tbody>${shares.map(s=>`<tr><td>${esc(s.displayName||s.email)}<small>${esc(s.email)}</small></td><td>${esc(t(s.stale?(s.requireConfirmation?'Opnieuw bevestigen':'Gewijzigd'):({accepted:'Bevestigd',declined:'Afgewezen',pending:'Wacht op reactie',revoked:'Ingetrokken',expired:'Verlopen',shared:'Gedeeld'})[s.status]||s.status))}<small>${esc(deliveryLabel(s.deliveryStatus))}</small>${s.comment?'<small>'+esc(s.comment)+'</small>':''}</td><td>${esc(t(s.requireConfirmation?'Ja':'Nee'))}</td><td>${esc(String(s.expiresAt||'').slice(0,10))}</td><td>${!['revoked','expired'].includes(s.status)?`<button type="button" class="dp-link" data-revoke-share="${esc(s.id)}">${esc(t('Intrekken'))}</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="dp-muted">${esc(t('Nog geen uitnodigingen voor deze werkpakketten.'))}</p>`;$$('[data-revoke-share]',form).forEach(n=>n.onclick=async()=>{n.disabled=true;try{await request('/api/planning-share',{action:'revoke',id:n.dataset.revokeShare});await refresh();}catch(e){d.error(e.message);n.disabled=false;}});}catch(e){$('[data-share-status]',form).textContent=e.message;}}
-    async function create(sendEmail){if(!form.reportValidity())return;await persist('before-planning-share');const results=[];for(const a of items){if(!state().planningAssignments?.some(x=>x.id===a.id))throw new Error(t('Sla het werkpakket eerst op voordat je het deelt.'));const data=await request('/api/planning-share',{action:'create',assignmentId:a.id,email:form.elements.email.value.trim(),displayName:form.elements.displayName.value.trim(),expiresAt:new Date(form.elements.expiresAt.value+'T23:59:59').toISOString(),requireConfirmation:form.elements.requireConfirmation.value==='true',sendEmail});results.push({title:a.title,...data});$('[data-share-output]',form).innerHTML=results.map(r=>`<div class="dp-share-result"><strong>${esc(r.title)}</strong><p>${esc(t(r.emailSent?'Uitnodiging verstuurd.':r.deliveryStatus==='sending'?'Deel-link aangemaakt. De uitkomst van de e-mailverzending is nog onzeker. Er wordt niet automatisch opnieuw verstuurd.':sendEmail?'Deel-link aangemaakt. De e-mailverzending is niet bevestigd; gebruik de link hieronder.':'Deel-link aangemaakt.'))}</p><input readonly value="${esc(r.shareUrl||r.url||'')}" aria-label="${esc(t('Deel-link'))}"><button type="button" class="dp-button" data-copy-share="${esc(r.shareUrl||r.url||'')}">${esc(t('Link kopiëren'))}</button></div>`).join('');}$$('[data-copy-share]',form).forEach(n=>n.onclick=async()=>{try{await navigator.clipboard.writeText(n.dataset.copyShare);n.textContent=t('Gekopieerd');}catch(_){n.previousElementSibling.select();}});await refresh();}
+    const d=dialog('Uitnodigen',`<form class="dp-share-form"><p>${esc(t('De ontvanger ziet alleen het gedeelde werkpakket en meldt zich aan met het opgegeven e-mailadres.'))}</p><div class="dp-share-work">${items.map(a=>`<div><strong>${esc(a.title)}</strong><span>${esc(projectLabel(a.projectId)+' · '+a.date+' '+a.startTime+'–'+a.endTime)}</span></div>`).join('')}</div><div class="dp-form-grid">${field('E-mailadres ontvanger',input('email','','text','autocomplete="off" list="dp-recipient-emails"'))}${field('Geldig tot',input('expiresAt',M().addDays(today(),7),'date','required'))}</div><datalist id="dp-recipient-emails">${recipients.map(r=>`<option value="${esc(r.email)}">${esc(r.name||r.email)}</option>`).join('')}</datalist><button type="button" class="dp-button" data-add>${esc(t('Toevoegen'))}</button><div data-picked aria-live="polite"></div><div class="dp-share-output" data-share-output aria-live="polite"></div><details data-history><summary>${esc(t('Uitnodigingen en reacties'))}</summary><div data-share-status>${esc(t('Laden…'))}</div></details></form>`,{wide:false,testid:'dp-share-dialog'});const form=$('form',d.el);form.onsubmit=e=>e.preventDefault();
+    const words=(nl,en,de)=>({en,de}[L.get?.()]||nl);
+    d.el.style.width='min(650px,calc(100vw - 20px))';
+    const chosen=new Map(),email=form.elements.email,expiry=form.elements.expiresAt;
+    function draw(){
+      const box=$('[data-picked]',form);
+      box.innerHTML=[...chosen].map(([address,p])=>`<div class="dp-form-grid">
+        ${field(address,input('displayName',p.name,'text','maxlength="100"'))}
+        ${field('Bevestiging vragen',select('requireConfirmation',[['false',t('Alleen delen')],['true',t('Ja, reactie vereist')]],String(p.confirm)))}
+        <button type="button" class="dp-button" aria-label="${esc(t('Verwijderen')+' '+address)}">×</button></div>`).join('');
+      [...chosen].forEach(([address,p],i)=>{
+        const row=box.children[i];
+        $('input',row).oninput=e=>p.name=e.target.value;
+        $('select',row).onchange=e=>p.confirm=e.target.value==='true';
+        $('button',row).onclick=()=>{chosen.delete(address);draw();};
+      });
+    }
+    function add(){
+      const raw=email.value.trim().toLowerCase();
+      const names=recipients.filter(r=>r.name?.toLowerCase()===raw);
+      const addresses=names.length===1?[names[0].email.toLowerCase()]:raw.split(/[\s,;]+/).filter(Boolean);
+      if(addresses.some(a=>a.length>254||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(a))){
+        d.error(words('Controleer het e-mailadres.','Check the email address.','E-Mail-Adresse prüfen.'));return false;
+      }
+      for(const address of addresses)if(!chosen.has(address))chosen.set(address,{name:recipients.find(r=>r.email.toLowerCase()===address)?.name||'',confirm:false});
+      d.error('');email.value='';draw();email.focus();return true;
+    }
+    $('[data-add]',form).onclick=add;
+    form.onsubmit=e=>{e.preventDefault();add();};
+    email.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add();}};
+    email.onpaste=e=>{const s=e.clipboardData.getData('text');if(/[\n,;]/.test(s)){e.preventDefault();email.value=s.replace(/\s+/g,' ');add();}};
+    email.focus();
+    async function refresh(){try{const rows=await Promise.all(items.map(a=>request('/api/planning-share?assignmentId='+encodeURIComponent(a.id))));const shares=rows.flatMap(r=>r.shares||r.items||[]);$('[data-share-status]',form).innerHTML=shares.length?`<table class="dp-detail-table"><thead><tr>${['Ontvanger','Status','Bevestiging','Geldig tot','Actie'].map(s=>`<th>${esc(t(s))}</th>`).join('')}</tr></thead><tbody>${shares.map(s=>`<tr><td>${esc(s.displayName||s.email)}<small>${esc(s.email)}</small></td><td>${esc(t(s.stale?(s.requireConfirmation?'Opnieuw bevestigen':'Gewijzigd'):({accepted:'Bevestigd',declined:'Afgewezen',pending:'Wacht op reactie',revoked:'Ingetrokken',expired:'Verlopen',shared:'Gedeeld'})[s.status]||s.status))}<small>${esc(deliveryLabel(s.deliveryStatus))}</small>${s.comment?'<small>'+esc(s.comment)+'</small>':''}</td><td>${esc(t(s.requireConfirmation?'Ja':'Nee'))}</td><td>${esc(String(s.expiresAt||'').slice(0,10))}</td><td>${!['revoked','expired'].includes(s.status)?`<button type="button" class="dp-link" data-revoke-share="${esc(s.id)}">${esc(t('Intrekken'))}</button>`:''}</td></tr>`).join('')}</tbody></table>`:`<p class="dp-muted">${esc(t('Nog geen uitnodigingen voor deze werkpakketten.'))}</p>`;$$('[data-revoke-share]',form).forEach(n=>n.onclick=async()=>{n.disabled=true;try{await request('/api/planning-share',{action:'revoke',id:n.dataset.revokeShare});sent.clear();await refresh();}catch(e){d.error(e.message);n.disabled=false;}});}catch(e){$('[data-share-status]',form).textContent=e.message;}}
+    const sent=new Set(),results=[];let busy=false;
+    async function create(sendEmail){
+      if(busy||!form.reportValidity()||!add())return;
+      if(!chosen.size){d.error(t('E-mailadres ontvanger'));return;}
+      const expiresAt=new Date(expiry.value+'T23:59:59').toISOString();
+      busy=true;form.inert=true;
+      try{
+        await persist('before-planning-share');
+        const rows=await Promise.all(items.map(a=>request('/api/planning-share?assignmentId='+encodeURIComponent(a.id))));
+        for(const [address,p] of chosen)for(const [i,a] of items.entries()){
+          const key=JSON.stringify([a.id,address]);
+          const active=(rows[i].shares||rows[i].items||[]).some(s=>s.email.toLowerCase()===address&&!s.stale&&['accepted','pending','shared'].includes(s.status));
+          if(active||sent.has(key)){
+            $('[data-history]',form).open=true;
+            d.error(words('Al gedeeld met','Already shared with','Bereits geteilt mit')+' '+address+' · '+a.title);continue;
+          }
+          if(!state().planningAssignments?.some(x=>x.id===a.id))throw new Error(t('Sla het werkpakket eerst op voordat je het deelt.'));
+          const data=await request('/api/planning-share',{action:'create',assignmentId:a.id,email:address,displayName:p.name.trim(),expiresAt,requireConfirmation:p.confirm,sendEmail});
+          sent.add(key);
+          results.push({title:a.title+' · '+address,...data});
+          $('[data-share-output]',form).innerHTML=results.map(r=>`<div class="dp-share-result"><strong>${esc(r.title)}</strong><p>${esc(t(r.emailSent?'Uitnodiging verstuurd.':r.deliveryStatus==='sending'?'Deel-link aangemaakt. De uitkomst van de e-mailverzending is nog onzeker. Er wordt niet automatisch opnieuw verstuurd.':sendEmail?'Deel-link aangemaakt. De e-mailverzending is niet bevestigd; gebruik de link hieronder.':'Deel-link aangemaakt.'))}</p><input readonly value="${esc(r.shareUrl||r.url||'')}" aria-label="${esc(t('Deel-link'))}"><button type="button" class="dp-button" data-copy-share="${esc(r.shareUrl||r.url||'')}">${esc(t('Link kopiëren'))}</button></div>`).join('');$('[data-copy-share]',form).forEach(n=>n.onclick=async()=>{try{await navigator.clipboard.writeText(n.dataset.copyShare);n.textContent=t('Gekopieerd');}catch(_){n.previousElementSibling.select();}});
+        }
+      }finally{busy=false;form.inert=false;await refresh();}
+    }
     d.action('Sluiten',()=>d.close());d.action('Deel-link maken',()=>create(false),{testid:'dp-create-share'});d.action('Uitnodiging versturen',()=>create(true),{primary:true,testid:'dp-send-share'});refresh();return d;
   }
   window.CWS_DayPlanningDialogs={canRequestStaff,openStaffRequests,canManageEmployees,canManageResources:canManage,openAssignment,openDetails,openEmployee,openResource,openResourceManager,openAvailability,openColumns,canSimulateMove,openMoveScenario,copyWork,openSeries,openBatch,openSplit,openRemaining,canShare,openShare,print,saveItems};

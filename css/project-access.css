@@ -41,7 +41,7 @@
 .pa-invite-list .pa-actions{margin-left:auto}
 .pa-invite-list .pa-person p{margin:0}
 .pa-invite-list .pa-person-title{gap:8px}
-@media(max-width:850px){
+@media screen{
  .pa-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
  .pa-directory-table,.pa-directory-table tbody{display:block;border:0}
  .pa-directory-table thead,.pa-directory-table tr:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
@@ -65,18 +65,40 @@
  .pa-filters input{grid-column:1/-1}
  .pa-filters select:last-child{grid-column:1/-1}
 }
-.pa-all-label{display:none}@media(max-width:850px){.pa-all-label{display:inline;margin-left:8px}}
+.pa-all-label{display:none}@media screen{.pa-all-label{display:inline;margin-left:8px}}
 .pa-revision-settings{margin:18px 0 0;padding:14px 16px;border:1px solid #d6e4f3;border-radius:10px;display:grid;gap:10px;min-width:0;background:#f7faff}
 .pa-revision-settings legend{padding:0 6px;font-weight:700}
 .pa-revision-settings small{color:#46617d}
 .pa-directory-table .pa-updates,.pa-directory-table .pa-forward{margin:4px 0 0;color:#1559ad;background:#edf5ff}
-.pa-participants{margin:0 0 18px;overflow-wrap:anywhere}
-.pa-participants h3{margin:0 0 10px}
-.pa-participants details{margin-top:10px;font-size:13px;color:#405d79}
-.pa-participants summary{cursor:pointer;font-weight:600}
-.pa-roster{max-height:min(28vh,245px);overflow:auto;border:1px solid #dce6ef;border-radius:10px}
-.pa-roster table{border-spacing:0;width:100%;table-layout:fixed;text-align:left;font-size:13px}
-.pa-roster th,.pa-roster td{padding:9px 12px;vertical-align:top}
-.pa-roster th{position:sticky;top:0;background:#f1f6fc;color:#405d79}
-.pa-roster td{border-top:1px solid #e3ebf3}
-.pa-roster small{display:block;color:#526b84;font-size:12px}
+
+.pa-dialog:has(.pa-compose,.pa-directory){width:min(650px,calc(100vw - 20px))}
+.pa-compose{display:grid;gap:14px;min-width:0}
+.pa-compose>*{min-width:0;overflow-wrap:anywhere}
+.pa-compose summary,.pa-directory summary,.pa-invite-list summary{cursor:pointer;color:#145cb8;font-weight:700;padding:6px 0}
+.pa-directory summary,.pa-invite-list summary{list-style:none;padding:4px 12px;font-size:20px;text-align:center;background:#eff5fc;border-radius:8px}
+.pa-compose details[open] summary{margin-bottom:8px}
+.pa-compose small{display:block;color:#506983}
+#pa-matches:empty,#pa-picked:empty{display:none}
+#pa-matches button{display:block;width:100%;text-align:left;background:#f4f8fc;border:0;border-bottom:1px solid #dce5ef;padding:10px;font:inherit;color:inherit;overflow-wrap:anywhere;cursor:pointer}
+#pa-matches button:disabled{color:#64758b;cursor:default}
+#pa-matches button:enabled:hover{background:#e5f1ff}
+.pa-choice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,40%) auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid #dce5ef}
+.pa-choice>small{grid-column:1/-1}
+.pa-dialog .pa-choice select{padding:7px;min-width:0}
+.pa-dialog .pa-choice button{font-size:18px}
+.pa-dialog .pa-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.pa-directory-table th:has(input){width:38px}
+.pa-directory-table th:last-child{width:78px}
+.pa-directory-table details[open] .pa-row-actions{display:grid;gap:5px}
+ .pa-dialog [data-pa-action=send-invites]{background:#166be0;color:white;border-color:#166be0}
+@media screen{
+.pa-directory-table tr:has(details[open]) .pa-row-actions{transform:none;width:auto}
+.pa-directory-table th:has(input){width:100%}
+}
+@media(max-width:540px){
+.pa-choice{grid-template-columns:minmax(0,1fr) auto}
+.pa-choice select{grid-row:2;grid-column:1/-1}
+.pa-dialog .pa-footer{padding:10px;gap:6px}
+.pa-dialog .pa-footer button{font-size:12px;padding:8px}
+}

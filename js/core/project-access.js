@@ -23,10 +23,17 @@
     managerHint:['Het hele project beheren, inclusief mensen uitnodigen en rechten wijzigen. Revisies verspreiden vereist bedrijfsrechten.','Manage the whole project, including invitations and permissions. Distributing revisions requires company permissions.','Gesamtes Projekt einschließlich Einladungen und Rechten verwalten. Die Freigabe von Revisionen erfordert Unternehmensrechte.'],
     filterMembers:['Zoek in leden en uitnodigingen','Search members and invitations','Mitglieder und Einladungen suchen'],
     matches:['Resultaten','Results','Treffer'],
-    demoInvite:['In je eigen bedrijfsomgeving nodig je hier mensen uit voor dit project. In deze demo worden geen uitnodigingen of accountrechten aangemaakt.','In your own company workspace, invite people to this project here. This demo does not create invitations or account access.','In Ihrer eigenen Unternehmensumgebung laden Sie hier Personen zu diesem Projekt ein. Diese Demo erstellt keine Einladungen oder Kontoberechtigungen.'], projectGuest:['Projectgast','Project guest','Projektgast'], guestHelp:['Projectrechten beheer je bij Mensen & rechten in de betreffende planning.','Manage project permissions in People & permissions in that planning.','Projektrechte verwalten Sie unter Personen & Rechte in der jeweiligen Planung.'], people:['Mensen & rechten','People & permissions','Personen & Rechte'], invite:['Mensen uitnodigen','Invite people','Personen einladen'], project:['Project','Project','Projekt'], chooseProject:['Kies een project','Choose a project','Projekt auswählen'], close:['Sluiten','Close','Schließen'], cancel:['Annuleren','Cancel','Abbrechen'], back:['Terug','Back','Zurück'], save:['Opslaan','Save','Speichern'], loading:['Gegevens laden…','Loading…','Daten werden geladen…'], retry:['Opnieuw proberen','Try again','Erneut versuchen'],
+    demoInvite:['In je eigen bedrijfsomgeving nodig je hier mensen uit voor dit project. In deze demo worden geen uitnodigingen of accountrechten aangemaakt.','In your own company workspace, invite people to this project here. This demo does not create invitations or account access.','In Ihrer eigenen Unternehmensumgebung laden Sie hier Personen zu diesem Projekt ein. Diese Demo erstellt keine Einladungen oder Kontoberechtigungen.'], projectGuest:['Projectgast','Project guest','Projektgast'], guestHelp:['Projectrechten beheer je bij Deelnemers & rechten in de betreffende planning.','Manage project permissions in Participants & permissions in that planning.','Projektrechte verwalten Sie unter Teilnehmer & Rechte in der jeweiligen Planung.'], people:['Deelnemers & rechten','Participants & permissions','Teilnehmer & Rechte'], invite:['Uitnodigen','Invite','Einladen'],
+    inviteTitle:['Deelnemers uitnodigen','Invite participants','Teilnehmer einladen'],
+    group:['Toevoegen vanuit bedrijf of afdeling','Add by company or department','Nach Firma oder Abteilung hinzufügen'],
+    who:['Wie wil je uitnodigen?','Who would you like to invite?','Wen möchtest du einladen?'],
+    already:['Heeft al toegang','Already has access','Hat bereits Zugriff'],
+    invited:['Al uitgenodigd','Already invited','Bereits eingeladen'],
+    removePerson:['Verwijderen','Remove','Entfernen'],
+    sendOne:['Uitnodiging versturen','Send invitation','Einladung senden'], project:['Project','Project','Projekt'], chooseProject:['Kies een project','Choose a project','Projekt auswählen'], close:['Sluiten','Close','Schließen'], cancel:['Annuleren','Cancel','Abbrechen'], back:['Terug','Back','Zurück'], save:['Opslaan','Save','Speichern'], loading:['Gegevens laden…','Loading…','Daten werden geladen…'], retry:['Opnieuw proberen','Try again','Erneut versuchen'],
     viewer:['Alleen bekijken','View only','Nur ansehen'], member:['Eigen taken bijwerken','Update own tasks','Eigene Aufgaben aktualisieren'], planner:['Planning bewerken','Edit planning','Planung bearbeiten'], manager:['Project beheren','Manage project','Projekt verwalten'], scopeProject:['Hele projectplanning','Entire project planning','Gesamte Projektplanung'], scopeDepartments:['Geselecteerde afdelingen','Selected departments','Ausgewählte Abteilungen'], scopeOwn:['Alleen eigen taken','Own tasks only','Nur eigene Aufgaben'],
     rights:['Rechten','Permissions','Rechte'], scope:['Toegang tot','Access to','Zugriff auf'], department:['Afdeling','Department','Abteilung'], departments:['Afdelingen','Departments','Abteilungen'], company:['Bedrijf','Company','Unternehmen'], allCompanies:['Alle bedrijven','All companies','Alle Unternehmen'], allDepartments:['Alle afdelingen','All departments','Alle Abteilungen'], existing:['Bestaande gebruikers','Existing users','Vorhandene Benutzer'], selectVisible:['Zichtbare personen selecteren','Select visible people','Sichtbare Personen auswählen'], noCandidates:['Geen gebruikers in deze selectie. Voeg hieronder een e-mailadres toe.','No users in this selection. Add an email address below.','Keine Benutzer in dieser Auswahl. Fügen Sie unten eine E-Mail-Adresse hinzu.'], newEmails:['E-mailadressen toevoegen','Add email addresses','E-Mail-Adressen hinzufügen'], emailHint:['Scheid adressen met een komma, puntkomma of nieuwe regel.','Separate addresses with a comma, semicolon or new line.','Adressen durch Komma, Semikolon oder neue Zeile trennen.'], search:['Zoek naam of e-mailadres','Search name or email','Name oder E-Mail suchen'], name:['Naam','Name','Name'], email:['E-mailadres','Email address','E-Mail-Adresse'], companyOptional:['Bedrijf van externe personen (optioneel)','External company (optional)','Externes Unternehmen (optional)'], message:['Persoonlijk bericht','Personal message','Persönliche Nachricht'], more:['Meer instellingen','More settings','Weitere Einstellungen'], expires:['Toegang tot en met','Access through','Zugriff bis einschließlich'], unlimited:['Geen einddatum','No end date','Kein Enddatum'], expiryHint:['De uitnodigingslink is tijdelijk geldig. Deze datum bepaalt wanneer de projecttoegang eindigt.','The invitation link expires separately. This date controls when project access ends.','Der Einladungslink läuft separat ab. Dieses Datum bestimmt das Ende des Projektzugriffs.'], review:['Uitnodigingen controleren','Review invitations','Einladungen prüfen'], send:['Uitnodigingen versturen','Send invitations','Einladungen senden'], selected:['Geselecteerde personen','Selected people','Ausgewählte Personen'], selectPerson:['Selecteer minstens één persoon of vul een e-mailadres in.','Select at least one person or enter an email address.','Wählen Sie mindestens eine Person oder geben Sie eine E-Mail-Adresse ein.'], invalidEmail:['Controleer dit e-mailadres: ','Check this email address: ','Prüfen Sie diese E-Mail-Adresse: '], chooseDepartments:['Kies minstens één bestaande afdeling.','Select at least one existing department.','Wählen Sie mindestens eine vorhandene Abteilung.'], checkDate:['Kies een einddatum in de toekomst.','Choose a future end date.','Wählen Sie ein zukünftiges Enddatum.'], snapshot:['Alleen de hieronder geselecteerde personen worden uitgenodigd. Nieuwe afdelingsleden krijgen niet automatisch toegang.','Only the people selected below are invited. Future department members do not gain access automatically.','Nur die unten ausgewählten Personen werden eingeladen. Neue Abteilungsmitglieder erhalten nicht automatisch Zugriff.'], billing:['Toegang valt onder de bedrijfsomgeving. Eventuele gebruikerslimieten worden vóór aanmaken gecontroleerd. Er wordt niets gekocht.','Access belongs to this company workspace. User limits are checked before creation. No purchase is made.','Der Zugriff gehört zu dieser Unternehmensumgebung. Benutzerlimits werden vor dem Anlegen geprüft. Es erfolgt kein Kauf.'], seats:['Gebruikersplaatsen','User seats','Benutzerplätze'], available:['beschikbaar','available','verfügbar'], reserved:['gereserveerd','reserved','reserviert'],
-    members:['Projectleden','Project members','Projektmitglieder'], invitations:['Uitnodigingen','Invitations','Einladungen'], ownTasks:['Mijn taken bijwerken','Update my tasks','Meine Aufgaben aktualisieren'], noMembers:['Nog geen projectleden toegevoegd.','No project members added yet.','Noch keine Projektmitglieder hinzugefügt.'], noInvites:['Geen uitnodigingen voor dit project.','No invitations for this project.','Keine Einladungen für dieses Projekt.'], noTasks:['Geen eigen toegewezen taken in dit project.','No tasks assigned to you in this project.','Keine Ihnen zugewiesenen Aufgaben in diesem Projekt.'], status:['Toegang','Access','Zugriff'], mail:['Mailstatus','Email status','E-Mail-Status'], active:['Actief','Active','Aktiv'], pending:['In afwachting','Pending','Ausstehend'], accepted:['Geaccepteerd','Accepted','Angenommen'], expired:['Verlopen','Expired','Abgelaufen'], revoked:['Ingetrokken','Revoked','Widerrufen'], sent:['Verstuurd aan maildienst','Sent to email service','An E-Mail-Dienst gesendet'], queued:['In behandeling','Processing','In Bearbeitung'], sending:['Verzendstatus niet bevestigd','Sending status unconfirmed','Versandstatus nicht bestätigt'], failed:['Niet verstuurd','Not sent','Nicht gesendet'], not_configured:['Niet verstuurd · link beschikbaar','Not sent · link available','Nicht gesendet · Link verfügbar'], notSent:['Niet verstuurd','Not sent','Nicht gesendet'], edit:['Rechten wijzigen','Change permissions','Rechte ändern'], revoke:['Toegang intrekken','Revoke access','Zugriff widerrufen'], revokeInvite:['Uitnodiging intrekken','Revoke invitation','Einladung widerrufen'], resend:['Opnieuw uitnodigen','Invite again','Erneut einladen'], confirmRevoke:['Projecttoegang intrekken voor','Revoke project access for','Projektzugriff widerrufen für'], confirmInviteRevoke:['Uitnodiging intrekken voor','Revoke invitation for','Einladung widerrufen für'], companyAccess:['Heeft ook bedrijfsrechten. Deze projectrechten beperken die bestaande toegang niet.','Also has company permissions. Project permissions do not restrict that existing access.','Hat auch Unternehmensrechte. Projektrechte schränken den bestehenden Zugriff nicht ein.'], denied:['Je mag dit project bekijken. Mensen en rechten worden beheerd door de projectbeheerder.','You can view this project. Its manager controls people and permissions.','Sie können dieses Projekt ansehen. Der Projektverwalter verwaltet Personen und Rechte.'], delivery:['Resultaat per persoon','Result per person','Ergebnis pro Person'], copy:['Link kopiëren','Copy link','Link kopieren'], copied:['Gekopieerd','Copied','Kopiert'], link:['Persoonlijke uitnodigingslink','Personal invitation link','Persönlicher Einladungslink'], failedRequest:['Niet aangemaakt','Not created','Nicht angelegt'], error:['De handeling is niet gelukt. Probeer opnieuw.','The action failed. Try again.','Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut.'], done:['Gereed','Done','Fertig'], busy:['Bezig…','Working…','Wird bearbeitet…'], progress:['Voortgang (%)','Progress (%)','Fortschritt (%)'], notes:['Opmerking','Comment','Anmerkung'], task:['Taak','Task','Aufgabe'], saved:['Opgeslagen','Saved','Gespeichert'], saveFirst:['Sla de planning eerst op.','Save the planning first.','Speichern Sie zuerst die Planung.'], rightsDescription:['Rechten gelden alleen binnen het gekozen bereik van dit project.','Permissions apply only within the selected scope of this project.','Rechte gelten nur innerhalb des gewählten Bereichs dieses Projekts.'], acceptance:['Na accepteren opent direct deze planning.','Accepting opens this planning directly.','Nach Annahme wird diese Planung direkt geöffnet.'], viewInvite:['Uitnodiging bekijken','View invitation','Einladung ansehen'], ongoing:['Bezig','In progress','In Bearbeitung'], planned:['Gepland','Planned','Geplant'], completed:['Gereed','Completed','Erledigt'], expiryManager:['De toegang eindigt uiterlijk wanneer jouw eigen beheerrecht eindigt.','Access ends no later than your own management permission.','Der Zugriff endet spätestens mit Ihrer eigenen Verwaltungsberechtigung.'],
+    members:['Projectleden','Project members','Projektmitglieder'], invitations:['Uitnodigingen','Invitations','Einladungen'], ownTasks:['Mijn taken bijwerken','Update my tasks','Meine Aufgaben aktualisieren'], noMembers:['Nog geen projectleden toegevoegd.','No project members added yet.','Noch keine Projektmitglieder hinzugefügt.'], noInvites:['Geen uitnodigingen voor dit project.','No invitations for this project.','Keine Einladungen für dieses Projekt.'], noTasks:['Geen eigen toegewezen taken in dit project.','No tasks assigned to you in this project.','Keine Ihnen zugewiesenen Aufgaben in diesem Projekt.'], status:['Toegang','Access','Zugriff'], mail:['Mailstatus','Email status','E-Mail-Status'], active:['Actief','Active','Aktiv'], pending:['In afwachting','Pending','Ausstehend'], accepted:['Geaccepteerd','Accepted','Angenommen'], expired:['Verlopen','Expired','Abgelaufen'], revoked:['Ingetrokken','Revoked','Widerrufen'], sent:['Verstuurd aan maildienst','Sent to email service','An E-Mail-Dienst gesendet'], queued:['In behandeling','Processing','In Bearbeitung'], sending:['Verzendstatus niet bevestigd','Sending status unconfirmed','Versandstatus nicht bestätigt'], failed:['Niet verstuurd','Not sent','Nicht gesendet'], not_configured:['Niet verstuurd · link beschikbaar','Not sent · link available','Nicht gesendet · Link verfügbar'], notSent:['Niet verstuurd','Not sent','Nicht gesendet'], edit:['Rechten wijzigen','Change permissions','Rechte ändern'], revoke:['Toegang intrekken','Revoke access','Zugriff widerrufen'], revokeInvite:['Uitnodiging intrekken','Revoke invitation','Einladung widerrufen'], resend:['Opnieuw uitnodigen','Invite again','Erneut einladen'], confirmRevoke:['Projecttoegang intrekken voor','Revoke project access for','Projektzugriff widerrufen für'], confirmInviteRevoke:['Uitnodiging intrekken voor','Revoke invitation for','Einladung widerrufen für'], companyAccess:['Heeft ook bedrijfsrechten. Deze projectrechten beperken die bestaande toegang niet.','Also has company permissions. Project permissions do not restrict that existing access.','Hat auch Unternehmensrechte. Projektrechte schränken den bestehenden Zugriff nicht ein.'], denied:['Je mag dit project bekijken. Deelnemers en rechten worden beheerd door de projectbeheerder.','You can view this project. Its manager controls people and permissions.','Sie können dieses Projekt ansehen. Der Projektverwalter verwaltet Personen und Rechte.'], delivery:['Resultaat per persoon','Result per person','Ergebnis pro Person'], copy:['Link kopiëren','Copy link','Link kopieren'], copied:['Gekopieerd','Copied','Kopiert'], link:['Persoonlijke uitnodigingslink','Personal invitation link','Persönlicher Einladungslink'], failedRequest:['Niet aangemaakt','Not created','Nicht angelegt'], error:['De handeling is niet gelukt. Probeer opnieuw.','The action failed. Try again.','Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut.'], done:['Gereed','Done','Fertig'], busy:['Bezig…','Working…','Wird bearbeitet…'], progress:['Voortgang (%)','Progress (%)','Fortschritt (%)'], notes:['Opmerking','Comment','Anmerkung'], task:['Taak','Task','Aufgabe'], saved:['Opgeslagen','Saved','Gespeichert'], saveFirst:['Sla de planning eerst op.','Save the planning first.','Speichern Sie zuerst die Planung.'], rightsDescription:['Rechten gelden alleen binnen het gekozen bereik van dit project.','Permissions apply only within the selected scope of this project.','Rechte gelten nur innerhalb des gewählten Bereichs dieses Projekts.'], acceptance:['Na accepteren opent direct deze planning.','Accepting opens this planning directly.','Nach Annahme wird diese Planung direkt geöffnet.'], viewInvite:['Uitnodiging bekijken','View invitation','Einladung ansehen'], ongoing:['Bezig','In progress','In Bearbeitung'], planned:['Gepland','Planned','Geplant'], completed:['Gereed','Completed','Erledigt'], expiryManager:['De toegang eindigt uiterlijk wanneer jouw eigen beheerrecht eindigt.','Access ends no later than your own management permission.','Der Zugriff endet spätestens mit Ihrer eigenen Verwaltungsberechtigung.'],
   };
   const lang = () => ({nl:0,en:1,de:2}[window.CWSLocale?.get?.() || 'nl'] ?? 0);
   const t = key => labels[key]?.[lang()] || key;
@@ -298,42 +305,24 @@
   }
   // Only the project grants and existing company-wide access confer access.
   // The invitation picker also contains guests of other projects.
-  function participantList(data,showPending=false){
-    if(!data.canManage)return '';
-    const people=new Map(), key=m=>m.email.trim().toLowerCase();
-    for(const m of data.members||[]){
-      if(accessState(m)==='active')people.set(key(m),{person:m,grant:m,company:m.hasCompanyAccess});
-    }
-    for(const c of data.candidates||[]){
-      if(!c.hasCompanyAccess)continue;
-      const entry=people.get(key(c))||{person:c};
-      entry.company=true;
-      people.set(key(c),entry);
-    }
-    const rows=[...people.values()].map(({person,grant,company})=>{
-      const rights=grant?[t(grant.role),memberScope(data,grant),grant.expiresAt?accessDate(grant.expiresAt):''].filter(Boolean).join(' · '):'';
-      return `<tr><td><strong>${esc(person.displayName||person.email)}</strong>${person.displayName&&person.displayName!==person.email?`<small>${esc(person.email)}</small>`:''}</td>
-        <td>${esc(rights)}${company?`<div>${esc(t('companyRole'))}</div>`:''}</td></tr>`;
-    });
-    const pending=showPending?(data.invitations||[]).filter(inv=>inv.status==='pending'&&!inv.expired&&(!inv.expiresAt||Date.parse(inv.expiresAt)>Date.now())):[];
-    return `<section class="pa-participants">
-      <h3>${esc(t('participants'))} · ${rows.length}</h3>
-      ${rows.length?`<div class="pa-roster"><table><thead><tr><th>${esc(t('name'))}</th><th>${esc(t('rights'))}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<p class="pa-muted">${esc(t('noMembers'))}</p>`}
-      ${pending.length?`<details><summary>${esc(t('pending'))} · ${pending.length}</summary>${pending.map(inv=>`<p>${esc(inv.email)} · ${esc(t(inv.projectRole||'viewer'))}</p>`).join('')}</details>`:''}
-    </section>`;
-  }
   function renderOverview(dialog,data){
-    const members=data.members||[], invites=data.invitations||[], manage=data.canManage;
+    const members=[...(data.members||[])], invites=data.invitations||[], manage=data.canManage;
+    const activeEmails=new Set(members.filter(m=>accessState(m)==='active').map(m=>m.email.toLowerCase()));
+    if(manage)for(const c of data.candidates||[]){
+      if(!c.hasCompanyAccess||activeEmails.has(c.email.toLowerCase()))continue;
+      activeEmails.add(c.email.toLowerCase());
+      members.push({email:c.email,displayName:c.displayName,hasCompanyAccess:true,companyOnly:true,role:'companyRole'});
+    }
     const type=m=>m.companyAccount||m.hasCompanyAccess?'staff':'projectGuest';
     const picker=(id,title,keys)=>`<select id="pa-${id}" aria-label="${esc(t(title))}">${[title,...keys].map((k,i)=>opt(i?k:'',t(k),'')).join('')}</select>`;
     dialog.querySelector('#pa-title').textContent=t('people');
     const body=dialog.querySelector('#pa-body');
     body.innerHTML=tabBar(data,'people')+(manage?'':`<p class="pa-help">${esc(t('denied'))}</p>`)+`
-      ${participantList(data)}
+
       <section class="pa-directory">
       <div class="pa-section-heading"><h3>${esc(t('members'))} <span id="pa-count" aria-live="polite"></span></h3>${manage?button('invite','invite'):''}</div>
       <div class="pa-filters"><input type="search" aria-label="${esc(t('filterMembers'))}" placeholder="${esc(t('filterMembers'))}">
-      ${picker('types','allTypes',['staff','projectGuest'])}${picker('roles','allRoles',roleNames)}${picker('states','allStates',['active','expired','revoked','disabled'])}</div>
+      ${picker('types','allTypes',['staff','projectGuest'])}${picker('roles','allRoles',[...roleNames,'companyRole'])}${picker('states','allStates',['active','expired','revoked','disabled'])}</div>
       ${manage?`<div class="pa-selection" hidden><strong aria-live="polite"></strong>${button('clear','clear')}${button('batch','batch')}</div>`:''}
       <table class="pa-directory-table"><thead><tr>
       ${manage?`<th><input type="checkbox" aria-label="${esc(t('selectVisible'))}" id="pa-all"><span class="pa-all-label">${esc(t("selectVisible"))}</span></th>`:''}
@@ -344,16 +333,16 @@
           ${manage?`<td><input type="checkbox" aria-label="${esc(m.email)}" ${eligibleForBatch(m,data.projectId)?'':'disabled'}></td>`:''}
           <td><strong>${esc(m.displayName||m.email)}</strong>${m.displayName&&m.displayName!==m.email?`<small>${esc(m.email)}</small>`:''}
           <small class="pa-kind">${esc(t(type(m)))}${m.externalCompany?' · '+esc(m.externalCompany):''}</small></td>
-          <td><b>${esc(t(m.role))}</b><small>${esc(memberScope(data,m))}</small>${m.revisionUpdates?statusBadge('updates'):''} ${m.revisionForward?statusBadge('forward'):''}</td>
+          <td><b>${esc(t(m.role))}</b><small>${m.companyOnly?'':esc(memberScope(data,m))}</small>${m.revisionUpdates?statusBadge('updates'):''} ${m.revisionForward?statusBadge('forward'):''}</td>
           <td>${statusBadge(state)}<small>${esc(accessDate(m.expiresAt))}</small></td>
           ${data.showActivity?`<td data-label="${esc(t('last'))}">${m.lastSeenAt?esc(readableDate(m.lastSeenAt)):'—'}</td>`:''}
-          ${manage?`<td><div class="pa-row-actions">${m.accountActive===false?'':button('edit','edit-member',attr)}${data.canReadHistory?button('history','history',attr):''}${memberStatus(m)!=='revoked'?button('revoke','revoke-member',attr):''}</div></td>`:''}
+          ${manage?`<td>${m.companyOnly?'':`<details><summary aria-label="${esc(t('actions')+' '+m.email)}">⋮</summary><div class="pa-row-actions">${m.accountActive===false?'':button('edit','edit-member',attr)}${data.canReadHistory?button('history','history',attr):''}${memberStatus(m)!=='revoked'?button('revoke','revoke-member',attr):''}</div></details>`}</td>`:''}
         </tr>`;
       }).join('')}</tbody></table>
       <p class="pa-empty" hidden>${esc(t(members.length?'empty':'noMembers'))}</p>
       ${members.some(m=>m.hasCompanyAccess)?`<p class="pa-help">${esc(t('staff'))} · ${esc(t('companyAccess'))}</p>`:''}
       </section>
-<section class="pa-invite-list"><h3>${esc(t('invitations'))}</h3><div class="pa-member-list">${invites.map((inv,i)=>`<article class="pa-person" data-role="${esc(inv.projectRole||'viewer')}"><div class="pa-person-title"><strong>${esc(inv.displayName||inv.email)}</strong>${statusBadge(inv.status==='pending'&&(inv.expired||Date.parse(inv.expiresAt)<=Date.now())?'expired':inv.status)}</div><p class="pa-muted">${esc(inv.email)} · ${esc(t(inv.projectRole||'viewer'))}</p><p>${esc(scopeText(inv))} · ${esc(t('mail'))}: ${statusBadge(inv.deliveryStatus||'notSent')}</p>${manage&&inv.status==='pending'?`<div class="pa-actions">${button('resend','resend',`data-index="${i}"`)}${button('revokeInvite','revoke-invite',`data-index="${i}"`)}</div>`:''}</article>`).join('')||`<p class="pa-empty">${esc(t('noInvites'))}</p>`}</div></section>`;
+<section class="pa-invite-list"><h3>${esc(t('invitations'))}</h3><div class="pa-member-list">${invites.map((inv,i)=>`<article class="pa-person" data-role="${esc(inv.projectRole||'viewer')}"><div class="pa-person-title"><strong>${esc(inv.displayName||inv.email)}</strong>${statusBadge(inv.status==='pending'&&(inv.expired||Date.parse(inv.expiresAt)<=Date.now())?'expired':inv.status)}</div><p class="pa-muted">${esc(inv.email)} · ${esc(t(inv.projectRole||'viewer'))}</p><p>${esc(scopeText(inv))} · ${esc(t('mail'))}: ${statusBadge(inv.deliveryStatus||'notSent')}</p>${manage&&inv.status==='pending'?`<details><summary aria-label="${esc(t('actions')+' '+inv.email)}">⋮</summary><div class="pa-actions">${button('resend','resend',`data-index="${i}"`)}${button('revokeInvite','revoke-invite',`data-index="${i}"`)}</div></details>`:''}</article>`).join('')||`<p class="pa-empty">${esc(t('noInvites'))}</p>`}</div></section>`;
     const rows=[...body.querySelectorAll('.pa-directory-table tbody tr')],all=body.querySelector('#pa-all'),bar=body.querySelector('.pa-selection');
     const checks=rows.map(row=>row.querySelector('input'));
     const selected=()=>members.filter((_,i)=>checks[i]?.checked&&!rows[i].hidden);
@@ -408,7 +397,7 @@
   }
   function bindScope(dialog) {const scope=dialog.querySelector('#pa-scope'),depts=dialog.querySelector('#pa-departments'),role=dialog.querySelector('#pa-role');scope.onchange=()=>{depts.hidden=scope.value!=='departments';};role.onchange=()=>{dialog.querySelector('#pa-rights-summary').textContent=t(role.value+'Hint');if(role.value==='manager')scope.value='project';scope.disabled=role.value==='manager';scope.onchange();};role.onchange();}
   function readRights(dialog,existing=null) {
-    const role=dialog.querySelector('#pa-role').value,scopeKind=dialog.querySelector('#pa-scope').value;
+    const role=dialog.querySelector('#pa-role')?.value||'viewer',scopeKind=dialog.querySelector('#pa-scope').value;
     const departmentIds=scopeKind==='departments'?[...dialog.querySelectorAll('[name="departmentIds"]:checked')].map(n=>n.value):[];
     if(scopeKind==='departments'&&!departmentIds.length) throw new Error(t('chooseDepartments'));
     const date=dialog.querySelector('[name="accessExpiresAt"]')?.value;
@@ -445,54 +434,120 @@
     }
     bind(dialog,'cancel-edit',()=>renderOverview(dialog,data));bind(dialog,'save-edit',async()=>{await api('/api/project-members',{action:'update',projectId:data.projectId,email:member.email,expectedUpdatedAt:member.updatedAt,...readRights(dialog,member),...(data.canReadHistory?{revisionUpdates:dialog.querySelector('[name=revisionUpdates]').checked,revisionForward:dialog.querySelector('[name=revisionForward]').checked}:{})});await open(data.projectId);});
   }
-  function renderInvite(dialog,data,values={}) {
-    const candidateStatus=c=>{
-      const same=m=>m.email.toLowerCase()===c.email.toLowerCase();
-      const grant=(data.members||[]).find(m=>same(m)&&accessState(m)==='active');
-      const pending=(data.invitations||[]).some(m=>same(m)&&m.status==='pending'&&!m.expired);
-      const rights=[];
-      if(c.hasCompanyAccess)rights.push(t('companyRole'));
-      if(grant)rights.push(t(grant.role)+' · '+memberScope(data,grant));
-      if(!rights.length)rights.push(t('noGrant'));
-      if(pending)rights.push(t('pending'));
-      return rights.join(' · ');
+  function renderInvite(dialog,data){
+    const $=s=>dialog.querySelector(s), norm=s=>String(s||'').trim().toLowerCase();
+    const directory=new Map((data.candidates||[]).map(p=>[norm(p.email),p]));
+    const blocked=new Map(), chosen=new Map();
+    for(const p of data.invitations||[])if(p.status==='pending'&&!p.expired&&!(Date.parse(p.expiresAt)<=Date.now()))blocked.set(norm(p.email),'invited');
+    for(const p of [...directory.values(),...(data.members||[])])if(p.hasCompanyAccess)blocked.set(norm(p.email),'already');
+    for(const p of data.members||[])if(accessState(p)==='active')blocked.set(norm(p.email),'already');
+    const company=p=>p.externalCompany||p.companyName||'';
+    const companies=[...new Set([...directory.values()].map(company).filter(Boolean))];
+    $('#pa-title').textContent=t('inviteTitle');
+    $('#pa-body').innerHTML=`<div class="pa-compose">
+      <label>${esc(t('who'))}<input type="search" autocomplete="off" id="pa-search" placeholder="${esc(t('search'))}"></label>
+      <details id="pa-group"><summary>${esc(t('group'))}</summary><div class="pa-grid">
+        <label>${esc(t('company'))}<select id="pa-company-filter">${opt('',t('allCompanies'),'')}${companies.map(c=>opt(c,c,'')).join('')}</select></label>
+        <label>${esc(t('department'))}<select id="pa-dept-filter">${opt('',t('allDepartments'),'')}${(data.departments||[]).map(d=>opt(d.id,d.name,'')).join('')}</select></label>
+      </div></details>
+      <div id="pa-matches"></div><div id="pa-picked"></div>
+      <details><summary>${esc(t('message'))}</summary><textarea aria-label="${esc(t('message'))}" id="pa-message" maxlength="2000" rows="3"></textarea></details>
+      <details id="pa-options"><summary>${esc(t('more'))}</summary>${rightsFields(data)}
+      <div class="pa-grid"><label>${esc(t('companyOptional'))}<input id="pa-external-company" maxlength="140"></label>
+      <label>${esc(t('expires'))}<input type="date" name="accessExpiresAt"></label></div>
+      <p class="pa-help">${esc(t('expiryHint'))}</p>${seatSummary(data)}<small>${esc(t('billing'))}</small></details>
+      <small id="pa-range"></small></div>`;
+    $('#pa-role').closest('label').remove();
+    $('#pa-rights-summary').remove();
+    const search=$('#pa-search'),group=$('#pa-group'),matches=$('#pa-matches'),picked=$('#pa-picked');
+    const scope=$('#pa-scope');
+    scope.onchange=()=>{
+      $('#pa-departments').hidden=scope.value!=='departments';
+      $('#pa-range').textContent=[scope.selectedOptions[0].textContent,$('[name=accessExpiresAt]').value||managementExpiry(data.projectId)?.slice(0,10)].filter(Boolean).join(' · ');
     };
-    const candidates=data.candidates||[],candidateEmails=new Set(candidates.map(person=>person.email));
-    const selectedEmails=new Set((values.people||[]).filter(person=>candidateEmails.has(person.email)).map(person=>person.email));
-    const companies=[...new Set(candidates.map(c=>c.externalCompany||c.companyName||'').filter(Boolean))];
-    dialog.querySelector('#pa-title').textContent=t('invite');
-    dialog.querySelector('#pa-body').innerHTML=`${participantList(data,true)}<p class="pa-help">${esc(t('acceptance'))}</p><h3>${esc(t('existing'))}</h3><p class="pa-muted">${esc(t('directory'))}</p><div class="pa-grid"><label class="pa-wide">${esc(t('search'))}<input type="search" id="pa-search"></label><label>${esc(t('company'))}<select id="pa-company-filter">${opt('',t('allCompanies'),'')}${companies.map(c=>opt(c,c,'')).join('')}</select></label><label>${esc(t('department'))}<select id="pa-dept-filter">${opt('',t('allDepartments'),'')}${(data.departments||[]).map(d=>opt(d.id,d.name,'')).join('')}</select></label></div><div class="pa-selection-tools"><label class="pa-check"><input type="checkbox" id="pa-select-visible">${esc(t('selectVisible'))}</label><span id="pa-selection-count" aria-live="polite"></span></div><div class="pa-candidates" id="pa-candidates"></div><label>${esc(t('newEmails'))}<textarea id="pa-emails" rows="3" placeholder="naam@bedrijf.nl" spellcheck="false">${esc(values.newEmails||'')}</textarea><small>${esc(t('emailHint'))}</small></label><h3>${esc(t('rights'))}</h3>${rightsFields(data,values)}<label>${esc(t('message'))}<textarea id="pa-message" maxlength="2000" rows="3">${esc(values.personalMessage||'')}</textarea></label><details class="pa-more"${values.expiresAt||values.externalCompany?' open':''}><summary>${esc(t('more'))}</summary><div class="pa-grid"><label>${esc(t('companyOptional'))}<input id="pa-external-company" maxlength="140" value="${esc(values.externalCompany||'')}"></label><label>${esc(t('expires'))}<input type="date" name="accessExpiresAt" value="${esc(values.expiresAt?.slice(0,10)||'')}"></label></div><p class="pa-help">${esc(t('expiryHint'))}</p></details>${seatSummary(data)}<p class="pa-help">${esc(t('billing'))}</p>`;
-    dialog.querySelector('#pa-footer').innerHTML=button('back','overview')+button('review','review-invites');bindScope(dialog);
-    const renderCandidates=()=>{
-      const q=dialog.querySelector('#pa-search').value.toLowerCase(),company=dialog.querySelector('#pa-company-filter').value,dept=dialog.querySelector('#pa-dept-filter').value;
-      const visible=candidates.filter(c=>(!q||[c.email,c.displayName].join(' ').toLowerCase().includes(q))&&(!company||(c.externalCompany||c.companyName)===company)&&(!dept||(c.departmentIds||[]).includes(dept)));
-      dialog.querySelector('#pa-candidates').innerHTML=visible.map(c=>`<label class="pa-candidate"><input type="checkbox" value="${esc(c.email)}"${selectedEmails.has(c.email)?' checked':''}><span><strong>${esc(c.displayName||c.email)}</strong><small>${esc(c.email)}${c.externalCompany?' · '+esc(c.externalCompany):''}</small><small><b>${esc(candidateStatus(c))}</b></small></span></label>`).join('')||`<p class="pa-empty">${esc(t('noCandidates'))}</p>`;
-      const count=()=>{dialog.querySelector('#pa-selection-count').textContent=selectedEmails.size+' '+t('selected').toLowerCase();dialog.querySelector('#pa-select-visible').checked=visible.length>0&&visible.every(c=>selectedEmails.has(c.email));};
-      dialog.querySelectorAll('#pa-candidates input').forEach(node=>node.onchange=()=>{node.checked?selectedEmails.add(node.value):selectedEmails.delete(node.value);count();});
-      dialog.querySelector('#pa-select-visible').onchange=e=>{visible.forEach(c=>e.target.checked?selectedEmails.add(c.email):selectedEmails.delete(c.email));renderCandidates();};count();
+    $('[name=accessExpiresAt]').onchange=scope.onchange;scope.onchange();
+    $('#pa-footer').innerHTML=button('cancel','cancel')+button('send','send-invites');
+    const send=$('[data-pa-action="send-invites"]');
+    send.classList.add('pa-primary');
+    bind(dialog,'cancel',()=>dialog.close());
+    const valid=s=>s.length<=254&&/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(s);
+    const tokens=()=>[...new Set(norm(search.value).split(/[\s,;]+/).filter(Boolean))];
+    function add(emails){
+      for(const email of emails)if(!blocked.has(email)&&!chosen.has(email))chosen.set(email,{role:'viewer',person:directory.get(email)||{email}});
+      search.value='';errorIn(dialog,'');draw();search.focus();
+    }
+    function suggest(){
+      const q=norm(search.value),co=group.open&&$('#pa-company-filter').value,dep=group.open&&$('#pa-dept-filter').value;
+      const emails=tokens(),typed=emails.length&&emails.every(valid);
+      const visible=typed?emails:[...directory.keys()].filter(email=>{
+        const p=directory.get(email);
+        return (q||group.open)&&(!co||co===company(p))&&(!dep||p.departmentIds?.map(String).includes(dep))&&norm([p.displayName,email].join(' ')).includes(q);
+      });
+      const available=visible.filter(e=>!blocked.has(e)&&!chosen.has(e));
+      matches.replaceChildren();
+      function option(title,list,reason){
+        const b=document.createElement('button');b.type='button';b.disabled=!!reason;
+        b.textContent=[title,reason].filter(Boolean).join(' · ');b.onclick=()=>add(list);matches.append(b);
+      }
+      if(available.length>1&&(typed||group.open))option(`${t('selectVisible')} (${available.length})`,available);
+      for(const email of visible.slice(0,8)){
+        const p=directory.get(email);
+        option([p?.displayName,email].filter(Boolean).join(' · '),[email],blocked.has(email)?t(blocked.get(email)):chosen.has(email)?'✓':'');
+      }
+      if(visible.length>8){
+        const more=document.createElement('small');more.textContent=`8 / ${visible.length} · ${t('search')}`;matches.append(more);
+      }
+      if(!visible.length&&(q||group.open))matches.textContent=t('noCandidates');
+      const count=chosen.size+(typed?available.length:0);
+      send.textContent=count?`${count} ${t(count===1?'sendOne':'send').toLocaleLowerCase()}`:t('send');
+      send.disabled=!count||!!(q&&!typed);
+    }
+    function draw(){
+      picked.innerHTML=[...chosen].map(([email,{role,person}])=>`<div class="pa-choice">
+        <div><strong>${esc(person.displayName||email)}</strong>${person.displayName?`<small>${esc(email)}</small>`:''}</div>
+        <select aria-label="${esc(t('rights')+' '+email)}">${roleNames.map(r=>opt(r,t(r),role)).join('')}</select>
+        <button type="button" class="pa-button" aria-label="${esc(t('removePerson')+' '+email)}">×</button>
+        ${role==='viewer'?'':`<small>${esc(t(role+'Hint'))}</small>`}</div>`).join('');
+      [...chosen].forEach(([email,item],i)=>{
+        const row=picked.children[i];
+        row.querySelector('button').onclick=()=>{chosen.delete(email);draw();search.focus();};
+        row.querySelector('select').onchange=e=>{item.role=e.target.value;draw();picked.children[i].querySelector('select').focus();};
+      });
+      suggest();
+    }
+    search.oninput=()=>{errorIn(dialog,'');suggest();};
+    search.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();matches.querySelector('button:enabled')?.click();}};
+    search.onpaste=e=>{
+      const list=e.clipboardData.getData('text').trim().split(/[\s,;]+/).filter(Boolean).map(norm);
+      if(list.length>1){e.preventDefault();search.value=list.join(', ');suggest();
+        if(list.every(valid)&&!list.some(s=>blocked.has(s)))add(list);}
     };
-    ['#pa-search','#pa-company-filter','#pa-dept-filter'].forEach(sel=>dialog.querySelector(sel).addEventListener('input',renderCandidates));renderCandidates();
-    bind(dialog,'overview',()=>renderOverview(dialog,data));
-    bind(dialog,'review-invites',()=>{
-      const rights=readRights(dialog),newEmails=dialog.querySelector('#pa-emails').value;
-      const addresses=[...new Set([...selectedEmails,...newEmails.split(/[\s,;]+/).filter(Boolean).map(s=>s.trim().toLowerCase())])];
-      if(!addresses.length)throw new Error(t('selectPerson'));
-      for(const email of addresses)if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new Error(t('invalidEmail')+email);
-      const value={...rights,newEmails,personalMessage:dialog.querySelector('#pa-message').value,externalCompany:dialog.querySelector('#pa-external-company').value,people:addresses.map(email=>candidates.find(c=>c.email.toLowerCase()===email.toLowerCase())||{email,displayName:email.split('@')[0]})};
-      renderReview(dialog,data,value);
+    group.ontoggle=()=>{if(group.isConnected&&search.isConnected&&!dialog.oncancel)suggest()};$('#pa-company-filter').onchange=$('#pa-dept-filter').onchange=suggest;
+    draw();dialog.scrollTop=0;search.focus();
+    bind(dialog,'send-invites',async node=>{
+      const list=tokens();
+      if(list.some(e=>!valid(e)))throw new Error(t('invalidEmail')+search.value);
+      if(list.length)add(list);
+      if(!chosen.size)return;
+      let rights;
+      try{rights=readRights(dialog);}catch(e){$('#pa-options').open=true;throw e;}
+      if(rights.scopeKind!=='project'&&[...chosen.values()].some(p=>p.role==='manager')){
+        $('#pa-options').open=true;throw new Error(t('managerHint'));
+      }
+      const personalMessage=$('#pa-message').value,externalCompany=$('#pa-external-company').value;
+      dialog.querySelectorAll('button,input,textarea,select').forEach(n=>n.disabled=true);
+      dialog.oncancel=e=>e.preventDefault();node.textContent=t('busy');
+      const results=[];
+      for(const [email,{role,person}] of chosen){
+        try{
+          const result=await api('/api/invitations',{action:'create',projectId:data.projectId,email,displayName:person.displayName||email.split('@')[0],projectRole:role,scopeKind:rights.scopeKind,departmentIds:rights.departmentIds,accessExpiresAt:rights.expiresAt,personalMessage,externalCompany:person.externalCompany||externalCompany});
+          results.push({email,...result});
+        }catch(error){results.push({email,error:error.message});}
+      }
+      dialog.oncancel=null;renderResults(dialog,data,results);$('[data-pa-action="close"]').disabled=false;
     });
   }
   function seatSummary(data) {const s=data.seats||{},limit=s.limit??data.seatLimit;if(limit==null)return '';return `<p class="pa-seats">${esc(t('seats'))}: ${esc(s.active??data.activeUsers??0)} / ${esc(limit)} · ${esc(s.pending??data.pendingInvites??0)} ${esc(t('reserved'))}${s.available!=null?' · '+esc(s.available)+' '+esc(t('available')):''}</p>`;}
-  function renderReview(dialog,data,value) {
-    const depts=(value.departmentIds||[]).map(id=>(data.departments||[]).find(d=>d.id===id)?.name||id).join(', ');
-    dialog.querySelector('#pa-body').innerHTML=`<h3>${esc(t('review'))}</h3><dl class="pa-review"><dt>${esc(t('project'))}</dt><dd>${esc(data.project.name)}</dd><dt>${esc(t('rights'))}</dt><dd>${esc(t(value.role))}</dd><dt>${esc(t('scope'))}</dt><dd>${esc(scopeText(value))}${depts?' · '+esc(depts):''}</dd><dt>${esc(t('expires'))}</dt><dd>${esc(readableDate(value.expiresAt))}</dd></dl><h3>${value.people.length} ${esc(t('selected').toLowerCase())}</h3><ul class="pa-recipient-list">${value.people.map(p=>`<li><strong>${esc(p.displayName||p.email)}</strong><span>${esc(p.email)}</span></li>`).join('')}</ul><p class="pa-help">${esc(t('snapshot'))}</p>${value.personalMessage?`<blockquote>${esc(value.personalMessage)}</blockquote>`:''}${seatSummary(data)}`;
-    dialog.querySelector('#pa-footer').innerHTML=button('back','back-edit')+button('send','send-invites');
-    bind(dialog,'back-edit',()=>renderInvite(dialog,data,value));bind(dialog,'send-invites',async node=>{
-      dialog.querySelectorAll('button').forEach(b=>b.disabled=true);node.textContent=t('busy');const results=[];
-      for(const p of value.people){try{const result=await api('/api/invitations',{action:'create',projectId:data.projectId,email:p.email,displayName:p.displayName||p.email.split('@')[0],projectRole:value.role,scopeKind:value.scopeKind,departmentIds:value.departmentIds,accessExpiresAt:value.expiresAt,personalMessage:value.personalMessage,externalCompany:p.externalCompany||value.externalCompany});results.push({email:p.email,...result});}catch(error){results.push({email:p.email,error:error.message});}}
-      renderResults(dialog,data,results);dialog.querySelector('[data-pa-action="close"]').disabled=false;
-    });
-  }
   function renderResults(dialog,data,results) {
     dialog.querySelector('#pa-body').innerHTML=`<h3>${esc(t('delivery'))}</h3><div class="pa-member-list">${results.map((r,i)=>`<article class="pa-person"><strong>${esc(r.email)}</strong><p>${r.error?`${statusBadge('failedRequest')} ${esc(r.error)}`:statusBadge(r.deliveryStatus||'notSent')}</p>${r.inviteUrl?`<label>${esc(t('link'))}<input type="text" readonly value="${esc(r.inviteUrl)}" id="pa-link-${i}"></label>${button('copy','copy-link',`data-index="${i}"`)}`:''}</article>`).join('')}</div>`;
     dialog.querySelector('#pa-footer').innerHTML=button('people','refresh-people')+button('done','done');bind(dialog,'done',()=>dialog.close());bind(dialog,'refresh-people',()=>open(data.projectId));bind(dialog,'copy-link',async node=>{const input=dialog.querySelector('#pa-link-'+node.dataset.index);try{await navigator.clipboard.writeText(input.value);node.textContent=t('copied');}catch{input.focus();input.select();}});
@@ -542,7 +597,7 @@
       }
     }
     if(app==='gantt')applyRequestedProject();
-    if(!doc.getElementById('pa-frame-style')){const link=doc.createElement('link');link.id='pa-frame-style';link.rel='stylesheet';link.href='/css/project-access.css?v=20261203-project-access';doc.head.append(link);}
+    if(!doc.getElementById('pa-frame-style')){const link=doc.createElement('link');link.id='pa-frame-style';link.rel='stylesheet';link.href='/css/project-access.css?v=20261216-participants';doc.head.append(link);}
     let bar=doc.getElementById('pa-project-toolbar');
     if(!bar){bar=doc.createElement('div');bar.id='pa-project-toolbar';bar.className='pa-toolbar';bar.dataset.noPrint='true';const container=app==='gantt'?doc.querySelector('.gantt-shell'):doc.querySelector('.projects-infinite-panel');if(!container)return;container.prepend(bar);}
     const projects=Object.entries(st().projects?.byId||{}).filter(([,p])=>!p.deletedAt&&!p.deleted);

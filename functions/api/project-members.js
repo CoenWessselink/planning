@@ -69,7 +69,7 @@ export async function onRequestPost(context) {
     const projectId=String(body.projectId||'');requireProjectManager(user,projectId);
     const {id,state}=await readProject(db,projectId),email=normalizeEmail(body.email);
     const existing=await db.prepare('SELECT * FROM cws_project_members WHERE company_id=? AND project_id=? AND lower(email)=lower(?)').bind(tenantId,id,email).first();
-    if(!existing)throw httpError('Deze persoon heeft geen projecttoegang. Gebruik Mensen uitnodigen.',404,'PROJECT_MEMBER_NOT_FOUND');
+    if(!existing)throw httpError('Deze persoon heeft geen projecttoegang. Gebruik Uitnodigen.',404,'PROJECT_MEMBER_NOT_FOUND');
     if(body.action==='revoke') {
       const authority=projectManagementGate(tenantId,identity.email,id);
       const result=await db.batch([
