@@ -1,5 +1,12 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Hoe wil je starten?":{"en":"How would you like to start?","de":"Wie möchten Sie starten?"},
+  "Mijn Excel importeren":{"en":"Import my Excel","de":"Meine Excel-Datei importieren"},
+  "Een branchevoorbeeld gebruiken":{"en":"Use an industry example","de":"Ein Branchenbeispiel verwenden"},
+  "Leeg beginnen":{"en":"Start empty","de":"Leer beginnen"},
+  "Later importeren":{"en":"Import later","de":"Später importieren"},
+  "Je begint met een lege omgeving. De importassistent opent zodra je toegang actief is. Annuleren of later importeren kan altijd.":{"en":"You start with an empty workspace. The import assistant opens once your access is active. You can always cancel or import later.","de":"Sie beginnen mit einer leeren Umgebung. Der Importassistent öffnet sich, sobald Ihr Zugang aktiv ist. Sie können jederzeit abbrechen oder später importieren."},
+  "Je begint zonder voorbeeldprojecten. Je kunt later projecten, voorbeelden en een import toevoegen.":{"en":"You start without example projects. You can add projects, examples or an import later.","de":"Sie beginnen ohne Beispielprojekte. Sie können später Projekte, Beispiele oder einen Import hinzufügen."},
   "14 dagen gratis proberen": {"en": "Try free for 14 days", "de": "14 Tage kostenlos testen"},
   "Abonnement kiezen": {"en": "Choose a subscription", "de": "Abonnement wählen"},
   "De proefperiode start bij het aanmaken van je bedrijf en stopt automatisch. Je betaalt niets.": {"en": "Your free trial starts when you create your company and ends automatically. You will not be charged.", "de": "Die kostenlose Testphase beginnt mit dem Anlegen Ihres Unternehmens und endet automatisch. Es fallen keine Kosten an."},

@@ -37,6 +37,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         if (!window.CWSCompany?.planningOnly?.()) AppsMenu.render();
         Router.markReady();
         document.body.dataset.cwsReady = "true";
+        window.CWSSmartImport?.startOnboarding?.();
         window.CWSDemo?.mount?.();
 
         const runDemoData = () => {

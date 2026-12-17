@@ -233,5 +233,14 @@
     else{const result=api().mutate('smart_import_undone',{target:lastApplied.plan.target},draft=>M.apply(draft,lastApplied.plan,{undo:true}));if(result?.ok===false)throw Error(result.errors?.[0]||'IMPORT_CONFLICT');if(!await api().persistNow('smart-import-undo')||api().hasPendingChanges?.())throw Error(t('Herstel is nog niet centraal bevestigd. Probeer opnieuw op te slaan.'));}
   }
   document.getElementById("workspaceImport")?.addEventListener("click",open);
-  window.CWSSmartImport={open,undo};
+  function startOnboarding(){
+    const identity=window.CWSCompany?.get?.(),user=api()?.getCurrentUser?.();
+    if(!identity?.companyId||!identity.email||identity.supportSession||user?.accessScope==='projects'||!['admin','planner'].includes(user?.role))return;
+    const key='cws.start-import.r01:'+identity.companyId+':'+encodeURIComponent(identity.email.toLowerCase());
+    let intent;try{intent=JSON.parse(localStorage.getItem(key)||'null');}catch{return;}
+    if(!intent)return;try{localStorage.removeItem(key);}catch{}
+    if(!Number.isFinite(intent.expiresAt)||Date.now()>intent.expiresAt||!api().hasPermission?.('edit_projects'))return;
+    open();
+  }
+  window.CWSSmartImport={open,undo,startOnboarding};
 })();
