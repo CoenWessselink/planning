@@ -3,6 +3,9 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Laat CWS voorstellen":{"en":"Let CWS suggest","de":"CWS vorschlagen lassen"},
+  "Doel voor dit werkblad of tabelblok":{"en":"Destination for this sheet or table block","de":"Ziel für dieses Arbeitsblatt oder diesen Tabellenblock"},
+  "Importeer een vrij bord afzonderlijk van projecten, taken en resources.":{"en":"Import a free board separately from projects, tasks and resources.","de":"Importieren Sie ein freies Planboard getrennt von Projekten, Aufgaben und Ressourcen."},
   "Meerdere fasen komen overeen. Maak de fasenaam uniek.":{"en":"Multiple phases match. Make the phase name unique.","de":"Mehrere Phasen stimmen überein. Verwenden Sie einen eindeutigen Phasennamen."},
   "Kies een ondersteund importdoel.":{"en":"Choose a supported import destination.","de":"Wählen Sie ein unterstütztes Importziel."},
   "Deze veldkoppeling is niet toegestaan.":{"en":"This field mapping is not allowed.","de":"Diese Feldzuordnung ist nicht erlaubt."},

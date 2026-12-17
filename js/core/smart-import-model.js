@@ -365,10 +365,30 @@
     const counts={add:0,update:0,skip:0};items.forEach(item=>counts[item.action]++);
     return {version:1,target,items,operations,errors,counts,ok:errors.length===0};
   }
+  function suggestTarget(sheet,recognition=recognize(sheet)){
+    const mapped=new Set(Object.values(recognition.mapping));
+    return mapped.has('task')||mapped.has('taskId')?'tasks':mapped.has('person')||mapped.has('email')||mapped.has('kind')?'resources':'projects';
+  }
+  function buildCombinedPlan(state,rows,options={}){
+    const targets=[...new Set(rows.filter(row=>row.selected!==false).map(row=>row.target||options.target||'projects'))];
+    if(targets.some(target=>!['projects','resources','tasks'].includes(target)))throw Error('TARGET_INVALID');
+    let draft=clone(state);const touched=new Map(),items=[],errors=[],counts={add:0,update:0,skip:0};
+    // Match task references against the projects and resources in the same
+    // reviewed transaction. Never create partial records before confirmation.
+    for(const target of ['projects','resources','tasks'].filter(target=>targets.includes(target))){
+      const plan=buildPlan(draft,rows.filter(row=>(row.target||options.target||'projects')===target),{...options,target});
+      items.push(...plan.items.map(item=>({...item,target})));errors.push(...plan.errors);for(const key of Object.keys(counts))counts[key]+=plan.counts[key];
+      if(!plan.ok)continue;
+      for(const op of plan.operations){const key=stable(op.path);if(!touched.has(key))touched.set(key,{path:op.path,before:clone(get(state,op.path))});}
+      draft=apply(draft,plan);
+    }
+    const operations=[...touched.values()].map(op=>({...op,after:clone(get(draft,op.path))})).filter(op=>stable(op.before)!==stable(op.after));
+    return {version:1,target:targets.length===1?targets[0]:'mixed',targets,items,errors,counts,operations,ok:!errors.length};
+  }
   function apply(state,plan,{undo=false}={}){
     if(!plan?.ok||plan.version!==1)throw Error('PLAN_INVALID');
     for(const op of plan.operations)if(stable(get(state,op.path))!==stable(undo?op.after:op.before))throw Error('IMPORT_CONFLICT');
     const draft=clone(state);for(const op of plan.operations)set(draft,op.path,undo?op.before:op.after);return draft;
   }
-  root.CWSSmartImportModel=Object.freeze({fields,norm,hash,stable,hours,date,validDate,weekStart,paste,recognize,columnName,cellRange,shapeSheet,findBlocks,coverage,records,buildPlan,apply});
+  root.CWSSmartImportModel=Object.freeze({fields,norm,hash,stable,hours,date,validDate,weekStart,paste,recognize,columnName,cellRange,shapeSheet,findBlocks,coverage,records,suggestTarget,buildPlan,buildCombinedPlan,apply});
 })(typeof window==='undefined'?globalThis:window);

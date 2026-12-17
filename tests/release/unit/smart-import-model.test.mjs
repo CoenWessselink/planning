@@ -43,6 +43,19 @@ test('Excel 1900 and 1904 systems produce the same confirmed calendar date',()=>
   const n=(Date.UTC(2026,11,14)-Date.UTC(1899,11,30))/86400000;assert.equal(M.date(n).value,'2026-12-14');assert.equal(M.date(n-1462,{dateSystem:'1904'}).value,'2026-12-14');
   const sheet={name:'Mac',dateSystem:'1904',rows:[{rowNo:1,values:['Projectnummer','Projectnaam','Start']},{rowNo:2,values:['0012','Hal',n-1462]}]};assert.equal(M.records(sheet,M.recognize(sheet),{target:'projects'}).records[0].values.start,'2026-12-14');
 });
+test('mixed files resolve new projects and dependent tasks in one reversible proposal',()=>{
+  const project=source('Projectnummer\tProjectnaam\tUren\n0014\tHal\t80').map(row=>({...row,target:'projects'})),tasks=source('Projectnummer\tTaak-ID\tTaak\tUren\tVoorganger\n0014\tT1\tTekenen\t40\t\n0014\tT2\tMaken\t40\tT1FS','tasks').map(row=>({...row,target:'tasks'})),before=empty(),rows=[...tasks,...project],plan=M.buildCombinedPlan(before,rows);
+  assert.equal(plan.ok,true);assert.deepEqual(plan.counts,{add:3,update:0,skip:0});assert.equal(plan.target,'mixed');assert.equal(Object.keys(before.projects.byId).length,0);
+  const after=M.apply(before,plan),pid=after.projects.order[0],model=after.ganttV2.byProject[pid];assert.equal(after.projects.byId[pid].nr,'0014');assert.equal(model.rows.length,2);assert.equal(model.rows[1].predecessor,model.rows[0].id+'FS');assert.equal(model.rows.reduce((sum,row)=>sum+row.manualHours,0),80);assert.deepEqual(model.sched,{});
+  const again=M.buildCombinedPlan(after,rows);assert.equal(again.ok,true);assert.deepEqual(again.counts,{add:0,update:0,skip:3});assert.equal(again.operations.length,0);assert.deepEqual(M.apply(after,plan,{undo:true}),before);
+});
+test('an invalid part blocks a mixed transaction and selective dependencies cannot point at excluded source work',()=>{
+  const projects=source('Projectnummer\tProjectnaam\n0014\tHal').map(row=>({...row,target:'projects'})),resources=source('Naam\tEmail\nJan\tjan@example.test','resources').map(row=>({...row,target:'resources'})),before=empty(),plan=M.buildCombinedPlan(before,[...projects,...resources]);assert.equal(plan.ok,false);assert(plan.errors.some(error=>error.code==='RESOURCE_CREATE_CONFIRM'));assert.throws(()=>M.apply(before,plan),/PLAN_INVALID/);assert.deepEqual(before,empty());
+  const tasks=source('Projectnummer\tTaak-ID\tTaak\tVoorganger\n0014\tT1\tTekenen\t\n0014\tT2\tMaken\tT1FS','tasks').map((row,i)=>({...row,target:'tasks',selected:i!==0}));const dependent=M.buildCombinedPlan(before,[...projects,...tasks]);assert.equal(dependent.ok,false);assert(dependent.errors.some(error=>error.code==='PREDECESSOR_INVALID'));
+});
+test('suggestions use task and resource identities and leave the destination explicitly selectable',()=>{
+  for(const [raw,target]of [['Projectnummer\tProjectnaam\n12\tHal','projects'],['Projectnummer\tTaak\n12\tMaken','tasks'],['Employee\tEmail\nJan\tjan@example.test','resources']])assert.equal(M.suggestTarget(M.paste(raw)),target);
+});
 
 test('Dutch, English and German lists with reordered columns and preceding context produce the same project fields',()=>{
   const examples=[
