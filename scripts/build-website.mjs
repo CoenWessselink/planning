@@ -36,6 +36,8 @@ if(origin){
   await writeFile(path.join(out,'_redirects'),['/app/* '+parsed.origin+'/app/:splat 302','/beheer/* '+parsed.origin+'/beheer/:splat 302','/uitnodiging/* '+parsed.origin+'/uitnodiging/:splat 302'].join('\n')+'\n');
 }
 growth(out,0);
+import {addSiteShell} from './growth/site-shell.mjs';
+await addSiteShell(out);
 import {addTrialNavigation} from './growth/trial-navigation.mjs';
 await addTrialNavigation(out);
 const files=[];
