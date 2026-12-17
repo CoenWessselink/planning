@@ -41,22 +41,26 @@ async function expectPlanningOnly(page) {
   }))).toEqual({scope:'projects',menu:false,active:'gantt',enabled:['gantt'],switchable:['gantt']});
 }
 
-test('project invitation review and honest mail result work on desktop and phone, without changing planning',async({page,context,request,baseURL},info)=>{
+test('project invitation selection and honest mail result work on desktop and phone, without changing planning',async({page,context,request,baseURL},info)=>{
   const company=await fixture(request,baseURL);
   for(const [email,displayName,departmentId] of [['montage@example.test','Montage collega','MONT'],['engineering@example.test','Engineering collega','ENG']]){
     const member=await request.put('/api/users',{headers:headers(baseURL,ADMIN,company.id),data:{email,displayName,role:'afdelingsplanner',departmentIds:[departmentId],active:true}});expect(member.ok(),await member.text()).toBe(true);
   }
   await select(context,baseURL,company.id);const f=await app(page);
-  await expect(f.locator('#pa-project-toolbar')).toBeVisible();await f.locator('#pa-project-select').selectOption('P-B');await f.getByRole('button',{name:'Mensen uitnodigen',exact:true}).click();
-  const dlg=page.locator('#projectAccessDialog');await expect(dlg).toBeVisible();await expect(dlg.locator('#pa-subtitle')).toHaveText('Project Beta');
+  await f.locator('#pa-project-select').selectOption('P-B');await f.locator('[data-pa-open=invite]').click();
+  const dlg=page.locator('#projectAccessDialog');await expect(dlg.locator('#pa-subtitle')).toHaveText('Project Beta');
   for(const width of [1440,390]){await page.setViewportSize({width,height:900});const box=await dlg.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);await info.attach('uitnodigen-'+width,{body:await page.screenshot(),contentType:'image/png'});}
-  await expect(dlg.locator('#pa-rights-summary')).toContainText('Geen opmerkingen');
-  await dlg.locator('#pa-role').selectOption('member');
-  await expect(dlg.locator('#pa-rights-summary')).toContainText('eigen toegewezen taken');
-  await dlg.locator('#pa-company-filter').selectOption(company.name);await dlg.locator('#pa-dept-filter').selectOption('MONT');await expect(dlg.locator('.pa-candidate')).toHaveCount(1);await dlg.locator('#pa-select-visible').check();await dlg.locator('#pa-emails').fill('second@example.test; second@example.test');await dlg.locator('#pa-role').selectOption('planner');await dlg.locator('#pa-scope').selectOption('departments');await dlg.locator('[name=departmentIds][value=MONT]').check();await dlg.locator('#pa-message').fill('Graag de montageplanning controleren.');
-  await dlg.getByRole('button',{name:'Uitnodigingen controleren'}).click();await expect(dlg).toContainText('Project Beta');await expect(dlg).toContainText('2 geselecteerde personen');await expect(dlg).toContainText('Montage');await expect(dlg).toContainText('Nieuwe afdelingsleden krijgen niet automatisch toegang.');
-  await dlg.getByRole('button',{name:'Uitnodigingen versturen'}).click();await expect(dlg.getByRole('heading',{name:'Resultaat per persoon'})).toBeVisible();await expect(dlg.locator('.pa-person')).toHaveCount(2);await expect(dlg).toContainText('Niet verstuurd · link beschikbaar');
-  const result=await request.get('/api/project-members?projectId=P-B',{headers:headers(baseURL,ADMIN,company.id)});const data=await result.json();expect(data.invitations.map(i=>i.email).sort()).toEqual(['montage@example.test','second@example.test']);expect(data.invitations.every(i=>i.projectRole==='planner'&&i.scopeKind==='departments'&&i.departmentIds.join()==='MONT')).toBe(true);
+  await dlg.locator('#pa-group summary').click();await dlg.locator('#pa-company-filter').selectOption(company.name);await dlg.locator('#pa-dept-filter').selectOption('MONT');
+  await expect(dlg.locator('#pa-matches button')).toHaveCount(1);await expect(dlg.locator('#pa-matches button')).toBeDisabled();
+  await dlg.locator('#pa-group summary').click();
+  await dlg.locator('#pa-search').fill('first@example.test; second@example.test; second@example.test');await dlg.locator('#pa-search').press('Enter');
+  await expect(dlg.locator('#pa-picked .pa-choice')).toHaveCount(2);
+  await dlg.getByRole('combobox',{name:'Rechten first@example.test',exact:true}).selectOption('member');await expect(dlg.locator('#pa-picked')).toContainText('eigen toegewezen taken');
+  for(const email of ['first@example.test','second@example.test'])await dlg.getByRole('combobox',{name:'Rechten '+email,exact:true}).selectOption('planner');
+  await dlg.locator('#pa-options summary').click();await dlg.locator('#pa-scope').selectOption('departments');await dlg.locator('[name=departmentIds][value=MONT]').check();
+  await dlg.locator('#pa-message').locator('..').locator('summary').click();await dlg.locator('#pa-message').fill('Graag de montageplanning controleren.');
+  await dlg.locator('[data-pa-action=send-invites]').click();await expect(dlg.getByRole('heading',{name:'Resultaat per persoon'})).toBeVisible();await expect(dlg.locator('.pa-person')).toHaveCount(2);await expect(dlg).toContainText('Niet verstuurd · link beschikbaar');
+  const result=await request.get('/api/project-members?projectId=P-B',{headers:headers(baseURL,ADMIN,company.id)});const data=await result.json();expect(data.invitations.map(i=>i.email).sort()).toEqual(['first@example.test','second@example.test']);expect(data.invitations.every(i=>i.projectRole==='planner'&&i.scopeKind==='departments'&&i.departmentIds.join()==='MONT')).toBe(true);
   const state=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,ADMIN,company.id)});expect(Object.keys((await state.json()).projects.byId)).toEqual(['P-A','P-B']);
 });
 
@@ -304,11 +308,11 @@ test('own-task member updates progress in the project dialog and hidden work rem
 });
 
 test('project access can be changed and revoked in the overview and revocation reaches an already open guest',async({page,context,browser,request,baseURL})=>{
-  const email=unique('revoke')+'@example.test',company=await fixture(request,baseURL,email),inv=await invite(request,baseURL,company,email,'P-A');const guest=await guestContext(browser,baseURL,email);try{await accept(guest,baseURL,email,inv);const guestPage=await guest.newPage();await app(guestPage,'gantt','&projectId=P-A');await select(context,baseURL,company.id);const f=await app(page);await f.locator('#pa-project-select').selectOption('P-A');await f.locator('#pa-project-toolbar').getByRole('button',{name:'Mensen & rechten',exact:true}).click();const dlg=page.locator('#projectAccessDialog');await dlg.getByRole('button',{name:'Rechten wijzigen',exact:true}).click();await dlg.locator('#pa-role').selectOption('planner');await dlg.getByRole('button',{name:'Opslaan',exact:true}).click();await expect(page.locator('#projectAccessDialog .pa-person').first()).toContainText('Planning bewerken');await page.locator('#projectAccessDialog').getByRole('button',{name:'Toegang intrekken',exact:true}).click();await page.locator('#projectAccessDialog').getByRole('button',{name:'Toegang intrekken',exact:true}).click();await expect(page.locator('#projectAccessDialog .pa-person').first()).toContainText('Ingetrokken');const check=await guest.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,email,company.id)});expect(check.status()).toBe(403);expect(await guestPage.evaluate(()=>fetch('/api/state?payload=raw-state').then(response=>response.status))).toBe(403);await expect(guestPage.locator('body')).toHaveAttribute('data-company-blocked','true');await expect(guestPage.getByRole('button',{name:'Opnieuw openen',exact:true})).toBeVisible();
+  const email=unique('revoke')+'@example.test',company=await fixture(request,baseURL,email),inv=await invite(request,baseURL,company,email,'P-A');const guest=await guestContext(browser,baseURL,email);try{await accept(guest,baseURL,email,inv);const guestPage=await guest.newPage();await app(guestPage,'gantt','&projectId=P-A');await select(context,baseURL,company.id);const f=await app(page);await f.locator('#pa-project-select').selectOption('P-A');await f.locator('[data-pa-open=people]').click();const dlg=page.locator('#projectAccessDialog');await dlg.locator('.pa-directory-table tr').filter({hasText:email}).locator('summary').click();await dlg.locator('.pa-directory-table tr').filter({hasText:email}).locator('[data-pa-action=edit-member]').click();await dlg.locator('#pa-role').selectOption('planner');await dlg.getByRole('button',{name:'Opslaan',exact:true}).click();const row=page.locator('#projectAccessDialog .pa-directory-table tr').filter({hasText:email});await expect(row).toContainText('Planning bewerken');await row.locator('summary').click();await row.locator('[data-pa-action=revoke-member]').click();await page.locator('#projectAccessDialog [data-pa-action=confirm-action]').click();await expect(row).toContainText('Ingetrokken');const check=await guest.request.get('/api/state?payload=raw-state',{headers:headers(baseURL,email,company.id)});expect(check.status()).toBe(403);expect(await guestPage.evaluate(()=>fetch('/api/state?payload=raw-state').then(response=>response.status))).toBe(403);await expect(guestPage.locator('body')).toHaveAttribute('data-company-blocked','true');await expect(guestPage.getByRole('button',{name:'Opnieuw openen',exact:true})).toBeVisible();
   }finally{await guest.close();}
 });
 
-for(const [locale,heading,review] of [['en','Invite people','Review invitations'],['de','Personen einladen','Einladungen prüfen']])test('project invitation form uses '+locale+' consistently',async({page,context,request,baseURL})=>{const company=await fixture(request,baseURL);await select(context,baseURL,company.id);const f=await app(page,'projecten','&lang='+locale);await f.getByRole('button',{name:heading,exact:true}).click();await expect(page.locator('#pa-title')).toHaveText(heading);await expect(page.locator('#projectAccessDialog').getByRole('button',{name:review,exact:true})).toBeVisible();await expect(page.locator('#projectAccessDialog')).not.toContainText('Mensen uitnodigen');});
+for(const [locale,heading,review] of [['en','Invite participants','Send invitations'],['de','Teilnehmer einladen','Einladungen senden']])test('project invitation form uses '+locale+' consistently',async({page,context,request,baseURL})=>{const company=await fixture(request,baseURL);await select(context,baseURL,company.id);const f=await app(page,'projecten','&lang='+locale);await f.locator('[data-pa-open=invite]').click();await expect(page.locator('#pa-title')).toHaveText(heading);await expect(page.locator('#projectAccessDialog').getByRole('button',{name:review,exact:true})).toBeVisible();await expect(page.locator('#projectAccessDialog')).not.toContainText('Mensen uitnodigen');});
 
 
 test('existing company viewer receives additive editing in one project and stays viewer elsewhere',async({browser,request,baseURL})=>{
@@ -528,10 +532,10 @@ test('planning access table differentiates company, project, department and pend
   await expect(table.locator('tbody tr:visible')).toHaveCount(1);
   await app(page);
   await page.evaluate(()=>window.CWS_ProjectAccess.open('P-B','invite'));
-  const candidate=page.locator('.pa-candidate').filter({hasText:email});
-  await expect(candidate).toContainText('Geen toegang tot dit project');
-  await expect(candidate).toContainText('In afwachting');
-  await expect(candidate.locator('input')).not.toBeChecked();
+  await page.locator('#pa-search').fill(email);
+  const candidate=page.locator('#pa-matches button').filter({hasText:email});
+  await expect(candidate).toContainText('Al uitgenodigd');
+  await expect(candidate).toBeDisabled();
 });
 
 test('Gantt invitation roster follows the current project and separates pending guests from participants',async({request,baseURL,page,context,browser})=>{
@@ -542,20 +546,19 @@ test('Gantt invitation roster follows the current project and separates pending 
   try{await accept(guest,baseURL,email,inv);}finally{await guest.close();}
   await invite(request,baseURL,company,email,'P-B');
   const f=await app(page,'gantt','&projectId=P-A');
-  const dialog=page.locator('#projectAccessDialog'), roster=dialog.locator('.pa-roster');
-  await f.locator('[data-pa-open=invite]').click();
+  const dialog=page.locator('#projectAccessDialog'), roster=dialog.locator('.pa-directory-table');
+  await f.locator('[data-pa-open=people]').click();
   await expect(roster).toContainText(email);
   await expect(roster).toContainText('Montage');
   await expect(roster).toContainText(ADMIN);
   await expect(roster.locator('tbody tr')).toHaveCount(2);
   await dialog.locator('.pa-close').click();
   await page.evaluate(()=>document.getElementById('appFrame').contentWindow.CWS_GanttFrameAPI.selectProject('P-B'));
-  await f.locator('[data-pa-open=invite]').click();
+  await f.locator('[data-pa-open=people]').click();
   await expect(dialog.locator('#pa-subtitle')).toHaveText('Project Beta');
   await expect(roster.locator('tbody tr')).toHaveCount(1);
   await expect(roster).not.toContainText(email);
-  await dialog.locator('.pa-participants summary').click();
-  await expect(dialog.locator('.pa-participants details')).toContainText(email);
+  await expect(dialog.locator('.pa-invite-list')).toContainText(email);
   await dialog.locator('.pa-close').click();
   await f.locator('[data-pa-open=people]').click();
   await expect(roster).toContainText(ADMIN);
