@@ -48,7 +48,7 @@
   let splitRows = Object.create(null);
 
   let personal = null, personalWarning = "";
-  const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classicLines","cardSize","cardDetail","cardColour","columns","columnWidths","workColumnOrder","workHiddenColumns","workColumnWidths","workSort","rowOrder","collapsed","groups","leftWidth","layout","lens","scale","weekend","datedPeriod","savedViews","status","resourceType","workStatus","workOwner","zoom","filtersOpen","panel","r02"];
+  const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classicLines","cardSize","cardDetail","cardColour","columns","columnWidths","workColumnOrder","workHiddenColumns","workColumnWidths","workSort","axisByPresentation","contentZoom","mobilePresentation","rowOrder","collapsed","groups","leftWidth","layout","lens","scale","weekend","datedPeriod","savedViews","status","resourceType","workStatus","workOwner","zoom","filtersOpen","panel","r02"];
   function connectPreferences() {
     const company = W.parent?.CWSCompany, identity = company?.get?.();
     if (!identity?.companyId || !identity.email || identity.supportSession || api()?.recovery?.isLocalTestMode?.() || appState().meta?.fictitious) return;
@@ -129,6 +129,8 @@
     v.workColumnOrder=orderKeys(v.workColumnOrder).slice(0,120);v.workHiddenColumns=orderKeys(v.workHiddenColumns).slice(0,120);
     v.workColumnWidths=Object.fromEntries(Object.entries(v.workColumnWidths||{}).filter(([key,value])=>typeof key==='string'&&Number.isFinite(Number(value))).slice(0,120).map(([key,value])=>[key,Math.max(70,Math.min(800,Number(value)))]));
     if(!v.workSort||typeof v.workSort.key!=='string'||!['asc','desc'].includes(v.workSort.direction))v.workSort=null;
+    v.axisByPresentation=Object.fromEntries(Object.entries(v.axisByPresentation||{}).filter(([key,value])=>/^(work|people|resources):[a-z-]+$/.test(key)&&['top','left'].includes(value)).slice(0,40));
+    v.contentZoom=Math.max(25,Math.min(200,Number(v.contentZoom)||100));v.mobilePresentation=v.mobilePresentation==='planning'?'planning':'list';
     v.orders=Object.fromEntries(["table","classic","calendar","weekdays"].map(key=>[key,orderKeys(v.orders?.[key])]));
     if(!['small','normal','large'].includes(v.cardSize))v.cardSize='normal';
     if(!['auto','time','project','people','resources','department','status','hours'].includes(v.cardDetail))v.cardDetail='auto';
@@ -361,6 +363,7 @@
       <div class="dp-toolbar"><div class="dp-departments" role="group" aria-label="${esc(t("Afdeling"))}">${departmentTabs}</div><div class="dp-grow"></div>${materialPlanning?`<a class="dp-btn" href="/materiaalplanning/?lang=${esc(L.get?.()||'nl')}" target="_blank" rel="noopener">CWS Materiaal ↗</a>`:''}${dialogs()?.canRequestStaff?.()?button("Personeelsaanvragen","staff-requests"):""}${button("Werknemers", "employee-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageEmployees?.()?button("+ Werknemer","add-person"):""}${button("Middelen", "resource-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageResources?.()?button("+ Middel","add-resource"):""}</div>
       <div class="dp-toolbar"><h2>${esc(periodTitle())}</h2><div class="dp-scales" role="group" aria-label="${esc(t("Schaal"))}">${scales}<button type="button" data-hour-r04>◷ ${esc(t("Uren"))}</button></div><div class="dp-grow"></div>${button("Vrije periode","custom-range",`aria-pressed="${!!view.periodDays}"`)}${button("Vandaag", "today")}${button("‹", "prev", `aria-label="${esc(t("Vorige periode"))}"`)}<input type="date" class="dp-input" data-dp="date" aria-label="${esc(t("Datum"))}" value="${esc(view.date)}">${button("›", "next", `aria-label="${esc(t("Volgende periode"))}"`)}${edit?button("+ Inplannen","add-assignment","","primary"):""}</div>
       <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${clearAvailability}${button("Kolommen", "columns")}${personalWarning?button("Persoonlijke weergave herladen","reload-personal"):""}${button("Weergave opslaan", "save-view")}${materialPlanning?button("Bedrijfsplanborden","company-boards"):""}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><div class="dp-grow"></div><select class="dp-select" data-dp="layout" aria-label="${esc(t("Planbordweergave"))}">${layouts().map(([key,label])=>`<option value="${key}" ${view.layout===key?"selected":""}>${esc(R02()?.t(label)||t(label))}</option>`).join("")}</select>${button("Weekend","weekend",`aria-pressed="${showWeekends()}"`)}${button("Afdrukken", "print", "data-print-current")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
+      ${W.CWSPlanboardPresentation?.controls(view)||""}
       <div class="dp-filters" ${view.filtersOpen ? "" : "hidden"}><label>${esc(t("Project"))}<select class="dp-select" data-dp="projectId"><option value="">${esc(t("Alle projecten"))}</option>${projects}</select></label><label>${esc(t("Type middel"))}<select class="dp-select" data-dp="resourceType"><option value="">${esc(t("Alle typen"))}</option>${types}</select></label><label>${esc(t("Mens of middel"))}<select class="dp-select" data-dp="resourceId"><option value="">${esc(t("Iedereen / alle middelen"))}</option>${resourceOptions}</select></label><label>${esc(t("Status"))}<select class="dp-select" data-dp="status">${[["all", "Alle statussen"], ["unassigned", "Nog in te plannen"], ["attention", "Aandacht nodig"], ["released", "Vrijgegeven"]].map(([value, label]) => `<option value="${value}" ${view.status === value ? "selected" : ""}>${esc(t(label))}</option>`).join("")}</select></label><label><input type="checkbox" data-dp="freeOnly" ${view.freeOnly?"checked":""}> ${esc(t("Alleen beschikbare resources"))}</label><label>${esc(t("Van"))}<input class="dp-input" type="time" data-dp="freeFrom" value="${esc(view.freeFrom||"")}"></label><label>${esc(t("Tot"))}<input class="dp-input" type="time" data-dp="freeTo" value="${esc(view.freeTo||"")}"></label><small>${esc(t("Planning op de gekozen dag. Controleer externe reserveringen en transport in Materiaalplanning."))}</small>${cardControls()}${button("Filters wissen", "clear-filters")}</div>
       <div class="dp-notice" role="status" aria-live="polite" hidden></div></header>`;
   }
@@ -636,7 +639,7 @@
     const row=rows?.find(r=>r.key===d.rowKey);
     if (!row) return null;
     const keys=rows.filter(r=>r.parentKey===row.parentKey).map(r=>r.key);
-    return {type:"rowOrder",key:row.key,keys,pane};
+    return {type:"rowOrder",key:row.key,keys,pane,horizontal:!pane&&W.CWSPlanboardPresentation?.orientation(view)==='left'};
   }
   function reorder(info,target) {
     if (!info || !target || info.key===target) return;
@@ -1021,6 +1024,7 @@
     const content = workMode ? W.CWSPlanboardWork.render(view) : advanced ? R02().render(view.layout,r02Context()) : dated ? datedView() : view.layout === "table" ? tableView() : timeline();
     if(view.layout === "split") lastRows = Object.values(splitRows).flat();
     root().innerHTML = `<section class="dp-board ${workMode?"dp-work-mode":""} ${monitor?"dp-monitor-mode":""}" data-testid="dayplanning-board" data-dp-theme="${view.darkMode?"dark":"light"}" data-card-size="${view.cardSize}" data-card-colour="${view.cardColour}" data-ready="true" data-view="${esc(view.lens)}" data-scale="${esc(view.scale)}" data-render="${++renderSerial}">${toolbar()}${monitor||workMode?"":metricBar()+groupingBar()}<div class="dp-selection-slot">${monitor?"":selectionBar()}</div><div class="dp-workspace ${view.panel&&!monitor ? "has-palette" : ""}" data-layout="${esc(view.layout)}"><main class="dp-main"><div class="${advanced?"dp-r02-content":dated?"dp-dated-content":"dp-desktop-content"}">${content}</div>${dated||advanced||workMode?"":mobileList()}</main>${monitor?"":palette()}</div><div class="dp-lists-slot"></div><footer class="dp-footer"><span>${esc(t(CP()?.canEdit?.()&&!monitor ? "Sleep werk, mensen of middelen. Dubbelklik voor invoer; rechtermuisknop of ⋯ voor acties." : "Alleen lezen"))}</span><span>${esc(t("Wijzigingen blijven gekoppeld aan dezelfde projectactiviteit."))}</span></footer><div class="dp-drag-preview" role="status" aria-live="polite" hidden></div></section>`;
+    W.CWSPlanboardPresentation?.apply(root(),view,lastRange);
     const scroll = root().querySelector("[data-dp-scroll]"); if (scroll) { scroll.scrollLeft = left; scroll.scrollTop = top; }
     if (focus) { const element = root().querySelector(`[data-dp="${focus}"]`); if (element) { element.focus({ preventScroll: true }); if (typeof caret === "number") try { element.setSelectionRange(caret, caret); } catch (_) {} } }
     else if (focusR02 || focusR02Status) {
@@ -1289,6 +1293,7 @@
       if (department) return setState({ departmentId: department.dataset.department, resourceId: "", collapsed: [] });
       const actionNode = target.closest("[data-action]"), action = actionNode?.dataset.action, block = target.closest("[data-assignment-id]");
       if (actionNode?.disabled) return;
+      if(action&&W.CWSPlanboardPresentation?.action(action))return;
       if (target.closest("[data-sort-handle],.dp-row-grip"))return openOrderMenu(target.closest("[data-order-row],[data-row-drag]"));
       if (target.closest(".dp-grip") && target.closest("[data-column]"))return openOrderMenu(target.closest("[data-column]"));
       if (action === "more-r05") {
@@ -1360,7 +1365,7 @@
       const checkbox = target.closest("[data-select-id]");
       if (checkbox) return select(block ? getIds(block) : [checkbox.dataset.selectId], event, checkbox.checked);
       if (action === "select-all" || target.closest("[data-resize]")) return;
-      if (block) return select(getIds(block), event);
+      if (block){if(block.classList.contains('dp-block')&&event.pointerType==='touch'&&!event.ctrlKey&&!event.shiftKey)return invoke('openDetails',getIds(block)[0]);return select(getIds(block), event);}
     };
     el.onchange = event => {
       const target = event.target;
@@ -1423,7 +1428,7 @@
         return invoke("openAssignment", {date:day.dataset.boardDay,departmentId:view.departmentId,projectId:view.projectId,resourceId:view.resourceId});
       }
       const track = event.target.closest(".dp-track"); if (!track) return;
-      const at = pointOnTrack(track, event.clientX);
+      const at = pointOnTrack(track, event.clientX, event.clientY);
       if (view.scale !== "detail") return setState({ date: at.date, scale: "detail" });
       if (!CP()?.canEdit?.()) return;
       invoke("openAssignment", { ...rowDefaults(track,at), date: at.date, startTime: time(at.minute), endTime: time(Math.min(1440, at.minute + 60)), resourceId: track.dataset.resourceId });
@@ -1438,14 +1443,14 @@
     el.ondragstart = nativeDragStart;
     el.ondragover = nativeDragOver;
     el.ondrop = nativeDrop;
-    el.ondragend = () => { dragOrder=null; draggedCrew = null; document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target")); };
+    el.ondragend = () => {W.CWSPlanboardPresentation?.endDrag();dragOrder=null; draggedCrew = null; document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target")); };
   }
   function keyboard(event) {
     const target = event.target;
     if (event.key === "Escape") { if (dragging) cancelDrag(); closeContext(); return; }
     if (view.layout === "monitor") return;
     if (target.matches("input,textarea,select")) return;
-    if(event.altKey || event.key==="ContextMenu" || event.shiftKey&&event.key==="F10"){
+    if((event.altKey || event.key==="ContextMenu" || event.shiftKey&&event.key==="F10")&&!target.closest('[data-assignment-id]')){
       const info=orderInfo(target);
       if(info){
         const arrows=info.horizontal?["ArrowLeft","ArrowRight"]:["ArrowUp","ArrowDown"];
@@ -1478,8 +1483,9 @@
     if (event.key === "Enter" || event.key === "F2") { event.preventDefault(); return invoke("openAssignment", { assignmentId: getIds(block)[0] }); }
     if (event.key === " ") { event.preventDefault(); return select(getIds(block), { ctrlKey: true }); }
     if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) { event.preventDefault(); const box = block.getBoundingClientRect(); return showContext(block, box.left, box.bottom); }
-    if (event.altKey && !event.shiftKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
-      event.preventDefault(); const delta = event.key === "ArrowLeft" ? -1 : 1, items = getItems(selectedOr(getIds(block)));
+    const timeArrows=block.closest('.dp-track')?.dataset.timeAxis==='vertical'?['ArrowUp','ArrowDown']:['ArrowLeft','ArrowRight'];
+    if (event.altKey && !event.shiftKey && timeArrows.includes(event.key)) {
+      event.preventDefault(); const delta = event.key === timeArrows[0] ? -1 : 1, items = getItems(selectedOr(getIds(block)));
       const edge = target.dataset.resize;
       if (view.scale === "detail" && !block.closest("[data-board-day]")) return commit(items.map(item => changeClock(item, delta * 15, edge)), edge ? "dayplanning_resize" : "dayplanning_move", t("Tijd aangepast"));
       if (edge) {
@@ -1492,8 +1498,8 @@
     }
   }
 
-  function pointOnTrack(track, clientX) {
-    const box = track.getBoundingClientRect(); return axisDate(Math.max(0, Math.min(0.99999, (clientX - box.left) / Math.max(1, box.width))));
+  function pointOnTrack(track, clientX, clientY) {
+    const box = track.getBoundingClientRect(),vertical=track.dataset.timeAxis==='vertical',fraction=vertical?(clientY-box.top)/Math.max(1,box.height):(clientX-box.left)/Math.max(1,box.width);return axisDate(Math.max(0,Math.min(0.99999,fraction)));
   }
   function addResourceTo(item, resourceId, quantity = 1) {
     const resource = allResources.find(r => String(r.id) === String(resourceId)); if (!resource) return clone(item);
@@ -1601,6 +1607,7 @@
   }
   let dragOrder=null;
   function nativeDragStart(event) {
+    if(W.CWSPlanboardPresentation?.dragStart(event,root()))return;
     dragOrder=orderInfo(event.target);
     draggedCrew = null;
     const column = event.target.closest("[data-column]"), chip = event.target.closest("[data-group]"), row = event.target.closest("[data-row-drag]"), picker = event.target.closest("[data-payload]");
@@ -1614,6 +1621,7 @@
     event.dataTransfer.setData("text/plain", payload.key || payload.id || "");
   }
   function nativeDragOver(event) {
+    if(W.CWSPlanboardPresentation?.dragOver(event))return;
     const target = event.target.closest("[data-board-day],.dp-track,[data-assignment-id],[data-order-row],.dp-groupbar,[data-column],[data-row-key],[data-mobile-resource-id]"); if (!target) return;
     const localCrew = draggedCrew && root().contains(draggedCrew.node);
     if (!localCrew && ![...event.dataTransfer.types].includes("application/x-cws-dayplanning")) return;
@@ -1621,6 +1629,7 @@
     document.querySelectorAll(".dp-drop-target").forEach(n => n.classList.remove("dp-drop-target")); target.classList.add("dp-drop-target");
   }
   function nativeDrop(event) {
+    if(W.CWSPlanboardPresentation?.drop(event))return;
     const crew = draggedCrew;
     draggedCrew = null;
     let raw = event.dataTransfer.getData("application/x-cws-dayplanning");
@@ -1650,7 +1659,7 @@
       return reorder(source,to.key);
     }
     const target = event.target.closest("[data-assignment-id],[data-board-day],.dp-track,[data-row-key],[data-mobile-resource-id]"), track = target?.closest?.(".dp-track");
-    return applyPayload(payload, target, track ? pointOnTrack(track, event.clientX) : {date:target?.closest("[data-board-day]")?.dataset.boardDay});
+    return applyPayload(payload, target, track ? pointOnTrack(track, event.clientX, event.clientY) : {date:target?.closest("[data-board-day]")?.dataset.boardDay});
   }
   function pointerDown(event) {
     if (event.button !== 0 || dragging) return;
@@ -1673,14 +1682,15 @@
       // The visible border belongs to the bar itself, outside its inset handle.
       if (!dated && !edge && event.target === block) {
         const bounds = block.getBoundingClientRect();
-        const side = event.clientX <= bounds.left + 5 ? "start" : event.clientX >= bounds.right - 5 ? "end" : "";
+        const vertical=track?.dataset.timeAxis==='vertical',side=vertical?(event.clientY<=bounds.top+5?'start':event.clientY>=bounds.bottom-5?'end':''):(event.clientX <= bounds.left + 5 ? "start" : event.clientX >= bounds.right - 5 ? "end" : "");
         if (side) edge = block.querySelector(`[data-resize="${side}"]`);
       }
+      if(!dated&&event.pointerType==='touch'&&!edge&&!blockControl)return;
       if (!blockControl && !datedLink) {
         event.preventDefault();
         (edge || block).focus({ preventScroll: true });
       }
-      dragging = { kind: "block", pointerId: event.pointerId, node: block, startX: event.clientX, startY: event.clientY, sourceTrack: track, origin: dated ? {date:dated.closest("[data-board-day]").dataset.boardDay} : pointOnTrack(track, event.clientX), dated:!!dated, items: clone(items), ids, resize: edge?.dataset.resize || "", resourceId: block.dataset.sourceResource, resourceKind: block.dataset.sourceKind, moved: false };
+      dragging = { kind: "block", pointerId: event.pointerId, node: block, startX: event.clientX, startY: event.clientY, sourceTrack: track, origin: dated ? {date:dated.closest("[data-board-day]").dataset.boardDay} : pointOnTrack(track, event.clientX, event.clientY), dated:!!dated, items: clone(items), ids, resize: edge?.dataset.resize || "", resourceId: block.dataset.sourceResource, resourceKind: block.dataset.sourceKind, moved: false };
       dragging.copy = !edge && (event.ctrlKey || event.metaKey);
       if(dragging.copy){
         const visible=new Set(lastItems.map(row=>String(row.id)));
@@ -1782,11 +1792,11 @@
       return items.map(item => M().shift(item, { days:drag.delta }));
     }
     if (view.scale === "detail") {
-      const delta = pointOnTrack(targetTrack, point.clientX).minute - drag.origin.minute;
+      const delta = pointOnTrack(targetTrack, point.clientX, point.clientY).minute - drag.origin.minute;
       for (const item of items) changes.push(changeClock(item, delta, drag.resize));
       drag.delta = delta;
     } else {
-      const at = pointOnTrack(targetTrack, point.clientX), delta = dayDiff(at.date, drag.origin.date); drag.delta = delta;
+      const at = pointOnTrack(targetTrack, point.clientX, point.clientY), delta = dayDiff(at.date, drag.origin.date); drag.delta = delta;
       if (drag.resize) return resizeCalendar(drag, delta);
       for (const item of items) changes.push(M().shift(item, { days: delta }));
     }
@@ -1822,9 +1832,13 @@
     }
     if (outline.parentNode !== track) track.append(outline);
     outline.hidden = false;
-    outline.style.left = `${Math.max(0, left) * 100}%`;
-    outline.style.width = `max(2px,${Math.max(0, Math.min(1, right) - Math.max(0, left)) * 100}%)`;
-    outline.style.top = `${Math.min(drag.node.offsetTop, Math.max(0, track.clientHeight - drag.node.offsetHeight))}px`;
+    if(track.dataset.timeAxis==='vertical'){
+      outline.style.top=`${Math.max(0,left)*100}%`;outline.style.height=`max(4px,${Math.max(0,Math.min(1,right)-Math.max(0,left))*100}%)`;outline.style.left=`${drag.node.offsetLeft}px`;outline.style.width=`${drag.node.offsetWidth}px`;
+    }else{
+      outline.style.left = `${Math.max(0, left) * 100}%`;
+      outline.style.width = `max(2px,${Math.max(0, Math.min(1, right) - Math.max(0, left)) * 100}%)`;
+      outline.style.top = `${Math.min(drag.node.offsetTop, Math.max(0, track.clientHeight - drag.node.offsetHeight))}px`;
+    }
   }
   function pointerMove(event) {
     const drag = dragging; if (!drag || drag.pointerId !== event.pointerId) return;
@@ -1859,11 +1873,18 @@
     const scroller = targetTrack?.closest(".dp-scroll") || drag.sourceTrack?.closest(".dp-scroll");
     if (scroller) {
       const rect = scroller.getBoundingClientRect();
-      if (event.clientX > rect.right - 35) scroller.scrollLeft += 20;
-      if (event.clientX < rect.left + (drag.dated ? 0 : view.leftWidth) + 25) scroller.scrollLeft -= 20;
-      // A horizontal date change must not scroll its own target out from under the pointer.
-      if (!drag.resize && event.clientY - drag.startY > 5 && event.clientY > rect.bottom - 25) scroller.scrollTop += 12;
-      if (!drag.resize && drag.startY - event.clientY > 5 && event.clientY < rect.top + 55) scroller.scrollTop -= 12;
+      if(targetTrack?.dataset.timeAxis==='vertical'){
+        if(event.clientY>rect.bottom-30)scroller.scrollTop+=16;
+        if(event.clientY<rect.top+85)scroller.scrollTop-=16;
+        if(!drag.resize&&event.clientX>rect.right-30)scroller.scrollLeft+=16;
+        if(!drag.resize&&event.clientX<rect.left+155)scroller.scrollLeft-=16;
+      }else{
+        if (event.clientX > rect.right - 35) scroller.scrollLeft += 20;
+        if (event.clientX < rect.left + (drag.dated ? 0 : view.leftWidth) + 25) scroller.scrollLeft -= 20;
+        // A horizontal date change must not scroll its own target out from under the pointer.
+        if (!drag.resize && event.clientY - drag.startY > 5 && event.clientY > rect.bottom - 25) scroller.scrollTop += 12;
+        if (!drag.resize && drag.startY - event.clientY > 5 && event.clientY < rect.top + 55) scroller.scrollTop -= 12;
+      }
     }
     if (!targetTrack) {
       if (drag.outline) drag.outline.hidden = true;
@@ -1878,7 +1899,7 @@
         return preview(t("Rijvolgorde veranderen"));
       }
     }
-    const slot = drag.dated ? {date:targetTrack.dataset.boardDay} : pointOnTrack(targetTrack, event.clientX);
+    const slot = drag.dated ? {date:targetTrack.dataset.boardDay} : pointOnTrack(targetTrack, event.clientX, event.clientY);
     if (drag.previewTrack === targetTrack && drag.previewSlot === slot.date + "/" + slot.minute) return;
     drag.previewTrack = targetTrack; drag.previewSlot = slot.date + "/" + slot.minute;
     const next = proposalForDrag(drag, event, targetTrack);
@@ -1924,7 +1945,7 @@
     const target = document.elementFromPoint(event.clientX, event.clientY);
     if (drag.kind === "picker") {
       const dest = target?.closest?.("[data-assignment-id],[data-board-day],.dp-track,[data-row-key],[data-mobile-resource-id]"); if (!dest) return render();
-      const track = dest.closest(".dp-track"); return applyPayload(drag.payload, dest, track ? pointOnTrack(track, event.clientX) : {date:target?.closest("[data-board-day]")?.dataset.boardDay});
+      const track = dest.closest(".dp-track"); return applyPayload(drag.payload, dest, track ? pointOnTrack(track, event.clientX, event.clientY) : {date:target?.closest("[data-board-day]")?.dataset.boardDay});
     }
     const track = drag.resize ? drag.sourceTrack : target?.closest?.(drag.dated ? "[data-board-day]" : ".dp-track"); if (!track) return render();
     if(drag.dated&&!drag.copy&&drag.origin.date===track.dataset.boardDay&&drag.ids.length===1){
@@ -1963,7 +1984,7 @@
   }
   function destroy() { personal?.close();personal=null;cancelDrag(); closeContext(); unsubscribe?.(); R02()?.destroy(); initialized = false; document.removeEventListener("pointermove", pointerMove); document.removeEventListener("pointerup", pointerUp); document.removeEventListener("pointercancel", cancelDrag); }
   W.CWS_DayPlanningBoard = {
-    version: 1, render: initialize, refresh: render, destroy, getState: () => clone(view || initialState()), setState,
+    version: 1, render: initialize, refresh: render, destroy, getState: () => ({...clone(view || initialState()),timeAxis:W.CWSPlanboardPresentation?.orientation(view||initialState())||'top'}), setState,
     classicPrintSnapshot,
     getColumns: () => columns.map(([key, label]) => ({ key, label: key.startsWith("work:")?label:t(label), groupable: groupable.has(key) })),
     getSelectedIds: () => [...selected], setSelectedIds: ids => { selected = new Set((ids || []).map(String)); render(); },

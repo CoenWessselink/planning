@@ -1341,7 +1341,9 @@
         release:t(unplanned?'In te plannen':a.releaseStatus==='released'?'Vrijgegeven':'Concept'),warnings:warnings.join('\n')||'—',notes:[a.location,a.notes].filter(Boolean).join('\n')||'—'
       }};
     });
-    const reportColumns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)}));
+    const customColumns=(snapshot.projects?.planboardFields||[]).filter(field=>!field.archived&&ctx.columns?.includes('work:'+field.id)).map(field=>({key:'work:'+field.id,label:field.label}));
+    for(const row of rows)for(const column of customColumns)row.values[column.key]=window.CWSPlanboardWork?.columnValue(row.item,column.key,snapshot)||'';
+    const reportColumns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)})).concat(customColumns);
     // Standard reports keep their own labels and fields. Follow the visible
     // order where fields correspond, keeping combined columns together.
     const combined={activity:'project',date:'dateTime',time:'dateTime',status:'release',vehicles:'resources',supplies:'requirements'};
@@ -1371,6 +1373,7 @@
         return '<table class="cp-week-print"><thead><tr><th colspan="'+privateWeek.headers.length+'" class="cp-week-day">'+esc(title)+'</th></tr><tr>'+headings+'</tr></thead><tbody>'+body+'</tbody></table>';
       }).join('');
     }
+    const clockRange={start:range.startMinute??360,end:range.endMinute??1080};
     function renderBoard(filtered,chosen){
       if(includePrivate(chosen))return personalPrint(filtered);
       const range=printRange(chosen);
@@ -1425,6 +1428,27 @@
         const days=wholeWeek
           ?Array.from({length:weekWidth},(_,i)=>M().addDays(range.start,i)):dates;
         return days.map(date=>table(byDay.get(date)||[],[weekday(date),dateLabel(date),'· W'+M().isoWeekMeta(date).week].join(' '))).join('');
+      }
+      if(chosen.layout==='vertical-timeline'){
+        const groups=new Map(),byRow=new Map();
+        for(const row of filtered){
+          const ids=ctx.lens==='people'?row.item.employeeIds||[]:ctx.lens==='resources'?(row.item.resourceBookings||[]).map(booking=>booking.resourceId):[row.item.projectId];
+          for(const id of ids.length?[...new Set(ids)]:['__unassigned__']){
+            const label=id==='__unassigned__'?t(ctx.lens==='people'?'Nog geen medewerker':'Zonder middel'):ctx.lens==='work'?projectLabelFromRow(row):resources.get(id)?.name||id;
+            if(!groups.has(id))groups.set(id,{id,label,rows:[]});groups.get(id).rows.push(row);byRow.set(row.id,row);
+          }
+        }
+        const hourly=range.start===range.end&&ctx.scale==='detail',slots=[];
+        if(hourly){
+          if(filtered.some(row=>M().timeMinutes(row.item.startTime)===null))slots.push({date:range.start,minute:null,label:t('Tijd niet ingesteld')});
+          for(let minute=clockRange.start;minute<clockRange.end;minute+=60)slots.push({date:range.start,minute,label:M().timeString(minute)});
+        }else for(let date=range.start;date<=range.end;date=M().addDays(date,1)){
+          const weekdayNumber=new Date(date+'T00:00:00Z').getUTCDay();if(weekLength===5&&(weekdayNumber===0||weekdayNumber===6))continue;
+          const meta=M().isoWeekMeta(date);slots.push({date,label:weekday(date)+' '+dateLabel(date)+' · W'+meta.week});
+        }
+        const list=[...groups.values()],perPage=Math.max(1,Math.min(6,Math.floor((widthMm-30)/55))),chunks=[];
+        for(let i=0;i<list.length;i+=perPage)chunks.push(list.slice(i,i+perPage));
+        return chunks.map(group=>'<table class="cp-calendar-print cp-vertical-print"><caption>'+esc(dateRange(chosen))+' · '+esc(t('Tijd links'))+'</caption><thead><tr><th scope="col">'+esc(t(hourly?'Tijd':'Datum'))+'</th>'+group.map(column=>'<th scope="col">'+esc(column.label)+'</th>').join('')+'</tr></thead><tbody>'+slots.map(slot=>'<tr'+(M().globalNonWorking(snapshot,slot.date)?' class="nonwork"':'')+'><th scope="row">'+esc(slot.label)+'</th>'+group.map(column=>'<td>'+column.rows.filter(row=>row.date===slot.date&&(!hourly||(slot.minute===null?M().timeMinutes(row.item.startTime)===null:M().timeMinutes(row.item.startTime)!==null&&Math.floor(M().timeMinutes(row.item.startTime)/60)*60===slot.minute))).map(card).join('')+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('');
       }
       if(chosen.layout==='timeline'){
         const weeks=new Map();
@@ -1481,12 +1505,12 @@
       return [project?.nr,project?.name||row.item.projectId].filter(Boolean).join(' · ');
     }
     const projects=Array.from(new Map(rows.filter(r=>r.item.projectId).map(r=>[r.item.projectId,projectLabelFromRow(r)])),([value,label])=>({value,label}));
-    const boardLayout={board:'timeline',classic:'week',table:'list',calendar:'calendar'}[ctx.layout]||'list';
+    const boardLayout=ctx.layout==='board'&&ctx.timeAxis==='left'?'vertical-timeline':{board:'timeline',classic:'week',table:'list',calendar:'calendar'}[ctx.layout]||'list';
     return window.UI.printTable({
       key:'dayplanning',title:t('Dagplanning'),subtitle:t('Werk, mensen en middelen'),paper:'A3 landscape',columns,rows,
-      reportTitle:v=>t(v.layout==='week'?'Weekplanning':v.layout==='calendar'?'Kalender':v.layout==='timeline'?'Tijdlijn':'Dagplanning'),
+      reportTitle:v=>t(v.layout==='week'?'Weekplanning':v.layout==='calendar'?'Kalender':v.layout==='vertical-timeline'?'Planning met tijd links':v.layout==='timeline'?'Tijdlijn':'Dagplanning'),
       departments:C().departments?.list?.(snapshot)||[],defaults:{period:'current',extend:false,anchor,end:currentRange.end,layout:boardLayout,reportScale:'100',projectGroup:'',legend:true,...Object.fromEntries(columns.map(c=>['show_'+c.key,true]))},
-      fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')},{value:'custom',label:t('Vrije periode')}]},{key:'anchor',type:'date',label:t('Planningsdatum'),visibleWhen:v=>v.period!=='current'||weekRequest(v)},{key:'end',type:'date',label:t('Einddatum'),visibleWhen:v=>v.period==='custom'},{key:'layout',label:t('Weergave'),help:selected?selectionNote:t('Week en vrije periode omvatten ook dagen buiten het bord. De huidige filters blijven gelden.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')},{value:'week',label:t('Verticale weekplanning')},{value:'timeline',label:t('Horizontale tijdlijn')}]},
+      fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')},{value:'custom',label:t('Vrije periode')}]},{key:'anchor',type:'date',label:t('Planningsdatum'),visibleWhen:v=>v.period!=='current'||weekRequest(v)},{key:'end',type:'date',label:t('Einddatum'),visibleWhen:v=>v.period==='custom'},{key:'layout',label:t('Weergave'),help:selected?selectionNote:t('Week en vrije periode omvatten ook dagen buiten het bord. De huidige filters blijven gelden.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')},{value:'week',label:t('Verticale weekplanning')},{value:'timeline',label:t('Horizontale tijdlijn')},{value:'vertical-timeline',label:t('Tijd links')}]},
         ...(!selected?[{key:'extend',type:'checkbox',label:t('Ook boekingen buiten de bordperiode'),visibleWhen:v=>['day','month'].includes(v.period)}]:[]),
         {key:'reportScale',label:t('Schaal'),options:['80','100','120'].map(value=>({value,label:value+'%'}))},
         ...(projects.length?[{key:'projectGroup',label:t('Project'),options:[{value:'',label:t('Alle projecten')},...projects]}]:[]),
@@ -1504,7 +1528,7 @@
         }
         return values.join(' · ');},
       description:chosen=>dateRange(chosen)+' · '+scopeNote(chosen),renderRows:renderBoard,
-      extraCss:'[data-personal-line] td{font-style:italic;min-height:1.2em;border-bottom:1px dashed #7790a3}.cp-tight td span{display:block}.cp-tight td span+span{margin-top:2px}.cp-week-print{margin-bottom:14px;table-layout:fixed}.cp-week-print thead{display:table-header-group}.cp-week-print th,.cp-week-print td{vertical-align:top;overflow-wrap:anywhere;text-align:left}.cp-week-print th{color:#174e83;background:white}.cp-week-print .cp-week-day{font-size:1.15em;border-left:4px solid #176be8}.cp-week-print tr{break-inside:avoid}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:3px 5px;margin:3px 0;background:#fff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}.cp-time-print tr.cp-calendar-task{break-inside:avoid}.cp-time-print .cp-task-fields span{display:inline;white-space:normal}.cp-time-print .cp-task-fields span+span:before{content:" · ";color:#405f80}.cp-time-print .cp-axis{padding:0;vertical-align:middle}.cp-axis div{border-top:1px solid #d6e4ef}.cp-axis i{display:block;background:#176be8;min-width:2px;height:9px;margin-top:-5px}.cp-axis .cp-day-mark{background:white;border:2px dashed #176be8;margin-inline:8%}.cp-time-print td{vertical-align:middle;padding:6px}.cp-time-print th{color:#174e83;padding-inline:3px}.cp-calendar-print .cp-day{padding:4px}.cp-calendar-task span{line-height:1.26}'
+      extraCss:'.cp-vertical-print th:first-child{width:30mm}.cp-vertical-print td{vertical-align:top}.cp-vertical-print+.cp-vertical-print{break-before:page}[data-personal-line] td{font-style:italic;min-height:1.2em;border-bottom:1px dashed #7790a3}.cp-tight td span{display:block}.cp-tight td span+span{margin-top:2px}.cp-week-print{margin-bottom:14px;table-layout:fixed}.cp-week-print thead{display:table-header-group}.cp-week-print th,.cp-week-print td{vertical-align:top;overflow-wrap:anywhere;text-align:left}.cp-week-print th{color:#174e83;background:white}.cp-week-print .cp-week-day{font-size:1.15em;border-left:4px solid #176be8}.cp-week-print tr{break-inside:avoid}.cp-calendar-print+.cp-calendar-print{break-before:page}.cp-calendar-print th,.cp-calendar-print td{overflow-wrap:anywhere}td{white-space:pre-line}.cp-calendar-print{table-layout:fixed}.cp-calendar-print caption{text-align:left;font-size:16px;font-weight:bold;padding:0 0 8px}.cp-calendar-print th{text-align:center}.cp-calendar-print td{vertical-align:top}.cp-calendar-print tr{break-inside:auto}.cp-calendar-task{padding:3px 5px;margin:3px 0;background:#fff;border-left:3px solid #176be8;break-inside:avoid}.cp-calendar-task strong,.cp-calendar-task span{display:block;white-space:pre-line}.cp-calendar-print .nonwork{background:#e2e8f0}.cp-time-print tr.cp-calendar-task{break-inside:avoid}.cp-time-print .cp-task-fields span{display:inline;white-space:normal}.cp-time-print .cp-task-fields span+span:before{content:" · ";color:#405f80}.cp-time-print .cp-axis{padding:0;vertical-align:middle}.cp-axis div{border-top:1px solid #d6e4ef}.cp-axis i{display:block;background:#176be8;min-width:2px;height:9px;margin-top:-5px}.cp-axis .cp-day-mark{background:white;border:2px dashed #176be8;margin-inline:8%}.cp-time-print td{vertical-align:middle;padding:6px}.cp-time-print th{color:#174e83;padding-inline:3px}.cp-calendar-print .cp-day{padding:4px}.cp-calendar-task span{line-height:1.26}'
     });
   }
 
