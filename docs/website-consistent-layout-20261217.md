@@ -24,5 +24,14 @@ Het mobiele menu ondersteunt openen, sluiten en Escape.
 - Calculator herberekent netto 136 naar 176 uur bij vijf in plaats van vier personen.
 - Excel-download behoudt bestandsnaam CWS-projectplanning.xlsx.
 
-Dit is een wijziging aan de openbare presentatie. Publicatie en de daaropvolgende
-live-controle moeten bij de daadwerkelijke release worden vastgelegd.
+## Gepubliceerd en live gecontroleerd
+
+- Codecommit: e5fb8ebd12d52e75ad45853132a9e774282c0c44.
+- Cloudflare Pages deployment: 204757a2.cws-planning.pages.dev, project cws-planning, branch main.
+- Remote bronfingerprint gelijk aan de lokaal geteste bron: 6a07cc29a3b595164dd3aa9a2b7b546781220c2c898935d73e3b55a432f60ff0.
+- Gevalideerd websitepakket: 509 bestanden; fingerprint 71669b9326eff7434112fba926d4455dca42e6320e57881df65d4acd4c0c8907.
+- Alle 111 aangepaste pagina's op https://www.cws-planning.com/ antwoorden HTTP 200 en komen overeen met het gepubliceerde pakket, na terugvertaling van de door Cloudflare aangebrachte e-mailobfuscatie.
+- Zowel het hoofddomein als het www-domein leveren de nieuwe vormgeving; redirect naar www werkt.
+- De gedeployde capaciteitsgids is ook visueel in de browser gecontroleerd: correct SVG-logo, volledige hoofdnavigatie, taalkeuze, blauwe links, artikelkolom en inhoudsopgave.
+- Publicatielog en controlebewijs: C:/Temp/CWS-Layout-20261217/ op de verbonden pc; live-audit.json bevat de 111 individuele resultaten.
+
