@@ -119,7 +119,7 @@ test('ISO scales, search, columns and printed selection use the canonical work p
 
 test('mobile tap selection opens the same editable work and sharing explicitly creates a link without email',async({page,context,request,baseURL},info)=>{
   await page.setViewportSize({width:390,height:844});const company=await fixture(request,baseURL),frame=await openBoard(page,context,baseURL,company),card=frame.locator('.dp-mobile-card[data-assignment-id="N03"]');await expect(card).toBeVisible();await card.locator('[data-action="details"]').click();const dialog=frame.getByTestId('dp-assignment-dialog');await expect(dialog).toBeVisible();await expect(dialog.locator('[name="title"]')).toHaveValue('Maatcontrole');await dialog.getByRole('button',{name:'Delen / uitnodigen',exact:true}).click();
-  const share=frame.getByTestId('dp-share-dialog'),email=unique('mobile-recipient')+'@example.test';await share.locator('[name="email"]').fill(email);await share.locator('[name="displayName"]').fill('Mobiele ontvanger');await share.getByTestId('dp-create-share').click();await expect(share.getByLabel('Deel-link',{exact:true})).toHaveValue(/\/planning-delen\/\?token=[a-f0-9]{64}/);await expect(share.locator('[data-share-output]')).toContainText('Deel-link aangemaakt.');
+  const share=frame.getByTestId('dp-share-dialog'),email=unique('mobile-recipient')+'@example.test';await share.locator('[name="email"]').fill(email);await share.locator('[data-add]').click();await share.locator('[name="displayName"]').fill('Mobiele ontvanger');await share.locator('[name="requireConfirmation"]').selectOption('true');await share.getByTestId('dp-create-share').click();await expect(share.getByLabel('Deel-link',{exact:true})).toHaveValue(/\/planning-delen\/\?token=[a-f0-9]{64}/);await expect(share.locator('[data-share-output]')).toContainText('Deel-link aangemaakt.');
   const list=await request.get('/api/planning-share?assignmentId=N03',{headers:headers(baseURL,company.id)}),record=(await list.json()).shares[0];expect(record.email).toBe(email);expect(record.requireConfirmation).toBe(true);expect(record.deliveryStatus).toBe('not_requested');
   for(const width of[390,320]){await page.setViewportSize({width,height:844});const box=await share.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);await capture(page,info,'mobile-share-'+width);}
 });
@@ -839,7 +839,7 @@ test('zes sectorprojecten doorlopen sjabloonkeuze, genereren en herladen met dez
     const detail=heading.locator('..');
     await expect(detail.locator('p')).toHaveCount(3);
     await detail.getByRole('button',{name:'Activeren',exact:true}).click();
-    await expect(frame.locator('summary').filter({hasText:name+' · '+sector})).toBeVisible();
+    await expect(frame.getByText(name+' · '+sector,{exact:true})).toBeVisible();
   }
   expect(await page.evaluate(()=>CWS.persistNow('sector-templates'))).toBe(true);
   frame=await routes('projecten');

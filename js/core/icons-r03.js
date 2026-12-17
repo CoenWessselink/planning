@@ -480,7 +480,7 @@ SOFTWARE.
       html body:not(.printing) .dp-header .dp-toolbar .dp-grow{min-width:0}
     }
     @media screen and (min-width:761px){
-      html body:not(.printing) .dp-board .dp-header{max-height: min(33vh,320px);overflow:auto;flex-shrink:0}
+      html body:not(.printing) .dp-board .dp-header{max-height: min(33vh,320px);overflow:auto;flex-shrink:1}
       html body:not(.printing) .dp-board .dp-header:has(.dp-filters:not([hidden])){max-height:44vh}
     }
 
