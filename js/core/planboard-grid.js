@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   window.CWSLocale?.register?.({
+    "Vastgelegde bronselectie":{"en":"Frozen source selection","de":"Festgehaltene Quellauswahl"},
+    "Bronversie":{"en":"Source version","de":"Quellversion"},
     "Kolom dupliceren":{"en":"Duplicate column","de":"Spalte duplizieren"},
     "Voorbeeld":{"en":"Preview","de":"Vorschau"},
     "Geen dagboeking gekoppeld":{"en":"No daily booking linked","de":"Keine Tagesbuchung verknüpft"},
@@ -165,6 +167,11 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
       booking.hidden=true;
       booking.replaceChildren();
       if(!editable||!contextValid()||!board||number==null)return;
+      const capture=doc().capture;
+      if(!preview&&capture?.format===1){
+        const label=document.createElement('strong');label.textContent=tr('Vastgelegde bronselectie')+' · '+tr('Bronversie')+' '+capture.stateVersion;
+        booking.append(label,' · '+tr('Alleen lezen')+(capture.period?' · '+capture.period.start+' – '+capture.period.end:''));booking.hidden=false;return;
+      }
       const item=id&&assignments().find(job=>job.id===id);
       const label=document.createElement('strong');
       label.textContent=(preview?tr('Voorbeeld')+' · ':'')+tr('Rij')+' '+(number+1)+' · '+tr(!id?'Geen dagboeking gekoppeld':!item?'Gekoppelde dagboeking niet beschikbaar':'Gekoppelde inzet');
