@@ -41,7 +41,7 @@
   let view, selected = new Set(), lastSelected = "", selectionAnchor = null, lastItems = [], lastRows = [], lastRange, allItems = [], allResources = [];
   let initialized = false, unsubscribe, raf = 0, renderSerial = 0, dragging = null, suppressClick = false, clicksSinceDrag = 2;
   const paletteQueries = { backlog: "", people: "", resources: "" };
-  let contextNode = null, pendingCommit = false;
+  let contextNode = null, pendingCommit = false, commitFinished = null, keyboardQueue = Promise.resolve(true), keyboardWaiting = 0;
   let dateDraft = null, dateBlurPending = false;
   let draggedCrew = null;
   let resourceById = new Map(), phasesByTask = new Map(), sourceOrder = new Map(), issueCache = new Map();
@@ -1136,6 +1136,8 @@
     const check = M().validate(appState(), items, { replacingIds: items.map(a => a.id), removeIds });
     if (!check.ok) { notify(check.errors.map(e => t(e.message)).join(" · "), true); return false; }
     pendingCommit = true;
+    let finish,confirmed=false;const completion=commitFinished=new Promise(resolve=>finish=resolve);
+    root()?.querySelector('.dp-board')?.setAttribute('aria-busy','true');
     try {
       if (typeof dialogs()?.saveItems === "function") await dialogs().saveItems(items, { reason, removeIds });
       else {
@@ -1148,10 +1150,27 @@
         const saved = await api().persistNow?.(reason);
         if (saved === false || api().hasPendingChanges?.()) throw new Error(t("De wijziging is lokaal bewaard, maar nog niet gedeeld opgeslagen."));
       }
-      selected = new Set(check.items.map(item => String(item.id))); pendingCommit = false; render();
+      selected = new Set(check.items.map(item => String(item.id))); pendingCommit = false; confirmed=true; render();
       notify(`${message}${check.warnings.length ? ` · ${check.warnings.map(e => t(e.message)).join(" · ")}` : ""}`);
       return true;
     } catch (error) { pendingCommit = false; render(); notify(error.message || t("Opslaan is niet gelukt."), true); return false; }
+    finally{finish(confirmed);if(commitFinished===completion)commitFinished=null;}
+  }
+  function keyboardContext(){const identity=W.parent?.CWSCompany?.get?.();return JSON.stringify([identity?.companyId,identity?.email,view.date,view.layout,view.lens,view.scale,view.departmentId,view.projectId,view.resourceId,view.query,W.CWSPlanboardPresentation?.orientation(view)]);}
+  function queueKeyboardMove(ids,delta,edge,dated){
+    if(keyboardWaiting>=20)return;
+    const context=keyboardContext();keyboardWaiting++;
+    keyboardQueue=keyboardQueue.then(async previous=>{
+      if(!previous)return false;
+      if(commitFinished&&!await commitFinished)return false;
+      if(!initialized||keyboardContext()!==context||document.querySelector('dialog[open]'))return false;
+      const items=getItems(ids);if(items.length!==ids.length)return false;
+      if(api()?.hasPendingChanges?.()){notify(t('Sla de bestaande wijzigingen eerst centraal op.'),true);return false;}
+      if(view.scale==='detail'&&!dated)return commit(items.map(item=>changeClock(item,delta*15,edge)),edge?'dayplanning_resize':'dayplanning_move',t('Tijd aangepast'));
+      if(edge){const drag={items,ids,resize:edge},proposed=resizeCalendar(drag,delta);if(drag.invalidRange){notify(t('De einddatum moet op of na de begindatum liggen.'),true);return false;}return commit(proposed,'dayplanning_resize',t('Tijd aangepast'),drag.removeIds);}
+      return commit(items.map(item=>M().shift(item,{days:delta})),'dayplanning_move',t('Werk verplaatst'));
+    }).catch(error=>{notify(error.message||t('Opslaan is niet gelukt.'),true);return false;}).finally(()=>{keyboardWaiting--;if(!keyboardWaiting)keyboardQueue=Promise.resolve(true);});
+    return keyboardQueue;
   }
   function returnToBacklog(ids){
     const rows=getItems(ids);
@@ -1487,16 +1506,7 @@
     if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) { event.preventDefault(); const box = block.getBoundingClientRect(); return showContext(block, box.left, box.bottom); }
     const timeArrows=block.closest('.dp-track')?.dataset.timeAxis==='vertical'?['ArrowUp','ArrowDown']:['ArrowLeft','ArrowRight'];
     if (event.altKey && !event.shiftKey && timeArrows.includes(event.key)) {
-      event.preventDefault(); const delta = event.key === timeArrows[0] ? -1 : 1, items = getItems(selectedOr(getIds(block)));
-      const edge = target.dataset.resize;
-      if (view.scale === "detail" && !block.closest("[data-board-day]")) return commit(items.map(item => changeClock(item, delta * 15, edge)), edge ? "dayplanning_resize" : "dayplanning_move", t("Tijd aangepast"));
-      if (edge) {
-        const drag = { items, ids: items.map(item => item.id), resize: edge };
-        const proposed = resizeCalendar(drag, delta);
-        if (drag.invalidRange) return notify(t("De einddatum moet op of na de begindatum liggen."), true);
-        return commit(proposed, "dayplanning_resize", t("Tijd aangepast"), drag.removeIds);
-      }
-      return commit(items.map(item => M().shift(item, { days: delta })), "dayplanning_move", t("Werk verplaatst"));
+      event.preventDefault();return queueKeyboardMove(selectedOr(getIds(block)),event.key===timeArrows[0]?-1:1,target.dataset.resize,!!block.closest('[data-board-day]'));
     }
   }
 
