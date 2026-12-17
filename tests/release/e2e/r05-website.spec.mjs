@@ -47,8 +47,9 @@ test('R05 desktop visitor can move 40 hours, see both capacity consequences and 
   await page.setViewportSize({width:1440,height:1000});
   await page.goto('/website/');
   await expect(page.getByRole('heading',{level:1})).toHaveText('Projectplanning. Grip op capaciteit.',{useInnerText:true});
-  await expect(page.locator('main > section').nth(1)).toHaveClass(/home-video-section/);
-  await expect(page.locator('.hero-copy .purchase-actions a')).toHaveText(['Direct bestellen','Bekijk video · 30 sec','Demo aanvragen']);
+  await expect(page.locator('main > .home-video-section')).toBeVisible();
+  await expect(page.locator('.hero-copy .purchase-actions a[data-trial-link]')).toHaveText('14 dagen gratis proberen');
+  await expect(page.locator('.hero-copy .purchase-actions a:not([data-trial-link])')).toHaveText(['Direct bestellen','Bekijk video · 30 sec','Demo aanvragen']);
   const hero = page.getByRole('img',{name:'Bouwkraan boven een gebouw in aanbouw',exact:true});
   await expect.poll(() => hero.evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
   await noHorizontalOverflow(page);
