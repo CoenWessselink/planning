@@ -3,6 +3,11 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Assen wisselen":{"en":"Swap axes","de":"Achsen tauschen"},
+    "Tijd boven":{"en":"Time at top","de":"Zeit oben"},
+    "Tijd links":{"en":"Time on left","de":"Zeit links"},
+    "Tijdas plaatsen":{"en":"Place time axis","de":"Zeitachse platzieren"},
+    "Tijdas slepen of assen wisselen":{"en":"Drag time axis or swap axes","de":"Zeitachse ziehen oder Achsen tauschen"},
     "Donkere modus": {"en":"Dark mode","de":"Dunkler Modus"},
     "Optioneel": {"en": "Optional", "de": "Optional"},
     "Kies voor vrijgave een afdeling.": {"en": "Choose a department before releasing the work package.", "de": "Wählen Sie vor der Freigabe eine Abteilung aus."},

@@ -505,6 +505,30 @@
     function printTimeline(list,pane){
       const departmentId=pane.departmentId==="__current__"?c.view.departmentId:pane.departmentId;
       const subset=list.filter(item=>paneIds?paneIds.get(pane).has(String(item.id)):(!departmentId||c.departmentId(item.departmentId)===c.departmentId(departmentId))&&c.matchesQuery(item,pane.query));
+      if(c.view.timeAxis==="left"){
+        const groups=new Map();
+        for(const item of subset){
+          const ids=pane.lens==="people"?item.employeeIds||[]:pane.lens==="resources"?resourceIds(item).filter(id=>c.resourcesById.get(id)?.type!=="employee"):[item.projectId||""];
+          for(const id of new Set(ids.length?ids:[""])){
+            if(!groups.has(id))groups.set(id,{label:pane.lens==="work"?c.projectName(id):id?c.resourceName(id):t("Los werkpakket"),days:new Map()});
+            const days=groups.get(id).days;if(!days.has(item.date))days.set(item.date,[]);days.get(item.date).push(item);
+          }
+        }
+        if(!groups.size)groups.set("",{label:t("Project / werk"),days:new Map()});
+        const dates=[];
+        for(let date=c.range.start;date<=c.range.end;date=c.model.addDays(date,1)){
+          const weekday=new Date(date+"T00:00:00Z").getUTCDay();if(c.range.weekend===false&&(weekday===0||weekday===6))continue;
+          dates.push(date);
+        }
+        const entries=[...groups.values()],tables=[];
+        for(let offset=0;offset<entries.length;offset+=3){
+          const batch=entries.slice(offset,offset+3);
+          const headings='<th scope="col">'+esc(t("Datum / tijd"))+'</th>'+batch.map(group=>'<th scope="col">'+esc(group.label)+'</th>').join("");
+          const body=dates.map(date=>'<tr data-print-date="'+esc(date)+'"><th scope="row">'+esc(new Date(date+"T00:00:00Z").toLocaleDateString(root.CWSLocale?.locale?.()||"nl-NL",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}))+'<br>W'+c.model.isoWeekMeta(date).week+'</th>'+batch.map(group=>'<td>'+(group.days.get(date)||[]).map(item=>'<div class="r02-workcard" data-print-row="'+esc(item.id)+'"><strong>'+esc(item.title||t("Los werkpakket"))+'</strong><br>'+esc(item.startTime||"—")+'–'+esc(item.endTime||"—")+'<br>'+esc(c.projectName(item.projectId))+'<br>'+esc(resourceIds(item).map(c.resourceName).join(", "))+'<br>'+esc(number(item.hours))+' '+esc(t("Mensuren"))+'</div>').join("")+'</td>').join("")+'</tr>').join("");
+          tables.push('<table class="r02-print-timeline r02-print-time-left"><thead><tr>'+headings+'</tr></thead><tbody>'+body+'</tbody></table>');
+        }
+        return tables.join("");
+      }
       return `<table class="r02-print-timeline"><thead><tr><th>${esc(t("Project / werk"))}</th><th>${esc(t("Datum / tijd"))}</th></tr></thead><tbody>${subset.map(item=>{const start=c.model.timeMinutes(item.startTime),end=c.model.timeMinutes(item.endTime),valid=start!==null&&end!==null&&end>start;return `<tr data-print-row="${esc(item.id)}"><td>${esc(c.projectName(item.projectId))}<br>${esc(item.title||t("Los werkpakket"))}<br>${esc(resourceIds(item).map(c.resourceName).join(", "))}</td><td>${esc(item.date)}<br>${esc(item.startTime||"—")}–${esc(item.endTime||"—")}${valid?`<div class="r02-print-axis"><i style="margin-left:${start/1440*100}%;width:${(end-start)/1440*100}%"></i></div>`:""}</td></tr>`;}).join("")}</tbody></table>`;
     }
     return root.UI.printTable({key:"dayplanning-r02-"+layout,title:t(layouts.find(([key])=>key===layout)?.[1]||"Dagplanning"),subtitle:c.range.start+" – "+c.range.end,paper:"A3 landscape",rows,departments:c.departments,

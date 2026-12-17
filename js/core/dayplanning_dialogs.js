@@ -1427,6 +1427,35 @@
         return days.map(date=>table(byDay.get(date)||[],[weekday(date),dateLabel(date),'· W'+M().isoWeekMeta(date).week].join(' '))).join('');
       }
       if(chosen.layout==='timeline'){
+        if(ctx.timeAxis==='left'){
+          const groups=new Map(),kind=ctx.lens==='people'?'people':ctx.lens==='resources'?'resources':'work';
+          for(const row of filtered){
+            const ids=kind==='people'?row.item.employeeIds||[]:kind==='resources'?(row.item.resourceBookings||[]).map(booking=>booking.resourceId):[row.item.projectId||''];
+            for(const id of new Set(ids.length?ids:[''])){
+              const label=kind==='work'?projectLabelFromRow(row):resources.get(id)?.name||id||t(kind==='people'?'Nog geen medewerker':'Zonder middel');
+              if(!groups.has(id))groups.set(id,{label,rows:new Map()});
+              const days=groups.get(id).rows;if(!days.has(row.date))days.set(row.date,[]);days.get(row.date).push(row);
+            }
+          }
+          if(!groups.size)groups.set('',{label:t(kind==='work'?'Project / werk':kind==='people'?'Medewerker':'Middel'),rows:new Map()});
+          const days=[];
+          for(let date=range.start;date<=range.end;date=M().addDays(date,1)){
+            // Only hide weekends for the current board when its own dated axis
+            // hides them. An explicitly chosen print period keeps its dates.
+            const index=new Date(date+'T00:00:00Z').getUTCDay();
+            if(chosen.period==='current'&&weekLength===5&&(index===0||index===6))continue;
+            days.push(date);
+          }
+          const entries=[...groups.values()],width=tight?2:4,tables=[];
+          for(let offset=0;offset<entries.length;offset+=width){
+            const batch=entries.slice(offset,offset+width);
+            const showHeading=chosen['show_'+(kind==='work'?'project':kind)]!==false;
+            const heading='<th scope="col" style="width:17%">'+esc(t('Datum / tijd'))+'</th>'+batch.map(group=>'<th scope="col">'+esc(showHeading?group.label:t(kind==='work'?'Project / werk':kind==='people'?'Medewerker':'Middel'))+'</th>').join('');
+            const body=days.map(date=>'<tr data-print-date="'+esc(date)+'"'+(M().globalNonWorking(snapshot,date)?' class="nonwork"':'')+'><th scope="row">'+esc(weekday(date)+' '+dateLabel(date))+'<br>W'+M().isoWeekMeta(date).week+'</th>'+batch.map(group=>'<td>'+(group.rows.get(date)||[]).map(card).join('')+'</td>').join('')+'</tr>').join('');
+            tables.push('<table class="cp-calendar-print cp-time-left-print">'+caption+'<thead><tr>'+heading+'</tr></thead><tbody>'+body+'</tbody></table>');
+          }
+          return tables.join('');
+        }
         const weeks=new Map();
         for(const date of dates){
           const start=monday(date);
@@ -1486,7 +1515,7 @@
       key:'dayplanning',title:t('Dagplanning'),subtitle:t('Werk, mensen en middelen'),paper:'A3 landscape',columns,rows,
       reportTitle:v=>t(v.layout==='week'?'Weekplanning':v.layout==='calendar'?'Kalender':v.layout==='timeline'?'Tijdlijn':'Dagplanning'),
       departments:C().departments?.list?.(snapshot)||[],defaults:{period:'current',extend:false,anchor,end:currentRange.end,layout:boardLayout,reportScale:'100',projectGroup:'',legend:true,...Object.fromEntries(columns.map(c=>['show_'+c.key,true]))},
-      fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')},{value:'custom',label:t('Vrije periode')}]},{key:'anchor',type:'date',label:t('Planningsdatum'),visibleWhen:v=>v.period!=='current'||weekRequest(v)},{key:'end',type:'date',label:t('Einddatum'),visibleWhen:v=>v.period==='custom'},{key:'layout',label:t('Weergave'),help:selected?selectionNote:t('Week en vrije periode omvatten ook dagen buiten het bord. De huidige filters blijven gelden.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')},{value:'week',label:t('Verticale weekplanning')},{value:'timeline',label:t('Horizontale tijdlijn')}]},
+      fields:[{key:'period',label:t('Periode'),options:[{value:'current',label:t('Huidige bordperiode')},{value:'day',label:t('Dag')},{value:'week',label:t('Week')},{value:'month',label:t('Maand')},{value:'custom',label:t('Vrije periode')}]},{key:'anchor',type:'date',label:t('Planningsdatum'),visibleWhen:v=>v.period!=='current'||weekRequest(v)},{key:'end',type:'date',label:t('Einddatum'),visibleWhen:v=>v.period==='custom'},{key:'layout',label:t('Weergave'),help:selected?selectionNote:t('Week en vrije periode omvatten ook dagen buiten het bord. De huidige filters blijven gelden.'),options:[{value:'list',label:t('Volledige taaklijst')},{value:'calendar',label:t('Kalender per dag')},{value:'week',label:t('Verticale weekplanning')},{value:'timeline',label:t(ctx.timeAxis==='left'?'Tijd links':'Horizontale tijdlijn')}]},
         ...(!selected?[{key:'extend',type:'checkbox',label:t('Ook boekingen buiten de bordperiode'),visibleWhen:v=>['day','month'].includes(v.period)}]:[]),
         {key:'reportScale',label:t('Schaal'),options:['80','100','120'].map(value=>({value,label:value+'%'}))},
         ...(projects.length?[{key:'projectGroup',label:t('Project'),options:[{value:'',label:t('Alle projecten')},...projects]}]:[]),
@@ -1500,7 +1529,7 @@
         if(range.availabilityFilter)values.push(range.availabilityFilter);
         if(!includePrivate(chosen)&&chosen.show_hours!==false)values.push(fmt(metrics.requiredHours)+' '+t('uur')+' ('+t('benodigde mensuren')+')',fmt(metrics.assignedHours)+' '+t('ingeplande mensuren'),fmt(metrics.machineHours)+' '+t('machineuren'));
         if(chosen.legend&&['timeline','calendar'].includes(chosen.layout)){
-          values.push(t(chosen.layout==='timeline'&&chosen.show_dateTime!==false?'Blauwe balk = tijdvak binnen 24 uur · stippellijn = plandag':'Blauwe lijn = werkpakket'),t('Grijs = niet-werkdag'));
+          values.push(t(chosen.layout==='timeline'&&ctx.timeAxis!=='left'&&chosen.show_dateTime!==false?'Blauwe balk = tijdvak binnen 24 uur · stippellijn = plandag':'Blauwe lijn = werkpakket'),t('Grijs = niet-werkdag'));
         }
         return values.join(' · ');},
       description:chosen=>dateRange(chosen)+' · '+scopeNote(chosen),renderRows:renderBoard,
