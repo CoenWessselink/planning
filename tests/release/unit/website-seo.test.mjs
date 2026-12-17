@@ -328,8 +328,8 @@ test('German and English landing content is rendered before JavaScript, with pre
   const {directory}=await generated(t);
   const en=visibleText(await readFile(path.join(directory,'en/index.html'),'utf8'));
   const de=visibleText(await readFile(path.join(directory,'de/index.html'),'utf8'));
-  assert.ok(en.includes('One clear schedule for your projects, people and departments.'));
-  assert.ok(de.includes('Ein übersichtlicher Plan für Ihre Projekte, Mitarbeiter und Abteilungen.'));
+  assert.ok(en.includes('Project planning software for construction and fabrication. Schedule projects, people and department hours with Gantt in one overview.'));
+  assert.ok(de.includes('Projektplanungssoftware für Bau und Fertigung. Planen Sie Projekte, Mitarbeitende und Abteilungsstunden mit Gantt in einer Übersicht.'));
   for(const content of [en,de])assert.ok(!content.includes('Eén heldere planning voor uw projecten, mensen en afdelingen.'));
   const englishFeatures=visibleText(await readFile(path.join(directory,'en/functies/projectplanning/index.html'),'utf8'));
   const germanFeatures=visibleText(await readFile(path.join(directory,'de/functies/projectplanning/index.html'),'utf8'));
