@@ -233,6 +233,7 @@ window.CWS_ExcelImport = (() => {
     if(!/\.xlsx$/i.test(String(file.name || ""))) throw new Error(CWSL.t("Alleen .xlsx-bestanden zijn toegestaan."));
     const zip = await readZip(await file.arrayBuffer());
     const workbookXml = parseXml(await zip.getText("xl/workbook.xml"));
+    const dateSystem=/^(?:1|true)$/i.test(byTag(workbookXml,NS_MAIN,"workbookPr")[0]?.getAttribute("date1904")||"")?"1904":"1900";
     const relsXml = parseXml(await zip.getText("xl/_rels/workbook.xml.rels"));
     const rels = {};
     byTag(relsXml, NS_REL, "Relationship").forEach(r => { rels[r.getAttribute("Id")] = r.getAttribute("Target"); });
@@ -250,7 +251,7 @@ window.CWS_ExcelImport = (() => {
     const sheets = sheetNodes.map((sheet) => {
       const rid = sheet.getAttribute("r:id") || sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
       const target = resolveTarget("xl", rels[rid] || "");
-      return { name:sheet.getAttribute("name") || "Blad", rid, target, rows:[], header:null, importable:false, score:0 };
+      return { name:sheet.getAttribute("name") || "Blad", rid, target, rows:[], header:null, importable:false, score:0,dateSystem };
     });
 
     let styles=[];
@@ -261,7 +262,8 @@ window.CWS_ExcelImport = (() => {
         if(!fg||["none","gray125"].includes(pattern.getAttribute("patternType")))return "";
         return fg.getAttribute("rgb")||(fg.hasAttribute("theme")?"theme:"+fg.getAttribute("theme")+":"+(fg.getAttribute("tint")||"0"):fg.hasAttribute("indexed")?"indexed:"+fg.getAttribute("indexed"):"");
       });
-      const cellXfs=byTag(xml,NS_MAIN,"cellXfs")[0];styles=cellXfs?byTag(cellXfs,NS_MAIN,"xf").map(xf=>fills[Number(xf.getAttribute("fillId"))]||""):[];
+      const formats=new Map(byTag(xml,NS_MAIN,"numFmt").map(node=>[Number(node.getAttribute("numFmtId")),node.getAttribute("formatCode")||""]));
+      const cellXfs=byTag(xml,NS_MAIN,"cellXfs")[0];styles=cellXfs?byTag(cellXfs,NS_MAIN,"xf").map(xf=>({fill:fills[Number(xf.getAttribute("fillId"))]||"",format:formats.get(Number(xf.getAttribute("numFmtId")))||"",formatId:Number(xf.getAttribute("numFmtId"))})):[];
     }
     let totalCells=0;
     for(const sheet of sheets){
@@ -284,7 +286,7 @@ window.CWS_ExcelImport = (() => {
         const col = colToIndex(ref);
         if(rowNo > XLSX_LIMITS.maxRowsPerSheet || col >= XLSX_LIMITS.maxColumns) throw new Error(CWSL.t("Excelwerkblad overschrijdt de toegestane rij- of kolomlimiet."));
         maxCol = Math.max(maxCol, col);
-        const fill=styles[Number(c.getAttribute("s"))]||"";
+        const style=styles[Number(c.getAttribute("s"))]||{},fill=style.fill||"";
         if(fill)sheet.styleCells.push({row:rowNo,column:col,fill});
         const type = c.getAttribute("t") || "";
         let value = "";
@@ -294,8 +296,13 @@ window.CWS_ExcelImport = (() => {
           const v = byTag(c, NS_MAIN, "v")[0]?.textContent ?? "";
           if(type === "s") value = sharedStrings[Number(v)] ?? "";
           else if(type === "b") value = v === "1";
+          else if(type === "str" || type === "d") value = v;
           else value = parseNumber(v);
         }
+        // A displayed identifier such as 00012 must not become project 12.
+        if(typeof value==='number'&&Number.isSafeInteger(value)&&value>=0&&/^0{2,20}$/.test(style.format||""))value=String(value).padStart(style.format.length,'0');
+        const dateFormat=style.formatId>=14&&style.formatId<=22||style.formatId>=27&&style.formatId<=36||/[dy]/i.test((style.format||"").replace(/"[^"]*"|\[[^\]]*\]|\\./g,''));
+        if(typeof value==='number'&&dateFormat&&value>=(dateSystem==='1904'?0:61)&&value<=(dateSystem==='1904'?2957003:2958465))value=new Date((dateSystem==='1904'?Date.UTC(1904,0,1):Date.UTC(1899,11,30))+Math.floor(value)*86400000).toISOString().slice(0,10);
         if(!rowMap.has(rowNo)) rowMap.set(rowNo, []);
         rowMap.get(rowNo)[col] = value;
       });

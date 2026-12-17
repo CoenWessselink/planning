@@ -7,6 +7,43 @@ const M=globalThis.CWSSmartImportModel;
 const empty=()=>({schemaVersion:1,projects:{order:[],byId:{},deptHours:[]},settings:{tables:{employees:[]},calendar:{workweek:{1:true,2:true,3:true,4:true,5:true}}},ganttV2:{byProject:{}}});
 const source=(raw,target='projects',options={})=>{const sheet=M.paste(raw);return M.records(sheet,M.recognize(sheet),{...options,target}).records;};
 
+test('coverage distinguishes repeated headers, totals and notes before any mutation',()=>{
+  const sheet=M.paste('Projectnummer\tProjectnaam\tUren\n0012\tHal\t40\nProjectnummer\tProjectnaam\tUren\n0013\tDak\t20\nTotaal\t\t60\nNotitie: concept');
+  const recognition=M.recognize(sheet),before=JSON.stringify(sheet),options={target:'projects',requireCoverage:true};
+  let result=M.records(sheet,recognition,options);assert.equal(result.coverage.repeatedHeaders,1);assert.deepEqual(result.coverage.review.map(row=>row.row),[5,6]);assert.equal(result.records.length,4);assert.equal(result.records.filter(row=>row.reviewOnly).length,2);assert.equal(M.buildPlan(empty(),result.records,options).ok,false);
+  result=M.records(sheet,recognition,{...options,ignoreRows:[5,6]});assert.deepEqual(result.records.map(row=>row.values.nr),['0012','0013']);assert.equal(M.buildPlan(empty(),result.records,options).ok,true);assert.equal(JSON.stringify(sheet),before);
+});
+test('unmapped source columns need an explicit skip or a preserved custom field',()=>{
+  const sheet=M.paste('Projectnummer\tProjectnaam\tOrdernummer\n0012\tHal\t00009'),a=M.recognize(sheet),options={target:'projects',requireCoverage:true};
+  assert.equal(M.records(sheet,a,options).records[0].issues[0].code,'UNMAPPED_COLUMNS');
+  assert.deepEqual(M.records(sheet,a,{...options,ignoreColumns:[2]}).records[0].issues,[]);
+  const records=M.records(sheet,a,{...options,mapping:{...a.mapping,2:'custom:order'}}).records,plan=M.buildPlan(empty(),records,options);assert.equal(plan.ok,true);assert.equal(Object.values(M.apply(empty(),plan).projects.byId)[0].customFields.order,'00009');
+});
+test('ranges and transposed tables preserve the original source coordinates and identifiers',()=>{
+  const original=M.paste('Notitie\t\t\n\tProjectnummer\t0012\t0013\n\tProjectnaam\tHal Noord\tHal Zuid\n\tUren\t40\t0');original.name='Bron';original.styleCells=[{row:3,column:2,fill:'FF336699'}];
+  const before=JSON.stringify(original),sheet=M.shapeSheet(original,{range:'B2:D4',transpose:true}),a=M.recognize(sheet),records=M.records(sheet,a,{target:'projects',requireCoverage:true}).records;
+  assert.deepEqual(records.map(row=>[row.values.nr,row.values.hours]),[['0012',40],['0013',0]]);assert.deepEqual(records[0].source.cells.name,{row:3,column:2});assert.equal(records[0].source.originalSheet,'Bron');assert.deepEqual(sheet.styleCells,[{row:2,column:1,fill:'FF336699'}]);assert.equal(JSON.stringify(original),before);
+  const plan=M.buildPlan(empty(),records);assert.equal(plan.ok,true);assert.deepEqual(Object.values(M.apply(empty(),plan).projects.byId).map(row=>row.nr),['0012','0013']);
+  for(const range of ['D1:A4','A0:D4','A1:ZZZ1','A1:D100001','A1;DELETE'])assert.throws(()=>M.shapeSheet(original,{range}),/SOURCE_RANGE_INVALID/);
+});
+test('different table blocks can be isolated without interpreting a second header as a project',()=>{
+  const sheet=M.paste('Projectnummer\tProjectnaam\tUren\n0012\tHal\t40\n\nTaak-ID\tTaak\tStart\nT1\tTekenen\t2026-12-14');
+  assert.deepEqual(M.findBlocks(sheet).map(block=>block.range),['A1:C3','A4:C5']);
+  const a=M.recognize(sheet,{headerRow:1}),result=M.records(sheet,a,{target:'projects',requireCoverage:true});assert.equal(result.records.find(row=>row.source.row===4).issues[0].code,'TABLE_BLOCK_REQUIRED');
+  const block=M.shapeSheet(sheet,{range:'A1:C3'}),records=M.records(block,M.recognize(block),{target:'projects',requireCoverage:true}).records;assert.equal(records.length,1);assert.equal(records[0].values.nr,'0012');
+  const wide=M.paste('Projectnummer\tProjectnaam\t\tTaak-ID\tTaak\n12\tHal\t\tT1\tTekenen');assert.deepEqual(M.findBlocks(wide).map(block=>block.range),['A1:B2','D1:E2']);
+});
+test('rows above a chosen header and hidden rows are counted explicitly',()=>{
+  const sheet=M.paste('Export\nProjectnummer\tProjectnaam\n12\tHal\n13\tDak');sheet.rows[3].hidden=true;const a=M.recognize(sheet);
+  let result=M.records(sheet,a,{target:'projects',requireCoverage:true});assert.equal(result.coverage.preamble,1);assert.equal(result.coverage.hidden,1);assert.equal(result.records[0].issues[0].code,'SOURCE_PREAMBLE_REVIEW');
+  result=M.records(sheet,a,{target:'projects',requireCoverage:true,preambleConfirmed:true});assert.equal(result.records.length,1);assert.deepEqual(result.records[0].issues,[]);
+});
+test('Excel 1900 and 1904 systems produce the same confirmed calendar date',()=>{
+  assert.equal(M.date(0,{dateSystem:'1904'}).value,'1904-01-01');assert.equal(M.date(0).error,'DATE_INVALID');
+  const n=(Date.UTC(2026,11,14)-Date.UTC(1899,11,30))/86400000;assert.equal(M.date(n).value,'2026-12-14');assert.equal(M.date(n-1462,{dateSystem:'1904'}).value,'2026-12-14');
+  const sheet={name:'Mac',dateSystem:'1904',rows:[{rowNo:1,values:['Projectnummer','Projectnaam','Start']},{rowNo:2,values:['0012','Hal',n-1462]}]};assert.equal(M.records(sheet,M.recognize(sheet),{target:'projects'}).records[0].values.start,'2026-12-14');
+});
+
 test('Dutch, English and German lists with reordered columns and preceding context produce the same project fields',()=>{
   const examples=[
     'Projectnummer\tProjectnaam\tUren\n0012\tHal Noord\t80 uur',

@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+import {xlsxFixture} from '../helpers/xlsx-fixture.mjs';
 
 test.use({storageState:internalCompanyStorage});
 async function seed(request,baseURL){
@@ -20,6 +21,30 @@ async function paste(dialog,source){await dialog.locator('[data-si-paste]').fill
 async function preview(dialog){await next(dialog);await next(dialog);await next(dialog);}
 
 test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
+test('native Excel dates follow the workbook calendar and displayed project numbers retain leading zeros',async({page})=>{
+  const dialog=await open(page),serial=(Date.UTC(2026,11,14)-Date.UTC(1904,0,1))/86400000;
+  await dialog.locator('[data-si-file]').setInputFiles({name:'Mac.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:xlsxFixture([['Projectnummer','Projectnaam','Start','Uren'],[{value:12,style:1},'Mac planning',{value:serial,style:2},8]],{date1904:true})});
+  await preview(dialog);await expect(dialog).toContainText('1 toevoegen');await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+  const project=Object.values((await projects(page)).byId).find(row=>row.nr==='00012');expect(project).toBeTruthy();expect(project.start).toBe('2026-12-14');expect(project.needHours).toBe(8);
+});
+test('coverage requires a conscious choice for unknown columns, totals and notes and never imports a repeated header',async({page})=>{
+  const dialog=await open(page);await paste(dialog,'Projectnummer\tProjectnaam\tUren\tOrdernummer\n0014\tHal\t40\t0009\nProjectnummer\tProjectnaam\tUren\tOrdernummer\n0015\tDak\t20\t0010\nTotaal\t\t60\t\nNotitie: concept');await preview(dialog);
+  await expect(dialog).toContainText('Koppel de onbekende kolommen');await expect(dialog).toContainText('Controleer deze totaalregel');await next(dialog);await expect(dialog.locator('[data-si-next]')).toBeDisabled();
+  await dialog.locator('[data-si-ignore-column="3"]').check();await dialog.locator('[data-si-ignore-row="5"]').check();await dialog.locator('[data-si-ignore-row="6"]').check();await expect(dialog).toContainText('2 toevoegen');await expect(dialog.locator('[data-si-next]')).toBeEnabled();await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+  const values=Object.values((await projects(page)).byId);expect(values.filter(row=>['0014','0015'].includes(row.nr))).toHaveLength(2);expect(values.find(row=>['Totaal','Projectnummer'].includes(row.nr))).toBeUndefined();
+});
+test('a transposed planning imports the same identifiers and keeps each original source cell traceable',async({page})=>{
+  const dialog=await open(page);await paste(dialog,'Projectnummer\t0014\t0015\nProjectnaam\tNoord\tZuid\nUren\t40\t0');await next(dialog);await dialog.locator('[data-si-orientation]').selectOption('columns');await dialog.locator('[data-si-shape]').click();await next(dialog);await next(dialog);await expect(dialog).toContainText('2 toevoegen');await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+  const project=Object.values((await projects(page)).byId).find(row=>row.nr==='0014');expect(project.name).toBe('Noord');expect(project.needHours).toBe(40);expect(project.importSource.cells.name).toEqual({row:2,column:1});expect(project.importSource.shape.transpose).toBe(true);
+});
+test('separate side-by-side table blocks retain their ranges and import only the chosen blocks',async({page})=>{
+  const dialog=await open(page);await paste(dialog,'Projectnummer\tProjectnaam\t\tProjectnummer\tProjectnaam\n0014\tNoord\t\t0015\tZuid');await next(dialog);await dialog.locator('[data-si-blocks]').click();await expect(dialog.locator('[data-si-range]')).toHaveCount(2);await next(dialog);await next(dialog);await expect(dialog).toContainText('2 toevoegen');await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+  const values=Object.values((await projects(page)).byId);expect(values.find(row=>row.nr==='0014').importSource.cells.name).toEqual({row:2,column:1});expect(values.find(row=>row.nr==='0015').importSource.cells.name).toEqual({row:2,column:4});
+});
+for(const [lang,labels]of [['en',['Smart import','Choose source','Coverage report','Swap axes','Hours not set']],['de',['Intelligenter Import','Quelle wählen','Abdeckungsbericht','Achsen tauschen','Stunden nicht festgelegt']]])test('new import and presentation controls use '+lang+' while customer values stay unchanged',async({page})=>{
+  await page.goto('/index.html?app=projecten&lang='+lang);await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await page.locator('#workspaceImport').click();const dialog=page.locator('.cws-smart-import');await expect(dialog).toHaveAccessibleName(labels[0]);await expect(dialog.locator('ol')).toContainText(labels[1]);await paste(dialog,'Projectnummer\tProjectnaam\n0014\tOpslaan');await next(dialog);await expect(dialog.locator('.si-coverage')).toContainText(labels[2]);await dialog.locator('[data-si-close]').last().click();
+  await page.goto('/index.html?app=capaciteit-dagplanning&lang='+lang);const frame=page.frameLocator('#appFrame');await expect(frame.getByRole('button',{name:labels[3],exact:true})).toBeVisible();await frame.locator('[data-dp=layout]').selectOption('work-stock');await expect(frame.getByTestId('planboard-work')).toContainText('Ander werk');await expect(frame.getByTestId('planboard-work')).toContainText(labels[4]);
+});
 test('paste, preview, confirm, reload and scoped undo preserve blank hours and another project changed later',async({page})=>{
   let dialog=await open(page);const before=await projects(page);
   await paste(dialog,'Projectnummer\tProjectnaam\tUren\tNotitie\n12\tHal aangepast\t\tControle\n0014\tNieuw project\t40 uur\tLevering');

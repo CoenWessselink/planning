@@ -14,10 +14,15 @@ function languageContext(language) {
 }
 test('new authored dialog, board and shared-work labels have English and German catalog entries', () => {
   const labels = new Set(['Uurdetail', 'Dag · 4 weken', 'Week · 16 weken', 'Maand · 1 jaar', 'Rooster beschikbaar', 'Nog toe te wijzen', 'Project / werk', 'Datum / tijd', 'Details / benodigdheden', 'Actuele planning bevestigen', 'Machine', 'Materieel', 'Gereedschap', 'Voertuig', 'Werkplek', 'Ruimte', 'Materiaal', 'Verbruiksmiddel', 'Document', 'Dienst', 'Extern', 'Medewerker', 'Ploeg']);
-  for (const file of ['js/core/dayplanning_board.js', 'js/core/dayplanning_dialogs.js', 'js/portal/planning-share.js']) {
-    for (const match of read(file).matchAll(/\b(?:t|field|button|dialog|action)\(\s*(['"])((?:\\.|(?!\1)[\s\S])*?)\1/g)) if (/[A-Za-z]/.test(match[2])) labels.add(match[2].replace(/\\'/g, "'").replace(/\\"/g, '"'));
+  for (const file of ['js/core/dayplanning_board.js', 'js/core/dayplanning_dialogs.js', 'js/portal/planning-share.js','js/core/smart-import.js','js/core/smart-import-images.js','js/core/planboard-work.js','js/core/project-split.js','js/core/planboard-presentation.js']) {
+    for (const match of read(file).matchAll(/\b(?:t|field|button|dialog|action|modal)\(\s*(['"])((?:\\.|(?!\1)[\s\S])*?)\1/g)) if (/[A-Za-z]/.test(match[2])) labels.add(match[2].replace(/\\'/g, "'").replace(/\\"/g, '"'));
   }
-  for (const label of labels) for (const language of ['en', 'de']) assert.equal(typeof catalog[label]?.[language], 'string', `${language}: ${label}`);
+  for(const label of ['Bron kiezen','Gegevens koppelen','Voorbeeld controleren','Import bevestigen','Projecttaken','Medewerkers en middelen','Vrij planbord','Tijd links','Tijd boven','Lijst tonen','Planning tonen','Tijd niet ingesteld','Planning met tijd links','Werkitem naar voren','Werkitem naar achteren','Toegewezen mensuren','Nog te verdelen','Project / werkitem','Toegewezen','In behandeling','Wacht op informatie','Geblokkeerd','Gedeeltelijk ingepland','Volledig ingepland','Uren niet ingesteld','Geldt voor alle werkitems van dit project','Alleen dit werkitem','Vrij veld','Gegevensveld','Tekst','Getal','Keuzelijst','Eigen kolom beheren','Eigen kolom toevoegen','Alle werkitems van hetzelfde project tonen dezelfde vrije projectwaarde.','Ieder werkitem bewaart zijn eigen vrije waarde.','Het veld toont de gekozen actuele bron; de kolomnaam verandert de bron niet.','Bestaande datum, inzet, voortgang of vergrendeling blijft bij het bronproject.','Stel de taakuren eerst expliciet in.','Bestaande inzet of gereed werk blijft bij het bronproject.','Stel de werkitemuren eerst expliciet in.','Bestaande losse datumboekingen blijven gereserveerd.'])labels.add(label);
+  const model={};vm.runInNewContext(read('js/core/smart-import-model.js'),model);for(const field of model.CWSSmartImportModel.fields)labels.add(field.label);
+  for(const match of read('js/core/project-split-model.js').matchAll(/fail\('[A-Z_]+','([^']+)'\)/g))labels.add(match[1]);
+  const codes=read('js/core/smart-import.js').match(/const codes=(\{[^\n]+\});/)[1];for(const label of Object.values(vm.runInNewContext('('+codes+')')))labels.add(label);
+  for(const match of read('js/core/smart-import.js').matchAll(/Object.assign\(codes,(\{[^\n]+\})\)/g))for(const label of Object.values(vm.runInNewContext('('+match[1]+')')))labels.add(label);
+  assert.deepEqual([...labels].flatMap(label=>['en','de'].filter(language=>typeof catalog[label]?.[language]!=='string').map(language=>language+': '+label)),[]);
 });
 test('dynamic availability messages are localized while customer names and requirement names stay exact', () => {
   for (const language of ['en', 'de']) {

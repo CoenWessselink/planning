@@ -49,11 +49,12 @@
     const check=new Date(d);check.setUTCDate(check.getUTCDate()+3);
     return week>=1&&week<=53&&check.getUTCFullYear()===year?iso(d.getTime()):'';
   }
-  function date(value,{year=null,yearConfirmed=false}={}){
+  function date(value,{year=null,yearConfirmed=false,dateSystem='1900'}={}){
     if(!nonempty(value))return {value:null};
     if(typeof value==='number'){
-      if(!Number.isFinite(value)||value<61||value>2958465)return {value:null,error:'DATE_INVALID'};
-      return {value:iso(Date.UTC(1899,11,30)+Math.floor(value)*86400000)};
+      const start=dateSystem==='1904'?Date.UTC(1904,0,1):Date.UTC(1899,11,30),minimum=dateSystem==='1904'?0:61,maximum=dateSystem==='1904'?2957003:2958465;
+      if(!Number.isFinite(value)||value<minimum||value>maximum)return {value:null,error:'DATE_INVALID'};
+      return {value:iso(start+Math.floor(value)*86400000)};
     }
     let raw=text(value),m=/^(?:(\d{4})[ /-]*)?(?:w|wk|week|kw|woche)\s*(\d{1,2})(?:[ /-]+(\d{4}))?$/i.exec(raw);
     if(m){
@@ -105,11 +106,11 @@
   }
   function recognize(sheet,{headerRow=null}={}){
     const rows=sheet?.rows||[];let best=null;
-    for(const row of rows.slice(0,40)){
-      if(headerRow!==null&&row.rowNo!==Number(headerRow))continue;
-      const previous=rows.find(prior=>prior.rowNo===row.rowNo-1);
+    const candidates=headerRow===null?rows.slice(0,40):rows.filter(row=>row.rowNo===Number(headerRow));
+    for(const row of candidates){
+      const index=rows.indexOf(row),previous=rows[index-1]?.rowNo===row.rowNo-1?rows[index-1]:null,sampleRows=rows.slice(index+1,index+31);
       const proposals=row.values.map((label,column)=>{
-        const samples=rows.filter(r=>r.rowNo>row.rowNo).slice(0,30).map(r=>r.values[column]);
+        const samples=sampleRows.map(r=>r.values[column]);
         let proposed=columnProposal(label,samples);
         const combined=previous?.values[column]?columnProposal(text(previous.values[column])+' '+text(label),samples):null;
         if(combined?.confidence>proposed.confidence)proposed={...combined,reason:'MULTIROW_HEADER'};
@@ -123,14 +124,67 @@
     best.signature=hash(stable(best.proposals.map(p=>norm(p.label))));
     best.mapping=Object.fromEntries(best.proposals.map(p=>[p.column,p.field]));return best;
   }
+  function columnName(index){let out='';for(let n=index+1;n>0;n=Math.floor((n-1)/26))out=String.fromCharCode(65+(n-1)%26)+out;return out;}
+  function cellRange(value){
+    const match=/^\s*([A-Z]{1,3})([1-9]\d*)(?::([A-Z]{1,3})([1-9]\d*))?\s*$/i.exec(String(value||''));if(!match)return null;
+    const column=key=>[...key.toUpperCase()].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0)-1;
+    const first={row:Number(match[2]),column:column(match[1])},last={row:Number(match[4]||match[2]),column:column(match[3]||match[1])};
+    return first.row<=last.row&&first.column<=last.column&&last.row<=100000&&last.column<500?{first,last}:null;
+  }
+  function shapeSheet(input,{range='',transpose=false}={}){
+    const sheet=clone(input),bounds=range?cellRange(range):null;if(range&&!bounds)throw Error('SOURCE_RANGE_INVALID');
+    let rows=(sheet.rows||[]).filter(row=>!bounds||row.rowNo>=bounds.first.row&&row.rowNo<=bounds.last.row).map(row=>{
+      const start=bounds?.first.column||0,end=bounds?.last.column??row.values.length-1,columns=Array.from({length:Math.max(0,end-start+1)},(_,i)=>start+i);
+      return {...row,values:columns.map(col=>row.values[col]??''),sourceCells:columns.map(col=>row.sourceCells?.[col]||{row:row.rowNo,column:col}),...(row.sourceBoxes?{sourceBoxes:columns.map(col=>row.sourceBoxes[col]),ocrConfidence:columns.map(col=>row.ocrConfidence?.[col]),ocrReviewed:columns.map((col,i)=>row.ocrReviewed?.includes(col)?i:null).filter(col=>col!==null)}:{})};
+    });
+    const oldColumns=bounds?bounds.last.column-bounds.first.column+1:rows.reduce((n,row)=>Math.max(n,row.values.length),0);
+    sheet.styleCells=(sheet.styleCells||[]).filter(cell=>!bounds||cell.row>=bounds.first.row&&cell.row<=bounds.last.row&&cell.column>=bounds.first.column&&cell.column<=bounds.last.column).map(cell=>({...cell,column:cell.column-(bounds?.first.column||0)}));
+    if(transpose){
+      const prior=rows;rows=Array.from({length:oldColumns},(_,column)=>({rowNo:column+1,values:prior.map(row=>row.values[column]??''),sourceCells:prior.map(row=>row.sourceCells[column]),...(sheet.imageId?{imageId:sheet.imageId,sourceBoxes:prior.map(row=>row.sourceBoxes?.[column]),ocrConfidence:prior.map(row=>row.ocrConfidence?.[column]),ocrReviewed:prior.map((row,i)=>row.ocrReviewed?.includes(column)?i:null).filter(i=>i!==null)}:{})}));
+      sheet.styleCells=sheet.styleCells.map(cell=>({row:cell.column+1,column:prior.findIndex(row=>row.rowNo===cell.row),fill:cell.fill})).filter(cell=>cell.column>=0);
+    }
+    if(rows.length>100000||rows.some(row=>row.values.length>500))throw Error('SOURCE_LIMIT');
+    sheet.rows=rows;sheet.sourceSheet=input.sourceSheet||input.name;sheet.sourceShape={range:range||'',transpose:!!transpose};return sheet;
+  }
+  function findBlocks(sheet){
+    const headers=[],rows=sheet.rows||[];
+    for(const row of rows){
+      const bands=[];let start=null;for(let column=0;column<=row.values.length;column++){if(column<row.values.length&&nonempty(row.values[column])){start??=column;}else if(start!==null){bands.push([start,column-1]);start=null;}}
+      for(const [first,last]of bands){const proposals=row.values.slice(first,last+1).map(label=>columnProposal(label,[])),keys=new Set(proposals.map(p=>p.field).filter(Boolean));if(keys.size>=2&&['nr','name','task','person','projectId','taskId'].some(key=>keys.has(key)))headers.push({row:row.rowNo,first,last,signature:proposals.map(p=>p.field).join('|')});}
+    }
+    return headers.slice(0,200).map(header=>{const next=headers.find(row=>row.row>header.row&&row.first<=header.last&&row.last>=header.first),lastRow=next?next.row-1:rows.at(-1)?.rowNo||header.row;return {range:columnName(header.first)+header.row+':'+columnName(header.last)+lastRow,headerRow:header.row,columns:header.last-header.first+1,rows:rows.filter(row=>row.rowNo>header.row&&row.rowNo<=lastRow).length};}).filter(block=>block.rows);
+  }
+  function rowKind(row,recognition){
+    const labels=recognition.proposals.filter(p=>nonempty(p.label)),same=labels.filter(p=>norm(row.values[p.column])===norm(p.label)).length;
+    if(same>=2&&same>=labels.length*.75)return 'header';
+    const values=row.values.filter(nonempty),first=norm(values[0]);
+    if(/^(?:subtotaal|totaal|subtotal|total|summe|gesamt)$/.test(first))return 'total';
+    if(/^(?:opmerking|notitie|note|voetnoot|hinweis)\s*:/.test(text(values[0]).toLowerCase()))return 'note';
+    const keys=new Set(row.values.map(v=>columnProposal(v,[]).field).filter(Boolean));
+    if(keys.size>=2&&['nr','name','task','person','projectId','taskId'].some(key=>keys.has(key)))return 'different-header';
+    return 'data';
+  }
+  function coverage(sheet,recognition,options={}){
+    const mapping=options.mapping||recognition.mapping,rows=sheet.rows||[],ignored=new Set((options.ignoreRows||[]).map(Number)),ignoredColumns=new Set((options.ignoreColumns||[]).map(Number));
+    const candidates=recognition.proposals.filter(p=>!mapping[p.column]&&!ignoredColumns.has(p.column)),nonblank=new Set();
+    const entries=rows.filter(row=>row.rowNo>recognition.headerRow).map(row=>{const kind=row.hidden&&!options.includeHidden?'hidden':rowKind(row,recognition);if(kind==='data')for(const column of candidates)if(nonempty(row.values[column.column]))nonblank.add(column.column);return {row:row.rowNo,kind,confirmed:ignored.has(row.rowNo),label:text(row.values.find(nonempty))};});
+    const unmapped=candidates.filter(p=>nonblank.has(p.column)).map(p=>({column:p.column,label:p.label}));
+    return {entries,unmapped,preamble:rows.filter(row=>row.rowNo<recognition.headerRow).length,hidden:entries.filter(row=>row.kind==='hidden').length,repeatedHeaders:entries.filter(row=>row.kind==='header').length,review:entries.filter(row=>['total','note','different-header'].includes(row.kind)&&!row.confirmed)};
+  }
   function records(sheet,recognition,options={}){
     const mapping=options.mapping||recognition.mapping,issues=[],groups=[],result=[];
-    const seen=new Set();let group=null;
+    const seen=new Set(),report=coverage(sheet,recognition,options),ignoreRows=new Set((options.ignoreRows||[]).map(Number));let group=null,priorRow=recognition.headerRow;
     const duplicateMapping=Object.values(mapping).filter(field=>ids.has(field)).filter((field,index,arr)=>arr.indexOf(field)!==index);
     const value=(row,id)=>row.values[Object.keys(mapping).find(col=>mapping[col]===id)]??'';
     for(const row of sheet.rows.filter(r=>r.rowNo>recognition.headerRow)){
+      if(row.rowNo>priorRow+1)group=null;priorRow=row.rowNo;
       if(row.hidden&&!options.includeHidden)continue;
       if(row.values.every(v=>!nonempty(v))) {group=null;continue;}
+      if(options.requireCoverage&&options.target!=='board'){
+        const kind=rowKind(row,recognition);if(ignoreRows.has(row.rowNo))continue;
+        if(kind==='header'){group=null;continue;}
+        if(['total','note','different-header'].includes(kind)){const record={key:'review:'+sheet.name+':'+row.rowNo,source:{sheet:sheet.name,row:row.rowNo,file:sheet.sourceFile||options.fileName||''},values:{name:text(row.values.find(nonempty))},raw:{},selected:true,reviewOnly:true,issues:[{code:kind==='different-header'?'TABLE_BLOCK_REQUIRED':'SOURCE_ROW_REVIEW_REQUIRED'}]};result.push(record);issues.push({code:record.issues[0].code,row:row.rowNo});continue;}
+      }
       const data={};for(const [column,field]of Object.entries(mapping)){
         if(ids.has(field))data[field]=row.values[Number(column)]??'';
         else if(/^custom:[a-zA-Z0-9_-]{1,60}$/.test(field)){data.customFields||={};data.customFields[field.slice(7)]=row.values[Number(column)]??'';}
@@ -138,15 +192,18 @@
       if(row.values.filter(nonempty).length===1&&(nonempty(data.name)||nonempty(data.nr))&&options.target==='tasks'){
         group={nr:text(data.nr),name:text(data.name),sourceRow:row.rowNo};groups.push(group);continue;
       }
-      const record={source:{sheet:sheet.name,row:row.rowNo,file:sheet.sourceFile||options.fileName||'',type:sheet.sourceType||'xlsx',...(row.imageId?{imageId:row.imageId,regions:{}}:{})},raw:clone(data),values:{},issues:[],selected:true};
+      const record={source:{sheet:sheet.name,row:row.rowNo,file:sheet.sourceFile||options.fileName||'',type:sheet.sourceType||'xlsx',...(row.sourceCells?{originalSheet:sheet.sourceSheet||sheet.name,cells:{},shape:sheet.sourceShape}:{}),...(row.imageId?{imageId:row.imageId,regions:{}}:{})},raw:clone(data),values:{},issues:[],selected:true};
+      if(options.requireCoverage&&options.target!=='board'&&report.unmapped.length)record.issues.push({code:'UNMAPPED_COLUMNS'});
+      if(options.requireCoverage&&options.target!=='board'&&report.preamble&&!options.preambleConfirmed)record.issues.push({code:'SOURCE_PREAMBLE_REVIEW'});
       for(const field of duplicateMapping)record.issues.push({code:'DUPLICATE_MAPPING',field});
       for(const [field,v]of Object.entries(data)){
         const column=Number(Object.keys(mapping).find(key=>mapping[key]===field));
+        if(row.sourceCells?.[column])record.source.cells[field]=clone(row.sourceCells[column]);
         if(row.sourceBoxes?.[column])record.source.regions[field]={...row.sourceBoxes[column],confidence:row.ocrConfidence?.[column]??null,reviewed:row.ocrReviewed?.includes(column)||false};
         if(nonempty(v)&&row.ocrConfidence?.[column]<75&&!row.ocrReviewed?.includes(column))record.issues.push({code:'OCR_REVIEW_REQUIRED',field});
         if(['start','end','actualEnd','deadline','deliveryDate'].includes(field)){
           const proposal=recognition.proposals.find(p=>mapping[p.column]===field);
-          const parsed=date(proposal?.reason==='WEEK_COLUMN'&&/^\d{1,2}$/.test(text(v))?'W'+v:v,options);record.values[field]=parsed.value;if(parsed.error)record.issues.push({code:parsed.error,field});
+          const parsed=date(proposal?.reason==='WEEK_COLUMN'&&/^\d{1,2}$/.test(text(v))?'W'+v:v,{...options,dateSystem:sheet.dateSystem||'1900'});record.values[field]=parsed.value;if(parsed.error)record.issues.push({code:parsed.error,field});
         }else if(field==='hours'){
           const parsed=hours(v);record.values.hours=parsed.value;
           if(nonempty(v)&&recognition.proposals.some(p=>mapping[p.column]==='hours'&&p.reason==='HOURS_UNIT_REQUIRED')&&!options.hoursMeaning)record.issues.push({code:'HOURS_UNIT_REQUIRED',field});
@@ -179,7 +236,7 @@
       if(options.target==='resources'&&!record.values.person)record.issues.push({code:'PERSON_REQUIRED',field:'person'});
       result.push(record);issues.push(...record.issues.map(issue=>({...issue,row:row.rowNo})));
     }
-    return {records:result,issues,groups};
+    return {records:result,issues,groups,coverage:report};
   }
   const get=(state,path)=>path.reduce((v,k)=>v?.[k],state);
   function set(state,path,value){let node=state;for(const part of path.slice(0,-1)){if(['__proto__','constructor','prototype'].includes(part))throw Error('UNSAFE_FIELD');node[part]||={};node=node[part];}if(value===undefined)delete node[path.at(-1)];else node[path.at(-1)]=clone(value);}
@@ -313,5 +370,5 @@
     for(const op of plan.operations)if(stable(get(state,op.path))!==stable(undo?op.after:op.before))throw Error('IMPORT_CONFLICT');
     const draft=clone(state);for(const op of plan.operations)set(draft,op.path,undo?op.before:op.after);return draft;
   }
-  root.CWSSmartImportModel=Object.freeze({fields,norm,hash,stable,hours,date,validDate,weekStart,paste,recognize,records,buildPlan,apply});
+  root.CWSSmartImportModel=Object.freeze({fields,norm,hash,stable,hours,date,validDate,weekStart,paste,recognize,columnName,cellRange,shapeSheet,findBlocks,coverage,records,buildPlan,apply});
 })(typeof window==='undefined'?globalThis:window);
