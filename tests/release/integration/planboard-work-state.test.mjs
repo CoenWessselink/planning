@@ -46,3 +46,9 @@ test('planning from a dated Gantt work item replaces that day source and preserv
  const response=await save(db,next);assert.equal(response.status,200,await response.clone().text());const stored=await read(db),row=M.list(stored).find(r=>r.id===M.identity('P','T'));
  assert.equal(row.hours,40);assert.equal(row.assignedHours,8);assert.equal(row.remainingHours,32);assert.deepEqual(stored.ganttV2.byProject.P,state.ganttV2.byProject.P);assert.equal(stored.projects.byId.P.needHours,100);assert.equal(stored.planningAssignments[0].workItemId,M.identity('P','T'));
 });
+test('typed project fields persist once, reject invalid values atomically and retain their values after archiving',async t=>{
+ const {db,state}=await setup(t),field={id:'fDate',label:'Gecontroleerd op',kind:'free',binding:'work.action',valueType:'date',scope:'project',archived:false};let next=M.defineField(state,field);next=M.writeField(next,M.list(next)[0],field,'2026-12-17');
+ const response=await save(db,next);assert.equal(response.status,200,await response.clone().text());const stored=await read(db);assert.equal(stored.projects.byId.P.planWork.projectValues.fDate,'2026-12-17');
+ const invalid=structuredClone(stored);invalid.projects.byId.P.planWork.projectValues.fDate='2026-02-30';const rejected=await save(db,invalid,3);assert.equal(rejected.status,400);assert.equal((await read(db)).projects.byId.P.planWork.projectValues.fDate,'2026-12-17');
+ const archived=M.defineField(stored,{...field,archived:true});const saved=await save(db,archived,3);assert.equal(saved.status,200,await saved.clone().text());assert.equal((await read(db)).projects.byId.P.planWork.projectValues.fDate,'2026-12-17');
+});

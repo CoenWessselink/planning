@@ -272,6 +272,7 @@ export function assertDayPlanningChanges(current, incoming) {
     }
     if (next && String(old.projectId || '') !== String(next.projectId || '')) throw httpError('Het project van een bestaand werkpakket mag niet ongemerkt wijzigen.', 409, 'DAY_PLANNING_SOURCE_CHANGED');
     if (next && String(old.ganttTaskId || '') !== String(next.ganttTaskId || '')) throw httpError('De bronactiviteit van een bestaand werkpakket mag niet ongemerkt wijzigen.', 409, 'DAY_PLANNING_SOURCE_CHANGED');
+    if(next&&old.workItemId&&old.workItemId!==next.workItemId)throw httpError('De werkitemkoppeling van een bestaande inzet moet behouden blijven.',409,'DAY_PLANNING_SOURCE_CHANGED');
     if (next && old.sourceAssignmentId) {
       const expected = reconciledDaySource(current, incoming, old, sourcesByProject) || old;
       if (model.ORIGIN_FIELDS.some(field => JSON.stringify(expected[field]) !== JSON.stringify(next[field])) || old.hoursSource !== next.hoursSource) throw httpError('De oorspronkelijke bronkoppeling moet behouden blijven.', 409, 'DAY_PLANNING_SOURCE_CHANGED');

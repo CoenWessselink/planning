@@ -40,3 +40,21 @@ test('planning a work item keeps identity, reuses an existing day and leaves dat
  assert.deepEqual(M.planningSeed(state,'W:ONE','2026-12-14'),{assignmentId:'BOOK',workItemId:'W:ONE'});
  assert.equal(M.planningSeed(state,'W:ONE','2026-12-15').hours,1);assert.equal(M.planningSeed(state,'P:Q','2026-12-15').hours,null);
 });
+test('typed work and project fields keep values at their explicit source without changing hours',()=>{
+ let state=M.add(fixture(),{id:'W:ONE',projectId:'P',title:'Eerste',hours:40});state=M.add(state,{id:'W:TWO',projectId:'P',title:'Tweede',hours:40});
+ const work={id:'fCount',label:'Aantal',kind:'free',binding:'work.action',valueType:'number',scope:'work'},shared={id:'fZone',label:'Zone',kind:'free',binding:'work.action',valueType:'select',scope:'project',options:['Noord','Zuid']};
+ state=M.defineField(M.defineField(state,work),shared);const one=M.list(state).find(row=>row.id==='W:ONE'),two=M.list(state).find(row=>row.id==='W:TWO');
+ state=M.writeField(state,one,work,'12,5');state=M.writeField(state,one,shared,'Noord');assert.equal(M.fieldValue(state,one,work),12.5);assert.equal(M.fieldValue(state,two,work),'');assert.equal(M.fieldValue(state,two,shared),'Noord');assert.equal(state.projects.byId.P.needHours,100);assert.deepEqual(state.planningAssignments,[]);
+ const renamed=M.defineField(state,{...work,label:'Eigen aantal',archived:true});assert.equal(renamed.projects.byId.P.planWork.byId['W:ONE'].customFields.fCount,12.5);assert.equal(renamed.projects.planboardFields[0].id,'fCount');
+ for(const input of ['andere zone',{},Infinity])assert.throws(()=>M.writeField(state,one,shared,input),/WORK_FIELD_VALUE/);
+ const day={id:'fDay',label:'Controle',kind:'free',binding:'work.action',valueType:'date',scope:'work'};state=M.defineField(state,day);assert.throws(()=>M.writeField(state,one,day,'2026-02-30'),/WORK_FIELD_VALUE/);assert.equal(M.fieldValue(M.writeField(state,one,day,'2028-02-29'),one,day),'2028-02-29');
+});
+test('schema conversion previews preserve the original when values conflict or cannot be converted',()=>{
+ let state=M.add(fixture(),{id:'W:ONE',projectId:'P',title:'Eerste',hours:40});state=M.add(state,{id:'W:TWO',projectId:'P',title:'Tweede',hours:40});const field={id:'fText',label:'Eigen veld',kind:'free',binding:'work.action',valueType:'text',scope:'work'};state=M.defineField(state,field);
+ for(const [id,value]of [['W:ONE','12'],['W:TWO','18']])state=M.writeField(state,M.list(state).find(row=>row.id===id),field,value);
+ const before=JSON.stringify(state);assert.throws(()=>M.defineField(state,{...field,scope:'project'}),/WORK_FIELD_SCOPE_CONFLICT/);assert.equal(JSON.stringify(state),before);
+ const numeric=M.defineField(state,{...field,valueType:'number'});assert.equal(numeric.projects.byId.P.planWork.byId['W:ONE'].customFields.fText,12);assert.equal(state.projects.byId.P.planWork.byId['W:ONE'].customFields.fText,'12');
+ state=M.writeField(state,M.list(state).find(row=>row.id==='W:TWO'),field,'12');const shared=M.defineField(state,{...field,scope:'project'});assert.equal(shared.projects.byId.P.planWork.projectValues.fText,'12');assert.equal(shared.projects.byId.P.planWork.byId['W:ONE'].customFields.fText,'12');
+ const bad=M.writeField(state,M.list(state).find(row=>row.id==='W:ONE'),field,'n.t.b.');assert.throws(()=>M.defineField(bad,{...field,valueType:'number'}),/WORK_FIELD_VALUE/);assert.equal(bad.projects.byId.P.planWork.byId['W:ONE'].customFields.fText,'n.t.b.');
+ assert.throws(()=>M.defineField(state,{...field,binding:'billing.secret'}),/WORK_FIELD_INVALID/);
+});

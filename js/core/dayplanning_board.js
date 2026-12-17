@@ -35,7 +35,8 @@
     ["hours", "Benodigde mensuren"], ["status", "Status"], ["notes","Opmerking"], ["vehicles","Voertuigen"], ["supplies","Benodigdheden"]
   ];
   const layouts=()=>[...(R02()?.layouts||[["board","Tijdlijn"],["table","Lijst"],["classic","Klassieke weekplanning"],["calendar","Kalender"]]),...(W.CWSPlanboardWork?.layouts||[])];
-  function syncWorkColumns(){for(let i=columns.length-1;i>=0;i--)if(columns[i][0].startsWith("work:"))columns.splice(i,1);for(const field of appState().projects?.planboardFields||[])columns.push(["work:"+field.id,field.label]);}
+  function syncWorkColumns(){for(let i=columns.length-1;i>=0;i--)if(columns[i][0].startsWith("work:"))columns.splice(i,1);for(const field of (appState().projects?.planboardFields||[]).filter(field=>!field.archived))columns.push(["work:"+field.id,field.label]);}
+  const columnLabel = key => {const label=columns.find(column=>column[0]===key)?.[1]||key;return key.startsWith("work:")?label:t(label);};
   const groupable = new Set(["project", "phase", "activity", "department", "people", "resources"]);
   let view, selected = new Set(), lastSelected = "", selectionAnchor = null, lastItems = [], lastRows = [], lastRange, allItems = [], allResources = [];
   let initialized = false, unsubscribe, raf = 0, renderSerial = 0, dragging = null, suppressClick = false, clicksSinceDrag = 2;
@@ -47,7 +48,7 @@
   let splitRows = Object.create(null);
 
   let personal = null, personalWarning = "";
-  const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classicLines","cardSize","cardDetail","cardColour","columns","columnWidths","rowOrder","collapsed","groups","leftWidth","layout","lens","scale","weekend","datedPeriod","savedViews","status","resourceType","workStatus","workOwner","zoom","filtersOpen","panel","r02"];
+  const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classicLines","cardSize","cardDetail","cardColour","columns","columnWidths","workColumnOrder","workHiddenColumns","workColumnWidths","workSort","rowOrder","collapsed","groups","leftWidth","layout","lens","scale","weekend","datedPeriod","savedViews","status","resourceType","workStatus","workOwner","zoom","filtersOpen","panel","r02"];
   function connectPreferences() {
     const company = W.parent?.CWSCompany, identity = company?.get?.();
     if (!identity?.companyId || !identity.email || identity.supportSession || api()?.recovery?.isLocalTestMode?.() || appState().meta?.fictitious) return;
@@ -125,6 +126,9 @@
     v.collapsed = Array.isArray(v.collapsed) ? v.collapsed : [];
     const orderKeys=list=>Array.isArray(list)?[...new Set(list.filter(id=>typeof id==="string"))]:[];
     v.rowOrder = orderKeys(v.rowOrder);
+    v.workColumnOrder=orderKeys(v.workColumnOrder).slice(0,120);v.workHiddenColumns=orderKeys(v.workHiddenColumns).slice(0,120);
+    v.workColumnWidths=Object.fromEntries(Object.entries(v.workColumnWidths||{}).filter(([key,value])=>typeof key==='string'&&Number.isFinite(Number(value))).slice(0,120).map(([key,value])=>[key,Math.max(70,Math.min(800,Number(value)))]));
+    if(!v.workSort||typeof v.workSort.key!=='string'||!['asc','desc'].includes(v.workSort.direction))v.workSort=null;
     v.orders=Object.fromEntries(["table","classic","calendar","weekdays"].map(key=>[key,orderKeys(v.orders?.[key])]));
     if(!['small','normal','large'].includes(v.cardSize))v.cardSize='normal';
     if(!['auto','time','project','people','resources','department','status','hours'].includes(v.cardDetail))v.cardDetail='auto';
@@ -374,7 +378,7 @@
     return `<div class="dp-metrics" aria-label="${esc(t("Uren in de selectie"))}">${metric("required", "Benodigd", result.requiredHours)}${metric("planned", "Ingepland", result.assignedHours)}${metric("unassigned", "Nog toe te wijzen", result.unassignedHours, Number(result.unassignedHours) > 0 ? "dp-warning" : "")}${metric("roster", "Rooster beschikbaar", result.rosterHours)}<span class="dp-small">${esc(bookingCount(lastItems.length))}</span></div>`;
   }
   function groupingBar() {
-    return `<div class="dp-groupbar" data-group-drop="end"><span>${esc(t("Groepeer op"))}:</span>${view.groups.map(key => `<span class="dp-group-chip" draggable="true" data-group="${key}" tabindex="0" title="${esc(t("Sleep om de volgorde te veranderen. Alt+pijlen werkt ook."))}"><span class="dp-grip" aria-hidden="true">⠿</span>${esc(t(columns.find(c => c[0] === key)?.[1] || key))}<button type="button" data-action="remove-group" data-value="${key}" aria-label="${esc(t("Groep verwijderen"))}" ${view.groups.length < 2 ? "disabled" : ""}>×</button></span>`).join(`<span class="dp-chevron" aria-hidden="true">›</span>`)}<select class="dp-select dp-add-group" data-dp="addGroup" aria-label="${esc(t("Groep toevoegen"))}"><option value="">+ ${esc(t("Groeperen"))}</option>${columns.filter(([key]) => groupable.has(key) && !view.groups.includes(key)).map(([key, label]) => `<option value="${key}">${esc(t(label))}</option>`).join("")}</select><div class="dp-grow"></div>${button("Werkvoorraad", "backlog", `aria-pressed="${view.panel === "backlog"}"`)}${button("Mensen kiezen", "people-picker", `aria-pressed="${view.panel === "people"}"`)}${button("Middelen kiezen", "resources-picker", `aria-pressed="${view.panel === "resources"}"`)}</div>`;
+    return `<div class="dp-groupbar" data-group-drop="end"><span>${esc(t("Groepeer op"))}:</span>${view.groups.map(key => `<span class="dp-group-chip" draggable="true" data-group="${key}" tabindex="0" title="${esc(t("Sleep om de volgorde te veranderen. Alt+pijlen werkt ook."))}"><span class="dp-grip" aria-hidden="true">⠿</span>${esc(columnLabel(key))}<button type="button" data-action="remove-group" data-value="${key}" aria-label="${esc(t("Groep verwijderen"))}" ${view.groups.length < 2 ? "disabled" : ""}>×</button></span>`).join(`<span class="dp-chevron" aria-hidden="true">›</span>`)}<select class="dp-select dp-add-group" data-dp="addGroup" aria-label="${esc(t("Groep toevoegen"))}"><option value="">+ ${esc(t("Groeperen"))}</option>${columns.filter(([key]) => groupable.has(key) && !view.groups.includes(key)).map(([key, label]) => `<option value="${key}">${esc(t(label))}</option>`).join("")}</select><div class="dp-grow"></div>${button("Werkvoorraad", "backlog", `aria-pressed="${view.panel === "backlog"}"`)}${button("Mensen kiezen", "people-picker", `aria-pressed="${view.panel === "people"}"`)}${button("Middelen kiezen", "resources-picker", `aria-pressed="${view.panel === "resources"}"`)}</div>`;
   }
   function selectionBar() {
     const items = allItems.filter(item => selected.has(String(item.id)));
@@ -553,7 +557,7 @@
   }
   function columnHeader(key,classic=false) {
     const width=Number(view.columnWidths?.[key]);
-    const label=classic?classicLabel(key):t(columns.find(c=>c[0]===key)?.[1]||key);
+    const label=classic?classicLabel(key):columnLabel(key);
     const title=t(classic?"Kolomvolgorde veranderen":"Sleep om te ordenen of sleep naar Groepeer op");
     return `<th draggable="true" data-column="${key}" tabindex="0" style="${width?`width:${Math.max(80,width)}px`:""}" title="${esc(title)}"><span class="dp-grip" aria-hidden="true">⠿</span>${esc(label)}<span class="dp-column-resize" data-column-resize="${key}" title="${esc(t("Kolombreedte"))}"></span></th>`;
   }
@@ -688,7 +692,7 @@
   }
 
   function classicLabel(key){
-    return Object.hasOwn(view.classicHeaders||{},key)?view.classicHeaders[key]:t(columns.find(c=>c[0]===key)?.[1]||key);
+    return Object.hasOwn(view.classicHeaders||{},key)?view.classicHeaders[key]:columnLabel(key);
   }
   // Legacy personal lines may still refer to the following booking via "before".
   // Use one projection for both the editable view and the private print preview.
@@ -774,7 +778,7 @@
     const inputs=new Map();
     for(const key of view.columns){
       const label=document.createElement("label"), input=document.createElement("input");
-      label.textContent=classicLabel(key)||t(columns.find(c=>c[0]===key)?.[1]||key);
+      label.textContent=classicLabel(key)||columnLabel(key);
       input.className="dp-input";input.value=existing.values?.[key]||"";input.maxLength=300;
       input.dataset.lineColumn=key;inputs.set(key,input);label.append(input);fields.append(label);
     }
@@ -1204,7 +1208,7 @@
     // The monitor has no selection and may show fresher data than the editor.
     const snapshot = R02()?.monitorSnapshot?.(view);
     const items = snapshot?.items || (selected.size ? lastItems.filter(item => selected.has(String(item.id))) : lastItems);
-    const data = [view.columns.map(key => t(columns.find(c => c[0] === key)?.[1] || key)), ...items.map(item => view.columns.map(key => columnValue(item, key, snapshot)))].map(row => row.map(safe).join(separator)).join("\r\n");
+    const data = [view.columns.map(key => columnLabel(key)), ...items.map(item => view.columns.map(key => columnValue(item, key, snapshot)))].map(row => row.map(safe).join(separator)).join("\r\n");
     const blob = new Blob(["\ufeff", data], { type: "text/csv;charset=utf-8" }), url = URL.createObjectURL(blob);
     // WebKit can treat a blob download in a frame as a frame navigation.
     // Use the owning application document, keeping its frame policy intact.
@@ -1321,7 +1325,7 @@
       if (action === "employee-manager" || action === "resource-manager") return invoke("openResourceManager", { type: action === "employee-manager" ? "employee" : "", departmentId: view.departmentId });
       if (action === "resource-details") { const resource = allResources.find(r => String(r.id) === actionNode.dataset.value); return invoke(isPerson(resource) ? "openEmployee" : "openResource", actionNode.dataset.value); }
       if (action === "classic-line") return editClassicLine(actionNode.closest("[data-board-day]")?.dataset.boardDay,actionNode.dataset.id);
-      if (action === "columns"&&["work-stock","work-sequence"].includes(view.layout))return W.CWSPlanboardWork.bind(root())||root().querySelector("[data-work-act=field]")?.click();
+      if (action === "columns"&&["work-stock","work-sequence"].includes(view.layout))return W.CWSPlanboardWork.openColumns();
       if (action === "columns") return invoke("openColumns");
       if (action === "filters") return setState({ filtersOpen: !view.filtersOpen });
       if (action === "clear-availability") return setState({freeOnly:false});
@@ -1961,7 +1965,7 @@
   W.CWS_DayPlanningBoard = {
     version: 1, render: initialize, refresh: render, destroy, getState: () => clone(view || initialState()), setState,
     classicPrintSnapshot,
-    getColumns: () => columns.map(([key, label]) => ({ key, label: t(label), groupable: groupable.has(key) })),
+    getColumns: () => columns.map(([key, label]) => ({ key, label: key.startsWith("work:")?label:t(label), groupable: groupable.has(key) })),
     getSelectedIds: () => [...selected], setSelectedIds: ids => { selected = new Set((ids || []).map(String)); render(); },
     getFilteredAssignments: () => clone(lastItems),
     getPeriodAssignments: () => clone(workOrder(allItems.filter(a=>a.date&&(view.layout==="split"?matchesSplit(a,false):matches(a,false))&&(!hideWeekend()||!isWeekend(a.date))).sort((a,b)=>a.date.localeCompare(b.date)||String(a.startTime).localeCompare(String(b.startTime))))), getAppState: appState,
