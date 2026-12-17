@@ -3,6 +3,10 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Planningweergave en zoom":{"en":"Planning view and zoom","de":"Planungsansicht und Zoom"},
+    "Planning tonen":{"en":"Show planning","de":"Planung anzeigen"},
+    "Lijst tonen":{"en":"Show list","de":"Liste anzeigen"},
+
     "Assen wisselen":{"en":"Swap axes","de":"Achsen tauschen"},
     "Tijd boven":{"en":"Time at top","de":"Zeit oben"},
     "Tijd links":{"en":"Time on left","de":"Zeit links"},

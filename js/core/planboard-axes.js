@@ -80,5 +80,13 @@
   }
   function targets(escape){return '<div class="dp-axis-dropzones" hidden aria-label="'+escape(tr('Tijdas plaatsen'))+'">'+
     ['top','left'].map(axis=>'<div class="dp-axis-drop dp-axis-drop-'+axis+'" data-time-axis-drop="'+axis+'"><svg width="54" height="36" viewBox="0 0 54 36" aria-hidden="true"><rect x="1" y="1" width="52" height="34" rx="2" fill="white" stroke="#176be8"/><path d="M1 12H53M1 24H53M18 1V35M36 1V35" stroke="#aac9e6"/><path d="'+(axis==='top'?'M1 6H53':'M9 1V35')+'" stroke="#176be8" stroke-width="9"/></svg><span>'+escape(tr(axis==='top'?'Tijd boven':'Tijd links'))+'</span></div>').join('')+'</div>';}
-  W.CWSPlanboardAxes={vertical,fraction,capture,restore,bind,targets};
+  function printResourceIds(ids,kind,view,resources,availableIds=null){
+    const selected=resources.get(String(view.resourceId||"")),person=resource=>["employee","person","medewerker"].includes(String(resource?.type||"resource"));
+    const sameKind=view.resourceId&&(kind==="people"?person(selected):!person(selected));
+    return [...new Set(ids.map(String))].filter(id=>{
+      const resource=resources.get(id),category=resource?.customType?"custom:"+resource.customType:String(resource?.type||"resource");
+      return (!sameKind||id===String(view.resourceId))&&(kind!=="resources"||!view.resourceType||category===view.resourceType)&&(!view.freeOnly||availableIds?.has(id));
+    });
+  }
+  W.CWSPlanboardAxes={vertical,fraction,capture,restore,bind,targets,printResourceIds};
 })();

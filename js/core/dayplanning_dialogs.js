@@ -1298,6 +1298,7 @@
     // Only the explicit "Print selection" action passes IDs. A row selected
     // while editing must not silently narrow the main print action.
     const snapshot=clone(state()),ctx=clone(B()?.getState?.()||{}),range=clone(B()?.getRange?.()||{});
+    const availableIds=ctx.freeOnly?new Set(B()?.getAvailableResourceIds?.()||[]):null;
     const visible=B()?.getFilteredAssignments?.()||[],selected=ids==null?null:new Set(ids.map(String));
     const visibleIds=new Set(visible.map(a=>a.id));
     const items=clone(selected?visible.filter(a=>selected.has(String(a.id))):(B()?.getPeriodAssignments?.()||visible));
@@ -1341,7 +1342,9 @@
         release:t(unplanned?'In te plannen':a.releaseStatus==='released'?'Vrijgegeven':'Concept'),warnings:warnings.join('\n')||'—',notes:[a.location,a.notes].filter(Boolean).join('\n')||'—'
       }};
     });
-    const reportColumns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)}));
+    const customColumns=(snapshot.projects?.planboardFields||[]).filter(field=>!field.archived&&ctx.columns?.includes('work:'+field.id)).map(field=>({key:'work:'+field.id,label:field.label}));
+    for(const row of rows)for(const column of customColumns)row.values[column.key]=window.CWSPlanboardWork?.columnValue(row.item,column.key,snapshot)||'';
+    const reportColumns=[['project','Project / werk'],['dateTime','Datum / tijd'],['department','Afdeling'],['people','Mensen'],['resources','Middelen'],['requirements','Benodigdheden'],['hours','Mensuren'],['release','Vrijgave'],['warnings','Waarschuwingen'],['notes','Locatie / opmerking']].map(([key,label])=>({key,label:t(label)})).concat(customColumns);
     // Standard reports keep their own labels and fields. Follow the visible
     // order where fields correspond, keeping combined columns together.
     const combined={activity:'project',date:'dateTime',time:'dateTime',status:'release',vehicles:'resources',supplies:'requirements'};
@@ -1430,8 +1433,9 @@
         if(ctx.timeAxis==='left'){
           const groups=new Map(),kind=ctx.lens==='people'?'people':ctx.lens==='resources'?'resources':'work';
           for(const row of filtered){
-            const ids=kind==='people'?row.item.employeeIds||[]:kind==='resources'?(row.item.resourceBookings||[]).map(booking=>booking.resourceId):[row.item.projectId||''];
-            for(const id of new Set(ids.length?ids:[''])){
+            const linked=kind==='people'?row.item.employeeIds||[]:kind==='resources'?(row.item.resourceBookings||[]).map(booking=>booking.resourceId):[row.item.projectId||''];
+            const ids=kind==='work'?linked:window.CWSPlanboardAxes.printResourceIds(linked,kind,ctx,resources,availableIds);
+            for(const id of new Set(ids.length?ids:linked.length||ctx.freeOnly?[]:[''])){
               const label=kind==='work'?projectLabelFromRow(row):resources.get(id)?.name||id||t(kind==='people'?'Nog geen medewerker':'Zonder middel');
               if(!groups.has(id))groups.set(id,{label,rows:new Map()});
               const days=groups.get(id).rows;if(!days.has(row.date))days.set(row.date,[]);days.get(row.date).push(row);

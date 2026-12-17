@@ -143,3 +143,34 @@ test('phone touch axis switch and reload retain the personal layout and all book
     await boardState(f,{lens:'work',groups:['project','phase','activity']});await expect(f.locator('.dp-timeline')).toHaveAttribute('data-time-axis','left');
   }finally{await context.close().catch(()=>{});}
 });
+
+test('vertical print identity columns respect employee, resource category and frozen availability filters in both panes',async({page,context,request,baseURL})=>{
+  await page.setViewportSize({width:1680,height:1100});const {f}=await open({page,context,request,baseURL}),before=await sourceState(page);
+  const preview=f.frameLocator('#cwsPrintPreview'),close=()=>f.getByRole('button',{name:'Annuleren',exact:true}).click();
+  const headings=()=>preview.locator('thead th[scope=col]').allTextContents();
+  await boardState(f,{layout:'board',lens:'people',groups:['people'],resourceId:'JAN',timeAxis:'left'});
+  await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();expect(await headings()).toEqual(['Datum / tijd','Jan']);await close();
+  await boardState(f,{lens:'resources',groups:['resources'],resourceId:'',resourceType:'machine',timeAxis:'left'});
+  await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();expect(await headings()).toEqual(['Datum / tijd','Lasbank 1','Boorlijn']);await close();
+  await boardState(f,{lens:'people',groups:['people'],resourceType:'',freeOnly:true,freeFrom:'09:00',freeTo:'10:00',timeAxis:'left'});
+  await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();expect(await headings()).toContain('Piet');expect(await headings()).not.toContain('Jan');await close();
+  await f.locator('#cpRoot').evaluate(()=>{const b=window.CWS_DayPlanningBoard,v=b.getState();b.setState({layout:'split',resourceId:'JAN',resourceType:'machine',freeOnly:false,timeAxis:'left',r02:{...v.r02,split:{...v.r02.split,left:{...v.r02.split.left,lens:'people'},right:{...v.r02.split.right,lens:'resources'}}}});});
+  await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();const panes=preview.locator('.r02-split-print>section');
+  expect(await panes.nth(0).locator('thead th[scope=col]').allTextContents()).toEqual(['Datum / tijd','Jan']);expect(await panes.nth(1).locator('thead th[scope=col]').allTextContents()).toEqual(['Datum / tijd','Lasbank 1']);await close();
+  await f.locator('#cpRoot').evaluate(()=>{const b=window.CWS_DayPlanningBoard,v=b.getState();b.setState({resourceId:'',resourceType:'',freeOnly:true,r02:{...v.r02,split:{...v.r02.split,left:{...v.r02.split.left,lens:'people'},right:{...v.r02.split.right,lens:'people'}}}});});
+  await f.locator('[data-print-current]').click();await expect(f.locator('#cwsPrintConfirm')).toBeEnabled();expect(await headings()).not.toContain('Jan');expect(await headings()).toContain('Piet');await close();expect(await sourceState(page)).toEqual(before);
+});
+
+test('zoom fits both timelines without writes and repeated keyboard changes retain the same booking focus',async({page,context,request,baseURL})=>{
+  await page.setViewportSize({width:1680,height:1100});const {f}=await open({page,context,request,baseURL}),before=await sourceState(page);
+  await boardState(f,{layout:'split',timeAxis:'left'});await f.locator('[data-action=content-zoom-in]').click();await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-content-zoom','125');
+  expect(await f.locator('[data-presentation-zoom]').evaluateAll(nodes=>nodes.map(node=>node.style.zoom))).toEqual(['1.25','1.25']);await f.locator('[data-action=content-fit]').click();await f.locator('[data-action=content-normal]').click();expect(await sourceState(page)).toEqual(before);
+  await boardState(f,{layout:'board',timeAxis:'left',groups:['activity']});await bar(f,'Z01').focus();await page.keyboard.press('Alt+ArrowDown');await expect(bar(f,'Z01')).toBeFocused();await page.keyboard.press('Alt+ArrowDown');await expect(bar(f,'Z01')).toBeFocused();await expect(bar(f,'Z01')).toContainText('08:00');
+  await f.locator('[data-action=content-zoom-out]').click();await expect(f.locator('[data-action=content-zoom-out]')).toBeFocused();
+});
+
+test('vertical ancestor grip reorders its project group rather than the enclosing task',async({page,context,request,baseURL})=>{
+  await page.setViewportSize({width:1680,height:1100});const {f}=await open({page,context,request,baseURL}),before=await sourceState(page);
+  await boardState(f,{timeAxis:'left'});const north=f.locator('.dp-axis-parents [data-row-drag]').filter({hasText:'P-26041'}).first(),south=f.locator('.dp-axis-parents [data-row-drag]').filter({hasText:'P-26042'}).first();
+  await north.dragTo(south);expect((await f.locator('.dp-axis-parents [data-row-drag]').first().textContent())).toContain('P-26042');expect(await sourceState(page)).toEqual(before);
+});

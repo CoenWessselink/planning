@@ -77,6 +77,16 @@ test('project view is an explicit allowlist across primary, legacy, archive, rev
   assert.equal(view.gantt.hoursByDay['2026-12-01'].D2, 10);
   assert.equal(view.gantt.hoursByDay['2020-01-01'], undefined);
 });
+test('work stock projects only eligible items, source links and scalar custom values, while definitions remain read-only',()=>{
+ const state=fixture();state.projects.planboardFields=[{id:'fNote',label:'Werkbon',kind:'free',binding:'work.action'}];
+ state.projects.byId.P1.planWork={version:1,byId:{'T:P1:T1':{workStatus:'In behandeling',action:'Eigen actie',customFields:{fNote:'BON-100',private:'SECRET-UNDEFINED-FIELD'}},'W:OWN':{loose:true,title:'Eigen werk',departmentId:'D1',hours:4,ownerIds:['R1'],resourceIds:['R1'],customFields:{fNote:'BON-101'}},'W:HIDDEN':{loose:true,title:'SECRET-WORK',departmentId:'D2',hours:9,ownerIds:['R2'],resourceIds:['R2'],action:'SECRET-WORK-ACTION'},'T:P1:T2':{action:'SECRET-TASK-WORK'}}};
+ state.projects.byId.P1.splitReceipt={secret:'SECRET-SPLIT-SNAPSHOT'};state.planningAssignments[0].workItemId='T:P1:T1';
+ const account=user('planner','own'),view=projectStateView(state,account),json=JSON.stringify(view);
+ assert.deepEqual(Object.keys(view.projects.byId.P1.planWork.byId),['T:P1:T1','W:OWN']);assert.equal(view.planningAssignments[0].workItemId,'T:P1:T1');assert.equal(view.projects.byId.P1.planWork.byId['T:P1:T1'].customFields.fNote,'BON-100');assert.deepEqual(view.projects.planboardFields,state.projects.planboardFields);
+ for(const secret of ['SECRET-WORK','SECRET-TASK-WORK','SECRET-UNDEFINED-FIELD','SECRET-SPLIT-SNAPSHOT'])assert.ok(!json.includes(secret),secret);
+ const changed=copy(view);changed.ganttV2.byProject.P1.rows.find(row=>row.id==='T1').name='Gewijzigd';const merged=authorizeProjectState(state,changed,account);assert.deepEqual(merged.projects.byId.P1.planWork,state.projects.byId.P1.planWork);assert.equal(merged.ganttV2.byProject.P1.rows.find(row=>row.id==='T1').name,'Gewijzigd');
+ changed.projects.planboardFields[0].label='Onbevoegd';assert.throws(()=>authorizeProjectState(state,changed,account),error=>error.status===403);
+});
 
 test('a deleted planning disappears from the projected state and rejects edits even with a remaining grant', () => {
   for (const flag of ['deleted', 'deletedAt', 'isDeleted']) {

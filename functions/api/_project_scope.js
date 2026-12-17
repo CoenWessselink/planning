@@ -31,7 +31,7 @@ const rank = { viewer: 0, member: 1, planner: 2, manager: 3 };
 const PROJECT_FIELDS = ['id', 'nr', 'number', 'code', 'name', 'status', 'start', 'startDate', 'end', 'endDate', 'color', 'colorKey'];
 const ROW_FIELDS = ['id', 'name', 'title', 'type', 'level', 'parent', 'parentId', 'department', 'departmentId', 'dept', 'afdeling', 'resourceId', 'resource', 'progress', 'status', 'predecessor', 'predecessors', 'locked', 'colorKey', 'color', 'barShape', 'hoursMode', 'hoursSource', 'unscheduled', 'manualHours', 'hours', 'why', 'feedback', 'notes', 'note', 'milestone', 'duration', 'days', 'start', 'end', 'startTime', 'endTime', 'allocationWeight', 'weight', 'dailyHoursBaseWeight', 'priority', 'location', 'progressUpdatedAt', 'feedbackUpdatedAt'];
 const SCHEDULE_FIELDS = ['start', 'end', 'workdays', 'explicitRange'];
-const ASSIGNMENT_FIELDS = ['id', 'projectId', 'ganttTaskId', 'title', 'departmentId', 'dept', 'date', 'startTime', 'endTime', 'hours', 'status', 'progress', 'location', 'notes', 'note', 'feedback', 'why', 'source', 'sourceAssignmentId', 'sourceDate', 'sourceDepartmentId', 'sourceTaskId', 'sourceProjectId', 'sourceHours', 'hoursSource', 'locked', 'dayPlanningVersion', 'requiredPeople', 'actualHours', 'remainingHours', 'releaseStatus', 'carriedFromId', 'rangeRootId'];
+const ASSIGNMENT_FIELDS = ['id', 'projectId', 'ganttTaskId', 'workItemId', 'title', 'departmentId', 'dept', 'date', 'startTime', 'endTime', 'hours', 'status', 'progress', 'location', 'notes', 'note', 'feedback', 'why', 'source', 'sourceAssignmentId', 'sourceDate', 'sourceDepartmentId', 'sourceTaskId', 'sourceProjectId', 'sourceHours', 'hoursSource', 'locked', 'dayPlanningVersion', 'requiredPeople', 'actualHours', 'remainingHours', 'releaseStatus', 'carriedFromId', 'rangeRootId'];
 const ASSIGNMENT_NESTED = ['resourceBookings', 'requirements', 'requiredSkills'];
 const RESOURCE_LINKS = ['employeeIds', 'equipmentIds', 'toolIds', 'vehicleIds', 'workspaceIds', 'teamIds'];
 const MEMBER_FIELDS = new Set(['progress', 'status', 'notes', 'note', 'feedback', 'why', 'progressUpdatedAt', 'feedbackUpdatedAt']);
@@ -227,6 +227,9 @@ export function projectStateView(state, user) {
   if (!isProjectScoped(user)) return state;
   const p = policy(state, user), view = emptyView(user), usedDepartments = new Set(), usedResources = new Set(p.ownResources);
   if (!p.projects.size) return view;
+  const eligibleWorkAssignments=list(state.planningAssignments).filter(row=>p.projects.has(String(row.projectId))&&p.eligible(row.projectId,row).length);
+  const workFields=list(state.projects?.planboardFields).map(field=>({...pick(field,['id','label','kind','binding','valueType','scope','archived']),...(Array.isArray(field.options)?{options:field.options.filter(value=>typeof value==='string')}:{} )}));
+  if(workFields.length)view.projects.planboardFields=workFields;
   for (const id of p.projects) {
     view.projects.byId[id] = { ...pick(state.projects.byId[id], PROJECT_FIELDS), id };
     view.ganttV2.byProject[id] = modelView(state.ganttV2?.byProject?.[id], id, p);
@@ -234,6 +237,23 @@ export function projectStateView(state, user) {
       const dept = p.rowDepartment(id, row); if (dept) usedDepartments.add(dept);
       for (const resource of [row.resourceId, row.resource, ...RESOURCE_LINKS.flatMap(field => list(row[field]))].filter(Boolean)) usedResources.add(String(resource));
     }
+    const metadata=state.projects.byId[id].planWork?.byId,work={};
+    for(const [key,item]of Object.entries(metadata||{})){
+      const task=key.startsWith('T:'+id+':')?p.modelRows.get(id)?.get(key.slice(('T:'+id+':').length)):null;
+      const linked=eligibleWorkAssignments.some(row=>row.projectId===id&&row.workItemId===key);
+      const allowed=task?p.eligible(id,task).length:item.loose===true?p.eligible(id,{id:key,departmentId:item.departmentId,employeeIds:item.ownerIds,resourceId:item.resourceIds?.[0]}).length:key==='P:'+id&&p.full(id);
+      if(!allowed&&!linked)continue;
+      const row=pick(item,['loose','title','hours','departmentId','workStatus','action','priority']);
+      for(const field of ['ownerIds','resourceIds'])row[field]=list(item[field]).filter(resource=>p.resources.has(String(resource)));
+      row.rankByResource=Object.fromEntries(Object.entries(item.rankByResource||{}).filter(([resource,value])=>(resource==='all'||row.resourceIds.includes(resource))&&Number.isFinite(value)));
+      const fields=new Set(workFields.filter(field=>field.kind==='free'&&field.scope!=='project').map(field=>field.id));
+      row.customFields=Object.fromEntries(Object.entries(item.customFields||{}).filter(([field,value])=>fields.has(field)&&scalar(value)));
+      work[key]=row;
+      for(const resource of [...row.ownerIds,...row.resourceIds])usedResources.add(String(resource));
+      const dept=p.departments.canonical(row.departmentId);if(dept)usedDepartments.add(dept);
+    }
+    const projectValues=p.full(id)?Object.fromEntries(Object.entries(state.projects.byId[id].planWork?.projectValues||{}).filter(([key,value])=>scalar(value)&&workFields.some(field=>field.id===key&&field.kind==='free'&&field.scope==='project'))):{};
+    if(Object.keys(work).length||Object.keys(projectValues).length)view.projects.byId[id].planWork={version:1,byId:work,...(Object.keys(projectValues).length?{projectValues}:{})};
     const pack = state.tasks?.byProject?.[id];
     if (object(pack)) {
       const phases = list(pack.phases).map(phase => {
@@ -263,7 +283,7 @@ export function projectStateView(state, user) {
       for (const row of budget) { const dept = p.departments.canonical(row.deptId || row.dept || row.department); if (dept) project.deptHours[dept] = (project.deptHours[dept] || 0) + Math.max(0, number(row.hours ?? row.uren)); }
     }
   }
-  view.planningAssignments = list(state.planningAssignments).filter(row => p.projects.has(String(row.projectId)) && p.eligible(row.projectId, row).length).map(safeAssignment);
+  view.planningAssignments = eligibleWorkAssignments.map(safeAssignment);
   for (const row of view.planningAssignments) {
     const dept = p.rowDepartment(row.projectId, row); if (dept) usedDepartments.add(dept);
     for (const resource of RESOURCE_LINKS.flatMap(field => list(row[field])).concat(list(row.resourceBookings).map(booking => booking.resourceId))) usedResources.add(String(resource));
@@ -591,7 +611,8 @@ export function authorizeProjectState(current, incoming, user) {
     if (!own(before, key) || !defaultsEquivalent(incoming[key], before[key])) deny('Bedrijfsinstellingen en overige gegevens zijn alleen leesbaar.');
   }
   if (incoming.projects !== undefined) {
-    if (!object(incoming.projects) || Object.keys(incoming.projects).some(key => !['byId', 'order', 'deptHours'].includes(key)) || !object(incoming.projects.byId) || Object.keys(incoming.projects.byId).length !== p.projects.size || Object.keys(incoming.projects.byId).some(id => !p.projects.has(id))) deny('Projecten toevoegen of verwijderen vereist bedrijfsrechten.');
+    if (!object(incoming.projects) || Object.keys(incoming.projects).some(key => !['byId', 'order', 'deptHours','planboardFields'].includes(key)) || !object(incoming.projects.byId) || Object.keys(incoming.projects.byId).length !== p.projects.size || Object.keys(incoming.projects.byId).some(id => !p.projects.has(id))) deny('Projecten toevoegen of verwijderen vereist bedrijfsrechten.');
+    if(!equal(incoming.projects.planboardFields,before.projects.planboardFields))deny('Gedeelde velddefinities vereisen bedrijfsbeheerrechten.');
     if (incoming.projects.order !== undefined && !equal(incoming.projects.order, before.projects.order)) deny('Projecten herschikken vereist bedrijfsrechten.');
     if (incoming.projects.deptHours !== undefined && !equal(incoming.projects.deptHours, before.projects.deptHours)) deny('Projecturen wijzigen vereist bedrijfsrechten.');
     for (const [id, project] of Object.entries(incoming.projects.byId)) {
