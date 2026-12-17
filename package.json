@@ -37,8 +37,12 @@
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",
+    "@tesseract.js-data/deu": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/nld": "1.0.0",
     "jspdf": "4.2.1",
     "svg2pdf.js": "2.9.0",
+    "tesseract.js": "7.0.0",
     "workerd": "1.20261201.1"
   }
 }

@@ -48,3 +48,44 @@ test('a later change to an imported record prevents undo from overwriting that w
   expect(await page.evaluate(async()=>{const result=CWS.mutate('later-record-edit',{},draft=>{draft.projects.byId.KEEP.name='Belangrijke latere wijziging';});return result.ok&&await CWS.persistNow();})).toBe(true);
   await dialog.locator('[data-si-undo]').click();await expect(dialog.locator('[data-si-error]')).toContainText('gewijzigd');expect((await projects(page)).byId.KEEP.name).toBe('Belangrijke latere wijziging');
 });
+test('CSV files can be reviewed together and pages beyond the first hundred remain selectable',async({page})=>{
+  const dialog=await open(page),lines=Array.from({length:105},(_,i)=>`${1000+i};Project ${i};8`);
+  await dialog.locator('[data-si-file]').setInputFiles([{name:'Projecten.csv',mimeType:'text/csv',buffer:Buffer.from('Projectnummer;Projectnaam;Uren\n'+lines.join('\n'))},{name:'Extra.csv',mimeType:'text/csv',buffer:Buffer.from('Projectnummer;Projectnaam;Uren\n2000;Extra project;16')}]);
+  await expect(dialog.locator('[data-si-sheet]:checked')).toHaveCount(2);await preview(dialog);
+  await expect(dialog).toContainText('106 toevoegen');await expect(dialog.locator('[data-si-select]')).toHaveCount(100);
+  await dialog.locator('[data-si-result-page="1"]').click();await expect(dialog.locator('[data-si-select]')).toHaveCount(6);
+  await dialog.locator('[data-si-page-select="false"]').click();await expect(dialog).toContainText('100 toevoegen');
+  await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+  const data=await projects(page);expect(Object.values(data.byId).filter(p=>Number(p.nr)>=1000)).toHaveLength(100);expect(Object.values(data.byId).find(p=>p.nr==='2000')).toBeUndefined();
+});
+test('undated task imports use the real Gantt preview and keep dates empty through editing and reload',async({page})=>{
+  const dialog=await open(page);await paste(dialog,'Projectnummer\tTaak-ID\tTaak\tUren\n12\tUNDATED\tNog uitwerken\t40');
+  await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('tasks');await next(dialog);await next(dialog);
+  await dialog.locator('[data-si-gantt-show]').click();await expect(dialog.locator('[data-si-reader] .revision-activities')).toContainText('Nog uitwerken');
+  await expect(dialog.locator('[data-si-reader] .reader-bars [data-gantt-task]')).toHaveCount(0);
+  expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP)).toBeUndefined();
+  await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');await dialog.locator('[data-si-open]').click();
+  let f=page.frameLocator('#appFrame');await expect(f.locator('#tableRows tr[data-id]')).toHaveCount(1);await expect(f.locator('#lanes')).toContainText('Nog in te plannen');
+  await f.locator('#tableRows tr[data-id] input.taskname').dblclick();await expect(f.locator('#mStart')).toHaveValue('');await expect(f.locator('#mEnd')).toHaveValue('');await f.locator('#mNotes').fill('Datum volgt later');await f.locator('#modalSave').click();
+  expect(await page.evaluate(()=>CWS.persistNow())).toBe(true);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  const model=await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP);expect(model.sched).toEqual({});expect(model.rows[0]).toMatchObject({unscheduled:true,manualHours:40,notes:'Datum volgt later'});
+});
+test('a real local OCR worker reads a photo, keeps the source visible and saves only reviewed values',async({page},testInfo)=>{
+  test.setTimeout(180000);const dialog=await open(page),external=[];
+  page.on('request',r=>{if(/^https?:/.test(r.url())&&new URL(r.url()).origin!==new URL(page.url()).origin)external.push(r.url());});
+  const png=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=1100;canvas.height=300;const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,1100,300);ctx.fillStyle='black';ctx.font='bold 30px Arial';for(const [x,text]of [[30,'Projectnummer'],[365,'Projectnaam'],[905,'Uren']])ctx.fillText(text,x,65);ctx.font='32px Arial';for(const [x,text]of [[30,'0014'],[365,'Hal Noord'],[905,'80']])ctx.fillText(text,x,155);return canvas.toDataURL('image/png').split(',')[1];});
+  await dialog.locator('[data-si-file]').setInputFiles({name:'bron-planning.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  const image=page.locator('.si-image-dialog');await expect(image).toBeVisible();await image.locator('[data-image-rotate]').click();await image.locator('[data-image-rotate]').click();await image.locator('[data-image-rotate]').click();await image.locator('[data-image-rotate]').click();
+  await image.locator('[data-image-recognize]').click();await expect(image).toHaveCount(0,{timeout:150000});await expect(dialog.locator('[data-si-sheet]:checked')).toHaveCount(1);
+  await next(dialog);await expect(dialog.locator('[data-si-map][data-column="0"]')).toHaveValue('nr');await expect(dialog.locator('[data-si-map][data-column="1"]')).toHaveValue('name');await expect(dialog.locator('[data-si-map][data-column="2"]')).toHaveValue('hours');
+  const source=dialog.locator('[data-source-sheet]');await source.locator('summary').click();await expect(source.locator('[data-si-image-source] img')).toBeVisible();
+  const cells=source.locator('[data-si-cell][data-row="2"]');await expect(cells).toHaveCount(3);await expect(cells.nth(1)).toHaveValue(/Hal\s+Noord/i);
+  // A correction is an explicit review of that field, never an OCR certainty claim.
+  for(const [index,value]of ['0014','Hal Noord','80'].entries()){await cells.nth(index).fill(value);await cells.nth(index).blur();}
+  await cells.nth(2).fill('81');await cells.nth(2).blur();await cells.nth(2).fill('80');await cells.nth(2).blur();
+  for(const checkbox of await source.locator('[data-si-reviewed]').all())await checkbox.check();await source.locator('[data-si-image-layout]').check();
+  await testInfo.attach('local-image-review',{body:await page.screenshot(),contentType:'image/png'});
+  await next(dialog);await next(dialog);await expect(dialog).toContainText('1 toevoegen');await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+  expect(external).toEqual([]);const imported=Object.values((await projects(page)).byId).find(p=>p.nr==='0014');expect(imported).toMatchObject({name:'Hal Noord',needHours:80});expect(imported.importSource.regions.hours).toMatchObject({reviewed:true});
+  expect(await page.evaluate(()=>JSON.stringify(CWS.getState()).includes('data:image/png;base64'))).toBe(false);
+});

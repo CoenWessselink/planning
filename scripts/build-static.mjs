@@ -28,6 +28,20 @@ for(const [pkg,file] of [["jspdf","jspdf.umd.min.js"],["svg2pdf.js","svg2pdf.umd
   await cp(path.join(root,"node_modules",pkg,"LICENSE"),path.join(vectorVendor,pkg+"-LICENSE.txt"));
 }
 
+// OCR runs locally in a worker. Ship its pinned engine and languages on the
+// same origin; customer images are never sent to a CDN or an OCR service.
+const ocrVendor=path.join(dist,"assets","ocr","v7.0.0-data1.0.0");
+await mkdir(path.join(ocrVendor,"core"),{recursive:true});
+await mkdir(path.join(ocrVendor,"lang"),{recursive:true});
+for(const file of ["tesseract.min.js","worker.min.js","tesseract.min.js.LICENSE.txt","worker.min.js.LICENSE.txt"])
+  await cp(path.join(root,"node_modules","tesseract.js","dist",file),path.join(ocrVendor,file));
+for(const file of (await readdir(path.join(root,"node_modules","tesseract.js-core"))).filter(name=>/^tesseract-core(?:-(?:relaxedsimd|simd))?(?:-lstm)?\.wasm\.js$/.test(name)))
+  await cp(path.join(root,"node_modules","tesseract.js-core",file),path.join(ocrVendor,"core",file));
+await cp(path.join(root,"node_modules","tesseract.js-core","LICENSE"),path.join(ocrVendor,"core-LICENSE.txt"));
+await cp(path.join(root,"node_modules","tesseract.js","LICENSE.md"),path.join(ocrVendor,"tesseract-LICENSE.txt"));
+for(const lang of ["eng","nld","deu"])
+  await cp(path.join(root,"node_modules","@tesseract.js-data",lang,"4.0.0_best_int",lang+".traineddata.gz"),path.join(ocrVendor,"lang",lang+".traineddata.gz"));
+
 // Public-demo activation scripts belong only on the separately gated demo host.
 await rm(path.join(dist, "js", "demo"), { recursive:true, force:true });
 await rm(path.join(dist, "css", "demo.css"), { force:true });

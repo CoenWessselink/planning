@@ -29,7 +29,8 @@ const headers = read("_headers");
 for (const required of ["Content-Security-Policy", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy", "Strict-Transport-Security"]) {
   assert(headers.includes(required), `_headers mist ${required}.`);
 }
-assert(!headers.includes("unsafe-eval"), "CSP mag unsafe-eval niet toestaan.");
+// The narrowly scoped wasm-unsafe-eval token does not permit JavaScript eval.
+assert(!/(?:^|\s)['"]?unsafe-eval['"]?(?=[\s;]|$)/m.test(headers), "CSP mag unsafe-eval niet toestaan.");
 
 const stateApi = read("functions/api/state.js");
 const storage = read("functions/api/_state_storage.js");

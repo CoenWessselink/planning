@@ -6,7 +6,7 @@
   const t=s=>L.t(s),frame=document.getElementById('appFrame');
   if(!frame)return;
   let focused=false,observer=null,activeDocument=null;
-  const css='/css/workspace-presentation.css?v=20261217-complete-r03';
+  const css='/css/workspace-presentation.css?v=20261217-complete-r04';
   function stylesheet(doc){if(doc.getElementById('cws-workspace-presentation'))return;const link=doc.createElement('link');link.id='cws-workspace-presentation';link.rel='stylesheet';link.href=css;doc.head.append(link);}
   stylesheet(document);
   const toggle=document.createElement('button');toggle.type='button';toggle.id='workspaceFullscreen';toggle.className='btn cws-workspace-toggle';toggle.textContent=t('Volledig scherm');toggle.setAttribute('aria-pressed','false');
@@ -31,7 +31,8 @@
   document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&focused){focused=false;reflect();}});
   const escape=event=>{
     if(event.key!=='Escape')return;
-    const expanded=event.target?.ownerDocument?.querySelector('.cws-expanded-dialog');
+    const doc=event.target?.ownerDocument,topDialog=[...(doc?.querySelectorAll('dialog[open]')||[])].at(-1);
+    const expanded=event.target?.closest?.('.cws-expanded-dialog')||(topDialog?topDialog.classList.contains('cws-expanded-dialog')&&topDialog:doc?.querySelector('.cws-expanded-dialog'));
     if(expanded){event.preventDefault();event.stopImmediatePropagation();expanded.classList.remove('cws-expanded-dialog');const button=expanded.querySelector('[data-cws-dialog-expand]');if(button){button.textContent=t('Venster vergroten');button.setAttribute('aria-pressed','false');button.focus({preventScroll:true});}return;}
     if(focused){event.preventDefault();event.stopImmediatePropagation();void leave();}
   };

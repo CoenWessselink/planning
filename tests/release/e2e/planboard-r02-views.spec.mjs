@@ -21,9 +21,9 @@ async function printed(f,content){
   await f.getByRole('button',{name:'Annuleren',exact:true}).click();
 }
 
-test('nine view options, Kanban status persistence and readiness checks keep the same five assignments',async({page,context,request,baseURL})=>{
+test('all dated and undated view options, Kanban status persistence and readiness checks keep the same five assignments',async({page,context,request,baseURL})=>{
   const company=await fixture(request,baseURL),f=await open(page,context,baseURL,company),layout=f.locator('[data-dp=layout]');
-  await expect(layout.locator('option')).toHaveCount(9);await layout.selectOption('kanban');
+  await expect.poll(()=>layout.locator('option').evaluateAll(options=>options.map(o=>o.value))).toEqual(['board','table','classic','calendar','kanban','heatmap','map','split','monitor','work-stock','work-sequence']);await layout.selectOption('kanban');
   await expect(f.locator('.r02-kanban-column')).toHaveCount(4);await expect(f.locator('.r02-workcard')).toHaveCount(5);
   await f.locator('[data-r02-status=N03]').selectOption('bezig');
   await expect(f.locator('[data-r02-status-column=bezig] [data-assignment-id=N03]')).toBeVisible();

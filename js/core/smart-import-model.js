@@ -18,6 +18,7 @@
     ['department','Afdeling',['afdeling','dept','department','abteilung']],
     ['start','Geplande start',['start','startdatum','geplande start','planned start','start date','beginn','anfang','von']],
     ['end','Gepland einde',['einde','einddatum','gepland einde','planned finish','end date','finish','ende','bis']],
+    ['actualEnd','Werkelijk gereed',['gereed op','actual finish','actual end','completed on','fertig am']],
     ['deadline','Deadline',['deadline','uiterste datum','due date','frist']],
     ['deliveryDate','Gewenste leverdatum',['leverdatum','gewenste leverdatum','delivery date','desired delivery','liefertermin']],
     ['hours','Benodigde uren',['uren','uur','uren totaal','benodigde uren','begroot','hours','estimated hours','total hours','stunden','aufwand','80u']],
@@ -90,7 +91,7 @@
     const key=norm(label);if(!key)return {field:'',confidence:0,reason:'EMPTY_HEADER'};
     if(['gereed','klaar','done','fertig'].includes(key)){
       const nonblank=samples.filter(nonempty),dated=nonblank.filter(v=>date(v).value).length;
-      return dated&&dated>=nonblank.length*.7?{field:'end',confidence:.85,reason:'DATE_CONTENT'}:{field:'status',confidence:.7,reason:'STATUS_CONTENT'};
+      return dated&&dated>=nonblank.length*.7?{field:'actualEnd',confidence:.85,reason:'DATE_CONTENT'}:{field:'status',confidence:.7,reason:'STATUS_CONTENT'};
     }
     if(/^(?:week|weeknummer|kw|kalenderweek|calendar week)$/.test(key))return {field:'start',confidence:.8,reason:'WEEK_COLUMN'};
     const result=fields.find(field=>field.aliases.includes(key));
@@ -137,10 +138,13 @@
       if(row.values.filter(nonempty).length===1&&(nonempty(data.name)||nonempty(data.nr))&&options.target==='tasks'){
         group={nr:text(data.nr),name:text(data.name),sourceRow:row.rowNo};groups.push(group);continue;
       }
-      const record={source:{sheet:sheet.name,row:row.rowNo,file:options.fileName||'',type:sheet.sourceType||'xlsx'},raw:clone(data),values:{},issues:[],selected:true};
+      const record={source:{sheet:sheet.name,row:row.rowNo,file:sheet.sourceFile||options.fileName||'',type:sheet.sourceType||'xlsx',...(row.imageId?{imageId:row.imageId,regions:{}}:{})},raw:clone(data),values:{},issues:[],selected:true};
       for(const field of duplicateMapping)record.issues.push({code:'DUPLICATE_MAPPING',field});
       for(const [field,v]of Object.entries(data)){
-        if(['start','end','deadline','deliveryDate'].includes(field)){
+        const column=Number(Object.keys(mapping).find(key=>mapping[key]===field));
+        if(row.sourceBoxes?.[column])record.source.regions[field]={...row.sourceBoxes[column],confidence:row.ocrConfidence?.[column]??null,reviewed:row.ocrReviewed?.includes(column)||false};
+        if(nonempty(v)&&row.ocrConfidence?.[column]<75&&!row.ocrReviewed?.includes(column))record.issues.push({code:'OCR_REVIEW_REQUIRED',field});
+        if(['start','end','actualEnd','deadline','deliveryDate'].includes(field)){
           const proposal=recognition.proposals.find(p=>mapping[p.column]===field);
           const parsed=date(proposal?.reason==='WEEK_COLUMN'&&/^\d{1,2}$/.test(text(v))?'W'+v:v,options);record.values[field]=parsed.value;if(parsed.error)record.issues.push({code:parsed.error,field});
         }else if(field==='hours'){
@@ -162,7 +166,7 @@
         else{
           let count=0;const first=Date.parse(record.values.start),last=Date.parse(record.values.end),cal=options.calendar||{};
           if(last-first>3660*86400000)record.issues.push({code:'SOURCE_LIMIT',field:'hours'});
-          else for(let n=first;n<=last;n+=86400000){const d=iso(n),weekday=(new Date(n).getUTCDay()+6)%7+1;const override=cal.overrides?.[d];if(typeof override==='boolean'?override:(cal.workweek?.[weekday]??weekday<=5))count++;}
+          else for(let n=first;n<=last;n+=86400000){const d=iso(n),weekday=(new Date(n).getUTCDay()+6)%7+1;const override=cal.overrides?.[d];if(typeof override==='boolean'?!override:(cal.workweek?.[weekday]??weekday<=5))count++;}
           record.values.hours*=count;
         }
       }
@@ -207,7 +211,7 @@
           if(options.mode==='add'&&old)continue;
           if(options.mode==='update'&&!old)continue;
           if(!old&&!v.name&&!v.nr)throw Error('PROJECT_REQUIRED');
-          const next=update(old||{id,nr:v.nr||'',name:v.name||v.nr,status:'In te plannen'},v,['nr','name','client','start','end','deadline','deliveryDate','hours','notes','customFields'],{hours:'needHours'});
+          const next=update(old||{id,nr:v.nr||'',name:v.name||v.nr,status:'In te plannen'},v,['nr','name','client','start','end','actualEnd','deadline','deliveryDate','hours','notes','customFields'],{hours:'needHours'});
           // Status is validated explicitly; a blank source cannot reopen completed work.
           if(nonempty(v.status)&&!['gereed','completed','done','fertig'].includes(norm(old?.status))&&(!options.updateFields||options.updateFields.includes('status'))){
             const status=norm(v.status);next.status=/^(gereed|klaar|done|completed|fertig|ja|yes)$/.test(status)?'Gereed':/^(ingepland|planned|geplant)$/.test(status)?'Ingepland':'In te plannen';
@@ -223,17 +227,21 @@
           const candidates=model.rows.filter(t=>v.taskId?(String(t.id)===v.taskId||t.importSource?.taskId===v.taskId||t.importSource?.key===row.key):t.importSource?.key===row.key||norm(t.name)===norm(v.task));
           if(candidates.length>1)throw Error('TASK_AMBIGUOUS');const old=candidates[0],id=old?.id||'IMPT-'+row.key;
           if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
-          if(!old&&(!v.start||!v.end))throw Error('TASK_DATES_REQUIRED');
-          const next=update(old||{id,type:'task',level:0,name:v.task,department:'',hoursMode:'manual'},v,['task','department','hours','notes','customFields'],{task:'name',hours:'manualHours'});
+          const next=update(old||{id,type:'task',level:0,name:v.task,department:'(Geen)',hoursMode:'manual',manualHours:null,hours:null,status:'Niet gestart'},v,['task','department','hours','notes','customFields','actualEnd','deadline','deliveryDate'],{task:'name',hours:'manualHours'});
+          if(!next.department)next.department='(Geen)';
           if(v.hours!==null&&v.hours!==undefined&&nonempty(v.hours)){next.hours=Number(v.hours);next.hoursMode='manual';next.hoursSource='manual';}
           const sc=clone(model.sched[id]||{});
           for(const field of ['start','end'])if(v[field]&&(!options.updateFields||options.updateFields.includes(field)))sc[field]=v[field];
-          if(!validDate(sc.start)||!validDate(sc.end)||sc.end<sc.start)throw Error('TASK_DATES_REQUIRED');
-          const weekdays=d=>{const day=(new Date(d+'T00:00:00Z').getUTCDay()+6)%7+1,cal=draft.settings?.calendar||{};return cal.overrides?.[d]??cal.workweek?.[day]??(day<=5);};
-          if(Date.parse(sc.end)-Date.parse(sc.start)>3660*86400000)throw Error('SOURCE_LIMIT');
-          let workdays=0;for(let n=Date.parse(sc.start+'T00:00:00Z'),end=Date.parse(sc.end+'T00:00:00Z');n<=end;n+=86400000)if(weekdays(iso(n)))workdays++;
-          sc.workdays=workdays;sc.explicitRange=true;
-          if(!workdays)throw Error('NO_WORKDAYS');
+          const dated=validDate(sc.start)&&validDate(sc.end);
+          if(dated&&sc.end<sc.start)throw Error('END_BEFORE_START');
+          // Missing dates are deliberate work stock. Retain any known endpoint,
+          // but never manufacture today, a duration or a capacity allocation.
+          next.unscheduled=!dated;
+          const weekdays=d=>{const day=(new Date(d+'T00:00:00Z').getUTCDay()+6)%7+1,cal=draft.settings?.calendar||{};return typeof cal.overrides?.[d]==='boolean'?!cal.overrides[d]:(cal.workweek?.[day]??(day<=5));};
+          if(dated&&Date.parse(sc.end)-Date.parse(sc.start)>3660*86400000)throw Error('SOURCE_LIMIT');
+          let workdays=0;if(dated)for(let n=Date.parse(sc.start+'T00:00:00Z'),end=Date.parse(sc.end+'T00:00:00Z');n<=end;n+=86400000)if(weekdays(iso(n)))workdays++;
+          sc.workdays=workdays;if(dated)sc.explicitRange=true;
+          if(dated&&!workdays)throw Error('NO_WORKDAYS');
           if(!old||stable(old)!==stable(next)||stable(model.sched[id])!==stable(sc)||nonempty(v.predecessor)){
             next.importSource={...row.source,key:row.key,taskId:v.taskId||old?.importSource?.taskId||''};
             if(nonempty(v.phase)){
@@ -243,9 +251,9 @@
               if(!phases.length)model.rows.push(phase);next.parent=phase.id;next.level=1;
             }
             if(old)model.rows[model.rows.indexOf(old)]=next;else model.rows.push(next);
-            model.sched[id]=sc;change(['ganttV2','byProject',pid],model);
+            if(sc.start||sc.end)model.sched[id]=sc;else delete model.sched[id];change(['ganttV2','byProject',pid],model);
             item.action=old?'update':'add';item.id=id;item.projectId=pid;item.predecessor=nonempty(v.predecessor)?v.predecessor:null;
-            item.diff=[{field:'task',before:old||null,after:next},{field:'schedule',before:get(state,['ganttV2','byProject',pid,'sched',id])||null,after:sc}];
+            item.diff=[{field:'task',before:old||null,after:next},{field:'schedule',before:get(state,['ganttV2','byProject',pid,'sched',id])||null,after:model.sched[id]||null}];
           }
         }else if(target==='resources'){
           const kindMap={employee:'employee',medewerker:'employee',werknemer:'employee',mitarbeiter:'employee',machine:'machine',maschine:'machine',middel:'tool',equipment:'tool',tool:'tool',gereedschap:'tool',vehicle:'vehicle',voertuig:'vehicle',bus:'vehicle',workspace:'workspace',werkplek:'workspace'};

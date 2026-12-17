@@ -64,7 +64,10 @@
         const values = Object.fromEntries(personalKeys.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]));
         const activeRoute = W.frameElement?.dataset?.activeApp || "";
         const routeScale = {"afdelingsplanning-dag":"detail","afdelingsplanning-week":"week","afdelingsplanning-maand":"month"}[activeRoute];
-        view=cleanState({...view,...values,...(routeScale?{scale:routeScale}:{})});
+        // A dated route must remain dated even if the last general board was
+        // an undated stock/sequence. Other personal presentation choices stay.
+        const datedLayout=routeScale&&['work-stock','work-sequence'].includes(values.layout||view.layout)?{layout:'board'}:{};
+        view=cleanState({...view,...values,...(routeScale?{scale:routeScale}:{}),...datedLayout});
         personalWarning="";
         if (Array.isArray(values.savedViews)) try { W.localStorage.setItem(presetStorageKey(),JSON.stringify(values.savedViews)); } catch {}
         render();
@@ -99,7 +102,7 @@
       departmentId: st.ui?.departmentPlanningDept || st.ui?.globalDepartment || "", projectId: "", resourceType: "", resourceId: "", query: "", status: "all",
       layout: "board", groups: ["project", "phase", "activity"], columns: ["project", "activity", "date", "time", "people", "resources", "hours", "status"],
       columnWidths: {}, rowOrder: [], collapsed: [], panel: "", leftWidth: 280, ...saved, darkMode:false, orders:{},listLayout:{},classicLines:[],classicHeaders:{}, savedViews: storedPresets(saved.savedViews),
-      ...(handoffDate ? { date: handoffDate } : {}), ...(routeScale ? { scale: routeScale } : {}) });
+      ...(handoffDate ? { date: handoffDate } : {}), ...(routeScale ? { scale: routeScale,...(['work-stock','work-sequence'].includes(saved.layout)?{layout:'board'}:{}) } : {}) });
   }
   function cleanState(value) {
     syncWorkColumns();

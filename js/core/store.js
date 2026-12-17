@@ -3195,6 +3195,8 @@ window.CWS = window.CWS || {};
     model.rows.forEach(row => {
       if(!row || row.type === "summary" || row.type === "phase") return;
       const sc = model.sched[row.id] || {};
+      if(row.unscheduled===true&&(!ganttIsoDate(sc.start)||!ganttIsoDate(sc.end))) return;
+      if(row.unscheduled===true) row.unscheduled=false;
       if(row.milestone){
         const date=sc.start || sc.end || isoDateUTC(new Date());
         model.sched[row.id]={...sc,start:date,end:date,workdays:0};

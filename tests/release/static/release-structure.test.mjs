@@ -63,7 +63,7 @@ test("securityheaders en importlimieten zijn aanwezig", () => {
   for (const name of ["Content-Security-Policy", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy", "Strict-Transport-Security"]) {
     assert.ok(headers.includes(name), `${name} ontbreekt`);
   }
-  assert.doesNotMatch(headers, /unsafe-eval/);
+  assert.doesNotMatch(headers, /(?:^|\s)['"]?unsafe-eval['"]?(?=[\s;]|$)/m);
 
   assert.match(read("js/core/import_excel.js"), /MAX_XLSX_IMPORT_BYTES/);
   assert.match(read("js/core/import_excel.js"), /MAX_ZIP_ENTRIES/);

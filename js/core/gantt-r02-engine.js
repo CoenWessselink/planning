@@ -47,7 +47,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   }
   function buildNetwork(model, isWorking, trackSummaryStarts = false) {
     const all = model.rows || [], byAll = new Map(all.map(row => [String(row.id), row]));
-    const nodes = new Map(all.filter(row => row.type !== "summary").map(row => {
+    const nodes = new Map(all.filter(row => row.type !== "summary" && !(row.unscheduled===true&&(!isoDate(model.sched?.[row.id]?.start)||!isoDate(model.sched?.[row.id]?.end)))).map(row => {
       const sc = model.sched?.[row.id] || {};
       const start = isoDate(sc.start), end = isoDate(sc.end);
       const duration = row.milestone ? 0 : Math.max(1, Number(sc.workdays || row.duration || row.days) || dates(start, end, isWorking).length || 1);

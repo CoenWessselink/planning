@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../../../js/core/gantt-r02-engine.js';
 import '../../../js/core/smart-import-model.js';
+import {browserStoreHarness} from '../helpers/browser-store-vm.mjs';
 const M=globalThis.CWSSmartImportModel;
 const empty=()=>({schemaVersion:1,projects:{order:[],byId:{},deptHours:[]},settings:{tables:{employees:[]},calendar:{workweek:{1:true,2:true,3:true,4:true,5:true}}},ganttV2:{byProject:{}}});
 const source=(raw,target='projects',options={})=>{const sheet=M.paste(raw);return M.records(sheet,M.recognize(sheet),{...options,target}).records;};
@@ -15,7 +16,7 @@ test('Dutch, English and German lists with reordered columns and preceding conte
   for(const raw of examples){const [row]=source(raw);assert.equal(row.values.nr,'0012');assert.equal(row.values.name,'Hal Noord');assert.equal(row.values.hours,80);assert.deepEqual(row.issues,[]);}
 });
 test('a date column called Gereed differs from a yes/no completion column, and order numbers remain unassigned',()=>{
-  for(const [sample,expected]of [['2026-12-17','end'],['ja','status']]){const sheet=M.paste('Project\tGereed\tOrdernummer\nHal\t'+sample+'\t123');const a=M.recognize(sheet);assert.equal(a.mapping[1],expected);assert.equal(a.mapping[2],'');}
+  for(const [sample,expected]of [['2026-12-17','actualEnd'],['ja','status']]){const sheet=M.paste('Project\tGereed\tOrdernummer\nHal\t'+sample+'\t123');const a=M.recognize(sheet);assert.equal(a.mapping[1],expected);assert.equal(a.mapping[2],'');}
 });
 test('dates are strict, ISO week years are explicit and unknown hours stay null',()=>{
   assert.equal(M.date('31-02-2026').error,'DATE_INVALID');assert.equal(M.date('W12').error,'YEAR_REQUIRED');
@@ -63,4 +64,25 @@ test('importing people first matches an existing email and new people require ex
   assert.equal(M.buildPlan(state,rows,{target:'resources'}).ok,false);
   const plan=M.buildPlan(state,rows,{target:'resources',createResources:true});assert.equal(plan.ok,true);const after=M.apply(state,plan);
   assert.equal(after.settings.tables.employees.length,2);assert.equal(after.settings.tables.employees[0].id,'E');assert.equal(after.settings.tables.employees[0].ma,8);assert.equal(after.settings.tables.employees[1].ma,0);assert.equal(after.users,undefined);assert.equal(after.invites,undefined);
+});
+test('undated imported work keeps its hours and stable task identity through edits and reload without booking capacity',async()=>{
+  const state=empty();state.projects={order:['P'],byId:{P:{id:'P',nr:'12',name:'Hal',status:'In te plannen'}},deptHours:[]};
+  const rows=source('Projectnummer\tTaak-ID\tTaak\tUren\n12\tW1\tNog uitwerken\t40','tasks');
+  const plan=M.buildPlan(state,rows,{target:'tasks'});assert.equal(plan.ok,true,JSON.stringify(plan.errors));
+  const imported=M.apply(state,plan),row=imported.ganttV2.byProject.P.rows[0];assert.equal(row.unscheduled,true);assert.equal(row.manualHours,40);assert.deepEqual(imported.ganttV2.byProject.P.sched,{});
+  const {CWS,state:live}=await browserStoreHarness(imported),model=structuredClone(live.ganttV2.byProject.P);model.rows[0].notes='Zonder verzonnen datum';
+  const saved=CWS.gantt.saveProjectGantt('P',model);assert.notEqual(saved?.ok,false,JSON.stringify(saved));const reloaded=CWS.normalizeState(JSON.parse(JSON.stringify(CWS.getState())));
+  assert.equal(reloaded.ganttV2.byProject.P.rows[0].id,row.id);assert.equal(reloaded.ganttV2.byProject.P.rows[0].notes,'Zonder verzonnen datum');assert.deepEqual(Object.keys(reloaded.ganttV2.byProject.P.sched),[]);
+  assert.deepEqual(JSON.parse(JSON.stringify(CWS.gantt.dailyFacts(reloaded,{recalculate:true}))),[]);
+  assert.equal(M.buildPlan(reloaded,rows,{target:'tasks'}).operations.length,0);
+});
+test('uncertain image cells cannot be committed until explicitly corrected or reviewed; source coordinates survive',()=>{
+  const sheet={name:'Foto',sourceType:'image',rows:[{rowNo:1,values:['Projectnummer','Projectnaam','Uren']},{rowNo:2,values:['0012','Hal Noord','80'],imageId:'img-test',sourceBoxes:{2:{x0:50,y0:20,x1:70,y1:30}},ocrConfidence:{2:40},ocrReviewed:[]}]};
+  const rec=()=>M.records(sheet,M.recognize(sheet),{target:'projects'}).records;
+  assert.equal(M.buildPlan(empty(),rec()).ok,false);assert.equal(rec()[0].issues[0].code,'OCR_REVIEW_REQUIRED');
+  sheet.rows[1].ocrReviewed=[2];const plan=M.buildPlan(empty(),rec());assert.equal(plan.ok,true);const project=Object.values(M.apply(empty(),plan).projects.byId)[0];assert.equal(project.nr,'0012');assert.equal(project.importSource.regions.hours.confidence,40);assert.equal(project.importSource.regions.hours.reviewed,true);
+});
+test('per-day imports respect explicitly closed dates and do not confuse actual completion with planned end',()=>{
+  const rows=source('Project\tStart\tEinde\tGereed\tUren\nHal\t2026-12-14\t2026-12-16\t2026-12-17\t8','projects',{hoursMeaning:'day',calendar:{overrides:{'2026-12-15':true}}});
+  assert.equal(rows[0].values.hours,16);assert.equal(rows[0].values.actualEnd,'2026-12-17');assert.equal(rows[0].values.end,'2026-12-16');
 });

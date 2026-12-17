@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
-<script src="/js/core/locale-catalog.js?v=20261216-revision-login-templates"></script>
+<script src="/js/core/locale-catalog.js?v=20261217-complete-r04"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title data-cws-i18n-node="{&quot;0&quot;:&quot;Laag 4 - Gantt Planning&quot;}">Laag 4 - Gantt Planning</title>
@@ -1469,12 +1469,12 @@
     }
   </style>
   <link rel="stylesheet" href="../css/r02.css?v=20261213-workflows-r01">
-<link rel="stylesheet" href="../css/gantt-r02.css?v=20261217-complete-r03">
+<link rel="stylesheet" href="../css/gantt-r02.css?v=20261217-complete-r04">
   <link rel="stylesheet" href="../css/gantt-mobile-complete.css?v=20261217-complete-r03">
   <link rel="stylesheet" href="../css/gantt-mobile-landscape.css?v=20261217-complete-r03">
   <link rel="stylesheet" href="../css/gantt-reader.css?v=20261215-reader1">
   <script src="../js/core/gantt-reader.js?v=20261215-reader1"></script>
-  <script src="../js/core/gantt-r02-engine.js?v=20261215-linked-warnings"></script>
+  <script src="../js/core/gantt-r02-engine.js?v=20261217-complete-r04"></script>
   <script src="../js/core/gantt-hierarchy.js?v=20261203-language-complete2"></script>
 <script src="../js/core/screen-preferences.js?v=20261213-open54"></script>
 <script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
@@ -1712,7 +1712,7 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261203-language-complete2"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261217-complete-r04"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/ui.js?v=20261213-workflows-r01"></script>
@@ -2068,7 +2068,7 @@ var CWS = window.CWS;</script>
             <option value="auto" ${mode==="auto"?"selected":""}>Auto</option>
             <option value="manual" ${mode==="manual"?"selected":""}>Handmatig</option>
           </select>
-          <input class="cellinput smallinput" data-k="hours" title="Geplande taakuren, inclusief dagcorrecties. Wijzigen verdeelt dit totaal opnieuw over werkdagen en vervangt dagcorrecties. Bewerk één dag in Capaciteit." value="${Number(autoTotal).toLocaleString(CWSL.locale(),{maximumFractionDigits:2})}" ${disabledInput}>
+          <input class="cellinput smallinput" data-k="hours" title="Geplande taakuren, inclusief dagcorrecties. Wijzigen verdeelt dit totaal opnieuw over werkdagen en vervangt dagcorrecties. Bewerk één dag in Capaciteit." value="${row.manualHours===null&&row.hours===null?"":Number(autoTotal).toLocaleString(CWSL.locale(),{maximumFractionDigits:2})}" ${disabledInput}>
         </div>`;
       }
       if(col.id==="predecessor") return CWSL.html`<div class="pred-cell" title="${esc(predecessorTitle(row.predecessor))}"><span class="pred-nos">${esc(predecessorDisplay(row.predecessor)||"—")}</span><button class="pred-pick" data-pred-pick="${esc(row.id)}" type="button" ${dis}>Kies</button></div>`;
@@ -2708,6 +2708,7 @@ var CWS = window.CWS;</script>
     }
     function effectiveTaskSchedule(st, row, rawSc){
       const sc = rawSc || {};
+      if(row?.unscheduled===true&&(!CWS_GanttR02.isoDate(sc.start)||!CWS_GanttR02.isoDate(sc.end)))return {start:"",end:"",workdays:0,derived:false,unscheduled:true};
       if(row?.milestone){ const start=nextWorkingIso(st,sc.start||row.start||sc.end||toIso(new Date())); return {start,end:start,workdays:0,derived:false}; }
       if(Object.keys(row?.dailyHoursOverrides||{}).length&&CWS_GanttR02.isoDate(sc.start)&&CWS_GanttR02.isoDate(sc.end)&&sc.start<=sc.end)return {...sc,workdays:workdaysBetween(st,sc.start,sc.end).length,derived:false};
       const rawStart = sc.start || row?.start || row?.startDate || row?.datumStart || row?.begindatum;
@@ -3558,7 +3559,7 @@ var CWS = window.CWS;</script>
           barHtml=CWSL.html`<div class="bar bar-continuous-task bar-shape-${shape} ${row.locked?"locked":""} ${isCritical?"critical":""} ${row.id===UI.selected?"selected":""} ${multiCls}" data-bar-shape="${shape}" data-id="${esc(row.id)}" title="${esc(title + (row.feedback||row.why?CWSL.text` | Terugkoppeling: ${row.feedback||row.why}`:""))}" data-start="${esc(geom.start||"")}" data-end="${esc(geom.end||"")}" data-v65-continuous-task="1" data-v66-continuous-geometry="1" style="left:${barLeft}px;width:${barW}px;background:${esc(colorHex(row.colorKey))}"><span class="handle left"></span><span class="bar-progress ${Number(row.progress||0)>=100?"done":""}" style="width:${Math.max(0,Math.min(100,Number(row.progress||0)||0))}%"></span><span class="bar-label" title="${esc(title + (row.feedback||row.why?CWSL.text` | Terugkoppeling: ${row.feedback||row.why}`:""))}">${esc(insideText)}</span>${(row.feedback||row.why)?CWSL.html`<span class="bar-feedback-dot" title="${esc(row.feedback||row.why)}">i</span>`:""}<span class="handle right"></span></div>`;
         }
         if(!geom.visible)barHtml="";
-        return CWSL.html`<div class="lane ${row.type==="summary"?"summary-lane":""}" data-id="${esc(row.id)}">${base}${beforeHtml}${barHtml}${afterHtml}</div>`;
+        return CWSL.html`<div class="lane ${row.type==="summary"?"summary-lane":""}" data-id="${esc(row.id)}">${sc.unscheduled?CWSL.html`<span class="gantt-unplanned-label">Nog in te plannen</span>`:""}${base}${beforeHtml}${barHtml}${afterHtml}</div>`;
       }).join("");
       $("#lanes").insertAdjacentHTML("beforeend",CWSL.html('<div class="lane gantt-empty-row" aria-hidden="true"></div>'));
       const today=toIso(new Date()), todayX=dayDiff(range.start,today)*pxPerDay();
@@ -4035,12 +4036,12 @@ var CWS = window.CWS;</script>
               const old=model.sched[rowId]||{},oldDur=taskDurationForInteraction(row,old);
               if(k==="end"&&iso<old.start){toast(CWSL.t("Einddatum kan niet vóór de startdatum liggen."),"bad");render();return;}
               const fixed=row.milestone?{start:nextWorkingIso(state(),iso),end:nextWorkingIso(state(),iso),workdays:0}:k==="start"?normalizeSchedule(state(),iso,null,oldDur):normalizeSchedule(state(),old.start||iso,iso);
-              model.sched[rowId]={...old,...fixed,explicitRange:true};row.duration=fixed.workdays;
+              model.sched[rowId]={...old,...fixed,explicitRange:true};row.duration=fixed.workdays;row.unscheduled=false;
             } else if(k==="duration"){
               if(row.milestone)return;
               const days=Math.max(1,Math.round(Number(el.value)||1)),old=model.sched[rowId]||{};
               const fixed=normalizeSchedule(state(),old.start||firstProjectStart(state(),pid),null,days);
-              model.sched[rowId]={...old,...fixed,explicitRange:true};row.duration=fixed.workdays;
+              model.sched[rowId]={...old,...fixed,explicitRange:true};row.duration=fixed.workdays;row.unscheduled=false;
             } else if(k==="progress"){
               row.progress=Math.max(0,Math.min(100,Number(el.value)||0));
               row.status=row.progress>=100?"Gereed":row.progress>0?(row.status||"In uitvoering"):(row.status||"Niet gestart");
@@ -4564,7 +4565,7 @@ var CWS = window.CWS;</script>
           </select>
           <small class="hours-mode-note">Auto verdeelt het projectbudget van "${esc(visibleDepartmentLabel(row.department,st))}" (${projectDeptHoursTotalFor(row)} u). Dagcorrecties uit Capaciteit tellen mee in de geplande taakuren. De urenbron of het totaal wijzigen verdeelt de taak opnieuw over werkdagen en vervangt die dagcorrecties; het projectbudget blijft gelijk.</small>
         </label>
-        <label class="field">Geplande taakuren<input id="mHours" type="number" min="0" step="0.01" value="${displayHours(row)}" ${rowHoursMode(row)==="auto"?"disabled":""}></label>
+        <label class="field">Geplande taakuren<input id="mHours" type="number" min="0" step="0.01" value="${row.manualHours===null&&row.hours===null?"":displayHours(row)}" ${rowHoursMode(row)==="auto"?"disabled":""}></label>
         <label class="field">Lock<select id="mLock"><option value="0" ${!row.locked?"selected":""}>Nee</option><option value="1" ${row.locked?"selected":""}>Ja</option></select></label>
         <label class="field" style="grid-column:1/-1">Notitie<textarea id="mNotes" maxlength="10000">${esc(row.notes||"")}</textarea></label>
         <label class="field" style="grid-column:1/-1">Terugkoppeling / WHY<textarea id="mWhy">${esc(row.feedback||row.why||"")}</textarea></label>
@@ -4635,12 +4636,13 @@ var CWS = window.CWS;</script>
         row.feedback=$("#mWhy").value.trim();row.why=row.feedback||row.why||"";
         row.progressUpdatedAt=new Date().toISOString();row.feedbackUpdatedAt=row.feedback?new Date().toISOString():(row.feedbackUpdatedAt||"");
         const workingSc=model.sched[row.id]||sc;
-        if(nextType!=="summary"&&($("#mStart")?.dataset.changed==="1"||$("#mEnd")?.dataset.changed==="1"||$("#mDur")?.dataset.changed==="1"||row.milestone||!workingSc.start||!workingSc.end)){
+        const keepUnplanned=row.unscheduled===true&&$("#mStart")?.dataset.changed!=="1"&&$("#mEnd")?.dataset.changed!=="1"&&!row.milestone;
+        if(nextType!=="summary"&&!keepUnplanned&&($("#mStart")?.dataset.changed==="1"||$("#mEnd")?.dataset.changed==="1"||$("#mDur")?.dataset.changed==="1"||row.milestone||!workingSc.start||!workingSc.end)){
           const start=toIso($("#mStart").value)||workingSc.start;
           const end=toIso($("#mEnd").value)||workingSc.end,dur=Number($("#mDur")?.value||0),endChanged=$("#mEnd")?.dataset.changed==="1";
           if(endChanged&&end<start){toast(CWSL.t("Einddatum kan niet vóór de startdatum liggen."),"bad");return;}
           const fixed=row.milestone?{start:nextWorkingIso(st,start),end:nextWorkingIso(st,start),workdays:0}:endChanged?normalizeSchedule(st,start,end):normalizeSchedule(st,start,null,Math.max(1,dur||editDuration));
-          model.sched[row.id]={...workingSc,start:fixed.start,end:fixed.end,workdays:fixed.workdays,explicitRange:true};row.duration=fixed.workdays;
+          model.sched[row.id]={...workingSc,start:fixed.start,end:fixed.end,workdays:fixed.workdays,explicitRange:true};row.duration=fixed.workdays;row.unscheduled=false;
         }
         if(convertingToSummary){
           conversion=CWS_GanttHierarchy.apply(model,"makePhase",[row.id],hierarchyOptions(model));

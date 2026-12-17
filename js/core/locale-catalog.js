@@ -3,6 +3,10 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Inzoomen":{"en":"Zoom in","de":"Vergrößern"},
+  "Uitzoomen":{"en":"Zoom out","de":"Verkleinern"},
+  "Normaal":{"en":"Normal","de":"Normal"},
+  "Passend":{"en":"Fit","de":"Einpassen"},
 "Template kiezen": {"en": "Choose template", "de": "Vorlage auswählen"}, "Template selecteren": {"en": "Select template", "de": "Vorlage auswählen"}, "Template toepassen": {"en": "Apply template", "de": "Vorlage anwenden"}, "Template zoeken": {"en": "Find template", "de": "Vorlage suchen"}, "Geen templates gevonden.": {"en": "No templates found.", "de": "Keine Vorlagen gefunden."}, "Activeer deze template eerst.": {"en": "Activate this template first.", "de": "Aktivieren Sie zuerst diese Vorlage."}, "De gekozen template genereert fasen en taken voor dit project. Bij een bestaande planning wordt eerst om bevestiging gevraagd.": {"en": "The selected template generates phases and tasks for this project. Replacing an existing schedule requires confirmation.", "de": "Die ausgewählte Vorlage erzeugt Phasen und Aufgaben für dieses Projekt. Das Ersetzen einer vorhandenen Planung muss bestätigt werden."}, "fasen": {"en": "phases", "de": "Phasen"}, "taken": {"en": "tasks", "de": "Aufgaben"},
   "Werkbalk": {"en": "Toolbar", "de": "Werkzeugleiste"},
   "Alleen deze rij selecteren": {"en":"Select only this row","de":"Nur diese Zeile auswählen"},
