@@ -3,6 +3,7 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Vul beide plandatums in of maak beide leeg om het werk terug te zetten naar Nog in te plannen.":{"en":"Enter both planning dates or clear both to return the work to To schedule.","de":"Geben Sie beide Planungsdaten ein oder leeren Sie beide, um die Arbeit auf Einzuplanen zurückzusetzen."},
   "Startindelingen":{"en":"Starter layouts","de":"Startansichten"},
   "Mijn weergaven":{"en":"My views","de":"Meine Ansichten"},
   "Engineering":{"en":"Engineering","de":"Planung"},

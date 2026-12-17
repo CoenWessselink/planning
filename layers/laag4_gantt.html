@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
-<script src="/js/core/locale-catalog.js?v=20261217-complete-r04"></script>
+<script src="/js/core/locale-catalog.js?v=20261217-reference-r01"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title data-cws-i18n-node="{&quot;0&quot;:&quot;Laag 4 - Gantt Planning&quot;}">Laag 4 - Gantt Planning</title>
@@ -4524,7 +4524,7 @@ var CWS = window.CWS;</script>
       const pid=currentProjectId(),model=modelForRender(pid);
       if(model.rows.some(row=>row.baselineStart||row.baselineEnd)&&!window.confirm(CWSL.t("Bestaande baseline vervangen door de huidige planning? De vorige referentiedatums worden vervangen. Dit kan met Ongedaan maken worden hersteld.")))return;
       const capturedAt=new Date().toISOString();
-      model.rows.forEach(row=>{const sc=model.sched[row.id];if(sc?.start&&sc?.end){row.baselineStart=sc.start;row.baselineEnd=sc.end;row.baselineCapturedAt=capturedAt;}});
+      model.rows.forEach(row=>{const sc=model.sched[row.id];if(sc?.start&&sc?.end&&!row.unscheduled){row.baselineStart=sc.start;row.baselineEnd=sc.end;row.baselineCapturedAt=capturedAt;}else{delete row.baselineStart;delete row.baselineEnd;delete row.baselineCapturedAt;}});
       saveModel(pid,model,"Baseline ingesteld");UI.showBaseline=true;render();
     }
     function indent(delta){return runHierarchy(delta>0?"indent":"outdent");}
@@ -4636,8 +4636,12 @@ var CWS = window.CWS;</script>
         row.feedback=$("#mWhy").value.trim();row.why=row.feedback||row.why||"";
         row.progressUpdatedAt=new Date().toISOString();row.feedbackUpdatedAt=row.feedback?new Date().toISOString():(row.feedbackUpdatedAt||"");
         const workingSc=model.sched[row.id]||sc;
+        const datesTouched=$("#mStart")?.dataset.changed==="1"||$("#mEnd")?.dataset.changed==="1",blankStart=!$("#mStart").value,blankEnd=!$("#mEnd").value;
+        if(nextType!=="summary"&&!row.milestone&&datesTouched&&blankStart!==blankEnd){toast(CWSL.t("Vul beide plandatums in of maak beide leeg om het werk terug te zetten naar Nog in te plannen."),"bad");return;}
+        const clearingDates=nextType!=="summary"&&!row.milestone&&datesTouched&&blankStart&&blankEnd;
+        if(clearingDates){row.unscheduled=true;delete model.sched[row.id];}
         const keepUnplanned=row.unscheduled===true&&$("#mStart")?.dataset.changed!=="1"&&$("#mEnd")?.dataset.changed!=="1"&&!row.milestone;
-        if(nextType!=="summary"&&!keepUnplanned&&($("#mStart")?.dataset.changed==="1"||$("#mEnd")?.dataset.changed==="1"||$("#mDur")?.dataset.changed==="1"||row.milestone||!workingSc.start||!workingSc.end)){
+        if(nextType!=="summary"&&!clearingDates&&!keepUnplanned&&($("#mStart")?.dataset.changed==="1"||$("#mEnd")?.dataset.changed==="1"||$("#mDur")?.dataset.changed==="1"||row.milestone||!workingSc.start||!workingSc.end)){
           const start=toIso($("#mStart").value)||workingSc.start;
           const end=toIso($("#mEnd").value)||workingSc.end,dur=Number($("#mDur")?.value||0),endChanged=$("#mEnd")?.dataset.changed==="1";
           if(endChanged&&end<start){toast(CWSL.t("Einddatum kan niet vóór de startdatum liggen."),"bad");return;}
