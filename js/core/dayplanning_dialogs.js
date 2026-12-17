@@ -88,7 +88,7 @@
     const saved=existing&&st.planningAssignments?.some(a=>a.id===existing.id);
     const start=item.startTime||value.startTime||value.start||(saved?'':'08:00');
     item={...item,id:item.id||uid('work'),dayPlanningVersion:1,projectId:item.projectId||ctx.projectId||'',ganttTaskId:item.ganttTaskId||value.taskId||'',departmentId:item.departmentId??ctx.departmentId??'',date:item.date||ctx.date||today(),startTime:start,endTime:item.endTime||value.endTime||value.end||(start?M().timeString(Math.min(1440,(M().timeMinutes(start)??480)+60)):''),requiredPeople:item.requiredPeople??Math.max(1,item.employeeIds?.length||0),employeeIds:item.employeeIds||[],resourceBookings:item.resourceBookings||[],requirements:item.requirements||[],releaseStatus:item.releaseStatus||'concept'};
-    if(value.workItemId)item.workItemId=value.workItemId;
+    if(value.workItemId){item.workItemId=value.workItemId;if(!existing){for(const key of ['employeeIds','resourceBookings'])if(Object.hasOwn(value,key))item[key]=clone(value[key]);}}
     if(value.resourceId){const resource=M().resources(st).find(r=>r.id===value.resourceId);if(resource?.type==='employee')item.employeeIds=[...new Set([...item.employeeIds,value.resourceId])];else if(resource&&!item.resourceBookings.some(r=>r.resourceId===resource.id))item.resourceBookings.push({resourceId:resource.id,quantity:1});}
     return item;
   }
@@ -308,6 +308,7 @@
     <section class="dp-form-section"><h3>${esc(t('Uitvoering en vrijgave'))}</h3><div class="dp-form-grid">${field('Gewerkte mensuren',hourInput('actualHours',original.actualHours??'',readonly?'readonly':''))}${field('Resterende mensuren',hourInput('remainingHours',original.remainingHours??'',readonly?'readonly':''))}${field('Status',select('status',[['gepland',t('Gepland')],['bezig',t('In uitvoering')],['gereed',t('Gereed')],['geannuleerd',t('Geannuleerd')]],original.status||'gepland',readonly?'disabled':''))}${field('Vrijgave',select('releaseStatus',[['concept',t('Concept')],['released',t('Vrijgegeven')]],original.releaseStatus,readonly?'disabled':''))}${field('Locatie',input('location',original.location||'','text',`maxlength="240" ${readonly?'readonly':''}`))}${field('Opmerking',`<textarea name="notes" maxlength="10000" rows="2" ${readonly?'readonly':''}>${esc(original.notes||'')}</textarea>`)}</div></section>
     </form>`;
     const d=dialog(readonly?'Werkpakket bekijken':original.source==='manual'||st.planningAssignments?.some(a=>a.id===original.id)?'Werkpakket wijzigen':'Werkpakket plannen',body,{testid:'dp-assignment-dialog'}),form=$('form',d.el);
+    if(value.workItemId){form.elements.hours.required=true;if(value.hours===null&&!existing&&!original.sourceAssignmentId&&!['gantt','ganttV2'].includes(original.source))form.elements.hours.value='';}
     if(!readonly&&existing)queueMicrotask(()=>{if(form.isConnected)workSummary(form,original);});
     const phaseOf=s=>String(s?.row?.parentId||s?.row?.parent||"");
     function taskOptions(reset=true){

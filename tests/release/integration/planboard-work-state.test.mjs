@@ -23,3 +23,26 @@ test('a foreign project work link and an unsafe column ID are rejected without p
   const invalid=await save(db,next);assert.equal(invalid.status,400);assert.equal((await read(db)).projects.byId.P.planWork,undefined);
   const bad=structuredClone(state);bad.projects.planboardFields=[{id:'bad" onclick="alert(1)',label:'Test',kind:'free',binding:'work.action'}];const response=await save(db,bad);assert.equal(response.status,400);assert.equal((await read(db)).projects.planboardFields,undefined);
 });
+test('a 40-hour work item receives two four-hour dates without duplicating demand, project or task dates',async t=>{
+ const {db,state}=await setup(t),D=globalThis.CWS_DayPlanningModel,person={id:'JAN',name:'Jan',type:'employee',active:true,ma:8,di:8,workIntervals:[{start:'08:00',end:'16:00'}]};
+ let next=M.add(state,{id:'W:ONE',projectId:'P',title:'Tekening',hours:40});next.settings.tables.employees=[person];next.resources={order:['JAN'],byId:{JAN:person}};
+ next=M.update(next,{id:'W:ONE',projectId:'P',patch:{ownerIds:['JAN'],resourceIds:['JAN'],workStatus:'In behandeling'}});
+ const before=JSON.stringify(next.ganttV2);for(const [i,date]of ['2026-12-14','2026-12-15'].entries()){
+   const seed=M.planningSeed(next,'W:ONE',date),item=D.materialize(next,{...seed,id:'BOOK-'+i,dayPlanningVersion:1,startTime:'08:00',endTime:'12:00',hours:4,requiredPeople:1});
+   assert.equal(D.applyToDraft(next,[item]).ok,true);
+ }
+ const saved=await save(db,next);assert.equal(saved.status,200,await saved.clone().text());const stored=await read(db),row=M.list(stored).find(r=>r.id==='W:ONE');
+ assert.equal(Object.keys(stored.projects.byId).length,1);assert.equal(stored.projects.byId.P.needHours,100);assert.equal(JSON.stringify(stored.ganttV2),before);assert.equal(stored.planningAssignments.reduce((n,a)=>n+a.hours,0),8);assert.equal(row.hours,40);assert.equal(row.assignedHours,8);assert.equal(row.remainingHours,32);assert.equal(row.start,'2026-12-14');assert.equal(row.end,'2026-12-15');assert.equal(row.workStatus,'In behandeling');assert.equal(stored.projects.byId.P.status,'In te plannen');
+ assert.deepEqual(M.planningSeed(stored,'W:ONE','2026-12-14'),{assignmentId:'BOOK-0',workItemId:'W:ONE'});
+});
+test('planning from a dated Gantt work item replaces that day source and preserves the 40-hour demand',async t=>{
+ const {db,state}=await setup(t),D=globalThis.CWS_DayPlanningModel,C=globalThis.CWS_CapacityModel,person={id:'JAN',name:'Jan',type:'employee',active:true,ma:8,workIntervals:[{start:'08:00',end:'16:00'}]};
+ state.projects.byId.P.status='Ingepland';state.ganttV2.byProject.P={rows:[{id:'T',type:'task',name:'Tekenen',department:'D',hoursMode:'manual',manualHours:40,hours:40}],sched:{T:{start:'2026-12-14',end:'2026-12-18'}}};state.settings.tables.departments=[{id:'D',name:'Engineering'}];state.settings.tables.employees=[person];state.resources={order:['JAN'],byId:{JAN:person}};
+ const next=M.update(state,{id:M.identity('P','T'),projectId:'P',patch:{ownerIds:['JAN'],resourceIds:['JAN']}});
+ next.gantt={sourcesByDay:Object.fromEntries(['14','15','16','17','18'].map(day=>['2026-12-'+day,{D:[{projectId:'P',taskId:'T',hours:8}]}]))};
+ const seed=M.planningSeed(next,M.identity('P','T'),'2026-12-14'),source=D.list(next).find(a=>a.id===seed.sourceAssignmentId);assert.ok(source);
+ const item=D.materialize(next,source,{...seed,startTime:'08:00',endTime:'16:00',requiredPeople:1});assert.equal(D.applyToDraft(next,[item]).ok,true);
+ assert.equal(C.sourceRows(next).reduce((n,a)=>n+a.hours,0),40);assert.equal(D.list(next).reduce((n,a)=>n+a.hours,0),40);
+ const response=await save(db,next);assert.equal(response.status,200,await response.clone().text());const stored=await read(db),row=M.list(stored).find(r=>r.id===M.identity('P','T'));
+ assert.equal(row.hours,40);assert.equal(row.assignedHours,8);assert.equal(row.remainingHours,32);assert.deepEqual(stored.ganttV2.byProject.P,state.ganttV2.byProject.P);assert.equal(stored.projects.byId.P.needHours,100);assert.equal(stored.planningAssignments[0].workItemId,M.identity('P','T'));
+});

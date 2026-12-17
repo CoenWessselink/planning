@@ -26,3 +26,17 @@ test('invalid resources, executable custom values and cross-project source IDs a
   assert.throws(()=>M.update(state,{id,projectId:'P',patch:{customFields:{name:{code:'run'}}}}),/WORK_INVALID/);
   state.projects.byId.P.planWork={version:1,byId:{'P:Q':{action:'Wrong source'}}};assert.throws(()=>M.validate(state),/WORK_SOURCE_MISSING/);
 });
+test('project remainder and work items divide the same budget rather than counting a loose item twice',()=>{
+ let state=M.add(fixture(),{id:'W:ONE',projectId:'P',title:'Tekening',hours:40});
+ assert.deepEqual(M.list(state).filter(r=>r.projectId==='P').map(r=>[r.id,r.hours]),[['P:P',60],['W:ONE',40]]);
+ state.planningAssignments=[{id:'BOOK',projectId:'P',workItemId:'W:ONE',hours:4,date:'2026-12-14'}];const rows=M.list(state);
+ assert.equal(rows.find(r=>r.id==='P:P').assignedHours,0);assert.equal(rows.find(r=>r.id==='W:ONE').allocatedHours,4);assert.equal(rows.find(r=>r.id==='W:ONE').unallocatedHours,36);
+ state=M.add(state,{id:'W:UNKNOWN',projectId:'P',title:'Nog uitzoeken',hours:null});assert.equal(M.list(state).find(r=>r.id==='P:P').hours,null);
+});
+test('planning a work item keeps identity, reuses an existing day and leaves dates and budgets untouched',()=>{
+ const state=M.add(fixture(),{id:'W:ONE',projectId:'P',title:'Tekening',hours:40}),before=JSON.stringify(state);
+ assert.equal(M.planningSeed(state,'W:ONE','2026-12-14').hours,1);assert.equal(JSON.stringify(state),before);
+ state.planningAssignments=[{id:'BOOK',projectId:'P',workItemId:'W:ONE',date:'2026-12-14',hours:4}];
+ assert.deepEqual(M.planningSeed(state,'W:ONE','2026-12-14'),{assignmentId:'BOOK',workItemId:'W:ONE'});
+ assert.equal(M.planningSeed(state,'W:ONE','2026-12-15').hours,1);assert.equal(M.planningSeed(state,'P:Q','2026-12-15').hours,null);
+});

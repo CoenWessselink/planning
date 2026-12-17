@@ -3,7 +3,7 @@
   'use strict';
   const clone=v=>JSON.parse(JSON.stringify(v));
   const text=v=>String(v??'').trim();
-  const number=v=>v===null||v===undefined||v===''?null:Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
+  const number=v=>(typeof v==='number'||typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v))&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
   const round=v=>Math.round(v*100)/100;
   const safe=v=>typeof v==='string'&&v.length>0&&v.length<=500&&!['__proto__','constructor','prototype'].includes(v);
   const stable=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
@@ -11,26 +11,30 @@
   const statuses=Object.freeze(['Open','In behandeling','Wacht op informatie','Geblokkeerd','Gereed']);
   function identity(projectId,taskId=''){return (taskId?'T:':'P:')+projectId+(taskId?':'+taskId:'');}
   function list(state){
-    const out=[],assignments=(state.planningAssignments||[]).filter(a=>!a.deleted&&!a.deletedAt&&a.status!=='geannuleerd');
+    const out=[],planner=root.CWS_DayPlanningModel,assignments=(planner?.list?planner.list(state):state.planningAssignments||[]).filter(a=>!a.deleted&&!a.deletedAt&&a.status!=='geannuleerd'),context=planner?.calculationContext?.(state);
     for(const pid of state.projects?.order||Object.keys(state.projects?.byId||{})){
       const project=state.projects.byId[pid];if(!project)continue;
       const tasks=(state.ganttV2?.byProject?.[pid]?.rows||[]).filter(t=>!['summary','phase'].includes(t.type)&&!t.milestone);
       const metadata=project.planWork?.byId||{};
-      const sources=tasks.length?tasks.map(task=>({id:identity(pid,task.id),task})): [{id:identity(pid),task:null}];
+      const taskHours=tasks.some(task=>task.hoursMode==='auto'&&state.ganttV2?.byProject?.[pid]?.sched?.[task.id]?.start)?root.CWS?.gantt?.taskHoursTotals?.(state,{projectId:pid}):null;
+      const demand=task=>task.hoursMode==='auto'?task.unscheduled?null:number(taskHours?.[String(task.id)]??task.hours):number(task.manualHours??task.hours);
+      const amounts=tasks.map(demand).concat(Object.values(metadata).filter(item=>item.loose===true).map(item=>number(item.hours))),budget=number(project.needHours),unallocated=budget===null||amounts.some(n=>n===null)?null:round(Math.max(0,budget-amounts.reduce((sum,n)=>sum+n,0)));
+      const sources=tasks.map(task=>({id:identity(pid,task.id),task}));
+      if(!tasks.length||unallocated===null||unallocated>0||metadata[identity(pid)])sources.push({id:identity(pid),task:null});
       for(const [id,record]of Object.entries(metadata))if(record.loose===true)sources.push({id,task:null,loose:true});
       for(const source of sources){
         const meta=metadata[source.id]||{},task=source.task;
-        const bookings=assignments.filter(a=>a.projectId===pid&&(a.workItemId===source.id||task&&String(a.ganttTaskId||a.sourceTaskId||'')===String(task.id)||!task&&!source.loose&&!tasks.length));
-        const need=source.loose?number(meta.hours):task?number(task.hoursMode==='auto'?task.hours:task.manualHours??task.hours):number(project.needHours);
-        const assigned=round(bookings.reduce((sum,a)=>sum+(root.CWS_DayPlanningModel?.assignedHours?root.CWS_DayPlanningModel.assignedHours(state,a):number(a.hours)||0),0));
+        const bookings=assignments.filter(a=>a.projectId===pid&&(a.workItemId===source.id||!a.workItemId&&(task?String(a.ganttTaskId||a.sourceTaskId||'')===String(task.id):!source.loose&&!a.ganttTaskId&&!a.sourceTaskId)));
+        const need=source.loose?number(meta.hours):task?demand(task):unallocated;
+        const assigned=round(bookings.reduce((sum,a)=>sum+(planner?.assignedHours?planner.assignedHours(state,a,context):number(a.hours)||0),0)),allocated=round(bookings.reduce((sum,a)=>sum+(number(a.hours)||0),0)),dates=bookings.map(a=>a.date).filter(Boolean).sort();
         out.push({id:source.id,projectId:pid,ganttTaskId:task?String(task.id):'',loose:!!source.loose,
           title:source.loose?text(meta.title):text(task?.name||task?.title||meta.title||project.name||project.nr||pid),
           projectName:text(project.name),projectNumber:text(project.nr),departmentId:text(meta.departmentId??task?.departmentId??task?.department??''),
-          hours:need,assignedHours:assigned,remainingHours:need===null?null:round(Math.max(0,need-assigned)),
+          hours:need,assignedHours:assigned,allocatedHours:allocated,unallocatedHours:need===null?null:round(Math.max(0,need-allocated)),remainingHours:need===null?null:round(Math.max(0,need-assigned)),
           planningStatus:need===null?'Uren niet ingesteld':assigned===0?'Nog in te plannen':assigned+0.005<need?'Gedeeltelijk ingepland':'Volledig ingepland',
           workStatus:statuses.includes(meta.workStatus)?meta.workStatus:'Open',action:text(meta.action),ownerIds:Array.isArray(meta.ownerIds)?[...meta.ownerIds]:[],resourceIds:Array.isArray(meta.resourceIds)?[...meta.resourceIds]:[],
           priority:Math.max(0,Math.min(9,Number(meta.priority)||0)),rankByResource:clone(meta.rankByResource||{}),customFields:clone(meta.customFields||{}),
-          bookingIds:bookings.map(a=>String(a.id)),start:state.ganttV2?.byProject?.[pid]?.sched?.[task?.id]?.start||'',end:state.ganttV2?.byProject?.[pid]?.sched?.[task?.id]?.end||''});
+          bookingIds:bookings.map(a=>String(a.id)),start:dates[0]||state.ganttV2?.byProject?.[pid]?.sched?.[task?.id]?.start||'',end:dates.at(-1)||state.ganttV2?.byProject?.[pid]?.sched?.[task?.id]?.end||''});
       }
     }
     return out;
@@ -88,5 +92,20 @@
     const items=new Map(list(state).map(item=>[item.id,item]));
     for(const row of state.planningAssignments||[])if(row.workItemId){const item=items.get(row.workItemId);if(!item||row.projectId!==item.projectId||item.ganttTaskId&&row.ganttTaskId!==item.ganttTaskId)throw Error('WORK_LINK_INVALID');}
   }
-  root.CWSPlanboardWorkModel=Object.freeze({version:1,statuses,bindings,identity,list,validate,update,add,reorder,assertLinks,stable});
+  function planningSeed(state,id,date){
+    const row=list(state).find(item=>item.id===id);if(!row)throw Error('WORK_SOURCE_MISSING');
+    const planner=root.CWS_DayPlanningModel,bookings=(planner?.list?planner.list(state):state.planningAssignments||[]).filter(a=>a.projectId===row.projectId&&a.status!=='geannuleerd'&&(a.workItemId===id||row.ganttTaskId&&String(a.ganttTaskId||a.sourceTaskId||'')===row.ganttTaskId));
+    const stored=new Set((state.planningAssignments||[]).map(a=>a.id)),existing=bookings.find(a=>stored.has(a.id)&&a.date===date);
+    if(existing)return {assignmentId:existing.id,workItemId:id};
+    const available=bookings.filter(a=>!stored.has(a.id)&&['gantt','ganttV2'].includes(a.source)).sort((a,b)=>(a.date===date?-1:b.date===date?1:a.date.localeCompare(b.date)));
+    const common={projectId:row.projectId,ganttTaskId:row.ganttTaskId,workItemId:id,title:row.title,departmentId:row.departmentId,date};
+    if(row.ownerIds.length)common.employeeIds=clone(row.ownerIds);
+    if(row.resourceIds.length)common.resourceBookings=row.resourceIds.filter(id=>!row.ownerIds.includes(id)).map(resourceId=>({resourceId,quantity:1}));
+    if(available.length)return {...common,sourceAssignmentId:available[0].id};
+    if(row.ganttTaskId&&bookings.length)return {assignmentId:bookings[0].id,workItemId:id};
+    if(row.unallocatedHours===0&&bookings.length)return {assignmentId:bookings[0].id,workItemId:id};
+    const span={...common,startTime:'08:00',endTime:'09:00',employeeIds:common.employeeIds||[]},productive=planner?.assignedHours?.(state,span)||Math.max(1,row.ownerIds.length);
+    return {...common,startTime:span.startTime,endTime:span.endTime,hours:row.unallocatedHours===null?null:Math.min(row.unallocatedHours,productive)};
+  }
+  root.CWSPlanboardWorkModel=Object.freeze({version:1,statuses,bindings,identity,list,validate,update,add,reorder,assertLinks,planningSeed,stable});
 })(typeof window==='undefined'?globalThis:window);
