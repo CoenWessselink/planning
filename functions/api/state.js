@@ -193,6 +193,7 @@ export async function onRequestPut(context) {
     incoming.state = authorizeProjectState(current.state || {}, incoming.state, user);
     if (!isProjectScoped(user) && !canWriteProjectState(user)) incoming.state = authorizeDepartmentState(current.state || {}, incoming.state, user);
     incoming.state = authorizeModuleState(current.state || {}, incoming.state, user);
+    if(JSON.stringify(current.state?.projects?.planboardFields)!==JSON.stringify(incoming.state?.projects?.planboardFields)&&user.role!=='admin')throw httpError('Alleen een beheerder kan gedeelde werkvoorraadkolommen definiëren.',403,'WORK_FIELD_FORBIDDEN');
     const materialAuthority=await materialStateAuthority(db,current.state||{},incoming.state);
     const assessment = isDestructiveReplacement(current.state || {}, incoming.state);
     const recoverableRemoval=globalThis.CWS_ProjectLifecycleModel.isRecoverableRemoval(current.state || {},incoming.state);

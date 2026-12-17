@@ -38,6 +38,7 @@ export const PRIVATE_SHARED_MODULES = Object.freeze([
   'js/core/gantt-r02-engine.js',
   'js/core/activity-details-model.js',
   'js/core/dayplanning_model.js',
+  'js/core/planboard-work-model.js',
   'js/core/planboard-fields.js',
 ]);
 export const PRIVATE_DEMO_MODULES = Object.freeze(['demo/functions/_demo_core.js']);

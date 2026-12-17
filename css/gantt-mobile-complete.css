@@ -1,5 +1,5 @@
 /* Mobile uses the real task rows, schedule and day grid; no separate model. */
-@media screen and (max-width:760px){
+@media screen and (max-width:760px), screen and (min-width:761px) and (max-width:1000px) and (max-height:500px) and (pointer:coarse){
   html body.r02-gantt[data-mobile-gantt-view="timeline"]:not(.printing) #ganttTable .mobile-timeline-actions{display:none!important}
   html body.r02-gantt[data-mobile-gantt-view="timeline"]:not(.printing) #ganttTable .taskcell{min-width:0!important;max-width:140px!important;gap:3px}
   html body.r02-gantt[data-mobile-gantt-view="timeline"]:not(.printing) #ganttTable .mobile-gantt-timeline-name{border:0;background:transparent;text-align:left;padding:0;font:inherit;font-size:11px;line-height:14px;max-height:42px;overflow:hidden;cursor:pointer}
@@ -16,3 +16,25 @@
   html body.r02-gantt[data-mobile-gantt-view="list"] .mobile-gantt-navigation{display:none!important}
 }
 @media print{.mobile-gantt-navigation{display:none!important}}
+@media screen and (max-width:760px), screen and (min-width:761px) and (max-width:1000px) and (max-height:500px) and (pointer:coarse){
+  /* Keep the timeline itself visible while the same actions remain reachable. */
+  html body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-workbar{display:grid!important;grid-template-columns:minmax(108px,.7fr) minmax(0,1.3fr)!important;gap:5px!important;padding:3px 0 7px!important}
+  html body.r02-gantt:not(.printing) .mobile-gantt-head{grid-column:1/-1;grid-row:1}
+  html body.r02-gantt:not(.printing) .mobile-gantt-segments:not(.mobile-gantt-view){grid-column:1/-1;grid-row:2}
+  html body.r02-gantt:not(.printing) .mobile-gantt-navigation:not(.mobile-gantt-zoom){grid-column:1/-1;grid-row:3}
+  html body.r02-gantt:not(.printing) .mobile-gantt-segments.mobile-gantt-view{grid-column:1;grid-row:4;display:flex!important;padding:1px!important}
+  html body.r02-gantt:not(.printing) .mobile-gantt-zoom{grid-column:2;grid-row:4;gap:3px;min-width:0}
+  html body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-segments button{height:34px!important;min-height:34px!important;min-width:0!important;padding:0 5px!important;font-size:12px!important;border-radius:4px!important}
+  html body.r02-gantt:not(.printing) .mobile-gantt-view button{flex:1}
+  html body.r02-gantt:not(.printing) .mobile-gantt-zoom button{min-width:26px;flex:1;padding:4px;font-size:11px}
+  html body.r02-gantt:not(.printing) #mobileGanttRevision{grid-column:1/-1;grid-row:5}
+  html body.r02-gantt:not(.printing) #pa-project-toolbar{gap:5px!important;padding:3px 0 5px!important;min-height:0!important}
+  html body.r02-gantt:not(.printing) #pa-project-toolbar button{height:34px!important;min-height:34px!important;padding:3px 7px!important;font-size:11px!important}
+  html body.r02-gantt:not(.printing) #r02Bulk.has-selection{max-height:42px;overflow:hidden;flex-wrap:nowrap}
+  html body.r02-gantt:not(.printing) #r02Bulk.has-selection>:not(#bulkCount,#bulkClearBtn,#bulkMoreBtn){display:none!important}
+  html body.r02-gantt:not(.printing) #r02Bulk #bulkCount{font-size:11px;white-space:nowrap;margin-right:auto}
+  html body.r02-gantt:not(.printing) #r02Bulk #bulkMoreBtn{display:inline-block!important}
+  html body.r02-gantt.mobile-bulk-open:not(.printing) #r02Bulk.has-selection{max-height:140px;overflow:auto;flex-wrap:wrap}
+  html body.r02-gantt.mobile-bulk-open:not(.printing) #r02Bulk.has-selection>:not(#bulkCount,#bulkClearBtn,#bulkMoreBtn){display:revert!important}
+}
+#bulkMoreBtn{display:none}

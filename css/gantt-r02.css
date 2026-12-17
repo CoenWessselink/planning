@@ -225,7 +225,7 @@
 
 /* R02 p.85: time scale and mobile presentation are separate choices. */
 .mobile-gantt-list{display:none}
-@media screen and (max-width:760px){
+@media screen and (max-width:760px), screen and (min-width:761px) and (max-width:1000px) and (max-height:500px) and (pointer:coarse){
   html body.r02-gantt:not(.printing) .mobile-gantt-workbar{display:flex!important;flex-direction:column;flex:none;gap:7px;padding:4px 0 9px!important;background:transparent!important;order:0}
   .mobile-gantt-head{display:flex;align-items:center;gap:8px}
   html body.r02-gantt:not(.printing) .mobile-gantt-head select{flex:1;min-width:0;width:0;height:35px;min-height:35px;border:1px solid #D6E4EF;border-radius:5px;padding:0 10px;background:#fff;color:#142B44;font:600 12px "Open Sans",Arial,sans-serif}
@@ -278,7 +278,7 @@
 }
 @media print{.mobile-gantt-workbar,.mobile-gantt-list{display:none!important}}
 .mobile-gantt-timeline-name{display:none}
-@media screen and (max-width:760px){
+@media screen and (max-width:760px), screen and (min-width:761px) and (max-width:1000px) and (max-height:500px) and (pointer:coarse){
   html body.r02-gantt[data-mobile-gantt-view="timeline"]:not(.printing) #ganttTable .taskname,
   html body.r02-gantt[data-mobile-gantt-view="timeline"]:not(.printing) #ganttTable .taskcell>span:not(.mobile-gantt-timeline-name),
   html body.r02-gantt[data-mobile-gantt-view="timeline"]:not(.printing) #ganttTable .twisty[style*="visibility:hidden"]{display:none!important}
@@ -428,7 +428,7 @@ html body.r02-gantt:not(.printing) .r07-primary-actions .btn.primary:hover{backg
   html body.r02-gantt:not(.printing) #pa-project-toolbar .pa-button { padding-block:4px; min-height:29px; }
   #ganttToolbar .gantt-expert-actions { border-left:1px solid #c3d6e8; padding-left:8px; }
 }
-@media screen and (max-width:760px) {
+@media screen and (max-width:760px), screen and (min-width:761px) and (max-width:1000px) and (max-height:500px) and (pointer:coarse) {
   /* The drawer follows the workbar in normal flow. A legacy sticky offset would cover the first task. */
   html body.r02-gantt:not(.printing) #ganttToolbar { top:auto!important; }
   /* Day, week and month already sit above the mobile action drawer. */

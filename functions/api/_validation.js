@@ -1,5 +1,6 @@
 import '../../js/core/activity-details-model.js';
 import '../../js/core/dayplanning_model.js';
+import '../../js/core/planboard-work-model.js';
 import { calculateProjectSources, ganttWorkdays } from './_gantt_sources.js';
 
 export const MAX_JSON_BODY_BYTES = 64_000;
@@ -137,6 +138,7 @@ export function sanitizeStateObject(state) {
     }
   }
   for (const row of Object.values(clean.resources?.byId || {})) assertDayResourceShape(row);
+  try{globalThis.CWSPlanboardWorkModel.validate(clean);globalThis.CWSPlanboardWorkModel.assertLinks(clean);}catch(error){throw httpError('Werkvoorraad bevat een ongeldige bron, koppeling of velddefinitie.',400,error.message);}
   return clean;
 }
 

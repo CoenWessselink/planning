@@ -1,0 +1,13 @@
+/* Reuse the mobile geometry, with compact controls on a rotated touch phone. */
+@media screen and (min-width:500px) and (max-width:1000px) and (max-height:500px) and (pointer:coarse){
+  html body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-workbar{grid-template-columns:minmax(170px,1fr) minmax(100px,.6fr) minmax(170px,1fr)!important}
+  html body.r02-gantt:not(.printing) .mobile-gantt-head{grid-column:1;grid-row:1}
+  html body.r02-gantt:not(.printing) .mobile-gantt-segments:not(.mobile-gantt-view){grid-column:2/4;grid-row:1}
+  html body.r02-gantt:not(.printing) .mobile-gantt-navigation:not(.mobile-gantt-zoom){grid-column:1;grid-row:2}
+  html body.r02-gantt:not(.printing) .mobile-gantt-segments.mobile-gantt-view{grid-column:2;grid-row:2}
+  html body.r02-gantt:not(.printing) .mobile-gantt-zoom{grid-column:3;grid-row:2}
+  html body.r02-gantt:not(.printing) #mobileNewProject{display:none!important}
+  html body.r02-gantt:not(.mobile-gantt-actions-open) #pa-project-toolbar{display:none!important}
+  html body.r02-gantt:not(.mobile-gantt-actions-open):not(.mobile-bulk-open) #r02Bulk{display:none!important}
+  html body.r02-gantt:not(.printing) .mobile-gantt-navigation span{min-width:0;font-size:10px;overflow:hidden;white-space:nowrap}
+}

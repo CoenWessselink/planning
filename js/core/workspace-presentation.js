@@ -6,13 +6,13 @@
   const t=s=>L.t(s),frame=document.getElementById('appFrame');
   if(!frame)return;
   let focused=false,observer=null,activeDocument=null;
-  const css='/css/workspace-presentation.css?v=20261217-complete';
+  const css='/css/workspace-presentation.css?v=20261217-complete-r03';
   function stylesheet(doc){if(doc.getElementById('cws-workspace-presentation'))return;const link=doc.createElement('link');link.id='cws-workspace-presentation';link.rel='stylesheet';link.href=css;doc.head.append(link);}
   stylesheet(document);
   const toggle=document.createElement('button');toggle.type='button';toggle.id='workspaceFullscreen';toggle.className='btn cws-workspace-toggle';toggle.textContent=t('Volledig scherm');toggle.setAttribute('aria-pressed','false');
   document.querySelector('.r02-module-actions')?.prepend(toggle);
   function reflect(){
-    toggle.textContent=t(focused?'Terug naar normaal':'Volledig scherm');toggle.setAttribute('aria-pressed',String(focused));
+    toggle.textContent=t(focused?'Terug naar normaal':'Volledig scherm');toggle.title=toggle.textContent;toggle.setAttribute('aria-label',toggle.textContent);toggle.setAttribute('aria-pressed',String(focused));
     document.body.classList.toggle('cws-workspace-focused',focused);
     activeDocument?.body?.classList.toggle('cws-workspace-full',focused);
   }
@@ -37,8 +37,8 @@
   };
   document.addEventListener('keydown',escape,true);
   function dialogs(doc){
-    for(const head of doc.querySelectorAll('.modal-head,.dp-dialog-head,.dialog-header')){
-      const container=head.closest('dialog,.modal,.dialog');if(!container||head.querySelector('[data-cws-dialog-expand]'))continue;
+    for(const head of doc.querySelectorAll('.modal-head,.dp-dialog-head,.dialog-header,dialog>header,.cws-modal-header')){
+      const container=head.closest('dialog,.modal,.dialog,.cws-modal');if(!container||head.querySelector('[data-cws-dialog-expand]'))continue;
       const button=doc.createElement('button');button.type='button';button.className='cws-dialog-expand';button.dataset.cwsDialogExpand='true';button.textContent=t('Venster vergroten');button.setAttribute('aria-pressed','false');
       button.onclick=event=>{event.preventDefault();event.stopPropagation();const expanded=container.classList.toggle('cws-expanded-dialog');button.textContent=t(expanded?'Venster verkleinen':'Venster vergroten');button.setAttribute('aria-pressed',String(expanded));};
       head.append(button);

@@ -88,6 +88,7 @@
     const saved=existing&&st.planningAssignments?.some(a=>a.id===existing.id);
     const start=item.startTime||value.startTime||value.start||(saved?'':'08:00');
     item={...item,id:item.id||uid('work'),dayPlanningVersion:1,projectId:item.projectId||ctx.projectId||'',ganttTaskId:item.ganttTaskId||value.taskId||'',departmentId:item.departmentId??ctx.departmentId??'',date:item.date||ctx.date||today(),startTime:start,endTime:item.endTime||value.endTime||value.end||(start?M().timeString(Math.min(1440,(M().timeMinutes(start)??480)+60)):''),requiredPeople:item.requiredPeople??Math.max(1,item.employeeIds?.length||0),employeeIds:item.employeeIds||[],resourceBookings:item.resourceBookings||[],requirements:item.requirements||[],releaseStatus:item.releaseStatus||'concept'};
+    if(value.workItemId)item.workItemId=value.workItemId;
     if(value.resourceId){const resource=M().resources(st).find(r=>r.id===value.resourceId);if(resource?.type==='employee')item.employeeIds=[...new Set([...item.employeeIds,value.resourceId])];else if(resource&&!item.resourceBookings.some(r=>r.resourceId===resource.id))item.resourceBookings.push({resourceId:resource.id,quantity:1});}
     return item;
   }

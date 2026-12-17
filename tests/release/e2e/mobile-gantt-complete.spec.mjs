@@ -37,6 +37,7 @@ test('phone opens a whole week, retains names and date through zoom/rotation/ful
   let frame=await open(page);
   await expect(frame.locator('body')).toHaveAttribute('data-mobile-gantt-view','timeline');
   await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
+  expect((await frame.locator('#boardWrap').boundingBox()).height).toBeGreaterThan(260);
   const before=await business(page),first=await geometry(frame);
   for(const [zoom,days]of [['day',1],['month',28],['week',7]]){
     await frame.locator(`[data-mobile-zoom=${zoom}]`).click();
@@ -48,8 +49,9 @@ test('phone opens a whole week, retains names and date through zoom/rotation/ful
   expect(Math.abs(next.nameLeft-first.nameLeft)).toBeLessThan(1);
   await frame.locator('#boardWrap').evaluate(wrap=>{wrap.scrollTop=180;});
   const scrolled=await geometry(frame);expect(scrolled.y).toBeGreaterThan(0);expect(Math.abs(scrolled.top-next.top)).toBeLessThan(1);
-  await page.setViewportSize({width:700,height:430});
+  await page.setViewportSize({width:844,height:390});
   await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
+  expect(await frame.locator('#boardWrap').evaluate(node=>{const r=node.getBoundingClientRect();return Math.min(innerHeight,r.bottom)-Math.max(0,r.top);})).toBeGreaterThan(90);
   expect(Math.abs((await geometry(frame)).left-next.left)/86400000).toBeLessThan(1.1);
   await page.locator('#workspaceFullscreen').click();
   await expect(frame.locator('.cws-fullscreen-strip')).toBeVisible();
@@ -64,7 +66,7 @@ test('phone opens a whole week, retains names and date through zoom/rotation/ful
     await frame.locator('#tableRows tr[data-id=T0] .mobile-gantt-timeline-name').dblclick();
   await expect(frame.locator('#mNotes')).toBeVisible();
   await frame.locator('#mNotes').fill('Levering vooraf controleren.');
-  await frame.locator('[data-cws-dialog-expand]').last().click();
+  await frame.locator('#modalBack [data-cws-dialog-expand]').click();
   await page.keyboard.press('Escape');
   await expect(frame.locator('#mNotes')).toHaveValue('Levering vooraf controleren.');
   await frame.locator('#modalSave').click();
