@@ -95,7 +95,10 @@ const CWS_Responsive = (() => {
 
   function markActive(){
     const current=activeApp();
-    const app=current.startsWith("afdelingsplanning")?"capaciteit-dagplanning":current;
+    const canonical=current.startsWith("afdelingsplanning")?"capaciteit-dagplanning":current;
+    // Customer phones keep four primary buttons. Planbord belongs under the
+    // Capacity shortcut there; internal workspaces expose it through More.
+    const app=customerNavigation()&&canonical==="capaciteit-dagplanning"?"capaciteit":canonical;
     const moreActive = moreItems.some(item => item.id === app);
     document.querySelectorAll("[data-mobile-app]").forEach(btn=>{
       const id = btn.dataset.mobileApp;

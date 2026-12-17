@@ -7,6 +7,7 @@ if (!Number.isInteger(testPort) || testPort < 1024 || testPort > 65535) {
 }
 const baseURL = `http://127.0.0.1:${testPort}`;
 const testProfile = testPort === 8788 ? 'e2e' : `e2e-${testPort}`;
+const prebuilt = process.env.PLAYWRIGHT_PREBUILT === "true";
 // Keep older request fixtures and the browser on the same isolated local server.
 process.env.CWS_TEST_BASE_URL = baseURL;
 
@@ -20,7 +21,7 @@ export default defineConfig({
   reporter: [["list"], ["html", { outputFolder: `playwright-report/${testProfile}`, open: "never" }]],
   outputDir: `playwright-artifacts/${testProfile}`,
   webServer: {
-    command: `node scripts/local-pages-server.mjs --profile=${testProfile} --port=${testPort} --reset --build`,
+    command: `node scripts/local-pages-server.mjs --profile=${testProfile} --port=${testPort} --reset${prebuilt ? "" : " --build"}`,
     url: baseURL + "/api/health",
     reuseExistingServer: false,
     timeout: 90_000,

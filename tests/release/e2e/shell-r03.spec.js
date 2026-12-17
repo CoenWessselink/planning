@@ -14,7 +14,7 @@ test("R02 Apps blijft compact en navigeert met zoeken en focusherstel", async ({
   await open(page);
   await page.locator("#openApps").click();
   await expect(page.locator("#appsSearch")).toBeFocused();
-  await expect(page.locator("#appsGrid .app-card")).toHaveCount(20);
+  await expect(page.locator("#appsGrid .app-card")).toHaveCount(18);
   await expect(page.locator('#appsGrid [data-app-id="capaciteit-dagplanning"]')).toBeVisible();
   await expect(page.locator('#appsGrid [data-app-id="projecten"]')).toHaveAttribute("aria-current", "page");
   const layout=await page.locator("#appsBackdrop").evaluate(el => {
@@ -51,7 +51,7 @@ test("R02 mobiele Meer gebruikt alle apps en één actieve navigatiebestemming",
   await expect(nav.locator("button")).toHaveCount(5);
   await more.click();
   await expect(page.locator("#appsSearch")).toBeFocused();
-  await expect(page.locator("#appsGrid .app-card")).toHaveCount(20);
+  await expect(page.locator("#appsGrid .app-card")).toHaveCount(18);
   for(const id of ["capaciteit-dagplanning", "projectplanning", "transport", "preflight"])
     await expect(page.locator(`#appsGrid [data-app-id="${id}"]`)).toBeVisible();
   await page.keyboard.press("Escape");

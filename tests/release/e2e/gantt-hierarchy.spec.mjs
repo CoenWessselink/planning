@@ -427,21 +427,26 @@ test.describe('Gantt task hierarchy — desktop and persisted data', () => {
 test.describe('Gantt task hierarchy — real touch controls', () => {
   test.use({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
 
-  test('the mobile timeline exposes all six touch actions and keeps every row aligned with its Gantt lane',async({page,request,baseURL},testInfo)=>{
+  test('the mobile timeline exposes all six menu actions and keeps every row aligned with its Gantt lane',async({page,request,baseURL},testInfo)=>{
     await seed(request,baseURL);const frame=await open(page,{mobile:true}),work=originalWork(await model(frame));
     await frame.locator('[data-mobile-view="timeline"]').tap();
-    const controls=row(frame,'B').locator('.mobile-timeline-actions [data-action]');await expect(controls).toHaveCount(6);
-    for(let i=0;i<6;i++)await expect(controls.nth(i)).toBeVisible();
+    const taskMenu=async id=>{await row(frame,id).locator('.r02-row-menu').tap();await expect(frame.locator('#ganttContextMenu.show')).toBeVisible();};
+    await taskMenu('B');
+    for(const action of ACTIONS){
+      const target=frame.locator('#ganttContextMenu [data-ctx-action="'+action+'"]');await expect(target).toBeVisible();await target.scrollIntoViewIfNeeded();
+      const box=await target.boundingBox();expect(box.width).toBeGreaterThanOrEqual(32);expect(box.height).toBeGreaterThanOrEqual(32);expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(390);
+    }
+    await page.keyboard.press('Escape');
     const check=async()=>{
       const boxes=await frame.evaluate(()=>Array.from(document.querySelectorAll('#tableRows tr[data-id]')).map(row=>{
-        const lane=document.querySelector(`#lanes .lane[data-id="${CSS.escape(row.dataset.id)}"]`),a=row.getBoundingClientRect(),b=lane.getBoundingClientRect(),cell=row.querySelector('[data-col="name"]').getBoundingClientRect();
-        return {top:Math.abs(a.top-b.top),height:Math.abs(a.height-b.height),cell:{left:cell.left,right:cell.right},buttons:Array.from(row.querySelectorAll('.mobile-timeline-actions [data-action]')).map(button=>{const box=button.getBoundingClientRect();return {left:box.left,right:box.right,width:box.width,height:box.height};})};
+        const lane=document.querySelector(`#lanes .lane[data-id="${CSS.escape(row.dataset.id)}"]`),a=row.getBoundingClientRect(),b=lane.getBoundingClientRect(),cell=row.querySelector('[data-col="name"]').getBoundingClientRect(),trigger=row.querySelector('.r02-row-menu').getBoundingClientRect();
+        return {top:Math.abs(a.top-b.top),height:Math.abs(a.height-b.height),cell:{left:cell.left,right:cell.right},trigger:{left:trigger.left,right:trigger.right,width:trigger.width,height:trigger.height}};
       }));
-      for(const row of boxes){expect(row.top).toBeLessThan(1);expect(row.height).toBeLessThan(1);for(const button of row.buttons){expect(button.width).toBeGreaterThanOrEqual(24);expect(button.height).toBeGreaterThanOrEqual(24);expect(button.left).toBeGreaterThanOrEqual(row.cell.left-1);expect(button.right).toBeLessThanOrEqual(row.cell.right+1);}}
+      for(const row of boxes){expect(row.top).toBeLessThan(1);expect(row.height).toBeLessThan(1);expect(row.trigger.width).toBeGreaterThan(0);expect(row.trigger.height).toBeGreaterThan(0);expect(row.trigger.left).toBeGreaterThanOrEqual(row.cell.left-1);expect(row.trigger.right).toBeLessThanOrEqual(row.cell.right+1);}
     };
-    await check();await row(frame,'B').locator('.mobile-timeline-actions [data-action="indent"]').tap();
+    await check();await taskMenu('B');await frame.locator('#ganttContextMenu [data-ctx-action="indent"]').tap();
     expect(phaseFor(await model(frame))?.type).toBe('summary');expect(originalWork(await model(frame))).toEqual(work);await check();
-    await row(frame,'B').locator('.mobile-timeline-actions [data-action="outdent"]').tap();await expect.poll(()=>ids(frame)).toEqual(ORIGINAL_IDS);await check();
+    await taskMenu('B');await frame.locator('#ganttContextMenu [data-ctx-action="outdent"]').tap();await expect.poll(()=>ids(frame)).toEqual(ORIGINAL_IDS);await check();
     await page.screenshot({path:testInfo.outputPath('hierarchy-mobile-timeline.png')});
     expect(await frame.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   });
@@ -449,6 +454,7 @@ test.describe('Gantt task hierarchy — real touch controls', () => {
   test('all six mobile actions can be tapped, keep work intact and fit the phone without horizontal overflow', async ({page, request, baseURL}, testInfo) => {
     await seed(request, baseURL);
     const frame = await open(page, {mobile: true}), work = originalWork(await model(frame)), beforeBudget = await budget(page);
+    await frame.locator('[data-mobile-view="list"]').tap();await expect(frame.locator('#mobileGanttList')).toBeVisible();
     expect(await mobileRow(frame, 'B').locator('[data-action]').evaluateAll(nodes => nodes.map(node => node.dataset.action))).toEqual(ACTIONS);
     const geometry = await mobileRow(frame, 'B').locator('[data-action]').evaluateAll(nodes => nodes.map(node => {const box = node.getBoundingClientRect(); return {left: box.left, right: box.right, width: box.width, height: box.height, viewport: innerWidth};}));
     for (const box of geometry) {

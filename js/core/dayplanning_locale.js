@@ -3,6 +3,7 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Zoom":{"en":"Zoom","de":"Zoom"},
     "Planningweergave en zoom":{"en":"Planning view and zoom","de":"Planungsansicht und Zoom"},
     "Planning tonen":{"en":"Show planning","de":"Planung anzeigen"},
     "Lijst tonen":{"en":"Show list","de":"Liste anzeigen"},

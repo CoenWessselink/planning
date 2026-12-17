@@ -90,12 +90,13 @@ test('four released demo modules and the daily planning shortcut open without sc
   page.on('pageerror',error=>errors.push(String(error)));
   page.on('request',request=>{const pathname=new URL(request.url()).pathname;if(request.resourceType()==='document'&&pathname.startsWith('/layers/'))moduleDocuments.push(pathname);});
   const released=['projecten','gantt','capaciteit','instellingen'];
+  const topNavigation=[...released,'capaciteit-dagplanning'];
   const shortcuts=['projecten','gantt','capaciteit','capaciteit-dagplanning','instellingen'];
   const unreleased=['dashboard','afdelingsplanning','werkvoorraad','resources','conflicten','mijnwerk','rollenrechten','projectoverzicht','planbord','rapporten','importexport','audit','preflight','projectplanning','transport'];
   try{
     await choose(page,'staalbouwer');
-    await expect(page.locator('[data-top-app]:visible')).toHaveCount(released.length);
-    expect(await page.locator('[data-top-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.topApp))).toEqual(released);
+    await expect(page.locator('[data-top-app]:visible')).toHaveCount(topNavigation.length);
+    expect(await page.locator('[data-top-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.topApp))).toEqual(topNavigation);
     for(const name of shortcuts){
       await page.locator('#openApps').click();
       await expect(page.locator('#appsGrid [data-app-id]:visible')).toHaveCount(shortcuts.length);
@@ -233,6 +234,7 @@ for(const [width,height] of [[375,667],[390,844],[430,932]])test('phone '+width+
     const bar=await page.locator('#cwsDemoBar').boundingBox();
     expect((await nav.boundingBox()).y).toBeGreaterThanOrEqual(bar.y+bar.height);
     await signup.click({trial:true});
+    await frame.locator('[data-mobile-view="list"]').click();
     await frame.locator('button.mobile-gantt-open:visible').filter({hasText:'Staalconstructie produceren'}).first().click();
     await frame.locator('#mName').fill('Constructie bewerkt');
     const save=frame.locator('#modalSave');

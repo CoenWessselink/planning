@@ -92,6 +92,7 @@ test('conflicting pointer resize is rejected without a partial save; Escape canc
   await drag(page,packageAt(frame,'N01').locator('[data-resize="end"]'),{dx:hour.width/2});
   await expect(frame.locator('.dp-notice.is-error')).toBeVisible();
   expect((await state(request,baseURL,company.id)).value.planningAssignments).toEqual(before.planningAssignments);
+  await packageAt(frame,'N03').scrollIntoViewIfNeeded();
   const a=await packageAt(frame,'N03').boundingBox();await page.mouse.move(a.x+25,a.y+18);await page.mouse.down();await page.mouse.move(a.x+25+hour.width/2,a.y+18,{steps:10});
   await expect(frame.locator('.dp-drag-preview')).toBeVisible();await page.keyboard.press('Escape');await page.mouse.up();await expect(frame.locator('.dp-drag-preview')).toBeHidden();
   expect((await state(request,baseURL,company.id)).value.planningAssignments).toEqual(before.planningAssignments);
