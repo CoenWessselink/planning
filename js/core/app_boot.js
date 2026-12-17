@@ -71,7 +71,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         };
 
         window.CWS_AdminDataActions = {
-          importExcel: () => CWS_ExcelImport.open?.(),
+          importExcel: () => CWS_ExcelImport.open?.({legacy:true}),
           demoData: runDemoData,
           clearData: runClearData,
         };

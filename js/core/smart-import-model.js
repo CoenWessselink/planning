@@ -1,0 +1,309 @@
+/* Deterministic import proposals. No DOM, network, formula evaluation or writes. */
+(function(root){
+  'use strict';
+  const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
+  const text=value=>String(value??'').trim();
+  const norm=value=>text(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const nonempty=value=>value!==null&&value!==undefined&&text(value)!=='';
+  const stable=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+  function hash(value){let n=2166136261;for(const c of String(value)){n^=c.charCodeAt(0);n=Math.imul(n,16777619);}return(n>>>0).toString(36);}
+  const definitions=[
+    ['projectId','Project-ID',['project id','project uuid','cws id']],
+    ['nr','Projectnummer',['projectnummer','project nummer','project nr','projectnr','project number','project no','projektnummer','projekt nr','job number','nr']],
+    ['name','Projectnaam',['project','projectnaam','projectomschrijving','projectomschr','project description','project name','projektname','projektbeschreibung','omschrijving','naam','name','description']],
+    ['taskId','Taak-ID',['taak id','task id','activity id','vorgangsnummer']],
+    ['task','Taak',['taak','activiteit','werkzaamheid','task','activity','aufgabe','vorgang','taaknaam']],
+    ['phase','Fase',['fase','phase','groep','group','etappe']],
+    ['client','Opdrachtgever',['opdrachtgever','klant','customer','client','kunde','auftraggeber']],
+    ['department','Afdeling',['afdeling','dept','department','abteilung']],
+    ['start','Geplande start',['start','startdatum','geplande start','planned start','start date','beginn','anfang','von']],
+    ['end','Gepland einde',['einde','einddatum','gepland einde','planned finish','end date','finish','ende','bis']],
+    ['deadline','Deadline',['deadline','uiterste datum','due date','frist']],
+    ['deliveryDate','Gewenste leverdatum',['leverdatum','gewenste leverdatum','delivery date','desired delivery','liefertermin']],
+    ['hours','Benodigde uren',['uren','uur','uren totaal','benodigde uren','begroot','hours','estimated hours','total hours','stunden','aufwand','80u']],
+    ['status','Status',['status','voortgang','progress','fortschritt']],
+    ['predecessor','Voorgangers',['voorganger','voorgangers','predecessor','predecessors','afhankelijkheid','dependencies','vorganger','vorganger id']],
+    ['person','Medewerker / middel',['medewerker','werknemer','employee','resource','medewerkersnaam','mittel','mitarbeiter','personeel']],
+    ['email','E-mail',['email','e mail','email address','e mailadres']],
+    ['kind','Soort resource',['soort','type resource','resource type','art']],
+    ['notes','Notitie',['notitie','notities','opmerking','opmerkingen','note','notes','remark','remarks','bemerkung']],
+    ['order','Volgorde',['volgorde','sequence','sort order','reihenfolge']]
+  ];
+  const fields=Object.freeze(definitions.map(([id,label,aliases])=>({id,label,aliases})));
+  const ids=new Set(fields.map(f=>f.id));
+  function hours(value){
+    if(!nonempty(value))return {value:null};
+    const raw=text(value).replace(/\s*(?:uur|uren|hours?|hrs?|stunden|std\.?|u|h)\s*$/i,'').replace(/\s/g,'');
+    let v=raw;
+    if(/^\d{1,3}(?:\.\d{3})+,\d+$/.test(v))v=v.replace(/\./g,'').replace(',','.');
+    else if(/^\d{1,3}(?:,\d{3})+\.\d+$/.test(v))v=v.replace(/,/g,'');
+    else if(/^\d+(?:[.,]\d+)?$/.test(v))v=v.replace(',','.');
+    else return {value:null,error:'HOURS_INVALID'};
+    const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=1e9?{value:n}:{value:null,error:'HOURS_INVALID'};
+  }
+  const iso=n=>new Date(n).toISOString().slice(0,10);
+  function validDate(value){return /^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&iso(Date.parse(value+'T00:00:00Z'))===value;}
+  function weekStart(year,week){
+    const d=new Date(Date.UTC(year,0,4));d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7+(week-1)*7);
+    const check=new Date(d);check.setUTCDate(check.getUTCDate()+3);
+    return week>=1&&week<=53&&check.getUTCFullYear()===year?iso(d.getTime()):'';
+  }
+  function date(value,{year=null,yearConfirmed=false}={}){
+    if(!nonempty(value))return {value:null};
+    if(typeof value==='number'){
+      if(!Number.isFinite(value)||value<61||value>2958465)return {value:null,error:'DATE_INVALID'};
+      return {value:iso(Date.UTC(1899,11,30)+Math.floor(value)*86400000)};
+    }
+    let raw=text(value),m=/^(?:(\d{4})[ /-]*)?(?:w|wk|week|kw|woche)\s*(\d{1,2})(?:[ /-]+(\d{4}))?$/i.exec(raw);
+    if(m){
+      const y=Number(m[1]||m[3]||(yearConfirmed?year:0));
+      if(!y)return {value:null,error:'YEAR_REQUIRED'};
+      const result=weekStart(y,Number(m[2]));return result?{value:result,week:true}:{value:null,error:'DATE_INVALID'};
+    }
+    if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return validDate(raw)?{value:raw}:{value:null,error:'DATE_INVALID'};
+    m=/^(\d{1,2})[./-](\d{1,2})(?:[./-](\d{4}))?$/.exec(raw);
+    if(m){
+      const y=m[3]||(yearConfirmed?year:null);if(!y)return {value:null,error:'YEAR_REQUIRED'};
+      raw=`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+      return validDate(raw)?{value:raw}:{value:null,error:'DATE_INVALID'};
+    }
+    return {value:null,error:'DATE_INVALID'};
+  }
+  function paste(source){
+    if(typeof source!=='string'||source.length>10*1024*1024)throw Error('SOURCE_LIMIT');
+    const sample=source.split(/\r?\n/).slice(0,20).join('\n');
+    const delimiter=['\t',';',','].map(char=>[char,sample.split(char).length-1]).sort((a,b)=>b[1]-a[1])[0][0];
+    const rows=[];let values=[],part='',quoted=false;
+    for(let i=0;i<source.length;i++){
+      const c=source[i];
+      if(c==='"'){if(quoted&&source[i+1]==='"'){part+='"';i++;}else if(quoted||part==='')quoted=!quoted;else part+=c;}
+      else if(c===delimiter&&!quoted){values.push(part);part='';}
+      else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&source[i+1]==='\n')i++;values.push(part);rows.push({rowNo:rows.length+1,values});values=[];part='';}
+      else part+=c;
+      if(rows.length>100000||values.length>500)throw Error('SOURCE_LIMIT');
+    }
+    if(quoted)throw Error('PASTE_QUOTES');
+    if(part||values.length){values.push(part);rows.push({rowNo:rows.length+1,values});}
+    return {name:'Geplakte cellen',rows,sourceType:'paste'};
+  }
+  function columnProposal(label,samples){
+    const key=norm(label);if(!key)return {field:'',confidence:0,reason:'EMPTY_HEADER'};
+    if(['gereed','klaar','done','fertig'].includes(key)){
+      const nonblank=samples.filter(nonempty),dated=nonblank.filter(v=>date(v).value).length;
+      return dated&&dated>=nonblank.length*.7?{field:'end',confidence:.85,reason:'DATE_CONTENT'}:{field:'status',confidence:.7,reason:'STATUS_CONTENT'};
+    }
+    if(/^(?:week|weeknummer|kw|kalenderweek|calendar week)$/.test(key))return {field:'start',confidence:.8,reason:'WEEK_COLUMN'};
+    const result=fields.find(field=>field.aliases.includes(key));
+    if(result)return {field:result.id,confidence:['naam','name','omschrijving','nr'].includes(key)?.65:.95,reason:'HEADER_ALIAS'};
+    if(/^(?:uren|hours|stunden) (?:per|pro|a) (?:dag|day|tag)$/.test(key))return {field:'hours',confidence:.65,reason:'HOURS_UNIT_REQUIRED'};
+    if(/^(?:order|bestel|opdracht|auftrag)(?:nummer| nr| number| no)?$/.test(key))return {field:'',confidence:0,reason:'ORDER_NOT_PROJECT'};
+    const values=samples.filter(nonempty);
+    if(values.length&&values.filter(v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text(v))).length/values.length>.8)return {field:'email',confidence:.8,reason:'EMAIL_CONTENT'};
+    if(values.length&&values.filter(v=>/^\d+[.,]?\d*\s*(?:u|uur|uren|h|hours|stunden)$/i.test(text(v))).length/values.length>.8)return {field:'hours',confidence:.75,reason:'HOURS_CONTENT'};
+    return {field:'',confidence:0,reason:'UNKNOWN_COLUMN'};
+  }
+  function recognize(sheet,{headerRow=null}={}){
+    const rows=sheet?.rows||[];let best=null;
+    for(const row of rows.slice(0,40)){
+      if(headerRow!==null&&row.rowNo!==Number(headerRow))continue;
+      const previous=rows.find(prior=>prior.rowNo===row.rowNo-1);
+      const proposals=row.values.map((label,column)=>{
+        const samples=rows.filter(r=>r.rowNo>row.rowNo).slice(0,30).map(r=>r.values[column]);
+        let proposed=columnProposal(label,samples);
+        const combined=previous?.values[column]?columnProposal(text(previous.values[column])+' '+text(label),samples):null;
+        if(combined?.confidence>proposed.confidence)proposed={...combined,reason:'MULTIROW_HEADER'};
+        return {column,label:text(label),...proposed};
+      });
+      const score=proposals.reduce((n,p)=>n+p.confidence,0);
+      if(!best||score>best.score)best={headerRow:row.rowNo,proposals,score};
+    }
+    best ||= {headerRow:rows[0]?.rowNo||1,proposals:[],score:0};
+    const used=new Set();for(const p of best.proposals){if(p.field&&used.has(p.field)){p.reason='DUPLICATE_MAPPING';p.confidence=.3;p.field='';}else if(p.field)used.add(p.field);}
+    best.signature=hash(stable(best.proposals.map(p=>norm(p.label))));
+    best.mapping=Object.fromEntries(best.proposals.map(p=>[p.column,p.field]));return best;
+  }
+  function records(sheet,recognition,options={}){
+    const mapping=options.mapping||recognition.mapping,issues=[],groups=[],result=[];
+    const seen=new Set();let group=null;
+    const duplicateMapping=Object.values(mapping).filter(field=>ids.has(field)).filter((field,index,arr)=>arr.indexOf(field)!==index);
+    const value=(row,id)=>row.values[Object.keys(mapping).find(col=>mapping[col]===id)]??'';
+    for(const row of sheet.rows.filter(r=>r.rowNo>recognition.headerRow)){
+      if(row.hidden&&!options.includeHidden)continue;
+      if(row.values.every(v=>!nonempty(v))) {group=null;continue;}
+      const data={};for(const [column,field]of Object.entries(mapping)){
+        if(ids.has(field))data[field]=row.values[Number(column)]??'';
+        else if(/^custom:[a-zA-Z0-9_-]{1,60}$/.test(field)){data.customFields||={};data.customFields[field.slice(7)]=row.values[Number(column)]??'';}
+      }
+      if(row.values.filter(nonempty).length===1&&(nonempty(data.name)||nonempty(data.nr))&&options.target==='tasks'){
+        group={nr:text(data.nr),name:text(data.name),sourceRow:row.rowNo};groups.push(group);continue;
+      }
+      const record={source:{sheet:sheet.name,row:row.rowNo,file:options.fileName||'',type:sheet.sourceType||'xlsx'},raw:clone(data),values:{},issues:[],selected:true};
+      for(const field of duplicateMapping)record.issues.push({code:'DUPLICATE_MAPPING',field});
+      for(const [field,v]of Object.entries(data)){
+        if(['start','end','deadline','deliveryDate'].includes(field)){
+          const proposal=recognition.proposals.find(p=>mapping[p.column]===field);
+          const parsed=date(proposal?.reason==='WEEK_COLUMN'&&/^\d{1,2}$/.test(text(v))?'W'+v:v,options);record.values[field]=parsed.value;if(parsed.error)record.issues.push({code:parsed.error,field});
+        }else if(field==='hours'){
+          const parsed=hours(v);record.values.hours=parsed.value;
+          if(nonempty(v)&&recognition.proposals.some(p=>mapping[p.column]==='hours'&&p.reason==='HOURS_UNIT_REQUIRED')&&!options.hoursMeaning)record.issues.push({code:'HOURS_UNIT_REQUIRED',field});
+          if(parsed.error)record.issues.push({code:parsed.error,field});
+        }else if(field==='customFields')record.values[field]=clone(v);
+        else record.values[field]=text(v);
+      }
+      if(options.target==='tasks'&&!record.values.task&&record.values.name)record.values.task=record.values.name;
+      if(group&&options.target==='tasks'&&!nonempty(record.values.nr)&&!nonempty(record.values.projectId)){
+        record.group=clone(group);
+        if(options.inheritGroups){record.values.nr=group.nr;record.values.name=group.name;}else record.issues.push({code:'GROUP_CONFIRM',field:'nr'});
+      }
+      if(options.target==='tasks'&&!record.values.task&&record.values.name)record.values.task=record.values.name;
+      if(options.target==='resources'&&!record.values.person)record.values.person=record.values.name;
+      if(options.hoursMeaning==='day'&&record.values.hours!==null&&record.values.hours!==undefined){
+        if(!record.values.start||!record.values.end)record.issues.push({code:'HOURS_DATES_REQUIRED',field:'hours'});
+        else{
+          let count=0;const first=Date.parse(record.values.start),last=Date.parse(record.values.end),cal=options.calendar||{};
+          if(last-first>3660*86400000)record.issues.push({code:'SOURCE_LIMIT',field:'hours'});
+          else for(let n=first;n<=last;n+=86400000){const d=iso(n),weekday=(new Date(n).getUTCDay()+6)%7+1;const override=cal.overrides?.[d];if(typeof override==='boolean'?override:(cal.workweek?.[weekday]??weekday<=5))count++;}
+          record.values.hours*=count;
+        }
+      }
+      if(record.values.start&&record.values.end&&record.values.end<record.values.start)record.issues.push({code:'END_BEFORE_START',field:'end'});
+      const identity=options.target==='tasks'?[record.values.projectId||record.values.nr||record.group?.name,record.values.taskId||record.values.task]:options.target==='resources'?[record.values.email||record.values.person]:[record.values.projectId||record.values.nr||record.values.name];
+      record.key=hash(stable([options.target||'projects',...identity.map(norm)]));
+      if(seen.has(record.key))record.issues.push({code:'DUPLICATE_SOURCE',field:'nr'});seen.add(record.key);
+      if(options.target==='projects'&&!record.values.name&&!record.values.nr)record.issues.push({code:'PROJECT_REQUIRED',field:'name'});
+      if(options.target==='tasks'&&!record.values.task)record.issues.push({code:'TASK_REQUIRED',field:'task'});
+      if(options.target==='resources'&&!record.values.person)record.issues.push({code:'PERSON_REQUIRED',field:'person'});
+      result.push(record);issues.push(...record.issues.map(issue=>({...issue,row:row.rowNo})));
+    }
+    return {records:result,issues,groups};
+  }
+  const get=(state,path)=>path.reduce((v,k)=>v?.[k],state);
+  function set(state,path,value){let node=state;for(const part of path.slice(0,-1)){if(['__proto__','constructor','prototype'].includes(part))throw Error('UNSAFE_FIELD');node[part]||={};node=node[part];}if(value===undefined)delete node[path.at(-1)];else node[path.at(-1)]=clone(value);}
+  function resolveProject(state,row,options){
+    const projects=Object.values(state.projects?.byId||{}),v=row.values;
+    const chosen=options.projectMatches?.[row.key]||v.projectId||options.projectId;
+    if(chosen)return projects.filter(p=>p.id===chosen);
+    if(v.nr)return projects.filter(p=>norm(p.nr)===norm(v.nr));
+    if(v.name)return projects.filter(p=>norm(p.name)===norm(v.name));
+    return [];
+  }
+  function buildPlan(state,rows,options={}){
+    const target=options.target||'projects',draft=clone(state),touched=new Map(),items=[],errors=[];
+    const touch=path=>{const key=stable(path);if(!touched.has(key))touched.set(key,{path,before:clone(get(state,path))});};
+    const change=(path,value)=>{touch(path);set(draft,path,value);};
+    const update=(old,v,allowed,rename={})=>{
+      const next=clone(old);for(const field of allowed){if(options.updateFields&&!options.updateFields.includes(field))continue;const key=rename[field]||field;
+        if(nonempty(v[field])||typeof v[field]==='number'||options.clearFields?.includes(field))next[key]=v[field]??'';
+      }return next;
+    };
+    for(const row of rows.filter(r=>r.selected!==false)){
+      const item={key:row.key,source:row.source,action:'skip',diff:[],issues:clone(row.issues||[])};items.push(item);
+      if(item.issues.length){errors.push(...item.issues.map(issue=>({...issue,source:row.source})));continue;}
+      const v=row.values,matches=resolveProject(draft,row,options);
+      try{
+        if(target==='projects'){
+          if(matches.length>1)throw Error('PROJECT_AMBIGUOUS');
+          const old=matches[0],id=old?.id||'IMP-'+row.key;
+          if(options.mode==='add'&&old)continue;
+          if(options.mode==='update'&&!old)continue;
+          if(!old&&!v.name&&!v.nr)throw Error('PROJECT_REQUIRED');
+          const next=update(old||{id,nr:v.nr||'',name:v.name||v.nr,status:'In te plannen'},v,['nr','name','client','start','end','deadline','deliveryDate','hours','notes','customFields'],{hours:'needHours'});
+          // Status is validated explicitly; a blank source cannot reopen completed work.
+          if(nonempty(v.status)&&!['gereed','completed','done','fertig'].includes(norm(old?.status))&&(!options.updateFields||options.updateFields.includes('status'))){
+            const status=norm(v.status);next.status=/^(gereed|klaar|done|completed|fertig|ja|yes)$/.test(status)?'Gereed':/^(ingepland|planned|geplant)$/.test(status)?'Ingepland':'In te plannen';
+          }
+          if(!old||stable(old)!==stable(next)){
+            next.importSource={...row.source,key:row.key};change(['projects','byId',id],next);
+            if(!old)change(['projects','order'],[...(draft.projects?.order||[]),id]);
+            item.action=old?'update':'add';item.id=id;item.diff=Object.keys(next).filter(k=>k!=='importSource'&&stable(old?.[k])!==stable(next[k])).map(field=>({field,before:old?.[field]??null,after:next[field]}));
+          }
+        }else if(target==='tasks'){
+          if(matches.length!==1)throw Error(matches.length?'PROJECT_AMBIGUOUS':'PROJECT_MATCH_REQUIRED');
+          const pid=matches[0].id,model=clone(draft.ganttV2?.byProject?.[pid]||{rows:[],sched:{},revisions:[]});
+          const candidates=model.rows.filter(t=>v.taskId?(String(t.id)===v.taskId||t.importSource?.taskId===v.taskId||t.importSource?.key===row.key):t.importSource?.key===row.key||norm(t.name)===norm(v.task));
+          if(candidates.length>1)throw Error('TASK_AMBIGUOUS');const old=candidates[0],id=old?.id||'IMPT-'+row.key;
+          if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
+          if(!old&&(!v.start||!v.end))throw Error('TASK_DATES_REQUIRED');
+          const next=update(old||{id,type:'task',level:0,name:v.task,department:'',hoursMode:'manual'},v,['task','department','hours','notes','customFields'],{task:'name',hours:'manualHours'});
+          if(v.hours!==null&&v.hours!==undefined&&nonempty(v.hours)){next.hours=Number(v.hours);next.hoursMode='manual';next.hoursSource='manual';}
+          const sc=clone(model.sched[id]||{});
+          for(const field of ['start','end'])if(v[field]&&(!options.updateFields||options.updateFields.includes(field)))sc[field]=v[field];
+          if(!validDate(sc.start)||!validDate(sc.end)||sc.end<sc.start)throw Error('TASK_DATES_REQUIRED');
+          const weekdays=d=>{const day=(new Date(d+'T00:00:00Z').getUTCDay()+6)%7+1,cal=draft.settings?.calendar||{};return cal.overrides?.[d]??cal.workweek?.[day]??(day<=5);};
+          if(Date.parse(sc.end)-Date.parse(sc.start)>3660*86400000)throw Error('SOURCE_LIMIT');
+          let workdays=0;for(let n=Date.parse(sc.start+'T00:00:00Z'),end=Date.parse(sc.end+'T00:00:00Z');n<=end;n+=86400000)if(weekdays(iso(n)))workdays++;
+          sc.workdays=workdays;sc.explicitRange=true;
+          if(!workdays)throw Error('NO_WORKDAYS');
+          if(!old||stable(old)!==stable(next)||stable(model.sched[id])!==stable(sc)||nonempty(v.predecessor)){
+            next.importSource={...row.source,key:row.key,taskId:v.taskId||old?.importSource?.taskId||''};
+            if(nonempty(v.phase)){
+              const phases=model.rows.filter(t=>['summary','phase'].includes(t.type)&&norm(t.name)===norm(v.phase));
+              if(phases.length>1)throw Error('PHASE_AMBIGUOUS');
+              const phase=phases[0]||{id:'IMPF-'+hash(pid+'|'+norm(v.phase)),name:v.phase,type:'summary',level:0,department:next.department};
+              if(!phases.length)model.rows.push(phase);next.parent=phase.id;next.level=1;
+            }
+            if(old)model.rows[model.rows.indexOf(old)]=next;else model.rows.push(next);
+            model.sched[id]=sc;change(['ganttV2','byProject',pid],model);
+            item.action=old?'update':'add';item.id=id;item.projectId=pid;item.predecessor=nonempty(v.predecessor)?v.predecessor:null;
+            item.diff=[{field:'task',before:old||null,after:next},{field:'schedule',before:get(state,['ganttV2','byProject',pid,'sched',id])||null,after:sc}];
+          }
+        }else if(target==='resources'){
+          const kindMap={employee:'employee',medewerker:'employee',werknemer:'employee',mitarbeiter:'employee',machine:'machine',maschine:'machine',middel:'tool',equipment:'tool',tool:'tool',gereedschap:'tool',vehicle:'vehicle',voertuig:'vehicle',bus:'vehicle',workspace:'workspace',werkplek:'workspace'};
+          const rawKind=norm(v.kind),kind=rawKind?kindMap[rawKind]:(options.resourceType||'employee');
+          if(!['employee','machine','tool','vehicle','workspace'].includes(kind))throw Error('RESOURCE_TYPE_UNKNOWN');
+          const people=kind==='employee'?(draft.settings?.tables?.employees||[]):Object.values(draft.resources?.byId||{}).filter(r=>r.type===kind);
+          const email=norm(v.email),name=norm(v.person);
+          const matches=people.filter(p=>email?norm(p.email)===email:norm(p.name)===name);
+          if(matches.length>1)throw Error('PERSON_AMBIGUOUS');const old=matches[0];
+          if(!old&&!options.createResources)throw Error('RESOURCE_CREATE_CONFIRM');
+          if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
+          const initial=kind==='employee'?{id:'IMPE-'+row.key,name:v.person,dept:'',active:true,ma:0,di:0,wo:0,do:0,vr:0,za:0,zo:0}:{id:'IMPR-'+row.key,name:v.person,type:kind,dept:'',active:true,planningMode:'unique',quantity:1,unit:'stuks'};
+          const next=update(old||initial,v,['person','email','department','notes','customFields'],{person:'name',department:'dept'});
+          if(v.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email))throw Error('EMAIL_INVALID');
+          if(!old||stable(old)!==stable(next)){
+            next.importSource={...row.source,key:row.key};
+            if(kind==='employee'){
+              change(['settings','tables','employees'],old?people.map(p=>p.id===old.id?next:p):[...people,next]);
+              if(draft.resources?.byId?.[next.id])change(['resources','byId',next.id],{...draft.resources.byId[next.id],...next});
+            }else{
+              change(['resources','byId',next.id],next);
+              if(!old)change(['resources','order'],[...(draft.resources?.order||[]),next.id]);
+            }
+            item.action=old?'update':'add';item.id=next.id;item.diff=[{field:'person',before:old||null,after:next}];
+          }
+        }else throw Error('TARGET_INVALID');
+      }catch(error){item.issues.push({code:error.message});errors.push({code:error.message,source:row.source});}
+    }
+    // Resolve links only after every task has a stable ID. A missing or ambiguous
+    // reference, self-link or cycle blocks the entire proposal.
+    if(target==='tasks')for(const pid of new Set(items.map(item=>item.projectId).filter(Boolean))){
+      const model=clone(draft.ganttV2.byProject[pid]);
+      for(const item of items.filter(i=>i.projectId===pid&&i.predecessor!==null)){
+        const task=model.rows.find(t=>t.id===item.id),refs=[];
+        for(const raw of String(item.predecessor||'').split(/[;,]+/).map(text).filter(Boolean)){
+          const relation=/^(.*?)(FS|SS|FF|SF)([+-]\d+)?$/i.exec(raw),key=relation?relation[1]:raw;
+          const matches=model.rows.filter(t=>t.id===key||norm(t.name)===norm(key)||t.importSource?.taskId===key);
+          if(matches.length!==1||matches[0].id===task.id){errors.push({code:'PREDECESSOR_INVALID',source:item.source});continue;}
+          refs.push(matches[0].id+(relation?.[2]?.toUpperCase()||'FS')+(relation?.[3]||''));
+        }
+        task.predecessor=refs.join(';');
+      }
+      const engine=root.CWS_GanttR02;
+      if(engine?.parse){const visited=new Set(),pending=new Set();const visit=id=>{if(pending.has(id))throw Error('DEPENDENCY_CYCLE');if(visited.has(id))return;pending.add(id);for(const ref of engine.parse(model.rows.find(t=>t.id===id)?.predecessor||''))visit(ref.id);pending.delete(id);visited.add(id);};try{model.rows.forEach(t=>visit(t.id));}catch(e){errors.push({code:e.message});}}
+      change(['ganttV2','byProject',pid],model);
+    }
+    if(target==='tasks')for(const item of items.filter(i=>i.projectId&&i.id)){
+      const a=state.ganttV2?.byProject?.[item.projectId],b=draft.ganttV2?.byProject?.[item.projectId];
+      if(stable(a?.rows?.find(r=>r.id===item.id))===stable(b?.rows?.find(r=>r.id===item.id))&&stable(a?.sched?.[item.id])===stable(b?.sched?.[item.id])){item.action='skip';item.diff=[];}
+    }
+    const operations=[...touched.values()].map(item=>({...item,after:clone(get(draft,item.path))})).filter(item=>stable(item.before)!==stable(item.after));
+    const counts={add:0,update:0,skip:0};items.forEach(item=>counts[item.action]++);
+    return {version:1,target,items,operations,errors,counts,ok:errors.length===0};
+  }
+  function apply(state,plan,{undo=false}={}){
+    if(!plan?.ok||plan.version!==1)throw Error('PLAN_INVALID');
+    for(const op of plan.operations)if(stable(get(state,op.path))!==stable(undo?op.after:op.before))throw Error('IMPORT_CONFLICT');
+    const draft=clone(state);for(const op of plan.operations)set(draft,op.path,undo?op.before:op.after);return draft;
+  }
+  root.CWSSmartImportModel=Object.freeze({fields,norm,hash,stable,hours,date,validDate,weekStart,paste,recognize,records,buildPlan,apply});
+})(typeof window==='undefined'?globalThis:window);

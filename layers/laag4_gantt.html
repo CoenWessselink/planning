@@ -2955,7 +2955,12 @@ var CWS = window.CWS;</script>
       document.documentElement.style.setProperty("--dayW", UI.printDayW+"px");
     }
     function extendRangeForViewport(range){
-      const focus=isCompactTimeline()?UI.calendarFocusDate:null;
+      const previous=UI._timelineScale;
+      const anchor=isCompactTimeline()&&previous?.visible&&previous.projectId===currentProjectId()
+        ?addDays(previous.start,Math.floor((previous.scrollLeft??$("#boardWrap")?.scrollLeft??0)/previous.dayWidth)):null;
+      // Leave enough calendar after the visible date to retain that date when
+      // zooming out, even for a short project near the end of its task range.
+      const focus=isCompactTimeline()?(UI._calendarNavTarget||anchor||UI.calendarFocusDate):null;
       const start=focus&&focus<range.start?focus:range.start;
       const viewportEnd=addDays(focus||start,overviewDayCount(range)-1);
       const end=range.end>viewportEnd?range.end:viewportEnd;

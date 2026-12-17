@@ -238,7 +238,7 @@ var CWS = window.CWS;</script>
     status.hidden=true;
     try{
       const importer=window.parent?.CWS_ExcelImport || window.CWS_ExcelImport;
-      if(typeof importer?.open === "function"){ importer.open(); return; }
+      if(typeof importer?.open === "function"){ importer.open({legacy:true}); return; }
     }catch(_error){}
     status.textContent=CWSL.t("Excel-import kon niet worden geopend. Open Import Excel via Projecten in het hoofdscherm, of gebruik hieronder de CSV-import.");
     status.hidden=false;

@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../../../js/core/gantt-r02-engine.js';
+import '../../../js/core/smart-import-model.js';
+const M=globalThis.CWSSmartImportModel;
+const empty=()=>({schemaVersion:1,projects:{order:[],byId:{},deptHours:[]},settings:{tables:{employees:[]},calendar:{workweek:{1:true,2:true,3:true,4:true,5:true}}},ganttV2:{byProject:{}}});
+const source=(raw,target='projects',options={})=>{const sheet=M.paste(raw);return M.records(sheet,M.recognize(sheet),{...options,target}).records;};
+
+test('Dutch, English and German lists with reordered columns and preceding context produce the same project fields',()=>{
+  const examples=[
+    'Projectnummer\tProjectnaam\tUren\n0012\tHal Noord\t80 uur',
+    'Planning export\nClient\tProject number\tTotal hours\tProject name\nKlant\t0012\t80h\tHal Noord',
+    'Projektnummer;Projektname;Stunden\n0012;Hal Noord;80,0'
+  ];
+  for(const raw of examples){const [row]=source(raw);assert.equal(row.values.nr,'0012');assert.equal(row.values.name,'Hal Noord');assert.equal(row.values.hours,80);assert.deepEqual(row.issues,[]);}
+});
+test('a date column called Gereed differs from a yes/no completion column, and order numbers remain unassigned',()=>{
+  for(const [sample,expected]of [['2026-12-17','end'],['ja','status']]){const sheet=M.paste('Project\tGereed\tOrdernummer\nHal\t'+sample+'\t123');const a=M.recognize(sheet);assert.equal(a.mapping[1],expected);assert.equal(a.mapping[2],'');}
+});
+test('dates are strict, ISO week years are explicit and unknown hours stay null',()=>{
+  assert.equal(M.date('31-02-2026').error,'DATE_INVALID');assert.equal(M.date('W12').error,'YEAR_REQUIRED');
+  assert.equal(M.date('W12',{year:2026,yearConfirmed:true}).value,'2026-03-16');
+  assert.equal(M.date('2020 W53').value,'2020-12-28');assert.equal(M.date('2021 W53').error,'DATE_INVALID');
+  assert.equal(M.hours('').value,null);assert.equal(M.hours('0').value,0);assert.equal(M.hours('80u').value,80);assert.equal(M.hours('-5').error,'HOURS_INVALID');
+  assert.equal(source('Project\tWeek\nHal\t12')[0].issues[0].code,'YEAR_REQUIRED');
+});
+test('the project preview, repeated import, field selection, empty cells and conflict-safe undo agree',()=>{
+  const state=empty(),rows=source('Projectnummer\tProjectnaam\tUren\n12\tHal Noord\t80');
+  const plan=M.buildPlan(state,rows);assert.equal(plan.ok,true);assert.equal(plan.counts.add,1);const after=M.apply(state,plan);
+  assert.deepEqual(state,empty());assert.equal(Object.values(after.projects.byId)[0].needHours,80);
+  const again=M.buildPlan(after,rows);assert.equal(again.counts.skip,1);assert.equal(again.operations.length,0);
+  const changed=source('Projectnummer\tProjectnaam\tUren\n12\tNieuwe naam\t');
+  const limited=M.buildPlan(after,changed,{updateFields:['name']});const renamed=M.apply(after,limited);
+  assert.equal(Object.values(renamed.projects.byId)[0].needHours,80);
+  assert.equal(Object.values(renamed.projects.byId)[0].name,'Nieuwe naam');
+  const unrelated=structuredClone(after);unrelated.settings.test='later';assert.deepEqual(M.apply(unrelated,plan,{undo:true}).projects,state.projects);
+  assert.equal(M.apply(unrelated,plan,{undo:true}).settings.test,'later');
+  const edited=structuredClone(after);Object.values(edited.projects.byId)[0].name='Ander werk';assert.throws(()=>M.apply(edited,plan,{undo:true}),/IMPORT_CONFLICT/);
+  assert.throws(()=>M.apply(after,plan),/IMPORT_CONFLICT/);
+});
+test('duplicate projects, invalid periods and ambiguous existing identities block an atomic import',()=>{
+  const state=empty();state.projects={order:['a','b'],byId:{a:{id:'a',nr:'12'},b:{id:'b',nr:'12'}},deptHours:[]};
+  const ambiguous=M.buildPlan(state,source('Projectnummer\tProjectnaam\n12\tHal'));assert.equal(ambiguous.ok,false);assert.equal(ambiguous.errors[0].code,'PROJECT_AMBIGUOUS');
+  const duplicates=M.buildPlan(empty(),source('Projectnummer\tProjectnaam\n12\tHal\n12\tHal'));assert.equal(duplicates.ok,false);assert.throws(()=>M.apply(empty(),duplicates),/PLAN_INVALID/);
+  assert.equal(source('Project\tStart\tEinde\nHal\t2026-12-18\t2026-12-14')[0].issues[0].code,'END_BEFORE_START');
+});
+test('quoted pasted cells keep embedded newlines, separators and leading zeroes',()=>{
+  const rows=source('Projectnummer;Projectnaam;Notitie\n0012;"Hal; Noord";"Regel 1\nRegel 2"');
+  assert.equal(rows[0].values.nr,'0012');assert.equal(rows[0].values.name,'Hal; Noord');assert.equal(rows[0].values.notes,'Regel 1\nRegel 2');
+});
+test('source task IDs resolve after all tasks exist; cycles block the entire proposal and revisions remain fixed',()=>{
+  const state=empty();state.projects={order:['P'],byId:{P:{id:'P',nr:'12',name:'Hal'}},deptHours:[]};
+  state.ganttV2.byProject.P={rows:[],sched:{},revisions:[{id:'R',snapshot:{rows:[],sched:{}}}]};
+  const raw='Projectnummer\tTaak-ID\tTaak\tStart\tEinde\tVoorgangers\tUren\n12\tA\tLassen\t2026-12-14\t2026-12-15\t\t8\n12\tB\tMontage\t2026-12-16\t2026-12-17\tAFS\t16';
+  const plan=M.buildPlan(state,source(raw,'tasks'),{target:'tasks'});assert.equal(plan.ok,true,JSON.stringify(plan.errors));
+  const after=M.apply(state,plan),model=after.ganttV2.byProject.P;assert.equal(model.rows[1].predecessor,model.rows[0].id+'FS');assert.deepEqual(model.revisions,state.ganttV2.byProject.P.revisions);
+  const repeated=M.buildPlan(after,source(raw,'tasks'),{target:'tasks'});assert.equal(repeated.operations.length,0);assert.equal(repeated.counts.skip,2);
+  const cyc=M.buildPlan(state,source(raw.replace('15\t\t8','15\tBFS\t8'),'tasks'),{target:'tasks'});assert.equal(cyc.ok,false);assert.equal(cyc.errors[0].code,'DEPENDENCY_CYCLE');
+});
+test('importing people first matches an existing email and new people require explicit creation without accounts or invitations',()=>{
+  const state=empty();state.settings.tables.employees=[{id:'E',name:'Jan',email:'jan@example.test',ma:8}];
+  const rows=source('Medewerker\tE-mail\nJan aangepast\tjan@example.test\nLisa\tlisa@example.test','resources');
+  assert.equal(M.buildPlan(state,rows,{target:'resources'}).ok,false);
+  const plan=M.buildPlan(state,rows,{target:'resources',createResources:true});assert.equal(plan.ok,true);const after=M.apply(state,plan);
+  assert.equal(after.settings.tables.employees.length,2);assert.equal(after.settings.tables.employees[0].id,'E');assert.equal(after.settings.tables.employees[0].ma,8);assert.equal(after.settings.tables.employees[1].ma,0);assert.equal(after.users,undefined);assert.equal(after.invites,undefined);
+});

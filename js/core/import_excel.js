@@ -253,11 +253,27 @@ window.CWS_ExcelImport = (() => {
       return { name:sheet.getAttribute("name") || "Blad", rid, target, rows:[], header:null, importable:false, score:0 };
     });
 
+    let styles=[];
+    if(zip.entries["xl/styles.xml"]){
+      const xml=parseXml(await zip.getText("xl/styles.xml"));
+      const fills=byTag(xml,NS_MAIN,"fill").map(fill=>{
+        const pattern=byTag(fill,NS_MAIN,"patternFill")[0],fg=pattern&&byTag(pattern,NS_MAIN,"fgColor")[0];
+        if(!fg||["none","gray125"].includes(pattern.getAttribute("patternType")))return "";
+        return fg.getAttribute("rgb")||(fg.hasAttribute("theme")?"theme:"+fg.getAttribute("theme")+":"+(fg.getAttribute("tint")||"0"):fg.hasAttribute("indexed")?"indexed:"+fg.getAttribute("indexed"):"");
+      });
+      const cellXfs=byTag(xml,NS_MAIN,"cellXfs")[0];styles=cellXfs?byTag(cellXfs,NS_MAIN,"xf").map(xf=>fills[Number(xf.getAttribute("fillId"))]||""):[];
+    }
     let totalCells=0;
     for(const sheet of sheets){
       if(!sheet.target || !zip.entries[sheet.target]) continue;
       const xml = parseXml(await zip.getText(sheet.target));
-      const rowMap = new Map();
+      const rowMap = new Map();sheet.styleCells=[];sheet.warnings=[];
+      const hiddenRows=new Set(byTag(xml,NS_MAIN,"row").filter(row=>row.getAttribute("hidden")==="1").map(row=>Number(row.getAttribute("r"))));
+      if(hiddenRows.size)sheet.warnings.push(CWSL.t("Verborgen rijen aanwezig"));
+      if(byTag(xml,NS_MAIN,"col").some(col=>col.getAttribute("hidden")==="1"))sheet.warnings.push(CWSL.t("Verborgen kolommen aanwezig"));
+      if(byTag(xml,NS_MAIN,"mergeCell").length)sheet.warnings.push(CWSL.t("Samengevoegde cellen aanwezig"));
+      if(byTag(xml,NS_MAIN,"f").length)sheet.warnings.push(CWSL.t("Formules als opgeslagen waarde"));
+
       let maxCol = 0;
       const cells=byTag(xml, NS_MAIN, "c");
       totalCells += cells.length;
@@ -268,6 +284,8 @@ window.CWS_ExcelImport = (() => {
         const col = colToIndex(ref);
         if(rowNo > XLSX_LIMITS.maxRowsPerSheet || col >= XLSX_LIMITS.maxColumns) throw new Error(CWSL.t("Excelwerkblad overschrijdt de toegestane rij- of kolomlimiet."));
         maxCol = Math.max(maxCol, col);
+        const fill=styles[Number(c.getAttribute("s"))]||"";
+        if(fill)sheet.styleCells.push({row:rowNo,column:col,fill});
         const type = c.getAttribute("t") || "";
         let value = "";
         if(type === "inlineStr"){
@@ -287,7 +305,7 @@ window.CWS_ExcelImport = (() => {
         const source = rowMap.get(rowNo) || [];
         const row = [];
         for(let i=0; i<=maxCol; i++) row[i] = source[i] ?? "";
-        return { rowNo, values:row };
+        return { rowNo, values:row, ...(hiddenRows.has(rowNo)?{hidden:true}:{}) };
       }).filter(r => r.values.some(v => clean(v) !== ""));
       analyzeSheet(sheet);
     }
@@ -484,7 +502,7 @@ window.CWS_ExcelImport = (() => {
           status: CWS.projectStatus?.isComplete(existing.status) ? "Gereed" : (row.status || existing.status || "In te plannen"),
           start: row.start || existing.start || "",
           end: row.end || existing.end || "",
-          needHours: Number.isFinite(Number(row.hours)) ? Number(row.hours) : (Number(existing.needHours) || 0),
+          needHours: row.hours !== null && row.hours !== undefined && String(row.hours).trim() !== "" && Number.isFinite(Number(row.hours)) ? Number(row.hours) : (Number(existing.needHours) || 0),
           importKey: row.importKey,
           importSource: {
             type:"xlsx",
@@ -587,7 +605,8 @@ window.CWS_ExcelImport = (() => {
     return backdrop;
   }
 
-  function open(){
+  function open(options={}){
+    if(!options.legacy&&window.CWSSmartImport?.open)return window.CWSSmartImport.open();
     const backdrop = buildModal();
     backdrop.classList.add("show");
     backdrop.setAttribute("aria-hidden", "false");
@@ -695,7 +714,7 @@ window.CWS_ExcelImport = (() => {
 
   function bind(){
     const btn = document.getElementById("importExcel");
-    if(btn) btn.addEventListener("click", open);
+    if(btn) btn.addEventListener("click", ()=>open());
     window.addEventListener("message", event => {
       const trustedFrame = document.getElementById("appFrame")?.contentWindow;
       if(event.origin !== location.origin || !trustedFrame || event.source !== trustedFrame) return;

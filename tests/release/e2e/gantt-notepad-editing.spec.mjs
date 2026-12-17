@@ -38,6 +38,7 @@ async function open(page){
 }
 async function edit(frame,id){
   if(await frame.locator('#mobileGanttList').isVisible())await frame.locator(`[data-mobile-open="${id}"]`).click();
+  else if(await frame.locator(`#tableRows tr[data-id="${id}"] .mobile-gantt-timeline-name`).isVisible())await frame.locator(`#tableRows tr[data-id="${id}"] .mobile-gantt-timeline-name`).click();
   else{
     const name=frame.locator(`#tableRows tr[data-id="${id}"] .taskname`);
     if(await name.isDisabled())await frame.locator(`.bar[data-id="${id}"]`).dblclick();
