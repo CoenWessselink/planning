@@ -1009,6 +1009,7 @@
     if (raf) { cancelAnimationFrame(raf); raf=0; }
     const currentScroll = root().querySelector("[data-dp-scroll]"), left = currentScroll?.scrollLeft || 0, top = currentScroll?.scrollTop || 0;
     const focus = document.activeElement?.dataset?.dp, focusR02 = document.activeElement?.dataset?.r02, focusR02Status = document.activeElement?.dataset?.r02Status, caret = document.activeElement?.selectionStart;
+    const activeBooking=document.activeElement?.matches?.('.dp-block,[data-resize]')?document.activeElement.closest('.dp-block'):null,focusBooking=activeBooking?{id:activeBooking.dataset.assignmentId,row:activeBooking.dataset.rowKey,edge:document.activeElement.dataset.resize}:null;
     const periodAction = document.activeElement?.closest(".dp-toolbar") && document.activeElement.dataset.action;
     allResources = M().resources(appState()) || []; allItems = M().list(appState()) || [];
     hoursContext = M().calculationContext(appState(), allResources);
@@ -1031,6 +1032,7 @@
       const attribute=focusR02?"r02":"r02-status", value=focusR02||focusR02Status, element=root().querySelector(`[data-${attribute}="${CSS.escape(value)}"]`);
       if(element){element.focus({preventScroll:true});if(typeof caret==="number")try{element.setSelectionRange(caret,caret);}catch(_){}}
     }
+    else if(focusBooking){const candidates=[...root().querySelectorAll('.dp-block')].filter(node=>node.dataset.assignmentId===focusBooking.id),node=candidates.find(node=>node.dataset.rowKey===focusBooking.row)||candidates[0];(focusBooking.edge?node?.querySelector('[data-resize="'+CSS.escape(focusBooking.edge)+'"]'):node)?.focus({preventScroll:true});}
     else if (periodAction) root().querySelector(`.dp-toolbar [data-action="${CSS.escape(periodAction)}"]`)?.focus({ preventScroll: true });
     if(!monitor&&!workMode) showResourceLists();
     bind();
