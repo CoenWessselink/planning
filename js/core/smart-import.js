@@ -199,7 +199,13 @@
       session.pending=false;session.done=true;
       dialog.querySelector('main').innerHTML='<div class="si-summary">'+esc(t('Import centraal opgeslagen.'))+'</div><p>'+esc(session.fileName)+'</p><p>'+session.plan.counts.add+' '+esc(t('toegevoegd'))+' · '+session.plan.counts.update+' '+esc(t('bijgewerkt'))+'</p><button type="button" data-si-undo>'+esc(t('Deze import terugdraaien'))+'</button><button type="button" data-si-open>'+esc(t('Gegevens openen'))+'</button>';
       $('[data-si-undo]').onclick=async()=>{try{await undo();$('[data-si-undo]').disabled=true;error(t('Import teruggedraaid en centraal opgeslagen.'));}catch(e){error(message(e));}};
-      $('[data-si-open]').onclick=()=>{close();window.Router?.loadApp?.(session.target==='tasks'?'gantt':session.target==='projects'?'projecten':session.target==='board'?'capaciteit-dagplanning':'instellingen');};
+      $('[data-si-open]').onclick=()=>{
+        const target=session.target,item=session.plan.items.find(row=>row.projectId&&row.id&&row.action!=='skip')||session.plan.items.find(row=>row.projectId&&row.id);
+        // Opening an import must select its actual project, including a completed
+        // project which the ordinary picker intentionally hides by default.
+        if(target==='tasks'&&item)api().setUi(ui=>{ui.globalSearchTarget={module:'gantt',projectId:item.projectId,taskId:item.id,openedAt:new Date().toISOString()};});
+        close();window.Router?.loadApp?.(target==='tasks'?'gantt':target==='projects'?'projecten':target==='board'?'capaciteit-dagplanning':'instellingen');
+      };
       $('[data-si-next]').hidden=true;$('[data-si-back]').disabled=true;
     }finally{session.busy=false;if(dialog?.isConnected){$('[data-si-next]').disabled=session.done;$('[data-si-next]').textContent=t(session.pending?'Opnieuw opslaan':'Importeren');}}
   }
