@@ -4,7 +4,7 @@
   const clone=v=>JSON.parse(JSON.stringify(v));
   const stable=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
   const text=v=>String(v??'').trim();
-  const micros=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<=1e9?Math.round(Number(v)*1000000):null;
+  const micros=v=>(typeof v==='number'||typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v))&&Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<=1e9?Math.round(Number(v)*1000000):null;
   const hours=v=>v/1000000;
   const fail=(code,message)=>{throw Object.assign(Error(message),{code});};
   function fingerprint(value){let a=2166136261,b=3335557771;const raw=stable(value);for(let i=0;i<raw.length;i++){a=Math.imul(a^raw.charCodeAt(i),16777619);b=Math.imul(b^raw.charCodeAt(i),2246822507);}return raw.length.toString(36)+'-'+(a>>>0).toString(16)+(b>>>0).toString(16);}
@@ -15,7 +15,7 @@
     const project=state.projects?.byId?.[projectId];if(!project)fail('SPLIT_SOURCE_MISSING','Het bronproject bestaat niet meer.');
     const budgets=new Map(),addBudget=(dept,amount)=>budgets.set(dept,(budgets.get(dept)||0)+amount),rows=(state.projects.deptHours||[]).filter(row=>projectOf(row)===projectId);
     if(rows.length){for(const row of rows){const n=micros(row.hours);if(n===null)fail('SPLIT_BUDGET_UNKNOWN','Controleer de bronuren per afdeling.');if(row.unit&&!['h','u','uur','uren','hours','mensuren'].includes(text(row.unit).toLowerCase()))fail('SPLIT_UNIT','Deze verdeling ondersteunt alleen de bestaande urenbron; verdeel middelenhoeveelheden afzonderlijk.');addBudget(department(state,row.deptId||row.dept||row.department),n);}}
-    else{const map=project.deptHours||project.requiredDeptHours;for(const [dept,value]of Object.entries(map||{})){const n=micros(value);if(n===null)fail('SPLIT_BUDGET_UNKNOWN','Controleer de bronuren per afdeling.');addBudget(department(state,dept),n);}}
+    else{const maps=[project.deptHours,project.requiredDeptHours].filter(map=>map&&typeof map==='object'&&!Array.isArray(map));for(const map of maps){const entries=Object.entries(map).map(([dept,value])=>{const n=micros(value);if(n===null)fail('SPLIT_BUDGET_UNKNOWN','Controleer de bronuren per afdeling.');return [dept,n];});if(entries.some(([,n])=>n>0)){for(const [dept,n]of entries)if(n>0)addBudget(department(state,dept),n);break;}}}
     let total=micros(project.needHours);if(budgets.size){const sum=[...budgets.values()].reduce((a,b)=>a+b,0);if(total!==null&&total!==sum)fail('SPLIT_BUDGET_MISMATCH','Projecttotaal en afdelingsuren verschillen. Corrigeer die bron eerst.');total=sum;}
     if(total===null)fail('SPLIT_BUDGET_UNKNOWN','Stel eerst de benodigde projecturen in; onbekende uren worden niet als nul verdeeld.');
     if(!budgets.size)budgets.set('',total);
@@ -37,17 +37,17 @@
   }
   function normalized(request){
     const {operationId,sourceProjectId,newName,newNumber,description='',transfers}=request||{};
-    if(!/^[a-zA-Z0-9_-]{16,80}$/.test(operationId||'')||!text(sourceProjectId)||text(sourceProjectId).length>300||!text(newName)||text(newName).length>240||!text(newNumber)||text(newNumber).length>80||text(description).length>10000||!Array.isArray(transfers)||!transfers.length||transfers.length>5000)fail('SPLIT_INVALID','Vul een unieke naam, nummer en geldige urenverdeling in.');
-    const seen=new Set(),parts=transfers.map(row=>{if(!row||Object.keys(row).some(k=>!['key','hours'].includes(k))||!text(row.key)||seen.has(row.key)||micros(row.hours)===null||micros(row.hours)<=0)fail('SPLIT_AMOUNT','Kies een overdracht groter dan nul, zonder dubbele bronregels.');seen.add(row.key);return {key:row.key,hours:hours(micros(row.hours))};}).sort((a,b)=>a.key.localeCompare(b.key));
-    return {operationId,sourceProjectId:text(sourceProjectId),newName:text(newName),newNumber:text(newNumber),description:text(description),transfers:parts};
+    if(typeof operationId!=='string'||!/^[a-zA-Z0-9_-]{16,80}$/.test(operationId)||typeof sourceProjectId!=='string'||!text(sourceProjectId)||sourceProjectId.length>300||typeof newName!=='string'||!text(newName)||text(newName).length>240||typeof newNumber!=='string'||!text(newNumber)||text(newNumber).length>80||typeof description!=='string'||text(description).length>10000||!Array.isArray(transfers)||!transfers.length||transfers.length>5000)fail('SPLIT_INVALID','Vul een unieke naam, nummer en geldige urenverdeling in.');
+    const seen=new Set(),parts=transfers.map(row=>{if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).some(k=>!['key','hours'].includes(k))||typeof row.key!=='string'||!text(row.key)||row.key.length>600||seen.has(row.key)||micros(row.hours)===null||micros(row.hours)<=0)fail('SPLIT_AMOUNT','Kies een overdracht groter dan nul, zonder dubbele bronregels.');seen.add(row.key);return {key:row.key,hours:hours(micros(row.hours))};}).sort((a,b)=>a.key.localeCompare(b.key));
+    return {operationId,sourceProjectId,newName:text(newName),newNumber:text(newNumber),description:text(description),transfers:parts};
   }
   function receipt(state,operationId){return Object.values(state.projects?.byId||{}).find(p=>p.splitOrigin?.operationId===operationId)||null;}
   const sourceSnapshot=(state,id)=>({project:clone(withoutReceipt(state.projects.byId[id])),model:state.ganttV2?.byProject?.[id]?{rows:clone(state.ganttV2.byProject[id].rows),sched:clone(state.ganttV2.byProject[id].sched||{})}:null,deptRows:clone((state.projects.deptHours||[]).filter(row=>projectOf(row)===id)),deptPositions:(state.projects.deptHours||[]).map((row,i)=>projectOf(row)===id?i:-1).filter(i=>i>=0)});
   function sourceProof(state,id){
     const snapshot=sourceSnapshot(state,id),project={...snapshot.project},rows=snapshot.deptRows;
     for(const field of ['deptHours','requiredDeptHours'])if(project[field]&&typeof project[field]==='object'){
-      const entries=Object.entries(project[field]);if(!entries.length){delete project[field];continue;}
-      if(rows.length){const a=new Map(),b=new Map();for(const [key,value]of entries){const dept=department(state,key);a.set(dept,(a.get(dept)||0)+(micros(value)||0));}for(const row of rows){const dept=department(state,row.deptId||row.dept||row.department);b.set(dept,(b.get(dept)||0)+(micros(row.hours)||0));}if(stable([...a].sort())===stable([...b].sort()))delete project[field];}
+      const entries=Object.entries(project[field]).filter(([,value])=>micros(value)!==0);if(!entries.length){delete project[field];continue;}
+      if(rows.length){const a=new Map(),b=new Map();for(const [key,value]of entries){const dept=department(state,key);a.set(dept,(a.get(dept)||0)+(micros(value)||0));}for(const row of rows){const n=micros(row.hours)||0;if(!n)continue;const dept=department(state,row.deptId||row.dept||row.department);b.set(dept,(b.get(dept)||0)+n);}if(stable([...a].sort())===stable([...b].sort()))delete project[field];}
     }
     return stable({...snapshot,project});
   }
@@ -66,7 +66,7 @@
     source.needHours=hours(micros(info.totalHours)-total);source.splitChildren=[...(source.splitChildren||[]),{projectId:id,operationId:request.operationId,hours:hours(total),createdAt}];
     // Update every existing mirror of the same department budget. Never add
     // project or department totals together as if they were separate demand.
-    for(const [field,original]of [['deptHours',source.deptHours],['requiredDeptHours',source.requiredDeptHours]])if(original&&typeof original==='object'&&!Array.isArray(original)){
+    for(const [field,original]of [['deptHours',source.deptHours],['requiredDeptHours',source.requiredDeptHours]])if(original&&typeof original==='object'&&!Array.isArray(original)&&Object.values(original).some(value=>micros(value)!==0)){
       target[field]=Object.create(null);for(const [dept,amount]of byDept){const keys=Object.keys(original).filter(key=>department(state,key)===dept),values=keys.map(key=>micros(original[key]));if(values.some(n=>n===null)||values.reduce((a,b)=>a+b,0)!==micros(info.budgets.find(b=>b.departmentId===dept)?.hours))fail('SPLIT_BUDGET_MISMATCH','Een afdelingsspiegel wijkt af van de bronuren. Controleer die bron eerst.');const moved=allocate(values,amount);keys.forEach((key,i)=>{source[field][key]=hours(values[i]-moved[i]);target[field][key]=hours(moved[i]);});}
     }
     const newBudgetRows=[];for(const [dept,amount]of byDept){const indices=(next.projects.deptHours||[]).map((row,i)=>projectOf(row)===sourceId&&department(state,row.deptId||row.dept||row.department)===dept?i:-1).filter(i=>i>=0);if(indices.length){const moved=allocate(indices.map(i=>micros(next.projects.deptHours[i].hours)),amount);indices.forEach((index,i)=>{const old=next.projects.deptHours[index],n=micros(old.hours);if(moved[i])newBudgetRows.push({...clone(old),id:id+'-B'+index,projectId:id,...(Object.hasOwn(old,'project')?{project:id}:{}),hours:hours(moved[i])});old.hours=hours(n-moved[i]);});}else if(amount) newBudgetRows.push({id:id+'-B'+newBudgetRows.length,projectId:id,deptId:dept,hours:hours(amount)});}

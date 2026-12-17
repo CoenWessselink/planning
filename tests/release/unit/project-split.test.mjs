@@ -35,3 +35,18 @@ test('editing a new task, adding notes in another module or creating a dated boo
  const notes=structuredClone(r.state);notes.projectOverview={notesByProject:{[r.projectId]:'Nieuwe notitie'}};assert.throws(()=>M.undo(notes,r.projectId),/niet meer veilig/);
  const planned=structuredClone(r.state);planned.planningAssignments.push({id:'A',projectId:r.projectId,date:'2026-12-18',hours:8});assert.throws(()=>M.undo(planned,r.projectId),/niet meer veilig/);
 });
+test('empty department projections do not override the unallocated budget, including after normal browser hydration',async()=>{
+ const {browserStoreHarness}=await import('../helpers/browser-store-vm.mjs');
+ const s=state();s.settings={tables:{departments:[{id:'D',name:'Montage'}]}};
+ const {state:hydrated,CWS}=await browserStoreHarness(s);assert.deepEqual(JSON.parse(JSON.stringify(hydrated.projects.byId.P.deptHours)),{D:0});
+ const r=M.split(hydrated,request(),options);assert.equal(r.state.projects.byId.P.needHours,60);assert.equal(r.state.projects.byId[r.projectId].needHours,40);
+ const after=CWS.normalizeState(structuredClone(r.state));assert.equal(M.sourceProof(after,'P'),M.sourceProof(r.state,'P'));assert.equal(M.sourceProof(after,r.projectId),M.sourceProof(r.state,r.projectId));
+ const undone=M.undo(after,r.projectId);assert.equal(undone.projects.byId.P.needHours,100);assert.deepEqual(undone.projects.byId.P.deptHours,{D:0});
+});
+test('stable source identities remain exact and malformed IDs or nonnumeric hours are rejected',()=>{
+ const s=state();s.projects.byId[' P ']={id:' P ',nr:'SPACE',name:'Exact identity',needHours:50};s.projects.order.push(' P ');
+ const r=M.split(s,{...request(),sourceProjectId:' P '},options);assert.equal(r.state.projects.byId.P.needHours,100);assert.equal(r.state.projects.byId[' P '].needHours,10);
+ for(const change of [{operationId:1234567890123456},{sourceProjectId:{id:'P'}},{newName:{}},{newNumber:99},{description:[]}])assert.throws(()=>M.normalized({...request(),...change}),e=>e.code==='SPLIT_INVALID');
+ for(const value of [true,false,{},[], ' ', '0x10','1e2'])assert.throws(()=>M.normalized(request([{key:'budget:',hours:value}])),e=>e.code==='SPLIT_AMOUNT');
+ assert.throws(()=>M.normalized(request([{key:{id:'budget:'},hours:40}])),e=>e.code==='SPLIT_AMOUNT');
+});
