@@ -1,0 +1,78 @@
+import {test,expect} from '@playwright/test';
+import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
+import {internalCompanyStorage} from '../helpers/internal-company.mjs';
+
+test.use({storageState:internalCompanyStorage,viewport:{width:390,height:844},hasTouch:true});
+const pid='mobile-complete';
+async function seed(request,baseURL){
+  const headers={'X-CWS-Local-User-Email':'local-admin@cws.test','X-CWS-Company':'internal',Origin:new URL(baseURL).origin};
+  const response=await request.get('/api/state?payload=raw-state',{headers});
+  const baseVersion=Number(response.headers()['x-cws-version']),state=JSON.parse(DEFAULT_STATE_JSON);
+  state.projects={order:[pid],byId:{[pid]:{id:pid,nr:'MOB-01',name:'Montagehal',status:'Ingepland',start:'2026-12-14'}},deptHours:[]};
+  const rows=Array.from({length:18},(_,i)=>({id:'T'+i,name:'Werkpakket '+(i+1),type:'task',level:0,department:'Engineering',hoursMode:'manual',manualHours:8,hours:8}));
+  const sched=Object.fromEntries(rows.map(row=>[row.id,{start:'2026-12-14',end:'2026-12-18',workdays:5,explicitRange:true}]));
+  state.ganttV2.byProject={[pid]:{rows,sched,revisions:[]}};state.ui.selectedProjectId=pid;
+  const saved=await request.put('/api/state',{headers:{...headers,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(baseVersion)},data:{baseVersion,state}});
+  expect(saved.ok(),await saved.text()).toBe(true);
+}
+async function open(page){
+  await page.goto('/index.html?app=gantt');
+  await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
+  const frame=await(await page.locator('#appFrame').elementHandle()).contentFrame();
+  await expect(frame.locator('#tableRows tr[data-id]')).toHaveCount(18);return frame;
+}
+async function geometry(frame){
+  return frame.evaluate(()=>{
+    const wrap=document.querySelector('#boardWrap'),pane=document.querySelector('.table-pane'),axis=document.querySelector('#timeline');
+    const lines=[...document.querySelectorAll('.gantt-grid .day-grid-line')];
+    const dw=(lines[1].getBoundingClientRect().left-lines[0].getBoundingClientRect().left);
+    const names=pane.getBoundingClientRect();
+    return {days:(wrap.clientWidth-names.width)/dw,left:Date.parse(axis.dataset.rangeStart+'T00:00:00Z')+wrap.scrollLeft/dw*86400000,nameLeft:names.left,top:axis.getBoundingClientRect().top,y:wrap.scrollTop};
+  });
+}
+const business=page=>page.evaluate(()=>JSON.stringify({projects:CWS.getState().projects,gantt:CWS.getState().ganttV2}));
+
+test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
+test('phone opens a whole week, retains names and date through zoom/rotation/fullscreen, and saves a distinct task note',async({page},testInfo)=>{
+  let frame=await open(page);
+  await expect(frame.locator('body')).toHaveAttribute('data-mobile-gantt-view','timeline');
+  await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
+  const before=await business(page),first=await geometry(frame);
+  for(const [zoom,days]of [['day',1],['month',28],['week',7]]){
+    await frame.locator(`[data-mobile-zoom=${zoom}]`).click();
+    await expect.poll(async()=>Math.abs((await geometry(frame)).days-days)).toBeLessThan(.4);
+    expect(Math.abs((await geometry(frame)).left-first.left)/86400000).toBeLessThan(1.1);
+  }
+  await frame.locator('#mobileGanttNext').click();
+  const next=await geometry(frame);expect(Math.abs((next.left-first.left)/86400000-7)).toBeLessThan(1.1);
+  expect(Math.abs(next.nameLeft-first.nameLeft)).toBeLessThan(1);
+  await frame.locator('#boardWrap').evaluate(wrap=>{wrap.scrollTop=180;});
+  const scrolled=await geometry(frame);expect(scrolled.y).toBeGreaterThan(0);expect(Math.abs(scrolled.top-next.top)).toBeLessThan(1);
+  await page.setViewportSize({width:700,height:430});
+  await expect.poll(async()=>Math.abs((await geometry(frame)).days-7)).toBeLessThan(.4);
+  expect(Math.abs((await geometry(frame)).left-next.left)/86400000).toBeLessThan(1.1);
+  await page.locator('#workspaceFullscreen').click();
+  await expect(frame.locator('.cws-fullscreen-strip')).toBeVisible();
+  await frame.locator('.cws-fullscreen-strip button').click();
+  await expect(frame.locator('.cws-fullscreen-strip')).toBeHidden();
+  expect(await business(page)).toBe(before);
+  await page.setViewportSize({width:390,height:844});
+  await frame.locator('#boardWrap').evaluate(wrap=>{wrap.scrollTop=0;});
+  await frame.locator('#tableRows tr[data-id=T0] .mobile-gantt-timeline-name').click();
+  // The row menu exposes task details; a double tap also opens the editor.
+  if(!await frame.locator('#modalBack').evaluate(node=>node.classList.contains('show')))
+    await frame.locator('#tableRows tr[data-id=T0] .mobile-gantt-timeline-name').dblclick();
+  await expect(frame.locator('#mNotes')).toBeVisible();
+  await frame.locator('#mNotes').fill('Levering vooraf controleren.');
+  await frame.locator('[data-cws-dialog-expand]').last().click();
+  await page.keyboard.press('Escape');
+  await expect(frame.locator('#mNotes')).toHaveValue('Levering vooraf controleren.');
+  await frame.locator('#modalSave').click();
+  expect(await page.evaluate(()=>CWS.persistNow('mobile-complete-proof'))).toBe(true);
+  frame=await open(page);
+  const model=await frame.evaluate(()=>CWS_GanttFrameAPI.getModel());
+  expect(model.rows.find(row=>row.id==='T0').notes).toBe('Levering vooraf controleren.');
+  expect(model.rows.find(row=>row.id==='T0').feedback||'').toBe('');
+  expect(model.sched).toEqual(JSON.parse(before).gantt.byProject[pid].sched);
+  await testInfo.attach('mobile-gantt-week',{body:await page.screenshot(),contentType:'image/png'});
+});

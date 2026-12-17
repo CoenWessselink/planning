@@ -22,7 +22,6 @@ const CWS_Responsive = (() => {
     {id:"more", label:CWSL.t("Meer"), icon:icon.more}
   ];
   const moreItems = [
-    {id:"afdelingsplanning", label:CWSL.t("Afdelingsplanning"), icon:icon.board},
     {id:"werkvoorraad", label:CWSL.t("Werkvoorraad"), icon:icon.reports},
     {id:"resources", label:CWSL.t("Resources"), icon:icon.settings},
     {id:"conflicten", label:CWSL.t("Conflicten"), icon:icon.audit},
@@ -31,7 +30,6 @@ const CWS_Responsive = (() => {
     {id:"projectoverzicht", label:CWSL.t("Projectoverzicht"), icon:icon.overview},
     {id:"projectplanning", label:CWSL.t("Projectplanning"), icon:icon.board},
     {id:"capaciteit-dagplanning", label:CWSL.t("Planbord"), icon:icon.board},
-    {id:"planbord", label:CWSL.t("Weekbord"), icon:icon.board},
     {id:"transport", label:CWSL.t("Transportplanning"), icon:icon.board},
     {id:"rapporten", label:CWSL.t("Rapporten"), icon:icon.reports},
     {id:"importexport", label:CWSL.t("Import / Export"), icon:icon.importexport},
@@ -97,7 +95,7 @@ const CWS_Responsive = (() => {
 
   function markActive(){
     const current=activeApp();
-    const app=current==="capaciteit-dagplanning"?"capaciteit":current.startsWith("afdelingsplanning-")?"afdelingsplanning":current;
+    const app=current.startsWith("afdelingsplanning")?"capaciteit-dagplanning":current;
     const moreActive = moreItems.some(item => item.id === app);
     document.querySelectorAll("[data-mobile-app]").forEach(btn=>{
       const id = btn.dataset.mobileApp;

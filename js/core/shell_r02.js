@@ -167,7 +167,7 @@ const CWS_Shell = (() => {
     UI.openModal({title:CWSL.t("Hulp bij CWS Planning"),subtitle:CWSL.t("Bediening en sneltoetsen"),contentEl:body,actions:[{label:CWSL.t("Sluiten"),onClick:({close})=>close()}]});
   }
   function setActive(app) {
-    const module=app==="capaciteit-dagplanning"?"capaciteit":String(app||"").startsWith("afdelingsplanning-")?"afdelingsplanning":app;
+    const module=String(app||"").startsWith("afdelingsplanning")?"capaciteit-dagplanning":app;
     document.querySelectorAll("[data-top-app]").forEach(button=>{const active=button.dataset.topApp===module;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");});
     $("moduleSubtitle").textContent=subtitles[app]||subtitles[module]||CWSL.t("Alle functies van CWS Planning");
   }

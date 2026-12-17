@@ -1,0 +1,13 @@
+/* Enlarging a view is never a planning mutation. */
+.cws-workspace-toggle{white-space:nowrap;min-width:40px}
+.cws-workspace-focused #appFrame{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:2147483000;background:white}
+.cws-fullscreen-strip{display:none}
+.cws-workspace-full{padding-top:42px!important}
+.cws-workspace-full>.cws-fullscreen-strip{position:fixed;inset:0 0 auto;z-index:2147483500;height:40px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 10px;background:#0d2438;color:white;border-bottom:1px solid #37526a;font:13px Arial,sans-serif}
+.cws-dialog-expand{border:1px solid #c5d6e8;border-radius:5px;background:white;color:#26496b;padding:6px 9px;font:12px Arial,sans-serif;cursor:pointer;white-space:nowrap;margin-left:auto}
+.cws-dialog-expand:focus-visible{outline:3px solid #82b8ff;outline-offset:2px}
+.cws-expanded-dialog{position:fixed!important;inset:8px!important;margin:0!important;width:calc(100vw - 16px)!important;max-width:none!important;height:calc(100dvh - 16px)!important;max-height:calc(100dvh - 16px)!important;overflow:auto!important;border-radius:7px!important}
+.cws-expanded-dialog>.modal-head,.cws-expanded-dialog>.dp-dialog-head,.cws-expanded-dialog>.dialog-header{position:sticky!important;top:0;z-index:20;background:white;flex-wrap:wrap}
+.cws-expanded-dialog .modal-foot,.cws-expanded-dialog .dp-dialog-foot{position:sticky!important;bottom:0;z-index:20;background:white}
+@media(max-width:600px){.r02-module-actions .cws-workspace-toggle{font-size:11px;padding:5px 7px}.cws-expanded-dialog{inset:0!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}.cws-dialog-expand{font-size:11px}}
+@media print{.cws-fullscreen-strip,.cws-dialog-expand,.cws-workspace-toggle{display:none!important}.cws-workspace-full{padding-top:0!important}}
