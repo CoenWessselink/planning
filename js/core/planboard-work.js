@@ -107,6 +107,12 @@
   }
   function schedule(id){D().openAssignment(M.planningSeed(state(),id,B().getState().date));}
   function exportRows(){const view=B().getState(),rows=filtered(view),visible=columns(view),values=row=>Object.fromEntries(visible.map(column=>[column.key,column.key==='title'?[row.title,row.projectNumber+' · '+row.projectName].join('\n'):cellValue(row,column)]));return {headers:visible.map(column=>column.label),columns:visible.map(column=>({key:column.key,label:column.label})),items:rows.map(row=>({...clone(row),values:values(row)})),rows:rows.map(row=>visible.map(column=>values(row)[column.key]))};}
+  function shareSource(){
+    const view=B().getState(),sequence=view.layout==='work-sequence';
+    const ids=sequence?[...new Set([...document.querySelectorAll('.pw-sequence [data-work-row]')].map(node=>node.dataset.workRow))]:filtered(view).map(row=>row.id);
+    const resourceIds=sequence?[...document.querySelectorAll('[data-work-resource]')].filter(node=>node.querySelector('[data-work-row]')).map(node=>node.dataset.workResource||'unassigned'):undefined;
+    return {kind:view.layout,rows:ids,columns:columns(view).filter(column=>!sequence||['title','action','hours','workStatus'].includes(column.key)).map(column=>({key:column.key,label:column.label})),...(sequence?{resources:resourceIds}:{})};
+  }
   function exportCsv(){const data=exportRows(),quote=v=>{let text=String(v??'');if(/^[\s]*[=+\-@]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"';};const blob=new Blob(['\ufeff'+[data.headers,...data.rows].map(row=>row.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='CWS-'+B().getState().layout+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),0);}
   function print(){
     const data=exportRows(),view=B().getState(),sequence=view.layout==='work-sequence',version=C().getRemoteVersion?.(),catalog=clone(resources());
@@ -148,5 +154,5 @@
     host.querySelectorAll('.pw-card[draggable=true]').forEach(card=>card.ondragstart=e=>{e.stopPropagation();e.dataTransfer.setData('application/x-cws-undated',card.dataset.workRow);});
     host.querySelectorAll('[data-work-resource]').forEach(group=>{group.ondragover=e=>{if(e.dataTransfer.types.includes('application/x-cws-undated')){e.preventDefault();e.stopPropagation();}};group.ondrop=async e=>{const id=e.dataTransfer.getData('application/x-cws-undated');if(!id)return;e.preventDefault();e.stopPropagation();try{const ids=[...group.querySelectorAll('[data-work-row]')].map(n=>n.dataset.workRow).filter(x=>x!==id),target=e.target.closest('[data-work-row]')?.dataset.workRow,at=target?ids.indexOf(target):ids.length;ids.splice(Math.max(0,at),0,id);await save('planboard_work_reordered',draft=>{if(!group.dataset.workResource){const row=M.list(draft).find(r=>r.id===id);draft=M.update(draft,{id,projectId:row.projectId,patch:{resourceIds:[],ownerIds:[]}});}return M.reorder(draft,{resourceId:group.dataset.workResource,ids});});}catch(e){feedback(e);}};});
   }
-  W.CWSPlanboardWork={layouts:[['work-stock','Werkvoorraad'],['work-sequence','Volgorde']],bindings,render,bind,columnValue,print,exportCsv,openColumns,fieldEditor,editor,showPlanning};
+  W.CWSPlanboardWork={layouts:[['work-stock','Werkvoorraad'],['work-sequence','Volgorde']],shareSource,bindings,render,bind,columnValue,print,exportCsv,openColumns,fieldEditor,editor,showPlanning};
 })();

@@ -55,6 +55,7 @@
   }
   function open({board,owner,email,api,contextValid,visible,picked}) {
     const l=getLabels(), lang=locale(), dialog=element('dialog'), title=element('h2',l.title), header=element('header');
+    const captured=board.document.capture?.format===1;
     const endpoint='/api/planboard-revisions', params='?boardId='+encodeURIComponent(board.boardId);
     style();
     const words=descriptions[lang]||descriptions.nl;
@@ -146,6 +147,10 @@
     pdf.onchange=()=>{fileHint.hidden=!pdf.value;};
     const details=element('details'),note=element('textarea'),count=element('small');
     note.maxLength=2000;note.rows=3;note.name='note';note.setAttribute('aria-label',words[0]);
+    if(captured){
+      const source=board.document.capture,version=({nl:'Bronversie',en:'Source version',de:'Quellversion'})[lang]||'Source version';
+      note.defaultValue=note.value=version+' '+source.stateVersion+(source.period?' · '+source.period.start+' – '+source.period.end:'');
+    }
     details.append(element('summary',words[0]),note);
     const people=element('details'),picker=element('div');
     let selected=null;
@@ -175,7 +180,8 @@
       end.min=start.value;start.required=!!end.value;end.required=!!start.value;
       const dated=!!(start.value||end.value);
       if(dated)mode.value='visible';
-      mode.options[1].disabled=dated;
+      mode.options[1].disabled=dated||captured;
+      if(captured&&mode.value==='full-board')mode.value='visible';
       if(mode.options[2])mode.options[2].disabled=dated;
       modeHint.hidden=!dated;
       const limited=restricted(),range=start.value&&end.value?{start:start.value,end:end.value}:null;

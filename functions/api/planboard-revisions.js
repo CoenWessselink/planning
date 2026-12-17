@@ -71,6 +71,10 @@ async function publish(scope, body) {
   const recipients = JSON.stringify(emails);
   const initialLinks = JSON.stringify(emails.map(email => ({id:(limited?'s~':'')+crypto.randomUUID(),email})));
   const pdfId = body.pdfFileId == null ? null : key(body.pdfFileId);
+  if(!limited){
+    const source=await db.prepare('SELECT document_json FROM cws_planboard_versions WHERE company_id=? AND board_id=? AND version=?').bind(tenantId,boardId,version).first();
+    if(source&&JSON.parse(source.document_json).capture?.format===1)throw invalid();
+  }
   // Keep replay compatibility for saved publications created before optional email.
   const hash = await sha256Hex(JSON.stringify([boardId,version,settings,recipients,pdfId,...(body.sendEmail ? [true] : [])]));
   const now = Date.now(), createdAt = new Date(now).toISOString(), expiresAt = new Date(now+linkLifetime).toISOString();

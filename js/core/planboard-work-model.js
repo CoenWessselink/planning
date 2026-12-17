@@ -24,13 +24,13 @@
     throw Error('WORK_FIELD_VALUE');
   }
   function identity(projectId,taskId=''){return (taskId?'T:':'P:')+projectId+(taskId?':'+taskId:'');}
-  function list(state){
+  function list(state,{taskHoursTotals}={}){
     const out=[],planner=root.CWS_DayPlanningModel,assignments=(planner?.list?planner.list(state):state.planningAssignments||[]).filter(a=>!a.deleted&&!a.deletedAt&&a.status!=='geannuleerd'),context=planner?.calculationContext?.(state);
     for(const pid of state.projects?.order||Object.keys(state.projects?.byId||{})){
       const project=state.projects.byId[pid];if(!project)continue;
       const tasks=(state.ganttV2?.byProject?.[pid]?.rows||[]).filter(t=>!['summary','phase'].includes(t.type)&&!t.milestone);
       const metadata=project.planWork?.byId||{};
-      const taskHours=tasks.some(task=>task.hoursMode==='auto'&&state.ganttV2?.byProject?.[pid]?.sched?.[task.id]?.start)?root.CWS?.gantt?.taskHoursTotals?.(state,{projectId:pid}):null;
+      const taskHours=tasks.some(task=>task.hoursMode==='auto'&&state.ganttV2?.byProject?.[pid]?.sched?.[task.id]?.start)?(taskHoursTotals||root.CWS?.gantt?.taskHoursTotals)?.(state,{projectId:pid}):null;
       const demand=task=>task.hoursMode==='auto'?task.unscheduled?null:number(taskHours?.[String(task.id)]??task.hours):number(task.manualHours??task.hours);
       const amounts=tasks.map(demand).concat(Object.values(metadata).filter(item=>item.loose===true).map(item=>number(item.hours))),budget=number(project.needHours),unallocated=budget===null||amounts.some(n=>n===null)?null:round(Math.max(0,budget-amounts.reduce((sum,n)=>sum+n,0)));
       const sources=tasks.map(task=>({id:identity(pid,task.id),task}));

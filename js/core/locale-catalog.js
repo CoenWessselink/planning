@@ -3,6 +3,15 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Bedrijfscontext gewijzigd.":{"en":"Company context changed.","de":"Unternehmenskontext geändert."},
+  "Bordselectie delen":{"en": "Share board selection", "de": "Plantafelauswahl teilen"},
+  "Bordnaam":{"en": "Board name", "de": "Plantafelname"},
+  "Maak een vaste revisie van deze selectie. De bronplanning blijft gekoppeld aan dezelfde projecten en boekingen.":{"en": "Create a frozen revision of this selection. The source planning stays linked to the same projects and bookings.", "de": "Erstellen Sie eine feste Revision dieser Auswahl. Die Quellplanung bleibt mit denselben Projekten und Buchungen verknüpft."},
+  "Momentopname maken":{"en": "Capture selection", "de": "Momentaufnahme erstellen"},
+  "Controleer de bordselectie en de gekozen kolommen.":{"en": "Check the board selection and selected columns.", "de": "Prüfen Sie die Plantafelauswahl und die ausgewählten Spalten."},
+  "De bronplanning is gewijzigd. Open de actuele planning en maak opnieuw een momentopname.":{"en": "The source planning has changed. Open the current planning and capture it again.", "de": "Die Quellplanung wurde geändert. Öffnen Sie die aktuelle Planung und erstellen Sie erneut eine Momentaufnahme."},
+  "Deze bronmomentopname blijft alleen-lezen. Maak een nieuwe momentopname vanuit de planning.":{"en": "This source capture stays read-only. Create a new capture from the planning.", "de": "Diese Quellmomentaufnahme bleibt schreibgeschützt. Erstellen Sie eine neue Momentaufnahme aus der Planung."},
+
   "Vul beide plandatums in of maak beide leeg om het werk terug te zetten naar Nog in te plannen.":{"en":"Enter both planning dates or clear both to return the work to To schedule.","de":"Geben Sie beide Planungsdaten ein oder leeren Sie beide, um die Arbeit auf Einzuplanen zurückzusetzen."},
   "Startindelingen":{"en":"Starter layouts","de":"Startansichten"},
   "Mijn weergaven":{"en":"My views","de":"Meine Ansichten"},

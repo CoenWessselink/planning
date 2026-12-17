@@ -2,12 +2,13 @@ import {assertSameOrigin, canWriteState, errorResponse, httpError, json, options
 import {configuredCompanyModules} from './_module_scope.js';
 import {requireCompanyContext} from './_tenancy.js';
 import {readActiveState, sha256Hex} from './_state_storage.js';
-import {assertJsonComplexity, daySafeId, readJsonBody} from './_validation.js';
+import {assertJsonComplexity, byteLength, daySafeId, readJsonBody} from './_validation.js';
 
 import {changeBoardGuest, listBoardGuests, readGuestBoards} from './_planboard_guests.js';
+import {captureDocument} from './_planboard_capture.js';
 
 const views = new Set(['timeline','vertical-week','list','calendar']);
-const operations = new Set(['create','save','undo','redo','lock','unlock']);
+const operations = new Set(['create','save','undo','redo','lock','unlock','capture']);
 const keyFormat = /^[a-zA-Z0-9._:-]{1,120}$/;
 const conflict = () => httpError('Het planbord is intussen gewijzigd. Herlaad het bord.',409,'BOARD_VERSION_CONFLICT');
 const invalid = () => { throw httpError('Ongeldige planbordindeling.',400,'BOARD_INVALID'); };
@@ -158,11 +159,22 @@ export async function onRequestPost(context) {
     };
     const prior=await replay(); if(prior)return prior;
     const head=await revision(db,tenantId,id);
-    if((head?.version??0)!==body.version || (!head)!==(body.action==='create')) throw conflict();
-    if(head?.locked && body.action!=='unlock')throw httpError('Dit planbord is vastgezet.',423,'BOARD_LOCKED');
+    const capture=body.action==='capture',captured=head&&JSON.parse(head.document_json).capture?.format===1;
+    if((head?.version??0)!==body.version || (!head)!==(body.action==='create'||capture&&body.version===0)) throw conflict();
+    if(captured&&!capture||capture&&head&&!captured)throw httpError('Deze bronmomentopname blijft alleen-lezen. Maak een nieuwe momentopname vanuit de planning.',423,'BOARD_CAPTURE_READONLY');
+    if(head?.locked && body.action!=='unlock'&&!capture)throw httpError('Dit planbord is vastgezet.',423,'BOARD_LOCKED');
     let document, name, locked=Boolean(head?.locked);
+    let stateVersion=null;
     let undo=JSON.parse(head?.undo_json||'[]'), redo=JSON.parse(head?.redo_json||'[]');
-    if(body.action==='create'||body.action==='save'){
+    if(capture){
+      if(body.document!==undefined||typeof body.name!=='string'||!body.name.trim()||body.name.trim().length>180)invalid();
+      const active=await readActiveState(db,{recover:false});
+      document=captureDocument(active.state,body.source,active.version);stateVersion=active.version;
+      if(byteLength(JSON.stringify(document))>500000)invalid();
+      if(head&&JSON.parse(head.document_json).capture.kind!==document.capture.kind)invalid();
+      name=body.name.trim();locked=true;undo=[];redo=[];
+    }else if(body.action==='create'||body.action==='save'){
+      if(body.source!==undefined||body.document?.capture!==undefined)invalid();
       document=body.document; name=body.name;
       if(typeof name!=='string'||!name.trim()||name.trim().length>180)invalid();
       name=name.trim();
@@ -182,7 +194,6 @@ export async function onRequestPost(context) {
       document=JSON.parse(source.document_json);name=source.name;
     }
     const links=validateDocument(document);
-    let stateVersion=null;
     if(links.size && !['lock','unlock'].includes(body.action)){
       const active=await readActiveState(db,{recover:false});
       const valid=new Set((active.state?.planningAssignments||[]).filter(a=>!a.deleted&&!a.deletedAt).map(a=>a.id));
