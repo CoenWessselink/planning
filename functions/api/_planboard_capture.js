@@ -21,8 +21,8 @@ const words={
 };
 const workKeys=new Set(['title','client','owners','workStatus','action','hours','assignedHours','remainingHours','planningStatus']);
 const datedKeys=new Set(['project','phase','activity','department','people','resources','date','time','hours','status','notes','location','vehicles','supplies']);
-function unique(values,max,{empty=false}={}){
-  if(!Array.isArray(values)||values.length>max||!empty&&!values.length||new Set(values).size!==values.length||values.some(v=>typeof v!=='string'||!v||v.length>500||['__proto__','constructor','prototype'].includes(v)))bad();
+function unique(values,max,{empty=false,nullable=false}={}){
+  if(!Array.isArray(values)||values.length>max||!empty&&!values.length||new Set(values).size!==values.length||values.some(v=>!(nullable&&v===null)&&(typeof v!=='string'||!v||v.length>500||['__proto__','constructor','prototype'].includes(v))))bad();
   return values;
 }
 const alive=project=>project&&!project.deleted&&!project.deletedAt&&!project.isDeleted;
@@ -73,11 +73,11 @@ export function captureDocument(state,source,stateVersion){
     const selected=ids.map(id=>{const row=rows.get(id);if(!row)changed();return row;});
     const values=row=>keys.map(key=>key.startsWith('field:')?W.fieldValue(projected,row,fields.get(fieldKey(key))):key==='title'?[row.title,row.projectNumber+' · '+row.projectName].join('\n'):key==='owners'?names(row.ownerIds):['hours','assignedHours','remainingHours'].includes(key)?num(row[key]):['workStatus','planningStatus'].includes(key)?tr(row[key]):row[key]);
     if(source.kind==='work-sequence'){
-      const groupIds=unique(source.resources||[],1000,{empty:true});
-      if(groupIds.some(id=>id!=='unassigned'&&!resources.has(id)))bad();
+      const groupIds=unique(source.resources||[],1000,{empty:true,nullable:true});
+      if(groupIds.some(id=>id!==null&&!resources.has(id)))bad();
       columns.unshift({id:'resource',name:label('resource'),width:160},{id:'position',name:label('position'),width:80});
-      for(const rid of groupIds){const group=selected.filter(row=>rid==='unassigned'?!row.resourceIds.length:row.resourceIds.includes(rid)).sort((a,b)=>(a.rankByResource[rid]??1e8)-(b.rankByResource[rid]??1e8));
-        group.forEach((row,index)=>{const values_=values(row),r={id:'r'+output.length,cells:{resource:{text:rid==='unassigned'?['Nog toewijzen','Unassigned','Noch zuweisen'][language]:names([rid])},position:{text:String(index+1)},...Object.fromEntries(values_.map((v,i)=>['c'+i,{text:text(v)}]))},source:{projectId:row.projectId,workItemId:row.id,assignmentIds:row.bookingIds,resourceId:rid}};output.push(r);});
+      for(const rid of groupIds){const group=selected.filter(row=>rid===null?!row.resourceIds.length:row.resourceIds.includes(rid)).sort((a,b)=>(a.rankByResource[rid]??1e8)-(b.rankByResource[rid]??1e8));
+        group.forEach((row,index)=>{const values_=values(row),r={id:'r'+output.length,cells:{resource:{text:rid===null?['Nog toewijzen','Unassigned','Noch zuweisen'][language]:names([rid])},position:{text:String(index+1)},...Object.fromEntries(values_.map((v,i)=>['c'+i,{text:text(v)}]))},source:{projectId:row.projectId,workItemId:row.id,assignmentIds:row.bookingIds,resourceId:rid}};output.push(r);});
       }
       if(new Set(output.map(row=>row.source.workItemId)).size!==selected.length)bad();
     }else for(const row of selected)add(row,values(row),{projectId:row.projectId,workItemId:row.id,assignmentIds:row.bookingIds});

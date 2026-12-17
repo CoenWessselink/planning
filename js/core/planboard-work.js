@@ -110,7 +110,7 @@
   function shareSource(){
     const view=B().getState(),sequence=view.layout==='work-sequence';
     const ids=sequence?[...new Set([...document.querySelectorAll('.pw-sequence [data-work-row]')].map(node=>node.dataset.workRow))]:filtered(view).map(row=>row.id);
-    const resourceIds=sequence?[...document.querySelectorAll('[data-work-resource]')].filter(node=>node.querySelector('[data-work-row]')).map(node=>node.dataset.workResource||'unassigned'):undefined;
+    const resourceIds=sequence?[...document.querySelectorAll('[data-work-resource]')].filter(node=>node.querySelector('[data-work-row]')).map(node=>node.dataset.workResource||null):undefined;
     return {kind:view.layout,rows:ids,columns:columns(view).filter(column=>!sequence||['title','action','hours','workStatus'].includes(column.key)).map(column=>({key:column.key,label:column.label})),...(sequence?{resources:resourceIds}:{})};
   }
   function exportCsv(){const data=exportRows(),quote=v=>{let text=String(v??'');if(/^[\s]*[=+\-@]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"';};const blob=new Blob(['\ufeff'+[data.headers,...data.rows].map(row=>row.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='CWS-'+B().getState().layout+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),0);}

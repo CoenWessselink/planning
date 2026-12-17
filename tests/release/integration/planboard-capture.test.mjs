@@ -83,3 +83,8 @@ for(const scenario of ['changed-source','withdrawn-author'])test('atomic capture
  db._runBound=async bound=>{if(!injected&&/^INSERT INTO cws_planboard_versions/.test(bound.sql)){injected=true;db._runBound=run;if(scenario==='changed-source'){state.projects.byId.P.name='Concurrente wijziging';await ok(await putState(ctx(db,'/api/state','PUT',{baseVersion:version,state})));}else db.sqlite.prepare("UPDATE cws_memberships SET active=0 WHERE company_id='internal' AND email='admin@example.test'").run();}return run(bound);};
  assert.equal((await post(capture(source))).status,409);assert.equal(injected,true);assert.equal(db.sqlite.prepare('SELECT count(*) n FROM cws_planboard_versions').get().n,0);
 });
+test('an actual resource named unassigned stays distinct from the empty resource group',async t=>{
+ const {state,source,version}=await setup(t);state.resources.byId.unassigned={id:'unassigned',name:'Kraan zonder code',type:'machine'};state.resources.order.push('unassigned');state.projects.byId.P.planWork.byId['W:ONE'].resourceIds=['unassigned'];
+ const real=captureDocument(state,{...source,kind:'work-sequence',resources:['unassigned']},version);assert.equal(real.rows[0].cells.resource.text,'Kraan zonder code');assert.equal(real.rows[0].source.resourceId,'unassigned');
+ state.projects.byId.P.planWork.byId['W:ONE'].resourceIds=[];const empty=captureDocument(state,{...source,kind:'work-sequence',resources:[null]},version);assert.equal(empty.rows[0].cells.resource.text,'Nog toewijzen');assert.equal(empty.rows[0].source.resourceId,null);
+});

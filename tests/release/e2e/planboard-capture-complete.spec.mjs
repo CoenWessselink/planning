@@ -14,7 +14,7 @@ async function seed(request,baseURL){
  const pref=await request.get('/api/preferences?screen=dayplanning',{headers}),current=await pref.json();const reset=await request.put('/api/preferences?screen=dayplanning',{headers,data:{version:current.version,settings:{}}});expect(reset.ok(),await reset.text()).toBe(true);
 }
 async function open(page,language='nl'){
- await page.goto('/index.html?app=planbord&lang='+language);await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');const f=page.frameLocator('#appFrame');await expect(f.getByTestId('dayplanning-board')).toBeVisible();await page.evaluate(()=>document.querySelector('#appFrame').contentWindow.CWS_DayPlanningBoard.setState({layout:'work-stock',projectId:'P',query:'Tekening Noord',departmentId:''}));return f;
+ await page.goto('/index.html?app=capaciteit-dagplanning&lang='+language);await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');const f=page.frameLocator('#appFrame');await expect(f.getByTestId('dayplanning-board')).toBeVisible();await page.evaluate(()=>document.querySelector('#appFrame').contentWindow.CWS_DayPlanningBoard.setState({layout:'work-stock',projectId:'P',query:'Tekening Noord',departmentId:''}));return f;
 }
 async function publish(page,f,name,email){
  await f.locator('[data-action=share-board]').click();const capture=f.getByRole('dialog',{name:'Bordselectie delen',exact:true});await capture.locator('[name=name]').fill(name);const owners=capture.locator('[name=column][value=owners]');if(await owners.count())await owners.uncheck();await capture.getByRole('button',{name:'Momentopname maken',exact:true}).click();await expect(capture).toHaveCount(0);
