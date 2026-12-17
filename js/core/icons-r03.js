@@ -119,6 +119,7 @@ SOFTWARE.
   "FolderOpen": "<path d=\"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2\"/>"
 };
   const actions={
+  "vastzetten": "LockClosed","lock": "LockClosed","sperren": "LockClosed","ontgrendelen": "LockOpen","unlock": "LockOpen","entsperren": "LockOpen",
   "projecten": "FolderKanban",
   "gantt": "ChartGantt",
   "diagram": "ChartGantt",
@@ -328,7 +329,16 @@ SOFTWARE.
   "clear filters": "FilterX",
   "filter löschen": "FilterX"
 };
+  // Additional neutral outline shapes follow the same 24-pixel stroke system.
   const paths={
+    ResourcePerson:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
+    ResourceVehicle:'M2 5h12v12H2zM14 10h4l4 4v3h-8M8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+    ResourcePackage:'M3 7l9-5 9 5v10l-9 5-9-5V7m0 0 9 5 9-5m-9 5v10M7 5l9 5',
+    ResourceWorkplace:'M3 10h18v4H3zm2 4v7m14-7v7M7 3h10v7',
+    ResourceNeutral:'M4 5h16v14H4zM8 9h8M8 13h4',
+    LockClosed:'M5 10h14v12H5zM8 10V6a4 4 0 0 1 8 0v4M12 14v4',LockOpen:'M5 10h14v12H5zM8 10V6a4 4 0 0 1 8-1M12 14v4',
+    SwapAxes:'M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4',
+    orderBefore:'M15 5l-7 7 7 7',orderAfter:'M9 5l7 7-7 7',
     plus:'M5 12h14M12 5v14',
     task:'M3 5h16M3 12h8M3 19h12M18 9v8m-4-4h8',
     print:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1',
@@ -399,6 +409,7 @@ SOFTWARE.
 
       .dp-header [data-r03-save]{background:#176be8;color:white;border-color:#176be8}
       [data-cws-icon]::before{content:"";display:inline-block;width:16px;height:16px;flex:0 0 16px;vertical-align:-3px;background:currentColor;mask:var(--r03-mask) center/contain no-repeat;margin-inline-end:4px;pointer-events:none}
+      .r03-resource-icon{display:inline-block;width:16px;height:16px;margin-inline-end:5px;vertical-align:-2px;pointer-events:none}.r03-resource-icon::before{margin:0}
       [data-cws-icon][data-compact]{font-size:0!important}
       [data-cws-icon][data-compact]::before{margin:0;width:14px;height:14px;flex-basis:14px}
       button:is(#newProject,#mobileNewProject,#addTaskBtn,#mobileAddTask,#addPhaseBtn):not(:disabled){background:#176be8!important;border-color:#176be8!important;color:white!important}
@@ -492,13 +503,21 @@ SOFTWARE.
       .dp-calendar .dp-dated-grip{scroll-margin-block:86px}
     }
 `;
-  const selector='button,a.btn,[role=button],summary.btn,iframe,#storagePill';
+  const resourceIcons=Object.freeze({employee:'ResourcePerson',person:'ResourcePerson',medewerker:'ResourcePerson',team:'Users',crew:'Users',equipment:'ResourcePackage',machine:'Cog',tool:'Wrench',vehicle:'ResourceVehicle',workspace:'ResourceWorkplace',room:'ResourceWorkplace',space:'ResourceWorkplace',consumable:'ResourcePackage',material:'ResourcePackage',document:'Text',service:'ResourceNeutral',external:'ResourcePerson',project:'FolderKanban',task:'ListChecks',text:'Text',unassigned:'UserPlus'});
+  const actionIcons=Object.freeze({'share-board':'Share2',share:'Share2','company-boards':'PanelsTopLeft','my-planning':'CalendarCheck','manual-save':'Save',undo:'Undo2',redo:'Redo2',print:'Printer','print-selection':'Printer','export-csv':'Download','employee-manager':'Users','resource-manager':'Wrench','add-person':'UserPlus','add-resource':'PackagePlus','resource-details':'Pencil','staff-requests':'Users','save-view':'Save','manage-views':'SlidersHorizontal',columns:'Columns3',filters:'ListFilter','custom-range':'CalendarRange','add-assignment':'CalendarPlus','add-day':'CalendarPlus','view-fullscreen':'PanelsTopLeft','axis-swap':'SwapAxes'});
+  const workIcons=Object.freeze({add:'ListPlus',edit:'FolderOpen',field:'Columns3',print:'Printer',export:'Download',menu:'Ellipsis',schedule:'CalendarPlus','project-split':'GitCompare',previous:'orderBefore',next:'orderAfter',cancel:'X'});
+  const selector='button,a.btn,[role=button],summary.btn,iframe,#storagePill,[data-resource-icon]';
   const installed=new WeakSet();
   function install(doc){
     if(!doc?.body||installed.has(doc))return;
     installed.add(doc);
     const style=doc.createElement('style');style.textContent=css;doc.head.append(style);
     function apply(b){
+      if(b.hasAttribute('data-resource-icon')){
+        const type=b.getAttribute('data-resource-icon');
+        b.dataset.cwsIcon=Object.hasOwn(resourceIcons,type)?resourceIcons[type]:'ResourceNeutral';
+        b.classList.add('r03-resource-icon');b.setAttribute('aria-hidden','true');return;
+      }
       if(b.tagName==='IFRAME'){
         if(b.id!=='appFrame')return;
         const load=()=>{try{install(b.contentDocument);}catch{}};
@@ -514,9 +533,10 @@ SOFTWARE.
       const explicit=Object.hasOwn(actions,key)?actions[key]:Object.hasOwn(actions,translated)?actions[translated]:null;
       const isContent=b.matches('.name,.bar')||b.closest('tbody,.dp-timeline,.gantt-row,.dp-underlists,[data-assignment-id]')||b.matches('[data-department],[data-project-id],.dp-block,.project-result');
       if(!b.title && b.getAttribute('aria-label') && compact)b.title=b.getAttribute('aria-label');
-      const fixed=Object.hasOwn(byId,b.id)?byId[b.id]:null;
+      const fixed=Object.hasOwn(byId,b.id)?byId[b.id]:Object.hasOwn(actionIcons,action)?actionIcons[action]:Object.hasOwn(workIcons,b.dataset.workAct)?workIcons[b.dataset.workAct]:b.hasAttribute('data-scale')?({detail:'Clock3',day:'CalendarDays',week:'CalendarRange',month:'Calendar'})[b.dataset.scale]:null;
       const icon=(fixed!=='plus' && fixed) || (!isContent && !compact && explicit) || fixed||(compact&&Object.hasOwn(paths,action)?action:labels.find(([,re])=>re.test((text||name).replace(/^[+＋]\s*/,'').trim().toLowerCase()))?.[0]);
       if(!icon)return;
+      if(icon==='SwapAxes'&&/^⇄/.test(text)&&b.childNodes.length===1&&b.firstChild.nodeType===3)b.firstChild.nodeValue=text.replace(/^⇄\s*/,'');
       if(/^[↶◷]|↷$/.test(text)){
         if(b.childNodes.length!==1||b.firstChild.nodeType!==3)return;
         b.firstChild.nodeValue=text.replace(/^[↶◷]\s*/,'').replace(/\s*↷$/,'');

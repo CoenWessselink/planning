@@ -79,3 +79,14 @@ test('R05 mobile Gantt keeps all four scales on one row',async({page,context,req
     }),{timeout:3000}).toBe(true);
   }
 });
+test('resource icons follow stored types through palettes, both axes and mobile without changing assignments',async({page,context,request,baseURL})=>{
+ const {frame:f}=await open({page,context,request,baseURL},value=>{value.settings.tables.employees.find(row=>row.id==='JAN').name='Zaagmachine';value.resources.byId.JAN.name='Zaagmachine';value.resources.byId.LB1.name='Jan';return value;});
+ const facts=()=>page.evaluate(()=>JSON.stringify(CWS.getState().planningAssignments)),before=await facts();await f.locator('[data-action=resources-picker]').click();
+ for(const [type,icon]of [['machine','Cog'],['tool','Wrench'],['vehicle','ResourceVehicle'],['workspace','ResourceWorkplace'],['consumable','ResourcePackage']]){
+   const symbol=f.locator('.dp-palette [data-resource-icon="'+type+'"]').first();await expect(symbol).toHaveAttribute('data-cws-icon',icon);await expect(symbol).toHaveAttribute('aria-hidden','true');expect(await symbol.evaluate(node=>getComputedStyle(node,'::before').maskImage)).toContain('svg');
+ }
+ await expect(f.locator('.dp-pickcard').filter({hasText:'Jan'}).locator('[data-resource-icon=machine]').first()).toHaveAttribute('data-cws-icon','Cog');
+ await f.locator('[data-action=people-picker]').click();await expect(f.locator('.dp-pickcard').filter({hasText:'Zaagmachine'}).locator('[data-resource-icon=employee]')).toHaveAttribute('data-cws-icon','ResourcePerson');
+ await page.evaluate(()=>document.querySelector('#appFrame').contentWindow.CWS_DayPlanningBoard.setState({lens:'people',panel:'',groups:['people']}));await expect(f.locator('.dp-row-label [data-resource-icon=employee]').first()).toHaveAttribute('data-cws-icon','ResourcePerson');await f.getByRole('button',{name:'Assen wisselen',exact:true}).click();await expect(f.getByTestId('dayplanning-board')).toHaveAttribute('data-time-axis','left');await expect(f.locator('[data-action=axis-swap]').first()).toHaveAttribute('data-cws-icon','SwapAxes');await expect(f.locator('.dp-row-label [data-resource-icon=employee]').first()).toHaveAttribute('data-cws-icon','ResourcePerson');
+ await page.setViewportSize({width:390,height:844});await expect(f.locator('.dp-mobile-resource-head [data-resource-icon=employee]').first()).toHaveAttribute('data-cws-icon','ResourcePerson');expect(await facts()).toBe(before);
+});
