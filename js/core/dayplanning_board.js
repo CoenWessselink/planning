@@ -15,6 +15,7 @@
   const root = () => document.getElementById("cpRoot");
   const dialogs = () => W.CWS_DayPlanningDialogs;
   const R02 = () => W.CWSPlanboardR02;
+  const Views = () => W.CWSPlanboardViews;
   const pad = n => String(n).padStart(2, "0");
   const iso = date => date.toISOString().slice(0, 10);
   const asDate = value => new Date(`${value}T12:00:00Z`);
@@ -32,7 +33,7 @@
   const columns = [
     ["project", "Project"], ["phase", "Fase"], ["activity", "Activiteit"], ["department", "Afdeling"],
     ["people", "Mensen"], ["resources", "Middelen"], ["date", "Datum"], ["time", "Tijd"],
-    ["hours", "Benodigde mensuren"], ["status", "Status"], ["notes","Opmerking"], ["vehicles","Voertuigen"], ["supplies","Benodigdheden"]
+    ["hours", "Benodigde mensuren"], ["status", "Status"], ["notes","Opmerking"], ["location","Locatie"], ["vehicles","Voertuigen"], ["supplies","Benodigdheden"]
   ];
   const layouts=()=>[...(R02()?.layouts||[["board","Tijdlijn"],["table","Lijst"],["classic","Klassieke weekplanning"],["calendar","Kalender"]]),...(W.CWSPlanboardWork?.layouts||[])];
   function syncWorkColumns(){for(let i=columns.length-1;i>=0;i--)if(columns[i][0].startsWith("work:"))columns.splice(i,1);for(const field of (appState().projects?.planboardFields||[]).filter(field=>!field.archived))columns.push(["work:"+field.id,field.label]);}
@@ -48,7 +49,7 @@
   let splitRows = Object.create(null);
 
   let personal = null, personalWarning = "";
-  const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classicLines","cardSize","cardDetail","cardColour","columns","columnWidths","workColumnOrder","workHiddenColumns","workColumnWidths","workSort","axisByPresentation","contentZoom","mobilePresentation","rowOrder","collapsed","groups","leftWidth","layout","lens","scale","weekend","datedPeriod","savedViews","status","resourceType","workStatus","workOwner","zoom","filtersOpen","panel","r02"];
+  const personalKeys = ["darkMode","orders","listLayout","classicHeaders","classicLines","cardSize","cardDetail","cardColour","columns","columnWidths","workColumnOrder","workHiddenColumns","workColumnWidths","workVisibleOptionalColumns","workSort","axisByPresentation","contentZoom","mobilePresentation","rowOrder","collapsed","groups","leftWidth","layout","lens","scale","weekend","datedPeriod","savedViews","activePresetId","status","resourceType","workStatus","workOwner","zoom","filtersOpen","panel","r02"];
   function connectPreferences() {
     const company = W.parent?.CWSCompany, identity = company?.get?.();
     if (!identity?.companyId || !identity.email || identity.supportSession || api()?.recovery?.isLocalTestMode?.() || appState().meta?.fictitious) return;
@@ -69,6 +70,8 @@
         // an undated stock/sequence. Other personal presentation choices stay.
         const datedLayout=routeScale&&['work-stock','work-sequence'].includes(values.layout||view.layout)?{layout:'board'}:{};
         view=cleanState({...view,...values,...(routeScale?{scale:routeScale}:{}),...datedLayout});
+        const activePreset=view.savedViews.find(preset=>preset.id===view.activePresetId);
+        if(activePreset&&activePreset.period!=='fixed'&&!routeScale)view=cleanState({...view,...Views().periodPatch({...activePreset,state:view},today())});
         personalWarning="";
         if (Array.isArray(values.savedViews)) try { W.localStorage.setItem(presetStorageKey(),JSON.stringify(values.savedViews)); } catch {}
         render();
@@ -88,9 +91,9 @@
     try {
       const key = presetStorageKey();
       const saved = key && JSON.parse(W.localStorage.getItem(key) || "null");
-      if (Array.isArray(saved)) return saved.filter(p => p && typeof p.name === "string" && p.state && typeof p.state === "object");
+      if (Array.isArray(saved)) return Views().records(saved);
     } catch { /* Older views in the current session remain available. */ }
-    return Array.isArray(fallback) ? fallback : [];
+    return Views().records(fallback);
   }
   function initialState() {
     const st = appState(), saved = st.ui?.dayPlanningBoard || {};
@@ -127,6 +130,7 @@
     const orderKeys=list=>Array.isArray(list)?[...new Set(list.filter(id=>typeof id==="string"))]:[];
     v.rowOrder = orderKeys(v.rowOrder);
     v.workColumnOrder=orderKeys(v.workColumnOrder).slice(0,120);v.workHiddenColumns=orderKeys(v.workHiddenColumns).slice(0,120);
+    v.workVisibleOptionalColumns=orderKeys(v.workVisibleOptionalColumns).filter(key=>key==='client');
     v.workColumnWidths=Object.fromEntries(Object.entries(v.workColumnWidths||{}).filter(([key,value])=>typeof key==='string'&&Number.isFinite(Number(value))).slice(0,120).map(([key,value])=>[key,Math.max(70,Math.min(800,Number(value)))]));
     if(!v.workSort||typeof v.workSort.key!=='string'||!['asc','desc'].includes(v.workSort.direction))v.workSort=null;
     v.axisByPresentation=Object.fromEntries(Object.entries(v.axisByPresentation||{}).filter(([key,value])=>/^(work|people|resources):[a-z-]+$/.test(key)&&['top','left'].includes(value)).slice(0,40));
@@ -136,7 +140,8 @@
     if(!['auto','time','project','people','resources','department','status','hours'].includes(v.cardDetail))v.cardDetail='auto';
     if(!['fixed','project','department','person','status','priority'].includes(v.cardColour))v.cardColour='fixed';
     v.zoom=[100,125,150,200].includes(Number(v.zoom))?Number(v.zoom):100;
-    v.savedViews = Array.isArray(v.savedViews) ? v.savedViews : [];
+    v.savedViews = Views().records(v.savedViews);
+    v.activePresetId=typeof v.activePresetId==='string'?v.activePresetId:'';
     v.leftWidth = Math.max(180, Math.min(600, Number(v.leftWidth) || 280));
     return v;
   }
@@ -151,6 +156,7 @@
     api().setUi(ui => { ui.dayPlanningBoard = board; ui.departmentPlanningDate = view.date; ui.departmentPlanningDept = view.departmentId; });
   }
   function setState(patch = {}) {
+    if(Object.hasOwn(patch,'date')&&!Object.hasOwn(patch,'activePresetId'))patch={...patch,activePresetId:''};
     view = cleanState({ ...(view || initialState()), ...patch });
     closeContext(); saveView(patch); render();
   }
@@ -362,7 +368,7 @@
     return `<header class="dp-header${moreOpen?" more-open":""}"><div class="dp-subnav">${button("Capaciteit", "capacity")}<span aria-current="page">${esc(t("Planbord"))}</span><div class="dp-grow"></div><button class="dp-btn" type="button" data-action="more-r05" aria-expanded="${moreOpen}">${({en:"More",de:"Mehr"})[L.get?.()]||"Meer"}</button>${themeButton}${edit ? (window.parent.document.getElementById("globalSave")?.getClientRects().length?"":button("Opslaan","manual-save",'data-r03-save="true" aria-label="'+esc(t('Opslaan'))+' · '+esc(t('Planbord'))+' (Ctrl+S)"'))+button("Ongedaan", "undo", api()?.canUndo?.() ? "" : "disabled") + button("Opnieuw", "redo", api()?.canRedo?.() ? "" : "disabled") : ""}</div>
       <div class="dp-toolbar"><div class="dp-departments" role="group" aria-label="${esc(t("Afdeling"))}">${departmentTabs}</div><div class="dp-grow"></div>${materialPlanning?`<a class="dp-btn" href="/materiaalplanning/?lang=${esc(L.get?.()||'nl')}" target="_blank" rel="noopener">CWS Materiaal ↗</a>`:''}${dialogs()?.canRequestStaff?.()?button("Personeelsaanvragen","staff-requests"):""}${button("Werknemers", "employee-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageEmployees?.()?button("+ Werknemer","add-person"):""}${button("Middelen", "resource-manager", 'aria-haspopup="dialog"')}${dialogs()?.canManageResources?.()?button("+ Middel","add-resource"):""}</div>
       <div class="dp-toolbar"><h2>${esc(periodTitle())}</h2><div class="dp-scales" role="group" aria-label="${esc(t("Schaal"))}">${scales}<button type="button" data-hour-r04>◷ ${esc(t("Uren"))}</button></div><div class="dp-grow"></div>${button("Vrije periode","custom-range",`aria-pressed="${!!view.periodDays}"`)}${button("Vandaag", "today")}${button("‹", "prev", `aria-label="${esc(t("Vorige periode"))}"`)}<input type="date" class="dp-input" data-dp="date" aria-label="${esc(t("Datum"))}" value="${esc(view.date)}">${button("›", "next", `aria-label="${esc(t("Volgende periode"))}"`)}${edit?button("+ Inplannen","add-assignment","","primary"):""}</div>
-      <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${clearAvailability}${button("Kolommen", "columns")}${personalWarning?button("Persoonlijke weergave herladen","reload-personal"):""}${button("Weergave opslaan", "save-view")}${materialPlanning?button("Bedrijfsplanborden","company-boards"):""}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option>${view.savedViews.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select><div class="dp-grow"></div><select class="dp-select" data-dp="layout" aria-label="${esc(t("Planbordweergave"))}">${layouts().map(([key,label])=>`<option value="${key}" ${view.layout===key?"selected":""}>${esc(R02()?.t(label)||t(label))}</option>`).join("")}</select>${button("Weekend","weekend",`aria-pressed="${showWeekends()}"`)}${button("Afdrukken", "print", "data-print-current")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
+      <div class="dp-toolbar"><div class="dp-lenses" role="group" aria-label="${esc(t("Weergave"))}">${lenses}</div><input class="dp-input dp-search" type="search" data-dp="query" data-testid="dp-search" value="${esc(view.query)}" placeholder="${esc(t("Zoek project, werk, mens of middel…"))}" aria-label="${esc(t("Zoeken"))}">${button("Filters", "filters", `aria-expanded="${!!view.filtersOpen}"`)}${clearAvailability}${button("Kolommen", "columns")}${personalWarning?button("Persoonlijke weergave herladen","reload-personal"):""}${button("Weergave opslaan", "save-view")}${view.savedViews.length?button("Weergaven beheren","manage-views"):""}${W.parent?.CWSCompany?.moduleAllowed?.("mijnwerk")&&!W.parent.CWSCompany.get()?.supportSession?button("Mijn planning","my-planning"):""}${materialPlanning?button("Bedrijfsplanborden","company-boards"):""}<select class="dp-select dp-saved-view" data-dp="preset" aria-label="${esc(t("Opgeslagen weergave"))}"><option value="">${esc(t("Opgeslagen weergaven"))}</option><optgroup label="${esc(t("Startindelingen"))}">${Object.entries(Views().templates).map(([id,definition])=>`<option value="start:${id}">${esc(t(definition.label))}</option>`).join("")}</optgroup><optgroup label="${esc(t("Mijn weergaven"))}">${view.savedViews.map((v, i) => `<option value="${i}" ${view.activePresetId===v.id?"selected":""}>${esc(v.name)}</option>`).join("")}</optgroup></select><div class="dp-grow"></div><select class="dp-select" data-dp="layout" aria-label="${esc(t("Planbordweergave"))}">${layouts().map(([key,label])=>`<option value="${key}" ${view.layout===key?"selected":""}>${esc(R02()?.t(label)||t(label))}</option>`).join("")}</select>${button("Weekend","weekend",`aria-pressed="${showWeekends()}"`)}${button("Afdrukken", "print", "data-print-current")}${button("CSV", "export-csv", `aria-label="${esc(t("Exporteer lijst naar CSV"))}"`)}</div>
       ${W.CWSPlanboardPresentation?.controls(view)||""}
       <div class="dp-filters" ${view.filtersOpen ? "" : "hidden"}><label>${esc(t("Project"))}<select class="dp-select" data-dp="projectId"><option value="">${esc(t("Alle projecten"))}</option>${projects}</select></label><label>${esc(t("Type middel"))}<select class="dp-select" data-dp="resourceType"><option value="">${esc(t("Alle typen"))}</option>${types}</select></label><label>${esc(t("Mens of middel"))}<select class="dp-select" data-dp="resourceId"><option value="">${esc(t("Iedereen / alle middelen"))}</option>${resourceOptions}</select></label><label>${esc(t("Status"))}<select class="dp-select" data-dp="status">${[["all", "Alle statussen"], ["unassigned", "Nog in te plannen"], ["attention", "Aandacht nodig"], ["released", "Vrijgegeven"]].map(([value, label]) => `<option value="${value}" ${view.status === value ? "selected" : ""}>${esc(t(label))}</option>`).join("")}</select></label><label><input type="checkbox" data-dp="freeOnly" ${view.freeOnly?"checked":""}> ${esc(t("Alleen beschikbare resources"))}</label><label>${esc(t("Van"))}<input class="dp-input" type="time" data-dp="freeFrom" value="${esc(view.freeFrom||"")}"></label><label>${esc(t("Tot"))}<input class="dp-input" type="time" data-dp="freeTo" value="${esc(view.freeTo||"")}"></label><small>${esc(t("Planning op de gekozen dag. Controleer externe reserveringen en transport in Materiaalplanning."))}</small>${cardControls()}${button("Filters wissen", "clear-filters")}</div>
       <div class="dp-notice" role="status" aria-live="polite" hidden></div></header>`;
@@ -546,6 +552,7 @@
     if (key === "department") return (snapshot?.departmentName || deptName)(item.departmentId);
     if (key === "people") return employeeIds(item).map(resourceLabel).join(", ") || "—";
     if (key === "notes") return item.notes||"";
+    if (key === "location") return item.location||"";
     if (key === "vehicles") return resourceIds(item).filter(id=>catalogue.get(id)?.type==="vehicle").map(resourceLabel).join(", ")||"—";
     if (key === "supplies") return [
       ...(item.resourceBookings||[]).filter(b=>catalogue.get(b.resourceId)?.type!=="vehicle").map(b=>resourceLabel(b.resourceId)+(b.quantity>1?" × "+number(b.quantity):"")),
@@ -1244,37 +1251,34 @@
     const link = host.createElement("a");
     link.href = url; link.download = `CWS_Dagplanning_${lastRange.start}_${lastRange.end}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
+  const periodLabels={fixed:"Vaste datum",today:"Vandaag als anker","this-week":"Deze week","next-two-weeks":"Komende twee weken","this-month":"Deze maand"};
+  const periodSelect=period=>'<select class="dp-select" data-view-period aria-label="'+esc(t("Periode bewaren"))+'">'+Object.entries(periodLabels).map(([key,label])=>'<option value="'+key+'" '+(key===period?'selected':'')+'>'+esc(t(label))+'</option>').join('')+'</select>';
+  async function storePresets(next){
+    const saved=Views().records(next),key=presetStorageKey();let local=false;
+    if(!fitsPersonalLayout({savedViews:saved}))throw Error(t("De weergave kan niet in deze browser worden opgeslagen."));
+    try{if(key){W.localStorage.setItem(key,JSON.stringify(saved));local=true;}}catch{}
+    if(!local&&!personal)throw Error(t("De weergave kan niet in deze browser worden opgeslagen."));
+    view.savedViews=saved;if(!saved.some(preset=>preset.id===view.activePresetId))view.activePresetId='';
+    if(personal&&!await personal.saveNow())throw Error(t("De persoonlijke weergave kon niet worden gesynchroniseerd."));
+    render();
+  }
   function savePreset() {
-    const input = document.createElement("input"); input.className = "dp-input"; input.placeholder = t("Naam van deze weergave"); input.maxLength = 100; input.setAttribute("aria-label", t("Naam van deze weergave"));
-    W.UI.openModal({title:t("Weergave opslaan"),contentEl:input,actions:[{ label: t("Annuleren"), onClick: ({ close }) => close() }, { label: t("Opslaan"), className: "btn primary", onClick: async ({ close }) => {
-      const name = input.value.trim(); if (!name) { input.focus(); return; }
-      const snapshot = clone(view);
-      delete snapshot.darkMode;
-      // A favourite stores the order of this layout, never the text of private
-      // lines. Switching it on must not roll back the other layouts' order.
-      const keys=view.layout==="calendar"?["calendar","weekdays"]:[view.layout];
-      snapshot.orders=Object.fromEntries(keys.filter(key=>Object.hasOwn(view.orders,key)).map(key=>[key,view.orders[key].slice()]));
-      delete snapshot.savedViews; delete snapshot.classicLines; snapshot.panel = "";
-      const saved = storedPresets(view.savedViews).filter(p => p.name !== name);
-      saved.push({ name, state: snapshot });
-      if(!fitsPersonalLayout({savedViews:saved}))return;
-      const key = presetStorageKey();
-      try {
-        if (!key) throw new Error();
-        W.localStorage.setItem(key, JSON.stringify(saved));
-      } catch {
-        notify(t("De weergave kan niet in deze browser worden opgeslagen."), true);
-        return;
-      }
-      view.savedViews = saved;
-      if (personal && !await personal.saveNow()) {
-        notify(t("De persoonlijke weergave kon niet worden gesynchroniseerd."), true);
-        return;
-      }
-      render();
-      close();
-    } }]});
-    input.focus();
+    const input=document.createElement('input');input.className='dp-input';input.placeholder=t('Naam van deze weergave');input.maxLength=100;input.setAttribute('aria-label',t('Naam van deze weergave'));
+    const active=view.savedViews.find(preset=>preset.id===view.activePresetId),body=document.createElement('div');input.value=active?.name||'';
+    body.className='dp-preset-form';body.innerHTML='<label>'+esc(t('Periode bewaren'))+periodSelect(active?.period||'fixed')+'</label><p>'+esc(t('Een relatieve periode beweegt mee wanneer je de weergave later opent. Een vaste datum blijft gelijk.'))+'</p><p>'+esc(t('Een bestaande naam wordt bijgewerkt. Alleen je persoonlijke weergave verandert.'))+'</p><p data-view-error role="alert"></p>';body.prepend(input);
+    W.UI.openModal({title:t('Weergave opslaan'),contentEl:body,actions:[{label:t('Annuleren'),onClick:({close})=>close()},{label:t('Opslaan'),className:'btn primary',onClick:async({close})=>{
+      const name=input.value.trim();if(!name){input.focus();return;}const previous=view.savedViews.find(preset=>preset.name===name),saved=view.savedViews.filter(preset=>preset.name!==name);
+      if(!previous&&saved.length>=30){body.querySelector('[data-view-error]').textContent=t('Bewaar maximaal dertig persoonlijke weergaven.');return;}
+      saved.push({id:previous?.id||uid(),name,state:Views().snapshot(view),period:body.querySelector('[data-view-period]').value});
+      try{await storePresets(saved);close();}catch(error){body.querySelector('[data-view-error]').textContent=error.message;}
+    }}]});input.focus();
+  }
+  function managePresets(){
+    let drafts=Views().records(view.savedViews);const body=document.createElement('div');body.className='dp-preset-manager';
+    const collect=()=>drafts.map(preset=>{const row=[...body.querySelectorAll('[data-view-id]')].find(row=>row.dataset.viewId===preset.id);return {...preset,name:row.querySelector('[data-view-name]').value.trim(),period:row.querySelector('[data-view-period]').value};});
+    const draw=()=>{body.innerHTML='<p>'+esc(t('Hernoem, pas aan of verwijder je eigen weergaven. Wijzigingen worden pas met Opslaan bewaard.'))+'</p>'+drafts.map(preset=>'<section data-view-id="'+esc(preset.id)+'"><label>'+esc(t('Naam van deze weergave'))+'<input class="dp-input" data-view-name maxlength="100" value="'+esc(preset.name)+'"></label><label>'+esc(t('Periode bewaren'))+periodSelect(preset.period)+'</label><button type="button" class="dp-btn" data-view-current>'+esc(t('Huidige weergave overnemen'))+'</button><button type="button" class="dp-btn" data-view-remove>'+esc(t('Verwijderen'))+'</button></section>').join('')+'<p data-view-error role="alert"></p>';};
+    draw();body.onclick=event=>{const row=event.target.closest('[data-view-id]');if(!row)return;if(event.target.closest('[data-view-remove]')){drafts=collect().filter(preset=>preset.id!==row.dataset.viewId);draw();}else if(event.target.closest('[data-view-current]')){drafts=collect().map(preset=>preset.id===row.dataset.viewId?{...preset,state:Views().snapshot(view)}:preset);event.target.textContent=t('Huidige weergave klaargezet');}};
+    W.UI.openModal({title:t('Weergaven beheren'),contentEl:body,actions:[{label:t('Annuleren'),onClick:({close})=>close()},{label:t('Opslaan'),className:'btn primary',onClick:async({close})=>{try{const next=collect();if(next.some(preset=>!preset.name)||new Set(next.map(preset=>preset.name)).size!==next.length)throw Error(t('Gebruik een unieke naam voor elke weergave.'));await storePresets(next);close();}catch(error){body.querySelector('[data-view-error]').textContent=error.message;}}}]});
   }
   function bind() {
     const el = root();
@@ -1329,6 +1333,8 @@
         return;
       }
       if (action === "capacity") return CP().route("capaciteit");
+      if (action === "my-planning") return CP().route("mijnwerk");
+      if (action === "manage-views") return managePresets();
       if (action === "weekend") return setState({weekend:!showWeekends()});
       if (action === "custom-range") return choosePeriod();
       if(action==="copy-week"&&view.layout==="classic"&&view.datedPeriod==="week")return invoke("openSeries",lastItems.map(a=>String(a.id)),false,1);
@@ -1414,9 +1420,10 @@
       }
       if (field === "addGroup" && target.value) return setState({ groups: view.groups.concat(target.value) });
       if (field === "preset") {
+        if(target.value.startsWith('start:')){const choice=Views().template(target.value.slice(6),{today:today(),departments:api()?.departments?.list?.(appState())||appState().settings?.tables?.departments||[]});setState(choice.patch);if(choice.missingDepartment)notify(t('Er is geen unieke passende afdeling ingericht. Deze indeling toont het toegestane werk zonder afdelingsfilter.'));return;}
         const preset=view.savedViews[Number(target.value)];
         if(target.value!=="" && preset){
-          const patch={...preset.state,orders:{...view.orders,...preset.state.orders},classicLines:view.classicLines,savedViews:view.savedViews};
+          const resolved=Views().resolve(preset,today()),patch={...resolved,orders:{...view.orders,...resolved.orders},classicLines:view.classicLines,savedViews:view.savedViews};
           if(fitsPersonalLayout(patch))setState(patch);
         }
         return;

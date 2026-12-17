@@ -43,7 +43,7 @@
         const assigned=round(bookings.reduce((sum,a)=>sum+(planner?.assignedHours?planner.assignedHours(state,a,context):number(a.hours)||0),0)),allocated=round(bookings.reduce((sum,a)=>sum+(number(a.hours)||0),0)),dates=bookings.map(a=>a.date).filter(Boolean).sort();
         out.push({id:source.id,projectId:pid,ganttTaskId:task?String(task.id):'',loose:!!source.loose,locked:!!task?.locked,
           title:source.loose?text(meta.title):text(task?.name||task?.title||meta.title||project.name||project.nr||pid),
-          projectName:text(project.name),projectNumber:text(project.nr),departmentId:text(meta.departmentId??task?.departmentId??task?.department??''),
+          projectName:text(project.name),projectNumber:text(project.nr),client:text(project.client||project.customer||project.opdrachtgever),departmentId:text(meta.departmentId??task?.departmentId??task?.department??''),
           hours:need,assignedHours:assigned,allocatedHours:allocated,unallocatedHours:need===null?null:round(Math.max(0,need-allocated)),remainingHours:need===null?null:round(Math.max(0,need-assigned)),
           planningStatus:need===null?'Uren niet ingesteld':assigned===0?'Nog in te plannen':assigned+0.005<need?'Gedeeltelijk ingepland':'Volledig ingepland',
           workStatus:statuses.includes(meta.workStatus)?meta.workStatus:'Open',action:text(meta.action),ownerIds:Array.isArray(meta.ownerIds)?[...meta.ownerIds]:[],resourceIds:Array.isArray(meta.resourceIds)?[...meta.resourceIds]:[],

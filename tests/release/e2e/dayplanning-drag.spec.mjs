@@ -341,14 +341,14 @@ test('named day planning view survives reload and stays within the selected comp
   await frame.getByRole('textbox',{name:'Naam van deze weergave'}).fill('Productie per persoon');
   await frame.getByRole('button',{name:'Opslaan',exact:true}).click();
   const presets = frame.locator('[data-dp="preset"]');
-  await expect(presets.locator('option')).toHaveCount(2);
+  await expect(presets.locator('option')).toHaveCount(5);
   await page.reload({waitUntil:'domcontentloaded'});
   await presets.selectOption({label:'Productie per persoon'});
   await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-scale','week');
   await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-view','people');
 
   const other = await open({page,context,request,baseURL});
-  await expect(other.frame.locator('[data-dp="preset"] option')).toHaveCount(1);
+  await expect(other.frame.locator('[data-dp="preset"] option')).toHaveCount(4);
 });
 
 test('mouse drags from a narrow bar action and from its painted outer borders on the customer board', async ({page,context,request,baseURL}) => {

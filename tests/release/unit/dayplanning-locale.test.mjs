@@ -22,6 +22,8 @@ test('new authored dialog, board and shared-work labels have English and German 
   for(const match of read('js/core/project-split-model.js').matchAll(/fail\('[A-Z_]+','([^']+)'\)/g))labels.add(match[1]);
   const codes=read('js/core/smart-import.js').match(/const codes=(\{[^\n]+\});/)[1];for(const label of Object.values(vm.runInNewContext('('+codes+')')))labels.add(label);
   for(const match of read('js/core/smart-import.js').matchAll(/Object.assign\(codes,(\{[^\n]+\})\)/g))for(const label of Object.values(vm.runInNewContext('('+match[1]+')')))labels.add(label);
+  const periods=read('js/core/dayplanning_board.js').match(/const periodLabels=(\{[^\n]+\});/)[1];for(const label of Object.values(vm.runInNewContext('('+periods+')')))labels.add(label);
+  for(const label of ['Engineering','Werkplaats','Montage','Startindelingen','Mijn weergaven'])labels.add(label);
   assert.deepEqual([...labels].flatMap(label=>['en','de'].filter(language=>typeof catalog[label]?.[language]!=='string').map(language=>language+': '+label)),[]);
 });
 test('dynamic availability messages are localized while customer names and requirement names stay exact', () => {

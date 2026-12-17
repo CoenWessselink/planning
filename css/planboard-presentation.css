@@ -3,3 +3,4 @@
 @media print{.dp-presentation-controls,.dp-axis-grip,.dp-axis-dropzone{display:none!important}}
 
 @media(pointer:coarse){.dp-mobile-planning .dp-block{touch-action:pan-x pan-y}.dp-mobile-planning .dp-block .dp-resize{touch-action:none}}
+.dp-preset-form{display:grid;gap:9px}.dp-preset-form>input{width:100%}.dp-preset-form label,.dp-preset-manager label{display:flex;flex-direction:column;gap:5px}.dp-preset-manager{display:grid;gap:9px}.dp-preset-manager section{display:flex;align-items:flex-end;gap:7px;flex-wrap:wrap;border:1px solid #bfd0e2;border-radius:4px;padding:9px}.dp-preset-manager section label:first-child{flex:1;min-width:170px}.dp-preset-manager section .dp-input{width:100%}.dp-preset-manager [role=alert],.dp-preset-form [role=alert]{color:#9e3422}.dp-preset-manager p,.dp-preset-form p{margin:0;font-size:12px}
