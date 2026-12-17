@@ -31,6 +31,12 @@
     background:var(--dp-active);color:var(--dp-ink);border-color:var(--dp-blue);
   }
   #cpRoot [data-dp-theme=dark] :is(h2,h3,h4,.r02-view){color:var(--dp-ink)}
+  #cpRoot [data-dp-theme=dark] .dp-presentation-controls{color:var(--dp-muted)}
+  #cpRoot [data-dp-theme=dark] :is(.dp-axis-grip,.dp-vertical-axis,.dp-vertical-axis-heading,.dp-axis-group-controls,.pw-content,.pw-resource,.pw-card,.pw-table td,.pw-table th:first-child,.pw-table td:first-child){background:var(--dp-panel);color:var(--dp-ink);border-color:var(--dp-border)}
+  #cpRoot [data-dp-theme=dark] :is(.pw-table th,.pw-table input){background:var(--dp-raised);color:var(--dp-ink);border-color:var(--dp-border)}
+  #cpRoot [data-dp-theme=dark] .pw-table tr:hover td{background:var(--dp-active);color:var(--dp-ink)}
+  #cpRoot [data-dp-theme=dark] :is(.dp-vertical-axis-heading small,.dp-vertical-ticks small,.dp-axis-breadcrumb,.pw-muted,.pw-note){color:var(--dp-muted)}
+  #cpRoot [data-dp-theme=dark] .dp-vertical-track .dp-grid-lines{background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(100% / var(--dp-cells) - 1px),var(--dp-border) calc(100% / var(--dp-cells) - 1px),var(--dp-border) calc(100% / var(--dp-cells)))}
   #cpRoot [data-dp-theme=dark] .dp-btn.primary{background:#1762bc;color:#fff;border-color:#76b6ff}
   #cpRoot [data-dp-theme=dark] :is(.dp-block-sub,.dp-empty-track,.dp-grip,.dp-row-grip,.r02-monitor-status,.r02-monitor header p,.r02-workcard small,.r02-location-group>small,.r02-heatmap th small){color:var(--dp-muted)}
   #cpRoot [data-dp-theme=dark] input::placeholder{color:var(--dp-muted);opacity:1}

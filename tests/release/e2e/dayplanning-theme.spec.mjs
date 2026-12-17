@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
-test('dark mode is a personal, screen-only option on all nine views and the four lower lists',async({page,context,request,baseURL})=>{
+test('dark mode is a personal, screen-only option on all views, both time axes and the four lower lists',async({page,context,request,baseURL})=>{
   const ownerEmail='board-theme-'+crypto.randomUUID()+'@cws.test',Origin=new URL(baseURL).origin;
   const created=await request.post('/api/platform',{headers:{Origin,'X-CWS-Local-User-Email':'local-admin@cws.test'},data:{name:'Theme '+crypto.randomUUID(),ownerEmail,status:'active'}});
   expect(created.status()).toBe(201);
@@ -22,8 +22,9 @@ test('dark mode is a personal, screen-only option on all nine views and the four
   const panels=f.locator('cws-resource-lists section');
   await expect(panels).toHaveCount(4);
   for(const panel of await panels.all())await expect(panel).toHaveCSS('background-color','rgb(25, 43, 62)');
-  for(const key of ['board','table','classic','calendar','kanban','heatmap','map','split','monitor']){
-    await layout.selectOption(key);
+  for(const key of ['board','board-left','table','classic','calendar','kanban','heatmap','map','split','work-stock','work-sequence','monitor']){
+    if(key==='board-left')await f.getByRole('button',{name:'Assen wisselen',exact:true}).click();
+    else await layout.selectOption(key);
     await expect(theme).toHaveAttribute('aria-pressed','true');
     const lowContrast=await board.evaluate(root=>{
       const rgb=s=>s.match(/[\d.]+/g).map(Number);
@@ -35,7 +36,7 @@ test('dark mode is a personal, screen-only option on all nine views and the four
         while(parent&&rgb(getComputedStyle(parent).backgroundColor)[3]===0)parent=parent.parentElement||parent.getRootNode().host;
         if(!parent)continue;
         const l1=luminance(rgb(getComputedStyle(node).color)),l2=luminance(rgb(getComputedStyle(parent).backgroundColor));
-        if((Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)<4.5)failures.push(node.tagName+'.'+node.className);
+        if((Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)<4.5)failures.push(node.tagName+'.'+node.className+': '+node.textContent.trim().slice(0,60));
       }
       return [...new Set(failures)];
     });
