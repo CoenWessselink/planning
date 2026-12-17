@@ -31,6 +31,7 @@ export const PUBLIC_ROUTES = PUBLIC_WEBSITE_ROUTES;
 // Functions import these browser/server models by their original relative path.
 // They must exist beside functions, outside the publicly served dist directory.
 export const PRIVATE_SHARED_MODULES = Object.freeze([
+  "js/core/project-split-model.js",
   'js/core/project_status_model.js',
   'js/core/project_lifecycle_model.js',
   'js/core/capacity-r02-model.js',

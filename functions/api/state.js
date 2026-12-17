@@ -4,6 +4,7 @@ import { materialStateAuthority } from "./_material_authority.js";
 import { requireCompanyContext } from "./_tenancy.js";
 import { stateDifferences } from './_state_diff.js';
 import "../../js/core/project_lifecycle_model.js";
+import "../../js/core/project-split-model.js";
 import { authorizeDepartmentState } from "./_department_scope.js";
 import { authorizeProjectState, canWriteProjectState, isProjectScoped, projectStateView, projectWriteAuthorizationStatements } from "./_project_scope.js";
 import {
@@ -194,6 +195,7 @@ export async function onRequestPut(context) {
     if (!isProjectScoped(user) && !canWriteProjectState(user)) incoming.state = authorizeDepartmentState(current.state || {}, incoming.state, user);
     incoming.state = authorizeModuleState(current.state || {}, incoming.state, user);
     if(JSON.stringify(current.state?.projects?.planboardFields)!==JSON.stringify(incoming.state?.projects?.planboardFields)&&user.role!=='admin')throw httpError('Alleen een beheerder kan gedeelde werkvoorraadkolommen definiëren.',403,'WORK_FIELD_FORBIDDEN');
+    try{globalThis.CWSProjectSplitModel.assertProtectedRecords(current.state||{},incoming.state);}catch(error){throw httpError(error.message,403,error.code||"PROJECT_SPLIT_FORBIDDEN");}
     const materialAuthority=await materialStateAuthority(db,current.state||{},incoming.state);
     const assessment = isDestructiveReplacement(current.state || {}, incoming.state);
     const recoverableRemoval=globalThis.CWS_ProjectLifecycleModel.isRecoverableRemoval(current.state || {},incoming.state);

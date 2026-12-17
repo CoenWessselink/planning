@@ -29,7 +29,7 @@ const number = value => { const n = parseFloat(String(value ?? '').replace(',', 
 const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) && Number.isFinite(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
 const rank = { viewer: 0, member: 1, planner: 2, manager: 3 };
 const PROJECT_FIELDS = ['id', 'nr', 'number', 'code', 'name', 'status', 'start', 'startDate', 'end', 'endDate', 'color', 'colorKey'];
-const ROW_FIELDS = ['id', 'name', 'title', 'type', 'level', 'parent', 'parentId', 'department', 'departmentId', 'dept', 'afdeling', 'resourceId', 'resource', 'progress', 'status', 'predecessor', 'predecessors', 'locked', 'colorKey', 'color', 'barShape', 'hoursMode', 'hoursSource', 'manualHours', 'hours', 'why', 'feedback', 'notes', 'note', 'milestone', 'duration', 'days', 'start', 'end', 'startTime', 'endTime', 'allocationWeight', 'weight', 'dailyHoursBaseWeight', 'priority', 'location', 'progressUpdatedAt', 'feedbackUpdatedAt'];
+const ROW_FIELDS = ['id', 'name', 'title', 'type', 'level', 'parent', 'parentId', 'department', 'departmentId', 'dept', 'afdeling', 'resourceId', 'resource', 'progress', 'status', 'predecessor', 'predecessors', 'locked', 'colorKey', 'color', 'barShape', 'hoursMode', 'hoursSource', 'unscheduled', 'manualHours', 'hours', 'why', 'feedback', 'notes', 'note', 'milestone', 'duration', 'days', 'start', 'end', 'startTime', 'endTime', 'allocationWeight', 'weight', 'dailyHoursBaseWeight', 'priority', 'location', 'progressUpdatedAt', 'feedbackUpdatedAt'];
 const SCHEDULE_FIELDS = ['start', 'end', 'workdays', 'explicitRange'];
 const ASSIGNMENT_FIELDS = ['id', 'projectId', 'ganttTaskId', 'title', 'departmentId', 'dept', 'date', 'startTime', 'endTime', 'hours', 'status', 'progress', 'location', 'notes', 'note', 'feedback', 'why', 'source', 'sourceAssignmentId', 'sourceDate', 'sourceDepartmentId', 'sourceTaskId', 'sourceProjectId', 'sourceHours', 'hoursSource', 'locked', 'dayPlanningVersion', 'requiredPeople', 'actualHours', 'remainingHours', 'releaseStatus', 'carriedFromId', 'rangeRootId'];
 const ASSIGNMENT_NESTED = ['resourceBookings', 'requirements', 'requiredSkills'];
@@ -141,7 +141,8 @@ function safeRow(row) {
     const manual = ['manual', 'handmatig', 'manual-override', 'task-hours'].includes(norm(result.hoursMode || result.hoursSource));
     const hours = Math.max(0, number(result.manualHours ?? result.hours));
     result.hoursMode = manual ? 'manual' : 'auto'; result.hoursSource = manual ? 'manual' : 'project-dept-hours';
-    result.manualHours = manual ? hours : Math.max(0, number(result.manualHours)); result.hours = manual ? hours : 0;
+    const unknown=manual&&row.manualHours===null&&row.hours===null;
+    result.manualHours = unknown?null:manual ? hours : Math.max(0, number(result.manualHours)); result.hours = unknown?null:manual ? hours : 0;
   }
   return result;
 }
@@ -521,7 +522,7 @@ function companyComparable(state) {
   const normalizeHours = row => {
     if (!object(row) || summary(row)) return;
     const normalized = safeRow(row);
-    for (const field of ['hoursMode', 'hoursSource', 'manualHours', 'hours']) row[field] = normalized[field];
+    for (const field of ['hoursMode', 'hoursSource', 'unscheduled', 'manualHours', 'hours']) row[field] = normalized[field];
     for (const [field, value] of Object.entries(ROW_DEFAULTS)) if (row[field] === undefined) row[field] = value;
   };
   for (const model of Object.values(clean.ganttV2?.byProject || {})) {

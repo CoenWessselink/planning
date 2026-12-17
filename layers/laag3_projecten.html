@@ -410,6 +410,7 @@ var CWS = window.CWS;</script>
       if(allowed("mijnwerk")&&projectWorkTickets(id).length)
         links.push(["work-tickets",({en:"My work orders",de:"Meine Arbeitsaufträge"})[lang]||"Mijn werkbonnen"]);
     }
+    if(shell.CWSProjectSplit?.canSplit?.()){links.push(["project-split","Project splitsen"]);if(CWS.getState().projects.byId[id]?.splitReceipt)links.push(["project-split-undo","Splitsing ongedaan maken"]);}
     if(shell.CWS_ProjectAccess?.open)links.push(["members","Leden en rechten"]);
     return links.map(([key,label])=>({key,label:CWSL.t(label),action:()=>{
       if(!CWS.getState().projects?.byId?.[id])return;
@@ -424,6 +425,8 @@ var CWS = window.CWS;</script>
         const source=new URL("/materiaalplanning/",location.origin);source.searchParams.set("planningProjectId",id);
         source.searchParams.set("lang",window.CWSLocale?.get?.()||"nl");shell.open(source.href,"_blank","noopener");return;
       }
+      if(key==="project-split")return shell.CWSProjectSplit.open(id);
+      if(key==="project-split-undo")return shell.CWSProjectSplit.undo(id).catch(error=>UI.toast(CWSL.t(error.message)));
       if(key==="members")return shell.CWS_ProjectAccess.open(id);
       CWS.setUi(ui=>{
         ui.activeProjectId=id;ui.lastProjectId=id;ui.selectedProjectId=id;
@@ -557,7 +560,7 @@ var CWS = window.CWS;</script>
     });
     cards.querySelectorAll("[data-open-board]").forEach(btn=>btn.onclick=()=>projectDestinations(btn.dataset.openBoard).find(item=>item.key==="capaciteit-dagplanning")?.action());
     cards.querySelectorAll("[data-open-project]").forEach(btn=>btn.onclick=()=>openProjectModal(btn.dataset.openProject));
-    cards.querySelectorAll("[data-open-gantt]").forEach(btn=>btn.onclick=()=>{ CWS.setState(s=>{ s.ui.activeProjectId=btn.dataset.openGantt; s.ui.lastProjectId=btn.dataset.openGantt; return s; }); window.parent?.Router?.loadApp?.("gantt"); });
+    cards.querySelectorAll("[data-open-gantt]").forEach(btn=>btn.onclick=()=>projectDestinations(btn.dataset.openGantt).find(item=>item.key==="gantt")?.action());
     cards.querySelectorAll("[data-open-capacity]").forEach(btn=>btn.onclick=()=>{ CWS.setState(s=>{ s.ui.activeProjectId=btn.dataset.openCapacity; s.ui.lastProjectId=btn.dataset.openCapacity; return s; }); window.parent?.Router?.loadApp?.("capaciteit"); });
     if(mobileSearch && mobileSearch.value !== document.getElementById("search").value) mobileSearch.value = document.getElementById("search").value;
   }

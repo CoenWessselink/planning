@@ -37,3 +37,9 @@ test('a free column and a bound project column retain their identities and updat
   const defs=await page.evaluate(()=>CWS.getState().projects.planboardFields);expect(defs).toHaveLength(2);expect(new Set(defs.map(f=>f.id)).size).toBe(2);
   expect(await page.evaluate(()=>CWS.persistNow())).toBe(true);await page.reload();await expect(frame.locator('[data-testid=planboard-work]')).toBeVisible();await expect(frame.locator('[data-work-row="W:ONE"]')).toContainText('TN-100');
 });
+test('customer column labels stay unchanged in English and formula-like free text exports as literal CSV text',async({page})=>{
+ let f=await open(page);await f.locator('[data-dp=layout]').selectOption('work-stock');await f.locator('[data-work-act=field]').click();let d=f.locator('dialog.dp-dialog');await d.locator('[name=label]').fill('Opslaan');await d.locator('[data-save]').click();await expect(d).toHaveCount(0);
+ await f.locator('[data-work-row="W:ONE"] [data-work-act=edit]').click();d=f.locator('dialog.dp-dialog');await d.locator('[name^=custom-]').fill('=2+2');await d.locator('[data-save]').click();await expect(d).toHaveCount(0);expect(await page.evaluate(()=>CWS.persistNow())).toBe(true);
+ await page.goto('/index.html?app=capaciteit-dagplanning&lang=en');await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');f=page.frameLocator('#appFrame');await f.locator('[data-dp=layout]').selectOption('work-stock');await expect(f.locator('.pw-table th').filter({hasText:/^Opslaan$/})).toHaveCount(1);
+ const download=page.waitForEvent('download');await f.locator('[data-work-act=export]').click();const fs=await import('node:fs/promises'),csv=await fs.readFile(await(await download).path(),'utf8');expect(csv).toContain('"Opslaan"');expect(csv).toContain('"\'=2+2"');expect(await page.evaluate(()=>Object.values(CWS.getState().projects.byId.P.planWork.byId['W:ONE'].customFields)[0])).toBe('=2+2');
+});
