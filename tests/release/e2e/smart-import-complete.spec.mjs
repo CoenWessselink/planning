@@ -76,7 +76,9 @@ test('a real local OCR worker reads a photo, keeps the source visible and saves 
   const png=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=1100;canvas.height=300;const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,1100,300);ctx.fillStyle='black';ctx.font='bold 30px Arial';for(const [x,text]of [[30,'Projectnummer'],[365,'Projectnaam'],[905,'Uren']])ctx.fillText(text,x,65);ctx.font='32px Arial';for(const [x,text]of [[30,'0014'],[365,'Hal Noord'],[905,'80']])ctx.fillText(text,x,155);return canvas.toDataURL('image/png').split(',')[1];});
   await dialog.locator('[data-si-file]').setInputFiles({name:'bron-planning.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   const image=page.locator('.si-image-dialog');await expect(image).toBeVisible();await image.locator('[data-image-rotate]').click();await image.locator('[data-image-rotate]').click();await image.locator('[data-image-rotate]').click();await image.locator('[data-image-rotate]').click();
-  await image.locator('[data-image-recognize]').click();await expect(image).toHaveCount(0,{timeout:150000});await expect(dialog.locator('[data-si-sheet]:checked')).toHaveCount(1);
+  await image.locator('[data-image-recognize]').click();
+  await expect.poll(async()=>await image.count()===0?'closed':await image.locator('[data-image-error]').textContent()||'recognizing',{timeout:150000}).toBe('closed');
+  await expect(dialog.locator('[data-si-sheet]:checked')).toHaveCount(1);
   await next(dialog);await expect(dialog.locator('[data-si-map][data-column="0"]')).toHaveValue('nr');await expect(dialog.locator('[data-si-map][data-column="1"]')).toHaveValue('name');await expect(dialog.locator('[data-si-map][data-column="2"]')).toHaveValue('hours');
   const source=dialog.locator('[data-source-sheet]');await source.locator('summary').click();await expect(source.locator('[data-si-image-source] img')).toBeVisible();
   const cells=source.locator('[data-si-cell][data-row="2"]');await expect(cells).toHaveCount(3);await expect(cells.nth(1)).toHaveValue(/Hal\s+Noord/i);

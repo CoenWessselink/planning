@@ -15,7 +15,9 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   const PRINT_SCALES=["day","week","month"];
   let cachedLogoDataUrl="",cachedLogoKey="";
 
-  if(window.__CWS_GANTT_A3===MARKER)return;
+  // The legacy host injector uses the same print marker but does not publish
+  // the shared sheet API. An import preview still needs that read-only API.
+  if(window.__CWS_GANTT_A3===MARKER&&window.CWS_GanttSheet)return;
   window.__CWS_GANTT_A3=MARKER;
 
   const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));

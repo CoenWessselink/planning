@@ -13,7 +13,7 @@ function fixture(){return {project:{id:'P',name:'Gekozen revisie',client:'Klant'
   {id:'P1',name:'Productie',type:'task',level:1,parent:'PH',department:'D2',resourceId:'R1',start:'2027-05-03',end:'2027-05-07'},
   {id:'N1',name:'Nog te verdelen',type:'task',level:1,parent:'PH',department:'',start:'2027-07-01',end:'2027-07-02'}
 ],dependencies:[{from:'E1',to:'E2',type:'FS',lag:1},{from:'E2',to:'P1',type:'FS',lag:0}],meta:{showDeps:true,zoom:'week',filters:{department:'ENG',resource:'R1',search:''}}};}
-function harness(source=fixture()){
+function harness(source=fixture(),{legacyMarker=false}={}){
   let captured,nativePrints=0;
   const departments=[{id:'D1',name:'Engineering',code:'ENG'},{id:'D2',name:'Productie',code:'PRO'},{id:'D3',name:'Ander project'}];
   const state={settings:{calendar:{},tables:{departments}},user:{role:'afdelingsplanner'}};
@@ -21,9 +21,16 @@ function harness(source=fixture()){
   const api={getState:()=>state,getCurrentUser:()=>({role:'afdelingsplanner',departmentIds:['D1']}),departments:{resolve:canonical,label:value=>departments.find(row=>row.id===canonical(value))?.name||value}};
   const document={readyState:'complete',addEventListener(){},getElementById:id=>['boardWrap','chartPane','tableRows'].includes(id)?{}:null};
   const window={location:{origin:'https://planning.example.test'},CWS:api,CWSCompany:{get:()=>({companyId:'co_a',company:{name:'Bedrijf'}})},CWS_GANTT_PRINT_SOURCE:{getBwsPrintModel:()=>copy(source)},UI:{openPrintPreview:config=>{captured=config;return config;}},print:()=>nativePrints++};window.parent=window;
+  if(legacyMarker)window.__CWS_GANTT_A3='CWS_GANTT_A3_V150_GANTT_ONLY';
   const context=vm.createContext({window,document,Date,Map,Set,Math,URL,console});vm.runInContext(read('js/core/gantt-r02-print.js'),context);
   return {window,api:window.CWS_BWS_A3_PRINT,state,config:()=>captured,nativePrints:()=>nativePrints,setSource:value=>{source=value;}};
 }
+
+test('a legacy host print marker does not suppress the shared read-only sheet used by import previews',()=>{
+  const h=harness(undefined,{legacyMarker:true}),input={project:{name:'Voorstel'},rows:[{id:'U',name:'Zonder datum',type:'task',unscheduled:true}],schedules:{}};
+  const before=JSON.stringify(input),model=h.window.CWS_GanttSheet.prepareDelivery(input);
+  assert.equal(model.rows[0].start,'');assert.equal(model.rows[0].end,'');assert.equal(JSON.stringify(input),before);assert.equal(h.nativePrints(),0);
+});
 
 test('Gantt department options use task aliases within the readable snapshot, independent of department edit grants',async()=>{
   const h=harness();await h.api.showPrintPreview();const config=h.config(),field=config.fields.find(f=>f.key==='department');
