@@ -3,6 +3,7 @@
  * Loaded both by the browser and Pages Functions. No UI, storage or clock writes. */
 (function (root) {
   "use strict";
+  if(!root.CWS_CapacityModel)try{if(root.parent?.CWS_CapacityModel)root.CWS_CapacityModel=root.parent.CWS_CapacityModel;}catch{}
   const arr = value => Array.isArray(value) ? value : [];
   const obj = value => !!value && typeof value === "object" && !Array.isArray(value);
   const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
@@ -154,12 +155,13 @@
     const resource = typeof resourceOrId === "string" ? resources(st).find(row => row.id === resourceOrId) : resourceOrId;
     if (!resource || !validDate(date)) return { hours: null, intervals: [], breaks: [], blocked: [], known: false, hoursKnown: false, nonWorking: false };
     const wd = new Date(`${date}T00:00:00Z`).getUTCDay(), dayKey = DAY_KEYS[wd], personal = st.settings?.employeeWork?.[resource.id] || {}, company = st.settings?.dayPlanning || {}, overrides = resource.calendar?.overrides?.[date] || {}, specific = arr(st.resourceAvailability).find(row => str(row.resourceId) === str(resource.id) && row.date === date);
-    let nonWorking = resource.active === false || globalNonWorking(st, date);
+    let nonWorking = resource.active === false || globalNonWorking(st, date) || !!root.CWS_CapacityModel?.departmentNonWorking?.(st,resource.departmentId??resource.dept??resource.department,date);
     // Evaluate the employee calendar once. A date-specific choice wins over a
     // legacy override or weekly pattern but never reopens a company closure.
     if (resource.type === "employee" && root.CWS_CapacityModel?.employeeNonWorking) {
       nonWorking ||= root.CWS_CapacityModel.employeeNonWorking(st, resource, date);
-    } else if (typeof resource.overrides?.[date] === "boolean") nonWorking ||= resource.overrides[date];
+    } else if (typeof overrides.nonWorking === "boolean") nonWorking ||= overrides.nonWorking;
+    else if (typeof resource.overrides?.[date] === "boolean") nonWorking ||= resource.overrides[date];
     else if (typeof personal.overrides?.[date] === "boolean") nonWorking ||= !personal.overrides[date];
     else if (typeof resource.workweek?.[wd || 7] === "boolean") nonWorking ||= !resource.workweek[wd || 7];
     else if (resource.type === "employee") {
@@ -402,6 +404,12 @@
       if (item.sourceAssignmentId && (origins.get(item.sourceAssignmentId)?.length > 1 || origins.get(originIdentity(item))?.length > 1)) issue("error", "DUPLICATE_SOURCE", "Deze bronregel is al uitgewerkt in een werkpakket.", item);
       if (item.status === "geannuleerd") continue;
       if (validDate(item.date) && globalNonWorking(st, item.date)) issue(item.releaseStatus === "concept" && !item.employeeIds.length && !item.resourceBookings.length ? "warning" : "error", "NON_WORKING_DAY", "Deze datum is geen werkdag volgens de bedrijfskalender.", item);
+      if(validDate(item.date)&&!globalNonWorking(st,item.date)&&root.CWS_CapacityModel?.departmentNonWorking?.(st,item.departmentId,item.date))warn('DEPARTMENT_CLOSED','Deze afdeling is niet beschikbaar volgens de afdelingskalender.',item);
+      const departmentLimit=validDate(item.date)?root.CWS_CapacityModel?.departmentCalendarHours?.(st,item.departmentId,item.date):null;
+      if(departmentLimit!==null&&departmentLimit!==undefined){
+        const used=next.filter(row=>row.status!=='geannuleerd'&&row.date===item.date&&row.departmentId===item.departmentId).reduce((sum,row)=>sum+row.hours,0);
+        if(used>departmentLimit+1e-6)warn('DEPARTMENT_CAPACITY','De ingeplande mensuren overschrijden de ingestelde afdelingscapaciteit.',item);
+      }
       if (item.requiredPeople > item.employeeIds.length) warn("MISSING_PEOPLE", messageTemplate("Nog {0} medewerker(s) nodig.", [item.requiredPeople - item.employeeIds.length]), item);
       if (item.hours > assignedHours(st, item, ctx) + 1e-6) warn("UNASSIGNED_HOURS", "Een deel van de benodigde mensuren is nog niet toegewezen.", item);
       if (item.hours > 0 && item.requiredPeople === 0) warn("CREW_REQUIRED", "Leg het benodigde aantal mensen vast.", item);

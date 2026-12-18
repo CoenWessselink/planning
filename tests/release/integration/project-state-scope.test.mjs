@@ -49,6 +49,11 @@ function fixture() {
 function user(role = 'planner', scopeKind = 'project', extra = {}) {
   return { email: GUEST, role: 'viewer', accessScope: 'projects', companyName: 'Scope company', projectGrants: [{ projectId: 'P1', role, scopeKind, departmentIds: scopeKind === 'departments' ? ['D1'] : [], expiresAt: null }], ...extra };
 }
+test('project-scoped calendars retain real closures and own resource hours without exposing other department capacity or notes',()=>{
+  const state=fixture(),account=user('planner','departments');state.settings.departmentCalendars={D1:{workweek:{2:false},hours:{2:999},overrides:{'2026-12-02':{nonWorking:true,hours:999,note:'SECRET-CALENDAR'}}},D2:{workweek:{1:false},hours:{1:12345},note:'SECRET-DEPARTMENT-CALENDAR'}};state.settings.tables.employees[0].calendar={overrides:{'2026-12-03':{hours:3,nonWorking:false,note:'SECRET-PERSONAL-CALENDAR'}}};
+  const view=projectStateView(state,account);assert.deepEqual(Object.keys(view.settings.departmentCalendars),['D1']);assert.equal(view.settings.departmentCalendars.D1.hours,undefined);assert.deepEqual(view.settings.departmentCalendars.D1.overrides['2026-12-02'],{nonWorking:true});assert.deepEqual(view.resources.byId.R1.calendar.overrides['2026-12-03'],{hours:3,nonWorking:false});assert.ok(!JSON.stringify(view).includes('SECRET-CALENDAR'));assert.ok(!JSON.stringify(view).includes('SECRET-PERSONAL-CALENDAR'));assert.equal(globalThis.CWS_DayPlanningModel.availability(view,'R1','2026-12-01').hours,0);assert.equal(globalThis.CWS_DayPlanningModel.availability(view,'R1','2026-12-03').hours,3);
+  const changed=copy(view);changed.settings.departmentCalendars.D1.workweek[2]=true;assert.throws(()=>authorizeProjectState(state,changed,account),error=>error.code==='PROJECT_SCOPE_FORBIDDEN');const merged=authorizeProjectState(state,view,account);assert.deepEqual(merged.settings.departmentCalendars,state.settings.departmentCalendars);
+});
 function request(db, path, { email = GUEST, company = COMPANY, method = 'GET', body } = {}) {
   return makeContext(db, makeRequest('http://127.0.0.1' + path, { email, method, body, headers: { Cookie: 'cws_company=' + company, 'X-CWS-Company': company } }));
 }

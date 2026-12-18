@@ -99,6 +99,20 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return wd>5;
   }
   function nonWorkingPeriod(st,start,end){return rangeDays(start,end).every(day=>globalNonWorking(st,day));}
+  function departmentCalendar(st,dept){
+    const id=departments(st).canonical(dept);
+    return st.settings?.departmentCalendars?.[id]||{};
+  }
+  function departmentNonWorking(st,dept,day){
+    if(!validDate(day)||globalNonWorking(st,day))return true;
+    const cal=departmentCalendar(st,dept),override=cal.overrides?.[day];
+    if(typeof override?.nonWorking==='boolean')return override.nonWorking;
+    return cal.workweek?.[weekday(day)]===false;
+  }
+  function departmentCalendarHours(st,dept,day){
+    const cal=departmentCalendar(st,dept),value=cal.overrides?.[day]?.hours??cal.hours?.[weekday(day)];
+    return value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?Math.max(0,Number(value)):null;
+  }
   function departmentColor(st,dept){
     const ds=departments(st),id=ds.canonical(dept),label=ds.list.find(d=>d.id===id)?.label||"",defaults={productie:"#dff0d8",engineering:"#f8efc8",montage:"#dbeafe",werkvoorbereiding:"#d6f4f0",conservering:"#f2dfc8",logistiek:"#e9d5ff",transport:"#fde2e2"};
     const master=(root.CWS?.departments?.list?.(st)||st.settings?.tables?.departments||[]).find(d=>String(d.id||d.name)===id);
@@ -114,10 +128,11 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   }
   function employeeNonWorking(st,e,day){
     if(root.CWS?.calendar?.isEmployeeNonWorkingDate)return root.CWS.calendar.isEmployeeNonWorkingDate(st,e,day);
-    if(globalNonWorking(st,day))return true;
+    if(departmentNonWorking(st,e.departmentId??e.dept??e.department,day))return true;
     const personal=st.settings?.employeeWork?.[e.id]||{},wd=weekday(day);
     // Canonical employee values win; old employeeWork values remain a fallback.
     // employee.overrides stores true=nonworking; employeeWork stores true=working.
+    if(typeof e.calendar?.overrides?.[day]?.nonWorking==='boolean')return e.calendar.overrides[day].nonWorking;
     if(typeof e.overrides?.[day]==="boolean")return e.overrides[day];
     if(typeof personal.overrides?.[day]==="boolean")return !personal.overrides[day];
     if(e.workweek&&typeof e.workweek[wd]==="boolean")return !e.workweek[wd];
@@ -137,21 +152,24 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return Array.isArray(employees)&&employees.length?employees:Object.values(st.resources?.byId||{}).filter(r=>!r.type||r.type==="employee");
   }
   function baseAvailable(st,dept,day,canonical=v=>v,rows=roster(st)){
-    if(globalNonWorking(st,day))return 0;
+    if(departmentNonWorking(st,dept,day))return 0;
     const key=DAY_KEYS[weekday(day)-1];
     let total=0;
     for(const e of rows){
       if(e.active===false||norm(canonical(e.departmentId??e.dept??e.department))!==norm(dept))continue;
       if(root.CWS_DayPlanningModel)total+=root.CWS_DayPlanningModel.availability(st,e,day).hours??0;
-      else if(!employeeNonWorking(st,e,day))total+=Math.max(0,Number(e[key]??e.daily??0)||0);
+      else if(!employeeNonWorking(st,e,day))total+=Math.max(0,Number(e.calendar?.overrides?.[day]?.hours??e[key]??e.daily??0)||0);
     }
     return round(total);
   }
   function available(st,dept,day,canonical=v=>v,rows){
     // Retain a historical override, but only apply it on a working day.
-    if(globalNonWorking(st,day))return 0;
+    if(departmentNonWorking(st,dept,day))return 0;
     const ov=departmentOverride(st,dept,day,canonical);
-    return ov&&ov.hours!==undefined?round(Math.max(0,Number(ov.hours)||0)):baseAvailable(st,dept,day,canonical,rows);
+    const cal=departmentCalendar(st,dept),dated=cal.overrides?.[day]?.hours;
+    if(dated!==null&&dated!==undefined&&dated!==''&&Number.isFinite(Number(dated)))return round(Math.max(0,Number(dated)));
+    if(ov&&ov.hours!==undefined)return round(Math.max(0,Number(ov.hours)||0));
+    return departmentCalendarHours(st,dept,day)??baseAvailable(st,dept,day,canonical,rows);
   }
   function sourceRows(st,canonical=v=>v){
     st=readState(st);
@@ -293,5 +311,5 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     const projectTotals={available:budgetTotal(),needed:requiredTotal(),remaining:round(budgetTotal()-requiredTotal())};
     return{columns:cols,start,end,departmentTotals,projectTotals,budgetTotal,requiredTotal,budgets,wholeFacts,days:rangeDays(start,end),departments:deps,allDepartments:ds.list,projects:projectRows,facts,demand,demandTotal,supply,totalSupply,totalDemand,availableTotal:sum(totalSupply),plannedTotal:demandTotal(),remainingTotal:round(sum(totalSupply)-demandTotal()),sum,canonical:ds.canonical,displayDepartment:ds.display,isActiveDepartment:ds.isActive,unassignedHours:requiredTotal(null,UNASSIGNED),unlinkedHours:round(facts.filter(r=>r.unlinked).reduce((s,r)=>s+r.hours,0)),status:options.status||"Alle",dept:selected};
   }
-  root.CWS_CapacityModel={build,periods,departments,sourceRows,parseHours,projectBudgetRows,budgetSourceSignature,budgetEditSources,applyBudgetEdits,planningBounds,demandEditSources,demandSourceSignature,applyDemandEdits,globalNonWorking,nonWorkingPeriod,departmentColor,weekGroups,employeeNonWorking,baseAvailable,available,departmentOverride,isoWeek,monday,iso,date,validDate,addDays,rangeDays,round,UNASSIGNED};
+  root.CWS_CapacityModel={build,periods,departments,sourceRows,parseHours,projectBudgetRows,budgetSourceSignature,budgetEditSources,applyBudgetEdits,planningBounds,demandEditSources,demandSourceSignature,applyDemandEdits,globalNonWorking,nonWorkingPeriod,departmentCalendar,departmentNonWorking,departmentCalendarHours,departmentColor,weekGroups,employeeNonWorking,baseAvailable,available,departmentOverride,isoWeek,monday,iso,date,validDate,addDays,rangeDays,round,UNASSIGNED};
 })(typeof window!=="undefined"?window:globalThis);

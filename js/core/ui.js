@@ -804,6 +804,7 @@ const UI = (() => {
     // Optional form-based creation and department tabs; table editing stays
     // on the same authoritative row writer as the existing inline controls.
     onCreate = null,
+    onRowOpen = null,
     createLabel = CWSL.t('Nieuw'),
     filters = null,
     canEdit = () => true,
@@ -1100,6 +1101,7 @@ const UI = (() => {
         tr.dataset.idx = String(idx);
         tr.dataset.cwsRowKey = rowKeys[idx];
         tr.dataset.cwsRowLabel = String(r?.name || r?.projectId || r?.code || r?.id || `rij ${idx + 1}`);
+        if(onRowOpen)tr.addEventListener('dblclick',event=>{if(event.target.closest('button,input,select'))return;event.preventDefault();onRowOpen(readRows()[idx]);});
         vcols.forEach(c => {
           const td = document.createElement('td');
           const ro = !!(c.readonly || c.readOnly) || !editable();
@@ -1229,6 +1231,7 @@ const UI = (() => {
     selection = attachTableSelection({ table, getAllKeys:() => rowKeys,
       getExportRows:exportRows, filename:`${tableKey}-selectie.csv`, onDelete:editable() ? deleteRow : null,
       onEdit:key => {
+        if(onRowOpen){const index=rowKeys.indexOf(key);if(index>=0)onRowOpen(readRows()[index]);return;}
         render();
         const row = Array.from(els.body.rows).find(row => row.dataset.cwsRowKey === key);
         row?.querySelector('[contenteditable="true"],select,input:not(.cws-row-selector)')?.focus();

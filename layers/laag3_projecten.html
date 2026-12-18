@@ -1,6 +1,6 @@
 <!doctype html><html lang="nl"><head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
-<script src="/js/core/locale-catalog.js?v=20261217-complete-r04"></script>
+<script src="/js/core/locale-catalog.js?v=20261217-scoped-calendar-r01"></script>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2"/>
 <script src="../js/core/project_status_model.js?v=20261203-language-complete2"></script>
@@ -168,11 +168,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261217-complete-r04"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261217-scoped-calendar-r01"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
-<script src="../js/core/ui.js?v=20261215-menu-r1"></script>
+<script src="../js/core/ui.js?v=20261217-scoped-calendar-r01"></script>
 <script src="../js/core/project-dialog.js?v=20261216-r06"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 

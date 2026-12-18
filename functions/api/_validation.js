@@ -138,6 +138,13 @@ export function sanitizeStateObject(state) {
     }
   }
   for (const row of Object.values(clean.resources?.byId || {})) assertDayResourceShape(row);
+  for(const row of (Array.isArray(clean.settings?.tables?.employees)?clean.settings.tables.employees:[]))assertDayResourceShape(row);
+  if(clean.settings?.departmentCalendars!==undefined){
+    if(!dayObject(clean.settings.departmentCalendars)||Object.keys(clean.settings.departmentCalendars).length>2000)dayInvalid('Ongeldige afdelingskalenders.');
+    for(const [id,calendar]of Object.entries(clean.settings.departmentCalendars)){
+      if(!daySafeId(id))dayInvalid('Ongeldige afdeling in de kalender.');assertAvailabilityCalendar(calendar,1e7,true);
+    }
+  }
   try{globalThis.CWSPlanboardWorkModel.validate(clean);globalThis.CWSPlanboardWorkModel.assertLinks(clean);}catch(error){throw httpError('Werkvoorraad bevat een ongeldige bron, koppeling of velddefinitie.',400,error.message);}
   return clean;
 }
@@ -206,9 +213,24 @@ export function assertDayPlanningShape(row) {
     }
   }
 }
+export function assertAvailabilityCalendar(calendar,maxHours=24,department=false){
+  if(!dayObject(calendar))dayInvalid('Ongeldige beschikbaarheidskalender.');
+  if(department)for(const [key,type]of [['workweek','boolean'],['hours','number']]){
+    if(calendar[key]===undefined)continue;if(!dayObject(calendar[key]))dayInvalid('Ongeldig kalenderpatroon.');
+    for(const [day,value]of Object.entries(calendar[key]))if(!/^[1-7]$/.test(day)||(type==='boolean'?typeof value!=='boolean':!dayNumber(value,maxHours)))dayInvalid('Ongeldige dag of uren in het kalenderpatroon.');
+  }
+  if(calendar.overrides!==undefined){
+    if(!dayObject(calendar.overrides)||Object.keys(calendar.overrides).length>10000)dayInvalid('Ongeldige kalenderuitzonderingen.');
+    for(const [day,value]of Object.entries(calendar.overrides)){
+      if(!globalThis.CWS_DayPlanningModel.validDate(day)||!dayObject(value))dayInvalid('Ongeldige kalenderdatum.');
+      if(value.nonWorking!==undefined&&typeof value.nonWorking!=='boolean'||value.hours!=null&&!dayNumber(value.hours,maxHours))dayInvalid('Ongeldige uren of werkdag in de kalender.');
+    }
+  }
+}
 export function assertDayResourceShape(row) {
   if (!dayObject(row)) return;
   const model = globalThis.CWS_DayPlanningModel;
+  if(row.calendar!=null)assertAvailabilityCalendar(row.calendar);
   if (row.planningCertificates !== undefined) {
     const certificates = row.planningCertificates;
     if (!Array.isArray(certificates) || certificates.length > 500 || certificates.some(cert =>
@@ -261,7 +283,7 @@ export function assertDayPlanningChanges(current, incoming) {
   const after = new Map((incoming.planningAssignments || []).map(row => [String(row.id), row]));
   const model = globalThis.CWS_DayPlanningModel;
   const sourcesByProject = new Map();
-  const changedAvailability = JSON.stringify([current.resources, current.resourceAvailability, current.settings?.tables?.employees, current.settings?.calendar, current.settings?.employeeWork, current.settings?.dayPlanning]) !== JSON.stringify([incoming.resources, incoming.resourceAvailability, incoming.settings?.tables?.employees, incoming.settings?.calendar, incoming.settings?.employeeWork, incoming.settings?.dayPlanning]);
+  const changedAvailability = JSON.stringify([current.resources, current.resourceAvailability, current.settings?.tables?.employees, current.settings?.calendar, current.settings?.departmentCalendars, current.settings?.employeeWork, current.settings?.dayPlanning]) !== JSON.stringify([incoming.resources, incoming.resourceAvailability, incoming.settings?.tables?.employees, incoming.settings?.calendar, incoming.settings?.departmentCalendars, incoming.settings?.employeeWork, incoming.settings?.dayPlanning]);
   for (const [id, old] of before) {
     if (!isDayPlanningRecord(old)) continue;
     const next = after.get(id);

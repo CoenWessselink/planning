@@ -202,6 +202,12 @@ function calendarView(settings) {
   }
   return result;
 }
+function availabilityCalendarView(calendar,includeHours=false){
+  const out={};if(!object(calendar))return out;
+  if(object(calendar.workweek))out.workweek=Object.fromEntries(Object.entries(calendar.workweek).filter(([day,value])=>/^[1-7]$/.test(day)&&typeof value==='boolean'));
+  if(object(calendar.overrides))out.overrides=Object.fromEntries(Object.entries(calendar.overrides).filter(([day,value])=>validDate(day)&&object(value)).map(([day,value])=>[day,{...(typeof value.nonWorking==='boolean'?{nonWorking:value.nonWorking}:{}),...(includeHours&&typeof value.hours==='number'&&Number.isFinite(value.hours)&&value.hours>=0?{hours:value.hours}:{})}]).filter(([,value])=>Object.keys(value).length));
+  return out;
+}
 function emptyView(user) {
   const empty = () => ({ order: [], byId: {} });
   return {
@@ -293,6 +299,7 @@ export function projectStateView(state, user) {
   view.resources = dataset([...usedResources].filter(id => p.resources.has(id)).map(id => {
     const source = p.resources.get(id), row = { ...pick(source, RESOURCE_FIELDS), id };
     for (const field of RESOURCE_SCHEDULE_FIELDS) if (source[field] !== undefined) row[field] = clone(source[field]);
+    if(object(source.calendar))row.calendar=availabilityCalendarView(source.calendar,true);
     if (Array.isArray(source.skills)) row.skills = source.skills.filter(value => typeof value === 'string');
     else if (typeof source.skills === 'string') row.skills = source.skills;
     for (const field of ['maintenance', 'absences']) if (Array.isArray(source[field])) row[field] = source[field].map(block => ({ ...pick(block, ['date', 'startDate', 'endDate', 'startTime', 'endTime']), label: 'Niet beschikbaar' }));
@@ -311,6 +318,7 @@ export function projectStateView(state, user) {
   const departments = master.filter(row => usedDepartments.has(p.departments.canonical(row.id || row.name))).map(row => ({ ...pick(row, DEPARTMENT_FIELDS), id: p.departments.canonical(row.id || row.name) }));
   view.departments = dataset(departments); view.settings.tables.departments = clone(departments); view.settings.tables.afdelingen = clone(departments);
   Object.assign(view.settings, calendarView(state.settings));
+  if(object(state.settings?.departmentCalendars))view.settings.departmentCalendars=Object.fromEntries(departments.filter(row=>object(state.settings.departmentCalendars[row.id])).map(row=>[row.id,availabilityCalendarView(state.settings.departmentCalendars[row.id])]));
   if (Array.isArray(state.settings?.tables?.calendar)) view.settings.tables.calendar = state.settings.tables.calendar.map(row => pick(row, ['date', 'isWorking']));
   // Derived demand is selected from authoritative source rows, never by copying
   // whole date/department totals which can contain other projects.

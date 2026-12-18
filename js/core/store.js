@@ -2644,7 +2644,9 @@ window.CWS = window.CWS || {};
     if(!emp) return getGlobalNonWorkISO(st, iso);
     // global closure always wins
     if(getGlobalNonWorkISO(st, iso)) return true;
+    if(typeof window!=="undefined"&&window.CWS_CapacityModel?.departmentNonWorking(st,emp.departmentId??emp.dept??emp.department,iso))return true;
     // per-employee overrides/workweek
+    if(typeof emp.calendar?.overrides?.[iso]?.nonWorking==='boolean')return emp.calendar.overrides[iso].nonWorking;
     const ov = emp.overrides?.[iso];
     if(typeof ov === 'boolean') return ov;
     const legacy=st?.settings?.employeeWork?.[emp.id]||{};
@@ -2659,6 +2661,12 @@ window.CWS = window.CWS || {};
     const emps = getEmployees(st).filter(e => (e.active ?? true) !== false);
     const byDept = {};
     let total = 0;
+    if(window.CWS_CapacityModel){
+      const model=window.CWS_CapacityModel,catalogue=model.departments(st),ids=new Set(emps.map(e=>catalogue.canonical(e.dept||'(Geen)')));
+      for(const id of Object.keys(st.settings?.departmentCalendars||{}))if(catalogue.isActive(id))ids.add(id);
+      for(let i=0;i<7;i++){const iso=isoDateUTC(addDaysUTC(ws,i));for(const id of ids){const hours=model.available(st,id,iso,catalogue.canonical);if(hours>0){byDept[id]=(byDept[id]||0)+hours;total+=hours;}}}
+      return {byDept,total};
+    }
 
     for(let i=0;i<7;i++){
       const d = addDaysUTC(ws, i);
@@ -4458,6 +4466,7 @@ window.CWS = window.CWS || {};
     buildSourcesByDayFromGantt,
     recalculateCapacityFromGantt,
     gantt: ganttApi,
+    capacity:window.CWS.capacity,
     calendar: {
       isNonWorkingDate:getGlobalNonWorkISO,
       isEmployeeNonWorkingDate:(st,employee,iso)=>getEmployeeNonWorkISO(employee,st,iso),
