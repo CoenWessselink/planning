@@ -25,6 +25,7 @@
   html body.r02-gantt:not(.printing) .mobile-gantt-segments.mobile-gantt-view{grid-column:1;grid-row:4;display:flex!important;padding:1px!important}
   html body.r02-gantt:not(.printing) .mobile-gantt-zoom{grid-column:2;grid-row:4;gap:3px;min-width:0}
   html body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-segments button{height:34px!important;min-height:34px!important;min-width:0!important;padding:0 5px!important;font-size:12px!important;border-radius:4px!important}
+  html body.r02-gantt:not(.printing) .gantt-shell .mobile-gantt-segments:not(.mobile-gantt-view) button{height:44px!important;min-height:44px!important}
   html body.r02-gantt:not(.printing) .mobile-gantt-view button{flex:1}
   html body.r02-gantt:not(.printing) .mobile-gantt-zoom button{min-width:26px;flex:1;padding:4px;font-size:11px}
   html body.r02-gantt:not(.printing) #mobileGanttRevision{grid-column:1/-1;grid-row:5}
