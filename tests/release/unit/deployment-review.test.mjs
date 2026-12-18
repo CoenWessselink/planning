@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseArgs, reviewAccessCallback, reviewAuthMethods, reviewBillingCatalog, trustedOrigin } from '../../../scripts/review-deployment.mjs';
+import { parseArgs, reviewAccessCallback, reviewAuthMethods, reviewBillingCatalog, reviewPageAssets, trustedOrigin } from '../../../scripts/review-deployment.mjs';
 import { ENVIRONMENTS } from '../../../scripts/build-release.mjs';
 import { onRequestGet as getAuthMethods } from '../../../functions/api/auth-methods.js';
 import { catalog } from '../../../functions/api/_billing.js';
@@ -8,6 +8,15 @@ import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
 import { expectedSitemap, reviewSitemap } from '../../../scripts/review-deployment.mjs';
 import { WEBSITE_LANGUAGES, localizedPath } from '../../../website/i18n.mjs';
 import { readFile } from 'node:fs/promises';
+
+test('page asset review requires the final CSS version and rejects the previously released immutable URL', () => {
+  const current='<link rel="stylesheet" href="/assets/website/site.css?v=20261218-r04-final"><script src="/assets/website/site.js?v=20261216-revision-login-templates" defer></script>';
+  assert.equal(reviewPageAssets(current).css,'/assets/website/site.css?v=20261218-r04-final');
+  const previous=current.replace('site.css?v=20261218-r04-final','site.css?v=20261216-revision-login-templates');
+  assert.notEqual(previous,current);
+  assert.throws(()=>reviewPageAssets(previous),/Actuele CSS-verwijzing ontbreekt/);
+  assert.throws(()=>reviewPageAssets(current.replace('site.css?v=20261218-r04-final','site.css')),/Actuele CSS-verwijzing ontbreekt/);
+});
 
 test('public sitemap review includes localized guides and calculators, never private or preview pages', () => {
   const pages = [{path:'/', private:false}, {path:'/account/', private:true}];
