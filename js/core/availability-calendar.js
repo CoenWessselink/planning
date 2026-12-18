@@ -68,5 +68,15 @@
       if(await C().persistNow('department-properties')===true&&!C().hasPendingChanges?.())close();else window.UI.toast(t('De wijziging is lokaal bewaard, maar nog niet centraal bevestigd. Probeer opnieuw op te slaan.'));
     }}]:[])]});
   }
-  window.CWSAvailabilityCalendar={open,openDepartment};
+  function openPicker({resourceType}={}){
+    const company=window.CWSCompany?.get?.()?.companyId,content=document.createElement('div'),label=document.createElement('label'),select=document.createElement('select');content.dataset.testid='calendar-picker';label.textContent=t('Kies een afdeling, medewerker of middel');select.className='input';select.setAttribute('aria-label',label.textContent);select.add(new Option(t('Kies een onderdeel'),'',true,true));
+    function group(title,rows,prefix){if(!rows.length)return;const section=document.createElement('optgroup');section.label=t(title);for(const row of rows)section.append(new Option(row.name||row.label||row.id,prefix+row.id));select.append(section);}
+    const resources=window.CWS_DayPlanningModel.resources(C().getState());if(!resourceType)group('Afdelingen',C().departments.list(),'department:');group('Medewerkers',resources.filter(row=>row.type==='employee'),'resource:');if(!resourceType)group('Middelen en machines',resources.filter(row=>row.type!=='employee'),'resource:');label.append(select);content.append(label);
+    const intro=document.createElement('p');intro.textContent=t('Dezelfde kalenders bepalen de beschikbaarheid op alle planborden en in Capaciteit.');content.append(intro);
+    return window.UI.openModal({title:t('Kalenders'),contentEl:content,actions:[{label:t('Sluiten')},{label:t('Bedrijfskalender'),onClick:({close})=>{close();window.Router?.loadApp('nietwerkbaredagen');}},{label:t('Kalender openen'),primary:true,onClick:({close})=>{
+      if(company!==window.CWSCompany?.get?.()?.companyId)return window.UI.toast(t(errors.CALENDAR_CONFLICT));if(!select.value){select.focus();return;}
+      const value=select.value;close();open(value.startsWith('department:')?{departmentId:value.slice(11)}:{resourceId:value.slice(9)});
+    }}]});
+  }
+  window.CWSAvailabilityCalendar={open,openDepartment,openPicker};
 })();

@@ -3,6 +3,20 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Kalenders":{"en": "Calendars", "de": "Kalender"},
+  "Meer instellingen":{"en": "More settings", "de": "Weitere Einstellungen"},
+  "Geavanceerde gegevens en eigen instellingen":{"en": "Advanced records and custom settings", "de": "Erweiterte Daten und eigene Einstellungen"},
+  "Deze registraties en eigen indelingen blijven bewaard. Gebruik de onderdelen hierboven voor het dagelijkse beheer.":{"en": "These records and custom layouts are retained. Use the sections above for everyday management.", "de": "Diese Daten und eigenen Ansichten bleiben erhalten. Verwenden Sie die Bereiche oben für die tägliche Verwaltung."},
+  "Bedrijfsgegevens en logo":{"en": "Company details and logo", "de": "Firmendaten und Logo"},
+  "Afdelingen en teams":{"en": "Departments and teams", "de": "Abteilungen und Teams"},
+  "Opdrachtgevers, contacten en adressen":{"en": "Clients, contacts and addresses", "de": "Auftraggeber, Kontakte und Adressen"},
+  "Delen & toegang":{"en": "Sharing & access", "de": "Freigabe und Zugriff"},
+  "Projectinstellingen":{"en": "Project settings", "de": "Projekteinstellungen"},
+  "Kies een afdeling, medewerker of middel":{"en": "Choose a department, employee or resource", "de": "Abteilung, Mitarbeiter oder Ressource auswählen"},
+  "Kies een onderdeel":{"en": "Choose an item", "de": "Eintrag auswählen"},
+  "Middelen en machines":{"en": "Resources and machines", "de": "Ressourcen und Maschinen"},
+  "Dezelfde kalenders bepalen de beschikbaarheid op alle planborden en in Capaciteit.":{"en": "The same calendars determine availability on every planning board and in Capacity.", "de": "Dieselben Kalender bestimmen die Verfügbarkeit auf allen Plantafeln und in Kapazität."},
+  "Kalender openen":{"en": "Open calendar", "de": "Kalender öffnen"},
   "Dit onderdeel bestaat niet meer of is niet actief.":{"en": "This item no longer exists or is inactive.", "de": "Dieser Eintrag existiert nicht mehr oder ist inaktiv."},
   "De eigenschappen of kalender zijn ondertussen gewijzigd. Open de kalender opnieuw om de nieuwste gegevens te gebruiken.":{"en": "The properties or calendar have changed. Reopen the calendar to use the latest data.", "de": "Die Eigenschaften oder der Kalender wurden inzwischen geändert. Öffnen Sie den Kalender erneut, um die aktuellen Daten zu verwenden."},
   "Controleer de datums en beschikbare uren. Uren moeten nul of positief zijn.":{"en": "Check the dates and available hours. Hours must be zero or positive.", "de": "Prüfen Sie die Daten und verfügbaren Stunden. Stunden müssen null oder positiv sein."},

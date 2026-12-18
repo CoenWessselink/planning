@@ -1,6 +1,6 @@
 <!doctype html><html lang="nl"><head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
-<script src="/js/core/locale-catalog.js?v=20261217-scoped-calendar-r01"></script>
+<script src="/js/core/locale-catalog.js?v=20261217-settings-overview-r01"></script>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2"/>
 <style>
@@ -107,6 +107,7 @@
 </style>
 <style id="cws-settings-popup-layout">
   body.settings-popup{padding:0!important;margin:0!important;overflow:hidden!important}
+  #settingsLegacy{border-top:1px solid var(--border,#d6e4ef);margin-top:18px;padding-top:12px}#settingsLegacy[hidden]{display:none!important}#settingsLegacy>summary{cursor:pointer;min-height:40px;color:var(--muted,#52677d)}#settingsLegacy .side{display:flex;flex-wrap:wrap;gap:5px}#settingsLegacy .side h4{display:none}
   body.settings-popup>.panel{display:none!important}
   .cws-settings-popup-primary{position:fixed!important;inset:0!important;background:transparent!important;padding:0!important;align-items:stretch!important;backdrop-filter:none!important}
   .cws-settings-popup-primary>.modal,.cws-settings-popup-primary>.cws-modal{width:100%!important;max-width:100%!important;height:100dvh!important;max-height:100dvh!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
@@ -125,8 +126,8 @@
     <button data-settings-view="werknemers" data-cws-i18n-node="{&quot;0&quot;:&quot;Medewerkers&quot;}">Medewerkers</button>
     <button data-settings-view="middelen" data-cws-i18n="Middelen">Middelen</button>
     <button data-settings-view="machines" data-cws-i18n="Machines">Machines</button>
-    <button data-settings-view="kalender" data-cws-i18n-node="{&quot;0&quot;:&quot;Kalender&quot;}">Kalender</button>
-    <button data-settings-view="tables" data-cws-i18n-node="{&quot;0&quot;:&quot;Tabellen&quot;}">Tabellen</button>
+    <button data-settings-view="kalender" data-cws-i18n="Kalenders">Kalenders</button>
+    <button data-settings-view="tables" data-cws-i18n="Meer instellingen">Meer instellingen</button>
   </nav>
   <div class="r02-settings-home" id="settingsHome">
     <section class="r02-settings-card">
@@ -148,6 +149,8 @@
   </div>
   <div class="settings-wrap" id="settingsTables" hidden>
     <section class="r02-settings-catalog"><input class="input" id="settingsCatalogSearch" placeholder="Zoeken in instellingen…" aria-label="Zoeken in instellingen" data-cws-i18n-placeholder="Zoeken in instellingen…" data-cws-i18n-aria-label="Zoeken in instellingen"><div id="settingsCatalog"></div></section>
+    <details id="settingsLegacy"><summary data-cws-i18n="Geavanceerde gegevens en eigen instellingen">Geavanceerde gegevens en eigen instellingen</summary>
+    <p class="smallmuted" data-cws-i18n="Deze registraties en eigen indelingen blijven bewaard. Gebruik de onderdelen hierboven voor het dagelijkse beheer.">Deze registraties en eigen indelingen blijven bewaard. Gebruik de onderdelen hierboven voor het dagelijkse beheer.</p><div id="settingsLegacyCatalog"></div>
     <div class="side" id="side"></div>
 
     <div class="tiles">
@@ -165,6 +168,7 @@
 
       <div class="tilegrid" id="tilegrid"></div>
     </div>
+    </details>
   </div>
 
   <div class="footerbar">
@@ -1720,7 +1724,27 @@ let editCtx = { mode:"new", sec:"", id:"" };
   }
 
   function renderSettingsCatalog(){
-    const root=document.getElementById("settingsCatalog");if(!root)return;
+    const root=document.getElementById('settingsCatalog');if(!root)return;root.replaceChildren();
+    const admin=CWS.hasPermission('admin_settings')&&!(window.parent.CWSCompany||window.CWSCompany)?.get?.()?.supportSession,query=(document.getElementById('settingsCatalogSearch').value||'').trim().toLocaleLowerCase(CWSL.locale());
+    const groups=[
+      ['Bedrijf',[['bedrijf','Bedrijfsgegevens en logo']]],
+      ['Organisatie',[['afdelingen','Afdelingen en teams'],['werknemers','Medewerkers'],['opdrachtgevers','Opdrachtgevers, contacten en adressen']]],
+      ['Resources & Capaciteit',[['middelen','Middelen'],['machines','Machines'],['kalenders','Kalenders'],['capaciteit','Capaciteit']]],
+      ['Delen & toegang',[['gebruikers','Deelnemers & rechten']]],
+      ['Projectinstellingen',[['projecteig','Projecteigenschappen'],['categorieen','Projectcategorieën'],['labels','Labels'],['statussen','Status & voortgang']]],
+      ['Planning',[['kolommen','Kolommenbeheer'],['fasen','Templates – Taken & Fasen']]],
+      ['Geavanceerd',[['io','Import/Export profielen'],['integraties','Integraties'],['audit','Audit log'],['databeheer','Data beheer']]]
+    ];
+    for(const [title,items]of groups){
+      if(!admin&&['Bedrijf','Organisatie','Delen & toegang','Projectinstellingen','Geavanceerd'].includes(title))continue;
+      const matching=items.filter(([,name])=>(CWSL.t(title)+' '+CWSL.t(name)).toLocaleLowerCase(CWSL.locale()).includes(query));if(!matching.length)continue;
+      const heading=document.createElement('h2'),grid=document.createElement('div');heading.textContent=CWSL.t(title);grid.className='r02-settings-catalog-grid';
+      for(const [id,name]of matching){const button=document.createElement('button'),strong=document.createElement('strong'),hint=document.createElement('span');button.type='button';button.dataset.settingId=id;strong.textContent=CWSL.t(name);hint.textContent=CWSL.t('Open instellingen →');button.append(strong,hint);button.onclick=()=>openModule(id);grid.append(button);}root.append(heading,grid);
+    }
+    document.getElementById('settingsLegacy').hidden=!admin;renderLegacySettingsCatalog();
+  }
+  function renderLegacySettingsCatalog(){
+    const root=document.getElementById("settingsLegacyCatalog");if(!root)return;
     const query=(document.getElementById("settingsCatalogSearch").value||"").toLocaleLowerCase("nl-NL");
     const standard=["bedrijf","afdelingen","werknemers","kalender","capaciteit","rollen","statussen","kolommen","io","integraties","profiel","beveiliging","opdrachtgevers","contactpersonen","adressen","projecteig"];
     const extra=[
@@ -1730,7 +1754,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     root.replaceChildren();
     for(const [title,items] of [["Standaardtabellen",standard.map(id=>[id,TABLES[id].title])],["Voorkeuren en aanvullende instellingen",extra]]){
       const matching=items.filter(([,name])=>name.toLocaleLowerCase("nl-NL").includes(query));if(!matching.length)continue;
-      const heading=document.createElement("h2");heading.textContent=title;const grid=document.createElement("div");grid.className="r02-settings-catalog-grid";
+      const heading=document.createElement("h2");heading.textContent=CWSL.t(title);const grid=document.createElement("div");grid.className="r02-settings-catalog-grid";
       for(const [id,name]of matching){const button=document.createElement("button");button.type="button";button.dataset.settingId=id;const strong=document.createElement("strong"),hint=document.createElement("span");strong.textContent=name;hint.textContent=title==="Standaardtabellen"?CWSL.t("Open tabel →"):CWSL.t("Open instellingen →");button.append(strong,hint);button.onclick=()=>openModule(id);grid.append(button);}
       root.append(heading,grid);
     }
@@ -1854,6 +1878,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
   }
 
   function openModule(moduleId){
+    if(moduleId==="kalenders")return (window.parent.CWSAvailabilityCalendar||window.CWSAvailabilityCalendar)?.openPicker();
     if(moduleId==="middelen"||moduleId==="machines")return window.CWS_DayPlanningDialogs.openResourceManager({type:moduleId==="machines"?"machine":""});
     // Instellingen must always keep the underlying tables visible.
     // Dedicated SSOT screens are opened via an explicit button in the table manager.
@@ -1869,6 +1894,8 @@ let editCtx = { mode:"new", sec:"", id:"" };
       ensureDatasets();
       const t = TABLES[moduleId];
       const extraButtons = [];
+      if(moduleId==="afdelingen")extraButtons.push({label:CWSL.t("Teams"),act:"openTeams"});
+      if(moduleId==="opdrachtgevers")extraButtons.push({label:CWSL.t("Contactpersonen"),act:"openContacts"},{label:CWSL.t("Adressen"),act:"openAddresses"});
       if(moduleId==="kalender") extraButtons.push({ label:CWSL.t("Open kalender"), act:"openNonWork", primary:true });
       if(moduleId==="werknemers") extraButtons.push({ label:CWSL.t("Werkweek & kalender"), act:"openWorkweek" });
       if(moduleId==="bedrijf") extraButtons.push({ label:CWSL.t("Logo uploaden"), act:"openLogo", primary:true });
@@ -1883,6 +1910,9 @@ let editCtx = { mode:"new", sec:"", id:"" };
         ...(moduleId==='werknemers'?{createLabel:CWSL.t('+ Werknemer'),onCreate:openEmployeeCreate,filters:employeeFilters(),canEdit:()=>CWS.hasPermission('admin_settings')}:{}),
         extraButtons,
         onAction: (act,dialog) => {
+          if(act==="openTeams")return openModule("teams");
+          if(act==="openContacts")return openModule("contactpersonen");
+          if(act==="openAddresses")return openModule("adressen");
           if(act==="openNonWork"){ try{ openNonWorkCalendarModal(); }catch(e){ console.error(e); } }
           if(act==="openWorkweek"){ try{ openWorkweekCalendarModal(); }catch(e){ console.error(e); } }
           if(act==="openLogo"){ try{ openLogoModal(); }catch(e){ console.error(e); } }
@@ -1978,6 +2008,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     document.getElementById("settingsHome").hidden=tables;
     document.getElementById("settingsTables").hidden=!tables;
     document.querySelectorAll("[data-settings-view]").forEach(button=>{const active=button.dataset.settingsView===view;button.classList.toggle("active",active);if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");});
+    if(view==="kalender")return openModule("kalenders");
     if(!["general","tables"].includes(view))openModule(view);
   }
   function bindSettingsHome(){
@@ -2000,7 +2031,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
     document.getElementById("settingsCatalogSearch").oninput=renderSettingsCatalog;
     document.querySelectorAll("[data-settings-view]").forEach(button=>button.onclick=()=>showSettingsView(button.dataset.settingsView));
     document.querySelectorAll("[data-open-setting]").forEach(button=>button.onclick=()=>openModule(button.dataset.openSetting));
-    document.getElementById("r02WorkweekOpen").onclick=()=>openModule("werknemers");
+    document.getElementById("r02WorkweekOpen").onclick=()=>(window.parent.CWSAvailabilityCalendar||window.CWSAvailabilityCalendar)?.openPicker({resourceType:"employee"});
     document.getElementById("r02CalendarOpen").onclick=()=>openNonWorkCalendarModal();
     const save=document.getElementById("r02SettingsSave");
     save.disabled=!CWS.hasPermission?.("admin_settings");

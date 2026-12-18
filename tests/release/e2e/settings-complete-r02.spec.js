@@ -31,8 +31,8 @@ async function seed(request){
   const response=await request.put('/api/state',{headers:{...headers,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(before.version)},data:{baseVersion:before.version,state:s}});expect(response.ok()).toBe(true);
 }
 async function open(page,app='instellingen'){await page.goto(`/index.html?app=${app}`,{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',app);return page.frameLocator('#appFrame');}
-async function catalog(page){const frame=await open(page);await frame.locator('[data-settings-view="tables"]').click();return frame;}
-async function table(page,id){const frame=await catalog(page);await frame.locator(`#settingsCatalog [data-setting-id="${id}"]`).click();return{frame,dialog:frame.locator('.cws-modal').last()};}
+async function catalog(page){const frame=await open(page);await frame.locator('[data-settings-view="tables"]').click();await frame.locator('#settingsLegacy > summary').click();return frame;}
+async function table(page,id){const frame=await catalog(page);await frame.locator(`#settingsLegacyCatalog [data-setting-id="${id}"]`).click();return{frame,dialog:frame.locator('.cws-modal').last()};}
 async function persist(page){expect(await page.evaluate(()=>CWS.persistNow('settings-complete-r02'))).toBe(true);await expect(page.locator('#storagePill')).toHaveText('Alles opgeslagen');}
 async function screenshot(page,name){if(artifacts){await fs.mkdir(artifacts,{recursive:true});await page.screenshot({path:path.join(artifacts,name+'.png'),fullPage:true});}}
 test.beforeEach(async({request})=>seed(request));
@@ -46,12 +46,17 @@ test.beforeEach(async({page})=>{
   });
 });
 
+test('daily settings have one grouped overview with calendars, contacts and advanced records kept behind explicit details',async({page,request})=>{
+  const before=await state(request),frame=await open(page);await expect(frame.getByRole('button',{name:'Tabellen',exact:true})).toHaveCount(0);await frame.getByRole('button',{name:'Meer instellingen',exact:true}).click();const cards=frame.locator('#settingsCatalog [data-setting-id]');await expect(cards).toHaveCount(19);const ids=await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.settingId));expect(new Set(ids).size).toBe(ids.length);for(const alias of ['logo','profiel','beveiliging','rollen','rechten','contactpersonen','adressen','werkweek','bedrijfskalender'])expect(ids).not.toContain(alias);await expect(frame.locator('#settingsLegacy')).not.toHaveAttribute('open','');await expect(frame.locator('#side')).toBeHidden();
+  await frame.locator('#settingsCatalog [data-setting-id=opdrachtgevers]').click();const clients=frame.locator('.cws-modal').last();await expect(clients.getByRole('button',{name:'Contactpersonen',exact:true})).toBeVisible();await expect(clients.getByRole('button',{name:'Adressen',exact:true})).toBeVisible();await clients.getByRole('button',{name:'Sluiten',exact:true}).click();await frame.locator('[data-settings-view=kalender]').click();const picker=page.getByTestId('calendar-picker');await expect(picker).toBeVisible();const select=picker.getByRole('combobox');await expect(select.locator('option[value="department:D"]')).toHaveCount(1);await expect(select.locator('option[value="resource:E"]')).toHaveCount(1);await expect(select).toHaveValue('');await picker.locator('..').locator('..').getByRole('button',{name:'Sluiten',exact:true}).click();expect((await state(request)).version).toBe(before.version);expect((await state(request)).state).toEqual(before.state);
+});
+
 test('all thirty settings destinations and the item dialog open without changing records or saving',async({page,request})=>{
   await page.setViewportSize({width:1600,height:1000});const before=await state(request);
-  let frame=await open(page);await screenshot(page,'p60-settings-home');await frame.locator('[data-settings-view="tables"]').click();await expect(frame.locator('#settingsCatalog [data-setting-id]')).toHaveCount(30);await screenshot(page,'p69-settings-catalog');
+  let frame=await open(page);await screenshot(page,'p60-settings-home');await frame.locator('[data-settings-view="tables"]').click();await frame.locator('#settingsLegacy > summary').click();await expect(frame.locator('#settingsLegacyCatalog [data-setting-id]')).toHaveCount(30);await screenshot(page,'p69-settings-catalog');
   const routes=[...tables.map(([id,,,p])=>[id,p]),['algemeen',62],['weergave',62],['portaal',72],['gebruikers',72],['teams',72],['categorieen',72],['labels',72],['fasen',64],['logo',61],['bedrijfskalender',67],['werkweek',66],['rechten',74],['audit',58],['databeheer',58]];
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  for(const [id,p]of routes){frame=await catalog(page);await frame.locator(`#settingsCatalog [data-setting-id="${id}"]`).click();await page.waitForTimeout(80);await screenshot(page,`p${p}-${id}`);}
+  for(const [id,p]of routes){frame=await catalog(page);await frame.locator(`#settingsLegacyCatalog [data-setting-id="${id}"]`).click();await page.waitForTimeout(80);await screenshot(page,`p${p}-${id}`);}
   frame=await catalog(page);await frame.locator('#addBtn').click();await expect(frame.locator('#crudBackdrop')).toBeVisible();await screenshot(page,'p69-new-item-dialog');await frame.locator('#cancelBtn').click();
   expect(errors).toEqual([]);const after=await state(request);expect(after.version).toBe(before.version);expect(after.state).toEqual(before.state);
 });
@@ -126,7 +131,7 @@ test('explicit project status metadata update preserves task rows and the histor
 });
 
 for(const [id,key,field]of [['algemeen','locale','language'],['weergave','display','notes'],['portaal','portalInvites','name'],['teams','teams','name'],['categorieen','categories','code'],['labels','labels','name']])test(`additional settings ${id}: complete record CRUD roundtrip`,async({page,request})=>{
-  let frame=await catalog(page);await frame.locator(`#settingsCatalog [data-setting-id="${id}"]`).click();
+  let frame=await catalog(page);await frame.locator(`#settingsLegacyCatalog [data-setting-id="${id}"]`).click();
   if(['algemeen','weergave'].includes(id))await frame.locator('.cws-modal').last().getByRole('button',{name:'Alle records',exact:true}).click();
   await expect(frame.locator('#dsBackdrop')).toBeVisible();await frame.locator('#dsAdd').click();
   const keyIndex=await frame.locator('#dsRows tr').first().evaluate((el,field)=>{const columns=window.DS?.[window.dsCtx?.moduleId]?.cols;return columns?.findIndex(c=>c[0]===field)??-1;},field).catch(()=>-1);
@@ -134,26 +139,26 @@ for(const [id,key,field]of [['algemeen','locale','language'],['weergave','displa
   await cell.fill(`QA ${id}`);await cell.press('Tab');await persist(page);
   let data=(await state(request)).state.settings.datasets[key];const addedId=data.order[0];expect(data.byId[addedId][field]).toBe(`QA ${id}`);
   const download=page.waitForEvent('download');await frame.locator('#dsExport').click();expect((await download).suggestedFilename()).toContain('.csv');
-  frame=await catalog(page);await frame.locator(`#settingsCatalog [data-setting-id="${id}"]`).click();if(['algemeen','weergave'].includes(id))await frame.locator('.cws-modal').last().getByRole('button',{name:'Alle records',exact:true}).click();
+  frame=await catalog(page);await frame.locator(`#settingsLegacyCatalog [data-setting-id="${id}"]`).click();if(['algemeen','weergave'].includes(id))await frame.locator('.cws-modal').last().getByRole('button',{name:'Alle records',exact:true}).click();
   await expect(frame.locator('#dsRows tr').first()).toContainText(`QA ${id}`);await frame.locator('#dsRows tr').first().getByRole('button',{name:'Verwijder',exact:true}).click();await persist(page);
   data=(await state(request)).state.settings.datasets[key];expect(data.order).not.toContain(addedId);expect(data.byId[addedId]).toBeUndefined();
 });
 
 test('preference forms update canonical display preferences and the calendar week start, preserving legacy fields',async({page,request})=>{
-  let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="weergave"]').click();let dialog=frame.locator('.cws-modal').last();
+  let frame=await catalog(page);await frame.locator('#settingsLegacyCatalog [data-setting-id="weergave"]').click();let dialog=frame.locator('.cws-modal').last();
   await dialog.getByLabel('Thema',{exact:true}).selectOption('dark');await dialog.getByLabel('Dichtheid',{exact:true}).selectOption('comfortable');await dialog.getByLabel('Raster',{exact:true}).selectOption('false');await screenshot(page,'p62-weergave-preview');await dialog.getByRole('button',{name:'Opslaan',exact:true}).click();await persist(page);
   let prefs=(await state(request)).state.settings.preferences;expect(prefs).toMatchObject({theme:'dark',tableDensity:'comfortable',showGrid:false});
-  frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="algemeen"]').click();dialog=frame.locator('.cws-modal').last();await dialog.getByLabel('Week start',{exact:true}).selectOption('0');await dialog.getByRole('button',{name:'Opslaan',exact:true}).click();await persist(page);
+  frame=await catalog(page);await frame.locator('#settingsLegacyCatalog [data-setting-id="algemeen"]').click();dialog=frame.locator('.cws-modal').last();await dialog.getByLabel('Week start',{exact:true}).selectOption('0');await dialog.getByRole('button',{name:'Opslaan',exact:true}).click();await persist(page);
   const saved=(await state(request)).state;expect(saved.settings.datasets.locale.timezone).toBe('Europe/Amsterdam');expect(saved.settings.preferences.weekStart).toBe(0);
   frame=await open(page,'nietwerkbaredagen');await expect(frame.locator('.r02-calendar-month').first().locator('.r02-calendar-dow').first()).toHaveText('Zo');
 });
 
 test('legacy role records and audit export controls bind after their dialog markup exists',async({page,request})=>{
-  page.on('dialog',dialog=>dialog.accept());let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="rechten"]').click();
+  page.on('dialog',dialog=>dialog.accept());let frame=await catalog(page);await frame.locator('#settingsLegacyCatalog [data-setting-id="rechten"]').click();
   await frame.locator('#roleNew').click();await frame.locator('#roleName').fill('QA rollenbeschrijving');await frame.locator('#roleSaveName').click();await persist(page);
   const saved=(await state(request)).state,roleId=Object.keys(saved.roles).find(id=>saved.roles[id].name==='QA rollenbeschrijving');expect(roleId).toBeTruthy();
-  frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="rechten"]').click();await frame.locator('#roleList .pitem').filter({hasText:'QA rollenbeschrijving'}).click();await frame.locator('#roleDelete').click();await persist(page);expect((await state(request)).state.roles[roleId]).toBeUndefined();
-  frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="audit"]').click();const download=page.waitForEvent('download');await frame.locator('#auditExport').click();expect((await download).suggestedFilename()).toBe('audit_log.csv');await frame.locator('#auditClose').click();await expect(frame.locator('#auditBackdrop')).toBeHidden();
+  frame=await catalog(page);await frame.locator('#settingsLegacyCatalog [data-setting-id="rechten"]').click();await frame.locator('#roleList .pitem').filter({hasText:'QA rollenbeschrijving'}).click();await frame.locator('#roleDelete').click();await persist(page);expect((await state(request)).state.roles[roleId]).toBeUndefined();
+  frame=await catalog(page);await frame.locator('#settingsLegacyCatalog [data-setting-id="audit"]').click();const download=page.waitForEvent('download');await frame.locator('#auditExport').click();expect((await download).suggestedFilename()).toBe('audit_log.csv');await frame.locator('#auditClose').click();await expect(frame.locator('#auditBackdrop')).toBeHidden();
 });
 
 test('custom settings item can be created, renamed and removed after reload',async({page,request})=>{
@@ -164,17 +169,17 @@ test('custom settings item can be created, renamed and removed after reload',asy
 });
 
 test('template name, phases, tasks and predecessor picker persist while another template keeps its custom colors',async({page,request})=>{
-  page.on('dialog',dialog=>dialog.accept());let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();await frame.locator('#tplNew').click();await frame.locator('#tplName').fill('QA template');await frame.locator('#tplSaveName').click();await frame.locator('#phAdd').click();await frame.locator('#taskAdd').click();
+  page.on('dialog',dialog=>dialog.accept());let frame=await catalog(page);await frame.locator('#settingsLegacyCatalog [data-setting-id="fasen"]').click();await frame.locator('#tplNew').click();await frame.locator('#tplName').fill('QA template');await frame.locator('#tplSaveName').click();await frame.locator('#phAdd').click();await frame.locator('#taskAdd').click();
   await frame.locator('#tplRows [data-act="predpick"]').nth(1).click();await frame.locator('.tpl-pred-select').selectOption(['1']);await screenshot(page,'p64-template-predecessor-dialog');await frame.locator('.modal-backdrop.show').last().getByRole('button',{name:'Opslaan',exact:true}).click();await persist(page);
   const saved=(await state(request)).state,created=saved.templates.taskSets.find(item=>item.name==='QA template');expect(created.phases).toHaveLength(2);expect(created.phases[0].tasks).toHaveLength(2);expect(created.phases[0].tasks[1].pred).toBeTruthy();expect(saved.templates.taskSets.find(item=>item.id==='TPL').phases[0].color).toBe('#123456');
-  frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();await frame.locator('#tplList .pitem').filter({hasText:'QA template'}).click();await frame.locator('#tplDelete').click();await persist(page);expect((await state(request)).state.templates.taskSets.some(item=>item.id===created.id)).toBe(false);
+  frame=await catalog(page);await frame.locator('#settingsLegacyCatalog [data-setting-id="fasen"]').click();await frame.locator('#tplList .pitem').filter({hasText:'QA template'}).click();await frame.locator('#tplDelete').click();await persist(page);expect((await state(request)).state.templates.taskSets.some(item=>item.id===created.id)).toBe(false);
 });
 
 test('company logo upload, reload and removal preserve the company record',async({page,request,baseURL})=>{
   await withLocalCompanyLogo(baseURL,'internal',async()=>{
-    let frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="logo"]').click();const before=(await state(request)).state.company.name;
+    let frame=await catalog(page);await frame.locator('#settingsLegacyCatalog [data-setting-id="logo"]').click();const before=(await state(request)).state.company.name;
     await frame.locator('#logoInput').setInputFiles({name:'qa-logo.png',mimeType:'image/png',buffer:await fs.readFile(new URL('../../../assets/tasche-logo.png',import.meta.url))});
     await expect.poll(()=>page.evaluate(()=>CWS.getState().company.logo?.name)).toBe('qa-logo.png');await persist(page);
-    frame=await catalog(page);await frame.locator('#settingsCatalog [data-setting-id="logo"]').click();await expect(frame.locator('#logoPreview img')).toBeVisible();await screenshot(page,'p61-logo-uploaded');await frame.locator('#logoDelete').click();await expect.poll(()=>page.evaluate(()=>CWS.getState().company.logo)).toBeNull();await expect(frame.locator('#logoDelete')).toBeEnabled();await persist(page);const saved=(await state(request)).state;expect(saved.company.logo).toBeNull();expect(saved.company.name).toBe(before);
+    frame=await catalog(page);await frame.locator('#settingsLegacyCatalog [data-setting-id="logo"]').click();await expect(frame.locator('#logoPreview img')).toBeVisible();await screenshot(page,'p61-logo-uploaded');await frame.locator('#logoDelete').click();await expect.poll(()=>page.evaluate(()=>CWS.getState().company.logo)).toBeNull();await expect(frame.locator('#logoDelete')).toBeEnabled();await persist(page);const saved=(await state(request)).state;expect(saved.company.logo).toBeNull();expect(saved.company.name).toBe(before);
   });
 });
