@@ -80,6 +80,9 @@ test('R06 support sessions require consent, expose a viewer and reject every pro
   assert.equal((await sessions.onRequestPost(ctx(db,'/api/support-sessions',{method:'POST',body:{action:'start',companyId:'a',consentId:'fake',reason:'x',confirm:'READ_ONLY'}}))).status,403);
   assert.equal((await sessions.onRequestPost(ctx(db,'/api/support-sessions',{email:A,companyId:'a',method:'POST',body:{action:'grant',reason:'x',minutes:60,confirmed:false,confirmation:'TOESTEMMING Werkplaats A'}}))).status,400);
   const started=await startSupport(db),cookie=started.cookie;
+  const ownerSessions=await call(sessions.onRequestGet,db,'/api/support-sessions',{email:A,companyId:'a'});
+  assert.equal(ownerSessions.sessions.length,1);assert.equal(ownerSessions.sessions[0].id,started.id);assert.equal(ownerSessions.sessions[0].consentId,started.consentId);assert.equal(ownerSessions.sessions[0].companyId,'a');assert.equal(ownerSessions.sessions[0].companyName,'Werkplaats A');assert.equal(ownerSessions.sessions[0].status,'active');assert.equal(ownerSessions.sessions[0].readOnly,true);assert.ok(Number.isFinite(Date.parse(ownerSessions.sessions[0].startedAt)));assert.equal(ownerSessions.sessions[0].endedAt,null);
+  assert.equal((await call(sessions.onRequestGet,db,'/api/support-sessions',{email:B,companyId:'b'})).sessions.length,0);
   const list=await call(companies.onRequestGet,db,'/api/companies',{cookie});assert.equal(list.selectedCompanyId,'a');assert.equal(list.companies.length,1);assert.equal(list.companies[0].role,'viewer');assert.equal(list.isPlatformAdmin,false);assert.equal(list.supportSession.readOnly,true);
   const id=await call(identity.onRequestGet,db,'/api/identity',{companyId:'a',cookie});assert.equal(id.role,'viewer');assert.equal(id.supportSession.companyName,'Werkplaats A');
   assert.equal((await state.onRequestGet(ctx(db,'/api/state',{companyId:'a',cookie}))).status,200);
@@ -92,12 +95,14 @@ test('R06 support sessions require consent, expose a viewer and reject every pro
   assert.equal((await sessions.onRequestPost(ctx(db,'/api/support-sessions',{cookie,method:'POST',body:{action:'grant',reason:'bad'}}))).status,403);
   const end=await call(sessions.onRequestPost,db,'/api/support-sessions',{cookie,method:'POST',body:{action:'end'}});assert.equal(end.status,200);assert.match(end.response.headers.get('Set-Cookie'),/Max-Age=0/);
   assert.equal((await state.onRequestGet(ctx(db,'/api/state',{companyId:'a',cookie}))).status,403);
+  const history=await call(sessions.onRequestGet,db,'/api/support-sessions',{email:A,companyId:'a'});assert.equal(history.sessions[0].status,'ended');assert.ok(Number.isFinite(Date.parse(history.sessions[0].endedAt)));
   const events=await db.prepare("SELECT action FROM audit_log WHERE tenant_id='a' AND action LIKE 'support_%' ORDER BY id").all();assert.deepEqual(events.results.map(x=>x.action),['support_consent_granted','support_session_started','support_session_ended']);
 });
 test('R06 revoking consent immediately ends access and expired sessions can still be closed',async t=>{
   const db=await fixture(t),s=await startSupport(db);
   const revoke=await sessions.onRequestPost(ctx(db,'/api/support-sessions',{email:A,companyId:'a',method:'POST',body:{action:'revoke',id:s.consentId}}));assert.equal(revoke.status,200);
   const r=await call(state.onRequestGet,db,'/api/state',{companyId:'a',cookie:s.cookie});assert.equal(r.code,'SUPPORT_SESSION_EXPIRED');
+  const history=await call(sessions.onRequestGet,db,'/api/support-sessions',{email:A,companyId:'a'});assert.equal(history.sessions[0].status,'revoked');assert.equal(history.sessions[0].actorEmail,ADMIN);
   const sessionStatus=await call(sessions.onRequestGet,db,'/api/support-sessions',{cookie:s.cookie});assert.equal(sessionStatus.expired,true);assert.equal(sessionStatus.session.companyName,'Werkplaats A');
   assert.equal((await sessions.onRequestPost(ctx(db,'/api/support-sessions',{cookie:s.cookie,method:'POST',body:{action:'end'}}))).status,200);
   assert.equal((await state.onRequestGet(ctx(db,'/api/state',{companyId:'a',cookie:'cws_support=forged'}))).status,403);

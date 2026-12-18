@@ -1,5 +1,17 @@
 /* Authored UI strings only; customer values are never translation keys. */
 window.CWSLocale?.register({
+  "Actieve supportsessie":{"en":"Active support session","de":"Aktive Supportsitzung"},
+  "Supportsessie beëindigd":{"en":"Support session ended","de":"Supportsitzung beendet"},
+  "Toestemming ingetrokken":{"en":"Permission withdrawn","de":"Zustimmung widerrufen"},
+  "Supportsessie verlopen":{"en":"Support session expired","de":"Supportsitzung abgelaufen"},
+  "Meekijken stoppen":{"en":"Stop support access","de":"Supportzugriff beenden"},
+  "Supportstatus vernieuwen":{"en":"Refresh support status","de":"Supportstatus aktualisieren"},
+  "Wie kijkt mee?":{"en":"Who has support access?","de":"Wer hat Supportzugriff?"},
+  "Verleende toestemmingen":{"en":"Permissions granted","de":"Erteilte Zustimmungen"},
+  "Er zijn nog geen supportsessies.":{"en":"There are no support sessions yet.","de":"Es gibt noch keine Supportsitzungen."},
+  "Support ziet dezelfde bedrijfsgegevens als lezer, geen live beeld van je scherm.":{"en":"Support can read the same company data; this does not share a live view of your screen.","de":"Der Support kann dieselben Unternehmensdaten lesen; eine Live-Ansicht Ihres Bildschirms wird nicht geteilt."},
+  "Gestart":{"en":"Started","de":"Gestartet"},
+  "Beëindigd":{"en":"Ended","de":"Beendet"},
   "Hoe wil je starten?":{"en":"How would you like to start?","de":"Wie möchten Sie starten?"},
   "Mijn Excel importeren":{"en":"Import my Excel","de":"Meine Excel-Datei importieren"},
   "Een branchevoorbeeld gebruiken":{"en":"Use an industry example","de":"Ein Branchenbeispiel verwenden"},

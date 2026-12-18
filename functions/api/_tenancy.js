@@ -16,7 +16,12 @@ export function trialView(row) {
   return {enabled:true,status:!Number.isFinite(start)||!Number.isFinite(end)?'invalid':now<start?'scheduled':now>=end?'expired':'active',startsAt:row.trial_starts_at,endsAt:row.trial_ends_at};
 }
 export function supportSessionView(row) {
-  return row ? {id:row.id,companyId:row.company_id,companyName:row.company_name||null,actorEmail:row.actor_email,reason:row.reason,expiresAt:row.expires_at,readOnly:true} : null;
+  if(!row)return null;
+  const timestamp=value=>value&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)?value.replace(' ','T')+'Z':value||null;
+  const now=Date.now(),expires=Date.parse(row.expires_at),consentExpires=row.consent_expires_at?Date.parse(row.consent_expires_at):expires;
+  const grantorInvalid=Object.hasOwn(row,'grantor_role')&&(row.grantor_role!=='admin'||!Number(row.grantor_active));
+  const status=row.ended_at?'ended':row.revoked_at?'revoked':grantorInvalid||!Number.isFinite(expires)||!Number.isFinite(consentExpires)||Math.min(expires,consentExpires)<=now?'expired':'active';
+  return {id:row.id,companyId:row.company_id,companyName:row.company_name||null,consentId:row.consent_id,actorEmail:row.actor_email,reason:row.reason,startedAt:timestamp(row.created_at),endedAt:timestamp(row.ended_at),expiresAt:row.expires_at,status,readOnly:true};
 }
 export function supportCookie(id, request) {
   return `${SUPPORT_COOKIE}=${encodeURIComponent(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${id?1800:0}${new URL(request.url).protocol==='https:'?'; Secure':''}`;

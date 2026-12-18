@@ -17,7 +17,11 @@ export async function onRequestGet(context){
     const companyId=new URL(context.request.url).searchParams.get('companyId');
     const selected=base.isPlatformAdmin&&companyId?companyId:(await requireCompanyContext(context,{admin:true,allowInactive:true})).tenantId;
     const consents=await base.db.prepare('SELECT * FROM cws_support_consents WHERE company_id=? ORDER BY created_at DESC LIMIT 100').bind(selected).all();
-    const sessions=await base.db.prepare('SELECT * FROM cws_support_sessions WHERE company_id=? ORDER BY created_at DESC LIMIT 100').bind(selected).all();
+    const sessions=await base.db.prepare(`SELECT s.*,co.name AS company_name,c.revoked_at,c.expires_at AS consent_expires_at,m.role AS grantor_role,m.active AS grantor_active
+      FROM cws_support_sessions s JOIN cws_companies co ON co.id=s.company_id
+      JOIN cws_support_consents c ON c.id=s.consent_id AND c.company_id=s.company_id
+      LEFT JOIN cws_memberships m ON m.company_id=c.company_id AND lower(m.email)=lower(c.granted_by)
+      WHERE s.company_id=? ORDER BY s.created_at DESC,s.id DESC LIMIT 100`).bind(selected).all();
     return json({ok:true,companyId:selected,consents:consents.results||[],sessions:(sessions.results||[]).map(supportSessionView)});
   }catch(e){return errorResponse(e);}
 }
