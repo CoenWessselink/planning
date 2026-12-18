@@ -121,6 +121,8 @@ html[data-theme="dark"] body.capacity-r02 .matrix .bad{color:#FFAAA1;background:
 .matrix .period-column.nonworking.within-budget{color:#146b45}
 .matrix .cap-cell-value:empty{display:block;min-height:22px;text-decoration:none}
 .matrix .department-title .sticky{border-left:3px solid #7d98ae}
+.matrix tbody tr:is(.total-row,.department-title)>td{background:#fff!important;color:#142b44!important;font-weight:700}
+.matrix tbody tr:is(.total-row,.department-title) .cap-cell-value{color:inherit!important;font-weight:700}
 .matrix.has-day-weeks #headRow th{top:26px}
 .matrix #weekGroupRow th{height:26px;min-height:26px;padding:4px 8px;top:0;background:#dfe8ef;border-bottom:1px solid #bbcbd9;font-size:12px}
 .matrix #weekGroupRow .calendar-group-lead{left:0;z-index:10;text-align:left;width:calc(var(--label-width) + var(--status-width) + 3 * var(--total-width));min-width:calc(var(--label-width) + var(--status-width) + 3 * var(--total-width))}

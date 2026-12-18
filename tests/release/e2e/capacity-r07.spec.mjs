@@ -39,11 +39,15 @@ async function clippedSummaryHeaderText(frame){
   }));
 }
 test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
-test('all capacity summaries precede projects; frozen available, planned and difference use signed colours and scale without changing totals',async({page},testInfo)=>{
+test('all capacity summaries precede projects and stay neutral while the difference row keeps signed colours and totals',async({page},testInfo)=>{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));const f=await open(page);
   const order=await f.locator('#bodyRows tr').evaluateAll(rows=>rows.map(r=>r.dataset.rowId)),firstProject=order.indexOf('project:p1');expect(firstProject).toBeGreaterThan(0);expect(order.slice(firstProject).every(id=>id.startsWith('project'))).toBe(true);
-  const prod=f.locator('[data-row-id="department:Productie"]');await expect(prod.locator('[data-summary-available]')).toHaveAttribute('data-summary-available','240');await expect(prod.locator('[data-summary-planned]')).toHaveAttribute('data-summary-planned','250');await expect(prod.locator('[data-summary-remaining]')).toHaveText('-10');await expect(prod.locator('[data-summary-remaining]')).toHaveClass(/bad/);
-  await expect(f.locator('[data-row-id="department:Montage"] [data-summary-remaining]')).toHaveClass(/positive/);await expect(f.locator('[data-row-id="department:Engineering"] [data-summary-remaining]')).toHaveClass(/positive/);
+  const prod=f.locator('[data-row-id="department:Productie"]');await expect(prod.locator('[data-summary-available]')).toHaveAttribute('data-summary-available','240');await expect(prod.locator('[data-summary-planned]')).toHaveAttribute('data-summary-planned','250');await expect(prod.locator('[data-summary-remaining]')).toHaveText('-10');await expect(prod.locator('[data-summary-remaining]')).not.toHaveClass(/bad|positive/);
+  for(const id of ['total','department:Productie','department:Montage','department:Engineering']){
+    const row=f.locator('[data-row-id="'+id+'"]');await expect(row.locator('[data-summary-remaining]')).not.toHaveClass(/bad|positive/);
+    const styles=await row.locator('td').evaluateAll(cells=>cells.map(cell=>{const s=getComputedStyle(cell);return {background:s.backgroundColor,color:s.color,bold:Number(s.fontWeight)>=700};}));expect(styles.every(s=>s.background==='rgb(255, 255, 255)'&&s.color==='rgb(20, 43, 68)'&&s.bold),id+' stays neutral').toBe(true);
+  }
+  const difference=f.locator('[data-capacity-metric=difference]');await expect(difference.locator('.capacity-negative').first()).toBeVisible();await expect(difference.locator('.capacity-positive').first()).toBeVisible();expect(await difference.locator('.capacity-negative').first().evaluate(el=>getComputedStyle(el).color)).not.toBe(await difference.locator('.capacity-positive').first().evaluate(el=>getComputedStyle(el).color));
   await expect(f.locator('[data-row-id="project:p1"] [data-summary-available]')).toHaveText('260');
   for(const width of [1440,1280,1024]){
     await page.setViewportSize({width,height:900});await f.evaluate(()=>document.fonts.ready);
