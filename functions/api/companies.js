@@ -1,15 +1,16 @@
 import { assertSameOrigin,errorResponse,httpError,json,optionsResponse } from './_shared.js';
 import { cleanString,readJsonBody } from './_validation.js';
-import { identityContext,listMemberships,selectedCompanyId,companyView,companyCookie,provisionCompany,supportSessionView } from './_tenancy.js';
+import { identityContext,listMemberships,selectedCompanyId,companyView,companyCookie,provisionCompany,supportSessionView,visibleSupportSessions } from './_tenancy.js';
 import { language,requestLanguage } from './_navigation.js';
 import { deliverCompanyWelcome } from './_welcome.js';
 export async function onRequestGet(context) {
   try {
     const {db,identity,isPlatformAdmin,supportSession}=await identityContext(context);
-    if(supportSession){const row=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(supportSession.company_id).first();return json({ok:true,companies:[{...companyView(row),role:'viewer'}],selectedCompanyId:row.id,isPlatformAdmin:false,user:{email:identity.email},signupEnabled:false,supportSession:supportSessionView(supportSession)});}
+    if(supportSession){const row=await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(supportSession.company_id).first();row.access_scope=supportSession.target.accessScope;return json({ok:true,companies:[{...companyView(row),role:'viewer'}],selectedCompanyId:row.id,isPlatformAdmin:false,user:{email:identity.email},signupEnabled:false,supportSession:supportSessionView(supportSession)});}
     const rows=await listMemberships(db,identity.email,context.env||{});
     const selected=selectedCompanyId(context.request),current=rows.find(x=>x.id===selected)||(!selected&&rows.length===1?rows[0]:null);
-    return json({ok:true,companies:rows.map(row=>({...companyView(row),role:row.role})),selectedCompanyId:current?.id||null,isPlatformAdmin,user:{email:identity.email},signupEnabled:String(context.env?.CWS_SIGNUP_ENABLED)==='true'});
+    const activeSupportSessions=current?await visibleSupportSessions(db,current.id,identity.email,current.role==='admin'&&current.access_scope!=='projects'):[];
+    return json({ok:true,companies:rows.map(row=>({...companyView(row),role:row.role})),selectedCompanyId:current?.id||null,isPlatformAdmin,user:{email:identity.email},activeSupportSessions,signupEnabled:String(context.env?.CWS_SIGNUP_ENABLED)==='true'});
   }catch(e){return errorResponse(e);}
 }
 export async function onRequestPost(context) {

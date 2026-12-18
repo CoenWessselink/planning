@@ -77,7 +77,7 @@ function fixture(){
 }
 async function seed(request,baseURL){
   const headers={"X-CWS-Local-User-Email":"local-admin@cws.test",Origin:new URL(baseURL).origin};
-  const existing=await request.get("/api/state?payload=raw-state",{headers});expect(existing.ok()).toBe(true);
+  const existing=await request.get("/api/state?payload=raw-state",{headers});expect(existing.ok(),await existing.text()).toBe(true);
   const baseVersion=Number(existing.headers()["x-cws-version"]||0);
   const saved=await request.put("/api/state",{headers:{...headers,"X-CWS-Destructive-Intent":"import","X-CWS-Destructive-Confirm":String(baseVersion)},data:{baseVersion,state:fixture()}});expect(saved.ok()).toBe(true);
 }
@@ -254,4 +254,47 @@ test.describe("R02 Gantt scherm en opslag",()=>{
     await f.locator('[data-collapse="PH"]').click();
     expect(await f.evaluate(()=>window.CWS_BWS_A3_PRINT.buildPrintModel().rows.length)).toBe(7);
   });
+});
+
+
+test('captured baseline remains fixed while dates, notes and the critical chain change through the real Gantt controls',async({page,request,baseURL})=>{
+ await seed(request,baseURL);page.on('dialog',dialog=>dialog.accept());const f=await open(page);
+ await menu(f,'Planning');await f.locator('#setBaselineBtn').click();
+ const initial=await model(f),baseline=initial.rows.map(row=>({id:row.id,start:row.baselineStart,end:row.baselineEnd,captured:row.baselineCapturedAt}));
+ expect(baseline.filter(row=>row.start)).toHaveLength(5);
+ await f.locator('#criticalBtn').click();await expect.poll(async()=>await f.evaluate(()=>[...CWS_GanttFrameAPI.getUi().critical.ids])).toContain('B');
+ const end=f.locator('#tableRows tr[data-id="C"] input[data-k="end"]');await end.fill('18-12-2026');await end.press('Tab');
+ await expect.poll(async()=>await f.evaluate(()=>[...CWS_GanttFrameAPI.getUi().critical.ids])).toContain('C');expect(await f.evaluate(()=>[...CWS_GanttFrameAPI.getUi().critical.ids])).not.toContain('B');
+ await f.locator('#tableRows tr[data-id="C"] input.taskname').dblclick();await f.locator('#mNotes').fill('Dakrand controleren & terugmelden');await f.locator('#modalSave').click();
+ expect((await model(f)).rows.map(row=>({id:row.id,start:row.baselineStart,end:row.baselineEnd,captured:row.baselineCapturedAt}))).toEqual(baseline);
+ expect(await page.evaluate(()=>CWS.persistNow('baseline-critical-proof'))).toBe(true);
+ await page.locator('#projectHistoryButton').click();await page.locator('.cws-project-history select').first().selectOption(PROJECT);await page.locator('.cws-project-history select').nth(1).selectOption('C');await expect(page.locator('.cws-project-history')).toContainText('Dakrand controleren & terugmelden');await expect(page.locator('.cws-project-history')).toContainText('local-admin@cws.test');await page.locator('.cws-project-history').locator('..').locator('..').locator('.cws-modal-ftr').getByRole('button',{name:'Sluiten',exact:true}).click();
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');const frame=page.frames().find(frame=>frame.url().includes('laag4_gantt.html'));
+ const persisted=await model(frame);expect(persisted.rows.find(row=>row.id==='C').notes).toBe('Dakrand controleren & terugmelden');expect(persisted.sched.C.end).toBe('2026-12-18');expect(persisted.rows.map(row=>({id:row.id,start:row.baselineStart,end:row.baselineEnd,captured:row.baselineCapturedAt}))).toEqual(baseline);
+});
+
+test('clearing both dates returns work to backlog and replacing a baseline removes its obsolete reference with cancel, undo and reload intact',async({page,request,baseURL})=>{
+  await seed(request,baseURL);const f=await open(page),original=await model(f);
+  const capture=async accept=>{page.once('dialog',dialog=>accept?dialog.accept():dialog.dismiss());await menu(f,'Planning');await f.locator('#setBaselineBtn').click();};
+  await capture(true);const captured=await model(f),reference=captured.rows.find(row=>row.id==='C');
+  expect(reference.baselineStart).toBe('2026-12-01');expect(reference.baselineCapturedAt).toBeTruthy();
+  const edit=f.locator('#tableRows tr[data-id="C"] input.taskname');await edit.dblclick();
+  await f.locator('#mStart').fill('');await f.locator('#mName').fill('Do not persist an invalid edit');await f.locator('#modalSave').click();
+  await expect(f.locator('#modalBack')).toHaveClass(/show/);expect(await model(f)).toEqual(captured);
+  await f.locator('#modalClose').click();await edit.dblclick();await f.locator('#mEnd').fill('');await f.locator('#modalSave').click();
+  await expect(f.locator('#modalBack')).toHaveClass(/show/);expect(await model(f)).toEqual(captured);
+  await f.locator('#mStart').fill('');await f.locator('#modalSave').click();await expect(f.locator('#modalBack')).not.toHaveClass(/show/);
+  const unplanned=await model(f);expect(unplanned.rows.find(row=>row.id==='C').unscheduled).toBe(true);expect(unplanned.sched.C).toBeUndefined();
+  await expect(f.locator('.lane[data-id="C"] .gantt-unplanned-label')).toHaveText('Nog in te plannen');
+  expect(unplanned.rows.find(row=>row.id==='C').baselineStart).toBe(reference.baselineStart);
+  await capture(false);expect(await model(f)).toEqual(unplanned);
+  await capture(true);const replaced=await model(f),cleared=replaced.rows.find(row=>row.id==='C');
+  for(const key of ['baselineStart','baselineEnd','baselineCapturedAt'])expect(Object.hasOwn(cleared,key)).toBe(false);
+  expect(replaced.rows.filter(row=>row.baselineStart)).toHaveLength(4);expect(replaced.revisions).toEqual(captured.revisions);
+  expect(replaced.revisions.map(revision=>({rows:revision.snapshot.rows,sched:revision.snapshot.sched}))).toEqual(original.revisions.map(revision=>({rows:revision.snapshot.rows,sched:revision.snapshot.sched})));
+  expect(replaced.rows.map(row=>({id:row.id,predecessor:row.predecessor,hours:row.hours,manualHours:row.manualHours,duration:row.duration}))).toEqual(original.rows.map(row=>({id:row.id,predecessor:row.predecessor,hours:row.hours,manualHours:row.manualHours,duration:row.duration})));
+  await f.locator('#undoBtn').click();expect(await model(f)).toEqual(unplanned);await f.locator('#redoBtn').click();expect(await model(f)).toEqual(replaced);
+  expect(await page.evaluate(()=>CWS.persistNow('baseline-backlog-proof'))).toBe(true);await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');const restored=page.frames().find(frame=>frame.url().includes('laag4_gantt.html'));
+  expect(await model(restored)).toEqual(replaced);await expect(restored.locator('.lane[data-id="C"] .gantt-unplanned-label')).toHaveText('Nog in te plannen');
 });

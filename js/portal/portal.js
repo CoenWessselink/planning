@@ -1,6 +1,7 @@
 (() => {
   "use strict";
   const L=window.CWSLocale, _t=(source,vars)=>L.t(source,vars);
+  L.register({"Hoe wil je starten?": {"en": "How would you like to start?", "de": "Wie möchten Sie beginnen?"}, "Mijn Excel importeren": {"en": "Import my Excel", "de": "Meine Excel-Datei importieren"}, "Een branchevoorbeeld gebruiken": {"en": "Use an industry example", "de": "Ein Branchenbeispiel verwenden"}, "Leeg beginnen": {"en": "Start empty", "de": "Leer beginnen"}, "Later kiezen": {"en": "Choose later", "de": "Später wählen"}, "Je begint zonder voorbeeldgegevens. Je kunt later altijd de importassistent openen.": {"en": "You start without example data. You can open the import assistant later at any time.", "de": "Sie beginnen ohne Beispieldaten. Sie können den Importassistenten jederzeit später öffnen."}, "Bij Excel importeren begin je leeg. Na activering controleer je de import; later importeren blijft mogelijk.": {"en": "Excel import starts with an empty workspace. After activation you review the import; importing later remains possible.", "de": "Der Excel-Import beginnt mit einem leeren Bereich. Nach der Aktivierung prüfen Sie den Import; ein späterer Import bleibt möglich."}, "De basisdemo bevat één voorbeeldproject met fasen, taken, afdelingen, medewerkers en middelen. Voorbeelden zijn herkenbaar en kunnen worden aangepast of verwijderd.": {"en": "The starter demo contains one example project with phases, tasks, departments, employees and equipment. Examples are clearly marked and can be changed or removed.", "de": "Die Basisdemo enthält ein Beispielprojekt mit Phasen, Aufgaben, Abteilungen, Mitarbeitern und Arbeitsmitteln. Beispiele sind erkennbar und können angepasst oder entfernt werden."}});
   const displayPlanName=name=>["CWS Planning maandelijks","CWS Planning jaarlijks"].includes(name)?_t(name):name;
   const $ = (selector) => document.querySelector(selector);
   const esc = (value) =>
@@ -446,6 +447,7 @@
     }
     renderNav();
     renderSupportBanner();
+    window.CWSSupportControls?.watch(extensionContext());
     announceContext();
   }
   function availableTabs() {
@@ -464,7 +466,7 @@
           ["instellingen", _t("Bedrijfsgegevens"), "⚙"],
         );
     }
-    if (company?.role === "admin" || session?.isPlatformAdmin) items.push(["support", _t("Support"), "support"]);
+    if (company || session?.isPlatformAdmin) items.push(["support", _t("Support"), "support"]);
     if (session?.isPlatformAdmin)
       items.push(
         ["platform", _t("Platformbeheer"), "platform"],
@@ -594,28 +596,32 @@
     let saved={};try{saved=JSON.parse(sessionStorage.getItem(key)||'{}');}catch{}
     const defaults = !platform && purchaseDraft ? {name:purchaseDraft.name, contactEmail:purchaseDraft.contactEmail} : {};
     let step=Math.min(saved.created?.company?.id?3:2,Math.max(0,Number(saved.step)||0)),values={requestId:crypto.randomUUID(),name:'',contactEmail:session.user.email,ownerEmail:'',ownerName:'',displayName:'',status:'pending',starterDemo:'1',language:L.get(),personalMessage:'',...defaults,...(saved.values||{})},created=saved.created?.company?.id?saved.created:null;
+    values.starterDemo=values.starterDemo==='import'?'import':values.starterDemo===false||values.starterDemo==='0'?'0':'1';
+    const startLabel=()=>values.starterDemo==='import'?_t('Mijn Excel importeren'):values.starterDemo==='0'?(platform?_t('Lege bedrijfsomgeving'):_t('Leeg beginnen')):platform?_t('Basisdemo met voorbeeldproject'):_t('Een branchevoorbeeld gebruiken');
+    const startInfo=()=>values.starterDemo==='import'?_t('Bij Excel importeren begin je leeg. Na activering controleer je de import; later importeren blijft mogelijk.'):values.starterDemo==='0'?_t('Je begint zonder voorbeeldgegevens. Je kunt later altijd de importassistent openen.'):_t('De basisdemo bevat één voorbeeldproject met fasen, taken, afdelingen, medewerkers en middelen. Voorbeelden zijn herkenbaar en kunnen worden aangepast of verwijderd.');
+    const rememberImport=()=>{if(!platform&&values.starterDemo==='import'&&created?.company?.id)try{const companyId=created.company.id,email=session.user.email.toLowerCase();sessionStorage.setItem('cws.smart-import.start.r01:'+encodeURIComponent(email)+':'+encodeURIComponent(companyId),JSON.stringify({version:1,companyId,email,createdAt:Date.now()}));}catch{}};
     const persist=()=>{const draftValues={...values};delete draftValues.inviteUrl;try{sessionStorage.setItem(key,JSON.stringify({step,values:draftValues,created:created?{company:created.company,emailSent:created.emailSent===true,deliveryStatus:['sent','failed','not_configured','not_sent','sending'].includes(created.deliveryStatus)?created.deliveryStatus:null,welcomeEmail:created.welcomeEmail?{status:['sent','failed','not_configured','not_sent','sending'].includes(created.welcomeEmail.status)?created.welcomeEmail.status:'sending'}:null}:null,updatedAt:new Date().toISOString()}));}catch{}};
     const collect=()=>{Object.assign(values,Object.fromEntries(new FormData($('#dialogForm'))));persist();};
     const draw=()=>{
       const stages=[_t('Bedrijf'),_t('Beheerder'),_t('Controleren'),_t('Gereed')];
       const progress=L.html`<ol class="wizard-steps" aria-label="Voortgang">${stages.map((label,i)=>L.html`<li class="${i===step?'current':i<step?'complete':''}" ${i===step?'aria-current="step"':''}><span>${i+1}</span>${label}</li>`).join('')}</ol>`;
       let body='';
-      if(step===0)body=L.html`<p class="muted">Vul de basis in. Je concept blijft tijdens deze browsersessie bewaard.</p><div class="form-grid">${field('name',_t('Bedrijfsnaam'),values.name,'text','required maxlength=140')}${field('contactEmail',_t('Contactadres'),values.contactEmail,'email','required')}${!platform?field('displayName',_t('Jouw naam'),values.displayName,'text','required maxlength=100'):''}${select('starterDemo',_t('Startgegevens'),values.starterDemo,[['1',_t('Basisdemo met voorbeeldproject')],['0',_t('Lege bedrijfsomgeving')]])}${platform?select('language',_t('Taal basisdemo'),values.language,[['nl','Nederlands'],['en','English'],['de','Deutsch']]):''}</div><p class="muted" data-starter-demo-info>De basisdemo bevat één voorbeeldproject met fasen, taken, afdelingen, medewerkers en middelen. Voorbeelden zijn herkenbaar en kunnen worden aangepast of verwijderd.</p>`;
+      if(step===0)body=L.html`<p class="muted">Vul de basis in. Je concept blijft tijdens deze browsersessie bewaard.</p><div class="form-grid">${field('name',_t('Bedrijfsnaam'),values.name,'text','required maxlength=140')}${field('contactEmail',_t('Contactadres'),values.contactEmail,'email','required')}${!platform?field('displayName',_t('Jouw naam'),values.displayName,'text','required maxlength=100'):''}${select('starterDemo',_t(platform?'Startgegevens':'Hoe wil je starten?'),values.starterDemo,platform?[['1',_t('Basisdemo met voorbeeldproject')],['0',_t('Lege bedrijfsomgeving')]]:[['import',_t('Mijn Excel importeren')],['1',_t('Een branchevoorbeeld gebruiken')],['0',_t('Leeg beginnen')]])}${platform?select('language',_t('Taal basisdemo'),values.language,[['nl','Nederlands'],['en','English'],['de','Deutsch']]):''}</div><p class="muted" data-starter-demo-info>${startInfo()}</p>${!platform?L.html`<button class="button secondary" type="button" data-start-later>${_t('Later kiezen')}</button>`:''}`;
       const trialLabel = _t('14 dagen gratis proberen');
       const trialChoice = () => L.html`<div class="form-grid">${select('startTrial',_t('Startstatus'),trialEntry ? '1' : values.startTrial || '0',[
         ...(trialEntry ? [] : [['0',_t('Abonnement kiezen')]]), ['1',trialLabel]
       ])}</div><p class="muted">${_t('De proefperiode start bij het aanmaken van je bedrijf en stopt automatisch. Je betaalt niets.')}</p>`;
       if(step===1)body=platform?L.html`<p>De eerste beheerder ontvangt pas toegang na acceptatie van een persoonlijke uitnodiging.</p><div class="form-grid">${field('ownerEmail',_t('E-mailadres eerste beheerder'),values.ownerEmail,'email','required')}${field('ownerName',_t('Naam eerste beheerder'),values.ownerName,'text','required maxlength=100')}${select('status',_t('Startstatus'),values.status,[['pending',_t('In afwachting')],['active',_t('Actief · handmatig verleende toegang')]])}<p class="muted wide">Actief geeft na acceptatie direct toegang. Dit registreert geen betaling. Een proefperiode met einddatum stel je in via Toegang en pakket beheren.</p><div class="field wide"><label for="field-personalMessage">Persoonlijk bericht</label><textarea id="field-personalMessage" name="personalMessage" maxlength="2000">${esc(values.personalMessage)}</textarea></div></div>`:L.html`<h3>Je geverifieerde account wordt beheerder</h3><dl class="definition"><dt>Naam</dt><dd>${esc(values.displayName)}</dd><dt>E-mailadres</dt><dd>${esc(session.user.email)}</dd><dt>Rol</dt><dd>Beheerder van ${esc(values.name)}</dd></dl>${offerTrial ? trialChoice() : L.html('<p class="muted">De nieuwe omgeving start in afwachting. Je kunt de bedrijfsgegevens aanvullen; de planning wordt beschikbaar na toegestane activering.</p>')}`;
-      if(step===2)body=L.html`<h3>Controleer je gegevens</h3><dl class="definition"><dt>Bedrijf</dt><dd>${esc(values.name)}</dd><dt>Contact</dt><dd>${esc(values.contactEmail)}</dd><dt>Eerste beheerder</dt><dd>${esc(platform?values.ownerName:values.displayName)}<br>${esc(platform?values.ownerEmail:session.user.email)}</dd><dt>Startstatus</dt><dd>${esc(trialSelected()?trialLabel:labels[platform?values.status:'pending'])}</dd><dt>Startgegevens</dt><dd>${values.starterDemo==='0'?_t('Lege bedrijfsomgeving'):_t('Basisdemo met voorbeeldproject')}</dd></dl><p class="muted">${_t('Er wordt één nieuwe bedrijfsomgeving gemaakt.')} ${platform?_t('De gekozen toegang wordt toegepast zodra de eerste beheerder de uitnodiging accepteert.') : purchasePlanId?_t("Je gekozen pakket gaat mee naar de factuurgegevens; je bevestigt de betaling pas daarna."):trialSelected()?_t('De proefperiode start bij het aanmaken van je bedrijf en stopt automatisch. Je betaalt niets.'):_t("Kies na het aanmaken een beschikbaar abonnement.")}</p>`;
+      if(step===2)body=L.html`<h3>Controleer je gegevens</h3><dl class="definition"><dt>Bedrijf</dt><dd>${esc(values.name)}</dd><dt>Contact</dt><dd>${esc(values.contactEmail)}</dd><dt>Eerste beheerder</dt><dd>${esc(platform?values.ownerName:values.displayName)}<br>${esc(platform?values.ownerEmail:session.user.email)}</dd><dt>Startstatus</dt><dd>${esc(trialSelected()?trialLabel:labels[platform?values.status:'pending'])}</dd><dt>Startgegevens</dt><dd>${startLabel()}</dd></dl><p class="muted">${_t('Er wordt één nieuwe bedrijfsomgeving gemaakt.')} ${platform?_t('De gekozen toegang wordt toegepast zodra de eerste beheerder de uitnodiging accepteert.') : purchasePlanId?_t("Je gekozen pakket gaat mee naar de factuurgegevens; je bevestigt de betaling pas daarna."):trialSelected()?_t('De proefperiode start bij het aanmaken van je bedrijf en stopt automatisch. Je betaalt niets.'):_t("Kies na het aanmaken een beschikbaar abonnement.")}</p>`;
       if(step===3)body=L.html`<div class="onboarding-complete"><span class="success-icon" aria-hidden="true">✓</span><h3>${esc(created.company.name)} staat klaar</h3><p>${platform?_t('De eerste beheerder moet de persoonlijke uitnodiging accepteren.'):trialActive()?L.html`<span data-trial-ready>${_t('Einde proefperiode')} <time datetime="${esc(created.company.trial.endsAt)}">${esc(new Date(created.company.trial.endsAt).toLocaleString(L.locale(),{dateStyle:'long',timeStyle:'short'}))}</time></span>`:purchasePlanId?_t('Je geverifieerde account is als beheerder gekoppeld. Ga verder met je gekozen pakket en controleer de factuurgegevens.'):_t('Je geverifieerde account is als beheerder gekoppeld. Kies je abonnement om de planning te activeren.')}</p>${created.company.starterDemo?L.html('<div class="banner" data-starter-demo-ready><strong>Basisdemo staat klaar</strong><p>Je kunt direct het voorbeeldproject bekijken en oefenen zodra je toegang actief is.</p></div>'):''}${created.inviteUrl?field('inviteUrl',_t('Persoonlijke uitnodigingslink'),created.inviteUrl,'text','readonly'):''}${created.inviteUrl?button(_t('Link kopiëren'),'copy-owner-invite',true):platform?button(_t('Uitnodigingslink vernieuwen'),'reissue-owner',true):''}<p class="muted">${platform?(created.emailSent?_t('De uitnodigingsmail is verstuurd. Controleer of de eerste beheerder deze heeft ontvangen.'):created.deliveryStatus==='sending'?_t('De verzendstatus van de uitnodigingsmail is niet bevestigd. Deel zo nodig de link met de bedoelde persoon.'):created.deliveryStatus==='failed'?_t('De uitnodigingsmail kon niet worden verstuurd. Deel de link met de bedoelde persoon.'):_t('Er is geen uitnodigingsmail verstuurd. Deel de link met de bedoelde persoon.'))+_t(' Een uitnodigingslink is zeven dagen geldig.'):_t('Je nieuwe bedrijf staat onder Jouw bedrijven.')+(created.welcomeEmail?' '+_t(created.welcomeEmail.status==='sent'?'De welkomstmail is aangeboden aan de maildienst. Controleer je inbox.':created.welcomeEmail.status==='sending'?'De verzendstatus van de welkomstmail is niet bevestigd. Je kunt hier verdergaan.':'De welkomstmail is niet verstuurd. Je kunt hier verdergaan.'):'')}</p></div>`;
       dialog(platform?_t('Bedrijf toevoegen'):_t('Je bedrijfsomgeving aanmaken'),progress+body+(step>0&&step<3?L.html('<button class="button secondary wizard-back" type="button" data-wizard-back>Vorige stap</button>'):''),async(current)=>{
         Object.assign(values,current);persist();
         if(step<2){step++;persist();draw();return false;}
         if(step===2){
-          created=await api(platform?'/api/platform':'/api/companies',{method:'POST',body:platform?{...values,starterDemo:values.starterDemo!=='0',inviteOwner:true}:{action:'create',requestId:values.requestId,name:values.name,contactEmail:values.contactEmail,displayName:values.displayName,language:L.get(),...(trialSelected()?{startTrial:true}:{}),starterDemo:values.starterDemo!=='0'}});
-          step=3;persist();await refreshSession(!platform);if(!platform)clearCompanyNavigation();await render();draw();return false;
+          created=await api(platform?'/api/platform':'/api/companies',{method:'POST',body:platform?{...values,starterDemo:values.starterDemo==='1',inviteOwner:true}:{action:'create',requestId:values.requestId,name:values.name,contactEmail:values.contactEmail,displayName:values.displayName,language:L.get(),...(trialSelected()?{startTrial:true}:{}),starterDemo:values.starterDemo==='1'}});
+          step=3;rememberImport();persist();await refreshSession(!platform);if(!platform)clearCompanyNavigation();await render();draw();return false;
         }
-        try{sessionStorage.removeItem(key);}catch{}
+        rememberImport();try{sessionStorage.removeItem(key);}catch{}
         if(platform)navigate('platform');
         else if(trialActive())await chooseCompany(created.company.id,true);
         else if(purchasePlanId || onboardingEntry)await chooseCompany(created.company.id,false,true);
@@ -623,6 +629,8 @@
         toast(_t('Bedrijfsomgeving aangemaakt.'));
       },step<2?_t('Volgende stap'):step===2?_t('Bedrijf aanmaken'):trialActive()?_t('Open planning'):!platform&&(purchasePlanId || onboardingEntry)?_t('Verder naar factuurgegevens'):_t('Afronden'));
       $('#dialogBody').oninput=collect;
+      $('#field-starterDemo')?.addEventListener('change',()=>{collect();$('#dialogBody [data-starter-demo-info]').textContent=startInfo();});
+      $('#dialogBody [data-start-later]')?.addEventListener('click',()=>{$('#field-starterDemo').value='0';collect();$('#dialogBody [data-starter-demo-info]').textContent=startInfo();});
       $('#dialogBody [data-wizard-back]')?.addEventListener('click',()=>{collect();step--;persist();draw();});
       $('#dialogBody [data-action="reissue-owner"]')?.addEventListener('click',async()=>{try{const result=await api('/api/platform',{method:'POST',body:{action:'reissue-owner',companyId:created.company.id}});created={...created,...result};persist();draw();}catch(e){toast(e.message);}});
       $('#dialogBody [data-action="copy-owner-invite"]')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(created.inviteUrl);toast(_t('Uitnodigingslink gekopieerd.'));}catch{toast(_t('Selecteer de link om deze te kopiëren.'));}});
@@ -660,7 +668,7 @@
     document.querySelector('#supportSessionBanner')?.remove();
     if(!session?.supportSession)return;
     const support=session.supportSession,banner=document.createElement('div');banner.id='supportSessionBanner';banner.className='support-session-banner';banner.setAttribute('role','status');
-    banner.innerHTML=L.html`<div><strong>Supportsessie · alleen lezen · ${esc(company?.name)}</strong><span>${esc(support.reason)} · eindigt om ${new Date(support.expiresAt).toLocaleTimeString(L.locale(),{hour:'2-digit',minute:'2-digit'})}</span></div><button class="button secondary" type="button">Supportsessie beëindigen</button>`;
+    banner.innerHTML=L.html`<div><strong>Supportsessie · alleen lezen · ${esc(company?.name)}</strong><span>${esc(support.actorEmail)} · ${esc(support.targetEmail)} · ${esc(support.projectId||_t('Huidige CWS-toegang'))} · ${esc(support.reason)} · ${esc(_t('Aparte CWS-weergave; geen schermspiegeling.'))} · ${esc(_t('Eindigt om'))} ${new Date(support.expiresAt).toLocaleTimeString(L.locale(),{hour:'2-digit',minute:'2-digit'})}</span></div><button class="button secondary" type="button">Supportsessie beëindigen</button>`;
     document.querySelector('.portal-header').after(banner);banner.querySelector('button').addEventListener('click',async()=>{await fetch('/api/support-sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'end'})});location.href=CWSUI.url('/beheer/?tab=platform');});
   }
   async function dataRequestView(platform=false) {
@@ -1123,13 +1131,15 @@
     },
     async aanvragen() {
       const result = await api("/api/enquiries");
-      const rows = result.enquiries || [];
+      const rows = result.enquiries || [],trialRegistrations=result.trialRegistrations||[];
+      const trialWords=({en:['Registered trial workspaces','Contact / company','Registered','Start','End','Status','Workspace','Only the confirmed workspace trial dates are shown here. A short demo sign-in grant is not a trial activation.'],de:['Registrierte Testbereiche','Kontakt / Unternehmen','Registriert','Beginn','Ende','Status','Unternehmensbereich','Hier stehen die bestätigten Testdaten des Unternehmensbereichs. Ein kurzlebiger Demo-Anmeldelink ist keine Testaktivierung.']})[L.get()]||['Geregistreerde proefomgevingen','Contact / bedrijf','Aangemeld','Begin','Einde','Status','Bedrijfsomgeving','Hier staan de vastgelegde proefdatums van de bedrijfsomgeving. Een korte demo-inloglink is geen activering van een proefperiode.'];
+      const trialPanel=panel(trialWords[0],trialWords[7],trialRegistrations.length?L.html`<div class="table-wrap"><table data-trial-registrations><thead><tr>${trialWords.slice(1,6).map(word=>L.html`<th>${esc(word)}</th>`).join('')}<th></th></tr></thead><tbody>${trialRegistrations.map(row=>L.html`<tr data-trial-company="${esc(row.companyId)}"><td><strong>${esc(row.company)}</strong><small>${esc(row.contactName)} · ${esc(row.contactEmail)}</small></td><td>${date(row.createdAt)}</td><td>${date(row.trial.startsAt)}</td><td>${date(row.trial.endsAt)}</td><td>${status(row.trial.status)}</td><td><a href="?tab=platform&amp;company=${encodeURIComponent(row.companyId)}&amp;section=modules">${esc(trialWords[6])}</a></td></tr>`).join('')}</tbody></table></div>`:empty(trialWords[0],_t('Nog geen aanvragen')));
       return {
         html:
           heading(
             _t("Aanvragen"),
             _t("Contact- en demonstratieaanvragen vanaf de website."),
-          ) +
+          ) +trialPanel+
           panel(
             _t("Binnengekomen aanvragen"),
             L.text`${rows.length} aanvragen`,
@@ -1411,6 +1421,9 @@
   }
   function platformCompanyDialog(c) {
     const selected = c.moduleIds || ["*"];
+    const trialText=(nl,en,de)=>({en,de})[L.get()]||nl;
+    L.register({"Leg een reden vast voor het verlengen of opnieuw activeren van deze proefperiode.":{en:"Record a reason for extending or reactivating this trial.",de:"Geben Sie einen Grund für die Verlängerung oder Reaktivierung dieser Testphase an."},"De proefperiode is elders gewijzigd. Open de actuele bedrijfsgegevens opnieuw.":{en:"The trial was changed elsewhere. Reopen the current company details.",de:"Die Testphase wurde andernorts geändert. Öffnen Sie die aktuellen Firmendaten erneut."},"Ongeldige proefperiodevergelijking.":{en:"Invalid trial comparison.",de:"Ungültiger Vergleich der Testphase."}});
+    const chosenDate=(value,original)=>value===(original||'').slice(0,16)?original||null:value?value+':00.000Z':null;
     dialog(
       c.name,
       L.html`<div class="form-grid">${field("name", _t("Bedrijfsnaam"), c.name, "text", "required")}${field("contactEmail", _t("Contactadres"), c.contactEmail, "email", "required")}${select(
@@ -1423,7 +1436,7 @@
           ["paused", _t("Gepauzeerd")],
           ["archived", _t("Gearchiveerd")],
         ],
-      )}${field("seatLimit", _t("Gebruikerslimiet"), c.seatLimit || "", "number", 'min="1" max="100000"')}${field("planKey", _t("Pakketcode"), c.planKey || "custom", "text", "required")}${field("fileQuotaMB", _t("Documentopslag (MB)"), Math.round(c.fileQuotaBytes / 1048576), "number", 'min="0" max="10240"')}${select("trialEnabled", _t("Afzonderlijke proefperiode"), c.trial?.enabled ? "1" : "0", [["0",_t("Niet ingesteld")],["1",_t("Ingeschakeld")]])}${field("trialStart", _t("Begin proefperiode (UTC)"), c.trial?.startsAt?.slice(0,16) || "", "datetime-local")}${field("trialEnd", _t("Einde proefperiode (UTC)"), c.trial?.endsAt?.slice(0,16) || "", "datetime-local")}</div><p class="muted">Een proefperiode heeft eigen begin- en einddatums. Deze instelling registreert geen betaling en wijzigt geen vastgelegde facturen.</p>${companyModules(c, true)}`,
+      )}${field("seatLimit", _t("Gebruikerslimiet"), c.seatLimit || "", "number", 'min="1" max="100000"')}${field("planKey", _t("Pakketcode"), c.planKey || "custom", "text", "required")}${field("fileQuotaMB", _t("Documentopslag (MB)"), Math.round(c.fileQuotaBytes / 1048576), "number", 'min="0" max="10240"')}${select("trialEnabled", _t("Afzonderlijke proefperiode"), c.trial?.enabled ? "1" : "0", [["0",_t("Niet ingesteld")],["1",_t("Ingeschakeld")]])}${field("trialStart", _t("Begin proefperiode (UTC)"), c.trial?.startsAt?.slice(0,16) || "", "datetime-local")}${field("trialEnd", _t("Einde proefperiode (UTC)"), c.trial?.endsAt?.slice(0,16) || "", "datetime-local")}${field("trialReason", trialText("Reden voor verlengen of opnieuw activeren","Reason for extension or reactivation","Grund für Verlängerung oder Reaktivierung"), "", "text", "maxlength=500")}</div><p class="muted">Een proefperiode heeft eigen begin- en einddatums. Deze instelling registreert geen betaling en wijzigt geen vastgelegde facturen.</p>${companyModules(c, true)}`,
       async (values, form) => {
         // Preserve the original package order independently of the visual groups.
         const checked = new FormData(form).getAll("moduleIds");
@@ -1442,7 +1455,7 @@
             seatLimit: values.seatLimit ? Number(values.seatLimit) : null,
             planKey: values.planKey,
             fileQuotaBytes: Number(values.fileQuotaMB) * 1048576,
-            trial: { enabled: values.trialEnabled === "1", startsAt: values.trialStart ? values.trialStart+":00.000Z" : null, endsAt: values.trialEnd ? values.trialEnd+":00.000Z" : null },
+            trial: { enabled: values.trialEnabled === "1", startsAt: chosenDate(values.trialStart,c.trial?.startsAt), endsAt: chosenDate(values.trialEnd,c.trial?.endsAt), reason:values.trialReason, expected:{enabled:Boolean(c.trial?.enabled),startsAt:c.trial?.startsAt||null,endsAt:c.trial?.endsAt||null} },
             moduleIds,
           },
         });
@@ -1451,6 +1464,9 @@
         toast(_t("Bedrijf bijgewerkt."));
       },
     );
+    const reason=$('#field-trialReason'),updateTrialReason=()=>{reason.required=$('#field-trialEnabled').value==='1'&&Boolean(c.trial?.endsAt)&&(Date.parse(chosenDate($('#field-trialEnd').value,c.trial?.endsAt))>Date.parse(c.trial.endsAt)||!c.trial.enabled);};
+    for(const id of ['#field-trialEnabled','#field-trialEnd'])$(id).addEventListener('input',updateTrialReason);updateTrialReason();
+
   }
   async function invitationView() {
     const token = new URLSearchParams(location.search).get("token");
@@ -1546,7 +1562,7 @@
       if (company?.accessScope==="projects" && company.moduleIds?.includes("gantt") &&
           !session.isPlatformAdmin && !session.supportSession && !onboardingEntry &&
           !purchasePlanId && !purchaseDraft && !purchaseWarning &&
-          session.companies.length===1 && canOpenPlanning(company)) {
+          session.companies.length===1 && canOpenPlanning(company) && tab!=="support") {
         location.replace(CWSUI.url("/app/?app=gantt"));
         return;
       }
@@ -1568,7 +1584,7 @@
         entry.searchParams.delete("expectedCompany"); entry.searchParams.delete("invite");
         history.replaceState({}, "", entry);
       }
-      if (!company && !availableTabs().some(([id]) => id === tab && id !== "overzicht")) tab = "bedrijven";
+      if (!company && !(session.isPlatformAdmin && tab === "dossier") && !availableTabs().some(([id]) => id === tab && id !== "overzicht")) tab = "bedrijven";
       // A purchase started on the website resumes at checkout after Access.
       // Do not change the selected company or guess between memberships. An
       // ambiguous account still gets the explicit company chooser below.

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {fileURLToPath} from 'node:url';
 import {DEFAULT_STATE_JSON} from '../../../functions/api/_shared.js';
 import {internalCompanyStorage} from '../helpers/internal-company.mjs';
 
@@ -62,7 +63,7 @@ test('undated task imports use the real Gantt preview and keep dates empty throu
   const dialog=await open(page);await paste(dialog,'Projectnummer\tTaak-ID\tTaak\tUren\n12\tUNDATED\tNog uitwerken\t40');
   await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('tasks');await next(dialog);await next(dialog);
   await dialog.locator('[data-si-gantt-show]').click();await expect(dialog.locator('[data-si-reader] .revision-activities')).toContainText('Nog uitwerken');
-  await expect(dialog.locator('[data-si-reader] .reader-bars [data-gantt-task]')).toHaveCount(0);
+  await expect(dialog.locator('[data-si-reader] .reader-bars [data-task-bar]')).toHaveCount(0);
   expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP)).toBeUndefined();
   await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');await dialog.locator('[data-si-open]').click();
   let f=page.frameLocator('#appFrame');await expect(f.locator('#tableRows tr[data-id]')).toHaveCount(1);await expect(f.locator('#lanes')).toContainText('Nog in te plannen');
@@ -90,4 +91,143 @@ test('a real local OCR worker reads a photo, keeps the source visible and saves 
   await next(dialog);await next(dialog);await expect(dialog).toContainText('1 toevoegen');await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
   expect(external).toEqual([]);const imported=Object.values((await projects(page)).byId).find(p=>p.nr==='0014');expect(imported).toMatchObject({name:'Hal Noord',needHours:80});expect(imported.importSource.regions.hours).toMatchObject({reviewed:true});
   expect(await page.evaluate(()=>JSON.stringify(CWS.getState()).includes('data:image/png;base64'))).toBe(false);
+});
+
+test('a colored Excel raster needs explicit meanings and preserves interrupted periods, unknown hours, preview, reload and undo',async({page})=>{
+  const dialog=await open(page);
+  for(const name of ['planboard-fields','planboard-excel'])if(!await page.evaluate(name=>!!window[name==='planboard-fields'?'CWSBoardFields':'CWSBoardExcel'],name))await page.addScriptTag({url:'/js/core/'+name+'.js'});
+  const bytes=await page.evaluate(()=>{
+    const columns=['Projectnummer','Taak-ID','Taak','Uren','2026-12-14','2026-12-15','2026-12-16','2026-12-17'].map((name,i)=>({id:'c'+i,name}));
+    const cells={c0:'12',c1:'RASTER',c2:'Raster lassen',c3:''};for(const i of [4,5,7])cells['c'+i]={text:'',style:{color:'#123456'}};
+    return Array.from(CWSBoardExcel.write({name:'Raster',document:{columns,rows:[{id:'one',cells}],merges:[]}}));
+  });
+  await dialog.locator('[data-si-file]').setInputFiles({name:'raster.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(bytes)});
+  await next(dialog);await dialog.locator('[data-si-layout]').selectOption('grid');
+  await expect(dialog.locator('[data-si-option=target]')).toHaveValue('tasks');
+  await dialog.locator('[data-si-color]').selectOption('planning');
+  await next(dialog);await next(dialog);await expect(dialog).toContainText('Bevestig het datumgebied');
+  expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP)).toBeUndefined();
+  await dialog.locator('[data-si-back]').click();await dialog.locator('[data-si-grid=confirmed]').check();
+  await next(dialog);await expect(dialog).toContainText('2 toevoegen');
+  await dialog.locator('[data-si-gantt-show]').click();await expect(dialog.locator('[data-si-reader] .reader-bars [data-task-bar]')).toHaveCount(2);
+  await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+  const saved=await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP);
+  expect(saved.rows.filter(row=>row.type==='task').map(row=>row.manualHours)).toEqual([null,null]);
+  expect(saved.rows.map(row=>saved.sched[row.id]).filter(Boolean).map(sc=>[sc.start,sc.end])).toEqual([['2026-12-14','2026-12-15'],['2026-12-17','2026-12-17']]);
+  expect(await page.evaluate(()=>CWS.getState().planningAssignments||[])).toHaveLength(0);
+  await dialog.locator('[data-si-undo]').click();await expect(dialog.locator('[data-si-error]')).toHaveText('Import teruggedraaid en centraal opgeslagen.');
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP)).toBeUndefined();
+});
+test('unmapped source columns stay visible and need an explicit skip decision before import',async({page})=>{
+  const dialog=await open(page);await paste(dialog,'Projectnummer\tProjectnaam\tHerkomstcode\n14\tNieuwe hal\tABC-42');
+  await preview(dialog);await expect(dialog.locator('.si-coverage')).toContainText('Herkomstcode');await expect(dialog).toContainText('Controleer de niet gekoppelde kolommen');
+  await next(dialog);await expect(dialog.locator('[data-si-next]')).toBeDisabled();
+  await dialog.locator('[data-si-coverage]').check();await expect(dialog.locator('[data-si-next]')).toBeEnabled();await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+});
+
+test('calendar import previews explicit nonworking exceptions, persists them and supports scoped undo',async({page})=>{
+  const dialog=await open(page),before=await page.evaluate(()=>structuredClone(CWS.getState().settings.calendar));
+  await paste(dialog,'Datum\tNiet werkbaar\n2026-12-24\tja');await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('calendar');
+  await next(dialog);await next(dialog);await expect(dialog).toContainText('Bevestig de doelkalender');
+  expect(await page.evaluate(()=>CWS.getState().settings.calendar)).toEqual(before);
+  await dialog.locator('[data-si-back]').click();await dialog.locator('[data-si-option=calendarConfirmed]').check();await next(dialog);
+  await expect(dialog).toContainText('1 toevoegen');await expect(dialog.locator('.si-diff')).toContainText('2026-12-24');
+  await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+  expect(await page.evaluate(()=>CWS.getState().settings.calendar.overrides['2026-12-24'])).toBe(true);
+  await dialog.locator('[data-si-undo]').click();await expect(dialog.locator('[data-si-error]')).toHaveText('Import teruggedraaid en centraal opgeslagen.');
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await page.evaluate(()=>CWS.getState().settings.calendar)).toEqual(before);
+});
+
+test('a confirmed transposed source imports its real values and keeps original field coordinates',async({page})=>{
+ const dialog=await open(page);await paste(dialog,'Projectnummer\t0014\nProjectnaam\tGedraaid project\nUren\t16');
+ const source=dialog.locator('[data-si-region-sheet]').first();await source.locator('summary').click();await source.locator('[data-si-region-transpose]').check();await source.locator('[data-si-region-apply]').click();await expect(dialog.locator('[data-si-error]')).toContainText('Bevestig het gekozen bronbereik');
+ await source.locator('[data-si-region-confirm]').check();await source.locator('[data-si-region-apply]').click();
+ await expect(dialog.locator('[data-si-sheet]:checked')).toHaveCount(1);await preview(dialog);await expect(dialog).toContainText('1 toevoegen');await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+ const project=await page.evaluate(()=>Object.values(CWS.getState().projects.byId).find(p=>p.nr==='0014'));expect(project).toMatchObject({name:'Gedraaid project',needHours:16});expect(project.importSource.cells.nr).toMatchObject({sheet:'Geplakte cellen',row:1,column:1});expect(project.importSource.cells.name).toMatchObject({sheet:'Geplakte cellen',row:2,column:1});
+});
+test('separate table blocks can be chosen together without importing repeated headings as projects',async({page})=>{
+ const dialog=await open(page);await paste(dialog,'Projectnummer\tProjectnaam\n0014\tEerste blok\n\nProjectnummer\tProjectnaam\n0015\tTweede blok');
+ for(const proposal of ['0','1']){const source=dialog.locator('[data-si-region-sheet="Geplakte cellen"]');if(!await source.locator('[data-si-region-proposal]').isVisible())await source.locator('summary').click();await source.locator('[data-si-region-proposal]').selectOption(proposal);await source.locator('[data-si-region-confirm]').check();await source.locator('[data-si-region-apply]').click();}
+ await expect(dialog.locator('[data-si-sheet]:checked')).toHaveCount(2);await preview(dialog);await expect(dialog).toContainText('2 toevoegen');await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');const imported=Object.values((await projects(page)).byId).filter(p=>['0014','0015'].includes(p.nr));expect(imported).toHaveLength(2);expect(imported.map(p=>p.name)).toEqual(['Eerste blok','Tweede blok']);
+});
+
+test('project and task files form one confirmed composite import with the same Gantt preview and saved identities',async({page})=>{
+ const dialog=await open(page);await dialog.locator('[data-si-file]').setInputFiles([{name:'Projecten.csv',mimeType:'text/csv',buffer:Buffer.from('Projectnummer;Projectnaam\n0014;Samengevoegd project')},{name:'Taken.csv',mimeType:'text/csv',buffer:Buffer.from('Projectnummer;Taak-ID;Taak;Start;Einde;Uren\n0014;T1;Samengevoegde taak;2026-12-14;2026-12-15;24')}]);
+ await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('mixed');await dialog.locator('[data-si-part-target="Taken.csv"]').selectOption('tasks');
+ await next(dialog);await next(dialog);await expect(dialog).toContainText('Controleer en bevestig de project- en resource-identiteiten');
+ expect(await page.evaluate(()=>Object.values(CWS.getState().projects.byId).some(p=>p.nr==='0014'))).toBe(false);
+ await dialog.locator('[data-si-back]').click();await dialog.locator('[data-si-option=combinedKeysConfirmed]').check();await next(dialog);await expect(dialog).toContainText('2 toevoegen');
+ await dialog.locator('[data-si-gantt-show]').click();await expect(dialog.locator('[data-si-reader] .revision-activities')).toContainText('Samengevoegde taak');
+ await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+ const saved=await page.evaluate(()=>{const state=CWS.getState(),project=Object.values(state.projects.byId).find(p=>p.nr==='0014');return {project,model:state.ganttV2.byProject[project.id]};});expect(saved.model.rows).toHaveLength(1);expect(saved.model.rows[0]).toMatchObject({name:'Samengevoegde taak',manualHours:24});expect(saved.model.sched[saved.model.rows[0].id]).toMatchObject({start:'2026-12-14',end:'2026-12-15'});
+ await dialog.locator('[data-si-undo]').click();await expect(dialog.locator('[data-si-error]')).toHaveText('Import teruggedraaid en centraal opgeslagen.');await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await page.evaluate(()=>Object.values(CWS.getState().projects.byId).some(p=>p.nr==='0014'))).toBe(false);
+});
+
+test('derived dates and crew hours require explicit confirmation and keep progress, actual hours and milestones separate',async({page})=>{
+ const dialog=await open(page);await paste(dialog,'Projectnummer\tTaak-ID\tTaak\tStart\tDuur\tAantal personen\tUren per persoon per dag\tVoortgang %\tBestede uren\tResterende uren\tMachine-uren\tMijlpaal\tVoorgangers\n12\tA\tPloegwerk\t2026-12-14\t2\t3\t8\t50%\t8\t40\t6\tnee\t\n12\tB\tVervolg\t\t1\t\t\t\t\t\t\tnee\tAFS\n12\tC\tControlepunt\t2026-12-19\t0\t\t\t\t\t\t\tja\t');
+ await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('tasks');await next(dialog);await next(dialog);await expect(dialog).toContainText('Bevestig de afgeleide datums');expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP)).toBeUndefined();
+ await dialog.locator('[data-si-back]').click();await dialog.locator('[data-si-option=derivedConfirmed]').check();await next(dialog);await expect(dialog).toContainText('3 toevoegen');await expect(dialog).toContainText('3 × 8 × 2 = 48');
+ await dialog.locator('[data-si-gantt-show]').click();await expect(dialog.locator('[data-si-reader] .reader-bars [data-task-bar]')).toHaveCount(2);await expect(dialog.locator('[data-si-reader] .reader-bars [data-milestone]')).toHaveCount(1);
+ await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+ const saved=await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP),work=saved.rows.find(row=>row.importSource?.taskId==='A'),nextTask=saved.rows.find(row=>row.importSource?.taskId==='B'),milestone=saved.rows.find(row=>row.importSource?.taskId==='C');
+ expect(work).toMatchObject({manualHours:48,progress:50,actualHours:8,remainingHours:40,machineHours:6,status:'In uitvoering'});expect(saved.sched[work.id]).toMatchObject({start:'2026-12-14',end:'2026-12-15'});expect(saved.sched[nextTask.id]).toMatchObject({start:'2026-12-16',end:'2026-12-16'});expect(nextTask.manualHours).toBeNull();expect(milestone.milestone).toBe(true);expect(saved.sched[milestone.id]).toMatchObject({start:'2026-12-19',end:'2026-12-19',workdays:0});
+ await dialog.locator('[data-si-undo]').click();await expect(dialog.locator('[data-si-error]')).toHaveText('Import teruggedraaid en centraal opgeslagen.');await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP)).toBeUndefined();
+});
+
+test('an independently authored native Excel workbook keeps formatted code zeroes and 1904-system dates',async({page})=>{
+ const dialog=await open(page);await dialog.locator('[data-si-file]').setInputFiles(fileURLToPath(new URL('../fixtures/smart-import-native-formats.xlsx',import.meta.url)));await preview(dialog);await expect(dialog).toContainText('1 toevoegen');await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+ const project=await page.evaluate(()=>Object.values(CWS.getState().projects.byId).find(project=>project.nr==='000014'));expect(project).toMatchObject({name:'Getallen en datums',start:'2026-12-14',end:'2026-12-15',needHours:8.5});
+});
+
+test('confirmed complementary task files merge hours without importing missing names or hiding source conflicts',async({page})=>{
+ const dialog=await open(page);await dialog.locator('[data-si-file]').setInputFiles([{name:'Taken.csv',mimeType:'text/csv',buffer:Buffer.from('Projectnummer;Taak-ID;Taak\n12;T1;Gekoppelde taak')},{name:'Uren.csv',mimeType:'text/csv',buffer:Buffer.from('Projectnummer;Taak-ID;Uren\n12;T1;48')}]);
+ await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('tasks');await dialog.locator('[data-si-option=joinMatchingTasks]').check();await next(dialog);await next(dialog);await expect(dialog).toContainText('1 toevoegen');await expect(dialog.locator('tbody .si-badge.error')).toHaveCount(0);await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+ const saved=await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP);expect(saved.rows).toHaveLength(1);expect(saved.rows[0]).toMatchObject({name:'Gekoppelde taak',manualHours:48,unscheduled:true});expect(saved.rows[0].importSource.parts).toHaveLength(2);expect(saved.sched).toEqual({});
+});
+test('automatic proposals still need identity confirmation and explicit creation before resource workweek hours are saved',async({page})=>{
+ const dialog=await open(page);await paste(dialog,'Medewerker\tE-mail\tMaandag\tDinsdag\nJan Import\tjan-import@example.test\t8\t4');await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('auto');await expect(dialog.locator('[data-si-part-target]')).toHaveValue('resources');await dialog.locator('[data-si-option=combinedKeysConfirmed]').check();await next(dialog);await next(dialog);await expect(dialog).toContainText('Bevestig het bewust aanmaken');
+ await dialog.locator('[data-si-back]').click();await dialog.locator('[data-si-option=createResources]').check();await next(dialog);await expect(dialog).toContainText('1 toevoegen');await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+ const person=await page.evaluate(()=>CWS.getState().settings.tables.employees.find(person=>person.email==='jan-import@example.test'));expect(person).toMatchObject({name:'Jan Import',ma:8,di:4,wo:0});
+});
+
+
+test('free board import retains unknown columns and subtotal text without creating project tasks or capacity bookings',async({page,request,baseURL})=>{
+  const dialog=await open(page),before=await page.evaluate(()=>({projects:CWS.getState().projects,gantt:CWS.getState().ganttV2,assignments:CWS.getState().planningAssignments||[]}));
+  await paste(dialog,'Projectnaam\tVrije code\tInspectietekst\nWerkstuk\t00017\tControle: ja; maat 12,5\nTotaal\t00018\tLosse toelichting');
+  await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('board');await next(dialog);await next(dialog);
+  await expect(dialog).toContainText('Alle bronkolommen blijven in het vrije bord behouden.');await expect(dialog.locator('[data-si-coverage]')).toHaveCount(0);await expect(dialog).toContainText('2 toevoegen');
+  expect(await page.evaluate(()=>({projects:CWS.getState().projects,gantt:CWS.getState().ganttV2,assignments:CWS.getState().planningAssignments||[]}))).toEqual(before);
+  await next(dialog);const saved=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/planboards'&&response.request().method()==='POST');await next(dialog);const response=await saved;expect(response.ok(),await response.text()).toBe(true);const {board}=await response.json();await expect(dialog).toContainText('Import centraal opgeslagen.');
+  const headers={'X-CWS-Local-User-Email':'local-admin@cws.test','X-CWS-Company':'internal',Origin:new URL(baseURL).origin},read=await request.get('/api/planboards?id='+encodeURIComponent(board.boardId),{headers});expect(read.ok(),await read.text()).toBe(true);const {document}= (await read.json()).board;expect(document.columns.map(column=>column.name)).toEqual(['Projectnaam','Vrije code','Inspectietekst']);expect(document.rows.map(row=>Object.values(row.cells))).toEqual([['Werkstuk','00017','Controle: ja; maat 12,5'],['Totaal','00018','Losse toelichting']]);
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await page.evaluate(()=>({projects:CWS.getState().projects,gantt:CWS.getState().ganttV2,assignments:CWS.getState().planningAssignments||[]}))).toEqual(before);
+});
+
+test('confirmed project hierarchy persists a real subproject and parent link visible in Projects, with phases and exact task effort in Gantt',async({page})=>{
+ const raw='Hiërarchiecode\tProjectnummer\tProjectnaam\tTaak-ID\tTaak\tStart\tEinde\tUren\n1\tH100\tHoofdproject\t\t\t\t\t\n1.1\tH100-A\tMontagedeel\t\t\t\t\t\n1.1.1\t\t\t\tVoorbereiding\t\t\t\n1.1.1.1\t\t\tT1\tMontagewerk\t2026-12-14\t2026-12-14\t8';
+ let dialog=await open(page);await paste(dialog,raw);await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('hierarchy');await next(dialog);await next(dialog);
+ await expect(dialog).toContainText('Bevestig het aanmaken en koppelen');expect(await page.evaluate(()=>CWS.getState().projects.order)).toEqual(['KEEP','OTHER']);expect(await dialog.locator('[data-si-hierarchy]').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['project','subproject','phase','task']);
+ await dialog.locator('[data-si-option=hierarchyConfirmed]').check();await dialog.locator('[data-si-hierarchy]').last().selectOption('task');await expect(dialog.locator('[data-si-option=hierarchyConfirmed]')).not.toBeChecked();await dialog.locator('[data-si-option=hierarchyConfirmed]').check();await next(dialog);await expect(dialog).toContainText('4 toevoegen');await dialog.locator('[data-si-gantt-show]').click();await expect(dialog.locator('[data-si-reader] .reader-bars [data-task-bar]')).toHaveCount(1);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+ const result=await page.evaluate(()=>{const state=CWS.getState(),parent=Object.values(state.projects.byId).find(p=>p.nr==='H100'),child=Object.values(state.projects.byId).find(p=>p.nr==='H100-A');return{parent,child,model:state.ganttV2.byProject[child.id],parentModel:state.ganttV2.byProject[parent.id],facts:CWS.gantt.dailyFacts(state,{recalculate:true}).filter(row=>row.projectId===child.id),assignments:state.planningAssignments||[]};});expect(result.child.parentProjectId).toBe(result.parent.id);expect(result.child.projectKind).toBe('subproject');expect(result.child.importSource.hierarchy.parentProjectId).toBe(result.parent.id);expect(result.child.importSource.pastedAt).toMatch(/^\d{4}-\d\d-\d\dT/);expect(result.parentModel).toBeUndefined();expect(result.model.rows.filter(row=>row.type==='summary')).toHaveLength(1);expect(result.model.rows.filter(row=>row.type==='task')).toHaveLength(1);expect(result.model.rows.find(row=>row.type==='task').manualHours).toBe(8);expect(result.facts.reduce((sum,row)=>sum+row.hours,0)).toBe(8);expect(result.assignments).toHaveLength(0);
+ await dialog.locator('[data-si-close]').first().click();const frame=page.frameLocator('#appFrame');await expect(frame.locator('#rows tr[data-cws-row-key="'+result.child.id+'"]')).toContainText('Montagedeel');await expect(frame.locator('#rows [data-project-parent="'+result.parent.id+'"]')).toContainText('Subproject van H100');await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await page.evaluate(id=>CWS.getState().projects.byId[id].parentProjectId,result.child.id)).toBe(result.parent.id);
+ dialog=await open(page);await paste(dialog,raw);await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('hierarchy');await dialog.locator('[data-si-option=hierarchyConfirmed]').check();await next(dialog);await next(dialog);await expect(dialog).toContainText('0 toevoegen · 0 bijwerken · 4 overslaan');
+});
+
+test('a failed central import save stays explicitly pending and retry saves the same records once',async({page,request,baseURL})=>{
+ const dialog=await open(page);await paste(dialog,'Projectnummer\tProjectnaam\nRETRY1\tEenmaal opslaan');await preview(dialog);await next(dialog);let failing=true;await page.route(url=>url.pathname==='/api/state',route=>route.request().method()==='PUT'&&failing?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false,error:'Test: tijdelijk niet beschikbaar'})}):route.continue());
+ await next(dialog);await expect(dialog.locator('[data-si-error]')).toContainText('nog niet centraal bevestigd');const headers={'X-CWS-Local-User-Email':'local-admin@cws.test','X-CWS-Company':'internal',Origin:new URL(baseURL).origin};let response=await request.get('/api/state?payload=raw-state',{headers});expect(Object.values((await response.json()).projects.byId).some(project=>project.nr==='RETRY1')).toBe(false);expect(await page.evaluate(()=>CWS.hasPendingChanges())).toBe(true);
+ failing=false;await dialog.locator('[data-si-next]').click();await expect(dialog).toContainText('Import centraal opgeslagen.');response=await request.get('/api/state?payload=raw-state',{headers});expect(Object.values((await response.json()).projects.byId).filter(project=>project.nr==='RETRY1')).toHaveLength(1);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(Object.values((await projects(page)).byId).filter(project=>project.nr==='RETRY1')).toHaveLength(1);
+});
+
+test('independently authored native Excel indentation proposes four explicit hierarchy types and cancellation changes nothing',async({page})=>{
+ const dialog=await open(page),before=await page.evaluate(()=>JSON.stringify(CWS.getState()));await dialog.locator('[data-si-file]').setInputFiles(fileURLToPath(new URL('../fixtures/smart-import-native-hierarchy.xlsx',import.meta.url)));await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('hierarchy');await next(dialog);await next(dialog);expect(await dialog.locator('[data-si-hierarchy]').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['project','subproject','phase','task']);await expect(dialog).toContainText('Bevestig het aanmaken en koppelen');await dialog.locator('[data-si-close]').first().click();expect(await page.evaluate(()=>JSON.stringify(CWS.getState()))).toBe(before);
+});
+
+test('notes-only field selection preserves mapped source hours, dates, phase and predecessors in the saved task',async({page})=>{
+ let dialog=await open(page);await paste(dialog,'Projectnummer\tTaak-ID\tTaak\tStart\tEinde\tUren\n12\tLIMIT\tOriginal task\t2026-12-14\t2026-12-15\t8');await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('tasks');await next(dialog);await next(dialog);await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');const before=await page.evaluate(()=>structuredClone(CWS.getState().ganttV2.byProject.KEEP));await dialog.locator('[data-si-close]').first().click();
+ dialog=await open(page);await paste(dialog,'Projectnummer\tTaak-ID\tTaak\tStart\tEinde\tUren\tFase\tVoorganger\tNotitie\n12\tLIMIT\tChanged task\t2026-12-18\t2026-12-19\t99\tChanged phase\tMISSING\tKeep this note');await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('tasks');await next(dialog);await next(dialog);await dialog.locator('[data-si-field-updates] summary').click();const fields=await dialog.locator('[data-si-update]').evaluateAll(nodes=>nodes.map(node=>node.dataset.siUpdate));for(const field of fields)if(field!=='notes')await dialog.locator('[data-si-update="'+field+'"]').uncheck();await expect(dialog.locator('.si-badge.error')).toHaveCount(0);await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+ const after=await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP);expect(after.rows).toHaveLength(1);expect(after.sched).toEqual(before.sched);const {notes,importSource,...saved}=after.rows[0],{importSource:oldSource,...old}=before.rows[0];expect(saved).toEqual(old);expect(notes).toBe('Keep this note');await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP.rows[0].manualHours)).toBe(8);
+});
+
+test('reviewing derived values must be renewed after year, mapping or source corrections',async({page})=>{
+ const dialog=await open(page);await paste(dialog,'Projectnummer\tTaak-ID\tTaak\tStart\tDuur\tAantal personen\tUren per persoon per dag\n12\tREVIEW\tReviewed calculation\t2026-12-14\t2\t3\t8');await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('tasks');const confirm=dialog.locator('[data-si-option=derivedConfirmed]');await confirm.check();await dialog.locator('[data-si-option=year]').fill('2027');await dialog.locator('[data-si-option=year]').blur();await expect(confirm).not.toBeChecked();await confirm.check();await dialog.locator('[data-si-map][data-column="6"]').selectOption('hoursPerPersonDay');await expect(confirm).not.toBeChecked();await confirm.check();const source=dialog.locator('[data-source-sheet]');await source.locator('summary').click();await source.locator('[data-si-cell][data-row="2"][data-column="6"]').fill('6');await source.locator('[data-si-cell][data-row="2"][data-column="6"]').blur();await expect(confirm).not.toBeChecked();await confirm.check();await next(dialog);await next(dialog);await expect(dialog).toContainText('3 × 6 × 2 = 36');expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP)).toBeUndefined();await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');expect(await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP.rows.find(row=>row.importSource?.taskId==='REVIEW').manualHours)).toBe(36);
 });

@@ -1,0 +1,9 @@
+import {test,expect} from '@playwright/test';
+test('trial workspace shows exact end and remaining days; expiry gives a subscription route for the same company',async({page,context,request,baseURL})=>{
+ const email='trial-view-'+crypto.randomUUID()+'@example.test',origin=new URL(baseURL).origin;
+ const created=await request.post('/api/companies',{headers:{'X-CWS-Local-User-Email':email,Origin:origin},data:{action:'create',requestId:crypto.randomUUID(),name:'Proefbedrijf',startTrial:true,starterDemo:false}});expect(created.status(),await created.text()).toBe(201);const company=(await created.json()).company;
+ await context.setExtraHTTPHeaders({'X-CWS-Local-User-Email':email});const selected=await context.request.post('/api/companies',{headers:{Origin:origin},data:{action:'select',companyId:company.id}});expect(selected.ok()).toBe(true);
+ await page.goto('/index.html?app=projecten');await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#customerTrialStatus')).toContainText('nog 14 dagen');await expect(page.locator('#customerTrialStatus time')).toHaveAttribute('datetime',company.trial.endsAt);await expect(page.locator('#customerTrialStatus a')).toHaveAttribute('href',new RegExp('expectedCompany='+company.id));
+ const update=await request.patch('/api/platform',{headers:{'X-CWS-Local-User-Email':'local-admin@cws.test',Origin:origin},data:{companyId:company.id,trial:{enabled:true,startsAt:'2026-01-01T10:00:00Z',endsAt:'2026-01-15T10:00:00Z'}}});expect(update.ok(),await update.text()).toBe(true);
+ await page.reload();await expect(page.locator('#customerTrialStatus')).toHaveAttribute('data-trial-state','expired');await expect(page.locator('.company-blocked')).toContainText('proefperiode');const subscribe=page.locator('.company-blocked a').filter({hasText:'Abonnement afsluiten'});await expect(subscribe).toHaveAttribute('href',new RegExp('tab=abonnement.*expectedCompany='+company.id));
+});

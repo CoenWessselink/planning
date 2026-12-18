@@ -184,7 +184,7 @@ test('index-backed pages stay inside one company across interleaved rows and con
   const next=await read('companyId=steel&source=invitation&before='+first.before);
   assert.equal(next.invitation.before,null);
   assert.deepEqual(next.invitation.items.map(item=>item.status),['not_configured']);
-  assert.equal(plans.length,7);
+  assert.equal(plans.length,8);
   for(const plan of plans) {
     assert.match(plan,/SEARCH d USING INDEX cws_mail_/);
     assert.doesNotMatch(plan,/USE TEMP B-TREE FOR ORDER BY/);
@@ -201,4 +201,17 @@ test('operator inbox shows pending messages blocked on settings without mutating
   assert.equal(inbox.items[0].providerReportedDelivery,false);
   assert.equal(inbox.items[0].attemptedAt,null);
   assert.equal((await db.prepare("SELECT status FROM cws_inbox_notifications WHERE id='private-inbox'").first()).status,'pending');
+});
+
+test('explicit operator correspondence gives recorded recipient and project scope without exposing transport secrets or inventing historical sender',async t=>{
+ const {db,request}=await fixture(t);populateRevisions(db);const before=db.sqlite.prepare('SELECT total_changes() AS n').get().n;
+ const result=await onRequestGet(makeContext(db,makeRequest('http://127.0.0.1/api/platform-mail?companyId=steel&details=correspondence',{email:admin}),{CWS_PLATFORM_ADMIN_EMAILS:admin,CWS_MAIL_FROM:'CWS Planning <sender@example.test>',RESEND_API_KEY:'SECRET-CREDENTIAL'}));assert.equal(result.status,200,await result.clone().text());const data=await result.json(),gantt=data.streams.gantt.items[0].correspondence;assert.equal(gantt.recipient,'reader@example.test');assert.equal(gantt.recordedActor,owner);assert.equal(gantt.projectId,'p');assert.deepEqual(gantt.projectIds,['p']);assert.equal(gantt.senderAddress,null);assert.equal(gantt.senderAssurance,'not-recorded');assert.equal(gantt.currentSenderAddress,'sender@example.test');assert.equal(gantt.currentSenderAssurance,'current-configuration-only');assert.ok(Number.isSafeInteger(gantt.recordNumber));assert.equal(data.streams.planboard.items[0].correspondence.boardId,'private-board');assert.doesNotMatch(JSON.stringify(data),/token_hash|provider_id|claim_id|SECRET-CREDENTIAL|private-provider|private-request|https?:/);assert.equal(db.sqlite.prepare('SELECT total_changes() AS n').get().n,before);
+ assert.equal((await request('companyId=steel&details=correspondence',owner)).status,403);for(const query of ['companyId=steel&details=raw','companyId=steel&details=correspondence&details=correspondence'])assert.equal((await request(query)).status,400);
+});
+test('recipient metadata uses the original welcome and invoice record rather than current contact addresses',async t=>{
+ const {db,request}=await fixture(t);db.sqlite.exec("UPDATE cws_companies SET contact_email='changed@example.test' WHERE id='steel'");const response=await request('companyId=steel&source=welcome&details=correspondence');const data=await response.json();assert.equal(data.streams.welcome.items[0].correspondence.recipient,owner);assert.equal(data.streams.welcome.items[0].correspondence.scope,'company');assert.equal(data.streams.welcome.items[0].correspondence.projectId,null);assert.equal(data.streams.welcome.items[0].correspondence.currentSenderAddress,null);
+});
+
+test('operator mail history includes deliberately requested board invitation mail and omits copy-only invitations',async t=>{
+ const {db,request,read}=await fixture(t);populateRevisions(db);await db.prepare(`INSERT INTO cws_board_invitations(id,company_id,board_id,first_version,email,display_name,role,scope_json,token_hash,expires_at,access_expires_at,status,delivery_status,created_by,created_at,request_id,request_hash) VALUES('board-invite','steel','private-board',1,'board-reader@example.test','Board reader','viewer','{}','SECRET-TOKEN',?,?,'pending','failed',?,?,'request-board','SECRET-HASH')`).bind(later,later,owner,stamp).run();let response=await request('companyId=steel&source=boardInvitation&details=correspondence');assert.equal(response.status,200);let item=(await response.json()).streams.boardInvitation.items[0];assert.equal(item.status,'failed');assert.equal(item.correspondence.recipient,'board-reader@example.test');assert.equal(item.correspondence.boardId,'private-board');assert.equal(item.correspondence.recordedActor,owner);assert.equal(item.providerAccepted,false);assert.doesNotMatch(JSON.stringify(item),/SECRET|TOKEN|request_hash|token_hash/);await db.prepare("UPDATE cws_board_invitations SET delivery_status='not_requested'").run();assert.equal((await read()).boardInvitation.items.length,0);
 });

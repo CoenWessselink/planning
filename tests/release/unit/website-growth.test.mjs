@@ -7,7 +7,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(fileURLToPath(new URL('../../../',import.meta.url)));
 const host='https://www.cws-planning.com';
-test('growth website publishes 204 searchable pages with localized resources and safe preview behavior',async t=>{
+test('growth website publishes 207 searchable pages with localized resources and safe preview behavior',async t=>{
  const temp=await mkdtemp(path.join(os.tmpdir(),'cws-growth-'));t.after(()=>rm(temp,{recursive:true,force:true}));
  for(const f of ['website','assets','js/core/locale.js','scripts/build-website.mjs','scripts/growth','functions/_website-routing.js','_headers','package.json']){
   await cp(path.join(root,f),path.join(temp,f),{recursive:true,filter:f=>!f.includes(path.sep+'website'+path.sep+'public')});
@@ -15,11 +15,13 @@ test('growth website publishes 204 searchable pages with localized resources and
  const build=(index)=>{const r=spawnSync(process.execPath,['scripts/build-website.mjs'],{cwd:temp,env:{...process.env,CWS_PUBLIC_ORIGIN:host,CWS_APP_ORIGIN:'https://planning-cop.pages.dev',CWS_PUBLIC_INDEXING:String(index)},encoding:'utf8'});assert.equal(r.status,0,r.stdout+'\n'+r.stderr)};
  const get=p=>readFile(path.join(temp,'dist-website',p),'utf8');
  build(true);
- const sitemap=await get('sitemap.xml'),urls=[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);assert.equal(urls.length,204);assert.equal(new Set(urls).size,204);
- assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,204*4);
+ const sitemap=await get('sitemap.xml'),urls=[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);assert.equal(urls.length,207);assert.equal(new Set(urls).size,207);
+ assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,207*4);
+ for(const prefix of ['', 'en/', 'de/']){const route=prefix+'functies/modules/planbord/';assert.ok(urls.includes(host+'/'+route));const html=await get(route+'index.html');assert.doesNotMatch(html,/noindex/);assert.ok(html.includes('rel="canonical" href="'+host+'/'+route+'"'));assert.equal((html.match(/rel="alternate" hreflang=/g)||[]).length,4);}
  // Every generated resource uses the same localized brand/navigation/footer.
  for(const url of urls){
   const html=await get(new URL(url).pathname.slice(1)+'index.html');
+  for(const match of html.matchAll(/\/assets\/website\/planning-gantt-(?:nl|en|de)\.webp([^\s"'<>]*)/g))assert.equal(match[1],'?v=20261218-r04-final','Growth Planning screenshots use the refreshed immutable asset version');
   if(!html.includes('/assets/cws-growth/style.css'))continue;
   assert.match(html,/<header class="site-header">/);
   assert.match(html,/<footer class="site-footer">/);

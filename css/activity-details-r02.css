@@ -25,3 +25,5 @@
 .dp-activity-event p{white-space:pre-wrap}
 .dp-activity-panel textarea[data-activity-comment-input]{display:block;width:100%;margin:12px 0}
 @media(max-width:600px){.dp-dialog.dp-activity-drawer{width:100vw}.dp-activity-tabs{max-height:145px;overflow:auto;padding:8px}.dp-activity-tabs .dp-button{flex:1 0 85px;min-height:40px}.dp-activity-detail-row{flex-wrap:wrap}.dp-activity-detail-row .dp-field{flex-basis:100%}.dp-activity-drawer .dp-dialog-content{padding:12px}.dp-activity-costs{grid-template-columns:1fr}.dp-activity-costs dd{margin-bottom:8px}}
+
+.dp-activity-notifications{display:grid;gap:12px;border-top:1px solid #d6e4ef;padding-top:16px;margin-top:18px;overflow-wrap:anywhere}.dp-activity-notifications p{margin:0}.dp-activity-notifications .dp-field{display:grid;gap:6px;min-width:0}.dp-activity-notifications select{width:100%;max-width:100%;min-height:44px;padding:8px}.dp-activity-notifications button{justify-self:start}

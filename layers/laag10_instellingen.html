@@ -22,7 +22,7 @@
 .admin-data-note{border:1px solid #f59e0b;background:#fffbeb;color:#92400e;border-radius:14px;padding:10px 12px;line-height:1.45;font-weight:750}
 .r02-settings-card .r02-settings-check{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}#r02WeekendHint{text-align:left}.r02-settings-check input{width:18px!important;height:18px!important;min-height:0!important}
 .r02-settings #settingsTables{height:auto;min-height:0}.r02-settings #settingsTables>section,.r02-settings #settingsTables>.side,.r02-settings #settingsTables>.tiles{flex:none;overflow:visible}
-.r02-settings-catalog{grid-column:1/-1;min-width:0}.r02-settings-catalog h2{margin:12px 0 8px;font-size:16px}.r02-settings-catalog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:18px}.r02-settings-catalog-grid button{padding:14px;text-align:left;background:#fff;border:1px solid #dce5ec;border-radius:10px;color:#18323a;cursor:pointer}.r02-settings-catalog-grid strong{display:block;font-size:13px;margin-bottom:6px}.r02-settings-catalog-grid span{font-size:11px;color:#637680}
+.r02-settings #settingsTables>.side,.r02-settings #settingsTables>.tiles{display:none!important}.r02-settings-catalog{grid-column:1/-1;min-width:0}.r02-settings-catalog h2{margin:12px 0 8px;font-size:16px}.r02-settings-catalog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:18px}.r02-settings-catalog-grid button{padding:14px;text-align:left;background:#fff;border:1px solid #dce5ec;border-radius:10px;color:#18323a;cursor:pointer}.r02-settings-catalog-grid strong{display:block;font-size:13px;margin-bottom:6px}.r02-settings-catalog-grid span{font-size:11px;color:#637680}
 .employee-form{display:grid;gap:18px;min-width:0;font-size:14px}
 .employee-form label{display:grid;gap:6px;color:var(--text,#20364b);font-weight:600;min-width:0}
 .employee-form :is(input,select){width:100%;min-height:42px;font-size:16px!important;box-sizing:border-box}
@@ -114,19 +114,14 @@
   .cws-settings-popup-primary>:is(.modal,.cws-modal)>:is(.modal-body,.cws-modal-body){max-height:100dvh!important;min-height:0;flex:1;padding:12px 0!important;overflow:auto!important}
   @media(max-width:767px){body.settings-popup #tplBackdrop .modal-body.tpl-modal-body{grid-template-columns:1fr!important}body.settings-popup #tplBackdrop .template-table-wrap{max-height:50dvh!important}}
 </style>
-<link rel="stylesheet" href="../css/r02.css?v=20261203-language-complete2">
+<link rel="stylesheet" href="../css/r02.css?v=20261218-r04-final">
 <script src="../js/core/company_frame.js?v=20261204-dayplanning-r01"></script>
 </head>
 <body class="r02-settings" style="background:transparent">
 <div class="panel">
   <nav class="r02-settings-main-tabs" aria-label="Instellingen onderdelen" data-cws-i18n-aria-label="Instellingen onderdelen">
-    <button class="active" data-settings-view="general" aria-current="page" data-cws-i18n-node="{&quot;0&quot;:&quot;Algemeen&quot;}">Algemeen</button>
-    <button data-settings-view="afdelingen" data-cws-i18n-node="{&quot;0&quot;:&quot;Afdelingen&quot;}">Afdelingen</button>
-    <button data-settings-view="werknemers" data-cws-i18n-node="{&quot;0&quot;:&quot;Medewerkers&quot;}">Medewerkers</button>
-    <button data-settings-view="middelen" data-cws-i18n="Middelen">Middelen</button>
-    <button data-settings-view="machines" data-cws-i18n="Machines">Machines</button>
-    <button data-settings-view="kalender" data-cws-i18n-node="{&quot;0&quot;:&quot;Kalender&quot;}">Kalender</button>
-    <button data-settings-view="tables" data-cws-i18n-node="{&quot;0&quot;:&quot;Tabellen&quot;}">Tabellen</button>
+    <button class="active" data-settings-view="general" aria-current="page" data-cws-i18n="Bedrijf">Bedrijf</button>
+    <button data-settings-view="tables" data-cws-i18n="Instellingen">Instellingen</button>
   </nav>
   <div class="r02-settings-home" id="settingsHome">
     <section class="r02-settings-card">
@@ -148,9 +143,9 @@
   </div>
   <div class="settings-wrap" id="settingsTables" hidden>
     <section class="r02-settings-catalog"><input class="input" id="settingsCatalogSearch" placeholder="Zoeken in instellingen…" aria-label="Zoeken in instellingen" data-cws-i18n-placeholder="Zoeken in instellingen…" data-cws-i18n-aria-label="Zoeken in instellingen"><div id="settingsCatalog"></div></section>
-    <div class="side" id="side"></div>
+    <div class="side" id="side" hidden></div>
 
-    <div class="tiles">
+    <div class="tiles" hidden>
       <div class="panel" style="margin-bottom:12px;">
         <div class="panel-head" style="border-bottom:0;">
           <div class="panel-tools">
@@ -290,17 +285,17 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261217-complete-r04"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261218-r04-final"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
-<script src="../js/core/ui.js?v=20261215-menu-r1"></script>
+<script src="../js/core/ui.js?v=20261218-r04-final"></script>
 <link rel="stylesheet" href="../css/dayplanning-dialogs.css?v=20261213-upgrade-r02">
 <script src="../js/core/interactive_planning.js?v=20261205-werkvoorraad"></script>
-<script src="../js/core/dayplanning_locale.js?v=20261214-planbord-r1"></script>
+<script src="../js/core/dayplanning_locale.js?v=20261218-r04-final"></script>
 <script src="../js/core/activity-details-model.js?v=20261213-upgrade-r02"></script>
-<script src="../js/core/dayplanning_model.js?v=20261214-planbord-r1"></script>
-<script src="../js/core/dayplanning_dialogs.js?v=20261217-complete-r06"></script>
+<script src="../js/core/dayplanning_model.js?v=20261218-r04-final"></script>
+<script src="../js/core/dayplanning_dialogs.js?v=20261218-r04-final"></script>
 <script src="../js/core/sector-templates.js?v=20261216-revision-login-templates"></script>
 <script src="../js/core/template-order.js?v=20261203-language-complete2"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
@@ -376,11 +371,19 @@ var CWS = window.CWS;</script>
 
   function openCrud(open){
     const bd = document.getElementById("crudBackdrop");
+    if(open){bd.cwsPreviousFocus=document.activeElement;bd.style.zIndex=String(Math.max(1000,...[...document.querySelectorAll('.cws-modal-overlay')].map(node=>Number(getComputedStyle(node).zIndex)||0))+1);document.body.append(bd);}
     bd.classList.toggle("show", !!open);
     bd.setAttribute("aria-hidden", open ? "false" : "true");
+    if(!open)bd.cwsPreviousFocus?.focus?.();
   }
+  window.addEventListener('keydown',event=>{
+    const bd=document.getElementById('crudBackdrop');if(!bd.classList.contains('show'))return;
+    if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();openCrud(false);return;}
+    if(event.key!=='Tab')return;
+    event.stopImmediatePropagation();const fields=[...bd.querySelectorAll('input,button')].filter(node=>!node.disabled&&node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden');
+    const first=fields[0],last=fields.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+  },true);
 
-  
   // Phase 14: Template Manager
   let tplCtx = { activeId: null };
   let auditReturnFocus = null;
@@ -1719,20 +1722,37 @@ let editCtx = { mode:"new", sec:"", id:"" };
     ]});
   }
 
+  const groupedSettingsCopy={"Onderdelen": {"en": "Sections", "de": "Bereiche"}, "Kalenders": {"en": "Calendars", "de": "Kalender"}, "Middelen en machines": {"en": "Equipment and machines", "de": "Betriebsmittel und Maschinen"}, "Deelnemers & rechten": {"en": "Participants & permissions", "de": "Teilnehmer & Rechte"}, "Projectinstellingen": {"en": "Project settings", "de": "Projekteinstellungen"}, "Delen & toegang": {"en": "Sharing & access", "de": "Freigaben & Zugriff"}, "Geavanceerd": {"en": "Advanced", "de": "Erweitert"}, "Bedrijfsgegevens": {"en": "Company details", "de": "Unternehmensdaten"}, "Individuele werkweken": {"en": "Individual work weeks", "de": "Individuelle Arbeitswochen"}, "Aanvullende datumregels": {"en": "Additional date rules", "de": "Zusätzliche Datumsregeln"}, "Deelnemers beheren": {"en": "Manage participants", "de": "Teilnehmer verwalten"}, "Rechtenmatrix": {"en": "Permission matrix", "de": "Rechtematrix"}, "Rollenafspraken": {"en": "Role descriptions", "de": "Rollenbeschreibungen"}, "Algemene bedrijfsinstellingen": {"en": "General company settings", "de": "Allgemeine Unternehmenseinstellungen"}, "Bestaande profielregistraties": {"en": "Existing profile records", "de": "Vorhandene Profildatensätze"}, "Bedrijfsbeveiligingsafspraken": {"en": "Company security policies", "de": "Sicherheitsregeln des Unternehmens"}, "Standaard bedrijfsweergave": {"en": "Default company appearance", "de": "Standardansicht des Unternehmens"}, "Bewaarde eigen instellingen": {"en": "Saved custom settings", "de": "Gespeicherte eigene Einstellungen"}, "Bedrijfsinstellingen zijn alleen beschikbaar voor de beheerder. Je eigen voorkeuren staan bij je account.": {"en": "Company settings are available to administrators. Your own preferences are in your account.", "de": "Unternehmenseinstellungen sind für Administratoren verfügbar. Eigene Einstellungen finden Sie in Ihrem Konto."}};
+  const settingsText=text=>groupedSettingsCopy[text]?.[CWSL.get?.()]|| (groupedSettingsCopy[text]?text:CWSL.t(text));
   function renderSettingsCatalog(){
     const root=document.getElementById("settingsCatalog");if(!root)return;
     const query=(document.getElementById("settingsCatalogSearch").value||"").toLocaleLowerCase("nl-NL");
-    const standard=["bedrijf","afdelingen","werknemers","kalender","capaciteit","rollen","statussen","kolommen","io","integraties","profiel","beveiliging","opdrachtgevers","contactpersonen","adressen","projecteig"];
-    const extra=[
-      ["algemeen",CWSL.t("Algemeen")],["weergave",CWSL.t("Weergave")],["portaal",CWSL.t("Klantportaal")],["gebruikers",CWSL.t("Gebruikers en toegangsrechten")],["teams",CWSL.t("Teams")],["categorieen",CWSL.t("Projectcategorieën")],["labels",CWSL.t("Labels")],
-      ["fasen",CWSL.t("Templates – Taken & Fasen")],["logo",CWSL.t("Bedrijfslogo")],["bedrijfskalender",CWSL.t("Bedrijfskalender")],["werkweek",CWSL.t("Werkweek & kalender per medewerker")],["rechten",CWSL.t("Rollenmatrix")],["audit",CWSL.t("Audit log")],["databeheer",CWSL.t("Data beheer")]
+    const admin=CWS.hasPermission("admin_settings");
+    const groups=[
+      ["Bedrijf",["bedrijf","logo"]],
+      ["Afdelingen",["afdelingen","teams"]],
+      ["Medewerkers",["werknemers"]],
+      ["Middelen en machines",["middelen","machines"]],
+      ["Kalenders",["bedrijfskalender","werkweek","kalender"]],
+      ["Deelnemers & rechten",["gebruikers","rechten","rollen"]],
+      ["Opdrachtgevers",["opdrachtgevers","contactpersonen","adressen"]],
+      ["Projectinstellingen",["projecteig","categorieen","labels","statussen"]],
+      ["Planning",["fasen","kolommen"]],
+      ["Capaciteit",["capaciteit"]],
+      ["Delen & toegang",["portaal"]],
+      ["Geavanceerd",["algemeen","io","integraties","audit","databeheer","profiel","beveiliging","weergave","eigeninstellingen"]]
     ];
+    const titles={eigeninstellingen:"Bewaarde eigen instellingen",bedrijf:"Bedrijfsgegevens",logo:"Bedrijfslogo",werknemers:"Medewerkers",bedrijfskalender:"Bedrijfskalender",werkweek:"Individuele werkweken",kalender:"Aanvullende datumregels",gebruikers:"Deelnemers beheren",rechten:"Rechtenmatrix",rollen:"Rollenafspraken",projecteig:"Projecteigenschappen",categorieen:"Projectcategorieën",labels:"Labels",fasen:"Templates – Taken & Fasen",portaal:"Klantportaal",audit:"Wijzigingshistorie",databeheer:"Data beheer",algemeen:"Algemene bedrijfsinstellingen",profiel:"Bestaande profielregistraties",beveiliging:"Bedrijfsbeveiligingsafspraken",weergave:"Standaard bedrijfsweergave"};
     root.replaceChildren();
-    for(const [title,items] of [["Standaardtabellen",standard.map(id=>[id,TABLES[id].title])],["Voorkeuren en aanvullende instellingen",extra]]){
-      const matching=items.filter(([,name])=>name.toLocaleLowerCase("nl-NL").includes(query));if(!matching.length)continue;
-      const heading=document.createElement("h2");heading.textContent=title;const grid=document.createElement("div");grid.className="r02-settings-catalog-grid";
-      for(const [id,name]of matching){const button=document.createElement("button");button.type="button";button.dataset.settingId=id;const strong=document.createElement("strong"),hint=document.createElement("span");strong.textContent=name;hint.textContent=title==="Standaardtabellen"?CWSL.t("Open tabel →"):CWSL.t("Open instellingen →");button.append(strong,hint);button.onclick=()=>openModule(id);grid.append(button);}
-      root.append(heading,grid);
+    if(!admin){const notice=document.createElement("p");notice.textContent=settingsText("Bedrijfsinstellingen zijn alleen beschikbaar voor de beheerder. Je eigen voorkeuren staan bij je account.");root.append(notice);return;}
+    for(const [title,ids] of groups){
+      const matching=ids.map(id=>[id,titles[id]?settingsText(titles[id]):TABLES[id]?.title||DS[id]?.title||id]).filter(([,name])=>(name+' '+settingsText(title)).toLocaleLowerCase("nl-NL").includes(query));
+      if(!matching.length)continue;
+      const section=document.createElement(title==="Geavanceerd"?"details":"section");section.dataset.settingsGroup=title;
+      const heading=document.createElement(title==="Geavanceerd"?"summary":"h2");heading.textContent=settingsText(title);if(query&&title==="Geavanceerd")section.open=true;
+      const grid=document.createElement("div");grid.className="r02-settings-catalog-grid";
+      for(const [id,name]of matching){const button=document.createElement("button");button.type="button";button.dataset.settingId=id;const strong=document.createElement("strong"),hint=document.createElement("span");strong.textContent=name;hint.textContent=CWSL.t("Open instellingen →");button.append(strong,hint);button.onclick=()=>openModule(id);grid.append(button);}
+      section.append(heading,grid);root.append(section);
     }
   }
 
@@ -1853,7 +1873,14 @@ let editCtx = { mode:"new", sec:"", id:"" };
     requestAnimationFrame(()=>name.focus());
   }
 
+  function openLegacySettings(){
+    if(!CWS.hasPermission("admin_settings"))return;
+    const host=document.getElementById("settingsTables"),side=document.getElementById("side"),tiles=host.querySelector(".tiles"),content=document.createElement("div");
+    side.hidden=tiles.hidden=false;content.append(side,tiles);
+    return UI.openModal({title:settingsText("Bewaarde eigen instellingen"),contentEl:content,onClose:()=>{side.hidden=tiles.hidden=true;host.append(side,tiles);},actions:[{label:CWSL.t("Sluiten")}]});
+  }
   function openModule(moduleId){
+    if(moduleId==="eigeninstellingen")return openLegacySettings();
     if(moduleId==="middelen"||moduleId==="machines")return window.CWS_DayPlanningDialogs.openResourceManager({type:moduleId==="machines"?"machine":""});
     // Instellingen must always keep the underlying tables visible.
     // Dedicated SSOT screens are opened via an explicit button in the table manager.
@@ -1876,6 +1903,7 @@ let editCtx = { mode:"new", sec:"", id:"" };
       return UI.openTableManager({
         title: t.title,
         subtitle: moduleId==="afdelingen" ? CWSL.t("Beheer actieve afdelingen. Verwijderen behoudt bestaande planning en uren.") : moduleId==="rollen" ? CWSL.t("Beschrijvende rollenafspraken. Beheer echte accounttoegang bij Gebruikers en toegangsrechten.") : moduleId==="beveiliging" ? CWSL.t("Registratie van beveiligingsafspraken; aanmelden en tweestapsverificatie worden beheerd door de aanmeldprovider.") : moduleId==="integraties" ? CWSL.t("Koppelingsgegevens registreren. Een endpoint invullen activeert nog geen externe verbinding.") : moduleId==="kalender" ? CWSL.t("Vaste datumregels. Expliciete uitzonderingen in de bedrijfskalender gaan voor deze tabel.") : CWSL.t("Instellingen – Standaard tabellen"),
+        ...(moduleId==='afdelingen'?{onOpenRow:({row})=>window.parent.CWSPlanningCalendars?.openProperties({kind:'department',id:String(row.id)})}:{}),
         tableKey: t.tableKey,
         statePath: t.statePath,
         columns: t.columns,

@@ -3,7 +3,7 @@
 <head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
 <script src="/js/core/locale-catalog.js?v=20261217-complete-r04"></script>
-<script src="/js/core/dayplanning_locale.js?v=20261214-planbord-r1"></script>
+<script src="/js/core/dayplanning_locale.js?v=20261218-r04-final"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/website/favicon.svg?v=20261202-brand">
   <link rel="preload" href="assets/fonts/open-sans-regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="css/theme.css?v=20261203-language-complete2">
-  <link rel="stylesheet" href="css/r02.css?v=20261217-layout-r01">
+  <link rel="stylesheet" href="css/r02.css?v=20261218-r04-final">
   <link rel="stylesheet" href="css/project-access.css?v=20261216-participants">
   <link rel="stylesheet" href="css/company-context.css?v=20261215-planning-only">
 <style>#globalSave{background:#176be8;color:white;border-color:#176be8;white-space:nowrap}#storagePill[data-state=saved]{color:#11804f}#saveFeedback{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);z-index:99999;background:#116243;color:white;border-radius:8px;padding:10px 18px;font-size:14px;max-width:90vw}#saveFeedback[data-error=true]{background:#972a25} @media(max-width:600px){.r02-module-actions #globalUndo,.r02-module-actions #globalRedo{font-size:0;min-width:36px}.r02-module-actions #globalUndo:before,.r02-module-actions #globalRedo:before{font-size:18px;content:"↶"}.r02-module-actions #globalRedo:before{content:"↷"}}#storagePill::after{content:attr(data-time)}</style></head>
@@ -64,42 +64,54 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="js/core/company_context.js?v=20261215-planning-only" defer></script>
+  <script src="js/core/company_context.js?v=20261218-r04-final" defer></script>
   <script src="js/core/project_status_model.js?v=20261203-language-complete2" defer></script>
   <script src="js/core/project_lifecycle_model.js?v=20261203-language-complete2" defer></script>
   <script src="js/core/state_conflict_merge.js?v=20261203-language-complete2" defer></script>
   <script src="js/core/gantt-hierarchy.js?v=20261203-language-complete2" defer></script>
-  <script src="js/core/store.js?v=20261217-complete-r04" defer></script>
+  <script src="js/core/store.js?v=20261218-r04-final" defer></script>
   <script src="js/core/print_save_guard.js?v=20261203-language-complete2" defer></script>
   <script src="js/core/gantt_print_bws_a3_final.js?v=20261215-reader1" defer></script>
-  <script src="js/core/capacity-r02-model.js?v=20261213-open54" defer></script>
-  <script src="js/core/capacity_print_tasche_a3.js?v=20261204-employees-logo" defer></script>
+  <script src="js/core/planning-calendar-model.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/planning-calendars.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/capacity-r02-model.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/capacity_print_tasche_a3.js?v=20261218-r04-final" defer></script>
   <script src="js/core/revision-comparison.js?v=20261213-open54" defer></script>
   <script src="js/core/revision-sharing.js?v=20261213-open54" defer></script>
   <script src="js/core/revision_save_direct.js?v=20261213-open54" defer></script>
   <script src="js/core/gantt_interaction_hydration_guard.js?v=20261203-language-complete2" defer></script>
   <script src="js/core/permissions.js?v=20261215-planning-only" defer></script>
-  <script src="js/core/ui.js?v=20261215-menu-r1" defer></script>
+  <script src="js/core/ui.js?v=20261218-r04-final" defer></script>
   <script src="js/core/interactive_planning.js?v=20261205-werkvoorraad" defer></script>
   <script src="js/core/activity-details-model.js?v=20261213-upgrade-r02" defer></script>
-  <script src="js/core/dayplanning_model.js?v=20261214-planbord-r1" defer></script>
+  <script src="js/core/planboard-team-model.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/planboard-staffing-model.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/dayplanning_model.js?v=20261218-r04-final" defer></script>
   <script src="js/core/project-access.js?v=20261216-participants" defer></script>
   <script src="js/core/attention.js?v=20261203-language-complete2" defer></script>
-  <script src="js/core/router.js?v=20261215-planning-only" defer></script>
+  <script src="js/core/router.js?v=20261218-r04-final" defer></script>
   <script src="js/core/workspace-presentation.js?v=20261217-complete-r04" defer></script>
-  <script src="js/core/mobile_adapter.js?v=20261203-language-complete2" defer></script>
+  <script src="js/core/mobile_adapter.js?v=20261218-r04-final" defer></script>
   <script src="js/core/responsive.js?v=20261217-nav-r01" defer></script>
   <script src="js/core/default_empty_project_filter.js?v=20261203-language-complete2" defer></script>
   <script src="js/core/apps_menu.js?v=20261217-complete-r03" defer></script>
   <script src="js/core/global_search.js?v=20261215-planning-only" defer></script>
   <script src="js/core/export.js?v=20261203-language-complete2" defer></script>
   <script src="js/core/gantt-r02-engine.js?v=20261217-complete-r04" defer></script>
-  <script src="js/core/smart-import-model.js?v=20261217-complete-r04" defer></script>
-  <script src="js/core/smart-import-image-model.js?v=20261217-complete-r04" defer></script>
-  <script src="js/core/smart-import-images.js?v=20261217-complete-r04" defer></script>
-  <script src="js/core/smart-import.js?v=20261217-complete-r04" defer></script>
-  <script src="js/core/import_excel.js?v=20261217-complete-r03" defer></script>
-  <script src="js/core/shell_r02.js?v=20261217-complete-r03" defer></script>
+  <script src="js/core/smart-import-layout.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/smart-import-derived.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/smart-import-model.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/smart-import-image-model.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/smart-import-images.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/smart-import-locale.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/smart-import.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/smart-import-start.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/import_excel.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/account_preferences.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/project_history.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/trial_status.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/activity-notifications.js?v=20261218-r04-final" defer></script>
+  <script src="js/core/shell_r02.js?v=20261218-r04-final" defer></script>
   <script src="js/core/project-split-model.js?v=20261217-complete-r05" defer></script>
   <script src="js/core/project-split.js?v=20261217-complete-r05" defer></script>
   <script src="js/core/project_lifecycle.js?v=20261203-language-complete2" defer></script>

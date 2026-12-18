@@ -149,6 +149,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
   assert.deepEqual(fs.readdirSync(path.join(root, "scripts/media")).sort(), [
     "README.md",
     "capture-demo-motion.mjs",
+    "capture-release-products.mjs",
     "create-video-score.py",
     "render-product-video.py"
   ]);

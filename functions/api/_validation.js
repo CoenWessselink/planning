@@ -1,5 +1,8 @@
 import '../../js/core/activity-details-model.js';
+import '../../js/core/planning-calendar-model.js';
 import '../../js/core/dayplanning_model.js';
+import '../../js/core/planboard-team-model.js';
+import '../../js/core/planboard-staffing-model.js';
 import '../../js/core/planboard-work-model.js';
 import { calculateProjectSources, ganttWorkdays } from './_gantt_sources.js';
 
@@ -109,6 +112,7 @@ export function sanitizeStateObject(state) {
   if (!state || typeof state !== "object" || Array.isArray(state) || !Number(state.schemaVersion)) {
     throw httpError("State moet een object met schemaVersion zijn.", 400, "STATE_INVALID");
   }
+  try{globalThis.CWSPlanningCalendarModel.validateState(state);}catch{throw httpError('Ongeldige afdelings- of resourcekalender.',400,'PLANNING_CALENDAR_INVALID');}
   assertJsonComplexity(state);
   const clean = JSON.parse(JSON.stringify(state));
   if (clean.company && typeof clean.company === "object" && !Array.isArray(clean.company) && Object.prototype.hasOwnProperty.call(clean.company, "logo")) {
@@ -130,10 +134,14 @@ export function sanitizeStateObject(state) {
   for (const pack of packs) for (const phase of (Array.isArray(pack?.phases) ? pack.phases : [])) {
     (Array.isArray(phase?.tasks) ? phase.tasks : []).forEach(normalizeAppearance);
   }
+  // One immutable catalogue/index per incoming state, not per booking.
+  const planningModel = globalThis.CWS_DayPlanningModel;
+  let planningContext;
   for (const row of (Array.isArray(clean.planningAssignments) ? clean.planningAssignments : [])) {
     assertDayPlanningShape(row);
     if (isDayPlanningRecord(row) && Array.isArray(row.resourceBookings)) {
-      const canonical = globalThis.CWS_DayPlanningModel.materialize(clean, row);
+      if(!planningContext){ planningContext=planningModel.calculationContext(clean); planningContext.stored=new Map(); for(const stored of clean.planningAssignments)if(!planningContext.stored.has(stored?.id))planningContext.stored.set(stored?.id,stored); }
+      const canonical = planningModel.materialize(clean, row, {}, planningContext);
       for (const field of ['equipmentIds', 'toolIds', 'vehicleIds', 'workspaceIds']) row[field] = canonical[field];
     }
   }
@@ -154,6 +162,19 @@ export function assertDayPlanningShape(row) {
   if (!dayObject(row) || !daySafeId(row.id)) dayInvalid('Werkpakket heeft een ongeldige identiteit.');
   const detailError=globalThis.CWS_ActivityDetailsModel.shape(row.details);
   if(detailError)dayInvalid(detailError);
+  const teamError=globalThis.CWSPlanboardTeams.shape(row);if(teamError)dayInvalid(teamError);
+  try{globalThis.CWSPlanboardStaffing.shape(row);}catch(error){dayInvalid(error.message);}
+  if(row.overbooking!==undefined){const a=row.overbooking;if(!dayObject(a)||Object.keys(a).some(key=>!['version','actor','at','reason','checks'].includes(key))||a.version!==1||typeof a.actor!=='string'||a.actor.length>254||!a.actor.includes('@')||typeof a.at!=='string'||!Number.isFinite(Date.parse(a.at))||typeof a.reason!=='string'||!a.reason.trim()||a.reason.length>500||!Array.isArray(a.checks)||!a.checks.length||a.checks.length>1500||a.checks.some(c=>!dayObject(c)||Object.keys(c).some(k=>!['code','resourceId','signature'].includes(k))||!globalThis.CWS_DayPlanningModel.SOFT_OVERBOOKING_CODES.includes(c.code)||!daySafeId(c.resourceId)||typeof c.signature!=='string'||!/^[a-f0-9]{64}$/.test(c.signature)))dayInvalid('Ongeldige bevestiging van overbelasting.');}
+  const seriesFields=['seriesId','seriesOccurrenceId','seriesIndex','seriesOriginalDate','seriesSourceId','seriesRevision','seriesException'];
+  if(seriesFields.some(field=>Object.hasOwn(row,field))){
+    if(seriesFields.some(field=>!Object.hasOwn(row,field)) || !daySafeId(row.seriesId) || !daySafeId(row.seriesOccurrenceId) || !daySafeId(row.seriesSourceId) || !Number.isInteger(row.seriesIndex) || row.seriesIndex<1 || row.seriesIndex>500 || !globalThis.CWS_DayPlanningModel.validDate(row.seriesOriginalDate) || !Number.isInteger(row.seriesRevision) || row.seriesRevision<0 || typeof row.seriesException!=='boolean') dayInvalid('Ongeldige reeksidentiteit.');
+  }
+  if (row.bookingMode !== undefined && !['fixed-times','daily-hours','total-hours'].includes(row.bookingMode)) dayInvalid('Ongeldige urenmodus.');
+  if (row.demandMode !== undefined && !['reservation','demand'].includes(row.demandMode)) dayInvalid('Ongeldige bronsoort voor behoefte en inzet.');
+  if (row.demandMode === 'reservation' && row.sourceAssignmentId) dayInvalid('Een zelfstandige inzet mag geen bronbehoefte vervangen.');
+  const transferFields=['transferOperationId','transferFromAssignmentId','transferFromProjectId','transferFromTaskId'];
+  if(transferFields.some(field=>Object.hasOwn(row,field)) && (transferFields.some(field=>!Object.hasOwn(row,field)) || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(row.transferOperationId)))dayInvalid('Ongeldige verplaatsingsherkomst.');
+  for(const field of transferFields) if(row[field] !== undefined && (typeof row[field] !== 'string' || row[field].length > 500)) dayInvalid('Ongeldige verplaatsingsherkomst.');
   if (row.dayPlanningVersion !== undefined && row.dayPlanningVersion !== 1) dayInvalid('Onbekende dagplanningversie.');
   if(row.staffPlan!==undefined){
     const plan=row.staffPlan;
@@ -170,7 +191,7 @@ export function assertDayPlanningShape(row) {
   if (row.requiredPeople !== undefined && (!Number.isInteger(row.requiredPeople) || row.requiredPeople < 0 || row.requiredPeople > 10000)) dayInvalid('Benodigd aantal mensen is ongeldig.');
   if (row.releaseStatus !== undefined && !['concept', 'released'].includes(row.releaseStatus)) dayInvalid('Ongeldige vrijgavestatus.');
   if (row.locked !== undefined && typeof row.locked !== 'boolean') dayInvalid('Ongeldige vergrendeling.');
-  for (const field of ['hours', 'actualHours', 'remainingHours']) if (row[field] !== undefined && !(field !== 'hours' && row[field] === null) && !dayNumber(row[field], 1e7)) dayInvalid('Werkpakket bevat ongeldige uren.');
+  for (const field of ['hours', 'actualHours', 'remainingHours']) if (row[field] !== undefined && row[field] !== null && !dayNumber(row[field], 1e7)) dayInvalid('Werkpakket bevat ongeldige uren.');
   for (const field of ['employeeIds', 'equipmentIds', 'toolIds', 'vehicleIds', 'workspaceIds', 'teamIds', 'requiredSkills']) if (row[field] !== undefined && (!Array.isArray(row[field]) || row[field].length > 500 || row[field].some(value => !daySafeId(value)) || new Set(row[field]).size !== row[field].length)) dayInvalid('Ongeldige of dubbele resourcekoppeling.');
   if (row.resourceBookings !== undefined) {
     if (!Array.isArray(row.resourceBookings) || row.resourceBookings.length > 500) dayInvalid('Ongeldige middelreserveringen.');
@@ -256,12 +277,13 @@ function reconciledDaySource(current, incoming, assignment, sourcesByProject) {
   const source = (sourcesByProject.get(projectId)[sourceDate]?.[sourceDepartmentId] || []).find(row => String(row.taskId || row.rowId) === taskId);
   return { ...assignment, sourceDate, sourceDepartmentId, sourceAssignmentId: `gantt_${sourceDate}_${sourceDepartmentId}_${projectId}_${taskId}`, sourceHours: Number(source?.hours || 0) };
 }
-export function assertDayPlanningChanges(current, incoming) {
+export function assertDayPlanningChanges(current, incoming, {trustedOverbooking=false}={}) {
+  try{globalThis.CWSPlanboardTeams.validateChanges(current,incoming);}catch{throw httpError('De ploegbezetting of vastgelegde teamsnapshot is ongeldig.',409,'TEAM_SNAPSHOT_INVALID');}
   const before = new Map((current.planningAssignments || []).map(row => [String(row.id), row]));
   const after = new Map((incoming.planningAssignments || []).map(row => [String(row.id), row]));
   const model = globalThis.CWS_DayPlanningModel;
   const sourcesByProject = new Map();
-  const changedAvailability = JSON.stringify([current.resources, current.resourceAvailability, current.settings?.tables?.employees, current.settings?.calendar, current.settings?.employeeWork, current.settings?.dayPlanning]) !== JSON.stringify([incoming.resources, incoming.resourceAvailability, incoming.settings?.tables?.employees, incoming.settings?.calendar, incoming.settings?.employeeWork, incoming.settings?.dayPlanning]);
+  const changedAvailability = JSON.stringify([current.resources, current.resourceAvailability, current.settings?.tables?.employees, current.settings?.calendar, current.settings?.employeeWork, current.settings?.dayPlanning,current.settings?.planningCalendars]) !== JSON.stringify([incoming.resources, incoming.resourceAvailability, incoming.settings?.tables?.employees, incoming.settings?.calendar, incoming.settings?.employeeWork, incoming.settings?.dayPlanning,incoming.settings?.planningCalendars]);
   for (const [id, old] of before) {
     if (!isDayPlanningRecord(old)) continue;
     const next = after.get(id);
@@ -270,6 +292,14 @@ export function assertDayPlanningChanges(current, incoming) {
       const samePlan = row => updated && model.PLAN_FIELDS.every(key => JSON.stringify(row[key]) === JSON.stringify(updated[key]));
       if (!next || next.status === 'geannuleerd' && old.status !== 'geannuleerd' || !samePlan(previous) && !samePlan(model.normalizeStored(current, old))) throw httpError('Ontgrendel het werkpakket voordat je de planning wijzigt.', 409, 'DAY_PLANNING_LOCKED');
     }
+    if(!trustedOverbooking && next && JSON.stringify(old.overbooking)!==JSON.stringify(next.overbooking))throw httpError('Bevestig overbelasting uitsluitend via de expliciete planneractie.',409,'DAY_PLANNING_OVERRIDE_FORBIDDEN');
+    if(next && old.seriesId){
+      if(model.SERIES_FIELDS.some(field=>JSON.stringify(old[field])!==JSON.stringify(next[field])) || Number(next.seriesRevision)<Number(old.seriesRevision)) throw httpError('De oorspronkelijke reeksidentiteit moet behouden blijven.',409,'DAY_PLANNING_SOURCE_CHANGED');
+      if(old.seriesException && !next.seriesException && Number(next.seriesRevision)<=Number(old.seriesRevision)) throw httpError('Een uitzondering mag niet ongemerkt verdwijnen.',409,'DAY_PLANNING_SOURCE_CHANGED');
+      if(Number(next.seriesRevision)===Number(old.seriesRevision) && !next.seriesException){ const previous=model.normalize(old),updated=model.normalize(next); if(model.PLAN_FIELDS.some(field=>JSON.stringify(previous[field])!==JSON.stringify(updated[field]))) throw httpError('Een losse wijziging moet als reeksuitzondering bewaard blijven.',409,'DAY_PLANNING_SOURCE_CHANGED'); }
+    }else if(next?.seriesId)throw httpError('Bestaande losse inzet mag niet ongemerkt een andere reeksidentiteit krijgen.',409,'DAY_PLANNING_SOURCE_CHANGED');
+    if(next && (old.demandMode || '') !== (next.demandMode || '')) throw httpError('De bronsoort van bestaande behoefte en inzet mag niet ongemerkt wijzigen.',409,'DAY_PLANNING_SOURCE_CHANGED');
+    for(const field of ['transferOperationId','transferFromAssignmentId','transferFromProjectId','transferFromTaskId']) if(next && JSON.stringify(old[field])!==JSON.stringify(next[field])) throw httpError('De verplaatsingsherkomst moet behouden blijven.',409,'DAY_PLANNING_SOURCE_CHANGED');
     if (next && String(old.projectId || '') !== String(next.projectId || '')) throw httpError('Het project van een bestaand werkpakket mag niet ongemerkt wijzigen.', 409, 'DAY_PLANNING_SOURCE_CHANGED');
     if (next && String(old.ganttTaskId || '') !== String(next.ganttTaskId || '')) throw httpError('De bronactiviteit van een bestaand werkpakket mag niet ongemerkt wijzigen.', 409, 'DAY_PLANNING_SOURCE_CHANGED');
     if(next&&old.workItemId&&old.workItemId!==next.workItemId)throw httpError('De werkitemkoppeling van een bestaande inzet moet behouden blijven.',409,'DAY_PLANNING_SOURCE_CHANGED');
@@ -279,6 +309,8 @@ export function assertDayPlanningChanges(current, incoming) {
     }
   }
   const changed = [...after.values()].filter(row => isDayPlanningRecord(row) && (changedAvailability || JSON.stringify(before.get(String(row.id))) !== JSON.stringify(row)));
+  for(const row of changed)if(!before.has(String(row.id)) && ['transferOperationId','transferFromAssignmentId','transferFromProjectId','transferFromTaskId'].some(field=>Object.hasOwn(row,field)))throw httpError('Gebruik de expliciete projectverplaatsing voor deze herkomst.',409,'DAY_PLANNING_SOURCE_CHANGED');
+  if(!trustedOverbooking && changed.some(row=>!before.has(String(row.id))&&row.overbooking))throw httpError('Bevestig overbelasting uitsluitend via de expliciete planneractie.',409,'DAY_PLANNING_OVERRIDE_FORBIDDEN');
   changed.forEach(assertDayPlanningShape);
   Object.values(incoming.resources?.byId || {}).forEach(assertDayResourceShape);
   const detailErrors=globalThis.CWS_ActivityDetailsModel.validate(incoming,[],model.list(incoming));
@@ -288,7 +320,8 @@ export function assertDayPlanningChanges(current, incoming) {
   // displayed. New and edited assignments still need to submit valid links.
   const reservations = changed.map(row => changedAvailability && row.sourceAssignmentId && JSON.stringify(before.get(String(row.id))) === JSON.stringify(row)
     ? model.normalizeStored(incoming, row) : row);
-  const validation = model.validate(incoming, reservations, { replacingIds: changed.map(row => row.id) });
+  const preserveInactiveBookings = changed.filter(row => { const old = before.get(String(row.id)); if(!old)return false; const previous=model.normalize(old),next=model.normalize(row); return model.PLAN_FIELDS.every(key => JSON.stringify(previous[key]) === JSON.stringify(next[key])); }).map(row => row.id);
+  const validation = model.validate(incoming, reservations, { replacingIds: changed.map(row => row.id), preserveInactiveBookings });
   if (!validation.ok) throw httpError(validation.errors[0].message, 409, 'DAY_PLANNING_CONFLICT', { errors: validation.errors.map(({ code, message, itemId, resourceId }) => ({ code, message, itemId, resourceId })) });
   return incoming;
 }

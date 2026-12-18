@@ -315,3 +315,9 @@ body.cws-r02-shell:has(#appFrame[data-loaded-app="mijnwerk"]) .cws-language-cont
   body.cws-r02-shell .r02-module-actions{min-width:0;max-width:calc(100% - 100px);flex:0 1 auto;overflow-x:auto;overscroll-behavior-x:contain;gap:4px}
   body.cws-r02-shell .r02-module-actions button{flex:0 0 auto}
 }
+
+/* Keep navigation on its own row before fixed account actions can overlap it. */
+@media screen and (min-width:768px) and (max-width:1840px){
+ body.cws-r02-shell .headerbar{margin-bottom:38px}
+ .cws-r02-shell .headerbar .r02-topnav{position:absolute;inset:auto 0 -38px;display:flex;min-height:38px;padding:2px 10px;background:#102338;box-sizing:border-box}
+}

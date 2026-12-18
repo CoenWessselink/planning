@@ -41,6 +41,11 @@ test('weekly top rows show 640 capacity,777.57 needed and −137.57 while whole-
   await expect(f.locator('#capacitySummaryRows tr')).toHaveCount(3);await expect(f.locator('#capacityKpiScope')).toContainText('Totaal gekozen periode');await metrics(f,'5.120','1.000','4.120');
   for(const [metric,value,text]of [['capacity',640,'640'],['needed',777.57,'777,57'],['difference',-137.57,'-137,57']]){const cell=summaryCell(f,metric,START);await expect(cell).toHaveAttribute('data-value',String(value));await expect(cell).toHaveText(text);await expect(cell.getByRole('button')).toHaveCount(0);}
   expect(await summaryCell(f,'capacity',START).evaluate(node=>getComputedStyle(node).color)).toBe(await summaryCell(f,'needed',START).evaluate(node=>getComputedStyle(node).color));
+  await expect(summary(f,'difference').locator('strong')).toHaveText('Capaciteitsverschil');
+  await expect(f.locator('#remainingPill').locator('..')).toContainText('Capaciteitsverschil');
+  const totals=await f.locator('#bodyRows tr.total-row td,#bodyRows tr.department-title td').evaluateAll(nodes=>nodes.map(node=>{const style=getComputedStyle(node);return{background:style.backgroundColor,color:style.color,weight:style.fontWeight};}));
+  expect(totals.length).toBeGreaterThan(5);for(const style of totals)expect(style).toEqual({background:'rgb(255, 255, 255)',color:'rgb(20, 43, 68)',weight:'700'});
+
   const rgb=await summaryCell(f,'difference',START).evaluate(node=>getComputedStyle(node).color.match(/[\d.]+/g).map(Number));expect(rgb[0]).toBeGreaterThan(rgb[1]+40);
   await expect(row(f).locator('[data-summary-available]')).toHaveText('2.000');await expect(row(f).locator('[data-summary-planned]')).toHaveText('1.000');
   expect(await f.locator('#matrix').evaluate(table=>[...table.tBodies].map(body=>body.id).indexOf('capacitySummaryRows')<[...table.tBodies].map(body=>body.id).indexOf('bodyRows'))).toBe(true);

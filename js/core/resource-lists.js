@@ -204,6 +204,12 @@
     configure(groups,config){
       if(this.menu.open)this.menu.close();
       this.config=config;
+      // Period/axis changes often leave all four lists unchanged. Keep their
+      // actual nodes, search, selection and scroll state instead of rebuilding.
+      const signature=JSON.stringify([groups,config.layout,config.heading,config.chooseLists,config.resetLists,config.all,config.filter,config.search,config.actionLabel,!!config.writable,!!config.actions]);
+      if(signature===this.renderSignature)return;
+      const scrolls=new Map([...this.panels].map(([key,p])=>[key,p.list.scrollTop]));
+      this.renderSignature=signature;
       this.reset.textContent=config.resetLists;
       this.shadowRoot.querySelector(".settings summary").textContent=config.chooseLists;
       this.applyLayout(config.layout);
@@ -220,10 +226,12 @@
         p.filter.replaceChildren(new Option(config.all,""),...Array.from(new Set(p.items.map(x=>x.filter).filter(Boolean))).sort().map(v=>new Option(v,v)));
         p.filter.value=Array.from(p.filter.options,o=>o.value).includes(prev)?prev:"";
         p.filter.setAttribute("aria-label",label+" · "+config.filter);
-        this.draw(key);
+        this.draw(key,{scroll:scrolls.get(key),restore:false});
       }
+      // Finish the writes for every panel before restoring any layout position.
+      for(const [key,p]of this.panels)p.list.scrollTop=scrolls.get(key);
     }
-    draw(key){
+    draw(key,options={}){
       const p=this.panels.get(key),needle=p.input.value.trim().toLocaleLowerCase();
       const items=p.items.filter(x=>(!p.filter.value||x.filter===p.filter.value)&&(!needle||(x.label+" "+x.detail).toLocaleLowerCase().includes(needle)));
       // Only visible options participate in range selection and dragging,
@@ -232,7 +240,7 @@
       p.selection=new Set([...p.selection].filter(id=>ids.has(id)));
       if(!ids.has(p.anchor))p.anchor="";
       p.section.querySelector("strong span").textContent=items.length+" / "+p.items.length;
-      const scroll=p.list.scrollTop;
+      const scroll=options.scroll??p.list.scrollTop;
       p.list.replaceChildren(...items.map(item=>{
         const row=document.createElement("button");row.type="button";row.dataset.id=item.id;
         row.setAttribute("role","option");row.setAttribute("aria-selected",String(p.selection.has(item.id)));
@@ -244,7 +252,7 @@
         if(item.detail){const small=document.createElement("small");small.textContent=item.detail;row.append(small);}
         return row;
       }));
-      p.list.scrollTop=scroll;
+      if(options.restore!==false)p.list.scrollTop=scroll;
     }
   }
   customElements.define("cws-resource-lists",ResourceLists);

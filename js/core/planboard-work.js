@@ -4,7 +4,8 @@
   const W=window,L=W.CWSLocale||{t:s=>s},t=s=>L.t(s),M=W.CWSPlanboardWorkModel;
   const C=()=>W.CWS||W.parent?.CWS,B=()=>W.CWS_DayPlanningBoard,D=()=>W.CWS_DayPlanningDialogs;
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const clone=v=>JSON.parse(JSON.stringify(v)),num=v=>v===null?'—':Number(v).toLocaleString(L.locale?.()||'nl-NL',{maximumFractionDigits:2});
+  const icon=type=>W.CWSPlanboardIcons?.object(type)||'';
+  const clone=v=>JSON.parse(JSON.stringify(v)),num=v=>v===null?t('Uren niet ingesteld'):Number(v).toLocaleString(L.locale?.()||'nl-NL',{maximumFractionDigits:2});
   const state=()=>C().getState(),resources=()=>W.CWS_DayPlanningModel.resources(state());
   const canEdit=()=>W.CWS_InteractivePlanning?.canEdit?.()&&(W.parent?.CWSCompany?.moduleAllowed?.('projecten')!==false)&&['admin','planner'].includes(C().getCurrentUser?.()?.role);
   const button=(label,action,id='')=>'<button type="button" class="dp-btn" aria-label="'+esc(t(label==='⋯'?'Werkitemgegevens':label==='←'?'Werkitem naar voren':label==='→'?'Werkitem naar achteren':label))+'" data-work-act="'+action+'" data-work-id="'+esc(id)+'">'+esc(t(label))+'</button>';
@@ -27,7 +28,8 @@
   function columnValue(item,key,st=state()){const field=fields(st).find(f=>'work:'+f.id===key),row=workForAssignment(item,st);return field&&row?String(value(row,field,st)??''):'';}
   function filtered(view){
     const query=String(view.query||'').toLocaleLowerCase();
-    const result=M.list(state()).filter(row=>(!view.projectId||row.projectId===view.projectId)&&(!view.departmentId||row.departmentId===view.departmentId)&&(!query||[row.title,row.projectName,row.projectNumber,row.action,row.workStatus,...fields().map(field=>value(row,field))].join(' ').toLocaleLowerCase().includes(query))&&(!view.workStatus||view.workStatus===row.workStatus)&&(!view.workOwner||row.ownerIds.includes(view.workOwner))).sort((a,b)=>(a.rankByResource.all??1e8)-(b.rankByResource.all??1e8)||b.priority-a.priority||a.projectNumber.localeCompare(b.projectNumber));
+    const mine=B().getMyResourceIds?.()||[],mineBookings=new Set(W.CWS_DayPlanningModel.list(state()).filter(item=>item.employeeIds.some(id=>mine.includes(id))).map(item=>String(item.id)));
+    const result=M.list(state()).filter(row=>(!view.myPlanning||row.ownerIds.some(id=>mine.includes(id))||row.resourceIds.some(id=>mine.includes(id))||row.bookingIds.some(id=>mineBookings.has(id)))&&(!view.projectId||row.projectId===view.projectId)&&(!view.departmentId||row.departmentId===view.departmentId)&&(!query||[row.title,row.projectName,row.projectNumber,row.action,row.workStatus,...fields().map(field=>value(row,field))].join(' ').toLocaleLowerCase().includes(query))&&(!view.workStatus||view.workStatus===row.workStatus)&&(!view.workOwner||row.ownerIds.includes(view.workOwner))).sort((a,b)=>(a.rankByResource.all??1e8)-(b.rankByResource.all??1e8)||b.priority-a.priority||a.projectNumber.localeCompare(b.projectNumber));
     const column=columns(view,true).find(column=>column.key===view.workSort?.key);if(column)result.sort((a,b)=>{const left=column.field?value(a,column.field):a[column.key],right=column.field?value(b,column.field):b[column.key],comparison=typeof left==='number'&&typeof right==='number'?left-right:String(left??'').localeCompare(String(right??''),L.locale?.()||'nl-NL',{numeric:true});return comparison*(view.workSort.direction==='desc'?-1:1);});
     return result;
   }
@@ -37,7 +39,7 @@
     const controls='<div class="pw-tools"><h3>'+esc(t(view.layout==='work-sequence'?'Volgorde':'Werkvoorraad'))+'</h3><select class="dp-select" data-work-filter="workStatus" aria-label="'+esc(t('Werkstatus'))+'"><option value="">'+esc(t('Alle werkstatussen'))+'</option>'+M.statuses.map(s=>'<option value="'+esc(s)+'" '+(view.workStatus===s?'selected':'')+'>'+esc(t(s))+'</option>').join('')+'</select><select class="dp-select" data-work-filter="workOwner" aria-label="'+esc(t('Behandelaar'))+'"><option value="">'+esc(t('Alle behandelaars'))+'</option>'+people.map(p=>'<option value="'+esc(p.id)+'" '+(view.workOwner===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select>'+(edit?button('+ Werkitem','add'):'')+button('Eigen kolom','field')+button('Afdrukken','print')+button('CSV','export')+'</div>';
     let content;
     if(view.layout==='work-sequence'){
-      const used=new Set(rows.flatMap(row=>row.resourceIds)),groupResources=resources().filter(r=>r.active!==false&&(!view.resourceId||view.resourceId===r.id)&&(!view.resourceType||view.resourceType===r.type));
+      const used=new Set(rows.flatMap(row=>row.resourceIds)),groupResources=resources().filter(r=>(!view.myPlanning||(B().getMyResourceIds?.()||[]).includes(r.id))&&r.active!==false&&(!view.resourceId||view.resourceId===r.id)&&(!view.resourceType||view.resourceType===r.type));
       const groups=[{id:'',name:t('Nog toewijzen')},...groupResources.filter((r,i)=>i<50||used.has(r.id)||view.resourceId===r.id)];
       content=groups.map(resource=>{
         const items=rows.filter(row=>resource.id?row.resourceIds.includes(resource.id):!row.resourceIds.length).sort((a,b)=>(a.rankByResource[resource.id]??1e8)-(b.rankByResource[resource.id]??1e8));
@@ -46,7 +48,7 @@
     }else{
       const visible=columns(view);
       const header=column=>{const width=Math.max(70,Math.min(800,Number(view.workColumnWidths?.[column.key])||(['title','action'].includes(column.key)?220:130)));return '<th tabindex="0" draggable="true" data-work-column="'+esc(column.key)+'" style="min-width:'+width+'px;width:'+width+'px"><span>'+esc(column.label)+'</span><button type="button" class="dp-icon-btn" data-work-column-menu="'+esc(column.key)+'" aria-label="'+esc(t('Kolom beheren')+' · '+column.label)+'">⋯</button></th>';};
-      const cell=(row,column)=>column.key==='title'?'<strong>'+esc(row.title)+'</strong><div class="pw-muted">'+esc(row.projectNumber+' · '+row.projectName)+'</div>':column.key==='action'&&edit?'<input data-work-edit="action" data-work-id="'+esc(row.id)+'" aria-label="'+esc(t('Actie')+' '+row.title)+'" value="'+esc(row.action)+'">':esc(cellValue(row,column));
+      const cell=(row,column)=>column.key==='title'?'<strong>'+icon('work')+esc(row.title)+'</strong><div class="pw-muted">'+icon('project')+esc(row.projectNumber+' · '+row.projectName)+'</div>':column.key==='action'&&edit?'<input data-work-edit="action" data-work-id="'+esc(row.id)+'" aria-label="'+esc(t('Actie')+' '+row.title)+'" value="'+esc(row.action)+'">':esc(cellValue(row,column));
       content='<table class="pw-table"><thead><tr>'+visible.map(header).join('')+'<th>'+esc(t('Acties'))+'</th></tr></thead><tbody>'+rows.map(row=>'<tr tabindex="0" data-work-row="'+esc(row.id)+'">'+visible.map(column=>'<td class="'+(column.key==='action'?'pw-action':'')+'">'+cell(row,column)+'</td>').join('')+'<td>'+button('Gegevens','edit',row.id)+(edit?button('Inplannen','schedule',row.id):'')+button('⋯','menu',row.id)+'</td></tr>').join('')+'</tbody></table>';
     }
     return '<section class="pw-content" data-testid="planboard-work"><div class="pw-note">'+esc(t('Volgorde en werkstatus leggen geen datum of capaciteit vast. Inplannen maakt een gekoppelde datumboeking.'))+'</div>'+controls+'<div class="pw-scroll" data-dp-scroll>'+(!rows.length?'<p class="pw-empty">'+esc(t('Geen werkzaamheden binnen deze selectie.'))+'</p>':'<div class="pw-sheet">'+content+'</div>')+'</div><div class="pw-note" data-work-feedback role="status"></div></section>';
@@ -106,7 +108,13 @@
     return d;
   }
   function schedule(id){D().openAssignment(M.planningSeed(state(),id,B().getState().date));}
-  function exportRows(){const view=B().getState(),rows=filtered(view),visible=columns(view),values=row=>Object.fromEntries(visible.map(column=>[column.key,column.key==='title'?[row.title,row.projectNumber+' · '+row.projectName].join('\n'):cellValue(row,column)]));return {headers:visible.map(column=>column.label),columns:visible.map(column=>({key:column.key,label:column.label})),items:rows.map(row=>({...clone(row),values:values(row)})),rows:rows.map(row=>visible.map(column=>values(row)[column.key]))};}
+  function exportRows(){
+    const view=B().getState(),visibleResources=new Set(view.layout==='work-sequence'?resources().filter(resource=>resource.active!==false&&(!view.myPlanning||(B().getMyResourceIds?.()||[]).includes(resource.id))&&(!view.resourceId||view.resourceId===resource.id)&&(!view.resourceType||view.resourceType===resource.type)).map(resource=>resource.id):[]);
+    // A work item can occur in several queues. The publication source keeps its
+    // canonical ID once, and excludes work absent from every visible queue.
+    const rows=filtered(view).filter(row=>view.layout!=='work-sequence'||!row.resourceIds.length||row.resourceIds.some(id=>visibleResources.has(id))),visible=columns(view),values=row=>Object.fromEntries(visible.map(column=>[column.key,column.key==='title'?[row.title,row.projectNumber+' · '+row.projectName].join('\n'):cellValue(row,column)]));
+    return {headers:visible.map(column=>column.label),columns:visible.map(column=>({key:column.key,label:column.label})),items:rows.map(row=>({...clone(row),values:values(row)})),rows:rows.map(row=>visible.map(column=>values(row)[column.key]))};
+  }
   function exportCsv(){const data=exportRows(),quote=v=>{let text=String(v??'');if(/^[\s]*[=+\-@]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"';};const blob=new Blob(['\ufeff'+[data.headers,...data.rows].map(row=>row.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='CWS-'+B().getState().layout+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),0);}
   function print(){
     const data=exportRows(),view=B().getState(),sequence=view.layout==='work-sequence',version=C().getRemoteVersion?.(),catalog=clone(resources());
@@ -148,5 +156,5 @@
     host.querySelectorAll('.pw-card[draggable=true]').forEach(card=>card.ondragstart=e=>{e.stopPropagation();e.dataTransfer.setData('application/x-cws-undated',card.dataset.workRow);});
     host.querySelectorAll('[data-work-resource]').forEach(group=>{group.ondragover=e=>{if(e.dataTransfer.types.includes('application/x-cws-undated')){e.preventDefault();e.stopPropagation();}};group.ondrop=async e=>{const id=e.dataTransfer.getData('application/x-cws-undated');if(!id)return;e.preventDefault();e.stopPropagation();try{const ids=[...group.querySelectorAll('[data-work-row]')].map(n=>n.dataset.workRow).filter(x=>x!==id),target=e.target.closest('[data-work-row]')?.dataset.workRow,at=target?ids.indexOf(target):ids.length;ids.splice(Math.max(0,at),0,id);await save('planboard_work_reordered',draft=>{if(!group.dataset.workResource){const row=M.list(draft).find(r=>r.id===id);draft=M.update(draft,{id,projectId:row.projectId,patch:{resourceIds:[],ownerIds:[]}});}return M.reorder(draft,{resourceId:group.dataset.workResource,ids});});}catch(e){feedback(e);}};});
   }
-  W.CWSPlanboardWork={layouts:[['work-stock','Werkvoorraad'],['work-sequence','Volgorde']],bindings,render,bind,columnValue,print,exportCsv,openColumns,fieldEditor,editor,showPlanning};
+  W.CWSPlanboardWork={layouts:[['work-stock','Werkvoorraad'],['work-sequence','Volgorde']],bindings,render,bind,columnValue,print,exportCsv,exportRows,openColumns,fieldEditor,editor,showPlanning};
 })();

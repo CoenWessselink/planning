@@ -40,12 +40,12 @@
         const meta=metadata[source.id]||{},task=source.task;
         const bookings=assignments.filter(a=>a.projectId===pid&&(a.workItemId===source.id||!a.workItemId&&(task?String(a.ganttTaskId||a.sourceTaskId||'')===String(task.id):!source.loose&&!a.ganttTaskId&&!a.sourceTaskId)));
         const need=source.loose?number(meta.hours):task?demand(task):unallocated;
-        const assigned=round(bookings.reduce((sum,a)=>sum+(planner?.assignedHours?planner.assignedHours(state,a,context):number(a.hours)||0),0)),allocated=round(bookings.reduce((sum,a)=>sum+(number(a.hours)||0),0)),dates=bookings.map(a=>a.date).filter(Boolean).sort();
+        const assigned=bookings.some(a=>planner?.effortKnown&&!planner.effortKnown(state,a,context))?null:round(bookings.reduce((sum,a)=>sum+(planner?.assignedHours?planner.assignedHours(state,a,context):number(a.hours)||0),0)),allocated=bookings.some(a=>number(a.hours)===null)?null:round(bookings.reduce((sum,a)=>sum+(number(a.hours)||0),0)),dates=bookings.map(a=>a.date).filter(Boolean).sort();
         out.push({id:source.id,projectId:pid,ganttTaskId:task?String(task.id):'',loose:!!source.loose,locked:!!task?.locked,
           title:source.loose?text(meta.title):text(task?.name||task?.title||meta.title||project.name||project.nr||pid),
           projectName:text(project.name),projectNumber:text(project.nr),departmentId:text(meta.departmentId??task?.departmentId??task?.department??''),
-          hours:need,assignedHours:assigned,allocatedHours:allocated,unallocatedHours:need===null?null:round(Math.max(0,need-allocated)),remainingHours:need===null?null:round(Math.max(0,need-assigned)),
-          planningStatus:need===null?'Uren niet ingesteld':assigned===0?'Nog in te plannen':assigned+0.005<need?'Gedeeltelijk ingepland':'Volledig ingepland',
+          hours:need,assignedHours:assigned,allocatedHours:allocated,unallocatedHours:need===null||allocated===null?null:round(Math.max(0,need-allocated)),remainingHours:need===null||assigned===null?null:round(Math.max(0,need-assigned)),
+          planningStatus:need===null||assigned===null?'Uren niet ingesteld':assigned===0?'Nog in te plannen':assigned+0.005<need?'Gedeeltelijk ingepland':'Volledig ingepland',
           workStatus:statuses.includes(meta.workStatus)?meta.workStatus:'Open',action:text(meta.action),ownerIds:Array.isArray(meta.ownerIds)?[...meta.ownerIds]:[],resourceIds:Array.isArray(meta.resourceIds)?[...meta.resourceIds]:[],
           priority:Math.max(0,Math.min(9,Number(meta.priority)||0)),rankByResource:clone(meta.rankByResource||{}),customFields:clone(meta.customFields||{}),
           bookingIds:bookings.map(a=>String(a.id)),start:dates[0]||state.ganttV2?.byProject?.[pid]?.sched?.[task?.id]?.start||'',end:dates.at(-1)||state.ganttV2?.byProject?.[pid]?.sched?.[task?.id]?.end||''});

@@ -219,3 +219,32 @@ test('a project department grant does not inherit an unassigned draft from its G
   user.projectGrants[0].scopeKind = 'project';
   assert.equal(projectStateView(state,user).planningAssignments[0].id, 'A1');
 });
+
+test('state API preserves unknown demand through save and reload and requires estimate for release',async t=>{
+ const {db,state,version}=await setup(t),next=copy(state);next.planningAssignments[0].hours=null;
+ const saved=await save(db,next,version);assert.equal(saved.status,200,await saved.clone().text());const loaded=await read(db);assert.equal(loaded.planningAssignments[0].hours,null);assert.equal(loaded.projects.byId.P1.name,state.projects.byId.P1.name);assert.equal(loaded.ganttV2.byProject.P1.rows[0].manualHours,6);
+ const metrics=M.metrics(loaded,M.list(loaded));assert.equal(metrics.requiredHours,null);assert.equal(metrics.unknownHoursCount,1);assert.equal(metrics.knownRequiredHours,1);
+ const release=copy(loaded);release.planningAssignments[0].releaseStatus='released';const blocked=await save(db,release,version+1);assert.equal(blocked.status,409);assert.ok((await jsonBody(blocked)).details.errors.some(x=>x.code==='HOURS_UNKNOWN'));assert.equal((await read(db)).planningAssignments[0].releaseStatus,'concept');
+});
+
+test('project planner preserves unknown demand without gaining another project',()=>{
+ const state=fixture(),user={email:'guest@example.test',role:'viewer',accessScope:'projects',projectGrants:[{projectId:'P1',role:'planner',scopeKind:'project',departmentIds:[],active:true}]},view=projectStateView(state,user);view.planningAssignments[0].hours=null;const next=authorizeProjectState(state,view,user);assert.equal(next.planningAssignments[0].hours,null);assert.deepEqual(next.planningAssignments[1],state.planningAssignments[1]);
+});
+
+test('server stores series scope atomically and rejects relabelled occurrence identity',async t=>{
+ const {db,state,version}=await setup(t),sourceId=state.planningAssignments[0].id,created=M.createSeries(state,[sourceId],{operationId:'12345678-1234-1234-1234-123456789abc',interval:'7',count:3}),next=copy(state);assert.equal(M.applyToDraft(next,created.items).ok,true);let response=await save(db,next,version);assert.equal(response.status,200,await response.clone().text());let loaded=await read(db);const first=created.items[0].id,exception=M.shift(loaded.planningAssignments.find(x=>x.id===created.items[1].id),{days:1});assert.equal(M.applyToDraft(loaded,[exception]).ok,true);response=await save(db,loaded,version+1);assert.equal(response.status,200,await response.clone().text());loaded=await read(db);const future=M.editSeries(loaded,first,{scope:'future',today:'2026-12-01',patch:{notes:'Future only'}});assert.equal(future.skipped[0].reason,'exception');assert.equal(M.applyToDraft(loaded,future.items).ok,true);response=await save(db,loaded,version+2);assert.equal(response.status,200,await response.clone().text());const forged=await read(db);forged.planningAssignments.find(x=>x.id===first).seriesOriginalDate='2026-12-30';response=await save(db,forged,version+3);assert.equal(response.status,409);assert.equal((await jsonBody(response)).code,'DAY_PLANNING_SOURCE_CHANGED');
+});
+
+test('archiving a used resource keeps unchanged reservations and effort but rejects new or moved inactive bookings',async t=>{
+ const {db,state,version}=await setup(t),archived=copy(state);archived.resources.byId.Jan.active=false;let response=await save(db,archived,version);assert.equal(response.status,200,await response.clone().text());const loaded=await read(db);assert.deepEqual(loaded.planningAssignments,state.planningAssignments);assert.equal(M.metrics(loaded).assignedHours,M.metrics(state).assignedHours);
+ for(const mutation of [s=>s.planningAssignments.push({...s.planningAssignments[1],id:'new-inactive',date:'2026-12-08'}),s=>{s.planningAssignments[1].date='2026-12-08';}]){const next=copy(loaded);mutation(next);response=await save(db,next,version+1);assert.equal(response.status,409,await response.clone().text());assert.equal((await read(db)).planningAssignments.length,2);}
+});
+
+test('team snapshots persist with original crew and machine names despite later team master changes',async t=>{
+ const {db,state,version}=await setup(t);state.settings.datasets.teams={order:['crew'],byId:{crew:{name:'Montage A',employeeIds:['Jan'],resourceBookings:[{resourceId:'LB1',quantity:1}]}}};state.planningAssignments[0]=globalThis.CWSPlanboardTeams.attach(state,state.planningAssignments[0],'crew');let response=await save(db,state,version);assert.equal(response.status,200,await response.clone().text());const loaded=await read(db),changed=copy(loaded);changed.settings.datasets.teams.byId.crew.name='Andere ploeg';changed.settings.datasets.teams.byId.crew.employeeIds=['Piet'];response=await save(db,changed,version+1);assert.equal(response.status,200,await response.clone().text());const reread=await read(db);assert.equal(reread.planningAssignments[0].teamSnapshots[0].name,'Montage A');assert.deepEqual(reread.planningAssignments[0].employeeIds,['Jan']);const forged=copy(reread);forged.planningAssignments[0].teamSnapshots[0].name='Forged';response=await save(db,forged,version+2);assert.equal(response.status,409);assert.equal((await jsonBody(response)).code,'TEAM_SNAPSHOT_INVALID');
+});
+
+test('typed resource staffing needs persist and invalid type or unit cannot change a saved booking',async t=>{
+ const {db,state,version}=await setup(t);state.resources.byId.LB1.unit='stuk';state.planningAssignments[0].resourceRequirements=[{id:'crane-needed',type:'machine',resourceId:'LB1',quantity:1,unit:'stuk',startTime:'09:00',endTime:'12:00'}];let response=await save(db,state,version);assert.equal(response.status,200,await response.clone().text());const loaded=await read(db);assert.deepEqual(loaded.planningAssignments[0].resourceRequirements,state.planningAssignments[0].resourceRequirements);
+ for(const patch of [{type:'tool'},{unit:'kg'},{resourceId:'UNKNOWN'}]){const bad=copy(loaded);Object.assign(bad.planningAssignments[0].resourceRequirements[0],patch);response=await save(db,bad,version+1);assert.equal(response.status,409,await response.clone().text());assert.equal((await read(db)).planningAssignments[0].resourceRequirements[0].type,'machine');}
+});

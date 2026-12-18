@@ -1108,8 +1108,11 @@ window.CWS = window.CWS || {};
         row.hoursMode = mode;
         row.hoursSource = mode === "manual" ? "manual" : "project-dept-hours";
         if(mode === "manual"){
-          row.manualHours = legacyHours;
-          row.hours = legacyHours;
+          // A deliberate null pair denotes unknown imported hours. Legacy empty
+          // automatic rows keep their existing project-budget allocation.
+          const unknownHours=row.manualHours===null&&row.hours===null;
+          row.manualHours = unknownHours ? null : legacyHours;
+          row.hours = unknownHours ? null : legacyHours;
         }else{
           row.manualHours = Math.max(0, num(row.manualHours || 0));
           row.hours = 0;
@@ -1313,6 +1316,20 @@ window.CWS = window.CWS || {};
     };
   };
 
+  const prepareStateSaveBody = async (stateJson, projectedBytes) => {
+    // Compress only the existing raw-state request. The server independently
+    // limits decoded bytes and applies the same identity, schema and CAS guards.
+    if(projectedBytes < 700000 || typeof CompressionStream !== "function" || typeof Blob !== "function" || typeof Response !== "function") return { body:stateJson, compressed:false };
+    try{
+      const stream = new Blob([stateJson], {type:"application/json; charset=utf-8"}).stream().pipeThrough(new CompressionStream("gzip"));
+      const body = await new Response(stream).arrayBuffer();
+      if(body.byteLength < projectedBytes) return { body, compressed:true };
+    }catch(_){
+      // Older browsers and failed compressors retain the exact compatible body.
+    }
+    return { body:stateJson, compressed:false };
+  };
+
   const fetchWithTimeout = async (url, options={}, timeoutMs=10000, label="request") => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(`${label} timeout after ${timeoutMs}ms`), timeoutMs);
@@ -1508,6 +1525,8 @@ window.CWS = window.CWS || {};
         throw error;
       }
       const reason = String(options.reason || "state-save");
+      const saveOwner = `${storageStatus.companyId || ""}\n${currentUser.email || ""}`;
+      const saveBaseVersion = remoteVersion;
       const intentionalDestructive = reason === "reset-demo" || reason.startsWith("import:") || /restore|recovery|repair/i.test(reason);
       const remoteSnapshot = (isScopedProjectUser() || hasScopedProjectWrite()) ? createProjectRemoteSnapshot(snapshot) : isScopedDepartmentUser() ? createDepartmentRemoteSnapshot(snapshot) : createRemoteSaveSnapshot(snapshot);
       if(!intentionalDestructive) protectAgainstCatastrophicOverwrite(remoteSnapshot, "remote save");
@@ -1521,26 +1540,33 @@ window.CWS = window.CWS || {};
       const headers = {
         "Content-Type":"application/json; charset=utf-8",
         "Accept":"application/json",
-        "X-CWS-Base-Version":String(remoteVersion),
+        "X-CWS-Base-Version":String(saveBaseVersion),
         "X-CWS-State-Payload":"raw-state"
       };
+      const transport = await prepareStateSaveBody(stateJson, projectedBytes);
+      if(saveOwner !== `${storageStatus.companyId || ""}\n${currentUser.email || ""}` || storageStatus.projectAccessChanged || isLocalTestMode()){
+        const error = new Error(CWSL.t("Bedrijfscontext kan niet tijdens een actieve planning worden gewijzigd."));
+        error.cwsGuard = "state-save-context-changed";
+        throw error;
+      }
+      if(transport.compressed) headers["Content-Encoding"] = "gzip";
       if(reason === "reset-demo"){
         headers["X-CWS-Destructive-Intent"] = "reset-demo";
-        headers["X-CWS-Destructive-Confirm"] = String(remoteVersion);
+        headers["X-CWS-Destructive-Confirm"] = String(saveBaseVersion);
       }else if(reason.startsWith("import:")){
         headers["X-CWS-Destructive-Intent"] = "import";
-        headers["X-CWS-Destructive-Confirm"] = String(remoteVersion);
+        headers["X-CWS-Destructive-Confirm"] = String(saveBaseVersion);
       }else if(/restore/i.test(reason)){
         headers["X-CWS-Destructive-Intent"] = "restore";
-        headers["X-CWS-Destructive-Confirm"] = String(remoteVersion);
+        headers["X-CWS-Destructive-Confirm"] = String(saveBaseVersion);
       }else if(/recovery|repair/i.test(reason)){
         headers["X-CWS-Destructive-Intent"] = "recovery";
-        headers["X-CWS-Destructive-Confirm"] = String(remoteVersion);
+        headers["X-CWS-Destructive-Confirm"] = String(saveBaseVersion);
       }
-      const response = await fetchWithTimeout(`${API_STATE}?baseVersion=${encodeURIComponent(String(remoteVersion))}&payload=raw-state`, {
+      const response = await fetchWithTimeout(`${API_STATE}?baseVersion=${encodeURIComponent(String(saveBaseVersion))}&payload=raw-state`, {
         method:"PUT",
         headers,
-        body:stateJson
+        body:transport.body
       }, SAVE_FETCH_TIMEOUT_MS, "D1 state-save");
       const data = await response.json().catch(()=>({}));
       if(response.status === 409){
@@ -3455,7 +3481,7 @@ window.CWS = window.CWS || {};
     for(const fact of out){const key=originKey(fact.date,fact.dept,fact.projectId,fact.taskId);if(!indexed.has(key))indexed.set(key,[]);indexed.get(key).push(fact);if(fact.sourceAssignmentId)indexed.set(fact.sourceAssignmentId,[fact]);}
     const replaced=new Set();
     for(const a of target.planningAssignments || []){
-      if(!a?.date||(!Number(a.hours)&&!a.sourceAssignmentId&&!options.includeZero)||a.status==="geannuleerd")continue;
+      if(a?.demandMode==="reservation"||!a?.date||(!Number(a.hours)&&!a.sourceAssignmentId&&!options.includeZero)||a.status==="geannuleerd")continue;
       if(a.sourceAssignmentId){
         const key=[a.sourceDate,canonical(a.sourceDepartmentId),a.sourceProjectId,a.sourceTaskId].join("|");
         if(replaced.has(key))continue;replaced.add(key);

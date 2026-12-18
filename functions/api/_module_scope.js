@@ -7,6 +7,7 @@ export const CUSTOMER_MODULES=Object.freeze(['projecten','gantt','capaciteit','i
 // planning. In both statements c is the authoritative company row.
 export const GANTT_PACKAGE_SQL = `(json_type(c.module_ids_json)='array' AND EXISTS(
   SELECT 1 FROM json_each(c.module_ids_json) WHERE value IN ('*','gantt')))`;
+export const PLANBOARD_PACKAGE_SQL = `(json_type(c.module_ids_json)='array' AND EXISTS(SELECT 1 FROM json_each(c.module_ids_json) WHERE value IN ('*','capaciteit','planbord')))`;
 export function configuredCompanyModules(company={}){
   let configured=company.moduleIds;
   if(!Array.isArray(configured)){

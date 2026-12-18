@@ -30,7 +30,7 @@ export async function onRequestGet(context) {
       JOIN cws_memberships m ON m.company_id=p.company_id AND lower(m.email)=lower(p.email)
       WHERE p.company_id=? AND p.project_id=? ORDER BY p.display_name,p.email`).bind(tenantId,id).all();
     // Readers can inspect only their own grant; project people administration is not an address directory.
-    const members=(rows.results||[]).filter(row=>canManage||row.email.toLowerCase()===user.email.toLowerCase()).map(row=>({
+    const members=(rows.results||[]).filter(row=>canManage||row.email.toLowerCase()===(user.supportSubjectEmail||user.email).toLowerCase()).map(row=>({
       ...projectMemberView(row),revisionUpdates:!!row.revision_updates,revisionForward:!!row.revision_forward,companyAccount:row.access_scope==='company',accountActive:Boolean(Number(row.membership_active)),
       ...(staff?{lastSeenAt:row.last_seen_at||null}:{})
     }));

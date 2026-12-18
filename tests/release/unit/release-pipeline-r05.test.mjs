@@ -104,6 +104,21 @@ test('release source inventory includes the recovery Worker and its exact deploy
   }
 });
 
+test('release source retains current acceptance documents, inbound gzip and every R04 migration privately', async () => {
+  const snapshot=await sourceSnapshot();
+  const names=[
+    'docs/CWS_OWNER_HANDBOOK_R01.md','docs/GENERAL_1_20_ACCEPTANCE_R04.md','docs/GENERAL_21_37_ACCEPTANCE_R04.md',
+    'docs/SMART_IMPORT_38_ACCEPTANCE_R04.md','docs/PLANBOARD_R10_TRACEABILITY.md','docs/PLANBOARD_BOOKING_CONTRACT_R10.md',
+    'docs/PLATFORM_MAIL_TRIAL_R04.md','docs/media/planning-release-captures.json','docs/operations/activity-notifications-r04.md',
+    'docs/operations/planning-progress-summary.md','docs/operations/planboard-performance.md','functions/api/_state_request.js',
+    'migrations/0040_support_session_scope.sql','migrations/0041_platform_operations.sql','migrations/0042_activity_notifications.sql',
+    'migrations/0043_workboard_publications.sql','migrations/0044_planning_command_idempotency.sql','migrations/0045_board_participants.sql',
+    'migrations/0046_provider_observations.sql','migrations/0047_mail_board_invitation_index.sql',
+  ];
+  for(const name of names)assert.equal(snapshot.files[name],digest(await readFile(path.join(ROOT,name))),name);
+  assert.doesNotMatch(await readFile(path.join(ROOT,'scripts/build-static.mjs'),'utf8'),/allowlist\s*=\s*\[[^\]]*['"]docs['"]/);
+});
+
 test('public routing requires seven exact APIs, the exact video path and bounded marketing document groups', async t => {
   const root = await temporary(t); await mkdir(path.join(root, 'dist'));
   const filename = path.join(root, 'dist/_routes.json');

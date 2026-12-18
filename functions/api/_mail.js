@@ -276,3 +276,18 @@ export async function sendServiceEmail(env,{id,recipient,subject,text}) {
   if(!EMAIL_PATTERN.test(recipient)||recipient.length>254||!Number.isSafeInteger(id)||id<1)return failed();
   return deliverMessage(config,recipient,'cws-service-'+id,{subject,text},{preserveUncertainty:true});
 }
+
+// A board invitation never promises company or project membership. The caller
+// claims delivery durably before invoking this existing provider transport.
+export async function sendBoardInvitationEmail(env, invite, company, url) {
+  const config=configuration(env);if(!config)return {status:'not_configured',id:null};
+  const recipient=String(invite.email||'').trim().toLowerCase();
+  if(!EMAIL_PATTERN.test(recipient)||recipient.length>254||!/^[a-zA-Z0-9_-]{1,100}$/.test(String(invite.id||'')))return failed();
+  const lang=['nl','en','de'].includes(invite.language)?invite.language:'nl';
+  const copy={nl:['Uitnodiging voor planbord','U bent uitgenodigd voor dit specifieke planbord. Dit verleent geen extra bedrijfstoegang of projectrechten.','Rol','Link geldig tot','Bordtoegang geldig tot','Log in met','Uitnodiging openen'],en:['Planboard invitation','You are invited to this specific board. This grants no additional company or project access.','Role','Invitation link expires','Board access expires','Sign in with','Open invitation'],de:['Einladung zur Plantafel','Sie sind zu dieser bestimmten Plantafel eingeladen. Dies gewährt keinen zusätzlichen Unternehmens- oder Projektzugriff.','Rolle','Einladungslink gültig bis','Plantafelzugriff gültig bis','Anmelden mit','Einladung öffnen']}[lang];
+  const roles={viewer:{nl:'Alleen bekijken',en:'View only',de:'Nur ansehen'},planner:{nl:'Planner binnen bestaande bedrijfsrechten',en:'Planner within existing company rights',de:'Planer innerhalb bestehender Unternehmensrechte'},admin:{nl:'Bordbeheerder binnen bestaande bedrijfsrechten',en:'Board administrator within existing company rights',de:'Plantafeladministrator innerhalb bestehender Unternehmensrechte'}};
+  return deliverMessage(config,recipient,`cws-board-invitation-${invite.id}`,{
+    from:config.provider==='cloudflare-worker'?undefined:config.provider==='cloudflare'?(config.from.name?{address:config.from.address,name:config.from.name}:config.from.address):config.from.raw,
+    to:[recipient],...planningMessage(copy[0]+' · '+invite.boardName,[String(invite.personalMessage||''),copy[1],String(invite.boardName||'')+' · '+String(company.name||''),copy[2]+': '+roles[invite.role]?.[lang],expiry(copy[3],invite.expiresAt),expiry(copy[4],invite.accessExpiresAt),copy[5]+': '+recipient,copy[6]+': '+customerMailUrl(url)])
+  },{preserveUncertainty:true});
+}

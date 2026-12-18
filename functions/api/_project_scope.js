@@ -31,8 +31,8 @@ const rank = { viewer: 0, member: 1, planner: 2, manager: 3 };
 const PROJECT_FIELDS = ['id', 'nr', 'number', 'code', 'name', 'status', 'start', 'startDate', 'end', 'endDate', 'color', 'colorKey'];
 const ROW_FIELDS = ['id', 'name', 'title', 'type', 'level', 'parent', 'parentId', 'department', 'departmentId', 'dept', 'afdeling', 'resourceId', 'resource', 'progress', 'status', 'predecessor', 'predecessors', 'locked', 'colorKey', 'color', 'barShape', 'hoursMode', 'hoursSource', 'unscheduled', 'manualHours', 'hours', 'why', 'feedback', 'notes', 'note', 'milestone', 'duration', 'days', 'start', 'end', 'startTime', 'endTime', 'allocationWeight', 'weight', 'dailyHoursBaseWeight', 'priority', 'location', 'progressUpdatedAt', 'feedbackUpdatedAt'];
 const SCHEDULE_FIELDS = ['start', 'end', 'workdays', 'explicitRange'];
-const ASSIGNMENT_FIELDS = ['id', 'projectId', 'ganttTaskId', 'workItemId', 'title', 'departmentId', 'dept', 'date', 'startTime', 'endTime', 'hours', 'status', 'progress', 'location', 'notes', 'note', 'feedback', 'why', 'source', 'sourceAssignmentId', 'sourceDate', 'sourceDepartmentId', 'sourceTaskId', 'sourceProjectId', 'sourceHours', 'hoursSource', 'locked', 'dayPlanningVersion', 'requiredPeople', 'actualHours', 'remainingHours', 'releaseStatus', 'carriedFromId', 'rangeRootId'];
-const ASSIGNMENT_NESTED = ['resourceBookings', 'requirements', 'requiredSkills'];
+const ASSIGNMENT_FIELDS = ['id', 'projectId', 'ganttTaskId', 'workItemId', 'title', 'departmentId', 'dept', 'date', 'startTime', 'endTime', 'hours', 'status', 'progress', 'location', 'notes', 'note', 'feedback', 'why', 'source', 'sourceAssignmentId', 'sourceDate', 'sourceDepartmentId', 'sourceTaskId', 'sourceProjectId', 'sourceHours', 'hoursSource', 'locked', 'dayPlanningVersion', 'requiredPeople', 'actualHours', 'remainingHours', 'releaseStatus', 'carriedFromId', 'rangeRootId', 'seriesId', 'seriesOccurrenceId', 'seriesIndex', 'seriesOriginalDate', 'seriesSourceId', 'seriesRevision', 'seriesException', 'bookingMode', 'demandMode', 'transferOperationId', 'transferFromAssignmentId', 'transferFromProjectId', 'transferFromTaskId'];
+const ASSIGNMENT_NESTED = ['resourceBookings', 'requirements', 'requiredSkills', 'teamSnapshots', 'resourceRequirements'];
 const RESOURCE_LINKS = ['employeeIds', 'equipmentIds', 'toolIds', 'vehicleIds', 'workspaceIds', 'teamIds'];
 const MEMBER_FIELDS = new Set(['progress', 'status', 'notes', 'note', 'feedback', 'why', 'progressUpdatedAt', 'feedbackUpdatedAt']);
 const ROW_DEFAULTS = { locked: false, level: 0, parent: '', parentId: '', predecessor: '', predecessors: '', resourceId: '', resource: '', milestone: false, feedback: '', why: '', notes: '', note: '', progressUpdatedAt: '', feedbackUpdatedAt: '' };
@@ -95,7 +95,7 @@ function resourcesFor(state) {
 function policy(state, user) {
   const departments = departmentIndex(state), resources = resourcesFor(state);
   const grants = activeProjectGrants(user).filter(grant => availableProject(state.projects?.byId, grant.projectId));
-  const ownResources = new Set([...resources].filter(([, row]) => norm(row.email) && norm(row.email) === norm(user.email)).map(([id]) => id));
+  const ownResources = new Set([...resources].filter(([, row]) => norm(row.email) && norm(row.email) === norm(user.supportSubjectEmail||user.email)).map(([id]) => id));
   const assignments = list(state.planningAssignments);
   const modelRows = new Map(Object.entries(state.ganttV2?.byProject || {}).map(([id, model]) => [id, new Map(list(model.rows).map(row => [String(row.id), row]))]));
   const directlyOwned = row => [row?.resourceId, row?.resource, ...list(row?.employeeIds)].filter(Boolean).some(id => ownResources.has(String(id)));
@@ -132,6 +132,20 @@ function policy(state, user) {
   return { departments, resources, ownResources, modelRows, grants, projects, projectDepartments, isOwned, rowDepartment, eligible, resourceAllowed,
     full: (id, minimum = 0) => grants.some(grant => grant.projectId === String(id) && grant.scopeKind === 'project' && rank[grant.role] >= minimum) };
 }
+// Commands are computed by the server, then checked against both old and new
+// project/resource scopes. A label or request-supplied role grants no authority.
+export function assertPlanningCommandAccess(state,user,items){
+  if(items.some(row=>!availableProject(state.projects?.byId,row.projectId)))deny('Dit project is niet beschikbaar om te plannen.');
+  if(user?.supportReadOnly || !Number(user?.active)) deny('Deze planning kan niet worden gewijzigd.');
+  if(!isProjectScoped(user) && ['admin','planner'].includes(norm(user.role))) return;
+  const p=policy(state,user),departmental=!isProjectScoped(user)&&norm(user.role)==='afdelingsplanner',allowed=new Set(list(user.departmentIds).map(p.departments.canonical));
+  for(const row of items){
+    const ids=RESOURCE_LINKS.flatMap(field=>list(row[field])).concat(list(row.resourceBookings).map(b=>b.resourceId));
+    const departmentAllowed=departmental&&allowed.has(p.rowDepartment(row.projectId,row))&&ids.every(id=>{const r=p.resources.get(String(id));return r&&allowed.has(p.departments.canonical(r.type==='employee'&&own(r,'dept')?r.dept:r.departmentId||r.dept||r.department));});
+    if(!departmentAllowed && (!p.eligible(row.projectId,row,2).length || ids.some(id=>!p.resourceAllowed(row.projectId,row,id)))) deny('De bron, het doel of een gekoppelde resource valt buiten uw planningsrechten.');
+  }
+}
+
 function safeRow(row) {
   const result = pick(row || {}, ROW_FIELDS);
   for (const field of RESOURCE_LINKS) if (Array.isArray(row?.[field])) result[field] = row[field].filter(value => typeof value === 'string');
@@ -148,6 +162,7 @@ function safeRow(row) {
 }
 function safeAssignment(row) {
   const result = pick(row, ASSIGNMENT_FIELDS);
+  if(object(row?.overbooking))result.overbooking=clone(row.overbooking);
   for (const field of RESOURCE_LINKS) if (Array.isArray(row?.[field])) result[field] = row[field].filter(value => typeof value === 'string');
   for (const field of ASSIGNMENT_NESTED) if (Array.isArray(row?.[field])) result[field] = clone(row[field]);
   return result;
@@ -296,7 +311,7 @@ export function projectStateView(state, user) {
     if (Array.isArray(source.skills)) row.skills = source.skills.filter(value => typeof value === 'string');
     else if (typeof source.skills === 'string') row.skills = source.skills;
     for (const field of ['maintenance', 'absences']) if (Array.isArray(source[field])) row[field] = source[field].map(block => ({ ...pick(block, ['date', 'startDate', 'endDate', 'startTime', 'endTime']), label: 'Niet beschikbaar' }));
-    if (norm(source.email) === norm(user.email)) row.email = user.email;
+    if (norm(source.email) === norm(user.supportSubjectEmail||user.email)) row.email = user.supportSubjectEmail||user.email;
     return row;
   }));
   // Availability of a shared resource includes reservations outside the guest's
@@ -311,6 +326,7 @@ export function projectStateView(state, user) {
   const departments = master.filter(row => usedDepartments.has(p.departments.canonical(row.id || row.name))).map(row => ({ ...pick(row, DEPARTMENT_FIELDS), id: p.departments.canonical(row.id || row.name) }));
   view.departments = dataset(departments); view.settings.tables.departments = clone(departments); view.settings.tables.afdelingen = clone(departments);
   Object.assign(view.settings, calendarView(state.settings));
+  if(state.settings?.planningCalendars){const calendarDepartments=new Set(usedDepartments);for(const resource of Object.values(view.resources.byId)) {const dept=p.departments.canonical(resource.type==='employee'&&own(resource,'dept')?resource.dept:resource.departmentId||resource.dept||resource.department);if(dept)calendarDepartments.add(dept);}view.settings.planningCalendars=globalThis.CWSPlanningCalendarModel.project(state.settings.planningCalendars,{departmentIds:[...calendarDepartments],resourceIds:[...usedResources]});}
   if (Array.isArray(state.settings?.tables?.calendar)) view.settings.tables.calendar = state.settings.tables.calendar.map(row => pick(row, ['date', 'isWorking']));
   // Derived demand is selected from authoritative source rows, never by copying
   // whole date/department totals which can contain other projects.
@@ -341,7 +357,7 @@ function validateRecord(row, fields, extras = []) {
     if (!scalar(value) || (typeof value === 'string' && value.length > 10_000) || (typeof value === 'number' && !Number.isFinite(value))) deny('Ongeldige taakgegevens.');
     if (field === 'progress' && (typeof value !== 'number' || value < 0 || value > 100)) deny('Voortgang moet tussen 0 en 100 liggen.');
     if (['progressUpdatedAt', 'feedbackUpdatedAt'].includes(field) && value !== '' && (typeof value !== 'string' || value.length > 35 || !Number.isFinite(Date.parse(value)))) deny('Ongeldige voortgangsdatum.');
-    if (['hours', 'manualHours', 'duration', 'days', 'workdays'].includes(field) && (typeof value !== 'number' || value < 0)) deny('Ongeldige uren of duur.');
+    if (['hours', 'manualHours', 'duration', 'days', 'workdays'].includes(field) && !(['hours','manualHours'].includes(field) && value === null) && (typeof value !== 'number' || value < 0)) deny('Ongeldige uren of duur.');
   }
 }
 function rowMap(rows) {

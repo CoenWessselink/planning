@@ -39,11 +39,24 @@ export const PRIVATE_SHARED_MODULES = Object.freeze([
   'js/core/gantt-r02-engine.js',
   'js/core/activity-details-model.js',
   'js/core/dayplanning_model.js',
+  'js/core/planning-calendar-model.js',
+  'js/core/planboard-team-model.js',
+  'js/core/planboard-staffing-model.js',
   'js/core/planboard-work-model.js',
   'js/core/planboard-fields.js',
 ]);
 export const PRIVATE_DEMO_MODULES = Object.freeze(['demo/functions/_demo_core.js']);
-const INPUTS = ['index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'workers', 'migrations', 'portal', 'website', 'demo', 'recovery',
+// Keep the current handover/acceptance/provenance documents in the frozen
+// private source copy. The public builders retain their separate allowlists.
+export const RELEASE_DOCUMENTS = Object.freeze([
+  'docs/CWS_OWNER_HANDBOOK_R01.md', 'docs/GENERAL_1_20_ACCEPTANCE_R04.md',
+  'docs/GENERAL_21_37_ACCEPTANCE_R04.md', 'docs/SMART_IMPORT_38_ACCEPTANCE_R04.md',
+  'docs/PLANBOARD_R10_TRACEABILITY.md', 'docs/PLANBOARD_BOOKING_CONTRACT_R10.md',
+  'docs/PLATFORM_MAIL_TRIAL_R04.md', 'docs/media/planning-release-captures.json',
+  'docs/operations/activity-notifications-r04.md', 'docs/operations/planning-progress-summary.md',
+  'docs/operations/planboard-performance.md',
+]);
+const INPUTS = [...RELEASE_DOCUMENTS, 'index.html', '_headers', 'assets', 'css', 'js', 'layers', 'functions', 'workers', 'migrations', 'portal', 'website', 'demo', 'recovery',
   'scripts', 'tests', 'package.json', 'package-lock.json', 'playwright.config.js', 'wrangler.toml', 'wrangler.website.toml', 'wrangler.demo.toml', '.env.example'];
 const sha = value => createHash('sha256').update(value).digest('hex');
 const json = value => JSON.stringify(value, null, 2) + '\n';
@@ -202,7 +215,7 @@ export function validateConfig(text, target) {
 export function validateMailConfig(text) {
   const expected = {sections: {'': {name: 'cws-planning-mail', main: 'index.mjs',
     compatibility_date: '2026-11-30', workers_dev: false, preview_urls: false},
-    vars:{CWS_APP_URL:'https://planning-cop.pages.dev'},triggers:{crons:['*/5 * * * *']}},
+    vars:{CWS_APP_URL:'https://planning-cop.pages.dev',CWS_MONITOR_ENABLED:'true'},triggers:{crons:['*/5 * * * *']}},
   arrays: {send_email: [{name: 'EMAIL', allowed_sender_addresses: ['noreply@cws-planning.com']}],
     d1_databases:[{binding:'DB',database_name:'cws-planning-intern',database_id:'731abdc6-5a69-44e8-a35e-12b543367a98'}]}};
   try { assert.deepEqual(parseReleaseToml(text), expected); }

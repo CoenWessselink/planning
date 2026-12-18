@@ -57,3 +57,10 @@ After an edit, inspect frames across every scene, decode the complete final MP4,
 check its audio, duration and stream metadata, and run the existing website and
 byte-range checks. The production release still requires the guarded full
 verification on the exact clean commit.
+
+
+## Actual product screenshots
+
+`capture-release-products.mjs` captures the actual local Planbord, mobile Gantt and desktop Gantt in NL/EN/DE, using fictional acceptance data and the built-in starter project with explicitly registered example task statuses. The desktop capture uses the real Focus toolbar and day scale. Full-size WebP is lossless to preserve small text; the compact 840×400 derivative uses Lanczos resizing and quality 85. Existing homepage image dimensions remain 1680×800 and 840×400; Python 3 and Pillow are required for encoding. External origins are blocked. Capture provenance stays in `docs/media`, outside public assets.
+
+For an extracted, complete source archive without Git metadata, pass the exact full source SHA with `--source-commit=<40-character-sha>`. Use `--source-root=/absolute/source/archive` when the capture recipe is run from a separate checkout. In a Git checkout the supplied SHA must match HEAD. Served application files and the capture recipe are hashed separately. Inspect all nine final PNGs and verify the six WebP derivatives before copying the 15 images into the website assets and rebuilding the production website.

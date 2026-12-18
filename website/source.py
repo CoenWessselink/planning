@@ -11,6 +11,7 @@ from seo import apply_seo_page, breadcrumb_label
 from legal import apply_legal_page, extra_legal_pages
 from branches import BRANCHES, BY_SLUG, branch_cards, branch_overview, branch_page, home_branches
 from localize import bind_authored_html
+from release_content import PLANBOARD_TITLE, PLANBOARD_DESCRIPTION, PLANBOARD_CONTENT, MOBILE_GANTT_CONTENT, PLANBOARD_LINK_CONTENT
 
 ROOT = Path(__file__).resolve().parent
 VIDEO = json.loads((ROOT / "product-video.json").read_text(encoding="utf-8"))
@@ -102,6 +103,10 @@ def sector_cards(linked=False):
 
 PAGES = []
 def add(path,title,description,body,active="",dark=False,private=False,label=None):
+    if path in ["/", "/functies/", "/functies/capaciteitsplanning/"]:
+        body += PLANBOARD_LINK_CONTENT
+    if path in ["/functies/projectplanning/", "/functies/modules/gantt/"]:
+        body += MOBILE_GANTT_CONTENT
     title,description,body=apply_legal_page(path,title,description,body)
     title,description,body=apply_seo_page(path,title,description,body)
     file='index.html' if path=='/' else path.strip('/')+'/index.html'
@@ -286,6 +291,9 @@ for slug,tour in TOURS.items():
     add('/demo/'+slug+'/',tour['title']+' | Interactieve rondleiding | CWS Planning',tour['subtitle']+' Doorloop vier herkenbare stappen met fictieve bedrijfsgegevens en bekijk de samenhang in CWS Planning.',body,"Demo")
 
 for slug,name,category,ic,desc in modules:
+    if slug == "planbord":
+        add("/functies/modules/planbord/", PLANBOARD_TITLE, PLANBOARD_DESCRIPTION, PLANBOARD_CONTENT, "Functies", label="Planbord")
+        continue
     if slug not in RELEASED_MODULES:
         description = "De aanvullende module " + name + " is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen."
         body = page_hero("In ontwikkeling", escape(name), description, name)

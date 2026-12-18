@@ -26,6 +26,14 @@ test("alle migraties leveren het vereiste niet-destructieve schema", async t => 
   assert.equal(active.state.schemaVersion, 12);
 });
 
+test("schema guard rejects missing task-notification migration tables and required columns", async t => {
+  for(const table of ["cws_activity_notification_rules","cws_activity_notification_reads"]){
+    const db=createMigratedDb();t.after(()=>db.close());db.sqlite.exec(`DROP TABLE ${table}`);
+    const missing=await verifyRequiredSchema(db);assert.equal(missing.ok,false);assert.ok(missing.errors.some(error=>error.includes(table)&&error.includes("ontbreekt")));
+    db.sqlite.exec(`CREATE TABLE ${table}(id TEXT)`);const columns=await verifyRequiredSchema(db);assert.equal(columns.ok,false);assert.ok(columns.errors.some(error=>error.includes(table)&&error.includes("kolom")));
+  }
+});
+
 test("exacte baseVersion schrijft één immutable versie en stale saves conflicteren", async t => {
   const db = createMigratedDb();
   t.after(() => db.close());

@@ -49,7 +49,7 @@
   }
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const clone = value => JSON.parse(JSON.stringify(value));
-  const number = value => Number(value || 0).toLocaleString(root.CWSLocale?.locale?.() || "nl-NL", {maximumFractionDigits:2});
+  const number = value => value===null?t("Uren niet ingesteld"):Number(value || 0).toLocaleString(root.CWSLocale?.locale?.() || "nl-NL", {maximumFractionDigits:2});
   const known = value => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
   const unique = items => [...new Map((items || []).map(item => [String(item.id), item])).values()];
   const person = resource => ["employee", "person", "medewerker"].includes(resource?.type);
@@ -284,7 +284,7 @@
       if(view.resourceType&&!ids.some(id=>{const r=c.resourcesById.get(id);return (r?.customType?"custom:"+r.customType:r?.type)===view.resourceType;}))return false;
       if(view.status==="released"&&item.releaseStatus!=="released")return false;
       if(view.status==="attention"&&!item.locked&&!attention.has(String(item.id)))return false;
-      if(view.status==="unassigned"&&item.startTime&&item.endTime&&item.employeeIds?.length&&item.employeeIds.length>=Number(item.requiredPeople||0)&&c.model.assignedHours(state,item,ctx)>=Number(item.hours||0))return false;
+      if(view.status==="unassigned"&&item.hours!==null&&c.model.effortKnown(state,item,ctx)&&item.startTime&&item.endTime&&item.employeeIds?.length&&item.employeeIds.length>=Number(item.requiredPeople||0)&&c.model.assignedHours(state,item,ctx)>=Number(item.hours||0))return false;
       if(!c.matchesQuery(item,view.query))return false;
       return true;
     });

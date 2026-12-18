@@ -187,7 +187,7 @@ const Router = (() => {
       frame.dataset.loadedApp=app;
       restoreContext(frame,app,sequence);
     },{once:true});
-    const frameUrl=`${url}?app=${encodeURIComponent(app)}&v=20261213-workflows-r01`;
+    const frameUrl=`${url}?app=${encodeURIComponent(app)}&v=20261218-import-hierarchy-r05`;
     // Respect the app base URL before adding presentation language. On /app/ a
     // relative layer path must still point at /layers/, not /app/layers/.
     frame.src = window.CWSLocale?.hasPreference()||CWSL.get()!=="nl"?CWSL.url(new URL(frameUrl,document.baseURI).href):frameUrl;

@@ -97,6 +97,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
   const cellKey = (row, column) => JSON.stringify([row, column]);
   const escaped = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const tr = value => window.CWSLocale?.t?.(value) || value;
+  window.CWSLocale?.register({"Bordnaam wijzigen": {"en": "Rename board", "de": "Plan umbenennen"}, "Indeling dupliceren": {"en": "Duplicate layout", "de": "Anordnung duplizieren"}, "Bord archiveren": {"en": "Archive board", "de": "Plan archivieren"}, "Bord herstellen": {"en": "Restore board", "de": "Plan wiederherstellen"}, "Gearchiveerd": {"en": "Archived", "de": "Archiviert"}, "Alleen kolommen en indeling worden gekopieerd. Boekingen, celwaarden, deelnemers, uitnodigingen en verzendopdrachten blijven op het oorspronkelijke bord.": {"en": "Only columns and layout are copied. Bookings, cell values, participants, invitations and deliveries remain on the original board.", "de": "Nur Spalten und Anordnung werden kopiert. Einsätze, Zellwerte, Teilnehmer, Einladungen und Versandaufträge verbleiben im ursprünglichen Plan."}, "Het bord wordt alleen-lezen. Bestaande inzet, bezetting en gepubliceerde revisies blijven behouden.": {"en": "The board becomes read-only. Existing assignments, capacity and published revisions are preserved.", "de": "Der Plan wird schreibgeschützt. Bestehende Einsätze, Auslastung und veröffentlichte Revisionen bleiben erhalten."}, "Herstellen brengt het bord terug naar de eerdere vergrendelstand. Boekingen en historie veranderen niet.": {"en": "Restore returns the board to its previous lock state. Bookings and history stay unchanged.", "de": "Wiederherstellen setzt den Plan auf den vorherigen Sperrstatus zurück. Einsätze und Historie bleiben unverändert."}});
   const txt = value => escaped(tr(value));
   const clone = value => structuredClone(value);
   const fields = window.CWSBoardFields;
@@ -105,7 +106,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     const href=!col.formula && fields.safeLink(row.cells[col.id]?.href);
     return href ? '<a href="'+escaped(href)+'" target="_blank" rel="noopener noreferrer">'+label+'</a>' : label;
   }
-  function open({projectId}={}) {
+  function open({projectId,boardId}={}) {
     const existing = document.querySelector('dialog.cws-board-editor');
     if (existing) return existing.focus();
     const company = parent.CWSCompany, identity = company?.get?.();
@@ -593,11 +594,12 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     function actionButton(id,label,disabled=false){return '<button type="button" data-act="'+id+'" '+(disabled?'disabled':'')+'>'+txt(label)+'</button>';}
     function tools(){
       const dirtyMark=dirty?' *':'';
-      toolbar.innerHTML='<select data-board aria-label="'+txt('Planbord')+'"><option value="">'+txt('Kies planbord')+'</option>'+boards.map(x=>'<option value="'+escaped(x.boardId)+'" '+(board?.boardId===x.boardId?'selected':'')+'>'+escaped(x.name)+dirtyMark.repeat(board?.boardId===x.boardId?1:0)+'</option>').join('')+'</select>'+
+      toolbar.innerHTML='<select data-board aria-label="'+txt('Planbord')+'"><option value="">'+txt('Kies planbord')+'</option>'+boards.map(x=>'<option value="'+escaped(x.boardId)+'" '+(board?.boardId===x.boardId?'selected':'')+'>'+escaped(x.name+(x.archived?' · '+tr('Gearchiveerd'):''))+dirtyMark.repeat(board?.boardId===x.boardId?1:0)+'</option>').join('')+'</select>'+
         (editable?actionButton('new','Nieuw planbord'):'')+(board?actionButton('reload','Herladen'):'')+
         (board&&editable?(!board.locked?actionButton('save','Opslaan',!dirty||conflicted)+actionButton('row','Rij toevoegen')+actionButton('column','Kolom toevoegen'):'')+
           actionButton('undo','Ongedaan',board.locked||conflicted||!past.length&&(dirty||!board.canUndo))+actionButton('redo','Opnieuw',board.locked||conflicted||!future.length&&(dirty||!board.canRedo))+
           actionButton('revisions',window.CWSBoardPublication.label(),dirty||conflicted)+actionButton('lock',board.locked?'Ontgrendelen':'Vastzetten',dirty):'')+(board?(canShare?actionButton('share','Delen met projectgasten'):'')+actionButton('print','Afdrukken')+(!guest?actionButton('history','Historie')+actionButton('split','Tweede planbord'):'')+actionButton('theme',dialog.classList.contains('pb-dark')?'Licht':'Donker')+actionButton('fullscreen','Volledig scherm'):'');
+      if(board&&canShare)toolbar.insertAdjacentHTML('beforeend',actionButton('participants','Deelnemers',dirty||conflicted||!board.version)+actionButton('rename-board','Bordnaam wijzigen',dirty||conflicted||board.locked)+actionButton('duplicate-board','Indeling dupliceren',dirty||conflicted)+actionButton(board.archived?'restore-board':'archive-board',board.archived?'Bord herstellen':'Bord archiveren',dirty||conflicted));
       if(combination&&conflicted&&editable&&dirty){
         toolbar.querySelector('[data-act="save"]')?.insertAdjacentHTML('afterend',actionButton('combine-changes','Wijzigingen combineren'));
       }
@@ -1193,6 +1195,22 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         try{await saveAction('create');form.remove();}catch(err){board=previous;status(err.message);}finally{busy=false;render();if(form.isConnected)form.querySelector('button').disabled=false;}
       };
     }
+    function lifecycleForm(action){
+      if(!board||!canShare||dirty||conflicted||dialog.querySelector('.pb-new'))return;
+      const original=board,form=document.createElement('form');form.className='pb-new';
+      const naming=['duplicate','rename'].includes(action),title=({duplicate:'Indeling dupliceren',rename:'Bordnaam wijzigen',archive:'Bord archiveren',restore:'Bord herstellen'})[action];
+      const explanation=action==='duplicate'?'Alleen kolommen en indeling worden gekopieerd. Boekingen, celwaarden, deelnemers, uitnodigingen en verzendopdrachten blijven op het oorspronkelijke bord.':action==='archive'?'Het bord wordt alleen-lezen. Bestaande inzet, bezetting en gepubliceerde revisies blijven behouden.':action==='restore'?'Herstellen brengt het bord terug naar de eerdere vergrendelstand. Boekingen en historie veranderen niet.':'';
+      form.innerHTML='<strong>'+txt(original.name)+'</strong><p>'+txt(explanation)+'</p>'+(naming?'<label>'+txt('Naam')+' <input required maxlength="180" name="name" value="'+escaped(original.name+(action==='duplicate'?' · 2':''))+'"></label>':'')+'<button>'+txt(title)+'</button>'+actionButton('dismiss-new','Annuleren');
+      toolbar.after(form);const requestId=uid(),destination=uid();
+      form.onsubmit=async event=>{event.preventDefault();if(busy||board!==original||!contextValid()||!form.reportValidity())return;
+        let payload={action,boardId:original.boardId,version:original.version,requestId};
+        if(action==='duplicate')payload={...payload,boardId:destination,version:0,sourceBoardId:original.boardId,sourceVersion:original.version,name:form.elements.name.value.trim()};
+        if(action==='rename')payload={...payload,action:'save',name:form.elements.name.value.trim(),document:clone(original.document)};
+        busy=true;tools();form.querySelector('button').disabled=true;
+        try{const response=await request('',payload);form.remove();adopt(response.board);}catch(error){status(error.message);}finally{busy=false;render();if(form.isConnected)form.querySelector('button').disabled=false;}
+      };
+      form.elements.name?.focus();
+    }
     async function act(id) {
       closeMenu();
       if(id==='close')return close();
@@ -1201,6 +1219,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         selectedAssignments=projectRows();projectOnly=!projectOnly;
         search.oninput();return;
       }
+      if(['duplicate-board','rename-board','archive-board','restore-board'].includes(id)){if(canShare&&!dirty&&!conflicted)lifecycleForm(id.split('-')[0]);return;}
       if(id==='new'){if(editable&&leave()&&!dialog.querySelector('.pb-new'))formNew();return;}
       if(id==='continue-sheet'){
         if(!write()||dirty||!doc().columns.length)return;
@@ -1241,6 +1260,7 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
         if(id==='cut')command('clear');else paste(text);
         return;
       }
+      if(id==='participants'&&canShare&&board?.version&&!dirty&&!conflicted){window.CWSBoardParticipants?.open({board});return;}
       if(id==='share' && canShare){window.CWSBoardSharing.open(board,request);return;}
       if(id==='split' && !guest){split();return;}
       if(id==='link'){linkRow();return;}
@@ -1521,7 +1541,8 @@ const sheetKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
     busy=true;tools();status(tr('Laden…'));
     request().then(async data=>{
       boards=data.boards;
-      if(project&&boards.length){status(tr('Kies planbord'));toolbar.querySelector('select')?.focus();}
+      if(boardId){adopt((await request('?id='+encodeURIComponent(boardId))).board);}
+      else if(project&&boards.length){status(tr('Kies planbord'));toolbar.querySelector('select')?.focus();}
       else if(boards.length)adopt((await request('?id='+encodeURIComponent(boards[0].boardId))).board);
       else status(guest ? tr('Er zijn geen planborden met je gedeeld.') : '');
     })

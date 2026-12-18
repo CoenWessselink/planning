@@ -70,10 +70,12 @@ for (const page of pages) {
   const route = localizedPath(page.path, language);
   let content = await readFile(path.join(root, "templates", page.file), "utf8");
   const capture = '/assets/website/planning-gantt-' + language;
-  const screenshot = capture + '.png';
-  content = content.replaceAll('__CWS_GANTT_SMALL__', capture + '-840.webp')
+  const productImageVersion = '?v=20261218-r04-final';
+  const screenshot = capture + '.png' + productImageVersion;
+  content = content.replaceAll('__CWS_GANTT_SMALL__', capture + '-840.webp' + productImageVersion)
     .replaceAll('__CWS_POSTER_SMALL__', '/assets/website/product-demo-poster-' + language + '-800.webp');
-  content = content.replaceAll('__CWS_GANTT_SCREEN__', screenshot).replaceAll('__CWS_GANTT_WEBP__', capture + '.webp');
+  content = content.replaceAll('__CWS_BOARD_SCREEN__', '/assets/website/planning-planbord-' + language + '.png' + productImageVersion).replaceAll('__CWS_MOBILE_GANTT_SCREEN__', '/assets/website/planning-gantt-mobile-' + language + '.png' + productImageVersion);
+  content = content.replaceAll('__CWS_GANTT_SCREEN__', screenshot).replaceAll('__CWS_GANTT_WEBP__', capture + '.webp' + productImageVersion);
   content = content.replaceAll(videoPosterPath('nl'), videoPosterPath(language));
   content = content.replace('<html lang="nl">', '<html lang="' + language + '" data-cws-static-locale="' + language + '">');
   // Share the customer entry points across every generated public page.
@@ -178,7 +180,7 @@ for (const page of pages) {
   content = content.replaceAll("__CWS_APP_ORIGIN__", html(appOrigin));
   if ((content.match(/<div class="footer-bottom">/g) || []).length !== 1) throw new Error("CWS footer anchor missing or duplicated: " + page.file);
   content = content.replace('<div class="footer-bottom">', (page.path === '/inloggen/' ? '' : providerFooter) + '<div class="footer-bottom">');
-  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261216-revision-login-templates");
+  content = content.replace(/\/assets\/website\/site\.css\?v=[^"']+/g, "/assets/website/site.css?v=20261218-r04-final");
   content = content.replace(/(\/(?:assets\/website\/(?:site|branches|locale-catalog|locale-dynamic|locale-ui)|js\/core\/locale)\.js)\?v=[^"']+/g, "$1?v=20261216-revision-login-templates");
   content = content.replace(/<img\b(?![^>]*\bdecoding=)([^>]+)>/g, '<img decoding="async"$1>');
   {

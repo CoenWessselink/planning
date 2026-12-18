@@ -119,7 +119,9 @@
     panels.get('comments').append(logStatus,commentList);panels.get('history').append(button('Vernieuwen',()=>loadLog()),historyList,node('p',t('Deze historie kan begrensd zijn; het volledige logboek blijft beschikbaar in Beheer.'),'dp-muted'));
     const company=window.parent?.CWSCompany||window.CWSCompany,owner={...company?.get?.()};
     const active=()=>dialog.el.open&&company?.get?.()?.companyId===owner.companyId&&company?.get?.()?.email===owner.email;
-    let loading=false,reloadAfter=false,commentId=null;
+    let loading=false,reloadAfter=false,commentId=null,mentionEmails=[];
+    const notifications=window.CWS_ActivityNotifications||window.parent?.CWS_ActivityNotifications;
+    if((state().planningAssignments||[]).some(row=>row.id===getOriginal().id))void notifications?.attach?.({comments:panels.get('comments'),assignmentId:getOriginal().id,readonly,onMentions:values=>{mentionEmails=values;commentId=null;}});
     const dateTime=value=>new Date(value.includes('T')?value:value.replace(' ','T')+'Z').toLocaleString(L.locale?.()||'nl-NL');
     async function request(options){
       if(!active()||!company?.fetch)throw Error(t('De bedrijfsomgeving is gewijzigd. Open het werkpakket opnieuw.'));
@@ -134,7 +136,7 @@
       try{
         const data=await request();logStatus.textContent='';commentList.replaceChildren();historyList.replaceChildren();
         if(!data.comments.length)commentList.textContent=t('Nog geen reacties.');
-        for(const row of data.comments){const article=node('article',undefined,'dp-activity-event');article.append(node('strong',row.actor+' · '+dateTime(row.at)),node('p',row.text));commentList.append(article);}
+        for(const row of data.comments){const article=node('article',undefined,'dp-activity-event');article.append(node('strong',row.actor+' · '+dateTime(row.at)),node('p',row.text));if(row.mentions?.length)article.append(node('p',row.mentions.map(email=>'@'+email).join(', '),'dp-muted'));commentList.append(article);}
         if(!data.historyAllowed)historyList.textContent=t('Wijzigingshistorie is beschikbaar voor bedrijfsbeheerders en planners.');
         else if(!data.history.length)historyList.textContent=t('Nog geen wijzigingen gevonden.');
         for(const row of data.history){const article=node('article',undefined,'dp-activity-event');article.append(node('strong',row.actor+' · '+dateTime(row.at)+' · '+t('Versie')+' '+row.version));
@@ -147,7 +149,7 @@
       input.oninput=()=>{commentId=null;};
       const post=button('Reactie plaatsen',async()=>{
         if(!input.value.trim())return input.focus();post.disabled=true;commentId ||= crypto.randomUUID();
-        try{await request({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:getOriginal().id,text:input.value,requestId:commentId})});input.value='';commentId=null;await loadLog();}
+        try{await request({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:getOriginal().id,text:input.value,requestId:commentId,mentions:mentionEmails})});input.value='';commentId=null;await loadLog();}
         catch(error){if(active())logStatus.textContent=error.message;}finally{post.disabled=false;}
       });post.dataset.activityCommentPost='';panels.get('comments').append(input,post);
     }

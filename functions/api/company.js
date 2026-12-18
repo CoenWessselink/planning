@@ -66,8 +66,14 @@ function companyExportResponse(db,tenantId,company,state) {
       FROM cws_planboard_revisions WHERE company_id=? ORDER BY board_id,sequence`,[tenantId],5);
     yield '],"planboardDeliveries":[';
     yield* rows(`SELECT board_id,sequence,actor,recipient,(request_id IS NULL) AS original_delivery,
-      created_at,expires_at,notify,mail_status,mail_attempts,mail_attempted_at,mail_next_attempt_at,acknowledged_at,revoked_at
+      created_at,expires_at,notify,mail_status,mail_attempts,mail_attempted_at,mail_next_attempt_at,acknowledged_at,revoked_at,workboard_project_recipient
       FROM cws_planboard_deliveries WHERE company_id=? ORDER BY board_id,sequence,created_at,id`,[tenantId]);
+    yield '],"workboardSources":[';
+    yield* rows('SELECT board_id,version,actor,state_version,kind,source_json,created_at FROM cws_workboard_sources WHERE company_id=? ORDER BY board_id,version',[tenantId],20);
+    yield '],"boardParticipants":[';
+    yield* rows('SELECT board_id,email,role,invitation_id,scope_json,expires_at,active,membership_required,granted_by,created_at,updated_at FROM cws_board_participants WHERE company_id=? ORDER BY board_id,email',[tenantId]);
+    yield '],"boardInvitations":[';
+    yield* rows('SELECT id,board_id,first_version,email,display_name,role,scope_json,expires_at,access_expires_at,status,delivery_status,personal_message,language,created_by,created_at,accepted_at,revoked_at FROM cws_board_invitations WHERE company_id=? ORDER BY board_id,created_at,id',[tenantId]);
     yield '],"staffRequests":[';
     yield* rows(`SELECT assignment_id,revision,project_id,department_id,planning_version,outcome,actor,reason,created_at
       FROM cws_staff_requests WHERE company_id=? ORDER BY assignment_id,revision`,[tenantId]);
@@ -93,6 +99,10 @@ function companyExportResponse(db,tenantId,company,state) {
     yield* rows('SELECT id,order_id,kind,mode,amount_cents,tax_cents,total_cents,snapshot_json,issued_at FROM cws_billing_invoices WHERE company_id=? ORDER BY id',[tenantId],100,row=>({...row,downloadUrl:`/api/billing/invoice?id=${row.id}`}));
     yield '],"contracts":[';
     yield* rows('SELECT id,order_id,attempt_no,package_version,package_sha256,snapshot_json,accepted_by,accepted_at FROM cws_legal_acceptances WHERE company_id=? ORDER BY accepted_at,id',[tenantId],5);
+    yield '],"supportConsents":[';
+    yield* rows('SELECT id,granted_by,target_email,project_id,reason,expires_at,revoked_at,created_at FROM cws_support_consents WHERE company_id=? ORDER BY created_at,id',[tenantId]);
+    yield '],"supportSessions":[';
+    yield* rows('SELECT id,consent_id,actor_email,target_email,project_id,reason,expires_at,ended_at,created_at FROM cws_support_sessions WHERE company_id=? ORDER BY created_at,id',[tenantId]);
     yield '],"supportTickets":[';
     yield* rows('SELECT id,subject,description,status,priority,created_by,created_at,updated_at FROM cws_support_tickets WHERE company_id=? ORDER BY created_at,id',[tenantId]);
     yield '],"supportReplies":[';

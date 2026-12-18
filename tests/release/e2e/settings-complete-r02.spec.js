@@ -31,7 +31,7 @@ async function seed(request){
   const response=await request.put('/api/state',{headers:{...headers,'X-CWS-Destructive-Intent':'import','X-CWS-Destructive-Confirm':String(before.version)},data:{baseVersion:before.version,state:s}});expect(response.ok()).toBe(true);
 }
 async function open(page,app='instellingen'){await page.goto(`/index.html?app=${app}`,{waitUntil:'domcontentloaded'});await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app',app);return page.frameLocator('#appFrame');}
-async function catalog(page){const frame=await open(page);await frame.locator('[data-settings-view="tables"]').click();return frame;}
+async function catalog(page){const frame=await open(page);await frame.locator('[data-settings-view="tables"]').click();await frame.locator('[data-settings-group="Geavanceerd"] > summary').click();return frame;}
 async function table(page,id){const frame=await catalog(page);await frame.locator(`#settingsCatalog [data-setting-id="${id}"]`).click();return{frame,dialog:frame.locator('.cws-modal').last()};}
 async function persist(page){expect(await page.evaluate(()=>CWS.persistNow('settings-complete-r02'))).toBe(true);await expect(page.locator('#storagePill')).toHaveText('Alles opgeslagen');}
 async function screenshot(page,name){if(artifacts){await fs.mkdir(artifacts,{recursive:true});await page.screenshot({path:path.join(artifacts,name+'.png'),fullPage:true});}}
@@ -46,13 +46,13 @@ test.beforeEach(async({page})=>{
   });
 });
 
-test('all thirty settings destinations and the item dialog open without changing records or saving',async({page,request})=>{
+test('grouped settings destinations and the preserved legacy item dialog open without changing records or saving',async({page,request})=>{
   await page.setViewportSize({width:1600,height:1000});const before=await state(request);
-  let frame=await open(page);await screenshot(page,'p60-settings-home');await frame.locator('[data-settings-view="tables"]').click();await expect(frame.locator('#settingsCatalog [data-setting-id]')).toHaveCount(30);await screenshot(page,'p69-settings-catalog');
+  let frame=await open(page);await screenshot(page,'p60-settings-home');await frame.locator('[data-settings-view="tables"]').click();await expect(frame.locator('#settingsCatalog [data-setting-id]')).toHaveCount(33);await screenshot(page,'p69-settings-catalog');
   const routes=[...tables.map(([id,,,p])=>[id,p]),['algemeen',62],['weergave',62],['portaal',72],['gebruikers',72],['teams',72],['categorieen',72],['labels',72],['fasen',64],['logo',61],['bedrijfskalender',67],['werkweek',66],['rechten',74],['audit',58],['databeheer',58]];
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   for(const [id,p]of routes){frame=await catalog(page);await frame.locator(`#settingsCatalog [data-setting-id="${id}"]`).click();await page.waitForTimeout(80);await screenshot(page,`p${p}-${id}`);}
-  frame=await catalog(page);await frame.locator('#addBtn').click();await expect(frame.locator('#crudBackdrop')).toBeVisible();await screenshot(page,'p69-new-item-dialog');await frame.locator('#cancelBtn').click();
+  frame=await catalog(page);await expect(frame.locator('#tilegrid')).toBeHidden();await frame.locator('[data-setting-id="eigeninstellingen"]').click();await frame.locator('#addBtn').click();await expect(frame.locator('#crudBackdrop')).toBeVisible();await screenshot(page,'p69-new-item-dialog');await frame.locator('#cancelBtn').click();
   expect(errors).toEqual([]);const after=await state(request);expect(after.version).toBe(before.version);expect(after.state).toEqual(before.state);
 });
 
@@ -157,9 +157,9 @@ test('legacy role records and audit export controls bind after their dialog mark
 });
 
 test('custom settings item can be created, renamed and removed after reload',async({page,request})=>{
-  let frame=await catalog(page);await frame.locator('#addBtn').click();await frame.locator('#fTitle').fill('QA eigen instelling');await frame.locator('#fDesc').fill('Bewaarde beschrijving');await frame.locator('#saveBtn').click();await persist(page);
-  frame=await catalog(page);await frame.locator('#tilegrid .tile').filter({hasText:'QA eigen instelling'}).click();await frame.locator('#fTitle').fill('QA eigen instelling gewijzigd');await frame.locator('#saveBtn').click();await persist(page);
-  frame=await catalog(page);await frame.locator('#tilegrid .tile').filter({hasText:'QA eigen instelling gewijzigd'}).click();await frame.locator('#deleteBtn').click();await persist(page);
+  let frame=await catalog(page);await expect(frame.locator('#tilegrid')).toBeHidden();await frame.locator('[data-setting-id="eigeninstellingen"]').click();await frame.locator('#addBtn').click();await frame.locator('#fTitle').fill('QA eigen instelling');await frame.locator('#fDesc').fill('Bewaarde beschrijving');await frame.locator('#saveBtn').click();await persist(page);
+  frame=await catalog(page);await frame.locator('[data-setting-id="eigeninstellingen"]').click();await frame.locator('#tilegrid .tile').filter({hasText:'QA eigen instelling'}).click();await frame.locator('#fTitle').fill('QA eigen instelling gewijzigd');await frame.locator('#saveBtn').click();await persist(page);
+  frame=await catalog(page);await frame.locator('[data-setting-id="eigeninstellingen"]').click();await frame.locator('#tilegrid .tile').filter({hasText:'QA eigen instelling gewijzigd'}).click();await frame.locator('#deleteBtn').click();await persist(page);
   expect((await state(request)).state.settings.sections.flatMap(section=>section.items).some(item=>item.title?.startsWith('QA eigen instelling'))).toBe(false);
 });
 

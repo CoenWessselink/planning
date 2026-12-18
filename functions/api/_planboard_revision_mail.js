@@ -1,3 +1,5 @@
+import {PLANBOARD_PACKAGE_SQL} from './_module_scope.js';
+import {workboardAvailable} from './_workboard_publication.js';
 import { sendDueMail } from './_revision_mail_queue.js';
 import {customerMailUrl} from './_mail_layout.js';
 
@@ -7,7 +9,7 @@ const authorizedSender = `s.active=1 AND s.role IN ('planner','admin') AND s.acc
   AND c.status='active' AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
   AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR
     (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now')))
-  AND EXISTS (SELECT 1 FROM json_each(c.module_ids_json) WHERE value IN ('*','planbord'))
+  AND ${PLANBOARD_PACKAGE_SQL}
   AND (c.id<>'internal' OR NOT EXISTS (SELECT 1 FROM app_users u WHERE u.email=s.email AND u.active=0))`;
 export const currentActor = `WITH actor AS (SELECT c.id FROM cws_companies c JOIN cws_memberships s ON s.company_id=c.id
   WHERE c.id=? AND s.email=? AND ${authorizedSender})`;
@@ -19,7 +21,7 @@ export function enabledRecipient(company, email) {
 export const available = `d.revoked_at IS NULL AND julianday(d.expires_at)>julianday('now')
   AND EXISTS (SELECT 1 FROM cws_companies c JOIN cws_memberships s ON s.company_id=c.id
     WHERE c.id=d.company_id AND s.email=d.actor AND ${authorizedSender})
-  AND ${enabledRecipient('d.company_id','d.recipient')}`;
+  AND ${enabledRecipient('d.company_id','d.recipient')} AND ${workboardAvailable}`;
 
 function planboardMailLink(env,id) {
   try {

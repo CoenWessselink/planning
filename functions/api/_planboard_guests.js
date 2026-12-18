@@ -1,3 +1,4 @@
+import {PLANBOARD_PACKAGE_SQL} from './_module_scope.js';
 import {httpError, normalizeEmail} from './_validation.js';
 import {json} from './_shared.js';
 
@@ -15,7 +16,7 @@ const adminGate = `EXISTS(SELECT 1 FROM cws_memberships m JOIN cws_companies c O
     AND c.status='active' AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
     AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR
       (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now')))
-    AND EXISTS (SELECT 1 FROM json_each(c.module_ids_json) WHERE value IN ('*','planbord')))`;
+    AND ${PLANBOARD_PACKAGE_SQL})`;
 
 export async function listBoardGuests(scope,id) {
   requireBoardAdmin(scope);
@@ -58,7 +59,7 @@ export async function changeBoardGuest(scope,id,action,value) {
 
 export async function readGuestBoards(scope,query,id) {
   if(query.has('history') || query.has('version') || query.has('members')) throw denied();
-  const {db,tenantId,identity:{email}}=scope;
+  const {db,tenantId}=scope,email=scope.supportSession?.target_email||scope.identity.email;
   // Keep the grant check and data read in the same SQLite snapshot, also for
   // a direct URL or an already open secondary pane after access was revoked.
   const columns='v.board_id AS boardId,v.name,v.version,v.locked,v.created_at AS updatedAt';

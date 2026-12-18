@@ -1,4 +1,5 @@
 var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
+CWSL.register?.({"Capaciteitsverschil":{en:"Capacity difference",de:"Kapazitätsdifferenz"}});
 /* Capacity R02 controller. Modal actions are owned by one dialog and cleared on every transition. */
 (function(){
   "use strict";
@@ -194,7 +195,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     return [
       {key:"capacity",label:CWSL.t("Capaciteit"),values:available,total:totals.available},
       {key:"needed",label:CWSL.t("Benodigd"),values:planned,total:totals.planned},
-      {key:"difference",label:CWSL.t("Verschil"),values:available.map((hours,index)=>M.round(hours-planned[index])),total:totals.remaining}
+      {key:"difference",label:CWSL.t("Capaciteitsverschil"),values:available.map((hours,index)=>M.round(hours-planned[index])),total:totals.remaining}
     ];
   }
   function periodRow(dept=pref.dept){return {id:`period:${dept||"all"}`,label:dept?deptLabel(dept):CWSL.t("Alle afdelingen"),dept:dept||null,periodScope:true};}
@@ -342,7 +343,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     $$("[data-cap-mobile-view]").forEach(button=>{const active=button.dataset.capMobileView===pref.mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));});
     $("#capMobileCards").innerHTML=model.departments.length?model.departments.filter(d=>!d.unassigned||model.budgetTotal(null,d.id)>0||model.requiredTotal(null,d.id)>0||(model.supply.get(d.id)||[]).some(hours=>hours>0)).map(d=>{
       const {available,planned:needed,remaining}=periodTotals(d.id);
-      return CWSL.html`<article class="cap-mobile-card ${remaining<0?"bad":remaining>0?"ok":"neutral"}" data-mobile-department="${esc(d.id)}" data-needed="${needed}" data-available="${available}" data-remaining="${remaining}"><header><h2>${esc(deptLabel(d.id))}</h2><button data-mobile-dept-menu="${esc(d.id)}" aria-label="Acties ${esc(deptLabel(d.id))}">⋯</button></header><p class="cap-mobile-card-scope">Gekozen periode</p><p>Capaciteit <button class="cap-mobile-why" data-mobile-edit-available="${esc(d.id)}" aria-haspopup="dialog" aria-label="Personeelscapaciteit wijzigen voor ${esc(deptLabel(d.id))}">${fmt(available)} u</button> · Benodigd <button class="cap-mobile-why" data-mobile-edit-planned="${esc(d.id)}" aria-haspopup="dialog" aria-label="Daguren wijzigen voor ${esc(deptLabel(d.id))}">${fmt(needed)} u</button></p><div class="cap-mobile-card-footer"><strong class="cap-mobile-remaining">Verschil ${fmt(remaining)} u</strong><button class="cap-mobile-why" data-mobile-why="${esc(d.id)}" aria-label="Bronregels voor ${esc(deptLabel(d.id))} in de gekozen periode: ${fmt(needed)} uur ingepland">Bronregels</button></div></article>`;
+      return CWSL.html`<article class="cap-mobile-card ${remaining<0?"bad":remaining>0?"ok":"neutral"}" data-mobile-department="${esc(d.id)}" data-needed="${needed}" data-available="${available}" data-remaining="${remaining}"><header><h2>${esc(deptLabel(d.id))}</h2><button data-mobile-dept-menu="${esc(d.id)}" aria-label="Acties ${esc(deptLabel(d.id))}">⋯</button></header><p class="cap-mobile-card-scope">Gekozen periode</p><p>Capaciteit <button class="cap-mobile-why" data-mobile-edit-available="${esc(d.id)}" aria-haspopup="dialog" aria-label="Personeelscapaciteit wijzigen voor ${esc(deptLabel(d.id))}">${fmt(available)} u</button> · Benodigd <button class="cap-mobile-why" data-mobile-edit-planned="${esc(d.id)}" aria-haspopup="dialog" aria-label="Daguren wijzigen voor ${esc(deptLabel(d.id))}">${fmt(needed)} u</button></p><div class="cap-mobile-card-footer"><strong class="cap-mobile-remaining">${CWSL.t("Capaciteitsverschil")} ${fmt(remaining)} u</strong><button class="cap-mobile-why" data-mobile-why="${esc(d.id)}" aria-label="Bronregels voor ${esc(deptLabel(d.id))} in de gekozen periode: ${fmt(needed)} uur ingepland">Bronregels</button></div></article>`;
     }).join(""):CWSL.html('<p class="cap-mobile-empty">Geen afdelingen binnen deze selectie.</p>');
   }
   function render(){

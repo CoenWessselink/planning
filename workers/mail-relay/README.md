@@ -73,3 +73,9 @@ Geraadpleegd op 5 december 2026:
 - [Workers cron triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
 - [Workers.dev uitschakelen](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/#disabling-workersdev)
 - [Preview-URL's uitschakelen](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/#from-wrangler-config)
+
+## Bound operational observations
+
+The existing private scheduled handler also records at most one immutable observation per fifteen-minute bucket. It checks the schema, four fixed anonymous public URLs without following redirects, aggregate live payment/mail attention counts and backup/restore report age. It does not send new notifications, inspect authenticated customer screens, complete payments or claim inbox delivery. D1 size_after metadata is recorded separately when the provider supplies it; unknown costs remain unknown. The existing production-only DB binding is reused; no new route or provider credential is introduced. Tests leave this disabled unless CWS_MONITOR_ENABLED is explicitly true; the verified production TOML pins it true.
+
+The deploy script traverses all literal relative ESM dependencies and verifies every copied file against the source manifest. This includes publication-time and delivery-time workboard authorization helpers. A packaged-worker import test guards against missing transitive dependencies.

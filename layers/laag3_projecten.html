@@ -10,7 +10,7 @@
 <script defer src="../js/core/planboard-fields.js?v=20261213-upgrade-r02"></script>
 <script defer src="../js/core/planboard-excel.js?v=20261213-planbord-fix1"></script>
 <script defer src="../js/core/planboard-publication.js?v=20261213-planbord-fix1"></script>
-<script defer src="../js/core/planboard-grid.js?v=20261215-menu-r1"></script>
+<script defer src="../js/core/planboard-grid.js?v=20261218-r04-final"></script>
 <link rel="stylesheet" href="../css/personal-work.css?v=20261213-upgrade-r02"/>
 <script defer src="../js/core/personal-work.js?v=20261213-upgrade-r02"></script>
 <style>
@@ -89,7 +89,7 @@
     .mobile-project-sheet h2{margin:0 0 10px;font-size:18px;color:#081b35}
     .mobile-project-sheet button{width:100%;height:46px;margin-top:8px;border:1px solid #dbe3ef;background:#fff;border-radius:14px;font-weight:900;color:#172033;text-align:left;padding:0 14px}
   }
-</style><link rel="stylesheet" href="../css/r02.css?v=20261213-workflows-r01">
+</style><link rel="stylesheet" href="../css/r02.css?v=20261218-r04-final">
 <script src="../js/core/company_frame.js?v=20261203-language-complete2"></script>
 </head>
 <body style="background:transparent">
@@ -168,11 +168,11 @@
   var parentCws = null;
   try{ parentCws = (window.parent && window.parent !== window) ? window.parent.CWS : null; }catch(_e){ parentCws = null; }
   if(parentCws){ window.CWS = parentCws; window.CWS_PARENT_BRIDGED = true; }
-  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261217-complete-r04"><\/script>'); }
+  else if(!window.CWS){ document.write('<script src="../js/core/store.js?v=20261218-r04-final"><\/script>'); }
 })();
 var CWS = window.CWS;</script>
 <script src="../js/core/permissions.js?v=20261203-language-complete2"></script>
-<script src="../js/core/ui.js?v=20261215-menu-r1"></script>
+<script src="../js/core/ui.js?v=20261218-r04-final"></script>
 <script src="../js/core/project-dialog.js?v=20261216-r06"></script>
 <script>var CWSL = window.CWSLocale || {t:s=>s,html:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),text:(s,...v)=>typeof s==="string"?s:s.reduce((a,p,i)=>a+(i?String(v[i-1]??""):"")+p,""),locale:()=>"nl-NL",get:()=>"nl",url:s=>s};
 
@@ -544,7 +544,7 @@ var CWS = window.CWS;</script>
       const deptBudgets=new Map();Object.entries(p.deptHours||{}).forEach(([dept,hours])=>{if(Number(hours)>0){const id=CWS.departments?.displayId?.(dept,st)||CWS.departments?.resolve?.(dept,st)||'';deptBudgets.set(id,(deptBudgets.get(id)||0)+Number(hours));}});
       const deptEntries=[...deptBudgets].slice(0,2).map(([d,h])=>`${esc(CWS.departments?.label?.(d,st)||CWSL.t('Zonder afdeling'))} ${esc(h)}u`).join(" | ");
       return CWSL.html`<article class="mobile-project-card" data-project-id="${esc(id)}">
-        <div class="mobile-project-top"><div><div class="mobile-project-nr">${esc(p.nr||id)}</div><div class="mobile-project-name">${esc(p.name||CWSL.t("Project"))}</div><div class="mobile-project-client">${esc(p.client||CWSL.t("Geen opdrachtgever"))}</div></div><span class="mobile-status-badge" style="background:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].background};color:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].text}">${esc(CWSL.t(ProjectStatus.statusFor(st,id)))}</span></div>
+        <div class="mobile-project-top"><div><div class="mobile-project-nr">${esc(p.nr||id)}</div><div class="mobile-project-name">${esc(p.name||CWSL.t("Project"))}</div><div class="mobile-project-client">${esc(p.client||CWSL.t("Geen opdrachtgever"))}</div>${p.parentProjectId?CWSL.html`<div class="mobile-project-client" data-project-parent="${esc(p.parentProjectId)}">${esc(importedProjectParent(st,p))}</div>`:""}</div><span class="mobile-status-badge" style="background:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].background};color:${ProjectStatus.colors[ProjectStatus.statusFor(st,id)].text}">${esc(CWSL.t(ProjectStatus.statusFor(st,id)))}</span></div>
         <div class="mobile-project-meta"><div><span>Start</span><b>${esc(p.start||"-")}</b></div><div><span>Uren</span><b>${esc(p.needHours??0)} u</b></div><div><span>Afdeling</span><b>${deptEntries||"-"}</b></div></div>
         <div class="mobile-progress" aria-label="Voortgang ${pct}%"><i style="width:${pct}%"></i></div>
         <div class="mobile-card-actions"><button type="button" data-open-project="${esc(id)}">${canEditProjects?CWSL.t('Bewerk'):CWSL.t('Projectgegevens')}</button><button type="button" data-open-gantt="${esc(id)}">Gantt</button><button type="button" data-open-capacity="${esc(id)}">Capaciteit</button>${boardAllowed?CWSL.html`<button type="button" data-open-board="${esc(id)}">Planbord</button>`:""}<button type="button" data-project-menu aria-label="Projectacties" aria-haspopup="menu">⋯</button></div>
@@ -665,6 +665,11 @@ var CWS = window.CWS;</script>
     return td;
   }
 
+  function importedProjectParent(st,project){
+    const parent=st.projects?.byId?.[project.parentProjectId];if(!parent)return '';
+    const language=window.CWSLocale?.get?.()||'nl',label=language==='en'?'Child project of':language==='de'?'Teilprojekt von':'Subproject van';
+    return label+' '+[parent.nr,parent.name].filter(Boolean).join(' — ');
+  }
   function render(){
     const st = CWS.getState();
     const depts = ensureDeptColumns(st);
@@ -703,7 +708,7 @@ var CWS = window.CWS;</script>
       tdNr.dataset.key = 'nr';
       tdNr.style.fontWeight="800";
       const openButton=document.createElement("button");openButton.className="smallbtn";openButton.type="button";
-      openButton.textContent=p.nr||id;openButton.onclick=()=>openProjectModal(id);tdNr.append(openButton);
+      openButton.textContent=p.nr||id;openButton.onclick=()=>openProjectModal(id);tdNr.append(openButton);const parentLabel=importedProjectParent(st,p);if(parentLabel){const parent=document.createElement('small');parent.dataset.projectParent=String(p.parentProjectId);parent.style.display='block';parent.style.fontWeight='400';parent.textContent=parentLabel;tdNr.append(parent);}
 
       const tdName = editableCell(p.name, (val)=>{
         if(!Permissions.can(CWS.getState().ui.role,"edit_project")){ UI.toast(CWSL.t("Geen rechten")); return; }

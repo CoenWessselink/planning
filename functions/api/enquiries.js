@@ -1,5 +1,5 @@
 import { assertSameOrigin, errorResponse, httpError, json, optionsResponse } from './_shared.js';
-import { requirePlatformContext } from './_tenancy.js';
+import { requirePlatformContext, trialView } from './_tenancy.js';
 import { cleanString, normalizeEmail, readJsonBody } from './_validation.js';
 import { inboxNotificationStatement, scheduleInboxNotification } from './_inbox.js';
 
@@ -35,8 +35,9 @@ export async function onRequestPost(context) {
 export async function onRequestGet(context) {
   try {
     const {db}=await requirePlatformContext(context);
-    const result=await db.prepare('SELECT * FROM cws_enquiries ORDER BY created_at DESC LIMIT 1000').all();
-    return json({ok:true,enquiries:(result.results||[]).map(row=>({id:row.id,name:row.name,company:row.company,email:row.email,interest:row.interest,message:row.message,status:row.status,createdAt:row.created_at,updatedAt:row.updated_at}))});
+    const result=await db.prepare('SELECT e.*,r.grant_issued_at,r.grant_expires_at FROM cws_enquiries e LEFT JOIN cws_demo_requests r ON r.enquiry_id=e.id ORDER BY e.created_at DESC LIMIT 1000').all();
+    const trials=await db.prepare(`SELECT c.*,(SELECT m.email FROM cws_memberships m WHERE m.company_id=c.id AND m.role='admin' AND m.active=1 ORDER BY m.created_at,m.email LIMIT 1) AS owner_email,(SELECT m.display_name FROM cws_memberships m WHERE m.company_id=c.id AND m.role='admin' AND m.active=1 ORDER BY m.created_at,m.email LIMIT 1) AS owner_name FROM cws_companies c WHERE c.trial_enabled=1 ORDER BY c.created_at DESC LIMIT 1000`).all();
+    return json({ok:true,enquiries:(result.results||[]).map(row=>({id:row.id,name:row.name,company:row.company,email:row.email,interest:row.interest,message:row.message,status:row.status,createdAt:row.created_at,updatedAt:row.updated_at,...(row.grant_issued_at?{demoAccess:{status:'grant_issued',grantIssuedAt:new Date(row.grant_issued_at*1000).toISOString(),grantExpiresAt:new Date(row.grant_expires_at*1000).toISOString()}}:{})})),trialRegistrations:(trials.results||[]).map(row=>({companyId:row.id,company:row.name,contactName:row.owner_name||'',contactEmail:row.owner_email||row.contact_email,createdAt:row.created_at,trial:trialView(row),billingStatus:row.billing_status}))});
   } catch(error) { return errorResponse(error); }
 }
 export async function onRequestPatch(context) {

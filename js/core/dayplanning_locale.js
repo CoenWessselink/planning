@@ -3,6 +3,8 @@
 (() => {
   "use strict";
   window.CWSLocale?.register({
+    "Planning rekent met lokale klokuren. Werkelijk gewerkte uren vult u apart in.": {en:"Planning uses local clock hours. Enter actual worked hours separately.",de:"Die Planung rechnet mit lokalen Uhrzeiten. Tatsächlich geleistete Stunden tragen Sie separat ein."},
+    "Werk en gekoppelde inzet verplaatst":{"en":"Work and linked assignment moved","de":"Arbeit und verknüpfter Einsatz verschoben"},
     "Zoom":{"en":"Zoom","de":"Zoom"},
     "Planningweergave en zoom":{"en":"Planning view and zoom","de":"Planungsansicht und Zoom"},
     "Planning tonen":{"en":"Show planning","de":"Planung anzeigen"},
@@ -644,4 +646,99 @@
     "Deel-link aangemaakt. De uitkomst van de e-mailverzending is nog onzeker. Er wordt niet automatisch opnieuw verstuurd.": { en: "Share link created. The email sending outcome is still uncertain. It will not be sent again automatically.", de: "Freigabelink erstellt. Das Ergebnis des E-Mail-Versands ist noch unklar. Es erfolgt kein automatischer erneuter Versand." },
     "Deel-link aangemaakt. De e-mailverzending is niet bevestigd; gebruik de link hieronder.": { en: "Share link created. Email sending has not been confirmed; use the link below.", de: "Freigabelink erstellt. Der E-Mail-Versand wurde nicht bestätigt; verwenden Sie den folgenden Link." }
   });
+  window.CWSLocale?.register({
+  "Weergaven beheren": {
+    "en": "Manage views",
+    "de": "Ansichten verwalten"
+  },
+  "Periode van de weergave": {
+    "en": "View period",
+    "de": "Zeitraum der Ansicht"
+  },
+  "Vaste datum": {
+    "en": "Fixed date",
+    "de": "Festes Datum"
+  },
+  "Deze week": {
+    "en": "This week",
+    "de": "Diese Woche"
+  },
+  "Deze maand": {
+    "en": "This month",
+    "de": "Dieser Monat"
+  },
+  "Er zijn nog geen opgeslagen weergaven.": {
+    "en": "No views have been saved yet.",
+    "de": "Es wurden noch keine Ansichten gespeichert."
+  },
+  "Deze weergavenaam bestaat al.": {
+    "en": "This view name already exists.",
+    "de": "Dieser Ansichtsname ist bereits vorhanden."
+  },
+  "Huidige indeling bewaren": {
+    "en": "Update from current layout",
+    "de": "Aktuelle Anordnung speichern"
+  },
+  "Weergave verwijderen": {
+    "en": "Delete view",
+    "de": "Ansicht löschen"
+  },
+  "Startindeling": {
+    "en": "Starting layout",
+    "de": "Startansicht"
+  },
+  "Standaardweergave herstellen": {
+    "en": "Restore default view",
+    "de": "Standardansicht wiederherstellen"
+  },
+  "Mijn planning": {
+    "en": "My planning",
+    "de": "Meine Planung"
+  },
+  "Engineering": {
+    "en": "Engineering",
+    "de": "Konstruktion"
+  },
+  "Werkplaats": {
+    "en": "Workshop",
+    "de": "Werkstatt"
+  },
+  "Montage": {
+    "en": "Installation",
+    "de": "Montage"
+  },
+  "Deze afdeling is nog niet ingericht. De indeling toont de beschikbare gegevens.": {
+    "en": "This department has not been configured yet. The layout shows the available data.",
+    "de": "Diese Abteilung wurde noch nicht eingerichtet. Die Ansicht zeigt die verfügbaren Daten."
+  },
+  "Je account is nog niet gekoppeld aan een medewerker. Vraag de beheerder om de koppeling te controleren.": {
+    "en": "Your account is not linked to an employee yet. Ask the administrator to check the link.",
+    "de": "Ihr Konto ist noch keinem Mitarbeiter zugeordnet. Bitten Sie die Administration, die Zuordnung zu prüfen."
+  }
+});
+  window.CWSLocale?.register({'Uren niet ingesteld':{en:'Hours not set',de:'Stunden nicht festgelegt'},'Uren zijn nog niet ingesteld.':{en:'Hours have not been set yet.',de:'Stunden wurden noch nicht festgelegt.'}});
+  window.CWSLocale?.register({'Standaardduur':{en:'Default duration',de:'Standarddauer'},'Standaardduur in minuten':{en:'Default duration in minutes',de:'Standarddauer in Minuten'},'minuten':{en:'minutes',de:'Minuten'}});
+  window.CWSLocale?.register({'Delen en revisies':{en:'Sharing and revisions',de:'Teilen und Revisionen'},'Geen werkzaamheden binnen deze selectie om te delen.':{en:'There is no work in this selection to share.',de:'Diese Auswahl enthält keine Arbeit zur Freigabe.'},'Naar ander project':{en:'Move to another project',de:'In ein anderes Projekt verschieben'},'De bedrijfsomgeving is gewijzigd.':{en:'The company context has changed.',de:'Der Unternehmenskontext wurde geändert.'}});
+  window.CWSLocale?.register({'Alleen de gekozen inzetten gaan naar het doelproject. De oorspronkelijke behoefte blijft behouden; een gekoppelde activiteit wordt losgemaakt.':{en:'Only the selected assignments move to the target project. The original demand is preserved; any linked activity is detached.',de:'Nur die gewählten Einsätze werden in das Zielprojekt verschoben. Der ursprüngliche Bedarf bleibt erhalten; eine verknüpfte Aktivität wird gelöst.'},'De planning is gewijzigd. Open de verplaatsing opnieuw.':{en:'The planning has changed. Open the move again.',de:'Die Planung wurde geändert. Öffnen Sie die Verschiebung erneut.'},'De wijziging is opgeslagen. Laad de actuele planning opnieuw.':{en:'The change was saved. Reload the current planning.',de:'Die Änderung wurde gespeichert. Laden Sie die aktuelle Planung erneut.'}});
+  window.CWSLocale?.register({'Wijzigingsomvang':{en:'Change scope',de:'Änderungsumfang'},'Alleen deze inzet':{en:'This occurrence only',de:'Nur dieser Einsatz'},'Deze en volgende inzetten':{en:'This and future occurrences',de:'Dieser und zukünftige Einsätze'},'Reeksactie':{en:'Series action',de:'Serienaktion'},'Behouden inzetten':{en:'Preserved occurrences',de:'Beibehaltene Einsätze'},'Beschermd werk':{en:'Protected work',de:'Geschützte Arbeit'},'Uitzondering':{en:'Exception',de:'Ausnahme'},'Er zijn geen bewerkbare inzetten binnen deze omvang.':{en:'There are no editable occurrences in this scope.',de:'Dieser Umfang enthält keine bearbeitbaren Einsätze.'}});
+  window.CWSLocale?.register({"Sla de bestaande wijzigingen eerst centraal op.": {"en": "Save the existing changes centrally first.", "de": "Speichern Sie zuerst die vorhandenen Änderungen zentral."}, "Kies een geldige projectverplaatsing.": {"en": "Choose a valid project transfer.", "de": "Wählen Sie eine gültige Projektverschiebung."}, "Begonnen, vastgezet of vrijgegeven werk kan niet naar een ander project worden verplaatst.": {"en": "Started, locked or released work cannot be moved to another project.", "de": "Begonnene, gesperrte oder freigegebene Arbeit kann nicht in ein anderes Projekt verschoben werden."}, "De gekozen toewijzing bestaat niet meer.": {"en": "The selected assignment no longer exists.", "de": "Der ausgewählte Einsatz existiert nicht mehr."}, "Deze verplaatsing is al uitgevoerd. Vernieuw de planning.": {"en": "This transfer has already been completed. Refresh the planning.", "de": "Diese Verschiebung wurde bereits ausgeführt. Aktualisieren Sie die Planung."}, "Kies een geldige herhaling.": {"en": "Choose a valid recurrence.", "de": "Wählen Sie eine gültige Wiederholung."}, "De bronregel bestaat niet meer of is vastgezet.": {"en": "The source row no longer exists or is locked.", "de": "Die Quellzeile existiert nicht mehr oder ist gesperrt."}, "Deze reeks bestaat al. Vernieuw de planning.": {"en": "This series already exists. Refresh the planning.", "de": "Diese Serie existiert bereits. Aktualisieren Sie die Planung."}, "Kies een geldige reeks en wijzigingsomvang.": {"en": "Choose a valid series and change scope.", "de": "Wählen Sie eine gültige Serie und einen Änderungsumfang."}, "Begonnen, vastgezet of vrijgegeven werk blijft behouden.": {"en": "Started, locked or released work is preserved.", "de": "Begonnene, gesperrte oder freigegebene Arbeit bleibt erhalten."}, "Benodigde mensuren zijn onbekend. Leg een schatting vast voordat dit werk wordt vrijgegeven.": {"en": "Required person-hours are unknown. Enter an estimate before releasing this work.", "de": "Die benötigten Personenstunden sind unbekannt. Erfassen Sie vor der Freigabe eine Schätzung."}});
+  window.CWSLocale?.register({'Gekoppelde activiteit wordt losgemaakt; bronbehoefte blijft behouden':{en:'The linked activity is detached; source demand is preserved',de:'Die verknüpfte Aktivität wird gelöst; der Quellbedarf bleibt erhalten'}});
+  window.CWSLocale?.register({'Kies een middel met hetzelfde type en dezelfde eenheid.':{en:'Choose a resource of the same type and unit.',de:'Wählen Sie ein Betriebsmittel mit gleichem Typ und gleicher Einheit.'}});
+window.CWSLocale?.register?.({
+    'Bewuste overboeking':{en:'Acknowledged overbooking',de:'Bestätigte Überbuchung'},
+    'Controleer de conflicten en leg vast waarom deze inzet toch wordt gepland. Roosterblokkades en ontbrekende rechten blijven blokkeren.':{en:'Review the conflicts and record why this booking is still being planned. Calendar blocks and missing permissions continue to block it.',de:'Prüfen Sie die Konflikte und begründen Sie die Planung dieses Einsatzes. Kalendersperren und fehlende Rechte bleiben Sperren.'},
+    'Reden voor overboeking':{en:'Reason for overbooking',de:'Grund der Überbuchung'},
+    'Overboeking bevestigen':{en:'Confirm overbooking',de:'Überbuchung bestätigen'},
+    'Vul de reden voor de overboeking in.':{en:'Enter the reason for the overbooking.',de:'Geben Sie den Grund für die Überbuchung an.'},
+    'Controleer de inzet opnieuw. Alleen personeels- en middelconflicten of daguren kunnen bewust worden overboekt.':{en:'Review the booking again. Only employee and resource conflicts or daily hours may be deliberately overbooked.',de:'Prüfen Sie den Einsatz erneut. Nur Mitarbeiter- und Ressourcenkonflikte oder Tagesstunden können bewusst überbucht werden.'}
+  });
+window.CWSLocale?.register?.({
+    'Ploegen':{en:'Teams',de:'Teams'},'Vastgelegde ploeg':{en:'Captured team',de:'Gespeichertes Team'},'Historische ploeg, losse inzet':{en:'Historical team, individual bookings',de:'Historisches Team, einzelne Einsätze'},'Ploegverband losmaken':{en:'Detach team grouping',de:'Teamgruppierung lösen'},
+    'Kies een project of selecteer een bewerkbaar werkpakket.':{en:'Choose a project or select an editable work package.',de:'Wählen Sie ein Projekt oder ein bearbeitbares Arbeitspaket.'},
+    'De ploeg deelt een toewijzing met een andere ploeg. Kies de afzonderlijke inzet of het hele werkpakket.':{en:'This team shares a booking with another team. Select the individual booking or the entire work package.',de:'Dieses Team teilt einen Einsatz mit einem anderen Team. Wählen Sie den einzelnen Einsatz oder das gesamte Arbeitspaket.'}
+  });
+window.CWSLocale?.register?.({'Bestaande boekingen behouden hun vastgelegde ploeg. Wijzigingen aan de ploeg gelden voor nieuwe boekingen.':{en:'Existing bookings keep their captured team. Changes to the team apply to new bookings.',de:'Bestehende Einsätze behalten ihr gespeichertes Team. Teamänderungen gelten für neue Einsätze.'}});
+window.CWSLocale?.register?.({"Benodigde middelen": {"en": "Required resources", "de": "Benötigte Betriebsmittel"}, "Een behoefte reserveert geen middel. Zonder apart tijdvak geldt het tijdvak van dit werkpakket.": {"en": "A requirement does not reserve a resource. Without a separate time window, the work package time window applies.", "de": "Ein Bedarf reserviert kein Betriebsmittel. Ohne eigenes Zeitfenster gilt das Zeitfenster des Arbeitspakets."}, "Middelbehoefte toevoegen": {"en": "Add resource requirement", "de": "Betriebsmittelbedarf hinzufügen"}, "Gevraagd middel": {"en": "Required resource", "de": "Gefordertes Betriebsmittel"}, "Elk passend middel": {"en": "Any matching resource", "de": "Jedes passende Betriebsmittel"}, "Benodigd aantal": {"en": "Required quantity", "de": "Benötigte Anzahl"}, "Gevraagd / toegewezen / open": {"en": "Required / assigned / open", "de": "Benötigt / zugewiesen / offen"}, "Bezetting per tijdvak": {"en": "Staffing by time window", "de": "Besetzung je Zeitfenster"}, "Controleer de benodigde middelen en tijdvakken.": {"en": "Check the required resources and time windows.", "de": "Prüfen Sie die benötigten Betriebsmittel und Zeitfenster."}, "Kies een geldig middeltype voor de behoefte.": {"en": "Choose a valid resource type for the requirement.", "de": "Wählen Sie einen gültigen Betriebsmitteltyp für den Bedarf."}, "Een gevraagd middel bestaat niet meer.": {"en": "A required resource no longer exists.", "de": "Ein gefordertes Betriebsmittel existiert nicht mehr."}, "Het gevraagde middel past niet bij het middeltype.": {"en": "The required resource does not match the resource type.", "de": "Das geforderte Betriebsmittel passt nicht zum Betriebsmitteltyp."}, "De eenheid van de behoefte past niet bij het middel.": {"en": "The requirement unit does not match the resource.", "de": "Die Bedarfseinheit passt nicht zum Betriebsmittel."}, "Kies een actief middel voor een nieuwe behoefte.": {"en": "Choose an active resource for a new requirement.", "de": "Wählen Sie ein aktives Betriebsmittel für einen neuen Bedarf."}});
+window.CWSLocale?.register?.({"+ Werkitem": {"en": "Add work item", "de": "Arbeitselement hinzufügen"}, "Alle behandelaars": {"en": "All owners", "de": "Alle Bearbeiter"}, "Alle werkstatussen": {"en": "All work statuses", "de": "Alle Arbeitsstatus"}, "Behandelaar": {"en": "Owner", "de": "Bearbeiter"}, "Eigen kolom": {"en": "Custom column", "de": "Eigene Spalte"}, "Gedeeltelijk ingepland": {"en": "Partially scheduled", "de": "Teilweise eingeplant"}, "Gegevens": {"en": "Details", "de": "Details"}, "Kolom beheren": {"en": "Manage column", "de": "Spalte verwalten"}, "Nog te verdelen": {"en": "Remaining to allocate", "de": "Noch zu verteilen"}, "Nog toewijzen": {"en": "Awaiting assignment", "de": "Noch zuweisen"}, "Project / werkitem": {"en": "Project / work item", "de": "Projekt / Arbeitselement"}, "Project splitsen": {"en": "Split project", "de": "Projekt aufteilen"}, "Toegewezen": {"en": "Assigned", "de": "Zugewiesen"}, "Volledig ingepland": {"en": "Fully scheduled", "de": "Vollständig eingeplant"}, "Wacht op informatie": {"en": "Awaiting information", "de": "Wartet auf Informationen"}, "Werkitem naar achteren": {"en": "Move work item back", "de": "Arbeitselement nach hinten"}, "Werkitem naar voren": {"en": "Move work item forward", "de": "Arbeitselement nach vorne"}, "Werkitemgegevens": {"en": "Work item details", "de": "Arbeitselementdetails"}, "Werkstatus": {"en": "Work status", "de": "Arbeitsstatus"}, "Volgorde en werkstatus leggen geen datum of capaciteit vast. Inplannen maakt een gekoppelde datumboeking.": {"en": "Sequence and work status do not reserve dates or capacity. Scheduling creates a linked dated booking.", "de": "Reihenfolge und Arbeitsstatus reservieren weder Datum noch Kapazität. Einplanen erstellt einen verknüpften datierten Einsatz."}, "Alleen een beheerder kan kolommen definiëren.": {"en": "Only an administrator can define columns.", "de": "Nur ein Administrator kann Spalten definieren."}, "Behandelaar / volgorde bij resource": {"en": "Owner / resource queue", "de": "Bearbeiter / Ressourcenreihenfolge"}, "Benodigde mensuren, optioneel": {"en": "Required person-hours, optional", "de": "Benötigte Personenstunden, optional"}, "De huidige filters, kolommen en versie blijven behouden. Vrije actietekst wordt niet uitgevoerd.": {"en": "The current filters, columns and version are preserved. Free action text is not executed.", "de": "Die aktuellen Filter, Spalten und Version bleiben erhalten. Freier Aktionstext wird nicht ausgeführt."}, "De velddefinitie voor dit bedrijf aanpassen? Waarden blijven behouden; passende waarden worden omgezet naar het gekozen type. Gekoppelde brongegevens worden niet verwijderd.": {"en": "Change the field definition for this company? Values are preserved; compatible values are converted to the selected type. Linked source data is not deleted.", "de": "Felddefinition für dieses Unternehmen ändern? Werte bleiben erhalten; passende Werte werden in den gewählten Typ umgewandelt. Verknüpfte Quelldaten werden nicht gelöscht."}, "De wijziging is lokaal bewaard, maar nog niet centraal bevestigd.": {"en": "The change is saved locally but has not been confirmed centrally.", "de": "Die Änderung ist lokal gespeichert, aber noch nicht zentral bestätigt."}, "Een gegevensveld leest dezelfde bron. Berekende totalen blijven alleen-lezen.": {"en": "A data field reads the same source. Calculated totals remain read-only.", "de": "Ein Datenfeld liest dieselbe Quelle. Berechnete Summen bleiben schreibgeschützt."}, "Gearchiveerde kolommen": {"en": "Archived columns", "de": "Archivierte Spalten"}, "Geen werkzaamheden binnen deze selectie.": {"en": "No work in this selection.", "de": "Keine Arbeit in dieser Auswahl."}, "Gegevensbron": {"en": "Data source", "de": "Datenquelle"}, "Je hebt geen bewerkrechten.": {"en": "You do not have editing permission.", "de": "Sie haben keine Bearbeitungsrechte."}, "Keuzewaarden, één per regel": {"en": "Options, one per line", "de": "Auswahlwerte, einer je Zeile"}, "Kolom actief voor dit bedrijf": {"en": "Column active for this company", "de": "Spalte für dieses Unternehmen aktiv"}, "Kolomnaam": {"en": "Column name", "de": "Spaltenname"}, "Laat minstens één kolom zichtbaar.": {"en": "Keep at least one column visible.", "de": "Lassen Sie mindestens eine Spalte sichtbar."}, "Soort kolom": {"en": "Column kind", "de": "Spaltenart"}, "Standaardkolommen herstellen": {"en": "Restore default columns", "de": "Standardspalten wiederherstellen"}, "Veld beheren": {"en": "Manage field", "de": "Feld verwalten"}, "Veldtype": {"en": "Field type", "de": "Feldtyp"}, "Versie": {"en": "Version", "de": "Version"}, "Waarde bewaren bij": {"en": "Store value on", "de": "Wert speichern bei"}, "Werk zonder datum is niet als capaciteit geboekt.": {"en": "Undated work is not booked as capacity.", "de": "Undatierte Arbeit ist nicht als Kapazität gebucht."}, "Werkitem": {"en": "Work item", "de": "Arbeitselement"}, "Werkitemnaam": {"en": "Work item name", "de": "Name des Arbeitselements"}, "Zichtbaarheid, breedte en volgorde zijn persoonlijk. Velddefinities gelden voor het bedrijf.": {"en": "Visibility, width and order are personal. Field definitions apply to the company.", "de": "Sichtbarkeit, Breite und Reihenfolge sind persönlich. Felddefinitionen gelten für das Unternehmen."}, "werkitems": {"en": "work items", "de": "Arbeitselemente"}, "Werkitem toevoegen": {"en": "Add work item", "de": "Arbeitselement hinzufügen"}, "Eigen kolom beheren": {"en": "Manage custom column", "de": "Eigene Spalte verwalten"}, "Eigen kolom toevoegen": {"en": "Add custom column", "de": "Eigene Spalte hinzufügen"}, "Vrij veld": {"en": "Free field", "de": "Freies Feld"}, "Gegevensveld": {"en": "Data field", "de": "Datenfeld"}, "Projectwaarde": {"en": "Project value", "de": "Projektwert"}, "Alle werkitems van hetzelfde project tonen dezelfde vrije projectwaarde.": {"en": "All work items in the same project show the same free project value.", "de": "Alle Arbeitselemente desselben Projekts zeigen denselben freien Projektwert."}, "Ieder werkitem bewaart zijn eigen vrije waarde.": {"en": "Each work item stores its own free value.", "de": "Jedes Arbeitselement speichert seinen eigenen freien Wert."}, "Het veld toont de gekozen actuele bron; de kolomnaam verandert de bron niet.": {"en": "The field shows the selected current source; changing the column name does not change its source.", "de": "Das Feld zeigt die gewählte aktuelle Quelle; der Spaltenname ändert die Quelle nicht."}, "De waarde past niet bij het gekozen veldtype.": {"en": "The value does not match the selected field type.", "de": "Der Wert passt nicht zum gewählten Feldtyp."}, "Werkitems hebben verschillende waarden. Kies eerst één projectwaarde of maak een nieuwe projectkolom.": {"en": "Work items have different values. Choose one project value first or create a new project column.", "de": "Arbeitselemente haben unterschiedliche Werte. Wählen Sie zunächst einen Projektwert oder erstellen Sie eine neue Projektspalte."}, "Controleer de kolomnaam, het veldtype en de keuzewaarden.": {"en": "Check the column name, field type and options.", "de": "Prüfen Sie Spaltenname, Feldtyp und Auswahlwerte."}, "De bron is gewijzigd. Open de actuele gegevens opnieuw.": {"en": "The source has changed. Reopen the current details.", "de": "Die Quelle wurde geändert. Öffnen Sie die aktuellen Daten erneut."}});
+window.CWSLocale?.register?.({'Kies een eenheid om verschillende middelen gescheiden te houden.':{en:'Choose a unit to keep different resources separate.',de:'Wählen Sie eine Einheit, um unterschiedliche Betriebsmittel getrennt zu halten.'}});
 })();

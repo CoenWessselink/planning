@@ -1,3 +1,11 @@
 .dp-presentation-controls{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0;color:var(--dp-muted);font-size:12px}.dp-presentation-controls .dp-btn{min-height:32px}.dp-zoom-controls{display:inline-flex;align-items:center;gap:4px;margin-left:auto}.dp-zoom-controls output{min-width:42px;text-align:center}.dp-presentation-controls [data-action=mobile-presentation]{display:none}.pw-sheet{width:max-content;min-width:100%}.dp-work-mode .dp-desktop-content{display:block!important}
 @media(max-width:700px){.dp-presentation-controls{font-size:11px;gap:3px}.dp-presentation-controls .dp-btn{min-height:34px;padding:4px 6px}.dp-presentation-controls [data-action=mobile-presentation]{display:inline-flex}.dp-zoom-controls{gap:2px}.dp-board.dp-mobile-planning .dp-workspace[data-layout=board] .dp-desktop-content{display:block}.dp-board.dp-mobile-planning .dp-workspace[data-layout=board] .dp-mobile-list{display:none}.dp-board[data-time-axis=left] .dp-presentation-controls [data-action=mobile-presentation]{display:none}.dp-work-mode .pw-scroll{max-height:70dvh}.dp-board[data-time-axis=left] .dp-metrics{font-size:10px;padding-block:2px;gap:4px 8px}}
 @media print{.dp-presentation-controls{display:none!important}}
+
+.dp-presentation-controls [data-action=view-fullscreen]{display:inline-flex;align-items:center;gap:5px}.dp-workspace-expanded{position:fixed;inset:0;z-index:10000;overflow:auto;background:white;padding:8px}.dp-workspace-expanded>.dp-board>.dp-header{position:sticky;top:0;z-index:30;background:white}
+@media(max-width:700px){.dp-presentation-controls [data-action=view-fullscreen] span{display:none}.dp-presentation-controls [data-action=view-fullscreen]{min-width:34px;justify-content:center}}
+
+.dp-default-duration{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px}.dp-default-duration .dp-select{min-width:76px}
+@media(max-width:767px){.dp-header:not(.more-open) .dp-toolbar :is([data-action=manage-views],[data-action=publish-board],[data-action=my-planning],[data-dp=start-view]){display:none!important}.dp-default-duration{font-size:0}.dp-default-duration .dp-select{font-size:11px;width:78px;min-width:0}}
+
+.dp-semantic-icon{display:inline-block;vertical-align:-3px;flex:0 0 16px;margin-inline-end:5px;pointer-events:none}.dp-row-label strong .dp-semantic-icon{color:var(--dp-blue,#176be8)}

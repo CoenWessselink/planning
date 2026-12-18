@@ -33,6 +33,9 @@ export const DEFAULT_STATE_JSON = JSON.stringify({
 });
 
 const REQUIRED_SCHEMA = {
+  cws_activity_notification_rules: ["id", "company_id", "assignment_id", "field", "recipients_json", "channel", "active", "min_audit_id", "version", "created_by", "created_at", "updated_at"],
+  cws_activity_notification_reads: ["company_id", "recipient_email", "source_key", "read_at"],
+  cws_provider_observations: ["id","checked_at","recorded_at","actor_email","source_kind","report_name","report_sha256","services_json","reason","request_fingerprint"],
   cws_inbox_notifications: ["id", "source_kind", "source_id", "recipient", "status", "claim_id", "message_id", "created_at", "attempted_at", "completed_at"],
   cws_companies: ["id", "name", "status", "seat_limit", "module_ids_json", "trial_enabled", "trial_starts_at", "trial_ends_at"],
   cws_memberships: ["company_id", "email", "role", "active", "department_ids_json", "last_seen_at", "access_scope"],
@@ -43,8 +46,13 @@ const REQUIRED_SCHEMA = {
   cws_company_admin: ["company_id", "contacts_json", "notes", "updated_at", "updated_by"],
   cws_support_tickets: ["id", "company_id", "subject", "description", "status", "priority", "assignee_email", "created_by", "created_at", "updated_at"],
   cws_support_notes: ["id", "ticket_id", "body", "internal", "created_by", "created_at"],
-  cws_support_consents: ["id", "company_id", "granted_by", "reason", "expires_at", "revoked_at", "created_at"],
-  cws_support_sessions: ["id", "company_id", "consent_id", "actor_email", "reason", "expires_at", "ended_at", "created_at"],
+  cws_support_consents: ["id", "company_id", "granted_by", "reason", "expires_at", "revoked_at", "created_at", "target_email", "project_id"],
+  cws_support_sessions: ["id", "company_id", "consent_id", "actor_email", "reason", "expires_at", "ended_at", "created_at", "target_email", "project_id"],
+  cws_board_invitations: ["id", "company_id", "board_id", "first_version", "email", "display_name", "role", "scope_json", "token_hash", "expires_at", "access_expires_at", "status", "delivery_status", "personal_message", "language", "created_by", "created_at", "accepted_at", "revoked_at", "request_id", "request_hash"],
+  cws_board_participants: ["company_id", "board_id", "email", "role", "invitation_id", "scope_json", "expires_at", "active", "membership_required", "granted_by", "created_at", "updated_at"],
+  cws_planboard_deliveries: ["id", "company_id", "workboard_project_recipient"],
+  cws_workboard_sources: ["company_id", "board_id", "version", "actor", "state_version", "kind", "source_json", "request_id", "request_hash", "created_at"],
+  cws_platform_evidence: ["id", "kind", "outcome", "checked_at", "recorded_at", "actor_email", "report_name", "report_sha256", "source_commit", "summary_json", "reason", "request_fingerprint"],
   cws_billing_orders: ["id", "company_id", "attempt_no", "resume_key", "legal_acceptance_id"],
   cws_legal_acceptances: ["id", "company_id", "order_id", "attempt_no", "package_version", "package_sha256", "snapshot_json", "accepted_by", "accepted_at"],
   cws_data_requests: ["id", "company_id", "request_type", "status", "created_by", "created_at", "target_at", "retrieval_until"],

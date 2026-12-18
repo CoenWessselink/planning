@@ -798,6 +798,7 @@ const UI = (() => {
     onChange = null,
     // Optional custom delete handler. Return false to keep the table unchanged.
     onDelete = null,
+    onOpenRow = null,
     // Optional authoritative writer, used by Settings for department management.
     // Receives the row mutator and returns { ok, errors? } synchronously.
     onWriteRows = null,
@@ -1098,6 +1099,7 @@ const UI = (() => {
         shown++;
         const tr = document.createElement('tr');
         tr.dataset.idx = String(idx);
+        if(typeof onOpenRow==='function')tr.addEventListener('dblclick',event=>{event.preventDefault();onOpenRow({row:r,index:idx});});
         tr.dataset.cwsRowKey = rowKeys[idx];
         tr.dataset.cwsRowLabel = String(r?.name || r?.projectId || r?.code || r?.id || `rij ${idx + 1}`);
         vcols.forEach(c => {

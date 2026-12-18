@@ -8,7 +8,6 @@ import "../../js/core/project-split-model.js";
 import { authorizeDepartmentState } from "./_department_scope.js";
 import { authorizeProjectState, canWriteProjectState, isProjectScoped, projectStateView, projectWriteAuthorizationStatements } from "./_project_scope.js";
 import {
-  MAX_STATE_BYTES,
   STATE_KEY,
   assertSameOrigin,
   canWriteState,
@@ -19,7 +18,8 @@ import {
   stateResponseHeaders,
   writeAudit
 } from "./_shared.js";
-import { byteLength, httpError, readTextBody } from "./_validation.js";
+import { byteLength, httpError } from "./_validation.js";
+import { readStateRequestText } from "./_state_request.js";
 import {
   isDestructiveReplacement,
   parseStateManifest,
@@ -55,7 +55,7 @@ function parseBaseVersion(request, url, body = null) {
 async function readIncomingState(context) {
   const url = new URL(context.request.url);
   const rawMode = context.request.headers.get("X-CWS-State-Payload") === "raw-state" || url.searchParams.get("payload") === "raw-state";
-  const text = await readTextBody(context.request, MAX_STATE_BYTES + 128_000);
+  const text = await readStateRequestText(context.request, {rawMode});
   if (rawMode) {
     let state;
     try { state = JSON.parse(text); }

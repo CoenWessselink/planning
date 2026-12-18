@@ -1,3 +1,4 @@
+import {prepareWorkboard,assertWorkboardPublication} from './_workboard_publication.js';
 import {publicPresentation,restricted,savedSelection,selectBoardV1} from './_board_selection.js';
 import {selectionArchive,selectionPdf} from './_board_selection_pdf.js';
 import { available, currentActor, enabledRecipient } from './_planboard_revision_mail.js';
@@ -68,6 +69,7 @@ async function publish(scope, body) {
   const original = body.originalRecipients ?? [];
   if (!Array.isArray(original) || original.length>200) throw invalid();
   const emails = [...new Set(original.map(recipient))].sort();
+  await assertWorkboardPublication(scope,boardId,version,emails,presentation);
   const recipients = JSON.stringify(emails);
   const initialLinks = JSON.stringify(emails.map(email => ({id:(limited?'s~':'')+crypto.randomUUID(),email})));
   const pdfId = body.pdfFileId == null ? null : key(body.pdfFileId);
@@ -106,8 +108,10 @@ async function publish(scope, body) {
       ON CONFLICT(company_id,created_by,request_id) DO NOTHING`)
       .bind(tenantId,identity.email,requestId,hash,stored,recipients,archive?.id||pdfId,identity.email,createdAt,boardId,version,recipients,archive?.id||null,archive?.id||null),
     db.prepare(`INSERT INTO cws_planboard_deliveries
-      (id,company_id,board_id,sequence,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at)
-      SELECT json_extract(j.value,'$.id'),r.company_id,r.board_id,r.sequence,r.created_by,json_extract(j.value,'$.email'),r.created_at,?,?,?,?
+      (id,company_id,board_id,sequence,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at,workboard_project_recipient)
+      SELECT json_extract(j.value,'$.id'),r.company_id,r.board_id,r.sequence,r.created_by,json_extract(j.value,'$.email'),r.created_at,?,?,?,?,
+        CASE WHEN EXISTS(SELECT 1 FROM cws_workboard_sources ws WHERE ws.company_id=r.company_id AND ws.board_id=r.board_id AND ws.version=r.board_version)
+          AND EXISTS(SELECT 1 FROM cws_memberships m WHERE m.company_id=r.company_id AND m.email=json_extract(j.value,'$.email') COLLATE NOCASE AND m.access_scope='projects') THEN 1 ELSE 0 END
       FROM cws_planboard_revisions r,json_each(?) j
       WHERE changes()=1 AND r.company_id=? AND r.created_by=? AND r.request_id=?`)
       .bind(expiresAt,body.sendEmail?1:0,body.sendEmail?'queued':'not_requested',body.sendEmail?createdAt:null,initialLinks,tenantId,identity.email,requestId)
@@ -126,10 +130,16 @@ async function share(scope, body) {
   const {db, tenantId, identity} = scope;
   const boardId = key(body.boardId), sequence = positive(body.sequence), requestId = key(body.requestId);
   const email = recipient(body.recipient), now = Date.now();
+  const revision=await db.prepare('SELECT board_version,presentation_json FROM cws_planboard_revisions WHERE company_id=? AND board_id=? AND sequence=?').bind(tenantId,boardId,sequence).first();
+  if(!revision)throw missing();
+  await assertWorkboardPublication(scope,boardId,revision.board_version,[email],JSON.parse(revision.presentation_json));
   const result = await db.prepare(`${currentActor}, target(email) AS (VALUES(?))
-    INSERT INTO cws_planboard_deliveries (id,company_id,board_id,sequence,request_id,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at)
+    INSERT INTO cws_planboard_deliveries (id,company_id,board_id,sequence,request_id,actor,recipient,created_at,expires_at,notify,mail_status,mail_next_attempt_at,workboard_project_recipient)
     SELECT (CASE WHEN json_extract(r.presentation_json,'$.scope') IN ('cells-v1','visible','period') THEN 's~' ELSE '' END)||?,
-      r.company_id,r.board_id,r.sequence,?,?,target.email,?,?,?,?,? FROM cws_planboard_revisions r
+      r.company_id,r.board_id,r.sequence,?,?,target.email,?,?,?,?,?,
+      CASE WHEN EXISTS(SELECT 1 FROM cws_workboard_sources ws WHERE ws.company_id=r.company_id AND ws.board_id=r.board_id AND ws.version=r.board_version)
+        AND EXISTS(SELECT 1 FROM cws_memberships m WHERE m.company_id=r.company_id AND m.email=target.email COLLATE NOCASE AND m.access_scope='projects') THEN 1 ELSE 0 END
+      FROM cws_planboard_revisions r
     JOIN actor ON actor.id=r.company_id CROSS JOIN target WHERE r.board_id=? AND r.sequence=?
       AND ${enabledRecipient('r.company_id','target.email')}
     ON CONFLICT(company_id,actor,request_id) DO NOTHING`)
@@ -235,7 +245,7 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   try {
     assertSameOrigin(context.request,context.env);
-    const body = await readJsonBody(context.request,96000);
+    const body = await readJsonBody(context.request,512000);
     if (!body || typeof body!=='object' || Array.isArray(body)) throw invalid();
     if (body.action==='acknowledge') {
       const {db,identity} = await reader(context);
@@ -246,6 +256,7 @@ export async function onRequestPost(context) {
       return json({ok:true,acknowledgedAt:row.acknowledged_at});
     }
     const scope = await manager(context,true);
+    if(body.action==='prepare-workboard')return await prepareWorkboard(scope,body);
     if (body.sendEmail !== undefined && typeof body.sendEmail !== 'boolean') throw invalid();
     if (body.action==='retry-mail') {
       if (!Number.isSafeInteger(body.mailAttempts) || body.mailAttempts<1) throw invalid();

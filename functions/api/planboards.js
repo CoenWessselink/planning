@@ -1,5 +1,5 @@
 import {assertSameOrigin, canWriteState, errorResponse, httpError, json, optionsResponse} from './_shared.js';
-import {configuredCompanyModules} from './_module_scope.js';
+import {configuredCompanyModules,PLANBOARD_PACKAGE_SQL} from './_module_scope.js';
 import {requireCompanyContext} from './_tenancy.js';
 import {readActiveState, sha256Hex} from './_state_storage.js';
 import {assertJsonComplexity, daySafeId, readJsonBody} from './_validation.js';
@@ -7,7 +7,7 @@ import {assertJsonComplexity, daySafeId, readJsonBody} from './_validation.js';
 import {changeBoardGuest, listBoardGuests, readGuestBoards} from './_planboard_guests.js';
 
 const views = new Set(['timeline','vertical-week','list','calendar']);
-const operations = new Set(['create','save','undo','redo','lock','unlock']);
+const operations = new Set(['create','save','undo','redo','lock','unlock','duplicate','archive','restore']);
 const keyFormat = /^[a-zA-Z0-9._:-]{1,120}$/;
 const conflict = () => httpError('Het planbord is intussen gewijzigd. Herlaad het bord.',409,'BOARD_VERSION_CONFLICT');
 const invalid = () => { throw httpError('Ongeldige planbordindeling.',400,'BOARD_INVALID'); };
@@ -47,7 +47,7 @@ function validateRules(rules,columns,rows) {
     if(!Object.keys(rule.style).length)invalid();
   }
 }
-const present = row => ({boardId:row.board_id,name:row.name,version:row.version,locked:Boolean(row.locked),
+const present = row => ({boardId:row.board_id,name:row.name,version:row.version,locked:Boolean(row.locked),archived:Boolean(row.archived??(row.document_json&&JSON.parse(row.document_json).boardLifecycle?.archived)),
   updatedAt:row.created_at,updatedBy:row.created_by,operation:row.operation});
 const full = row => ({...present(row),document:JSON.parse(row.document_json),
   canUndo:JSON.parse(row.undo_json).length>0,canRedo:JSON.parse(row.redo_json).length>0});
@@ -78,6 +78,10 @@ function validateDocument(doc) {
       links.add(row.assignmentId);
     }
   }
+  if(doc.boardLifecycle!==undefined){
+    const lifecycle=doc.boardLifecycle;
+    if(!plain(lifecycle)||Object.keys(lifecycle).some(name=>!['archived','previousLocked','originBoardId','originVersion'].includes(name))||typeof lifecycle.archived!=='boolean'||lifecycle.previousLocked!==undefined&&typeof lifecycle.previousLocked!=='boolean'||lifecycle.originBoardId!==undefined&&(typeof lifecycle.originBoardId!=='string'||!keyFormat.test(lifecycle.originBoardId))||lifecycle.originVersion!==undefined&&(!Number.isSafeInteger(lifecycle.originVersion)||lifecycle.originVersion<1))invalid();
+  }
   validateRules(doc.conditionalFormats,columns,rows);
   if(doc.merges!==undefined){
     if(!Array.isArray(doc.merges)||doc.merges.length>1000) invalid();
@@ -98,7 +102,7 @@ function validateDocument(doc) {
 export async function planboardScope(context,write=false,{allowProjectReads=false}={}) {
   const scope=await requireCompanyContext(context,{requireExpectedCompany:write});
   const modules=configuredCompanyModules(scope.company);
-  if((scope.user.accessScope==='projects' && !allowProjectReads && !write) || (!modules.includes('*')&&!modules.includes('planbord')))
+  if((scope.user.accessScope==='projects' && !allowProjectReads && !write) || (!modules.includes('*')&&!modules.includes('planbord')&&!modules.includes('capaciteit')))
     throw httpError('Geen toegang tot dit bedrijfsplanbord.',403,'BOARD_ACCESS_REQUIRED');
   if(write&&(scope.user.accessScope==='projects'||!canWriteState(scope.user))) throw httpError('Geen schrijfrechten voor dit planbord.',403,'WRITE_FORBIDDEN');
   return scope;
@@ -116,7 +120,7 @@ export async function onRequestGet(context) {
     if(scope.user.accessScope==='projects')return await readGuestBoards(scope,query,query.has('id')?key(query.get('id')):null);
     if(query.has('members'))return await listBoardGuests(scope,key(query.get('id')));
     if(!query.has('id')){
-      const result=await db.prepare(`SELECT board_id,name,version,locked,created_at,created_by,operation
+      const result=await db.prepare(`SELECT board_id,name,version,locked,json_extract(document_json,'$.boardLifecycle.archived') AS archived,created_at,created_by,operation
         FROM cws_planboard_versions v WHERE company_id=? AND version=(
           SELECT MAX(version) FROM cws_planboard_versions WHERE company_id=v.company_id AND board_id=v.board_id)
         ORDER BY name,board_id`).bind(tenantId).all();
@@ -126,7 +130,7 @@ export async function onRequestGet(context) {
     if(query.get('history')==='1'){
       const before=query.has('before')?Number(query.get('before')):Number.MAX_SAFE_INTEGER;
       if(!Number.isSafeInteger(before)||before<=0) invalid();
-      const result=await db.prepare(`SELECT board_id,name,version,locked,created_at,created_by,operation
+      const result=await db.prepare(`SELECT board_id,name,version,locked,json_extract(document_json,'$.boardLifecycle.archived') AS archived,created_at,created_by,operation
         FROM cws_planboard_versions WHERE company_id=? AND board_id=? AND version<? ORDER BY version DESC LIMIT 100`)
         .bind(tenantId,id,before).all();
       return json({ok:true,history:result.results.map(present)});
@@ -148,6 +152,9 @@ export async function onRequestPost(context) {
       return await changeBoardGuest(scope,key(body.boardId),body.action,body.email);
     if(!plain(body)||!operations.has(body.action)||!Number.isSafeInteger(body.version)||body.version<0) invalid();
     const id=key(body.boardId),requestId=key(body.requestId),actor=identity.email;
+    if(await db.prepare('SELECT 1 FROM cws_workboard_sources WHERE company_id=? AND board_id=?').bind(tenantId,id).first())throw httpError('Deze momentopname is alleen-lezen. Maak een nieuwe momentopname vanuit de actuele planning.',423,'WORKBOARD_SNAPSHOT_LOCKED');
+    const managing=['duplicate','archive','restore'].includes(body.action);
+    if(managing&&(scope.supportSession||scope.user.role!=='admin'))throw httpError('Alleen een bedrijfsbeheerder mag planborden dupliceren of archiveren.',403,'BOARD_ADMIN_REQUIRED');
     const hash=await sha256Hex(JSON.stringify(body));
     const replay=async()=>{
       const row=await db.prepare('SELECT * FROM cws_planboard_versions WHERE company_id=? AND board_id=? AND request_id=?')
@@ -158,19 +165,38 @@ export async function onRequestPost(context) {
     };
     const prior=await replay(); if(prior)return prior;
     const head=await revision(db,tenantId,id);
-    if((head?.version??0)!==body.version || (!head)!==(body.action==='create')) throw conflict();
-    if(head?.locked && body.action!=='unlock')throw httpError('Dit planbord is vastgezet.',423,'BOARD_LOCKED');
+    if((head?.version??0)!==body.version || (!head)!==(['create','duplicate'].includes(body.action))) throw conflict();
+    const previousDocument=head?JSON.parse(head.document_json):null,archived=previousDocument?.boardLifecycle?.archived===true;
+    if(archived&&body.action!=='restore')throw httpError('Dit planbord is gearchiveerd. Herstel het bord om te wijzigen.',423,'BOARD_ARCHIVED');
+    if(head?.locked&&!['unlock','archive','restore'].includes(body.action))throw httpError('Dit planbord is vastgezet.',423,'BOARD_LOCKED');
+    if(body.action==='restore'&&!archived)throw conflict();
+    let sourceBoardId=null,sourceVersion=null;
     let document, name, locked=Boolean(head?.locked);
     let undo=JSON.parse(head?.undo_json||'[]'), redo=JSON.parse(head?.redo_json||'[]');
-    if(body.action==='create'||body.action==='save'){
+    if(body.action==='create'||body.action==='save'||body.action==='duplicate'){
       document=body.document; name=body.name;
+      if(body.action==='duplicate'){
+        sourceBoardId=key(body.sourceBoardId);sourceVersion=body.sourceVersion;
+        if(sourceBoardId===id||!Number.isSafeInteger(sourceVersion)||sourceVersion<1)invalid();
+        const source=await revision(db,tenantId,sourceBoardId);
+        if(!source||source.version!==sourceVersion)throw conflict();
+        const original=JSON.parse(source.document_json);
+        document={view:original.view,columns:structuredClone(original.columns),rows:[],merges:[],boardLifecycle:{archived:false,originBoardId:sourceBoardId,originVersion:sourceVersion}};
+        for(const field of ['frozenColumn','groupColumns','columnWidths'])if(original[field]!==undefined)document[field]=structuredClone(original[field]);
+        if(original.conditionalFormats)document.conditionalFormats=structuredClone(original.conditionalFormats.filter(rule=>!rule.rows));
+      }else if(JSON.stringify(document?.boardLifecycle)!==JSON.stringify(previousDocument?.boardLifecycle))invalid();
       if(typeof name!=='string'||!name.trim()||name.trim().length>180)invalid();
       name=name.trim();
       if(head)undo.push(head.version);
       redo=[];
     }else{
       let source=head;
-      if(body.action==='undo'||body.action==='redo'){
+      if(body.action==='archive'||body.action==='restore'){
+        document=structuredClone(previousDocument);name=head.name;
+        document.boardLifecycle={...document.boardLifecycle,archived:body.action==='archive'};
+        if(body.action==='archive'){document.boardLifecycle.previousLocked=locked;locked=true;}
+        else{locked=document.boardLifecycle.previousLocked===true;delete document.boardLifecycle.previousLocked;}
+      }else if(body.action==='undo'||body.action==='redo'){
         const [from,to]=body.action==='undo'?[undo,redo]:[redo,undo];
         if(!from.length)throw conflict();
         source=await revision(db,tenantId,id,from.pop());
@@ -179,11 +205,11 @@ export async function onRequestPost(context) {
         if((body.action==='lock')===locked)throw conflict();
         locked=body.action==='lock';
       }
-      document=JSON.parse(source.document_json);name=source.name;
+      if(!document){document=JSON.parse(source.document_json);name=source.name;}
     }
     const links=validateDocument(document);
     let stateVersion=null;
-    if(links.size && !['lock','unlock'].includes(body.action)){
+    if(links.size && !['lock','unlock','archive','restore'].includes(body.action)){
       const active=await readActiveState(db,{recover:false});
       const valid=new Set((active.state?.planningAssignments||[]).filter(a=>!a.deleted&&!a.deletedAt).map(a=>a.id));
       if([...links].some(id=>!valid.has(id)))throw httpError('Een gekoppelde inzet bestaat niet meer.',409,'ASSIGNMENT_CHANGED');
@@ -201,14 +227,15 @@ export async function onRequestPost(context) {
         AND (? IS NULL OR EXISTS (SELECT 1 FROM app_state WHERE tenant_id=? AND state_key='main' AND version=?))
         AND EXISTS(SELECT 1 FROM cws_memberships m JOIN cws_companies c ON c.id=m.company_id
           WHERE m.company_id=? AND lower(m.email)=lower(?) AND m.active=1 AND m.access_scope='company'
-            AND m.role IN ('planner','admin') AND c.status='active'
+            AND m.role IN ('planner','admin') AND (?=0 OR m.role='admin') AND c.status='active'
             AND (c.billing_access_until IS NULL OR julianday(c.billing_access_until)>julianday('now'))
             AND (c.trial_enabled=0 OR c.billing_access_until IS NOT NULL OR
               (julianday(c.trial_starts_at)<=julianday('now') AND julianday(c.trial_ends_at)>julianday('now')))
-            AND EXISTS (SELECT 1 FROM json_each(c.module_ids_json) WHERE value IN ('*','planbord')))
+            AND ${PLANBOARD_PACKAGE_SQL})
+      AND (? IS NULL OR ?=(SELECT COALESCE(MAX(version),0) FROM cws_planboard_versions WHERE company_id=? AND board_id=?))
       ON CONFLICT DO NOTHING`).bind(tenantId,id,body.version+1,requestId,hash,body.action,name,locked?1:0,
         JSON.stringify(document),JSON.stringify(undo.slice(-100)),JSON.stringify(redo.slice(-100)),timestamp,actor,
-        body.version,tenantId,id,stateVersion,tenantId,stateVersion,tenantId,actor).run();
+        body.version,tenantId,id,stateVersion,tenantId,stateVersion,tenantId,actor,managing?1:0,sourceVersion,sourceVersion,tenantId,sourceBoardId).run();
     if(!result.meta.changes){const concurrent=await replay();if(concurrent)return concurrent;throw conflict();}
     return json({ok:true,board:full(await revision(db,tenantId,id,body.version+1))});
   } catch(error) { return errorResponse(error); }

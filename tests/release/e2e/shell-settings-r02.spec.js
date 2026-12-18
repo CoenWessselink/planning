@@ -44,7 +44,7 @@ test('R02 personal calendar opens empty without inventing employees; company cal
 });
 test('R02 template application reviews project scope and preserves the other project',async({page,request})=>{
   const frame=await open(page,'instellingen');await frame.locator('[data-settings-view="tables"]').click();
-  await frame.locator('#side .navitem').filter({hasText:'Planning & Projectdefinities'}).click();await frame.locator('#tilegrid .tile').filter({hasText:'Fasen & taken'}).click();
+  await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();
   await frame.locator('#tplList').getByText('Nieuwe template',{exact:true}).click();await frame.locator('#tplApply').click();
   const dialog=frame.locator('.cws-modal').last();await expect(dialog).toContainText('0 van 2 projecten geselecteerd');
   await dialog.locator('input[value="S1"]').check();await dialog.getByRole('button',{name:'Toepassen',exact:true}).click();await save(page);
@@ -64,5 +64,5 @@ test('R02 shell and settings remain reachable at 390px and 200 percent-equivalen
   await page.setViewportSize({width:390,height:844});await open(page,'instellingen');
   const frame=page.frameLocator('#appFrame');await expect(frame.locator('#r02SettingsSave')).toBeVisible();await expect(page.locator('#openApps')).toBeVisible();
   expect(await page.locator('body').evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(391);
-  await page.setViewportSize({width:640,height:360});await expect(frame.locator('[data-settings-view="tables"]')).toBeVisible();await frame.locator('[data-settings-view="tables"]').click();await expect(frame.locator('#side')).toBeVisible();
+  await page.setViewportSize({width:640,height:360});await expect(frame.locator('[data-settings-view="tables"]')).toBeVisible();await frame.locator('[data-settings-view="tables"]').click();await expect(frame.locator('#settingsCatalog')).toBeVisible();await expect(frame.locator('#side')).toBeHidden();
 });

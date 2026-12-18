@@ -1,3 +1,4 @@
+import {notificationScope,validateRecipients} from '../_activity_notifications.js';
 import {requireCompanyContext} from '../_tenancy.js';
 import {requireModule} from '../_module_scope.js';
 import {readActiveState} from '../_state_storage.js';
@@ -36,7 +37,7 @@ export async function onRequestGet(context){
         history.push({id:row.id,actor:row.actor_email,at:row.created_at,version:meta.version,changes:(meta.changes||[]).filter(change=>change.path.startsWith(prefix)),truncated:!!meta.changesTruncated});
       }
     }
-    return json({ok:true,comments:(comments.results||[]).map(row=>({id:row.id,actor:row.actor_email,at:row.created_at,text:JSON.parse(row.metadata_json).text})),history,historyAllowed});
+    return json({ok:true,comments:(comments.results||[]).map(row=>({id:row.id,actor:row.actor_email,at:row.created_at,text:JSON.parse(row.metadata_json).text,mentions:JSON.parse(row.metadata_json).mentions||[]})),history,historyAllowed});
   }catch(error){return errorResponse(error);}
 }
 export async function onRequestPost(context){
@@ -45,8 +46,10 @@ export async function onRequestPost(context){
     const body=await readJsonBody(context.request,14000);
     if(typeof body.text!=='string'||!body.text.trim()||body.text.length>4000||typeof body.requestId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(body.requestId))throw httpError('Vul een reactie van maximaal 4000 tekens in.',400,'ACTIVITY_COMMENT_INVALID');
     const {db,tenantId,identity}=await guard(context,body.id,true);
+    const mentionScope=await notificationScope(context,body.id,true);
+    const mentions=await validateRecipients(mentionScope,body.mentions||[]);
     // One SQLite statement: retries for the same actor/request cannot append twice.
-    await db.prepare(`INSERT INTO audit_log(tenant_id,actor_email,action,entity_type,entity_id,metadata_json) SELECT ?,?,'activity_comment','planning_assignment',?,? WHERE NOT EXISTS(SELECT 1 FROM audit_log WHERE tenant_id=? AND actor_email=? AND action='activity_comment' AND json_extract(metadata_json,'$.requestId')=?)`).bind(tenantId,identity.email,body.id,JSON.stringify({text:body.text.trim(),requestId:body.requestId}),tenantId,identity.email,body.requestId).run();
+    await db.prepare(`INSERT INTO audit_log(tenant_id,actor_email,action,entity_type,entity_id,metadata_json) SELECT ?,?,'activity_comment','planning_assignment',?,? WHERE NOT EXISTS(SELECT 1 FROM audit_log WHERE tenant_id=? AND actor_email=? AND action='activity_comment' AND json_extract(metadata_json,'$.requestId')=?)`).bind(tenantId,identity.email,body.id,JSON.stringify({text:body.text.trim(),requestId:body.requestId,mentions}),tenantId,identity.email,body.requestId).run();
     return json({ok:true});
   }catch(error){return errorResponse(error);}
 }

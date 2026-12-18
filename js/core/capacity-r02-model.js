@@ -173,7 +173,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     Object.entries(st.gantt?.hoursByDay||{}).forEach(([day,byDept])=>Object.entries(byDept||{}).forEach(([rawDept,h])=>{const dept=canonical(rawDept);if(Number(h)>0&&!covered.has(`${day}|${dept}`))out.push({date:day,dept,projectId:"",taskId:"",hours:Number(h),taskName:"Bronregels ontbreken",hoursSource:"Ongekoppelde bron",unlinked:true});}));
     const replaced=new Set();
     for(const a of st.planningAssignments||[]){
-      if(!a?.date||(!Number(a.hours)&&!a.sourceAssignmentId)||a.status==="geannuleerd")continue;
+      if(a?.demandMode==="reservation"||!a?.date||(!Number(a.hours)&&!a.sourceAssignmentId)||a.status==="geannuleerd")continue;
       if(a.sourceAssignmentId){
         const sourceKey=[a.sourceDate,canonical(a.sourceDepartmentId),a.sourceProjectId,a.sourceTaskId].join("|");
         if(replaced.has(sourceKey))continue;replaced.add(sourceKey);

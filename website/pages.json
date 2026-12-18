@@ -412,9 +412,9 @@
   {
     "path": "/functies/modules/planbord/",
     "file": "functies/modules/planbord/index.html",
-    "title": "Module Planbord: in ontwikkeling | CWS Planning",
-    "description": "De aanvullende module Planbord is nog in ontwikkeling en is niet beschikbaar als klantmodule. Gebruik de vrijgegeven onderdelen Projecten, Gantt, Capaciteit en Instellingen.",
-    "private": true,
+    "title": "Planbord voor werk, mensen en middelen | CWS Planning",
+    "description": "Plan werk per project, medewerker of middel in het planbord binnen Capaciteit. Wissel dag, week, maand en asrichting; bekijk open werk en deel een gerichte planning.",
+    "private": false,
     "label": "Planbord"
   },
   {

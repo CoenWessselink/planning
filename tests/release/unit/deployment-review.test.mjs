@@ -28,20 +28,21 @@ test('public sitemap review includes localized guides and calculators, never pri
   assert.throws(() => expectedSitemap([...pages, pages[0]], host, true), /Dubbele/);
 });
 
-test('the current independent sitemap inventory covers all 204 public pages and rejects missing, duplicate or unapproved routes', async () => {
+test('the current independent sitemap inventory covers all 207 public pages and rejects missing, duplicate or unapproved routes', async () => {
   const manifest = JSON.parse(await readFile(new URL('../../../website/pages.json',import.meta.url),'utf8'));
   const rendered = manifest.flatMap(page => WEBSITE_LANGUAGES.map(language => ({...page,path:localizedPath(page.path,language)})));
   const host = ENVIRONMENTS.production.publicOrigin;
   const expected = expectedSitemap(rendered,host,true);
-  assert.equal(expected.length,204);
+  assert.equal(expected.length,207);
   for (const prefix of ['/', '/en/', '/de/']) {
     const pages = expected.filter(url => {
       const route = new URL(url).pathname;
       return prefix === '/' ? !route.startsWith('/en/') && !route.startsWith('/de/') : route.startsWith(prefix);
     });
-    assert.equal(pages.length,68,prefix);
+    assert.equal(pages.length,69,prefix);
   }
-  assert.deepEqual(reviewSitemap([...expected].reverse(),expected),{entries:204});
+  for(const language of WEBSITE_LANGUAGES)assert.ok(expected.includes(host+localizedPath('/functies/modules/planbord/',language)),language+' public Planbord');
+  assert.deepEqual(reviewSitemap([...expected].reverse(),expected),{entries:207});
   assert.throws(() => reviewSitemap(expected.filter(url=>url!==host+'/functies/planning-revisies-delen/'),expected), /ontbrekende/);
   assert.throws(() => reviewSitemap([...expected,expected[0]],expected), /dubbele/);
   assert.throws(() => reviewSitemap([...expected,host+'/account/'],expected), /onverwachte/);

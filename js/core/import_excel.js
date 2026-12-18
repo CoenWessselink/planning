@@ -233,6 +233,7 @@ window.CWS_ExcelImport = (() => {
     if(!/\.xlsx$/i.test(String(file.name || ""))) throw new Error(CWSL.t("Alleen .xlsx-bestanden zijn toegestaan."));
     const zip = await readZip(await file.arrayBuffer());
     const workbookXml = parseXml(await zip.getText("xl/workbook.xml"));
+    const date1904=["1","true"].includes(byTag(workbookXml,NS_MAIN,"workbookPr")[0]?.getAttribute("date1904"));
     const relsXml = parseXml(await zip.getText("xl/_rels/workbook.xml.rels"));
     const rels = {};
     byTag(relsXml, NS_REL, "Relationship").forEach(r => { rels[r.getAttribute("Id")] = r.getAttribute("Target"); });
@@ -261,7 +262,8 @@ window.CWS_ExcelImport = (() => {
         if(!fg||["none","gray125"].includes(pattern.getAttribute("patternType")))return "";
         return fg.getAttribute("rgb")||(fg.hasAttribute("theme")?"theme:"+fg.getAttribute("theme")+":"+(fg.getAttribute("tint")||"0"):fg.hasAttribute("indexed")?"indexed:"+fg.getAttribute("indexed"):"");
       });
-      const cellXfs=byTag(xml,NS_MAIN,"cellXfs")[0];styles=cellXfs?byTag(cellXfs,NS_MAIN,"xf").map(xf=>fills[Number(xf.getAttribute("fillId"))]||""):[];
+      const formats=new Map(byTag(xml,NS_MAIN,"numFmt").map(format=>[Number(format.getAttribute("numFmtId")),format.getAttribute("formatCode")||""]));
+      const cellXfs=byTag(xml,NS_MAIN,"cellXfs")[0];styles=cellXfs?byTag(cellXfs,NS_MAIN,"xf").map(xf=>({fill:fills[Number(xf.getAttribute("fillId"))]||"",format:formats.get(Number(xf.getAttribute("numFmtId")))||"",date:[14,15,16,17,22].includes(Number(xf.getAttribute("numFmtId"))),indent:Number(byTag(xf,NS_MAIN,"alignment")[0]?.getAttribute("indent")||0)})):[];
     }
     let totalCells=0;
     for(const sheet of sheets){
@@ -284,8 +286,8 @@ window.CWS_ExcelImport = (() => {
         const col = colToIndex(ref);
         if(rowNo > XLSX_LIMITS.maxRowsPerSheet || col >= XLSX_LIMITS.maxColumns) throw new Error(CWSL.t("Excelwerkblad overschrijdt de toegestane rij- of kolomlimiet."));
         maxCol = Math.max(maxCol, col);
-        const fill=styles[Number(c.getAttribute("s"))]||"";
-        if(fill)sheet.styleCells.push({row:rowNo,column:col,fill});
+        const cellStyle=styles[Number(c.getAttribute("s"))]||{},fill=cellStyle.fill||"";
+        if(fill||cellStyle.indent)sheet.styleCells.push({row:rowNo,column:col,fill,...(cellStyle.indent?{indent:cellStyle.indent}:{})});
         const type = c.getAttribute("t") || "";
         let value = "";
         if(type === "inlineStr"){
@@ -294,7 +296,16 @@ window.CWS_ExcelImport = (() => {
           const v = byTag(c, NS_MAIN, "v")[0]?.textContent ?? "";
           if(type === "s") value = sharedStrings[Number(v)] ?? "";
           else if(type === "b") value = v === "1";
-          else value = parseNumber(v);
+          else {value = parseNumber(v);
+            if(typeof value==="number"&&Number.isFinite(value)){
+              const rawFormat=(cellStyle.format||"").split(";")[0],format=rawFormat.replace(/"[^"]*"|\[[^\]]*\]|\\./g,"");
+              if(/^0{2,30}$/.test(rawFormat)&&Number.isInteger(value)&&value>=0)value=String(value).padStart(format.length,"0");
+              else if(cellStyle.date||/[dy]/i.test(format)&&/[my]/i.test(format)){
+                if(!date1904&&Math.floor(value)===60)value="1900-02-29";
+                else if(value>=0&&value<=2958465){const base=date1904?Date.UTC(1904,0,1):Math.floor(value)<60?Date.UTC(1899,11,31):Date.UTC(1899,11,30);value=new Date(base+Math.floor(value)*86400000).toISOString().slice(0,10);}
+              }
+            }
+          }
         }
         if(!rowMap.has(rowNo)) rowMap.set(rowNo, []);
         rowMap.get(rowNo)[col] = value;

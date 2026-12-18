@@ -1,7 +1,7 @@
 import {customerMailUrl} from './_mail_layout.js';
 import { language,requestLanguage } from './_navigation.js';
 import { COMPANY_MODULES } from './_module_scope.js';
-import { DEFAULT_STATE_JSON,assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit } from './_shared.js';
+import { DEFAULT_STATE_JSON,assertSameOrigin,errorResponse,httpError,json,optionsResponse,writeAudit,prepareAudit } from './_shared.js';
 import { cleanString,normalizeEmail,readJsonBody } from './_validation.js';
 import { requirePlatformContext,companyView as customerCompanyView,provisionCompany,scopedDatabase,COMPANY_STATUSES,parseJson } from './_tenancy.js';
 import { configuredCompanyModules } from './_module_scope.js';
@@ -147,6 +147,11 @@ export async function onRequestPatch(context) {
     const trialEnabled=trial.enabled===undefined?Number(company.trial_enabled):trial.enabled===true?1:0;
     const start=trial.startsAt===undefined?company.trial_starts_at:trialDate(trial.startsAt),end=trial.endsAt===undefined?company.trial_ends_at:trialDate(trial.endsAt);
     if(trialEnabled&&(!start||!end||Date.parse(end)<=Date.parse(start)))throw httpError('Een proefperiode vereist een begin- en einddatum, met de einddatum na het begin.',400,'TRIAL_RANGE_INVALID');
+    const trialReason=cleanString(trial.reason||'',{max:500,field:'Reden voor proefverlenging'}),sameDate=(a,b)=>a==null&&b==null||Date.parse(a)===Date.parse(b);
+    const extending=Boolean(trialEnabled && company.trial_ends_at && (Date.parse(end)>Date.parse(company.trial_ends_at)||!Number(company.trial_enabled)));
+    if(extending&&!trialReason.trim())throw httpError('Leg een reden vast voor het verlengen of opnieuw activeren van deze proefperiode.',400,'TRIAL_REASON_REQUIRED');
+    if(trial.expected!==undefined){const expected=trial.expected;if(!expected||typeof expected!=='object'||Array.isArray(expected)||typeof expected.enabled!=='boolean')throw httpError('Ongeldige proefperiodevergelijking.',400,'TRIAL_EXPECTED_INVALID');if(expected.enabled!==Boolean(company.trial_enabled)||!sameDate(expected.startsAt??null,company.trial_starts_at)||!sameDate(expected.endsAt??null,company.trial_ends_at))throw httpError('De proefperiode is elders gewijzigd. Open de actuele bedrijfsgegevens opnieuw.',409,'TRIAL_VERSION_CONFLICT');}
+
     // Update only the values this request changes. Saving an internal note must
     // never restore stale package/seat data after a concurrent payment callback.
     const setters=[],values=[];
@@ -162,10 +167,12 @@ export async function onRequestPatch(context) {
       const contacts=input.contacts===undefined?parseJson(prev?.contacts_json,[]):cleanContacts(input.contacts),notes=input.notes===undefined?prev?.notes||'':cleanString(input.notes,{max:10000,field:'Beheernotities'});
       statements.push(db.prepare('INSERT INTO cws_company_admin(company_id,contacts_json,notes,updated_by) VALUES(?,?,?,?) ON CONFLICT(company_id) DO UPDATE SET contacts_json=excluded.contacts_json,notes=excluded.notes,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP').bind(id,JSON.stringify(contacts),notes,identity.email));
     }
+    let trialGuardId=null;
+    if(body.trial!==undefined){trialGuardId=crypto.randomUUID();statements.unshift(db.prepare('INSERT INTO cws_project_authority_checks(id,allowed) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM cws_companies WHERE id=? AND trial_enabled=? AND trial_starts_at IS ? AND trial_ends_at IS ?) THEN 1 ELSE 0 END').bind(trialGuardId,id,company.trial_enabled,company.trial_starts_at,company.trial_ends_at));statements.push(db.prepare('DELETE FROM cws_project_authority_checks WHERE id=?').bind(trialGuardId));}
+    statements.push(prepareAudit(scopedDatabase(db,id),identity.email,'platform_company_updated',{fields:Object.keys(body),oldStatus:company.status,newStatus:status,...(trialReason?{trialReason}:{}),changes:{name:{old:company.name,new:name},planKey:{old:company.plan_key,new:plan},seatLimit:{old:company.seat_limit,new:seats},trial:{old:companyView(company).trial,new:{enabled:Boolean(trialEnabled),startsAt:start,endsAt:end}}}},'company',id));
     await db.batch(statements);
-    await writeAudit(scopedDatabase(db,id),identity.email,'platform_company_updated',{fields:Object.keys(body),oldStatus:company.status,newStatus:status,changes:{name:{old:company.name,new:name},planKey:{old:company.plan_key,new:plan},seatLimit:{old:company.seat_limit,new:seats},trial:{old:companyView(company).trial,new:{enabled:Boolean(trialEnabled),startsAt:start,endsAt:end}}}},'company',id);
     return json({ok:true,company:companyView(await db.prepare('SELECT * FROM cws_companies WHERE id=?').bind(id).first())});
-  }catch(e){return errorResponse(e);}
+  }catch(e){if(/CWS_PROJECT_AUTHORITY_CHANGED/.test(String(e?.message||e)))return errorResponse(httpError('De proefperiode is elders gewijzigd. Open de actuele bedrijfsgegevens opnieuw.',409,'TRIAL_VERSION_CONFLICT'));return errorResponse(e);}
 }
 export const onRequestPut=onRequestPatch;
 export function onRequestOptions(){return optionsResponse('GET,POST,PATCH,PUT,OPTIONS');}

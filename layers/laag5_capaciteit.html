@@ -3,13 +3,13 @@
 <head>
 <script src="/js/core/locale.js?v=20261203-language-complete2"></script>
 <script src="/js/core/locale-catalog.js?v=20261217-complete-r04"></script>
-<script src="/js/core/dayplanning_locale.js?v=20261214-planbord-r1"></script>
+<script src="/js/core/dayplanning_locale.js?v=20261218-r04-final"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title data-cws-i18n-node="{&quot;0&quot;:&quot;Capaciteit · CWS Planning&quot;}">Capaciteit · CWS Planning</title>
   <link rel="stylesheet" href="../css/theme.css?v=20261203-language-complete2">
-  <link rel="stylesheet" href="../css/r02.css?v=20261213-workflows-r01">
-  <link rel="stylesheet" href="../css/capacity-r02.css?v=20261203-language-complete2">
+  <link rel="stylesheet" href="../css/r02.css?v=20261218-r04-final">
+  <link rel="stylesheet" href="../css/capacity-r02.css?v=20261218-r04-final">
 <script src="../js/core/company_frame.js?v=20261204-dayplanning-r01"></script>
 <script src="../js/core/project-search.js?v=20261215-project-search"></script>
 <style>.capacity-summary-value[data-usage]::after{content:attr(data-usage);font-size:10px;font-weight:500}</style></head>
@@ -41,7 +41,7 @@
       <p id="periodHint" data-cws-i18n-node="{&quot;0&quot;:&quot;Beide datums tellen mee. Kies Toepassen om het overzicht te wijzigen.&quot;}">Beide datums tellen mee. Kies Toepassen om het overzicht te wijzigen.</p><p id="periodError" role="alert" hidden></p>
     </section>
     <p class="capacity-kpi-scope" id="capacityKpiScope"><strong data-cws-i18n-node="{&quot;0&quot;:&quot;Totaal gekozen periode&quot;}">Totaal gekozen periode</strong><span id="capacityKpiPeriod"></span></p>
-    <div class="capacity-kpis" aria-label="Capaciteitstotalen" aria-describedby="capacityKpiScope" data-cws-i18n-aria-label="Capaciteitstotalen"><div><span id="capacityPillLabel" data-cws-i18n-node="{&quot;0&quot;:&quot;Capaciteit&quot;}">Capaciteit</span><strong id="availablePill" data-cws-i18n-node="{&quot;0&quot;:&quot;0 u&quot;}">0 u</strong></div><div><span data-cws-i18n-node="{&quot;0&quot;:&quot;Benodigd&quot;}">Benodigd</span><strong id="plannedPill" data-cws-i18n-node="{&quot;0&quot;:&quot;0 u&quot;}">0 u</strong></div><div><span data-cws-i18n-node="{&quot;0&quot;:&quot;Verschil&quot;}">Verschil</span><strong id="remainingPill" data-cws-i18n-node="{&quot;0&quot;:&quot;0 u&quot;}">0 u</strong></div><strong id="pctPill">—</strong><div class="progress" aria-hidden="true"><div class="fill" id="progressFill"></div></div><span class="visually-hidden" id="totalPill"></span></div>
+    <div class="capacity-kpis" aria-label="Capaciteitstotalen" aria-describedby="capacityKpiScope" data-cws-i18n-aria-label="Capaciteitstotalen"><div><span id="capacityPillLabel" data-cws-i18n-node="{&quot;0&quot;:&quot;Capaciteit&quot;}">Capaciteit</span><strong id="availablePill" data-cws-i18n-node="{&quot;0&quot;:&quot;0 u&quot;}">0 u</strong></div><div><span data-cws-i18n-node="{&quot;0&quot;:&quot;Benodigd&quot;}">Benodigd</span><strong id="plannedPill" data-cws-i18n-node="{&quot;0&quot;:&quot;0 u&quot;}">0 u</strong></div><div><span data-cws-i18n-node="{&quot;0&quot;:&quot;Capaciteitsverschil&quot;}">Capaciteitsverschil</span><strong id="remainingPill" data-cws-i18n-node="{&quot;0&quot;:&quot;0 u&quot;}">0 u</strong></div><strong id="pctPill">—</strong><div class="progress" aria-hidden="true"><div class="fill" id="progressFill"></div></div><span class="visually-hidden" id="totalPill"></span></div>
     <p id="scopeExplanation" class="cap-scope-explanation"></p>
     <div class="cap-notice" id="notice" role="status" hidden></div>
     <div id="selectionBar" class="cap-selection" hidden><strong id="selectionCount"></strong><button id="copySelection" data-cws-i18n-node="{&quot;0&quot;:&quot;Kopiëren&quot;}">Kopiëren</button><button id="exportSelection" data-cws-i18n-node="{&quot;0&quot;:&quot;Export selectie&quot;}">Export selectie</button><button id="clearSelection" data-cws-i18n-node="{&quot;0&quot;:&quot;Selectie wissen&quot;}">Selectie wissen</button></div>
@@ -53,13 +53,13 @@
   <div class="cap-popup" id="contextMenu" role="menu" hidden></div>
   <div class="modalback" id="modalBack" hidden><section class="modal wide" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1"><header class="modal-head"><h2 id="modalTitle" data-cws-i18n-node="{&quot;0&quot;:&quot;Bronregels&quot;}">Bronregels</h2><button id="modalClose" aria-label="Venster sluiten" data-cws-i18n-node="{&quot;0&quot;:&quot;Sluiten&quot;}" data-cws-i18n-aria-label="Venster sluiten">Sluiten</button></header><div class="modal-body" id="modalBody"></div><footer class="modal-foot"><div id="modalExtra"></div><button id="modalCancel" data-cws-i18n-node="{&quot;0&quot;:&quot;Annuleren&quot;}">Annuleren</button><button class="primary" id="modalOk" data-cws-i18n-node="{&quot;0&quot;:&quot;OK&quot;}">OK</button></footer></section></div>
   <div class="toast" id="toast" role="status"></div>
-  <script>(function(){try{if(window.parent&&window.parent!==window&&window.parent.CWS)window.CWS=window.parent.CWS;}catch(_){}if(!window.CWS)document.write('<script src="../js/core/store.js?v=20261217-complete-r04"><\/script>');})();</script>
-  <script src="../js/core/ui.js?v=20261214-planbord-r1"></script>
-  <script src="../js/core/dayplanning_model.js?v=20261214-planbord-r1"></script>
-  <script src="../js/core/capacity-r02-model.js?v=20261213-open54"></script>
-  <script src="../js/core/capacity_print_tasche_a3.js?v=20261204-employees-logo"></script>
+  <script>(function(){try{if(window.parent&&window.parent!==window&&window.parent.CWS)window.CWS=window.parent.CWS;}catch(_){}if(!window.CWS)document.write('<script src="../js/core/store.js?v=20261218-r04-final"><\/script>');})();</script>
+  <script src="../js/core/ui.js?v=20261218-r04-final"></script>
+  <script src="../js/core/dayplanning_model.js?v=20261218-r04-final"></script>
+  <script src="../js/core/capacity-r02-model.js?v=20261218-r04-final"></script>
+  <script src="../js/core/capacity_print_tasche_a3.js?v=20261218-r04-final"></script>
   <script src="../js/core/screen-preferences.js?v=20261213-open54"></script>
-  <script src="../js/core/capacity_r02.js?v=20261213-workflows-r01"></script>
+  <script src="../js/core/capacity_r02.js?v=20261218-r04-final"></script>
   <script src="../js/core/dayplanning_navigation.js?v=20261204-dayplanning-r01"></script>
 <script src="../js/core/hour-r04.js?v=20261215-hour4"></script>
 </body>

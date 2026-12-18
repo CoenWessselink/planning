@@ -15,7 +15,7 @@
   const unique = values => [...new Set(arr(values).map(str).filter(Boolean))];
   const DAY_KEYS = ["zo", "ma", "di", "wo", "do", "vr", "za"];
   const RESOURCE_FIELDS = ["equipmentIds", "toolIds", "vehicleIds", "workspaceIds"];
-  const PLAN_FIELDS = ["projectId", "ganttTaskId", "departmentId", "date", "startTime", "endTime", "hours", "requiredPeople", "employeeIds", "resourceBookings", "staffPlan", "requiredSkills"];
+  const PLAN_FIELDS = ["projectId", "ganttTaskId", "departmentId", "date", "startTime", "endTime", "hours", "bookingMode", "requiredPeople", "employeeIds", "resourceBookings", "resourceRequirements", "staffPlan", "requiredSkills"];
   const ORIGIN_FIELDS = ["sourceAssignmentId", "sourceDate", "sourceDepartmentId", "sourceProjectId", "sourceTaskId", "sourceHours"];
   const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(str(value)) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
   // The native Weld route identifies both the project and the weld. Only the
@@ -68,7 +68,7 @@
   function crews(st) {
     const teams = st.settings?.datasets?.teams;
     return arr(teams?.order).map(id => ({ ...teams.byId?.[id], id, employeeIds: unique(teams.byId?.[id]?.employeeIds) }))
-      .filter(team => team.name && team.employeeIds.length);
+      .filter(team => team.name && team.active !== false && !team.archived && !team.deleted && !team.deletedAt && (team.employeeIds.length || arr(team.resourceBookings).length));
   }
   function normalize(value = {}) {
     const row = clone(value) || {}, employees = unique(row.employeeIds), bookings = [], booked = new Set();
@@ -76,7 +76,7 @@
     if (!Object.hasOwn(row, "resourceBookings")) for (const field of RESOURCE_FIELDS) for (const id of unique(row[field])) if (!booked.has(id)) { booked.add(id); bookings.push({ resourceId: id, quantity: 1 }); }
     const requiredPeople = value.requiredPeople == null ? employees.length : Number.isFinite(Number(value.requiredPeople)) ? Number(value.requiredPeople) : "invalid";
     const numeric = (field, fallback) => value[field] == null || value[field] === "" ? fallback : number(value[field]) === null ? "invalid" : Number(value[field]);
-    return { ...row, id: str(row.id), projectId: str(row.projectId), ganttTaskId: str(row.ganttTaskId || row.sourceTaskId || ""), departmentId: str(row.departmentId || row.dept), title: str(row.title || row.name), date: str(row.date), startTime: str(row.startTime), endTime: str(row.endTime), hours: numeric("hours", 0), employeeIds: employees, resourceBookings: bookings, requiredPeople, requirements: arr(row.requirements).map((r, i) => ({ ...r, id: str(r.id || `requirement_${i + 1}`), type: str(r.type || "material"), label: str(r.label || r.name), status: str(r.status || "pending") })), actualHours: numeric("actualHours", null), remainingHours: numeric("remainingHours", null), releaseStatus: row.releaseStatus === "released" ? "released" : "concept", locked: row.locked === true, ...Object.fromEntries(RESOURCE_FIELDS.map(field => [field, unique(row[field])])) };
+    return { ...row, id: str(row.id), projectId: str(row.projectId), ganttTaskId: str(row.ganttTaskId || row.sourceTaskId || ""), departmentId: str(row.departmentId || row.dept), title: str(row.title || row.name), date: str(row.date), startTime: str(row.startTime), endTime: str(row.endTime), hours: numeric("hours", null), employeeIds: employees, resourceBookings: bookings, requiredPeople, requirements: arr(row.requirements).map((r, i) => ({ ...r, id: str(r.id || `requirement_${i + 1}`), type: str(r.type || "material"), label: str(r.label || r.name), status: str(r.status || "pending") })), actualHours: numeric("actualHours", null), remainingHours: numeric("remainingHours", null), releaseStatus: row.releaseStatus === "released" ? "released" : "concept", locked: row.locked === true, ...Object.fromEntries(RESOURCE_FIELDS.map(field => [field, unique(row[field])])) };
   }
   function originKey(row) { return JSON.stringify([row.sourceDate || row.date, row.sourceProjectId || row.projectId, row.sourceTaskId || row.ganttTaskId, row.sourceDepartmentId || row.departmentId]); }
   // The Gantt Resource column accepts free text as well as catalogue IDs. Only
@@ -102,7 +102,7 @@
     for (const [date, byDept] of Object.entries(st.gantt?.sourcesByDay || {})) for (const [dept, sources] of Object.entries(byDept || {})) arr(sources).forEach((source, i) => {
       const taskId = str(source.taskId || source.rowId), projectId = str(source.projectId), id = `gantt_${date}_${dept}_${projectId || "project"}_${taskId || i}`, key = JSON.stringify([date, department(st, dept), projectId, taskId || i]); if (seen.has(key)) return; seen.add(key);
       const row = arr(st.ganttV2?.byProject?.[projectId]?.rows).find(row => str(row.id) === taskId) || {};
-      out.push(normalize({ id, projectId, ganttTaskId: taskId, title: source.taskName || row.name || taskId, departmentId: dept, date, startTime: source.startTime || row.startTime || "", endTime: source.endTime || row.endTime || "", hours: Number(source.hours) || 0, ...sourceLinks(source, row), requiredPeople: source.requiredPeople ?? row.requiredPeople, source: "gantt", hoursSource: source.hoursSource || "gantt", sourceDate: date, sourceProjectId: projectId, sourceDepartmentId: dept, sourceTaskId: taskId, sourceHours: Number(source.hours) || 0, locked: row.locked === true }));
+      out.push(normalize({ id, projectId, ganttTaskId: taskId, title: source.taskName || row.name || taskId, departmentId: dept, date, startTime: source.startTime || row.startTime || "", endTime: source.endTime || row.endTime || "", hours: number(source.hours), ...sourceLinks(source, row), requiredPeople: source.requiredPeople ?? row.requiredPeople, source: "gantt", hoursSource: source.hoursSource || "gantt", sourceDate: date, sourceProjectId: projectId, sourceDepartmentId: dept, sourceTaskId: taskId, sourceHours: number(source.hours), locked: row.locked === true }));
     });
     // The existing browser allocator is the authoritative fallback when its
     // derived day cache has not been built yet. It clones before rebuilding.
@@ -143,16 +143,18 @@
     for (const [projectId, model] of Object.entries(st.ganttV2?.byProject || {})) for (const row of arr(model?.rows)) {
       if (["summary", "phase", "milestone"].includes(row.type) || row.milestone) continue;
       const id = str(row.id), key = JSON.stringify([projectId, id]), matching = grouped.get(key) || [], schedule = model.sched?.[id] || {}; seen.add(key);
-      const demand = matching.length ? round(matching.reduce((n, item) => n + item.hours, 0)) : Math.max(0, number(row.manualHours) || number(row.hours) || number(row.durationHours) || 0);
-      out.push({ id, projectId, ganttTaskId: id, title: row.name || row.title || id, name: row.name || row.title || id, departmentId: department(st, row.departmentId || row.department || row.dept), start: str(schedule.start || row.start), end: str(schedule.end || row.end), hours: demand, requiredHours: demand, assignedHours: round(matching.reduce((n, item) => n + assignedHours(st, item, ctx), 0)), sourceAssignmentIds: matching.map(item => item.id), row: clone(row) });
+      const knownRequiredHours = matching.some(item => item.demandMode !== "reservation") ? round(matching.filter(item => item.demandMode !== "reservation").reduce((n, item) => n + (number(item.hours) || 0), 0)) : (number(row.manualHours) ?? number(row.hours) ?? number(row.durationHours)), unknownHoursCount = matching.filter(item => item.demandMode !== "reservation" && number(item.hours) === null).length, demand = matching.some(item => item.demandMode !== "reservation") ? unknownHoursCount ? null : knownRequiredHours : knownRequiredHours;
+      out.push({ id, projectId, ganttTaskId: id, title: row.name || row.title || id, name: row.name || row.title || id, departmentId: department(st, row.departmentId || row.department || row.dept), start: str(schedule.start || row.start), end: str(schedule.end || row.end), hours: demand, requiredHours: demand, knownRequiredHours, unknownHoursCount, assignedHours: matching.some(item=>!effortKnown(st,item,ctx)) ? null : round(matching.reduce((n, item) => n + assignedHours(st, item, ctx), 0)), knownAssignedHours: round(matching.reduce((n, item) => n + assignedHours(st, item, ctx), 0)), sourceAssignmentIds: matching.map(item => item.id), row: clone(row) });
     }
-    for (const item of items) { const key = JSON.stringify([item.projectId, item.ganttTaskId || item.id]); if (seen.has(key)) continue; seen.add(key); const matching = grouped.get(key); out.push({ id: item.ganttTaskId || item.id, ganttTaskId: item.ganttTaskId, projectId: item.projectId, title: item.title, name: item.title, departmentId: item.departmentId, start: matching.map(x => x.date).sort()[0] || "", end: matching.map(x => x.date).sort().at(-1) || "", hours: round(matching.reduce((n, x) => n + x.hours, 0)), requiredHours: round(matching.reduce((n, x) => n + x.hours, 0)), sourceAssignmentIds: matching.map(x => x.id), row: null }); }
+    for (const item of items) { const key = JSON.stringify([item.projectId, item.ganttTaskId || item.id]); if (item.demandMode === "reservation" || seen.has(key)) continue; seen.add(key); const matching = grouped.get(key).filter(row => row.demandMode !== "reservation"); out.push({ id: item.ganttTaskId || item.id, ganttTaskId: item.ganttTaskId, projectId: item.projectId, title: item.title, name: item.title, departmentId: item.departmentId, start: matching.map(x => x.date).sort()[0] || "", end: matching.map(x => x.date).sort().at(-1) || "", hours: matching.some(x => number(x.hours) === null) ? null : round(matching.reduce((n, x) => n + x.hours, 0)), requiredHours: matching.some(x => number(x.hours) === null) ? null : round(matching.reduce((n, x) => n + x.hours, 0)), knownRequiredHours: round(matching.reduce((n, x) => n + (number(x.hours) || 0), 0)), unknownHoursCount: matching.filter(x => number(x.hours) === null).length, sourceAssignmentIds: matching.map(x => x.id), row: null }); }
     return out;
   }
   function onDate(row, date) { const start = str(row.date || row.startDate || row.from || "").slice(0, 10), end = str(row.endDate || row.to || start).slice(0, 10); return validDate(start) && validDate(end) && date >= start && date <= end; }
   function availability(st, resourceOrId, date) {
-    const resource = typeof resourceOrId === "string" ? resources(st).find(row => row.id === resourceOrId) : resourceOrId;
+    let resource = typeof resourceOrId === "string" ? resources(st).find(row => row.id === resourceOrId) : resourceOrId;
     if (!resource || !validDate(date)) return { hours: null, intervals: [], breaks: [], blocked: [], known: false, hoursKnown: false, nonWorking: false };
+    const calendars=root.CWSPlanningCalendarModel||root.parent?.CWSPlanningCalendarModel;
+    if(calendars)resource=calendars.prepareResource(st,resource,date);
     const wd = new Date(`${date}T00:00:00Z`).getUTCDay(), dayKey = DAY_KEYS[wd], personal = st.settings?.employeeWork?.[resource.id] || {}, company = st.settings?.dayPlanning || {}, overrides = resource.calendar?.overrides?.[date] || {}, specific = arr(st.resourceAvailability).find(row => str(row.resourceId) === str(resource.id) && row.date === date);
     let nonWorking = resource.active === false || globalNonWorking(st, date);
     // Evaluate the employee calendar once. A date-specific choice wins over a
@@ -177,16 +179,36 @@
     if (!explicit && hours !== null && blocked.length) hours = Math.max(0, hours - duration(union(blocked)));
     if (nonWorking) hours = 0;
     const reservationIntervals = work.length && !nonWorking ? subtract([{ start: work[0].start, end: work.at(-1).end }], blocked) : [];
-    return { hours: hours === null ? null : round(hours), intervals: nonWorking ? [] : subtract(work, breaks.concat(blocked)).map(row => ({ start: timeString(row.start), end: timeString(row.end) })), reservationIntervals: reservationIntervals.map(row => ({ start: timeString(row.start), end: timeString(row.end) })), breaks: allBreaks.map(row => ({ start: timeString(row.start), end: timeString(row.end) })), blocked: blocked.map(row => ({ start: timeString(row.start), end: timeString(row.end), label: row.label, kind: row.kind })), known: explicit || nonWorking || blocked.some(row => row.start === 0 && row.end === 1440), hoursKnown: hours !== null, nonWorking };
+    const result={ hours: hours === null ? null : round(hours), intervals: nonWorking ? [] : subtract(work, breaks.concat(blocked)).map(row => ({ start: timeString(row.start), end: timeString(row.end) })), reservationIntervals: reservationIntervals.map(row => ({ start: timeString(row.start), end: timeString(row.end) })), breaks: allBreaks.map(row => ({ start: timeString(row.start), end: timeString(row.end) })), blocked: blocked.map(row => ({ start: timeString(row.start), end: timeString(row.end), label: row.label, kind: row.kind })), known: explicit || nonWorking || blocked.some(row => row.start === 0 && row.end === 1440), hoursKnown: hours !== null, nonWorking };
+    return calendars?calendars.restrict(st,resource,date,result):result;
   }
-  function calculationContext(st, catalogue = resources(st)) { return { resources: catalogue, byId: new Map(catalogue.map(row => [row.id, row])), supply: new Map() }; }
-  function supplyFor(st, context, resource, date) { const key = JSON.stringify([resource?.id, date]); if (!context.supply.has(key)) context.supply.set(key, availability(st, resource, date)); return context.supply.get(key); }
-  function productiveHours(st, item, resourceOrId, context) { const span = interval(item); if (!span) return 0; const ctx = context || calculationContext(st), resource = typeof resourceOrId === "string" ? ctx.byId.get(resourceOrId) : resourceOrId, supply = supplyFor(st, ctx, resource, item.date); return duration(subtract([span], intervals(supply.breaks))); }
+  function calculationContext(st, catalogue = resources(st), items) {
+    const context={ resources: catalogue, byId: new Map(catalogue.map(row => [row.id, row])), supply: new Map() };
+    if(Array.isArray(items)){
+      const byResource=new Map(),byDay=new Map();
+      const add=(kind,id,row)=>{ const key=JSON.stringify([kind,id]),dayKey=JSON.stringify([kind,id,row.date]); if(!byResource.has(key))byResource.set(key,[]);byResource.get(key).push(row);if(!byDay.has(dayKey))byDay.set(dayKey,[]);byDay.get(dayKey).push(row); };
+      for(const row of items){for(const id of unique(row.employeeIds))add("employee",id,row);for(const id of unique(arr(row.resourceBookings).map(b=>b.resourceId)))add("resource",id,row);}
+      context.bookings={items,byResource,byDay};
+    }
+    return context;
+  }
+  function indexedBookings(context,items,resource,date){ const index=context?.bookings; if(index?.items!==items)return items;const kind=resource.type==="employee"?"employee":"resource"; return (date===undefined?index.byResource.get(JSON.stringify([kind,resource.id])):index.byDay.get(JSON.stringify([kind,resource.id,date])))||[]; }
+  // Reuse derived values only for exactly the same business snapshot and access
+  // context. UI-only date/filter changes do not alter supply or hidden bookings.
+  function renderContext(st,scope,cached){
+    const fingerprint=JSON.stringify([Object.fromEntries(Object.entries(st).filter(([key])=>key!=="ui")),scope]);
+    if(cached?.fingerprint===fingerprint)return cached;
+    const catalogue=resources(st),all=list(st);
+    return {fingerprint,resources:catalogue,all,context:calculationContext(st,catalogue,all)};
+  }
+  function supplyFor(st, context, resource, date) { const key = JSON.stringify([resource?.id, date]); if (!context.supply.has(key)) { if(context.supply.size>=50000)context.supply.clear(); context.supply.set(key, availability(st, resource, date)); } return context.supply.get(key); }
+  function productiveHours(st, item, resourceOrId, context) { const span = interval(item); if (!span) return ["daily-hours","total-hours"].includes(item.bookingMode) && number(item.hours) !== null && arr(item.employeeIds).length ? round(number(item.hours) / unique(item.employeeIds).length) : 0; const ctx = context || calculationContext(st), resource = typeof resourceOrId === "string" ? ctx.byId.get(resourceOrId) : resourceOrId, supply = supplyFor(st, ctx, resource, item.date); return duration(subtract([span], intervals(supply.breaks))); }
+  function effortKnown(st,item,context){const ctx=context||calculationContext(st);return !arr(item.employeeIds).some(id=>ctx.byId.get(id)?.type==="employee") || !!interval(item) || ["daily-hours","total-hours"].includes(item.bookingMode) && number(item.hours)!==null;}
   function assignedHours(st, item, context) {
     const ctx = context || calculationContext(st);
     return round(unique(item.employeeIds).reduce((sum, id) => {
       const person = ctx.byId.get(id);
-      return person?.active && person.type === "employee" ? sum + productiveHours(st, item, person, ctx) : sum;
+      return person && person.type === "employee" ? sum + productiveHours(st, item, person, ctx) : sum;
     }, 0));
   }
   // Half-open time slots. Respect both reservations that started earlier
@@ -197,18 +219,19 @@
     const limit=resource.planningMode==="pool"||stock?number(resource.quantity):1;
     const empty={known:false,slots:[],free:null,quantity:null};
     if(resource.planningMode==="requirement"||limit===null||!validDate(date))return empty;
-    let used=0;
+    let used=0,unknown=false;
     const busy=[];
-    for(const row of items){
+    for(const row of indexedBookings(context,items,resource,stock?undefined:date)){
       if(row.id===excludeId||row.status==="geannuleerd"||(!stock&&row.date!==date))continue;
       const qty=person?(arr(row.employeeIds).includes(resource.id)?1:0):number(arr(row.resourceBookings).find(b=>b.resourceId===resource.id)?.quantity);
       if(!qty)continue;
       if(stock){used+=qty;continue;}
-      const span=interval(row);if(!span)continue;
+      const span=interval(row);if(!span){if(person&&["daily-hours","total-hours"].includes(row.bookingMode)&&number(row.hours)!==null)used+=productiveHours(st,row,resource,context);else unknown=true;continue;}
       const spans=person?subtract([span],intervals(supply.breaks)):[span];
       used+=qty*duration(spans);
       for(const part of spans)busy.push({...part,qty});
     }
+    if(unknown)return empty;
     if(stock)return {known:true,slots:[],free:null,quantity:resource.active===false?0:Math.max(0,round(limit-used))};
     const free=supply.hours===null?null:Math.max(0,round(limit*supply.hours-used));
     if(!supply.known)return {...empty,free};
@@ -242,35 +265,49 @@
     if (["consumable","requirement"].includes(resource.planningMode)) return null;
     const units = pooled ? number(resource.quantity) : 1, ctx = context || calculationContext(st);
     const include = day => !skipWeekend || ![0,6].includes(new Date(day+"T12:00:00Z").getUTCDay());
-    let available = 0, planned = 0, known = units !== null;
+    let available = 0, planned = 0, known = units !== null, plannedKnown = true;
     for (let day = start; day && day <= end; day = addDays(day,1)) {
       if (!include(day)) continue;
       const supply = supplyFor(st,ctx,resource,day);
       if (supply.hours === null) known = false;
       else available += supply.hours * units;
     }
-    for (const item of items) {
+    for (const item of indexedBookings(ctx,items,resource)) {
       if (!item.date || item.date < start || item.date > end || item.status === "geannuleerd" || !include(item.date)) continue;
       if (person) {
-        if (arr(item.employeeIds).includes(resource.id)) planned += productiveHours(st,item,resource,ctx);
+        if (arr(item.employeeIds).includes(resource.id)) { planned += productiveHours(st,item,resource,ctx); if(!effortKnown(st,item,ctx))plannedKnown=false; }
       } else {
         const booking = arr(item.resourceBookings).find(b=>b.resourceId===resource.id), span=interval(item);
-        if (booking && span) planned += duration([span]) * (number(booking.quantity) ?? 1);
+        if (booking && span) planned += duration([span]) * (number(booking.quantity) ?? 1);else if(booking)plannedKnown=false;
       }
     }
-    return { available:known ? round(available) : null, planned:round(planned), free:known ? round(available - planned) : null, pooled };
+    return { available:known ? round(available) : null, planned:plannedKnown?round(planned):null, ...(!plannedKnown?{knownPlanned:round(planned),plannedKnown:false}:{}), free:known&&plannedKnown ? round(available - planned) : null, pooled };
   }
   function metrics(st, selected = list(st), date = "", options = {}) {
-    const items = arr(selected).filter(row => !date || row.date === date), res = resources(st), departments = new Set(options.departmentId ? [department(st, options.departmentId)] : items.map(row => department(st, row.departmentId)).filter(Boolean)), people = res.filter(row => row.type === "employee" && row.active !== false && (!departments.size || departments.has(row.departmentId)));
+    const items = arr(selected).filter(row => !date || row.date === date), res = options.context?.resources || resources(st), departments = new Set(options.departmentId ? [department(st, options.departmentId)] : items.map(row => department(st, row.departmentId)).filter(Boolean)), people = res.filter(row => row.type === "employee" && row.active !== false && (!departments.size || departments.has(row.departmentId)));
     let days = date ? [date] : unique(items.map(row => row.date)).filter(validDate);
     if (!date && validDate(options.start) && validDate(options.end) && options.end >= options.start && (Date.parse(options.end) - Date.parse(options.start)) / 86400000 < 3660) { days = []; for (let day = options.start; day <= options.end; day = addDays(day, 1)) days.push(day); }
     if(options.skipWeekend)days=days.filter(day=>![0,6].includes(new Date(day+"T12:00:00Z").getUTCDay()));
-    const ctx = calculationContext(st, res), assigned = new Map(items.map(row => [row, assignedHours(st, row, ctx)]));
-    const requiredHours = round(items.reduce((sum, row) => sum + Math.max(0, Number(row.hours) || 0), 0)), planned = round(items.reduce((sum, row) => sum + assigned.get(row), 0));
-    let roster = 0, rosterKnown = true, rosterTimesKnown = true, machineHours = 0, resourceHours = 0; const byResource = Object.create(null);
-    for (const day of days) for (const resource of people) { const supply = supplyFor(st, ctx, resource, day); if (supply.hours === null) rosterKnown = false; else roster += supply.hours; if (!supply.known) rosterTimesKnown = false; }
-    for (const item of items) for (const booking of (Array.isArray(item.resourceBookings) ? item.resourceBookings : normalize(item).resourceBookings)) { const resource = ctx.byId.get(booking.resourceId), span = interval(item); if (!span || !resource || ["consumable", "requirement"].includes(resource.planningMode)) continue; const hours = duration([span]); resourceHours += hours; if (resource.type === "machine") machineHours += hours; byResource[resource.id] ||= { hours: 0, quantityHours: 0 }; byResource[resource.id].hours = round(byResource[resource.id].hours + hours); byResource[resource.id].quantityHours = round(byResource[resource.id].quantityHours + hours * booking.quantity); }
-    return { requiredHours, assignedHours: planned, unassignedHours: round(items.reduce((sum, row) => sum + Math.max(0, Number(row.hours || 0) - assigned.get(row)), 0)), overassignedHours: round(items.reduce((sum, row) => sum + Math.max(0, assigned.get(row) - Number(row.hours || 0)), 0)), rosterHours: rosterKnown ? round(roster) : null, knownRosterHours: round(roster), rosterKnown, rosterTimesKnown, freeRosterHours: rosterKnown ? round(roster - planned) : null, machineHours: round(machineHours), resourceHours: round(resourceHours), actualHours: round(items.reduce((sum, row) => sum + (number(row.actualHours) || 0), 0)), remainingHours: round(items.reduce((sum, row) => sum + (number(row.remainingHours) || 0), 0)), actualKnownCount: items.filter(row => number(row.actualHours) !== null).length, remainingKnownCount: items.filter(row => number(row.remainingHours) !== null).length, byResource, count: items.length };
+    const ctx = options.context || calculationContext(st, res), assigned = new Map(items.map(row => [row, assignedHours(st, row, ctx)]));
+    const demandItems = items.filter(row => row.demandMode !== "reservation"), knownItems = demandItems.filter(row => number(row.hours) !== null), unknownHoursCount = demandItems.length - knownItems.length, knownRequiredHours = round(knownItems.reduce((sum, row) => sum + Math.max(0, Number(row.hours)), 0)), requiredHours = unknownHoursCount ? null : knownRequiredHours, planned = round(items.reduce((sum, row) => sum + assigned.get(row), 0));
+    const unknownAssignedCount = items.filter(row=>!effortKnown(st,row,ctx)).length;
+    const demandGroups = new Map(), demandKey = row => JSON.stringify([row.projectId,row.date,row.workItemId || row.ganttTaskId || (row.demandMode === "reservation" ? "project" : row.id)]);
+    for (const row of items) { const key = demandKey(row); if (!demandGroups.has(key)) demandGroups.set(key,{required:0,assigned:0,count:0,known:true}); const group = demandGroups.get(key); group.assigned += assigned.get(row); if (row.demandMode !== "reservation") { group.count++; if (number(row.hours) === null) group.known = false; else group.required += Math.max(0,Number(row.hours)); } }
+    let unassigned = 0, overassigned = 0, unmappedAssignedHours = 0;
+    for (const group of demandGroups.values()) { if (!group.count) unmappedAssignedHours += group.assigned; else if (group.known) { unassigned += Math.max(0,group.required-group.assigned); overassigned += Math.max(0,group.assigned-group.required); } }
+    let roster = 0, rosterKnown = true, rosterTimesKnown = true, machineHours = 0, resourceHours = 0, unknownResourceCount = 0, unknownMachineCount = 0; const byResource = Object.create(null);
+    // Availability belongs to the exact immutable render context, people and
+    // days. Work selections are deliberately recalculated above and below.
+    const rosterKey=JSON.stringify([people.map(resource=>resource.id),days]);
+    const rosterAggregates=ctx.rosterAggregates||(ctx.rosterAggregates=new Map()), cachedRoster=rosterAggregates.get(rosterKey);
+    if(cachedRoster){roster=cachedRoster.roster;rosterKnown=cachedRoster.rosterKnown;rosterTimesKnown=cachedRoster.rosterTimesKnown;}
+    else{
+      for (const day of days) for (const resource of people) { const supply = supplyFor(st, ctx, resource, day); if (supply.hours === null) rosterKnown = false; else roster += supply.hours; if (!supply.known) rosterTimesKnown = false; }
+      if(rosterAggregates.size>=32)rosterAggregates.delete(rosterAggregates.keys().next().value);
+      rosterAggregates.set(rosterKey,{roster,rosterKnown,rosterTimesKnown});
+    }
+    for (const item of items) for (const booking of (Array.isArray(item.resourceBookings) ? item.resourceBookings : normalize(item).resourceBookings)) { const resource = ctx.byId.get(booking.resourceId), span = interval(item); if (!resource || ["consumable", "requirement"].includes(resource.planningMode)) continue; if(!span){unknownResourceCount++;if(resource.type === "machine")unknownMachineCount++;continue;} const hours = duration([span]); resourceHours += hours; if (resource.type === "machine") machineHours += hours; byResource[resource.id] ||= { hours: 0, quantityHours: 0 }; byResource[resource.id].hours = round(byResource[resource.id].hours + hours); byResource[resource.id].quantityHours = round(byResource[resource.id].quantityHours + hours * booking.quantity); }
+    return { requiredHours, knownRequiredHours, requiredKnownCount: knownItems.length, unknownHoursCount, assignedHours: unknownAssignedCount ? null : planned, knownAssignedHours: planned, unknownAssignedCount, unassignedHours: unknownHoursCount || unknownAssignedCount ? null : round(unassigned), overassignedHours: unknownHoursCount || unknownAssignedCount ? null : round(overassigned), unmappedAssignedHours: round(unmappedAssignedHours), rosterHours: rosterKnown ? round(roster) : null, knownRosterHours: round(roster), rosterKnown, rosterTimesKnown, freeRosterHours: rosterKnown && !unknownAssignedCount ? round(roster - planned) : null, machineHours: unknownMachineCount ? null : round(machineHours), knownMachineHours: round(machineHours), resourceHours: unknownResourceCount ? null : round(resourceHours), knownResourceHours: round(resourceHours), unknownResourceCount, actualHours: round(items.reduce((sum, row) => sum + (number(row.actualHours) || 0), 0)), remainingHours: round(items.reduce((sum, row) => sum + (number(row.remainingHours) || 0), 0)), actualKnownCount: items.filter(row => number(row.actualHours) !== null).length, remainingKnownCount: items.filter(row => number(row.remainingHours) !== null).length, byResource, count: items.length };
   }
   function materialize(st, sourceIdOrItem, overrides = {}, context) {
     const passed = typeof sourceIdOrItem === "string" ? (context?.all || list(st)).find(row => row.id === sourceIdOrItem) : sourceIdOrItem, source = passed || {}, stored = context?.stored ? context.stored.get(source.id) : arr(st.planningAssignments).find(row => row.id === source.id);
@@ -279,12 +316,97 @@
     if (!stored && ["gantt", "ganttV2"].includes(source.source)) {
       Object.assign(value, { id: `dp_${source.id}`, source: "manual", sourceAssignmentId: source.sourceAssignmentId || source.id, sourceDate: source.sourceDate || source.date, sourceDepartmentId: source.sourceDepartmentId || source.departmentId, sourceProjectId: source.sourceProjectId || source.projectId, sourceTaskId: source.sourceTaskId || source.ganttTaskId, sourceHours: number(source.sourceHours) ?? source.hours, hoursSource: "gantt-override" });
     } else { value.source ||= "manual"; value.hoursSource ||= value.sourceAssignmentId ? "gantt-override" : "manual-assignment"; }
+    if (stored?.seriesId && Number(value.seriesRevision || 0) <= Number(stored.seriesRevision || 0)) { const previous=normalize(stored),updated=normalize(value); if([...PLAN_FIELDS,"title","notes"].some(key => JSON.stringify(previous[key]) !== JSON.stringify(updated[key]))) value.seriesException = true; }
     const result = normalize(value), resourceMap = context?.byId || new Map(resources(st).map(row => [row.id, row]));
     // Keep established reports and conflict helpers connected to the same data.
     for (const [field, types] of [["equipmentIds", ["machine", "equipment", "external"]], ["toolIds", ["tool"]], ["vehicleIds", ["vehicle"]], ["workspaceIds", ["workspace", "space"]]]) result[field] = unique(result.resourceBookings.filter(b => types.includes(resourceMap.get(b.resourceId)?.type)).map(b => b.resourceId));
     return result;
   }
-  function shift(item, amount = {}, daysArg) { const options = typeof amount === "number" ? { minutes: amount, days: daysArg || 0 } : amount || {}, next = clone(item), days = Number(options.days || 0), minutes = Number(options.minutes || 0); if (days) next.date = addDays(item.date, days); if (minutes) { const span = interval(item); if (!span || span.start + minutes < 0 || span.end + minutes > 1440) return { ...next, startTime: "", endTime: "", shiftError: "Verplaatsing valt buiten de gekozen dag." }; next.startTime = timeString(span.start + minutes); next.endTime = timeString(span.end + minutes); } return next; }
+  function reservation(st, fields) {
+    const item = materialize(st, { ...clone(fields), source: "manual", hoursSource: "manual-assignment", demandMode: "reservation", dayPlanningVersion: 1 });
+    for (const key of ORIGIN_FIELDS) delete item[key];
+    return item;
+  }
+  function transfer(st, ids, targetProjectId, options = {}) {
+    const operationId = str(options.operationId);
+    if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(operationId) || !unique(ids).length || unique(ids).length !== ids.length || !st.projects?.byId?.[targetProjectId]) throw new Error(tr("Kies een geldige projectverplaatsing."));
+    const items = [], demandPreservedIds = [], all = list(st);
+    for (const id of ids) {
+      const source = all.find(row => row.id === id);
+      if (!source || source.projectId === targetProjectId || source.locked || source.releaseStatus === "released" || ["bezig", "gereed"].includes(source.status) || number(source.actualHours) > 0) throw new Error(tr("Begonnen, vastgezet of vrijgegeven werk kan niet naar een ander project worden verplaatst."));
+      const current = materialize(st, source), occurrence = options.occurrence;
+      const team = occurrence?.kind === "team" && arr(current.teamIds).includes(occurrence.resourceId) ? arr(current.teamSnapshots).find(s=>s.teamId===occurrence.resourceId) : null;
+      if(occurrence && (ids.length !== 1 || !["employee","resource","team"].includes(occurrence.kind) || !(occurrence.kind === "employee" ? current.employeeIds.includes(occurrence.resourceId) : occurrence.kind === "team" ? team : current.resourceBookings.some(b => b.resourceId === occurrence.resourceId)))) throw new Error(tr("De gekozen toewijzing bestaat niet meer."));
+      if(team && arr(current.teamSnapshots).some(s=>s.teamId!==team.teamId&&arr(current.teamIds).includes(s.teamId)&&(s.employeeIds.some(id=>team.employeeIds.includes(id))||s.resourceBookings.some(b=>team.resourceBookings.some(t=>t.resourceId===b.resourceId)))))throw new Error(tr("De ploeg deelt een toewijzing met een andere ploeg. Kies de afzonderlijke inzet of het hele werkpakket."));
+      const movingPeople = team ? team.employeeIds : occurrence?.kind === "employee" ? [occurrence.resourceId] : [];
+      const movingResources = team ? team.resourceBookings.map(b=>b.resourceId) : occurrence?.kind === "resource" ? [occurrence.resourceId] : [];
+      const remainingPeople = occurrence ? current.employeeIds.filter(id=>!movingPeople.includes(id)) : current.employeeIds;
+      const remainingResources = occurrence ? current.resourceBookings.filter(b=>!movingResources.includes(b.resourceId)) : current.resourceBookings;
+      const partial = !!occurrence && (remainingPeople.length > 0 || remainingResources.length > 0);
+      let moving = clone(current), movedId = current.id;
+      if(partial){
+        const remainder = clone(current);remainder.employeeIds = remainingPeople;remainder.resourceBookings = remainingResources;
+        moving.employeeIds = movingPeople;moving.resourceBookings = current.resourceBookings.filter(b=>movingResources.includes(b.resourceId));moving.requiredPeople = moving.employeeIds.length;
+        if(current.demandMode === "reservation" && moving.employeeIds.length && current.hours !== null){moving.hours = round(current.hours * moving.employeeIds.length / current.employeeIds.length);remainder.hours = round(current.hours-moving.hours);}
+        else moving.hours = moving.employeeIds.length ? interval(current) ? assignedHours(st,moving) : null : 0;
+        if(arr(remainder.teamSnapshots).length){remainder.teamIds=arr(remainder.teamIds).filter(teamId=>{const snap=remainder.teamSnapshots.find(s=>s.teamId===teamId);return snap&&snap.employeeIds.every(id=>remainingPeople.includes(id))&&snap.resourceBookings.every(b=>remainingResources.some(r=>r.resourceId===b.resourceId&&r.quantity>=b.quantity));});if(team){moving.teamSnapshots=[clone(team)];moving.teamIds=[team.teamId];}else{delete moving.teamSnapshots;moving.teamIds=[];}}
+        items.push(materialize(st,remainder));if(current.demandMode !== "reservation")demandPreservedIds.push(current.id);movedId = `move_${operationId}_${items.length}`;
+      }
+      if (!partial && current.demandMode !== "reservation") {
+        const demandId = `need_${operationId}_${current.id}`;
+        if (all.some(row => row.id === demandId)) throw new Error(tr("Deze verplaatsing is al uitgevoerd. Vernieuw de planning."));
+        const demand = normalize({ ...clone(current), id: demandId, startTime: "", endTime: "", employeeIds: [], resourceBookings: [], teamIds: [], equipmentIds: [], toolIds: [], vehicleIds: [], workspaceIds: [], requiredPeople: current.requiredPeople, demandMode: "demand", actualHours: null, remainingHours: current.remainingHours, releaseStatus: "concept", status: "gepland", locked: false });
+        items.push(demand); demandPreservedIds.push(demandId);
+      }
+      const effort = partial ? moving.hours : interval(current) ? assignedHours(st,current) : ["daily-hours","total-hours"].includes(current.bookingMode) ? current.hours : current.employeeIds.length ? null : 0;
+      const moved = reservation(st, { ...moving, id: movedId, projectId: targetProjectId, ganttTaskId: "", sourceTaskId: "", hours: effort, transferOperationId: operationId, transferFromAssignmentId: current.id, transferFromProjectId: source.projectId, transferFromTaskId: source.ganttTaskId || "" });
+      delete moved.workItemId; delete moved.sourceTaskId;
+      moved.requirements = [];
+      if (moved.details) { moved.details.dependencyIds = []; moved.details.checklist = (moved.details.checklist || []).map(row => ({ ...row, done: false })); }
+      items.push(options.shift ? shift(moved,options.shift) : moved);
+    }
+    return { items, replacingIds: ids, transferredIds: items.filter(row => row.projectId === targetProjectId && row.demandMode === "reservation").map(row => row.id), demandPreservedIds };
+  }
+  const SERIES_FIELDS = ["seriesId","seriesOccurrenceId","seriesIndex","seriesOriginalDate","seriesSourceId"];
+  function createSeries(st, ids, options = {}) {
+    const operationId = str(options.operationId), count = Number(options.count), every = str(options.interval || "7"), all = list(st);
+    if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(operationId) || !Array.isArray(ids) || !ids.length || unique(ids).length !== ids.length || !Number.isInteger(count) || count < 1 || count > 52 || count * ids.length > 500 || !["1","7","14","month"].includes(every)) throw new Error(tr("Kies een geldige herhaling."));
+    const items = [];
+    for (const [sourceIndex,id] of ids.entries()) {
+      const source = all.find(row => row.id === id);
+      if (!source || source.locked || !validDate(source.date)) throw new Error(tr("De bronregel bestaat niet meer of is vastgezet."));
+      const seriesId = `${operationId}_${sourceIndex}`;
+      for (let index = 1; index <= count; index++) {
+        let date = addDays(source.date,index * Number(every));
+        if (every === "month") { const [year,month,day] = source.date.split("-").map(Number), last = new Date(Date.UTC(year,month+index,0)); last.setUTCDate(Math.min(day,last.getUTCDate())); date = iso(last); }
+        const assignmentId = `repeat_${seriesId}_${index}`;
+        if (all.some(row => row.id === assignmentId)) throw new Error(tr("Deze reeks bestaat al. Vernieuw de planning."));
+        const item = reservation(st,{...clone(source),id:assignmentId,date,actualHours:null,remainingHours:null,releaseStatus:"concept",status:"gepland",locked:false,seriesId,seriesOccurrenceId:assignmentId,seriesIndex:index,seriesOriginalDate:date,seriesSourceId:source.id,seriesRevision:0,seriesException:false});
+        delete item.overbooking; delete item.transferOperationId; delete item.transferFromAssignmentId; delete item.transferFromProjectId; delete item.transferFromTaskId;
+        item.requirements = arr(source.requirements).map((r,i) => ({id:`${assignmentId}_r${i}`,type:r.type,label:r.label,status:"pending",critical:r.critical !== false}));
+        if (item.details) { item.details.dependencyIds = []; item.details.checklist = arr(item.details.checklist).map(row => ({...row,done:false})); }
+        items.push(item);
+      }
+    }
+    return {items,removeIds:[],skipped:[]};
+  }
+  function editSeries(st, assignmentId, options = {}) {
+    const all = list(st), source = all.find(row => row.id === assignmentId), scope = options.scope, patch = options.patch || {}, days = Number(options.days || 0), minutes = Number(options.minutes || 0), today = options.today || iso(new Date());
+    const fields = ["title","notes","departmentId","startTime","endTime","hours","requiredPeople","employeeIds","resourceBookings","resourceRequirements","requirements","requiredSkills","location","bookingMode"];
+    if (!source?.seriesId || !["this","future"].includes(scope) || !obj(patch) || Object.keys(patch).some(key => !fields.includes(key)) || !Number.isInteger(days) || Math.abs(days) > 3650 || !Number.isInteger(minutes) || Math.abs(minutes) > 1440 || !validDate(today)) throw new Error(tr("Kies een geldige reeks en wijzigingsomvang."));
+    const items = [], removeIds = [], skipped = [];
+    const selected = scope === "this" ? [source] : all.filter(row => row.seriesId === source.seriesId && row.seriesIndex >= source.seriesIndex).sort((a,b) => a.seriesIndex-b.seriesIndex);
+    for (const row of selected) {
+      const protectedWork = row.locked || row.releaseStatus === "released" || ["bezig","gereed"].includes(row.status) || number(row.actualHours) > 0;
+      const reason = protectedWork ? "protected" : scope === "future" && row.date < today ? "history" : scope === "future" && row.seriesException && row.id !== source.id ? "exception" : "";
+      if (reason) { if (scope === "this") throw new Error(tr("Begonnen, vastgezet of vrijgegeven werk blijft behouden.")); skipped.push({id:row.id,reason}); continue; }
+      if (options.remove === true) { removeIds.push(row.id); continue; }
+      const item = normalize({...shift(row,{days,minutes}),...clone(patch),seriesRevision:(Number(row.seriesRevision)||0)+1,seriesException:scope === "this" || row.seriesException === true});
+      items.push(item);
+    }
+    return {items,removeIds,skipped};
+  }
+  function shift(item, amount = {}, daysArg) { const options = typeof amount === "number" ? { minutes: amount, days: daysArg || 0 } : amount || {}, next = clone(item), days = Number(options.days || 0), minutes = Number(options.minutes || 0); if (item.seriesId && (days || minutes)) next.seriesException = true; if (days) next.date = addDays(item.date, days); if (minutes) { const span = interval(item); if (!span || span.start + minutes < 0 || span.end + minutes > 1440) return { ...next, startTime: "", endTime: "", shiftError: "Verplaatsing valt buiten de gekozen dag." }; next.startTime = timeString(span.start + minutes); next.endTime = timeString(span.end + minutes); } return next; }
   function splitNightShift(st, item, reliefIds=null) {
     const start = timeMinutes(item.startTime), end = timeMinutes(item.endTime);
     if (!validDate(item.date) || start === null || end === null || start >= 1440 || end >= start)
@@ -364,12 +486,22 @@
     return item.employeeIds.filter(id=>!arr(employees.get(id)?.planningCertificates).some(certificate=>
       certificate && norm(certificate.name)===norm(title) && validDate(certificate.validUntil) && certificate.validUntil>=item.date));
   }
+  const SOFT_OVERBOOKING_CODES = ["EMPLOYEE_CONFLICT","RESOURCE_CONFLICT","DAILY_HOURS_EXCEEDED"];
+  function overbookingSignature(st,item,code,resourceId,next=list(st)){
+    const resource=resources(st).find(row=>row.id===resourceId),supply=resource?availability(st,resource,item.date):{},rows=next.filter(row=>row.date===item.date&&row.status!=="geannuleerd"&&(arr(row.employeeIds).includes(resourceId)||arr(row.resourceBookings).some(b=>b.resourceId===resourceId))).map(row=>[row.id,row.projectId,row.date,row.startTime,row.endTime,row.hours,row.bookingMode||"",unique(row.employeeIds).sort(),arr(row.resourceBookings).map(b=>[b.resourceId,b.quantity]).sort((a,b)=>a[0].localeCompare(b[0]))]).sort((a,b)=>a[0].localeCompare(b[0]));
+    const raw=JSON.stringify([code,resourceId,item.date,resource?.planningMode,resource?.quantity,supply.hours,supply.intervals,supply.breaks,supply.blocked,rows]),lanes=[2166136261,3335557771,2246822507,3266489909,374761393,668265263,2654435761,1597334677];
+    for(let i=0;i<raw.length;i++)for(let lane=0;lane<lanes.length;lane++)lanes[lane]=Math.imul(lanes[lane]^raw.charCodeAt(i),16777619+lane*2);
+    return lanes.map(n=>(n>>>0).toString(16).padStart(8,"0")).join("");
+  }
   function validate(st, proposed, options = {}) {
     const input = arr(proposed), all = list(st), existing = new Map(all.map(row => [row.id, row])), ctx = { ...calculationContext(st), all, stored: new Map(arr(st.planningAssignments).map(row => [row.id, row])) }, items = input.map(row => materialize(st, row, {}, ctx));
-    const replacing = new Set(unique(options.replacingIds).concat(input.map(row => str(row.id)), items.map(row => row.id), items.map(row => row.sourceAssignmentId).filter(Boolean))), removed = new Set(unique(options.removeIds)), others = all.filter(row => !replacing.has(row.id) && !removed.has(row.id)), next = others.concat(items), res = ctx.byId, errors = [], warnings = [], fingerprints = new Set(), bookingIndex = new Map(), stockTotals = new Map();
+    const replacing = new Set(unique(options.replacingIds).concat(input.map(row => str(row.id)), items.map(row => row.id), items.map(row => row.sourceAssignmentId).filter(Boolean))), removed = new Set(unique(options.removeIds)), others = all.filter(row => !replacing.has(row.id) && !removed.has(row.id)), next = others.concat(items), res = ctx.byId, errors = [], warnings = [], fingerprints = new Set(), bookingIndex = new Map(), stockTotals = new Map(), dailyHours = new Map();
     for (const row of next) {
       if (row.status === "geannuleerd") continue;
       const span = interval(row), links = row.employeeIds.map(resourceId => ({ resourceId, quantity: 1 })).concat(row.resourceBookings);
+      // Every reservation contributes once to its employee/day total. Reuse the
+      // same authoritative roster context while checking each proposed booking.
+      for (const employeeId of row.employeeIds) { const resource=res.get(employeeId); if(resource?.type!=="employee")continue; const key=JSON.stringify([employeeId,row.date]); dailyHours.set(key,(dailyHours.get(key)||0)+productiveHours(st,row,resource,ctx)); }
       for (const booking of links) {
         const resource = res.get(booking.resourceId); if (!resource) continue;
         if (resource.planningMode === "consumable") { stockTotals.set(resource.id, (stockTotals.get(resource.id) || 0) + Number(booking.quantity || 0)); continue; }
@@ -379,7 +511,11 @@
         bookingIndex.get(key).push(...parts.map(part => ({ ...part, quantity: booking.quantity })));
       }
     }
-    const issue = (severity, code, message, item, resourceId = "") => { const target = severity === "error" ? errors : warnings, key = [severity, code, item?.id, resourceId, JSON.stringify(message)].join("|"); if (fingerprints.has(key)) return; fingerprints.add(key); target.push({ code, message: obj(message) ? tr(message.key, message.values) : tr(message), itemId: item?.id || "", resourceId }); };
+    const issue = (severity, code, message, item, resourceId = "") => {
+      let acknowledgement=null;
+      if(severity==="error" && SOFT_OVERBOOKING_CODES.includes(code) && resourceId){const signature=overbookingSignature(st,item,code,resourceId,next);acknowledgement=next.find(row=>row.overbooking?.version===1&&arr(row.overbooking.checks).some(check=>check.code===code&&check.resourceId===resourceId&&check.signature===signature))?.overbooking||null;if(acknowledgement)severity="warning";}
+      const target = severity === "error" ? errors : warnings, key = [severity, code, item?.id, resourceId, JSON.stringify(message)].join("|"); if (fingerprints.has(key)) return; fingerprints.add(key); target.push({ code, message: obj(message) ? tr(message.key, message.values) : tr(message), itemId: item?.id || "", resourceId,...(acknowledgement?{overridden:true,acknowledgedBy:acknowledgement.actor,acknowledgedAt:acknowledgement.at,reason:acknowledgement.reason}:{}) });
+    };
     const warn = (code, message, item, resourceId) => issue(item.releaseStatus === "released" ? "error" : "warning", code, message, item, resourceId);
     const seen = new Set(), origins = new Map(), originIdentity = row => `origin:${originKey({ ...row, sourceDepartmentId: department(st, row.sourceDepartmentId) })}`;
     for (const row of next) if (row.sourceAssignmentId && row.status !== "geannuleerd") for (const key of [row.sourceAssignmentId, originIdentity(row)]) { if (!origins.has(key)) origins.set(key, []); origins.get(key).push(row); }
@@ -390,20 +526,21 @@
       if (item.releaseStatus === "released" && !item.departmentId.trim()) issue("error", "DEPARTMENT_REQUIRED", "Kies voor vrijgave een afdeling.", item);
       if (!validDate(item.date)) issue("error", "DATE_INVALID", "Kies een geldige datum.", item);
       if (raw.shiftError) issue("error", "OUTSIDE_DAY", raw.shiftError, item);
-      if (number(raw.hours) === null || item.hours < 0 || item.hours > 1e7) issue("error", "HOURS_INVALID", "Benodigde mensuren moeten een niet-negatief getal zijn.", item);
+      if (raw.hours != null && number(raw.hours) === null || item.hours !== null && (item.hours < 0 || item.hours > 1e7)) issue("error", "HOURS_INVALID", "Benodigde mensuren moeten een niet-negatief getal zijn.", item);
+      if (item.hours === null) warn("HOURS_UNKNOWN", "Benodigde mensuren zijn onbekend. Leg een schatting vast voordat dit werk wordt vrijgegeven.", item);
       if (!Number.isInteger(item.requiredPeople) || item.requiredPeople < 0 || item.requiredPeople > 10000) issue("error", "PEOPLE_INVALID", "Vul een geldig benodigd aantal mensen in.", item);
       for (const field of ["actualHours", "remainingHours"]) if (raw[field] != null && (number(raw[field]) === null || Number(raw[field]) < 0)) issue("error", "HOURS_INVALID", "Werkelijke en resterende uren moeten nul of positief zijn.", item);
       if ((item.startTime || item.endTime) && !span) issue("error", "TIME_INVALID", "De eindtijd moet na de begintijd liggen, binnen dezelfde dag.", item);
-      if (!span) warn("TIME_REQUIRED", "Kies een begin- en eindtijd voordat dit werk wordt vrijgegeven.", item);
-      if (before && before.projectId !== item.projectId) issue("error", "SOURCE_CHANGED", "Het project van een bestaand werkpakket mag niet ongemerkt wijzigen.", item);
-      if (before && before.ganttTaskId !== item.ganttTaskId) issue("error", "SOURCE_CHANGED", "De bronactiviteit van een bestaand werkpakket mag niet ongemerkt wijzigen.", item);
-      if (before?.sourceAssignmentId && ORIGIN_FIELDS.some(key => JSON.stringify(before[key]) !== JSON.stringify(item[key]))) issue("error", "SOURCE_CHANGED", "De oorspronkelijke bronkoppeling moet behouden blijven.", item);
+      if (!span && !["daily-hours","total-hours"].includes(item.bookingMode)) warn("TIME_REQUIRED", "Kies een begin- en eindtijd voordat dit werk wordt vrijgegeven.", item);
+      if (before && !arr(options.authorizedTransfers).includes(before.id) && before.projectId !== item.projectId) issue("error", "SOURCE_CHANGED", "Het project van een bestaand werkpakket mag niet ongemerkt wijzigen.", item);
+      if (before && !arr(options.authorizedTransfers).includes(before.id) && before.ganttTaskId !== item.ganttTaskId) issue("error", "SOURCE_CHANGED", "De bronactiviteit van een bestaand werkpakket mag niet ongemerkt wijzigen.", item);
+      if (before?.sourceAssignmentId && !arr(options.authorizedTransfers).includes(before.id) && ORIGIN_FIELDS.some(key => JSON.stringify(before[key]) !== JSON.stringify(item[key]))) issue("error", "SOURCE_CHANGED", "De oorspronkelijke bronkoppeling moet behouden blijven.", item);
       if (before?.locked) { const normalizedBefore = normalize(before); if (item.status === "geannuleerd" && before.status !== "geannuleerd" || PLAN_FIELDS.some(key => JSON.stringify(normalizedBefore[key]) !== JSON.stringify(item[key]))) issue("error", "LOCKED", "Ontgrendel dit werkpakket voordat je de planning wijzigt.", item); }
       if (item.sourceAssignmentId && (origins.get(item.sourceAssignmentId)?.length > 1 || origins.get(originIdentity(item))?.length > 1)) issue("error", "DUPLICATE_SOURCE", "Deze bronregel is al uitgewerkt in een werkpakket.", item);
       if (item.status === "geannuleerd") continue;
       if (validDate(item.date) && globalNonWorking(st, item.date)) issue(item.releaseStatus === "concept" && !item.employeeIds.length && !item.resourceBookings.length ? "warning" : "error", "NON_WORKING_DAY", "Deze datum is geen werkdag volgens de bedrijfskalender.", item);
       if (item.requiredPeople > item.employeeIds.length) warn("MISSING_PEOPLE", messageTemplate("Nog {0} medewerker(s) nodig.", [item.requiredPeople - item.employeeIds.length]), item);
-      if (item.hours > assignedHours(st, item, ctx) + 1e-6) warn("UNASSIGNED_HOURS", "Een deel van de benodigde mensuren is nog niet toegewezen.", item);
+      if (item.demandMode !== "reservation" && item.hours > assignedHours(st, item, ctx) + 1e-6) warn("UNASSIGNED_HOURS", "Een deel van de benodigde mensuren is nog niet toegewezen.", item);
       if (item.hours > 0 && item.requiredPeople === 0) warn("CREW_REQUIRED", "Leg het benodigde aantal mensen vast.", item);
       for (const requirement of item.requirements) {
         if (requirement.type === "weld-inspection" &&
@@ -426,13 +563,18 @@
       if (validDate(sched.start) && item.date < sched.start || validDate(sched.end) && item.date > sched.end) warn("OUTSIDE_GANTT_RANGE", "Het werkpakket valt buiten de periode van de bronactiviteit. De projectplanning is niet gewijzigd.", item);
       const neededSkills = unique(raw.requiredSkills || task?.requiredSkills).map(norm);
       for (const employeeId of item.employeeIds) {
-        const resource = res.get(employeeId); if (!resource || resource.type !== "employee" || resource.active === false) { issue("error", "EMPLOYEE_UNKNOWN", "Een gekozen medewerker bestaat niet of is niet actief.", item, employeeId); continue; }
+        const resource = res.get(employeeId); if (!resource || resource.type !== "employee" || resource.active === false && !arr(options.preserveInactiveBookings).includes(item.id)) { issue("error", "EMPLOYEE_UNKNOWN", "Een gekozen medewerker bestaat niet of is niet actief.", item, employeeId); continue; }
+        if (resource.active === false && arr(options.preserveInactiveBookings).includes(item.id)) continue;
+        const supply = supplyFor(st, ctx, resource, item.date), dayHours = dailyHours.get(JSON.stringify([employeeId,item.date])) || 0;
+        if (supply.hours !== null && dayHours > supply.hours + 1e-6) issue("error", "DAILY_HOURS_EXCEEDED", messageTemplate("{0}: meer uren ingepland dan beschikbaar volgens het dagrooster.", [resource.name]), item, employeeId);
+        if (!span && item.bookingMode && supply.nonWorking) issue("error", "RESOURCE_UNAVAILABLE", messageTemplate("{0} is op deze dag niet beschikbaar.", [resource.name]), item, employeeId);
         const skills = (Array.isArray(resource.skills) ? resource.skills : str(resource.skills).split(/[,;]+/)).map(norm);
         if (neededSkills.some(skill => !skills.includes(skill))) warn("SKILL_UNCONFIRMED", messageTemplate("{0}: een vereiste vaardigheid is niet vastgelegd.", [resource.name]), item, employeeId);
       }
       const resourceLinks = item.employeeIds.filter(id => res.get(id)?.type === "employee" && res.get(id)?.active).map(resourceId => ({ resourceId, quantity: 1 })).concat(item.resourceBookings);
       for (const booking of resourceLinks) {
-        const resource = res.get(booking.resourceId); if (!resource || resource.active === false) { issue("error", "RESOURCE_UNKNOWN", "Een gekoppeld middel bestaat niet of is niet actief.", item, booking.resourceId); continue; }
+        const resource = res.get(booking.resourceId); if (!resource || resource.active === false && !arr(options.preserveInactiveBookings).includes(item.id)) { issue("error", "RESOURCE_UNKNOWN", "Een gekoppeld middel bestaat niet of is niet actief.", item, booking.resourceId); continue; }
+        if (resource.active === false && arr(options.preserveInactiveBookings).includes(item.id)) continue;
         if (number(booking.quantity) === null || Number(booking.quantity) <= 0 || Number(booking.quantity) > 1e9) { issue("error", "QUANTITY_INVALID", "Een reservering moet een positieve hoeveelheid hebben.", item, resource.id); continue; }
         if (resource.type === "employee" && item.resourceBookings.some(b => b.resourceId === resource.id)) { issue("error", "RESOURCE_TYPE", "Koppel medewerkers via de mensenkeuze.", item, resource.id); continue; }
         if (resource.planningMode === "requirement") continue;
@@ -458,6 +600,7 @@
       }
     }
     for (const problem of root.CWS_ActivityDetailsModel?.validate(st,items,others) || []) issue('error',problem.code,problem.message,{id:problem.itemId});
+    for(const problem of (root.CWSPlanboardStaffing?.validateChanges(st,items,options)?.errors||[]))issue('error',problem.code,problem.message,{id:problem.itemId},problem.resourceId||'');
     return { ok: errors.length === 0, errors, warnings, items };
   }
   function applyToDraft(draft, values, options = {}) {
@@ -470,6 +613,6 @@
     const stored = new Set(draft.planningAssignments.map(row => row.id)); for (const row of result.items) if (!stored.has(row.id)) { draft.planningAssignments.push(clone(row)); stored.add(row.id); }
     return result;
   }
-  const api = { version: 1, weldInspectionUrl, weldInspectionTarget, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, resourceOpenings, resourceLoad, metrics, validate, applyToDraft, materialize, shift, splitNightShift, splitRemaining, splitWork, availability, calculationContext, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
+  const api = { version: 1, weldInspectionUrl, weldInspectionTarget, resources, crews, missingCertificate, normalize, normalizeStored, list, sourceTasks, resourceOpenings, resourceLoad, metrics, validate, applyToDraft, materialize, reservation, transfer, SOFT_OVERBOOKING_CODES, overbookingSignature, createSeries, editSeries, SERIES_FIELDS, shift, splitNightShift, splitRemaining, splitWork, availability, calculationContext, renderContext, effortKnown, assignedHours, productiveHours, validDate, iso, isoWeekMeta, isoWeekStart, addDays, timeMinutes, timeString, globalNonWorking, department, PLAN_FIELDS, ORIGIN_FIELDS };
   root.CWS_DayPlanningModel = api;
 })(typeof window !== "undefined" ? window : globalThis);

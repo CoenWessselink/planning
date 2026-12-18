@@ -17,7 +17,7 @@ const hash=value=>createHash('sha256').update(value).digest('hex');
 const quote=value=>'"'+String(value).replaceAll('"','""')+'"';
 const literal=value=>value===null?'NULL':typeof value==='number'?String(value):"'"+String(value).replaceAll("'","''")+"'";
 
-async function backupFixture(t){
+async function backupFixture(t,{legacyProvider=false}={}){
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'cws-backup-drill-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
  const db=createMigratedDb();
  try{
@@ -30,6 +30,10 @@ async function backupFixture(t){
   const uploaded=await files.onRequestPost(makeContext(db,new Request('http://127.0.0.1/api/files?name=backup-proof.txt',{method:'POST',headers:{Origin:'http://127.0.0.1','X-CWS-Local-User-Email':email,Cookie:'cws_company=internal','X-CWS-Company':'internal'},body:bytes})));
   assert.equal(uploaded.status,201);const file=(await uploaded.json()).file;
   assert.ok((await db.prepare('SELECT count(*) n FROM cws_file_chunks').first()).n>1,'Fixture must cover multi-chunk file data');
+  if(legacyProvider){
+   db.sqlite.exec('DROP TABLE cws_provider_observations; CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,applied_at TEXT DEFAULT CURRENT_TIMESTAMP);');
+   for(const name of (await fs.readdir(path.join(root,'migrations'))).filter(n=>/^\d+.*\.sql$/i.test(n)&&n!=='0046_provider_observations.sql'))db.sqlite.prepare('INSERT INTO d1_migrations(name) VALUES(?)').run(name);
+  }
   const schema=db.sqlite.prepare("SELECT type,name,tbl_name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND sql IS NOT NULL ORDER BY type,name").all();
   const manifest={sequence:db.sqlite.prepare('SELECT name,seq FROM sqlite_sequence ORDER BY name').all(),schemaVersion:1,capturedAt:new Date().toISOString(),schemaSha256:hash(JSON.stringify(schema.map(s=>[s.type,s.name,s.tbl_name,s.sql]))),tables:{}};
   const statements=['PRAGMA foreign_keys=OFF;',...schema.filter(s=>s.type==='table').map(s=>s.sql+';')];
@@ -62,4 +66,8 @@ test('live snapshot mismatch blocks further recovery drills and reports the exac
  const out=path.join(f.dir,'mismatch'),result=run(f,out);assert.equal(result.status,1);
  const report=JSON.parse(await fs.readFile(path.join(out,'verification.json'),'utf8'));assert.equal(report.status,'FAILED');assert.deepEqual(report.tests.find(x=>!x.passed).differences,['cws_files']);
  assert.equal(report.tests.some(x=>x.name==='actual_recovery_api_committed'),false);assert.equal(hash(await fs.readFile(f.sql)),f.sha256);
+});
+
+test('legacy backup migrates only missing source migrations while preserving every original column and row',async t=>{
+ const f=await backupFixture(t,{legacyProvider:true}),out=path.join(f.dir,'migrated');const result=spawnSync(process.execPath,['scripts/verify-backup-restore.mjs','--sql',f.sql,'--source',root,'--out',out,'--manifest',f.manifestPath,'--company','internal','--migrate'],{cwd:root,encoding:'utf8',timeout:30000,maxBuffer:2e6});assert.equal(result.status,0,result.stdout+result.stderr);const report=JSON.parse(await fs.readFile(path.join(out,'verification.json'),'utf8'));assert.deepEqual(report.migrations,['0046_provider_observations.sql']);assert.ok(report.tests.some(x=>x.name==='additive_migrations_preserve_all_existing_columns_and_rows'&&x.passed));assert.ok(report.migratedSchema.tables.cws_provider_observations);assert.equal(report.recoveryDrillTenant,'internal');assert.equal(report.productionWrites,0);assert.equal(hash(await fs.readFile(f.sql)),f.sha256);
 });

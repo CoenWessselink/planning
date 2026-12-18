@@ -12,6 +12,7 @@ allowed_sender_addresses = ["noreply@cws-planning.com"]
 
 [vars]
 CWS_APP_URL = "https://planning-cop.pages.dev"
+CWS_MONITOR_ENABLED = "true"
 
 [triggers]
 crons = ["*/5 * * * *"]

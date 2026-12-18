@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { readFile, readdir, rm, stat } from "node:fs/promises";
-import { mkdirSync, existsSync } from "node:fs";
+import { mkdirSync, existsSync, appendFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -25,6 +25,9 @@ const dataDir = path.join(root, ".local-d1");
 const dbPath = path.join(dataDir, `${profile}.sqlite`);
 const shouldReset = args.has("reset");
 const shouldBuild = args.has("build");
+const wireMetrics=args.has("wire-metrics")?path.resolve(String(args.get("wire-metrics"))):null;
+if(wireMetrics){if(wireMetrics===dist||wireMetrics.startsWith(dist+path.sep)||wireMetrics.includes(path.sep+"assets"+path.sep))throw Error("Wire metrics must remain outside public assets.");mkdirSync(path.dirname(wireMetrics),{recursive:true});}
+const recordWire=(request,details)=>{if(wireMetrics)appendFileSync(wireMetrics,JSON.stringify({at:new Date().toISOString(),method:request.method,path:new URL(request.url,"http://localhost").pathname,browserFetch:Boolean(request.headers["sec-fetch-mode"]),...details})+"\n");};
 
 if (shouldBuild) {
   for (const script of ["scripts/build-static.mjs", "scripts/verify-dist.mjs"]) {
@@ -173,12 +176,15 @@ async function bodyFromNode(request) {
   if (["GET", "HEAD"].includes(String(request.method || "GET").toUpperCase())) return undefined;
   const parts = [];
   let bytes = 0;
-  for await (const part of request) {
-    bytes += part.length;
-    if (bytes > 6_000_000) throw Object.assign(new Error("Request is te groot."), { status:413 });
-    parts.push(part);
-  }
-  return parts.length ? Buffer.concat(parts) : undefined;
+  let complete=false;
+  try {
+    for await (const part of request) {
+      bytes += part.length;
+      if (bytes > 6_000_000) throw Object.assign(new Error("Request is te groot."), { status:413 });
+      parts.push(part);
+    }
+    complete=true;return parts.length ? Buffer.concat(parts) : undefined;
+  } finally {recordWire(request,{type:"request-body",contentEncoding:request.headers["content-encoding"]||"identity",declaredBytes:Number(request.headers["content-length"])||null,receivedEncodedBodyBytes:bytes,complete});}
 }
 
 const contentTypes = new Map([
@@ -217,7 +223,7 @@ async function handleApi(nodeRequest, nodeResponse, url, relative) {
     nodeResponse.statusMessage = result.statusText || nodeResponse.statusMessage;
     setNodeHeaders(nodeResponse, result);
     if (method === "HEAD" || result.status === 204 || result.status === 304) nodeResponse.end();
-    else nodeResponse.end(Buffer.from(await result.arrayBuffer()));
+    else {const bytes=Buffer.from(await result.arrayBuffer());recordWire(nodeRequest,{type:"response-body",status:result.status,contentEncoding:result.headers.get("content-encoding")||"identity",encodedBodyBytes:bytes.length,socketAlreadyDestroyed:nodeResponse.destroyed});nodeResponse.end(bytes);}
   } catch (error) {
     nodeResponse.writeHead(Number(error?.status || 500), { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store", ...SECURITY_HEADERS });
     nodeResponse.end(JSON.stringify({ ok:false, error:error?.message || String(error), code:error?.code || "LOCAL_SERVER_ERROR" }));

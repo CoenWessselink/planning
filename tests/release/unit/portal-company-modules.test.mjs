@@ -11,11 +11,17 @@ const part = (source, from, to) => source.slice(source.indexOf(from), source.ind
 // Exercise the portal dialog and its PATCH callback without starting the session.
 function fixture(lang = "nl") {
   let html, submit, saved;
+  const controls = new Map();
+  const control = (value, required = false) => ({value,required,listeners:new Map(),addEventListener(type,listener){this.listeners.set(type,listener);},input(value){this.value=value;this.listeners.get("input")?.({target:this});}});
   const sandbox = {
-    window: { addEventListener() {} }, document: { readyState: "loading", addEventListener() {} },
+    window: { addEventListener() {} }, document: { readyState: "loading", addEventListener() {},querySelector(selector){return controls.get(selector)||null;} },
     URL, location: { href: "https://example.test/?lang=" + lang },
     session: null, context: { companyId: "qa", company: { moduleIds: ["*", "mijnwerk"] } },
-    dialog(_title, markup, save) { html = markup; submit = save; },
+    dialog(_title, markup, save) {
+      html = markup; submit = save; controls.clear();
+      for(const match of markup.matchAll(/<input\b([^>]*)>/g)){const id=/\bid="([^"]+)"/.exec(match[1])?.[1];if(id)controls.set("#"+id,control(/\bvalue="([^"]*)"/.exec(match[1])?.[1]||"",/\brequired(?:\s|$)/.test(match[1])));}
+      for(const match of markup.matchAll(/<select\b[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)){const options=Array.from(match[2].matchAll(/<option value="([^"]*)"([^>]*)>/g));controls.set("#"+match[1],control((options.find(option=>/\bselected\b/.test(option[2]))||options[0])?.[1]||""));}
+    },
     FormData: class { constructor(ids) { this.getAll = () => ids; } },
     api(_path, { body }) { saved = Array.from(body.moduleIds); },
     refreshSession() {}, render() {}, toast() {},
@@ -30,7 +36,8 @@ function fixture(lang = "nl") {
   return {
     ...ui,
     company:sandbox.context.company,
-    open(moduleIds, id = "qa") { ui.platformCompanyDialog({ id, moduleIds }); return html; },
+    open(moduleIds, id = "qa", details = {}) { ui.platformCompanyDialog({ ...details,id,moduleIds }); return html; },
+    control(id) { return controls.get("#field-"+id); },
     async save(ids) { await submit({}, ids); return saved; },
   };
 }
@@ -86,4 +93,13 @@ test("Projectuitnodigingen bieden alleen Gantt aan, ook vóór het laden van de 
   ui.company.moduleIds = ["projecten","capaciteit"];
   assert.equal(ui.visibleModuleCount(ui.company), 0);
   assert.deepEqual(ids.filter(ui.moduleAllowed), []);
+});
+
+
+test("De werkelijke proefperiodecontrols vereisen een reden uitsluitend bij verlenging of heractivering", () => {
+  const ui=fixture();ui.open(["gantt"],"qa",{trial:{enabled:true,startsAt:"2026-12-01T00:00:00Z",endsAt:"2026-12-17T10:00:00Z"}});
+  const reason=ui.control("trialReason"),enabled=ui.control("trialEnabled"),end=ui.control("trialEnd");
+  assert.equal(reason.required,false);end.input("2026-12-18T10:00");assert.equal(reason.required,true);
+  enabled.input("0");assert.equal(reason.required,false);end.input("2026-12-17T10:00");enabled.input("1");assert.equal(reason.required,false);
+  ui.open(["gantt"],"qa",{trial:{enabled:false,startsAt:"2026-12-01T00:00:00Z",endsAt:"2026-12-17T10:00:00Z"}});assert.equal(ui.control("trialReason").required,false);ui.control("trialEnabled").input("1");assert.equal(ui.control("trialReason").required,true);
 });

@@ -27,7 +27,7 @@ const CWS_Shell = (() => {
     if(s.conflictActionRequired) return { text:CWSL.t("Verschil beoordelen"), state:"attention" };
     if(s.mode !== "api") return { text:CWSL.t("Verbinding controleren"), state:"attention" };
     if(s.remoteSaveInFlight || s.remoteSaveQueued || (s.mode==="api"&&s.unsynced&&!s.lastError&&!s.accessMissing)) return { text:CWSL.t("Opslaan…"), state:"saving" };
-    if(s.unsynced) return { text:CWSL.t("Nog niet opgeslagen"), state:"attention" };
+    if(s.unsynced) return { text:CWSL.t(s.lastError?"Opslaan mislukt":"Nog niet opgeslagen"), state:"attention" };
     return { text:CWSL.t("Alles opgeslagen"), state:"saved" };
   }
   function action(label, callback, primary=false) {
@@ -79,7 +79,7 @@ const CWS_Shell = (() => {
     e.preventDefault();if(!e.repeat)manualSave();
   }
   function applyPreferences(st) {
-    const prefs=st.settings?.preferences||{};
+    const prefs=window.CWSAccountPreferences?.effective?.(st.settings?.preferences||{})||st.settings?.preferences||{};
     const values={theme:prefs.theme==="dark"?"dark":"light",showGrid:String(prefs.showGrid!==false),tableDensity:prefs.tableDensity||"compact"};
     const apply=doc=>{
       for(const node of [doc?.documentElement,doc?.body])if(node)for(const [key,value]of Object.entries(values))if(node.dataset[key]!==value)node.dataset[key]=value;
@@ -88,6 +88,7 @@ const CWS_Shell = (() => {
     try{apply($("appFrame")?.contentDocument);}catch(_){}
   }
   function refreshStatus() {
+    window.CWSTrialStatus?.render?.();
     const st=CWS.getState(), s=CWS.storageStatus, status=statusText();
     const localTestMode=!!(s.localTestMode||CWS.recovery?.isLocalTestMode?.());
     applyPreferences(st);
@@ -98,7 +99,7 @@ const CWS_Shell = (() => {
     $("rolePill").textContent=showProjectRole ? window.CWSProjectText(grant.role) : st.ui?.role || st.user?.role || "—";
     $("deptPill").textContent=CWS.departments?.isActive?.(st.ui?.globalDepartment,st) ? CWS.departments.label(st.ui.globalDepartment,st) : CWSL.t("Alle");
     $("storagePill").textContent=status.text;$("storagePill").dataset.time=(status.state==="saved"&&s.lastSuccessfulSaveAt?" · "+new Date(s.lastSuccessfulSaveAt).toLocaleTimeString(CWSL.locale(),{hour:"2-digit",minute:"2-digit"}):"");$("storagePill").dataset.state=status.state;
-    $("userPill").textContent=user.name && user.name!=="Gebruiker" ? user.name : user.email || CWSL.t("Gebruiker");
+    $("userPill").textContent=window.CWSAccountPreferences?.displayName?.()||(user.name && user.name!=="Gebruiker" ? user.name : user.email || CWSL.t("Gebruiker"));
     $("userPill").title=user.email || "";
     $("userAvatar").textContent=(user.name || user.email || "CW").split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(p=>p[0]).join("").toUpperCase();
     $("roleToggle").hidden=true;
@@ -155,6 +156,7 @@ const CWS_Shell = (() => {
     const list=document.createElement("ul");
     (CWS.storageStatus.warnings || []).slice(-8).reverse().forEach(text=>{const li=document.createElement("li");li.textContent=readableError(text);list.append(li);});
     if(list.childElementCount)body.append(list);
+    window.CWS_ActivityNotifications?.appendInbox?.(body);
     UI.openModal({title:CWSL.t("Meldingen"),subtitle:CWSL.t("Opslag en actuele aandachtspunten"),contentEl:body,actions:[{label:CWSL.t("Sluiten"),onClick:({close})=>close()}]});
   }
   function help() {
@@ -231,6 +233,7 @@ const CWS_Shell = (() => {
     locale.set(language,{reload:true});return true;
   }
   function bind() {
+    window.CWSAccountPreferences?.mount?.();
     window.CWSLocale?.mountSelector($("appLanguage"),{beforeChange:prepareLanguageChange,reload:true});
     document.querySelectorAll("[data-top-app]").forEach(button=>button.addEventListener("click",()=>Router.loadApp(button.dataset.topApp)));
     document.addEventListener("cws:appchange",e=>setActive(e.detail.app));

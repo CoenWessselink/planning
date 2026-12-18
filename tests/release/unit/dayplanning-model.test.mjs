@@ -265,3 +265,88 @@ test('splitting a night shift again leaves independently booked hours and resour
   assert.throws(()=>M.splitNightShift(st,{...first,endTime:'07:00'}),/boeking na middernacht/);
   assert.deepEqual(st.planningAssignments,snapshot);
 });
+
+test('unknown demand stays null while known zero and real timed reservations remain distinct',()=>{
+ const st=fixture(),unknown={...st.planningAssignments[0],hours:null};
+ assert.equal(M.normalize(unknown).hours,null);assert.equal(M.normalize({...unknown,hours:0}).hours,0);
+ const check=M.validate(st,[unknown]);assert.equal(check.ok,true);assert.ok(check.warnings.some(x=>x.code==='HOURS_UNKNOWN'));
+ assert.equal(M.validate(st,[{...unknown,releaseStatus:'released'}]).ok,false);
+ const before=JSON.stringify(st.projects.deptHours);const metrics=M.metrics(st,[unknown,st.planningAssignments[1]]);
+ assert.equal(metrics.requiredHours,null);assert.equal(metrics.knownRequiredHours,6);assert.equal(metrics.unknownHoursCount,1);assert.equal(metrics.requiredKnownCount,1);assert.equal(metrics.unassignedHours,null);assert.equal(metrics.overassignedHours,null);assert.equal(metrics.assignedHours,7);assert.equal(JSON.stringify(st.projects.deptHours),before);
+ const noTimes={...unknown,startTime:'',endTime:'',employeeIds:[],resourceBookings:[]};assert.equal(M.validate(st,[noTimes]).ok,true);assert.equal(M.metrics(st,[noTimes]).assignedHours,0);
+ assert.equal(M.applyToDraft(st,[unknown]).ok,true);const task=M.sourceTasks(st).find(x=>x.id===unknown.ganttTaskId);assert.equal(task.hours,null);assert.equal(task.unknownHoursCount,1);
+});
+
+test('reservation effort never becomes a second need and cannot conceal another project or day shortage',()=>{
+ const st=fixture();st.planningAssignments=[];st.ganttV2.byProject.Noord={rows:[{id:'Task',name:'Forty hours',hours:40,manualHours:40}]};st.gantt.sourcesByDay={'2026-12-07':{Productie:[{projectId:'Noord',taskId:'Task',hours:40}]}};
+ const booking=M.reservation(st,{id:'booking',projectId:'Noord',ganttTaskId:'Task',departmentId:'Productie',date:'2026-12-07',startTime:'07:00',endTime:'15:30',employeeIds:['Jan','Piet'],requiredPeople:2,hours:16});st.planningAssignments=[booking];let metrics=M.metrics(st);assert.equal(metrics.requiredHours,40);assert.equal(metrics.assignedHours,16);assert.equal(metrics.unassignedHours,24);assert.equal(M.sourceTasks(st).find(x=>x.id==='Task').hours,40);assert.equal(globalThis.CWS_CapacityModel.sourceRows(st).reduce((sum,row)=>sum+row.hours,0),40);
+ const a={...booking,id:'needA',demandMode:'demand',hours:8,employeeIds:[],startTime:'',endTime:''},b={...a,id:'needB',projectId:'Zuid'};metrics=M.metrics(st,[a,b,booking]);assert.equal(metrics.unassignedHours,8);assert.equal(metrics.overassignedHours,8);
+ metrics=M.metrics(st,[a,{...a,id:'next-day',date:'2026-12-08'},booking]);assert.equal(metrics.unassignedHours,8);
+});
+test('untimed daily-hours reservations consume known daily effort without inventing timestamps',()=>{
+ const st=fixture();st.planningAssignments=[];delete st.resources.byId.Jan.workIntervals;
+ const day=M.reservation(st,{id:'day',projectId:'Noord',departmentId:'Productie',date:'2026-12-07',employeeIds:['Jan'],requiredPeople:1,hours:8,bookingMode:'daily-hours'});
+ assert.equal(day.startTime,'');assert.equal(day.endTime,'');assert.equal(M.assignedHours(st,day),8);assert.equal(M.validate(st,[day]).ok,true,JSON.stringify(M.validate(st,[day]).errors));assert.equal(M.resourceOpenings(st,M.resources(st).find(x=>x.id==='Jan'),day.date,[day]).free,0);
+ const extra=M.reservation(st,{...day,id:'extra',hours:1});assert.ok(M.validate(st,[day,extra]).errors.some(x=>x.code==='DAILY_HOURS_EXCEEDED'));
+});
+test('explicit project transfer retains other bookings and original source demand with one moved reservation',()=>{
+ const st=fixture(),before=copy(st.planningAssignments),result=M.transfer(st,['N01'],'Zuid',{operationId:'12345678-1234-1234-1234-123456789abc'});
+ assert.equal(result.items.length,2);const moved=result.items.find(x=>x.id==='N01'),need=result.items.find(x=>x.id!==moved.id);assert.equal(moved.projectId,'Zuid');assert.equal(moved.ganttTaskId,'');assert.equal(moved.demandMode,'reservation');assert.equal(need.projectId,'Noord');assert.equal(need.hours,4);assert.deepEqual(need.employeeIds,[]);assert.equal(need.startTime,'');assert.equal(moved.transferFromTaskId,'N01');
+ assert.equal(M.applyToDraft(st,result.items,{replacingIds:result.replacingIds,authorizedTransfers:['N01']}).ok,true);for(const row of before.slice(1))assert.deepEqual(st.planningAssignments.find(x=>x.id===row.id),row);assert.equal(M.metrics(st).requiredHours,15);assert.equal(M.metrics(st).assignedHours,12);
+});
+
+test('stable series identities preserve moved exceptions, earlier history and protected work in future edits',()=>{
+ const st=fixture();st.planningAssignments=[st.planningAssignments[0]];const operationId='12345678-1234-1234-1234-123456789abc',created=M.createSeries(st,['N01'],{operationId,interval:'7',count:5});
+ assert.equal(new Set(created.items.map(x=>x.id)).size,5);assert.equal(created.items[0].seriesId,created.items[4].seriesId);assert.deepEqual(M.createSeries(st,['N01'],{operationId,interval:'7',count:5}).items,created.items);assert.equal(M.applyToDraft(st,created.items).ok,true);
+ const ids=created.items.map(x=>x.id),exception=M.shift(st.planningAssignments.find(x=>x.id===ids[2]),{days:1});assert.equal(M.applyToDraft(st,[exception]).ok,true);const historical=JSON.stringify(st.planningAssignments.find(x=>x.id===ids[0])),exceptionBefore=JSON.stringify(st.planningAssignments.find(x=>x.id===ids[2]));st.planningAssignments.find(x=>x.id===ids[3]).locked=true;
+ const future=M.editSeries(st,ids[0],{scope:'future',today:'2026-12-15',patch:{title:'Future title'}});assert.deepEqual(future.skipped.map(x=>x.reason).sort(),['exception','history','protected']);assert.equal(future.items.length,2);assert.equal(M.applyToDraft(st,future.items).ok,true);assert.equal(JSON.stringify(st.planningAssignments.find(x=>x.id===ids[0])),historical);assert.equal(JSON.stringify(st.planningAssignments.find(x=>x.id===ids[2])),exceptionBefore);assert.equal(st.planningAssignments.find(x=>x.id===ids[1]).title,'Future title');
+ const removal=M.editSeries(st,ids[1],{scope:'future',today:'2026-12-15',remove:true});assert.equal(M.applyToDraft(st,[],{removeIds:removal.removeIds}).ok,true);assert.ok(st.planningAssignments.some(x=>x.id===ids[0]));assert.ok(st.planningAssignments.some(x=>x.id===ids[2]));assert.ok(st.planningAssignments.some(x=>x.id===ids[3]));
+});
+test('series month boundaries clamp consistently and a conflict rejects the whole repeated batch',()=>{
+ const st=fixture();st.planningAssignments=[{...st.planningAssignments[0],date:'2026-01-31',employeeIds:[],resourceBookings:[],startTime:'',endTime:''}];let rows=M.createSeries(st,['N01'],{operationId:'12345678-1234-1234-1234-123456789abc',interval:'month',count:2}).items;assert.deepEqual(rows.map(x=>x.date),['2026-02-28','2026-03-31']);
+ const before=JSON.stringify(st);rows[1].employeeIds=['Unknown'];assert.equal(M.applyToDraft(st,rows).ok,false);assert.equal(JSON.stringify(st),before);
+});
+
+test('moving one crew or machine occurrence retains the other linked bookings and demand',()=>{
+ for(const occurrence of [{kind:'employee',resourceId:'Jan'},{kind:'resource',resourceId:'LB1'}]){
+  const st=fixture(),before=copy(st.planningAssignments),result=M.transfer(st,['N01'],'Zuid',{operationId:'12345678-1234-1234-1234-123456789abc',occurrence});assert.equal(result.transferredIds.length,1);const moved=result.items.find(x=>x.id===result.transferredIds[0]),remainder=result.items.find(x=>x.id==='N01');assert.notEqual(moved.id,'N01');assert.equal(remainder.projectId,'Noord');assert.equal(remainder.hours,4);assert.equal(moved.projectId,'Zuid');assert.equal(moved.ganttTaskId,'');assert.equal(moved.transferFromAssignmentId,'N01');
+  if(occurrence.kind==='employee'){assert.deepEqual(remainder.employeeIds,['Piet']);assert.deepEqual(moved.employeeIds,['Jan']);assert.deepEqual(moved.resourceBookings,[]);assert.equal(remainder.resourceBookings.some(x=>x.resourceId==='LB1'),true);}else{assert.deepEqual(remainder.employeeIds,['Jan','Piet']);assert.equal(remainder.resourceBookings.some(x=>x.resourceId==='LB1'),false);assert.deepEqual(moved.employeeIds,[]);assert.deepEqual(moved.resourceBookings,[{resourceId:'LB1',quantity:1}]);}
+  assert.equal(M.applyToDraft(st,result.items,{replacingIds:result.replacingIds,authorizedTransfers:['N01']}).ok,true);assert.equal(M.metrics(st).requiredHours,15);assert.equal(M.metrics(st).assignedHours,12);for(const row of before.slice(1))assert.deepEqual(st.planningAssignments.find(x=>x.id===row.id),row);
+ }
+});
+
+test('unknown timed effort never appears as zero assigned or spare resource capacity',()=>{
+ const st=fixture();st.planningAssignments=[];const item=M.reservation(st,{id:'unknown',projectId:'Noord',date:'2026-12-07',departmentId:'Productie',employeeIds:['Jan'],requiredPeople:1,hours:null});st.planningAssignments=[item];const metrics=M.metrics(st),person=M.resources(st).find(x=>x.id==='Jan');assert.equal(metrics.assignedHours,null);assert.equal(metrics.knownAssignedHours,0);assert.equal(metrics.unknownAssignedCount,1);assert.equal(metrics.unassignedHours,null);assert.equal(metrics.freeRosterHours,null);const load=M.resourceLoad(st,person,[item],item.date,item.date);assert.equal(load.planned,null);assert.equal(load.free,null);assert.equal(load.knownPlanned,0);assert.deepEqual(M.resourceOpenings(st,person,item.date,[item]),{known:false,slots:[],free:null,quantity:null});
+});
+
+
+test('daily effort limits separate employee and day, retain breaks, and exclude cancelled work',()=>{
+ const st=fixture();st.planningAssignments=[];
+ const row=(id,fields={})=>M.reservation(st,{id,projectId:'Noord',departmentId:'Productie',date:'2026-12-07',employeeIds:['Jan'],requiredPeople:1,hours:4,bookingMode:'daily-hours',...fields});
+ const first=row('first'),second=row('second',{hours:8,employeeIds:['Piet']}),tomorrow=row('tomorrow',{hours:8,date:'2026-12-08'}),cancelled=row('cancelled',{hours:100,status:'geannuleerd'}),shared=row('shared',{hours:8,requiredPeople:2,employeeIds:['Jan','Ahmed']});
+ let result=M.validate(st,[first,second,tomorrow,cancelled,shared]);assert.equal(result.ok,true,JSON.stringify(result.errors));
+ const extra=row('extra',{hours:1});result=M.validate(st,[first,second,tomorrow,cancelled,shared,extra]);assert.deepEqual([...new Set(result.errors.filter(x=>x.code==='DAILY_HOURS_EXCEEDED').map(x=>x.resourceId))],['Jan']);
+ const timed=row('timed',{startTime:'07:00',endTime:'15:30',hours:8,bookingMode:'fixed-times'});result=M.validate(st,[timed]);assert.equal(result.ok,true,JSON.stringify(result.errors));
+ result=M.validate(st,[timed,extra]);assert.ok(result.errors.some(x=>x.code==='DAILY_HOURS_EXCEEDED'&&x.resourceId==='Jan'));
+});
+
+
+test('indexed openings and period loads retain all hidden bookings, stock, unknown effort and excluded IDs',()=>{
+ const st=fixture();st.resources.byId.Stock={id:'Stock',type:'tool',planningMode:'consumable',quantity:20,name:'Stock'};
+ st.planningAssignments.push(M.normalize({id:'stock-other-day',projectId:'Zuid',date:'2026-12-08',resourceBookings:[{resourceId:'Stock',quantity:7}],hours:null}),M.normalize({id:'unknown',projectId:'Zuid',date:'2026-12-07',employeeIds:['Mark'],hours:null}),M.normalize({id:'cancelled',projectId:'Zuid',date:'2026-12-07',employeeIds:['Jan'],startTime:'07:00',endTime:'16:00',hours:9,status:'geannuleerd'}));
+ const all=M.list(st),catalogue=M.resources(st),context=M.calculationContext(st,catalogue,all);
+ assert.deepEqual(M.metrics(st,all,'',{start:'2026-12-01',end:'2026-12-31',context}),M.metrics(st,all,'',{start:'2026-12-01',end:'2026-12-31'}));
+ for(const resource of catalogue)for(const date of ['2026-12-07','2026-12-08']){
+  for(const excludeId of [undefined,'N01'])assert.deepEqual(M.resourceOpenings(st,resource,date,all,{context,excludeId,startTime:'09:00',endTime:'12:00'}),M.resourceOpenings(st,resource,date,all,{excludeId,startTime:'09:00',endTime:'12:00'}));
+  assert.deepEqual(M.resourceLoad(st,resource,all,'2026-12-07',date,{context}),M.resourceLoad(st,resource,all,'2026-12-07',date));
+ }
+ assert.equal(M.resourceOpenings(st,catalogue.find(r=>r.id==='Stock'),'2026-12-07',all,{context}).quantity,13);
+ const different=all.filter(row=>row.id!=='N01');assert.deepEqual(M.resourceOpenings(st,catalogue[0],'2026-12-07',different,{context}),M.resourceOpenings(st,catalogue[0],'2026-12-07',different));
+});
+test('render reuse is limited to identical business data and full access scope',()=>{
+ const st=fixture(),scope={companyId:'A',email:'admin@example.test',role:'admin',projectGrants:[]};let cached=M.renderContext(st,scope);
+ const ui=copy(st);ui.ui={date:'2027-01-01',filters:{query:'hide other projects'}};assert.equal(M.renderContext(ui,scope,cached),cached);
+ for(const mutate of [state=>state.planningAssignments[0].hours=5,state=>state.planningAssignments[0].employeeIds=['Ahmed'],state=>state.resources.byId.Jan.daily=2,state=>state.settings.calendar={overrides:{'2026-12-07':true}},state=>state.settings.planningCalendars={resources:{Jan:{weekly:{1:false}}}},state=>state.settings.employeeWork={Jan:{overrides:{'2026-12-07':false}}},state=>state.settings.tables.employees=[{id:'Jan',dept:'Other'}]]){const next=copy(st);mutate(next);assert.notEqual(M.renderContext(next,scope,cached),cached);}
+ for(const changed of [{...scope,companyId:'B'},{...scope,email:'reader@example.test'},{...scope,role:'viewer'},{...scope,projectGrants:[{projectId:'Noord',role:'viewer'}]},{...scope,supportSession:{id:'support'}}])assert.notEqual(M.renderContext(st,changed,cached),cached);
+ const changed=copy(st);changed.planningAssignments[0].employeeIds=['Ahmed'];const updated=M.renderContext(changed,scope,cached);assert.deepEqual(updated.all.find(row=>row.id==='N01').employeeIds,['Ahmed']);assert.notEqual(updated.context,cached.context);
+});

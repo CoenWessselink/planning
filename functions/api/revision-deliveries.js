@@ -1,3 +1,4 @@
+import '../../js/core/planning-calendar-model.js';
 import '../../js/core/dayplanning_model.js';
 import '../../js/core/gantt-r02-engine.js';
 import {assertSameOrigin,canWriteState,errorResponse,httpError,json,optionsResponse} from './_shared.js';

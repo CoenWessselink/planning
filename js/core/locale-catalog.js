@@ -52,6 +52,7 @@
   "Vul een geldig webadres in.":{"en":"Enter a valid web address.","de":"Geben Sie eine gültige Webadresse ein."},
   "Bibliotheek":{"en":"Library","de":"Bibliothek"},
   "Kies een geldige einddatum.": {"en": "Choose a valid end date.", "de": "Wählen Sie ein gültiges Enddatum."},
+  "Vul beide plandatums in of maak beide leeg om het werk terug te zetten naar Nog in te plannen.": {"en":"Enter both planning dates or clear both to return the work to Not scheduled yet.","de":"Geben Sie beide Planungsdaten ein oder leeren Sie beide, um die Arbeit auf Noch einzuplanen zurückzusetzen."},
   "Verticale weekplanning": {"en": "Vertical weekly schedule", "de": "Vertikale Wochenplanung"},
   "Horizontale tijdlijn": {"en": "Horizontal timeline", "de": "Horizontale Zeitachse"},
   "Selecteer minstens één kolom.": {"en": "Select at least one column.", "de": "Wählen Sie mindestens eine Spalte aus."},

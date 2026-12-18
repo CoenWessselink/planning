@@ -1,5 +1,6 @@
 // Display exactly the recipient projection. Viewing never sends a receipt.
 (() => {
+  if(new URL(location.href).searchParams.get('kind')==='board-invitation'){void window.CWSBoardInvitationReader.open();return;}
   const copy = {
     nl:['Gedeelde revisie','Revisie laden…','Deze revisie is niet beschikbaar voor dit account.','Project','Revisie','Gedeeld door','Geldig tot','Originele PDF downloaden','Ontvangst bevestigen','Ontvangst bevestigd','Bevestiging mislukt. Probeer het opnieuw.'],
     en:['Shared revision','Loading revision…','This revision is unavailable for this account.','Project','Revision','Shared by','Expires','Download original PDF','Acknowledge receipt','Receipt acknowledged','Could not confirm receipt. Please try again.'],
@@ -135,7 +136,7 @@
       previous.disabled=at===0;next.disabled=at+1>=pages;range.textContent=(at+1)+' / '+pages;
     }
     previous.onclick=()=>{if(at>0){at--;draw();}};next.onclick=()=>{if(at+1<pages){at++;draw();}};
-    draw();section.hidden=false;
+    draw();section.hidden=false;window.CWSBoardReaderControls?.mount(host,table,lang);
   }
   function addForward(){
     const [label,hint,send,ok,error,pending]={

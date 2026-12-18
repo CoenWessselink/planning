@@ -12,8 +12,9 @@ const revisionFields = available => `mail_status AS status, mail_attempts AS att
   acknowledged_at AS acknowledgedAt,
   CASE WHEN mail_next_attempt_at IS NOT NULL AND (${available}) THEN mail_next_attempt_at END AS nextAttemptAt`;
 
-// Only fixed SQL fragments. Keep addresses, tokens, delivery IDs, provider
-// responses and document contents out of the result, including support reads.
+// Only fixed SQL fragments. Tokens, delivery/provider IDs, responses and document
+// contents never leave this endpoint. A deliberate operator-only correspondence
+// view adds recorded recipient/context; current configuration is not mail history.
 const streams = {
   welcome: {
     table:'cws_companies',
@@ -22,6 +23,7 @@ const streams = {
       json_extract(settings_json,'$._welcomeEmail.attemptedAt') AS attemptedAt`
   },
   invitation: {table:'cws_invitations', fields:'delivery_status AS status'},
+  boardInvitation: {table:'cws_board_invitations',scope:"company_id=? AND delivery_status<>'not_requested'",fields:'delivery_status AS status'},
   workPackage: {
     table:'cws_planning_shares', scope:"company_id=? AND delivery_status <> 'not_requested'",
     fields:'delivery_status AS status'
@@ -79,16 +81,35 @@ function view(row, source, configured) {
   };
 }
 
-async function page(db, source, companyId, before, env) {
+const correspondenceFields={
+ welcome:"CASE WHEN json_valid(settings_json) THEN json_extract(settings_json,'$._welcomeEmail.recipient') END AS recipient",
+ invitation:'email AS recipient,created_by AS recordedActor,project_id AS projectId',
+ boardInvitation:"email AS recipient,created_by AS recordedActor,board_id AS boardId,(SELECT json_extract(ws.source_json,'$.projectIds') FROM cws_workboard_sources ws WHERE ws.company_id=d.company_id AND ws.board_id=d.board_id AND ws.version=d.first_version) AS projectIdsJson",
+ workPackage:'email AS recipient,created_by AS recordedActor,project_id AS projectId',
+ service:'recipient,project_id AS projectId',
+ invoice:"(SELECT CASE WHEN json_valid(i.snapshot_json) THEN json_extract(i.snapshot_json,'$.billing.email') END FROM cws_billing_invoices i WHERE i.id=d.invoice_id AND i.company_id=d.company_id) AS recipient",
+ gantt:'recipient,actor AS recordedActor,project_id AS projectId',
+ planboard:"recipient,actor AS recordedActor,board_id AS boardId,(SELECT json_extract(ws.source_json,'$.projectIds') FROM cws_workboard_sources ws JOIN cws_planboard_revisions r ON r.company_id=ws.company_id AND r.board_id=ws.board_id AND r.board_version=ws.version WHERE r.company_id=d.company_id AND r.board_id=d.board_id AND r.sequence=d.sequence) AS projectIdsJson",
+ inbox:'recipient'
+};
+function email(value){return typeof value==='string'&&value.length<=254&&/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(value)?value.toLowerCase():null;}
+function reference(value){return typeof value==='string'&&value.length>0&&value.length<=500&&!/[\u0000-\u001f]/.test(value)?value:null;}
+function correspondence(row,source,env){
+ const projectId=reference(row.projectId),boardId=reference(row.boardId);let projectIds=[];try{const ids=JSON.parse(row.projectIdsJson||'[]');if(Array.isArray(ids))projectIds=[...new Set(ids.map(reference).filter(Boolean))].slice(0,500);}catch{}
+ const configured=String(env.CWS_MAIL_FROM||'').trim(),match=/^[^<>]*<([^<>]+)>$/.exec(configured),currentSenderAddress=/[\r\n\0]/.test(configured)?null:email(match?match[1].trim():configured);
+ return {recordNumber:Number(row.position),recipient:email(row.recipient),recordedActor:email(row.recordedActor),projectId,projectIds:projectId?[projectId]:projectIds,boardId,scope:projectId?'project':boardId?'board':source==='inbox'?'operator-inbox':'company',senderAddress:null,senderAssurance:'not-recorded',currentSenderAddress,currentSenderAssurance:currentSenderAddress?'current-configuration-only':'not-configured-here'};
+}
+
+async function page(db, source, companyId, before, env, details=false) {
   const {table, fields, scope='company_id=?'} = source==='inbox' ? inbox : streams[source];
   const values = companyId ? [companyId] : [];
   if (before) values.push(before);
-  const {results} = await db.prepare(`SELECT d.rowid AS position, d.created_at AS createdAt, ${fields}
+  const {results} = await db.prepare(`SELECT d.rowid AS position, d.created_at AS createdAt, ${fields}${details?", "+correspondenceFields[source]:""}
     FROM ${table} AS d WHERE ${scope}${before ? ' AND d.rowid<?' : ''}
     ORDER BY d.rowid DESC LIMIT ?`).bind(...values,pageSize+1).all();
   const rows = results.slice(0,pageSize);
   const configured = source==='inbox' && invitationMailConfigured(env);
-  return {items:rows.map(row=>view(row,source,configured)), before:results.length>pageSize ? rows.at(-1).position : null};
+  return {items:rows.map(row=>({...view(row,source,configured),...(details?{correspondence:correspondence(row,source,env)}:{})})), before:results.length>pageSize ? rows.at(-1).position : null};
 }
 
 export async function onRequestGet(context) {
@@ -96,9 +117,10 @@ export async function onRequestGet(context) {
     const {db} = await requirePlatformContext(context);
     const q = new URL(context.request.url).searchParams;
     for (const key of q.keys()) {
-      if (!['companyId','source','before'].includes(key) || q.getAll(key).length!==1) throw invalid();
+      if (!['companyId','source','before','details'].includes(key) || q.getAll(key).length!==1) throw invalid();
     }
-    const source = q.get('source'), companyId = q.get('companyId');
+    const source = q.get('source'), companyId = q.get('companyId'), details=q.get('details');
+    if(details!==null&&details!=='correspondence')throw invalid();
     if (source!==null && source!=='inbox' && !Object.hasOwn(streams,source)) throw invalid();
     const before = Number(q.get('before'));
     if (q.has('before') && (!source || !/^[1-9]\d*$/.test(q.get('before')) || !Number.isSafeInteger(before))) throw invalid();
@@ -110,7 +132,7 @@ export async function onRequestGet(context) {
         throw httpError('Bedrijfsomgeving niet gevonden.',404,'COMPANY_NOT_FOUND');
     }
     const sources = source ? [source] : Object.keys(streams);
-    const pages = await Promise.all(sources.map(async key=>[key, await page(db,key,companyId,before,context.env)]));
+    const pages = await Promise.all(sources.map(async key=>[key, await page(db,key,companyId,before,context.env,details==='correspondence')]));
     return json({ok:true,companyId,streams:Object.fromEntries(pages)});
   } catch (error) { return errorResponse(error); }
 }

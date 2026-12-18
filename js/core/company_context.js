@@ -6,6 +6,8 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
   let context = null;
   let initialization = null;
   let blocked = false;
+  let supportWatch = null;
+  CWSL.register?.({"Support leest mee":{"en":"Support is viewing","de":"Support liest mit"},"Huidige CWS-toegang":{"en":"Current CWS access","de":"Aktueller CWS-Zugriff"},"Aparte CWS-weergave; geen schermspiegeling.":{"en":"Separate CWS view; no screen mirroring.","de":"Separate CWS-Ansicht; keine Bildschirmspiegelung."},"Meekijken nu stoppen":{"en":"Stop support access now","de":"Supportzugriff jetzt beenden"},"Meekijken stoppen mislukt.":{"en":"Stopping support access failed.","de":"Supportzugriff konnte nicht beendet werden."},"De supportsessie is beëindigd of verlopen.":{"en":"The support session has ended or expired.","de":"Die Supportsitzung ist beendet oder abgelaufen."}});
   const maxLogoBytes = 2 * 1024 * 1024;
   const maxLogoDataUrlLength = 4 * Math.ceil(maxLogoBytes / 3) + 64;
   let logoCache = {key:"", dataUrl:""};
@@ -46,6 +48,11 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-labelledby", "company-blocked-title");
     overlay.innerHTML = CWSL.html`<section><img class="cws-brand-mark" src="/assets/website/cws-logo.svg" width="40" height="40" alt="CWS"><h2 id="company-blocked-title">Controleer je bedrijfsomgeving</h2><p>${escape(message)}</p><p>Eventuele wijzigingen in dit tabblad blijven bewaard bij het oorspronkelijke bedrijf.</p><div class="company-blocked-actions"><button type="button" data-action="download">Wijzigingen downloaden</button><button type="button" data-action="reload">Opnieuw openen</button><a href="${CWSL.url("/beheer/?tab=bedrijven")}">Bedrijf kiezen</a></div></section>`;
+    if(code==='TRIAL_NOT_ACTIVE'){
+      const trial=context?.company?.trial,end=trial?.endsAt;
+      if(end&&Number.isFinite(Date.parse(end))){const detail=document.createElement('p');detail.textContent=({en:'Trial end: ',de:'Ende des Testzeitraums: '})[CWSL.get?.()]||'Einde proefperiode: ';detail.append(document.createTextNode(new Date(end).toLocaleString(CWSL.locale())));overlay.querySelector('section').append(detail);}
+      const subscribe=document.createElement('a');subscribe.textContent=({en:'Choose subscription',de:'Abonnement wählen'})[CWSL.get?.()]||'Abonnement afsluiten';subscribe.href=CWSL.url('/beheer/?tab=abonnement&expectedCompany='+encodeURIComponent(context?.companyId||''));overlay.querySelector('.company-blocked-actions').prepend(subscribe);
+    }
     overlay
       .querySelector('[data-action="download"]')
       .addEventListener("click", () => window.CWS?.downloadConflictBackup?.());
@@ -130,6 +137,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
             "COMPANY_FORBIDDEN",
             "COMPANY_NOT_ACTIVE",
             "SUBSCRIPTION_EXPIRED",
+            "TRIAL_NOT_ACTIVE",
             "COMPANY_ACCESS_FORBIDDEN",
             "COMPANY_INACTIVE",
             "COMPANY_PAUSED",
@@ -190,6 +198,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
         company,
         isPlatformAdmin: Boolean(payload.isPlatformAdmin),
         supportSession: payload.supportSession || null,
+        activeSupportSessions: payload.activeSupportSessions || [],
       });
       window.fetch = scopedFetch;
       window.CWS?.configureCompanyContext?.(context);
@@ -329,6 +338,47 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       node.hidden=!moduleAllowed(id)||(typeof Permissions!=='undefined'&&!Permissions.can(null,'switch_app',{appId:id}));
     });
   }
+  function watchCustomerSupport() {
+    if(supportWatch!==null)return;
+    if(context.supportSession){
+      if(typeof window.setInterval==='function')supportWatch=window.setInterval(async()=>{
+        try{const response=await nativeFetch('/api/support-sessions',{credentials:'same-origin',cache:'no-store',headers:{'X-CWS-Identity':context.email}});if(response.ok&&(await response.json()).expired)block(CWSL.t('De supportsessie is beëindigd of verlopen.'),'SUPPORT_SESSION_EXPIRED');}catch{}
+      },15000);
+      return;
+    }
+    function show(rows){
+      const previous=document.getElementById('cwsCustomerSupportBanner');
+      if(previous?.remove)previous.remove();
+      if(!rows.length)return;
+      const banner=document.createElement('aside');banner.id='cwsCustomerSupportBanner';banner.setAttribute('role','status');
+      banner.style.cssText='display:flex;gap:12px;padding:10px 20px;background:#fff2c9;color:#553b00;flex-wrap:wrap;position:relative;z-index:1100';
+      for(const row of rows){
+        const block=document.createElement('div'),label=document.createElement('span'),stop=document.createElement('button');
+        label.textContent=CWSL.t('Support leest mee')+' · '+row.actorEmail+' · '+row.targetEmail+' · '+(row.projectId||CWSL.t('Huidige CWS-toegang'))+' · '+row.reason+CWSL.t(' · Tot ')+new Date(row.expiresAt).toLocaleTimeString(CWSL.locale(),{hour:'2-digit',minute:'2-digit'})+'. '+CWSL.t('Aparte CWS-weergave; geen schermspiegeling.');
+        stop.type='button';stop.className='btn';stop.textContent=CWSL.t('Meekijken nu stoppen');
+        stop.addEventListener('click',async()=>{
+          stop.disabled=true;
+          try{
+            const response=await nativeFetch('/api/support-sessions',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CWS-Company':context.companyId,'X-CWS-Identity':context.email},body:JSON.stringify({action:'stop',id:row.id})});
+            const payload=await response.json();if(!response.ok)throw Error(payload.error||CWSL.t('Meekijken stoppen mislukt.'));
+            await refresh();
+          }catch(error){label.textContent=error.message;stop.disabled=false;}
+        });
+        block.append(label,stop);banner.append(block);
+      }
+      document.body.prepend(banner);
+    }
+    async function refresh(){
+      try{
+        const response=await nativeFetch('/api/support-sessions',{credentials:'same-origin',cache:'no-store',headers:{'X-CWS-Company':context.companyId,'X-CWS-Identity':context.email}});
+        if(!response.ok)return;
+        const payload=await response.json();show((payload.sessions||[]).filter(row=>row.active));
+      }catch{/* The regular company guard handles connection/authentication failures. */}
+    }
+    show(context.activeSupportSessions||[]);
+    // Native fetch preserves the tab's authenticated identity and company headers.
+    if(typeof window.setInterval==='function')supportWatch=window.setInterval(refresh,15000);
+  }
   function mount() {
     if (!context) return;
     if (context.demoSession && window.CWSDemo?.isActive()) {
@@ -339,7 +389,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       const session=context.supportSession,banner=document.createElement('aside'),label=document.createElement('span'),end=document.createElement('button');
       banner.id='cwsSupportBanner';banner.setAttribute('role','status');
       banner.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:#fff2c9;color:#553b00;border-bottom:1px solid #d6b560;font:600 14px/1.5 Open Sans,Arial,sans-serif;position:relative;z-index:1100;flex-wrap:wrap';
-      label.textContent=CWSL.t('Ondersteuning · Alleen lezen · ')+companyName()+' · '+session.reason+CWSL.t(' · Tot ')+new Date(session.expiresAt).toLocaleTimeString(CWSL.locale(),{hour:'2-digit',minute:'2-digit'});
+      label.textContent=CWSL.t('Ondersteuning · Alleen lezen · ')+companyName()+' · '+session.actorEmail+' · '+session.targetEmail+' · '+(session.projectId||CWSL.t('Huidige CWS-toegang'))+' · '+session.reason+' · '+CWSL.t('Aparte CWS-weergave; geen schermspiegeling.')+CWSL.t(' · Tot ')+new Date(session.expiresAt).toLocaleTimeString(CWSL.locale(),{hour:'2-digit',minute:'2-digit'});
       end.type='button';end.className='btn';end.textContent=CWSL.t('Supportsessie beëindigen');
       end.addEventListener('click',async()=>{
         end.disabled=true;
@@ -348,6 +398,7 @@ var CWSL = (typeof window!=="undefined"&&window.CWSLocale) || {t:s=>s,html:(s,..
       });
       banner.append(label,end);document.body.prepend(banner);
     }
+    watchCustomerSupport();
     refreshNavigation();
     const text = document.querySelector(".cws-brand-text");
     if (text && planningOnly()) {

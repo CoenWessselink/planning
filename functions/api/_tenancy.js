@@ -1,7 +1,7 @@
 import { DEFAULT_STATE_JSON, getAuthorizedUser, getUser, httpError, requireIdentity, requireRuntimeSchema, writeAudit } from './_shared.js';
 import { cleanString, normalizeEmail } from './_validation.js';
 import { language } from './_navigation.js';
-import { readUserProjectGrants } from './_project_members.js';
+import { readProject, readUserProjectGrants } from './_project_members.js';
 import { effectiveCompanyModules, requireModule } from './_module_scope.js';
 import { createStarterDemo } from './_starter_demo.js';
 
@@ -16,7 +16,42 @@ export function trialView(row) {
   return {enabled:true,status:!Number.isFinite(start)||!Number.isFinite(end)?'invalid':now<start?'scheduled':now>=end?'expired':'active',startsAt:row.trial_starts_at,endsAt:row.trial_ends_at};
 }
 export function supportSessionView(row) {
-  return row ? {id:row.id,companyId:row.company_id,companyName:row.company_name||null,actorEmail:row.actor_email,reason:row.reason,expiresAt:row.expires_at,readOnly:true} : null;
+  return row ? {id:row.id,companyId:row.company_id,companyName:row.company_name||null,actorEmail:row.actor_email,targetEmail:row.target_email||row.granted_by||'',projectId:row.project_id||'',reason:row.reason,createdAt:row.created_at||null,endedAt:row.ended_at||null,expiresAt:row.expires_at,readOnly:true,viewKind:'same-cws-data'} : null;
+}
+// A support view uses the subject's current data permissions, while authentication
+// and audit identity always remain the real operator. No grant can enable writes.
+export async function supportTarget(db,companyId,email,projectId='') {
+  const member=await db.prepare('SELECT * FROM cws_memberships WHERE company_id=? AND lower(email)=lower(?) AND active=1').bind(companyId,email).first();
+  if(!member)throw httpError('De gebruiker heeft geen actieve toegang meer.',403,'SUPPORT_TARGET_UNAVAILABLE');
+  let projectGrants=await readUserProjectGrants(db,companyId,member.email),accessScope=member.access_scope||'company';
+  if(projectId){
+    await readProject(scopedDatabase(db,companyId),projectId);
+    if(accessScope==='projects'){
+      projectGrants=projectGrants.filter(grant=>grant.projectId===projectId);
+      if(!projectGrants.length)throw httpError('De gebruiker heeft geen toegang tot deze planning.',403,'SUPPORT_PROJECT_FORBIDDEN');
+    }else projectGrants=[{projectId,role:'viewer',scopeKind:'project',departmentIds:[],expiresAt:null}];
+    accessScope='projects';
+  }
+  return {member,accessScope,projectGrants};
+}
+export async function readSupportSession(db,id,actorEmail) {
+  const row=await db.prepare(`SELECT s.*,co.name AS company_name,c.granted_by,c.target_email AS consent_target,c.project_id AS consent_project
+    FROM cws_support_sessions s JOIN cws_companies co ON co.id=s.company_id JOIN cws_support_consents c ON c.id=s.consent_id
+    JOIN cws_memberships m ON m.company_id=c.company_id AND lower(m.email)=lower(c.granted_by)
+    WHERE s.id=? AND lower(s.actor_email)=lower(?) AND s.ended_at IS NULL AND s.expires_at>? AND c.revoked_at IS NULL AND c.expires_at>?
+    AND m.active=1 AND ((m.role='admin' AND m.access_scope='company') OR lower(c.granted_by)=lower(c.target_email))
+    AND lower(s.target_email)=lower(c.target_email) AND s.project_id=c.project_id`).bind(id,actorEmail,new Date().toISOString(),new Date().toISOString()).first();
+  if(!row)return null;
+  try { row.target=await supportTarget(db,row.company_id,row.target_email,row.project_id); }
+  catch(error){if(error.status>=400&&error.status<500)return null;throw error;}
+  return row;
+}
+export async function visibleSupportSessions(db,companyId,email,admin=false) {
+  const rows=await db.prepare(`SELECT * FROM cws_support_sessions WHERE company_id=? AND ended_at IS NULL AND expires_at>?
+    AND (?=1 OR lower(target_email)=lower(?)) ORDER BY created_at DESC LIMIT 100`).bind(companyId,new Date().toISOString(),admin?1:0,email).all();
+  const active=[];
+  for(const row of rows.results||[])if(await readSupportSession(db,row.id,row.actor_email))active.push(supportSessionView(row));
+  return active;
 }
 export function supportCookie(id, request) {
   return `${SUPPORT_COOKIE}=${encodeURIComponent(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${id?1800:0}${new URL(request.url).protocol==='https:'?'; Secure':''}`;
@@ -83,10 +118,7 @@ export async function identityContext(context) {
   let supportSession=null;
   if(supportId && new URL(context.request.url).pathname!=='/api/support-sessions') {
     if(!platform)throw httpError('De supportsessie hoort bij een ander account.',403,'SUPPORT_SESSION_INVALID');
-    supportSession=await db.prepare(`SELECT s.*,co.name AS company_name FROM cws_support_sessions s JOIN cws_companies co ON co.id=s.company_id JOIN cws_support_consents c ON c.id=s.consent_id
-      JOIN cws_memberships m ON m.company_id=c.company_id AND lower(m.email)=lower(c.granted_by)
-      WHERE s.id=? AND lower(s.actor_email)=lower(?) AND s.ended_at IS NULL AND s.expires_at>? AND c.revoked_at IS NULL AND c.expires_at>?
-      AND m.role='admin' AND m.active=1`).bind(supportId,identity.email,new Date().toISOString(),new Date().toISOString()).first();
+    supportSession=await readSupportSession(db,supportId,identity.email);
     if(!supportSession)throw httpError('De supportsessie is verlopen of de toestemming is ingetrokken. Beëindig de supportsessie.',403,'SUPPORT_SESSION_EXPIRED');
     assertWritePermission(context.request,supportSession);
   }
@@ -127,7 +159,16 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
     const expected=String(context.request.headers.get('X-CWS-Company')||'');
     if(expected&&expected!==company.id)throw httpError('De supportsessie hoort bij een andere bedrijfsomgeving.',409,'COMPANY_CONTEXT_CHANGED');
     if(admin)throw httpError('De supportsessie heeft uitsluitend leesrechten.',403,'SUPPORT_READ_ONLY');
-    const user={email:base.identity.email,display_name:base.identity.email,role:'viewer',active:1,departmentIds:[],accessScope:'company',projectGrants:[],moduleIds:effectiveCompanyModules(company),tenantId:company.id,companyName:company.name,supportReadOnly:true};
+    const {member,accessScope,projectGrants}=base.supportSession.target;
+    company.access_scope=accessScope;
+    const user={email:base.identity.email,display_name:base.identity.email,supportSubjectEmail:member.email,role:'viewer',active:1,departmentIds:parseJson(member.department_ids_json,[]),accessScope,projectGrants,moduleIds:effectiveCompanyModules(company),tenantId:company.id,companyName:company.name,supportReadOnly:true};
+    if(accessScope==='projects'){
+      const path=new URL(context.request.url).pathname;
+      if(!new Set(['/api/state','/api/identity','/api/project-members','/api/preferences','/api/revisions','/api/planboards']).has(path))throw httpError('Deze functie valt buiten de afgesproken planningtoegang.',403,'PROJECT_SCOPE_FORBIDDEN');
+      if(base.supportSession.project_id&&path==='/api/planboards')throw httpError('Deze supportsessie is beperkt tot de afgesproken Gantt-planning.',403,'PROJECT_SCOPE_FORBIDDEN');
+      if(!projectGrants.length&&path!=='/api/identity'&&path!=='/api/planboards'&&path!=='/api/preferences')throw httpError('De projecttoegang is ingetrokken.',403,'PROJECT_ACCESS_REVOKED');
+      if(!['/api/identity','/api/planboards','/api/preferences'].includes(path))requireModule(user,'gantt');
+    }
     return {...base,db:scopedDatabase(base.db,company.id),rawDb:base.db,user,tenantId:company.id,company};
   }
   const memberships=await listMemberships(base.db,base.identity.email,context.env||{});
@@ -152,12 +193,12 @@ export async function requireCompanyContext(context,{admin=false,allowInactive=f
   const user={email:base.identity.email,display_name:company.display_name||base.identity.email,role:company.role,active:1,departmentIds:parseJson(company.department_ids_json,[]),accessScope,projectGrants,moduleIds:effectiveCompanyModules(company),tenantId:requested,companyName:company.name};
   if(accessScope==='projects') {
     const path=new URL(context.request.url).pathname;
-    const permitted=new Set(['/api/state','/api/identity','/api/project-members','/api/invitations','/api/project-task-update','/api/preferences','/api/revisions','/api/planboards']);
+    const permitted=new Set(['/api/state','/api/identity','/api/project-members','/api/invitations','/api/project-task-update','/api/dayplanning-command','/api/preferences','/api/revisions','/api/planboards','/api/support-sessions']);
     if(!permitted.has(path))throw httpError('Deze functie valt buiten uw projecttoegang.',403,'PROJECT_SCOPE_FORBIDDEN');
-    if(!projectGrants.length&&path!=='/api/identity')throw httpError('Uw projecttoegang is verlopen of ingetrokken.',403,'PROJECT_ACCESS_REVOKED');
+    if(!projectGrants.length&&!['/api/identity','/api/support-sessions'].includes(path))throw httpError('Uw projecttoegang is verlopen of ingetrokken.',403,'PROJECT_ACCESS_REVOKED');
     // Board sharing is checked per board. Personal preferences and identity
     // contain no planning and remain available for those separate links.
-    if(!['/api/identity','/api/planboards','/api/preferences'].includes(path))requireModule(user,'gantt');
+    if(!['/api/identity','/api/planboards','/api/preferences','/api/support-sessions'].includes(path))requireModule(user,'gantt');
   }
   if (admin && (user.role!=='admin'||accessScope==='projects')) throw httpError('Alleen een bedrijfsbeheerder mag deze handeling uitvoeren.',403,'ADMIN_REQUIRED');
   return {...base,db:scopedDatabase(base.db,requested),rawDb:base.db,user,tenantId:requested,company};

@@ -10,6 +10,7 @@ import {loadWebsiteTranslations,translateAuthoredHTML} from '../../../website/i1
 const ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 const ORIGIN = 'https://www.cws-planning.com';
 const APP = 'https://planning-cop.pages.dev';
+const PRODUCT_IMAGE_VERSION = '?v=20261218-r04-final';
 const decode = value => String(value).replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
 const visibleText = source => decode(source.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,'').replace(/<!--.*?-->/gs,'').replace(/<[^>]+>/g,' ')).replace(/\s+/g,' ').trim();
 async function generated(t, {videoUploadDate = ''} = {}) {
@@ -176,13 +177,13 @@ test('locale-ready branch pages keep fixture names intact and load one interface
     const source = await readFile(path.join(directory,page.file),'utf8');
     for (const asset of ['/assets/website/site.css','/js/core/locale.js','/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js','/assets/website/locale-ui.js','/assets/website/site.js']) {
       const skip = page.path === '/' && ['/assets/website/locale-catalog.js','/assets/website/locale-dynamic.js'].includes(asset);
-      assert.equal(source.split(asset+'?v='+(asset.endsWith('/site.css')?'20261216-revision-login-templates':version)+'"').length - 1,skip ? 0 : 1,page.path+' loads expected '+asset);
+      assert.equal(source.split(asset+'?v='+(asset.endsWith('/site.css')?'20261218-r04-final':version)+'"').length - 1,skip ? 0 : 1,page.path+' loads expected '+asset);
       if (skip) assert.ok(!source.includes('src="'+asset));
     }
     if (page.path === '/') {
       for (const language of ['nl','en','de']) {
         const home = language === 'nl' ? source : await readFile(path.join(directory,language,page.file),'utf8');
-        assert.ok(home.includes('imagesrcset="/assets/website/planning-gantt-'+language+'-840.webp 840w'));
+        assert.ok(home.includes('imagesrcset="/assets/website/planning-gantt-'+language+'-840.webp'+PRODUCT_IMAGE_VERSION+' 840w'));
         assert.ok(home.includes('srcset="/assets/website/product-demo-poster-'+language+'-800.webp 800w'));
         assert.ok(!home.includes('__CWS_'));
         if (language !== 'nl') for(const dict of ['locale-catalog','locale-dynamic']) {
@@ -311,7 +312,7 @@ test('all public languages are complete static documents with self canonicals an
   }
   const sitemap=await readFile(path.join(directory,'sitemap.xml'),'utf8');
   assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]),expectedURLs);
-  assert.equal(expectedURLs.length,93,'Only released customer features and public information enter the sitemap');
+  assert.equal(expectedURLs.length,96,'Only released customer features, including Planbord within Capacity, and public information enter the sitemap');
   assert.equal([...sitemap.matchAll(/<xhtml:link rel="alternate"/g)].length,expectedURLs.length*4);
   assert.match(sitemap,/xmlns:xhtml="http:\/\/www.w3.org\/1999\/xhtml"/);
   for(const page of pages.filter(page=>page.private)){
@@ -409,8 +410,8 @@ test('localized Gantt captures, public provider information and links work befor
     const prefix = language === 'nl' ? '' : language+'/';
     const source = await readFile(path.join(directory,prefix,'index.html'),'utf8');
     const capture = '/assets/website/planning-gantt-' + language + '.png';
-    assert.ok(source.includes('href="'+capture+'" data-screen-link'));
-    assert.ok(source.includes('src="'+capture+'"'));
+    assert.ok(source.includes('href="'+capture+PRODUCT_IMAGE_VERSION+'" data-screen-link'));
+    assert.ok(source.includes('src="'+capture+PRODUCT_IMAGE_VERSION+'"'));
     const bytes = await readFile(path.join(ROOT,capture));
     assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1680,800]);
     assert.ok(bytes.length < 250000);
@@ -418,8 +419,8 @@ test('localized Gantt captures, public provider information and links work befor
     const webp = await readFile(path.join(ROOT,optimized));
     assert.equal(webp.toString('ascii',12,16),'VP8L','Use lossless WebP to preserve small text');
     assert.ok(webp.length < bytes.length/2);
-    assert.ok(source.includes('as="image" type="image/webp" href="'+optimized+'" fetchpriority="high"'));
-    const responsive = optimized.replace('.webp','-840.webp')+' 840w, '+optimized+' 1680w';
+    assert.ok(source.includes('as="image" type="image/webp" href="'+optimized+PRODUCT_IMAGE_VERSION+'" fetchpriority="high"'));
+    const responsive = optimized.replace('.webp','-840.webp')+PRODUCT_IMAGE_VERSION+' 840w, '+optimized+PRODUCT_IMAGE_VERSION+' 1680w';
     assert.ok(source.includes('<source type="image/webp" srcset="'+responsive+'"'));
     assert.ok(source.includes('imagesrcset="'+responsive+'"'));
     const viewport = source.indexOf('<meta name="viewport"');
@@ -429,7 +430,7 @@ test('localized Gantt captures, public provider information and links work befor
     assert.ok(mobileCapture.length < webp.length);
     const graph = JSON.parse(source.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
     const app = graph.find(node => node['@type'] === 'SoftwareApplication');
-    assert.equal(app.screenshot, ORIGIN+capture);
+    assert.equal(app.screenshot, ORIGIN+capture+PRODUCT_IMAGE_VERSION);
     assert.equal(app.url, ORIGIN+'/'+prefix);
     assert.equal(graph.find(node => node['@type'] === 'WebPage').mainEntity['@id'], app['@id']);
     assert.ok(source.includes('href="/'+prefix+'tarieven/"'));
@@ -439,4 +440,37 @@ test('localized Gantt captures, public provider information and links work befor
       assert.match(html, /mailto:info@cws-planning\.nl/);
     }
   }
+});
+
+
+test('released Planbord is public within Capacity and mobile Gantt uses actual locale-specific captures',async t=>{
+ const {pages,directory}=await generated(t);
+ const page=pages.find(p=>p.path==='/functies/modules/planbord/');assert.equal(page.private,false);
+ const expected={nl:['Planbord binnen Capaciteit','Tijd boven of tijd links','Werkvoorraad'],en:['Planning board within Capacity','Time across the top or down the left','Backlog'],de:['Plantafel unter Kapazität','Zeit oben oder links','Arbeitsvorrat']};
+ for(const language of ['nl','en','de']){
+  const prefix=language==='nl'?'':language+'/';
+  const board=await readFile(path.join(directory,prefix,'functies/modules/planbord/index.html'),'utf8');
+  for(const copy of expected[language])assert.ok(visibleText(board).includes(copy),language+' contains '+copy);
+  assert.ok(board.includes('/assets/website/planning-planbord-'+language+'.png'+PRODUCT_IMAGE_VERSION));
+  assert.ok(!board.includes('content="noindex,follow"'));
+  for(const route of ['index.html','functies/index.html','functies/capaciteitsplanning/index.html']){
+   const source=await readFile(path.join(directory,prefix,route),'utf8');
+   assert.ok(source.includes('/'+prefix+'functies/modules/planbord/'));
+  }
+  const gantt=await readFile(path.join(directory,prefix,'functies/modules/gantt/index.html'),'utf8');
+  assert.ok(gantt.includes('/assets/website/planning-gantt-mobile-'+language+'.png'+PRODUCT_IMAGE_VERSION));
+ }
+ // Every reference to each refreshed image must bypass the prior immutable URL,
+ // including lightbox links, preload/srcset entries and structured screenshots.
+ const expectedImages=new Set(['nl','en','de'].flatMap(language=>[
+  'planning-gantt-'+language+'.png','planning-gantt-'+language+'.webp','planning-gantt-'+language+'-840.webp',
+  'planning-planbord-'+language+'.png','planning-gantt-mobile-'+language+'.png'
+ ])),seen=new Set();
+ for(const language of ['nl','en','de'])for(const page of pages){
+  const source=await readFile(path.join(directory,language==='nl'?'':language,page.file),'utf8');
+  for(const match of source.matchAll(/\/assets\/website\/(planning-(?:gantt|planbord)[a-z0-9-]*\.(?:png|webp))([^\s"'<>]*)/g))if(expectedImages.has(match[1])){
+   assert.equal(match[2],PRODUCT_IMAGE_VERSION,language+page.path+' versions '+match[1]);seen.add(match[1]);
+  }
+ }
+ assert.deepEqual([...seen].sort(),[...expectedImages].sort(),'All fifteen refreshed product image URLs are versioned');
 });

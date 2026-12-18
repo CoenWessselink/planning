@@ -8,6 +8,9 @@
   const stable=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
   function hash(value){let n=2166136261;for(const c of String(value)){n^=c.charCodeAt(0);n=Math.imul(n,16777619);}return(n>>>0).toString(36);}
   const definitions=[
+    ['hierarchyType','Project / subproject / fase / taak',['regeltype','onderdeeltype','row type','record type','hierarchy type']],
+    ['hierarchyCode','Hiërarchiecode',['hierarchiecode','wbs','wbs code','outline code']],
+    ['parentProject','Bovenliggend project',['bovenliggend project','hoofdproject','parent project','parent project id','parent project number']],
     ['projectId','Project-ID',['project id','project uuid','cws id']],
     ['nr','Projectnummer',['projectnummer','project nummer','project nr','projectnr','project number','project no','projektnummer','projekt nr','job number','nr']],
     ['name','Projectnaam',['project','projectnaam','projectomschrijving','projectomschr','project description','project name','projektname','projektbeschreibung','omschrijving','naam','name','description']],
@@ -16,7 +19,9 @@
     ['phase','Fase',['fase','phase','groep','group','etappe']],
     ['client','Opdrachtgever',['opdrachtgever','klant','customer','client','kunde','auftraggeber']],
     ['department','Afdeling',['afdeling','dept','department','abteilung']],
-    ['start','Geplande start',['start','startdatum','geplande start','planned start','start date','beginn','anfang','von']],
+    ['isWorking','Werkbaar / beschikbaar',['werkbaar','beschikbaar','is working','available','arbeitstag','verfugbar']],
+    ['nonWorking','Niet werkbaar / verlof',['niet werkbaar','verlof','afwezig','non working','leave','holiday','abwesend','urlaub']],
+    ['start','Geplande start',['datum','date','start','startdatum','geplande start','planned start','start date','beginn','anfang','von']],
     ['end','Gepland einde',['einde','einddatum','gepland einde','planned finish','end date','finish','ende','bis']],
     ['actualEnd','Werkelijk gereed',['gereed op','actual finish','actual end','completed on','fertig am']],
     ['deadline','Deadline',['deadline','uiterste datum','due date','frist']],
@@ -30,6 +35,8 @@
     ['notes','Notitie',['notitie','notities','opmerking','opmerkingen','note','notes','remark','remarks','bemerkung']],
     ['order','Volgorde',['volgorde','sequence','sort order','reihenfolge']]
   ];
+  const weekdayHours=[['mondayHours','Maandag',['maandag','ma','monday','montag'],'ma'],['tuesdayHours','Dinsdag',['dinsdag','di','tuesday','dienstag'],'di'],['wednesdayHours','Woensdag',['woensdag','wo','wednesday','mittwoch'],'wo'],['thursdayHours','Donderdag',['donderdag','do','thursday','donnerstag'],'do'],['fridayHours','Vrijdag',['vrijdag','vr','friday','freitag'],'vr'],['saturdayHours','Zaterdag',['zaterdag','za','saturday','samstag'],'za'],['sundayHours','Zondag',['zondag','zo','sunday','sonntag'],'zo']];
+  definitions.push(...weekdayHours.map(([id,label,aliases])=>[id,label,aliases]),...(root.CWSSmartImportDerived?.definitions||[]));
   const fields=Object.freeze(definitions.map(([id,label,aliases])=>({id,label,aliases})));
   const ids=new Set(fields.map(f=>f.id));
   function hours(value){
@@ -52,8 +59,9 @@
   function date(value,{year=null,yearConfirmed=false}={}){
     if(!nonempty(value))return {value:null};
     if(typeof value==='number'){
-      if(!Number.isFinite(value)||value<61||value>2958465)return {value:null,error:'DATE_INVALID'};
-      return {value:iso(Date.UTC(1899,11,30)+Math.floor(value)*86400000)};
+      if(!Number.isFinite(value)||value<1||value>2958465)return {value:null,error:'DATE_INVALID'};
+      if(Math.floor(value)===60)return {value:null,error:'DATE_INVALID'};
+      return {value:iso((Math.floor(value)<60?Date.UTC(1899,11,31):Date.UTC(1899,11,30))+Math.floor(value)*86400000)};
     }
     let raw=text(value),m=/^(?:(\d{4})[ /-]*)?(?:w|wk|week|kw|woche)\s*(\d{1,2})(?:[ /-]+(\d{4}))?$/i.exec(raw);
     if(m){
@@ -73,7 +81,8 @@
   function paste(source){
     if(typeof source!=='string'||source.length>10*1024*1024)throw Error('SOURCE_LIMIT');
     const sample=source.split(/\r?\n/).slice(0,20).join('\n');
-    const delimiter=['\t',';',','].map(char=>[char,sample.split(char).length-1]).sort((a,b)=>b[1]-a[1])[0][0];
+    const counts=new Map([['\t',0],[';',0],[',',0]]);let inside=false;for(let i=0;i<sample.length;i++){const c=sample[i];if(c==='\"'){if(inside&&sample[i+1]==='\"')i++;else inside=!inside;}else if(!inside&&counts.has(c))counts.set(c,counts.get(c)+1);}
+    const delimiter=[...counts].sort((a,b)=>b[1]-a[1])[0][0];
     const rows=[];let values=[],part='',quoted=false;
     for(let i=0;i<source.length;i++){
       const c=source[i];
@@ -94,6 +103,7 @@
       return dated&&dated>=nonblank.length*.7?{field:'actualEnd',confidence:.85,reason:'DATE_CONTENT'}:{field:'status',confidence:.7,reason:'STATUS_CONTENT'};
     }
     if(/^(?:week|weeknummer|kw|kalenderweek|calendar week)$/.test(key))return {field:'start',confidence:.8,reason:'WEEK_COLUMN'};
+    if(['voortgang','progress','fortschritt'].includes(key)&&samples.filter(nonempty).length&&samples.filter(nonempty).every(value=>/^\d+(?:[.,]\d+)?\s*%?$/.test(text(value))))return {field:'progress',confidence:.85,reason:'PROGRESS_CONTENT'};
     const result=fields.find(field=>field.aliases.includes(key));
     if(result)return {field:result.id,confidence:['naam','name','omschrijving','nr'].includes(key)?.65:.95,reason:'HEADER_ALIAS'};
     if(/^(?:uren|hours|stunden) (?:per|pro|a) (?:dag|day|tag)$/.test(key))return {field:'hours',confidence:.65,reason:'HOURS_UNIT_REQUIRED'};
@@ -135,26 +145,34 @@
         if(ids.has(field))data[field]=row.values[Number(column)]??'';
         else if(/^custom:[a-zA-Z0-9_-]{1,60}$/.test(field)){data.customFields||={};data.customFields[field.slice(7)]=row.values[Number(column)]??'';}
       }
-      if(row.values.filter(nonempty).length===1&&(nonempty(data.name)||nonempty(data.nr))&&options.target==='tasks'){
+      if(row.values.filter(nonempty).length===1&&(nonempty(data.name)||nonempty(data.nr))&&options.target==='tasks'&&!nonempty(data.hierarchyType)){
         group={nr:text(data.nr),name:text(data.name),sourceRow:row.rowNo};groups.push(group);continue;
       }
-      const record={source:{sheet:sheet.name,row:row.rowNo,file:sheet.sourceFile||options.fileName||'',type:sheet.sourceType||'xlsx',...(row.imageId?{imageId:row.imageId,regions:{}}:{})},raw:clone(data),values:{},issues:[],selected:true};
+      const record={source:{sheet:sheet.name,row:row.rowNo,file:sheet.sourceFile||options.fileName||'',type:sheet.sourceType||'xlsx',...(sheet.pastedAt?{pastedAt:sheet.pastedAt}:{}),...(row.imageId?{imageId:row.imageId,regions:{}}:{})},raw:clone(data),values:{},issues:[],selected:true};
+      for(const [column,field]of Object.entries(mapping))if(field.startsWith('custom:')){record.source.customCells||={};record.source.customCells[field.slice(7)]=clone(row.sourceCellRefs?.[column]||{file:record.source.file,sheet:sheet.originalName||sheet.name,row:row.rowNo,column:Number(column)});}
       for(const field of duplicateMapping)record.issues.push({code:'DUPLICATE_MAPPING',field});
       for(const [field,v]of Object.entries(data)){
         const column=Number(Object.keys(mapping).find(key=>mapping[key]===field));
+        record.source.cells||={};record.source.cells[field]=clone(row.sourceCellRefs?.[column]||{file:record.source.file,sheet:sheet.originalName||sheet.name,row:row.rowNo,column});
         if(row.sourceBoxes?.[column])record.source.regions[field]={...row.sourceBoxes[column],confidence:row.ocrConfidence?.[column]??null,reviewed:row.ocrReviewed?.includes(column)||false};
-        if(nonempty(v)&&row.ocrConfidence?.[column]<75&&!row.ocrReviewed?.includes(column))record.issues.push({code:'OCR_REVIEW_REQUIRED',field});
+        if(nonempty(v)&&(row.ocrConfidence?.[column]<75||row.ocrReviewRequired?.includes(column))&&!row.ocrReviewed?.includes(column))record.issues.push({code:'OCR_REVIEW_REQUIRED',field});
         if(['start','end','actualEnd','deadline','deliveryDate'].includes(field)){
           const proposal=recognition.proposals.find(p=>mapping[p.column]===field);
           const parsed=date(proposal?.reason==='WEEK_COLUMN'&&/^\d{1,2}$/.test(text(v))?'W'+v:v,options);record.values[field]=parsed.value;if(parsed.error)record.issues.push({code:parsed.error,field});
-        }else if(field==='hours'){
-          const parsed=hours(v);record.values.hours=parsed.value;
+        }else if(field==='hours'||weekdayHours.some(([id])=>id===field)){
+          const parsed=hours(v);record.values[field]=parsed.value;if(field!=='hours'&&parsed.value>24)record.issues.push({code:'RESOURCE_DAY_HOURS_INVALID',field});
           if(nonempty(v)&&recognition.proposals.some(p=>mapping[p.column]==='hours'&&p.reason==='HOURS_UNIT_REQUIRED')&&!options.hoursMeaning)record.issues.push({code:'HOURS_UNIT_REQUIRED',field});
           if(parsed.error)record.issues.push({code:parsed.error,field});
         }else if(field==='customFields')record.values[field]=clone(v);
         else record.values[field]=text(v);
       }
+      if(options.target==='hierarchy'){
+        const labelColumn=Object.keys(mapping).find(column=>['task','name'].includes(mapping[column])&&nonempty(row.values[Number(column)])),label=String(row.values[labelColumn]??'');
+        const indented=sheet.styleCells?.some(cell=>cell.indent>0)||sheet.rows.some(item=>/^\s+\S/.test(String(item.values[labelColumn]??'')));
+        if(indented&&labelColumn!==undefined){const style=sheet.styleCells?.find(cell=>cell.row===row.rowNo&&cell.column===Number(labelColumn));record.values.hierarchyIndent=style?.indent??Math.floor((label.match(/^ */)?.[0].length||0)/2);}
+      }
       if(options.target==='tasks'&&!record.values.task&&record.values.name)record.values.task=record.values.name;
+      if(['projects','tasks'].includes(options.target)&&/^(totaal|total|subtotal|subtotaal|grand total|summe|notitie|note|opmerking|voetnoot)(?:\s|$)/.test(norm(record.values.task||record.values.name)))record.issues.push({code:'SOURCE_SUMMARY_REVIEW'});
       if(group&&options.target==='tasks'&&!nonempty(record.values.nr)&&!nonempty(record.values.projectId)){
         record.group=clone(group);
         if(options.inheritGroups){record.values.nr=group.nr;record.values.name=group.name;}else record.issues.push({code:'GROUP_CONFIRM',field:'nr'});
@@ -171,7 +189,7 @@
         }
       }
       if(record.values.start&&record.values.end&&record.values.end<record.values.start)record.issues.push({code:'END_BEFORE_START',field:'end'});
-      const identity=options.target==='tasks'?[record.values.projectId||record.values.nr||record.group?.name,record.values.taskId||record.values.task]:options.target==='resources'?[record.values.email||record.values.person]:[record.values.projectId||record.values.nr||record.values.name];
+      const identity=options.target==='hierarchy'?[record.values.hierarchyCode||record.values.taskId||record.values.nr||record.values.name||record.values.task,record.values.hierarchyType]:options.target==='tasks'?[record.values.projectId||record.values.nr||record.group?.name,record.values.taskId||record.values.task]:options.target==='resources'?[record.values.email||record.values.person]:options.target==='calendar'?[record.values.email||record.values.person||'company',record.values.start,record.values.end,record.values.isWorking,record.values.nonWorking]:[record.values.projectId||record.values.nr||record.values.name];
       record.key=hash(stable([options.target||'projects',...identity.map(norm)]));
       if(seen.has(record.key))record.issues.push({code:'DUPLICATE_SOURCE',field:'nr'});seen.add(record.key);
       if(options.target==='projects'&&!record.values.name&&!record.values.nr)record.issues.push({code:'PROJECT_REQUIRED',field:'name'});
@@ -180,6 +198,75 @@
       result.push(record);issues.push(...record.issues.map(issue=>({...issue,row:row.rowNo})));
     }
     return {records:result,issues,groups};
+  }
+  function gridDate(value,options={},unit='day'){
+    const parsed=date(value,options);if(unit!=='month')return parsed;
+    if(parsed.value)return {value:parsed.value.slice(0,7)+'-01'};
+    const raw=norm(value),months=[['januari','january','januar','jan'],['februari','february','februar','feb'],['maart','march','marz','mar'],['april','apr'],['mei','may','mai'],['juni','june','jun'],['juli','july','jul'],['augustus','august','aug'],['september','sep','sept'],['oktober','october','okt','oct'],['november','nov'],['december','dezember','dec','dez']];
+    let match=/^(\d{4}) (\d{1,2})$/.exec(raw);if(match){const result=match[1]+'-'+match[2].padStart(2,'0')+'-01';return validDate(result)?{value:result}:{value:null,error:'DATE_INVALID'};}
+    match=/^([a-z]+)(?: (\d{4}))?$/.exec(raw);const month=match?months.findIndex(names=>names.includes(match[1])):-1;
+    if(month<0)return parsed;const year=Number(match[2]||(options.yearConfirmed?options.year:0));if(!year)return {value:null,error:'YEAR_REQUIRED',month:true};
+    const result=year+'-'+String(month+1).padStart(2,'0')+'-01';return validDate(result)?{value:result,month:true}:{value:null,error:'DATE_INVALID'};
+  }
+  function gridProposal(sheet,options={}){
+    const recognition=recognize(sheet,{headerRow:options.headerRow??null}),header=sheet.rows.find(row=>row.rowNo===recognition.headerRow),dates=[];
+    for(const [column,value]of (header?.values||[]).entries()){
+      let parsed=date(value,options);if(!parsed.value&&parsed.error!=='YEAR_REQUIRED')parsed=gridDate(value,options,'month');if(parsed.value||parsed.error==='YEAR_REQUIRED')dates.push({column,value:parsed.value,week:!!parsed.week,month:!!parsed.month,error:parsed.error});
+    }
+    const from=Number.isInteger(options.from)?options.from:dates[0]?.column,to=Number.isInteger(options.to)?options.to:dates.at(-1)?.column;
+    const colors=new Set((sheet.styleCells||[]).filter(cell=>cell.fill&&cell.row>recognition.headerRow&&cell.column>=from&&cell.column<=to).map(cell=>cell.fill));
+    if(sheet.rows.some(row=>row.rowNo>recognition.headerRow&&row.values.some((value,column)=>column>=from&&column<=to&&nonempty(value)&&!(sheet.styleCells||[]).some(cell=>cell.row===row.rowNo&&cell.column===column&&cell.fill))))colors.add('text-marker');
+    return {headerRow:recognition.headerRow,from,to,dates,colors:[...colors],suggested:dates.length>=2};
+  }
+  function gridRecords(sheet,recognition,options={}){
+    const config=options.grid||{},proposal=gridProposal(sheet,{...options,headerRow:recognition.headerRow,...config}),header=sheet.rows.find(row=>row.rowNo===recognition.headerRow),from=Number(config.from),to=Number(config.to),issues=[];
+    if(!config.confirmed)issues.push({code:'GRID_CONFIRM_REQUIRED'});
+    if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<from||to>=Math.max(...sheet.rows.map(row=>row.values.length)))issues.push({code:'GRID_RANGE_INVALID'});
+    if(!['day','week','month'].includes(config.unit))issues.push({code:'GRID_UNIT_REQUIRED'});
+    const dates=[];
+    if(!issues.some(issue=>issue.code==='GRID_RANGE_INVALID'))for(let column=from;column<=to;column++){
+      const parsed=gridDate(header?.values[column],options,config.unit);if(!parsed.value)issues.push({code:parsed.error||'DATE_INVALID',column});
+      dates.push({column,start:parsed.value,end:parsed.value?(config.unit==='month'?iso(Date.UTC(Number(parsed.value.slice(0,4)),Number(parsed.value.slice(5,7)),0)):iso(Date.parse(parsed.value+'T00:00:00Z')+(config.unit==='week'?6:0)*86400000)):null});
+      if(parsed.value&&dates.length>1&&dates.at(-2).end>=parsed.value)issues.push({code:'GRID_DATE_ORDER',column});
+    }
+    const mapping=Object.fromEntries(Object.entries(options.mapping||recognition.mapping).filter(([column])=>Number(column)<from||Number(column)>to));
+    const base=records(sheet,recognition,{...options,mapping}),result=[];
+    const fills=new Map((sheet.styleCells||[]).map(cell=>[cell.row+':'+cell.column,cell.fill]));
+    for(const row of base.records){
+      const original=sheet.rows.find(source=>source.rowNo===row.source.row),periods=[];let current=null;const metadata={};
+      const rowIssues=issues.map(issue=>({...issue}));
+      for(const dateColumn of dates){
+        const color=fills.get(row.source.row+':'+dateColumn.column)|| (nonempty(original?.values[dateColumn.column])?'text-marker':null);
+        if(!color){current=null;continue;}const meaning=config.meanings?.[color];
+        if(!meaning||!['ignore','planning','status','department'].includes(meaning.role)){rowIssues.push({code:'GRID_COLOR_REQUIRED',color});current=null;continue;}
+        if(meaning.role==='planning'&&dateColumn.start){
+          if(current&&Date.parse(dateColumn.start+'T00:00:00Z')-Date.parse(current.end+'T00:00:00Z')===86400000){current.end=dateColumn.end;current.columns.push(dateColumn.column);}
+          else{current={start:dateColumn.start,end:dateColumn.end,columns:[dateColumn.column]};periods.push(current);}
+        }else{
+          current=null;
+          if(['status','department'].includes(meaning.role)){
+            if(!text(meaning.value))rowIssues.push({code:'GRID_VALUE_REQUIRED',color});
+            else if(metadata[meaning.role]&&metadata[meaning.role]!==text(meaning.value))rowIssues.push({code:'GRID_VALUES_CONFLICT',field:meaning.role});
+            else metadata[meaning.role]=text(meaning.value);
+          }
+        }
+      }
+      if(periods.length>1&&nonempty(row.values.predecessor))rowIssues.push({code:'GRID_SPLIT_DEPENDENCY'});
+      if(periods.length>1&&typeof row.values.hours==='number'&&!config.splitHoursConfirmed)rowIssues.push({code:'GRID_SPLIT_HOURS_REQUIRED'});
+      const totalDays=periods.reduce((sum,period)=>sum+1+(Date.parse(period.end)-Date.parse(period.start))/86400000,0);let allocated=0;
+      for(const [index,period]of (periods.length?periods:[null]).entries()){
+        const record=clone(row);record.values={...record.values,...metadata};record.issues.push(...rowIssues);record.source.grid={from,to,unit:config.unit,period:index+1,periods:periods.length,columns:period?.columns||[],regions:(period?.columns||[]).flatMap(column=>(original?.rasterBoxes?.[column]||original?.sourceBoxes?.[column])?[{column,...(original.rasterBoxes?.[column]||original.sourceBoxes[column])}]:[]),meanings:clone(config.meanings||{})};
+        if(period){record.values.start=period.start;record.values.end=period.end;}
+        if(periods.length>1){
+          record.values.task=(row.values.task||row.values.name||'')+' · '+(index+1)+'/'+periods.length;
+          record.values.taskId=(row.values.taskId||row.key)+'@'+period.start;
+          record.key=hash(stable([row.key,period.start]));
+          if(typeof row.values.hours==='number'&&config.splitHoursConfirmed){const days=1+(Date.parse(period.end)-Date.parse(period.start))/86400000;record.values.hours=index===periods.length-1?Math.round((row.values.hours-allocated)*1e8)/1e8:Math.round(row.values.hours*days/totalDays*1e8)/1e8;allocated+=record.values.hours;}
+        }
+        result.push(record);
+      }
+    }
+    return {records:result,issues:result.flatMap(row=>row.issues.map(issue=>({...issue,row:row.source.row}))),groups:base.groups,proposal};
   }
   const get=(state,path)=>path.reduce((v,k)=>v?.[k],state);
   function set(state,path,value){let node=state;for(const part of path.slice(0,-1)){if(['__proto__','constructor','prototype'].includes(part))throw Error('UNSAFE_FIELD');node[part]||={};node=node[part];}if(value===undefined)delete node[path.at(-1)];else node[path.at(-1)]=clone(value);}
@@ -191,20 +278,103 @@
     if(v.name)return projects.filter(p=>norm(p.name)===norm(v.name));
     return [];
   }
+  function joinTaskRecords(rows){
+    const groups=new Map(),output=[];
+    for(const input of rows){const row=clone(input),v=row.values||{};if(row.selected===false||row.target!=='tasks'||!v.taskId||!(v.projectId||v.nr)){output.push(row);continue;}const key=stable([v.projectId||v.nr,v.taskId]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
+    for(const group of groups.values()){
+      if(group.length===1){output.push(group[0]);continue;}
+      const parts=new Set(group.map(row=>stable([row.source?.file,row.source?.sheet])));
+      if(parts.size!==group.length){output.push(...group);continue;}
+      const merged=group[0];merged.joinedKeys=group.map(row=>row.key);merged.source.parts=group.map(row=>clone(row.source));merged.issues=group.flatMap(row=>(row.issues||[]).filter(issue=>!['DUPLICATE_SOURCE','TASK_REQUIRED'].includes(issue.code)));
+      for(const row of group.slice(1))for(const [field,value]of Object.entries(row.values)){
+        if(!nonempty(value)&&typeof value!=='number'&&typeof value!=='boolean')continue;
+        if(nonempty(merged.values[field])&&stable(merged.values[field])!==stable(value))merged.issues.push({code:'JOIN_FIELD_CONFLICT',field,parts:group.map(row=>row.source)});
+        else{merged.values[field]=clone(value);if(row.source.cells?.[field]){merged.source.cells||={};merged.source.cells[field]=clone(row.source.cells[field]);}}
+      }
+      if(!merged.values.task)merged.issues.push({code:'TASK_REQUIRED',field:'task'});output.push(merged);
+    }
+    return output;
+  }
+  function missingSourceRows(state,rows){
+    const scopes=new Set(rows.map(row=>stable([row.source?.file,row.source?.sheet]))),seen=new Set(rows.map(row=>row.key)),missing=[];
+    const inspect=(target,id,name,source)=>{if(source?.key&&scopes.has(stable([source.file,source.sheet]))&&!seen.has(source.key))missing.push({target,id,name,source:clone(source)});};
+    for(const project of Object.values(state.projects?.byId||{}))inspect('projects',project.id,project.name,project.importSource);
+    for(const model of Object.values(state.ganttV2?.byProject||{}))for(const task of model.rows||[])inspect('tasks',task.id,task.name,task.importSource);
+    for(const person of state.settings?.tables?.employees||[])inspect('resources',person.id,person.name,person.importSource);
+    for(const resource of Object.values(state.resources?.byId||{}))inspect('resources',resource.id,resource.name,resource.importSource);
+    return missing;
+  }
+  const hierarchyKinds={project:'project',projekt:'project',subproject:'subproject',deelproject:'subproject',teilprojekt:'subproject',phase:'phase',fase:'phase',summary:'phase',task:'task',taak:'task',aufgabe:'task',vorgang:'task'};
+  function hierarchyProposal(values){
+    if(nonempty(values.hierarchyType))return hierarchyKinds[norm(values.hierarchyType)]||'';
+    const code=text(values.hierarchyCode);if(/^\d+(?:[.\/-]\d+){0,3}$/.test(code))return ['project','subproject','phase','task'][code.split(/[.\/-]/).length-1];
+    if(Number.isInteger(values.hierarchyIndent)&&values.hierarchyIndent>=0&&values.hierarchyIndent<=3)return ['project','subproject','phase','task'][values.hierarchyIndent];
+    return '';
+  }
+  function hierarchyRows(state,rows,options){
+    const output=clone(rows),known=new Map(),remember=project=>{for(const key of [project.id,project.nr])if(nonempty(key)){const normalized=norm(key);known.set(normalized,[...(known.get(normalized)||[]).filter(p=>p.id!==project.id),project]);}};
+    for(const project of Object.values(state.projects?.byId||{}))remember(project);
+    let rootId='',currentId='',phase='';
+    for(const row of output){
+      const v=row.values,kind=hierarchyProposal(v);
+      if(row.selected===false){if(kind==='project'){rootId='';currentId='';phase='';}else if(kind==='subproject'){currentId='';phase='';}else if(kind==='phase')phase='';continue;}
+      row.hierarchyProposal=kind;row.source.hierarchy={kind,code:v.hierarchyCode||'',...(Number.isInteger(v.hierarchyIndent)?{indent:v.hierarchyIndent}:{}),parentProjectId:''};
+      const issue=code=>row.issues.push({code});
+      if(!kind){issue('HIERARCHY_TYPE_REQUIRED');continue;}
+      if(!options.hierarchyConfirmed)issue('HIERARCHY_CONFIRM_REQUIRED');
+      v.hierarchyType=kind;
+      if(['project','subproject'].includes(kind)){
+        row.target='projects';v.name=v.name||v.task;const matches=resolveProject(state,row,options);let id=matches[0]?.id||'IMP-'+row.key;
+        if(matches.length>1)issue('PROJECT_AMBIGUOUS');
+        if(!v.name&&!v.nr)issue('PROJECT_REQUIRED');
+        if(kind==='subproject'){
+          const parents=v.parentProject?known.get(norm(v.parentProject))||[]:rootId?[{id:rootId}]:[];
+          if(parents.length!==1||parents[0].id===id)issue('HIERARCHY_PARENT_REQUIRED');
+          else{v.parentProjectId=parents[0].id;row.source.hierarchy.parentProjectId=parents[0].id;}
+        }else{rootId=id;v.parentProjectId='';}
+        currentId=id;phase='';remember({id,nr:v.nr});
+      }else{
+        row.target='tasks';v.task=v.task||v.name;
+        const explicit=v.projectId||v.nr,projects=explicit?known.get(norm(explicit))||[]:currentId?[{id:currentId}]:[];
+        if(projects.length!==1)issue('PROJECT_MATCH_REQUIRED');else{v.projectId=projects[0].id;if(explicit&&currentId!==v.projectId){currentId=v.projectId;phase='';}}
+        if(kind==='phase'){phase=v.task;v.phase='';}else if(phase&&!v.phase)v.phase=phase;
+        row.source.hierarchy.parentProjectId=v.projectId||'';
+      }
+    }
+    return output;
+  }
   function buildPlan(state,rows,options={}){
+    if(options.target==='hierarchy')rows=hierarchyRows(state,rows,options);
+    const vanished=missingSourceRows(state,rows);
+    if(options.joinMatchingTasks)rows=joinTaskRecords(rows.map(row=>({...row,target:row.target||options.target||'projects'})));
+    const resolvedCalendar=options.calendar||{...(state.settings?.calendar||{}),workweek:root.CWS?.calendar?.workweek?.(state)||state.settings?.calendar?.workweek};
+    if(root.CWSSmartImportDerived)rows=root.CWSSmartImportDerived.deriveRecords(rows,{state,calendar:resolvedCalendar,derivedConfirmed:!!options.derivedConfirmed});
     const target=options.target||'projects',draft=clone(state),touched=new Map(),items=[],errors=[];
     const touch=path=>{const key=stable(path);if(!touched.has(key))touched.set(key,{path,before:clone(get(state,path))});};
     const change=(path,value)=>{touch(path);set(draft,path,value);};
+    const selected=field=>!options.updateFields||options.updateFields.includes(field), clearing=field=>options.clearFields?.includes(field);
     const update=(old,v,allowed,rename={})=>{
-      const next=clone(old);for(const field of allowed){if(options.updateFields&&!options.updateFields.includes(field))continue;const key=rename[field]||field;
-        if(nonempty(v[field])||typeof v[field]==='number'||options.clearFields?.includes(field))next[key]=v[field]??'';
+      const next=clone(old);for(const field of allowed){if(!Object.hasOwn(v,field))continue;const key=rename[field]||field;
+        if(field==='customFields'&&v[field]&&typeof v[field]==='object'){for(const [id,value]of Object.entries(v[field]))if((selected(field)||selected('custom:'+id))&&(nonempty(value)||clearing(field)||clearing('custom:'+id))){next[key]||={};next[key][id]=clone(value);}continue;}
+        if(selected(field)&&(nonempty(v[field])||typeof v[field]==='number'||clearing(field)))next[key]=clone(v[field]);
       }return next;
     };
-    for(const row of rows.filter(r=>r.selected!==false)){
-      const item={key:row.key,source:row.source,action:'skip',diff:[],issues:clone(row.issues||[])};items.push(item);
+    const contextFields=['projectId','nr','name','hierarchyType','hierarchyCode','hierarchyIndent','parentProject','parentProjectId'];
+    const targetFields={projects:[...contextFields,'client','start','end','actualEnd','deadline','deliveryDate','hours','notes','customFields','status'],tasks:[...contextFields,'taskId','task','phase','department','hours','notes','customFields','actualEnd','deadline','deliveryDate','progress','actualHours','remainingHours','plannedHours','machineHours','quantity','duration','milestone','person','status','start','end','predecessor','peopleCount','hoursPerPersonDay','effortFormula','deriveFrom'],resources:['name','person','email','kind','department','notes','customFields','hours',...weekdayHours.map(([id])=>id)],calendar:['person','email','start','end','isWorking','nonWorking','duration']};
+    const done=value=>/^(gereed|klaar|done|completed|fertig|ja|yes)$/.test(norm(value));
+    const projectStatus=value=>done(value)?'Gereed':/^(ingepland|planned|geplant|in uitvoering|in progress|in bearbeitung)$/.test(norm(value))?'Ingepland':/^(in te plannen|te plannen|not planned|not started|niet gestart|nicht geplant|nee|no)$/.test(norm(value))?'In te plannen':null;
+
+    const priority={projects:0,resources:1,tasks:2,calendar:3};
+    for(const row of rows.filter(r=>r.selected!==false).slice().sort((a,b)=>(priority[a.target||target]??9)-(priority[b.target||target]??9))){
+      const target=row.target||options.target||'projects';
+      const item={key:row.key,joinedKeys:row.joinedKeys,source:row.source,target,action:'skip',diff:[],issues:clone(row.issues||[])};items.push(item);
       if(item.issues.length){errors.push(...item.issues.map(issue=>({...issue,source:row.source})));continue;}
       const v=row.values,matches=resolveProject(draft,row,options);
+      const unsupported=Object.keys(v).filter(field=>selected(field)&&(nonempty(v[field])||clearing(field))&&!targetFields[target]?.includes(field));
+      if(unsupported.length){for(const field of unsupported){const issue={code:'FIELD_TARGET_UNSUPPORTED',field,source:row.source};item.issues.push(issue);errors.push(issue);}continue;}
+      const incoming=field=>Object.hasOwn(v,field)&&selected(field)&&(nonempty(v[field])||typeof v[field]==='number'||clearing(field));
       try{
+        if(['projects','tasks'].includes(target)&&incoming('status')&&!nonempty(v.status))throw Error('STATUS_UNKNOWN');
         if(target==='projects'){
           if(matches.length>1)throw Error('PROJECT_AMBIGUOUS');
           const old=matches[0],id=old?.id||'IMP-'+row.key;
@@ -212,9 +382,11 @@
           if(options.mode==='update'&&!old)continue;
           if(!old&&!v.name&&!v.nr)throw Error('PROJECT_REQUIRED');
           const next=update(old||{id,nr:v.nr||'',name:v.name||v.nr,status:'In te plannen'},v,['nr','name','client','start','end','actualEnd','deadline','deliveryDate','hours','notes','customFields'],{hours:'needHours'});
-          // Status is validated explicitly; a blank source cannot reopen completed work.
-          if(nonempty(v.status)&&!['gereed','completed','done','fertig'].includes(norm(old?.status))&&(!options.updateFields||options.updateFields.includes('status'))){
-            const status=norm(v.status);next.status=/^(gereed|klaar|done|completed|fertig|ja|yes)$/.test(status)?'Gereed':/^(ingepland|planned|geplant)$/.test(status)?'Ingepland':'In te plannen';
+          if(v.hierarchyType==='subproject'&&(!old||selected('hierarchyType')||selected('parentProject'))){if(!draft.projects?.byId?.[v.parentProjectId]||v.parentProjectId===id)throw Error('HIERARCHY_PARENT_REQUIRED');next.parentProjectId=v.parentProjectId;next.projectKind='subproject';}
+          if(v.hierarchyType==='project'&&(!old||selected('hierarchyType'))){next.parentProjectId='';next.projectKind='project';}
+          if(incoming('status')&&nonempty(v.status)){
+            const status=projectStatus(v.status);if(!status)throw Error('STATUS_UNKNOWN');
+            if(done(old?.status)&&status!=='Gereed'&&!options.reopenCompleted)throw Error('COMPLETED_STATUS_REVIEW');next.status=status;
           }
           if(!old||stable(old)!==stable(next)){
             next.importSource={...row.source,key:row.key};change(['projects','byId',id],next);
@@ -224,40 +396,74 @@
         }else if(target==='tasks'){
           if(matches.length!==1)throw Error(matches.length?'PROJECT_AMBIGUOUS':'PROJECT_MATCH_REQUIRED');
           const pid=matches[0].id,model=clone(draft.ganttV2?.byProject?.[pid]||{rows:[],sched:{},revisions:[]});
+          if(v.hierarchyType==='phase'){
+            if(!v.task)throw Error('TASK_REQUIRED');
+            if(nonempty(v.hours)||v.start||v.end)throw Error('HIERARCHY_PHASE_VALUES');
+            const candidates=model.rows.filter(r=>r.importSource?.key===row.key||['summary','phase'].includes(r.type)&&norm(r.name)===norm(v.task));if(candidates.length>1)throw Error('PHASE_AMBIGUOUS');const old=candidates[0],id=old?.id||'IMPF-'+row.key;
+            if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
+            const next=update(old||{id,type:'summary',level:0,name:v.task,department:'(Geen)'},v,['task','department','notes','customFields'],{task:'name'});
+            if(stable(old)!==stable(next)){next.importSource={...row.source,key:row.key};if(old)model.rows[model.rows.indexOf(old)]=next;else model.rows.push(next);change(['ganttV2','byProject',pid],model);item.action=old?'update':'add';item.id=id;item.projectId=pid;item.diff=[{field:'phase',before:old||null,after:next}];}continue;
+          }
           const candidates=model.rows.filter(t=>v.taskId?(String(t.id)===v.taskId||t.importSource?.taskId===v.taskId||t.importSource?.key===row.key):t.importSource?.key===row.key||norm(t.name)===norm(v.task));
           if(candidates.length>1)throw Error('TASK_AMBIGUOUS');const old=candidates[0],id=old?.id||'IMPT-'+row.key;
           if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
-          const next=update(old||{id,type:'task',level:0,name:v.task,department:'(Geen)',hoursMode:'manual',manualHours:null,hours:null,status:'Niet gestart'},v,['task','department','hours','notes','customFields','actualEnd','deadline','deliveryDate'],{task:'name',hours:'manualHours'});
+          const next=update(old||{id,type:'task',level:0,name:v.task,department:'(Geen)',hoursMode:'manual',manualHours:null,hours:null,status:'Niet gestart'},v,['task','department','hours','notes','customFields','actualEnd','deadline','deliveryDate','progress','actualHours','remainingHours','plannedHours','machineHours','quantity','duration','milestone'],{task:'name',hours:'manualHours'});
           if(!next.department)next.department='(Geen)';
-          if(v.hours!==null&&v.hours!==undefined&&nonempty(v.hours)){next.hours=Number(v.hours);next.hoursMode='manual';next.hoursSource='manual';}
-          const sc=clone(model.sched[id]||{});
-          for(const field of ['start','end'])if(v[field]&&(!options.updateFields||options.updateFields.includes(field)))sc[field]=v[field];
+          if(nonempty(v.person)&&(!options.updateFields||options.updateFields.includes('person'))){const resources=[...(draft.settings?.tables?.employees||[]),...Object.values(draft.resources?.byId||{})],matched=[];for(const name of String(v.person).split(/[;|]+/).map(text).filter(Boolean)){const matches=[...new Map(resources.filter(resource=>resource.id===name||norm(resource.name)===norm(name)||norm(resource.email)===norm(name)).map(resource=>[resource.id,resource])).values()];if(matches.length!==1)throw Error(matches.length?'PERSON_AMBIGUOUS':'PERSON_MATCH_REQUIRED');matched.push(matches[0].id);}next.resourceIds=[...new Set(matched)];next.resourceId=next.resourceIds[0]||'';}
+          if(nonempty(v.status)&&(!options.updateFields||options.updateFields.includes('status'))){const status=norm(v.status);if(/^(gereed|klaar|done|completed|fertig|ja|yes)$/.test(status))next.status='Gereed';else if(/^(in uitvoering|in progress|started|bezig|in bearbeitung)$/.test(status))next.status='In uitvoering';else if(/^(niet gestart|not started|gepland|planned|geplant|nee|no)$/.test(status))next.status='Niet gestart';else throw Error('STATUS_UNKNOWN');}
+          if(typeof v.progress==='number'&&(!options.updateFields||options.updateFields.includes('progress'))){if(nonempty(v.status)&&((v.progress<100&&next.status==='Gereed')||(v.progress===100&&next.status!=='Gereed')))throw Error('PROGRESS_STATUS_CONFLICT');if(!nonempty(v.status))next.status=v.progress>=100?'Gereed':v.progress>0?'In uitvoering':'Niet gestart';}
+          if(incoming('hours')){next.hours=v.hours===null||v.hours===''?null:Number(v.hours);next.manualHours=next.hours;next.hoursMode='manual';next.hoursSource='manual';}
+          if(done(old?.status)&&next.status!=='Gereed'&&!options.reopenCompleted)throw Error('COMPLETED_STATUS_REVIEW');
+          const sc=clone(model.sched[id]||{}),scheduleChanged=!old||['start','end','milestone','duration'].some(incoming);
+          for(const field of ['start','end'])if(incoming(field)){if(v[field])sc[field]=v[field];else delete sc[field];}
+          if(next.milestone&&(incoming('milestone')||incoming('hours'))&&(Number(next.hours)>0||Number(next.manualHours)>0))throw Error('MILESTONE_HOURS_CONFLICT');
+          if(scheduleChanged&&next.milestone){if(validDate(sc.start)&&!sc.end)sc.end=sc.start;if(validDate(sc.end)&&!sc.start)sc.start=sc.end;if(sc.start!==sc.end)throw Error('MILESTONE_DATES_CONFLICT');next.duration=0;}
           const dated=validDate(sc.start)&&validDate(sc.end);
           if(dated&&sc.end<sc.start)throw Error('END_BEFORE_START');
           // Missing dates are deliberate work stock. Retain any known endpoint,
           // but never manufacture today, a duration or a capacity allocation.
-          next.unscheduled=!dated;
+          if(scheduleChanged)next.unscheduled=!dated;
           const weekdays=d=>{const day=(new Date(d+'T00:00:00Z').getUTCDay()+6)%7+1,cal=draft.settings?.calendar||{};return typeof cal.overrides?.[d]==='boolean'?!cal.overrides[d]:(cal.workweek?.[day]??(day<=5));};
           if(dated&&Date.parse(sc.end)-Date.parse(sc.start)>3660*86400000)throw Error('SOURCE_LIMIT');
-          let workdays=0;if(dated)for(let n=Date.parse(sc.start+'T00:00:00Z'),end=Date.parse(sc.end+'T00:00:00Z');n<=end;n+=86400000)if(weekdays(iso(n)))workdays++;
-          sc.workdays=workdays;if(dated)sc.explicitRange=true;
-          if(dated&&!workdays)throw Error('NO_WORKDAYS');
-          if(!old||stable(old)!==stable(next)||stable(model.sched[id])!==stable(sc)||nonempty(v.predecessor)){
-            next.importSource={...row.source,key:row.key,taskId:v.taskId||old?.importSource?.taskId||''};
+          let workdays=0;if(scheduleChanged&&dated)for(let n=Date.parse(sc.start+'T00:00:00Z'),end=Date.parse(sc.end+'T00:00:00Z');n<=end;n+=86400000)if(weekdays(iso(n)))workdays++;
+          if(scheduleChanged){if(dated){sc.workdays=next.milestone?0:workdays;sc.explicitRange=true;}else{delete sc.workdays;delete sc.explicitRange;}if(dated&&!workdays&&!next.milestone)throw Error('NO_WORKDAYS');}
+          if(incoming('phase')){
             if(nonempty(v.phase)){
-              const phases=model.rows.filter(t=>['summary','phase'].includes(t.type)&&norm(t.name)===norm(v.phase));
-              if(phases.length>1)throw Error('PHASE_AMBIGUOUS');
-              const phase=phases[0]||{id:'IMPF-'+hash(pid+'|'+norm(v.phase)),name:v.phase,type:'summary',level:0,department:next.department};
-              if(!phases.length)model.rows.push(phase);next.parent=phase.id;next.level=1;
-            }
+              const phases=model.rows.filter(t=>['summary','phase'].includes(t.type)&&norm(t.name)===norm(v.phase));if(phases.length>1)throw Error('PHASE_AMBIGUOUS');
+              const phase=phases[0]||{id:'IMPF-'+hash(pid+'|'+norm(v.phase)),name:v.phase,type:'summary',level:0,department:next.department};if(!phases.length)model.rows.push(phase);next.parent=phase.id;next.parentId=phase.id;next.level=1;
+            }else{delete next.parent;delete next.parentId;next.level=0;}
+          }
+          if(!old||stable(old)!==stable(next)||stable(model.sched[id])!==stable(sc)||incoming('predecessor')){
+            next.importSource={...row.source,key:row.key,taskId:v.taskId||old?.importSource?.taskId||''};
             if(old)model.rows[model.rows.indexOf(old)]=next;else model.rows.push(next);
             if(sc.start||sc.end)model.sched[id]=sc;else delete model.sched[id];change(['ganttV2','byProject',pid],model);
-            item.action=old?'update':'add';item.id=id;item.projectId=pid;item.predecessor=nonempty(v.predecessor)?v.predecessor:null;
+            item.action=old?'update':'add';item.id=id;item.projectId=pid;item.predecessor=incoming('predecessor')?v.predecessor||'':null;
             item.diff=[{field:'task',before:old||null,after:next},{field:'schedule',before:get(state,['ganttV2','byProject',pid,'sched',id])||null,after:model.sched[id]||null}];
+          }
+        }else if(target==='calendar'){
+          if(!options.calendarConfirmed)throw Error('CALENDAR_CONFIRM_REQUIRED');
+          const start=v.start,end=v.end||v.start;if(!validDate(start)||!validDate(end)||end<start)throw Error('CALENDAR_DATES_REQUIRED');
+          if(Date.parse(end)-Date.parse(start)>366*86400000)throw Error('SOURCE_LIMIT');
+          let nonWorking;
+          const yes=value=>/^(ja|yes|true|1|waar|oui)$/.test(norm(value)),no=value=>/^(nee|no|false|0|onwaar|nein)$/.test(norm(value));
+          if(nonempty(v.nonWorking)){if(yes(v.nonWorking))nonWorking=true;else if(no(v.nonWorking))nonWorking=false;}
+          if(nonempty(v.isWorking)){const value=yes(v.isWorking)?false:no(v.isWorking)?true:undefined;if(value===undefined||nonWorking!==undefined&&value!==nonWorking)throw Error('CALENDAR_MEANING_REQUIRED');nonWorking=value;}
+          if(nonWorking===undefined)throw Error('CALENDAR_MEANING_REQUIRED');
+          const personal=options.calendarScope==='personal';let employee;
+          if(personal){const people=draft.settings?.tables?.employees||[],matches=people.filter(person=>v.email?norm(person.email)===norm(v.email):norm(person.name)===norm(v.person));if(matches.length!==1)throw Error(matches.length?'PERSON_AMBIGUOUS':'PERSON_MATCH_REQUIRED');employee=matches[0];}
+          else if(v.person||v.email)throw Error('CALENDAR_SCOPE_CONFLICT');
+          const before=clone(personal?employee.overrides||{}:draft.settings?.calendar?.overrides||{}),overrides=clone(before);
+          for(let day=Date.parse(start+'T00:00:00Z');day<=Date.parse(end+'T00:00:00Z');day+=86400000)overrides[iso(day)]=nonWorking;
+          if(stable(before)!==stable(overrides)){
+            if(personal){const people=draft.settings.tables.employees;change(['settings','tables','employees'],people.map(person=>person.id===employee.id?{...person,overrides}:person));}
+            else if(draft.settings?.calendar)change(['settings','calendar','overrides'],overrides);else change(['settings','calendar'],{overrides});
+            item.action=Object.keys(before).some(day=>day>=start&&day<=end)?'update':'add';item.id=employee?.id||'company-calendar';item.diff=[{field:'calendar',before:{scope:employee?.name||'company',overrides:before},after:{scope:employee?.name||'company',overrides}}];
           }
         }else if(target==='resources'){
           const kindMap={employee:'employee',medewerker:'employee',werknemer:'employee',mitarbeiter:'employee',machine:'machine',maschine:'machine',middel:'tool',equipment:'tool',tool:'tool',gereedschap:'tool',vehicle:'vehicle',voertuig:'vehicle',bus:'vehicle',workspace:'workspace',werkplek:'workspace'};
+          if(nonempty(v.hours))throw Error('RESOURCE_HOURS_MEANING_REQUIRED');
           const rawKind=norm(v.kind),kind=rawKind?kindMap[rawKind]:(options.resourceType||'employee');
+          if(kind!=='employee'&&weekdayHours.some(([id])=>nonempty(v[id])))throw Error('RESOURCE_DAY_HOURS_INVALID');
           if(!['employee','machine','tool','vehicle','workspace'].includes(kind))throw Error('RESOURCE_TYPE_UNKNOWN');
           const people=kind==='employee'?(draft.settings?.tables?.employees||[]):Object.values(draft.resources?.byId||{}).filter(r=>r.type===kind);
           const email=norm(v.email),name=norm(v.person);
@@ -266,7 +472,7 @@
           if(!old&&!options.createResources)throw Error('RESOURCE_CREATE_CONFIRM');
           if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
           const initial=kind==='employee'?{id:'IMPE-'+row.key,name:v.person,dept:'',active:true,ma:0,di:0,wo:0,do:0,vr:0,za:0,zo:0}:{id:'IMPR-'+row.key,name:v.person,type:kind,dept:'',active:true,planningMode:'unique',quantity:1,unit:'stuks'};
-          const next=update(old||initial,v,['person','email','department','notes','customFields'],{person:'name',department:'dept'});
+          const next=update(old||initial,v,['person','email','department','notes','customFields',...weekdayHours.map(([id])=>id)],{person:'name',department:'dept',...Object.fromEntries(weekdayHours.map(([id,,,day])=>[id,day]))});
           if(v.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email))throw Error('EMAIL_INVALID');
           if(!old||stable(old)!==stable(next)){
             next.importSource={...row.source,key:row.key};
@@ -284,9 +490,9 @@
     }
     // Resolve links only after every task has a stable ID. A missing or ambiguous
     // reference, self-link or cycle blocks the entire proposal.
-    if(target==='tasks')for(const pid of new Set(items.map(item=>item.projectId).filter(Boolean))){
+    if(['tasks','mixed','hierarchy'].includes(target))for(const pid of new Set(items.map(item=>item.projectId).filter(Boolean))){
       const model=clone(draft.ganttV2.byProject[pid]);
-      for(const item of items.filter(i=>i.projectId===pid&&i.predecessor!==null)){
+      for(const item of items.filter(i=>i.projectId===pid&&i.predecessor!==null&&i.predecessor!==undefined)){
         const task=model.rows.find(t=>t.id===item.id),refs=[];
         for(const raw of String(item.predecessor||'').split(/[;,]+/).map(text).filter(Boolean)){
           const relation=/^(.*?)(FS|SS|FF|SF)([+-]\d+)?$/i.exec(raw),key=relation?relation[1]:raw;
@@ -300,18 +506,19 @@
       if(engine?.parse){const visited=new Set(),pending=new Set();const visit=id=>{if(pending.has(id))throw Error('DEPENDENCY_CYCLE');if(visited.has(id))return;pending.add(id);for(const ref of engine.parse(model.rows.find(t=>t.id===id)?.predecessor||''))visit(ref.id);pending.delete(id);visited.add(id);};try{model.rows.forEach(t=>visit(t.id));}catch(e){errors.push({code:e.message});}}
       change(['ganttV2','byProject',pid],model);
     }
-    if(target==='tasks')for(const item of items.filter(i=>i.projectId&&i.id)){
+    if(['tasks','mixed','hierarchy'].includes(target))for(const item of items.filter(i=>i.projectId&&i.id)){
       const a=state.ganttV2?.byProject?.[item.projectId],b=draft.ganttV2?.byProject?.[item.projectId];
-      if(stable(a?.rows?.find(r=>r.id===item.id))===stable(b?.rows?.find(r=>r.id===item.id))&&stable(a?.sched?.[item.id])===stable(b?.sched?.[item.id])){item.action='skip';item.diff=[];}
+      if(stable(a?.rows?.find(r=>r.id===item.id))===stable(b?.rows?.find(r=>r.id===item.id))&&stable(a?.sched?.[item.id])===stable(b?.sched?.[item.id])){item.action='skip';item.diff=[];}else{const diff=item.diff.find(diff=>diff.field==='task');if(diff)diff.after=clone(b?.rows?.find(r=>r.id===item.id));}
     }
+    if(target==='hierarchy')for(const project of Object.values(draft.projects?.byId||{})){const seen=new Set([project.id]);let parent=project.parentProjectId;while(parent){if(seen.has(parent)){errors.push({code:'HIERARCHY_CYCLE'});break;}seen.add(parent);parent=draft.projects?.byId?.[parent]?.parentProjectId;}}
     const operations=[...touched.values()].map(item=>({...item,after:clone(get(draft,item.path))})).filter(item=>stable(item.before)!==stable(item.after));
     const counts={add:0,update:0,skip:0};items.forEach(item=>counts[item.action]++);
-    return {version:1,target,items,operations,errors,counts,ok:errors.length===0};
+    return {version:1,target,items,operations,errors,counts,vanished,ok:errors.length===0};
   }
   function apply(state,plan,{undo=false}={}){
     if(!plan?.ok||plan.version!==1)throw Error('PLAN_INVALID');
     for(const op of plan.operations)if(stable(get(state,op.path))!==stable(undo?op.after:op.before))throw Error('IMPORT_CONFLICT');
     const draft=clone(state);for(const op of plan.operations)set(draft,op.path,undo?op.before:op.after);return draft;
   }
-  root.CWSSmartImportModel=Object.freeze({fields,norm,hash,stable,hours,date,validDate,weekStart,paste,recognize,records,buildPlan,apply});
+  root.CWSSmartImportModel=Object.freeze({fields,norm,hash,stable,hours,date,validDate,weekStart,paste,recognize,records,gridProposal,gridRecords,hierarchyProposal,buildPlan,apply});
 })(typeof window==='undefined'?globalThis:window);

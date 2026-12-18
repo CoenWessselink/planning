@@ -48,3 +48,16 @@ test("JSON-complexiteit en auditmetadata zijn begrensd", () => {
   const circular = {}; circular.self = circular;
   assert.throws(() => assertJsonComplexity(circular), error => error?.code === "JSON_CIRCULAR");
 });
+
+
+test("canonical resource aliases preserve per-booking types and input state", () => {
+  const resources = [{id:'person',type:'employee'}, {id:'crane',type:'machine'}, {id:'clamp',type:'tool'}, {id:'van',type:'vehicle'}, {id:'bay',type:'workspace'}];
+  const source = {schemaVersion:12,settings:{tables:{}},projects:{byId:{P:{id:'P'}}},resources:{byId:Object.fromEntries(resources.map(row=>[row.id,{...row,name:row.id}]))},planningAssignments:Array.from({length:40},(_,index)=>({id:'booking'+index,dayPlanningVersion:1,projectId:'P',date:'2026-12-07',departmentId:'D',hours:1,employeeIds:['person'],resourceBookings:resources.slice(1).filter((_,i)=>(i+index)%2===0).map(row=>({resourceId:row.id,quantity:1})),equipmentIds:['stale'],toolIds:['stale'],vehicleIds:['stale'],workspaceIds:['stale']}))};
+  const original=structuredClone(source),clean=sanitizeStateObject(source);
+  for(let i=0;i<clean.planningAssignments.length;i++){
+    const expected=globalThis.CWS_DayPlanningModel.materialize(original,original.planningAssignments[i]);
+    for(const field of ['equipmentIds','toolIds','vehicleIds','workspaceIds'])assert.deepEqual(clean.planningAssignments[i][field],expected[field]);
+    assert.deepEqual(clean.planningAssignments[i].resourceBookings,original.planningAssignments[i].resourceBookings);
+  }
+  assert.deepEqual(source,original);
+});
