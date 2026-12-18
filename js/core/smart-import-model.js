@@ -22,6 +22,9 @@
     ['deadline','Deadline',['deadline','uiterste datum','due date','frist']],
     ['deliveryDate','Gewenste leverdatum',['leverdatum','gewenste leverdatum','delivery date','desired delivery','liefertermin']],
     ['hours','Benodigde uren',['uren','uur','uren totaal','benodigde uren','begroot','hours','estimated hours','total hours','stunden','aufwand','80u']],
+    ['duration','Duur in dagen',['duur','duur in dagen','duur dagen','duur werkdagen','duur in werkdagen','dagen','aantal dagen','duration','duration days','workdays','dauer','dauer tage']],
+    ['personCount','Aantal personen',['aantal personen','aantal medewerkers','personen','number of people','crew size','people count','personenanzahl','mitarbeiteranzahl']],
+    ['hoursPerDay','Uren per persoon per werkdag',['uren per persoon per werkdag','uren per persoon per dag','uren per medewerker per dag','uren p p per dag','hours per person per day','hours per person per working day','stunden pro person pro tag']],
     ['status','Status',['status','voortgang','progress','fortschritt']],
     ['predecessor','Voorgangers',['voorganger','voorgangers','predecessor','predecessors','afhankelijkheid','dependencies','vorganger','vorganger id']],
     ['person','Medewerker / middel',['medewerker','werknemer','employee','resource','medewerkersnaam','mittel','mitarbeiter','personeel']],
@@ -34,7 +37,7 @@
   const ids=new Set(fields.map(f=>f.id));
   const supported=Object.freeze({
     projects:new Set(['projectId','nr','name','client','start','end','actualEnd','deadline','deliveryDate','hours','status','notes','customFields']),
-    tasks:new Set(['projectId','nr','name','taskId','task','phase','department','start','end','actualEnd','deadline','deliveryDate','hours','status','predecessor','notes','customFields']),
+    tasks:new Set(['projectId','nr','name','taskId','task','phase','department','start','end','actualEnd','deadline','deliveryDate','hours','duration','personCount','hoursPerDay','milestone','status','predecessor','notes','customFields']),
     resources:new Set(['person','name','email','kind','department','notes','customFields'])
   });
   const statusAliases={
@@ -88,6 +91,73 @@
       return validDate(raw)?{value:raw}:{value:null,error:'DATE_INVALID'};
     }
     return {value:null,error:'DATE_INVALID'};
+  }
+  function workingDate(day,calendar={}){
+    const weekday=(new Date(day+'T00:00:00Z').getUTCDay()+6)%7+1,override=calendar.overrides?.[day];
+    return typeof override==='boolean'?!override:(calendar.workweek?.[weekday]??weekday<=5);
+  }
+  function periodDays(start,end,calendar){
+    const first=Date.parse(start+'T00:00:00Z'),last=Date.parse(end+'T00:00:00Z');
+    if(!validDate(start)||!validDate(end)||last<first)return null;
+    if(last-first>3660*86400000)return null;
+    let days=0;for(let value=first;value<=last;value+=86400000)if(workingDate(iso(value),calendar))days++;
+    return days;
+  }
+  function deriveTaskValues(record,options){
+    const v=record.values,calendar=options.calendar||{},add=(code,field)=>record.issues.push({code,field}),explain=[];
+    const duration=v.duration,hasDuration=Number.isInteger(duration)&&duration>=0;
+    if(hasDuration){
+      const mode=options.durationMeaning;
+      if(duration&&!['workdays','calendar'].includes(mode))add('DURATION_UNIT_REQUIRED','duration');
+      else{
+        const start=validDate(v.start||'')?v.start:'',end=validDate(v.end||'')?v.end:'';
+        if(start||end){
+          if(duration===0){
+            if(start&&end&&start!==end)add('MILESTONE_RANGE_CONFLICT','duration');
+            else{v.start=v.end=start||end;explain.push({kind:'dates',start:v.start,end:v.end,duration:0,unit:'milestone'});}
+          }else if(start&&end){
+            const count=mode==='calendar'?(Date.parse(end)-Date.parse(start))/86400000+1:periodDays(start,end,calendar);
+            if(count!==duration)add('DURATION_RANGE_CONFLICT','duration');
+          }else{
+            const anchor=start||end,direction=start?1:-1;
+            if(mode==='workdays'&&!workingDate(anchor,calendar))add('DURATION_ANCHOR_CLOSED',start?'start':'end');
+            else{
+              let count=0,boundary='';const first=Date.parse(anchor+'T00:00:00Z');
+              for(let step=0;step<=3660;step++){
+                const day=iso(first+direction*step*86400000);if(!validDate(day))break;
+                if(mode==='calendar'||workingDate(day,calendar))count++;
+                if(count===duration){boundary=day;break;}
+              }
+              if(!boundary)add('SOURCE_LIMIT','duration');
+              else{v.start=start||boundary;v.end=end||boundary;explain.push({kind:'dates',start:v.start,end:v.end,duration,unit:mode});}
+            }
+          }
+        }
+        v.milestone=duration===0;
+        if(v.milestone&&!start&&!end)explain.push({kind:'milestone',duration:0});
+      }
+    }
+    const usesPeople=nonempty(v.personCount)||nonempty(v.hoursPerDay)||options.hoursMeaning==='person-day';
+    if(usesPeople){
+      const people=v.personCount,rate=v.hoursPerDay??(options.hoursMeaning==='person-day'?v.hours:null);
+      if(!Number.isInteger(people)||people<1)add('PERSON_COUNT_REQUIRED','personCount');
+      if(rate==null||!Number.isFinite(rate)||rate<0||rate>24)add('PERSON_DAY_HOURS_REQUIRED','hoursPerDay');
+      const days=validDate(v.start||'')&&validDate(v.end||'')?periodDays(v.start,v.end,calendar):hasDuration&&(options.durationMeaning==='workdays'||duration===0)?duration:null;
+      if(days===null)add('UNIT_PERIOD_REQUIRED','duration');
+      if(Number.isInteger(people)&&people>0&&Number.isFinite(rate)&&rate>=0&&rate<=24&&days!==null){
+        const total=Math.round(people*rate*days*1e6)/1e6;
+        if(!Number.isFinite(total)||total>1e9)add('HOURS_INVALID','hours');
+        else if(v.hours!=null&&options.hoursMeaning!=='person-day'&&Math.abs(v.hours-total)>.0000005)add('HOURS_FORMULA_CONFLICT','hours');
+        else{v.hours=total;explain.push({kind:'hours',people,hoursPerWorkday:rate,workdays:days,total});}
+      }
+    }
+    if(v.milestone===true&&v.hours>0)add('MILESTONE_HOURS_CONFLICT','hours');
+    if(explain.length){
+      record.derived=explain;
+      if(!options.derivedConfirmed)add('DERIVED_VALUES_CONFIRM','duration');
+      else record.source.interpretation=clone(explain);
+    }
+    return usesPeople;
   }
   function paste(source){
     if(typeof source!=='string'||source.length>10*1024*1024)throw Error('SOURCE_LIMIT');
@@ -222,10 +292,11 @@
         if(['start','end','actualEnd','deadline','deliveryDate'].includes(field)){
           const proposal=recognition.proposals.find(p=>mapping[p.column]===field);
           const parsed=date(proposal?.reason==='WEEK_COLUMN'&&/^\d{1,2}$/.test(text(v))?'W'+v:v,{...options,dateSystem:sheet.dateSystem||'1900'});record.values[field]=parsed.value;if(parsed.error)record.issues.push({code:parsed.error,field});
-        }else if(field==='hours'){
-          const parsed=hours(v);record.values.hours=parsed.value;
-          if(nonempty(v)&&recognition.proposals.some(p=>mapping[p.column]==='hours'&&p.reason==='HOURS_UNIT_REQUIRED')&&!options.hoursMeaning)record.issues.push({code:'HOURS_UNIT_REQUIRED',field});
+        }else if(['hours','duration','personCount','hoursPerDay'].includes(field)){
+          const parsed=hours(v);record.values[field]=parsed.value;
+          if(field==='hours'&&nonempty(v)&&recognition.proposals.some(p=>mapping[p.column]==='hours'&&p.reason==='HOURS_UNIT_REQUIRED')&&!options.hoursMeaning)record.issues.push({code:'HOURS_UNIT_REQUIRED',field});
           if(parsed.error)record.issues.push({code:parsed.error,field});
+          if(nonempty(v)&&!parsed.error&&(field==='duration'&&(!Number.isInteger(parsed.value)||parsed.value>3660)||field==='personCount'&&(!Number.isInteger(parsed.value)||parsed.value<1||parsed.value>100000)||field==='hoursPerDay'&&parsed.value>24))record.issues.push({code:field==='duration'?'DURATION_INVALID':'HOURS_INVALID',field});
         }else if(field==='customFields')record.values[field]=clone(v);
         else record.values[field]=text(v);
       }
@@ -236,7 +307,8 @@
       }
       if(options.target==='tasks'&&!record.values.task&&record.values.name)record.values.task=record.values.name;
       if(options.target==='resources'&&!record.values.person)record.values.person=record.values.name;
-      if(options.hoursMeaning==='day'&&record.values.hours!==null&&record.values.hours!==undefined){
+      const usesPeople=options.target==='tasks'&&deriveTaskValues(record,options);
+      if(options.hoursMeaning==='day'&&!usesPeople&&record.values.hours!==null&&record.values.hours!==undefined){
         if(!record.values.start||!record.values.end)record.issues.push({code:'HOURS_DATES_REQUIRED',field:'hours'});
         else{
           let count=0;const first=Date.parse(record.values.start),last=Date.parse(record.values.end),cal=options.calendar||{};
@@ -333,7 +405,9 @@
           const weekdays=d=>{const day=(new Date(d+'T00:00:00Z').getUTCDay()+6)%7+1,cal=draft.settings?.calendar||{};return typeof cal.overrides?.[d]==='boolean'?!cal.overrides[d]:(cal.workweek?.[day]??(day<=5));};
           if(dated&&Date.parse(sc.end)-Date.parse(sc.start)>3660*86400000)throw Error('SOURCE_LIMIT');
           let workdays=0;if(dated)for(let n=Date.parse(sc.start+'T00:00:00Z'),end=Date.parse(sc.end+'T00:00:00Z');n<=end;n+=86400000)if(weekdays(iso(n)))workdays++;
-          sc.workdays=workdays;if(dated)sc.explicitRange=true;
+          if(Object.hasOwn(v,'milestone')&&(!old||wants('start')&&wants('end'))){next.milestone=v.milestone;if(next.milestone&&next.manualHours>0)throw Error('MILESTONE_HOURS_CONFLICT');}
+          if(Object.hasOwn(v,'duration')&&v.duration!==null&&(!old||wants('start')&&wants('end')))next.duration=next.milestone?0:dated?workdays:v.duration;
+          sc.workdays=next.milestone?0:workdays;if(dated)sc.explicitRange=true;
           if(dated&&!workdays)throw Error('NO_WORKDAYS');
           const predecessorTouched=Object.hasOwn(v,'predecessor')&&wants('predecessor')&&(nonempty(v.predecessor)||options.clearFields?.includes('predecessor'));
           let phaseCreated=false;

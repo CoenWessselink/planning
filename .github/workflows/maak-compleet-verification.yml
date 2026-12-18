@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - codex/maak-compleet-20261217
+    paths-ignore:
+      - docs/**
+      - "**.md"
   workflow_dispatch:
 
 permissions:
@@ -37,11 +40,21 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Install pinned Playwright Chromium
         run: npx --no-install playwright install --with-deps chromium
-      - name: Verify models, API contracts, runtime, build and complete browser suite
+      - name: Verify models, API contracts, static checks and build
         shell: bash
         run: |
           set -o pipefail
-          npm run verify 2>&1 | tee verification.log
+          npm test 2>&1 | tee verification.log
+      - name: Verify Workers runtime
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:runtime 2>&1 | tee -a verification.log
+      - name: Verify complete browser suite
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:e2e 2>&1 | tee -a verification.log
       - name: Retain isolated test evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

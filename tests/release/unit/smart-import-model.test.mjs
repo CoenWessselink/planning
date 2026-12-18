@@ -170,3 +170,40 @@ test('task statuses are actually imported and unknown or reopening statuses requ
  const reopen=M.buildPlan(after,read('Not started'),{target:'tasks'});assert.equal(reopen.ok,false);assert(reopen.errors.some(issue=>issue.code==='COMPLETED_STATUS_REVIEW'));const skipped=M.buildPlan(after,read('Not started'),{target:'tasks',updateFields:['notes']});assert.equal(skipped.ok,true);assert.equal(M.apply(after,skipped).ganttV2.byProject.P.rows[0].status,'Gereed');
  const unknown=M.buildPlan(state,read('35%'),{target:'tasks'});assert.equal(unknown.ok,false);assert(unknown.errors.some(issue=>issue.code==='STATUS_UNRECOGNIZED'));
 });
+
+const quantityState=()=>{const state=empty();state.projects={order:['P'],byId:{P:{id:'P',nr:'12',name:'Hal'}},deptHours:[]};return state;};
+test('3 people times 8 hours times 2 workdays is a reviewed 48-hour task without invented dates or capacity',async()=>{
+ const state=quantityState(),before=JSON.stringify(state),raw='Projectnummer\tTaak-ID\tTaak\tAantal personen\tUren per persoon per werkdag\tDuur\n12\tQ1\tMonteren\t3\t8\t2';
+ let records=source(raw,'tasks',{durationMeaning:'workdays'});assert.equal(records[0].values.hours,48);assert(records[0].issues.some(i=>i.code==='DERIVED_VALUES_CONFIRM'));assert.equal(M.buildPlan(state,records,{target:'tasks'}).ok,false);
+ records=source(raw,'tasks',{durationMeaning:'workdays',derivedConfirmed:true});const plan=M.buildPlan(state,records,{target:'tasks'});assert.equal(plan.ok,true);const after=M.apply(state,plan),row=after.ganttV2.byProject.P.rows[0];assert.equal(row.manualHours,48);assert.equal(row.unscheduled,true);assert.equal(row.duration,2);assert.deepEqual(after.ganttV2.byProject.P.sched,{});assert.deepEqual(row.importSource.interpretation,[{kind:'hours',people:3,hoursPerWorkday:8,workdays:2,total:48}]);assert.equal(JSON.stringify(state),before);assert.deepEqual(M.apply(after,plan,{undo:true}),state);assert.equal(M.buildPlan(after,records,{target:'tasks'}).counts.skip,1);
+ const {CWS}=await browserStoreHarness(after),normalized=CWS.normalizeState(JSON.parse(JSON.stringify(CWS.getState())));assert.equal(normalized.ganttV2.byProject.P.rows[0].manualHours,48);assert.deepEqual(Object.keys(normalized.ganttV2.byProject.P.sched),[]);assert.deepEqual(JSON.parse(JSON.stringify(CWS.gantt.dailyFacts(normalized,{recalculate:true}))),[]);
+});
+test('start plus workday duration respects an explicit closure and reverse duration crosses the year without shifting its anchor',()=>{
+ const calendar={workweek:{1:true,2:true,3:true,4:true,5:true},overrides:{'2026-12-21':true,'2027-01-01':true,'2027-01-04':true}},options={durationMeaning:'workdays',derivedConfirmed:true,calendar};
+ let rows=source('Projectnummer\tTaak\tStart\tDuur\n12\tMaken\t2026-12-18\t2','tasks',options);assert.deepEqual(rows[0].issues,[]);assert.equal(rows[0].values.start,'2026-12-18');assert.equal(rows[0].values.end,'2026-12-22');assert.equal(M.buildPlan(quantityState(),rows,{target:'tasks'}).ok,true);
+ rows=source('Projectnummer\tTaak\tEinde\tDuur\n12\tMaken\t2027-01-05\t2','tasks',options);assert.equal(rows[0].values.start,'2026-12-31');assert.equal(rows[0].values.end,'2027-01-05');assert.deepEqual(rows[0].issues,[]);
+});
+test('calendar-day duration and people hours use separate day counts and never allocate a closed weekend',()=>{
+ const rows=source('Projectnummer\tTaak\tStart\tDuur\tAantal personen\tUren per persoon per werkdag\n12\tMaken\t2026-12-18\t2\t3\t8','tasks',{durationMeaning:'calendar',derivedConfirmed:true,calendar:empty().settings.calendar});
+ assert.equal(rows[0].values.end,'2026-12-19');assert.equal(rows[0].values.hours,24);assert.equal(rows[0].derived.find(x=>x.kind==='hours').workdays,1);const after=M.apply(quantityState(),M.buildPlan(quantityState(),rows,{target:'tasks'})),task=after.ganttV2.byProject.P.rows[0];assert.equal(task.manualHours,24);assert.equal(after.ganttV2.byProject.P.sched[task.id].workdays,1);
+});
+test('contradicting source totals and duration ranges block the complete proposal instead of being overwritten',()=>{
+ const options={durationMeaning:'workdays',derivedConfirmed:true};let rows=source('Projectnummer\tTaak\tDuur\tAantal personen\tUren per persoon per werkdag\tUren\n12\tMaken\t2\t3\t8\t64','tasks',options);assert.equal(rows[0].values.hours,64);assert(M.buildPlan(quantityState(),rows,{target:'tasks'}).errors.some(i=>i.code==='HOURS_FORMULA_CONFLICT'));
+ rows=source('Projectnummer\tTaak\tStart\tEinde\tDuur\n12\tMaken\t2026-12-14\t2026-12-16\t2','tasks',options);assert(rows[0].issues.some(i=>i.code==='DURATION_RANGE_CONFLICT'));assert.throws(()=>M.apply(quantityState(),M.buildPlan(quantityState(),rows,{target:'tasks'})),/PLAN_INVALID/);
+});
+test('unknown units, closed anchors, missing people and out-of-range factors remain explicit errors',()=>{
+ for(const [raw,options,code]of [
+  ['Projectnummer\tTaak\tDuur\n12\tMaken\t2',{},'DURATION_UNIT_REQUIRED'],
+  ['Projectnummer\tTaak\tStart\tDuur\n12\tMaken\t2026-12-19\t2',{durationMeaning:'workdays',derivedConfirmed:true},'DURATION_ANCHOR_CLOSED'],
+  ['Projectnummer\tTaak\tDuur\tUren per persoon per werkdag\n12\tMaken\t2\t8',{durationMeaning:'workdays',derivedConfirmed:true},'PERSON_COUNT_REQUIRED'],
+  ['Projectnummer\tTaak\tDuur\tAantal personen\tUren per persoon per werkdag\n12\tMaken\t2\t3\t25',{durationMeaning:'workdays',derivedConfirmed:true},'PERSON_DAY_HOURS_REQUIRED'],
+  ['Projectnummer\tTaak\tDuur\n12\tMaken\t1,5',{durationMeaning:'workdays',derivedConfirmed:true},'DURATION_INVALID']
+ ]){const rows=source(raw,'tasks',options);assert(rows[0].issues.some(i=>i.code===code),code);assert.equal(M.buildPlan(quantityState(),rows,{target:'tasks'}).ok,false);}
+});
+test('zero-day milestones require review, keep one date and cannot swallow positive work hours',()=>{
+ const raw='Projectnummer\tTaak\tEinde\tDuur\tUren\n12\tOpleveren\t2026-12-18\t0\t0';assert(source(raw,'tasks')[0].issues.some(i=>i.code==='DERIVED_VALUES_CONFIRM'));const rows=source(raw,'tasks',{derivedConfirmed:true}),plan=M.buildPlan(quantityState(),rows,{target:'tasks'});assert.equal(plan.ok,true);const after=M.apply(quantityState(),plan),task=after.ganttV2.byProject.P.rows[0];assert.equal(task.milestone,true);assert.equal(task.duration,0);assert.deepEqual(after.ganttV2.byProject.P.sched[task.id],{start:'2026-12-18',end:'2026-12-18',workdays:0,explicitRange:true});assert.equal(task.manualHours,0);
+ const conflict=source(raw.replace('\t0\t0','\t0\t8'),'tasks',{derivedConfirmed:true});assert(conflict[0].issues.some(i=>i.code==='MILESTONE_HOURS_CONFLICT'));
+});
+test('selective note updates preserve dates, milestone state and stored hours despite a reviewed source calculation',()=>{
+ const state=quantityState(),original=source('Projectnummer\tTaak\tStart\tEinde\tUren\n12\tMaken\t2026-12-14\t2026-12-15\t8','tasks');const before=M.apply(state,M.buildPlan(state,original,{target:'tasks'}));const rows=source('Projectnummer\tTaak\tStart\tDuur\tAantal personen\tUren per persoon per werkdag\tNotitie\n12\tMaken\t2026-12-18\t2\t3\t8\tBewaard','tasks',{durationMeaning:'workdays',derivedConfirmed:true});const after=M.apply(before,M.buildPlan(before,rows,{target:'tasks',updateFields:['notes']})),task=after.ganttV2.byProject.P.rows[0];assert.equal(task.manualHours,8);assert.equal(task.notes,'Bewaard');assert.equal(task.milestone,undefined);assert.deepEqual(after.ganttV2.byProject.P.sched,before.ganttV2.byProject.P.sched);
+});
