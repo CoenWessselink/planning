@@ -1,0 +1,56 @@
+name: CWS Maak compleet verification
+
+on:
+  push:
+    branches:
+      - codex/maak-compleet-20261217
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cws-verification-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      PLAYWRIGHT_SHARDS: '4'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.24.0'
+      - name: Record exact isolated source
+        shell: bash
+        run: |
+          git rev-parse HEAD HEAD^{tree} > verification-source.txt
+          node --version >> verification-source.txt
+          npm --version >> verification-source.txt
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install pinned Playwright Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Verify models, API contracts, runtime, build and complete browser suite
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run verify 2>&1 | tee verification.log
+      - name: Retain isolated test evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: cws-verification-${{ github.sha }}
+          path: |
+            verification-source.txt
+            verification.log
+            playwright-report/
+            playwright-artifacts/
+          if-no-files-found: error
+          retention-days: 7
