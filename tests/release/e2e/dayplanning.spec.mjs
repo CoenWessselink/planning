@@ -731,7 +731,7 @@ test('vaste montageploeg boekt een nachtdienst op twee kalenderdagen en bewaart 
   await page.goto('/index.html?app=instellingen');
   frame = page.frameLocator('#appFrame');
   await frame.locator('[data-settings-view="tables"]').click();
-  await frame.locator('[data-setting-id="teams"]').click();
+  await frame.locator('#settingsCatalog [data-setting-id=afdelingen]').click();await frame.getByRole('button',{name:'Teams',exact:true}).click();
   await frame.locator('#dsAdd').click();
   const teamRow = frame.locator('#dsRows tr').first();
   const name = teamRow.locator('td').first();
@@ -830,7 +830,7 @@ test('zes sectorprojecten doorlopen sjabloonkeuze, genereren en herladen met dez
   ];
   let frame=await routes('instellingen');
   await frame.locator('[data-settings-view="tables"]').click();
-  await frame.locator('[data-setting-id="fasen"]').click();
+  await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();
   await frame.locator('#tplCatalog').click();
   for (const [sector,name] of scenarios) {
     await frame.getByRole('combobox',{name:'Bedrijfstak'}).selectOption(sector);

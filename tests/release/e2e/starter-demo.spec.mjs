@@ -1,9 +1,9 @@
 import {test,expect} from '@playwright/test';
 
 const cases=[
-  {lang:'nl',width:1440,title:'Basisdemo met voorbeeldproject',ready:'Basisdemo staat klaar',project:'Voorbeeldproject · bedrijfshal'},
-  {lang:'en',width:390,title:'Starter demo with an example project',ready:'Starter demo is ready',project:'Example project · workshop'},
-  {lang:'de',width:390,title:'Basisdemo mit Beispielprojekt',ready:'Basisdemo ist bereit',project:'Beispielprojekt · Werkhalle'}
+  {lang:'nl',width:1440,title:'Een branchevoorbeeld gebruiken',ready:'Basisdemo staat klaar',project:'Voorbeeldproject · bedrijfshal'},
+  {lang:'en',width:390,title:'Use an industry example',ready:'Starter demo is ready',project:'Example project · workshop'},
+  {lang:'de',width:390,title:'Ein Branchenbeispiel verwenden',ready:'Basisdemo ist bereit',project:'Beispielprojekt · Werkhalle'}
 ];
 for(const example of cases)test(`new company, invitation and starter project work in ${example.lang} at ${example.width}px`,async({page,browser,baseURL},info)=>{
   expect(new URL(baseURL).hostname).toBe('127.0.0.1');

@@ -3,6 +3,12 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Deelnemers & rechten":{"en": "Participants & permissions", "de": "Teilnehmer & Rechte"},
+  "Geavanceerd":{"en": "Advanced", "de": "Erweitert"},
+  "Organisatie":{"en": "Organisation", "de": "Organisation"},
+  "Resources & Capaciteit":{"en": "Resources & Capacity", "de": "Ressourcen & Kapazität"},
+  "Standaardtabellen":{"en": "Reference data", "de": "Stammdaten"},
+  "Voorkeuren en aanvullende instellingen":{"en": "Preferences and additional settings", "de": "Voreinstellungen und weitere Einstellungen"},
   "Duur in dagen":{"en": "Duration in days", "de": "Dauer in Tagen"},
   "Aantal personen":{"en": "Number of people", "de": "Personenanzahl"},
   "Uren per persoon per werkdag":{"en": "Hours per person per working day", "de": "Stunden pro Person und Arbeitstag"},

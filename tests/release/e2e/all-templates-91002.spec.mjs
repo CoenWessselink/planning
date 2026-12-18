@@ -33,7 +33,7 @@ test('alle sectorsjablonen doorlopen sjabloonkeuze, genereren en herladen met de
   expect(scenarios).toHaveLength(73);
   expect(new Set(scenarios.map(row=>row[0])).size).toBe(12);
   await frame.locator('[data-settings-view="tables"]').click();
-  await frame.locator('[data-setting-id="fasen"]').click();
+  await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();
   await frame.locator('#tplCatalog').click();
   for (const [sector,name,phaseCount] of scenarios) {
     await frame.getByRole('combobox',{name:'Bedrijfstak'}).selectOption(sector);
@@ -84,7 +84,7 @@ test('sector defaults only apply to new phase tasks and preserve hours after reo
   await page.goto('/index.html?app=instellingen');
   const frame=page.frameLocator('#appFrame');
   await frame.locator('[data-settings-view="tables"]').click();
-  await frame.locator('[data-setting-id="fasen"]').click();
+  await frame.locator('#settingsCatalog [data-setting-id="fasen"]').click();
   await frame.locator('#tplCatalog').click();
   const detail=frame.locator('details').filter({has:frame.getByText('Activeren',{exact:true})}).first();
   await detail.locator('summary').click();

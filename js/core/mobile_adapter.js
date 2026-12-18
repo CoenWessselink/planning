@@ -22,11 +22,9 @@ const CWS_MobileAdapter = (() => {
     if (!doc?.body || !doc.documentElement) return;
     const current = profile(width);
     [doc.documentElement, doc.body].forEach(node => {
-      node.classList.remove(...DEVICE_CLASSES);
-      node.classList.add(`is-${current.family}`);
-      if (touch) node.classList.add("is-touch");
-      node.dataset.cwsViewport = current.viewport;
-      node.dataset.cwsV100VisualSystem = "true";
+      for(const name of DEVICE_CLASSES)node.classList.toggle(name,name==='is-touch'?touch:name===`is-${current.family}`);
+      if(node.dataset.cwsViewport!==current.viewport)node.dataset.cwsViewport = current.viewport;
+      if(node.dataset.cwsV100VisualSystem!=="true")node.dataset.cwsV100VisualSystem = "true";
     });
   }
 
@@ -79,7 +77,11 @@ const CWS_MobileAdapter = (() => {
     try {
       enhanceDocument(frame.contentDocument, window.innerWidth);
       if (!frameObserver) {
-        frameObserver = new MutationObserver(() => {
+        frameObserver = new MutationObserver(records => {
+          // Updating a drag label or live total adds only text. Re-scanning
+          // every control and toggling all responsive classes for that text
+          // forces a full-chart style/layout pass on every animation frame.
+          if(!records.some(record=>Array.from(record.addedNodes).some(node=>node.nodeType===1&&node.isConnected)))return;
           if (resizeQueued) return;
           resizeQueued = true;
           requestAnimationFrame(() => {

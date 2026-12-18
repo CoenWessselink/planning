@@ -1518,7 +1518,7 @@
     if (event.key === "Escape") { if (dragging) cancelDrag(); closeContext(); return; }
     if (view.layout === "monitor") return;
     if (target.matches("input,textarea,select")) return;
-    if((event.altKey || event.key==="ContextMenu" || event.shiftKey&&event.key==="F10")&&!target.closest('[data-assignment-id]')){
+    if((event.altKey || event.key==="ContextMenu" || event.shiftKey&&event.key==="F10")&&(!target.closest('[data-assignment-id]')||event.altKey&&event.shiftKey)){
       const info=orderInfo(target);
       if(info){
         const arrows=info.horizontal?["ArrowLeft","ArrowRight"]:["ArrowUp","ArrowDown"];

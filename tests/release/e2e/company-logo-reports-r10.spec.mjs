@@ -15,7 +15,7 @@ async function open(page,app){
   await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.liveReadiness?.lightweight===true)).toBe(true);
   return page.frameLocator('#appFrame');
 }
-async function logoSettings(page){const frame=await open(page,'instellingen');await frame.locator('[data-settings-view="tables"]').click();await frame.locator('[data-setting-id="logo"]').click();return frame;}
+async function logoSettings(page){const frame=await open(page,'instellingen');await frame.locator('[data-settings-view="tables"]').click();await frame.locator('#settingsCatalog [data-setting-id=bedrijf]').click();await frame.getByRole('button',{name:'Logo uploaden',exact:true}).click();return frame;}
 
 test('a real uploaded company logo survives reload, replaces the portal logo and appears in project, Gantt and capacity PDF output',async({page,request,baseURL},testInfo)=>{
   test.setTimeout(120000);
