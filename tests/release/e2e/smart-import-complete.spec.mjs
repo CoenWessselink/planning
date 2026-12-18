@@ -21,6 +21,33 @@ async function paste(dialog,source){await dialog.locator('[data-si-paste]').fill
 async function preview(dialog){await next(dialog);await next(dialog);await next(dialog);}
 
 test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
+test('mapped custom fields merge with existing values through two imports and scoped undo',async({page})=>{
+  let dialog=await open(page);
+  expect(await page.evaluate(async()=>{const result=CWS.mutate('custom-field-fixture',{},draft=>{draft.projects.byId.KEEP.customFields={keep:'Behouden'};});return result.ok&&await CWS.persistNow();})).toBe(true);
+  await paste(dialog,'Projectnummer\tProjectnaam\tOrdernummer\n12\tBestaande hal\t00099');await next(dialog);await next(dialog);
+  const order=dialog.locator('[data-si-map][data-column="2"]'),orderField=await order.locator('option[value^="custom:"]').getAttribute('value');await order.selectOption(orderField);
+  await next(dialog);const fields=dialog.locator('[data-si-update-fields]');await fields.locator('summary').click();await expect(dialog.locator('[data-si-update=customFields]')).toBeChecked();await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');
+  const first=(await projects(page)).byId.KEEP.customFields;expect(first).toEqual({keep:'Behouden',[orderField.slice(7)]:'00099'});
+  await dialog.locator('[data-si-close]').last().click();await page.locator('#workspaceImport').click();dialog=page.locator('.cws-smart-import');
+  await paste(dialog,'Projectnummer\tProjectnaam\tLocatieX\n12\tBestaande hal\tWerkplaats');await next(dialog);await next(dialog);
+  const location=dialog.locator('[data-si-map][data-column="2"]'),locationField=await location.locator('option[value^="custom:"]').getAttribute('value');await location.selectOption(locationField);
+  await next(dialog);await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');expect((await projects(page)).byId.KEEP.customFields).toEqual({...first,[locationField.slice(7)]:'Werkplaats'});
+  await dialog.locator('[data-si-undo]').click();await expect(dialog.locator('[data-si-error]')).toContainText('Import teruggedraaid en centraal opgeslagen.');await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');expect((await projects(page)).byId.KEEP.customFields).toEqual(first);
+});
+test('a mapped field for another destination blocks saving until consciously stored as a custom field',async({page})=>{
+  const dialog=await open(page),before=await projects(page),resources=await page.evaluate(()=>CWS.getState().settings.tables.employees);
+  await paste(dialog,'Projectnummer\tProjectnaam\tMedewerker\n12\tBestaande hal\tJan');await preview(dialog);
+  await expect(dialog).toContainText('Dit veld past niet bij dit importdoel.');await expect(dialog).toContainText('Medewerker / middel');await next(dialog);await expect(dialog.locator('[data-si-next]')).toBeDisabled();expect(await projects(page)).toEqual(before);
+  await dialog.locator('[data-si-back]').click();await dialog.locator('[data-si-back]').click();const person=dialog.locator('[data-si-map][data-column="2"]'),field=await person.locator('option[value^="custom:"]').getAttribute('value');await person.selectOption(field);
+  await next(dialog);await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');expect((await projects(page)).byId.KEEP.customFields[field.slice(7)]).toBe('Jan');expect(await page.evaluate(()=>CWS.getState().settings.tables.employees)).toEqual(resources);
+});
+test('unchecking task hours and name keeps the review open and preserves those values after saving',async({page})=>{
+  const dialog=await open(page);
+  expect(await page.evaluate(async()=>{const result=CWS.mutate('task-field-fixture',{},draft=>{draft.ganttV2.byProject.KEEP={rows:[{id:'T1',name:'Tekenen',type:'task',level:0,department:'(Geen)',unscheduled:true,hours:8,manualHours:8,hoursMode:'manual',hoursSource:'manual',status:'Niet gestart',notes:'Oud'}],sched:{}};});return result.ok&&await CWS.persistNow();})).toBe(true);
+  await paste(dialog,'Projectnummer\tTaak-ID\tTaak\tUren\tNotitie\n12\tT1\tAndere naam\t99\tNieuwe notitie');await next(dialog);await dialog.locator('[data-si-option=target]').selectOption('tasks');await next(dialog);await next(dialog);
+  const fields=dialog.locator('[data-si-update-fields]');await fields.locator('summary').click();await dialog.locator('[data-si-update=hours]').uncheck();await expect(fields).toHaveJSProperty('open',true);await expect(dialog.locator('[data-si-update=hours]')).toBeFocused();await dialog.locator('[data-si-update=task]').uncheck();await expect(fields).toHaveJSProperty('open',true);
+  await next(dialog);await next(dialog);await expect(dialog).toContainText('Import centraal opgeslagen.');await page.reload();await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');const model=await page.evaluate(()=>CWS.getState().ganttV2.byProject.KEEP);expect(model.rows[0]).toMatchObject({id:'T1',name:'Tekenen',hours:8,manualHours:8,hoursMode:'manual',notes:'Nieuwe notitie'});expect(model.sched).toEqual({});
+});
 test('native Excel dates follow the workbook calendar and displayed project numbers retain leading zeros',async({page})=>{
   const dialog=await open(page),serial=(Date.UTC(2026,11,14)-Date.UTC(1904,0,1))/86400000;
   await dialog.locator('[data-si-file]').setInputFiles({name:'Mac.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:xlsxFixture([['Projectnummer','Projectnaam','Start','Uren'],[{value:12,style:1},'Mac planning',{value:serial,style:2},8]],{date1904:true})});

@@ -3,6 +3,11 @@
   "use strict";
   if (!window.CWSLocale) return;
   window.CWSLocale.register({
+  "Dit veld past niet bij dit importdoel. Kies het juiste doel, sla de kolom bewust over of bewaar deze als eigen veld.":{"en": "This field does not fit this import destination. Choose the correct destination, explicitly skip the column or retain it as a custom field.", "de": "Dieses Feld passt nicht zu diesem Importziel. Wählen Sie das richtige Ziel, überspringen Sie die Spalte bewusst oder bewahren Sie sie als eigenes Feld auf."},
+  "Deze status is niet eenduidig. Kies een herkenbare status of bewaar de waarde als eigen veld.":{"en": "This status is ambiguous. Choose a recognised status or retain the value as a custom field.", "de": "Dieser Status ist nicht eindeutig. Wählen Sie einen bekannten Status oder bewahren Sie den Wert als eigenes Feld auf."},
+  "Afgerond werk wordt niet automatisch heropend. Sla de statuswijziging bewust over of pas de bron aan.":{"en": "Completed work is not reopened automatically. Explicitly skip the status change or correct the source.", "de": "Abgeschlossene Arbeit wird nicht automatisch wieder geöffnet. Überspringen Sie die Statusänderung bewusst oder korrigieren Sie die Quelle."},
+  "Eigen velden":{"en": "Custom fields", "de": "Eigene Felder"},
+
   "Bedrijfscontext gewijzigd.":{"en":"Company context changed.","de":"Unternehmenskontext geändert."},
   "Bordselectie delen":{"en": "Share board selection", "de": "Plantafelauswahl teilen"},
   "Bordnaam":{"en": "Board name", "de": "Plantafelname"},

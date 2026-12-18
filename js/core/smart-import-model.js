@@ -32,6 +32,24 @@
   ];
   const fields=Object.freeze(definitions.map(([id,label,aliases])=>({id,label,aliases})));
   const ids=new Set(fields.map(f=>f.id));
+  const supported=Object.freeze({
+    projects:new Set(['projectId','nr','name','client','start','end','actualEnd','deadline','deliveryDate','hours','status','notes','customFields']),
+    tasks:new Set(['projectId','nr','name','taskId','task','phase','department','start','end','actualEnd','deadline','deliveryDate','hours','status','predecessor','notes','customFields']),
+    resources:new Set(['person','name','email','kind','department','notes','customFields'])
+  });
+  const statusAliases={
+    done:new Set(['gereed','klaar','done','completed','complete','finished','fertig','abgeschlossen','ja','yes']),
+    planned:new Set(['ingepland','planned','scheduled','geplant','eingeplant','in uitvoering','in progress','bezig','lopende','lopend','in bearbeitung']),
+    open:new Set(['in te plannen','nog in te plannen','to schedule','unscheduled','not planned','open','offen','noch einzuplanen','niet gestart','not started','nicht begonnen','nee','no'])
+  };
+  function statusValue(value,target){
+    const key=norm(value);if(statusAliases.done.has(key))return 'Gereed';
+    if(statusAliases.planned.has(key))return target==='tasks'?'In uitvoering':'Ingepland';
+    if(statusAliases.open.has(key))return target==='tasks'?'Niet gestart':'In te plannen';
+    if(target==='tasks')return ({aandacht:'Aandacht',attention:'Aandacht',achtung:'Aandacht',geblokkeerd:'Geblokkeerd',blocked:'Geblokkeerd',blockiert:'Geblokkeerd','n v t':'N.v.t.','not applicable':'N.v.t.','nicht zutreffend':'N.v.t.'})[key]||null;
+    return null;
+  }
+
   function hours(value){
     if(!nonempty(value))return {value:null};
     const raw=text(value).replace(/\s*(?:uur|uren|hours?|hrs?|stunden|std\.?|u|h)\s*$/i,'').replace(/\s/g,'');
@@ -253,14 +271,23 @@
     const touch=path=>{const key=stable(path);if(!touched.has(key))touched.set(key,{path,before:clone(get(state,path))});};
     const change=(path,value)=>{touch(path);set(draft,path,value);};
     const update=(old,v,allowed,rename={})=>{
-      const next=clone(old);for(const field of allowed){if(options.updateFields&&!options.updateFields.includes(field))continue;const key=rename[field]||field;
-        if(nonempty(v[field])||typeof v[field]==='number'||options.clearFields?.includes(field))next[key]=v[field]??'';
+      const next=clone(old);for(const field of allowed){if(!Object.hasOwn(v,field)||options.updateFields&&!options.updateFields.includes(field))continue;const key=rename[field]||field;
+        if(field==='customFields'){
+          const values={...next.customFields};
+          for(const [name,value]of Object.entries(v.customFields||{})){
+            if(['__proto__','constructor','prototype'].includes(name))throw Error('UNSAFE_FIELD');
+            if(nonempty(value)||typeof value==='number'||typeof value==='boolean'||options.clearFields?.includes('customFields'))values[name]=value??'';
+          }
+          if(Object.keys(values).length||next.customFields)next.customFields=values;
+        }else if(nonempty(v[field])||typeof v[field]==='number'||options.clearFields?.includes(field))next[key]=v[field]??'';
       }return next;
     };
     for(const row of rows.filter(r=>r.selected!==false)){
       const item={key:row.key,source:row.source,action:'skip',diff:[],issues:clone(row.issues||[])};items.push(item);
       if(item.issues.length){errors.push(...item.issues.map(issue=>({...issue,source:row.source})));continue;}
-      const v=row.values,matches=resolveProject(draft,row,options);
+      const v=row.values,matches=resolveProject(draft,row,options),wants=field=>!options.updateFields||options.updateFields.includes(field);
+      const omitted=Object.keys(v).filter(field=>nonempty(v[field])&&wants(field)&&supported[target]&&!supported[target].has(field));
+      if(omitted.length){const issues=omitted.map(field=>({code:'FIELD_TARGET_UNSUPPORTED',field}));item.issues.push(...issues);errors.push(...issues.map(issue=>({...issue,source:row.source})));continue;}
       try{
         if(target==='projects'){
           if(matches.length>1)throw Error('PROJECT_AMBIGUOUS');
@@ -270,8 +297,10 @@
           if(!old&&!v.name&&!v.nr)throw Error('PROJECT_REQUIRED');
           const next=update(old||{id,nr:v.nr||'',name:v.name||v.nr,status:'In te plannen'},v,['nr','name','client','start','end','actualEnd','deadline','deliveryDate','hours','notes','customFields'],{hours:'needHours'});
           // Status is validated explicitly; a blank source cannot reopen completed work.
-          if(nonempty(v.status)&&!['gereed','completed','done','fertig'].includes(norm(old?.status))&&(!options.updateFields||options.updateFields.includes('status'))){
-            const status=norm(v.status);next.status=/^(gereed|klaar|done|completed|fertig|ja|yes)$/.test(status)?'Gereed':/^(ingepland|planned|geplant)$/.test(status)?'Ingepland':'In te plannen';
+          if(nonempty(v.status)&&wants('status')){
+            const status=statusValue(v.status,target);if(!status)throw Object.assign(Error('STATUS_UNRECOGNIZED'),{field:'status'});
+            if(statusAliases.done.has(norm(old?.status))&&status!=='Gereed')throw Object.assign(Error('COMPLETED_STATUS_REVIEW'),{field:'status'});
+            next.status=status;
           }
           if(!old||stable(old)!==stable(next)){
             next.importSource={...row.source,key:row.key};change(['projects','byId',id],next);
@@ -286,9 +315,16 @@
           if(options.mode==='add'&&old||options.mode==='update'&&!old)continue;
           const next=update(old||{id,type:'task',level:0,name:v.task,department:'(Geen)',hoursMode:'manual',manualHours:null,hours:null,status:'Niet gestart'},v,['task','department','hours','notes','customFields','actualEnd','deadline','deliveryDate'],{task:'name',hours:'manualHours'});
           if(!next.department)next.department='(Geen)';
-          if(v.hours!==null&&v.hours!==undefined&&nonempty(v.hours)){next.hours=Number(v.hours);next.hoursMode='manual';next.hoursSource='manual';}
+          if(Object.hasOwn(v,'hours')&&wants('hours')&&(v.hours!==null&&v.hours!==undefined||options.clearFields?.includes('hours'))){next.manualHours=next.hours=v.hours==null?null:Number(v.hours);next.hoursMode='manual';next.hoursSource='manual';}
+          if(nonempty(v.status)&&wants('status')){
+            const status=statusValue(v.status,target);if(!status)throw Object.assign(Error('STATUS_UNRECOGNIZED'),{field:'status'});
+            if((statusAliases.done.has(norm(old?.status))||Number(old?.progress)>=100)&&status!=='Gereed')throw Object.assign(Error('COMPLETED_STATUS_REVIEW'),{field:'status'});
+            next.status=status;
+          }
           const sc=clone(model.sched[id]||{});
-          for(const field of ['start','end'])if(v[field]&&(!options.updateFields||options.updateFields.includes(field)))sc[field]=v[field];
+          for(const field of ['start','end'])if(Object.hasOwn(v,field)&&wants(field)){
+            if(v[field])sc[field]=v[field];else if(options.clearFields?.includes(field))delete sc[field];
+          }
           const dated=validDate(sc.start)&&validDate(sc.end);
           if(dated&&sc.end<sc.start)throw Error('END_BEFORE_START');
           // Missing dates are deliberate work stock. Retain any known endpoint,
@@ -299,17 +335,21 @@
           let workdays=0;if(dated)for(let n=Date.parse(sc.start+'T00:00:00Z'),end=Date.parse(sc.end+'T00:00:00Z');n<=end;n+=86400000)if(weekdays(iso(n)))workdays++;
           sc.workdays=workdays;if(dated)sc.explicitRange=true;
           if(dated&&!workdays)throw Error('NO_WORKDAYS');
-          if(!old||stable(old)!==stable(next)||stable(model.sched[id])!==stable(sc)||nonempty(v.predecessor)){
-            next.importSource={...row.source,key:row.key,taskId:v.taskId||old?.importSource?.taskId||''};
+          const predecessorTouched=Object.hasOwn(v,'predecessor')&&wants('predecessor')&&(nonempty(v.predecessor)||options.clearFields?.includes('predecessor'));
+          let phaseCreated=false;
+          if(Object.hasOwn(v,'phase')&&wants('phase')){
             if(nonempty(v.phase)){
               const phases=model.rows.filter(t=>['summary','phase'].includes(t.type)&&norm(t.name)===norm(v.phase));
               if(phases.length>1)throw Error('PHASE_AMBIGUOUS');
               const phase=phases[0]||{id:'IMPF-'+hash(pid+'|'+norm(v.phase)),name:v.phase,type:'summary',level:0,department:next.department};
-              if(!phases.length)model.rows.push(phase);next.parent=phase.id;next.level=1;
-            }
+              if(!phases.length){model.rows.push(phase);phaseCreated=true;}next.parent=next.parentId=phase.id;next.level=1;
+            }else if(options.clearFields?.includes('phase')){delete next.parent;delete next.parentId;next.level=0;}
+          }
+          if(!old||stable(old)!==stable(next)||stable(model.sched[id])!==stable(sc)||predecessorTouched||phaseCreated){
+            next.importSource={...row.source,key:row.key,taskId:v.taskId||old?.importSource?.taskId||''};
             if(old)model.rows[model.rows.indexOf(old)]=next;else model.rows.push(next);
             if(sc.start||sc.end)model.sched[id]=sc;else delete model.sched[id];change(['ganttV2','byProject',pid],model);
-            item.action=old?'update':'add';item.id=id;item.projectId=pid;item.predecessor=nonempty(v.predecessor)?v.predecessor:null;
+            item.action=old?'update':'add';item.id=id;item.projectId=pid;item.predecessor=predecessorTouched?(v.predecessor||''):null;
             item.diff=[{field:'task',before:old||null,after:next},{field:'schedule',before:get(state,['ganttV2','byProject',pid,'sched',id])||null,after:model.sched[id]||null}];
           }
         }else if(target==='resources'){
@@ -337,7 +377,7 @@
             item.action=old?'update':'add';item.id=next.id;item.diff=[{field:'person',before:old||null,after:next}];
           }
         }else throw Error('TARGET_INVALID');
-      }catch(error){item.issues.push({code:error.message});errors.push({code:error.message,source:row.source});}
+      }catch(error){const issue={code:error.message,...(error.field?{field:error.field}:{})};item.issues.push(issue);errors.push({...issue,source:row.source});}
     }
     // Resolve links only after every task has a stable ID. A missing or ambiguous
     // reference, self-link or cycle blocks the entire proposal.
@@ -360,6 +400,7 @@
     if(target==='tasks')for(const item of items.filter(i=>i.projectId&&i.id)){
       const a=state.ganttV2?.byProject?.[item.projectId],b=draft.ganttV2?.byProject?.[item.projectId];
       if(stable(a?.rows?.find(r=>r.id===item.id))===stable(b?.rows?.find(r=>r.id===item.id))&&stable(a?.sched?.[item.id])===stable(b?.sched?.[item.id])){item.action='skip';item.diff=[];}
+      else item.diff=[{field:'task',before:a?.rows?.find(r=>r.id===item.id)||null,after:clone(b?.rows?.find(r=>r.id===item.id))},{field:'schedule',before:a?.sched?.[item.id]||null,after:clone(b?.sched?.[item.id])||null}];
     }
     const operations=[...touched.values()].map(item=>({...item,after:clone(get(draft,item.path))})).filter(item=>stable(item.before)!==stable(item.after));
     const counts={add:0,update:0,skip:0};items.forEach(item=>counts[item.action]++);
