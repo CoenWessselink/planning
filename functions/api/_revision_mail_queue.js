@@ -18,9 +18,16 @@ export async function sendDueMail(queue, db, env, id, expectedAttempts = null) {
   if (!row) return;
 
   const url = queue.link(env, id);
-  const result = url
-    ? await sendRevisionEmail(env, row, url)
-    : {status:'not_configured',id:null,code:'APP_URL_INVALID'};
+  let result;
+  if(!url)result={status:'not_configured',id:null,code:'APP_URL_INVALID'};
+  else {
+    let context={},ready=true;
+    if(queue.context)try{context=await queue.context(db,row);ready=!!context;}catch{ready=false;}
+    // A failed context lookup happened before the provider. It is safe to retry
+    // this known failure; an uncertain transport outcome remains held below.
+    result=ready?await sendRevisionEmail(env,{...row,mailContext:context},url):
+      {status:'failed',id:null,code:'MAIL_CONTEXT_UNAVAILABLE'};
+  }
   const rejected = result.status === 'failed' || result.status === 'not_configured';
   const retryDelay = rejected && retryMinutes[row.mail_attempts - 1];
   const next = retryDelay ? new Date(Date.parse(started) + retryDelay * 60000).toISOString() : null;

@@ -7,6 +7,8 @@ import { validateRelease } from './deploy-release.mjs';
 
 export const MAIL_PACKAGE_FILES = ['workers/mail-relay/index.mjs','workers/mail-relay/wrangler.toml','workers/mail-relay/README.md',
   'functions/api/_revision_mail.js','functions/api/_revision_mail_queue.js','functions/api/_planboard_revision_mail.js',
+  'functions/api/_revision_mail_context.js','functions/api/_state_storage.js','functions/api/_shared.js','functions/api/_validation.js','functions/api/_auth.js','functions/api/_gantt_sources.js',
+  'js/core/project_status_model.js','js/core/activity-details-model.js','js/core/dayplanning_model.js','js/core/planboard-work-model.js','js/core/capacity-r02-model.js',
   'functions/api/_service_mail.js','functions/api/_billing_email.js','functions/api/_billing_pdf.js','functions/api/_billing_font.js',
   'functions/api/_navigation.js','functions/api/_mail.js','functions/api/_mail_layout.js',
   'functions/api/_product_mail.js','functions/api/product-mail.json'];

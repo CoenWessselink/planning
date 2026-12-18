@@ -145,7 +145,7 @@ test('pinned board PDF retains original bytes and uses the same recipient grant 
 });
 
 async function mailHarness(t) {
-  const {db,write,read} = await fixture(t);
+  const {db,board,write,read} = await fixture(t);
   const {default: relay} = await import('../../../workers/mail-relay/index.mjs');
   const sent = [];
   let outcome = 'accept';
@@ -156,7 +156,7 @@ async function mailHarness(t) {
     return {messageId:'synthetic-'+sent.length};
   }}};
   const history = () => read('boardId='+boardId+'&sequence=1').then(ok);
-  return {db,write,read,sent,env,history,cron:()=>relay.scheduled({},env),setOutcome:next=>{outcome=next;}};
+  return {db,board,write,read,sent,env,history,cron:()=>relay.scheduled({},env),setOutcome:next=>{outcome=next;}};
 }
 
 test('planboard notification opt-in, replay, deduplication and private link from the scheduled relay',async t=>{
@@ -179,6 +179,9 @@ test('planboard notification opt-in, replay, deduplication and private link from
   assert.deepEqual(sent.map(row=>row.to).sort(),[guest,partner]);
   for (const delivery of published.deliveries) {
     const message = sent.find(x=>(x.to)===delivery.recipient);
+    assert.match(message.subject,/Planning revision R01 — Montage — CWS Planning/);
+    assert.match(message.text,/Constructie shared a saved board revision/);
+    assert.match(message.text,/Shared by: owner \(owner@example\.test\)/);
     const link = new URL(message.text.match(/https:\/\/[^\s]+/)[0]);
     assert.equal(link.origin,'https://www.cws-planning.com');
     assert.equal(link.pathname,'/inloggen/');
@@ -447,4 +450,16 @@ test('full-board review continues past 250 grants without omissions or repeats',
   }while(before);
   assert.deepEqual(pages.map(page=>page.length),[100,100,51]);
   assert.deepEqual(pages.flat(),Array.from({length:251},(_,i)=>'link'+(251-i)));
+});
+test('queued board mail names its frozen board version after the current board has been renamed',async t=>{
+ const {board,write,sent,cron}=await mailHarness(t);await ok(await write({...original,sendEmail:true,originalRecipients:[guest]}),201);
+ await ok(await board({action:'save',boardId,version:1,requestId:'rename-after-publish',name:'Private new board name',document}));await cron();
+ assert.equal(sent.length,1);assert.match(sent[0].subject,/R01 — Montage/);assert.doesNotMatch(sent[0].subject+sent[0].text,/Private new board name|Hal B/);
+});
+test('failed mail context lookup records a known pre-provider failure and retries without duplicate delivery',async t=>{
+ const {db,write,sent,cron,history}=await mailHarness(t);await ok(await write({...original,sendEmail:true,originalRecipients:[guest]}),201);
+ const prepare=db.prepare.bind(db);let fail=true;db.prepare=sql=>{if(fail&&String(sql).includes('v.name AS title,c.name AS company_name')){fail=false;throw Error('INJECTED_CONTEXT_READ_FAILURE');}return prepare(sql);};await cron();db.prepare=prepare;
+ assert.equal(sent.length,0);const failed=(await history()).deliveries[0];assert.equal(failed.mailStatus,'failed');assert.equal(failed.mailAttempts,1);assert.ok(failed.nextMailAttemptAt);
+ assert.equal(db.sqlite.prepare('SELECT mail_error_code FROM cws_planboard_deliveries WHERE id=?').get(failed.id).mail_error_code,'MAIL_CONTEXT_UNAVAILABLE');
+ await cron();assert.equal(sent.length,0);db.sqlite.prepare("UPDATE cws_planboard_deliveries SET mail_next_attempt_at='2020-01-01' WHERE id=?").run(failed.id);await cron();await cron();assert.equal(sent.length,1);assert.match(sent[0].subject,/R01 — Montage/);
 });

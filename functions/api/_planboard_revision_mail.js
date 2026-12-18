@@ -1,3 +1,4 @@
+import {revisionMailContext} from './_revision_mail_context.js';
 import { sendDueMail } from './_revision_mail_queue.js';
 import {customerMailUrl} from './_mail_layout.js';
 
@@ -34,7 +35,7 @@ function planboardMailLink(env,id) {
   } catch { return null; }
 }
 
-const boardMail = {table:'cws_planboard_deliveries',available,link:planboardMailLink,uncertainStatus:'uncertain'};
+const boardMail = {table:'cws_planboard_deliveries',available,link:planboardMailLink,context:(db,row)=>revisionMailContext(db,row,{board:true,available}),uncertainStatus:'uncertain'};
 
 export async function dispatchPlanboardMail(db,env) {
   const now = new Date().toISOString();

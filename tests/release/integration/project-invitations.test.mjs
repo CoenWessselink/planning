@@ -613,6 +613,10 @@ test('rejected revision mail respects backoff and concurrent cron, sender retry 
   assert.equal(first.delivery.mailAttempts,1);
   assert.ok(first.delivery.nextMailAttemptAt);
   assert.equal(f.sent.length,1);
+  assert.match(f.sent[0].subject,/Planning revision R01 — Gedeelde planning — CWS Planning/);
+  assert.match(f.sent[0].text,/Projectbedrijf shared a saved project revision/);
+  assert.match(f.sent[0].text,/Shared by: owner \(owner@example\.test\)/);
+  assert.doesNotMatch(f.sent[0].subject+f.sent[0].text,/Ander project|Ander bedrijf/);
   assert.equal((await f.post(f.data)).delivery.id,first.delivery.id);
   await f.cron();
   assert.equal(f.sent.length,1);

@@ -256,12 +256,19 @@ export async function sendRevisionEmail(env, dispatch, url) {
   const recipient=dispatch.recipient;
   if(!EMAIL_PATTERN.test(recipient)||recipient.length>254)return failed();
   url=customerMailUrl(url);
-  const subject='A planning revision has been shared with you';
+  const context=dispatch.mailContext,known=context&&['board','project'].includes(context.kind)&&context.title&&context.revision;
+  const subject=known?subjectLine(`Planning revision ${context.revision} — ${context.title} — CWS Planning`):'A planning revision has been shared with you';
   return deliverMessage(config,recipient,'cws-revision-'+dispatch.id,{
     from:config.provider==='cloudflare-worker'?undefined:config.provider==='cloudflare'?
       (config.from.name?{address:config.from.address,name:config.from.name}:config.from.address):config.from.raw,
     to:[recipient],
     ...planningMessage(subject,[
+      ...(known?[
+        `${context.company||'CWS Planning'} shared a saved ${context.kind} revision with you.`,
+        `${context.kind==='board'?'Board':'Project'}: ${context.title}. Revision: ${context.revision}.`,
+        context.sender?`Shared by: ${context.sender}.`:'',
+        context.sourceVersion?`Source version: ${context.sourceVersion}.`:'',
+      ]:[]),
       `Sign in with ${recipient} to view the saved planning revision and acknowledge receipt.`,
       `This link expires on ${dispatch.expires_at}.`, `View saved revision: ${url}`,
     ]),

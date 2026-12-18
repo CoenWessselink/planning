@@ -1,3 +1,4 @@
+import {revisionMailContext} from './_revision_mail_context.js';
 import {sendDueMail} from './_revision_mail_queue.js';
 import {customerMailUrl} from './_mail_layout.js';
 
@@ -35,7 +36,7 @@ function revisionMailLink(env, id) {
   }
 }
 
-const ganttMail = {table:'cws_revision_dispatch', available:revisionAvailable, link:revisionMailLink, uncertainStatus:'sending'};
+const ganttMail = {table:'cws_revision_dispatch', available:revisionAvailable, link:revisionMailLink, context:(db,row)=>revisionMailContext(db,row,{available:revisionAvailable}), uncertainStatus:'sending'};
 export async function sendDueRevision(db, env, id, expectedAttempts = null) {
   return sendDueMail(ganttMail, db, env, id, expectedAttempts);
 }

@@ -4,7 +4,7 @@ Zie ook [servicemeldingen en expliciete activering](91003-service-mail-r04.md).
 
 ## Welkom bij selfserviceaanmelding
 
-Een nieuwe bedrijfsomgeving die de ingelogde gebruiker zelf aanmaakt, krijgt één welkomstmail aan het door Access geverifieerde accountadres. Het vrije contactadres wordt hiervoor nooit gebruikt. De mail is in het Engels en bevestigt uitsluitend dat de bedrijfsomgeving is aangemaakt en de eigenaar als beheerder is gekoppeld. De klant krijgt de volgende stap naar het beschermde portaal om een abonnement en factuurgegevens te controleren. Het bericht is uitdrukkelijk geen betalingsbevestiging. Betaalwebhooks versturen deze mail niet en krijgen geen gewijzigde rechtenlogica.
+Een nieuwe bedrijfsomgeving die de ingelogde gebruiker zelf aanmaakt, krijgt één welkomstmail aan het door Access geverifieerde accountadres. Het vrije contactadres wordt hiervoor nooit gebruikt. De mail is in het Engels en bevestigt uitsluitend dat de bedrijfsomgeving is aangemaakt en de eigenaar als beheerder is gekoppeld. Bij een actieve proefperiode vermeldt de mail de einddatum en opent de klant direct zijn proefomgeving. Daarvoor hoeft geen pakket of betaling te worden gekozen. Bij een bedrijfsomgeving zonder actieve proefperiode blijft de abonnementsroute afzonderlijk. Een aanmaakbevestiging is geen betalingsbevestiging; de bestaande betaalroute heeft haar eigen bevestiging na een geverifieerde betaling.
 
 De bestaande atomische provisioning-batch initialiseert alleen voor nieuwe selfservicebedrijven een interne `_welcomeEmail`-marker in `cws_companies.settings_json`. Er is geen nieuwe tabel, migratie of extra stateful cloudresource. Een conditionele D1-update claimt `pending` → `sending` voordat de maildienst wordt aangeroepen. Alleen de winnaar van die update kan versturen. De oorspronkelijke geverifieerde ontvanger en taal blijven bij een herhaalde aanvraag behouden. De marker wordt niet aan klanten getoond en de bestaande whitelist plus compare-and-swap voor profielupdates behoudt de marker en andere bedrijfsgegevens.
 
@@ -24,6 +24,12 @@ De server bewaart per uitnodiging de uitkomst en het providerberichtkenmerk. Het
 | `sending` | Native provideracceptatie is onzeker, bijvoorbeeld na een timeout of een onderbroken antwoord. Niet automatisch opnieuw versturen. |
 
 Bij een netwerkfout kan de uitkomst bij de provider onzeker zijn. De adapter herhaalt geen verzoek automatisch. Controleer de provider voordat u een uitnodiging opnieuw verstuurt. De persoonlijke link kan zo nodig afzonderlijk met de bedoelde ontvanger worden gedeeld.
+
+## Herkenbare revisiemails
+
+Revisiemails noemen het project of bord en het revisienummer in het onderwerp. De tekst vermeldt het bedrijf, de afzender met geverifieerd accountadres, de gekozen revisie, het bedoelde ontvangeradres en de geldigheid. Een bordnaam komt uit de onveranderlijke gepubliceerde bordversie. Een Gantt-projectnaam komt waar beschikbaar uit de gearchiveerde PDF; anders wordt uitsluitend de actuele naam uit hetzelfde bedrijf gelezen. Ontbreekt die, dan blijft het bekende project-ID staan. Een bronbordmomentopname kan ook haar bronversie vermelden. Interne celwaarden, andere projecten en de overige ontvangers gaan niet mee in de mail.
+
+Een ontbrekende of mislukte contextcontrole gebeurt vóór de verzendprovider en wordt als bekende fout met de bestaande herkansingsregels geregistreerd. Onzekere provideracceptatie blijft vastgehouden en krijgt hierdoor geen extra poging. Er is geen automatische verzending door het wijzigen van een weergave of resource.
 
 ## Runtimeconfiguratie
 
