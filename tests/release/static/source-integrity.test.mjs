@@ -136,6 +136,7 @@ test("uitsluitend de actuele release-tests en scripts blijven in het pakket", ()
     "security-static-check.mjs",
     "serve.mjs",
     "syntax-check.mjs",
+    "test-browser-shards.mjs",
     "verify-backup-restore.mjs",
     "verify-dist.mjs",
     "xlsx-lite.mjs",

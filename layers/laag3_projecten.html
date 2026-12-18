@@ -560,7 +560,11 @@ var CWS = window.CWS;</script>
     });
     cards.querySelectorAll("[data-open-board]").forEach(btn=>btn.onclick=()=>projectDestinations(btn.dataset.openBoard).find(item=>item.key==="capaciteit-dagplanning")?.action());
     cards.querySelectorAll("[data-open-project]").forEach(btn=>btn.onclick=()=>openProjectModal(btn.dataset.openProject));
-    cards.querySelectorAll("[data-open-gantt]").forEach(btn=>btn.onclick=()=>projectDestinations(btn.dataset.openGantt).find(item=>item.key==="gantt")?.action());
+    cards.querySelectorAll("[data-open-gantt]").forEach(btn=>btn.onclick=()=>{
+      const destination=projectDestinations(btn.dataset.openGantt).find(item=>item.key==="gantt");
+      if(destination)return destination.action();
+      window.parent.Router?.loadApp?.("gantt");
+    });
     cards.querySelectorAll("[data-open-capacity]").forEach(btn=>btn.onclick=()=>{ CWS.setState(s=>{ s.ui.activeProjectId=btn.dataset.openCapacity; s.ui.lastProjectId=btn.dataset.openCapacity; return s; }); window.parent?.Router?.loadApp?.("capaciteit"); });
     if(mobileSearch && mobileSearch.value !== document.getElementById("search").value) mobileSearch.value = document.getElementById("search").value;
   }

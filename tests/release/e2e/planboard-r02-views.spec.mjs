@@ -1,6 +1,8 @@
 import {test,expect} from '@playwright/test';
 import {dayPlanningB0,DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 
+import {nativeDragAcrossScroll} from '../helpers/native-drag.mjs';
+
 const ADMIN='r02-views-owner@cws.test';
 const headers=(baseURL,companyId='',email=ADMIN)=>({Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':email,...(companyId?{'X-CWS-Company':companyId,Cookie:'cws_company='+companyId}:{})});
 async function serverState(request,baseURL,company){const response=await request.get('/api/state?payload=raw-state',{headers:headers(baseURL,company.id)});expect(response.ok(),await response.text()).toBe(true);return {state:await response.json(),version:Number(response.headers()['x-cws-version'])};}
@@ -105,7 +107,7 @@ test('Kanban reorders columns and cards without changing status, including reloa
   await stages.nth(1).dragTo(stages.nth(2));
   await expect(stages.nth(2)).toHaveAttribute('data-order-id','concept');
   const ids=await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.orderId));
-  await cards.first().dragTo(cards.nth(1));
+  await nativeDragAcrossScroll(page,cards.first(),cards.nth(1));
   await expect(cards.first()).toHaveAttribute('data-order-id',ids[1]);
   await cards.nth(2).press('Alt+Shift+ArrowUp');
   await expect(cards.nth(1)).toHaveAttribute('data-order-id',ids[2]);
@@ -166,7 +168,7 @@ test('both timelines retain their own row order through drag, keyboard, swapping
   await f.locator('[data-r02="split.right.lens"]').selectOption('people');
   const left=f.locator('[data-r02-pane=left] [data-row-drag]'),right=f.locator('[data-r02-pane=right] [data-row-drag]');
   const ids=await left.evaluateAll(rows=>rows.map(r=>r.dataset.rowDrag));
-  await left.first().dragTo(left.nth(1));
+  await nativeDragAcrossScroll(page,left.first(),left.nth(1));
   await expect(left.first()).toHaveAttribute('data-row-drag',ids[1]);
   await expect(right.first()).toHaveAttribute('data-row-drag',ids[0]);
   await right.nth(2).press('Alt+ArrowUp');

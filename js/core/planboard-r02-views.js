@@ -496,6 +496,7 @@
   const printCss='.r02-controls,.r02-pane-controls,.r02-workcard footer,.r02-workcard input,.r02-split-resizer{display:none!important}.r02-kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.r02-kanban-column{border:1px solid #b8cbd8;padding:6px;min-width:0}.r02-kanban-column h3{display:flex;justify-content:space-between}.r02-workcard{border:1px solid #c6d7e3;padding:6px;margin:6px 0;break-inside:avoid;overflow-wrap:anywhere}.r02-workcard header{font-weight:bold}.r02-workcard>span,.r02-workcard>small{display:block}.r02-heatmap{border-collapse:collapse;width:100%;font-size:10px}.r02-heatmap td,.r02-heatmap th{border:1px solid #b8cbd8;padding:4px;text-align:center}.r02-heatmap th small{display:block}.r02-heat-free{background:#e8f4ec}.r02-heat-full{background:#fff0c2}.r02-heat-over{background:#ffe0e0}.r02-heat-none{background:#e5e9ec}.r02-heat-unknown{background:#eee}.r02-heat-legend{display:flex;gap:8px;flex-wrap:wrap}.r02-location-map{display:block;width:100%;max-height:100mm}.r02-map-pin circle{fill:#145b8b}.r02-map-pin text{fill:white}.r02-location-list,.r02-monitor-work{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.r02-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.r02-kpis article{border:1px solid #c6d7e3;padding:6px}.r02-kpis strong{display:block;font-size:24px}.r02-warning{color:#8e2c14}.r02-split-print{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.r02-print-timeline{border-collapse:collapse;width:100%;table-layout:fixed}.r02-print-timeline th,.r02-print-timeline td{border:1px solid #cbd9e3;padding:5px;overflow-wrap:anywhere}.r02-print-axis{background:#e5eef5;height:12px;position:relative}.r02-print-axis i{display:block;height:12px;background:#1f6b9b}.r02-signals li{break-inside:avoid}.r02-signals button{display:none}';
   function print(context,ids) {
     context=monitorSnapshot(context.view)||context;
+    const availableIds=context.view.freeOnly?new Set(context.getAvailableResourceIds?.()||[]):null;
     const c=prepare({...context,state:clone(context.state),items:clone(context.items),allItems:clone(context.allItems),resources:clone(context.resources),print:true});
     const selected=c.view.layout==="monitor"||ids==null?null:new Set(ids.map(String));
     const items=selected?c.items.filter(item=>selected.has(String(item.id))):c.items;
@@ -505,6 +506,31 @@
     function printTimeline(list,pane){
       const departmentId=pane.departmentId==="__current__"?c.view.departmentId:pane.departmentId;
       const subset=list.filter(item=>paneIds?paneIds.get(pane).has(String(item.id)):(!departmentId||c.departmentId(item.departmentId)===c.departmentId(departmentId))&&c.matchesQuery(item,pane.query));
+      if(c.view.timeAxis==="left"){
+        const groups=new Map();
+        for(const item of subset){
+          const linked=pane.lens==="people"?item.employeeIds||[]:pane.lens==="resources"?resourceIds(item).filter(id=>!["employee","person","medewerker"].includes(c.resourcesById.get(id)?.type)):[item.projectId||""];
+          const ids=pane.lens==="work"?linked:root.CWSPlanboardAxes.printResourceIds(linked,pane.lens,c.view,c.resourcesById,availableIds);
+          for(const id of new Set(ids.length?ids:linked.length||c.view.freeOnly?[]:[""])){
+            if(!groups.has(id))groups.set(id,{label:pane.lens==="work"?c.projectName(id):id?c.resourceName(id):t("Los werkpakket"),days:new Map()});
+            const days=groups.get(id).days;if(!days.has(item.date))days.set(item.date,[]);days.get(item.date).push(item);
+          }
+        }
+        if(!groups.size)groups.set("",{label:t("Project / werk"),days:new Map()});
+        const dates=[];
+        for(let date=c.range.start;date<=c.range.end;date=c.model.addDays(date,1)){
+          const weekday=new Date(date+"T00:00:00Z").getUTCDay();if(c.range.weekend===false&&(weekday===0||weekday===6))continue;
+          dates.push(date);
+        }
+        const entries=[...groups.values()],tables=[];
+        for(let offset=0;offset<entries.length;offset+=3){
+          const batch=entries.slice(offset,offset+3);
+          const headings='<th scope="col">'+esc(t("Datum / tijd"))+'</th>'+batch.map(group=>'<th scope="col">'+esc(group.label)+'</th>').join("");
+          const body=dates.map(date=>'<tr data-print-date="'+esc(date)+'"><th scope="row">'+esc(new Date(date+"T00:00:00Z").toLocaleDateString(root.CWSLocale?.locale?.()||"nl-NL",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}))+'<br>W'+c.model.isoWeekMeta(date).week+'</th>'+batch.map(group=>'<td>'+(group.days.get(date)||[]).map(item=>'<div class="r02-workcard" data-print-row="'+esc(item.id)+'"><strong>'+esc(item.title||t("Los werkpakket"))+'</strong><br>'+esc(item.startTime||"—")+'–'+esc(item.endTime||"—")+'<br>'+esc(c.projectName(item.projectId))+'<br>'+esc(resourceIds(item).map(c.resourceName).join(", "))+'<br>'+esc(number(item.hours))+' '+esc(t("Mensuren"))+'</div>').join("")+'</td>').join("")+'</tr>').join("");
+          tables.push('<table class="r02-print-timeline r02-print-time-left"><thead><tr>'+headings+'</tr></thead><tbody>'+body+'</tbody></table>');
+        }
+        return tables.join("");
+      }
       return `<table class="r02-print-timeline"><thead><tr><th>${esc(t("Project / werk"))}</th><th>${esc(t("Datum / tijd"))}</th></tr></thead><tbody>${subset.map(item=>{const start=c.model.timeMinutes(item.startTime),end=c.model.timeMinutes(item.endTime),valid=start!==null&&end!==null&&end>start;return `<tr data-print-row="${esc(item.id)}"><td>${esc(c.projectName(item.projectId))}<br>${esc(item.title||t("Los werkpakket"))}<br>${esc(resourceIds(item).map(c.resourceName).join(", "))}</td><td>${esc(item.date)}<br>${esc(item.startTime||"—")}–${esc(item.endTime||"—")}${valid?`<div class="r02-print-axis"><i style="margin-left:${start/1440*100}%;width:${(end-start)/1440*100}%"></i></div>`:""}</td></tr>`;}).join("")}</tbody></table>`;
     }
     return root.UI.printTable({key:"dayplanning-r02-"+layout,title:t(layouts.find(([key])=>key===layout)?.[1]||"Dagplanning"),subtitle:c.range.start+" – "+c.range.end,paper:"A3 landscape",rows,departments:c.departments,

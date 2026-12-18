@@ -2,7 +2,8 @@ import {test,expect} from '@playwright/test';
 import {dayPlanningB0} from '../helpers/dayplanning-fixture.mjs';
 
 const OWNER='local-admin@cws.test';
-const READY=['projecten','gantt','capaciteit','instellingen'];
+const MOBILE_PRIMARY=['projecten','gantt','capaciteit','instellingen'];
+const DESKTOP_PRIMARY=[...MOBILE_PRIMARY,'capaciteit-dagplanning'];
 const APP_CHOICES=['projecten','gantt','capaciteit','capaciteit-dagplanning','instellingen'];
 async function customer(context,baseURL){
   const headers={Origin:new URL(baseURL).origin,'X-CWS-Local-User-Email':OWNER};
@@ -16,23 +17,24 @@ async function customer(context,baseURL){
 async function ready(page){await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','projecten');}
 async function capture(page,info,name){const path=info.outputPath(name+'.png');await page.screenshot({path});await info.attach(name,{path,contentType:'image/png'});}
 
-test('customer desktop keeps four main modules and exposes daily planning directly through Apps and search',async({page,context,baseURL},info)=>{
+test('customer desktop exposes Planbord in its approved main position and Apps search',async({page,context,baseURL},info)=>{
   await page.setViewportSize({width:1680,height:1000});
   await customer(context,baseURL);
   await page.goto('/index.html?app=transport');await ready(page);
-  expect(await page.locator('[data-top-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.topApp))).toEqual(READY);
+  expect(await page.locator('[data-top-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.topApp))).toEqual(DESKTOP_PRIMARY);
   await page.locator('#openApps').click();
   expect(await page.locator('#appsBackdrop [data-app-id]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.appId))).toEqual(APP_CHOICES);
   await expect(page.locator('#appsUtility')).not.toBeVisible();
   await capture(page,info,'customer-daily-planning-menu');
-  await page.locator('#appsSearch').fill('Dagplanning');
+  await page.locator('#appsSearch').fill('Planbord');
   const shortcut=page.locator('#appsBackdrop [data-app-id="capaciteit-dagplanning"]');
   await expect(shortcut).toBeVisible();
   await shortcut.click();
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
   await expect(page.frameLocator('#appFrame').getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
-  await expect(page.locator('[data-top-app="capaciteit"]')).toHaveAttribute('aria-current','page');
-  expect(await page.locator('[data-top-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.topApp))).toEqual(READY);
+  await expect(page.locator('[data-top-app="capaciteit-dagplanning"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator('#moduleTitle')).toHaveText('Planbord');
+  expect(await page.locator('[data-top-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.topApp))).toEqual(DESKTOP_PRIMARY);
   await page.locator('#openApps').click();
   await page.locator('#appsSearch').fill('');
   expect(await page.locator('#appsBackdrop [data-app-id][aria-current="page"]').evaluateAll(nodes=>nodes.map(node=>node.dataset.appId))).toEqual(['capaciteit-dagplanning']);
@@ -46,7 +48,7 @@ test('customer desktop keeps four main modules and exposes daily planning direct
 test('customer mobile navigation opens daily planning under Capacity and keeps four released main modules',async({page,context,baseURL},info)=>{
   await page.setViewportSize({width:390,height:844});
   await customer(context,baseURL);await page.goto('/index.html');await ready(page);
-  expect(await page.locator('#mobileBottomNav [data-mobile-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.mobileApp))).toEqual(READY);
+  expect(await page.locator('#mobileBottomNav [data-mobile-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.mobileApp))).toEqual(MOBILE_PRIMARY);
   await expect(page.locator('[data-mobile-app="dashboard"]')).toHaveCount(0);
   await expect(page.locator('[data-mobile-app="more"]')).toHaveCount(0);
   await page.locator('[data-mobile-app="capaciteit"]').click();
@@ -57,7 +59,7 @@ test('customer mobile navigation opens daily planning under Capacity and keeps f
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');
   await expect(frame.getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
   await expect(page.locator('[data-mobile-app="capaciteit"]')).toHaveAttribute('aria-current','page');
-  expect(await page.locator('#mobileBottomNav [data-mobile-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.mobileApp))).toEqual(READY);
+  expect(await page.locator('#mobileBottomNav [data-mobile-app]:visible').evaluateAll(nodes=>nodes.map(node=>node.dataset.mobileApp))).toEqual(MOBILE_PRIMARY);
   await capture(page,info,'customer-daily-planning-mobile');
   await page.locator('[data-mobile-app="instellingen"]').click();
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','instellingen');
@@ -97,6 +99,12 @@ test('internal workspace keeps its development modules',async({page,context,base
   await expect(page.locator('body')).toHaveAttribute('data-cws-ready','true');
   await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','transport');
   await page.locator('#openApps').click();
-  await expect(page.locator('[data-app-id="afdelingsplanning"]')).toBeVisible();
+  await expect(page.locator('[data-app-id="afdelingsplanning"]')).toHaveCount(0);
   await expect(page.locator('[data-app-id="resources"]')).toBeVisible();
+  const board=page.locator('#appsBackdrop [data-app-id="capaciteit-dagplanning"]');await expect(board).toHaveAccessibleName('Planbord openen');await board.click();
+  await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','capaciteit-dagplanning');await expect(page.frameLocator('#appFrame').getByTestId('dayplanning-board')).toHaveAttribute('data-ready','true');
+  // The retired menu entry stays absent while authorized internal bookmarks
+  // retain the same board and their explicit dated route.
+  await page.evaluate(()=>Router.loadApp('afdelingsplanning-week'));await expect(page.locator('#appFrame')).toHaveAttribute('data-loaded-app','afdelingsplanning-week');await expect(page.frameLocator('#appFrame').getByTestId('dayplanning-board')).toHaveAttribute('data-scale','week');
+  await page.setViewportSize({width:390,height:844});await expect(page.locator('[data-mobile-app="more"]')).toHaveAttribute('aria-current','page');
 });

@@ -40,6 +40,7 @@ test.beforeEach(async({request,baseURL})=>seed(request,baseURL));
 test("mobiele Gantt bewaart losse tijdschaal en lijst/tijdlijn, taaknamen en alle acties",async({page},testInfo)=>{
   const errors=[],writes=[];page.on("pageerror",e=>errors.push(String(e)));page.on("request",r=>{if(r.method()==="PUT"&&new URL(r.url()).pathname==="/api/state")writes.push(r.url());});
   const f=await open(page,"gantt");
+  await f.locator('[data-mobile-view="list"]').click();await expect(f.locator("#mobileGanttList")).toBeVisible();
   for(const zoom of ["day","month","week"]){
     await f.locator(`[data-mobile-zoom="${zoom}"]`).click();
     expect(await f.evaluate(()=>CWS_GanttFrameAPI.getUi())).toMatchObject({zoom,mobileView:"list",view:"both"});
@@ -63,7 +64,7 @@ test("mobiele Gantt bewaart losse tijdschaal en lijst/tijdlijn, taaknamen en all
 });
 
 test("mobiele taakeditor bewaart een wijziging na serveropslag en herladen",async({page})=>{
-  const f=await open(page,"gantt");await f.locator('[data-mobile-open="A"]').click();await f.locator("#mName").fill("Werkvoorbereiding mobiel gewijzigd");await f.locator("#modalSave").click();
+  const f=await open(page,"gantt");await f.locator('[data-mobile-view="list"]').click();await f.locator('[data-mobile-open="A"]').click();await f.locator("#mName").fill("Werkvoorbereiding mobiel gewijzigd");await f.locator("#modalSave").click();
   await page.evaluate(()=>CWS.persistNow("mobile-edit-e2e"));await expect.poll(()=>page.evaluate(()=>CWS.storageStatus.unsynced)).toBe(false);
   await page.reload({waitUntil:"domcontentloaded"});await expect(page.locator("body")).toHaveAttribute("data-cws-ready","true");
   const updated=page.frameLocator("#appFrame");await expect(updated.locator('[data-mobile-open="A"]')).toContainText("Werkvoorbereiding mobiel gewijzigd");

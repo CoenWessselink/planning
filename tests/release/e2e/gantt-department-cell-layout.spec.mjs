@@ -91,7 +91,7 @@ test('long department names remain available in the dropdown and mobile editor; 
   await expect(row.locator('[data-col="department"] .cws-color-swatch')).toHaveCSS('background-color','rgb(22, 163, 74)');
   expect((await frame.evaluate(()=>CWS_GanttFrameAPI.getModel())).sched).toEqual(before.sched);
   expect(await page.evaluate(()=>CWS.persistNow('department-layout-proof'))).toBe(true);
-  await page.setViewportSize({width:390,height:844});await frame.locator('[data-mobile-open="T0"]').click();
+  await page.setViewportSize({width:390,height:844});await frame.locator('[data-mobile-view="list"]').click();await expect(frame.locator('#mobileGanttList')).toBeVisible();await frame.locator('[data-mobile-open="T0"]').click();
   const department=frame.locator('.cws-color-picker').filter({has:frame.locator('#mDept')});
   await expect(department.locator('.cws-color-trigger')).toHaveAttribute('title',longDepartment);
   const dimensions=await department.evaluate(node=>{

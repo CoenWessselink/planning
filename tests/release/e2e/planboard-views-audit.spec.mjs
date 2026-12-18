@@ -2,6 +2,8 @@ import {readFile} from "node:fs/promises";
 import {test, expect} from '@playwright/test';
 import {dayPlanningB0, DAYPLANNING_DATE} from '../helpers/dayplanning-fixture.mjs';
 
+import {nativeDragAcrossScroll} from '../helpers/native-drag.mjs';
+
 async function setup({page, context, request, baseURL}, data=dayPlanningB0()) {
   const admin='views-audit-'+crypto.randomUUID()+'@cws.test';
   const user={'X-CWS-Local-User-Email':admin};
@@ -36,10 +38,10 @@ test('Kanban drag moves precisely the current multi-selection and respects clear
   const column=key=>f.locator('[data-r02-status-column="'+key+'"]');
   for(const id of ['N01','Z01'])await card(id).locator('[data-select-id]').check();
   await expect(f.locator('.r02-workcard.is-selected')).toHaveCount(2);
-  await card('N01').dragTo(column('bezig'));
+  await nativeDragAcrossScroll(page,card('N01'),column('bezig'));
   await expect(column('bezig').locator('.r02-workcard')).toHaveCount(2);
   await f.locator('[data-action=clear-selection]').click();
-  await card('N01').dragTo(column('gepland'));
+  await nativeDragAcrossScroll(page,card('N01'),column('gepland'));
   await expect(column('bezig').locator('[data-assignment-id=Z01]')).toHaveCount(1);
   await expect.poll(async()=> (await assignments()).filter(a=>a.status==='bezig').map(a=>a.id)).toEqual(['Z01']);
   await page.reload();

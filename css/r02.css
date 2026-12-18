@@ -305,3 +305,13 @@ body.cws-r02-shell:has(#appFrame[data-loaded-app="mijnwerk"]) .cws-language-cont
 @media screen and (max-width:430px){
   body.cws-r02-shell:has(#appFrame[data-loaded-app="mijnwerk"]) .cws-language-control select{width:106px}
 }
+
+/* Keep the account header and document inside tablet/phone widths. The global
+   command group scrolls within its own area when every label cannot fit. */
+@media screen and (max-width:1100px){
+  body.cws-r02-shell .r02-modulebar{min-width:0;width:100%;gap:10px}
+  body.cws-r02-shell .r02-modulebar #moduleTitle{flex:0 1 190px;min-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.cws-r02-shell .r02-modulebar #moduleSubtitle{display:none}
+  body.cws-r02-shell .r02-module-actions{min-width:0;max-width:calc(100% - 100px);flex:0 1 auto;overflow-x:auto;overscroll-behavior-x:contain;gap:4px}
+  body.cws-r02-shell .r02-module-actions button{flex:0 0 auto}
+}

@@ -5,20 +5,46 @@ import { ENVIRONMENTS } from '../../../scripts/build-release.mjs';
 import { onRequestGet as getAuthMethods } from '../../../functions/api/auth-methods.js';
 import { catalog } from '../../../functions/api/_billing.js';
 import { createMigratedDb } from '../helpers/d1-sqlite.mjs';
-import { expectedSitemap } from '../../../scripts/review-deployment.mjs';
+import { expectedSitemap, reviewSitemap } from '../../../scripts/review-deployment.mjs';
+import { WEBSITE_LANGUAGES, localizedPath } from '../../../website/i18n.mjs';
+import { readFile } from 'node:fs/promises';
 
 test('public sitemap review includes localized guides and calculators, never private or preview pages', () => {
   const pages = [{path:'/', private:false}, {path:'/account/', private:true}];
   const host = ENVIRONMENTS.production.publicOrigin;
   assert.deepEqual(expectedSitemap(pages, host, false), []);
   const expected = expectedSitemap(pages, host, true);
-  assert.equal(expected.length, 34);
+  assert.equal(expected.length, 112);
   assert.ok(expected.includes(host + '/'));
   assert.ok(expected.includes(host + '/functies/balkenplanning-capaciteit/'));
   assert.ok(expected.includes(host + '/en/functies/field-guide/daily-weekly-capacity/'));
   assert.ok(expected.includes(host + '/de/functies/balkenplan-kapazitaet-vergleich/'));
+  for (const route of ['/functies/gratis-tools/excel-planning-template/', '/functies/planning-delen-opdrachtgever/',
+    '/en/functies/free-tools/weekly-planner/', '/en/functies/field-guide/engineering-team-scheduling/',
+    '/de/functies/planrevisionen-teilen/', '/de/functies/praxiswissen/projektplanungssoftware-auswaehlen/']) {
+    assert.ok(expected.includes(host + route), route);
+  }
   assert.ok(!expected.includes(host + '/account/'));
   assert.throws(() => expectedSitemap([...pages, pages[0]], host, true), /Dubbele/);
+});
+
+test('the current independent sitemap inventory covers all 204 public pages and rejects missing, duplicate or unapproved routes', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../../../website/pages.json',import.meta.url),'utf8'));
+  const rendered = manifest.flatMap(page => WEBSITE_LANGUAGES.map(language => ({...page,path:localizedPath(page.path,language)})));
+  const host = ENVIRONMENTS.production.publicOrigin;
+  const expected = expectedSitemap(rendered,host,true);
+  assert.equal(expected.length,204);
+  for (const prefix of ['/', '/en/', '/de/']) {
+    const pages = expected.filter(url => {
+      const route = new URL(url).pathname;
+      return prefix === '/' ? !route.startsWith('/en/') && !route.startsWith('/de/') : route.startsWith(prefix);
+    });
+    assert.equal(pages.length,68,prefix);
+  }
+  assert.deepEqual(reviewSitemap([...expected].reverse(),expected),{entries:204});
+  assert.throws(() => reviewSitemap(expected.filter(url=>url!==host+'/functies/planning-revisies-delen/'),expected), /ontbrekende/);
+  assert.throws(() => reviewSitemap([...expected,expected[0]],expected), /dubbele/);
+  assert.throws(() => reviewSitemap([...expected,host+'/account/'],expected), /onverwachte/);
 });
 
 test('the mail image must be the exact public PNG, usable from an external email client',async () => {

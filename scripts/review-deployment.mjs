@@ -33,8 +33,42 @@ export function expectedSitemap(renderedPages, publicOrigin, production) {
       expected.push(root + hub + '/' + slug + '/');
     }
   }
+  // Reviewed inventory of the additional authored tools, sharing pages and
+  // planning guides. Do not derive this from the fetched sitemap or import
+  // generator data: a missing generator route must remain detectable here.
+  const additions = [
+    {
+      language:'nl', tools:'gratis-tools', hub:'praktijkgids',
+      calculators:['gantt-diagram-maken','capaciteitsplanning-rekentool','excel-planning-template','weekplanning-maken'],
+      landing:['planning-software-vergelijken','planning-delen','planning-delen-medewerkers','planning-delen-opdrachtgever','planning-revisies-delen'],
+      articles:['projectplanning-software-kiezen','digitaal-planbord-maken','personeelsplanning-projecten','capaciteitsplanning-berekenen','gantt-diagram-maken','werkplaatsplanning-staalbouw','bouwplanning-aannemer','productieplanning-machinebouw','montageplanning-maken','weekplanning-maken','projectplanning-afhankelijkheden','kritieke-pad-planning','planning-meerdere-projecten','planning-uren-ramen','planning-wijzigingen-beheren','planning-installatiebedrijf','planning-engineering'],
+    },
+    {
+      language:'en', tools:'free-tools', hub:'field-guide',
+      calculators:['gantt-chart-maker','capacity-planning-calculator','excel-planning-template','weekly-planner'],
+      landing:['compare-planning-software','share-project-schedules','share-schedules-with-employees','share-schedules-with-clients','share-schedule-revisions'],
+      articles:['choose-project-planning-software','digital-planning-board','workforce-planning-projects','calculate-capacity-planning','make-a-gantt-chart','steel-fabrication-workshop-planning','construction-scheduling-contractor','machine-building-production-planning','installation-planning','make-a-weekly-plan','project-scheduling-dependencies','critical-path-scheduling','multi-project-scheduling','estimate-planning-hours','manage-schedule-changes','installation-contractor-scheduling','engineering-team-scheduling'],
+    },
+    {
+      language:'de', tools:'kostenlose-tools', hub:'praxiswissen',
+      calculators:['gantt-diagramm-erstellen','kapazitaetsplanung-rechner','excel-planungsvorlage','wochenplan-erstellen'],
+      landing:['planungssoftware-vergleichen','projektplanung-teilen','planung-mit-mitarbeitern-teilen','planung-mit-auftraggebern-teilen','planrevisionen-teilen'],
+      articles:['projektplanungssoftware-auswaehlen','digitale-plantafel-erstellen','personaleinsatzplanung-projekte','kapazitaetsplanung-berechnen','gantt-diagramm-erstellen','werkstattplanung-stahlbau','bauzeitenplan-bauunternehmen','produktionsplanung-maschinenbau','montageplanung-erstellen','wochenplanung-erstellen','projektplanung-abhaengigkeiten','kritischer-pfad-terminplanung','multiprojektplanung','planungsstunden-schaetzen','planungsaenderungen-verwalten','planung-installationsbetrieb','engineering-kapazitaetsplanung'],
+    },
+  ];
+  for (const {language,tools,hub,calculators,landing,articles} of additions) {
+    const root = publicOrigin + localizedPath('/functies/', language);
+    expected.push(...calculators.map(slug => root + tools + '/' + slug + '/'),
+      ...landing.map(slug => root + slug + '/'), ...articles.map(slug => root + hub + '/' + slug + '/'));
+  }
   assert.equal(new Set(expected).size, expected.length, 'Dubbele publieke sitemaproute.');
   return expected;
+}
+
+export function reviewSitemap(locations, expected) {
+  assert.equal(new Set(locations).size, locations.length, 'Sitemap bevat dubbele pagina’s.');
+  assert.deepEqual(locations.slice().sort(), expected.slice().sort(), 'Sitemap bevat ontbrekende of onverwachte pagina’s.');
+  return { entries:locations.length };
 }
 const WEBP_FILES = [
   'hero_3d-800.webp', 'hero_3d-1200.webp',
@@ -321,8 +355,7 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
     requireType(response, /^(?:application|text)\/xml(?:;|$)/i);
     assert.match(response.text, /<urlset\b[^>]*xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
     const locations = [...response.text.matchAll(/<loc>(.*?)<\/loc>/gs)].map(match => decodeEntities(match[1]));
-    assert.deepEqual(locations.slice().sort(), sitemap.slice().sort(), 'Sitemap bevat ontbrekende, dubbele of private pagina’s.');
-    return { status: response.status, entries: locations.length };
+    return { status: response.status, ...reviewSitemap(locations, sitemap) };
   });
   if (production && publicOrigin === 'https://www.cws-planning.com') {
     for (const host of ['cws-planning.pages.dev','cws-planning.com','www.cws-planning.nl']) {
