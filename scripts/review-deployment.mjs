@@ -335,9 +335,10 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   const expectedBilling = { mode: args['expected-billing-mode'], checkoutAvailable: args['expected-checkout'] === 'enabled' };
   const output = path.resolve(args.output);
   const pages = JSON.parse(await readFile(path.join(ROOT, 'website/pages.json'), 'utf8'));
+  const searchIntents = JSON.parse(await readFile(path.join(ROOT, 'website/search-intent.json'), 'utf8'));
   const translate = await loadWebsiteTranslations();
   const renderedPages = pages.flatMap(page => WEBSITE_LANGUAGES.map(language => ({
-    ...page, basePath:page.path, path:localizedPath(page.path,language), language, title:translate(page.title,language),
+    ...page, basePath:page.path, path:localizedPath(page.path,language), language, title:searchIntents[page.path]?.[language]?.title || translate(page.title,language),
   })));
   const production = args.environment === 'production';
   const sitemap = expectedSitemap(renderedPages, publicOrigin, production);

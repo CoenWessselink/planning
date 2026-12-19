@@ -1,0 +1,1071 @@
+{
+  "/": {
+    "nl": {
+      "title": "Online planningssoftware voor bouw en productie | CWS Planning",
+      "description": "Plan projecten, Gantt-taken en afdelingsuren online. Bekijk de samenhang tussen werkvoorbereiding, productie en montage in de CWS-demo.",
+      "h1": "Projectplanning die ruimte maakt voor goed werk.",
+      "scenario": "Van losse Excel-planningen naar één projectoverzicht",
+      "steps": [
+        "Leg de volgorde van projecten en taken vast voordat u medewerkers indeelt.",
+        "Vergelijk benodigde uren met de beschikbare capaciteit per afdeling.",
+        "Controleer een wijziging in Gantt en bespreek dezelfde planning met uw team."
+      ],
+      "boundary": "Kies een branchevoorbeeld en test de werkwijze met fictieve gegevens. Een planningstool vervangt geen calculatie-, boekhoud- of constructieberekeningspakket.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/voor-wie/staalbouwer/",
+        "/voor-wie/aannemer/",
+        "/voor-wie/installateur/"
+      ]
+    },
+    "de": {
+      "title": "Planungssoftware für Bau, Fertigung und Montage | CWS Planning",
+      "description": "Projekte, Gantt-Vorgänge und Abteilungsstunden online planen. Arbeitsvorbereitung, Fertigung und Montage in der CWS-Demo gemeinsam betrachten.",
+      "h1": "Projektplanung für Bau, Fertigung und Montage.",
+      "scenario": "Von einzelnen Excel-Plänen zur gemeinsamen Projektübersicht",
+      "steps": [
+        "Legen Sie die Reihenfolge von Projekten und Vorgängen fest, bevor Sie Personal zuordnen.",
+        "Vergleichen Sie benötigte Stunden mit der verfügbaren Kapazität je Abteilung.",
+        "Prüfen Sie Änderungen im Gantt-Plan und besprechen Sie denselben Stand im Team."
+      ],
+      "boundary": "Wählen Sie ein Branchenbeispiel und testen Sie den Ablauf mit fiktiven Daten. Ein Planungstool ersetzt weder Kalkulation noch Buchhaltung oder statische Berechnungen.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/voor-wie/staalbouwer/",
+        "/voor-wie/aannemer/",
+        "/voor-wie/installateur/"
+      ]
+    },
+    "en": {
+      "title": "Online planning software for construction and production | CWS Planning",
+      "description": "Plan projects, Gantt tasks and department hours online. Explore work preparation, production and installation together in the CWS demo.",
+      "h1": "Project planning that makes room for good work.",
+      "scenario": "From separate Excel schedules to a shared project overview",
+      "steps": [
+        "Set the order of projects and tasks before assigning people.",
+        "Compare required hours with the available capacity of each department.",
+        "Review changes in Gantt and discuss the same schedule with your team."
+      ],
+      "boundary": "Choose an industry example and test the workflow with fictional data. A scheduling tool does not replace estimating, accounting or structural analysis software.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/voor-wie/staalbouwer/",
+        "/voor-wie/aannemer/",
+        "/voor-wie/installateur/"
+      ]
+    }
+  },
+  "/functies/": {
+    "nl": {
+      "title": "Planningssoftware: Gantt, capaciteit en projectoverzicht | CWS Planning",
+      "description": "Vergelijk projectplanning, Gantt en capaciteitsplanning. Kies de passende pagina voor projecten, afdelingsuren en het dagelijks planbord.",
+      "h1": "Kies de juiste werkwijze voor uw planning",
+      "scenario": "Welke planning heeft u nodig?",
+      "steps": [
+        "Gebruik projectplanning voor fasen, volgorde en mijlpalen.",
+        "Gebruik de capaciteitspagina voor de balans tussen beschikbaar en benodigd werk.",
+        "Gebruik het planbord om de dagelijkse inzet bij het project te bespreken."
+      ],
+      "boundary": "De modulepagina beschrijft de bediening; de praktijkgids helpt bij het plannen. Controleer in de demo welke onderdelen bij uw werkproces passen.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/gantt/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Planungssoftware: Gantt, Kapazität und Projektübersicht | CWS Planning",
+      "description": "Projektplanung, Gantt und Kapazitätsplanung vergleichen. Die passende Ansicht für Projekte, Abteilungsstunden und die tägliche Plantafel wählen.",
+      "h1": "Den passenden Planungsablauf wählen",
+      "scenario": "Welche Planung benötigen Sie?",
+      "steps": [
+        "Nutzen Sie die Projektplanung für Phasen, Reihenfolgen und Meilensteine.",
+        "Nutzen Sie die Kapazitätsplanung für den Vergleich verfügbarer und benötigter Arbeit.",
+        "Besprechen Sie den täglichen Einsatz am Projekt mit der Plantafel."
+      ],
+      "boundary": "Die Modulseite erklärt die Bedienung; der Praxisleitfaden unterstützt die Planungsmethode. Prüfen Sie in der Demo, welche Teile zu Ihrem Ablauf passen.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/gantt/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Planning software: Gantt, capacity and project overview | CWS Planning",
+      "description": "Compare project scheduling, Gantt and capacity planning. Choose the right view for projects, department hours and the daily planning board.",
+      "h1": "Choose the right workflow for your schedule",
+      "scenario": "Which kind of planning do you need?",
+      "steps": [
+        "Use project scheduling for phases, sequence and milestones.",
+        "Use capacity planning to compare available and required work.",
+        "Use the planning board to discuss daily project assignments."
+      ],
+      "boundary": "Module pages explain operation; field guides explain scheduling methods. Check which parts fit your workflow in the demo.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/gantt/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/functies/projectplanning/": {
+    "nl": {
+      "title": "Projectplanning software voor meerdere projecten | CWS Planning",
+      "description": "Maak een projectplanning met fasen, taken en afhankelijkheden. Bekijk met Gantt wat een gewijzigde start of montagedatum betekent voor opvolgend werk.",
+      "h1": "Projectplanning: taken en afhankelijkheden samen plannen",
+      "scenario": "Terugplannen vanaf een afgesproken oplevering",
+      "steps": [
+        "Maak onderscheid tussen engineering, voorbereiding, productie en uitvoering.",
+        "Leg de noodzakelijke volgorde vast en controleer de werkbare dagen.",
+        "Controleer na een verschuiving ook de urenbelasting in andere projecten."
+      ],
+      "boundary": "Een haalbare volgorde is niet automatisch een haalbare bezetting. Gebruik de capaciteitsplanning als aanvullende controle op mensen en afdelingsuren.",
+      "links": [
+        "/functies/modules/gantt/",
+        "/functies/capaciteitsplanning/",
+        "/voor-wie/aannemer/"
+      ]
+    },
+    "de": {
+      "title": "Projektplanungssoftware für mehrere Projekte | CWS Planning",
+      "description": "Projektpläne mit Phasen, Vorgängen und Abhängigkeiten erstellen. Im Gantt-Plan die Folgen eines geänderten Start- oder Montagetermins prüfen.",
+      "h1": "Projektplanung: Vorgänge und Abhängigkeiten gemeinsam planen",
+      "scenario": "Vom vereinbarten Fertigstellungstermin rückwärts planen",
+      "steps": [
+        "Trennen Sie Engineering, Arbeitsvorbereitung, Fertigung und Ausführung.",
+        "Legen Sie notwendige Reihenfolgen fest und prüfen Sie die Arbeitstage.",
+        "Prüfen Sie nach einer Verschiebung auch die Stundenbelastung anderer Projekte."
+      ],
+      "boundary": "Eine mögliche Reihenfolge bedeutet noch keine realistische Auslastung. Prüfen Sie Personal und Abteilungsstunden zusätzlich in der Kapazitätsplanung.",
+      "links": [
+        "/functies/modules/gantt/",
+        "/functies/capaciteitsplanning/",
+        "/voor-wie/aannemer/"
+      ]
+    },
+    "en": {
+      "title": "Project planning software for multiple projects | CWS Planning",
+      "description": "Create project schedules with phases, tasks and dependencies. Use Gantt to review the effect of a changed start or installation date.",
+      "h1": "Project scheduling: plan tasks and dependencies together",
+      "scenario": "Plan backwards from an agreed completion date",
+      "steps": [
+        "Separate engineering, preparation, production and execution.",
+        "Define the required sequence and check working days.",
+        "After moving work, also check the hours required by other projects."
+      ],
+      "boundary": "A feasible sequence does not automatically mean feasible staffing. Check people and department hours separately in capacity planning.",
+      "links": [
+        "/functies/modules/gantt/",
+        "/functies/capaciteitsplanning/",
+        "/voor-wie/aannemer/"
+      ]
+    }
+  },
+  "/functies/capaciteitsplanning/": {
+    "nl": {
+      "title": "Capaciteitsplanning: personeel en werkplaatsuren plannen | CWS Planning",
+      "description": "Bereken benodigde en beschikbare uren per afdeling. Maak overbelasting in de werkplaats zichtbaar en beoordeel welke taken anders gepland moeten worden.",
+      "h1": "Capaciteitsplanning voor personeel, productie en afdelingen",
+      "scenario": "Capaciteit berekenen voordat u extra werk toezegt",
+      "steps": [
+        "Bepaal beschikbare uren op basis van werkdagen, bezetting en bekende afwezigheid.",
+        "Verdeel geraamde projecturen over de uitvoeringsperiode en de juiste afdeling.",
+        "Vergelijk beschikbaar, benodigd en verschil; onderzoek pieken voordat u taken verschuift."
+      ],
+      "boundary": "Deze pagina helpt bij de rekenwijze en planningskeuzes. De module Capaciteit beschrijft de bediening. Personeelsplanning voor projecten is iets anders dan salarisadministratie of een compleet HR-systeem.",
+      "links": [
+        "/functies/modules/capaciteit/",
+        "/functies/projectplanning/",
+        "/voor-wie/productie-montage/"
+      ]
+    },
+    "de": {
+      "title": "Kapazitätsplanung für Personal und Werkstatt | CWS Planning",
+      "description": "Benötigte und verfügbare Stunden je Abteilung vergleichen. Überlastung in der Werkstatt erkennen und die Verteilung von Vorgängen prüfen.",
+      "h1": "Kapazitätsplanung für Personal, Fertigung und Abteilungen",
+      "scenario": "Kapazität vor der Zusage weiterer Arbeit prüfen",
+      "steps": [
+        "Ermitteln Sie verfügbare Stunden aus Arbeitstagen, Besetzung und bekannter Abwesenheit.",
+        "Verteilen Sie geplante Projektstunden über den Ausführungszeitraum und die zuständige Abteilung.",
+        "Vergleichen Sie verfügbar, benötigt und Differenz; untersuchen Sie Spitzen vor dem Verschieben von Vorgängen."
+      ],
+      "boundary": "Diese Seite erklärt Berechnung und Planungsentscheidungen. Die Modulseite Kapazität erklärt die Bedienung. Projektbezogene Personaleinsatzplanung ist keine Lohnabrechnung und kein vollständiges HR-System.",
+      "links": [
+        "/functies/modules/capaciteit/",
+        "/functies/projectplanning/",
+        "/voor-wie/productie-montage/"
+      ]
+    },
+    "en": {
+      "title": "Capacity planning for staff and workshop hours | CWS Planning",
+      "description": "Compare required and available hours by department. Identify workshop overload and review which tasks need a different schedule.",
+      "h1": "Capacity planning for people, production and departments",
+      "scenario": "Calculate capacity before committing to more work",
+      "steps": [
+        "Determine available hours from working days, staffing and known absence.",
+        "Allocate estimated project hours across the execution period and responsible department.",
+        "Compare available, required and the difference; investigate peaks before moving tasks."
+      ],
+      "boundary": "This page explains calculation and scheduling decisions. The Capacity module page explains operation. Project staffing is distinct from payroll or a complete HR system.",
+      "links": [
+        "/functies/modules/capaciteit/",
+        "/functies/projectplanning/",
+        "/voor-wie/productie-montage/"
+      ]
+    }
+  },
+  "/functies/modules/capaciteit/": {
+    "nl": {
+      "title": "Module Capaciteit: beschikbaar, benodigd en verschil | CWS Planning",
+      "description": "Bekijk beschikbare en benodigde afdelingsuren in CWS Planning. Vergelijk perioden en controleer de invloed van gewijzigde projecttaken op de bezetting.",
+      "h1": "Capaciteit bekijken per afdeling en periode",
+      "scenario": "Van urenoverzicht naar een gerichte planningskeuze",
+      "steps": [
+        "Kies eerst de afdeling en de periode die u wilt beoordelen.",
+        "Lees beschikbaar, benodigd en verschil naast elkaar; controleer de onderliggende taken.",
+        "Controleer de uitkomst opnieuw nadat u uren of datums hebt aangepast."
+      ],
+      "boundary": "Een urenoverzicht ondersteunt een gesprek over werkdruk. Het voorspelt geen uitval of productiviteit; gebruik realistische ramingen en controleer de ingevoerde beschikbaarheid.",
+      "links": [
+        "/functies/capaciteitsplanning/",
+        "/demo/capaciteit/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Kapazitätsmodul: verfügbar, benötigt und Differenz | CWS Planning",
+      "description": "Verfügbare und benötigte Abteilungsstunden in CWS Planning ansehen. Zeiträume vergleichen und die Auswirkung geänderter Vorgänge auf die Auslastung prüfen.",
+      "h1": "Kapazität nach Abteilung und Zeitraum anzeigen",
+      "scenario": "Von der Stundenübersicht zur konkreten Planungsentscheidung",
+      "steps": [
+        "Wählen Sie zuerst die Abteilung und den zu prüfenden Zeitraum.",
+        "Lesen Sie verfügbar, benötigt und Differenz gemeinsam und prüfen Sie die zugrunde liegenden Vorgänge.",
+        "Prüfen Sie das Ergebnis nach Änderungen an Stunden oder Terminen erneut."
+      ],
+      "boundary": "Eine Stundenübersicht unterstützt die Abstimmung zur Arbeitslast. Sie sagt weder Ausfälle noch Produktivität voraus; verwenden Sie realistische Schätzungen und prüfen Sie die Verfügbarkeit.",
+      "links": [
+        "/functies/capaciteitsplanning/",
+        "/demo/capaciteit/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Capacity module: available, required and difference | CWS Planning",
+      "description": "Review available and required department hours in CWS Planning. Compare periods and check how project changes affect workload.",
+      "h1": "Review capacity by department and period",
+      "scenario": "From an hours overview to a scheduling decision",
+      "steps": [
+        "First select the department and period to review.",
+        "Read available, required and difference together; review the underlying tasks.",
+        "Check the result again after changing hours or dates."
+      ],
+      "boundary": "An hours overview supports workload discussions. It does not predict absence or productivity; use realistic estimates and verify entered availability.",
+      "links": [
+        "/functies/capaciteitsplanning/",
+        "/demo/capaciteit/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/functies/modules/gantt/": {
+    "nl": {
+      "title": "Gantt planning: taken, balken en afhankelijkheden | CWS Planning",
+      "description": "Plan taken als balken op een tijdlijn. Maak taakvolgorde zichtbaar en controleer de gevolgen van verschuiven voor de rest van het project.",
+      "h1": "Maak een Gantt-planning met samenhang tussen taken",
+      "scenario": "Van balkenplanning naar uitvoerbare werkvolgorde",
+      "steps": [
+        "Geef iedere taak een herkenbare naam en leg de benodigde duur vast.",
+        "Leg alleen afhankelijkheden vast die werkelijk de volgorde bepalen.",
+        "Verschuif een taak in de demo en controleer zowel einddatum als capaciteit."
+      ],
+      "boundary": "Een Gantt-diagram laat de tijdsvolgorde zien. Gebruik daarnaast afdelingsuren om te beoordelen of het werk met de beschikbare bezetting kan worden uitgevoerd.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/demo/project-plannen/"
+      ]
+    },
+    "de": {
+      "title": "Gantt-Planung mit Vorgängen und Abhängigkeiten | CWS Planning",
+      "description": "Vorgänge als Balken auf einer Zeitachse planen. Reihenfolgen sichtbar machen und die Folgen von Verschiebungen für das Projekt prüfen.",
+      "h1": "Einen Gantt-Plan mit verknüpften Vorgängen erstellen",
+      "scenario": "Vom Balkenplan zur ausführbaren Reihenfolge",
+      "steps": [
+        "Geben Sie jedem Vorgang einen eindeutigen Namen und legen Sie die Dauer fest.",
+        "Erfassen Sie nur Abhängigkeiten, die die Reihenfolge tatsächlich bestimmen.",
+        "Verschieben Sie einen Vorgang in der Demo und prüfen Sie Endtermin und Kapazität."
+      ],
+      "boundary": "Ein Gantt-Diagramm zeigt den zeitlichen Ablauf. Prüfen Sie zusätzlich anhand der Abteilungsstunden, ob die vorhandene Besetzung ausreicht.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/demo/project-plannen/"
+      ]
+    },
+    "en": {
+      "title": "Gantt planning with tasks and dependencies | CWS Planning",
+      "description": "Plan tasks as bars on a timeline. Make sequence visible and check how moving work affects the rest of the project.",
+      "h1": "Create a Gantt schedule with connected tasks",
+      "scenario": "From a bar chart to a workable sequence",
+      "steps": [
+        "Give each task a recognisable name and define its duration.",
+        "Add only dependencies that actually determine sequence.",
+        "Move a task in the demo and check both completion date and capacity."
+      ],
+      "boundary": "A Gantt chart shows sequence over time. Also review department hours to assess whether available staffing can deliver the work.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/demo/project-plannen/"
+      ]
+    }
+  },
+  "/functies/modules/projecten/": {
+    "nl": {
+      "title": "Projecten plannen en voortgang per fase bekijken | CWS Planning",
+      "description": "Breng projecten, fasen en taken samen voordat u de planning uitwerkt. Houd werkvoorraad en voortgang herkenbaar voor collega’s.",
+      "h1": "Projectoverzicht als vertrekpunt voor de planning",
+      "scenario": "Dezelfde projectindeling voor voorbereiding en uitvoering",
+      "steps": [
+        "Gebruik projectnamen en fasen die het team in de praktijk herkent.",
+        "Koppel taken en uren aan het juiste project voordat u de bezetting beoordeelt.",
+        "Controleer open werk en geplande uitvoering vanuit hetzelfde projectoverzicht."
+      ],
+      "boundary": "Projectvoortgang in een planning is geen financiële projectadministratie. Gebruik uw eigen calculatie- en boekhoudproces voor kosten, facturen en marges.",
+      "links": [
+        "/functies/projectplanning/",
+        "/voor-wie/staalbouwer/",
+        "/functies/modules/gantt/"
+      ]
+    },
+    "de": {
+      "title": "Projekte planen und Fortschritt je Phase prüfen | CWS Planning",
+      "description": "Projekte, Phasen und Vorgänge vor der Terminplanung zusammenführen. Arbeitsvorrat und Fortschritt für Kollegen nachvollziehbar halten.",
+      "h1": "Projektübersicht als Ausgangspunkt der Planung",
+      "scenario": "Eine gemeinsame Projektstruktur für Vorbereitung und Ausführung",
+      "steps": [
+        "Verwenden Sie Projektnamen und Phasen, die das Team aus der Praxis kennt.",
+        "Ordnen Sie Vorgänge und Stunden dem richtigen Projekt zu, bevor Sie die Auslastung prüfen.",
+        "Prüfen Sie offene Arbeit und geplante Ausführung in derselben Projektübersicht."
+      ],
+      "boundary": "Fortschritt in einem Terminplan ist keine kaufmännische Projektabrechnung. Nutzen Sie Ihre Kalkulation und Buchhaltung für Kosten, Rechnungen und Margen.",
+      "links": [
+        "/functies/projectplanning/",
+        "/voor-wie/staalbouwer/",
+        "/functies/modules/gantt/"
+      ]
+    },
+    "en": {
+      "title": "Plan projects and review progress by phase | CWS Planning",
+      "description": "Bring projects, phases and tasks together before scheduling them. Keep the work backlog and progress clear for colleagues.",
+      "h1": "Use the project overview as the start of scheduling",
+      "scenario": "A shared project structure for preparation and execution",
+      "steps": [
+        "Use project names and phases that the team recognises.",
+        "Link tasks and hours to the correct project before reviewing workload.",
+        "Review outstanding work and scheduled execution from the same project overview."
+      ],
+      "boundary": "Scheduling progress is not financial project accounting. Use your estimating and accounting processes for costs, invoices and margins.",
+      "links": [
+        "/functies/projectplanning/",
+        "/voor-wie/staalbouwer/",
+        "/functies/modules/gantt/"
+      ]
+    }
+  },
+  "/functies/modules/planbord/": {
+    "nl": {
+      "title": "Digitaal planbord voor projecten en dagelijkse inzet | CWS Planning",
+      "description": "Bespreek de dagelijkse inzet vanuit een planbord. Koppel de uitvoering aan projecten en controleer de samenhang met Gantt en capaciteit.",
+      "h1": "Een digitaal planbord voor werk, mensen en middelen",
+      "scenario": "Wat bespreekt u tijdens de dag- of weekstart?",
+      "steps": [
+        "Controleer welke projecten deze periode daadwerkelijk aan de beurt zijn.",
+        "Bespreek wie het werk uitvoert en welke middelen daarvoor nodig zijn.",
+        "Controleer de projectplanning en urenbelasting wanneer een inzet verandert."
+      ],
+      "boundary": "Een planbord maakt afspraken zichtbaar. Het vervangt geen magazijnregistratie, keuringenregister of automatisch ritoptimalisatiesysteem. Test de gekozen werkwijze in de demo.",
+      "links": [
+        "/functies/modules/gantt/",
+        "/functies/capaciteitsplanning/",
+        "/voor-wie/productie-montage/"
+      ]
+    },
+    "de": {
+      "title": "Digitale Plantafel für Projekte und täglichen Einsatz | CWS Planning",
+      "description": "Den täglichen Einsatz an einer digitalen Plantafel besprechen. Ausführung mit Projekten verbinden und Gantt-Plan sowie Kapazität gemeinsam prüfen.",
+      "h1": "Eine digitale Plantafel für Arbeit, Personal und Betriebsmittel",
+      "scenario": "Was gehört in die Tages- oder Wochenbesprechung?",
+      "steps": [
+        "Prüfen Sie, welche Projekte im gewählten Zeitraum tatsächlich anstehen.",
+        "Besprechen Sie, wer die Arbeit ausführt und welche Betriebsmittel benötigt werden.",
+        "Prüfen Sie Projekttermine und Stundenbelastung, wenn sich der Einsatz ändert."
+      ],
+      "boundary": "Eine Plantafel macht Absprachen sichtbar. Sie ersetzt weder Lagerverwaltung noch Prüfregister oder automatische Tourenoptimierung. Testen Sie den gewählten Ablauf in der Demo.",
+      "links": [
+        "/functies/modules/gantt/",
+        "/functies/capaciteitsplanning/",
+        "/voor-wie/productie-montage/"
+      ]
+    },
+    "en": {
+      "title": "Digital planning board for projects and daily assignments | CWS Planning",
+      "description": "Discuss daily assignments on a digital planning board. Connect execution to projects and review Gantt schedules and capacity together.",
+      "h1": "A digital board for work, people and equipment",
+      "scenario": "What should a daily or weekly planning meeting cover?",
+      "steps": [
+        "Check which projects are actually due in the selected period.",
+        "Discuss who will do the work and which equipment is required.",
+        "Check project dates and workload when an assignment changes."
+      ],
+      "boundary": "A planning board makes assignments visible. It does not replace stock records, inspection registers or automatic route optimisation. Test the workflow in the demo.",
+      "links": [
+        "/functies/modules/gantt/",
+        "/functies/capaciteitsplanning/",
+        "/voor-wie/productie-montage/"
+      ]
+    }
+  },
+  "/voor-wie/staalbouwer/": {
+    "nl": {
+      "title": "Planning software voor staalbouw en werkplaats | CWS Planning",
+      "description": "Plan werkvoorbereiding, productie en montage van staalconstructies. Vergelijk projecttaken met beschikbare werkplaatsuren en volg de uitvoering per fase.",
+      "h1": "Staalbouwplanning van engineering tot montage",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Controleer wanneer tekeningen en uitgangspunten beschikbaar moeten zijn.",
+        "Plan fabricage, afwerking en transport als herkenbare stappen richting montage.",
+        "Controleer productie-uren en montage-inzet ook bij andere lopende projecten."
+      ],
+      "boundary": "CWS ondersteunt de planning; het vervangt geen Tekla-model, NC-productiesoftware, staalcalculatie of materiaalcertificatenregister.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Planungssoftware für Stahlbau und Werkstatt | CWS Planning",
+      "description": "Arbeitsvorbereitung, Fertigung und Montage von Stahlkonstruktionen planen. Projektvorgänge mit verfügbaren Werkstattstunden vergleichen und Phasen verfolgen.",
+      "h1": "Stahlbauplanung vom Engineering bis zur Montage",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Prüfen Sie, wann Zeichnungen und Vorgaben vorliegen müssen.",
+        "Planen Sie Fertigung, Oberflächenbehandlung und Transport als Schritte bis zur Montage.",
+        "Prüfen Sie Fertigungsstunden und Montageeinsatz auch bei anderen laufenden Projekten."
+      ],
+      "boundary": "CWS unterstützt die Terminplanung; es ersetzt weder Tekla-Modell noch NC-Fertigung, Stahlkalkulation oder Werkstoffzeugnisverwaltung.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Planning software for steel fabrication and workshops | CWS Planning",
+      "description": "Schedule preparation, fabrication and installation of steel structures. Compare project tasks with available workshop hours and track execution by phase.",
+      "h1": "Steel fabrication scheduling from engineering to installation",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Check when drawings and design inputs must be available.",
+        "Plan fabrication, finishing and transport as clear steps towards installation.",
+        "Check fabrication hours and installation assignments across other active projects."
+      ],
+      "boundary": "CWS supports scheduling; it does not replace a Tekla model, NC production software, steel estimating or material certificate records.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/voor-wie/aannemer/": {
+    "nl": {
+      "title": "Bouwplanning software voor aannemers | CWS Planning",
+      "description": "Maak een bouwplanning met fasen, werkvolgorde en oplevermomenten. Bespreek wijzigingen en personeelsinzet vanuit één projectplanning.",
+      "h1": "Bouwplanning voor aannemers en uitvoeringsteams",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Leg voorbereiding, uitvoering en overdracht als afzonderlijke fasen vast.",
+        "Stem opvolgende werkzaamheden af op de werkbare dagen en beschikbare ploegen.",
+        "Controleer bij uitstel welke andere werkzaamheden of projecten geraakt worden."
+      ],
+      "boundary": "Een bouwplanning ondersteunt de afstemming; contractuele afspraken, inkoop en projectboekhouding blijven onderdeel van uw eigen bouwadministratie.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Bauzeitenplanung und Planungssoftware für Bauunternehmen | CWS Planning",
+      "description": "Bauzeitenpläne mit Bauphasen, Abläufen und Fertigstellungsterminen erstellen. Änderungen und Personaleinsatz anhand eines gemeinsamen Projektplans abstimmen.",
+      "h1": "Bauzeitenplanung für Bauunternehmen und Ausführungsteams",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Erfassen Sie Vorbereitung, Ausführung und Übergabe als getrennte Phasen.",
+        "Stimmen Sie nachfolgende Arbeiten auf Arbeitstage und verfügbare Kolonnen ab.",
+        "Prüfen Sie bei Verzögerungen die Folgen für weitere Arbeiten und Projekte."
+      ],
+      "boundary": "Ein Bauzeitenplan unterstützt die Abstimmung; Verträge, Einkauf und Projektbuchhaltung bleiben Teil Ihrer eigenen Bauverwaltung.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Construction scheduling software for contractors | CWS Planning",
+      "description": "Build construction schedules with phases, sequence and completion milestones. Discuss changes and staffing from one project schedule.",
+      "h1": "Construction schedules for contractors and site teams",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Record preparation, execution and handover as separate phases.",
+        "Align follow-on work with working days and available crews.",
+        "When work is delayed, check which other activities or projects are affected."
+      ],
+      "boundary": "A construction schedule supports coordination; contracts, purchasing and project accounting remain part of your own administration.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/voor-wie/installateur/": {
+    "nl": {
+      "title": "Planning software voor installatiebedrijven en monteurs | CWS Planning",
+      "description": "Plan voorbereiding, montage en oplevering voor installatieprojecten. Controleer monteursuren en de overlap tussen lopende opdrachten.",
+      "h1": "Monteurs en installatieprojecten samen plannen",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Scheid voorbereiding, montage en testen zodat de benodigde inzet zichtbaar is.",
+        "Reserveer tijd voor bereikbaarheid van de bouwplaats en afstemming met andere partijen.",
+        "Controleer de monteurscapaciteit voordat u een gewijzigde uitvoeringsdatum toezegt."
+      ],
+      "boundary": "Deze projectplanning vervangt geen automatische routeoptimalisatie, storingsdispatch of software voor het ontwerpen van besturingskasten.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Planungssoftware für Installationsbetriebe und Monteure | CWS Planning",
+      "description": "Vorbereitung, Montage und Abnahme von Installationsprojekten planen. Monteurstunden und Überschneidungen laufender Aufträge prüfen.",
+      "h1": "Monteure und Installationsprojekte gemeinsam planen",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Trennen Sie Vorbereitung, Montage und Prüfung, damit der Einsatz sichtbar wird.",
+        "Berücksichtigen Sie Baustellenzugang und Abstimmung mit anderen Beteiligten.",
+        "Prüfen Sie die Monteurkapazität vor Zusage eines geänderten Ausführungstermins."
+      ],
+      "boundary": "Diese Projektplanung ersetzt weder automatische Tourenoptimierung noch Störungsdisposition oder Software zur Schaltschrankkonstruktion.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Scheduling software for installation contractors and crews | CWS Planning",
+      "description": "Schedule preparation, installation and handover for installation projects. Review crew hours and overlap between active jobs.",
+      "h1": "Schedule installation projects and crews together",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Separate preparation, installation and testing to clarify staffing needs.",
+        "Allow time for site access and coordination with other contractors.",
+        "Check crew capacity before agreeing a revised installation date."
+      ],
+      "boundary": "This project schedule does not replace automatic route optimisation, service dispatch or control cabinet design software.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/voor-wie/infra/": {
+    "nl": {
+      "title": "Planning software voor infra en GWW-projecten | CWS Planning",
+      "description": "Plan fasen en ploegen voor infra- en GWW-projecten. Bekijk de gevolgen van verschuivende werkvakken voor uren en opvolgende werkzaamheden.",
+      "h1": "Infra- en GWW-planning met overzicht over ploegen",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Deel het project op in werkvakken met een duidelijke start en afronding.",
+        "Maak afhankelijkheden tussen voorbereiding, uitvoering en vrijgave zichtbaar.",
+        "Beoordeel bij uitstel de ploegbezetting voor het volgende werkvak."
+      ],
+      "boundary": "Leg randvoorwaarden zoals bereikbaarheid en verkeersmaatregelen vast in uw projectafspraken. Een planning verleent geen vergunning en vervangt geen verkeerskundig ontwerp.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Projektplanung für Tiefbau und Infrastruktur | CWS Planning",
+      "description": "Bauabschnitte und Kolonnen für Tiefbauprojekte planen. Folgen geänderter Abschnitte für Stunden und nachfolgende Arbeiten prüfen.",
+      "h1": "Tiefbau- und Infrastrukturplanung mit Kolonnenübersicht",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Teilen Sie das Projekt in Bauabschnitte mit klarem Beginn und Abschluss.",
+        "Machen Sie Abhängigkeiten zwischen Vorbereitung, Ausführung und Freigabe sichtbar.",
+        "Prüfen Sie bei Verzögerungen die Kolonnenbesetzung des nächsten Abschnitts."
+      ],
+      "boundary": "Halten Sie Zugang und Verkehrssicherung in Ihren Projektabsprachen fest. Ein Terminplan erteilt keine Genehmigung und ersetzt keine Verkehrsplanung.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Scheduling software for civil engineering and infrastructure | CWS Planning",
+      "description": "Schedule phases and crews for infrastructure projects. Review how changing work sections affects hours and follow-on activities.",
+      "h1": "Civil engineering schedules with a clear crew overview",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Split the project into work sections with clear start and completion dates.",
+        "Make dependencies between preparation, execution and release visible.",
+        "After a delay, review crew availability for the next work section."
+      ],
+      "boundary": "Record access and traffic management requirements in project arrangements. A schedule does not grant permits or replace traffic engineering.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/voor-wie/machinebouwer/": {
+    "nl": {
+      "title": "Productieplanning software voor machinebouw | CWS Planning",
+      "description": "Plan engineering, onderdelen, assemblage en afname in samenhang. Vergelijk de benodigde uren voor machinebouwprojecten met beschikbare afdelingscapaciteit.",
+      "h1": "Machinebouw plannen van engineering tot afname",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Plan vrijgave van engineering vóór de werkzaamheden die daarvan afhankelijk zijn.",
+        "Maak assemblage, testen en eventuele herstelwerkzaamheden afzonderlijk zichtbaar.",
+        "Controleer of verschillende opdrachten dezelfde engineering- of assemblagecapaciteit vragen."
+      ],
+      "boundary": "CWS plant werk en uren; het ontwerpt of berekent geen machines en vervangt geen ERP, stuklijstbeheer of productieaansturing.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Produktionsplanung und Projektplanung im Maschinenbau | CWS Planning",
+      "description": "Engineering, Teilebereitstellung, Montage und Abnahme abstimmen. Benötigte Stunden im Maschinenbau mit verfügbarer Abteilungskapazität vergleichen.",
+      "h1": "Maschinenbau vom Engineering bis zur Abnahme planen",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Planen Sie die Engineering-Freigabe vor den davon abhängigen Arbeiten.",
+        "Zeigen Sie Montage, Prüfung und mögliche Nacharbeit getrennt an.",
+        "Prüfen Sie, ob mehrere Aufträge dieselbe Engineering- oder Montagekapazität benötigen."
+      ],
+      "boundary": "CWS plant Arbeit und Stunden; es konstruiert oder berechnet keine Maschinen und ersetzt weder ERP noch Stücklistenverwaltung oder Fertigungssteuerung.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Production and project scheduling for machine builders | CWS Planning",
+      "description": "Coordinate engineering, parts readiness, assembly and acceptance. Compare machine-building project hours with available department capacity.",
+      "h1": "Schedule machine building from engineering to acceptance",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Schedule engineering release before work that depends on it.",
+        "Show assembly, testing and possible rework separately.",
+        "Check whether different jobs require the same engineering or assembly capacity."
+      ],
+      "boundary": "CWS schedules work and hours; it does not design or calculate machines and does not replace ERP, bills of materials or production control.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/voor-wie/productie-montage/": {
+    "nl": {
+      "title": "Productieplanning en montageplanning in één overzicht | CWS Planning",
+      "description": "Plan terug vanaf de montagedatum. Maak productie, afwerking en voorbereiding zichtbaar en controleer de urenbelasting per afdeling.",
+      "h1": "Stem productie en montage op elkaar af",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Leg de montagestart en benodigde voorbereiding vast.",
+        "Verbind voorafgaande productieactiviteiten met de afgesproken uitvoeringsvolgorde.",
+        "Controleer na verschuiven zowel de werkplaats als de montageploeg."
+      ],
+      "boundary": "De planning organiseert de afstemming tussen productie en uitvoering. Het is geen CNC-aansturing of automatische transportoptimalisatie.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Fertigungsplanung und Montageplanung im Überblick | CWS Planning",
+      "description": "Vom Montagetermin rückwärts planen. Fertigung, Oberflächenbehandlung und Vorbereitung sichtbar machen und Stunden je Abteilung prüfen.",
+      "h1": "Fertigung und Montage aufeinander abstimmen",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Legen Sie Montagebeginn und notwendige Vorbereitung fest.",
+        "Verknüpfen Sie vorhergehende Fertigungsaktivitäten mit der vereinbarten Reihenfolge.",
+        "Prüfen Sie nach Verschiebungen Werkstatt und Montagekolonne."
+      ],
+      "boundary": "Die Planung organisiert die Abstimmung zwischen Fertigung und Ausführung. Sie ist keine CNC-Steuerung und keine automatische Transportoptimierung.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Production and installation scheduling in one overview | CWS Planning",
+      "description": "Plan backwards from installation. Show production, finishing and preparation and review each department’s workload.",
+      "h1": "Coordinate production and installation",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Set the installation start and the preparation it requires.",
+        "Connect preceding production activities to the agreed execution sequence.",
+        "After moving work, check both workshop and installation crews."
+      ],
+      "boundary": "The schedule coordinates production and execution. It is not CNC control or automatic transport optimisation.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/voor-wie/engineering/": {
+    "nl": {
+      "title": "Engineering planning en capaciteitsplanning voor teams | CWS Planning",
+      "description": "Verdeel engineeringwerk over projecten en afdelingen. Maak afhankelijkheden tussen ontwerp, controle en vrijgave zichtbaar voordat de uitvoering start.",
+      "h1": "Engineeringuren plannen naast projectmijlpalen",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Maak ontwerp, interne controle en klantvrijgave afzonderlijke taken.",
+        "Verdeel geraamde uren over de beschikbare engineeringscapaciteit.",
+        "Controleer welke uitvoering wacht wanneer een vrijgave verschuift."
+      ],
+      "boundary": "Plan ruimte voor wijzigingen en controles. CWS is planningssoftware en voert geen constructieberekeningen of CAD-modelcontroles uit.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Engineering-Planung und Kapazität für Projektteams | CWS Planning",
+      "description": "Engineering-Arbeit auf Projekte und Abteilungen verteilen. Abhängigkeiten zwischen Entwurf, Prüfung und Freigabe vor der Ausführung sichtbar machen.",
+      "h1": "Engineering-Stunden mit Projektmeilensteinen abstimmen",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Erfassen Sie Entwurf, interne Prüfung und Kundenfreigabe als eigene Vorgänge.",
+        "Verteilen Sie geschätzte Stunden auf die verfügbare Engineering-Kapazität.",
+        "Prüfen Sie, welche Ausführung auf eine verschobene Freigabe wartet."
+      ],
+      "boundary": "Planen Sie Zeit für Änderungen und Prüfungen ein. CWS ist Planungssoftware und führt keine statischen Berechnungen oder CAD-Modellprüfungen durch.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Engineering scheduling and team capacity planning | CWS Planning",
+      "description": "Allocate engineering work across projects and departments. Show dependencies between design, checking and release before execution starts.",
+      "h1": "Plan engineering hours alongside project milestones",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Record design, internal checking and client approval as separate tasks.",
+        "Allocate estimated hours across available engineering capacity.",
+        "Check which execution tasks are waiting when a release date moves."
+      ],
+      "boundary": "Allow time for changes and reviews. CWS is scheduling software and does not perform structural calculations or CAD model checking.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/voor-wie/prefab/": {
+    "nl": {
+      "title": "Productieplanning voor prefab en montage | CWS Planning",
+      "description": "Stem voorbereiding, prefabproductie en montage op elkaar af. Bekijk de benodigde uren en maak afhankelijkheden tussen productie en uitvoering duidelijk.",
+      "h1": "Prefab plannen op basis van productie- en montagestappen",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Plan voorbereiding en vrijgave voordat een productieserie begint.",
+        "Scheid productie, afwerking en gereedmaken voor transport in de tijdlijn.",
+        "Vergelijk opeenvolgende projecten met de beschikbare afdelingsuren."
+      ],
+      "boundary": "Houd productiehoeveelheden, kwaliteitsregistratie en logistieke detailafspraken in de daarvoor gebruikte systemen. CWS ondersteunt de project- en urenplanning.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Produktionsplanung für Vorfertigung und Montage | CWS Planning",
+      "description": "Vorbereitung, Vorfertigung und Montage abstimmen. Benötigte Stunden prüfen und Abhängigkeiten zwischen Fertigung und Ausführung klären.",
+      "h1": "Vorfertigung nach Fertigungs- und Montageschritten planen",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Planen Sie Vorbereitung und Freigabe vor Beginn eines Fertigungsabschnitts.",
+        "Trennen Sie Fertigung, Nachbearbeitung und Transportvorbereitung im Zeitplan.",
+        "Vergleichen Sie aufeinanderfolgende Projekte mit verfügbaren Abteilungsstunden."
+      ],
+      "boundary": "Führen Sie Mengen, Qualitätsnachweise und logistische Details in den dafür vorgesehenen Systemen. CWS unterstützt Projekt- und Stundenplanung.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Production scheduling for prefabrication and installation | CWS Planning",
+      "description": "Coordinate preparation, prefabrication and installation. Review required hours and clarify dependencies between production and execution.",
+      "h1": "Schedule prefabrication around production and installation steps",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Schedule preparation and release before a production batch starts.",
+        "Separate production, finishing and transport preparation on the timeline.",
+        "Compare successive projects with available department hours."
+      ],
+      "boundary": "Keep quantities, quality records and detailed logistics in the systems intended for them. CWS supports project and hours scheduling.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/voor-wie/onderhoud/": {
+    "nl": {
+      "title": "Onderhoudsplanning voor projecten en monteurs | CWS Planning",
+      "description": "Plan voorbereid onderhoud, benodigde monteursuren en uitvoeringstijd. Bekijk de invloed van onderhoudswerk op de overige projectcapaciteit.",
+      "h1": "Onderhoudswerk plannen naast andere projecten",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Leg voorbereiding, uitvoering en terugkoppeling als taken vast.",
+        "Plan op de momenten waarop mensen en de werklocatie beschikbaar zijn.",
+        "Beoordeel spoedwijzigingen samen met de al geplande projecturen."
+      ],
+      "boundary": "Deze werkwijze richt zich op werkplanning. CWS vervangt geen gespecialiseerd onderhoudsregister, automatische onderhoudsintervallen of assetmanagementsysteem.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Instandhaltungsplanung für Projekte und Monteure | CWS Planning",
+      "description": "Geplante Instandhaltung, Monteurstunden und Ausführungszeiten abstimmen. Auswirkungen auf die Kapazität anderer Projekte prüfen.",
+      "h1": "Instandhaltungsarbeiten neben anderen Projekten planen",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Erfassen Sie Vorbereitung, Ausführung und Rückmeldung als Vorgänge.",
+        "Planen Sie nach Verfügbarkeit von Personal und Arbeitsort.",
+        "Prüfen Sie kurzfristige Änderungen zusammen mit bereits geplanten Projektstunden."
+      ],
+      "boundary": "Dieser Ablauf dient der Arbeitsplanung. CWS ersetzt kein spezialisiertes Instandhaltungsregister, automatische Wartungsintervalle oder Assetmanagementsystem.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Maintenance project scheduling for teams and crews | CWS Planning",
+      "description": "Schedule planned maintenance, crew hours and execution time. Review how maintenance work affects capacity for other projects.",
+      "h1": "Schedule maintenance work alongside other projects",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Record preparation, execution and feedback as tasks.",
+        "Schedule work when staff and the work location are available.",
+        "Review urgent changes alongside hours already committed to projects."
+      ],
+      "boundary": "This workflow focuses on work scheduling. CWS does not replace specialist maintenance records, automatic service intervals or asset management systems.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/voor-wie/interieurbouwer/": {
+    "nl": {
+      "title": "Werkplaatsplanning voor interieurbouw en montage | CWS Planning",
+      "description": "Plan voorbereiding, werkplaats en montage voor interieurbouwprojecten. Vergelijk de urenbelasting wanneer meerdere opdrachten tegelijk lopen.",
+      "h1": "Interieurbouw plannen van voorbereiding tot montage",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Leg tekenwerk en klantakkoord vast vóór de werkplaatsactiviteiten.",
+        "Scheid fabricage, afwerking en montage in herkenbare taken.",
+        "Controleer werkplaatsuren en montage-inzet bij wijzigingen van de opleverdatum."
+      ],
+      "boundary": "Werk detailmaten, materialen en calculaties uit in uw vaksoftware. De projectplanning helpt om voorbereiding en uitvoering in de juiste volgorde te zetten.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Werkstattplanung für Innenausbau und Montage | CWS Planning",
+      "description": "Vorbereitung, Werkstatt und Montage im Innenausbau planen. Stundenbelastung bei mehreren parallelen Aufträgen vergleichen.",
+      "h1": "Innenausbau von der Vorbereitung bis zur Montage planen",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Planen Sie Zeichnungen und Kundenfreigabe vor den Werkstattarbeiten.",
+        "Trennen Sie Fertigung, Oberflächenbearbeitung und Montage in klare Vorgänge.",
+        "Prüfen Sie Werkstattstunden und Montageeinsatz bei geänderten Übergabeterminen."
+      ],
+      "boundary": "Bearbeiten Sie Detailmaße, Materialien und Kalkulationen in Ihrer Fachsoftware. Die Projektplanung hilft bei der Reihenfolge von Vorbereitung und Ausführung.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Workshop scheduling for interiors and installation | CWS Planning",
+      "description": "Schedule preparation, workshop work and installation for interior projects. Compare workload across simultaneous jobs.",
+      "h1": "Schedule interior projects from preparation to installation",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Schedule drawing work and client approval before workshop activities.",
+        "Separate fabrication, finishing and installation into clear tasks.",
+        "Check workshop hours and installation staffing when handover dates change."
+      ],
+      "boundary": "Keep detailed dimensions, materials and estimates in your specialist software. Project scheduling helps sequence preparation and execution.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/voor-wie/projectontwikkelaar/": {
+    "nl": {
+      "title": "Projectplanning voor projectontwikkeling en bouwfasen | CWS Planning",
+      "description": "Breng voorbereiding, beslismomenten en uitvoering van ontwikkelprojecten samen. Bekijk afhankelijkheden en bespreek wijzigingen vanuit één tijdlijn.",
+      "h1": "Mijlpalen en bouwfasen samen in beeld",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Maak beslismomenten en overdrachten herkenbaar in de projectfasering.",
+        "Controleer welke uitvoering afhankelijk is van een goedkeuring of vrijgave.",
+        "Bespreek met betrokkenen de gevolgen van een gewijzigde mijlpaal."
+      ],
+      "boundary": "De tijdlijn ondersteunt projectafstemming. Besluiten, contracten en financiële haalbaarheid moeten afzonderlijk worden vastgelegd en beoordeeld.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Projektplanung für Projektentwicklung und Bauphasen | CWS Planning",
+      "description": "Vorbereitung, Entscheidungen und Ausführung von Entwicklungsprojekten zusammenführen. Abhängigkeiten und Änderungen an einer Zeitachse besprechen.",
+      "h1": "Meilensteine und Bauphasen gemeinsam betrachten",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Machen Sie Entscheidungen und Übergaben in den Projektphasen erkennbar.",
+        "Prüfen Sie, welche Ausführung von Genehmigungen oder Freigaben abhängt.",
+        "Besprechen Sie mit Beteiligten die Folgen eines geänderten Meilensteins."
+      ],
+      "boundary": "Die Zeitachse unterstützt die Projektabstimmung. Entscheidungen, Verträge und finanzielle Machbarkeit sind getrennt zu dokumentieren und zu prüfen.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Project scheduling for development and construction phases | CWS Planning",
+      "description": "Bring preparation, decisions and execution together for development projects. Review dependencies and discuss changes on one timeline.",
+      "h1": "View milestones and construction phases together",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Make decision points and handovers clear in the project phases.",
+        "Check which execution tasks depend on an approval or release.",
+        "Discuss the impact of a changed milestone with those involved."
+      ],
+      "boundary": "The timeline supports project coordination. Decisions, contracts and financial feasibility must be documented and assessed separately.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  },
+  "/voor-wie/dak-gevel/": {
+    "nl": {
+      "title": "Planning voor dak- en gevelmontage | CWS Planning",
+      "description": "Plan voorbereiding en montage van dak- en gevelwerk. Stem werkvolgorde, ploegen en projecturen af op de beschikbare uitvoeringsperiode.",
+      "h1": "Dak- en gevelwerk plannen met voorbereiding en montage",
+      "scenario": "Een praktische volgorde voor uw werk",
+      "steps": [
+        "Maak werkvakken en voorbereidende taken afzonderlijk zichtbaar.",
+        "Stem de geplande montage af op de gereedheid van de onderconstructie.",
+        "Controleer beschikbare ploegen opnieuw wanneer het uitvoeringsvenster wijzigt."
+      ],
+      "boundary": "Houd rekening met locatiegebonden beperkingen en weersafspraken. De planning vervangt geen werkvoorbereidingscontrole of veiligheidsplan.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "de": {
+      "title": "Planung für Dach- und Fassadenmontage | CWS Planning",
+      "description": "Vorbereitung und Montage von Dach- und Fassadenarbeiten planen. Reihenfolge, Kolonnen und Projektstunden auf den Ausführungszeitraum abstimmen.",
+      "h1": "Dach- und Fassadenarbeiten mit Vorbereitung und Montage planen",
+      "scenario": "Eine praktische Reihenfolge für Ihre Arbeit",
+      "steps": [
+        "Zeigen Sie Arbeitsabschnitte und vorbereitende Vorgänge getrennt an.",
+        "Stimmen Sie die geplante Montage mit der Bereitschaft der Unterkonstruktion ab.",
+        "Prüfen Sie verfügbare Kolonnen erneut, wenn sich das Ausführungsfenster ändert."
+      ],
+      "boundary": "Berücksichtigen Sie örtliche Einschränkungen und Wetterabsprachen. Die Terminplanung ersetzt weder Arbeitsvorbereitungsprüfung noch Sicherheitsplan.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    },
+    "en": {
+      "title": "Scheduling for roof and facade installation | CWS Planning",
+      "description": "Schedule preparation and installation for roof and facade projects. Coordinate sequence, crews and project hours within the execution period.",
+      "h1": "Schedule roofing and facade work with preparation and installation",
+      "scenario": "A practical sequence for your work",
+      "steps": [
+        "Show work sections and preparatory tasks separately.",
+        "Align planned installation with the readiness of the supporting structure.",
+        "Recheck crew availability when the execution window changes."
+      ],
+      "boundary": "Allow for site restrictions and weather arrangements. Scheduling does not replace work preparation checks or a safety plan.",
+      "links": [
+        "/functies/projectplanning/",
+        "/functies/capaciteitsplanning/",
+        "/functies/modules/planbord/"
+      ]
+    }
+  }
+}
