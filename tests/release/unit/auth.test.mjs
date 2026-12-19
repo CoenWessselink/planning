@@ -195,10 +195,18 @@ test('P10 session check returns only a bodyless answer for an authenticated Acce
     assert.equal(response.status,403);assert.equal(response.headers.get('Access-Control-Allow-Origin'),null);
     assert.equal(await response.text(),'');
   }
-  for(const href of [site+'/inloggen/',site+'/de/inloggen/',site+'/contact/',app+'/inloggen/',site+'/api/auth-methods']){
+  for(const href of [site+'/inloggen/',site+'/de/inloggen/',site+'/en/inloggen/',site+'/contact/',app+'/inloggen/',
+    app+'/contact/',site+'/api/auth-methods',site+'/betalen/',site+'/demo/aanvragen/',site+'/beheer/']){
     const result=await onRequest({request:new Request(href),env:config,next:()=>new Response('page',{headers:{'Content-Type':'text/html'}})});
     const policy=result.headers.get('Content-Security-Policy');
     const login=href.startsWith(site)&&href.endsWith('/inloggen/');
-    assert.ok(policy.includes(login?"connect-src 'self' "+app+"/api/signin-status;":"connect-src 'self';"));
+    const marketing=href===site+'/contact/';
+    const allowed=login ? ' '+app+'/api/signin-status' : marketing
+      ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
+    assert.deepEqual(policy.split(';').map(value=>value.trim()).filter(value=>value.startsWith('connect-src')),
+      ["connect-src 'self'"+allowed], href);
+    assert.equal(policy.includes('/api/signin-status'),login,href);
+    assert.equal(policy.includes('googletagmanager.com'),marketing,href);
+    assert.equal(policy.includes('google-analytics.com'),marketing,href);
   }
 });
