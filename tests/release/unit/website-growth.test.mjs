@@ -7,6 +7,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {expectedSitemap,reviewSitemap} from '../../../scripts/review-deployment.mjs';
 import {WEBSITE_LANGUAGES,localizedPath} from '../../../website/i18n.mjs';
+import {sections} from '../../../scripts/growth/home-focus.mjs';
 const root=path.resolve(fileURLToPath(new URL('../../../',import.meta.url)));
 const host='https://www.cws-planning.com';
 test('growth website publishes 288 searchable pages with localized resources and safe preview behavior',async t=>{
@@ -59,6 +60,28 @@ test('growth website publishes 288 searchable pages with localized resources and
  const noindex={nl:'Fictief oefenproject',de:'Fiktives Übungsprojekt',en:'Fictional training project'};
  for(const language of ['nl','de','en']){
   const prefix=language==='nl'?'':language+'/';
+  const homepage=await get(prefix+'index.html');
+  assert.ok(homepage.includes('data-home-focus="20261219-r01"'));
+  const homeSections=sections(homepage.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1]);
+  assert.equal(homeSections.length,7,'Focused, concise homepage');
+  assert.ok(homeSections[0].includes('11'));
+  assert.doesNotMatch(homeSections[0],/data-cws-i18n="Ontdek elf branchevoorbeelden/,'The older translation binding must not restore the ambiguous label');
+  assert.ok(homeSections[1].includes('data-branch-counts')&&homeSections[1].includes('practice-grid'),'Examples follow the hero');
+  assert.ok(homeSections[2].includes('data-customer-review="tasche-staalbouw"'),'Approved customer evidence appears early');
+  for(const [kind,asset] of [['board','planbord'],['mobile','gantt-mobile']]){
+   const href='/assets/website/planning-'+asset+'-'+language+'.png?v=20261219-r11';
+   assert.equal(homeSections[3].split('data-product-view="'+kind+'"').length,2,'One '+kind+' preview in the feature section');
+   assert.ok(homeSections[3].includes('href="'+href+'"')&&homeSections[3].includes('src="'+href+'"'),'Localized screenshot and enlargement stay paired');
+  }
+  const primary=homepage.match(/<div class="actions purchase-actions" data-home-actions>([\s\S]*?)<\/div>/)[1];
+  assert.equal([...primary.matchAll(/<a\b/g)].length,2);
+  assert.ok(primary.includes('/inloggen/?next=')&&primary.includes('/demo/'));
+  const review=await get(prefix+'functies/'+hubs[language]+'/'+({nl:'klantervaring-tasche-staalbouw',de:'kundenerfahrung-tasche-staalbouw',en:'customer-experience-tasche-staalbouw'}[language])+'/index.html');
+  const customerQuote=review.match(/<blockquote><p>([\s\S]*?)<\/p>/)[1];
+  assert.ok(homeSections[2].includes(customerQuote),'Preserve the complete approved quote');
+  assert.doesNotMatch(homeSections[2],/aggregateRating|ratingValue|"@type":"Review"/);
+  assert.ok(homepage.includes('href="/'+prefix+'betalen/"'),'Direct purchase stays reachable');
+  for(const route of ['demo/','voor-wie/'])assert.ok((await get(prefix+route+'index.html')).includes('data-branch-counts'));
   const hub=prefix+'functies/'+hubs[language]+'/';
   const directory=await get(hub+'index.html');
   for(const c of examples){

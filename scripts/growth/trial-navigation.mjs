@@ -29,6 +29,11 @@ export async function addTrialNavigation(root) {
     const prefix=lang==='nl'?'':'/'+lang;
     const url=prefix+'/inloggen/?next='+encodeURIComponent('/beheer/?trial=1&lang='+lang);
     const link=cls=>'<a class="'+cls+'" href="'+url+'">'+label+' <span aria-hidden="true">&nbsp;→</span></a>';
+    if(html.includes('data-home-focus=')){
+      html=html.replace('</head>','<link rel="stylesheet" href="/trial-nav-v1.css"></head>')
+        .replace(/<nav [^>]*id="hoofdnavigatie"[^>]*>/,nav=>nav+link('trial-menu'));
+      await writeFile(filename,html);continue;
+    }
     html=html.replace('</head>','<link rel="stylesheet" href="/trial-nav-v1.css"></head>')
       .replace(/<nav [^>]*id="hoofdnavigatie"[^>]*>/,nav=>nav+link('trial-menu'))
       .replace('</header>',end=>end+(html.includes('data-trial-link')?'':'<div class="trial-top">'+link('trial-start')+'</div>'))
