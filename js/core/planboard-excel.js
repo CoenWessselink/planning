@@ -155,8 +155,22 @@
       const warn=(code,n=1)=>warnings.set(code,(warnings.get(code)||0)+n),records=new Map(),cellList=nodes(child(doc.documentElement,'sheetData'),'c');
       if(cellList.length>limits.cells)fail('XLSX_LIMIT');
       const offset=headers?1:0;let maxRow=offset,maxColumn=0;
+      // Worksheet row and cell references are optional in XLSX. Count
+      // from the last explicit address within each row when they are absent.
+      const rowNodes=nodes(child(doc.documentElement,'sheetData'),'row'),positions=new Map();
+      let previousRow=0;
+      for(const row of rowNodes){
+        const first=attr(row.firstElementChild,'r');
+        const r=Number(attr(row,'r')||first.match(/[0-9]+$/)?.[0]||previousRow+1);
+        if(!Number.isInteger(r)||r<1||r>limits.rows+offset)fail('XLSX_LIMIT');
+        positions.set(row,{r,next:1});previousRow=r;
+        maxRow=Math.max(maxRow,r);
+      }
       for(const node of cellList){
-        const point=coordinates(attr(node,'r'));
+        const pos=positions.get(node.parentNode);
+        if(!pos)fail('XLSX_INVALID');
+        const point=node.hasAttribute('r')?coordinates(attr(node,'r')):{r:pos.r,c:pos.next};
+        pos.next=point.c+1;
         if(point.r>limits.rows+offset||point.c>limits.columns)fail('XLSX_LIMIT');
         const key=point.r+':'+point.c;if(records.has(key))fail('XLSX_INVALID');
         maxRow=Math.max(maxRow,point.r);maxColumn=Math.max(maxColumn,point.c);
@@ -174,12 +188,6 @@
       }
       const mergeRanges=nodes(doc,'mergeCell').map(node=>range(attr(node,'ref')));
       for(const merge of mergeRanges){if(merge.r1>limits.rows+offset||merge.c1>limits.columns||merge.r1-merge.r0>4999||(merge.r1-merge.r0+1)*(merge.c1-merge.c0+1)>10000)fail('XLSX_LIMIT');maxRow=Math.max(maxRow,merge.r1);maxColumn=Math.max(maxColumn,merge.c1);}
-      const rowNodes=nodes(child(doc.documentElement,'sheetData'),'row');
-      for(const row of rowNodes){
-        const r=Number(attr(row,'r'));
-        if(!Number.isInteger(r)||r<0||r>limits.rows+offset)fail('XLSX_LIMIT');
-        maxRow=Math.max(maxRow,r);
-      }
       if(!maxColumn)fail('XLSX_EMPTY');
       const columns=Array.from({length:maxColumn},(_,i)=>({id:crypto.randomUUID(),name:headers?(records.get('1:'+(i+1))?.cell.text||''):fields.columnLetter(i)}));
       if(columns.some(col=>col.name.length>240))fail('XLSX_LIMIT');
@@ -190,7 +198,7 @@
         if(width>0)for(let i=Math.max(1,min);i<=Math.min(max,maxColumn);i++)columns[i-1].width=Math.max(64,Math.min(800,Math.round(width*7+5)));
         if(attr(column,'hidden')==='1')warn('HIDDEN_COLUMNS');
       }
-      for(const row of rowNodes){const record=rows[Number(attr(row,'r'))-offset-1];if(!record)continue;const height=Number(attr(row,'ht'));if(height>0)record.height=Math.max(24,Math.min(240,Math.round(height*4/3)));if(attr(row,'hidden')==='1')record.hidden=true;}
+      for(const row of rowNodes){const record=rows[positions.get(row).r-offset-1];if(!record)continue;const height=Number(attr(row,'ht'));if(height>0)record.height=Math.max(24,Math.min(240,Math.round(height*4/3)));if(attr(row,'hidden')==='1')record.hidden=true;}
       const occupied=new Set();
       for(const m of mergeRanges){
         if(m.r0<=offset){warn('HEADER_MERGES');continue;}

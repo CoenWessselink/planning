@@ -270,7 +270,18 @@ window.CWS_ExcelImport = (() => {
       if(!sheet.target || !zip.entries[sheet.target]) continue;
       const xml = parseXml(await zip.getText(sheet.target));
       const rowMap = new Map();sheet.styleCells=[];sheet.warnings=[];
-      const hiddenRows=new Set(byTag(xml,NS_MAIN,"row").filter(row=>row.getAttribute("hidden")==="1").map(row=>Number(row.getAttribute("r"))));
+      // Some spreadsheet writers omit r on rows and cells. Recover their
+      // physical position, including blank rows and gaps after explicit cells.
+      const hiddenRows=new Set(),positions=new Map();
+      let previousRow=0;
+      for(const row of byTag(xml,NS_MAIN,"row")){
+        const first=row.firstElementChild?.getAttribute("r");
+        const number=Number(row.getAttribute("r")||first?.match(/[0-9]+$/)?.[0]||previousRow+1);
+        if(!Number.isInteger(number)||number<1||number>XLSX_LIMITS.maxRowsPerSheet)throw new Error(CWSL.t("Excelwerkblad overschrijdt de toegestane rij- of kolomlimiet."));
+        positions.set(row,{number,next:0});
+        if(["1","true"].includes(row.getAttribute("hidden")))hiddenRows.add(number);
+        previousRow=number;
+      }
       if(hiddenRows.size)sheet.warnings.push(CWSL.t("Verborgen rijen aanwezig"));
       if(byTag(xml,NS_MAIN,"col").some(col=>col.getAttribute("hidden")==="1"))sheet.warnings.push(CWSL.t("Verborgen kolommen aanwezig"));
       if(byTag(xml,NS_MAIN,"mergeCell").length)sheet.warnings.push(CWSL.t("Samengevoegde cellen aanwezig"));
@@ -281,9 +292,11 @@ window.CWS_ExcelImport = (() => {
       totalCells += cells.length;
       if(totalCells > XLSX_LIMITS.maxCells) throw new Error(CWSL.t("Excelbestand bevat te veel cellen."));
       cells.forEach(c => {
-        const ref = c.getAttribute("r") || "A1";
-        const rowNo = Number(ref.match(/\d+/)?.[0] || 1);
-        const col = colToIndex(ref);
+        const ref=c.getAttribute("r"),position=positions.get(c.parentNode);
+        if(!position||ref!==null&&!/^[$]?[A-Z]{1,3}[$]?[1-9][0-9]{0,6}$/i.test(ref))throw new Error(CWSL.t("XLSX XML kon niet worden gelezen."));
+        const rowNo=ref?Number(ref.match(/[0-9]+$/)[0]):position.number;
+        const col=ref?colToIndex(ref.replaceAll("$","")):position.next;
+        position.next=col+1;
         if(rowNo > XLSX_LIMITS.maxRowsPerSheet || col >= XLSX_LIMITS.maxColumns) throw new Error(CWSL.t("Excelwerkblad overschrijdt de toegestane rij- of kolomlimiet."));
         maxCol = Math.max(maxCol, col);
         const cellStyle=styles[Number(c.getAttribute("s"))]||{},fill=cellStyle.fill||"";

@@ -343,3 +343,48 @@ test('conflicting project numbers show the error on the actual source row and on
   await expect(d.locator('[data-si-error]')).toHaveText('Import teruggedraaid en centraal opgeslagen.');
   expect(await projects(page)).toEqual(before);
 });
+
+test('P38 website XLSX and earlier downloads without cell addresses reopen in the wizard and the board',async({page,context})=>{
+  const site=await context.newPage();
+  await site.setContent('<html lang="en"><body data-file="gantt"><section id="gantt"><table><thead><tr><th data-type="text">Task</th><th data-type="date">Start</th><th data-type="date">End</th></tr></thead><tbody id="entries"></tbody></table><button id="add"></button><button id="clear"></button><button id="xlsx"></button></section></body></html>');
+  for(const name of ['zip','tools'])await site.addScriptTag({path:fileURLToPath(new URL('../../../scripts/growth/'+name+'.js',import.meta.url))});
+  const files=await site.evaluate(()=>{
+    let result;
+    const zip=fflate.zipSync;
+    fflate.zipSync=entries=>{
+      const key='xl/worksheets/sheet1.xml',xml=new TextDecoder().decode(entries[key]);
+      const earlier=xml.replace(/ r="[A-Z]*[0-9]+"/g,'');
+      result={xml,now:Array.from(zip(entries)),earlier:Array.from(zip({...entries,[key]:new TextEncoder().encode(earlier)}))};
+      return new Uint8Array(result.now);
+    };
+    document.querySelector('#xlsx').click();
+    return result;
+  });
+  await site.close();
+  expect(files.xml).toContain('<row r="2"><c r="A2"');
+  expect(files.xml).toContain('<c r="C4"');
+  const dialog=await open(page);
+  for(const name of ['planboard-fields','planboard-excel'])if(!await page.evaluate(name=>!!window[name==='planboard-fields'?'CWSBoardFields':'CWSBoardExcel'],name))await page.addScriptTag({url:'/js/core/'+name+'.js'});
+  const before=await projects(page);
+  for(const data of [files.now,files.earlier]){
+    const got=await page.evaluate(async data=>{
+      const bytes=new Uint8Array(data);
+      const book=await CWS_ExcelImport.parseWorkbook(new File([bytes],'gantt.xlsx'));
+      const {document:d}=await (await CWSBoardExcel.open(bytes)).sheet(0);
+      return {smart:book.sheets[0].rows.map(r=>r.values),board:[d.columns.map(c=>c.name),...d.rows.map(r=>d.columns.map(c=>r.cells[c.id].text))]};
+    },data);
+    expect(got.smart).toEqual(got.board);
+    expect(got.smart.map(row=>row[0])).toEqual(['Task','Preparation','Fabrication','Assembly']);
+    expect(got.smart[3][2]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  }
+  await dialog.locator('[data-si-file]').setInputFiles({name:'gantt.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(files.earlier)});
+  await expect(dialog.locator('[data-si-sheet]').first()).toBeVisible();
+  await next(dialog);
+  await dialog.locator('[data-si-option=target]').selectOption('tasks');
+  await next(dialog);
+  expect(await dialog.locator('[data-si-map]').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['task','start','end']);
+  await next(dialog);
+  await expect(dialog.locator('[data-si-project]')).toHaveCount(3);
+  await dialog.locator('[data-si-close]').last().click();
+  expect(await projects(page)).toEqual(before);
+});
