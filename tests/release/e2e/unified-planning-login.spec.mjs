@@ -165,3 +165,29 @@ test('security settings open the public Planning sign-in methods in an isolated 
   await expect(login).toHaveAttribute('rel','noopener noreferrer');
   await expect(login).toHaveAttribute('target','_blank');
 });
+
+test('redirect rules keep private deep links out of the public URL and retain a validated destination',async({page,context,baseURL})=>{
+  const visits=await install(context,baseURL);
+  for(const [suffix,expected] of [
+    ['?next=/','/app/?lang=nl'],
+    ['?next=/beheer/#tab-private','/beheer/?lang=nl#tab-private'],
+    ['#cws-alias/?project=test-private','/app/?project=test-private'],
+    ['#cws-alias/inloggen/?next='+encodeURIComponent('/beheer/?company=company-private&lang=de'),'/beheer/?company=company-private&lang=de'],
+    ['#cws-alias/revisie/index.html?lang=en&token=test%2Fpart-private','/revisie/?lang=en&token=test%2Fpart-private'],
+    ['#cws-alias/betalen/status/?orderId=order-private&company=c-private','/betalen/status/?orderId=order-private&company=c-private']
+  ]){
+    visits.length=0;
+    await page.goto(chooser+suffix,{waitUntil:'commit'});
+    const choices=page.locator('[data-login-method]');
+    await expect(choices).toHaveCount(4);
+    await choices.nth(1).click();
+    await expect(page).toHaveURL(protectedOrigin+expected);
+    for(const {url,referer} of visits.filter(v=>[website,account].includes(v.url.origin)))expect(url.href+(referer||'')).not.toContain('-private');
+  }
+  for(const bad of ['//foreign.example','/api/state','/inloggen/?next=https%3A%2F%2Fforeign.example','/app/../beheer/']){
+    await page.goto('about:blank');
+    await page.goto(chooser+'#cws-alias'+bad);
+    await expect(page.locator('[data-login-copy]')).toContainText('incomplete');
+    await expect(page.locator('[data-login-method]')).toHaveCount(0);
+  }
+});

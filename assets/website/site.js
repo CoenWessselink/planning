@@ -604,6 +604,24 @@
       }
       return;
     }
+    // Redirect Rules execute before Access. Only known document aliases can
+    // arrive here. A query, including private fields, stays in the fragment.
+    if(site && !resume && location.hash.startsWith("#cws-alias/")){
+      const raw=location.hash.slice("#cws-alias".length);
+      const match=/^\/(?:(app|beheer|inloggen|uitnodiging|revisie|planning-delen|materiaalplanning|betalen(?:\/status)?)(?:\/index\.html)?\/?|(?:index\.html\/?)?)(\?[^#]*)?$/.exec(raw);
+      let next="";
+      if(match){
+        const path=match[1]||"app";
+        const query=match[2]||"";
+        if(path==="inloggen"){
+          const incoming=new URLSearchParams(query);
+          const plan=incoming.get("plan");
+          next=incoming.get("next") || (validPlanId(plan)?"/beheer/?"+new URLSearchParams({start:"1",plan}):"/app/");
+        }else next="/"+path+"/"+query;
+      }
+      // The same protected-origin allowlist and one-use return flow as mail.
+      history.replaceState(null,"",location.pathname+"#cws-open?"+new URLSearchParams({next}));
+    }
     // The invitation redirect uses a fragment. Keep its token out of public
     // HTTP requests, account URLs and referrers until the protected app opens.
     const invite=site && !resume && location.hash.startsWith("#cws-invite?")
