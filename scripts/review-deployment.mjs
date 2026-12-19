@@ -131,6 +131,28 @@ export function reviewBillingCatalog(data, { mode, checkoutAvailable, appOrigin 
   return { mode: data.mode, checkoutAvailable: data.checkoutAvailable, testMode: data.testMode, planCount: data.plans.length };
 }
 
+// Compare the active checkout with the published Dutch offer. Never change
+// billing configuration, historical plan snapshots or existing subscriptions.
+export function reviewAdvertisedPrices(plans, title) {
+  const prices = {};
+  for (const [interval, word] of [['month','maand'],['year','jaar']]) {
+    const match = String(title).match(new RegExp('€\\s*(\\d+)(?:[,.](\\d{2}))?\\s+per\\s+' + word + '\\b', 'i'));
+    assert.ok(match, 'Gepubliceerde prijs per ' + word + ' niet gevonden.');
+    const cents = Number(match[1]) * 100 + Number(match[2] || 0);
+    const active = plans.filter(plan => plan.enabled === true && plan.interval === interval);
+    assert.equal(active.length, 1, 'Verwacht één openbaar tarief per ' + word + '.');
+    const [plan] = active;
+    assert.equal(plan.currency, 'EUR');
+    assert.equal(plan.amountCents, cents, 'De betaalprijs per ' + word + ' wijkt af van de website.');
+    assert.equal(plan.taxRateBps, 2100);
+    const tax = Math.round(cents * plan.taxRateBps / 10000);
+    assert.equal(plan.taxCents, tax);
+    assert.equal(plan.totalCents, cents + tax);
+    prices[interval] = cents;
+  }
+  return prices;
+}
+
 export function reviewAuthMethods(data, { production, appOrigin, expectedPath }) {
   assert.equal(typeof production, 'boolean', 'De vrijgaveomgeving moet expliciet zijn.');
   assert.equal(data.ok, true); assert.equal(data.available, true);
@@ -425,7 +447,11 @@ Exit 0 = alle toepasselijke controles geslaagd; exit 1 = fout of controle misluk
   });
   check('catalog-checkout-' + (expectedBilling.checkoutAvailable ? 'enabled' : 'disabled'), '/api/billing/catalog', async () => {
     const data = parseJson(await request(new URL('/api/billing/catalog', website), { headers: { Accept: 'application/json' }, maxBytes: 128_000 }));
-    return reviewBillingCatalog(data, { ...expectedBilling, appOrigin });
+    const summary = reviewBillingCatalog(data, { ...expectedBilling, appOrigin });
+    if (production && data.mode === 'live' && data.checkoutAvailable) {
+      summary.advertisedCents = reviewAdvertisedPrices(data.plans, pages.find(page => page.path === '/tarieven/')?.title);
+    }
+    return summary;
   });
   for (const endpoint of PRIVATE_PATHS) check('private-404:' + endpoint, endpoint, async () => {
     // HEAD deliberately avoids fetching a customer/source body even if a

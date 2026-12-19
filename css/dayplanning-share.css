@@ -26,6 +26,8 @@
 .revision-confirmed{color:#096d65;font-weight:600}
 .dps-board{border:1px solid #d6e4ef;border-radius:6px;max-width:100%;overscroll-behavior-x:contain}
 .dps-board:focus-visible{outline:2px solid #176be8;outline-offset:3px}
+.dps-board [data-board-reader-controls]{align-items:center}
+.dps-board [data-board-reader-controls]>*{width:auto;flex:0 1 auto;min-width:44px}
 .dps-board table{min-width:100%;background:white}
 .dps-board th{background:white;color:#142b44;border-bottom:2px solid #176be8}
 @media screen and (max-width:600px){

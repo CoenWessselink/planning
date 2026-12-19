@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseArgs, reviewAccessCallback, reviewAuthMethods, reviewBillingCatalog, reviewPageAssets, trustedOrigin } from '../../../scripts/review-deployment.mjs';
+import { parseArgs, reviewAccessCallback, reviewAuthMethods, reviewBillingCatalog, reviewAdvertisedPrices, reviewPageAssets, trustedOrigin } from '../../../scripts/review-deployment.mjs';
 import { ENVIRONMENTS } from '../../../scripts/build-release.mjs';
 import { onRequestGet as getAuthMethods } from '../../../functions/api/auth-methods.js';
 import { catalog } from '../../../functions/api/_billing.js';
@@ -241,6 +241,22 @@ test('review accepts actual catalog output only for the requested billing and re
   }
   const blockedLive = await catalog(db, { ...env, MOLLIE_API_KEY: 'live_123456789012345678901234567890' });
   assert.throws(() => reviewBillingCatalog(blockedLive, { mode: 'live', checkoutAvailable: true, appOrigin }), /Checkout/);
+});
+
+test('live price review detects a cheaper or more expensive catalog, incorrect totals and duplicate active offers without writes', () => {
+  const title = 'Tarieven: €59 per maand of €599 per jaar | CWS Planning';
+  const offer = (interval, amountCents) => {
+    const taxCents = Math.round(amountCents * .21);
+    return Object.freeze({interval, amountCents, taxCents, totalCents:amountCents + taxCents, currency:'EUR', taxRateBps:2100, enabled:true});
+  };
+  const monthly = offer('month',5900), annual = offer('year',59900);
+  assert.deepEqual(reviewAdvertisedPrices([annual,monthly],title),{month:5900,year:59900});
+  assert.deepEqual(reviewAdvertisedPrices([offer('year',49900),monthly],title.replace('599','499,00')),{month:5900,year:49900});
+  for (const amount of [49900,69900]) assert.throws(()=>reviewAdvertisedPrices([monthly,offer('year',amount)],title), /betaalprijs per jaar/i);
+  for (const plans of [[monthly],[monthly,annual,annual],[monthly,{...annual,totalCents:60379}],[monthly,{...annual,currency:'USD'}]]) {
+    assert.throws(()=>reviewAdvertisedPrices(plans,title));
+  }
+  assert.throws(()=>reviewAdvertisedPrices([monthly,annual],'Tarieven'),/niet gevonden/);
 });
 
 test('catalog review rejects incorrect test markers, application destinations and malformed public data', () => {

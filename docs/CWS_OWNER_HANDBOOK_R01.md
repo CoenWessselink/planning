@@ -31,6 +31,10 @@ Gebruik een schone, vastgezette broncommit en de bestaande releaseprocedure:
 5. Controleer de publieke routes, assets en beveiligingsgrenzen. Controleer de aangemelde kernroute afzonderlijk: een publieke HTTP-controle bewijst geen klantsessie, betaling, mailontvangst of daadwerkelijke import. Leg commit, de drie deployment-ID's en controlerapporten vast.
 6. Bij een regressie: bepaal impact en betrek technisch beheer. Gebruik de providerdeploymentgeschiedenis voor een bekende eerdere codeversie. **Een code-rollback zet de database niet terug.** Beoordeel datamigraties, writes sinds de back-up en eventuele compensatie afzonderlijk. Voer nooit een volledige databaserestore uit als vervanging voor selectief bedrijfsherstel zonder expliciete scopebeoordeling.
 
+### Prijscontrole bij publicatie
+
+Vergelijk bij een actieve verkoop de maand- en jaarbedragen op de tarievenpagina met de openbare betaalcatalogus. De productiecontrole in `scripts/review-deployment.mjs` vergelijkt bij een actieve livekassa beide bedragen met de Nederlandse tarievenpagina in de te publiceren versie. De controle vergelijkt ook de valuta, de btw en het totaal. Een afwijking moet worden uitgezocht voordat de vrijgave wordt afgetekend. Deze controle wijzigt geen prijzen, bestellingen of bestaande abonnementen en start geen betaling.
+
 ## Onderhoudskalender
 
 | Moment | Controle | Bewijs |
